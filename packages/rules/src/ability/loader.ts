@@ -651,6 +651,14 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
       }
       for (const [key, child] of Object.entries(entry)) validateStoredNodes(child, `${path}.${key}`, usageChildRole(role, key, entry), abilityId);
     };
+    const usageReferenceIssue = (n: RuleNode, abilityId?: string): string | undefined => {
+      const counted = nodes(raw.abilities).find(ability => str(ability.id) === str(n.id));
+      if (!abilityId || !counted || str(node(counted.limit).type) !== 'per_round' ||
+        Object.keys(n).some(key => key !== 'formulaRef' && key !== 'id')) {
+        return 'Usage references require a declared same-card per_round ability';
+      }
+      return undefined;
+    };
     const validateFormulaNode = (root: RuleNode, path: string, abilityId?: string): void => {
       let budget = 64;
       const visit = (value: unknown, depth: number, nodePath: string): void => {
@@ -664,7 +672,10 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
         const current = value as RuleNode;
         const op = str(current.op);
         if (!op) {
-          if (!str(current.var) && !['cardFace.basePower', 'card.storedValue'].includes(str(current.formulaRef))) issue(nodePath, 'Formula node requires op or var', abilityId);
+          if (str(current.formulaRef) === 'ability.usesThisRound') {
+            const reason = usageReferenceIssue(current, abilityId);
+            if (reason) issue(`${nodePath}.formulaRef`, reason, abilityId);
+          } else if (!str(current.var) && !['cardFace.basePower', 'card.storedValue'].includes(str(current.formulaRef))) issue(nodePath, 'Formula node requires op or var', abilityId);
           return;
         }
         const arity = formulaArity[op];
@@ -754,7 +765,11 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
         !(abilityId && boundVariables.get(abilityId)?.includes(str(n.var ?? n.name)))) {
         issue(`${path}.var`, `Unbound server metric or variable: ${str(n.var ?? n.name)}`, abilityId);
       }
-      if (n.formulaRef && n.formulaRef !== 'cardFace.basePower' && n.formulaRef !== 'card.storedValue') issue(`${path}.formulaRef`, 'Unmapped formula reference', abilityId);
+      if (n.formulaRef && n.formulaRef !== 'cardFace.basePower' && n.formulaRef !== 'card.storedValue' && n.formulaRef !== 'ability.usesThisRound') issue(`${path}.formulaRef`, 'Unmapped formula reference', abilityId);
+      if (n.formulaRef === 'ability.usesThisRound') {
+        const reason = usageReferenceIssue(n, abilityId);
+        if (reason) issue(`${path}.formulaRef`, reason, abilityId);
+      }
       if (n.owner && n.owner !== 'controller') issue(`${path}.owner`, 'Only controller ownership is supported', abilityId);
       if (n.player && n.player !== 'controller') issue(`${path}.player`, 'Only controller resource/movement effects are supported', abilityId);
       if (n.type === 'reveal_information') {

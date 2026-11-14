@@ -722,6 +722,13 @@ function evaluateFormulaWithCopyPowerDefault(input: unknown, s: GameState, contr
       if (!Number.isFinite(physical.values[n.id])) reject('invalid_formula', 'Stored card value must be finite');
       return physical.values[n.id]!;
     }
+    if (n.formulaRef === 'ability.usesThisRound') {
+      const counted = definition(s, sourceCardId)?.abilities.find(ability => ability.id === str(n.id));
+      if (!counted || str(counted.limit?.type) !== 'per_round') reject('invalid_formula', 'Usage references require a same-card per_round ability');
+      const uses = runtime(s).abilityUsage[abilityUsageKey(s, sourceCardId, counted, 'per_round')] ?? 0;
+      if (!Number.isSafeInteger(uses) || uses < 0) reject('invalid_formula', 'Invalid ability usage count');
+      return uses;
+    }
     if (n.var !== undefined || n.op === 'var') {
       const name = str(n.var ?? n.name);
       // Check standard variables first
