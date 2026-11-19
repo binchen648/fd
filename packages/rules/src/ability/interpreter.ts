@@ -92,6 +92,7 @@ export { isSetupCreateToSkillSemantic } from './setup-create-to-skill';
 import {
   DataFlowValidationError,
   normalizeResolutionDataFlowNodes,
+  resolutionTargetZones,
   executeResolution,
   ResolutionRuntimeError,
   isResultBindingProductionBridgeRouteCandidate,
@@ -4677,7 +4678,7 @@ function pushResourceDirectives(s: GameState, ctx: EffectContext, results: Known
 function executeResolutionEffects(s: GameState, ctx: EffectContext, effects: RuleNode[]): void {
   try {
     const ability = abilityDefinition(s, ctx.sourceCardId, ctx.abilityId);
-    const targetZones = Object.fromEntries(ability.targets.map(target => [str(target.id), str(node(target.scope).zone)]).filter(([, zone]) => !!zone));
+    const targetZones = resolutionTargetZones(ability.targets);
     const normalized = normalizeResolutionDataFlowNodes(effects, `cards.${ctx.sourceCardId}.abilities.${ctx.abilityId}.effects`, targetZones);
     const result = executeResolution({
       state: s,
@@ -5258,7 +5259,7 @@ function executeAbilityMutable(s: GameState, ctx: EffectContext): void {
   }
   if (isCardZoneCoreDirectActionRouteCandidate(a) || isFixedControllerAdvanceDrawActionSemantic(a) || isAnyLocationExceptWorkshopMovementSemantic(a) || isPlayActionRouteCandidate(a) || isPlaySourceCardWithCostResponseStructuralCandidate(a) || isAddToAttackRouteCandidate(a) || isActivateCardByIdTrigger(a) || isCloseSourceCardOnPlayedTrigger(a) || isResultBindingProductionBridgeRouteCandidate(a)) {
     try {
-      const targetZones = Object.fromEntries(a.targets.map(target => [str(target.id), str(node(target.scope).zone)]).filter(([, zone]) => !!zone));
+      const targetZones = resolutionTargetZones(a.targets);
       normalizeResolutionDataFlowNodes([...a.effects, ...a.creates], `cards.${ctx.sourceCardId}.abilities.${ctx.abilityId}.effects`, targetZones);
     } catch (error) {
       if (error instanceof DataFlowValidationError) reject('resolution_failed', error.message);

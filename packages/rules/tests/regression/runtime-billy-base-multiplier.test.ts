@@ -1,5 +1,7 @@
 import {readFileSync} from 'node:fs';
 import {describe,it,expect} from 'vitest';
+import {compileLoadedPlaytestPack, loadPlaytestContentPack} from '@fd/content';
+import {compileExecutableCardPack} from '../../src/ability/executable-card-pack';
 import {loadAuthoringJson} from '../../src/ability/loader';
 import {advanceAbilityPhase,calculateCardPower,initializeAbilityRuntime,resolveEffect,resolveTargetCandidates} from '../../src/ability/interpreter';
 import {createMatchSession} from '../../src/match-session';
@@ -80,10 +82,19 @@ function activePowerModifier(session:ReturnType<typeof setup>,value:number){
 }
 
 describe('Billy signed base-power activation contract',()=>{
-  it('strictly compiles the exact frozen B skill2 source',()=>{
-    const loaded=loadAuthoringJson(billySkill2Archive);
-    expect(loaded.report).toEqual([]);
-    expect(loaded.cards[sourceDefinition]!.abilities.find(a=>a.id===abilityId)).toBeDefined();
+  it('strictly compiles the exact frozen B skill2 source with the main pack',()=> {
+    const input = compileLoadedPlaytestPack(loadPlaytestContentPack('data/packs/fd-playtest-v1/pack.json', {
+      workspaceRoot: process.cwd(),
+    })).library;
+    // Neutral companions satisfy the compiler's three-skill roster shape without exercising unrelated Billy abilities.
+    const exactSkill = billySkill2Archive.cards[0];
+    const companions = [1, 3].map(index => ({
+      ...exactSkill, id: `servant.billy.fixture-companion-${index}`, name: `Fixture companion ${index}`, abilities: [],
+    }));
+    input.rules.archives.push({...billySkill2Archive, cards: [exactSkill, ...companions],
+      deck: archive.deck});
+    const compiled = compileExecutableCardPack(input);
+    expect(compiled.cards[sourceDefinition]!.abilities.find(a => a.id === abilityId)).toBeDefined();
   });
 
   it('accepts the exact bridge by its shape and rejects inverted Luck discriminators', () => {

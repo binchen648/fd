@@ -15,6 +15,7 @@ import {
   hasResolutionDataFlowSyntax,
   isResultBindingProductionBridgeRouteCandidate,
   isResultBindingProductionBridgeSemantic,
+  resolutionTargetZones,
   validateResolutionDataFlowNodes,
 } from './resolution-dataflow';
 import type {
@@ -522,7 +523,7 @@ function validateAbilityResolutionDataFlow(card: ExecutableCardDefinition, cards
     try {
       const lowered = isActualLossPowerCandidate(ability) ? lowerActualLossPower(ability) : effects;
       if (!lowered) throw new Error('Unsupported actual-loss power sequence');
-      validateResolutionDataFlowNodes(lowered, path);
+      validateResolutionDataFlowNodes(lowered, path, resolutionTargetZones(ability.targets));
     } catch (error) {
       if (!(error instanceof DataFlowValidationError)) throw error;
       const detail = error.issues.map((issue) => `${issue.path}: ${issue.code}: ${issue.message}`).join('\n');

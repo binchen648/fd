@@ -777,8 +777,16 @@ export function normalizeResolutionDataFlowNodes(effects: unknown[], rootPath = 
   return nodes;
 }
 
-export function validateResolutionDataFlowNodes(effects: unknown[], rootPath = 'effects'): void {
-  normalizeResolutionDataFlowNodes(effects, rootPath);
+export function resolutionTargetZones(targets: AuthoringAbility['targets']): Record<string, string> {
+  return Object.fromEntries(targets.flatMap(target => {
+    const id = value(target.id);
+    const zone = value(record(target.scope).zone);
+    return id && zone ? [[id, zone]] : [];
+  }));
+}
+
+export function validateResolutionDataFlowNodes(effects: unknown[], rootPath = 'effects', targetZones: Record<string, string> = {}): void {
+  normalizeResolutionDataFlowNodes(effects, rootPath, targetZones);
 }
 
 export function validateResolutionDataFlow(effects: ResolutionEffectNode[]): void {
