@@ -365,7 +365,7 @@ export function isAcceptedControllerSkillManaException(a: AuthoringAbility | Rul
 export function isAcceptedSourceCardModifier(n: RuleNode): boolean {
   if (n.duration !== 'this_round' || n.sourceMustRemainActive !== true ||
       Object.keys(node(n.scope)).length !== 1 || node(n.scope).subject !== 'source_card') return false;
-  if (n.type === 'power_bonus') return n.operation === 'multiply' && n.rule === 'attack.currentPower' && n.amount === 2 &&
+  if (n.type === 'power_bonus') return n.operation === 'multiply' && ['attack.basePower','attack.currentPower'].includes(str(n.rule)) && n.amount === 2 &&
     Object.keys(n).every(k => ['type','operation','rule','amount','scope','duration','sourceMustRemainActive'].includes(k));
   return n.type === 'attribute_bonus' && n.attributesFromBinding === 'treasury_discarded' &&
     Object.keys(n).every(k => ['type','attributesFromBinding','scope','duration','sourceMustRemainActive'].includes(k));

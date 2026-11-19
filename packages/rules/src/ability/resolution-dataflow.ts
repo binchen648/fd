@@ -55,6 +55,7 @@ export interface RemoveAdvantagePositionResult {
 export interface MoveCardResult {
   movedCardIds: string[];
   movedCount: number;
+  activatedCount: number;
 }
 
 export interface AdjustVictoryPointsResult {
@@ -222,6 +223,7 @@ export const resultSchemas: Record<EffectResultType, BindingFieldSchema> = {
   },
   move_card: {
     movedCount: 'number',
+    activatedCount: 'number',
     status: 'status',
   },
   move_all_remaining: {
@@ -363,13 +365,14 @@ export type TargetExpression =
 export type ConditionExpression =
   | boolean
   | { expr: 'controller_at_battlefield' }
+  | { expr: 'gt'; left: ValueExpression; right: ValueExpression }
   | { expr: 'binding_field'; binding: string; field: string; valueType: 'boolean' }
   | { expr: 'binding_status'; binding: string; status: EffectExecutionStatus };
 
 export type ResolutionEffectNode =
   | { id: string; type: 'remove_advantage_position'; target: TargetExpression; bind?: string }
   | { id: string; type: 'create_card'; cardId: string; to: 'skill'; bind?: string }
-  | { id: string; type: 'move_card'; target: string; from: string; to: string; bind?: string }
+  | { id: string; type: 'move_card'; target: string; from: string; to: string; activate?: boolean; bind?: string }
   | { id: string; type: 'move_all_remaining'; owner: 'controller'; from: string; to: string; bind?: string }
   | { id: string; type: 'move_source_card'; to: 'skill' | 'removed_from_game'; bind?: string }
   | { id: string; type: 'move_player'; player: 'controller'; to: string; bind?: string }
@@ -381,7 +384,7 @@ export type ResolutionEffectNode =
   | { id: string; type: 'activate_card_by_id'; definitionId: string; bind?: string }
   | { id: string; type: 'close_source_card'; bind?: string }
   | { id: string; type: 'adjust_mana'; player: 'controller'; targetRef?: string; amount: ValueExpression; bind?: string }
-  | { id: string; type: 'create_modifier'; modifier: { type:'power_bonus'; operation:'add'; duration:'this_round'; scope:{subject:'source_card'}; amount:ValueExpression }; bind?:string }
+  | { id: string; type: 'create_modifier'; modifier: { type:'power_bonus'; operation:'add'|'multiply'; rule?:'card.currentPower'|'attack.basePower'; duration:'this_round'; scope:{subject:'source_card'}; amount:ValueExpression; sourceMustRemainActive?:boolean }; bind?:string }
   | { id: string; type: 'set_mana'; player: 'controller'; amount: number; bind?: string }
   | { id: string; type: 'pay_mana'; player: 'controller'; amount: ValueExpression; selection?: string; bind?: string }
   | { id: string; type: 'adjust_command_seals'; player: 'controller'; amount: ValueExpression; directive?: string; bind?: string }
@@ -591,6 +594,7 @@ export function isResultBindingProductionBridgeRouteCandidate(ability: Authoring
 
 export function isResultBindingProductionBridgeSemantic(ability: AuthoringAbility): boolean {
   if (!isResultBindingProductionBridgeRouteCandidate(ability) || ability.execution.mode !== 'automatic') return false;
+  if (isBillyLuckActivationBridgeSemantic(ability)) return true;
   if (ability.conditions.length || ability.cost.length || ability.creates.length || ability.effects.length !== 5) return false;
   if (ability.activation.requiresSourceState !== 'active') return false;
   const firstTarget = record(ability.targets[0]);
@@ -621,6 +625,56 @@ export function isResultBindingProductionBridgeSemantic(ability: AuthoringAbilit
     isBoundMoveToSkill(secondMove, secondTargetId, secondBinding) &&
     firstBinding !== secondBinding &&
     isVictoryPointAward(secondAward, secondBinding);
+}
+
+function isBillyLuckActivationBridgeSemantic(ability: AuthoringAbility): boolean {
+  const onlyKeys = (input: Record<string, unknown>, allowed: string[]) => Object.keys(input).every(key => allowed.includes(key));
+  const target = record(ability.targets[0]);
+  const targetScope = record(target.scope);
+  const targetCount = record(target.count);
+  const constraints = nodeList(target.constraints);
+  const notActive = record(constraints[1]?.condition);
+  const luckAliases = nodeList(constraints[2]?.conditions).map(condition => value(condition.cardId)).sort();
+  const effects = ability.effects.map(record);
+  const move = effects[0] ?? {};
+  const destination = record(move.to);
+  const branchEffect = effects[1] ?? {};
+  const branches = nodeList(branchEffect.branches);
+  const branch = branches[0] ?? {};
+  const comparison = record(branch.if);
+  const left = record(comparison.left);
+  const then = nodeList(branch.then);
+  const create = then[0] ?? {};
+  const modifier = record(create.modifier);
+  const modifierScope = record(modifier.scope);
+  const activation = record(ability.activation);
+  const limit = record(ability.limit);
+
+  return ability.id === 'servant.billy.skill.sc-billy-2.activate-luck-and-double-base' &&
+    ability.kind === 'phase_action' && ability.printedClause === '战斗阶段：激活你的一张暗置的基础【幸运】牌，若如此将此牌的基本威力翻倍。' &&
+    ability.execution.mode === 'automatic' && !ability.conditions.length && !ability.cost.length && !ability.creates.length &&
+    !ability.ruleModifiers.length && !Object.keys(ability.lifecycle).length &&
+    onlyKeys(activation, ['phase','opens','requiresSourceState']) && activation.phase === 'combat' &&
+    activation.opens === 'controller_combat_action_window' && activation.requiresSourceState === 'active' &&
+    onlyKeys(limit, ['type','uses','scope']) && limit.type === 'per_round' && limit.uses === 1 && limit.scope === 'this_card' &&
+    ability.targets.length === 1 && onlyKeys(target, ['id','type','scope','count','constraints']) && target.id === 'hidden_luck' &&
+    target.type === 'card_instance' && onlyKeys(targetScope, ['zone','owner','controller']) && targetScope.zone === 'attack_area' &&
+    targetScope.owner === 'controller' && targetScope.controller === 'self' && onlyKeys(targetCount, ['min','max']) &&
+    targetCount.min === 1 && targetCount.max === 1 && constraints.length === 3 &&
+    constraints[0]?.type === 'card_face_down' && constraints[1]?.type === 'not' && onlyKeys(record(constraints[1]), ['type','condition']) &&
+    onlyKeys(notActive, ['type']) && notActive.type === 'card_active' && constraints[2]?.type === 'or' && luckAliases.length === 2 &&
+    luckAliases[0] === 'basic.luck' && luckAliases[1] === 'card.luck' &&
+    ability.effects.length === 2 && onlyKeys(move, ['type','target','to','activate','bind']) && move.type === 'move_card' &&
+    move.target === 'hidden_luck' && onlyKeys(destination, ['zone','owner']) && destination.zone === 'attack_area' &&
+    destination.owner === 'controller' && move.activate === true && move.bind === 'activated_luck' &&
+    onlyKeys(branchEffect, ['type','branches']) && branchEffect.type === 'branch' && branches.length === 1 &&
+    onlyKeys(branch, ['if','then']) && onlyKeys(comparison, ['type','left','right']) && comparison.type === 'gt' &&
+    onlyKeys(left, ['var']) && left.var === 'result.activated_luck.activatedCount' && comparison.right === 0 && then.length === 1 &&
+    onlyKeys(create, ['type','modifier']) && create.type === 'create_modifier' &&
+    onlyKeys(modifier, ['type','operation','rule','amount','scope','duration','sourceMustRemainActive']) &&
+    modifier.type === 'power_bonus' && modifier.operation === 'multiply' && modifier.rule === 'attack.basePower' && modifier.amount === 2 &&
+    onlyKeys(modifierScope, ['subject']) && modifierScope.subject === 'source_card' && modifier.duration === 'this_round' &&
+    modifier.sourceMustRemainActive === true;
 }
 
 function hasEffectType(effects: unknown[], wanted: string): boolean {
@@ -708,9 +762,9 @@ function value(input: unknown): string {
   return typeof input === 'string' ? input : '';
 }
 
-export function normalizeResolutionDataFlowNodes(effects: unknown[], rootPath = 'effects'): ResolutionEffectNode[] {
+export function normalizeResolutionDataFlowNodes(effects: unknown[], rootPath = 'effects', targetZones: Record<string, string> = {}): ResolutionEffectNode[] {
   const issues: DataFlowIssue[] = [];
-  const nodes = effects.map((effect, index) => coerceResolutionEffectNode(effect, `${rootPath}[${index}]`, issues));
+  const nodes = effects.map((effect, index) => coerceResolutionEffectNode(effect, `${rootPath}[${index}]`, issues, targetZones));
   if (issues.length > 0) throw new DataFlowValidationError(issues);
   validateResolutionDataFlow(nodes);
   return nodes;
@@ -861,11 +915,14 @@ function validateEffectReferences(
       }
       break;
     case 'move_card':
-      if (!effect.target || effect.from !== 'removed_from_game' || effect.to !== 'skill') {
+      if (!effect.target || !(
+        (effect.from === 'removed_from_game' && effect.to === 'skill' && effect.activate !== true) ||
+        (effect.from === 'attack_area' && effect.to === 'attack_area' && effect.activate === true)
+      )) {
         issues.push({
           code: 'invalid_resolution_node',
           path,
-          message: 'Production result-binding move_card requires a target and removed-from-game to skill route.',
+          message: 'Production result-binding move_card requires a supported source-card route or same-zone attack activation.',
         });
       }
       break;
@@ -997,6 +1054,11 @@ function validateConditionExpression(
     validateBindingField(expression.binding, 'status', 'status', 'status', available, unsafeBranchBindings, issues, path);
     return;
   }
+  if (expression.expr === 'gt') {
+    validateValueExpression(expression.left, available, unsafeBranchBindings, issues, `${path}.left`);
+    validateValueExpression(expression.right, available, unsafeBranchBindings, issues, `${path}.right`);
+    return;
+  }
   validateBindingField(expression.binding, expression.field, 'boolean', expression.valueType, available, unsafeBranchBindings, issues, path);
 }
 
@@ -1096,16 +1158,32 @@ function moveCardPrimitive(
   const selectedIds = transaction.context.selections[effect.target];
   if (!selectedIds) throw new ResolutionRuntimeError('missing_selection', `Missing target selection '${effect.target}'.`);
   const movedCardIds: string[] = [];
+  const activatedCardIds: string[] = [];
+  let activatedCount = 0;
   for (const cardInstanceId of selectedIds) {
     const selected = transaction.workingState.cards.find((candidate) => candidate.instanceId === cardInstanceId);
-    if (!selected || selected.ownerPlayerId !== transaction.context.controllerId) {
+    if (!selected || selected.ownerPlayerId !== transaction.context.controllerId || selected.controllerPlayerId !== transaction.context.controllerId) {
       throw new ResolutionRuntimeError('invalid_selected_card', `Selected card '${cardInstanceId}' is not controlled by the resolution owner.`);
     }
     if (selected.zone !== effect.from) {
       throw new ResolutionRuntimeError('invalid_source_zone', `Selected card '${cardInstanceId}' is not in '${effect.from}'.`);
     }
+    const fromZone: string = selected.zone;
+    const cardState = transaction.workingState.abilityRuntime?.cardState[cardInstanceId];
+    if (effect.activate && (effect.to !== 'attack_area' || !cardState || !cardState.faceDown || cardState.active)) {
+      throw new ResolutionRuntimeError('invalid_activation_target', `Selected card '${cardInstanceId}' cannot be activated from its current state.`);
+    }
     moveCardInstance(transaction, cardInstanceId, effect.to);
-    movedCardIds.push(cardInstanceId);
+    if (fromZone !== effect.to) movedCardIds.push(cardInstanceId);
+    if (effect.activate) {
+      const currentState = transaction.workingState.abilityRuntime!.cardState[cardInstanceId]!;
+      if (currentState.faceDown && !currentState.active) {
+        currentState.active = true;
+        currentState.faceDown = false;
+        activatedCount += 1;
+        activatedCardIds.push(cardInstanceId);
+      }
+    }
   }
   const eventId = `${transaction.context.resolutionId}.${effect.id}.card_moved`;
   if (movedCardIds.length > 0) {
@@ -1123,9 +1201,9 @@ function moveCardPrimitive(
   return {
     effectId: effect.id,
     effectType: 'move_card',
-    status: movedCardIds.length > 0 ? 'applied' : 'no_op',
-    affectedEntities: movedCardIds.map((id) => ({ kind: 'card', id })),
-    payload: { movedCardIds, movedCount: movedCardIds.length },
+    status: movedCardIds.length > 0 || activatedCount > 0 ? 'applied' : 'no_op',
+    affectedEntities: [...new Set([...movedCardIds, ...activatedCardIds])].map((id) => ({ kind: 'card', id })),
+    payload: { movedCardIds, movedCount: movedCardIds.length, activatedCount },
     emittedEventIds: movedCardIds.length > 0 ? [eventId] : [],
   };
 }
@@ -1226,12 +1304,16 @@ function createSourcePowerModifierPrimitive(transaction: AbilityResolutionTransa
   if (!runtime || !source || source.controllerPlayerId !== ctx.controllerId || !['attack_area','field'].includes(source.zone) ||
       !runtime.cardState[source.instanceId]?.active || runtime.cardState[source.instanceId]?.faceDown) throw new ResolutionRuntimeError('invalid_source','Source power modifier requires an active controlled source');
   const amount = evaluateIntegerAmount(transaction,effect.modifier.amount,'create_modifier');
-  if (amount < 0) throw new ResolutionRuntimeError('invalid_amount','Actual-loss power bonus cannot be negative');
-  if (amount !== 0) runtime.ongoingEffects.push({
+  const isBaseMultiplier = effect.modifier.rule === 'attack.basePower' && effect.modifier.operation === 'multiply' &&
+    amount === 2 && effect.modifier.sourceMustRemainActive === true;
+  const isCurrentPowerAdd = (effect.modifier.rule === undefined || effect.modifier.rule === 'card.currentPower') && effect.modifier.operation === 'add' &&
+    (effect.modifier.sourceMustRemainActive === undefined || effect.modifier.sourceMustRemainActive === true) && amount >= 0;
+  if (!isBaseMultiplier && !isCurrentPowerAdd) throw new ResolutionRuntimeError('unsupported_modifier','Unsupported source-card power modifier shape');
+  if (isBaseMultiplier || amount !== 0) runtime.ongoingEffects.push({
     id:`${ctx.resolutionId}.${effect.id}`,sourceCardId:source.instanceId,abilityId:ctx.abilityId,controllerId:ctx.controllerId,
     starts:'immediate',duration:'this_round',startRound:state.round.roundNumber,expiresAtRound:state.round.roundNumber+1,
     cleanup:'expire_after_duration',sourceMustRemainActive:true,publicZones:[],
-    ruleModifiers:[{sourceCardId:source.instanceId,controllerId:ctx.controllerId,definition:{id:effect.id,operation:'add',rule:'card.currentPower',scope:{object:'source_card'},value:amount}}],
+      ruleModifiers:[{sourceCardId:source.instanceId,controllerId:ctx.controllerId,definition:{id:effect.id,operation:effect.modifier.operation,rule:effect.modifier.rule ?? 'card.currentPower',scope:{object:'source_card'},value:amount}}],
   });
   return {effectId:effect.id,effectType:'create_modifier',status:amount === 0 ? 'no_op':'applied',affectedEntities:amount===0?[]:[{kind:'card',id:source.instanceId}],payload:{amount},emittedEventIds:[]};
 }
@@ -2118,6 +2200,7 @@ function evaluateValue(transaction: AbilityResolutionTransaction, expression: Va
   if (result.effectType === 'remove_advantage_position' && expression.field === 'removedCount') return result.payload.removedCount;
   if (result.effectType === 'create_card' && expression.field === 'createdCount') return result.payload.createdCount;
   if (result.effectType === 'move_card' && expression.field === 'movedCount') return result.payload.movedCount;
+  if (result.effectType === 'move_card' && expression.field === 'activatedCount') return result.payload.activatedCount;
   if (result.effectType === 'move_all_remaining' && expression.field === 'movedCount') return result.payload.movedCount;
   if (result.effectType === 'move_source_card' && expression.field === 'movedCount') return result.payload.movedCount;
   if (result.effectType === 'move_player' && expression.field === 'movedCount') return result.payload.movedCount;
@@ -2185,6 +2268,7 @@ function evaluateCondition(transaction: AbilityResolutionTransaction, expression
       : undefined;
     return !!location?.tags.includes('battlefield');
   }
+  if (expression.expr === 'gt') return evaluateValue(transaction, expression.left) > evaluateValue(transaction, expression.right);
   const result = transaction.context.bindings.get(expression.binding);
   if (!result) throw new ResolutionRuntimeError('missing_binding', `Missing binding '${expression.binding}'`);
   if (expression.expr === 'binding_status') return result.status === expression.status;
@@ -2251,7 +2335,7 @@ function shuffleControllerDeck(transaction: AbilityResolutionTransaction, ownerP
   });
 }
 
-function coerceResolutionEffectNode(value: unknown, path: string, issues: DataFlowIssue[]): ResolutionEffectNode {
+function coerceResolutionEffectNode(value: unknown, path: string, issues: DataFlowIssue[], targetZones: Record<string, string> = {}): ResolutionEffectNode {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
     invalidNode(path, 'Resolution effect must be an object.', issues);
     return { id: path, type: 'noop', reason: 'invalid node placeholder' };
@@ -2282,12 +2366,17 @@ function coerceResolutionEffectNode(value: unknown, path: string, issues: DataFl
     }
     case 'move_card':
       if (current.target !== 'this_card') {
+        const target = typeof current.target === 'string' ? current.target : '';
+        const from = current.from === undefined ? targetZones[target] : zoneField(current.from, `${path}.from`, issues);
+        if (!from) invalidNode(`${path}.from`, 'A selected-card move requires an explicit or target-scoped source zone.', issues);
+        if (current.activate !== undefined && current.activate !== true) invalidNode(`${path}.activate`, 'Only explicit activation is supported for selected-card moves.', issues);
         return {
           id,
           type,
           target: stringField(current, 'target', `${path}.target`, issues),
-          from: zoneField(current.from, `${path}.from`, issues),
+          from: from ?? '',
           to: zoneField(current.to, `${path}.to`, issues),
+          ...(current.activate === true ? { activate: true as const } : {}),
           ...coerceBind(current.bind),
         };
       }
@@ -2393,9 +2482,19 @@ function coerceResolutionEffectNode(value: unknown, path: string, issues: DataFl
       };
     case 'create_modifier': {
       const modifier = current.modifier as Record<string,unknown> | undefined;
-      if (!modifier || modifier.type !== 'power_bonus' || modifier.operation !== 'add' || modifier.duration !== 'this_round' ||
-          JSON.stringify(modifier.scope) !== JSON.stringify({subject:'source_card'}) || Object.keys(modifier).some(k=>!['type','operation','duration','scope','amount'].includes(k))) invalidNode(path,'Unsupported typed source-power modifier shape',issues);
-      return {id,type,modifier:{type:'power_bonus',operation:'add',duration:'this_round',scope:{subject:'source_card'},amount:coerceValueExpression(modifier?.amount,`${path}.modifier.amount`,issues)},...coerceBind(current.bind)};
+      const keys = ['type','operation','rule','duration','scope','amount','sourceMustRemainActive'];
+      const validShape = modifier?.type === 'power_bonus' && modifier.duration === 'this_round' &&
+        JSON.stringify(modifier.scope) === JSON.stringify({subject:'source_card'}) &&
+        !Object.keys(modifier).some(k=>!keys.includes(k));
+      const currentPowerAdd = modifier?.operation === 'add' && (modifier.rule === undefined || modifier.rule === 'card.currentPower') &&
+        (modifier.sourceMustRemainActive === undefined || modifier.sourceMustRemainActive === true);
+      const basePowerMultiply = modifier?.operation === 'multiply' && modifier.rule === 'attack.basePower' && modifier.amount === 2 &&
+        modifier.sourceMustRemainActive === true;
+      if (!validShape || (!currentPowerAdd && !basePowerMultiply)) invalidNode(path,'Unsupported typed source-card power modifier shape',issues);
+      return {id,type,modifier:{type:'power_bonus',operation:modifier?.operation === 'multiply' ? 'multiply' : 'add',
+        rule:modifier?.rule === 'attack.basePower' ? 'attack.basePower' : 'card.currentPower', duration:'this_round', scope:{subject:'source_card'},
+        amount:coerceValueExpression(modifier?.amount,`${path}.modifier.amount`,issues),
+        ...(modifier?.sourceMustRemainActive === true ? {sourceMustRemainActive:true} : {})},...coerceBind(current.bind)};
     }
     case 'adjust_mana':
     case 'pay_mana':
@@ -2435,7 +2534,7 @@ function coerceResolutionEffectNode(value: unknown, path: string, issues: DataFl
         id,
         type,
         branches: Array.isArray(current.branches)
-          ? current.branches.map((branch, index) => coerceResolutionBranch(branch, `${path}.branches[${index}]`, issues))
+          ? current.branches.map((branch, index) => coerceResolutionBranch(branch, `${path}.branches[${index}]`, issues, targetZones))
           : reportBranches(path, issues),
       };
     default:
@@ -2444,7 +2543,7 @@ function coerceResolutionEffectNode(value: unknown, path: string, issues: DataFl
   }
 }
 
-function coerceResolutionBranch(value: unknown, path: string, issues: DataFlowIssue[]): ResolutionBranch {
+function coerceResolutionBranch(value: unknown, path: string, issues: DataFlowIssue[], targetZones: Record<string, string> = {}): ResolutionBranch {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
     invalidNode(path, 'Resolution branch must be an object.', issues);
     return { then: [] };
@@ -2452,8 +2551,8 @@ function coerceResolutionBranch(value: unknown, path: string, issues: DataFlowIs
   const current = value as Record<string, unknown>;
   return {
     if: current.if === undefined ? true : coerceConditionExpression(current.if, `${path}.if`, issues),
-    then: Array.isArray(current.then)
-      ? current.then.map((effect, index) => coerceResolutionEffectNode(effect, `${path}.then[${index}]`, issues))
+      then: Array.isArray(current.then)
+      ? current.then.map((effect, index) => coerceResolutionEffectNode(effect, `${path}.then[${index}]`, issues, targetZones))
       : reportThen(path, issues),
   };
 }
@@ -2482,6 +2581,15 @@ function coerceValueExpression(value: unknown, path: string, issues: DataFlowIss
     };
   }
   if (typeof expression?.var === 'string' && expression.var) {
+    const resultBinding = /^result\.([A-Za-z0-9_-]+)\.([A-Za-z0-9_-]+)$/.exec(expression.var);
+    if (resultBinding) {
+      return {
+        expr: 'binding_field',
+        binding: resultBinding[1]!,
+        field: resultBinding[2]!,
+        valueType: 'number',
+      };
+    }
     return {
       expr: 'binding_field',
       binding: expression.var,
@@ -2517,6 +2625,14 @@ function coerceTargetExpression(value: unknown, path: string, issues: DataFlowIs
 function coerceConditionExpression(value: unknown, path: string, issues: DataFlowIssue[]): ConditionExpression {
   if (typeof value === 'boolean') return value;
   const expression = objectExpression(value, path, issues);
+  if (expression?.type === 'gt') {
+    if (Object.keys(expression).some(key => !['type','left','right'].includes(key))) invalidNode(path, 'Numeric comparison accepts only type, left, and right fields.', issues);
+    return {
+      expr: 'gt',
+      left: coerceValueExpression(expression.left, `${path}.left`, issues),
+      right: coerceValueExpression(expression.right, `${path}.right`, issues),
+    };
+  }
   if (expression?.expr === 'controller_at_battlefield') return { expr: 'controller_at_battlefield' };
   if (expression?.expr === 'binding_status') {
     return {

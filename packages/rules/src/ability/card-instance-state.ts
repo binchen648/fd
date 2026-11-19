@@ -26,5 +26,6 @@ export function clearTransientCardTransformState(state: GameState, cardInstanceI
   delete cardState.reversed;
   delete cardState.attributeOverrides;
   if (state.abilityRuntime) state.abilityRuntime.ongoingEffects = state.abilityRuntime.ongoingEffects.filter(o =>
-    o.sourceCardId !== cardInstanceId || !o.ruleModifiers.some(m => m.definition.rule === 'card.attributes' || m.definition.rule === 'attack.currentPower' && m.definition.operation === 'multiply'));
+    o.sourceCardId !== cardInstanceId || !o.ruleModifiers.some(m => m.definition.rule === 'card.attributes' ||
+      ['attack.basePower','attack.currentPower'].includes(String(m.definition.rule)) && m.definition.operation === 'multiply'));
 }

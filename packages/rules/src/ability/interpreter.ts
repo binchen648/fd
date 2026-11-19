@@ -382,8 +382,11 @@ export function getReachableLocationsAlongArrows(s: GameState, from: string, max
 function constraint(s: GameState, ctx: EffectContext, candidate: CardInstance, c: RuleNode): boolean {
   const d = runtime(s).pack.cards[candidate.definitionId];
   switch (c.type) {
-    case 'base_power_at_most': return !!d && d.mode === 'automatic' && d.abilities.every(a => a.execution.mode === 'automatic') &&
-      d.cardFace.basePower !== undefined && evaluateFormula(d.cardFace.basePower, s, ctx.controllerId, candidate.instanceId).value <= Number(c.value);
+    case 'base_power_at_most': {
+      if (!d || d.mode !== 'automatic' || !d.abilities.every(a => a.execution.mode === 'automatic') || d.cardFace.basePower === undefined) return false;
+      try { return baseCardPower(s, candidate.instanceId).value <= Number(c.value); }
+      catch (error) { if (error instanceof RuleRejection && error.code === 'uninitialized_card_value') return false; throw error; }
+    }
     case 'has_card_id': return candidate.definitionId === c.cardId;
     case 'not_card_id': return candidate.definitionId !== c.cardId;
     case 'has_attribute': return getEffectiveCardAttributes(s, candidate.instanceId).includes(str(c.attribute));
@@ -787,6 +790,46 @@ function modifierControllerApplies(s: GameState, modifierControllerId: string, s
   }
   return false;
 }
+function orderedCardPowerModifiers(s: GameState, source: CardInstance) {
+  const starter = s.round.startingSeat ?? 1;
+  const playerOrder = (controllerId: string): number => {
+    if (controllerId === source.controllerPlayerId) return 0;
+    const seat = s.players.find(candidate => candidate.id === controllerId)?.seat;
+    return seat === undefined ? Number.MAX_SAFE_INTEGER : seat < starter ? seat + s.players.length : seat;
+  };
+  return liveOngoing(s).flatMap(o => o.ruleModifiers).sort((a, b) =>
+    Number(node(a.definition.priority).tier === 'explicit_exception') - Number(node(b.definition.priority).tier === 'explicit_exception') ||
+    playerOrder(a.controllerId) - playerOrder(b.controllerId) ||
+    Number(a.definition.operation === 'multiply') - Number(b.definition.operation === 'multiply'));
+}
+function baseCardPower(s: GameState, sourceId: string, modifiers = orderedCardPowerModifiers(s, card(s, sourceId))): { value: number; lines: CalculationLine[] } {
+  const source = card(s, sourceId);
+  const result = evaluateFormula(definition(s, sourceId)?.cardFace.basePower ?? 0, s, source.controllerPlayerId, sourceId);
+  for (const modifier of ((source as unknown as { powerModifiers?: Array<Record<string, unknown>> }).powerModifiers ?? [])) {
+    const value = Number(modifier.value ?? 0);
+    if (!Number.isFinite(value)) reject('invalid_modifier', 'Card power modifier must be finite');
+    if (modifier.kind === 'set') result.value = value;
+    else if (modifier.kind === 'add') continue; // Legacy card additions are current power, outside the printed base layer.
+    else if (modifier.kind === 'reverse_situation_event') continue;
+    else reject('unsupported', `Unsupported card power modifier: ${str(modifier.kind)}`);
+    result.lines.push({ label: str(modifier.sourceId) || str(modifier.id) || 'card_power_modifier', value: result.value });
+  }
+  for (const modifier of modifiers) {
+    const m = modifier.definition; const scope = node(m.scope);
+    if (m.rule !== 'attack.basePower' || modifier.sourceCardId !== sourceId) continue;
+    if (scope.object !== 'source_card' || Object.keys(scope).length !== 1 || m.operation !== 'multiply' || m.value !== 2 ||
+        Object.keys(m).some(k => !['id','operation','rule','scope','value'].includes(k)) ||
+        !runtime(s).ongoingEffects.some(o => o.ruleModifiers.includes(modifier) && o.sourceMustRemainActive === true &&
+          o.duration === 'this_round' && o.expiresAtRound === o.startRound + 1)) {
+      reject('unsupported', 'Unsupported attack.basePower modifier');
+    }
+    if (!modifierControllerApplies(s, modifier.controllerId, source, scope) ||
+        isProtectedFromOpponentEffects(s, source.controllerPlayerId, modifier.controllerId)) continue;
+    result.value *= 2;
+    result.lines.push({ label: str(m.printedClause) || str(m.id) || 'attack.basePower', value: result.value });
+  }
+  return result;
+}
 export function calculateCardPower(s: GameState, sourceId: string, environmentalPower = 0): { value: number; lines: CalculationLine[] } {
   if (runtime(s).cardState[sourceId]?.faceDown) return { value: 0, lines: [{ label: '暗置攻击无伤害结算', value: 0 }] };
   const source = card(s, sourceId); const d = definition(s, sourceId);
@@ -794,28 +837,21 @@ export function calculateCardPower(s: GameState, sourceId: string, environmental
   if (d?.cardType === 'master_skill' && persistentLock && situationForbidsAttribute(s, persistentLock.attribute)) {
     return { value: persistentLock.value, lines: [{ label: 'persistent_situation_attribute_power_lock', value: persistentLock.value }] };
   }
-  const result = evaluateFormula(d?.cardFace.basePower ?? 0, s, source.controllerPlayerId, sourceId);
+  const modifiers = orderedCardPowerModifiers(s, source);
+  const multipliesBase = modifiers.some(modifier => modifier.sourceCardId === sourceId && modifier.definition.rule === 'attack.basePower');
+  const result = multipliesBase ? baseCardPower(s, sourceId, modifiers)
+    : evaluateFormula(d?.cardFace.basePower ?? 0, s, source.controllerPlayerId, sourceId);
   for (const modifier of ((source as unknown as { powerModifiers?: Array<Record<string, unknown>> }).powerModifiers ?? [])) {
     const value = Number(modifier.value ?? 0);
     if (!Number.isFinite(value)) reject('invalid_modifier', 'Card power modifier must be finite');
-    if (modifier.kind === 'set') result.value = value;
-    else if (modifier.kind === 'add') result.value += value;
-    else if (modifier.kind === 'reverse_situation_event') continue;
+    if (modifier.kind === 'add') result.value += value;
+    else if (multipliesBase || modifier.kind === 'reverse_situation_event') continue;
+    else if (modifier.kind === 'set') result.value = value;
     else reject('unsupported', `Unsupported card power modifier: ${str(modifier.kind)}`);
     result.lines.push({ label: str(modifier.sourceId) || str(modifier.id) || 'card_power_modifier', value: result.value });
   }
   if (!Number.isFinite(environmentalPower)) reject('invalid_modifier', 'Environmental power must be finite');
   result.value += environmentalPower;
-  const startingSeat = s.round.startingSeat ?? 1;
-  const playerOrder = (controllerId: string): number => {
-    if (controllerId === source.controllerPlayerId) return 0;
-    const seat = s.players.find(candidate => candidate.id === controllerId)?.seat ?? startingSeat;
-    return (seat - startingSeat + s.players.length) % s.players.length + 1;
-  };
-  const modifiers = liveOngoing(s).flatMap(o => o.ruleModifiers).sort((a, b) =>
-    Number(node(a.definition.priority).tier === 'explicit_exception') - Number(node(b.definition.priority).tier === 'explicit_exception') ||
-    playerOrder(a.controllerId) - playerOrder(b.controllerId) ||
-    Number(a.definition.operation === 'multiply') - Number(b.definition.operation === 'multiply'));
   for (const modifier of modifiers) {
     const m = modifier.definition; const scope = node(m.scope);
     // Only card-scoped power rules feed per-card power; battle.totalPower is read by the resolver.
@@ -4640,7 +4676,9 @@ function pushResourceDirectives(s: GameState, ctx: EffectContext, results: Known
 
 function executeResolutionEffects(s: GameState, ctx: EffectContext, effects: RuleNode[]): void {
   try {
-    const normalized = normalizeResolutionDataFlowNodes(effects, `cards.${ctx.sourceCardId}.abilities.${ctx.abilityId}.effects`);
+    const ability = abilityDefinition(s, ctx.sourceCardId, ctx.abilityId);
+    const targetZones = Object.fromEntries(ability.targets.map(target => [str(target.id), str(node(target.scope).zone)]).filter(([, zone]) => !!zone));
+    const normalized = normalizeResolutionDataFlowNodes(effects, `cards.${ctx.sourceCardId}.abilities.${ctx.abilityId}.effects`, targetZones);
     const result = executeResolution({
       state: s,
       controllerId: ctx.controllerId,
@@ -5025,6 +5063,8 @@ function countPreflightFaceUpEffectPlays(s: GameState, ctx: EffectContext, a: Au
       continue;
     }
     if (effect.type === 'branch') {
+      // Non-play branches may depend on transaction results that do not yet exist.
+      if (!hasPotentialFaceUpEffectPlay([effect])) continue;
       const branch = nodes(effect.branches).find(b => b.else !== undefined || condition(s, ctx, node(b.if)));
       if (branch) additionalFaceUpCards += countPreflightFaceUpEffectPlays(s, ctx, a, nodes(branch.then ?? branch.else));
     }
@@ -5218,7 +5258,8 @@ function executeAbilityMutable(s: GameState, ctx: EffectContext): void {
   }
   if (isCardZoneCoreDirectActionRouteCandidate(a) || isFixedControllerAdvanceDrawActionSemantic(a) || isAnyLocationExceptWorkshopMovementSemantic(a) || isPlayActionRouteCandidate(a) || isPlaySourceCardWithCostResponseStructuralCandidate(a) || isAddToAttackRouteCandidate(a) || isActivateCardByIdTrigger(a) || isCloseSourceCardOnPlayedTrigger(a) || isResultBindingProductionBridgeRouteCandidate(a)) {
     try {
-      normalizeResolutionDataFlowNodes([...a.effects, ...a.creates], `cards.${ctx.sourceCardId}.abilities.${ctx.abilityId}.effects`);
+      const targetZones = Object.fromEntries(a.targets.map(target => [str(target.id), str(node(target.scope).zone)]).filter(([, zone]) => !!zone));
+      normalizeResolutionDataFlowNodes([...a.effects, ...a.creates], `cards.${ctx.sourceCardId}.abilities.${ctx.abilityId}.effects`, targetZones);
     } catch (error) {
       if (error instanceof DataFlowValidationError) reject('resolution_failed', error.message);
       throw error;
