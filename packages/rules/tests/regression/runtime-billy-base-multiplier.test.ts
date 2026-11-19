@@ -1,11 +1,11 @@
 import {readFileSync} from 'node:fs';
 import {describe,it,expect} from 'vitest';
 import {loadAuthoringJson} from '../../src/ability/loader';
-import {advanceAbilityPhase,calculateCardPower,initializeAbilityRuntime,resolveTargetCandidates} from '../../src/ability/interpreter';
+import {advanceAbilityPhase,calculateCardPower,initializeAbilityRuntime,resolveEffect,resolveTargetCandidates} from '../../src/ability/interpreter';
 import {createMatchSession} from '../../src/match-session';
 import {resolveBattlefield} from '../../src/core/combat-resolver';
 import {restoreTrustedAuthoringFixtureSession} from '../trusted-authoring-fixture';
-import {executeResolution, normalizeResolutionDataFlowNodes} from '../../src/ability/resolution-dataflow';
+import {executeResolution, isResultBindingProductionBridgeSemantic, normalizeResolutionDataFlowNodes} from '../../src/ability/resolution-dataflow';
 
 const archive=JSON.parse(readFileSync('packages/rules/tests/fixtures/b-billy-61b09b3.json','utf8'));
 const sourceDefinition='servant.billy.skill.sc-billy-2';
@@ -84,6 +84,28 @@ describe('Billy signed base-power activation contract',()=>{
     const loaded=loadAuthoringJson(billySkill2Archive);
     expect(loaded.report).toEqual([]);
     expect(loaded.cards[sourceDefinition]!.abilities.find(a=>a.id===abilityId)).toBeDefined();
+  });
+
+  it('accepts the exact bridge by its shape and rejects inverted Luck discriminators', () => {
+    const ability = loadAuthoringJson(billySkill2Archive).cards[sourceDefinition]!.abilities.find(a => a.id === abilityId)!;
+    const inverted = structuredClone(ability);
+    const luck = inverted.targets[0]!.constraints?.[2] as {conditions: Array<{type: string}>};
+    for (const entry of luck.conditions) entry.type = 'not_card_id';
+    expect(isResultBindingProductionBridgeSemantic(inverted)).toBe(false);
+    expect(isResultBindingProductionBridgeSemantic({...ability, id: 'fixture.shared-luck', printedClause: 'test fixture'})).toBe(true);
+  });
+
+  it('rejects source base doubling when detached from the actual Luck transaction', () => {
+    const input = structuredClone(billySkill2Archive);
+    const ability = input.cards[0].abilities.find((entry: {id: string}) => entry.id === abilityId);
+    const multiplier = ability.effects[1].branches[0].then[0];
+    ability.targets = [];
+    ability.effects = [multiplier];
+    const session = setup();
+    expect(loadAuthoringJson(input).report.some(issue => issue.abilityId === abilityId)).toBe(true);
+    expect(() => resolveEffect(session.state, {
+      controllerId: 'p1', sourceCardId: 'billy', abilityId, variables: {}, selections: {},
+    }, multiplier)).toThrow('Unsupported source card multiplier');
   });
 
   it.each(['basic.luck','card.luck'])('flips a same-zone controlled hidden %s and doubles only this physical source base',definitionId=>{

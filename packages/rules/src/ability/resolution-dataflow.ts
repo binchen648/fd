@@ -594,7 +594,7 @@ export function isResultBindingProductionBridgeRouteCandidate(ability: Authoring
 
 export function isResultBindingProductionBridgeSemantic(ability: AuthoringAbility): boolean {
   if (!isResultBindingProductionBridgeRouteCandidate(ability) || ability.execution.mode !== 'automatic') return false;
-  if (isBillyLuckActivationBridgeSemantic(ability)) return true;
+  if (hiddenLuckBasePowerBridgeModifier(ability)) return true;
   if (ability.conditions.length || ability.cost.length || ability.creates.length || ability.effects.length !== 5) return false;
   if (ability.activation.requiresSourceState !== 'active') return false;
   const firstTarget = record(ability.targets[0]);
@@ -627,15 +627,19 @@ export function isResultBindingProductionBridgeSemantic(ability: AuthoringAbilit
     isVictoryPointAward(secondAward, secondBinding);
 }
 
-function isBillyLuckActivationBridgeSemantic(ability: AuthoringAbility): boolean {
+export function hiddenLuckBasePowerBridgeModifier(input: unknown): Record<string, unknown> | undefined {
+  const ability = record(input);
+  const targets = nodeList(ability.targets);
   const onlyKeys = (input: Record<string, unknown>, allowed: string[]) => Object.keys(input).every(key => allowed.includes(key));
-  const target = record(ability.targets[0]);
+  const target = record(targets[0]);
   const targetScope = record(target.scope);
   const targetCount = record(target.count);
   const constraints = nodeList(target.constraints);
   const notActive = record(constraints[1]?.condition);
-  const luckAliases = nodeList(constraints[2]?.conditions).map(condition => value(condition.cardId)).sort();
-  const effects = ability.effects.map(record);
+  const luckConstraint = record(constraints[2]);
+  const luckIds = nodeList(luckConstraint.conditions);
+  const luckAliases = luckIds.map(condition => value(condition.cardId)).sort();
+  const effects = nodeList(ability.effects);
   const move = effects[0] ?? {};
   const destination = record(move.to);
   const branchEffect = effects[1] ?? {};
@@ -650,21 +654,23 @@ function isBillyLuckActivationBridgeSemantic(ability: AuthoringAbility): boolean
   const activation = record(ability.activation);
   const limit = record(ability.limit);
 
-  return ability.id === 'servant.billy.skill.sc-billy-2.activate-luck-and-double-base' &&
-    ability.kind === 'phase_action' && ability.printedClause === '战斗阶段：激活你的一张暗置的基础【幸运】牌，若如此将此牌的基本威力翻倍。' &&
-    ability.execution.mode === 'automatic' && !ability.conditions.length && !ability.cost.length && !ability.creates.length &&
-    !ability.ruleModifiers.length && !Object.keys(ability.lifecycle).length &&
+  const matches = ability.kind === 'phase_action' &&
+    record(ability.execution).mode === 'automatic' && !nodeList(ability.conditions).length && !nodeList(ability.cost).length && !nodeList(ability.creates).length &&
+    !nodeList(ability.ruleModifiers).length && !Object.keys(record(ability.lifecycle)).length &&
     onlyKeys(activation, ['phase','opens','requiresSourceState']) && activation.phase === 'combat' &&
     activation.opens === 'controller_combat_action_window' && activation.requiresSourceState === 'active' &&
     onlyKeys(limit, ['type','uses','scope']) && limit.type === 'per_round' && limit.uses === 1 && limit.scope === 'this_card' &&
-    ability.targets.length === 1 && onlyKeys(target, ['id','type','scope','count','constraints']) && target.id === 'hidden_luck' &&
+    targets.length === 1 && onlyKeys(target, ['id','type','scope','count','constraints']) && target.id === 'hidden_luck' &&
     target.type === 'card_instance' && onlyKeys(targetScope, ['zone','owner','controller']) && targetScope.zone === 'attack_area' &&
     targetScope.owner === 'controller' && targetScope.controller === 'self' && onlyKeys(targetCount, ['min','max']) &&
     targetCount.min === 1 && targetCount.max === 1 && constraints.length === 3 &&
-    constraints[0]?.type === 'card_face_down' && constraints[1]?.type === 'not' && onlyKeys(record(constraints[1]), ['type','condition']) &&
-    onlyKeys(notActive, ['type']) && notActive.type === 'card_active' && constraints[2]?.type === 'or' && luckAliases.length === 2 &&
+    constraints[0]?.type === 'card_face_down' && onlyKeys(record(constraints[0]), ['type']) &&
+    constraints[1]?.type === 'not' && onlyKeys(record(constraints[1]), ['type','condition']) &&
+    onlyKeys(notActive, ['type']) && notActive.type === 'card_active' &&
+    luckConstraint.type === 'or' && onlyKeys(luckConstraint, ['type','conditions']) && luckAliases.length === 2 &&
+    luckIds.every(condition => condition.type === 'has_card_id' && onlyKeys(condition, ['type','cardId'])) &&
     luckAliases[0] === 'basic.luck' && luckAliases[1] === 'card.luck' &&
-    ability.effects.length === 2 && onlyKeys(move, ['type','target','to','activate','bind']) && move.type === 'move_card' &&
+    effects.length === 2 && onlyKeys(move, ['type','target','to','activate','bind']) && move.type === 'move_card' &&
     move.target === 'hidden_luck' && onlyKeys(destination, ['zone','owner']) && destination.zone === 'attack_area' &&
     destination.owner === 'controller' && move.activate === true && move.bind === 'activated_luck' &&
     onlyKeys(branchEffect, ['type','branches']) && branchEffect.type === 'branch' && branches.length === 1 &&
@@ -675,6 +681,7 @@ function isBillyLuckActivationBridgeSemantic(ability: AuthoringAbility): boolean
     modifier.type === 'power_bonus' && modifier.operation === 'multiply' && modifier.rule === 'attack.basePower' && modifier.amount === 2 &&
     onlyKeys(modifierScope, ['subject']) && modifierScope.subject === 'source_card' && modifier.duration === 'this_round' &&
     modifier.sourceMustRemainActive === true;
+  return matches ? modifier : undefined;
 }
 
 function hasEffectType(effects: unknown[], wanted: string): boolean {

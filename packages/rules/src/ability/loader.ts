@@ -50,6 +50,7 @@ import {
 } from './game-start-player-status-assignment';
 import { isCloseActiveControlledCardRequirement, isRoundPlayBonusEffect } from './round-play-bonus';
 import { locationIds } from '../schema/location';
+import { hiddenLuckBasePowerBridgeModifier } from './resolution-dataflow';
 
 
 export function node(value: unknown): RuleNode {
@@ -365,7 +366,7 @@ export function isAcceptedControllerSkillManaException(a: AuthoringAbility | Rul
 export function isAcceptedSourceCardModifier(n: RuleNode): boolean {
   if (n.duration !== 'this_round' || n.sourceMustRemainActive !== true ||
       Object.keys(node(n.scope)).length !== 1 || node(n.scope).subject !== 'source_card') return false;
-  if (n.type === 'power_bonus') return n.operation === 'multiply' && ['attack.basePower','attack.currentPower'].includes(str(n.rule)) && n.amount === 2 &&
+  if (n.type === 'power_bonus') return n.operation === 'multiply' && n.rule === 'attack.currentPower' && n.amount === 2 &&
     Object.keys(n).every(k => ['type','operation','rule','amount','scope','duration','sourceMustRemainActive'].includes(k));
   return n.type === 'attribute_bonus' && n.attributesFromBinding === 'treasury_discarded' &&
     Object.keys(n).every(k => ['type','attributesFromBinding','scope','duration','sourceMustRemainActive'].includes(k));
@@ -376,11 +377,12 @@ export function isAcceptedSourceBoundAggregate(n: RuleNode): boolean {
     Object.keys(node(n.scope)).length === 1 && node(n.scope).subject === 'controller' &&
     Object.keys(n).every(k=>['type','operation','aggregate','scope','amount','duration','sourceMustRemainActive'].includes(k));
 }
-function invalidSourceBoundAggregate(value: unknown): boolean {
-  if (Array.isArray(value)) return value.some(invalidSourceBoundAggregate);
+function invalidSourceBoundAggregate(value: unknown, permittedModifier?: RuleNode): boolean {
+  if (value === permittedModifier) return false;
+  if (Array.isArray(value)) return value.some(child => invalidSourceBoundAggregate(child, permittedModifier));
   if (!value || typeof value !== 'object') return false;
   const n=node(value);
-  return (n.sourceMustRemainActive !== undefined && !isAcceptedSourceBoundAggregate(n) && !isAcceptedSourceCardModifier(n)) || Object.values(n).some(invalidSourceBoundAggregate);
+  return (n.sourceMustRemainActive !== undefined && !isAcceptedSourceBoundAggregate(n) && !isAcceptedSourceCardModifier(n)) || Object.values(n).some(child => invalidSourceBoundAggregate(child, permittedModifier));
 }
 function containsSourceBoundAggregate(value: unknown): boolean {
   if (Array.isArray(value)) return value.some(containsSourceBoundAggregate);
@@ -460,6 +462,7 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
       visit(root, 0, path);
     };
     let declaredResultBindings = new Set<string>();
+    let permittedSourceBaseMultiplier: RuleNode | undefined;
     const scan = (value: unknown, path: string, abilityId?: string): void => {
       if (Array.isArray(value)) { value.forEach((v, i) => scan(v, `${path}[${i}]`, abilityId)); return; }
       if (!value || typeof value !== 'object') return;
@@ -556,7 +559,8 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
       if (n.optionalCost && str(node(n.optionalCost).type) !== 'pay_mana') issue(`${path}.optionalCost`, 'Only optional mana payment is supported', abilityId);
       if (n.type === 'look_at_deck_top' && (n.resultZone !== 'looked_cards' || n.count === undefined)) issue(`${path}.resultZone`, 'Deck look requires a count and looked_cards temporary zone', abilityId);
       if (n.type === 'create_modifier' && node(n.modifier).type === 'power_bonus' &&
-          node(n.modifier).operation === 'multiply' && !isAcceptedSourceCardModifier(node(n.modifier))) {
+          node(n.modifier).operation === 'multiply' && (!permittedSourceBaseMultiplier || n.modifier !== permittedSourceBaseMultiplier) &&
+          !isAcceptedSourceCardModifier(node(n.modifier))) {
         issue(path, 'Unsupported source card multiplier', abilityId);
       }
       if (n.type === 'create_modifier' && node(n.modifier).type === 'attribute_bonus') {
@@ -676,9 +680,11 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
       };
       walkBinds(nodes(a.effects));
       declaredResultBindings = new Set(orderedBinds);
+      permittedSourceBaseMultiplier = hiddenLuckBasePowerBridgeModifier(a);
       for (const field of ['effects', 'conditions', 'cost', 'creates']) scan(a[field], field, id);
       if (invalidTerrainLayer(a)) issue('effects', 'Unsupported terrain layer shape', id);
-      if (invalidSourceBoundAggregate(a) || (containsSourceBoundAggregate(a) && node(a.activation).requiresSourceState !== 'active')) issue('effects','Unsupported source-bound aggregate shape',id);
+      if (invalidSourceBoundAggregate(a, permittedSourceBaseMultiplier) || (containsSourceBoundAggregate(a) && node(a.activation).requiresSourceState !== 'active')) issue('effects','Unsupported source-bound aggregate shape',id);
+      permittedSourceBaseMultiplier = undefined;
       const validatePlacement = (v: unknown): void => {
         if (Array.isArray(v)) { v.forEach(validatePlacement); return; }
         if (!v || typeof v !== 'object') return;
