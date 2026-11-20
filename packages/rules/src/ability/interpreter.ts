@@ -1,3 +1,4 @@
+import { cardsCanPlayTogether, isCrowdedBattleCondition, terminalBattleOpponentCount } from './play-alone-defeat-residual';
 import { addManaTransactionRoundPower, acceptedManaTransactionAbilityAtSource, containsManaTransactionPrivilegedNode, isAcceptedManaTransactionAbility, isAcceptedGrantSameLocationOpponentsManaAbility, isAcceptedLoseAllManaRoundPowerAbility, isAcceptedSelfManaOverflowPowerCloseAbility, GRANT_SAME_LOCATION_OPPONENTS_MANA_EFFECT, LOSE_ALL_MANA_ROUND_POWER_EFFECT } from './mana-transaction-capability';
 import { containsDeckRecycleReplayGrowthPrivilegedNode, isAcceptedDeckRecycleReplayGrowthAbility, isAcceptedAutomaticRecycleKeepGainCounterAbility, isAcceptedSpendCounterIgnoreBattleLossAbility, isAcceptedDiscardBasicReplayCounterAbility, isAcceptedPhysicalCardReplayGrowthAbility } from './deck-recycle-replay-growth-capability';
 import { effectiveCardDefinition, dissolveTemporaryAttacks, temporaryCopySource, isClosedTemporarySource, isTemporaryContinuationAnchor, dissolvedTemporarySource, hasTemporaryCopyTarget, hasOnlyRoundHandVisibilityLifecycle } from './temporary-attacks';
@@ -1268,6 +1269,10 @@ function condition(s: GameState, ctx: EffectContext, c: RuleNode): boolean {
     case 'controller_sole_winner': return ctx.event?.battleResult?.winners.length === 1 && ctx.event.battleResult.winners[0] === p.id;
     case 'event_player_is_controller':
     case 'event_player_is_opponent': return eventPlayerRelationCondition(s, ctx, c);
+    case 'event_battlefield_equals_controller':
+      return terminalBattleOpponentCount(s, ctx.controllerId, ctx.event) !== undefined;
+    case 'event_battle_opponent_count_at_least':
+      return c.count === 2 && (terminalBattleOpponentCount(s, ctx.controllerId, ctx.event) ?? -1) >= c.count;
     case 'source_active':
     case 'source_owned': return sourceStateCondition(s, ctx, c);
     case 'event_player_won_combat':
@@ -1806,6 +1811,7 @@ function canPlayAdvanceGroup(s: GameState, ctx: EffectContext, companionId: stri
   if (!source || !companion || [source, companion].some(candidate => candidate.ownerPlayerId !== ctx.controllerId ||
       candidate.controllerPlayerId !== ctx.controllerId || !['hand', 'skill'].includes(candidate.zone))) return false;
   if (faceUpCardPlayLimitReached(s, ctx.controllerId, 2)) return false;
+  if (!cardsCanPlayTogether(s, [source.instanceId, companion.instanceId])) return false;
   if ([source, companion].some(candidate => playFailure(s, ctx.controllerId, candidate.instanceId, false, true, true, true, false, false, true))) return false;
   try { return cardManaCost(s, source.instanceId) + cardManaCost(s, companion.instanceId) <= player(s, ctx.controllerId).mana; }
   catch { return false; }
@@ -1875,6 +1881,8 @@ function regularAttackPlan(s: GameState, playerId: string, required: PlayCardAct
       if (cost > budget || picked.length > target || picked.length + remaining.length - index < target) return undefined;
       if (picked.length === target) {
         if (mandatory.some(id => !picked.some(choice => choice.cardInstanceId === id))) return undefined;
+        const batch = [...picked, ...required.filter(choice => isRequiredAdditionalPlayCard(s, choice.cardInstanceId))];
+        if (!cardsCanPlayTogether(s, batch.map(choice => choice.cardInstanceId))) return undefined;
         const faceUpCount = picked.filter(choice => !choice.faceDown).length + required.filter(choice => isRequiredAdditionalPlayCard(s, choice.cardInstanceId) && !choice.faceDown).length;
         if (requireFaceUp && picked.length > 0 && !faceUpCount || faceUpCount > 0 && faceUpCardPlayLimitReached(s, playerId, faceUpCount)) return undefined;
         return requiredPlayClosures(s, playerId, picked) ? picked : undefined;
@@ -1943,11 +1951,15 @@ export function getLegalActions(s: GameState, playerId: string): LegalAction[] {
   }
 
   if (staged.length && s.round.prioritySeat === p.seat) {
-    if (!turn || regularAttackPlan(s, playerId, staged, true, planContext)) result.push({ type: 'confirm_staged_attack' });
+    const stagedIds = staged.map(entry => entry.cardInstanceId);
+    if (cardsCanPlayTogether(s, stagedIds) && (!turn || regularAttackPlan(s, playerId, staged, true, planContext))) {
+      result.push({ type: 'confirm_staged_attack' });
+    }
     result.push({ type: 'cancel_staged_attack' });
     const hasOrdinaryStagedAttack = staged.some((entry) =>
       entersAttackArea(s, entry.cardInstanceId) && !isRequiredAdditionalPlayCard(s, entry.cardInstanceId));
     for (const c of s.cards.filter(c => c.controllerPlayerId === playerId && !staged.some(entry => entry.cardInstanceId === c.instanceId))) {
+      if (!cardsCanPlayTogether(s, [...stagedIds, c.instanceId])) continue;
       const allowRequiredAdditional = hasOrdinaryStagedAttack && isRequiredAdditionalPlayCard(s, c.instanceId);
       if (!playFailure(s, playerId, c.instanceId, false, false, false, false, allowRequiredAdditional) && entersAttackArea(s, c.instanceId) &&
           (!turn || regularAttackPlan(s, playerId, [...staged, { type: 'play_card', cardInstanceId: c.instanceId }], false, planContext))) {
@@ -3086,6 +3098,10 @@ export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode
     default: {
       if (effect.type === 'close_source_card' && isCardCloseForbidden(s, ctx.sourceCardId)) {
         reject('resolution_failed', 'Close source card is forbidden by a live rule modifier.');
+      }
+      if (effect.type === 'close_source_card' && a.conditions.some(isCrowdedBattleCondition)) {
+        closeOwnAttack(s, ctx.controllerId, ctx.sourceCardId);
+        break;
       }
       // Final Rules 9.2: declining power comparison does not end engagement.
       const discardOpponentIds = effect.type === 'opponents_random_discard'
@@ -6679,6 +6695,9 @@ function playBatch(s: GameState, playerId: string, choices: PlayCardAction[], qu
   advanceGroupException = false, sourceZones: readonly string[] = ['hand', 'skill']): void {
   if (hasEffectDefeat(s, playerId)) reject('defeated_cannot_play', 'A defeated player cannot play cards');
   if (new Set(choices.map(c => c.cardInstanceId)).size !== choices.length) reject('illegal_action', 'Duplicate card in play batch');
+  if (!cardsCanPlayTogether(s, choices.map(choice => choice.cardInstanceId))) {
+    reject('illegal_action', 'This card must be played alone');
+  }
   const faceUpChoiceCount = choices.filter((choice) => choice.faceDown !== true).length;
   if (faceUpChoiceCount > 0 && faceUpCardPlayLimitReached(s, playerId, faceUpChoiceCount)) {
     reject('face_up_card_play_limit_reached', 'Face-up card play limit reached for this round');

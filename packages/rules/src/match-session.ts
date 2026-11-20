@@ -2776,7 +2776,7 @@ export class MatchSession {
   private discardRoundAttackAreaCards(): void {
     for (const card of this.state.cards.filter((candidate) => candidate.zone === 'attack_area')) {
       if (this.state.abilityRuntime?.cardState[card.instanceId]?.temporaryAttack) continue;
-      const definition = this.rawCards.get(card.definitionId);
+      const definition = this.state.abilityRuntime?.pack.cards[card.definitionId] ?? this.rawCards.get(card.definitionId);
       const abilities = (Array.isArray(definition?.abilities) ? definition.abilities : []) as Array<{ kind?: string; lifecycle?: { cleanup?: string } }>;
       const shouldRemainActive = abilities.some((ability) =>
         ability.kind === 'residual' &&

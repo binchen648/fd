@@ -1,0 +1,92 @@
+import type { GameState } from '../schema/game';
+import type { AbilityEvent, RuleNode } from './types';
+
+const soloRule = 'card_play_with_others';
+const terminalConditions = ['event_battlefield_equals_controller', 'event_battle_opponent_count_at_least'];
+const activeLifecycle = { duration: 'while_active', starts: 'immediate', cleanup: 'remain_active' };
+
+function record(value: unknown): RuleNode {
+  return value && typeof value === 'object' && !Array.isArray(value) ? value as RuleNode : {};
+}
+function list(value: unknown): RuleNode[] {
+  return Array.isArray(value) ? value as RuleNode[] : [];
+}
+function matches(value: unknown, expected: RuleNode): boolean {
+  const actual = record(value);
+  return Object.keys(actual).length === Object.keys(expected).length &&
+    Object.entries(expected).every(([key, wanted]) => actual[key] === wanted);
+}
+function automaticEnvelope(a: RuleNode, compiled = false): boolean {
+  const execution = record(a.execution);
+  return execution.mode === 'automatic' && Object.keys(execution).every(key => ['mode', 'allowedOperations'].includes(key)) &&
+    (compiled || execution.allowedOperations === undefined || (Array.isArray(execution.allowedOperations) && !execution.allowedOperations.length)) &&
+    ['targets', 'cost', 'creates'].every(key => Array.isArray(a[key]) && !list(a[key]).length) &&
+    ['limit', 'visibility'].every(key => matches(a[key], {})) &&
+    matches(a.responseWindow, compiled ? {order: 'turn_order', passBehavior: 'decline_this_window'} : {});
+}
+
+export function isSoloPlayRule(value: unknown): boolean {
+  return record(value).rule === soloRule;
+}
+export function soloPlayDefinition(a: RuleNode, compiled = false): string | undefined {
+  const modifiers = list(a.ruleModifiers);
+  const m = modifiers[0];
+  if (!m || !isSoloPlayRule(m) || a.kind !== 'passive' || !automaticEnvelope(a, compiled) ||
+      !matches(a.activation, {}) || !matches(a.lifecycle, {}) ||
+      list(a.conditions).length || list(a.effects).length || modifiers.length !== 1) return undefined;
+  const scope = record(m.scope);
+  const cards = record(scope.cards);
+  const ids = cards.definitionIds;
+  if (m.operation === 'forbid' && Object.keys(m).every(key => ['id', 'printedClause', 'operation', 'rule', 'scope'].includes(key)) &&
+      Object.keys(scope).length === 2 && scope.subject === 'controller' && Object.keys(cards).length === 1 &&
+      Array.isArray(ids) && ids.length === 1 && typeof ids[0] === 'string') return ids[0];
+}
+
+export function isDefeatIgnoreRule(value: unknown): boolean {
+  return record(value).rule === 'defeat';
+}
+export function isActiveDefeatIgnoreAbility(a: RuleNode): boolean {
+  const modifiers = list(a.ruleModifiers);
+  const m = modifiers[0];
+  const conditions = list(a.conditions);
+  return !!m && isDefeatIgnoreRule(m) && m.operation === 'ignore' && a.kind === 'residual' &&
+    automaticEnvelope(a) && matches(a.activation, {}) && matches(a.lifecycle, activeLifecycle) &&
+    list(a.effects).length === 0 && conditions.length === 1 && matches(conditions[0], {type: 'source_active'}) &&
+    modifiers.length === 1 && matches(m.scope, {subject: 'controller'}) && matches(m.lifecycle, activeLifecycle) &&
+    Object.keys(m).every(key => ['id', 'printedClause', 'operation', 'rule', 'scope', 'lifecycle'].includes(key));
+}
+
+export function isCrowdedBattleCondition(value: unknown): boolean {
+  return terminalConditions.includes(String(record(value).type));
+}
+export function isCrowdedTerminalCloseAbility(a: RuleNode): boolean {
+  const effects = list(a.effects);
+  const conditions = list(a.conditions);
+  return a.kind === 'forced_trigger' && automaticEnvelope(a) &&
+    matches(a.activation, {trigger: 'after_battle_result_determined'}) && matches(a.lifecycle, activeLifecycle) &&
+    effects.length === 1 && matches(effects[0], {type: 'close_source_card'}) && list(a.ruleModifiers).length === 0 &&
+    conditions.length === 3 && matches(conditions[0], {type: 'source_active'}) &&
+    matches(conditions[1], {type: terminalConditions[0]}) && matches(conditions[2], {type: terminalConditions[1], count: 2});
+}
+
+export function cardsCanPlayTogether(state: GameState, cardIds: readonly string[]): boolean {
+  if (cardIds.length < 2) return true;
+  const pack = state.abilityRuntime?.pack;
+  return !cardIds.some(id => {
+    const physical = state.cards.find(card => card.instanceId === id);
+    const definition = physical && pack?.cards[physical.definitionId];
+    return definition?.abilities.some(a => soloPlayDefinition({...a}, true) === definition.id);
+  });
+}
+
+/** Trust the staged phase terminal produced by settlement, including its frozen participants. */
+export function terminalBattleOpponentCount(state: GameState, controllerId: string, event?: AbilityEvent): number | undefined {
+  const terminal = state.abilityRuntime?.pendingBattleTerminalEvent;
+  if (event?.type !== 'after_battle_ended' || terminal?.id !== event.id ||
+      !terminal.battlePhaseResolutionId || event.battlePhaseResolutionId !== terminal.battlePhaseResolutionId ||
+      terminal.id !== `${terminal.battlePhaseResolutionId}:after_battle_ended`) return undefined;
+  const locationId = state.players.find(player => player.id === controllerId)?.locationId;
+  const outcome = terminal.battleOutcomes?.find(entry =>
+    entry.battlefieldId === locationId && entry.participantPlayerIds?.includes(controllerId));
+  return outcome?.participantPlayerIds ? new Set(outcome.participantPlayerIds.filter(id => id !== controllerId)).size : undefined;
+}
