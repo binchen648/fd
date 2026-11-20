@@ -371,9 +371,11 @@ function buildParticipantBreakdown(
 export function deriveBattleParticipantsFromState(
   state: GameState,
   battlefieldId: CombatResolutionInput["battlefieldId"],
+  requestedPlayerIds?: readonly string[],
 ): CombatParticipantInput[] {
   return state.players
-    .filter((player) => player.status === "active" && player.locationId === battlefieldId)
+    .filter((player) => player.status === "active" && player.locationId === battlefieldId &&
+      (requestedPlayerIds === undefined || requestedPlayerIds.includes(player.id)))
     .map((player) => {
       const publicAttackCards = state.cards.filter((card) => {
         if (card.controllerPlayerId !== player.id || !isCombatCardZone(state, card)) {
@@ -469,10 +471,15 @@ export function deriveBattleParticipantsFromState(
 /** Current public power only; never runs battle events, scoring, or winner determination. */
 export function projectCurrentPlayerPowers(state: GameState, playerIds: string[]): Record<string, number> {
   const powers: Record<string, number> = {};
-  const locations = new Set(state.players.filter(player => playerIds.includes(player.id)).flatMap(player => player.locationId ? [player.locationId] : []));
+  // A pending resolution can still initialize its controller's card values.
+  // Omit that unsettled quote rather than inventing an initialized power.
+  const pending = state.abilityRuntime?.pendingDecision;
+  const pendingController = pending?.context.event?.type === 'on_card_played' ? pending.controllerId : undefined;
+  const requested = playerIds.filter(id => id !== pendingController);
+  const locations = new Set(state.players.filter(player => requested.includes(player.id)).flatMap(player => player.locationId ? [player.locationId] : []));
   for (const locationId of locations) {
-    for (const participant of deriveBattleParticipantsFromState(state, locationId)) {
-      if (playerIds.includes(participant.playerId)) powers[participant.playerId] = buildParticipantBreakdown(state, locationId, participant).effectivePower;
+    for (const participant of deriveBattleParticipantsFromState(state, locationId, requested)) {
+      powers[participant.playerId] = buildParticipantBreakdown(state, locationId, participant).effectivePower;
     }
   }
   return powers;

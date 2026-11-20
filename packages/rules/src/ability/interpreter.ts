@@ -1017,6 +1017,8 @@ function candidates(s: GameState, ctx: EffectContext, target: RuleNode): string[
         return !l.occupancyLimit || s.players.filter(p => p.status === 'active' && p.id !== ctx.controllerId && p.locationId === id).length < l.occupancyLimit;
       });
   }
+  const basePowerMatches = target.selector === 'same_base_power_non_residual_attacks'
+    ? new Set(sameBasePowerCloseTargets(s, ctx)) : undefined;
   const scope = node(target.scope);
   const zones = (Array.isArray(scope.zone) ? scope.zone : [scope.zone]).map((entry) => str(entry) === 'battle_area' ? 'attack_area' : str(entry));
   const alreadySelected = new Set(Object.values(ctx.selections).flat());
@@ -1025,6 +1027,7 @@ function candidates(s: GameState, ctx: EffectContext, target: RuleNode): string[
   const revealBinding = typeof target.targetsFromBinding === 'string' ? ctx.bindings?.[target.targetsFromBinding] : undefined;
   const group = ability && approvedAdvanceGroup(ability);
   return s.cards.filter(c =>
+    (!basePowerMatches || basePowerMatches.has(c.instanceId)) &&
     (!group || group.target !== target.id || canPlayAdvanceGroup(s, ctx, c.instanceId, group)) &&
     (typeof target.targetsFromBinding !== 'string' || revealBinding?.effectType === 'reveal_hands' &&
       (revealBinding.revealedCards ?? []).some(entry => entry.cardId === c.instanceId && canPlayRevealedHandCard(s, ctx, entry))) &&
@@ -2880,6 +2883,24 @@ export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode
       installAnchoredReversal(s,ctx);
       break;
     }
+    case 'close_cards': {
+      const ref = str(effect.target), declaration = a.targets.find(t => t.id === ref && t.type === 'card_instance');
+      if (!declaration || !Object.prototype.hasOwnProperty.call(ctx.selections, ref)) reject('invalid_target', 'Closing requires a declared selected card target');
+      const ids = [...new Set(ctx.selections[ref] ?? [])];
+      for (const id of ids) {
+        const target = card(s,id), state = runtime(s).cardState[id];
+        if (id === ctx.sourceCardId || !['attack_area','field'].includes(target.zone) || !state?.active || state.faceDown) reject('illegal_target','Close target is no longer an active board card');
+      }
+      let closed = 0;
+      for (const id of ids) {
+        const target = card(s,id);
+        if (isProtectedFromOpponentEffects(s,target.controllerPlayerId,ctx.controllerId) || isCardCloseForbidden(s,id)) continue;
+        closeOwnAttack(s,target.controllerPlayerId,id);closed++;
+      }
+      if (str(effect.resultVar)) ctx.variables[str(effect.resultVar)] = ids.length;
+      recordBinding(ctx,effect,closed);
+      break;
+    }
     case 'create_modifier': {
       installCreatedPowerModifier(s, ctx, effect);
       const scope = node(node(effect.modifier).scope);
@@ -2979,10 +3000,17 @@ function findPendingTargetRestoreSpec(
     const target = a.targets.find(t => t.id === targetRef);
     // An effect that declares no resolvable target ends target collection for this window.
     if (!target) return undefined;
-    if (Object.prototype.hasOwnProperty.call(ctx.selections, targetRef)) continue;
+    if (Object.prototype.hasOwnProperty.call(ctx.selections, targetRef)) {
+      if (effect.type === 'close_cards') return undefined; // Produce closure results before reading a dependent branch.
+      continue;
+    }
     const count = node(target.count); const min = Number(count.min ?? 1); const max = Number(count.max ?? 1);
     const choices = candidates(s, ctx, target);
     if (choices.length < min) reject('no_legal_target', 'No legal target remains');
+    if (target.selector === 'same_base_power_non_residual_attacks') {
+      if (choices.length > max) reject('invalid_count','Automatic close targets exceed the declared bound');
+      ctx.selections[targetRef] = choices;return undefined;
+    }
     if (a.activation.trigger === 'on_card_enters_skill_zone' && min === 0 && choices.length === 0) { ctx.selections[targetRef] = []; continue; }
     return { target, candidates: choices, min, max, remainingEffects: effects };
   }
@@ -3648,16 +3676,33 @@ function stageOpponentCloseToOne(s: GameState, ctx: EffectContext, a: AuthoringA
   installOpponentCloseToOneServerAuthority(s, queue);
   stageNextOpponentCloseToOneDecision(s);
 }
+function sameBasePowerCloseTargets(s: GameState, ctx: EffectContext): string[] {
+  const location = player(s, ctx.controllerId).locationId;
+  if (!isBattlefield(s, location)) return [];
+  const atBattlefield = new Set(s.players.filter(p => p.status === 'active' && p.locationId === location).map(p => p.id));
+  const pool = s.cards.filter(c => c.zone === 'attack_area' && active(s, c.instanceId) &&
+    !runtime(s).cardState[c.instanceId]?.faceDown && isAttack(definition(s, c.instanceId)) && atBattlefield.has(c.controllerPlayerId));
+  const values = new Map(pool.map(c => [c.instanceId, baseCardPower(s, c.instanceId).value]));
+  return pool.filter(c => c.instanceId !== ctx.sourceCardId && !residualAttackInstance(s, c.instanceId) &&
+    pool.some(other => other.instanceId !== c.instanceId && values.get(other.instanceId) === values.get(c.instanceId)))
+    .map(c => c.instanceId);
+}
+
+function residualAttackInstance(s: GameState, instanceId: string): boolean {
+  const cardState = runtime(s).cardState[instanceId] as { residual?: boolean } | undefined;
+  return cardState?.residual ?? isResidualAttackCardDefinition(definition(s, instanceId));
+}
+
 /** Canonical self-close consumer: an owner's required close is not opponent prevention. */
 function closeOwnAttack(s: GameState, controllerId:string, instanceId:string):void {
  const target=card(s,instanceId),d=definition(s,instanceId),r=runtime(s),state=r.cardState[instanceId];
  if(target.controllerPlayerId!==controllerId||!['attack_area','field'].includes(target.zone)||!d||!state?.active||state.faceDown)reject('illegal_target','Required own attack is no longer active');
  state.active=false;clearTransientCardTransformState(s,instanceId);
  const limiter=perGamePlayLimit(d);
- if(isResidualAttackCardDefinition(d)&&limiter&&(r.abilityUsage[`play:${instanceId}:${limiter.key}`]??0)>=limiter.uses){target.zone='removed_from_game';target.visibility={scope:'public'};state.faceDown=false;}
- else if(['servant_skill','master_skill'].includes(d.cardType)){moveCard(s,instanceId,'skill');target.controllerPlayerId=target.ownerPlayerId;state.faceDown=false;}
+ if(residualAttackInstance(s,instanceId)&&limiter&&(r.abilityUsage[`play:${instanceId}:${limiter.key}`]??0)>=limiter.uses){target.zone='removed_from_game';target.visibility={scope:'public'};state.faceDown=false;}
+ else if(['servant_skill','master_skill'].includes(d.cardType)){target.controllerPlayerId=target.ownerPlayerId;state.faceDown=false;moveCard(s,instanceId,'skill');}
  else {state.faceDown=true;target.visibility={scope:'owner_only',ownerPlayerId:target.ownerPlayerId};}
- r.events.push({type:'attack_closed',playerId:controllerId,sourceCardId:instanceId});
+ runtime(s).events.push({type:'attack_closed',playerId:controllerId,sourceCardId:instanceId});
 }
 function closeOpponentCardForCloseToOne(s: GameState, decisionPlayerId: string, instanceId: string): void {
   const target = card(s, instanceId);
@@ -5106,7 +5151,8 @@ function executeEffects(s: GameState, ctx: EffectContext, effects: RuleNode[]): 
     const effect = effects[i]!;
     if (effect.type === 'branch') {
       const branch = nodes(effect.branches).find(b => b.else !== undefined || condition(s, ctx, node(b.if)));
-      if (branch) executeEffects(s, ctx, [...nodes(branch.then ?? branch.else), ...effects.slice(i + 1)]);
+      if (!branch) continue;
+      executeEffects(s, ctx, [...nodes(branch.then ?? branch.else), ...effects.slice(i + 1)]);
       return;
     }
     resolveEffect(s, ctx, effect);

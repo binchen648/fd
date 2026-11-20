@@ -261,7 +261,7 @@ export function declaredStoredCardValueIds(card: RuleNode): Set<string> {
 }
 
 const supportedTypes = new Set([
-  'apply_defeat_status', 'store_card_value',
+  'apply_defeat_status', 'store_card_value', 'close_cards',
   'replace_phase_abilities', 'schedule_at_player_action_end',
   'play_card_group',
   'reveal_hands', 'play_revealed_card', 'close_active_controlled_card', 'schedule_round_bonus',
@@ -628,6 +628,14 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
         if (!path.startsWith('conditions')) issue(path, 'Event-location relation condition is supported only under ability conditions', abilityId);
         if (!isAcceptedEventLocationEqualsControllerCondition(n)) issue(path, 'Event-location relation condition must contain only type', abilityId);
       }
+      if (n.type === 'close_cards') {
+        const ability = nodes(raw.abilities).find(a => str(a.id) === abilityId);
+        const target = nodes(ability?.targets).find(t => t.id === n.target && t.type === 'card_instance');
+        if (!target || (target.selector !== undefined && target.selector !== 'same_base_power_non_residual_attacks') ||
+            Object.keys(n).some(k => !['type','id','target','resultVar','bind'].includes(k))) {
+          issue(path, 'Close requires a declared card target and an accepted selector/envelope', abilityId);
+        }
+      }
       if (n.type === 'base_power_at_most' && (typeof n.value !== 'number' || !Number.isFinite(n.value))) issue(`${path}.value`, 'Base power bound must be finite', abilityId);
       if (['move_card', 'move_source_card', 'move_all_remaining', 'create_card'].includes(str(n.type)) &&
         !['hand', 'deck', 'discard', 'field', 'skill', 'attack_area', 'removed_from_game'].includes(str(node(n.to).zone))) issue(`${path}.to.zone`, 'Unsupported or missing destination zone', abilityId);
@@ -681,7 +689,7 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
     scan(raw.playRequirements, 'playRequirements');
     validateStoredNodes(raw.playRequirements, 'playRequirements', 'dead');
     validateStoredNodes(node(raw.cardFace).cost, 'cardFace.cost', 'dead');
-    validateStoredNodes(node(raw.cardFace).basePower, 'cardFace.basePower', 'dead');
+    validateStoredNodes(node(raw.cardFace).basePower, 'cardFace.basePower', 'formula');
     if (face.cost !== undefined && !(typeof face.cost === 'number' && Number.isFinite(face.cost) && face.cost >= 0)) {
       const cost = node(face.cost);
       if (cost.formula === undefined || Object.keys(cost).some(key => key !== 'formula' && key !== 'printedExpression') ||

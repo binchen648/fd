@@ -107,11 +107,11 @@ describe('Medea stored battle declaration and recovery', () => {
  }
 });
 
-it('rejects activation-local stored values in printed power until the pending quote consumer is available', () => {
+it('rejects activation-local stored values in printed costs', () => {
  const archive = JSON.parse(readFileSync('packages/rules/tests/fixtures/b-medea-rule-breaker-isolation.json', 'utf8'));
  const source = archive.cards.find((card: { id: string }) => card.id === 'servant.medea.skill.sc-medea-1');
- source.cardFace.basePower = { formulaRef: 'card.storedValue', id: 'medea-battle' };
+ source.cardFace.cost = { formulaRef: 'card.storedValue', id: 'medea-battle' };
  expect(loadAuthoringJson(archive).report).toContainEqual(expect.objectContaining({
-  cardId: source.id, path: 'cardFace.basePower', status: 'unsupported',
+  cardId: source.id, path: 'cardFace.cost', status: 'unsupported',
  }));
 });
