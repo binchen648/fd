@@ -38,7 +38,9 @@ describe('COPY-02: printed canonical attacks use the native interpreter (test-on
   expect(activate(s,'original','boost').ok).toBe(true);
   (s.state.cards.find(c=>c.instanceId==='original') as any).powerModifiers=[{kind:'add',value:100}];
   const pack=structuredClone(s.state.abilityRuntime!.pack);const id=copyAttack(s);
-  expect(calculateCardPower(s.state,id).value).toBe(4);expect(activate(s,id,'boost').ok).toBe(true);
+  expect(calculateCardPower(s.state,id).value).toBe(4);
+  expect(s.getPlayerView('p2').cards.find(c=>c.instanceId===id)?.temporaryAttack?.printedText).toBe('printed boost');
+  expect(activate(s,id,'boost').ok).toBe(true);
   const before=s.getState();expect(activate(s,id,'boost').ok).toBe(false);expect(s.getState()).toEqual(before);
   expect(s.state.abilityRuntime!.pack).toEqual(pack);
   s=restoreTrustedAuthoringFixtureSession(s.serializeSession());expect(calculateCardPower(s.state,id).value).toBe(4);

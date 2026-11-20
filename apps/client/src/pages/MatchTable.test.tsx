@@ -980,3 +980,23 @@ it('shows only the authorized deck bottom alongside the public deck count', () =
   expect(screen.getByLabelText('事件牌堆底')).toHaveTextContent('盈月之仪');
   expect(screen.getByLabelText('局势牌堆底')).toHaveTextContent('转机');
 });
+
+it('refreshes an open temporary attack inspection and closes it on server removal', async () => {
+ const user = userEvent.setup();
+ const projected = structuredClone(fixture);
+ const id = 'temporary-attack-999';
+ const name = '临时复制 · 动态魔术';
+ projected.cards.push({
+  instanceId:id,definitionId:'fixture.copy',name,cardType:'攻击区',cardRole:'combat_card',
+  ownerLabel:'你',visibility:'公开',power:4,rulesSummaryZh:'复制服从当前印刷公式。',
+ });
+ projected.self.attackArea = [id];
+ const {rerender} = render(<MatchTable fixture={projected}/>);
+ await user.click(screen.getByRole('button',{name:`检视 ${name}`}));
+ expect(screen.getByRole('dialog',{name})).toHaveTextContent('4');
+ const updated = {...projected,cards:projected.cards.map(card=>card.instanceId===id?{...card,power:9}:card)};
+ rerender(<MatchTable fixture={updated}/>);
+ expect(screen.getByRole('dialog',{name})).toHaveTextContent('9');
+ rerender(<MatchTable fixture={{...updated,cards:updated.cards.filter(card=>card.instanceId!==id),self:{...updated.self,attackArea:[]}}}/>);
+ expect(screen.queryByRole('dialog',{name})).not.toBeInTheDocument();
+});

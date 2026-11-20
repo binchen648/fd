@@ -5820,6 +5820,7 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
     if (!hidden) { try { currentManaCost = cardManaCost(s, c.instanceId); } catch { /* Unavailable cost is explicit, never free. */ } }
     const temporary = physicalState?.temporaryAttack;
     const printedFace = !hidden && temporary ? definition(s, c.instanceId) : undefined;
+    const temporaryText = printedFace?.abilities.map(ability => ability.printedClause).filter(Boolean).join('\n');
     let temporaryPower: number | undefined;
     if (printedFace) {
       try { temporaryPower = printedCardPower(s, c.instanceId).value; } catch { /* Omit unavailable printed power. */ }
@@ -5834,6 +5835,7 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
         ...(temporaryPower !== undefined ? { basePower: temporaryPower } : {}),
         attributes: getEffectiveCardAttributes(s, c.instanceId),
         basic: temporary.basic,
+        ...(temporaryText ? { printedText: temporaryText } : {}),
       } } : {}),
       ...(!hidden && ['field','attack_area'].includes(c.zone) && physicalState?.boardLocationId ? {boardLocationId:physicalState.boardLocationId} : {}),
       ...(physicalState?.faceDown ? { faceDown: true } : {}),
