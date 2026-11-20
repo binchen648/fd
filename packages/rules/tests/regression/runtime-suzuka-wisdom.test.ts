@@ -79,7 +79,10 @@ describe('B16 Suzuka source, runtime and candidate boundary', () => {
     expect(loaded.cards[SC2]!.abilities.find((ability) => ability.id === 'true-name-release')!.visibility).toMatchObject({ revealsTrueName: true, revealTiming: 'on_use_declared', revealScope: 'servant_package' });
     const library=compileLoadedPlaytestPack(loadPlaytestContentPack('data/packs/fd-playtest-v1/pack.json',{workspaceRoot:process.cwd()})).library;
     library.rules.archives.push(raw);
+    const replay = raw.cards[1].abilities.find((ability: {id: string}) => ability.id === 'sc-suzuka-2.tenkiame-replay');
+    replay.activation.requiresSourceState = 'active';
     const compiled=compileExecutableCardPack(library);
+    expect(compiled.cards[SC2]?.abilities.find(ability => ability.id === replay.id)?.activation).toEqual(replay.activation);
     expect(compiled.characters[ROOT]?.cardIds).toEqual([SC1,SC2,SC3]);
     expect(compiled.decks[ROOT]).toHaveLength(12);
   });
@@ -129,6 +132,64 @@ describe('B16 Suzuka source, runtime and candidate boundary', () => {
       expect(action).toBeDefined(); expect(rules.dispatchAbilityCommand(exact.state,'p1',action!).ok).toBe(true);
       expect(exact.state.players[0]!.mana).toBe(8-printedCost);
     }
+  });
+
+  it('keeps the Wisdom passive out of the ordinary play and staging routes', () => {
+    const {state} = setup();
+    const sc1 = add(state, SC1, 'p1', 'skill');
+    expect(rules.getLegalActions(state, 'p1').filter(action =>
+      'cardInstanceId' in action && action.cardInstanceId === sc1)).toEqual([]);
+    const before = structuredClone(state);
+    expect(rules.dispatchAbilityCommand(state, 'p1', {type: 'play_card', cardInstanceId: sc1}).ok).toBe(false);
+    expect(() => rules.playAbilityCardBatch(state, 'p1', [{cardInstanceId: sc1}])).toThrow();
+    expect(state).toEqual(before);
+    state.cards.find(card => card.instanceId === sc1)!.zone = 'hand';
+    expect(rules.getLegalActions(state, 'p1')).not.toContainEqual({type: 'play_card', cardInstanceId: sc1});
+  });
+
+  it('requires Tenkiame to stay active and controlled through both replay decisions', () => {
+    const {state} = setup();
+    const id = add(state, SC2, 'p1', 'skill');
+    const replay = {type: 'activate_ability' as const, cardInstanceId: id, abilityId: 'sc-suzuka-2.tenkiame-replay'};
+    expect(rules.getLegalActions(state, 'p1')).not.toContainEqual(replay);
+    expect(rules.dispatchAbilityCommand(state, 'p1', replay).ok).toBe(false);
+    expect(rules.dispatchAbilityCommand(state, 'p1', {type: 'play_card', cardInstanceId: id}).ok).toBe(true);
+    const discard = add(state, 'formal.suzuka.basic.1', 'p1', 'discard');
+    state.abilityRuntime!.structuredPlayerFlagsByPlayer = {p1: {[COUNTER]: 1}};
+    activate(state, id, replay.abilityId);
+    const chooseCommand = (s: GameState, selectedIds: string[]) => ({
+      type: 'choose_target' as const, decisionId: s.abilityRuntime!.pendingDecision!.id, selectedIds,
+    });
+    const roundTrip = (s: GameState) => {
+      const session = rules.createMatchSession({humanPlayerId: 'p1', humanPlayerIds: ['p1', 'p2'], restorePackKind: 'trusted_authoring_fixture'});
+      session.state = s; session.logs = []; session.replay = []; session.replaySnapshots = []; session.battleHistory = [];
+      rules.initializeActionTurns(s);
+      return rules.restoreMatchSession(session.serializeSession(), {restorePackKind: 'trusted_authoring_fixture'}).state;
+    };
+    const invalidSource = (s: GameState, selection: string[]) => {
+      for (const invalidate of [
+        (copy: GameState) => {copy.abilityRuntime!.cardState[id]!.active = false;},
+        (copy: GameState) => {copy.abilityRuntime!.cardState[id]!.faceDown = true;},
+        (copy: GameState) => {copy.cards.find(card => card.instanceId === id)!.controllerPlayerId = 'p2';},
+      ]) {
+        const copy = structuredClone(s);
+        invalidate(copy);
+        const before = structuredClone(copy);
+        expect(rules.dispatchAbilityCommand(copy, 'p1', chooseCommand(copy, selection)).ok).toBe(false);
+        expect(copy).toEqual(before);
+        expect(() => roundTrip(copy)).toThrow();
+      }
+    };
+    let restored = roundTrip(state);
+    invalidSource(restored, ['counter:1']);
+    expect(rules.dispatchAbilityCommand(restored, 'p1', chooseCommand(restored, ['counter:1'])).ok).toBe(true);
+    restored = roundTrip(restored);
+    invalidSource(restored, [discard]);
+    const command = chooseCommand(restored, [discard]);
+    expect(rules.dispatchAbilityCommand(restored, 'p1', command).ok).toBe(true);
+    expect(rules.dispatchAbilityCommand(restored, 'p1', command).ok).toBe(false);
+    expect(restored.cards.find(card => card.instanceId === discard)?.zone).toBe('attack_area');
+    expect(restored.abilityRuntime!.structuredPlayerFlagsByPlayer?.p1?.[COUNTER]).toBe(0);
   });
 
   it('runs sc2 X=2 discard-basic replay with ordinary costs and exact-card return to deck after battle', () => {

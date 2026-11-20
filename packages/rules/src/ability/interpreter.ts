@@ -1582,6 +1582,9 @@ function exactVpTransferPlan(s: GameState, ctx: EffectContext, cost: RuleNode): 
 /** Shared denial contract; both action projection and dispatch use the latest state. */
 function activationContractFailure(s:GameState,sourceId:string,a:AuthoringAbility,event?:AbilityEvent):{code:string;message:string}|undefined {
  const ctx=context(s,sourceId,a.id,event);
+ if (isAcceptedDiscardBasicReplayCounterAbility(a) && !active(s, sourceId)) {
+   return {code: 'invalid_source', message: 'Discard replay requires an active face-up source'};
+ }
  if(isActualLossPowerCandidate(a)&&!lowerActualLossPower(a))return {code:'unsupported',message:'Unsupported actual-loss power contract'};
  const fieldFailure=battlefieldPlacementFailure(s,ctx,a); if(fieldFailure)return {code:'invalid_source',message:fieldFailure};
  for (const cost of a.cost.filter(c => c.type === 'transfer_vp_to_owner')) if (!exactVpTransferPlan(s,ctx,cost)) return {code:'invalid_cost',message:'Exact VP cost requires a valid unique recipient and sufficient balance'};
@@ -1744,6 +1747,11 @@ function provisionGameStartSkillCards(s: GameState, ctx: EffectContext, a: Autho
   }
 }
 
+function isPassiveRecycleSource(definition: AuthoringCard): boolean {
+  return definition.abilities.some(isAcceptedAutomaticRecycleKeepGainCounterAbility) &&
+    definition.abilities.every(ability => isAcceptedAutomaticRecycleKeepGainCounterAbility(ability) ||
+      isAcceptedSpendCounterIgnoreBattleLossAbility(ability));
+}
 function isActivationOnlyDefinition(s: GameState, definitionId: string): boolean {
   return Object.values(runtime(s).pack.cards).some((source) =>
     source.abilities.some((ability) =>
@@ -1763,7 +1771,7 @@ function playFailure(s: GameState, p: string, sourceId: string, faceDown = false
   const c = card(s, sourceId); const d = definition(s, sourceId); if (!d) return 'unsupported';
   if (d.mode !== 'automatic') return d.mode;
   if (c.controllerPlayerId !== p || !sourceZones.includes(c.zone) || player(s, p).status !== 'active') return 'illegal_action';
-  if (c.zone === 'skill' && isActivationOnlyDefinition(s, c.definitionId)) return 'activation_only';
+  if (isPassiveRecycleSource(d) || (c.zone === 'skill' && isActivationOnlyDefinition(s, c.definitionId))) return 'activation_only';
   const hasLegacyAppendOnlyMarker = d.abilities.some(a => a.effects.some(effect => effect.type === 'append_only_rule' && effect.rule !== 'ignore_battle_loss_effects'));
   const requiredAdditionalPlay = hasRequiredAdditionalPlayMarker(d);
   if (hasLegacyAppendOnlyMarker && (!allowRequiredAdditionalPlay || !requiredAdditionalPlay)) return 'append_only';
@@ -3511,7 +3519,7 @@ export function isCanonicalGenericPendingDecisionForRestore(s: GameState, decisi
         decision.target.id === 'recycle_keep' && decision.min === 0 && decision.max === Math.min(3, candidates.length - 1) &&
         sameSuzukaIds(interaction.candidateIds, candidates) && sameSuzukaIds(decision.candidates, candidates);
     }
-    if (!isAcceptedDiscardBasicReplayCounterAbility(ability) || decision.context.sourceCardId !== source.instanceId ||
+    if (!isAcceptedDiscardBasicReplayCounterAbility(ability) || !active(s, source.instanceId) || decision.context.sourceCardId !== source.instanceId ||
         decision.context.abilityId !== ability.id || decision.remainingEffects.length) return false;
     const counter = structuredCounterValue(s, interaction.controllerId, interaction.counterKey);
     if (interaction.kind === 'counter_spend_choice_v1') {
@@ -6354,7 +6362,7 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
           const effect = ability?.effects[0];
           const currentCounter = structuredCounterValue(s, meta.controllerId, meta.counterKey);
           const expectedOptions = Array.from({ length: Math.min(2, currentCounter) + 1 }, (_, index) => `counter:${index}`);
-          if (!source || source.controllerPlayerId !== meta.controllerId || !ability || !isAcceptedDiscardBasicReplayCounterAbility(ability) ||
+          if (!source || source.controllerPlayerId !== meta.controllerId || !active(s, source.instanceId) || !ability || !isAcceptedDiscardBasicReplayCounterAbility(ability) ||
               str(effect?.counterKey) !== meta.counterKey || d.controllerId !== meta.controllerId || playerId !== meta.controllerId ||
               d.context.controllerId !== meta.controllerId || d.context.sourceCardId !== meta.sourceCardInstanceId || d.context.abilityId !== meta.abilityId ||
               meta.createdRevision !== r.revision || meta.continuationRef !== `${d.id}:continuation` || meta.maxSpend !== 2 || meta.baseCount !== 3 ||
@@ -6388,7 +6396,7 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
           const currentCounter = structuredCounterValue(s, meta.controllerId, meta.counterKey);
           const currentCandidates = controllerDiscardBasicAttackIds(s, meta.controllerId);
           const expectedMax = Math.min(3 + meta.counterSpent, currentCandidates.length);
-          if (!source || source.controllerPlayerId !== meta.controllerId || !ability || !isAcceptedDiscardBasicReplayCounterAbility(ability) ||
+          if (!source || source.controllerPlayerId !== meta.controllerId || !active(s, source.instanceId) || !ability || !isAcceptedDiscardBasicReplayCounterAbility(ability) ||
               str(effect?.counterKey) !== meta.counterKey || meta.counterSpent < 0 || meta.counterSpent > 2 || currentCounter < meta.counterSpent ||
               d.controllerId !== meta.controllerId || playerId !== meta.controllerId || d.context.controllerId !== meta.controllerId ||
               d.context.sourceCardId !== meta.sourceCardInstanceId || d.context.abilityId !== meta.abilityId || meta.createdRevision !== r.revision ||

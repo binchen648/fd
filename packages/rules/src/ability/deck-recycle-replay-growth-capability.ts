@@ -56,7 +56,8 @@ export function isDiscardBasicReplayCounterEffect(value: RuleNode): boolean {
 }
 export function isAcceptedDiscardBasicReplayCounterAbility(ability: AuthoringAbility): boolean {
   return ability.kind === 'phase_action' && ability.activation.phase === 'action' && ability.activation.opens === 'controller_action_window' &&
-    exactKeys(ability.activation, ['phase', 'opens']) && emptyArrays(ability) && ability.effects.length === 1 &&
+    (exactKeys(ability.activation, ['phase', 'opens']) ||
+      (ability.activation.requiresSourceState === 'active' && exactKeys(ability.activation, ['phase', 'opens', 'requiresSourceState']))) && emptyArrays(ability) && ability.effects.length === 1 &&
     isDiscardBasicReplayCounterEffect(ability.effects[0]!) && empty(ability.lifecycle) && empty(ability.limit) && empty(ability.visibility) &&
     standardResponse(ability) && automaticNoHost(ability);
 }
