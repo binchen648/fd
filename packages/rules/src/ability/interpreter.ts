@@ -1,3 +1,5 @@
+import { isAcceptedSourceLocationBasicPowerAbility, isAcceptedSourceLocationManaGainForbidAbility,
+  sourceLocationBasicAttackBasePowerMultiplier, SOURCE_LOCATION_BASE_POWER_ATTRIBUTES, type SourceLocationBasePowerAttribute } from './source-location-castle';
 import { isAcceptedBattlePaidCostRefundAbility, grantedBasicDoubleRemoveAbility, isEventBattleOpponentAttackConstraint, isGainManaEqualSelectedPaidCostEffect, isGrantedBasicDoubleRemoveEffect, isSourceRevealedCondition, physicalCardWasRevealed } from './revealed-card-mechanics';
 import { cardsCanPlayTogether, isActiveDefeatIgnoreAbility, isCrowdedTerminalCloseAbility, terminalBattleOpponentCount } from './play-alone-defeat-residual';
 import { addManaTransactionRoundPower, acceptedManaTransactionAbilityAtSource, containsManaTransactionPrivilegedNode, isAcceptedManaTransactionAbility, isAcceptedGrantSameLocationOpponentsManaAbility, isAcceptedLoseAllManaRoundPowerAbility, isAcceptedSelfManaOverflowPowerCloseAbility, GRANT_SAME_LOCATION_OPPONENTS_MANA_EFFECT, LOSE_ALL_MANA_ROUND_POWER_EFFECT } from './mana-transaction-capability';
@@ -909,9 +911,13 @@ function printedCardPower(s: GameState, instanceId: string): { value: number; li
   return evaluateFormulaWithCopyPowerDefault(definition(s, instanceId)?.cardFace.basePower ?? 0, s,
     source.controllerPlayerId, instanceId, {}, {}, !!runtime(s).cardState[instanceId]?.temporaryAttack?.copiedFrom);
 }
-function baseCardPower(s: GameState, sourceId: string, modifiers = orderedCardPowerModifiers(s, card(s, sourceId))): { value: number; lines: CalculationLine[] } {
+function baseCardPower(s: GameState, sourceId: string, modifiers = orderedCardPowerModifiers(s, card(s, sourceId)), castleMultiplier = sourceLocationBasicAttackBasePowerMultiplier(s, sourceId)): { value: number; lines: CalculationLine[] } {
   const source = card(s, sourceId);
   const result = printedCardPower(s, sourceId);
+  if (castleMultiplier !== 1) {
+    result.value *= castleMultiplier;
+    result.lines.push({label: 'source_location_basic_base_power_multiplier', value: result.value});
+  }
   if (runtime(s).cardState[sourceId]?.removeAfterBattleRound === s.round.roundNumber) {
     result.value *= 2;
     result.lines.push({label: 'revealed_source_base_power_multiplier', value: result.value});
@@ -949,8 +955,9 @@ export function calculateCardPower(s: GameState, sourceId: string, environmental
     return { value: persistentLock.value, lines: [{ label: 'persistent_situation_attribute_power_lock', value: persistentLock.value }] };
   }
   const modifiers = orderedCardPowerModifiers(s, source);
-  const multipliesBase = runtime(s).cardState[sourceId]?.removeAfterBattleRound === s.round.roundNumber || modifiers.some(modifier => modifier.sourceCardId === sourceId && modifier.definition.rule === 'attack.basePower');
-  const result = multipliesBase ? baseCardPower(s, sourceId, modifiers)
+  const castleMultiplier = sourceLocationBasicAttackBasePowerMultiplier(s, sourceId);
+  const multipliesBase = castleMultiplier !== 1 || runtime(s).cardState[sourceId]?.removeAfterBattleRound === s.round.roundNumber || modifiers.some(modifier => modifier.sourceCardId === sourceId && modifier.definition.rule === 'attack.basePower');
+  const result = multipliesBase ? baseCardPower(s, sourceId, modifiers, castleMultiplier)
     : printedCardPower(s, sourceId);
   for (const modifier of ((source as unknown as { powerModifiers?: Array<Record<string, unknown>> }).powerModifiers ?? [])) {
     const value = Number(modifier.value ?? 0);
@@ -3045,6 +3052,22 @@ export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode
       const amount = numeric(s, ctx, effect.amount);
       if (!Number.isSafeInteger(amount) || amount < 0 || amount > p.mana) reject('insufficient_mana', 'Cannot pay mana');
       spendMana(s, p.id, amount);
+      break;
+    }
+    case 'forbid_other_players_at_active_source_location_mana_gain':
+      if (!isAcceptedSourceLocationManaGainForbidAbility(a)) reject('unsupported', 'Invalid source-location mana aura');
+      break;
+    case 'set_source_location_basic_base_power_multiplier_from_choice': {
+      const selected = ctx.selections[str(effect.target)] ?? [];
+      const attribute = selected[0] as SourceLocationBasePowerAttribute;
+      const source = card(s, ctx.sourceCardId);
+      if (!isAcceptedSourceLocationBasicPowerAbility(a) || selected.length !== 1 ||
+          !SOURCE_LOCATION_BASE_POWER_ATTRIBUTES.includes(attribute) || source.zone !== 'attack_area' ||
+          !active(s, source.instanceId) || source.ownerPlayerId !== p.id || source.controllerPlayerId !== p.id ||
+          phase(s) !== 'advance') reject('invalid_state', 'Invalid source-location power choice');
+      r.cardState[source.instanceId]!.sourceLocationBasicBasePowerMultiplier = {
+        attribute, multiplier: 2, round: s.round.roundNumber, controllerId: p.id,
+      };
       break;
     }
     case 'double_source_base_power_and_remove_after_battle': {
@@ -6183,6 +6206,7 @@ export function advanceAbilityPhase(s: GameState, next: PhaseName, round = s.rou
     runtime(copy).pendingSourceCardReturns = runtime(copy).pendingSourceCardReturns.filter((entry) => entry.round >= round);
     runtime(copy).pendingPreBattleDefeats = [];
     runtime(copy).attackPlayFacts = [];
+    for (const source of Object.values(runtime(copy).cardState)) delete source.sourceLocationBasicBasePowerMultiplier;
     delete runtime(copy).manaSpentThisRound;
     delete runtime(copy).battleTerminalRefundEventId;
     for (const physical of Object.values(runtime(copy).cardState)) delete physical.manaOverflowCloseAfterBattle;

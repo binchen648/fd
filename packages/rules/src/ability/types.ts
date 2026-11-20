@@ -343,6 +343,7 @@ export interface CardRuntimeState {
   boardLocationId?: string;
   reversed?: boolean; attributeOverrides?: string[];
   revealedByFaceUpPlay?: true;
+  sourceLocationBasicBasePowerMultiplier?: { controllerId: string; attribute: '力量' | '迅捷' | '魔术' | '特殊'; multiplier: 2; round: number };
   removeAfterBattleRound?: number;
 }
 export interface RulerSealBinding {

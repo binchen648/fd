@@ -1,3 +1,4 @@
+import { isAcceptedSourceLocationBasicPowerAbility, isAcceptedSourceLocationManaGainForbidAbility } from './source-location-castle';
 import { isAcceptedBattlePaidCostRefundAbility, isAcceptedConditionalRevealedAttributeMarkerAbility, isAcceptedRevealedBasicGrantMarkerAbility, isConditionalAttributeGrantEffect, isEventBattleOpponentAttackConstraint, isGainManaEqualSelectedPaidCostEffect, isGrantBasicDoubleRemoveEffect, isSourceRevealedCondition } from './revealed-card-mechanics';
 import { isActiveDefeatIgnoreAbility, isCrowdedBattleCondition, isCrowdedTerminalCloseAbility, isDefeatIgnoreRule, isSoloPlayRule, soloPlayDefinition } from './play-alone-defeat-residual';
 import { SAME_LOCATION_MANA_SPEND_REWARD_EFFECT, SELF_MANA_OVERFLOW_POWER_CLOSE_EFFECT, OPPONENT_MANA_OVERFLOW_DEFEAT_EFFECT, LOSE_ALL_MANA_ROUND_POWER_EFFECT, GRANT_SAME_LOCATION_OPPONENTS_MANA_EFFECT, containsManaTransactionPrivilegedNode, isAcceptedManaTransactionAbility } from './mana-transaction-capability';
@@ -280,6 +281,7 @@ const supportedTypes = new Set([
   'create_card', 'pay_mana', 'move_source_card', 'integer', 'lte', 'gt', 'exists_target', 'played_this_round',
   'or', 'and', 'not', 'not_card_type', 'is_attack', 'has_attribute', 'not_source_card', 'has_card_id',
   'source_card_in_zone', 'controller_at_location_kind', 'reachable_along_arrows', 'can_adjust_mana',
+  'forbid_other_players_at_active_source_location_mana_gain', 'set_source_location_basic_base_power_multiplier_from_choice',
   'source_revealed', 'grant_controller_basic_attack_double_base_remove_action_while_source_revealed', 'gain_attribute_if_owned_definition_revealed', 'gain_mana_equal_selected_card_paid_cost', 'controlled_by_event_battle_opponent_at_controller_location',
   'event_played_card_has_attribute', 'source_reversed', 'transform_event_source_card',
   'event_location_is',
@@ -1050,6 +1052,14 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
       if (candidateAbility.effects.some(effect => effect.type === 'gain_mana_equal_selected_card_paid_cost') &&
           !isAcceptedBattlePaidCostRefundAbility(candidateAbility)) {
         issue('revealedSource.gateway', 'Paid-cost refund requires its exact terminal ability and target contract', id);
+      }
+      for (const effect of candidateAbility.effects) {
+        if ((effect.type === 'forbid_other_players_at_active_source_location_mana_gain' &&
+            !isAcceptedSourceLocationManaGainForbidAbility(candidateAbility)) ||
+            (effect.type === 'set_source_location_basic_base_power_multiplier_from_choice' &&
+            !isAcceptedSourceLocationBasicPowerAbility(candidateAbility))) {
+          issue('sourceLocationCastle.gateway', 'Unsupported source-location Castle ability shape', id);
+        }
       }
       const revealIssue = handRevealContractIssue(candidateAbility);
       if (revealIssue) issue('effects', revealIssue, id);

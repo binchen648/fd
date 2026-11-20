@@ -1,3 +1,4 @@
+import { isManaGainForbiddenByActiveSourceLocationAura } from '../ability/source-location-castle';
 import { applyStorageManaOverflowReactions, collectSameLocationManaSpendRewards, hasStorageManaOverflowReaction } from '../ability/mana-transaction-capability';
 import type { GameState, PhaseName } from '../schema/game';
 import type { RuleNode } from '../ability/types';
@@ -174,7 +175,7 @@ function planManaGrant(state: GameState, playerId: string, requestedAmount: numb
     }
   }
   const storageCap = runtime?.manaCaps[playerId] ?? 12;
-  const blocked = runtime?.manaGainBlocked.includes(playerId) === true;
+  const blocked = runtime?.manaGainBlocked.includes(playerId) === true || isManaGainForbiddenByActiveSourceLocationAura(state, playerId);
   const actual = blocked ? 0 : Math.min(cappedRequestAmount, Math.max(0, storageCap - before));
   return { player, before, after:before + actual, cappedRequestAmount, storageOverflow:blocked ? 0 : cappedRequestAmount - actual };
 }

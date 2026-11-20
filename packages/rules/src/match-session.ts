@@ -1,3 +1,4 @@
+import { SOURCE_LOCATION_BASE_POWER_ATTRIBUTES, type SourceLocationBasePowerAttribute } from './ability/source-location-castle';
 import { isAcceptedBattlePaidCostRefundAbility } from './ability/revealed-card-mechanics';
 import { isAcceptedSelfManaOverflowPowerCloseAbility } from './ability/mana-transaction-capability';
 import { isAcceptedSpendCounterIgnoreBattleLossAbility, isAcceptedPhysicalCardReplayGrowthAbility, isAcceptedDiscardBasicReplayCounterAbility } from './ability/deck-recycle-replay-growth-capability';
@@ -639,6 +640,12 @@ function isRestoreEffectContext(value: unknown): boolean {
     typeof value.eventSource.definitionId === 'string' && typeof value.eventSource.locationId === 'string');
 }
 
+function isRestoreSourceLocationPower(value: unknown): boolean {
+  return isRestoreRecord(value) && typeof value.controllerId === 'string' &&
+    SOURCE_LOCATION_BASE_POWER_ATTRIBUTES.includes(value.attribute as SourceLocationBasePowerAttribute) &&
+    value.multiplier === 2 && isRestoreSafeInteger(value.round, 1);
+}
+
 function isRestoreCardRuntimeState(value: unknown): boolean {
   return isRestoreRecord(value) && typeof value.active === 'boolean' && typeof value.faceDown === 'boolean' &&
     Number.isSafeInteger(value.playedRound) && (value.paidManaOnPlay === undefined ||
@@ -655,6 +662,7 @@ function isRestoreCardRuntimeState(value: unknown): boolean {
       typeof value.roundPowerBonus.sourceAbilityId === 'string') &&
     (value.reversed === undefined || typeof value.reversed === 'boolean') &&
     (value.attributeOverrides === undefined || isRestoreStringArray(value.attributeOverrides)) &&
+    (value.sourceLocationBasicBasePowerMultiplier === undefined || isRestoreSourceLocationPower(value.sourceLocationBasicBasePowerMultiplier)) &&
     (value.revealedByFaceUpPlay === undefined || value.revealedByFaceUpPlay === true) &&
     (value.removeAfterBattleRound === undefined || isRestoreSafeInteger(value.removeAfterBattleRound, 1));
 }

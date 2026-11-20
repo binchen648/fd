@@ -1,0 +1,222 @@
+{
+  "schemaVersion": "fd-card-authoring-v1",
+  "archiveType": "servant_skill_card_archive",
+  "id": "servant.skadi",
+  "name": "斯卡哈·斯卡蒂",
+  "class": "Caster",
+  "sourcePolicy": {
+    "phase3EvidenceBase": "bc4304ebbde331af6e2d00c4d33a1fedde6fbf79",
+    "referenceMetadataCommit": "b2f9fa15fba07c63530bbf4612b03b8b704755f9",
+    "note": "Partial B candidate. Keeps the exact independently usable Castle skill from the accepted lineage; the two paired rune skills are tracked in the batch receipt."
+  },
+  "deck": [
+    {
+      "cardId": "card.cardq1"
+    },
+    {
+      "cardId": "card.cardq2",
+      "count": 2
+    },
+    {
+      "cardId": "card.cardq4"
+    },
+    {
+      "cardId": "card.carda2",
+      "count": 2
+    },
+    {
+      "cardId": "card.carda3"
+    },
+    {
+      "cardId": "card.carda4",
+      "count": 2
+    },
+    {
+      "cardId": "card.cardluck",
+      "count": 2
+    },
+    {
+      "cardId": "card.cardpreparation"
+    }
+  ],
+  "cards": [
+    {
+      "id": "servant.skadi.skill.sc-skadi-3",
+      "aliases": [
+        "sc_skadi_3"
+      ],
+      "legacyId": "sc_skadi_3",
+      "name": "通往死亡满溢的魔境之门",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.skadi"
+      },
+      "printedText": "【真名解放】\n影之国-残留：位于你所在地点的对手无法获得魔力。\n前哨阶段：选择一种属性。在你的战斗中，所有具有你选择属性的基础攻击的基本威力翻倍。",
+      "cardFace": {
+        "typeLabel": "魔术/宝具",
+        "attributes": [
+          "魔术",
+          "宝具"
+        ],
+        "cost": 10,
+        "basePower": 0
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 10
+        }
+      ],
+      "abilities": [
+        {
+          "id": "sc-skadi-3.true-name-release",
+          "kind": "declaration_reveal",
+          "printedClause": "【真名解放】",
+          "markers": [
+            "真名解放"
+          ],
+          "activation": {
+            "trigger": "on_use_declared"
+          },
+          "conditions": [],
+          "targets": [],
+          "effects": [
+            {
+              "type": "reveal_information",
+              "scope": "servant_package",
+              "subject": "controller.servant"
+            }
+          ],
+          "cost": [],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {
+            "order": "turn_order",
+            "passBehavior": "decline_this_window"
+          },
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "sc-skadi-3.shadow-land-aura",
+          "kind": "residual",
+          "printedClause": "影之国-残留：位于你所在地点的对手无法获得魔力。",
+          "activation": {
+            "trigger": "while_active",
+            "requiresSourceState": "active"
+          },
+          "conditions": [],
+          "targets": [],
+          "effects": [
+            {
+              "type": "forbid_other_players_at_active_source_location_mana_gain"
+            }
+          ],
+          "cost": [],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {
+            "order": "turn_order",
+            "passBehavior": "decline_this_window"
+          },
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "sc-skadi-3.castle-power",
+          "kind": "phase_action",
+          "printedClause": "前哨阶段：选择一种属性。在你的战斗中，所有具有你选择属性的基础攻击的基本威力翻倍。",
+          "activation": {
+            "phase": "advance",
+            "opens": "controller_action_window",
+            "requiresSourceState": "active"
+          },
+          "conditions": [],
+          "targets": [
+            {
+              "id": "attribute",
+              "type": "choice",
+              "count": {
+                "min": 1,
+                "max": 1
+              },
+              "options": [
+                {
+                  "id": "力量",
+                  "label": "力量"
+                },
+                {
+                  "id": "迅捷",
+                  "label": "迅捷"
+                },
+                {
+                  "id": "魔术",
+                  "label": "魔术"
+                },
+                {
+                  "id": "特殊",
+                  "label": "特殊"
+                }
+              ]
+            }
+          ],
+          "effects": [
+            {
+              "type": "set_source_location_basic_base_power_multiplier_from_choice",
+              "target": "attribute"
+            }
+          ],
+          "cost": [],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {
+            "order": "turn_order",
+            "passBehavior": "decline_this_window"
+          },
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "verification": {
+        "implementationStatus": "complete"
+      },
+      "phase3Evidence": {
+        "referenceCommit": "b2f9fa15fba07c63530bbf4612b03b8b704755f9",
+        "referenceHandler": "core.skadi-castle",
+        "sourceReferences": [
+          {
+            "kind": "chm",
+            "document": "FD全卡图鉴V2.0.chm",
+            "locator": "从者/魔术师/英文版/斯卡哈·斯卡蒂.htm"
+          },
+          {
+            "kind": "development-image",
+            "document": "Fate_Domination-开发版",
+            "locator": "servant.skadi/斯卡哈·斯卡蒂"
+          }
+        ],
+        "acceptedCapability": "PR#466/f807936f26d3e61dc2454a59f918de073fcfeb4f"
+      }
+    }
+  ]
+}
