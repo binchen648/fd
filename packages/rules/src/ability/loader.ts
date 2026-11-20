@@ -709,6 +709,8 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
         const write = effects[1];
         const args = node(write?.value).args;
         return ability.kind === 'residual' && activation.trigger === 'on_card_played' && activation.opens === 'immediate' &&
+          Object.keys(activation).length === 2 && Object.keys(node(ability.limit)).length === 0 &&
+          node(ability.execution).mode === 'automatic' &&
           !nodes(ability.conditions).length && !nodes(ability.cost).length && !nodes(ability.creates).length &&
           nodes(ability.targets).length === 1 && selection?.type === 'card_instance' &&
           node(selection.scope).zone === 'discard' && node(selection.scope).owner === 'controller' &&
