@@ -1694,9 +1694,12 @@ function executeReactionCounterCapability(s: GameState, ctx: EffectContext, a: A
   if (isAcceptedReactionCounterMoveAbility(a)) {
     const direction = effect.direction as 'forward' | 'backward'; const target = reactionMoveDestination(s, ctx.controllerId, direction);
     if (!target) reject('illegal_movement', 'No legal one-step reaction movement exists');
-    reactionCounterSpend(s, ctx.controllerId, key, Number(effect.amount)); const from = controller.locationId; controller.locationId = target;
+    const from = controller.locationId;
+    const preEntry = preEntryEngagedPlayerIds(s, from, target);
+    reactionCounterSpend(s, ctx.controllerId, key, Number(effect.amount));
+    controller.locationId = target;
     recordMovementForAbilityRuntime(s, ctx.controllerId, from, target, false, true);
-    processEvent(s, { id: nextId(s, 'reaction-move'), type: 'after_controller_enters_location', playerId: ctx.controllerId, locationId: target });
+    processEvent(s, { id: nextId(s, 'reaction-move'), type: 'after_controller_enters_location', playerId: ctx.controllerId, locationId: target, preEntryEngagedPlayerIds: preEntry });
     runtime(s).events.push({ type: 'reaction_counter_spent_for_movement', playerId: ctx.controllerId, sourceCardId: ctx.sourceCardId, abilityId: ctx.abilityId, delta: -Number(effect.amount) }); return;
   }
   if (isAcceptedReactionCounterPlayTopAbility(a)) {
