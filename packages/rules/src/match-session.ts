@@ -1,4 +1,4 @@
-import { SOURCE_LOCATION_BASE_POWER_ATTRIBUTES, type SourceLocationBasePowerAttribute } from './ability/source-location-castle';
+import { isAcceptedSourceLocationBasicPowerAbility, SOURCE_LOCATION_BASE_POWER_ATTRIBUTES, type SourceLocationBasePowerAttribute } from './ability/source-location-castle';
 import { isAcceptedBattlePaidCostRefundAbility } from './ability/revealed-card-mechanics';
 import { isAcceptedSelfManaOverflowPowerCloseAbility } from './ability/mana-transaction-capability';
 import { isAcceptedSpendCounterIgnoreBattleLossAbility, isAcceptedPhysicalCardReplayGrowthAbility, isAcceptedDiscardBasicReplayCounterAbility } from './ability/deck-recycle-replay-growth-capability';
@@ -1163,6 +1163,14 @@ function isRestoreGameState(value: unknown, packKind: MatchSessionRestorePackKin
     if (count < 1 || !abilitiesFor(id).some(isAcceptedPhysicalCardReplayGrowthAbility)) return false;
   }
   for (const [id, physical] of Object.entries(cardRuntime.cardState)) {
+    const castle = physical.sourceLocationBasicBasePowerMultiplier;
+    if (castle) {
+      const source = physicalCards.get(id);
+      const abilities = source && cardRuntime.pack.cards[source.definitionId]?.abilities;
+      if (!source || castle.controllerId !== source.ownerPlayerId || castle.round !== (value as unknown as GameState).round.roundNumber ||
+          !abilities?.some(ability => isAcceptedSourceLocationBasicPowerAbility(ability) &&
+            cardRuntime.usedAbilities[`${source.instanceId}:${ability.id}`] === castle.round)) return false;
+    }
     if (physical.roundPowerBonus && !abilitiesFor(id).some(ability =>
       ability.id === physical.roundPowerBonus?.sourceAbilityId && isAcceptedPhysicalCardReplayGrowthAbility(ability))) return false;
     const overflow = physical.manaOverflowCloseAfterBattle;

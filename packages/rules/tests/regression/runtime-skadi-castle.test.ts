@@ -96,6 +96,12 @@ it('restores the choice, doubles only matching base power in the live battlefiel
   expect(stale).toEqual(staleBefore);
   expect(choose('迅捷').ok).toBe(true);
   expect(choose('迅捷').ok).toBe(false);
+  session.state = state;
+  const settled = session.serializeSession();
+  const forged = structuredClone(settled);
+  forged.state.abilityRuntime!.cardState.castle!.sourceLocationBasicBasePowerMultiplier!.controllerId = 'p3';
+  expect(() => rules.restoreMatchSession(forged, {restorePackKind: 'trusted_authoring_fixture'})).toThrow();
+  state = rules.restoreMatchSession(settled, {restorePackKind: 'trusted_authoring_fixture'}).state;
   expect(rules.calculateCardPower(state, 'own-basic', 2).value).toBe(8);
   expect(rules.calculateCardPower(state, 'local-basic', 2).value).toBe(8);
   expect(rules.calculateCardPower(state, 'remote-basic', 2).value).toBe(5);
