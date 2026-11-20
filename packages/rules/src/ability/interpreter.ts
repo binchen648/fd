@@ -2289,6 +2289,7 @@ function moveCard(s: GameState, id: string, zone: string): number {
   if (!['field', 'attack_area'].includes(zone)) {
     if (runtime(s).cardState[id]) { runtime(s).cardState[id]!.active = false; delete runtime(s).cardState[id]!.boardLocationId; }
     clearTransientCardTransformState(s, id);
+    if (runtime(s).cardState[id]) delete runtime(s).cardState[id]!.reactionMovementBasePowerDoubled;
     clearReturnSilenceTransformForSource(s, id);
   }
   if (enteredSkillZone) emitSkillZoneEntry(s, id);
@@ -6317,6 +6318,7 @@ export function advanceAbilityPhase(s: GameState, next: PhaseName, round = s.rou
     runtime(copy).pendingSourceCardReturns = runtime(copy).pendingSourceCardReturns.filter((entry) => entry.round >= round);
     runtime(copy).pendingPreBattleDefeats = [];
     runtime(copy).attackPlayFacts = [];
+    for (const source of Object.values(runtime(copy).cardState)) delete source.sourceLocationBasicBasePowerMultiplier;
     delete runtime(copy).reactionArms;
     delete runtime(copy).manaSpentThisRound;
     delete runtime(copy).battleTerminalRefundEventId;

@@ -1,4 +1,4 @@
-import { validReactionArmState } from './ability/reaction-counter-capability';
+import { validReactionArmState, isAcceptedMovedSourceDoubleAbility } from './ability/reaction-counter-capability';
 import { isAcceptedSourceLocationBasicPowerAbility, SOURCE_LOCATION_BASE_POWER_ATTRIBUTES, type SourceLocationBasePowerAttribute } from './ability/source-location-castle';
 import { isAcceptedBattlePaidCostRefundAbility } from './ability/revealed-card-mechanics';
 import { isAcceptedSelfManaOverflowPowerCloseAbility } from './ability/mana-transaction-capability';
@@ -1169,6 +1169,7 @@ function isRestoreGameState(value: unknown, packKind: MatchSessionRestorePackKin
     if (count < 1 || !abilitiesFor(id).some(isAcceptedPhysicalCardReplayGrowthAbility)) return false;
   }
   for (const [id, physical] of Object.entries(cardRuntime.cardState)) {
+    if (physical.reactionMovementBasePowerDoubled && !abilitiesFor(id).some(isAcceptedMovedSourceDoubleAbility)) return false;
     const castle = physical.sourceLocationBasicBasePowerMultiplier;
     if (castle) {
       const source = physicalCards.get(id);
