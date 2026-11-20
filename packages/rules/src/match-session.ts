@@ -2373,12 +2373,13 @@ export class MatchSession {
     const restoredCheckpointId = latestLog?.type === 'replay_restored' ? latestLog.message : undefined;
     const restoredCheckpoint = this.replay.find(entry => entry.id === restoredCheckpointId);
     if (restoredCheckpoint && !recentReplay.includes(restoredCheckpoint)) recentReplay.splice(0, 1, restoredCheckpoint);
+    const identity = this.restorePackKind === 'production_executable' ? this.state.abilityRuntime?.pack.contentIdentity : undefined;
     return {
       matchId: this.state.id,
       contentPack: {
-        id: runtimeContent.pack.id,
-        version: runtimeContent.pack.version,
-        definitionHash: runtimeContent.rules.definitionHash,
+        id: identity?.packId ?? runtimeContent.pack.id,
+        version: identity?.version ?? runtimeContent.pack.version,
+        definitionHash: identity?.definitionHash ?? runtimeContent.rules.definitionHash,
       },
       humanPlayerId: this.humanPlayerId,
       round: this.state.round.roundNumber,
@@ -2520,6 +2521,20 @@ export class MatchSession {
     return true;
   }
 
+  /** Install executable metadata only after the caller has validated the saved state. */
+  installRestoredState(state: GameState): void {
+    this.state = state;
+    if (this.restorePackKind !== 'production_executable') return;
+    const pack = state.abilityRuntime!.pack as ExecutableCardPack;
+    this.pairings = [...state.players].sort((left, right) => left.seat - right.seat).map(player => ({
+      playerId: player.id,
+      seat: player.seat,
+      master: pack.characters[player.masterCardId]!,
+      servant: pack.characters[player.servantCardId]!,
+    }));
+    this.rawCards = new Map(Object.values(pack.cards).map(card => [card.id, card]));
+  }
+
   restoreToCheckpoint(checkpointId: string): boolean {
     const snapshot = this.replaySnapshots.find((candidate) => candidate.checkpointId === checkpointId);
     if (!snapshot) return false;
@@ -2545,7 +2560,7 @@ export class MatchSession {
       checkpointId,
       checkpointDigest,
     )) return false;
-    this.state = candidateState;
+    this.installRestoredState(candidateState);
     if (!actionTurnProgress(this.state, this.humanPlayerId)) initializeActionTurns(this.state);
     this.logs = candidateLogs;
     this.battleHistory = candidateBattleHistory;
@@ -3511,7 +3526,7 @@ export function restoreMatchSession(
     persistenceScope,
     restorePackKind,
   }, false);
-  session.state = candidateState;
+  session.installRestoredState(candidateState);
   if (!actionTurnProgress(candidateState, session.humanPlayerId)) {
     if (candidateState.round.activePhase === 'action') throw new Error('Legacy action snapshot has no action-turn continuation; restore a preparation or advance checkpoint');
     initializeActionTurns(candidateState);
