@@ -76,6 +76,14 @@ it('doubles a paid basic attack at the base layer and removes it only at staged 
   expect(rules.dispatchAbilityCommand(state, 'p1', action!).ok).toBe(false);
   expect(state.players[0]!.mana).toBe(5);
   expect(rules.calculateCardPower(state, 'basic', 3).value).toBe(13);
+  // Move the same physical card to hand, then use the real play command.
+  const physical = state.cards.find(card => card.instanceId === 'basic')!;
+  physical.zone = 'hand';
+  state.abilityRuntime!.cardState.basic!.active = false;
+  state.abilityRuntime!.playCounters.attacksDeclaredByPlayer.p1 = 0;
+  play(state, 'basic');
+  expect(rules.calculateCardPower(state, 'basic', 3).value).toBe(13);
+
   stageBattleTerminalEvent(state, {battlePhaseResolutionId: 'battle-phase:2', battleIds: [], resultIds: [],
     scoringReceiptIds: [], battleParticipantIds: [], battleOutcomes: []});
   expect(flushBattleTerminalEvent(state)).toBeDefined();
