@@ -16,8 +16,8 @@
   "initialState": {
     "id": "match-no-moon-001",
     "players": [
-      { "id": "p1", "seat": 1, "status": "active", "masterCardId": "master-1", "servantCardId": "servant-1", "vp": 0, "militaryResult": 0, "mana": 0 },
-      { "id": "p2", "seat": 2, "status": "active", "masterCardId": "master-2", "servantCardId": "servant-2", "vp": 0, "militaryResult": 0, "mana": 0 }
+      { "id": "p1", "seat": 1, "status": "active", "masterCardId": "master-1", "servantCardId": "servant-1", "vp": 0, "mana": 0 },
+      { "id": "p2", "seat": 2, "status": "active", "masterCardId": "master-2", "servantCardId": "servant-2", "vp": 0, "mana": 0 }
     ],
     "round": {
       "roundNumber": 1,

@@ -667,7 +667,7 @@ export default function MatchTable({
                   <p key={entry.playerId}>
                     <b>#{entry.rank}</b>
                     <span>{rankedPlayer?.name ?? entry.playerId}</span>
-                    <small>{entry.vp} VP / 军功 {entry.militaryResult}</small>
+                    <small>{entry.vp} VP</small>
                   </p>
                 );
               })}

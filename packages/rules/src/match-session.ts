@@ -1,3 +1,4 @@
+import { projectHistoricalScoringPayload } from './core/scoring-resolver';
 import { dueRoundPlayBonuses } from './ability/round-play-bonus';
 import { dissolveTemporaryAttacks, validTemporaryAttackState, validRoundHandVisibilityState } from './ability/temporary-attacks';
 import { validEffectDefeatState } from './ability/effect-defeat';
@@ -184,7 +185,7 @@ export interface MatchClientState {
   replay: Array<{ id: string; round: number; phase: PhaseName; revision: number; label: string }>;
   battleBreakdowns: GameState['battleResults'];
   outcome?: StandardMatchOutcome;
-  finalRanking: Array<{ playerId: string; seat: number; vp: number; militaryResult: number; rank: number }>;
+  finalRanking: Array<{ playerId: string; seat: number; vp: number; rank: number }>;
   stopReason?: MatchPauseReason;
   rejection?: DispatchResult['rejection'];
 }
@@ -381,7 +382,6 @@ function isRestorePlayerState(value: unknown): boolean {
     typeof value.masterCardId === 'string' && typeof value.servantCardId === 'string' &&
     (value.locationId === undefined || typeof value.locationId === 'string') &&
     typeof value.vp === 'number' && Number.isFinite(value.vp) &&
-    typeof value.militaryResult === 'number' && Number.isFinite(value.militaryResult) &&
     typeof value.mana === 'number' && Number.isFinite(value.mana) &&
     (value.eliminationOrder === undefined || Number.isSafeInteger(value.eliminationOrder));
 }
@@ -788,9 +788,6 @@ function isRestoreBattleResult(value: unknown, locationIds?: Set<string>, player
       (locationIds && !locationIds.has(value.battlefieldId)) || !isRestoreStringArray(value.winnerPlayerIds) ||
       typeof value.tied !== 'boolean' || (value.winnerPlayerId !== null && typeof value.winnerPlayerId !== 'string') ||
       typeof value.margin !== 'number' || !Number.isFinite(value.margin) || typeof value.vpReward !== 'number' || !Number.isFinite(value.vpReward) ||
-      !Array.isArray(value.militaryAdjustments) || !value.militaryAdjustments.every((entry) => isRestoreRecord(entry) &&
-        typeof entry.playerId === 'string' && (!playerIds || playerIds.has(entry.playerId)) &&
-        typeof entry.delta === 'number' && Number.isFinite(entry.delta)) ||
       !Array.isArray(value.participantBreakdowns) || !value.participantBreakdowns.every((entry) => isRestoreRecord(entry) &&
         typeof entry.playerId === 'string' && (!playerIds || playerIds.has(entry.playerId)) &&
         typeof entry.basePower === 'number' && Number.isFinite(entry.basePower) &&
@@ -842,9 +839,10 @@ function isRestoreContentRuntime(value: unknown, locationIds: Set<string>, event
 }
 
 function isRestoreScoringBreakdown(value: unknown, playerIds: Set<string>): boolean {
-  const validReasons = new Set(['battle_vp','location_vp','recon_vp','competition_vp','military_result','elimination']);
+  // Accept old signed scoring records; the current scorer never reads their retired military reason.
+  const validReasons = new Set(['battle_vp','location_vp','recon_vp','competition_vp','elimination','military_result']);
   return Array.isArray(value) && value.every((entry) => isRestoreRecord(entry) && typeof entry.playerId === 'string' &&
-    playerIds.has(entry.playerId) && isRestoreFiniteNumber(entry.vpDelta) && isRestoreFiniteNumber(entry.militaryDelta) &&
+    playerIds.has(entry.playerId) && isRestoreFiniteNumber(entry.vpDelta) &&
     typeof entry.eliminated === 'boolean' && (entry.eliminationOrder === undefined || isRestoreSafeInteger(entry.eliminationOrder)) &&
     Array.isArray(entry.reasons) && entry.reasons.every((reason) => isRestoreRecord(reason) && typeof reason.source === 'string' &&
       validReasons.has(reason.source) && typeof reason.label === 'string' && isRestoreFiniteNumber(reason.value)));
@@ -1222,9 +1220,7 @@ function restoreBattleLoserIds(battle: GameState['battleResults'][number]): stri
       .map((participant) => participant.playerId)
       .filter((playerId) => !battle.winnerPlayerIds.includes(playerId) && !suppressed.has(playerId));
   }
-  return battle.militaryAdjustments
-    .filter((adjustment) => adjustment.delta < 0 && !suppressed.has(adjustment.playerId))
-    .map((adjustment) => adjustment.playerId);
+  return [];
 }
 
 function stableRestoreUnique(values: readonly string[]): string[] {
@@ -1576,7 +1572,7 @@ function actionFingerprint(state: GameState): string {
     responseWindow: state.abilityRuntime?.responseWindows[0]?.id,
     hostRequests: state.abilityRuntime?.hostRequests.length ?? 0,
     cards: state.cards.map((card) => [card.instanceId, card.zone, card.visibility.scope]).sort(),
-    players: state.players.map((player) => [player.id, player.mana, player.vp, player.militaryResult, player.locationId]),
+    players: state.players.map((player) => [player.id, player.mana, player.vp, player.locationId]),
     stagedAttacks: modeStateOf(state).stagedAttacks,
     actionTurns: modeStateOf(state).actionTurns,
   });
@@ -2275,7 +2271,11 @@ export class MatchSession {
         ...(reveal.kind === 'event' ? { locationId: reveal.locationId } : {}) } } : {}),
       logs: this.logs.slice(-80).map(entry => this.projectLogEntry(entry, playerId)),
       replay: recentReplay,
-      battleBreakdowns: this.battleHistory,
+      battleBreakdowns: this.battleHistory.map(battle => {
+        const { militaryAdjustments: _retired, ...current } =
+          battle as typeof battle & { militaryAdjustments?: unknown };
+        return current;
+      }),
       finalRanking: this.standardOutcome() ? this.finalRanking() : [],
       ...(outcome ? { outcome } : {}),
       ...(this.stopReason ? { stopReason: this.stopReason } : {}),
@@ -2290,6 +2290,9 @@ export class MatchSession {
     for (const eventId of hiddenEventIds) projected.message = projected.message.split(eventId).join('hidden-event');
     let payload = projected.payload;
     if (!payload) return projected;
+    if (entry.type === 'battle_scored' || entry.type === 'elimination_batch_resolved') {
+      payload = projectHistoricalScoringPayload(payload) as Record<string, unknown>;
+    }
     if (entry.type === 'situation_pre_discard' && Array.isArray(payload.burned)) {
       payload = { count: payload.burned.length };
     }
@@ -2849,10 +2852,8 @@ export class MatchSession {
         .map((participant) => participant.playerId)
         .filter((playerId) => !battle.winnerPlayerIds.includes(playerId) && !suppressed.has(playerId));
     }
-    // Compatibility for older/synthetic battle fixtures without participant breakdowns.
-    return battle.militaryAdjustments
-      .filter((adjustment) => adjustment.delta < 0 && !suppressed.has(adjustment.playerId))
-      .map((adjustment) => adjustment.playerId);
+    // Without authoritative participant facts no battle-loss event may be invented.
+    return [];
   }
 
   private queuePostScoringBattleEvents(
@@ -3016,7 +3017,7 @@ export class MatchSession {
     }
     if (!this.state.abilityRuntime?.pendingDecision && !this.state.abilityRuntime?.responseWindows.length) {
       const scoringLogStart = this.state.log.length;
-      Object.assign(this.state, applyBattleScoring(this.state, 'standard').nextState);
+      Object.assign(this.state, applyBattleScoring(this.state).nextState);
       const freshScoringLogs = this.state.log.slice(scoringLogStart);
       this.queuePostScoringBattleEvents(resolvedBattles, freshScoringLogs);
       this.flushPostScoringBattleEvents();
@@ -3173,7 +3174,7 @@ export class MatchSession {
 
   private finalRanking(): MatchClientState['finalRanking'] {
     const ordered = [...this.state.players].sort((a,b) => b.vp-a.vp);
-    return ordered.map(p => ({playerId:p.id,seat:p.seat,vp:p.vp,militaryResult:p.militaryResult,
+    return ordered.map(p => ({playerId:p.id,seat:p.seat,vp:p.vp,
       rank:1+ordered.filter(other=>other.vp>p.vp).length}));
   }
 

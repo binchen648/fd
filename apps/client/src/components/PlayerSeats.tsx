@@ -87,10 +87,6 @@ export default function PlayerSeats({
                   <span style={styles.statValue}>{player.vp}</span>
                 </div>
                 <div style={styles.stat}>
-                  <span style={styles.statLabel}>MIL</span>
-                  <span style={styles.statValue}>{player.militaryResult}</span>
-                </div>
-                <div style={styles.stat}>
                   <span style={styles.statLabel}>MANA</span>
                   <span style={styles.statValue}>{player.mana}</span>
                 </div>

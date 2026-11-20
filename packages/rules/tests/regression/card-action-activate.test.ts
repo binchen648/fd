@@ -190,12 +190,12 @@ describe('CARD_ACTION_SEMANTICS_MINIMAL_ACTIVATE recovery', () => {
     const firstBattle = {
       battlefieldId: 'miyama_town',
       winnerPlayerIds: ['p1'],
-      militaryAdjustments: [{ playerId, delta: -3 }],
+      participantBreakdowns: [{ playerId }],
     } as (typeof session.state.battleResults)[number];
     const secondBattle = {
       battlefieldId: 'shinto',
       winnerPlayerIds: ['p2'],
-      militaryAdjustments: [{ playerId, delta: -2 }],
+      participantBreakdowns: [{ playerId }],
     } as (typeof session.state.battleResults)[number];
     const bridge = session as unknown as {
       queuePostScoringBattleEvents(

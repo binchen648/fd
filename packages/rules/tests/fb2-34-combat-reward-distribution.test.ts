@@ -241,7 +241,8 @@ describe('P3-FB2-34 combat reward distribution', () => {
 
     const full = result(setup({ modifierController: 'p1' }));
     expect(full.battle.winnerPlayerIds).toEqual(ordinary.battle.winnerPlayerIds);
-    expect(full.battle.militaryAdjustments).toEqual(ordinary.battle.militaryAdjustments);
+    expect(full.battle).not.toHaveProperty('militaryAdjustments');
+    expect(ordinary.battle).not.toHaveProperty('militaryAdjustments');
     expect(full.battle.participantBreakdowns).toEqual(ordinary.battle.participantBreakdowns);
     expect(full.battle).toMatchObject({ vpReward: 4, baseVpPerWinner: 6, eventVpPool: 4, competitionVpPool: 2 });
     expect(full.battle.vpAdjustments).toEqual(expect.arrayContaining([

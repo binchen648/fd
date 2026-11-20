@@ -151,10 +151,6 @@ describe("engine bridge", () => {
         margin: 0,
         vpReward: 1,
         participantBreakdowns: [],
-        militaryAdjustments: [
-          { playerId: "p1", delta: 0 },
-          { playerId: "p2", delta: 0 },
-        ],
       },
     ];
 

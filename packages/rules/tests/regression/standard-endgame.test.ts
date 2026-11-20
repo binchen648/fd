@@ -10,13 +10,13 @@ import { applyBattleScoring } from '../../src/core/scoring-resolver';
 function ending(round = 8) {
   const session = createMatchSession({ seed: 20260904, humanPlayerIds: ['p1','p2','p3','p4','p5','p6','p7'] });
   session.state.round = { roundNumber: round, activePhase: 'round_end', prioritySeat: 1 };
-  session.state.players.forEach((p, i) => { p.vp = 7-i; p.militaryResult = 0; });
+  session.state.players.forEach((p, i) => { p.vp = 7-i; });
   return session;
 }
 
 describe('seven-player standard terminal contract', () => {
-  it('does not eliminate a standard Session player for military -8', () => {
-    const s = ending(7); s.state.players[0]!.militaryResult = -9;
+  it('does not eliminate a standard Session player for a legacy military value', () => {
+    const s = ending(7); Object.assign(s.state.players[0]!, {militaryResult:-9});
     s.runUntilHumanInputOrRoundEnd();
     expect(s.state.players[0]!.status).toBe('active');
   });
@@ -27,7 +27,7 @@ describe('seven-player standard terminal contract', () => {
     const restored = restoreMatchSession(s.serializeSession()); restored.runUntilHumanInputOrRoundEnd(); expect(restored.state.players).toEqual(once);
   });
   it('keeps everyone tied at cutoff and ignores military/seat as tiebreak', () => {
-    const s = ending(); s.state.players[4]!.vp=4; s.state.players[4]!.militaryResult=-99;
+    const s = ending(); s.state.players[4]!.vp=4; Object.assign(s.state.players[4]!, {militaryResult:-99});
     s.runUntilHumanInputOrRoundEnd(); expect(s.state.players.filter(p=>p.status==='active')).toHaveLength(5);
   });
   it('declares only the unique highest active VP as winner', () => {
@@ -47,13 +47,17 @@ describe('seven-player standard terminal contract', () => {
 
 
 describe('standard resolver boundaries and persistence', () => {
-  it('keeps military accounting separate from standard elimination', () => {
-    const s=ending(7); s.state.players[0]!.militaryResult=-7;
-    s.state.battleResults=[{battlefieldId:'miyama_town',winnerPlayerId:'p2',winnerPlayerIds:['p2'],margin:2,vpReward:2,participantBreakdowns:[],militaryAdjustments:[{playerId:'p1',delta:-2}]}];
-    const standard=applyBattleScoring(s.state,'standard');
-    expect(standard.nextState.players[0]).toMatchObject({militaryResult:-9,status:'active'});
-    expect(standard.nextState.players[1]!.vp).toBe(8);
-    expect(applyBattleScoring(s.state,'legacy_military').nextState.players[0]!.status).toBe('eliminated');
+  it('ignores historical military adjustments and still awards VP', () => {
+    const s=ending(7);
+    Object.assign(s.state.players[0]!, {militaryResult:-7});
+    s.state.battleResults=[{
+      battlefieldId:'miyama_town',winnerPlayerId:'p2',winnerPlayerIds:['p2'],tied:false,margin:2,vpReward:2,participantBreakdowns:[],
+      ...{militaryAdjustments:[{playerId:'p1',delta:-2}]},
+    }];
+    const result=applyBattleScoring(s.state);
+    expect(result.nextState.players[0]).toMatchObject({militaryResult:-7,status:'active'});
+    expect(result.nextState.players[1]!.vp).toBe(8);
+    expect(result.nextState.scoringBreakdown?.every(entry=>!('militaryDelta' in entry))).toBe(true);
   });
   it('uses only current round Miyama receipts and uniquely breaks a top-VP tie', () => {
     const s=ending(11); s.state.players[1]!.vp=7;
@@ -62,7 +66,7 @@ describe('standard resolver boundaries and persistence', () => {
     s.runUntilHumanInputOrRoundEnd(); expect(s.projectToClientState().outcome).toMatchObject({winnerPlayerId:'p2',reason:'miyama_tiebreak'});
   });
   it('does not reuse a previous round winner or invent seat/military tiebreaks', () => {
-    const s=ending(11); s.state.players[1]!.vp=7; s.state.players[0]!.militaryResult=999;
+    const s=ending(11); s.state.players[1]!.vp=7; Object.assign(s.state.players[0]!, {militaryResult:999});
     s.logs.push({round:10,phase:'battle',type:'battle_resolved',message:'miyama_town',payload:{winnerPlayerIds:['p1']}});
     s.runUntilHumanInputOrRoundEnd(); expect(s.projectToClientState().outcome?.kind).toBe('grail_overflow');
   });

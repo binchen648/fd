@@ -186,14 +186,14 @@ describe('MatchSession semi-auto runtime', () => {
     expect(session.state.players.find((candidate) => candidate.id === 'p1')?.locationId).toBe('shinto');
   });
 
-  it('keeps Luck power without waiving ordinary battle-loss military penalties (A3)', () => {
+  it('keeps Luck power without changing the ordinary lower-power battle loser (A3)', () => {
     const session = createMatchSession({ seed: 20260904, humanPlayerId: 'p1', humanPlayerIds: ['p1', 'p2'] });
     session.state.round.activePhase = 'battle';
     session.state.eventPlacements = [];
     session.state.currentSituationModifiers = [];
     for (const player of session.state.players) {
       player.locationId = ['p1', 'p2'].includes(player.id) ? 'miyama_town' : 'recon';
-      player.militaryResult = 0;
+
     }
     const luck = session.state.cards.find((card) => card.ownerPlayerId === 'p1' && card.definitionId === 'basic.luck')!;
     const strength = session.state.cards.find((card) => card.ownerPlayerId === 'p2' && ['hand', 'deck'].includes(card.zone))!;
@@ -213,8 +213,8 @@ describe('MatchSession semi-auto runtime', () => {
     // A3 recorded ruling: immunity to assigned 【败北】 does not waive ordinary loss.
     const loser = battle.participantBreakdowns.find(entry => entry.playerId === 'p1')!;
     const winner = battle.participantBreakdowns.find(entry => entry.playerId === 'p2')!;
-    expect(battle.militaryAdjustments.find(entry => entry.playerId === 'p1')?.delta).toBe(-(winner.effectivePower - loser.effectivePower));
-    expect(battle.militaryAdjustments.find(entry => entry.playerId === 'p1')!.delta).toBeLessThan(0);
+    expect(winner.effectivePower).toBeGreaterThan(loser.effectivePower);
+    expect(battle).not.toHaveProperty('militaryAdjustments');
     expect(result.nextState.log.some(entry => entry.type === 'battle_loss_effect_ignored')).toBe(false);
   });
 

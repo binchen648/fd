@@ -538,8 +538,8 @@ const fixture: PlaytestClientFixture = {
   logs: [{ id: 'log:1', type: 'dispatch_ok', message: 'player-1:play_card' }],
   replay: [{ id: 'checkpoint:1', round: 1, phase: '行动阶段', revision: 1, label: 'round 1 start' }],
   finalRanking: [
-    { playerId: 'player-1', seat: 1, vp: 7, militaryResult: 3, rank: 1 },
-    { playerId: 'player-2', seat: 2, vp: 5, militaryResult: 1, rank: 2 },
+    { playerId: 'player-1', seat: 1, vp: 7, rank: 1 },
+    { playerId: 'player-2', seat: 2, vp: 5, rank: 2 },
   ],
   backendRejection: 'illegal_target: Selected targets are not legal',
   optionalAbilityReminder: '久宇舞弥的支援射击尚未处理',
@@ -911,7 +911,8 @@ describe('MatchTable', () => {
     expect(screen.getByLabelText('事件牌库区域详情')).toHaveTextContent('当前没有可检视卡牌');
     expect(screen.getByLabelText('日志与回放')).toHaveTextContent('dispatch_ok');
     expect(screen.getByLabelText('最终排名')).toHaveTextContent('#1');
-    expect(screen.getByLabelText('最终排名')).toHaveTextContent('7 VP / 军功 3');
+    expect(screen.getByLabelText('最终排名')).toHaveTextContent('7 VP');
+    expect(screen.getByLabelText('最终排名')).not.toHaveTextContent('军功');
     expect(screen.getByRole('alert')).toHaveTextContent('illegal_target');
 
     await user.click(screen.getByRole('button', { name: '发动响应' }));

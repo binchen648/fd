@@ -20,7 +20,7 @@ const scenario = JSON.parse(
 };
 
 describe("moon holy grail seeded scenario", () => {
-  it("awards Moon Holy Grail VP and reduces remaining players after elimination", () => {
+  it("awards Moon Holy Grail VP without military-based elimination", () => {
     const result = simulateSeededMatch({
       seed: scenario.seed,
       initialState: scenario.initialState,
@@ -32,19 +32,16 @@ describe("moon holy grail seeded scenario", () => {
 
     expect(winner).toMatchObject({
       vp: 2,
-      militaryResult: 3,
       status: "active",
     });
     expect(defeated).toMatchObject({
-      militaryResult: -9,
-      status: "eliminated",
+      status: "active",
     });
-    expect(result.frames.at(-1)?.activePlayers).toBe(3);
-    expect(result.finalState.log.some((entry) => entry.message === "active_players:3")).toBe(true);
+    expect(result.frames.at(-1)?.activePlayers).toBe(4);
+    expect(result.finalState.log.some((entry) => entry.message === "active_players:4")).toBe(true);
     expect(result.finalState.scoringBreakdown?.[0]).toMatchObject({
       playerId: "p1",
       vpDelta: 2,
-      militaryDelta: 3,
     });
   });
 });

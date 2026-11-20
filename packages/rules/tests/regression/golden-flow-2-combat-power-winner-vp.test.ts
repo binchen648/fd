@@ -34,7 +34,7 @@ function buildGoldenFlow2Room(roomId = 'golden-flow-2-regression') {
     player.status = ['p6', 'p7'].includes(player.id) ? 'eliminated' : 'active';
     player.locationId = ['p1', 'p2'].includes(player.id) ? 'miyama_town' : 'recon';
     player.vp = 0;
-    player.militaryResult = 0;
+
   }
 
   for (const card of state.cards) {
@@ -118,9 +118,9 @@ describe('Golden Flow 2 combat -> power -> winner -> VP', () => {
       ],
     });
     expect(settled.view.players.find((player) => player.id === 'p1')?.vp).toBe(7);
-    expect(session.state.players.find((player) => player.id === 'p1')?.militaryResult).toBe(1);
+    expect(session.state.players.find((player) => player.id === 'p1')).not.toHaveProperty('militaryResult');
     expect(settled.view.players.find((player) => player.id === 'p2')?.vp).toBe(0);
-    expect(session.state.players.find((player) => player.id === 'p2')?.militaryResult).toBe(-1);
+    expect(session.state.players.find((player) => player.id === 'p2')).not.toHaveProperty('militaryResult');
     expect(settled.logs).toContainEqual(expect.objectContaining({ type: 'battle_resolved', message: 'miyama_town' }));
     expect(settled.logs).toContainEqual(expect.objectContaining({ type: 'round_end' }));
 

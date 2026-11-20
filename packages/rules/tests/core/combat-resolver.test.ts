@@ -17,7 +17,6 @@ describe("combat resolver", () => {
           servantCardId: "s1",
           locationId: "miyama_town",
           vp: 0,
-          militaryResult: 0,
           mana: 0,
         },
         {
@@ -28,7 +27,6 @@ describe("combat resolver", () => {
           servantCardId: "s2",
           locationId: "miyama_town",
           vp: 0,
-          militaryResult: 0,
           mana: 0,
         },
       ],
@@ -131,7 +129,6 @@ describe("combat resolver", () => {
           servantCardId: "s1",
           locationId: "miyama_town",
           vp: 0,
-          militaryResult: 0,
           mana: 0,
         },
         {
@@ -142,7 +139,6 @@ describe("combat resolver", () => {
           servantCardId: "s2",
           locationId: "miyama_town",
           vp: 0,
-          militaryResult: 0,
           mana: 0,
         },
       ],
@@ -280,7 +276,6 @@ describe("combat resolver", () => {
           masterCardId: "m1",
           servantCardId: "s1",
           vp: 0,
-          militaryResult: 0,
           mana: 0,
         },
         {
@@ -290,7 +285,6 @@ describe("combat resolver", () => {
           masterCardId: "m2",
           servantCardId: "s2",
           vp: 0,
-          militaryResult: 0,
           mana: 0,
         },
       ],
@@ -359,7 +353,6 @@ describe("combat resolver", () => {
           masterCardId: "m1",
           servantCardId: "s1",
           vp: 0,
-          militaryResult: 0,
           mana: 0,
         },
         {
@@ -369,7 +362,6 @@ describe("combat resolver", () => {
           masterCardId: "m2",
           servantCardId: "s2",
           vp: 0,
-          militaryResult: 0,
           mana: 0,
         },
       ],
@@ -409,10 +401,7 @@ describe("combat resolver", () => {
       winnerPlayerId: null,
       margin: 0,
       vpReward: 1,
-      militaryAdjustments: [
-        { playerId: "p1", delta: 0 },
-        { playerId: "p2", delta: 0 },
-      ],
+
     });
   });
 
@@ -427,7 +416,6 @@ describe("combat resolver", () => {
           masterCardId: "m1",
           servantCardId: "s1",
           vp: 0,
-          militaryResult: 0,
           mana: 0,
         },
         {
@@ -437,7 +425,6 @@ describe("combat resolver", () => {
           masterCardId: "m2",
           servantCardId: "s2",
           vp: 0,
-          militaryResult: 0,
           mana: 0,
         },
       ],
@@ -594,7 +581,6 @@ describe("combat resolver", () => {
           masterCardId: "m1",
           servantCardId: "s1",
           vp: 0,
-          militaryResult: 0,
           mana: 0,
         },
         {
@@ -604,7 +590,6 @@ describe("combat resolver", () => {
           masterCardId: "m2",
           servantCardId: "s2",
           vp: 0,
-          militaryResult: 0,
           mana: 0,
         },
       ],
@@ -679,7 +664,6 @@ describe("combat resolver", () => {
           masterCardId: "m1",
           servantCardId: "s1",
           vp: 0,
-          militaryResult: 0,
           mana: 0,
         },
         {
@@ -689,7 +673,6 @@ describe("combat resolver", () => {
           masterCardId: "m2",
           servantCardId: "s2",
           vp: 0,
-          militaryResult: 0,
           mana: 0,
         },
       ],
@@ -762,7 +745,6 @@ describe("combat resolver", () => {
           masterCardId: "m1",
           servantCardId: "s1",
           vp: 0,
-          militaryResult: 0,
           mana: 0,
         },
       ],
@@ -820,7 +802,6 @@ describe("combat resolver", () => {
           masterCardId: "m1",
           servantCardId: "s1",
           vp: 0,
-          militaryResult: 0,
           mana: 0,
         },
         {
@@ -830,7 +811,6 @@ describe("combat resolver", () => {
           masterCardId: "m2",
           servantCardId: "s2",
           vp: 0,
-          militaryResult: 0,
           mana: 0,
         },
       ],

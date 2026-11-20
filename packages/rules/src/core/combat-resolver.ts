@@ -649,13 +649,6 @@ function buildBattleResultFromRanked(
     winnerPlayerId: winnerPlayerIds.length === 1 ? winnerPlayerIds[0]! : null,
     margin, vpReward, baseVpPerWinner, eventVpPool, competitionVpPool,
     ...(vpAdjustments.length ? { vpAdjustments } : {}),
-    militaryAdjustments: ranked.map((participant) => {
-      const delta = winnerPlayerIds.includes(participant.playerId)
-        ? margin
-        : -margin;
-      return { playerId: participant.playerId, delta: Object.is(delta, -0) ? 0 : delta };
-
-    }),
     participantBreakdowns: ranked,
   };
 }
@@ -742,7 +735,6 @@ export function resolveBattlefield(
       baseVpPerWinner: 0,
       eventVpPool: 0,
       competitionVpPool: 0,
-      militaryAdjustments: allAssignedDefeated ? [] : loserIds.map((playerId) => ({ playerId, delta: -8 })),
       participantBreakdowns: ranked,
     };
     const nextState: GameState = {

@@ -220,7 +220,7 @@ describe('P3-FB2-12 Presence Concealment pre-scoring response', () => {
     const pending = battle(state, [5, 10, 10]);
     expect(rules.dispatchAbilityCommand(pending, 'p1', responseAction(pending)!).ok).toBe(true);
     const settled = battle(pending, [5, 10, 10]);
-    const before = Object.fromEntries(settled.players.slice(0, 3).map((player) => [player.id, { vp: player.vp, military: player.militaryResult }]));
+    const before = Object.fromEntries(settled.players.slice(0, 3).map((player) => [player.id, { vp: player.vp }]));
     const scored = rules.applyBattleScoring(settled).nextState;
     const result = settled.battleResults[0]!;
     expect(result.winnerPlayerIds).toEqual(['p1']);
@@ -230,9 +230,9 @@ describe('P3-FB2-12 Presence Concealment pre-scoring response', () => {
       const vpFromAdjustments = (result.vpAdjustments ?? [])
         .filter((adjustment) => adjustment.playerId === playerId)
         .reduce((sum, adjustment) => sum + adjustment.delta, 0);
-      const militaryDelta = result.militaryAdjustments.find((adjustment) => adjustment.playerId === playerId)?.delta ?? 0;
       expect(scored.players[index]!.vp).toBe(before[playerId]!.vp + vpFromWinner + vpFromAdjustments);
-      expect(scored.players[index]!.militaryResult).toBe(before[playerId]!.military + militaryDelta);
+      expect(scored.players[index]!.status).toBe(settled.players[index]!.status);
+      expect(result).not.toHaveProperty('militaryAdjustments');
     }
   });
 
