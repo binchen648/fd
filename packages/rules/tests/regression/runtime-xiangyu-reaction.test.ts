@@ -67,6 +67,7 @@ describe('B24 isolated Xiang Yu Reaction candidates', () => {
     expect(stage.ok, JSON.stringify(stage.rejection)).toBe(true);
     expect(session.state.players[0]!.locationId).toBe('miyama_town');
     expect(balance(session)).toBe(1);
+    expect(session.state.abilityRuntime!.movementDistanceThisRound.p1).toBe(1);
     expect(activate(session, SC2, 'sc-xiangyu-2.forward-one').ok).toBe(false);
     expect(session.state.players[0]!.locationId).toBe('miyama_town');
     expect(balance(session)).toBe(1);
@@ -173,4 +174,14 @@ it('credits each opponent once at action end, including after restore', () => {
     expect(rules.completePlayerActionTurn(state, actor).ok).toBe(true);
     expect(reactionCounterValue(state, 'p1', COUNTER)).toBe(actor === 'p2' ? 2 : 4);
   }
+});
+
+it('prevents the Reaction effect without awarding or consuming resources', () => {
+  const session = setup(3);
+  session.state.abilityRuntime!.preventEffects = true;
+  const result = gain(session);
+  expect(result.ok).toBe(true);
+  expect(balance(session)).toBe(0);
+  expect(session.state.players[0]!.mana).toBe(3);
+  expect(session.state.abilityRuntime!.revealedServants).not.toContain('p1');
 });

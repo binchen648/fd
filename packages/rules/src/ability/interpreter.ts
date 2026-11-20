@@ -1656,19 +1656,23 @@ function reactionCounterSpend(s: GameState, playerId: string, key: string, amoun
   setReactionCounterValue(s, playerId, key, current - amount);
 }
 function reactionMoveDestination(s: GameState, controllerId: string, direction: 'forward' | 'backward'): LocationId | undefined {
-  const route: LocationId[] = ['magic_workshop', 'miyama_town', 'shinto', 'recon'];
-  const controller = player(s, controllerId); if (!controller.locationId) return undefined;
-  const index = route.indexOf(controller.locationId as LocationId); if (index < 0) return undefined;
-  const target = route[index + (direction === 'forward' ? 1 : -1)]; if (!target) return undefined;
-  if (!getEnabledLocations(s.map, s.locationConfig).some((entry) => entry.id === target)) return undefined;
-  const occupants = s.players.filter((entry) => entry.status === 'active' && entry.id !== controllerId && entry.locationId === target).map((entry) => entry.id);
-  if (!canOccupyLocation({ map: s.map, config: s.locationConfig, locationId: target, movingPlayerId: controllerId, occupyingPlayerIds: occupants, ...(s.ruleOverrides ? { ruleOverrides: s.ruleOverrides } : {}) })) return undefined;
+  const controller = player(s, controllerId);
+  const from = controller.locationId;
+  const locations = getEnabledLocations(s.map, s.locationConfig);
+  const origin = locations.find(location => location.id === from);
+  if (!from || !origin) return undefined;
   const locked = lockedBattlefieldIdsForMovement(s, controllerId);
-  const closed = modeState(s).closedLocations as string[] | undefined;
-  if (locked.has(controller.locationId) || locked.has(target) || closed?.includes(target) ||
-      movementLockAt(s, controller.locationId, controllerId).blocksExit || movementLockAt(s, target, controllerId).blocksEntry ||
+  const closed = (s as GameState & {modeState?: {closedLocations?: string[]}}).modeState?.closedLocations;
+  if (locked.has(from) || movementLockAt(s, from, controllerId).blocksExit ||
       movementLockedByPersistentRule(s, controllerId) || rulerSealMovementLocked(s, controllerId)) return undefined;
-  return target;
+  const links = direction === 'forward' ? origin.movementLinks : locations.filter(location => location.movementLinks.includes(origin.id)).map(location => location.id);
+  return links.find(target => {
+    if (!locations.some(location => location.id === target) || locked.has(target) || closed?.includes(target) ||
+        movementLockAt(s, target, controllerId).blocksEntry) return false;
+    const occupants = s.players.filter(entry => entry.status === 'active' && entry.id !== controllerId && entry.locationId === target).map(entry => entry.id);
+    return canOccupyLocation({map: s.map, config: s.locationConfig, locationId: target,
+      movingPlayerId: controllerId, occupyingPlayerIds: occupants, ...(s.ruleOverrides ? {ruleOverrides: s.ruleOverrides} : {})});
+  });
 }
 function executeReactionCounterCapability(s: GameState, ctx: EffectContext, a: AuthoringAbility): void {
   if (!isAcceptedReactionCounterCapabilityAbility(a)) reject('resolution_failed', 'Unsupported reaction-counter semantic shape');
@@ -1691,8 +1695,8 @@ function executeReactionCounterCapability(s: GameState, ctx: EffectContext, a: A
     const direction = effect.direction as 'forward' | 'backward'; const target = reactionMoveDestination(s, ctx.controllerId, direction);
     if (!target) reject('illegal_movement', 'No legal one-step reaction movement exists');
     reactionCounterSpend(s, ctx.controllerId, key, Number(effect.amount)); const from = controller.locationId; controller.locationId = target;
-    recordMovementForAbilityRuntime(s, ctx.controllerId, from, target);
-    processEvent(s, { id: nextId(s, 'reaction-move'), type: 'after_controller_enters_location', playerId: ctx.controllerId, ...(from ? { previousLocationId: from } : {}), locationId: target });
+    recordMovementForAbilityRuntime(s, ctx.controllerId, from, target, false, true);
+    processEvent(s, { id: nextId(s, 'reaction-move'), type: 'after_controller_enters_location', playerId: ctx.controllerId, locationId: target });
     runtime(s).events.push({ type: 'reaction_counter_spent_for_movement', playerId: ctx.controllerId, sourceCardId: ctx.sourceCardId, abilityId: ctx.abilityId, delta: -Number(effect.amount) }); return;
   }
   if (isAcceptedReactionCounterPlayTopAbility(a)) {
@@ -2476,10 +2480,10 @@ function shortestPath(s: GameState, from: string, to: string): string[] {
   }
   return [from, to];
 }
-function recordMovementForAbilityRuntime(s: GameState, playerId: string, from: string | undefined, to: string | undefined, movementAlreadyLogged = false): void {
+function recordMovementForAbilityRuntime(s: GameState, playerId: string, from: string | undefined, to: string | undefined, movementAlreadyLogged = false, exactStep = false): void {
   if (from !== to) releaseTerrain(s,playerId);
   if (!from || !to || from === to) return;
-  const path = shortestPath(s, from, to);
+  const path = exactStep ? [from, to] : shortestPath(s, from, to);
   const distance = Math.max(0, path.length - 1);
   const r = runtime(s);
   r.movementDistanceThisRound[playerId] = (r.movementDistanceThisRound[playerId] ?? 0) + distance;
@@ -5479,6 +5483,10 @@ function executePhysicalReplayGrowth(s: GameState, ctx: EffectContext, ability: 
 function executeEffects(s: GameState, ctx: EffectContext, effects: RuleNode[]): void {
   const a = abilityDefinition(s, ctx.sourceCardId, ctx.abilityId);
   if (containsReactionCounterPrivilegedNode(a)) {
+    if (runtime(s).preventEffects) {
+      runtime(s).events.push({type: 'effect_prevented', playerId: ctx.controllerId});
+      return;
+    }
     executeReactionCounterCapability(s, ctx, a);
     return;
   }
