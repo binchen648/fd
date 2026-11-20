@@ -1,3 +1,4 @@
+import { addManaTransactionRoundPower, acceptedManaTransactionAbilityAtSource, containsManaTransactionPrivilegedNode, isAcceptedManaTransactionAbility, isAcceptedGrantSameLocationOpponentsManaAbility, isAcceptedLoseAllManaRoundPowerAbility, isAcceptedSelfManaOverflowPowerCloseAbility, GRANT_SAME_LOCATION_OPPONENTS_MANA_EFFECT, LOSE_ALL_MANA_ROUND_POWER_EFFECT } from './mana-transaction-capability';
 import { containsDeckRecycleReplayGrowthPrivilegedNode, isAcceptedDeckRecycleReplayGrowthAbility, isAcceptedAutomaticRecycleKeepGainCounterAbility, isAcceptedSpendCounterIgnoreBattleLossAbility, isAcceptedDiscardBasicReplayCounterAbility, isAcceptedPhysicalCardReplayGrowthAbility } from './deck-recycle-replay-growth-capability';
 import { effectiveCardDefinition, dissolveTemporaryAttacks, temporaryCopySource, isClosedTemporarySource, isTemporaryContinuationAnchor, dissolvedTemporarySource, hasTemporaryCopyTarget, hasOnlyRoundHandVisibilityLifecycle } from './temporary-attacks';
 import { isCloseActiveControlledCardRequirement, isRoundPlayBonusEffect, optionalRoundPlays } from './round-play-bonus';
@@ -24,7 +25,7 @@ import {
 } from './interaction-gateway';
 import { checkExtendedCondition, resolveExtendedEffect } from './extended-effects';
 import { clearTransientCardTransformState, getEffectiveCardAttributes, isStoredCardValueId } from './card-instance-state';
-import { commandSpellPhaseOverride, grantMana, ignoresSituationPlayForbid, installGameStartRuleOverride, installRulerSealMovementLock, isExactGameStartRuleOverrideEffect, movementLockedByPersistentRule, persistentExtraAttackAllowance, rulerSealMovementLocked, situationForbidsAttribute } from '../core/rule-overrides';
+import { commandSpellPhaseOverride, grantMana, manaGrantHasEffect, spendMana, ignoresSituationPlayForbid, installGameStartRuleOverride, installRulerSealMovementLock, isExactGameStartRuleOverrideEffect, movementLockedByPersistentRule, persistentExtraAttackAllowance, rulerSealMovementLocked, situationForbidsAttribute } from '../core/rule-overrides';
 import { boundCardInfo } from './binding-cards';
 import { cleanupStatuses, installStatus } from './status';
 import { movementLockAt } from './movement-locks';
@@ -1590,6 +1591,12 @@ function canActivate(s: GameState, sourceId: string, a: AuthoringAbility, event?
 }
 function canActivateWithAvailableValues(s: GameState, sourceId: string, a: AuthoringAbility, event?: AbilityEvent): boolean {
   if (containsDeckRecycleReplayGrowthPrivilegedNode(a) && !isAcceptedDeckRecycleReplayGrowthAbility(a)) return false;
+  if (containsManaTransactionPrivilegedNode(a) && !isAcceptedManaTransactionAbility(a)) return false;
+  if (isAcceptedGrantSameLocationOpponentsManaAbility(a)) {
+    const controllerId = card(s,sourceId).controllerPlayerId;
+    if (!player(s,controllerId).locationId || a.kind === 'phase_action' &&
+        (runtime(s).preventEffects || !manaGrantOpponents(s,controllerId).some(id => manaGrantHasEffect(s,id,2)))) return false;
+  }
   if (isAcceptedSpendCounterIgnoreBattleLossAbility(a) &&
       structuredCounterValue(s, card(s, sourceId).controllerPlayerId, str(a.effects[0]?.counterKey)) < 1) return false;
   if (a.execution.mode !== 'automatic') return false;
@@ -1983,6 +1990,39 @@ export function getLegalActions(s: GameState, playerId: string): LegalAction[] {
   return result;
 }
 
+function manaGrantOpponents(s: GameState, controllerId: string): string[] {
+  const location = player(s,controllerId).locationId;
+  if (!location) return [];
+  return s.players.filter(target => target.id !== controllerId && target.status === 'active' &&
+    target.locationId === location && !isProtectedFromOpponentEffects(s,target.id,controllerId)).map(target => target.id);
+}
+
+export function resolveMandatoryCombatManaGrants(s: GameState, playerId: string): boolean {
+  if (s.round.activePhase !== 'battle' || s.round.prioritySeat !== player(s,playerId).seat) return true;
+  const copy=structuredClone(s);
+  copyOpponentCloseToOneServerAuthority(s,copy);
+  let resolved=false;
+  try {
+    for (const legal of getLegalActions(copy,playerId)) {
+      if (legal.type !== 'activate_ability') continue;
+      const a=abilityDefinition(copy,legal.cardInstanceId,legal.abilityId);
+      if (a.kind !== 'phase_action' || !isAcceptedGrantSameLocationOpponentsManaAbility(a) ||
+          !canActivate(copy,legal.cardInstanceId,a)) continue;
+      executeAbility(copy,context(copy,legal.cardInstanceId,a.id));
+      resolved=true;
+    }
+    if (resolved) {
+      runtime(copy).revision++;
+      Object.assign(s,copy);
+      copyOpponentCloseToOneServerAuthority(copy,s);
+    }
+    return true;
+  } catch (error) {
+    if (error instanceof RuleRejection) return false;
+    throw error;
+  }
+}
+
 export function triggerEventScopeMatches(a: AuthoringAbility, event: AbilityEvent): boolean {
   const eventLocationId = str(a.activation.eventLocationId);
   if (eventLocationId && event.locationId !== eventLocationId) return false;
@@ -2027,6 +2067,9 @@ export function collectTriggeredAbilities(s: GameState, event: AbilityEvent): Tr
       if (event.type === 'after_player_deployed_to_location' && event.playerId !== c.controllerPlayerId) continue;
       if (event.type === 'after_controller_loses_battle' && isBattleLossStateTransformCandidate(a) &&
         !battleLossStateTransformTriggerEligible(s, c.instanceId)) continue;
+      if (event.type === 'on_card_played' &&
+          (isAcceptedLoseAllManaRoundPowerAbility(a) || (a.kind === 'forced_trigger' && isAcceptedGrantSameLocationOpponentsManaAbility(a))) &&
+          (event.sourceCardId !== c.instanceId || event.playerId !== c.controllerPlayerId)) continue;
       if (event.type === 'on_card_played' && isSourcePlayBasicAttackDrawTriggerCandidate(a) &&
         !sourcePlayBasicAttackDrawEventScopeMatches(event, c.instanceId, c.controllerPlayerId)) continue;
       if (!matches || !canActivate(s, c.instanceId, a, event) || !triggerEventScopeMatches(a, event)) continue;
@@ -2232,15 +2275,7 @@ function payEffectCost(s: GameState, ctx: EffectContext, cost: RuleNode, selecte
   const p = player(s, ctx.controllerId);
   const value = numeric(s, ctx, cost.amount);
   if (!Number.isSafeInteger(value) || value < 0 || value > p.mana) reject('insufficient_mana', 'Cannot pay optional mana cost');
-  p.mana -= value;
-  recordManaSpent(s, p.id, value);
-}
-/** 记账：本回合花费的魔力（累计实际扣除的量）。 */
-function recordManaSpent(s: GameState, playerId: string, amount: number): void {
-  if (!Number.isFinite(amount) || amount <= 0) return;
-  const runtimeState = runtime(s);
-  runtimeState.manaSpentThisRound ??= {};
-  runtimeState.manaSpentThisRound[playerId] = (runtimeState.manaSpentThisRound[playerId] ?? 0) + amount;
+  spendMana(s, p.id, value);
 }
 function shuffle(s: GameState, ownerId: string): void {
   const r = runtime(s); const indexes = s.cards.map((c, i) => c.ownerPlayerId === ownerId && c.zone === 'deck' ? i : -1).filter(i => i >= 0);
@@ -2875,6 +2910,30 @@ export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode
       if (str(effect.resultVar)) ctx.variables[str(effect.resultVar)] = (ctx.variables[str(effect.resultVar)] ?? 0) + moved;
       break;
     }
+    case LOSE_ALL_MANA_ROUND_POWER_EFFECT: {
+      if (!isAcceptedLoseAllManaRoundPowerAbility(a) || ctx.event?.sourceCardId !== ctx.sourceCardId ||
+          ctx.event.type !== 'on_card_played' || ctx.event.playerId !== p.id) reject('invalid_event', 'Expected own play event');
+      const lost = p.mana;
+      if (!Number.isSafeInteger(lost) || lost < 0) reject('invalid_state','Invalid mana loss');
+      p.mana = 0;
+      if (lost > 0) addManaTransactionRoundPower(s, p.id, lost);
+      r.events.push({type:'controller_mana_lost_for_round_power', playerId:p.id, sourceCardId:ctx.sourceCardId, abilityId:a.id,
+        resource:'mana', requestedDelta:-lost, delta:-lost, before:lost, after:0});
+      break;
+    }
+    case GRANT_SAME_LOCATION_OPPONENTS_MANA_EFFECT: {
+      if (!isAcceptedGrantSameLocationOpponentsManaAbility(a)) reject('unsupported', 'Invalid mana grant ability');
+      if (a.kind === 'forced_trigger' && (ctx.event?.sourceCardId !== ctx.sourceCardId || ctx.event.playerId !== p.id)) {
+        reject('invalid_event', 'Expected own play event');
+      }
+      if (!p.locationId) reject('invalid_state', 'Same-location grant requires a location');
+      for (const targetId of manaGrantOpponents(s,p.id)) {
+        const result=grantMana(s,targetId,2,{source:'generic'});
+        r.events.push({type:'same_location_opponent_mana_granted',playerId:targetId,controllerId:p.id,sourceCardId:ctx.sourceCardId,
+          abilityId:a.id,resource:'mana',requestedDelta:2,delta:result.actualAmount,before:result.before,after:result.after});
+      }
+      break;
+    }
     case 'adjust_mana': {
       const amount = numeric(s, ctx, effect.amount);
       const recipients = referencedPlayerIds(s, ctx, effect)
@@ -2930,8 +2989,7 @@ export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode
     case 'pay_mana': {
       const amount = numeric(s, ctx, effect.amount);
       if (!Number.isSafeInteger(amount) || amount < 0 || amount > p.mana) reject('insufficient_mana', 'Cannot pay mana');
-      p.mana -= amount;
-      recordManaSpent(s, p.id, amount);
+      spendMana(s, p.id, amount);
       break;
     }
     case 'adjust_victory_points': {
@@ -5615,6 +5673,7 @@ function executeAbilityMutable(s: GameState, ctx: EffectContext): void {
   if (containsDeckRecycleReplayGrowthPrivilegedNode(a) && !isAcceptedDeckRecycleReplayGrowthAbility(a)) {
     reject('resolution_failed', 'Unsupported deck recycle/replay/growth semantic shape');
   }
+  if (containsManaTransactionPrivilegedNode(a) && !isAcceptedManaTransactionAbility(a)) reject('unsupported', 'Invalid mana transaction ability');
   if (a.execution.mode !== 'automatic') reject(a.execution.mode, 'Ability requires an adapter or host ruling');
   if ((a.activation.trigger !== 'on_card_enters_skill_zone' && isSetupCreateToSkillCandidate(a)) && !isSetupCreateToSkillSemantic(a)) {
     reject('resolution_failed', 'Unsupported setup create-to-skill semantic shape.');
@@ -5767,7 +5826,7 @@ function executeAbilityMutable(s: GameState, ctx: EffectContext): void {
     p.vp -= plan.amount;
     player(s, plan.recipientId).vp += plan.amount;
   }
-  p.mana -= manaCost;
+  spendMana(s, p.id, manaCost);
   if (fixedControllerManaCost && isAddToAttackRouteCandidate(a)) executeFixedControllerManaCost(s, ctx, a);
   if (names.length) runtime(s).calculations.push({ controllerId: p.id, lines: names.map(name => ({ label: name, value: ctx.variables[name]! })) });
   for (const cost of a.cost.filter(c => c.type === 'move_source_card')) moveCard(s, ctx.sourceCardId, str(node(cost.to).zone));
@@ -5884,6 +5943,21 @@ function processEventWithinDispatch(s: GameState, event: AbilityEvent): void {
     }
     for (const ownerId of returnedOwners) shuffle(s, ownerId);
   }
+  if (event.type === 'after_battle_ended' &&
+      event.battlePhaseResolutionId === `battle-phase:${s.round.roundNumber}` &&
+      event.id === `${event.battlePhaseResolutionId}:after_battle_ended`) {
+    for (const source of s.cards) {
+      const physical = runtime(s).cardState[source.instanceId];
+      const marker = physical?.manaOverflowCloseAfterBattle;
+      if (!physical || marker?.round !== s.round.roundNumber) continue;
+      delete physical.manaOverflowCloseAfterBattle;
+      if (!acceptedManaTransactionAbilityAtSource(s,source.instanceId,marker.sourceAbilityId,isAcceptedSelfManaOverflowPowerCloseAbility) ||
+          !active(s,source.instanceId) || isCardCloseForbidden(s,source.instanceId)) continue;
+      closeOwnAttack(s,source.controllerPlayerId,source.instanceId);
+      runtime(s).events.push({type:'mana_overflow_source_closed_after_battle',playerId:source.controllerPlayerId,
+        sourceCardId:source.instanceId,abilityId:marker.sourceAbilityId});
+    }
+  }
   settlePendingRulerSealRewards(s, event);
   try { settlePendingSourceCardReturns(s, event); } catch (error) { reject('resolution_failed', error instanceof Error ? error.message : 'Source-card return failed'); }
   if (event.type === 'after_battle_result_determined') recordCurrentRoundCombatWinsFromBattleResult(s, event);
@@ -5985,6 +6059,8 @@ export function advanceAbilityPhase(s: GameState, next: PhaseName, round = s.rou
     runtime(copy).pendingSourceCardReturns = runtime(copy).pendingSourceCardReturns.filter((entry) => entry.round >= round);
     runtime(copy).pendingPreBattleDefeats = [];
     runtime(copy).attackPlayFacts = [];
+    delete runtime(copy).manaSpentThisRound;
+    for (const physical of Object.values(runtime(copy).cardState)) delete physical.manaOverflowCloseAfterBattle;
     delete runtime(copy).effectDefeatImmunityRoundByPlayer;
     runtime(copy).phaseAbilityReplacements = (runtime(copy).phaseAbilityReplacements ?? []).filter(entry => entry.round >= round);
     runtime(copy).pendingPlayerActionEnds = (runtime(copy).pendingPlayerActionEnds ?? []).filter(entry => entry.round >= round);
@@ -6653,9 +6729,8 @@ function playBatch(s: GameState, playerId: string, choices: PlayCardAction[], qu
   }
   const playedCards = choices.map(c => ({ instanceId: c.cardInstanceId, controllerId: playerId,
     cardType: definition(s, c.cardInstanceId)!.cardType, faceDown: !!c.faceDown }));
-  player(s, playerId).mana -= cost;
+  spendMana(s, playerId, cost);
   if (turn && quota === 'regular' && regularAttackChoices > 0) writeActionTurn(s, playerId, { ...turn, regularPlay: 'complete' });
-  recordManaSpent(s, playerId, cost);
 
   for (const c of choices) {
     moveCard(s, c.cardInstanceId, cardPlayClassification(s, c.cardInstanceId).destinationZone);

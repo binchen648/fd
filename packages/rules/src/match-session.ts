@@ -1,3 +1,4 @@
+import { isAcceptedSelfManaOverflowPowerCloseAbility } from './ability/mana-transaction-capability';
 import { isAcceptedSpendCounterIgnoreBattleLossAbility, isAcceptedPhysicalCardReplayGrowthAbility, isAcceptedDiscardBasicReplayCounterAbility } from './ability/deck-recycle-replay-growth-capability';
 import { projectHistoricalScoringPayload } from './core/scoring-resolver';
 import { dueRoundPlayBonuses } from './ability/round-play-bonus';
@@ -20,6 +21,7 @@ import {
   isDeferredAbilityRuntimeProvenanceValidForRestore,
   processAbilityEvent,
   projectAbilityState,
+  resolveMandatoryCombatManaGrants,
 } from './ability/interpreter';
 import {
   createOpponentCloseToOnePersistenceScope,
@@ -644,6 +646,9 @@ function isRestoreCardRuntimeState(value: unknown): boolean {
     (value.returnToDeckAfterBattle === undefined || isRestoreRecord(value.returnToDeckAfterBattle) &&
       isRestoreSafeInteger(value.returnToDeckAfterBattle.round, 1) && typeof value.returnToDeckAfterBattle.controllerId === 'string' &&
       typeof value.returnToDeckAfterBattle.sourceCardId === 'string' && typeof value.returnToDeckAfterBattle.abilityId === 'string') &&
+    (value.manaOverflowCloseAfterBattle === undefined || isRestoreRecord(value.manaOverflowCloseAfterBattle) &&
+      isRestoreSafeInteger(value.manaOverflowCloseAfterBattle.round,1) &&
+      typeof value.manaOverflowCloseAfterBattle.sourceAbilityId === 'string') &&
     (value.roundPowerBonus === undefined || isRestoreRecord(value.roundPowerBonus) &&
       isRestoreSafeInteger(value.roundPowerBonus.round, 1) && isRestoreSafeInteger(value.roundPowerBonus.amount) &&
       typeof value.roundPowerBonus.sourceAbilityId === 'string') &&
@@ -1147,6 +1152,9 @@ function isRestoreGameState(value: unknown, packKind: MatchSessionRestorePackKin
   for (const [id, physical] of Object.entries(cardRuntime.cardState)) {
     if (physical.roundPowerBonus && !abilitiesFor(id).some(ability =>
       ability.id === physical.roundPowerBonus?.sourceAbilityId && isAcceptedPhysicalCardReplayGrowthAbility(ability))) return false;
+    const overflow = physical.manaOverflowCloseAfterBattle;
+    if (overflow && (overflow.round !== (value as unknown as GameState).round.roundNumber ||
+        !abilitiesFor(id).some(ability => ability.id === overflow.sourceAbilityId && isAcceptedSelfManaOverflowPowerCloseAbility(ability)))) return false;
     const replay = physical.returnToDeckAfterBattle;
     if (replay && (physicalCards.get(id)?.ownerPlayerId !== replay.controllerId ||
         !abilitiesFor(replay.sourceCardId).some(ability => ability.id === replay.abilityId && isAcceptedDiscardBasicReplayCounterAbility(ability)))) return false;
@@ -2090,6 +2098,9 @@ export class MatchSession {
       const completed = completePlayerActionTurn(this.state, playerId);
       if (!completed.ok) return rejection('action_end_failed', completed.message ?? 'Cannot settle action end');
     }
+    if (this.state.round.activePhase === 'battle' && !resolveMandatoryCombatManaGrants(this.state,playerId)) {
+      return rejection('mandatory_combat_action_failed','Cannot settle mandatory combat grant');
+    }
     this.rejection = undefined;
     this.state.abilityRuntime!.revision++;
     this.record('player_passed', `${playerId}:ended decision`);
@@ -2254,6 +2265,10 @@ export class MatchSession {
   advanceToNextDecision(): void {
     if (this.state.abilityRuntime?.pendingDecision || this.state.abilityRuntime?.responseWindows.length || this.pendingHostDirectives().length) return;
     if (this.battleSettlementInProgress()) { this.resolveBattlePhase(); return; }
+    if (this.state.round.activePhase === 'battle') {
+      const priority = this.priorityPlayer();
+      if (priority && !resolveMandatoryCombatManaGrants(this.state,priority.id)) return;
+    }
     if (this.state.round.activePhase === 'action') {
       const priority = this.priorityPlayer();
       const turn = priority && actionTurnProgress(this.state, priority.id);

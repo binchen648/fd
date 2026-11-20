@@ -1,3 +1,4 @@
+import { applyStorageManaOverflowReactions, collectSameLocationManaSpendRewards, hasStorageManaOverflowReaction } from '../ability/mana-transaction-capability';
 import type { GameState, PhaseName } from '../schema/game';
 import type { RuleNode } from '../ability/types';
 
@@ -150,7 +151,7 @@ function isClimaxRound(state: GameState, explicit: boolean | undefined): boolean
   return state.round.roundNumber >= 9;
 }
 
-export function grantMana(state: GameState, playerId: string, requestedAmount: number, options: ManaGrantOptions = {}): ManaGrantResult {
+function planManaGrant(state: GameState, playerId: string, requestedAmount: number, options: ManaGrantOptions) {
   if (!Number.isSafeInteger(requestedAmount) || requestedAmount < 0) throw new Error('Mana grant must be a nonnegative safe integer.');
   const player = state.players.find((candidate) => candidate.id === playerId);
   if (!player) throw new Error(`Unknown mana recipient: ${playerId}`);
@@ -165,20 +166,27 @@ export function grantMana(state: GameState, playerId: string, requestedAmount: n
   const runtime = state.abilityRuntime;
   if (runtime && !options.bypassRoundGainCap) {
     const ledger = runtime.manaGainedThisRound;
-    if (ledger.round !== state.round.roundNumber) {
-      ledger.round = state.round.roundNumber;
-      ledger.byPlayer = {};
-    }
     const rule = overrides?.roundTotalManaGainCapByPlayer?.[playerId];
     if (rule) {
       const limit = climax ? rule.climax : rule.regular;
-      const remaining = Math.max(0, limit - (ledger.byPlayer[playerId] ?? 0));
+      const remaining = Math.max(0, limit - (ledger.round === state.round.roundNumber ? ledger.byPlayer[playerId] ?? 0 : 0));
       cappedRequestAmount = Math.min(cappedRequestAmount, remaining);
     }
   }
   const storageCap = runtime?.manaCaps[playerId] ?? 12;
   const blocked = runtime?.manaGainBlocked.includes(playerId) === true;
-  const after = blocked ? before : Math.min(storageCap, before + cappedRequestAmount);
+  const actual = blocked ? 0 : Math.min(cappedRequestAmount, Math.max(0, storageCap - before));
+  return { player, before, after:before + actual, cappedRequestAmount, storageOverflow:blocked ? 0 : cappedRequestAmount - actual };
+}
+
+export function manaGrantHasEffect(state: GameState, playerId: string, amount: number): boolean {
+  const plan=planManaGrant(state, playerId, amount, {source:'generic'});
+  return plan.after !== plan.before || plan.storageOverflow > 0 && hasStorageManaOverflowReaction(state,playerId);
+}
+
+export function grantMana(state: GameState, playerId: string, requestedAmount: number, options: ManaGrantOptions = {}): ManaGrantResult {
+  const runtime = state.abilityRuntime;
+  const {player,before,after,cappedRequestAmount,storageOverflow}=planManaGrant(state,playerId,requestedAmount,options);
   player.mana = after;
   const actualAmount = after - before;
   if (runtime && actualAmount > 0) {
@@ -186,7 +194,41 @@ export function grantMana(state: GameState, playerId: string, requestedAmount: n
     if (ledger.round !== state.round.roundNumber) { ledger.round = state.round.roundNumber; ledger.byPlayer = {}; }
     ledger.byPlayer[playerId] = (ledger.byPlayer[playerId] ?? 0) + actualAmount;
   }
+  if (runtime) applyStorageManaOverflowReactions(state,playerId,storageOverflow);
   return { requestedAmount, cappedRequestAmount, actualAmount, overflowAmount: requestedAmount - actualAmount, before, after };
+}
+
+export function notifyManaSpent(state: GameState, playerId: string, amount: number, paymentLocationId?: string): void {
+  if (!Number.isSafeInteger(amount) || amount < 0) throw new Error('Invalid mana spend amount.');
+  const runtime = state.abilityRuntime;
+  if (!runtime || amount === 0) return;
+  const ledger = (runtime.manaSpentThisRound ??= {});
+  ledger[playerId] = (ledger[playerId] ?? 0) + amount;
+  for (const reward of collectSameLocationManaSpendRewards(state, playerId, amount, paymentLocationId)) {
+    const result = grantMana(state, reward.controllerId, reward.amount, {source:'generic'});
+    runtime.events.push({
+      type:'same_location_mana_spend_reward', playerId:reward.controllerId, sourceCardId:reward.sourceCardId,
+      abilityId:reward.abilityId, resource:'mana', requestedDelta:reward.amount,
+      delta:result.actualAmount, before:result.before, after:result.after,
+    });
+  }
+}
+
+// Reducers have already paid the base cost. Keep reactions off the incoming state.
+export function observeReducedManaSpend(state: GameState, playerId: string, amount: number, paymentLocationId?: string): GameState {
+  if (amount === 0 || !state.abilityRuntime) return state;
+  const { pack, ...runtime } = state.abilityRuntime;
+  const result = {...state, players:state.players.map(player => ({...player})),
+    abilityRuntime:{...structuredClone(runtime),pack}};
+  notifyManaSpent(result,playerId,amount,paymentLocationId);
+  return result;
+}
+
+export function spendMana(state: GameState, playerId: string, amount: number): void {
+  const player = state.players.find(candidate => candidate.id === playerId);
+  if (!Number.isSafeInteger(amount) || amount < 0 || !player || player.mana < amount) throw new Error('Invalid mana payment.');
+  player.mana -= amount;
+  notifyManaSpent(state, playerId, amount);
 }
 
 export function resetManaGainLedgerForRound(state: GameState, round: number): void {

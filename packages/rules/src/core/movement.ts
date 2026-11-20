@@ -4,7 +4,7 @@ import type { GameState } from "../schema/game";
 import type { LocationId, MapDefinition, MatchLocationConfig } from "../schema/location";
 
 import { canOccupyLocation, getLocationById } from "./map-engine";
-import { movementLockedByPersistentRule, rulerSealMovementLocked } from "./rule-overrides";
+import { movementLockedByPersistentRule, observeReducedManaSpend, rulerSealMovementLocked } from "./rule-overrides";
 
 const STARTING_LOCATION_BY_SEAT: Record<number, LocationId> = {
   1: "miyama_town",
@@ -167,7 +167,7 @@ export function movePlayer(state: GameState, input: MovePlayerInput): MovePlayer
 
   releaseTerrain(nextState,input.playerId);
   return {
-    nextState,
+    nextState: observeReducedManaSpend(nextState,player.id,manaSpent,player.locationId),
     placedPlayerIds: [input.playerId],
     moved: true,
     manaSpent,

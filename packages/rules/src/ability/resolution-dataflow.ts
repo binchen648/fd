@@ -5,7 +5,7 @@ import { getEnabledLocations } from '../core/map-engine';
 import type { AbilityRuntime, AuthoringAbility, ExecutableCardDefinition, PlayerId, SafeEvent } from './types';
 import { clearTransientCardTransformState } from './card-instance-state';
 import { isCardCloseForbidden } from './card-close-forbid';
-import { grantMana } from '../core/rule-overrides';
+import { grantMana, spendMana } from '../core/rule-overrides';
 import { isSetupCreateToSkillSemantic, isSetupCreateToSkillTargetDefinition } from './setup-create-to-skill';
 
 export type EffectExecutionStatus = 'applied' | 'no_op';
@@ -2144,7 +2144,7 @@ function payMana(
     };
   }
   if (amount > before) throw new ResolutionRuntimeError('insufficient_mana', 'Cannot pay mana.');
-  player.mana = before - amount;
+  spendMana(transaction.workingState, player.id, amount);
   const eventId = `${transaction.context.resolutionId}.${effect.id}.mana_paid`;
   transaction.emittedEvents.push(resourceEvent(transaction, eventId, 'mana_paid', player.id, 'mana', -amount, before, player.mana));
   return {

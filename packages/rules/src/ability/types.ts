@@ -331,6 +331,7 @@ export interface SafeEvent {
   revealedCards?: { instanceId: string; definitionId: string }[];
 }
 export interface CardRuntimeState {
+  manaOverflowCloseAfterBattle?: {round:number;sourceAbilityId:string};
   returnToDeckAfterBattle?: { round: number; controllerId: PlayerId; sourceCardId: string; abilityId: string };
   roundPowerBonus?: { round: number; amount: number; sourceAbilityId: string };
   active: boolean; faceDown: boolean; playedRound: number;

@@ -50,3 +50,5 @@ export * from './ability/game-start-player-status-assignment';
 export * from './ability/event-location-equals-controller';
 
 export * from './ability/deck-recycle-replay-growth-capability';
+
+export * from './ability/mana-transaction-capability';
