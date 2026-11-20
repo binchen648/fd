@@ -628,10 +628,18 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
         if (!path.startsWith('conditions')) issue(path, 'Event-location relation condition is supported only under ability conditions', abilityId);
         if (!isAcceptedEventLocationEqualsControllerCondition(n)) issue(path, 'Event-location relation condition must contain only type', abilityId);
       }
+      if (n.type && path.startsWith('effects') && n.type !== 'close_cards' &&
+          nodes(nodes(raw.abilities).find(a => str(a.id) === abilityId)?.targets).some(target =>
+            target.selector === 'same_base_power_non_residual_attacks' &&
+            (target.id === n.target || target.id === n.targetRef))) {
+        issue(path, 'Automatic close targets may only be used by close_cards', abilityId);
+      }
       if (n.type === 'close_cards') {
         const ability = nodes(raw.abilities).find(a => str(a.id) === abilityId);
         const target = nodes(ability?.targets).find(t => t.id === n.target && t.type === 'card_instance');
-        if (!target || (target.selector !== undefined && target.selector !== 'same_base_power_non_residual_attacks') ||
+        if (!target || target.selector !== 'same_base_power_non_residual_attacks' ||
+            node(target.scope).zone !== 'attack_area' || node(target.scope).owner !== 'any' || node(target.scope).controller !== 'any' ||
+            node(target.count).min !== 0 || node(target.count).max !== Number.MAX_SAFE_INTEGER ||
             Object.keys(n).some(k => !['type','id','target','resultVar','bind'].includes(k))) {
           issue(path, 'Close requires a declared card target and an accepted selector/envelope', abilityId);
         }
@@ -689,7 +697,27 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
     scan(raw.playRequirements, 'playRequirements');
     validateStoredNodes(raw.playRequirements, 'playRequirements', 'dead');
     validateStoredNodes(node(raw.cardFace).cost, 'cardFace.cost', 'dead');
-    validateStoredNodes(node(raw.cardFace).basePower, 'cardFace.basePower', 'formula');
+    const printedPower = node(raw.cardFace).basePower;
+    const printedRef = node(node(printedPower).formula);
+    const hasNativeStoredPowerInitializer = printedRef.formulaRef === 'card.storedValue' &&
+      Object.keys(node(printedPower)).every(key => ['formula', 'printedExpression'].includes(key)) &&
+      nodes(raw.abilities).some(ability => {
+        const activation = node(ability.activation);
+        const effects = nodes(ability.effects);
+        const selection = nodes(ability.targets)[0];
+        const move = effects[0];
+        const write = effects[1];
+        const args = node(write?.value).args;
+        return ability.kind === 'residual' && activation.trigger === 'on_card_played' && activation.opens === 'immediate' &&
+          !nodes(ability.conditions).length && !nodes(ability.cost).length && !nodes(ability.creates).length &&
+          nodes(ability.targets).length === 1 && selection?.type === 'card_instance' &&
+          node(selection.scope).zone === 'discard' && node(selection.scope).owner === 'controller' &&
+          node(selection.count).min === 0 && !nodes(selection.constraints).length &&
+          move?.type === 'move_card' && move.target === selection.id && node(move.to).zone === 'deck' && !!str(move.resultVar) &&
+          write?.type === 'store_card_value' && write.id === printedRef.id && node(write.value).op === 'add' &&
+          Array.isArray(args) && args.length === 2 && node(args[0]).var === move.resultVar && args[1] === 2;
+      });
+    validateStoredNodes(printedPower, 'cardFace.basePower', hasNativeStoredPowerInitializer ? 'formula' : 'dead');
     if (face.cost !== undefined && !(typeof face.cost === 'number' && Number.isFinite(face.cost) && face.cost >= 0)) {
       const cost = node(face.cost);
       if (cost.formula === undefined || Object.keys(cost).some(key => key !== 'formula' && key !== 'printedExpression') ||

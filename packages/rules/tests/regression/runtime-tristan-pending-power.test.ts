@@ -48,3 +48,12 @@ it('keeps the original Tristan paid play and restored target choice usable while
   expect(session.getPlayerView('p2').players.find(player => player.id === 'p1')?.totalPower).toBe(5);
   expect(session.state.players.find(player => player.id === 'p1')?.mana).toBe(18);
 });
+
+it('rejects stored printed power when the native on-play initializer is missing', () => {
+  const modified = structuredClone(archive);
+  const source = modified.cards.find((card: { id: string }) => card.id === originalId);
+  source.abilities[0].activation.trigger = 'after_controller_loses_battle';
+  expect(loadAuthoringJson(modified).report).toContainEqual(expect.objectContaining({
+    cardId: originalId, path: 'cardFace.basePower.formula', status: 'unsupported',
+  }));
+});

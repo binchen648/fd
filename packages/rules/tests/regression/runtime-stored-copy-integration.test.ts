@@ -96,3 +96,13 @@ describe('full stored-copy inputs: approved close dependency',()=>{
   expect(restored.state.abilityRuntime!.pack.cards[sourceDef]).toEqual(canonical);
  });
 });
+
+it('rejects using the automatic close selector to move cards', () => {
+  const input = structuredClone(archive);
+  const ability = input.cards.find((card: { id: string }) => card.id === sourceDef)
+    .abilities.find((candidate: { id: string }) => candidate.id === abilityId);
+  ability.effects[0] = { type: 'move_card', target: 'matched', to: { zone: 'discard' } };
+  expect(loadAuthoringJson(input).report).toContainEqual(expect.objectContaining({
+    abilityId, reason: 'Automatic close targets may only be used by close_cards',
+  }));
+});

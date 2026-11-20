@@ -1,3 +1,4 @@
+import { isUninitializedCardValue } from '../ability/interpreter';
 import { effectDefeatedPlayerIds } from '../ability/effect-defeat';
 import starterPack from "../data/cards/starter-pack.json";
 import type {
@@ -471,15 +472,15 @@ export function deriveBattleParticipantsFromState(
 /** Current public power only; never runs battle events, scoring, or winner determination. */
 export function projectCurrentPlayerPowers(state: GameState, playerIds: string[]): Record<string, number> {
   const powers: Record<string, number> = {};
-  // A pending resolution can still initialize its controller's card values.
-  // Omit that unsettled quote rather than inventing an initialized power.
   const pending = state.abilityRuntime?.pendingDecision;
-  const pendingController = pending?.context.event?.type === 'on_card_played' ? pending.controllerId : undefined;
-  const requested = playerIds.filter(id => id !== pendingController);
-  const locations = new Set(state.players.filter(player => requested.includes(player.id)).flatMap(player => player.locationId ? [player.locationId] : []));
-  for (const locationId of locations) {
-    for (const participant of deriveBattleParticipantsFromState(state, locationId, requested)) {
-      powers[participant.playerId] = buildParticipantBreakdown(state, locationId, participant).effectivePower;
+  for (const player of state.players) {
+    if (!playerIds.includes(player.id) || !player.locationId) continue;
+    try {
+      const [participant] = deriveBattleParticipantsFromState(state, player.locationId, [player.id]);
+      if (participant) powers[player.id] = buildParticipantBreakdown(state, player.locationId, participant).effectivePower;
+    } catch (error) {
+      if (pending?.controllerId !== player.id || pending.context.event?.type !== 'on_card_played' ||
+          !isUninitializedCardValue(error)) throw error;
     }
   }
   return powers;

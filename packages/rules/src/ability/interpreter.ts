@@ -114,6 +114,10 @@ import type {
 class RuleRejection extends Error {
   constructor(readonly code: string, message: string) { super(message); }
 }
+
+export function isUninitializedCardValue(error: unknown): boolean {
+  return error instanceof RuleRejection && error.code === 'uninitialized_card_value';
+}
 function reject(code: string, message: string): never { throw new RuleRejection(code, message); }
 function runtime(s: GameState): AbilityRuntime {
   if (!s.abilityRuntime) reject('not_initialized', 'Ability runtime is not initialized');
@@ -3007,7 +3011,7 @@ function findPendingTargetRestoreSpec(
     const count = node(target.count); const min = Number(count.min ?? 1); const max = Number(count.max ?? 1);
     const choices = candidates(s, ctx, target);
     if (choices.length < min) reject('no_legal_target', 'No legal target remains');
-    if (target.selector === 'same_base_power_non_residual_attacks') {
+    if (effect.type === 'close_cards' && target.selector === 'same_base_power_non_residual_attacks') {
       if (choices.length > max) reject('invalid_count','Automatic close targets exceed the declared bound');
       ctx.selections[targetRef] = choices;return undefined;
     }
