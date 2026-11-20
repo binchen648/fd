@@ -2,6 +2,7 @@ import { isAcceptedOpponentManaOverflowDefeatAbility } from './mana-transaction-
 import type { GameState } from '../schema/game';
 import { hasActiveRuleModifier } from './interpreter';
 import { dissolvedTemporarySource } from './temporary-attacks';
+import { isAcceptedDefeatAllEngagedOpponentsAbility } from './joint-battlefield-attack-capability';
 
 export interface EffectDefeat {
   round: number;
@@ -57,6 +58,7 @@ export function validEffectDefeatState(state: GameState): boolean {
     const dissolved = source ? undefined : dissolvedTemporarySource(state, fact.sourceCardId);
     const validDissolvedSource = dissolved?.details?.definitionId === fact.sourceDefinitionId &&
       dissolved?.controllerId === fact.controllerId;
-    return (!!source || validDissolvedSource) && !!producer && (containsDefeatEffect([...producer.effects, ...producer.creates]) || isAcceptedOpponentManaOverflowDefeatAbility(producer));
+    return (!!source || validDissolvedSource) && !!producer && (containsDefeatEffect([...producer.effects, ...producer.creates]) ||
+      isAcceptedOpponentManaOverflowDefeatAbility(producer) || isAcceptedDefeatAllEngagedOpponentsAbility(producer));
   });
 }

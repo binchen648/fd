@@ -14,6 +14,19 @@ import { containsDeckRecycleReplayGrowthPrivilegedNode, isAcceptedDeckRecycleRep
 import { effectiveCardDefinition, dissolveTemporaryAttacks, temporaryCopySource, isClosedTemporarySource, isTemporaryContinuationAnchor, dissolvedTemporarySource, hasTemporaryCopyTarget, hasOnlyRoundHandVisibilityLifecycle } from './temporary-attacks';
 import { isCloseActiveControlledCardRequirement, isRoundPlayBonusEffect, optionalRoundPlays } from './round-play-bonus';
 import { hasEffectDefeat, immuneToEffectDefeat } from './effect-defeat';
+import {
+  CARD_PLAY_COMMAND_SEAL_COST_EFFECT, DEFEAT_ALL_ENGAGED_OPPONENTS_EFFECT, JOINT_OTHER_ATTACK_MODIFIER_EFFECT,
+  cardPlayCommandSealCost, containsJointBattlefieldAttackPrivilegedNode, isAcceptedCardPlayCommandSealCostAbility,
+  isAcceptedDefeatAllEngagedOpponentsAbility, isAcceptedJointBattlefieldAttackAbility, isAcceptedJointOtherAttackModifierAbility,
+  isAcceptedSameBattlefieldTurnOrderAttackAbility, jointOtherAttackModifier, SAME_BATTLEFIELD_TURN_ORDER_ATTACK_EFFECT,
+} from './joint-battlefield-attack-capability';
+import {
+  copyBattlefieldAttackOfferServerAuthority, isBattlefieldAttackOfferServerAuthorityConsistent,
+  rememberBattlefieldAttackOfferStartAuthority, rememberBattlefieldAttackOfferParticipationAuthority,
+  rememberBattlefieldAttackOfferProgressAuthority, rememberBattlefieldAttackOfferCompletedAuthority,
+  retireBattlefieldAttackOfferAuthority,
+} from './battlefield-attack-offer-authority';
+import type { PendingBattlefieldAttackOfferTransaction } from './types';
 import { CHALDEAS_SWAP, maySwapMatchReveal } from './chaldeas-reveal';
 import { handRevealContractIssue, isRevealedHandCard, matchesRevealedHandInstance, pendingRevealedHands, validHandRevealBindings, lastHandReveal } from './revealed-hand-play';
 import { approvedAdvanceGroup, isApprovedAdvanceGroupEffect } from './advance-group-play';
@@ -986,6 +999,11 @@ export function calculateCardPower(s: GameState, sourceId: string, environmental
   if (!Number.isFinite(environmentalPower)) reject('invalid_modifier', 'Environmental power must be finite');
   result.value += environmentalPower;
   const growth = runtime(s).cardState[sourceId]?.roundPowerBonus;
+  const jointPower = runtime(s).cardState[sourceId]?.jointPlayPower;
+  if (jointPower?.round === s.round.roundNumber && active(s, sourceId)) {
+    result.value += jointPower.amount;
+    result.lines.push({ label: JOINT_OTHER_ATTACK_MODIFIER_EFFECT, value: result.value });
+  }
   if (growth?.round === s.round.roundNumber) {
     result.value += growth.amount;
     result.lines.push({ label: growth.sourceAbilityId, value: result.value });
@@ -1724,6 +1742,10 @@ function executeReactionCounterCapability(s: GameState, ctx: EffectContext, a: A
 }
 
 function canActivateWithAvailableValues(s: GameState, sourceId: string, a: AuthoringAbility, event?: AbilityEvent): boolean {
+  if (containsJointBattlefieldAttackPrivilegedNode(a) && !isAcceptedJointBattlefieldAttackAbility(a)) return false;
+  if (isAcceptedSameBattlefieldTurnOrderAttackAbility(a) &&
+      (!isBattlefield(s, player(s, card(s, sourceId).controllerPlayerId).locationId) || runtime(s).pendingBattlefieldAttackOfferTransaction)) return false;
+  if (isAcceptedDefeatAllEngagedOpponentsAbility(a) && !isBattlefield(s, player(s, card(s, sourceId).controllerPlayerId).locationId)) return false;
   if (containsDeckRecycleReplayGrowthPrivilegedNode(a) && !isAcceptedDeckRecycleReplayGrowthAbility(a)) return false;
   if (containsManaTransactionPrivilegedNode(a) && !isAcceptedManaTransactionAbility(a)) return false;
   if (isAcceptedGrantSameLocationOpponentsManaAbility(a)) {
@@ -1926,6 +1948,8 @@ function playFailure(s: GameState, p: string, sourceId: string, faceDown = false
   if (forbidRules.some(rule => !hasPlayRuleException(d, rule) &&
     !(faceDownAttributeException && ['situation_restrictions', 'situation_play_forbid', 'play_card_attribute'].includes(rule)))) return 'play_forbidden';
   if (!faceDown && faceUpCardPlayLimitReached(s, p)) return 'face_up_card_play_limit_reached';
+  const seals = cardPlayCommandSealCost(d);
+  if (!faceDown && seals && availablePlaySeals(s, p) < seals.amount) return 'insufficient_command_seals';
   const limit = perGamePlayLimit(d);
   if (limit && (runtime(s).abilityUsage[`play:${sourceId}:${limit.key}`] ?? 0) >= limit.uses) return 'card_limit_reached';
   if (!ignoreAttackLimit && attackPlayLimitReached(s, p, sourceId, ignoreStagedAttackLimit)) return 'attack_play_limit_reached';
@@ -2039,6 +2063,11 @@ function regularAttackPlan(s: GameState, playerId: string, required: PlayCardAct
         if (mandatory.some(id => !picked.some(choice => choice.cardInstanceId === id))) return undefined;
         const batch = [...picked, ...required.filter(choice => isRequiredAdditionalPlayCard(s, choice.cardInstanceId))];
         if (!cardsCanPlayTogether(s, batch.map(choice => choice.cardInstanceId))) return undefined;
+        if (additionalCost !== 0 || batch.length !== picked.length) {
+          const adjustments = jointAttackAdjustments(s, batch);
+          if (cost + [...adjustments.values()].reduce((sum, adjustment) => sum + adjustment.mana, 0) > budget) return undefined;
+        }
+        if (batchSealCost(s, batch) > availablePlaySeals(s, playerId)) return undefined;
         const faceUpCount = picked.filter(choice => !choice.faceDown).length + required.filter(choice => isRequiredAdditionalPlayCard(s, choice.cardInstanceId) && !choice.faceDown).length;
         if (requireFaceUp && picked.length > 0 && !faceUpCount || faceUpCount > 0 && faceUpCardPlayLimitReached(s, playerId, faceUpCount)) return undefined;
         return requiredPlayClosures(s, playerId, picked) ? picked : undefined;
@@ -2169,6 +2198,7 @@ export function resolveMandatoryCombatManaGrants(s: GameState, playerId: string)
   if (s.round.activePhase !== 'battle' || s.round.prioritySeat !== player(s,playerId).seat) return true;
   const copy=structuredClone(s);
   copyOpponentCloseToOneServerAuthority(s,copy);
+  copyBattlefieldAttackOfferServerAuthority(s,copy);
   let resolved=false;
   try {
     for (const legal of getLegalActions(copy,playerId)) {
@@ -2183,6 +2213,7 @@ export function resolveMandatoryCombatManaGrants(s: GameState, playerId: string)
       runtime(copy).revision++;
       Object.assign(s,copy);
       copyOpponentCloseToOneServerAuthority(copy,s);
+      copyBattlefieldAttackOfferServerAuthority(copy,s);
     }
     return true;
   } catch (error) {
@@ -2774,11 +2805,27 @@ export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode
       }
       break;
     }
+    case SAME_BATTLEFIELD_TURN_ORDER_ATTACK_EFFECT:
+      startBattlefieldAttackOffer(s, ctx, abilityDefinition(s, ctx.sourceCardId, ctx.abilityId));
+      break;
+    case JOINT_OTHER_ATTACK_MODIFIER_EFFECT:
+    case CARD_PLAY_COMMAND_SEAL_COST_EFFECT: {
+      const ability = abilityDefinition(s, ctx.sourceCardId, ctx.abilityId);
+      const accepted = effect.type === JOINT_OTHER_ATTACK_MODIFIER_EFFECT ? isAcceptedJointOtherAttackModifierAbility : isAcceptedCardPlayCommandSealCostAbility;
+      if (!accepted(ability)) reject('unsupported', 'Unsupported card-play cost or power shape');
+      break;
+    }
+    case DEFEAT_ALL_ENGAGED_OPPONENTS_EFFECT:
     case 'apply_defeat_status': {
       const battlefieldId = p.locationId;
       if (!battlefieldId || !isBattlefield(s, battlefieldId)) reject('invalid_state', 'Effect defeat requires a battlefield');
-      const ids = [...new Set(referencedPlayerIds(s, ctx, effect))]
-        .filter(id => effect.includeController === true || id !== p.id);
+      const allEngaged = effect.type === DEFEAT_ALL_ENGAGED_OPPONENTS_EFFECT;
+      if (allEngaged && !isAcceptedDefeatAllEngagedOpponentsAbility(abilityDefinition(s, ctx.sourceCardId, ctx.abilityId))) {
+        reject('unsupported', 'Unsupported engaged-opponent defeat shape');
+      }
+      const ids = allEngaged
+        ? s.players.filter(other => other.id !== p.id && other.status === 'active' && sameBattlefield(s, battlefieldId, other.locationId)).map(other => other.id)
+        : [...new Set(referencedPlayerIds(s, ctx, effect))].filter(id => effect.includeController === true || id !== p.id);
       if (ids.some(id => player(s, id).status !== 'active' || player(s, id).locationId !== battlefieldId)) {
         reject('illegal_target', 'Defeat target left the battlefield');
       }
@@ -3504,6 +3551,19 @@ export function isDeferredAbilityRuntimeProvenanceValidForRestore(s: GameState):
     const playerIds = new Set(s.players.map((candidate) => candidate.id));
     const locationIds = new Set<string>(s.map.locations.map((candidate) => candidate.id));
     const hasPlayers = (ids: readonly string[]) => ids.every((id) => playerIds.has(id)) && new Set(ids).size === ids.length;
+    const offerTx = r.pendingBattlefieldAttackOfferTransaction;
+    if (offerTx !== undefined) {
+      if (!battlefieldAttackOfferTransactionLiveValid(s, offerTx)) return false;
+      if (r.pendingDecision?.interaction?.kind === 'battlefield_attack_offer_choice_v1' &&
+          !isBattlefieldAttackOfferPendingDecisionLiveValid(s, r.pendingDecision)) return false;
+    } else if (r.pendingDecision?.interaction?.kind === 'battlefield_attack_offer_choice_v1') return false;
+    if (!(r.battlefieldAttackOfferSettlements ?? []).every((entry) => {
+      const source = restoredPhysicalSource(s, entry.sourceCardId, entry.controllerId);
+      const ability = source ? restoredAbility(s, entry.sourceCardId, entry.abilityId) : undefined;
+      return !!source && source.ownerPlayerId === entry.controllerId && !!ability && isAcceptedSameBattlefieldTurnOrderAttackAbility(ability) &&
+        entry.round === s.round.roundNumber && locationIds.has(entry.battlefieldId) && hasPlayers(entry.playedPlayerIds) &&
+        entry.playedPlayerIds.length > 0;
+    })) return false;
     const exactParticipantPowerMap = (ids: readonly string[], powers: Record<string, number>) =>
       Object.keys(powers).length === ids.length && Object.keys(powers).every((id) => ids.includes(id)) &&
       Object.values(powers).every((power) => Number.isFinite(power));
@@ -3687,7 +3747,25 @@ function inputVariableCalculationsMatch(s: GameState, ability: AuthoringAbility,
 }
 
 /** Generic pending decisions are executable continuations; restore only if the current compiled ability can stage the exact persisted suffix. */
+function isBattlefieldAttackOfferPendingDecisionLiveValid(s: GameState, decision: PendingDecision): boolean {
+  const meta = decision.interaction; const tx = runtime(s).pendingBattlefieldAttackOfferTransaction;
+  if (!meta || meta.kind !== 'battlefield_attack_offer_choice_v1' || !tx || !battlefieldAttackOfferTransactionLiveValid(s, tx)) return false;
+  const currentPlayerId = tx.orderPlayerIds[tx.nextIndex];
+  const candidates = currentPlayerId ? battlefieldAttackOfferCandidateIds(s, currentPlayerId) : [];
+  const count = node(decision.target.count);
+  return currentPlayerId === meta.decisionPlayerId && decision.controllerId === meta.decisionPlayerId &&
+    decision.context.controllerId === meta.initiatingControllerId && decision.context.sourceCardId === meta.sourceCardInstanceId &&
+    decision.context.abilityId === meta.abilityId && meta.initiatingControllerId === tx.controllerId &&
+    meta.sourceCardInstanceId === tx.sourceCardId && meta.abilityId === tx.abilityId && meta.battlefieldId === tx.battlefieldId &&
+    meta.round === tx.round && meta.template === 'target' && meta.visibility === 'owner_only' && meta.cancelPolicy === 'forbidden' &&
+    meta.createdRevision === runtime(s).revision && meta.continuationRef === `${decision.id}:continuation` &&
+    meta.constraints.kind === 'target' && meta.constraints.targetKind === 'card' && meta.constraints.min === 0 && meta.constraints.max === 1 &&
+    meta.constraints.distinct === true && decision.target.id === 'battlefield_attack_offer_card' && decision.target.type === 'card_instance' &&
+    count.min === 0 && count.max === 1 && decision.min === 0 && decision.max === 1 && decision.remainingEffects.length === 0 &&
+    exactPlayerArray(meta.candidateIds, candidates) && exactPlayerArray(decision.candidates, candidates);
+}
 export function isCanonicalGenericPendingDecisionForRestore(s: GameState, decision: PendingDecision): boolean {
+  if (decision.interaction?.kind === 'battlefield_attack_offer_choice_v1') return isBattlefieldAttackOfferPendingDecisionLiveValid(s, decision);
   const interaction = decision.interaction;
   if (interaction?.kind === 'automatic_recycle_keep_v1' || interaction?.kind === 'counter_spend_choice_v1' ||
       interaction?.kind === 'discard_basic_replay_choice_v1') {
@@ -4144,6 +4222,136 @@ function closeOwnAttack(s: GameState, controllerId:string, instanceId:string):vo
  else {state.faceDown=true;target.visibility={scope:'owner_only',ownerPlayerId:target.ownerPlayerId};}
  runtime(s).events.push({type:'attack_closed',playerId:controllerId,sourceCardId:instanceId});
 }
+function battlefieldAttackOfferOrder(s: GameState, battlefieldId: string): string[] {
+  const active = s.players.filter((candidate) => candidate.status === 'active' && candidate.locationId === battlefieldId)
+    .sort((left, right) => left.seat - right.seat);
+  const start = active.findIndex((candidate) => candidate.seat === s.round.prioritySeat);
+  return start < 0 ? active.map((candidate) => candidate.id)
+    : [...active.slice(start), ...active.slice(0, start)].map((candidate) => candidate.id);
+}
+function battlefieldAttackOfferCandidateIds(s: GameState, playerId: string): string[] {
+  return s.cards.filter((candidate) => {
+    if (candidate.controllerPlayerId !== playerId || !['hand', 'skill'].includes(candidate.zone)) return false;
+    const definition = runtime(s).pack.cards[candidate.definitionId];
+    if (!definition || hasRequiredAdditionalPlayMarker(definition) || cardPlayClassification(s, candidate.instanceId).playKind !== 'attack') return false;
+    return !playFailure(s, playerId, candidate.instanceId, false, true, true, true);
+  }).map((candidate) => candidate.instanceId).sort();
+}
+function battlefieldAttackOfferTransactionLiveValid(s: GameState, tx: PendingBattlefieldAttackOfferTransaction): boolean {
+  const r = runtime(s); const source = s.cards.find((candidate) => candidate.instanceId === tx.sourceCardId);
+  const controller = s.players.find((candidate) => candidate.id === tx.controllerId);
+  const ability = source ? r.pack.cards[source.definitionId]?.abilities.find((candidate) => candidate.id === tx.abilityId) : undefined;
+  return /^battlefield-attack-offer-tx-\d+$/.test(tx.transactionId) && !!source && !!controller && !!ability && isAcceptedSameBattlefieldTurnOrderAttackAbility(ability) &&
+    source.ownerPlayerId === tx.controllerId && source.controllerPlayerId === tx.controllerId &&
+    r.cardState[source.instanceId]?.active === true && r.cardState[source.instanceId]?.faceDown === false &&
+    controller.status === 'active' && controller.locationId === tx.battlefieldId && isBattlefield(s, tx.battlefieldId) &&
+    tx.round === s.round.roundNumber && Number.isSafeInteger(tx.nextIndex) && tx.nextIndex >= 0 && tx.nextIndex <= tx.orderPlayerIds.length &&
+    new Set(tx.orderPlayerIds).size === tx.orderPlayerIds.length && new Set(tx.playedPlayerIds).size === tx.playedPlayerIds.length &&
+    tx.playedPlayerIds.every((id) => tx.orderPlayerIds.includes(id));
+}
+function battlefieldAttackOfferContext(tx: PendingBattlefieldAttackOfferTransaction): EffectContext {
+  return { controllerId: tx.controllerId, sourceCardId: tx.sourceCardId, abilityId: tx.abilityId, variables: {}, selections: {} };
+}
+function finishBattlefieldAttackOffer(s: GameState, tx: PendingBattlefieldAttackOfferTransaction): void {
+  const r = runtime(s);
+  if (tx.playedPlayerIds.length > 0) {
+    const settlements = r.battlefieldAttackOfferSettlements ??= [];
+    rememberBattlefieldAttackOfferCompletedAuthority(s, tx);
+    settlements.push({ transactionId: tx.transactionId, controllerId: tx.controllerId, sourceCardId: tx.sourceCardId, abilityId: tx.abilityId,
+      round: tx.round, battlefieldId: tx.battlefieldId, playedPlayerIds: [...tx.playedPlayerIds] });
+  } else {
+    rememberBattlefieldAttackOfferCompletedAuthority(s, tx);
+    retireBattlefieldAttackOfferAuthority(s, tx.transactionId);
+  }
+  delete r.pendingBattlefieldAttackOfferTransaction;
+}
+function stageNextBattlefieldAttackOfferDecision(s: GameState): void {
+  const r = runtime(s); const tx = r.pendingBattlefieldAttackOfferTransaction;
+  if (!tx || r.pendingDecision || r.responseWindows.length || r.hostRequests.length) return;
+  if (!battlefieldAttackOfferTransactionLiveValid(s, tx) || !isBattlefieldAttackOfferServerAuthorityConsistent(s)) reject('resolution_failed', 'Battlefield attack-offer transaction lost authoritative provenance');
+  while (tx.nextIndex < tx.orderPlayerIds.length) {
+    const decisionPlayerId = tx.orderPlayerIds[tx.nextIndex]!;
+    const decisionPlayer = s.players.find((candidate) => candidate.id === decisionPlayerId && candidate.status === 'active' && candidate.locationId === tx.battlefieldId);
+    if (!decisionPlayer) { tx.nextIndex++; rememberBattlefieldAttackOfferProgressAuthority(s, tx); continue; }
+    const candidates = battlefieldAttackOfferCandidateIds(s, decisionPlayerId);
+    if (candidates.length === 0) { tx.nextIndex++; rememberBattlefieldAttackOfferProgressAuthority(s, tx); continue; }
+    const id = nextId(s, 'battlefield-attack-offer');
+    r.pendingDecision = { id, controllerId: decisionPlayerId,
+      target: { id: 'battlefield_attack_offer_card', type: 'card_instance', count: { min: 0, max: 1 } },
+      candidates, min: 0, max: 1, context: battlefieldAttackOfferContext(tx), remainingEffects: [], interaction: {
+        kind: 'battlefield_attack_offer_choice_v1', template: 'target', visibility: 'owner_only', cancelPolicy: 'forbidden',
+        sourceCardInstanceId: tx.sourceCardId, abilityId: tx.abilityId, createdRevision: r.revision + 1,
+        continuationRef: `${id}:continuation`, initiatingControllerId: tx.controllerId, decisionPlayerId,
+        battlefieldId: tx.battlefieldId, round: tx.round, candidateIds: [...candidates],
+        constraints: { kind: 'target', targetKind: 'card', min: 0, max: 1, distinct: true },
+      } };
+    return;
+  }
+  finishBattlefieldAttackOffer(s, tx);
+}
+function resumeBattlefieldAttackOfferAfterNestedWork(s: GameState): void {
+  const r = runtime(s); const tx = r.pendingBattlefieldAttackOfferTransaction;
+  if (!tx || r.pendingDecision || r.responseWindows.length || r.hostRequests.length) return;
+  stageNextBattlefieldAttackOfferDecision(s);
+}
+function startBattlefieldAttackOffer(s: GameState, ctx: EffectContext, ability: AuthoringAbility): void {
+  const r = runtime(s); const source = s.cards.find((candidate) => candidate.instanceId === ctx.sourceCardId);
+  const controller = s.players.find((candidate) => candidate.id === ctx.controllerId && candidate.status === 'active');
+  if (!source || !controller?.locationId || !isBattlefield(s, controller.locationId) || !isAcceptedSameBattlefieldTurnOrderAttackAbility(ability) ||
+      source.ownerPlayerId !== ctx.controllerId || source.controllerPlayerId !== ctx.controllerId ||
+      r.cardState[source.instanceId]?.active !== true || r.cardState[source.instanceId]?.faceDown !== false ||
+      r.pendingBattlefieldAttackOfferTransaction || r.pendingDecision || r.responseWindows.length || r.hostRequests.length) {
+    reject('resolution_failed', 'Battlefield attack-offer preflight failed');
+  }
+  const orderPlayerIds = battlefieldAttackOfferOrder(s, controller.locationId);
+  const tx: PendingBattlefieldAttackOfferTransaction = { transactionId: nextId(s, 'battlefield-attack-offer-tx'), controllerId: ctx.controllerId, sourceCardId: ctx.sourceCardId, abilityId: ctx.abilityId,
+    round: s.round.roundNumber, battlefieldId: controller.locationId, orderPlayerIds, nextIndex: 0, playedPlayerIds: [] };
+  r.pendingBattlefieldAttackOfferTransaction = tx;
+  rememberBattlefieldAttackOfferStartAuthority(s, tx);
+  stageNextBattlefieldAttackOfferDecision(s);
+}
+function settleBattlefieldAttackOffers(s: GameState, event: AbilityEvent): void {
+  const r = runtime(s);
+  if (event.type === 'round_end') {
+    const expired = (r.battlefieldAttackOfferSettlements ?? []).filter((entry) => entry.round <= s.round.roundNumber);
+    for (const entry of expired) retireBattlefieldAttackOfferAuthority(s, entry.transactionId);
+    r.battlefieldAttackOfferSettlements = (r.battlefieldAttackOfferSettlements ?? []).filter((entry) => entry.round > s.round.roundNumber);
+    return;
+  }
+  if (event.type !== 'after_battle_result_determined' || !event.resultId || event.id !== event.resultId ||
+      !r.trustedBattleResultSnapshots?.[event.resultId] || !event.battlefieldId || !Array.isArray(event.battleParticipantIds) ||
+      !Array.isArray(event.battleResult?.loserIds)) return;
+  if (!isBattlefieldAttackOfferServerAuthorityConsistent(s)) reject('resolution_failed', 'Battlefield attack-offer settlement lost server authority');
+  const settlements = r.battlefieldAttackOfferSettlements ?? [];
+  const matching = settlements.filter((entry) => entry.round === s.round.roundNumber && entry.battlefieldId === event.battlefieldId);
+  if (!matching.length) return;
+  const participants = new Set(event.battleParticipantIds); const losers = new Set(event.battleResult.loserIds);
+  for (const entry of matching) {
+    const source = s.cards.find((candidate) => candidate.instanceId === entry.sourceCardId);
+    const ability = source ? r.pack.cards[source.definitionId]?.abilities.find((candidate) => candidate.id === entry.abilityId) : undefined;
+    if (!source || !ability || !isAcceptedSameBattlefieldTurnOrderAttackAbility(ability) || source.ownerPlayerId !== entry.controllerId) {
+      reject('resolution_failed', 'Battlefield attack-offer settlement lost source provenance');
+    }
+    let opponentLostVp = false;
+    for (const playerId of entry.playedPlayerIds) {
+      if (!participants.has(playerId) || !losers.has(playerId)) continue;
+      const target = player(s, playerId); const before = target.vp; target.vp = Math.max(0, target.vp - 2);
+      const delta = target.vp - before;
+      if (delta !== 0) r.events.push({ type: 'victory_points_adjusted', playerId, controllerId: entry.controllerId,
+        sourceCardId: entry.sourceCardId, abilityId: entry.abilityId, delta, before, after: target.vp, triggerEventId: event.id });
+      if (playerId !== entry.controllerId && delta < 0) opponentLostVp = true;
+    }
+    if (opponentLostVp) {
+      const controller = player(s, entry.controllerId); const before = controller.vp; controller.vp += 2;
+      r.events.push({ type: 'victory_points_adjusted', playerId: controller.id, sourceCardId: entry.sourceCardId,
+        abilityId: entry.abilityId, delta: 2, before, after: controller.vp, triggerEventId: event.id });
+    }
+  }
+  const settledSet = new Set(matching);
+  for (const entry of matching) retireBattlefieldAttackOfferAuthority(s, entry.transactionId);
+  r.battlefieldAttackOfferSettlements = settlements.filter((entry) => !settledSet.has(entry));
+}
+
 function closeOpponentCardForCloseToOne(s: GameState, decisionPlayerId: string, instanceId: string): void {
   const target = card(s, instanceId);
   const r = runtime(s);
@@ -5882,11 +6090,13 @@ export function executeAbility(s: GameState, ctx: EffectContext): void {
     return;
   }
   const transactional = structuredClone(s);
+  copyBattlefieldAttackOfferServerAuthority(s, transactional);
   const duringRoundEndDispatch = roundEndDispatchInProgress.has(s);
   if (duringRoundEndDispatch) roundEndDispatchInProgress.add(transactional);
   try {
     executeAbilityMutable(transactional, ctx);
     Object.assign(s, transactional);
+    copyBattlefieldAttackOfferServerAuthority(transactional, s);
   } finally {
     if (duringRoundEndDispatch) roundEndDispatchInProgress.delete(transactional);
   }
@@ -6173,6 +6383,7 @@ function processEventWithinDispatch(s: GameState, event: AbilityEvent): void {
     r.battleTerminalRefundEventId = event.id;
   }
   rememberTrustedBattleResultSnapshot(r, event);
+  settleBattlefieldAttackOffers(s, event);
   if (event.type === 'after_battle_result_determined' && event.battleResult) {
     const entries = ((s as unknown as { modeState?: { masterDirectives?: Array<Record<string, unknown>> } }).modeState?.masterDirectives ?? []);
     for (const entry of entries) {
@@ -6274,24 +6485,30 @@ function processEventWithinDispatch(s: GameState, event: AbilityEvent): void {
 /** Trusted backend event hook. Events are not part of AbilityCommand. */
 export function processAbilityEvent(s: GameState, event: AbilityEvent): void {
   if (runtime(s).processedEvents.includes(event.id)) return;
-  const copy = structuredClone(s); processEvent(copy, event);
+  const copy = structuredClone(s);
+  copyBattlefieldAttackOfferServerAuthority(s, copy);
+  processEvent(copy, event);
   dissolveTemporaryAttacks(copy, { expireAtRoundEnd: false });
   runtime(copy).revision++;
   Object.assign(s, copy);
+  copyBattlefieldAttackOfferServerAuthority(copy, s);
 }
 /** Trusted backend producer helper. Allocates event identity inside the same cloned transaction. */
 export function processAbilitySystemEvent(s: GameState, label: string, event: Omit<AbilityEvent, 'id'>): void {
   const copy = structuredClone(s);
+  copyBattlefieldAttackOfferServerAuthority(s, copy);
   processEvent(copy, { ...event, id: nextId(copy, label) });
   dissolveTemporaryAttacks(copy, { expireAtRoundEnd: false });
   runtime(copy).revision++;
   Object.assign(s, copy);
+  copyBattlefieldAttackOfferServerAuthority(copy, s);
 }
 /** Session hook: settle each controller's action-end promises before priority advances. */
 export function completePlayerActionTurn(s: GameState, playerId: string): { ok: boolean; message?: string } {
   if (phase(s) !== 'action' || s.round.prioritySeat !== player(s, playerId).seat) return { ok: false, message: 'Not the current action turn' };
   if (runtime(s).playerActionEnds?.[playerId] === s.round.roundNumber) return { ok: true };
   const copy = structuredClone(s), r = runtime(copy);
+  copyBattlefieldAttackOfferServerAuthority(s, copy);
   try {
     if (!validPhaseTemplateState(copy)) reject('invalid_state', 'Invalid action-end authority');
     const due = (r.pendingPlayerActionEnds ?? []).filter(entry => entry.controllerId === playerId && entry.round === copy.round.roundNumber);
@@ -6309,6 +6526,7 @@ export function completePlayerActionTurn(s: GameState, playerId: string): { ok: 
     processEvent(copy, { id: `action-end:${copy.round.roundNumber}:${playerId}`, type: 'after_controller_action_turn_ended', playerId });
     r.revision++;
     Object.assign(s, copy);
+    copyBattlefieldAttackOfferServerAuthority(copy, s);
     return { ok: true };
   } catch (error) {
     if (error instanceof RuleRejection) return { ok: false, message: error.message };
@@ -6320,6 +6538,7 @@ export function advanceAbilityPhase(s: GameState, next: PhaseName, round = s.rou
   if (r.pendingDecision || r.responseWindows.length || r.hostRequests.length) reject('pending_resolution', 'Resolve the current decision before advancing');
   if (!Number.isInteger(round) || round < s.round.roundNumber) reject('invalid_round', 'Round cannot move backwards');
   const copy = structuredClone(s);
+  copyBattlefieldAttackOfferServerAuthority(s, copy);
   if (round > s.round.roundNumber) {
     runtime(copy).movementDistanceThisRound = {};
     runtime(copy).battlefieldsPassedOrStayedThisRound = {};
@@ -6330,6 +6549,7 @@ export function advanceAbilityPhase(s: GameState, next: PhaseName, round = s.rou
     runtime(copy).pendingPreBattleDefeats = [];
     runtime(copy).attackPlayFacts = [];
     for (const source of Object.values(runtime(copy).cardState)) delete source.sourceLocationBasicBasePowerMultiplier;
+    for (const source of Object.values(runtime(copy).cardState)) delete source.jointPlayPower;
     delete runtime(copy).reactionArms;
     delete runtime(copy).manaSpentThisRound;
     delete runtime(copy).battleTerminalRefundEventId;
@@ -6358,6 +6578,7 @@ export function advanceAbilityPhase(s: GameState, next: PhaseName, round = s.rou
   if (next === 'round_end') cleanupOngoing(copy);
   runtime(copy).revision++;
   Object.assign(s, copy);
+  copyBattlefieldAttackOfferServerAuthority(copy, s);
 }
 
 export function projectAbilityState(s: GameState, viewerId: string): AbilityPlayerView {
@@ -6575,6 +6796,24 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
       const selected = command.selectedIds;
       if (d.interaction) {
         const meta = d.interaction;
+        if (meta.kind === 'battlefield_attack_offer_choice_v1') {
+          const tx = r.pendingBattlefieldAttackOfferTransaction;
+          if (!tx || !isBattlefieldAttackOfferPendingDecisionLiveValid(s, d) ||
+              !isBattlefieldAttackOfferServerAuthorityConsistent(s) || !Array.isArray(selected) ||
+              selected.length > 1 || selected.some(id => !d.candidates.includes(id))) {
+            reject('illegal_target', 'This battlefield attack offer or card is unavailable');
+          }
+          delete r.pendingDecision;
+          if (selected.length === 1) {
+            playBatch(s, playerId, [{ type: 'play_card', cardInstanceId: selected[0]! }], 'effect');
+            rememberBattlefieldAttackOfferParticipationAuthority(s, tx, playerId, selected[0]!);
+            tx.playedPlayerIds.push(playerId);
+          }
+          tx.nextIndex++;
+          rememberBattlefieldAttackOfferProgressAuthority(s, tx);
+          stageNextBattlefieldAttackOfferDecision(s);
+          break;
+        }
         if (meta.kind === 'automatic_recycle_keep_v1') {
           const source = s.cards.find((candidate) => candidate.instanceId === meta.sourceCardInstanceId);
           const ability = source ? abilityDefinition(s, meta.sourceCardInstanceId, meta.abilityId) : undefined;
@@ -6935,7 +7174,7 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
     }
     default: reject('illegal_action', 'Unsupported client command');
   }
-  cleanupOngoing(s); checkFormulaTriggers(s);
+  cleanupOngoing(s); checkFormulaTriggers(s); resumeBattlefieldAttackOfferAfterNestedWork(s);
 }
 /** All eligibility/costs are checked against the pre-payment state; all cards activate before triggers. */
 function recordConsecutivePlay(s: GameState, sourceId: string, faceDown: boolean): void {
@@ -6949,6 +7188,34 @@ function recordConsecutivePlay(s: GameState, sourceId: string, faceDown: boolean
   if (previous !== undefined && playedRound === s.round.roundNumber) return;
   r.consecutivePlayRounds[sourceId] = previous !== undefined && playedRound === s.round.roundNumber - 1
     ? previous + 1 : 1;
+}
+
+function availablePlaySeals(s: GameState, playerId: string): number {
+  const amount = Number((player(s, playerId) as { commandSpells?: number }).commandSpells ?? 3);
+  return Number.isSafeInteger(amount) && amount >= 0 ? amount : 0;
+}
+
+function batchSealCost(s: GameState, choices: readonly PlayCardAction[]): number {
+  return choices.reduce((sum, choice) => sum + (choice.faceDown ? 0 : cardPlayCommandSealCost(definition(s, choice.cardInstanceId))?.amount ?? 0), 0);
+}
+
+function jointAttackAdjustments(s: GameState, choices: readonly PlayCardAction[]): Map<string, { mana: number; power: number }> {
+  const attacks = choices.filter(choice => !choice.faceDown && entersAttackArea(s, choice.cardInstanceId));
+  const adjustments = new Map<string, { mana: number; power: number }>();
+  for (const source of attacks) {
+    const sourceDefinition = definition(s, source.cardInstanceId);
+    const modifier = jointOtherAttackModifier(sourceDefinition);
+    if (!sourceDefinition || !modifier || !hasRequiredAdditionalPlayMarker(sourceDefinition)) continue;
+    for (const target of attacks) {
+      if (target.cardInstanceId === source.cardInstanceId) continue;
+      const previous = adjustments.get(target.cardInstanceId);
+      adjustments.set(target.cardInstanceId, {
+        mana: (previous?.mana ?? 0) + modifier.manaCostIncrease,
+        power: (previous?.power ?? 0) + modifier.powerBonus,
+      });
+    }
+  }
+  return adjustments;
 }
 
 function playBatch(s: GameState, playerId: string, choices: PlayCardAction[], quota: 'regular' | 'effect' = 'regular', waiveManaCost = false,
@@ -6979,6 +7246,10 @@ function playBatch(s: GameState, playerId: string, choices: PlayCardAction[], qu
   if (quota === 'regular' && attacksDeclaredThisRound(s, playerId) + regularAttackChoices > attackPlayAllowance(s, playerId)) {
     reject('attack_play_limit_reached', 'Attack play limit reached for this round');
   }
+  const jointAdjustments = jointAttackAdjustments(s, choices);
+  const sealCost = batchSealCost(s, choices);
+  const sealsBefore = availablePlaySeals(s, playerId);
+  if (sealCost > sealsBefore) reject('insufficient_command_seals', 'Cannot pay aggregate Command Seal card-play cost');
   let cost = 0;
   const paidManaByCard = new Map<string, number>();
   const quotedManaByCard = new Map<string, number>();
@@ -6988,7 +7259,7 @@ function playBatch(s: GameState, playerId: string, choices: PlayCardAction[], qu
       ? faceDownEffectPlayFailure(s, playerId, c.cardInstanceId)
       : playFailure(s, playerId, c.cardInstanceId, c.faceDown === true, true, quota === 'effect', quota === 'effect', allowRequiredAdditional, waiveManaCost, advanceGroupException, sourceZones);
     if (failure) reject(failure, 'Card cannot be played in this batch');
-    const quotedMana = c.faceDown ? 0 : cardManaCost(s, c.cardInstanceId);
+    const quotedMana = c.faceDown ? 0 : cardManaCost(s, c.cardInstanceId) + (jointAdjustments.get(c.cardInstanceId)?.mana ?? 0);
     quotedManaByCard.set(c.cardInstanceId, quotedMana);
     const paidMana = waiveManaCost ? 0 : quotedMana;
     if (!Number.isSafeInteger(paidMana) || paidMana < 0) reject('invalid_cost', 'Card paid mana provenance must be a nonnegative safe integer');
@@ -7009,6 +7280,11 @@ function playBatch(s: GameState, playerId: string, choices: PlayCardAction[], qu
   const playedCards = choices.map(c => ({ instanceId: c.cardInstanceId, controllerId: playerId,
     cardType: definition(s, c.cardInstanceId)!.cardType, faceDown: !!c.faceDown }));
   spendMana(s, playerId, cost);
+  const sealsAfter = sealsBefore - sealCost;
+  if (sealCost > 0) {
+    (player(s, playerId) as { commandSpells?: number }).commandSpells = sealsAfter;
+    runtime(s).events.push({ type: 'command_seals_adjusted', playerId, resource: 'command_seals', delta: -sealCost, before: sealsBefore, after: sealsAfter });
+  }
   if (turn && quota === 'regular' && regularAttackChoices > 0) writeActionTurn(s, playerId, { ...turn, regularPlay: 'complete' });
 
   for (const c of choices) {
@@ -7018,6 +7294,8 @@ function playBatch(s: GameState, playerId: string, choices: PlayCardAction[], qu
     if (cardPlayClassification(s, c.cardInstanceId).playKind === 'attack') (runtime(s).attackPlayFacts ??= []).push({ instanceId: c.cardInstanceId, definitionId: card(s, c.cardInstanceId).definitionId, playerId, round: s.round.roundNumber, faceDown: !!c.faceDown });
     recordConsecutivePlay(s, c.cardInstanceId, c.faceDown === true);
     runtime(s).cardState[c.cardInstanceId] = { active: !c.faceDown, faceDown: !!c.faceDown, playedRound: s.round.roundNumber, paidManaOnPlay: paidManaByCard.get(c.cardInstanceId)!, ...(!c.faceDown || runtime(s).cardState[c.cardInstanceId]?.revealedByFaceUpPlay ? {revealedByFaceUpPlay: true as const} : {}), ...(runtime(s).cardState[c.cardInstanceId]?.removeAfterBattleRound === s.round.roundNumber ? {removeAfterBattleRound: s.round.roundNumber} : {}) };
+    const jointAdjustment = jointAdjustments.get(c.cardInstanceId);
+    if (jointAdjustment) runtime(s).cardState[c.cardInstanceId]!.jointPlayPower = { round: s.round.roundNumber, amount: jointAdjustment.power };
     recordReplayGrowthPlay(s, c.cardInstanceId);
     if (c.faceDown) card(s, c.cardInstanceId).visibility = { scope: 'owner_only', ownerPlayerId: playerId };
     
@@ -7054,6 +7332,9 @@ function playBatch(s: GameState, playerId: string, choices: PlayCardAction[], qu
   if (quota === 'regular') {
     counters.attacksDeclaredByPlayer[playerId] = (counters.attacksDeclaredByPlayer[playerId] ?? 0) + regularAttackChoices;
   }
+  if (sealCost > 0 && sealsAfter === 0) {
+    processEvent(s, { id: nextId(s, 'empty-seals-card-play'), type: 'after_controller_loses_all_command_seals', playerId });
+  }
   for (const c of choices.filter(c => !c.faceDown)) {
     processEvent(s, { id: nextId(s, 'declare'), type: 'on_use_declared', playerId, sourceCardId: c.cardInstanceId, playedCards });
     processEvent(s, { id: nextId(s, 'play'), type: 'on_card_played', playerId, sourceCardId: c.cardInstanceId, playedCards });
@@ -7064,13 +7345,16 @@ export function playAbilityCardBatch(s: GameState, playerId: string, choices: Om
   const r = runtime(s);
   if (r.pendingDecision || r.responseWindows.length || r.hostRequests.length) reject('pending_resolution', 'Resolve current decision first');
   const copy = structuredClone(s);
+  copyBattlefieldAttackOfferServerAuthority(s, copy);
   playBatch(copy, playerId, choices.map(c => ({ ...c, type: 'play_card' })));
   runtime(copy).revision++; Object.assign(s, copy);
+  copyBattlefieldAttackOfferServerAuthority(copy, s);
 }
 /** Transactional mutation of server state; only a safe DTO is returned, even on rejection. */
 export function dispatchAbilityCommand(s: GameState, playerId: string, command: AbilityCommand): DispatchResult {
   const before = runtime(s).events.length; const beforeCalculations = runtime(s).calculations.length; const copy = structuredClone(s);
   copyOpponentCloseToOneServerAuthority(s, copy);
+  copyBattlefieldAttackOfferServerAuthority(s, copy);
   const resumesRoundEnd = copy.round.activePhase === 'round_end';
   try {
     if (resumesRoundEnd) roundEndDispatchInProgress.add(copy);
@@ -7083,6 +7367,7 @@ export function dispatchAbilityCommand(s: GameState, playerId: string, command: 
     runtime(copy).revision++;
     Object.assign(s, copy);
     copyOpponentCloseToOneServerAuthority(copy, s);
+    copyBattlefieldAttackOfferServerAuthority(copy, s);
     return { ok: true, view: projectAbilityState(s, playerId),
       events: runtime(s).events.slice(before).filter(e => !e.visibility || e.visibility === playerId).map(({ visibility: _, ...e }) => e),
       calculations: runtime(s).calculations.slice(beforeCalculations).filter(c => c.controllerId === playerId).flatMap(c => c.lines) };

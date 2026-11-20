@@ -47,6 +47,10 @@ import {
   type OpponentCloseToOneServerAuthoritySeal,
 } from './ability/opponent-close-to-one-authority';
 import { hmacSha256Hex, sha256Hex } from './ability/portable-sha256';
+import {
+  isBattlefieldAttackOfferServerAuthorityConsistent, persistBattlefieldAttackOfferServerAuthority,
+  restoreBattlefieldAttackOfferServerAuthority, type BattlefieldAttackOfferServerAuthoritySeal,
+} from './ability/battlefield-attack-offer-authority';
 import { declaredStoredCardValueIds } from './ability/loader';
 import { clearTransientCardTransformState, isStoredCardValueId } from './ability/card-instance-state';
 import { assertExecutableCardPack, type ExecutableCardPack } from './ability/executable-card-pack';
@@ -211,6 +215,7 @@ export interface MatchReplayStateSnapshot {
   deferredRuntimeStateSeal?: DeferredRuntimeStateSeal;
   /** Authenticated FB2-49 frozen continuation; sealing secret is outside this snapshot. */
   opponentCloseToOneServerAuthority?: OpponentCloseToOneServerAuthoritySeal;
+  battlefieldAttackOfferServerAuthority?: BattlefieldAttackOfferServerAuthoritySeal;
   logs: MatchSessionLogEntry[];
   battleHistory: GameState['battleResults'];
   consumedDirectiveCount: number;
@@ -229,6 +234,7 @@ export interface MatchSessionSnapshot {
   deferredRuntimeStateSeal?: DeferredRuntimeStateSeal;
   /** Authenticated FB2-49 frozen continuation; sealing secret is outside this snapshot. */
   opponentCloseToOneServerAuthority?: OpponentCloseToOneServerAuthoritySeal;
+  battlefieldAttackOfferServerAuthority?: BattlefieldAttackOfferServerAuthoritySeal;
   /** Authenticated replay membership for durable host/room persistence; host scope and secret remain external. */
   opponentCloseToOneReplayManifest?: OpponentCloseToOneReplayManifestSeal;
   logs: MatchSessionLogEntry[];
@@ -248,6 +254,17 @@ const uncheckedContent = contentLibrary as unknown as CompiledPlaytestContentLib
 assertExecutableCardPack(uncheckedContent.rules, uncheckedContent);
 const runtimeContent: RuntimeContentLibrary = { pack: uncheckedContent.pack, rules: uncheckedContent.rules };
 const trustedDeferredRestoreContextByMac = new Map<string, { persistenceSecret: string; persistenceScope: string }>();
+
+function persistedBattlefieldAttackOfferField(state: GameState, secret: string, scope: string, checkpointId?: string) {
+  const seal = persistBattlefieldAttackOfferServerAuthority(state, secret, scope, checkpointId);
+  return seal ? { battlefieldAttackOfferServerAuthority: seal } : {};
+}
+
+function restoreBattlefieldAttackOfferField(state: GameState, seal: BattlefieldAttackOfferServerAuthoritySeal | undefined,
+  secret: string, scope: string, checkpointId?: string): boolean {
+  return restoreBattlefieldAttackOfferServerAuthority(state, seal, secret, scope, checkpointId) &&
+    isBattlefieldAttackOfferServerAuthorityConsistent(state);
+}
 
 function persistedOpponentCloseToOneAuthorityField(
   state: GameState,
@@ -583,6 +600,10 @@ function isRestorePendingInteraction(value: unknown): boolean {
       typeof value.kind !== 'string' || typeof value.sourceCardInstanceId !== 'string' || typeof value.abilityId !== 'string' ||
       !isRestoreSafeInteger(value.createdRevision) || typeof value.continuationRef !== 'string') return false;
   switch (value.kind) {
+    case 'battlefield_attack_offer_choice_v1':
+      return typeof value.initiatingControllerId === 'string' && typeof value.decisionPlayerId === 'string' &&
+        typeof value.battlefieldId === 'string' && isRestoreSafeInteger(value.round, 1) &&
+        isRestoreStringArray(value.candidateIds) && isRestoreInteractionConstraints(value.constraints, ['card']);
     case 'automatic_recycle_keep_v1':
       return typeof value.controllerId === 'string' && typeof value.counterKey === 'string' &&
         isRestoreStringArray(value.candidateIds) && value.keepMax === 3 && value.gain === 1 &&
@@ -661,6 +682,8 @@ function isRestoreCardRuntimeState(value: unknown): boolean {
     (value.roundPowerBonus === undefined || isRestoreRecord(value.roundPowerBonus) &&
       isRestoreSafeInteger(value.roundPowerBonus.round, 1) && isRestoreSafeInteger(value.roundPowerBonus.amount) &&
       typeof value.roundPowerBonus.sourceAbilityId === 'string') &&
+    (value.jointPlayPower === undefined || isRestoreRecord(value.jointPlayPower) &&
+      isRestoreSafeInteger(value.jointPlayPower.round, 1) && isRestoreSafeInteger(value.jointPlayPower.amount, 1)) &&
     (value.reversed === undefined || typeof value.reversed === 'boolean') &&
     (value.attributeOverrides === undefined || isRestoreStringArray(value.attributeOverrides)) &&
     (value.sourceLocationBasicBasePowerMultiplier === undefined || isRestoreSourceLocationPower(value.sourceLocationBasicBasePowerMultiplier)) &&
@@ -738,8 +761,19 @@ function isRestoreRoundPlayCounters(value: unknown): boolean {
     (value.faceUpCardsPlayedByPlayer === undefined || isCountMap(value.faceUpCardsPlayedByPlayer));
 }
 
+function isRestoreBattlefieldAttackOfferSettlement(value: unknown): boolean {
+  return isRestoreRecord(value) && typeof value.transactionId === 'string' && typeof value.controllerId === 'string' &&
+    typeof value.sourceCardId === 'string' && typeof value.abilityId === 'string' && typeof value.battlefieldId === 'string' &&
+    isRestoreSafeInteger(value.round, 1) && isRestoreStringArray(value.playedPlayerIds);
+}
+
 function isRestoreAbilityRuntimeBoundary(value: unknown, packKind: MatchSessionRestorePackKind): boolean {
   if (!isRestoreRecord(value)) return false;
+  const offer = value.pendingBattlefieldAttackOfferTransaction;
+  if (offer !== undefined && (!isRestoreRecord(offer) || !isRestoreBattlefieldAttackOfferSettlement(offer) ||
+      !isRestoreStringArray(offer.orderPlayerIds) || !isRestoreSafeInteger(offer.nextIndex))) return false;
+  if (value.battlefieldAttackOfferSettlements !== undefined && (!Array.isArray(value.battlefieldAttackOfferSettlements) ||
+      !value.battlefieldAttackOfferSettlements.every(isRestoreBattlefieldAttackOfferSettlement))) return false;
   if (value.reactionArms !== undefined && (!Array.isArray(value.reactionArms) ||
       !value.reactionArms.every(arm => isRestoreRecord(arm) && typeof arm.controllerId === 'string' &&
         typeof arm.counterKey === 'string' && typeof arm.sourceCardId === 'string' && typeof arm.abilityId === 'string' &&
@@ -2479,6 +2513,7 @@ export class MatchSession {
       maxActionsPerPlayer: this.maxActionsPerPlayer,
       state: structuredClone(this.state),
       ...authorityField,
+      ...persistedBattlefieldAttackOfferField(this.state, this.persistenceSecret, this.persistenceScope),
       ...(replaySensitive ? {
         opponentCloseToOneReplayManifest: persistOpponentCloseToOneReplayManifest(
           this.state,
@@ -2567,6 +2602,8 @@ export class MatchSession {
       checkpointId,
       checkpointDigest,
     )) return false;
+    if (!restoreBattlefieldAttackOfferField(candidateState, snapshot.battlefieldAttackOfferServerAuthority,
+      this.persistenceSecret, this.persistenceScope, checkpointId)) return false;
     this.installRestoredState(candidateState);
     if (!actionTurnProgress(this.state, this.humanPlayerId)) initializeActionTurns(this.state);
     this.logs = candidateLogs;
@@ -3397,6 +3434,7 @@ export class MatchSession {
       checkpointId: checkpoint.id,
       state: JSON.parse(stateJson) as GameState,
       ...persistedOpponentCloseToOneAuthorityField(state, this.persistenceSecret, this.persistenceScope, checkpoint.id),
+      ...persistedBattlefieldAttackOfferField(state, this.persistenceSecret, this.persistenceScope, checkpoint.id),
       logs: JSON.parse(logsJson) as MatchSessionLogEntry[],
       battleHistory: JSON.parse(battleHistoryJson) as GameState['battleResults'],
       consumedDirectiveCount: this.consumedDirectiveCount,
@@ -3484,6 +3522,8 @@ export function restoreMatchSession(
     persistenceSecret,
     persistenceScope,
   )) throw new Error('Invalid or missing FB2-49 persisted authority');
+  if (!restoreBattlefieldAttackOfferField(candidateState, snapshot.battlefieldAttackOfferServerAuthority,
+    persistenceSecret, persistenceScope)) throw new Error('Invalid or missing battlefield attack-offer persisted authority');
   const replayCheckpointIds = snapshot.replaySnapshots.map((entry) => entry.checkpointId);
   const replayEntries = replayManifestEntries(snapshot.replaySnapshots);
   const suppliedReplayManifest = snapshot.opponentCloseToOneReplayManifest !== undefined;
@@ -3524,6 +3564,10 @@ export function restoreMatchSession(
     persistenceScope,
     entry.checkpointId,
   ))) throw new Error('Invalid or missing replay deferred runtime state authority');
+  if (snapshot.replaySnapshots.some(entry => !restoreBattlefieldAttackOfferField(entry.state,
+    entry.battlefieldAttackOfferServerAuthority, persistenceSecret, persistenceScope, entry.checkpointId))) {
+    throw new Error('Invalid or missing replay battlefield attack-offer persisted authority');
+  }
   const session = new MatchSession({
     seed: snapshot.seed,
     humanPlayerId: snapshot.humanPlayerId,
