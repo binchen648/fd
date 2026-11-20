@@ -1747,8 +1747,8 @@ function provisionGameStartSkillCards(s: GameState, ctx: EffectContext, a: Autho
   }
 }
 
-function isPassiveRecycleSource(definition: AuthoringCard): boolean {
-  return definition.abilities.some(isAcceptedAutomaticRecycleKeepGainCounterAbility) &&
+function isPassiveRecycleSource(definition: AuthoringCard | undefined): boolean {
+  return !!definition && definition.abilities.some(isAcceptedAutomaticRecycleKeepGainCounterAbility) &&
     definition.abilities.every(ability => isAcceptedAutomaticRecycleKeepGainCounterAbility(ability) ||
       isAcceptedSpendCounterIgnoreBattleLossAbility(ability));
 }
@@ -2814,6 +2814,7 @@ export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode
       if (hasEffectDefeat(s, p.id)) reject('defeated_cannot_play', 'A defeated player cannot play cards');
       const source = card(s, ctx.sourceCardId);
       if (source.controllerPlayerId !== p.id || source.zone !== 'hand') reject('illegal_action', 'Source card is not playable from hand');
+      if (isPassiveRecycleSource(definition(s, source.instanceId))) reject('activation_only', 'Passive recycle sources cannot be played');
       if (isRequiredAdditionalPlayCard(s, ctx.sourceCardId)) reject('append_only', 'Required additional-play cards are not effect-playable');
       if (effect.face !== 'face_down' && faceUpCardPlayLimitReached(s, p.id)) reject('face_up_card_play_limit_reached', 'Face-up card play limit reached for this round');
       const closures = requiredPlayClosures(s, p.id, [{type: 'play_card', cardInstanceId: ctx.sourceCardId}]);
