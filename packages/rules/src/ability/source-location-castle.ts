@@ -74,6 +74,14 @@ export function isAcceptedSourceLocationBasicPowerAbility(ability: AuthoringAbil
     commonEmptyAbilityParts(ability);
 }
 
+export function containsSourceLocationCastleNode(value: unknown): boolean {
+  if (!value || typeof value !== 'object') return false;
+  const record = value as RuleNode;
+  return record.type === FORBID_OTHER_PLAYERS_AT_ACTIVE_SOURCE_LOCATION_MANA_GAIN_EFFECT ||
+    record.type === SET_SOURCE_LOCATION_BASIC_BASE_POWER_MULTIPLIER_FROM_CHOICE_EFFECT ||
+    Object.values(record).some(containsSourceLocationCastleNode);
+}
+
 function liveActiveSource(state: GameState, instanceId: string): boolean {
   const card = state.cards.find((candidate) => candidate.instanceId === instanceId);
   const cardState = state.abilityRuntime?.cardState[instanceId];

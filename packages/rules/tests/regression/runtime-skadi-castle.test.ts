@@ -106,3 +106,13 @@ it('restores the choice, doubles only matching base power in the live battlefiel
   rules.advanceAbilityPhase(state, 'advance', state.round.roundNumber + 1);
   expect(rules.calculateCardPower(state, 'remote-basic', 2).value).toBe(5);
 });
+
+it('rejects Castle nodes embedded outside the exact top-level effect', () => {
+  const archive = frozen();
+  const ability = archive.cards[0].abilities.find((entry: {id: string}) => entry.id === 'sc-skadi-3.castle-power');
+  ability.creates = ability.effects;
+  ability.effects = [];
+  expect(rules.loadAuthoringJson(archive).report).toContainEqual(expect.objectContaining({
+    abilityId: ability.id, path: 'sourceLocationCastle.gateway',
+  }));
+});

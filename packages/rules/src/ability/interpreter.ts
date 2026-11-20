@@ -1,4 +1,4 @@
-import { isAcceptedSourceLocationBasicPowerAbility, isAcceptedSourceLocationManaGainForbidAbility,
+import { isManaGainForbiddenByActiveSourceLocationAura, isAcceptedSourceLocationBasicPowerAbility, isAcceptedSourceLocationManaGainForbidAbility,
   sourceLocationBasicAttackBasePowerMultiplier, SOURCE_LOCATION_BASE_POWER_ATTRIBUTES, type SourceLocationBasePowerAttribute } from './source-location-castle';
 import { isAcceptedBattlePaidCostRefundAbility, grantedBasicDoubleRemoveAbility, isEventBattleOpponentAttackConstraint, isGainManaEqualSelectedPaidCostEffect, isGrantedBasicDoubleRemoveEffect, isSourceRevealedCondition, physicalCardWasRevealed } from './revealed-card-mechanics';
 import { cardsCanPlayTogether, isActiveDefeatIgnoreAbility, isCrowdedTerminalCloseAbility, terminalBattleOpponentCount } from './play-alone-defeat-residual';
@@ -1282,7 +1282,8 @@ function condition(s: GameState, ctx: EffectContext, c: RuleNode): boolean {
       return isSourceRevealedCondition(c) && card(s, ctx.sourceCardId).ownerPlayerId === ctx.controllerId &&
         card(s, ctx.sourceCardId).controllerPlayerId === ctx.controllerId && physicalCardWasRevealed(s, ctx.sourceCardId);
     case 'source_reversed': return runtime(s).cardState[ctx.sourceCardId]?.reversed === true;
-    case 'can_adjust_mana': return !runtime(s).manaGainBlocked.includes(p.id) && p.mana < (runtime(s).manaCaps[p.id] ?? 12);
+    case 'can_adjust_mana': return !runtime(s).manaGainBlocked.includes(p.id) &&
+      !isManaGainForbiddenByActiveSourceLocationAura(s, p.id) && p.mana < (runtime(s).manaCaps[p.id] ?? 12);
     case 'controller_strict_second_battle_power': return controllerIsStrictSecondBattlePower(ctx.event, p.id);
     case 'controller_won_battle': return ctx.event?.battleResult?.winners.includes(p.id) ?? false;
     case 'controller_used_command_spell_this_round': {

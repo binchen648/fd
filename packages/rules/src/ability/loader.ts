@@ -1,4 +1,4 @@
-import { isAcceptedSourceLocationBasicPowerAbility, isAcceptedSourceLocationManaGainForbidAbility } from './source-location-castle';
+import { containsSourceLocationCastleNode, isAcceptedSourceLocationBasicPowerAbility, isAcceptedSourceLocationManaGainForbidAbility } from './source-location-castle';
 import { isAcceptedBattlePaidCostRefundAbility, isAcceptedConditionalRevealedAttributeMarkerAbility, isAcceptedRevealedBasicGrantMarkerAbility, isConditionalAttributeGrantEffect, isEventBattleOpponentAttackConstraint, isGainManaEqualSelectedPaidCostEffect, isGrantBasicDoubleRemoveEffect, isSourceRevealedCondition } from './revealed-card-mechanics';
 import { isActiveDefeatIgnoreAbility, isCrowdedBattleCondition, isCrowdedTerminalCloseAbility, isDefeatIgnoreRule, isSoloPlayRule, soloPlayDefinition } from './play-alone-defeat-residual';
 import { SAME_LOCATION_MANA_SPEND_REWARD_EFFECT, SELF_MANA_OVERFLOW_POWER_CLOSE_EFFECT, OPPONENT_MANA_OVERFLOW_DEFEAT_EFFECT, LOSE_ALL_MANA_ROUND_POWER_EFFECT, GRANT_SAME_LOCATION_OPPONENTS_MANA_EFFECT, containsManaTransactionPrivilegedNode, isAcceptedManaTransactionAbility } from './mana-transaction-capability';
@@ -1053,13 +1053,10 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
           !isAcceptedBattlePaidCostRefundAbility(candidateAbility)) {
         issue('revealedSource.gateway', 'Paid-cost refund requires its exact terminal ability and target contract', id);
       }
-      for (const effect of candidateAbility.effects) {
-        if ((effect.type === 'forbid_other_players_at_active_source_location_mana_gain' &&
-            !isAcceptedSourceLocationManaGainForbidAbility(candidateAbility)) ||
-            (effect.type === 'set_source_location_basic_base_power_multiplier_from_choice' &&
-            !isAcceptedSourceLocationBasicPowerAbility(candidateAbility))) {
-          issue('sourceLocationCastle.gateway', 'Unsupported source-location Castle ability shape', id);
-        }
+      if (containsSourceLocationCastleNode(candidateAbility) &&
+          !isAcceptedSourceLocationManaGainForbidAbility(candidateAbility) &&
+          !isAcceptedSourceLocationBasicPowerAbility(candidateAbility)) {
+        issue('sourceLocationCastle.gateway', 'Unsupported source-location Castle ability shape', id);
       }
       const revealIssue = handRevealContractIssue(candidateAbility);
       if (revealIssue) issue('effects', revealIssue, id);
