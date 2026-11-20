@@ -1,3 +1,4 @@
+import { isAcceptedBattlePaidCostRefundAbility, isAcceptedConditionalRevealedAttributeMarkerAbility, isAcceptedRevealedBasicGrantMarkerAbility, isConditionalAttributeGrantEffect, isEventBattleOpponentAttackConstraint, isGainManaEqualSelectedPaidCostEffect, isGrantBasicDoubleRemoveEffect, isSourceRevealedCondition } from './revealed-card-mechanics';
 import { isActiveDefeatIgnoreAbility, isCrowdedBattleCondition, isCrowdedTerminalCloseAbility, isDefeatIgnoreRule, isSoloPlayRule, soloPlayDefinition } from './play-alone-defeat-residual';
 import { SAME_LOCATION_MANA_SPEND_REWARD_EFFECT, SELF_MANA_OVERFLOW_POWER_CLOSE_EFFECT, OPPONENT_MANA_OVERFLOW_DEFEAT_EFFECT, LOSE_ALL_MANA_ROUND_POWER_EFFECT, GRANT_SAME_LOCATION_OPPONENTS_MANA_EFFECT, containsManaTransactionPrivilegedNode, isAcceptedManaTransactionAbility } from './mana-transaction-capability';
 import { containsDeckRecycleReplayGrowthPrivilegedNode, isAcceptedDeckRecycleReplayGrowthAbility, isAutomaticRecycleKeepGainCounterEffect, isSpendCounterIgnoreBattleLossEffect, isDiscardBasicReplayCounterEffect, isPhysicalCardReplayGrowthEffect, AUTOMATIC_RECYCLE_KEEP_GAIN_COUNTER_EFFECT, SPEND_COUNTER_IGNORE_BATTLE_LOSS_EFFECT, DISCARD_BASIC_REPLAY_COUNTER_EFFECT, PHYSICAL_CARD_REPLAY_GROWTH_EFFECT } from './deck-recycle-replay-growth-capability';
@@ -279,6 +280,7 @@ const supportedTypes = new Set([
   'create_card', 'pay_mana', 'move_source_card', 'integer', 'lte', 'gt', 'exists_target', 'played_this_round',
   'or', 'and', 'not', 'not_card_type', 'is_attack', 'has_attribute', 'not_source_card', 'has_card_id',
   'source_card_in_zone', 'controller_at_location_kind', 'reachable_along_arrows', 'can_adjust_mana',
+  'source_revealed', 'grant_controller_basic_attack_double_base_remove_action_while_source_revealed', 'gain_attribute_if_owned_definition_revealed', 'gain_mana_equal_selected_card_paid_cost', 'controlled_by_event_battle_opponent_at_controller_location',
   'event_played_card_has_attribute', 'source_reversed', 'transform_event_source_card',
   'event_location_is',
 
@@ -375,14 +377,14 @@ const triggers = new Set(['after_player_spends_mana', 'after_controller_mana_ove
   'after_battle_ended', 'after_player_deployed_to_battlefield', 'when_play_requirements_checked',
   // Master triggers
   'game_start', 'after_controller_enters_location', 'after_controller_loses_all_command_seals',
-  'round_end', 'after_controller_first_loses_battle', 'after_battle_power_calculated',
+  'round_start', 'round_end', 'after_controller_first_loses_battle', 'after_battle_power_calculated',
   'on_card_enters_skill_zone',
 
   'before_situation_or_event_resolves', 'when_movement_options_requested',
   // 部署到任意地点（含非战场，如魔术工房）
   'after_player_deployed_to_location',
 ]);
-const mechanicKeys = new Set(['minimumSpent', 'rewardMana', 'powerBonus', 'closeAfterBattle', 'powerPerMana', 'mandatory', 'sameBattlefield', 'attributesFromBinding', 'roundOffset', 'after', 'drawCards', 'extraNormalPlays', 'type', 'id', 'printedClause', 'scope', 'subject', 'owner', 'player', 'target', 'amount', 'count',
+const mechanicKeys = new Set(['manaCost', 'basePowerMultiplier', 'removeAfter', 'minimumSpent', 'rewardMana', 'powerBonus', 'closeAfterBattle', 'powerPerMana', 'mandatory', 'sameBattlefield', 'attributesFromBinding', 'roundOffset', 'after', 'drawCards', 'extraNormalPlays', 'type', 'id', 'printedClause', 'scope', 'subject', 'owner', 'player', 'target', 'amount', 'count',
   'lossAmount', 'winnerRewardAmount',
   'resultZone', 'visibility', 'to', 'from', 'optional', 'excluding', 'branches', 'if', 'then', 'else', 'cardId', 'zone',
   'var', 'op', 'args', 'left', 'right', 'formula', 'formulaRef', 'printedExpression', 'constraints', 'value', 'min', 'max',
@@ -572,6 +574,11 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
       if (n.type === 'add_status' && !path.startsWith('effects')) {
         issue(path, 'Player-status assignment is supported only by the exact game-start effect envelope', abilityId);
       }
+      if (n.type === 'source_revealed' && !isSourceRevealedCondition(n)) issue(path, 'source_revealed must use the exact no-argument condition shape', abilityId);
+      if (n.type === 'controlled_by_event_battle_opponent_at_controller_location' && !isEventBattleOpponentAttackConstraint(n)) issue(path, 'battle-opponent target constraint must use the exact shape', abilityId);
+      if (n.type === 'grant_controller_basic_attack_double_base_remove_action_while_source_revealed' && !isGrantBasicDoubleRemoveEffect(n)) issue(path, 'revealed-source basic-action grant must use the exact supported shape', abilityId);
+      if (n.type === 'gain_attribute_if_owned_definition_revealed' && !isConditionalAttributeGrantEffect(n)) issue(path, 'revealed-definition attribute grant must use the exact supported shape', abilityId);
+      if (n.type === 'gain_mana_equal_selected_card_paid_cost' && !isGainManaEqualSelectedPaidCostEffect(n)) issue(path, 'selected-card paid-cost mana effect must use the exact supported shape', abilityId);
       const exactRecycleNode = isAutomaticRecycleKeepGainCounterEffect(n) || isSpendCounterIgnoreBattleLossEffect(n) ||
         isDiscardBasicReplayCounterEffect(n) || isPhysicalCardReplayGrowthEffect(n);
       for (const key of Object.keys(n)) if (!mechanicKeys.has(key) && !exactRecycleNode &&
@@ -1031,6 +1038,18 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
       }
       if (containsManaTransactionPrivilegedNode(candidateAbility) && !isAcceptedManaTransactionAbility(candidateAbility)) {
         issue('effects', 'Mana transaction requires an exact accepted ability', id);
+      }
+      if (candidateAbility.effects.some(isGrantBasicDoubleRemoveEffect) &&
+          !isAcceptedRevealedBasicGrantMarkerAbility(candidateAbility)) {
+        issue('revealedSource.gateway', 'Revealed-source basic-action marker requires the exact passive whole-ability semantic', id);
+      }
+      if (candidateAbility.effects.some(isConditionalAttributeGrantEffect) &&
+          !isAcceptedConditionalRevealedAttributeMarkerAbility(candidateAbility)) {
+        issue('revealedSource.gateway', 'Conditional revealed-attribute marker requires the exact passive whole-ability semantic', id);
+      }
+      if (candidateAbility.effects.some(effect => effect.type === 'gain_mana_equal_selected_card_paid_cost') &&
+          !isAcceptedBattlePaidCostRefundAbility(candidateAbility)) {
+        issue('revealedSource.gateway', 'Paid-cost refund requires its exact terminal ability and target contract', id);
       }
       const revealIssue = handRevealContractIssue(candidateAbility);
       if (revealIssue) issue('effects', revealIssue, id);

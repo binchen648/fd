@@ -1,3 +1,4 @@
+import { isAcceptedBattlePaidCostRefundAbility } from './ability/revealed-card-mechanics';
 import { isAcceptedSelfManaOverflowPowerCloseAbility } from './ability/mana-transaction-capability';
 import { isAcceptedSpendCounterIgnoreBattleLossAbility, isAcceptedPhysicalCardReplayGrowthAbility, isAcceptedDiscardBasicReplayCounterAbility } from './ability/deck-recycle-replay-growth-capability';
 import { projectHistoricalScoringPayload } from './core/scoring-resolver';
@@ -653,7 +654,9 @@ function isRestoreCardRuntimeState(value: unknown): boolean {
       isRestoreSafeInteger(value.roundPowerBonus.round, 1) && isRestoreSafeInteger(value.roundPowerBonus.amount) &&
       typeof value.roundPowerBonus.sourceAbilityId === 'string') &&
     (value.reversed === undefined || typeof value.reversed === 'boolean') &&
-    (value.attributeOverrides === undefined || isRestoreStringArray(value.attributeOverrides));
+    (value.attributeOverrides === undefined || isRestoreStringArray(value.attributeOverrides)) &&
+    (value.revealedByFaceUpPlay === undefined || value.revealedByFaceUpPlay === true) &&
+    (value.removeAfterBattleRound === undefined || isRestoreSafeInteger(value.removeAfterBattleRound, 1));
 }
 
 function isRestoreAbilityDefinition(value: unknown): boolean {
@@ -784,6 +787,8 @@ function isRestoreAbilityRuntimeBoundary(value: unknown, packKind: MatchSessionR
   if (value.pendingPostBattleEvents !== undefined && (!Array.isArray(value.pendingPostBattleEvents) || !value.pendingPostBattleEvents.every(isRestoreAbilityEvent))) return false;
   if (value.pendingCombatOpponentPowerVpRewards !== undefined && (!Array.isArray(value.pendingCombatOpponentPowerVpRewards) || !value.pendingCombatOpponentPowerVpRewards.every(isRestorePendingCombatOpponentPowerVpReward))) return false;
   if (value.pendingOpponentCloseToOne !== undefined && (!Array.isArray(value.pendingOpponentCloseToOne) || !value.pendingOpponentCloseToOne.every(isRestorePendingOpponentCloseToOne))) return false;
+  if (value.pendingBattlePaidCostRefunds !== undefined && (!Array.isArray(value.pendingBattlePaidCostRefunds) ||
+      !value.pendingBattlePaidCostRefunds.every(isRestoreEffectContext))) return false;
   if (value.pendingBattleTerminalEvent !== undefined && !isRestoreAbilityEvent(value.pendingBattleTerminalEvent)) return false;
   if (value.transformedReturnSilenceSourceCardIds !== undefined && !isRestoreStringArray(value.transformedReturnSilenceSourceCardIds)) return false;
   if (value.trustedBattleResultSnapshots !== undefined && (!isRestoreRecord(value.trustedBattleResultSnapshots) ||
@@ -1346,6 +1351,41 @@ function isRestoreDeferredBattleProvenance(
   const runtime = state.abilityRuntime;
   if (!runtime) return true;
   if (!isRestoreDelayedActivationProvenance(state, battleHistory, logs)) return false;
+  if (runtime.battleTerminalRefundEventId !== undefined) {
+    const terminalId = `battle-phase:${state.round.roundNumber}:after_battle_ended`;
+    if (runtime.battleTerminalRefundEventId !== terminalId || !runtime.processedEvents.includes(terminalId) ||
+        !logs.some(entry => entry.type === 'battle_terminal_event_dispatched' && entry.message === terminalId)) return false;
+  }
+  const refundContexts = [...(runtime.pendingBattlePaidCostRefunds ?? [])];
+  const decision = runtime.pendingDecision;
+  if (decision?.remainingEffects.some(effect => effect.type === 'gain_mana_equal_selected_card_paid_cost')) {
+    refundContexts.push(decision.context);
+  }
+  const refundSources = new Set<string>();
+  for (const context of refundContexts) {
+    const event = context.event;
+    const source = state.cards.find(card => card.instanceId === context.sourceCardId);
+    const ability = source && runtime.pack.cards[source.definitionId]?.abilities.find(entry => entry.id === context.abilityId);
+    if (!runtime.battleTerminalRefundEventId || event?.id !== runtime.battleTerminalRefundEventId ||
+        event.type !== 'after_battle_ended' || event.battlePhaseResolutionId !== `battle-phase:${state.round.roundNumber}` ||
+        !source || source.controllerPlayerId !== context.controllerId || source.ownerPlayerId !== context.controllerId ||
+        runtime.cardState[source.instanceId]?.revealedByFaceUpPlay !== true || !ability ||
+        !isAcceptedBattlePaidCostRefundAbility(ability) || refundSources.has(source.instanceId)) return false;
+    refundSources.add(source.instanceId);
+    if (!event.battleOutcomes || event.battleOutcomes.some((outcome, index) => {
+      const prefix = `${event.battlePhaseResolutionId}:battle:${outcome.battlefieldId}:`;
+      const battleId = event.battleIds?.[index];
+      if (!battleId?.startsWith(prefix)) return true;
+      const ordinal = Number(battleId.slice(prefix.length));
+      if (!Number.isSafeInteger(ordinal) || ordinal < 1) return true;
+      const actual = battleHistory[ordinal - 1];
+      if (!actual || actual.battlefieldId !== outcome.battlefieldId) return true;
+      const participants = actual.participantBreakdowns?.map(entry => entry.playerId) ??
+        [...new Set([...actual.winnerPlayerIds, ...restoreBattleLoserIds(actual)])];
+      return !outcome.participantPlayerIds || new Set(outcome.participantPlayerIds).size !== participants.length ||
+        !participants.every(id => outcome.participantPlayerIds!.includes(id));
+    })) return false;
+  }
   const pending = runtime.pendingPostBattleEvents ?? [];
   const terminal = runtime.pendingBattleTerminalEvent;
   if (!terminal) return pending.length === 0;

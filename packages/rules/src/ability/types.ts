@@ -342,6 +342,8 @@ export interface CardRuntimeState {
   /** Anchored battlefield of a placed field effect, independent of current controller location. */
   boardLocationId?: string;
   reversed?: boolean; attributeOverrides?: string[];
+  revealedByFaceUpPlay?: true;
+  removeAfterBattleRound?: number;
 }
 export interface RulerSealBinding {
   id: string; issuerPlayerId: PlayerId; boundPlayerId: PlayerId; sourceCardId: string; abilityId: string;
@@ -367,6 +369,8 @@ export interface TrustedBattleResultSnapshot {
 
 export interface AbilityRuntime {
   structuredPlayerFlagsByPlayer?: Record<PlayerId, Record<string, number>>;
+  battleTerminalRefundEventId?: string;
+  pendingBattlePaidCostRefunds?: EffectContext[];
   cardPlayCountByInstance?: Record<string, number>;
   effectDefeatImmunityRoundByPlayer?: Record<PlayerId, number>;
   roundPlayBonuses?: import('./round-play-bonus').RoundPlayBonus[];

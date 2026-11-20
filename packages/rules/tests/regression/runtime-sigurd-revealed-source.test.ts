@@ -1,0 +1,137 @@
+import { readFileSync } from 'node:fs';
+import { expect, it } from 'vitest';
+import { compileLoadedPlaytestPack, loadPlaytestContentPack } from '@fd/content';
+import * as rules from '../../src/index';
+import { createSeededGameState } from '../../src/tools/seeded-state';
+import { getEffectiveCardAttributes } from '../../src/ability/card-instance-state';
+import { stageBattleTerminalEvent, flushBattleTerminalEvent } from '../../src/ability/battle-terminal';
+import { compileExecutableCardPack } from '../../src/ability/executable-card-pack';
+
+function compileSigurd() {
+  const archive = JSON.parse(readFileSync('packages/rules/tests/fixtures/b18-sigurd.json', 'utf8'));
+  const {library} = compileLoadedPlaytestPack(loadPlaytestContentPack('data/packs/fd-playtest-v1/pack.json', {
+    workspaceRoot: process.cwd(),
+  }));
+  library.rules.archives.push(archive);
+  return {archive, pack: compileExecutableCardPack(library)};
+}
+
+it('strictly compiles all three frozen B18 Sigurd skills and their deck', () => {
+  const {archive, pack} = compileSigurd();
+  expect(pack.characters['servant.sigurd']?.cardIds).toEqual(archive.cards.map((card: {id: string}) => card.id));
+  expect(pack.decks['servant.sigurd']).toHaveLength(12);
+});
+
+const GRAM = 'servant.sigurd.skill.sc-sigurd-1';
+const BLADE = 'servant.sigurd.skill.sc-sigurd-2';
+const RIDILL = 'servant.sigurd.skill.sc-sigurd-3';
+const BASIC = 'card.cardq4';
+function setup(...cards: [string, string, string, 'hand' | 'skill'][]) {
+  const {pack} = compileSigurd();
+  const state = createSeededGameState({activeSeats: [1, 2, 3]});
+  state.cards = cards.map(([instanceId, definitionId, owner, zone]) => ({
+    instanceId, definitionId, ownerPlayerId: owner, controllerPlayerId: owner, zone,
+    visibility: {scope: 'owner_only', ownerPlayerId: owner},
+  }));
+  state.round.activePhase = 'action';
+  for (const [i, player] of state.players.entries()) {
+    player.mana = 12;
+    player.vp = 5;
+    player.locationId = i < 2 ? 'miyama_town' : 'shinto';
+  }
+  rules.initializeAbilityRuntime(state, pack);
+  return state;
+}
+type State = ReturnType<typeof setup>;
+function play(state: State, id: string, actor = 'p1') {
+  state.round.prioritySeat = state.players.find(player => player.id === actor)!.seat;
+  const result = rules.dispatchAbilityCommand(state, actor, {type: 'play_card', cardInstanceId: id});
+  expect(result, JSON.stringify(result.rejection)).toMatchObject({ok: true});
+}
+
+it('retains a physical reveal after closure, charges the next round once and adds owned attributes', () => {
+  const state = setup(['gram', GRAM, 'p1', 'skill'], ['ridill', RIDILL, 'p1', 'skill'], ['other', RIDILL, 'p2', 'skill']);
+  const base = getEffectiveCardAttributes(state, 'ridill');
+  play(state, 'gram');
+  const gram = state.cards.find(card => card.instanceId === 'gram')!;
+  gram.zone = 'skill';
+  state.abilityRuntime!.cardState.gram!.active = false;
+  expect(getEffectiveCardAttributes(state, 'ridill').length).toBeGreaterThan(base.length);
+  expect(getEffectiveCardAttributes(state, 'other')).toEqual(base);
+  rules.advanceAbilityPhase(state, 'round_start', 2);
+  rules.advanceAbilityPhase(state, 'preparation', 2);
+  expect(state.players[0]!.vp).toBe(4);
+  expect(state.players[1]!.vp).toBe(5);
+});
+
+it('doubles a paid basic attack at the base layer and removes it only at staged terminal', () => {
+  const state = setup(['blade', BLADE, 'p1', 'skill'], ['basic', BASIC, 'p1', 'hand']);
+  play(state, 'blade');
+  state.players[0]!.mana = 8;
+  rules.advanceAbilityPhase(state, 'action', 2);
+  play(state, 'basic');
+  const action = rules.getLegalActions(state, 'p1').find(candidate => candidate.type === 'activate_ability' && candidate.cardInstanceId === 'basic');
+  expect(action).toBeDefined();
+  expect(rules.dispatchAbilityCommand(state, 'p1', action!).ok).toBe(true);
+  expect(rules.dispatchAbilityCommand(state, 'p1', action!).ok).toBe(false);
+  expect(state.players[0]!.mana).toBe(5);
+  expect(rules.calculateCardPower(state, 'basic', 3).value).toBe(13);
+  stageBattleTerminalEvent(state, {battlePhaseResolutionId: 'battle-phase:2', battleIds: [], resultIds: [],
+    scoringReceiptIds: [], battleParticipantIds: [], battleOutcomes: []});
+  expect(flushBattleTerminalEvent(state)).toBeDefined();
+  expect(state.cards.find(card => card.instanceId === 'basic')?.zone).toBe('removed_from_game');
+  expect(flushBattleTerminalEvent(state)).toBeUndefined();
+});
+
+it('refunds the paid cost from a staged terminal opponent attack exactly once after restore', () => {
+  let state = setup(['gram', GRAM, 'p1', 'skill'], ['other', BASIC, 'p2', 'hand'], ['remote', BASIC, 'p3', 'hand']);
+  play(state, 'gram');
+  play(state, 'other', 'p2');
+  play(state, 'remote', 'p3');
+  state.round.activePhase = 'battle';
+  const session = rules.createMatchSession({humanPlayerId: 'p1', humanPlayerIds: ['p1', 'p2', 'p3'], restorePackKind: 'trusted_authoring_fixture'});
+  session.state = state; session.logs = []; session.replay = []; session.replaySnapshots = []; session.battleHistory = [];
+  (session as unknown as {resolveBattlePhase(): void}).resolveBattlePhase();
+  expect(session.battleHistory.find(battle => battle.battlefieldId === 'miyama_town')).toBeDefined();
+  expect(session.logs.some(log => log.type === 'battle_terminal_event_dispatched')).toBe(true);
+  const forged = structuredClone(session.serializeSession());
+  forged.state.abilityRuntime!.pendingDecision!.context.event!.battleOutcomes![0]!.participantPlayerIds!.push('p3');
+  expect(() => rules.restoreMatchSession(forged, {restorePackKind: 'trusted_authoring_fixture'})).toThrow();
+  state = rules.restoreMatchSession(session.serializeSession(), {restorePackKind: 'trusted_authoring_fixture'}).state;
+  const decision = state.abilityRuntime!.pendingDecision!;
+  expect(decision?.candidates).toEqual(['other']);
+  const command = {type: 'choose_target' as const, decisionId: decision.id, selectedIds: ['other']};
+  expect(rules.dispatchAbilityCommand(state, 'p1', {...command, selectedIds: ['remote']}).ok).toBe(false);
+  const refund = rules.dispatchAbilityCommand(state, 'p1', command);
+  expect(refund, JSON.stringify(refund.rejection)).toMatchObject({ok: true});
+  expect(rules.dispatchAbilityCommand(state, 'p1', command).ok).toBe(false);
+  expect(state.players[0]!.mana).toBe(2);
+});
+
+it('serializes simultaneous paid-cost refunds without replacing the first choice', () => {
+  const state = setup(['gram1', GRAM, 'p1', 'skill'], ['gram2', GRAM, 'p2', 'skill'],
+    ['basic1', BASIC, 'p1', 'hand'], ['basic2', BASIC, 'p2', 'hand']);
+  play(state, 'gram1');
+  play(state, 'gram2', 'p2');
+  rules.advanceAbilityPhase(state, 'action', 2);
+  state.players[0]!.mana = 8;
+  state.players[1]!.mana = 8;
+  play(state, 'basic1');
+  play(state, 'basic2', 'p2');
+  const session = rules.createMatchSession({humanPlayerId: 'p1', humanPlayerIds: ['p1', 'p2', 'p3'], restorePackKind: 'trusted_authoring_fixture'});
+  session.state = state; session.logs = []; session.replay = []; session.replaySnapshots = []; session.battleHistory = [];
+  state.round.activePhase = 'battle';
+  (session as unknown as {resolveBattlePhase(): void}).resolveBattlePhase();
+  const restored = rules.restoreMatchSession(session.serializeSession(), {restorePackKind: 'trusted_authoring_fixture'}).state;
+  const seen = new Set<string>();
+  for (let index = 0; index < 2; index++) {
+    const pending = restored.abilityRuntime!.pendingDecision!;
+    expect(pending).toBeDefined();
+    seen.add(pending.controllerId);
+    expect(rules.dispatchAbilityCommand(restored, pending.controllerId, {
+      type: 'choose_target', decisionId: pending.id, selectedIds: [pending.controllerId === 'p1' ? 'basic2' : 'basic1'],
+    }).ok).toBe(true);
+  }
+  expect(seen).toEqual(new Set(['p1', 'p2']));
+  expect(restored.players.slice(0, 2).map(player => player.mana)).toEqual([8, 8]);
+});

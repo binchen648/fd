@@ -1,3 +1,4 @@
+import { isAcceptedBattlePaidCostRefundAbility, grantedBasicDoubleRemoveAbility, isEventBattleOpponentAttackConstraint, isGainManaEqualSelectedPaidCostEffect, isGrantedBasicDoubleRemoveEffect, isSourceRevealedCondition, physicalCardWasRevealed } from './revealed-card-mechanics';
 import { cardsCanPlayTogether, isActiveDefeatIgnoreAbility, isCrowdedTerminalCloseAbility, terminalBattleOpponentCount } from './play-alone-defeat-residual';
 import { addManaTransactionRoundPower, acceptedManaTransactionAbilityAtSource, containsManaTransactionPrivilegedNode, isAcceptedManaTransactionAbility, isAcceptedGrantSameLocationOpponentsManaAbility, isAcceptedLoseAllManaRoundPowerAbility, isAcceptedSelfManaOverflowPowerCloseAbility, GRANT_SAME_LOCATION_OPPONENTS_MANA_EFFECT, LOSE_ALL_MANA_ROUND_POWER_EFFECT } from './mana-transaction-capability';
 import { containsDeckRecycleReplayGrowthPrivilegedNode, isAcceptedDeckRecycleReplayGrowthAbility, isAcceptedAutomaticRecycleKeepGainCounterAbility, isAcceptedSpendCounterIgnoreBattleLossAbility, isAcceptedDiscardBasicReplayCounterAbility, isAcceptedPhysicalCardReplayGrowthAbility } from './deck-recycle-replay-growth-capability';
@@ -187,8 +188,13 @@ function definition(s: GameState, id: string): AuthoringCard | undefined {
   const eventPlacement = eventRulePlacementByInstance(s, id);
   return eventPlacement ? runtime(s).pack.eventRules?.[eventPlacement.eventCardId] : undefined;
 }
+function availableCardAbilities(s: GameState, sourceId: string): AuthoringAbility[] {
+  const authored = definition(s, sourceId)?.abilities ?? [];
+  const granted = grantedBasicDoubleRemoveAbility(s, sourceId);
+  return granted ? [...authored, granted] : authored;
+}
 function abilityDefinition(s: GameState, source: string, abilityId: string): AuthoringAbility {
-  const a = definition(s, source)?.abilities.find(a => a.id === abilityId);
+  const a = availableCardAbilities(s, source).find(a => a.id === abilityId);
   if (!a) reject('illegal_action', 'Ability is not available'); return a;
 }
 function nextId(s: GameState, label: string): string { return `${label}-${++runtime(s).sequence}`; }
@@ -403,6 +409,19 @@ function constraint(s: GameState, ctx: EffectContext, candidate: CardInstance, c
     case 'not_card_id': return candidate.definitionId !== c.cardId;
     case 'has_attribute': return getEffectiveCardAttributes(s, candidate.instanceId).includes(str(c.attribute));
     case 'not_source_card': return candidate.instanceId !== ctx.sourceCardId;
+    case 'controlled_by_event_battle_opponent_at_controller_location': {
+      if (!isEventBattleOpponentAttackConstraint(c)) return false;
+      const event = ctx.event;
+      const location = s.players.find(player => player.id === ctx.controllerId)?.locationId;
+      const battle = event?.battleOutcomes?.find(outcome => outcome.battlefieldId === location &&
+        outcome.participantPlayerIds?.includes(ctx.controllerId));
+      const play = runtime(s).cardState[candidate.instanceId];
+      return event?.type === 'after_battle_ended' && event.id === `battle-phase:${s.round.roundNumber}:after_battle_ended` &&
+        runtime(s).processedEvents.includes(event.id) &&
+        runtime(s).battleTerminalRefundEventId === event.id && candidate.controllerPlayerId !== ctx.controllerId &&
+        battle?.participantPlayerIds?.includes(candidate.controllerPlayerId) === true &&
+        play?.playedRound === s.round.roundNumber && typeof play.paidManaOnPlay === 'number' && Number.isSafeInteger(play.paidManaOnPlay) && play.paidManaOnPlay >= 0;
+    }
     case 'played_this_round': return runtime(s).cardState[candidate.instanceId]?.playedRound === s.round.roundNumber;
     case 'not_card_type': return !!d && d.cardType !== c.cardType;
     case 'is_attack': return isAttack(d) && (c.face !== 'face_down' || runtime(s).cardState[candidate.instanceId]?.faceDown === true);
@@ -893,6 +912,10 @@ function printedCardPower(s: GameState, instanceId: string): { value: number; li
 function baseCardPower(s: GameState, sourceId: string, modifiers = orderedCardPowerModifiers(s, card(s, sourceId))): { value: number; lines: CalculationLine[] } {
   const source = card(s, sourceId);
   const result = printedCardPower(s, sourceId);
+  if (runtime(s).cardState[sourceId]?.removeAfterBattleRound === s.round.roundNumber) {
+    result.value *= 2;
+    result.lines.push({label: 'revealed_source_base_power_multiplier', value: result.value});
+  }
   for (const modifier of ((source as unknown as { powerModifiers?: Array<Record<string, unknown>> }).powerModifiers ?? [])) {
     const value = Number(modifier.value ?? 0);
     if (!Number.isFinite(value)) reject('invalid_modifier', 'Card power modifier must be finite');
@@ -926,7 +949,7 @@ export function calculateCardPower(s: GameState, sourceId: string, environmental
     return { value: persistentLock.value, lines: [{ label: 'persistent_situation_attribute_power_lock', value: persistentLock.value }] };
   }
   const modifiers = orderedCardPowerModifiers(s, source);
-  const multipliesBase = modifiers.some(modifier => modifier.sourceCardId === sourceId && modifier.definition.rule === 'attack.basePower');
+  const multipliesBase = runtime(s).cardState[sourceId]?.removeAfterBattleRound === s.round.roundNumber || modifiers.some(modifier => modifier.sourceCardId === sourceId && modifier.definition.rule === 'attack.basePower');
   const result = multipliesBase ? baseCardPower(s, sourceId, modifiers)
     : printedCardPower(s, sourceId);
   for (const modifier of ((source as unknown as { powerModifiers?: Array<Record<string, unknown>> }).powerModifiers ?? [])) {
@@ -1248,6 +1271,9 @@ function condition(s: GameState, ctx: EffectContext, c: RuleNode): boolean {
         (kind === 'workshop' && current.id === 'magic_workshop');
     }
     case 'controller_servant_revealed': return runtime(s).revealedServants.includes(ctx.controllerId);
+    case 'source_revealed':
+      return isSourceRevealedCondition(c) && card(s, ctx.sourceCardId).ownerPlayerId === ctx.controllerId &&
+        card(s, ctx.sourceCardId).controllerPlayerId === ctx.controllerId && physicalCardWasRevealed(s, ctx.sourceCardId);
     case 'source_reversed': return runtime(s).cardState[ctx.sourceCardId]?.reversed === true;
     case 'can_adjust_mana': return !runtime(s).manaGainBlocked.includes(p.id) && p.mana < (runtime(s).manaCaps[p.id] ?? 12);
     case 'controller_strict_second_battle_power': return controllerIsStrictSecondBattlePower(ctx.event, p.id);
@@ -1681,6 +1707,8 @@ function canActivateWithAvailableValues(s: GameState, sourceId: string, a: Autho
   }
   const activationContext = context(s, sourceId, a.id, event);
   if (isAcceptedCombatOpponentPowerVpRewardAbility(a, 'compiled')) return !faceUpEffectPlayLimitReached(s, activationContext, a);
+  if (a.effects.some(isGrantedBasicDoubleRemoveEffect) && !hasAvailableManaForFixedCosts(s, activationContext, a)) return false;
+  if (a.effects.some(isGainManaEqualSelectedPaidCostEffect) && !hasMandatoryTargetAvailability(s, activationContext, a)) return false;
   if (!a.conditions.every(c => condition(s, activationContext, c))) return false;
   return !faceUpEffectPlayLimitReached(s, activationContext, a);
 }
@@ -2003,7 +2031,7 @@ export function getLegalActions(s: GameState, playerId: string): LegalAction[] {
         if (!turn || regularAttackPlan(s, playerId, [{ type: 'play_card', cardInstanceId: c.instanceId, faceDown: true }], false, planContext)) result.push({ type: 'stage_attack_card', cardInstanceId: c.instanceId, faceDown: true });
       }
     }
-    for (const a of definition(s, c.instanceId)?.abilities ?? []) {
+    for (const a of availableCardAbilities(s, c.instanceId)) {
       const interaction = classifyAbilityInteraction(a);
       if (interaction.kind !== 'phase_activation' || effectiveActivationPhase(s, c.instanceId, a) !== phase(s) ||
           (s.round.prioritySeat !== p.seat && !approvedAdvanceGroup(a)) || !canActivate(s, c.instanceId, a)) continue;
@@ -2823,7 +2851,7 @@ export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode
       if (cardPlayClassification(s, ctx.sourceCardId).playKind === 'attack') (r.attackPlayFacts ??= []).push({ instanceId: ctx.sourceCardId, definitionId: source.definitionId, playerId: p.id, round: s.round.roundNumber, faceDown: effect.face === 'face_down' });
       recordConsecutivePlay(s, ctx.sourceCardId, effect.face === 'face_down');
       moveCard(s, ctx.sourceCardId, cardPlayClassification(s, ctx.sourceCardId).destinationZone);
-      r.cardState[ctx.sourceCardId] = { active: effect.face === 'face_down' ? false : true, faceDown: effect.face === 'face_down', playedRound: s.round.roundNumber };
+      r.cardState[ctx.sourceCardId] = { active: effect.face === 'face_down' ? false : true, faceDown: effect.face === 'face_down', playedRound: s.round.roundNumber, paidManaOnPlay: 0, ...(effect.face !== 'face_down' || r.cardState[ctx.sourceCardId]?.revealedByFaceUpPlay ? {revealedByFaceUpPlay: true as const} : {}) };
       recordReplayGrowthPlay(s, ctx.sourceCardId);
       if (effect.face === 'face_down') source.visibility = { scope: 'owner_only', ownerPlayerId: p.id };
       else recordCompletedFaceUpCardPlay(s, p.id);
@@ -3017,6 +3045,26 @@ export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode
       const amount = numeric(s, ctx, effect.amount);
       if (!Number.isSafeInteger(amount) || amount < 0 || amount > p.mana) reject('insufficient_mana', 'Cannot pay mana');
       spendMana(s, p.id, amount);
+      break;
+    }
+    case 'double_source_base_power_and_remove_after_battle': {
+      const source = card(s, ctx.sourceCardId);
+      if (!isGrantedBasicDoubleRemoveEffect(effect) || source.zone !== 'attack_area' || source.ownerPlayerId !== p.id ||
+          source.controllerPlayerId !== p.id || !active(s, source.instanceId)) reject('invalid_state', 'Basic attack is no longer eligible');
+      r.cardState[source.instanceId]!.removeAfterBattleRound = s.round.roundNumber;
+      break;
+    }
+    case 'gain_mana_equal_selected_card_paid_cost': {
+      if (!isAcceptedBattlePaidCostRefundAbility(a) || !isGainManaEqualSelectedPaidCostEffect(effect)) reject('unsupported', 'Unsupported paid-cost refund shape');
+      const target = a.targets.find(entry => entry.id === effect.target);
+      const selected = ctx.selections[str(effect.target)];
+      const selections = {...ctx.selections};
+      delete selections[str(effect.target)];
+      if (!target || selected?.length !== 1 || !condition(s, ctx, {type: 'source_revealed'}) ||
+          !candidates(s, {...ctx, selections}, target).includes(selected[0]!)) {
+        reject('illegal_target', 'Refund attack no longer matches the battle and paid play');
+      }
+      grantMana(s, p.id, r.cardState[selected[0]!]!.paidManaOnPlay!, {source: 'generic'});
       break;
     }
     case 'adjust_victory_points': {
@@ -5942,10 +5990,42 @@ function processEvent(s: GameState, event: AbilityEvent): void {
   finally { roundEndDispatchInProgress.delete(s); }
 }
 
+function openNextBattlePaidCostRefund(s: GameState): void {
+  const r = runtime(s);
+  if (r.pendingDecision || r.responseWindows.length || r.hostRequests.length) return;
+  while (r.pendingBattlePaidCostRefunds?.length && !r.pendingDecision) {
+    const ctx = r.pendingBattlePaidCostRefunds.shift()!;
+    const source = s.cards.find(candidate => candidate.instanceId === ctx.sourceCardId);
+    if (!source || source.controllerPlayerId !== ctx.controllerId) continue;
+    const ability = definition(s, source.instanceId)?.abilities.find(candidate => candidate.id === ctx.abilityId);
+    if (ability && isAcceptedBattlePaidCostRefundAbility(ability) && canActivate(s, source.instanceId, ability, ctx.event)) {
+      executeAbility(s, ctx);
+    }
+  }
+  if (!r.pendingBattlePaidCostRefunds?.length) delete r.pendingBattlePaidCostRefunds;
+}
+
+function settleRevealedBasicTerminalRemovals(s: GameState): void {
+  const r = runtime(s);
+  const terminalId = `battle-phase:${s.round.roundNumber}:after_battle_ended`;
+  if (r.battleTerminalRefundEventId !== terminalId || !r.processedEvents.includes(terminalId) || r.pendingDecision || r.responseWindows.length || r.hostRequests.length || r.pendingBattlePaidCostRefunds?.length) return;
+  for (const physical of s.cards) {
+    const state = r.cardState[physical.instanceId];
+    if (state?.removeAfterBattleRound !== s.round.roundNumber) continue;
+    moveCard(s, physical.instanceId, 'removed_from_game');
+    delete state.removeAfterBattleRound;
+    r.events.push({type: 'card_removed_after_battle', playerId: physical.ownerPlayerId, sourceCardId: physical.instanceId});
+  }
+}
+
 function processEventWithinDispatch(s: GameState, event: AbilityEvent): void {
   const r = runtime(s); if (r.processedEvents.includes(event.id)) return;
   if (!event.id) reject('invalid_event', 'Events require stable ids');
   r.processedEvents.push(event.id);
+  if (event.type === 'after_battle_ended' && r.pendingBattleTerminalEvent?.id === event.id &&
+      r.pendingBattleTerminalEvent.battlePhaseResolutionId === `battle-phase:${s.round.roundNumber}`) {
+    r.battleTerminalRefundEventId = event.id;
+  }
   rememberTrustedBattleResultSnapshot(r, event);
   if (event.type === 'after_battle_result_determined' && event.battleResult) {
     const entries = ((s as unknown as { modeState?: { masterDirectives?: Array<Record<string, unknown>> } }).modeState?.masterDirectives ?? []);
@@ -5993,9 +6073,18 @@ function processEventWithinDispatch(s: GameState, event: AbilityEvent): void {
   try { settlePendingSourceCardReturns(s, event); } catch (error) { reject('resolution_failed', error instanceof Error ? error.message : 'Source-card return failed'); }
   if (event.type === 'after_battle_result_determined') recordCurrentRoundCombatWinsFromBattleResult(s, event);
   if (event.type === 'round_end') consumeDelayedActivations(s, event);
-  const triggered = collectTriggeredAbilities(s, event);
+  const triggerEvent = event.type === 'after_battle_ended' && r.pendingBattleTerminalEvent?.id === event.id
+    ? r.pendingBattleTerminalEvent : event;
+  const triggered = collectTriggeredAbilities(s, triggerEvent);
   for (const t of triggered) {
     const a = abilityDefinition(s, t.cardInstanceId, t.abilityId);
+    if (isAcceptedBattlePaidCostRefundAbility(a)) {
+      const terminal = r.pendingBattleTerminalEvent;
+      if (terminal?.id === event.id && r.battleTerminalRefundEventId === terminal.id) {
+        (r.pendingBattlePaidCostRefunds ??= []).push(context(s, t.cardInstanceId, t.abilityId, structuredClone(terminal)));
+      }
+      continue;
+    }
     if (a.kind === 'phase_action') continue; // phase windows expose a choice, never auto-spend a phase ability
     if (event.type === 'after_controller_first_loses_battle' && isActivateCardByIdTrigger(a)) {
       stageDelayedActivation(s, t, a, event);
@@ -6031,6 +6120,10 @@ function processEventWithinDispatch(s: GameState, event: AbilityEvent): void {
     for (const id of losers) processEvent(s, { ...event, id: `${event.id}:lose:${id}`, type: 'after_controller_loses_battle', playerId: id });
   }
   checkFormulaTriggers(s);
+  if (event.type === 'after_battle_ended' && r.pendingBattleTerminalEvent?.id === event.id) {
+    openNextBattlePaidCostRefund(s);
+    settleRevealedBasicTerminalRemovals(s);
+  }
 }
 /** Trusted backend event hook. Events are not part of AbilityCommand. */
 export function processAbilityEvent(s: GameState, event: AbilityEvent): void {
@@ -6091,6 +6184,7 @@ export function advanceAbilityPhase(s: GameState, next: PhaseName, round = s.rou
     runtime(copy).pendingPreBattleDefeats = [];
     runtime(copy).attackPlayFacts = [];
     delete runtime(copy).manaSpentThisRound;
+    delete runtime(copy).battleTerminalRefundEventId;
     for (const physical of Object.values(runtime(copy).cardState)) delete physical.manaOverflowCloseAfterBattle;
     delete runtime(copy).effectDefeatImmunityRoundByPlayer;
     runtime(copy).phaseAbilityReplacements = (runtime(copy).phaseAbilityReplacements ?? []).filter(entry => entry.round >= round);
@@ -6104,6 +6198,9 @@ export function advanceAbilityPhase(s: GameState, next: PhaseName, round = s.rou
   try {
     cleanupOngoing(copy);
     cleanupStatuses(copy);
+    if (next === 'round_start' || round > s.round.roundNumber) {
+      processEvent(copy, {id: `round-start:${round}`, type: 'round_start'});
+    }
     const type = next === 'battle' ? 'controller_combat_action_window' : next === 'action' ? 'controller_action_window' : next === 'round_end' ? 'round_end' : 'phase_changed';
     processEvent(copy, { id: nextId(copy, 'phase'), type });
   } finally {
@@ -6772,7 +6869,7 @@ function playBatch(s: GameState, playerId: string, choices: PlayCardAction[], qu
     if (limit) runtime(s).abilityUsage[`play:${c.cardInstanceId}:${limit.key}`] = (runtime(s).abilityUsage[`play:${c.cardInstanceId}:${limit.key}`] ?? 0) + 1;
     if (cardPlayClassification(s, c.cardInstanceId).playKind === 'attack') (runtime(s).attackPlayFacts ??= []).push({ instanceId: c.cardInstanceId, definitionId: card(s, c.cardInstanceId).definitionId, playerId, round: s.round.roundNumber, faceDown: !!c.faceDown });
     recordConsecutivePlay(s, c.cardInstanceId, c.faceDown === true);
-    runtime(s).cardState[c.cardInstanceId] = { active: !c.faceDown, faceDown: !!c.faceDown, playedRound: s.round.roundNumber, paidManaOnPlay: paidManaByCard.get(c.cardInstanceId)! };
+    runtime(s).cardState[c.cardInstanceId] = { active: !c.faceDown, faceDown: !!c.faceDown, playedRound: s.round.roundNumber, paidManaOnPlay: paidManaByCard.get(c.cardInstanceId)!, ...(!c.faceDown || runtime(s).cardState[c.cardInstanceId]?.revealedByFaceUpPlay ? {revealedByFaceUpPlay: true as const} : {}) };
     recordReplayGrowthPlay(s, c.cardInstanceId);
     if (c.faceDown) card(s, c.cardInstanceId).visibility = { scope: 'owner_only', ownerPlayerId: playerId };
     
@@ -6831,6 +6928,8 @@ export function dispatchAbilityCommand(s: GameState, playerId: string, command: 
     if (resumesRoundEnd) roundEndDispatchInProgress.add(copy);
     try { dispatch(copy, playerId, command); }
     finally { if (resumesRoundEnd) roundEndDispatchInProgress.delete(copy); }
+    openNextBattlePaidCostRefund(copy);
+    settleRevealedBasicTerminalRemovals(copy);
     dissolveTemporaryAttacks(copy);
     if (resumesRoundEnd) cleanupOngoing(copy);
     runtime(copy).revision++;

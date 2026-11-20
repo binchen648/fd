@@ -1,3 +1,4 @@
+import { conditionalRevealedSourceAttributes } from './revealed-card-mechanics';
 import { isActiveCardSource } from '../core/card-source-state';
 import { effectiveCardDefinition } from './temporary-attacks';
 import type { GameState } from '../schema/game';
@@ -17,7 +18,7 @@ export function getEffectiveCardAttributes(state: GameState, cardInstanceId: str
     (o.expiresAtRound === undefined || state.round.roundNumber < o.expiresAtRound)).flatMap(o => o.ruleModifiers)
     .filter(m => m.definition.rule === 'card.attributes' && m.definition.operation === 'add')
     .flatMap(m => Array.isArray(m.definition.attributes) ? m.definition.attributes.filter((a): a is string => typeof a === 'string') : []);
-  return [...new Set([...base,...gained])];
+  return [...new Set([...base,...gained,...conditionalRevealedSourceAttributes(state, cardInstanceId)])];
 }
 
 /** Reverse/attribute transforms are physical-card state and expire whenever that card leaves board zones. */
