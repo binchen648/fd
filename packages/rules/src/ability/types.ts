@@ -343,6 +343,7 @@ export interface CardRuntimeState {
   boardLocationId?: string;
   reversed?: boolean; attributeOverrides?: string[];
   revealedByFaceUpPlay?: true;
+  reactionMovementBasePowerDoubled?: true;
   sourceLocationBasicBasePowerMultiplier?: { controllerId: string; attribute: '力量' | '迅捷' | '魔术' | '特殊'; multiplier: 2; round: number };
   removeAfterBattleRound?: number;
 }
@@ -370,6 +371,15 @@ export interface TrustedBattleResultSnapshot {
 
 export interface AbilityRuntime {
   structuredPlayerFlagsByPlayer?: Record<PlayerId, Record<string, number>>;
+  reactionArms?: Array<{
+    controllerId: PlayerId;
+    counterKey: string;
+    sourceCardId: string;
+    abilityId: string;
+    round: number;
+    pending: Record<PlayerId, number>;
+    moved: PlayerId[];
+  }>;
   battleTerminalRefundEventId?: string;
   pendingBattlePaidCostRefunds?: EffectContext[];
   cardPlayCountByInstance?: Record<string, number>;

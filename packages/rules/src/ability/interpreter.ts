@@ -1,3 +1,10 @@
+import { ARM_OPPONENT_ACTION_REACTION_COUNTER_EFFECT, HALVE_REACTION_COUNTER_AFTER_BATTLE_EFFECT,
+  SPEND_REACTION_COUNTER_MOVE_ONE_EFFECT, SPEND_REACTION_COUNTER_PLAY_TOP_EFFECT, SPEND_REACTION_COUNTER_PLAY_HAND_FREE_EFFECT,
+  PAY_MANA_GAIN_REACTION_COUNTER_EFFECT, DOUBLE_SOURCE_BASE_POWER_IF_MOVED_EFFECT,
+  containsReactionCounterPrivilegedNode, isAcceptedReactionCounterCapabilityAbility, isAcceptedReactionCounterPlayHandAbility,
+  armReactionCounter, isAcceptedMovedSourceDoubleAbility, isAcceptedReactionCounterArmAbility,
+  isAcceptedReactionCounterGainAbility, isAcceptedReactionCounterHalveAbility, isAcceptedReactionCounterMoveAbility,
+  isAcceptedReactionCounterPlayTopAbility, reactionCounterValue, setReactionCounterValue, settleReactionCounterEvent, notifyReactionCounterCommandSealUse } from './reaction-counter-capability';
 import { isManaGainForbiddenByActiveSourceLocationAura, isAcceptedSourceLocationBasicPowerAbility, isAcceptedSourceLocationManaGainForbidAbility,
   sourceLocationBasicAttackBasePowerMultiplier, SOURCE_LOCATION_BASE_POWER_ATTRIBUTES, type SourceLocationBasePowerAttribute } from './source-location-castle';
 import { isAcceptedBattlePaidCostRefundAbility, grantedBasicDoubleRemoveAbility, isEventBattleOpponentAttackConstraint, isGainManaEqualSelectedPaidCostEffect, isGrantedBasicDoubleRemoveEffect, isSourceRevealedCondition, physicalCardWasRevealed } from './revealed-card-mechanics';
@@ -426,6 +433,9 @@ function constraint(s: GameState, ctx: EffectContext, candidate: CardInstance, c
     }
     case 'played_this_round': return runtime(s).cardState[candidate.instanceId]?.playedRound === s.round.roundNumber;
     case 'not_card_type': return !!d && d.cardType !== c.cardType;
+    case 'effect_playable_face_up':
+      return candidate.ownerPlayerId === ctx.controllerId &&
+        !playFailure(s, ctx.controllerId, candidate.instanceId, false, true, true, true, false, true);
     case 'is_attack': return isAttack(d) && (c.face !== 'face_down' || runtime(s).cardState[candidate.instanceId]?.faceDown === true);
     case 'card_active': return runtime(s).cardState[candidate.instanceId]?.active === true;
     case 'card_face_down': return runtime(s).cardState[candidate.instanceId]?.faceDown === true;
@@ -914,6 +924,10 @@ function printedCardPower(s: GameState, instanceId: string): { value: number; li
 function baseCardPower(s: GameState, sourceId: string, modifiers = orderedCardPowerModifiers(s, card(s, sourceId)), castleMultiplier = sourceLocationBasicAttackBasePowerMultiplier(s, sourceId)): { value: number; lines: CalculationLine[] } {
   const source = card(s, sourceId);
   const result = printedCardPower(s, sourceId);
+  if (runtime(s).cardState[sourceId]?.reactionMovementBasePowerDoubled && active(s, sourceId)) {
+    result.value *= 2;
+    result.lines.push({label: 'paid_movement_base_power_multiplier', value: result.value});
+  }
   if (castleMultiplier !== 1) {
     result.value *= castleMultiplier;
     result.lines.push({label: 'source_location_basic_base_power_multiplier', value: result.value});
@@ -956,7 +970,8 @@ export function calculateCardPower(s: GameState, sourceId: string, environmental
   }
   const modifiers = orderedCardPowerModifiers(s, source);
   const castleMultiplier = sourceLocationBasicAttackBasePowerMultiplier(s, sourceId);
-  const multipliesBase = castleMultiplier !== 1 || runtime(s).cardState[sourceId]?.removeAfterBattleRound === s.round.roundNumber || modifiers.some(modifier => modifier.sourceCardId === sourceId && modifier.definition.rule === 'attack.basePower');
+  const multipliesBase = castleMultiplier !== 1 ||
+    (runtime(s).cardState[sourceId]?.reactionMovementBasePowerDoubled === true && active(s, sourceId)) || runtime(s).cardState[sourceId]?.removeAfterBattleRound === s.round.roundNumber || modifiers.some(modifier => modifier.sourceCardId === sourceId && modifier.definition.rule === 'attack.basePower');
   const result = multipliesBase ? baseCardPower(s, sourceId, modifiers, castleMultiplier)
     : printedCardPower(s, sourceId);
   for (const modifier of ((source as unknown as { powerModifiers?: Array<Record<string, unknown>> }).powerModifiers ?? [])) {
@@ -1635,6 +1650,72 @@ function canActivate(s: GameState, sourceId: string, a: AuthoringAbility, event?
   try { return canActivateWithAvailableValues(s, sourceId, a, event); }
   catch (error) { if (error instanceof RuleRejection && error.code === 'uninitialized_card_value') return false; throw error; }
 }
+function reactionCounterSpend(s: GameState, playerId: string, key: string, amount: number): void {
+  const current = reactionCounterValue(s, playerId, key);
+  if (current < amount) reject('insufficient_resource', 'Reaction counter is insufficient');
+  setReactionCounterValue(s, playerId, key, current - amount);
+}
+function reactionMoveDestination(s: GameState, controllerId: string, direction: 'forward' | 'backward'): LocationId | undefined {
+  const route: LocationId[] = ['magic_workshop', 'miyama_town', 'shinto', 'recon'];
+  const controller = player(s, controllerId); if (!controller.locationId) return undefined;
+  const index = route.indexOf(controller.locationId as LocationId); if (index < 0) return undefined;
+  const target = route[index + (direction === 'forward' ? 1 : -1)]; if (!target) return undefined;
+  if (!getEnabledLocations(s.map, s.locationConfig).some((entry) => entry.id === target)) return undefined;
+  const occupants = s.players.filter((entry) => entry.status === 'active' && entry.id !== controllerId && entry.locationId === target).map((entry) => entry.id);
+  if (!canOccupyLocation({ map: s.map, config: s.locationConfig, locationId: target, movingPlayerId: controllerId, occupyingPlayerIds: occupants, ...(s.ruleOverrides ? { ruleOverrides: s.ruleOverrides } : {}) })) return undefined;
+  const locked = lockedBattlefieldIdsForMovement(s, controllerId);
+  const closed = modeState(s).closedLocations as string[] | undefined;
+  if (locked.has(controller.locationId) || locked.has(target) || closed?.includes(target) ||
+      movementLockAt(s, controller.locationId, controllerId).blocksExit || movementLockAt(s, target, controllerId).blocksEntry ||
+      movementLockedByPersistentRule(s, controllerId) || rulerSealMovementLocked(s, controllerId)) return undefined;
+  return target;
+}
+function executeReactionCounterCapability(s: GameState, ctx: EffectContext, a: AuthoringAbility): void {
+  if (!isAcceptedReactionCounterCapabilityAbility(a)) reject('resolution_failed', 'Unsupported reaction-counter semantic shape');
+  const effect = a.effects[0]!; const controller = player(s, ctx.controllerId); const key = str(effect.counterKey);
+  if (isAcceptedReactionCounterArmAbility(a)) { armReactionCounter(s, ctx.controllerId, ctx.sourceCardId, a); return; }
+  if (isAcceptedReactionCounterHalveAbility(a)) {
+    const current = reactionCounterValue(s, ctx.controllerId, key); const lost = Math.ceil(current / 2);
+    setReactionCounterValue(s, ctx.controllerId, key, current - lost);
+    runtime(s).events.push({ type: 'reaction_counter_halved_after_battle', playerId: ctx.controllerId, sourceCardId: ctx.sourceCardId, abilityId: ctx.abilityId, before: current, after: current - lost, delta: -lost });
+    return;
+  }
+  if (isAcceptedReactionCounterGainAbility(a)) {
+    if (controller.mana < 1) reject('insufficient_mana', 'Cannot pay reaction-counter mana cost');
+    spendMana(s, ctx.controllerId, 1);
+    reveal(s, ctx.controllerId);
+    setReactionCounterValue(s, ctx.controllerId, key, reactionCounterValue(s, ctx.controllerId, key) + 2);
+    runtime(s).events.push({ type: 'reaction_counter_gained', playerId: ctx.controllerId, sourceCardId: ctx.sourceCardId, abilityId: ctx.abilityId, delta: 2 }); return;
+  }
+  if (isAcceptedReactionCounterMoveAbility(a)) {
+    const direction = effect.direction as 'forward' | 'backward'; const target = reactionMoveDestination(s, ctx.controllerId, direction);
+    if (!target) reject('illegal_movement', 'No legal one-step reaction movement exists');
+    reactionCounterSpend(s, ctx.controllerId, key, Number(effect.amount)); const from = controller.locationId; controller.locationId = target;
+    recordMovementForAbilityRuntime(s, ctx.controllerId, from, target);
+    processEvent(s, { id: nextId(s, 'reaction-move'), type: 'after_controller_enters_location', playerId: ctx.controllerId, ...(from ? { previousLocationId: from } : {}), locationId: target });
+    runtime(s).events.push({ type: 'reaction_counter_spent_for_movement', playerId: ctx.controllerId, sourceCardId: ctx.sourceCardId, abilityId: ctx.abilityId, delta: -Number(effect.amount) }); return;
+  }
+  if (isAcceptedReactionCounterPlayTopAbility(a)) {
+    const top = s.cards.find((entry) => entry.ownerPlayerId === ctx.controllerId && entry.controllerPlayerId === ctx.controllerId && entry.zone === 'deck');
+    if (!top) reject('no_legal_target', 'No deck-top card is available');
+    reactionCounterSpend(s, ctx.controllerId, key, 4);
+    playBatch(s, ctx.controllerId, [{ type: 'play_card', cardInstanceId: top.instanceId }], 'effect', false, false, ['deck']); return;
+  }
+  if (isAcceptedReactionCounterPlayHandAbility(a)) {
+    const pending = findPendingTarget(s, ctx, a, a.effects); if (pending) { runtime(s).pendingDecision = pending; return; }
+    const targetId = ctx.selections[str(effect.target)]?.[0];
+    if (!targetId || !s.cards.some((entry) => entry.instanceId === targetId && entry.ownerPlayerId === ctx.controllerId && entry.controllerPlayerId === ctx.controllerId && entry.zone === 'hand')) reject('invalid_target', 'Selected reaction free-play card is no longer in hand');
+    reactionCounterSpend(s, ctx.controllerId, key, 7);
+    playBatch(s, ctx.controllerId, [{ type: 'play_card', cardInstanceId: targetId }], 'effect', true, false, ['hand']); return;
+  }
+  if (isAcceptedMovedSourceDoubleAbility(a)) {
+    if ((runtime(s).movementDistanceThisRound[ctx.controllerId] ?? 0) < 3) reject('illegal_action', 'Movement distance requirement is not met');
+    const source = card(s, ctx.sourceCardId); const state = runtime(s).cardState[source.instanceId];
+    if (!state?.active || state.faceDown || state.reactionMovementBasePowerDoubled || !['field','attack_area'].includes(source.zone)) reject('invalid_state', 'Source must be active for base-power doubling');
+    state.reactionMovementBasePowerDoubled = true; runtime(s).events.push({ type: 'source_base_power_doubled_after_movement', playerId: ctx.controllerId, sourceCardId: ctx.sourceCardId, abilityId: ctx.abilityId }); return;
+  }
+}
+
 function canActivateWithAvailableValues(s: GameState, sourceId: string, a: AuthoringAbility, event?: AbilityEvent): boolean {
   if (containsDeckRecycleReplayGrowthPrivilegedNode(a) && !isAcceptedDeckRecycleReplayGrowthAbility(a)) return false;
   if (containsManaTransactionPrivilegedNode(a) && !isAcceptedManaTransactionAbility(a)) return false;
@@ -1651,6 +1732,26 @@ function canActivateWithAvailableValues(s: GameState, sourceId: string, a: Autho
       runtime(s).playerActionEnds?.[card(s, sourceId).controllerPlayerId] === s.round.roundNumber) return false;
   if (a.id === CHALDEAS_SWAP && !maySwapMatchReveal(s, sourceId, event)) return false;
   if (!convergenceSourceAvailable(s,sourceId,a)) return false;
+  if (containsReactionCounterPrivilegedNode(a) && !isAcceptedReactionCounterCapabilityAbility(a)) return false;
+  if (isAcceptedReactionCounterCapabilityAbility(a)) {
+    const effect = a.effects[0]!;
+    const controllerId = card(s, sourceId).controllerPlayerId;
+    const balance = reactionCounterValue(s, controllerId, str(effect.counterKey));
+    if (isAcceptedReactionCounterGainAbility(a) && player(s, controllerId).mana < 1) return false;
+    if (isAcceptedReactionCounterMoveAbility(a) &&
+        (balance < Number(effect.amount) || !reactionMoveDestination(s, controllerId, effect.direction as 'forward' | 'backward'))) return false;
+    if (isAcceptedReactionCounterPlayTopAbility(a)) {
+      const top = s.cards.find(entry => entry.ownerPlayerId === controllerId && entry.controllerPlayerId === controllerId && entry.zone === 'deck');
+      if (balance < 4 || !top) return false;
+      try {
+        playBatch(structuredClone(s), controllerId, [{type: 'play_card', cardInstanceId: top.instanceId}], 'effect', false, false, ['deck']);
+      } catch { return false; }
+    }
+    if (isAcceptedReactionCounterPlayHandAbility(a) &&
+        (balance < 7 || !hasMandatoryTargetAvailability(s, context(s, sourceId, a.id), a))) return false;
+    if (isAcceptedMovedSourceDoubleAbility(a) && ((runtime(s).movementDistanceThisRound[controllerId] ?? 0) < 3 ||
+        !active(s, sourceId) || runtime(s).cardState[sourceId]?.reactionMovementBasePowerDoubled)) return false;
+  }
   if (activationContractFailure(s,sourceId,a,event)) return false;
   if (a.id==='sc-tomoe-2.inferno-fire' && (!isInfernoStatusPlan(a) || !isBattlefield(s,player(s,card(s,sourceId).controllerPlayerId).locationId))) return false;
   if (a.id === 'square-accel.combat' && (!normalizeSquareAccelPlan(a) || !hasMandatoryTargetAvailability(s, context(s,sourceId,a.id,event),a))) return false;
@@ -1694,7 +1795,7 @@ function canActivateWithAvailableValues(s: GameState, sourceId: string, a: Autho
     Number((player(s, card(s, sourceId).controllerPlayerId) as unknown as { commandSpells?: number }).commandSpells ?? 3) <= 0) return false;
   if (isBattleLossResourceTriggerSemantic(a) &&
     Number((player(s, card(s, sourceId).controllerPlayerId) as unknown as { commandSpells?: number }).commandSpells ?? 3) <= 0) return false;
-  if (!isRulerSealUseSemantic(a) && !isCommandSpellCard(s, sourceId) && a.kind === 'phase_action' && runtime(s).usedAbilities[`${sourceId}:${a.id}`] === s.round.roundNumber) return false;
+  if (!isRulerSealUseSemantic(a) && !isCommandSpellCard(s, sourceId) && (!isAcceptedReactionCounterCapabilityAbility(a) || isAcceptedReactionCounterGainAbility(a)) && a.kind === 'phase_action' && runtime(s).usedAbilities[`${sourceId}:${a.id}`] === s.round.roundNumber) return false;
   if (abilityLimitReached(s, sourceId, a)) return false;
   if ((isPlayActionRouteCandidate(a) || isAddToAttackRouteCandidate(a) || isAnyLocationExceptWorkshopMovementSemantic(a) ||
     isRulerSealBindingSemantic(a) || isRulerSealUseSemantic(a)) &&
@@ -3033,6 +3134,8 @@ export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode
         const current = Number((target as unknown as { commandSpells?: number }).commandSpells ?? 3);
         const next = Math.max(0, current + amount);
         (target as unknown as { commandSpells: number }).commandSpells = next;
+        if (target.id === p.id && next < current && effect.directive === 'spend_command_spell' &&
+            isCommandSpellCard(s, ctx.sourceCardId)) notifyReactionCounterCommandSealUse(s, target.id);
         pushModeDirective(s, {
           controllerId: target.id,
           directive: str(effect.directive) || 'adjust_command_seals',
@@ -5108,6 +5211,8 @@ function pushResourceDirectives(s: GameState, ctx: EffectContext, results: Known
   for (const result of results) {
     if (result.effectType !== 'adjust_command_seals') continue;
     const directive = result.payload.directive ?? 'adjust_command_seals';
+    if (directive === 'spend_command_spell' && result.payload.after < result.payload.before &&
+        isCommandSpellCard(s, ctx.sourceCardId)) notifyReactionCounterCommandSealUse(s, result.payload.playerId);
     pushModeDirective(s, {
       controllerId: result.payload.playerId,
       directive,
@@ -5372,6 +5477,10 @@ function executePhysicalReplayGrowth(s: GameState, ctx: EffectContext, ability: 
 
 function executeEffects(s: GameState, ctx: EffectContext, effects: RuleNode[]): void {
   const a = abilityDefinition(s, ctx.sourceCardId, ctx.abilityId);
+  if (containsReactionCounterPrivilegedNode(a)) {
+    executeReactionCounterCapability(s, ctx, a);
+    return;
+  }
   if (isAcceptedSpendCounterIgnoreBattleLossAbility(a)) {
     const key = str(a.effects[0]?.counterKey);
     const current = structuredCounterValue(s, ctx.controllerId, key);
@@ -6046,6 +6155,7 @@ function processEventWithinDispatch(s: GameState, event: AbilityEvent): void {
   const r = runtime(s); if (r.processedEvents.includes(event.id)) return;
   if (!event.id) reject('invalid_event', 'Events require stable ids');
   r.processedEvents.push(event.id);
+  settleReactionCounterEvent(s, event);
   if (event.type === 'after_battle_ended' && r.pendingBattleTerminalEvent?.id === event.id &&
       r.pendingBattleTerminalEvent.battlePhaseResolutionId === `battle-phase:${s.round.roundNumber}`) {
     r.battleTerminalRefundEventId = event.id;
@@ -6207,7 +6317,7 @@ export function advanceAbilityPhase(s: GameState, next: PhaseName, round = s.rou
     runtime(copy).pendingSourceCardReturns = runtime(copy).pendingSourceCardReturns.filter((entry) => entry.round >= round);
     runtime(copy).pendingPreBattleDefeats = [];
     runtime(copy).attackPlayFacts = [];
-    for (const source of Object.values(runtime(copy).cardState)) delete source.sourceLocationBasicBasePowerMultiplier;
+    delete runtime(copy).reactionArms;
     delete runtime(copy).manaSpentThisRound;
     delete runtime(copy).battleTerminalRefundEventId;
     for (const physical of Object.values(runtime(copy).cardState)) delete physical.manaOverflowCloseAfterBattle;

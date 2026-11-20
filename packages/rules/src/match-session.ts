@@ -1,3 +1,4 @@
+import { validReactionArmState } from './ability/reaction-counter-capability';
 import { isAcceptedSourceLocationBasicPowerAbility, SOURCE_LOCATION_BASE_POWER_ATTRIBUTES, type SourceLocationBasePowerAttribute } from './ability/source-location-castle';
 import { isAcceptedBattlePaidCostRefundAbility } from './ability/revealed-card-mechanics';
 import { isAcceptedSelfManaOverflowPowerCloseAbility } from './ability/mana-transaction-capability';
@@ -663,6 +664,7 @@ function isRestoreCardRuntimeState(value: unknown): boolean {
     (value.reversed === undefined || typeof value.reversed === 'boolean') &&
     (value.attributeOverrides === undefined || isRestoreStringArray(value.attributeOverrides)) &&
     (value.sourceLocationBasicBasePowerMultiplier === undefined || isRestoreSourceLocationPower(value.sourceLocationBasicBasePowerMultiplier)) &&
+    (value.reactionMovementBasePowerDoubled === undefined || value.reactionMovementBasePowerDoubled === true) &&
     (value.revealedByFaceUpPlay === undefined || value.revealedByFaceUpPlay === true) &&
     (value.removeAfterBattleRound === undefined || isRestoreSafeInteger(value.removeAfterBattleRound, 1));
 }
@@ -738,6 +740,10 @@ function isRestoreRoundPlayCounters(value: unknown): boolean {
 
 function isRestoreAbilityRuntimeBoundary(value: unknown, packKind: MatchSessionRestorePackKind): boolean {
   if (!isRestoreRecord(value)) return false;
+  if (value.reactionArms !== undefined && (!Array.isArray(value.reactionArms) ||
+      !value.reactionArms.every(arm => isRestoreRecord(arm) && typeof arm.controllerId === 'string' &&
+        typeof arm.counterKey === 'string' && typeof arm.sourceCardId === 'string' && typeof arm.abilityId === 'string' &&
+        isRestoreSafeInteger(arm.round, 1) && isRestoreNonNegativeIntegerMap(arm.pending) && isRestoreStringArray(arm.moved)))) return false;
   if (value.structuredPlayerFlagsByPlayer !== undefined &&
       (!isRestoreRecord(value.structuredPlayerFlagsByPlayer) || !Object.values(value.structuredPlayerFlagsByPlayer).every(isRestoreNonNegativeIntegerMap))) return false;
   if (value.effectDefeatImmunityRoundByPlayer !== undefined && !isRestoreNonNegativeIntegerMap(value.effectDefeatImmunityRoundByPlayer)) return false;
@@ -1155,7 +1161,7 @@ function isRestoreGameState(value: unknown, packKind: MatchSessionRestorePackKin
         Object.prototype.hasOwnProperty.call(definitions, card.definitionId as string)))) return false;
 
   if (!validEffectDefeatState(value as unknown as GameState) || !validTemporaryAttackState(value as unknown as GameState)) return false;
-  if (!validRoundHandVisibilityState(value as unknown as GameState)) return false;
+  if (!validRoundHandVisibilityState(value as unknown as GameState) || !validReactionArmState(value as unknown as GameState)) return false;
   const cardRuntime = (value as unknown as GameState).abilityRuntime!;
   const physicalCards = new Map((value as unknown as GameState).cards.map(card => [card.instanceId, card]));
   const abilitiesFor = (instanceId: string) => cardRuntime.pack.cards[physicalCards.get(instanceId)?.definitionId ?? '']?.abilities ?? [];
