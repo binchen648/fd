@@ -20,7 +20,7 @@ export const printedLegacyBasicFaces = {
 
 export function printedLegacyBasicAttackFace(definitionId: string) {
   const id = definitionId.toLowerCase();
-  if (!Object.hasOwn(printedLegacyBasicFaces, id)) return undefined;
+  if (!Object.prototype.hasOwnProperty.call(printedLegacyBasicFaces, id)) return undefined;
   const face = printedLegacyBasicFaces[id as keyof typeof printedLegacyBasicFaces];
   const families = {a: ['magecraft', '魔术'], b: ['strength', '力量'], q: ['agility', '迅捷']} as const;
   const [family, attribute] = families[face.attribute];

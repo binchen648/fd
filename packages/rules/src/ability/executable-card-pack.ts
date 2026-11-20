@@ -453,7 +453,7 @@ function mapDeckEntry(cardId: string, archive: RuleArchive): string {
   const lower = cardId.toLowerCase();
   const named = namedLegacyDeckIds[lower];
   if (named) return named;
-  if (Object.hasOwn(printedLegacyBasicFaces, lower)) return lower;
+  if (printedLegacyBasicAttackFace(lower)) return lower;
   const definitions = archive.cards.filter(card => card.id === cardId);
   if (definitions.length === 1 && definitions[0]?.cardType === 'servant_deck_card') return definitions[0].id;
   throw new Error(`Unknown deck entry: ${cardId}`);
