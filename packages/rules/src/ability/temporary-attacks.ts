@@ -103,6 +103,41 @@ function isIndependentRoundPowerEffect(effect: OngoingEffect): boolean {
     rule.scope.object !== 'source_card' && rule.scope.subject !== 'source_card';
 }
 
+export function hasRoundHandVisibilityEffect(ability: AuthoringAbility): boolean {
+  return ability.lifecycle.duration === 'this_round' &&
+    someNode([...ability.effects, ...ability.creates], node =>
+      node.type === 'set_zone_visibility' && node.zone === 'hand' && node.owner === 'controller' && node.visibility === 'public');
+}
+
+export function hasOnlyRoundHandVisibilityLifecycle(ability: AuthoringAbility): boolean {
+  const { cleanup, sourceValidity } = ability.lifecycle;
+  return !ability.ruleModifiers.length && !sourceValidity &&
+    (cleanup === undefined || cleanup === '' || cleanup === 'expire_after_duration') &&
+    hasRoundHandVisibilityEffect(ability) &&
+    !someNode([...ability.effects, ...ability.creates], node => node.type === 'set_zone_visibility' && node.zone !== 'hand');
+}
+
+function isIndependentRoundHandVisibility(effect: OngoingEffect): boolean {
+  return effect.duration === 'this_round' && effect.sourceMustRemainActive === false &&
+    effect.expiresAtRound === effect.startRound + 1 && effect.cleanup === '' &&
+    effect.publicZones.length === 1 && effect.publicZones[0] === 'hand' && effect.ruleModifiers.length === 0 &&
+    effect.id === `hand-public:${effect.startRound}:${effect.controllerId}:${effect.sourceCardId}:${effect.abilityId}`;
+}
+
+export function validRoundHandVisibilityState(state: GameState): boolean {
+  const runtime = state.abilityRuntime;
+  return (runtime?.ongoingEffects ?? []).every(effect => {
+    if (!effect.publicZones.includes('hand')) return true;
+    if (!isIndependentRoundHandVisibility(effect) || effect.startRound !== state.round.roundNumber) return false;
+    const source = state.cards.find(card => card.instanceId === effect.sourceCardId);
+    const dissolved = source ? undefined : dissolvedTemporarySource(state, effect.sourceCardId);
+    const definitionId = source?.definitionId ?? dissolved?.details?.definitionId;
+    if (!definitionId || (!source && dissolved?.controllerId !== effect.controllerId)) return false;
+    const producer = runtime?.pack.cards[definitionId]?.abilities.find(ability => ability.id === effect.abilityId);
+    return !!producer && hasRoundHandVisibilityEffect(producer);
+  });
+}
+
 /** Dissolution is deletion, never an ordinary discard/removal transition. */
 export function dissolveTemporaryAttacks(state: GameState, options: {preserveSourceId?:string; expireAtRoundEnd?:boolean} = {}): void {
   const runtime = state.abilityRuntime;
@@ -125,7 +160,7 @@ export function dissolveTemporaryAttacks(state: GameState, options: {preserveSou
   }
   state.cards = state.cards.filter(card => !removed.has(card.instanceId));
   runtime.ongoingEffects = runtime.ongoingEffects.filter(effect =>
-    !removed.has(effect.sourceCardId) || isIndependentRoundPowerEffect(effect));
+    !removed.has(effect.sourceCardId) || isIndependentRoundPowerEffect(effect) || isIndependentRoundHandVisibility(effect));
   for (const window of runtime.responseWindows) window.choices = window.choices.filter(choice => !removed.has(choice.cardInstanceId));
   runtime.responseWindows = runtime.responseWindows.filter(window => window.choices.length > 0);
   for (const id of removed) {
@@ -144,7 +179,7 @@ export function validTemporaryAttackState(state: GameState): boolean {
     fact.round === state.round.roundNumber && typeof fact.faceDown === 'boolean'))) return false;
 
   for (const effect of runtime.ongoingEffects) {
-    if (!/^temporary-attack-[1-9][0-9]*$/.test(effect.sourceCardId) ||
+    if (isIndependentRoundHandVisibility(effect) || !/^temporary-attack-[1-9][0-9]*$/.test(effect.sourceCardId) ||
         state.cards.some(card => card.instanceId === effect.sourceCardId)) continue;
     const fact = dissolvedTemporarySource(state, effect.sourceCardId);
     const definitionId = fact?.details?.definitionId;

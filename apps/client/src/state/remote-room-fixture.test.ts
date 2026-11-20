@@ -193,3 +193,28 @@ it('uses the local session temporary face and excludes a closed continuation anc
  expect(closed.cards.some(card=>card.instanceId===id)).toBe(false);
  expect(closed.self.skills).not.toContain(id);
 });
+
+
+it('uses authoritative live hand publicity in local and remote adapters, then removes expired opponent cards (consumer fixture)',async()=>{
+ const {createMatchSession}=await import('@fd/rules/match-session');
+ const {projectSevenAuthoringSessionFixture}=await import('./seven-authoring-smoke-fixture');
+ const session=createMatchSession({seed:20260907}),s=session.state,r=s.abilityRuntime!;
+ s.round.activePhase='advance';r.responseWindows=[];r.hostRequests=[];delete r.pendingDecision;
+ const hand=s.cards.find(c=>c.ownerPlayerId==='p1'&&c.zone==='hand')!,source=s.cards.find(c=>c.ownerPlayerId==='p1'&&c.zone==='skill')!;
+ // Controlled public-zone consumer state, not a registered production ability/admission.
+ r.ongoingEffects.push({id:`hand-public:${s.round.roundNumber}:p1:${source.instanceId}:consumer-fixture`,sourceCardId:source.instanceId,abilityId:'consumer-fixture',controllerId:'p1',starts:'immediate',duration:'this_round',startRound:s.round.roundNumber,expiresAtRound:s.round.roundNumber+1,cleanup:'',ruleModifiers:[],publicZones:['hand'],sourceMustRemainActive:false});
+ expect(session.getPlayerView('p2').cards.find(c=>c.instanceId===hand.instanceId)).toMatchObject({definitionId:hand.definitionId,publiclyVisible:true});
+ const local=projectSevenAuthoringSessionFixture(session,'p2');
+ expect(local.cards.find(c=>c.instanceId===hand.instanceId)).toMatchObject({visibility:'公开'});
+ expect(local.players.find(p=>p.id==='p1')?.publicRevealedCardIds).toContain(hand.instanceId);
+ const projection=buildProjection();projection.viewer.playerId='p2';projection.match!.view=session.getPlayerView('p2');
+ const remote=projectRemoteRoomFixture(projection)!;
+ expect(remote.cards.some(c=>c.instanceId===hand.instanceId)).toBe(true);
+ expect(remote.players.find(p=>p.id==='p1')?.publicRevealedCardIds).toContain(hand.instanceId);
+ projection.viewer.playerId='p1';projection.match!.view=session.getPlayerView('p1');
+ expect(projectRemoteRoomFixture(projection)!.cards.find(c=>c.instanceId===hand.instanceId)!.visibility).toBe('公开');
+ s.round.activePhase='round_end';
+ expect(projectSevenAuthoringSessionFixture(session,'p2').cards.some(c=>c.instanceId===hand.instanceId)).toBe(false);
+ projection.viewer.playerId='p2';projection.match!.view=session.getPlayerView('p2');
+ expect(projectRemoteRoomFixture(projection)!.cards.some(c=>c.instanceId===hand.instanceId)).toBe(false);
+});

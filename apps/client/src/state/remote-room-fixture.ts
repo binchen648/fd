@@ -35,7 +35,8 @@ function cardTypeLabel(zone: string): string {
 function inspectableFromProjection(card: NonNullable<MatchRoomProjection['match']>['view']['cards'][number], viewerId?: string): InspectableCard {
   const visible = !!card.definitionId && (card.ownerPlayerId === viewerId || !card.faceDown);
   const temporary = visible ? card.temporaryAttack : undefined;
-  const privateCard = card.ownerPlayerId === viewerId && !(temporary && card.publiclyVisible);
+  const publicFace = visible && card.publiclyVisible && (temporary || card.zone === 'hand');
+  const privateCard = card.ownerPlayerId === viewerId && !publicFace;
   const basic = visible && !temporary ? resolveBasicAttackFace(card.definitionId!) : undefined;
   return {
     instanceId: card.instanceId,
@@ -93,7 +94,11 @@ export function projectRemoteRoomFixture(projection: MatchRoomProjection): Playt
         publicMasterCardId: undefined,
         publicMasterSkillIds: [],
         publicAscensionSkillIds: [],
-        publicRevealedCardIds: match.view.cards.filter((card) => (card.controllerPlayerId ?? card.ownerPlayerId) === player.id && (card.zone === 'field' || card.zone === 'attack_area')).map((card) => card.instanceId),
+        publicRevealedCardIds: match.view.cards.filter(card =>
+          card.zone === 'hand'
+            ? card.ownerPlayerId === player.id && !!card.definitionId && card.publiclyVisible === true
+            : (card.controllerPlayerId ?? card.ownerPlayerId) === player.id && ['field', 'attack_area'].includes(card.zone),
+        ).map(card => card.instanceId),
       };
     }),
     locations: [

@@ -1,5 +1,5 @@
 import { dueRoundPlayBonuses } from './ability/round-play-bonus';
-import { dissolveTemporaryAttacks, validTemporaryAttackState } from './ability/temporary-attacks';
+import { dissolveTemporaryAttacks, validTemporaryAttackState, validRoundHandVisibilityState } from './ability/temporary-attacks';
 import { validEffectDefeatState } from './ability/effect-defeat';
 import { CHALDEAS_REVEAL, CHALDEAS_SWAP, chaldeasSource, currentMatchDeckBottom, matchReveal, ordinarySituationDeck, type MatchReveal } from './ability/chaldeas-reveal';
 import { movementLocks } from './ability/movement-locks';
@@ -1112,6 +1112,7 @@ function isRestoreGameState(value: unknown, packKind: MatchSessionRestorePackKin
         Object.prototype.hasOwnProperty.call(definitions, card.definitionId as string)))) return false;
 
   if (!validEffectDefeatState(value as unknown as GameState) || !validTemporaryAttackState(value as unknown as GameState)) return false;
+  if (!validRoundHandVisibilityState(value as unknown as GameState)) return false;
   const eventCatalog = isRestoreRecord(pack.eventCatalog) ? pack.eventCatalog : {};
   const eventIds = new Set([...eventCardById.keys(), ...Object.keys(eventCatalog)]);
   const eventArrays = ['eventDeck','eventOutsideGame'] as const;

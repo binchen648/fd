@@ -1,4 +1,4 @@
-import { effectiveCardDefinition, dissolveTemporaryAttacks, temporaryCopySource, isClosedTemporarySource, isTemporaryContinuationAnchor, dissolvedTemporarySource, hasTemporaryCopyTarget } from './temporary-attacks';
+import { effectiveCardDefinition, dissolveTemporaryAttacks, temporaryCopySource, isClosedTemporarySource, isTemporaryContinuationAnchor, dissolvedTemporarySource, hasTemporaryCopyTarget, hasOnlyRoundHandVisibilityLifecycle } from './temporary-attacks';
 import { isCloseActiveControlledCardRequirement, isRoundPlayBonusEffect, optionalRoundPlays } from './round-play-bonus';
 import { hasEffectDefeat, immuneToEffectDefeat } from './effect-defeat';
 import { CHALDEAS_SWAP, maySwapMatchReveal } from './chaldeas-reveal';
@@ -111,6 +111,8 @@ import type {
   RevealedHandCard,
   ActionTurnState, ActionTurnProgress,
 } from './types';
+
+const roundEndDispatchInProgress = new WeakSet<GameState>();
 
 class RuleRejection extends Error {
   constructor(readonly code: string, message: string) { super(message); }
@@ -818,6 +820,8 @@ export function liveOngoing(s: GameState): OngoingEffect[] {
 
   return runtime(s).ongoingEffects.filter(o =>
     sourceBoundOngoingIsLive(s, o) &&
+    (!o.publicZones.includes('hand') || s.round.activePhase !== 'round_end' || roundEndDispatchInProgress.has(s) ||
+      !!runtime(s).pendingDecision || runtime(s).responseWindows.length > 0 || runtime(s).hostRequests.length > 0) &&
     (o.expiresAtRound === undefined || s.round.roundNumber < o.expiresAtRound));
 }
 /** Resolve a modifier scope to the player ids it applies to. Single source of truth for "对谁". */
@@ -2325,6 +2329,7 @@ function installOngoing(s: GameState, ctx: EffectContext, a: AuthoringAbility): 
   const duration = str(a.lifecycle.duration) || str(node(applicableModifiers[0]?.lifecycle).duration);
   if (!duration) return;
   const r = runtime(s);
+  if (hasOnlyRoundHandVisibilityLifecycle(a)) return;
   const sourceValidity = node(a.lifecycle.sourceValidity);
   const usesResolvedSourceValidity = a.lifecycle.sourceValidity !== undefined;
   if (usesResolvedSourceValidity) {
@@ -2771,6 +2776,22 @@ export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode
       break;
     }
     case 'set_zone_visibility': {
+      if (effect.zone === 'hand') {
+        if (effect.owner !== 'controller' || effect.visibility !== 'public' || a.lifecycle.duration !== 'this_round') {
+          reject('unsupported', 'Public hand visibility requires the controller and this_round lifecycle');
+        }
+        if (informationBlockedForAll(s, ctx, effect, p.id)) { recordInformationInterception(s, ctx, effect); break; }
+        const round = s.round.roundNumber;
+        const id = `hand-public:${round}:${p.id}:${ctx.sourceCardId}:${ctx.abilityId}`;
+        if (!r.ongoingEffects.some(effect => effect.id === id)) {
+          r.ongoingEffects.push({
+            id, sourceCardId: ctx.sourceCardId, abilityId: ctx.abilityId, controllerId: p.id,
+            starts: 'immediate', duration: 'this_round', startRound: round, expiresAtRound: round + 1,
+            cleanup: '', sourceMustRemainActive: false, ruleModifiers: [], publicZones: ['hand'],
+          });
+        }
+        break;
+      }
       const ongoing = r.ongoingEffects.find(o => o.sourceCardId === ctx.sourceCardId && o.abilityId === ctx.abilityId);
       if (!ongoing || effect.visibility !== 'public') reject('unsupported', 'Visibility requires an ongoing public effect');
       if (informationBlockedForAll(s, ctx, effect, p.id)) { recordInformationInterception(s, ctx, effect); break; }
@@ -5381,8 +5402,14 @@ export function executeAbility(s: GameState, ctx: EffectContext): void {
     return;
   }
   const transactional = structuredClone(s);
-  executeAbilityMutable(transactional, ctx);
-  Object.assign(s, transactional);
+  const duringRoundEndDispatch = roundEndDispatchInProgress.has(s);
+  if (duringRoundEndDispatch) roundEndDispatchInProgress.add(transactional);
+  try {
+    executeAbilityMutable(transactional, ctx);
+    Object.assign(s, transactional);
+  } finally {
+    if (duringRoundEndDispatch) roundEndDispatchInProgress.delete(transactional);
+  }
 }
 
 function executeAbilityMutable(s: GameState, ctx: EffectContext): void {
@@ -5615,6 +5642,16 @@ function rememberTrustedBattleResultSnapshot(r: AbilityRuntime, event: AbilityEv
 }
 
 function processEvent(s: GameState, event: AbilityEvent): void {
+  if (event.type !== 'round_end' || roundEndDispatchInProgress.has(s)) {
+    processEventWithinDispatch(s, event);
+    return;
+  }
+  roundEndDispatchInProgress.add(s);
+  try { processEventWithinDispatch(s, event); }
+  finally { roundEndDispatchInProgress.delete(s); }
+}
+
+function processEventWithinDispatch(s: GameState, event: AbilityEvent): void {
   const r = runtime(s); if (r.processedEvents.includes(event.id)) return;
   if (!event.id) reject('invalid_event', 'Events require stable ids');
   r.processedEvents.push(event.id);
@@ -5645,12 +5682,12 @@ function processEvent(s: GameState, event: AbilityEvent): void {
     if (interaction.kind === 'response_window') {
       const groupId = str(a.limit.groupId);
       const key = `${event.id}:${t.controllerId}:${groupId || a.id}`;
-      let w = r.responseWindows.find(w => w.id === key);
+      let w = runtime(s).responseWindows.find(w => w.id === key);
       if (!w) {
         w = { id: key, kind: groupId ? 'choose_unique_trigger' : 'response', controllerId: t.controllerId,
           opens: interaction.window || str(a.responseWindow.opens), choices: [], event, order: 'turn_order', passBehavior: 'decline_this_window',
           ...(groupId ? { group: { groupId, policy: 'only_one_effect_may_activate_per_window' as const } } : {}) };
-        r.responseWindows.push(w);
+        runtime(s).responseWindows.push(w);
       }
       w.choices.push(t);
     } else executeAbility(s, context(s, t.cardInstanceId, t.abilityId, event));
@@ -5737,10 +5774,19 @@ export function advanceAbilityPhase(s: GameState, next: PhaseName, round = s.rou
   }
   copy.round.activePhase = next; copy.round.roundNumber = round;
   if (round > s.round.roundNumber) delete runtime(copy).effectDefeats;
-  cleanupOngoing(copy); cleanupStatuses(copy);
-  const type = next === 'battle' ? 'controller_combat_action_window' : next === 'action' ? 'controller_action_window' : next === 'round_end' ? 'round_end' : 'phase_changed';
-
-  processEvent(copy, { id: nextId(copy, 'phase'), type }); dissolveTemporaryAttacks(copy); runtime(copy).revision++; Object.assign(s, copy);
+  if (next === 'round_end') roundEndDispatchInProgress.add(copy);
+  try {
+    cleanupOngoing(copy);
+    cleanupStatuses(copy);
+    const type = next === 'battle' ? 'controller_combat_action_window' : next === 'action' ? 'controller_action_window' : next === 'round_end' ? 'round_end' : 'phase_changed';
+    processEvent(copy, { id: nextId(copy, 'phase'), type });
+  } finally {
+    if (next === 'round_end') roundEndDispatchInProgress.delete(copy);
+  }
+  dissolveTemporaryAttacks(copy);
+  if (next === 'round_end') cleanupOngoing(copy);
+  runtime(copy).revision++;
+  Object.assign(s, copy);
 }
 
 export function projectAbilityState(s: GameState, viewerId: string): AbilityPlayerView {
@@ -5808,14 +5854,17 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
   for (const c of s.cards) {
     if (c.zone === 'deck' || isClosedTemporarySource(s, c.instanceId)) continue;
     const privateZone = ['hand', 'skill', 'looked_cards'].includes(c.zone);
-    const isPublic = currentRevealIds.has(c.instanceId) || !privateZone &&
+    const handRevealed = c.zone === 'hand' && ongoing.some(effect =>
+      effect.controllerId === c.ownerPlayerId && effect.publicZones.includes('hand'));
+    const isPublic = handRevealed || currentRevealIds.has(c.instanceId) || !privateZone &&
       (c.visibility.scope === 'public' || ongoing.some(o => o.controllerId === c.ownerPlayerId && o.publicZones.includes(c.zone)));
     const own = c.ownerPlayerId === viewerId;
     const privatelyInspected = privatelyInspectedCardIds.has(c.instanceId) && c.zone === 'hand';
     if (!own && !privatelyInspected && !isPublic && !['field', 'attack_area'].includes(c.zone)) continue;
-    const hidden = !own && !privatelyInspected && (!isPublic || runtime(s).cardState[c.instanceId]?.faceDown);
-    // Opaque battlefield slot ids do not reveal definition ids embedded in legacy instance ids.
     const physicalState = runtime(s).cardState[c.instanceId];
+    const faceDown = !handRevealed && physicalState?.faceDown;
+    const hidden = !own && !privatelyInspected && (!isPublic || faceDown);
+    // Opaque battlefield slot ids do not reveal definition ids embedded in legacy instance ids.
     let currentManaCost: number | null = null;
     if (!hidden) { try { currentManaCost = cardManaCost(s, c.instanceId); } catch { /* Unavailable cost is explicit, never free. */ } }
     const temporary = physicalState?.temporaryAttack;
@@ -5838,7 +5887,7 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
         ...(temporaryText ? { printedText: temporaryText } : {}),
       } } : {}),
       ...(!hidden && ['field','attack_area'].includes(c.zone) && physicalState?.boardLocationId ? {boardLocationId:physicalState.boardLocationId} : {}),
-      ...(physicalState?.faceDown ? { faceDown: true } : {}),
+      ...(faceDown ? { faceDown: true } : {}),
       ...(!hidden && physicalState?.reversed ? { reversed: true } : {}),
       ...(!hidden && (physicalState?.attributeOverrides !== undefined || ongoing.some(o => o.sourceCardId === c.instanceId && o.ruleModifiers.some(m => m.definition.rule === 'card.attributes'))) ? { attributeOverrides: getEffectiveCardAttributes(s,c.instanceId) } : {}) });
   }
@@ -6357,8 +6406,15 @@ export function playAbilityCardBatch(s: GameState, playerId: string, choices: Om
 export function dispatchAbilityCommand(s: GameState, playerId: string, command: AbilityCommand): DispatchResult {
   const before = runtime(s).events.length; const beforeCalculations = runtime(s).calculations.length; const copy = structuredClone(s);
   copyOpponentCloseToOneServerAuthority(s, copy);
+  const resumesRoundEnd = copy.round.activePhase === 'round_end';
   try {
-    dispatch(copy, playerId, command); dissolveTemporaryAttacks(copy); runtime(copy).revision++; Object.assign(s, copy);
+    if (resumesRoundEnd) roundEndDispatchInProgress.add(copy);
+    try { dispatch(copy, playerId, command); }
+    finally { if (resumesRoundEnd) roundEndDispatchInProgress.delete(copy); }
+    dissolveTemporaryAttacks(copy);
+    if (resumesRoundEnd) cleanupOngoing(copy);
+    runtime(copy).revision++;
+    Object.assign(s, copy);
     copyOpponentCloseToOneServerAuthority(copy, s);
     return { ok: true, view: projectAbilityState(s, playerId),
       events: runtime(s).events.slice(before).filter(e => !e.visibility || e.visibility === playerId).map(({ visibility: _, ...e }) => e),

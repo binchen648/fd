@@ -505,15 +505,18 @@ export function projectSevenAuthoringSessionFixture(session: MatchSession, viewe
 
   for (const cardState of visiblePhysicalCards) {
     const rawCard = rawCards.get(cardState.definitionId);
-    const face = projectedCards.get(cardState.instanceId)?.temporaryAttack;
+    const projectedCard = projectedCards.get(cardState.instanceId);
+    const face = projectedCard?.temporaryAttack;
     if (!rawCard && !face) continue;
     const pairing = pairings.find((candidate) => candidate.playerId === cardState.ownerPlayerId);
     const ownerLabel = cardState.ownerPlayerId === viewerId
       ? `你 · ${pairing?.servant.name ?? pairing?.master.name ?? cardState.ownerPlayerId}`
       : `玩家 ${pairing?.seat ?? '?'} · ${pairing?.servant.name ?? pairing?.master.name ?? cardState.ownerPlayerId}`;
-    const visible = cardState.visibility.scope === 'public' || cardState.ownerPlayerId === viewerId;
-    if (!visible) continue;
-    const visibility = cardState.visibility.scope === 'public' ? '公开' : '仅本人';
+    const publicNow = cardState.zone === 'hand'
+      ? !!projectedCard?.definitionId && projectedCard.publiclyVisible === true
+      : cardState.visibility.scope === 'public';
+    if (!publicNow && cardState.ownerPlayerId !== viewerId) continue;
+    const visibility = publicNow ? '公开' : '仅本人';
     if (face) {
       cards.push({
         instanceId: cardState.instanceId,
@@ -527,7 +530,7 @@ export function projectSevenAuthoringSessionFixture(session: MatchSession, viewe
     } else if (rawCard) {
       cards.push(inspectableFromRaw(rawCard, cardState.instanceId, ownerLabel, visibility));
     }
-    if (cardState.visibility.scope === 'public') publicCardIds.push(cardState.instanceId);
+    if (publicNow) publicCardIds.push(cardState.instanceId);
   }
 
   const battleEvents = state.eventPlacements.map((placement, index) => {
@@ -581,7 +584,14 @@ export function projectSevenAuthoringSessionFixture(session: MatchSession, viewe
     const publicAscensionSkillIds = (pairing.master.excludedCards ?? [])
       .map((card) => `public-${player.id}-${card.id}`);
     const publicRevealedCardIds = visiblePhysicalCards
-      .filter((card) => (['field', 'attack_area'].includes(card.zone) ? card.controllerPlayerId : card.ownerPlayerId) === player.id && card.visibility.scope === 'public')
+      .filter(card => {
+        if (card.zone === 'hand') {
+          const projectedCard = projectedCards.get(card.instanceId);
+          return card.ownerPlayerId === player.id && !!projectedCard?.definitionId && projectedCard.publiclyVisible === true;
+        }
+        return (['field', 'attack_area'].includes(card.zone) ? card.controllerPlayerId : card.ownerPlayerId) === player.id &&
+          card.visibility.scope === 'public';
+      })
       .map((card) => card.instanceId);
     return {
       id: player.id,

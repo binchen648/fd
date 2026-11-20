@@ -686,7 +686,14 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
           issue(path, 'Source attributes require same-ability actual own-hand discard binding', abilityId);
         }
       }
-      if (n.type === 'set_zone_visibility' && (n.visibility !== 'public' || n.zone !== 'discard')) issue(`${path}.visibility`, 'Only continuous public discard visibility is supported', abilityId);
+      if (n.type === 'set_zone_visibility') {
+        const ability = nodes(raw.abilities).find(candidate => candidate.id === abilityId);
+        const publicHand = n.zone === 'hand' && n.owner === 'controller' && n.visibility === 'public' &&
+          node(ability?.lifecycle).duration === 'this_round';
+        if (!publicHand && (n.visibility !== 'public' || n.zone !== 'discard')) {
+          issue(`${path}.visibility`, 'Visibility requires public discard or controller hand with this_round lifecycle', abilityId);
+        }
+      }
       if (n.type === 'shuffle_zone_into_deck' && (node(n.from).zone !== 'discard' || node(n.to).zone !== 'deck')) issue(`${path}.from`, 'Only discard-to-deck shuffle is supported', abilityId);
       for (const [key, child] of Object.entries(n)) scan(child, `${path}.${key}`, abilityId);
     };
