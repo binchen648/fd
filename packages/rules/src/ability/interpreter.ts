@@ -1,4 +1,4 @@
-import { cardsCanPlayTogether, isCrowdedBattleCondition, terminalBattleOpponentCount } from './play-alone-defeat-residual';
+import { cardsCanPlayTogether, isActiveDefeatIgnoreAbility, isCrowdedTerminalCloseAbility, terminalBattleOpponentCount } from './play-alone-defeat-residual';
 import { addManaTransactionRoundPower, acceptedManaTransactionAbilityAtSource, containsManaTransactionPrivilegedNode, isAcceptedManaTransactionAbility, isAcceptedGrantSameLocationOpponentsManaAbility, isAcceptedLoseAllManaRoundPowerAbility, isAcceptedSelfManaOverflowPowerCloseAbility, GRANT_SAME_LOCATION_OPPONENTS_MANA_EFFECT, LOSE_ALL_MANA_ROUND_POWER_EFFECT } from './mana-transaction-capability';
 import { containsDeckRecycleReplayGrowthPrivilegedNode, isAcceptedDeckRecycleReplayGrowthAbility, isAcceptedAutomaticRecycleKeepGainCounterAbility, isAcceptedSpendCounterIgnoreBattleLossAbility, isAcceptedDiscardBasicReplayCounterAbility, isAcceptedPhysicalCardReplayGrowthAbility } from './deck-recycle-replay-growth-capability';
 import { effectiveCardDefinition, dissolveTemporaryAttacks, temporaryCopySource, isClosedTemporarySource, isTemporaryContinuationAnchor, dissolvedTemporarySource, hasTemporaryCopyTarget, hasOnlyRoundHandVisibilityLifecycle } from './temporary-attacks';
@@ -470,6 +470,10 @@ export function* matchingActiveRuleModifiers(s: GameState, playerId: string, rul
     if (runtime(s).cardState[card.instanceId]?.faceDown === true) continue;
     const cardDefinition = runtime(s).pack.cards[card.definitionId];
     for (const ability of cardDefinition?.abilities ?? []) {
+      if (rule === 'immune_to_defeat' && operation === 'add' && card.controllerPlayerId === playerId &&
+          active(s, card.instanceId) && isActiveDefeatIgnoreAbility({...ability}, true)) {
+        yield {...ability.ruleModifiers[0], rule, operation};
+      }
       if (options.requireActivation && (!['passive', 'residual'].includes(ability.kind) || ability.activation.trigger !== 'while_active' ||
         ability.execution.mode !== 'automatic' || !active(s, card.instanceId) ||
         !ability.conditions.every(entry => condition(s, { controllerId: card.controllerPlayerId, sourceCardId: card.instanceId, abilityId: ability.id, selections: {}, variables: {} }, entry)))) continue;
@@ -2059,7 +2063,9 @@ export function collectTriggeredAbilities(s: GameState, event: AbilityEvent): Tr
             anchor === event.locationId) found.push({cardInstanceId:c.instanceId,abilityId:a.id,controllerId:c.controllerPlayerId});
         continue;
       }
-      const matches = a.activation.trigger === event.type || (!a.activation.trigger && a.kind === 'phase_action' && a.activation.opens === event.type);
+      const matches = isCrowdedTerminalCloseAbility({...a}, true)
+        ? event.type === 'after_battle_ended'
+        : a.activation.trigger === event.type || (!a.activation.trigger && a.kind === 'phase_action' && a.activation.opens === event.type);
       if (event.type === 'while_active') {
         const transformed = runtime(s).transformedReturnSilenceSourceCardIds?.includes(c.instanceId) === true;
         const isSoulDragState = a.effects.some((effect) => effect.type === 'soul_drag_power_bonus');
@@ -3099,7 +3105,7 @@ export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode
       if (effect.type === 'close_source_card' && isCardCloseForbidden(s, ctx.sourceCardId)) {
         reject('resolution_failed', 'Close source card is forbidden by a live rule modifier.');
       }
-      if (effect.type === 'close_source_card' && a.conditions.some(isCrowdedBattleCondition)) {
+      if (effect.type === 'close_source_card' && isCrowdedTerminalCloseAbility({...a}, true)) {
         closeOwnAttack(s, ctx.controllerId, ctx.sourceCardId);
         break;
       }

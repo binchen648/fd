@@ -1,5 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { compileLoadedPlaytestPack, loadPlaytestContentPack } from '@fd/content';
+import { compileExecutableCardPack } from '../../src/ability/executable-card-pack';
 import * as rules from '../../src/index';
 import { applyDefeatStatus } from '../../src/phases/battle-phase';
 import { immuneToEffectDefeat } from '../../src/ability/effect-defeat';
@@ -61,6 +63,23 @@ function settle(s: ReturnType<typeof session>) {
 }
 
 describe('Gorgon B14-RGP-02 frozen residual contract', () => {
+  it('strictly compiles the frozen skill and preserves its exact semantics', () => {
+    const library = compileLoadedPlaytestPack(loadPlaytestContentPack('data/packs/fd-playtest-v1/pack.json', {
+      workspaceRoot: process.cwd(),
+    })).library;
+    const raw = fixture();
+    const skill = raw.cards[0];
+    // The strict role gate expects three skills. Only the frozen S2 is under test.
+    raw.cards.push(...[1, 3].map(number => ({...structuredClone(skill), id: `fixture.gorgon.skill-${number}`, abilities: []})));
+    raw.deck = [{cardId: 'card.carda1', count: 12}];
+    library.rules.archives.push(raw);
+    const compiled = compileExecutableCardPack(library).cards[GORGON]!;
+    for (const [index, ability] of compiled.abilities.entries()) {
+      expect(ability.activation).toEqual(skill.abilities[index].activation);
+      expect(ability.ruleModifiers).toEqual(skill.abilities[index].ruleModifiers);
+    }
+  });
+
   it('accepts exact fields and rejects widening the selector', () => {
     expect(rules.loadAuthoringJson(fixture()).report).toEqual([]);
     for (const alter of [

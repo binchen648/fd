@@ -45,12 +45,12 @@ export function soloPlayDefinition(a: RuleNode, compiled = false): string | unde
 export function isDefeatIgnoreRule(value: unknown): boolean {
   return record(value).rule === 'defeat';
 }
-export function isActiveDefeatIgnoreAbility(a: RuleNode): boolean {
+export function isActiveDefeatIgnoreAbility(a: RuleNode, compiled = false): boolean {
   const modifiers = list(a.ruleModifiers);
   const m = modifiers[0];
   const conditions = list(a.conditions);
   return !!m && isDefeatIgnoreRule(m) && m.operation === 'ignore' && a.kind === 'residual' &&
-    automaticEnvelope(a) && matches(a.activation, {}) && matches(a.lifecycle, activeLifecycle) &&
+    automaticEnvelope(a, compiled) && matches(a.activation, {}) && matches(a.lifecycle, activeLifecycle) &&
     list(a.effects).length === 0 && conditions.length === 1 && matches(conditions[0], {type: 'source_active'}) &&
     modifiers.length === 1 && matches(m.scope, {subject: 'controller'}) && matches(m.lifecycle, activeLifecycle) &&
     Object.keys(m).every(key => ['id', 'printedClause', 'operation', 'rule', 'scope', 'lifecycle'].includes(key));
@@ -59,10 +59,10 @@ export function isActiveDefeatIgnoreAbility(a: RuleNode): boolean {
 export function isCrowdedBattleCondition(value: unknown): boolean {
   return terminalConditions.includes(String(record(value).type));
 }
-export function isCrowdedTerminalCloseAbility(a: RuleNode): boolean {
+export function isCrowdedTerminalCloseAbility(a: RuleNode, compiled = false): boolean {
   const effects = list(a.effects);
   const conditions = list(a.conditions);
-  return a.kind === 'forced_trigger' && automaticEnvelope(a) &&
+  return a.kind === 'forced_trigger' && automaticEnvelope(a, compiled) &&
     matches(a.activation, {trigger: 'after_battle_result_determined'}) && matches(a.lifecycle, activeLifecycle) &&
     effects.length === 1 && matches(effects[0], {type: 'close_source_card'}) && list(a.ruleModifiers).length === 0 &&
     conditions.length === 3 && matches(conditions[0], {type: 'source_active'}) &&

@@ -1085,10 +1085,6 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
         visibility.revealsTrueName = true; visibility.revealTiming = 'on_use_declared'; visibility.revealScope = 'servant_package';
       }
       return { ...candidateAbility, visibility,
-        ...(defeatIgnore ? {
-          activation: { trigger: 'while_active' },
-          ruleModifiers: candidateAbility.ruleModifiers.map(m => ({ ...m, rule: 'immune_to_defeat', operation: 'add' })),
-        } : terminalClose ? { activation: { trigger: 'after_battle_ended' } } : {}),
         execution: { mode: failure ? 'unsupported' : mode as ExecutionMode, allowedOperations: allowed } };
     });
     if (abilities.some(isOuterGodLifeAbilityCandidate) && face.semanticCategory !== OUTER_GOD_LIFE_CATEGORY) {
