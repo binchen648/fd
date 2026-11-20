@@ -101,7 +101,9 @@ describe('ExecutableCardPack compiler', () => {
     expect(executable.schemaVersion).toBe('fd-executable-card-pack-v1');
     expect(executable).not.toHaveProperty('archives');
     expect(executable.definitionHash).toMatch(/^[a-f0-9]{64}$/);
-    expect(Object.keys(executable.cards)).toHaveLength(80);
+    const cardIds = Object.keys(executable.cards);
+    expect(cardIds.filter(id => /^card\.card[abq][1-5]$/.test(id))).toHaveLength(15);
+    expect(cardIds.filter(id => !/^card\.card[abq][1-5]$/.test(id))).toHaveLength(80);
     expect(Object.values(executable.decks)).toHaveLength(8);
     expect(Object.values(executable.decks).every((deck) => deck.length === 12)).toBe(true);
     expect(executable.cards['servant.artoriac.skill.sc-artoriac-1']).toMatchObject({

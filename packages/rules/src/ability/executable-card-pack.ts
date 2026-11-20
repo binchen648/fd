@@ -1,3 +1,4 @@
+import { printedLegacyBasicAttackFace, printedLegacyBasicFaces } from './printed-legacy-basic-attacks';
 import { isActualLossPowerCandidate, lowerActualLossPower } from './actual-loss-power';
 import type {
   BasicAttackDictionary,
@@ -408,7 +409,17 @@ function basicAttackDefinitions(dictionary: BasicAttackDictionary): AuthoringCar
   })));
   const special = specialBasicDefinitions(dictionary);
   const generatedLuck = { ...structuredClone(special.find((card) => card.id === 'basic.luck')!), id: 'card.luck' };
-  return [...ordinary, ...special, generatedLuck];
+  const printedLegacy = Object.keys(printedLegacyBasicFaces).map((id): AuthoringCard => {
+    const face = printedLegacyBasicAttackFace(id)!;
+    const label = face.attribute;
+    return {
+      id, name: face.name, cardType: 'basic_attack',
+      cardFace: { typeLabel: label, attributes: [label], cost: face.cost, basePower: face.basePower },
+      playTiming: { phase: 'action', window: 'controller_play_card_window' },
+      playRequirements: [], abilities: [], mode: 'automatic',
+    };
+  });
+  return [...ordinary, ...printedLegacy, ...special, generatedLuck];
 }
 
 function defaultCommandSpellCard(masterId: string): AuthoringCard {
@@ -442,14 +453,10 @@ function mapDeckEntry(cardId: string, archive: RuleArchive): string {
   const lower = cardId.toLowerCase();
   const named = namedLegacyDeckIds[lower];
   if (named) return named;
-  const match = /^card\.card([abq])([1-5])$/.exec(lower);
-  if (!match) {
-    const definitions = archive.cards.filter(card => card.id === cardId);
-    if (definitions.length === 1 && definitions[0]?.cardType === 'servant_deck_card') return definitions[0].id;
-    throw new Error(`Unknown deck entry: ${cardId}`);
-  }
-  const attribute = basicAttributes[match[1] as keyof typeof basicAttributes];
-  return `basic.${attribute.id}.${match[2]}`;
+  if (Object.hasOwn(printedLegacyBasicFaces, lower)) return lower;
+  const definitions = archive.cards.filter(card => card.id === cardId);
+  if (definitions.length === 1 && definitions[0]?.cardType === 'servant_deck_card') return definitions[0].id;
+  throw new Error(`Unknown deck entry: ${cardId}`);
 }
 
 function validateCardReferences(value: unknown, cards: Record<string, AuthoringCard>, path: string): void {

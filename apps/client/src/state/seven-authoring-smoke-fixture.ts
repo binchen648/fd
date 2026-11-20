@@ -326,7 +326,7 @@ function inspectableEvent(
 function normalizeDeckAttribute(attribute: string | undefined): keyof ServantDeckView['attributeCounts'] | undefined {
   if (!attribute) return undefined;
   if (attribute === '力量' || attribute === 'strength') return 'strength';
-  if (attribute === '敏捷' || attribute === 'agility') return 'agility';
+  if (attribute === '敏捷' || attribute === '迅捷' || attribute === 'agility') return 'agility';
   if (attribute === '魔术' || attribute === 'magic' || attribute === 'magecraft') return 'magecraft';
   if (attribute === '特殊' || attribute === 'special') return 'special';
   return undefined;
