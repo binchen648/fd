@@ -1,4 +1,5 @@
 import { isActiveCardSource } from '../core/card-source-state';
+import { effectiveCardDefinition } from './temporary-attacks';
 import type { GameState } from '../schema/game';
 
 /** Current physical-card attributes after instance-scoped transforms. Printed definitions remain immutable. */
@@ -8,7 +9,7 @@ export function getEffectiveCardAttributes(state: GameState, cardInstanceId: str
   const runtime = state.abilityRuntime;
   const override = runtime?.cardState[cardInstanceId]?.attributeOverrides;
 
-  const printed = runtime?.pack.cards[card.definitionId]?.cardFace.attributes;
+  const printed = effectiveCardDefinition(state, cardInstanceId)?.cardFace.attributes;
   const attributes = override ?? printed;
   const base = Array.isArray(attributes) ? attributes.filter((attribute): attribute is string => typeof attribute === 'string') : [];
   const gained = (runtime?.ongoingEffects ?? []).filter(o => o.sourceCardId === cardInstanceId &&

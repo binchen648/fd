@@ -1,4 +1,5 @@
 import { dueRoundPlayBonuses } from './ability/round-play-bonus';
+import { dissolveTemporaryAttacks, validTemporaryAttackState } from './ability/temporary-attacks';
 import { validEffectDefeatState } from './ability/effect-defeat';
 import { CHALDEAS_REVEAL, CHALDEAS_SWAP, chaldeasSource, currentMatchDeckBottom, matchReveal, ordinarySituationDeck, type MatchReveal } from './ability/chaldeas-reveal';
 import { movementLocks } from './ability/movement-locks';
@@ -607,6 +608,11 @@ function isRestorePendingInteraction(value: unknown): boolean {
 function isRestoreEffectContext(value: unknown): boolean {
   if (!isRestoreRecord(value) || typeof value.controllerId !== 'string' || typeof value.sourceCardId !== 'string' ||
       typeof value.abilityId !== 'string' || !isRestoreFiniteNumberMap(value.variables) || !isRestoreStringArrayMap(value.selections)) return false;
+  if (value.sourceCloseApplied !== undefined && value.sourceCloseApplied !== true) return false;
+  if (value.branchTrace !== undefined && (!Array.isArray(value.branchTrace) || value.branchTrace.length > 128 ||
+      !value.branchTrace.every(entry => isRestoreRecord(entry) && Object.keys(entry).length === 2 &&
+        typeof entry.branchSignature === 'string' && entry.branchSignature.length <= 1000000 &&
+        Number.isSafeInteger(entry.selectedIndex) && Number(entry.selectedIndex) >= -1))) return false;
   if (value.bindings !== undefined && (!isRestoreRecord(value.bindings) || !Object.values(value.bindings).every(binding =>
     isRestoreRecord(binding) && (binding.revealedCards === undefined || binding.effectType === 'reveal_hands' &&
       Array.isArray(binding.revealedCards) && binding.revealedCards.every(entry => isRestoreRecord(entry) &&
@@ -1105,7 +1111,7 @@ function isRestoreGameState(value: unknown, packKind: MatchSessionRestorePackKin
       playerIds.has(card.controllerPlayerId as string) && (packKind === 'trusted_authoring_fixture' ||
         Object.prototype.hasOwnProperty.call(definitions, card.definitionId as string)))) return false;
 
-  if (!validEffectDefeatState(value as unknown as GameState)) return false;
+  if (!validEffectDefeatState(value as unknown as GameState) || !validTemporaryAttackState(value as unknown as GameState)) return false;
   const eventCatalog = isRestoreRecord(pack.eventCatalog) ? pack.eventCatalog : {};
   const eventIds = new Set([...eventCardById.keys(), ...Object.keys(eventCatalog)]);
   const eventArrays = ['eventDeck','eventOutsideGame'] as const;
@@ -2695,6 +2701,7 @@ export class MatchSession {
 
   private discardRoundAttackAreaCards(): void {
     for (const card of this.state.cards.filter((candidate) => candidate.zone === 'attack_area')) {
+      if (this.state.abilityRuntime?.cardState[card.instanceId]?.temporaryAttack) continue;
       const definition = this.rawCards.get(card.definitionId);
       const abilities = (Array.isArray(definition?.abilities) ? definition.abilities : []) as Array<{ kind?: string; lifecycle?: { cleanup?: string } }>;
       const shouldRemainActive = abilities.some((ability) =>
@@ -3149,6 +3156,7 @@ export class MatchSession {
     const miyama = this.logs.filter(entry => entry.type === 'battle_resolved' && entry.round === round && entry.message === 'miyama_town').slice(-1)[0];
     const winners = (miyama?.payload?.winnerPlayerIds ?? []) as string[];
     if (runtime) delete runtime.effectDefeats;
+    dissolveTemporaryAttacks(this.state);
     const result = resolveStandardRoundEnd(this.state.players, round, winners);
     for (const player of this.state.players) if (result.eliminatedPlayerIds.includes(player.id)) player.status = 'eliminated';
     this.record('standard_round_end_resolved', `standard-end:${round}`, result);

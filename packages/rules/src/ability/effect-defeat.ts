@@ -1,5 +1,6 @@
 import type { GameState } from '../schema/game';
 import { hasActiveRuleModifier } from './interpreter';
+import { dissolvedTemporarySource } from './temporary-attacks';
 
 export interface EffectDefeat {
   round: number;
@@ -51,6 +52,9 @@ export function validEffectDefeatState(state: GameState): boolean {
         !fact.targetPlayerIds.every((id: string) => players.has(id))) return false;
     const source = state.cards.find(card => card.instanceId === fact.sourceCardId);
     const producer = runtime?.pack.cards[fact.sourceDefinitionId]?.abilities.find(ability => ability.id === fact.abilityId);
-    return !!source && !!producer && containsDefeatEffect(producer.effects);
+    const dissolved = source ? undefined : dissolvedTemporarySource(state, fact.sourceCardId);
+    const validDissolvedSource = dissolved?.details?.definitionId === fact.sourceDefinitionId &&
+      dissolved?.controllerId === fact.controllerId;
+    return (!!source || validDissolvedSource) && !!producer && containsDefeatEffect([...producer.effects, ...producer.creates]);
   });
 }

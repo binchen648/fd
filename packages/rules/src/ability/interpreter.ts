@@ -1,3 +1,4 @@
+import { effectiveCardDefinition, dissolveTemporaryAttacks, temporaryCopySource, isClosedTemporarySource, isTemporaryContinuationAnchor, dissolvedTemporarySource, hasTemporaryCopyTarget } from './temporary-attacks';
 import { isCloseActiveControlledCardRequirement, isRoundPlayBonusEffect, optionalRoundPlays } from './round-play-bonus';
 import { hasEffectDefeat, immuneToEffectDefeat } from './effect-defeat';
 import { CHALDEAS_SWAP, maySwapMatchReveal } from './chaldeas-reveal';
@@ -176,8 +177,8 @@ function card(s: GameState, id: string): CardInstance {
   const c = s.cards.find(c => c.instanceId === id); if (!c) reject('illegal_action', 'Card is not available'); return c;
 }
 function definition(s: GameState, id: string): AuthoringCard | undefined {
-  const physical = s.cards.find((candidate) => candidate.instanceId === id);
-  if (physical) return withPhaseReplacement(s, id, runtime(s).pack.cards[physical.definitionId]);
+  const physical = s.cards.find(candidate => candidate.instanceId === id);
+  if (physical) return withPhaseReplacement(s, id, effectiveCardDefinition(s, id));
   const eventPlacement = eventRulePlacementByInstance(s, id);
   return eventPlacement ? runtime(s).pack.eventRules?.[eventPlacement.eventCardId] : undefined;
 }
@@ -572,7 +573,14 @@ function locationConstraint(location: { id: string; tags: string[] }, c: RuleNod
 /** A bounded AST walker: no eval, Function, dynamic property traversal or expression strings. */
 export function evaluateFormula(input: unknown, s: GameState, controllerId: string, sourceCardId: string,
   variables: Record<string, number> = {}, bindings: Record<string, EffectResultBinding> = {}): { value: number; lines: CalculationLine[] } {
-  const lines: CalculationLine[] = []; let budget = 128;
+  return evaluateFormulaWithCopyPowerDefault(input, s, controllerId, sourceCardId, variables, bindings, false);
+}
+/** Missing printed copy initialization is a power-only default, never a cost/ability value. */
+function evaluateFormulaWithCopyPowerDefault(input: unknown, s: GameState, controllerId: string, sourceCardId: string,
+  variables: Record<string, number>, bindings: Record<string, EffectResultBinding>, allowMissingCopyPower: boolean): { value: number; lines: CalculationLine[] } {
+  const lines: CalculationLine[] = []; let budget = 128; let missingCopyPower = false;
+  let inPrintedPower = allowMissingCopyPower;
+  let resolvingBasePowerReference = false;
   const ctx: EffectContext = { controllerId, sourceCardId, abilityId: '', variables, selections: {}, bindings };
   const visit = (value: unknown): number => {
     if (--budget < 0) reject('unsupported', 'Formula AST budget exceeded');
@@ -582,17 +590,42 @@ export function evaluateFormula(input: unknown, s: GameState, controllerId: stri
     if (!value || typeof value !== 'object' || Array.isArray(value)) reject('unsupported', 'Formula must be a controlled AST');
     const n = node(value);
     if (n.formula !== undefined) return visit(n.formula);
+    if (n.formulaRef === 'cardFace.basePower') {
+      if (resolvingBasePowerReference) reject('invalid_formula', 'Recursive printed base-power reference');
+      const previousPrintedPower = inPrintedPower;
+      const previousMissing = missingCopyPower;
+      resolvingBasePowerReference = true;
+      inPrintedPower = !!runtime(s).cardState[sourceCardId]?.temporaryAttack?.copiedFrom;
+      missingCopyPower = false;
+      const firstLine = lines.length;
+      const power = visit(definition(s, sourceCardId)?.cardFace.basePower ?? 0);
+      const usedDefault = missingCopyPower;
+      missingCopyPower = previousMissing;
+      inPrintedPower = previousPrintedPower;
+      resolvingBasePowerReference = false;
+      if (!usedDefault) return power;
+      lines.splice(firstLine, lines.length - firstLine, { label: '复制牌未触发存值初始化，基础威力为0', value: 0 });
+      return 0;
+    }
     if (n.formulaRef === 'card.storedValue') {
       const source = card(s, sourceCardId), physical = runtime(s).cardState[sourceCardId];
       const declaration = definition(s, sourceCardId);
       if (!isStoredCardValueId(n.id) || !declaration || !declaredStoredCardValueIds(declaration as unknown as RuleNode).has(n.id) ||
-        !['field','attack_area'].includes(source.zone) || physical?.active !== true || physical.faceDown === true ||
-        !physical.values || !Object.prototype.hasOwnProperty.call(physical.values, n.id) || !Number.isFinite(physical.values[n.id])) {
+        !['field','attack_area'].includes(source.zone) || physical?.active !== true || physical.faceDown === true) {
         reject('uninitialized_card_value', 'Stored card value is unavailable for this activation');
       }
+      if (!physical.values || !Object.prototype.hasOwnProperty.call(physical.values, n.id)) {
+        if (inPrintedPower) {
+          missingCopyPower = true;
+          // Internal unknown marker: keep visiting all operands so independent
+          // invalid variables, divide-by-zero and AST limits still fail closed.
+          return Number.NaN;
+        }
+        reject('uninitialized_card_value', 'Stored card value is unavailable for this activation');
+      }
+      if (!Number.isFinite(physical.values[n.id])) reject('invalid_formula', 'Stored card value must be finite');
       return physical.values[n.id]!;
     }
-    if (n.formulaRef === 'cardFace.basePower') return visit(definition(s, sourceCardId)?.cardFace.basePower ?? 0);
     if (n.var !== undefined || n.op === 'var') {
       const name = str(n.var ?? n.name);
       // Check standard variables first
@@ -638,7 +671,7 @@ export function evaluateFormula(input: unknown, s: GameState, controllerId: stri
     if (n.op === 'const') return visit(n.value);
     if (n.op === 'count_cards') {
       if (n.owner !== 'controller') reject('unsupported', 'Unsupported formula owner');
-      const count = s.cards.filter(c => c.ownerPlayerId === controllerId && c.zone === n.zone && nodes(n.constraints).every(x => constraint(s, ctx, c, x))).length;
+      const count = s.cards.filter(c => !isClosedTemporarySource(s, c.instanceId) && c.ownerPlayerId === controllerId && c.zone === n.zone && nodes(n.constraints).every(x => constraint(s, ctx, c, x))).length;
       lines.push({ label: n.zone === 'discard' ? '弃牌堆 Luck 数量' : `${str(n.zone)} 卡牌数量`, value: count }); return count;
     }
     const args = Array.isArray(n.args) ? n.args.map(visit) : n.left !== undefined ? [visit(n.left), visit(n.right)] : [];
@@ -659,10 +692,11 @@ export function evaluateFormula(input: unknown, s: GameState, controllerId: stri
       case 'lte': if (args.length !== 2) reject('invalid_formula', 'Comparison requires two operands'); result = Number(args[0]! <= args[1]!); break;
       default: return reject('unsupported', `Unsupported formula operation: ${str(n.op)}`);
     }
-    if (!Number.isFinite(result)) reject('invalid_formula', 'Nonfinite formula result');
+    if (!Number.isFinite(result) && !(args.some(Number.isNaN) && Number.isNaN(result))) reject('invalid_formula', 'Nonfinite formula result');
     lines.push({ label: n.op === 'min' ? `至少 ${args[args.length - 1]}` : args.join(n.op === 'multiply' ? ' × ' : n.op === 'add' ? ' + ' : ` ${str(n.op)} `), value: result }); return result;
   };
-  return { value: visit(input), lines };
+  const value = visit(input);
+  return missingCopyPower ? { value: 0, lines: [{ label: '复制牌未触发存值初始化，基础威力为0', value: 0 }] } : { value, lines };
 }
 function numeric(s: GameState, ctx: EffectContext, input: unknown): number {
   return evaluateFormula(input, s, ctx.controllerId, ctx.sourceCardId, ctx.variables, ctx.bindings).value;
@@ -739,8 +773,18 @@ export function cardManaCost(s: GameState, instanceId: string): number {
   manaCostEvaluationStack.set(s, stack); stack.add(instanceId);
   try {
     const source = card(s, instanceId);
-    const printed = runtime(s).pack.cards[source.definitionId]?.cardFace.cost ?? 0;
-    const rawCost = typeof printed === 'number' ? printed : evaluateFormula(printed, s, source.controllerPlayerId, instanceId).value;
+    const printed = definition(s, instanceId)?.cardFace.cost ?? 0;
+    const expression = node(printed).formula;
+    const usesRound = (value: unknown): boolean => {
+      const term = node(value);
+      return ['round.number', 'game.round_number'].includes(str(term.var)) ||
+        (Array.isArray(term.args) && term.args.some(usesRound));
+    };
+    const useMaximum = !!runtime(s).cardState[instanceId]?.temporaryAttack?.copiedFrom && usesRound(expression);
+    const rawCost = typeof printed === 'number' ? printed : useMaximum
+      ? Math.max(...Array.from({ length: 12 }, (_, roundNumber) =>
+        evaluateFormula(printed, { ...s, round: { ...s.round, roundNumber } }, source.controllerPlayerId, instanceId).value))
+      : evaluateFormula(printed, s, source.controllerPlayerId, instanceId).value;
     const base = typeof printed === 'number' ? rawCost : Math.max(0, rawCost);
     const aura = continuousManaCostAddition(s, source), total = base + aura;
     if (!Number.isSafeInteger(rawCost) || base < 0 || !Number.isSafeInteger(aura) || !Number.isSafeInteger(total)) {
@@ -789,7 +833,10 @@ export function subjectPlayerIds(s: GameState, scope: RuleNode, controllerId: st
     case 'all_players': return s.players.filter(candidate => candidate.status === 'active').map(candidate => candidate.id);
     case 'source_card': return [controllerId];
     case 'source_card_owner': {
-      const owner = sourceCardId ? card(s, sourceCardId).ownerPlayerId : undefined;
+      const owner = sourceCardId
+        ? s.cards.find(candidate => candidate.instanceId === sourceCardId)?.ownerPlayerId ??
+          dissolvedTemporarySource(s, sourceCardId)?.details?.ownerPlayerId
+        : undefined;
       return owner ? [owner] : [];
     }
     case 'opponents_same_battlefield': case 'engaged_opponents_same_battlefield': case 'opponents_at_same_battlefield':
@@ -825,9 +872,14 @@ function orderedCardPowerModifiers(s: GameState, source: CardInstance) {
     playerOrder(a.controllerId) - playerOrder(b.controllerId) ||
     Number(a.definition.operation === 'multiply') - Number(b.definition.operation === 'multiply'));
 }
+function printedCardPower(s: GameState, instanceId: string): { value: number; lines: CalculationLine[] } {
+  const source = card(s, instanceId);
+  return evaluateFormulaWithCopyPowerDefault(definition(s, instanceId)?.cardFace.basePower ?? 0, s,
+    source.controllerPlayerId, instanceId, {}, {}, !!runtime(s).cardState[instanceId]?.temporaryAttack?.copiedFrom);
+}
 function baseCardPower(s: GameState, sourceId: string, modifiers = orderedCardPowerModifiers(s, card(s, sourceId))): { value: number; lines: CalculationLine[] } {
   const source = card(s, sourceId);
-  const result = evaluateFormula(definition(s, sourceId)?.cardFace.basePower ?? 0, s, source.controllerPlayerId, sourceId);
+  const result = printedCardPower(s, sourceId);
   for (const modifier of ((source as unknown as { powerModifiers?: Array<Record<string, unknown>> }).powerModifiers ?? [])) {
     const value = Number(modifier.value ?? 0);
     if (!Number.isFinite(value)) reject('invalid_modifier', 'Card power modifier must be finite');
@@ -863,7 +915,7 @@ export function calculateCardPower(s: GameState, sourceId: string, environmental
   const modifiers = orderedCardPowerModifiers(s, source);
   const multipliesBase = modifiers.some(modifier => modifier.sourceCardId === sourceId && modifier.definition.rule === 'attack.basePower');
   const result = multipliesBase ? baseCardPower(s, sourceId, modifiers)
-    : evaluateFormula(d?.cardFace.basePower ?? 0, s, source.controllerPlayerId, sourceId);
+    : printedCardPower(s, sourceId);
   for (const modifier of ((source as unknown as { powerModifiers?: Array<Record<string, unknown>> }).powerModifiers ?? [])) {
     const value = Number(modifier.value ?? 0);
     if (!Number.isFinite(value)) reject('invalid_modifier', 'Card power modifier must be finite');
@@ -883,7 +935,11 @@ export function calculateCardPower(s: GameState, sourceId: string, environmental
     if (!modifierControllerApplies(s, modifier.controllerId, source, scope)) continue;
     if (scope.object === 'source_card' && modifier.sourceCardId !== sourceId) continue;
     if (scope.object === 'attack_card' && !isAttack(d)) continue;
-    const ctx = context(s, modifier.sourceCardId, '');
+    const detached = !s.cards.some(candidate => candidate.instanceId === modifier.sourceCardId) &&
+      !!dissolvedTemporarySource(s, modifier.sourceCardId);
+    const ctx = detached
+      ? { controllerId: modifier.controllerId, sourceCardId: modifier.sourceCardId, abilityId: '', variables: {}, selections: {} }
+      : context(s, modifier.sourceCardId, '');
     if (!nodes(scope.constraints).every(c => constraint(s, ctx, source, c))) continue;
     const amount = numeric(s, ctx, m.value);
     if (m.operation === 'set') result.value = amount;
@@ -1031,6 +1087,9 @@ function candidates(s: GameState, ctx: EffectContext, target: RuleNode): string[
   const revealBinding = typeof target.targetsFromBinding === 'string' ? ctx.bindings?.[target.targetsFromBinding] : undefined;
   const group = ability && approvedAdvanceGroup(ability);
   return s.cards.filter(c =>
+    !isClosedTemporarySource(s, c.instanceId) &&
+    (!hasTemporaryCopyTarget(ability, target.id) ||
+      !!temporaryCopySource(s, ctx.controllerId, ctx.sourceCardId, c.instanceId)) &&
     (!basePowerMatches || basePowerMatches.has(c.instanceId)) &&
     (!group || group.target !== target.id || canPlayAdvanceGroup(s, ctx, c.instanceId, group)) &&
     (typeof target.targetsFromBinding !== 'string' || revealBinding?.effectType === 'reveal_hands' &&
@@ -2109,11 +2168,13 @@ function installCreatedPowerModifier(s: GameState, ctx: EffectContext, effect: R
   }
   if (modifier.type !== 'power_bonus') reject('unsupported', 'Unsupported created modifier');
   const amount = numeric(s, ctx, modifier.amount ?? modifier.value ?? 0);
+  const retainSettledPower = !!runtime(s).cardState[ctx.sourceCardId]?.temporaryAttack?.copiedFrom &&
+    subject !== 'source_card' && modifier.sourceMustRemainActive !== true && duration === 'this_round' && ['add', 'set'].includes(operation) && Number.isFinite(amount);
   if (aggregate === 'total') {
     runtime(s).ongoingEffects.push({
       id: nextId(s, 'created-total-power'), sourceCardId: ctx.sourceCardId, abilityId: ctx.abilityId, controllerId: ctx.controllerId,
       starts: 'immediate', duration, startRound: s.round.roundNumber, expiresAtRound: s.round.roundNumber + 1,
-      cleanup: 'expire_after_duration', sourceMustRemainActive: modifier.sourceMustRemainActive === true,
+      cleanup: retainSettledPower ? '' : 'expire_after_duration', sourceMustRemainActive: modifier.sourceMustRemainActive === true,
       ruleModifiers: [{
         sourceCardId: ctx.sourceCardId, controllerId: ctx.controllerId,
         definition: { id: str(modifier.id) || 'battle_total_power', operation, rule: 'battle.totalPower',
@@ -2140,7 +2201,7 @@ function installCreatedPowerModifier(s: GameState, ctx: EffectContext, effect: R
     duration,
     startRound: s.round.roundNumber,
     expiresAtRound: s.round.roundNumber + 1,
-    cleanup: 'expire_after_duration',
+    cleanup: retainSettledPower ? '' : 'expire_after_duration',
     sourceMustRemainActive: subject === 'source_card',
     ruleModifiers: [{
       sourceCardId: ctx.sourceCardId,
@@ -2331,7 +2392,7 @@ function cleanupOngoing(s: GameState): void {
       if (!validity.valid) pushLifecycleTransition(s, o, 'source_invalidated');
       continue;
     }
-    if (o.expiresAtRound !== undefined && s.round.roundNumber >= o.expiresAtRound && active(s, o.sourceCardId) && o.cleanup) {
+    if (o.expiresAtRound !== undefined && s.round.roundNumber >= o.expiresAtRound && o.cleanup && active(s, o.sourceCardId)) {
       moveCard(s, o.sourceCardId, o.cleanup === 'remove_from_game' ? 'removed_from_game' : definition(s, o.sourceCardId)?.cardType === 'servant_skill' ? 'skill' : 'discard');
     }
   }
@@ -2465,6 +2526,32 @@ export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode
   const unpreventable = a.ruleModifiers.some(m => m.rule === 'effect_prevention' && m.operation === 'ignore' && node(m.priority).tier === 'explicit_exception');
   if (r.preventEffects && !unpreventable) { r.events.push({ type: 'effect_prevented', playerId: p.id }); return; }
   switch (effect.type) {
+    case 'copy_temporary_attack': {
+      const selected=ctx.selections[str(effect.target)]??[];
+      if(selected.length!==1)reject('illegal_target','Copy requires exactly one actually played attack');
+      const original=card(s,selected[0]!);
+      const copySource=temporaryCopySource(s,p.id,ctx.sourceCardId,original.instanceId);
+      if(!copySource)reject('illegal_target','Copy requires a proven automatically executable canonical attack');
+      const {index:copiedPlayIndex,definition:printed}=copySource;
+      const id=nextId(s,'temporary-attack');
+      s.cards.push({instanceId:id,definitionId:printed.id,ownerPlayerId:p.id,controllerPlayerId:p.id,zone:'attack_area',visibility:{scope:'public'},generatedBy:ctx.sourceCardId});
+      r.cardState[id]={active:true,faceDown:false,playedRound:s.round.roundNumber,paidManaOnPlay:0,temporaryAttack:{version:2,sourceCardId:ctx.sourceCardId,sourceDefinitionId:card(s,ctx.sourceCardId).definitionId,creatorPlayerId:p.id,abilityId:ctx.abilityId,createdRound:s.round.roundNumber,basePower:typeof printed.cardFace.basePower==='number'?printed.cardFace.basePower:0,attributes:structuredClone((printed.cardFace.attributes??[]) as string[]),basic:printed.cardType==='basic_attack',copiedFrom:original.instanceId,copiedPlayIndex}};
+      // A copied printed formula must be consumable before this transaction is published.
+      // Printed power alone applies the user-approved missing-initializer default; invalid formulas still reject atomically.
+      calculateCardPower(s, id);
+      break;
+    }
+    case 'create_temporary_attack': {
+      if (!Number.isSafeInteger(effect.count) || Number(effect.count)<1 || Number(effect.count)>20 || !Number.isSafeInteger(effect.basePower) || Number(effect.basePower)<0 || Number(effect.basePower)>100 || !['力量','迅捷','魔术','特殊'].includes(str(effect.attribute)) || typeof effect.basic!=='boolean') reject('invalid_state','Invalid temporary attack specification');
+      const template=Object.values(r.pack.cards).find(d=>d.cardType==='basic_attack' && d.abilities.length===0);
+      if(!template)reject('invalid_state','Canonical attack template unavailable');
+      for(let i=0;i<Number(effect.count);i++){
+        const id=nextId(s,'temporary-attack');
+        s.cards.push({instanceId:id,definitionId:template.id,ownerPlayerId:p.id,controllerPlayerId:p.id,zone:'attack_area',visibility:{scope:'public'},generatedBy:ctx.sourceCardId});
+        r.cardState[id]={active:true,faceDown:false,playedRound:s.round.roundNumber,paidManaOnPlay:0,temporaryAttack:{version:1,sourceCardId:ctx.sourceCardId,sourceDefinitionId:card(s,ctx.sourceCardId).definitionId,creatorPlayerId:p.id,abilityId:ctx.abilityId,createdRound:s.round.roundNumber,basePower:Number(effect.basePower),attributes:[str(effect.attribute)],basic:effect.basic}};
+      }
+      break;
+    }
     case 'apply_defeat_status': {
       const battlefieldId = p.locationId;
       if (!battlefieldId || !isBattlefield(s, battlefieldId)) reject('invalid_state', 'Effect defeat requires a battlefield');
@@ -2663,6 +2750,7 @@ export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode
       const closures = requiredPlayClosures(s, p.id, [{type: 'play_card', cardInstanceId: ctx.sourceCardId}]);
       if (!closures) reject('play_requirement', 'Required active controlled card is unavailable');
       for (const instanceId of closures) closeOwnAttack(s, p.id, instanceId);
+      if (cardPlayClassification(s, ctx.sourceCardId).playKind === 'attack') (r.attackPlayFacts ??= []).push({ instanceId: ctx.sourceCardId, definitionId: source.definitionId, playerId: p.id, round: s.round.roundNumber, faceDown: effect.face === 'face_down' });
       recordConsecutivePlay(s, ctx.sourceCardId, effect.face === 'face_down');
       moveCard(s, ctx.sourceCardId, cardPlayClassification(s, ctx.sourceCardId).destinationZone);
       r.cardState[ctx.sourceCardId] = { active: effect.face === 'face_down' ? false : true, faceDown: effect.face === 'face_down', playedRound: s.round.roundNumber };
@@ -2936,6 +3024,8 @@ export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode
       }
     }
   }
+  if (effect.type === 'close_source_card' && isClosedTemporarySource(s, ctx.sourceCardId)) ctx.sourceCloseApplied = true;
+  dissolveTemporaryAttacks(s, { preserveSourceId: ctx.sourceCardId, expireAtRoundEnd: false });
   r.events.push({ type: 'effect_resolved', playerId: p.id, sourceCardId: ctx.sourceCardId, abilityId: ctx.abilityId, unpreventable,
     ...(effect.type === 'look_at_deck_top' || effect.type === 'move_card' || effect.type === 'move_all_remaining' ? { visibility: p.id } : {}) });
 }
@@ -2970,10 +3060,17 @@ function findPendingTargetRestoreSpec(
     return { target, candidates: choices, min, max, remainingEffects: effects };
 
   }
-  for (const effect of effects) {
+  for (let index = 0; index < effects.length; index++) {
+    const effect = effects[index]!;
     if (effect.type === 'branch') {
-      const branch = nodes(effect.branches).find(b => b.else !== undefined || condition(s, ctx, node(b.if)));
-      return branch ? findPendingTargetRestoreSpec(s, ctx, a, nodes(branch.then ?? branch.else)) : undefined;
+      const branches = nodes(effect.branches);
+      const selectedIndex = branches.findIndex(branch => branch.else !== undefined || condition(s, ctx, node(branch.if)));
+      const branch = branches[selectedIndex];
+      const traceStart = ctx.branchTrace?.length ?? 0;
+      const expanded = [...(branch ? nodes(branch.then ?? branch.else) : []), ...effects.slice(index + 1)];
+      const pending = findPendingTargetRestoreSpec(s, ctx, a, expanded);
+      if (pending) (ctx.branchTrace ??= []).splice(traceStart, 0, { branchSignature: JSON.stringify(effect), selectedIndex });
+      return pending;
     }
     if (effect.type === 'reveal_hands' && ctx.bindings?.[str(effect.bind)]?.effectType !== 'reveal_hands') {
       const revealTarget = a.targets.find(target => target.id === effect.targetRef);
@@ -3232,18 +3329,25 @@ function runtimeContinuationSequenceMatches(
   effects: RuleNode[],
   remainingEffects: RuleNode[],
   depth = 0,
+  sourceCloseSeen = false,
+  traceCursor = 0,
 ): boolean {
   if (depth > 32) return false;
-  for (let index = 0; index < effects.length; index += 1) {
-    const suffix = effects.slice(index);
-    if (exactRestoreValue(suffix, remainingEffects)) return true;
+  for (let index = 0; index < effects.length; index++) {
+    if (exactRestoreValue(effects.slice(index), remainingEffects)) {
+      return (!ctx.sourceCloseApplied || sourceCloseSeen) && traceCursor === (ctx.branchTrace?.length ?? 0);
+    }
     const effect = effects[index]!;
+    if (effect.type === 'close_source_card') sourceCloseSeen = true;
     if (effect.type !== 'branch') continue;
-    const branch = nodes(effect.branches).find((candidate) =>
-      candidate.else !== undefined || condition(s, ctx, node(candidate.if)));
-    if (!branch) continue;
-    const expanded = [...nodes(branch.then ?? branch.else), ...effects.slice(index + 1)];
-    if (runtimeContinuationSequenceMatches(s, ctx, expanded, remainingEffects, depth + 1)) return true;
+    const arms = nodes(effect.branches);
+    const record = ctx.branchTrace?.[traceCursor];
+    if (record && (record.branchSignature !== JSON.stringify(effect) || record.selectedIndex < -1 ||
+        record.selectedIndex >= arms.length || !Number.isSafeInteger(record.selectedIndex))) return false;
+    if (!record && ctx.branchTrace) return false;
+    const arm = record ? arms[record.selectedIndex] : arms.find(candidate => candidate.else !== undefined || condition(s, ctx, node(candidate.if)));
+    const expanded = [...(arm ? nodes(arm.then ?? arm.else) : []), ...effects.slice(index + 1)];
+    return runtimeContinuationSequenceMatches(s, ctx, expanded, remainingEffects, depth + 1, sourceCloseSeen, traceCursor + Number(!!record));
   }
   return false;
 }
@@ -3301,6 +3405,7 @@ export function isCanonicalGenericPendingDecisionForRestore(s: GameState, decisi
     if (Object.entries(decision.context.selections).some(([targetId, selectedIds]) =>
       !targetIds.has(targetId) || !Array.isArray(selectedIds) || new Set(selectedIds).size !== selectedIds.length)) return false;
     const canonicalEffects = [...ability.effects, ...ability.creates];
+    if (decision.context.sourceCloseApplied && !isTemporaryContinuationAnchor(s, decision.context.sourceCardId)) return false;
     if (!runtimeContinuationSequenceMatches(s, decision.context, canonicalEffects, decision.remainingEffects)) return false;
     const expected = findPendingTargetRestoreSpec(s, structuredClone(decision.context), ability, decision.remainingEffects);
     return !!expected && decision.min === expected.min && decision.max === expected.max &&
@@ -5154,9 +5259,11 @@ function executeEffects(s: GameState, ctx: EffectContext, effects: RuleNode[]): 
     if (nextPending) { runtime(s).pendingDecision = nextPending; return; }
     const effect = effects[i]!;
     if (effect.type === 'branch') {
-      const branch = nodes(effect.branches).find(b => b.else !== undefined || condition(s, ctx, node(b.if)));
-      if (!branch) continue;
-      executeEffects(s, ctx, [...nodes(branch.then ?? branch.else), ...effects.slice(i + 1)]);
+      const branches = nodes(effect.branches);
+      const selectedIndex = branches.findIndex(branch => branch.else !== undefined || condition(s, ctx, node(branch.if)));
+      const branch = branches[selectedIndex];
+      (ctx.branchTrace ??= []).push({ branchSignature: JSON.stringify(effect), selectedIndex });
+      executeEffects(s, ctx, [...(branch ? nodes(branch.then ?? branch.else) : []), ...effects.slice(i + 1)]);
       return;
     }
     resolveEffect(s, ctx, effect);
@@ -5568,13 +5675,16 @@ function processEvent(s: GameState, event: AbilityEvent): void {
 /** Trusted backend event hook. Events are not part of AbilityCommand. */
 export function processAbilityEvent(s: GameState, event: AbilityEvent): void {
   if (runtime(s).processedEvents.includes(event.id)) return;
-  const copy = structuredClone(s); processEvent(copy, event); runtime(copy).revision++;
+  const copy = structuredClone(s); processEvent(copy, event);
+  dissolveTemporaryAttacks(copy, { expireAtRoundEnd: false });
+  runtime(copy).revision++;
   Object.assign(s, copy);
 }
 /** Trusted backend producer helper. Allocates event identity inside the same cloned transaction. */
 export function processAbilitySystemEvent(s: GameState, label: string, event: Omit<AbilityEvent, 'id'>): void {
   const copy = structuredClone(s);
   processEvent(copy, { ...event, id: nextId(copy, label) });
+  dissolveTemporaryAttacks(copy, { expireAtRoundEnd: false });
   runtime(copy).revision++;
   Object.assign(s, copy);
 }
@@ -5619,6 +5729,7 @@ export function advanceAbilityPhase(s: GameState, next: PhaseName, round = s.rou
     runtime(copy).roundTotalPowerAdjustments = { round, byPlayer: {} };
     runtime(copy).pendingSourceCardReturns = runtime(copy).pendingSourceCardReturns.filter((entry) => entry.round >= round);
     runtime(copy).pendingPreBattleDefeats = [];
+    runtime(copy).attackPlayFacts = [];
     runtime(copy).phaseAbilityReplacements = (runtime(copy).phaseAbilityReplacements ?? []).filter(entry => entry.round >= round);
     runtime(copy).pendingPlayerActionEnds = (runtime(copy).pendingPlayerActionEnds ?? []).filter(entry => entry.round >= round);
     runtime(copy).manaGainedThisRound = { round, byPlayer: {} };
@@ -5629,7 +5740,7 @@ export function advanceAbilityPhase(s: GameState, next: PhaseName, round = s.rou
   cleanupOngoing(copy); cleanupStatuses(copy);
   const type = next === 'battle' ? 'controller_combat_action_window' : next === 'action' ? 'controller_action_window' : next === 'round_end' ? 'round_end' : 'phase_changed';
 
-  processEvent(copy, { id: nextId(copy, 'phase'), type }); runtime(copy).revision++; Object.assign(s, copy);
+  processEvent(copy, { id: nextId(copy, 'phase'), type }); dissolveTemporaryAttacks(copy); runtime(copy).revision++; Object.assign(s, copy);
 }
 
 export function projectAbilityState(s: GameState, viewerId: string): AbilityPlayerView {
@@ -5695,7 +5806,7 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
     d?.interaction?.kind === 'same_battlefield_private_hand_return_v1' && d.controllerId === viewerId ? d.candidates : [],
   );
   for (const c of s.cards) {
-    if (c.zone === 'deck') continue;
+    if (c.zone === 'deck' || isClosedTemporarySource(s, c.instanceId)) continue;
     const privateZone = ['hand', 'skill', 'looked_cards'].includes(c.zone);
     const isPublic = currentRevealIds.has(c.instanceId) || !privateZone &&
       (c.visibility.scope === 'public' || ongoing.some(o => o.controllerId === c.ownerPlayerId && o.publicZones.includes(c.zone)));
@@ -5707,10 +5818,23 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
     const physicalState = runtime(s).cardState[c.instanceId];
     let currentManaCost: number | null = null;
     if (!hidden) { try { currentManaCost = cardManaCost(s, c.instanceId); } catch { /* Unavailable cost is explicit, never free. */ } }
+    const temporary = physicalState?.temporaryAttack;
+    const printedFace = !hidden && temporary ? definition(s, c.instanceId) : undefined;
+    let temporaryPower: number | undefined;
+    if (printedFace) {
+      try { temporaryPower = printedCardPower(s, c.instanceId).value; } catch { /* Omit unavailable printed power. */ }
+    }
     view.cards.push({ instanceId: hidden ? `hidden-field-${s.cards.indexOf(c)}` : c.instanceId,
       ...(!hidden && (own || privatelyInspected || isPublic) ? { definitionId: c.definitionId } : {}), ownerPlayerId: c.ownerPlayerId,
       controllerPlayerId: c.controllerPlayerId, zone: c.zone,
       ...(!hidden ? { currentManaCost, publiclyVisible: isPublic } : {}),
+      ...(printedFace && temporary ? { temporaryAttack: {
+        name: printedFace.name,
+        ...(currentManaCost !== null ? { cost: currentManaCost } : {}),
+        ...(temporaryPower !== undefined ? { basePower: temporaryPower } : {}),
+        attributes: getEffectiveCardAttributes(s, c.instanceId),
+        basic: temporary.basic,
+      } } : {}),
       ...(!hidden && ['field','attack_area'].includes(c.zone) && physicalState?.boardLocationId ? {boardLocationId:physicalState.boardLocationId} : {}),
       ...(physicalState?.faceDown ? { faceDown: true } : {}),
       ...(!hidden && physicalState?.reversed ? { reversed: true } : {}),
@@ -6176,6 +6300,7 @@ function playBatch(s: GameState, playerId: string, choices: PlayCardAction[], qu
     moveCard(s, c.cardInstanceId, cardPlayClassification(s, c.cardInstanceId).destinationZone);
     const limit = perGamePlayLimit(definition(s, c.cardInstanceId)!);
     if (limit) runtime(s).abilityUsage[`play:${c.cardInstanceId}:${limit.key}`] = (runtime(s).abilityUsage[`play:${c.cardInstanceId}:${limit.key}`] ?? 0) + 1;
+    if (cardPlayClassification(s, c.cardInstanceId).playKind === 'attack') (runtime(s).attackPlayFacts ??= []).push({ instanceId: c.cardInstanceId, definitionId: card(s, c.cardInstanceId).definitionId, playerId, round: s.round.roundNumber, faceDown: !!c.faceDown });
     recordConsecutivePlay(s, c.cardInstanceId, c.faceDown === true);
     runtime(s).cardState[c.cardInstanceId] = { active: !c.faceDown, faceDown: !!c.faceDown, playedRound: s.round.roundNumber, paidManaOnPlay: paidManaByCard.get(c.cardInstanceId)! };
     if (c.faceDown) card(s, c.cardInstanceId).visibility = { scope: 'owner_only', ownerPlayerId: playerId };
@@ -6231,7 +6356,7 @@ export function dispatchAbilityCommand(s: GameState, playerId: string, command: 
   const before = runtime(s).events.length; const beforeCalculations = runtime(s).calculations.length; const copy = structuredClone(s);
   copyOpponentCloseToOneServerAuthority(s, copy);
   try {
-    dispatch(copy, playerId, command); runtime(copy).revision++; Object.assign(s, copy);
+    dispatch(copy, playerId, command); dissolveTemporaryAttacks(copy); runtime(copy).revision++; Object.assign(s, copy);
     copyOpponentCloseToOneServerAuthority(copy, s);
     return { ok: true, view: projectAbilityState(s, playerId),
       events: runtime(s).events.slice(before).filter(e => !e.visibility || e.visibility === playerId).map(({ visibility: _, ...e }) => e),

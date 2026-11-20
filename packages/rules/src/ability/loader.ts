@@ -1,3 +1,4 @@
+import { hasTemporaryCopyTarget } from './temporary-attacks';
 import { isStoredCardValueId } from './card-instance-state';
 import { isActualLossPowerCandidate, lowerActualLossPower } from './actual-loss-power';
 import { isAcceptedBattlefieldPlacement } from './battlefield-placement';
@@ -261,7 +262,7 @@ export function declaredStoredCardValueIds(card: RuleNode): Set<string> {
 }
 
 const supportedTypes = new Set([
-  'apply_defeat_status', 'store_card_value', 'close_cards',
+  'apply_defeat_status', 'store_card_value', 'close_cards', 'copy_temporary_attack', 'create_temporary_attack',
   'replace_phase_abilities', 'schedule_at_player_action_end',
   'play_card_group',
   'reveal_hands', 'play_revealed_card', 'close_active_controlled_card', 'schedule_round_bonus',
@@ -565,7 +566,7 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
       if (n.type === 'add_status' && !path.startsWith('effects')) {
         issue(path, 'Player-status assignment is supported only by the exact game-start effect envelope', abilityId);
       }
-      for (const key of Object.keys(n)) if (!mechanicKeys.has(key)) issue(`${path}.${key}`, 'Unmapped mechanic field', abilityId);
+      for (const key of Object.keys(n)) if (!mechanicKeys.has(key) && !(n.type === 'create_temporary_attack' && ['basePower', 'basic'].includes(key))) issue(`${path}.${key}`, 'Unmapped mechanic field', abilityId);
       if (n.type && !supportedTypes.has(str(n.type))) issue(`${path}.type`, `Unmapped type: ${str(n.type)}`, abilityId);
       if (n.op && !formulaOps.has(str(n.op))) issue(`${path}.op`, `Unmapped formula: ${str(n.op)}`, abilityId);
       if (n.op) validateFormulaNode(n, path, abilityId);
@@ -663,6 +664,8 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
           issue(path, 'Round bonus requires an active on-play source and an exact close prerequisite', abilityId);
         }
       }
+      if (n.type === 'create_temporary_attack' && (!Number.isSafeInteger(n.count) || Number(n.count)<1 || Number(n.count)>20 || !Number.isSafeInteger(n.basePower) || Number(n.basePower)<0 || Number(n.basePower)>100 || !['力量','迅捷','魔术','特殊'].includes(str(n.attribute)) || typeof n.basic !== 'boolean')) issue(path, 'Invalid temporary attack specification', abilityId);
+      if (n.type === 'copy_temporary_attack' && !str(n.target)) issue(path, 'Copy requires a card target', abilityId);
       if (n.type === 'apply_defeat_status' && (!str(n.targetRef) ||
         (n.includeController !== undefined && typeof n.includeController !== 'boolean'))) {
         issue(path, 'Defeat requires a player targetRef', abilityId);
@@ -889,7 +892,7 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
           const scope = node(target.scope);
           if (target.type === 'card_instance') {
             const validZones = ['battle_area', 'attack_area', 'looked_cards', 'hand', 'deck', 'removed_from_game', 'discard', 'skill'];
-            const union = Array.isArray(scope.zone) && scope.zone.length === 2 && scope.zone.includes('hand') && scope.zone.includes('skill') &&
+            const union = Array.isArray(scope.zone) && scope.zone.length > 1 && new Set(scope.zone).size === scope.zone.length &&
               scope.zone.every((zone) => validZones.includes(str(zone)));
             if (!union && !validZones.includes(str(scope.zone))) issue('targets.scope.zone', 'Unmapped target zone', id);
           }
@@ -1009,7 +1012,8 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
       if (phaseIssue) issue('effects', phaseIssue, id);
       const approvedGroup = approvedAdvanceGroup(candidateAbility);
       if (candidateAbility.targets.some(target => Array.isArray(node(target.scope).zone) &&
-          (!approvedGroup || target.id !== approvedGroup.target))) {
+          (!approvedGroup || target.id !== approvedGroup.target) &&
+          !hasTemporaryCopyTarget(candidateAbility, target.id))) {
         issue('targets.scope.zone', 'Union target zones are only supported by the exact approved advance-group contract', id);
       }
       if (isControllerSkillManaExceptionCandidate(candidateAbility) && !isAcceptedControllerSkillManaException(candidateAbility)) issue('ruleModifiers', 'Unsupported controller skill mana exception shape', id);

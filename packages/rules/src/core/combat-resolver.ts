@@ -1,3 +1,4 @@
+import { effectiveCardDefinition } from '../ability/temporary-attacks';
 import { isUninitializedCardValue } from '../ability/interpreter';
 import { effectDefeatedPlayerIds } from '../ability/effect-defeat';
 import starterPack from "../data/cards/starter-pack.json";
@@ -426,7 +427,7 @@ export function deriveBattleParticipantsFromState(
         state.abilityRuntime!.cardState[card.instanceId]?.active &&
         state.abilityRuntime!.pack.cards[card.definitionId]) : [];
       const authoredPower = authoredAttacks.reduce((sum, card) => {
-        if (state.abilityRuntime!.cardState[card.instanceId]?.faceDown || classifyCardPlay(state.abilityRuntime!.pack.cards[card.definitionId]).playKind !== 'attack') return sum + calculateCardPower(state,card.instanceId).value;
+        if (state.abilityRuntime!.cardState[card.instanceId]?.faceDown || classifyCardPlay(effectiveCardDefinition(state, card.instanceId)).playKind !== 'attack') return sum + calculateCardPower(state,card.instanceId).value;
         const tags = getEffectiveCardAttributes(state,card.instanceId);
         const physical = {playerId:player.id,totalPower:0,attackCards:[{instanceId:card.instanceId,tags}]};
         // These per-card environmental terms are also itemized by the aggregate breakdown.
@@ -455,7 +456,7 @@ export function deriveBattleParticipantsFromState(
         .map(card => ({ instanceId: card.instanceId, tags: starterPack.servants.find(entry => entry.id === card.definitionId)!.tags }))
         .concat(authoredAttacks
           .filter(card => !state.abilityRuntime!.cardState[card.instanceId]?.faceDown &&
-            classifyCardPlay(state.abilityRuntime!.pack.cards[card.definitionId]).playKind === 'attack')
+            classifyCardPlay(effectiveCardDefinition(state, card.instanceId)).playKind === 'attack')
           .map(card => ({ instanceId: card.instanceId, tags: getEffectiveCardAttributes(state, card.instanceId) })));
       const participant = {
         playerId: player.id,
