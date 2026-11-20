@@ -14,7 +14,8 @@ export interface EffectDefeat {
 
 export function immuneToEffectDefeat(state: GameState, playerId: string, battlefieldId: string): boolean {
   return !!state.abilityRuntime && state.players.some(player => player.id === playerId && player.locationId === battlefieldId) &&
-    hasActiveRuleModifier(state, playerId, 'immune_to_defeat', 'add', { requireActivation: true });
+    (state.abilityRuntime.effectDefeatImmunityRoundByPlayer?.[playerId] === state.round.roundNumber ||
+      hasActiveRuleModifier(state, playerId, 'immune_to_defeat', 'add', { requireActivation: true }));
 }
 
 export function hasEffectDefeat(state: GameState, playerId: string): boolean {

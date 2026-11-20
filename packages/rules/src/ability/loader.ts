@@ -1,3 +1,4 @@
+import { containsDeckRecycleReplayGrowthPrivilegedNode, isAcceptedDeckRecycleReplayGrowthAbility, isAutomaticRecycleKeepGainCounterEffect, isSpendCounterIgnoreBattleLossEffect, isDiscardBasicReplayCounterEffect, isPhysicalCardReplayGrowthEffect, AUTOMATIC_RECYCLE_KEEP_GAIN_COUNTER_EFFECT, SPEND_COUNTER_IGNORE_BATTLE_LOSS_EFFECT, DISCARD_BASIC_REPLAY_COUNTER_EFFECT, PHYSICAL_CARD_REPLAY_GROWTH_EFFECT } from './deck-recycle-replay-growth-capability';
 import { hasTemporaryCopyTarget } from './temporary-attacks';
 import { isStoredCardValueId } from './card-instance-state';
 import { isActualLossPowerCandidate, lowerActualLossPower } from './actual-loss-power';
@@ -262,6 +263,8 @@ export function declaredStoredCardValueIds(card: RuleNode): Set<string> {
 }
 
 const supportedTypes = new Set([
+  AUTOMATIC_RECYCLE_KEEP_GAIN_COUNTER_EFFECT, SPEND_COUNTER_IGNORE_BATTLE_LOSS_EFFECT,
+  DISCARD_BASIC_REPLAY_COUNTER_EFFECT, PHYSICAL_CARD_REPLAY_GROWTH_EFFECT,
   'apply_defeat_status', 'store_card_value', 'close_cards', 'copy_temporary_attack', 'create_temporary_attack',
   'replace_phase_abilities', 'schedule_at_player_action_end',
   'play_card_group',
@@ -566,7 +569,10 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
       if (n.type === 'add_status' && !path.startsWith('effects')) {
         issue(path, 'Player-status assignment is supported only by the exact game-start effect envelope', abilityId);
       }
-      for (const key of Object.keys(n)) if (!mechanicKeys.has(key) && !(n.type === 'create_temporary_attack' && ['basePower', 'basic'].includes(key))) issue(`${path}.${key}`, 'Unmapped mechanic field', abilityId);
+      const exactRecycleNode = isAutomaticRecycleKeepGainCounterEffect(n) || isSpendCounterIgnoreBattleLossEffect(n) ||
+        isDiscardBasicReplayCounterEffect(n) || isPhysicalCardReplayGrowthEffect(n);
+      for (const key of Object.keys(n)) if (!mechanicKeys.has(key) && !exactRecycleNode &&
+        !(n.type === 'create_temporary_attack' && ['basePower', 'basic'].includes(key))) issue(`${path}.${key}`, 'Unmapped mechanic field', abilityId);
       if (n.type && !supportedTypes.has(str(n.type))) issue(`${path}.type`, `Unmapped type: ${str(n.type)}`, abilityId);
       if (n.op && !formulaOps.has(str(n.op))) issue(`${path}.op`, `Unmapped formula: ${str(n.op)}`, abilityId);
       if (n.op) validateFormulaNode(n, path, abilityId);
@@ -1011,6 +1017,9 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
         ruleModifiers: nodes(a.ruleModifiers), creates: nodes(a.creates), lifecycle,
         responseWindow: { ...response, order: 'turn_order', passBehavior: 'decline_this_window' },
         limit, visibility: node(a.visibility), execution: { mode: mode as ExecutionMode, allowedOperations: allowed } };
+      if (containsDeckRecycleReplayGrowthPrivilegedNode(candidateAbility) && !isAcceptedDeckRecycleReplayGrowthAbility(candidateAbility)) {
+        issue('effects', 'Unsupported deck recycle/replay/growth semantic shape', id);
+      }
       const revealIssue = handRevealContractIssue(candidateAbility);
       if (revealIssue) issue('effects', revealIssue, id);
       const groupIssue = advanceGroupContractIssue(candidateAbility);

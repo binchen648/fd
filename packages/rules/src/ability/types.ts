@@ -240,7 +240,27 @@ export interface PendingOpponentCloseToOne {
   battlefieldId: string; qualifyingCardIds: string[]; qualifyingCardOwners: Record<string, PlayerId>;
   remainingDecisionPlayerIds: PlayerId[];
 }
+export interface AutomaticRecycleKeepInteractionMetadata {
+  kind: 'automatic_recycle_keep_v1'; template: 'target'; visibility: 'owner_only'; cancelPolicy: 'forbidden';
+  sourceCardInstanceId: string; abilityId: string; createdRevision: number; continuationRef: string;
+  controllerId: PlayerId; counterKey: string; candidateIds: string[]; keepMax: 3; gain: 1; remainingDraws: number;
+  constraints: { kind: 'target'; targetKind: 'card'; min: 0; max: number; distinct: true };
+}
+export interface CounterSpendChoiceInteractionMetadata {
+  kind: 'counter_spend_choice_v1'; template: 'target'; visibility: 'owner_only'; cancelPolicy: 'forbidden';
+  sourceCardInstanceId: string; abilityId: string; createdRevision: number; continuationRef: string;
+  controllerId: PlayerId; counterKey: string; maxSpend: 2; baseCount: 3; options: string[];
+  constraints: { kind: 'target'; targetKind: 'choice'; min: 1; max: 1; distinct: true };
+}
+export interface DiscardBasicReplayChoiceInteractionMetadata {
+  kind: 'discard_basic_replay_choice_v1'; template: 'target'; visibility: 'owner_only'; cancelPolicy: 'forbidden';
+  sourceCardInstanceId: string; abilityId: string; createdRevision: number; continuationRef: string;
+  controllerId: PlayerId; counterKey: string; counterSpent: number; baseCount: 3; candidateIds: string[];
+  constraints: { kind: 'target'; targetKind: 'card'; min: 0; max: number; distinct: true };
+}
+
 export type PendingInteractionMetadata =
+  AutomaticRecycleKeepInteractionMetadata | CounterSpendChoiceInteractionMetadata | DiscardBasicReplayChoiceInteractionMetadata |
   PrivateOptionalHandPlayInteractionMetadata | AlterEgoAttributeChoiceInteractionMetadata | SameBattlefieldPrivateHandReturnInteractionMetadata |
   RulerSealMoveInteractionMetadata | RulerSealFreePlayInteractionMetadata | CombatOpponentPowerVpRewardInteractionMetadata |
   OpponentCloseToOneInteractionMetadata;
@@ -311,6 +331,8 @@ export interface SafeEvent {
   revealedCards?: { instanceId: string; definitionId: string }[];
 }
 export interface CardRuntimeState {
+  returnToDeckAfterBattle?: { round: number; controllerId: PlayerId; sourceCardId: string; abilityId: string };
+  roundPowerBonus?: { round: number; amount: number; sourceAbilityId: string };
   active: boolean; faceDown: boolean; playedRound: number;
   values?: Record<string, number>;
   temporaryAttack?: TemporaryAttack;
@@ -343,6 +365,9 @@ export interface TrustedBattleResultSnapshot {
 }
 
 export interface AbilityRuntime {
+  structuredPlayerFlagsByPlayer?: Record<PlayerId, Record<string, number>>;
+  cardPlayCountByInstance?: Record<string, number>;
+  effectDefeatImmunityRoundByPlayer?: Record<PlayerId, number>;
   roundPlayBonuses?: import('./round-play-bonus').RoundPlayBonus[];
   phaseAbilityReplacements?: PhaseAbilityReplacement[];
   pendingPlayerActionEnds?: PendingPlayerActionEnd[];

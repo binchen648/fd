@@ -1,6 +1,6 @@
 import { effectiveCardDefinition } from '../ability/temporary-attacks';
 import { isUninitializedCardValue } from '../ability/interpreter';
-import { effectDefeatedPlayerIds } from '../ability/effect-defeat';
+import { effectDefeatedPlayerIds, immuneToEffectDefeat } from '../ability/effect-defeat';
 import starterPack from "../data/cards/starter-pack.json";
 import type {
   BattleModifierBreakdown,
@@ -198,8 +198,7 @@ function cannotWinBattleThisRound(state: GameState, playerId: string): boolean {
  * 此读点只保护被赋予的败北事实（战前/气息遮断等），不改变正常输赢和军绩。
  */
 function ignoresBattleLossEffects(state: GameState, playerId: string, battlefieldId: CombatResolutionInput["battlefieldId"]): boolean {
-  return !!state.abilityRuntime && state.players.some(player => player.id === playerId && player.locationId === battlefieldId) &&
-    hasActiveRuleModifier(state, playerId, 'immune_to_defeat', 'add', { requireActivation: true });
+  return immuneToEffectDefeat(state, playerId, battlefieldId);
 }
 
 /**

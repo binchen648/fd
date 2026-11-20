@@ -1,3 +1,4 @@
+import { containsDeckRecycleReplayGrowthPrivilegedNode, isAcceptedDeckRecycleReplayGrowthAbility, isAcceptedAutomaticRecycleKeepGainCounterAbility, isAcceptedSpendCounterIgnoreBattleLossAbility, isAcceptedDiscardBasicReplayCounterAbility, isAcceptedPhysicalCardReplayGrowthAbility } from './deck-recycle-replay-growth-capability';
 import { effectiveCardDefinition, dissolveTemporaryAttacks, temporaryCopySource, isClosedTemporarySource, isTemporaryContinuationAnchor, dissolvedTemporarySource, hasTemporaryCopyTarget, hasOnlyRoundHandVisibilityLifecycle } from './temporary-attacks';
 import { isCloseActiveControlledCardRequirement, isRoundPlayBonusEffect, optionalRoundPlays } from './round-play-bonus';
 import { hasEffectDefeat, immuneToEffectDefeat } from './effect-defeat';
@@ -787,9 +788,11 @@ export function cardManaCost(s: GameState, instanceId: string): number {
       ? Math.max(...Array.from({ length: 12 }, (_, roundNumber) =>
         evaluateFormula(printed, { ...s, round: { ...s.round, roundNumber } }, source.controllerPlayerId, instanceId).value))
       : evaluateFormula(printed, s, source.controllerPlayerId, instanceId).value;
-    const base = typeof printed === 'number' ? rawCost : Math.max(0, rawCost);
+    const replayGrowth = definition(s, instanceId)?.abilities.some(isAcceptedPhysicalCardReplayGrowthAbility)
+      ? runtime(s).cardPlayCountByInstance?.[instanceId] ?? 0 : 0;
+    const base = (typeof printed === 'number' ? rawCost : Math.max(0, rawCost)) + replayGrowth;
     const aura = continuousManaCostAddition(s, source), total = base + aura;
-    if (!Number.isSafeInteger(rawCost) || base < 0 || !Number.isSafeInteger(aura) || !Number.isSafeInteger(total)) {
+    if (!Number.isSafeInteger(rawCost) || !Number.isSafeInteger(replayGrowth) || replayGrowth < 0 || base < 0 || !Number.isSafeInteger(aura) || !Number.isSafeInteger(total)) {
       reject('invalid_cost', 'Card mana cost must be a safe nonnegative integer');
     }
     return Math.max(0, total);
@@ -931,6 +934,11 @@ export function calculateCardPower(s: GameState, sourceId: string, environmental
   }
   if (!Number.isFinite(environmentalPower)) reject('invalid_modifier', 'Environmental power must be finite');
   result.value += environmentalPower;
+  const growth = runtime(s).cardState[sourceId]?.roundPowerBonus;
+  if (growth?.round === s.round.roundNumber) {
+    result.value += growth.amount;
+    result.lines.push({ label: growth.sourceAbilityId, value: result.value });
+  }
   for (const modifier of modifiers) {
     const m = modifier.definition; const scope = node(m.scope);
     // Only card-scoped power rules feed per-card power; battle.totalPower is read by the resolver.
@@ -1581,6 +1589,9 @@ function canActivate(s: GameState, sourceId: string, a: AuthoringAbility, event?
   catch (error) { if (error instanceof RuleRejection && error.code === 'uninitialized_card_value') return false; throw error; }
 }
 function canActivateWithAvailableValues(s: GameState, sourceId: string, a: AuthoringAbility, event?: AbilityEvent): boolean {
+  if (containsDeckRecycleReplayGrowthPrivilegedNode(a) && !isAcceptedDeckRecycleReplayGrowthAbility(a)) return false;
+  if (isAcceptedSpendCounterIgnoreBattleLossAbility(a) &&
+      structuredCounterValue(s, card(s, sourceId).controllerPlayerId, str(a.effects[0]?.counterKey)) < 1) return false;
   if (a.execution.mode !== 'automatic') return false;
   if (a.kind === 'phase_action' && replacementWasUsed(s, sourceId, a.activation.phase)) return false;
   if (a.effects.some(effect => effect.type === 'schedule_at_player_action_end') &&
@@ -1731,11 +1742,11 @@ function allHandFaceUpForbiddenByEffect(s: GameState, playerId: string): boolean
       ['situation_restrictions', 'situation_play_forbid', 'play_card_attribute'].includes(rule) && !hasPlayRuleException(d, rule)));
   });
 }
-function playFailure(s: GameState, p: string, sourceId: string, faceDown = false, ignoreStagedAttackLimit = false, ignoreAttackLimit = false, ignoreTiming = false, allowRequiredAdditionalPlay = false, ignoreManaCost = false, advanceGroupException = false): string | undefined {
+function playFailure(s: GameState, p: string, sourceId: string, faceDown = false, ignoreStagedAttackLimit = false, ignoreAttackLimit = false, ignoreTiming = false, allowRequiredAdditionalPlay = false, ignoreManaCost = false, advanceGroupException = false, sourceZones: readonly string[] = ['hand', 'skill']): string | undefined {
   if (hasEffectDefeat(s, p)) return 'defeated_cannot_play';
   const c = card(s, sourceId); const d = definition(s, sourceId); if (!d) return 'unsupported';
   if (d.mode !== 'automatic') return d.mode;
-  if (c.controllerPlayerId !== p || !['hand', 'skill'].includes(c.zone) || player(s, p).status !== 'active') return 'illegal_action';
+  if (c.controllerPlayerId !== p || !sourceZones.includes(c.zone) || player(s, p).status !== 'active') return 'illegal_action';
   if (c.zone === 'skill' && isActivationOnlyDefinition(s, c.definitionId)) return 'activation_only';
   const hasLegacyAppendOnlyMarker = d.abilities.some(a => a.effects.some(effect => effect.type === 'append_only_rule' && effect.rule !== 'ignore_battle_loss_effects'));
   const requiredAdditionalPlay = hasRequiredAdditionalPlayMarker(d);
@@ -2649,15 +2660,7 @@ export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode
     case 'draw_cards': {
       const count = numeric(s, ctx, effect.count);
       if (!Number.isSafeInteger(count) || count < 0) reject('invalid_count', 'Invalid draw count');
-      for (let i = 0; i < count; i++) {
-        if (!s.cards.some(c => c.ownerPlayerId === p.id && c.zone === 'deck')) {
-          s.cards.filter(c => c.ownerPlayerId === p.id && c.zone === 'discard').forEach(c => moveCard(s, c.instanceId, 'deck'));
-          shuffle(s, p.id);
-        }
-        const top = s.cards.find(c => c.ownerPlayerId === p.id && c.zone === 'deck');
-        if (!top) break;
-        moveCard(s, top.instanceId, 'hand');
-      }
+      drawCardsWithAutomaticRecycle(s, ctx, count, []);
       break;
     }
     case 'play_selected_cards': playBatch(s, p.id, (ctx.selections[str(effect.target)] ?? []).map(cardInstanceId =>
@@ -2759,6 +2762,7 @@ export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode
       recordConsecutivePlay(s, ctx.sourceCardId, effect.face === 'face_down');
       moveCard(s, ctx.sourceCardId, cardPlayClassification(s, ctx.sourceCardId).destinationZone);
       r.cardState[ctx.sourceCardId] = { active: effect.face === 'face_down' ? false : true, faceDown: effect.face === 'face_down', playedRound: s.round.roundNumber };
+      recordReplayGrowthPlay(s, ctx.sourceCardId);
       if (effect.face === 'face_down') source.visibility = { scope: 'owner_only', ownerPlayerId: p.id };
       else recordCompletedFaceUpCardPlay(s, p.id);
       processEvent(s, { id: nextId(s, 'declare'), type: 'on_use_declared', playerId: p.id, sourceCardId: ctx.sourceCardId, playedCards: [{ instanceId: ctx.sourceCardId, controllerId: p.id, cardType: definition(s, ctx.sourceCardId)!.cardType, faceDown: effect.face === 'face_down' }] });
@@ -3140,6 +3144,12 @@ function findPendingTargetRestoreSpec(
 }
 
 function pendingPlayBudget(s: GameState, pending: PendingDecision, choices: string[]): { mana: number; costs: Record<string, number> } | undefined {
+  if (pending.interaction?.kind === 'discard_basic_replay_choice_v1') {
+    return {
+      mana: player(s, pending.controllerId).mana,
+      costs: Object.fromEntries(choices.map(id => [id, cardManaCost(s, id)])),
+    };
+  }
   if (pending.interaction || !Array.isArray(pending.remainingEffects)) return undefined;
   const first = pending.remainingEffects[0];
   if (pending.target.type !== 'card_instance' || !['play_selected_cards', 'play_revealed_card', 'play_card_group'].includes(str(first?.type)) ||
@@ -3406,7 +3416,35 @@ function inputVariableCalculationsMatch(s: GameState, ability: AuthoringAbility,
 
 /** Generic pending decisions are executable continuations; restore only if the current compiled ability can stage the exact persisted suffix. */
 export function isCanonicalGenericPendingDecisionForRestore(s: GameState, decision: PendingDecision): boolean {
-  if (decision.interaction) return true;
+  const interaction = decision.interaction;
+  if (interaction?.kind === 'automatic_recycle_keep_v1' || interaction?.kind === 'counter_spend_choice_v1' ||
+      interaction?.kind === 'discard_basic_replay_choice_v1') {
+    const source = s.cards.find(card => card.instanceId === interaction.sourceCardInstanceId);
+    const ability = source && definition(s, source.instanceId)?.abilities.find(ability => ability.id === interaction.abilityId);
+    if (!source || !ability || source.controllerPlayerId !== interaction.controllerId ||
+        decision.controllerId !== interaction.controllerId || decision.context.controllerId !== interaction.controllerId ||
+        interaction.createdRevision !== runtime(s).revision || interaction.continuationRef !== `${decision.id}:continuation` ||
+        ability.effects[0]?.counterKey !== interaction.counterKey) return false;
+    if (interaction.kind === 'automatic_recycle_keep_v1') {
+      const candidates = s.cards.filter(card => card.ownerPlayerId === interaction.controllerId && card.zone === 'discard').map(card => card.instanceId);
+      return isAcceptedAutomaticRecycleKeepGainCounterAbility(ability) && source.zone === 'skill' &&
+        decision.target.id === 'recycle_keep' && decision.min === 0 && decision.max === Math.min(3, candidates.length - 1) &&
+        sameSuzukaIds(interaction.candidateIds, candidates) && sameSuzukaIds(decision.candidates, candidates);
+    }
+    if (!isAcceptedDiscardBasicReplayCounterAbility(ability) || decision.context.sourceCardId !== source.instanceId ||
+        decision.context.abilityId !== ability.id || decision.remainingEffects.length) return false;
+    const counter = structuredCounterValue(s, interaction.controllerId, interaction.counterKey);
+    if (interaction.kind === 'counter_spend_choice_v1') {
+      const options = Array.from({length:Math.min(2,counter)+1}, (_, index) => `counter:${index}`);
+      return decision.target.id === 'counter_spend' && decision.min === 1 && decision.max === 1 &&
+        sameSuzukaIds(interaction.options, options) && sameSuzukaIds(decision.candidates, options);
+    }
+    const candidates = controllerDiscardBasicAttackIds(s, interaction.controllerId);
+    return decision.target.id === 'discard_basic_replay' && interaction.counterSpent <= counter &&
+      decision.min === 0 && decision.max === Math.min(3 + interaction.counterSpent, candidates.length) &&
+      sameSuzukaIds(interaction.candidateIds, candidates) && sameSuzukaIds(decision.candidates, candidates);
+  }
+  if (interaction) return true;
   try {
     if (decision.controllerId !== decision.context.controllerId) return false;
     const source = restoredPhysicalSource(s, decision.context.sourceCardId);
@@ -4925,6 +4963,17 @@ function pushResourceDirectives(s: GameState, ctx: EffectContext, results: Known
 }
 
 function executeResolutionEffects(s: GameState, ctx: EffectContext, effects: RuleNode[]): void {
+  const draw = effects.at(-1);
+  // The current typed draw routes end in a fixed, unbound draw. Run the
+  // transactional prefix first, then suspend only that final draw if needed.
+  if (draw?.type === 'draw_cards' && draw.bind === undefined && Number.isSafeInteger(draw.count) && Number(draw.count) > 0 &&
+      acceptedRecycleProvider(s, ctx.controllerId) &&
+      s.cards.filter(instance => instance.ownerPlayerId === ctx.controllerId && instance.zone === 'deck').length < Number(draw.count) &&
+      s.cards.some(instance => instance.ownerPlayerId === ctx.controllerId && instance.zone === 'discard')) {
+    if (effects.length > 1) executeResolutionEffects(s, ctx, effects.slice(0, -1));
+    drawCardsWithAutomaticRecycle(s, ctx, Number(draw.count), []);
+    return;
+  }
   try {
     const ability = abilityDefinition(s, ctx.sourceCardId, ctx.abilityId);
     const targetZones = resolutionTargetZones(ability.targets);
@@ -5031,8 +5080,151 @@ function executeFixedControllerManaCost(s: GameState, ctx: EffectContext, a: Aut
   executeResolutionEffects(s, ctx, a.cost);
 }
 
+function sameSuzukaIds(a: string[], b: string[]): boolean { return a.length === b.length && a.every((id, index) => id === b[index]); }
+
+function structuredCounterValue(s: GameState, playerId: string, key: string): number {
+  const value = runtime(s).structuredPlayerFlagsByPlayer?.[playerId]?.[key];
+  if (value === undefined) return 0;
+  if (!Number.isSafeInteger(value) || Number(value) < 0) reject('invalid_state', 'Structured counter is invalid');
+  return Number(value);
+}
+function setStructuredCounter(s: GameState, playerId: string, key: string, value: number): void {
+  if (!Number.isSafeInteger(value) || value < 0) reject('invalid_state', 'Structured counter is invalid');
+  const counters = (runtime(s).structuredPlayerFlagsByPlayer ??= {});
+  (counters[playerId] ??= {})[key] = value;
+}
+function acceptedRecycleProvider(s: GameState, controllerId: string): { sourceCardId: string; ability: AuthoringAbility; counterKey: string } | undefined {
+  const found: Array<{ sourceCardId: string; ability: AuthoringAbility; counterKey: string }> = [];
+  for (const physical of s.cards) {
+    if (physical.controllerPlayerId !== controllerId || physical.zone !== 'skill') continue;
+    const d = runtime(s).pack.cards[physical.definitionId];
+    if (!d) continue;
+    for (const ability of d.abilities) {
+      if (!isAcceptedAutomaticRecycleKeepGainCounterAbility(ability)) continue;
+      found.push({ sourceCardId: physical.instanceId, ability, counterKey: str(ability.effects[0]?.counterKey) });
+    }
+  }
+  if (found.length > 1) reject('resolution_failed', 'Conflicting automatic recycle providers');
+  return found[0];
+}
+export function drawOpeningCardsWithRecycleChoice(s: GameState, playerId: string, count: number): boolean | undefined {
+  const provider = acceptedRecycleProvider(s, playerId);
+  if (!provider) return undefined;
+  const draw = context(s, provider.sourceCardId, provider.ability.id);
+  const suspended = drawCardsWithAutomaticRecycle(s, draw, count, []);
+  if (suspended) runtime(s).revision++;
+  return suspended;
+}
+
+function controllerDiscardBasicAttackIds(s: GameState, controllerId: string): string[] {
+  return s.cards.filter((physical) => physical.ownerPlayerId === controllerId && physical.controllerPlayerId === controllerId &&
+    physical.zone === 'discard' && runtime(s).pack.cards[physical.definitionId]?.cardType === 'basic_attack' &&
+    !playFailure(s, controllerId, physical.instanceId, false, true, true, true, false, false, false, ['discard']))
+    .map(physical => physical.instanceId);
+}
+function stageAutomaticRecycleKeepDecision(s: GameState, ctx: EffectContext, remainingDraws: number, remainingEffects: RuleNode[]): boolean {
+  const provider = acceptedRecycleProvider(s, ctx.controllerId);
+  const candidates = s.cards.filter((physical) => physical.ownerPlayerId === ctx.controllerId && physical.zone === 'discard').map((physical) => physical.instanceId);
+  if (!provider || candidates.length === 0) return false;
+  const max = Math.min(3, Math.max(0, candidates.length - 1));
+  const id = nextId(s, 'automatic-recycle-keep');
+  runtime(s).pendingDecision = {
+    id, controllerId: ctx.controllerId,
+    target: { id: 'recycle_keep', type: 'card_instance', scope: { zone: 'discard', owner: 'controller' }, count: { min: 0, max } },
+    candidates, min: 0, max, context: structuredClone(ctx), remainingEffects: structuredClone(remainingEffects),
+    interaction: {
+      kind: 'automatic_recycle_keep_v1', template: 'target', visibility: 'owner_only', cancelPolicy: 'forbidden',
+      sourceCardInstanceId: provider.sourceCardId, abilityId: provider.ability.id, createdRevision: runtime(s).revision + 1,
+      continuationRef: `${id}:continuation`, controllerId: ctx.controllerId, counterKey: provider.counterKey,
+      candidateIds: [...candidates], keepMax: 3, gain: 1, remainingDraws,
+      constraints: { kind: 'target', targetKind: 'card', min: 0, max, distinct: true },
+    },
+  };
+  return true;
+}
+function drawCardsWithAutomaticRecycle(s: GameState, ctx: EffectContext, count: number, remainingEffects: RuleNode[]): boolean {
+  for (let remaining = count; remaining > 0; remaining--) {
+    if (!s.cards.some((physical) => physical.ownerPlayerId === ctx.controllerId && physical.zone === 'deck')) {
+      const discard = s.cards.filter((physical) => physical.ownerPlayerId === ctx.controllerId && physical.zone === 'discard');
+      if (discard.length === 0) return false;
+      if (stageAutomaticRecycleKeepDecision(s, ctx, remaining, remainingEffects)) return true;
+      for (const physical of discard) moveCard(s, physical.instanceId, 'deck');
+      shuffle(s, ctx.controllerId);
+    }
+    const top = s.cards.find((physical) => physical.ownerPlayerId === ctx.controllerId && physical.zone === 'deck');
+    if (!top) return false;
+    moveCard(s, top.instanceId, 'hand');
+  }
+  return false;
+}
+function stageDiscardBasicReplayCounterDecision(s: GameState, ctx: EffectContext, ability: AuthoringAbility): void {
+  const effect = ability.effects[0]!;
+  const key = str(effect.counterKey);
+  const available = Math.min(2, structuredCounterValue(s, ctx.controllerId, key));
+  const options = Array.from({ length: available + 1 }, (_, index) => `counter:${index}`);
+  const id = nextId(s, 'counter-spend-choice');
+  runtime(s).pendingDecision = {
+    id, controllerId: ctx.controllerId,
+    target: { id: 'counter_spend', type: 'choice', options: options.map((option) => ({ id: option })), count: { min: 1, max: 1 } },
+    candidates: options, min: 1, max: 1, context: structuredClone(ctx), remainingEffects: [],
+    interaction: {
+      kind: 'counter_spend_choice_v1', template: 'target', visibility: 'owner_only', cancelPolicy: 'forbidden',
+      sourceCardInstanceId: ctx.sourceCardId, abilityId: ctx.abilityId, createdRevision: runtime(s).revision + 1,
+      continuationRef: `${id}:continuation`, controllerId: ctx.controllerId, counterKey: key, maxSpend: 2, baseCount: 3,
+      options: [...options], constraints: { kind: 'target', targetKind: 'choice', min: 1, max: 1, distinct: true },
+    },
+  };
+}
+function recordReplayGrowthPlay(s: GameState, instanceId: string): void {
+  if (!definition(s, instanceId)?.abilities.some(isAcceptedPhysicalCardReplayGrowthAbility)) return;
+  const counts = (runtime(s).cardPlayCountByInstance ??= {});
+  const next = (counts[instanceId] ?? 0) + 1;
+  if (!Number.isSafeInteger(next) || next < 1) reject('invalid_state', 'Physical replay-growth play count is invalid');
+  counts[instanceId] = next;
+}
+
+function executePhysicalReplayGrowth(s: GameState, ctx: EffectContext, ability: AuthoringAbility): void {
+  const event = ctx.event;
+  const source = card(s, ctx.sourceCardId);
+  const sourceState = runtime(s).cardState[ctx.sourceCardId];
+  if (!event || event.type !== 'on_card_played' || event.sourceCardId !== ctx.sourceCardId || event.playerId !== ctx.controllerId ||
+      source.controllerPlayerId !== ctx.controllerId || source.zone !== 'attack_area' || sourceState?.active !== true || sourceState.faceDown === true) {
+    reject('invalid_event', 'Physical replay-growth requires the exact live played source');
+  }
+  const playCount = runtime(s).cardPlayCountByInstance?.[ctx.sourceCardId] ?? 0;
+  if (!Number.isSafeInteger(playCount) || playCount < 1) reject('invalid_state', 'Physical replay-growth play count is invalid');
+  const currentCost = cardManaCost(s, ctx.sourceCardId);
+  if (!Number.isSafeInteger(currentCost) || currentCost < 0) reject('invalid_state', 'Physical replay-growth current cost is invalid');
+  const top = s.cards.filter((physical) => physical.ownerPlayerId === ctx.controllerId && physical.zone === 'deck').slice(0, 3);
+  let matched = false;
+  for (const physical of top) {
+    const d = runtime(s).pack.cards[physical.definitionId];
+    const printed = Number(d?.cardFace.basePower);
+    if (Number.isFinite(printed) && printed === 4) matched = true;
+    moveCard(s, physical.instanceId, 'discard');
+    physical.visibility = { scope: 'public' };
+    runtime(s).events.push({ type: 'card_revealed_and_discarded', playerId: ctx.controllerId, sourceCardId: ctx.sourceCardId,
+      abilityId: ctx.abilityId, cardInstanceId: physical.instanceId });
+  }
+  if (matched) sourceState.roundPowerBonus = { round: s.round.roundNumber, amount: currentCost, sourceAbilityId: ability.id };
+}
+
 function executeEffects(s: GameState, ctx: EffectContext, effects: RuleNode[]): void {
   const a = abilityDefinition(s, ctx.sourceCardId, ctx.abilityId);
+  if (isAcceptedSpendCounterIgnoreBattleLossAbility(a)) {
+    const key = str(a.effects[0]?.counterKey);
+    const current = structuredCounterValue(s, ctx.controllerId, key);
+    if (current < 1) reject('insufficient_resource', 'Counter is required');
+    setStructuredCounter(s, ctx.controllerId, key, current - 1);
+    (runtime(s).effectDefeatImmunityRoundByPlayer ??= {})[ctx.controllerId] = s.round.roundNumber;
+    runtime(s).events.push({
+      type:'paid_effect_defeat_immunity', playerId:ctx.controllerId, sourceCardId:ctx.sourceCardId, abilityId:ctx.abilityId,
+      delta:-1, before:current, after:current-1, details:{round:String(s.round.roundNumber),counterKey:key},
+    });
+    return;
+  }
+  if (isAcceptedDiscardBasicReplayCounterAbility(a)) { stageDiscardBasicReplayCounterDecision(s, ctx, a); return; }
+  if (isAcceptedPhysicalCardReplayGrowthAbility(a)) { executePhysicalReplayGrowth(s, ctx, a); return; }
   applyResolutionSnapshots(s, ctx, a);
   if (isActualLossPowerCandidate(a)) {
     if (!lowerActualLossPower(a)) reject('unsupported','Unsupported actual-loss power sequence');
@@ -5287,6 +5479,12 @@ function executeEffects(s: GameState, ctx: EffectContext, effects: RuleNode[]): 
       executeEffects(s, ctx, [...(branch ? nodes(branch.then ?? branch.else) : []), ...effects.slice(i + 1)]);
       return;
     }
+    if (effect.type === 'draw_cards') {
+      const count = numeric(s, ctx, effect.count);
+      if (!Number.isSafeInteger(count) || count < 0) reject('invalid_count', 'Invalid draw count');
+      if (drawCardsWithAutomaticRecycle(s, ctx, count, effects.slice(i + 1))) return;
+      continue;
+    }
     resolveEffect(s, ctx, effect);
   }
   installOngoing(s, ctx, a);
@@ -5414,6 +5612,9 @@ export function executeAbility(s: GameState, ctx: EffectContext): void {
 
 function executeAbilityMutable(s: GameState, ctx: EffectContext): void {
   const a = abilityDefinition(s, ctx.sourceCardId, ctx.abilityId);
+  if (containsDeckRecycleReplayGrowthPrivilegedNode(a) && !isAcceptedDeckRecycleReplayGrowthAbility(a)) {
+    reject('resolution_failed', 'Unsupported deck recycle/replay/growth semantic shape');
+  }
   if (a.execution.mode !== 'automatic') reject(a.execution.mode, 'Ability requires an adapter or host ruling');
   if ((a.activation.trigger !== 'on_card_enters_skill_zone' && isSetupCreateToSkillCandidate(a)) && !isSetupCreateToSkillSemantic(a)) {
     reject('resolution_failed', 'Unsupported setup create-to-skill semantic shape.');
@@ -5666,6 +5867,23 @@ function processEventWithinDispatch(s: GameState, event: AbilityEvent): void {
     }
   }
 
+  if (event.type === 'after_battle_ended' &&
+      event.battlePhaseResolutionId === `battle-phase:${s.round.roundNumber}` &&
+      event.id === `${event.battlePhaseResolutionId}:after_battle_ended`) {
+    const returnedOwners = new Set<string>();
+    for (const instance of s.cards) {
+      const physical = runtime(s).cardState[instance.instanceId];
+      const marker = physical?.returnToDeckAfterBattle;
+      if (!physical || marker?.round !== s.round.roundNumber) continue;
+      delete physical.returnToDeckAfterBattle;
+      if (instance.ownerPlayerId === marker.controllerId && instance.controllerPlayerId === marker.controllerId &&
+          ['discard', 'attack_area'].includes(instance.zone)) {
+        moveCard(s, instance.instanceId, 'deck');
+        returnedOwners.add(marker.controllerId);
+      }
+    }
+    for (const ownerId of returnedOwners) shuffle(s, ownerId);
+  }
   settlePendingRulerSealRewards(s, event);
   try { settlePendingSourceCardReturns(s, event); } catch (error) { reject('resolution_failed', error instanceof Error ? error.message : 'Source-card return failed'); }
   if (event.type === 'after_battle_result_determined') recordCurrentRoundCombatWinsFromBattleResult(s, event);
@@ -5767,6 +5985,7 @@ export function advanceAbilityPhase(s: GameState, next: PhaseName, round = s.rou
     runtime(copy).pendingSourceCardReturns = runtime(copy).pendingSourceCardReturns.filter((entry) => entry.round >= round);
     runtime(copy).pendingPreBattleDefeats = [];
     runtime(copy).attackPlayFacts = [];
+    delete runtime(copy).effectDefeatImmunityRoundByPlayer;
     runtime(copy).phaseAbilityReplacements = (runtime(copy).phaseAbilityReplacements ?? []).filter(entry => entry.round >= round);
     runtime(copy).pendingPlayerActionEnds = (runtime(copy).pendingPlayerActionEnds ?? []).filter(entry => entry.round >= round);
     runtime(copy).manaGainedThisRound = { round, byPlayer: {} };
@@ -6004,6 +6223,97 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
       const selected = command.selectedIds;
       if (d.interaction) {
         const meta = d.interaction;
+        if (meta.kind === 'automatic_recycle_keep_v1') {
+          const source = s.cards.find((candidate) => candidate.instanceId === meta.sourceCardInstanceId);
+          const ability = source ? abilityDefinition(s, meta.sourceCardInstanceId, meta.abilityId) : undefined;
+          const currentCandidates = s.cards.filter((physical) => physical.ownerPlayerId === meta.controllerId && physical.zone === 'discard').map((physical) => physical.instanceId);
+          const effect = ability?.effects[0];
+          const expectedMax = Math.min(3, Math.max(0, currentCandidates.length - 1));
+          if (!source || source.controllerPlayerId !== meta.controllerId || source.zone !== 'skill' || !ability ||
+              !isAcceptedAutomaticRecycleKeepGainCounterAbility(ability) || str(effect?.counterKey) !== meta.counterKey ||
+              d.controllerId !== meta.controllerId || playerId !== meta.controllerId || d.context.controllerId !== meta.controllerId ||
+              meta.createdRevision !== r.revision || meta.continuationRef !== `${d.id}:continuation` || meta.keepMax !== 3 || meta.gain !== 1 ||
+              meta.remainingDraws < 1 || !Number.isSafeInteger(meta.remainingDraws) || meta.constraints.kind !== 'target' ||
+              meta.constraints.targetKind !== 'card' || meta.constraints.min !== 0 || meta.constraints.max !== expectedMax ||
+              d.min !== 0 || d.max !== expectedMax || !sameSuzukaIds(meta.candidateIds, currentCandidates) ||
+              !sameSuzukaIds(d.candidates, currentCandidates) || !Array.isArray(selected) || selected.length > expectedMax ||
+              new Set(selected).size !== selected.length || selected.some((id) => !currentCandidates.includes(id))) {
+            reject('resolution_failed', 'Corrupt or stale automatic-recycle keep interaction state');
+          }
+          const kept = new Set(selected);
+          for (const instanceId of currentCandidates) if (!kept.has(instanceId)) moveCard(s, instanceId, 'deck');
+          if (currentCandidates.length > kept.size) shuffle(s, meta.controllerId);
+          setStructuredCounter(s, meta.controllerId, meta.counterKey, structuredCounterValue(s, meta.controllerId, meta.counterKey) + 1);
+          delete r.pendingDecision;
+          if (!drawCardsWithAutomaticRecycle(s, d.context, meta.remainingDraws, d.remainingEffects)) {
+            if (d.remainingEffects.length) executeEffects(s, d.context, d.remainingEffects);
+          }
+          break;
+        }
+        if (meta.kind === 'counter_spend_choice_v1') {
+          const source = s.cards.find((candidate) => candidate.instanceId === meta.sourceCardInstanceId);
+          const ability = source ? abilityDefinition(s, meta.sourceCardInstanceId, meta.abilityId) : undefined;
+          const effect = ability?.effects[0];
+          const currentCounter = structuredCounterValue(s, meta.controllerId, meta.counterKey);
+          const expectedOptions = Array.from({ length: Math.min(2, currentCounter) + 1 }, (_, index) => `counter:${index}`);
+          if (!source || source.controllerPlayerId !== meta.controllerId || !ability || !isAcceptedDiscardBasicReplayCounterAbility(ability) ||
+              str(effect?.counterKey) !== meta.counterKey || d.controllerId !== meta.controllerId || playerId !== meta.controllerId ||
+              d.context.controllerId !== meta.controllerId || d.context.sourceCardId !== meta.sourceCardInstanceId || d.context.abilityId !== meta.abilityId ||
+              meta.createdRevision !== r.revision || meta.continuationRef !== `${d.id}:continuation` || meta.maxSpend !== 2 || meta.baseCount !== 3 ||
+              meta.constraints.kind !== 'target' || meta.constraints.targetKind !== 'choice' || meta.constraints.min !== 1 || meta.constraints.max !== 1 ||
+              !sameSuzukaIds(meta.options, expectedOptions) || !sameSuzukaIds(d.candidates, expectedOptions) ||
+              !Array.isArray(selected) || selected.length !== 1 || !expectedOptions.includes(selected[0]!)) {
+            reject('resolution_failed', 'Corrupt or stale counter-spend interaction state');
+          }
+          const counterSpent = Number(selected[0]!.slice('counter:'.length));
+          const candidateIds = controllerDiscardBasicAttackIds(s, meta.controllerId);
+          const max = Math.min(3 + counterSpent, candidateIds.length);
+          const id = nextId(s, 'discard-basic-replay-choice');
+          r.pendingDecision = {
+            id, controllerId: meta.controllerId,
+            target: { id: 'discard_basic_replay', type: 'card_instance', scope: { zone: 'discard', owner: 'controller' }, count: { min: 0, max } },
+            candidates: [...candidateIds], min: 0, max, context: structuredClone(d.context), remainingEffects: [],
+            interaction: {
+              kind: 'discard_basic_replay_choice_v1', template: 'target', visibility: 'owner_only', cancelPolicy: 'forbidden',
+              sourceCardInstanceId: meta.sourceCardInstanceId, abilityId: meta.abilityId, createdRevision: r.revision + 1,
+              continuationRef: `${id}:continuation`, controllerId: meta.controllerId, counterKey: meta.counterKey,
+              counterSpent, baseCount: 3, candidateIds: [...candidateIds],
+              constraints: { kind: 'target', targetKind: 'card', min: 0, max, distinct: true },
+            },
+          };
+          break;
+        }
+        if (meta.kind === 'discard_basic_replay_choice_v1') {
+          const source = s.cards.find((candidate) => candidate.instanceId === meta.sourceCardInstanceId);
+          const ability = source ? abilityDefinition(s, meta.sourceCardInstanceId, meta.abilityId) : undefined;
+          const effect = ability?.effects[0];
+          const currentCounter = structuredCounterValue(s, meta.controllerId, meta.counterKey);
+          const currentCandidates = controllerDiscardBasicAttackIds(s, meta.controllerId);
+          const expectedMax = Math.min(3 + meta.counterSpent, currentCandidates.length);
+          if (!source || source.controllerPlayerId !== meta.controllerId || !ability || !isAcceptedDiscardBasicReplayCounterAbility(ability) ||
+              str(effect?.counterKey) !== meta.counterKey || meta.counterSpent < 0 || meta.counterSpent > 2 || currentCounter < meta.counterSpent ||
+              d.controllerId !== meta.controllerId || playerId !== meta.controllerId || d.context.controllerId !== meta.controllerId ||
+              d.context.sourceCardId !== meta.sourceCardInstanceId || d.context.abilityId !== meta.abilityId || meta.createdRevision !== r.revision ||
+              meta.continuationRef !== `${d.id}:continuation` || meta.baseCount !== 3 || meta.constraints.kind !== 'target' ||
+              meta.constraints.targetKind !== 'card' || meta.constraints.min !== 0 || meta.constraints.max !== expectedMax || d.min !== 0 || d.max !== expectedMax ||
+              !sameSuzukaIds(meta.candidateIds, currentCandidates) || !sameSuzukaIds(d.candidates, currentCandidates) ||
+              !Array.isArray(selected) || selected.length > expectedMax || new Set(selected).size !== selected.length ||
+              selected.some((id) => !currentCandidates.includes(id))) {
+            reject('resolution_failed', 'Corrupt or stale discard-basic replay interaction state');
+          }
+          delete r.pendingDecision;
+          setStructuredCounter(s, meta.controllerId, meta.counterKey, currentCounter - meta.counterSpent);
+          if (selected.length > 0) {
+            playBatch(s, meta.controllerId, selected.map((instanceId) => ({ type: 'play_card', cardInstanceId: instanceId })), 'effect', false, false, ['discard']);
+            for (const instanceId of selected) {
+              const state = runtime(s).cardState[instanceId];
+              if (!state || state.active !== true || state.faceDown === true) reject('resolution_failed', 'Discard replay did not enter active state');
+              state.returnToDeckAfterBattle = { round: s.round.roundNumber, controllerId: meta.controllerId,
+                sourceCardId: meta.sourceCardInstanceId, abilityId: meta.abilityId };
+            }
+          }
+          break;
+        }
         if (meta.kind === 'opponent_close_non_residual_to_one_v1') {
           if (!hasExactOpponentCloseToOneDecisionRootKeys(d) || !hasExactOpponentCloseToOneInteractionRootKeys(meta)) {
             reject('resolution_failed', 'Corrupt or stale opponent close-to-one interaction state');
@@ -6290,7 +6600,7 @@ function recordConsecutivePlay(s: GameState, sourceId: string, faceDown: boolean
 }
 
 function playBatch(s: GameState, playerId: string, choices: PlayCardAction[], quota: 'regular' | 'effect' = 'regular', waiveManaCost = false,
-  advanceGroupException = false): void {
+  advanceGroupException = false, sourceZones: readonly string[] = ['hand', 'skill']): void {
   if (hasEffectDefeat(s, playerId)) reject('defeated_cannot_play', 'A defeated player cannot play cards');
   if (new Set(choices.map(c => c.cardInstanceId)).size !== choices.length) reject('illegal_action', 'Duplicate card in play batch');
   const faceUpChoiceCount = choices.filter((choice) => choice.faceDown !== true).length;
@@ -6321,7 +6631,7 @@ function playBatch(s: GameState, playerId: string, choices: PlayCardAction[], qu
     const allowRequiredAdditional = quota === 'regular' && requiredAdditionalIds.has(c.cardInstanceId) && regularAttackChoices > 0;
     const failure = quota === 'effect' && c.faceDown === true
       ? faceDownEffectPlayFailure(s, playerId, c.cardInstanceId)
-      : playFailure(s, playerId, c.cardInstanceId, c.faceDown === true, true, quota === 'effect', quota === 'effect', allowRequiredAdditional, waiveManaCost, advanceGroupException);
+      : playFailure(s, playerId, c.cardInstanceId, c.faceDown === true, true, quota === 'effect', quota === 'effect', allowRequiredAdditional, waiveManaCost, advanceGroupException, sourceZones);
     if (failure) reject(failure, 'Card cannot be played in this batch');
     const quotedMana = c.faceDown ? 0 : cardManaCost(s, c.cardInstanceId);
     quotedManaByCard.set(c.cardInstanceId, quotedMana);
@@ -6354,6 +6664,7 @@ function playBatch(s: GameState, playerId: string, choices: PlayCardAction[], qu
     if (cardPlayClassification(s, c.cardInstanceId).playKind === 'attack') (runtime(s).attackPlayFacts ??= []).push({ instanceId: c.cardInstanceId, definitionId: card(s, c.cardInstanceId).definitionId, playerId, round: s.round.roundNumber, faceDown: !!c.faceDown });
     recordConsecutivePlay(s, c.cardInstanceId, c.faceDown === true);
     runtime(s).cardState[c.cardInstanceId] = { active: !c.faceDown, faceDown: !!c.faceDown, playedRound: s.round.roundNumber, paidManaOnPlay: paidManaByCard.get(c.cardInstanceId)! };
+    recordReplayGrowthPlay(s, c.cardInstanceId);
     if (c.faceDown) card(s, c.cardInstanceId).visibility = { scope: 'owner_only', ownerPlayerId: playerId };
     
     // Track noble phantasm costs for cards with 宝具 attribute

@@ -1,3 +1,4 @@
+import { isAcceptedSpendCounterIgnoreBattleLossAbility, isAcceptedPhysicalCardReplayGrowthAbility, isAcceptedDiscardBasicReplayCounterAbility } from './ability/deck-recycle-replay-growth-capability';
 import { projectHistoricalScoringPayload } from './core/scoring-resolver';
 import { dueRoundPlayBonuses } from './ability/round-play-bonus';
 import { dissolveTemporaryAttacks, validTemporaryAttackState, validRoundHandVisibilityState } from './ability/temporary-attacks';
@@ -9,6 +10,7 @@ import { resolveStandardRoundEnd, type StandardMatchOutcome } from './core/elimi
 import {
   advanceAbilityPhase,
   dispatchAbilityCommand,
+  drawOpeningCardsWithRecycleChoice,
   initializeAbilityRuntime,
   initializeActionTurns,
   actionTurnProgress,
@@ -576,6 +578,18 @@ function isRestorePendingInteraction(value: unknown): boolean {
       typeof value.kind !== 'string' || typeof value.sourceCardInstanceId !== 'string' || typeof value.abilityId !== 'string' ||
       !isRestoreSafeInteger(value.createdRevision) || typeof value.continuationRef !== 'string') return false;
   switch (value.kind) {
+    case 'automatic_recycle_keep_v1':
+      return typeof value.controllerId === 'string' && typeof value.counterKey === 'string' &&
+        isRestoreStringArray(value.candidateIds) && value.keepMax === 3 && value.gain === 1 &&
+        isRestoreSafeInteger(value.remainingDraws, 1) && isRestoreInteractionConstraints(value.constraints, ['card']);
+    case 'counter_spend_choice_v1':
+      return typeof value.controllerId === 'string' && typeof value.counterKey === 'string' &&
+        value.maxSpend === 2 && value.baseCount === 3 && isRestoreStringArray(value.options) &&
+        isRestoreInteractionConstraints(value.constraints, ['choice']);
+    case 'discard_basic_replay_choice_v1':
+      return typeof value.controllerId === 'string' && typeof value.counterKey === 'string' &&
+        isRestoreSafeInteger(value.counterSpent) && Number(value.counterSpent) <= 2 &&
+        value.baseCount === 3 && isRestoreStringArray(value.candidateIds) && isRestoreInteractionConstraints(value.constraints, ['card']);
     case 'private_optional_hand_play_v1':
       return isRestoreInteractionConstraints(value.constraints, ['card']);
     case 'alter_ego_attribute_choice_v1':
@@ -627,6 +641,12 @@ function isRestoreCardRuntimeState(value: unknown): boolean {
     Number.isSafeInteger(value.playedRound) && (value.paidManaOnPlay === undefined ||
       (typeof value.paidManaOnPlay === 'number' && Number.isFinite(value.paidManaOnPlay))) &&
     (value.values === undefined || isRestoreFiniteNumberMap(value.values) && Object.keys(value.values).every(isStoredCardValueId)) &&
+    (value.returnToDeckAfterBattle === undefined || isRestoreRecord(value.returnToDeckAfterBattle) &&
+      isRestoreSafeInteger(value.returnToDeckAfterBattle.round, 1) && typeof value.returnToDeckAfterBattle.controllerId === 'string' &&
+      typeof value.returnToDeckAfterBattle.sourceCardId === 'string' && typeof value.returnToDeckAfterBattle.abilityId === 'string') &&
+    (value.roundPowerBonus === undefined || isRestoreRecord(value.roundPowerBonus) &&
+      isRestoreSafeInteger(value.roundPowerBonus.round, 1) && isRestoreSafeInteger(value.roundPowerBonus.amount) &&
+      typeof value.roundPowerBonus.sourceAbilityId === 'string') &&
     (value.reversed === undefined || typeof value.reversed === 'boolean') &&
     (value.attributeOverrides === undefined || isRestoreStringArray(value.attributeOverrides));
 }
@@ -701,6 +721,12 @@ function isRestoreRoundPlayCounters(value: unknown): boolean {
 }
 
 function isRestoreAbilityRuntimeBoundary(value: unknown, packKind: MatchSessionRestorePackKind): boolean {
+  if (!isRestoreRecord(value)) return false;
+  if (value.structuredPlayerFlagsByPlayer !== undefined &&
+      (!isRestoreRecord(value.structuredPlayerFlagsByPlayer) || !Object.values(value.structuredPlayerFlagsByPlayer).every(isRestoreNonNegativeIntegerMap))) return false;
+  if (value.effectDefeatImmunityRoundByPlayer !== undefined && !isRestoreNonNegativeIntegerMap(value.effectDefeatImmunityRoundByPlayer)) return false;
+  if (value.cardPlayCountByInstance !== undefined && !isRestoreNonNegativeIntegerMap(value.cardPlayCountByInstance)) return false;
+
   if (value === undefined) return true;
   if (!isRestoreRecord(value) || !isRestoreAbilityPack(value.pack, packKind) || !isRestoreRecord(value.cardState) ||
       !Object.values(value.cardState).every(isRestoreCardRuntimeState) ||
@@ -974,6 +1000,7 @@ function isRestoreAbilityRuntimeReferences(
     if (!Object.keys(rawState.values as object).every(id => declarations.has(id))) return false;
   }
   const playerKeyedMaps = [
+    'structuredPlayerFlagsByPlayer','effectDefeatImmunityRoundByPlayer',
     'playerStatusKeysByPlayer','combatWinRoundByPlayer','manaCaps','noblePhantasmCostsThisRound','movementDistanceThisRound',
     'battlefieldsPassedOrStayedThisRound',
   ] as const;
@@ -1111,6 +1138,26 @@ function isRestoreGameState(value: unknown, packKind: MatchSessionRestorePackKin
 
   if (!validEffectDefeatState(value as unknown as GameState) || !validTemporaryAttackState(value as unknown as GameState)) return false;
   if (!validRoundHandVisibilityState(value as unknown as GameState)) return false;
+  const cardRuntime = (value as unknown as GameState).abilityRuntime!;
+  const physicalCards = new Map((value as unknown as GameState).cards.map(card => [card.instanceId, card]));
+  const abilitiesFor = (instanceId: string) => cardRuntime.pack.cards[physicalCards.get(instanceId)?.definitionId ?? '']?.abilities ?? [];
+  for (const [id, count] of Object.entries(cardRuntime.cardPlayCountByInstance ?? {})) {
+    if (count < 1 || !abilitiesFor(id).some(isAcceptedPhysicalCardReplayGrowthAbility)) return false;
+  }
+  for (const [id, physical] of Object.entries(cardRuntime.cardState)) {
+    if (physical.roundPowerBonus && !abilitiesFor(id).some(ability =>
+      ability.id === physical.roundPowerBonus?.sourceAbilityId && isAcceptedPhysicalCardReplayGrowthAbility(ability))) return false;
+    const replay = physical.returnToDeckAfterBattle;
+    if (replay && (physicalCards.get(id)?.ownerPlayerId !== replay.controllerId ||
+        !abilitiesFor(replay.sourceCardId).some(ability => ability.id === replay.abilityId && isAcceptedDiscardBasicReplayCounterAbility(ability)))) return false;
+  }
+  for (const [controllerId, round] of Object.entries(cardRuntime.effectDefeatImmunityRoundByPlayer ?? {})) {
+    if (round !== (value as unknown as GameState).round.roundNumber ||
+        !cardRuntime.events.some(event => event.type === 'paid_effect_defeat_immunity' &&
+          event.playerId === controllerId && event.sourceCardId && event.delta === -1 && event.details?.round === String(round) &&
+          abilitiesFor(event.sourceCardId).some(ability => ability.id === event.abilityId &&
+            ability.effects[0]?.counterKey === event.details?.counterKey && isAcceptedSpendCounterIgnoreBattleLossAbility(ability)))) return false;
+  }
   const eventCatalog = isRestoreRecord(pack.eventCatalog) ? pack.eventCatalog : {};
   const eventIds = new Set([...eventCardById.keys(), ...Object.keys(eventCatalog)]);
   const eventArrays = ['eventDeck','eventOutsideGame'] as const;
@@ -1156,8 +1203,16 @@ function isRestoreGameState(value: unknown, packKind: MatchSessionRestorePackKin
   }
   const reveal = matchReveal(restoredState);
   const opening = (value.modeState as Record<string, unknown> | undefined)?.roundOpening;
-  if (opening !== undefined && (!isRestoreRecord(opening) || !isRestoreSafeInteger(opening.nextEvent) ||
-      opening.nextEvent > 8 || !reveal || restoredState.round.activePhase !== 'round_start')) return false;
+  if (opening !== undefined) {
+    if (!isRestoreRecord(opening) || !isRestoreSafeInteger(opening.nextEvent) ||
+        opening.nextEvent > 8 || restoredState.round.activePhase !== 'round_start') return false;
+    if (opening.drawCursor === undefined) {
+      if (!reveal) return false;
+    } else if (!isRestoreSafeInteger(opening.drawCursor, 1) ||
+        Number(opening.drawCursor) > restoredState.players.filter(player => player.status === 'active').length * 2 ||
+        opening.nextEvent !== 0 || reveal ||
+        restoredState.abilityRuntime?.pendingDecision?.interaction?.kind !== 'automatic_recycle_keep_v1') return false;
+  }
   if (reveal !== undefined) {
     if (!isRestoreRecord(reveal) || reveal.round !== restoredState.round.roundNumber ||
         typeof reveal.eventId !== 'string' || !playerIds.has(reveal.controllerId) || !instanceIds.has(reveal.sourceId) ||
@@ -2728,10 +2783,17 @@ export class MatchSession {
     }
   }
 
-  private drawToHandLimit(targetState: GameState, playerId: string, limit = 3): void {
+  private drawToHandLimit(targetState: GameState, playerId: string, limit = 3): boolean {
     const handCount = targetState.cards.filter((card) => card.ownerPlayerId === playerId && card.zone === 'hand').length;
     const drawCount = Math.max(0, limit - handCount);
-    if (!drawCount) return;
+    if (!drawCount) return false;
+    const previousHandIds = new Set(targetState.cards.filter(card => card.ownerPlayerId === playerId && card.zone === 'hand').map(card => card.instanceId));
+    const recycle = drawOpeningCardsWithRecycleChoice(targetState, playerId, drawCount);
+    if (recycle !== undefined) {
+      const drawn = targetState.cards.filter(card => card.ownerPlayerId === playerId && card.zone === 'hand' && !previousHandIds.has(card.instanceId));
+      if (drawn.length) this.record('cards_drawn', `${playerId}:draw to ${limit}`, { playerId, drawn: drawn.map(card => card.instanceId), handLimit: limit }, targetState);
+      return recycle;
+    }
     const deck = targetState.cards.filter((card) => card.ownerPlayerId === playerId && card.zone === 'deck');
     const drawn = deck.slice(0, drawCount);
     if (drawn.length < drawCount) {
@@ -2755,6 +2817,7 @@ export class MatchSession {
       card.visibility = visibleScope('hand', playerId);
     }
     this.record('cards_drawn', `${playerId}:draw to ${limit}`, { playerId, drawn: drawn.map((card) => card.instanceId), handLimit: limit }, targetState);
+    return false;
   }
 
   private applyDeploymentLocationReward(playerId: string, locationId: LocationId): void {
@@ -2787,28 +2850,38 @@ export class MatchSession {
       advanceAbilityPhase(targetState, 'round_start', round);
       if (this.hasPendingInteraction(targetState)) return;
     }
-    let opening = modeStateOf(targetState).roundOpening as { nextEvent: number } | undefined;
+    const mode = modeStateOf(targetState);
+    let opening = mode.roundOpening as { nextEvent: number; drawCursor?: number } | undefined;
     if (!opening) {
       targetState.round = { roundNumber: round, activePhase: 'round_start', prioritySeat: startingSeat, startingSeat };
       for (const player of targetState.players) delete player.locationId;
-      modeStateOf(targetState).terrainAssignments = {};
+      mode.terrainAssignments = {};
       targetState.eventPlacements = [];
       delete targetState.currentSituationCardId;
-      const drawOrder = targetState.players.filter(player => player.status === 'active').sort((a, b) =>
-        Number(a.seat < startingSeat) - Number(b.seat < startingSeat) || a.seat - b.seat);
       const runtime = targetState.abilityRuntime;
       if (runtime?.roundPlayBonuses) runtime.roundPlayBonuses = runtime.roundPlayBonuses.filter(entry => entry.dueRound >= round);
-      for (const player of drawOrder) {
-        this.drawToHandLimit(targetState, player.id);
+      opening = { nextEvent: 0, drawCursor: 0 };
+      mode.roundOpening = opening;
+    }
+    if (opening.drawCursor !== undefined) {
+      if (this.hasPendingInteraction(targetState)) return;
+      const drawOrder = targetState.players.filter(player => player.status === 'active').sort((a, b) =>
+        Number(a.seat < startingSeat) - Number(b.seat < startingSeat) || a.seat - b.seat);
+      while (opening.drawCursor < drawOrder.length * 2) {
+        const index = opening.drawCursor++;
+        const player = drawOrder[Math.floor(index / 2)]!;
+        if (index % 2 === 0) {
+          if (this.drawToHandLimit(targetState, player.id)) return;
+          continue;
+        }
         const bonuses = dueRoundPlayBonuses(targetState, player.id).filter(entry => !entry.drawn);
         if (bonuses.length) {
           const currentHand = targetState.cards.filter(card => card.ownerPlayerId === player.id && card.zone === 'hand').length;
-          this.drawToHandLimit(targetState, player.id, currentHand + bonuses.length * 2);
           for (const bonus of bonuses) bonus.drawn = true;
+          if (this.drawToHandLimit(targetState, player.id, currentHand + bonuses.length * 2)) return;
         }
       }
-      opening = { nextEvent: 0 };
-      modeStateOf(targetState).roundOpening = opening;
+      delete opening.drawCursor;
       const original = round <= 8 ? targetState.situationDeck?.shift() : climaxSituations[round - 9]?.id;
       if (original && round <= 8 && this.openMatchReveal(targetState, original, { kind: 'situation' })) return;
       const situation = situationById.get(original ?? '') ?? nonClimaxSituations[0]!;
