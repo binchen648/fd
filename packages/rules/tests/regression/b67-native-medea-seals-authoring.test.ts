@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { loadAuthoringJson } from '../../src/ability/loader';
 import { playAbilityCardBatch } from '../../src/ability/interpreter';
 import { resolveBattlefield } from '../../src/core/combat-resolver';
 import {beforeAll,afterAll,describe,expect,it,vi} from 'vitest';
@@ -103,4 +105,13 @@ describe('Medea stored battle declaration and recovery', () => {
    expect(restored.state.cards.find(card => card.instanceId === id)?.zone).toBe(declare ? 'skill' : 'removed_from_game');
   });
  }
+});
+
+it('rejects activation-local stored values in printed power until the pending quote consumer is available', () => {
+ const archive = JSON.parse(readFileSync('packages/rules/tests/fixtures/b-medea-rule-breaker-isolation.json', 'utf8'));
+ const source = archive.cards.find((card: { id: string }) => card.id === 'servant.medea.skill.sc-medea-1');
+ source.cardFace.basePower = { formulaRef: 'card.storedValue', id: 'medea-battle' };
+ expect(loadAuthoringJson(archive).report).toContainEqual(expect.objectContaining({
+  cardId: source.id, path: 'cardFace.basePower', status: 'unsupported',
+ }));
 });

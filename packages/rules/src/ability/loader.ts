@@ -681,7 +681,7 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
     scan(raw.playRequirements, 'playRequirements');
     validateStoredNodes(raw.playRequirements, 'playRequirements', 'dead');
     validateStoredNodes(node(raw.cardFace).cost, 'cardFace.cost', 'dead');
-    validateStoredNodes(node(raw.cardFace).basePower, 'cardFace.basePower', 'formula');
+    validateStoredNodes(node(raw.cardFace).basePower, 'cardFace.basePower', 'dead');
     if (face.cost !== undefined && !(typeof face.cost === 'number' && Number.isFinite(face.cost) && face.cost >= 0)) {
       const cost = node(face.cost);
       if (cost.formula === undefined || Object.keys(cost).some(key => key !== 'formula' && key !== 'printedExpression') ||
