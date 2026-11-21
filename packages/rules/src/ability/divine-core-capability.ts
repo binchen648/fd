@@ -15,6 +15,7 @@ function automaticNoHost(ability: AuthoringAbility): boolean {
   return ability.execution.mode === 'automatic' && Array.isArray(ability.execution.allowedOperations) && ability.execution.allowedOperations.length === 0;
 }
 
+// The versioned field sets the latest expiry; the immediate window revokes permission when it ends.
 export function isBattleLuckCloseDrawPlayEffect(value: RuleNode): boolean {
   return value.type === BATTLE_LUCK_CLOSE_DRAW_PLAY_EFFECT &&
     value.discardAttribute === '幸运' && value.maxClosePerOpponent === 1 && value.excludePerGame === true &&

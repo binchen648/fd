@@ -29,12 +29,13 @@ const COMBAT = 'fixture.drawn.combat';
 const SECRET = 'stheno-fixture-secret';
 
 it.each([
-  { moves: false, recycle: false, returnsCard: false, phaseActions: false },
-  { moves: true, recycle: false, returnsCard: false, phaseActions: false },
-  { moves: false, recycle: true, returnsCard: false, phaseActions: false },
-  { moves: false, recycle: false, returnsCard: true, phaseActions: false },
-  { moves: false, recycle: false, returnsCard: false, phaseActions: true },
-])('continues to the next seat (move: $moves, recycle: $recycle, return: $returnsCard, phase: $phaseActions)', ({ moves, recycle, returnsCard, phaseActions }) => {
+  { moves: false, recycle: false, returnsCard: false, phaseActions: false, skipClose: false },
+  { moves: true, recycle: false, returnsCard: false, phaseActions: false, skipClose: false },
+  { moves: false, recycle: true, returnsCard: false, phaseActions: false, skipClose: false },
+  { moves: false, recycle: false, returnsCard: true, phaseActions: false, skipClose: false },
+  { moves: false, recycle: false, returnsCard: false, phaseActions: true, skipClose: false },
+  { moves: false, recycle: false, returnsCard: false, phaseActions: false, skipClose: true },
+])('continues to the next seat (move: $moves, recycle: $recycle, return: $returnsCard, phase: $phaseActions, skip: $skipClose)', ({ moves, recycle, returnsCard, phaseActions, skipClose }) => {
   const pack = loadAuthoringJson(archive);
   const suzukaId = 'servant.suzuka.skill.sc-suzuka-1';
   if (recycle) {
@@ -143,7 +144,7 @@ it.each([
     expect(session.state.cards.find(c => c.instanceId === oldHand)?.zone).toBe('hand');
     expect(runtime().structuredPlayerFlagsByPlayer?.p2?.['servant.suzuka:wisdom']).toBe(1);
   }
-  choose('p1', [otherAttack]);
+  choose('p1', skipClose ? [] : [otherAttack]);
   roundTrip();
   expect(runtime().pendingDecision?.controllerId).toBe('p2');
   expect(runtime().pendingDecision?.candidates).toEqual([drawn]);
@@ -177,6 +178,14 @@ it.each([
     expect(projectAbilityState(session.state, 'p2').responseWindow?.kind).toBe('drawn_card_phase');
     expect(projectAbilityState(session.state, 'p3').responseWindow).toBeUndefined();
     const offered = session.getPlayerView('p2').legalActions;
+    const windowId = projectAbilityState(session.state, 'p2').responseWindow!.id;
+    const projected = session.getClientProjection('p2').interactionWindows.find(window => window.id === windowId);
+    expect(projected?.legalActions).toEqual(expect.arrayContaining([
+      { type: 'activate_ability', cardInstanceId: drawn, abilityId: ACTION },
+      { type: 'activate_ability', cardInstanceId: drawn, abilityId: COMBAT },
+      { type: 'decline_this_window', windowId },
+    ]));
+    expect(session.getClientProjection('p3').interactionWindows.some(window => window.id === windowId)).toBe(false);
     expect(offered.filter(action => action.type === 'activate_ability').map(action => action.cardInstanceId)).toEqual([drawn, drawn]);
     expect(getLegalActions(session.state, 'p1')).toEqual([]);
     for (const abilityId of [ACTION, COMBAT]) {
@@ -200,9 +209,15 @@ it.each([
     expect(session.dispatchPlayerAction('p2', pass!).ok).toBe(false);
     expect(session.state.round.prioritySeat).toBe(3);
   }
-  expect(runtime().pendingDecision?.controllerId).toBe('p3');
-  expect(runtime().pendingDecision?.candidates).toEqual([otherDrawn]);
-  choose('p3', phaseActions ? [otherDrawn] : []);
+  if (skipClose) {
+    expect(runtime().pendingDecision).toBeUndefined();
+    expect(session.state.cards.find(card => card.instanceId === otherDrawn)?.zone).toBe('deck');
+    expect(session.state.cards.find(card => card.instanceId === otherAttack)?.zone).toBe('attack_area');
+  } else {
+    expect(runtime().pendingDecision?.controllerId).toBe('p3');
+    expect(runtime().pendingDecision?.candidates).toEqual([otherDrawn]);
+    choose('p3', phaseActions ? [otherDrawn] : []);
+  }
   if (phaseActions) {
     const p3Actions = session.getPlayerView('p3').legalActions;
     expect(p3Actions).toContainEqual({ type: 'activate_ability', cardInstanceId: otherDrawn, abilityId: ACTION });
@@ -211,8 +226,9 @@ it.each([
     act('p3', p3Actions.find(action => action.type === 'decline_this_window')!);
   }
   expect(session.state.players[1]?.mana).toBe(phaseActions ? 5 : 4);
-  expect(session.state.players[2]?.mana).toBe(phaseActions ? 11 : 4);
+  expect(session.state.players[2]?.mana).toBe(phaseActions ? 11 : skipClose ? 0 : 4);
   expect(runtime().pendingBattleCloseDrawPlayTransaction).toBeUndefined();
+  expect(session.state.round.prioritySeat).toBe(phaseActions ? 3 : 1);
   roundTrip();
   session.state = stepGameLoop(session.state).nextState;
   expect(session.state.round.activePhase).toBe('cleanup');
