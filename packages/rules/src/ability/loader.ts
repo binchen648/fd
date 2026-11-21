@@ -69,6 +69,12 @@ import { locationIds } from '../schema/location';
 import { hiddenLuckBasePowerBridgeModifier } from './resolution-dataflow';
 
 
+import {
+  RELOCATE_DEFINITION_SET_WITHOUT_PLAY_EFFECT, RECALL_ACTIVE_DEFINITION_AND_JOIN_SOURCE_EFFECT,
+  RETRIGGER_ACTIVE_DEFINITION_SET_PLAY_EFFECTS, containsCommanderLifecyclePrivilegedNode,
+  isAcceptedCommanderLifecyclePrivilegedAbility, isDefinitionSetActiveCardCountAtLeastCondition,
+} from './commander-card-lifecycle-capability';
+
 export function node(value: unknown): RuleNode {
   return value !== null && typeof value === 'object' && !Array.isArray(value) ? value as RuleNode : {};
 }
@@ -276,6 +282,8 @@ export function declaredStoredCardValueIds(card: RuleNode): Set<string> {
 }
 
 const supportedTypes = new Set([
+  RELOCATE_DEFINITION_SET_WITHOUT_PLAY_EFFECT, RECALL_ACTIVE_DEFINITION_AND_JOIN_SOURCE_EFFECT,
+  RETRIGGER_ACTIVE_DEFINITION_SET_PLAY_EFFECTS, 'card_count_at_least',
   CARD_PLAY_COMMAND_SEAL_COST_EFFECT, DEFEAT_ALL_ENGAGED_OPPONENTS_EFFECT, JOINT_OTHER_ATTACK_MODIFIER_EFFECT,
   SAME_BATTLEFIELD_TURN_ORDER_ATTACK_EFFECT,
   ARM_OPPONENT_ACTION_REACTION_COUNTER_EFFECT, HALVE_REACTION_COUNTER_AFTER_BATTLE_EFFECT,
@@ -601,7 +609,9 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
           PAY_MANA_GAIN_REACTION_COUNTER_EFFECT, DOUBLE_SOURCE_BASE_POWER_IF_MOVED_EFFECT].includes(n.type as never);
       const exactRecycleNode = isAutomaticRecycleKeepGainCounterEffect(n) || isSpendCounterIgnoreBattleLossEffect(n) ||
         isDiscardBasicReplayCounterEffect(n) || isPhysicalCardReplayGrowthEffect(n);
+      const commanderNode = containsCommanderLifecyclePrivilegedNode({ type: n.type }) || isDefinitionSetActiveCardCountAtLeastCondition(n);
       for (const key of Object.keys(n)) if (!mechanicKeys.has(key) &&
+          !(commanderNode && ['definitionIds', 'activeOnly', 'sourceZone', 'destinationZone'].includes(key)) &&
           !(n.type === JOINT_OTHER_ATTACK_MODIFIER_EFFECT && key === 'manaCostIncrease') &&
           !(n.type === SAME_BATTLEFIELD_TURN_ORDER_ATTACK_EFFECT && key === 'lossVp') && !exactRecycleNode && !reactionEffect &&
         !(n.type === 'create_temporary_attack' && ['basePower', 'basic'].includes(key))) issue(`${path}.${key}`, 'Unmapped mechanic field', abilityId);
@@ -1133,6 +1143,9 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
       }
       if (containsJointBattlefieldAttackPrivilegedNode(candidateAbility) && !isAcceptedJointBattlefieldAttackAbility(candidateAbility)) {
         issue('jointBattlefieldAttack.gateway', 'Unsupported joint/battlefield attack semantic shape', id);
+      }
+      if (containsCommanderLifecyclePrivilegedNode(candidateAbility) && !isAcceptedCommanderLifecyclePrivilegedAbility(candidateAbility)) {
+        issue('commanderLifecycle.gateway', 'Unsupported definition-set relocation/recall/retrigger semantic shape', id);
       }
       const failure = report.find(r => r.abilityId === id && r.status === 'unsupported');
       const visibility = candidateAbility.visibility;

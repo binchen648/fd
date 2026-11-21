@@ -27,6 +27,15 @@ import {
   retireBattlefieldAttackOfferAuthority, retireBattlefieldAttackOfferAuthorityBeforeRound,
 } from './battlefield-attack-offer-authority';
 import type { PendingBattlefieldAttackOfferTransaction } from './types';
+import {
+  RECALL_ACTIVE_DEFINITION_AND_JOIN_SOURCE_EFFECT,
+  containsCommanderLifecyclePrivilegedNode,
+  isAcceptedCommanderLifecyclePrivilegedAbility,
+  isAcceptedDefinitionSetRelocationAbility,
+  isAcceptedRecallActiveDefinitionJoinSourceAbility,
+  isAcceptedRetriggerActiveDefinitionSetAbility,
+  isDefinitionSetActiveCardCountAtLeastCondition,
+} from './commander-card-lifecycle-capability';
 import { CHALDEAS_SWAP, maySwapMatchReveal } from './chaldeas-reveal';
 import { handRevealContractIssue, isRevealedHandCard, matchesRevealedHandInstance, pendingRevealedHands, validHandRevealBindings, lastHandReveal } from './revealed-hand-play';
 import { approvedAdvanceGroup, isApprovedAdvanceGroupEffect } from './advance-group-play';
@@ -1065,7 +1074,9 @@ function persistentMovementLockBlocksTarget(s: GameState, ctx: EffectContext, ta
 function candidates(s: GameState, ctx: EffectContext, target: RuleNode): string[] {
   if (nodes(target.conditions).some(c => !condition(s, ctx, c))) return [];
   if (target.type === 'choice') {
-    const openingEffect = ctx.abilityId ? abilityDefinition(s, ctx.sourceCardId, ctx.abilityId).effects[0] : undefined;
+    const ability = ctx.abilityId ? abilityDefinition(s, ctx.sourceCardId, ctx.abilityId) : undefined;
+    if (ability && isAcceptedDefinitionSetRelocationAbility(ability) && !canRelocateDefinitionSet(s, ctx, ability)) return [];
+    const openingEffect = ability?.effects[0];
     return nodes(target.options).map(option => str(option.id)).filter(id => {
       if (openingEffect?.type !== 'branch') return true;
       const branch = nodes(openingEffect.branches).find(branch => {
@@ -1166,6 +1177,9 @@ function candidates(s: GameState, ctx: EffectContext, target: RuleNode): string[
   const zones = (Array.isArray(scope.zone) ? scope.zone : [scope.zone]).map((entry) => str(entry) === 'battle_area' ? 'attack_area' : str(entry));
   const alreadySelected = new Set(Object.values(ctx.selections).flat());
   const ability = definition(s, ctx.sourceCardId)?.abilities.find((entry) => entry.id === ctx.abilityId);
+  const recallTargetIds = target.id === 'active_definition_card' && ability && isAcceptedRecallActiveDefinitionJoinSourceAbility(ability)
+    ? new Set(phase(s) === 'combat' && commanderSkillSourceAvailable(s, ctx.sourceCardId, ctx.controllerId)
+      ? recallDefinitionSetCandidateIds(s, ctx.controllerId, ability) : []) : undefined;
   const faceDownEffectTarget = !!ability && isPlayActionRouteCandidate(ability) && str(ability.effects[0]?.target) === str(target.id);
   const revealBinding = typeof target.targetsFromBinding === 'string' ? ctx.bindings?.[target.targetsFromBinding] : undefined;
   const group = ability && approvedAdvanceGroup(ability);
@@ -1173,6 +1187,7 @@ function candidates(s: GameState, ctx: EffectContext, target: RuleNode): string[
     !isClosedTemporarySource(s, c.instanceId) &&
     (!hasTemporaryCopyTarget(ability, target.id) ||
       !!temporaryCopySource(s, ctx.controllerId, ctx.sourceCardId, c.instanceId)) &&
+    (!recallTargetIds || recallTargetIds.has(c.instanceId)) &&
     (!basePowerMatches || basePowerMatches.has(c.instanceId)) &&
     (!group || group.target !== target.id || canPlayAdvanceGroup(s, ctx, c.instanceId, group)) &&
     (typeof target.targetsFromBinding !== 'string' || revealBinding?.effectType === 'reveal_hands' &&
@@ -1346,6 +1361,7 @@ function condition(s: GameState, ctx: EffectContext, c: RuleNode): boolean {
       return terminalBattleOpponentCount(s, ctx.controllerId, ctx.event) !== undefined;
     case 'event_battle_opponent_count_at_least':
       return c.count === 2 && (terminalBattleOpponentCount(s, ctx.controllerId, ctx.event) ?? -1) >= c.count;
+    case 'card_count_at_least': return definitionSetActiveCountCondition(s, ctx, c);
     case 'source_active':
     case 'source_owned': return sourceStateCondition(s, ctx, c);
     case 'event_player_won_combat':
@@ -1550,6 +1566,39 @@ function abilityLimitReached(s: GameState, sourceId: string, a: AuthoringAbility
   const usageKey = limitType === 'per_round' ? `${sourceId}:${a.id}:round:${s.round.roundNumber}` : `${sourceId}:${a.id}`;
   return (runtime(s).abilityUsage[usageKey] ?? 0) >= Number(a.limit?.uses ?? 1);
 }
+function definitionIdsFromNode(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === 'string' && entry.length > 0) : [];
+}
+function liveOwnedDefinitionSetCards(s: GameState, controllerId: string, definitionIds: readonly string[]): CardInstance[] {
+  return s.cards.filter((physical) => physical.ownerPlayerId === controllerId && physical.controllerPlayerId === controllerId &&
+    physical.zone === 'attack_area' && definitionIds.includes(physical.definitionId) &&
+    runtime(s).cardState[physical.instanceId]?.active === true && runtime(s).cardState[physical.instanceId]?.faceDown !== true);
+}
+function recallDefinitionSetCandidateIds(s: GameState, controllerId: string, ability: AuthoringAbility): string[] {
+  if (!isAcceptedRecallActiveDefinitionJoinSourceAbility(ability)) return [];
+  return liveOwnedDefinitionSetCards(s, controllerId, definitionIdsFromNode(ability.effects[0]?.definitionIds)).map((entry) => entry.instanceId);
+}
+function commanderSkillSourceAvailable(s: GameState, id: string, controllerId: string): boolean {
+  const source = s.cards.find(entry => entry.instanceId === id);
+  const state = runtime(s).cardState[id];
+  return !!source && source.zone === 'skill' && source.ownerPlayerId === controllerId &&
+    source.controllerPlayerId === controllerId && state?.active !== true && state?.faceDown !== true;
+}
+function canRelocateDefinitionSet(s: GameState, ctx: EffectContext, ability: AuthoringAbility): boolean {
+  return phase(s) === 'advance' && commanderSkillSourceAvailable(s, ctx.sourceCardId, ctx.controllerId) &&
+    definitionSetRelocationPreflight(s, ctx.controllerId, ability);
+}
+function definitionSetRelocationPreflight(s: GameState, controllerId: string, ability: AuthoringAbility): boolean {
+  if (!isAcceptedDefinitionSetRelocationAbility(ability)) return false;
+  const ids = definitionIdsFromNode(ability.effects[0]?.definitionIds);
+  return ids.every((definitionId) => s.cards.filter((physical) => physical.definitionId === definitionId &&
+    physical.ownerPlayerId === controllerId && physical.controllerPlayerId === controllerId).length === 1);
+}
+function definitionSetActiveCountCondition(s: GameState, ctx: EffectContext, value: RuleNode): boolean {
+  if (!isDefinitionSetActiveCardCountAtLeastCondition(value)) reject('unsupported', 'Unsupported definition-set active-card count condition');
+  return liveOwnedDefinitionSetCards(s, ctx.controllerId, definitionIdsFromNode(value.definitionIds)).length >= Number(value.value);
+}
+
 function effectiveActivationPhase(s: GameState, sourceId: string, a: AuthoringAbility): string {
   const basePhase = str(a.activation.phase);
   if (definition(s, sourceId)?.cardType !== 'command_spell' || basePhase !== 'action') return basePhase;
@@ -1744,6 +1793,16 @@ function executeReactionCounterCapability(s: GameState, ctx: EffectContext, a: A
 }
 
 function canActivateWithAvailableValues(s: GameState, sourceId: string, a: AuthoringAbility, event?: AbilityEvent): boolean {
+  if (containsCommanderLifecyclePrivilegedNode(a) && !isAcceptedCommanderLifecyclePrivilegedAbility(a)) return false;
+  if (isAcceptedDefinitionSetRelocationAbility(a) &&
+      !canRelocateDefinitionSet(s, context(s, sourceId, a.id), a)) return false;
+  if (isAcceptedRecallActiveDefinitionJoinSourceAbility(a)) {
+    const source = card(s, sourceId);
+    const controllerId = source.controllerPlayerId;
+    if (!commanderSkillSourceAvailable(s, sourceId, controllerId) ||
+        player(s, controllerId).mana < cardManaCost(s, sourceId) ||
+        recallDefinitionSetCandidateIds(s, controllerId, a).length < 1) return false;
+  }
   if (containsJointBattlefieldAttackPrivilegedNode(a) && !isAcceptedJointBattlefieldAttackAbility(a)) return false;
   if (isAcceptedSameBattlefieldTurnOrderAttackAbility(a) &&
       (!isBattlefield(s, player(s, card(s, sourceId).controllerPlayerId).locationId) || runtime(s).pendingBattlefieldAttackOfferTransaction)) return false;
@@ -1939,6 +1998,7 @@ function playFailure(s: GameState, p: string, sourceId: string, faceDown = false
   const c = card(s, sourceId); const d = definition(s, sourceId); if (!d) return 'unsupported';
   if (d.mode !== 'automatic') return d.mode;
   if (c.controllerPlayerId !== p || !sourceZones.includes(c.zone) || player(s, p).status !== 'active') return 'illegal_action';
+  if (d.abilities.some(isAcceptedDefinitionSetRelocationAbility)) return 'activation_only';
   if (isPassiveRecycleSource(d) || (c.zone === 'skill' && isActivationOnlyDefinition(s, c.definitionId))) return 'activation_only';
   const hasLegacyAppendOnlyMarker = d.abilities.some(a => a.effects.some(effect => effect.type === 'append_only_rule' && effect.rule !== 'ignore_battle_loss_effects'));
   const requiredAdditionalPlay = hasRequiredAdditionalPlayMarker(d);
@@ -3015,6 +3075,7 @@ export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode
       if (hasEffectDefeat(s, p.id)) reject('defeated_cannot_play', 'A defeated player cannot play cards');
       const source = card(s, ctx.sourceCardId);
       if (source.controllerPlayerId !== p.id || source.zone !== 'hand') reject('illegal_action', 'Source card is not playable from hand');
+      if (definition(s, source.instanceId)?.abilities.some(isAcceptedDefinitionSetRelocationAbility)) reject('activation_only', 'Advance-only source cannot be played');
       if (isPassiveRecycleSource(definition(s, source.instanceId))) reject('activation_only', 'Passive recycle sources cannot be played');
       if (isRequiredAdditionalPlayCard(s, ctx.sourceCardId)) reject('append_only', 'Required additional-play cards are not effect-playable');
       if (effect.face !== 'face_down' && faceUpCardPlayLimitReached(s, p.id)) reject('face_up_card_play_limit_reached', 'Face-up card play limit reached for this round');
@@ -3480,12 +3541,14 @@ function pendingPlayBudget(s: GameState, pending: PendingDecision, choices: stri
   }
   if (pending.interaction || !Array.isArray(pending.remainingEffects)) return undefined;
   const first = pending.remainingEffects[0];
-  if (pending.target.type !== 'card_instance' || !['play_selected_cards', 'play_revealed_card', 'play_card_group'].includes(str(first?.type)) ||
+  if (pending.target.type !== 'card_instance' || !['play_selected_cards', 'play_revealed_card', 'play_card_group',
+      RECALL_ACTIVE_DEFINITION_AND_JOIN_SOURCE_EFFECT].includes(str(first?.type)) ||
       str(first?.target) !== str(pending.target.id)) return undefined;
   const costs: Record<string, number> = {};
   for (const id of choices) {
     try {
-      if (first!.type === 'play_card_group') costs[id] = cardManaCost(s, pending.context.sourceCardId) + cardManaCost(s, id);
+      if (first!.type === RECALL_ACTIVE_DEFINITION_AND_JOIN_SOURCE_EFFECT) costs[id] = cardManaCost(s, pending.context.sourceCardId);
+      else if (first!.type === 'play_card_group') costs[id] = cardManaCost(s, pending.context.sourceCardId) + cardManaCost(s, id);
       else if (first!.type === 'play_revealed_card') {
         const preview = structuredClone(s);
         card(preview, id).controllerPlayerId = pending.controllerId;
@@ -5707,6 +5770,81 @@ function executePhysicalReplayGrowth(s: GameState, ctx: EffectContext, ability: 
 
 function executeEffects(s: GameState, ctx: EffectContext, effects: RuleNode[]): void {
   const a = abilityDefinition(s, ctx.sourceCardId, ctx.abilityId);
+  if (containsCommanderLifecyclePrivilegedNode(a) && !isAcceptedCommanderLifecyclePrivilegedAbility(a)) {
+    reject('resolution_failed', 'Unsupported definition-set relocation/recall/retrigger semantic shape');
+  }
+  if (containsCommanderLifecyclePrivilegedNode(a) && runtime(s).preventEffects) {
+    runtime(s).events.push({ type: 'effect_prevented', playerId: ctx.controllerId });
+    return;
+  }
+  if (isAcceptedDefinitionSetRelocationAbility(a)) {
+    if (!canRelocateDefinitionSet(s, ctx, a)) reject('resolution_failed', 'Definition-set relocation preflight failed');
+    const pending = findPendingTarget(s, ctx, a, effects);
+    if (pending) { runtime(s).pendingDecision = pending; return; }
+    const ids = definitionIdsFromNode(a.effects[0]?.definitionIds);
+    const selected = ctx.selections.definition_destinations ?? [];
+    if (selected.length !== ids.length || new Set(selected).size !== selected.length) reject('invalid_target', 'Definition destinations require one distinct selection per definition');
+    const destinations = new Map<string, 'hand' | 'attack_area'>();
+    for (const entry of selected) {
+      const split = entry.lastIndexOf('::'); if (split <= 0) reject('invalid_target', 'Invalid definition destination');
+      const definitionId = entry.slice(0, split); const destination = entry.slice(split + 2);
+      if (!ids.includes(definitionId) || !['hand','attack_area'].includes(destination) || destinations.has(definitionId)) reject('invalid_target', 'Invalid or duplicate definition destination');
+      destinations.set(definitionId, destination as 'hand' | 'attack_area');
+    }
+    if (destinations.size !== ids.length) reject('invalid_target', 'Every definition requires exactly one destination');
+    const physicalByDefinition = new Map(ids.map((definitionId) => [definitionId, s.cards.find((physical) =>
+      physical.definitionId === definitionId && physical.ownerPlayerId === ctx.controllerId && physical.controllerPlayerId === ctx.controllerId)!]));
+    for (const definitionId of ids) {
+      const physical = physicalByDefinition.get(definitionId)!; const destination = destinations.get(definitionId)!;
+      moveCard(s, physical.instanceId, destination);
+      const state = runtime(s).cardState[physical.instanceId] ??= { active: false, faceDown: false, playedRound: s.round.roundNumber };
+      state.faceDown = false;
+      if (destination === 'attack_area') {
+        physical.visibility = { scope: 'public' }; state.active = true; state.playedRound = s.round.roundNumber; state.paidManaOnPlay = 0;
+      } else { state.active = false; delete state.paidManaOnPlay; }
+      runtime(s).events.push({ type: 'definition_set_card_relocated_without_play', playerId: ctx.controllerId,
+        sourceCardId: ctx.sourceCardId, abilityId: ctx.abilityId, cardInstanceId: physical.instanceId, toZone: destination, movedCount: 1 });
+    }
+    return;
+  }
+  if (isAcceptedRecallActiveDefinitionJoinSourceAbility(a)) {
+    const pending = findPendingTarget(s, ctx, a, effects);
+    if (pending) { runtime(s).pendingDecision = pending; return; }
+    const targetId = ctx.selections.active_definition_card?.[0];
+    const eligible = recallDefinitionSetCandidateIds(s, ctx.controllerId, a);
+    if (!targetId || !eligible.includes(targetId)) reject('invalid_target', 'Recall requires one current live definition-set card');
+    const source = card(s, ctx.sourceCardId); const sourceState = runtime(s).cardState[source.instanceId] ??= { active: false, faceDown: false, playedRound: s.round.roundNumber };
+    const cost = cardManaCost(s, source.instanceId); const controller = player(s, ctx.controllerId);
+    if (phase(s) !== 'combat' || !commanderSkillSourceAvailable(s, source.instanceId, ctx.controllerId) ||
+        !Number.isSafeInteger(cost) || cost < 0 || controller.mana < cost) reject('resolution_failed', 'Recall/source-join preflight failed');
+    spendMana(s, ctx.controllerId, cost);
+    const target = card(s, targetId); moveCard(s, targetId, 'hand');
+    const targetState = runtime(s).cardState[targetId] ??= { active: false, faceDown: false, playedRound: s.round.roundNumber };
+    targetState.active = false; targetState.faceDown = false; delete targetState.paidManaOnPlay;
+    moveCard(s, source.instanceId, 'attack_area'); source.visibility = { scope: 'public' };
+    sourceState.active = true; sourceState.faceDown = false; sourceState.playedRound = s.round.roundNumber; sourceState.paidManaOnPlay = 0;
+    runtime(s).events.push({ type: 'active_definition_recalled_source_joined_without_play', playerId: ctx.controllerId,
+      sourceCardId: ctx.sourceCardId, abilityId: ctx.abilityId, cardInstanceId: targetId, toZone: 'hand', movedCount: 1, resource: 'mana', requestedDelta: -cost, delta: -cost });
+    return;
+  }
+  if (isAcceptedRetriggerActiveDefinitionSetAbility(a)) {
+    const ids = definitionIdsFromNode(a.effects[0]?.definitionIds);
+    const targets = liveOwnedDefinitionSetCards(s, ctx.controllerId, ids);
+    if (!targets.length) reject('resolution_failed', 'No live definition-set card remains for play-effect retrigger');
+    for (const target of targets) {
+      const d = runtime(s).pack.cards[target.definitionId]; if (!d) reject('resolution_failed', 'Retrigger target definition is unavailable');
+      const event: AbilityEvent = { id: nextId(s, 'retrigger-play'), type: 'on_card_played', playerId: ctx.controllerId,
+        sourceCardId: target.instanceId, playedCards: [{ instanceId: target.instanceId, controllerId: ctx.controllerId, cardType: d.cardType, faceDown: false }] };
+      for (const trigger of d.abilities) {
+        if (trigger.kind !== 'forced_trigger' || trigger.activation.trigger !== 'on_card_played' ||
+            !canActivate(s, target.instanceId, trigger, event) || !triggerEventScopeMatches(trigger, event)) continue;
+        executeAbility(s, context(s, target.instanceId, trigger.id, event));
+      }
+    }
+    runtime(s).events.push({ type: 'active_definition_set_play_effects_retriggered', playerId: ctx.controllerId,
+      sourceCardId: ctx.sourceCardId, abilityId: ctx.abilityId, movedCount: targets.length });
+    return;
+  }
   if (containsReactionCounterPrivilegedNode(a)) {
     if (runtime(s).preventEffects) {
       runtime(s).events.push({type: 'effect_prevented', playerId: ctx.controllerId});
