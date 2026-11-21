@@ -17,21 +17,24 @@ import { MatchSession, restoreMatchSession } from '../../src/match-session';
 import { createSeededGameState } from '../../src/tools/seeded-state';
 import { isBattleCloseDrawPlayServerAuthorityConsistent } from '../../src/ability/battle-close-draw-play-authority';
 import { stepGameLoop } from '../../src/core/game-loop';
-import { initializeAbilityRuntime, projectAbilityState } from '../../src/ability/interpreter';
+import { calculateCardPower, getLegalActions, initializeAbilityRuntime, projectAbilityState } from '../../src/ability/interpreter';
 import type { AbilityCommand, AuthoringAbility, AuthoringCard } from '../../src/ability/types';
 import type { CardInstance } from '../../src/schema/card';
 
 const SOURCE = 'servant.stheno.skill.sc-stheno-3';
 const ABILITY = 'sc-stheno-3.goddess-conceit';
 const RESPONSE = 'fixture.drawn.response';
+const ACTION = 'fixture.drawn.action';
+const COMBAT = 'fixture.drawn.combat';
 const SECRET = 'stheno-fixture-secret';
 
 it.each([
-  { moves: false, recycle: false, returnsCard: false },
-  { moves: true, recycle: false, returnsCard: false },
-  { moves: false, recycle: true, returnsCard: false },
-  { moves: false, recycle: false, returnsCard: true },
-])('continues to the next seat (move: $moves, recycle: $recycle, return: $returnsCard)', ({ moves, recycle, returnsCard }) => {
+  { moves: false, recycle: false, returnsCard: false, phaseActions: false },
+  { moves: true, recycle: false, returnsCard: false, phaseActions: false },
+  { moves: false, recycle: true, returnsCard: false, phaseActions: false },
+  { moves: false, recycle: false, returnsCard: true, phaseActions: false },
+  { moves: false, recycle: false, returnsCard: false, phaseActions: true },
+])('continues to the next seat (move: $moves, recycle: $recycle, return: $returnsCard, phase: $phaseActions)', ({ moves, recycle, returnsCard, phaseActions }) => {
   const pack = loadAuthoringJson(archive);
   const suzukaId = 'servant.suzuka.skill.sc-suzuka-1';
   if (recycle) {
@@ -49,16 +52,31 @@ it.each([
   };
   function definition(id: string, cost: number, attribute = '力量', abilities: AuthoringAbility[] = []) {
     return {
-      id, name: id, cardType: 'basic_attack', cardFace: { typeLabel: '攻击', attributes: [attribute], cost, basePower: 2 },
+      id, name: id, cardType: 'basic_attack', cardFace: { typeLabel: '攻击', attributes: [attribute], cost, basePower: id === 'attack' ? 4 : 2 },
       playTiming: { phase: 'action', window: 'controller_play_card_window' }, playRequirements: [], abilities, mode: 'automatic',
     } as AuthoringCard;
   }
-  Object.assign(pack.cards, { luck: definition('luck', 0, '幸运'), attack: definition('attack', 2),
-    drawn: definition('drawn', 1, '力量', [response]), other: definition('other', 1) });
+  const phaseAbilities: AuthoringAbility[] = phaseActions ? [ACTION, COMBAT].map((id) => ({
+    ...response, id, kind: 'phase_action', responseWindow: {},
+    targets: id === ACTION ? [{ id: 'recipient', type: 'player', selector: 'self', count: { min: 1, max: 1 } }] : [],
+    cost: id === ACTION ? [{ type: 'pay_mana', amount: 1 }] : [],
+    activation: { phase: id === ACTION ? 'action' : 'combat',
+      opens: id === ACTION ? 'controller_action_window' : 'controller_combat_action_window', requiresSourceState: 'active' },
+    limit: { type: 'per_round', uses: 1, scope: 'this_ability' }, effects: [{ type: 'adjust_mana', amount: 1, ...(id === ACTION ? { targetRef: 'recipient' } : {}) }],
+  })) : [];
+  const perGame: AuthoringAbility = { ...phaseAbilities[1]!, id: 'fixture.attack.once', limit: { type: 'per_game', uses: 1, scope: 'this_card' } };
+  Object.assign(pack.cards, { perGame: definition('per-game-attack', 3, '力量', phaseActions ? [perGame] : []), luck: definition('luck', 0, '幸运'), attack: definition('attack', 3),
+    drawn: definition('drawn', 1, '力量', [response, ...phaseAbilities]), other: definition('other', 1, '力量', phaseAbilities) });
   const state = createSeededGameState({ activeSeats: [1, 2, 3, 4] });
   state.cards = [];
   state.round.activePhase = 'battle';
   state.round.prioritySeat = 1;
+  if (phaseActions) {
+    state.players[0]!.seat = 3;
+    state.players[2]!.seat = 1;
+    state.round.startingSeat = 2;
+    state.round.prioritySeat = 3;
+  }
   state.players.forEach((p, i) => { p.locationId = i < 3 ? 'miyama_town' : 'recon'; p.mana = i ? 0 : 8; });
   initializeAbilityRuntime(state, pack, { seed: 475 });
   function add(definitionId: string, owner: string, zone: CardInstance['zone'], active = false) {
@@ -72,13 +90,20 @@ it.each([
   const luck = add('luck', 'p1', 'hand');
   const attack = add('attack', 'p2', 'attack_area', true);
   const otherAttack = add('attack', 'p3', 'attack_area', true);
+  const excluded = phaseActions ? add('perGame', 'p2', 'attack_area', true) : undefined;
+  if (phaseActions) {
+    state.players[2]!.mana = 11;
+    Object.assign(state.cards.find(card => card.instanceId === attack)!, { powerModifiers: [{ kind: 'add', value: 9 }] });
+    expect(calculateCardPower(state, attack).value).toBe(13);
+  }
   const drawn = add('drawn', 'p2', recycle ? 'discard' : 'deck');
   const kept = recycle ? add('other', 'p2', 'discard') : undefined;
   const oldHand = add('other', 'p2', 'hand');
+  if (phaseActions) add('other', 'p2', 'field', true);
   if (recycle) add(suzukaId, 'p2', 'skill');
   const otherDrawn = add('other', 'p3', 'deck');
   const restoreOptions = { restorePackKind: 'trusted_authoring_fixture', persistenceSecret: SECRET } as const;
-  let session = new MatchSession({ ...restoreOptions, humanPlayerId: 'p1', humanPlayerIds: ['p1','p2','p3','p4'] }, false);
+  let session = new MatchSession({ ...restoreOptions, humanPlayerId: phaseActions ? 'p2' : 'p1', humanPlayerIds: ['p1','p2','p3','p4'] }, false);
   session.state = state;
   session.logs = [];
   session.replay = [];
@@ -96,12 +121,20 @@ it.each([
   const roundTrip = () => { session = restoreMatchSession(session.serializeSession(), restoreOptions); };
   act('p1', { type: 'activate_ability', cardInstanceId: source, abilityId: ABILITY });
   expect(session.state.cards.find(c => c.instanceId === luck)?.zone).toBe('discard');
+  if (excluded) {
+    const decision = projectAbilityState(session.state, 'p1').pendingDecision!;
+    expect(decision.candidates).not.toContain(excluded);
+    const before = structuredClone(session.state);
+    expect(session.dispatchPlayerAction('p1', { type: 'choose_target', decisionId: decision.id, selectedIds: [excluded] }).ok).toBe(false);
+    expect(session.state).toEqual(before);
+  }
   choose('p1', [attack]);
+  expect(session.state.players[1]?.mana).toBe(4);
   if (kept) {
     const keepDecision = runtime().pendingDecision;
     expect(keepDecision?.interaction).toMatchObject({ kind: 'automatic_recycle_keep_v1', controllerId: 'p2' });
     expect(projectAbilityState(session.state, 'p1').pendingDecision).toBeUndefined();
-    expect(session.state.players[1]?.mana).toBe(2);
+    expect(session.state.players[1]?.mana).toBe(4);
     roundTrip();
     choose('p2', [kept]);
     const duplicate = session.dispatchPlayerAction('p2', { type: 'choose_target', decisionId: keepDecision!.id, selectedIds: [kept] });
@@ -135,11 +168,50 @@ it.each([
     expect(runtime().cardState[drawn]?.actionAbilityAllowedInCombatRound).toBeUndefined();
   }
   roundTrip();
+  if (phaseActions) {
+    expect(runtime().pendingDecision).toBeUndefined();
+    expect(stepGameLoop(session.state).nextState).toBe(session.state);
+    const automated = restoreMatchSession(session.serializeSession(), restoreOptions);
+    expect(automated.runRound()).toBe('human_input');
+    expect(automated.state.abilityRuntime?.pendingDecision?.controllerId).toBe('p3');
+    expect(projectAbilityState(session.state, 'p2').responseWindow?.kind).toBe('drawn_card_phase');
+    expect(projectAbilityState(session.state, 'p3').responseWindow).toBeUndefined();
+    const offered = session.getPlayerView('p2').legalActions;
+    expect(offered.filter(action => action.type === 'activate_ability').map(action => action.cardInstanceId)).toEqual([drawn, drawn]);
+    expect(getLegalActions(session.state, 'p1')).toEqual([]);
+    for (const abilityId of [ACTION, COMBAT]) {
+      const action = { type: 'activate_ability', cardInstanceId: drawn, abilityId } as const;
+      expect(offered).toContainEqual(action);
+      act('p2', action);
+      if (abilityId === ACTION) {
+        expect(session.state.players[1]?.mana).toBe(3);
+        expect(projectAbilityState(session.state, 'p2').pendingDecision?.candidates).toEqual(['p2']);
+        expect(projectAbilityState(session.state, 'p1').pendingDecision).toBeUndefined();
+        roundTrip();
+        choose('p2', ['p2']);
+        expect(session.state.players[1]?.mana).toBe(4);
+      }
+      expect(session.dispatchPlayerAction('p2', action).ok).toBe(false);
+      roundTrip();
+    }
+    const pass = getLegalActions(session.state, 'p2').find(action => action.type === 'decline_this_window');
+    expect(pass).toBeDefined();
+    act('p2', pass!);
+    expect(session.dispatchPlayerAction('p2', pass!).ok).toBe(false);
+    expect(session.state.round.prioritySeat).toBe(3);
+  }
   expect(runtime().pendingDecision?.controllerId).toBe('p3');
   expect(runtime().pendingDecision?.candidates).toEqual([otherDrawn]);
-  choose('p3', []);
-  expect(session.state.players[1]?.mana).toBe(2);
-  expect(session.state.players[2]?.mana).toBe(2);
+  choose('p3', phaseActions ? [otherDrawn] : []);
+  if (phaseActions) {
+    const p3Actions = session.getPlayerView('p3').legalActions;
+    expect(p3Actions).toContainEqual({ type: 'activate_ability', cardInstanceId: otherDrawn, abilityId: ACTION });
+    expect(p3Actions).toContainEqual({ type: 'activate_ability', cardInstanceId: otherDrawn, abilityId: COMBAT });
+    expect(getLegalActions(session.state, 'p2')).toEqual([]);
+    act('p3', p3Actions.find(action => action.type === 'decline_this_window')!);
+  }
+  expect(session.state.players[1]?.mana).toBe(phaseActions ? 5 : 4);
+  expect(session.state.players[2]?.mana).toBe(phaseActions ? 11 : 4);
   expect(runtime().pendingBattleCloseDrawPlayTransaction).toBeUndefined();
   roundTrip();
   session.state = stepGameLoop(session.state).nextState;

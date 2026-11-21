@@ -14,7 +14,7 @@ import {assignDeploymentTerrain,normalizeTerrainState,releaseTerrain} from './ab
 import { resolveStandardRoundEnd, type StandardMatchOutcome } from './core/elimination-resolver';
 import {
   advanceAbilityPhase,
-  dispatchAbilityCommand,
+  battleDrawnPhaseWindow, dispatchAbilityCommand,
   drawOpeningCardsWithRecycleChoice,
   initializeAbilityRuntime,
   initializeActionTurns,
@@ -831,6 +831,7 @@ function isRestoreBattleCloseDrawPlayTransaction(value: unknown): boolean {
     ...required,
     ...(Object.hasOwn(value, 'discardedLuckCardId') ? ['discardedLuckCardId'] : []),
     ...(Object.hasOwn(value, 'pendingDrawDecisionId') ? ['pendingDrawDecisionId'] : []),
+    ...(Object.hasOwn(value, 'phaseWindowId') ? ['phaseWindowId'] : []),
   ])) return false;
   return typeof value.transactionId === 'string' && /^battle-close-draw-play-\d+$/.test(value.transactionId) &&
     typeof value.controllerId === 'string' && typeof value.sourceCardId === 'string' && typeof value.abilityId === 'string' &&
@@ -840,7 +841,8 @@ function isRestoreBattleCloseDrawPlayTransaction(value: unknown): boolean {
     isRestoreSafeInteger(value.playIndex, 0) && (value.playIndex as number) <= value.opponentIds.length &&
     Array.isArray(value.rewards) && value.rewards.every(isRestoreBattleCloseDrawPlayReward) &&
     (value.discardedLuckCardId === undefined || typeof value.discardedLuckCardId === 'string') &&
-    (value.pendingDrawDecisionId === undefined || typeof value.pendingDrawDecisionId === 'string');
+    (value.pendingDrawDecisionId === undefined || typeof value.pendingDrawDecisionId === 'string') &&
+    (value.phaseWindowId === undefined || typeof value.phaseWindowId === 'string' && /^battle-drawn-phase-\d+$/.test(value.phaseWindowId));
 }
 function isRestoreBattleCloseDrawImmediatePlayRecord(value: unknown): boolean {
   return hasExactRestoreKeys(value, ['transactionId','controllerId','playerId','cardInstanceId','sourceCardId','abilityId','round']) &&
@@ -1961,11 +1963,13 @@ function projectInteractionWindows(state: GameState, viewerId: string): MatchInt
       id: view.responseWindow.id,
       kind: 'response',
       title: runtimeWindow?.event.type === CHALDEAS_REVEAL ? '迦勒底亚斯：调换或保留揭示牌'
-        : view.responseWindow.kind === 'choose_unique_trigger' ? '唯一触发选择' : '响应窗口',
+        : view.responseWindow.kind === 'choose_unique_trigger' ? '唯一触发选择'
+          : view.responseWindow.kind === 'drawn_card_phase' ? '刚打出牌的能力' : '响应窗口',
       controllerId: viewerId,
       sourceLabel: view.responseWindow.opens,
       ...(responseCandidates?.length ? { candidates: responseCandidates } : {}),
-      legalActions: view.legalActions.filter((action) => action.type === 'resolve_response' || action.type === 'decline_this_window'),
+      legalActions: view.legalActions.filter((action) => action.type === 'resolve_response' || action.type === 'decline_this_window' ||
+        view.responseWindow?.kind === 'drawn_card_phase' && action.type === 'activate_ability'),
     });
   }
   return windows;
@@ -2268,7 +2272,7 @@ export class MatchSession {
     if (!interactivePhases.includes(this.state.round.activePhase)) {
       return rejection('wrong_phase', 'Ending the player decision is only available during preparation, advance, action, or battle phases');
     }
-    if (this.state.abilityRuntime?.pendingDecision || this.state.abilityRuntime?.responseWindows.length || this.pendingHostDirectives().length || hasStagedAttacks(this.state, playerId)) {
+    if (this.state.abilityRuntime?.pendingDecision || this.state.abilityRuntime?.responseWindows.length || this.pendingHostDirectives().length || battleDrawnPhaseWindow(this.state) || hasStagedAttacks(this.state, playerId)) {
       return rejection('pending_window', 'Resolve the current interaction window or host directive before ending the decision');
     }
     if (this.battleSettlementInProgress()) return rejection('battle_settling', 'Battle decisions are complete; continue the pending settlement');
@@ -2320,13 +2324,17 @@ export class MatchSession {
     return undefined;
   }
 
+  private pendingInteractionOwnerId(): string | undefined {
+    const runtime = this.state.abilityRuntime;
+    return runtime?.pendingDecision?.controllerId ?? runtime?.responseWindows[0]?.controllerId ?? battleDrawnPhaseWindow(this.state)?.playerId;
+  }
+
   autoResolveNonInteractiveWindows(): MatchPauseReason | undefined {
     for (let index = 0; index < 100; index++) {
       if (this.pendingHostDirectives().length) return 'host_directive';
       // Pending authority already names its owner. Avoid rebuilding all seven legal-action
       // projections merely to discover that no decision is pending (or which player owns it).
-      const runtime = this.state.abilityRuntime;
-      const ownerId = runtime?.pendingDecision?.controllerId ?? runtime?.responseWindows[0]?.controllerId;
+      const ownerId = this.pendingInteractionOwnerId();
       const owner = this.state.players.find(player => player.id === ownerId);
       if (!owner) return undefined;
       if (this.isHumanPlayer(owner.id)) return 'human_input';
@@ -2393,7 +2401,7 @@ export class MatchSession {
     for (let guard = 0; guard < 2000; guard++) {
       const reason = this.runUntilHumanInputOrRoundEnd();
       if (reason === 'human_input') {
-        const decisionOwner = this.state.abilityRuntime?.pendingDecision?.controllerId ?? this.state.abilityRuntime?.responseWindows[0]?.controllerId ?? this.priorityPlayer()?.id;
+        const decisionOwner = this.pendingInteractionOwnerId() ?? this.priorityPlayer()?.id;
         if (decisionOwner !== this.humanPlayerId) return reason;
         const action = chooseAiAction([...this.legalDeploymentActions(this.humanPlayerId), ...getLegalActions(this.state, this.humanPlayerId)]);
         if (!action) {
@@ -2445,7 +2453,7 @@ export class MatchSession {
   }
 
   advanceToNextDecision(): void {
-    if (this.state.abilityRuntime?.pendingDecision || this.state.abilityRuntime?.responseWindows.length || this.pendingHostDirectives().length) return;
+    if (this.state.abilityRuntime?.pendingDecision || this.state.abilityRuntime?.responseWindows.length || this.pendingHostDirectives().length || battleDrawnPhaseWindow(this.state)) return;
     if (this.battleSettlementInProgress()) { this.resolveBattlePhase(); return; }
     if (this.state.round.activePhase === 'battle') {
       const priority = this.priorityPlayer();

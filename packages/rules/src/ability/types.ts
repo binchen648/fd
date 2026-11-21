@@ -301,6 +301,7 @@ export interface PendingBattleCloseDrawPlayTransaction {
   transactionId: string; controllerId: PlayerId; sourceCardId: string; abilityId: string; round: number; battlefieldId: string;
   discardedLuckCardId?: string;
   pendingDrawDecisionId?: string;
+  phaseWindowId?: string;
   opponentIds: PlayerId[]; closeIndex: number; playIndex: number; rewards: BattleCloseDrawPlayReward[];
 }
 export type PendingInteractionMetadata =

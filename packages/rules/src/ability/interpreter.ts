@@ -1632,7 +1632,7 @@ function definitionSetActiveCountCondition(s: GameState, ctx: EffectContext, val
 
 function effectiveActivationPhase(s: GameState, sourceId: string, a: AuthoringAbility): string {
   const basePhase = str(a.activation.phase);
-  if (basePhase === 'action' && phase(s) === 'combat' &&
+  if (basePhase === 'action' && phase(s) === 'combat' && battleDrawnPhaseWindow(s)?.cardInstanceId === sourceId &&
       runtime(s).cardState[sourceId]?.actionAbilityAllowedInCombatRound === s.round.roundNumber &&
       active(s, sourceId) && runtime(s).battleCloseDrawImmediatePlayHistory?.some(entry =>
         entry.cardInstanceId === sourceId && entry.round === s.round.roundNumber &&
@@ -2222,6 +2222,22 @@ export function getLegalActions(s: GameState, playerId: string): LegalAction[] {
     { type: 'decline_this_window', windowId: window.id },
   ] : [];
   if (r.hostRequests.length) return [];
+  const phaseWindow = battleDrawnPhaseWindow(s);
+  if (phaseWindow) {
+    if (phaseWindow.playerId !== playerId) return [];
+    const physical = s.cards.find(c => c.instanceId === phaseWindow.cardInstanceId);
+    const actions: LegalAction[] = [];
+    if (physical?.controllerPlayerId === playerId && active(s, physical.instanceId)) {
+      for (const ability of availableCardAbilities(s, physical.instanceId)) {
+        if (!isDrawnCardPhaseAbility(ability) || !canActivate(s, physical.instanceId, ability)) continue;
+        const costs = ability.cost.filter(x => x.type === 'pay_mana' && node(x.amount).var)
+          .map(x => ({ name: str(node(x.amount).var), min: 0, max: p.mana }));
+        actions.push({ type: 'activate_ability', cardInstanceId: physical.instanceId, abilityId: ability.id,
+          ...(costs.length ? { variableCosts: costs } : {}) });
+      }
+    }
+    return [...actions, { type: 'decline_this_window', windowId: phaseWindow.id }];
+  }
   const result: LegalAction[] = [];
   const staged = peekStagedAttacks(s)[playerId] ?? [];
   const turn = regularTurn(s, playerId);
@@ -3719,6 +3735,9 @@ export function isDeferredAbilityRuntimeProvenanceValidForRestore(s: GameState):
     const battleTx = r.pendingBattleCloseDrawPlayTransaction;
     if (battleTx) {
       if (!battleCloseDrawPlayTransactionLiveValid(s, battleTx)) return false;
+      if (battleTx.phaseWindowId !== undefined &&
+          (!battleDrawnPhaseWindow(s) || battleTx.pendingDrawDecisionId || battleTx.closeIndex !== battleTx.opponentIds.length ||
+            isBattleCloseDrawPlayInteraction(r.pendingDecision))) return false;
       if (battleTx.pendingDrawDecisionId !== undefined) {
         if (!battleCloseDrawPlayPendingRecycleReward(s, battleTx, r.pendingDecision)) return false;
       } else if (isBattleCloseDrawPlayInteraction(r.pendingDecision)) {
@@ -3730,7 +3749,7 @@ export function isDeferredAbilityRuntimeProvenanceValidForRestore(s: GameState):
           entry.transactionId === battleTx.transactionId && entry.sourceCardId === battleTx.sourceCardId && entry.abilityId === battleTx.abilityId &&
           entry.playerId === previousPlayerId && entry.cardInstanceId === precedingDraw && entry.round === battleTx.round);
         if (!previousPlay || battleTx.closeIndex !== battleTx.opponentIds.length ||
-            !(r.pendingDecision || r.responseWindows.length || r.hostRequests.length)) return false;
+            !(battleTx.phaseWindowId || r.pendingDecision || r.responseWindows.length || r.hostRequests.length)) return false;
       }
     } else if (isBattleCloseDrawPlayInteraction(r.pendingDecision)) return false;
     if (!battleCloseDrawImmediatePlayHistoryValidForRestore(s)) return false;
@@ -4501,9 +4520,26 @@ function stageNextBattleCloseDrawPlayCloseChoice(s: GameState): void {
   }
   stageNextBattleCloseDrawPlayPlayChoice(s);
 }
+function isDrawnCardPhaseAbility(ability: AuthoringAbility): boolean {
+  return classifyAbilityInteraction(ability).kind === 'phase_activation' &&
+    (ability.activation.phase === 'action' || ability.activation.phase === 'combat');
+}
+
+export function battleDrawnPhaseWindow(s: GameState) {
+  const r = s.abilityRuntime;
+  const tx = r?.pendingBattleCloseDrawPlayTransaction;
+  if (!tx?.phaseWindowId) return undefined;
+  const playerId = tx.opponentIds[tx.playIndex - 1];
+  const cardInstanceId = tx.rewards.find(entry => entry.playerId === playerId)?.drawnCardId;
+  if (!playerId || !cardInstanceId || !r?.battleCloseDrawImmediatePlayHistory?.some(entry =>
+    entry.transactionId === tx.transactionId && entry.round === tx.round &&
+    entry.playerId === playerId && entry.cardInstanceId === cardInstanceId)) return undefined;
+  return { id: tx.phaseWindowId, playerId, cardInstanceId };
+}
+
 function stageNextBattleCloseDrawPlayPlayChoice(s: GameState): void {
   const r = runtime(s); const tx = r.pendingBattleCloseDrawPlayTransaction;
-  if (!tx || r.pendingDecision || r.responseWindows.length || r.hostRequests.length) return;
+  if (!tx || tx.phaseWindowId || r.pendingDecision || r.responseWindows.length || r.hostRequests.length) return;
   while (tx.playIndex < tx.opponentIds.length) {
     const playerId = tx.opponentIds[tx.playIndex]!; const reward = tx.rewards.find((entry) => entry.playerId === playerId);
     if (!reward?.drawnCardId) { tx.playIndex++; continue; }
@@ -7033,7 +7069,7 @@ export function completePlayerActionTurn(s: GameState, playerId: string): { ok: 
 }
 export function advanceAbilityPhase(s: GameState, next: PhaseName, round = s.round.roundNumber): void {
   const r = runtime(s);
-  if (r.pendingDecision || r.responseWindows.length || r.hostRequests.length) reject('pending_resolution', 'Resolve the current decision before advancing');
+  if (r.pendingDecision || r.responseWindows.length || r.hostRequests.length || battleDrawnPhaseWindow(s)) reject('pending_resolution', 'Resolve the current decision before advancing');
   if (!Number.isInteger(round) || round < s.round.roundNumber) reject('invalid_round', 'Round cannot move backwards');
   const copy = structuredClone(s);
   copyBattlefieldAttackOfferServerAuthority(s, copy);
@@ -7205,6 +7241,11 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
     if (w.controllerId === viewerId) view.responseWindow = { id: w.id, kind: w.kind, opens: w.opens };
     else view.waitingLabel = '等待响应结算';
   } else if (r.hostRequests.length) view.waitingLabel = '等待主持人裁决';
+  else if (battleDrawnPhaseWindow(s)) {
+    const window = battleDrawnPhaseWindow(s)!;
+    if (window.playerId === viewerId) view.responseWindow = { id: window.id, kind: 'drawn_card_phase', opens: 'battle_drawn_card_phase' };
+    else view.waitingLabel = '等待响应结算';
+  }
   return view;
 }
 function dispatch(s: GameState, playerId: string, command: AbilityCommand): void {
@@ -7345,8 +7386,8 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
           tx.closeIndex++;
           if (selected.length === 1) {
             const selectedCardId = selected[0]!;
-            const refundMana = cardManaCost(s, selectedCardId);
-            if (!Number.isSafeInteger(refundMana) || refundMana < 0) reject('resolution_failed', 'Battle close/refund cost is invalid');
+            const refundMana = printedCardPower(s, selectedCardId).value;
+            if (!Number.isSafeInteger(refundMana) || refundMana < 0) reject('resolution_failed', 'Closed attack printed power is invalid');
             closeBattleCloseDrawPlayCard(s, opponentId!, selectedCardId, tx.controllerId);
             grantMana(s, opponentId!, refundMana, { source: 'generic' });
             const reward = { playerId: opponentId!, closedCardId: selectedCardId, refundMana };
@@ -7399,6 +7440,10 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
           const currentTx = runtime(s).pendingBattleCloseDrawPlayTransaction;
           if (!currentTx || currentTx.transactionId !== tx.transactionId) reject('resolution_failed', 'Drawn-card transaction changed');
           currentTx.playIndex++;
+          if (selected.length && active(s, drawn.instanceId) &&
+              availableCardAbilities(s, drawn.instanceId).some(isDrawnCardPhaseAbility)) {
+            currentTx.phaseWindowId = nextId(s, 'battle-drawn-phase');
+          }
           stageNextBattleCloseDrawPlayPlayChoice(s);
           break;
         }
@@ -7790,7 +7835,15 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
       executeAbility(s, context(s, command.cardInstanceId, command.abilityId, w.event)); runtime(s).responseWindows.shift(); break;
     }
     case 'pass': case 'decline_this_window': {
-      const w = r.responseWindows[0]; if (!w || w.controllerId !== playerId || w.id !== command.windowId) reject('illegal_response', 'Window is not available');
+      const w = r.responseWindows[0];
+      const phaseWindow = !w && !r.pendingDecision && !r.hostRequests.length ? battleDrawnPhaseWindow(s) : undefined;
+      if (phaseWindow && phaseWindow.id === command.windowId && phaseWindow.playerId === playerId) {
+        delete r.pendingBattleCloseDrawPlayTransaction!.phaseWindowId;
+        const physical = r.cardState[phaseWindow.cardInstanceId];
+        if (physical) delete physical.actionAbilityAllowedInCombatRound;
+        break;
+      }
+      if (!w || w.controllerId !== playerId || w.id !== command.windowId) reject('illegal_response', 'Window is not available');
       r.responseWindows.shift(); break;
     }
     default: reject('illegal_action', 'Unsupported client command');

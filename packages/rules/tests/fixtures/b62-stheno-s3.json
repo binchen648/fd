@@ -65,7 +65,7 @@
               "discardAttribute": "幸运",
               "maxClosePerOpponent": 1,
               "excludePerGame": true,
-              "refund": "effective_play_cost",
+              "refund": "printed_base_power",
               "drawCount": 1,
               "playDrawnCard": "optional_turn_order",
               "immediatePlayQuota": "effect",
