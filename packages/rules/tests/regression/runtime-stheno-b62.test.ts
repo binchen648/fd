@@ -13,7 +13,7 @@ describe('Stheno B62 Divine Core', () => {
     expect(ability.execution.mode).toBe('automatic');
   });
 });
-import { MatchSession, restoreMatchSession } from '../../src/match-session';
+import { createMatchSession, MatchSession, restoreMatchSession } from '../../src/match-session';
 import { createSeededGameState } from '../../src/tools/seeded-state';
 import { isBattleCloseDrawPlayServerAuthorityConsistent } from '../../src/ability/battle-close-draw-play-authority';
 import { stepGameLoop } from '../../src/core/game-loop';
@@ -66,7 +66,14 @@ it.each([
     limit: { type: 'per_round', uses: 1, scope: 'this_ability' }, effects: [{ type: 'adjust_mana', amount: 1, ...(id === ACTION ? { targetRef: 'recipient' } : {}) }],
   })) : [];
   const perGame: AuthoringAbility = { ...phaseAbilities[1]!, id: 'fixture.attack.once', limit: { type: 'per_game', uses: 1, scope: 'this_card' } };
-  Object.assign(pack.cards, { perGame: definition('per-game-attack', 3, '力量', phaseActions ? [perGame] : []), luck: definition('luck', 0, '幸运'), attack: definition('attack', 3),
+  const compiled = createMatchSession({ seed: 475 }).state.abilityRuntime!.pack.cards;
+  const luckDefinition = compiled['basic.luck']!;
+  expect(luckDefinition.cardFace.attributes).toEqual(['特殊']);
+  const luckDefinitionId = recycle ? 'card.luck' : 'basic.luck';
+  Object.assign(pack.cards, { perGame: definition('per-game-attack', 3, '力量', phaseActions ? [perGame] : []),
+    'basic.luck': luckDefinition, 'card.luck': compiled['card.luck']!,
+    'card.cardluck': { ...luckDefinition, id: 'card.cardluck' },
+    special: definition('fixture.special', 0, '特殊'), attack: definition('attack', 3),
     drawn: definition('drawn', 1, '力量', [response, ...phaseAbilities]), other: definition('other', 1, '力量', phaseAbilities) });
   const state = createSeededGameState({ activeSeats: [1, 2, 3, 4] });
   state.cards = [];
@@ -88,7 +95,7 @@ it.each([
     return instanceId;
   }
   const source = add(SOURCE, 'p1', 'field', true);
-  const luck = add('luck', 'p1', 'hand');
+  const ordinarySpecial = add('special', 'p1', 'hand');
   const attack = add('attack', 'p2', 'attack_area', true);
   const otherAttack = add('attack', 'p3', 'attack_area', true);
   const excluded = phaseActions ? add('perGame', 'p2', 'attack_area', true) : undefined;
@@ -120,7 +127,22 @@ it.each([
     act(player, { type: 'choose_target', decisionId: runtime().pendingDecision!.id, selectedIds: ids });
   }
   const roundTrip = () => { session = restoreMatchSession(session.serializeSession(), restoreOptions); };
-  act('p1', { type: 'activate_ability', cardInstanceId: source, abilityId: ABILITY });
+  const activation = { type: 'activate_ability', cardInstanceId: source, abilityId: ABILITY } as const;
+  expect(session.getPlayerView('p1').legalActions).not.toContainEqual(activation);
+  const beforeLuck = structuredClone(session.state);
+  expect(session.dispatchPlayerAction('p1', activation).ok).toBe(false);
+  expect(session.state).toEqual(beforeLuck);
+  const luck = add(luckDefinitionId, 'p1', 'hand');
+  const legacyLuck = phaseActions ? add('card.cardluck', 'p1', 'hand') : undefined;
+  expect(session.getPlayerView('p1').legalActions).toContainEqual(activation);
+  act('p1', activation);
+  if (legacyLuck) {
+    expect(session.getPlayerView('p1').pendingDecision?.candidates).toEqual([luck, legacyLuck].sort());
+    roundTrip();
+    choose('p1', [luck]);
+    expect(session.state.cards.find(c => c.instanceId === legacyLuck)?.zone).toBe('hand');
+  }
+  expect(session.state.cards.find(c => c.instanceId === ordinarySpecial)?.zone).toBe('hand');
   expect(session.state.cards.find(c => c.instanceId === luck)?.zone).toBe('discard');
   if (excluded) {
     const decision = projectAbilityState(session.state, 'p1').pendingDecision!;

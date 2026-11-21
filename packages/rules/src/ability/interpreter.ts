@@ -4433,9 +4433,12 @@ function closeOwnAttack(s: GameState, controllerId:string, instanceId:string):vo
  else {state.faceDown=true;target.visibility={scope:'owner_only',ownerPlayerId:target.ownerPlayerId};}
  runtime(s).events.push({type:'attack_closed',playerId:controllerId,sourceCardId:instanceId});
 }
+function isBattleCloseDrawPlayLuck(card: CardInstance): boolean {
+  return ['basic.luck', 'card.luck', 'card.cardluck'].includes(card.definitionId);
+}
 function battleCloseDrawPlayLuckCardIds(s: GameState, controllerId: PlayerId): string[] {
   return s.cards.filter((candidate) => candidate.controllerPlayerId === controllerId && candidate.ownerPlayerId === controllerId && candidate.zone === 'hand' &&
-    getEffectiveCardAttributes(s, candidate.instanceId).includes('幸运')).map((candidate) => candidate.instanceId).sort();
+    isBattleCloseDrawPlayLuck(candidate)).map((candidate) => candidate.instanceId).sort();
 }
 function battleCloseDrawPlayOpponentIds(s: GameState, controllerId: PlayerId): PlayerId[] {
   const controller = s.players.find((candidate) => candidate.id === controllerId && candidate.status === 'active');
@@ -4591,7 +4594,7 @@ function battleCloseDrawPlayTransactionLiveValid(s: GameState, tx: PendingBattle
   if (tx.discardedLuckCardId !== undefined) {
     const luck = s.cards.find((candidate) => candidate.instanceId === tx.discardedLuckCardId);
     if (!luck || luck.ownerPlayerId !== tx.controllerId || luck.controllerPlayerId !== tx.controllerId || (closingAttacks && (luck.zone !== 'discard' ||
-        !getEffectiveCardAttributes(s, luck.instanceId).includes('幸运')))) return false;
+        !isBattleCloseDrawPlayLuck(luck)))) return false;
   }
   const rewardPlayers = new Set<string>();
   for (const reward of tx.rewards) {
