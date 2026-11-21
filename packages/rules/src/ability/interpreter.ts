@@ -849,6 +849,24 @@ function continuousManaCostAddition(s: GameState, target: CardInstance): number 
   }
   return total;
 }
+function printedCardManaCost(s: GameState, source: CardInstance): number {
+  const instanceId = source.instanceId;
+  const printed = definition(s, instanceId)?.cardFace.cost ?? 0;
+  const expression = node(printed).formula;
+  const usesRound = (value: unknown): boolean => {
+    const term = node(value);
+    return ['round.number', 'game.round_number'].includes(str(term.var)) ||
+      (Array.isArray(term.args) && term.args.some(usesRound));
+  };
+  const useMaximum = !!runtime(s).cardState[instanceId]?.temporaryAttack?.copiedFrom && usesRound(expression);
+  const rawCost = typeof printed === 'number' ? printed : useMaximum
+    ? Math.max(...Array.from({ length: 12 }, (_, roundNumber) =>
+      evaluateFormula(printed, { ...s, round: { ...s.round, roundNumber } }, source.controllerPlayerId, instanceId).value))
+    : evaluateFormula(printed, s, source.controllerPlayerId, instanceId).value;
+  if (!Number.isSafeInteger(rawCost)) reject('invalid_cost', 'Printed mana cost must be a safe integer');
+  return typeof printed === 'number' ? rawCost : Math.max(0, rawCost);
+}
+
 /** Shared quote used by preview and the transactional native play batch. */
 export function cardManaCost(s: GameState, instanceId: string): number {
   const stack = manaCostEvaluationStack.get(s) ?? new Set<string>();
@@ -856,21 +874,10 @@ export function cardManaCost(s: GameState, instanceId: string): number {
   manaCostEvaluationStack.set(s, stack); stack.add(instanceId);
   try {
     const source = card(s, instanceId);
-    const printed = definition(s, instanceId)?.cardFace.cost ?? 0;
-    const expression = node(printed).formula;
-    const usesRound = (value: unknown): boolean => {
-      const term = node(value);
-      return ['round.number', 'game.round_number'].includes(str(term.var)) ||
-        (Array.isArray(term.args) && term.args.some(usesRound));
-    };
-    const useMaximum = !!runtime(s).cardState[instanceId]?.temporaryAttack?.copiedFrom && usesRound(expression);
-    const rawCost = typeof printed === 'number' ? printed : useMaximum
-      ? Math.max(...Array.from({ length: 12 }, (_, roundNumber) =>
-        evaluateFormula(printed, { ...s, round: { ...s.round, roundNumber } }, source.controllerPlayerId, instanceId).value))
-      : evaluateFormula(printed, s, source.controllerPlayerId, instanceId).value;
+    const rawCost = printedCardManaCost(s, source);
     const replayGrowth = definition(s, instanceId)?.abilities.some(isAcceptedPhysicalCardReplayGrowthAbility)
       ? runtime(s).cardPlayCountByInstance?.[instanceId] ?? 0 : 0;
-    const base = (typeof printed === 'number' ? rawCost : Math.max(0, rawCost)) + replayGrowth;
+    const base = rawCost + replayGrowth;
     const aura = continuousManaCostAddition(s, source), total = base + aura;
     if (!Number.isSafeInteger(rawCost) || !Number.isSafeInteger(replayGrowth) || replayGrowth < 0 || base < 0 || !Number.isSafeInteger(aura) || !Number.isSafeInteger(total)) {
       reject('invalid_cost', 'Card mana cost must be a safe nonnegative integer');
@@ -7389,8 +7396,8 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
           tx.closeIndex++;
           if (selected.length === 1) {
             const selectedCardId = selected[0]!;
-            const refundMana = printedCardPower(s, selectedCardId).value;
-            if (!Number.isSafeInteger(refundMana) || refundMana < 0) reject('resolution_failed', 'Closed attack printed power is invalid');
+            const refundMana = printedCardManaCost(s, card(s, selectedCardId));
+            if (!Number.isSafeInteger(refundMana) || refundMana < 0) reject('resolution_failed', 'Closed attack printed mana cost is invalid');
             closeBattleCloseDrawPlayCard(s, opponentId!, selectedCardId, tx.controllerId);
             grantMana(s, opponentId!, refundMana, { source: 'generic' });
             const reward = { playerId: opponentId!, closedCardId: selectedCardId, refundMana };

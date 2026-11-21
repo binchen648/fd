@@ -19,7 +19,7 @@ function automaticNoHost(ability: AuthoringAbility): boolean {
 export function isBattleLuckCloseDrawPlayEffect(value: RuleNode): boolean {
   return value.type === BATTLE_LUCK_CLOSE_DRAW_PLAY_EFFECT &&
     value.discardAttribute === '幸运' && value.maxClosePerOpponent === 1 && value.excludePerGame === true &&
-    value.refund === 'printed_base_power' && value.drawCount === 1 &&
+    value.refund === 'printed_mana_cost' && value.drawCount === 1 &&
     value.playDrawnCard === 'optional_turn_order' && value.immediatePlayQuota === 'effect' &&
     value.actionAbilityPermission === 'this_round' &&
     exactKeys(value, [
