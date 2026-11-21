@@ -87,6 +87,9 @@ describe('Tezcat frozen authoring Runtime', () => {
     expect(state.players[0]!.mana).toBe(4);
     expect(state.abilityRuntime!.cardState.a?.paidManaOnPlay).toBe(4);
     expect(['source', 'older', 'a', 'b'].map(id => calculateCardPower(state, id).value)).toEqual([3, 2, 3, 3]);
+    state.abilityRuntime!.cardState.source!.active = false;
+    expect(calculateCardPower(state, 'a').value).toBe(2);
+    expect(state.abilityRuntime!.cardState.a?.paidManaOnPlay).toBe(4);
     state.round.roundNumber++;
     expect(calculateCardPower(state, 'a').value).toBe(2);
   });
@@ -135,6 +138,46 @@ describe('Tezcat frozen authoring Runtime', () => {
     expect(state.cards.find(card => card.instanceId === 'p2-basic')?.zone).toBe('attack_area');
     expect(choose(['p2-basic']).ok).toBe(false);
     expect(dispatchAbilityCommand(state, 'p1', command).ok).toBe(false);
+  });
+
+  it('uses the round starter for offer order even when the source acts later', () => {
+    const state = setup();
+    state.round.startingSeat = 2;
+    state.players[2]!.locationId = 'miyama_town';
+    put(state, 'offer', skill(2), 'p1', 'attack_area');
+    for (const owner of ['p1', 'p2', 'p3']) put(state, owner + '-basic', basic, owner, 'hand');
+    const command = { type: 'activate_ability' as const, cardInstanceId: 'offer', abilityId: 'sc-tezcat-2.battlefield-offer' };
+    expect(dispatchAbilityCommand(state, 'p1', command).ok).toBe(true);
+    for (const playerId of ['p2', 'p3', 'p1']) {
+      const decision = getLegalActions(state, playerId)[0];
+      expect(decision).toMatchObject({ type: 'choose_target', candidates: [playerId + '-basic'] });
+      if (decision?.type !== 'choose_target') throw new Error('Missing ordered offer');
+      expect(dispatchAbilityCommand(state, playerId, { type: 'choose_target', decisionId: decision.decisionId, selectedIds: [] }).ok).toBe(true);
+    }
+  });
+
+  it('records the accepted player when an on-play trigger replaces the Runtime transaction', () => {
+    const state = setup();
+    state.players[2]!.locationId = 'miyama_town';
+    const playing = state.abilityRuntime!.pack.cards[basic]!;
+    playing.abilities.push({
+      id: 'fixture-play-transaction', printedClause: '', kind: 'forced_trigger', activation: { trigger: 'on_card_played' },
+      conditions: [], targets: [], effects: [{ type: 'adjust_victory_points', amount: 1 }, { type: 'play_selected_cards', target: 'empty' }],
+      cost: [], ruleModifiers: [], creates: [], lifecycle: {}, responseWindow: {}, limit: {}, visibility: {},
+      execution: { mode: 'automatic', allowedOperations: [] },
+    });
+    put(state, 'offer', skill(2), 'p1', 'attack_area');
+    put(state, 'p2-basic', basic, 'p2', 'hand');
+    put(state, 'p3-basic', basic, 'p3', 'hand');
+    const opened = dispatchAbilityCommand(state, 'p1', { type: 'activate_ability', cardInstanceId: 'offer', abilityId: 'sc-tezcat-2.battlefield-offer' });
+    expect(opened.ok).toBe(true);
+    const decision = getLegalActions(state, 'p2')[0];
+    if (decision?.type !== 'choose_target') throw new Error('Missing first eligible offer');
+    const result = dispatchAbilityCommand(state, 'p2', { type: 'choose_target', decisionId: decision.decisionId, selectedIds: ['p2-basic'] });
+    expect(result, JSON.stringify(result.rejection)).toMatchObject({ ok: true });
+    expect(state.players[1]).toMatchObject({ vp: 5, mana: 10 });
+    expect(state.abilityRuntime!.pendingBattlefieldAttackOfferTransaction?.playedPlayerIds).toEqual(['p2']);
+    expect(getLegalActions(state, 'p3')[0]).toMatchObject({ type: 'choose_target', candidates: ['p3-basic'] });
   });
 
   it('restores the pending and completed offer, then charges only the actual loser in MatchSession', () => {

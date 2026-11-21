@@ -683,7 +683,9 @@ function isRestoreCardRuntimeState(value: unknown): boolean {
       isRestoreSafeInteger(value.roundPowerBonus.round, 1) && isRestoreSafeInteger(value.roundPowerBonus.amount) &&
       typeof value.roundPowerBonus.sourceAbilityId === 'string') &&
     (value.jointPlayPower === undefined || isRestoreRecord(value.jointPlayPower) &&
-      isRestoreSafeInteger(value.jointPlayPower.round, 1) && isRestoreSafeInteger(value.jointPlayPower.amount, 1)) &&
+      isRestoreSafeInteger(value.jointPlayPower.round, 1) && typeof value.jointPlayPower.controllerId === 'string' &&
+      isRestoreStringArray(value.jointPlayPower.sources) && value.jointPlayPower.sources.length > 0 &&
+      new Set(value.jointPlayPower.sources).size === value.jointPlayPower.sources.length) &&
     (value.reversed === undefined || typeof value.reversed === 'boolean') &&
     (value.attributeOverrides === undefined || isRestoreStringArray(value.attributeOverrides)) &&
     (value.sourceLocationBasicBasePowerMultiplier === undefined || isRestoreSourceLocationPower(value.sourceLocationBasicBasePowerMultiplier)) &&

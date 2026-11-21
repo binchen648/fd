@@ -347,7 +347,7 @@ export interface CardRuntimeState {
   manaOverflowCloseAfterBattle?: {round:number;sourceAbilityId:string};
   returnToDeckAfterBattle?: { round: number; controllerId: PlayerId; sourceCardId: string; abilityId: string };
   roundPowerBonus?: { round: number; amount: number; sourceAbilityId: string };
-  jointPlayPower?: { round: number; amount: number };
+  jointPlayPower?: { round: number; controllerId: string; sources: string[] };
   active: boolean; faceDown: boolean; playedRound: number;
   values?: Record<string, number>;
   temporaryAttack?: TemporaryAttack;
