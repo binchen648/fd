@@ -20,7 +20,7 @@ import { resolveBattlefield } from "./combat-resolver";
 import { resolveEffectsForWindow } from "./effect-resolver";
 import { getEnabledLocations } from "./map-engine";
 import { copyBattleCloseDrawPlayServerAuthority, expireBattleCloseDrawPlayAuthorityBeforeRound } from '../ability/battle-close-draw-play-authority';
-import { advanceAbilityPhase, battleDrawnPhaseWindow, processAbilityEvent, processAbilitySystemEvent } from '../ability/interpreter';
+import { advanceAbilityPhase, battleDrawnPhaseWindow, processAbilityEvent, processAbilitySystemEvent, recordBattlefieldEncounters } from '../ability/interpreter';
 import { flushBattleTerminalEvent, stageBattleTerminalEvent } from '../ability/battle-terminal';
 
 function hasPendingAbilityResolution(state: GameState): boolean {
@@ -570,7 +570,12 @@ export function stepGameLoop(
   if (nextState !== state) copyBattleCloseDrawPlayServerAuthority(state, nextState);
   if (nextState.abilityRuntime) {
     advanceAbilityPhase(nextState, nextState.round.activePhase, nextState.round.roundNumber);
-    if (roundNumber > state.round.roundNumber) expireBattleCloseDrawPlayAuthorityBeforeRound(nextState, roundNumber);
+    if (roundNumber > state.round.roundNumber) {
+      expireBattleCloseDrawPlayAuthorityBeforeRound(nextState, roundNumber);
+      delete nextState.abilityRuntime.battlefieldEncountersThisRound;
+      const locations = new Set(nextState.players.map(player => player.locationId));
+      for (const location of locations) recordBattlefieldEncounters(nextState, location);
+    }
   }
   return {
     nextState,

@@ -477,6 +477,7 @@ export interface AbilityRuntime {
   /** One-shot delayed rewards armed by the free-play Ruler seal branch. */
   pendingRulerSealRewards: PendingRulerSealReward[];
   /** Current-round identity-free total-power adjustments keyed by recipient. */
+  battlefieldEncountersThisRound?: { round: number; byPlayer: Record<PlayerId, PlayerId[]> };
   roundTotalPowerAdjustments: { round: number; byPlayer: Record<PlayerId, number> };
   /** Physical source cards scheduled to return to a structural source-servant owner at battle terminal. */
   pendingSourceCardReturns: PendingSourceCardReturn[];

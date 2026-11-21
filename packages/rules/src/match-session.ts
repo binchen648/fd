@@ -1136,6 +1136,7 @@ function isRestoreAbilityEventReferences(
 
 function isRestoreAbilityRuntimeReferences(
   value: Record<string, unknown>,
+  roundNumber: unknown,
   playerIds: Set<string>,
   locationIds: Set<string>,
   cardsByInstance: Map<string, Record<string, unknown>>,
@@ -1149,6 +1150,16 @@ function isRestoreAbilityRuntimeReferences(
     if (!source || !definition || rawState.active !== true || rawState.faceDown === true || !['field','attack_area'].includes(source.zone as string)) return false;
     const declarations = declaredStoredCardValueIds(definition);
     if (!Object.keys(rawState.values as object).every(id => declarations.has(id))) return false;
+  }
+  if (value.battlefieldEncountersThisRound !== undefined) {
+    const encounter = value.battlefieldEncountersThisRound;
+    if (!isRestoreRecord(encounter) || !hasExactRestoreKeys(encounter, ['round', 'byPlayer']) ||
+        encounter.round !== roundNumber || !isRestoreRecord(encounter.byPlayer) ||
+        !isRestoreStringArrayMap(encounter.byPlayer)) return false;
+    const recorded = encounter.byPlayer as Record<string, string[]>;
+    if (!Object.entries(recorded).every(([id, peers]) => playerIds.has(id) &&
+        peers.length > 0 && new Set(peers).size === peers.length &&
+        peers.every(peer => peer !== id && playerIds.has(peer) && recorded[peer]?.includes(id)))) return false;
   }
   const playerKeyedMaps = [
     'structuredPlayerFlagsByPlayer','effectDefeatImmunityRoundByPlayer',
@@ -1339,7 +1350,7 @@ function isRestoreGameState(value: unknown, packKind: MatchSessionRestorePackKin
   const restoredEventPlacements = value.eventPlacements as Array<Record<string, unknown>>;
   if (Array.isArray(abilityRuntime.roundPlayBonuses) && abilityRuntime.roundPlayBonuses.some(entry =>
       !playerIds.has(entry.beneficiaryId))) return false;
-  if (!isRestoreAbilityRuntimeReferences(abilityRuntime, playerIds, locationIds, cardsByInstance, pack, restoredEventPlacements)) return false;
+  if (!isRestoreAbilityRuntimeReferences(abilityRuntime, value.round.roundNumber, playerIds, locationIds, cardsByInstance, pack, restoredEventPlacements)) return false;
   if (value.eventDiscardPile !== undefined && (!Array.isArray(value.eventDiscardPile) ||
       !value.eventDiscardPile.every((entry) => isRestoreEventPlacement(entry, locationIds, playerIds, eventIds, true)))) return false;
   if (value.battleDeclarations !== undefined && (!Array.isArray(value.battleDeclarations) || !value.battleDeclarations.every((entry) =>

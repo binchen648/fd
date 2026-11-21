@@ -498,6 +498,13 @@ export function selectorPlayerIds(s: GameState, ctx: EffectContext, selector: st
     case 'opponents_at_same_battlefield': case 'same_battlefield_opponents':
     case 'engaged_opponents': case 'engaged_opponents_same_battlefield': return sameField(true);
     case 'players_at_same_battlefield': return sameField(false);
+    case 'opponents_encountered_on_battlefield_this_round': {
+      const encounters = s.abilityRuntime?.battlefieldEncountersThisRound;
+      const prior = encounters?.round === s.round.roundNumber ? encounters.byPlayer[controller.id] ?? [] : [];
+      const eligible = new Set([...prior, ...sameField(true)]);
+      return s.players.filter(candidate => candidate.status === 'active' && candidate.id !== controller.id &&
+        eligible.has(candidate.id)).map(candidate => candidate.id);
+    }
     case 'players_at_same_location': return s.players.filter(candidate => candidate.status === 'active' &&
       candidate.locationId === controller.locationId).map(candidate => candidate.id);
     default: reject('unsupported', `Unsupported player selector: ${selector}`);
@@ -7128,10 +7135,28 @@ function trustedBattleOutcome(s: GameState, event: AbilityEvent | undefined, pla
   return (outcome === 'win' ? won : !won && result.loserIds.includes(playerId)) ? result : undefined;
 }
 
+export function recordBattlefieldEncounters(s: GameState, locationId: string | undefined): void {
+  if (!isBattlefield(s, locationId)) return;
+  const occupants = s.players.filter(candidate => candidate.status === 'active' && candidate.locationId === locationId);
+  if (occupants.length < 2) return;
+  const r = runtime(s);
+  if (r.battlefieldEncountersThisRound?.round !== s.round.roundNumber) {
+    r.battlefieldEncountersThisRound = { round: s.round.roundNumber, byPlayer: {} };
+  }
+  for (const occupant of occupants) {
+    const prior = r.battlefieldEncountersThisRound.byPlayer[occupant.id] ?? [];
+    r.battlefieldEncountersThisRound.byPlayer[occupant.id] =
+      [...new Set([...prior, ...occupants.filter(peer => peer.id !== occupant.id).map(peer => peer.id)])];
+  }
+}
+
 function processEventWithinDispatch(s: GameState, event: AbilityEvent): void {
   const r = runtime(s); if (r.processedEvents.includes(event.id)) return;
   if (!event.id) reject('invalid_event', 'Events require stable ids');
   r.processedEvents.push(event.id);
+  if (event.type === 'after_controller_enters_location' || event.type === 'after_player_deployed_to_location') {
+    recordBattlefieldEncounters(s, event.locationId);
+  }
   settleReactionCounterEvent(s, event);
   if (event.type === 'after_battle_ended' && r.pendingBattleTerminalEvent?.id === event.id &&
       r.pendingBattleTerminalEvent.battlePhaseResolutionId === `battle-phase:${s.round.roundNumber}`) {
@@ -7315,6 +7340,7 @@ export function advanceAbilityPhase(s: GameState, next: PhaseName, round = s.rou
     if (runtime(copy).battlefieldAttackOfferSettlements) {
       runtime(copy).battlefieldAttackOfferSettlements = runtime(copy).battlefieldAttackOfferSettlements!.filter(entry => entry.round >= round);
     }
+    delete runtime(copy).battlefieldEncountersThisRound;
     runtime(copy).movementDistanceThisRound = {};
     runtime(copy).battlefieldsPassedOrStayedThisRound = {};
     runtime(copy).playersMovedThisRound = [];
