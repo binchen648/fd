@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { loadAuthoringJson } from '../../src/ability/loader';
-import { createMatchSession, dispatchAbilityCommand, initializeAbilityRuntime, initializeActionTurns, isProtectedFromOpponentEffects, playAbilityCardBatch, projectAbilityState, restoreMatchSession } from '../../src/index';
+import { calculateCardPower, createMatchSession, dispatchAbilityCommand, initializeAbilityRuntime, initializeActionTurns, isProtectedFromOpponentEffects, playAbilityCardBatch, projectAbilityState, restoreMatchSession } from '../../src/index';
 import { createSeededGameState } from '../../src/tools/seeded-state';
 import { projectCurrentPlayerPowers } from '../../src/core/combat-resolver';
 
@@ -18,6 +18,15 @@ describe('Siegfried B56 historical typed fields', () => {
     expect(loaded.report.filter(entry => affected.has(entry.abilityId ?? '') && entry.status === 'unsupported')).toEqual([]);
     expect(Object.values(loaded.cards).flatMap(card => card.abilities)
       .filter(ability => affected.has(ability.id) && ability.execution.mode === 'automatic')).toHaveLength(affected.size);
+  });
+
+  it('fails closed when the play-loss clause is duplicated under creates', () => {
+    const raw = JSON.parse(archive);
+    const ability = raw.cards[0].abilities[0];
+    ability.creates.push(structuredClone(ability.effects[0]));
+    expect(loadAuthoringJson(raw).report).toContainEqual(expect.objectContaining({
+      abilityId: 'sc-siegfried-1.play-vp-loss', status: 'unsupported',
+    }));
   });
 
   it('reveals a one-shot hand snapshot and counts printed formula power before modifiers', () => {
@@ -46,9 +55,7 @@ describe('Siegfried B56 historical typed fields', () => {
     const command = { type: 'activate_ability' as const, cardInstanceId: sword, abilityId: 'sc-siegfried-3.reveal-hand-power' };
     const result = dispatchAbilityCommand(state, 'p1', command);
     expect(result, JSON.stringify(result.ok ? null : result.rejection)).toMatchObject({ ok: true });
-    expect(result.events).toContainEqual(expect.objectContaining({
-      type: 'hand_revealed', revealedCards: ['formula', 'three', 'four'].map(id => ({ instanceId: id, definitionId: id })),
-    }));
+    expect(projectAbilityState(state, 'p2').lastHandReveal?.cards.map(entry => entry.definitionId)).toEqual(['formula', 'three', 'four']);
     expect(projectCurrentPlayerPowers(state, ['p1']).p1).toBe(before + 4);
     expect(projectAbilityState(state, 'p2').cards.filter(card => card.zone === 'hand').every(card => !card.definitionId)).toBe(true);
     expect(dispatchAbilityCommand(state, 'p1', command).ok).toBe(false);
@@ -58,6 +65,7 @@ describe('Siegfried B56 historical typed fields', () => {
     initializeActionTurns(state);
     const restored = restoreMatchSession(session.serializeSession(), { restorePackKind: 'trusted_authoring_fixture' });
     expect(projectCurrentPlayerPowers(restored.state, ['p1']).p1).toBe(before + 4);
+    expect(projectAbilityState(restored.state, 'p2').lastHandReveal?.cards.map(entry => entry.definitionId)).toEqual(['formula', 'three', 'four']);
     state.abilityRuntime!.cardState[sword]!.active = false;
     expect(projectCurrentPlayerPowers(state, ['p1']).p1).toBe(0);
   });
@@ -90,8 +98,19 @@ describe('Siegfried B56 historical typed fields', () => {
     expect(result.ok).toBe(true);
     expect(state.abilityRuntime!.revealedServants).not.toContain('p1');
     expect(isProtectedFromOpponentEffects(state, 'p1', 'p2')).toBe(true);
+    const beforePower = calculateCardPower(state, cloak).value;
+    const runtime = state.abilityRuntime!;
+    const modifier = { sourceCardId: cloak, controllerId: 'p2', definition: {
+      rule: 'card.currentPower', operation: 'add', scope: { subject: 'explicit_ids', playerIds: ['p1'] }, value: -3,
+    } };
+    const opponentEffect = { id: 'fixture-opponent-power', sourceCardId: cloak, controllerId: 'p2', abilityId: 'fixture',
+      starts: 'immediate', duration: 'this_round', startRound: state.round.roundNumber, publicZones: [], ruleModifiers: [modifier] };
+    runtime.ongoingEffects.push(opponentEffect);
+    expect(calculateCardPower(state, cloak).value).toBe(beforePower);
     state.players[1]!.locationId = 'shinto';
     expect(isProtectedFromOpponentEffects(state, 'p1', 'p2')).toBe(false);
+    expect(calculateCardPower(state, cloak).value).toBe(beforePower - 3);
+    runtime.ongoingEffects.pop();
 
     session.state = state;
     session.logs = []; session.replay = []; session.replaySnapshots = []; session.battleHistory = [];

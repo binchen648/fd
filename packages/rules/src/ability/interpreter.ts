@@ -1037,6 +1037,7 @@ export function calculateCardPower(s: GameState, sourceId: string, environmental
     if (m.rule !== 'card.currentPower' && m.rule !== 'attack.currentPower') continue;
 
     if (!modifierControllerApplies(s, modifier.controllerId, source, scope)) continue;
+    if (isProtectedFromOpponentEffects(s, source.controllerPlayerId, modifier.controllerId)) continue;
     if (scope.object === 'source_card' && modifier.sourceCardId !== sourceId) continue;
     if (scope.object === 'attack_card' && !isAttack(d)) continue;
     const detached = !s.cards.some(candidate => candidate.instanceId === modifier.sourceCardId) &&
@@ -2900,8 +2901,11 @@ export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode
         catch (error) { if (error instanceof RuleRejection) return false; throw error; }
       });
       r.events.push({
-        type: 'hand_revealed', playerId: p.id, sourceCardId: ctx.sourceCardId, abilityId: ctx.abilityId,
-        revealedCards: hand.map(entry => ({ instanceId: entry.instanceId, definitionId: entry.definitionId })),
+        type: 'hands_revealed', playerId: p.id, sourceCardId: ctx.sourceCardId, abilityId: ctx.abilityId,
+        details: { round: String(s.round.roundNumber), cards: JSON.stringify(hand.map(entry => ({
+          cardId: entry.instanceId, definitionId: entry.definitionId, controllerPlayerId: entry.controllerPlayerId,
+          ownerPlayerId: entry.ownerPlayerId, name: definition(s, entry.instanceId)?.name ?? entry.definitionId,
+        }))) },
       });
       const amount = Math.min(Number(effect.max), qualifying.length * Number(effect.perCard));
       if (amount > 0) {

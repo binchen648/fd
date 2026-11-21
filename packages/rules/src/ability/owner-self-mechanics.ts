@@ -9,6 +9,14 @@ export const SAME_LOCATION_ABILITY_IMMUNITY = 'other_player_ability_effect';
 const concealmentRound = '__fd_servant_concealment_round';
 const previouslyRevealed = '__fd_servant_concealment_reveal_prior';
 
+function closedEnvelope(ability: AuthoringAbility): boolean {
+  return ability.conditions.length === 0 && ability.targets.length === 0 && ability.cost.length === 0 &&
+    ability.creates.length === 0 && !ability.bindings?.length && Object.keys(ability.visibility).length === 0 &&
+    ability.execution.mode === 'automatic' && ability.execution.allowedOperations.length === 0 &&
+    ability.responseWindow.order === 'turn_order' && ability.responseWindow.passBehavior === 'decline_this_window' &&
+    Object.keys(ability.responseWindow).length === 2;
+}
+
 export function hasTemporaryServantConcealment(state: GameState, playerId: string): boolean {
   return state.abilityRuntime?.structuredPlayerFlagsByPlayer?.[playerId]?.[concealmentRound] === state.round.roundNumber;
 }
@@ -33,7 +41,9 @@ export function expireTemporaryServantConcealment(state: GameState): void {
 }
 
 export function isSourcePlayVpLossAbility(ability: AuthoringAbility): boolean {
-  return ability.kind === 'forced_trigger' && ability.activation.trigger === 'on_card_played' &&
+  return closedEnvelope(ability) && ability.ruleModifiers.length === 0 && Object.keys(ability.lifecycle).length === 0 &&
+    Object.keys(ability.limit).length === 0 && Object.keys(ability.activation).length === 2 &&
+    ability.kind === 'forced_trigger' && ability.activation.trigger === 'on_card_played' &&
     ability.activation.requiresSourceState === 'active' && ability.effects.length === 1 &&
     ability.effects[0]?.type === SOURCE_PLAY_VP_LOSS && Object.keys(ability.effects[0]).length === 1;
 }
@@ -46,7 +56,9 @@ export function isSameLocationAbilityImmunity(modifier: RuleNode): boolean {
 }
 
 export function isTemporaryConcealmentAbility(ability: AuthoringAbility): boolean {
-  return ability.kind === 'phase_action' && ability.activation.phase === 'action' &&
+  return closedEnvelope(ability) && Object.keys(ability.activation).length === 3 &&
+    Object.keys(ability.lifecycle).length === 1 && Object.keys(ability.limit).length === 3 &&
+    ability.kind === 'phase_action' && ability.activation.phase === 'action' &&
     ability.activation.opens === 'controller_action_window' && ability.activation.requiresSourceState === 'active' &&
     ability.effects.length === 1 && ability.effects[0]?.type === TEMPORARY_SERVANT_CONCEALMENT &&
     Object.keys(ability.effects[0]).length === 1 && ability.ruleModifiers.length === 1 &&
@@ -61,10 +73,12 @@ export function isRevealHandRoundPowerEffect(effect: RuleNode): boolean {
 }
 
 export function isAcceptedRevealHandRoundPowerAbility(ability: AuthoringAbility): boolean {
-  return ability.kind === 'phase_action' && ability.activation.phase === 'action' &&
+  return closedEnvelope(ability) && Object.keys(ability.activation).length === 3 &&
+    Object.keys(ability.lifecycle).length === 0 && Object.keys(ability.limit).length === 3 &&
+    ability.kind === 'phase_action' && ability.activation.phase === 'action' &&
     ability.activation.opens === 'controller_action_window' && ability.activation.requiresSourceState === 'active' &&
     ability.effects.length === 1 && isRevealHandRoundPowerEffect(ability.effects[0]!) &&
-    ability.targets.length === 0 && ability.creates.length === 0 && ability.ruleModifiers.length === 0 &&
+    ability.ruleModifiers.length === 0 &&
     ability.limit.type === 'per_round' && ability.limit.uses === 1 && ability.limit.scope === 'this_card';
 }
 
