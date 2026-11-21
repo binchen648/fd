@@ -75,6 +75,8 @@ import {
   isAcceptedCommanderLifecyclePrivilegedAbility, isDefinitionSetActiveCardCountAtLeastCondition,
 } from './commander-card-lifecycle-capability';
 
+import { BATTLE_LUCK_CLOSE_DRAW_PLAY_EFFECT, containsBattleLuckCloseDrawPlayNode, isAcceptedBattleLuckCloseDrawPlayAbility, isBattleLuckCloseDrawPlayEffect } from './divine-core-capability';
+
 export function node(value: unknown): RuleNode {
   return value !== null && typeof value === 'object' && !Array.isArray(value) ? value as RuleNode : {};
 }
@@ -288,6 +290,7 @@ import {
 } from './owner-self-mechanics';
 
 const supportedTypes = new Set([
+  BATTLE_LUCK_CLOSE_DRAW_PLAY_EFFECT,
   REVEAL_HAND_ROUND_POWER_EFFECT, SOURCE_PLAY_VP_LOSS, TEMPORARY_SERVANT_CONCEALMENT,
   RELOCATE_DEFINITION_SET_WITHOUT_PLAY_EFFECT, RECALL_ACTIVE_DEFINITION_AND_JOIN_SOURCE_EFFECT,
   RETRIGGER_ACTIVE_DEFINITION_SET_PLAY_EFFECTS, 'card_count_at_least',
@@ -618,6 +621,8 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
         isDiscardBasicReplayCounterEffect(n) || isPhysicalCardReplayGrowthEffect(n);
       const commanderNode = containsCommanderLifecyclePrivilegedNode({ type: n.type }) || isDefinitionSetActiveCardCountAtLeastCondition(n);
       for (const key of Object.keys(n)) if (!mechanicKeys.has(key) &&
+          !(isBattleLuckCloseDrawPlayEffect(n) && ['discardAttribute', 'maxClosePerOpponent', 'excludePerGame', 'refund',
+            'drawCount', 'playDrawnCard', 'immediatePlayQuota', 'actionAbilityPermission'].includes(key)) &&
           !(isRevealHandRoundPowerEffect(n) && ['minBasePower', 'perCard'].includes(key)) &&
           !(commanderNode && ['definitionIds', 'activeOnly', 'sourceZone', 'destinationZone'].includes(key)) &&
           !(n.type === JOINT_OTHER_ATTACK_MODIFIER_EFFECT && key === 'manaCostIncrease') &&
@@ -1160,6 +1165,9 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
       }
       if (containsOwnerSelfNode(candidateAbility) && !isSourcePlayVpLossAbility(candidateAbility) && !isTemporaryConcealmentAbility(candidateAbility)) {
         issue('ownerSelf.gateway', 'Unsupported physical play count or temporary concealment ability', id);
+      }
+      if (containsBattleLuckCloseDrawPlayNode(candidateAbility) && !isAcceptedBattleLuckCloseDrawPlayAbility(candidateAbility)) {
+        issue('battleCloseDrawPlay.gateway', 'Unsupported battle close/refund/draw/immediate-play semantic', id);
       }
       const failure = report.find(r => r.abilityId === id && r.status === 'unsupported');
       const visibility = candidateAbility.visibility;

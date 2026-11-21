@@ -19,6 +19,7 @@ import { assignInitialPlayerLocations, movePlayer } from "./movement";
 import { resolveBattlefield } from "./combat-resolver";
 import { resolveEffectsForWindow } from "./effect-resolver";
 import { getEnabledLocations } from "./map-engine";
+import { copyBattleCloseDrawPlayServerAuthority, expireBattleCloseDrawPlayAuthorityBeforeRound } from '../ability/battle-close-draw-play-authority';
 import { advanceAbilityPhase, processAbilityEvent, processAbilitySystemEvent } from '../ability/interpreter';
 import { flushBattleTerminalEvent, stageBattleTerminalEvent } from '../ability/battle-terminal';
 
@@ -529,7 +530,10 @@ export function stepGameLoop(
 
   if (state.round.activePhase === "battle") {
     nextState = runBattlePhase(state);
-    if (hasPendingAbilityResolution(nextState)) return { nextState, transition: { from: 'battle', to: 'battle' } };
+    if (hasPendingAbilityResolution(nextState)) {
+      if (nextState !== state) copyBattleCloseDrawPlayServerAuthority(state, nextState);
+      return { nextState, transition: { from: 'battle', to: 'battle' } };
+    }
     nextState = {
       ...nextState,
       round: {
@@ -560,7 +564,11 @@ export function stepGameLoop(
     };
   }
 
-  if (nextState.abilityRuntime) advanceAbilityPhase(nextState, nextState.round.activePhase, nextState.round.roundNumber);
+  if (nextState !== state) copyBattleCloseDrawPlayServerAuthority(state, nextState);
+  if (nextState.abilityRuntime) {
+    advanceAbilityPhase(nextState, nextState.round.activePhase, nextState.round.roundNumber);
+    if (roundNumber > state.round.roundNumber) expireBattleCloseDrawPlayAuthorityBeforeRound(nextState, roundNumber);
+  }
   return {
     nextState,
     transition,

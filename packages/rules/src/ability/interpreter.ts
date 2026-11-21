@@ -42,6 +42,15 @@ import {
   isAcceptedRetriggerActiveDefinitionSetAbility,
   isDefinitionSetActiveCardCountAtLeastCondition,
 } from './commander-card-lifecycle-capability';
+import { BATTLE_LUCK_CLOSE_DRAW_PLAY_EFFECT, containsBattleLuckCloseDrawPlayNode, isAcceptedBattleLuckCloseDrawPlayAbility } from './divine-core-capability';
+import {
+  copyBattleCloseDrawPlayServerAuthority,
+  rememberBattleCloseDrawImmediatePlayAuthority,
+  rememberBattleCloseDrawPlayDrawAuthority,
+  retireBattleCloseDrawPlayDrawAuthorityForTransaction,
+  expireBattleCloseDrawPlayAuthorityBeforeRound,
+} from './battle-close-draw-play-authority';
+import type { PendingBattleCloseDrawPlayTransaction } from './types';
 import { CHALDEAS_SWAP, maySwapMatchReveal } from './chaldeas-reveal';
 import { handRevealContractIssue, isRevealedHandCard, matchesRevealedHandInstance, pendingRevealedHands, validHandRevealBindings, lastHandReveal } from './revealed-hand-play';
 import { approvedAdvanceGroup, isApprovedAdvanceGroupEffect } from './advance-group-play';
@@ -149,7 +158,7 @@ import type {
 
   AbilityInteractionClassification,
   PlayCardAction,
-  RevealedHandCard,
+  BattleCloseDrawPlayReward, PlayerId, RevealedHandCard,
   ActionTurnState, ActionTurnProgress,
 } from './types';
 
@@ -1623,6 +1632,11 @@ function definitionSetActiveCountCondition(s: GameState, ctx: EffectContext, val
 
 function effectiveActivationPhase(s: GameState, sourceId: string, a: AuthoringAbility): string {
   const basePhase = str(a.activation.phase);
+  if (basePhase === 'action' && phase(s) === 'combat' &&
+      runtime(s).cardState[sourceId]?.actionAbilityAllowedInCombatRound === s.round.roundNumber &&
+      active(s, sourceId) && runtime(s).battleCloseDrawImmediatePlayHistory?.some(entry =>
+        entry.cardInstanceId === sourceId && entry.round === s.round.roundNumber &&
+        entry.playerId === card(s, sourceId).controllerPlayerId)) return 'combat';
   if (definition(s, sourceId)?.cardType !== 'command_spell' || basePhase !== 'action') return basePhase;
   const controllerId = card(s, sourceId).controllerPlayerId;
   const persistentPhase = commandSpellPhaseOverride(s, controllerId);
@@ -1815,6 +1829,8 @@ function executeReactionCounterCapability(s: GameState, ctx: EffectContext, a: A
 }
 
 function canActivateWithAvailableValues(s: GameState, sourceId: string, a: AuthoringAbility, event?: AbilityEvent): boolean {
+  if (containsBattleLuckCloseDrawPlayNode(a) && !isAcceptedBattleLuckCloseDrawPlayAbility(a)) return false;
+  if (isAcceptedBattleLuckCloseDrawPlayAbility(a) && !canActivateBattleCloseDrawPlay(s, sourceId, a)) return false;
   if (containsCommanderLifecyclePrivilegedNode(a) && !isAcceptedCommanderLifecyclePrivilegedAbility(a)) return false;
   if (isAcceptedRetriggerActiveDefinitionSetAbility(a) && !active(s, sourceId)) return false;
   if (isAcceptedDefinitionSetRelocationAbility(a) &&
@@ -2284,6 +2300,7 @@ export function resolveMandatoryCombatManaGrants(s: GameState, playerId: string)
   const copy=structuredClone(s);
   copyOpponentCloseToOneServerAuthority(s,copy);
   copyBattlefieldAttackOfferServerAuthority(s,copy);
+  copyBattleCloseDrawPlayServerAuthority(s,copy);
   let resolved=false;
   try {
     for (const legal of getLegalActions(copy,playerId)) {
@@ -2299,6 +2316,7 @@ export function resolveMandatoryCombatManaGrants(s: GameState, playerId: string)
       Object.assign(s,copy);
       copyOpponentCloseToOneServerAuthority(copy,s);
       copyBattlefieldAttackOfferServerAuthority(copy,s);
+      copyBattleCloseDrawPlayServerAuthority(copy,s);
     }
     return true;
   } catch (error) {
@@ -2412,7 +2430,10 @@ function moveCard(s: GameState, id: string, zone: string): number {
   if (!['field', 'attack_area'].includes(zone)) {
     if (runtime(s).cardState[id]) { runtime(s).cardState[id]!.active = false; delete runtime(s).cardState[id]!.boardLocationId; }
     clearTransientCardTransformState(s, id);
-    if (runtime(s).cardState[id]) delete runtime(s).cardState[id]!.reactionMovementBasePowerDoubled;
+    if (runtime(s).cardState[id]) {
+      delete runtime(s).cardState[id]!.reactionMovementBasePowerDoubled;
+      delete runtime(s).cardState[id]!.actionAbilityAllowedInCombatRound;
+    }
     clearReturnSilenceTransformForSource(s, id);
   }
   if (enteredSkillZone) emitSkillZoneEntry(s, id);
@@ -2872,6 +2893,10 @@ export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode
   const unpreventable = a.ruleModifiers.some(m => m.rule === 'effect_prevention' && m.operation === 'ignore' && node(m.priority).tier === 'explicit_exception');
   if (r.preventEffects && !unpreventable) { r.events.push({ type: 'effect_prevented', playerId: p.id }); return; }
   switch (effect.type) {
+    case BATTLE_LUCK_CLOSE_DRAW_PLAY_EFFECT:
+      if (!isAcceptedBattleLuckCloseDrawPlayAbility(a)) reject('unsupported', 'Unsupported battle close/refund/draw/immediate-play effect');
+      startBattleCloseDrawPlay(s, ctx);
+      break;
     case SOURCE_PLAY_VP_LOSS: {
       const event = ctx.event;
       const count = r.cardPlayCountByInstance?.[ctx.sourceCardId];
@@ -3691,6 +3716,24 @@ export function isDeferredAbilityRuntimeProvenanceValidForRestore(s: GameState):
     const playerIds = new Set(s.players.map((candidate) => candidate.id));
     const locationIds = new Set<string>(s.map.locations.map((candidate) => candidate.id));
     const hasPlayers = (ids: readonly string[]) => ids.every((id) => playerIds.has(id)) && new Set(ids).size === ids.length;
+    const battleTx = r.pendingBattleCloseDrawPlayTransaction;
+    if (battleTx) {
+      if (!battleCloseDrawPlayTransactionLiveValid(s, battleTx)) return false;
+      if (battleTx.pendingDrawDecisionId !== undefined) {
+        if (!battleCloseDrawPlayPendingRecycleReward(s, battleTx, r.pendingDecision)) return false;
+      } else if (isBattleCloseDrawPlayInteraction(r.pendingDecision)) {
+        if (!isBattleCloseDrawPlayPendingDecisionLiveValid(s, r.pendingDecision!)) return false;
+      } else {
+        const previousPlayerId = battleTx.opponentIds[battleTx.playIndex - 1];
+        const precedingDraw = battleTx.rewards.find(entry => entry.playerId === previousPlayerId)?.drawnCardId;
+        const previousPlay = (r.battleCloseDrawImmediatePlayHistory ?? []).some(entry =>
+          entry.transactionId === battleTx.transactionId && entry.sourceCardId === battleTx.sourceCardId && entry.abilityId === battleTx.abilityId &&
+          entry.playerId === previousPlayerId && entry.cardInstanceId === precedingDraw && entry.round === battleTx.round);
+        if (!previousPlay || battleTx.closeIndex !== battleTx.opponentIds.length ||
+            !(r.pendingDecision || r.responseWindows.length || r.hostRequests.length)) return false;
+      }
+    } else if (isBattleCloseDrawPlayInteraction(r.pendingDecision)) return false;
+    if (!battleCloseDrawImmediatePlayHistoryValidForRestore(s)) return false;
     const offerTx = r.pendingBattlefieldAttackOfferTransaction;
     if (offerTx !== undefined) {
       const nested = !!(r.pendingDecision || r.responseWindows.length || r.hostRequests.length) &&
@@ -3906,7 +3949,14 @@ function isBattlefieldAttackOfferPendingDecisionLiveValid(s: GameState, decision
     count.min === 0 && count.max === 1 && decision.min === 0 && decision.max === 1 && decision.remainingEffects.length === 0 &&
     exactPlayerArray(meta.candidateIds, candidates) && exactPlayerArray(decision.candidates, candidates);
 }
+function isBattleCloseDrawPlayInteraction(decision: PendingDecision | undefined): boolean {
+  const kind = decision?.interaction?.kind;
+  return kind === 'battle_luck_discard_choice_v1' || kind === 'battle_opponent_close_reward_choice_v1' ||
+    kind === 'battle_drawn_card_optional_play_v1';
+}
+
 export function isCanonicalGenericPendingDecisionForRestore(s: GameState, decision: PendingDecision): boolean {
+  if (isBattleCloseDrawPlayInteraction(decision)) return isBattleCloseDrawPlayPendingDecisionLiveValid(s, decision);
   if (decision.interaction?.kind === 'battlefield_attack_offer_choice_v1') return isBattlefieldAttackOfferPendingDecisionLiveValid(s, decision);
   const interaction = decision.interaction;
   if (interaction?.kind === 'automatic_recycle_keep_v1' || interaction?.kind === 'counter_spend_choice_v1' ||
@@ -4363,6 +4413,220 @@ function closeOwnAttack(s: GameState, controllerId:string, instanceId:string):vo
  else if(['servant_skill','master_skill'].includes(d.cardType)){target.controllerPlayerId=target.ownerPlayerId;state.faceDown=false;moveCard(s,instanceId,'skill');}
  else {state.faceDown=true;target.visibility={scope:'owner_only',ownerPlayerId:target.ownerPlayerId};}
  runtime(s).events.push({type:'attack_closed',playerId:controllerId,sourceCardId:instanceId});
+}
+function battleCloseDrawPlayLuckCardIds(s: GameState, controllerId: PlayerId): string[] {
+  return s.cards.filter((candidate) => candidate.controllerPlayerId === controllerId && candidate.ownerPlayerId === controllerId && candidate.zone === 'hand' &&
+    getEffectiveCardAttributes(s, candidate.instanceId).includes('幸运')).map((candidate) => candidate.instanceId).sort();
+}
+function battleCloseDrawPlayOpponentIds(s: GameState, controllerId: PlayerId): PlayerId[] {
+  const controller = s.players.find((candidate) => candidate.id === controllerId && candidate.status === 'active');
+  if (!controller?.locationId || !isBattlefield(s, controller.locationId)) return [];
+  return s.players.filter((candidate) => candidate.id !== controllerId && candidate.status === 'active' && candidate.locationId === controller.locationId)
+    .sort((left, right) => Number(left.seat < (s.round.startingSeat ?? 1)) - Number(right.seat < (s.round.startingSeat ?? 1)) || left.seat - right.seat).map((candidate) => candidate.id);
+}
+function battleCloseDrawPlayCloseCandidateIds(s: GameState, opponentId: PlayerId, controllerId: PlayerId): string[] {
+  if (isProtectedFromOpponentEffects(s, opponentId, controllerId)) return [];
+  const r = runtime(s);
+  return s.cards.filter((candidate) => {
+    if (candidate.controllerPlayerId !== opponentId || candidate.zone !== 'attack_area') return false;
+    const definition = r.pack.cards[candidate.definitionId]; const state = r.cardState[candidate.instanceId];
+    if (!definition || !state || state.active !== true || state.faceDown !== false || cardPlayClassification(s, candidate.instanceId).playKind !== 'attack') return false;
+    if (perGamePlayLimit(definition)) return false;
+    return !isCardCloseForbidden(s, candidate.instanceId);
+  }).map((candidate) => candidate.instanceId).sort();
+}
+function canActivateBattleCloseDrawPlay(s: GameState, sourceId: string, ability: AuthoringAbility): boolean {
+  if (!isAcceptedBattleLuckCloseDrawPlayAbility(ability) || runtime(s).pendingBattleCloseDrawPlayTransaction) return false;
+  const source = s.cards.find((candidate) => candidate.instanceId === sourceId); if (!source) return false;
+  const controller = s.players.find((candidate) => candidate.id === source.controllerPlayerId);
+  return !!controller && controller.status === 'active' && !!controller.locationId && isBattlefield(s, controller.locationId) &&
+    source.ownerPlayerId === controller.id && runtime(s).cardState[sourceId]?.active === true && runtime(s).cardState[sourceId]?.faceDown === false &&
+    battleCloseDrawPlayLuckCardIds(s, controller.id).length > 0 && battleCloseDrawPlayOpponentIds(s, controller.id).length > 0;
+}
+function recordBattleCloseDrawPlayCard(
+  s: GameState, tx: PendingBattleCloseDrawPlayTransaction, reward: BattleCloseDrawPlayReward, drawnCardId: string,
+): void {
+  reward.drawnCardId = drawnCardId;
+  rememberBattleCloseDrawPlayDrawAuthority(s, {
+    transactionId: tx.transactionId, controllerId: tx.controllerId, sourceCardId: tx.sourceCardId,
+    abilityId: tx.abilityId, round: tx.round, playerId: reward.playerId, closedCardId: reward.closedCardId,
+    refundMana: reward.refundMana, drawnCardId,
+  });
+}
+
+function battleCloseDrawPlayPendingRecycleReward(
+  s: GameState, tx: PendingBattleCloseDrawPlayTransaction, pending: PendingDecision | undefined,
+): BattleCloseDrawPlayReward | undefined {
+  if (!pending || pending.id !== tx.pendingDrawDecisionId || tx.playIndex !== 0 ||
+      pending.interaction?.kind !== 'automatic_recycle_keep_v1' || pending.interaction.remainingDraws !== 1 ||
+      pending.remainingEffects.length !== 0 || pending.context.sourceCardId !== pending.interaction.sourceCardInstanceId ||
+      pending.context.abilityId !== pending.interaction.abilityId ||
+      !isCanonicalGenericPendingDecisionForRestore(s, pending) ||
+      s.cards.some(card => card.ownerPlayerId === pending.controllerId && card.zone === 'deck')) return undefined;
+  const playerId = tx.opponentIds[tx.closeIndex - 1];
+  return tx.rewards.find(reward => reward.playerId === playerId && reward.playerId === pending.controllerId && !reward.drawnCardId);
+}
+function closeBattleCloseDrawPlayCard(s: GameState, opponentId: PlayerId, instanceId: string, controllerId: PlayerId): void {
+  if (!battleCloseDrawPlayCloseCandidateIds(s, opponentId, controllerId).includes(instanceId)) reject('resolution_failed', 'Battle close/draw/play target is no longer eligible');
+  closeOwnAttack(s, opponentId, instanceId);
+}
+function battleCloseDrawPlayContext(tx: PendingBattleCloseDrawPlayTransaction): EffectContext {
+  return { controllerId: tx.controllerId, sourceCardId: tx.sourceCardId, abilityId: tx.abilityId, variables: {}, selections: {} };
+}
+function stageBattleCloseDrawPlayLuckChoice(s: GameState, tx: PendingBattleCloseDrawPlayTransaction): void {
+  const r = runtime(s); const luckIds = battleCloseDrawPlayLuckCardIds(s, tx.controllerId);
+  if (luckIds.length === 0) reject('resolution_failed', 'Battle close/draw/play lost its required Luck discard');
+  if (luckIds.length === 1) { tx.discardedLuckCardId = luckIds[0]!; moveCard(s, luckIds[0]!, 'discard'); stageNextBattleCloseDrawPlayCloseChoice(s); return; }
+  const id = nextId(s, 'battle-luck-discard');
+  r.pendingDecision = { id, controllerId: tx.controllerId, target: { id: 'luck_to_discard', type: 'card_instance', count: { min: 1, max: 1 } }, candidates: luckIds,
+    min: 1, max: 1, context: battleCloseDrawPlayContext(tx), remainingEffects: [], interaction: {
+      kind: 'battle_luck_discard_choice_v1', template: 'target', visibility: 'owner_only', cancelPolicy: 'forbidden', sourceCardInstanceId: tx.sourceCardId,
+      abilityId: tx.abilityId, createdRevision: r.revision + 1, continuationRef: `${id}:continuation`, controllerId: tx.controllerId, luckCardIds: [...luckIds],
+      constraints: { kind: 'target', targetKind: 'card', min: 1, max: 1, distinct: true },
+    } };
+}
+function stageNextBattleCloseDrawPlayCloseChoice(s: GameState): void {
+  const r = runtime(s); const tx = r.pendingBattleCloseDrawPlayTransaction; if (!tx || r.pendingDecision) return;
+  while (tx.closeIndex < tx.opponentIds.length) {
+    const opponentId = tx.opponentIds[tx.closeIndex]!; const candidates = battleCloseDrawPlayCloseCandidateIds(s, opponentId, tx.controllerId);
+    if (candidates.length === 0) { tx.closeIndex++; continue; }
+    const id = nextId(s, 'battle-close-reward');
+    r.pendingDecision = { id, controllerId: tx.controllerId, target: { id: 'opponent_attack_to_close', type: 'card_instance', count: { min: 0, max: 1 } }, candidates,
+      min: 0, max: 1, context: battleCloseDrawPlayContext(tx), remainingEffects: [], interaction: {
+        kind: 'battle_opponent_close_reward_choice_v1', template: 'target', visibility: 'owner_only', cancelPolicy: 'forbidden', sourceCardInstanceId: tx.sourceCardId,
+        abilityId: tx.abilityId, createdRevision: r.revision + 1, continuationRef: `${id}:continuation`, controllerId: tx.controllerId, opponentId,
+        candidateIds: [...candidates], constraints: { kind: 'target', targetKind: 'card', min: 0, max: 1, distinct: true },
+      } };
+    return;
+  }
+  stageNextBattleCloseDrawPlayPlayChoice(s);
+}
+function stageNextBattleCloseDrawPlayPlayChoice(s: GameState): void {
+  const r = runtime(s); const tx = r.pendingBattleCloseDrawPlayTransaction;
+  if (!tx || r.pendingDecision || r.responseWindows.length || r.hostRequests.length) return;
+  while (tx.playIndex < tx.opponentIds.length) {
+    const playerId = tx.opponentIds[tx.playIndex]!; const reward = tx.rewards.find((entry) => entry.playerId === playerId);
+    if (!reward?.drawnCardId) { tx.playIndex++; continue; }
+    const drawn = s.cards.find((candidate) => candidate.instanceId === reward.drawnCardId);
+    if (!drawn || drawn.ownerPlayerId !== playerId || drawn.controllerPlayerId !== playerId || drawn.zone !== 'hand' ||
+        playFailure(s, playerId, drawn.instanceId, false, true, true, true)) { tx.playIndex++; continue; }
+    const id = nextId(s, 'battle-drawn-play');
+    r.pendingDecision = { id, controllerId: playerId, target: { id: 'drawn_card_optional_play', type: 'card_instance', count: { min: 0, max: 1 } },
+      candidates: [drawn.instanceId], min: 0, max: 1, context: battleCloseDrawPlayContext(tx), remainingEffects: [], interaction: {
+        kind: 'battle_drawn_card_optional_play_v1', template: 'target', visibility: 'owner_only', cancelPolicy: 'forbidden', sourceCardInstanceId: tx.sourceCardId,
+        abilityId: tx.abilityId, createdRevision: r.revision + 1, continuationRef: `${id}:continuation`, playerId, drawnCardId: drawn.instanceId,
+        constraints: { kind: 'target', targetKind: 'card', min: 0, max: 1, distinct: true },
+      } };
+    return;
+  }
+  retireBattleCloseDrawPlayDrawAuthorityForTransaction(s, tx.transactionId);
+  delete r.pendingBattleCloseDrawPlayTransaction;
+}
+function resumeBattleCloseDrawPlayAfterNestedWork(s: GameState): void {
+  const r = runtime(s); const tx = r.pendingBattleCloseDrawPlayTransaction;
+  if (!tx || tx.pendingDrawDecisionId || r.pendingDecision || r.responseWindows.length || r.hostRequests.length) return;
+  if (tx.closeIndex < tx.opponentIds.length) stageNextBattleCloseDrawPlayCloseChoice(s);
+  else stageNextBattleCloseDrawPlayPlayChoice(s);
+}
+function startBattleCloseDrawPlay(s: GameState, ctx: EffectContext): void {
+  const r = runtime(s); const ability = abilityDefinition(s, ctx.sourceCardId, ctx.abilityId);
+  if (!canActivateBattleCloseDrawPlay(s, ctx.sourceCardId, ability) || r.pendingBattleCloseDrawPlayTransaction || r.pendingDecision) reject('resolution_failed', 'Battle close/draw/play preflight failed');
+  const controller = player(s, ctx.controllerId); const opponentIds = battleCloseDrawPlayOpponentIds(s, ctx.controllerId);
+  const tx: PendingBattleCloseDrawPlayTransaction = { transactionId: nextId(s, 'battle-close-draw-play'), controllerId: ctx.controllerId, sourceCardId: ctx.sourceCardId, abilityId: ctx.abilityId,
+    round: s.round.roundNumber, battlefieldId: controller.locationId!, opponentIds, closeIndex: 0, playIndex: 0, rewards: [] };
+  r.pendingBattleCloseDrawPlayTransaction = tx; stageBattleCloseDrawPlayLuckChoice(s, tx);
+}
+
+function battleCloseDrawPlayTransactionLiveValid(s: GameState, tx: PendingBattleCloseDrawPlayTransaction): boolean {
+  const r = runtime(s); const source = s.cards.find((candidate) => candidate.instanceId === tx.sourceCardId);
+  const controller = s.players.find((candidate) => candidate.id === tx.controllerId);
+  const ability = source ? r.pack.cards[source.definitionId]?.abilities.find((candidate) => candidate.id === tx.abilityId) : undefined;
+  const closingAttacks = tx.closeIndex < tx.opponentIds.length;
+  if (!tx.transactionId || !/^battle-close-draw-play-\d+$/.test(tx.transactionId) || !source || !controller || !ability || !isAcceptedBattleLuckCloseDrawPlayAbility(ability) ||
+      source.ownerPlayerId !== tx.controllerId || source.controllerPlayerId !== tx.controllerId ||
+      !isBattlefield(s, tx.battlefieldId) || tx.round !== s.round.roundNumber || phase(s) !== 'combat' ||
+      (closingAttacks && (controller.status !== 'active' || controller.locationId !== tx.battlefieldId ||
+        r.cardState[source.instanceId]?.active !== true || r.cardState[source.instanceId]?.faceDown !== false ||
+        !exactPlayerArray(tx.opponentIds, battleCloseDrawPlayOpponentIds(s, tx.controllerId)))) ||
+      !Number.isSafeInteger(tx.closeIndex) || tx.closeIndex < 0 || tx.closeIndex > tx.opponentIds.length ||
+      !Number.isSafeInteger(tx.playIndex) || tx.playIndex < 0 || tx.playIndex > tx.opponentIds.length ||
+      tx.opponentIds.length === 0 || tx.opponentIds.some(id => id === tx.controllerId || !s.players.some(candidate => candidate.id === id)) ||
+      new Set(tx.opponentIds).size !== tx.opponentIds.length) return false;
+  if (tx.discardedLuckCardId !== undefined) {
+    const luck = s.cards.find((candidate) => candidate.instanceId === tx.discardedLuckCardId);
+    if (!luck || luck.ownerPlayerId !== tx.controllerId || luck.controllerPlayerId !== tx.controllerId || (closingAttacks && (luck.zone !== 'discard' ||
+        !getEffectiveCardAttributes(s, luck.instanceId).includes('幸运')))) return false;
+  }
+  const rewardPlayers = new Set<string>();
+  for (const reward of tx.rewards) {
+    const opponentIndex = tx.opponentIds.indexOf(reward.playerId);
+    if (opponentIndex < 0 || opponentIndex >= tx.closeIndex || rewardPlayers.has(reward.playerId) ||
+        !Number.isSafeInteger(reward.refundMana) || reward.refundMana < 0) return false;
+    rewardPlayers.add(reward.playerId);
+    const closed = s.cards.find((candidate) => candidate.instanceId === reward.closedCardId);
+    const closedState = closed ? r.cardState[closed.instanceId] : undefined;
+    if (closingAttacks && (!closed || closed.controllerPlayerId !== reward.playerId || closedState?.active !== false)) return false;
+    if (closingAttacks && reward.drawnCardId !== undefined) {
+      const drawn = s.cards.find((candidate) => candidate.instanceId === reward.drawnCardId);
+      if (!drawn || drawn.ownerPlayerId !== reward.playerId || drawn.controllerPlayerId !== reward.playerId) return false;
+    }
+  }
+  return true;
+}
+function isBattleCloseDrawPlayPendingDecisionLiveValid(s: GameState, decision: PendingDecision): boolean {
+  const r = runtime(s); const tx = r.pendingBattleCloseDrawPlayTransaction; const meta = decision.interaction;
+  if (!tx || !meta || !battleCloseDrawPlayTransactionLiveValid(s, tx) || decision.remainingEffects.length !== 0 ||
+      decision.context.controllerId !== tx.controllerId || decision.context.sourceCardId !== tx.sourceCardId || decision.context.abilityId !== tx.abilityId ||
+      meta.sourceCardInstanceId !== tx.sourceCardId || meta.abilityId !== tx.abilityId || meta.template !== 'target' ||
+      meta.visibility !== 'owner_only' || meta.cancelPolicy !== 'forbidden' || meta.continuationRef !== `${decision.id}:continuation` ||
+      meta.createdRevision !== r.revision) return false;
+  const count = node(decision.target.count);
+  if (meta.kind === 'battle_luck_discard_choice_v1') {
+    const live = battleCloseDrawPlayLuckCardIds(s, tx.controllerId);
+    return tx.discardedLuckCardId === undefined && tx.closeIndex === 0 && tx.playIndex === 0 && tx.rewards.length === 0 &&
+      decision.controllerId === tx.controllerId && meta.controllerId === tx.controllerId && decision.target.id === 'luck_to_discard' &&
+      decision.target.type === 'card_instance' && count.min === 1 && count.max === 1 && decision.min === 1 && decision.max === 1 &&
+      exactPlayerArray(meta.luckCardIds, live) && exactPlayerArray(decision.candidates, live);
+  }
+  if (meta.kind === 'battle_opponent_close_reward_choice_v1') {
+    const opponentId = tx.opponentIds[tx.closeIndex]; if (!opponentId) return false;
+    const live = battleCloseDrawPlayCloseCandidateIds(s, opponentId, tx.controllerId);
+    return !!tx.discardedLuckCardId && tx.playIndex === 0 && decision.controllerId === tx.controllerId && meta.controllerId === tx.controllerId &&
+      meta.opponentId === opponentId && decision.target.id === 'opponent_attack_to_close' && decision.target.type === 'card_instance' &&
+      count.min === 0 && count.max === 1 && decision.min === 0 && decision.max === 1 &&
+      exactPlayerArray(meta.candidateIds, live) && exactPlayerArray(decision.candidates, live);
+  }
+  if (meta.kind === 'battle_drawn_card_optional_play_v1') {
+    if (tx.closeIndex !== tx.opponentIds.length) return false;
+    const playerId = tx.opponentIds[tx.playIndex]; const reward = tx.rewards.find((entry) => entry.playerId === playerId);
+    const drawn = reward?.drawnCardId ? s.cards.find((candidate) => candidate.instanceId === reward.drawnCardId) : undefined;
+    return !!playerId && !!drawn && drawn.ownerPlayerId === playerId && drawn.controllerPlayerId === playerId && drawn.zone === 'hand' &&
+      decision.controllerId === playerId && meta.playerId === playerId && meta.drawnCardId === drawn.instanceId &&
+      decision.target.id === 'drawn_card_optional_play' && decision.target.type === 'card_instance' && count.min === 0 && count.max === 1 &&
+      decision.min === 0 && decision.max === 1 && decision.candidates.length === 1 && decision.candidates[0] === drawn.instanceId;
+  }
+  return false;
+}
+function battleCloseDrawImmediatePlayHistoryValidForRestore(s: GameState): boolean {
+  const r = runtime(s); const history = r.battleCloseDrawImmediatePlayHistory ?? [];
+  const seen = new Set<string>();
+  for (const entry of history) {
+    const key = `${entry.transactionId}:${entry.cardInstanceId}`; if (seen.has(key) || !Number.isSafeInteger(entry.round) || entry.round < 1 || entry.round > s.round.roundNumber) return false;
+    seen.add(key);
+    const source = s.cards.find((candidate) => candidate.instanceId === entry.sourceCardId);
+    const cardEntry = s.cards.find((candidate) => candidate.instanceId === entry.cardInstanceId);
+    const ability = source ? r.pack.cards[source.definitionId]?.abilities.find((candidate) => candidate.id === entry.abilityId) : undefined;
+    if (!source || !ability || !isAcceptedBattleLuckCloseDrawPlayAbility(ability) || source.ownerPlayerId !== entry.controllerId ||
+        !cardEntry || cardEntry.ownerPlayerId !== entry.playerId) return false;
+  }
+  for (const [cardInstanceId, state] of Object.entries(r.cardState)) {
+    if (state.actionAbilityAllowedInCombatRound === undefined) continue;
+    const cardEntry = s.cards.find((candidate) => candidate.instanceId === cardInstanceId);
+    if (!cardEntry) return false;
+    if (!history.some(entry => entry.cardInstanceId === cardInstanceId &&
+        entry.round === state.actionAbilityAllowedInCombatRound && entry.playerId === cardEntry.controllerPlayerId)) return false;
+  }
+  return true;
 }
 function battlefieldAttackOfferOrder(s: GameState, battlefieldId: string): string[] {
   const starter = s.round.startingSeat ?? 1;
@@ -5769,7 +6033,10 @@ function stageAutomaticRecycleKeepDecision(s: GameState, ctx: EffectContext, rem
   };
   return true;
 }
-function drawCardsWithAutomaticRecycle(s: GameState, ctx: EffectContext, count: number, remainingEffects: RuleNode[]): boolean {
+function drawCardsWithAutomaticRecycle(
+  s: GameState, ctx: EffectContext, count: number, remainingEffects: RuleNode[],
+  onDraw?: (cardInstanceId: string) => void,
+): boolean {
   for (let remaining = count; remaining > 0; remaining--) {
     if (!s.cards.some((physical) => physical.ownerPlayerId === ctx.controllerId && physical.zone === 'deck')) {
       const discard = s.cards.filter((physical) => physical.ownerPlayerId === ctx.controllerId && physical.zone === 'discard');
@@ -5781,6 +6048,7 @@ function drawCardsWithAutomaticRecycle(s: GameState, ctx: EffectContext, count: 
     const top = s.cards.find((physical) => physical.ownerPlayerId === ctx.controllerId && physical.zone === 'deck');
     if (!top) return false;
     moveCard(s, top.instanceId, 'hand');
+    onDraw?.(top.instanceId);
   }
   return false;
 }
@@ -6313,12 +6581,14 @@ export function executeAbility(s: GameState, ctx: EffectContext): void {
   }
   const transactional = structuredClone(s);
   copyBattlefieldAttackOfferServerAuthority(s, transactional);
+  copyBattleCloseDrawPlayServerAuthority(s, transactional);
   const duringRoundEndDispatch = roundEndDispatchInProgress.has(s);
   if (duringRoundEndDispatch) roundEndDispatchInProgress.add(transactional);
   try {
     executeAbilityMutable(transactional, ctx);
     Object.assign(s, transactional);
     copyBattlefieldAttackOfferServerAuthority(transactional, s);
+    copyBattleCloseDrawPlayServerAuthority(transactional, s);
   } finally {
     if (duringRoundEndDispatch) roundEndDispatchInProgress.delete(transactional);
   }
@@ -6709,21 +6979,25 @@ export function processAbilityEvent(s: GameState, event: AbilityEvent): void {
   if (runtime(s).processedEvents.includes(event.id)) return;
   const copy = structuredClone(s);
   copyBattlefieldAttackOfferServerAuthority(s, copy);
+  copyBattleCloseDrawPlayServerAuthority(s, copy);
   processEvent(copy, event);
   dissolveTemporaryAttacks(copy, { expireAtRoundEnd: false });
   runtime(copy).revision++;
   Object.assign(s, copy);
   copyBattlefieldAttackOfferServerAuthority(copy, s);
+  copyBattleCloseDrawPlayServerAuthority(copy, s);
 }
 /** Trusted backend producer helper. Allocates event identity inside the same cloned transaction. */
 export function processAbilitySystemEvent(s: GameState, label: string, event: Omit<AbilityEvent, 'id'>): void {
   const copy = structuredClone(s);
   copyBattlefieldAttackOfferServerAuthority(s, copy);
+  copyBattleCloseDrawPlayServerAuthority(s, copy);
   processEvent(copy, { ...event, id: nextId(copy, label) });
   dissolveTemporaryAttacks(copy, { expireAtRoundEnd: false });
   runtime(copy).revision++;
   Object.assign(s, copy);
   copyBattlefieldAttackOfferServerAuthority(copy, s);
+  copyBattleCloseDrawPlayServerAuthority(copy, s);
 }
 /** Session hook: settle each controller's action-end promises before priority advances. */
 export function completePlayerActionTurn(s: GameState, playerId: string): { ok: boolean; message?: string } {
@@ -6731,6 +7005,7 @@ export function completePlayerActionTurn(s: GameState, playerId: string): { ok: 
   if (runtime(s).playerActionEnds?.[playerId] === s.round.roundNumber) return { ok: true };
   const copy = structuredClone(s), r = runtime(copy);
   copyBattlefieldAttackOfferServerAuthority(s, copy);
+  copyBattleCloseDrawPlayServerAuthority(s, copy);
   try {
     if (!validPhaseTemplateState(copy)) reject('invalid_state', 'Invalid action-end authority');
     const due = (r.pendingPlayerActionEnds ?? []).filter(entry => entry.controllerId === playerId && entry.round === copy.round.roundNumber);
@@ -6749,6 +7024,7 @@ export function completePlayerActionTurn(s: GameState, playerId: string): { ok: 
     r.revision++;
     Object.assign(s, copy);
     copyBattlefieldAttackOfferServerAuthority(copy, s);
+    copyBattleCloseDrawPlayServerAuthority(copy, s);
     return { ok: true };
   } catch (error) {
     if (error instanceof RuleRejection) return { ok: false, message: error.message };
@@ -6761,8 +7037,10 @@ export function advanceAbilityPhase(s: GameState, next: PhaseName, round = s.rou
   if (!Number.isInteger(round) || round < s.round.roundNumber) reject('invalid_round', 'Round cannot move backwards');
   const copy = structuredClone(s);
   copyBattlefieldAttackOfferServerAuthority(s, copy);
+  copyBattleCloseDrawPlayServerAuthority(s, copy);
   if (round > s.round.roundNumber) {
     expireTemporaryServantConcealment(copy);
+    expireBattleCloseDrawPlayAuthorityBeforeRound(copy, round);
     retireBattlefieldAttackOfferAuthorityBeforeRound(copy, round);
     if (runtime(copy).battlefieldAttackOfferSettlements) {
       runtime(copy).battlefieldAttackOfferSettlements = runtime(copy).battlefieldAttackOfferSettlements!.filter(entry => entry.round >= round);
@@ -6806,6 +7084,7 @@ export function advanceAbilityPhase(s: GameState, next: PhaseName, round = s.rou
   runtime(copy).revision++;
   Object.assign(s, copy);
   copyBattlefieldAttackOfferServerAuthority(copy, s);
+  copyBattleCloseDrawPlayServerAuthority(copy, s);
 }
 
 export function projectAbilityState(s: GameState, viewerId: string): AbilityPlayerView {
@@ -7023,6 +7302,106 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
       const selected = command.selectedIds;
       if (d.interaction) {
         const meta = d.interaction;
+        if (meta.kind === 'battle_luck_discard_choice_v1') {
+          const tx = r.pendingBattleCloseDrawPlayTransaction;
+          const liveLuckIds = tx ? battleCloseDrawPlayLuckCardIds(s, tx.controllerId) : [];
+          const count = node(d.target.count);
+          if (!tx || !battleCloseDrawPlayTransactionLiveValid(s, tx) || tx.discardedLuckCardId !== undefined || tx.closeIndex !== 0 || tx.playIndex !== 0 || tx.rewards.length !== 0 ||
+              d.controllerId !== tx.controllerId || playerId !== tx.controllerId || d.context.controllerId !== tx.controllerId ||
+              d.context.sourceCardId !== tx.sourceCardId || d.context.abilityId !== tx.abilityId ||
+              meta.controllerId !== tx.controllerId || meta.sourceCardInstanceId !== tx.sourceCardId || meta.abilityId !== tx.abilityId ||
+              meta.template !== 'target' || meta.visibility !== 'owner_only' || meta.cancelPolicy !== 'forbidden' || meta.createdRevision !== r.revision ||
+              meta.continuationRef !== `${d.id}:continuation` || meta.constraints.kind !== 'target' || meta.constraints.targetKind !== 'card' ||
+              meta.constraints.min !== 1 || meta.constraints.max !== 1 || meta.constraints.distinct !== true || d.target.id !== 'luck_to_discard' ||
+              d.target.type !== 'card_instance' || count.min !== 1 || count.max !== 1 || d.min !== 1 || d.max !== 1 || d.remainingEffects.length !== 0 ||
+              !exactPlayerArray(meta.luckCardIds, liveLuckIds) || !exactPlayerArray(d.candidates, liveLuckIds) ||
+              !Array.isArray(selected) || selected.length !== 1 || !liveLuckIds.includes(selected[0]!)) {
+            reject('resolution_failed', 'Corrupt or stale battle Luck discard interaction state');
+          }
+          delete r.pendingDecision;
+          tx.discardedLuckCardId = selected[0]!;
+          moveCard(s, selected[0]!, 'discard');
+          stageNextBattleCloseDrawPlayCloseChoice(s);
+          break;
+        }
+        if (meta.kind === 'battle_opponent_close_reward_choice_v1') {
+          const tx = r.pendingBattleCloseDrawPlayTransaction;
+          const opponentId = tx?.opponentIds[tx.closeIndex];
+          const liveCandidates = opponentId ? battleCloseDrawPlayCloseCandidateIds(s, opponentId, tx!.controllerId) : [];
+          const count = node(d.target.count);
+          if (!tx || !battleCloseDrawPlayTransactionLiveValid(s, tx) || !tx.discardedLuckCardId || tx.closeIndex >= tx.opponentIds.length ||
+              tx.playIndex !== 0 || opponentId !== meta.opponentId || d.controllerId !== tx.controllerId || playerId !== tx.controllerId ||
+              d.context.controllerId !== tx.controllerId || d.context.sourceCardId !== tx.sourceCardId || d.context.abilityId !== tx.abilityId ||
+              meta.controllerId !== tx.controllerId || meta.sourceCardInstanceId !== tx.sourceCardId || meta.abilityId !== tx.abilityId ||
+              meta.template !== 'target' || meta.visibility !== 'owner_only' || meta.cancelPolicy !== 'forbidden' || meta.createdRevision !== r.revision ||
+              meta.continuationRef !== `${d.id}:continuation` || meta.constraints.kind !== 'target' || meta.constraints.targetKind !== 'card' ||
+              meta.constraints.min !== 0 || meta.constraints.max !== 1 || meta.constraints.distinct !== true || d.target.id !== 'opponent_attack_to_close' ||
+              d.target.type !== 'card_instance' || count.min !== 0 || count.max !== 1 || d.min !== 0 || d.max !== 1 || d.remainingEffects.length !== 0 ||
+              !exactPlayerArray(meta.candidateIds, liveCandidates) || !exactPlayerArray(d.candidates, liveCandidates) ||
+              !Array.isArray(selected) || selected.length > 1 || new Set(selected).size !== selected.length || selected.some((id) => !liveCandidates.includes(id))) {
+            reject('resolution_failed', 'Corrupt or stale battle opponent close/reward interaction state');
+          }
+          delete r.pendingDecision;
+          tx.closeIndex++;
+          if (selected.length === 1) {
+            const selectedCardId = selected[0]!;
+            const refundMana = cardManaCost(s, selectedCardId);
+            if (!Number.isSafeInteger(refundMana) || refundMana < 0) reject('resolution_failed', 'Battle close/refund cost is invalid');
+            closeBattleCloseDrawPlayCard(s, opponentId!, selectedCardId, tx.controllerId);
+            grantMana(s, opponentId!, refundMana, { source: 'generic' });
+            const reward = { playerId: opponentId!, closedCardId: selectedCardId, refundMana };
+            tx.rewards.push(reward);
+            r.events.push({ type: 'battle_opponent_attack_closed_with_refund_draw', playerId: opponentId!, controllerId: tx.controllerId,
+              sourceCardId: tx.sourceCardId, abilityId: tx.abilityId, cardInstanceId: selectedCardId });
+            const provider = acceptedRecycleProvider(s, opponentId!);
+            const draw = provider ? context(s, provider.sourceCardId, provider.ability.id)
+              : { ...battleCloseDrawPlayContext(tx), controllerId: opponentId! };
+            if (drawCardsWithAutomaticRecycle(s, draw, 1, [], id => recordBattleCloseDrawPlayCard(s, tx, reward, id))) {
+              tx.pendingDrawDecisionId = runtime(s).pendingDecision!.id;
+              break;
+            }
+          }
+          stageNextBattleCloseDrawPlayCloseChoice(s);
+          break;
+        }
+        if (meta.kind === 'battle_drawn_card_optional_play_v1') {
+          const tx = r.pendingBattleCloseDrawPlayTransaction;
+          const currentPlayerId = tx?.opponentIds[tx.playIndex];
+          const reward = tx?.rewards.find((entry) => entry.playerId === currentPlayerId);
+          const drawn = reward?.drawnCardId ? s.cards.find((candidate) => candidate.instanceId === reward.drawnCardId) : undefined;
+          const count = node(d.target.count);
+          if (!tx || !battleCloseDrawPlayTransactionLiveValid(s, tx) || tx.closeIndex !== tx.opponentIds.length || tx.playIndex >= tx.opponentIds.length ||
+              currentPlayerId !== meta.playerId || reward?.drawnCardId !== meta.drawnCardId || !drawn || drawn.ownerPlayerId !== currentPlayerId ||
+              drawn.controllerPlayerId !== currentPlayerId || drawn.zone !== 'hand' || d.controllerId !== currentPlayerId || playerId !== currentPlayerId ||
+              d.context.controllerId !== tx.controllerId || d.context.sourceCardId !== tx.sourceCardId || d.context.abilityId !== tx.abilityId ||
+              meta.sourceCardInstanceId !== tx.sourceCardId || meta.abilityId !== tx.abilityId || meta.template !== 'target' || meta.visibility !== 'owner_only' ||
+              meta.cancelPolicy !== 'forbidden' || meta.createdRevision !== r.revision || meta.continuationRef !== `${d.id}:continuation` ||
+              meta.constraints.kind !== 'target' || meta.constraints.targetKind !== 'card' || meta.constraints.min !== 0 || meta.constraints.max !== 1 ||
+              meta.constraints.distinct !== true || d.target.id !== 'drawn_card_optional_play' || d.target.type !== 'card_instance' || count.min !== 0 || count.max !== 1 ||
+              d.min !== 0 || d.max !== 1 || d.remainingEffects.length !== 0 || d.candidates.length !== 1 || d.candidates[0] !== drawn.instanceId ||
+              !Array.isArray(selected) || selected.length > 1 || new Set(selected).size !== selected.length || selected.some((id) => id !== drawn.instanceId) ||
+              (selected.length === 1 && !!playFailure(s, currentPlayerId!, drawn.instanceId, false, true, true, true))) {
+            reject('resolution_failed', 'Corrupt or stale drawn-card immediate-play interaction state');
+          }
+          delete r.pendingDecision;
+          if (selected.length === 1) {
+            playBatch(s, currentPlayerId!, [{ type: 'play_card', cardInstanceId: drawn.instanceId }], 'effect');
+            const playedState = runtime(s).cardState[drawn.instanceId];
+            if (!playedState || playedState.playedRound !== s.round.roundNumber || playedState.faceDown !== false) reject('resolution_failed', 'Immediate drawn card did not enter authoritative played state');
+            const immediatePlayRecord = { transactionId: tx.transactionId, controllerId: tx.controllerId, playerId: currentPlayerId!, cardInstanceId: drawn.instanceId,
+              sourceCardId: tx.sourceCardId, abilityId: tx.abilityId, round: s.round.roundNumber };
+            rememberBattleCloseDrawImmediatePlayAuthority(s, immediatePlayRecord);
+            if (active(s, drawn.instanceId)) playedState.actionAbilityAllowedInCombatRound = s.round.roundNumber;
+            (runtime(s).battleCloseDrawImmediatePlayHistory ??= []).push(immediatePlayRecord);
+            runtime(s).events.push({ type: 'battle_drawn_card_immediate_played', playerId: currentPlayerId!, sourceCardId: tx.sourceCardId,
+              abilityId: tx.abilityId, cardInstanceId: drawn.instanceId });
+          }
+          const currentTx = runtime(s).pendingBattleCloseDrawPlayTransaction;
+          if (!currentTx || currentTx.transactionId !== tx.transactionId) reject('resolution_failed', 'Drawn-card transaction changed');
+          currentTx.playIndex++;
+          stageNextBattleCloseDrawPlayPlayChoice(s);
+          break;
+        }
         if (meta.kind === 'battlefield_attack_offer_choice_v1') {
           let tx = r.pendingBattlefieldAttackOfferTransaction;
           if (!tx || !isBattlefieldAttackOfferPendingDecisionLiveValid(s, d) ||
@@ -7061,12 +7440,24 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
               new Set(selected).size !== selected.length || selected.some((id) => !currentCandidates.includes(id))) {
             reject('resolution_failed', 'Corrupt or stale automatic-recycle keep interaction state');
           }
+          const battleTx = r.pendingBattleCloseDrawPlayTransaction;
+          const battleReward = battleTx?.pendingDrawDecisionId === d.id
+            ? battleCloseDrawPlayPendingRecycleReward(s, battleTx, d) : undefined;
+          if (battleTx?.pendingDrawDecisionId && (!battleReward || !battleCloseDrawPlayTransactionLiveValid(s, battleTx))) {
+            reject('resolution_failed', 'Invalid battle reward recycle continuation');
+          }
           const kept = new Set(selected);
           for (const instanceId of currentCandidates) if (!kept.has(instanceId)) moveCard(s, instanceId, 'deck');
           if (currentCandidates.length > kept.size) shuffle(s, meta.controllerId);
           setStructuredCounter(s, meta.controllerId, meta.counterKey, structuredCounterValue(s, meta.controllerId, meta.counterKey) + 1);
           delete r.pendingDecision;
-          if (!drawCardsWithAutomaticRecycle(s, d.context, meta.remainingDraws, d.remainingEffects)) {
+          if (battleTx && battleReward) {
+            delete battleTx.pendingDrawDecisionId;
+            if (drawCardsWithAutomaticRecycle(s, d.context, 1, [], id => recordBattleCloseDrawPlayCard(s, battleTx, battleReward, id))) {
+              reject('resolution_failed', 'Battle reward recycle did not prepare the deck');
+            }
+            stageNextBattleCloseDrawPlayCloseChoice(s);
+          } else if (!drawCardsWithAutomaticRecycle(s, d.context, meta.remainingDraws, d.remainingEffects)) {
             if (d.remainingEffects.length) executeEffects(s, d.context, d.remainingEffects);
           }
           break;
@@ -7404,7 +7795,7 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
     }
     default: reject('illegal_action', 'Unsupported client command');
   }
-  cleanupOngoing(s); checkFormulaTriggers(s); resumeBattlefieldAttackOfferAfterNestedWork(s);
+  cleanupOngoing(s); checkFormulaTriggers(s); resumeBattlefieldAttackOfferAfterNestedWork(s); resumeBattleCloseDrawPlayAfterNestedWork(s);
 }
 /** All eligibility/costs are checked against the pre-payment state; all cards activate before triggers. */
 function recordConsecutivePlay(s: GameState, sourceId: string, faceDown: boolean): void {
@@ -7578,15 +7969,18 @@ export function playAbilityCardBatch(s: GameState, playerId: string, choices: Om
   if (r.pendingDecision || r.responseWindows.length || r.hostRequests.length) reject('pending_resolution', 'Resolve current decision first');
   const copy = structuredClone(s);
   copyBattlefieldAttackOfferServerAuthority(s, copy);
+  copyBattleCloseDrawPlayServerAuthority(s, copy);
   playBatch(copy, playerId, choices.map(c => ({ ...c, type: 'play_card' })));
   runtime(copy).revision++; Object.assign(s, copy);
   copyBattlefieldAttackOfferServerAuthority(copy, s);
+  copyBattleCloseDrawPlayServerAuthority(copy, s);
 }
 /** Transactional mutation of server state; only a safe DTO is returned, even on rejection. */
 export function dispatchAbilityCommand(s: GameState, playerId: string, command: AbilityCommand): DispatchResult {
   const before = runtime(s).events.length; const beforeCalculations = runtime(s).calculations.length; const copy = structuredClone(s);
   copyOpponentCloseToOneServerAuthority(s, copy);
   copyBattlefieldAttackOfferServerAuthority(s, copy);
+  copyBattleCloseDrawPlayServerAuthority(s, copy);
   const resumesRoundEnd = copy.round.activePhase === 'round_end';
   try {
     if (resumesRoundEnd) roundEndDispatchInProgress.add(copy);
@@ -7600,6 +7994,7 @@ export function dispatchAbilityCommand(s: GameState, playerId: string, command: 
     Object.assign(s, copy);
     copyOpponentCloseToOneServerAuthority(copy, s);
     copyBattlefieldAttackOfferServerAuthority(copy, s);
+    copyBattleCloseDrawPlayServerAuthority(copy, s);
     return { ok: true, view: projectAbilityState(s, playerId),
       events: runtime(s).events.slice(before).filter(e => !e.visibility || e.visibility === playerId).map(({ visibility: _, ...e }) => e),
       calculations: runtime(s).calculations.slice(beforeCalculations).filter(c => c.controllerId === playerId).flatMap(c => c.lines) };

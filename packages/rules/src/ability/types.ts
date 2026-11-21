@@ -272,11 +272,43 @@ export interface PendingBattlefieldAttackOfferTransaction {
 export interface BattlefieldAttackOfferSettlement {
   transactionId: string; controllerId: PlayerId; sourceCardId: string; abilityId: string; round: number; battlefieldId: string; playedPlayerIds: PlayerId[];
 }
+export interface BattleLuckDiscardInteractionMetadata {
+  kind: 'battle_luck_discard_choice_v1'; template: 'target'; visibility: 'owner_only'; cancelPolicy: 'forbidden';
+  sourceCardInstanceId: string; abilityId: string; createdRevision: number; continuationRef: string;
+  controllerId: PlayerId; luckCardIds: string[];
+  constraints: { kind: 'target'; targetKind: 'card'; min: 1; max: 1; distinct: true };
+}
+export interface BattleOpponentCloseRewardInteractionMetadata {
+  kind: 'battle_opponent_close_reward_choice_v1'; template: 'target'; visibility: 'owner_only'; cancelPolicy: 'forbidden';
+  sourceCardInstanceId: string; abilityId: string; createdRevision: number; continuationRef: string;
+  controllerId: PlayerId; opponentId: PlayerId; candidateIds: string[];
+  constraints: { kind: 'target'; targetKind: 'card'; min: 0; max: 1; distinct: true };
+}
+export interface BattleDrawnCardOptionalPlayInteractionMetadata {
+  kind: 'battle_drawn_card_optional_play_v1'; template: 'target'; visibility: 'owner_only'; cancelPolicy: 'forbidden';
+  sourceCardInstanceId: string; abilityId: string; createdRevision: number; continuationRef: string;
+  playerId: PlayerId; drawnCardId: string;
+  constraints: { kind: 'target'; targetKind: 'card'; min: 0; max: 1; distinct: true };
+}
+export interface BattleCloseDrawPlayReward {
+  playerId: PlayerId; closedCardId: string; refundMana: number; drawnCardId?: string;
+}
+export interface BattleCloseDrawImmediatePlayRecord {
+  transactionId: string;
+  controllerId: PlayerId; playerId: PlayerId; cardInstanceId: string; sourceCardId: string; abilityId: string; round: number;
+}
+export interface PendingBattleCloseDrawPlayTransaction {
+  transactionId: string; controllerId: PlayerId; sourceCardId: string; abilityId: string; round: number; battlefieldId: string;
+  discardedLuckCardId?: string;
+  pendingDrawDecisionId?: string;
+  opponentIds: PlayerId[]; closeIndex: number; playIndex: number; rewards: BattleCloseDrawPlayReward[];
+}
 export type PendingInteractionMetadata =
   AutomaticRecycleKeepInteractionMetadata | CounterSpendChoiceInteractionMetadata | DiscardBasicReplayChoiceInteractionMetadata |
   PrivateOptionalHandPlayInteractionMetadata | AlterEgoAttributeChoiceInteractionMetadata | SameBattlefieldPrivateHandReturnInteractionMetadata |
   RulerSealMoveInteractionMetadata | RulerSealFreePlayInteractionMetadata | CombatOpponentPowerVpRewardInteractionMetadata |
-  OpponentCloseToOneInteractionMetadata | BattlefieldAttackOfferChoiceInteractionMetadata;
+  OpponentCloseToOneInteractionMetadata | BattlefieldAttackOfferChoiceInteractionMetadata |
+  BattleLuckDiscardInteractionMetadata | BattleOpponentCloseRewardInteractionMetadata | BattleDrawnCardOptionalPlayInteractionMetadata;
 export interface PendingDecision {
   id: string; controllerId: PlayerId; target: RuleNode; candidates: string[];
   min: number; max: number; context: EffectContext; remainingEffects: RuleNode[];
@@ -344,6 +376,7 @@ export interface SafeEvent {
   revealedCards?: { instanceId: string; definitionId: string }[];
 }
 export interface CardRuntimeState {
+  actionAbilityAllowedInCombatRound?: number;
   manaOverflowCloseAfterBattle?: {round:number;sourceAbilityId:string};
   returnToDeckAfterBattle?: { round: number; controllerId: PlayerId; sourceCardId: string; abilityId: string };
   roundPowerBonus?: { round: number; amount: number; sourceAbilityId: string };
@@ -424,6 +457,8 @@ export interface AbilityRuntime {
   pendingCombatOpponentPowerVpRewards?: PendingCombatOpponentPowerVpReward[];
   /** FB2-49 serialized same-battlefield opponent keep-one card decisions. */
   pendingOpponentCloseToOne?: PendingOpponentCloseToOne[];
+  pendingBattleCloseDrawPlayTransaction?: PendingBattleCloseDrawPlayTransaction;
+  battleCloseDrawImmediatePlayHistory?: BattleCloseDrawImmediatePlayRecord[];
   pendingBattlefieldAttackOfferTransaction?: PendingBattlefieldAttackOfferTransaction;
   battlefieldAttackOfferSettlements?: BattlefieldAttackOfferSettlement[];
   /** Server-owned once-per-battle-phase terminal event, staged until ordinary post-battle work is settled. */
