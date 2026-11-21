@@ -2480,6 +2480,10 @@ export class MatchSession {
       }
     }
     if (Array.isArray(payload.events)) payload.events = payload.events.filter((event: Record<string, unknown>) => typeof event.visibility !== 'string' || event.visibility === viewerId);
+    if (entry.type === 'ai_decision' && payload.type === 'choose_target') {
+      projected.payload = { type: 'choose_target', privateSelection: 'redacted' };
+      return projected;
+    }
     const command = payload.command as Record<string, unknown> | undefined;
     if (command?.type === 'choose_target' || command?.type === 'stage_attack_card' || command?.type === 'play_card' && command.faceDown === true) {
       payload.command = { type: command.type, privateSelection: 'redacted' };

@@ -180,6 +180,22 @@ describe('Tezcat frozen authoring Runtime', () => {
     expect(getLegalActions(state, 'p3')[0]).toMatchObject({ type: 'choose_target', candidates: ['p3-basic'] });
   });
 
+  it('keeps a declined AI offer private in MatchSession projected logs', () => {
+    const session = createMatchSession({ humanPlayerId: 'p1', humanPlayerIds: ['p1'] });
+    const state = setup();
+    session.state = state;
+    session.logs = []; session.replay = []; session.replaySnapshots = [];
+    put(state, 'offer', skill(2), 'p1', 'attack_area');
+    put(state, 'private-ai-card', basic, 'p2', 'hand');
+    initializeActionTurns(state);
+    const command = { type: 'activate_ability' as const, cardInstanceId: 'offer', abilityId: 'sc-tezcat-2.battlefield-offer' };
+    expect(session.dispatchPlayerAction('p1', command).ok).toBe(true);
+    expect(session.autoResolveNonInteractiveWindows()).toBeUndefined();
+    expect(session.logs.some(entry => entry.type === 'ai_decision')).toBe(true);
+    expect(state.cards.find(card => card.instanceId === 'private-ai-card')?.zone).toBe('hand');
+    expect(JSON.stringify(session.projectToClientState('p1').logs)).not.toContain('private-ai-card');
+  });
+
   it('restores the pending and completed offer, then charges only the actual loser in MatchSession', () => {
     const session = createMatchSession({ humanPlayerId: 'p1', humanPlayerIds: ['p1', 'p2'], restorePackKind: 'trusted_authoring_fixture' });
     const state = setup();
