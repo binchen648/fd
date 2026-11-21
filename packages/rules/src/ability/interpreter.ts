@@ -78,7 +78,7 @@ import { boundCardInfo } from './binding-cards';
 import { cleanupStatuses, installStatus } from './status';
 import { movementLockAt } from './movement-locks';
 
-import { declaredStoredCardValueIds, node, nodes, str, isAcceptedTerrainLayer, isAcceptedControllerSkillManaException, isAcceptedSourceBoundAggregate, isAcceptedSourceCardModifier, validManaCostAuraModifier } from './loader';
+import { isMovedThisRoundChoiceOptionGate, declaredStoredCardValueIds, node, nodes, str, isAcceptedTerrainLayer, isAcceptedControllerSkillManaException, isAcceptedSourceBoundAggregate, isAcceptedSourceCardModifier, validManaCostAuraModifier } from './loader';
 import { hostOperations } from './types';
 import { isCardZoneCoreDirectActionRouteCandidate, isCardZoneCoreDirectActionSemantic } from './card-zone-result-binding';
 export { isCardZoneCoreDirectActionRouteCandidate, isCardZoneCoreDirectActionSemantic } from './card-zone-result-binding';
@@ -1099,17 +1099,19 @@ function candidates(s: GameState, ctx: EffectContext, target: RuleNode): string[
     const ability = ctx.abilityId ? abilityDefinition(s, ctx.sourceCardId, ctx.abilityId) : undefined;
     if (ability && isAcceptedDefinitionSetRelocationAbility(ability) && !canRelocateDefinitionSet(s, ctx, ability)) return [];
     const openingEffect = ability?.effects[0];
-    return nodes(target.options).map(option => str(option.id)).filter(id => {
+    return nodes(target.options).filter(option => {
+      if (option.conditions !== undefined &&
+          (!isMovedThisRoundChoiceOptionGate(option.conditions) || !condition(s, ctx, option.conditions[0]!))) return false;
       if (openingEffect?.type !== 'branch') return true;
       const branch = nodes(openingEffect.branches).find(branch => {
         const gate = node(branch.if);
-        return gate.type === 'choice_is' && gate.choiceId === target.id && gate.value === id;
+        return gate.type === 'choice_is' && gate.choiceId === target.id && gate.value === str(option.id);
       });
       const payment = nodes(branch?.then)[0];
       if (payment?.type !== 'pay_mana' || typeof payment.amount !== 'number') return true;
       const amount = payment.amount;
       return Number.isSafeInteger(amount) && amount >= 0 && amount <= player(s, ctx.controllerId).mana;
-    });
+    }).map(option => str(option.id));
   }
   if (target.type === 'event_card') {
     const rawZones = node(target.scope).zones;

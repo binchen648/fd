@@ -81,6 +81,15 @@ export function node(value: unknown): RuleNode {
   return value !== null && typeof value === 'object' && !Array.isArray(value) ? value as RuleNode : {};
 }
 export function nodes(value: unknown): RuleNode[] { return Array.isArray(value) ? value.map(node) : []; }
+/** A choice option currently supports the typed moved-this-round gate. */
+export function isMovedThisRoundChoiceOptionGate(value: unknown): value is RuleNode[] {
+  if (!Array.isArray(value) || value.length !== 1) return false;
+  const gate = node(value[0]);
+  const left = node(gate.left);
+  return Object.keys(gate).length === 3 && gate.type === 'gt' && gate.right === 0 &&
+    Object.keys(left).length === 1 && left.var === 'controller.movement_distance_this_round';
+}
+
 export function str(value: unknown): string { return typeof value === 'string' ? value : ''; }
 
 /** Only the signed printed turn-cost arithmetic is admitted at this boundary. */
@@ -957,7 +966,13 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
       }
       for (const target of nodes(a.targets)) {
         if (!['card_instance', 'location', 'choice', 'player', 'event_card'].includes(str(target.type))) issue('targets.type', 'Unmapped target type', id);
-        if (target.type !== 'choice') {
+        if (target.type === 'choice') {
+          for (const [index, option] of nodes(target.options).entries()) {
+            if (option.conditions !== undefined && !isMovedThisRoundChoiceOptionGate(option.conditions)) {
+              issue(`targets.options[${index}].conditions`, 'Unsupported choice option gate', id);
+            }
+          }
+        } else {
           scan(target.constraints, 'targets.constraints', id);
           if (target.type === 'location' && nodes(target.constraints).some(c => c.type === 'any_enabled_location') &&
             nodes(target.constraints).some(c => !['any_enabled_location', 'not_location_kind', 'from_location_in', 'ignore_engagement'].includes(str(c.type)))) {
