@@ -1566,6 +1566,15 @@ function abilityLimitReached(s: GameState, sourceId: string, a: AuthoringAbility
   const usageKey = limitType === 'per_round' ? `${sourceId}:${a.id}:round:${s.round.roundNumber}` : `${sourceId}:${a.id}`;
   return (runtime(s).abilityUsage[usageKey] ?? 0) >= Number(a.limit?.uses ?? 1);
 }
+export function removeConsumedDefinitionSetRelocationSources(s: GameState): void {
+  for (const source of s.cards) {
+    if (source.zone === 'removed_from_game') continue;
+    const relocation = definition(s, source.instanceId)?.abilities.find(isAcceptedDefinitionSetRelocationAbility);
+    if (!relocation || !abilityLimitReached(s, source.instanceId, relocation)) continue;
+    moveCard(s, source.instanceId, 'removed_from_game');
+    runtime(s).events.push({ type: 'used_skill_removed_at_round_end', playerId: source.ownerPlayerId, sourceCardId: source.instanceId, abilityId: relocation.id });
+  }
+}
 function definitionIdsFromNode(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === 'string' && entry.length > 0) : [];
 }
@@ -1794,6 +1803,7 @@ function executeReactionCounterCapability(s: GameState, ctx: EffectContext, a: A
 
 function canActivateWithAvailableValues(s: GameState, sourceId: string, a: AuthoringAbility, event?: AbilityEvent): boolean {
   if (containsCommanderLifecyclePrivilegedNode(a) && !isAcceptedCommanderLifecyclePrivilegedAbility(a)) return false;
+  if (isAcceptedRetriggerActiveDefinitionSetAbility(a) && !active(s, sourceId)) return false;
   if (isAcceptedDefinitionSetRelocationAbility(a) &&
       !canRelocateDefinitionSet(s, context(s, sourceId, a.id), a)) return false;
   if (isAcceptedRecallActiveDefinitionJoinSourceAbility(a)) {
@@ -5828,6 +5838,7 @@ function executeEffects(s: GameState, ctx: EffectContext, effects: RuleNode[]): 
     return;
   }
   if (isAcceptedRetriggerActiveDefinitionSetAbility(a)) {
+    if (!active(s, ctx.sourceCardId)) reject('resolution_failed', 'Retrigger source must be active');
     const ids = definitionIdsFromNode(a.effects[0]?.definitionIds);
     const targets = liveOwnedDefinitionSetCards(s, ctx.controllerId, ids);
     if (!targets.length) reject('resolution_failed', 'No live definition-set card remains for play-effect retrigger');

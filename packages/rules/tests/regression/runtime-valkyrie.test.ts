@@ -55,6 +55,16 @@ describe('Valkyrie frozen authoring Runtime', () => {
     expect(commanders.map(id => compiled.cards[id]?.mode)).toEqual(['automatic', 'automatic', 'automatic']);
   });
 
+  it('rejects a Commander count outside the accepted ability shape', () => {
+    const raw = JSON.parse(archive);
+    raw.cards[2].abilities[0].effects = [{ type: 'adjust_victory_points', amount: 1 }];
+    raw.cards[2].abilities[0].conditions = [{ type: 'card_count_at_least' }];
+    const loaded = loadAuthoringJson(raw);
+    expect(loaded.report).toContainEqual(expect.objectContaining({
+      abilityId: 'false-gungnir-retrigger-commanders', status: 'unsupported',
+    }));
+  });
+
   it('rejects ordinary play and restores the private advance relocation once without producing play facts', () => {
     const session = setup('action');
     put(session.state, skill(1), 'skill');
@@ -87,6 +97,11 @@ describe('Valkyrie frozen authoring Runtime', () => {
     expect(restored.state.players[0]!.mana).toBe(1);
     expect(select(selected).ok).toBe(false);
     expect(restored.dispatchPlayerAction('p1', start).ok).toBe(false);
+    expect(restored.state.cards[0]!.zone).toBe('skill');
+    restored.state.round.activePhase = 'round_end';
+    restored.runUntilHumanInputOrRoundEnd();
+    expect(restored.state.cards[0]!.zone).toBe('removed_from_game');
+    expect(restored.state.abilityRuntime!.attackPlayFacts ?? []).toEqual([]);
   });
 
   it('quotes and charges Steel Shield current mana once and rejects an unavailable recalled target', () => {
@@ -130,7 +145,12 @@ describe('Valkyrie frozen authoring Runtime', () => {
     commanders.forEach(id => put(state, id, 'attack_area'));
     state.abilityRuntime!.cardState[commanders[1]!]!.faceDown = true;
     const starting = commanders.map(id => calculateCardPower(state, id).value);
-    const result = session.dispatchPlayerAction('p1', activation(skill(3), 'false-gungnir-retrigger-commanders'));
+    const command = activation(skill(3), 'false-gungnir-retrigger-commanders');
+    expect(session.dispatchPlayerAction('p1', command).ok).toBe(false);
+    state.cards[0]!.zone = 'attack_area';
+    state.cards[0]!.visibility = { scope: 'public' };
+    state.abilityRuntime!.cardState[skill(3)]!.active = true;
+    const result = session.dispatchPlayerAction('p1', command);
     expect(result, JSON.stringify(result.rejection)).toMatchObject({ ok: true });
     expect(commanders.map((id, i) => calculateCardPower(state, id).value - starting[i]!)).toEqual([2, 0, 6]);
     expect(state.abilityRuntime!.attackPlayFacts ?? []).toEqual([]);

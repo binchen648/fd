@@ -17,6 +17,7 @@ import {
   drawOpeningCardsWithRecycleChoice,
   initializeAbilityRuntime,
   initializeActionTurns,
+  removeConsumedDefinitionSetRelocationSources,
   actionTurnProgress,
   completePlayerActionTurn,
   getLegalActions,
@@ -3367,6 +3368,7 @@ export class MatchSession {
     const miyama = this.logs.filter(entry => entry.type === 'battle_resolved' && entry.round === round && entry.message === 'miyama_town').slice(-1)[0];
     const winners = (miyama?.payload?.winnerPlayerIds ?? []) as string[];
     if (runtime) delete runtime.effectDefeats;
+    if (runtime) removeConsumedDefinitionSetRelocationSources(this.state);
     dissolveTemporaryAttacks(this.state);
     const result = resolveStandardRoundEnd(this.state.players, round, winners);
     for (const player of this.state.players) if (result.eliminatedPlayerIds.includes(player.id)) player.status = 'eliminated';

@@ -8,6 +8,7 @@ const privilegedTypes = new Set<string>([
   RELOCATE_DEFINITION_SET_WITHOUT_PLAY_EFFECT,
   RECALL_ACTIVE_DEFINITION_AND_JOIN_SOURCE_EFFECT,
   RETRIGGER_ACTIVE_DEFINITION_SET_PLAY_EFFECTS,
+  'card_count_at_least',
 ]);
 
 function exactKeys(value: RuleNode, allowed: readonly string[]): boolean {
