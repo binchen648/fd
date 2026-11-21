@@ -1,4 +1,5 @@
 import {releaseTerrain} from './terrain-state';
+import { hasTemporaryServantConcealment } from './owner-self-mechanics';
 import type { GameState, PlayerState } from '../schema/game';
 import type { LocationId } from '../schema/location';
 import { getEnabledLocations } from '../core/map-engine';
@@ -1707,7 +1708,8 @@ function revealServantPackage(
   }
   const abilityRuntime = transaction.workingState.abilityRuntime;
   if (!abilityRuntime) throw new ResolutionRuntimeError('missing_ability_runtime', 'Ability runtime is missing.');
-  if (abilityRuntime.revealedServants.includes(transaction.context.controllerId)) {
+  if (abilityRuntime.revealedServants.includes(transaction.context.controllerId) ||
+      hasTemporaryServantConcealment(transaction.workingState, transaction.context.controllerId)) {
     return {
       effectId: effect.id,
       effectType: 'reveal_servant_package',

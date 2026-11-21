@@ -7,6 +7,7 @@ import { projectHistoricalScoringPayload } from './core/scoring-resolver';
 import { dueRoundPlayBonuses } from './ability/round-play-bonus';
 import { dissolveTemporaryAttacks, validTemporaryAttackState, validRoundHandVisibilityState } from './ability/temporary-attacks';
 import { validEffectDefeatState } from './ability/effect-defeat';
+import { expireTemporaryServantConcealment, isSourcePlayVpLossAbility } from './ability/owner-self-mechanics';
 import { CHALDEAS_REVEAL, CHALDEAS_SWAP, chaldeasSource, currentMatchDeckBottom, matchReveal, ordinarySituationDeck, type MatchReveal } from './ability/chaldeas-reveal';
 import { movementLocks } from './ability/movement-locks';
 import {assignDeploymentTerrain,normalizeTerrainState,releaseTerrain} from './ability/terrain-state';
@@ -1203,7 +1204,8 @@ function isRestoreGameState(value: unknown, packKind: MatchSessionRestorePackKin
   const physicalCards = new Map((value as unknown as GameState).cards.map(card => [card.instanceId, card]));
   const abilitiesFor = (instanceId: string) => cardRuntime.pack.cards[physicalCards.get(instanceId)?.definitionId ?? '']?.abilities ?? [];
   for (const [id, count] of Object.entries(cardRuntime.cardPlayCountByInstance ?? {})) {
-    if (count < 1 || !abilitiesFor(id).some(isAcceptedPhysicalCardReplayGrowthAbility)) return false;
+    if (count < 1 || !abilitiesFor(id).some(ability =>
+      isAcceptedPhysicalCardReplayGrowthAbility(ability) || isSourcePlayVpLossAbility(ability))) return false;
   }
   for (const [id, physical] of Object.entries(cardRuntime.cardState)) {
     if (physical.reactionMovementBasePowerDoubled && !abilitiesFor(id).some(isAcceptedMovedSourceDoubleAbility)) return false;
@@ -3369,6 +3371,7 @@ export class MatchSession {
     const winners = (miyama?.payload?.winnerPlayerIds ?? []) as string[];
     if (runtime) delete runtime.effectDefeats;
     if (runtime) removeConsumedDefinitionSetRelocationSources(this.state);
+    expireTemporaryServantConcealment(this.state);
     dissolveTemporaryAttacks(this.state);
     const result = resolveStandardRoundEnd(this.state.players, round, winners);
     for (const player of this.state.players) if (result.eliminatedPlayerIds.includes(player.id)) player.status = 'eliminated';

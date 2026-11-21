@@ -281,7 +281,14 @@ export function declaredStoredCardValueIds(card: RuleNode): Set<string> {
   return ids;
 }
 
+import {
+  containsOwnerSelfNode, containsRevealHandRoundPowerEffect, isAcceptedRevealHandRoundPowerAbility, isRevealHandRoundPowerEffect,
+  isSameLocationAbilityImmunity, isSourcePlayVpLossAbility, isTemporaryConcealmentAbility, REVEAL_HAND_ROUND_POWER_EFFECT,
+  SOURCE_PLAY_VP_LOSS, TEMPORARY_SERVANT_CONCEALMENT,
+} from './owner-self-mechanics';
+
 const supportedTypes = new Set([
+  REVEAL_HAND_ROUND_POWER_EFFECT, SOURCE_PLAY_VP_LOSS, TEMPORARY_SERVANT_CONCEALMENT,
   RELOCATE_DEFINITION_SET_WITHOUT_PLAY_EFFECT, RECALL_ACTIVE_DEFINITION_AND_JOIN_SOURCE_EFFECT,
   RETRIGGER_ACTIVE_DEFINITION_SET_PLAY_EFFECTS, 'card_count_at_least',
   CARD_PLAY_COMMAND_SEAL_COST_EFFECT, DEFEAT_ALL_ENGAGED_OPPONENTS_EFFECT, JOINT_OTHER_ATTACK_MODIFIER_EFFECT,
@@ -611,6 +618,7 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
         isDiscardBasicReplayCounterEffect(n) || isPhysicalCardReplayGrowthEffect(n);
       const commanderNode = containsCommanderLifecyclePrivilegedNode({ type: n.type }) || isDefinitionSetActiveCardCountAtLeastCondition(n);
       for (const key of Object.keys(n)) if (!mechanicKeys.has(key) &&
+          !(isRevealHandRoundPowerEffect(n) && ['minBasePower', 'perCard'].includes(key)) &&
           !(commanderNode && ['definitionIds', 'activeOnly', 'sourceZone', 'destinationZone'].includes(key)) &&
           !(n.type === JOINT_OTHER_ATTACK_MODIFIER_EFFECT && key === 'manaCostIncrease') &&
           !(n.type === SAME_BATTLEFIELD_TURN_ORDER_ATTACK_EFFECT && key === 'lossVp') && !exactRecycleNode && !reactionEffect &&
@@ -1000,7 +1008,7 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
           (acceptedSkillUseForbid !== undefined && m.rule === 'skill_use') ||
           (acceptedCardCloseForbid && m.rule === 'card_close') ||
           (acceptedFaceUpPlayLimit && m.rule === 'face_up_cards_per_round');
-        if (!operationSupported || !ruleSupported) issue('ruleModifiers', 'Unmapped rule or operation', id);
+        if (!operationSupported || (!ruleSupported && !isSameLocationAbilityImmunity(m))) issue('ruleModifiers', 'Unmapped rule or operation', id);
         if (m.rule === 'skill_use' && acceptedSkillUseForbid === undefined) issue('ruleModifiers', 'Unsupported skill-use forbid selector shape', id);
         if (m.rule === 'card_close' && !acceptedCardCloseForbid) issue('ruleModifiers', 'Unsupported card-close forbid selector shape', id);
         if (m.rule === 'face_up_cards_per_round' && !acceptedFaceUpPlayLimit) issue('ruleModifiers', 'Unsupported face-up cards-per-round selector shape', id);
@@ -1146,6 +1154,12 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
       }
       if (containsCommanderLifecyclePrivilegedNode(candidateAbility) && !isAcceptedCommanderLifecyclePrivilegedAbility(candidateAbility)) {
         issue('commanderLifecycle.gateway', 'Unsupported definition-set relocation/recall/retrigger semantic shape', id);
+      }
+      if (containsRevealHandRoundPowerEffect(candidateAbility) && !isAcceptedRevealHandRoundPowerAbility(candidateAbility)) {
+        issue('handPowerReveal.gateway', 'Unsupported hand reveal and printed power ability', id);
+      }
+      if (containsOwnerSelfNode(candidateAbility) && !isSourcePlayVpLossAbility(candidateAbility) && !isTemporaryConcealmentAbility(candidateAbility)) {
+        issue('ownerSelf.gateway', 'Unsupported physical play count or temporary concealment ability', id);
       }
       const failure = report.find(r => r.abilityId === id && r.status === 'unsupported');
       const visibility = candidateAbility.visibility;

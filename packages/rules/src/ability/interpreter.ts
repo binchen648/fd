@@ -15,6 +15,12 @@ import { effectiveCardDefinition, dissolveTemporaryAttacks, temporaryCopySource,
 import { isCloseActiveControlledCardRequirement, isRoundPlayBonusEffect, optionalRoundPlays } from './round-play-bonus';
 import { hasEffectDefeat, immuneToEffectDefeat } from './effect-defeat';
 import {
+  concealServantForRound, expireTemporaryServantConcealment, hasTemporaryServantConcealment,
+  isAcceptedRevealHandRoundPowerAbility, isRevealHandRoundPowerEffect, isSameLocationAbilityImmunity,
+  isSourcePlayVpLossAbility, isTemporaryConcealmentAbility, REVEAL_HAND_ROUND_POWER_EFFECT, SOURCE_PLAY_VP_LOSS,
+  TEMPORARY_SERVANT_CONCEALMENT,
+} from './owner-self-mechanics';
+import {
   CARD_PLAY_COMMAND_SEAL_COST_EFFECT, DEFEAT_ALL_ENGAGED_OPPONENTS_EFFECT, JOINT_OTHER_ATTACK_MODIFIER_EFFECT,
   cardPlayCommandSealCost, containsJointBattlefieldAttackPrivilegedNode, isAcceptedCardPlayCommandSealCostAbility,
   isAcceptedDefeatAllEngagedOpponentsAbility, isAcceptedJointBattlefieldAttackAbility, isAcceptedJointOtherAttackModifierAbility,
@@ -566,6 +572,12 @@ function informationBlockedForAll(s: GameState, ctx: EffectContext, effect: Rule
 export function isProtectedFromOpponentEffects(s: GameState, protectedPlayerId: string, sourceControllerId: string): boolean {
   if (!protectedPlayerId || protectedPlayerId === sourceControllerId) return false;
   const applies = (controllerId: string, sourceCardId: string, abilityId: string, definition: RuleNode): boolean => {
+    if (isSameLocationAbilityImmunity(definition)) {
+      const source = s.players.find(entry => entry.id === sourceControllerId);
+      const target = s.players.find(entry => entry.id === protectedPlayerId);
+      return controllerId === protectedPlayerId && hasTemporaryServantConcealment(s, protectedPlayerId) &&
+        !!target?.locationId && target.locationId === source?.locationId;
+    }
     if (str(definition.rule) !== 'opponent_ability_effects' || str(definition.operation) !== 'ignore') return false;
     const scope = node(definition.scope);
     const protectedIds = str(scope.subject)
@@ -2731,6 +2743,7 @@ function cleanupOngoing(s: GameState): void {
   }
 }
 function reveal(s: GameState, controllerId: string): void {
+  if (hasTemporaryServantConcealment(s, controllerId)) return;
   const r = runtime(s); if (r.revealedServants.includes(controllerId)) return;
   r.revealedServants.push(controllerId); r.events.push({ type: 'servant_package_revealed', playerId: controllerId });
 }
@@ -2858,6 +2871,47 @@ export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode
   const unpreventable = a.ruleModifiers.some(m => m.rule === 'effect_prevention' && m.operation === 'ignore' && node(m.priority).tier === 'explicit_exception');
   if (r.preventEffects && !unpreventable) { r.events.push({ type: 'effect_prevented', playerId: p.id }); return; }
   switch (effect.type) {
+    case SOURCE_PLAY_VP_LOSS: {
+      const event = ctx.event;
+      const count = r.cardPlayCountByInstance?.[ctx.sourceCardId];
+      if (!isSourcePlayVpLossAbility(a) || event?.type !== 'on_card_played' ||
+          event.sourceCardId !== ctx.sourceCardId || event.playerId !== p.id ||
+          !active(s, ctx.sourceCardId) || !count || !Number.isSafeInteger(count)) {
+        reject('invalid_event', 'Physical play-count loss requires its own completed face-up play');
+      }
+      const before = p.vp;
+      p.vp = Math.max(0, before - count);
+      r.events.push({ type: 'victory_points_adjusted', playerId: p.id, sourceCardId: ctx.sourceCardId,
+        abilityId: a.id, resource: 'victory_points', before, after: p.vp, delta: p.vp - before });
+      break;
+    }
+    case TEMPORARY_SERVANT_CONCEALMENT:
+      if (!isTemporaryConcealmentAbility(a) || !active(s, ctx.sourceCardId)) reject('unsupported', 'Unsupported temporary concealment');
+      concealServantForRound(s, p.id);
+      r.events.push({ type: 'servant_true_name_temporarily_hidden', playerId: p.id, sourceCardId: ctx.sourceCardId, abilityId: a.id });
+      break;
+    case REVEAL_HAND_ROUND_POWER_EFFECT: {
+      if (!isAcceptedRevealHandRoundPowerAbility(a) || !isRevealHandRoundPowerEffect(effect) || !active(s, ctx.sourceCardId)) {
+        reject('unsupported', 'Unsupported hand reveal and printed power ability');
+      }
+      const hand = s.cards.filter(card => card.zone === 'hand' && card.controllerPlayerId === p.id);
+      const qualifying = hand.filter(entry => {
+        try { return printedCardPower(s, entry.instanceId).value >= Number(effect.minBasePower); }
+        catch (error) { if (error instanceof RuleRejection) return false; throw error; }
+      });
+      r.events.push({
+        type: 'hand_revealed', playerId: p.id, sourceCardId: ctx.sourceCardId, abilityId: ctx.abilityId,
+        revealedCards: hand.map(entry => ({ instanceId: entry.instanceId, definitionId: entry.definitionId })),
+      });
+      const amount = Math.min(Number(effect.max), qualifying.length * Number(effect.perCard));
+      if (amount > 0) {
+        installCreatedPowerModifier(s, ctx, {
+          modifier: { type: 'power_bonus', operation: 'add', aggregate: 'total', scope: { subject: 'controller' },
+            duration: 'this_round', sourceMustRemainActive: true, amount },
+        });
+      }
+      break;
+    }
     case 'copy_temporary_attack': {
       const selected=ctx.selections[str(effect.target)]??[];
       if(selected.length!==1)reject('illegal_target','Copy requires exactly one actually played attack');
@@ -3096,7 +3150,7 @@ export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode
       recordConsecutivePlay(s, ctx.sourceCardId, effect.face === 'face_down');
       moveCard(s, ctx.sourceCardId, cardPlayClassification(s, ctx.sourceCardId).destinationZone);
       r.cardState[ctx.sourceCardId] = { active: effect.face === 'face_down' ? false : true, faceDown: effect.face === 'face_down', playedRound: s.round.roundNumber, paidManaOnPlay: 0, ...(effect.face !== 'face_down' || r.cardState[ctx.sourceCardId]?.revealedByFaceUpPlay ? {revealedByFaceUpPlay: true as const} : {}), ...(runtime(s).cardState[ctx.sourceCardId]?.removeAfterBattleRound === s.round.roundNumber ? {removeAfterBattleRound: s.round.roundNumber} : {}) };
-      recordReplayGrowthPlay(s, ctx.sourceCardId);
+      recordPhysicalCardPlayCount(s, ctx.sourceCardId, effect.face === 'face_down');
       if (effect.face === 'face_down') source.visibility = { scope: 'owner_only', ownerPlayerId: p.id };
       else recordCompletedFaceUpCardPlay(s, p.id);
       processEvent(s, { id: nextId(s, 'declare'), type: 'on_use_declared', playerId: p.id, sourceCardId: ctx.sourceCardId, playedCards: [{ instanceId: ctx.sourceCardId, controllerId: p.id, cardType: definition(s, ctx.sourceCardId)!.cardType, faceDown: effect.face === 'face_down' }] });
@@ -5744,8 +5798,9 @@ function stageDiscardBasicReplayCounterDecision(s: GameState, ctx: EffectContext
     },
   };
 }
-function recordReplayGrowthPlay(s: GameState, instanceId: string): void {
-  if (!definition(s, instanceId)?.abilities.some(isAcceptedPhysicalCardReplayGrowthAbility)) return;
+function recordPhysicalCardPlayCount(s: GameState, instanceId: string, faceDown: boolean): void {
+  if (!definition(s, instanceId)?.abilities.some(ability =>
+    isAcceptedPhysicalCardReplayGrowthAbility(ability) || (!faceDown && isSourcePlayVpLossAbility(ability)))) return;
   const counts = (runtime(s).cardPlayCountByInstance ??= {});
   const next = (counts[instanceId] ?? 0) + 1;
   if (!Number.isSafeInteger(next) || next < 1) reject('invalid_state', 'Physical replay-growth play count is invalid');
@@ -6703,6 +6758,7 @@ export function advanceAbilityPhase(s: GameState, next: PhaseName, round = s.rou
   const copy = structuredClone(s);
   copyBattlefieldAttackOfferServerAuthority(s, copy);
   if (round > s.round.roundNumber) {
+    expireTemporaryServantConcealment(copy);
     retireBattlefieldAttackOfferAuthorityBeforeRound(copy, round);
     if (runtime(copy).battlefieldAttackOfferSettlements) {
       runtime(copy).battlefieldAttackOfferSettlements = runtime(copy).battlefieldAttackOfferSettlements!.filter(entry => entry.round >= round);
@@ -7468,7 +7524,7 @@ function playBatch(s: GameState, playerId: string, choices: PlayCardAction[], qu
     if (jointAdjustment) runtime(s).cardState[c.cardInstanceId]!.jointPlayPower = {
       round: s.round.roundNumber, controllerId: playerId, sources: jointAdjustment.sources,
     };
-    recordReplayGrowthPlay(s, c.cardInstanceId);
+    recordPhysicalCardPlayCount(s, c.cardInstanceId, !!c.faceDown);
     if (c.faceDown) card(s, c.cardInstanceId).visibility = { scope: 'owner_only', ownerPlayerId: playerId };
     
     // Track noble phantasm costs for cards with 宝具 attribute
