@@ -2971,7 +2971,6 @@ function checkFormulaTriggers(s: GameState): void {
     executeAbility(s, context(s, t.cardInstanceId, t.abilityId));
   }
 }
-/** Executes one validated effect; continuation and choices are managed by executeEffects. Server-only. */
 function canMoveEncounteredOpponent(s: GameState, controllerId: string, target: GameState['players'][number]): boolean {
   const destination = player(s, controllerId).locationId;
   if (!destination || !target.locationId || !isBattlefield(s, destination) || destination === target.locationId) return false;
@@ -2985,6 +2984,7 @@ function canMoveEncounteredOpponent(s: GameState, controllerId: string, target: 
     ...(s.ruleOverrides ? { ruleOverrides: s.ruleOverrides } : {}) });
 }
 
+/** Executes one validated effect; continuation and choices are managed by executeEffects. Server-only. */
 export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode): void {
   const p = player(s, ctx.controllerId); const r = runtime(s); const a = abilityDefinition(s, ctx.sourceCardId, ctx.abilityId);
   const unpreventable = a.ruleModifiers.some(m => m.rule === 'effect_prevention' && m.operation === 'ignore' && node(m.priority).tier === 'explicit_exception');

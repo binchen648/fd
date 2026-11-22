@@ -7,7 +7,11 @@ import { createMatchSession, restoreMatchSession } from '../../src/match-session
 const selector = { type: 'player', selector: 'opponents_encountered_on_battlefield_this_round' };
 const restorePackKind = 'trusted_authoring_fixture' as const;
 
-it.each([false, true])('selects actual encounters and optionally resolves the typed effect (%s)', (settle) => {
+it.each([
+  { settle: false, publicFirst: false },
+  { settle: true, publicFirst: false },
+  { settle: true, publicFirst: true },
+])('targets actual encounters (settle=$settle, public first=$publicFirst)', ({ settle, publicFirst }) => {
   let session = createMatchSession({ seed: 751, humanPlayerIds: ['p1', 'p2', 'p3'] });
   const state = session.state;
   state.round.activePhase = 'action';
@@ -69,8 +73,8 @@ it.each([false, true])('selects actual encounters and optionally resolves the ty
     board.cards.push({ instanceId: 'rashomon', definitionId: sourceId, ownerPlayerId: 'p1', controllerPlayerId: 'p1', zone: 'field', visibility: { scope: 'public' } });
     runtime.cardState.rashomon = { active: true, faceDown: false, playedRound: board.round.roundNumber };
     board.cards = board.cards.filter(card => !(card.ownerPlayerId === 'p2' && card.zone === 'hand'));
-    for (const [id, owner, visible] of [['discard-1', 'p2', false], ['discard-2', 'p2', true], ['other-hand', 'p4', false]] as const) {
-      board.cards.push({ instanceId: id, definitionId: id === 'discard-2' ? alternate.id : basic.id, ownerPlayerId: owner, controllerPlayerId: owner,
+    for (const [id, owner, visible] of [['discard-1', 'p2', publicFirst], ['discard-2', 'p2', !publicFirst], ['other-hand', 'p4', false]] as const) {
+      board.cards.push({ instanceId: id, definitionId: (id === 'discard-2') === publicFirst ? alternate.id : basic.id, ownerPlayerId: owner, controllerPlayerId: owner,
         zone: 'hand', visibility: visible ? { scope: 'public' } : { scope: 'owner_only', ownerPlayerId: owner } });
     }
     board.players[3]!.locationId = 'shinto';
@@ -88,13 +92,29 @@ it.each([false, true])('selects actual encounters and optionally resolves the ty
     const beforeBlocked = blocked.getState();
     expect(blocked.dispatchPlayerAction('p1', { ...command, selectedIds: ['p2'] }).ok).toBe(false);
     expect(blocked.getState()).toEqual(beforeBlocked);
+    const protectedSession = restoreMatchSession(session.serializeSession(), { restorePackKind });
+    const protectedBoard = protectedSession.state;
+    const shield = 'fixture.opponent-protection';
+    protectedBoard.abilityRuntime!.pack.cards[shield] = {
+      ...basic, id: shield,
+      abilities: [{ ...pack.cards[sourceId]!.abilities[0]!, id: 'shield', activation: { trigger: 'while_active' },
+        kind: 'passive', conditions: [], targets: [], effects: [],
+        ruleModifiers: [{ rule: 'opponent_ability_effects', operation: 'ignore', scope: { subject: 'controller' } }] }],
+    };
+    protectedBoard.cards.push({ instanceId: 'shield', definitionId: shield, ownerPlayerId: 'p2', controllerPlayerId: 'p2',
+      zone: 'field', visibility: { scope: 'public' } });
+    const beforeProtection = protectedSession.getState();
+    expect(protectedSession.dispatchPlayerAction('p1', { ...command, selectedIds: ['p2'] }).ok).toBe(false);
+    expect(protectedSession.getState()).toEqual(beforeProtection);
+
     const beforeInvalid = session.getState();
     expect(session.dispatchPlayerAction('p1', { ...command, selectedIds: ['p3'] }).ok).toBe(false);
     expect(session.getState()).toEqual(beforeInvalid);
     expect(session.dispatchPlayerAction('p1', { ...command, selectedIds: ['p2'] }).rejection).toBeUndefined();
     expect(session.state.players[1]?.locationId).toBe('shinto');
     const discarded = session.state.cards.filter(card => card.instanceId.startsWith('discard-') && card.zone === 'discard');
-    expect(discarded).toHaveLength(1);
+    expect(discarded.map(card => card.instanceId)).toEqual(['discard-2']);
+    expect(beforeInvalid.cards.find(card => card.instanceId === discarded[0]!.instanceId)?.visibility.scope).toBe(publicFirst ? 'owner_only' : 'public');
     const actualPower = discarded[0]!.definitionId === basic.id ? 9 : 5;
     expect(session.state.cards.find(card => card.instanceId === 'other-hand')?.zone).toBe('hand');
     const total = session.state.abilityRuntime!.ongoingEffects.flatMap(effect => effect.ruleModifiers.map(modifier => modifier.definition))
