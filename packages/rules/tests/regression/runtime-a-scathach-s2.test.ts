@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { createMatchSession, dispatchAbilityCommand, loadAuthoringJson, processAbilityEvent, projectAbilityState, restoreMatchSession } from '../../src/index';
+import { stageBattleTerminalEvent } from '../../src/ability/battle-terminal';
 
 const cardId = 'test.scathach.s2-source';
 const abilityId = 'sc-scathach-2.death-omen-victory';
@@ -22,16 +23,19 @@ const deathOmen = {
   execution: { mode: 'automatic' },
 };
 
-function addAbilitySource(session: ReturnType<typeof createMatchSession>, ability: object): string {
-  const { state } = session;
-  const raw = {
+function loadFixtureAbility(ability: object) {
+  return loadAuthoringJson({
     schemaVersion: 'fd-card-authoring-v1', id: 'test.scathach',
     cards: [{
       id: cardId, name: 'Scathach S2 fixture', cardType: 'servant_skill', owner: { type: 'servant', id: 'test.scathach' }, playTiming: { phase: 'action', window: 'controller_play_card_window' },
       cardFace: { cost: 0, basePower: 0, typeLabel: '宝具', attributes: ['宝具'] }, abilities: [ability],
     }],
-  };
-  const pack = loadAuthoringJson(raw);
+  });
+}
+
+function addAbilitySource(session: ReturnType<typeof createMatchSession>, ability: object): string {
+  const { state } = session;
+  const pack = loadFixtureAbility(ability);
   expect(pack.report).toEqual([]);
   const source = state.cards.find((card) => card.ownerPlayerId === 'p1' && card.zone === 'hand')!;
   state.abilityRuntime!.pack.cards[cardId] = pack.cards[cardId]!;
@@ -43,6 +47,11 @@ function addAbilitySource(session: ReturnType<typeof createMatchSession>, abilit
 }
 
 describe('Scathach S2 Death Omen', () => {
+  it('rejects an activation limit on the repeatable victory-event reward', () => {
+    const pack = loadFixtureAbility({ ...deathOmen, limit: { type: 'per_game', uses: 1, scope: 'this_card' } });
+    expect(pack.report).toContainEqual(expect.objectContaining({ path: 'effects[0].amount.var', status: 'unsupported' }));
+  });
+
   it.each([1, 2])('awards one VP per actual opponent at the MatchSession battle settlement (%i)', (count) => {
     const session = createMatchSession({ seed: 20260904, humanPlayerId: 'p1', humanPlayerIds: ['p1'] });
     const { state } = session;
@@ -70,6 +79,25 @@ describe('Scathach S2 Death Omen', () => {
     }));
   });
 
+  it('counts participants whose battle-loss effects were suppressed', () => {
+    const session = createMatchSession({ seed: 20260904, humanPlayerId: 'p1', humanPlayerIds: ['p1'] });
+    addAbilitySource(session, deathOmen);
+    session.state.round.activePhase = 'battle';
+    const initialVp = session.state.players[0]!.vp;
+    const resultId = 'battle-phase:1:battle:shinto:1:result';
+    stageBattleTerminalEvent(session.state, {
+      battlePhaseResolutionId: 'battle-phase:1', battleIds: ['battle-phase:1:battle:shinto:1'], resultIds: [resultId],
+      scoringReceiptIds: ['battle-phase:1:score:shinto'], battleParticipantIds: ['p1', 'p2', 'p3'],
+      battleOutcomes: [{ battlefieldId: 'shinto', participantPlayerIds: ['p1', 'p2', 'p3'], winnerPlayerIds: ['p1'] }],
+    });
+    processAbilityEvent(session.state, {
+      id: resultId, type: 'after_battle_result_determined', battlePhaseResolutionId: 'battle-phase:1',
+      battleId: 'battle-phase:1:battle:shinto:1', resultId, battlefieldId: 'shinto',
+      battleParticipantIds: ['p1', 'p2'], battleResult: { winners: ['p1'], loserIds: ['p2'] },
+    });
+    expect(session.state.players[0]!.vp).toBe(initialVp + 2);
+  });
+
   it('uses each trusted victory once across restore and ignores standalone win events and losses', () => {
     const original = createMatchSession({ ...persistence, seed: 20260904, humanPlayerId: 'p1', humanPlayerIds: ['p1'] });
     addAbilitySource(original, deathOmen);
@@ -83,10 +111,9 @@ describe('Scathach S2 Death Omen', () => {
     });
     const loss = resultEvent('loss', ['p2']);
     processAbilityEvent(original.state, loss);
-    const untrusted = resultEvent('untrusted', ['p1']);
-    processAbilityEvent(original.state, { ...untrusted, type: 'after_controller_wins_battle', id: 'untrusted:win:p1', playerId: 'p1' });
-    expect(original.state.players[0]!.vp).toBe(baseVp);
     const win = resultEvent('win', ['p1']);
+    processAbilityEvent(original.state, { ...win, type: 'after_controller_wins_battle', id: 'win:win:p1', playerId: 'p1' });
+    expect(original.state.players[0]!.vp).toBe(baseVp);
     processAbilityEvent(original.state, win);
     expect(original.state.players[0]!.vp).toBe(baseVp + 2);
     const restored = reload(original);
@@ -153,7 +180,7 @@ describe('Scathach S2 forced close', () => {
     expect(two.activate().ok).toBe(false);
     expect(two.state.abilityRuntime!.pendingDecision).toBeUndefined();
     const empty = setupClose(0);
-    expect(empty.activate().ok).toBe(true);
+    expect(empty.activate().ok).toBe(false);
     expect(empty.state.abilityRuntime!.pendingDecision).toBeUndefined();
     const residual = setupClose(1);
     const pack = residual.state.abilityRuntime!.pack;
@@ -162,7 +189,7 @@ describe('Scathach S2 forced close', () => {
       ...pack.cards[cardId]!.abilities[0]!, kind: 'residual', effects: [], conditions: [], lifecycle: { cleanup: 'remain_active' },
     }] };
     residual.attacks[0]!.definitionId = 'test.residual';
-    expect(residual.activate().ok).toBe(true);
+    expect(residual.activate().ok).toBe(false);
     expect(residual.state.abilityRuntime!.pendingDecision).toBeUndefined();
   });
 

@@ -1858,6 +1858,11 @@ function canActivateWithAvailableValues(s: GameState, sourceId: string, a: Autho
   if (isAcceptedSpendCounterIgnoreBattleLossAbility(a) &&
       structuredCounterValue(s, card(s, sourceId).controllerPlayerId, str(a.effects[0]?.counterKey)) < 1) return false;
   if (a.execution.mode !== 'automatic') return false;
+  if (selectsAttackToClose(a)) {
+    const source = card(s, sourceId);
+    if (source.ownerPlayerId !== source.controllerPlayerId ||
+        !soleOpponentAttackCloseTarget(s, source.controllerPlayerId)) return false;
+  }
   if (a.kind === 'phase_action' && replacementWasUsed(s, sourceId, a.activation.phase)) return false;
   if (a.effects.some(effect => effect.type === 'schedule_at_player_action_end') &&
       runtime(s).playerActionEnds?.[card(s, sourceId).controllerPlayerId] === s.round.roundNumber) return false;
@@ -4280,9 +4285,7 @@ function isExactOpponentCloseToOneQueue(s: GameState, value: unknown): value is 
     const decisionPlayer = s.players.find((candidate) => candidate.id === entry.decisionPlayerId);
     const closeOne = selectsAttackToClose(definition(s, entry.sourceCardId)?.abilities.find(ability => ability.id === entry.abilityId));
     if ((!closeOne && entry.qualifyingCardIds.length < 2) ||
-        (closeOne && (value.length !== 1 || isProtectedFromOpponentEffects(s, entry.decisionPlayerId, entry.initiatingControllerId) ||
-          s.players.filter(candidate => candidate.status === 'active' && candidate.locationId === entry.battlefieldId &&
-            candidate.id !== entry.initiatingControllerId).length !== 1))) return false;
+        (closeOne && (value.length !== 1 || soleOpponentAttackCloseTarget(s, entry.initiatingControllerId) !== entry.decisionPlayerId))) return false;
     if (!decisionPlayer || decisionPlayer.status !== 'active' || decisionPlayer.locationId !== entry.battlefieldId ||
         decisionPlayer.seat <= priorSeat ||
         !exactFrozenCardIdList(qualifyingOpponentCloseToOneCardIds(s, entry.decisionPlayerId, closeOne), entry.qualifyingCardIds) ||
@@ -4336,6 +4339,17 @@ function isResidualAttackCardDefinition(cardDefinition: AuthoringCard | undefine
   return !!cardDefinition && cardDefinition.abilities.some((ability) =>
     ability.kind === 'residual' && !['discard_at_round_end', 'close_at_round_end'].includes(str(ability.lifecycle?.cleanup)));
 }
+function soleOpponentAttackCloseTarget(s: GameState, controllerId: string): string | undefined {
+  const locationId = player(s, controllerId).locationId;
+  if (!isBattlefield(s, locationId)) return undefined;
+  const opponents = s.players.filter(candidate => candidate.status === 'active' &&
+    candidate.locationId === locationId && candidate.id !== controllerId);
+  const opponent = opponents[0];
+  return opponents.length === 1 && opponent &&
+    !isProtectedFromOpponentEffects(s, opponent.id, controllerId) &&
+    qualifyingOpponentCloseToOneCardIds(s, opponent.id, true).length > 0 ? opponent.id : undefined;
+}
+
 function qualifyingOpponentCloseToOneCardIds(s: GameState, decisionPlayerId: string, closeOne = false): string[] {
   const r = runtime(s);
   return s.cards.filter((candidate) => {
@@ -4344,6 +4358,7 @@ function qualifyingOpponentCloseToOneCardIds(s: GameState, decisionPlayerId: str
     if (!cardDefinition || isResidualAttackCardDefinition(cardDefinition)) return false;
     const state: unknown = r.cardState[candidate.instanceId];
     if (!isValidOpponentCloseToOneSourceCardState(state)) {
+      if (closeOne) return false;
       reject('resolution_failed', 'Malformed opponent close-to-one qualifying card runtime state');
     }
     return state.active === true && state.faceDown === false && (!closeOne || !isCardCloseForbidden(s, candidate.instanceId));
@@ -4399,10 +4414,11 @@ function stageOpponentCloseToOne(s: GameState, ctx: EffectContext, a: AuthoringA
   const opponents = s.players.filter((candidate) => candidate.id !== controller.id && candidate.status === 'active' &&
     candidate.locationId === battlefieldId).sort((left, right) => left.seat - right.seat);
   const closeOne = selectsAttackToClose(a);
-  if (closeOne && (opponents.length !== 1 || sourceState.active !== true)) return;
+  const closeOneTarget = closeOne ? soleOpponentAttackCloseTarget(s, controller.id) : undefined;
+  if (closeOne && (!closeOneTarget || sourceState.active !== true)) return;
   const frozenEntries: Array<Omit<PendingOpponentCloseToOne, 'remainingDecisionPlayerIds'>> = [];
   for (const opponent of opponents) {
-    if (closeOne && isProtectedFromOpponentEffects(s, opponent.id, ctx.controllerId)) continue;
+    if (closeOne && opponent.id !== closeOneTarget) continue;
     const qualifyingCardIds = qualifyingOpponentCloseToOneCardIds(s, opponent.id, closeOne);
     if (qualifyingCardIds.length < (closeOne ? 1 : 2)) continue;
     const qualifyingCardOwners = Object.fromEntries(qualifyingCardIds.map((instanceId) =>
@@ -6369,13 +6385,15 @@ function executeEffects(s: GameState, ctx: EffectContext, effects: RuleNode[]): 
     return;
   }
   if (isBattleOpponentCountReward(a)) {
-    const event = ctx.event;
-    const result = event?.resultId === undefined ? undefined : runtime(s).trustedBattleResultSnapshots?.[event.resultId];
-    if (!result || event?.type !== 'after_controller_wins_battle' || event.playerId !== ctx.controllerId ||
-      event.id !== `${result.resultId}:win:${ctx.controllerId}` || event.battleId !== result.battleId ||
-      event.battlePhaseResolutionId !== result.battlePhaseResolutionId || event.battlefieldId !== result.battlefieldId ||
-      !result.winners.includes(ctx.controllerId) || !result.battleParticipantIds.includes(ctx.controllerId)) return;
-    const opponents = new Set(result.battleParticipantIds);
+    const result = trustedBattleVictory(s, ctx.event, ctx.controllerId);
+    if (!result) return;
+    // The win event omits players whose loss effects were suppressed; the terminal outcome retains them.
+    const terminal = runtime(s).pendingBattleTerminalEvent;
+    const settledBattle = terminal?.battlePhaseResolutionId === result.battlePhaseResolutionId &&
+      terminal.resultIds?.includes(result.resultId)
+      ? terminal.battleOutcomes?.find(battle => battle.battlefieldId === result.battlefieldId)
+      : undefined;
+    const opponents = new Set(settledBattle?.participantPlayerIds ?? result.battleParticipantIds);
     opponents.delete(ctx.controllerId);
     if (opponents.size > 0) executeResolutionEffects(s, ctx, [{ ...effects[0], amount: opponents.size }]);
     return;
@@ -6701,6 +6719,9 @@ function executeAbilityMutable(s: GameState, ctx: EffectContext): void {
   if (isOpponentCloseToOneCandidate(a) && !isAcceptedOpponentCloseToOneAbility(a, 'compiled')) {
     reject('resolution_failed', 'Unsupported opponent close-to-one interaction semantic shape');
   }
+  if (selectsAttackToClose(a) && !canActivate(s, ctx.sourceCardId, a)) {
+    reject('illegal_action', 'Closing one attack requires an active source and a sole opponent with an eligible attack');
+  }
   if (isAcceptedCombatOpponentPowerVpRewardAbility(a, 'compiled')) {
     stageCombatOpponentPowerVpReward(s, ctx, a);
     return;
@@ -6928,9 +6949,20 @@ function settleRevealedBasicTerminalRemovals(s: GameState): void {
   }
 }
 
+function trustedBattleVictory(s: GameState, event: AbilityEvent | undefined, controllerId: string) {
+  if (event?.type !== 'after_controller_wins_battle' || event.playerId !== controllerId || !event.resultId) return undefined;
+  const result = runtime(s).trustedBattleResultSnapshots?.[event.resultId];
+  if (!result || event.id !== `${result.resultId}:win:${controllerId}` || event.battleId !== result.battleId ||
+      event.battlePhaseResolutionId !== result.battlePhaseResolutionId || event.battlefieldId !== result.battlefieldId ||
+      !result.winners.includes(controllerId) || !result.battleParticipantIds.includes(controllerId)) return undefined;
+  return result;
+}
+
 function processEventWithinDispatch(s: GameState, event: AbilityEvent): void {
   const r = runtime(s); if (r.processedEvents.includes(event.id)) return;
   if (!event.id) reject('invalid_event', 'Events require stable ids');
+  if (event.type === 'after_controller_wins_battle' && event.resultId && event.playerId &&
+      event.id === `${event.resultId}:win:${event.playerId}` && !trustedBattleVictory(s, event, event.playerId)) return;
   r.processedEvents.push(event.id);
   settleReactionCounterEvent(s, event);
   if (event.type === 'after_battle_ended' && r.pendingBattleTerminalEvent?.id === event.id &&

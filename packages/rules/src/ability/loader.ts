@@ -521,19 +521,22 @@ function invalidTerrainLayer(value: unknown): boolean {
   return (n.layer !== undefined && !isAcceptedTerrainLayer(n)) || Object.values(n).some(invalidTerrainLayer);
 }
 /** Load an object or JSON text. Unsupported mechanics are retained as report entries and disabled. */
-export function isBattleOpponentCountReward(ability: RuleNode): boolean {
+export function isBattleOpponentCountReward(ability: AuthoringAbility | RuleNode): boolean {
   const activation = node(ability.activation);
   const conditions = nodes(ability.conditions);
   const effects = nodes(ability.effects);
   const effect = effects[0];
   const amount = node(effect?.amount);
   return ability.kind === 'forced_trigger' && activation.trigger === 'after_controller_wins_battle' &&
-    activation.requiresSourceState === 'active' &&
-    conditions.length === 1 && conditions[0]?.type === 'controller_won_battle' &&
+    activation.requiresSourceState === 'active' && Object.keys(activation).length === 2 &&
+    !Object.keys(node(ability.limit)).length && !Object.keys(node(ability.lifecycle)).length &&
+    !node(ability.responseWindow).opens &&
+    conditions.length === 1 && conditions[0]?.type === 'controller_won_battle' && Object.keys(conditions[0]).length === 1 &&
     effects.length === 1 && effect?.type === 'adjust_victory_points' &&
     (effect.player === undefined || effect.player === 'controller') &&
+    Object.keys(effect).every(key => ['type', 'player', 'amount'].includes(key)) &&
     amount.op === 'var' && amount.var === 'battle_opponent_count' && Object.keys(amount).length === 2 &&
-    ['targets', 'cost', 'creates', 'ruleModifiers'].every(key => ability[key] === undefined ||
+    (['targets', 'cost', 'creates', 'ruleModifiers'] as const).every(key => ability[key] === undefined ||
       (Array.isArray(ability[key]) && (ability[key] as unknown[]).length === 0));
 }
 
