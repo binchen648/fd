@@ -122,6 +122,8 @@ export interface AbilityEvent {
   locationId?: string;
   /** Server-owned engagement snapshot before a successful move; absent on historical events. */
   preEntryEngagedPlayerIds?: PlayerId[];
+  /** Distinguishes a real transition from an effect selecting the current location. */
+  locationChanged?: boolean;
 }
 export interface TriggeredAbility { cardInstanceId: string; abilityId: string; controllerId: PlayerId }
 export interface UniqueTriggerGroup { groupId: string; policy: 'only_one_effect_may_activate_per_window' }

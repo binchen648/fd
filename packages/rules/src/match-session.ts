@@ -491,6 +491,8 @@ function isRestoreAbilityEvent(value: unknown): boolean {
   for (const key of ['battleIds', 'resultIds', 'scoringReceiptIds', 'battleParticipantIds'] as const) {
     if (value[key] !== undefined && !isRestoreStringArray(value[key])) return false;
   }
+  if (value.locationChanged !== undefined &&
+      (value.type !== 'after_controller_enters_location' || typeof value.locationChanged !== 'boolean')) return false;
   if (value.preEntryEngagedPlayerIds !== undefined && (value.type !== 'after_controller_enters_location' ||
       !isRestoreStringArray(value.preEntryEngagedPlayerIds) || new Set(value.preEntryEngagedPlayerIds).size !== value.preEntryEngagedPlayerIds.length)) return false;
   if (value.battleParticipantPowers !== undefined && !isRestoreFiniteNumberMap(value.battleParticipantPowers)) return false;

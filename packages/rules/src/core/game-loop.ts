@@ -493,6 +493,7 @@ export function stepGameLoop(
         playerId: input.action.playerId,
         locationId: input.action.to,
         preEntryEngagedPlayerIds: preEntry,
+        locationChanged: true,
       });
     }
     nextState = {

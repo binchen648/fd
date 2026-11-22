@@ -79,7 +79,7 @@ import { boundCardInfo } from './binding-cards';
 import { cleanupStatuses, installStatus } from './status';
 import { movementLockAt } from './movement-locks';
 
-import { isBattleOpponentCountReward, isPostScoringAttackComparisonPenalty, STRONGER_MATCHING_ATTACK_WIN_CONDITION, isMovedThisRoundChoiceOptionGate, declaredStoredCardValueIds, node, nodes, str, isAcceptedTerrainLayer, isAcceptedControllerSkillManaException, isAcceptedSourceBoundAggregate, isAcceptedSourceCardModifier, validManaCostAuraModifier } from './loader';
+import { isAcceptedLocationManaTrigger, isBattleOpponentCountReward, isPostScoringAttackComparisonPenalty, STRONGER_MATCHING_ATTACK_WIN_CONDITION, isMovedThisRoundChoiceOptionGate, declaredStoredCardValueIds, node, nodes, str, isAcceptedTerrainLayer, isAcceptedControllerSkillManaException, isAcceptedSourceBoundAggregate, isAcceptedSourceCardModifier, validManaCostAuraModifier } from './loader';
 import { hostOperations } from './types';
 import { isCardZoneCoreDirectActionRouteCandidate, isCardZoneCoreDirectActionSemantic } from './card-zone-result-binding';
 export { isCardZoneCoreDirectActionRouteCandidate, isCardZoneCoreDirectActionSemantic } from './card-zone-result-binding';
@@ -1815,7 +1815,7 @@ function executeReactionCounterCapability(s: GameState, ctx: EffectContext, a: A
     reactionCounterSpend(s, ctx.controllerId, key, Number(effect.amount));
     controller.locationId = target;
     recordMovementForAbilityRuntime(s, ctx.controllerId, from, target, false, true);
-    processEvent(s, { id: nextId(s, 'reaction-move'), type: 'after_controller_enters_location', playerId: ctx.controllerId, locationId: target, preEntryEngagedPlayerIds: preEntry });
+    processEvent(s, { id: nextId(s, 'reaction-move'), type: 'after_controller_enters_location', playerId: ctx.controllerId, locationId: target, locationChanged: from !== target, preEntryEngagedPlayerIds: preEntry });
     runtime(s).events.push({ type: 'reaction_counter_spent_for_movement', playerId: ctx.controllerId, sourceCardId: ctx.sourceCardId, abilityId: ctx.abilityId, delta: -Number(effect.amount) }); return;
   }
   if (isAcceptedReactionCounterPlayTopAbility(a)) {
@@ -3379,6 +3379,39 @@ export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode
       }
       break;
     }
+    case 'drain_entering_opponent_mana': {
+      if (!isAcceptedLocationManaTrigger(a) || !active(s, ctx.sourceCardId)) break;
+      const event = ctx.event;
+      const entrant = s.players.find(candidate => candidate.id === event?.playerId);
+      if (event?.type !== 'after_controller_enters_location' || event.locationChanged !== true ||
+          !entrant || entrant.id === p.id || entrant.status !== 'active' || entrant.locationId !== event.locationId ||
+          p.locationId !== event.locationId || !isBattlefield(s, p.locationId) ||
+          isProtectedFromOpponentEffects(s, entrant.id, p.id)) break;
+      const before = entrant.mana;
+      entrant.mana = Math.max(0, before - 2);
+      r.events.push({ type: 'entering_opponent_mana_drained', playerId: entrant.id, sourceCardId: ctx.sourceCardId,
+        abilityId: a.id, delta: entrant.mana - before, before, after: entrant.mana, resource: 'mana' });
+      break;
+    }
+    case 'grant_same_location_mana_then_close_source': {
+      if (!isAcceptedLocationManaTrigger(a) || !active(s, ctx.sourceCardId) || !p.locationId) break;
+      const event = ctx.event;
+      const result = event?.resultId && r.trustedBattleResultSnapshots?.[event.resultId];
+      if (!result || event?.type !== 'after_controller_loses_battle' || event.playerId !== p.id ||
+          event.id !== `${result.resultId}:lose:${p.id}` || event.battleId !== result.battleId ||
+          event.battlePhaseResolutionId !== result.battlePhaseResolutionId || event.battlefieldId !== result.battlefieldId ||
+          !result.loserIds.includes(p.id) || !result.battleParticipantIds.includes(p.id) || result.winners.includes(p.id) ||
+          isCardCloseForbidden(s, ctx.sourceCardId)) break;
+      for (const recipient of s.players) {
+        if (recipient.status !== 'active' || recipient.locationId !== p.locationId ||
+            isProtectedFromOpponentEffects(s, recipient.id, p.id) || r.manaGainBlocked.includes(recipient.id)) continue;
+        const grant = grantMana(s, recipient.id, 3, { source: 'generic' });
+        r.events.push({ type: 'same_location_mana_granted_before_close', playerId: recipient.id, sourceCardId: ctx.sourceCardId,
+          abilityId: a.id, delta: grant.actualAmount, before: grant.before, after: grant.after, resource: 'mana' });
+      }
+      closeOwnAttack(s, p.id, ctx.sourceCardId);
+      break;
+    }
     case 'adjust_mana': {
       const amount = numeric(s, ctx, effect.amount);
       const recipients = referencedPlayerIds(s, ctx, effect)
@@ -3500,7 +3533,7 @@ export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode
         const preEntry = preEntryEngagedPlayerIds(s, from, destination);
         mover.locationId = destination as LocationId;
         recordMovementForAbilityRuntime(s, mover.id, from, destination);
-        processEvent(s, { id: nextId(s, 'enter-location'), type: 'after_controller_enters_location', playerId: mover.id, locationId: destination, preEntryEngagedPlayerIds: preEntry });
+        processEvent(s, { id: nextId(s, 'enter-location'), type: 'after_controller_enters_location', playerId: mover.id, locationId: destination, locationChanged: from !== destination, preEntryEngagedPlayerIds: preEntry });
 
       }
       recordBinding(ctx, effect, destination && movers.length ? movers.length : 0, movers.map(mover => mover.id));
@@ -5998,7 +6031,7 @@ function executeResolutionEffects(s: GameState, ctx: EffectContext, effects: Rul
           movingPlayer.locationId = toLocationId as LocationId;
           recordMovementForAbilityRuntime(state, playerId, fromLocationId, toLocationId);
           const enterEventId = nextId(state, 'enter-location');
-          processEvent(state, { id: enterEventId, type: 'after_controller_enters_location', playerId, locationId: toLocationId, preEntryEngagedPlayerIds: preEntry });
+          processEvent(state, { id: enterEventId, type: 'after_controller_enters_location', playerId, locationId: toLocationId, locationChanged: true, preEntryEngagedPlayerIds: preEntry });
           return { fromLocationId, toLocationId, movedCount: 1, emittedEventIds: [enterEventId] };
         },
         playSelectedCards: ({ state, playerId, cardInstanceIds, faceDown }) => {
@@ -7375,7 +7408,7 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
         Object.assign(s, moved.nextState);
         writeActionTurn(s, playerId, { ...turn, movement: 'moved' });
         recordMovementForAbilityRuntime(s, playerId, from, command.locationId, true);
-        processEvent(s, { id: nextId(s, 'enter-location'), type: 'after_controller_enters_location', playerId, locationId: command.locationId, preEntryEngagedPlayerIds: preEntry });
+        processEvent(s, { id: nextId(s, 'enter-location'), type: 'after_controller_enters_location', playerId, locationId: command.locationId, locationChanged: from !== command.locationId, preEntryEngagedPlayerIds: preEntry });
       } else if (command.type === 'skip_normal_move') {
         writeActionTurn(s, playerId, { ...turn, movement: 'skipped' });
       } else {
@@ -7821,7 +7854,7 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
             ...(s.ruleOverrides ? { ruleOverrides: s.ruleOverrides } : {}) })) reject('illegal_target', 'Ruler seal movement destination is not occupiable');
           const preEntry = preEntryEngagedPlayerIds(s, from, to);
           delete r.pendingDecision; targetPlayer.locationId = to; recordMovementForAbilityRuntime(s, meta.boundPlayerId, from, to);
-          processEvent(s, { id: nextId(s, 'ruler-seal-enter-location'), type: 'after_controller_enters_location', playerId: meta.boundPlayerId, locationId: to, preEntryEngagedPlayerIds: preEntry });
+          processEvent(s, { id: nextId(s, 'ruler-seal-enter-location'), type: 'after_controller_enters_location', playerId: meta.boundPlayerId, locationId: to, locationChanged: from !== to, preEntryEngagedPlayerIds: preEntry });
           break;
         }
         if (meta.kind === 'ruler_seal_free_play_v1') {

@@ -300,6 +300,7 @@ import {
 } from './owner-self-mechanics';
 
 const supportedTypes = new Set([
+  'drain_entering_opponent_mana', 'grant_same_location_mana_then_close_source',
   BATTLE_LUCK_CLOSE_DRAW_PLAY_EFFECT,
   REVEAL_HAND_ROUND_POWER_EFFECT, REVEAL_SELECTED_HAND_FOR_PRINTED_POWER, SOURCE_PLAY_VP_LOSS, TEMPORARY_SERVANT_CONCEALMENT,
   RELOCATE_DEFINITION_SET_WITHOUT_PLAY_EFFECT, RECALL_ACTIVE_DEFINITION_AND_JOIN_SOURCE_EFFECT,
@@ -522,6 +523,22 @@ function invalidTerrainLayer(value: unknown): boolean {
   return (n.layer !== undefined && !isAcceptedTerrainLayer(n)) || Object.values(n).some(invalidTerrainLayer);
 }
 /** Load an object or JSON text. Unsupported mechanics are retained as report entries and disabled. */
+export function isAcceptedLocationManaTrigger(ability: AuthoringAbility): boolean {
+  const effect = ability.effects[0];
+  if (ability.kind !== 'forced_trigger' || ability.activation.requiresSourceState !== 'active' ||
+      Object.keys(ability.activation).length !== 2 || ability.effects.length !== 1 || !effect ||
+      Object.keys(effect).length !== 2 || ability.targets.length || ability.cost.length || ability.creates.length ||
+      ability.ruleModifiers.length || Object.keys(ability.lifecycle).length || Object.keys(ability.limit).length ||
+      ability.responseWindow.opens) return false;
+  if (effect.type === 'grant_same_location_mana_then_close_source') {
+    return effect.amount === 3 && ability.activation.trigger === 'after_controller_loses_battle' && ability.conditions.length === 0;
+  }
+  const required = ['event_player_is_opponent', 'event_location_equals_controller', 'controller_at_battlefield'];
+  return effect.type === 'drain_entering_opponent_mana' && effect.amount === 2 &&
+    ability.activation.trigger === 'after_controller_enters_location' && ability.conditions.length === required.length &&
+    required.every(type => ability.conditions.some(condition => condition.type === type && Object.keys(condition).length === 1));
+}
+
 export const STRONGER_MATCHING_ATTACK_WIN_CONDITION = 'winner_faced_stronger_matching_attack';
 
 export function isPostScoringAttackComparisonPenalty(ability: AuthoringAbility | RuleNode): boolean {
@@ -641,6 +658,9 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
       if (Array.isArray(value)) { value.forEach((v, i) => scan(v, `${path}[${i}]`, abilityId)); return; }
       if (!value || typeof value !== 'object') return;
       const n = node(value);
+      if (['drain_entering_opponent_mana', 'grant_same_location_mana_then_close_source'].includes(str(n.type)) && path !== 'effects[0]') {
+        issue(path, 'Location mana trigger requires a direct effect', abilityId);
+      }
       if (n.type === REVEAL_SELECTED_HAND_FOR_PRINTED_POWER && path !== 'effects[0]') {
         issue(path, 'Selected hand reveal requires its direct action effect', abilityId);
       }
@@ -1226,6 +1246,10 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
       }
       if (containsCommanderLifecyclePrivilegedNode(candidateAbility) && !isAcceptedCommanderLifecyclePrivilegedAbility(candidateAbility)) {
         issue('commanderLifecycle.gateway', 'Unsupported definition-set relocation/recall/retrigger semantic shape', id);
+      }
+      if (['drain_entering_opponent_mana', 'grant_same_location_mana_then_close_source'].includes(str(candidateAbility.effects[0]?.type)) &&
+          !isAcceptedLocationManaTrigger(candidateAbility)) {
+        issue('effects[0]', 'Unsupported location mana trigger shape', id);
       }
       if (candidateAbility.effects[0]?.type === REVEAL_SELECTED_HAND_FOR_PRINTED_POWER &&
           !isAcceptedSelectedHandPowerAbility(candidateAbility)) {
