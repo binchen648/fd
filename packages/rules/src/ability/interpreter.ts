@@ -78,7 +78,7 @@ import { boundCardInfo } from './binding-cards';
 import { cleanupStatuses, installStatus } from './status';
 import { movementLockAt } from './movement-locks';
 
-import { isBattleOpponentCountReward, isMovedThisRoundChoiceOptionGate, declaredStoredCardValueIds, node, nodes, str, isAcceptedTerrainLayer, isAcceptedControllerSkillManaException, isAcceptedSourceBoundAggregate, isAcceptedSourceCardModifier, validManaCostAuraModifier } from './loader';
+import { isBattleOpponentCountReward, isPostScoringAttackComparisonPenalty, STRONGER_MATCHING_ATTACK_WIN_CONDITION, isMovedThisRoundChoiceOptionGate, declaredStoredCardValueIds, node, nodes, str, isAcceptedTerrainLayer, isAcceptedControllerSkillManaException, isAcceptedSourceBoundAggregate, isAcceptedSourceCardModifier, validManaCostAuraModifier } from './loader';
 import { hostOperations } from './types';
 import { isCardZoneCoreDirectActionRouteCandidate, isCardZoneCoreDirectActionSemantic } from './card-zone-result-binding';
 export { isCardZoneCoreDirectActionRouteCandidate, isCardZoneCoreDirectActionSemantic } from './card-zone-result-binding';
@@ -1359,6 +1359,14 @@ function condition(s: GameState, ctx: EffectContext, c: RuleNode): boolean {
     case 'can_adjust_mana': return !runtime(s).manaGainBlocked.includes(p.id) &&
       !isManaGainForbiddenByActiveSourceLocationAura(s, p.id) && p.mana < (runtime(s).manaCaps[p.id] ?? 12);
     case 'controller_strict_second_battle_power': return controllerIsStrictSecondBattlePower(ctx.event, p.id);
+    case STRONGER_MATCHING_ATTACK_WIN_CONDITION: {
+      const terminal = runtime(s).pendingBattleTerminalEvent;
+      const phaseId = `battle-phase:${s.round.roundNumber}`;
+      return !!terminal && ctx.event?.id === terminal.id && terminal.id === `${phaseId}:after_battle_ended` &&
+        ctx.event.type === 'after_battle_ended' && terminal.battlePhaseResolutionId === phaseId &&
+        (s.abilityRuntime?.pendingPostBattleEvents?.length ?? 0) === 0 &&
+        terminal.battleOutcomes?.some(outcome => outcome.strongerMatchingAttackWinnerIds?.includes(ctx.controllerId)) === true;
+    }
     case 'controller_won_battle': return ctx.event?.battleResult?.winners.includes(p.id) ?? false;
     case 'controller_used_command_spell_this_round': {
       const directives = (modeState(s).masterDirectives as Array<Record<string, unknown>> | undefined) ?? [];
@@ -6382,6 +6390,10 @@ function executeEffects(s: GameState, ctx: EffectContext, effects: RuleNode[]): 
     }
     installOngoing(s, ctx, a);
     cleanupOngoing(s);
+    return;
+  }
+  if (isPostScoringAttackComparisonPenalty(a)) {
+    if (condition(s, ctx, a.conditions[0]!)) executeResolutionEffects(s, ctx, effects);
     return;
   }
   if (isBattleOpponentCountReward(a)) {

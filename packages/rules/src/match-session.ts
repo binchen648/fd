@@ -499,7 +499,9 @@ function isRestoreAbilityEvent(value: unknown): boolean {
   }
   if (value.battleOutcomes !== undefined && (!Array.isArray(value.battleOutcomes) || !value.battleOutcomes.every((entry) =>
       isRestoreRecord(entry) && typeof entry.battlefieldId === 'string' && isRestoreStringArray(entry.winnerPlayerIds) &&
-      (entry.participantPlayerIds === undefined || isRestoreStringArray(entry.participantPlayerIds))))) return false;
+      (entry.participantPlayerIds === undefined || isRestoreStringArray(entry.participantPlayerIds)) &&
+      (entry.strongerMatchingAttackWinnerIds === undefined || (isRestoreStringArray(entry.strongerMatchingAttackWinnerIds) &&
+        entry.strongerMatchingAttackWinnerIds.every(id => (entry.winnerPlayerIds as string[]).includes(id))))))) return false;
   if (value.playedCards !== undefined && (!Array.isArray(value.playedCards) || !value.playedCards.every((entry) =>
       isRestoreRecord(entry) && typeof entry.instanceId === 'string' && typeof entry.controllerId === 'string' &&
       typeof entry.cardType === 'string' && typeof entry.faceDown === 'boolean'))) return false;
@@ -958,6 +960,9 @@ function isRestoreBattleResult(value: unknown, locationIds?: Set<string>, player
       (locationIds && !locationIds.has(value.battlefieldId)) || !isRestoreStringArray(value.winnerPlayerIds) ||
       typeof value.tied !== 'boolean' || (value.winnerPlayerId !== null && typeof value.winnerPlayerId !== 'string') ||
       typeof value.margin !== 'number' || !Number.isFinite(value.margin) || typeof value.vpReward !== 'number' || !Number.isFinite(value.vpReward) ||
+      (value.strongerMatchingAttackWinnerIds !== undefined && (!isRestoreStringArray(value.strongerMatchingAttackWinnerIds) ||
+        new Set(value.strongerMatchingAttackWinnerIds).size !== value.strongerMatchingAttackWinnerIds.length ||
+        !value.strongerMatchingAttackWinnerIds.every(id => (value.winnerPlayerIds as string[]).includes(id)))) ||
       !Array.isArray(value.participantBreakdowns) || !value.participantBreakdowns.every((entry) => isRestoreRecord(entry) &&
         typeof entry.playerId === 'string' && (!playerIds || playerIds.has(entry.playerId)) &&
         typeof entry.basePower === 'number' && Number.isFinite(entry.basePower) &&
@@ -1577,6 +1582,7 @@ function isRestoreDeferredBattleProvenance(
       battlefieldId,
       participantPlayerIds: stableRestoreUnique(terminalParticipants),
       winnerPlayerIds: stableRestoreUnique(battle.winnerPlayerIds),
+      ...(battle.strongerMatchingAttackWinnerIds ? { strongerMatchingAttackWinnerIds: battle.strongerMatchingAttackWinnerIds } : {}),
     };
     if (!exactRestoreUnknown(outcome, expectedOutcome)) return false;
 
@@ -3249,6 +3255,7 @@ export class MatchSession {
         participantPlayerIds: battle.participantBreakdowns?.map((participant) => participant.playerId) ??
           [...new Set([...battle.winnerPlayerIds, ...this.battleLoserIds(battle)])],
         winnerPlayerIds: [...battle.winnerPlayerIds],
+        ...(battle.strongerMatchingAttackWinnerIds ? { strongerMatchingAttackWinnerIds: battle.strongerMatchingAttackWinnerIds } : {}),
       })),
     });
   }

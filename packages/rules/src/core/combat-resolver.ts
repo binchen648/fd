@@ -29,7 +29,7 @@ export interface CombatParticipantInput {
   totalPower: number;
   attackTags?: string[];
   /** Physical grouping for per-attack event and situation modifiers. */
-  attackCards?: Array<{ instanceId: string; tags: string[] }>;
+  attackCards?: Array<{ instanceId: string; tags: string[]; power?: number }>;
   externalSkillEffects?: ExternalSkillEffect[];
   terrainSlotIndex?: number;
 }
@@ -426,6 +426,7 @@ export function deriveBattleParticipantsFromState(
         card.controllerPlayerId === player.id && isCombatCardZone(state, card) &&
         state.abilityRuntime!.cardState[card.instanceId]?.active &&
         state.abilityRuntime!.pack.cards[card.definitionId]) : [];
+      const authoredAttackCards: NonNullable<CombatParticipantInput['attackCards']> = [];
       const authoredPower = authoredAttacks.reduce((sum, card) => {
         if (state.abilityRuntime!.cardState[card.instanceId]?.faceDown || classifyCardPlay(effectiveCardDefinition(state, card.instanceId)).playKind !== 'attack') return sum + calculateCardPower(state,card.instanceId).value;
         const tags = getEffectiveCardAttributes(state,card.instanceId);
@@ -435,7 +436,9 @@ export function deriveBattleParticipantsFromState(
         const environment = reverseSituationAndEventIfNeeded(state,battlefieldId,physical,
           getSituationBreakdowns(state,physical).concat(getEventBreakdowns(state,battlefieldId,physical)))
           .reduce((total,m) => total+m.value,0);
-        return sum + calculateCardPower(state,card.instanceId,environment).value - environment;
+        const power = calculateCardPower(state,card.instanceId,environment).value;
+        authoredAttackCards.push({ instanceId: card.instanceId, tags, power });
+        return sum + power - environment;
       }, 0);
 
       const terrainSlotIndex = assignedTerrainSlotIndex(state, battlefieldId, player.id);
@@ -451,13 +454,10 @@ export function deriveBattleParticipantsFromState(
       }
       // Only uncompiled legacy attacks use starter-pack tags; authored instances use
       // their effective physical face.
-      const attackCards = publicAttackCards
+      const attackCards: NonNullable<CombatParticipantInput['attackCards']> = publicAttackCards
         .filter(card => !state.abilityRuntime?.pack.cards[card.definitionId])
         .map(card => ({ instanceId: card.instanceId, tags: starterPack.servants.find(entry => entry.id === card.definitionId)!.tags }))
-        .concat(authoredAttacks
-          .filter(card => !state.abilityRuntime!.cardState[card.instanceId]?.faceDown &&
-            classifyCardPlay(effectiveCardDefinition(state, card.instanceId)).playKind === 'attack')
-          .map(card => ({ instanceId: card.instanceId, tags: getEffectiveCardAttributes(state, card.instanceId) })));
+        .concat(authoredAttackCards);
       const participant = {
         playerId: player.id,
         totalPower: definitions.filter(entry => !state.abilityRuntime?.pack.cards[entry.id]).reduce((sum, entry) => sum + (entry.basePower ?? 0), 0) + authoredPower + persistentPowerAdjustment,
@@ -585,10 +585,22 @@ function hasWinningFullRewardEachModifier(state: GameState, winnerPlayerIds: str
   });
 }
 
+function strongerMatchingAttackOutcome(participants: CombatParticipantInput[], winnerPlayerIds: string[]) {
+  const ids = winnerPlayerIds.filter(winnerId => {
+    const attacks = participants.find(participant => participant.playerId === winnerId)?.attackCards ?? [];
+    return participants.some(opponent => opponent.playerId !== winnerId &&
+      opponent.attackCards?.some(({ power, tags }) => typeof power === 'number' &&
+        attacks.some(attack => typeof attack.power === 'number' && power > attack.power &&
+          attack.tags.some(tag => tags.includes(tag)))));
+  });
+  return ids.length > 0 ? { strongerMatchingAttackWinnerIds: ids } : {};
+}
+
 function buildBattleResultFromRanked(
   state: GameState,
   battlefieldId: CombatResolutionInput["battlefieldId"],
   ranked: BattleParticipantBreakdown[],
+  participants: CombatParticipantInput[],
   presenceConcealmentDefeatedPlayerIds: string[] = [],
   preBattleDefeatedPlayerIds: string[] = [],
 ): GameState["battleResults"][number] | null {
@@ -649,6 +661,7 @@ function buildBattleResultFromRanked(
     winnerPlayerId: winnerPlayerIds.length === 1 ? winnerPlayerIds[0]! : null,
     margin, vpReward, baseVpPerWinner, eventVpPool, competitionVpPool,
     ...(vpAdjustments.length ? { vpAdjustments } : {}),
+    ...strongerMatchingAttackOutcome(participants, winnerPlayerIds),
     participantBreakdowns: ranked,
   };
 }
@@ -735,6 +748,7 @@ export function resolveBattlefield(
       baseVpPerWinner: 0,
       eventVpPool: 0,
       competitionVpPool: 0,
+      ...strongerMatchingAttackOutcome(participants, winnerPlayerIds),
       participantBreakdowns: ranked,
     };
     const nextState: GameState = {
@@ -850,7 +864,7 @@ export function resolveBattlefield(
   const defeatedPreBattleTargets = preBattleTargets.filter((playerId) => !ignoredPreBattleTargets.includes(playerId));
 
   const battleResult = buildBattleResultFromRanked(
-    settlementState, input.battlefieldId, ranked, defeatedPresenceTargets, defeatedPreBattleTargets);
+    settlementState, input.battlefieldId, ranked, participants, defeatedPresenceTargets, defeatedPreBattleTargets);
   const nextBattleResults = battleResult
     ? settlementState.battleResults.concat(battleResult)
     : settlementState.battleResults;

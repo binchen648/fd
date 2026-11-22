@@ -327,7 +327,7 @@ const supportedTypes = new Set([
   'event_played_card_has_attribute', 'source_reversed', 'transform_event_source_card',
   'event_location_is',
 
-  'controller_won_battle', 'controller_sole_winner', 'controller_mana_at_least', 'min_mana',
+  'winner_faced_stronger_matching_attack', 'controller_won_battle', 'controller_sole_winner', 'controller_mana_at_least', 'min_mana',
   // New types for 5 servants
   'opponents_random_discard',,
   'choice',,
@@ -521,6 +521,24 @@ function invalidTerrainLayer(value: unknown): boolean {
   return (n.layer !== undefined && !isAcceptedTerrainLayer(n)) || Object.values(n).some(invalidTerrainLayer);
 }
 /** Load an object or JSON text. Unsupported mechanics are retained as report entries and disabled. */
+export const STRONGER_MATCHING_ATTACK_WIN_CONDITION = 'winner_faced_stronger_matching_attack';
+
+export function isPostScoringAttackComparisonPenalty(ability: AuthoringAbility | RuleNode): boolean {
+  const activation = node(ability.activation);
+  const conditions = nodes(ability.conditions);
+  const effects = nodes(ability.effects);
+  const effect = effects[0];
+  return ability.kind === 'forced_trigger' && activation.trigger === 'after_battle_ended' &&
+    activation.requiresSourceState === 'active' && Object.keys(activation).length === 2 &&
+    conditions.length === 1 && conditions[0]?.type === STRONGER_MATCHING_ATTACK_WIN_CONDITION &&
+    Object.keys(conditions[0]).length === 1 && effects.length === 1 && effect?.type === 'adjust_victory_points' &&
+    effect.amount === -3 && (effect.player === undefined || effect.player === 'controller') &&
+    Object.keys(effect).every(key => ['type', 'player', 'amount'].includes(key)) &&
+    !Object.keys(node(ability.limit)).length && !Object.keys(node(ability.lifecycle)).length && !node(ability.responseWindow).opens &&
+    (['targets', 'cost', 'creates', 'ruleModifiers'] as const).every(key => ability[key] === undefined ||
+      (Array.isArray(ability[key]) && (ability[key] as unknown[]).length === 0));
+}
+
 export function isBattleOpponentCountReward(ability: AuthoringAbility | RuleNode): boolean {
   const activation = node(ability.activation);
   const conditions = nodes(ability.conditions);
@@ -622,6 +640,11 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
       if (Array.isArray(value)) { value.forEach((v, i) => scan(v, `${path}[${i}]`, abilityId)); return; }
       if (!value || typeof value !== 'object') return;
       const n = node(value);
+      if (n.type === STRONGER_MATCHING_ATTACK_WIN_CONDITION &&
+          (path !== 'conditions[0]' || !nodes(raw.abilities).some(ability =>
+            ability.id === abilityId && isPostScoringAttackComparisonPenalty(ability)))) {
+        issue(path, 'Stronger matching attack comparison requires the exact post-scoring penalty', abilityId);
+      }
       if (n.type === 'player_flag_number_not_current_round') {
         if (!path.startsWith('conditions')) issue(path, n.key === 'combatWinRound'
           ? 'Current-round combat-win absence condition is supported only under ability conditions'

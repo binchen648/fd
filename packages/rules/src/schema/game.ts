@@ -149,6 +149,8 @@ export interface BattleResultState {
   eventVpPool?: number;
   competitionVpPool?: number;
   vpAdjustments?: VpAdjustment[];
+  /** Winners with a weaker individual attack sharing an effective attribute with an opponent attack. */
+  strongerMatchingAttackWinnerIds?: string[];
   participantBreakdowns: BattleParticipantBreakdown[];
 }
 

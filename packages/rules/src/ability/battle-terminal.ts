@@ -8,7 +8,7 @@ export interface BattleTerminalSeed {
   resultIds: string[];
   scoringReceiptIds: string[];
   battleParticipantIds: PlayerId[];
-  battleOutcomes: Array<{ battlefieldId: string; participantPlayerIds: PlayerId[]; winnerPlayerIds: PlayerId[] }>;
+  battleOutcomes: Array<{ battlefieldId: string; participantPlayerIds: PlayerId[]; winnerPlayerIds: PlayerId[]; strongerMatchingAttackWinnerIds?: PlayerId[] }>;
 }
 
 function stableUnique<T>(values: T[]): T[] {
@@ -28,6 +28,7 @@ export function buildBattleTerminalEvent(seed: BattleTerminalSeed): AbilityEvent
       battlefieldId: outcome.battlefieldId,
       participantPlayerIds: stableUnique(outcome.participantPlayerIds),
       winnerPlayerIds: stableUnique(outcome.winnerPlayerIds),
+      ...(outcome.strongerMatchingAttackWinnerIds ? { strongerMatchingAttackWinnerIds: [...outcome.strongerMatchingAttackWinnerIds] } : {}),
     })),
   };
 }

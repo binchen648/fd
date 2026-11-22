@@ -335,6 +335,7 @@ function queuePostScoringBattleResultEvents(
       battlefieldId: result.battlefieldId,
       participantPlayerIds: result.participantBreakdowns.map((participant) => participant.playerId),
       winnerPlayerIds: [...result.winnerPlayerIds],
+      ...(result.strongerMatchingAttackWinnerIds ? { strongerMatchingAttackWinnerIds: result.strongerMatchingAttackWinnerIds } : {}),
     })),
   });
   return state;
