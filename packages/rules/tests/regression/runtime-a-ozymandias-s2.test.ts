@@ -128,4 +128,34 @@ describe('Sphinx residual mana effects', () => {
     expect(restored.state.abilityRuntime!.events.filter(event => event.type === 'same_location_mana_granted_before_close')).toHaveLength(2);
   });
 
+
+  it('keeps a protected entrant and workshop occupants unchanged', () => {
+    const { state } = setup();
+    const runtime = state.abilityRuntime!;
+    const guard = state.cards.find(card => card.controllerPlayerId === 'p2' && card.zone === 'attack_area')!;
+    const definition = { id: 'fixture.entry-protection', rule: 'opponent_ability_effects', operation: 'ignore' };
+    runtime.ongoingEffects.push({
+      id: definition.id, sourceCardId: guard.instanceId, abilityId: definition.id, controllerId: 'p2',
+      starts: 'immediate', duration: 'this_round', startRound: state.round.roundNumber, cleanup: 'expire_after_duration', publicZones: [],
+      ruleModifiers: [{ sourceCardId: guard.instanceId, controllerId: 'p2', definition }],
+    });
+    const event = { type: 'after_controller_enters_location', id: 'protected-entry', playerId: 'p2',
+      locationId: 'shinto', locationChanged: true };
+    processAbilityEvent(state, event);
+    expect(state.players[1]!.mana).toBe(5);
+    state.abilityRuntime!.ongoingEffects = [];
+    state.players[0]!.locationId = 'magic_workshop';
+    state.players[1]!.locationId = 'magic_workshop';
+    processAbilityEvent(state, { ...event, id: 'workshop-entry', locationId: 'magic_workshop' });
+    expect(state.players[1]!.mana).toBe(5);
+  });
+
+  it.each(['winner', 'closed'] as const)('does not grant mana for a %s source', variant => {
+    const { session, state, sourceInstanceId } = setup();
+    if (variant === 'winner') state.abilityRuntime!.pack.cards[sourceId]!.cardFace.basePower = 10;
+    else state.abilityRuntime!.cardState[sourceInstanceId]!.active = false;
+    (session as unknown as { resolveBattlePhase(): void }).resolveBattlePhase();
+    expect(state.abilityRuntime!.events.some(event => event.abilityId === lossId)).toBe(false);
+  });
+
 });
