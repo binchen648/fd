@@ -6961,8 +6961,6 @@ function trustedBattleVictory(s: GameState, event: AbilityEvent | undefined, con
 function processEventWithinDispatch(s: GameState, event: AbilityEvent): void {
   const r = runtime(s); if (r.processedEvents.includes(event.id)) return;
   if (!event.id) reject('invalid_event', 'Events require stable ids');
-  if (event.type === 'after_controller_wins_battle' && event.resultId && event.playerId &&
-      event.id === `${event.resultId}:win:${event.playerId}` && !trustedBattleVictory(s, event, event.playerId)) return;
   r.processedEvents.push(event.id);
   settleReactionCounterEvent(s, event);
   if (event.type === 'after_battle_ended' && r.pendingBattleTerminalEvent?.id === event.id &&
@@ -7071,6 +7069,8 @@ function processEventWithinDispatch(s: GameState, event: AbilityEvent): void {
 }
 /** Trusted backend event hook. Events are not part of AbilityCommand. */
 export function processAbilityEvent(s: GameState, event: AbilityEvent): void {
+  if (event.type === 'after_controller_wins_battle' && event.resultId && event.playerId &&
+      event.id === `${event.resultId}:win:${event.playerId}` && !trustedBattleVictory(s, event, event.playerId)) return;
   if (runtime(s).processedEvents.includes(event.id)) return;
   const copy = structuredClone(s);
   copyBattlefieldAttackOfferServerAuthority(s, copy);

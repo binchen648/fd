@@ -112,7 +112,9 @@ describe('Scathach S2 Death Omen', () => {
     const loss = resultEvent('loss', ['p2']);
     processAbilityEvent(original.state, loss);
     const win = resultEvent('win', ['p1']);
+    const beforeRejectedWin = structuredClone(original.state);
     processAbilityEvent(original.state, { ...win, type: 'after_controller_wins_battle', id: 'win:win:p1', playerId: 'p1' });
+    expect(original.state).toEqual(beforeRejectedWin);
     expect(original.state.players[0]!.vp).toBe(baseVp);
     processAbilityEvent(original.state, win);
     expect(original.state.players[0]!.vp).toBe(baseVp + 2);
