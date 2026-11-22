@@ -78,7 +78,7 @@ import { boundCardInfo } from './binding-cards';
 import { cleanupStatuses, installStatus } from './status';
 import { movementLockAt } from './movement-locks';
 
-import { isMovedThisRoundChoiceOptionGate, declaredStoredCardValueIds, node, nodes, str, isAcceptedTerrainLayer, isAcceptedControllerSkillManaException, isAcceptedSourceBoundAggregate, isAcceptedSourceCardModifier, validManaCostAuraModifier } from './loader';
+import { isBattleOpponentCountReward, isMovedThisRoundChoiceOptionGate, declaredStoredCardValueIds, node, nodes, str, isAcceptedTerrainLayer, isAcceptedControllerSkillManaException, isAcceptedSourceBoundAggregate, isAcceptedSourceCardModifier, validManaCostAuraModifier } from './loader';
 import { hostOperations } from './types';
 import { isCardZoneCoreDirectActionRouteCandidate, isCardZoneCoreDirectActionSemantic } from './card-zone-result-binding';
 export { isCardZoneCoreDirectActionRouteCandidate, isCardZoneCoreDirectActionSemantic } from './card-zone-result-binding';
@@ -118,7 +118,7 @@ import {
   trustedCombatOpponentPowerRewardFacts,
 } from './combat-opponent-power-vp-reward';
 import {
-  isAcceptedOpponentCloseToOneAbility,
+  isAcceptedOpponentCloseToOneAbility, selectsAttackToClose,
   isOpponentCloseToOneCandidate,
 } from './opponent-close-to-one';
 import {
@@ -4166,7 +4166,7 @@ function exactPlayerArray(left: readonly string[], right: readonly string[]): bo
   return left.length === right.length && left.every((value, index) => value === right[index]);
 }
 function isExactFrozenCardIdList(value: unknown): value is string[] {
-  return Array.isArray(value) && value.length >= 2 &&
+  return Array.isArray(value) && value.length >= 1 &&
     value.every((id) => typeof id === 'string' && id.length > 0) && new Set(value).size === value.length;
 }
 function exactFrozenCardIdList(left: unknown, right: unknown): boolean {
@@ -4196,7 +4196,7 @@ function isExactOpponentCloseToOneTarget(value: unknown): value is RuleNode {
   const keys = Object.keys(value).sort();
   const countKeys = Object.keys(value.count).sort();
   return exactPlayerArray(keys, ['count', 'id', 'type']) && exactPlayerArray(countKeys, ['max', 'min']) &&
-    value.id === 'frozen_non_residual_attack_to_keep' && value.type === 'card_instance' &&
+    ['frozen_non_residual_attack_to_keep', 'frozen_non_residual_attack_to_close'].includes(str(value.id)) && value.type === 'card_instance' &&
     value.count.min === 1 && value.count.max === 1;
 }
 function exactPlayerPowerMap(left: Record<string, number>, right: Record<string, number>, ids: readonly string[]): boolean {
@@ -4278,9 +4278,14 @@ function isExactOpponentCloseToOneQueue(s: GameState, value: unknown): value is 
         entry.abilityId !== first.abilityId || entry.battlefieldId !== first.battlefieldId ||
         decisionPlayerIds.has(entry.decisionPlayerId)) return false;
     const decisionPlayer = s.players.find((candidate) => candidate.id === entry.decisionPlayerId);
+    const closeOne = selectsAttackToClose(definition(s, entry.sourceCardId)?.abilities.find(ability => ability.id === entry.abilityId));
+    if ((!closeOne && entry.qualifyingCardIds.length < 2) ||
+        (closeOne && (value.length !== 1 || isProtectedFromOpponentEffects(s, entry.decisionPlayerId, entry.initiatingControllerId) ||
+          s.players.filter(candidate => candidate.status === 'active' && candidate.locationId === entry.battlefieldId &&
+            candidate.id !== entry.initiatingControllerId).length !== 1))) return false;
     if (!decisionPlayer || decisionPlayer.status !== 'active' || decisionPlayer.locationId !== entry.battlefieldId ||
         decisionPlayer.seat <= priorSeat ||
-        !exactFrozenCardIdList(qualifyingOpponentCloseToOneCardIds(s, entry.decisionPlayerId), entry.qualifyingCardIds) ||
+        !exactFrozenCardIdList(qualifyingOpponentCloseToOneCardIds(s, entry.decisionPlayerId, closeOne), entry.qualifyingCardIds) ||
         !livePlayerOwnersMatchFrozen(s, entry.qualifyingCardOwners, entry.qualifyingCardIds)) return false;
     priorSeat = decisionPlayer.seat;
     decisionPlayerIds.add(entry.decisionPlayerId);
@@ -4331,7 +4336,7 @@ function isResidualAttackCardDefinition(cardDefinition: AuthoringCard | undefine
   return !!cardDefinition && cardDefinition.abilities.some((ability) =>
     ability.kind === 'residual' && !['discard_at_round_end', 'close_at_round_end'].includes(str(ability.lifecycle?.cleanup)));
 }
-function qualifyingOpponentCloseToOneCardIds(s: GameState, decisionPlayerId: string): string[] {
+function qualifyingOpponentCloseToOneCardIds(s: GameState, decisionPlayerId: string, closeOne = false): string[] {
   const r = runtime(s);
   return s.cards.filter((candidate) => {
     if (candidate.controllerPlayerId !== decisionPlayerId || candidate.zone !== 'attack_area') return false;
@@ -4341,7 +4346,7 @@ function qualifyingOpponentCloseToOneCardIds(s: GameState, decisionPlayerId: str
     if (!isValidOpponentCloseToOneSourceCardState(state)) {
       reject('resolution_failed', 'Malformed opponent close-to-one qualifying card runtime state');
     }
-    return state.active === true && state.faceDown === false;
+    return state.active === true && state.faceDown === false && (!closeOne || !isCardCloseForbidden(s, candidate.instanceId));
   }).map((candidate) => candidate.instanceId);
 }
 function stageNextOpponentCloseToOneDecision(s: GameState): void {
@@ -4357,7 +4362,9 @@ function stageNextOpponentCloseToOneDecision(s: GameState): void {
   }
   const pending = queue[0]!;
   const id = nextId(s, 'opponent-close-to-one');
-  const target: RuleNode = { id: 'frozen_non_residual_attack_to_keep', type: 'card_instance', count: { min: 1, max: 1 } };
+  const closeOne = selectsAttackToClose(abilityDefinition(s, pending.sourceCardId, pending.abilityId));
+  const target: RuleNode = { id: closeOne ? 'frozen_non_residual_attack_to_close' : 'frozen_non_residual_attack_to_keep',
+    type: 'card_instance', count: { min: 1, max: 1 } };
   r.pendingDecision = {
     id, controllerId: pending.decisionPlayerId, target, candidates: [...pending.qualifyingCardIds], min: 1, max: 1,
     context: { controllerId: pending.initiatingControllerId, sourceCardId: pending.sourceCardId, abilityId: pending.abilityId, variables: {}, selections: {} },
@@ -4391,10 +4398,13 @@ function stageOpponentCloseToOne(s: GameState, ctx: EffectContext, a: AuthoringA
   if (queue.length) reject('pending_resolution', 'Opponent close-to-one queue is already active');
   const opponents = s.players.filter((candidate) => candidate.id !== controller.id && candidate.status === 'active' &&
     candidate.locationId === battlefieldId).sort((left, right) => left.seat - right.seat);
+  const closeOne = selectsAttackToClose(a);
+  if (closeOne && (opponents.length !== 1 || sourceState.active !== true)) return;
   const frozenEntries: Array<Omit<PendingOpponentCloseToOne, 'remainingDecisionPlayerIds'>> = [];
   for (const opponent of opponents) {
-    const qualifyingCardIds = qualifyingOpponentCloseToOneCardIds(s, opponent.id);
-    if (qualifyingCardIds.length < 2) continue;
+    if (closeOne && isProtectedFromOpponentEffects(s, opponent.id, ctx.controllerId)) continue;
+    const qualifyingCardIds = qualifyingOpponentCloseToOneCardIds(s, opponent.id, closeOne);
+    if (qualifyingCardIds.length < (closeOne ? 1 : 2)) continue;
     const qualifyingCardOwners = Object.fromEntries(qualifyingCardIds.map((instanceId) =>
       [instanceId, card(s, instanceId).ownerPlayerId]));
     frozenEntries.push({ initiatingControllerId: controller.id, decisionPlayerId: opponent.id, sourceCardId: ctx.sourceCardId,
@@ -6358,6 +6368,18 @@ function executeEffects(s: GameState, ctx: EffectContext, effects: RuleNode[]): 
     cleanupOngoing(s);
     return;
   }
+  if (isBattleOpponentCountReward(a)) {
+    const event = ctx.event;
+    const result = event?.resultId === undefined ? undefined : runtime(s).trustedBattleResultSnapshots?.[event.resultId];
+    if (!result || event?.type !== 'after_controller_wins_battle' || event.playerId !== ctx.controllerId ||
+      event.id !== `${result.resultId}:win:${ctx.controllerId}` || event.battleId !== result.battleId ||
+      event.battlePhaseResolutionId !== result.battlePhaseResolutionId || event.battlefieldId !== result.battlefieldId ||
+      !result.winners.includes(ctx.controllerId) || !result.battleParticipantIds.includes(ctx.controllerId)) return;
+    const opponents = new Set(result.battleParticipantIds);
+    opponents.delete(ctx.controllerId);
+    if (opponents.size > 0) executeResolutionEffects(s, ctx, [{ ...effects[0], amount: opponents.size }]);
+    return;
+  }
   if ((a.kind === 'optional_trigger' && a.activation.trigger === 'after_controller_wins_battle' && a.effects.length === 1 && isFixedControllerManaSetComponent(a.effects[0]!) && !a.targets.length && !a.cost.length && !a.creates.length && !a.ruleModifiers.length) || isResourceNumericDirectActionSemantic(a) || isResourceNumericTriggerSemantic(a) || isGameStartFixedControllerManaSetSemantic(a) || isDeploymentResourceRewardSemantic(a) || isBattleLossResourceTriggerSemantic(a) || isBattleLossServantRevealSemantic(a) || isSharedVictoryVpTriggerSemantic(a) || isOptionalBattleResultVpTriggerSemantic(a) || isOptionalBattleResultExtraVpTriggerSemantic(a) || isBattleEndSourceReturnSemantic(a) || isSourcePlayBasicAttackDrawTriggerSemantic(a)) {
     executeResolutionEffects(s, ctx, effects);
     installOngoing(s, ctx, a);
@@ -7599,7 +7621,9 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
           const sourceState: unknown = source ? r.cardState[source.instanceId] : undefined;
           const initiatingController = s.players.find((candidate) => candidate.id === meta.initiatingControllerId);
           const decisionPlayer = s.players.find((candidate) => candidate.id === meta.decisionPlayerId);
-          const exactSyntheticTarget = true;
+          const closeOne = selectsAttackToClose(a);
+          const exactSyntheticTarget = decisionTarget.id ===
+            (closeOne ? 'frozen_non_residual_attack_to_close' : 'frozen_non_residual_attack_to_keep');
           const pendingQualifyingCardIds: unknown = pending?.qualifyingCardIds;
           const metaQualifyingCardIds: unknown = meta.qualifyingCardIds;
           const metaConstraints: unknown = meta.constraints;
@@ -7610,7 +7634,7 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
               initiatingController.locationId !== meta.battlefieldId || decisionPlayer.locationId !== meta.battlefieldId ||
               !isBattlefield(s, meta.battlefieldId) || source.ownerPlayerId !== meta.initiatingControllerId ||
               source.controllerPlayerId !== meta.initiatingControllerId || !isValidOpponentCloseToOneSourceCardState(sourceState) || sourceState.faceDown ||
-              d.controllerId !== meta.decisionPlayerId || decisionContext.controllerId !== meta.initiatingControllerId ||
+              (closeOne && sourceState.active !== true) || d.controllerId !== meta.decisionPlayerId || decisionContext.controllerId !== meta.initiatingControllerId ||
               pending.initiatingControllerId !== meta.initiatingControllerId || pending.decisionPlayerId !== meta.decisionPlayerId ||
               pending.sourceCardId !== meta.sourceCardInstanceId || pending.abilityId !== meta.abilityId ||
               pending.battlefieldId !== meta.battlefieldId || !exactFrozenCardIdList(pendingQualifyingCardIds, metaQualifyingCardIds) ||
@@ -7624,12 +7648,12 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
               !isExactOpponentCloseToOneConstraints(metaConstraints) || !exactSyntheticTarget || !Array.isArray(d.remainingEffects) || d.remainingEffects.length !== 0 ||
               d.min !== 1 || d.max !== 1 || !exactFrozenCardIdList(decisionCandidates, metaQualifyingCardIds) ||
               !Array.isArray(selected) || selected.length !== 1 || !d.candidates.includes(selected[0]!) ||
-              !exactFrozenCardIdList(qualifyingOpponentCloseToOneCardIds(s, meta.decisionPlayerId), metaQualifyingCardIds) ||
+              !exactFrozenCardIdList(qualifyingOpponentCloseToOneCardIds(s, meta.decisionPlayerId, closeOne), metaQualifyingCardIds) ||
               !livePlayerOwnersMatchFrozen(s, meta.qualifyingCardOwners, metaQualifyingCardIds)) {
             reject('resolution_failed', 'Corrupt or stale opponent close-to-one interaction state');
           }
           const selectedCardId = selected[0]!;
-          const closeIds = meta.qualifyingCardIds.filter((instanceId) => instanceId !== selectedCardId);
+          const closeIds = closeOne ? [selectedCardId] : meta.qualifyingCardIds.filter((instanceId) => instanceId !== selectedCardId);
           if (closeIds.some((instanceId) => isCardCloseForbidden(s, instanceId))) {
             reject('resolution_failed', 'Opponent close-to-one contains a card protected from closing');
           }
@@ -7640,7 +7664,7 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
           if (pendingQueue.length === 0) clearOpponentCloseToOneServerAuthority(s);
           for (const instanceId of closeIds) {
             const closed = card(s, instanceId);
-            r.events.push({ type: 'opponent_card_closed_to_one', playerId: meta.decisionPlayerId, controllerId: meta.initiatingControllerId,
+            r.events.push({ type: closeOne ? 'opponent_card_closed' : 'opponent_card_closed_to_one', playerId: meta.decisionPlayerId, controllerId: meta.initiatingControllerId,
               sourceCardId: meta.sourceCardInstanceId, abilityId: meta.abilityId, cardInstanceId: instanceId, toZone: closed.zone });
           }
           stageNextOpponentCloseToOneDecision(s);

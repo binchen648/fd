@@ -56,7 +56,7 @@ import {
   isCombatOpponentPowerVpRewardCandidate,
 } from './combat-opponent-power-vp-reward';
 import {
-  OPPONENT_CLOSE_NON_RESIDUAL_TO_ONE_EFFECT,
+  OPPONENT_CLOSE_NON_RESIDUAL_TO_ONE_EFFECT, OPPONENT_CLOSE_ONE_NON_RESIDUAL_EFFECT, selectsAttackToClose,
   isAcceptedOpponentCloseToOneAbility,
   isOpponentCloseToOneCandidate,
 } from './opponent-close-to-one';
@@ -372,7 +372,7 @@ const supportedTypes = new Set([
   // FB2-45 exact action-phase pre-battle defeat selector/effect tokens; gated by whole-ability classifier below.
   'defeat_player', 'no_attack_played_this_round_with_attribute',
   // FB2-46 exact battle-loss VP -> same-result winners transaction; gated by whole-ability classifier below.
-  BATTLE_LOSS_VP_WINNER_REWARD_EFFECT, COMBAT_OPPONENT_POWER_VP_REWARD_EFFECT, OPPONENT_CLOSE_NON_RESIDUAL_TO_ONE_EFFECT,
+  BATTLE_LOSS_VP_WINNER_REWARD_EFFECT, COMBAT_OPPONENT_POWER_VP_REWARD_EFFECT, OPPONENT_CLOSE_NON_RESIDUAL_TO_ONE_EFFECT, OPPONENT_CLOSE_ONE_NON_RESIDUAL_EFFECT,
   // FB2-29 source-owner relational power/return primitives
   'adjust_round_total_power', 'schedule_source_card_return',
   // FB2-39 exact game-start player-status assignment
@@ -521,6 +521,22 @@ function invalidTerrainLayer(value: unknown): boolean {
   return (n.layer !== undefined && !isAcceptedTerrainLayer(n)) || Object.values(n).some(invalidTerrainLayer);
 }
 /** Load an object or JSON text. Unsupported mechanics are retained as report entries and disabled. */
+export function isBattleOpponentCountReward(ability: RuleNode): boolean {
+  const activation = node(ability.activation);
+  const conditions = nodes(ability.conditions);
+  const effects = nodes(ability.effects);
+  const effect = effects[0];
+  const amount = node(effect?.amount);
+  return ability.kind === 'forced_trigger' && activation.trigger === 'after_controller_wins_battle' &&
+    activation.requiresSourceState === 'active' &&
+    conditions.length === 1 && conditions[0]?.type === 'controller_won_battle' &&
+    effects.length === 1 && effect?.type === 'adjust_victory_points' &&
+    (effect.player === undefined || effect.player === 'controller') &&
+    amount.op === 'var' && amount.var === 'battle_opponent_count' && Object.keys(amount).length === 2 &&
+    ['targets', 'cost', 'creates', 'ruleModifiers'].every(key => ability[key] === undefined ||
+      (Array.isArray(ability[key]) && (ability[key] as unknown[]).length === 0));
+}
+
 export function loadAuthoringJson(input: unknown): AuthoringPack {
   const root = node(typeof input === 'string' ? JSON.parse(input) : structuredClone(input));
   if (root.schemaVersion !== 'fd-card-authoring-v1' || !Array.isArray(root.cards) || !str(root.id)) throw new Error('Invalid authoring archive');
@@ -648,7 +664,9 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
       const serverMetric = (['controller.availableMana', 'controller.deployment_bonus', 'source_card_active_round_count', 'game.round_number', 'consecutive_play_rounds',
         'controller.movement_distance_this_round',
         'round.number', 'controller.players_moved_in_this_round', 'controller.mana_spent_this_round',
-        'controller.battlefields_passed_or_stayed_this_round'] as string[]).includes(rawVarName) || resultRefOk;
+        'controller.battlefields_passed_or_stayed_this_round'] as string[]).includes(rawVarName) || resultRefOk ||
+        (rawVarName === 'battle_opponent_count' && path === 'effects[0].amount' &&
+          nodes(raw.abilities).some(ability => ability.id === abilityId && isBattleOpponentCountReward(ability)));
 
       if ((n.var !== undefined || n.op === 'var') && !serverMetric &&
         !(abilityId && boundVariables.get(abilityId)?.includes(str(n.var ?? n.name)))) {
@@ -824,6 +842,9 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
     const seen = new Set<string>();
     const abilities = nodes(raw.abilities).map((a): AuthoringAbility => {
       const id = str(a.id); if (!id || seen.has(id)) throw new Error('Invalid or duplicate ability id'); seen.add(id);
+      if (selectsAttackToClose(a) && isAcceptedOpponentCloseToOneAbility(a, 'authoring')) {
+        a = { ...a, conditions: [{ type: 'controller_at_battlefield_with_exactly_one_opponent' }] };
+      }
       const activation = node(a.activation); const lifecycle = node(a.lifecycle);
       const soloPlay = soloPlayDefinition(a) === cardId;
       const defeatIgnore = isActiveDefeatIgnoreAbility(a);
