@@ -16,6 +16,7 @@ import { isCloseActiveControlledCardRequirement, isRoundPlayBonusEffect, optiona
 import { hasEffectDefeat, immuneToEffectDefeat } from './effect-defeat';
 import {
   concealServantForRound, expireTemporaryServantConcealment, hasTemporaryServantConcealment,
+  REVEAL_SELECTED_HAND_FOR_PRINTED_POWER, isAcceptedSelectedHandPowerAbility,
   isAcceptedRevealHandRoundPowerAbility, isRevealHandRoundPowerEffect, isSameLocationAbilityImmunity,
   isSourcePlayVpLossAbility, isTemporaryConcealmentAbility, REVEAL_HAND_ROUND_POWER_EFFECT, SOURCE_PLAY_VP_LOSS,
   TEMPORARY_SERVANT_CONCEALMENT,
@@ -2947,6 +2948,34 @@ export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode
       concealServantForRound(s, p.id);
       r.events.push({ type: 'servant_true_name_temporarily_hidden', playerId: p.id, sourceCardId: ctx.sourceCardId, abilityId: a.id });
       break;
+    case REVEAL_SELECTED_HAND_FOR_PRINTED_POWER: {
+      if (!isAcceptedSelectedHandPowerAbility(a) || !active(s, ctx.sourceCardId)) {
+        reject('unsupported', 'Unsupported selected hand reveal and printed power ability');
+      }
+      const selectedIds = ctx.selections[str(effect.targetRef)];
+      if (!selectedIds || selectedIds.length > 3 || new Set(selectedIds).size !== selectedIds.length) {
+        reject('invalid_target', 'Invalid selected hand cards');
+      }
+      const selected = selectedIds.map(id => card(s, id));
+      if (selected.some(entry => entry.zone !== 'hand' || entry.ownerPlayerId !== p.id || entry.controllerPlayerId !== p.id)) {
+        reject('invalid_target', 'Selected card is no longer in the controller hand');
+      }
+      const powers = selected.map(entry => printedCardPower(s, entry.instanceId).value);
+      if (selected.length === 0) break;
+      const amount = powers.length === 3 && powers.every(power => power === 3)
+        ? 15 : powers.reduce((sum, power) => sum + power, 0);
+      installCreatedPowerModifier(s, ctx, {
+        modifier: { type: 'power_bonus', operation: 'add', scope: { subject: 'source_card' }, duration: 'this_round', amount },
+      });
+      r.events.push({
+        type: 'hands_revealed', playerId: p.id, sourceCardId: ctx.sourceCardId, abilityId: ctx.abilityId,
+        details: { round: String(s.round.roundNumber), cards: JSON.stringify(selected.map(entry => ({
+          cardId: entry.instanceId, definitionId: entry.definitionId, controllerPlayerId: entry.controllerPlayerId,
+          ownerPlayerId: entry.ownerPlayerId, name: definition(s, entry.instanceId)?.name ?? entry.definitionId,
+        }))) },
+      });
+      break;
+    }
     case REVEAL_HAND_ROUND_POWER_EFFECT: {
       if (!isAcceptedRevealHandRoundPowerAbility(a) || !isRevealHandRoundPowerEffect(effect) || !active(s, ctx.sourceCardId)) {
         reject('unsupported', 'Unsupported hand reveal and printed power ability');
@@ -6466,7 +6495,7 @@ function executeEffects(s: GameState, ctx: EffectContext, effects: RuleNode[]): 
     runtime(s).pendingDecision = createSameBattlefieldPrivateHandReturnInteraction(s, ctx, a);
     return;
   }
-  if (isPrivateOptionalHandPlayInteractionCandidate(a)) {
+  if (isPrivateOptionalHandPlayInteractionCandidate(a) && !isAcceptedSelectedHandPowerAbility(a)) {
     if (!isPrivateOptionalHandPlayInteractionSemantic(a)) reject('resolution_failed', 'Unsupported private optional hand-play interaction semantic shape');
     const interactionTargetId = str(a.targets[0]?.id);
     if (!Object.prototype.hasOwnProperty.call(ctx.selections, interactionTargetId)) {

@@ -96,3 +96,22 @@ export function containsOwnerSelfNode(value: unknown): boolean {
   return [SOURCE_PLAY_VP_LOSS, TEMPORARY_SERVANT_CONCEALMENT].includes(String(node.type)) ||
     node.rule === SAME_LOCATION_ABILITY_IMMUNITY || Object.values(node).some(containsOwnerSelfNode);
 }
+
+export const REVEAL_SELECTED_HAND_FOR_PRINTED_POWER = 'reveal_selected_hand_for_printed_power';
+
+export function isAcceptedSelectedHandPowerAbility(ability: AuthoringAbility): boolean {
+  const target = ability.targets[0];
+  const effect = ability.effects[0];
+  const scope = target?.scope as RuleNode | undefined;
+  const count = target?.count as RuleNode | undefined;
+  return ability.kind === 'phase_action' && ability.activation.phase === 'action' &&
+    ability.activation.opens === 'controller_action_window' && ability.activation.requiresSourceState === 'active' &&
+    Object.keys(ability.activation).length === 3 &&
+    ability.targets.length === 1 && target?.type === 'card_instance' && typeof target.id === 'string' && target.id.length > 0 &&
+    Object.keys(target).length === 4 && scope?.zone === 'hand' && scope.owner === 'controller' && Object.keys(scope).length === 2 &&
+    count?.min === 0 && count.max === 3 && Object.keys(count).length === 2 &&
+    ability.effects.length === 1 && effect?.type === REVEAL_SELECTED_HAND_FOR_PRINTED_POWER &&
+    effect.targetRef === target.id && Object.keys(effect).length === 2 && ability.conditions.length === 0 &&
+    ability.creates.length === 0 && ability.cost.length === 0 && ability.ruleModifiers.length === 0 &&
+    Object.keys(ability.limit).length === 0 && Object.keys(ability.lifecycle).length === 0 && !ability.responseWindow.opens;
+}

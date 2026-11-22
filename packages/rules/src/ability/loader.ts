@@ -293,6 +293,7 @@ export function declaredStoredCardValueIds(card: RuleNode): Set<string> {
 }
 
 import {
+  REVEAL_SELECTED_HAND_FOR_PRINTED_POWER, isAcceptedSelectedHandPowerAbility,
   containsOwnerSelfNode, containsRevealHandRoundPowerEffect, isAcceptedRevealHandRoundPowerAbility, isRevealHandRoundPowerEffect,
   isSameLocationAbilityImmunity, isSourcePlayVpLossAbility, isTemporaryConcealmentAbility, REVEAL_HAND_ROUND_POWER_EFFECT,
   SOURCE_PLAY_VP_LOSS, TEMPORARY_SERVANT_CONCEALMENT,
@@ -300,7 +301,7 @@ import {
 
 const supportedTypes = new Set([
   BATTLE_LUCK_CLOSE_DRAW_PLAY_EFFECT,
-  REVEAL_HAND_ROUND_POWER_EFFECT, SOURCE_PLAY_VP_LOSS, TEMPORARY_SERVANT_CONCEALMENT,
+  REVEAL_HAND_ROUND_POWER_EFFECT, REVEAL_SELECTED_HAND_FOR_PRINTED_POWER, SOURCE_PLAY_VP_LOSS, TEMPORARY_SERVANT_CONCEALMENT,
   RELOCATE_DEFINITION_SET_WITHOUT_PLAY_EFFECT, RECALL_ACTIVE_DEFINITION_AND_JOIN_SOURCE_EFFECT,
   RETRIGGER_ACTIVE_DEFINITION_SET_PLAY_EFFECTS, 'card_count_at_least',
   CARD_PLAY_COMMAND_SEAL_COST_EFFECT, DEFEAT_ALL_ENGAGED_OPPONENTS_EFFECT, JOINT_OTHER_ATTACK_MODIFIER_EFFECT,
@@ -640,6 +641,9 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
       if (Array.isArray(value)) { value.forEach((v, i) => scan(v, `${path}[${i}]`, abilityId)); return; }
       if (!value || typeof value !== 'object') return;
       const n = node(value);
+      if (n.type === REVEAL_SELECTED_HAND_FOR_PRINTED_POWER && path !== 'effects[0]') {
+        issue(path, 'Selected hand reveal requires its direct action effect', abilityId);
+      }
       if (n.type === STRONGER_MATCHING_ATTACK_WIN_CONDITION &&
           (path !== 'conditions[0]' || !nodes(raw.abilities).some(ability =>
             ability.id === abilityId && isPostScoringAttackComparisonPenalty(ability)))) {
@@ -1183,7 +1187,8 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
       }
       if (isControllerSkillManaExceptionCandidate(candidateAbility) && !isAcceptedControllerSkillManaException(candidateAbility)) issue('ruleModifiers', 'Unsupported controller skill mana exception shape', id);
       if (isActualLossPowerCandidate(candidateAbility) && !lowerActualLossPower(candidateAbility)) issue('effects', 'Unsupported actual-loss power sequence', id);
-      if (isPrivateOptionalHandPlayInteractionCandidate(candidateAbility) && !isPrivateOptionalHandPlayInteractionSemantic(candidateAbility)) {
+      if (isPrivateOptionalHandPlayInteractionCandidate(candidateAbility) && !isPrivateOptionalHandPlayInteractionSemantic(candidateAbility) &&
+          !isAcceptedSelectedHandPowerAbility(candidateAbility)) {
         issue('interaction.gateway', 'Unsupported private optional hand-play interaction semantic shape', id);
       }
       if (isSameBattlefieldPrivateHandReturnInteractionCandidate(candidateAbility) && !isSameBattlefieldPrivateHandReturnInteractionSemantic(candidateAbility)) {
@@ -1221,6 +1226,10 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
       }
       if (containsCommanderLifecyclePrivilegedNode(candidateAbility) && !isAcceptedCommanderLifecyclePrivilegedAbility(candidateAbility)) {
         issue('commanderLifecycle.gateway', 'Unsupported definition-set relocation/recall/retrigger semantic shape', id);
+      }
+      if (candidateAbility.effects[0]?.type === REVEAL_SELECTED_HAND_FOR_PRINTED_POWER &&
+          !isAcceptedSelectedHandPowerAbility(candidateAbility)) {
+        issue('effects[0]', 'Unsupported selected hand reveal and printed power envelope', id);
       }
       if (containsRevealHandRoundPowerEffect(candidateAbility) && !isAcceptedRevealHandRoundPowerAbility(candidateAbility)) {
         issue('handPowerReveal.gateway', 'Unsupported hand reveal and printed power ability', id);
