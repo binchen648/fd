@@ -1,11 +1,13 @@
 import { expect, it } from 'vitest';
 import { advanceAbilityPhase, initializeActionTurns, resolveTargetCandidates } from '../../src/ability/interpreter';
+import { deriveBattleParticipantsFromState, getTotalPowerBreakdowns } from '../../src/core/combat-resolver';
+import { loadAuthoringJson } from '../../src/ability/loader';
 import { createMatchSession, restoreMatchSession } from '../../src/match-session';
 
 const selector = { type: 'player', selector: 'opponents_encountered_on_battlefield_this_round' };
 const restorePackKind = 'trusted_authoring_fixture' as const;
 
-it('selects actual same-round battlefield encounters after separation and restore', () => {
+it.each([false, true])('selects actual encounters and optionally resolves the typed effect (%s)', (settle) => {
   let session = createMatchSession({ seed: 751, humanPlayerIds: ['p1', 'p2', 'p3'] });
   const state = session.state;
   state.round.activePhase = 'action';
@@ -38,8 +40,77 @@ it('selects actual same-round battlefield encounters after separation and restor
   const before = session.getState();
   expect(resolveTargetCandidates(session.state, 'p1', '', selector)).toEqual(['p2']);
   expect(session.getState()).toEqual(before);
+  if (settle) {
+    const sourceId = 'servant.ibaraki.skill.sc-ibaraki-3';
+    const abilityId = 'sc-ibaraki-3.rashomon';
+    const pack = loadAuthoringJson({
+      schemaVersion: 'fd-card-authoring-v1', id: 'servant.ibaraki', name: '茨木童子', class: 'Berserker',
+      cards: [{
+        id: sourceId, name: '罗生门大怨起', cardType: 'servant_skill', owner: { type: 'servant', id: 'servant.ibaraki' },
+        cardFace: { typeLabel: '力量/宝具', attributes: ['力量', '宝具'], cost: 5, basePower: 9 },
+        playTiming: { phase: 'action', window: 'controller_play_card_window' }, playRequirements: [],
+        abilities: [{
+          id: abilityId, kind: 'phase_action', printedClause: '将曾同场对手移至本人所在战场，随机弃一张后降低同场对手威力。',
+          activation: { phase: 'combat', opens: 'controller_combat_action_window', requiresSourceState: 'active' },
+          targets: [{ ...selector, id: 'opponent', count: { min: 1, max: 1 } }],
+          conditions: [{ type: 'exists_target', targetRef: 'opponent' }],
+          effects: [{ type: 'move_encountered_opponent_and_reduce_power_by_discard', targetRef: 'opponent' }],
+          execution: { mode: 'automatic', allowedOperations: [] },
+        }],
+      }],
+    });
+    expect(pack.report).toEqual([]);
+    const board = session.state;
+    const runtime = board.abilityRuntime!;
+    runtime.pack.cards[sourceId] = pack.cards[sourceId]!;
+    const alternate = runtime.pack.cards['basic.strength.5']!;
+    const basic = { ...alternate, id: 'fixture.discard-power-nine', cardFace: { ...alternate.cardFace, basePower: 9 } };
+    runtime.pack.cards[basic.id] = basic;
+    board.cards.push({ instanceId: 'rashomon', definitionId: sourceId, ownerPlayerId: 'p1', controllerPlayerId: 'p1', zone: 'field', visibility: { scope: 'public' } });
+    runtime.cardState.rashomon = { active: true, faceDown: false, playedRound: board.round.roundNumber };
+    board.cards = board.cards.filter(card => !(card.ownerPlayerId === 'p2' && card.zone === 'hand'));
+    for (const [id, owner, visible] of [['discard-1', 'p2', false], ['discard-2', 'p2', true], ['other-hand', 'p4', false]] as const) {
+      board.cards.push({ instanceId: id, definitionId: id === 'discard-2' ? alternate.id : basic.id, ownerPlayerId: owner, controllerPlayerId: owner,
+        zone: 'hand', visibility: visible ? { scope: 'public' } : { scope: 'owner_only', ownerPlayerId: owner } });
+    }
+    board.players[3]!.locationId = 'shinto';
+    advanceAbilityPhase(board, 'battle');
+    board.round.prioritySeat = 1;
+    const action = { type: 'activate_ability', cardInstanceId: 'rashomon', abilityId } as const;
+    expect(session.dispatchPlayerAction('p1', action).rejection).toBeUndefined();
+    const pending = session.getPlayerView('p1').pendingDecision!;
+    expect(pending.candidates).toEqual(['p2']);
+    session = restoreMatchSession(session.serializeSession(), { restorePackKind });
+    const command = { type: 'choose_target', decisionId: pending.id, selectedIds: ['p2'] } as const;
+    const blocked = restoreMatchSession(session.serializeSession(), { restorePackKind });
+    blocked.state.eventPlacements.push({ locationId: 'shinto', eventCardId: 'event.waxing_moon_ritual.vengeful_spirit_barrier',
+      visibility: { scope: 'public' }, battleModifiers: [] });
+    const beforeBlocked = blocked.getState();
+    expect(blocked.dispatchPlayerAction('p1', { ...command, selectedIds: ['p2'] }).ok).toBe(false);
+    expect(blocked.getState()).toEqual(beforeBlocked);
+    const beforeInvalid = session.getState();
+    expect(session.dispatchPlayerAction('p1', { ...command, selectedIds: ['p3'] }).ok).toBe(false);
+    expect(session.getState()).toEqual(beforeInvalid);
+    expect(session.dispatchPlayerAction('p1', { ...command, selectedIds: ['p2'] }).rejection).toBeUndefined();
+    expect(session.state.players[1]?.locationId).toBe('shinto');
+    const discarded = session.state.cards.filter(card => card.instanceId.startsWith('discard-') && card.zone === 'discard');
+    expect(discarded).toHaveLength(1);
+    const actualPower = discarded[0]!.definitionId === basic.id ? 9 : 5;
+    expect(session.state.cards.find(card => card.instanceId === 'other-hand')?.zone).toBe('hand');
+    const total = session.state.abilityRuntime!.ongoingEffects.flatMap(effect => effect.ruleModifiers.map(modifier => modifier.definition))
+      .find(modifier => modifier.rule === 'battle.totalPower' && (modifier.scope as { playerIds?: string[] })?.playerIds?.includes('p2'));
+    expect(total).toMatchObject({ value: -actualPower, scope: { playerIds: ['p2', 'p4'] } });
+    const participants = deriveBattleParticipantsFromState(session.state, 'shinto');
+    for (const participant of participants) {
+      const applied = getTotalPowerBreakdowns(session.state, participant).filter(modifier => modifier.value === -actualPower);
+      expect(applied.map(modifier => modifier.value)).toEqual(participant.playerId === 'p1' ? [] : [-actualPower]);
+    }
+    const settled = session.getState();
+    expect(session.dispatchPlayerAction('p1', { ...command, selectedIds: ['p2'] }).ok).toBe(false);
+    expect(session.getState()).toEqual(settled);
+  }
   advanceAbilityPhase(session.state, 'battle', state.round.roundNumber + 1);
-  expect(resolveTargetCandidates(session.state, 'p1', '', selector)).toEqual([]);
+  expect(resolveTargetCandidates(session.state, 'p1', '', selector)).toEqual(settle ? ['p2', 'p4'] : []);
 });
 
 it('records an actual deployment encounter before either player moves away', () => {

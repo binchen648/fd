@@ -90,6 +90,32 @@ export function isMovedThisRoundChoiceOptionGate(value: unknown): value is RuleN
     Object.keys(left).length === 1 && left.var === 'controller.movement_distance_this_round';
 }
 
+export const ENCOUNTER_DISCARD_POWER_EFFECT = 'move_encountered_opponent_and_reduce_power_by_discard';
+export const ENCOUNTERED_OPPONENT_SELECTOR = 'opponents_encountered_on_battlefield_this_round';
+
+function containsEncounterDiscardPower(value: unknown): boolean {
+  if (Array.isArray(value)) return value.some(containsEncounterDiscardPower);
+  if (!value || typeof value !== 'object') return false;
+  const entry = node(value);
+  return entry.type === ENCOUNTER_DISCARD_POWER_EFFECT || Object.values(entry).some(containsEncounterDiscardPower);
+}
+
+export function isAcceptedEncounterDiscardPowerAbility(ability: AuthoringAbility): boolean {
+  const target = ability.targets[0];
+  const effect = ability.effects[0];
+  const gate = ability.conditions[0];
+  const count = node(target?.count);
+  return ability.kind === 'phase_action' && ability.activation.phase === 'combat' &&
+    ability.activation.opens === 'controller_combat_action_window' && ability.activation.requiresSourceState === 'active' &&
+    ability.execution.mode === 'automatic' && ability.effects.length === 1 &&
+    effect?.type === ENCOUNTER_DISCARD_POWER_EFFECT && Object.keys(effect).length === 2 && typeof effect.targetRef === 'string' &&
+    ability.targets.length === 1 && target?.type === 'player' && target.selector === ENCOUNTERED_OPPONENT_SELECTOR &&
+    target.id === effect.targetRef && Object.keys(target).length === 4 &&
+    count.min === 1 && count.max === 1 && Object.keys(count).length === 2 &&
+    ability.conditions.length === 1 && gate?.type === 'exists_target' && gate.targetRef === target.id &&
+    Object.keys(gate).length === 2 && ability.creates.length === 0 && ability.ruleModifiers.length === 0;
+}
+
 export function str(value: unknown): string { return typeof value === 'string' ? value : ''; }
 
 /** Only the signed printed turn-cost arithmetic is admitted at this boundary. */
@@ -301,6 +327,7 @@ import {
 
 const supportedTypes = new Set([
   'drain_entering_opponent_mana', 'grant_same_location_mana_then_close_source',
+  ENCOUNTER_DISCARD_POWER_EFFECT,
   BATTLE_LUCK_CLOSE_DRAW_PLAY_EFFECT,
   REVEAL_HAND_ROUND_POWER_EFFECT, REVEAL_SELECTED_HAND_FOR_PRINTED_POWER, SOURCE_PLAY_VP_LOSS, TEMPORARY_SERVANT_CONCEALMENT,
   RELOCATE_DEFINITION_SET_WITHOUT_PLAY_EFFECT, RECALL_ACTIVE_DEFINITION_AND_JOIN_SOURCE_EFFECT,
@@ -1214,6 +1241,10 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
           candidateAbility.targets.some(target => nodes(target.constraints).some(c => c.type === 'effect_playable_face_up')) &&
           !isAcceptedReactionCounterPlayHandAbility(candidateAbility)) {
         issue('reactionCounter.gateway', 'Reaction-counter fields require the exact supported ability', id);
+      }
+      if (containsEncounterDiscardPower(candidateAbility.effects) &&
+          !isAcceptedEncounterDiscardPowerAbility(candidateAbility)) {
+        issue('effects', 'Unsupported encountered-opponent discard and power contract', id);
       }
       const revealIssue = handRevealContractIssue(candidateAbility);
       if (revealIssue) issue('effects', revealIssue, id);

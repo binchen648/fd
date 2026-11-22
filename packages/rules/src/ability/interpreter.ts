@@ -79,7 +79,7 @@ import { boundCardInfo } from './binding-cards';
 import { cleanupStatuses, installStatus } from './status';
 import { movementLockAt } from './movement-locks';
 
-import { isAcceptedLocationManaTrigger, isBattleOpponentCountReward, isPostScoringAttackComparisonPenalty, STRONGER_MATCHING_ATTACK_WIN_CONDITION, isMovedThisRoundChoiceOptionGate, declaredStoredCardValueIds, node, nodes, str, isAcceptedTerrainLayer, isAcceptedControllerSkillManaException, isAcceptedSourceBoundAggregate, isAcceptedSourceCardModifier, validManaCostAuraModifier } from './loader';
+import { ENCOUNTER_DISCARD_POWER_EFFECT, ENCOUNTERED_OPPONENT_SELECTOR, isAcceptedEncounterDiscardPowerAbility, isAcceptedLocationManaTrigger, isBattleOpponentCountReward, isPostScoringAttackComparisonPenalty, STRONGER_MATCHING_ATTACK_WIN_CONDITION, isMovedThisRoundChoiceOptionGate, declaredStoredCardValueIds, node, nodes, str, isAcceptedTerrainLayer, isAcceptedControllerSkillManaException, isAcceptedSourceBoundAggregate, isAcceptedSourceCardModifier, validManaCostAuraModifier } from './loader';
 import { hostOperations } from './types';
 import { isCardZoneCoreDirectActionRouteCandidate, isCardZoneCoreDirectActionSemantic } from './card-zone-result-binding';
 export { isCardZoneCoreDirectActionRouteCandidate, isCardZoneCoreDirectActionSemantic } from './card-zone-result-binding';
@@ -498,7 +498,7 @@ export function selectorPlayerIds(s: GameState, ctx: EffectContext, selector: st
     case 'opponents_at_same_battlefield': case 'same_battlefield_opponents':
     case 'engaged_opponents': case 'engaged_opponents_same_battlefield': return sameField(true);
     case 'players_at_same_battlefield': return sameField(false);
-    case 'opponents_encountered_on_battlefield_this_round': {
+    case ENCOUNTERED_OPPONENT_SELECTOR: {
       const encounters = s.abilityRuntime?.battlefieldEncountersThisRound;
       const prior = encounters?.round === s.round.roundNumber ? encounters.byPlayer[controller.id] ?? [] : [];
       const eligible = new Set([...prior, ...sameField(true)]);
@@ -1151,8 +1151,12 @@ function candidates(s: GameState, ctx: EffectContext, target: RuleNode): string[
   }
   if (target.type === 'player') {
     const selectorIds = selectorPlayerIds(s, ctx, str(target.selector));
+    const sourceAbility = target.selector === ENCOUNTERED_OPPONENT_SELECTOR && ctx.abilityId
+      ? definition(s, ctx.sourceCardId)?.abilities.find(a => a.id === ctx.abilityId) : undefined;
+    const encounterMove = sourceAbility && isAcceptedEncounterDiscardPowerAbility(sourceAbility);
     return s.players.filter(candidate => (selectorIds === null || selectorIds.includes(candidate.id)) &&
       candidate.status === 'active' &&
+      (!encounterMove || canMoveEncounteredOpponent(s, ctx.controllerId, candidate)) &&
       nodes(target.constraints).every(c => {
         if (c.type === 'not_controller') return candidate.id !== ctx.controllerId;
         if (c.type === 'least_ruler_binding_count') return eligibleLeastBoundPlayerIds(s, ctx.controllerId, 2).includes(candidate.id);
@@ -2968,6 +2972,19 @@ function checkFormulaTriggers(s: GameState): void {
   }
 }
 /** Executes one validated effect; continuation and choices are managed by executeEffects. Server-only. */
+function canMoveEncounteredOpponent(s: GameState, controllerId: string, target: GameState['players'][number]): boolean {
+  const destination = player(s, controllerId).locationId;
+  if (!destination || !target.locationId || !isBattlefield(s, destination) || destination === target.locationId) return false;
+  const closed = (s as GameState & { modeState?: { closedLocations?: string[] } }).modeState?.closedLocations;
+  if (closed?.includes(destination) || isProtectedFromOpponentEffects(s, target.id, controllerId) ||
+      movementLockedByPersistentRule(s, target.id) || rulerSealMovementLocked(s, target.id) ||
+      movementLockAt(s, destination, target.id).blocksEntry || movementLockAt(s, target.locationId, target.id).blocksExit) return false;
+  return canOccupyLocation({ map: s.map, config: s.locationConfig, locationId: destination,
+    movingPlayerId: target.id, occupyingPlayerIds: s.players.filter(candidate =>
+      candidate.id !== target.id && candidate.status === 'active' && candidate.locationId === destination).map(candidate => candidate.id),
+    ...(s.ruleOverrides ? { ruleOverrides: s.ruleOverrides } : {}) });
+}
+
 export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode): void {
   const p = player(s, ctx.controllerId); const r = runtime(s); const a = abilityDefinition(s, ctx.sourceCardId, ctx.abilityId);
   const unpreventable = a.ruleModifiers.some(m => m.rule === 'effect_prevention' && m.operation === 'ignore' && node(m.priority).tier === 'explicit_exception');
@@ -3564,6 +3581,37 @@ export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode
       const targets = recipients.length ? recipients.map(id => player(s, id)) : (requested.length ? [] : [p]);
       for (const target of targets) target.vp = Math.max(0, target.vp + amount);
       recordBinding(ctx, effect, targets.length, targets.map(target => target.id));
+      break;
+    }
+    case ENCOUNTER_DISCARD_POWER_EFFECT: {
+      const target = a.targets[0];
+      const selected = referencedPlayerIds(s, ctx, effect);
+      if (!isAcceptedEncounterDiscardPowerAbility(a) || phase(s) !== 'combat' ||
+          !active(s, ctx.sourceCardId) || !target || selected.length !== 1 ||
+          !candidates(s, ctx, target).includes(selected[0]!)) {
+        reject('illegal_target', 'Encountered opponent is no longer eligible');
+      }
+      const opponentId = selected[0]!;
+      const handIds = () => s.cards.filter(card => card.ownerPlayerId === opponentId && card.zone === 'hand').map(card => card.instanceId);
+      if (!handIds().length) reject('resolution_failed', 'Empty-hand outcome awaits the encounter-discard rule');
+      const destination = p.locationId!;
+      resolveEffect(s, ctx, { type: 'move_player', targetRef: effect.targetRef, to: destination });
+      if (player(s, opponentId).locationId !== destination || isProtectedFromOpponentEffects(s, opponentId, ctx.controllerId)) break;
+      const liveHand = handIds();
+      if (!liveHand.length) reject('resolution_failed', 'Empty-hand outcome awaits the encounter-discard rule');
+      const [discarded] = pickRandom(s, liveHand, 1);
+      const basePower = baseCardPower(s, discarded!).value;
+      moveCard(s, discarded!, 'discard');
+      const discardedCard = card(s, discarded!);
+      discardedCard.visibility = { scope: 'public' };
+      const physical = runtime(s).cardState[discarded!];
+      if (physical) physical.faceDown = false;
+      const opponents = (selectorPlayerIds(s, ctx, 'opponents_at_same_battlefield') ?? []).filter(id =>
+        !isProtectedFromOpponentEffects(s, id, ctx.controllerId));
+      if (opponents.length) installCreatedPowerModifier(s, ctx, {
+        modifier: { type: 'power_bonus', operation: 'add', aggregate: 'total', amount: -basePower,
+          scope: { subject: 'explicit_ids', playerIds: opponents } },
+      });
       break;
     }
     case 'move_player': {
