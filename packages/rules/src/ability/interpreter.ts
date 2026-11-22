@@ -7081,6 +7081,9 @@ function processEventWithinDispatch(s: GameState, event: AbilityEvent): void {
 }
 /** Trusted backend event hook. Events are not part of AbilityCommand. */
 export function processAbilityEvent(s: GameState, event: AbilityEvent): void {
+  const battleRuntime = s.abilityRuntime;
+  if (event.type === 'after_battle_ended' && battleRuntime?.pendingBattleTerminalEvent?.id === event.id &&
+      (battleRuntime.pendingPostBattleEvents?.length ?? 0) > 0) return;
   if (event.type === 'after_controller_wins_battle' && event.resultId && event.playerId &&
       event.id === `${event.resultId}:win:${event.playerId}` && !trustedBattleVictory(s, event, event.playerId)) return;
   if (runtime(s).processedEvents.includes(event.id)) return;

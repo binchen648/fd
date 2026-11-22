@@ -136,6 +136,10 @@ describe('Dragon Heart terminal attack comparison', () => {
       battlefieldId: 'shinto', strongerMatchingAttackWinnerIds: ['p1'],
     }));
     expect(penalties(session)).toEqual([]);
+    expect(session.state.abilityRuntime!.pendingPostBattleEvents?.length).toBeGreaterThan(0);
+    const beforePrematureEvent = structuredClone(session.state);
+    processAbilityEvent(session.state, event!);
+    expect(session.state).toEqual(beforePrematureEvent);
     const restored = restoreMatchSession(JSON.parse(JSON.stringify(session.serializeSession())), restoreOptions);
     battleMethods(restored).resolveBattlePhase();
     expect(penalties(restored)).toHaveLength(1);
