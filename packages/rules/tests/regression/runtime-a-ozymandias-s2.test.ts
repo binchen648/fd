@@ -1,3 +1,5 @@
+import { stepGameLoop } from '../../src/core/game-loop';
+import { isCardCloseForbidden } from '../../src/ability/card-close-forbid';
 import { describe, expect, it } from 'vitest';
 import { createMatchSession, loadAuthoringJson, processAbilityEvent, restoreMatchSession, initializeActionTurns } from '../../src/index';
 
@@ -128,6 +130,23 @@ describe('Sphinx residual mana effects', () => {
     expect(restored.state.abilityRuntime!.events.filter(event => event.type === 'same_location_mana_granted_before_close')).toHaveLength(2);
   });
 
+  it('still closes its own source when that card has close protection', () => {
+    const { session, state, sourceInstanceId } = setup();
+    const definition = { id: 'fixture.close-protection', operation: 'forbid', rule: 'card_close',
+      scope: { controller: 'self', constraints: [{ type: 'has_card_id', cardId: sourceId }] },
+      lifecycle: { duration: 'this_round' } };
+    state.abilityRuntime!.ongoingEffects.push({
+      id: definition.id, sourceCardId: sourceInstanceId, abilityId: definition.id, controllerId: 'p1',
+      starts: 'immediate', duration: 'this_round', startRound: state.round.roundNumber,
+      expiresAtRound: state.round.roundNumber + 1, cleanup: 'expire_after_duration', publicZones: [],
+      ruleModifiers: [{ sourceCardId: sourceInstanceId, controllerId: 'p1', definition }],
+    });
+    expect(isCardCloseForbidden(state, sourceInstanceId)).toBe(true);
+    (session as unknown as { resolveBattlePhase(): void }).resolveBattlePhase();
+    expect(state.abilityRuntime!.events.filter(event => event.type === 'same_location_mana_granted_before_close')).toHaveLength(3);
+    expect(state.abilityRuntime!.events).toContainEqual(expect.objectContaining({ type: 'attack_closed', sourceCardId: sourceInstanceId }));
+  });
+
 
   it('keeps a protected entrant and workshop occupants unchanged', () => {
     const { state } = setup();
@@ -156,6 +175,30 @@ describe('Sphinx residual mana effects', () => {
     else state.abilityRuntime!.cardState[sourceInstanceId]!.active = false;
     (session as unknown as { resolveBattlePhase(): void }).resolveBattlePhase();
     expect(state.abilityRuntime!.events.some(event => event.abilityId === lossId)).toBe(false);
+  });
+
+
+  it('does not drain mana when the core game loop selects the current battlefield', () => {
+    const { state } = setup();
+    state.round.activePhase = 'action';
+    const { nextState } = stepGameLoop(state, { action: {
+      type: 'move', playerId: 'p2', to: 'shinto', movementKind: 'effect',
+    } });
+    expect(nextState.players[1]!.mana).toBe(5);
+  });
+
+  it('rejects a canonical loss event before its result and settles the later true loss', () => {
+    const resolved = setup();
+    (resolved.session as unknown as { resolveBattlePhase(): void }).resolveBattlePhase();
+    const loss = Object.values(resolved.state.abilityRuntime!.trustedBattleResultSnapshots ?? {})
+      .find(result => result.loserIds.includes('p1'))!;
+    const fresh = setup();
+    const before = structuredClone(fresh.state);
+    processAbilityEvent(fresh.state, { ...loss, type: 'after_controller_loses_battle', id: loss.resultId + ':lose:p1',
+      playerId: 'p1', battleResult: { winners: loss.winners, loserIds: loss.loserIds } });
+    expect(fresh.state).toEqual(before);
+    (fresh.session as unknown as { resolveBattlePhase(): void }).resolveBattlePhase();
+    expect(fresh.state.abilityRuntime!.events.filter(event => event.type === 'same_location_mana_granted_before_close')).toHaveLength(3);
   });
 
 });

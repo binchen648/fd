@@ -480,7 +480,8 @@ export function stepGameLoop(
 
   if (state.round.activePhase === "action" && input?.action?.type === "move") {
     const movingPlayerId = input.action.playerId;
-    const preEntry = preEntryEngagedPlayerIds(state, state.players.find(player => player.id === movingPlayerId)?.locationId, input.action.to);
+    const origin = state.players.find(player => player.id === movingPlayerId)?.locationId;
+    const preEntry = preEntryEngagedPlayerIds(state, origin, input.action.to);
     const movement = movePlayer(state, {
       playerId: input.action.playerId,
       to: input.action.to,
@@ -493,7 +494,7 @@ export function stepGameLoop(
         playerId: input.action.playerId,
         locationId: input.action.to,
         preEntryEngagedPlayerIds: preEntry,
-        locationChanged: true,
+        locationChanged: origin !== input.action.to,
       });
     }
     nextState = {

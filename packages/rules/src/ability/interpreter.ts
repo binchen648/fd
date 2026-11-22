@@ -3395,13 +3395,7 @@ export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode
     }
     case 'grant_same_location_mana_then_close_source': {
       if (!isAcceptedLocationManaTrigger(a) || !active(s, ctx.sourceCardId) || !p.locationId) break;
-      const event = ctx.event;
-      const result = event?.resultId && r.trustedBattleResultSnapshots?.[event.resultId];
-      if (!result || event?.type !== 'after_controller_loses_battle' || event.playerId !== p.id ||
-          event.id !== `${result.resultId}:lose:${p.id}` || event.battleId !== result.battleId ||
-          event.battlePhaseResolutionId !== result.battlePhaseResolutionId || event.battlefieldId !== result.battlefieldId ||
-          !result.loserIds.includes(p.id) || !result.battleParticipantIds.includes(p.id) || result.winners.includes(p.id) ||
-          isCardCloseForbidden(s, ctx.sourceCardId)) break;
+      if (!trustedBattleOutcome(s, ctx.event, p.id, 'lose')) break;
       for (const recipient of s.players) {
         if (recipient.status !== 'active' || recipient.locationId !== p.locationId ||
             isProtectedFromOpponentEffects(s, recipient.id, p.id) || r.manaGainBlocked.includes(recipient.id)) continue;
@@ -6462,7 +6456,7 @@ function executeEffects(s: GameState, ctx: EffectContext, effects: RuleNode[]): 
     return;
   }
   if (isBattleOpponentCountReward(a)) {
-    const result = trustedBattleVictory(s, ctx.event, ctx.controllerId);
+    const result = trustedBattleOutcome(s, ctx.event, ctx.controllerId, 'win');
     if (!result) return;
     // The win event omits players whose loss effects were suppressed; the terminal outcome retains them.
     const terminal = runtime(s).pendingBattleTerminalEvent;
@@ -7026,13 +7020,15 @@ function settleRevealedBasicTerminalRemovals(s: GameState): void {
   }
 }
 
-function trustedBattleVictory(s: GameState, event: AbilityEvent | undefined, controllerId: string) {
-  if (event?.type !== 'after_controller_wins_battle' || event.playerId !== controllerId || !event.resultId) return undefined;
-  const result = runtime(s).trustedBattleResultSnapshots?.[event.resultId];
-  if (!result || event.id !== `${result.resultId}:win:${controllerId}` || event.battleId !== result.battleId ||
+function trustedBattleOutcome(s: GameState, event: AbilityEvent | undefined, playerId: string, outcome: 'win' | 'lose') {
+  const trigger = outcome === 'win' ? 'after_controller_wins_battle' : 'after_controller_loses_battle';
+  if (event?.type !== trigger || event.playerId !== playerId || !event.resultId) return undefined;
+  const result = s.abilityRuntime?.trustedBattleResultSnapshots?.[event.resultId];
+  if (!result || event.id !== `${result.resultId}:${outcome}:${playerId}` || event.battleId !== result.battleId ||
       event.battlePhaseResolutionId !== result.battlePhaseResolutionId || event.battlefieldId !== result.battlefieldId ||
-      !result.winners.includes(controllerId) || !result.battleParticipantIds.includes(controllerId)) return undefined;
-  return result;
+      !result.battleParticipantIds.includes(playerId)) return undefined;
+  const won = result.winners.includes(playerId);
+  return (outcome === 'win' ? won : !won && result.loserIds.includes(playerId)) ? result : undefined;
 }
 
 function processEventWithinDispatch(s: GameState, event: AbilityEvent): void {
@@ -7149,8 +7145,10 @@ export function processAbilityEvent(s: GameState, event: AbilityEvent): void {
   const battleRuntime = s.abilityRuntime;
   if (event.type === 'after_battle_ended' && battleRuntime?.pendingBattleTerminalEvent?.id === event.id &&
       (battleRuntime.pendingPostBattleEvents?.length ?? 0) > 0) return;
-  if (event.type === 'after_controller_wins_battle' && event.resultId && event.playerId &&
-      event.id === `${event.resultId}:win:${event.playerId}` && !trustedBattleVictory(s, event, event.playerId)) return;
+  const outcome = event.type === 'after_controller_wins_battle' ? 'win'
+    : event.type === 'after_controller_loses_battle' ? 'lose' : undefined;
+  if (outcome && event.resultId && event.playerId && event.id === `${event.resultId}:${outcome}:${event.playerId}` &&
+      !trustedBattleOutcome(s, event, event.playerId, outcome)) return;
   if (runtime(s).processedEvents.includes(event.id)) return;
   const copy = structuredClone(s);
   copyBattlefieldAttackOfferServerAuthority(s, copy);
