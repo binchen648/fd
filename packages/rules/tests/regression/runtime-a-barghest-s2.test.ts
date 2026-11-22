@@ -95,4 +95,14 @@ describe('Selected hand reveal printed power', () => {
     expect(projectAbilityState(restored.state, 'p2').lastHandReveal).toBeUndefined();
   });
 
+  it('does not reveal the former controller hand after the source changes controller', () => {
+    const { state, decision } = setup();
+    state.cards.find(entry => entry.instanceId === sourceId)!.controllerPlayerId = 'p2';
+    const before = structuredClone(state);
+    expect(dispatchAbilityCommand(state, 'p1', {
+      type: 'choose_target', decisionId: decision.id, selectedIds: ['one'],
+    }).ok).toBe(false);
+    expect(state).toEqual(before);
+  });
+
 });

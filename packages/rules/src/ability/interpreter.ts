@@ -2952,6 +2952,9 @@ export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode
       if (!isAcceptedSelectedHandPowerAbility(a) || !active(s, ctx.sourceCardId)) {
         reject('unsupported', 'Unsupported selected hand reveal and printed power ability');
       }
+      if (card(s, ctx.sourceCardId).controllerPlayerId !== ctx.controllerId) {
+        reject('invalid_target', 'Source card is no longer controlled by the selecting player');
+      }
       const selectedIds = ctx.selections[str(effect.targetRef)];
       if (!selectedIds || selectedIds.length > 3 || new Set(selectedIds).size !== selectedIds.length) {
         reject('invalid_target', 'Invalid selected hand cards');
