@@ -2407,7 +2407,7 @@ export function collectTriggeredAbilities(s: GameState, event: AbilityEvent): Tr
           (isAcceptedLoseAllManaRoundPowerAbility(a) || (a.kind === 'forced_trigger' && isAcceptedGrantSameLocationOpponentsManaAbility(a))) &&
           (event.sourceCardId !== c.instanceId || event.playerId !== c.controllerPlayerId)) continue;
       if (event.type === 'on_card_played' && isSourcePlayBasicAttackDrawTriggerCandidate(a) &&
-        !sourcePlayBasicAttackDrawEventScopeMatches(event, c.instanceId, c.controllerPlayerId)) continue;
+        !sourcePlayBasicAttackDrawEventScopeMatches(s, event, a, c.instanceId, c.controllerPlayerId)) continue;
       if (!matches || !canActivate(s, c.instanceId, a, event) || !triggerEventScopeMatches(a, event)) continue;
       if (['on_card_played', 'on_use_declared'].includes(event.type) && event.sourceCardId !== c.instanceId &&
         !a.conditions.some((condition) => condition.type === 'event_played_card_has_attribute') &&
@@ -5054,20 +5054,28 @@ export function isSourcePlayBasicAttackDrawTriggerSemantic(a: AuthoringAbility):
   if (a.conditions.length !== 1 || a.targets.length !== 0 || a.cost.length !== 0 || a.creates.length !== 0 || a.ruleModifiers.length !== 0) return false;
   if (Object.keys(a.lifecycle).length !== 0 || str(a.responseWindow.opens) || Object.keys(a.limit).length !== 0 || Object.keys(a.visibility).length !== 0) return false;
   const conditionNode = a.conditions[0]!;
-  if (str(conditionNode.type) !== 'played_with_basic_attack' || Object.keys(conditionNode).some((key) => key !== 'type')) return false;
+  const basicCompanion = str(conditionNode.type) === 'played_with_basic_attack' && Object.keys(conditionNode).length === 1;
+  const magecraftCompanion = str(conditionNode.type) === 'event_played_card_has_attribute' &&
+    str(conditionNode.attribute) === '魔术' && Object.keys(conditionNode).every((key) => ['type', 'attribute'].includes(key));
+  if (!basicCompanion && !magecraftCompanion) return false;
   if (a.effects.length !== 1) return false;
   const effect = a.effects[0]!;
   return isFixedControllerDrawCardsComponent(effect) && Number(effect.count) === 1;
 }
 
-function sourcePlayBasicAttackDrawEventScopeMatches(event: AbilityEvent, sourceCardId: string, controllerId: string): boolean {
+function sourcePlayBasicAttackDrawEventScopeMatches(s: GameState, event: AbilityEvent, a: AuthoringAbility, sourceCardId: string, controllerId: string): boolean {
   if (event.type !== 'on_card_played' || event.sourceCardId !== sourceCardId || event.playerId !== controllerId) return false;
   const playedCards = event.playedCards ?? [];
   const sourcePlayedFaceUp = playedCards.some((played) =>
     played.instanceId === sourceCardId && played.controllerId === controllerId && !played.faceDown);
-  const basicCompanion = playedCards.some((played) =>
-    played.instanceId !== sourceCardId && played.controllerId === controllerId && played.cardType === 'basic_attack' && !played.faceDown);
-  return sourcePlayedFaceUp && basicCompanion;
+  const conditionType = str(a.conditions[0]?.type);
+  const companion = playedCards.some((played) =>
+    played.instanceId !== sourceCardId && played.controllerId === controllerId && !played.faceDown &&
+    (conditionType === 'played_with_basic_attack' ? played.cardType === 'basic_attack'
+      : s.cards.some((card) => card.instanceId === played.instanceId && card.controllerPlayerId === controllerId &&
+          card.zone === 'attack_area' && entersAttackArea(s, played.instanceId) &&
+          getEffectiveCardAttributes(s, played.instanceId).includes('魔术'))));
+  return sourcePlayedFaceUp && companion;
 }
 
 function isDeploymentResourceRewardCandidate(a: AuthoringAbility): boolean {
