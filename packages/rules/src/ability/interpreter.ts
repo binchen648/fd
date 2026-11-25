@@ -639,17 +639,22 @@ function literalLocationId(s: GameState, candidate: string): string | undefined 
   if (known) return candidate;
   return undefined;
 }
+function locationMatchesKind(location: { id: string; tags: string[] }, kind: string): boolean {
+  if (!kind) reject('unsupported', 'Location kind constraint requires a non-empty locationKind');
+  if (kind === 'workshop') return location.id === 'magic_workshop';
+  if (kind === 'recon' || kind === '侦察' || kind === '侦查') return location.id === 'recon';
+  if (kind === 'battlefield') return location.tags.includes('battlefield');
+  return location.id === kind || location.tags.includes(kind);
+}
 function locationConstraint(location: { id: string; tags: string[] }, c: RuleNode): boolean {
   switch (c.type) {
     case 'any_enabled_location': return true;
     case 'from_location_in': return true;
     case 'ignore_engagement': return true;
-    case 'not_location_kind': {
-      const kind = str(c.locationKind);
-      if (kind === 'workshop') return location.id !== 'magic_workshop';
-      if (kind === 'battlefield') return !location.tags.includes('battlefield');
-      return true;
-    }
+    case 'not_location_kind':
+      return !locationMatchesKind(location, str(c.locationKind));
+    case 'location_kind':
+      return locationMatchesKind(location, str(c.locationKind));
     default: return reject('unsupported', `Unsupported location constraint: ${str(c.type)}`);
   }
 }
@@ -1166,7 +1171,7 @@ function candidates(s: GameState, ctx: EffectContext, target: RuleNode): string[
   if (target.type === 'location') {
     if (persistentMovementLockBlocksTarget(s, ctx, target)) return [];
     const setConstraints = nodes(target.constraints).filter(c =>
-      c.type === 'any_enabled_location' || c.type === 'from_location_in' || c.type === 'not_location_kind' || c.type === 'ignore_engagement');
+      c.type === 'any_enabled_location' || c.type === 'from_location_in' || c.type === 'not_location_kind' || c.type === 'location_kind' || c.type === 'ignore_engagement');
     if (setConstraints.some(c => c.type === 'any_enabled_location' || c.type === 'from_location_in')) {
 
       const from = player(s, ctx.controllerId).locationId;
@@ -5784,9 +5789,9 @@ export function isAnyLocationExceptWorkshopMovementCandidate(a: AuthoringAbility
 
 export function isAnyLocationExceptWorkshopMovementSemantic(a: AuthoringAbility): boolean {
   if (!isAnyLocationExceptWorkshopMovementCandidate(a)) return false;
-  if (a.activation.requiresSourceState !== 'active' || a.conditions.length !== 0 || a.cost.length !== 0 ||
+  if (a.activation.requiresSourceState !== 'active' || a.cost.length !== 0 ||
     a.creates.length !== 0 || a.ruleModifiers.length !== 0 || Object.keys(a.lifecycle).length !== 0 ||
-    str(a.responseWindow.opens) || Object.keys(a.limit).length !== 0 || Object.keys(a.visibility).length !== 0 ||
+    str(a.responseWindow.opens) || Object.keys(a.visibility).length !== 0 ||
     a.effects.length !== 1) return false;
   const target = a.targets[0]!;
   const count = node(target.count);
@@ -5794,8 +5799,27 @@ export function isAnyLocationExceptWorkshopMovementSemantic(a: AuthoringAbility)
   const effect = a.effects[0]!;
   const anyEnabled = constraints.filter((constraint) => constraint.type === 'any_enabled_location');
   const notWorkshop = constraints.filter((constraint) => constraint.type === 'not_location_kind' && constraint.locationKind === 'workshop');
-  return Number(count.min) === 1 && Number(count.max) === 1 &&
+  const notRecon = constraints.filter((constraint) => constraint.type === 'not_location_kind' && constraint.locationKind === 'recon');
+  const battlefieldOnly = constraints.filter((constraint) => constraint.type === 'location_kind' && constraint.locationKind === 'battlefield');
+  const isWorkshopExcludedShape =
     constraints.length === 2 && anyEnabled.length === 1 && notWorkshop.length === 1 &&
+    a.conditions.length === 0 && Object.keys(a.limit).length === 0;
+  const hasBattlefieldCondition = a.conditions.length === 0 || (
+    a.conditions.length === 1 && (
+      a.conditions[0]?.type === 'controller_at_battlefield' ||
+      (a.conditions[0]?.type === 'controller_at_location_kind' && str(a.conditions[0]?.locationKind) === 'battlefield')
+    )
+  );
+  const hasValidLimit = Object.keys(a.limit).length === 0 || (
+    a.limit.type === 'per_round' && Number.isInteger(a.limit.uses) && Number(a.limit.uses) >= 1 && a.limit.scope === 'this_card'
+  );
+  const isBattlefieldOnlyShape =
+    anyEnabled.length === 1 && hasBattlefieldCondition && hasValidLimit && (
+      (constraints.length === 2 && battlefieldOnly.length === 1) ||
+      (constraints.length === 3 && notWorkshop.length === 1 && notRecon.length === 1)
+    );
+  return Number(count.min) === 1 && Number(count.max) === 1 &&
+    (isWorkshopExcludedShape || isBattlefieldOnlyShape) &&
     nodes(target.conditions).length === 0 &&
     effect.type === 'move_player' && str(effect.to) === str(target.id) &&
     (effect.player === undefined || effect.player === 'controller');

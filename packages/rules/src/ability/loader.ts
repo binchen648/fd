@@ -341,7 +341,7 @@ const supportedTypes = new Set([
   'controller_played_highest_cost_noble_phantasm_in_battle_this_round',
   'controller_strict_second_battle_power', 'defeat_highest_power_opponents',
   'highest_cost_noble_phantasm_cost_at_least', 'selected_count_at_least',
-  'create_modifier', 'attribute_bonus', 'not_location_kind', 'power_bonus', 'terrain_bonus', 'card_not_on_board', 'card_on_controller_battlefield', 'not_card_id',
+  'create_modifier', 'attribute_bonus', 'not_location_kind', 'location_kind', 'power_bonus', 'terrain_bonus', 'card_not_on_board', 'card_on_controller_battlefield', 'not_card_id',
   // Master authoring adapters
   'record_master_directive', 'adjust_command_seals', 'set_mana', 'create_independent_deck',
   'draw_from_independent_deck', 'activate_card_by_id', 'replace_card_in_deck', 'return_card_by_definition',
@@ -1050,9 +1050,19 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
           }
         } else {
           scan(target.constraints, 'targets.constraints', id);
-          if (target.type === 'location' && nodes(target.constraints).some(c => c.type === 'any_enabled_location') &&
-            nodes(target.constraints).some(c => !['any_enabled_location', 'not_location_kind', 'from_location_in', 'ignore_engagement'].includes(str(c.type)))) {
-            issue('targets.constraints', 'Any-location selection cannot silently ignore additional constraints', id);
+          if (target.type === 'location') {
+            for (const locConstraint of nodes(target.constraints)) {
+              if (locConstraint.type === 'location_kind' || locConstraint.type === 'not_location_kind') {
+                const kind = str(locConstraint.locationKind);
+                if (!['battlefield', 'workshop', 'recon', 'support_location', 'miyama_town', 'shinto', 'magic_workshop', 'moon_holy_grail'].includes(kind)) {
+                  issue('targets.constraints.locationKind', `Unsupported locationKind: ${kind || '(empty)'}`, id);
+                }
+              }
+            }
+            if (nodes(target.constraints).some(c => c.type === 'any_enabled_location') &&
+              nodes(target.constraints).some(c => !['any_enabled_location', 'not_location_kind', 'location_kind', 'from_location_in', 'ignore_engagement'].includes(str(c.type)))) {
+              issue('targets.constraints', 'Any-location selection cannot silently ignore additional constraints', id);
+            }
           }
           const scope = node(target.scope);
           if (target.type === 'card_instance') {
