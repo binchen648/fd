@@ -776,9 +776,14 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
       if (n.type === 'close_cards') {
         const ability = nodes(raw.abilities).find(a => str(a.id) === abilityId);
         const target = nodes(ability?.targets).find(t => t.id === n.target && t.type === 'card_instance');
-        if (!target || target.selector !== 'same_base_power_non_residual_attacks' ||
-            node(target.scope).zone !== 'attack_area' || node(target.scope).owner !== 'any' || node(target.scope).controller !== 'any' ||
-            node(target.count).min !== 0 || node(target.count).max !== Number.MAX_SAFE_INTEGER ||
+        const acceptedSameBasePower = !!target && target.selector === 'same_base_power_non_residual_attacks' &&
+          node(target.scope).zone === 'attack_area' && node(target.scope).owner === 'any' && node(target.scope).controller === 'any' &&
+          node(target.count).min === 0 && node(target.count).max === Number.MAX_SAFE_INTEGER;
+        const acceptedEngagedBoardClose = !!target && !target.selector &&
+          node(target.scope).zone === 'attack_area' && node(target.scope).controller === 'engaged_opponents_same_battlefield' &&
+          (node(target.scope).owner === undefined || node(target.scope).owner === 'any') &&
+          node(target.count).min === 0 && node(target.count).max === 1;
+        if ((!acceptedSameBasePower && !acceptedEngagedBoardClose) ||
             Object.keys(n).some(k => !['type','id','target','resultVar','bind'].includes(k))) {
           issue(path, 'Close requires a declared card target and an accepted selector/envelope', abilityId);
         }
@@ -1069,7 +1074,8 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
             }
           }
           if (scope.owner && !['controller', 'any'].includes(str(scope.owner))) issue('targets.scope.owner', 'Only controller or any ownership is supported', id);
-          if (scope.controller && !['self', 'any'].includes(str(scope.controller))) issue('targets.scope.controller', 'Only self or any controller targets are supported', id);
+          const acceptedEngagedBoardController = str(scope.controller) === 'engaged_opponents_same_battlefield' && str(scope.zone) === 'attack_area';
+          if (scope.controller && !['self', 'any'].includes(str(scope.controller)) && !acceptedEngagedBoardController) issue('targets.scope.controller', 'Only self or any controller targets are supported', id);
         }
         const count = node(target.count); const min = Number(count.min ?? 1); const max = Number(count.max ?? 1);
         if (!Number.isInteger(min) || !Number.isInteger(max) || min < 0 || min > max) issue('targets.count', 'Invalid target cardinality', id);

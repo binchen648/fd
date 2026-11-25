@@ -1215,6 +1215,11 @@ function candidates(s: GameState, ctx: EffectContext, target: RuleNode): string[
     ? new Set(phase(s) === 'combat' && commanderSkillSourceAvailable(s, ctx.sourceCardId, ctx.controllerId)
       ? recallDefinitionSetCandidateIds(s, ctx.controllerId, ability) : []) : undefined;
   const faceDownEffectTarget = !!ability && isPlayActionRouteCandidate(ability) && str(ability.effects[0]?.target) === str(target.id);
+  const playSelectedEffect = ability?.effects.find(e => e.type === 'play_selected_cards' && str(e.target) === str(target.id));
+  const isCloseCardsTarget = !!ability?.effects.some(e => e.type === 'close_cards' && str(e.target) === str(target.id));
+  const engagedOpponentIds = scope.controller === 'engaged_opponents_same_battlefield'
+    ? new Set(selectorPlayerIds(s, ctx, 'engaged_opponents_same_battlefield') ?? [])
+    : undefined;
   const revealBinding = typeof target.targetsFromBinding === 'string' ? ctx.bindings?.[target.targetsFromBinding] : undefined;
   const group = ability && approvedAdvanceGroup(ability);
   return s.cards.filter(c =>
@@ -1227,11 +1232,15 @@ function candidates(s: GameState, ctx: EffectContext, target: RuleNode): string[
     (typeof target.targetsFromBinding !== 'string' || revealBinding?.effectType === 'reveal_hands' &&
       (revealBinding.revealedCards ?? []).some(entry => entry.cardId === c.instanceId && canPlayRevealedHandCard(s, ctx, entry))) &&
     !alreadySelected.has(c.instanceId) &&
-    (scope.controller === 'any' || c.controllerPlayerId === ctx.controllerId) &&
+    (engagedOpponentIds
+      ? engagedOpponentIds.has(c.controllerPlayerId) && active(s, c.instanceId) && !runtime(s).cardState[c.instanceId]?.faceDown &&
+        !isProtectedFromOpponentEffects(s, c.controllerPlayerId, ctx.controllerId) && (!isCloseCardsTarget || !isCardCloseForbidden(s, c.instanceId))
+      : (scope.controller === 'any' || c.controllerPlayerId === ctx.controllerId)) &&
     (scope.owner === 'any' || c.ownerPlayerId === ctx.controllerId || !scope.owner) &&
     zones.includes(c.zone) &&
     nodes(target.constraints).every(x => constraint(s, ctx, c, x)) &&
-    (!faceDownEffectTarget || faceDownEffectPlayFailure(s, ctx.controllerId, c.instanceId) === undefined)).map(c => c.instanceId);
+    (!faceDownEffectTarget || faceDownEffectPlayFailure(s, ctx.controllerId, c.instanceId) === undefined) &&
+    (!playSelectedEffect || faceDownEffectTarget || playFailure(s, ctx.controllerId, c.instanceId, playSelectedEffect.face === 'face_down', true, true, true) === undefined)).map(c => c.instanceId);
 }
 function trustedBattlePowerSnapshot(event: AbilityEvent | undefined): { participantIds: string[]; powers: Record<string, number> } | undefined {
   const participantIds = event?.battleParticipantIds;
@@ -1972,6 +1981,8 @@ function canActivateWithAvailableValues(s: GameState, sourceId: string, a: Autho
   if (isAcceptedCombatOpponentPowerVpRewardAbility(a, 'compiled')) return !faceUpEffectPlayLimitReached(s, activationContext, a);
   if (a.effects.some(isGrantedBasicDoubleRemoveEffect) && !hasAvailableManaForFixedCosts(s, activationContext, a)) return false;
   if (a.effects.some(isGainManaEqualSelectedPaidCostEffect) && !hasMandatoryTargetAvailability(s, activationContext, a)) return false;
+  if (a.effects[0]?.type === 'close_source_card' && a.effects.some(e => e.type === 'play_selected_cards') &&
+    (isCardCloseForbidden(s, sourceId) || !hasMandatoryTargetAvailability(s, activationContext, a))) return false;
   if (!a.conditions.every(c => condition(s, activationContext, c))) return false;
   return !faceUpEffectPlayLimitReached(s, activationContext, a);
 }
