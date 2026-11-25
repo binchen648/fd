@@ -361,7 +361,7 @@ const supportedTypes = new Set([
   'opponents_random_discard',,
   'choice',,
   'create_status', 'terrain_multiplier', 'controller_seat_in_first_half',
-  'controller_at_battlefield',
+  'controller_at_battlefield', 'controller_engaged_in_battle',
   'controller_servant_revealed', 'choice_is', 'hide_servant_true_name', 'close_source_card',
   'controller_at_battlefield_with_exactly_one_opponent',
   'reverse_situation_and_event_power_modifiers',
@@ -729,7 +729,8 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
           !(commanderNode && ['definitionIds', 'activeOnly', 'sourceZone', 'destinationZone'].includes(key)) &&
           !(n.type === JOINT_OTHER_ATTACK_MODIFIER_EFFECT && key === 'manaCostIncrease') &&
           !(n.type === SAME_BATTLEFIELD_TURN_ORDER_ATTACK_EFFECT && key === 'lossVp') && !exactRecycleNode && !reactionEffect &&
-        !(n.type === 'create_temporary_attack' && ['basePower', 'basic'].includes(key))) issue(`${path}.${key}`, 'Unmapped mechanic field', abilityId);
+        !(n.type === 'create_temporary_attack' && ['basePower', 'basic', 'cardId', 'residual'].includes(key)) &&
+        !(n.type === 'close_cards' && ['ratio', 'cardId'].includes(key))) issue(`${path}.${key}`, 'Unmapped mechanic field', abilityId);
       if (n.type && !supportedTypes.has(str(n.type))) issue(`${path}.type`, `Unmapped type: ${str(n.type)}`, abilityId);
       if (n.op && !formulaOps.has(str(n.op))) issue(`${path}.op`, `Unmapped formula: ${str(n.op)}`, abilityId);
       if (n.op) validateFormulaNode(n, path, abilityId);
@@ -810,8 +811,10 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
           node(target.scope).zone === 'attack_area' && node(target.scope).controller === 'engaged_opponents_same_battlefield' &&
           (node(target.scope).owner === undefined || node(target.scope).owner === 'any') &&
           node(target.count).min === 0 && node(target.count).max === 1;
-        if ((!acceptedSameBasePower && !acceptedEngagedBoardClose) ||
-            Object.keys(n).some(k => !['type','id','target','resultVar','bind'].includes(k))) {
+        const acceptedProportionalClose = !n.target && n.ratio === 'half_ceil' && typeof n.cardId === 'string' && n.cardId.length > 0 &&
+          Object.keys(n).every(k => ['type', 'id', 'cardId', 'ratio', 'resultVar', 'bind'].includes(k));
+        if (!acceptedProportionalClose && ((!acceptedSameBasePower && !acceptedEngagedBoardClose) ||
+            Object.keys(n).some(k => !['type','id','target','resultVar','bind'].includes(k)))) {
           issue(path, 'Close requires a declared card target and an accepted selector/envelope', abilityId);
         }
       }
@@ -834,7 +837,7 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
           issue(path, 'Round bonus requires an active on-play source and an exact close prerequisite', abilityId);
         }
       }
-      if (n.type === 'create_temporary_attack' && (!Number.isSafeInteger(n.count) || Number(n.count)<1 || Number(n.count)>20 || !Number.isSafeInteger(n.basePower) || Number(n.basePower)<0 || Number(n.basePower)>100 || !['力量','迅捷','魔术','特殊'].includes(str(n.attribute)) || typeof n.basic !== 'boolean')) issue(path, 'Invalid temporary attack specification', abilityId);
+      if (n.type === 'create_temporary_attack' && (!Number.isSafeInteger(n.count) || Number(n.count)<1 || Number(n.count)>20 || !Number.isSafeInteger(n.basePower) || Number(n.basePower)<0 || Number(n.basePower)>100 || !['力量','迅捷','魔术','特殊'].includes(str(n.attribute)) || typeof n.basic !== 'boolean' || (n.cardId !== undefined && (typeof n.cardId !== 'string' || n.cardId.length === 0)) || (n.residual !== undefined && typeof n.residual !== 'boolean'))) issue(path, 'Invalid temporary attack specification', abilityId);
       if (n.type === 'copy_temporary_attack' && !str(n.target)) issue(path, 'Copy requires a card target', abilityId);
       if (n.type === 'apply_defeat_status' && (!str(n.targetRef) ||
         (n.includeController !== undefined && typeof n.includeController !== 'boolean'))) {
@@ -968,7 +971,7 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
       const limit = node(a.limit);
       if (limit.type === 'unique' && (limit.conflictPolicy !== 'only_one_effect_may_activate_per_window' || !str(limit.groupId))) issue('limit', 'Unmapped activation limit', id);
       else if (limit.type === 'per_game' && (!Number.isInteger(limit.uses) || Number(limit.uses) < 1 || str(limit.scope) !== 'this_card')) issue('limit', 'Per-game limits require positive uses and this_card scope', id);
-      else if (limit.type === 'per_round' && (!Number.isInteger(limit.uses) || Number(limit.uses) < 1 || str(limit.scope) !== 'this_card')) issue('limit', 'Per-round limits require positive uses and this_card scope', id);
+      else if (limit.type === 'per_round' && (!Number.isInteger(limit.uses) || Number(limit.uses) < 1 || !['this_card', 'definition'].includes(str(limit.scope)))) issue('limit', 'Per-round limits require positive uses and this_card or definition scope', id);
       else if (limit.type && !['unique', 'per_game', 'per_round'].includes(str(limit.type))) issue('limit', 'Unmapped activation limit', id);
       // Result bindings: no duplicates, and every result.<id>.<field> reference must follow its producer.
       const orderedBinds: string[] = [];

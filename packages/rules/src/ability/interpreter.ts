@@ -1359,6 +1359,7 @@ function condition(s: GameState, ctx: EffectContext, c: RuleNode): boolean {
     case 'combat_occurs_at_source_event_battlefield': return !!ctx.eventSource &&
       (ctx.event?.battlefieldId ?? ctx.event?.locationId) === ctx.eventSource.locationId;
     case 'controller_at_battlefield': return isBattlefield(s, p.locationId);
+    case 'controller_engaged_in_battle': return Array.isArray(ctx.event?.battleParticipantIds) && ctx.event.battleParticipantIds.includes(ctx.controllerId);
     // D5 · 「进入某地点时」类触发用：判据是**触发事件发生的地点**，不是施动者此刻所在的位置。
     case 'event_location_is': return !!ctx.event && str(ctx.event.locationId) === str(c.locationId);
     case 'controller_at_battlefield_with_exactly_one_opponent': return isBattlefield(s, p.locationId) &&
@@ -1627,10 +1628,16 @@ function ongoingCardPlayForbidRules(s: GameState, playerId: string, sourceId: st
     : [];
   return staticWhileActiveSkillUseForbidRules(s, playerId, sourceId).concat(ongoingRules, matchRules);
 }
+function abilityUsageKey(s: GameState, sourceId: string, a: AuthoringAbility, limitType: string): string {
+  const scopePrefix = str(a.limit?.scope) === 'definition'
+    ? `def:${card(s, sourceId).controllerPlayerId}:${card(s, sourceId).definitionId}`
+    : sourceId;
+  return limitType === 'per_round' ? `${scopePrefix}:${a.id}:round:${s.round.roundNumber}` : `${scopePrefix}:${a.id}`;
+}
 function abilityLimitReached(s: GameState, sourceId: string, a: AuthoringAbility): boolean {
   const limitType = str(a.limit?.type);
   if (limitType !== 'per_game' && limitType !== 'per_round') return false;
-  const usageKey = limitType === 'per_round' ? `${sourceId}:${a.id}:round:${s.round.roundNumber}` : `${sourceId}:${a.id}`;
+  const usageKey = abilityUsageKey(s, sourceId, a, limitType);
   return (runtime(s).abilityUsage[usageKey] ?? 0) >= Number(a.limit?.uses ?? 1);
 }
 export function removeConsumedDefinitionSetRelocationSources(s: GameState): void {
@@ -3086,12 +3093,16 @@ export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode
     }
     case 'create_temporary_attack': {
       if (!Number.isSafeInteger(effect.count) || Number(effect.count)<1 || Number(effect.count)>20 || !Number.isSafeInteger(effect.basePower) || Number(effect.basePower)<0 || Number(effect.basePower)>100 || !['力量','迅捷','魔术','特殊'].includes(str(effect.attribute)) || typeof effect.basic!=='boolean') reject('invalid_state','Invalid temporary attack specification');
-      const template=Object.values(r.pack.cards).find(d=>d.cardType==='basic_attack' && d.abilities.length===0);
+      const requestedCardId = str(effect.cardId);
+      const isResidual = effect.residual === true;
+      const template = requestedCardId
+        ? r.pack.cards[requestedCardId]
+        : Object.values(r.pack.cards).find(d=>d.cardType==='basic_attack' && d.abilities.length===0);
       if(!template)reject('invalid_state','Canonical attack template unavailable');
       for(let i=0;i<Number(effect.count);i++){
         const id=nextId(s,'temporary-attack');
         s.cards.push({instanceId:id,definitionId:template.id,ownerPlayerId:p.id,controllerPlayerId:p.id,zone:'attack_area',visibility:{scope:'public'},generatedBy:ctx.sourceCardId});
-        r.cardState[id]={active:true,faceDown:false,playedRound:s.round.roundNumber,paidManaOnPlay:0,temporaryAttack:{version:1,sourceCardId:ctx.sourceCardId,sourceDefinitionId:card(s,ctx.sourceCardId).definitionId,creatorPlayerId:p.id,abilityId:ctx.abilityId,createdRound:s.round.roundNumber,basePower:Number(effect.basePower),attributes:[str(effect.attribute)],basic:effect.basic}};
+        r.cardState[id]={active:true,faceDown:false,playedRound:s.round.roundNumber,paidManaOnPlay:0,...(isResidual?{residual:true}:{}),temporaryAttack:{version:1,sourceCardId:ctx.sourceCardId,sourceDefinitionId:card(s,ctx.sourceCardId).definitionId,creatorPlayerId:p.id,abilityId:ctx.abilityId,createdRound:s.round.roundNumber,basePower:Number(effect.basePower),attributes:[str(effect.attribute)],basic:effect.basic,...(isResidual?{residual:true}:{}),...(requestedCardId?{templateDefinitionId:requestedCardId}:{})}};
       }
       break;
     }
@@ -3672,6 +3683,26 @@ export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode
       break;
     }
     case 'close_cards': {
+      if (effect.ratio === 'half_ceil' && str(effect.cardId)) {
+        const targetDefId = str(effect.cardId);
+        const matching = s.cards.filter(c =>
+          c.controllerPlayerId === ctx.controllerId &&
+          c.definitionId === targetDefId &&
+          ['attack_area', 'field'].includes(c.zone) &&
+          runtime(s).cardState[c.instanceId]?.active === true &&
+          !runtime(s).cardState[c.instanceId]?.faceDown);
+        const toCloseCount = Math.ceil(matching.length / 2);
+        let closed = 0;
+        for (const candidate of matching) {
+          if (closed >= toCloseCount) break;
+          if (isCardCloseForbidden(s, candidate.instanceId)) continue;
+          closeOwnAttack(s, candidate.controllerPlayerId, candidate.instanceId);
+          closed++;
+        }
+        if (str(effect.resultVar)) ctx.variables[str(effect.resultVar)] = closed;
+        recordBinding(ctx, effect, closed);
+        break;
+      }
       const ref = str(effect.target), declaration = a.targets.find(t => t.id === ref && t.type === 'card_instance');
       if (!declaration || !Object.prototype.hasOwnProperty.call(ctx.selections, ref)) reject('invalid_target', 'Closing requires a declared selected card target');
       const ids = [...new Set(ctx.selections[ref] ?? [])];
@@ -6871,7 +6902,7 @@ function preflightFaceUpEffectPlaysAfterPreEffectMutations(
     runtime(preview).usedAbilities[`${ctx.sourceCardId}:${a.id}`] = preview.round.roundNumber;
   }
   if (limitType === 'per_game' || limitType === 'per_round') {
-    const usageKey = limitType === 'per_round' ? `${ctx.sourceCardId}:${a.id}:round:${preview.round.roundNumber}` : `${ctx.sourceCardId}:${a.id}`;
+    const usageKey = abilityUsageKey(preview, ctx.sourceCardId, a, limitType);
     runtime(preview).abilityUsage[usageKey] = (runtime(preview).abilityUsage[usageKey] ?? 0) + 1;
   }
   installOngoing(preview, ctx, a);
@@ -7068,12 +7099,15 @@ function executeAbilityMutable(s: GameState, ctx: EffectContext): void {
   
   // Update usage count
   if (limitType === 'per_game' || limitType === 'per_round') {
-    const usageKey = limitType === 'per_round' ? `${ctx.sourceCardId}:${a.id}:round:${s.round.roundNumber}` : `${ctx.sourceCardId}:${a.id}`;
+    const usageKey = abilityUsageKey(s, ctx.sourceCardId, a, limitType);
     runtime(s).abilityUsage[usageKey] = (runtime(s).abilityUsage[usageKey] ?? 0) + 1;
   }
   
   installOngoing(s, ctx, a);
   executeEffects(s, ctx, [...a.effects, ...a.creates]);
+  if (!runtime(s).pendingDecision && isClosedTemporarySource(s, ctx.sourceCardId)) {
+    dissolveTemporaryAttacks(s, { expireAtRoundEnd: false });
+  }
 }
 
 function stageDelayedActivation(s: GameState, trigger: TriggeredAbility, ability: AuthoringAbility, event: AbilityEvent): void {
@@ -7262,6 +7296,7 @@ function processEventWithinDispatch(s: GameState, event: AbilityEvent): void {
     ? r.pendingBattleTerminalEvent : event;
   const triggered = collectTriggeredAbilities(s, triggerEvent);
   for (const t of triggered) {
+    if (!s.cards.some(c => c.instanceId === t.cardInstanceId)) continue;
     const a = abilityDefinition(s, t.cardInstanceId, t.abilityId);
     if (isAcceptedBattlePaidCostRefundAbility(a)) {
       const terminal = r.pendingBattleTerminalEvent;
@@ -7287,7 +7322,10 @@ function processEventWithinDispatch(s: GameState, event: AbilityEvent): void {
         runtime(s).responseWindows.push(w);
       }
       w.choices.push(t);
-    } else executeAbility(s, context(s, t.cardInstanceId, t.abilityId, event));
+    } else {
+      if (!s.cards.some(c => c.instanceId === t.cardInstanceId) || abilityLimitReached(s, t.cardInstanceId, a)) continue;
+      executeAbility(s, context(s, t.cardInstanceId, t.abilityId, event));
+    }
   }
   for (const triggeredEventRule of collectTriggeredEventRuleAbilities(s, event)) {
     executeEventRuleAbility(s, triggeredEventRule.ruleInstanceId, triggeredEventRule.abilityId, event);

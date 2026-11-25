@@ -11,6 +11,8 @@ export interface TemporaryAttack {
   basePower: number;
   attributes: string[];
   basic: boolean;
+  residual?: boolean;
+  templateDefinitionId?: string;
   copiedFrom?: string;
   copiedPlayIndex?: number;
 }
@@ -18,7 +20,7 @@ export interface TemporaryAttack {
 const attributes = ['力量', '迅捷', '魔术', '特殊'];
 const attackTypes = ['servant_skill', 'servant_deck_card', 'servant_attack', 'basic_attack', 'master_deck_card'];
 const metadataKeys = ['version', 'sourceCardId', 'sourceDefinitionId', 'creatorPlayerId', 'abilityId',
-  'createdRound', 'basePower', 'attributes', 'basic', 'copiedFrom', 'copiedPlayIndex'];
+  'createdRound', 'basePower', 'attributes', 'basic', 'residual', 'templateDefinitionId', 'copiedFrom', 'copiedPlayIndex'];
 
 function record(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === 'object' && !Array.isArray(value);
@@ -50,6 +52,14 @@ export function effectiveCardDefinition(state: GameState, instanceId: string): A
   const temporary = state.abilityRuntime?.cardState[instanceId]?.temporaryAttack;
   if (!canonical || !temporary) return canonical;
   if (temporary.copiedFrom) return { ...canonical, name: `临时复制 · ${canonical.name}` };
+  if (temporary.templateDefinitionId && canonical.id === temporary.templateDefinitionId) {
+    return {
+      ...canonical,
+      cardType: temporary.basic ? 'basic_attack' : 'servant_attack',
+      cardFace: { typeLabel: temporary.attributes.join(' / '), attributes: [...temporary.attributes], basePower: temporary.basePower, cost: 0 },
+      playRequirements: [],
+    };
+  }
   return {
     ...canonical,
     name: `临时${temporary.basic ? '基础' : ''}攻击`,
@@ -146,8 +156,11 @@ export function dissolveTemporaryAttacks(state: GameState, options: {preserveSou
     const physical = runtime.cardState[card.instanceId];
     const temporary = physical?.temporaryAttack;
     if (card.instanceId === options.preserveSourceId || isTemporaryContinuationAnchor(state,card.instanceId)) return false;
-    return !!temporary && (temporary.createdRound !== state.round.roundNumber || state.round.activePhase === 'round_end' && options.expireAtRoundEnd !== false && !pendingResolution(state) ||
-      card.zone !== 'attack_area' || !physical.active || physical.faceDown);
+    if (!temporary) return false;
+    const roundExpired = temporary.residual === true
+      ? false
+      : (temporary.createdRound !== state.round.roundNumber || (state.round.activePhase === 'round_end' && options.expireAtRoundEnd !== false && !pendingResolution(state)));
+    return roundExpired || card.zone !== 'attack_area' || !physical.active || physical.faceDown;
   }).map(card => card.instanceId));
   if (!removed.size) return;
   for (const card of state.cards) {
@@ -196,12 +209,18 @@ export function validTemporaryAttackState(state: GameState): boolean {
     if (physical.temporaryAttack === undefined) continue;
     const temporary = physical.temporaryAttack;
     const card = state.cards.find(candidate => candidate.instanceId === id);
+    const isResidualTemp = temporary.residual === true;
+    const validRound = isResidualTemp
+      ? (Number.isSafeInteger(temporary.createdRound) && temporary.createdRound >= 1 && temporary.createdRound <= state.round.roundNumber)
+      : (temporary.createdRound === state.round.roundNumber && Number.isSafeInteger(temporary.createdRound));
     if (!record(temporary) || Object.keys(temporary).some(key => !metadataKeys.includes(key)) || ![1,2].includes(temporary.version) ||
-      temporary.createdRound !== state.round.roundNumber || !Number.isSafeInteger(temporary.createdRound) ||
+      !validRound ||
+      (temporary.residual !== undefined && typeof temporary.residual !== 'boolean') ||
+      (temporary.templateDefinitionId !== undefined && typeof temporary.templateDefinitionId !== 'string') ||
       !Number.isFinite(temporary.basePower) || temporary.version === 1 && (!Number.isSafeInteger(temporary.basePower) || temporary.basePower < 0 || temporary.basePower > 100) ||
       typeof temporary.basic !== 'boolean' || !Array.isArray(temporary.attributes) || !temporary.attributes.every(a=>typeof a==='string') || temporary.version===1 && (temporary.attributes.length!==1 || !attributes.includes(temporary.attributes[0]!)) || !card || !/^temporary-attack-[1-9][0-9]*$/.test(id) ||
       card.generatedBy !== temporary.sourceCardId || (!isTemporaryContinuationAnchor(state,id) && (card.zone !== 'attack_area' || !physical.active || physical.faceDown)) ||
-      physical.playedRound !== temporary.createdRound || state.round.activePhase === 'round_end' && !pendingResolution(state)) return false;
+      physical.playedRound !== temporary.createdRound || (!isResidualTemp && state.round.activePhase === 'round_end' && !pendingResolution(state))) return false;
     const source = state.cards.find(candidate => candidate.instanceId === temporary.sourceCardId);
     const dissolved = dissolvedTemporarySource(state, temporary.sourceCardId);
     const validDissolvedSource = dissolved?.details?.definitionId === temporary.sourceDefinitionId &&
@@ -212,7 +231,8 @@ export function validTemporaryAttackState(state: GameState): boolean {
       !state.players.some(player => player.id === temporary.creatorPlayerId) ||
       !state.players.some(player => player.id === card.controllerPlayerId)) return false;
     if (temporary.copiedFrom !== undefined) {
-      if (typeof temporary.copiedFrom !== 'string' || temporary.copiedFrom === temporary.sourceCardId) return false;
+      if (typeof temporary.copiedFrom !== 'string' || temporary.copiedFrom === temporary.sourceCardId ||
+        temporary.residual !== undefined || temporary.templateDefinitionId !== undefined) return false;
       const fact = Number.isSafeInteger(temporary.copiedPlayIndex) ? runtime.attackPlayFacts?.[temporary.copiedPlayIndex!] : undefined;
       if (!fact || fact.instanceId !== temporary.copiedFrom || fact.playerId !== temporary.creatorPlayerId ||
         fact.round !== temporary.createdRound || fact.faceDown || fact.definitionId !== card.definitionId ||
@@ -220,9 +240,14 @@ export function validTemporaryAttackState(state: GameState): boolean {
         (typeof template.cardFace.basePower === 'number' ? template.cardFace.basePower : 0) !== temporary.basePower ||
         JSON.stringify(template.cardFace.attributes ?? []) !== JSON.stringify(temporary.attributes) ||
         (template.cardType === 'basic_attack') !== temporary.basic || !someNode([...producer.effects, ...producer.creates], node => node.type === 'copy_temporary_attack')) return false;
-    } else if (temporary.version !== 1 || temporary.copiedPlayIndex !== undefined || template.cardType !== 'basic_attack' || template.abilities.length ||
-      !someNode([...producer.effects, ...producer.creates], node => node.type === 'create_temporary_attack' && node.basePower === temporary.basePower &&
-        node.attribute === temporary.attributes[0] && node.basic === temporary.basic)) return false;
+    } else if (temporary.version !== 1 || temporary.copiedPlayIndex !== undefined ||
+      (temporary.templateDefinitionId !== undefined
+        ? (card.definitionId !== temporary.templateDefinitionId ||
+            !someNode([...producer.effects, ...producer.creates], node => node.type === 'create_temporary_attack' && node.basePower === temporary.basePower &&
+              node.attribute === temporary.attributes[0] && node.basic === temporary.basic && node.cardId === temporary.templateDefinitionId && Boolean(node.residual) === Boolean(temporary.residual)))
+        : (template.cardType !== 'basic_attack' || template.abilities.length ||
+            !someNode([...producer.effects, ...producer.creates], node => node.type === 'create_temporary_attack' && node.basePower === temporary.basePower &&
+              node.attribute === temporary.attributes[0] && node.basic === temporary.basic && node.cardId === undefined && Boolean(node.residual) === Boolean(temporary.residual))))) return false;
   }
   return true;
 }
