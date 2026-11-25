@@ -89,6 +89,13 @@ export function isMovedThisRoundChoiceOptionGate(value: unknown): value is RuleN
   return Object.keys(gate).length === 3 && gate.type === 'gt' && gate.right === 0 &&
     Object.keys(left).length === 1 && left.var === 'controller.movement_distance_this_round';
 }
+/** A choice option also supports a typed controller mana threshold gate. */
+export function isManaThresholdChoiceOptionGate(value: unknown): value is RuleNode[] {
+  if (!Array.isArray(value) || value.length !== 1) return false;
+  const gate = node(value[0]);
+  return Object.keys(gate).length === 2 && gate.type === 'controller_mana_at_least' &&
+    typeof gate.value === 'number' && Number.isSafeInteger(gate.value) && gate.value >= 0;
+}
 
 export const ENCOUNTER_DISCARD_POWER_EFFECT = 'move_encountered_opponent_and_reduce_power_by_discard';
 export const ENCOUNTERED_OPPONENT_SELECTOR = 'opponents_encountered_on_battlefield_this_round';
@@ -741,7 +748,7 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
           !(n.type === JOINT_OTHER_ATTACK_MODIFIER_EFFECT && key === 'manaCostIncrease') &&
           !(n.type === SAME_BATTLEFIELD_TURN_ORDER_ATTACK_EFFECT && key === 'lossVp') && !exactRecycleNode && !reactionEffect &&
         !(n.type === 'create_temporary_attack' && ['basePower', 'basic', 'cardId', 'residual'].includes(key)) &&
-        !(n.type === 'close_cards' && ['ratio', 'cardId'].includes(key)) &&
+        !(n.type === 'close_cards' && ['ratio', 'cardId', 'cardIds', 'selection'].includes(key)) &&
         !(n.type === 'power_bonus' && key === 'starts')) issue(`${path}.${key}`, 'Unmapped mechanic field', abilityId);
       if (n.type === 'power_bonus' && n.starts !== undefined && !['immediate', 'next_round'].includes(str(n.starts))) {
         issue(`${path}.starts`, 'Unsupported power_bonus starts value', abilityId);
@@ -832,7 +839,10 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
           node(target.count).min === 0 && node(target.count).max === 1;
         const acceptedProportionalClose = !n.target && n.ratio === 'half_ceil' && typeof n.cardId === 'string' && n.cardId.length > 0 &&
           Object.keys(n).every(k => ['type', 'id', 'cardId', 'ratio', 'resultVar', 'bind'].includes(k));
-        if (!acceptedProportionalClose && ((!acceptedSameBasePower && !acceptedEngagedBoardClose) ||
+        const acceptedExplicitIdsClose = !n.target && n.selection === 'all' && Array.isArray(n.cardIds) && n.cardIds.length > 0 &&
+          n.cardIds.every((entry: unknown) => typeof entry === 'string' && entry.length > 0) &&
+          Object.keys(n).every(k => ['type', 'id', 'cardIds', 'selection', 'resultVar', 'bind'].includes(k));
+        if (!acceptedProportionalClose && !acceptedExplicitIdsClose && ((!acceptedSameBasePower && !acceptedEngagedBoardClose) ||
             Object.keys(n).some(k => !['type','id','target','resultVar','bind'].includes(k)))) {
           issue(path, 'Close requires a declared card target and an accepted selector/envelope', abilityId);
         }
@@ -1093,7 +1103,7 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
         if (!['card_instance', 'location', 'choice', 'player', 'event_card'].includes(str(target.type))) issue('targets.type', 'Unmapped target type', id);
         if (target.type === 'choice') {
           for (const [index, option] of nodes(target.options).entries()) {
-            if (option.conditions !== undefined && !isMovedThisRoundChoiceOptionGate(option.conditions)) {
+            if (option.conditions !== undefined && !isMovedThisRoundChoiceOptionGate(option.conditions) && !isManaThresholdChoiceOptionGate(option.conditions)) {
               issue(`targets.options[${index}].conditions`, 'Unsupported choice option gate', id);
             }
           }

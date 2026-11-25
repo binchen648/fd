@@ -79,7 +79,7 @@ import { boundCardInfo } from './binding-cards';
 import { cleanupStatuses, installStatus } from './status';
 import { movementLockAt } from './movement-locks';
 
-import { ENCOUNTER_DISCARD_POWER_EFFECT, ENCOUNTERED_OPPONENT_SELECTOR, isAcceptedEncounterDiscardPowerAbility, isAcceptedLocationManaTrigger, isBattleOpponentCountReward, isPostScoringAttackComparisonPenalty, STRONGER_MATCHING_ATTACK_WIN_CONDITION, isMovedThisRoundChoiceOptionGate, declaredStoredCardValueIds, node, nodes, str, isAcceptedTerrainLayer, isAcceptedControllerSkillManaException, isAcceptedSourceBoundAggregate, isAcceptedSourceCardModifier, validManaCostAuraModifier } from './loader';
+import { ENCOUNTER_DISCARD_POWER_EFFECT, ENCOUNTERED_OPPONENT_SELECTOR, isAcceptedEncounterDiscardPowerAbility, isAcceptedLocationManaTrigger, isBattleOpponentCountReward, isPostScoringAttackComparisonPenalty, STRONGER_MATCHING_ATTACK_WIN_CONDITION, isMovedThisRoundChoiceOptionGate, isManaThresholdChoiceOptionGate, declaredStoredCardValueIds, node, nodes, str, isAcceptedTerrainLayer, isAcceptedControllerSkillManaException, isAcceptedSourceBoundAggregate, isAcceptedSourceCardModifier, validManaCostAuraModifier } from './loader';
 import { hostOperations } from './types';
 import { isCardZoneCoreDirectActionRouteCandidate, isCardZoneCoreDirectActionSemantic } from './card-zone-result-binding';
 export { isCardZoneCoreDirectActionRouteCandidate, isCardZoneCoreDirectActionSemantic } from './card-zone-result-binding';
@@ -1133,8 +1133,10 @@ function candidates(s: GameState, ctx: EffectContext, target: RuleNode): string[
     if (ability && isAcceptedDefinitionSetRelocationAbility(ability) && !canRelocateDefinitionSet(s, ctx, ability)) return [];
     const openingEffect = ability?.effects[0];
     return nodes(target.options).filter(option => {
-      if (option.conditions !== undefined &&
-          (!isMovedThisRoundChoiceOptionGate(option.conditions) || !condition(s, ctx, option.conditions[0]!))) return false;
+      if (option.conditions !== undefined) {
+        if (!isMovedThisRoundChoiceOptionGate(option.conditions) && !isManaThresholdChoiceOptionGate(option.conditions)) return false;
+        if (!condition(s, ctx, option.conditions[0]!)) return false;
+      }
       if (openingEffect?.type !== 'branch') return true;
       const branch = nodes(openingEffect.branches).find(branch => {
         const gate = node(branch.if);
@@ -3430,7 +3432,11 @@ export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode
       const movable = selected.filter(id => !isProtectedFromOpponentEffects(s, card(s, id).controllerPlayerId, p.id));
       const moved = movable.reduce((sum, id) => sum + moveCard(s, id, str(node(effect.to).zone)), 0);
       if (effect.activate === true || effect.face === 'face_up') {
-        selected.forEach(id => { const state = runtime(s).cardState[id]; if (state) { state.active = true; state.faceDown = false; } });
+        selected.forEach(id => {
+          const state = runtime(s).cardState[id];
+          if (state) { state.active = true; state.faceDown = false; }
+          card(s, id).visibility = { scope: 'public' };
+        });
       }
       if (effect.deactivate === true || effect.face === 'face_down') {
         selected.forEach(id => { const state = runtime(s).cardState[id]; if (state) { state.active = false; state.faceDown = true; delete state.values; } });
@@ -3705,6 +3711,24 @@ export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode
       break;
     }
     case 'close_cards': {
+      if (effect.selection === 'all' && Array.isArray(effect.cardIds) && effect.cardIds.length > 0) {
+        const wanted = new Set(effect.cardIds.map(String));
+        const matching = s.cards.filter(c =>
+          c.controllerPlayerId === ctx.controllerId &&
+          wanted.has(c.definitionId) &&
+          ['attack_area', 'field'].includes(c.zone) &&
+          runtime(s).cardState[c.instanceId]?.active === true &&
+          !runtime(s).cardState[c.instanceId]?.faceDown);
+        let closed = 0;
+        for (const candidate of matching) {
+          if (isCardCloseForbidden(s, candidate.instanceId)) continue;
+          closeOwnAttack(s, candidate.controllerPlayerId, candidate.instanceId);
+          closed++;
+        }
+        if (str(effect.resultVar)) ctx.variables[str(effect.resultVar)] = closed;
+        recordBinding(ctx, effect, closed);
+        break;
+      }
       if (effect.ratio === 'half_ceil' && str(effect.cardId)) {
         const targetDefId = str(effect.cardId);
         const matching = s.cards.filter(c =>
@@ -3867,6 +3891,11 @@ function findPendingTargetRestoreSpec(
     }
     if (target.type === 'player' && target.selection === 'all' && effect.type === 'draw_cards') {
       if (choices.length > max) reject('invalid_count', 'All-player draw targets exceed the declared bound');
+      ctx.selections[targetRef] = choices;
+      continue;
+    }
+    if (target.type === 'card_instance' && target.selection === 'all' && effect.type === 'move_card') {
+      if (choices.length > max) reject('invalid_count', 'All-card move targets exceed the declared bound');
       ctx.selections[targetRef] = choices;
       continue;
     }
