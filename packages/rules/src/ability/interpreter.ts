@@ -3981,7 +3981,7 @@ export function isDeferredAbilityRuntimeProvenanceValidForRestore(s: GameState):
       if (!source || source.generatedBy || !ability || !isOuterGodLifeAbilitySemantic(ability)) return false;
       const definition = r.pack.cards[source.definitionId] as ExecutableCardDefinition | undefined;
       const recipient = s.players.find((candidate) => candidate.id === entry.recipientPlayerId);
-      return !!definition && definition.cardType === 'servant_skill' && definition.cardFace.semanticCategory === 'outer_god_life' &&
+      return !!definition && ['servant_skill', 'servant_deck_card'].includes(definition.cardType) && definition.cardFace.semanticCategory === 'outer_god_life' &&
         typeof definition.ownerId === 'string' && !!recipient && recipient.servantCardId === definition.ownerId;
     })) return false;
 

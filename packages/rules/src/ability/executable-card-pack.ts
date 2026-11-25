@@ -1,4 +1,5 @@
 import { printedLegacyBasicAttackFace, printedLegacyBasicFaces } from './printed-legacy-basic-attacks';
+import { OUTER_GOD_LIFE_CATEGORY } from './outer-god-life';
 import { isActualLossPowerCandidate, lowerActualLossPower } from './actual-loss-power';
 import type {
   BasicAttackDictionary,
@@ -449,10 +450,76 @@ function defaultCommandSpellCard(masterId: string): AuthoringCard {
   };
 }
 
+function defaultOuterGodLifeDeckCard(servantId: string): AuthoringCard {
+  const id = `${servantId}.deck.x-foreigner`;
+  return {
+    id,
+    name: '领域外生命',
+    cardType: 'servant_deck_card',
+    cardFace: {
+      typeLabel: '特殊',
+      attributes: ['特殊'],
+      cost: 1,
+      basePower: 0,
+      semanticCategory: OUTER_GOD_LIFE_CATEGORY,
+    },
+    playTiming: { phase: 'action', window: 'controller_play_card_window' },
+    playRequirements: [],
+    mode: 'automatic',
+    abilities: [
+      {
+        id: `${id}.reveal`,
+        kind: 'declaration_reveal',
+        printedClause: '【真名解放】',
+        activation: { trigger: 'on_use_declared', requiresSourceState: 'active' },
+        conditions: [],
+        targets: [],
+        effects: [{ type: 'reveal_information', subject: 'controller.servant', scope: 'servant_package' }],
+        cost: [],
+        ruleModifiers: [],
+        creates: [],
+        lifecycle: {},
+        responseWindow: {},
+        limit: {},
+        visibility: {},
+        execution: { mode: 'automatic', allowedOperations: [] },
+      },
+      {
+        id: `${id}.outer-god-life`,
+        kind: 'phase_action',
+        printedClause: '【真名解放】\n你和该从者各获得+6合计威力（若你是该从者，该效果不会令你+12合计威力）。\n战斗阶段结束后，将此牌加入该从者的弃牌堆。',
+        activation: { phase: 'combat', opens: 'controller_combat_action_window', requiresSourceState: 'active' },
+        conditions: [],
+        targets: [],
+        effects: [
+          { type: 'adjust_round_total_power', recipients: ['controller', 'source_servant_owner'], amount: 6, dedupe: true },
+          { type: 'schedule_source_card_return', recipient: 'source_servant_owner' },
+        ],
+        cost: [],
+        ruleModifiers: [],
+        creates: [],
+        lifecycle: {},
+        responseWindow: {},
+        limit: {},
+        visibility: {},
+        execution: { mode: 'automatic', allowedOperations: [] },
+      },
+    ],
+  };
+}
+
 function mapDeckEntry(cardId: string, archive: RuleArchive): string {
   const lower = cardId.toLowerCase();
   const named = namedLegacyDeckIds[lower];
   if (named) return named;
+  if (lower === 'card.x-foreigner') {
+    const outerGodCards = archive.cards.filter(
+      (card) => card.cardType === 'servant_deck_card' &&
+        (card.cardFace as { semanticCategory?: string } | undefined)?.semanticCategory === OUTER_GOD_LIFE_CATEGORY,
+    );
+    if (outerGodCards.length > 1) throw new Error(`Ambiguous outer_god_life deck card for ${archive.id}`);
+    return outerGodCards.length === 1 ? outerGodCards[0]!.id : `${archive.id}.deck.x-foreigner`;
+  }
   if (printedLegacyBasicAttackFace(lower)) return lower;
   const definitions = archive.cards.filter(card => card.id === cardId);
   if (definitions.length === 1 && definitions[0]?.cardType === 'servant_deck_card') return definitions[0].id;
@@ -882,6 +949,19 @@ export function compileExecutableCardPack(input: CompileInput): ExecutableCardPa
       if (!Number.isSafeInteger(entry.count ?? 1) || (entry.count ?? 1) < 1) throw new Error(`Invalid deck count for ${archive.id}:${entry.cardId}`);
       return Array.from({ length: entry.count ?? 1 }, () => mapDeckEntry(entry.cardId, archive));
     });
+    const generatedForeignerId = `${archive.id}.deck.x-foreigner`;
+    if (deck.includes(generatedForeignerId)) {
+      const existing = cards[generatedForeignerId];
+      if (existing) {
+        if (existing.cardType !== 'servant_deck_card' || existing.cardFace.semanticCategory !== OUTER_GOD_LIFE_CATEGORY) {
+          throw new Error(`Duplicate generated card definition: ${generatedForeignerId}`);
+        }
+      } else {
+        const definition = defaultOuterGodLifeDeckCard(archive.id);
+        if (eventRules[definition.id]) throw new Error(`Duplicate generated card definition: ${definition.id}`);
+        cards[definition.id] = executableDefinition(definition, archive.id);
+      }
+    }
     if (deck.length !== 12) throw new Error(`${archive.id} deck must contain exactly 12 cards; found ${deck.length}`);
     for (const cardId of deck) if (!cards[cardId]) throw new Error(`${archive.id} references missing card ${cardId}`);
     decks[archive.id] = deck;
