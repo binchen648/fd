@@ -730,7 +730,11 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
           !(n.type === JOINT_OTHER_ATTACK_MODIFIER_EFFECT && key === 'manaCostIncrease') &&
           !(n.type === SAME_BATTLEFIELD_TURN_ORDER_ATTACK_EFFECT && key === 'lossVp') && !exactRecycleNode && !reactionEffect &&
         !(n.type === 'create_temporary_attack' && ['basePower', 'basic', 'cardId', 'residual'].includes(key)) &&
-        !(n.type === 'close_cards' && ['ratio', 'cardId'].includes(key))) issue(`${path}.${key}`, 'Unmapped mechanic field', abilityId);
+        !(n.type === 'close_cards' && ['ratio', 'cardId'].includes(key)) &&
+        !(n.type === 'power_bonus' && key === 'starts')) issue(`${path}.${key}`, 'Unmapped mechanic field', abilityId);
+      if (n.type === 'power_bonus' && n.starts !== undefined && !['immediate', 'next_round'].includes(str(n.starts))) {
+        issue(`${path}.starts`, 'Unsupported power_bonus starts value', abilityId);
+      }
       if (n.type && !supportedTypes.has(str(n.type))) issue(`${path}.type`, `Unmapped type: ${str(n.type)}`, abilityId);
       if (n.op && !formulaOps.has(str(n.op))) issue(`${path}.op`, `Unmapped formula: ${str(n.op)}`, abilityId);
       if (n.op) validateFormulaNode(n, path, abilityId);
@@ -951,8 +955,8 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
       if (activation.step) issue('activation.step', 'Subphase step mapping is not implemented', id);
       if (!['phase_action', 'passive', 'residual', 'declaration_reveal', 'conditional_reveal', 'forced_trigger', 'optional_trigger', 'response', 'continuous_formula'].includes(str(a.kind))) issue('kind', 'Unmapped ability kind', id);
       if (a.copies || a.transforms) issue('copies/transforms', 'Copy and transformation handlers are not implemented', id);
-      if (lifecycle.starts && lifecycle.starts !== 'immediate') issue('lifecycle.starts', 'Only immediate lifecycle starts are supported', id);
-      if (lifecycle.duration && !['round_count', 'while_card_active', 'while_active', 'this_round'].includes(str(lifecycle.duration))) issue('lifecycle.duration', 'Unmapped lifecycle', id);
+      if (lifecycle.starts && !['immediate', 'next_round'].includes(str(lifecycle.starts))) issue('lifecycle.starts', 'Only immediate or next_round lifecycle starts are supported', id);
+      if (lifecycle.duration && !['round_count', 'while_card_active', 'while_active', 'this_round', 'next_round'].includes(str(lifecycle.duration))) issue('lifecycle.duration', 'Unmapped lifecycle', id);
       if (lifecycle.duration === 'round_count' && (!Number.isInteger(lifecycle.rounds) || Number(lifecycle.rounds) < 1)) issue('lifecycle.rounds', 'Expected positive round count', id);
       if (lifecycle.cleanup && !['expire_after_duration', 'when_card_leaves_active_area', 'remain_active', 'close_at_round_end', 'discard_at_round_end', 'remove_from_game'].includes(str(lifecycle.cleanup))) issue('lifecycle.cleanup', 'Unmapped cleanup', id);
       if (lifecycle.sourceValidity !== undefined) {

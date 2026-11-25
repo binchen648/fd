@@ -135,7 +135,7 @@ export interface ResponseWindow {
 export interface RuleModifier { sourceCardId: string; controllerId: PlayerId; definition: RuleNode }
 export interface OngoingEffect {
   id: string; sourceCardId: string; abilityId: string; controllerId: PlayerId;
-  starts: 'immediate'; duration: string; startRound: number; expiresAtRound?: number;
+  starts: 'immediate' | 'next_round'; duration: string; startRound: number; expiresAtRound?: number;
   cleanup: string; ruleModifiers: RuleModifier[]; publicZones: string[]; sourceMustRemainActive?: boolean;
   policyKey?: string; sourceDefinitionIdAtInstall?: string; sourceValidityPolicyId?: string; installedRevision?: number;
 }

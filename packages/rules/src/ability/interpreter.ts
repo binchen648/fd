@@ -863,6 +863,7 @@ function continuousManaCostAddition(s: GameState, target: CardInstance): number 
   }
   for (const ongoing of r.ongoingEffects) {
     if (!ongoing.ruleModifiers.some(modifier => modifier.definition.rule === 'card.manaCost') ||
+        (ongoing.starts === 'next_round' && s.round.roundNumber < ongoing.startRound + 1) ||
         (ongoing.expiresAtRound !== undefined && s.round.roundNumber >= ongoing.expiresAtRound) ||
         !sourceBoundOngoingIsLive(s, ongoing)) continue;
     const ability = definition(s, ongoing.sourceCardId)?.abilities.find(candidate => candidate.id === ongoing.abilityId);
@@ -921,13 +922,16 @@ function sourceBoundOngoingIsLive(s: GameState, ongoing: OngoingEffect): boolean
   if (!validity.supported) reject('resolution_failed', 'Unknown lifecycle source-validity policy');
   return validity.valid;
 }
-export function liveOngoing(s: GameState): OngoingEffect[] {
-
-  return runtime(s).ongoingEffects.filter(o =>
-    sourceBoundOngoingIsLive(s, o) &&
+function ongoingRetained(s: GameState, o: OngoingEffect): boolean {
+  return sourceBoundOngoingIsLive(s, o) &&
     (!o.publicZones.includes('hand') || s.round.activePhase !== 'round_end' || roundEndDispatchInProgress.has(s) ||
       !!runtime(s).pendingDecision || runtime(s).responseWindows.length > 0 || runtime(s).hostRequests.length > 0) &&
-    (o.expiresAtRound === undefined || s.round.roundNumber < o.expiresAtRound));
+    (o.expiresAtRound === undefined || s.round.roundNumber < o.expiresAtRound);
+}
+export function liveOngoing(s: GameState): OngoingEffect[] {
+  return runtime(s).ongoingEffects.filter(o =>
+    ongoingRetained(s, o) &&
+    (o.starts !== 'next_round' || s.round.roundNumber >= o.startRound + 1));
 }
 /** Resolve a modifier scope to the player ids it applies to. Single source of truth for "对谁". */
 export function subjectPlayerIds(s: GameState, scope: RuleNode, controllerId: string, sourceCardId?: string): string[] {
@@ -2624,13 +2628,18 @@ function installCreatedPowerModifier(s: GameState, ctx: EffectContext, effect: R
     return;
   }
   if (modifier.type !== 'power_bonus') reject('unsupported', 'Unsupported created modifier');
+  const starts: 'immediate' | 'next_round' = str(modifier.starts) === 'next_round' || duration === 'next_round' ? 'next_round' : 'immediate';
+  const effectiveStart = starts === 'next_round' ? s.round.roundNumber + 1 : s.round.roundNumber;
+  const modifierExpiresAtRound = duration === 'round_count'
+    ? effectiveStart + Math.max(1, Number(node(modifier.rounds).value ?? modifier.rounds ?? 1))
+    : effectiveStart + 1;
   const amount = numeric(s, ctx, modifier.amount ?? modifier.value ?? 0);
   const retainSettledPower = !!runtime(s).cardState[ctx.sourceCardId]?.temporaryAttack?.copiedFrom &&
     subject !== 'source_card' && modifier.sourceMustRemainActive !== true && duration === 'this_round' && ['add', 'set'].includes(operation) && Number.isFinite(amount);
   if (aggregate === 'total') {
     runtime(s).ongoingEffects.push({
       id: nextId(s, 'created-total-power'), sourceCardId: ctx.sourceCardId, abilityId: ctx.abilityId, controllerId: ctx.controllerId,
-      starts: 'immediate', duration, startRound: s.round.roundNumber, expiresAtRound: s.round.roundNumber + 1,
+      starts, duration, startRound: s.round.roundNumber, expiresAtRound: modifierExpiresAtRound,
       cleanup: retainSettledPower ? '' : 'expire_after_duration', sourceMustRemainActive: modifier.sourceMustRemainActive === true,
       ruleModifiers: [{
         sourceCardId: ctx.sourceCardId, controllerId: ctx.controllerId,
@@ -2654,10 +2663,10 @@ function installCreatedPowerModifier(s: GameState, ctx: EffectContext, effect: R
     sourceCardId: ctx.sourceCardId,
     abilityId: ctx.abilityId,
     controllerId: ctx.controllerId,
-    starts: 'immediate',
+    starts,
     duration,
     startRound: s.round.roundNumber,
-    expiresAtRound: s.round.roundNumber + 1,
+    expiresAtRound: modifierExpiresAtRound,
     cleanup: retainSettledPower ? '' : 'expire_after_duration',
     sourceMustRemainActive: subject === 'source_card',
     ruleModifiers: [{
@@ -2820,10 +2829,16 @@ function installOngoing(s: GameState, ctx: EffectContext, a: AuthoringAbility): 
   }
   const key = `${ctx.sourceCardId}:${a.id}`;
   if (r.ongoingEffects.some(o => o.id === key)) return;
-  const rounds = duration === 'this_round' ? 1 : duration === 'round_count' ? Number(a.lifecycle.rounds) : undefined;
+  const starts: 'immediate' | 'next_round' = str(a.lifecycle.starts) === 'next_round' || duration === 'next_round' ? 'next_round' : 'immediate';
+  const effectiveStart = starts === 'next_round' ? s.round.roundNumber + 1 : s.round.roundNumber;
+  const expiresAtRound = duration === 'this_round' || duration === 'next_round'
+    ? effectiveStart + 1
+    : duration === 'round_count'
+      ? effectiveStart + Math.max(1, Number(a.lifecycle.rounds))
+      : undefined;
   const ruleModifiers = applicableModifiers.map(m => ({ sourceCardId: ctx.sourceCardId, controllerId: ctx.controllerId, definition: m }));
   r.ongoingEffects.push({ id: key, sourceCardId: ctx.sourceCardId, abilityId: a.id, controllerId: ctx.controllerId,
-    starts: 'immediate', duration, startRound: s.round.roundNumber, ...(rounds !== undefined ? { expiresAtRound: s.round.roundNumber + rounds } : {}),
+    starts, duration, startRound: s.round.roundNumber, ...(expiresAtRound !== undefined ? { expiresAtRound } : {}),
     cleanup: str(a.lifecycle.cleanup), ruleModifiers, publicZones: [] });
 }
 function cleanupOngoing(s: GameState): void {
@@ -2846,7 +2861,7 @@ function cleanupOngoing(s: GameState): void {
       moveCard(s, o.sourceCardId, o.cleanup === 'remove_from_game' ? 'removed_from_game' : definition(s, o.sourceCardId)?.cardType === 'servant_skill' ? 'skill' : 'discard');
     }
   }
-  r.ongoingEffects = liveOngoing(s);
+  r.ongoingEffects = r.ongoingEffects.filter(o => ongoingRetained(s, o));
   for (const physical of Object.values(r.cardState)) {
     const jointPower = physical.jointPlayPower;
     if (!jointPower) continue;
@@ -4543,7 +4558,10 @@ function stageCombatOpponentPowerVpReward(s: GameState, ctx: EffectContext, a: A
 
 function isResidualAttackCardDefinition(cardDefinition: AuthoringCard | undefined): boolean {
   return !!cardDefinition && cardDefinition.abilities.some((ability) =>
-    ability.kind === 'residual' && !['discard_at_round_end', 'close_at_round_end'].includes(str(ability.lifecycle?.cleanup)));
+    ability.kind === 'residual' && (
+      !['discard_at_round_end', 'close_at_round_end'].includes(str(ability.lifecycle?.cleanup)) ||
+      (ability.lifecycle?.duration === 'round_count' && Number.isInteger(ability.lifecycle.rounds) && Number(ability.lifecycle.rounds) >= 2)
+    ));
 }
 function soleOpponentAttackCloseTarget(s: GameState, controllerId: string): string | undefined {
   const locationId = player(s, controllerId).locationId;

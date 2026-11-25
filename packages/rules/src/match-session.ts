@@ -512,7 +512,7 @@ function isRestoreAbilityEvent(value: unknown): boolean {
 
 function isRestoreOngoingEffect(value: unknown): boolean {
   return isRestoreRecord(value) && typeof value.id === 'string' && typeof value.sourceCardId === 'string' &&
-    typeof value.abilityId === 'string' && typeof value.controllerId === 'string' && value.starts === 'immediate' &&
+    typeof value.abilityId === 'string' && typeof value.controllerId === 'string' && (value.starts === 'immediate' || value.starts === 'next_round') &&
     typeof value.duration === 'string' && isRestoreSafeInteger(value.startRound, 1) &&
     (value.expiresAtRound === undefined || isRestoreSafeInteger(value.expiresAtRound, 1)) &&
     typeof value.cleanup === 'string' && Array.isArray(value.ruleModifiers) && value.ruleModifiers.every((entry) =>
@@ -3011,10 +3011,17 @@ export class MatchSession {
     for (const card of this.state.cards.filter((candidate) => candidate.zone === 'attack_area')) {
       if (this.state.abilityRuntime?.cardState[card.instanceId]?.temporaryAttack) continue;
       const definition = this.state.abilityRuntime?.pack.cards[card.definitionId] ?? this.rawCards.get(card.definitionId);
-      const abilities = (Array.isArray(definition?.abilities) ? definition.abilities : []) as Array<{ kind?: string; lifecycle?: { cleanup?: string } }>;
-      const shouldRemainActive = abilities.some((ability) =>
-        ability.kind === 'residual' &&
-        !['discard_at_round_end', 'close_at_round_end'].includes(String(ability.lifecycle?.cleanup ?? ''))) ?? false;
+      const abilities = (Array.isArray(definition?.abilities) ? definition.abilities : []) as Array<{ kind?: string; lifecycle?: { duration?: string; rounds?: number; cleanup?: string } }>;
+      const playedRound = this.state.abilityRuntime?.cardState[card.instanceId]?.playedRound;
+      const shouldRemainActive = abilities.some((ability) => {
+        if (ability.kind !== 'residual') return false;
+        const cleanup = String(ability.lifecycle?.cleanup ?? '');
+        if (!['discard_at_round_end', 'close_at_round_end'].includes(cleanup)) return true;
+        if (ability.lifecycle?.duration === 'round_count' && Number.isInteger(ability.lifecycle.rounds) && Number(ability.lifecycle.rounds) >= 2 && playedRound !== undefined) {
+          return this.state.round.roundNumber < playedRound + Number(ability.lifecycle.rounds) - 1;
+        }
+        return false;
+      });
       if (shouldRemainActive) continue;
       const closesToSkill = definition?.cardType === 'servant_skill' || definition?.cardType === 'master_skill';
       card.zone = closesToSkill ? 'skill' : 'discard';
