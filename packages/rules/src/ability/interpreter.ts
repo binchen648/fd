@@ -57,7 +57,7 @@ import { handRevealContractIssue, isRevealedHandCard, matchesRevealedHandInstanc
 import { approvedAdvanceGroup, isApprovedAdvanceGroupEffect } from './advance-group-play';
 import { withPhaseReplacement, replacementId, replacementLive, replacementWasUsed, actionEndTemplate, validPhaseTemplateState, phaseSourceActive } from './phase-replacement';
 import { isActualLossPowerCandidate, lowerActualLossPower } from './actual-loss-power';
-import { isAcceptedBattlefieldPlacement, supportsBattlefieldPlacement } from './battlefield-placement';
+import { isAcceptedBattlefieldPlacement, supportsAnchoredLocationPlacement, supportsBattlefieldPlacement, supportsNetherworldPlacement } from './battlefield-placement';
 import { isExactVpTransferCost } from './exact-vp-transfer';
 import {releaseTerrain,occupiedTerrainSlots} from './terrain-state';
 import { normalizeSquareAccelPlan } from './square-accel-contract';
@@ -290,12 +290,18 @@ function isCommandSpellCard(s: GameState, sourceId: string): boolean {
 function isRequiredAdditionalPlayCard(s: GameState, sourceId: string): boolean {
   return hasRequiredAdditionalPlayMarker(definition(s, sourceId));
 }
+function isOptionalAdditionalPlayCard(s: GameState, sourceId: string): boolean {
+  return definition(s, sourceId)?.additionalPlay === true;
+}
+function isExemptFromAttackPlayLimit(s: GameState, sourceId: string): boolean {
+  return isRequiredAdditionalPlayCard(s, sourceId) || isOptionalAdditionalPlayCard(s, sourceId);
+}
 function legacyAttackAreaCardsPlayedThisRound(s: GameState, playerId: string): number {
   return s.cards.filter(c =>
     c.controllerPlayerId === playerId &&
     c.zone === 'attack_area' &&
     runtime(s).cardState[c.instanceId]?.playedRound === s.round.roundNumber &&
-    !isRequiredAdditionalPlayCard(s, c.instanceId)).length;
+    !isExemptFromAttackPlayLimit(s, c.instanceId)).length;
 }
 function attacksDeclaredThisRound(s: GameState, playerId: string): number {
   const r = runtime(s);
@@ -313,9 +319,9 @@ function attackPlayAllowance(s: GameState, playerId: string): number {
   return normalAttackCount + extraAttackPlayAllowance(s, playerId) + persistentExtraAttackAllowance(s, playerId) + optionalRoundPlays(s, playerId);
 }
 function attackPlayLimitReached(s: GameState, playerId: string, sourceId: string, ignoreStaged = false): boolean {
-  if (!entersAttackArea(s, sourceId) || isRequiredAdditionalPlayCard(s, sourceId)) return false;
+  if (!entersAttackArea(s, sourceId) || isExemptFromAttackPlayLimit(s, sourceId)) return false;
   const staged = ignoreStaged ? 0 : (peekStagedAttacks(s)[playerId] ?? []).filter(choice =>
-    entersAttackArea(s, choice.cardInstanceId) && !isRequiredAdditionalPlayCard(s, choice.cardInstanceId)).length;
+    entersAttackArea(s, choice.cardInstanceId) && !isExemptFromAttackPlayLimit(s, choice.cardInstanceId)).length;
 
   return attacksDeclaredThisRound(s, playerId) + staged >= attackPlayAllowance(s, playerId);
 }
@@ -839,16 +845,17 @@ function readsStaticManaCostAura(ability: AuthoringAbility): boolean {
       ability.lifecycle.duration === 'while_card_active' && ability.lifecycle.sourceValidity === undefined));
 }
 
-function continuousManaCostAddition(s: GameState, target: CardInstance): number {
+function continuousManaCostAddition(s: GameState, target: CardInstance, baseCost: number): number {
   if (target.zone !== 'hand' && target.zone !== 'skill') return 0;
   const targetId = target.instanceId;
   const payerId = target.controllerPlayerId;
   const r = runtime(s);
+  let total = 0;
   const applies = (sourceId: string, controllerId: string, abilityId: string, modifier: RuleNode): number => {
     if (modifier.rule !== 'card.manaCost') return 0;
     if (!validManaCostAuraModifier(modifier)) reject('invalid_cost', 'Invalid mana-cost aura');
     if (!active(s, sourceId) || player(s, controllerId).status !== 'active' || player(s, payerId).status !== 'active') return 0;
-    const scope = node(modifier.scope), sourceLocation = player(s, controllerId).locationId;
+    const scope = node(modifier.scope), sourceLocation = r.cardState[sourceId]?.boardLocationId ?? player(s, controllerId).locationId;
     if (!sourceLocation || player(s, payerId).locationId !== sourceLocation || !Array.isArray(scope.zone) || !scope.zone.includes(target.zone) ||
         isProtectedFromOpponentEffects(s, payerId, controllerId)) return 0;
     const subject = str(scope.subject);
@@ -871,9 +878,13 @@ function continuousManaCostAddition(s: GameState, target: CardInstance): number 
     };
     if (!nodes(scope.constraints).every(matches) ||
         !nodes(modifier.conditions).every(filter => condition(s, ctx, filter))) return 0;
-    return Number(modifier.value);
+    const delta = Number(modifier.value);
+    if (modifier.max !== undefined && delta > 0) {
+      const running = baseCost + total;
+      return Math.min(delta, Math.max(0, Number(modifier.max) - running));
+    }
+    return delta;
   };
-  let total = 0;
   for (const source of s.cards) {
     if (source.zone !== 'field' && source.zone !== 'attack_area') continue;
     // Replacement overlays add phase actions only. Static auras follow the
@@ -926,7 +937,7 @@ export function cardManaCost(s: GameState, instanceId: string): number {
     const replayGrowth = definition(s, instanceId)?.abilities.some(isAcceptedPhysicalCardReplayGrowthAbility)
       ? runtime(s).cardPlayCountByInstance?.[instanceId] ?? 0 : 0;
     const base = rawCost + replayGrowth;
-    const aura = continuousManaCostAddition(s, source), total = base + aura;
+    const aura = continuousManaCostAddition(s, source, base), total = base + aura;
     if (!Number.isSafeInteger(rawCost) || !Number.isSafeInteger(replayGrowth) || replayGrowth < 0 || base < 0 || !Number.isSafeInteger(aura) || !Number.isSafeInteger(total)) {
       reject('invalid_cost', 'Card mana cost must be a safe nonnegative integer');
     }
@@ -1137,6 +1148,24 @@ function lockedBattlefieldIdsForMovement(s: GameState, playerId: string): Set<st
       const appliesToDuelPair = Array.isArray(subject) && (subject.includes('controller') || subject.includes('single_opponent'));
       const sameBattlefield = player(s, playerId).locationId === controllerLocation;
       if (appliesToAll || (appliesToDuelPair && sameBattlefield)) locked.add(controllerLocation);
+    }
+  }
+  const r = runtime(s);
+  for (const source of s.cards) {
+    if (source.zone !== 'field' || !active(s, source.instanceId)) continue;
+    const boardLocation = r.cardState[source.instanceId]?.boardLocationId;
+    if (!boardLocation) continue;
+    const controller = player(s, source.controllerPlayerId);
+    if (controller.status !== 'active' || controller.locationId !== boardLocation) continue;
+    if (playerId === controller.id || isProtectedFromOpponentEffects(s, playerId, controller.id)) continue;
+    for (const ability of r.pack.cards[source.definitionId]?.abilities ?? []) {
+      if (ability.kind !== 'passive' || ability.activation.trigger !== 'while_active' || ability.execution.mode !== 'automatic' ||
+          !ability.conditions.every(filter => condition(s, context(s, source.instanceId, ability.id), filter))) continue;
+      if (ability.ruleModifiers.some((m) =>
+        m.operation === 'forbid' && m.rule === 'enter_or_leave_current_battlefield' &&
+        node(m.scope).subject === 'opponents_at_placed_location')) {
+        locked.add(boardLocation);
+      }
     }
   }
   return locked;
@@ -1400,6 +1429,18 @@ function condition(s: GameState, ctx: EffectContext, c: RuleNode): boolean {
       (ctx.event?.battlefieldId ?? ctx.event?.locationId) === ctx.eventSource.locationId;
     case 'controller_at_battlefield': return isBattlefield(s, p.locationId);
     case 'controller_engaged_in_battle': return Array.isArray(ctx.event?.battleParticipantIds) && ctx.event.battleParticipantIds.includes(ctx.controllerId);
+    case 'card_placed_at_other_location': {
+      const targetCardId = str(c.cardId);
+      const currentLoc = p.locationId;
+      if (!targetCardId || !currentLoc) return false;
+      return s.cards.some(entry =>
+        entry.controllerPlayerId === ctx.controllerId &&
+        entry.zone === 'field' &&
+        entry.definitionId === targetCardId &&
+        active(s, entry.instanceId) &&
+        !!runtime(s).cardState[entry.instanceId]?.boardLocationId &&
+        runtime(s).cardState[entry.instanceId]!.boardLocationId !== currentLoc);
+    }
     // D5 · 「进入某地点时」类触发用：判据是**触发事件发生的地点**，不是施动者此刻所在的位置。
     case 'event_location_is': return !!ctx.event && str(ctx.event.locationId) === str(c.locationId);
     case 'controller_at_battlefield_with_exactly_one_opponent': return isBattlefield(s, p.locationId) &&
@@ -1795,14 +1836,19 @@ function battlefieldPlacementFailure(s: GameState, ctx: EffectContext, a: Author
     if (targets.length !== 1) return 'Field placement requires one associated physical card';
     const target = card(s,targets[0]!);
     if (!['field','attack_area','skill'].includes(target.zone)) return 'Absent field source must remain in its associated skill zone';
-    if (!supportsBattlefieldPlacement(definition(s,target.instanceId)) ||
-        (definition(s,target.instanceId) as ExecutableCardDefinition | undefined)?.ownerId !== (definition(s,ctx.sourceCardId) as ExecutableCardDefinition | undefined)?.ownerId ||
-        target.ownerPlayerId !== card(s,ctx.sourceCardId).ownerPlayerId || !isBattlefield(s,player(s,ctx.controllerId).locationId)) return 'Unsupported field definition, source association or battlefield';
+    const targetDef = definition(s, target.instanceId);
+    const locId = player(s, ctx.controllerId).locationId;
+    const validLocation = supportsAnchoredLocationPlacement(targetDef)
+      ? !!locId && getEnabledLocations(s.map, s.locationConfig).some(l => l.id === locId)
+      : isBattlefield(s, locId);
+    if (!supportsBattlefieldPlacement(targetDef) ||
+        (targetDef as ExecutableCardDefinition | undefined)?.ownerId !== (definition(s,ctx.sourceCardId) as ExecutableCardDefinition | undefined)?.ownerId ||
+        target.ownerPlayerId !== card(s,ctx.sourceCardId).ownerPlayerId || !validLocation) return 'Unsupported field definition, source association or battlefield';
   }
   return undefined;
 }
 function installAnchoredReversal(s: GameState, ctx: EffectContext): void {
-  if (!supportsBattlefieldPlacement(definition(s,ctx.sourceCardId)) || !active(s,ctx.sourceCardId)) reject('unsupported','Unsupported static battlefield definition');
+  if (!supportsNetherworldPlacement(definition(s,ctx.sourceCardId)) || !active(s,ctx.sourceCardId)) reject('unsupported','Unsupported static battlefield definition');
   const state = runtime(s).cardState[ctx.sourceCardId]!;
   const locationId = state.boardLocationId ?? player(s,ctx.controllerId).locationId;
   // Ordinary play away from a battlefield is legal but establishes no field effect.
@@ -2213,7 +2259,7 @@ function canPlayAdvanceGroup(s: GameState, ctx: EffectContext, companionId: stri
 }
 function regularAttackOptions(s: GameState, playerId: string): PlayCardAction[][] {
   return s.cards.filter(c => c.controllerPlayerId === playerId && ['hand', 'skill'].includes(c.zone) &&
-    entersAttackArea(s, c.instanceId) && !isRequiredAdditionalPlayCard(s, c.instanceId)).flatMap(c => {
+    entersAttackArea(s, c.instanceId) && !isExemptFromAttackPlayLimit(s, c.instanceId)).flatMap(c => {
     const options = [false, true].filter(faceDown =>
       // Keep only payment as a planning constraint; all timing, source and effect restrictions still apply.
       !playFailure(s, playerId, c.instanceId, faceDown, true, true, false, false, true)).map(faceDown =>
@@ -2246,7 +2292,7 @@ function requiredPlayClosures(s: GameState, playerId: string, choices: readonly 
 /** Find a complete legal simultaneous batch without executing triggers or paying any costs. */
 function regularAttackPlanContext(s: GameState, playerId: string) {
   const groups = regularAttackOptions(s, playerId);
-  const hand = s.cards.filter(c => c.controllerPlayerId === playerId && c.zone === 'hand' && entersAttackArea(s, c.instanceId) && !isRequiredAdditionalPlayCard(s, c.instanceId));
+  const hand = s.cards.filter(c => c.controllerPlayerId === playerId && c.zone === 'hand' && entersAttackArea(s, c.instanceId) && !isExemptFromAttackPlayLimit(s, c.instanceId));
   const mandatory = hand.length <= 2 ? hand.filter(c => groups.some(group => group[0]!.cardInstanceId === c.instanceId)).map(c => c.instanceId) : [];
   const mana = player(s, playerId).mana;
   const battlefield = isBattlefield(s, player(s, playerId).locationId);
@@ -2257,14 +2303,14 @@ function regularAttackPlanContext(s: GameState, playerId: string) {
 function regularAttackPlan(s: GameState, playerId: string, required: PlayCardAction[] = [], exact = false,
   planContext = regularAttackPlanContext(s, playerId)): PlayCardAction[] | undefined {
   const { groups, mandatory, mana, requireFaceUp, allowance, optional } = planContext;
-  const ordinaryRequired = required.filter(choice => !isRequiredAdditionalPlayCard(s, choice.cardInstanceId));
+  const ordinaryRequired = required.filter(choice => !isExemptFromAttackPlayLimit(s, choice.cardInstanceId));
   if (new Set(required.map(choice => choice.cardInstanceId)).size !== required.length) return undefined;
   if (ordinaryRequired.some(choice => !groups.some(group => group.some(option =>
     option.cardInstanceId === choice.cardInstanceId && !!option.faceDown === !!choice.faceDown)))) return undefined;
   const costOf = (choice: PlayCardAction) => choice.faceDown ? 0 : cardManaCost(s, choice.cardInstanceId);
   let extraCost: number;
   try {
-    extraCost = required.filter(choice => isRequiredAdditionalPlayCard(s, choice.cardInstanceId))
+    extraCost = required.filter(choice => isExemptFromAttackPlayLimit(s, choice.cardInstanceId))
       .reduce((sum, choice) => sum + costOf(choice), 0);
   } catch {
     return undefined;
@@ -2276,14 +2322,14 @@ function regularAttackPlan(s: GameState, playerId: string, required: PlayCardAct
       if (cost > budget || picked.length > target || picked.length + remaining.length - index < target) return undefined;
       if (picked.length === target) {
         if (mandatory.some(id => !picked.some(choice => choice.cardInstanceId === id))) return undefined;
-        const batch = [...picked, ...required.filter(choice => isRequiredAdditionalPlayCard(s, choice.cardInstanceId))];
+        const batch = [...picked, ...required.filter(choice => isExemptFromAttackPlayLimit(s, choice.cardInstanceId))];
         if (!cardsCanPlayTogether(s, batch.map(choice => choice.cardInstanceId))) return undefined;
         if (additionalCost !== 0 || batch.length !== picked.length) {
           const adjustments = jointAttackAdjustments(s, batch);
           if (cost + [...adjustments.values()].reduce((sum, adjustment) => sum + adjustment.mana, 0) > budget) return undefined;
         }
         if (batchSealCost(s, batch) > availablePlaySeals(s, playerId)) return undefined;
-        const faceUpCount = picked.filter(choice => !choice.faceDown).length + required.filter(choice => isRequiredAdditionalPlayCard(s, choice.cardInstanceId) && !choice.faceDown).length;
+        const faceUpCount = picked.filter(choice => !choice.faceDown).length + required.filter(choice => isExemptFromAttackPlayLimit(s, choice.cardInstanceId) && !choice.faceDown).length;
         if (requireFaceUp && picked.length > 0 && !faceUpCount || faceUpCount > 0 && faceUpCardPlayLimitReached(s, playerId, faceUpCount)) return undefined;
         return requiredPlayClosures(s, playerId, picked) ? picked : undefined;
       }
@@ -2373,7 +2419,7 @@ export function getLegalActions(s: GameState, playerId: string): LegalAction[] {
     }
     result.push({ type: 'cancel_staged_attack' });
     const hasOrdinaryStagedAttack = staged.some((entry) =>
-      entersAttackArea(s, entry.cardInstanceId) && !isRequiredAdditionalPlayCard(s, entry.cardInstanceId));
+      entersAttackArea(s, entry.cardInstanceId) && !isExemptFromAttackPlayLimit(s, entry.cardInstanceId));
     for (const c of s.cards.filter(c => c.controllerPlayerId === playerId && !staged.some(entry => entry.cardInstanceId === c.instanceId))) {
       if (!cardsCanPlayTogether(s, [...stagedIds, c.instanceId])) continue;
       const allowRequiredAdditional = hasOrdinaryStagedAttack && isRequiredAdditionalPlayCard(s, c.instanceId);
@@ -3443,8 +3489,10 @@ export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode
         moveCard(s,id,'field');
         target.visibility = {scope:'public'};
         runtime(s).cardState[id] = {active:true,faceDown:false,playedRound:s.round.roundNumber,boardLocationId:player(s,ctx.controllerId).locationId!};
-        const residual = definition(s,id)!.abilities.find(a => a.kind === 'residual')!;
-        installAnchoredReversal(s,{...ctx,sourceCardId:id,abilityId:residual.id});
+        if (supportsNetherworldPlacement(definition(s,id))) {
+          const residual = definition(s,id)!.abilities.find(a => a.kind === 'residual')!;
+          installAnchoredReversal(s,{...ctx,sourceCardId:id,abilityId:residual.id});
+        }
         runtime(s).events.push({type:'card_placed',playerId:ctx.controllerId,sourceCardId:ctx.sourceCardId,abilityId:ctx.abilityId,cardInstanceId:id,toZone:'field',details:{locationId:player(s,ctx.controllerId).locationId}});
         break;
       }
@@ -5927,7 +5975,8 @@ function isBattleEndSourceReturnCandidate(a: AuthoringAbility): boolean {
   return a.kind === 'forced_trigger' &&
     str(a.activation.trigger) === 'after_battle_ended' &&
     a.effects.length === 1 &&
-    str(a.effects[0]?.type) === 'move_card';
+    str(a.effects[0]?.type) === 'move_card' &&
+    !a.targets.some(t => t.id === str(a.effects[0]?.target) && t.type === 'card_instance');
 }
 
 function battleEndSourceReturnTriggerEligible(s: GameState, sourceId: string): boolean {
@@ -7738,7 +7787,7 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
       if (phase(s) === 'combat' && hasAddedCombatPlayPhase(s, playerId, command.cardInstanceId)) reject('illegal_action', 'Combat-granted card play must use play_card');
       const currentStaged = stagedAttacks(s)[playerId] ?? [];
       const allowRequiredAdditional = isRequiredAdditionalPlayCard(s, command.cardInstanceId) && currentStaged.some((entry) =>
-        entersAttackArea(s, entry.cardInstanceId) && !isRequiredAdditionalPlayCard(s, entry.cardInstanceId));
+        entersAttackArea(s, entry.cardInstanceId) && !isExemptFromAttackPlayLimit(s, entry.cardInstanceId));
       const failure = playFailure(s, playerId, command.cardInstanceId, command.faceDown === true, false, false, false, allowRequiredAdditional);
       if (failure) reject(failure, 'Card cannot be staged in the current state');
       if (!entersAttackArea(s, command.cardInstanceId)) reject('not_attack_card', 'Only attack cards can be staged');
@@ -8363,7 +8412,7 @@ function playBatch(s: GameState, playerId: string, choices: PlayCardAction[], qu
     .filter(c => isRequiredAdditionalPlayCard(s, c.cardInstanceId))
     .map(c => c.cardInstanceId));
   const regularAttackChoices = choices.filter(c =>
-    entersAttackArea(s, c.cardInstanceId) && !requiredAdditionalIds.has(c.cardInstanceId)).length;
+    entersAttackArea(s, c.cardInstanceId) && !isExemptFromAttackPlayLimit(s, c.cardInstanceId)).length;
   const turn = regularTurn(s, playerId);
   if (turn && quota === 'regular' && regularAttackChoices > 0) {
     if (turn.movement === 'pending' || turn.regularPlay !== 'pending' || !regularAttackPlan(s, playerId, choices, true)) {

@@ -414,6 +414,8 @@ const supportedTypes = new Set([
   'adjust_round_total_power', 'schedule_source_card_return',
   // FB2-39 exact game-start player-status assignment
   'add_status',
+  // OZY-S3-01: check whether a specific card is placed at another location
+  'card_placed_at_other_location',
 ]);
 const formulaOps = new Set(['const', 'var', 'add', 'multiply', 'min', 'ceil', 'floor', 'divide', 'count_cards', 'gt', 'lte']);
 /** FD-CANONICAL-EFFECT-IR: every rule modifier must name a rule that has a real reader. */
@@ -442,6 +444,7 @@ export function validManaCostAuraModifier(modifier: RuleNode): boolean {
   };
   const validFilterList = (value: unknown) => value === undefined || Array.isArray(value) && value.every(entry => validFilter(entry));
   return modifier.operation === 'add' && Number.isSafeInteger(modifier.value) && modifier.constraints === undefined &&
+    (modifier.max === undefined || (Number.isSafeInteger(modifier.max) && Number(modifier.max) >= 0)) &&
     validFilterList(modifier.conditions) && validFilterList(scope.constraints) &&
     scope.location === 'source_location' && Array.isArray(scope.zone) && scope.zone.length > 0 &&
     scope.zone.every(zone => ['hand', 'skill'].includes(str(zone))) &&
@@ -1126,7 +1129,7 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
           }
           const scope = node(target.scope);
           if (target.type === 'card_instance') {
-            const validZones = ['battle_area', 'attack_area', 'looked_cards', 'hand', 'deck', 'removed_from_game', 'discard', 'skill'];
+            const validZones = ['battle_area', 'attack_area', 'field', 'looked_cards', 'hand', 'deck', 'removed_from_game', 'discard', 'skill'];
             const union = Array.isArray(scope.zone) && scope.zone.length > 1 && new Set(scope.zone).size === scope.zone.length &&
               scope.zone.every((zone) => validZones.includes(str(zone)));
             if (!union && !validZones.includes(str(scope.zone))) issue('targets.scope.zone', 'Unmapped target zone', id);
@@ -1367,6 +1370,7 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
         ? { initialPlacement: 'outside_game' as const }
         : {}),
       ...(raw.ascensionSkill === true ? { ascensionSkill: true } : {}),
+      ...(raw.additionalPlay === true ? { additionalPlay: true } : {}),
 
       mode: report.some(r => r.cardId === cardId && !r.abilityId) ? 'unsupported' : 'automatic' };
   }

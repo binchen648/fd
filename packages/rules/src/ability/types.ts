@@ -35,6 +35,8 @@ export interface AuthoringCard {
   mode: ExecutionMode;
   /** 升华技：只可能通过外部条件（从者能力等）解锁后加入技能区，开局不在场。 */
   ascensionSkill?: boolean;
+  /** 可追加打出：可单独打出，也可在常规攻击打出上限外追加打出。 */
+  additionalPlay?: boolean;
 }
 export interface ExecutableCardDefinition extends AuthoringCard {
   ownerId?: string;
