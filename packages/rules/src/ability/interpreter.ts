@@ -1224,11 +1224,13 @@ function candidates(s: GameState, ctx: EffectContext, target: RuleNode): string[
     }
     const path = nodes(target.constraints).find(c => c.type === 'reachable_along_arrows');
     if (!path) reject('unsupported', 'Location selection requires a path constraint');
+    const kindConstraints = nodes(target.constraints).filter(c => c.type === 'not_location_kind' || c.type === 'location_kind');
     const locked = lockedBattlefieldIdsForMovement(s, ctx.controllerId);
     const from = player(s, ctx.controllerId).locationId ?? '';
     if (locked.has(from) || movementLockAt(s, from, ctx.controllerId).blocksExit) return [];
     return getReachableLocationsAlongArrows(s, player(s, ctx.controllerId).locationId ?? '', Number(path.maxSteps), ctx.controllerId)
       .filter(id => { const l = s.map.locations.find(l => l.id === id)!;
+        if (!kindConstraints.every(c => locationConstraint(l, c))) return false;
         if (locked.has(id)) return false;
         if (movementLockAt(s, id, ctx.controllerId).blocksEntry) return false;
         return !l.occupancyLimit || s.players.filter(p => p.status === 'active' && p.id !== ctx.controllerId && p.locationId === id).length < l.occupancyLimit;

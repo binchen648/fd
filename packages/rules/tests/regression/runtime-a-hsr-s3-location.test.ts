@@ -122,6 +122,26 @@ function setupSession(
 }
 
 describe('A-HSR-S3-LOCATION-KIND: battlefield-only locationConstraint (not_location_kind recon & location_kind battlefield)', () => {
+  it('filters a reachable arrow destination by its existing location kind constraint', () => {
+    const { session, state } = setupSession([
+      { type: 'reachable_along_arrows', maxSteps: 2 },
+      { type: 'not_location_kind', locationKind: 'recon' },
+    ]);
+    expect(rules.getReachableLocationsAlongArrows(state, 'miyama_town', 2, 'p1')).toContain('recon');
+    expect(session.dispatchPlayerAction('p1', {
+      type: 'activate_ability', cardInstanceId: 'hsr-s3', abilityId,
+    }).ok).toBe(true);
+    const decision = state.abilityRuntime!.pendingDecision!;
+    expect(decision.candidates).toContain('shinto');
+    expect(decision.candidates).not.toContain('recon');
+    const before = JSON.stringify(state);
+    const invalid = session.dispatchPlayerAction('p1', {
+      type: 'choose_target', decisionId: decision.id, selectedIds: ['recon'],
+    });
+    expect(invalid.ok).toBe(false);
+    expect(JSON.stringify(state)).toBe(before);
+  });
+
   it('excludes recon and workshop when using location_kind: battlefield, allowing only other battlefields', () => {
     const { session, state } = setupSession([
       { type: 'any_enabled_location' },
