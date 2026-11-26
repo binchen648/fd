@@ -3479,7 +3479,9 @@ export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode
       const count = numeric(s, ctx, effect.count);
       if (!Number.isSafeInteger(count) || count < 0) reject('invalid_count', 'Invalid draw count');
       if (effect.targetRef) {
-        for (const targetId of referencedPlayerIds(s, ctx, effect)) {
+        const ref = str(effect.targetRef);
+        const targetIds = resolveDrawTargetPlayerIds(s, ctx, a, effect, ref);
+        for (const targetId of targetIds) {
           if (player(s, targetId).status !== 'active') continue;
           drawCardsWithAutomaticRecycle(s, ctx, count, [], undefined, targetId);
         }
@@ -4216,12 +4218,6 @@ function findPendingTargetRestoreSpec(
     if (effect.type === 'close_cards' && target.selector === 'same_base_power_non_residual_attacks') {
       if (choices.length > max) reject('invalid_count','Automatic close targets exceed the declared bound');
       ctx.selections[targetRef] = choices;return undefined;
-    }
-    if (target.type === 'player' && target.selection === 'all' &&
-        (effect.type === 'draw_cards' || effect.type === 'apply_defeat_status')) {
-      if (choices.length > max) reject('invalid_count', 'All-player targets exceed the declared bound');
-      ctx.selections[targetRef] = choices;
-      continue;
     }
     if (target.type === 'card_instance' && target.selection === 'all' && effect.type === 'move_card') {
       if (choices.length > max) reject('invalid_count', 'All-card move targets exceed the declared bound');
@@ -6833,6 +6829,21 @@ function executePhysicalReplayGrowth(s: GameState, ctx: EffectContext, ability: 
   if (matched) sourceState.roundPowerBonus = { round: s.round.roundNumber, amount: currentCost, sourceAbilityId: ability.id };
 }
 
+function resolveDrawTargetPlayerIds(s: GameState, ctx: EffectContext, a: AuthoringAbility, effect: RuleNode, ref: string): string[] {
+  if (Object.prototype.hasOwnProperty.call(ctx.selections, ref)) {
+    return referencedPlayerIds(s, ctx, effect);
+  }
+  const target = a.targets.find(t => t.id === ref);
+  if (target?.type === 'player' && target.selection === 'all') {
+    const count = node(target.count);
+    const max = count.max !== undefined ? Number(count.max) : Number.POSITIVE_INFINITY;
+    const choices = candidates(s, ctx, target);
+    if (choices.length > max) reject('invalid_count', 'All-player targets exceed the declared bound');
+    return choices;
+  }
+  return [];
+}
+
 function executeEffects(s: GameState, ctx: EffectContext, effects: RuleNode[]): void {
   const a = abilityDefinition(s, ctx.sourceCardId, ctx.abilityId);
   if (containsCommanderLifecyclePrivilegedNode(a) && !isAcceptedCommanderLifecyclePrivilegedAbility(a)) {
@@ -7210,7 +7221,7 @@ function executeEffects(s: GameState, ctx: EffectContext, effects: RuleNode[]): 
       if (!Number.isSafeInteger(count) || count < 0) reject('invalid_count', 'Invalid draw count');
       if (effect.targetRef) {
         const ref = str(effect.targetRef);
-        const targetIds = referencedPlayerIds(s, ctx, effect);
+        const targetIds = resolveDrawTargetPlayerIds(s, ctx, a, effect, ref);
         for (let idx = 0; idx < targetIds.length; idx++) {
           const targetId = targetIds[idx]!;
           if (player(s, targetId).status !== 'active') continue;

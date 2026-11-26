@@ -165,28 +165,27 @@ const usesOf = (fixture: Fixture, abilityId: string) =>
   fixture.session.state.abilityRuntime!.abilityUsage[`${fixture.sourceId}:${abilityId}:round:${fixture.round}`] ?? 0;
 
 describe('real MatchSession usage-reference consumers', () => {
-  it('quotes the first use free and a later use at one mana through the real cost consumer', () => {
+  it('quotes the first use free and repeated uses 2..6 at one mana through the real cost consumer, blocking use 7', () => {
     const first = sessionFixture([usedAbility(), watchAbility()]);
+    // Use 1: free (min(1, 0) = 0 mana)
     expect(activate(first, 'probe.used').ok).toBe(true);
     expect(manaOf(first.session, first.playerId)).toBe(7);
     expect(usesOf(first, 'probe.used')).toBe(1);
 
-    // A second real activation in the same round is blocked by the once-per-round phase_action
-    // eligibility rule, which has no per_round uses>1 exemption (registered separately as
-    // A-RUNTIME-REPEATED-PHASE-USE-REGISTERED). The escalating quote below therefore replays a
-    // count the real writer produced instead of activating twice.
-    const blocked = first.session.getState();
-    expect(activate(first, 'probe.used').ok).toBe(false);
-    expect(first.session.getState()).toEqual(blocked);
-    expect(usesOf(first, 'probe.used')).toBe(1);
+    // Uses 2..6: repeated real activations in the same round succeed at 1 mana each (pay 1 + gain 1 = net 0, mana stays 7)
+    for (let use = 2; use <= 6; use++) {
+      const res = activate(first, 'probe.used');
+      expect(res.ok, JSON.stringify(res.rejection)).toBe(true);
+      expect(manaOf(first.session, first.playerId)).toBe(7);
+      expect(first.session.state.abilityRuntime!.manaSpentThisRound?.[first.playerId]).toBe(use - 1);
+      expect(usesOf(first, 'probe.used')).toBe(use);
+    }
 
-    // Controlled fixture: one prior use already recorded by the real writer, so the
-    // next real activation must quote min(1, 1) = 1 instead of the free first use.
-    const later = sessionFixture([usedAbility(), watchAbility()]);
-    later.session.state.abilityRuntime!.abilityUsage[`${later.sourceId}:probe.used:round:${later.round}`] = 1;
-    expect(activate(later, 'probe.used').ok).toBe(true);
-    expect(manaOf(later.session, later.playerId)).toBe(6);
-    expect(usesOf(later, 'probe.used')).toBe(2);
+    // Use 7: exceeds per_round uses: 6 -> rejected with no state mutation
+    const atLimit = first.session.getState();
+    expect(activate(first, 'probe.used').ok).toBe(false);
+    expect(first.session.getState()).toEqual(atLimit);
+    expect(usesOf(first, 'probe.used')).toBe(6);
   });
   it('gates a second ability on the first ability count through real conditions', () => {
     const mutual = (id: string, other: string) => usedAbility({
