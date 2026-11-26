@@ -17,7 +17,7 @@ import { createMatchSession, MatchSession, restoreMatchSession } from '../../src
 import { createSeededGameState } from '../../src/tools/seeded-state';
 import { isBattleCloseDrawPlayServerAuthorityConsistent } from '../../src/ability/battle-close-draw-play-authority';
 import { stepGameLoop } from '../../src/core/game-loop';
-import { calculateCardPower, getLegalActions, initializeAbilityRuntime, projectAbilityState } from '../../src/ability/interpreter';
+import { calculateCardPower, cardManaCost, getLegalActions, initializeAbilityRuntime, projectAbilityState } from '../../src/ability/interpreter';
 import type { AbilityCommand, AuthoringAbility, AuthoringCard } from '../../src/ability/types';
 import type { CardInstance } from '../../src/schema/card';
 
@@ -38,10 +38,12 @@ it.each([
 ])('continues to the next seat (move: $moves, recycle: $recycle, return: $returnsCard, phase: $phaseActions, skip: $skipClose)', ({ moves, recycle, returnsCard, phaseActions, skipClose }) => {
   const pack = loadAuthoringJson(archive);
   const suzukaId = 'servant.suzuka.skill.sc-suzuka-1';
-  if (recycle) {
+  let growthAbilities: AuthoringAbility[] = [];
+  if (recycle || phaseActions) {
     const providerPack = loadAuthoringJson(readFileSync(new URL('../fixtures/b16-suzuka-historical-roster.json', import.meta.url), 'utf8'));
     expect(providerPack.report).toEqual([]);
-    pack.cards[suzukaId] = providerPack.cards[suzukaId]!;
+    if (recycle) pack.cards[suzukaId] = providerPack.cards[suzukaId]!;
+    if (phaseActions) growthAbilities = providerPack.cards['servant.suzuka.skill.sc-suzuka-3']!.abilities;
   }
   const response: AuthoringAbility = {
     id: RESPONSE, kind: 'optional_trigger', printedClause: RESPONSE,
@@ -73,7 +75,7 @@ it.each([
   Object.assign(pack.cards, { perGame: definition('per-game-attack', 3, '力量', phaseActions ? [perGame] : []),
     'basic.luck': luckDefinition, 'card.luck': compiled['card.luck']!,
     'card.cardluck': { ...luckDefinition, id: 'card.cardluck' },
-    special: definition('fixture.special', 0, '特殊'), attack: definition('attack', 3),
+    special: definition('fixture.special', 0, '特殊'), attack: definition('attack', 5, '力量', growthAbilities), zero: { ...definition('zero', 0), cardFace: { typeLabel: '攻击', attributes: ['力量'], cost: 0, basePower: 7 } },
     drawn: definition('drawn', 1, '力量', [response, ...phaseAbilities]), other: definition('other', 1, '力量', phaseAbilities) });
   const state = createSeededGameState({ activeSeats: [1, 2, 3, 4] });
   state.cards = [];
@@ -97,12 +99,15 @@ it.each([
   const source = add(SOURCE, 'p1', 'field', true);
   const ordinarySpecial = add('special', 'p1', 'hand');
   const attack = add('attack', 'p2', 'attack_area', true);
-  const otherAttack = add('attack', 'p3', 'attack_area', true);
+  const otherAttack = add(phaseActions ? 'attack' : 'zero', 'p3', 'attack_area', true);
   const excluded = phaseActions ? add('perGame', 'p2', 'attack_area', true) : undefined;
+  state.abilityRuntime!.cardState[attack]!.paidManaOnPlay = 0;
+  state.players[2]!.mana = phaseActions ? 11 : 1;
   if (phaseActions) {
-    state.players[2]!.mana = 11;
     Object.assign(state.cards.find(card => card.instanceId === attack)!, { powerModifiers: [{ kind: 'add', value: 9 }] });
     expect(calculateCardPower(state, attack).value).toBe(13);
+    state.abilityRuntime!.cardPlayCountByInstance = { [attack]: 1 };
+    expect(cardManaCost(state, attack)).toBe(6);
   }
   const drawn = add('drawn', 'p2', recycle ? 'discard' : 'deck');
   const kept = recycle ? add('other', 'p2', 'discard') : undefined;
@@ -152,12 +157,12 @@ it.each([
     expect(session.state).toEqual(before);
   }
   choose('p1', [attack]);
-  expect(session.state.players[1]?.mana).toBe(4);
+  expect(session.state.players[1]?.mana).toBe(5);
   if (kept) {
     const keepDecision = runtime().pendingDecision;
     expect(keepDecision?.interaction).toMatchObject({ kind: 'automatic_recycle_keep_v1', controllerId: 'p2' });
     expect(projectAbilityState(session.state, 'p1').pendingDecision).toBeUndefined();
-    expect(session.state.players[1]?.mana).toBe(4);
+    expect(session.state.players[1]?.mana).toBe(5);
     roundTrip();
     choose('p2', [kept]);
     const duplicate = session.dispatchPlayerAction('p2', { type: 'choose_target', decisionId: keepDecision!.id, selectedIds: [kept] });
@@ -215,12 +220,12 @@ it.each([
       expect(offered).toContainEqual(action);
       act('p2', action);
       if (abilityId === ACTION) {
-        expect(session.state.players[1]?.mana).toBe(3);
+        expect(session.state.players[1]?.mana).toBe(4);
         expect(projectAbilityState(session.state, 'p2').pendingDecision?.candidates).toEqual(['p2']);
         expect(projectAbilityState(session.state, 'p1').pendingDecision).toBeUndefined();
         roundTrip();
         choose('p2', ['p2']);
-        expect(session.state.players[1]?.mana).toBe(4);
+        expect(session.state.players[1]?.mana).toBe(5);
       }
       expect(session.dispatchPlayerAction('p2', action).ok).toBe(false);
       roundTrip();
@@ -247,8 +252,8 @@ it.each([
     expect(getLegalActions(session.state, 'p2')).toEqual([]);
     act('p3', p3Actions.find(action => action.type === 'decline_this_window')!);
   }
-  expect(session.state.players[1]?.mana).toBe(phaseActions ? 5 : 4);
-  expect(session.state.players[2]?.mana).toBe(phaseActions ? 11 : skipClose ? 0 : 4);
+  expect(session.state.players[1]?.mana).toBe(phaseActions ? 6 : 5);
+  expect(session.state.players[2]?.mana).toBe(phaseActions ? 11 : 1);
   expect(runtime().pendingBattleCloseDrawPlayTransaction).toBeUndefined();
   expect(session.state.round.prioritySeat).toBe(phaseActions ? 3 : 1);
   roundTrip();
