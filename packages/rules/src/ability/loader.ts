@@ -446,6 +446,8 @@ const supportedTypes = new Set([
   'card_used_ability_in_phase',
   // BAR-S3-01: action-turn-start restricted draw-2 and discard-non-special-to-play-skill
   'draw_restricted_play_pool', 'discard_restricted_draw_to_play_skill', 'in_restricted_drawn_pool',
+  // OBE-S2-01: activate source skill on true name reveal and gain permanently captured first-activation round VP
+  'activate_source_skill_and_gain_first_activation_round_vp',
 ]);
 const formulaOps = new Set(['const', 'var', 'add', 'multiply', 'min', 'ceil', 'floor', 'divide', 'count_cards', 'gt', 'lte']);
 /** FD-CANONICAL-EFFECT-IR: every rule modifier must name a rule that has a real reader. */
@@ -459,6 +461,7 @@ export const ruleModifierRules = [
   'netherworld_protection', 'command_spell_phase', 'opponent_ability_effects', 'immune_to_defeat', 'deployment.requirement',
   // 远隔操作（basic.preparation）：卡面声明，结算侧读规则名
   'terrain.multiplier', 'battle.winVpBonus',
+  'ruler_seal.vp_reward', 'ruler_seal.first_option_add_attack_card',
 ] as const;
 /** Narrow accepted contract for live card-cost auras; malformed filters must not broaden into unfiltered discounts. */
 export function validManaCostAuraModifier(modifier: RuleNode): boolean {
@@ -483,7 +486,7 @@ export function validManaCostAuraModifier(modifier: RuleNode): boolean {
       'players_at_same_battlefield', 'opponents_at_same_battlefield'].includes(str(scope.subject));
 }
 const triggers = new Set(['after_player_spends_mana', 'after_controller_mana_overflow', 'after_player_mana_overflow', 'on_use_declared', 'on_card_played', 'on_source_card_closed', 'controller_action_window', 'controller_combat_action_window',
-  'after_controller_action_turn_ended', 'on_controller_action_turn_start', 'on_engaged_opponent_eliminated',
+  'after_controller_action_turn_ended', 'on_controller_action_turn_start', 'on_engaged_opponent_eliminated', 'on_true_name_revealed',
   'after_battle_result_determined', 'after_controller_wins_battle', 'after_controller_gains_victory', 'when_formula_condition_met',
   // New triggers for 5 servants
   'after_controller_loses_battle', CONTROLLER_DEFEATED_TRIGGER, 'while_active', 'when_power_calculation_applied',
@@ -1129,6 +1132,9 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
         if (effect.type === 'hide_servant_true_name' && !Object.keys(effect).every(k => k === 'type')) {
           issue('effects', 'hide_servant_true_name accepts no extra fields', id);
         }
+        if (effect.type === 'activate_source_skill_and_gain_first_activation_round_vp' && !Object.keys(effect).every(k => k === 'type')) {
+          issue('effects', 'activate_source_skill_and_gain_first_activation_round_vp accepts no extra fields', id);
+        }
         if (effect.type === 'play_selected_cards' && !nodes(a.targets).some(t => t.id === effect.target && t.type === 'card_instance' && node(t.scope).zone === 'hand')) {
           issue('effects.target', 'Effect play requires a declared hand-card target', id);
         }
@@ -1237,10 +1243,13 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
         if (m.rule === 'card.playPhase' && !acceptedCardPlayPhase) issue('ruleModifiers', 'Unsupported card.playPhase modifier shape', id);
         if (m.rule === 'deployment_destinations' && !acceptedDeploymentModifier) issue('ruleModifiers', 'Unsupported deployment-destination replacement shape', id);
         if (m.rule === 'combat_reward_distribution' && !acceptedRewardModifier) issue('ruleModifiers', 'Unsupported combat reward distribution modifier shape', id);
+        if (m.rule === 'ruler_seal.vp_reward' && m.operation !== 'forbid') issue('ruleModifiers', 'ruler_seal.vp_reward requires forbid operation', id);
+        if (m.rule === 'ruler_seal.first_option_add_attack_card' && (m.operation !== 'set' || !str(m.cardId))) issue('ruleModifiers', 'ruler_seal.first_option_add_attack_card requires set operation and cardId', id);
         if (m.rule === 'effect_prevention' && (m.operation !== 'ignore' || node(m.priority).tier !== 'explicit_exception')) issue('ruleModifiers.priority', 'Prevention exception requires explicit_exception', id);
         const ruleIsPlayException = m.operation === 'ignore' && ['situation_restrictions', 'situation_play_forbid', 'skill_zone_mana_requirement', 'skill_zone_mana_at_least'].includes(str(m.rule));
         const ruleIsStaticException = m.operation === 'ignore' && ['netherworld_protection', 'opponent_ability_effects'].includes(str(m.rule));
         const ruleIsLifecycleFree = (soloPlay && isSoloPlayRule(m)) || (['command_spell_phase', 'movement.reverse_arrows', 'deployment.requirement'].includes(str(m.rule)) && ['require', 'add'].includes(str(m.operation))) ||
+          ['ruler_seal.vp_reward', 'ruler_seal.first_option_add_attack_card'].includes(str(m.rule)) ||
           (m.rule === 'card.manaCost' && m.operation === 'add' && node(a.activation).trigger === 'while_active' && ['passive', 'residual'].includes(str(a.kind)));
         if (m.rule !== 'effect_prevention' && !ruleIsPlayException && !ruleIsStaticException && !ruleIsLifecycleFree && !acceptedRewardModifier && !lifecycle.duration && !node(m.lifecycle).duration) issue('ruleModifiers.lifecycle', 'Modifier requires lifecycle', id);
         if (!acceptedPaidCostModifier) scan(m.value, 'ruleModifiers.value', id);

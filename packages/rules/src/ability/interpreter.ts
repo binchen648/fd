@@ -2598,6 +2598,7 @@ export function collectTriggeredAbilities(s: GameState, event: AbilityEvent): Tr
       if (event.type === 'after_player_deployed_to_battlefield' && isDeploymentResourceRewardCandidate(a) &&
         event.playerId !== c.controllerPlayerId) continue;
       if (event.type === 'on_source_card_closed' && event.sourceCardId !== c.instanceId) continue;
+      if (event.type === 'on_true_name_revealed' && (event.playerId !== c.controllerPlayerId || !['skill', 'attack_area'].includes(c.zone))) continue;
       if (event.type === 'on_controller_action_turn_start' && event.playerId !== c.controllerPlayerId) continue;
       if (event.type === 'on_engaged_opponent_eliminated') {
         const eliminatedId = event.playerId;
@@ -3023,10 +3024,15 @@ function cleanupOngoing(s: GameState): void {
     if (jointPower.sources.length === 0) delete physical.jointPlayPower;
   }
 }
-function reveal(s: GameState, controllerId: string): void {
+function reveal(s: GameState, controllerId: string, options: { suppressTriggers?: boolean } = {}): void {
   if (hasTemporaryServantConcealment(s, controllerId)) return;
   const r = runtime(s); if (r.revealedServants.includes(controllerId)) return;
   r.revealedServants.push(controllerId); r.events.push({ type: 'servant_package_revealed', playerId: controllerId });
+  if (!options.suppressTriggers && s.cards.some(c => c.controllerPlayerId === controllerId &&
+      ['skill', 'attack_area'].includes(c.zone) &&
+      definition(s, c.instanceId)?.abilities.some(a => a.activation.trigger === 'on_true_name_revealed'))) {
+    processEvent(s, { id: nextId(s, 'true-name-revealed'), type: 'on_true_name_revealed', playerId: controllerId });
+  }
 }
 function playerHasRoundAttackWithAttribute(s: GameState, playerId: string, attribute: string): boolean {
   return s.cards.some((candidate) => {
@@ -3194,6 +3200,35 @@ export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode
       clearTemporaryServantConcealmentPrior(s, p.id);
       r.events.push({ type: 'servant_true_name_hidden', playerId: p.id, sourceCardId: ctx.sourceCardId, abilityId: a.id });
       break;
+    case 'activate_source_skill_and_gain_first_activation_round_vp': {
+      const source = card(s, ctx.sourceCardId);
+      if (source.controllerPlayerId !== p.id || !['skill', 'attack_area'].includes(source.zone)) {
+        reject('invalid_target', 'Source skill must be controlled by controller in skill or attack_area');
+      }
+      const capturedMap = (r.firstActivationRoundByCard ??= {});
+      if (capturedMap[ctx.sourceCardId] === undefined) {
+        capturedMap[ctx.sourceCardId] = s.round.roundNumber;
+      }
+      const capturedX = capturedMap[ctx.sourceCardId]!;
+      if (source.zone === 'skill') {
+        moveCard(s, ctx.sourceCardId, 'attack_area');
+        source.visibility = { scope: 'public' };
+        r.cardState[ctx.sourceCardId] = { active: true, faceDown: false, playedRound: s.round.roundNumber };
+      }
+      const before = p.vp;
+      p.vp += capturedX;
+      r.events.push({
+        type: 'victory_points_adjusted',
+        playerId: p.id,
+        sourceCardId: ctx.sourceCardId,
+        abilityId: a.id,
+        resource: 'victory_points',
+        before,
+        after: p.vp,
+        delta: capturedX,
+      });
+      break;
+    }
     case REVEAL_SELECTED_HAND_FOR_PRINTED_POWER: {
       if (!isAcceptedSelectedHandPowerAbility(a) || !active(s, ctx.sourceCardId)) {
         reject('unsupported', 'Unsupported selected hand reveal and printed power ability');
@@ -4591,20 +4626,40 @@ function settleRulerSealUse(s: GameState, ctx: EffectContext, a: AuthoringAbilit
   const effect = a.effects[0]!; const destinations = Array.isArray(effect.moveDestinations) ? effect.moveDestinations.filter((entry): entry is string => typeof entry === 'string') : [];
   const r = runtime(s);
   if (branch === 'move') {
-    if (rulerSealMovementLocked(s, boundPlayerId)) reject('movement_locked', 'Bound player cannot move this round');
-    const enabled = getEnabledLocations(s.map, s.locationConfig).map((location) => location.id);
-    const legalDestinations = destinations.filter((id) => enabled.includes(id as LocationId));
-    if (legalDestinations.length !== 2) reject('resolution_failed', 'Ruler seal move destinations are unavailable');
-    binding.spent = true; binding.spentRound = s.round.roundNumber;
-    const id = nextId(s, 'ruler-seal-move');
-    r.pendingDecision = {
-      id, controllerId: ctx.controllerId, target: { id: 'ruler_seal_destination', type: 'choice', count: { min: 1, max: 1 }, options: legalDestinations.map((destination) => ({ id: destination })) },
-      candidates: legalDestinations, min: 1, max: 1, context: structuredClone(ctx), remainingEffects: [],
-      interaction: { kind: 'ruler_seal_move_v1', template: 'target', visibility: 'owner_only', cancelPolicy: 'forbidden',
-        sourceCardInstanceId: ctx.sourceCardId, abilityId: ctx.abilityId, createdRevision: r.revision + 1, continuationRef: `${id}:continuation`,
-        sealId: binding.id, issuerPlayerId: ctx.controllerId, boundPlayerId, destinations: legalDestinations,
-        constraints: { kind: 'target', targetKind: 'location', min: 1, max: 1, distinct: true } },
-    };
+    const firstOptionOverride = [...matchingActiveRuleModifiers(s, ctx.controllerId, 'ruler_seal.first_option_add_attack_card', 'set')]
+      .map(m => str(m.cardId))
+      .find(Boolean);
+    if (firstOptionOverride) {
+      if (!r.pack.cards[firstOptionOverride]) reject('resolution_failed', `Ruler seal override card '${firstOptionOverride}' is not in pack`);
+      binding.spent = true; binding.spentRound = s.round.roundNumber;
+      const createdId = nextId(s, 'created');
+      s.cards.push({
+        instanceId: createdId,
+        definitionId: firstOptionOverride,
+        ownerPlayerId: ctx.controllerId,
+        controllerPlayerId: ctx.controllerId,
+        zone: 'attack_area',
+        visibility: { scope: 'public' },
+        generatedBy: ctx.sourceCardId,
+      });
+      r.cardState[createdId] = { active: true, faceDown: false, playedRound: s.round.roundNumber };
+      r.events.push({ type: 'ruler_seal_attack_added', playerId: ctx.controllerId, sourceCardId: createdId, abilityId: ctx.abilityId });
+    } else {
+      if (rulerSealMovementLocked(s, boundPlayerId)) reject('movement_locked', 'Bound player cannot move this round');
+      const enabled = getEnabledLocations(s.map, s.locationConfig).map((location) => location.id);
+      const legalDestinations = destinations.filter((id) => enabled.includes(id as LocationId));
+      if (legalDestinations.length !== 2) reject('resolution_failed', 'Ruler seal move destinations are unavailable');
+      binding.spent = true; binding.spentRound = s.round.roundNumber;
+      const id = nextId(s, 'ruler-seal-move');
+      r.pendingDecision = {
+        id, controllerId: ctx.controllerId, target: { id: 'ruler_seal_destination', type: 'choice', count: { min: 1, max: 1 }, options: legalDestinations.map((destination) => ({ id: destination })) },
+        candidates: legalDestinations, min: 1, max: 1, context: structuredClone(ctx), remainingEffects: [],
+        interaction: { kind: 'ruler_seal_move_v1', template: 'target', visibility: 'owner_only', cancelPolicy: 'forbidden',
+          sourceCardInstanceId: ctx.sourceCardId, abilityId: ctx.abilityId, createdRevision: r.revision + 1, continuationRef: `${id}:continuation`,
+          sealId: binding.id, issuerPlayerId: ctx.controllerId, boundPlayerId, destinations: legalDestinations,
+          constraints: { kind: 'target', targetKind: 'location', min: 1, max: 1, distinct: true } },
+      };
+    }
   } else if (branch === 'lock_movement') {
     binding.spent = true; binding.spentRound = s.round.roundNumber;
     installRulerSealMovementLock(s, boundPlayerId);
@@ -4632,8 +4687,12 @@ function settlePendingRulerSealRewards(s: GameState, event: AbilityEvent): void 
   for (const reward of r.pendingRulerSealRewards) {
     if (reward.round !== s.round.roundNumber || !participants.has(reward.boundPlayerId)) { remaining.push(reward); continue; }
     if (event.battleResult.winners.includes(reward.boundPlayerId)) {
-      const recipient = player(s, reward.issuerPlayerId); const before = recipient.vp; recipient.vp += reward.rewardVp;
-      r.events.push({ type: 'victory_points_adjusted', playerId: reward.issuerPlayerId, sourceCardId: reward.sourceCardId, abilityId: reward.abilityId, delta: reward.rewardVp, before, after: recipient.vp, triggerEventId: event.id });
+      if (hasActiveRuleModifier(s, reward.issuerPlayerId, 'ruler_seal.vp_reward', 'forbid')) {
+        r.events.push({ type: 'ruler_seal_vp_blocked', playerId: reward.issuerPlayerId, sourceCardId: reward.sourceCardId, abilityId: reward.abilityId, triggerEventId: event.id });
+      } else {
+        const recipient = player(s, reward.issuerPlayerId); const before = recipient.vp; recipient.vp += reward.rewardVp;
+        r.events.push({ type: 'victory_points_adjusted', playerId: reward.issuerPlayerId, sourceCardId: reward.sourceCardId, abilityId: reward.abilityId, delta: reward.rewardVp, before, after: recipient.vp, triggerEventId: event.id });
+      }
     }
   }
   r.pendingRulerSealRewards = remaining;
@@ -7188,7 +7247,7 @@ function preflightFaceUpEffectPlaysAfterPreEffectMutations(
   if (fixedControllerManaCost && isAddToAttackRouteCandidate(a)) executeFixedControllerManaCost(preview, ctx, a);
   if (names.length) runtime(preview).calculations.push({ controllerId: previewPlayer.id, lines: names.map(name => ({ label: name, value: ctx.variables[name]! })) });
   for (const cost of a.cost.filter(c => c.type === 'move_source_card')) moveCard(preview, ctx.sourceCardId, str(node(cost.to).zone));
-  if (a.visibility.revealTiming === 'on_use_declared') reveal(preview, previewPlayer.id);
+  if (a.visibility.revealTiming === 'on_use_declared') reveal(preview, previewPlayer.id, { suppressTriggers: true });
   if (!isRulerSealUseSemantic(a) && !isCommandSpellCard(preview, ctx.sourceCardId) && classifyAbilityInteraction(a).kind === 'phase_activation') {
     runtime(preview).usedAbilities[`${ctx.sourceCardId}:${a.id}`] = preview.round.roundNumber;
   }

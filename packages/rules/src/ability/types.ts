@@ -475,6 +475,8 @@ export interface AbilityRuntime {
     abilityId: string;
     allowedCardIds: string[];
   }>;
+  /** OBE-S2-01: permanently captured round number on first activation per card instance. */
+  firstActivationRoundByCard?: Record<string, number>;
   /** Source-bound state for the exact Soul Drag -> Return Silence transform family. */
   transformedReturnSilenceSourceCardIds?: string[];
   /** FB2-27 identity-free Ruler issuer -> bound-player relationship state. */

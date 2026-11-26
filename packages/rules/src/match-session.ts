@@ -1321,6 +1321,17 @@ function isRestoreGameState(value: unknown, packKind: MatchSessionRestorePackKin
   const cardRuntime = (value as unknown as GameState).abilityRuntime!;
   const physicalCards = new Map((value as unknown as GameState).cards.map(card => [card.instanceId, card]));
   const abilitiesFor = (instanceId: string) => cardRuntime.pack.cards[physicalCards.get(instanceId)?.definitionId ?? '']?.abilities ?? [];
+  const firstActivationRounds = cardRuntime.firstActivationRoundByCard;
+  if (firstActivationRounds !== undefined) {
+    if (!isRestoreRecord(firstActivationRounds)) return false;
+    const currentRound = (value as unknown as GameState).round.roundNumber;
+    for (const [cid, roundVal] of Object.entries(firstActivationRounds)) {
+      if (!instanceIds.has(cid) || !isRestoreSafeInteger(roundVal) || roundVal < 1 || roundVal > currentRound ||
+          !abilitiesFor(cid).some(ability => ability.effects.some(effect => effect.type === 'activate_source_skill_and_gain_first_activation_round_vp'))) {
+        return false;
+      }
+    }
+  }
   for (const [id, count] of Object.entries(cardRuntime.cardPlayCountByInstance ?? {})) {
     if (count < 1 || !abilitiesFor(id).some(ability =>
       isAcceptedPhysicalCardReplayGrowthAbility(ability) || isSourcePlayVpLossAbility(ability))) return false;
