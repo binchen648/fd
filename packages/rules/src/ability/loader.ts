@@ -137,6 +137,29 @@ function validPrintedRoundCost(expression: unknown, depth = 0): boolean {
     term.args.every(argument => validPrintedRoundCost(argument, depth + 1));
 }
 
+export function isAcceptedUsedPhaseAbilityConstraint(c: RuleNode): boolean {
+  const phases = c.phases;
+  return str(c.type) === 'card_used_ability_in_phase' &&
+    Array.isArray(phases) && phases.length > 0 &&
+    phases.every((p) => ['preparation', 'advance', 'action', 'combat'].includes(str(p))) &&
+    new Set(phases).size === phases.length &&
+    Object.keys(c).every((key) => ['type', 'phases'].includes(key));
+}
+
+export function isAcceptedMovementForbidEdgesModifier(m: RuleNode): boolean {
+  const scope = node(m.scope);
+  const fromIds = m.fromLocationIds;
+  const toIds = m.toLocationIds;
+  const validLocs = (v: unknown) => Array.isArray(v) && v.length > 0 &&
+    v.every((id) => (locationIds as readonly string[]).includes(str(id)));
+  return m.operation === 'forbid' && m.rule === 'movement.forbid_edges' &&
+    validLocs(fromIds) && validLocs(toIds) &&
+    (m.bidirectional === undefined || typeof m.bidirectional === 'boolean') &&
+    ['controller', 'self', 'all_players', 'all_opponents'].includes(str(scope.subject)) &&
+    Object.keys(scope).every((k) => k === 'subject') &&
+    Object.keys(m).every((k) => ['id', 'printedClause', 'operation', 'rule', 'scope', 'fromLocationIds', 'toLocationIds', 'bidirectional', 'lifecycle'].includes(k));
+}
+
 function isAcceptedMagicResistanceIndependentModifierLifecycle(rawAbility: RuleNode, modifier: RuleNode): boolean {
   if (str(rawAbility.kind) !== 'phase_action') return false;
   const activation = node(rawAbility.activation);
@@ -149,12 +172,15 @@ function isAcceptedMagicResistanceIndependentModifierLifecycle(rawAbility: RuleN
     Object.keys(node(rawAbility.lifecycle)).length !== 0 || Object.keys(node(rawAbility.responseWindow)).length !== 0 ||
     Object.keys(node(rawAbility.limit)).length !== 0 || Object.keys(node(rawAbility.visibility)).length !== 0) return false;
   const scope = node(modifier.scope); const constraints = nodes(scope.constraints); const lifecycle = node(modifier.lifecycle);
+  const validConstraint = constraints.length === 1 && (
+    (str(constraints[0]!.type) === 'has_attribute' && str(constraints[0]!.attribute) === '魔术' &&
+      Object.keys(constraints[0]!).every((key) => ['type', 'attribute'].includes(key))) ||
+    isAcceptedUsedPhaseAbilityConstraint(constraints[0]!));
   return str(modifier.type) === 'combat_power_modifier' && modifier.operation === 'set' && modifier.rule === 'attack.currentPower' &&
     Number(modifier.value) === 0 && Number.isFinite(Number(modifier.value)) &&
     str(scope.controller) === 'engaged_opponents_same_battlefield' && str(scope.object) === 'attack_card' &&
     Object.keys(scope).every((key) => ['controller', 'object', 'constraints'].includes(key)) &&
-    constraints.length === 1 && str(constraints[0]!.type) === 'has_attribute' && str(constraints[0]!.attribute) === '魔术' &&
-    Object.keys(constraints[0]!).every((key) => ['type', 'attribute'].includes(key)) &&
+    validConstraint &&
     str(lifecycle.duration) === 'this_round' && Object.keys(lifecycle).every((key) => key === 'duration') &&
     Object.keys(modifier).every((key) => ['id', 'printedClause', 'type', 'operation', 'rule', 'scope', 'value', 'lifecycle'].includes(key));
 }
@@ -416,6 +442,8 @@ const supportedTypes = new Set([
   'add_status',
   // OZY-S3-01: check whether a specific card is placed at another location
   'card_placed_at_other_location',
+  // BAR-S1-02: card used an action/combat phase ability this round
+  'card_used_ability_in_phase',
 ]);
 const formulaOps = new Set(['const', 'var', 'add', 'multiply', 'min', 'ceil', 'floor', 'divide', 'count_cards', 'gt', 'lte']);
 /** FD-CANONICAL-EFFECT-IR: every rule modifier must name a rule that has a real reader. */
@@ -423,7 +451,7 @@ export const ruleModifierOperations = ['add', 'set', 'ignore', 'lock', 'exclude'
 export const ruleModifierRules = [
   'attack.currentPower', 'card.currentPower', 'card.manaCost', 'battle.totalPower',
   'effect_prevention', 'use_skill_card', 'play_card_attribute',
-  'enter_or_leave_current_battlefield', 'terrain_and_external_servant_or_npc_effects', 'movement.reverse_arrows',
+  'enter_or_leave_current_battlefield', 'terrain_and_external_servant_or_npc_effects', 'movement.reverse_arrows', 'movement.forbid_edges',
   'situation_restrictions', 'situation_play_forbid',
   'skill_zone_mana_requirement', 'skill_zone_mana_at_least',
   'netherworld_protection', 'command_spell_phase', 'opponent_ability_effects', 'immune_to_defeat', 'deployment.requirement',
@@ -499,7 +527,7 @@ const mechanicKeys = new Set(['skillPlayGain', 'commandSealUseGain', 'moveToCont
   'aggregate', 'operation', 'random', 'activate', 'deactivate', 'ignoreEngagement', 'locationIds', 'locationId',
   // Declarative target selectors, result bindings and resolution snapshots
   'selector', 'playerIds', 'read', 'prev', 'onFailure', 'transaction', 'snapshot', 'bindings', 'attributes',
-  'targetsFromBinding', 'flag',
+  'targetsFromBinding', 'flag', 'phases', 'fromLocationIds', 'toLocationIds', 'bidirectional',
 
 ]);
 
@@ -1174,6 +1202,9 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
           (acceptedDeploymentModifier && m.operation === 'replace');
         if (m.rule === 'card.manaCost' && !validManaCostAuraModifier(m)) {
           issue('ruleModifiers', 'Unsupported mana-cost aura scope, filter or numeric addition', id);
+        }
+        if (m.rule === 'movement.forbid_edges' && !isAcceptedMovementForbidEdgesModifier(m)) {
+          issue('ruleModifiers', 'Unsupported movement.forbid_edges modifier shape', id);
         }
         const ruleSupported = (isSoloPlayRule(m) && soloPlay) || (isDefeatIgnoreRule(m) && defeatIgnore) || (ruleModifierRules as readonly string[]).includes(str(m.rule)) || ['attack.currentPower', 'card.currentPower', 'effect_prevention', 'battlefield', 'terrain_and_external_effects', 'use_skill_card', 'play_card_attribute', 'enter_or_leave_current_battlefield', 'terrain_and_external_effects_for_controller_and_opponents', 'terrain_and_external_servant_or_npc_effects', 'situation_restrictions', 'situation_play_forbid', 'skill_zone_mana_requirement', 'skill_zone_mana_at_least', 'netherworld_protection'].includes(str(m.rule)) ||
           (acceptedRewardModifier && m.rule === 'combat_reward_distribution') ||

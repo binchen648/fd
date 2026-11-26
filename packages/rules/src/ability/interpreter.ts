@@ -80,7 +80,7 @@ import { boundCardInfo } from './binding-cards';
 import { cleanupStatuses, installStatus } from './status';
 import { movementLockAt } from './movement-locks';
 
-import { ENCOUNTER_DISCARD_POWER_EFFECT, ENCOUNTERED_OPPONENT_SELECTOR, isAcceptedEncounterDiscardPowerAbility, isAcceptedLocationManaTrigger, isBattleOpponentCountReward, isPostScoringAttackComparisonPenalty, STRONGER_MATCHING_ATTACK_WIN_CONDITION, isMovedThisRoundChoiceOptionGate, isManaThresholdChoiceOptionGate, declaredStoredCardValueIds, node, nodes, str, isAcceptedTerrainLayer, isAcceptedControllerSkillManaException, isAcceptedSourceBoundAggregate, isAcceptedSourceCardModifier, validManaCostAuraModifier } from './loader';
+import { ENCOUNTER_DISCARD_POWER_EFFECT, ENCOUNTERED_OPPONENT_SELECTOR, isAcceptedEncounterDiscardPowerAbility, isAcceptedLocationManaTrigger, isAcceptedMovementForbidEdgesModifier, isAcceptedUsedPhaseAbilityConstraint, isBattleOpponentCountReward, isPostScoringAttackComparisonPenalty, STRONGER_MATCHING_ATTACK_WIN_CONDITION, isMovedThisRoundChoiceOptionGate, isManaThresholdChoiceOptionGate, declaredStoredCardValueIds, node, nodes, str, isAcceptedTerrainLayer, isAcceptedControllerSkillManaException, isAcceptedSourceBoundAggregate, isAcceptedSourceCardModifier, validManaCostAuraModifier } from './loader';
 import { hostOperations } from './types';
 import { isCardZoneCoreDirectActionRouteCandidate, isCardZoneCoreDirectActionSemantic } from './card-zone-result-binding';
 export { isCardZoneCoreDirectActionRouteCandidate, isCardZoneCoreDirectActionSemantic } from './card-zone-result-binding';
@@ -209,7 +209,7 @@ function regularTurn(s: GameState, playerId: string): ActionTurnProgress | undef
 function normalMovementResult(s: GameState, playerId: string, locationId: string) {
   const from = player(s, playerId).locationId;
   const locked = lockedBattlefieldIdsForMovement(s, playerId);
-  if (from && locked.has(from) || locked.has(locationId) || from === locationId || (modeState(s).closedLocations as string[] | undefined)?.includes(locationId) ||
+  if (from && locked.has(from) || locked.has(locationId) || isMovementEdgeForbidden(s, playerId, from, locationId) || from === locationId || (modeState(s).closedLocations as string[] | undefined)?.includes(locationId) ||
       s.battleResults.some(result => result.battlefieldId === locationId)) return undefined;
   return movePlayer(s, { playerId, to: locationId as LocationId, movementKind: 'normal' });
 }
@@ -450,6 +450,7 @@ export function getReachableLocationsAlongArrows(s: GameState, from: string, max
       : [];
     for (const link of [...directLinks, ...reverseLinks]) {
       if (visited.has(link) || !locations.some(l => l.id === link)) continue;
+      if (movingPlayerId && isMovementEdgeForbidden(s, movingPlayerId, current.id, link)) continue;
       visited.add(link); result.push(link); queue.push({ id: link, distance: current.distance + 1 });
     }
   }
@@ -466,6 +467,15 @@ function constraint(s: GameState, ctx: EffectContext, candidate: CardInstance, c
     case 'has_card_id': return candidate.definitionId === c.cardId;
     case 'not_card_id': return candidate.definitionId !== c.cardId;
     case 'has_attribute': return getEffectiveCardAttributes(s, candidate.instanceId).includes(str(c.attribute));
+    case 'card_used_ability_in_phase': {
+      if (!isAcceptedUsedPhaseAbilityConstraint(c)) return false;
+      const phases = (c.phases as string[]);
+      const used = runtime(s).usedAbilities;
+      return (definition(s, candidate.instanceId)?.abilities ?? []).some(ab =>
+        used[`${candidate.instanceId}:${ab.id}`] === s.round.roundNumber &&
+        phases.includes(effectiveActivationPhase(s, candidate.instanceId, ab))) ||
+        phases.some(p => replacementWasUsed(s, candidate.instanceId, p));
+    }
     case 'not_source_card': return candidate.instanceId !== ctx.sourceCardId;
     case 'controlled_by_event_battle_opponent_at_controller_location': {
       if (!isEventBattleOpponentAttackConstraint(c)) return false;
@@ -1170,6 +1180,34 @@ function lockedBattlefieldIdsForMovement(s: GameState, playerId: string): Set<st
   }
   return locked;
 }
+function isMovementEdgeForbidden(s: GameState, playerId: string, from: string | undefined, to: string | undefined): boolean {
+  if (!from || !to) return false;
+  const matchesModifier = (controllerId: string, m: RuleNode): boolean => {
+    if (m.operation !== 'forbid' || m.rule !== 'movement.forbid_edges' || !isAcceptedMovementForbidEdgesModifier(m)) return false;
+    const subject = str(node(m.scope).subject);
+    const applies = subject === 'all_players'
+      || ((subject === 'controller' || subject === 'self') && playerId === controllerId)
+      || (subject === 'all_opponents' && playerId !== controllerId && !isProtectedFromOpponentEffects(s, playerId, controllerId));
+    if (!applies) return false;
+    const fromIds = m.fromLocationIds as string[];
+    const toIds = m.toLocationIds as string[];
+    return (fromIds.includes(from) && toIds.includes(to)) ||
+      (m.bidirectional === true && fromIds.includes(to) && toIds.includes(from));
+  };
+  for (const ongoing of liveOngoing(s)) {
+    if (ongoing.ruleModifiers.some(mod => matchesModifier(mod.controllerId, mod.definition))) return true;
+  }
+  const r = runtime(s);
+  for (const source of s.cards) {
+    if ((source.zone !== 'field' && source.zone !== 'attack_area') || !active(s, source.instanceId)) continue;
+    for (const ability of r.pack.cards[source.definitionId]?.abilities ?? []) {
+      if (ability.kind !== 'passive' || ability.activation.trigger !== 'while_active' || ability.execution.mode !== 'automatic' ||
+          !ability.conditions.every(filter => condition(s, context(s, source.instanceId, ability.id), filter))) continue;
+      if (ability.ruleModifiers.some(m => matchesModifier(source.controllerPlayerId, m as unknown as RuleNode))) return true;
+    }
+  }
+  return false;
+}
 function abilityExplicitlyIgnoresCardMovementRestrictions(a: AuthoringAbility): boolean {
   return a.ruleModifiers.some((modifier) =>
     modifier.operation === 'ignore' && modifier.rule === 'enter_or_leave_current_battlefield');
@@ -1270,7 +1308,7 @@ function candidates(s: GameState, ctx: EffectContext, target: RuleNode): string[
           : s.ruleOverrides
         : ignoresEngagement ? { engagedPlayerIds: [] as string[] } : undefined;
       const closed = new Set(Array.isArray(modeState(s).closedLocations) ? (modeState(s).closedLocations as string[]) : []);
-      return enabled.filter(l => l.id !== from && !closed.has(l.id) && !locked.has(l.id) && !movementLockAt(s, l.id, ctx.controllerId).blocksEntry && constraints.every(c => locationConstraint(l, c)) && canOccupyLocation({
+      return enabled.filter(l => l.id !== from && !closed.has(l.id) && !locked.has(l.id) && !isMovementEdgeForbidden(s, ctx.controllerId, from, l.id) && !movementLockAt(s, l.id, ctx.controllerId).blocksEntry && constraints.every(c => locationConstraint(l, c)) && canOccupyLocation({
         map: s.map, config: s.locationConfig, locationId: l.id, movingPlayerId: ctx.controllerId,
         occupyingPlayerIds: s.players.filter(p => p.status === 'active' && p.id !== ctx.controllerId && p.locationId === l.id).map(p => p.id),
         ...(overrides ? { ruleOverrides: overrides } : {}),
@@ -1285,7 +1323,7 @@ function candidates(s: GameState, ctx: EffectContext, target: RuleNode): string[
     return getReachableLocationsAlongArrows(s, player(s, ctx.controllerId).locationId ?? '', Number(path.maxSteps), ctx.controllerId)
       .filter(id => { const l = s.map.locations.find(l => l.id === id)!;
         if (!kindConstraints.every(c => locationConstraint(l, c))) return false;
-        if (locked.has(id)) return false;
+        if (locked.has(id) || isMovementEdgeForbidden(s, ctx.controllerId, from, id)) return false;
         if (movementLockAt(s, id, ctx.controllerId).blocksEntry) return false;
         return !l.occupancyLimit || s.players.filter(p => p.status === 'active' && p.id !== ctx.controllerId && p.locationId === id).length < l.occupancyLimit;
       });
@@ -1911,7 +1949,7 @@ function reactionMoveDestination(s: GameState, controllerId: string, direction: 
   const links = direction === 'forward' ? origin.movementLinks : locations.filter(location => location.movementLinks.includes(origin.id)).map(location => location.id);
   return links.find(target => {
     if (!locations.some(location => location.id === target) || locked.has(target) || closed?.includes(target) ||
-        movementLockAt(s, target, controllerId).blocksEntry) return false;
+        isMovementEdgeForbidden(s, controllerId, from, target) || movementLockAt(s, target, controllerId).blocksEntry) return false;
     const occupants = s.players.filter(entry => entry.status === 'active' && entry.id !== controllerId && entry.locationId === target).map(entry => entry.id);
     return canOccupyLocation({map: s.map, config: s.locationConfig, locationId: target,
       movingPlayerId: controllerId, occupyingPlayerIds: occupants, ...(s.ruleOverrides ? {ruleOverrides: s.ruleOverrides} : {})});
@@ -3081,6 +3119,7 @@ function canMoveEncounteredOpponent(s: GameState, controllerId: string, target: 
   const closed = (s as GameState & { modeState?: { closedLocations?: string[] } }).modeState?.closedLocations;
   if (closed?.includes(destination) || isProtectedFromOpponentEffects(s, target.id, controllerId) ||
       movementLockedByPersistentRule(s, target.id) || rulerSealMovementLocked(s, target.id) ||
+      isMovementEdgeForbidden(s, target.id, target.locationId, destination) ||
       movementLockAt(s, destination, target.id).blocksEntry || movementLockAt(s, target.locationId, target.id).blocksExit) return false;
   return canOccupyLocation({ map: s.map, config: s.locationConfig, locationId: destination,
     movingPlayerId: target.id, occupyingPlayerIds: s.players.filter(candidate =>
@@ -3742,8 +3781,9 @@ export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode
         if (!destination) break;
         const from = mover.locationId;
         // D5 · movement_lock：进入被锁地点或从被锁地点离开，都不是合法移动。
-        if (movementLockAt(s, destination, mover.id).blocksEntry || movementLockAt(s, from, mover.id).blocksExit) {
-          reject('movement_locked', 'An event forbids movement into or out of this location');
+        if (movementLockAt(s, destination, mover.id).blocksEntry || movementLockAt(s, from, mover.id).blocksExit ||
+            isMovementEdgeForbidden(s, mover.id, from, destination)) {
+          reject('movement_locked', 'An event or card modifier forbids movement along this edge');
         }
         const preEntry = preEntryEngagedPlayerIds(s, from, destination);
         mover.locationId = destination as LocationId;
@@ -5415,8 +5455,11 @@ export function isMagicResistancePowerModifierSemantic(a: AuthoringAbility): boo
     Number(modifier.value) !== 0 || !Number.isFinite(Number(modifier.value))) return false;
   if (str(scope.controller) !== 'engaged_opponents_same_battlefield' || str(scope.object) !== 'attack_card' ||
     !Object.keys(scope).every((key) => ['controller', 'object', 'constraints'].includes(key))) return false;
-  if (constraints.length !== 1 || str(constraints[0]!.type) !== 'has_attribute' || str(constraints[0]!.attribute) !== '魔术' ||
-    !Object.keys(constraints[0]!).every((key) => ['type', 'attribute'].includes(key))) return false;
+  const validConstraint = constraints.length === 1 && (
+    (str(constraints[0]!.type) === 'has_attribute' && str(constraints[0]!.attribute) === '魔术' &&
+      Object.keys(constraints[0]!).every((key) => ['type', 'attribute'].includes(key))) ||
+    isAcceptedUsedPhaseAbilityConstraint(constraints[0]!));
+  if (!validConstraint) return false;
   if (str(modifierLifecycle.duration) !== 'this_round' ||
     !Object.keys(modifierLifecycle).every((key) => key === 'duration')) return false;
   return Object.keys(modifier).every((key) =>
@@ -8212,7 +8255,8 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
           const targetPlayer = player(s, meta.boundPlayerId); const from = targetPlayer.locationId; const to = selected[0]! as LocationId;
           if (!from || from === to) reject('illegal_target', 'Ruler seal movement requires a different current location');
           const movementLockedLocations = lockedBattlefieldIdsForMovement(s, meta.boundPlayerId);
-          if (movementLockedLocations.has(from) || movementLockedLocations.has(to)) reject('movement_locked', 'Card movement restriction blocks the Ruler seal move');
+          if (movementLockedLocations.has(from) || movementLockedLocations.has(to) ||
+              isMovementEdgeForbidden(s, meta.boundPlayerId, from, to)) reject('movement_locked', 'Card movement restriction blocks the Ruler seal move');
           const occupyingPlayerIds = s.players.filter((candidate) => candidate.id !== meta.boundPlayerId && candidate.status === 'active' && candidate.locationId === to).map((candidate) => candidate.id);
           if (!canOccupyLocation({ map: s.map, config: s.locationConfig, locationId: to, movingPlayerId: meta.boundPlayerId, occupyingPlayerIds,
             ...(s.ruleOverrides ? { ruleOverrides: s.ruleOverrides } : {}) })) reject('illegal_target', 'Ruler seal movement destination is not occupiable');
