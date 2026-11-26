@@ -3046,6 +3046,8 @@ export class MatchSession {
       });
       if (shouldRemainActive) continue;
       const closesToSkill = definition?.cardType === 'servant_skill' || definition?.cardType === 'master_skill';
+      const wasActive = this.state.abilityRuntime?.cardState[card.instanceId]?.active === true;
+      const previousControllerId = card.controllerPlayerId;
       card.zone = closesToSkill ? 'skill' : 'discard';
       card.controllerPlayerId = card.ownerPlayerId;
       card.visibility = closesToSkill ? { scope: 'public' } : visibleScope('discard', card.ownerPlayerId);
@@ -3058,6 +3060,15 @@ export class MatchSession {
         definitionId: card.definitionId,
         ownerPlayerId: card.ownerPlayerId,
       });
+      if (closesToSkill && wasActive &&
+          abilities.some((ability) => (ability as { activation?: { trigger?: string } }).activation?.trigger === 'on_source_card_closed')) {
+        processAbilityEvent(this.state, {
+          id: `source-closed:${this.state.round.roundNumber}:${card.instanceId}`,
+          type: 'on_source_card_closed',
+          playerId: previousControllerId,
+          sourceCardId: card.instanceId,
+        });
+      }
     }
   }
 

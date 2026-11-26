@@ -2103,12 +2103,13 @@ function canActivateWithAvailableValues(s: GameState, sourceId: string, a: Autho
       !gameStartPlayerStatusAssignments(s, card(s, sourceId).controllerPlayerId, a))) return false;
   if (isOuterGodLifeAbilityCandidate(a) && !isOuterGodLifeAbilitySemantic(a)) return false;
   if (hasControllerMasterSkillDefinitionReturnCandidate(a)) return false;
-  if (a.activation.requiresSourceState === 'active' && !active(s, sourceId)) return false;
+  const isOwnCloseTrigger = event?.type === 'on_source_card_closed' && event.sourceCardId === sourceId && a.activation.trigger === 'on_source_card_closed';
+  if (a.activation.requiresSourceState === 'active' && !active(s, sourceId) && !isOwnCloseTrigger) return false;
   if (isAcceptedPreBattleDefeatAbility(a, 'compiled')) {
     const controller = player(s, card(s, sourceId).controllerPlayerId);
     if (controller.status !== 'active' || !isBattlefield(s, controller.locationId)) return false;
   }
-  if (runtime(s).cardState[sourceId]?.faceDown) return false;
+  if (runtime(s).cardState[sourceId]?.faceDown && !isOwnCloseTrigger) return false;
   const activationPhase = effectiveActivationPhase(s, sourceId, a);
   if (activationPhase && activationPhase !== phase(s)) return false;
   if (definition(s, sourceId)?.cardType === 'command_spell' &&
@@ -2596,6 +2597,7 @@ export function collectTriggeredAbilities(s: GameState, event: AbilityEvent): Tr
         Array.isArray(event.battleParticipantIds) && !event.battleParticipantIds.includes(c.controllerPlayerId)) continue;
       if (event.type === 'after_player_deployed_to_battlefield' && isDeploymentResourceRewardCandidate(a) &&
         event.playerId !== c.controllerPlayerId) continue;
+      if (event.type === 'on_source_card_closed' && event.sourceCardId !== c.instanceId) continue;
       if (event.type === 'on_controller_action_turn_start' && event.playerId !== c.controllerPlayerId) continue;
       if (event.type === 'on_engaged_opponent_eliminated') {
         const eliminatedId = event.playerId;
@@ -3005,6 +3007,11 @@ function cleanupOngoing(s: GameState): void {
     }
     if (o.expiresAtRound !== undefined && s.round.roundNumber >= o.expiresAtRound && o.cleanup && active(s, o.sourceCardId)) {
       moveCard(s, o.sourceCardId, o.cleanup === 'remove_from_game' ? 'removed_from_game' : definition(s, o.sourceCardId)?.cardType === 'servant_skill' ? 'skill' : 'discard');
+      if (o.cleanup === 'close_at_round_end') {
+        const closedState = r.cardState[o.sourceCardId];
+        if (closedState) closedState.active = false;
+        emitSourceCardClosed(s, o.controllerId, o.sourceCardId);
+      }
     }
   }
   r.ongoingEffects = r.ongoingEffects.filter(o => ongoingRetained(s, o));
@@ -3975,6 +3982,7 @@ export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode
         ? (selectorPlayerIds(s, ctx, 'opponents_at_same_battlefield') ?? [])
             .filter(id => !isProtectedFromOpponentEffects(s, id, p.id))
         : undefined;
+      const wasActiveBeforeClose = effect.type === 'close_source_card' && active(s, ctx.sourceCardId);
       // Try extended effects handler
       try {
         resolveExtendedEffect(s, ctx.controllerId, effect, {
@@ -3987,6 +3995,9 @@ export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode
         });
       } catch (e) {
         reject('unsupported', `Unsupported effect: ${str(effect.type)}`);
+      }
+      if (wasActiveBeforeClose && !active(s, ctx.sourceCardId)) {
+        emitSourceCardClosed(s, ctx.controllerId, ctx.sourceCardId);
       }
     }
   }
@@ -4914,6 +4925,12 @@ function residualAttackInstance(s: GameState, instanceId: string): boolean {
   return cardState?.residual ?? isResidualAttackCardDefinition(definition(s, instanceId));
 }
 
+function emitSourceCardClosed(s: GameState, controllerId: string, instanceId: string): void {
+  const d = definition(s, instanceId);
+  if (!d?.abilities.some(a => a.activation.trigger === 'on_source_card_closed')) return;
+  processEvent(s, { id: nextId(s, 'source-closed'), type: 'on_source_card_closed', playerId: controllerId, sourceCardId: instanceId });
+}
+
 /** Canonical self-close consumer: an owner's required close is not opponent prevention. */
 function closeOwnAttack(s: GameState, controllerId:string, instanceId:string):void {
  const target=card(s,instanceId),d=definition(s,instanceId),r=runtime(s),state=r.cardState[instanceId];
@@ -4924,6 +4941,7 @@ function closeOwnAttack(s: GameState, controllerId:string, instanceId:string):vo
  else if(['servant_skill','master_skill'].includes(d.cardType)){target.controllerPlayerId=target.ownerPlayerId;state.faceDown=false;moveCard(s,instanceId,'skill');}
  else {state.faceDown=true;target.visibility={scope:'owner_only',ownerPlayerId:target.ownerPlayerId};}
  runtime(s).events.push({type:'attack_closed',playerId:controllerId,sourceCardId:instanceId});
+ emitSourceCardClosed(s, controllerId, instanceId);
 }
 function isBattleCloseDrawPlayLuck(card: CardInstance): boolean {
   return ['basic.luck', 'card.luck', 'card.cardluck'].includes(card.definitionId);
