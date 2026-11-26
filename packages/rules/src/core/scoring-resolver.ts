@@ -132,6 +132,29 @@ export function applyOccupiedLocationRewards(state: GameState): ResolverResult {
   };
 }
 
+function battleWinVpMultiplier(state: GameState, playerId: string): number {
+  const runtime = state.abilityRuntime;
+  if (!runtime) return 1;
+  const round = state.round.roundNumber;
+  let multiplier = 1;
+  for (const ongoing of runtime.ongoingEffects) {
+    const effectiveStart = ongoing.starts === 'next_round' ? ongoing.startRound + 1 : ongoing.startRound;
+    if (round < effectiveStart) continue;
+    if (ongoing.expiresAtRound !== undefined && round >= ongoing.expiresAtRound) continue;
+    for (const mod of ongoing.ruleModifiers) {
+      const def = mod.definition as Record<string, unknown>;
+      if (def.rule !== 'battle.win_vp_multiplier' || def.operation !== 'set') continue;
+      const scope = (def.scope && typeof def.scope === 'object' && !Array.isArray(def.scope)) ? def.scope as Record<string, unknown> : {};
+      const subject = typeof scope.subject === 'string' ? scope.subject : 'controller';
+      const applies = subject === 'all_players' || ((subject === 'controller' || subject === 'self') && mod.controllerId === playerId);
+      if (applies && Number.isSafeInteger(def.value) && Number(def.value) >= 1) {
+        multiplier = Math.max(multiplier, Number(def.value));
+      }
+    }
+  }
+  return multiplier;
+}
+
 /** Battle rewards change VP only. Elimination is resolved by the formal round-end VP rule. */
 export function applyBattleScoring(state: GameState): ResolverResult {
   const scoringBreakdown: PlayerScoringBreakdown[] = [];
@@ -144,15 +167,16 @@ export function applyBattleScoring(state: GameState): ResolverResult {
     for (const result of state.battleResults) {
       const winnerPlayerIds = result.winnerPlayerIds ?? (result.winnerPlayerId ? [result.winnerPlayerId] : []);
       if (winnerPlayerIds.includes(player.id)) {
-        vpDelta += result.vpReward;
+        const reward = result.vpReward * battleWinVpMultiplier(state, player.id);
+        vpDelta += reward;
         reasons.push({
           source: "battle_vp",
-          value: result.vpReward,
+          value: reward,
           label: `${result.battlefieldId}.vp`,
         });
         nextPlayer = {
           ...nextPlayer,
-          vp: nextPlayer.vp + result.vpReward,
+          vp: nextPlayer.vp + reward,
         };
       }
 

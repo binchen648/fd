@@ -545,6 +545,36 @@ export function selectorPlayerIds(s: GameState, ctx: EffectContext, selector: st
       if (higher.length === 0) return [];
       return new Set(higher.map(id => snapshot.powers[id]!)).size === 1 ? higher : [];
     }
+    case 'zero_power_non_residual_battle_opponents': {
+      const event = ctx.event;
+      const snapshot = event?.type === 'after_battle_power_calculated' ? trustedBattlePowerSnapshot(event) : undefined;
+      if (!snapshot || !snapshot.participantIds.includes(controller.id)) return [];
+      return snapshot.participantIds.filter(oppId => oppId !== controller.id && s.cards.some(c =>
+        c.controllerPlayerId === oppId &&
+        c.zone === 'attack_area' &&
+        active(s, c.instanceId) &&
+        !runtime(s).cardState[c.instanceId]?.faceDown &&
+        !residualAttackInstance(s, c.instanceId) &&
+        calculateCardPower(s, c.instanceId).value === 0,
+      ));
+    }
+    case 'weaker_battle_losers': {
+      const event = ctx.event;
+      const snapshots = runtime(s).trustedBattleResultSnapshots ?? {};
+      const snapshot = (event?.resultId ? snapshots[event.resultId] : undefined) ??
+        Object.values(snapshots).find(snap =>
+          snap.battlePhaseResolutionId === `battle-phase:${s.round.roundNumber}` &&
+          snap.battleParticipantIds.includes(controller.id),
+        );
+      const powers = snapshot?.battleParticipantPowers;
+      if (!snapshot || !powers || !Number.isFinite(powers[controller.id])) return [];
+      const controllerPower = powers[controller.id]!;
+      return snapshot.loserIds.filter(loserId =>
+        loserId !== controller.id &&
+        Number.isFinite(powers[loserId]) &&
+        powers[loserId]! < controllerPower,
+      );
+    }
     default: reject('unsupported', `Unsupported player selector: ${selector}`);
   }
 }
@@ -1517,6 +1547,7 @@ function condition(s: GameState, ctx: EffectContext, c: RuleNode): boolean {
         (kind === 'workshop' && current.id === 'magic_workshop');
     }
     case 'controller_servant_revealed': return runtime(s).revealedServants.includes(ctx.controllerId);
+    case 'active_opponents_count_equals': return s.players.filter(pl => pl.status === 'active' && pl.id !== ctx.controllerId).length === Number(c.count);
     case 'source_revealed':
       return isSourceRevealedCondition(c) && card(s, ctx.sourceCardId).ownerPlayerId === ctx.controllerId &&
         card(s, ctx.sourceCardId).controllerPlayerId === ctx.controllerId && physicalCardWasRevealed(s, ctx.sourceCardId);
@@ -3875,6 +3906,31 @@ export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode
       recordBinding(ctx, effect, targets.length, targets.map(target => target.id));
       break;
     }
+    case 'steal_vp': {
+      const selected = ctx.selections[str(effect.target)] ?? [];
+      const requested = numeric(s, ctx, effect.amount);
+      if (!Number.isSafeInteger(requested) || requested < 1) reject('invalid_amount', 'steal_vp requires a positive integer amount');
+      let totalStolen = 0;
+      const affected: string[] = [];
+      for (const victimId of selected) {
+        if (victimId === p.id || isProtectedFromOpponentEffects(s, victimId, p.id)) continue;
+        const victim = player(s, victimId);
+        const stolen = Math.min(victim.vp, requested);
+        if (stolen <= 0) continue;
+        const vBefore = victim.vp;
+        victim.vp -= stolen;
+        r.events.push({ type: 'victory_points_adjusted', playerId: victim.id, sourceCardId: ctx.sourceCardId, abilityId: a.id, resource: 'victory_points', before: vBefore, after: victim.vp, delta: -stolen });
+        if (!isLocationResourceGainForbidden(s, p.id, 'vp')) {
+          const pBefore = p.vp;
+          p.vp += stolen;
+          r.events.push({ type: 'victory_points_adjusted', playerId: p.id, sourceCardId: ctx.sourceCardId, abilityId: a.id, resource: 'victory_points', before: pBefore, after: p.vp, delta: stolen });
+        }
+        totalStolen += stolen;
+        affected.push(victim.id);
+      }
+      recordBinding(ctx, effect, totalStolen, affected);
+      break;
+    }
     case ENCOUNTER_DISCARD_POWER_EFFECT: {
       const target = a.targets[0];
       const selected = referencedPlayerIds(s, ctx, effect);
@@ -5633,14 +5689,21 @@ export function isMagicResistancePowerModifierSemantic(a: AuthoringAbility): boo
   const scope = node(modifier.scope);
   const constraints = nodes(scope.constraints);
   const modifierLifecycle = node(modifier.lifecycle);
-  if (str(modifier.type) !== 'combat_power_modifier' || modifier.operation !== 'set' || modifier.rule !== 'attack.currentPower' ||
-    Number(modifier.value) !== 0 || !Number.isFinite(Number(modifier.value))) return false;
+  const isSetZero = modifier.operation === 'set' && Number(modifier.value) === 0;
+  const isAddNegative = modifier.operation === 'add' && Number.isSafeInteger(modifier.value) && Number(modifier.value) < 0;
+  if (str(modifier.type) !== 'combat_power_modifier' || (!isSetZero && !isAddNegative) || modifier.rule !== 'attack.currentPower' ||
+    !Number.isFinite(Number(modifier.value))) return false;
   if (str(scope.controller) !== 'engaged_opponents_same_battlefield' || str(scope.object) !== 'attack_card' ||
     !Object.keys(scope).every((key) => ['controller', 'object', 'constraints'].includes(key))) return false;
+  const c0 = constraints[0];
+  const isNotMagic = !!c0 && str(c0.type) === 'not' && Object.keys(c0).every((key) => ['type', 'condition'].includes(key)) &&
+    str(node(c0.condition).type) === 'has_attribute' && str(node(c0.condition).attribute) === '魔术' &&
+    Object.keys(node(c0.condition)).every((key) => ['type', 'attribute'].includes(key));
   const validConstraint = constraints.length === 1 && (
-    (str(constraints[0]!.type) === 'has_attribute' && str(constraints[0]!.attribute) === '魔术' &&
-      Object.keys(constraints[0]!).every((key) => ['type', 'attribute'].includes(key))) ||
-    isAcceptedUsedPhaseAbilityConstraint(constraints[0]!));
+    (str(c0!.type) === 'has_attribute' && str(c0!.attribute) === '魔术' &&
+      Object.keys(c0!).every((key) => ['type', 'attribute'].includes(key))) ||
+    isNotMagic ||
+    isAcceptedUsedPhaseAbilityConstraint(c0!));
   if (!validConstraint) return false;
   if (str(modifierLifecycle.duration) !== 'this_round' ||
     !Object.keys(modifierLifecycle).every((key) => key === 'duration')) return false;

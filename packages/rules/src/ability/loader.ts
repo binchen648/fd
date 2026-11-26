@@ -172,12 +172,19 @@ function isAcceptedMagicResistanceIndependentModifierLifecycle(rawAbility: RuleN
     Object.keys(node(rawAbility.lifecycle)).length !== 0 || Object.keys(node(rawAbility.responseWindow)).length !== 0 ||
     Object.keys(node(rawAbility.limit)).length !== 0 || Object.keys(node(rawAbility.visibility)).length !== 0) return false;
   const scope = node(modifier.scope); const constraints = nodes(scope.constraints); const lifecycle = node(modifier.lifecycle);
+  const c0 = constraints[0];
+  const isNotMagic = !!c0 && str(c0.type) === 'not' && Object.keys(c0).every((key) => ['type', 'condition'].includes(key)) &&
+    str(node(c0.condition).type) === 'has_attribute' && str(node(c0.condition).attribute) === '魔术' &&
+    Object.keys(node(c0.condition)).every((key) => ['type', 'attribute'].includes(key));
   const validConstraint = constraints.length === 1 && (
-    (str(constraints[0]!.type) === 'has_attribute' && str(constraints[0]!.attribute) === '魔术' &&
-      Object.keys(constraints[0]!).every((key) => ['type', 'attribute'].includes(key))) ||
-    isAcceptedUsedPhaseAbilityConstraint(constraints[0]!));
-  return str(modifier.type) === 'combat_power_modifier' && modifier.operation === 'set' && modifier.rule === 'attack.currentPower' &&
-    Number(modifier.value) === 0 && Number.isFinite(Number(modifier.value)) &&
+    (str(c0!.type) === 'has_attribute' && str(c0!.attribute) === '魔术' &&
+      Object.keys(c0!).every((key) => ['type', 'attribute'].includes(key))) ||
+    isNotMagic ||
+    isAcceptedUsedPhaseAbilityConstraint(c0!));
+  const isSetZero = modifier.operation === 'set' && Number(modifier.value) === 0;
+  const isAddNegative = modifier.operation === 'add' && Number.isSafeInteger(modifier.value) && Number(modifier.value) < 0;
+  return str(modifier.type) === 'combat_power_modifier' && (isSetZero || isAddNegative) && modifier.rule === 'attack.currentPower' &&
+    Number.isFinite(Number(modifier.value)) &&
     str(scope.controller) === 'engaged_opponents_same_battlefield' && str(scope.object) === 'attack_card' &&
     Object.keys(scope).every((key) => ['controller', 'object', 'constraints'].includes(key)) &&
     validConstraint &&
@@ -448,6 +455,8 @@ const supportedTypes = new Set([
   'draw_restricted_play_pool', 'discard_restricted_draw_to_play_skill', 'in_restricted_drawn_pool',
   // OBE-S2-01: activate source skill on true name reveal and gain permanently captured first-activation round VP
   'activate_source_skill_and_gain_first_activation_round_vp',
+  // CBT-POST-BATTLE: POOL40 combat settlement primitives
+  'steal_vp', 'active_opponents_count_equals',
 ]);
 const formulaOps = new Set(['const', 'var', 'add', 'multiply', 'min', 'ceil', 'floor', 'divide', 'count_cards', 'gt', 'lte']);
 /** FD-CANONICAL-EFFECT-IR: every rule modifier must name a rule that has a real reader. */
@@ -462,7 +471,7 @@ export const ruleModifierRules = [
   // 远隔操作（basic.preparation）：卡面声明，结算侧读规则名
   'terrain.multiplier', 'battle.winVpBonus',
   'ruler_seal.vp_reward', 'ruler_seal.first_option_add_attack_card',
-  'card.ability_uses_per_round', 'location.resource_gain',
+  'card.ability_uses_per_round', 'location.resource_gain', 'battle.win_vp_multiplier',
 ] as const;
 /** Narrow accepted contract for live card-cost auras; malformed filters must not broaden into unfiltered discounts. */
 export function validManaCostAuraModifier(modifier: RuleNode): boolean {
@@ -1136,6 +1145,12 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
         if (effect.type === 'activate_source_skill_and_gain_first_activation_round_vp' && !Object.keys(effect).every(k => k === 'type')) {
           issue('effects', 'activate_source_skill_and_gain_first_activation_round_vp accepts no extra fields', id);
         }
+        if (effect.type === 'steal_vp' && (
+          !nodes(a.targets).some(t => t.id === effect.target && t.type === 'player') ||
+          !Number.isSafeInteger(effect.amount) || Number(effect.amount) < 1
+        )) {
+          issue('effects', 'steal_vp requires a declared player target and positive integer amount', id);
+        }
         if (effect.type === 'play_selected_cards' && !nodes(a.targets).some(t => t.id === effect.target && t.type === 'card_instance' && node(t.scope).zone === 'hand')) {
           issue('effects.target', 'Effect play requires a declared hand-card target', id);
         }
@@ -1256,6 +1271,9 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
           !m.resources.every(res => res === 'mana' || res === 'vp')
         )) {
           issue('ruleModifiers', 'location.resource_gain requires forbid operation, valid scope.locationId, and non-empty resources of mana/vp', id);
+        }
+        if (m.rule === 'battle.win_vp_multiplier' && (m.operation !== 'set' || !Number.isSafeInteger(m.value) || Number(m.value) < 1)) {
+          issue('ruleModifiers', 'battle.win_vp_multiplier requires set operation and positive integer value', id);
         }
         if (m.rule === 'effect_prevention' && (m.operation !== 'ignore' || node(m.priority).tier !== 'explicit_exception')) issue('ruleModifiers.priority', 'Prevention exception requires explicit_exception', id);
         const ruleIsPlayException = m.operation === 'ignore' && ['situation_restrictions', 'situation_play_forbid', 'skill_zone_mana_requirement', 'skill_zone_mana_at_least'].includes(str(m.rule));
