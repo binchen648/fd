@@ -457,6 +457,8 @@ const supportedTypes = new Set([
   'activate_source_skill_and_gain_first_activation_round_vp',
   // CBT-POST-BATTLE: POOL40 combat settlement primitives
   'steal_vp', 'active_opponents_count_equals',
+  // AST-S2-01: per-card opponent binary choice (close+refund or pay mana to prevent)
+  'close_engaged_opponent_attacks_with_pay_or_refund',
 ]);
 const formulaOps = new Set(['const', 'var', 'add', 'multiply', 'min', 'ceil', 'floor', 'divide', 'count_cards', 'gt', 'lte']);
 /** FD-CANONICAL-EFFECT-IR: every rule modifier must name a rule that has a real reader. */
@@ -542,7 +544,7 @@ const mechanicKeys = new Set(['skillPlayGain', 'commandSealUseGain', 'moveToCont
   'aggregate', 'operation', 'random', 'activate', 'deactivate', 'ignoreEngagement', 'locationIds', 'locationId',
   // Declarative target selectors, result bindings and resolution snapshots
   'selector', 'playerIds', 'read', 'prev', 'onFailure', 'transaction', 'snapshot', 'bindings', 'attributes',
-  'targetsFromBinding', 'flag', 'phases', 'fromLocationIds', 'toLocationIds', 'bidirectional', 'discardTarget', 'skillTarget', 'manaDiscount',
+  'targetsFromBinding', 'flag', 'phases', 'fromLocationIds', 'toLocationIds', 'bidirectional', 'discardTarget', 'skillTarget', 'manaDiscount', 'preventManaCost', 'refundManaBonus',
 
 ]);
 
@@ -1150,6 +1152,14 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
           !Number.isSafeInteger(effect.amount) || Number(effect.amount) < 1
         )) {
           issue('effects', 'steal_vp requires a declared player target and positive integer amount', id);
+        }
+        if (effect.type === 'close_engaged_opponent_attacks_with_pay_or_refund' && (
+          !Array.isArray(effect.attributes) || effect.attributes.length === 0 ||
+          !effect.attributes.every(attr => typeof attr === 'string' && attr.length > 0) ||
+          (effect.preventManaCost !== undefined && (!Number.isSafeInteger(effect.preventManaCost) || Number(effect.preventManaCost) < 1)) ||
+          (effect.refundManaBonus !== undefined && (!Number.isSafeInteger(effect.refundManaBonus) || Number(effect.refundManaBonus) < 0))
+        )) {
+          issue('effects', 'close_engaged_opponent_attacks_with_pay_or_refund requires non-empty attributes and valid integer mana parameters', id);
         }
         if (effect.type === 'play_selected_cards' && !nodes(a.targets).some(t => t.id === effect.target && t.type === 'card_instance' && node(t.scope).zone === 'hand')) {
           issue('effects.target', 'Effect play requires a declared hand-card target', id);

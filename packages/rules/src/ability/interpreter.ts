@@ -3933,6 +3933,35 @@ export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode
       recordBinding(ctx, effect, totalStolen, affected);
       break;
     }
+    case 'close_engaged_opponent_attacks_with_pay_or_refund': {
+      const attrs = Array.isArray(effect.attributes) ? effect.attributes.filter((x): x is string => typeof x === 'string' && x.length > 0) : [];
+      const preventManaCost = effect.preventManaCost === undefined ? 3 : Number(effect.preventManaCost);
+      const refundManaBonus = effect.refundManaBonus === undefined ? 1 : Number(effect.refundManaBonus);
+      const opponentIds = selectorPlayerIds(s, ctx, 'engaged_opponents_same_battlefield') ?? [];
+      const queue: Array<{ cardInstanceId: string; ownerPlayerId: PlayerId }> = [];
+      for (const oppId of opponentIds) {
+        if (isProtectedFromOpponentEffects(s, oppId, p.id)) continue;
+        for (const c of s.cards) {
+          if (c.controllerPlayerId !== oppId || c.zone !== 'attack_area') continue;
+          if (!active(s, c.instanceId) || r.cardState[c.instanceId]?.faceDown || isCardCloseForbidden(s, c.instanceId)) continue;
+          const cardAttrs = getEffectiveCardAttributes(s, c.instanceId);
+          if (!attrs.some(attr => cardAttrs.includes(attr))) continue;
+          queue.push({ cardInstanceId: c.instanceId, ownerPlayerId: oppId });
+        }
+      }
+      if (queue.length > 0) {
+        r.pendingCloseOrPayChoices = {
+          sourceCardId: ctx.sourceCardId,
+          abilityId: ctx.abilityId,
+          controllerId: p.id,
+          preventManaCost,
+          refundManaBonus,
+          queue,
+        };
+        stageNextCloseOrPayChoice(s, ctx);
+      }
+      break;
+    }
     case ENCOUNTER_DISCARD_POWER_EFFECT: {
       const target = a.targets[0];
       const selected = referencedPlayerIds(s, ctx, effect);
@@ -6829,6 +6858,52 @@ function executePhysicalReplayGrowth(s: GameState, ctx: EffectContext, ability: 
   if (matched) sourceState.roundPowerBonus = { round: s.round.roundNumber, amount: currentCost, sourceAbilityId: ability.id };
 }
 
+function stageNextCloseOrPayChoice(s: GameState, ctx: EffectContext): void {
+  const r = runtime(s);
+  const tx = r.pendingCloseOrPayChoices;
+  if (!tx) return;
+  while (tx.queue.length > 0) {
+    const head = tx.queue[0]!;
+    const c = s.cards.find(candidate => candidate.instanceId === head.cardInstanceId);
+    if (!c || c.controllerPlayerId !== head.ownerPlayerId || c.zone !== 'attack_area' ||
+        !active(s, c.instanceId) || r.cardState[c.instanceId]?.faceDown || isCardCloseForbidden(s, c.instanceId)) {
+      tx.queue.shift();
+      continue;
+    }
+    const owner = player(s, head.ownerPlayerId);
+    const options = owner.mana >= tx.preventManaCost ? ['close_and_refund', 'pay_to_prevent'] : ['close_and_refund'];
+    const id = nextId(s, 'close-or-pay');
+    r.pendingDecision = {
+      id,
+      controllerId: head.ownerPlayerId,
+      target: { id: 'close_or_pay_option', type: 'choice', count: { min: 1, max: 1 }, options: options.map(opt => ({ id: opt })) },
+      candidates: options,
+      min: 1,
+      max: 1,
+      context: structuredClone(ctx),
+      remainingEffects: [],
+      interaction: {
+        kind: 'close_or_pay_choice_v1',
+        template: 'target',
+        visibility: 'owner_only',
+        cancelPolicy: 'forbidden',
+        sourceCardInstanceId: tx.sourceCardId,
+        abilityId: tx.abilityId,
+        createdRevision: r.revision + 1,
+        continuationRef: `${id}:continuation`,
+        controllerId: tx.controllerId,
+        ownerPlayerId: head.ownerPlayerId,
+        cardInstanceId: head.cardInstanceId,
+        preventManaCost: tx.preventManaCost,
+        refundManaBonus: tx.refundManaBonus,
+        constraints: { kind: 'target', targetKind: 'choice', min: 1, max: 1, distinct: true },
+      },
+    };
+    return;
+  }
+  delete r.pendingCloseOrPayChoices;
+}
+
 function resolveDrawTargetPlayerIds(s: GameState, ctx: EffectContext, a: AuthoringAbility, effect: RuleNode, ref: string): string[] {
   if (Object.prototype.hasOwnProperty.call(ctx.selections, ref)) {
     return referencedPlayerIds(s, ctx, effect);
@@ -7893,6 +7968,7 @@ export function advanceAbilityPhase(s: GameState, next: PhaseName, round = s.rou
     delete runtime(copy).reactionArms;
     delete runtime(copy).manaSpentThisRound;
     delete runtime(copy).restrictedActionTurnPlayByPlayer;
+    delete runtime(copy).pendingCloseOrPayChoices;
     delete runtime(copy).battleTerminalRefundEventId;
     for (const physical of Object.values(runtime(copy).cardState)) delete physical.manaOverflowCloseAfterBattle;
     delete runtime(copy).effectDefeatImmunityRoundByPlayer;
@@ -8537,6 +8613,33 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
           const preEntry = preEntryEngagedPlayerIds(s, from, to);
           delete r.pendingDecision; targetPlayer.locationId = to; recordMovementForAbilityRuntime(s, meta.boundPlayerId, from, to);
           processEvent(s, { id: nextId(s, 'ruler-seal-enter-location'), type: 'after_controller_enters_location', playerId: meta.boundPlayerId, locationId: to, locationChanged: from !== to, preEntryEngagedPlayerIds: preEntry });
+          break;
+        }
+        if (meta.kind === 'close_or_pay_choice_v1') {
+          const tx = r.pendingCloseOrPayChoices;
+          const head = tx?.queue[0];
+          if (!tx || !head || head.cardInstanceId !== meta.cardInstanceId || head.ownerPlayerId !== meta.ownerPlayerId ||
+              playerId !== meta.ownerPlayerId || d.controllerId !== meta.ownerPlayerId ||
+              meta.createdRevision !== r.revision || meta.continuationRef !== `${d.id}:continuation` ||
+              !Array.isArray(selected) || selected.length !== 1 || !d.candidates.includes(selected[0]!)) {
+            reject('resolution_failed', 'Corrupt or stale close-or-pay interaction state');
+          }
+          const choice = selected[0]!;
+          tx.queue.shift();
+          delete r.pendingDecision;
+          if (choice === 'pay_to_prevent') {
+            if (player(s, meta.ownerPlayerId).mana < meta.preventManaCost) {
+              reject('insufficient_mana', 'Insufficient mana to prevent attack close');
+            }
+            spendMana(s, meta.ownerPlayerId, meta.preventManaCost);
+          } else if (choice === 'close_and_refund') {
+            const refund = cardManaCost(s, meta.cardInstanceId) + meta.refundManaBonus;
+            grantMana(s, meta.ownerPlayerId, refund, { source: 'generic' });
+            closeOwnAttack(s, meta.ownerPlayerId, meta.cardInstanceId);
+          } else {
+            reject('invalid_target', 'Unsupported close-or-pay option');
+          }
+          stageNextCloseOrPayChoice(s, d.context);
           break;
         }
         if (meta.kind === 'ruler_seal_free_play_v1') {

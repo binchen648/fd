@@ -308,12 +308,25 @@ export interface PendingBattleCloseDrawPlayTransaction {
   phaseWindowId?: string;
   opponentIds: PlayerId[]; closeIndex: number; playIndex: number; rewards: BattleCloseDrawPlayReward[];
 }
+export interface CloseOrPayChoiceInteractionMetadata {
+  kind: 'close_or_pay_choice_v1'; template: 'target'; visibility: 'owner_only'; cancelPolicy: 'forbidden';
+  sourceCardInstanceId: string; abilityId: string; createdRevision: number; continuationRef: string;
+  controllerId: PlayerId; ownerPlayerId: PlayerId; cardInstanceId: string;
+  preventManaCost: number; refundManaBonus: number;
+  constraints: { kind: 'target'; targetKind: 'choice'; min: 1; max: 1; distinct: true };
+}
+export interface PendingCloseOrPayChoices {
+  sourceCardId: string; abilityId: string; controllerId: PlayerId;
+  preventManaCost: number; refundManaBonus: number;
+  queue: Array<{ cardInstanceId: string; ownerPlayerId: PlayerId }>;
+}
 export type PendingInteractionMetadata =
   AutomaticRecycleKeepInteractionMetadata | CounterSpendChoiceInteractionMetadata | DiscardBasicReplayChoiceInteractionMetadata |
   PrivateOptionalHandPlayInteractionMetadata | AlterEgoAttributeChoiceInteractionMetadata | SameBattlefieldPrivateHandReturnInteractionMetadata |
   RulerSealMoveInteractionMetadata | RulerSealFreePlayInteractionMetadata | CombatOpponentPowerVpRewardInteractionMetadata |
   OpponentCloseToOneInteractionMetadata | BattlefieldAttackOfferChoiceInteractionMetadata |
-  BattleLuckDiscardInteractionMetadata | BattleOpponentCloseRewardInteractionMetadata | BattleDrawnCardOptionalPlayInteractionMetadata;
+  BattleLuckDiscardInteractionMetadata | BattleOpponentCloseRewardInteractionMetadata | BattleDrawnCardOptionalPlayInteractionMetadata |
+  CloseOrPayChoiceInteractionMetadata;
 export interface PendingDecision {
   id: string; controllerId: PlayerId; target: RuleNode; candidates: string[];
   min: number; max: number; context: EffectContext; remainingEffects: RuleNode[];
@@ -477,6 +490,8 @@ export interface AbilityRuntime {
   }>;
   /** OBE-S2-01: permanently captured round number on first activation per card instance. */
   firstActivationRoundByCard?: Record<string, number>;
+  /** AST-S2-01: queued per-card opponent binary close-or-pay choices. */
+  pendingCloseOrPayChoices?: PendingCloseOrPayChoices;
   /** Source-bound state for the exact Soul Drag -> Return Silence transform family. */
   transformedReturnSilenceSourceCardIds?: string[];
   /** FB2-27 identity-free Ruler issuer -> bound-player relationship state. */

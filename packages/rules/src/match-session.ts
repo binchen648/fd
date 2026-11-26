@@ -681,6 +681,11 @@ function isRestorePendingInteraction(value: unknown): boolean {
     case 'ruler_seal_free_play_v1':
       return typeof value.sealId === 'string' && typeof value.issuerPlayerId === 'string' && typeof value.boundPlayerId === 'string' &&
         isRestoreFiniteNumber(value.rewardVp) && isRestoreInteractionConstraints(value.constraints, ['card']);
+    case 'close_or_pay_choice_v1':
+      return typeof value.controllerId === 'string' && typeof value.ownerPlayerId === 'string' && typeof value.cardInstanceId === 'string' &&
+        isRestoreSafeInteger(value.preventManaCost) && value.preventManaCost >= 1 &&
+        isRestoreSafeInteger(value.refundManaBonus) && value.refundManaBonus >= 0 &&
+        isRestoreInteractionConstraints(value.constraints, ['choice']);
     case 'combat_opponent_power_vp_reward_v1':
       return typeof value.triggerEventId === 'string' && typeof value.battlePhaseResolutionId === 'string' && typeof value.battleId === 'string' &&
         typeof value.resultId === 'string' && typeof value.battlefieldId === 'string' && isRestoreStringArray(value.participantIds) &&
@@ -1321,6 +1326,21 @@ function isRestoreGameState(value: unknown, packKind: MatchSessionRestorePackKin
   const cardRuntime = (value as unknown as GameState).abilityRuntime!;
   const physicalCards = new Map((value as unknown as GameState).cards.map(card => [card.instanceId, card]));
   const abilitiesFor = (instanceId: string) => cardRuntime.pack.cards[physicalCards.get(instanceId)?.definitionId ?? '']?.abilities ?? [];
+  const pendingCloseOrPay = cardRuntime.pendingCloseOrPayChoices;
+  if (pendingCloseOrPay !== undefined) {
+    if (!isRestoreRecord(pendingCloseOrPay) ||
+        typeof pendingCloseOrPay.sourceCardId !== 'string' || !instanceIds.has(pendingCloseOrPay.sourceCardId) ||
+        typeof pendingCloseOrPay.abilityId !== 'string' ||
+        typeof pendingCloseOrPay.controllerId !== 'string' || !playerIds.has(pendingCloseOrPay.controllerId) ||
+        !isRestoreSafeInteger(pendingCloseOrPay.preventManaCost) || pendingCloseOrPay.preventManaCost < 1 ||
+        !isRestoreSafeInteger(pendingCloseOrPay.refundManaBonus) || pendingCloseOrPay.refundManaBonus < 0 ||
+        !Array.isArray(pendingCloseOrPay.queue) ||
+        !pendingCloseOrPay.queue.every(entry => isRestoreRecord(entry) &&
+          typeof entry.cardInstanceId === 'string' && instanceIds.has(entry.cardInstanceId) &&
+          typeof entry.ownerPlayerId === 'string' && playerIds.has(entry.ownerPlayerId))) {
+      return false;
+    }
+  }
   const firstActivationRounds = cardRuntime.firstActivationRoundByCard;
   if (firstActivationRounds !== undefined) {
     if (!isRestoreRecord(firstActivationRounds)) return false;
