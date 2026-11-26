@@ -365,6 +365,10 @@ export function classifyAbilityInteraction(a: AuthoringAbility): AbilityInteract
 function isBattlefield(s: GameState, locationId: string | undefined): boolean {
   return !!locationId && getEnabledLocations(s.map, s.locationConfig).some(l => l.id === locationId && l.tags.includes('battlefield'));
 }
+function isClosedBattlefield(s: GameState, locationId: string | undefined): boolean {
+  const closed = (s as GameState & { modeState?: { closedLocations?: string[] } }).modeState?.closedLocations;
+  return !!locationId && closed?.includes(locationId) === true;
+}
 function sameBattlefield(s: GameState, a: string | undefined, b: string | undefined): boolean {
   return !!a && a === b && isBattlefield(s, a);
 }
@@ -499,6 +503,8 @@ export function selectorPlayerIds(s: GameState, ctx: EffectContext, selector: st
     case 'opponents_at_same_battlefield': case 'same_battlefield_opponents':
     case 'engaged_opponents': case 'engaged_opponents_same_battlefield': return sameField(true);
     case 'players_at_same_battlefield': return sameField(false);
+    case 'battle_participants_at_current_battlefield':
+      return phase(s) === 'combat' && !isClosedBattlefield(s, controller.locationId) ? sameField(false) : [];
     case ENCOUNTERED_OPPONENT_SELECTOR: {
       const encounters = s.abilityRuntime?.battlefieldEncountersThisRound;
       const prior = encounters?.round === s.round.roundNumber ? encounters.byPlayer[controller.id] ?? [] : [];
@@ -3158,6 +3164,10 @@ export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode
     case 'apply_defeat_status': {
       const battlefieldId = p.locationId;
       if (!battlefieldId || !isBattlefield(s, battlefieldId)) reject('invalid_state', 'Effect defeat requires a battlefield');
+      if (a.targets.some(target => target.id === effect.targetRef && target.selector === 'battle_participants_at_current_battlefield') &&
+          isClosedBattlefield(s, battlefieldId)) {
+        reject('invalid_state', 'Participant defeat requires an open battlefield');
+      }
       const allEngaged = effect.type === DEFEAT_ALL_ENGAGED_OPPONENTS_EFFECT;
       if (allEngaged && !isAcceptedDefeatAllEngagedOpponentsAbility(abilityDefinition(s, ctx.sourceCardId, ctx.abilityId))) {
         reject('unsupported', 'Unsupported engaged-opponent defeat shape');
@@ -3631,7 +3641,7 @@ export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode
       const amount = numeric(s, ctx, effect.amount);
       const requested = referencedPlayerIds(s, ctx, effect);
       const recipients = requested.filter(id => !isProtectedFromOpponentEffects(s, id, p.id));
-      const targets = recipients.length ? recipients.map(id => player(s, id)) : (requested.length ? [] : [p]);
+      const targets = str(effect.targetRef) ? recipients.map(id => player(s, id)) : [p];
       for (const target of targets) target.vp = Math.max(0, target.vp + amount);
       recordBinding(ctx, effect, targets.length, targets.map(target => target.id));
       break;
@@ -3892,6 +3902,8 @@ function findPendingTargetRestoreSpec(
     const target = a.targets.find(t => t.id === targetRef);
     // An effect that declares no resolvable target ends target collection for this window.
     if (!target) return undefined;
+    // Automatic player sets are evaluated when the effect executes, after preceding state changes.
+    if (target.type === 'player' && target.selection === 'all') return undefined;
     if (Object.prototype.hasOwnProperty.call(ctx.selections, targetRef)) {
       if (effect.type === 'close_cards') return undefined; // Produce closure results before reading a dependent branch.
       continue;
@@ -6870,6 +6882,15 @@ function executeEffects(s: GameState, ctx: EffectContext, effects: RuleNode[]): 
         if (drawCardsWithAutomaticRecycle(s, ctx, count, effects.slice(i + 1))) return;
       }
       continue;
+    }
+    const targetRef = str(effect.target) || str(effect.targetRef);
+    const target = a.targets.find(entry => entry.id === targetRef);
+    if (target?.type === 'player' && target.selection === 'all') {
+      const choices = candidates(s, ctx, target);
+      const count = node(target.count);
+      if (choices.length < Number(count.min ?? 1)) reject('no_legal_target', 'No legal target remains');
+      if (choices.length > Number(count.max ?? 1)) reject('invalid_count', 'All-player targets exceed the declared bound');
+      ctx.selections[targetRef] = choices;
     }
     resolveEffect(s, ctx, effect);
   }
