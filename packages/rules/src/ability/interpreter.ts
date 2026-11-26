@@ -3962,6 +3962,107 @@ export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode
       }
       break;
     }
+    case 'reveal_source_card': {
+      const source = card(s, ctx.sourceCardId);
+      if (source.ownerPlayerId !== p.id || source.controllerPlayerId !== p.id || !['skill', 'attack_area'].includes(source.zone)) break;
+      const requiredServantId = str(effect.requiredServantId) || (definition(s, ctx.sourceCardId) as { ownerId?: string } | undefined)?.ownerId;
+      if (requiredServantId && p.servantCardId !== requiredServantId) break;
+      source.visibility = { scope: 'public' };
+      r.cardState[ctx.sourceCardId] = {
+        ...(r.cardState[ctx.sourceCardId] ?? { active: false, faceDown: false, playedRound: 0 }),
+        revealedByFaceUpPlay: true,
+      };
+      r.events.push({ type: 'source_card_revealed', playerId: p.id, sourceCardId: ctx.sourceCardId, abilityId: ctx.abilityId });
+      break;
+    }
+    case 'replace_controller_servant': {
+      const source = card(s, ctx.sourceCardId);
+      if (source.ownerPlayerId !== p.id || source.controllerPlayerId !== p.id || !['skill', 'attack_area'].includes(source.zone)) break;
+      const requiredServantId = str(effect.requiredServantId) || (definition(s, ctx.sourceCardId) as { ownerId?: string } | undefined)?.ownerId;
+      if (requiredServantId && p.servantCardId !== requiredServantId) break;
+      const servantId = str(effect.servantId);
+      const deckCardIds = Array.isArray(effect.deckCardIds) ? effect.deckCardIds.filter((x): x is string => typeof x === 'string' && x.length > 0) : [];
+      const skillCardIds = Array.isArray(effect.skillCardIds) ? effect.skillCardIds.filter((x): x is string => typeof x === 'string' && x.length > 0) : [];
+      if (!servantId || deckCardIds.length === 0 || skillCardIds.length === 0) {
+        reject('invalid_state', 'replace_controller_servant requires servantId, deckCardIds, and skillCardIds');
+      }
+      for (const defId of [...deckCardIds, ...skillCardIds]) {
+        if (!r.pack.cards[defId]) reject('invalid_state', `replace_controller_servant missing card definition: ${defId}`);
+      }
+      p.servantCardId = servantId;
+
+      const removedSkillIds = new Set<string>();
+      for (const c of s.cards) {
+        if (c.ownerPlayerId === p.id && c.zone !== 'removed_from_game' && definition(s, c.instanceId)?.cardType === 'servant_skill') {
+          c.zone = 'removed_from_game';
+          c.controllerPlayerId = p.id;
+          if (r.cardState[c.instanceId]) {
+            r.cardState[c.instanceId] = { ...r.cardState[c.instanceId]!, active: false, faceDown: false };
+          }
+          removedSkillIds.add(c.instanceId);
+        }
+      }
+      if (removedSkillIds.size > 0) {
+        r.ongoingEffects = r.ongoingEffects.filter(o => !removedSkillIds.has(o.sourceCardId));
+      }
+
+      for (const skillDefId of skillCardIds) {
+        const instanceId = nextId(s, 'servant-replace-skill');
+        s.cards.push({
+          instanceId,
+          definitionId: skillDefId,
+          ownerPlayerId: p.id,
+          controllerPlayerId: p.id,
+          zone: 'skill',
+          visibility: { scope: 'owner_only', ownerPlayerId: p.id },
+          generatedBy: ctx.sourceCardId,
+        });
+        r.cardState[instanceId] = { active: false, faceDown: false, playedRound: 0 };
+      }
+
+      const prevHandCount = s.cards.filter(c => c.ownerPlayerId === p.id && c.zone === 'hand').length;
+      for (const c of s.cards) {
+        if (c.ownerPlayerId === p.id && ['deck', 'hand', 'discard'].includes(c.zone)) {
+          c.zone = 'removed_from_game';
+          c.controllerPlayerId = p.id;
+          if (r.cardState[c.instanceId]) {
+            r.cardState[c.instanceId] = { ...r.cardState[c.instanceId]!, active: false, faceDown: false };
+          }
+        }
+      }
+      for (const deckDefId of deckCardIds) {
+        const instanceId = nextId(s, 'servant-replace-deck');
+        s.cards.push({
+          instanceId,
+          definitionId: deckDefId,
+          ownerPlayerId: p.id,
+          controllerPlayerId: p.id,
+          zone: 'deck',
+          visibility: { scope: 'hidden_until_trigger' },
+          generatedBy: ctx.sourceCardId,
+        });
+      }
+      shuffle(s, p.id);
+      let drawnCount = 0;
+      for (let i = 0; i < prevHandCount; i++) {
+        const top = s.cards.find(c => c.ownerPlayerId === p.id && c.zone === 'deck');
+        if (!top) break;
+        moveCard(s, top.instanceId, 'hand');
+        drawnCount++;
+      }
+
+      if (effect.revealTrueName !== false) {
+        reveal(s, p.id);
+      }
+      r.events.push({
+        type: 'servant_replaced',
+        playerId: p.id,
+        sourceCardId: ctx.sourceCardId,
+        abilityId: ctx.abilityId,
+        movedCount: drawnCount,
+      });
+      break;
+    }
     case ENCOUNTER_DISCARD_POWER_EFFECT: {
       const target = a.targets[0];
       const selected = referencedPlayerIds(s, ctx, effect);

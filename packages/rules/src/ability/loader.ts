@@ -459,6 +459,8 @@ const supportedTypes = new Set([
   'steal_vp', 'active_opponents_count_equals',
   // AST-S2-01: per-card opponent binary choice (close+refund or pay mana to prevent)
   'close_engaged_opponent_attacks_with_pay_or_refund',
+  // MEL-S1-01: reveal passive source card and replace controller servant package
+  'reveal_source_card', 'replace_controller_servant',
 ]);
 const formulaOps = new Set(['const', 'var', 'add', 'multiply', 'min', 'ceil', 'floor', 'divide', 'count_cards', 'gt', 'lte']);
 /** FD-CANONICAL-EFFECT-IR: every rule modifier must name a rule that has a real reader. */
@@ -545,6 +547,7 @@ const mechanicKeys = new Set(['skillPlayGain', 'commandSealUseGain', 'moveToCont
   // Declarative target selectors, result bindings and resolution snapshots
   'selector', 'playerIds', 'read', 'prev', 'onFailure', 'transaction', 'snapshot', 'bindings', 'attributes',
   'targetsFromBinding', 'flag', 'phases', 'fromLocationIds', 'toLocationIds', 'bidirectional', 'discardTarget', 'skillTarget', 'manaDiscount', 'preventManaCost', 'refundManaBonus',
+  'requiredServantId', 'servantId', 'deckCardIds', 'skillCardIds', 'revealTrueName',
 
 ]);
 
@@ -801,6 +804,18 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
         !(n.type === 'power_bonus' && key === 'starts')) issue(`${path}.${key}`, 'Unmapped mechanic field', abilityId);
       if (n.type === 'power_bonus' && n.starts !== undefined && !['immediate', 'next_round'].includes(str(n.starts))) {
         issue(`${path}.starts`, 'Unsupported power_bonus starts value', abilityId);
+      }
+      if (n.type === 'reveal_source_card' && n.requiredServantId !== undefined && !str(n.requiredServantId)) {
+        issue(`${path}.requiredServantId`, 'reveal_source_card requiredServantId must be a non-empty string', abilityId);
+      }
+      if (n.type === 'replace_controller_servant' && (
+        !str(n.servantId) ||
+        !Array.isArray(n.deckCardIds) || n.deckCardIds.length === 0 || !n.deckCardIds.every(x => typeof x === 'string' && x.length > 0) ||
+        !Array.isArray(n.skillCardIds) || n.skillCardIds.length === 0 || !n.skillCardIds.every(x => typeof x === 'string' && x.length > 0) ||
+        (n.revealTrueName !== undefined && typeof n.revealTrueName !== 'boolean') ||
+        (n.requiredServantId !== undefined && !str(n.requiredServantId))
+      )) {
+        issue(path, 'replace_controller_servant requires non-empty servantId, deckCardIds, skillCardIds, and valid optional flags', abilityId);
       }
       if (n.type && !supportedTypes.has(str(n.type))) issue(`${path}.type`, `Unmapped type: ${str(n.type)}`, abilityId);
       if (n.op && !formulaOps.has(str(n.op))) issue(`${path}.op`, `Unmapped formula: ${str(n.op)}`, abilityId);
