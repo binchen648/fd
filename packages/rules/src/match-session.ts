@@ -1300,6 +1300,24 @@ function isRestoreGameState(value: unknown, packKind: MatchSessionRestorePackKin
 
   if (!validEffectDefeatState(value as unknown as GameState) || !validTemporaryAttackState(value as unknown as GameState)) return false;
   if (!validRoundHandVisibilityState(value as unknown as GameState) || !validReactionArmState(value as unknown as GameState)) return false;
+  const restrictedPlays = (value as unknown as GameState).abilityRuntime?.restrictedActionTurnPlayByPlayer;
+  if (restrictedPlays !== undefined) {
+    if (!isRestoreRecord(restrictedPlays)) return false;
+    for (const [pid, entry] of Object.entries(restrictedPlays)) {
+      if (!playerIds.has(pid) || !isRestoreRecord(entry) ||
+          !Object.keys(entry).every(k => ['round', 'sourceCardId', 'abilityId', 'allowedCardIds'].includes(k)) ||
+          entry.round !== (value as unknown as GameState).round.roundNumber ||
+          typeof entry.sourceCardId !== 'string' || typeof entry.abilityId !== 'string' ||
+          !Array.isArray(entry.allowedCardIds) ||
+          new Set(entry.allowedCardIds).size !== entry.allowedCardIds.length ||
+          !entry.allowedCardIds.every(cid => typeof cid === 'string' && instanceIds.has(cid))) return false;
+      const src = (value as unknown as GameState).cards.find(c => c.instanceId === entry.sourceCardId);
+      const ab = src && src.controllerPlayerId === pid
+        ? (value as unknown as GameState).abilityRuntime?.pack.cards[src.definitionId]?.abilities.find(a => a.id === entry.abilityId)
+        : undefined;
+      if (!ab || !ab.effects.some(e => e.type === 'draw_restricted_play_pool')) return false;
+    }
+  }
   const cardRuntime = (value as unknown as GameState).abilityRuntime!;
   const physicalCards = new Map((value as unknown as GameState).cards.map(card => [card.instanceId, card]));
   const abilitiesFor = (instanceId: string) => cardRuntime.pack.cards[physicalCards.get(instanceId)?.definitionId ?? '']?.abilities ?? [];
@@ -2940,6 +2958,10 @@ export class MatchSession {
     this.refreshEventForbids(state);
     advanceAbilityPhase(state, 'action', state.round.roundNumber);
     this.record('phase_started', `round ${state.round.roundNumber} action phase`);
+    const firstActionPlayer = this.priorityPlayer();
+    if (firstActionPlayer) {
+      processAbilityEvent(state, { id: `action-turn-start:${state.round.roundNumber}:${firstActionPlayer.id}`, type: 'on_controller_action_turn_start', playerId: firstActionPlayer.id });
+    }
   }
 
   private refreshEventForbids(targetState: GameState): void {
@@ -3523,6 +3545,9 @@ export class MatchSession {
     if (!next) return false;
     this.state.round.prioritySeat = next.seat;
     this.record('priority_changed', `priority seat ${next.seat}`);
+    if (this.state.round.activePhase === 'action') {
+      processAbilityEvent(this.state, { id: `action-turn-start:${this.state.round.roundNumber}:${next.id}`, type: 'on_controller_action_turn_start', playerId: next.id });
+    }
     return true;
   }
 

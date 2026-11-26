@@ -444,6 +444,8 @@ const supportedTypes = new Set([
   'card_placed_at_other_location',
   // BAR-S1-02: card used an action/combat phase ability this round
   'card_used_ability_in_phase',
+  // BAR-S3-01: action-turn-start restricted draw-2 and discard-non-special-to-play-skill
+  'draw_restricted_play_pool', 'discard_restricted_draw_to_play_skill', 'in_restricted_drawn_pool',
 ]);
 const formulaOps = new Set(['const', 'var', 'add', 'multiply', 'min', 'ceil', 'floor', 'divide', 'count_cards', 'gt', 'lte']);
 /** FD-CANONICAL-EFFECT-IR: every rule modifier must name a rule that has a real reader. */
@@ -481,7 +483,7 @@ export function validManaCostAuraModifier(modifier: RuleNode): boolean {
       'players_at_same_battlefield', 'opponents_at_same_battlefield'].includes(str(scope.subject));
 }
 const triggers = new Set(['after_player_spends_mana', 'after_controller_mana_overflow', 'after_player_mana_overflow', 'on_use_declared', 'on_card_played', 'controller_action_window', 'controller_combat_action_window',
-  'after_controller_action_turn_ended',
+  'after_controller_action_turn_ended', 'on_controller_action_turn_start',
   'after_battle_result_determined', 'after_controller_wins_battle', 'after_controller_gains_victory', 'when_formula_condition_met',
   // New triggers for 5 servants
   'after_controller_loses_battle', CONTROLLER_DEFEATED_TRIGGER, 'while_active', 'when_power_calculation_applied',
@@ -527,7 +529,7 @@ const mechanicKeys = new Set(['skillPlayGain', 'commandSealUseGain', 'moveToCont
   'aggregate', 'operation', 'random', 'activate', 'deactivate', 'ignoreEngagement', 'locationIds', 'locationId',
   // Declarative target selectors, result bindings and resolution snapshots
   'selector', 'playerIds', 'read', 'prev', 'onFailure', 'transaction', 'snapshot', 'bindings', 'attributes',
-  'targetsFromBinding', 'flag', 'phases', 'fromLocationIds', 'toLocationIds', 'bidirectional',
+  'targetsFromBinding', 'flag', 'phases', 'fromLocationIds', 'toLocationIds', 'bidirectional', 'discardTarget', 'skillTarget', 'manaDiscount',
 
 ]);
 
@@ -897,6 +899,17 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
             nodes(raw.playRequirements).filter(isCloseActiveControlledCardRequirement).length !== 1) {
           issue(path, 'Round bonus requires an active on-play source and an exact close prerequisite', abilityId);
         }
+      }
+      if (n.type === 'draw_restricted_play_pool' &&
+          (!Number.isSafeInteger(n.count) || Number(n.count) < 1 || Number(n.count) > 10 ||
+            Object.keys(n).some(k => !['type', 'id', 'count'].includes(k)))) {
+        issue(path, 'Invalid draw_restricted_play_pool specification', abilityId);
+      }
+      if (n.type === 'discard_restricted_draw_to_play_skill' &&
+          (!str(n.discardTarget) || !str(n.skillTarget) ||
+            (n.manaDiscount !== undefined && (!Number.isSafeInteger(n.manaDiscount) || Number(n.manaDiscount) < 0 || Number(n.manaDiscount) > 20)) ||
+            Object.keys(n).some(k => !['type', 'id', 'discardTarget', 'skillTarget', 'manaDiscount'].includes(k)))) {
+        issue(path, 'Invalid discard_restricted_draw_to_play_skill specification', abilityId);
       }
       if (n.type === 'create_temporary_attack' && (!Number.isSafeInteger(n.count) || Number(n.count)<1 || Number(n.count)>20 || !Number.isSafeInteger(n.basePower) || Number(n.basePower)<0 || Number(n.basePower)>100 || !['力量','迅捷','魔术','特殊'].includes(str(n.attribute)) || typeof n.basic !== 'boolean' || (n.cardId !== undefined && (typeof n.cardId !== 'string' || n.cardId.length === 0)) || (n.residual !== undefined && typeof n.residual !== 'boolean'))) issue(path, 'Invalid temporary attack specification', abilityId);
       if (n.type === 'copy_temporary_attack' && !str(n.target)) issue(path, 'Copy requires a card target', abilityId);

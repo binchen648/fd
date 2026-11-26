@@ -476,6 +476,10 @@ function constraint(s: GameState, ctx: EffectContext, candidate: CardInstance, c
         phases.includes(effectiveActivationPhase(s, candidate.instanceId, ab))) ||
         phases.some(p => replacementWasUsed(s, candidate.instanceId, p));
     }
+    case 'in_restricted_drawn_pool': {
+      const entry = runtime(s).restrictedActionTurnPlayByPlayer?.[ctx.controllerId];
+      return !!entry && entry.round === s.round.roundNumber && entry.allowedCardIds.includes(candidate.instanceId);
+    }
     case 'not_source_card': return candidate.instanceId !== ctx.sourceCardId;
     case 'controlled_by_event_battle_opponent_at_controller_location': {
       if (!isEventBattleOpponentAttackConstraint(c)) return false;
@@ -1339,6 +1343,10 @@ function candidates(s: GameState, ctx: EffectContext, target: RuleNode): string[
       ? recallDefinitionSetCandidateIds(s, ctx.controllerId, ability) : []) : undefined;
   const faceDownEffectTarget = !!ability && isPlayActionRouteCandidate(ability) && str(ability.effects[0]?.target) === str(target.id);
   const playSelectedEffect = ability?.effects.find(e => e.type === 'play_selected_cards' && str(e.target) === str(target.id));
+  const restrictedSkillSwapEffect = ability?.effects.find(e => e.type === 'discard_restricted_draw_to_play_skill' && str(e.skillTarget) === str(target.id));
+  const restrictedSkillDiscount = restrictedSkillSwapEffect
+    ? (restrictedSkillSwapEffect.manaDiscount === undefined ? 2 : Number(restrictedSkillSwapEffect.manaDiscount))
+    : 0;
   const isCloseCardsTarget = !!ability?.effects.some(e => e.type === 'close_cards' && str(e.target) === str(target.id));
   const engagedOpponentIds = scope.controller === 'engaged_opponents_same_battlefield'
     ? new Set(selectorPlayerIds(s, ctx, 'engaged_opponents_same_battlefield') ?? [])
@@ -1363,7 +1371,9 @@ function candidates(s: GameState, ctx: EffectContext, target: RuleNode): string[
     zones.includes(c.zone) &&
     nodes(target.constraints).every(x => constraint(s, ctx, c, x)) &&
     (!faceDownEffectTarget || faceDownEffectPlayFailure(s, ctx.controllerId, c.instanceId) === undefined) &&
-    (!playSelectedEffect || faceDownEffectTarget || playFailure(s, ctx.controllerId, c.instanceId, playSelectedEffect.face === 'face_down', true, true, true) === undefined)).map(c => c.instanceId);
+    (!playSelectedEffect || faceDownEffectTarget || playFailure(s, ctx.controllerId, c.instanceId, playSelectedEffect.face === 'face_down', true, true, true) === undefined) &&
+    (!restrictedSkillSwapEffect || (playFailure(s, ctx.controllerId, c.instanceId, false, true, true, true, false, true, false, ['skill'], true) === undefined &&
+      Math.max(0, cardManaCost(s, c.instanceId) - restrictedSkillDiscount) <= player(s, ctx.controllerId).mana))).map(c => c.instanceId);
 }
 function trustedBattlePowerSnapshot(event: AbilityEvent | undefined): { participantIds: string[]; powers: Record<string, number> } | undefined {
   const participantIds = event?.battleParticipantIds;
@@ -2105,7 +2115,7 @@ function canActivateWithAvailableValues(s: GameState, sourceId: string, a: Autho
     Number((player(s, card(s, sourceId).controllerPlayerId) as unknown as { commandSpells?: number }).commandSpells ?? 3) <= 0) return false;
   if (isBattleLossResourceTriggerSemantic(a) &&
     Number((player(s, card(s, sourceId).controllerPlayerId) as unknown as { commandSpells?: number }).commandSpells ?? 3) <= 0) return false;
-  if (!isRulerSealUseSemantic(a) && !isCommandSpellCard(s, sourceId) && (!isAcceptedReactionCounterCapabilityAbility(a) || isAcceptedReactionCounterGainAbility(a)) && a.kind === 'phase_action' && runtime(s).usedAbilities[`${sourceId}:${a.id}`] === s.round.roundNumber) return false;
+  if (!isRulerSealUseSemantic(a) && !isCommandSpellCard(s, sourceId) && (!isAcceptedReactionCounterCapabilityAbility(a) || isAcceptedReactionCounterGainAbility(a)) && !a.effects.some(e => e.type === 'discard_restricted_draw_to_play_skill') && a.kind === 'phase_action' && runtime(s).usedAbilities[`${sourceId}:${a.id}`] === s.round.roundNumber) return false;
   if (abilityLimitReached(s, sourceId, a)) return false;
   if ((isPlayActionRouteCandidate(a) || isAddToAttackRouteCandidate(a) || isAnyLocationExceptWorkshopMovementSemantic(a) ||
     isRulerSealBindingSemantic(a) || isRulerSealUseSemantic(a)) &&
@@ -2130,6 +2140,7 @@ function canActivateWithAvailableValues(s: GameState, sourceId: string, a: Autho
   if (a.effects.some(isGainManaEqualSelectedPaidCostEffect) && !hasMandatoryTargetAvailability(s, activationContext, a)) return false;
   if (a.effects[0]?.type === 'close_source_card' && a.effects.some(e => e.type === 'play_selected_cards') &&
     (isCardCloseForbidden(s, sourceId) || !hasMandatoryTargetAvailability(s, activationContext, a))) return false;
+  if (a.effects.some(e => e.type === 'discard_restricted_draw_to_play_skill') && !hasMandatoryTargetAvailability(s, activationContext, a)) return false;
   if (!a.conditions.every(c => condition(s, activationContext, c))) return false;
   return !faceUpEffectPlayLimitReached(s, activationContext, a);
 }
@@ -2229,8 +2240,10 @@ function hasAddedCombatPlayPhase(s: GameState, playerId: string, cardInstanceId:
       return nodes(scope.constraints).every(x => constraint(s, modCtx, c, x));
     }));
 }
-function playFailure(s: GameState, p: string, sourceId: string, faceDown = false, ignoreStagedAttackLimit = false, ignoreAttackLimit = false, ignoreTiming = false, allowRequiredAdditionalPlay = false, ignoreManaCost = false, advanceGroupException = false, sourceZones: readonly string[] = ['hand', 'skill']): string | undefined {
+function playFailure(s: GameState, p: string, sourceId: string, faceDown = false, ignoreStagedAttackLimit = false, ignoreAttackLimit = false, ignoreTiming = false, allowRequiredAdditionalPlay = false, ignoreManaCost = false, advanceGroupException = false, sourceZones: readonly string[] = ['hand', 'skill'], ignoreRestrictedDrawLock = false): string | undefined {
   if (hasEffectDefeat(s, p)) return 'defeated_cannot_play';
+  const restricted = !ignoreRestrictedDrawLock ? runtime(s).restrictedActionTurnPlayByPlayer?.[p] : undefined;
+  if (restricted && restricted.round === s.round.roundNumber && !restricted.allowedCardIds.includes(sourceId)) return 'restricted_to_drawn_cards';
   const c = card(s, sourceId); const d = definition(s, sourceId); if (!d) return 'unsupported';
   if (d.mode !== 'automatic') return d.mode;
   if (c.controllerPlayerId !== p || !sourceZones.includes(c.zone) || player(s, p).status !== 'active') return 'illegal_action';
@@ -2583,6 +2596,7 @@ export function collectTriggeredAbilities(s: GameState, event: AbilityEvent): Tr
         Array.isArray(event.battleParticipantIds) && !event.battleParticipantIds.includes(c.controllerPlayerId)) continue;
       if (event.type === 'after_player_deployed_to_battlefield' && isDeploymentResourceRewardCandidate(a) &&
         event.playerId !== c.controllerPlayerId) continue;
+      if (event.type === 'on_controller_action_turn_start' && event.playerId !== c.controllerPlayerId) continue;
       if (event.type === 'after_player_deployed_to_location' && event.playerId !== c.controllerPlayerId) continue;
       if (event.type === 'after_controller_loses_battle' && isBattleLossStateTransformCandidate(a) &&
         !battleLossStateTransformTriggerEligible(s, c.instanceId)) continue;
@@ -3364,6 +3378,45 @@ export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode
       }
       break;
     }
+    case 'draw_restricted_play_pool': {
+      const count = numeric(s, ctx, effect.count);
+      if (!Number.isSafeInteger(count) || count < 1 || count > 10) reject('invalid_count', 'Invalid restricted draw count');
+      const entry = (r.restrictedActionTurnPlayByPlayer ??= {})[p.id] = {
+        round: s.round.roundNumber,
+        sourceCardId: ctx.sourceCardId,
+        abilityId: ctx.abilityId,
+        allowedCardIds: [] as string[],
+      };
+      drawCardsWithAutomaticRecycle(s, ctx, count, [], (drawnId) => {
+        if (!entry.allowedCardIds.includes(drawnId)) entry.allowedCardIds.push(drawnId);
+      });
+      break;
+    }
+    case 'discard_restricted_draw_to_play_skill': {
+      const discardId = ctx.selections[str(effect.discardTarget)]?.[0];
+      const skillId = ctx.selections[str(effect.skillTarget)]?.[0];
+      const discount = effect.manaDiscount === undefined ? 2 : Number(effect.manaDiscount);
+      const entry = r.restrictedActionTurnPlayByPlayer?.[p.id];
+      if (!entry || entry.round !== s.round.roundNumber || !discardId || !skillId) {
+        reject('invalid_target', 'Restricted draw skill swap requires an active draw pool and valid targets');
+      }
+      const discardCard = card(s, discardId);
+      if (discardCard.controllerPlayerId !== p.id || discardCard.zone !== 'hand' ||
+          !entry.allowedCardIds.includes(discardId) || getEffectiveCardAttributes(s, discardId).includes('特殊')) {
+        reject('invalid_target', 'Discarded card must be a non-特殊 card drawn by the restricted draw effect');
+      }
+      const skillCard = card(s, skillId);
+      if (skillCard.controllerPlayerId !== p.id || skillCard.zone !== 'skill') {
+        reject('invalid_target', 'Selected skill card must be in controller skill zone');
+      }
+      const failure = playFailure(s, p.id, skillId, false, true, true, true, false, true, false, ['skill'], true);
+      if (failure) reject(failure, 'Selected skill card cannot be played');
+      const discountedCost = Math.max(0, cardManaCost(s, skillId) - discount);
+      if (discountedCost > p.mana) reject('insufficient_mana', 'Cannot pay discounted skill mana cost');
+      moveCard(s, discardId, 'discard');
+      playBatch(s, p.id, [{ type: 'play_card', cardInstanceId: skillId }], 'effect', false, false, ['skill'], true, discount);
+      break;
+    }
     case 'play_selected_cards': playBatch(s, p.id, (ctx.selections[str(effect.target)] ?? []).map(cardInstanceId =>
       ({ type: 'play_card', cardInstanceId, ...(effect.face === 'face_down' ? { faceDown: true } : {}) })), 'effect'); break;
     case 'play_card_group': {
@@ -3958,6 +4011,18 @@ function findPendingTargetRestoreSpec(
   }
   for (let index = 0; index < effects.length; index++) {
     const effect = effects[index]!;
+    if (effect.type === 'discard_restricted_draw_to_play_skill') {
+      for (const ref of [str(effect.discardTarget), str(effect.skillTarget)]) {
+        if (!ref || Object.prototype.hasOwnProperty.call(ctx.selections, ref)) continue;
+        const target = a.targets.find(t => t.id === ref);
+        if (!target) continue;
+        const count = node(target.count); const min = Number(count.min ?? 1); const max = Number(count.max ?? 1);
+        const choices = candidates(s, ctx, target);
+        if (choices.length < min) reject('no_legal_target', 'No legal target remains');
+        return { target, candidates: choices, min, max, remainingEffects: effects };
+      }
+      continue;
+    }
     if (effect.type === 'branch') {
       const branches = nodes(effect.branches);
       const selectedIndex = branches.findIndex(branch => branch.else !== undefined || condition(s, ctx, node(branch.if)));
@@ -7630,6 +7695,7 @@ export function advanceAbilityPhase(s: GameState, next: PhaseName, round = s.rou
     for (const source of Object.values(runtime(copy).cardState)) delete source.jointPlayPower;
     delete runtime(copy).reactionArms;
     delete runtime(copy).manaSpentThisRound;
+    delete runtime(copy).restrictedActionTurnPlayByPlayer;
     delete runtime(copy).battleTerminalRefundEventId;
     for (const physical of Object.values(runtime(copy).cardState)) delete physical.manaOverflowCloseAfterBattle;
     delete runtime(copy).effectDefeatImmunityRoundByPlayer;
@@ -8042,13 +8108,24 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
               reject('resolution_failed', 'Battle reward recycle did not prepare the deck');
             }
             stageNextBattleCloseDrawPlayCloseChoice(s);
-          } else if (!drawCardsWithAutomaticRecycle(s, d.context, meta.remainingDraws, d.remainingEffects, undefined, meta.controllerId)) {
-            const isOpeningDraw = d.context.sourceCardId === meta.sourceCardInstanceId && d.context.abilityId === meta.abilityId;
-            if (d.remainingEffects.length) {
-              executeEffects(s, d.context, d.remainingEffects);
-            } else if (!isOpeningDraw && d.context.sourceCardId && d.context.abilityId) {
-              installOngoing(s, d.context, abilityDefinition(s, d.context.sourceCardId, d.context.abilityId));
-              cleanupOngoing(s);
+          } else {
+            const restrictedEntry = r.restrictedActionTurnPlayByPlayer?.[meta.controllerId];
+            const restrictedDrawCallback = restrictedEntry &&
+              restrictedEntry.round === s.round.roundNumber &&
+              restrictedEntry.sourceCardId === d.context.sourceCardId &&
+              restrictedEntry.abilityId === d.context.abilityId
+              ? (drawnId: string) => {
+                if (!restrictedEntry.allowedCardIds.includes(drawnId)) restrictedEntry.allowedCardIds.push(drawnId);
+              }
+              : undefined;
+            if (!drawCardsWithAutomaticRecycle(s, d.context, meta.remainingDraws, d.remainingEffects, restrictedDrawCallback, meta.controllerId)) {
+              const isOpeningDraw = d.context.sourceCardId === meta.sourceCardInstanceId && d.context.abilityId === meta.abilityId;
+              if (d.remainingEffects.length) {
+                executeEffects(s, d.context, d.remainingEffects);
+              } else if (!isOpeningDraw && d.context.sourceCardId && d.context.abilityId) {
+                installOngoing(s, d.context, abilityDefinition(s, d.context.sourceCardId, d.context.abilityId));
+                cleanupOngoing(s);
+              }
             }
           }
           break;
@@ -8442,7 +8519,7 @@ function jointAttackAdjustments(s: GameState, choices: readonly PlayCardAction[]
 }
 
 function playBatch(s: GameState, playerId: string, choices: PlayCardAction[], quota: 'regular' | 'effect' = 'regular', waiveManaCost = false,
-  advanceGroupException = false, sourceZones: readonly string[] = ['hand', 'skill']): void {
+  advanceGroupException = false, sourceZones: readonly string[] = ['hand', 'skill'], ignoreRestrictedDrawLock = false, manaDiscount = 0): void {
   if (hasEffectDefeat(s, playerId)) reject('defeated_cannot_play', 'A defeated player cannot play cards');
   if (new Set(choices.map(c => c.cardInstanceId)).size !== choices.length) reject('illegal_action', 'Duplicate card in play batch');
   if (!cardsCanPlayTogether(s, choices.map(choice => choice.cardInstanceId))) {
@@ -8480,11 +8557,11 @@ function playBatch(s: GameState, playerId: string, choices: PlayCardAction[], qu
     const allowRequiredAdditional = quota === 'regular' && requiredAdditionalIds.has(c.cardInstanceId) && regularAttackChoices > 0;
     const failure = quota === 'effect' && c.faceDown === true
       ? faceDownEffectPlayFailure(s, playerId, c.cardInstanceId)
-      : playFailure(s, playerId, c.cardInstanceId, c.faceDown === true, true, quota === 'effect', quota === 'effect', allowRequiredAdditional, waiveManaCost, advanceGroupException, sourceZones);
+      : playFailure(s, playerId, c.cardInstanceId, c.faceDown === true, true, quota === 'effect', quota === 'effect', allowRequiredAdditional, waiveManaCost || manaDiscount > 0, advanceGroupException, sourceZones, ignoreRestrictedDrawLock);
     if (failure) reject(failure, 'Card cannot be played in this batch');
     const quotedMana = c.faceDown ? 0 : cardManaCost(s, c.cardInstanceId) + (jointAdjustments.get(c.cardInstanceId)?.mana ?? 0);
     quotedManaByCard.set(c.cardInstanceId, quotedMana);
-    const paidMana = waiveManaCost ? 0 : quotedMana;
+    const paidMana = waiveManaCost ? 0 : Math.max(0, quotedMana - manaDiscount);
     if (!Number.isSafeInteger(paidMana) || paidMana < 0) reject('invalid_cost', 'Card paid mana provenance must be a nonnegative safe integer');
     paidManaByCard.set(c.cardInstanceId, paidMana);
     cost += paidMana;

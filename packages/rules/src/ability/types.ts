@@ -468,6 +468,13 @@ export interface AbilityRuntime {
   battlefieldAttackOfferSettlements?: BattlefieldAttackOfferSettlement[];
   /** Server-owned once-per-battle-phase terminal event, staged until ordinary post-battle work is settled. */
   pendingBattleTerminalEvent?: AbilityEvent;
+  /** BAR-S3-01: round-scoped action-turn drawn play pool restriction. */
+  restrictedActionTurnPlayByPlayer?: Record<PlayerId, {
+    round: number;
+    sourceCardId: string;
+    abilityId: string;
+    allowedCardIds: string[];
+  }>;
   /** Source-bound state for the exact Soul Drag -> Return Silence transform family. */
   transformedReturnSilenceSourceCardIds?: string[];
   /** FB2-27 identity-free Ruler issuer -> bound-player relationship state. */
