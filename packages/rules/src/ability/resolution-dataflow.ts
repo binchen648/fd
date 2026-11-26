@@ -6,7 +6,7 @@ import { getEnabledLocations } from '../core/map-engine';
 import type { AbilityRuntime, AuthoringAbility, ExecutableCardDefinition, PlayerId, SafeEvent } from './types';
 import { clearTransientCardTransformState } from './card-instance-state';
 import { isCardCloseForbidden } from './card-close-forbid';
-import { grantMana, spendMana } from '../core/rule-overrides';
+import { grantMana, isLocationResourceGainForbidden, spendMana } from '../core/rule-overrides';
 import { isSetupCreateToSkillSemantic, isSetupCreateToSkillTargetDefinition } from './setup-create-to-skill';
 
 export type EffectExecutionStatus = 'applied' | 'no_op';
@@ -2041,7 +2041,8 @@ function adjustVictoryPoints(
   const amount = evaluateIntegerAmount(transaction, effect.amount, 'adjust_victory_points');
   const player = findPlayer(transaction.workingState, transaction.context.controllerId);
   const before = player.vp;
-  player.vp = Math.max(0, before + amount);
+  const effectiveAmount = amount > 0 && isLocationResourceGainForbidden(transaction.workingState, player.id, 'vp') ? 0 : amount;
+  player.vp = Math.max(0, before + effectiveAmount);
   const actualAmount = player.vp - before;
   const eventId = `${transaction.context.resolutionId}.${effect.id}.vp_adjusted`;
   transaction.emittedEvents.push(resourceEvent(transaction, eventId, 'victory_points_adjusted', player.id, 'victory_points', actualAmount, before, player.vp));

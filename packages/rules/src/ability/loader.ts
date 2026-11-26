@@ -462,6 +462,7 @@ export const ruleModifierRules = [
   // 远隔操作（basic.preparation）：卡面声明，结算侧读规则名
   'terrain.multiplier', 'battle.winVpBonus',
   'ruler_seal.vp_reward', 'ruler_seal.first_option_add_attack_card',
+  'card.ability_uses_per_round', 'location.resource_gain',
 ] as const;
 /** Narrow accepted contract for live card-cost auras; malformed filters must not broaden into unfiltered discounts. */
 export function validManaCostAuraModifier(modifier: RuleNode): boolean {
@@ -1245,6 +1246,17 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
         if (m.rule === 'combat_reward_distribution' && !acceptedRewardModifier) issue('ruleModifiers', 'Unsupported combat reward distribution modifier shape', id);
         if (m.rule === 'ruler_seal.vp_reward' && m.operation !== 'forbid') issue('ruleModifiers', 'ruler_seal.vp_reward requires forbid operation', id);
         if (m.rule === 'ruler_seal.first_option_add_attack_card' && (m.operation !== 'set' || !str(m.cardId))) issue('ruleModifiers', 'ruler_seal.first_option_add_attack_card requires set operation and cardId', id);
+        if (m.rule === 'card.ability_uses_per_round' && (m.operation !== 'set' || !Number.isSafeInteger(m.value) || Number(m.value) < 1 || !str(node(m.scope).cardId))) {
+          issue('ruleModifiers', 'card.ability_uses_per_round requires set operation, positive integer value, and scope.cardId', id);
+        }
+        if (m.rule === 'location.resource_gain' && (
+          m.operation !== 'forbid' ||
+          !(locationIds as readonly string[]).includes(str(node(m.scope).locationId)) ||
+          !Array.isArray(m.resources) || m.resources.length === 0 ||
+          !m.resources.every(res => res === 'mana' || res === 'vp')
+        )) {
+          issue('ruleModifiers', 'location.resource_gain requires forbid operation, valid scope.locationId, and non-empty resources of mana/vp', id);
+        }
         if (m.rule === 'effect_prevention' && (m.operation !== 'ignore' || node(m.priority).tier !== 'explicit_exception')) issue('ruleModifiers.priority', 'Prevention exception requires explicit_exception', id);
         const ruleIsPlayException = m.operation === 'ignore' && ['situation_restrictions', 'situation_play_forbid', 'skill_zone_mana_requirement', 'skill_zone_mana_at_least'].includes(str(m.rule));
         const ruleIsStaticException = m.operation === 'ignore' && ['netherworld_protection', 'opponent_ability_effects'].includes(str(m.rule));

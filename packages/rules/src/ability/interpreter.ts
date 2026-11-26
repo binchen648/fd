@@ -75,7 +75,7 @@ import {
 import { checkExtendedCondition, resolveExtendedEffect } from './extended-effects';
 import { clearTransientCardTransformState, getEffectiveCardAttributes, isStoredCardValueId } from './card-instance-state';
 import { isStoredModeGate } from './stored-mode-gate';
-import { commandSpellPhaseOverride, grantMana, manaGrantHasEffect, spendMana, ignoresSituationPlayForbid, installGameStartRuleOverride, installRulerSealMovementLock, isExactGameStartRuleOverrideEffect, movementLockedByPersistentRule, persistentExtraAttackAllowance, rulerSealMovementLocked, situationForbidsAttribute } from '../core/rule-overrides';
+import { commandSpellPhaseOverride, grantMana, isLocationResourceGainForbidden, manaGrantHasEffect, spendMana, ignoresSituationPlayForbid, installGameStartRuleOverride, installRulerSealMovementLock, isExactGameStartRuleOverrideEffect, movementLockedByPersistentRule, persistentExtraAttackAllowance, rulerSealMovementLocked, situationForbidsAttribute } from '../core/rule-overrides';
 import { boundCardInfo } from './binding-cards';
 import { cleanupStatuses, installStatus } from './status';
 import { movementLockAt } from './movement-locks';
@@ -1763,11 +1763,23 @@ function abilityUsageKey(s: GameState, sourceId: string, a: AuthoringAbility, li
     : sourceId;
   return limitType === 'per_round' ? `${scopePrefix}:${a.id}:round:${s.round.roundNumber}` : `${scopePrefix}:${a.id}`;
 }
+function effectivePerRoundAbilityUses(s: GameState, sourceId: string, a: AuthoringAbility): number {
+  let limit = str(a.limit?.type) === 'per_round' ? Number(a.limit?.uses ?? 1) : 1;
+  const source = card(s, sourceId);
+  for (const mod of matchingActiveRuleModifiers(s, source.controllerPlayerId, 'card.ability_uses_per_round', 'set', { requireActivation: true })) {
+    if (str(node(mod.scope).cardId) === source.definitionId && Number.isSafeInteger(mod.value) && Number(mod.value) >= 1) {
+      limit = Math.max(limit, Number(mod.value));
+    }
+  }
+  return limit;
+}
+
 function abilityLimitReached(s: GameState, sourceId: string, a: AuthoringAbility): boolean {
   const limitType = str(a.limit?.type);
   if (limitType !== 'per_game' && limitType !== 'per_round') return false;
   const usageKey = abilityUsageKey(s, sourceId, a, limitType);
-  return (runtime(s).abilityUsage[usageKey] ?? 0) >= Number(a.limit?.uses ?? 1);
+  const maxUses = limitType === 'per_round' ? effectivePerRoundAbilityUses(s, sourceId, a) : Number(a.limit?.uses ?? 1);
+  return (runtime(s).abilityUsage[usageKey] ?? 0) >= maxUses;
 }
 export function removeConsumedDefinitionSetRelocationSources(s: GameState): void {
   for (const source of s.cards) {
@@ -2116,7 +2128,14 @@ function canActivateWithAvailableValues(s: GameState, sourceId: string, a: Autho
     Number((player(s, card(s, sourceId).controllerPlayerId) as unknown as { commandSpells?: number }).commandSpells ?? 3) <= 0) return false;
   if (isBattleLossResourceTriggerSemantic(a) &&
     Number((player(s, card(s, sourceId).controllerPlayerId) as unknown as { commandSpells?: number }).commandSpells ?? 3) <= 0) return false;
-  if (!isRulerSealUseSemantic(a) && !isCommandSpellCard(s, sourceId) && (!isAcceptedReactionCounterCapabilityAbility(a) || isAcceptedReactionCounterGainAbility(a)) && !a.effects.some(e => e.type === 'discard_restricted_draw_to_play_skill') && a.kind === 'phase_action' && runtime(s).usedAbilities[`${sourceId}:${a.id}`] === s.round.roundNumber) return false;
+  if (!isRulerSealUseSemantic(a) && !isCommandSpellCard(s, sourceId) && (!isAcceptedReactionCounterCapabilityAbility(a) || isAcceptedReactionCounterGainAbility(a)) && !a.effects.some(e => e.type === 'discard_restricted_draw_to_play_skill') && a.kind === 'phase_action') {
+    const perRoundUses = effectivePerRoundAbilityUses(s, sourceId, a);
+    if (perRoundUses > 1) {
+      if ((runtime(s).abilityUsage[`phase_action:${s.round.roundNumber}:${sourceId}:${a.id}`] ?? 0) >= perRoundUses) return false;
+    } else if (runtime(s).usedAbilities[`${sourceId}:${a.id}`] === s.round.roundNumber) {
+      return false;
+    }
+  }
   if (abilityLimitReached(s, sourceId, a)) return false;
   if ((isPlayActionRouteCandidate(a) || isAddToAttackRouteCandidate(a) || isAnyLocationExceptWorkshopMovementSemantic(a) ||
     isRulerSealBindingSemantic(a) || isRulerSealUseSemantic(a)) &&
@@ -3216,7 +3235,8 @@ export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode
         r.cardState[ctx.sourceCardId] = { active: true, faceDown: false, playedRound: s.round.roundNumber };
       }
       const before = p.vp;
-      p.vp += capturedX;
+      const gainedVp = isLocationResourceGainForbidden(s, p.id, 'vp') ? 0 : capturedX;
+      p.vp += gainedVp;
       r.events.push({
         type: 'victory_points_adjusted',
         playerId: p.id,
@@ -3225,7 +3245,7 @@ export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode
         resource: 'victory_points',
         before,
         after: p.vp,
-        delta: capturedX,
+        delta: gainedVp,
       });
       break;
     }
@@ -3848,7 +3868,10 @@ export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode
       const requested = referencedPlayerIds(s, ctx, effect);
       const recipients = requested.filter(id => !isProtectedFromOpponentEffects(s, id, p.id));
       const targets = str(effect.targetRef) ? recipients.map(id => player(s, id)) : [p];
-      for (const target of targets) target.vp = Math.max(0, target.vp + amount);
+      for (const target of targets) {
+        if (amount > 0 && isLocationResourceGainForbidden(s, target.id, 'vp')) continue;
+        target.vp = Math.max(0, target.vp + amount);
+      }
       recordBinding(ctx, effect, targets.length, targets.map(target => target.id));
       break;
     }
@@ -4687,7 +4710,7 @@ function settlePendingRulerSealRewards(s: GameState, event: AbilityEvent): void 
   for (const reward of r.pendingRulerSealRewards) {
     if (reward.round !== s.round.roundNumber || !participants.has(reward.boundPlayerId)) { remaining.push(reward); continue; }
     if (event.battleResult.winners.includes(reward.boundPlayerId)) {
-      if (hasActiveRuleModifier(s, reward.issuerPlayerId, 'ruler_seal.vp_reward', 'forbid')) {
+      if (hasActiveRuleModifier(s, reward.issuerPlayerId, 'ruler_seal.vp_reward', 'forbid') || isLocationResourceGainForbidden(s, reward.issuerPlayerId, 'vp')) {
         r.events.push({ type: 'ruler_seal_vp_blocked', playerId: reward.issuerPlayerId, sourceCardId: reward.sourceCardId, abilityId: reward.abilityId, triggerEventId: event.id });
       } else {
         const recipient = player(s, reward.issuerPlayerId); const before = recipient.vp; recipient.vp += reward.rewardVp;
@@ -7250,6 +7273,8 @@ function preflightFaceUpEffectPlaysAfterPreEffectMutations(
   if (a.visibility.revealTiming === 'on_use_declared') reveal(preview, previewPlayer.id, { suppressTriggers: true });
   if (!isRulerSealUseSemantic(a) && !isCommandSpellCard(preview, ctx.sourceCardId) && classifyAbilityInteraction(a).kind === 'phase_activation') {
     runtime(preview).usedAbilities[`${ctx.sourceCardId}:${a.id}`] = preview.round.roundNumber;
+    const phaseActionKey = `phase_action:${preview.round.roundNumber}:${ctx.sourceCardId}:${a.id}`;
+    runtime(preview).abilityUsage[phaseActionKey] = (runtime(preview).abilityUsage[phaseActionKey] ?? 0) + 1;
   }
   if (limitType === 'per_game' || limitType === 'per_round') {
     const usageKey = abilityUsageKey(preview, ctx.sourceCardId, a, limitType);
@@ -7445,7 +7470,11 @@ function executeAbilityMutable(s: GameState, ctx: EffectContext): void {
   if (names.length) runtime(s).calculations.push({ controllerId: p.id, lines: names.map(name => ({ label: name, value: ctx.variables[name]! })) });
   for (const cost of a.cost.filter(c => c.type === 'move_source_card')) moveCard(s, ctx.sourceCardId, str(node(cost.to).zone));
   if (a.visibility.revealTiming === 'on_use_declared') reveal(s, p.id);
-  if (!isRulerSealUseSemantic(a) && !isCommandSpellCard(s, ctx.sourceCardId) && classifyAbilityInteraction(a).kind === 'phase_activation') runtime(s).usedAbilities[`${ctx.sourceCardId}:${a.id}`] = s.round.roundNumber;
+  if (!isRulerSealUseSemantic(a) && !isCommandSpellCard(s, ctx.sourceCardId) && classifyAbilityInteraction(a).kind === 'phase_activation') {
+    runtime(s).usedAbilities[`${ctx.sourceCardId}:${a.id}`] = s.round.roundNumber;
+    const phaseActionKey = `phase_action:${s.round.roundNumber}:${ctx.sourceCardId}:${a.id}`;
+    runtime(s).abilityUsage[phaseActionKey] = (runtime(s).abilityUsage[phaseActionKey] ?? 0) + 1;
+  }
   
   // Update usage count
   if (limitType === 'per_game' || limitType === 'per_round') {

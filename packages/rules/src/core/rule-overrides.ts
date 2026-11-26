@@ -152,6 +152,45 @@ function isClimaxRound(state: GameState, explicit: boolean | undefined): boolean
   return state.round.roundNumber >= 9;
 }
 
+export function isLocationResourceGainForbidden(state: GameState, playerId: string, resource: 'mana' | 'vp'): boolean {
+  const runtime = state.abilityRuntime;
+  const target = state.players.find((candidate) => candidate.id === playerId);
+  if (!runtime || !target?.locationId) return false;
+  const round = state.round.roundNumber;
+  const matches = (controllerId: string, def: Record<string, unknown>): boolean => {
+    if (def.rule !== 'location.resource_gain' || def.operation !== 'forbid') return false;
+    const resources = def.resources;
+    if (!Array.isArray(resources) || !resources.includes(resource)) return false;
+    const scope = (def.scope && typeof def.scope === 'object' && !Array.isArray(def.scope)) ? def.scope as Record<string, unknown> : {};
+    if (scope.locationId !== target.locationId) return false;
+    const subject = typeof scope.subject === 'string' ? scope.subject : 'all_players';
+    if (subject === 'all_players') return true;
+    if (subject === 'controller' || subject === 'self') return controllerId === playerId;
+    if (subject === 'opponents' || subject === 'other_players') return controllerId !== playerId;
+    return false;
+  };
+  for (const ongoing of runtime.ongoingEffects) {
+    const effectiveStart = ongoing.starts === 'next_round' ? ongoing.startRound + 1 : ongoing.startRound;
+    if (round < effectiveStart) continue;
+    if (ongoing.expiresAtRound !== undefined && round >= ongoing.expiresAtRound) continue;
+    for (const mod of ongoing.ruleModifiers) {
+      if (matches(mod.controllerId, mod.definition as Record<string, unknown>)) return true;
+    }
+  }
+  for (const card of state.cards) {
+    if (!['skill', 'field', 'attack_area'].includes(card.zone)) continue;
+    if (runtime.cardState[card.instanceId]?.active !== true || runtime.cardState[card.instanceId]?.faceDown === true) continue;
+    const cardDef = runtime.pack.cards[card.definitionId];
+    for (const ability of cardDef?.abilities ?? []) {
+      if (!['passive', 'residual'].includes(ability.kind) || ability.activation.trigger !== 'while_active') continue;
+      for (const mod of ability.ruleModifiers) {
+        if (matches(card.controllerPlayerId, mod as unknown as Record<string, unknown>)) return true;
+      }
+    }
+  }
+  return false;
+}
+
 function planManaGrant(state: GameState, playerId: string, requestedAmount: number, options: ManaGrantOptions) {
   if (!Number.isSafeInteger(requestedAmount) || requestedAmount < 0) throw new Error('Mana grant must be a nonnegative safe integer.');
   const player = state.players.find((candidate) => candidate.id === playerId);
@@ -175,7 +214,7 @@ function planManaGrant(state: GameState, playerId: string, requestedAmount: numb
     }
   }
   const storageCap = runtime?.manaCaps[playerId] ?? 12;
-  const blocked = runtime?.manaGainBlocked.includes(playerId) === true || isManaGainForbiddenByActiveSourceLocationAura(state, playerId);
+  const blocked = runtime?.manaGainBlocked.includes(playerId) === true || isManaGainForbiddenByActiveSourceLocationAura(state, playerId) || isLocationResourceGainForbidden(state, playerId, 'mana');
   const actual = blocked ? 0 : Math.min(cappedRequestAmount, Math.max(0, storageCap - before));
   return { player, before, after:before + actual, cappedRequestAmount, storageOverflow:blocked ? 0 : cappedRequestAmount - actual };
 }
