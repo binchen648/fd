@@ -3515,6 +3515,13 @@ export class MatchSession {
     dissolveTemporaryAttacks(this.state);
     const result = resolveStandardRoundEnd(this.state.players, round, winners);
     for (const player of this.state.players) if (result.eliminatedPlayerIds.includes(player.id)) player.status = 'eliminated';
+    for (const eliminatedId of result.eliminatedPlayerIds) {
+      processAbilityEvent(this.state, {
+        id: `player-eliminated:${round}:${eliminatedId}`,
+        type: 'on_engaged_opponent_eliminated',
+        playerId: eliminatedId,
+      });
+    }
     this.record('standard_round_end_resolved', `standard-end:${round}`, result);
     if (runtime) runtime.revision++;
     if (result.outcome) this.ensureFinalScoring();

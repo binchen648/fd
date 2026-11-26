@@ -15,7 +15,7 @@ import { effectiveCardDefinition, dissolveTemporaryAttacks, temporaryCopySource,
 import { isCloseActiveControlledCardRequirement, isRoundPlayBonusEffect, optionalRoundPlays } from './round-play-bonus';
 import { hasEffectDefeat, immuneToEffectDefeat } from './effect-defeat';
 import {
-  concealServantForRound, expireTemporaryServantConcealment, hasTemporaryServantConcealment,
+  clearTemporaryServantConcealmentPrior, concealServantForRound, expireTemporaryServantConcealment, hasTemporaryServantConcealment,
   REVEAL_SELECTED_HAND_FOR_PRINTED_POWER, isAcceptedSelectedHandPowerAbility,
   isAcceptedRevealHandRoundPowerAbility, isRevealHandRoundPowerEffect, isSameLocationAbilityImmunity,
   isSourcePlayVpLossAbility, isTemporaryConcealmentAbility, REVEAL_HAND_ROUND_POWER_EFFECT, SOURCE_PLAY_VP_LOSS,
@@ -2597,6 +2597,16 @@ export function collectTriggeredAbilities(s: GameState, event: AbilityEvent): Tr
       if (event.type === 'after_player_deployed_to_battlefield' && isDeploymentResourceRewardCandidate(a) &&
         event.playerId !== c.controllerPlayerId) continue;
       if (event.type === 'on_controller_action_turn_start' && event.playerId !== c.controllerPlayerId) continue;
+      if (event.type === 'on_engaged_opponent_eliminated') {
+        const eliminatedId = event.playerId;
+        if (!eliminatedId || eliminatedId === c.controllerPlayerId) continue;
+        const engagedThisRound = Object.values(runtime(s).trustedBattleResultSnapshots ?? {}).some(snapshot =>
+          snapshot.battlePhaseResolutionId === `battle-phase:${s.round.roundNumber}` &&
+          snapshot.battleParticipantIds.includes(c.controllerPlayerId) &&
+          snapshot.battleParticipantIds.includes(eliminatedId),
+        );
+        if (!engagedThisRound) continue;
+      }
       if (event.type === 'after_player_deployed_to_location' && event.playerId !== c.controllerPlayerId) continue;
       if (event.type === 'after_controller_loses_battle' && isBattleLossStateTransformCandidate(a) &&
         !battleLossStateTransformTriggerEligible(s, c.instanceId)) continue;
@@ -2961,7 +2971,9 @@ function installOngoing(s: GameState, ctx: EffectContext, a: AuthoringAbility): 
     pushLifecycleTransition(s, ongoing, 'install');
     return;
   }
-  const key = `${ctx.sourceCardId}:${a.id}`;
+  const key = a.activation.trigger === 'on_engaged_opponent_eliminated' && ctx.event?.id
+    ? `${ctx.sourceCardId}:${a.id}:${ctx.event.id}`
+    : `${ctx.sourceCardId}:${a.id}`;
   if (r.ongoingEffects.some(o => o.id === key)) return;
   const starts: 'immediate' | 'next_round' = str(a.lifecycle.starts) === 'next_round' || duration === 'next_round' ? 'next_round' : 'immediate';
   const effectiveStart = starts === 'next_round' ? s.round.roundNumber + 1 : s.round.roundNumber;
@@ -3169,6 +3181,11 @@ export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode
       if (!isTemporaryConcealmentAbility(a) || !active(s, ctx.sourceCardId)) reject('unsupported', 'Unsupported temporary concealment');
       concealServantForRound(s, p.id);
       r.events.push({ type: 'servant_true_name_temporarily_hidden', playerId: p.id, sourceCardId: ctx.sourceCardId, abilityId: a.id });
+      break;
+    case 'hide_servant_true_name':
+      r.revealedServants = r.revealedServants.filter(id => id !== p.id);
+      clearTemporaryServantConcealmentPrior(s, p.id);
+      r.events.push({ type: 'servant_true_name_hidden', playerId: p.id, sourceCardId: ctx.sourceCardId, abilityId: a.id });
       break;
     case REVEAL_SELECTED_HAND_FOR_PRINTED_POWER: {
       if (!isAcceptedSelectedHandPowerAbility(a) || !active(s, ctx.sourceCardId)) {

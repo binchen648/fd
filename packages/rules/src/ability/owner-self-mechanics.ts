@@ -29,6 +29,12 @@ export function concealServantForRound(state: GameState, playerId: string): void
   r.revealedServants = r.revealedServants.filter(id => id !== playerId);
 }
 
+export function clearTemporaryServantConcealmentPrior(state: GameState, playerId: string): void {
+  const flags = state.abilityRuntime?.structuredPlayerFlagsByPlayer?.[playerId];
+  if (!flags) return;
+  delete flags[previouslyRevealed];
+}
+
 export function expireTemporaryServantConcealment(state: GameState): void {
   const r = state.abilityRuntime;
   if (!r) return;

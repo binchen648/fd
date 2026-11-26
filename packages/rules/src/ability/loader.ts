@@ -483,7 +483,7 @@ export function validManaCostAuraModifier(modifier: RuleNode): boolean {
       'players_at_same_battlefield', 'opponents_at_same_battlefield'].includes(str(scope.subject));
 }
 const triggers = new Set(['after_player_spends_mana', 'after_controller_mana_overflow', 'after_player_mana_overflow', 'on_use_declared', 'on_card_played', 'controller_action_window', 'controller_combat_action_window',
-  'after_controller_action_turn_ended', 'on_controller_action_turn_start',
+  'after_controller_action_turn_ended', 'on_controller_action_turn_start', 'on_engaged_opponent_eliminated',
   'after_battle_result_determined', 'after_controller_wins_battle', 'after_controller_gains_victory', 'when_formula_condition_met',
   // New triggers for 5 servants
   'after_controller_loses_battle', CONTROLLER_DEFEATED_TRIGGER, 'while_active', 'when_power_calculation_applied',
@@ -1126,6 +1126,9 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
         }
       }
       for (const effect of nodes(a.effects)) {
+        if (effect.type === 'hide_servant_true_name' && !Object.keys(effect).every(k => k === 'type')) {
+          issue('effects', 'hide_servant_true_name accepts no extra fields', id);
+        }
         if (effect.type === 'play_selected_cards' && !nodes(a.targets).some(t => t.id === effect.target && t.type === 'card_instance' && node(t.scope).zone === 'hand')) {
           issue('effects.target', 'Effect play requires a declared hand-card target', id);
         }
