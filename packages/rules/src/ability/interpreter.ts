@@ -74,6 +74,7 @@ import {
 } from './interaction-gateway';
 import { checkExtendedCondition, resolveExtendedEffect } from './extended-effects';
 import { clearTransientCardTransformState, getEffectiveCardAttributes, isStoredCardValueId } from './card-instance-state';
+import { isStoredModeGate } from './stored-mode-gate';
 import { commandSpellPhaseOverride, grantMana, manaGrantHasEffect, spendMana, ignoresSituationPlayForbid, installGameStartRuleOverride, installRulerSealMovementLock, isExactGameStartRuleOverrideEffect, movementLockedByPersistentRule, persistentExtraAttackAllowance, rulerSealMovementLocked, situationForbidsAttribute } from '../core/rule-overrides';
 import { boundCardInfo } from './binding-cards';
 import { cleanupStatuses, installStatus } from './status';
@@ -5319,7 +5320,7 @@ export function isMagicResistancePowerModifierSemantic(a: AuthoringAbility): boo
   if (str(a.activation.phase) !== 'combat' || str(a.activation.opens) !== 'controller_combat_action_window' ||
     str(a.activation.requiresSourceState) !== 'active') return false;
   if (!Object.keys(a.activation).every((key) => ['phase', 'opens', 'requiresSourceState'].includes(key))) return false;
-  if (a.conditions.length !== 0 || a.targets.length !== 0 || a.cost.length !== 0 || a.effects.length !== 0 || a.creates.length !== 0) return false;
+  if ((a.conditions.length !== 0 && !isStoredModeGate(a.conditions)) || a.targets.length !== 0 || a.cost.length !== 0 || a.effects.length !== 0 || a.creates.length !== 0) return false;
   if (Object.keys(a.lifecycle).length !== 0 || Object.keys(a.limit).length !== 0 || Object.keys(a.visibility).length !== 0) return false;
   if (str(a.responseWindow.opens) ||
     (a.responseWindow.order !== undefined && a.responseWindow.order !== 'turn_order') ||
@@ -5955,13 +5956,15 @@ export function isAnyLocationExceptWorkshopMovementSemantic(a: AuthoringAbility)
   const hasValidLimit = Object.keys(a.limit).length === 0 || (
     a.limit.type === 'per_round' && Number.isInteger(a.limit.uses) && Number(a.limit.uses) >= 1 && a.limit.scope === 'this_card'
   );
+  const isAllLocationModeShape = constraints.length === 1 && anyEnabled.length === 1 &&
+    isStoredModeGate(a.conditions) && hasValidLimit;
   const isBattlefieldOnlyShape =
     anyEnabled.length === 1 && hasBattlefieldCondition && hasValidLimit && (
       (constraints.length === 2 && battlefieldOnly.length === 1) ||
       (constraints.length === 3 && notWorkshop.length === 1 && notRecon.length === 1)
     );
   return Number(count.min) === 1 && Number(count.max) === 1 &&
-    (isWorkshopExcludedShape || isBattlefieldOnlyShape) &&
+    (isWorkshopExcludedShape || isBattlefieldOnlyShape || isAllLocationModeShape) &&
     nodes(target.conditions).length === 0 &&
     effect.type === 'move_player' && str(effect.to) === str(target.id) &&
     (effect.player === undefined || effect.player === 'controller');
