@@ -508,6 +508,17 @@ export function selectorPlayerIds(s: GameState, ctx: EffectContext, selector: st
     }
     case 'players_at_same_location': return s.players.filter(candidate => candidate.status === 'active' &&
       candidate.locationId === controller.locationId).map(candidate => candidate.id);
+    case 'higher_power_tied_battle_opponents': {
+      const event = ctx.event;
+      const snapshot = event?.type === 'after_battle_power_calculated' ? trustedBattlePowerSnapshot(event) : undefined;
+      if (!snapshot || !snapshot.participantIds.includes(controller.id)) return [];
+      const opponents = snapshot.participantIds.filter(id => id !== controller.id);
+      if (opponents.length < 2) return [];
+      const ownPower = snapshot.powers[controller.id]!;
+      const higher = opponents.filter(id => snapshot.powers[id]! > ownPower);
+      if (higher.length === 0) return [];
+      return new Set(higher.map(id => snapshot.powers[id]!)).size === 1 ? higher : [];
+    }
     default: reject('unsupported', `Unsupported player selector: ${selector}`);
   }
 }
@@ -3892,8 +3903,9 @@ function findPendingTargetRestoreSpec(
       if (choices.length > max) reject('invalid_count','Automatic close targets exceed the declared bound');
       ctx.selections[targetRef] = choices;return undefined;
     }
-    if (target.type === 'player' && target.selection === 'all' && effect.type === 'draw_cards') {
-      if (choices.length > max) reject('invalid_count', 'All-player draw targets exceed the declared bound');
+    if (target.type === 'player' && target.selection === 'all' &&
+        (effect.type === 'draw_cards' || effect.type === 'apply_defeat_status')) {
+      if (choices.length > max) reject('invalid_count', 'All-player targets exceed the declared bound');
       ctx.selections[targetRef] = choices;
       continue;
     }
