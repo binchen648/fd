@@ -694,7 +694,7 @@ function isRestorePendingInteraction(value: unknown): boolean {
     case 'volunteer_mana_choice_v1':
       return typeof value.controllerId === 'string' && typeof value.helperPlayerId === 'string' &&
         typeof value.targetCardId === 'string' &&
-        isRestoreSafeInteger(value.maxHelperManaPerPlayer, 1) &&
+        value.maxHelperManaPerPlayer === 1 &&
         isRestoreSafeInteger(value.helperRewardVp, 0) &&
         isRestoreInteractionConstraints(value.constraints, ['choice']);
     case 'combat_opponent_power_vp_reward_v1':
@@ -1381,7 +1381,7 @@ function isRestoreGameState(value: unknown, packKind: MatchSessionRestorePackKin
         typeof pendingVolunteerMana.controllerId !== 'string' || !playerIds.has(pendingVolunteerMana.controllerId) ||
         typeof pendingVolunteerMana.targetCardId !== 'string' || !instanceIds.has(pendingVolunteerMana.targetCardId) ||
         !isRestoreSafeInteger(pendingVolunteerMana.totalCost, 0) ||
-        !isRestoreSafeInteger(pendingVolunteerMana.maxHelperManaPerPlayer, 1) ||
+        pendingVolunteerMana.maxHelperManaPerPlayer !== 1 ||
         !isRestoreSafeInteger(pendingVolunteerMana.helperRewardVp, 0) ||
         !isRestoreStringArray(pendingVolunteerMana.queue) || !pendingVolunteerMana.queue.every(id => playerIds.has(id)) ||
         !isRestoreStringArray(pendingVolunteerMana.pledgedHelpers) || !pendingVolunteerMana.pledgedHelpers.every(id => playerIds.has(id))) {

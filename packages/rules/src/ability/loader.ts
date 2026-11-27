@@ -843,10 +843,10 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
       }
       if (n.type === 'close_same_location_skill_with_volunteer_mana' && (
         !str(n.target) ||
-        (n.maxHelperManaPerPlayer !== undefined && (!Number.isSafeInteger(n.maxHelperManaPerPlayer) || Number(n.maxHelperManaPerPlayer) < 1)) ||
+        (n.maxHelperManaPerPlayer !== undefined && n.maxHelperManaPerPlayer !== 1) ||
         (n.helperRewardVp !== undefined && (!Number.isSafeInteger(n.helperRewardVp) || Number(n.helperRewardVp) < 0))
       )) {
-        issue(path, 'close_same_location_skill_with_volunteer_mana requires non-empty target and valid integer helper parameters', abilityId);
+        issue(path, 'close_same_location_skill_with_volunteer_mana requires non-empty target, maxHelperManaPerPlayer=1, and valid helperRewardVp', abilityId);
       }
       if (n.type && !supportedTypes.has(str(n.type))) issue(`${path}.type`, `Unmapped type: ${str(n.type)}`, abilityId);
       if (n.op && !formulaOps.has(str(n.op))) issue(`${path}.op`, `Unmapped formula: ${str(n.op)}`, abilityId);

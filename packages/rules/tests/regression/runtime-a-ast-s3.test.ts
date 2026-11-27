@@ -178,9 +178,26 @@ describe('A-AST-S3-01: Astolfo S3 Casseur de Logistille (close same-location ski
     expect(state.abilityRuntime!.cardState['c-p2-skill']?.active).toBe(true);
   });
 
-  it('rejects malformed close_same_location_skill_with_volunteer_mana in loader', () => {
+  it('lets controller choose pay_alone when affordable without granting opponents VP (F2)', () => {
+    const { session, state } = setup(5, 3, 3);
+    expect(session.dispatchPlayerAction('p1', { type: 'activate_ability', cardInstanceId: 'c-ast-s3', abilityId: astS3AbilityId }).ok).toBe(true);
+    expect(session.dispatchPlayerAction('p1', { type: 'choose_target', decisionId: state.abilityRuntime!.pendingDecision!.id, selectedIds: ['c-p2-skill'] }).ok).toBe(true);
+
+    const optIn = state.abilityRuntime!.pendingDecision!;
+    expect(optIn.controllerId).toBe('p1');
+    expect(optIn.candidates).toEqual(['pay_alone', 'ask_volunteers']);
+    expect(session.dispatchPlayerAction('p1', { type: 'choose_target', decisionId: optIn.id, selectedIds: ['pay_alone'] }).ok).toBe(true);
+
+    expect(state.players[0]!.mana).toBe(1);
+    expect(state.players[1]!.mana).toBe(3);
+    expect(state.players[1]!.vp).toBe(0);
+    expect(state.cards.find(c => c.instanceId === 'c-p2-skill')!.zone).toBe('skill');
+    expect(state.abilityRuntime!.pendingDecision).toBeUndefined();
+  });
+
+  it('rejects malformed close_same_location_skill_with_volunteer_mana in loader (including maxHelperManaPerPlayer > 1, F1)', () => {
     const bad = makeAstolfoS3Archive();
-    (bad.cards[0]!.abilities[0]!.effects[0] as Record<string, unknown>).maxHelperManaPerPlayer = 0;
+    (bad.cards[0]!.abilities[0]!.effects[0] as Record<string, unknown>).maxHelperManaPerPlayer = 2;
     expect(rules.loadAuthoringJson(bad).report.length).toBeGreaterThan(0);
   });
 });

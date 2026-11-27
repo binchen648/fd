@@ -4234,7 +4234,7 @@ export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode
         totalCost,
         maxHelperManaPerPlayer,
         helperRewardVp,
-        queue: eligibleHelpers,
+        queue: p.mana >= totalCost ? [p.id, ...eligibleHelpers] : eligibleHelpers,
         pledgedHelpers: [],
       };
       stageNextVolunteerManaChoice(s, ctx);
@@ -7315,12 +7315,13 @@ function stageNextVolunteerManaChoice(s: GameState, ctx: EffectContext): void {
   if (!tx) return;
   while (tx.queue.length > 0 && tx.pledgedHelpers.length * tx.maxHelperManaPerPlayer < tx.totalCost) {
     const helperId = tx.queue[0]!;
+    const isControllerOptIn = helperId === tx.controllerId;
     const helper = s.players.find(pl => pl.id === helperId && pl.status === 'active');
-    if (!helper || helper.mana < 1) {
+    if (!helper || (!isControllerOptIn && helper.mana < 1) || (isControllerOptIn && helper.mana < tx.totalCost)) {
       tx.queue.shift();
       continue;
     }
-    const options = ['decline', 'pay_1'];
+    const options = isControllerOptIn ? ['pay_alone', 'ask_volunteers'] : ['decline', 'pay_1'];
     const id = nextId(s, 'volunteer-mana');
     r.pendingDecision = {
       id,
@@ -9184,7 +9185,13 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
           const choice = selected[0]!;
           tx.queue.shift();
           delete r.pendingDecision;
-          if (choice === 'pay_1') {
+          if (meta.helperPlayerId === tx.controllerId) {
+            if (choice === 'pay_alone') {
+              tx.queue = [];
+            } else if (choice !== 'ask_volunteers') {
+              reject('invalid_target', 'Unsupported volunteer-mana controller option');
+            }
+          } else if (choice === 'pay_1') {
             if (player(s, meta.helperPlayerId).mana < 1) reject('insufficient_mana', 'Helper has insufficient mana');
             tx.pledgedHelpers.push(meta.helperPlayerId);
           } else if (choice !== 'decline') {
