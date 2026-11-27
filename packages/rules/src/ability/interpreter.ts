@@ -8971,7 +8971,10 @@ function processEventWithinDispatch(s: GameState, event: AbilityEvent): void {
 
     // FB2-47: actual defeat is a distinct server fact and must settle before battle-loss triggers.
     // The trusted root event already excludes loss-effect-suppressed participants from loserIds.
-    for (const id of losers) processEvent(s, { ...event, id: `${event.id}:defeat:${id}`, type: CONTROLLER_DEFEATED_TRIGGER, playerId: id });
+    for (const id of losers) {
+      processEvent(s, { ...event, id: `${event.id}:defeat:${id}`, type: CONTROLLER_DEFEATED_TRIGGER, playerId: id });
+      processEvent(s, { ...event, id: `${event.id}:any-defeat:${id}`, type: 'on_any_player_defeated_or_eliminated', playerId: id });
+    }
     for (const id of winners) processEvent(s, { ...event, id: `${event.id}:win:${id}`, type: 'after_controller_wins_battle', playerId: id });
     for (const id of winners) processEvent(s, { ...event, id: `${event.id}:victory:${id}`, type: 'after_controller_gains_victory', playerId: id });
     for (const id of losers) processEvent(s, { ...event, id: `${event.id}:lose:${id}`, type: 'after_controller_loses_battle', playerId: id });
@@ -9909,6 +9912,8 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
         }
         if (meta.kind === 'upkeep_pay_or_close_v1') {
           if (playerId !== meta.controllerId || d.controllerId !== meta.controllerId ||
+              meta.template !== 'target' || meta.visibility !== 'owner_only' || meta.cancelPolicy !== 'forbidden' ||
+              meta.sourceCardInstanceId !== d.context.sourceCardId || meta.abilityId !== d.context.abilityId ||
               meta.createdRevision !== r.revision || meta.continuationRef !== `${d.id}:continuation` ||
               !Array.isArray(selected) || selected.length !== 1 || !d.candidates.includes(selected[0]!)) {
             reject('resolution_failed', 'Corrupt or stale upkeep choice interaction state');

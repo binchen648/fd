@@ -131,7 +131,26 @@ describe('A-NOB-S1-01: Nobunaga S1 permanent power cap +7, defeat+close Luck con
     ];
     state.abilityRuntime!.cardState['c-nob-s1'] = { active: true, faceDown: false, playedRound: 1, revealedByFaceUpPlay: true };
 
-    for (let i = 1; i <= 9; i += 1) {
+    // Real battle defeat via after_battle_result_determined triggers on_any_player_defeated_or_eliminated
+    rules.processAbilityEvent(state, {
+      id: 'battle-res:1:miyama',
+      type: 'after_battle_result_determined',
+      battleResult: {
+        id: 'br-1',
+        round: 1,
+        battlefieldId: 'miyama_town',
+        participants: [
+          { playerId: 'p1', basePower: 10, environmentalPower: 0, totalPower: 10 },
+          { playerId: 'p2', basePower: 2, environmentalPower: 0, totalPower: 2 },
+        ],
+        winners: ['p1'],
+        loserIds: ['p2'],
+        victoryPointsAwarded: { p1: 2 },
+      },
+    });
+    expect(state.abilityRuntime!.cardState['c-nob-s1']!.permanentPowerBonus).toBe(1);
+
+    for (let i = 2; i <= 9; i += 1) {
       rules.processAbilityEvent(state, { id: `defeat-ev:${i}`, type: 'on_any_player_defeated_or_eliminated', playerId: `p${(i % 6) + 2}` });
     }
     expect(state.abilityRuntime!.cardState['c-nob-s1']!.permanentPowerBonus).toBe(7);
@@ -179,6 +198,8 @@ describe('A-NOB-S1-01: Nobunaga S1 permanent power cap +7, defeat+close Luck con
     const d1 = s1.state.abilityRuntime!.pendingDecision!;
     expect(d1.interaction?.kind).toBe('upkeep_pay_or_close_v1');
     const restored1 = rules.restoreMatchSession(JSON.parse(JSON.stringify(s1.session.serializeSession())), { restorePackKind: 'trusted_authoring_fixture' });
+    // Wrong player cannot submit upkeep decision
+    expect(restored1.dispatchPlayerAction('p2', { type: 'choose_target', decisionId: d1.id, selectedIds: ['close'] }).ok).toBe(false);
     expect(restored1.dispatchPlayerAction('p1', { type: 'choose_target', decisionId: d1.id, selectedIds: ['close'] }).ok).toBe(true);
     expect(restored1.state.players[0]!.mana).toBe(5);
     expect(restored1.state.abilityRuntime!.cardState['c-nob-s1']!.active).toBe(false);
