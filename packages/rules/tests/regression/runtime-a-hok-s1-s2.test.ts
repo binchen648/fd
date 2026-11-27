@@ -225,10 +225,13 @@ describe('A-HOK-S1-S2: Hokusai S1 all-attributes Foreigner + temp remove/place &
     const act = session.dispatchPlayerAction('p1', { type: 'activate_ability', cardInstanceId: 'c-hok-s1', abilityId: `${hokS1Id}.swap-in-foreigner` });
     expect(act.ok, JSON.stringify(act.rejection)).toBe(true);
 
-    // Step 1: choose removable_attack — c-opp-pergame must NOT be a legal candidate!
+    // Step 1: choose removable_attack — c-opp-pergame must NOT be a legal candidate (both state and projection, F3)!
     const d1 = state.abilityRuntime!.pendingDecision!;
     expect(d1.candidates).toContain('c-opp-skill');
     expect(d1.candidates).not.toContain('c-opp-pergame');
+    const projectedPending = rules.projectAbilityState(state, 'p1').pendingDecision!;
+    expect(projectedPending.candidates).toContain('c-opp-skill');
+    expect(projectedPending.candidates).not.toContain('c-opp-pergame');
 
     const pick1 = session.dispatchPlayerAction('p1', { type: 'choose_target', decisionId: d1.id, selectedIds: ['c-opp-skill'] });
     expect(pick1.ok, JSON.stringify(pick1.rejection)).toBe(true);
@@ -244,10 +247,12 @@ describe('A-HOK-S1-S2: Hokusai S1 all-attributes Foreigner + temp remove/place &
     expect(state.cards.find(c => c.instanceId === 'c-opp-skill')!.zone).toBe('removed_from_game');
     expect(state.abilityRuntime!.cardState['c-opp-skill']?.temporaryRemovedUntilRoundEnd).toEqual({ round: 1, returnZone: 'skill' });
 
-    // c-for-hand placed into attack_area active -> now has ALL 5 attributes via S1 passive!
+    // c-for-hand placed into attack_area active -> now has ALL 5 attributes via S1 passive (and in projection, F2)!
     expect(state.cards.find(c => c.instanceId === 'c-for-hand')!.zone).toBe('attack_area');
     expect(state.abilityRuntime!.cardState['c-for-hand']?.active).toBe(true);
     expect(rules.getEffectiveCardAttributes(state, 'c-for-hand').sort()).toEqual(['力量', '宝具', '特殊', '迅捷', '魔术'].sort());
+    const projectedForeigner = rules.projectAbilityState(state, 'p1').cards.find(c => c.instanceId === 'c-for-hand');
+    expect(projectedForeigner?.attributeOverrides?.slice().sort()).toEqual(['力量', '宝具', '特殊', '迅捷', '魔术'].sort());
 
     // Restore roundtrip preserves temporaryRemovedUntilRoundEnd and all-attributes passive
     const restored = rules.restoreMatchSession(JSON.parse(JSON.stringify(session.serializeSession())), {
@@ -308,8 +313,10 @@ describe('A-HOK-S1-S2: Hokusai S1 all-attributes Foreigner + temp remove/place &
     expect(rState.abilityRuntime!.pendingDecision).toBeUndefined();
     expect(rState.abilityRuntime!.pendingColorTokenAssignments).toBeUndefined();
 
-    // Round-end cleanup expires color token overrides
-    (restored as unknown as { discardRoundAttackAreaCards(): void }).discardRoundAttackAreaCards();
+    // Round-end cleanup expires color token overrides (including on residual cards, F1)
+    rState.abilityRuntime!.cardState['c-opp-skill']!.attributeOverrides = ['魔术'];
+    rState.abilityRuntime!.cardState['c-opp-skill']!.attributeOverrideExpiresAtRound = 1;
+    rules.advanceAbilityPhase(rState, 'round_start', 2);
     expect(rules.getEffectiveCardAttributes(rState, 'c-opp-skill')).toEqual(['力量']);
     expect(rules.getEffectiveCardAttributes(rState, 'c-opp-qck')).toEqual(['迅捷']);
   });

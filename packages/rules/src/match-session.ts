@@ -750,6 +750,7 @@ function isRestoreCardRuntimeState(value: unknown): boolean {
       new Set(value.jointPlayPower.sources).size === value.jointPlayPower.sources.length) &&
     (value.reversed === undefined || typeof value.reversed === 'boolean') &&
     (value.attributeOverrides === undefined || isRestoreStringArray(value.attributeOverrides)) &&
+    (value.attributeOverrideExpiresAtRound === undefined || isRestoreSafeInteger(value.attributeOverrideExpiresAtRound, 1)) &&
     (value.sourceLocationBasicBasePowerMultiplier === undefined || isRestoreSourceLocationPower(value.sourceLocationBasicBasePowerMultiplier)) &&
     (value.reactionMovementBasePowerDoubled === undefined || value.reactionMovementBasePowerDoubled === true) &&
     (value.revealedByFaceUpPlay === undefined || value.revealedByFaceUpPlay === true) &&
@@ -3103,6 +3104,11 @@ export class MatchSession {
         }
         return false;
       });
+      const cardState = this.state.abilityRuntime?.cardState[card.instanceId];
+      if (cardState?.attributeOverrideExpiresAtRound === this.state.round.roundNumber) {
+        delete cardState.attributeOverrides;
+        delete cardState.attributeOverrideExpiresAtRound;
+      }
       if (shouldRemainActive) continue;
       if (this.state.abilityRuntime?.cardState[card.instanceId]?.removeAtRoundEnd === true) {
         card.zone = 'removed_from_game';

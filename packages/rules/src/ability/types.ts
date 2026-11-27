@@ -418,6 +418,7 @@ export interface CardRuntimeState {
   /** Anchored battlefield of a placed field effect, independent of current controller location. */
   boardLocationId?: string;
   reversed?: boolean; attributeOverrides?: string[];
+  attributeOverrideExpiresAtRound?: number;
   revealedByFaceUpPlay?: true;
   reactionMovementBasePowerDoubled?: true;
   sourceLocationBasicBasePowerMultiplier?: { controllerId: string; attribute: '力量' | '迅捷' | '魔术' | '特殊'; multiplier: 2; round: number };

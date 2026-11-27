@@ -8300,6 +8300,12 @@ export function advanceAbilityPhase(s: GameState, next: PhaseName, round = s.rou
     delete runtime(copy).restrictedActionTurnPlayByPlayer;
     delete runtime(copy).pendingCloseOrPayChoices;
     delete runtime(copy).pendingColorTokenAssignments;
+    for (const cs of Object.values(runtime(copy).cardState)) {
+      if (cs.attributeOverrideExpiresAtRound !== undefined && cs.attributeOverrideExpiresAtRound < round) {
+        delete cs.attributeOverrides;
+        delete cs.attributeOverrideExpiresAtRound;
+      }
+    }
     delete runtime(copy).battleTerminalRefundEventId;
     for (const physical of Object.values(runtime(copy).cardState)) delete physical.manaOverflowCloseAfterBattle;
     delete runtime(copy).effectDefeatImmunityRoundByPlayer;
@@ -8430,11 +8436,16 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
       ...(!hidden && ['field','attack_area'].includes(c.zone) && physicalState?.boardLocationId ? {boardLocationId:physicalState.boardLocationId} : {}),
       ...(faceDown ? { faceDown: true } : {}),
       ...(!hidden && physicalState?.reversed ? { reversed: true } : {}),
-      ...(!hidden && (physicalState?.attributeOverrides !== undefined || ongoing.some(o => o.sourceCardId === c.instanceId && o.ruleModifiers.some(m => m.definition.rule === 'card.attributes'))) ? { attributeOverrides: getEffectiveCardAttributes(s,c.instanceId) } : {}) });
+      ...(!hidden && (() => {
+        const eff = getEffectiveCardAttributes(s, c.instanceId);
+        const rawPrinted = definition(s, c.instanceId)?.cardFace.attributes;
+        const printed = Array.isArray(rawPrinted) ? rawPrinted.filter((a): a is string => typeof a === 'string') : [];
+        return physicalState?.attributeOverrides !== undefined || eff.length !== printed.length || eff.some((a, i) => a !== printed[i]);
+      })() ? { attributeOverrides: getEffectiveCardAttributes(s,c.instanceId) } : {}) });
   }
   if (d) {
     if (d.controllerId === viewerId) {
-      const projectedCandidates = d.interaction ? d.candidates : candidates(s, d.context, d.target);
+      const projectedCandidates = d.interaction ? d.candidates : candidates(s, d.context, d.target).filter(id => d.candidates.includes(id));
       const playBudget = pendingPlayBudget(s, d, projectedCandidates);
       view.pendingDecision = { id: d.id, candidates: [...projectedCandidates], min: d.min, max: d.max,
         ...(playBudget ? { playBudget } : {}),
@@ -8996,6 +9007,7 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
             r.cardState[targetId] = {
               ...(r.cardState[targetId] ?? { active: true, faceDown: false, playedRound: s.round.roundNumber }),
               attributeOverrides: [choice],
+              attributeOverrideExpiresAtRound: s.round.roundNumber,
             };
             tx.availableAttributes = tx.availableAttributes.filter(a => a !== choice);
             tx.assignedCardIds.push(targetId);
