@@ -215,11 +215,28 @@ describe('A-MUR-S1-S2: Muramasa S2 Tameshigiri remove+accumulate X & S1 Tsumukar
     expect(confirmS1.ok, JSON.stringify(confirmS1.rejection)).toBe(true);
     expect(state.cards.find(c => c.instanceId === 'c-mur-s1')!.zone).toBe('attack_area');
 
-    // 3. Playing any other card later in the same round after S1 is rejected
-    const legalAfterS1 = rules.getLegalActions(state, 'p1');
-    expect(legalAfterS1.some(a => (a.type === 'play_card' || a.type === 'stage_attack_card') && a.cardInstanceId === 'c-h1')).toBe(false);
+    // 3. Playing any other card later in the same round after S1 is rejected even if regularPlay is still pending (F1)
+    state.modeState = { actionTurns: { version: 1, round: 2, byPlayer: { p1: { movement: 'moved', regularPlay: 'pending' } } } };
+    const afterS1Attempt = session.dispatchPlayerAction('p1', { type: 'stage_attack_card', cardInstanceId: 'c-h1' });
+    expect(afterS1Attempt.ok).toBe(false);
+    expect(afterS1Attempt.rejection?.code).toBe('sole_play_this_round_active');
 
-    // 4. In a fresh round, playing c-h1 + c-h2 first blocks playing S1 in that same round
+    // 4. Playing S1 alone succeeds even when hand.length <= 2 (mandatory hand-card path, B1)
+    const lowHand = setup();
+    rules.advanceAbilityPhase(lowHand.state, 'action', 2);
+    lowHand.state.round = { roundNumber: 2, activePhase: 'action', prioritySeat: 1 };
+    lowHand.state.modeState = { actionTurns: { version: 1, round: 2, byPlayer: { p1: { movement: 'moved', regularPlay: 'pending' } } } };
+    lowHand.state.cards.find(c => c.instanceId === 'c-mur-s2')!.zone = 'skill';
+    lowHand.state.abilityRuntime!.cardState['c-mur-s2']!.active = false;
+    lowHand.state.cards = lowHand.state.cards.filter(c => !['c-h3', 'c-h4'].includes(c.instanceId));
+    expect(lowHand.state.cards.filter(c => c.ownerPlayerId === 'p1' && c.zone === 'hand').length).toBe(2);
+    const lowHandStage = lowHand.session.dispatchPlayerAction('p1', { type: 'stage_attack_card', cardInstanceId: 'c-mur-s1' });
+    expect(lowHandStage.ok, JSON.stringify(lowHandStage.rejection)).toBe(true);
+    const lowHandConfirm = lowHand.session.dispatchPlayerAction('p1', { type: 'confirm_staged_attack' });
+    expect(lowHandConfirm.ok, JSON.stringify(lowHandConfirm.rejection)).toBe(true);
+    expect(lowHand.state.cards.find(c => c.instanceId === 'c-mur-s1')!.zone).toBe('attack_area');
+
+    // 5. In a fresh round, playing c-h1 + c-h2 first blocks playing S1 in that same round
     const fresh = setup();
     rules.advanceAbilityPhase(fresh.state, 'action', 2);
     fresh.state.round = { roundNumber: 2, activePhase: 'action', prioritySeat: 1 };

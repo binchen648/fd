@@ -2429,13 +2429,13 @@ function regularAttackPlan(s: GameState, playerId: string, required: PlayCardAct
   } catch {
     return undefined;
   }
-  const find = (target: number, fixed: PlayCardAction[], additionalCost = 0, budget = mana): PlayCardAction[] | undefined => {
+  const find = (target: number, fixed: PlayCardAction[], additionalCost = 0, budget = mana, skipMandatory = false): PlayCardAction[] | undefined => {
     const fixedIds = new Set(fixed.map(choice => choice.cardInstanceId));
     const remaining = groups.filter(group => !fixedIds.has(group[0]!.cardInstanceId));
     const visit = (index: number, picked: PlayCardAction[], cost: number): PlayCardAction[] | undefined => {
       if (cost > budget || picked.length > target || picked.length + remaining.length - index < target) return undefined;
       if (picked.length === target) {
-        if (mandatory.some(id => !picked.some(choice => choice.cardInstanceId === id))) return undefined;
+        if (!skipMandatory && mandatory.some(id => !picked.some(choice => choice.cardInstanceId === id))) return undefined;
         const batch = [...picked, ...required.filter(choice => isExemptFromAttackPlayLimit(s, choice.cardInstanceId))];
         if (!cardsCanPlayTogether(s, batch.map(choice => choice.cardInstanceId))) return undefined;
         if (additionalCost !== 0 || batch.length !== picked.length) {
@@ -2457,9 +2457,9 @@ function regularAttackPlan(s: GameState, playerId: string, required: PlayCardAct
     };
     return visit(0, fixed, fixed.reduce((sum, choice) => sum + costOf(choice), additionalCost));
   };
-  if (required.length === 1 && ordinaryRequired.length === 1 &&
+  if (allowance >= 1 && required.length === 1 && ordinaryRequired.length === 1 &&
       (definition(s, required[0]!.cardInstanceId)?.playRequirements ?? []).some(req => req.type === 'sole_play_this_round')) {
-    return find(1, ordinaryRequired, extraCost);
+    return find(1, ordinaryRequired, extraCost, mana, true);
   }
   const baselineAllowance = Math.max(0, allowance - optional);
   for (let target = Math.min(baselineAllowance, groups.length); target >= 0; target--) {
