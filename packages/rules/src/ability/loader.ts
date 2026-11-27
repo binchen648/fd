@@ -463,6 +463,8 @@ const supportedTypes = new Set([
   'reveal_source_card', 'replace_controller_servant',
   // MUR-S1-S2: remove selected cards & accumulate base power counter + sole play this round
   'remove_selected_cards_and_accumulate_base_power', 'sole_play_this_round',
+  // HOK-S1-S2: temporary remove+place and color token attribute override
+  'temporarily_remove_attack_and_place_hand_card', 'override_card_attributes_until_round_end',
 ]);
 const formulaOps = new Set(['const', 'var', 'add', 'multiply', 'min', 'ceil', 'floor', 'divide', 'count_cards', 'gt', 'lte']);
 /** FD-CANONICAL-EFFECT-IR: every rule modifier must name a rule that has a real reader. */
@@ -477,7 +479,7 @@ export const ruleModifierRules = [
   // 远隔操作（basic.preparation）：卡面声明，结算侧读规则名
   'terrain.multiplier', 'battle.winVpBonus',
   'ruler_seal.vp_reward', 'ruler_seal.first_option_add_attack_card',
-  'card.ability_uses_per_round', 'location.resource_gain', 'battle.win_vp_multiplier',
+  'card.ability_uses_per_round', 'location.resource_gain', 'battle.win_vp_multiplier', 'card.attributes',
 ] as const;
 /** Narrow accepted contract for live card-cost auras; malformed filters must not broaden into unfiltered discounts. */
 export function validManaCostAuraModifier(modifier: RuleNode): boolean {
@@ -550,7 +552,7 @@ const mechanicKeys = new Set(['skillPlayGain', 'commandSealUseGain', 'moveToCont
   'selector', 'playerIds', 'read', 'prev', 'onFailure', 'transaction', 'snapshot', 'bindings', 'attributes',
   'targetsFromBinding', 'flag', 'phases', 'fromLocationIds', 'toLocationIds', 'bidirectional', 'discardTarget', 'skillTarget', 'manaDiscount', 'preventManaCost', 'refundManaBonus',
   'requiredServantId', 'servantId', 'deckCardIds', 'skillCardIds', 'revealTrueName',
-  'counterKey', 'grantSourcePower',
+  'counterKey', 'grantSourcePower', 'removeTarget', 'placeTarget', 'maxAssignments', 'definitionIds',
 
 ]);
 
@@ -825,6 +827,16 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
         (n.grantSourcePower !== undefined && typeof n.grantSourcePower !== 'boolean')
       )) {
         issue(path, 'remove_selected_cards_and_accumulate_base_power requires non-empty target and counterKey', abilityId);
+      }
+      if (n.type === 'temporarily_remove_attack_and_place_hand_card' && (!str(n.removeTarget) || !str(n.placeTarget))) {
+        issue(path, 'temporarily_remove_attack_and_place_hand_card requires non-empty removeTarget and placeTarget', abilityId);
+      }
+      if (n.type === 'override_card_attributes_until_round_end' && (
+        !str(n.target) || !Array.isArray(n.attributes) || n.attributes.length === 0 ||
+        !n.attributes.every(x => typeof x === 'string' && x.length > 0) ||
+        (n.maxAssignments !== undefined && (!Number.isSafeInteger(n.maxAssignments) || Number(n.maxAssignments) < 1))
+      )) {
+        issue(path, 'override_card_attributes_until_round_end requires non-empty target, attributes, and positive maxAssignments', abilityId);
       }
       if (n.type && !supportedTypes.has(str(n.type))) issue(`${path}.type`, `Unmapped type: ${str(n.type)}`, abilityId);
       if (n.op && !formulaOps.has(str(n.op))) issue(`${path}.op`, `Unmapped formula: ${str(n.op)}`, abilityId);

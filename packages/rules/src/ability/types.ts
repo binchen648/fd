@@ -320,13 +320,24 @@ export interface PendingCloseOrPayChoices {
   preventManaCost: number; refundManaBonus: number;
   queue: Array<{ cardInstanceId: string; ownerPlayerId: PlayerId }>;
 }
+export interface ColorTokenChoiceInteractionMetadata {
+  kind: 'color_token_choice_v1'; template: 'target'; visibility: 'owner_only'; cancelPolicy: 'forbidden';
+  sourceCardInstanceId: string; abilityId: string; createdRevision: number; continuationRef: string;
+  controllerId: PlayerId; step: 'choose_card' | 'choose_attribute'; pendingCardId?: string;
+  constraints: { kind: 'target'; targetKind: 'choice'; min: 1; max: 1; distinct: true };
+}
+export interface PendingColorTokenAssignments {
+  sourceCardId: string; abilityId: string; controllerId: PlayerId;
+  remainingAssignments: number; availableAttributes: string[]; assignedCardIds: string[];
+  pendingCardId?: string;
+}
 export type PendingInteractionMetadata =
   AutomaticRecycleKeepInteractionMetadata | CounterSpendChoiceInteractionMetadata | DiscardBasicReplayChoiceInteractionMetadata |
   PrivateOptionalHandPlayInteractionMetadata | AlterEgoAttributeChoiceInteractionMetadata | SameBattlefieldPrivateHandReturnInteractionMetadata |
   RulerSealMoveInteractionMetadata | RulerSealFreePlayInteractionMetadata | CombatOpponentPowerVpRewardInteractionMetadata |
   OpponentCloseToOneInteractionMetadata | BattlefieldAttackOfferChoiceInteractionMetadata |
   BattleLuckDiscardInteractionMetadata | BattleOpponentCloseRewardInteractionMetadata | BattleDrawnCardOptionalPlayInteractionMetadata |
-  CloseOrPayChoiceInteractionMetadata;
+  CloseOrPayChoiceInteractionMetadata | ColorTokenChoiceInteractionMetadata;
 export interface PendingDecision {
   id: string; controllerId: PlayerId; target: RuleNode; candidates: string[];
   min: number; max: number; context: EffectContext; remainingEffects: RuleNode[];
@@ -412,6 +423,7 @@ export interface CardRuntimeState {
   sourceLocationBasicBasePowerMultiplier?: { controllerId: string; attribute: '力量' | '迅捷' | '魔术' | '特殊'; multiplier: 2; round: number };
   removeAfterBattleRound?: number;
   removeAtRoundEnd?: true;
+  temporaryRemovedUntilRoundEnd?: { round: number; returnZone: 'skill' | 'discard' };
 }
 export interface RulerSealBinding {
   id: string; issuerPlayerId: PlayerId; boundPlayerId: PlayerId; sourceCardId: string; abilityId: string;
@@ -493,6 +505,8 @@ export interface AbilityRuntime {
   firstActivationRoundByCard?: Record<string, number>;
   /** AST-S2-01: queued per-card opponent binary close-or-pay choices. */
   pendingCloseOrPayChoices?: PendingCloseOrPayChoices;
+  /** HOK-S2-01: queued color-token attribute override assignments. */
+  pendingColorTokenAssignments?: PendingColorTokenAssignments;
   /** Source-bound state for the exact Soul Drag -> Return Silence transform family. */
   transformedReturnSilenceSourceCardIds?: string[];
   /** FB2-27 identity-free Ruler issuer -> bound-player relationship state. */

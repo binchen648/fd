@@ -2199,6 +2199,17 @@ function canActivateWithAvailableValues(s: GameState, sourceId: string, a: Autho
   if (a.effects[0]?.type === 'close_source_card' && a.effects.some(e => e.type === 'play_selected_cards') &&
     (isCardCloseForbidden(s, sourceId) || !hasMandatoryTargetAvailability(s, activationContext, a))) return false;
   if (a.effects.some(e => e.type === 'discard_restricted_draw_to_play_skill') && !hasMandatoryTargetAvailability(s, activationContext, a)) return false;
+  for (const eff of a.effects.filter(e => e.type === 'temporarily_remove_attack_and_place_hand_card')) {
+    const removeT = a.targets.find(t => t.id === str(eff.removeTarget));
+    const placeT = a.targets.find(t => t.id === str(eff.placeTarget));
+    if (!removeT || !placeT) return false;
+    const removable = candidates(s, activationContext, removeT).filter(id => {
+      const d = definition(s, id);
+      return !(d && perGamePlayLimit(d)) && cardManaCost(s, id) <= player(s, activationContext.controllerId).mana;
+    });
+    const placeable = candidates(s, activationContext, placeT);
+    if (removable.length === 0 || placeable.length === 0) return false;
+  }
   if (!a.conditions.every(c => condition(s, activationContext, c))) return false;
   return !faceUpEffectPlayLimitReached(s, activationContext, a);
 }
@@ -4122,6 +4133,68 @@ export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode
       });
       break;
     }
+    case 'temporarily_remove_attack_and_place_hand_card': {
+      const removeRef = str(effect.removeTarget);
+      const placeRef = str(effect.placeTarget);
+      const removeId = ctx.selections[removeRef]?.[0];
+      const placeId = ctx.selections[placeRef]?.[0];
+      if (!removeId || !placeId) reject('invalid_target', 'temporarily_remove_attack_and_place_hand_card requires removeTarget and placeTarget');
+      const removeCard = card(s, removeId);
+      const placeCard = card(s, placeId);
+      const removeDef = definition(s, removeId);
+      if (removeCard.zone !== 'attack_area' || !active(s, removeId) || r.cardState[removeId]?.faceDown || (removeDef && perGamePlayLimit(removeDef))) {
+        reject('invalid_target', 'Removed attack must be an active, face-up, non-per_game attack');
+      }
+      if (placeCard.zone !== 'hand' || placeCard.controllerPlayerId !== p.id) {
+        reject('invalid_target', 'Placed card must be in controller hand');
+      }
+      const cost = cardManaCost(s, removeId);
+      if (p.mana < cost) reject('insufficient_mana', 'Insufficient mana to temporarily remove selected attack');
+      if (cost > 0) spendMana(s, p.id, cost);
+      const returnZone: 'skill' | 'discard' = (removeDef?.cardType === 'servant_skill' || removeDef?.cardType === 'master_skill') ? 'skill' : 'discard';
+      removeCard.zone = 'removed_from_game';
+      removeCard.controllerPlayerId = removeCard.ownerPlayerId;
+      r.cardState[removeId] = {
+        ...(r.cardState[removeId] ?? { active: false, faceDown: false, playedRound: s.round.roundNumber }),
+        active: false,
+        faceDown: false,
+        temporaryRemovedUntilRoundEnd: { round: s.round.roundNumber, returnZone },
+      };
+      placeCard.zone = 'attack_area';
+      placeCard.visibility = { scope: 'public' };
+      r.cardState[placeId] = {
+        active: true,
+        faceDown: false,
+        playedRound: s.round.roundNumber,
+        paidManaOnPlay: 0,
+        revealedByFaceUpPlay: true,
+      };
+      r.events.push({
+        type: 'card_temporarily_removed_and_replaced',
+        playerId: p.id,
+        sourceCardId: ctx.sourceCardId,
+        abilityId: ctx.abilityId,
+        cardInstanceId: placeId,
+        movedCount: 1,
+      });
+      break;
+    }
+    case 'override_card_attributes_until_round_end': {
+      const attrs = Array.isArray(effect.attributes) ? effect.attributes.filter((x): x is string => typeof x === 'string' && x.length > 0) : [];
+      const maxAssignments = effect.maxAssignments === undefined ? 3 : Number(effect.maxAssignments);
+      if (attrs.length > 0 && maxAssignments >= 1) {
+        r.pendingColorTokenAssignments = {
+          sourceCardId: ctx.sourceCardId,
+          abilityId: ctx.abilityId,
+          controllerId: p.id,
+          remainingAssignments: maxAssignments,
+          availableAttributes: [...new Set(attrs)],
+          assignedCardIds: [],
+        };
+        stageNextColorTokenChoice(s, ctx);
+      }
+      break;
+    }
     case ENCOUNTER_DISCARD_POWER_EFFECT: {
       const target = a.targets[0];
       const selected = referencedPlayerIds(s, ctx, effect);
@@ -4354,6 +4427,33 @@ function findPendingTargetRestoreSpec(
         if (choices.length < min) reject('no_legal_target', 'No legal target remains');
         return { target, candidates: choices, min, max, remainingEffects: effects };
       }
+      continue;
+    }
+    if (effect.type === 'temporarily_remove_attack_and_place_hand_card') {
+      const removeRef = str(effect.removeTarget);
+      if (removeRef && !Object.prototype.hasOwnProperty.call(ctx.selections, removeRef)) {
+        const target = a.targets.find(t => t.id === removeRef);
+        if (target) {
+          const choices = candidates(s, ctx, target).filter(id => {
+            const d = definition(s, id);
+            return !(d && perGamePlayLimit(d)) && cardManaCost(s, id) <= player(s, ctx.controllerId).mana;
+          });
+          if (choices.length < 1) reject('no_legal_target', 'No affordable non-per_game attack available');
+          return { target, candidates: choices, min: 1, max: 1, remainingEffects: effects };
+        }
+      }
+      const placeRef = str(effect.placeTarget);
+      if (placeRef && !Object.prototype.hasOwnProperty.call(ctx.selections, placeRef)) {
+        const target = a.targets.find(t => t.id === placeRef);
+        if (target) {
+          const choices = candidates(s, ctx, target);
+          if (choices.length < 1) reject('no_legal_target', 'No legal hand card available to place');
+          return { target, candidates: choices, min: 1, max: 1, remainingEffects: effects };
+        }
+      }
+      continue;
+    }
+    if (effect.type === 'override_card_attributes_until_round_end') {
       continue;
     }
     if (effect.type === 'branch') {
@@ -7064,6 +7164,76 @@ function stageNextCloseOrPayChoice(s: GameState, ctx: EffectContext): void {
   delete r.pendingCloseOrPayChoices;
 }
 
+function stageNextColorTokenChoice(s: GameState, ctx: EffectContext): void {
+  const r = runtime(s);
+  const tx = r.pendingColorTokenAssignments;
+  if (!tx) return;
+  if (tx.remainingAssignments <= 0 || tx.availableAttributes.length === 0) {
+    delete r.pendingColorTokenAssignments;
+    return;
+  }
+  if (tx.pendingCardId) {
+    const id = nextId(s, 'color-token-attr');
+    r.pendingDecision = {
+      id,
+      controllerId: tx.controllerId,
+      target: { id: 'color_token_attribute', type: 'choice', count: { min: 1, max: 1 }, options: tx.availableAttributes.map(opt => ({ id: opt })) },
+      candidates: [...tx.availableAttributes],
+      min: 1,
+      max: 1,
+      context: structuredClone(ctx),
+      remainingEffects: [],
+      interaction: {
+        kind: 'color_token_choice_v1',
+        template: 'target',
+        visibility: 'owner_only',
+        cancelPolicy: 'forbidden',
+        sourceCardInstanceId: tx.sourceCardId,
+        abilityId: tx.abilityId,
+        createdRevision: r.revision + 1,
+        continuationRef: `${id}:continuation`,
+        controllerId: tx.controllerId,
+        step: 'choose_attribute',
+        pendingCardId: tx.pendingCardId,
+        constraints: { kind: 'target', targetKind: 'choice', min: 1, max: 1, distinct: true },
+      },
+    };
+    return;
+  }
+  const eligibleCards = s.cards
+    .filter(c => c.zone === 'attack_area' && active(s, c.instanceId) && !r.cardState[c.instanceId]?.faceDown && !tx.assignedCardIds.includes(c.instanceId))
+    .map(c => c.instanceId);
+  if (eligibleCards.length === 0) {
+    delete r.pendingColorTokenAssignments;
+    return;
+  }
+  const options = [...eligibleCards, 'done'];
+  const id = nextId(s, 'color-token-card');
+  r.pendingDecision = {
+    id,
+    controllerId: tx.controllerId,
+    target: { id: 'color_token_card', type: 'choice', count: { min: 1, max: 1 }, options: options.map(opt => ({ id: opt })) },
+    candidates: options,
+    min: 1,
+    max: 1,
+    context: structuredClone(ctx),
+    remainingEffects: [],
+    interaction: {
+      kind: 'color_token_choice_v1',
+      template: 'target',
+      visibility: 'owner_only',
+      cancelPolicy: 'forbidden',
+      sourceCardInstanceId: tx.sourceCardId,
+      abilityId: tx.abilityId,
+      createdRevision: r.revision + 1,
+      continuationRef: `${id}:continuation`,
+      controllerId: tx.controllerId,
+      step: 'choose_card',
+      constraints: { kind: 'target', targetKind: 'choice', min: 1, max: 1, distinct: true },
+    },
+  };
+}
+
 function resolveDrawTargetPlayerIds(s: GameState, ctx: EffectContext, a: AuthoringAbility, effect: RuleNode, ref: string): string[] {
   if (Object.prototype.hasOwnProperty.call(ctx.selections, ref)) {
     return referencedPlayerIds(s, ctx, effect);
@@ -8129,6 +8299,7 @@ export function advanceAbilityPhase(s: GameState, next: PhaseName, round = s.rou
     delete runtime(copy).manaSpentThisRound;
     delete runtime(copy).restrictedActionTurnPlayByPlayer;
     delete runtime(copy).pendingCloseOrPayChoices;
+    delete runtime(copy).pendingColorTokenAssignments;
     delete runtime(copy).battleTerminalRefundEventId;
     for (const physical of Object.values(runtime(copy).cardState)) delete physical.manaOverflowCloseAfterBattle;
     delete runtime(copy).effectDefeatImmunityRoundByPlayer;
@@ -8801,6 +8972,46 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
           }
           stageNextCloseOrPayChoice(s, d.context);
           break;
+        }
+        if (meta.kind === 'color_token_choice_v1') {
+          const tx = r.pendingColorTokenAssignments;
+          if (!tx || playerId !== meta.controllerId || d.controllerId !== meta.controllerId ||
+              meta.createdRevision !== r.revision || meta.continuationRef !== `${d.id}:continuation` ||
+              !Array.isArray(selected) || selected.length !== 1 || !d.candidates.includes(selected[0]!)) {
+            reject('resolution_failed', 'Corrupt or stale color-token interaction state');
+          }
+          const choice = selected[0]!;
+          delete r.pendingDecision;
+          if (meta.step === 'choose_card') {
+            if (choice === 'done') {
+              delete r.pendingColorTokenAssignments;
+              break;
+            }
+            tx.pendingCardId = choice;
+            stageNextColorTokenChoice(s, d.context);
+            break;
+          }
+          if (meta.step === 'choose_attribute' && tx.pendingCardId && tx.availableAttributes.includes(choice)) {
+            const targetId = tx.pendingCardId;
+            r.cardState[targetId] = {
+              ...(r.cardState[targetId] ?? { active: true, faceDown: false, playedRound: s.round.roundNumber }),
+              attributeOverrides: [choice],
+            };
+            tx.availableAttributes = tx.availableAttributes.filter(a => a !== choice);
+            tx.assignedCardIds.push(targetId);
+            tx.remainingAssignments -= 1;
+            delete tx.pendingCardId;
+            r.events.push({
+              type: 'card_attributes_overridden',
+              playerId: meta.controllerId,
+              sourceCardId: tx.sourceCardId,
+              abilityId: tx.abilityId,
+              cardInstanceId: targetId,
+            });
+            stageNextColorTokenChoice(s, d.context);
+            break;
+          }
+          reject('invalid_target', 'Invalid color-token choice');
         }
         if (meta.kind === 'ruler_seal_free_play_v1') {
           const a = abilityDefinition(s, d.context.sourceCardId, d.context.abilityId); const binding = r.rulerSealBindings.find((entry) => entry.id === meta.sealId);

@@ -18,7 +18,27 @@ export function getEffectiveCardAttributes(state: GameState, cardInstanceId: str
     (o.expiresAtRound === undefined || state.round.roundNumber < o.expiresAtRound)).flatMap(o => o.ruleModifiers)
     .filter(m => m.definition.rule === 'card.attributes' && m.definition.operation === 'add')
     .flatMap(m => Array.isArray(m.definition.attributes) ? m.definition.attributes.filter((a): a is string => typeof a === 'string') : []);
-  return [...new Set([...base,...gained,...conditionalRevealedSourceAttributes(state, cardInstanceId)])];
+  const passiveGranted: string[] = [];
+  if (runtime && isActiveCardSource(state, cardInstanceId)) {
+    for (const source of state.cards) {
+      if (source.controllerPlayerId !== card.controllerPlayerId || !['skill', 'attack_area', 'field'].includes(source.zone)) continue;
+      if (runtime.cardState[source.instanceId]?.faceDown) continue;
+      const sourceDef = runtime.pack.cards[source.definitionId];
+      for (const ability of sourceDef?.abilities ?? []) {
+        if (ability.kind !== 'passive' || ability.execution.mode !== 'automatic') continue;
+        for (const mod of ability.ruleModifiers) {
+          if (mod.rule !== 'card.attributes' || mod.operation !== 'add') continue;
+          const scope = (mod.scope && typeof mod.scope === 'object' ? mod.scope : {}) as Record<string, unknown>;
+          const defIds = Array.isArray(scope.definitionIds) ? scope.definitionIds : [];
+          if (!defIds.includes(card.definitionId)) continue;
+          if (Array.isArray(mod.attributes)) {
+            for (const attr of mod.attributes) if (typeof attr === 'string') passiveGranted.push(attr);
+          }
+        }
+      }
+    }
+  }
+  return [...new Set([...base,...gained,...passiveGranted,...conditionalRevealedSourceAttributes(state, cardInstanceId)])];
 }
 
 /** Reverse/attribute transforms are physical-card state and expire whenever that card leaves board zones. */

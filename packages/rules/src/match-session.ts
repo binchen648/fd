@@ -686,6 +686,11 @@ function isRestorePendingInteraction(value: unknown): boolean {
         isRestoreSafeInteger(value.preventManaCost) && value.preventManaCost >= 1 &&
         isRestoreSafeInteger(value.refundManaBonus) && value.refundManaBonus >= 0 &&
         isRestoreInteractionConstraints(value.constraints, ['choice']);
+    case 'color_token_choice_v1':
+      return typeof value.controllerId === 'string' &&
+        (value.step === 'choose_card' || value.step === 'choose_attribute') &&
+        (value.pendingCardId === undefined || typeof value.pendingCardId === 'string') &&
+        isRestoreInteractionConstraints(value.constraints, ['choice']);
     case 'combat_opponent_power_vp_reward_v1':
       return typeof value.triggerEventId === 'string' && typeof value.battlePhaseResolutionId === 'string' && typeof value.battleId === 'string' &&
         typeof value.resultId === 'string' && typeof value.battlefieldId === 'string' && isRestoreStringArray(value.participantIds) &&
@@ -749,7 +754,12 @@ function isRestoreCardRuntimeState(value: unknown): boolean {
     (value.reactionMovementBasePowerDoubled === undefined || value.reactionMovementBasePowerDoubled === true) &&
     (value.revealedByFaceUpPlay === undefined || value.revealedByFaceUpPlay === true) &&
     (value.removeAfterBattleRound === undefined || isRestoreSafeInteger(value.removeAfterBattleRound, 1)) &&
-    (value.removeAtRoundEnd === undefined || value.removeAtRoundEnd === true);
+    (value.removeAtRoundEnd === undefined || value.removeAtRoundEnd === true) &&
+    (value.temporaryRemovedUntilRoundEnd === undefined || (
+      isRestoreRecord(value.temporaryRemovedUntilRoundEnd) &&
+      isRestoreSafeInteger(value.temporaryRemovedUntilRoundEnd.round, 1) &&
+      (value.temporaryRemovedUntilRoundEnd.returnZone === 'skill' || value.temporaryRemovedUntilRoundEnd.returnZone === 'discard')
+    ));
 }
 
 function isRestoreAbilityDefinition(value: unknown): boolean {
@@ -1339,6 +1349,20 @@ function isRestoreGameState(value: unknown, packKind: MatchSessionRestorePackKin
         !pendingCloseOrPay.queue.every(entry => isRestoreRecord(entry) &&
           typeof entry.cardInstanceId === 'string' && instanceIds.has(entry.cardInstanceId) &&
           typeof entry.ownerPlayerId === 'string' && playerIds.has(entry.ownerPlayerId))) {
+      return false;
+    }
+  }
+  const pendingColorTokens = cardRuntime.pendingColorTokenAssignments;
+  if (pendingColorTokens !== undefined) {
+    if (!isRestoreRecord(pendingColorTokens) ||
+        typeof pendingColorTokens.sourceCardId !== 'string' || !instanceIds.has(pendingColorTokens.sourceCardId) ||
+        typeof pendingColorTokens.abilityId !== 'string' ||
+        typeof pendingColorTokens.controllerId !== 'string' || !playerIds.has(pendingColorTokens.controllerId) ||
+        !isRestoreSafeInteger(pendingColorTokens.remainingAssignments, 0) ||
+        !isRestoreStringArray(pendingColorTokens.availableAttributes) ||
+        !isRestoreStringArray(pendingColorTokens.assignedCardIds) ||
+        !pendingColorTokens.assignedCardIds.every(id => instanceIds.has(id)) ||
+        (pendingColorTokens.pendingCardId !== undefined && (typeof pendingColorTokens.pendingCardId !== 'string' || !instanceIds.has(pendingColorTokens.pendingCardId)))) {
       return false;
     }
   }
@@ -3118,6 +3142,18 @@ export class MatchSession {
           sourceCardId: card.instanceId,
         });
       }
+    }
+    for (const card of this.state.cards.filter((candidate) => candidate.zone === 'removed_from_game')) {
+      const tempRemoved = this.state.abilityRuntime?.cardState[card.instanceId]?.temporaryRemovedUntilRoundEnd;
+      if (!tempRemoved || tempRemoved.round !== this.state.round.roundNumber) continue;
+      card.zone = tempRemoved.returnZone;
+      card.controllerPlayerId = card.ownerPlayerId;
+      card.visibility = tempRemoved.returnZone === 'skill' ? { scope: 'public' } : visibleScope('discard', card.ownerPlayerId);
+      if (this.state.abilityRuntime?.cardState[card.instanceId]) {
+        this.state.abilityRuntime.cardState[card.instanceId]!.active = false;
+        delete this.state.abilityRuntime.cardState[card.instanceId]!.temporaryRemovedUntilRoundEnd;
+      }
+      clearTransientCardTransformState(this.state, card.instanceId);
     }
   }
 
