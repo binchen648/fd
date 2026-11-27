@@ -3485,6 +3485,19 @@ export class MatchSession {
       Object.assign(this.state, resolveBattlefield(this.state, { battlefieldId: battlefield.id, revealHiddenEvents: true }).nextState);
       if (this.state.battleResults.length > before) {
         const battle = this.state.battleResults[this.state.battleResults.length - 1]!;
+        for (const loserId of this.battleLoserIds(battle)) {
+          if (this.state.round.activePhase === 'preparation') break;
+          processAbilityEvent(this.state, {
+            id: `before-lose:${this.state.round.roundNumber}:${battlefield.id}:${loserId}`,
+            type: 'before_controller_loses_battle',
+            playerId: loserId,
+            battlefieldId: battlefield.id,
+          });
+        }
+        if (this.state.round.activePhase === 'preparation') {
+          this.record('round_restarted', `round ${this.state.round.roundNumber} restarted from preparation`);
+          return;
+        }
         resolvedBattles.push(structuredClone(battle));
         this.record('battle_resolved', battlefield.id, battle as unknown as Record<string, unknown>);
       }

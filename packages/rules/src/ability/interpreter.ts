@@ -2681,6 +2681,7 @@ export function collectTriggeredAbilities(s: GameState, event: AbilityEvent): Tr
         event.playerId !== c.controllerPlayerId) continue;
       if (event.type === 'on_source_card_closed' && event.sourceCardId !== c.instanceId) continue;
       if (event.type === 'on_card_enters_skill_zone' && event.sourceCardId !== c.instanceId) continue;
+      if (event.type === 'before_controller_loses_battle' && event.playerId !== c.controllerPlayerId) continue;
       if (event.type === 'on_true_name_revealed' && (event.playerId !== c.controllerPlayerId || !['skill', 'attack_area'].includes(c.zone))) continue;
       if (event.type === 'on_controller_action_turn_start' && event.playerId !== c.controllerPlayerId) continue;
       if (event.type === 'on_engaged_opponent_eliminated') {
@@ -4238,6 +4239,56 @@ export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode
         pledgedHelpers: [],
       };
       stageNextVolunteerManaChoice(s, ctx);
+      break;
+    }
+    case 'restart_round_from_preparation': {
+      if (!active(s, ctx.sourceCardId)) break;
+      closeOwnAttack(s, p.id, ctx.sourceCardId);
+      for (const c of s.cards) {
+        if (c.zone !== 'attack_area') continue;
+        const cDef = definition(s, c.instanceId);
+        const isResidual = (cDef?.abilities ?? []).some(ab => ab.kind === 'residual') ||
+          r.cardState[c.instanceId]?.temporaryAttack?.residual === true;
+        if (isResidual) continue;
+        if (r.cardState[c.instanceId]?.temporaryAttack) {
+          c.zone = 'removed_from_game';
+        } else {
+          const closesToSkill = cDef?.cardType === 'servant_skill' || cDef?.cardType === 'master_skill';
+          c.zone = closesToSkill ? 'skill' : 'discard';
+        }
+        c.controllerPlayerId = c.ownerPlayerId;
+        c.visibility = { scope: 'public' };
+        if (r.cardState[c.instanceId]) {
+          r.cardState[c.instanceId] = { ...r.cardState[c.instanceId]!, active: false, faceDown: false };
+        }
+        clearTransientCardTransformState(s, c.instanceId);
+      }
+      for (const pl of s.players) delete pl.locationId;
+      s.battleResults = [];
+      delete r.pendingPostBattleEvents;
+      delete r.pendingBattleTerminalEvent;
+      delete r.pendingCloseOrPayChoices;
+      delete r.pendingColorTokenAssignments;
+      delete r.pendingVolunteerMana;
+      const curRound = s.round.roundNumber;
+      for (const [k, roundVal] of Object.entries(r.usedAbilities)) {
+        if (roundVal === curRound) delete r.usedAbilities[k];
+      }
+      for (const k of Object.keys(r.abilityUsage)) {
+        if (k.startsWith(`phase_action:${curRound}:`) || k.includes(`:round:${curRound}:`)) delete r.abilityUsage[k];
+      }
+      const ms = modeState(s);
+      delete ms.actionTurns;
+      ms.terrainAssignments = {};
+      const firstActiveSeat = s.players.filter(pl => pl.status === 'active').map(pl => pl.seat).sort((x, y) => x - y)[0] ?? 1;
+      s.round = { roundNumber: curRound, activePhase: 'preparation', prioritySeat: firstActiveSeat };
+      advanceAbilityPhase(s, 'preparation', curRound);
+      runtime(s).events.push({
+        type: 'round_restarted_from_preparation',
+        playerId: p.id,
+        sourceCardId: ctx.sourceCardId,
+        abilityId: ctx.abilityId,
+      });
       break;
     }
     case ENCOUNTER_DISCARD_POWER_EFFECT: {

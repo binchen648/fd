@@ -467,6 +467,8 @@ const supportedTypes = new Set([
   'temporarily_remove_attack_and_place_hand_card', 'override_card_attributes_until_round_end',
   // AST-S3-01: close same-location skill with volunteer mana pledges
   'close_same_location_skill_with_volunteer_mana',
+  // NUR-S1-RESTART: intercept defeat and restart current round from preparation
+  'restart_round_from_preparation',
 ]);
 const formulaOps = new Set(['const', 'var', 'add', 'multiply', 'min', 'ceil', 'floor', 'divide', 'count_cards', 'gt', 'lte']);
 /** FD-CANONICAL-EFFECT-IR: every rule modifier must name a rule that has a real reader. */
@@ -509,7 +511,7 @@ const triggers = new Set(['after_player_spends_mana', 'after_controller_mana_ove
   'after_controller_action_turn_ended', 'on_controller_action_turn_start', 'on_engaged_opponent_eliminated', 'on_true_name_revealed',
   'after_battle_result_determined', 'after_controller_wins_battle', 'after_controller_gains_victory', 'when_formula_condition_met',
   // New triggers for 5 servants
-  'after_controller_loses_battle', CONTROLLER_DEFEATED_TRIGGER, 'while_active', 'when_power_calculation_applied',
+  'after_controller_loses_battle', 'before_controller_loses_battle', CONTROLLER_DEFEATED_TRIGGER, 'while_active', 'when_power_calculation_applied',
   'after_battle_ended', 'after_player_deployed_to_battlefield', 'when_play_requirements_checked',
   // Master triggers
   'game_start', 'after_controller_enters_location', 'after_controller_loses_all_command_seals',
@@ -847,6 +849,13 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
         (n.helperRewardVp !== undefined && (!Number.isSafeInteger(n.helperRewardVp) || Number(n.helperRewardVp) < 0))
       )) {
         issue(path, 'close_same_location_skill_with_volunteer_mana requires non-empty target, maxHelperManaPerPlayer=1, and valid helperRewardVp', abilityId);
+      }
+      if (n.type === 'restart_round_from_preparation') {
+        const ab = nodes(raw.abilities).find(entry => entry.id === abilityId);
+        if (str(node(ab?.activation).trigger) !== 'before_controller_loses_battle' ||
+            Object.keys(n).some(k => !['type', 'id', 'printedClause'].includes(k))) {
+          issue(path, 'restart_round_from_preparation requires before_controller_loses_battle trigger and exact shape', abilityId);
+        }
       }
       if (n.type && !supportedTypes.has(str(n.type))) issue(`${path}.type`, `Unmapped type: ${str(n.type)}`, abilityId);
       if (n.op && !formulaOps.has(str(n.op))) issue(`${path}.op`, `Unmapped formula: ${str(n.op)}`, abilityId);
