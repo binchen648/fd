@@ -418,6 +418,8 @@ export interface SafeEvent {
 }
 export interface CardRuntimeState {
   actionAbilityAllowedInCombatRound?: number;
+  facedownActivatedInCombatRound?: number;
+  facedownActionUsesInCombat?: number;
   manaOverflowCloseAfterBattle?: {round:number;sourceAbilityId:string};
   returnToDeckAfterBattle?: { round: number; controllerId: PlayerId; sourceCardId: string; abilityId: string };
   roundPowerBonus?: { round: number; amount: number; sourceAbilityId: string };

@@ -741,6 +741,8 @@ function isRestoreCardRuntimeState(value: unknown): boolean {
       (typeof value.paidManaOnPlay === 'number' && Number.isFinite(value.paidManaOnPlay))) &&
     (value.values === undefined || isRestoreFiniteNumberMap(value.values) && Object.keys(value.values).every(isStoredCardValueId)) &&
     (value.actionAbilityAllowedInCombatRound === undefined || isRestoreSafeInteger(value.actionAbilityAllowedInCombatRound, 1)) &&
+    (value.facedownActivatedInCombatRound === undefined || isRestoreSafeInteger(value.facedownActivatedInCombatRound, 1)) &&
+    (value.facedownActionUsesInCombat === undefined || isRestoreSafeInteger(value.facedownActionUsesInCombat, 1)) &&
     (value.returnToDeckAfterBattle === undefined || isRestoreRecord(value.returnToDeckAfterBattle) &&
       isRestoreSafeInteger(value.returnToDeckAfterBattle.round, 1) && typeof value.returnToDeckAfterBattle.controllerId === 'string' &&
       typeof value.returnToDeckAfterBattle.sourceCardId === 'string' && typeof value.returnToDeckAfterBattle.abilityId === 'string') &&

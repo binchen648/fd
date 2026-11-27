@@ -1538,6 +1538,23 @@ function condition(s: GameState, ctx: EffectContext, c: RuleNode): boolean {
     }) ?? false;
     case 'controller_mana_at_least': case 'min_mana': return p.mana >= Number(c.value);
     case 'source_card_in_zone': return card(s, ctx.sourceCardId).zone === c.zone || (c.zone === 'field' && card(s, ctx.sourceCardId).zone === 'attack_area');
+    case 'controller_has_two_distinct_attribute_basic_attacks': {
+      const basics = s.cards.filter(entry =>
+        entry.controllerPlayerId === ctx.controllerId &&
+        entry.zone === 'attack_area' &&
+        active(s, entry.instanceId) &&
+        !runtime(s).cardState[entry.instanceId]?.faceDown &&
+        definition(s, entry.instanceId)?.cardType === 'basic_attack');
+      for (let i = 0; i < basics.length; i += 1) {
+        const attrsA = getEffectiveCardAttributes(s, basics[i]!.instanceId);
+        if (!attrsA.length) continue;
+        for (let j = i + 1; j < basics.length; j += 1) {
+          const attrsB = getEffectiveCardAttributes(s, basics[j]!.instanceId);
+          if (attrsB.length > 0 && attrsA.every(attr => !attrsB.includes(attr))) return true;
+        }
+      }
+      return false;
+    }
     case 'card_not_on_board': return !s.cards.some(candidate => candidate.definitionId === c.cardId && candidate.controllerPlayerId === ctx.controllerId && ['field','attack_area'].includes(candidate.zone));
     case 'card_on_controller_battlefield': return s.cards.some(candidate => candidate.definitionId === c.cardId && candidate.controllerPlayerId === ctx.controllerId && ['field','attack_area'].includes(candidate.zone) && runtime(s).cardState[candidate.instanceId]?.boardLocationId === p.locationId);
     case 'controller_at_location_kind': {
@@ -1804,6 +1821,11 @@ function abilityUsageKey(s: GameState, sourceId: string, a: AuthoringAbility, li
 function effectivePerRoundAbilityUses(s: GameState, sourceId: string, a: AuthoringAbility): number {
   let limit = str(a.limit?.type) === 'per_round' ? Number(a.limit?.uses ?? 1) : 1;
   const source = card(s, sourceId);
+  const cs = runtime(s).cardState[sourceId];
+  if (phase(s) === 'combat' && str(a.activation.phase) === 'action' &&
+      cs?.facedownActivatedInCombatRound === s.round.roundNumber && active(s, sourceId)) {
+    limit = Math.max(limit, cs.facedownActionUsesInCombat ?? 1);
+  }
   for (const mod of matchingActiveRuleModifiers(s, source.controllerPlayerId, 'card.ability_uses_per_round', 'set', { requireActivation: true })) {
     if (str(node(mod.scope).cardId) === source.definitionId && Number.isSafeInteger(mod.value) && Number(mod.value) >= 1) {
       limit = Math.max(limit, Number(mod.value));
@@ -1863,6 +1885,9 @@ function definitionSetActiveCountCondition(s: GameState, ctx: EffectContext, val
 
 function effectiveActivationPhase(s: GameState, sourceId: string, a: AuthoringAbility): string {
   const basePhase = str(a.activation.phase);
+  if (basePhase === 'action' && phase(s) === 'combat' &&
+      runtime(s).cardState[sourceId]?.facedownActivatedInCombatRound === s.round.roundNumber &&
+      active(s, sourceId)) return 'combat';
   if (basePhase === 'action' && phase(s) === 'combat' && battleDrawnPhaseWindow(s)?.cardInstanceId === sourceId &&
       runtime(s).cardState[sourceId]?.actionAbilityAllowedInCombatRound === s.round.roundNumber &&
       active(s, sourceId) && runtime(s).battleCloseDrawImmediatePlayHistory?.some(entry =>
@@ -2209,6 +2234,16 @@ function canActivateWithAvailableValues(s: GameState, sourceId: string, a: Autho
     });
     const placeable = candidates(s, activationContext, placeT);
     if (removable.length === 0 || placeable.length === 0) return false;
+  }
+  for (const eff of a.effects.filter(e => e.type === 'activate_facedown_attack_in_combat')) {
+    const targetT = a.targets.find(t => t.id === str(eff.target));
+    if (!targetT) return false;
+    const manaAvail = player(s, activationContext.controllerId).mana;
+    const affordable = candidates(s, activationContext, targetT).filter(id => {
+      const due = eff.fixedManaCost !== undefined ? Number(eff.fixedManaCost) : cardManaCost(s, id) * Number(eff.costMultiplier);
+      return due <= manaAvail;
+    });
+    if (affordable.length === 0) return false;
   }
   for (const eff of a.effects.filter(e => e.type === 'close_same_location_skill_with_volunteer_mana')) {
     const skillT = a.targets.find(t => t.id === str(eff.target));
@@ -2759,6 +2794,8 @@ function moveCard(s: GameState, id: string, zone: string): number {
     if (runtime(s).cardState[id]) {
       delete runtime(s).cardState[id]!.reactionMovementBasePowerDoubled;
       delete runtime(s).cardState[id]!.actionAbilityAllowedInCombatRound;
+      delete runtime(s).cardState[id]!.facedownActivatedInCombatRound;
+      delete runtime(s).cardState[id]!.facedownActionUsesInCombat;
     }
     clearReturnSilenceTransformForSource(s, id);
   }
@@ -4302,6 +4339,10 @@ export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode
       delete r.effectDefeats;
       r.manaGainedThisRound = { round: curRound, byPlayer: {} };
       r.playCounters = { round: curRound, cardsPlayedByPlayer: {}, faceUpCardsPlayedByPlayer: {}, attacksDeclaredByPlayer: {} };
+      for (const cs of Object.values(r.cardState)) {
+        delete cs.facedownActivatedInCombatRound;
+        delete cs.facedownActionUsesInCombat;
+      }
       const ms = modeState(s);
       delete ms.actionTurns;
       ms.terrainAssignments = {};
@@ -4310,6 +4351,120 @@ export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode
       advanceAbilityPhase(s, 'preparation', curRound);
       runtime(s).events.push({
         type: 'round_restarted_from_preparation',
+        playerId: p.id,
+        sourceCardId: ctx.sourceCardId,
+        abilityId: ctx.abilityId,
+      });
+      break;
+    }
+    case 'activate_facedown_attack_in_combat': {
+      const targetRef = str(effect.target);
+      const targetId = ctx.selections[targetRef]?.[0];
+      if (!targetId) reject('invalid_target', 'activate_facedown_attack_in_combat requires target card');
+      const targetCard = card(s, targetId);
+      const cs = r.cardState[targetId];
+      if (targetCard.zone !== 'attack_area' || targetCard.controllerPlayerId !== p.id || !cs?.faceDown) {
+        reject('invalid_target', 'Target must be a controller face-down card in attack_area');
+      }
+      const manaDue = effect.fixedManaCost !== undefined
+        ? Number(effect.fixedManaCost)
+        : cardManaCost(s, targetId) * Number(effect.costMultiplier);
+      if (p.mana < manaDue) reject('insufficient_mana', 'Insufficient mana to activate face-down attack');
+      if (manaDue > 0) spendMana(s, p.id, manaDue);
+      targetCard.visibility = { scope: 'public' };
+      const uses = effect.actionAbilityUses === undefined ? 1 : Math.max(1, Number(effect.actionAbilityUses));
+      r.cardState[targetId] = {
+        ...cs,
+        active: true,
+        faceDown: false,
+        revealedByFaceUpPlay: true,
+        facedownActivatedInCombatRound: s.round.roundNumber,
+        facedownActionUsesInCombat: uses,
+      };
+      r.events.push({
+        type: 'facedown_attack_activated_in_combat',
+        playerId: p.id,
+        sourceCardId: ctx.sourceCardId,
+        abilityId: ctx.abilityId,
+        cardInstanceId: targetId,
+      });
+      break;
+    }
+    case 'settle_facedown_stratagems': {
+      if (!isBattlefield(s, p.locationId)) break;
+      const loc = p.locationId;
+      const stealAmount = effect.stealVpAmount === undefined ? 2 : Math.max(1, Number(effect.stealVpAmount));
+      const sameBattlefieldPlayers = s.players.filter(pl => pl.status === 'active' && pl.locationId === loc);
+      const stratagemsByPlayer = new Map<string, CardInstance[]>();
+      for (const pl of sameBattlefieldPlayers) {
+        const cards = s.cards.filter(c =>
+          c.controllerPlayerId === pl.id &&
+          c.zone === 'attack_area' &&
+          r.cardState[c.instanceId]?.faceDown === true);
+        stratagemsByPlayer.set(pl.id, cards);
+      }
+      const powerByPlayer = new Map<string, number>();
+      for (const pl of sameBattlefieldPlayers) {
+        const cards = stratagemsByPlayer.get(pl.id) ?? [];
+        let total = 0;
+        for (const c of cards) {
+          c.visibility = { scope: 'public' };
+          r.cardState[c.instanceId] = { ...r.cardState[c.instanceId]!, active: true, faceDown: false };
+          total += Math.max(0, calculateCardPower(s, c.instanceId).value);
+        }
+        powerByPlayer.set(pl.id, total);
+      }
+      const controllerPower = powerByPlayer.get(p.id) ?? 0;
+      const vpGainBlocked = isLocationResourceGainForbidden(s, p.id, 'vp');
+      for (const opp of sameBattlefieldPlayers) {
+        if (opp.id === p.id) continue;
+        if (isProtectedFromOpponentEffects(s, opp.id, p.id)) continue;
+        const oppPower = powerByPlayer.get(opp.id) ?? 0;
+        if (oppPower < controllerPower) {
+          const stolen = Math.min(opp.vp, stealAmount);
+          if (stolen > 0) {
+            opp.vp -= stolen;
+            if (!vpGainBlocked) p.vp += stolen;
+          }
+        }
+      }
+      for (const cards of stratagemsByPlayer.values()) {
+        for (const c of cards) {
+          moveCard(s, c.instanceId, 'discard');
+        }
+      }
+      r.events.push({
+        type: 'facedown_stratagems_settled',
+        playerId: p.id,
+        sourceCardId: ctx.sourceCardId,
+        abilityId: ctx.abilityId,
+      });
+      break;
+    }
+    case 'remove_source_and_replace_hand_with_cards': {
+      const defId = str(effect.cardId);
+      const count = Math.max(1, Number(effect.count));
+      if (!r.pack.cards[defId]) reject('invalid_definition', `Unknown replacement card definition: ${defId}`);
+      moveCard(s, ctx.sourceCardId, 'removed_from_game');
+      const currentHand = s.cards.filter(c => c.ownerPlayerId === p.id && c.zone === 'hand');
+      for (const hc of currentHand) {
+        moveCard(s, hc.instanceId, 'removed_from_game');
+      }
+      for (let i = 0; i < count; i += 1) {
+        const id = nextId(s, 'created');
+        s.cards.push({
+          instanceId: id,
+          definitionId: defId,
+          ownerPlayerId: p.id,
+          controllerPlayerId: p.id,
+          zone: 'hand',
+          visibility: { scope: 'owner_only', ownerPlayerId: p.id },
+          generatedBy: ctx.sourceCardId,
+        });
+        r.cardState[id] = { active: false, faceDown: false, playedRound: 0 };
+      }
+      r.events.push({
+        type: 'law_violated_hand_replaced',
         playerId: p.id,
         sourceCardId: ctx.sourceCardId,
         abilityId: ctx.abilityId,
@@ -4569,6 +4724,22 @@ function findPendingTargetRestoreSpec(
         if (target) {
           const choices = candidates(s, ctx, target);
           if (choices.length < 1) reject('no_legal_target', 'No legal hand card available to place');
+          return { target, candidates: choices, min: 1, max: 1, remainingEffects: effects };
+        }
+      }
+      continue;
+    }
+    if (effect.type === 'activate_facedown_attack_in_combat') {
+      const targetRef = str(effect.target);
+      if (targetRef && !Object.prototype.hasOwnProperty.call(ctx.selections, targetRef)) {
+        const target = a.targets.find(t => t.id === targetRef);
+        if (target) {
+          const manaAvail = player(s, ctx.controllerId).mana;
+          const choices = candidates(s, ctx, target).filter(id => {
+            const due = effect.fixedManaCost !== undefined ? Number(effect.fixedManaCost) : cardManaCost(s, id) * Number(effect.costMultiplier);
+            return due <= manaAvail;
+          });
+          if (choices.length < 1) reject('no_legal_target', 'No affordable face-down attack available');
           return { target, candidates: choices, min: 1, max: 1, remainingEffects: effects };
         }
       }
@@ -8532,7 +8703,11 @@ export function advanceAbilityPhase(s: GameState, next: PhaseName, round = s.rou
       }
     }
     delete runtime(copy).battleTerminalRefundEventId;
-    for (const physical of Object.values(runtime(copy).cardState)) delete physical.manaOverflowCloseAfterBattle;
+    for (const physical of Object.values(runtime(copy).cardState)) {
+      delete physical.manaOverflowCloseAfterBattle;
+      delete physical.facedownActivatedInCombatRound;
+      delete physical.facedownActionUsesInCombat;
+    }
     delete runtime(copy).effectDefeatImmunityRoundByPlayer;
     runtime(copy).phaseAbilityReplacements = (runtime(copy).phaseAbilityReplacements ?? []).filter(entry => entry.round >= round);
     runtime(copy).pendingPlayerActionEnds = (runtime(copy).pendingPlayerActionEnds ?? []).filter(entry => entry.round >= round);

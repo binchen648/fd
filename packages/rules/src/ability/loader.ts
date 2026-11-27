@@ -469,6 +469,9 @@ const supportedTypes = new Set([
   'close_same_location_skill_with_volunteer_mana',
   // NUR-S1-RESTART: intercept defeat and restart current round from preparation
   'restart_round_from_preparation',
+  // FACEDOWN-ACTIVATE: Leonidas S3, Kotarou S2/S3, Hijikata S2/S3 primitives
+  'activate_facedown_attack_in_combat', 'settle_facedown_stratagems',
+  'remove_source_and_replace_hand_with_cards', 'controller_has_two_distinct_attribute_basic_attacks',
 ]);
 const formulaOps = new Set(['const', 'var', 'add', 'multiply', 'min', 'ceil', 'floor', 'divide', 'count_cards', 'gt', 'lte']);
 /** FD-CANONICAL-EFFECT-IR: every rule modifier must name a rule that has a real reader. */
@@ -522,7 +525,7 @@ const triggers = new Set(['after_player_spends_mana', 'after_controller_mana_ove
   // 部署到任意地点（含非战场，如魔术工房）
   'after_player_deployed_to_location',
 ]);
-const mechanicKeys = new Set(['skillPlayGain', 'commandSealUseGain', 'moveToControllerBattlefieldGain', 'moveAwardOncePerPlayerPerRound', 'rounding', 'direction', 'manaCost', 'minimumMovementDistance', 'multiplier','manaCost', 'basePowerMultiplier', 'removeAfter', 'minimumSpent', 'rewardMana', 'powerBonus', 'closeAfterBattle', 'powerPerMana', 'mandatory', 'sameBattlefield', 'attributesFromBinding', 'roundOffset', 'after', 'drawCards', 'extraNormalPlays', 'type', 'id', 'printedClause', 'scope', 'subject', 'owner', 'player', 'target', 'amount', 'count',
+const mechanicKeys = new Set(['skillPlayGain', 'commandSealUseGain', 'moveToControllerBattlefieldGain', 'moveAwardOncePerPlayerPerRound', 'rounding', 'direction', 'manaCost', 'minimumMovementDistance', 'multiplier','manaCost', 'basePowerMultiplier', 'removeAfter', 'minimumSpent', 'rewardMana', 'powerBonus', 'closeAfterBattle', 'powerPerMana', 'mandatory', 'sameBattlefield', 'attributesFromBinding', 'roundOffset', 'after', 'drawCards', 'extraNormalPlays', 'costMultiplier', 'fixedManaCost', 'actionAbilityUses', 'stealVpAmount', 'type', 'id', 'printedClause', 'scope', 'subject', 'owner', 'player', 'target', 'amount', 'count',
   'lossAmount', 'winnerRewardAmount',
   'resultZone', 'visibility', 'to', 'from', 'optional', 'excluding', 'branches', 'if', 'then', 'else', 'cardId', 'zone',
   'var', 'op', 'args', 'left', 'right', 'formula', 'formulaRef', 'printedExpression', 'constraints', 'value', 'min', 'max',
@@ -856,6 +859,26 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
             Object.keys(n).some(k => !['type', 'id', 'printedClause'].includes(k))) {
           issue(path, 'restart_round_from_preparation requires before_controller_loses_battle trigger and exact shape', abilityId);
         }
+      }
+      if (n.type === 'activate_facedown_attack_in_combat') {
+        const hasMult = n.costMultiplier !== undefined;
+        const hasFixed = n.fixedManaCost !== undefined;
+        const multOk = !hasMult || (Number.isSafeInteger(n.costMultiplier) && Number(n.costMultiplier) >= 1);
+        const fixedOk = !hasFixed || (Number.isSafeInteger(n.fixedManaCost) && Number(n.fixedManaCost) >= 0);
+        const usesOk = n.actionAbilityUses === undefined || (Number.isSafeInteger(n.actionAbilityUses) && Number(n.actionAbilityUses) >= 1);
+        if (!str(n.target) || (hasMult === hasFixed) || !multOk || !fixedOk || !usesOk) {
+          issue(path, 'activate_facedown_attack_in_combat requires target, exactly one of positive costMultiplier or non-negative fixedManaCost, and positive actionAbilityUses', abilityId);
+        }
+      }
+      if (n.type === 'settle_facedown_stratagems' && (
+        n.stealVpAmount !== undefined && (!Number.isSafeInteger(n.stealVpAmount) || Number(n.stealVpAmount) < 1)
+      )) {
+        issue(path, 'settle_facedown_stratagems requires positive integer stealVpAmount', abilityId);
+      }
+      if (n.type === 'remove_source_and_replace_hand_with_cards' && (
+        !str(n.cardId) || !Number.isSafeInteger(n.count) || Number(n.count) < 1
+      )) {
+        issue(path, 'remove_source_and_replace_hand_with_cards requires non-empty cardId and positive integer count', abilityId);
       }
       if (n.type && !supportedTypes.has(str(n.type))) issue(`${path}.type`, `Unmapped type: ${str(n.type)}`, abilityId);
       if (n.op && !formulaOps.has(str(n.op))) issue(`${path}.op`, `Unmapped formula: ${str(n.op)}`, abilityId);
