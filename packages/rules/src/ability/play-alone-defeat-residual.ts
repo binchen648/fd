@@ -75,7 +75,8 @@ export function cardsCanPlayTogether(state: GameState, cardIds: readonly string[
   return !cardIds.some(id => {
     const physical = state.cards.find(card => card.instanceId === id);
     const definition = physical && pack?.cards[physical.definitionId];
-    return definition?.abilities.some(a => soloPlayDefinition({...a}, true) === definition.id);
+    return definition?.abilities.some(a => soloPlayDefinition({...a}, true) === definition.id) ||
+      definition?.playRequirements?.some(req => req.type === 'sole_play_this_round');
   });
 }
 

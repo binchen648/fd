@@ -1368,7 +1368,10 @@ function isRestoreGameState(value: unknown, packKind: MatchSessionRestorePackKin
             cardRuntime.usedAbilities[`${source.instanceId}:${ability.id}`] === castle.round)) return false;
     }
     if (physical.roundPowerBonus && !abilitiesFor(id).some(ability =>
-      ability.id === physical.roundPowerBonus?.sourceAbilityId && isAcceptedPhysicalCardReplayGrowthAbility(ability))) return false;
+      ability.id === physical.roundPowerBonus?.sourceAbilityId && (
+        isAcceptedPhysicalCardReplayGrowthAbility(ability) ||
+        ability.effects.some(effect => effect.type === 'remove_selected_cards_and_accumulate_base_power')
+      ))) return false;
     const overflow = physical.manaOverflowCloseAfterBattle;
     if (overflow && (overflow.round !== (value as unknown as GameState).round.roundNumber ||
         !abilitiesFor(id).some(ability => ability.id === overflow.sourceAbilityId && isAcceptedSelfManaOverflowPowerCloseAbility(ability)))) return false;

@@ -461,6 +461,8 @@ const supportedTypes = new Set([
   'close_engaged_opponent_attacks_with_pay_or_refund',
   // MEL-S1-01: reveal passive source card and replace controller servant package
   'reveal_source_card', 'replace_controller_servant',
+  // MUR-S1-S2: remove selected cards & accumulate base power counter + sole play this round
+  'remove_selected_cards_and_accumulate_base_power', 'sole_play_this_round',
 ]);
 const formulaOps = new Set(['const', 'var', 'add', 'multiply', 'min', 'ceil', 'floor', 'divide', 'count_cards', 'gt', 'lte']);
 /** FD-CANONICAL-EFFECT-IR: every rule modifier must name a rule that has a real reader. */
@@ -548,6 +550,7 @@ const mechanicKeys = new Set(['skillPlayGain', 'commandSealUseGain', 'moveToCont
   'selector', 'playerIds', 'read', 'prev', 'onFailure', 'transaction', 'snapshot', 'bindings', 'attributes',
   'targetsFromBinding', 'flag', 'phases', 'fromLocationIds', 'toLocationIds', 'bidirectional', 'discardTarget', 'skillTarget', 'manaDiscount', 'preventManaCost', 'refundManaBonus',
   'requiredServantId', 'servantId', 'deckCardIds', 'skillCardIds', 'revealTrueName',
+  'counterKey', 'grantSourcePower',
 
 ]);
 
@@ -817,6 +820,12 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
       )) {
         issue(path, 'replace_controller_servant requires non-empty servantId, deckCardIds, skillCardIds, and valid optional flags', abilityId);
       }
+      if (n.type === 'remove_selected_cards_and_accumulate_base_power' && (
+        !str(n.target) || !str(n.counterKey) ||
+        (n.grantSourcePower !== undefined && typeof n.grantSourcePower !== 'boolean')
+      )) {
+        issue(path, 'remove_selected_cards_and_accumulate_base_power requires non-empty target and counterKey', abilityId);
+      }
       if (n.type && !supportedTypes.has(str(n.type))) issue(`${path}.type`, `Unmapped type: ${str(n.type)}`, abilityId);
       if (n.op && !formulaOps.has(str(n.op))) issue(`${path}.op`, `Unmapped formula: ${str(n.op)}`, abilityId);
       if (n.op) validateFormulaNode(n, path, abilityId);
@@ -829,6 +838,7 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
         'controller.movement_distance_this_round',
         'round.number', 'controller.players_moved_in_this_round', 'controller.mana_spent_this_round',
         'controller.battlefields_passed_or_stayed_this_round'] as string[]).includes(rawVarName) || resultRefOk ||
+        (rawVarName.startsWith('controller.counter.') && rawVarName.length > 'controller.counter.'.length) ||
         (rawVarName === 'battle_opponent_count' && path === 'effects[0].amount' &&
           nodes(raw.abilities).some(ability => ability.id === abilityId && isBattleOpponentCountReward(ability)));
 

@@ -831,6 +831,10 @@ function evaluateFormulaWithCopyPowerDefault(input: unknown, s: GameState, contr
         reject('invalid_result_field', `Unsupported result field '${field ?? ''}'`);
       }
       if (name === 'controller.mana_spent_this_round') return runtime(s).manaSpentThisRound?.[controllerId] ?? 0;
+      if (name.startsWith('controller.counter.')) {
+        const key = name.slice('controller.counter.'.length);
+        return structuredCounterValue(s, controllerId, key);
+      }
       if (name === 'controller.players_moved_in_this_round') {
         const locationId = player(s, controllerId).locationId;
         return runtime(s).playersMovedThisRound.filter((entry) => entry.playerId !== controllerId && entry.locationId === locationId).length;
@@ -1548,6 +1552,9 @@ function condition(s: GameState, ctx: EffectContext, c: RuleNode): boolean {
     }
     case 'controller_servant_revealed': return runtime(s).revealedServants.includes(ctx.controllerId);
     case 'active_opponents_count_equals': return s.players.filter(pl => pl.status === 'active' && pl.id !== ctx.controllerId).length === Number(c.count);
+    case 'sole_play_this_round':
+      return !s.cards.some(entry => entry.controllerPlayerId === ctx.controllerId &&
+        runtime(s).cardState[entry.instanceId]?.playedRound === s.round.roundNumber);
     case 'source_revealed':
       return isSourceRevealedCondition(c) && card(s, ctx.sourceCardId).ownerPlayerId === ctx.controllerId &&
         card(s, ctx.sourceCardId).controllerPlayerId === ctx.controllerId && physicalCardWasRevealed(s, ctx.sourceCardId);
@@ -2318,6 +2325,11 @@ function playFailure(s: GameState, p: string, sourceId: string, faceDown = false
   if (!ignoreAttackLimit && !grantedCombatPlay && attackPlayLimitReached(s, p, sourceId, ignoreStagedAttackLimit)) return 'attack_play_limit_reached';
   // The condition reader applies the controller exception once, only below
   // the threshold; previewing ordinary affordable skills needs no roster scan.
+  if (s.cards.some(entry => entry.controllerPlayerId === p &&
+      runtime(s).cardState[entry.instanceId]?.playedRound === s.round.roundNumber &&
+      (definition(s, entry.instanceId)?.playRequirements ?? []).some(req => req.type === 'sole_play_this_round'))) {
+    return 'sole_play_this_round_active';
+  }
   const requirements = d.playRequirements.concat(nodes(d.cardFace.requirements)).filter(r => str(r.type));
   if (!requirements.every(r => advanceGroupException && r.type === 'controller_seat_in_first_half' || condition(s, context(s, sourceId, ''), r))) return 'play_requirement';
   
@@ -2445,6 +2457,10 @@ function regularAttackPlan(s: GameState, playerId: string, required: PlayCardAct
     };
     return visit(0, fixed, fixed.reduce((sum, choice) => sum + costOf(choice), additionalCost));
   };
+  if (required.length === 1 && ordinaryRequired.length === 1 &&
+      (definition(s, required[0]!.cardInstanceId)?.playRequirements ?? []).some(req => req.type === 'sole_play_this_round')) {
+    return find(1, ordinaryRequired, extraCost);
+  }
   const baselineAllowance = Math.max(0, allowance - optional);
   for (let target = Math.min(baselineAllowance, groups.length); target >= 0; target--) {
     // Determine the required batch without the optional cards, then allow explicitly selected extras.
@@ -4073,6 +4089,37 @@ export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode
       for (const instanceId of provisionedSkillIds) {
         emitSkillZoneEntry(s, instanceId);
       }
+      break;
+    }
+    case 'remove_selected_cards_and_accumulate_base_power': {
+      const targetRef = str(effect.target);
+      const counterKey = str(effect.counterKey);
+      if (!targetRef || !counterKey) reject('invalid_state', 'remove_selected_cards_and_accumulate_base_power requires target and counterKey');
+      const selected = ctx.selections[targetRef] ?? [];
+      let sumBasePower = 0;
+      for (const id of selected) {
+        sumBasePower += Math.max(0, printedCardPower(s, id).value);
+        moveCard(s, id, 'removed_from_game');
+      }
+      if (sumBasePower > 0) {
+        setStructuredCounter(s, p.id, counterKey, structuredCounterValue(s, p.id, counterKey) + sumBasePower);
+        if (effect.grantSourcePower !== false) {
+          const prevBonus = r.cardState[ctx.sourceCardId]?.roundPowerBonus;
+          const prevAmount = prevBonus && prevBonus.round === s.round.roundNumber ? prevBonus.amount : 0;
+          r.cardState[ctx.sourceCardId] = {
+            ...(r.cardState[ctx.sourceCardId] ?? { active: true, faceDown: false, playedRound: s.round.roundNumber }),
+            roundPowerBonus: { round: s.round.roundNumber, amount: prevAmount + sumBasePower, sourceAbilityId: ctx.abilityId },
+          };
+        }
+      }
+      r.events.push({
+        type: 'cards_removed_and_power_accumulated',
+        playerId: p.id,
+        sourceCardId: ctx.sourceCardId,
+        abilityId: ctx.abilityId,
+        movedCount: selected.length,
+        delta: sumBasePower,
+      });
       break;
     }
     case ENCOUNTER_DISCARD_POWER_EFFECT: {
