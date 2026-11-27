@@ -465,6 +465,8 @@ const supportedTypes = new Set([
   'remove_selected_cards_and_accumulate_base_power', 'sole_play_this_round',
   // HOK-S1-S2: temporary remove+place and color token attribute override
   'temporarily_remove_attack_and_place_hand_card', 'override_card_attributes_until_round_end',
+  // AST-S3-01: close same-location skill with volunteer mana pledges
+  'close_same_location_skill_with_volunteer_mana',
 ]);
 const formulaOps = new Set(['const', 'var', 'add', 'multiply', 'min', 'ceil', 'floor', 'divide', 'count_cards', 'gt', 'lte']);
 /** FD-CANONICAL-EFFECT-IR: every rule modifier must name a rule that has a real reader. */
@@ -553,6 +555,7 @@ const mechanicKeys = new Set(['skillPlayGain', 'commandSealUseGain', 'moveToCont
   'targetsFromBinding', 'flag', 'phases', 'fromLocationIds', 'toLocationIds', 'bidirectional', 'discardTarget', 'skillTarget', 'manaDiscount', 'preventManaCost', 'refundManaBonus',
   'requiredServantId', 'servantId', 'deckCardIds', 'skillCardIds', 'revealTrueName',
   'counterKey', 'grantSourcePower', 'removeTarget', 'placeTarget', 'maxAssignments', 'definitionIds',
+  'maxHelperManaPerPlayer', 'helperRewardVp',
 
 ]);
 
@@ -837,6 +840,13 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
         (n.maxAssignments !== undefined && (!Number.isSafeInteger(n.maxAssignments) || Number(n.maxAssignments) < 1))
       )) {
         issue(path, 'override_card_attributes_until_round_end requires non-empty target, attributes, and positive maxAssignments', abilityId);
+      }
+      if (n.type === 'close_same_location_skill_with_volunteer_mana' && (
+        !str(n.target) ||
+        (n.maxHelperManaPerPlayer !== undefined && (!Number.isSafeInteger(n.maxHelperManaPerPlayer) || Number(n.maxHelperManaPerPlayer) < 1)) ||
+        (n.helperRewardVp !== undefined && (!Number.isSafeInteger(n.helperRewardVp) || Number(n.helperRewardVp) < 0))
+      )) {
+        issue(path, 'close_same_location_skill_with_volunteer_mana requires non-empty target and valid integer helper parameters', abilityId);
       }
       if (n.type && !supportedTypes.has(str(n.type))) issue(`${path}.type`, `Unmapped type: ${str(n.type)}`, abilityId);
       if (n.op && !formulaOps.has(str(n.op))) issue(`${path}.op`, `Unmapped formula: ${str(n.op)}`, abilityId);

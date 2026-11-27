@@ -691,6 +691,12 @@ function isRestorePendingInteraction(value: unknown): boolean {
         (value.step === 'choose_card' || value.step === 'choose_attribute') &&
         (value.pendingCardId === undefined || typeof value.pendingCardId === 'string') &&
         isRestoreInteractionConstraints(value.constraints, ['choice']);
+    case 'volunteer_mana_choice_v1':
+      return typeof value.controllerId === 'string' && typeof value.helperPlayerId === 'string' &&
+        typeof value.targetCardId === 'string' &&
+        isRestoreSafeInteger(value.maxHelperManaPerPlayer, 1) &&
+        isRestoreSafeInteger(value.helperRewardVp, 0) &&
+        isRestoreInteractionConstraints(value.constraints, ['choice']);
     case 'combat_opponent_power_vp_reward_v1':
       return typeof value.triggerEventId === 'string' && typeof value.battlePhaseResolutionId === 'string' && typeof value.battleId === 'string' &&
         typeof value.resultId === 'string' && typeof value.battlefieldId === 'string' && isRestoreStringArray(value.participantIds) &&
@@ -1364,6 +1370,21 @@ function isRestoreGameState(value: unknown, packKind: MatchSessionRestorePackKin
         !isRestoreStringArray(pendingColorTokens.assignedCardIds) ||
         !pendingColorTokens.assignedCardIds.every(id => instanceIds.has(id)) ||
         (pendingColorTokens.pendingCardId !== undefined && (typeof pendingColorTokens.pendingCardId !== 'string' || !instanceIds.has(pendingColorTokens.pendingCardId)))) {
+      return false;
+    }
+  }
+  const pendingVolunteerMana = cardRuntime.pendingVolunteerMana;
+  if (pendingVolunteerMana !== undefined) {
+    if (!isRestoreRecord(pendingVolunteerMana) ||
+        typeof pendingVolunteerMana.sourceCardId !== 'string' || !instanceIds.has(pendingVolunteerMana.sourceCardId) ||
+        typeof pendingVolunteerMana.abilityId !== 'string' ||
+        typeof pendingVolunteerMana.controllerId !== 'string' || !playerIds.has(pendingVolunteerMana.controllerId) ||
+        typeof pendingVolunteerMana.targetCardId !== 'string' || !instanceIds.has(pendingVolunteerMana.targetCardId) ||
+        !isRestoreSafeInteger(pendingVolunteerMana.totalCost, 0) ||
+        !isRestoreSafeInteger(pendingVolunteerMana.maxHelperManaPerPlayer, 1) ||
+        !isRestoreSafeInteger(pendingVolunteerMana.helperRewardVp, 0) ||
+        !isRestoreStringArray(pendingVolunteerMana.queue) || !pendingVolunteerMana.queue.every(id => playerIds.has(id)) ||
+        !isRestoreStringArray(pendingVolunteerMana.pledgedHelpers) || !pendingVolunteerMana.pledgedHelpers.every(id => playerIds.has(id))) {
       return false;
     }
   }

@@ -331,13 +331,25 @@ export interface PendingColorTokenAssignments {
   remainingAssignments: number; availableAttributes: string[]; assignedCardIds: string[];
   pendingCardId?: string;
 }
+export interface VolunteerManaChoiceInteractionMetadata {
+  kind: 'volunteer_mana_choice_v1'; template: 'target'; visibility: 'owner_only'; cancelPolicy: 'forbidden';
+  sourceCardInstanceId: string; abilityId: string; createdRevision: number; continuationRef: string;
+  controllerId: PlayerId; helperPlayerId: PlayerId; targetCardId: string;
+  maxHelperManaPerPlayer: number; helperRewardVp: number;
+  constraints: { kind: 'target'; targetKind: 'choice'; min: 1; max: 1; distinct: true };
+}
+export interface PendingVolunteerMana {
+  sourceCardId: string; abilityId: string; controllerId: PlayerId; targetCardId: string;
+  totalCost: number; maxHelperManaPerPlayer: number; helperRewardVp: number;
+  queue: PlayerId[]; pledgedHelpers: PlayerId[];
+}
 export type PendingInteractionMetadata =
   AutomaticRecycleKeepInteractionMetadata | CounterSpendChoiceInteractionMetadata | DiscardBasicReplayChoiceInteractionMetadata |
   PrivateOptionalHandPlayInteractionMetadata | AlterEgoAttributeChoiceInteractionMetadata | SameBattlefieldPrivateHandReturnInteractionMetadata |
   RulerSealMoveInteractionMetadata | RulerSealFreePlayInteractionMetadata | CombatOpponentPowerVpRewardInteractionMetadata |
   OpponentCloseToOneInteractionMetadata | BattlefieldAttackOfferChoiceInteractionMetadata |
   BattleLuckDiscardInteractionMetadata | BattleOpponentCloseRewardInteractionMetadata | BattleDrawnCardOptionalPlayInteractionMetadata |
-  CloseOrPayChoiceInteractionMetadata | ColorTokenChoiceInteractionMetadata;
+  CloseOrPayChoiceInteractionMetadata | ColorTokenChoiceInteractionMetadata | VolunteerManaChoiceInteractionMetadata;
 export interface PendingDecision {
   id: string; controllerId: PlayerId; target: RuleNode; candidates: string[];
   min: number; max: number; context: EffectContext; remainingEffects: RuleNode[];
@@ -508,6 +520,8 @@ export interface AbilityRuntime {
   pendingCloseOrPayChoices?: PendingCloseOrPayChoices;
   /** HOK-S2-01: queued color-token attribute override assignments. */
   pendingColorTokenAssignments?: PendingColorTokenAssignments;
+  /** AST-S3-01: queued volunteer mana pledges for closing a same-location skill. */
+  pendingVolunteerMana?: PendingVolunteerMana;
   /** Source-bound state for the exact Soul Drag -> Return Silence transform family. */
   transformedReturnSilenceSourceCardIds?: string[];
   /** FB2-27 identity-free Ruler issuer -> bound-player relationship state. */

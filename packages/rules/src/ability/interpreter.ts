@@ -2210,6 +2210,11 @@ function canActivateWithAvailableValues(s: GameState, sourceId: string, a: Autho
     const placeable = candidates(s, activationContext, placeT);
     if (removable.length === 0 || placeable.length === 0) return false;
   }
+  for (const eff of a.effects.filter(e => e.type === 'close_same_location_skill_with_volunteer_mana')) {
+    const skillT = a.targets.find(t => t.id === str(eff.target));
+    const maxHelper = eff.maxHelperManaPerPlayer === undefined ? 1 : Number(eff.maxHelperManaPerPlayer);
+    if (!skillT || sameLocationCloseableSkillCandidates(s, activationContext, skillT, maxHelper).length === 0) return false;
+  }
   if (!a.conditions.every(c => condition(s, activationContext, c))) return false;
   return !faceUpEffectPlayLimitReached(s, activationContext, a);
 }
@@ -4195,6 +4200,46 @@ export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode
       }
       break;
     }
+    case 'close_same_location_skill_with_volunteer_mana': {
+      const targetRef = str(effect.target);
+      const targetId = ctx.selections[targetRef]?.[0];
+      if (!targetId) reject('invalid_target', 'close_same_location_skill_with_volunteer_mana requires target skill card');
+      const targetCard = card(s, targetId);
+      const targetDef = definition(s, targetId);
+      if (targetCard.zone !== 'attack_area' || !active(s, targetId) || r.cardState[targetId]?.faceDown ||
+          isCardCloseForbidden(s, targetId) ||
+          !['servant_skill', 'master_skill'].includes(targetDef?.cardType ?? '') ||
+          player(s, targetCard.controllerPlayerId).locationId !== p.locationId ||
+          (targetCard.controllerPlayerId !== p.id && isProtectedFromOpponentEffects(s, targetCard.controllerPlayerId, p.id))) {
+        reject('invalid_target', 'Target must be an active same-location closeable skill card');
+      }
+      const totalCost = cardManaCost(s, targetId);
+      const maxHelperManaPerPlayer = effect.maxHelperManaPerPlayer === undefined ? 1 : Number(effect.maxHelperManaPerPlayer);
+      const helperRewardVp = effect.helperRewardVp === undefined ? 1 : Number(effect.helperRewardVp);
+      const eligibleHelpers = s.players
+        .filter(pl => pl.status === 'active' && pl.id !== p.id && pl.mana >= 1)
+        .map(pl => pl.id);
+      if (totalCost === 0 || eligibleHelpers.length === 0) {
+        if (p.mana < totalCost) reject('insufficient_mana', 'Insufficient mana to close selected skill card');
+        if (totalCost > 0) spendMana(s, p.id, totalCost);
+        closeOwnAttack(s, targetCard.controllerPlayerId, targetId);
+        r.events.push({ type: 'skill_closed_with_volunteer_mana', playerId: p.id, sourceCardId: ctx.sourceCardId, abilityId: ctx.abilityId, cardInstanceId: targetId });
+        break;
+      }
+      r.pendingVolunteerMana = {
+        sourceCardId: ctx.sourceCardId,
+        abilityId: ctx.abilityId,
+        controllerId: p.id,
+        targetCardId: targetId,
+        totalCost,
+        maxHelperManaPerPlayer,
+        helperRewardVp,
+        queue: eligibleHelpers,
+        pledgedHelpers: [],
+      };
+      stageNextVolunteerManaChoice(s, ctx);
+      break;
+    }
     case ENCOUNTER_DISCARD_POWER_EFFECT: {
       const target = a.targets[0];
       const selected = referencedPlayerIds(s, ctx, effect);
@@ -4454,6 +4499,19 @@ function findPendingTargetRestoreSpec(
       continue;
     }
     if (effect.type === 'override_card_attributes_until_round_end') {
+      continue;
+    }
+    if (effect.type === 'close_same_location_skill_with_volunteer_mana') {
+      const targetRef = str(effect.target);
+      if (targetRef && !Object.prototype.hasOwnProperty.call(ctx.selections, targetRef)) {
+        const target = a.targets.find(t => t.id === targetRef);
+        if (target) {
+          const maxHelper = effect.maxHelperManaPerPlayer === undefined ? 1 : Number(effect.maxHelperManaPerPlayer);
+          const choices = sameLocationCloseableSkillCandidates(s, ctx, target, maxHelper);
+          if (choices.length < 1) reject('no_legal_target', 'No closeable same-location skill card available');
+          return { target, candidates: choices, min: 1, max: 1, remainingEffects: effects };
+        }
+      }
       continue;
     }
     if (effect.type === 'branch') {
@@ -7234,6 +7292,95 @@ function stageNextColorTokenChoice(s: GameState, ctx: EffectContext): void {
   };
 }
 
+function sameLocationCloseableSkillCandidates(s: GameState, ctx: EffectContext, target: RuleNode, maxHelperManaPerPlayer: number): string[] {
+  const r = runtime(s);
+  const controller = player(s, ctx.controllerId);
+  const volunteerPool = s.players
+    .filter(pl => pl.status === 'active' && pl.id !== controller.id && pl.mana >= 1)
+    .reduce((sum, pl) => sum + Math.min(pl.mana, maxHelperManaPerPlayer), 0);
+  return candidates(s, ctx, target).filter(id => {
+    const c = s.cards.find(entry => entry.instanceId === id);
+    if (!c || c.zone !== 'attack_area' || !active(s, id) || r.cardState[id]?.faceDown || isCardCloseForbidden(s, id)) return false;
+    const def = definition(s, id);
+    if (!['servant_skill', 'master_skill'].includes(def?.cardType ?? '')) return false;
+    if (player(s, c.controllerPlayerId).locationId !== controller.locationId) return false;
+    if (c.controllerPlayerId !== controller.id && isProtectedFromOpponentEffects(s, c.controllerPlayerId, controller.id)) return false;
+    return controller.mana + volunteerPool >= cardManaCost(s, id);
+  });
+}
+
+function stageNextVolunteerManaChoice(s: GameState, ctx: EffectContext): void {
+  const r = runtime(s);
+  const tx = r.pendingVolunteerMana;
+  if (!tx) return;
+  while (tx.queue.length > 0 && tx.pledgedHelpers.length * tx.maxHelperManaPerPlayer < tx.totalCost) {
+    const helperId = tx.queue[0]!;
+    const helper = s.players.find(pl => pl.id === helperId && pl.status === 'active');
+    if (!helper || helper.mana < 1) {
+      tx.queue.shift();
+      continue;
+    }
+    const options = ['decline', 'pay_1'];
+    const id = nextId(s, 'volunteer-mana');
+    r.pendingDecision = {
+      id,
+      controllerId: helperId,
+      target: { id: 'volunteer_mana_option', type: 'choice', count: { min: 1, max: 1 }, options: options.map(opt => ({ id: opt })) },
+      candidates: options,
+      min: 1,
+      max: 1,
+      context: structuredClone(ctx),
+      remainingEffects: [],
+      interaction: {
+        kind: 'volunteer_mana_choice_v1',
+        template: 'target',
+        visibility: 'owner_only',
+        cancelPolicy: 'forbidden',
+        sourceCardInstanceId: tx.sourceCardId,
+        abilityId: tx.abilityId,
+        createdRevision: r.revision + 1,
+        continuationRef: `${id}:continuation`,
+        controllerId: tx.controllerId,
+        helperPlayerId: helperId,
+        targetCardId: tx.targetCardId,
+        maxHelperManaPerPlayer: tx.maxHelperManaPerPlayer,
+        helperRewardVp: tx.helperRewardVp,
+        constraints: { kind: 'target', targetKind: 'choice', min: 1, max: 1, distinct: true },
+      },
+    };
+    return;
+  }
+  const controller = player(s, tx.controllerId);
+  const targetCard = s.cards.find(entry => entry.instanceId === tx.targetCardId);
+  const validPledges = tx.pledgedHelpers.filter(hid => {
+    const helper = s.players.find(pl => pl.id === hid && pl.status === 'active');
+    return !!helper && helper.mana >= 1;
+  });
+  const helperContrib = Math.min(tx.totalCost, validPledges.length);
+  const controllerShare = tx.totalCost - helperContrib;
+  if (targetCard && targetCard.zone === 'attack_area' && active(s, targetCard.instanceId) &&
+      !r.cardState[targetCard.instanceId]?.faceDown && !isCardCloseForbidden(s, targetCard.instanceId) &&
+      controller.mana >= controllerShare) {
+    if (controllerShare > 0) spendMana(s, controller.id, controllerShare);
+    for (const helperId of validPledges.slice(0, helperContrib)) {
+      spendMana(s, helperId, 1);
+      if (tx.helperRewardVp > 0 && !isLocationResourceGainForbidden(s, helperId, 'vp')) {
+        player(s, helperId).vp += tx.helperRewardVp;
+      }
+    }
+    closeOwnAttack(s, targetCard.controllerPlayerId, targetCard.instanceId);
+    r.events.push({
+      type: 'skill_closed_with_volunteer_mana',
+      playerId: controller.id,
+      sourceCardId: tx.sourceCardId,
+      abilityId: tx.abilityId,
+      cardInstanceId: targetCard.instanceId,
+      movedCount: helperContrib,
+    });
+  }
+  delete r.pendingVolunteerMana;
+}
+
 function resolveDrawTargetPlayerIds(s: GameState, ctx: EffectContext, a: AuthoringAbility, effect: RuleNode, ref: string): string[] {
   if (Object.prototype.hasOwnProperty.call(ctx.selections, ref)) {
     return referencedPlayerIds(s, ctx, effect);
@@ -8300,6 +8447,7 @@ export function advanceAbilityPhase(s: GameState, next: PhaseName, round = s.rou
     delete runtime(copy).restrictedActionTurnPlayByPlayer;
     delete runtime(copy).pendingCloseOrPayChoices;
     delete runtime(copy).pendingColorTokenAssignments;
+    delete runtime(copy).pendingVolunteerMana;
     for (const cs of Object.values(runtime(copy).cardState)) {
       if (cs.attributeOverrideExpiresAtRound !== undefined && cs.attributeOverrideExpiresAtRound < round) {
         delete cs.attributeOverrides;
@@ -9024,6 +9172,26 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
             break;
           }
           reject('invalid_target', 'Invalid color-token choice');
+        }
+        if (meta.kind === 'volunteer_mana_choice_v1') {
+          const tx = r.pendingVolunteerMana;
+          const head = tx?.queue[0];
+          if (!tx || head !== meta.helperPlayerId || playerId !== meta.helperPlayerId || d.controllerId !== meta.helperPlayerId ||
+              meta.createdRevision !== r.revision || meta.continuationRef !== `${d.id}:continuation` ||
+              !Array.isArray(selected) || selected.length !== 1 || !d.candidates.includes(selected[0]!)) {
+            reject('resolution_failed', 'Corrupt or stale volunteer-mana interaction state');
+          }
+          const choice = selected[0]!;
+          tx.queue.shift();
+          delete r.pendingDecision;
+          if (choice === 'pay_1') {
+            if (player(s, meta.helperPlayerId).mana < 1) reject('insufficient_mana', 'Helper has insufficient mana');
+            tx.pledgedHelpers.push(meta.helperPlayerId);
+          } else if (choice !== 'decline') {
+            reject('invalid_target', 'Unsupported volunteer-mana option');
+          }
+          stageNextVolunteerManaChoice(s, d.context);
+          break;
         }
         if (meta.kind === 'ruler_seal_free_play_v1') {
           const a = abilityDefinition(s, d.context.sourceCardId, d.context.abilityId); const binding = r.rulerSealBindings.find((entry) => entry.id === meta.sealId);
