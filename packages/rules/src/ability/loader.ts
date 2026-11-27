@@ -481,6 +481,8 @@ const supportedTypes = new Set([
   // NOB-S1-01: Nobunaga S1 voluntary upkeep, permanent power cap +7, defeat+close attribute controllers
   'optional_pay_mana_or_close_source', 'increment_source_permanent_power',
   'defeat_and_close_attribute_controllers_at_battlefield',
+  // LEO-S2-S3: Leonidas S2 next-round total power from opponent attack
+  'gain_next_round_total_power_from_selected_attack',
 ]);
 const formulaOps = new Set(['const', 'var', 'add', 'multiply', 'min', 'ceil', 'floor', 'divide', 'count_cards', 'gt', 'lte']);
 /** FD-CANONICAL-EFFECT-IR: every rule modifier must name a rule that has a real reader. */
@@ -496,6 +498,7 @@ export const ruleModifierRules = [
   'terrain.multiplier', 'battle.winVpBonus',
   'ruler_seal.vp_reward', 'ruler_seal.first_option_add_attack_card',
   'card.ability_uses_per_round', 'location.resource_gain', 'battle.win_vp_multiplier', 'card.attributes',
+  'card.allow_face_down_play',
 ] as const;
 /** Narrow accepted contract for live card-cost auras; malformed filters must not broaden into unfiltered discounts. */
 export function validManaCostAuraModifier(modifier: RuleNode): boolean {
@@ -926,6 +929,9 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
       }
       if (n.type === 'defeat_and_close_attribute_controllers_at_battlefield' && !str(n.attribute)) {
         issue(path, 'defeat_and_close_attribute_controllers_at_battlefield requires non-empty attribute', abilityId);
+      }
+      if (n.type === 'gain_next_round_total_power_from_selected_attack' && !str(n.target)) {
+        issue(path, 'gain_next_round_total_power_from_selected_attack requires non-empty target', abilityId);
       }
       if (n.type && !supportedTypes.has(str(n.type))) issue(`${path}.type`, `Unmapped type: ${str(n.type)}`, abilityId);
       if (n.op && !formulaOps.has(str(n.op))) issue(`${path}.op`, `Unmapped formula: ${str(n.op)}`, abilityId);

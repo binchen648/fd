@@ -2264,6 +2264,19 @@ function canActivateWithAvailableValues(s: GameState, sourceId: string, a: Autho
     });
     if (eligible.length === 0) return false;
   }
+  for (const eff of a.effects.filter(e => e.type === 'gain_next_round_total_power_from_selected_attack')) {
+    const targetT = a.targets.find(t => t.id === str(eff.target));
+    const ctrl = player(s, activationContext.controllerId);
+    if (!targetT || !isBattlefield(s, ctrl.locationId)) return false;
+    const eligible = candidates(s, activationContext, targetT).filter(id => {
+      const c = card(s, id);
+      return c.zone === 'attack_area' && active(s, id) && !runtime(s).cardState[id]?.faceDown &&
+        c.controllerPlayerId !== ctrl.id &&
+        sameBattlefield(s, ctrl.locationId, player(s, c.controllerPlayerId).locationId) &&
+        !isProtectedFromOpponentEffects(s, c.controllerPlayerId, ctrl.id);
+    });
+    if (eligible.length === 0) return false;
+  }
   for (const eff of a.effects.filter(e => e.type === 'close_same_location_skill_with_volunteer_mana')) {
     const skillT = a.targets.find(t => t.id === str(eff.target));
     const maxHelper = eff.maxHelperManaPerPlayer === undefined ? 1 : Number(eff.maxHelperManaPerPlayer);
@@ -2368,6 +2381,30 @@ function hasAddedCombatPlayPhase(s: GameState, playerId: string, cardInstanceId:
       return nodes(scope.constraints).every(x => constraint(s, modCtx, c, x));
     }));
 }
+function allowsFaceDownSkillPlay(s: GameState, controllerId: string, definitionId: string): boolean {
+  for (const c of s.cards) {
+    if (c.controllerPlayerId !== controllerId) continue;
+    if (c.zone === 'skill') {
+      // Passive permission on skill card applies from skill zone
+    } else if ((c.zone === 'attack_area' || c.zone === 'field') && active(s, c.instanceId) && !runtime(s).cardState[c.instanceId]?.faceDown) {
+      // Also applies while active face-up on board
+    } else {
+      continue;
+    }
+    const def = definition(s, c.instanceId);
+    if (!def) continue;
+    for (const ab of def.abilities) {
+      if (ab.kind !== 'passive') continue;
+      for (const mod of ab.ruleModifiers) {
+        if (str(mod.rule) === 'card.allow_face_down_play' && str(mod.operation) === 'add' &&
+            mod.value === true && str(node(mod.scope).cardId) === definitionId) {
+          return true;
+        }
+      }
+    }
+  }
+  return false;
+}
 function playFailure(s: GameState, p: string, sourceId: string, faceDown = false, ignoreStagedAttackLimit = false, ignoreAttackLimit = false, ignoreTiming = false, allowRequiredAdditionalPlay = false, ignoreManaCost = false, advanceGroupException = false, sourceZones: readonly string[] = ['hand', 'skill'], ignoreRestrictedDrawLock = false): string | undefined {
   if (hasEffectDefeat(s, p)) return 'defeated_cannot_play';
   const restricted = !ignoreRestrictedDrawLock ? runtime(s).restrictedActionTurnPlayByPlayer?.[p] : undefined;
@@ -2382,7 +2419,7 @@ function playFailure(s: GameState, p: string, sourceId: string, faceDown = false
   if (hasLegacyAppendOnlyMarker && (!allowRequiredAdditionalPlay || !requiredAdditionalPlay)) return 'append_only';
   const grantedCombatPlay = !faceDown && phase(s) === 'combat' && hasAddedCombatPlayPhase(s, p, sourceId);
   if (!ignoreTiming && ((phase(s) !== d.playTiming.phase && !grantedCombatPlay) || s.round.prioritySeat !== player(s, p).seat)) return 'illegal_timing';
-  if (faceDown && (!isAttack(d) || d.cardType === 'servant_skill')) return 'illegal_face_down';
+  if (faceDown && (!isAttack(d) || (d.cardType === 'servant_skill' && !allowsFaceDownSkillPlay(s, p, c.definitionId)))) return 'illegal_face_down';
   const forbidRules = ongoingCardPlayForbidRules(s, p, sourceId);
   const faceDownAttributeException = faceDown && !ignoreTiming && !!regularTurn(s, p) && c.zone === 'hand' && allHandFaceUpForbiddenByEffect(s, p);
   if (forbidRules.some(rule => !hasPlayRuleException(d, rule) &&
@@ -4684,6 +4721,53 @@ export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode
       });
       break;
     }
+    case 'gain_next_round_total_power_from_selected_attack': {
+      const battlefieldId = p.locationId;
+      if (!battlefieldId || !isBattlefield(s, battlefieldId)) reject('invalid_state', 'Requires controller at a battlefield');
+      const targetRef = str(effect.target);
+      const targetId = ctx.selections[targetRef]?.[0];
+      if (!targetId) reject('invalid_target', 'gain_next_round_total_power_from_selected_attack requires target attack');
+      const targetCard = card(s, targetId);
+      if (targetCard.zone !== 'attack_area' || !active(s, targetId) || r.cardState[targetId]?.faceDown ||
+          targetCard.controllerPlayerId === p.id ||
+          !sameBattlefield(s, battlefieldId, player(s, targetCard.controllerPlayerId).locationId) ||
+          isProtectedFromOpponentEffects(s, targetCard.controllerPlayerId, p.id)) {
+        reject('invalid_target', 'Target must be an active opponent attack at the same battlefield');
+      }
+      const power = Math.max(0, calculateCardPower(s, targetId).value);
+      r.ongoingEffects.push({
+        id: nextId(s, 'next-round-total-power'),
+        sourceCardId: ctx.sourceCardId,
+        abilityId: ctx.abilityId,
+        controllerId: p.id,
+        starts: 'next_round',
+        duration: 'next_round',
+        startRound: s.round.roundNumber,
+        expiresAtRound: s.round.roundNumber + 2,
+        cleanup: 'expire_after_duration',
+        sourceMustRemainActive: false,
+        ruleModifiers: [{
+          sourceCardId: ctx.sourceCardId,
+          controllerId: p.id,
+          definition: {
+            id: 'battle_total_power',
+            operation: 'add',
+            rule: 'battle.totalPower',
+            scope: { subject: 'controller' },
+            value: power,
+          },
+        }],
+        publicZones: [],
+      });
+      r.events.push({
+        type: 'next_round_total_power_scheduled',
+        playerId: p.id,
+        sourceCardId: ctx.sourceCardId,
+        abilityId: ctx.abilityId,
+        cardInstanceId: targetId,
+      });
+      break;
+    }
     case ENCOUNTER_DISCARD_POWER_EFFECT: {
       const target = a.targets[0];
       const selected = referencedPlayerIds(s, ctx, effect);
@@ -4973,6 +5057,25 @@ function findPendingTargetRestoreSpec(
               (c.controllerPlayerId === ctrl.id || !isProtectedFromOpponentEffects(s, c.controllerPlayerId, ctrl.id));
           });
           if (choices.length < 1) reject('no_legal_target', 'No closeable same-battlefield basic attack available');
+          return { target, candidates: choices, min: 1, max: 1, remainingEffects: effects };
+        }
+      }
+      continue;
+    }
+    if (effect.type === 'gain_next_round_total_power_from_selected_attack') {
+      const targetRef = str(effect.target);
+      if (targetRef && !Object.prototype.hasOwnProperty.call(ctx.selections, targetRef)) {
+        const target = a.targets.find(t => t.id === targetRef);
+        if (target) {
+          const ctrl = player(s, ctx.controllerId);
+          const choices = candidates(s, ctx, target).filter(id => {
+            const c = card(s, id);
+            return c.zone === 'attack_area' && active(s, id) && !runtime(s).cardState[id]?.faceDown &&
+              c.controllerPlayerId !== ctrl.id &&
+              sameBattlefield(s, ctrl.locationId, player(s, c.controllerPlayerId).locationId) &&
+              !isProtectedFromOpponentEffects(s, c.controllerPlayerId, ctrl.id);
+          });
+          if (choices.length < 1) reject('no_legal_target', 'No eligible opponent attack at this battlefield');
           return { target, candidates: choices, min: 1, max: 1, remainingEffects: effects };
         }
       }
