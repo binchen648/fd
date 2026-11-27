@@ -9977,6 +9977,12 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
               !Array.isArray(selected) || selected.length !== 1 || !d.candidates.includes(selected[0]!)) {
             reject('resolution_failed', 'Corrupt or stale close-or-pay interaction state');
           }
+          const targetCard = s.cards.find(entry => entry.instanceId === meta.cardInstanceId);
+          if (!targetCard || targetCard.zone !== 'attack_area' || targetCard.controllerPlayerId !== meta.ownerPlayerId ||
+              !active(s, targetCard.instanceId) || r.cardState[targetCard.instanceId]?.faceDown ||
+              isCardCloseForbidden(s, targetCard.instanceId)) {
+            reject('invalid_target', 'Target attack is no longer active in attack_area');
+          }
           const choice = selected[0]!;
           tx.queue.shift();
           delete r.pendingDecision;
@@ -10043,6 +10049,11 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
               meta.createdRevision !== r.revision || meta.continuationRef !== `${d.id}:continuation` ||
               !Array.isArray(selected) || selected.length !== 1 || !d.candidates.includes(selected[0]!)) {
             reject('resolution_failed', 'Corrupt or stale volunteer-mana interaction state');
+          }
+          const targetCard = s.cards.find(entry => entry.instanceId === tx.targetCardId);
+          if (!targetCard || targetCard.zone !== 'attack_area' || !active(s, targetCard.instanceId) ||
+              r.cardState[targetCard.instanceId]?.faceDown || isCardCloseForbidden(s, targetCard.instanceId)) {
+            reject('invalid_target', 'Target skill is no longer active in attack_area');
           }
           const choice = selected[0]!;
           tx.queue.shift();

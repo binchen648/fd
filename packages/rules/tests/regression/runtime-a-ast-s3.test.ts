@@ -200,4 +200,16 @@ describe('A-AST-S3-01: Astolfo S3 Casseur de Logistille (close same-location ski
     (bad.cards[0]!.abilities[0]!.effects[0] as Record<string, unknown>).maxHelperManaPerPlayer = 2;
     expect(rules.loadAuthoringJson(bad).report.length).toBeGreaterThan(0);
   });
+
+  it('rejects stale volunteer_mana_choice_v1 pledge without mutating mana if target left attack_area', () => {
+    const { session, state } = setup(2, 3, 3);
+    expect(session.dispatchPlayerAction('p1', { type: 'activate_ability', cardInstanceId: 'c-ast-s3', abilityId: astS3AbilityId }).ok).toBe(true);
+    expect(session.dispatchPlayerAction('p1', { type: 'choose_target', decisionId: state.abilityRuntime!.pendingDecision!.id, selectedIds: ['c-p2-skill'] }).ok).toBe(true);
+
+    const d = state.abilityRuntime!.pendingDecision!;
+    state.cards.find(c => c.instanceId === 'c-p2-skill')!.zone = 'skill';
+    const stale = session.dispatchPlayerAction('p2', { type: 'choose_target', decisionId: d.id, selectedIds: ['pay_1'] });
+    expect(stale.ok).toBe(false);
+    expect(state.players[1]!.mana).toBe(3);
+  });
 });

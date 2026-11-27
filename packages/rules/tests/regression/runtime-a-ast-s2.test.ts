@@ -171,4 +171,40 @@ describe('A-AST-S2-01: Astolfo S2 per-card opponent binary choice (close+refund 
     (bad.cards[0]!.abilities[0]!.effects[0] as Record<string, unknown>).attributes = [];
     expect(rules.loadAuthoringJson(bad).report.length).toBeGreaterThan(0);
   });
+
+  it('rejects stale close_or_pay_choice_v1 payment without deducting mana if target left attack_area', () => {
+    const session = rules.createMatchSession({
+      restorePackKind: 'trusted_authoring_fixture',
+      seed: 20261126,
+      humanPlayerId: 'p1',
+      humanPlayerIds: ['p1', 'p2', 'p3'],
+    });
+    const state = session.state;
+    const loaded = rules.loadAuthoringJson(makeAstolfoS2Archive());
+    expect(loaded.report).toEqual([]);
+    const basePack = state.abilityRuntime!.pack;
+    state.players.forEach((p, idx) => {
+      p.locationId = idx < 3 ? 'miyama_town' : 'shinto';
+      p.mana = idx === 1 ? 5 : 1;
+    });
+    delete state.abilityRuntime;
+    rules.initializeAbilityRuntime(state, { ...basePack, cards: { ...basePack.cards, ...loaded.cards } });
+    state.round = { roundNumber: 1, activePhase: 'battle', prioritySeat: 1 };
+    state.cards = [
+      { instanceId: 'ast-s2', definitionId: astS2Id, ownerPlayerId: 'p1', controllerPlayerId: 'p1', zone: 'attack_area', visibility: { scope: 'public' } },
+      { instanceId: 'p2-str', definitionId: 'fixture.opp.str.cost2', ownerPlayerId: 'p2', controllerPlayerId: 'p2', zone: 'attack_area', visibility: { scope: 'public' } },
+    ];
+    state.abilityRuntime!.cardState['ast-s2'] = { active: true, faceDown: false, playedRound: 1, revealedByFaceUpPlay: true };
+    state.abilityRuntime!.cardState['p2-str'] = { active: true, faceDown: false, playedRound: 1, revealedByFaceUpPlay: true };
+
+    expect(session.dispatchPlayerAction('p1', { type: 'activate_ability', cardInstanceId: 'ast-s2', abilityId: astAbilityId }).ok).toBe(true);
+    const d1 = state.abilityRuntime!.pendingDecision!;
+    expect(d1.controllerId).toBe('p2');
+
+    // Target card leaves attack_area before p2 submits pay_to_prevent
+    state.cards.find(c => c.instanceId === 'p2-str')!.zone = 'discard';
+    const stalePay = session.dispatchPlayerAction('p2', { type: 'choose_target', decisionId: d1.id, selectedIds: ['pay_to_prevent'] });
+    expect(stalePay.ok).toBe(false);
+    expect(state.players[1]!.mana).toBe(5);
+  });
 });
