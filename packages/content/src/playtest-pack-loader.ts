@@ -563,10 +563,17 @@ function convertAuthoringServant(
     .filter((card) => card.cardType === 'servant_deck_card')
     .map((card) => card.id);
   const startingDeck = startingDeckFromAuthoring(archive);
+  const hasExplicitOuterGodLife = archive.cards.some(
+    (card) => card.cardType === 'servant_deck_card' &&
+      (card.cardFace as { semanticCategory?: string } | undefined)?.semanticCategory === 'outer_god_life',
+  );
   const synthesizedForeignerId = `${archive.id}.deck.x-foreigner`;
   const needsSynthesizedForeigner = startingDeck.entries.some(
     (entry) => entry.entryType === 'named' && entry.cardId === synthesizedForeignerId,
-  ) && !archive.cards.some((card) => card.id === synthesizedForeignerId);
+  ) && !hasExplicitOuterGodLife;
+  if (needsSynthesizedForeigner && archive.cards.some((card) => card.id === synthesizedForeignerId)) {
+    throw new Error(`Duplicate generated card definition: ${synthesizedForeignerId}`);
+  }
   if (needsSynthesizedForeigner) {
     generatedCardIds.push(synthesizedForeignerId);
   }
@@ -580,7 +587,7 @@ function convertAuthoringServant(
           attributes: ['special'],
           printedValue: 0,
           printedCost: 1,
-          printedText: '此牌不计入【基础攻击】限制。被动/行动阶段：获得1点魔力。',
+          printedText: '【真名解放】\n你和该从者各获得+6合计威力（若你是该从者，该效果不会令你+12合计威力）。\n战斗阶段结束后，将此牌加入该从者的弃牌堆。',
           timing: ['action'],
           capability: {
             status: 'HOST_ADJUDICATED',

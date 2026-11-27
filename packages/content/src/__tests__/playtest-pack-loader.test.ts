@@ -743,7 +743,9 @@ describe('playtest pack loader', () => {
         cardId: 'servant.test-synth-foreigner.deck.x-foreigner',
         copies: 2,
       });
-      expect(loaded.cards.some((c) => c.id === 'servant.test-synth-foreigner.deck.x-foreigner')).toBe(true);
+      const synthCard = loaded.cards.find((c) => c.id === 'servant.test-synth-foreigner.deck.x-foreigner');
+      expect(synthCard).toBeDefined();
+      expect(synthCard?.printedText).toContain('你和该从者各获得+6合计威力');
 
       // Negative: card.carda6 and card.cardq6 remain rejected
       const sBadA6 = makeServant('servant.test-bad-a6', [], [
@@ -754,6 +756,32 @@ describe('playtest pack loader', () => {
       manifest.authoringServantFiles = ['data/authoring/servants/servant.test-bad-a6.json'];
       writeJson(workspace.packPath, manifest);
       expect(() => loadPlaytestContentPack(workspace.packPath, { workspaceRoot: workspace.root })).toThrow(/Unknown deck entry: card\.carda6/);
+
+      const sBadQ6 = makeServant('servant.test-bad-q6', [], [
+        { cardId: 'card.cardq6', count: 1 },
+        { cardId: 'card.carda1', count: 11 },
+      ]);
+      writeJson(join(workspace.root, 'data/authoring/servants/servant.test-bad-q6.json'), sBadQ6);
+      manifest.authoringServantFiles = ['data/authoring/servants/servant.test-bad-q6.json'];
+      writeJson(workspace.packPath, manifest);
+      expect(() => loadPlaytestContentPack(workspace.packPath, { workspaceRoot: workspace.root })).toThrow(/Unknown deck entry: card\.cardq6/);
+
+      // Negative: colliding non-outer_god_life card with synthesized id rejected
+      const sCollide = makeServant('servant.test-collide', [
+        {
+          id: 'servant.test-collide.deck.x-foreigner', name: 'Colliding', cardType: 'servant_deck_card', printedText: 'Not outer god life',
+          cardFace: { typeLabel: '特殊', attributes: ['特殊'], cost: 1, basePower: 0 },
+          playTiming: { phase: 'action' }, abilities: [],
+          evidence: [{ type: 'original_card_image', path: 'D:/fd/chm-extract/图包/declared.png', imageIndex: 0, htmPath: 'D:/fd/chm-extract/Test Master.htm' }],
+        },
+      ], [
+        { cardId: 'card.x-foreigner', count: 2 },
+        { cardId: 'card.carda1', count: 10 },
+      ]);
+      writeJson(join(workspace.root, 'data/authoring/servants/servant.test-collide.json'), sCollide);
+      manifest.authoringServantFiles = ['data/authoring/servants/servant.test-collide.json'];
+      writeJson(workspace.packPath, manifest);
+      expect(() => loadPlaytestContentPack(workspace.packPath, { workspaceRoot: workspace.root })).toThrow(/Duplicate generated card definition: servant\.test-collide\.deck\.x-foreigner/);
 
       // Negative: ambiguous outer_god_life cards rejected
       const sAmbig = makeServant('servant.test-ambig', [
