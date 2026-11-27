@@ -343,13 +343,33 @@ export interface PendingVolunteerMana {
   totalCost: number; maxHelperManaPerPlayer: number; helperRewardVp: number;
   queue: PlayerId[]; pledgedHelpers: PlayerId[];
 }
+export interface ShopDeckState {
+  deck: string[];
+  discard: string[];
+}
+export interface ShopAuctionChoiceInteractionMetadata {
+  kind: 'shop_auction_pick_v1' | 'shop_auction_instant_win_v1' | 'shop_auction_bid_v1';
+  template: 'target'; visibility: 'owner_only'; cancelPolicy: 'forbidden';
+  sourceCardInstanceId: string; abilityId: string; createdRevision: number; continuationRef: string;
+  controllerId: PlayerId; decisionPlayerId: PlayerId;
+  constraints: { kind: 'target'; targetKind: 'choice'; min: 1; max: 1; distinct: true };
+}
+export interface PendingShopAuction {
+  sourceCardId: string; abilityId: string; controllerId: PlayerId;
+  offeredCardIds: string[]; selectedCardId?: string;
+  buyoutVpCost: number; awardZone: 'skill' | 'hand';
+  instantWinCardId?: string;
+  stage: 'controller_pick' | 'instant_win' | 'bidder_turn';
+  queue: PlayerId[];
+}
 export type PendingInteractionMetadata =
   AutomaticRecycleKeepInteractionMetadata | CounterSpendChoiceInteractionMetadata | DiscardBasicReplayChoiceInteractionMetadata |
   PrivateOptionalHandPlayInteractionMetadata | AlterEgoAttributeChoiceInteractionMetadata | SameBattlefieldPrivateHandReturnInteractionMetadata |
   RulerSealMoveInteractionMetadata | RulerSealFreePlayInteractionMetadata | CombatOpponentPowerVpRewardInteractionMetadata |
   OpponentCloseToOneInteractionMetadata | BattlefieldAttackOfferChoiceInteractionMetadata |
   BattleLuckDiscardInteractionMetadata | BattleOpponentCloseRewardInteractionMetadata | BattleDrawnCardOptionalPlayInteractionMetadata |
-  CloseOrPayChoiceInteractionMetadata | ColorTokenChoiceInteractionMetadata | VolunteerManaChoiceInteractionMetadata;
+  CloseOrPayChoiceInteractionMetadata | ColorTokenChoiceInteractionMetadata | VolunteerManaChoiceInteractionMetadata |
+  ShopAuctionChoiceInteractionMetadata;
 export interface PendingDecision {
   id: string; controllerId: PlayerId; target: RuleNode; candidates: string[];
   min: number; max: number; context: EffectContext; remainingEffects: RuleNode[];
@@ -524,6 +544,9 @@ export interface AbilityRuntime {
   pendingColorTokenAssignments?: PendingColorTokenAssignments;
   /** AST-S3-01: queued volunteer mana pledges for closing a same-location skill. */
   pendingVolunteerMana?: PendingVolunteerMana;
+  /** DAV-S2-SHOP: per-controller independent shop decks and active shop auction state. */
+  shopDecks?: Record<PlayerId, ShopDeckState>;
+  pendingShopAuction?: PendingShopAuction;
   /** Source-bound state for the exact Soul Drag -> Return Silence transform family. */
   transformedReturnSilenceSourceCardIds?: string[];
   /** FB2-27 identity-free Ruler issuer -> bound-player relationship state. */

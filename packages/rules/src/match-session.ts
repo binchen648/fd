@@ -697,6 +697,11 @@ function isRestorePendingInteraction(value: unknown): boolean {
         value.maxHelperManaPerPlayer === 1 &&
         isRestoreSafeInteger(value.helperRewardVp, 0) &&
         isRestoreInteractionConstraints(value.constraints, ['choice']);
+    case 'shop_auction_pick_v1':
+    case 'shop_auction_instant_win_v1':
+    case 'shop_auction_bid_v1':
+      return typeof value.controllerId === 'string' && typeof value.decisionPlayerId === 'string' &&
+        isRestoreInteractionConstraints(value.constraints, ['choice']);
     case 'combat_opponent_power_vp_reward_v1':
       return typeof value.triggerEventId === 'string' && typeof value.battlePhaseResolutionId === 'string' && typeof value.battleId === 'string' &&
         typeof value.resultId === 'string' && typeof value.battlefieldId === 'string' && isRestoreStringArray(value.participantIds) &&
@@ -1387,6 +1392,32 @@ function isRestoreGameState(value: unknown, packKind: MatchSessionRestorePackKin
         !isRestoreSafeInteger(pendingVolunteerMana.helperRewardVp, 0) ||
         !isRestoreStringArray(pendingVolunteerMana.queue) || !pendingVolunteerMana.queue.every(id => playerIds.has(id)) ||
         !isRestoreStringArray(pendingVolunteerMana.pledgedHelpers) || !pendingVolunteerMana.pledgedHelpers.every(id => playerIds.has(id))) {
+      return false;
+    }
+  }
+  const shopDecks = cardRuntime.shopDecks;
+  if (shopDecks !== undefined) {
+    if (!isRestoreRecord(shopDecks)) return false;
+    for (const [ownerId, deckState] of Object.entries(shopDecks)) {
+      if (!playerIds.has(ownerId) || !isRestoreRecord(deckState) ||
+          !isRestoreStringArray(deckState.deck) || !isRestoreStringArray(deckState.discard)) {
+        return false;
+      }
+    }
+  }
+  const pendingShopAuction = cardRuntime.pendingShopAuction;
+  if (pendingShopAuction !== undefined) {
+    if (!isRestoreRecord(pendingShopAuction) ||
+        typeof pendingShopAuction.sourceCardId !== 'string' || !instanceIds.has(pendingShopAuction.sourceCardId) ||
+        typeof pendingShopAuction.abilityId !== 'string' ||
+        typeof pendingShopAuction.controllerId !== 'string' || !playerIds.has(pendingShopAuction.controllerId) ||
+        !isRestoreStringArray(pendingShopAuction.offeredCardIds) ||
+        (pendingShopAuction.selectedCardId !== undefined && typeof pendingShopAuction.selectedCardId !== 'string') ||
+        !isRestoreSafeInteger(pendingShopAuction.buyoutVpCost, 1) ||
+        (pendingShopAuction.awardZone !== 'skill' && pendingShopAuction.awardZone !== 'hand') ||
+        (pendingShopAuction.instantWinCardId !== undefined && typeof pendingShopAuction.instantWinCardId !== 'string') ||
+        !['controller_pick', 'instant_win', 'bidder_turn'].includes(String(pendingShopAuction.stage)) ||
+        !isRestoreStringArray(pendingShopAuction.queue) || !pendingShopAuction.queue.every(id => playerIds.has(id))) {
       return false;
     }
   }

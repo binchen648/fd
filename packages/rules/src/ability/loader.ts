@@ -472,6 +472,8 @@ const supportedTypes = new Set([
   // FACEDOWN-ACTIVATE: Leonidas S3, Kotarou S2/S3, Hijikata S2/S3 primitives
   'activate_facedown_attack_in_combat', 'settle_facedown_stratagems',
   'remove_source_and_replace_hand_with_cards', 'controller_has_two_distinct_attribute_basic_attacks',
+  // DAV-S2-SHOP: Da Vinci S2 independent shop deck & turn-order VP buyout auction
+  'start_shop_auction',
 ]);
 const formulaOps = new Set(['const', 'var', 'add', 'multiply', 'min', 'ceil', 'floor', 'divide', 'count_cards', 'gt', 'lte']);
 /** FD-CANONICAL-EFFECT-IR: every rule modifier must name a rule that has a real reader. */
@@ -525,7 +527,7 @@ const triggers = new Set(['after_player_spends_mana', 'after_controller_mana_ove
   // 部署到任意地点（含非战场，如魔术工房）
   'after_player_deployed_to_location',
 ]);
-const mechanicKeys = new Set(['skillPlayGain', 'commandSealUseGain', 'moveToControllerBattlefieldGain', 'moveAwardOncePerPlayerPerRound', 'rounding', 'direction', 'manaCost', 'minimumMovementDistance', 'multiplier','manaCost', 'basePowerMultiplier', 'removeAfter', 'minimumSpent', 'rewardMana', 'powerBonus', 'closeAfterBattle', 'powerPerMana', 'mandatory', 'sameBattlefield', 'attributesFromBinding', 'roundOffset', 'after', 'drawCards', 'extraNormalPlays', 'costMultiplier', 'fixedManaCost', 'actionAbilityUses', 'stealVpAmount', 'type', 'id', 'printedClause', 'scope', 'subject', 'owner', 'player', 'target', 'amount', 'count',
+const mechanicKeys = new Set(['skillPlayGain', 'commandSealUseGain', 'moveToControllerBattlefieldGain', 'moveAwardOncePerPlayerPerRound', 'rounding', 'direction', 'manaCost', 'minimumMovementDistance', 'multiplier','manaCost', 'basePowerMultiplier', 'removeAfter', 'minimumSpent', 'rewardMana', 'powerBonus', 'closeAfterBattle', 'powerPerMana', 'mandatory', 'sameBattlefield', 'attributesFromBinding', 'roundOffset', 'after', 'drawCards', 'extraNormalPlays', 'costMultiplier', 'fixedManaCost', 'actionAbilityUses', 'stealVpAmount', 'shopDeckCardIds', 'drawCount', 'buyoutVpCost', 'instantWinCardId', 'awardZone', 'type', 'id', 'printedClause', 'scope', 'subject', 'owner', 'player', 'target', 'amount', 'count',
   'lossAmount', 'winnerRewardAmount',
   'resultZone', 'visibility', 'to', 'from', 'optional', 'excluding', 'branches', 'if', 'then', 'else', 'cardId', 'zone',
   'var', 'op', 'args', 'left', 'right', 'formula', 'formulaRef', 'printedExpression', 'constraints', 'value', 'min', 'max',
@@ -879,6 +881,17 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
         !str(n.cardId) || !Number.isSafeInteger(n.count) || Number(n.count) < 1
       )) {
         issue(path, 'remove_source_and_replace_hand_with_cards requires non-empty cardId and positive integer count', abilityId);
+      }
+      if (n.type === 'start_shop_auction') {
+        const idsOk = Array.isArray(n.shopDeckCardIds) && n.shopDeckCardIds.length > 0 &&
+          n.shopDeckCardIds.every(x => typeof x === 'string' && x.length > 0);
+        const drawOk = n.drawCount === undefined || (Number.isSafeInteger(n.drawCount) && Number(n.drawCount) >= 1);
+        const costOk = n.buyoutVpCost === undefined || (Number.isSafeInteger(n.buyoutVpCost) && Number(n.buyoutVpCost) >= 1);
+        const iwOk = n.instantWinCardId === undefined || (typeof n.instantWinCardId === 'string' && n.instantWinCardId.length > 0);
+        const zoneOk = n.awardZone === undefined || n.awardZone === 'skill' || n.awardZone === 'hand';
+        if (!idsOk || !drawOk || !costOk || !iwOk || !zoneOk) {
+          issue(path, 'start_shop_auction requires non-empty shopDeckCardIds, positive drawCount/buyoutVpCost, valid instantWinCardId and awardZone', abilityId);
+        }
       }
       if (n.type && !supportedTypes.has(str(n.type))) issue(`${path}.type`, `Unmapped type: ${str(n.type)}`, abilityId);
       if (n.op && !formulaOps.has(str(n.op))) issue(`${path}.op`, `Unmapped formula: ${str(n.op)}`, abilityId);

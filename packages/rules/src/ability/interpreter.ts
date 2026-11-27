@@ -4307,6 +4307,7 @@ export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode
       delete r.pendingCloseOrPayChoices;
       delete r.pendingColorTokenAssignments;
       delete r.pendingVolunteerMana;
+      delete r.pendingShopAuction;
       const curRound = s.round.roundNumber;
       const roundEventPrefixes = [
         `battle:${curRound}:`,
@@ -4469,6 +4470,43 @@ export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode
         sourceCardId: ctx.sourceCardId,
         abilityId: ctx.abilityId,
       });
+      break;
+    }
+    case 'start_shop_auction': {
+      const deckCardIds = Array.isArray(effect.shopDeckCardIds) ? effect.shopDeckCardIds.map(String) : [];
+      if (!deckCardIds.length) reject('invalid_definition', 'start_shop_auction requires non-empty shopDeckCardIds');
+      for (const defId of deckCardIds) {
+        if (!r.pack.cards[defId]) reject('invalid_definition', `Unknown shop card definition: ${defId}`);
+      }
+      const drawCount = effect.drawCount === undefined ? 3 : Math.max(1, Number(effect.drawCount));
+      const buyoutVpCost = effect.buyoutVpCost === undefined ? 2 : Math.max(1, Number(effect.buyoutVpCost));
+      const awardZone = effect.awardZone === 'hand' ? 'hand' : 'skill';
+      const instantWinCardId = typeof effect.instantWinCardId === 'string' && effect.instantWinCardId.length > 0
+        ? effect.instantWinCardId
+        : undefined;
+      const shopDecks = (r.shopDecks ??= Object.create(null));
+      if (!shopDecks[p.id]) {
+        shopDecks[p.id] = { deck: [...deckCardIds], discard: [] };
+      }
+      const shopDeck = shopDecks[p.id]!;
+      if (shopDeck.deck.length < drawCount && shopDeck.discard.length > 0) {
+        shopDeck.deck.push(...shopDeck.discard);
+        shopDeck.discard = [];
+      }
+      const drawn = shopDeck.deck.splice(0, Math.min(drawCount, shopDeck.deck.length));
+      if (drawn.length === 0) break;
+      r.pendingShopAuction = {
+        sourceCardId: ctx.sourceCardId,
+        abilityId: ctx.abilityId,
+        controllerId: p.id,
+        offeredCardIds: drawn,
+        buyoutVpCost,
+        awardZone,
+        ...(instantWinCardId ? { instantWinCardId } : {}),
+        stage: 'controller_pick',
+        queue: [p.id],
+      };
+      stageNextShopAuctionStep(s, ctx);
       break;
     }
     case ENCOUNTER_DISCARD_POWER_EFFECT: {
@@ -7629,6 +7667,154 @@ function stageNextVolunteerManaChoice(s: GameState, ctx: EffectContext): void {
   delete r.pendingVolunteerMana;
 }
 
+function activeSeatOrderFrom(s: GameState, startSeat: number, excludePlayerId?: string): string[] {
+  const activePlayers = s.players
+    .filter(pl => pl.status === 'active' && pl.id !== excludePlayerId)
+    .sort((a, b) => a.seat - b.seat);
+  const head = activePlayers.filter(pl => pl.seat >= startSeat);
+  const tail = activePlayers.filter(pl => pl.seat < startSeat);
+  return [...head, ...tail].map(pl => pl.id);
+}
+
+function awardShopAuctionItem(s: GameState, winnerId: string): void {
+  const r = runtime(s);
+  const tx = r.pendingShopAuction;
+  if (!tx || !tx.selectedCardId) return;
+  const defId = tx.selectedCardId;
+  if (!r.pack.cards[defId]) reject('invalid_definition', `Unknown shop card definition: ${defId}`);
+  const id = nextId(s, 'shop');
+  s.cards.push({
+    instanceId: id,
+    definitionId: defId,
+    ownerPlayerId: winnerId,
+    controllerPlayerId: winnerId,
+    zone: tx.awardZone,
+    visibility: tx.awardZone === 'skill' ? { scope: 'public' } : { scope: 'owner_only', ownerPlayerId: winnerId },
+    generatedBy: tx.sourceCardId,
+  });
+  r.cardState[id] = { active: false, faceDown: false, playedRound: 0 };
+  delete r.pendingShopAuction;
+  if (tx.awardZone === 'skill') emitSkillZoneEntry(s, id);
+  r.events.push({
+    type: 'shop_auction_resolved',
+    playerId: winnerId,
+    sourceCardId: tx.sourceCardId,
+    abilityId: tx.abilityId,
+    cardInstanceId: id,
+  });
+}
+
+function stageNextShopAuctionStep(s: GameState, ctx: EffectContext): void {
+  const r = runtime(s);
+  const tx = r.pendingShopAuction;
+  if (!tx) return;
+  if (tx.stage === 'controller_pick') {
+    const id = nextId(s, 'shop-pick');
+    r.pendingDecision = {
+      id,
+      controllerId: tx.controllerId,
+      target: { id: 'shop_auction_pick', type: 'choice', count: { min: 1, max: 1 }, options: tx.offeredCardIds.map(opt => ({ id: opt })) },
+      candidates: [...tx.offeredCardIds],
+      min: 1,
+      max: 1,
+      context: structuredClone(ctx),
+      remainingEffects: [],
+      interaction: {
+        kind: 'shop_auction_pick_v1',
+        template: 'target',
+        visibility: 'owner_only',
+        cancelPolicy: 'forbidden',
+        sourceCardInstanceId: tx.sourceCardId,
+        abilityId: tx.abilityId,
+        createdRevision: r.revision + 1,
+        continuationRef: `${id}:continuation`,
+        controllerId: tx.controllerId,
+        decisionPlayerId: tx.controllerId,
+        constraints: { kind: 'target', targetKind: 'choice', min: 1, max: 1, distinct: true },
+      },
+    };
+    return;
+  }
+  if (tx.stage === 'instant_win') {
+    while (tx.queue.length > 0 && tx.instantWinCardId) {
+      const pid = tx.queue[0]!;
+      const holder = s.players.find(pl => pl.id === pid && pl.status === 'active');
+      const hasCard = !!holder && s.cards.some(c =>
+        c.ownerPlayerId === pid &&
+        c.definitionId === tx.instantWinCardId &&
+        ['skill', 'hand', 'attack_area'].includes(c.zone));
+      if (!hasCard) {
+        tx.queue.shift();
+        continue;
+      }
+      const id = nextId(s, 'shop-iw');
+      r.pendingDecision = {
+        id,
+        controllerId: pid,
+        target: { id: 'shop_auction_instant_win', type: 'choice', count: { min: 1, max: 1 }, options: [{ id: 'use_mona_lisa' }, { id: 'pass' }] },
+        candidates: ['use_mona_lisa', 'pass'],
+        min: 1,
+        max: 1,
+        context: structuredClone(ctx),
+        remainingEffects: [],
+        interaction: {
+          kind: 'shop_auction_instant_win_v1',
+          template: 'target',
+          visibility: 'owner_only',
+          cancelPolicy: 'forbidden',
+          sourceCardInstanceId: tx.sourceCardId,
+          abilityId: tx.abilityId,
+          createdRevision: r.revision + 1,
+          continuationRef: `${id}:continuation`,
+          controllerId: tx.controllerId,
+          decisionPlayerId: pid,
+          constraints: { kind: 'target', targetKind: 'choice', min: 1, max: 1, distinct: true },
+        },
+      };
+      return;
+    }
+    const ctrlSeat = player(s, tx.controllerId).seat;
+    tx.stage = 'bidder_turn';
+    tx.queue = activeSeatOrderFrom(s, ctrlSeat + 1, tx.controllerId);
+  }
+  if (tx.stage === 'bidder_turn') {
+    while (tx.queue.length > 0) {
+      const pid = tx.queue[0]!;
+      const bidder = s.players.find(pl => pl.id === pid && pl.status === 'active');
+      if (!bidder || bidder.vp < tx.buyoutVpCost) {
+        tx.queue.shift();
+        continue;
+      }
+      const id = nextId(s, 'shop-bid');
+      r.pendingDecision = {
+        id,
+        controllerId: pid,
+        target: { id: 'shop_auction_bid', type: 'choice', count: { min: 1, max: 1 }, options: [{ id: 'buy' }, { id: 'pass' }] },
+        candidates: ['buy', 'pass'],
+        min: 1,
+        max: 1,
+        context: structuredClone(ctx),
+        remainingEffects: [],
+        interaction: {
+          kind: 'shop_auction_bid_v1',
+          template: 'target',
+          visibility: 'owner_only',
+          cancelPolicy: 'forbidden',
+          sourceCardInstanceId: tx.sourceCardId,
+          abilityId: tx.abilityId,
+          createdRevision: r.revision + 1,
+          continuationRef: `${id}:continuation`,
+          controllerId: tx.controllerId,
+          decisionPlayerId: pid,
+          constraints: { kind: 'target', targetKind: 'choice', min: 1, max: 1, distinct: true },
+        },
+      };
+      return;
+    }
+    awardShopAuctionItem(s, tx.controllerId);
+  }
+}
+
 function resolveDrawTargetPlayerIds(s: GameState, ctx: EffectContext, a: AuthoringAbility, effect: RuleNode, ref: string): string[] {
   if (Object.prototype.hasOwnProperty.call(ctx.selections, ref)) {
     return referencedPlayerIds(s, ctx, effect);
@@ -8696,6 +8882,7 @@ export function advanceAbilityPhase(s: GameState, next: PhaseName, round = s.rou
     delete runtime(copy).pendingCloseOrPayChoices;
     delete runtime(copy).pendingColorTokenAssignments;
     delete runtime(copy).pendingVolunteerMana;
+    delete runtime(copy).pendingShopAuction;
     for (const cs of Object.values(runtime(copy).cardState)) {
       if (cs.attributeOverrideExpiresAtRound !== undefined && cs.attributeOverrideExpiresAtRound < round) {
         delete cs.attributeOverrides;
@@ -9449,6 +9636,80 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
             reject('invalid_target', 'Unsupported volunteer-mana option');
           }
           stageNextVolunteerManaChoice(s, d.context);
+          break;
+        }
+        if (meta.kind === 'shop_auction_pick_v1' || meta.kind === 'shop_auction_instant_win_v1' || meta.kind === 'shop_auction_bid_v1') {
+          const tx = r.pendingShopAuction;
+          if (!tx || playerId !== meta.decisionPlayerId || d.controllerId !== meta.decisionPlayerId ||
+              meta.createdRevision !== r.revision || meta.continuationRef !== `${d.id}:continuation` ||
+              !Array.isArray(selected) || selected.length !== 1 || !d.candidates.includes(selected[0]!)) {
+            reject('resolution_failed', 'Corrupt or stale shop-auction interaction state');
+          }
+          const choice = selected[0]!;
+          delete r.pendingDecision;
+          if (meta.kind === 'shop_auction_pick_v1') {
+            if (tx.stage !== 'controller_pick' || !tx.offeredCardIds.includes(choice)) {
+              reject('invalid_target', 'Invalid shop item selection');
+            }
+            tx.selectedCardId = choice;
+            const shopDeck = r.shopDecks?.[tx.controllerId];
+            if (shopDeck) {
+              for (const other of tx.offeredCardIds) {
+                if (other !== choice) shopDeck.discard.push(other);
+              }
+            }
+            r.events.push({
+              type: 'shop_auction_item_selected',
+              playerId: tx.controllerId,
+              sourceCardId: tx.sourceCardId,
+              abilityId: tx.abilityId,
+              details: { selectedCardId: choice },
+            });
+            if (tx.instantWinCardId) {
+              tx.stage = 'instant_win';
+              tx.queue = activeSeatOrderFrom(s, s.round.prioritySeat);
+            } else {
+              tx.stage = 'bidder_turn';
+              tx.queue = activeSeatOrderFrom(s, player(s, tx.controllerId).seat + 1, tx.controllerId);
+            }
+            stageNextShopAuctionStep(s, d.context);
+          } else if (meta.kind === 'shop_auction_instant_win_v1') {
+            if (tx.stage !== 'instant_win' || tx.queue[0] !== meta.decisionPlayerId) {
+              reject('resolution_failed', 'Out-of-order instant-win shop auction submission');
+            }
+            tx.queue.shift();
+            if (choice === 'use_mona_lisa') {
+              const mona = s.cards.find(c =>
+                c.ownerPlayerId === meta.decisionPlayerId &&
+                c.definitionId === tx.instantWinCardId &&
+                ['skill', 'hand', 'attack_area'].includes(c.zone));
+              if (!mona) reject('invalid_target', 'Instant-win card is no longer available');
+              moveCard(s, mona.instanceId, 'removed_from_game');
+              awardShopAuctionItem(s, meta.decisionPlayerId);
+            } else if (choice === 'pass') {
+              stageNextShopAuctionStep(s, d.context);
+            } else {
+              reject('invalid_target', 'Unsupported instant-win option');
+            }
+          } else {
+            if (tx.stage !== 'bidder_turn' || tx.queue[0] !== meta.decisionPlayerId) {
+              reject('resolution_failed', 'Out-of-order bidder shop auction submission');
+            }
+            tx.queue.shift();
+            if (choice === 'buy') {
+              const bidder = player(s, meta.decisionPlayerId);
+              if (bidder.vp < tx.buyoutVpCost) reject('insufficient_vp', 'Bidder has insufficient VP');
+              bidder.vp -= tx.buyoutVpCost;
+              if (!isLocationResourceGainForbidden(s, tx.controllerId, 'vp')) {
+                player(s, tx.controllerId).vp += tx.buyoutVpCost;
+              }
+              awardShopAuctionItem(s, meta.decisionPlayerId);
+            } else if (choice === 'pass') {
+              stageNextShopAuctionStep(s, d.context);
+            } else {
+              reject('invalid_target', 'Unsupported bidder option');
+            }
+          }
           break;
         }
         if (meta.kind === 'ruler_seal_free_play_v1') {
