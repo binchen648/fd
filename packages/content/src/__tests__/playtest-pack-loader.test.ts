@@ -654,4 +654,131 @@ describe('playtest pack loader', () => {
       }),
     );
   });
+
+  it('aligns mapDeckCard with executable-card-pack for card.cardb6 and card.x-foreigner (explicit & synthesized)', () => {
+    const workspace = createMinimalWorkspace(true);
+    try {
+      const makeServant = (id: string, extraCards: unknown[], deck: Array<{ cardId: string; count: number }>) => ({
+        schemaVersion: 'fd-card-authoring-v1',
+        id,
+        name: id,
+        class: 'Foreigner',
+        sources: [
+          { type: 'chm_html', path: 'D:/fd/chm-extract/Test Master.htm' },
+          { type: 'original_card_image', path: 'D:/fd/chm-extract/图包/declared.png' },
+        ],
+        publicInformation: { sourceImage: 'D:/fd/chm-extract/图包/declared.png' },
+        cards: [
+          ...[1, 2, 3].map((n) => ({
+            id: `${id}.skill.s${n}`,
+            name: `S${n}`,
+            cardType: 'servant_skill',
+            printedText: `Skill ${n}`,
+            cardFace: { typeLabel: '力量', attributes: ['力量'], cost: 1, basePower: 2 },
+            playTiming: { phase: 'action' },
+            abilities: [],
+            evidence: [{ type: 'original_card_image', path: 'D:/fd/chm-extract/图包/declared.png', imageIndex: 0, htmPath: 'D:/fd/chm-extract/Test Master.htm' }],
+          })),
+          ...extraCards,
+        ],
+        deck,
+      });
+
+      // 1) card.cardb6 (Ibaraki) + explicit outer_god_life card (Hokusai) + synthesized x-foreigner
+      const sIbaraki = makeServant('servant.test-ibaraki', [], [
+        { cardId: 'card.cardb6', count: 2 },
+        { cardId: 'card.cardb1', count: 10 },
+      ]);
+      const sHokusai = makeServant('servant.test-hokusai', [
+        {
+          id: 'servant.test-hokusai.skill.sc-hokusai-4',
+          name: '领域外生命',
+          cardType: 'servant_deck_card',
+          printedText: '领域外生命',
+          cardFace: { typeLabel: '特殊', attributes: ['特殊'], cost: 1, basePower: 0, semanticCategory: 'outer_god_life' },
+          playTiming: { phase: 'action' },
+          abilities: [],
+          evidence: [{ type: 'original_card_image', path: 'D:/fd/chm-extract/图包/declared.png', imageIndex: 0, htmPath: 'D:/fd/chm-extract/Test Master.htm' }],
+        },
+      ], [
+        { cardId: 'card.x-foreigner', count: 2 },
+        { cardId: 'card.carda1', count: 10 },
+      ]);
+      const sSynthForeigner = makeServant('servant.test-synth-foreigner', [], [
+        { cardId: 'card.x-foreigner', count: 2 },
+        { cardId: 'card.cardq1', count: 10 },
+      ]);
+
+      writeJson(join(workspace.root, 'data/authoring/servants/servant.test-ibaraki.json'), sIbaraki);
+      writeJson(join(workspace.root, 'data/authoring/servants/servant.test-hokusai.json'), sHokusai);
+      writeJson(join(workspace.root, 'data/authoring/servants/servant.test-synth-foreigner.json'), sSynthForeigner);
+
+      const manifest = JSON.parse(readFileSync(workspace.packPath, 'utf8')) as Record<string, unknown>;
+      manifest.authoringServantFiles = [
+        'data/authoring/servants/servant.test-ibaraki.json',
+        'data/authoring/servants/servant.test-hokusai.json',
+        'data/authoring/servants/servant.test-synth-foreigner.json',
+      ];
+      writeJson(workspace.packPath, manifest);
+
+      const loaded = loadPlaytestContentPack(workspace.packPath, { workspaceRoot: workspace.root });
+      const blocking = validateLoadedPlaytestPack(loaded, { workspaceRoot: workspace.root }).filter((i) => i.blocking);
+      expect(blocking).toEqual([]);
+
+      const iba = loaded.servants.find((s) => s.id === 'servant.test-ibaraki')!;
+      expect(iba.startingDeck.entries).toContainEqual({ entryType: 'basic', attribute: 'strength', printedValue: 6, copies: 2 });
+
+      const hok = loaded.servants.find((s) => s.id === 'servant.test-hokusai')!;
+      expect(hok.startingDeck.entries).toContainEqual({
+        entryType: 'named',
+        attribute: 'special',
+        cardId: 'servant.test-hokusai.skill.sc-hokusai-4',
+        copies: 2,
+      });
+
+      const synth = loaded.servants.find((s) => s.id === 'servant.test-synth-foreigner')!;
+      expect(synth.startingDeck.entries).toContainEqual({
+        entryType: 'named',
+        attribute: 'special',
+        cardId: 'servant.test-synth-foreigner.deck.x-foreigner',
+        copies: 2,
+      });
+      expect(loaded.cards.some((c) => c.id === 'servant.test-synth-foreigner.deck.x-foreigner')).toBe(true);
+
+      // Negative: card.carda6 and card.cardq6 remain rejected
+      const sBadA6 = makeServant('servant.test-bad-a6', [], [
+        { cardId: 'card.carda6', count: 1 },
+        { cardId: 'card.carda1', count: 11 },
+      ]);
+      writeJson(join(workspace.root, 'data/authoring/servants/servant.test-bad-a6.json'), sBadA6);
+      manifest.authoringServantFiles = ['data/authoring/servants/servant.test-bad-a6.json'];
+      writeJson(workspace.packPath, manifest);
+      expect(() => loadPlaytestContentPack(workspace.packPath, { workspaceRoot: workspace.root })).toThrow(/Unknown deck entry: card\.carda6/);
+
+      // Negative: ambiguous outer_god_life cards rejected
+      const sAmbig = makeServant('servant.test-ambig', [
+        {
+          id: 'servant.test-ambig.deck.og1', name: 'OG1', cardType: 'servant_deck_card', printedText: 'OG1',
+          cardFace: { typeLabel: '特殊', attributes: ['特殊'], cost: 1, basePower: 0, semanticCategory: 'outer_god_life' },
+          playTiming: { phase: 'action' }, abilities: [],
+          evidence: [{ type: 'original_card_image', path: 'D:/fd/chm-extract/图包/declared.png', imageIndex: 0, htmPath: 'D:/fd/chm-extract/Test Master.htm' }],
+        },
+        {
+          id: 'servant.test-ambig.deck.og2', name: 'OG2', cardType: 'servant_deck_card', printedText: 'OG2',
+          cardFace: { typeLabel: '特殊', attributes: ['特殊'], cost: 1, basePower: 0, semanticCategory: 'outer_god_life' },
+          playTiming: { phase: 'action' }, abilities: [],
+          evidence: [{ type: 'original_card_image', path: 'D:/fd/chm-extract/图包/declared.png', imageIndex: 0, htmPath: 'D:/fd/chm-extract/Test Master.htm' }],
+        },
+      ], [
+        { cardId: 'card.x-foreigner', count: 2 },
+        { cardId: 'card.carda1', count: 10 },
+      ]);
+      writeJson(join(workspace.root, 'data/authoring/servants/servant.test-ambig.json'), sAmbig);
+      manifest.authoringServantFiles = ['data/authoring/servants/servant.test-ambig.json'];
+      writeJson(workspace.packPath, manifest);
+      expect(() => loadPlaytestContentPack(workspace.packPath, { workspaceRoot: workspace.root })).toThrow(/Ambiguous outer_god_life deck card/);
+    } finally {
+      rmSync(workspace.root, { recursive: true, force: true });
+    }
+  });
 });
