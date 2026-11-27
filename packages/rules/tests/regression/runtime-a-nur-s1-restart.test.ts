@@ -133,8 +133,12 @@ function setup(p1Loses = true) {
 }
 
 describe('A-NUR-S1-RESTART: Nursery Rhyme S1 restart round from preparation before losing battle', () => {
-  it('intercepts defeat before scoring, closes source and all non-residual attacks, keeps other residual cards, removes all players from board, restarts round 1 at preparation, and survives restore', () => {
+  it('intercepts defeat before scoring, closes source and all non-residual attacks, keeps other residual cards, removes all players from board, restarts round 1 at preparation, resets per_round usage while preserving per_game limit, allows re-running battle in restarted round 1, and survives restore', () => {
     const { session, state } = setup(true);
+    // Seed a per_round usage key (B2) and an unrelated per_game key to verify restart resets only per_round
+    state.abilityRuntime!.abilityUsage['c-p2-atk:some-ability:round:1'] = 1;
+    state.abilityRuntime!.abilityUsage['c-p2-atk:some-per-game-ability'] = 1;
+    state.abilityRuntime!.movementDistanceThisRound.p1 = 2;
 
     // Run real MatchSession battle resolution
     (session as unknown as { resolveBattlePhase(): void }).resolveBattlePhase();
@@ -144,6 +148,12 @@ describe('A-NUR-S1-RESTART: Nursery Rhyme S1 restart round from preparation befo
     expect(state.round.activePhase).toBe('preparation');
     expect(state.players[1]!.vp).toBe(0);
     expect(state.battleResults).toEqual([]);
+
+    // B2 & F1: per_round key cleared, per_game keys preserved, movementDistance reset
+    expect(state.abilityRuntime!.abilityUsage['c-p2-atk:some-ability:round:1']).toBeUndefined();
+    expect(state.abilityRuntime!.abilityUsage['c-p2-atk:some-per-game-ability']).toBe(1);
+    expect(state.abilityRuntime!.abilityUsage[`c-nur-s1:${nurRestartAbilityId}`]).toBe(1);
+    expect(state.abilityRuntime!.movementDistanceThisRound).toEqual({});
 
     // All players removed from board
     expect(state.players.every(p => p.locationId === undefined)).toBe(true);
@@ -163,6 +173,13 @@ describe('A-NUR-S1-RESTART: Nursery Rhyme S1 restart round from preparation befo
     });
     expect(restored.state.round.roundNumber).toBe(1);
     expect(restored.state.round.activePhase).toBe('preparation');
+
+    // B1: Re-entering and resolving battle at miyama_town in the restarted round 1 actually resolves & awards VP!
+    restored.state.players[0]!.locationId = 'miyama_town';
+    restored.state.players[1]!.locationId = 'miyama_town';
+    restored.state.round = { roundNumber: 1, activePhase: 'battle', prioritySeat: 1 };
+    (restored as unknown as { resolveBattlePhase(): void }).resolveBattlePhase();
+    expect(restored.state.players[1]!.vp).toBeGreaterThan(0);
   });
 
   it('does not restart when controller wins the battle', () => {
@@ -174,9 +191,13 @@ describe('A-NUR-S1-RESTART: Nursery Rhyme S1 restart round from preparation befo
     expect(state.players[0]!.vp).toBeGreaterThan(0);
   });
 
-  it('rejects restart_round_from_preparation when paired with unsupported trigger in loader', () => {
-    const bad = makeNurseryArchive();
-    bad.cards[0]!.abilities[0]!.activation = { trigger: 'on_card_played', requiresSourceState: 'active' };
-    expect(rules.loadAuthoringJson(bad).report.length).toBeGreaterThan(0);
+  it('rejects restart_round_from_preparation when paired with unsupported trigger or extra unknown field in loader', () => {
+    const badTrigger = makeNurseryArchive();
+    badTrigger.cards[0]!.abilities[0]!.activation = { trigger: 'on_card_played', requiresSourceState: 'active' };
+    expect(rules.loadAuthoringJson(badTrigger).report.length).toBeGreaterThan(0);
+
+    const badField = makeNurseryArchive();
+    (badField.cards[0]!.abilities[0]!.effects[0] as Record<string, unknown>).amount = 1;
+    expect(rules.loadAuthoringJson(badField).report.length).toBeGreaterThan(0);
   });
 });

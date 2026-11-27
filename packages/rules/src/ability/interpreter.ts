@@ -4247,7 +4247,7 @@ export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode
       for (const c of s.cards) {
         if (c.zone !== 'attack_area') continue;
         const cDef = definition(s, c.instanceId);
-        const isResidual = (cDef?.abilities ?? []).some(ab => ab.kind === 'residual') ||
+        const isResidual = residualAttackInstance(s, c.instanceId) ||
           r.cardState[c.instanceId]?.temporaryAttack?.residual === true;
         if (isResidual) continue;
         if (r.cardState[c.instanceId]?.temporaryAttack) {
@@ -4271,12 +4271,37 @@ export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode
       delete r.pendingColorTokenAssignments;
       delete r.pendingVolunteerMana;
       const curRound = s.round.roundNumber;
+      const roundEventPrefixes = [
+        `battle:${curRound}:`,
+        `battle-power:${curRound}:`,
+        `battle-result:${curRound}:`,
+        `before-lose:${curRound}:`,
+        `battle-phase:${curRound}`,
+        `battle-terminal:${curRound}`,
+      ];
+      r.processedEvents = r.processedEvents.filter(id => !roundEventPrefixes.some(prefix => id.startsWith(prefix)));
       for (const [k, roundVal] of Object.entries(r.usedAbilities)) {
         if (roundVal === curRound) delete r.usedAbilities[k];
       }
       for (const k of Object.keys(r.abilityUsage)) {
-        if (k.startsWith(`phase_action:${curRound}:`) || k.includes(`:round:${curRound}:`)) delete r.abilityUsage[k];
+        if (k.startsWith(`phase_action:${curRound}:`) || k.endsWith(`:round:${curRound}`) || k.includes(`:round:${curRound}:`)) {
+          delete r.abilityUsage[k];
+        }
       }
+      delete r.battlefieldEncountersThisRound;
+      r.movementDistanceThisRound = {};
+      r.battlefieldsPassedOrStayedThisRound = {};
+      r.playersMovedThisRound = [];
+      r.roundTotalPowerAdjustments = { round: curRound, byPlayer: {} };
+      r.pendingPreBattleDefeats = [];
+      r.attackPlayFacts = [];
+      delete r.manaSpentThisRound;
+      delete r.restrictedActionTurnPlayByPlayer;
+      delete r.battleTerminalRefundEventId;
+      delete r.effectDefeatImmunityRoundByPlayer;
+      delete r.effectDefeats;
+      r.manaGainedThisRound = { round: curRound, byPlayer: {} };
+      r.playCounters = { round: curRound, cardsPlayedByPlayer: {}, faceUpCardsPlayedByPlayer: {}, attacksDeclaredByPlayer: {} };
       const ms = modeState(s);
       delete ms.actionTurns;
       ms.terrainAssignments = {};
