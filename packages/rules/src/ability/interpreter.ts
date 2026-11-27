@@ -2298,10 +2298,7 @@ function canActivateWithAvailableValues(s: GameState, sourceId: string, a: Autho
     const extraCost = Number(eff.extraUseManaCost ?? 0);
     const usedCount = runtime(s).abilityUsage[`phase_action:${s.round.roundNumber}:${sourceId}:${a.id}`] ?? 0;
     if (usedCount >= 1 && extraCost > 0 && player(s, activationContext.controllerId).mana < extraCost) return false;
-    const eligible = candidates(s, activationContext, targetT).filter(id => {
-      const d = definition(s, id);
-      return d?.cardType === 'basic_attack' && Array.isArray(d.cardFace.attributes) && d.cardFace.attributes.includes(attr);
-    });
+    const eligible = candidates(s, activationContext, targetT).filter(id => matchesResidualAttributeBasic(s, id, attr));
     if (eligible.length === 0) return false;
   }
   for (const eff of a.effects.filter(e => e.type === 'close_same_location_skill_with_volunteer_mana')) {
@@ -4828,7 +4825,7 @@ export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode
       const targetCard = card(s, targetId);
       const targetDef = definition(s, targetId);
       if (targetCard.controllerPlayerId !== p.id || !['hand', 'deck'].includes(targetCard.zone) ||
-          targetDef?.cardType !== 'basic_attack' || !Array.isArray(targetDef.cardFace.attributes) || !targetDef.cardFace.attributes.includes(attr)) {
+          !matchesResidualAttributeBasic(s, targetId, attr)) {
         reject('invalid_target', 'Target must be a controller basic_attack with matching attribute in hand or deck');
       }
       const extraCost = Number(effect.extraUseManaCost ?? 0);
@@ -5176,10 +5173,7 @@ function findPendingTargetRestoreSpec(
       if (targetRef && !Object.prototype.hasOwnProperty.call(ctx.selections, targetRef)) {
         const target = a.targets.find(t => t.id === targetRef);
         if (target) {
-          const choices = candidates(s, ctx, target).filter(id => {
-            const d = definition(s, id);
-            return d?.cardType === 'basic_attack' && Array.isArray(d.cardFace.attributes) && d.cardFace.attributes.includes(attr);
-          });
+          const choices = candidates(s, ctx, target).filter(id => matchesResidualAttributeBasic(s, id, attr));
           if (choices.length < 1) reject('no_legal_target', 'No matching basic attack in hand or deck');
           return { target, candidates: choices, min: 1, max: 1, remainingEffects: effects };
         }
@@ -5999,7 +5993,7 @@ function qualifyingOpponentCloseToOneCardIds(s: GameState, decisionPlayerId: str
   return s.cards.filter((candidate) => {
     if (candidate.controllerPlayerId !== decisionPlayerId || candidate.zone !== 'attack_area') return false;
     const cardDefinition = r.pack.cards[candidate.definitionId];
-    if (!cardDefinition || isResidualAttackCardDefinition(cardDefinition)) return false;
+    if (!cardDefinition || residualAttackInstance(s, candidate.instanceId)) return false;
     const state: unknown = r.cardState[candidate.instanceId];
     if (!isValidOpponentCloseToOneSourceCardState(state)) {
       if (closeOne) return false;
@@ -6114,6 +6108,12 @@ function closeOwnAttack(s: GameState, controllerId:string, instanceId:string):vo
 }
 function isBattleCloseDrawPlayLuck(card: CardInstance): boolean {
   return ['basic.luck', 'card.luck', 'card.cardluck'].includes(card.definitionId);
+}
+function matchesResidualAttributeBasic(s: GameState, instanceId: string, attr: string): boolean {
+  const d = definition(s, instanceId);
+  if (d?.cardType !== 'basic_attack') return false;
+  if (Array.isArray(d.cardFace.attributes) && d.cardFace.attributes.includes(attr)) return true;
+  return attr === '幸运' && isBattleCloseDrawPlayLuck(card(s, instanceId));
 }
 function battleCloseDrawPlayLuckCardIds(s: GameState, controllerId: PlayerId): string[] {
   return s.cards.filter((candidate) => candidate.controllerPlayerId === controllerId && candidate.ownerPlayerId === controllerId && candidate.zone === 'hand' &&
@@ -6486,7 +6486,7 @@ function closeOpponentCardForCloseToOne(s: GameState, decisionPlayerId: string, 
   const state: unknown = r.cardState[instanceId];
   if (target.controllerPlayerId !== decisionPlayerId || target.zone !== 'attack_area' || !cardDefinition ||
       !isValidOpponentCloseToOneSourceCardState(state) || state.active !== true || state.faceDown !== false ||
-      isResidualAttackCardDefinition(cardDefinition) || isCardCloseForbidden(s, instanceId)) {
+      residualAttackInstance(s, instanceId) || isCardCloseForbidden(s, instanceId)) {
     reject('resolution_failed', 'Opponent close-to-one target can no longer be closed');
   }
   state.active = false;
@@ -9179,13 +9179,24 @@ function processEventWithinDispatch(s: GameState, event: AbilityEvent): void {
 
     // FB2-47: actual defeat is a distinct server fact and must settle before battle-loss triggers.
     // The trusted root event already excludes loss-effect-suppressed participants from loserIds.
-    for (const id of losers) {
+    const rawBr = event.battleResult as { participantIds?: string[]; participants?: Array<{ playerId: string }> };
+    const allParticipantIds = [
+      ...(Array.isArray(rawBr.participantIds) ? rawBr.participantIds : []),
+      ...(Array.isArray(rawBr.participants) ? rawBr.participants.map(entry => entry.playerId) : []),
+    ];
+    const battleNonWinners = new Set([
+      ...losers,
+      ...allParticipantIds.filter(id => !winners.includes(id)),
+    ]);
+    for (const id of battleNonWinners) {
       for (const c of s.cards) {
         if (c.controllerPlayerId === id && c.zone === 'attack_area' && active(s, c.instanceId) &&
             r.cardState[c.instanceId]?.residualUntilBattleLoss === true) {
           closeOwnAttack(s, id, c.instanceId);
         }
       }
+    }
+    for (const id of losers) {
       processEvent(s, { ...event, id: `${event.id}:defeat:${id}`, type: CONTROLLER_DEFEATED_TRIGGER, playerId: id });
       processEvent(s, { ...event, id: `${event.id}:any-defeat:${id}`, type: 'on_any_player_defeated_or_eliminated', playerId: id });
     }

@@ -171,12 +171,13 @@ describe('A-ORI-S1-S2: Orion S1 post-activation basic power & same-attribute bon
     expect(rules.liveOngoing(restored.state).filter(o => o.ruleModifiers.some(m => m.definition.rule === 'battle.totalPower' && m.definition.value === 3))).toHaveLength(1);
   });
 
-  it('S2 adds Luck basic from hand/deck as residual until battle loss, allows 2nd use for 4 mana, survives restore, and closes on battle loss', () => {
+  it('S2 adds real production basic.luck from hand/deck as residual until battle loss, survives round-end cleanup & restore, allows 2nd use for 4 mana, and closes on battle loss', () => {
     const { session, state } = setup();
+    expect(state.abilityRuntime!.pack.cards['basic.luck']).toBeDefined();
     state.cards = [
       { instanceId: 'c-ori-s2', definitionId: oriS2Id, ownerPlayerId: 'p1', controllerPlayerId: 'p1', zone: 'attack_area', visibility: { scope: 'public' } },
-      { instanceId: 'c-luck-hand', definitionId: 'fixture.basic.luck', ownerPlayerId: 'p1', controllerPlayerId: 'p1', zone: 'hand', visibility: { scope: 'owner_only', ownerPlayerId: 'p1' } },
-      { instanceId: 'c-luck-deck', definitionId: 'fixture.basic.luck', ownerPlayerId: 'p1', controllerPlayerId: 'p1', zone: 'deck', visibility: { scope: 'owner_only', ownerPlayerId: 'p1' } },
+      { instanceId: 'c-luck-hand', definitionId: 'basic.luck', ownerPlayerId: 'p1', controllerPlayerId: 'p1', zone: 'hand', visibility: { scope: 'owner_only', ownerPlayerId: 'p1' } },
+      { instanceId: 'c-luck-deck', definitionId: 'basic.luck', ownerPlayerId: 'p1', controllerPlayerId: 'p1', zone: 'deck', visibility: { scope: 'owner_only', ownerPlayerId: 'p1' } },
       { instanceId: 'c-str-hand', definitionId: 'fixture.basic.str.p4', ownerPlayerId: 'p1', controllerPlayerId: 'p1', zone: 'hand', visibility: { scope: 'owner_only', ownerPlayerId: 'p1' } },
     ];
     state.abilityRuntime!.cardState['c-ori-s2'] = { active: true, faceDown: false, playedRound: 1, revealedByFaceUpPlay: true };
@@ -184,7 +185,7 @@ describe('A-ORI-S1-S2: Orion S1 post-activation basic power & same-attribute bon
     state.abilityRuntime!.cardState['c-luck-deck'] = { active: false, faceDown: false, playedRound: 0 };
     state.abilityRuntime!.cardState['c-str-hand'] = { active: false, faceDown: false, playedRound: 0 };
 
-    // 1st use (free): candidates are ONLY Luck basics (hand + deck), excluding str
+    // 1st use (free): candidates are ONLY real basic.luck cards (hand + deck), excluding str
     expect(session.dispatchPlayerAction('p1', { type: 'activate_ability', cardInstanceId: 'c-ori-s2', abilityId: `${oriS2Id}.unconditional-love` }).ok).toBe(true);
     const d1 = state.abilityRuntime!.pendingDecision!;
     expect(d1.candidates.sort()).toEqual(['c-luck-deck', 'c-luck-hand']);
@@ -206,7 +207,14 @@ describe('A-ORI-S1-S2: Orion S1 post-activation basic power & same-attribute bon
     const restored = rules.restoreMatchSession(JSON.parse(JSON.stringify(session.serializeSession())), { restorePackKind: 'trusted_authoring_fixture' });
     expect(restored.state.abilityRuntime!.cardState['c-luck-hand']!.residualUntilBattleLoss).toBe(true);
 
-    // Battle loss closes both residual Luck cards
+    // Round-end cleanup keeps both active residual basic.luck cards in attack_area while Orion has not lost
+    (restored as unknown as { discardRoundAttackAreaCards(): void }).discardRoundAttackAreaCards();
+    expect(restored.state.cards.find(c => c.instanceId === 'c-luck-hand')!.zone).toBe('attack_area');
+    expect(restored.state.abilityRuntime!.cardState['c-luck-hand']!.active).toBe(true);
+    expect(restored.state.cards.find(c => c.instanceId === 'c-luck-deck')!.zone).toBe('attack_area');
+    expect(restored.state.abilityRuntime!.cardState['c-luck-deck']!.active).toBe(true);
+
+    // Battle loss (even if defeat effects suppressed so loserIds is empty) closes both residual Luck cards
     rules.processAbilityEvent(restored.state, {
       id: 'battle-loss:1:p1',
       type: 'after_battle_result_determined',
@@ -219,7 +227,7 @@ describe('A-ORI-S1-S2: Orion S1 post-activation basic power & same-attribute bon
           { playerId: 'p2', basePower: 8, environmentalPower: 0, totalPower: 8 },
         ],
         winners: ['p2'],
-        loserIds: ['p1'],
+        loserIds: [],
         victoryPointsAwarded: { p2: 2 },
       },
     });

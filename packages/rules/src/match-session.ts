@@ -3158,6 +3158,7 @@ export class MatchSession {
       card.visibility = visibleScope('skill', card.ownerPlayerId);
       if (this.state.abilityRuntime?.cardState[card.instanceId]) {
         this.state.abilityRuntime.cardState[card.instanceId]!.active = false;
+        delete this.state.abilityRuntime.cardState[card.instanceId]!.residualUntilBattleLoss;
       }
       clearTransientCardTransformState(this.state, card.instanceId);
       this.record('attached_card_returned', `${card.instanceId}:skill`, { attachment });
@@ -3171,7 +3172,8 @@ export class MatchSession {
       const definition = this.state.abilityRuntime?.pack.cards[card.definitionId] ?? this.rawCards.get(card.definitionId);
       const abilities = (Array.isArray(definition?.abilities) ? definition.abilities : []) as Array<{ kind?: string; lifecycle?: { duration?: string; rounds?: number; cleanup?: string } }>;
       const playedRound = this.state.abilityRuntime?.cardState[card.instanceId]?.playedRound;
-      const shouldRemainActive = abilities.some((ability) => {
+      const cardState = this.state.abilityRuntime?.cardState[card.instanceId];
+      const shouldRemainActive = (cardState?.active === true && cardState?.residualUntilBattleLoss === true) || abilities.some((ability) => {
         if (ability.kind !== 'residual') return false;
         const cleanup = String(ability.lifecycle?.cleanup ?? '');
         if (!['discard_at_round_end', 'close_at_round_end'].includes(cleanup)) return true;
@@ -3180,7 +3182,6 @@ export class MatchSession {
         }
         return false;
       });
-      const cardState = this.state.abilityRuntime?.cardState[card.instanceId];
       if (cardState?.attributeOverrideExpiresAtRound === this.state.round.roundNumber) {
         delete cardState.attributeOverrides;
         delete cardState.attributeOverrideExpiresAtRound;
@@ -3208,6 +3209,7 @@ export class MatchSession {
       card.visibility = closesToSkill ? { scope: 'public' } : visibleScope('discard', card.ownerPlayerId);
       if (this.state.abilityRuntime?.cardState[card.instanceId]) {
         this.state.abilityRuntime.cardState[card.instanceId]!.active = false;
+        delete this.state.abilityRuntime.cardState[card.instanceId]!.residualUntilBattleLoss;
       }
       clearTransientCardTransformState(this.state, card.instanceId);
       this.record(closesToSkill ? 'attack_area_skill_closed' : 'attack_area_card_discarded', `${card.instanceId}:${card.zone}`, {
