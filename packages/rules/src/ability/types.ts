@@ -451,6 +451,8 @@ export interface CardRuntimeState {
   returnToDeckAfterBattle?: { round: number; controllerId: PlayerId; sourceCardId: string; abilityId: string };
   roundPowerBonus?: { round: number; amount: number; sourceAbilityId: string };
   permanentPowerBonus?: number;
+  playedAtSequence?: number;
+  residualUntilBattleLoss?: true;
   jointPlayPower?: { round: number; controllerId: string; sources: string[] };
   active: boolean; faceDown: boolean; playedRound: number;
   values?: Record<string, number>;
@@ -555,6 +557,18 @@ export interface AbilityRuntime {
   /** DAV-S2-SHOP: per-controller independent shop decks and active shop auction state. */
   shopDecks?: Record<PlayerId, ShopDeckState>;
   pendingShopAuction?: PendingShopAuction;
+  /** ORI-S1: post-activation basic-attack power & regular same-attribute bonus buffs. */
+  postActivationBasicPowerBuffs?: Array<{
+    round: number;
+    controllerId: PlayerId;
+    sourceCardId: string;
+    abilityId: string;
+    activatedAtSequence: number;
+    basicPowerBonus: number;
+    sameAttributeTotalPowerBonus: number;
+    minSameAttributeAttacks: number;
+    sameAttributeTriggered?: boolean;
+  }>;
   /** Source-bound state for the exact Soul Drag -> Return Silence transform family. */
   transformedReturnSilenceSourceCardIds?: string[];
   /** FB2-27 identity-free Ruler issuer -> bound-player relationship state. */

@@ -483,6 +483,9 @@ const supportedTypes = new Set([
   'defeat_and_close_attribute_controllers_at_battlefield',
   // LEO-S2-S3: Leonidas S2 next-round total power from opponent attack
   'gain_next_round_total_power_from_selected_attack',
+  // ORI-S1-S2: Orion S1 post-activation basic power & same-attr bonus + S2 residual Luck until loss
+  'grant_post_activation_basic_power_and_same_attr_bonus',
+  'add_attribute_basic_from_hand_or_deck_as_residual_until_loss',
 ]);
 const formulaOps = new Set(['const', 'var', 'add', 'multiply', 'min', 'ceil', 'floor', 'divide', 'count_cards', 'gt', 'lte']);
 /** FD-CANONICAL-EFFECT-IR: every rule modifier must name a rule that has a real reader. */
@@ -539,7 +542,7 @@ const triggers = new Set(['after_player_spends_mana', 'after_controller_mana_ove
   // 任意玩家败北或淘汰
   'on_any_player_defeated_or_eliminated',
 ]);
-const mechanicKeys = new Set(['skillPlayGain', 'commandSealUseGain', 'moveToControllerBattlefieldGain', 'moveAwardOncePerPlayerPerRound', 'rounding', 'direction', 'manaCost', 'minimumMovementDistance', 'multiplier','manaCost', 'basePowerMultiplier', 'removeAfter', 'minimumSpent', 'rewardMana', 'powerBonus', 'closeAfterBattle', 'powerPerMana', 'mandatory', 'sameBattlefield', 'attributesFromBinding', 'roundOffset', 'after', 'drawCards', 'extraNormalPlays', 'costMultiplier', 'fixedManaCost', 'actionAbilityUses', 'stealVpAmount', 'shopDeckCardIds', 'drawCount', 'buyoutVpCost', 'instantWinCardId', 'awardZone', 'manaLossThreshold', 'vpLoss', 'maxBonus', 'type', 'id', 'printedClause', 'scope', 'subject', 'owner', 'player', 'target', 'amount', 'count',
+const mechanicKeys = new Set(['skillPlayGain', 'commandSealUseGain', 'moveToControllerBattlefieldGain', 'moveAwardOncePerPlayerPerRound', 'rounding', 'direction', 'manaCost', 'minimumMovementDistance', 'multiplier','manaCost', 'basePowerMultiplier', 'removeAfter', 'minimumSpent', 'rewardMana', 'powerBonus', 'closeAfterBattle', 'powerPerMana', 'mandatory', 'sameBattlefield', 'attributesFromBinding', 'roundOffset', 'after', 'drawCards', 'extraNormalPlays', 'costMultiplier', 'fixedManaCost', 'actionAbilityUses', 'stealVpAmount', 'shopDeckCardIds', 'drawCount', 'buyoutVpCost', 'instantWinCardId', 'awardZone', 'manaLossThreshold', 'vpLoss', 'maxBonus', 'basicPowerBonus', 'sameAttributeTotalPowerBonus', 'minSameAttributeAttacks', 'extraUseManaCost', 'type', 'id', 'printedClause', 'scope', 'subject', 'owner', 'player', 'target', 'amount', 'count',
   'lossAmount', 'winnerRewardAmount',
   'resultZone', 'visibility', 'to', 'from', 'optional', 'excluding', 'branches', 'if', 'then', 'else', 'cardId', 'zone',
   'var', 'op', 'args', 'left', 'right', 'formula', 'formulaRef', 'printedExpression', 'constraints', 'value', 'min', 'max',
@@ -932,6 +935,19 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
       }
       if (n.type === 'gain_next_round_total_power_from_selected_attack' && !str(n.target)) {
         issue(path, 'gain_next_round_total_power_from_selected_attack requires non-empty target', abilityId);
+      }
+      if (n.type === 'grant_post_activation_basic_power_and_same_attr_bonus' && (
+        (n.basicPowerBonus !== undefined && (!Number.isSafeInteger(n.basicPowerBonus) || Number(n.basicPowerBonus) < 1)) ||
+        (n.sameAttributeTotalPowerBonus !== undefined && (!Number.isSafeInteger(n.sameAttributeTotalPowerBonus) || Number(n.sameAttributeTotalPowerBonus) < 1)) ||
+        (n.minSameAttributeAttacks !== undefined && (!Number.isSafeInteger(n.minSameAttributeAttacks) || Number(n.minSameAttributeAttacks) < 2))
+      )) {
+        issue(path, 'grant_post_activation_basic_power_and_same_attr_bonus requires valid positive integer bonuses and minSameAttributeAttacks >= 2', abilityId);
+      }
+      if (n.type === 'add_attribute_basic_from_hand_or_deck_as_residual_until_loss' && (
+        !str(n.target) || !str(n.attribute) ||
+        (n.extraUseManaCost !== undefined && (!Number.isSafeInteger(n.extraUseManaCost) || Number(n.extraUseManaCost) < 0))
+      )) {
+        issue(path, 'add_attribute_basic_from_hand_or_deck_as_residual_until_loss requires non-empty target, attribute, and valid extraUseManaCost', abilityId);
       }
       if (n.type && !supportedTypes.has(str(n.type))) issue(`${path}.type`, `Unmapped type: ${str(n.type)}`, abilityId);
       if (n.op && !formulaOps.has(str(n.op))) issue(`${path}.op`, `Unmapped formula: ${str(n.op)}`, abilityId);
@@ -1519,7 +1535,8 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
       const approvedGroup = approvedAdvanceGroup(candidateAbility);
       if (candidateAbility.targets.some(target => Array.isArray(node(target.scope).zone) &&
           (!approvedGroup || target.id !== approvedGroup.target) &&
-          !hasTemporaryCopyTarget(candidateAbility, target.id))) {
+          !hasTemporaryCopyTarget(candidateAbility, target.id) &&
+          !candidateAbility.effects.some(e => e.type === 'add_attribute_basic_from_hand_or_deck_as_residual_until_loss' && str(e.target) === target.id))) {
         issue('targets.scope.zone', 'Union target zones are only supported by the exact approved advance-group contract', id);
       }
       if (isControllerSkillManaExceptionCandidate(candidateAbility) && !isAcceptedControllerSkillManaException(candidateAbility)) issue('ruleModifiers', 'Unsupported controller skill mana exception shape', id);

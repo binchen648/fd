@@ -761,6 +761,8 @@ function isRestoreCardRuntimeState(value: unknown): boolean {
       isRestoreSafeInteger(value.roundPowerBonus.round, 1) && isRestoreSafeInteger(value.roundPowerBonus.amount) &&
       typeof value.roundPowerBonus.sourceAbilityId === 'string') &&
     (value.permanentPowerBonus === undefined || isRestoreSafeInteger(value.permanentPowerBonus, 0)) &&
+    (value.playedAtSequence === undefined || isRestoreSafeInteger(value.playedAtSequence, 0)) &&
+    (value.residualUntilBattleLoss === undefined || value.residualUntilBattleLoss === true) &&
     (value.jointPlayPower === undefined || isRestoreRecord(value.jointPlayPower) &&
       isRestoreSafeInteger(value.jointPlayPower.round, 1) && typeof value.jointPlayPower.controllerId === 'string' &&
       isRestoreStringArray(value.jointPlayPower.sources) && value.jointPlayPower.sources.length > 0 &&
@@ -1422,6 +1424,22 @@ function isRestoreGameState(value: unknown, packKind: MatchSessionRestorePackKin
         (pendingShopAuction.instantWinCardId !== undefined && typeof pendingShopAuction.instantWinCardId !== 'string') ||
         !['controller_pick', 'instant_win', 'bidder_turn'].includes(String(pendingShopAuction.stage)) ||
         !isRestoreStringArray(pendingShopAuction.queue) || !pendingShopAuction.queue.every(id => playerIds.has(id))) {
+      return false;
+    }
+  }
+  const postActBuffs = cardRuntime.postActivationBasicPowerBuffs;
+  if (postActBuffs !== undefined) {
+    if (!Array.isArray(postActBuffs) || !postActBuffs.every(entry =>
+        isRestoreRecord(entry) &&
+        isRestoreSafeInteger(entry.round, 1) &&
+        typeof entry.controllerId === 'string' && playerIds.has(entry.controllerId) &&
+        typeof entry.sourceCardId === 'string' && instanceIds.has(entry.sourceCardId) &&
+        typeof entry.abilityId === 'string' &&
+        isRestoreSafeInteger(entry.activatedAtSequence, 0) &&
+        isRestoreSafeInteger(entry.basicPowerBonus, 1) &&
+        isRestoreSafeInteger(entry.sameAttributeTotalPowerBonus, 1) &&
+        isRestoreSafeInteger(entry.minSameAttributeAttacks, 2) &&
+        (entry.sameAttributeTriggered === undefined || typeof entry.sameAttributeTriggered === 'boolean'))) {
       return false;
     }
   }

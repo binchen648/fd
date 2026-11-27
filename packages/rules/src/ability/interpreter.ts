@@ -1162,6 +1162,17 @@ export function calculateCardPower(s: GameState, sourceId: string, environmental
     result.value += permBonus;
     result.lines.push({ label: 'permanent_power_bonus', value: result.value });
   }
+  const sourceCardState = runtime(s).cardState[sourceId];
+  if (definition(s, sourceId)?.cardType === 'basic_attack' && source.zone === 'attack_area' &&
+      active(s, sourceId) && !sourceCardState?.faceDown && sourceCardState?.playedRound === s.round.roundNumber) {
+    const seq = sourceCardState.playedAtSequence ?? 0;
+    for (const buff of runtime(s).postActivationBasicPowerBuffs ?? []) {
+      if (buff.round === s.round.roundNumber && buff.controllerId === source.controllerPlayerId && seq > buff.activatedAtSequence) {
+        result.value += buff.basicPowerBonus;
+        result.lines.push({ label: buff.abilityId, value: result.value });
+      }
+    }
+  }
   for (const modifier of modifiers) {
     const m = modifier.definition; const scope = node(m.scope);
     // Only card-scoped power rules feed per-card power; battle.totalPower is read by the resolver.
@@ -1831,6 +1842,9 @@ function effectivePerRoundAbilityUses(s: GameState, sourceId: string, a: Authori
       cs?.facedownActivatedInCombatRound === s.round.roundNumber && active(s, sourceId)) {
     limit = Math.max(limit, cs.facedownActionUsesInCombat ?? 1);
   }
+  if (a.effects.some(e => e.type === 'add_attribute_basic_from_hand_or_deck_as_residual_until_loss' && Number(e.extraUseManaCost ?? 0) > 0)) {
+    limit = Math.max(limit, 2);
+  }
   for (const mod of matchingActiveRuleModifiers(s, source.controllerPlayerId, 'card.ability_uses_per_round', 'set', { requireActivation: true })) {
     if (str(node(mod.scope).cardId) === source.definitionId && Number.isSafeInteger(mod.value) && Number(mod.value) >= 1) {
       limit = Math.max(limit, Number(mod.value));
@@ -2274,6 +2288,19 @@ function canActivateWithAvailableValues(s: GameState, sourceId: string, a: Autho
         c.controllerPlayerId !== ctrl.id &&
         sameBattlefield(s, ctrl.locationId, player(s, c.controllerPlayerId).locationId) &&
         !isProtectedFromOpponentEffects(s, c.controllerPlayerId, ctrl.id);
+    });
+    if (eligible.length === 0) return false;
+  }
+  for (const eff of a.effects.filter(e => e.type === 'add_attribute_basic_from_hand_or_deck_as_residual_until_loss')) {
+    const targetT = a.targets.find(t => t.id === str(eff.target));
+    const attr = str(eff.attribute);
+    if (!targetT || !attr) return false;
+    const extraCost = Number(eff.extraUseManaCost ?? 0);
+    const usedCount = runtime(s).abilityUsage[`phase_action:${s.round.roundNumber}:${sourceId}:${a.id}`] ?? 0;
+    if (usedCount >= 1 && extraCost > 0 && player(s, activationContext.controllerId).mana < extraCost) return false;
+    const eligible = candidates(s, activationContext, targetT).filter(id => {
+      const d = definition(s, id);
+      return d?.cardType === 'basic_attack' && Array.isArray(d.cardFace.attributes) && d.cardFace.attributes.includes(attr);
     });
     if (eligible.length === 0) return false;
   }
@@ -2852,6 +2879,7 @@ function moveCard(s: GameState, id: string, zone: string): number {
       delete runtime(s).cardState[id]!.actionAbilityAllowedInCombatRound;
       delete runtime(s).cardState[id]!.facedownActivatedInCombatRound;
       delete runtime(s).cardState[id]!.facedownActionUsesInCombat;
+      delete runtime(s).cardState[id]!.residualUntilBattleLoss;
     }
     clearReturnSilenceTransformForSource(s, id);
   }
@@ -4364,6 +4392,7 @@ export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode
       delete r.pendingColorTokenAssignments;
       delete r.pendingVolunteerMana;
       delete r.pendingShopAuction;
+      delete r.postActivationBasicPowerBuffs;
       const curRound = s.round.roundNumber;
       const roundEventPrefixes = [
         `battle:${curRound}:`,
@@ -4768,6 +4797,66 @@ export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode
       });
       break;
     }
+    case 'grant_post_activation_basic_power_and_same_attr_bonus': {
+      const basicPowerBonus = effect.basicPowerBonus === undefined ? 2 : Math.max(1, Number(effect.basicPowerBonus));
+      const sameAttributeTotalPowerBonus = effect.sameAttributeTotalPowerBonus === undefined ? 3 : Math.max(1, Number(effect.sameAttributeTotalPowerBonus));
+      const minSameAttributeAttacks = effect.minSameAttributeAttacks === undefined ? 2 : Math.max(2, Number(effect.minSameAttributeAttacks));
+      const seq = ++r.sequence;
+      (r.postActivationBasicPowerBuffs ??= []).push({
+        round: s.round.roundNumber,
+        controllerId: p.id,
+        sourceCardId: ctx.sourceCardId,
+        abilityId: ctx.abilityId,
+        activatedAtSequence: seq,
+        basicPowerBonus,
+        sameAttributeTotalPowerBonus,
+        minSameAttributeAttacks,
+      });
+      r.events.push({
+        type: 'post_activation_basic_power_buff_granted',
+        playerId: p.id,
+        sourceCardId: ctx.sourceCardId,
+        abilityId: ctx.abilityId,
+      });
+      break;
+    }
+    case 'add_attribute_basic_from_hand_or_deck_as_residual_until_loss': {
+      const targetRef = str(effect.target);
+      const attr = str(effect.attribute);
+      const targetId = ctx.selections[targetRef]?.[0];
+      if (!targetId) reject('invalid_target', 'add_attribute_basic_from_hand_or_deck_as_residual_until_loss requires target card');
+      const targetCard = card(s, targetId);
+      const targetDef = definition(s, targetId);
+      if (targetCard.controllerPlayerId !== p.id || !['hand', 'deck'].includes(targetCard.zone) ||
+          targetDef?.cardType !== 'basic_attack' || !Array.isArray(targetDef.cardFace.attributes) || !targetDef.cardFace.attributes.includes(attr)) {
+        reject('invalid_target', 'Target must be a controller basic_attack with matching attribute in hand or deck');
+      }
+      const extraCost = Number(effect.extraUseManaCost ?? 0);
+      const phaseActionKey = `phase_action:${s.round.roundNumber}:${ctx.sourceCardId}:${ctx.abilityId}`;
+      const usedCount = r.abilityUsage[phaseActionKey] ?? 0;
+      if (usedCount >= 2 && extraCost > 0) {
+        if (p.mana < extraCost) reject('insufficient_mana', 'Insufficient mana for extra use');
+        spendMana(s, p.id, extraCost);
+      }
+      moveCard(s, targetId, 'attack_area');
+      targetCard.visibility = { scope: 'public' };
+      r.cardState[targetId] = {
+        active: true,
+        faceDown: false,
+        playedRound: s.round.roundNumber,
+        playedAtSequence: ++r.sequence,
+        revealedByFaceUpPlay: true,
+        residualUntilBattleLoss: true,
+      };
+      r.events.push({
+        type: 'residual_attribute_basic_added_to_attack',
+        playerId: p.id,
+        sourceCardId: ctx.sourceCardId,
+        abilityId: ctx.abilityId,
+        cardInstanceId: targetId,
+      });
+      break;
+    }
     case ENCOUNTER_DISCARD_POWER_EFFECT: {
       const target = a.targets[0];
       const selected = referencedPlayerIds(s, ctx, effect);
@@ -5076,6 +5165,22 @@ function findPendingTargetRestoreSpec(
               !isProtectedFromOpponentEffects(s, c.controllerPlayerId, ctrl.id);
           });
           if (choices.length < 1) reject('no_legal_target', 'No eligible opponent attack at this battlefield');
+          return { target, candidates: choices, min: 1, max: 1, remainingEffects: effects };
+        }
+      }
+      continue;
+    }
+    if (effect.type === 'add_attribute_basic_from_hand_or_deck_as_residual_until_loss') {
+      const targetRef = str(effect.target);
+      const attr = str(effect.attribute);
+      if (targetRef && !Object.prototype.hasOwnProperty.call(ctx.selections, targetRef)) {
+        const target = a.targets.find(t => t.id === targetRef);
+        if (target) {
+          const choices = candidates(s, ctx, target).filter(id => {
+            const d = definition(s, id);
+            return d?.cardType === 'basic_attack' && Array.isArray(d.cardFace.attributes) && d.cardFace.attributes.includes(attr);
+          });
+          if (choices.length < 1) reject('no_legal_target', 'No matching basic attack in hand or deck');
           return { target, candidates: choices, min: 1, max: 1, remainingEffects: effects };
         }
       }
@@ -5985,8 +6090,8 @@ function sameBasePowerCloseTargets(s: GameState, ctx: EffectContext): string[] {
 }
 
 function residualAttackInstance(s: GameState, instanceId: string): boolean {
-  const cardState = runtime(s).cardState[instanceId] as { residual?: boolean } | undefined;
-  return cardState?.residual ?? isResidualAttackCardDefinition(definition(s, instanceId));
+  const cardState = runtime(s).cardState[instanceId] as { residual?: boolean; residualUntilBattleLoss?: true } | undefined;
+  return cardState?.residualUntilBattleLoss === true || (cardState?.residual ?? isResidualAttackCardDefinition(definition(s, instanceId)));
 }
 
 function emitSourceCardClosed(s: GameState, controllerId: string, instanceId: string): void {
@@ -5999,7 +6104,7 @@ function emitSourceCardClosed(s: GameState, controllerId: string, instanceId: st
 function closeOwnAttack(s: GameState, controllerId:string, instanceId:string):void {
  const target=card(s,instanceId),d=definition(s,instanceId),r=runtime(s),state=r.cardState[instanceId];
  if(target.controllerPlayerId!==controllerId||!['attack_area','field'].includes(target.zone)||!d||!state?.active||state.faceDown)reject('illegal_target','Required own attack is no longer active');
- state.active=false;clearTransientCardTransformState(s,instanceId);
+ state.active=false;delete state.residualUntilBattleLoss;clearTransientCardTransformState(s,instanceId);
  const limiter=perGamePlayLimit(d);
  if(residualAttackInstance(s,instanceId)&&limiter&&(r.abilityUsage[`play:${instanceId}:${limiter.key}`]??0)>=limiter.uses){target.zone='removed_from_game';target.visibility={scope:'public'};state.faceDown=false;}
  else if(['servant_skill','master_skill'].includes(d.cardType)){target.controllerPlayerId=target.ownerPlayerId;state.faceDown=false;moveCard(s,instanceId,'skill');}
@@ -9075,6 +9180,12 @@ function processEventWithinDispatch(s: GameState, event: AbilityEvent): void {
     // FB2-47: actual defeat is a distinct server fact and must settle before battle-loss triggers.
     // The trusted root event already excludes loss-effect-suppressed participants from loserIds.
     for (const id of losers) {
+      for (const c of s.cards) {
+        if (c.controllerPlayerId === id && c.zone === 'attack_area' && active(s, c.instanceId) &&
+            r.cardState[c.instanceId]?.residualUntilBattleLoss === true) {
+          closeOwnAttack(s, id, c.instanceId);
+        }
+      }
       processEvent(s, { ...event, id: `${event.id}:defeat:${id}`, type: CONTROLLER_DEFEATED_TRIGGER, playerId: id });
       processEvent(s, { ...event, id: `${event.id}:any-defeat:${id}`, type: 'on_any_player_defeated_or_eliminated', playerId: id });
     }
@@ -9184,6 +9295,7 @@ export function advanceAbilityPhase(s: GameState, next: PhaseName, round = s.rou
     delete runtime(copy).pendingColorTokenAssignments;
     delete runtime(copy).pendingVolunteerMana;
     delete runtime(copy).pendingShopAuction;
+    delete runtime(copy).postActivationBasicPowerBuffs;
     for (const cs of Object.values(runtime(copy).cardState)) {
       if (cs.attributeOverrideExpiresAtRound !== undefined && cs.attributeOverrideExpiresAtRound < round) {
         delete cs.attributeOverrides;
@@ -10287,7 +10399,7 @@ function playBatch(s: GameState, playerId: string, choices: PlayCardAction[], qu
     if (limit) runtime(s).abilityUsage[`play:${c.cardInstanceId}:${limit.key}`] = (runtime(s).abilityUsage[`play:${c.cardInstanceId}:${limit.key}`] ?? 0) + 1;
     if (cardPlayClassification(s, c.cardInstanceId).playKind === 'attack') (runtime(s).attackPlayFacts ??= []).push({ instanceId: c.cardInstanceId, definitionId: card(s, c.cardInstanceId).definitionId, playerId, round: s.round.roundNumber, faceDown: !!c.faceDown });
     recordConsecutivePlay(s, c.cardInstanceId, c.faceDown === true);
-    runtime(s).cardState[c.cardInstanceId] = { active: !c.faceDown, faceDown: !!c.faceDown, playedRound: s.round.roundNumber, paidManaOnPlay: paidManaByCard.get(c.cardInstanceId)!, ...(!c.faceDown || runtime(s).cardState[c.cardInstanceId]?.revealedByFaceUpPlay ? {revealedByFaceUpPlay: true as const} : {}), ...(runtime(s).cardState[c.cardInstanceId]?.removeAfterBattleRound === s.round.roundNumber ? {removeAfterBattleRound: s.round.roundNumber} : {}) };
+    runtime(s).cardState[c.cardInstanceId] = { active: !c.faceDown, faceDown: !!c.faceDown, playedRound: s.round.roundNumber, playedAtSequence: ++runtime(s).sequence, paidManaOnPlay: paidManaByCard.get(c.cardInstanceId)!, ...(!c.faceDown || runtime(s).cardState[c.cardInstanceId]?.revealedByFaceUpPlay ? {revealedByFaceUpPlay: true as const} : {}), ...(runtime(s).cardState[c.cardInstanceId]?.removeAfterBattleRound === s.round.roundNumber ? {removeAfterBattleRound: s.round.roundNumber} : {}) };
     const jointAdjustment = jointAdjustments.get(c.cardInstanceId);
     if (jointAdjustment) runtime(s).cardState[c.cardInstanceId]!.jointPlayPower = {
       round: s.round.roundNumber, controllerId: playerId, sources: jointAdjustment.sources,
@@ -10323,6 +10435,48 @@ function playBatch(s: GameState, playerId: string, choices: PlayCardAction[], qu
     counters.attacksDeclaredByPlayer = {};
   }
   counters.cardsPlayedByPlayer[playerId] = (counters.cardsPlayedByPlayer[playerId] ?? 0) + choices.length;
+  if (quota === 'regular') {
+    const faceUpAttacks = choices.filter(c => !c.faceDown && cardPlayClassification(s, c.cardInstanceId).playKind === 'attack');
+    if (faceUpAttacks.length >= 2) {
+      const attrCounts = new Map<string, number>();
+      for (const c of faceUpAttacks) {
+        for (const attr of new Set(getEffectiveCardAttributes(s, c.cardInstanceId))) {
+          attrCounts.set(attr, (attrCounts.get(attr) ?? 0) + 1);
+        }
+      }
+      const maxShared = Math.max(0, ...attrCounts.values());
+      for (const buff of runtime(s).postActivationBasicPowerBuffs ?? []) {
+        if (buff.round === s.round.roundNumber && buff.controllerId === playerId && !buff.sameAttributeTriggered &&
+            maxShared >= buff.minSameAttributeAttacks) {
+          buff.sameAttributeTriggered = true;
+          runtime(s).ongoingEffects.push({
+            id: nextId(s, 'same-attr-total-power'),
+            sourceCardId: buff.sourceCardId,
+            abilityId: buff.abilityId,
+            controllerId: playerId,
+            starts: 'immediate',
+            duration: 'this_round',
+            startRound: s.round.roundNumber,
+            expiresAtRound: s.round.roundNumber + 1,
+            cleanup: '',
+            sourceMustRemainActive: false,
+            ruleModifiers: [{
+              sourceCardId: buff.sourceCardId,
+              controllerId: playerId,
+              definition: {
+                id: 'battle_total_power',
+                operation: 'add',
+                rule: 'battle.totalPower',
+                scope: { subject: 'controller' },
+                value: buff.sameAttributeTotalPowerBonus,
+              },
+            }],
+            publicZones: [],
+          });
+        }
+      }
+    }
+  }
   counters.faceUpCardsPlayedByPlayer ??= {};
   counters.faceUpCardsPlayedByPlayer[playerId] = (counters.faceUpCardsPlayedByPlayer[playerId] ?? 0) + faceUpChoiceCount;
   if (quota === 'regular') {
