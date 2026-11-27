@@ -4509,6 +4509,43 @@ export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode
       stageNextShopAuctionStep(s, ctx);
       break;
     }
+    case 'drain_engaged_opponents_mana_or_defeat': {
+      const battlefieldId = p.locationId;
+      if (!battlefieldId || !isBattlefield(s, battlefieldId)) break;
+      const threshold = effect.manaLossThreshold === undefined ? 8 : Math.max(1, Number(effect.manaLossThreshold));
+      const opponents = s.players.filter(other =>
+        other.id !== p.id &&
+        other.status === 'active' &&
+        sameBattlefield(s, battlefieldId, other.locationId));
+      const defeatedIds: string[] = [];
+      for (const opp of opponents) {
+        if (isProtectedFromOpponentEffects(s, opp.id, p.id)) continue;
+        const before = Math.max(0, opp.mana);
+        opp.mana = 0;
+        const lost = before;
+        if (lost < threshold && !immuneToEffectDefeat(s, opp.id, battlefieldId)) {
+          defeatedIds.push(opp.id);
+        }
+      }
+      if (defeatedIds.length > 0) {
+        (r.effectDefeats ??= []).push({
+          round: s.round.roundNumber,
+          battlefieldId,
+          controllerId: p.id,
+          sourceCardId: ctx.sourceCardId,
+          sourceDefinitionId: card(s, ctx.sourceCardId).definitionId,
+          abilityId: ctx.abilityId,
+          targetPlayerIds: defeatedIds,
+        });
+      }
+      r.events.push({
+        type: 'engaged_opponents_mana_drained_or_defeated',
+        playerId: p.id,
+        sourceCardId: ctx.sourceCardId,
+        abilityId: ctx.abilityId,
+      });
+      break;
+    }
     case ENCOUNTER_DISCARD_POWER_EFFECT: {
       const target = a.targets[0];
       const selected = referencedPlayerIds(s, ctx, effect);

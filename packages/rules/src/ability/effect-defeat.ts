@@ -36,7 +36,9 @@ function containsDefeatEffect(input: unknown): boolean {
   if (Array.isArray(input)) return input.some(containsDefeatEffect);
   if (!input || typeof input !== 'object') return false;
   const record = input as Record<string, unknown>;
-  return record.type === 'apply_defeat_status' || Object.values(record).some(containsDefeatEffect);
+  return record.type === 'apply_defeat_status' ||
+    record.type === 'drain_engaged_opponents_mana_or_defeat' ||
+    Object.values(record).some(containsDefeatEffect);
 }
 
 export function validEffectDefeatState(state: GameState): boolean {
