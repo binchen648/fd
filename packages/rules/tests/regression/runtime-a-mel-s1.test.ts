@@ -99,7 +99,19 @@ function makeMelusineArchive() {
         cardFace: { typeLabel: '被动', attributes: ['特殊'], cost: 0, basePower: 0 },
         playTiming: { phase: 'action', window: 'controller_play_card_window' },
         playRequirements: [],
-        abilities: [],
+        abilities: [
+          {
+            ...common,
+            id: `${albS1Id}.on-enter-skill-zone`,
+            kind: 'forced_trigger',
+            printedClause: '进入技能区时获得1点魔力（F2 触发探针）。',
+            activation: { trigger: 'on_card_enters_skill_zone' },
+            conditions: [],
+            targets: [],
+            effects: [{ type: 'adjust_mana', player: 'controller', amount: 1 }],
+            ruleModifiers: [],
+          },
+        ],
       },
       {
         id: albS2Id,
@@ -324,10 +336,16 @@ describe('A-MEL-S1-01 Melusine S1 Horizon of Light -> Albion replacement', () =>
     expect(state2.abilityRuntime!.cardState['c-mel-s1']?.revealedByFaceUpPlay).toBe(true);
 
     // 2nd defeat while already revealed: replace Melusine with Albion & reveal true name
+    const manaBeforeReplace = state2.players[0]!.mana;
     triggerDefeatBattle(state2, 2);
 
     expect(state2.players[0]!.servantCardId).toBe('servant.albion');
     expect(state2.abilityRuntime!.revealedServants).toContain('p1');
+    // F2: newly provisioned Albion skill fires on_card_enters_skill_zone
+    expect(state2.players[0]!.mana).toBe(manaBeforeReplace + 1);
+    // F1: pre-replacement attack_area card stays intact mid-battle, tagged for round-end removal
+    expect(state2.cards.find(c => c.instanceId === 'c-p1-atk')!.zone).toBe('attack_area');
+    expect(state2.abilityRuntime!.cardState['c-p1-atk']?.removeAtRoundEnd).toBe(true);
 
     // Old Melusine skills removed
     expect(state2.cards.find(c => c.instanceId === 'c-mel-s1')!.zone).toBe('removed_from_game');
@@ -349,12 +367,19 @@ describe('A-MEL-S1-01 Melusine S1 Horizon of Light -> Albion replacement', () =>
     expect([...p1Hand, ...p1Deck].map(c => c.definitionId).sort()).toEqual([...albionDeckIds].sort());
     expect(state2.abilityRuntime!.events.some(e => e.type === 'servant_replaced' && e.playerId === 'p1' && e.movedCount === 3)).toBe(true);
 
-    // Restore roundtrip after 2nd defeat preserves Albion state
+    // Restore roundtrip after 2nd defeat preserves Albion state and F1 removeAtRoundEnd tag
     const restoredAfterSecond = rules.restoreMatchSession(JSON.parse(JSON.stringify(restoredAfterFirst.serializeSession())), {
       restorePackKind: 'trusted_authoring_fixture',
     });
     expect(restoredAfterSecond.state.players[0]!.servantCardId).toBe('servant.albion');
     expect(restoredAfterSecond.state.abilityRuntime!.revealedServants).toContain('p1');
+    expect(restoredAfterSecond.state.abilityRuntime!.cardState['c-p1-atk']?.removeAtRoundEnd).toBe(true);
+
+    // F1: round-end cleanup removes pre-replacement attack_area basic card instead of leaking it into Albion's discard
+    (restoredAfterSecond as unknown as { discardRoundAttackAreaCards(): void }).discardRoundAttackAreaCards();
+    expect(restoredAfterSecond.state.cards.find(c => c.instanceId === 'c-p1-atk')!.zone).toBe('removed_from_game');
+    expect(restoredAfterSecond.state.abilityRuntime!.cardState['c-p1-atk']?.removeAtRoundEnd).toBeUndefined();
+    expect(restoredAfterSecond.state.cards.filter(c => c.ownerPlayerId === 'p1' && c.zone === 'discard')).toEqual([]);
 
     // 3rd defeat does not re-trigger removed sc-melusine-1
     const replaceEventCountBefore = state2.abilityRuntime!.events.filter(e => e.type === 'servant_replaced').length;

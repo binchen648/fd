@@ -411,6 +411,7 @@ export interface CardRuntimeState {
   reactionMovementBasePowerDoubled?: true;
   sourceLocationBasicBasePowerMultiplier?: { controllerId: string; attribute: '力量' | '迅捷' | '魔术' | '特殊'; multiplier: 2; round: number };
   removeAfterBattleRound?: number;
+  removeAtRoundEnd?: true;
 }
 export interface RulerSealBinding {
   id: string; issuerPlayerId: PlayerId; boundPlayerId: PlayerId; sourceCardId: string; abilityId: string;

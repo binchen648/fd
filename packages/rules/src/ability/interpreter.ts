@@ -2648,6 +2648,7 @@ export function collectTriggeredAbilities(s: GameState, event: AbilityEvent): Tr
       if (event.type === 'after_player_deployed_to_battlefield' && isDeploymentResourceRewardCandidate(a) &&
         event.playerId !== c.controllerPlayerId) continue;
       if (event.type === 'on_source_card_closed' && event.sourceCardId !== c.instanceId) continue;
+      if (event.type === 'on_card_enters_skill_zone' && event.sourceCardId !== c.instanceId) continue;
       if (event.type === 'on_true_name_revealed' && (event.playerId !== c.controllerPlayerId || !['skill', 'attack_area'].includes(c.zone))) continue;
       if (event.type === 'on_controller_action_turn_start' && event.playerId !== c.controllerPlayerId) continue;
       if (event.type === 'on_engaged_opponent_eliminated') {
@@ -4018,6 +4019,7 @@ export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode
           generatedBy: ctx.sourceCardId,
         });
         r.cardState[instanceId] = { active: false, faceDown: false, playedRound: 0 };
+        emitSkillZoneEntry(s, instanceId);
       }
 
       const prevHandCount = s.cards.filter(c => c.ownerPlayerId === p.id && c.zone === 'hand').length;
@@ -4028,6 +4030,11 @@ export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode
           if (r.cardState[c.instanceId]) {
             r.cardState[c.instanceId] = { ...r.cardState[c.instanceId]!, active: false, faceDown: false };
           }
+        } else if (c.ownerPlayerId === p.id && c.zone === 'attack_area') {
+          r.cardState[c.instanceId] = {
+            ...(r.cardState[c.instanceId] ?? { active: false, faceDown: false, playedRound: s.round.roundNumber }),
+            removeAtRoundEnd: true,
+          };
         }
       }
       for (const deckDefId of deckCardIds) {

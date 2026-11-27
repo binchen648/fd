@@ -748,7 +748,8 @@ function isRestoreCardRuntimeState(value: unknown): boolean {
     (value.sourceLocationBasicBasePowerMultiplier === undefined || isRestoreSourceLocationPower(value.sourceLocationBasicBasePowerMultiplier)) &&
     (value.reactionMovementBasePowerDoubled === undefined || value.reactionMovementBasePowerDoubled === true) &&
     (value.revealedByFaceUpPlay === undefined || value.revealedByFaceUpPlay === true) &&
-    (value.removeAfterBattleRound === undefined || isRestoreSafeInteger(value.removeAfterBattleRound, 1));
+    (value.removeAfterBattleRound === undefined || isRestoreSafeInteger(value.removeAfterBattleRound, 1)) &&
+    (value.removeAtRoundEnd === undefined || value.removeAtRoundEnd === true);
 }
 
 function isRestoreAbilityDefinition(value: unknown): boolean {
@@ -3076,6 +3077,20 @@ export class MatchSession {
         return false;
       });
       if (shouldRemainActive) continue;
+      if (this.state.abilityRuntime?.cardState[card.instanceId]?.removeAtRoundEnd === true) {
+        card.zone = 'removed_from_game';
+        card.controllerPlayerId = card.ownerPlayerId;
+        card.visibility = { scope: 'public' };
+        this.state.abilityRuntime.cardState[card.instanceId]!.active = false;
+        delete this.state.abilityRuntime.cardState[card.instanceId]!.removeAtRoundEnd;
+        clearTransientCardTransformState(this.state, card.instanceId);
+        this.record('attack_area_card_removed', `${card.instanceId}:removed_from_game`, {
+          cardInstanceId: card.instanceId,
+          definitionId: card.definitionId,
+          ownerPlayerId: card.ownerPlayerId,
+        });
+        continue;
+      }
       const closesToSkill = definition?.cardType === 'servant_skill' || definition?.cardType === 'master_skill';
       const wasActive = this.state.abilityRuntime?.cardState[card.instanceId]?.active === true;
       const previousControllerId = card.controllerPlayerId;
