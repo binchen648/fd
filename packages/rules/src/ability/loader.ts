@@ -478,6 +478,9 @@ const supportedTypes = new Set([
   'drain_engaged_opponents_mana_or_defeat',
   // HSR-S2-01: HassanSer S2 Kiss of Death close same-battlefield basic card & both lose VP
   'close_same_battlefield_basic_and_both_lose_vp',
+  // NOB-S1-01: Nobunaga S1 voluntary upkeep, permanent power cap +7, defeat+close attribute controllers
+  'optional_pay_mana_or_close_source', 'increment_source_permanent_power',
+  'defeat_and_close_attribute_controllers_at_battlefield',
 ]);
 const formulaOps = new Set(['const', 'var', 'add', 'multiply', 'min', 'ceil', 'floor', 'divide', 'count_cards', 'gt', 'lte']);
 /** FD-CANONICAL-EFFECT-IR: every rule modifier must name a rule that has a real reader. */
@@ -530,8 +533,10 @@ const triggers = new Set(['after_player_spends_mana', 'after_controller_mana_ove
   'before_situation_or_event_resolves', 'when_movement_options_requested',
   // 部署到任意地点（含非战场，如魔术工房）
   'after_player_deployed_to_location',
+  // 任意玩家败北或淘汰
+  'on_any_player_defeated_or_eliminated',
 ]);
-const mechanicKeys = new Set(['skillPlayGain', 'commandSealUseGain', 'moveToControllerBattlefieldGain', 'moveAwardOncePerPlayerPerRound', 'rounding', 'direction', 'manaCost', 'minimumMovementDistance', 'multiplier','manaCost', 'basePowerMultiplier', 'removeAfter', 'minimumSpent', 'rewardMana', 'powerBonus', 'closeAfterBattle', 'powerPerMana', 'mandatory', 'sameBattlefield', 'attributesFromBinding', 'roundOffset', 'after', 'drawCards', 'extraNormalPlays', 'costMultiplier', 'fixedManaCost', 'actionAbilityUses', 'stealVpAmount', 'shopDeckCardIds', 'drawCount', 'buyoutVpCost', 'instantWinCardId', 'awardZone', 'manaLossThreshold', 'vpLoss', 'type', 'id', 'printedClause', 'scope', 'subject', 'owner', 'player', 'target', 'amount', 'count',
+const mechanicKeys = new Set(['skillPlayGain', 'commandSealUseGain', 'moveToControllerBattlefieldGain', 'moveAwardOncePerPlayerPerRound', 'rounding', 'direction', 'manaCost', 'minimumMovementDistance', 'multiplier','manaCost', 'basePowerMultiplier', 'removeAfter', 'minimumSpent', 'rewardMana', 'powerBonus', 'closeAfterBattle', 'powerPerMana', 'mandatory', 'sameBattlefield', 'attributesFromBinding', 'roundOffset', 'after', 'drawCards', 'extraNormalPlays', 'costMultiplier', 'fixedManaCost', 'actionAbilityUses', 'stealVpAmount', 'shopDeckCardIds', 'drawCount', 'buyoutVpCost', 'instantWinCardId', 'awardZone', 'manaLossThreshold', 'vpLoss', 'maxBonus', 'type', 'id', 'printedClause', 'scope', 'subject', 'owner', 'player', 'target', 'amount', 'count',
   'lossAmount', 'winnerRewardAmount',
   'resultZone', 'visibility', 'to', 'from', 'optional', 'excluding', 'branches', 'if', 'then', 'else', 'cardId', 'zone',
   'var', 'op', 'args', 'left', 'right', 'formula', 'formulaRef', 'printedExpression', 'constraints', 'value', 'min', 'max',
@@ -907,6 +912,20 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
         (n.vpLoss !== undefined && (!Number.isSafeInteger(n.vpLoss) || Number(n.vpLoss) < 1))
       )) {
         issue(path, 'close_same_battlefield_basic_and_both_lose_vp requires non-empty target and positive integer vpLoss', abilityId);
+      }
+      if (n.type === 'optional_pay_mana_or_close_source' && (
+        !Number.isSafeInteger(n.manaCost) || Number(n.manaCost) < 1
+      )) {
+        issue(path, 'optional_pay_mana_or_close_source requires positive integer manaCost', abilityId);
+      }
+      if (n.type === 'increment_source_permanent_power' && (
+        (n.amount !== undefined && (!Number.isSafeInteger(n.amount) || Number(n.amount) < 1)) ||
+        (n.maxBonus !== undefined && (!Number.isSafeInteger(n.maxBonus) || Number(n.maxBonus) < 1))
+      )) {
+        issue(path, 'increment_source_permanent_power requires positive integer amount and maxBonus', abilityId);
+      }
+      if (n.type === 'defeat_and_close_attribute_controllers_at_battlefield' && !str(n.attribute)) {
+        issue(path, 'defeat_and_close_attribute_controllers_at_battlefield requires non-empty attribute', abilityId);
       }
       if (n.type && !supportedTypes.has(str(n.type))) issue(`${path}.type`, `Unmapped type: ${str(n.type)}`, abilityId);
       if (n.op && !formulaOps.has(str(n.op))) issue(`${path}.op`, `Unmapped formula: ${str(n.op)}`, abilityId);

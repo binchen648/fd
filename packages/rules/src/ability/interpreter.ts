@@ -1157,6 +1157,11 @@ export function calculateCardPower(s: GameState, sourceId: string, environmental
     result.value += growth.amount;
     result.lines.push({ label: growth.sourceAbilityId, value: result.value });
   }
+  const permBonus = runtime(s).cardState[sourceId]?.permanentPowerBonus;
+  if (typeof permBonus === 'number' && permBonus > 0) {
+    result.value += permBonus;
+    result.lines.push({ label: 'permanent_power_bonus', value: result.value });
+  }
   for (const modifier of modifiers) {
     const m = modifier.definition; const scope = node(m.scope);
     // Only card-scoped power rules feed per-card power; battle.totalPower is read by the resolver.
@@ -4587,6 +4592,95 @@ export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode
         sourceCardId: ctx.sourceCardId,
         abilityId: ctx.abilityId,
         cardInstanceId: targetId,
+      });
+      break;
+    }
+    case 'optional_pay_mana_or_close_source': {
+      if (!active(s, ctx.sourceCardId)) break;
+      const manaCost = Math.max(1, Number(effect.manaCost));
+      if (p.mana < manaCost) {
+        closeOwnAttack(s, p.id, ctx.sourceCardId);
+        break;
+      }
+      const id = nextId(s, 'upkeep');
+      r.pendingDecision = {
+        id,
+        controllerId: p.id,
+        target: { id: 'upkeep_pay_or_close', type: 'choice', count: { min: 1, max: 1 }, options: [{ id: 'pay' }, { id: 'close' }] },
+        candidates: ['pay', 'close'],
+        min: 1,
+        max: 1,
+        context: structuredClone(ctx),
+        remainingEffects: [],
+        interaction: {
+          kind: 'upkeep_pay_or_close_v1',
+          template: 'target',
+          visibility: 'owner_only',
+          cancelPolicy: 'forbidden',
+          sourceCardInstanceId: ctx.sourceCardId,
+          abilityId: ctx.abilityId,
+          createdRevision: r.revision + 1,
+          continuationRef: `${id}:continuation`,
+          controllerId: p.id,
+          manaCost,
+          constraints: { kind: 'target', targetKind: 'choice', min: 1, max: 1, distinct: true },
+        },
+      };
+      break;
+    }
+    case 'increment_source_permanent_power': {
+      const amount = effect.amount === undefined ? 1 : Math.max(1, Number(effect.amount));
+      const maxBonus = effect.maxBonus === undefined ? 7 : Math.max(1, Number(effect.maxBonus));
+      const cs = r.cardState[ctx.sourceCardId] ?? (r.cardState[ctx.sourceCardId] = { active: false, faceDown: false, playedRound: 0 });
+      cs.permanentPowerBonus = Math.min(maxBonus, (cs.permanentPowerBonus ?? 0) + amount);
+      r.events.push({
+        type: 'source_permanent_power_incremented',
+        playerId: p.id,
+        sourceCardId: ctx.sourceCardId,
+        abilityId: ctx.abilityId,
+      });
+      break;
+    }
+    case 'defeat_and_close_attribute_controllers_at_battlefield': {
+      const battlefieldId = p.locationId;
+      if (!battlefieldId || !isBattlefield(s, battlefieldId)) break;
+      const attr = str(effect.attribute);
+      const defeatedIds: string[] = [];
+      for (const targetPlayer of s.players) {
+        if (targetPlayer.status !== 'active' || !sameBattlefield(s, battlefieldId, targetPlayer.locationId)) continue;
+        if (targetPlayer.id !== p.id && isProtectedFromOpponentEffects(s, targetPlayer.id, p.id)) continue;
+        const matchingCards = s.cards.filter(c =>
+          c.controllerPlayerId === targetPlayer.id &&
+          c.zone === 'attack_area' &&
+          active(s, c.instanceId) &&
+          !r.cardState[c.instanceId]?.faceDown &&
+          getEffectiveCardAttributes(s, c.instanceId).includes(attr));
+        if (matchingCards.length === 0) continue;
+        for (const mc of matchingCards) {
+          if (!isCardCloseForbidden(s, mc.instanceId)) {
+            closeOwnAttack(s, targetPlayer.id, mc.instanceId);
+          }
+        }
+        if (!immuneToEffectDefeat(s, targetPlayer.id, battlefieldId)) {
+          defeatedIds.push(targetPlayer.id);
+        }
+      }
+      if (defeatedIds.length > 0) {
+        (r.effectDefeats ??= []).push({
+          round: s.round.roundNumber,
+          battlefieldId,
+          controllerId: p.id,
+          sourceCardId: ctx.sourceCardId,
+          sourceDefinitionId: card(s, ctx.sourceCardId).definitionId,
+          abilityId: ctx.abilityId,
+          targetPlayerIds: defeatedIds,
+        });
+      }
+      r.events.push({
+        type: 'attribute_controllers_defeated_and_closed',
+        playerId: p.id,
+        sourceCardId: ctx.sourceCardId,
+        abilityId: ctx.abilityId,
       });
       break;
     }
@@ -9810,6 +9904,27 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
             } else {
               reject('invalid_target', 'Unsupported bidder option');
             }
+          }
+          break;
+        }
+        if (meta.kind === 'upkeep_pay_or_close_v1') {
+          if (playerId !== meta.controllerId || d.controllerId !== meta.controllerId ||
+              meta.createdRevision !== r.revision || meta.continuationRef !== `${d.id}:continuation` ||
+              !Array.isArray(selected) || selected.length !== 1 || !d.candidates.includes(selected[0]!)) {
+            reject('resolution_failed', 'Corrupt or stale upkeep choice interaction state');
+          }
+          const choice = selected[0]!;
+          delete r.pendingDecision;
+          if (choice === 'pay') {
+            const ctrl = player(s, meta.controllerId);
+            if (ctrl.mana < meta.manaCost) reject('insufficient_mana', 'Insufficient mana to pay upkeep');
+            spendMana(s, ctrl.id, meta.manaCost);
+          } else if (choice === 'close') {
+            if (active(s, meta.sourceCardInstanceId)) {
+              closeOwnAttack(s, meta.controllerId, meta.sourceCardInstanceId);
+            }
+          } else {
+            reject('invalid_target', 'Unsupported upkeep choice');
           }
           break;
         }

@@ -38,6 +38,7 @@ function containsDefeatEffect(input: unknown): boolean {
   const record = input as Record<string, unknown>;
   return record.type === 'apply_defeat_status' ||
     record.type === 'drain_engaged_opponents_mana_or_defeat' ||
+    record.type === 'defeat_and_close_attribute_controllers_at_battlefield' ||
     Object.values(record).some(containsDefeatEffect);
 }
 

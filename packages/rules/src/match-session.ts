@@ -702,6 +702,9 @@ function isRestorePendingInteraction(value: unknown): boolean {
     case 'shop_auction_bid_v1':
       return typeof value.controllerId === 'string' && typeof value.decisionPlayerId === 'string' &&
         isRestoreInteractionConstraints(value.constraints, ['choice']);
+    case 'upkeep_pay_or_close_v1':
+      return typeof value.controllerId === 'string' && isRestoreSafeInteger(value.manaCost, 1) &&
+        isRestoreInteractionConstraints(value.constraints, ['choice']);
     case 'combat_opponent_power_vp_reward_v1':
       return typeof value.triggerEventId === 'string' && typeof value.battlePhaseResolutionId === 'string' && typeof value.battleId === 'string' &&
         typeof value.resultId === 'string' && typeof value.battlefieldId === 'string' && isRestoreStringArray(value.participantIds) &&
@@ -757,6 +760,7 @@ function isRestoreCardRuntimeState(value: unknown): boolean {
     (value.roundPowerBonus === undefined || isRestoreRecord(value.roundPowerBonus) &&
       isRestoreSafeInteger(value.roundPowerBonus.round, 1) && isRestoreSafeInteger(value.roundPowerBonus.amount) &&
       typeof value.roundPowerBonus.sourceAbilityId === 'string') &&
+    (value.permanentPowerBonus === undefined || isRestoreSafeInteger(value.permanentPowerBonus, 0)) &&
     (value.jointPlayPower === undefined || isRestoreRecord(value.jointPlayPower) &&
       isRestoreSafeInteger(value.jointPlayPower.round, 1) && typeof value.jointPlayPower.controllerId === 'string' &&
       isRestoreStringArray(value.jointPlayPower.sources) && value.jointPlayPower.sources.length > 0 &&
@@ -3688,6 +3692,11 @@ export class MatchSession {
       processAbilityEvent(this.state, {
         id: `player-eliminated:${round}:${eliminatedId}`,
         type: 'on_engaged_opponent_eliminated',
+        playerId: eliminatedId,
+      });
+      processAbilityEvent(this.state, {
+        id: `any-player-eliminated:${round}:${eliminatedId}`,
+        type: 'on_any_player_defeated_or_eliminated',
         playerId: eliminatedId,
       });
     }

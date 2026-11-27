@@ -354,6 +354,13 @@ export interface ShopAuctionChoiceInteractionMetadata {
   controllerId: PlayerId; decisionPlayerId: PlayerId;
   constraints: { kind: 'target'; targetKind: 'choice'; min: 1; max: 1; distinct: true };
 }
+export interface UpkeepPayOrCloseInteractionMetadata {
+  kind: 'upkeep_pay_or_close_v1';
+  template: 'target'; visibility: 'owner_only'; cancelPolicy: 'forbidden';
+  sourceCardInstanceId: string; abilityId: string; createdRevision: number; continuationRef: string;
+  controllerId: PlayerId; manaCost: number;
+  constraints: { kind: 'target'; targetKind: 'choice'; min: 1; max: 1; distinct: true };
+}
 export interface PendingShopAuction {
   sourceCardId: string; abilityId: string; controllerId: PlayerId;
   offeredCardIds: string[]; selectedCardId?: string;
@@ -369,7 +376,7 @@ export type PendingInteractionMetadata =
   OpponentCloseToOneInteractionMetadata | BattlefieldAttackOfferChoiceInteractionMetadata |
   BattleLuckDiscardInteractionMetadata | BattleOpponentCloseRewardInteractionMetadata | BattleDrawnCardOptionalPlayInteractionMetadata |
   CloseOrPayChoiceInteractionMetadata | ColorTokenChoiceInteractionMetadata | VolunteerManaChoiceInteractionMetadata |
-  ShopAuctionChoiceInteractionMetadata;
+  ShopAuctionChoiceInteractionMetadata | UpkeepPayOrCloseInteractionMetadata;
 export interface PendingDecision {
   id: string; controllerId: PlayerId; target: RuleNode; candidates: string[];
   min: number; max: number; context: EffectContext; remainingEffects: RuleNode[];
@@ -443,6 +450,7 @@ export interface CardRuntimeState {
   manaOverflowCloseAfterBattle?: {round:number;sourceAbilityId:string};
   returnToDeckAfterBattle?: { round: number; controllerId: PlayerId; sourceCardId: string; abilityId: string };
   roundPowerBonus?: { round: number; amount: number; sourceAbilityId: string };
+  permanentPowerBonus?: number;
   jointPlayPower?: { round: number; controllerId: string; sources: string[] };
   active: boolean; faceDown: boolean; playedRound: number;
   values?: Record<string, number>;
