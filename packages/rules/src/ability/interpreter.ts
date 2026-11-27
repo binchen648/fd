@@ -2245,6 +2245,20 @@ function canActivateWithAvailableValues(s: GameState, sourceId: string, a: Autho
     });
     if (affordable.length === 0) return false;
   }
+  for (const eff of a.effects.filter(e => e.type === 'close_same_battlefield_basic_and_both_lose_vp')) {
+    const targetT = a.targets.find(t => t.id === str(eff.target));
+    const ctrl = player(s, activationContext.controllerId);
+    if (!targetT || !isBattlefield(s, ctrl.locationId)) return false;
+    const eligible = candidates(s, activationContext, targetT).filter(id => {
+      const c = card(s, id);
+      const d = definition(s, id);
+      return c.zone === 'attack_area' && active(s, id) && !runtime(s).cardState[id]?.faceDown &&
+        d?.cardType === 'basic_attack' && !isCardCloseForbidden(s, id) &&
+        sameBattlefield(s, ctrl.locationId, player(s, c.controllerPlayerId).locationId) &&
+        (c.controllerPlayerId === ctrl.id || !isProtectedFromOpponentEffects(s, c.controllerPlayerId, ctrl.id));
+    });
+    if (eligible.length === 0) return false;
+  }
   for (const eff of a.effects.filter(e => e.type === 'close_same_location_skill_with_volunteer_mana')) {
     const skillT = a.targets.find(t => t.id === str(eff.target));
     const maxHelper = eff.maxHelperManaPerPlayer === undefined ? 1 : Number(eff.maxHelperManaPerPlayer);
@@ -4546,6 +4560,36 @@ export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode
       });
       break;
     }
+    case 'close_same_battlefield_basic_and_both_lose_vp': {
+      const battlefieldId = p.locationId;
+      if (!battlefieldId || !isBattlefield(s, battlefieldId)) reject('invalid_state', 'Requires controller at a battlefield');
+      const targetRef = str(effect.target);
+      const targetId = ctx.selections[targetRef]?.[0];
+      if (!targetId) reject('invalid_target', 'close_same_battlefield_basic_and_both_lose_vp requires target card');
+      const targetCard = card(s, targetId);
+      const targetDef = definition(s, targetId);
+      if (targetCard.zone !== 'attack_area' || !active(s, targetId) || r.cardState[targetId]?.faceDown ||
+          targetDef?.cardType !== 'basic_attack' || isCardCloseForbidden(s, targetId) ||
+          !sameBattlefield(s, battlefieldId, player(s, targetCard.controllerPlayerId).locationId) ||
+          (targetCard.controllerPlayerId !== p.id && isProtectedFromOpponentEffects(s, targetCard.controllerPlayerId, p.id))) {
+        reject('invalid_target', 'Target must be an active closeable basic_attack at the same battlefield');
+      }
+      const vpLoss = effect.vpLoss === undefined ? 1 : Math.max(1, Number(effect.vpLoss));
+      closeOwnAttack(s, targetCard.controllerPlayerId, targetId);
+      p.vp = Math.max(0, p.vp - vpLoss);
+      if (targetCard.ownerPlayerId !== p.id) {
+        const ownerPlayer = player(s, targetCard.ownerPlayerId);
+        ownerPlayer.vp = Math.max(0, ownerPlayer.vp - vpLoss);
+      }
+      r.events.push({
+        type: 'same_battlefield_basic_closed_both_lost_vp',
+        playerId: p.id,
+        sourceCardId: ctx.sourceCardId,
+        abilityId: ctx.abilityId,
+        cardInstanceId: targetId,
+      });
+      break;
+    }
     case ENCOUNTER_DISCARD_POWER_EFFECT: {
       const target = a.targets[0];
       const selected = referencedPlayerIds(s, ctx, effect);
@@ -4815,6 +4859,26 @@ function findPendingTargetRestoreSpec(
             return due <= manaAvail;
           });
           if (choices.length < 1) reject('no_legal_target', 'No affordable face-down attack available');
+          return { target, candidates: choices, min: 1, max: 1, remainingEffects: effects };
+        }
+      }
+      continue;
+    }
+    if (effect.type === 'close_same_battlefield_basic_and_both_lose_vp') {
+      const targetRef = str(effect.target);
+      if (targetRef && !Object.prototype.hasOwnProperty.call(ctx.selections, targetRef)) {
+        const target = a.targets.find(t => t.id === targetRef);
+        if (target) {
+          const ctrl = player(s, ctx.controllerId);
+          const choices = candidates(s, ctx, target).filter(id => {
+            const c = card(s, id);
+            const d = definition(s, id);
+            return c.zone === 'attack_area' && active(s, id) && !runtime(s).cardState[id]?.faceDown &&
+              d?.cardType === 'basic_attack' && !isCardCloseForbidden(s, id) &&
+              sameBattlefield(s, ctrl.locationId, player(s, c.controllerPlayerId).locationId) &&
+              (c.controllerPlayerId === ctrl.id || !isProtectedFromOpponentEffects(s, c.controllerPlayerId, ctrl.id));
+          });
+          if (choices.length < 1) reject('no_legal_target', 'No closeable same-battlefield basic attack available');
           return { target, candidates: choices, min: 1, max: 1, remainingEffects: effects };
         }
       }
