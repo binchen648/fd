@@ -133,6 +133,15 @@ function makeMelusineArchive() {
         abilities: [],
       },
       {
+        id: 'fixture.p1.master.skill',
+        name: '御主技能探针',
+        cardType: 'master_skill',
+        cardFace: { typeLabel: '特殊', attributes: ['特殊'], cost: 1, basePower: 1 },
+        playTiming: { phase: 'action', window: 'controller_play_card_window' },
+        playRequirements: [],
+        abilities: [],
+      },
+      {
         id: 'fixture.opp.strong',
         name: '对手强力攻击',
         cardType: 'basic_attack',
@@ -274,6 +283,14 @@ function setup(p1ServantId = 'servant.melusine', p1SkillOwnerId: 'p1' | 'p2' = '
       visibility: { scope: 'public' },
     },
     {
+      instanceId: 'c-p1-master-atk',
+      definitionId: 'fixture.p1.master.skill',
+      ownerPlayerId: 'p1',
+      controllerPlayerId: 'p1',
+      zone: 'attack_area',
+      visibility: { scope: 'public' },
+    },
+    {
       instanceId: 'c-p2-atk',
       definitionId: 'fixture.opp.strong',
       ownerPlayerId: 'p2',
@@ -288,6 +305,7 @@ function setup(p1ServantId = 'servant.melusine', p1SkillOwnerId: 'p1' | 'p2' = '
   state.abilityRuntime!.cardState['c-mel-s1'] = { active: false, faceDown: false, playedRound: 0 };
   state.abilityRuntime!.cardState['c-mel-s2'] = { active: false, faceDown: false, playedRound: 0 };
   state.abilityRuntime!.cardState['c-p1-atk'] = { active: true, faceDown: false, playedRound: 1, paidManaOnPlay: 0, revealedByFaceUpPlay: true };
+  state.abilityRuntime!.cardState['c-p1-master-atk'] = { active: true, faceDown: false, playedRound: 1, paidManaOnPlay: 1, revealedByFaceUpPlay: true };
   state.abilityRuntime!.cardState['c-p2-atk'] = { active: true, faceDown: false, playedRound: 1, paidManaOnPlay: 0, revealedByFaceUpPlay: true };
   state.round = { roundNumber: 1, activePhase: 'battle', prioritySeat: 1 };
   return { session, state, mergedPack };
@@ -375,10 +393,13 @@ describe('A-MEL-S1-01 Melusine S1 Horizon of Light -> Albion replacement', () =>
     expect(restoredAfterSecond.state.abilityRuntime!.revealedServants).toContain('p1');
     expect(restoredAfterSecond.state.abilityRuntime!.cardState['c-p1-atk']?.removeAtRoundEnd).toBe(true);
 
-    // F1: round-end cleanup removes pre-replacement attack_area basic card instead of leaking it into Albion's discard
+    // F1: round-end cleanup removes pre-replacement attack_area basic card instead of leaking it into Albion's discard,
+    // while preserving p1's master_skill in attack_area (closes back to skill, NOT removed_from_game).
+    expect(restoredAfterSecond.state.abilityRuntime!.cardState['c-p1-master-atk']?.removeAtRoundEnd).toBeUndefined();
     (restoredAfterSecond as unknown as { discardRoundAttackAreaCards(): void }).discardRoundAttackAreaCards();
     expect(restoredAfterSecond.state.cards.find(c => c.instanceId === 'c-p1-atk')!.zone).toBe('removed_from_game');
     expect(restoredAfterSecond.state.abilityRuntime!.cardState['c-p1-atk']?.removeAtRoundEnd).toBeUndefined();
+    expect(restoredAfterSecond.state.cards.find(c => c.instanceId === 'c-p1-master-atk')!.zone).toBe('skill');
     expect(restoredAfterSecond.state.cards.filter(c => c.ownerPlayerId === 'p1' && c.zone === 'discard')).toEqual([]);
 
     // 3rd defeat does not re-trigger removed sc-melusine-1

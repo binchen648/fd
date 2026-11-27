@@ -4007,6 +4007,7 @@ export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode
         r.ongoingEffects = r.ongoingEffects.filter(o => !removedSkillIds.has(o.sourceCardId));
       }
 
+      const provisionedSkillIds: string[] = [];
       for (const skillDefId of skillCardIds) {
         const instanceId = nextId(s, 'servant-replace-skill');
         s.cards.push({
@@ -4019,7 +4020,7 @@ export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode
           generatedBy: ctx.sourceCardId,
         });
         r.cardState[instanceId] = { active: false, faceDown: false, playedRound: 0 };
-        emitSkillZoneEntry(s, instanceId);
+        provisionedSkillIds.push(instanceId);
       }
 
       const prevHandCount = s.cards.filter(c => c.ownerPlayerId === p.id && c.zone === 'hand').length;
@@ -4030,7 +4031,8 @@ export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode
           if (r.cardState[c.instanceId]) {
             r.cardState[c.instanceId] = { ...r.cardState[c.instanceId]!, active: false, faceDown: false };
           }
-        } else if (c.ownerPlayerId === p.id && c.zone === 'attack_area') {
+        } else if (c.ownerPlayerId === p.id && c.zone === 'attack_area' &&
+            !['master_skill', 'command_spell'].includes(definition(s, c.instanceId)?.cardType ?? '')) {
           r.cardState[c.instanceId] = {
             ...(r.cardState[c.instanceId] ?? { active: false, faceDown: false, playedRound: s.round.roundNumber }),
             removeAtRoundEnd: true,
@@ -4068,6 +4070,9 @@ export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode
         abilityId: ctx.abilityId,
         movedCount: drawnCount,
       });
+      for (const instanceId of provisionedSkillIds) {
+        emitSkillZoneEntry(s, instanceId);
+      }
       break;
     }
     case ENCOUNTER_DISCARD_POWER_EFFECT: {
