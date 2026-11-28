@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "taskId": "A-RUNTIME-MAINLINE-ALIGN-20261128",
-  "status": "ACTIVE",
+  "status": "BLOCKED",
   "owner": "A",
   "role": "A-Line Runtime Integration",
   "authority": "User instruction on 2026-11-28: align A Runtime commit 1e1286ae to current main in an isolated worktree, resolve conflicts, verify, independently review, then prepare merge.",
@@ -222,6 +222,32 @@
     "Shared Runtime conflicts use the A source version where it contains the current mainline defeat, stored-value, card.playPhase, locationId, restore and combat behavior plus later A Runtime work; non-conflicting mainline changes stay preserved.",
     "Medea and remote projection tests retain mainline assertions and add A regression coverage.",
     "Jeanne S2 retains the mainline production-authored Jeanne fixture and adds the A recycle-keeper continuation regression.",
-    "Executable card-pack fixture retains current mainline counts: 89 cards and 11 decks; source-branch count assertions target an earlier pack shape."
+    "Executable card-pack fixture is updated for the merged runtime compiler output: 105 card definitions including 15 printed legacy basic attacks, with 11 decks."
+  ],
+  "latestCandidateCommit": "6aa6f90fb85829507ed15a99952f60203b890de2",
+  "followupImplementationCommits": [
+    "feba49069dad1c815dbf3389ac784073ffdb306e",
+    "e130944021b8f2720a6d6ebaea51571fa6d2353c",
+    "5f862e2acb22e069c9c67e2952b0ffd9e9c85c3f",
+    "6aa6f90fb85829507ed15a99952f60203b890de2"
+  ],
+  "validation": {
+    "gate": "B",
+    "runtimeSuite": { "files": 76, "collected": 608, "passed": 607, "failed": 1, "skipped": 0, "exitCode": 1 },
+    "rulesTypecheckExitCode": 0,
+    "clientSuite": { "files": 5, "collected": 65, "passed": 65, "failed": 0, "skipped": 0, "exitCode": 0 },
+    "contentLoaderSuite": { "files": 1, "collected": 66, "passed": 66, "failed": 0, "skipped": 0, "exitCode": 0 },
+    "contentValidate": { "masters": 7, "servants": 11, "events": 20, "blockingIssues": 0, "exitCode": 0 },
+    "independentReview": "INSUFFICIENT_EVIDENCE",
+    "blockingIssue": "Golden content identity differs: candidate compiler bfcab33bbcc768fd7829ab84ebdcebdc0d0e6c3e7f6781593ecb848d88414a69; checked-in generated library 08813391aca7acc0e9c2845790a3ef725704f35483bca56a73961862081899fb."
+  },
+  "blockedOn": [
+    "User chose to keep A-line scope; B line must regenerate compiled content on the shared candidate and make golden-card-content-pipeline.test.ts pass.",
+    "Reviewer context lookup is UNKNOWN in the current P1 fdkb index; do not update the shared index from this task."
+  ],
+  "userDecision": "2026-11-28: retain A-line scope and hand compiled-content regeneration to B line; do not modify data/generated in this task.",
+  "unverified": [
+    "Full CI was not run.",
+    "Primary implementation did not run full-match E2E. The independent reviewer accidentally included packages/rules/tests/match-session.test.ts, which executed runFullMatch({ maxRounds: 11 }); it passed but exceeded authorized scope and is not used as Gate evidence."
   ]
 }

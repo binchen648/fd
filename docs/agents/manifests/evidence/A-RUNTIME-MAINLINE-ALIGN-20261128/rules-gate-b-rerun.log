@@ -1,0 +1,238 @@
+
+ RUN  v3.2.7 D:/fd-validation/a-runtime-mainline-align-20261128
+
+ ✓ packages/rules/tests/authoring-interpreter.test.ts (38 tests) 253ms
+ ❯ packages/rules/tests/executable-card-pack.test.ts (98 tests | 2 failed) 4666ms
+   × ExecutableCardPack compiler > normalizes one canonical runtime definition and explicit deck per source archive 120ms
+     → expected [ …(105) ] to have a length of 89 but got 105
+   ✓ ExecutableCardPack compiler > registers master support archives without creating playable character, fallback spell, deck, or archive-order drift 101ms
+   ✓ ExecutableCardPack compiler > fails closed for malformed executable master support archive: missing support discriminator 44ms
+   ✓ ExecutableCardPack compiler > fails closed for malformed executable master support archive: normal-master discriminator on support shape 45ms
+   ✓ ExecutableCardPack compiler > fails closed for malformed executable master support archive: near-match support discriminator 61ms
+   ✓ ExecutableCardPack compiler > fails closed for malformed executable master support archive: wrong owner family 68ms
+   ✓ ExecutableCardPack compiler > fails closed for malformed executable master support archive: empty archive 59ms
+   ✓ ExecutableCardPack compiler > fails closed for malformed executable master support archive: non-master-skill card 42ms
+   ✓ ExecutableCardPack compiler > fails closed for malformed executable master support archive: missing outside-game placement 40ms
+   ✓ ExecutableCardPack compiler > fails closed for malformed executable master support archive: deck surface 58ms
+   ✓ ExecutableCardPack compiler > fails closed for malformed executable master support archive: playable public information 43ms
+   ✓ ExecutableCardPack compiler > compiles mixed master rule archives without playable character, fallback spell, or deck surface 90ms
+   ✓ ExecutableCardPack compiler > fails closed for malformed executable mixed master rule archive: missing rule discriminator 49ms
+   ✓ ExecutableCardPack compiler > fails closed for malformed executable mixed master rule archive: normal-master discriminator on rule shape 42ms
+   ✓ ExecutableCardPack compiler > fails closed for malformed executable mixed master rule archive: near-match rule discriminator 40ms
+   ✓ ExecutableCardPack compiler > fails closed for malformed executable mixed master rule archive: missing rule discriminator + deck 42ms
+   ✓ ExecutableCardPack compiler > fails closed for malformed executable mixed master rule archive: normal-master discriminator + deck 45ms
+   ✓ ExecutableCardPack compiler > fails closed for malformed executable mixed master rule archive: near-match rule discriminator + deck 46ms
+   ✓ ExecutableCardPack compiler > fails closed for malformed executable mixed master rule archive: missing rule discriminator + publicInformation 39ms
+   ✓ ExecutableCardPack compiler > fails closed for malformed executable mixed master rule archive: normal-master discriminator + publicInformation 47ms
+   ✓ ExecutableCardPack compiler > fails closed for malformed executable mixed master rule archive: near-match rule discriminator + publicInformation 39ms
+   ✓ ExecutableCardPack compiler > fails closed for malformed executable mixed master rule archive: support discriminator on mixed shape 44ms
+   ✓ ExecutableCardPack compiler > fails closed for malformed executable mixed master rule archive: wrong owner family 46ms
+   ✓ ExecutableCardPack compiler > fails closed for malformed executable mixed master rule archive: one-card archive 45ms
+   ✓ ExecutableCardPack compiler > fails closed for malformed executable mixed master rule archive: non-master-skill card 46ms
+   ✓ ExecutableCardPack compiler > fails closed for malformed executable mixed master rule archive: missing outside-game card 45ms
+   ✓ ExecutableCardPack compiler > fails closed for malformed executable mixed master rule archive: all-outside-game support shape 42ms
+   ✓ ExecutableCardPack compiler > fails closed for malformed executable mixed master rule archive: mismatched card owner 43ms
+   ✓ ExecutableCardPack compiler > fails closed for malformed executable mixed master rule archive: deck surface 42ms
+   ✓ ExecutableCardPack compiler > fails closed for malformed executable mixed master rule archive: playable public information 39ms
+   ✓ ExecutableCardPack compiler > preserves the structural outer_god_life semantic category into executable definitions 58ms
+   ✓ ExecutableCardPack compiler > compiles event rule archives into a separate executable eventRules map without player-product surfaces 71ms
+   ✓ ExecutableCardPack compiler > fails closed for malformed executable event rule archive: missing discriminator 39ms
+   ✓ ExecutableCardPack compiler > fails closed for malformed executable event rule archive: master-rule discriminator 37ms
+   ✓ ExecutableCardPack compiler > fails closed for malformed executable event rule archive: near-match discriminator 36ms
+   ✓ ExecutableCardPack compiler > fails closed for malformed executable event rule archive: missing discriminator + deck 36ms
+   ✓ ExecutableCardPack compiler > fails closed for malformed executable event rule archive: near-match discriminator + publicInformation 35ms
+   ✓ ExecutableCardPack compiler > fails closed for malformed executable event rule archive: empty archive 35ms
+   ✓ ExecutableCardPack compiler > fails closed for malformed executable event rule archive: non-event card 39ms
+   ✓ ExecutableCardPack compiler > fails closed for malformed executable event rule archive: player initial placement 34ms
+   ✓ ExecutableCardPack compiler > fails closed for malformed executable event rule archive: deck surface 35ms
+   ✓ ExecutableCardPack compiler > fails closed for malformed executable event rule archive: playable public information 37ms
+   ✓ ExecutableCardPack compiler > fails closed for malformed executable event rule archive: empty event tag 39ms
+   ✓ ExecutableCardPack compiler > fails closed for malformed executable event rule archive: negative printed reward 35ms
+   ✓ ExecutableCardPack compiler > fails closed for malformed executable event rule archive: missing event trigger 50ms
+   ✓ ExecutableCardPack compiler > fails closed for malformed executable event rule archive: missing event controller 39ms
+   ✓ ExecutableCardPack compiler > fails closed for malformed executable event rule archive: invalid event controller 36ms
+   ✓ ExecutableCardPack compiler > fails closed for malformed executable event rule archive: mixed event/non-event + missing discriminator 41ms
+   ✓ ExecutableCardPack compiler > fails closed for malformed executable event rule archive: mixed event/non-event + near-match + deck 34ms
+   ✓ ExecutableCardPack compiler > classifies exact required-additional master skills as attack-area cards through the shared marker contract 132ms
+   ✓ ExecutableCardPack compiler > defers game-start provisioned master skills from initial state placement 73ms
+   ✓ ExecutableCardPack compiler > rejects malformed setup create-to-skill wrong kind before executable output 26ms
+   ✓ ExecutableCardPack compiler > rejects malformed setup create-to-skill wrong trigger before executable output 42ms
+   ✓ ExecutableCardPack compiler > rejects malformed setup create-to-skill extra cost before executable output 51ms
+   ✓ ExecutableCardPack compiler > rejects malformed setup create-to-skill extra target before executable output 39ms
+   ✓ ExecutableCardPack compiler > rejects malformed setup create-to-skill nested continuation before executable output 38ms
+   ✓ ExecutableCardPack compiler > rejects malformed setup create-to-skill wrong destination before executable output 50ms
+   ✓ ExecutableCardPack compiler > rejects malformed setup create-to-skill non-master-skill target definition before executable output 51ms
+   ✓ ExecutableCardPack compiler > rejects malformed setup create-to-skill create_card moved to creates before executable output 48ms
+   ✓ ExecutableCardPack compiler > rejects malformed setup create-to-skill create_card moved to creates and deck before executable output 41ms
+   ✓ ExecutableCardPack compiler > rejects malformed setup create-to-skill nested branch create_card and deck before executable output 40ms
+   ✓ ExecutableCardPack compiler > rejects a setup create-to-skill target absent from the compiled pack 39ms
+   ✓ ExecutableCardPack compiler > rejects malformed provisioning envelope before it can defer initial skills: non-game-start trigger 68ms
+   ✓ ExecutableCardPack compiler > rejects malformed provisioning envelope before it can defer initial skills: duplicate target ids 64ms
+   ✓ ExecutableCardPack compiler > rejects malformed provisioning envelope before it can defer initial skills: extra effect field 60ms
+   ✓ ExecutableCardPack compiler > rejects malformed provisioning envelope before it can defer initial skills: extra effect 84ms
+   ✓ ExecutableCardPack compiler > rejects a structurally valid provisioning envelope from a command-spell source 91ms
+   ✓ ExecutableCardPack compiler > rejects cross-owner and self provisioning targets before initial-zone deferral 150ms
+   ✓ ExecutableCardPack compiler > changes definitionHash when golden-card requirement changes 93ms
+   ✓ ExecutableCardPack compiler > changes definitionHash when golden-card effect parameter changes 93ms
+   ✓ ExecutableCardPack compiler > fails closed for unsupported mechanic 33ms
+   ✓ ExecutableCardPack compiler > fails closed for duplicate card id 34ms
+   ✓ ExecutableCardPack compiler > fails closed for dangling skillCardId 38ms
+   ✓ ExecutableCardPack compiler > fails closed for unknown deck entry 39ms
+   ✓ ExecutableCardPack compiler > fails closed for 11-card deck 39ms
+   ✓ ExecutableCardPack compiler > fails closed for 13-card deck 38ms
+   ✓ ExecutableCardPack compiler > fails closed for invalid primitive parameter 29ms
+   ✓ ExecutableCardPack compiler > fails closed for missing named reference 40ms
+   ✓ ExecutableCardPack compiler > fails closed for dangling rule reference 37ms
+   ✓ ExecutableCardPack compiler > fails closed for missing target reference 39ms
+   ✓ ExecutableCardPack compiler > fails closed for invalid direct resource amount 28ms
+   ✓ ExecutableCardPack compiler > fails closed for unsupported direct resource target 27ms
+   ✓ ExecutableCardPack compiler > fails closed for unsupported card-zone move owner 26ms
+   ✓ ExecutableCardPack compiler > fails closed for unsupported card-zone move destination 35ms
+   ✓ ExecutableCardPack compiler > fails closed for unsupported card-zone draw player 23ms
+   ✓ ExecutableCardPack compiler > fails closed for unsupported add-to-attack return marker 39ms
+   ✓ ExecutableCardPack compiler > fails closed for unsupported source-card response face-down play 36ms
+   ✓ ExecutableCardPack compiler > fails closed for TO13 private optional interaction private target visibility drift 29ms
+   ✓ ExecutableCardPack compiler > fails closed for TO13 private optional interaction optional target max drift 32ms
+   ✓ ExecutableCardPack compiler > fails closed for TO13 private optional interaction hand scope drift 30ms
+   ✓ ExecutableCardPack compiler > fails closed for TO13 private optional interaction base-power constraint drift 28ms
+   × ExecutableCardPack compiler > fails closed for TO13 private optional interaction continuation effect drift 45ms
+     → expected [Function] to throw an error
+   ✓ ExecutableCardPack compiler > fails closed for an unsupported lifecycle source-validity policy through the executable compiler path 33ms
+   ✓ ExecutableCardPack compiler > accepts Phase 3A resolution data-flow nodes through the executable compiler path 43ms
+   ✓ ExecutableCardPack compiler > fails closed for Phase 3A resolution data-flow unknown binding through the executable compiler path 37ms
+   ✓ ExecutableCardPack compiler > fails closed for Phase 3A resolution data-flow future binding through the executable compiler path 39ms
+   ✓ ExecutableCardPack compiler > fails closed for Phase 3A resolution data-flow wrong expression type through the executable compiler path 34ms
+   ✓ ExecutableCardPack compiler > fails closed for Phase 3A resolution data-flow schema-runtime field drift through the executable compiler path 37ms
+ ✓ packages/rules/src/__tests__/match-session-regressions.test.ts (9 tests) 569ms
+ ✓ packages/rules/tests/core/combat-resolver.test.ts (10 tests) 7ms
+ ✓ packages/rules/tests/regression/b67-native-medea-seals-authoring.test.ts (10 tests) 3481ms
+   ✓ Actual A native Rule Breaker typed ledger from isolated B Rule Breaker > settles originalseals=0 through a restored actual target decision  555ms
+   ✓ Actual A native Rule Breaker typed ledger from isolated B Rule Breaker > settles originalseals=1 through a restored actual target decision  464ms
+   ✓ Actual A native Rule Breaker typed ledger from isolated B Rule Breaker > settles originalseals=2 through a restored actual target decision  457ms
+   ✓ Actual A native Rule Breaker typed ledger from isolated B Rule Breaker > projects and restores applied defeat, then excludes the higher-Power target from battle  543ms
+   ✓ Medea stored battle declaration and recovery > handles actual battle loss with declaration=false after restore  478ms
+   ✓ Medea stored battle declaration and recovery > handles actual battle loss with declaration=true after restore  511ms
+ ✓ packages/rules/tests/regression/battle-winner-conformance.test.ts (1 test) 33ms
+ ✓ packages/rules/tests/regression/fb2-presence-concealment-pre-scoring.test.ts (10 tests) 480ms
+ ✓ packages/rules/tests/regression/runtime-a-all-player-targets.test.ts (5 tests) 502ms
+ ✓ packages/rules/tests/regression/runtime-a-ast-s2.test.ts (3 tests) 300ms
+ ✓ packages/rules/tests/regression/runtime-a-ast-s3.test.ts (5 tests) 437ms
+ ✓ packages/rules/tests/regression/runtime-a-bar-s1.test.ts (3 tests) 347ms
+ ✓ packages/rules/tests/regression/runtime-a-bar-s3.test.ts (5 tests) 664ms
+ ✓ packages/rules/tests/regression/runtime-a-barghest-s2.test.ts (7 tests) 156ms
+ ✓ packages/rules/tests/regression/runtime-a-bil-s1.test.ts (5 tests) 440ms
+ ✓ packages/rules/tests/regression/runtime-a-cbt-post-battle.test.ts (4 tests) 380ms
+ ✓ packages/rules/tests/regression/runtime-a-dav-s2-shop.test.ts (4 tests) 430ms
+ ✓ packages/rules/tests/regression/runtime-a-dav-s3.test.ts (3 tests) 363ms
+ ✓ packages/rules/tests/regression/runtime-a-dragon-heart.test.ts (7 tests) 740ms
+ ✓ packages/rules/tests/regression/runtime-a-facedown-activate.test.ts (5 tests) 750ms
+   ✓ A-FACEDOWN-ACTIVATE: Leonidas S3, Kotarou S2/S3, Hijikata S2/S3 primitives > Leonidas S3 (3x cost, 1 use) & Kotarou S2 (2 mana, 2 uses): activate face-down attack in combat and allow action-phase ability in combat with restore roundtrip  416ms
+ ✓ packages/rules/tests/regression/runtime-a-gilles-draw.test.ts (10 tests) 987ms
+ ✓ packages/rules/tests/regression/runtime-a-has-s2.test.ts (5 tests) 445ms
+ ✓ packages/rules/tests/regression/runtime-a-hok-s1-s2.test.ts (4 tests) 431ms
+ ✓ packages/rules/tests/regression/runtime-a-hsr-s2.test.ts (2 tests) 232ms
+ ✓ packages/rules/tests/regression/runtime-a-hsr-s3-01.test.ts (3 tests) 383ms
+ ✓ packages/rules/tests/regression/runtime-a-ibaraki-b75-deck.test.ts (1 test) 104ms
+ ✓ packages/rules/tests/regression/runtime-a-ibaraki-b75-s3.test.ts (4 tests) 1635ms
+   ✓ targets actual encounters (settle=true, public first=false)  667ms
+   ✓ targets actual encounters (settle=true, public first=true)  621ms
+ ✓ packages/rules/tests/regression/runtime-a-jeanne-s2.test.ts (7 tests) 580ms
+ ✓ packages/rules/tests/regression/runtime-a-life-next-round.test.ts (4 tests) 246ms
+ ✓ packages/rules/tests/core/scoring-resolver.test.ts (6 tests) 5ms
+ ✓ packages/rules/tests/projection/player-match-view.test.ts (3 tests) 4ms
+ ✓ packages/rules/tests/regression/package-exports.test.ts (2 tests) 2ms
+ ✓ packages/rules/tests/regression/runtime-a-dar-s3.test.ts (5 tests) 228ms
+ ✓ packages/rules/tests/regression/runtime-a-f04-advance-facedown.test.ts (4 tests) 367ms
+ ✓ packages/rules/tests/regression/runtime-a-hok-deck.test.ts (4 tests) 446ms
+ ✓ packages/rules/tests/regression/runtime-a-hsr-s3-location.test.ts (8 tests) 407ms
+ ✓ packages/rules/tests/regression/runtime-a-leo-s2-s3.test.ts (3 tests) 299ms
+ ✓ packages/rules/tests/regression/runtime-a-mel-s1.test.ts (3 tests) 280ms
+ ✓ packages/rules/tests/regression/runtime-a-melusine-s2.test.ts (8 tests) 482ms
+ ✓ packages/rules/tests/regression/runtime-a-mur-s1-s2.test.ts (3 tests) 373ms
+ ✓ packages/rules/tests/regression/runtime-a-nob-s1.test.ts (4 tests) 479ms
+ ✓ packages/rules/tests/regression/runtime-a-nur-s1-restart.test.ts (3 tests) 247ms
+ ✓ packages/rules/tests/regression/runtime-a-obe-s1-s2.test.ts (5 tests) 535ms
+ ✓ packages/rules/tests/regression/runtime-a-ori-s1-s2.test.ts (3 tests) 436ms
+ ✓ packages/rules/tests/regression/runtime-a-ozy-s1-s3.test.ts (5 tests) 662ms
+ ✓ packages/rules/tests/regression/runtime-a-ozymandias-s2.test.ts (11 tests) 915ms
+ ✓ packages/rules/tests/regression/runtime-a-sasaki-s1.test.ts (7 tests) 561ms
+ ✓ packages/rules/tests/regression/runtime-a-sca-s3.test.ts (2 tests) 170ms
+ ✓ packages/rules/tests/regression/runtime-a-scathach-s1-defeat.test.ts (6 tests) 326ms
+ ✓ packages/rules/tests/regression/runtime-a-scathach-s1-mode.test.ts (3 tests) 33ms
+ ✓ packages/rules/tests/regression/runtime-a-scathach-s2.test.ts (8 tests) 631ms
+ ✓ packages/rules/tests/regression/runtime-ability-usage-reference.test.ts (10 tests) 740ms
+   ✓ real MatchSession usage-reference consumers > fires a round-end trigger only when the referenced ability was used, and keeps the count across restore  356ms
+ ✓ packages/rules/tests/regression/runtime-anastasia-composition.test.ts (9 tests) 1031ms
+ ✓ packages/rules/tests/regression/runtime-billy-base-multiplier.test.ts (21 tests) 1240ms
+ ✓ packages/rules/tests/regression/runtime-copy-capability.test.ts (21 tests) 3042ms
+   ✓ COPY-02: printed canonical attacks use the native interpreter (test-only host) > copies printed phase abilities with independent usage, excluding original runtime modifiers  314ms
+ ✓ packages/rules/tests/regression/runtime-copy-x-ruling.test.ts (11 tests) 1981ms
+   ✓ user copy X ruling 2026-11-18 > returns a full native paid original play and pending choice without guessing uninitialized total power  318ms
+ ✓ packages/rules/tests/regression/runtime-event-clone-dispatch.test.ts (4 tests) 404ms
+ ✓ packages/rules/tests/regression/runtime-gorgon-residual.test.ts (8 tests) 341ms
+ ✓ packages/rules/tests/regression/runtime-hand-visibility.test.ts (14 tests) 1201ms
+ ✓ packages/rules/tests/regression/runtime-legacy-basic-deck.test.ts (2 tests) 236ms
+ ✓ packages/rules/tests/regression/runtime-no-military.test.ts (6 tests) 604ms
+   ✓ user ruling: cumulative military is removed > settles an actual Session battle and keeps its lower-power loser active until the formal VP round-end rule  316ms
+ ✓ packages/rules/tests/regression/runtime-preentry-engagement.test.ts (24 tests) 1219ms
+ ✓ packages/rules/tests/regression/runtime-restore-explicit-roster.test.ts (2 tests) 392ms
+ ✓ packages/rules/tests/regression/runtime-siegfried-b56.test.ts (4 tests) 151ms
+ ✓ packages/rules/tests/regression/runtime-sigurd-revealed-source.test.ts (5 tests) 615ms
+ ✓ packages/rules/tests/regression/runtime-skadi-castle.test.ts (5 tests) 208ms
+ ✓ packages/rules/tests/regression/runtime-stheno-b62.test.ts (7 tests) 1413ms
+   ✓ continues to the next seat (move: false, recycle: false, return: false, phase: true, skip: false)  385ms
+ ✓ packages/rules/tests/regression/runtime-stored-copy-integration.test.ts (13 tests) 517ms
+ ✓ packages/rules/tests/regression/runtime-suzuka-wisdom.test.ts (11 tests) 633ms
+ ✓ packages/rules/tests/regression/runtime-tesla-mana.test.ts (13 tests) 382ms
+ ✓ packages/rules/tests/regression/runtime-tezcat.test.ts (10 tests) 267ms
+ ✓ packages/rules/tests/regression/runtime-tristan-pending-power.test.ts (4 tests) 299ms
+ ✓ packages/rules/tests/regression/runtime-valkyrie.test.ts (6 tests) 271ms
+ ✓ packages/rules/tests/regression/runtime-xiangyu-reaction.test.ts (7 tests) 566ms
+ ✓ packages/rules/tests/core/elimination-resolver.test.ts (4 tests) 3ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  packages/rules/tests/executable-card-pack.test.ts > ExecutableCardPack compiler > normalizes one canonical runtime definition and explicit deck per source archive
+AssertionError: expected [ …(105) ] to have a length of 89 but got 105
+
+- Expected
++ Received
+
+- 89
++ 105
+
+ ❯ packages/rules/tests/executable-card-pack.test.ts:104:43
+    102|     expect(executable).not.toHaveProperty('archives');
+    103|     expect(executable.definitionHash).toMatch(/^[a-f0-9]{64}$/);
+    104|     expect(Object.keys(executable.cards)).toHaveLength(89);
+       |                                           ^
+    105|     expect(Object.values(executable.decks)).toHaveLength(11);
+    106|     expect(Object.values(executable.decks).every((deck) => deck.length…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  packages/rules/tests/executable-card-pack.test.ts > ExecutableCardPack compiler > fails closed for TO13 private optional interaction continuation effect drift
+AssertionError: expected [Function] to throw an error
+
+- Expected: 
+null
+
++ Received: 
+undefined
+
+ ❯ packages/rules/tests/executable-card-pack.test.ts:536:52
+    534|     const ability = card.abilities!.find((candidate) => candidate.id =…
+    535|     mutate(ability);
+    536|     expect(() => compileExecutableCardPack(input)).toThrow(/Unsupporte…
+       |                                                    ^
+    537|   });
+    538| 
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed | 73 passed (74)
+      Tests  2 failed | 597 passed (599)
+   Start at  16:33:51
+   Duration  91.83s (transform 1.89s, setup 0ms, collect 23.15s, tests 45.69s, environment 11ms, prepare 8.30s)
+

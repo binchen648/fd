@@ -1,0 +1,25 @@
+{
+  "status": "VALID_WITH_FAILURES",
+  "exitCode": 0,
+  "receiptPath": "docs/agents/manifests/receipts/A-RUNTIME-MAINLINE-ALIGN-20261128.json",
+  "repoRoot": "D:\\fd-validation\\a-runtime-mainline-align-20261128",
+  "legacy": false,
+  "errors": [],
+  "warnings": [
+    "dirty working tree: this receipt is not an immutable candidate commit"
+  ],
+  "summary": {
+    "taskId": "A-RUNTIME-MAINLINE-ALIGN-20261128",
+    "baseCommit": "56a4aa2e5cfab268a66ac7f39dd985262005a5d1",
+    "candidateSha": "6aa6f90fb85829507ed15a99952f60203b890de2",
+    "dirtyState": true,
+    "collected": 608,
+    "passed": 607,
+    "failed": 1,
+    "skipped": 0,
+    "collectionComplete": true,
+    "reviewer": "/root/a_runtime_merge_review — INSUFFICIENT_EVIDENCE",
+    "unverified": 5
+  },
+  "legacyInfo": null
+}

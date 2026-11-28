@@ -1,0 +1,10 @@
+
+ RUN  v3.2.7 D:/fd-validation/a-runtime-mainline-align-20261128
+
+ ✓ packages/rules/tests/regression/runtime-a-hok-s1-s2.test.ts (4 tests) 394ms
+
+ Test Files  1 passed (1)
+      Tests  4 passed (4)
+   Start at  16:42:26
+   Duration  2.30s (transform 1.01s, setup 0ms, collect 1.57s, tests 394ms, environment 0ms, prepare 106ms)
+

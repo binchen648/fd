@@ -1,0 +1,12 @@
+
+ RUN  v3.2.7 D:/fd-validation/a-runtime-mainline-align-20261128
+
+ ✓ packages/rules/tests/regression/interaction-private-optional-runtime.test.ts (7 tests) 146ms
+ ✓ packages/rules/tests/executable-card-pack.test.ts (98 tests) 3819ms
+ ✓ packages/rules/tests/regression/runtime-a-hok-s1-s2.test.ts (4 tests) 407ms
+
+ Test Files  3 passed (3)
+      Tests  109 passed (109)
+   Start at  16:45:23
+   Duration  7.38s (transform 1.06s, setup 0ms, collect 2.10s, tests 4.37s, environment 0ms, prepare 307ms)
+

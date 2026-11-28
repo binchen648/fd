@@ -1,0 +1,214 @@
+
+ RUN  v3.2.7 D:/fd-validation/a-runtime-mainline-align-20261128
+
+ ❯ packages/rules/tests/regression/golden-card-content-pipeline.test.ts (2 tests | 1 failed) 563ms
+   × Phase 2 golden-card compiled-content pipeline > initializes MatchSession from the versioned compiled definitions 143ms
+     → expected 'bfcab33bbcc768fd7829ab84ebdcebdc0d0e6…' to be '08813391aca7acc0e9c2845790a3ef725704f…' // Object.is equality
+   ✓ Phase 2 golden-card compiled-content pipeline > consumes requirements, offers, effects, and lifecycle through MatchSession  419ms
+ ✓ packages/rules/tests/regression/b67-native-medea-seals-authoring.test.ts (10 tests) 2917ms
+   ✓ Actual A native Rule Breaker typed ledger from isolated B Rule Breaker > settles originalseals=0 through a restored actual target decision  493ms
+   ✓ Actual A native Rule Breaker typed ledger from isolated B Rule Breaker > settles originalseals=1 through a restored actual target decision  404ms
+   ✓ Actual A native Rule Breaker typed ledger from isolated B Rule Breaker > settles originalseals=2 through a restored actual target decision  382ms
+   ✓ Actual A native Rule Breaker typed ledger from isolated B Rule Breaker > projects and restores applied defeat, then excludes the higher-Power target from battle  375ms
+   ✓ Medea stored battle declaration and recovery > handles actual battle loss with declaration=false after restore  437ms
+   ✓ Medea stored battle declaration and recovery > handles actual battle loss with declaration=true after restore  435ms
+ ✓ packages/rules/tests/regression/runtime-copy-capability.test.ts (21 tests) 3090ms
+   ✓ COPY-02: printed canonical attacks use the native interpreter (test-only host) > copies printed phase abilities with independent usage, excluding original runtime modifiers  307ms
+ ✓ packages/rules/tests/regression/runtime-copy-x-ruling.test.ts (11 tests) 1864ms
+   ✓ user copy X ruling 2026-11-18 > returns a full native paid original play and pending choice without guessing uninitialized total power  300ms
+ ✓ packages/rules/tests/regression/runtime-a-ibaraki-b75-s3.test.ts (4 tests) 1565ms
+   ✓ targets actual encounters (settle=true, public first=false)  648ms
+   ✓ targets actual encounters (settle=true, public first=true)  591ms
+ ✓ packages/rules/tests/regression/runtime-stheno-b62.test.ts (7 tests) 1381ms
+   ✓ continues to the next seat (move: false, recycle: false, return: false, phase: true, skip: false)  379ms
+ ✓ packages/rules/tests/regression/runtime-billy-base-multiplier.test.ts (21 tests) 1157ms
+ ✓ packages/rules/tests/regression/runtime-preentry-engagement.test.ts (24 tests) 1173ms
+ ✓ packages/rules/tests/regression/runtime-hand-visibility.test.ts (14 tests) 1174ms
+ ✓ packages/rules/tests/regression/runtime-anastasia-composition.test.ts (9 tests) 924ms
+ ✓ packages/rules/tests/regression/runtime-a-gilles-draw.test.ts (10 tests) 774ms
+ ✓ packages/rules/tests/regression/runtime-a-ozymandias-s2.test.ts (11 tests) 932ms
+ ✓ packages/rules/tests/regression/runtime-a-facedown-activate.test.ts (5 tests) 498ms
+ ✓ packages/rules/tests/regression/runtime-ability-usage-reference.test.ts (10 tests) 714ms
+   ✓ real MatchSession usage-reference consumers > fires a round-end trigger only when the referenced ability was used, and keeps the count across restore  334ms
+ ✓ packages/rules/tests/regression/runtime-a-dragon-heart.test.ts (7 tests) 550ms
+ ✓ packages/rules/tests/regression/runtime-a-bar-s3.test.ts (5 tests) 498ms
+ ✓ packages/rules/tests/regression/runtime-a-ozy-s1-s3.test.ts (5 tests) 752ms
+ ✓ packages/rules/tests/regression/runtime-suzuka-wisdom.test.ts (11 tests) 763ms
+   ✓ B16 Suzuka source, runtime and candidate boundary > requires Tenkiame to stay active and controlled through both replay decisions  371ms
+ ✓ packages/rules/tests/regression/runtime-a-scathach-s2.test.ts (8 tests) 637ms
+ ✓ packages/rules/tests/regression/runtime-sigurd-revealed-source.test.ts (5 tests) 609ms
+ ✓ packages/rules/tests/regression/runtime-no-military.test.ts (6 tests) 597ms
+   ✓ user ruling: cumulative military is removed > settles an actual Session battle and keeps its lower-power loser active until the formal VP round-end rule  306ms
+ ✓ packages/rules/tests/regression/runtime-a-jeanne-s2.test.ts (7 tests) 562ms
+ ✓ packages/rules/src/__tests__/match-session-regressions.test.ts (9 tests) 557ms
+ ✓ packages/rules/tests/regression/runtime-xiangyu-reaction.test.ts (7 tests) 534ms
+ ✓ packages/rules/tests/regression/runtime-a-sasaki-s1.test.ts (7 tests) 530ms
+ ✓ packages/rules/tests/regression/runtime-a-obe-s1-s2.test.ts (5 tests) 504ms
+ ✓ packages/rules/tests/regression/runtime-stored-copy-integration.test.ts (13 tests) 479ms
+ ✓ packages/rules/tests/regression/runtime-a-all-player-targets.test.ts (5 tests) 403ms
+ ✓ packages/rules/tests/regression/runtime-a-melusine-s2.test.ts (8 tests) 474ms
+ ✓ packages/rules/tests/regression/fb2-presence-concealment-pre-scoring.test.ts (10 tests) 443ms
+ ✓ packages/rules/tests/regression/runtime-a-nob-s1.test.ts (4 tests) 442ms
+ ✓ packages/rules/tests/regression/runtime-a-hok-deck.test.ts (4 tests) 306ms
+ ✓ packages/rules/tests/regression/runtime-a-has-s2.test.ts (5 tests) 385ms
+ ✓ packages/rules/tests/regression/runtime-a-bil-s1.test.ts (5 tests) 382ms
+ ✓ packages/rules/tests/regression/runtime-a-ast-s3.test.ts (5 tests) 352ms
+ ✓ packages/rules/tests/regression/runtime-a-ori-s1-s2.test.ts (3 tests) 430ms
+ ❯ packages/rules/tests/regression/runtime-a-hok-s1-s2.test.ts (4 tests | 3 failed) 132ms
+   × A-HOK-S1-S2: Hokusai S1 all-attributes Foreigner + temp remove/place & S2 color tokens attribute override > S1: pays removed attack mana cost (excluding per_game attacks), temporarily removes it until round end, places Foreigner active with all 5 attributes, survives restore, and restores removed card at round end 62ms
+     → expected [ { …(6) } ] to deeply equal []
+   × A-HOK-S1-S2: Hokusai S1 all-attributes Foreigner + temp remove/place & S2 color tokens attribute override > S1: blocks activation when no Foreigner is in hand 36ms
+     → expected [ { …(6) } ] to deeply equal []
+   × A-HOK-S1-S2: Hokusai S1 all-attributes Foreigner + temp remove/place & S2 color tokens attribute override > S2: assigns distinct color tokens to different face-up cards via color_token_choice_v1, overrides attributes, survives mid-queue restore, allows early done, and expires at round end 32ms
+     → expected [ { …(6) } ] to deeply equal []
+   ✓ A-HOK-S1-S2: Hokusai S1 all-attributes Foreigner + temp remove/place & S2 color tokens attribute override > rejects malformed Hokusai effects in loader 1ms
+ ✓ packages/rules/tests/regression/runtime-a-dav-s2-shop.test.ts (4 tests) 305ms
+ ✓ packages/rules/tests/regression/runtime-a-hsr-s3-location.test.ts (8 tests) 375ms
+ ✓ packages/rules/tests/regression/runtime-event-clone-dispatch.test.ts (4 tests) 394ms
+ ✓ packages/rules/tests/regression/runtime-restore-explicit-roster.test.ts (2 tests) 410ms
+ ✓ packages/rules/tests/regression/runtime-a-hsr-s3-01.test.ts (3 tests) 381ms
+ ✓ packages/rules/tests/regression/runtime-tesla-mana.test.ts (13 tests) 378ms
+ ✓ packages/rules/tests/regression/runtime-a-cbt-post-battle.test.ts (4 tests) 426ms
+ ✓ packages/rules/tests/regression/runtime-a-mur-s1-s2.test.ts (3 tests) 380ms
+ ✓ packages/rules/tests/regression/runtime-a-f04-advance-facedown.test.ts (4 tests) 318ms
+ ✓ packages/rules/tests/regression/runtime-a-dav-s3.test.ts (3 tests) 290ms
+ ✓ packages/rules/tests/regression/runtime-a-bar-s1.test.ts (3 tests) 329ms
+ ✓ packages/rules/tests/regression/runtime-gorgon-residual.test.ts (8 tests) 333ms
+ ✓ packages/rules/tests/regression/runtime-a-scathach-s1-defeat.test.ts (6 tests) 337ms
+ ✓ packages/rules/tests/regression/runtime-a-ast-s2.test.ts (3 tests) 253ms
+ ✓ packages/rules/tests/regression/runtime-a-leo-s2-s3.test.ts (3 tests) 298ms
+ ✓ packages/rules/tests/regression/runtime-tristan-pending-power.test.ts (4 tests) 306ms
+ ✓ packages/rules/tests/regression/runtime-a-mel-s1.test.ts (3 tests) 276ms
+ ✓ packages/rules/tests/regression/runtime-valkyrie.test.ts (6 tests) 316ms
+ ✓ packages/rules/tests/regression/runtime-tezcat.test.ts (10 tests) 277ms
+ ✓ packages/rules/tests/authoring-interpreter.test.ts (38 tests) 217ms
+ ✓ packages/rules/tests/regression/runtime-a-nur-s1-restart.test.ts (3 tests) 242ms
+ ✓ packages/rules/tests/regression/runtime-a-life-next-round.test.ts (4 tests) 269ms
+ ✓ packages/rules/tests/regression/runtime-legacy-basic-deck.test.ts (2 tests) 233ms
+ ✓ packages/rules/tests/regression/runtime-a-hsr-s2.test.ts (2 tests) 228ms
+ ✓ packages/rules/tests/regression/runtime-a-dar-s3.test.ts (5 tests) 225ms
+ ✓ packages/rules/tests/executable-card-pack.test.ts (98 tests) 4420ms
+ ✓ packages/rules/tests/regression/runtime-skadi-castle.test.ts (5 tests) 207ms
+ ✓ packages/rules/tests/regression/runtime-a-sca-s3.test.ts (2 tests) 155ms
+ ✓ packages/rules/tests/regression/runtime-a-barghest-s2.test.ts (7 tests) 151ms
+ ✓ packages/rules/tests/regression/runtime-siegfried-b56.test.ts (4 tests) 152ms
+ ✓ packages/rules/tests/regression/runtime-a-ibaraki-b75-deck.test.ts (1 test) 96ms
+ ✓ packages/rules/tests/regression/battle-winner-conformance.test.ts (1 test) 29ms
+ ✓ packages/rules/tests/regression/runtime-a-scathach-s1-mode.test.ts (3 tests) 30ms
+ ✓ packages/rules/tests/core/combat-resolver.test.ts (10 tests) 7ms
+ ✓ packages/rules/tests/core/scoring-resolver.test.ts (6 tests) 6ms
+ ✓ packages/rules/tests/projection/player-match-view.test.ts (3 tests) 4ms
+ ✓ packages/rules/tests/core/elimination-resolver.test.ts (4 tests) 3ms
+ ✓ packages/rules/tests/regression/package-exports.test.ts (2 tests) 2ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  packages/rules/tests/regression/golden-card-content-pipeline.test.ts > Phase 2 golden-card compiled-content pipeline > initializes MatchSession from the versioned compiled definitions
+AssertionError: expected 'bfcab33bbcc768fd7829ab84ebdcebdc0d0e6…' to be '08813391aca7acc0e9c2845790a3ef725704f…' // Object.is equality
+
+Expected: "08813391aca7acc0e9c2845790a3ef725704f35483bca56a73961862081899fb"
+Received: "bfcab33bbcc768fd7829ab84ebdcebdc0d0e6c3e7f6781593ecb848d88414a69"
+
+ ❯ packages/rules/tests/regression/golden-card-content-pipeline.test.ts:57:44
+     55| 
+     56|     expect(compiled.schemaVersion).toBe('fd-executable-card-pack-v1');
+     57|     expect(freshlyCompiled.definitionHash).toBe(compiled.definitionHas…
+       |                                            ^
+     58| 
+     59|     expect(session.state.abilityRuntime?.pack.contentIdentity).toEqual…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯
+
+ FAIL  packages/rules/tests/regression/runtime-a-hok-s1-s2.test.ts > A-HOK-S1-S2: Hokusai S1 all-attributes Foreigner + temp remove/place & S2 color tokens attribute override > S1: pays removed attack mana cost (excluding per_game attacks), temporarily removes it until round end, places Foreigner active with all 5 attributes, survives restore, and restores removed card at round end
+AssertionError: expected [ { …(6) } ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   {
++     "abilityId": "servant.hokusai.skill.sc-hokusai-2.color-tokens",
++     "cardId": "servant.hokusai.skill.sc-hokusai-2",
++     "path": "interaction.gateway",
++     "reason": "Unsupported private optional hand-play interaction semantic shape",
++     "status": "unsupported",
++     "suggestedImplementation": "Add a validated handler and behavioral tests for this field before enabling automation.",
++   },
++ ]
+
+ ❯ setup packages/rules/tests/regression/runtime-a-hok-s1-s2.test.ts:188:25
+    186|   const state = session.state;
+    187|   const loaded = rules.loadAuthoringJson(makeHokusaiArchive());
+    188|   expect(loaded.report).toEqual([]);
+       |                         ^
+    189|   const basePack = state.abilityRuntime!.pack;
+    190| 
+ ❯ packages/rules/tests/regression/runtime-a-hok-s1-s2.test.ts:219:32
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯
+
+ FAIL  packages/rules/tests/regression/runtime-a-hok-s1-s2.test.ts > A-HOK-S1-S2: Hokusai S1 all-attributes Foreigner + temp remove/place & S2 color tokens attribute override > S1: blocks activation when no Foreigner is in hand
+AssertionError: expected [ { …(6) } ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   {
++     "abilityId": "servant.hokusai.skill.sc-hokusai-2.color-tokens",
++     "cardId": "servant.hokusai.skill.sc-hokusai-2",
++     "path": "interaction.gateway",
++     "reason": "Unsupported private optional hand-play interaction semantic shape",
++     "status": "unsupported",
++     "suggestedImplementation": "Add a validated handler and behavioral tests for this field before enabling automation.",
++   },
++ ]
+
+ ❯ setup packages/rules/tests/regression/runtime-a-hok-s1-s2.test.ts:188:25
+    186|   const state = session.state;
+    187|   const loaded = rules.loadAuthoringJson(makeHokusaiArchive());
+    188|   expect(loaded.report).toEqual([]);
+       |                         ^
+    189|   const basePack = state.abilityRuntime!.pack;
+    190| 
+ ❯ packages/rules/tests/regression/runtime-a-hok-s1-s2.test.ts:270:25
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯
+
+ FAIL  packages/rules/tests/regression/runtime-a-hok-s1-s2.test.ts > A-HOK-S1-S2: Hokusai S1 all-attributes Foreigner + temp remove/place & S2 color tokens attribute override > S2: assigns distinct color tokens to different face-up cards via color_token_choice_v1, overrides attributes, survives mid-queue restore, allows early done, and expires at round end
+AssertionError: expected [ { …(6) } ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   {
++     "abilityId": "servant.hokusai.skill.sc-hokusai-2.color-tokens",
++     "cardId": "servant.hokusai.skill.sc-hokusai-2",
++     "path": "interaction.gateway",
++     "reason": "Unsupported private optional hand-play interaction semantic shape",
++     "status": "unsupported",
++     "suggestedImplementation": "Add a validated handler and behavioral tests for this field before enabling automation.",
++   },
++ ]
+
+ ❯ setup packages/rules/tests/regression/runtime-a-hok-s1-s2.test.ts:188:25
+    186|   const state = session.state;
+    187|   const loaded = rules.loadAuthoringJson(makeHokusaiArchive());
+    188|   expect(loaded.report).toEqual([]);
+       |                         ^
+    189|   const basePack = state.abilityRuntime!.pack;
+    190| 
+ ❯ packages/rules/tests/regression/runtime-a-hok-s1-s2.test.ts:276:32
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/4]⎯
+
+
+ Test Files  2 failed | 73 passed (75)
+      Tests  4 failed | 597 passed (601)
+   Start at  16:38:56
+   Duration  88.07s (transform 1.99s, setup 0ms, collect 22.70s, tests 43.11s, environment 10ms, prepare 7.97s)
+

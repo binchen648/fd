@@ -1,0 +1,10 @@
+
+ RUN  v3.2.7 D:/fd-validation/a-runtime-mainline-align-20261128
+
+ ✓ packages/content/src/__tests__/playtest-pack-loader.test.ts (66 tests) 1317ms
+
+ Test Files  1 passed (1)
+      Tests  66 passed (66)
+   Start at  16:46:38
+   Duration  1.76s (transform 82ms, setup 0ms, collect 119ms, tests 1.32s, environment 0ms, prepare 104ms)
+

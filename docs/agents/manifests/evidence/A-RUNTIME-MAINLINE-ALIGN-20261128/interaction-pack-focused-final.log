@@ -1,0 +1,71 @@
+
+ RUN  v3.2.7 D:/fd-validation/a-runtime-mainline-align-20261128
+
+ ✓ packages/rules/tests/regression/runtime-a-hok-s1-s2.test.ts (4 tests) 399ms
+ ✓ packages/rules/tests/executable-card-pack.test.ts (98 tests) 3846ms
+ ❯ packages/rules/tests/regression/interaction-private-optional-runtime.test.ts (7 tests | 2 failed) 151ms
+   × P3-TO-13 private optional target interaction gateway > classifies the semantic shape independently from card and ability identity 13ms
+     → expected true to be false // Object.is equality
+   × P3-TO-13 private optional target interaction gateway > does not reject a three-card hand move as private optional hand-play during loading 5ms
+     → expected [ { …(6) } ] to deeply equal []
+   ✓ P3-TO-13 private optional target interaction gateway > projects only the owner candidate snapshot and safe interaction metadata 18ms
+   ✓ P3-TO-13 private optional target interaction gateway > keeps the interaction identity and snapshot stable through MatchSession serialize/restore 94ms
+   ✓ P3-TO-13 private optional target interaction gateway > revalidates against both the server snapshot and current state before settlement 7ms
+   ✓ P3-TO-13 private optional target interaction gateway > rejects wrong owner, duplicate targets, corrupt continuation state, and terminal replay mutation-free 8ms
+   ✓ P3-TO-13 private optional target interaction gateway > preserves the pending interaction when downstream aggregate payment fails and allows zero selection 5ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  packages/rules/tests/regression/interaction-private-optional-runtime.test.ts > P3-TO-13 private optional target interaction gateway > classifies the semantic shape independently from card and ability identity
+AssertionError: expected true to be false // Object.is equality
+
+- Expected
++ Received
+
+- false
++ true
+
+ ❯ packages/rules/tests/regression/interaction-private-optional-runtime.test.ts:94:72
+     92|       to: { zone: 'discard', owner: 'controller' },
+     93|     }];
+     94|     expect(isPrivateOptionalHandPlayInteractionCandidate(handDiscard))…
+       |                                                                        ^
+     95|   });
+     96| 
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  packages/rules/tests/regression/interaction-private-optional-runtime.test.ts > P3-TO-13 private optional target interaction gateway > does not reject a three-card hand move as private optional hand-play during loading
+AssertionError: expected [ { …(6) } ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   {
++     "abilityId": "sc-drake-1.mount-summon",
++     "cardId": "servant.drake.skill.sc-drake-1",
++     "path": "interaction.gateway",
++     "reason": "Unsupported private optional hand-play interaction semantic shape",
++     "status": "unsupported",
++     "suggestedImplementation": "Add a validated handler and behavioral tests for this field before enabling automation.",
++   },
++ ]
+
+ ❯ packages/rules/tests/regression/interaction-private-optional-runtime.test.ts:107:27
+    105|     }];
+    106|     const loaded = rules.loadAuthoringJson(raw);
+    107|     expect(loaded.report).toEqual([]);
+       |                           ^
+    108|   });
+    109| 
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed | 2 passed (3)
+      Tests  2 failed | 107 passed (109)
+   Start at  16:43:25
+   Duration  7.42s (transform 1.07s, setup 0ms, collect 2.12s, tests 4.40s, environment 0ms, prepare 307ms)
+
