@@ -42,7 +42,6 @@ export interface PlayerState {
   masterCardId: string;
   servantCardId: string;
   vp: number;
-  militaryResult: number;
   mana: number;
   eliminationOrder?: number;
 }
@@ -133,7 +132,6 @@ export interface BattleResultState {
 export interface PlayerScoringBreakdown {
   playerId: string;
   vpDelta: number;
-  militaryDelta: number;
   eliminated: boolean;
   eliminationOrder?: number;
 }

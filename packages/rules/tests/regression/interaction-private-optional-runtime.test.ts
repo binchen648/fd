@@ -81,6 +81,30 @@ describe('P3-TO-13 private optional target interaction gateway', () => {
     malformed.targets[0]!.visibility = 'public';
     expect(isPrivateOptionalHandPlayInteractionCandidate(malformed)).toBe(true);
     expect(isPrivateOptionalHandPlayInteractionSemantic(malformed)).toBe(false);
+
+    // A three-card hand discard is a different Typed effect family. Its count
+    // must not route it through the optional hand-play interaction gateway.
+    const handDiscard = structuredClone(ability);
+    handDiscard.id = 'muramasa-reversed-draw-discard';
+    handDiscard.targets[0]!.count = { min: 3, max: 3 };
+    handDiscard.effects = [{
+      type: 'move_card', target: handDiscard.targets[0]!.id,
+      to: { zone: 'discard', owner: 'controller' },
+    }];
+    expect(isPrivateOptionalHandPlayInteractionCandidate(handDiscard)).toBe(false);
+  });
+
+  it('does not reject a three-card hand move as private optional hand-play during loading', () => {
+    const raw = archive();
+    const card = raw.cards.find((entry: { id: string }) => entry.id === ridingDefinitionId);
+    const ability = card.abilities.find((entry: { id: string }) => entry.id === mountSummonAbilityId);
+    ability.targets[0].count = { min: 3, max: 3 };
+    ability.effects = [{
+      type: 'move_card', target: ability.targets[0].id,
+      to: { zone: 'discard', owner: 'controller' },
+    }];
+    const loaded = rules.loadAuthoringJson(raw);
+    expect(loaded.report).toEqual([]);
   });
 
   it('projects only the owner candidate snapshot and safe interaction metadata', () => {

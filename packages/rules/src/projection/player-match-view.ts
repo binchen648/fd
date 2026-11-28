@@ -81,7 +81,6 @@ function publicPlayer(state: GameState, player: PlayerState): PublicPlayerView {
     servantCardId: player.servantCardId,
     ...(player.locationId ? { locationId: player.locationId } : {}),
     vp: player.vp,
-    militaryResult: player.militaryResult,
     mana: player.mana,
     hand: { count: privateCards(state, player.id, 'hand').length },
     faceDownSkills: { count: privateCards(state, player.id, 'skill').length },
@@ -200,7 +199,6 @@ export function createFdPlaytestV1FivePlayerState(): GameState {
       masterCardId: seat.masterId,
       servantCardId: seat.servantId,
       vp: 0,
-      militaryResult: 0,
       mana: 4,
     })),
     round: {

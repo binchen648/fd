@@ -1,3 +1,4 @@
+import { preEntryEngagedPlayerIds } from '../ability/event-location-equals-controller';
 import starterPack from "../data/cards/starter-pack.json";
 import type { BattleDeclarationState, GameState, PhaseName } from "../schema/game";
 import { createRoundStartEventPlacements, type RoundStartEventDraw } from "./event-engine";
@@ -18,11 +19,12 @@ import { assignInitialPlayerLocations, movePlayer } from "./movement";
 import { resolveBattlefield } from "./combat-resolver";
 import { resolveEffectsForWindow } from "./effect-resolver";
 import { getEnabledLocations } from "./map-engine";
-import { advanceAbilityPhase, processAbilityEvent, processAbilitySystemEvent } from '../ability/interpreter';
+import { copyBattleCloseDrawPlayServerAuthority, expireBattleCloseDrawPlayAuthorityBeforeRound } from '../ability/battle-close-draw-play-authority';
+import { advanceAbilityPhase, battleDrawnPhaseWindow, processAbilityEvent, processAbilitySystemEvent, recordBattlefieldEncounters } from '../ability/interpreter';
 import { flushBattleTerminalEvent, stageBattleTerminalEvent } from '../ability/battle-terminal';
 
 function hasPendingAbilityResolution(state: GameState): boolean {
-  return !!state.abilityRuntime && (!!state.abilityRuntime.pendingDecision || state.abilityRuntime.responseWindows.length > 0 || state.abilityRuntime.hostRequests.length > 0);
+  return !!state.abilityRuntime && (!!state.abilityRuntime.pendingDecision || state.abilityRuntime.responseWindows.length > 0 || state.abilityRuntime.hostRequests.length > 0 || !!battleDrawnPhaseWindow(state));
 }
 
 export interface GameLoopResult {
@@ -333,6 +335,7 @@ function queuePostScoringBattleResultEvents(
       battlefieldId: result.battlefieldId,
       participantPlayerIds: result.participantBreakdowns.map((participant) => participant.playerId),
       winnerPlayerIds: [...result.winnerPlayerIds],
+      ...(result.strongerMatchingAttackWinnerIds ? { strongerMatchingAttackWinnerIds: result.strongerMatchingAttackWinnerIds } : {}),
     })),
   });
   return state;
@@ -476,6 +479,9 @@ export function stepGameLoop(
   }
 
   if (state.round.activePhase === "action" && input?.action?.type === "move") {
+    const movingPlayerId = input.action.playerId;
+    const origin = state.players.find(player => player.id === movingPlayerId)?.locationId;
+    const preEntry = preEntryEngagedPlayerIds(state, origin, input.action.to);
     const movement = movePlayer(state, {
       playerId: input.action.playerId,
       to: input.action.to,
@@ -487,6 +493,8 @@ export function stepGameLoop(
         type: 'after_controller_enters_location',
         playerId: input.action.playerId,
         locationId: input.action.to,
+        preEntryEngagedPlayerIds: preEntry,
+        locationChanged: origin !== input.action.to,
       });
     }
     nextState = {
@@ -525,7 +533,10 @@ export function stepGameLoop(
 
   if (state.round.activePhase === "battle") {
     nextState = runBattlePhase(state);
-    if (hasPendingAbilityResolution(nextState)) return { nextState, transition: { from: 'battle', to: 'battle' } };
+    if (hasPendingAbilityResolution(nextState)) {
+      if (nextState !== state) copyBattleCloseDrawPlayServerAuthority(state, nextState);
+      return { nextState, transition: { from: 'battle', to: 'battle' } };
+    }
     nextState = {
       ...nextState,
       round: {
@@ -556,7 +567,16 @@ export function stepGameLoop(
     };
   }
 
-  if (nextState.abilityRuntime) advanceAbilityPhase(nextState, nextState.round.activePhase, nextState.round.roundNumber);
+  if (nextState !== state) copyBattleCloseDrawPlayServerAuthority(state, nextState);
+  if (nextState.abilityRuntime) {
+    advanceAbilityPhase(nextState, nextState.round.activePhase, nextState.round.roundNumber);
+    if (roundNumber > state.round.roundNumber) {
+      expireBattleCloseDrawPlayAuthorityBeforeRound(nextState, roundNumber);
+      delete nextState.abilityRuntime.battlefieldEncountersThisRound;
+      const locations = new Set(nextState.players.map(player => player.locationId));
+      for (const location of locations) recordBattlefieldEncounters(nextState, location);
+    }
+  }
   return {
     nextState,
     transition,

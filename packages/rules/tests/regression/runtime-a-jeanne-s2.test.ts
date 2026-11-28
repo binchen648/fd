@@ -35,7 +35,23 @@ function makeJeanneArchive() {
         playTiming: { phase: 'action', window: 'controller_play_card_window' },
         abilities: [],
       },
-
+      {
+        id: 'fixture.recycle-keeper',
+        name: 'Recycle Keeper',
+        cardType: 'servant_skill',
+        cardFace: { cost: 0, basePower: 0, attributes: [] },
+        playTiming: { phase: 'action', window: 'controller_play_card_window' },
+        abilities: [
+          {
+            id: 'fixture.recycle-keeper.keep',
+            kind: 'passive',
+            activation: {},
+            effects: [{ type: 'automatic_recycle_keep_gain_counter', counterKey: 'recycle_mark', keepMax: 3, gain: 1, reason: 'automatic_recycle' }],
+            responseWindow: { order: 'turn_order', passBehavior: 'decline_this_window' },
+            execution: { mode: 'automatic', allowedOperations: [] },
+          },
+        ],
+      },
     ],
   };
 }
@@ -211,4 +227,43 @@ describe('Jeanne S2 (JEA-S2-01): multi-player draw, combat playPhase for Luck, p
     expect(state.cards.find(c => c.instanceId === 'p2-deck-luck')?.zone).toBe('deck');
   });
 
+  it.each(['p1', 'p2'] as const)('preserves original controller and installs card.playPhase after automatic_recycle_keep_v1 suspension on %s (B1)', (recyclingPlayer) => {
+    const { session, state } = setup();
+    for (const extra of state.players.slice(2)) extra.status = 'eliminated';
+    state.cards.push({
+      instanceId: `${recyclingPlayer}-keeper`,
+      definitionId: 'fixture.recycle-keeper',
+      zone: 'skill',
+      ownerPlayerId: recyclingPlayer,
+      controllerPlayerId: recyclingPlayer,
+      visibility: { scope: 'owner_only', ownerPlayerId: recyclingPlayer },
+    });
+    state.cards.find(c => c.instanceId === `${recyclingPlayer}-deck-luck`)!.zone = 'discard';
+    playAbilityCardBatch(state, 'p1', [{ cardInstanceId: 'jeanne-s2' }]);
+
+    const activate = session.dispatchPlayerAction('p1', {
+      type: 'activate_ability',
+      cardInstanceId: 'jeanne-s2',
+      abilityId: 'sc-jeanne-2.luck-play',
+    });
+    expect(activate.ok, JSON.stringify(activate.rejection)).toBe(true);
+    expect(state.abilityRuntime!.pendingDecision?.interaction?.kind).toBe('automatic_recycle_keep_v1');
+    expect(state.abilityRuntime!.pendingDecision?.controllerId).toBe(recyclingPlayer);
+
+    const resume = session.dispatchPlayerAction(recyclingPlayer, {
+      type: 'choose_target',
+      decisionId: state.abilityRuntime!.pendingDecision!.id,
+      selectedIds: [],
+    });
+    expect(resume.ok, JSON.stringify(resume.rejection)).toBe(true);
+    expect(state.abilityRuntime!.pendingDecision).toBeUndefined();
+    expect(state.cards.find(c => c.instanceId === 'p1-deck-luck')?.zone).toBe('hand');
+    expect(state.cards.find(c => c.instanceId === 'p2-deck-luck')?.zone).toBe('hand');
+
+    const installed = state.abilityRuntime!.ongoingEffects.find(o => o.sourceCardId === 'jeanne-s2' && o.abilityId === 'sc-jeanne-2.luck-play');
+    expect(installed?.controllerId).toBe('p1');
+    state.round.activePhase = 'battle';
+    state.round.prioritySeat = 1;
+    expect(session.dispatchPlayerAction('p1', { type: 'play_card', cardInstanceId: 'p1-deck-luck' }).ok).toBe(true);
+  });
 });

@@ -15,3 +15,5 @@ export type {
   ProxyConsentRecord,
   ResponseWindowView,
 } from '@fd/game-contracts';
+
+export { printedLegacyBasicAttackFace } from './ability/printed-legacy-basic-attacks';

@@ -1,4 +1,15 @@
+import { ARM_OPPONENT_ACTION_REACTION_COUNTER_EFFECT, HALVE_REACTION_COUNTER_AFTER_BATTLE_EFFECT,
+  SPEND_REACTION_COUNTER_MOVE_ONE_EFFECT, SPEND_REACTION_COUNTER_PLAY_TOP_EFFECT, SPEND_REACTION_COUNTER_PLAY_HAND_FREE_EFFECT,
+  PAY_MANA_GAIN_REACTION_COUNTER_EFFECT, DOUBLE_SOURCE_BASE_POWER_IF_MOVED_EFFECT,
+  containsReactionCounterPrivilegedNode, isAcceptedReactionCounterCapabilityAbility, isAcceptedReactionCounterPlayHandAbility } from './reaction-counter-capability';
+import { containsSourceLocationCastleNode, isAcceptedSourceLocationBasicPowerAbility, isAcceptedSourceLocationManaGainForbidAbility } from './source-location-castle';
+import { isAcceptedBattlePaidCostRefundAbility, isAcceptedConditionalRevealedAttributeMarkerAbility, isAcceptedRevealedBasicGrantMarkerAbility, isConditionalAttributeGrantEffect, isEventBattleOpponentAttackConstraint, isGainManaEqualSelectedPaidCostEffect, isGrantBasicDoubleRemoveEffect, isSourceRevealedCondition } from './revealed-card-mechanics';
+import { isActiveDefeatIgnoreAbility, isCrowdedBattleCondition, isCrowdedTerminalCloseAbility, isDefeatIgnoreRule, isSoloPlayRule, soloPlayDefinition } from './play-alone-defeat-residual';
+import { SAME_LOCATION_MANA_SPEND_REWARD_EFFECT, SELF_MANA_OVERFLOW_POWER_CLOSE_EFFECT, OPPONENT_MANA_OVERFLOW_DEFEAT_EFFECT, LOSE_ALL_MANA_ROUND_POWER_EFFECT, GRANT_SAME_LOCATION_OPPONENTS_MANA_EFFECT, containsManaTransactionPrivilegedNode, isAcceptedManaTransactionAbility } from './mana-transaction-capability';
+import { containsDeckRecycleReplayGrowthPrivilegedNode, isAcceptedDeckRecycleReplayGrowthAbility, isAutomaticRecycleKeepGainCounterEffect, isSpendCounterIgnoreBattleLossEffect, isDiscardBasicReplayCounterEffect, isPhysicalCardReplayGrowthEffect, AUTOMATIC_RECYCLE_KEEP_GAIN_COUNTER_EFFECT, SPEND_COUNTER_IGNORE_BATTLE_LOSS_EFFECT, DISCARD_BASIC_REPLAY_COUNTER_EFFECT, PHYSICAL_CARD_REPLAY_GROWTH_EFFECT } from './deck-recycle-replay-growth-capability';
+import { hasTemporaryCopyTarget } from './temporary-attacks';
 import { isStoredCardValueId } from './card-instance-state';
+import { isStoredModeGate } from './stored-mode-gate';
 import { isActualLossPowerCandidate, lowerActualLossPower } from './actual-loss-power';
 import { isAcceptedBattlefieldPlacement } from './battlefield-placement';
 import { isExactVpTransferCost } from './exact-vp-transfer';
@@ -23,8 +34,13 @@ import { isAcceptedStaticFaceUpCardsPerRoundAbility } from './face-up-cards-per-
 import { isAcceptedLowerVpLoneBattlefieldDeploymentAbility } from './deployment-destinations';
 import { isAcceptedCurrentRoundCombatLossAbsenceCondition } from './current-round-combat-loss-condition';
 import { isAcceptedCurrentRoundCombatWinAbsenceCondition } from './current-round-combat-win-condition';
-import { isAcceptedEventLocationEqualsControllerCondition } from './event-location-equals-controller';
+import { isAcceptedPreEntryEngagementCondition, isAcceptedEventLocationEqualsControllerCondition } from './event-location-equals-controller';
 import { isAcceptedPreBattleDefeatAbility, isPreBattleDefeatCandidate } from './pre-battle-defeat';
+import {
+  CARD_PLAY_COMMAND_SEAL_COST_EFFECT, DEFEAT_ALL_ENGAGED_OPPONENTS_EFFECT, JOINT_OTHER_ATTACK_MODIFIER_EFFECT,
+  containsJointBattlefieldAttackPrivilegedNode, isAcceptedJointBattlefieldAttackAbility,
+  SAME_BATTLEFIELD_TURN_ORDER_ATTACK_EFFECT,
+} from './joint-battlefield-attack-capability';
 import {
   BATTLE_LOSS_VP_WINNER_REWARD_EFFECT,
   isAcceptedBattleLossVpWinnerRewardAbility,
@@ -41,7 +57,7 @@ import {
   isCombatOpponentPowerVpRewardCandidate,
 } from './combat-opponent-power-vp-reward';
 import {
-  OPPONENT_CLOSE_NON_RESIDUAL_TO_ONE_EFFECT,
+  OPPONENT_CLOSE_NON_RESIDUAL_TO_ONE_EFFECT, OPPONENT_CLOSE_ONE_NON_RESIDUAL_EFFECT, selectsAttackToClose,
   isAcceptedOpponentCloseToOneAbility,
   isOpponentCloseToOneCandidate,
 } from './opponent-close-to-one';
@@ -51,12 +67,63 @@ import {
 } from './game-start-player-status-assignment';
 import { isCloseActiveControlledCardRequirement, isRoundPlayBonusEffect } from './round-play-bonus';
 import { locationIds } from '../schema/location';
+import { hiddenLuckBasePowerBridgeModifier } from './resolution-dataflow';
 
+
+import {
+  RELOCATE_DEFINITION_SET_WITHOUT_PLAY_EFFECT, RECALL_ACTIVE_DEFINITION_AND_JOIN_SOURCE_EFFECT,
+  RETRIGGER_ACTIVE_DEFINITION_SET_PLAY_EFFECTS, containsCommanderLifecyclePrivilegedNode,
+  isAcceptedCommanderLifecyclePrivilegedAbility, isDefinitionSetActiveCardCountAtLeastCondition,
+} from './commander-card-lifecycle-capability';
+
+import { BATTLE_LUCK_CLOSE_DRAW_PLAY_EFFECT, containsBattleLuckCloseDrawPlayNode, isAcceptedBattleLuckCloseDrawPlayAbility, isBattleLuckCloseDrawPlayEffect } from './divine-core-capability';
 
 export function node(value: unknown): RuleNode {
   return value !== null && typeof value === 'object' && !Array.isArray(value) ? value as RuleNode : {};
 }
 export function nodes(value: unknown): RuleNode[] { return Array.isArray(value) ? value.map(node) : []; }
+/** A choice option currently supports the typed moved-this-round gate. */
+export function isMovedThisRoundChoiceOptionGate(value: unknown): value is RuleNode[] {
+  if (!Array.isArray(value) || value.length !== 1) return false;
+  const gate = node(value[0]);
+  const left = node(gate.left);
+  return Object.keys(gate).length === 3 && gate.type === 'gt' && gate.right === 0 &&
+    Object.keys(left).length === 1 && left.var === 'controller.movement_distance_this_round';
+}
+/** A choice option also supports a typed controller mana threshold gate. */
+export function isManaThresholdChoiceOptionGate(value: unknown): value is RuleNode[] {
+  if (!Array.isArray(value) || value.length !== 1) return false;
+  const gate = node(value[0]);
+  return Object.keys(gate).length === 2 && gate.type === 'controller_mana_at_least' &&
+    typeof gate.value === 'number' && Number.isSafeInteger(gate.value) && gate.value >= 0;
+}
+
+export const ENCOUNTER_DISCARD_POWER_EFFECT = 'move_encountered_opponent_and_reduce_power_by_discard';
+export const ENCOUNTERED_OPPONENT_SELECTOR = 'opponents_encountered_on_battlefield_this_round';
+
+function containsEncounterDiscardPower(value: unknown): boolean {
+  if (Array.isArray(value)) return value.some(containsEncounterDiscardPower);
+  if (!value || typeof value !== 'object') return false;
+  const entry = node(value);
+  return entry.type === ENCOUNTER_DISCARD_POWER_EFFECT || Object.values(entry).some(containsEncounterDiscardPower);
+}
+
+export function isAcceptedEncounterDiscardPowerAbility(ability: AuthoringAbility): boolean {
+  const target = ability.targets[0];
+  const effect = ability.effects[0];
+  const gate = ability.conditions[0];
+  const count = node(target?.count);
+  return ability.kind === 'phase_action' && ability.activation.phase === 'combat' &&
+    ability.activation.opens === 'controller_combat_action_window' && ability.activation.requiresSourceState === 'active' &&
+    ability.execution.mode === 'automatic' && ability.effects.length === 1 &&
+    effect?.type === ENCOUNTER_DISCARD_POWER_EFFECT && Object.keys(effect).length === 2 && typeof effect.targetRef === 'string' &&
+    ability.targets.length === 1 && target?.type === 'player' && target.selector === ENCOUNTERED_OPPONENT_SELECTOR &&
+    target.id === effect.targetRef && Object.keys(target).length === 4 &&
+    count.min === 1 && count.max === 1 && Object.keys(count).length === 2 &&
+    ability.conditions.length === 1 && gate?.type === 'exists_target' && gate.targetRef === target.id &&
+    Object.keys(gate).length === 2 && ability.creates.length === 0 && ability.ruleModifiers.length === 0;
+}
+
 export function str(value: unknown): string { return typeof value === 'string' ? value : ''; }
 
 /** Only the signed printed turn-cost arithmetic is admitted at this boundary. */
@@ -70,24 +137,57 @@ function validPrintedRoundCost(expression: unknown, depth = 0): boolean {
     term.args.every(argument => validPrintedRoundCost(argument, depth + 1));
 }
 
+export function isAcceptedUsedPhaseAbilityConstraint(c: RuleNode): boolean {
+  const phases = c.phases;
+  return str(c.type) === 'card_used_ability_in_phase' &&
+    Array.isArray(phases) && phases.length > 0 &&
+    phases.every((p) => ['preparation', 'advance', 'action', 'combat'].includes(str(p))) &&
+    new Set(phases).size === phases.length &&
+    Object.keys(c).every((key) => ['type', 'phases'].includes(key));
+}
+
+export function isAcceptedMovementForbidEdgesModifier(m: RuleNode): boolean {
+  const scope = node(m.scope);
+  const fromIds = m.fromLocationIds;
+  const toIds = m.toLocationIds;
+  const validLocs = (v: unknown) => Array.isArray(v) && v.length > 0 &&
+    v.every((id) => (locationIds as readonly string[]).includes(str(id)));
+  return m.operation === 'forbid' && m.rule === 'movement.forbid_edges' &&
+    validLocs(fromIds) && validLocs(toIds) &&
+    (m.bidirectional === undefined || typeof m.bidirectional === 'boolean') &&
+    ['controller', 'self', 'all_players', 'all_opponents'].includes(str(scope.subject)) &&
+    Object.keys(scope).every((k) => k === 'subject') &&
+    Object.keys(m).every((k) => ['id', 'printedClause', 'operation', 'rule', 'scope', 'fromLocationIds', 'toLocationIds', 'bidirectional', 'lifecycle'].includes(k));
+}
+
 function isAcceptedMagicResistanceIndependentModifierLifecycle(rawAbility: RuleNode, modifier: RuleNode): boolean {
   if (str(rawAbility.kind) !== 'phase_action') return false;
   const activation = node(rawAbility.activation);
   if (str(activation.phase) !== 'combat' || str(activation.opens) !== 'controller_combat_action_window' ||
     str(activation.requiresSourceState) !== 'active' ||
     !Object.keys(activation).every((key) => ['phase', 'opens', 'requiresSourceState'].includes(key))) return false;
-  if (nodes(rawAbility.conditions).length !== 0 || nodes(rawAbility.targets).length !== 0 ||
+  if (nodes(rawAbility.conditions).length !== 0 && !isStoredModeGate(rawAbility.conditions) || nodes(rawAbility.targets).length !== 0 ||
     (Array.isArray(rawAbility.cost) ? nodes(rawAbility.cost).length !== 0 : rawAbility.cost !== undefined) ||
     nodes(rawAbility.effects).length !== 0 || nodes(rawAbility.creates).length !== 0 || nodes(rawAbility.ruleModifiers).length !== 1 ||
     Object.keys(node(rawAbility.lifecycle)).length !== 0 || Object.keys(node(rawAbility.responseWindow)).length !== 0 ||
     Object.keys(node(rawAbility.limit)).length !== 0 || Object.keys(node(rawAbility.visibility)).length !== 0) return false;
   const scope = node(modifier.scope); const constraints = nodes(scope.constraints); const lifecycle = node(modifier.lifecycle);
-  return str(modifier.type) === 'combat_power_modifier' && modifier.operation === 'set' && modifier.rule === 'attack.currentPower' &&
-    Number(modifier.value) === 0 && Number.isFinite(Number(modifier.value)) &&
+  const c0 = constraints[0];
+  const isNotMagic = !!c0 && str(c0.type) === 'not' && Object.keys(c0).every((key) => ['type', 'condition'].includes(key)) &&
+    str(node(c0.condition).type) === 'has_attribute' && str(node(c0.condition).attribute) === '魔术' &&
+    Object.keys(node(c0.condition)).every((key) => ['type', 'attribute'].includes(key));
+  const validConstraint = constraints.length === 1 && (
+    (str(c0!.type) === 'has_attribute' && str(c0!.attribute) === '魔术' &&
+      Object.keys(c0!).every((key) => ['type', 'attribute'].includes(key))) ||
+    isNotMagic ||
+    isAcceptedUsedPhaseAbilityConstraint(c0!));
+  const isSetZero = modifier.operation === 'set' && Number(modifier.value) === 0;
+  const isAddNegative = modifier.operation === 'add' && Number.isSafeInteger(modifier.value) && Number(modifier.value) < 0;
+  return str(modifier.type) === 'combat_power_modifier' && (isSetZero || isAddNegative) && modifier.rule === 'attack.currentPower' &&
+    Number.isFinite(Number(modifier.value)) &&
     str(scope.controller) === 'engaged_opponents_same_battlefield' && str(scope.object) === 'attack_card' &&
     Object.keys(scope).every((key) => ['controller', 'object', 'constraints'].includes(key)) &&
-    constraints.length === 1 && str(constraints[0]!.type) === 'has_attribute' && str(constraints[0]!.attribute) === '魔术' &&
-    Object.keys(constraints[0]!).every((key) => ['type', 'attribute'].includes(key)) &&
+    validConstraint &&
     str(lifecycle.duration) === 'this_round' && Object.keys(lifecycle).every((key) => key === 'duration') &&
     Object.keys(modifier).every((key) => ['id', 'printedClause', 'type', 'operation', 'rule', 'scope', 'value', 'lifecycle'].includes(key));
 }
@@ -259,8 +359,29 @@ export function declaredStoredCardValueIds(card: RuleNode): Set<string> {
   return ids;
 }
 
+import {
+  REVEAL_SELECTED_HAND_FOR_PRINTED_POWER, isAcceptedSelectedHandPowerAbility,
+  containsOwnerSelfNode, containsRevealHandRoundPowerEffect, isAcceptedRevealHandRoundPowerAbility, isRevealHandRoundPowerEffect,
+  isSameLocationAbilityImmunity, isSourcePlayVpLossAbility, isTemporaryConcealmentAbility, REVEAL_HAND_ROUND_POWER_EFFECT,
+  SOURCE_PLAY_VP_LOSS, TEMPORARY_SERVANT_CONCEALMENT,
+} from './owner-self-mechanics';
+
 const supportedTypes = new Set([
-  'apply_defeat_status', 'store_card_value',
+  'drain_entering_opponent_mana', 'grant_same_location_mana_then_close_source',
+  ENCOUNTER_DISCARD_POWER_EFFECT,
+  BATTLE_LUCK_CLOSE_DRAW_PLAY_EFFECT,
+  REVEAL_HAND_ROUND_POWER_EFFECT, REVEAL_SELECTED_HAND_FOR_PRINTED_POWER, SOURCE_PLAY_VP_LOSS, TEMPORARY_SERVANT_CONCEALMENT,
+  RELOCATE_DEFINITION_SET_WITHOUT_PLAY_EFFECT, RECALL_ACTIVE_DEFINITION_AND_JOIN_SOURCE_EFFECT,
+  RETRIGGER_ACTIVE_DEFINITION_SET_PLAY_EFFECTS, 'card_count_at_least',
+  CARD_PLAY_COMMAND_SEAL_COST_EFFECT, DEFEAT_ALL_ENGAGED_OPPONENTS_EFFECT, JOINT_OTHER_ATTACK_MODIFIER_EFFECT,
+  SAME_BATTLEFIELD_TURN_ORDER_ATTACK_EFFECT,
+  ARM_OPPONENT_ACTION_REACTION_COUNTER_EFFECT, HALVE_REACTION_COUNTER_AFTER_BATTLE_EFFECT,
+  SPEND_REACTION_COUNTER_MOVE_ONE_EFFECT, SPEND_REACTION_COUNTER_PLAY_TOP_EFFECT, SPEND_REACTION_COUNTER_PLAY_HAND_FREE_EFFECT,
+  PAY_MANA_GAIN_REACTION_COUNTER_EFFECT, DOUBLE_SOURCE_BASE_POWER_IF_MOVED_EFFECT, 'effect_playable_face_up',
+  AUTOMATIC_RECYCLE_KEEP_GAIN_COUNTER_EFFECT, SPEND_COUNTER_IGNORE_BATTLE_LOSS_EFFECT,
+  DISCARD_BASIC_REPLAY_COUNTER_EFFECT, PHYSICAL_CARD_REPLAY_GROWTH_EFFECT,
+  SAME_LOCATION_MANA_SPEND_REWARD_EFFECT, SELF_MANA_OVERFLOW_POWER_CLOSE_EFFECT, OPPONENT_MANA_OVERFLOW_DEFEAT_EFFECT, LOSE_ALL_MANA_ROUND_POWER_EFFECT, GRANT_SAME_LOCATION_OPPONENTS_MANA_EFFECT,
+  'apply_defeat_status', 'store_card_value', 'close_cards', 'copy_temporary_attack', 'create_temporary_attack',
   'replace_phase_abilities', 'schedule_at_player_action_end',
   'play_card_group',
   'reveal_hands', 'play_revealed_card', 'close_active_controlled_card', 'schedule_round_bonus',
@@ -271,22 +392,24 @@ const supportedTypes = new Set([
   'create_card', 'pay_mana', 'move_source_card', 'integer', 'lte', 'gt', 'exists_target', 'played_this_round',
   'or', 'and', 'not', 'not_card_type', 'is_attack', 'has_attribute', 'not_source_card', 'has_card_id',
   'source_card_in_zone', 'controller_at_location_kind', 'reachable_along_arrows', 'can_adjust_mana',
+  'forbid_other_players_at_active_source_location_mana_gain', 'set_source_location_basic_base_power_multiplier_from_choice',
+  'source_revealed', 'grant_controller_basic_attack_double_base_remove_action_while_source_revealed', 'gain_attribute_if_owned_definition_revealed', 'gain_mana_equal_selected_card_paid_cost', 'controlled_by_event_battle_opponent_at_controller_location',
   'event_played_card_has_attribute', 'source_reversed', 'transform_event_source_card',
   'event_location_is',
 
-  'controller_won_battle', 'controller_sole_winner', 'controller_mana_at_least', 'min_mana',
+  'winner_faced_stronger_matching_attack', 'controller_won_battle', 'controller_sole_winner', 'controller_mana_at_least', 'min_mana',
   // New types for 5 servants
   'opponents_random_discard',,
   'choice',,
   'create_status', 'terrain_multiplier', 'controller_seat_in_first_half',
-  'controller_at_battlefield',
+  'controller_at_battlefield', 'controller_engaged_in_battle',
   'controller_servant_revealed', 'choice_is', 'hide_servant_true_name', 'close_source_card',
   'controller_at_battlefield_with_exactly_one_opponent',
   'reverse_situation_and_event_power_modifiers',
   'controller_played_highest_cost_noble_phantasm_in_battle_this_round',
   'controller_strict_second_battle_power', 'defeat_highest_power_opponents',
   'highest_cost_noble_phantasm_cost_at_least', 'selected_count_at_least',
-  'create_modifier', 'attribute_bonus', 'not_location_kind', 'power_bonus', 'terrain_bonus', 'card_not_on_board', 'card_on_controller_battlefield', 'not_card_id',
+  'create_modifier', 'attribute_bonus', 'not_location_kind', 'location_kind', 'power_bonus', 'terrain_bonus', 'card_not_on_board', 'card_on_controller_battlefield', 'not_card_id',
   // Master authoring adapters
   'record_master_directive', 'adjust_command_seals', 'set_mana', 'create_independent_deck',
   'draw_from_independent_deck', 'activate_card_by_id', 'replace_card_in_deck', 'return_card_by_definition',
@@ -315,15 +438,54 @@ const supportedTypes = new Set([
   // FB2-33 event combat outcome conditions
   'event_player_won_combat', 'event_player_lost_combat',
   // FB2-43 exact movement-event location relation condition
-  'event_location_equals_controller',
+  'event_location_equals_controller', 'event_controller_was_engaged_before_entry',
   // FB2-45 exact action-phase pre-battle defeat selector/effect tokens; gated by whole-ability classifier below.
   'defeat_player', 'no_attack_played_this_round_with_attribute',
   // FB2-46 exact battle-loss VP -> same-result winners transaction; gated by whole-ability classifier below.
-  BATTLE_LOSS_VP_WINNER_REWARD_EFFECT, COMBAT_OPPONENT_POWER_VP_REWARD_EFFECT, OPPONENT_CLOSE_NON_RESIDUAL_TO_ONE_EFFECT,
+  BATTLE_LOSS_VP_WINNER_REWARD_EFFECT, COMBAT_OPPONENT_POWER_VP_REWARD_EFFECT, OPPONENT_CLOSE_NON_RESIDUAL_TO_ONE_EFFECT, OPPONENT_CLOSE_ONE_NON_RESIDUAL_EFFECT,
   // FB2-29 source-owner relational power/return primitives
   'adjust_round_total_power', 'schedule_source_card_return',
   // FB2-39 exact game-start player-status assignment
   'add_status',
+  // OZY-S3-01: check whether a specific card is placed at another location
+  'card_placed_at_other_location',
+  // BAR-S1-02: card used an action/combat phase ability this round
+  'card_used_ability_in_phase',
+  // BAR-S3-01: action-turn-start restricted draw-2 and discard-non-special-to-play-skill
+  'draw_restricted_play_pool', 'discard_restricted_draw_to_play_skill', 'in_restricted_drawn_pool',
+  // OBE-S2-01: activate source skill on true name reveal and gain permanently captured first-activation round VP
+  'activate_source_skill_and_gain_first_activation_round_vp',
+  // CBT-POST-BATTLE: POOL40 combat settlement primitives
+  'steal_vp', 'active_opponents_count_equals',
+  // AST-S2-01: per-card opponent binary choice (close+refund or pay mana to prevent)
+  'close_engaged_opponent_attacks_with_pay_or_refund',
+  // MEL-S1-01: reveal passive source card and replace controller servant package
+  'reveal_source_card', 'replace_controller_servant',
+  // MUR-S1-S2: remove selected cards & accumulate base power counter + sole play this round
+  'remove_selected_cards_and_accumulate_base_power', 'sole_play_this_round',
+  // HOK-S1-S2: temporary remove+place and color token attribute override
+  'temporarily_remove_attack_and_place_hand_card', 'override_card_attributes_until_round_end',
+  // AST-S3-01: close same-location skill with volunteer mana pledges
+  'close_same_location_skill_with_volunteer_mana',
+  // NUR-S1-RESTART: intercept defeat and restart current round from preparation
+  'restart_round_from_preparation',
+  // FACEDOWN-ACTIVATE: Leonidas S3, Kotarou S2/S3, Hijikata S2/S3 primitives
+  'activate_facedown_attack_in_combat', 'settle_facedown_stratagems',
+  'remove_source_and_replace_hand_with_cards', 'controller_has_two_distinct_attribute_basic_attacks',
+  // DAV-S2-SHOP: Da Vinci S2 independent shop deck & turn-order VP buyout auction
+  'start_shop_auction',
+  // SCA-S3-01: Scathach S3 drain engaged opponents mana to 0 and defeat those losing < threshold
+  'drain_engaged_opponents_mana_or_defeat',
+  // HSR-S2-01: HassanSer S2 Kiss of Death close same-battlefield basic card & both lose VP
+  'close_same_battlefield_basic_and_both_lose_vp',
+  // NOB-S1-01: Nobunaga S1 voluntary upkeep, permanent power cap +7, defeat+close attribute controllers
+  'optional_pay_mana_or_close_source', 'increment_source_permanent_power',
+  'defeat_and_close_attribute_controllers_at_battlefield',
+  // LEO-S2-S3: Leonidas S2 next-round total power from opponent attack
+  'gain_next_round_total_power_from_selected_attack',
+  // ORI-S1-S2: Orion S1 post-activation basic power & same-attr bonus + S2 residual Luck until loss
+  'grant_post_activation_basic_power_and_same_attr_bonus',
+  'add_attribute_basic_from_hand_or_deck_as_residual_until_loss',
 ]);
 const formulaOps = new Set(['const', 'var', 'add', 'multiply', 'min', 'ceil', 'floor', 'divide', 'count_cards', 'gt', 'lte']);
 /** FD-CANONICAL-EFFECT-IR: every rule modifier must name a rule that has a real reader. */
@@ -331,12 +493,15 @@ export const ruleModifierOperations = ['add', 'set', 'ignore', 'lock', 'exclude'
 export const ruleModifierRules = [
   'attack.currentPower', 'card.currentPower', 'card.manaCost', 'battle.totalPower',
   'effect_prevention', 'use_skill_card', 'play_card_attribute',
-  'enter_or_leave_current_battlefield', 'terrain_and_external_servant_or_npc_effects', 'movement.reverse_arrows',
+  'enter_or_leave_current_battlefield', 'terrain_and_external_servant_or_npc_effects', 'movement.reverse_arrows', 'movement.forbid_edges',
   'situation_restrictions', 'situation_play_forbid',
   'skill_zone_mana_requirement', 'skill_zone_mana_at_least',
   'netherworld_protection', 'command_spell_phase', 'opponent_ability_effects', 'immune_to_defeat', 'deployment.requirement',
   // 远隔操作（basic.preparation）：卡面声明，结算侧读规则名
   'terrain.multiplier', 'battle.winVpBonus',
+  'ruler_seal.vp_reward', 'ruler_seal.first_option_add_attack_card',
+  'card.ability_uses_per_round', 'location.resource_gain', 'battle.win_vp_multiplier', 'card.attributes',
+  'card.allow_face_down_play',
 ] as const;
 /** Narrow accepted contract for live card-cost auras; malformed filters must not broaden into unfiltered discounts. */
 export function validManaCostAuraModifier(modifier: RuleNode): boolean {
@@ -352,6 +517,7 @@ export function validManaCostAuraModifier(modifier: RuleNode): boolean {
   };
   const validFilterList = (value: unknown) => value === undefined || Array.isArray(value) && value.every(entry => validFilter(entry));
   return modifier.operation === 'add' && Number.isSafeInteger(modifier.value) && modifier.constraints === undefined &&
+    (modifier.max === undefined || (Number.isSafeInteger(modifier.max) && Number(modifier.max) >= 0)) &&
     validFilterList(modifier.conditions) && validFilterList(scope.constraints) &&
     scope.location === 'source_location' && Array.isArray(scope.zone) && scope.zone.length > 0 &&
     scope.zone.every(zone => ['hand', 'skill'].includes(str(zone))) &&
@@ -359,22 +525,24 @@ export function validManaCostAuraModifier(modifier: RuleNode): boolean {
     ['all_players', 'controller', 'self', 'players_at_same_location', 'opponents_at_same_location',
       'players_at_same_battlefield', 'opponents_at_same_battlefield'].includes(str(scope.subject));
 }
-const triggers = new Set(['on_use_declared', 'on_card_played', 'controller_action_window', 'controller_combat_action_window',
-  'after_controller_action_turn_ended',
+const triggers = new Set(['after_player_spends_mana', 'after_controller_mana_overflow', 'after_player_mana_overflow', 'on_use_declared', 'on_card_played', 'on_source_card_closed', 'controller_action_window', 'controller_combat_action_window',
+  'after_controller_action_turn_ended', 'on_controller_action_turn_start', 'on_engaged_opponent_eliminated', 'on_true_name_revealed',
   'after_battle_result_determined', 'after_controller_wins_battle', 'after_controller_gains_victory', 'when_formula_condition_met',
   // New triggers for 5 servants
-  'after_controller_loses_battle', CONTROLLER_DEFEATED_TRIGGER, 'while_active', 'when_power_calculation_applied',
+  'after_controller_loses_battle', 'before_controller_loses_battle', CONTROLLER_DEFEATED_TRIGGER, 'while_active', 'when_power_calculation_applied',
   'after_battle_ended', 'after_player_deployed_to_battlefield', 'when_play_requirements_checked',
   // Master triggers
   'game_start', 'after_controller_enters_location', 'after_controller_loses_all_command_seals',
-  'round_end', 'after_controller_first_loses_battle', 'after_battle_power_calculated',
+  'round_start', 'round_end', 'after_controller_first_loses_battle', 'after_battle_power_calculated',
   'on_card_enters_skill_zone',
 
   'before_situation_or_event_resolves', 'when_movement_options_requested',
   // 部署到任意地点（含非战场，如魔术工房）
   'after_player_deployed_to_location',
+  // 任意玩家败北或淘汰
+  'on_any_player_defeated_or_eliminated',
 ]);
-const mechanicKeys = new Set(['attributesFromBinding', 'roundOffset', 'after', 'drawCards', 'extraNormalPlays', 'type', 'id', 'printedClause', 'scope', 'subject', 'owner', 'player', 'target', 'amount', 'count',
+const mechanicKeys = new Set(['skillPlayGain', 'commandSealUseGain', 'moveToControllerBattlefieldGain', 'moveAwardOncePerPlayerPerRound', 'rounding', 'direction', 'manaCost', 'minimumMovementDistance', 'multiplier','manaCost', 'basePowerMultiplier', 'removeAfter', 'minimumSpent', 'rewardMana', 'powerBonus', 'closeAfterBattle', 'powerPerMana', 'mandatory', 'sameBattlefield', 'attributesFromBinding', 'roundOffset', 'after', 'drawCards', 'extraNormalPlays', 'costMultiplier', 'fixedManaCost', 'actionAbilityUses', 'stealVpAmount', 'shopDeckCardIds', 'drawCount', 'buyoutVpCost', 'instantWinCardId', 'awardZone', 'manaLossThreshold', 'vpLoss', 'maxBonus', 'basicPowerBonus', 'sameAttributeTotalPowerBonus', 'minSameAttributeAttacks', 'extraUseManaCost', 'type', 'id', 'printedClause', 'scope', 'subject', 'owner', 'player', 'target', 'amount', 'count',
   'lossAmount', 'winnerRewardAmount',
   'resultZone', 'visibility', 'to', 'from', 'optional', 'excluding', 'branches', 'if', 'then', 'else', 'cardId', 'zone',
   'var', 'op', 'args', 'left', 'right', 'formula', 'formulaRef', 'printedExpression', 'constraints', 'value', 'min', 'max',
@@ -406,7 +574,10 @@ const mechanicKeys = new Set(['attributesFromBinding', 'roundOffset', 'after', '
   'aggregate', 'operation', 'random', 'activate', 'deactivate', 'ignoreEngagement', 'locationIds', 'locationId',
   // Declarative target selectors, result bindings and resolution snapshots
   'selector', 'playerIds', 'read', 'prev', 'onFailure', 'transaction', 'snapshot', 'bindings', 'attributes',
-  'targetsFromBinding', 'flag',
+  'targetsFromBinding', 'flag', 'phases', 'fromLocationIds', 'toLocationIds', 'bidirectional', 'discardTarget', 'skillTarget', 'manaDiscount', 'preventManaCost', 'refundManaBonus',
+  'requiredServantId', 'servantId', 'deckCardIds', 'skillCardIds', 'revealTrueName',
+  'counterKey', 'grantSourcePower', 'removeTarget', 'placeTarget', 'maxAssignments', 'definitionIds',
+  'maxHelperManaPerPlayer', 'helperRewardVp',
 
 ]);
 
@@ -442,11 +613,12 @@ export function isAcceptedSourceBoundAggregate(n: RuleNode): boolean {
     Object.keys(node(n.scope)).length === 1 && node(n.scope).subject === 'controller' &&
     Object.keys(n).every(k=>['type','operation','aggregate','scope','amount','duration','sourceMustRemainActive'].includes(k));
 }
-function invalidSourceBoundAggregate(value: unknown): boolean {
-  if (Array.isArray(value)) return value.some(invalidSourceBoundAggregate);
+function invalidSourceBoundAggregate(value: unknown, permittedModifier?: RuleNode): boolean {
+  if (value === permittedModifier) return false;
+  if (Array.isArray(value)) return value.some(child => invalidSourceBoundAggregate(child, permittedModifier));
   if (!value || typeof value !== 'object') return false;
   const n=node(value);
-  return (n.sourceMustRemainActive !== undefined && !isAcceptedSourceBoundAggregate(n) && !isAcceptedSourceCardModifier(n)) || Object.values(n).some(invalidSourceBoundAggregate);
+  return (n.sourceMustRemainActive !== undefined && !isAcceptedSourceBoundAggregate(n) && !isAcceptedSourceCardModifier(n)) || Object.values(n).some(child => invalidSourceBoundAggregate(child, permittedModifier));
 }
 function containsSourceBoundAggregate(value: unknown): boolean {
   if (Array.isArray(value)) return value.some(containsSourceBoundAggregate);
@@ -467,6 +639,59 @@ function invalidTerrainLayer(value: unknown): boolean {
   return (n.layer !== undefined && !isAcceptedTerrainLayer(n)) || Object.values(n).some(invalidTerrainLayer);
 }
 /** Load an object or JSON text. Unsupported mechanics are retained as report entries and disabled. */
+export function isAcceptedLocationManaTrigger(ability: AuthoringAbility): boolean {
+  const effect = ability.effects[0];
+  if (ability.kind !== 'forced_trigger' || ability.activation.requiresSourceState !== 'active' ||
+      Object.keys(ability.activation).length !== 2 || ability.effects.length !== 1 || !effect ||
+      Object.keys(effect).length !== 2 || ability.targets.length || ability.cost.length || ability.creates.length ||
+      ability.ruleModifiers.length || Object.keys(ability.lifecycle).length || Object.keys(ability.limit).length ||
+      ability.responseWindow.opens) return false;
+  if (effect.type === 'grant_same_location_mana_then_close_source') {
+    return effect.amount === 3 && ability.activation.trigger === 'after_controller_loses_battle' && ability.conditions.length === 0;
+  }
+  const required = ['event_player_is_opponent', 'event_location_equals_controller', 'controller_at_battlefield'];
+  return effect.type === 'drain_entering_opponent_mana' && effect.amount === 2 &&
+    ability.activation.trigger === 'after_controller_enters_location' && ability.conditions.length === required.length &&
+    required.every(type => ability.conditions.some(condition => condition.type === type && Object.keys(condition).length === 1));
+}
+
+export const STRONGER_MATCHING_ATTACK_WIN_CONDITION = 'winner_faced_stronger_matching_attack';
+
+export function isPostScoringAttackComparisonPenalty(ability: AuthoringAbility | RuleNode): boolean {
+  const activation = node(ability.activation);
+  const conditions = nodes(ability.conditions);
+  const effects = nodes(ability.effects);
+  const effect = effects[0];
+  return ability.kind === 'forced_trigger' && activation.trigger === 'after_battle_ended' &&
+    activation.requiresSourceState === 'active' && Object.keys(activation).length === 2 &&
+    conditions.length === 1 && conditions[0]?.type === STRONGER_MATCHING_ATTACK_WIN_CONDITION &&
+    Object.keys(conditions[0]).length === 1 && effects.length === 1 && effect?.type === 'adjust_victory_points' &&
+    effect.amount === -3 && (effect.player === undefined || effect.player === 'controller') &&
+    Object.keys(effect).every(key => ['type', 'player', 'amount'].includes(key)) &&
+    !Object.keys(node(ability.limit)).length && !Object.keys(node(ability.lifecycle)).length && !node(ability.responseWindow).opens &&
+    (['targets', 'cost', 'creates', 'ruleModifiers'] as const).every(key => ability[key] === undefined ||
+      (Array.isArray(ability[key]) && (ability[key] as unknown[]).length === 0));
+}
+
+export function isBattleOpponentCountReward(ability: AuthoringAbility | RuleNode): boolean {
+  const activation = node(ability.activation);
+  const conditions = nodes(ability.conditions);
+  const effects = nodes(ability.effects);
+  const effect = effects[0];
+  const amount = node(effect?.amount);
+  return ability.kind === 'forced_trigger' && activation.trigger === 'after_controller_wins_battle' &&
+    activation.requiresSourceState === 'active' && Object.keys(activation).length === 2 &&
+    !Object.keys(node(ability.limit)).length && !Object.keys(node(ability.lifecycle)).length &&
+    !node(ability.responseWindow).opens &&
+    conditions.length === 1 && conditions[0]?.type === 'controller_won_battle' && Object.keys(conditions[0]).length === 1 &&
+    effects.length === 1 && effect?.type === 'adjust_victory_points' &&
+    (effect.player === undefined || effect.player === 'controller') &&
+    Object.keys(effect).every(key => ['type', 'player', 'amount'].includes(key)) &&
+    amount.op === 'var' && amount.var === 'battle_opponent_count' && Object.keys(amount).length === 2 &&
+    (['targets', 'cost', 'creates', 'ruleModifiers'] as const).every(key => ability[key] === undefined ||
+      (Array.isArray(ability[key]) && (ability[key] as unknown[]).length === 0));
+}
+
 export function loadAuthoringJson(input: unknown): AuthoringPack {
   const root = node(typeof input === 'string' ? JSON.parse(input) : structuredClone(input));
   if (root.schemaVersion !== 'fd-card-authoring-v1' || !Array.isArray(root.cards) || !str(root.id)) throw new Error('Invalid authoring archive');
@@ -515,6 +740,14 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
       }
       for (const [key, child] of Object.entries(entry)) validateStoredNodes(child, `${path}.${key}`, usageChildRole(role, key, entry), abilityId);
     };
+    const usageReferenceIssue = (n: RuleNode, abilityId?: string): string | undefined => {
+      const counted = nodes(raw.abilities).find(ability => str(ability.id) === str(n.id));
+      if (!abilityId || !counted || str(node(counted.limit).type) !== 'per_round' ||
+        Object.keys(n).some(key => key !== 'formulaRef' && key !== 'id')) {
+        return 'Usage references require a declared same-card per_round ability';
+      }
+      return undefined;
+    };
     const validateFormulaNode = (root: RuleNode, path: string, abilityId?: string): void => {
       let budget = 64;
       const visit = (value: unknown, depth: number, nodePath: string): void => {
@@ -528,7 +761,10 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
         const current = value as RuleNode;
         const op = str(current.op);
         if (!op) {
-          if (!str(current.var) && !['cardFace.basePower', 'card.storedValue'].includes(str(current.formulaRef))) issue(nodePath, 'Formula node requires op or var', abilityId);
+          if (str(current.formulaRef) === 'ability.usesThisRound') {
+            const reason = usageReferenceIssue(current, abilityId);
+            if (reason) issue(`${nodePath}.formulaRef`, reason, abilityId);
+          } else if (!str(current.var) && !['cardFace.basePower', 'card.storedValue'].includes(str(current.formulaRef))) issue(nodePath, 'Formula node requires op or var', abilityId);
           return;
         }
         const arity = formulaArity[op];
@@ -544,10 +780,22 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
       visit(root, 0, path);
     };
     let declaredResultBindings = new Set<string>();
+    let permittedSourceBaseMultiplier: RuleNode | undefined;
     const scan = (value: unknown, path: string, abilityId?: string): void => {
       if (Array.isArray(value)) { value.forEach((v, i) => scan(v, `${path}[${i}]`, abilityId)); return; }
       if (!value || typeof value !== 'object') return;
       const n = node(value);
+      if (['drain_entering_opponent_mana', 'grant_same_location_mana_then_close_source'].includes(str(n.type)) && path !== 'effects[0]') {
+        issue(path, 'Location mana trigger requires a direct effect', abilityId);
+      }
+      if (n.type === REVEAL_SELECTED_HAND_FOR_PRINTED_POWER && path !== 'effects[0]') {
+        issue(path, 'Selected hand reveal requires its direct action effect', abilityId);
+      }
+      if (n.type === STRONGER_MATCHING_ATTACK_WIN_CONDITION &&
+          (path !== 'conditions[0]' || !nodes(raw.abilities).some(ability =>
+            ability.id === abilityId && isPostScoringAttackComparisonPenalty(ability)))) {
+        issue(path, 'Stronger matching attack comparison requires the exact post-scoring penalty', abilityId);
+      }
       if (n.type === 'player_flag_number_not_current_round') {
         if (!path.startsWith('conditions')) issue(path, n.key === 'combatWinRound'
           ? 'Current-round combat-win absence condition is supported only under ability conditions'
@@ -562,7 +810,145 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
       if (n.type === 'add_status' && !path.startsWith('effects')) {
         issue(path, 'Player-status assignment is supported only by the exact game-start effect envelope', abilityId);
       }
-      for (const key of Object.keys(n)) if (!mechanicKeys.has(key)) issue(`${path}.${key}`, 'Unmapped mechanic field', abilityId);
+      if (n.type === 'source_revealed' && !isSourceRevealedCondition(n)) issue(path, 'source_revealed must use the exact no-argument condition shape', abilityId);
+      if (n.type === 'controlled_by_event_battle_opponent_at_controller_location' && !isEventBattleOpponentAttackConstraint(n)) issue(path, 'battle-opponent target constraint must use the exact shape', abilityId);
+      if (n.type === 'grant_controller_basic_attack_double_base_remove_action_while_source_revealed' && !isGrantBasicDoubleRemoveEffect(n)) issue(path, 'revealed-source basic-action grant must use the exact supported shape', abilityId);
+      if (n.type === 'gain_attribute_if_owned_definition_revealed' && !isConditionalAttributeGrantEffect(n)) issue(path, 'revealed-definition attribute grant must use the exact supported shape', abilityId);
+      if (n.type === 'gain_mana_equal_selected_card_paid_cost' && !isGainManaEqualSelectedPaidCostEffect(n)) issue(path, 'selected-card paid-cost mana effect must use the exact supported shape', abilityId);
+      const reactionEffect = containsReactionCounterPrivilegedNode(n) &&
+        [ARM_OPPONENT_ACTION_REACTION_COUNTER_EFFECT, HALVE_REACTION_COUNTER_AFTER_BATTLE_EFFECT,
+          SPEND_REACTION_COUNTER_MOVE_ONE_EFFECT, SPEND_REACTION_COUNTER_PLAY_TOP_EFFECT, SPEND_REACTION_COUNTER_PLAY_HAND_FREE_EFFECT,
+          PAY_MANA_GAIN_REACTION_COUNTER_EFFECT, DOUBLE_SOURCE_BASE_POWER_IF_MOVED_EFFECT].includes(n.type as never);
+      const exactRecycleNode = isAutomaticRecycleKeepGainCounterEffect(n) || isSpendCounterIgnoreBattleLossEffect(n) ||
+        isDiscardBasicReplayCounterEffect(n) || isPhysicalCardReplayGrowthEffect(n);
+      const commanderNode = containsCommanderLifecyclePrivilegedNode({ type: n.type }) || isDefinitionSetActiveCardCountAtLeastCondition(n);
+      for (const key of Object.keys(n)) if (!mechanicKeys.has(key) &&
+          !(isBattleLuckCloseDrawPlayEffect(n) && ['discardAttribute', 'maxClosePerOpponent', 'excludePerGame', 'refund',
+            'drawCount', 'playDrawnCard', 'immediatePlayQuota', 'actionAbilityPermission'].includes(key)) &&
+          !(isRevealHandRoundPowerEffect(n) && ['minBasePower', 'perCard'].includes(key)) &&
+          !(commanderNode && ['definitionIds', 'activeOnly', 'sourceZone', 'destinationZone'].includes(key)) &&
+          !(n.type === JOINT_OTHER_ATTACK_MODIFIER_EFFECT && key === 'manaCostIncrease') &&
+          !(n.type === SAME_BATTLEFIELD_TURN_ORDER_ATTACK_EFFECT && key === 'lossVp') && !exactRecycleNode && !reactionEffect &&
+        !(n.type === 'create_temporary_attack' && ['basePower', 'basic', 'cardId', 'residual'].includes(key)) &&
+        !(n.type === 'close_cards' && ['ratio', 'cardId', 'cardIds', 'selection'].includes(key)) &&
+        !(n.type === 'power_bonus' && key === 'starts')) issue(`${path}.${key}`, 'Unmapped mechanic field', abilityId);
+      if (n.type === 'power_bonus' && n.starts !== undefined && !['immediate', 'next_round'].includes(str(n.starts))) {
+        issue(`${path}.starts`, 'Unsupported power_bonus starts value', abilityId);
+      }
+      if (n.type === 'reveal_source_card' && n.requiredServantId !== undefined && !str(n.requiredServantId)) {
+        issue(`${path}.requiredServantId`, 'reveal_source_card requiredServantId must be a non-empty string', abilityId);
+      }
+      if (n.type === 'replace_controller_servant' && (
+        !str(n.servantId) ||
+        !Array.isArray(n.deckCardIds) || n.deckCardIds.length === 0 || !n.deckCardIds.every(x => typeof x === 'string' && x.length > 0) ||
+        !Array.isArray(n.skillCardIds) || n.skillCardIds.length === 0 || !n.skillCardIds.every(x => typeof x === 'string' && x.length > 0) ||
+        (n.revealTrueName !== undefined && typeof n.revealTrueName !== 'boolean') ||
+        (n.requiredServantId !== undefined && !str(n.requiredServantId))
+      )) {
+        issue(path, 'replace_controller_servant requires non-empty servantId, deckCardIds, skillCardIds, and valid optional flags', abilityId);
+      }
+      if (n.type === 'remove_selected_cards_and_accumulate_base_power' && (
+        !str(n.target) || !str(n.counterKey) ||
+        (n.grantSourcePower !== undefined && typeof n.grantSourcePower !== 'boolean')
+      )) {
+        issue(path, 'remove_selected_cards_and_accumulate_base_power requires non-empty target and counterKey', abilityId);
+      }
+      if (n.type === 'temporarily_remove_attack_and_place_hand_card' && (!str(n.removeTarget) || !str(n.placeTarget))) {
+        issue(path, 'temporarily_remove_attack_and_place_hand_card requires non-empty removeTarget and placeTarget', abilityId);
+      }
+      if (n.type === 'override_card_attributes_until_round_end' && (
+        !str(n.target) || !Array.isArray(n.attributes) || n.attributes.length === 0 ||
+        !n.attributes.every(x => typeof x === 'string' && x.length > 0) ||
+        (n.maxAssignments !== undefined && (!Number.isSafeInteger(n.maxAssignments) || Number(n.maxAssignments) < 1))
+      )) {
+        issue(path, 'override_card_attributes_until_round_end requires non-empty target, attributes, and positive maxAssignments', abilityId);
+      }
+      if (n.type === 'close_same_location_skill_with_volunteer_mana' && (
+        !str(n.target) ||
+        (n.maxHelperManaPerPlayer !== undefined && n.maxHelperManaPerPlayer !== 1) ||
+        (n.helperRewardVp !== undefined && (!Number.isSafeInteger(n.helperRewardVp) || Number(n.helperRewardVp) < 0))
+      )) {
+        issue(path, 'close_same_location_skill_with_volunteer_mana requires non-empty target, maxHelperManaPerPlayer=1, and valid helperRewardVp', abilityId);
+      }
+      if (n.type === 'restart_round_from_preparation') {
+        const ab = nodes(raw.abilities).find(entry => entry.id === abilityId);
+        if (str(node(ab?.activation).trigger) !== 'before_controller_loses_battle' ||
+            Object.keys(n).some(k => !['type', 'id', 'printedClause'].includes(k))) {
+          issue(path, 'restart_round_from_preparation requires before_controller_loses_battle trigger and exact shape', abilityId);
+        }
+      }
+      if (n.type === 'activate_facedown_attack_in_combat') {
+        const hasMult = n.costMultiplier !== undefined;
+        const hasFixed = n.fixedManaCost !== undefined;
+        const multOk = !hasMult || (Number.isSafeInteger(n.costMultiplier) && Number(n.costMultiplier) >= 1);
+        const fixedOk = !hasFixed || (Number.isSafeInteger(n.fixedManaCost) && Number(n.fixedManaCost) >= 0);
+        const usesOk = n.actionAbilityUses === undefined || (Number.isSafeInteger(n.actionAbilityUses) && Number(n.actionAbilityUses) >= 1);
+        if (!str(n.target) || (hasMult === hasFixed) || !multOk || !fixedOk || !usesOk) {
+          issue(path, 'activate_facedown_attack_in_combat requires target, exactly one of positive costMultiplier or non-negative fixedManaCost, and positive actionAbilityUses', abilityId);
+        }
+      }
+      if (n.type === 'settle_facedown_stratagems' && (
+        n.stealVpAmount !== undefined && (!Number.isSafeInteger(n.stealVpAmount) || Number(n.stealVpAmount) < 1)
+      )) {
+        issue(path, 'settle_facedown_stratagems requires positive integer stealVpAmount', abilityId);
+      }
+      if (n.type === 'remove_source_and_replace_hand_with_cards' && (
+        !str(n.cardId) || !Number.isSafeInteger(n.count) || Number(n.count) < 1
+      )) {
+        issue(path, 'remove_source_and_replace_hand_with_cards requires non-empty cardId and positive integer count', abilityId);
+      }
+      if (n.type === 'start_shop_auction') {
+        const idsOk = Array.isArray(n.shopDeckCardIds) && n.shopDeckCardIds.length > 0 &&
+          n.shopDeckCardIds.every(x => typeof x === 'string' && x.length > 0);
+        const drawOk = n.drawCount === undefined || (Number.isSafeInteger(n.drawCount) && Number(n.drawCount) >= 1);
+        const costOk = n.buyoutVpCost === undefined || (Number.isSafeInteger(n.buyoutVpCost) && Number(n.buyoutVpCost) >= 1);
+        const iwOk = n.instantWinCardId === undefined || (typeof n.instantWinCardId === 'string' && n.instantWinCardId.length > 0);
+        const zoneOk = n.awardZone === undefined || n.awardZone === 'skill' || n.awardZone === 'hand';
+        if (!idsOk || !drawOk || !costOk || !iwOk || !zoneOk) {
+          issue(path, 'start_shop_auction requires non-empty shopDeckCardIds, positive drawCount/buyoutVpCost, valid instantWinCardId and awardZone', abilityId);
+        }
+      }
+      if (n.type === 'drain_engaged_opponents_mana_or_defeat' && (
+        n.manaLossThreshold !== undefined && (!Number.isSafeInteger(n.manaLossThreshold) || Number(n.manaLossThreshold) < 1)
+      )) {
+        issue(path, 'drain_engaged_opponents_mana_or_defeat requires positive integer manaLossThreshold', abilityId);
+      }
+      if (n.type === 'close_same_battlefield_basic_and_both_lose_vp' && (
+        !str(n.target) ||
+        (n.vpLoss !== undefined && (!Number.isSafeInteger(n.vpLoss) || Number(n.vpLoss) < 1))
+      )) {
+        issue(path, 'close_same_battlefield_basic_and_both_lose_vp requires non-empty target and positive integer vpLoss', abilityId);
+      }
+      if (n.type === 'optional_pay_mana_or_close_source' && (
+        !Number.isSafeInteger(n.manaCost) || Number(n.manaCost) < 1
+      )) {
+        issue(path, 'optional_pay_mana_or_close_source requires positive integer manaCost', abilityId);
+      }
+      if (n.type === 'increment_source_permanent_power' && (
+        (n.amount !== undefined && (!Number.isSafeInteger(n.amount) || Number(n.amount) < 1)) ||
+        (n.maxBonus !== undefined && (!Number.isSafeInteger(n.maxBonus) || Number(n.maxBonus) < 1))
+      )) {
+        issue(path, 'increment_source_permanent_power requires positive integer amount and maxBonus', abilityId);
+      }
+      if (n.type === 'defeat_and_close_attribute_controllers_at_battlefield' && !str(n.attribute)) {
+        issue(path, 'defeat_and_close_attribute_controllers_at_battlefield requires non-empty attribute', abilityId);
+      }
+      if (n.type === 'gain_next_round_total_power_from_selected_attack' && !str(n.target)) {
+        issue(path, 'gain_next_round_total_power_from_selected_attack requires non-empty target', abilityId);
+      }
+      if (n.type === 'grant_post_activation_basic_power_and_same_attr_bonus' && (
+        (n.basicPowerBonus !== undefined && (!Number.isSafeInteger(n.basicPowerBonus) || Number(n.basicPowerBonus) < 1)) ||
+        (n.sameAttributeTotalPowerBonus !== undefined && (!Number.isSafeInteger(n.sameAttributeTotalPowerBonus) || Number(n.sameAttributeTotalPowerBonus) < 1)) ||
+        (n.minSameAttributeAttacks !== undefined && (!Number.isSafeInteger(n.minSameAttributeAttacks) || Number(n.minSameAttributeAttacks) < 2))
+      )) {
+        issue(path, 'grant_post_activation_basic_power_and_same_attr_bonus requires valid positive integer bonuses and minSameAttributeAttacks >= 2', abilityId);
+      }
+      if (n.type === 'add_attribute_basic_from_hand_or_deck_as_residual_until_loss' && (
+        !str(n.target) || !str(n.attribute) ||
+        (n.extraUseManaCost !== undefined && (!Number.isSafeInteger(n.extraUseManaCost) || Number(n.extraUseManaCost) < 0))
+      )) {
+        issue(path, 'add_attribute_basic_from_hand_or_deck_as_residual_until_loss requires non-empty target, attribute, and valid extraUseManaCost', abilityId);
+      }
       if (n.type && !supportedTypes.has(str(n.type))) issue(`${path}.type`, `Unmapped type: ${str(n.type)}`, abilityId);
       if (n.op && !formulaOps.has(str(n.op))) issue(`${path}.op`, `Unmapped formula: ${str(n.op)}`, abilityId);
       if (n.op) validateFormulaNode(n, path, abilityId);
@@ -574,13 +960,20 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
       const serverMetric = (['controller.availableMana', 'controller.deployment_bonus', 'source_card_active_round_count', 'game.round_number', 'consecutive_play_rounds',
         'controller.movement_distance_this_round',
         'round.number', 'controller.players_moved_in_this_round', 'controller.mana_spent_this_round',
-        'controller.battlefields_passed_or_stayed_this_round'] as string[]).includes(rawVarName) || resultRefOk;
+        'controller.battlefields_passed_or_stayed_this_round'] as string[]).includes(rawVarName) || resultRefOk ||
+        (rawVarName.startsWith('controller.counter.') && rawVarName.length > 'controller.counter.'.length) ||
+        (rawVarName === 'battle_opponent_count' && path === 'effects[0].amount' &&
+          nodes(raw.abilities).some(ability => ability.id === abilityId && isBattleOpponentCountReward(ability)));
 
       if ((n.var !== undefined || n.op === 'var') && !serverMetric &&
         !(abilityId && boundVariables.get(abilityId)?.includes(str(n.var ?? n.name)))) {
         issue(`${path}.var`, `Unbound server metric or variable: ${str(n.var ?? n.name)}`, abilityId);
       }
-      if (n.formulaRef && n.formulaRef !== 'cardFace.basePower' && n.formulaRef !== 'card.storedValue') issue(`${path}.formulaRef`, 'Unmapped formula reference', abilityId);
+      if (n.formulaRef && n.formulaRef !== 'cardFace.basePower' && n.formulaRef !== 'card.storedValue' && n.formulaRef !== 'ability.usesThisRound') issue(`${path}.formulaRef`, 'Unmapped formula reference', abilityId);
+      if (n.formulaRef === 'ability.usesThisRound') {
+        const reason = usageReferenceIssue(n, abilityId);
+        if (reason) issue(`${path}.formulaRef`, reason, abilityId);
+      }
       if (n.owner && n.owner !== 'controller') issue(`${path}.owner`, 'Only controller ownership is supported', abilityId);
       if (n.player && n.player !== 'controller') issue(`${path}.player`, 'Only controller resource/movement effects are supported', abilityId);
       if (n.type === 'reveal_information') {
@@ -614,9 +1007,42 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
         if (!path.startsWith('conditions')) issue(path, 'Event combat outcome condition is supported only under ability conditions', abilityId);
         if (!Object.keys(n).every((key) => key === 'type')) issue(path, 'Event combat outcome condition must contain only type', abilityId);
       }
+      if (str(n.type) === 'event_controller_was_engaged_before_entry') {
+        const ability = nodes(raw.abilities).find(a => str(a.id) === abilityId);
+        if (!path.startsWith('conditions') || !isAcceptedPreEntryEngagementCondition(n) ||
+            node(ability?.activation).trigger !== 'after_controller_enters_location') {
+          issue(path, 'Pre-entry engagement requires an exact type-only movement condition', abilityId);
+        }
+      }
       if (str(n.type) === 'event_location_equals_controller') {
         if (!path.startsWith('conditions')) issue(path, 'Event-location relation condition is supported only under ability conditions', abilityId);
         if (!isAcceptedEventLocationEqualsControllerCondition(n)) issue(path, 'Event-location relation condition must contain only type', abilityId);
+      }
+      if (n.type && path.startsWith('effects') && n.type !== 'close_cards' &&
+          nodes(nodes(raw.abilities).find(a => str(a.id) === abilityId)?.targets).some(target =>
+            target.selector === 'same_base_power_non_residual_attacks' &&
+            (target.id === n.target || target.id === n.targetRef))) {
+        issue(path, 'Automatic close targets may only be used by close_cards', abilityId);
+      }
+      if (n.type === 'close_cards') {
+        const ability = nodes(raw.abilities).find(a => str(a.id) === abilityId);
+        const target = nodes(ability?.targets).find(t => t.id === n.target && t.type === 'card_instance');
+        const acceptedSameBasePower = !!target && target.selector === 'same_base_power_non_residual_attacks' &&
+          node(target.scope).zone === 'attack_area' && node(target.scope).owner === 'any' && node(target.scope).controller === 'any' &&
+          node(target.count).min === 0 && node(target.count).max === Number.MAX_SAFE_INTEGER;
+        const acceptedEngagedBoardClose = !!target && !target.selector &&
+          node(target.scope).zone === 'attack_area' && node(target.scope).controller === 'engaged_opponents_same_battlefield' &&
+          (node(target.scope).owner === undefined || node(target.scope).owner === 'any') &&
+          node(target.count).min === 0 && node(target.count).max === 1;
+        const acceptedProportionalClose = !n.target && n.ratio === 'half_ceil' && typeof n.cardId === 'string' && n.cardId.length > 0 &&
+          Object.keys(n).every(k => ['type', 'id', 'cardId', 'ratio', 'resultVar', 'bind'].includes(k));
+        const acceptedExplicitIdsClose = !n.target && n.selection === 'all' && Array.isArray(n.cardIds) && n.cardIds.length > 0 &&
+          n.cardIds.every((entry: unknown) => typeof entry === 'string' && entry.length > 0) &&
+          Object.keys(n).every(k => ['type', 'id', 'cardIds', 'selection', 'resultVar', 'bind'].includes(k));
+        if (!acceptedProportionalClose && !acceptedExplicitIdsClose && ((!acceptedSameBasePower && !acceptedEngagedBoardClose) ||
+            Object.keys(n).some(k => !['type','id','target','resultVar','bind'].includes(k)))) {
+          issue(path, 'Close requires a declared card target and an accepted selector/envelope', abilityId);
+        }
       }
       if (n.type === 'base_power_at_most' && (typeof n.value !== 'number' || !Number.isFinite(n.value))) issue(`${path}.value`, 'Base power bound must be finite', abilityId);
       if (['move_card', 'move_source_card', 'move_all_remaining', 'create_card'].includes(str(n.type)) &&
@@ -637,6 +1063,19 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
           issue(path, 'Round bonus requires an active on-play source and an exact close prerequisite', abilityId);
         }
       }
+      if (n.type === 'draw_restricted_play_pool' &&
+          (!Number.isSafeInteger(n.count) || Number(n.count) < 1 || Number(n.count) > 10 ||
+            Object.keys(n).some(k => !['type', 'id', 'count'].includes(k)))) {
+        issue(path, 'Invalid draw_restricted_play_pool specification', abilityId);
+      }
+      if (n.type === 'discard_restricted_draw_to_play_skill' &&
+          (!str(n.discardTarget) || !str(n.skillTarget) ||
+            (n.manaDiscount !== undefined && (!Number.isSafeInteger(n.manaDiscount) || Number(n.manaDiscount) < 0 || Number(n.manaDiscount) > 20)) ||
+            Object.keys(n).some(k => !['type', 'id', 'discardTarget', 'skillTarget', 'manaDiscount'].includes(k)))) {
+        issue(path, 'Invalid discard_restricted_draw_to_play_skill specification', abilityId);
+      }
+      if (n.type === 'create_temporary_attack' && (!Number.isSafeInteger(n.count) || Number(n.count)<1 || Number(n.count)>20 || !Number.isSafeInteger(n.basePower) || Number(n.basePower)<0 || Number(n.basePower)>100 || !['力量','迅捷','魔术','特殊'].includes(str(n.attribute)) || typeof n.basic !== 'boolean' || (n.cardId !== undefined && (typeof n.cardId !== 'string' || n.cardId.length === 0)) || (n.residual !== undefined && typeof n.residual !== 'boolean'))) issue(path, 'Invalid temporary attack specification', abilityId);
+      if (n.type === 'copy_temporary_attack' && !str(n.target)) issue(path, 'Copy requires a card target', abilityId);
       if (n.type === 'apply_defeat_status' && (!str(n.targetRef) ||
         (n.includeController !== undefined && typeof n.includeController !== 'boolean'))) {
         issue(path, 'Defeat requires a player targetRef', abilityId);
@@ -644,7 +1083,8 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
       if (n.optionalCost && str(node(n.optionalCost).type) !== 'pay_mana') issue(`${path}.optionalCost`, 'Only optional mana payment is supported', abilityId);
       if (n.type === 'look_at_deck_top' && (n.resultZone !== 'looked_cards' || n.count === undefined)) issue(`${path}.resultZone`, 'Deck look requires a count and looked_cards temporary zone', abilityId);
       if (n.type === 'create_modifier' && node(n.modifier).type === 'power_bonus' &&
-          node(n.modifier).operation === 'multiply' && !isAcceptedSourceCardModifier(node(n.modifier))) {
+          node(n.modifier).operation === 'multiply' && (!permittedSourceBaseMultiplier || n.modifier !== permittedSourceBaseMultiplier) &&
+          !isAcceptedSourceCardModifier(node(n.modifier))) {
         issue(path, 'Unsupported source card multiplier', abilityId);
       }
       if (n.type === 'create_modifier' && node(n.modifier).type === 'attribute_bonus') {
@@ -656,7 +1096,14 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
           issue(path, 'Source attributes require same-ability actual own-hand discard binding', abilityId);
         }
       }
-      if (n.type === 'set_zone_visibility' && (n.visibility !== 'public' || n.zone !== 'discard')) issue(`${path}.visibility`, 'Only continuous public discard visibility is supported', abilityId);
+      if (n.type === 'set_zone_visibility') {
+        const ability = nodes(raw.abilities).find(candidate => candidate.id === abilityId);
+        const publicHand = n.zone === 'hand' && n.owner === 'controller' && n.visibility === 'public' &&
+          node(ability?.lifecycle).duration === 'this_round';
+        if (!publicHand && (n.visibility !== 'public' || n.zone !== 'discard')) {
+          issue(`${path}.visibility`, 'Visibility requires public discard or controller hand with this_round lifecycle', abilityId);
+        }
+      }
       if (n.type === 'shuffle_zone_into_deck' && (node(n.from).zone !== 'discard' || node(n.to).zone !== 'deck')) issue(`${path}.from`, 'Only discard-to-deck shuffle is supported', abilityId);
       for (const [key, child] of Object.entries(n)) scan(child, `${path}.${key}`, abilityId);
     };
@@ -670,7 +1117,29 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
     scan(raw.playRequirements, 'playRequirements');
     validateStoredNodes(raw.playRequirements, 'playRequirements', 'dead');
     validateStoredNodes(node(raw.cardFace).cost, 'cardFace.cost', 'dead');
-    validateStoredNodes(node(raw.cardFace).basePower, 'cardFace.basePower', 'formula');
+    const printedPower = node(raw.cardFace).basePower;
+    const printedRef = node(node(printedPower).formula);
+    const hasNativeStoredPowerInitializer = printedRef.formulaRef === 'card.storedValue' &&
+      Object.keys(node(printedPower)).every(key => ['formula', 'printedExpression'].includes(key)) &&
+      nodes(raw.abilities).some(ability => {
+        const activation = node(ability.activation);
+        const effects = nodes(ability.effects);
+        const selection = nodes(ability.targets)[0];
+        const move = effects[0];
+        const write = effects[1];
+        const args = node(write?.value).args;
+        return ability.kind === 'residual' && activation.trigger === 'on_card_played' && activation.opens === 'immediate' &&
+          Object.keys(activation).length === 2 && Object.keys(node(ability.limit)).length === 0 &&
+          node(ability.execution).mode === 'automatic' &&
+          !nodes(ability.conditions).length && !nodes(ability.cost).length && !nodes(ability.creates).length &&
+          nodes(ability.targets).length === 1 && selection?.type === 'card_instance' &&
+          node(selection.scope).zone === 'discard' && node(selection.scope).owner === 'controller' &&
+          node(selection.count).min === 0 && !nodes(selection.constraints).length &&
+          move?.type === 'move_card' && move.target === selection.id && node(move.to).zone === 'deck' && !!str(move.resultVar) &&
+          write?.type === 'store_card_value' && write.id === printedRef.id && node(write.value).op === 'add' &&
+          Array.isArray(args) && args.length === 2 && node(args[0]).var === move.resultVar && args[1] === 2;
+      });
+    validateStoredNodes(printedPower, 'cardFace.basePower', hasNativeStoredPowerInitializer ? 'formula' : 'dead');
     if (face.cost !== undefined && !(typeof face.cost === 'number' && Number.isFinite(face.cost) && face.cost >= 0)) {
       const cost = node(face.cost);
       if (cost.formula === undefined || Object.keys(cost).some(key => key !== 'formula' && key !== 'printedExpression') ||
@@ -695,7 +1164,13 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
     const seen = new Set<string>();
     const abilities = nodes(raw.abilities).map((a): AuthoringAbility => {
       const id = str(a.id); if (!id || seen.has(id)) throw new Error('Invalid or duplicate ability id'); seen.add(id);
+      if (selectsAttackToClose(a) && isAcceptedOpponentCloseToOneAbility(a, 'authoring')) {
+        a = { ...a, conditions: [{ type: 'controller_at_battlefield_with_exactly_one_opponent' }] };
+      }
       const activation = node(a.activation); const lifecycle = node(a.lifecycle);
+      const soloPlay = soloPlayDefinition(a) === cardId;
+      const defeatIgnore = isActiveDefeatIgnoreAbility(a);
+      const terminalClose = isCrowdedTerminalCloseAbility(a);
       const abilityKeys = new Set(['id', 'kind', 'printedClause', 'markers', 'activation', 'conditions', 'targets', 'effects', 'cost',
         'ruleModifiers', 'creates', 'lifecycle', 'responseWindow', 'limit', 'visibility', 'execution', 'copies', 'transforms',
         'bindings']);
@@ -713,8 +1188,8 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
       if (activation.step) issue('activation.step', 'Subphase step mapping is not implemented', id);
       if (!['phase_action', 'passive', 'residual', 'declaration_reveal', 'conditional_reveal', 'forced_trigger', 'optional_trigger', 'response', 'continuous_formula'].includes(str(a.kind))) issue('kind', 'Unmapped ability kind', id);
       if (a.copies || a.transforms) issue('copies/transforms', 'Copy and transformation handlers are not implemented', id);
-      if (lifecycle.starts && lifecycle.starts !== 'immediate') issue('lifecycle.starts', 'Only immediate lifecycle starts are supported', id);
-      if (lifecycle.duration && !['round_count', 'while_card_active', 'while_active', 'this_round'].includes(str(lifecycle.duration))) issue('lifecycle.duration', 'Unmapped lifecycle', id);
+      if (lifecycle.starts && !['immediate', 'next_round'].includes(str(lifecycle.starts))) issue('lifecycle.starts', 'Only immediate or next_round lifecycle starts are supported', id);
+      if (lifecycle.duration && !['round_count', 'while_card_active', 'while_active', 'this_round', 'next_round'].includes(str(lifecycle.duration))) issue('lifecycle.duration', 'Unmapped lifecycle', id);
       if (lifecycle.duration === 'round_count' && (!Number.isInteger(lifecycle.rounds) || Number(lifecycle.rounds) < 1)) issue('lifecycle.rounds', 'Expected positive round count', id);
       if (lifecycle.cleanup && !['expire_after_duration', 'when_card_leaves_active_area', 'remain_active', 'close_at_round_end', 'discard_at_round_end', 'remove_from_game'].includes(str(lifecycle.cleanup))) issue('lifecycle.cleanup', 'Unmapped cleanup', id);
       if (lifecycle.sourceValidity !== undefined) {
@@ -733,7 +1208,7 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
       const limit = node(a.limit);
       if (limit.type === 'unique' && (limit.conflictPolicy !== 'only_one_effect_may_activate_per_window' || !str(limit.groupId))) issue('limit', 'Unmapped activation limit', id);
       else if (limit.type === 'per_game' && (!Number.isInteger(limit.uses) || Number(limit.uses) < 1 || str(limit.scope) !== 'this_card')) issue('limit', 'Per-game limits require positive uses and this_card scope', id);
-      else if (limit.type === 'per_round' && (!Number.isInteger(limit.uses) || Number(limit.uses) < 1 || str(limit.scope) !== 'this_card')) issue('limit', 'Per-round limits require positive uses and this_card scope', id);
+      else if (limit.type === 'per_round' && (!Number.isInteger(limit.uses) || Number(limit.uses) < 1 || !['this_card', 'definition'].includes(str(limit.scope)))) issue('limit', 'Per-round limits require positive uses and this_card or definition scope', id);
       else if (limit.type && !['unique', 'per_game', 'per_round'].includes(str(limit.type))) issue('limit', 'Unmapped activation limit', id);
       // Result bindings: no duplicates, and every result.<id>.<field> reference must follow its producer.
       const orderedBinds: string[] = [];
@@ -767,9 +1242,14 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
       };
       walkBinds(nodes(a.effects));
       declaredResultBindings = new Set(orderedBinds);
-      for (const field of ['effects', 'conditions', 'cost', 'creates']) scan(a[field], field, id);
+      permittedSourceBaseMultiplier = hiddenLuckBasePowerBridgeModifier(a);
+      for (const field of ['effects', 'conditions', 'cost', 'creates']) {
+        if (field === 'conditions' && terminalClose) scan(nodes(a.conditions).filter(c => !isCrowdedBattleCondition(c)), field, id);
+        else scan(a[field], field, id);
+      }
       if (invalidTerrainLayer(a)) issue('effects', 'Unsupported terrain layer shape', id);
-      if (invalidSourceBoundAggregate(a) || (containsSourceBoundAggregate(a) && node(a.activation).requiresSourceState !== 'active')) issue('effects','Unsupported source-bound aggregate shape',id);
+      if (invalidSourceBoundAggregate(a, permittedSourceBaseMultiplier) || (containsSourceBoundAggregate(a) && node(a.activation).requiresSourceState !== 'active')) issue('effects','Unsupported source-bound aggregate shape',id);
+      permittedSourceBaseMultiplier = undefined;
       validateStoredNodes(a.effects, 'effects', 'effect', id);
       validateStoredNodes(a.creates, 'creates', 'effect', id);
       validateStoredNodes(a.conditions, 'conditions', 'condition', id);
@@ -809,6 +1289,26 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
         }
       }
       for (const effect of nodes(a.effects)) {
+        if (effect.type === 'hide_servant_true_name' && !Object.keys(effect).every(k => k === 'type')) {
+          issue('effects', 'hide_servant_true_name accepts no extra fields', id);
+        }
+        if (effect.type === 'activate_source_skill_and_gain_first_activation_round_vp' && !Object.keys(effect).every(k => k === 'type')) {
+          issue('effects', 'activate_source_skill_and_gain_first_activation_round_vp accepts no extra fields', id);
+        }
+        if (effect.type === 'steal_vp' && (
+          !nodes(a.targets).some(t => t.id === effect.target && t.type === 'player') ||
+          !Number.isSafeInteger(effect.amount) || Number(effect.amount) < 1
+        )) {
+          issue('effects', 'steal_vp requires a declared player target and positive integer amount', id);
+        }
+        if (effect.type === 'close_engaged_opponent_attacks_with_pay_or_refund' && (
+          !Array.isArray(effect.attributes) || effect.attributes.length === 0 ||
+          !effect.attributes.every(attr => typeof attr === 'string' && attr.length > 0) ||
+          (effect.preventManaCost !== undefined && (!Number.isSafeInteger(effect.preventManaCost) || Number(effect.preventManaCost) < 1)) ||
+          (effect.refundManaBonus !== undefined && (!Number.isSafeInteger(effect.refundManaBonus) || Number(effect.refundManaBonus) < 0))
+        )) {
+          issue('effects', 'close_engaged_opponent_attacks_with_pay_or_refund requires non-empty attributes and valid integer mana parameters', id);
+        }
         if (effect.type === 'play_selected_cards' && !nodes(a.targets).some(t => t.id === effect.target && t.type === 'card_instance' && node(t.scope).zone === 'hand')) {
           issue('effects.target', 'Effect play requires a declared hand-card target', id);
         }
@@ -829,16 +1329,32 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
       }
       for (const target of nodes(a.targets)) {
         if (!['card_instance', 'location', 'choice', 'player', 'event_card'].includes(str(target.type))) issue('targets.type', 'Unmapped target type', id);
-        if (target.type !== 'choice') {
+        if (target.type === 'choice') {
+          for (const [index, option] of nodes(target.options).entries()) {
+            if (option.conditions !== undefined && !isMovedThisRoundChoiceOptionGate(option.conditions) && !isManaThresholdChoiceOptionGate(option.conditions)) {
+              issue(`targets.options[${index}].conditions`, 'Unsupported choice option gate', id);
+            }
+          }
+        } else {
           scan(target.constraints, 'targets.constraints', id);
-          if (target.type === 'location' && nodes(target.constraints).some(c => c.type === 'any_enabled_location') &&
-            nodes(target.constraints).some(c => !['any_enabled_location', 'not_location_kind', 'from_location_in', 'ignore_engagement'].includes(str(c.type)))) {
-            issue('targets.constraints', 'Any-location selection cannot silently ignore additional constraints', id);
+          if (target.type === 'location') {
+            for (const locConstraint of nodes(target.constraints)) {
+              if (locConstraint.type === 'location_kind' || locConstraint.type === 'not_location_kind') {
+                const kind = str(locConstraint.locationKind);
+                if (!['battlefield', 'workshop', 'recon', 'support_location', 'miyama_town', 'shinto', 'magic_workshop', 'moon_holy_grail'].includes(kind)) {
+                  issue('targets.constraints.locationKind', `Unsupported locationKind: ${kind || '(empty)'}`, id);
+                }
+              }
+            }
+            if (nodes(target.constraints).some(c => c.type === 'any_enabled_location') &&
+              nodes(target.constraints).some(c => !['any_enabled_location', 'not_location_kind', 'location_kind', 'from_location_in', 'ignore_engagement'].includes(str(c.type)))) {
+              issue('targets.constraints', 'Any-location selection cannot silently ignore additional constraints', id);
+            }
           }
           const scope = node(target.scope);
           if (target.type === 'card_instance') {
-            const validZones = ['battle_area', 'attack_area', 'looked_cards', 'hand', 'deck', 'removed_from_game', 'discard', 'skill'];
-            const union = Array.isArray(scope.zone) && scope.zone.length === 2 && scope.zone.includes('hand') && scope.zone.includes('skill') &&
+            const validZones = ['battle_area', 'attack_area', 'field', 'looked_cards', 'hand', 'deck', 'removed_from_game', 'discard', 'skill'];
+            const union = Array.isArray(scope.zone) && scope.zone.length > 1 && new Set(scope.zone).size === scope.zone.length &&
               scope.zone.every((zone) => validZones.includes(str(zone)));
             if (!union && !validZones.includes(str(scope.zone))) issue('targets.scope.zone', 'Unmapped target zone', id);
           }
@@ -855,7 +1371,8 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
             }
           }
           if (scope.owner && !['controller', 'any'].includes(str(scope.owner))) issue('targets.scope.owner', 'Only controller or any ownership is supported', id);
-          if (scope.controller && !['self', 'any'].includes(str(scope.controller))) issue('targets.scope.controller', 'Only self or any controller targets are supported', id);
+          const acceptedEngagedBoardController = str(scope.controller) === 'engaged_opponents_same_battlefield' && str(scope.zone) === 'attack_area';
+          if (scope.controller && !['self', 'any'].includes(str(scope.controller)) && !acceptedEngagedBoardController) issue('targets.scope.controller', 'Only self or any controller targets are supported', id);
         }
         const count = node(target.count); const min = Number(count.min ?? 1); const max = Number(count.max ?? 1);
         if (!Number.isInteger(min) || !Number.isInteger(max) || min < 0 || min > max) issue('targets.count', 'Invalid target cardinality', id);
@@ -882,7 +1399,10 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
         if (m.rule === 'card.manaCost' && !validManaCostAuraModifier(m)) {
           issue('ruleModifiers', 'Unsupported mana-cost aura scope, filter or numeric addition', id);
         }
-        const ruleSupported = (ruleModifierRules as readonly string[]).includes(str(m.rule)) || ['attack.currentPower', 'card.currentPower', 'effect_prevention', 'battlefield', 'terrain_and_external_effects', 'use_skill_card', 'play_card_attribute', 'enter_or_leave_current_battlefield', 'terrain_and_external_effects_for_controller_and_opponents', 'terrain_and_external_servant_or_npc_effects', 'situation_restrictions', 'situation_play_forbid', 'skill_zone_mana_requirement', 'skill_zone_mana_at_least', 'netherworld_protection'].includes(str(m.rule)) ||
+        if (m.rule === 'movement.forbid_edges' && !isAcceptedMovementForbidEdgesModifier(m)) {
+          issue('ruleModifiers', 'Unsupported movement.forbid_edges modifier shape', id);
+        }
+        const ruleSupported = (isSoloPlayRule(m) && soloPlay) || (isDefeatIgnoreRule(m) && defeatIgnore) || (ruleModifierRules as readonly string[]).includes(str(m.rule)) || ['attack.currentPower', 'card.currentPower', 'effect_prevention', 'battlefield', 'terrain_and_external_effects', 'use_skill_card', 'play_card_attribute', 'enter_or_leave_current_battlefield', 'terrain_and_external_effects_for_controller_and_opponents', 'terrain_and_external_servant_or_npc_effects', 'situation_restrictions', 'situation_play_forbid', 'skill_zone_mana_requirement', 'skill_zone_mana_at_least', 'netherworld_protection'].includes(str(m.rule)) ||
           (acceptedRewardModifier && m.rule === 'combat_reward_distribution') ||
           (acceptedPaidCostModifier && m.rule === 'combat_power') ||
           (acceptedDeploymentModifier && m.rule === 'deployment_destinations') ||
@@ -890,17 +1410,34 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
           (acceptedCardCloseForbid && m.rule === 'card_close') ||
           (acceptedFaceUpPlayLimit && m.rule === 'face_up_cards_per_round') ||
           (acceptedCardPlayPhase && m.rule === 'card.playPhase');
-        if (!operationSupported || !ruleSupported) issue('ruleModifiers', 'Unmapped rule or operation', id);
-        if (m.rule === 'card.playPhase' && !acceptedCardPlayPhase) issue('ruleModifiers', 'Unsupported card.playPhase modifier shape', id);
+        if (!operationSupported || (!ruleSupported && !isSameLocationAbilityImmunity(m))) issue('ruleModifiers', 'Unmapped rule or operation', id);
         if (m.rule === 'skill_use' && acceptedSkillUseForbid === undefined) issue('ruleModifiers', 'Unsupported skill-use forbid selector shape', id);
         if (m.rule === 'card_close' && !acceptedCardCloseForbid) issue('ruleModifiers', 'Unsupported card-close forbid selector shape', id);
         if (m.rule === 'face_up_cards_per_round' && !acceptedFaceUpPlayLimit) issue('ruleModifiers', 'Unsupported face-up cards-per-round selector shape', id);
+        if (m.rule === 'card.playPhase' && !acceptedCardPlayPhase) issue('ruleModifiers', 'Unsupported card.playPhase modifier shape', id);
         if (m.rule === 'deployment_destinations' && !acceptedDeploymentModifier) issue('ruleModifiers', 'Unsupported deployment-destination replacement shape', id);
         if (m.rule === 'combat_reward_distribution' && !acceptedRewardModifier) issue('ruleModifiers', 'Unsupported combat reward distribution modifier shape', id);
+        if (m.rule === 'ruler_seal.vp_reward' && m.operation !== 'forbid') issue('ruleModifiers', 'ruler_seal.vp_reward requires forbid operation', id);
+        if (m.rule === 'ruler_seal.first_option_add_attack_card' && (m.operation !== 'set' || !str(m.cardId))) issue('ruleModifiers', 'ruler_seal.first_option_add_attack_card requires set operation and cardId', id);
+        if (m.rule === 'card.ability_uses_per_round' && (m.operation !== 'set' || !Number.isSafeInteger(m.value) || Number(m.value) < 1 || !str(node(m.scope).cardId))) {
+          issue('ruleModifiers', 'card.ability_uses_per_round requires set operation, positive integer value, and scope.cardId', id);
+        }
+        if (m.rule === 'location.resource_gain' && (
+          m.operation !== 'forbid' ||
+          !(locationIds as readonly string[]).includes(str(node(m.scope).locationId)) ||
+          !Array.isArray(m.resources) || m.resources.length === 0 ||
+          !m.resources.every(res => res === 'mana' || res === 'vp')
+        )) {
+          issue('ruleModifiers', 'location.resource_gain requires forbid operation, valid scope.locationId, and non-empty resources of mana/vp', id);
+        }
+        if (m.rule === 'battle.win_vp_multiplier' && (m.operation !== 'set' || !Number.isSafeInteger(m.value) || Number(m.value) < 1)) {
+          issue('ruleModifiers', 'battle.win_vp_multiplier requires set operation and positive integer value', id);
+        }
         if (m.rule === 'effect_prevention' && (m.operation !== 'ignore' || node(m.priority).tier !== 'explicit_exception')) issue('ruleModifiers.priority', 'Prevention exception requires explicit_exception', id);
         const ruleIsPlayException = m.operation === 'ignore' && ['situation_restrictions', 'situation_play_forbid', 'skill_zone_mana_requirement', 'skill_zone_mana_at_least'].includes(str(m.rule));
         const ruleIsStaticException = m.operation === 'ignore' && ['netherworld_protection', 'opponent_ability_effects'].includes(str(m.rule));
-        const ruleIsLifecycleFree = (['command_spell_phase', 'movement.reverse_arrows', 'deployment.requirement'].includes(str(m.rule)) && ['require', 'add'].includes(str(m.operation))) ||
+        const ruleIsLifecycleFree = (soloPlay && isSoloPlayRule(m)) || (['command_spell_phase', 'movement.reverse_arrows', 'deployment.requirement'].includes(str(m.rule)) && ['require', 'add'].includes(str(m.operation))) ||
+          ['ruler_seal.vp_reward', 'ruler_seal.first_option_add_attack_card'].includes(str(m.rule)) ||
           (m.rule === 'card.manaCost' && m.operation === 'add' && node(a.activation).trigger === 'while_active' && ['passive', 'residual'].includes(str(a.kind)));
         if (m.rule !== 'effect_prevention' && !ruleIsPlayException && !ruleIsStaticException && !ruleIsLifecycleFree && !acceptedRewardModifier && !lifecycle.duration && !node(m.lifecycle).duration) issue('ruleModifiers.lifecycle', 'Modifier requires lifecycle', id);
         if (!acceptedPaidCostModifier) scan(m.value, 'ruleModifiers.value', id);
@@ -956,6 +1493,39 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
         ruleModifiers: nodes(a.ruleModifiers), creates: nodes(a.creates), lifecycle,
         responseWindow: { ...response, order: 'turn_order', passBehavior: 'decline_this_window' },
         limit, visibility: node(a.visibility), execution: { mode: mode as ExecutionMode, allowedOperations: allowed } };
+      if (containsDeckRecycleReplayGrowthPrivilegedNode(candidateAbility) && !isAcceptedDeckRecycleReplayGrowthAbility(candidateAbility)) {
+        issue('effects', 'Unsupported deck recycle/replay/growth semantic shape', id);
+      }
+      if (containsManaTransactionPrivilegedNode(candidateAbility) && !isAcceptedManaTransactionAbility(candidateAbility)) {
+        issue('effects', 'Mana transaction requires an exact accepted ability', id);
+      }
+      if (candidateAbility.effects.some(isGrantBasicDoubleRemoveEffect) &&
+          !isAcceptedRevealedBasicGrantMarkerAbility(candidateAbility)) {
+        issue('revealedSource.gateway', 'Revealed-source basic-action marker requires the exact passive whole-ability semantic', id);
+      }
+      if (candidateAbility.effects.some(isConditionalAttributeGrantEffect) &&
+          !isAcceptedConditionalRevealedAttributeMarkerAbility(candidateAbility)) {
+        issue('revealedSource.gateway', 'Conditional revealed-attribute marker requires the exact passive whole-ability semantic', id);
+      }
+      if (candidateAbility.effects.some(effect => effect.type === 'gain_mana_equal_selected_card_paid_cost') &&
+          !isAcceptedBattlePaidCostRefundAbility(candidateAbility)) {
+        issue('revealedSource.gateway', 'Paid-cost refund requires its exact terminal ability and target contract', id);
+      }
+      if (containsSourceLocationCastleNode(candidateAbility) &&
+          !isAcceptedSourceLocationManaGainForbidAbility(candidateAbility) &&
+          !isAcceptedSourceLocationBasicPowerAbility(candidateAbility)) {
+        issue('sourceLocationCastle.gateway', 'Unsupported source-location Castle ability shape', id);
+      }
+      if ((containsReactionCounterPrivilegedNode(candidateAbility) &&
+          !isAcceptedReactionCounterCapabilityAbility(candidateAbility)) ||
+          candidateAbility.targets.some(target => nodes(target.constraints).some(c => c.type === 'effect_playable_face_up')) &&
+          !isAcceptedReactionCounterPlayHandAbility(candidateAbility)) {
+        issue('reactionCounter.gateway', 'Reaction-counter fields require the exact supported ability', id);
+      }
+      if (containsEncounterDiscardPower(candidateAbility.effects) &&
+          !isAcceptedEncounterDiscardPowerAbility(candidateAbility)) {
+        issue('effects', 'Unsupported encountered-opponent discard and power contract', id);
+      }
       const revealIssue = handRevealContractIssue(candidateAbility);
       if (revealIssue) issue('effects', revealIssue, id);
       const groupIssue = advanceGroupContractIssue(candidateAbility);
@@ -964,12 +1534,15 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
       if (phaseIssue) issue('effects', phaseIssue, id);
       const approvedGroup = approvedAdvanceGroup(candidateAbility);
       if (candidateAbility.targets.some(target => Array.isArray(node(target.scope).zone) &&
-          (!approvedGroup || target.id !== approvedGroup.target))) {
+          (!approvedGroup || target.id !== approvedGroup.target) &&
+          !hasTemporaryCopyTarget(candidateAbility, target.id) &&
+          !candidateAbility.effects.some(e => e.type === 'add_attribute_basic_from_hand_or_deck_as_residual_until_loss' && str(e.target) === target.id))) {
         issue('targets.scope.zone', 'Union target zones are only supported by the exact approved advance-group contract', id);
       }
       if (isControllerSkillManaExceptionCandidate(candidateAbility) && !isAcceptedControllerSkillManaException(candidateAbility)) issue('ruleModifiers', 'Unsupported controller skill mana exception shape', id);
       if (isActualLossPowerCandidate(candidateAbility) && !lowerActualLossPower(candidateAbility)) issue('effects', 'Unsupported actual-loss power sequence', id);
-      if (isPrivateOptionalHandPlayInteractionCandidate(candidateAbility) && !isPrivateOptionalHandPlayInteractionSemantic(candidateAbility)) {
+      if (isPrivateOptionalHandPlayInteractionCandidate(candidateAbility) && !isPrivateOptionalHandPlayInteractionSemantic(candidateAbility) &&
+          !isAcceptedSelectedHandPowerAbility(candidateAbility)) {
         issue('interaction.gateway', 'Unsupported private optional hand-play interaction semantic shape', id);
       }
       if (isSameBattlefieldPrivateHandReturnInteractionCandidate(candidateAbility) && !isSameBattlefieldPrivateHandReturnInteractionSemantic(candidateAbility)) {
@@ -1002,6 +1575,29 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
       if (isOpponentCloseToOneCandidate(a) && !isAcceptedOpponentCloseToOneAbility(a, 'authoring')) {
         issue('opponentCloseToOne.gateway', 'Unsupported opponent close-to-one interaction semantic shape', id);
       }
+      if (containsJointBattlefieldAttackPrivilegedNode(candidateAbility) && !isAcceptedJointBattlefieldAttackAbility(candidateAbility)) {
+        issue('jointBattlefieldAttack.gateway', 'Unsupported joint/battlefield attack semantic shape', id);
+      }
+      if (containsCommanderLifecyclePrivilegedNode(candidateAbility) && !isAcceptedCommanderLifecyclePrivilegedAbility(candidateAbility)) {
+        issue('commanderLifecycle.gateway', 'Unsupported definition-set relocation/recall/retrigger semantic shape', id);
+      }
+      if (['drain_entering_opponent_mana', 'grant_same_location_mana_then_close_source'].includes(str(candidateAbility.effects[0]?.type)) &&
+          !isAcceptedLocationManaTrigger(candidateAbility)) {
+        issue('effects[0]', 'Unsupported location mana trigger shape', id);
+      }
+      if (candidateAbility.effects[0]?.type === REVEAL_SELECTED_HAND_FOR_PRINTED_POWER &&
+          !isAcceptedSelectedHandPowerAbility(candidateAbility)) {
+        issue('effects[0]', 'Unsupported selected hand reveal and printed power envelope', id);
+      }
+      if (containsRevealHandRoundPowerEffect(candidateAbility) && !isAcceptedRevealHandRoundPowerAbility(candidateAbility)) {
+        issue('handPowerReveal.gateway', 'Unsupported hand reveal and printed power ability', id);
+      }
+      if (containsOwnerSelfNode(candidateAbility) && !isSourcePlayVpLossAbility(candidateAbility) && !isTemporaryConcealmentAbility(candidateAbility)) {
+        issue('ownerSelf.gateway', 'Unsupported physical play count or temporary concealment ability', id);
+      }
+      if (containsBattleLuckCloseDrawPlayNode(candidateAbility) && !isAcceptedBattleLuckCloseDrawPlayAbility(candidateAbility)) {
+        issue('battleCloseDrawPlay.gateway', 'Unsupported battle close/refund/draw/immediate-play semantic', id);
+      }
       const failure = report.find(r => r.abilityId === id && r.status === 'unsupported');
       const visibility = candidateAbility.visibility;
       if (Array.isArray(a.markers) && a.markers.includes('真名解放') && !visibility.revealTiming) {
@@ -1019,6 +1615,7 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
         ? { initialPlacement: 'outside_game' as const }
         : {}),
       ...(raw.ascensionSkill === true ? { ascensionSkill: true } : {}),
+      ...(raw.additionalPlay === true ? { additionalPlay: true } : {}),
 
       mode: report.some(r => r.cardId === cardId && !r.abilityId) ? 'unsupported' : 'automatic' };
   }

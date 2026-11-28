@@ -65,13 +65,10 @@ describe("game loop battle and cleanup phases", () => {
     expect(result.transition.to).toBe("round_end");
     expect(result.nextState.players.find((player) => player.id === "p1")).toMatchObject({
       vp: 1,
-      militaryResult: 1,
       status: "active",
     });
     expect(result.nextState.players.find((player) => player.id === "p2")).toMatchObject({
-      militaryResult: -8,
-      status: "eliminated",
-      eliminationOrder: 1,
+      status: "active",
     });
     expect(result.nextState.battleResults).toHaveLength(0);
     expect(result.nextState.log).toContainEqual(

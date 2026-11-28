@@ -13,7 +13,6 @@ export function deriveClientGameState(state: RulesGameState): GameState {
       servantCardId: player.servantCardId,
       locationId: player.locationId,
       vp: player.vp,
-      militaryResult: player.militaryResult,
       mana: player.mana,
       eliminationOrder: player.eliminationOrder,
     })),
@@ -82,7 +81,6 @@ export function deriveClientGameState(state: RulesGameState): GameState {
     scoringBreakdown: state.scoringBreakdown?.map((entry) => ({
       playerId: entry.playerId,
       vpDelta: entry.vpDelta,
-      militaryDelta: entry.militaryDelta,
       eliminated: entry.eliminated,
       eliminationOrder: entry.eliminationOrder,
     })),

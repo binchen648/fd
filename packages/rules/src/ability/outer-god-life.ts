@@ -41,7 +41,7 @@ function sourceAndRecipient(state: GameState, sourceCardId: string, requireLiveR
   const source = state.cards.find((card) => card.instanceId === sourceCardId);
   if (!source) throw new Error('Outer-God-Life source card is missing');
   const definition = runtime(state).pack.cards[source.definitionId] as ExecutableCardDefinition | undefined;
-  if (!definition || definition.cardType !== 'servant_skill' || !hasOuterGodLifeCategory(definition) || !definition.ownerId) {
+  if (!definition || !['servant_skill', 'servant_deck_card'].includes(definition.cardType) || !hasOuterGodLifeCategory(definition) || !definition.ownerId) {
     throw new Error('Outer-God-Life source definition is not structurally eligible');
   }
   const recipients = state.players.filter((player) =>

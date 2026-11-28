@@ -496,7 +496,19 @@ function mapDeckCard(cardId: string, copies: number, archive: AuthoringArchive):
   if (lower === 'card.cardluck') return { entryType: 'named', attribute: 'special', cardId: 'basic.luck', copies };
   if (lower === 'card.cardsurveil') return { entryType: 'named', attribute: 'special', cardId: 'basic.surveil', copies };
   if (lower === 'card.cardpreparation') return { entryType: 'named', attribute: 'special', cardId: 'basic.preparation', copies };
-  const match = /^card\.card([abq])([1-5])$/.exec(lower);
+  if (lower === 'card.x-foreigner') {
+    const outerGodCards = archive.cards.filter(
+      (card) => card.cardType === 'servant_deck_card' &&
+        (card.cardFace as { semanticCategory?: string } | undefined)?.semanticCategory === 'outer_god_life',
+    );
+    if (outerGodCards.length > 1) throw new Error(`Ambiguous outer_god_life deck card for ${archive.id}`);
+    if (outerGodCards.length === 1) {
+      const attribute = outerGodCards[0]!.cardFace?.attributes?.map(toAttribute).find((value) => value !== undefined) ?? 'special';
+      return { entryType: 'named', attribute, cardId: outerGodCards[0]!.id, copies };
+    }
+    return { entryType: 'named', attribute: 'special', cardId: `${archive.id}.deck.x-foreigner`, copies };
+  }
+  const match = /^card\.card(?:([aq])([1-5])|(b)([1-6]))$/.exec(lower);
   if (!match) {
     // Named deck cards use their exact definition from this archive, never a name/foreign-card guess.
     const definitions = archive.cards.filter((card) => card.id === cardId);
@@ -505,8 +517,9 @@ function mapDeckCard(cardId: string, copies: number, archive: AuthoringArchive):
     if (definition?.cardType !== 'servant_deck_card' || !attribute) throw new Error(`Unknown deck entry: ${cardId}`);
     return { entryType: 'named', attribute, cardId: definition.id, copies };
   }
-  const printedValue = Number(match[2]);
-  const attribute = match[1] === 'q' ? 'agility' : match[1] === 'a' ? 'magecraft' : 'strength';
+  const family = match[1] ?? match[3]!;
+  const printedValue = Number(match[2] ?? match[4]!);
+  const attribute = family === 'q' ? 'agility' : family === 'a' ? 'magecraft' : 'strength';
   return { entryType: 'basic', attribute, printedValue, copies };
 }
 
@@ -549,13 +562,48 @@ function convertAuthoringServant(
   const generatedCardIds = archive.cards
     .filter((card) => card.cardType === 'servant_deck_card')
     .map((card) => card.id);
+  const startingDeck = startingDeckFromAuthoring(archive);
+  const hasExplicitOuterGodLife = archive.cards.some(
+    (card) => card.cardType === 'servant_deck_card' &&
+      (card.cardFace as { semanticCategory?: string } | undefined)?.semanticCategory === 'outer_god_life',
+  );
+  const synthesizedForeignerId = `${archive.id}.deck.x-foreigner`;
+  const needsSynthesizedForeigner = startingDeck.entries.some(
+    (entry) => entry.entryType === 'named' && entry.cardId === synthesizedForeignerId,
+  ) && !hasExplicitOuterGodLife;
+  if (needsSynthesizedForeigner && archive.cards.some((card) => card.id === synthesizedForeignerId)) {
+    throw new Error(`Duplicate generated card definition: ${synthesizedForeignerId}`);
+  }
+  if (needsSynthesizedForeigner) {
+    generatedCardIds.push(synthesizedForeignerId);
+  }
+  const synthesizedForeignerCards: NamedCardDefinition[] = needsSynthesizedForeigner
+    ? [
+        {
+          id: synthesizedForeignerId,
+          name: '领域外生命',
+          cardType: toCardType('servant_deck_card'),
+          attribute: 'special',
+          attributes: ['special'],
+          printedValue: 0,
+          printedCost: 1,
+          printedText: '【真名解放】\n你和该从者各获得+6合计威力（若你是该从者，该效果不会令你+12合计威力）。\n战斗阶段结束后，将此牌加入该从者的弃牌堆。',
+          timing: ['action'],
+          capability: {
+            status: 'HOST_ADJUDICATED',
+            hostRulingReason: 'Synthesized outer_god_life deck card aligned with executable-card-pack.',
+          },
+          source: sourceForArchive(archive, workspaceRoot),
+        },
+      ]
+    : [];
   return {
     servant: {
       id: archive.id,
       name: archive.name,
       classTag: archive.class ?? 'Unknown',
       overviewCardId: overviewCardId(archive),
-      startingDeck: startingDeckFromAuthoring(archive),
+      startingDeck,
       skillCardIds: skillCardIds as [string, string, string],
       linkedCards: { generated: generatedCardIds },
       capability: {
@@ -573,6 +621,7 @@ function convertAuthoringServant(
         source: sourceForArchive(archive, workspaceRoot),
       },
       ...archive.cards.map((card, index) => toNamedCard(card, archive, workspaceRoot, index + 1)),
+      ...synthesizedForeignerCards,
     ],
   };
 }

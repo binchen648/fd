@@ -26,7 +26,6 @@ export interface PlayerState {
   servantCardId: string;
   locationId?: LocationId;
   vp: number;
-  militaryResult: number;
   mana: number;
   eliminationOrder?: number;
 }
@@ -68,10 +67,6 @@ export interface EventDiscardState {
   battleModifiers?: CombatModifierRule[];
 }
 
-export interface BattleAdjustment {
-  playerId: string;
-  delta: number;
-}
 
 export type VpReasonSource = "battle_vp" | "location_vp" | "recon_vp" | "competition_vp";
 
@@ -154,12 +149,13 @@ export interface BattleResultState {
   eventVpPool?: number;
   competitionVpPool?: number;
   vpAdjustments?: VpAdjustment[];
-  militaryAdjustments: BattleAdjustment[];
+  /** Winners with a weaker individual attack sharing an effective attribute with an opponent attack. */
+  strongerMatchingAttackWinnerIds?: string[];
   participantBreakdowns: BattleParticipantBreakdown[];
 }
 
 export interface ScoringReasonBreakdown {
-  source: VpReasonSource | "military_result" | "elimination";
+  source: VpReasonSource | "elimination";
   label: string;
   value: number;
 }
@@ -167,7 +163,6 @@ export interface ScoringReasonBreakdown {
 export interface PlayerScoringBreakdown {
   playerId: string;
   vpDelta: number;
-  militaryDelta: number;
   eliminated: boolean;
   eliminationOrder?: number;
   reasons: ScoringReasonBreakdown[];

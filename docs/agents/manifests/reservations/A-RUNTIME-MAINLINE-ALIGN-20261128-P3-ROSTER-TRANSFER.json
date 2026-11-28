@@ -1,0 +1,31 @@
+{
+  "schemaVersion": "fd-planner-writer-reservation-same-owner-addendum-v1",
+  "addendumId": "A-RUNTIME-MAINLINE-ALIGN-20261128-P3-ROSTER-TRANSFER",
+  "status": "ACTIVE",
+  "authority": "User-authorized A Runtime mainline integration; same owner /root; transfer limited to the one overlapping client test path.",
+  "ownerTask": "A-RUNTIME-MAINLINE-ALIGN-20261128",
+  "ownerRole": "Product A Builder /root",
+  "ownerChanged": false,
+  "originalBinding": {
+    "reservationId": "P3-PRODUCTION-ROSTER-SWAP-TEST-20261128",
+    "taskId": "P3-PRODUCTION-ROSTER-SWAP-TEST-20261128",
+    "branch": "codex/ab-medea-mainline-v2-20261126",
+    "absoluteWorktree": "D:/fd-validation/ab-medea-siegfried-mainline-20261126",
+    "observedHead": "08d9e2f53b420a10d3399bf73a4dbe542f0353bc",
+    "worktreeState": "CLEAN",
+    "disposition": "Only apps/client/src/state/fd-asset-registry.test.ts is transferred; prior test evidence and all other task scope remain intact."
+  },
+  "newBinding": {
+    "reservationId": "A-RUNTIME-MAINLINE-ALIGN-20261128",
+    "branch": "codex/a-runtime-mainline-align-20261128",
+    "absoluteWorktree": "D:/fd-validation/a-runtime-mainline-align-20261128",
+    "requiredBase": "56a4aa2e5cfab268a66ac7f39dd985262005a5d1",
+    "sourceCommit": "1e1286ae524fa6fb23dfa257ba29361fe8c0eb23"
+  },
+  "literalPaths": [
+    "apps/client/src/state/fd-asset-registry.test.ts"
+  ],
+  "scopeRule": "Exclusive write authority for this path transfers to the new task until the branch candidate is reviewed/released. No modification to the original P3 worktree or remaining task files.",
+  "acceptanceGranted": false,
+  "productionWriteAuthorized": false
+}

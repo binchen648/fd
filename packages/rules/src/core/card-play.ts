@@ -1,3 +1,4 @@
+import { observeReducedManaSpend } from './rule-overrides';
 import starterPack from "../data/cards/starter-pack.json";
 import type { GameState } from "../schema/game";
 
@@ -104,7 +105,7 @@ export function playServantCardPair(
   };
 
   return {
-    nextState,
+    nextState: observeReducedManaSpend(nextState,input.playerId,totalCost),
     playedCardIds,
   };
 }

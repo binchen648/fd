@@ -1,3 +1,4 @@
+import type { TemporaryAttack } from './temporary-attacks';
 import type { EffectDefeat } from './effect-defeat';
 import type { LocationId } from '../schema/location';
 import type { PhaseName } from '../schema/game';
@@ -34,6 +35,8 @@ export interface AuthoringCard {
   mode: ExecutionMode;
   /** 升华技：只可能通过外部条件（从者能力等）解锁后加入技能区，开局不在场。 */
   ascensionSkill?: boolean;
+  /** 可追加打出：可单独打出，也可在常规攻击打出上限外追加打出。 */
+  additionalPlay?: boolean;
 }
 export interface ExecutableCardDefinition extends AuthoringCard {
   ownerId?: string;
@@ -111,7 +114,7 @@ export interface AbilityEvent {
   /** Trusted frozen effective-Power snapshot for the exact pre-scoring battle response gateway. */
   battleParticipantPowers?: Record<PlayerId, number>;
   /** Frozen phase-terminal battle outcome facts used by exact terminal consumers. */
-  battleOutcomes?: Array<{ battlefieldId: string; participantPlayerIds?: PlayerId[]; winnerPlayerIds: PlayerId[] }>;
+  battleOutcomes?: Array<{ battlefieldId: string; participantPlayerIds?: PlayerId[]; winnerPlayerIds: PlayerId[]; strongerMatchingAttackWinnerIds?: PlayerId[] }>;
   battlefieldId?: string;
   lossOrdinal?: number;
   /** Trusted backend snapshot of the simultaneous play batch, never a client-supplied condition. */
@@ -119,6 +122,10 @@ export interface AbilityEvent {
   revealedKind?: 'situation' | 'event';
   revealedId?: string;
   locationId?: string;
+  /** Server-owned engagement snapshot before a successful move; absent on historical events. */
+  preEntryEngagedPlayerIds?: PlayerId[];
+  /** Distinguishes a real transition from an effect selecting the current location. */
+  locationChanged?: boolean;
 }
 export interface TriggeredAbility { cardInstanceId: string; abilityId: string; controllerId: PlayerId }
 export interface UniqueTriggerGroup { groupId: string; policy: 'only_one_effect_may_activate_per_window' }
@@ -130,7 +137,7 @@ export interface ResponseWindow {
 export interface RuleModifier { sourceCardId: string; controllerId: PlayerId; definition: RuleNode }
 export interface OngoingEffect {
   id: string; sourceCardId: string; abilityId: string; controllerId: PlayerId;
-  starts: 'immediate'; duration: string; startRound: number; expiresAtRound?: number;
+  starts: 'immediate' | 'next_round'; duration: string; startRound: number; expiresAtRound?: number;
   cleanup: string; ruleModifiers: RuleModifier[]; publicZones: string[]; sourceMustRemainActive?: boolean;
   policyKey?: string; sourceDefinitionIdAtInstall?: string; sourceValidityPolicyId?: string; installedRevision?: number;
 }
@@ -165,6 +172,8 @@ export interface EffectResultBinding {
   byTarget?: BoundTargetResult[];
 }
 export interface EffectContext {
+  sourceCloseApplied?: boolean;
+  branchTrace?: Array<{ branchSignature: string; selectedIndex: number }>;
   controllerId: PlayerId; sourceCardId: string; abilityId: string;
   variables: Record<string, number>; selections: Record<string, string[]>;
   /** Structured results of already-executed effects, addressable by effect.bind. */
@@ -235,10 +244,139 @@ export interface PendingOpponentCloseToOne {
   battlefieldId: string; qualifyingCardIds: string[]; qualifyingCardOwners: Record<string, PlayerId>;
   remainingDecisionPlayerIds: PlayerId[];
 }
+export interface AutomaticRecycleKeepInteractionMetadata {
+  kind: 'automatic_recycle_keep_v1'; template: 'target'; visibility: 'owner_only'; cancelPolicy: 'forbidden';
+  sourceCardInstanceId: string; abilityId: string; createdRevision: number; continuationRef: string;
+  controllerId: PlayerId; counterKey: string; candidateIds: string[]; keepMax: 3; gain: 1; remainingDraws: number;
+  constraints: { kind: 'target'; targetKind: 'card'; min: 0; max: number; distinct: true };
+}
+export interface CounterSpendChoiceInteractionMetadata {
+  kind: 'counter_spend_choice_v1'; template: 'target'; visibility: 'owner_only'; cancelPolicy: 'forbidden';
+  sourceCardInstanceId: string; abilityId: string; createdRevision: number; continuationRef: string;
+  controllerId: PlayerId; counterKey: string; maxSpend: 2; baseCount: 3; options: string[];
+  constraints: { kind: 'target'; targetKind: 'choice'; min: 1; max: 1; distinct: true };
+}
+export interface DiscardBasicReplayChoiceInteractionMetadata {
+  kind: 'discard_basic_replay_choice_v1'; template: 'target'; visibility: 'owner_only'; cancelPolicy: 'forbidden';
+  sourceCardInstanceId: string; abilityId: string; createdRevision: number; continuationRef: string;
+  controllerId: PlayerId; counterKey: string; counterSpent: number; baseCount: 3; candidateIds: string[];
+  constraints: { kind: 'target'; targetKind: 'card'; min: 0; max: number; distinct: true };
+}
+
+export interface BattlefieldAttackOfferChoiceInteractionMetadata {
+  kind: 'battlefield_attack_offer_choice_v1'; template: 'target'; visibility: 'owner_only'; cancelPolicy: 'forbidden';
+  sourceCardInstanceId: string; abilityId: string; createdRevision: number; continuationRef: string;
+  initiatingControllerId: PlayerId; decisionPlayerId: PlayerId; battlefieldId: string; round: number; candidateIds: string[];
+  constraints: { kind: 'target'; targetKind: 'card'; min: 0; max: 1; distinct: true };
+}
+export interface PendingBattlefieldAttackOfferTransaction {
+  transactionId: string; controllerId: PlayerId; sourceCardId: string; abilityId: string; round: number; battlefieldId: string;
+  orderPlayerIds: PlayerId[]; nextIndex: number; playedPlayerIds: PlayerId[];
+}
+export interface BattlefieldAttackOfferSettlement {
+  transactionId: string; controllerId: PlayerId; sourceCardId: string; abilityId: string; round: number; battlefieldId: string; playedPlayerIds: PlayerId[];
+}
+export interface BattleLuckDiscardInteractionMetadata {
+  kind: 'battle_luck_discard_choice_v1'; template: 'target'; visibility: 'owner_only'; cancelPolicy: 'forbidden';
+  sourceCardInstanceId: string; abilityId: string; createdRevision: number; continuationRef: string;
+  controllerId: PlayerId; luckCardIds: string[];
+  constraints: { kind: 'target'; targetKind: 'card'; min: 1; max: 1; distinct: true };
+}
+export interface BattleOpponentCloseRewardInteractionMetadata {
+  kind: 'battle_opponent_close_reward_choice_v1'; template: 'target'; visibility: 'owner_only'; cancelPolicy: 'forbidden';
+  sourceCardInstanceId: string; abilityId: string; createdRevision: number; continuationRef: string;
+  controllerId: PlayerId; opponentId: PlayerId; candidateIds: string[];
+  constraints: { kind: 'target'; targetKind: 'card'; min: 0; max: 1; distinct: true };
+}
+export interface BattleDrawnCardOptionalPlayInteractionMetadata {
+  kind: 'battle_drawn_card_optional_play_v1'; template: 'target'; visibility: 'owner_only'; cancelPolicy: 'forbidden';
+  sourceCardInstanceId: string; abilityId: string; createdRevision: number; continuationRef: string;
+  playerId: PlayerId; drawnCardId: string;
+  constraints: { kind: 'target'; targetKind: 'card'; min: 0; max: 1; distinct: true };
+}
+export interface BattleCloseDrawPlayReward {
+  playerId: PlayerId; closedCardId: string; refundMana: number; drawnCardId?: string;
+}
+export interface BattleCloseDrawImmediatePlayRecord {
+  transactionId: string;
+  controllerId: PlayerId; playerId: PlayerId; cardInstanceId: string; sourceCardId: string; abilityId: string; round: number;
+}
+export interface PendingBattleCloseDrawPlayTransaction {
+  transactionId: string; controllerId: PlayerId; sourceCardId: string; abilityId: string; round: number; battlefieldId: string;
+  discardedLuckCardId?: string;
+  pendingDrawDecisionId?: string;
+  phaseWindowId?: string;
+  opponentIds: PlayerId[]; closeIndex: number; playIndex: number; rewards: BattleCloseDrawPlayReward[];
+}
+export interface CloseOrPayChoiceInteractionMetadata {
+  kind: 'close_or_pay_choice_v1'; template: 'target'; visibility: 'owner_only'; cancelPolicy: 'forbidden';
+  sourceCardInstanceId: string; abilityId: string; createdRevision: number; continuationRef: string;
+  controllerId: PlayerId; ownerPlayerId: PlayerId; cardInstanceId: string;
+  preventManaCost: number; refundManaBonus: number;
+  constraints: { kind: 'target'; targetKind: 'choice'; min: 1; max: 1; distinct: true };
+}
+export interface PendingCloseOrPayChoices {
+  sourceCardId: string; abilityId: string; controllerId: PlayerId;
+  preventManaCost: number; refundManaBonus: number;
+  queue: Array<{ cardInstanceId: string; ownerPlayerId: PlayerId }>;
+}
+export interface ColorTokenChoiceInteractionMetadata {
+  kind: 'color_token_choice_v1'; template: 'target'; visibility: 'owner_only'; cancelPolicy: 'forbidden';
+  sourceCardInstanceId: string; abilityId: string; createdRevision: number; continuationRef: string;
+  controllerId: PlayerId; step: 'choose_card' | 'choose_attribute'; pendingCardId?: string;
+  constraints: { kind: 'target'; targetKind: 'choice'; min: 1; max: 1; distinct: true };
+}
+export interface PendingColorTokenAssignments {
+  sourceCardId: string; abilityId: string; controllerId: PlayerId;
+  remainingAssignments: number; availableAttributes: string[]; assignedCardIds: string[];
+  pendingCardId?: string;
+}
+export interface VolunteerManaChoiceInteractionMetadata {
+  kind: 'volunteer_mana_choice_v1'; template: 'target'; visibility: 'owner_only'; cancelPolicy: 'forbidden';
+  sourceCardInstanceId: string; abilityId: string; createdRevision: number; continuationRef: string;
+  controllerId: PlayerId; helperPlayerId: PlayerId; targetCardId: string;
+  maxHelperManaPerPlayer: number; helperRewardVp: number;
+  constraints: { kind: 'target'; targetKind: 'choice'; min: 1; max: 1; distinct: true };
+}
+export interface PendingVolunteerMana {
+  sourceCardId: string; abilityId: string; controllerId: PlayerId; targetCardId: string;
+  totalCost: number; maxHelperManaPerPlayer: number; helperRewardVp: number;
+  queue: PlayerId[]; pledgedHelpers: PlayerId[];
+}
+export interface ShopDeckState {
+  deck: string[];
+  discard: string[];
+}
+export interface ShopAuctionChoiceInteractionMetadata {
+  kind: 'shop_auction_pick_v1' | 'shop_auction_instant_win_v1' | 'shop_auction_bid_v1';
+  template: 'target'; visibility: 'owner_only'; cancelPolicy: 'forbidden';
+  sourceCardInstanceId: string; abilityId: string; createdRevision: number; continuationRef: string;
+  controllerId: PlayerId; decisionPlayerId: PlayerId;
+  constraints: { kind: 'target'; targetKind: 'choice'; min: 1; max: 1; distinct: true };
+}
+export interface UpkeepPayOrCloseInteractionMetadata {
+  kind: 'upkeep_pay_or_close_v1';
+  template: 'target'; visibility: 'owner_only'; cancelPolicy: 'forbidden';
+  sourceCardInstanceId: string; abilityId: string; createdRevision: number; continuationRef: string;
+  controllerId: PlayerId; manaCost: number;
+  constraints: { kind: 'target'; targetKind: 'choice'; min: 1; max: 1; distinct: true };
+}
+export interface PendingShopAuction {
+  sourceCardId: string; abilityId: string; controllerId: PlayerId;
+  offeredCardIds: string[]; selectedCardId?: string;
+  buyoutVpCost: number; awardZone: 'skill' | 'hand';
+  instantWinCardId?: string;
+  stage: 'controller_pick' | 'instant_win' | 'bidder_turn';
+  queue: PlayerId[];
+}
 export type PendingInteractionMetadata =
+  AutomaticRecycleKeepInteractionMetadata | CounterSpendChoiceInteractionMetadata | DiscardBasicReplayChoiceInteractionMetadata |
   PrivateOptionalHandPlayInteractionMetadata | AlterEgoAttributeChoiceInteractionMetadata | SameBattlefieldPrivateHandReturnInteractionMetadata |
   RulerSealMoveInteractionMetadata | RulerSealFreePlayInteractionMetadata | CombatOpponentPowerVpRewardInteractionMetadata |
-  OpponentCloseToOneInteractionMetadata;
+  OpponentCloseToOneInteractionMetadata | BattlefieldAttackOfferChoiceInteractionMetadata |
+  BattleLuckDiscardInteractionMetadata | BattleOpponentCloseRewardInteractionMetadata | BattleDrawnCardOptionalPlayInteractionMetadata |
+  CloseOrPayChoiceInteractionMetadata | ColorTokenChoiceInteractionMetadata | VolunteerManaChoiceInteractionMetadata |
+  ShopAuctionChoiceInteractionMetadata | UpkeepPayOrCloseInteractionMetadata;
 export interface PendingDecision {
   id: string; controllerId: PlayerId; target: RuleNode; candidates: string[];
   min: number; max: number; context: EffectContext; remainingEffects: RuleNode[];
@@ -306,13 +444,31 @@ export interface SafeEvent {
   revealedCards?: { instanceId: string; definitionId: string }[];
 }
 export interface CardRuntimeState {
+  actionAbilityAllowedInCombatRound?: number;
+  facedownActivatedInCombatRound?: number;
+  facedownActionUsesInCombat?: number;
+  manaOverflowCloseAfterBattle?: {round:number;sourceAbilityId:string};
+  returnToDeckAfterBattle?: { round: number; controllerId: PlayerId; sourceCardId: string; abilityId: string };
+  roundPowerBonus?: { round: number; amount: number; sourceAbilityId: string };
+  permanentPowerBonus?: number;
+  playedAtSequence?: number;
+  residualUntilBattleLoss?: true;
+  jointPlayPower?: { round: number; controllerId: string; sources: string[] };
   active: boolean; faceDown: boolean; playedRound: number;
   values?: Record<string, number>;
+  temporaryAttack?: TemporaryAttack;
   /** Actual mana charged for this physical card by its latest authoritative play. */
   paidManaOnPlay?: number;
   /** Anchored battlefield of a placed field effect, independent of current controller location. */
   boardLocationId?: string;
   reversed?: boolean; attributeOverrides?: string[];
+  attributeOverrideExpiresAtRound?: number;
+  revealedByFaceUpPlay?: true;
+  reactionMovementBasePowerDoubled?: true;
+  sourceLocationBasicBasePowerMultiplier?: { controllerId: string; attribute: '力量' | '迅捷' | '魔术' | '特殊'; multiplier: 2; round: number };
+  removeAfterBattleRound?: number;
+  removeAtRoundEnd?: true;
+  temporaryRemovedUntilRoundEnd?: { round: number; returnZone: 'skill' | 'discard' };
 }
 export interface RulerSealBinding {
   id: string; issuerPlayerId: PlayerId; boundPlayerId: PlayerId; sourceCardId: string; abilityId: string;
@@ -337,6 +493,20 @@ export interface TrustedBattleResultSnapshot {
 }
 
 export interface AbilityRuntime {
+  structuredPlayerFlagsByPlayer?: Record<PlayerId, Record<string, number>>;
+  reactionArms?: Array<{
+    controllerId: PlayerId;
+    counterKey: string;
+    sourceCardId: string;
+    abilityId: string;
+    round: number;
+    pending: Record<PlayerId, number>;
+    moved: PlayerId[];
+  }>;
+  battleTerminalRefundEventId?: string;
+  pendingBattlePaidCostRefunds?: EffectContext[];
+  cardPlayCountByInstance?: Record<string, number>;
+  effectDefeatImmunityRoundByPlayer?: Record<PlayerId, number>;
   roundPlayBonuses?: import('./round-play-bonus').RoundPlayBonus[];
   phaseAbilityReplacements?: PhaseAbilityReplacement[];
   pendingPlayerActionEnds?: PendingPlayerActionEnd[];
@@ -354,6 +524,7 @@ export interface AbilityRuntime {
   /** FB2-45 server-owned round+battlefield defeat intents, independent from frozen-Power Presence Concealment state. */
   pendingPreBattleDefeats?: PendingPreBattleDefeat[];
   effectDefeats?: EffectDefeat[];
+  attackPlayFacts?: Array<{ instanceId: string; definitionId: string; playerId: string; round: number; faceDown: boolean }>;
   /** Server-owned post-scoring battle events waiting for Trigger Gateway settlement. */
   pendingPostBattleEvents?: AbilityEvent[];
   /** FB2-47 immutable first-seen authoritative root result facts, keyed by exact result id. */
@@ -362,8 +533,42 @@ export interface AbilityRuntime {
   pendingCombatOpponentPowerVpRewards?: PendingCombatOpponentPowerVpReward[];
   /** FB2-49 serialized same-battlefield opponent keep-one card decisions. */
   pendingOpponentCloseToOne?: PendingOpponentCloseToOne[];
+  pendingBattleCloseDrawPlayTransaction?: PendingBattleCloseDrawPlayTransaction;
+  battleCloseDrawImmediatePlayHistory?: BattleCloseDrawImmediatePlayRecord[];
+  pendingBattlefieldAttackOfferTransaction?: PendingBattlefieldAttackOfferTransaction;
+  battlefieldAttackOfferSettlements?: BattlefieldAttackOfferSettlement[];
   /** Server-owned once-per-battle-phase terminal event, staged until ordinary post-battle work is settled. */
   pendingBattleTerminalEvent?: AbilityEvent;
+  /** BAR-S3-01: round-scoped action-turn drawn play pool restriction. */
+  restrictedActionTurnPlayByPlayer?: Record<PlayerId, {
+    round: number;
+    sourceCardId: string;
+    abilityId: string;
+    allowedCardIds: string[];
+  }>;
+  /** OBE-S2-01: permanently captured round number on first activation per card instance. */
+  firstActivationRoundByCard?: Record<string, number>;
+  /** AST-S2-01: queued per-card opponent binary close-or-pay choices. */
+  pendingCloseOrPayChoices?: PendingCloseOrPayChoices;
+  /** HOK-S2-01: queued color-token attribute override assignments. */
+  pendingColorTokenAssignments?: PendingColorTokenAssignments;
+  /** AST-S3-01: queued volunteer mana pledges for closing a same-location skill. */
+  pendingVolunteerMana?: PendingVolunteerMana;
+  /** DAV-S2-SHOP: per-controller independent shop decks and active shop auction state. */
+  shopDecks?: Record<PlayerId, ShopDeckState>;
+  pendingShopAuction?: PendingShopAuction;
+  /** ORI-S1: post-activation basic-attack power & regular same-attribute bonus buffs. */
+  postActivationBasicPowerBuffs?: Array<{
+    round: number;
+    controllerId: PlayerId;
+    sourceCardId: string;
+    abilityId: string;
+    activatedAtSequence: number;
+    basicPowerBonus: number;
+    sameAttributeTotalPowerBonus: number;
+    minSameAttributeAttacks: number;
+    sameAttributeTriggered?: boolean;
+  }>;
   /** Source-bound state for the exact Soul Drag -> Return Silence transform family. */
   transformedReturnSilenceSourceCardIds?: string[];
   /** FB2-27 identity-free Ruler issuer -> bound-player relationship state. */
@@ -374,6 +579,7 @@ export interface AbilityRuntime {
   rulerSealBindingHistory: Record<PlayerId, Record<PlayerId, number>>;
   /** One-shot delayed rewards armed by the free-play Ruler seal branch. */
   pendingRulerSealRewards: PendingRulerSealReward[];
+  battlefieldEncountersThisRound?: { round: number; byPlayer: Record<PlayerId, PlayerId[]> };
   /** Current-round identity-free total-power adjustments keyed by recipient. */
   roundTotalPowerAdjustments: { round: number; byPlayer: Record<PlayerId, number> };
   /** Physical source cards scheduled to return to a structural source-servant owner at battle terminal. */
@@ -439,7 +645,7 @@ export interface AbilityPlayerView {
   revision: number; phase: PhaseName; round: number; legalActions: LegalAction[];
   actionTurn?: ActionTurnProgress;
   players: { id: PlayerId; seat: number; mana: number; vp: number; commandSpells?: number; effectDefeated?: boolean; locationId?: string; totalPower?: number; masterCardId: string; handCount: number; deckCount: number; servantPackage?: ServantPackage }[];
-  cards: { instanceId: string; definitionId?: string; ownerPlayerId: PlayerId; controllerPlayerId?: PlayerId; zone: string; publiclyVisible?: boolean; currentManaCost?: number | null; faceDown?: boolean; reversed?: boolean; attributeOverrides?: string[]; boardLocationId?: string }[];
+  cards: { instanceId: string; definitionId?: string; ownerPlayerId: PlayerId; controllerPlayerId?: PlayerId; zone: string; publiclyVisible?: boolean; currentManaCost?: number | null; faceDown?: boolean; reversed?: boolean; attributeOverrides?: string[]; boardLocationId?: string; temporaryAttack?: { name: string; cost?: number; basePower?: number; attributes: string[]; basic: boolean; printedText?: string } }[];
   stagedAttacks?: { playerId: PlayerId; cards: PlayCardAction[] }[];
   pendingDecision?: {
     id: string; candidates: string[]; min: number; max: number;

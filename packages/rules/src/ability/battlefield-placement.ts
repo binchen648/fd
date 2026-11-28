@@ -12,7 +12,7 @@ export function isAcceptedBattlefieldPlacement(effect: RuleNode): boolean {
     exact(effect.placement,{kind:'battlefield_effect',location:'controller.location',effectsFrom:'card_definition',emitPlayEvents:false});
 }
 /** Closed set of supported field consumers, never replay arbitrary card abilities. */
-export function supportsBattlefieldPlacement(card: AuthoringCard | RuleNode | undefined): boolean {
+export function supportsNetherworldPlacement(card: AuthoringCard | RuleNode | undefined): boolean {
   if (!card || card.cardType !== 'servant_skill') return false;
   const abilities = list(card.abilities);
   if (abilities.length !== 4 || abilities.some(a => n(a.execution).mode !== 'automatic' ||
@@ -38,4 +38,26 @@ export function supportsBattlefieldPlacement(card: AuthoringCard | RuleNode | un
     })() && cleanup.kind === 'forced_trigger' && exact(cleanup.activation,{phase:'combat',trigger:'after_battle_ended'}) &&
     !Object.keys(n(cleanup.lifecycle)).length && !list(cleanup.ruleModifiers).length &&
     exact(cleanup.effects,[{type:'move_card',target:'this_card',to:{zone:'skill',owner:'controller'}}]);
+}
+
+/** Location-anchored passive aura / movement-lock placement (e.g., Ozymandias S1). */
+export function supportsAnchoredLocationPlacement(card: AuthoringCard | RuleNode | undefined): boolean {
+  if (!card || card.cardType !== 'servant_skill') return false;
+  const abilities = list(card.abilities);
+  if (!abilities.length || abilities.some(a => n(a.execution).mode !== 'automatic')) return false;
+  const placeActions = abilities.filter(a => a.kind === 'phase_action' && list(a.effects).length === 1 && isAcceptedBattlefieldPlacement(list(a.effects)[0]!));
+  if (placeActions.length !== 1) return false;
+  const others = abilities.filter(a => a !== placeActions[0]);
+  return others.length > 0 && others.every(a => {
+    if (a.kind === 'declaration_reveal') return true;
+    if (a.kind !== 'passive' || n(a.activation).trigger !== 'while_active' || list(a.effects).length || list(a.creates).length) return false;
+    const mods = list(a.ruleModifiers);
+    return mods.length > 0 && mods.every(m =>
+      (m.rule === 'card.manaCost' && m.operation === 'add') ||
+      (m.rule === 'enter_or_leave_current_battlefield' && m.operation === 'forbid' && exact(m.scope, { subject: 'opponents_at_placed_location' })));
+  });
+}
+
+export function supportsBattlefieldPlacement(card: AuthoringCard | RuleNode | undefined): boolean {
+  return supportsNetherworldPlacement(card) || supportsAnchoredLocationPlacement(card);
 }

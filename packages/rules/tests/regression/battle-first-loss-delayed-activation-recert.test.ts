@@ -229,11 +229,11 @@ describe('P3-B17 Olga first-loss ACTIVATE TO14 recertification', () => {
     expect(activatedCount(session)).toBe(1);
   });
 
-  it('keeps the scoring-eliminated Olga eligible to stage her same-battle first-loss activation', () => {
+  it('ignores retired military payloads and keeps the same-battle first-loss activation', () => {
     const { session, trismegistusInstanceId } = prepareBattleSession();
     session.state.players.find((player) => player.id === OLGA_PLAYER_ID)!.militaryResult = -7;
     const { resolvedBattles, freshScoringLogs } = resolveAndScoreTwoBattles(session);
-    expect(session.state.players.find((player) => player.id === OLGA_PLAYER_ID)?.status).toBe('eliminated');
+    expect(session.state.players.find((player) => player.id === OLGA_PLAYER_ID)?.status).toBe('active');
 
     const bridge = battleBridge(session);
     bridge.queuePostScoringBattleEvents(resolvedBattles, freshScoringLogs);

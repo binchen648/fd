@@ -6,8 +6,9 @@ import type {
   GameState,
   PlayerScoringBreakdown,
 } from "../schema/game";
-import type { ResolvedEliminationCandidate } from "../core/elimination-resolver";
-import { countActivePlayers } from "../core/scoring-resolver";
+// Historical replay metadata is a record, never an elimination rule.
+interface RecordedEliminationCandidate { playerId: string; seat: number; eliminationOrder: number; }
+import { countActivePlayers, projectHistoricalScoringPayload } from "../core/scoring-resolver";
 
 import {
   applySimulationStep,
@@ -42,7 +43,7 @@ export interface ReplaySnapshot {
     players: PlayerScoringBreakdown[];
   } | null;
   lastEliminationBatch: {
-    candidates: ResolvedEliminationCandidate[];
+    candidates: RecordedEliminationCandidate[];
     finalOrder: string[];
   } | null;
 }
@@ -488,7 +489,7 @@ function snapshotFromState(state: GameState): ReplaySnapshot {
       : extractLastBattleFromLog(state.log),
     lastScoring: scoringBreakdown.length > 0
       ? {
-          players: scoringBreakdown,
+          players: projectHistoricalScoringPayload(scoringBreakdown) as PlayerScoringBreakdown[],
         }
       : extractLastScoringFromLog(state.log),
     lastEliminationBatch: extractLastEliminationBatchFromLog(state.log),
@@ -551,7 +552,7 @@ function extractLastScoringFromLog(
 
     const payload = entry.payload;
     const players = Array.isArray(payload?.scoringBreakdown)
-      ? (payload.scoringBreakdown as PlayerScoringBreakdown[])
+      ? (projectHistoricalScoringPayload(payload.scoringBreakdown) as PlayerScoringBreakdown[])
       : [];
 
     return {
@@ -565,7 +566,7 @@ function extractLastScoringFromLog(
 function extractLastEliminationBatchFromLog(
   log: GameLogEntry[],
 ): {
-  candidates: ResolvedEliminationCandidate[];
+  candidates: RecordedEliminationCandidate[];
   finalOrder: string[];
 } | null {
   for (let index = log.length - 1; index >= 0; index -= 1) {
@@ -576,7 +577,7 @@ function extractLastEliminationBatchFromLog(
 
     const payload = entry.payload;
     const candidates = Array.isArray(payload?.candidates)
-      ? (payload.candidates as ResolvedEliminationCandidate[])
+      ? (projectHistoricalScoringPayload(payload.candidates) as RecordedEliminationCandidate[])
       : [];
     const finalOrder = Array.isArray(payload?.finalOrder)
       ? payload.finalOrder.filter((value): value is string => typeof value === "string")

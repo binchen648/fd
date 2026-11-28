@@ -1,8 +1,18 @@
 import type { GameState, PlayerScoringBreakdown } from "../schema/game";
 import type { ResolverResult } from "./resolver-contracts";
-import { resolveEliminationBatch } from "./elimination-resolver";
 
-export const ELIMINATION_MILITARY_THRESHOLD = -8;
+
+// Retain authenticated historical input verbatim. Retired accounting is excluded only from output.
+export function projectHistoricalScoringPayload(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    return value.filter(entry => entry?.source !== 'military_result' && entry?.label !== 'military_threshold')
+      .map(projectHistoricalScoringPayload);
+  }
+  if (!value || typeof value !== 'object') return value;
+  const { militaryAdjustments: _adjustments, militaryDelta: _delta, militaryResult: _result, ...current } =
+    value as Record<string, unknown>;
+  return Object.fromEntries(Object.entries(current).map(([key, entry]) => [key, projectHistoricalScoringPayload(entry)]));
+}
 
 export type ThresholdBucket = "default" | "four_or_less" | "three_or_less" | "two_or_less";
 
@@ -86,7 +96,6 @@ export function applyOccupiedLocationRewards(state: GameState): ResolverResult {
     scoringBreakdown.push({
       playerId: player.id,
       vpDelta,
-      militaryDelta: 0,
       eliminated: false,
       reasons,
     });
@@ -113,7 +122,6 @@ export function applyOccupiedLocationRewards(state: GameState): ResolverResult {
           payload: {
             playerId: entry.playerId,
             vpDelta: entry.vpDelta,
-            militaryDelta: entry.militaryDelta,
             eliminated: entry.eliminated,
             reasons: entry.reasons,
           },
@@ -124,29 +132,51 @@ export function applyOccupiedLocationRewards(state: GameState): ResolverResult {
   };
 }
 
-/** Legacy core simulation retains military accounting; the product Session explicitly selects standard. */
-export function applyBattleScoring(state: GameState, policy: 'legacy_military' | 'standard' = 'legacy_military'): ResolverResult {
+function battleWinVpMultiplier(state: GameState, playerId: string): number {
+  const runtime = state.abilityRuntime;
+  if (!runtime) return 1;
+  const round = state.round.roundNumber;
+  let multiplier = 1;
+  for (const ongoing of runtime.ongoingEffects) {
+    const effectiveStart = ongoing.starts === 'next_round' ? ongoing.startRound + 1 : ongoing.startRound;
+    if (round < effectiveStart) continue;
+    if (ongoing.expiresAtRound !== undefined && round >= ongoing.expiresAtRound) continue;
+    for (const mod of ongoing.ruleModifiers) {
+      const def = mod.definition as Record<string, unknown>;
+      if (def.rule !== 'battle.win_vp_multiplier' || def.operation !== 'set') continue;
+      const scope = (def.scope && typeof def.scope === 'object' && !Array.isArray(def.scope)) ? def.scope as Record<string, unknown> : {};
+      const subject = typeof scope.subject === 'string' ? scope.subject : 'controller';
+      const applies = subject === 'all_players' || ((subject === 'controller' || subject === 'self') && mod.controllerId === playerId);
+      if (applies && Number.isSafeInteger(def.value) && Number(def.value) >= 1) {
+        multiplier = Math.max(multiplier, Number(def.value));
+      }
+    }
+  }
+  return multiplier;
+}
+
+/** Battle rewards change VP only. Elimination is resolved by the formal round-end VP rule. */
+export function applyBattleScoring(state: GameState): ResolverResult {
   const scoringBreakdown: PlayerScoringBreakdown[] = [];
-  const eliminationCandidates: Array<{ playerId: string; seat: number; militaryResult: number }> = [];
 
   const nextPlayers = state.players.map((player) => {
     let nextPlayer = player;
     let vpDelta = 0;
-    let militaryDelta = 0;
     const reasons: PlayerScoringBreakdown["reasons"] = [];
 
     for (const result of state.battleResults) {
       const winnerPlayerIds = result.winnerPlayerIds ?? (result.winnerPlayerId ? [result.winnerPlayerId] : []);
       if (winnerPlayerIds.includes(player.id)) {
-        vpDelta += result.vpReward;
+        const reward = result.vpReward * battleWinVpMultiplier(state, player.id);
+        vpDelta += reward;
         reasons.push({
           source: "battle_vp",
-          value: result.vpReward,
+          value: reward,
           label: `${result.battlefieldId}.vp`,
         });
         nextPlayer = {
           ...nextPlayer,
-          vp: nextPlayer.vp + result.vpReward,
+          vp: nextPlayer.vp + reward,
         };
       }
 
@@ -167,49 +197,12 @@ export function applyBattleScoring(state: GameState, policy: 'legacy_military' |
         };
       }
 
-      const adjustment = result.militaryAdjustments.find(
-        (entry) => entry.playerId === player.id,
-      );
-
-      if (adjustment) {
-        militaryDelta += adjustment.delta;
-        reasons.push({
-          source: "military_result",
-          value: adjustment.delta,
-          label: `${result.battlefieldId}.margin`,
-        });
-        const militaryResult = nextPlayer.militaryResult + adjustment.delta;
-        const eliminated = policy === 'legacy_military' && militaryResult <= ELIMINATION_MILITARY_THRESHOLD;
-        const newlyEliminated = eliminated && nextPlayer.status !== "eliminated";
-        nextPlayer = {
-          ...nextPlayer,
-          militaryResult,
-          status: eliminated ? "eliminated" : nextPlayer.status,
-        };
-
-        if (newlyEliminated) {
-          eliminationCandidates.push({
-            playerId: nextPlayer.id,
-            seat: nextPlayer.seat,
-            militaryResult,
-          });
-        }
-
-        if (eliminated) {
-          reasons.push({
-            source: "elimination",
-            value: militaryResult,
-            label: "military_threshold",
-          });
-        }
-      }
     }
 
-    if (vpDelta !== 0 || militaryDelta !== 0 || reasons.length > 0) {
+    if (vpDelta !== 0 || reasons.length > 0) {
       scoringBreakdown.push({
         playerId: player.id,
         vpDelta,
-        militaryDelta,
         eliminated: nextPlayer.status === "eliminated" && player.status !== "eliminated",
         ...(nextPlayer.eliminationOrder !== undefined
           ? { eliminationOrder: nextPlayer.eliminationOrder }
@@ -219,35 +212,6 @@ export function applyBattleScoring(state: GameState, policy: 'legacy_military' |
     }
 
     return nextPlayer;
-  });
-
-  const resolvedEliminations = resolveEliminationBatch(eliminationCandidates);
-  const eliminationOrderByPlayerId = new Map(
-    resolvedEliminations.map((candidate) => [candidate.playerId, candidate.eliminationOrder]),
-  );
-
-  const orderedPlayers = nextPlayers.map((player) => {
-    const eliminationOrder = eliminationOrderByPlayerId.get(player.id);
-    if (eliminationOrder === undefined) {
-      return player;
-    }
-
-    return {
-      ...player,
-      eliminationOrder,
-    };
-  });
-
-  const orderedScoringBreakdown = scoringBreakdown.map((entry) => {
-    const eliminationOrder = eliminationOrderByPlayerId.get(entry.playerId);
-    if (eliminationOrder === undefined) {
-      return entry;
-    }
-
-    return {
-      ...entry,
-      eliminationOrder,
-    };
   });
 
   const scoredBattleLogs = state.battleResults.map((result) => ({
@@ -260,30 +224,19 @@ export function applyBattleScoring(state: GameState, policy: 'legacy_military' |
       winnerPlayerId: result.winnerPlayerId,
       vpReward: result.vpReward,
       margin: result.margin,
-      scoringBreakdown: orderedScoringBreakdown.filter((entry) =>
-        result.militaryAdjustments.some((adjustment) => adjustment.playerId === entry.playerId) ||
+      scoringBreakdown: scoringBreakdown.filter((entry) =>
+        result.vpAdjustments?.some((adjustment) => adjustment.playerId === entry.playerId) ||
         (result.winnerPlayerIds ?? (result.winnerPlayerId ? [result.winnerPlayerId] : [])).includes(entry.playerId),
       ),
     },
   }));
 
-  const eliminationBatchLog = resolvedEliminations.length > 0
-    ? [{
-        type: "elimination_batch_resolved",
-        message: `elimination_batch:${resolvedEliminations.length}`,
-        payload: {
-          candidates: resolvedEliminations,
-          finalOrder: resolvedEliminations.map((candidate) => candidate.playerId),
-        },
-      }]
-    : [];
-
   const scoredState: GameState = {
     ...state,
-    players: orderedPlayers,
+    players: nextPlayers,
     battleResults: [],
-    scoringBreakdown: orderedScoringBreakdown,
-    log: state.log.concat(scoredBattleLogs, eliminationBatchLog),
+    scoringBreakdown: scoringBreakdown,
+    log: state.log.concat(scoredBattleLogs),
   };
 
   const thresholdResult = applyEliminationAndThresholdLog(scoredState);
@@ -292,7 +245,6 @@ export function applyBattleScoring(state: GameState, policy: 'legacy_military' |
     nextState: thresholdResult.nextState,
     appliedLogEntries: state.battleResults
       .map((result) => `scored:${result.battlefieldId}`)
-      .concat(resolvedEliminations.length > 0 ? [`elimination_batch:${resolvedEliminations.length}`] : [])
       .concat(thresholdResult.appliedLogEntries),
   };
 }

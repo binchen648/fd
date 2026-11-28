@@ -141,3 +141,80 @@ it('uses the current public defeat flag and clears it when the next projection o
   delete player.effectDefeated;
   expect(projectRemoteRoomFixture(projection)?.players[0]?.effectDefeated).toBeUndefined();
 });
+
+it('renders authoritative temporary faces remotely without inferring template cost, power or art', () => {
+ const projection = buildProjection();
+ projection.match!.view.cards = [{
+  instanceId:'temporary-attack-10',definitionId:'basic.strength',ownerPlayerId:'p1',zone:'attack_area',publiclyVisible:true,
+  temporaryAttack:{name:'临时复制 · 印刷攻击',cost:2,basePower:7,attributes:['力量','魔术','宝具'],basic:false,printedText:'行动阶段：获得1魔力。'},
+ }];
+ const fixture = projectRemoteRoomFixture(projection)!;
+ const card = fixture.cards[0]!;
+ expect(fixture.publicCardIds).toContain(card.instanceId);
+ expect(card.visibility).toBe('公开');
+ expect(card).toMatchObject({name:'临时复制 · 印刷攻击',cost:2,power:7,keywords:['力量','魔术','宝具'],rulesSummaryZh:'行动阶段：获得1魔力。'});
+ expect(card.imageUrl).toBeUndefined();
+ delete projection.match!.view.cards[0]!.temporaryAttack!.basePower;
+ delete projection.match!.view.cards[0]!.temporaryAttack!.cost;
+ const dynamic = projectRemoteRoomFixture(projection)!.cards[0]!;
+ expect(dynamic.cost).toBeUndefined();
+ expect(dynamic.power).toBeUndefined();
+ projection.match!.view.cards[0]!.ownerPlayerId = 'p2';
+ projection.match!.view.cards[0]!.faceDown = true;
+ expect(projectRemoteRoomFixture(projection)!.cards[0]!.name).toBe('暗置卡');
+ projection.match!.view.cards = [];
+ expect(projectRemoteRoomFixture(projection)!.cards).toHaveLength(0);
+});
+
+it('uses the local session temporary face and excludes a closed continuation anchor', async () => {
+ const {createMatchSession} = await import('@fd/rules/match-session');
+ const {projectSevenAuthoringSessionFixture} = await import('./seven-authoring-smoke-fixture');
+ const session = createMatchSession({seed:20260907});
+ const state = session.state, runtime=state.abilityRuntime!;
+ const template = Object.values(runtime.pack.cards).find(card => card.cardType==='basic_attack' && !card.abilities.length)!;
+ const producer = state.cards.find(card => card.ownerPlayerId==='p1')!;
+ const id='temporary-attack-999';
+ state.cards.push({instanceId:id,definitionId:template.id,ownerPlayerId:'p1',controllerPlayerId:'p1',zone:'attack_area',visibility:{scope:'public'},generatedBy:producer.instanceId});
+ runtime.cardState[id]={active:true,faceDown:false,playedRound:state.round.roundNumber,
+  temporaryAttack:{version:1,sourceCardId:producer.instanceId,sourceDefinitionId:producer.definitionId,creatorPlayerId:'p1',abilityId:'client-projection-fixture',createdRound:state.round.roundNumber,basePower:8,attributes:['魔术'],basic:false},
+ };
+ const current = projectSevenAuthoringSessionFixture(session,'p2');
+ expect(current.cards.find(card=>card.instanceId===id)).toMatchObject({name:'临时攻击',power:8,cost:0,keywords:['魔术']});
+ runtime.cardState[id]!.active=false;
+ expect(projectSevenAuthoringSessionFixture(session,'p2').cards.some(card=>card.instanceId===id)).toBe(false);
+ expect(projectSevenAuthoringSessionFixture(session,'p1').self.attackArea).not.toContain(id);
+ const skill = state.cards.find(card => card.ownerPlayerId === 'p1' && card.zone === 'skill' &&
+   runtime.pack.cards[card.definitionId]?.cardType === 'servant_skill')!;
+ const physical = state.cards.find(card => card.instanceId === id)!;
+ physical.definitionId = skill.definitionId;
+ physical.zone = 'skill';
+ runtime.cardState[id]!.temporaryAttack = {...runtime.cardState[id]!.temporaryAttack!,version:2,copiedFrom:skill.instanceId,copiedPlayIndex:0};
+ const closed = projectSevenAuthoringSessionFixture(session,'p1');
+ expect(closed.cards.some(card=>card.instanceId===id)).toBe(false);
+ expect(closed.self.skills).not.toContain(id);
+});
+
+
+it('uses authoritative live hand publicity in local and remote adapters, then removes expired opponent cards (consumer fixture)',async()=>{
+ const {createMatchSession}=await import('@fd/rules/match-session');
+ const {projectSevenAuthoringSessionFixture}=await import('./seven-authoring-smoke-fixture');
+ const session=createMatchSession({seed:20260907}),s=session.state,r=s.abilityRuntime!;
+ s.round.activePhase='advance';r.responseWindows=[];r.hostRequests=[];delete r.pendingDecision;
+ const hand=s.cards.find(c=>c.ownerPlayerId==='p1'&&c.zone==='hand')!,source=s.cards.find(c=>c.ownerPlayerId==='p1'&&c.zone==='skill')!;
+ // Controlled public-zone consumer state, not a registered production ability/admission.
+ r.ongoingEffects.push({id:`hand-public:${s.round.roundNumber}:p1:${source.instanceId}:consumer-fixture`,sourceCardId:source.instanceId,abilityId:'consumer-fixture',controllerId:'p1',starts:'immediate',duration:'this_round',startRound:s.round.roundNumber,expiresAtRound:s.round.roundNumber+1,cleanup:'',ruleModifiers:[],publicZones:['hand'],sourceMustRemainActive:false});
+ expect(session.getPlayerView('p2').cards.find(c=>c.instanceId===hand.instanceId)).toMatchObject({definitionId:hand.definitionId,publiclyVisible:true});
+ const local=projectSevenAuthoringSessionFixture(session,'p2');
+ expect(local.cards.find(c=>c.instanceId===hand.instanceId)).toMatchObject({visibility:'公开'});
+ expect(local.players.find(p=>p.id==='p1')?.publicRevealedCardIds).toContain(hand.instanceId);
+ const projection=buildProjection();projection.viewer.playerId='p2';projection.match!.view=session.getPlayerView('p2');
+ const remote=projectRemoteRoomFixture(projection)!;
+ expect(remote.cards.some(c=>c.instanceId===hand.instanceId)).toBe(true);
+ expect(remote.players.find(p=>p.id==='p1')?.publicRevealedCardIds).toContain(hand.instanceId);
+ projection.viewer.playerId='p1';projection.match!.view=session.getPlayerView('p1');
+ expect(projectRemoteRoomFixture(projection)!.cards.find(c=>c.instanceId===hand.instanceId)!.visibility).toBe('公开');
+ s.round.activePhase='round_end';
+ expect(projectSevenAuthoringSessionFixture(session,'p2').cards.some(c=>c.instanceId===hand.instanceId)).toBe(false);
+ projection.viewer.playerId='p2';projection.match!.view=session.getPlayerView('p2');
+ expect(projectRemoteRoomFixture(projection)!.cards.some(c=>c.instanceId===hand.instanceId)).toBe(false);
+});

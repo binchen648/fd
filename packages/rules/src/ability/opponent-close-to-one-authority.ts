@@ -100,7 +100,7 @@ function isExactAuthorityEntry(value: unknown): value is PendingOpponentCloseToO
   if (typeof value.initiatingControllerId !== 'string' || !value.initiatingControllerId ||
       typeof value.decisionPlayerId !== 'string' || !value.decisionPlayerId || value.decisionPlayerId === value.initiatingControllerId ||
       typeof value.sourceCardId !== 'string' || !value.sourceCardId || typeof value.abilityId !== 'string' || !value.abilityId ||
-      typeof value.battlefieldId !== 'string' || !value.battlefieldId || !exactStringList(value.qualifyingCardIds, 2) ||
+      typeof value.battlefieldId !== 'string' || !value.battlefieldId || !exactStringList(value.qualifyingCardIds) ||
       !isExactOwnerMap(value.qualifyingCardOwners, value.qualifyingCardIds) || !exactStringList(value.remainingDecisionPlayerIds)) return false;
   return value.remainingDecisionPlayerIds[0] === value.decisionPlayerId;
 }

@@ -1,0 +1,270 @@
+import { describe, expect, it } from 'vitest';
+import * as rules from '../../src/index';
+
+const scathachS1Id = 'fixture.scathach.wisdom.defeat';
+const defeatAbilityId = 'fixture.scathach.wisdom.defeat-higher-tied';
+const basicPowerId = (power: number) => `fixture.basic.power.${power}`;
+const luckImmuneId = 'fixture.luck.immune';
+
+function makeArchive() {
+  const common = {
+    cost: [],
+    creates: [],
+    lifecycle: {},
+    responseWindow: {},
+    limit: {},
+    visibility: {},
+    execution: { mode: 'automatic' },
+  };
+  const stored = { formulaRef: 'card.storedValue', id: 'selected-mode' };
+  return {
+    schemaVersion: 'fd-card-authoring-v1',
+    id: 'fixture.scathach.s1.defeat',
+    name: 'Scathach S1 Defeat Fixture',
+    class: 'Lancer',
+    cards: [
+      {
+        id: scathachS1Id,
+        name: '魔境的智慧',
+        cardType: 'servant_skill',
+        cardFace: { cost: 0, basePower: 0, attributes: [] },
+        playTiming: { phase: 'action', window: 'controller_play_card_window' },
+        playRequirements: [],
+        abilities: [
+          {
+            ...common,
+            id: 'remember-mode',
+            kind: 'forced_trigger',
+            printedClause: '打出时：选择模式',
+            activation: { trigger: 'on_card_played', requiresSourceState: 'active' },
+            conditions: [],
+            targets: [],
+            ruleModifiers: [],
+            effects: [{ type: 'store_card_value', id: 'selected-mode', value: 3 }],
+          },
+          {
+            ...common,
+            id: defeatAbilityId,
+            kind: 'forced_trigger',
+            printedClause: '战斗阶段：战力结算后，如果与你位于同一战场的对手有两名及以上，威力高于你的玩家中不包含战力不同的，使他们【败北】。',
+            activation: { phase: 'combat', trigger: 'after_battle_power_calculated', requiresSourceState: 'active' },
+            conditions: [
+              { type: 'gt', left: stored, right: 2 },
+              { type: 'lte', left: stored, right: 3 },
+            ],
+            targets: [
+              {
+                id: 'higher_tied_opponents',
+                type: 'player',
+                selector: 'higher_power_tied_battle_opponents',
+                selection: 'all',
+                count: { min: 0, max: 10 },
+                constraints: [],
+              },
+            ],
+            effects: [{ type: 'apply_defeat_status', targetRef: 'higher_tied_opponents' }],
+            ruleModifiers: [],
+          },
+        ],
+      },
+      ...[4, 6, 8, 10].map((power) => ({
+        id: basicPowerId(power),
+        name: `基础攻击${power}`,
+        cardType: 'basic_attack',
+        cardFace: { cost: 0, basePower: power, attributes: ['力量'] },
+        playTiming: { phase: 'action', window: 'controller_play_card_window' },
+        playRequirements: [],
+        abilities: [],
+      })),
+      {
+        id: luckImmuneId,
+        name: '幸运免疫测试卡',
+        cardType: 'servant_skill',
+        cardFace: { cost: 0, basePower: 0, attributes: ['幸运'] },
+        playTiming: { phase: 'action', window: 'controller_play_card_window' },
+        playRequirements: [],
+        abilities: [
+          {
+            ...common,
+            id: `${luckImmuneId}.immune`,
+            kind: 'passive',
+            printedClause: '免疫效果败北',
+            activation: { trigger: 'while_active', requiresSourceState: 'active' },
+            lifecycle: { duration: 'while_active' },
+            conditions: [],
+            targets: [],
+            effects: [],
+            ruleModifiers: [
+              {
+                id: `${luckImmuneId}.immune.mod`,
+                operation: 'add',
+                rule: 'immune_to_defeat',
+                scope: { controller: 'self' },
+                lifecycle: { duration: 'while_active' },
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  };
+}
+
+function runBattleScenario(options: {
+  selectedMode: number;
+  participants: Array<{ playerId: string; power: number; immuneToDefeat?: boolean }>;
+}) {
+  const playerIds = options.participants.map((p) => p.playerId);
+  const session = rules.createMatchSession({
+    restorePackKind: 'trusted_authoring_fixture',
+    seed: 20261126,
+    humanPlayerId: 'p1',
+    humanPlayerIds: playerIds,
+  });
+  const state = session.state;
+  const loaded = rules.loadAuthoringJson(makeArchive());
+  expect(loaded.report).toEqual([]);
+  const basePack = state.abilityRuntime!.pack;
+
+  const participantSet = new Set(playerIds);
+  state.players.forEach((player) => {
+    player.locationId = participantSet.has(player.id) ? 'miyama_town' : 'magic_workshop';
+  });
+
+  state.cards = [
+    {
+      instanceId: 'sca-s1',
+      definitionId: scathachS1Id,
+      ownerPlayerId: 'p1',
+      controllerPlayerId: 'p1',
+      zone: 'field',
+      visibility: { scope: 'public' },
+    },
+  ];
+  for (const participant of options.participants) {
+    state.cards.push({
+      instanceId: `atk-${participant.playerId}`,
+      definitionId: basicPowerId(participant.power),
+      ownerPlayerId: participant.playerId,
+      controllerPlayerId: participant.playerId,
+      zone: 'attack_area',
+      visibility: { scope: 'public' },
+    });
+    if (participant.immuneToDefeat) {
+      state.cards.push({
+        instanceId: `immune-${participant.playerId}`,
+        definitionId: luckImmuneId,
+        ownerPlayerId: participant.playerId,
+        controllerPlayerId: participant.playerId,
+        zone: 'field',
+        visibility: { scope: 'public' },
+      });
+    }
+  }
+
+  delete state.abilityRuntime;
+  rules.initializeAbilityRuntime(state, { ...basePack, cards: { ...basePack.cards, ...loaded.cards } });
+  state.round = { roundNumber: 1, activePhase: 'battle', prioritySeat: 1 };
+  state.abilityRuntime!.cardState['sca-s1'] = {
+    active: true,
+    faceDown: false,
+    playedRound: 1,
+    values: { 'selected-mode': options.selectedMode },
+  };
+  for (const participant of options.participants) {
+    state.abilityRuntime!.cardState[`atk-${participant.playerId}`] = { active: true, faceDown: false, playedRound: 1 };
+    if (participant.immuneToDefeat) {
+      state.abilityRuntime!.cardState[`immune-${participant.playerId}`] = { active: true, faceDown: false, playedRound: 1 };
+    }
+  }
+
+  const resolution = rules.resolveBattlefield(state, { battlefieldId: 'miyama_town' });
+  const latestResult = resolution.nextState.battleResults.at(-1)!;
+  return { session, nextState: resolution.nextState, battleResult: latestResult };
+}
+
+describe('A-SCA-S1-01: higher_power_tied_battle_opponents selector + apply_defeat_status', () => {
+  it('defeats all tied higher-power opponents when >=2 opponents are at the same battlefield and preserves restore validity', () => {
+    const { session, nextState, battleResult } = runBattleScenario({
+      selectedMode: 3,
+      participants: [
+        { playerId: 'p1', power: 6 },
+        { playerId: 'p2', power: 10 },
+        { playerId: 'p3', power: 10 },
+      ],
+    });
+    expect(battleResult.winnerPlayerIds).toEqual(['p1']);
+    expect(nextState.abilityRuntime!.effectDefeats?.[0]?.targetPlayerIds).toEqual(['p2', 'p3']);
+
+    // Verify restore contract accepts the resulting effectDefeats entry
+    session.state = nextState;
+    const restored = rules.restoreMatchSession(JSON.parse(JSON.stringify(session.serializeSession())), {
+      restorePackKind: 'trusted_authoring_fixture',
+    });
+    expect(restored.state.abilityRuntime!.effectDefeats?.[0]?.targetPlayerIds).toEqual(['p2', 'p3']);
+  });
+
+  it('defeats the sole higher-power opponent when another same-battlefield opponent is lower (no differing powers among higher players)', () => {
+    const { nextState, battleResult } = runBattleScenario({
+      selectedMode: 3,
+      participants: [
+        { playerId: 'p1', power: 6 },
+        { playerId: 'p2', power: 10 },
+        { playerId: 'p3', power: 4 },
+      ],
+    });
+    expect(battleResult.winnerPlayerIds).toEqual(['p1']);
+    expect(nextState.abilityRuntime!.effectDefeats?.[0]?.targetPlayerIds).toEqual(['p2']);
+  });
+
+  it('inherits immune_to_defeat (【幸运】) automatically via apply_defeat_status', () => {
+    const { nextState, battleResult } = runBattleScenario({
+      selectedMode: 3,
+      participants: [
+        { playerId: 'p1', power: 6 },
+        { playerId: 'p2', power: 10, immuneToDefeat: true },
+        { playerId: 'p3', power: 10 },
+      ],
+    });
+    expect(nextState.abilityRuntime!.effectDefeats?.[0]?.targetPlayerIds).toEqual(['p3']);
+    expect(battleResult.winnerPlayerIds).toEqual(['p2']);
+  });
+
+  it('defeats no one when higher-power opponents have different powers', () => {
+    const { nextState, battleResult } = runBattleScenario({
+      selectedMode: 3,
+      participants: [
+        { playerId: 'p1', power: 6 },
+        { playerId: 'p2', power: 10 },
+        { playerId: 'p3', power: 8 },
+      ],
+    });
+    expect(nextState.abilityRuntime!.effectDefeats ?? []).toEqual([]);
+    expect(battleResult.winnerPlayerIds).toEqual(['p2']);
+  });
+
+  it('defeats no one when fewer than 2 opponents are at the same battlefield', () => {
+    const { nextState, battleResult } = runBattleScenario({
+      selectedMode: 3,
+      participants: [
+        { playerId: 'p1', power: 6 },
+        { playerId: 'p2', power: 10 },
+      ],
+    });
+    expect(nextState.abilityRuntime!.effectDefeats ?? []).toEqual([]);
+    expect(battleResult.winnerPlayerIds).toEqual(['p2']);
+  });
+
+  it('does not trigger when another stored mode is selected', () => {
+    const { nextState, battleResult } = runBattleScenario({
+      selectedMode: 1,
+      participants: [
+        { playerId: 'p1', power: 6 },
+        { playerId: 'p2', power: 10 },
+        { playerId: 'p3', power: 10 },
+      ],
+    });
+    expect(nextState.abilityRuntime!.effectDefeats ?? []).toEqual([]);
+    expect(battleResult.winnerPlayerIds).toEqual(['p2', 'p3']);
+  });
+});

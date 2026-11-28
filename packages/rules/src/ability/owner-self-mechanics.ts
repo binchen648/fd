@@ -1,0 +1,123 @@
+import type { AuthoringAbility, RuleNode } from './types';
+import type { GameState } from '../schema/game';
+
+export const REVEAL_HAND_ROUND_POWER_EFFECT = 'reveal_hand_and_add_round_power_by_base_power';
+export const SOURCE_PLAY_VP_LOSS = 'lose_victory_points_equal_source_play_count';
+export const TEMPORARY_SERVANT_CONCEALMENT = 'hide_servant_true_name_until_round_end';
+export const SAME_LOCATION_ABILITY_IMMUNITY = 'other_player_ability_effect';
+
+const concealmentRound = '__fd_servant_concealment_round';
+const previouslyRevealed = '__fd_servant_concealment_reveal_prior';
+
+function closedEnvelope(ability: AuthoringAbility): boolean {
+  return ability.conditions.length === 0 && ability.targets.length === 0 && ability.cost.length === 0 &&
+    ability.creates.length === 0 && !ability.bindings?.length && Object.keys(ability.visibility).length === 0 &&
+    ability.execution.mode === 'automatic' && ability.execution.allowedOperations.length === 0 &&
+    ability.responseWindow.order === 'turn_order' && ability.responseWindow.passBehavior === 'decline_this_window' &&
+    Object.keys(ability.responseWindow).length === 2;
+}
+
+export function hasTemporaryServantConcealment(state: GameState, playerId: string): boolean {
+  return state.abilityRuntime?.structuredPlayerFlagsByPlayer?.[playerId]?.[concealmentRound] === state.round.roundNumber;
+}
+
+export function concealServantForRound(state: GameState, playerId: string): void {
+  const r = state.abilityRuntime!;
+  const flags = ((r.structuredPlayerFlagsByPlayer ??= {})[playerId] ??= {});
+  if (!hasTemporaryServantConcealment(state, playerId)) flags[previouslyRevealed] = Number(r.revealedServants.includes(playerId));
+  flags[concealmentRound] = state.round.roundNumber;
+  r.revealedServants = r.revealedServants.filter(id => id !== playerId);
+}
+
+export function clearTemporaryServantConcealmentPrior(state: GameState, playerId: string): void {
+  const flags = state.abilityRuntime?.structuredPlayerFlagsByPlayer?.[playerId];
+  if (!flags) return;
+  delete flags[previouslyRevealed];
+}
+
+export function expireTemporaryServantConcealment(state: GameState): void {
+  const r = state.abilityRuntime;
+  if (!r) return;
+  for (const [playerId, flags] of Object.entries(r.structuredPlayerFlagsByPlayer ?? {})) {
+    if (flags[concealmentRound] === undefined) continue;
+    if (flags[previouslyRevealed] === 1 && !r.revealedServants.includes(playerId)) r.revealedServants.push(playerId);
+    delete flags[concealmentRound];
+    delete flags[previouslyRevealed];
+  }
+}
+
+export function isSourcePlayVpLossAbility(ability: AuthoringAbility): boolean {
+  return closedEnvelope(ability) && ability.ruleModifiers.length === 0 && Object.keys(ability.lifecycle).length === 0 &&
+    Object.keys(ability.limit).length === 0 && Object.keys(ability.activation).length === 2 &&
+    ability.kind === 'forced_trigger' && ability.activation.trigger === 'on_card_played' &&
+    ability.activation.requiresSourceState === 'active' && ability.effects.length === 1 &&
+    ability.effects[0]?.type === SOURCE_PLAY_VP_LOSS && Object.keys(ability.effects[0]).length === 1;
+}
+
+export function isSameLocationAbilityImmunity(modifier: RuleNode): boolean {
+  const scope = modifier.scope as RuleNode | undefined;
+  return modifier.operation === 'ignore' && modifier.rule === SAME_LOCATION_ABILITY_IMMUNITY &&
+    Object.keys(modifier).length === 3 && !!scope && Object.keys(scope).length === 2 &&
+    scope.subject === 'controller' && scope.sourcePlayers === 'same_location_opponents';
+}
+
+export function isTemporaryConcealmentAbility(ability: AuthoringAbility): boolean {
+  return closedEnvelope(ability) && Object.keys(ability.activation).length === 3 &&
+    Object.keys(ability.lifecycle).length === 1 && Object.keys(ability.limit).length === 3 &&
+    ability.kind === 'phase_action' && ability.activation.phase === 'action' &&
+    ability.activation.opens === 'controller_action_window' && ability.activation.requiresSourceState === 'active' &&
+    ability.effects.length === 1 && ability.effects[0]?.type === TEMPORARY_SERVANT_CONCEALMENT &&
+    Object.keys(ability.effects[0]).length === 1 && ability.ruleModifiers.length === 1 &&
+    isSameLocationAbilityImmunity(ability.ruleModifiers[0]!) && ability.lifecycle.duration === 'this_round' &&
+    ability.limit.type === 'per_round' && ability.limit.uses === 1 && ability.limit.scope === 'this_card';
+}
+
+export function isRevealHandRoundPowerEffect(effect: RuleNode): boolean {
+  return effect.type === REVEAL_HAND_ROUND_POWER_EFFECT &&
+    effect.minBasePower === 4 && effect.perCard === 2 && effect.max === 6 &&
+    effect.duration === 'this_round' && Object.keys(effect).length === 5;
+}
+
+export function isAcceptedRevealHandRoundPowerAbility(ability: AuthoringAbility): boolean {
+  return closedEnvelope(ability) && Object.keys(ability.activation).length === 3 &&
+    Object.keys(ability.lifecycle).length === 0 && Object.keys(ability.limit).length === 3 &&
+    ability.kind === 'phase_action' && ability.activation.phase === 'action' &&
+    ability.activation.opens === 'controller_action_window' && ability.activation.requiresSourceState === 'active' &&
+    ability.effects.length === 1 && isRevealHandRoundPowerEffect(ability.effects[0]!) &&
+    ability.ruleModifiers.length === 0 &&
+    ability.limit.type === 'per_round' && ability.limit.uses === 1 && ability.limit.scope === 'this_card';
+}
+
+export function containsRevealHandRoundPowerEffect(value: unknown): boolean {
+  if (Array.isArray(value)) return value.some(containsRevealHandRoundPowerEffect);
+  if (!value || typeof value !== 'object') return false;
+  const node = value as RuleNode;
+  return node.type === REVEAL_HAND_ROUND_POWER_EFFECT || Object.values(node).some(containsRevealHandRoundPowerEffect);
+}
+
+export function containsOwnerSelfNode(value: unknown): boolean {
+  if (Array.isArray(value)) return value.some(containsOwnerSelfNode);
+  if (!value || typeof value !== 'object') return false;
+  const node = value as RuleNode;
+  return [SOURCE_PLAY_VP_LOSS, TEMPORARY_SERVANT_CONCEALMENT].includes(String(node.type)) ||
+    node.rule === SAME_LOCATION_ABILITY_IMMUNITY || Object.values(node).some(containsOwnerSelfNode);
+}
+
+export const REVEAL_SELECTED_HAND_FOR_PRINTED_POWER = 'reveal_selected_hand_for_printed_power';
+
+export function isAcceptedSelectedHandPowerAbility(ability: AuthoringAbility): boolean {
+  const target = ability.targets[0];
+  const effect = ability.effects[0];
+  const scope = target?.scope as RuleNode | undefined;
+  const count = target?.count as RuleNode | undefined;
+  return ability.kind === 'phase_action' && ability.activation.phase === 'action' &&
+    ability.activation.opens === 'controller_action_window' && ability.activation.requiresSourceState === 'active' &&
+    Object.keys(ability.activation).length === 3 &&
+    ability.targets.length === 1 && target?.type === 'card_instance' && typeof target.id === 'string' && target.id.length > 0 &&
+    Object.keys(target).length === 4 && scope?.zone === 'hand' && scope.owner === 'controller' && Object.keys(scope).length === 2 &&
+    count?.min === 0 && count.max === 3 && Object.keys(count).length === 2 &&
+    ability.effects.length === 1 && effect?.type === REVEAL_SELECTED_HAND_FOR_PRINTED_POWER &&
+    effect.targetRef === target.id && Object.keys(effect).length === 2 && ability.conditions.length === 0 &&
+    ability.creates.length === 0 && ability.cost.length === 0 && ability.ruleModifiers.length === 0 &&
+    Object.keys(ability.limit).length === 0 && Object.keys(ability.lifecycle).length === 0 && !ability.responseWindow.opens;
+}

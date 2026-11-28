@@ -538,8 +538,8 @@ const fixture: PlaytestClientFixture = {
   logs: [{ id: 'log:1', type: 'dispatch_ok', message: 'player-1:play_card' }],
   replay: [{ id: 'checkpoint:1', round: 1, phase: '行动阶段', revision: 1, label: 'round 1 start' }],
   finalRanking: [
-    { playerId: 'player-1', seat: 1, vp: 7, militaryResult: 3, rank: 1 },
-    { playerId: 'player-2', seat: 2, vp: 5, militaryResult: 1, rank: 2 },
+    { playerId: 'player-1', seat: 1, vp: 7, rank: 1 },
+    { playerId: 'player-2', seat: 2, vp: 5, rank: 2 },
   ],
   backendRejection: 'illegal_target: Selected targets are not legal',
   optionalAbilityReminder: '久宇舞弥的支援射击尚未处理',
@@ -911,7 +911,8 @@ describe('MatchTable', () => {
     expect(screen.getByLabelText('事件牌库区域详情')).toHaveTextContent('当前没有可检视卡牌');
     expect(screen.getByLabelText('日志与回放')).toHaveTextContent('dispatch_ok');
     expect(screen.getByLabelText('最终排名')).toHaveTextContent('#1');
-    expect(screen.getByLabelText('最终排名')).toHaveTextContent('7 VP / 军功 3');
+    expect(screen.getByLabelText('最终排名')).toHaveTextContent('7 VP');
+    expect(screen.getByLabelText('最终排名')).not.toHaveTextContent('军功');
     expect(screen.getByRole('alert')).toHaveTextContent('illegal_target');
 
     await user.click(screen.getByRole('button', { name: '发动响应' }));
@@ -979,4 +980,24 @@ it('shows only the authorized deck bottom alongside the public deck count', () =
   rerender(<MatchTable fixture={projected} />);
   expect(screen.getByLabelText('事件牌堆底')).toHaveTextContent('盈月之仪');
   expect(screen.getByLabelText('局势牌堆底')).toHaveTextContent('转机');
+});
+
+it('refreshes an open temporary attack inspection and closes it on server removal', async () => {
+ const user = userEvent.setup();
+ const projected = structuredClone(fixture);
+ const id = 'temporary-attack-999';
+ const name = '临时复制 · 动态魔术';
+ projected.cards.push({
+  instanceId:id,definitionId:'fixture.copy',name,cardType:'攻击区',cardRole:'combat_card',
+  ownerLabel:'你',visibility:'公开',power:4,rulesSummaryZh:'复制服从当前印刷公式。',
+ });
+ projected.self.attackArea = [id];
+ const {rerender} = render(<MatchTable fixture={projected}/>);
+ await user.click(screen.getByRole('button',{name:`检视 ${name}`}));
+ expect(screen.getByRole('dialog',{name})).toHaveTextContent('4');
+ const updated = {...projected,cards:projected.cards.map(card=>card.instanceId===id?{...card,power:9}:card)};
+ rerender(<MatchTable fixture={updated}/>);
+ expect(screen.getByRole('dialog',{name})).toHaveTextContent('9');
+ rerender(<MatchTable fixture={{...updated,cards:updated.cards.filter(card=>card.instanceId!==id),self:{...updated.self,attackArea:[]}}}/>);
+ expect(screen.queryByRole('dialog',{name})).not.toBeInTheDocument();
 });
