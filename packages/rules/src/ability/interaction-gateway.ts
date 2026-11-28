@@ -19,8 +19,10 @@ export function isPrivateOptionalHandPlayInteractionCandidate(ability: Authoring
   const target = ability.targets[0]!;
   if (target.type !== 'card_instance') return false;
   const count = node(target.count);
-  const hasOptionalPrivateSignature = target.visibility === 'private_to_controller' || Number(count.max) === 3;
-  return hasOptionalPrivateSignature;
+  const scope = node(target.scope);
+  const hasPrivateVisibility = target.visibility === 'private_to_controller';
+  const isHandSelection = scope.zone === 'hand' && Number(count.max) === 3;
+  return hasPrivateVisibility || isHandSelection;
 }
 
 /** Exact semantic contract accepted for the first Interaction Runtime slice. */
