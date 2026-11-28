@@ -22,7 +22,9 @@ export function isPrivateOptionalHandPlayInteractionCandidate(ability: Authoring
   const scope = node(target.scope);
   const hasPrivateVisibility = target.visibility === 'private_to_controller';
   const isHandSelection = scope.zone === 'hand' && Number(count.max) === 3;
-  return hasPrivateVisibility || isHandSelection;
+  const isFixedHandMove = scope.zone === 'hand' && Number(count.min) === Number(count.max) &&
+    ability.effects.some((effect) => effect.type === 'move_card');
+  return (hasPrivateVisibility || isHandSelection) && !isFixedHandMove;
 }
 
 /** Exact semantic contract accepted for the first Interaction Runtime slice. */
