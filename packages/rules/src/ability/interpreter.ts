@@ -1510,7 +1510,11 @@ export function resolveTargetCandidates(s: GameState, controllerId: string, sour
 function condition(s: GameState, ctx: EffectContext, c: RuleNode): boolean {
   if (!c || typeof c !== 'object') reject('unsupported', 'Unsupported condition');
   if (c.expr === 'controller_at_battlefield') return isBattlefield(s, player(s, ctx.controllerId).locationId);
-  if (c.negated === true) return !condition(s, ctx, { ...c, negated: undefined });
+  if (c.negated === true) {
+    return c.type === 'controller_at_battlefield'
+      ? Boolean(player(s, ctx.controllerId).locationId) && !isBattlefield(s, player(s, ctx.controllerId).locationId)
+      : !condition(s, ctx, { ...c, negated: undefined });
+  }
   const p = player(s, ctx.controllerId);
   switch (c.type) {
     case 'close_active_controlled_card':
@@ -1669,7 +1673,11 @@ function condition(s: GameState, ctx: EffectContext, c: RuleNode): boolean {
       const t = abilityDefinition(s, ctx.sourceCardId, ctx.abilityId).targets.find(t => t.id === c.targetRef);
       return !!t && candidates(s, ctx, t).length > 0;
     }
-    case 'not': return !condition(s, ctx, node(c.condition));
+    case 'not': {
+      const inner = node(c.condition);
+      if (inner.type === 'controller_at_battlefield') return Boolean(p.locationId) && !isBattlefield(s, p.locationId);
+      return !condition(s, ctx, inner);
+    }
     case 'or': return nodes(c.conditions).some(x => condition(s, ctx, x));
     case 'and': return nodes(c.conditions).every(x => condition(s, ctx, x));
     case 'not_controller': return true;

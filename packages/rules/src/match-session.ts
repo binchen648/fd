@@ -2414,7 +2414,9 @@ export class MatchSession {
       processAbilityEvent(this.state, { id: `deploy:${this.state.round.roundNumber}:${playerId}`, type: 'after_player_deployed_to_battlefield', playerId, locationId });
     }
     this.consumeAppliedDirectives();
-    this.advanceToNextDecision();
+    if (getLegalActions(this.state, playerId).length === 0) {
+      this.advanceToNextDecision();
+    }
     this.checkpoint(`${playerId}:deploy_player`);
     return {
       ok: true,
@@ -2449,6 +2451,9 @@ export class MatchSession {
       return rejection('pending_window', 'Resolve the current interaction window or host directive before ending the decision');
     }
     if (this.battleSettlementInProgress()) return rejection('battle_settling', 'Battle decisions are complete; continue the pending settlement');
+    if (this.state.round.activePhase === 'advance' && !priority.locationId && this.legalDeploymentActions(playerId).length > 0) {
+      return rejection('incomplete_advance_deployment', 'Deploy your master before ending the advance decision');
+    }
     const turn = this.state.round.activePhase === 'action' ? actionTurnProgress(this.state, playerId) : undefined;
     if (turn && (turn.movement === 'pending' || turn.regularPlay !== 'complete')) {
       return rejection('incomplete_action_turn', 'Complete movement or skip, then the regular attack batch before ending this action turn');

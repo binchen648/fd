@@ -372,4 +372,40 @@ describe('A-OBE-S1-S2: Oberon S1 ruler-seal modifiers and S2 true-name-reveal au
     wrongCardSnap.state.abilityRuntime.firstActivationRoundByCard = { 'obe-s1': 2 };
     expect(() => rules.restoreMatchSession(wrongCardSnap, { restorePackKind: 'trusted_authoring_fixture' })).toThrow();
   });
+
+  it('OBE-S2-02: mid-match servant replacement after first activation preserves locked X across restore and stops triggers once obe-s2 leaves skill zone', () => {
+    const { session, state } = setup(4);
+    const act = session.dispatchPlayerAction('p1', { type: 'activate_ability', cardInstanceId: 'obe-reveal', abilityId: `${revealTriggerCardId}.reveal` });
+    expect(act.ok, JSON.stringify(act.rejection)).toBe(true);
+    expect(state.abilityRuntime!.firstActivationRoundByCard?.['obe-s2']).toBe(4);
+    expect(state.players[0]!.vp).toBe(9);
+
+    // Mid-match servant replacement: p1 switches servantCardId & servantOwnership with p2; obe-s2 is moved out (removed_from_game)
+    const p1Prev = state.players[0]!.servantCardId!;
+    const p2Prev = state.players[1]!.servantCardId!;
+    state.players[0]!.servantCardId = p2Prev;
+    state.players[1]!.servantCardId = p1Prev;
+    if (state.servantOwnership) {
+      state.servantOwnership[p2Prev] = 'p1';
+      state.servantOwnership[p1Prev] = 'p2';
+    }
+    state.cards.find(c => c.instanceId === 'obe-s2')!.zone = 'removed_from_game';
+    state.abilityRuntime!.cardState['obe-s2'] = { active: false, faceDown: false, playedRound: 4 };
+    state.abilityRuntime!.revealedServants = [];
+
+    // Restore roundtrip preserves locked X=4 and replaced servant state
+    const restored = rules.restoreMatchSession(JSON.parse(JSON.stringify(session.serializeSession())), {
+      restorePackKind: 'trusted_authoring_fixture',
+    });
+    const rs = restored.state;
+    expect(rs.abilityRuntime!.firstActivationRoundByCard?.['obe-s2']).toBe(4);
+    expect(rs.players[0]!.servantCardId).toBe(p2Prev);
+
+    // New servant true-name reveal in Round 6 on restored session must NOT trigger removed obe-s2 or mutate locked X=4
+    rs.round = { ...rs.round, roundNumber: 6, activePhase: 'action', prioritySeat: 1 };
+    rules.processAbilityEvent(rs, { id: 'true-name-revealed:r6:p1-replaced', type: 'on_true_name_revealed', playerId: 'p1' });
+    expect(rs.players[0]!.vp).toBe(9);
+    expect(rs.cards.find(c => c.instanceId === 'obe-s2')?.zone).toBe('removed_from_game');
+    expect(rs.abilityRuntime!.firstActivationRoundByCard?.['obe-s2']).toBe(4);
+  });
 });
