@@ -1,0 +1,13 @@
+
+ RUN  v3.2.7 D:/fd-validation/a-b-integration-close-20261129
+
+ ✓ scripts/tests/compile-playtest-content-pack.test.ts (4 tests) 2300ms
+   ✓ compile playtest content pack CLI > runs through the real tsx CLI entry point  996ms
+   ✓ compile playtest content pack CLI > rejects invalid source asset validation modes  585ms
+   ✓ compile playtest content pack CLI > rejects missing source asset validation mode values  540ms
+
+ Test Files  1 passed (1)
+      Tests  4 passed (4)
+   Start at  11:53:25
+   Duration  3.83s (transform 788ms, setup 0ms, collect 1.19s, tests 2.30s, environment 0ms, prepare 108ms)
+

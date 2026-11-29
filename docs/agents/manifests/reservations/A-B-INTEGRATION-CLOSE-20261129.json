@@ -13,6 +13,6 @@
     "docs/agents/manifests/receipts/A-B-INTEGRATION-CLOSE-20261129.json",
     "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/**"
   ],
-  "reservationStatus": "RESERVED",
+  "reservationStatus": "RELEASED",
   "createdAt": "2026-11-29T03:53:19.1334157Z"
 }

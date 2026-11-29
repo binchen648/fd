@@ -1,0 +1,25 @@
+{
+  "status": "VALID_WITH_UNVERIFIED",
+  "exitCode": 0,
+  "receiptPath": "docs/agents/manifests/receipts/A-B-INTEGRATION-CLOSE-20261129.json",
+  "repoRoot": "D:\\fd-validation\\a-b-integration-close-20261129",
+  "legacy": false,
+  "errors": [],
+  "warnings": [
+    "unverified reasons: Independent technical review found no issue but formal outcome INSUFFICIENT_EVIDENCE: fdkb reviewer context UNKNOWN.; No new typecheck: test expectation only; Runtime source unchanged from B delivery.; Overall A Runtime independent acceptance still unresolved; no merge, promotion, full CI or full-match E2E."
+  ],
+  "summary": {
+    "taskId": "A-B-INTEGRATION-CLOSE-20261129",
+    "baseCommit": "ebbcbacb689e1f5a025236671d77466980b4a221",
+    "candidateSha": "5204d3813e3f09204d83e1cba07fb8ddc6049be0",
+    "dirtyState": false,
+    "collected": 4,
+    "passed": 4,
+    "failed": 0,
+    "skipped": 0,
+    "collectionComplete": true,
+    "reviewer": "/root/b_generated_closure_review: INSUFFICIENT_EVIDENCE",
+    "unverified": 3
+  },
+  "legacyInfo": null
+}

@@ -28,12 +28,15 @@
   "requiredTests": [
     "scripts/tests/compile-playtest-content-pack.test.ts"
   ],
-  "status": "ACTIVE",
+  "status": "BLOCKED_REVIEW_CONTEXT",
   "proposalReview": "/root/b_generated_closure_review approved shared CLI test scope; production pack lists 11 servants",
   "value": "Close two stale assertions blocking integrated Runtime/content pipeline without changing gameplay or test strictness",
   "dependencies": [
     "A Runtime 6aa6f90f",
     "B generated candidate 4f2f73ab"
   ],
-  "failureEvidence": "docs/agents/manifests/evidence/B-GENERATED-CONTENT-ALIGN-20261129/focused-final.log"
+  "failureEvidence": "docs/agents/manifests/evidence/B-GENERATED-CONTENT-ALIGN-20261129/focused-final.log",
+  "candidateSha": "5204d3813e3f09204d83e1cba07fb8ddc6049be0",
+  "review": "/root/b_generated_closure_review: INSUFFICIENT_EVIDENCE",
+  "testResult": "CLI 4/4 PASS, exit 0"
 }
