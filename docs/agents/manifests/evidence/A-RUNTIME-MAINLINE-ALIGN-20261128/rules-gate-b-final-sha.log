@@ -1,0 +1,118 @@
+
+ RUN  v3.2.7 D:/fd-validation/a-runtime-mainline-align-20261128
+
+ ❯ packages/rules/tests/regression/golden-card-content-pipeline.test.ts (2 tests | 1 failed) 558ms
+   × Phase 2 golden-card compiled-content pipeline > initializes MatchSession from the versioned compiled definitions 143ms
+     → expected 'bfcab33bbcc768fd7829ab84ebdcebdc0d0e6…' to be '08813391aca7acc0e9c2845790a3ef725704f…' // Object.is equality
+   ✓ Phase 2 golden-card compiled-content pipeline > consumes requirements, offers, effects, and lifecycle through MatchSession  414ms
+ ✓ packages/rules/tests/executable-card-pack.test.ts (98 tests) 3866ms
+ ✓ packages/rules/tests/regression/runtime-copy-capability.test.ts (21 tests) 2760ms
+ ✓ packages/rules/tests/regression/b67-native-medea-seals-authoring.test.ts (10 tests) 2593ms
+   ✓ Actual A native Rule Breaker typed ledger from isolated B Rule Breaker > settles originalseals=0 through a restored actual target decision  443ms
+   ✓ Actual A native Rule Breaker typed ledger from isolated B Rule Breaker > settles originalseals=1 through a restored actual target decision  355ms
+   ✓ Actual A native Rule Breaker typed ledger from isolated B Rule Breaker > settles originalseals=2 through a restored actual target decision  335ms
+   ✓ Actual A native Rule Breaker typed ledger from isolated B Rule Breaker > projects and restores applied defeat, then excludes the higher-Power target from battle  334ms
+   ✓ Medea stored battle declaration and recovery > handles actual battle loss with declaration=false after restore  383ms
+   ✓ Medea stored battle declaration and recovery > handles actual battle loss with declaration=true after restore  390ms
+ ✓ packages/rules/tests/regression/runtime-copy-x-ruling.test.ts (11 tests) 1965ms
+ ✓ packages/rules/tests/regression/runtime-a-ibaraki-b75-s3.test.ts (4 tests) 1505ms
+   ✓ targets actual encounters (settle=true, public first=false)  626ms
+   ✓ targets actual encounters (settle=true, public first=true)  564ms
+ ✓ packages/rules/tests/regression/runtime-stheno-b62.test.ts (7 tests) 1284ms
+   ✓ continues to the next seat (move: false, recycle: false, return: false, phase: true, skip: false)  360ms
+ ✓ packages/rules/tests/regression/runtime-hand-visibility.test.ts (14 tests) 1056ms
+ ✓ packages/rules/tests/regression/runtime-preentry-engagement.test.ts (24 tests) 1102ms
+ ✓ packages/rules/tests/regression/runtime-billy-base-multiplier.test.ts (21 tests) 1099ms
+ ✓ packages/rules/tests/regression/runtime-a-ozymandias-s2.test.ts (11 tests) 841ms
+ ✓ packages/rules/tests/regression/runtime-anastasia-composition.test.ts (9 tests) 878ms
+ ✓ packages/rules/tests/regression/runtime-a-gilles-draw.test.ts (10 tests) 720ms
+ ✓ packages/rules/tests/regression/runtime-suzuka-wisdom.test.ts (11 tests) 580ms
+ ✓ packages/rules/tests/regression/runtime-a-ozy-s1-s3.test.ts (5 tests) 619ms
+ ✓ packages/rules/tests/regression/runtime-ability-usage-reference.test.ts (10 tests) 665ms
+   ✓ real MatchSession usage-reference consumers > fires a round-end trigger only when the referenced ability was used, and keeps the count across restore  319ms
+ ✓ packages/rules/tests/regression/runtime-a-scathach-s2.test.ts (8 tests) 582ms
+ ✓ packages/rules/tests/regression/runtime-sigurd-revealed-source.test.ts (5 tests) 557ms
+ ✓ packages/rules/tests/regression/runtime-no-military.test.ts (6 tests) 552ms
+ ✓ packages/rules/tests/regression/runtime-a-jeanne-s2.test.ts (7 tests) 655ms
+   ✓ Jeanne S2 (JEA-S2-01): multi-player draw, combat playPhase for Luck, public_board Luck power > draws 1 card for all active players and lets both seats play newly drawn Luck in battle phase  319ms
+ ✓ packages/rules/src/__tests__/match-session-regressions.test.ts (9 tests) 498ms
+ ✓ packages/rules/tests/regression/runtime-a-dragon-heart.test.ts (7 tests) 510ms
+ ✓ packages/rules/tests/regression/runtime-xiangyu-reaction.test.ts (7 tests) 508ms
+ ✓ packages/rules/tests/regression/runtime-a-sasaki-s1.test.ts (7 tests) 485ms
+ ✓ packages/rules/tests/regression/runtime-a-obe-s1-s2.test.ts (5 tests) 473ms
+ ✓ packages/rules/tests/regression/runtime-a-facedown-activate.test.ts (5 tests) 449ms
+ ✓ packages/rules/tests/regression/runtime-a-bar-s3.test.ts (5 tests) 449ms
+ ✓ packages/rules/tests/regression/runtime-stored-copy-integration.test.ts (13 tests) 457ms
+ ✓ packages/rules/tests/regression/runtime-a-melusine-s2.test.ts (8 tests) 434ms
+ ✓ packages/rules/tests/regression/fb2-presence-concealment-pre-scoring.test.ts (10 tests) 397ms
+ ✓ packages/rules/tests/regression/runtime-a-nob-s1.test.ts (4 tests) 414ms
+ ✓ packages/rules/tests/regression/runtime-a-ori-s1-s2.test.ts (3 tests) 399ms
+ ✓ packages/rules/tests/regression/runtime-a-cbt-post-battle.test.ts (4 tests) 303ms
+ ✓ packages/rules/tests/regression/runtime-restore-explicit-roster.test.ts (2 tests) 359ms
+ ✓ packages/rules/tests/regression/runtime-a-all-player-targets.test.ts (5 tests) 382ms
+ ✓ packages/rules/tests/regression/runtime-a-hok-s1-s2.test.ts (4 tests) 388ms
+ ✓ packages/rules/tests/regression/runtime-event-clone-dispatch.test.ts (4 tests) 361ms
+ ✓ packages/rules/tests/regression/runtime-a-has-s2.test.ts (5 tests) 364ms
+ ✓ packages/rules/tests/regression/runtime-a-bil-s1.test.ts (5 tests) 364ms
+ ✓ packages/rules/tests/regression/runtime-a-hsr-s3-01.test.ts (3 tests) 338ms
+ ✓ packages/rules/tests/regression/runtime-a-mur-s1-s2.test.ts (3 tests) 348ms
+ ✓ packages/rules/tests/regression/runtime-tesla-mana.test.ts (13 tests) 355ms
+ ✓ packages/rules/tests/regression/runtime-a-hsr-s3-location.test.ts (8 tests) 336ms
+ ✓ packages/rules/tests/regression/runtime-a-ast-s3.test.ts (5 tests) 342ms
+ ✓ packages/rules/tests/regression/runtime-a-scathach-s1-defeat.test.ts (6 tests) 290ms
+ ✓ packages/rules/tests/regression/runtime-gorgon-residual.test.ts (8 tests) 295ms
+ ✓ packages/rules/tests/regression/runtime-a-bar-s1.test.ts (3 tests) 376ms
+ ✓ packages/rules/tests/regression/runtime-a-f04-advance-facedown.test.ts (4 tests) 297ms
+ ✓ packages/rules/tests/regression/runtime-valkyrie.test.ts (6 tests) 234ms
+ ✓ packages/rules/tests/regression/runtime-a-hok-deck.test.ts (4 tests) 285ms
+ ✓ packages/rules/tests/regression/runtime-tristan-pending-power.test.ts (4 tests) 271ms
+ ✓ packages/rules/tests/regression/runtime-a-dav-s2-shop.test.ts (4 tests) 285ms
+ ✓ packages/rules/tests/regression/runtime-a-leo-s2-s3.test.ts (3 tests) 268ms
+ ✓ packages/rules/tests/regression/runtime-a-dav-s3.test.ts (3 tests) 265ms
+ ✓ packages/rules/tests/regression/runtime-tezcat.test.ts (10 tests) 241ms
+ ✓ packages/rules/tests/regression/runtime-a-mel-s1.test.ts (3 tests) 257ms
+ ✓ packages/rules/tests/regression/runtime-a-life-next-round.test.ts (4 tests) 226ms
+ ✓ packages/rules/tests/regression/runtime-a-ast-s2.test.ts (3 tests) 216ms
+ ✓ packages/rules/tests/regression/runtime-a-nur-s1-restart.test.ts (3 tests) 217ms
+ ✓ packages/rules/tests/regression/runtime-legacy-basic-deck.test.ts (2 tests) 214ms
+ ✓ packages/rules/tests/regression/runtime-a-hsr-s2.test.ts (2 tests) 206ms
+ ✓ packages/rules/tests/regression/runtime-a-dar-s3.test.ts (5 tests) 206ms
+ ✓ packages/rules/tests/authoring-interpreter.test.ts (38 tests) 192ms
+ ✓ packages/rules/tests/regression/runtime-skadi-castle.test.ts (5 tests) 185ms
+ ✓ packages/rules/tests/regression/runtime-a-sca-s3.test.ts (2 tests) 138ms
+ ✓ packages/rules/tests/regression/runtime-siegfried-b56.test.ts (4 tests) 139ms
+ ✓ packages/rules/tests/regression/runtime-a-barghest-s2.test.ts (7 tests) 119ms
+ ✓ packages/rules/tests/regression/interaction-private-optional-runtime.test.ts (7 tests) 142ms
+ ✓ packages/rules/tests/regression/runtime-a-ibaraki-b75-deck.test.ts (1 test) 94ms
+ ✓ packages/rules/tests/regression/runtime-a-scathach-s1-mode.test.ts (3 tests) 29ms
+ ✓ packages/rules/tests/regression/battle-winner-conformance.test.ts (1 test) 29ms
+ ✓ packages/rules/tests/core/combat-resolver.test.ts (10 tests) 7ms
+ ✓ packages/rules/tests/core/scoring-resolver.test.ts (6 tests) 6ms
+ ✓ packages/rules/tests/projection/player-match-view.test.ts (3 tests) 4ms
+ ✓ packages/rules/tests/core/elimination-resolver.test.ts (4 tests) 3ms
+ ✓ packages/rules/tests/regression/package-exports.test.ts (2 tests) 2ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  packages/rules/tests/regression/golden-card-content-pipeline.test.ts > Phase 2 golden-card compiled-content pipeline > initializes MatchSession from the versioned compiled definitions
+AssertionError: expected 'bfcab33bbcc768fd7829ab84ebdcebdc0d0e6…' to be '08813391aca7acc0e9c2845790a3ef725704f…' // Object.is equality
+
+Expected: "08813391aca7acc0e9c2845790a3ef725704f35483bca56a73961862081899fb"
+Received: "bfcab33bbcc768fd7829ab84ebdcebdc0d0e6c3e7f6781593ecb848d88414a69"
+
+ ❯ packages/rules/tests/regression/golden-card-content-pipeline.test.ts:57:44
+     55| 
+     56|     expect(compiled.schemaVersion).toBe('fd-executable-card-pack-v1');
+     57|     expect(freshlyCompiled.definitionHash).toBe(compiled.definitionHas…
+       |                                            ^
+     58| 
+     59|     expect(session.state.abilityRuntime?.pack.contentIdentity).toEqual…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 75 passed (76)
+      Tests  1 failed | 607 passed (608)
+   Start at  16:49:53
+   Duration  81.83s (transform 1.81s, setup 0ms, collect 21.16s, tests 39.89s, environment 9ms, prepare 7.51s)
+

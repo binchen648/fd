@@ -1,0 +1,26 @@
+{
+  "status": "VALID_WITH_UNVERIFIED",
+  "exitCode": 0,
+  "receiptPath": "docs/agents/manifests/receipts/A-B-INTEGRATION-CLOSE-20261129.json",
+  "repoRoot": "D:\\fd-validation\\a-b-integration-close-20261129",
+  "legacy": false,
+  "errors": [],
+  "warnings": [
+    "dirty working tree: this receipt is not an immutable candidate commit",
+    "unverified reasons: Final protected-main CI pending; local environment Windows Node20.20.2, remote Linux.; Current source candidate30cfa5e6 only adds two client fixture corrections to runtime candidateed2a9c5d; 94 capabilities, projection, four full cases and19 server cases reuse identical source/test/dependency blobs.; At evidence capture source/test blobs equal candidate30cfa5e6; only metadata/evidence were dirty. Exact tracked binary diff captured before receipt update in node20-working-tree-at-evidence-capture.patch; workingTreeDiffSha256 hashes its bytes. New ignored execution logs are separately bound in commands.; Prior failed client fixture logs and Node24/remote timeout logs retained; earlier failed or stale-dependency runs are excluded from passing totals."
+  ],
+  "summary": {
+    "taskId": "A-B-INTEGRATION-CLOSE-20261129",
+    "baseCommit": "ebbcbacb689e1f5a025236671d77466980b4a221",
+    "candidateSha": "30cfa5e64d1fe19d4027ce9349d1c0a5e6fd9e22",
+    "dirtyState": true,
+    "collected": 214,
+    "passed": 183,
+    "failed": 0,
+    "skipped": 31,
+    "collectionComplete": true,
+    "reviewer": "/root/performance_final_review PASS on30cfa5e6; independent Node20 client28/28, prior Runtime/integration reviews inherited",
+    "unverified": 4
+  },
+  "legacyInfo": null
+}

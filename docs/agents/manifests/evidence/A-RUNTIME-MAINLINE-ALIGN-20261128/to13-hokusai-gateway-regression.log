@@ -1,0 +1,11 @@
+
+ RUN  v3.2.7 D:/fd-validation/a-runtime-mainline-align-20261128
+
+ ↓ packages/rules/tests/regression/runtime-a-hok-s1-s2.test.ts (4 tests | 4 skipped)
+ ✓ packages/rules/tests/executable-card-pack.test.ts (98 tests | 93 skipped) 191ms
+
+ Test Files  1 passed | 1 skipped (2)
+      Tests  5 passed | 97 skipped (102)
+   Start at  16:42:16
+   Duration  2.69s (transform 1.09s, setup 0ms, collect 1.89s, tests 191ms, environment 0ms, prepare 213ms)
+

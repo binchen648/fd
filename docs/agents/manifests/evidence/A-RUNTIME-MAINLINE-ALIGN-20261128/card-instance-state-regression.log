@@ -1,0 +1,25 @@
+
+ RUN  v3.2.7 D:/fd-validation/a-runtime-mainline-align-20261128
+
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  packages/rules/tests/regression/runtime-treasury-business.test.ts [ packages/rules/tests/regression/runtime-treasury-business.test.ts ]
+Error: Cannot find package '@fd/content/rules' imported from 'D:/fd-validation/a-runtime-mainline-align-20261128/packages/rules/src/tools/content-bridge.ts'
+ ❯ packages/rules/src/tools/content-bridge.ts:1:1
+      1| import { CHM_CONSTRAINTS, type ContentLibraryIndex, type EventCard, ty…
+       | ^
+      2| import type { CardInstance } from '../schema/card';
+      3| import type { CombatModifierRule } from '../schema/effect';
+
+Caused by: Error: Failed to load url @fd/content/rules (resolved id: @fd/content/rules) in D:/fd-validation/a-runtime-mainline-align-20261128/packages/rules/src/tools/content-bridge.ts. Does the file exist?
+ ❯ loadAndTransform node_modules/vite/dist/node/chunks/config.js:22663:33
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  no tests
+   Start at  16:32:00
+   Duration  1.84s (transform 951ms, setup 0ms, collect 0ms, tests 0ms, environment 0ms, prepare 131ms)
+

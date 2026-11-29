@@ -198,7 +198,7 @@ export interface PlaytestClientFixture {
   logs?: Array<{ id: string; type: string; message: string }>;
   replay?: ClientReplayCheckpoint[];
   outcome?: StandardMatchOutcome;
-  finalRanking?: Array<{ playerId: string; seat: number; vp: number; militaryResult: number; rank: number }>;
+  finalRanking?: Array<{ playerId: string; seat: number; vp: number; rank: number }>;
   backendRejection?: string;
   nonPriorityView?: {
     priorityPlayerId: string;

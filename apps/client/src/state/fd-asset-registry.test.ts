@@ -7,6 +7,7 @@ import {
   approvedAuthoringMasterIds,
   approvedAuthoringServantIds,
   resolveCardImageUrl,
+  resolveBasicAttackFace,
   resolveEntityImageUrl,
   resolvePublicAssetPath,
 } from './fd-asset-registry';
@@ -29,77 +30,77 @@ function expectAssetExists(url: string): void {
 
 const expectedServantDeckEntries: Record<string, string[]> = {
   'servant.achilles': [
-    'basic:strength:2:1',
     'basic:strength:3:1',
     'basic:strength:4:1',
     'basic:strength:5:1',
-    'basic:agility:2:1',
+    'basic:strength:7:1',
     'basic:agility:3:1',
-    'basic:agility:4:2',
-    'basic:agility:5:1',
+    'basic:agility:4:1',
+    'basic:agility:5:2',
+    'basic:agility:7:1',
     'named:basic.luck:1',
     'named:basic.surveil:2',
   ],
   'servant.artoria-alt': [
-    'basic:strength:2:1',
     'basic:strength:3:1',
     'basic:strength:4:1',
-    'basic:strength:5:3',
-    'basic:agility:2:1',
-    'basic:magecraft:2:2',
-    'basic:magecraft:3:1',
+    'basic:strength:5:1',
+    'basic:strength:7:3',
+    'basic:agility:3:1',
+    'basic:magecraft:3:2',
+    'basic:magecraft:4:1',
     'named:basic.luck:1',
     'named:basic.surveil:1',
   ],
   'servant.artoriac': [
-    'basic:agility:2:2',
-    'basic:agility:3:1',
-    'basic:magecraft:2:1',
-    'basic:magecraft:3:2',
+    'basic:agility:3:2',
+    'basic:agility:4:1',
+    'basic:magecraft:3:1',
     'basic:magecraft:4:2',
-    'basic:magecraft:5:1',
+    'basic:magecraft:5:2',
+    'basic:magecraft:7:1',
     'named:servant.artoriac.skill.sc-artoriac-4:1',
     'named:servant.artoriac.skill.sc-artoriac-5:1',
     'named:servant.artoriac.skill.sc-artoriac-6:1',
   ],
   'servant.drake': [
-    'basic:strength:2:1',
-    'basic:strength:3:2',
-    'basic:agility:2:1',
-    'basic:agility:3:2',
-    'basic:agility:4:1',
+    'basic:strength:3:1',
+    'basic:strength:4:2',
+    'basic:agility:3:1',
+    'basic:agility:4:2',
     'basic:agility:5:1',
+    'basic:agility:7:1',
     'named:basic.luck:1',
     'named:basic.surveil:3',
   ],
   'servant.ereshkigal': [
-    'basic:strength:2:1',
-    'basic:strength:4:1',
-    'basic:agility:2:1',
-    'basic:agility:3:2',
-    'basic:agility:4:1',
-    'basic:magecraft:2:1',
-    'basic:magecraft:4:1',
+    'basic:strength:3:1',
+    'basic:strength:5:1',
+    'basic:agility:3:1',
+    'basic:agility:4:2',
+    'basic:agility:5:1',
+    'basic:magecraft:3:1',
     'basic:magecraft:5:1',
+    'basic:magecraft:7:1',
     'named:basic.luck:1',
     'named:basic.preparation:2',
   ],
   'servant.kintoki': [
-    'basic:strength:2:1',
     'basic:strength:3:1',
-    'basic:strength:5:4',
-    'basic:agility:2:2',
-    'basic:agility:4:1',
+    'basic:strength:4:1',
+    'basic:strength:7:4',
+    'basic:agility:3:2',
     'basic:agility:5:1',
+    'basic:agility:7:1',
     'named:basic.luck:2',
   ],
   'servant.tomoe': [
-    'basic:strength:3:1',
     'basic:strength:4:1',
-    'basic:strength:5:2',
-    'basic:agility:2:2',
+    'basic:strength:5:1',
+    'basic:strength:7:2',
     'basic:agility:3:2',
-    'basic:agility:4:1',
+    'basic:agility:4:2',
+    'basic:agility:5:1',
     'named:basic.luck:1',
     'named:basic.surveil:1',
     'named:basic.preparation:1',
@@ -358,16 +359,29 @@ describe('FD asset registry', () => {
 
 it('resolves all fifteen three-color basic attacks to dedicated, existing faces', () => {
   const urls = new Set<string>();
-  const families = [['strength', 'B'], ['agility', 'Q'], ['magecraft', 'A']] as const;
-  for (const [family, legacy] of families) {
+  const families = ['strength', 'agility', 'magecraft'] as const;
+  for (const family of families) {
     for (let power = 1; power <= 5; power++) {
       const url = resolveCardImageUrl({ definitionId: `basic.${family}.${power}` });
       expect(url).toBe(`/assets/fd/cards/basic-${family}-${power}.svg`);
-      expect(resolveCardImageUrl({ definitionId: `card.card${legacy}${power}` })).toBe(url);
       expectAssetExists(url);
       expect(readFileSync(publicAssetFile(url), 'utf8')).toMatch(new RegExp(`(?:>| )${power}</text>`));
       urls.add(url);
     }
   }
   expect(urls.size).toBe(15);
+});
+
+it('reads printed legacy power and cost while retaining canonical basic faces', () => {
+  expect(resolveBasicAttackFace('card.carda5')).toMatchObject({ power: 7, cost: 3, attribute: '魔术' });
+  expect(resolveBasicAttackFace('card.cardq4')).toMatchObject({ power: 5, cost: 1, attribute: '迅捷' });
+  expect(resolveBasicAttackFace('basic.agility.4')).toMatchObject({ power: 4, cost: 0 });
+  for (const [id, family] of [['a', 'magecraft'], ['b', 'strength'], ['q', 'agility']] as const) {
+    for (const [index, power] of [2, 3, 4, 5, 7].entries()) {
+      const definitionId = `card.card${id}${index + 1}`;
+      const url = resolveCardImageUrl({definitionId});
+      expect(url).toBe(index < 3 ? `/assets/fd/cards/basic-${family}-${power}.svg` : '/assets/fd/placeholders/card.svg');
+      expectAssetExists(url);
+    }
+  }
 });

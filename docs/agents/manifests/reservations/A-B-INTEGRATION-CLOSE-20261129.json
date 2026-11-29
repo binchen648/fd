@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "reservationId": "A-B-INTEGRATION-CLOSE-20261129",
+  "taskId": "A-B-INTEGRATION-CLOSE-20261129",
+  "owner": "A",
+  "branch": "codex/a-b-integration-close-20261129",
+  "worktree": "D:/fd-validation/a-b-integration-close-20261129",
+  "baseCommit": "ebbcbacb689e1f5a025236671d77466980b4a221",
+  "reservedFiles": [
+    "scripts/tests/compile-playtest-content-pack.test.ts",
+    "docs/agents/manifests/tasks/A-B-INTEGRATION-CLOSE-20261129.json",
+    "docs/agents/manifests/reservations/A-B-INTEGRATION-CLOSE-20261129.json",
+    "docs/agents/manifests/receipts/A-B-INTEGRATION-CLOSE-20261129.json",
+    "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/**",
+    "docs/reviews/phase3/P3-A-B-RUNTIME-INTEGRATION-20261129-review.json",
+    "packages/rules/src/ability/interpreter.ts",
+    "packages/rules/src/match-session.ts",
+    "packages/rules/tests/match-session.test.ts",
+    "packages/rules/tests/seven-servant-decks.test.ts",
+    "packages/rules/tests/regression/b67-euryale-production-acceptance.test.ts",
+    "packages/rules/tests/core/game-loop-round-start.test.ts",
+    "packages/rules/tests/match-room.test.ts",
+    "packages/rules/tests/regression/cb-a0-time-alter-origin-bullet.test.ts",
+    "packages/rules/tests/regression/round-transition.test.ts",
+    "packages/rules/tests/regression/battle-loss-state-transform.test.ts",
+    "packages/rules/src/ability/revealed-card-mechanics.ts",
+    "packages/rules/tests/regression/runtime-sigurd-revealed-source.test.ts",
+    "apps/client/src/state/fd-asset-registry.test.ts",
+    "apps/client/src/state/remote-room-fixture.test.ts"
+  ],
+  "reservationStatus": "RELEASED",
+  "createdAt": "2026-11-29T03:53:19.1334157Z"
+}

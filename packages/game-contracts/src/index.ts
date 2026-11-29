@@ -22,7 +22,6 @@ export interface PublicPlayerView {
   servantCardId: string;
   locationId?: string;
   vp: number;
-  militaryResult: number;
   mana: number;
   hand: HiddenCardCollectionView;
   faceDownSkills: HiddenCardCollectionView;

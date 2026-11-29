@@ -19,7 +19,7 @@ describe("scoring resolver", () => {
           masterCardId: "m1",
           servantCardId: "s1",
           vp: 0,
-          militaryResult: 0,
+
           mana: 0,
         },
         {
@@ -29,7 +29,7 @@ describe("scoring resolver", () => {
           masterCardId: "m2",
           servantCardId: "s2",
           vp: 0,
-          militaryResult: 0,
+
           mana: 0,
         },
         {
@@ -39,7 +39,7 @@ describe("scoring resolver", () => {
           masterCardId: "m3",
           servantCardId: "s3",
           vp: 0,
-          militaryResult: 0,
+
           mana: 0,
         },
       ],
@@ -70,7 +70,7 @@ describe("scoring resolver", () => {
     expect(result.appliedLogEntries).toContain("threshold:two_or_less");
   });
 
-  it("applies VP, military result, and elimination from recorded battle results", () => {
+  it("applies VP from recorded battle results without military accumulation or elimination", () => {
     const state: GameState = {
       id: "match-2",
       players: [
@@ -81,7 +81,6 @@ describe("scoring resolver", () => {
           masterCardId: "m1",
           servantCardId: "s1",
           vp: 0,
-          militaryResult: 0,
           mana: 0,
         },
         {
@@ -91,7 +90,6 @@ describe("scoring resolver", () => {
           masterCardId: "m2",
           servantCardId: "s2",
           vp: 0,
-          militaryResult: -6,
           mana: 0,
         },
       ],
@@ -117,10 +115,6 @@ describe("scoring resolver", () => {
           margin: 3,
           vpReward: 2,
           participantBreakdowns: [],
-          militaryAdjustments: [
-            { playerId: "p1", delta: 3 },
-            { playerId: "p2", delta: -3 },
-          ],
         },
       ],
       scoringBreakdown: [],
@@ -132,41 +126,28 @@ describe("scoring resolver", () => {
 
     expect(result.nextState.players[0]).toMatchObject({
       vp: 2,
-      militaryResult: 3,
+
       status: "active",
     });
     expect(result.nextState.players[1]).toMatchObject({
-      militaryResult: -9,
-      status: "eliminated",
+
+      status: "active",
     });
     expect(result.nextState.battleResults).toHaveLength(0);
     expect(result.nextState.scoringBreakdown).toEqual([
       {
         playerId: "p1",
         vpDelta: 2,
-        militaryDelta: 3,
         eliminated: false,
         reasons: [
           { source: "battle_vp", value: 2, label: "moon_holy_grail.vp" },
-          { source: "military_result", value: 3, label: "moon_holy_grail.margin" },
-        ],
-      },
-      {
-        playerId: "p2",
-        vpDelta: 0,
-        militaryDelta: -3,
-        eliminated: true,
-        eliminationOrder: 1,
-        reasons: [
-          { source: "military_result", value: -3, label: "moon_holy_grail.margin" },
-          { source: "elimination", value: -9, label: "military_threshold" },
         ],
       },
     ]);
-    expect(result.nextState.log.at(-3)?.payload).toMatchObject({
+    expect(result.nextState.log.at(-2)?.payload).toMatchObject({
       battlefieldId: "moon_holy_grail",
     });
-    expect(result.nextState.log.at(-3)?.payload).toEqual(
+    expect(result.nextState.log.at(-2)?.payload).toEqual(
       expect.objectContaining({
         scoringBreakdown: expect.arrayContaining([
           expect.objectContaining({
@@ -179,13 +160,8 @@ describe("scoring resolver", () => {
     expect(result.nextState.log.at(-1)).toMatchObject({
       type: "scoring_checkpoint",
     });
-    expect(result.nextState.log.at(-2)).toMatchObject({
-      type: "elimination_batch_resolved",
-      message: "elimination_batch:1",
-      payload: {
-        finalOrder: ["p2"],
-      },
-    });
+    expect(result.nextState.log.some(entry => entry.type === "elimination_batch_resolved")).toBe(false);
+    expect(result.nextState.players.every(player => player.eliminationOrder === undefined)).toBe(true);
   });
 
 
@@ -200,7 +176,6 @@ describe("scoring resolver", () => {
           masterCardId: "m1",
           servantCardId: "s1",
           vp: 0,
-          militaryResult: 0,
           mana: 0,
         },
         {
@@ -210,7 +185,6 @@ describe("scoring resolver", () => {
           masterCardId: "m2",
           servantCardId: "s2",
           vp: 0,
-          militaryResult: 0,
           mana: 0,
         },
       ],
@@ -256,10 +230,6 @@ describe("scoring resolver", () => {
             },
           ],
           participantBreakdowns: [],
-          militaryAdjustments: [
-            { playerId: "p1", delta: 2 },
-            { playerId: "p2", delta: -2 },
-          ],
         },
       ],
       scoringBreakdown: [],
@@ -271,33 +241,29 @@ describe("scoring resolver", () => {
 
     expect(result.nextState.players[0]).toMatchObject({
       vp: 5,
-      militaryResult: 2,
+
     });
     expect(result.nextState.players[1]).toMatchObject({
       vp: 2,
-      militaryResult: -2,
+
     });
     expect(result.nextState.scoringBreakdown).toEqual([
       {
         playerId: "p1",
         vpDelta: 5,
-        militaryDelta: 2,
         eliminated: false,
         reasons: [
           { source: "battle_vp", value: 1, label: "miyama_town.vp" },
           { source: "location_vp", value: 2, label: "miyama_town.control" },
           { source: "competition_vp", value: 2, label: "miyama_town.competition" },
-          { source: "military_result", value: 2, label: "miyama_town.margin" },
         ],
       },
       {
         playerId: "p2",
         vpDelta: 2,
-        militaryDelta: -2,
         eliminated: false,
         reasons: [
           { source: "recon_vp", value: 2, label: "recon.scout" },
-          { source: "military_result", value: -2, label: "miyama_town.margin" },
         ],
       },
     ]);
@@ -314,7 +280,6 @@ describe("scoring resolver", () => {
           masterCardId: "m1",
           servantCardId: "s1",
           vp: 0,
-          militaryResult: 0,
           mana: 0,
         },
         {
@@ -324,7 +289,6 @@ describe("scoring resolver", () => {
           masterCardId: "m2",
           servantCardId: "s2",
           vp: 0,
-          militaryResult: 0,
           mana: 0,
         },
       ],
@@ -352,10 +316,6 @@ describe("scoring resolver", () => {
           margin: 0,
           vpReward: 1,
           participantBreakdowns: [],
-          militaryAdjustments: [
-            { playerId: "p1", delta: 0 },
-            { playerId: "p2", delta: 0 },
-          ],
         },
       ],
       scoringBreakdown: [],
@@ -365,8 +325,8 @@ describe("scoring resolver", () => {
 
     const result = applyBattleScoring(state);
 
-    expect(result.nextState.players[0]).toMatchObject({ vp: 1, militaryResult: 0 });
-    expect(result.nextState.players[1]).toMatchObject({ vp: 1, militaryResult: 0 });
+    expect(result.nextState.players[0]).toMatchObject({ vp: 1 });
+    expect(result.nextState.players[1]).toMatchObject({ vp: 1 });
     expect(result.nextState.log.at(-2)?.payload).toEqual(
       expect.objectContaining({
         battlefieldId: "shinto",
@@ -392,7 +352,6 @@ describe("scoring resolver", () => {
           masterCardId: "m1",
           servantCardId: "s1",
           vp: 0,
-          militaryResult: 0,
           mana: 0,
         },
         {
@@ -402,7 +361,6 @@ describe("scoring resolver", () => {
           masterCardId: "m2",
           servantCardId: "s2",
           vp: 0,
-          militaryResult: 0,
           mana: 0,
         },
         {
@@ -412,7 +370,6 @@ describe("scoring resolver", () => {
           masterCardId: "m3",
           servantCardId: "s3",
           vp: 0,
-          militaryResult: -7,
           mana: 0,
         },
       ],
@@ -438,10 +395,6 @@ describe("scoring resolver", () => {
           margin: 3,
           vpReward: 2,
           participantBreakdowns: [],
-          militaryAdjustments: [
-            { playerId: "p1", delta: 3 },
-            { playerId: "p2", delta: -3 },
-          ],
         },
         {
           battlefieldId: "miyama_town",
@@ -449,10 +402,6 @@ describe("scoring resolver", () => {
           margin: 1,
           vpReward: 1,
           participantBreakdowns: [],
-          militaryAdjustments: [
-            { playerId: "p2", delta: 1 },
-            { playerId: "p3", delta: -1 },
-          ],
         },
       ],
       scoringBreakdown: [],
@@ -462,14 +411,14 @@ describe("scoring resolver", () => {
 
     const result = applyBattleScoring(state);
 
-    expect(result.nextState.players[0]).toMatchObject({ vp: 2, militaryResult: 3 });
-    expect(result.nextState.players[1]).toMatchObject({ vp: 1, militaryResult: -2, status: "active" });
-    expect(result.nextState.players[2]).toMatchObject({ militaryResult: -8, status: "eliminated" });
+    expect(result.nextState.players[0]).toMatchObject({ vp: 2 });
+    expect(result.nextState.players[1]).toMatchObject({ vp: 1, status: "active" });
+    expect(result.nextState.players[2]).toMatchObject({ status: "active" });
     expect(result.appliedLogEntries).toContain("scored:moon_holy_grail");
     expect(result.appliedLogEntries).toContain("scored:miyama_town");
   });
 
-  it("assigns deterministic elimination order when multiple players are eliminated in one scoring pass", () => {
+  it("keeps battle losers active and leaves elimination to the formal VP round-end rule", () => {
     const state: GameState = {
       id: "match-5",
       players: [
@@ -480,7 +429,6 @@ describe("scoring resolver", () => {
           masterCardId: "m1",
           servantCardId: "s1",
           vp: 0,
-          militaryResult: 0,
           mana: 0,
         },
         {
@@ -490,7 +438,6 @@ describe("scoring resolver", () => {
           masterCardId: "m2",
           servantCardId: "s2",
           vp: 0,
-          militaryResult: -7,
           mana: 0,
         },
         {
@@ -500,7 +447,6 @@ describe("scoring resolver", () => {
           masterCardId: "m3",
           servantCardId: "s3",
           vp: 0,
-          militaryResult: -7,
           mana: 0,
         },
       ],
@@ -526,11 +472,6 @@ describe("scoring resolver", () => {
           margin: 1,
           vpReward: 1,
           participantBreakdowns: [],
-          militaryAdjustments: [
-            { playerId: "p1", delta: 1 },
-            { playerId: "p2", delta: -1 },
-            { playerId: "p3", delta: -1 },
-          ],
         },
       ],
       scoringBreakdown: [],
@@ -541,21 +482,16 @@ describe("scoring resolver", () => {
     const result = applyBattleScoring(state);
 
     expect(result.nextState.players[1]).toMatchObject({
-      militaryResult: -8,
-      status: "eliminated",
-      eliminationOrder: 1,
+
+      status: "active",
+
     });
     expect(result.nextState.players[2]).toMatchObject({
-      militaryResult: -8,
-      status: "eliminated",
-      eliminationOrder: 2,
+
+      status: "active",
+
     });
-    expect(result.nextState.log.at(-2)).toMatchObject({
-      type: "elimination_batch_resolved",
-      message: "elimination_batch:2",
-      payload: {
-        finalOrder: ["p2", "p3"],
-      },
-    });
+    expect(result.nextState.log.some(entry => entry.type === "elimination_batch_resolved")).toBe(false);
+    expect(result.nextState.players.every(player => player.eliminationOrder === undefined)).toBe(true);
   });
 });

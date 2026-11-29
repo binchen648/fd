@@ -1,14 +1,24 @@
+import { validReactionArmState, isAcceptedMovedSourceDoubleAbility } from './ability/reaction-counter-capability';
+import { isAcceptedSourceLocationBasicPowerAbility, SOURCE_LOCATION_BASE_POWER_ATTRIBUTES, type SourceLocationBasePowerAttribute } from './ability/source-location-castle';
+import { isAcceptedBattlePaidCostRefundAbility } from './ability/revealed-card-mechanics';
+import { isAcceptedSelfManaOverflowPowerCloseAbility } from './ability/mana-transaction-capability';
+import { isAcceptedSpendCounterIgnoreBattleLossAbility, isAcceptedPhysicalCardReplayGrowthAbility, isAcceptedDiscardBasicReplayCounterAbility } from './ability/deck-recycle-replay-growth-capability';
+import { projectHistoricalScoringPayload } from './core/scoring-resolver';
 import { dueRoundPlayBonuses } from './ability/round-play-bonus';
+import { dissolveTemporaryAttacks, validTemporaryAttackState, validRoundHandVisibilityState } from './ability/temporary-attacks';
 import { validEffectDefeatState } from './ability/effect-defeat';
+import { expireTemporaryServantConcealment, isSourcePlayVpLossAbility } from './ability/owner-self-mechanics';
 import { CHALDEAS_REVEAL, CHALDEAS_SWAP, chaldeasSource, currentMatchDeckBottom, matchReveal, ordinarySituationDeck, type MatchReveal } from './ability/chaldeas-reveal';
 import { movementLocks } from './ability/movement-locks';
 import {assignDeploymentTerrain,normalizeTerrainState,releaseTerrain} from './ability/terrain-state';
 import { resolveStandardRoundEnd, type StandardMatchOutcome } from './core/elimination-resolver';
 import {
   advanceAbilityPhase,
-  dispatchAbilityCommand,
+  battleDrawnPhaseWindow, dispatchAbilityCommand,
+  drawOpeningCardsWithRecycleChoice,
   initializeAbilityRuntime,
   initializeActionTurns,
+  removeConsumedDefinitionSetRelocationSources,
   actionTurnProgress,
   completePlayerActionTurn,
   getLegalActions,
@@ -16,6 +26,7 @@ import {
   isDeferredAbilityRuntimeProvenanceValidForRestore,
   processAbilityEvent,
   projectAbilityState,
+  resolveMandatoryCombatManaGrants,
 } from './ability/interpreter';
 import {
   createOpponentCloseToOnePersistenceScope,
@@ -38,6 +49,16 @@ import {
   type OpponentCloseToOneServerAuthoritySeal,
 } from './ability/opponent-close-to-one-authority';
 import { hmacSha256Hex, sha256Hex } from './ability/portable-sha256';
+import {
+  isBattleCloseDrawPlayServerAuthorityConsistent,
+  persistBattleCloseDrawPlayServerAuthority,
+  restoreBattleCloseDrawPlayServerAuthority,
+  type BattleCloseDrawPlayServerAuthoritySeal,
+} from './ability/battle-close-draw-play-authority';
+import {
+  isBattlefieldAttackOfferServerAuthorityConsistent, persistBattlefieldAttackOfferServerAuthority,
+  restoreBattlefieldAttackOfferServerAuthority, type BattlefieldAttackOfferServerAuthoritySeal,
+} from './ability/battlefield-attack-offer-authority';
 import { declaredStoredCardValueIds } from './ability/loader';
 import { clearTransientCardTransformState, isStoredCardValueId } from './ability/card-instance-state';
 import { assertExecutableCardPack, type ExecutableCardPack } from './ability/executable-card-pack';
@@ -183,7 +204,7 @@ export interface MatchClientState {
   replay: Array<{ id: string; round: number; phase: PhaseName; revision: number; label: string }>;
   battleBreakdowns: GameState['battleResults'];
   outcome?: StandardMatchOutcome;
-  finalRanking: Array<{ playerId: string; seat: number; vp: number; militaryResult: number; rank: number }>;
+  finalRanking: Array<{ playerId: string; seat: number; vp: number; rank: number }>;
   stopReason?: MatchPauseReason;
   rejection?: DispatchResult['rejection'];
 }
@@ -202,6 +223,8 @@ export interface MatchReplayStateSnapshot {
   deferredRuntimeStateSeal?: DeferredRuntimeStateSeal;
   /** Authenticated FB2-49 frozen continuation; sealing secret is outside this snapshot. */
   opponentCloseToOneServerAuthority?: OpponentCloseToOneServerAuthoritySeal;
+  battlefieldAttackOfferServerAuthority?: BattlefieldAttackOfferServerAuthoritySeal;
+  battleCloseDrawPlayServerAuthority?: BattleCloseDrawPlayServerAuthoritySeal;
   logs: MatchSessionLogEntry[];
   battleHistory: GameState['battleResults'];
   consumedDirectiveCount: number;
@@ -220,6 +243,8 @@ export interface MatchSessionSnapshot {
   deferredRuntimeStateSeal?: DeferredRuntimeStateSeal;
   /** Authenticated FB2-49 frozen continuation; sealing secret is outside this snapshot. */
   opponentCloseToOneServerAuthority?: OpponentCloseToOneServerAuthoritySeal;
+  battlefieldAttackOfferServerAuthority?: BattlefieldAttackOfferServerAuthoritySeal;
+  battleCloseDrawPlayServerAuthority?: BattleCloseDrawPlayServerAuthoritySeal;
   /** Authenticated replay membership for durable host/room persistence; host scope and secret remain external. */
   opponentCloseToOneReplayManifest?: OpponentCloseToOneReplayManifestSeal;
   logs: MatchSessionLogEntry[];
@@ -239,6 +264,28 @@ const uncheckedContent = contentLibrary as unknown as CompiledPlaytestContentLib
 assertExecutableCardPack(uncheckedContent.rules, uncheckedContent);
 const runtimeContent: RuntimeContentLibrary = { pack: uncheckedContent.pack, rules: uncheckedContent.rules };
 const trustedDeferredRestoreContextByMac = new Map<string, { persistenceSecret: string; persistenceScope: string }>();
+
+function persistedBattleCloseDrawPlayField(state: GameState, secret: string, scope: string, checkpointId?: string) {
+  const seal = persistBattleCloseDrawPlayServerAuthority(state, secret, scope, checkpointId);
+  return seal ? { battleCloseDrawPlayServerAuthority: seal } : {};
+}
+
+function restoreBattleCloseDrawPlayField(state: GameState, seal: BattleCloseDrawPlayServerAuthoritySeal | undefined,
+  secret: string, scope: string, checkpointId?: string): boolean {
+  return restoreBattleCloseDrawPlayServerAuthority(state, seal, secret, scope, checkpointId) &&
+    isBattleCloseDrawPlayServerAuthorityConsistent(state);
+}
+
+function persistedBattlefieldAttackOfferField(state: GameState, secret: string, scope: string, checkpointId?: string) {
+  const seal = persistBattlefieldAttackOfferServerAuthority(state, secret, scope, checkpointId);
+  return seal ? { battlefieldAttackOfferServerAuthority: seal } : {};
+}
+
+function restoreBattlefieldAttackOfferField(state: GameState, seal: BattlefieldAttackOfferServerAuthoritySeal | undefined,
+  secret: string, scope: string, checkpointId?: string): boolean {
+  return restoreBattlefieldAttackOfferServerAuthority(state, seal, secret, scope, checkpointId) &&
+    isBattlefieldAttackOfferServerAuthorityConsistent(state);
+}
 
 function persistedOpponentCloseToOneAuthorityField(
   state: GameState,
@@ -380,7 +427,6 @@ function isRestorePlayerState(value: unknown): boolean {
     typeof value.masterCardId === 'string' && typeof value.servantCardId === 'string' &&
     (value.locationId === undefined || typeof value.locationId === 'string') &&
     typeof value.vp === 'number' && Number.isFinite(value.vp) &&
-    typeof value.militaryResult === 'number' && Number.isFinite(value.militaryResult) &&
     typeof value.mana === 'number' && Number.isFinite(value.mana) &&
     (value.eliminationOrder === undefined || Number.isSafeInteger(value.eliminationOrder));
 }
@@ -445,13 +491,19 @@ function isRestoreAbilityEvent(value: unknown): boolean {
   for (const key of ['battleIds', 'resultIds', 'scoringReceiptIds', 'battleParticipantIds'] as const) {
     if (value[key] !== undefined && !isRestoreStringArray(value[key])) return false;
   }
+  if (value.locationChanged !== undefined &&
+      (value.type !== 'after_controller_enters_location' || typeof value.locationChanged !== 'boolean')) return false;
+  if (value.preEntryEngagedPlayerIds !== undefined && (value.type !== 'after_controller_enters_location' ||
+      !isRestoreStringArray(value.preEntryEngagedPlayerIds) || new Set(value.preEntryEngagedPlayerIds).size !== value.preEntryEngagedPlayerIds.length)) return false;
   if (value.battleParticipantPowers !== undefined && !isRestoreFiniteNumberMap(value.battleParticipantPowers)) return false;
   if (value.battleResult !== undefined) {
     if (!isRestoreRecord(value.battleResult) || !isRestoreStringArray(value.battleResult.winners) || !isRestoreStringArray(value.battleResult.loserIds)) return false;
   }
   if (value.battleOutcomes !== undefined && (!Array.isArray(value.battleOutcomes) || !value.battleOutcomes.every((entry) =>
       isRestoreRecord(entry) && typeof entry.battlefieldId === 'string' && isRestoreStringArray(entry.winnerPlayerIds) &&
-      (entry.participantPlayerIds === undefined || isRestoreStringArray(entry.participantPlayerIds))))) return false;
+      (entry.participantPlayerIds === undefined || isRestoreStringArray(entry.participantPlayerIds)) &&
+      (entry.strongerMatchingAttackWinnerIds === undefined || (isRestoreStringArray(entry.strongerMatchingAttackWinnerIds) &&
+        entry.strongerMatchingAttackWinnerIds.every(id => (entry.winnerPlayerIds as string[]).includes(id))))))) return false;
   if (value.playedCards !== undefined && (!Array.isArray(value.playedCards) || !value.playedCards.every((entry) =>
       isRestoreRecord(entry) && typeof entry.instanceId === 'string' && typeof entry.controllerId === 'string' &&
       typeof entry.cardType === 'string' && typeof entry.faceDown === 'boolean'))) return false;
@@ -460,7 +512,7 @@ function isRestoreAbilityEvent(value: unknown): boolean {
 
 function isRestoreOngoingEffect(value: unknown): boolean {
   return isRestoreRecord(value) && typeof value.id === 'string' && typeof value.sourceCardId === 'string' &&
-    typeof value.abilityId === 'string' && typeof value.controllerId === 'string' && value.starts === 'immediate' &&
+    typeof value.abilityId === 'string' && typeof value.controllerId === 'string' && (value.starts === 'immediate' || value.starts === 'next_round') &&
     typeof value.duration === 'string' && isRestoreSafeInteger(value.startRound, 1) &&
     (value.expiresAtRound === undefined || isRestoreSafeInteger(value.expiresAtRound, 1)) &&
     typeof value.cleanup === 'string' && Array.isArray(value.ruleModifiers) && value.ruleModifiers.every((entry) =>
@@ -568,11 +620,53 @@ function isRestoreInteractionConstraints(value: unknown, targetKinds: readonly s
     isRestoreFiniteNumber(value.min) && isRestoreFiniteNumber(value.max) && value.distinct === true;
 }
 
+function hasExactRestoreKeys(value: unknown, keys: readonly string[]): value is Record<string, unknown> {
+  return isRestoreRecord(value) && Object.keys(value).length === keys.length && keys.every(key => Object.prototype.hasOwnProperty.call(value, key));
+}
+
 function isRestorePendingInteraction(value: unknown): boolean {
   if (!isRestoreRecord(value) || value.template !== 'target' || value.visibility !== 'owner_only' || value.cancelPolicy !== 'forbidden' ||
       typeof value.kind !== 'string' || typeof value.sourceCardInstanceId !== 'string' || typeof value.abilityId !== 'string' ||
       !isRestoreSafeInteger(value.createdRevision) || typeof value.continuationRef !== 'string') return false;
   switch (value.kind) {
+    case 'battle_luck_discard_choice_v1':
+      return hasExactRestoreKeys(value, [
+        'kind','template','visibility','cancelPolicy','sourceCardInstanceId','abilityId','createdRevision','continuationRef',
+        'controllerId','luckCardIds','constraints',
+      ]) && typeof value.controllerId === 'string' && isRestoreStringArray(value.luckCardIds) && value.luckCardIds.length >= 2 &&
+        new Set(value.luckCardIds).size === value.luckCardIds.length && isRestoreInteractionConstraints(value.constraints, ['card']) &&
+        (value.constraints as Record<string, unknown>).min === 1 && (value.constraints as Record<string, unknown>).max === 1;
+    case 'battle_opponent_close_reward_choice_v1':
+      return hasExactRestoreKeys(value, [
+        'kind','template','visibility','cancelPolicy','sourceCardInstanceId','abilityId','createdRevision','continuationRef',
+        'controllerId','opponentId','candidateIds','constraints',
+      ]) && typeof value.controllerId === 'string' && typeof value.opponentId === 'string' && value.opponentId !== value.controllerId &&
+        isRestoreStringArray(value.candidateIds) && value.candidateIds.length >= 1 && new Set(value.candidateIds).size === value.candidateIds.length &&
+        isRestoreInteractionConstraints(value.constraints, ['card']) && (value.constraints as Record<string, unknown>).min === 0 &&
+        (value.constraints as Record<string, unknown>).max === 1;
+    case 'battle_drawn_card_optional_play_v1':
+      return hasExactRestoreKeys(value, [
+        'kind','template','visibility','cancelPolicy','sourceCardInstanceId','abilityId','createdRevision','continuationRef',
+        'playerId','drawnCardId','constraints',
+      ]) && typeof value.playerId === 'string' && typeof value.drawnCardId === 'string' &&
+        isRestoreInteractionConstraints(value.constraints, ['card']) && (value.constraints as Record<string, unknown>).min === 0 &&
+        (value.constraints as Record<string, unknown>).max === 1;
+    case 'battlefield_attack_offer_choice_v1':
+      return typeof value.initiatingControllerId === 'string' && typeof value.decisionPlayerId === 'string' &&
+        typeof value.battlefieldId === 'string' && isRestoreSafeInteger(value.round, 1) &&
+        isRestoreStringArray(value.candidateIds) && isRestoreInteractionConstraints(value.constraints, ['card']);
+    case 'automatic_recycle_keep_v1':
+      return typeof value.controllerId === 'string' && typeof value.counterKey === 'string' &&
+        isRestoreStringArray(value.candidateIds) && value.keepMax === 3 && value.gain === 1 &&
+        isRestoreSafeInteger(value.remainingDraws, 1) && isRestoreInteractionConstraints(value.constraints, ['card']);
+    case 'counter_spend_choice_v1':
+      return typeof value.controllerId === 'string' && typeof value.counterKey === 'string' &&
+        value.maxSpend === 2 && value.baseCount === 3 && isRestoreStringArray(value.options) &&
+        isRestoreInteractionConstraints(value.constraints, ['choice']);
+    case 'discard_basic_replay_choice_v1':
+      return typeof value.controllerId === 'string' && typeof value.counterKey === 'string' &&
+        isRestoreSafeInteger(value.counterSpent) && Number(value.counterSpent) <= 2 &&
+        value.baseCount === 3 && isRestoreStringArray(value.candidateIds) && isRestoreInteractionConstraints(value.constraints, ['card']);
     case 'private_optional_hand_play_v1':
       return isRestoreInteractionConstraints(value.constraints, ['card']);
     case 'alter_ego_attribute_choice_v1':
@@ -587,6 +681,30 @@ function isRestorePendingInteraction(value: unknown): boolean {
     case 'ruler_seal_free_play_v1':
       return typeof value.sealId === 'string' && typeof value.issuerPlayerId === 'string' && typeof value.boundPlayerId === 'string' &&
         isRestoreFiniteNumber(value.rewardVp) && isRestoreInteractionConstraints(value.constraints, ['card']);
+    case 'close_or_pay_choice_v1':
+      return typeof value.controllerId === 'string' && typeof value.ownerPlayerId === 'string' && typeof value.cardInstanceId === 'string' &&
+        isRestoreSafeInteger(value.preventManaCost) && value.preventManaCost >= 1 &&
+        isRestoreSafeInteger(value.refundManaBonus) && value.refundManaBonus >= 0 &&
+        isRestoreInteractionConstraints(value.constraints, ['choice']);
+    case 'color_token_choice_v1':
+      return typeof value.controllerId === 'string' &&
+        (value.step === 'choose_card' || value.step === 'choose_attribute') &&
+        (value.pendingCardId === undefined || typeof value.pendingCardId === 'string') &&
+        isRestoreInteractionConstraints(value.constraints, ['choice']);
+    case 'volunteer_mana_choice_v1':
+      return typeof value.controllerId === 'string' && typeof value.helperPlayerId === 'string' &&
+        typeof value.targetCardId === 'string' &&
+        value.maxHelperManaPerPlayer === 1 &&
+        isRestoreSafeInteger(value.helperRewardVp, 0) &&
+        isRestoreInteractionConstraints(value.constraints, ['choice']);
+    case 'shop_auction_pick_v1':
+    case 'shop_auction_instant_win_v1':
+    case 'shop_auction_bid_v1':
+      return typeof value.controllerId === 'string' && typeof value.decisionPlayerId === 'string' &&
+        isRestoreInteractionConstraints(value.constraints, ['choice']);
+    case 'upkeep_pay_or_close_v1':
+      return typeof value.controllerId === 'string' && isRestoreSafeInteger(value.manaCost, 1) &&
+        isRestoreInteractionConstraints(value.constraints, ['choice']);
     case 'combat_opponent_power_vp_reward_v1':
       return typeof value.triggerEventId === 'string' && typeof value.battlePhaseResolutionId === 'string' && typeof value.battleId === 'string' &&
         typeof value.resultId === 'string' && typeof value.battlefieldId === 'string' && isRestoreStringArray(value.participantIds) &&
@@ -605,6 +723,11 @@ function isRestorePendingInteraction(value: unknown): boolean {
 function isRestoreEffectContext(value: unknown): boolean {
   if (!isRestoreRecord(value) || typeof value.controllerId !== 'string' || typeof value.sourceCardId !== 'string' ||
       typeof value.abilityId !== 'string' || !isRestoreFiniteNumberMap(value.variables) || !isRestoreStringArrayMap(value.selections)) return false;
+  if (value.sourceCloseApplied !== undefined && value.sourceCloseApplied !== true) return false;
+  if (value.branchTrace !== undefined && (!Array.isArray(value.branchTrace) || value.branchTrace.length > 128 ||
+      !value.branchTrace.every(entry => isRestoreRecord(entry) && Object.keys(entry).length === 2 &&
+        typeof entry.branchSignature === 'string' && entry.branchSignature.length <= 1000000 &&
+        Number.isSafeInteger(entry.selectedIndex) && Number(entry.selectedIndex) >= -1))) return false;
   if (value.bindings !== undefined && (!isRestoreRecord(value.bindings) || !Object.values(value.bindings).every(binding =>
     isRestoreRecord(binding) && (binding.revealedCards === undefined || binding.effectType === 'reveal_hands' &&
       Array.isArray(binding.revealedCards) && binding.revealedCards.every(entry => isRestoreRecord(entry) &&
@@ -614,13 +737,49 @@ function isRestoreEffectContext(value: unknown): boolean {
     typeof value.eventSource.definitionId === 'string' && typeof value.eventSource.locationId === 'string');
 }
 
+function isRestoreSourceLocationPower(value: unknown): boolean {
+  return isRestoreRecord(value) && typeof value.controllerId === 'string' &&
+    SOURCE_LOCATION_BASE_POWER_ATTRIBUTES.includes(value.attribute as SourceLocationBasePowerAttribute) &&
+    value.multiplier === 2 && isRestoreSafeInteger(value.round, 1);
+}
+
 function isRestoreCardRuntimeState(value: unknown): boolean {
   return isRestoreRecord(value) && typeof value.active === 'boolean' && typeof value.faceDown === 'boolean' &&
     Number.isSafeInteger(value.playedRound) && (value.paidManaOnPlay === undefined ||
       (typeof value.paidManaOnPlay === 'number' && Number.isFinite(value.paidManaOnPlay))) &&
     (value.values === undefined || isRestoreFiniteNumberMap(value.values) && Object.keys(value.values).every(isStoredCardValueId)) &&
+    (value.actionAbilityAllowedInCombatRound === undefined || isRestoreSafeInteger(value.actionAbilityAllowedInCombatRound, 1)) &&
+    (value.facedownActivatedInCombatRound === undefined || isRestoreSafeInteger(value.facedownActivatedInCombatRound, 1)) &&
+    (value.facedownActionUsesInCombat === undefined || isRestoreSafeInteger(value.facedownActionUsesInCombat, 1)) &&
+    (value.returnToDeckAfterBattle === undefined || isRestoreRecord(value.returnToDeckAfterBattle) &&
+      isRestoreSafeInteger(value.returnToDeckAfterBattle.round, 1) && typeof value.returnToDeckAfterBattle.controllerId === 'string' &&
+      typeof value.returnToDeckAfterBattle.sourceCardId === 'string' && typeof value.returnToDeckAfterBattle.abilityId === 'string') &&
+    (value.manaOverflowCloseAfterBattle === undefined || isRestoreRecord(value.manaOverflowCloseAfterBattle) &&
+      isRestoreSafeInteger(value.manaOverflowCloseAfterBattle.round,1) &&
+      typeof value.manaOverflowCloseAfterBattle.sourceAbilityId === 'string') &&
+    (value.roundPowerBonus === undefined || isRestoreRecord(value.roundPowerBonus) &&
+      isRestoreSafeInteger(value.roundPowerBonus.round, 1) && isRestoreSafeInteger(value.roundPowerBonus.amount) &&
+      typeof value.roundPowerBonus.sourceAbilityId === 'string') &&
+    (value.permanentPowerBonus === undefined || isRestoreSafeInteger(value.permanentPowerBonus, 0)) &&
+    (value.playedAtSequence === undefined || isRestoreSafeInteger(value.playedAtSequence, 0)) &&
+    (value.residualUntilBattleLoss === undefined || value.residualUntilBattleLoss === true) &&
+    (value.jointPlayPower === undefined || isRestoreRecord(value.jointPlayPower) &&
+      isRestoreSafeInteger(value.jointPlayPower.round, 1) && typeof value.jointPlayPower.controllerId === 'string' &&
+      isRestoreStringArray(value.jointPlayPower.sources) && value.jointPlayPower.sources.length > 0 &&
+      new Set(value.jointPlayPower.sources).size === value.jointPlayPower.sources.length) &&
     (value.reversed === undefined || typeof value.reversed === 'boolean') &&
-    (value.attributeOverrides === undefined || isRestoreStringArray(value.attributeOverrides));
+    (value.attributeOverrides === undefined || isRestoreStringArray(value.attributeOverrides)) &&
+    (value.attributeOverrideExpiresAtRound === undefined || isRestoreSafeInteger(value.attributeOverrideExpiresAtRound, 1)) &&
+    (value.sourceLocationBasicBasePowerMultiplier === undefined || isRestoreSourceLocationPower(value.sourceLocationBasicBasePowerMultiplier)) &&
+    (value.reactionMovementBasePowerDoubled === undefined || value.reactionMovementBasePowerDoubled === true) &&
+    (value.revealedByFaceUpPlay === undefined || value.revealedByFaceUpPlay === true) &&
+    (value.removeAfterBattleRound === undefined || isRestoreSafeInteger(value.removeAfterBattleRound, 1)) &&
+    (value.removeAtRoundEnd === undefined || value.removeAtRoundEnd === true) &&
+    (value.temporaryRemovedUntilRoundEnd === undefined || (
+      isRestoreRecord(value.temporaryRemovedUntilRoundEnd) &&
+      isRestoreSafeInteger(value.temporaryRemovedUntilRoundEnd.round, 1) &&
+      (value.temporaryRemovedUntilRoundEnd.returnZone === 'skill' || value.temporaryRemovedUntilRoundEnd.returnZone === 'discard')
+    ));
 }
 
 function isRestoreAbilityDefinition(value: unknown): boolean {
@@ -692,7 +851,64 @@ function isRestoreRoundPlayCounters(value: unknown): boolean {
     (value.faceUpCardsPlayedByPlayer === undefined || isCountMap(value.faceUpCardsPlayedByPlayer));
 }
 
+function isRestoreBattlefieldAttackOfferSettlement(value: unknown): boolean {
+  return isRestoreRecord(value) && typeof value.transactionId === 'string' && typeof value.controllerId === 'string' &&
+    typeof value.sourceCardId === 'string' && typeof value.abilityId === 'string' && typeof value.battlefieldId === 'string' &&
+    isRestoreSafeInteger(value.round, 1) && isRestoreStringArray(value.playedPlayerIds);
+}
+
+function isRestoreBattleCloseDrawPlayReward(value: unknown): boolean {
+  if (!isRestoreRecord(value)) return false;
+  const required = ['playerId','closedCardId','refundMana'];
+  if (!(hasExactRestoreKeys(value, required) || hasExactRestoreKeys(value, [...required,'drawnCardId']))) return false;
+  return typeof value.playerId === 'string' && typeof value.closedCardId === 'string' && isRestoreSafeInteger(value.refundMana, 0) &&
+    (value.drawnCardId === undefined || typeof value.drawnCardId === 'string');
+}
+function isRestoreBattleCloseDrawPlayTransaction(value: unknown): boolean {
+  if (!isRestoreRecord(value)) return false;
+  const required = ['transactionId','controllerId','sourceCardId','abilityId','round','battlefieldId','opponentIds','closeIndex','playIndex','rewards'];
+  if (!hasExactRestoreKeys(value, [
+    ...required,
+    ...(Object.prototype.hasOwnProperty.call(value, 'discardedLuckCardId') ? ['discardedLuckCardId'] : []),
+    ...(Object.prototype.hasOwnProperty.call(value, 'pendingDrawDecisionId') ? ['pendingDrawDecisionId'] : []),
+    ...(Object.prototype.hasOwnProperty.call(value, 'phaseWindowId') ? ['phaseWindowId'] : []),
+  ])) return false;
+  return typeof value.transactionId === 'string' && /^battle-close-draw-play-\d+$/.test(value.transactionId) &&
+    typeof value.controllerId === 'string' && typeof value.sourceCardId === 'string' && typeof value.abilityId === 'string' &&
+    typeof value.battlefieldId === 'string' && isRestoreSafeInteger(value.round, 1) && isRestoreStringArray(value.opponentIds) &&
+    value.opponentIds.length >= 1 && new Set(value.opponentIds).size === value.opponentIds.length &&
+    isRestoreSafeInteger(value.closeIndex, 0) && (value.closeIndex as number) <= value.opponentIds.length &&
+    isRestoreSafeInteger(value.playIndex, 0) && (value.playIndex as number) <= value.opponentIds.length &&
+    Array.isArray(value.rewards) && value.rewards.every(isRestoreBattleCloseDrawPlayReward) &&
+    (value.discardedLuckCardId === undefined || typeof value.discardedLuckCardId === 'string') &&
+    (value.pendingDrawDecisionId === undefined || typeof value.pendingDrawDecisionId === 'string') &&
+    (value.phaseWindowId === undefined || typeof value.phaseWindowId === 'string' && /^battle-drawn-phase-\d+$/.test(value.phaseWindowId));
+}
+function isRestoreBattleCloseDrawImmediatePlayRecord(value: unknown): boolean {
+  return hasExactRestoreKeys(value, ['transactionId','controllerId','playerId','cardInstanceId','sourceCardId','abilityId','round']) &&
+    typeof value.transactionId === 'string' && /^battle-close-draw-play-\d+$/.test(value.transactionId) &&
+    typeof value.controllerId === 'string' && typeof value.playerId === 'string' && typeof value.cardInstanceId === 'string' && typeof value.sourceCardId === 'string' &&
+    typeof value.abilityId === 'string' && isRestoreSafeInteger(value.round, 1);
+}
 function isRestoreAbilityRuntimeBoundary(value: unknown, packKind: MatchSessionRestorePackKind): boolean {
+  if (!isRestoreRecord(value)) return false;
+  if (value.pendingBattleCloseDrawPlayTransaction !== undefined && !isRestoreBattleCloseDrawPlayTransaction(value.pendingBattleCloseDrawPlayTransaction)) return false;
+  if (value.battleCloseDrawImmediatePlayHistory !== undefined && (!Array.isArray(value.battleCloseDrawImmediatePlayHistory) ||
+      !value.battleCloseDrawImmediatePlayHistory.every(isRestoreBattleCloseDrawImmediatePlayRecord))) return false;
+  const offer = value.pendingBattlefieldAttackOfferTransaction;
+  if (offer !== undefined && (!isRestoreRecord(offer) || !isRestoreBattlefieldAttackOfferSettlement(offer) ||
+      !isRestoreStringArray(offer.orderPlayerIds) || !isRestoreSafeInteger(offer.nextIndex))) return false;
+  if (value.battlefieldAttackOfferSettlements !== undefined && (!Array.isArray(value.battlefieldAttackOfferSettlements) ||
+      !value.battlefieldAttackOfferSettlements.every(isRestoreBattlefieldAttackOfferSettlement))) return false;
+  if (value.reactionArms !== undefined && (!Array.isArray(value.reactionArms) ||
+      !value.reactionArms.every(arm => isRestoreRecord(arm) && typeof arm.controllerId === 'string' &&
+        typeof arm.counterKey === 'string' && typeof arm.sourceCardId === 'string' && typeof arm.abilityId === 'string' &&
+        isRestoreSafeInteger(arm.round, 1) && isRestoreNonNegativeIntegerMap(arm.pending) && isRestoreStringArray(arm.moved)))) return false;
+  if (value.structuredPlayerFlagsByPlayer !== undefined &&
+      (!isRestoreRecord(value.structuredPlayerFlagsByPlayer) || !Object.values(value.structuredPlayerFlagsByPlayer).every(isRestoreNonNegativeIntegerMap))) return false;
+  if (value.effectDefeatImmunityRoundByPlayer !== undefined && !isRestoreNonNegativeIntegerMap(value.effectDefeatImmunityRoundByPlayer)) return false;
+  if (value.cardPlayCountByInstance !== undefined && !isRestoreNonNegativeIntegerMap(value.cardPlayCountByInstance)) return false;
+
   if (value === undefined) return true;
   if (!isRestoreRecord(value) || !isRestoreAbilityPack(value.pack, packKind) || !isRestoreRecord(value.cardState) ||
       !Object.values(value.cardState).every(isRestoreCardRuntimeState) ||
@@ -745,6 +961,8 @@ function isRestoreAbilityRuntimeBoundary(value: unknown, packKind: MatchSessionR
   if (value.pendingPostBattleEvents !== undefined && (!Array.isArray(value.pendingPostBattleEvents) || !value.pendingPostBattleEvents.every(isRestoreAbilityEvent))) return false;
   if (value.pendingCombatOpponentPowerVpRewards !== undefined && (!Array.isArray(value.pendingCombatOpponentPowerVpRewards) || !value.pendingCombatOpponentPowerVpRewards.every(isRestorePendingCombatOpponentPowerVpReward))) return false;
   if (value.pendingOpponentCloseToOne !== undefined && (!Array.isArray(value.pendingOpponentCloseToOne) || !value.pendingOpponentCloseToOne.every(isRestorePendingOpponentCloseToOne))) return false;
+  if (value.pendingBattlePaidCostRefunds !== undefined && (!Array.isArray(value.pendingBattlePaidCostRefunds) ||
+      !value.pendingBattlePaidCostRefunds.every(isRestoreEffectContext))) return false;
   if (value.pendingBattleTerminalEvent !== undefined && !isRestoreAbilityEvent(value.pendingBattleTerminalEvent)) return false;
   if (value.transformedReturnSilenceSourceCardIds !== undefined && !isRestoreStringArray(value.transformedReturnSilenceSourceCardIds)) return false;
   if (value.trustedBattleResultSnapshots !== undefined && (!isRestoreRecord(value.trustedBattleResultSnapshots) ||
@@ -780,9 +998,9 @@ function isRestoreBattleResult(value: unknown, locationIds?: Set<string>, player
       (locationIds && !locationIds.has(value.battlefieldId)) || !isRestoreStringArray(value.winnerPlayerIds) ||
       typeof value.tied !== 'boolean' || (value.winnerPlayerId !== null && typeof value.winnerPlayerId !== 'string') ||
       typeof value.margin !== 'number' || !Number.isFinite(value.margin) || typeof value.vpReward !== 'number' || !Number.isFinite(value.vpReward) ||
-      !Array.isArray(value.militaryAdjustments) || !value.militaryAdjustments.every((entry) => isRestoreRecord(entry) &&
-        typeof entry.playerId === 'string' && (!playerIds || playerIds.has(entry.playerId)) &&
-        typeof entry.delta === 'number' && Number.isFinite(entry.delta)) ||
+      (value.strongerMatchingAttackWinnerIds !== undefined && (!isRestoreStringArray(value.strongerMatchingAttackWinnerIds) ||
+        new Set(value.strongerMatchingAttackWinnerIds).size !== value.strongerMatchingAttackWinnerIds.length ||
+        !value.strongerMatchingAttackWinnerIds.every(id => (value.winnerPlayerIds as string[]).includes(id)))) ||
       !Array.isArray(value.participantBreakdowns) || !value.participantBreakdowns.every((entry) => isRestoreRecord(entry) &&
         typeof entry.playerId === 'string' && (!playerIds || playerIds.has(entry.playerId)) &&
         typeof entry.basePower === 'number' && Number.isFinite(entry.basePower) &&
@@ -834,9 +1052,10 @@ function isRestoreContentRuntime(value: unknown, locationIds: Set<string>, event
 }
 
 function isRestoreScoringBreakdown(value: unknown, playerIds: Set<string>): boolean {
-  const validReasons = new Set(['battle_vp','location_vp','recon_vp','competition_vp','military_result','elimination']);
+  // Accept old signed scoring records; the current scorer never reads their retired military reason.
+  const validReasons = new Set(['battle_vp','location_vp','recon_vp','competition_vp','elimination','military_result']);
   return Array.isArray(value) && value.every((entry) => isRestoreRecord(entry) && typeof entry.playerId === 'string' &&
-    playerIds.has(entry.playerId) && isRestoreFiniteNumber(entry.vpDelta) && isRestoreFiniteNumber(entry.militaryDelta) &&
+    playerIds.has(entry.playerId) && isRestoreFiniteNumber(entry.vpDelta) &&
     typeof entry.eliminated === 'boolean' && (entry.eliminationOrder === undefined || isRestoreSafeInteger(entry.eliminationOrder)) &&
     Array.isArray(entry.reasons) && entry.reasons.every((reason) => isRestoreRecord(reason) && typeof reason.source === 'string' &&
       validReasons.has(reason.source) && typeof reason.label === 'string' && isRestoreFiniteNumber(reason.value)));
@@ -939,6 +1158,7 @@ function isRestoreAbilityEventReferences(
   if (event.battlefieldId !== undefined && !locationIds.has(event.battlefieldId as string)) return false;
   if (event.locationId !== undefined && !locationIds.has(event.locationId as string)) return false;
   if (event.battleParticipantIds !== undefined && !restoreIdsBelongTo(event.battleParticipantIds, playerIds)) return false;
+  if (event.preEntryEngagedPlayerIds !== undefined && !restoreIdsBelongTo(event.preEntryEngagedPlayerIds, playerIds)) return false;
   if (event.battleParticipantPowers !== undefined && (!isRestoreFiniteNumberMap(event.battleParticipantPowers) ||
       !restoreRecordKeysBelongTo(event.battleParticipantPowers, playerIds))) return false;
   if (Array.isArray(event.battleOutcomes) && !event.battleOutcomes.every((outcome) =>
@@ -952,6 +1172,7 @@ function isRestoreAbilityEventReferences(
 
 function isRestoreAbilityRuntimeReferences(
   value: Record<string, unknown>,
+  roundNumber: unknown,
   playerIds: Set<string>,
   locationIds: Set<string>,
   cardsByInstance: Map<string, Record<string, unknown>>,
@@ -966,7 +1187,18 @@ function isRestoreAbilityRuntimeReferences(
     const declarations = declaredStoredCardValueIds(definition);
     if (!Object.keys(rawState.values as object).every(id => declarations.has(id))) return false;
   }
+  if (value.battlefieldEncountersThisRound !== undefined) {
+    const encounter = value.battlefieldEncountersThisRound;
+    if (!isRestoreRecord(encounter) || !hasExactRestoreKeys(encounter, ['round', 'byPlayer']) ||
+        encounter.round !== roundNumber || !isRestoreRecord(encounter.byPlayer) ||
+        !isRestoreStringArrayMap(encounter.byPlayer)) return false;
+    const recorded = encounter.byPlayer as Record<string, string[]>;
+    if (!Object.entries(recorded).every(([id, peers]) => playerIds.has(id) &&
+        peers.length > 0 && new Set(peers).size === peers.length &&
+        peers.every(peer => peer !== id && playerIds.has(peer) && recorded[peer]?.includes(id)))) return false;
+  }
   const playerKeyedMaps = [
+    'structuredPlayerFlagsByPlayer','effectDefeatImmunityRoundByPlayer',
     'playerStatusKeysByPlayer','combatWinRoundByPlayer','manaCaps','noblePhantasmCostsThisRound','movementDistanceThisRound',
     'battlefieldsPassedOrStayedThisRound',
   ] as const;
@@ -1102,7 +1334,159 @@ function isRestoreGameState(value: unknown, packKind: MatchSessionRestorePackKin
       playerIds.has(card.controllerPlayerId as string) && (packKind === 'trusted_authoring_fixture' ||
         Object.prototype.hasOwnProperty.call(definitions, card.definitionId as string)))) return false;
 
-  if (!validEffectDefeatState(value as unknown as GameState)) return false;
+  if (!validEffectDefeatState(value as unknown as GameState) || !validTemporaryAttackState(value as unknown as GameState)) return false;
+  if (!validRoundHandVisibilityState(value as unknown as GameState) || !validReactionArmState(value as unknown as GameState)) return false;
+  const restrictedPlays = (value as unknown as GameState).abilityRuntime?.restrictedActionTurnPlayByPlayer;
+  if (restrictedPlays !== undefined) {
+    if (!isRestoreRecord(restrictedPlays)) return false;
+    for (const [pid, entry] of Object.entries(restrictedPlays)) {
+      if (!playerIds.has(pid) || !isRestoreRecord(entry) ||
+          !Object.keys(entry).every(k => ['round', 'sourceCardId', 'abilityId', 'allowedCardIds'].includes(k)) ||
+          entry.round !== (value as unknown as GameState).round.roundNumber ||
+          typeof entry.sourceCardId !== 'string' || typeof entry.abilityId !== 'string' ||
+          !Array.isArray(entry.allowedCardIds) ||
+          new Set(entry.allowedCardIds).size !== entry.allowedCardIds.length ||
+          !entry.allowedCardIds.every(cid => typeof cid === 'string' && instanceIds.has(cid))) return false;
+      const src = (value as unknown as GameState).cards.find(c => c.instanceId === entry.sourceCardId);
+      const ab = src && src.controllerPlayerId === pid
+        ? (value as unknown as GameState).abilityRuntime?.pack.cards[src.definitionId]?.abilities.find(a => a.id === entry.abilityId)
+        : undefined;
+      if (!ab || !ab.effects.some(e => e.type === 'draw_restricted_play_pool')) return false;
+    }
+  }
+  const cardRuntime = (value as unknown as GameState).abilityRuntime!;
+  const physicalCards = new Map((value as unknown as GameState).cards.map(card => [card.instanceId, card]));
+  const abilitiesFor = (instanceId: string) => cardRuntime.pack.cards[physicalCards.get(instanceId)?.definitionId ?? '']?.abilities ?? [];
+  const pendingCloseOrPay = cardRuntime.pendingCloseOrPayChoices;
+  if (pendingCloseOrPay !== undefined) {
+    if (!isRestoreRecord(pendingCloseOrPay) ||
+        typeof pendingCloseOrPay.sourceCardId !== 'string' || !instanceIds.has(pendingCloseOrPay.sourceCardId) ||
+        typeof pendingCloseOrPay.abilityId !== 'string' ||
+        typeof pendingCloseOrPay.controllerId !== 'string' || !playerIds.has(pendingCloseOrPay.controllerId) ||
+        !isRestoreSafeInteger(pendingCloseOrPay.preventManaCost) || pendingCloseOrPay.preventManaCost < 1 ||
+        !isRestoreSafeInteger(pendingCloseOrPay.refundManaBonus) || pendingCloseOrPay.refundManaBonus < 0 ||
+        !Array.isArray(pendingCloseOrPay.queue) ||
+        !pendingCloseOrPay.queue.every(entry => isRestoreRecord(entry) &&
+          typeof entry.cardInstanceId === 'string' && instanceIds.has(entry.cardInstanceId) &&
+          typeof entry.ownerPlayerId === 'string' && playerIds.has(entry.ownerPlayerId))) {
+      return false;
+    }
+  }
+  const pendingColorTokens = cardRuntime.pendingColorTokenAssignments;
+  if (pendingColorTokens !== undefined) {
+    if (!isRestoreRecord(pendingColorTokens) ||
+        typeof pendingColorTokens.sourceCardId !== 'string' || !instanceIds.has(pendingColorTokens.sourceCardId) ||
+        typeof pendingColorTokens.abilityId !== 'string' ||
+        typeof pendingColorTokens.controllerId !== 'string' || !playerIds.has(pendingColorTokens.controllerId) ||
+        !isRestoreSafeInteger(pendingColorTokens.remainingAssignments, 0) ||
+        !isRestoreStringArray(pendingColorTokens.availableAttributes) ||
+        !isRestoreStringArray(pendingColorTokens.assignedCardIds) ||
+        !pendingColorTokens.assignedCardIds.every(id => instanceIds.has(id)) ||
+        (pendingColorTokens.pendingCardId !== undefined && (typeof pendingColorTokens.pendingCardId !== 'string' || !instanceIds.has(pendingColorTokens.pendingCardId)))) {
+      return false;
+    }
+  }
+  const pendingVolunteerMana = cardRuntime.pendingVolunteerMana;
+  if (pendingVolunteerMana !== undefined) {
+    if (!isRestoreRecord(pendingVolunteerMana) ||
+        typeof pendingVolunteerMana.sourceCardId !== 'string' || !instanceIds.has(pendingVolunteerMana.sourceCardId) ||
+        typeof pendingVolunteerMana.abilityId !== 'string' ||
+        typeof pendingVolunteerMana.controllerId !== 'string' || !playerIds.has(pendingVolunteerMana.controllerId) ||
+        typeof pendingVolunteerMana.targetCardId !== 'string' || !instanceIds.has(pendingVolunteerMana.targetCardId) ||
+        !isRestoreSafeInteger(pendingVolunteerMana.totalCost, 0) ||
+        pendingVolunteerMana.maxHelperManaPerPlayer !== 1 ||
+        !isRestoreSafeInteger(pendingVolunteerMana.helperRewardVp, 0) ||
+        !isRestoreStringArray(pendingVolunteerMana.queue) || !pendingVolunteerMana.queue.every(id => playerIds.has(id)) ||
+        !isRestoreStringArray(pendingVolunteerMana.pledgedHelpers) || !pendingVolunteerMana.pledgedHelpers.every(id => playerIds.has(id))) {
+      return false;
+    }
+  }
+  const shopDecks = cardRuntime.shopDecks;
+  if (shopDecks !== undefined) {
+    if (!isRestoreRecord(shopDecks)) return false;
+    for (const [ownerId, deckState] of Object.entries(shopDecks)) {
+      if (!playerIds.has(ownerId) || !isRestoreRecord(deckState) ||
+          !isRestoreStringArray(deckState.deck) || !isRestoreStringArray(deckState.discard)) {
+        return false;
+      }
+    }
+  }
+  const pendingShopAuction = cardRuntime.pendingShopAuction;
+  if (pendingShopAuction !== undefined) {
+    if (!isRestoreRecord(pendingShopAuction) ||
+        typeof pendingShopAuction.sourceCardId !== 'string' || !instanceIds.has(pendingShopAuction.sourceCardId) ||
+        typeof pendingShopAuction.abilityId !== 'string' ||
+        typeof pendingShopAuction.controllerId !== 'string' || !playerIds.has(pendingShopAuction.controllerId) ||
+        !isRestoreStringArray(pendingShopAuction.offeredCardIds) ||
+        (pendingShopAuction.selectedCardId !== undefined && typeof pendingShopAuction.selectedCardId !== 'string') ||
+        !isRestoreSafeInteger(pendingShopAuction.buyoutVpCost, 1) ||
+        (pendingShopAuction.awardZone !== 'skill' && pendingShopAuction.awardZone !== 'hand') ||
+        (pendingShopAuction.instantWinCardId !== undefined && typeof pendingShopAuction.instantWinCardId !== 'string') ||
+        !['controller_pick', 'instant_win', 'bidder_turn'].includes(String(pendingShopAuction.stage)) ||
+        !isRestoreStringArray(pendingShopAuction.queue) || !pendingShopAuction.queue.every(id => playerIds.has(id))) {
+      return false;
+    }
+  }
+  const postActBuffs = cardRuntime.postActivationBasicPowerBuffs;
+  if (postActBuffs !== undefined) {
+    if (!Array.isArray(postActBuffs) || !postActBuffs.every(entry =>
+        isRestoreRecord(entry) &&
+        isRestoreSafeInteger(entry.round, 1) &&
+        typeof entry.controllerId === 'string' && playerIds.has(entry.controllerId) &&
+        typeof entry.sourceCardId === 'string' && instanceIds.has(entry.sourceCardId) &&
+        typeof entry.abilityId === 'string' &&
+        isRestoreSafeInteger(entry.activatedAtSequence, 0) &&
+        isRestoreSafeInteger(entry.basicPowerBonus, 1) &&
+        isRestoreSafeInteger(entry.sameAttributeTotalPowerBonus, 1) &&
+        isRestoreSafeInteger(entry.minSameAttributeAttacks, 2) &&
+        (entry.sameAttributeTriggered === undefined || typeof entry.sameAttributeTriggered === 'boolean'))) {
+      return false;
+    }
+  }
+  const firstActivationRounds = cardRuntime.firstActivationRoundByCard;
+  if (firstActivationRounds !== undefined) {
+    if (!isRestoreRecord(firstActivationRounds)) return false;
+    const currentRound = (value as unknown as GameState).round.roundNumber;
+    for (const [cid, roundVal] of Object.entries(firstActivationRounds)) {
+      if (!instanceIds.has(cid) || !isRestoreSafeInteger(roundVal) || roundVal < 1 || roundVal > currentRound ||
+          !abilitiesFor(cid).some(ability => ability.effects.some(effect => effect.type === 'activate_source_skill_and_gain_first_activation_round_vp'))) {
+        return false;
+      }
+    }
+  }
+  for (const [id, count] of Object.entries(cardRuntime.cardPlayCountByInstance ?? {})) {
+    if (count < 1 || !abilitiesFor(id).some(ability =>
+      isAcceptedPhysicalCardReplayGrowthAbility(ability) || isSourcePlayVpLossAbility(ability))) return false;
+  }
+  for (const [id, physical] of Object.entries(cardRuntime.cardState)) {
+    if (physical.reactionMovementBasePowerDoubled && !abilitiesFor(id).some(isAcceptedMovedSourceDoubleAbility)) return false;
+    const castle = physical.sourceLocationBasicBasePowerMultiplier;
+    if (castle) {
+      const source = physicalCards.get(id);
+      const abilities = source && cardRuntime.pack.cards[source.definitionId]?.abilities;
+      if (!source || castle.controllerId !== source.ownerPlayerId || castle.round !== (value as unknown as GameState).round.roundNumber ||
+          !abilities?.some(ability => isAcceptedSourceLocationBasicPowerAbility(ability) &&
+            cardRuntime.usedAbilities[`${source.instanceId}:${ability.id}`] === castle.round)) return false;
+    }
+    if (physical.roundPowerBonus && !abilitiesFor(id).some(ability =>
+      ability.id === physical.roundPowerBonus?.sourceAbilityId && (
+        isAcceptedPhysicalCardReplayGrowthAbility(ability) ||
+        ability.effects.some(effect => effect.type === 'remove_selected_cards_and_accumulate_base_power')
+      ))) return false;
+    const overflow = physical.manaOverflowCloseAfterBattle;
+    if (overflow && (overflow.round !== (value as unknown as GameState).round.roundNumber ||
+        !abilitiesFor(id).some(ability => ability.id === overflow.sourceAbilityId && isAcceptedSelfManaOverflowPowerCloseAbility(ability)))) return false;
+    const replay = physical.returnToDeckAfterBattle;
+    if (replay && (physicalCards.get(id)?.ownerPlayerId !== replay.controllerId ||
+        !abilitiesFor(replay.sourceCardId).some(ability => ability.id === replay.abilityId && isAcceptedDiscardBasicReplayCounterAbility(ability)))) return false;
+  }
+  for (const [controllerId, round] of Object.entries(cardRuntime.effectDefeatImmunityRoundByPlayer ?? {})) {
+    if (round !== (value as unknown as GameState).round.roundNumber ||
+        !cardRuntime.events.some(event => event.type === 'paid_effect_defeat_immunity' &&
+          event.playerId === controllerId && event.sourceCardId && event.delta === -1 && event.details?.round === String(round) &&
+          abilitiesFor(event.sourceCardId).some(ability => ability.id === event.abilityId &&
+            ability.effects[0]?.counterKey === event.details?.counterKey && isAcceptedSpendCounterIgnoreBattleLossAbility(ability)))) return false;
+  }
   const eventCatalog = isRestoreRecord(pack.eventCatalog) ? pack.eventCatalog : {};
   const eventIds = new Set([...eventCardById.keys(), ...Object.keys(eventCatalog)]);
   const eventArrays = ['eventDeck','eventOutsideGame'] as const;
@@ -1120,7 +1504,7 @@ function isRestoreGameState(value: unknown, packKind: MatchSessionRestorePackKin
   const restoredEventPlacements = value.eventPlacements as Array<Record<string, unknown>>;
   if (Array.isArray(abilityRuntime.roundPlayBonuses) && abilityRuntime.roundPlayBonuses.some(entry =>
       !playerIds.has(entry.beneficiaryId))) return false;
-  if (!isRestoreAbilityRuntimeReferences(abilityRuntime, playerIds, locationIds, cardsByInstance, pack, restoredEventPlacements)) return false;
+  if (!isRestoreAbilityRuntimeReferences(abilityRuntime, value.round.roundNumber, playerIds, locationIds, cardsByInstance, pack, restoredEventPlacements)) return false;
   if (value.eventDiscardPile !== undefined && (!Array.isArray(value.eventDiscardPile) ||
       !value.eventDiscardPile.every((entry) => isRestoreEventPlacement(entry, locationIds, playerIds, eventIds, true)))) return false;
   if (value.battleDeclarations !== undefined && (!Array.isArray(value.battleDeclarations) || !value.battleDeclarations.every((entry) =>
@@ -1148,8 +1532,16 @@ function isRestoreGameState(value: unknown, packKind: MatchSessionRestorePackKin
   }
   const reveal = matchReveal(restoredState);
   const opening = (value.modeState as Record<string, unknown> | undefined)?.roundOpening;
-  if (opening !== undefined && (!isRestoreRecord(opening) || !isRestoreSafeInteger(opening.nextEvent) ||
-      opening.nextEvent > 8 || !reveal || restoredState.round.activePhase !== 'round_start')) return false;
+  if (opening !== undefined) {
+    if (!isRestoreRecord(opening) || !isRestoreSafeInteger(opening.nextEvent) ||
+        opening.nextEvent > 8 || restoredState.round.activePhase !== 'round_start') return false;
+    if (opening.drawCursor === undefined) {
+      if (!reveal) return false;
+    } else if (!isRestoreSafeInteger(opening.drawCursor, 1) ||
+        Number(opening.drawCursor) > restoredState.players.filter(player => player.status === 'active').length * 2 ||
+        opening.nextEvent !== 0 || reveal ||
+        restoredState.abilityRuntime?.pendingDecision?.interaction?.kind !== 'automatic_recycle_keep_v1') return false;
+  }
   if (reveal !== undefined) {
     if (!isRestoreRecord(reveal) || reveal.round !== restoredState.round.roundNumber ||
         typeof reveal.eventId !== 'string' || !playerIds.has(reveal.controllerId) || !instanceIds.has(reveal.sourceId) ||
@@ -1212,9 +1604,7 @@ function restoreBattleLoserIds(battle: GameState['battleResults'][number]): stri
       .map((participant) => participant.playerId)
       .filter((playerId) => !battle.winnerPlayerIds.includes(playerId) && !suppressed.has(playerId));
   }
-  return battle.militaryAdjustments
-    .filter((adjustment) => adjustment.delta < 0 && !suppressed.has(adjustment.playerId))
-    .map((adjustment) => adjustment.playerId);
+  return [];
 }
 
 function stableRestoreUnique(values: readonly string[]): string[] {
@@ -1277,6 +1667,41 @@ function isRestoreDeferredBattleProvenance(
   const runtime = state.abilityRuntime;
   if (!runtime) return true;
   if (!isRestoreDelayedActivationProvenance(state, battleHistory, logs)) return false;
+  if (runtime.battleTerminalRefundEventId !== undefined) {
+    const terminalId = `battle-phase:${state.round.roundNumber}:after_battle_ended`;
+    if (runtime.battleTerminalRefundEventId !== terminalId || !runtime.processedEvents.includes(terminalId) ||
+        !logs.some(entry => entry.type === 'battle_terminal_event_dispatched' && entry.message === terminalId)) return false;
+  }
+  const refundContexts = [...(runtime.pendingBattlePaidCostRefunds ?? [])];
+  const decision = runtime.pendingDecision;
+  if (decision?.remainingEffects.some(effect => effect.type === 'gain_mana_equal_selected_card_paid_cost')) {
+    refundContexts.push(decision.context);
+  }
+  const refundSources = new Set<string>();
+  for (const context of refundContexts) {
+    const event = context.event;
+    const source = state.cards.find(card => card.instanceId === context.sourceCardId);
+    const ability = source && runtime.pack.cards[source.definitionId]?.abilities.find(entry => entry.id === context.abilityId);
+    if (!runtime.battleTerminalRefundEventId || event?.id !== runtime.battleTerminalRefundEventId ||
+        event.type !== 'after_battle_ended' || event.battlePhaseResolutionId !== `battle-phase:${state.round.roundNumber}` ||
+        !source || source.controllerPlayerId !== context.controllerId || source.ownerPlayerId !== context.controllerId ||
+        runtime.cardState[source.instanceId]?.revealedByFaceUpPlay !== true || !ability ||
+        !isAcceptedBattlePaidCostRefundAbility(ability) || refundSources.has(source.instanceId)) return false;
+    refundSources.add(source.instanceId);
+    if (!event.battleOutcomes || event.battleOutcomes.some((outcome, index) => {
+      const prefix = `${event.battlePhaseResolutionId}:battle:${outcome.battlefieldId}:`;
+      const battleId = event.battleIds?.[index];
+      if (!battleId?.startsWith(prefix)) return true;
+      const ordinal = Number(battleId.slice(prefix.length));
+      if (!Number.isSafeInteger(ordinal) || ordinal < 1) return true;
+      const actual = battleHistory[ordinal - 1];
+      if (!actual || actual.battlefieldId !== outcome.battlefieldId) return true;
+      const participants = actual.participantBreakdowns?.map(entry => entry.playerId) ??
+        [...new Set([...actual.winnerPlayerIds, ...restoreBattleLoserIds(actual)])];
+      return !outcome.participantPlayerIds || new Set(outcome.participantPlayerIds).size !== participants.length ||
+        !participants.every(id => outcome.participantPlayerIds!.includes(id));
+    })) return false;
+  }
   const pending = runtime.pendingPostBattleEvents ?? [];
   const terminal = runtime.pendingBattleTerminalEvent;
   if (!terminal) return pending.length === 0;
@@ -1324,6 +1749,7 @@ function isRestoreDeferredBattleProvenance(
       battlefieldId,
       participantPlayerIds: stableRestoreUnique(terminalParticipants),
       winnerPlayerIds: stableRestoreUnique(battle.winnerPlayerIds),
+      ...(battle.strongerMatchingAttackWinnerIds ? { strongerMatchingAttackWinnerIds: battle.strongerMatchingAttackWinnerIds } : {}),
     };
     if (!exactRestoreUnknown(outcome, expectedOutcome)) return false;
 
@@ -1566,7 +1992,7 @@ function actionFingerprint(state: GameState): string {
     responseWindow: state.abilityRuntime?.responseWindows[0]?.id,
     hostRequests: state.abilityRuntime?.hostRequests.length ?? 0,
     cards: state.cards.map((card) => [card.instanceId, card.zone, card.visibility.scope]).sort(),
-    players: state.players.map((player) => [player.id, player.mana, player.vp, player.militaryResult, player.locationId]),
+    players: state.players.map((player) => [player.id, player.mana, player.vp, player.locationId]),
     stagedAttacks: modeStateOf(state).stagedAttacks,
     actionTurns: modeStateOf(state).actionTurns,
   });
@@ -1642,8 +2068,7 @@ function terrainSlotCount(state: GameState, locationId: LocationId): number {
 }
 
 
-function projectInteractionWindows(state: GameState, viewerId: string): MatchInteractionWindow[] {
-  const view = projectAbilityState(state, viewerId);
+function projectInteractionWindows(state: GameState, viewerId: string, view: AbilityPlayerView): MatchInteractionWindow[] {
   const windows: MatchInteractionWindow[] = [];
   const variableAction = view.legalActions.find((action) => action.type === 'activate_ability' && action.variableCosts?.length);
   if (variableAction?.type === 'activate_ability') {
@@ -1710,11 +2135,13 @@ function projectInteractionWindows(state: GameState, viewerId: string): MatchInt
       id: view.responseWindow.id,
       kind: 'response',
       title: runtimeWindow?.event.type === CHALDEAS_REVEAL ? '迦勒底亚斯：调换或保留揭示牌'
-        : view.responseWindow.kind === 'choose_unique_trigger' ? '唯一触发选择' : '响应窗口',
+        : view.responseWindow.kind === 'choose_unique_trigger' ? '唯一触发选择'
+          : view.responseWindow.kind === 'drawn_card_phase' ? '刚打出牌的能力' : '响应窗口',
       controllerId: viewerId,
       sourceLabel: view.responseWindow.opens,
       ...(responseCandidates?.length ? { candidates: responseCandidates } : {}),
-      legalActions: view.legalActions.filter((action) => action.type === 'resolve_response' || action.type === 'decline_this_window'),
+      legalActions: view.legalActions.filter((action) => action.type === 'resolve_response' || action.type === 'decline_this_window' ||
+        view.responseWindow?.kind === 'drawn_card_phase' && action.type === 'activate_ability'),
     });
   }
   return windows;
@@ -1904,8 +2331,8 @@ export class MatchSession {
       .map((candidate) => candidate.locationId as LocationId))];
   }
 
-  private projectAbilityView(playerId: string): AbilityPlayerView {
-    const view = this.projectSessionView(projectAbilityState(this.state, playerId));
+  private projectAbilityView(playerId: string, nativeView = projectAbilityState(this.state, playerId)): AbilityPlayerView {
+    const view = this.projectSessionView(nativeView);
     const deploymentActions = this.legalDeploymentActions(playerId);
     return deploymentActions.length
       ? { ...view, legalActions: [...deploymentActions, ...view.legalActions] }
@@ -1986,7 +2413,9 @@ export class MatchSession {
       processAbilityEvent(this.state, { id: `deploy:${this.state.round.roundNumber}:${playerId}`, type: 'after_player_deployed_to_battlefield', playerId, locationId });
     }
     this.consumeAppliedDirectives();
-    this.advanceToNextDecision();
+    if (getLegalActions(this.state, playerId).length === 0) {
+      this.advanceToNextDecision();
+    }
     this.checkpoint(`${playerId}:deploy_player`);
     return {
       ok: true,
@@ -2017,10 +2446,13 @@ export class MatchSession {
     if (!interactivePhases.includes(this.state.round.activePhase)) {
       return rejection('wrong_phase', 'Ending the player decision is only available during preparation, advance, action, or battle phases');
     }
-    if (this.state.abilityRuntime?.pendingDecision || this.state.abilityRuntime?.responseWindows.length || this.pendingHostDirectives().length || hasStagedAttacks(this.state, playerId)) {
+    if (this.state.abilityRuntime?.pendingDecision || this.state.abilityRuntime?.responseWindows.length || this.pendingHostDirectives().length || battleDrawnPhaseWindow(this.state) || hasStagedAttacks(this.state, playerId)) {
       return rejection('pending_window', 'Resolve the current interaction window or host directive before ending the decision');
     }
     if (this.battleSettlementInProgress()) return rejection('battle_settling', 'Battle decisions are complete; continue the pending settlement');
+    if (this.state.round.activePhase === 'advance' && !priority.locationId && this.legalDeploymentActions(playerId).length > 0) {
+      return rejection('incomplete_advance_deployment', 'Deploy your master before ending the advance decision');
+    }
     const turn = this.state.round.activePhase === 'action' ? actionTurnProgress(this.state, playerId) : undefined;
     if (turn && (turn.movement === 'pending' || turn.regularPlay !== 'complete')) {
       return rejection('incomplete_action_turn', 'Complete movement or skip, then the regular attack batch before ending this action turn');
@@ -2028,6 +2460,9 @@ export class MatchSession {
     if (this.state.round.activePhase === 'action') {
       const completed = completePlayerActionTurn(this.state, playerId);
       if (!completed.ok) return rejection('action_end_failed', completed.message ?? 'Cannot settle action end');
+    }
+    if (this.state.round.activePhase === 'battle' && !resolveMandatoryCombatManaGrants(this.state,playerId)) {
+      return rejection('mandatory_combat_action_failed','Cannot settle mandatory combat grant');
     }
     this.rejection = undefined;
     this.state.abilityRuntime!.revision++;
@@ -2066,13 +2501,17 @@ export class MatchSession {
     return undefined;
   }
 
+  private pendingInteractionOwnerId(): string | undefined {
+    const runtime = this.state.abilityRuntime;
+    return runtime?.pendingDecision?.controllerId ?? runtime?.responseWindows[0]?.controllerId ?? battleDrawnPhaseWindow(this.state)?.playerId;
+  }
+
   autoResolveNonInteractiveWindows(): MatchPauseReason | undefined {
     for (let index = 0; index < 100; index++) {
       if (this.pendingHostDirectives().length) return 'host_directive';
       // Pending authority already names its owner. Avoid rebuilding all seven legal-action
       // projections merely to discover that no decision is pending (or which player owns it).
-      const runtime = this.state.abilityRuntime;
-      const ownerId = runtime?.pendingDecision?.controllerId ?? runtime?.responseWindows[0]?.controllerId;
+      const ownerId = this.pendingInteractionOwnerId();
       const owner = this.state.players.find(player => player.id === ownerId);
       if (!owner) return undefined;
       if (this.isHumanPlayer(owner.id)) return 'human_input';
@@ -2139,7 +2578,7 @@ export class MatchSession {
     for (let guard = 0; guard < 2000; guard++) {
       const reason = this.runUntilHumanInputOrRoundEnd();
       if (reason === 'human_input') {
-        const decisionOwner = this.state.abilityRuntime?.pendingDecision?.controllerId ?? this.state.abilityRuntime?.responseWindows[0]?.controllerId ?? this.priorityPlayer()?.id;
+        const decisionOwner = this.pendingInteractionOwnerId() ?? this.priorityPlayer()?.id;
         if (decisionOwner !== this.humanPlayerId) return reason;
         const action = chooseAiAction([...this.legalDeploymentActions(this.humanPlayerId), ...getLegalActions(this.state, this.humanPlayerId)]);
         if (!action) {
@@ -2191,8 +2630,12 @@ export class MatchSession {
   }
 
   advanceToNextDecision(): void {
-    if (this.state.abilityRuntime?.pendingDecision || this.state.abilityRuntime?.responseWindows.length || this.pendingHostDirectives().length) return;
+    if (this.state.abilityRuntime?.pendingDecision || this.state.abilityRuntime?.responseWindows.length || this.pendingHostDirectives().length || battleDrawnPhaseWindow(this.state)) return;
     if (this.battleSettlementInProgress()) { this.resolveBattlePhase(); return; }
+    if (this.state.round.activePhase === 'battle') {
+      const priority = this.priorityPlayer();
+      if (priority && !resolveMandatoryCombatManaGrants(this.state,priority.id)) return;
+    }
     if (this.state.round.activePhase === 'action') {
       const priority = this.priorityPlayer();
       const turn = priority && actionTurnProgress(this.state, priority.id);
@@ -2230,7 +2673,11 @@ export class MatchSession {
   }
 
   projectToClientState(playerId = this.humanPlayerId): MatchClientState {
-    const view = this.projectAbilityView(playerId);
+    const nativeView = projectAbilityState(this.state, playerId);
+    // Build windows from the native view before Session-specific action filtering.
+    // Keep their DTO graph independent from the view returned to the client.
+    const interactionWindows = structuredClone(projectInteractionWindows(this.state, playerId, nativeView));
+    const view = this.projectAbilityView(playerId, nativeView);
     const outcome = this.standardOutcome();
     const reveal = matchReveal(this.state);
     const revealedCard = reveal?.kind === 'situation' ? situationById.get(reveal.originalId) : reveal ? eventCardById.get(reveal.originalId) : undefined;
@@ -2241,19 +2688,20 @@ export class MatchSession {
     const restoredCheckpointId = latestLog?.type === 'replay_restored' ? latestLog.message : undefined;
     const restoredCheckpoint = this.replay.find(entry => entry.id === restoredCheckpointId);
     if (restoredCheckpoint && !recentReplay.includes(restoredCheckpoint)) recentReplay.splice(0, 1, restoredCheckpoint);
+    const identity = this.restorePackKind === 'production_executable' ? this.state.abilityRuntime?.pack.contentIdentity : undefined;
     return {
       matchId: this.state.id,
       contentPack: {
-        id: runtimeContent.pack.id,
-        version: runtimeContent.pack.version,
-        definitionHash: runtimeContent.rules.definitionHash,
+        id: identity?.packId ?? runtimeContent.pack.id,
+        version: identity?.version ?? runtimeContent.pack.version,
+        definitionHash: identity?.definitionHash ?? runtimeContent.rules.definitionHash,
       },
       humanPlayerId: this.humanPlayerId,
       round: this.state.round.roundNumber,
       phase: this.state.round.activePhase,
       priorityPlayerId: reveal?.controllerId ?? this.priorityPlayer()?.id ?? this.humanPlayerId,
       view,
-      interactionWindows: projectInteractionWindows(this.state, playerId),
+      interactionWindows,
       directives: [
         ...this.directiveViews().map(directive => ({ ...directive,
           ...(directive.payload ? { payload: this.projectEventPayload(directive.payload, hiddenEventIds) as Record<string, unknown> } : {}),
@@ -2265,7 +2713,11 @@ export class MatchSession {
         ...(reveal.kind === 'event' ? { locationId: reveal.locationId } : {}) } } : {}),
       logs: this.logs.slice(-80).map(entry => this.projectLogEntry(entry, playerId)),
       replay: recentReplay,
-      battleBreakdowns: this.battleHistory,
+      battleBreakdowns: this.battleHistory.map(battle => {
+        const { militaryAdjustments: _retired, ...current } =
+          battle as typeof battle & { militaryAdjustments?: unknown };
+        return current;
+      }),
       finalRanking: this.standardOutcome() ? this.finalRanking() : [],
       ...(outcome ? { outcome } : {}),
       ...(this.stopReason ? { stopReason: this.stopReason } : {}),
@@ -2280,6 +2732,9 @@ export class MatchSession {
     for (const eventId of hiddenEventIds) projected.message = projected.message.split(eventId).join('hidden-event');
     let payload = projected.payload;
     if (!payload) return projected;
+    if (entry.type === 'battle_scored' || entry.type === 'elimination_batch_resolved') {
+      payload = projectHistoricalScoringPayload(payload) as Record<string, unknown>;
+    }
     if (entry.type === 'situation_pre_discard' && Array.isArray(payload.burned)) {
       payload = { count: payload.burned.length };
     }
@@ -2297,6 +2752,10 @@ export class MatchSession {
       }
     }
     if (Array.isArray(payload.events)) payload.events = payload.events.filter((event: Record<string, unknown>) => typeof event.visibility !== 'string' || event.visibility === viewerId);
+    if (entry.type === 'ai_decision' && payload.type === 'choose_target') {
+      projected.payload = { type: 'choose_target', privateSelection: 'redacted' };
+      return projected;
+    }
     const command = payload.command as Record<string, unknown> | undefined;
     if (command?.type === 'choose_target' || command?.type === 'stage_attack_card' || command?.type === 'play_card' && command.faceDown === true) {
       payload.command = { type: command.type, privateSelection: 'redacted' };
@@ -2332,6 +2791,8 @@ export class MatchSession {
       maxActionsPerPlayer: this.maxActionsPerPlayer,
       state: structuredClone(this.state),
       ...authorityField,
+      ...persistedBattlefieldAttackOfferField(this.state, this.persistenceSecret, this.persistenceScope),
+      ...persistedBattleCloseDrawPlayField(this.state, this.persistenceSecret, this.persistenceScope),
       ...(replaySensitive ? {
         opponentCloseToOneReplayManifest: persistOpponentCloseToOneReplayManifest(
           this.state,
@@ -2381,6 +2842,20 @@ export class MatchSession {
     return true;
   }
 
+  /** Install executable metadata only after the caller has validated the saved state. */
+  installRestoredState(state: GameState): void {
+    this.state = state;
+    if (this.restorePackKind !== 'production_executable') return;
+    const pack = state.abilityRuntime!.pack as ExecutableCardPack;
+    this.pairings = [...state.players].sort((left, right) => left.seat - right.seat).map(player => ({
+      playerId: player.id,
+      seat: player.seat,
+      master: pack.characters[player.masterCardId]!,
+      servant: pack.characters[player.servantCardId]!,
+    }));
+    this.rawCards = new Map(Object.values(pack.cards).map(card => [card.id, card]));
+  }
+
   restoreToCheckpoint(checkpointId: string): boolean {
     const snapshot = this.replaySnapshots.find((candidate) => candidate.checkpointId === checkpointId);
     if (!snapshot) return false;
@@ -2406,7 +2881,11 @@ export class MatchSession {
       checkpointId,
       checkpointDigest,
     )) return false;
-    this.state = candidateState;
+    if (!restoreBattlefieldAttackOfferField(candidateState, snapshot.battlefieldAttackOfferServerAuthority,
+      this.persistenceSecret, this.persistenceScope, checkpointId)) return false;
+    if (!restoreBattleCloseDrawPlayField(candidateState, snapshot.battleCloseDrawPlayServerAuthority,
+      this.persistenceSecret, this.persistenceScope, checkpointId)) return false;
+    this.installRestoredState(candidateState);
     if (!actionTurnProgress(this.state, this.humanPlayerId)) initializeActionTurns(this.state);
     this.logs = candidateLogs;
     this.battleHistory = candidateBattleHistory;
@@ -2623,6 +3102,10 @@ export class MatchSession {
     this.refreshEventForbids(state);
     advanceAbilityPhase(state, 'action', state.round.roundNumber);
     this.record('phase_started', `round ${state.round.roundNumber} action phase`);
+    const firstActionPlayer = this.priorityPlayer();
+    if (firstActionPlayer) {
+      processAbilityEvent(state, { id: `action-turn-start:${state.round.roundNumber}:${firstActionPlayer.id}`, type: 'on_controller_action_turn_start', playerId: firstActionPlayer.id });
+    }
   }
 
   private refreshEventForbids(targetState: GameState): void {
@@ -2683,6 +3166,7 @@ export class MatchSession {
       card.visibility = visibleScope('skill', card.ownerPlayerId);
       if (this.state.abilityRuntime?.cardState[card.instanceId]) {
         this.state.abilityRuntime.cardState[card.instanceId]!.active = false;
+        delete this.state.abilityRuntime.cardState[card.instanceId]!.residualUntilBattleLoss;
       }
       clearTransientCardTransformState(this.state, card.instanceId);
       this.record('attached_card_returned', `${card.instanceId}:skill`, { attachment });
@@ -2692,18 +3176,48 @@ export class MatchSession {
 
   private discardRoundAttackAreaCards(): void {
     for (const card of this.state.cards.filter((candidate) => candidate.zone === 'attack_area')) {
-      const definition = this.rawCards.get(card.definitionId);
-      const abilities = (Array.isArray(definition?.abilities) ? definition.abilities : []) as Array<{ kind?: string; lifecycle?: { cleanup?: string } }>;
-      const shouldRemainActive = abilities.some((ability) =>
-        ability.kind === 'residual' &&
-        !['discard_at_round_end', 'close_at_round_end'].includes(String(ability.lifecycle?.cleanup ?? ''))) ?? false;
+      if (this.state.abilityRuntime?.cardState[card.instanceId]?.temporaryAttack) continue;
+      const definition = this.state.abilityRuntime?.pack.cards[card.definitionId] ?? this.rawCards.get(card.definitionId);
+      const abilities = (Array.isArray(definition?.abilities) ? definition.abilities : []) as Array<{ kind?: string; lifecycle?: { duration?: string; rounds?: number; cleanup?: string } }>;
+      const playedRound = this.state.abilityRuntime?.cardState[card.instanceId]?.playedRound;
+      const cardState = this.state.abilityRuntime?.cardState[card.instanceId];
+      const shouldRemainActive = (cardState?.active === true && cardState?.residualUntilBattleLoss === true) || abilities.some((ability) => {
+        if (ability.kind !== 'residual') return false;
+        const cleanup = String(ability.lifecycle?.cleanup ?? '');
+        if (!['discard_at_round_end', 'close_at_round_end'].includes(cleanup)) return true;
+        if (ability.lifecycle?.duration === 'round_count' && Number.isInteger(ability.lifecycle.rounds) && Number(ability.lifecycle.rounds) >= 2 && playedRound !== undefined) {
+          return this.state.round.roundNumber < playedRound + Number(ability.lifecycle.rounds) - 1;
+        }
+        return false;
+      });
+      if (cardState?.attributeOverrideExpiresAtRound === this.state.round.roundNumber) {
+        delete cardState.attributeOverrides;
+        delete cardState.attributeOverrideExpiresAtRound;
+      }
       if (shouldRemainActive) continue;
+      if (this.state.abilityRuntime?.cardState[card.instanceId]?.removeAtRoundEnd === true) {
+        card.zone = 'removed_from_game';
+        card.controllerPlayerId = card.ownerPlayerId;
+        card.visibility = { scope: 'public' };
+        this.state.abilityRuntime.cardState[card.instanceId]!.active = false;
+        delete this.state.abilityRuntime.cardState[card.instanceId]!.removeAtRoundEnd;
+        clearTransientCardTransformState(this.state, card.instanceId);
+        this.record('attack_area_card_removed', `${card.instanceId}:removed_from_game`, {
+          cardInstanceId: card.instanceId,
+          definitionId: card.definitionId,
+          ownerPlayerId: card.ownerPlayerId,
+        });
+        continue;
+      }
       const closesToSkill = definition?.cardType === 'servant_skill' || definition?.cardType === 'master_skill';
+      const wasActive = this.state.abilityRuntime?.cardState[card.instanceId]?.active === true;
+      const previousControllerId = card.controllerPlayerId;
       card.zone = closesToSkill ? 'skill' : 'discard';
       card.controllerPlayerId = card.ownerPlayerId;
       card.visibility = closesToSkill ? { scope: 'public' } : visibleScope('discard', card.ownerPlayerId);
       if (this.state.abilityRuntime?.cardState[card.instanceId]) {
         this.state.abilityRuntime.cardState[card.instanceId]!.active = false;
+        delete this.state.abilityRuntime.cardState[card.instanceId]!.residualUntilBattleLoss;
       }
       clearTransientCardTransformState(this.state, card.instanceId);
       this.record(closesToSkill ? 'attack_area_skill_closed' : 'attack_area_card_discarded', `${card.instanceId}:${card.zone}`, {
@@ -2711,13 +3225,41 @@ export class MatchSession {
         definitionId: card.definitionId,
         ownerPlayerId: card.ownerPlayerId,
       });
+      if (closesToSkill && wasActive &&
+          abilities.some((ability) => (ability as { activation?: { trigger?: string } }).activation?.trigger === 'on_source_card_closed')) {
+        processAbilityEvent(this.state, {
+          id: `source-closed:${this.state.round.roundNumber}:${card.instanceId}`,
+          type: 'on_source_card_closed',
+          playerId: previousControllerId,
+          sourceCardId: card.instanceId,
+        });
+      }
+    }
+    for (const card of this.state.cards.filter((candidate) => candidate.zone === 'removed_from_game')) {
+      const tempRemoved = this.state.abilityRuntime?.cardState[card.instanceId]?.temporaryRemovedUntilRoundEnd;
+      if (!tempRemoved || tempRemoved.round !== this.state.round.roundNumber) continue;
+      card.zone = tempRemoved.returnZone;
+      card.controllerPlayerId = card.ownerPlayerId;
+      card.visibility = tempRemoved.returnZone === 'skill' ? { scope: 'public' } : visibleScope('discard', card.ownerPlayerId);
+      if (this.state.abilityRuntime?.cardState[card.instanceId]) {
+        this.state.abilityRuntime.cardState[card.instanceId]!.active = false;
+        delete this.state.abilityRuntime.cardState[card.instanceId]!.temporaryRemovedUntilRoundEnd;
+      }
+      clearTransientCardTransformState(this.state, card.instanceId);
     }
   }
 
-  private drawToHandLimit(targetState: GameState, playerId: string, limit = 3): void {
+  private drawToHandLimit(targetState: GameState, playerId: string, limit = 3): boolean {
     const handCount = targetState.cards.filter((card) => card.ownerPlayerId === playerId && card.zone === 'hand').length;
     const drawCount = Math.max(0, limit - handCount);
-    if (!drawCount) return;
+    if (!drawCount) return false;
+    const previousHandIds = new Set(targetState.cards.filter(card => card.ownerPlayerId === playerId && card.zone === 'hand').map(card => card.instanceId));
+    const recycle = drawOpeningCardsWithRecycleChoice(targetState, playerId, drawCount);
+    if (recycle !== undefined) {
+      const drawn = targetState.cards.filter(card => card.ownerPlayerId === playerId && card.zone === 'hand' && !previousHandIds.has(card.instanceId));
+      if (drawn.length) this.record('cards_drawn', `${playerId}:draw to ${limit}`, { playerId, drawn: drawn.map(card => card.instanceId), handLimit: limit }, targetState);
+      return recycle;
+    }
     const deck = targetState.cards.filter((card) => card.ownerPlayerId === playerId && card.zone === 'deck');
     const drawn = deck.slice(0, drawCount);
     if (drawn.length < drawCount) {
@@ -2741,6 +3283,7 @@ export class MatchSession {
       card.visibility = visibleScope('hand', playerId);
     }
     this.record('cards_drawn', `${playerId}:draw to ${limit}`, { playerId, drawn: drawn.map((card) => card.instanceId), handLimit: limit }, targetState);
+    return false;
   }
 
   private applyDeploymentLocationReward(playerId: string, locationId: LocationId): void {
@@ -2773,28 +3316,38 @@ export class MatchSession {
       advanceAbilityPhase(targetState, 'round_start', round);
       if (this.hasPendingInteraction(targetState)) return;
     }
-    let opening = modeStateOf(targetState).roundOpening as { nextEvent: number } | undefined;
+    const mode = modeStateOf(targetState);
+    let opening = mode.roundOpening as { nextEvent: number; drawCursor?: number } | undefined;
     if (!opening) {
       targetState.round = { roundNumber: round, activePhase: 'round_start', prioritySeat: startingSeat, startingSeat };
       for (const player of targetState.players) delete player.locationId;
-      modeStateOf(targetState).terrainAssignments = {};
+      mode.terrainAssignments = {};
       targetState.eventPlacements = [];
       delete targetState.currentSituationCardId;
-      const drawOrder = targetState.players.filter(player => player.status === 'active').sort((a, b) =>
-        Number(a.seat < startingSeat) - Number(b.seat < startingSeat) || a.seat - b.seat);
       const runtime = targetState.abilityRuntime;
       if (runtime?.roundPlayBonuses) runtime.roundPlayBonuses = runtime.roundPlayBonuses.filter(entry => entry.dueRound >= round);
-      for (const player of drawOrder) {
-        this.drawToHandLimit(targetState, player.id);
+      opening = { nextEvent: 0, drawCursor: 0 };
+      mode.roundOpening = opening;
+    }
+    if (opening.drawCursor !== undefined) {
+      if (this.hasPendingInteraction(targetState)) return;
+      const drawOrder = targetState.players.filter(player => player.status === 'active').sort((a, b) =>
+        Number(a.seat < startingSeat) - Number(b.seat < startingSeat) || a.seat - b.seat);
+      while (opening.drawCursor < drawOrder.length * 2) {
+        const index = opening.drawCursor++;
+        const player = drawOrder[Math.floor(index / 2)]!;
+        if (index % 2 === 0) {
+          if (this.drawToHandLimit(targetState, player.id)) return;
+          continue;
+        }
         const bonuses = dueRoundPlayBonuses(targetState, player.id).filter(entry => !entry.drawn);
         if (bonuses.length) {
           const currentHand = targetState.cards.filter(card => card.ownerPlayerId === player.id && card.zone === 'hand').length;
-          this.drawToHandLimit(targetState, player.id, currentHand + bonuses.length * 2);
           for (const bonus of bonuses) bonus.drawn = true;
+          if (this.drawToHandLimit(targetState, player.id, currentHand + bonuses.length * 2)) return;
         }
       }
-      opening = { nextEvent: 0 };
-      modeStateOf(targetState).roundOpening = opening;
+      delete opening.drawCursor;
       const original = round <= 8 ? targetState.situationDeck?.shift() : climaxSituations[round - 9]?.id;
       if (original && round <= 8 && this.openMatchReveal(targetState, original, { kind: 'situation' })) return;
       const situation = situationById.get(original ?? '') ?? nonClimaxSituations[0]!;
@@ -2838,10 +3391,8 @@ export class MatchSession {
         .map((participant) => participant.playerId)
         .filter((playerId) => !battle.winnerPlayerIds.includes(playerId) && !suppressed.has(playerId));
     }
-    // Compatibility for older/synthetic battle fixtures without participant breakdowns.
-    return battle.militaryAdjustments
-      .filter((adjustment) => adjustment.delta < 0 && !suppressed.has(adjustment.playerId))
-      .map((adjustment) => adjustment.playerId);
+    // Without authoritative participant facts no battle-loss event may be invented.
+    return [];
   }
 
   private queuePostScoringBattleEvents(
@@ -2934,6 +3485,7 @@ export class MatchSession {
         participantPlayerIds: battle.participantBreakdowns?.map((participant) => participant.playerId) ??
           [...new Set([...battle.winnerPlayerIds, ...this.battleLoserIds(battle)])],
         winnerPlayerIds: [...battle.winnerPlayerIds],
+        ...(battle.strongerMatchingAttackWinnerIds ? { strongerMatchingAttackWinnerIds: battle.strongerMatchingAttackWinnerIds } : {}),
       })),
     });
   }
@@ -2998,6 +3550,19 @@ export class MatchSession {
       Object.assign(this.state, resolveBattlefield(this.state, { battlefieldId: battlefield.id, revealHiddenEvents: true }).nextState);
       if (this.state.battleResults.length > before) {
         const battle = this.state.battleResults[this.state.battleResults.length - 1]!;
+        for (const loserId of this.battleLoserIds(battle)) {
+          if (this.state.round.activePhase === 'preparation') break;
+          processAbilityEvent(this.state, {
+            id: `before-lose:${this.state.round.roundNumber}:${battlefield.id}:${loserId}`,
+            type: 'before_controller_loses_battle',
+            playerId: loserId,
+            battlefieldId: battlefield.id,
+          });
+        }
+        if (this.state.round.activePhase === 'preparation') {
+          this.record('round_restarted', `round ${this.state.round.roundNumber} restarted from preparation`);
+          return;
+        }
         resolvedBattles.push(structuredClone(battle));
         this.record('battle_resolved', battlefield.id, battle as unknown as Record<string, unknown>);
       }
@@ -3005,7 +3570,7 @@ export class MatchSession {
     }
     if (!this.state.abilityRuntime?.pendingDecision && !this.state.abilityRuntime?.responseWindows.length) {
       const scoringLogStart = this.state.log.length;
-      Object.assign(this.state, applyBattleScoring(this.state, 'standard').nextState);
+      Object.assign(this.state, applyBattleScoring(this.state).nextState);
       const freshScoringLogs = this.state.log.slice(scoringLogStart);
       this.queuePostScoringBattleEvents(resolvedBattles, freshScoringLogs);
       this.flushPostScoringBattleEvents();
@@ -3146,8 +3711,23 @@ export class MatchSession {
     const miyama = this.logs.filter(entry => entry.type === 'battle_resolved' && entry.round === round && entry.message === 'miyama_town').slice(-1)[0];
     const winners = (miyama?.payload?.winnerPlayerIds ?? []) as string[];
     if (runtime) delete runtime.effectDefeats;
+    if (runtime) removeConsumedDefinitionSetRelocationSources(this.state);
+    expireTemporaryServantConcealment(this.state);
+    dissolveTemporaryAttacks(this.state);
     const result = resolveStandardRoundEnd(this.state.players, round, winners);
     for (const player of this.state.players) if (result.eliminatedPlayerIds.includes(player.id)) player.status = 'eliminated';
+    for (const eliminatedId of result.eliminatedPlayerIds) {
+      processAbilityEvent(this.state, {
+        id: `player-eliminated:${round}:${eliminatedId}`,
+        type: 'on_engaged_opponent_eliminated',
+        playerId: eliminatedId,
+      });
+      processAbilityEvent(this.state, {
+        id: `any-player-eliminated:${round}:${eliminatedId}`,
+        type: 'on_any_player_defeated_or_eliminated',
+        playerId: eliminatedId,
+      });
+    }
     this.record('standard_round_end_resolved', `standard-end:${round}`, result);
     if (runtime) runtime.revision++;
     if (result.outcome) this.ensureFinalScoring();
@@ -3161,7 +3741,7 @@ export class MatchSession {
 
   private finalRanking(): MatchClientState['finalRanking'] {
     const ordered = [...this.state.players].sort((a,b) => b.vp-a.vp);
-    return ordered.map(p => ({playerId:p.id,seat:p.seat,vp:p.vp,militaryResult:p.militaryResult,
+    return ordered.map(p => ({playerId:p.id,seat:p.seat,vp:p.vp,
       rank:1+ordered.filter(other=>other.vp>p.vp).length}));
   }
 
@@ -3178,6 +3758,9 @@ export class MatchSession {
     if (!next) return false;
     this.state.round.prioritySeat = next.seat;
     this.record('priority_changed', `priority seat ${next.seat}`);
+    if (this.state.round.activePhase === 'action') {
+      processAbilityEvent(this.state, { id: `action-turn-start:${this.state.round.roundNumber}:${next.id}`, type: 'on_controller_action_turn_start', playerId: next.id });
+    }
     return true;
   }
 
@@ -3218,6 +3801,8 @@ export class MatchSession {
       checkpointId: checkpoint.id,
       state: JSON.parse(stateJson) as GameState,
       ...persistedOpponentCloseToOneAuthorityField(state, this.persistenceSecret, this.persistenceScope, checkpoint.id),
+      ...persistedBattlefieldAttackOfferField(state, this.persistenceSecret, this.persistenceScope, checkpoint.id),
+      ...persistedBattleCloseDrawPlayField(state, this.persistenceSecret, this.persistenceScope, checkpoint.id),
       logs: JSON.parse(logsJson) as MatchSessionLogEntry[],
       battleHistory: JSON.parse(battleHistoryJson) as GameState['battleResults'],
       consumedDirectiveCount: this.consumedDirectiveCount,
@@ -3305,6 +3890,10 @@ export function restoreMatchSession(
     persistenceSecret,
     persistenceScope,
   )) throw new Error('Invalid or missing FB2-49 persisted authority');
+  if (!restoreBattlefieldAttackOfferField(candidateState, snapshot.battlefieldAttackOfferServerAuthority,
+    persistenceSecret, persistenceScope)) throw new Error('Invalid or missing battlefield attack-offer persisted authority');
+  if (!restoreBattleCloseDrawPlayField(candidateState, snapshot.battleCloseDrawPlayServerAuthority,
+    persistenceSecret, persistenceScope)) throw new Error('Invalid or missing battle close/draw/play persisted authority');
   const replayCheckpointIds = snapshot.replaySnapshots.map((entry) => entry.checkpointId);
   const replayEntries = replayManifestEntries(snapshot.replaySnapshots);
   const suppliedReplayManifest = snapshot.opponentCloseToOneReplayManifest !== undefined;
@@ -3345,6 +3934,14 @@ export function restoreMatchSession(
     persistenceScope,
     entry.checkpointId,
   ))) throw new Error('Invalid or missing replay deferred runtime state authority');
+  if (snapshot.replaySnapshots.some(entry => !restoreBattlefieldAttackOfferField(entry.state,
+    entry.battlefieldAttackOfferServerAuthority, persistenceSecret, persistenceScope, entry.checkpointId))) {
+    throw new Error('Invalid or missing replay battlefield attack-offer persisted authority');
+  }
+  if (snapshot.replaySnapshots.some(entry => !restoreBattleCloseDrawPlayField(entry.state,
+    entry.battleCloseDrawPlayServerAuthority, persistenceSecret, persistenceScope, entry.checkpointId))) {
+    throw new Error('Invalid or missing replay battle close/draw/play persisted authority');
+  }
   const session = new MatchSession({
     seed: snapshot.seed,
     humanPlayerId: snapshot.humanPlayerId,
@@ -3354,7 +3951,7 @@ export function restoreMatchSession(
     persistenceScope,
     restorePackKind,
   }, false);
-  session.state = candidateState;
+  session.installRestoredState(candidateState);
   if (!actionTurnProgress(candidateState, session.humanPlayerId)) {
     if (candidateState.round.activePhase === 'action') throw new Error('Legacy action snapshot has no action-turn continuation; restore a preparation or advance checkpoint');
     initializeActionTurns(candidateState);

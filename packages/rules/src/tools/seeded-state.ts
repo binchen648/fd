@@ -24,7 +24,6 @@ export function createSeededPlayers(activeSeats?: number[]): PlayerState[] {
       masterCardId: `master-${seat}`,
       servantCardId: `servant-${seat}`,
       vp: 0,
-      militaryResult: 0,
       mana: 4,
     };
   });

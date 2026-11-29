@@ -128,11 +128,9 @@ describe("replay tooling", () => {
       {
         playerId: "p1",
         vpDelta: 1,
-        militaryDelta: 0,
         eliminated: false,
         reasons: [
           { source: "battle_vp", value: 1, label: "shinto.vp" },
-          { source: "military_result", value: 0, label: "shinto.margin" },
         ],
       },
     ]);
@@ -221,7 +219,7 @@ describe("replay tooling", () => {
     expect(report.firstDivergence?.step).toBe(7);
     expect(report.firstDivergence?.field).toBe("lastBattle");
     expect(report.finalDifferences).toContain("lastBattle");
-    expect(report.finalDifferences).toContain("lastScoring");
+    expect(report.finalDifferences).not.toContain("lastScoring");
   });
 
   it("formats a human-readable replay comparison report", () => {
@@ -266,7 +264,7 @@ describe("replay tooling", () => {
     expect(report.firstDivergence?.step).toBe(7);
     expect(report.firstDivergence?.field).toBe("lastBattle");
     expect(report.finalDifferences).toContain("lastBattle");
-    expect(report.finalDifferences).toContain("lastScoring");
+    expect(report.finalDifferences).not.toContain("lastScoring");
   });
 
   it("reports Moon Holy Grail divergence from scenario files", () => {
@@ -276,47 +274,40 @@ describe("replay tooling", () => {
     expect(report.firstDivergence?.step).toBe(1);
     expect(report.firstDivergence?.field).toBe("lastBattle");
     expect(report.finalDifferences).toContain("lastBattle");
-    expect(report.finalDifferences).toContain("lastScoring");
+    expect(report.finalDifferences).not.toContain("lastScoring");
   });
 
-  it("surfaces elimination order through replay scoring snapshots and timeline", () => {
+  it("preserves recorded elimination order in historical replay without generating a military elimination", () => {
+    const initialState = structuredClone(moonThresholdScenario.initialState);
+    initialState.log.push({
+      type: "elimination_batch_resolved",
+      message: "historical elimination",
+      payload: {
+        finalOrder: ["p2"],
+        candidates: [{ playerId: "p2", seat: 2, eliminationOrder: 1, militaryResult: -9 }],
+      },
+    });
     const replay = createReplayLog({
       matchId: moonThresholdScenario.id,
       seed: moonThresholdScenario.seed,
-      initialState: moonThresholdScenario.initialState,
+      initialState,
       steps: moonThresholdScenario.steps,
     });
-
-    expect(replay.finalSnapshot.lastEliminationBatch).toMatchObject({
+    expect(replay.finalSnapshot.lastEliminationBatch).toEqual({
       finalOrder: ["p2"],
-      candidates: [
-        expect.objectContaining({
-          playerId: "p2",
-          eliminationOrder: 1,
-        }),
-      ],
+      candidates: [{ playerId: "p2", seat: 2, eliminationOrder: 1 }],
     });
-    expect(replay.finalSnapshot.lastScoring?.players).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          playerId: "p2",
-          eliminated: true,
-          eliminationOrder: 1,
-        }),
-      ]),
-    );
-    expect(replay.roundTimeline[0]?.entries.find((entry) => entry.kind === "scoring")).toMatchObject({
-      scoringPlayerIds: ["p1", "p2"],
-      eliminatedPlayerIds: ["p2"],
+    expect(replay.finalSnapshot.lastScoring?.players.map(player => player.playerId)).not.toContain("p2");
+    expect(replay.roundTimeline[0]?.entries.find(entry => entry.kind === "scoring")).toMatchObject({
+      scoringPlayerIds: ["p1"],
     });
-    expect(replay.roundTimeline[0]?.entries.find((entry) => entry.kind === "elimination_batch")).toMatchObject({
-      finalOrder: ["p2"],
-      candidatePlayerIds: ["p2"],
-    });
+    expect(replay.roundTimeline[0]?.entries.find(entry => entry.kind === "scoring")).not.toHaveProperty("eliminatedPlayerIds");
   });
 
   it("surfaces threshold bucket divergence in replay snapshots", () => {
-    const report = compareReplayScenarios(moonThresholdScenario, moonThresholdThresholdShiftedScenario);
+    const candidate = structuredClone(moonThresholdThresholdShiftedScenario);
+    candidate.initialState.players.find(player => player.id === "p4")!.status = "eliminated";
+    const report = compareReplayScenarios(moonThresholdScenario, candidate);
 
     expect(report.identical).toBe(false);
     expect(report.finalDifferences).toContain("activePlayers");

@@ -15,6 +15,7 @@ import type {
   PlaytestClientFixture,
   ServantDeckView,
 } from './playtest-fixture-loader';
+import { inspectableTemporaryAttack } from './temporary-attack-face';
 import { resolveCardImageUrl, resolveEntityImageUrl } from './fd-asset-registry';
 
 type ExecutableCard = {
@@ -325,7 +326,7 @@ function inspectableEvent(
 function normalizeDeckAttribute(attribute: string | undefined): keyof ServantDeckView['attributeCounts'] | undefined {
   if (!attribute) return undefined;
   if (attribute === '力量' || attribute === 'strength') return 'strength';
-  if (attribute === '敏捷' || attribute === 'agility') return 'agility';
+  if (attribute === '敏捷' || attribute === '迅捷' || attribute === 'agility') return 'agility';
   if (attribute === '魔术' || attribute === 'magic' || attribute === 'magecraft') return 'magecraft';
   if (attribute === '特殊' || attribute === 'special') return 'special';
   return undefined;
@@ -476,6 +477,10 @@ export function projectSevenAuthoringSessionFixture(session: MatchSession, viewe
   const currentPlayerId = projected.priorityPlayerId;
   const currentView = projected.view;
   const cards: InspectableCard[] = [];
+  const projectedCards = new Map(currentView.cards.map(card => [card.instanceId, card]));
+  const visiblePhysicalCards = state.cards.filter(card =>
+    !state.abilityRuntime?.cardState[card.instanceId]?.temporaryAttack ||
+    projectedCards.has(card.instanceId));
   const publicCardIds: string[] = [];
   const currentSituation = state.currentSituationCardId ? situationCards[state.currentSituationCardId] : undefined;
 
@@ -498,22 +503,34 @@ export function projectSevenAuthoringSessionFixture(session: MatchSession, viewe
     }
   }
 
-  for (const cardState of state.cards) {
+  for (const cardState of visiblePhysicalCards) {
     const rawCard = rawCards.get(cardState.definitionId);
-    if (!rawCard) continue;
+    const projectedCard = projectedCards.get(cardState.instanceId);
+    const face = projectedCard?.temporaryAttack;
+    if (!rawCard && !face) continue;
     const pairing = pairings.find((candidate) => candidate.playerId === cardState.ownerPlayerId);
     const ownerLabel = cardState.ownerPlayerId === viewerId
       ? `你 · ${pairing?.servant.name ?? pairing?.master.name ?? cardState.ownerPlayerId}`
       : `玩家 ${pairing?.seat ?? '?'} · ${pairing?.servant.name ?? pairing?.master.name ?? cardState.ownerPlayerId}`;
-    const visible = cardState.visibility.scope === 'public' || cardState.ownerPlayerId === viewerId;
-    if (!visible) continue;
-    cards.push(inspectableFromRaw(
-      rawCard,
-      cardState.instanceId,
-      ownerLabel,
-      cardState.visibility.scope === 'public' ? '公开' : '仅本人',
-    ));
-    if (cardState.visibility.scope === 'public') publicCardIds.push(cardState.instanceId);
+    const publicNow = cardState.zone === 'hand'
+      ? !!projectedCard?.definitionId && projectedCard.publiclyVisible === true
+      : cardState.visibility.scope === 'public';
+    if (!publicNow && cardState.ownerPlayerId !== viewerId) continue;
+    const visibility = publicNow ? '公开' : '仅本人';
+    if (face) {
+      cards.push({
+        instanceId: cardState.instanceId,
+        definitionId: cardState.definitionId,
+        ownerLabel,
+        visibility,
+        cardType: '攻击区',
+        cardRole: 'combat_card',
+        ...inspectableTemporaryAttack(face),
+      });
+    } else if (rawCard) {
+      cards.push(inspectableFromRaw(rawCard, cardState.instanceId, ownerLabel, visibility));
+    }
+    if (publicNow) publicCardIds.push(cardState.instanceId);
   }
 
   const battleEvents = state.eventPlacements.map((placement, index) => {
@@ -566,8 +583,15 @@ export function projectSevenAuthoringSessionFixture(session: MatchSession, viewe
       .map((card) => `public-${player.id}-${card.id}`);
     const publicAscensionSkillIds = (pairing.master.excludedCards ?? [])
       .map((card) => `public-${player.id}-${card.id}`);
-    const publicRevealedCardIds = state.cards
-      .filter((card) => (['field', 'attack_area'].includes(card.zone) ? card.controllerPlayerId : card.ownerPlayerId) === player.id && card.visibility.scope === 'public')
+    const publicRevealedCardIds = visiblePhysicalCards
+      .filter(card => {
+        if (card.zone === 'hand') {
+          const projectedCard = projectedCards.get(card.instanceId);
+          return card.ownerPlayerId === player.id && !!projectedCard?.definitionId && projectedCard.publiclyVisible === true;
+        }
+        return (['field', 'attack_area'].includes(card.zone) ? card.controllerPlayerId : card.ownerPlayerId) === player.id &&
+          card.visibility.scope === 'public';
+      })
       .map((card) => card.instanceId);
     return {
       id: player.id,
@@ -710,13 +734,13 @@ export function projectSevenAuthoringSessionFixture(session: MatchSession, viewe
       masterName: selfPairing.master.name,
       servantName: selfPairing.servant.name,
       deck: selfDeckView,
-      hand: state.cards.filter((card) => card.ownerPlayerId === viewerId && card.zone === 'hand').map((card) => card.instanceId),
+      hand: visiblePhysicalCards.filter((card) => card.ownerPlayerId === viewerId && card.zone === 'hand').map((card) => card.instanceId),
       stagedAttackArea: projected.view.stagedAttacks?.find((entry) => entry.playerId === viewerId)?.cards.map((card) => card.cardInstanceId) ?? [],
-      attackArea: state.cards.filter((card) => card.controllerPlayerId === viewerId && card.zone === 'attack_area').map((card) => card.instanceId),
-      discard: state.cards.filter((card) => card.ownerPlayerId === viewerId && card.zone === 'discard').map((card) => card.instanceId),
-      skills: state.cards.filter((card) => card.ownerPlayerId === viewerId && card.zone === 'skill' && rawCards.get(card.definitionId)?.cardType === 'servant_skill').map((card) => card.instanceId),
-      masterSkills: state.cards.filter((card) => card.ownerPlayerId === viewerId && card.zone === 'skill' && rawCards.get(card.definitionId)?.cardType === 'master_skill').map((card) => card.instanceId),
-      commandSpells: state.cards.filter((card) => card.ownerPlayerId === viewerId && card.zone === 'skill' && rawCards.get(card.definitionId)?.cardType === 'command_spell').map((card) => card.instanceId),
+      attackArea: visiblePhysicalCards.filter((card) => card.controllerPlayerId === viewerId && card.zone === 'attack_area').map((card) => card.instanceId),
+      discard: visiblePhysicalCards.filter((card) => card.ownerPlayerId === viewerId && card.zone === 'discard').map((card) => card.instanceId),
+      skills: visiblePhysicalCards.filter((card) => card.ownerPlayerId === viewerId && card.zone === 'skill' && rawCards.get(card.definitionId)?.cardType === 'servant_skill').map((card) => card.instanceId),
+      masterSkills: visiblePhysicalCards.filter((card) => card.ownerPlayerId === viewerId && card.zone === 'skill' && rawCards.get(card.definitionId)?.cardType === 'master_skill').map((card) => card.instanceId),
+      commandSpells: visiblePhysicalCards.filter((card) => card.ownerPlayerId === viewerId && card.zone === 'skill' && rawCards.get(card.definitionId)?.cardType === 'command_spell').map((card) => card.instanceId),
       ascensionSkills: (selfPairing.master.excludedCards ?? []).map((card) => `public-${viewerId}-${card.id}`),
       masterImageUrl: resolveEntityImageUrl('master', selfPairing.master.id),
       servantImageUrl: resolveEntityImageUrl('servant', selfPairing.servant.id),

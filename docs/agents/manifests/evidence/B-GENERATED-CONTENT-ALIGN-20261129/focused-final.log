@@ -1,0 +1,62 @@
+
+ RUN  v3.2.7 D:/fd-worktrees/b-generated-content-align-20261129
+
+ ✓ packages/rules/tests/regression/golden-card-content-pipeline.test.ts (2 tests) 492ms
+   ✓ Phase 2 golden-card compiled-content pipeline > consumes requirements, offers, effects, and lifecycle through MatchSession  362ms
+ ✓ packages/rules/tests/executable-card-pack.test.ts (98 tests) 3695ms
+ ❯ scripts/tests/compile-playtest-content-pack.test.ts (4 tests | 2 failed) 1939ms
+   × compile playtest content pack CLI > runs through the real tsx CLI entry point 666ms
+     → expected '7 masters, 11 servants, 20 events, 0 …' to be '7 masters, 7 servants, 20 events, 0 b…' // Object.is equality
+   ✓ compile playtest content pack CLI > rejects invalid source asset validation modes  537ms
+   ✓ compile playtest content pack CLI > rejects missing source asset validation mode values  551ms
+   × compile playtest content pack CLI > writes deterministic library, fixture and evidence artifacts without absolute paths 185ms
+     → expected { masters: 7, servants: 11, …(2) } to deeply equal { masters: 7, servants: 7, …(2) }
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  scripts/tests/compile-playtest-content-pack.test.ts > compile playtest content pack CLI > runs through the real tsx CLI entry point
+AssertionError: expected '7 masters, 11 servants, 20 events, 0 …' to be '7 masters, 7 servants, 20 events, 0 b…' // Object.is equality
+
+Expected: "7 masters, 7 servants, 20 events, 0 blocking issues"
+Received: "7 masters, 11 servants, 20 events, 0 blocking issues"
+
+ ❯ scripts/tests/compile-playtest-content-pack.test.ts:35:27
+     33|     );
+     34| 
+     35|     expect(output.trim()).toBe('7 masters, 7 servants, 20 events, 0 bl…
+       |                           ^
+     36|   });
+     37| 
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  scripts/tests/compile-playtest-content-pack.test.ts > compile playtest content pack CLI > writes deterministic library, fixture and evidence artifacts without absolute paths
+AssertionError: expected { masters: 7, servants: 11, …(2) } to deeply equal { masters: 7, servants: 7, …(2) }
+
+- Expected
++ Received
+
+  {
+    "blockingIssues": 0,
+    "events": 20,
+    "masters": 7,
+-   "servants": 7,
++   "servants": 11,
+  }
+
+ ❯ scripts/tests/compile-playtest-content-pack.test.ts:92:27
+     90|     expect(readFileSync(second.outputPaths.fixture, 'utf8')).toBe(firs…
+     91|     expect(readFileSync(second.outputPaths.evidence, 'utf8')).toBe(fir…
+     92|     expect(first.summary).toEqual({ masters: 7, servants: 7, events: 2…
+       |                           ^
+     93|     expect(JSON.parse(firstLibrary).rules).toMatchObject({
+     94|       schemaVersion: 'fd-executable-card-pack-v1',
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed | 2 passed (3)
+      Tests  2 failed | 102 passed (104)
+   Start at  11:48:52
+   Duration  8.82s (transform 970ms, setup 0ms, collect 1.82s, tests 6.13s, environment 0ms, prepare 288ms)
+

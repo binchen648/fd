@@ -1,0 +1,31 @@
+{
+  "schemaVersion": "fd-planner-writer-reservation-same-owner-addendum-v1",
+  "addendumId": "A-RUNTIME-MAINLINE-ALIGN-20261128-A-RECOVER-04-TRANSFER",
+  "status": "ACTIVE",
+  "authority": "User-authorized A Runtime mainline integration; same owner /root; transfer limited to the one overlapping path.",
+  "ownerTask": "A-RUNTIME-MAINLINE-ALIGN-20261128",
+  "ownerRole": "Product A Builder /root",
+  "ownerChanged": false,
+  "originalBinding": {
+    "reservationId": "A-RECOVER-04",
+    "taskId": "A-RECOVER-04",
+    "branch": "codex/a-recover-04-seven-player-20261031",
+    "absoluteWorktree": "D:/fd-validation/a-recover-04-20261031",
+    "observedHead": "8dfa71ec9ebb43c26da846efacf8b941a53deb46",
+    "worktreeState": "CLEAN",
+    "disposition": "Only packages/rules/src/match-session.ts is transferred for this isolated merge; all other A-RECOVER-04 paths and its candidate evidence remain untouched."
+  },
+  "newBinding": {
+    "reservationId": "A-RUNTIME-MAINLINE-ALIGN-20261128",
+    "branch": "codex/a-runtime-mainline-align-20261128",
+    "absoluteWorktree": "D:/fd-validation/a-runtime-mainline-align-20261128",
+    "requiredBase": "56a4aa2e5cfab268a66ac7f39dd985262005a5d1",
+    "sourceCommit": "1e1286ae524fa6fb23dfa257ba29361fe8c0eb23"
+  },
+  "literalPaths": [
+    "packages/rules/src/match-session.ts"
+  ],
+  "scopeRule": "Exclusive write authority for this path transfers to the new task until the branch candidate is reviewed/released. No modification to the original A-RECOVER-04 worktree or remaining reservation paths.",
+  "acceptanceGranted": false,
+  "productionWriteAuthorized": false
+}

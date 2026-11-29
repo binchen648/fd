@@ -1,0 +1,202 @@
+
+ RUN  v3.2.7 D:/fd-validation/a-b-integration-close-20261129
+
+ ❯ packages/rules/tests/regression/cb-a0-time-alter-origin-bullet.test.ts (14 tests | 14 failed) 2424ms
+   × Time Alter user-ruling production path > replaces and draws Origin Bullet through real setup before face-down effect play and one draw 258ms
+     → expected false to be true // Object.is equality
+   × Time Alter user-ruling production path > excludes a fabricated servant_skill hand target from projection and rejects it atomically 189ms
+     → expected false to be true // Object.is equality
+   × Time Alter user-ruling production path > excludes a fabricated master_skill hand target from projection and rejects it atomically 168ms
+     → expected false to be true // Object.is equality
+   × Time Alter user-ruling production path > rejects owner target drift without state/event/revision mutation 200ms
+     → expected false to be true // Object.is equality
+   × Time Alter user-ruling production path > rejects controller target drift without state/event/revision mutation 192ms
+     → expected false to be true // Object.is equality
+   × Time Alter user-ruling production path > rejects zone target drift without state/event/revision mutation 154ms
+     → expected false to be true // Object.is equality
+   × Time Alter user-ruling production path > rejects moved target drift without state/event/revision mutation 162ms
+     → expected false to be true // Object.is equality
+   × Time Alter user-ruling production path > rejects empty target drift without state/event/revision mutation 154ms
+     → expected false to be true // Object.is equality
+   × Time Alter user-ruling production path > rejects source target drift without state/event/revision mutation 162ms
+     → expected false to be true // Object.is equality
+   × Time Alter user-ruling production path > rejects stale target drift without state/event/revision mutation 162ms
+     → expected false to be true // Object.is equality
+   × Time Alter user-ruling production path > does not offer or accept activation outside the action phase 149ms
+     → expected false to be true // Object.is equality
+   × Time Alter user-ruling production path > hides forbidden targets and revalidates a prohibition added after the offer 158ms
+     → expected false to be true // Object.is equality
+   × Time Alter user-ruling production path > rejects a corrupt pending target graph with resolution_failed and rolls back play and draw 160ms
+     → expected false to be true // Object.is equality
+   × Time Alter user-ruling production path > rejects a corrupt pending draw graph with resolution_failed and rolls back play and draw 154ms
+     → expected false to be true // Object.is equality
+ ❯ packages/rules/tests/match-room.test.ts (7 tests | 1 failed) 217ms
+   ✓ MatchRoom product session layer > keeps random credentials out of every public projection and rejects duplicate identities 4ms
+   ✓ MatchRoom product session layer > rejects legacy predictable persisted credentials without insecure adoption 1ms
+   ✓ MatchRoom product session layer > creates a room, joins clients, selects seats, and starts a 7-seat match as host 59ms
+   ✓ MatchRoom product session layer > projects spectators without player-owned legal actions or private self cards 37ms
+   × MatchRoom product session layer > serializes, restores, reconnects, and keeps dispatch ownership 35ms
+     → expected undefined to be defined
+   ✓ MatchRoom product session layer > ends the active local client decision and exposes the next human seat 38ms
+   ✓ MatchRoom product session layer > lets the host consume directives and restore replay checkpoints 42ms
+
+⎯⎯⎯⎯⎯⎯ Failed Tests 15 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  packages/rules/tests/match-room.test.ts > MatchRoom product session layer > serializes, restores, reconnects, and keeps dispatch ownership
+AssertionError: expected undefined to be defined
+ ❯ packages/rules/tests/match-room.test.ts:68:20
+     66|     const before = room.getProjection('alice').match!;
+     67|     const action = before.view.legalActions.find((candidate) => candid…
+     68|     expect(action).toBeDefined();
+       |                    ^
+     69| 
+     70|     const snapshot = room.serializeRoom();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/15]⎯
+
+ FAIL  packages/rules/tests/regression/cb-a0-time-alter-origin-bullet.test.ts > Time Alter user-ruling production path > replaces and draws Origin Bullet through real setup before face-down effect play and one draw
+AssertionError: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ pass packages/rules/tests/regression/cb-a0-time-alter-origin-bullet.test.ts:30:48
+     28|     }
+     29|   }
+     30|   expect(session.passPriority(priority.id).ok).toBe(true);
+       |                                                ^
+     31| }
+     32| 
+ ❯ reach packages/rules/tests/regression/cb-a0-time-alter-origin-bullet.test.ts:37:5
+ ❯ fixture packages/rules/tests/regression/cb-a0-time-alter-origin-bullet.test.ts:59:3
+ ❯ packages/rules/tests/regression/cb-a0-time-alter-origin-bullet.test.ts:78:15
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/15]⎯
+
+ FAIL  packages/rules/tests/regression/cb-a0-time-alter-origin-bullet.test.ts > Time Alter user-ruling production path > excludes a fabricated servant_skill hand target from projection and rejects it atomically
+ FAIL  packages/rules/tests/regression/cb-a0-time-alter-origin-bullet.test.ts > Time Alter user-ruling production path > excludes a fabricated master_skill hand target from projection and rejects it atomically
+AssertionError: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ pass packages/rules/tests/regression/cb-a0-time-alter-origin-bullet.test.ts:30:48
+     28|     }
+     29|   }
+     30|   expect(session.passPriority(priority.id).ok).toBe(true);
+       |                                                ^
+     31| }
+     32| 
+ ❯ reach packages/rules/tests/regression/cb-a0-time-alter-origin-bullet.test.ts:37:5
+ ❯ fixture packages/rules/tests/regression/cb-a0-time-alter-origin-bullet.test.ts:59:3
+ ❯ packages/rules/tests/regression/cb-a0-time-alter-origin-bullet.test.ts:106:15
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/15]⎯
+
+ FAIL  packages/rules/tests/regression/cb-a0-time-alter-origin-bullet.test.ts > Time Alter user-ruling production path > rejects owner target drift without state/event/revision mutation
+ FAIL  packages/rules/tests/regression/cb-a0-time-alter-origin-bullet.test.ts > Time Alter user-ruling production path > rejects controller target drift without state/event/revision mutation
+ FAIL  packages/rules/tests/regression/cb-a0-time-alter-origin-bullet.test.ts > Time Alter user-ruling production path > rejects zone target drift without state/event/revision mutation
+ FAIL  packages/rules/tests/regression/cb-a0-time-alter-origin-bullet.test.ts > Time Alter user-ruling production path > rejects moved target drift without state/event/revision mutation
+ FAIL  packages/rules/tests/regression/cb-a0-time-alter-origin-bullet.test.ts > Time Alter user-ruling production path > rejects empty target drift without state/event/revision mutation
+ FAIL  packages/rules/tests/regression/cb-a0-time-alter-origin-bullet.test.ts > Time Alter user-ruling production path > rejects source target drift without state/event/revision mutation
+ FAIL  packages/rules/tests/regression/cb-a0-time-alter-origin-bullet.test.ts > Time Alter user-ruling production path > rejects stale target drift without state/event/revision mutation
+AssertionError: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ pass packages/rules/tests/regression/cb-a0-time-alter-origin-bullet.test.ts:30:48
+     28|     }
+     29|   }
+     30|   expect(session.passPriority(priority.id).ok).toBe(true);
+       |                                                ^
+     31| }
+     32| 
+ ❯ reach packages/rules/tests/regression/cb-a0-time-alter-origin-bullet.test.ts:37:5
+ ❯ fixture packages/rules/tests/regression/cb-a0-time-alter-origin-bullet.test.ts:59:3
+ ❯ packages/rules/tests/regression/cb-a0-time-alter-origin-bullet.test.ts:118:15
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/15]⎯
+
+ FAIL  packages/rules/tests/regression/cb-a0-time-alter-origin-bullet.test.ts > Time Alter user-ruling production path > does not offer or accept activation outside the action phase
+AssertionError: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ pass packages/rules/tests/regression/cb-a0-time-alter-origin-bullet.test.ts:30:48
+     28|     }
+     29|   }
+     30|   expect(session.passPriority(priority.id).ok).toBe(true);
+       |                                                ^
+     31| }
+     32| 
+ ❯ reach packages/rules/tests/regression/cb-a0-time-alter-origin-bullet.test.ts:37:5
+ ❯ fixture packages/rules/tests/regression/cb-a0-time-alter-origin-bullet.test.ts:59:3
+ ❯ packages/rules/tests/regression/cb-a0-time-alter-origin-bullet.test.ts:133:15
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/15]⎯
+
+ FAIL  packages/rules/tests/regression/cb-a0-time-alter-origin-bullet.test.ts > Time Alter user-ruling production path > hides forbidden targets and revalidates a prohibition added after the offer
+AssertionError: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ pass packages/rules/tests/regression/cb-a0-time-alter-origin-bullet.test.ts:30:48
+     28|     }
+     29|   }
+     30|   expect(session.passPriority(priority.id).ok).toBe(true);
+       |                                                ^
+     31| }
+     32| 
+ ❯ reach packages/rules/tests/regression/cb-a0-time-alter-origin-bullet.test.ts:37:5
+ ❯ fixture packages/rules/tests/regression/cb-a0-time-alter-origin-bullet.test.ts:59:3
+ ❯ packages/rules/tests/regression/cb-a0-time-alter-origin-bullet.test.ts:141:15
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/15]⎯
+
+ FAIL  packages/rules/tests/regression/cb-a0-time-alter-origin-bullet.test.ts > Time Alter user-ruling production path > rejects a corrupt pending target graph with resolution_failed and rolls back play and draw
+ FAIL  packages/rules/tests/regression/cb-a0-time-alter-origin-bullet.test.ts > Time Alter user-ruling production path > rejects a corrupt pending draw graph with resolution_failed and rolls back play and draw
+AssertionError: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ pass packages/rules/tests/regression/cb-a0-time-alter-origin-bullet.test.ts:30:48
+     28|     }
+     29|   }
+     30|   expect(session.passPriority(priority.id).ok).toBe(true);
+       |                                                ^
+     31| }
+     32| 
+ ❯ reach packages/rules/tests/regression/cb-a0-time-alter-origin-bullet.test.ts:37:5
+ ❯ fixture packages/rules/tests/regression/cb-a0-time-alter-origin-bullet.test.ts:59:3
+ ❯ packages/rules/tests/regression/cb-a0-time-alter-origin-bullet.test.ts:152:15
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/15]⎯
+
+
+ Test Files  2 failed (2)
+      Tests  15 failed | 6 passed (21)
+   Start at  12:52:18
+   Duration  5.04s (transform 963ms, setup 0ms, collect 1.73s, tests 2.64s, environment 0ms, prepare 220ms)
+

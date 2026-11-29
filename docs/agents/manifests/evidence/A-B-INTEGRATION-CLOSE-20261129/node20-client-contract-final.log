@@ -1,0 +1,43 @@
+
+ RUN  v3.2.7 D:/fd-validation/a-b-integration-close-20261129/apps/client
+
+ ❯ src/state/remote-room-fixture.test.ts (12 tests | 1 failed) 323ms
+   ✓ projects revealed hand history and controlled attacks without changing ownership 3ms
+   ✓ projects the actual reveal rules to all viewers and the bottom rules only to Olga 61ms
+   ✓ renders distinct server-authorized deployment destinations in the outpost phase 122ms
+   ✓ shows the exact VP cost and preserves the server-authorized deployment payment 0ms
+   ✓ does not expose a participation command from an old room projection 0ms
+   ✓ preserves authoritative public terrain holes rather than assigning by player order 0ms
+   × shows the printed color, power, and art of real seven-seat opening attacks 37ms
+     → expected '/assets/fd/cards/basic-agility-4.svg' to be '/assets/fd/cards/basic-agility-3.svg' // Object.is equality
+   ✓ does not attach a basic face to a face-down opponent card 1ms
+   ✓ uses the current public defeat flag and clears it when the next projection omits it 0ms
+   ✓ renders authoritative temporary faces remotely without inferring template cost, power or art 2ms
+   ✓ uses the local session temporary face and excludes a closed continuation anchor 47ms
+   ✓ uses authoritative live hand publicity in local and remote adapters, then removes expired opponent cards (consumer fixture) 49ms
+ ✓ src/state/fd-asset-registry.test.ts (16 tests) 387ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/state/remote-room-fixture.test.ts > shows the printed color, power, and art of real seven-seat opening attacks
+AssertionError: expected '/assets/fd/cards/basic-agility-4.svg' to be '/assets/fd/cards/basic-agility-3.svg' // Object.is equality
+
+Expected: "/assets/fd/cards/basic-agility-3.svg"
+Received: "/assets/fd/cards/basic-agility-4.svg"
+
+ ❯ src/state/remote-room-fixture.test.ts:120:29
+    118|       expect(card.cost).toBe(definition.cardFace.cost);
+    119|       expect(card.keywords).toEqual(definition.cardFace.attributes);
+    120|       expect(card.imageUrl).toBe(`/assets/fd/cards/basic-${type}-${par…
+       |                             ^
+    121|     }
+    122|   }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 1 passed (2)
+      Tests  1 failed | 27 passed (28)
+   Start at  18:30:32
+   Duration  4.28s (transform 1.55s, setup 592ms, collect 3.33s, tests 711ms, environment 1.56s, prepare 230ms)
+

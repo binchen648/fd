@@ -1,0 +1,14 @@
+
+ RUN  v3.2.7 D:/fd-validation/a-b-integration-close-20261129/apps/client
+
+ ✓ src/components/PlayerSeats.test.tsx (1 test) 44ms
+ ✓ src/state/engine-bridge.test.ts (5 tests) 17ms
+ ✓ src/state/remote-room-fixture.test.ts (12 tests) 373ms
+ ✓ src/state/fd-asset-registry.test.ts (16 tests) 426ms
+ ✓ src/pages/MatchTable.test.tsx (31 tests) 2826ms
+
+ Test Files  5 passed (5)
+      Tests  65 passed (65)
+   Start at  18:34:22
+   Duration  7.35s (transform 2.21s, setup 1.97s, collect 7.09s, tests 3.69s, environment 5.46s, prepare 766ms)
+

@@ -1,5 +1,8 @@
+import { isAcceptedOpponentManaOverflowDefeatAbility } from './mana-transaction-capability';
 import type { GameState } from '../schema/game';
 import { hasActiveRuleModifier } from './interpreter';
+import { dissolvedTemporarySource } from './temporary-attacks';
+import { isAcceptedDefeatAllEngagedOpponentsAbility } from './joint-battlefield-attack-capability';
 
 export interface EffectDefeat {
   round: number;
@@ -13,7 +16,8 @@ export interface EffectDefeat {
 
 export function immuneToEffectDefeat(state: GameState, playerId: string, battlefieldId: string): boolean {
   return !!state.abilityRuntime && state.players.some(player => player.id === playerId && player.locationId === battlefieldId) &&
-    hasActiveRuleModifier(state, playerId, 'immune_to_defeat', 'add', { requireActivation: true });
+    (state.abilityRuntime.effectDefeatImmunityRoundByPlayer?.[playerId] === state.round.roundNumber ||
+      hasActiveRuleModifier(state, playerId, 'immune_to_defeat', 'add', { requireActivation: true }));
 }
 
 export function hasEffectDefeat(state: GameState, playerId: string): boolean {
@@ -32,7 +36,10 @@ function containsDefeatEffect(input: unknown): boolean {
   if (Array.isArray(input)) return input.some(containsDefeatEffect);
   if (!input || typeof input !== 'object') return false;
   const record = input as Record<string, unknown>;
-  return record.type === 'apply_defeat_status' || Object.values(record).some(containsDefeatEffect);
+  return record.type === 'apply_defeat_status' ||
+    record.type === 'drain_engaged_opponents_mana_or_defeat' ||
+    record.type === 'defeat_and_close_attribute_controllers_at_battlefield' ||
+    Object.values(record).some(containsDefeatEffect);
 }
 
 export function validEffectDefeatState(state: GameState): boolean {
@@ -51,6 +58,10 @@ export function validEffectDefeatState(state: GameState): boolean {
         !fact.targetPlayerIds.every((id: string) => players.has(id))) return false;
     const source = state.cards.find(card => card.instanceId === fact.sourceCardId);
     const producer = runtime?.pack.cards[fact.sourceDefinitionId]?.abilities.find(ability => ability.id === fact.abilityId);
-    return !!source && !!producer && containsDefeatEffect(producer.effects);
+    const dissolved = source ? undefined : dissolvedTemporarySource(state, fact.sourceCardId);
+    const validDissolvedSource = dissolved?.details?.definitionId === fact.sourceDefinitionId &&
+      dissolved?.controllerId === fact.controllerId;
+    return (!!source || validDissolvedSource) && !!producer && (containsDefeatEffect([...producer.effects, ...producer.creates]) ||
+      isAcceptedOpponentManaOverflowDefeatAbility(producer) || isAcceptedDefeatAllEngagedOpponentsAbility(producer));
   });
 }

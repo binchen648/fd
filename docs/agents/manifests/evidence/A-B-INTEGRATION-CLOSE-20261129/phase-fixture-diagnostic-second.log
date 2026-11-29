@@ -1,0 +1,46 @@
+
+ RUN  v3.2.7 D:/fd-validation/a-b-integration-close-20261129
+
+ ❯ packages/rules/tests/regression/cb-a0-time-alter-origin-bullet.test.ts (14 tests | 1 failed | 13 skipped) 1637ms
+   × Time Alter user-ruling production path > replaces and draws Origin Bullet through real setup before face-down effect play and one draw 1636ms
+     → expected 'action' to be 'round_end' // Object.is equality
+   ↓ Time Alter user-ruling production path > excludes a fabricated servant_skill hand target from projection and rejects it atomically
+   ↓ Time Alter user-ruling production path > excludes a fabricated master_skill hand target from projection and rejects it atomically
+   ↓ Time Alter user-ruling production path > rejects owner target drift without state/event/revision mutation
+   ↓ Time Alter user-ruling production path > rejects controller target drift without state/event/revision mutation
+   ↓ Time Alter user-ruling production path > rejects zone target drift without state/event/revision mutation
+   ↓ Time Alter user-ruling production path > rejects moved target drift without state/event/revision mutation
+   ↓ Time Alter user-ruling production path > rejects empty target drift without state/event/revision mutation
+   ↓ Time Alter user-ruling production path > rejects source target drift without state/event/revision mutation
+   ↓ Time Alter user-ruling production path > rejects stale target drift without state/event/revision mutation
+   ↓ Time Alter user-ruling production path > does not offer or accept activation outside the action phase
+   ↓ Time Alter user-ruling production path > hides forbidden targets and revalidates a prohibition added after the offer
+   ↓ Time Alter user-ruling production path > rejects a corrupt pending target graph with resolution_failed and rolls back play and draw
+   ↓ Time Alter user-ruling production path > rejects a corrupt pending draw graph with resolution_failed and rolls back play and draw
+ ✓ packages/rules/tests/match-room.test.ts (7 tests | 6 skipped) 210ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  packages/rules/tests/regression/cb-a0-time-alter-origin-bullet.test.ts > Time Alter user-ruling production path > replaces and draws Origin Bullet through real setup before face-down effect play and one draw
+AssertionError: expected 'action' to be 'round_end' // Object.is equality
+
+Expected: "round_end"
+Received: "action"
+
+ ❯ fixture packages/rules/tests/regression/cb-a0-time-alter-origin-bullet.test.ts:78:43
+     76|   expect(session.state.cards.find((card) => card.instanceId === replac…
+     77|   for (let step = 0; step < 30 && session.state.round.activePhase !== …
+     78|   expect(session.state.round.activePhase).toBe('round_end');
+       |                                           ^
+     79|   session.runFullMatch({ maxRounds: 2 });
+     80|   expect(session.state.round.roundNumber).toBe(2);
+ ❯ packages/rules/tests/regression/cb-a0-time-alter-origin-bullet.test.ts:91:15
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 1 passed (2)
+      Tests  1 failed | 1 passed | 19 skipped (21)
+   Start at  12:53:14
+   Duration  4.14s (transform 906ms, setup 0ms, collect 1.63s, tests 1.85s, environment 0ms, prepare 219ms)
+

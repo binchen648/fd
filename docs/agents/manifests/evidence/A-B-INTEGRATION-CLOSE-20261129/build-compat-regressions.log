@@ -1,0 +1,14 @@
+
+ RUN  v3.2.7 D:/fd-validation/a-b-integration-close-20261129
+
+ ✓ packages/rules/tests/regression/runtime-a-jeanne-s2.test.ts (7 tests) 580ms
+   ✓ Jeanne S2 (JEA-S2-01): multi-player draw, combat playPhase for Luck, public_board Luck power > draws 1 card for all active players and lets both seats play newly drawn Luck in battle phase  302ms
+ ✓ packages/rules/tests/regression/runtime-a-ori-s1-s2.test.ts (3 tests) 433ms
+ ✓ packages/rules/tests/regression/runtime-restore-explicit-roster.test.ts (2 tests) 371ms
+ ✓ packages/rules/tests/regression/runtime-a-hsr-s2.test.ts (2 tests) 220ms
+
+ Test Files  4 passed (4)
+      Tests  14 passed (14)
+   Start at  12:33:46
+   Duration  5.32s (transform 1.15s, setup 0ms, collect 2.54s, tests 1.60s, environment 0ms, prepare 406ms)
+

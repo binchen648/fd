@@ -1,0 +1,10 @@
+
+ RUN  v3.2.7 D:/fd-validation/a-runtime-mainline-align-20261128
+
+ ✓ packages/rules/tests/executable-card-pack.test.ts (98 tests | 93 skipped) 211ms
+
+ Test Files  1 passed (1)
+      Tests  5 passed | 93 skipped (98)
+   Start at  16:37:35
+   Duration  1.99s (transform 913ms, setup 0ms, collect 1.41s, tests 211ms, environment 0ms, prepare 117ms)
+

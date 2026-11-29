@@ -1,0 +1,196 @@
+
+ RUN  v3.2.7 D:/fd-validation/a-runtime-mainline-align-20261128
+
+ ✓ packages/rules/tests/core/scoring-resolver.test.ts (6 tests) 5ms
+ ✓ packages/rules/tests/core/elimination-resolver.test.ts (4 tests) 4ms
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 73 ⎯⎯⎯⎯⎯⎯
+
+ FAIL  packages/rules/tests/ability-interaction-projection.test.ts [ packages/rules/tests/ability-interaction-projection.test.ts ]
+ FAIL  packages/rules/tests/authoring-interpreter.test.ts [ packages/rules/tests/authoring-interpreter.test.ts ]
+ FAIL  packages/rules/src/__tests__/match-session-regressions.test.ts [ packages/rules/src/__tests__/match-session-regressions.test.ts ]
+ FAIL  packages/rules/tests/core/combat-resolver.test.ts [ packages/rules/tests/core/combat-resolver.test.ts ]
+ FAIL  packages/rules/tests/regression/b67-native-medea-seals-authoring.test.ts [ packages/rules/tests/regression/b67-native-medea-seals-authoring.test.ts ]
+ FAIL  packages/rules/tests/regression/battle-winner-conformance.test.ts [ packages/rules/tests/regression/battle-winner-conformance.test.ts ]
+ FAIL  packages/rules/tests/regression/fb2-presence-concealment-pre-scoring.test.ts [ packages/rules/tests/regression/fb2-presence-concealment-pre-scoring.test.ts ]
+ FAIL  packages/rules/tests/regression/package-exports.test.ts [ packages/rules/tests/regression/package-exports.test.ts ]
+ FAIL  packages/rules/tests/regression/runtime-a-all-player-targets.test.ts [ packages/rules/tests/regression/runtime-a-all-player-targets.test.ts ]
+ FAIL  packages/rules/tests/regression/runtime-a-ast-s2.test.ts [ packages/rules/tests/regression/runtime-a-ast-s2.test.ts ]
+ FAIL  packages/rules/tests/regression/runtime-a-ast-s3.test.ts [ packages/rules/tests/regression/runtime-a-ast-s3.test.ts ]
+ FAIL  packages/rules/tests/regression/runtime-a-bar-s1.test.ts [ packages/rules/tests/regression/runtime-a-bar-s1.test.ts ]
+ FAIL  packages/rules/tests/regression/runtime-a-bar-s3.test.ts [ packages/rules/tests/regression/runtime-a-bar-s3.test.ts ]
+ FAIL  packages/rules/tests/regression/runtime-a-barghest-s2.test.ts [ packages/rules/tests/regression/runtime-a-barghest-s2.test.ts ]
+ FAIL  packages/rules/tests/regression/runtime-a-bil-s1.test.ts [ packages/rules/tests/regression/runtime-a-bil-s1.test.ts ]
+ FAIL  packages/rules/tests/regression/runtime-a-cbt-post-battle.test.ts [ packages/rules/tests/regression/runtime-a-cbt-post-battle.test.ts ]
+ FAIL  packages/rules/tests/regression/runtime-a-dar-s3.test.ts [ packages/rules/tests/regression/runtime-a-dar-s3.test.ts ]
+ FAIL  packages/rules/tests/regression/runtime-a-dav-s2-shop.test.ts [ packages/rules/tests/regression/runtime-a-dav-s2-shop.test.ts ]
+ FAIL  packages/rules/tests/regression/runtime-a-dav-s3.test.ts [ packages/rules/tests/regression/runtime-a-dav-s3.test.ts ]
+ FAIL  packages/rules/tests/regression/runtime-a-dragon-heart.test.ts [ packages/rules/tests/regression/runtime-a-dragon-heart.test.ts ]
+ FAIL  packages/rules/tests/regression/runtime-a-f04-advance-facedown.test.ts [ packages/rules/tests/regression/runtime-a-f04-advance-facedown.test.ts ]
+ FAIL  packages/rules/tests/regression/runtime-a-facedown-activate.test.ts [ packages/rules/tests/regression/runtime-a-facedown-activate.test.ts ]
+ FAIL  packages/rules/tests/regression/runtime-a-gilles-draw.test.ts [ packages/rules/tests/regression/runtime-a-gilles-draw.test.ts ]
+ FAIL  packages/rules/tests/regression/runtime-a-has-s2.test.ts [ packages/rules/tests/regression/runtime-a-has-s2.test.ts ]
+ FAIL  packages/rules/tests/regression/runtime-a-hok-s1-s2.test.ts [ packages/rules/tests/regression/runtime-a-hok-s1-s2.test.ts ]
+ FAIL  packages/rules/tests/regression/runtime-a-hsr-s2.test.ts [ packages/rules/tests/regression/runtime-a-hsr-s2.test.ts ]
+ FAIL  packages/rules/tests/regression/runtime-a-hsr-s3-01.test.ts [ packages/rules/tests/regression/runtime-a-hsr-s3-01.test.ts ]
+ FAIL  packages/rules/tests/regression/runtime-a-hsr-s3-location.test.ts [ packages/rules/tests/regression/runtime-a-hsr-s3-location.test.ts ]
+ FAIL  packages/rules/tests/regression/runtime-a-ibaraki-b75-s3.test.ts [ packages/rules/tests/regression/runtime-a-ibaraki-b75-s3.test.ts ]
+ FAIL  packages/rules/tests/regression/runtime-a-jeanne-s2.test.ts [ packages/rules/tests/regression/runtime-a-jeanne-s2.test.ts ]
+ FAIL  packages/rules/tests/regression/runtime-a-leo-s2-s3.test.ts [ packages/rules/tests/regression/runtime-a-leo-s2-s3.test.ts ]
+ FAIL  packages/rules/tests/regression/runtime-a-life-next-round.test.ts [ packages/rules/tests/regression/runtime-a-life-next-round.test.ts ]
+ FAIL  packages/rules/tests/regression/runtime-a-mel-s1.test.ts [ packages/rules/tests/regression/runtime-a-mel-s1.test.ts ]
+ FAIL  packages/rules/tests/regression/runtime-a-melusine-s2.test.ts [ packages/rules/tests/regression/runtime-a-melusine-s2.test.ts ]
+ FAIL  packages/rules/tests/regression/runtime-a-mur-s1-s2.test.ts [ packages/rules/tests/regression/runtime-a-mur-s1-s2.test.ts ]
+ FAIL  packages/rules/tests/regression/runtime-a-nob-s1.test.ts [ packages/rules/tests/regression/runtime-a-nob-s1.test.ts ]
+ FAIL  packages/rules/tests/regression/runtime-a-nur-s1-restart.test.ts [ packages/rules/tests/regression/runtime-a-nur-s1-restart.test.ts ]
+ FAIL  packages/rules/tests/regression/runtime-a-obe-s1-s2.test.ts [ packages/rules/tests/regression/runtime-a-obe-s1-s2.test.ts ]
+ FAIL  packages/rules/tests/regression/runtime-a-ori-s1-s2.test.ts [ packages/rules/tests/regression/runtime-a-ori-s1-s2.test.ts ]
+ FAIL  packages/rules/tests/regression/runtime-a-ozy-s1-s3.test.ts [ packages/rules/tests/regression/runtime-a-ozy-s1-s3.test.ts ]
+ FAIL  packages/rules/tests/regression/runtime-a-ozymandias-s2.test.ts [ packages/rules/tests/regression/runtime-a-ozymandias-s2.test.ts ]
+ FAIL  packages/rules/tests/regression/runtime-a-sasaki-s1.test.ts [ packages/rules/tests/regression/runtime-a-sasaki-s1.test.ts ]
+ FAIL  packages/rules/tests/regression/runtime-a-sca-s3.test.ts [ packages/rules/tests/regression/runtime-a-sca-s3.test.ts ]
+ FAIL  packages/rules/tests/regression/runtime-a-scathach-s1-defeat.test.ts [ packages/rules/tests/regression/runtime-a-scathach-s1-defeat.test.ts ]
+ FAIL  packages/rules/tests/regression/runtime-a-scathach-s1-mode.test.ts [ packages/rules/tests/regression/runtime-a-scathach-s1-mode.test.ts ]
+ FAIL  packages/rules/tests/regression/runtime-a-scathach-s2.test.ts [ packages/rules/tests/regression/runtime-a-scathach-s2.test.ts ]
+ FAIL  packages/rules/tests/regression/runtime-ability-usage-reference.test.ts [ packages/rules/tests/regression/runtime-ability-usage-reference.test.ts ]
+ FAIL  packages/rules/tests/regression/runtime-anastasia-composition.test.ts [ packages/rules/tests/regression/runtime-anastasia-composition.test.ts ]
+ FAIL  packages/rules/tests/regression/runtime-copy-capability.test.ts [ packages/rules/tests/regression/runtime-copy-capability.test.ts ]
+ FAIL  packages/rules/tests/regression/runtime-copy-x-ruling.test.ts [ packages/rules/tests/regression/runtime-copy-x-ruling.test.ts ]
+ FAIL  packages/rules/tests/regression/runtime-event-clone-dispatch.test.ts [ packages/rules/tests/regression/runtime-event-clone-dispatch.test.ts ]
+ FAIL  packages/rules/tests/regression/runtime-hand-visibility.test.ts [ packages/rules/tests/regression/runtime-hand-visibility.test.ts ]
+ FAIL  packages/rules/tests/regression/runtime-no-military.test.ts [ packages/rules/tests/regression/runtime-no-military.test.ts ]
+ FAIL  packages/rules/tests/regression/runtime-preentry-engagement.test.ts [ packages/rules/tests/regression/runtime-preentry-engagement.test.ts ]
+ FAIL  packages/rules/tests/regression/runtime-siegfried-b56.test.ts [ packages/rules/tests/regression/runtime-siegfried-b56.test.ts ]
+ FAIL  packages/rules/tests/regression/runtime-stheno-b62.test.ts [ packages/rules/tests/regression/runtime-stheno-b62.test.ts ]
+ FAIL  packages/rules/tests/regression/runtime-stored-copy-integration.test.ts [ packages/rules/tests/regression/runtime-stored-copy-integration.test.ts ]
+ FAIL  packages/rules/tests/regression/runtime-tristan-pending-power.test.ts [ packages/rules/tests/regression/runtime-tristan-pending-power.test.ts ]
+ FAIL  packages/rules/tests/regression/runtime-xiangyu-reaction.test.ts [ packages/rules/tests/regression/runtime-xiangyu-reaction.test.ts ]
+Error: Transform failed with 2 errors:
+D:/fd-validation/a-runtime-mainline-align-20261128/packages/rules/src/ability/card-instance-state.ts:63:16: ERROR: Multiple exports with the same name "isStoredCardValueId"
+D:/fd-validation/a-runtime-mainline-align-20261128/packages/rules/src/ability/card-instance-state.ts:63:16: ERROR: The symbol "isStoredCardValueId" has already been declared
+  Plugin: vite:esbuild
+  File: D:/fd-validation/a-runtime-mainline-align-20261128/packages/rules/src/ability/card-instance-state.ts:63:16
+  
+  Multiple exports with the same name "isStoredCardValueId"
+  61 |  
+  62 |  /** IDs are source-local data keys, never prototype/object traversal instructions. */
+  63 |  export function isStoredCardValueId(value: unknown): value is string {
+     |                  ^
+  64 |    return typeof value === 'string' && /^[A-Za-z_][A-Za-z0-9_.-]{0,127}$/.test(value) &&
+  65 |      !['__proto__', 'constructor', 'prototype'].includes(value);
+  
+  The symbol "isStoredCardValueId" has already been declared
+  61 |  
+  62 |  /** IDs are source-local data keys, never prototype/object traversal instructions. */
+  63 |  export function isStoredCardValueId(value: unknown): value is string {
+     |                  ^
+  64 |    return typeof value === 'string' && /^[A-Za-z_][A-Za-z0-9_.-]{0,127}$/.test(value) &&
+  65 |      !['__proto__', 'constructor', 'prototype'].includes(value);
+  
+ ❯ failureErrorWithLog node_modules/esbuild/lib/main.js:1748:15
+ ❯ node_modules/esbuild/lib/main.js:1017:50
+ ❯ responseCallbacks.<computed> node_modules/esbuild/lib/main.js:884:9
+ ❯ handleIncomingPacket node_modules/esbuild/lib/main.js:939:12
+ ❯ Socket.readFromStdout node_modules/esbuild/lib/main.js:862:7
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/73]⎯
+
+ FAIL  packages/rules/tests/executable-card-pack.test.ts [ packages/rules/tests/executable-card-pack.test.ts ]
+ FAIL  packages/rules/tests/regression/runtime-billy-base-multiplier.test.ts [ packages/rules/tests/regression/runtime-billy-base-multiplier.test.ts ]
+ FAIL  packages/rules/tests/regression/runtime-gorgon-residual.test.ts [ packages/rules/tests/regression/runtime-gorgon-residual.test.ts ]
+ FAIL  packages/rules/tests/regression/runtime-sigurd-revealed-source.test.ts [ packages/rules/tests/regression/runtime-sigurd-revealed-source.test.ts ]
+ FAIL  packages/rules/tests/regression/runtime-skadi-castle.test.ts [ packages/rules/tests/regression/runtime-skadi-castle.test.ts ]
+ FAIL  packages/rules/tests/regression/runtime-valkyrie.test.ts [ packages/rules/tests/regression/runtime-valkyrie.test.ts ]
+Error: Failed to resolve entry for package "@fd/content". The package may have incorrect main/module/exports specified in its package.json.
+  Plugin: vite:import-analysis
+  File: D:/fd-validation/a-runtime-mainline-align-20261128/packages/rules/tests/executable-card-pack.test.ts:5:67
+  1  |  import { resolve } from "node:path";
+  2  |  import { describe, expect, it } from "vitest";
+  3  |  import { compileLoadedPlaytestPack, loadPlaytestContentPack } from "@fd/content";
+     |                                                                      ^
+  4  |  import { assertExecutableCardPack, compileExecutableCardPack } from "../src/ability/executable-card-pack";
+  5  |  const workspaceRoot = resolve(".");
+ ❯ packageEntryFailure node_modules/vite/dist/node/chunks/config.js:32820:32
+ ❯ resolvePackageEntry node_modules/vite/dist/node/chunks/config.js:32817:2
+ ❯ tryNodeResolve node_modules/vite/dist/node/chunks/config.js:32720:70
+ ❯ ResolveIdContext.handler node_modules/vite/dist/node/chunks/config.js:32559:16
+ ❯ EnvironmentPluginContainer.resolveId node_modules/vite/dist/node/chunks/config.js:28721:56
+ ❯ TransformPluginContext.resolve node_modules/vite/dist/node/chunks/config.js:28933:13
+ ❯ normalizeUrl node_modules/vite/dist/node/chunks/config.js:27115:22
+ ❯ node_modules/vite/dist/node/chunks/config.js:27181:32
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/73]⎯
+
+ FAIL  packages/rules/tests/regression/golden-card-content-pipeline.test.ts [ packages/rules/tests/regression/golden-card-content-pipeline.test.ts ]
+Error: Failed to resolve entry for package "@fd/content". The package may have incorrect main/module/exports specified in its package.json.
+  Plugin: vite:import-analysis
+  File: D:/fd-validation/a-runtime-mainline-align-20261128/packages/rules/tests/regression/golden-card-content-pipeline.test.ts:6:67
+  2  |  import { resolve } from "node:path";
+  3  |  import { describe, expect, it } from "vitest";
+  4  |  import { compileLoadedPlaytestPack, loadPlaytestContentPack } from "@fd/content";
+     |                                                                      ^
+  5  |  import contentLibrary from "../../../../data/generated/fd-playtest-v1.content-library.json";
+  6  |  import { compileExecutableCardPack } from "../../src/ability/executable-card-pack";
+ ❯ packageEntryFailure node_modules/vite/dist/node/chunks/config.js:32820:32
+ ❯ resolvePackageEntry node_modules/vite/dist/node/chunks/config.js:32817:2
+ ❯ tryNodeResolve node_modules/vite/dist/node/chunks/config.js:32720:70
+ ❯ ResolveIdContext.handler node_modules/vite/dist/node/chunks/config.js:32559:16
+ ❯ EnvironmentPluginContainer.resolveId node_modules/vite/dist/node/chunks/config.js:28721:56
+ ❯ TransformPluginContext.resolve node_modules/vite/dist/node/chunks/config.js:28933:13
+ ❯ normalizeUrl node_modules/vite/dist/node/chunks/config.js:27115:22
+ ❯ node_modules/vite/dist/node/chunks/config.js:27181:32
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/73]⎯
+
+ FAIL  packages/rules/tests/regression/runtime-a-hok-deck.test.ts [ packages/rules/tests/regression/runtime-a-hok-deck.test.ts ]
+ FAIL  packages/rules/tests/regression/runtime-a-ibaraki-b75-deck.test.ts [ packages/rules/tests/regression/runtime-a-ibaraki-b75-deck.test.ts ]
+ FAIL  packages/rules/tests/regression/runtime-legacy-basic-deck.test.ts [ packages/rules/tests/regression/runtime-legacy-basic-deck.test.ts ]
+ FAIL  packages/rules/tests/regression/runtime-restore-explicit-roster.test.ts [ packages/rules/tests/regression/runtime-restore-explicit-roster.test.ts ]
+ FAIL  packages/rules/tests/regression/runtime-tezcat.test.ts [ packages/rules/tests/regression/runtime-tezcat.test.ts ]
+Error: Failed to resolve entry for package "@fd/content". The package may have incorrect main/module/exports specified in its package.json.
+  Plugin: vite:import-analysis
+  File: D:/fd-validation/a-runtime-mainline-align-20261128/packages/rules/tests/regression/runtime-a-hok-deck.test.ts:2:67
+  1  |  import { describe, expect, it } from "vitest";
+  2  |  import { compileLoadedPlaytestPack, loadPlaytestContentPack } from "@fd/content";
+     |                                                                      ^
+  3  |  import { compileExecutableCardPack } from "../../src/ability/executable-card-pack";
+  4  |  import { OUTER_GOD_LIFE_CATEGORY, settlePendingSourceCardReturns } from "../../src/ability/outer-god-life";
+ ❯ packageEntryFailure node_modules/vite/dist/node/chunks/config.js:32820:32
+ ❯ resolvePackageEntry node_modules/vite/dist/node/chunks/config.js:32817:2
+ ❯ tryNodeResolve node_modules/vite/dist/node/chunks/config.js:32720:70
+ ❯ ResolveIdContext.handler node_modules/vite/dist/node/chunks/config.js:32559:16
+ ❯ EnvironmentPluginContainer.resolveId node_modules/vite/dist/node/chunks/config.js:28721:56
+ ❯ TransformPluginContext.resolve node_modules/vite/dist/node/chunks/config.js:28933:13
+ ❯ normalizeUrl node_modules/vite/dist/node/chunks/config.js:27115:22
+ ❯ node_modules/vite/dist/node/chunks/config.js:27181:32
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/73]⎯
+
+ FAIL  packages/rules/tests/regression/runtime-suzuka-wisdom.test.ts [ packages/rules/tests/regression/runtime-suzuka-wisdom.test.ts ]
+ FAIL  packages/rules/tests/regression/runtime-tesla-mana.test.ts [ packages/rules/tests/regression/runtime-tesla-mana.test.ts ]
+Error: Failed to resolve entry for package "@fd/content". The package may have incorrect main/module/exports specified in its package.json.
+  Plugin: vite:import-analysis
+  File: D:/fd-validation/a-runtime-mainline-align-20261128/packages/rules/tests/regression/runtime-suzuka-wisdom.test.ts:5:67
+  3  |  import { describe, expect, it } from "vitest";
+  4  |  import * as rules from "../../src/index";
+  5  |  import { compileLoadedPlaytestPack, loadPlaytestContentPack } from "@fd/content";
+     |                                                                      ^
+  6  |  import { compileExecutableCardPack } from "../../src/ability/executable-card-pack";
+  7  |  import { hasEffectDefeat } from "../../src/ability/effect-defeat";
+ ❯ packageEntryFailure node_modules/vite/dist/node/chunks/config.js:32820:32
+ ❯ resolvePackageEntry node_modules/vite/dist/node/chunks/config.js:32817:2
+ ❯ tryNodeResolve node_modules/vite/dist/node/chunks/config.js:32720:70
+ ❯ ResolveIdContext.handler node_modules/vite/dist/node/chunks/config.js:32559:16
+ ❯ EnvironmentPluginContainer.resolveId node_modules/vite/dist/node/chunks/config.js:28721:56
+ ❯ TransformPluginContext.resolve node_modules/vite/dist/node/chunks/config.js:28933:13
+ ❯ normalizeUrl node_modules/vite/dist/node/chunks/config.js:27115:22
+ ❯ node_modules/vite/dist/node/chunks/config.js:27181:32
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/73]⎯
+
+
+ Test Files  73 failed | 2 passed (75)
+      Tests  10 passed (10)
+   Start at  16:28:37
+   Duration  33.71s (transform 1.41s, setup 0ms, collect 55ms, tests 10ms, environment 13ms, prepare 9.92s)
+

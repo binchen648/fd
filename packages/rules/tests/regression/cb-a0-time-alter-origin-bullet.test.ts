@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { createMatchSession } from '../../src/match-session';
+import { createPostOpeningSession } from '../acceptance/seven-roster-test-helpers';
 
 const sourceDefinition = 'master.kiritsugu.skill.time-alter';
 const abilityId = 'time-alter.action';
@@ -14,6 +15,14 @@ function pass(session: Session, preservedCardId?: string): void {
     return;
   }
   const priority = session.state.players.find((player) => player.seat === session.state.round.prioritySeat)!;
+  if (session.state.round.activePhase === 'advance') {
+    const deploy = session.getPlayerView(priority.id).legalActions.find(action => action.type === 'deploy_player');
+    if (deploy) {
+      const result = session.dispatchPlayerAction(priority.id, deploy);
+      expect(result.ok, JSON.stringify(result.rejection)).toBe(true);
+      return;
+    }
+  }
   if (session.state.round.activePhase === 'action') {
     for (let step = 0; step < 10 && session.getPlayerView(priority.id).actionTurn?.regularPlay !== 'complete'; step++) {
       const actions = session.getPlayerView(priority.id).legalActions;
@@ -26,7 +35,12 @@ function pass(session: Session, preservedCardId?: string): void {
       expect(session.dispatchPlayerAction(priority.id, next!).ok).toBe(true);
     }
   }
-  expect(session.passPriority(priority.id).ok).toBe(true);
+  const result = session.passPriority(priority.id);
+  if (!result.ok && result.rejection?.code === 'battle_settling') {
+    session.runUntilHumanInputOrStop();
+    return;
+  }
+  expect(result.ok, JSON.stringify({ phase: session.state.round.activePhase, rejection: result.rejection })).toBe(true);
 }
 
 function reach(session: Session, playerId: string, phase: string): void {
@@ -45,7 +59,7 @@ function choose(session: Session, playerId: string, selectedIds: string[]) {
 }
 
 function fixture() {
-  const session = createMatchSession({ seed: 20260909, humanPlayerIds: ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7'] });
+  const session = createPostOpeningSession({ seed: 20260909, humanPlayerIds: ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7'] });
   const playerId = session.pairings.find((pairing) => pairing.master.id === 'master.kiritsugu')!.playerId;
   const sourceId = `${playerId}-${sourceDefinition}`;
   reach(session, playerId, 'preparation');
@@ -60,9 +74,8 @@ function fixture() {
   const ordinary = session.getPlayerView(playerId).legalActions.find((entry) => entry.type === 'choose_target')!.candidates[0]!;
   expect(choose(session, playerId, [ordinary]).ok).toBe(true);
   expect(session.state.cards.find((card) => card.instanceId === replacement.instanceId)!.zone).toBe('hand');
-  for (let step = 0; step < 30 && session.state.round.activePhase !== 'round_end'; step++) pass(session, replacement.instanceId);
-  expect(session.state.round.activePhase).toBe('round_end');
-  session.runFullMatch({ maxRounds: 2 });
+  // Settlement may continue through round_end before yielding the next decision.
+  for (let step = 0; step < 60 && session.state.round.roundNumber < 2; step++) pass(session, replacement.instanceId);
   expect(session.state.round.roundNumber).toBe(2);
   reach(session, playerId, 'action');
   return { session, playerId, sourceId, targetId: replacement.instanceId };

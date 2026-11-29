@@ -22,19 +22,16 @@ function setupBattleWinnerScenario(): GameState {
     locationId: "shinto",
     mana: 12,
     vp: 0,
-    militaryResult: 0,
   };
   state.players[1] = {
     ...state.players[1]!,
     locationId: "shinto",
     vp: 0,
-    militaryResult: 0,
   };
   state.players[2] = {
     ...state.players[2]!,
     locationId: "shinto",
     vp: 0,
-    militaryResult: 0,
   };
   (state as unknown as { activeStatuses: Array<Record<string, unknown>> }).activeStatuses = [
     {
@@ -93,11 +90,7 @@ describe("Battle Winner conformance Gate B", () => {
         { playerId: "p1", delta: 1, source: "competition_vp", label: "shinto.competition" },
         { playerId: "p2", delta: 1, source: "competition_vp", label: "shinto.competition" },
       ],
-      militaryAdjustments: [
-        { playerId: "p3", delta: 0 },
-        { playerId: "p1", delta: 0 },
-        { playerId: "p2", delta: 0 },
-      ],
+
     });
     expect(battleResult.participantBreakdowns.map((entry) => entry.playerId)).toEqual(["p3", "p1", "p2"]);
 
@@ -118,9 +111,9 @@ describe("Battle Winner conformance Gate B", () => {
     expect(resolved.players.find((player) => player.id === "p3")?.vp).toBe(0);
 
     const scored = rules.applyBattleScoring(resolved).nextState;
-    expect(scored.players.find((player) => player.id === "p1")).toMatchObject({ vp: 2, militaryResult: 0 });
-    expect(scored.players.find((player) => player.id === "p2")).toMatchObject({ vp: 2, militaryResult: 0 });
-    expect(scored.players.find((player) => player.id === "p3")).toMatchObject({ vp: 0, militaryResult: 0 });
+    expect(scored.players.find((player) => player.id === "p1")).toMatchObject({ vp: 2 });
+    expect(scored.players.find((player) => player.id === "p2")).toMatchObject({ vp: 2 });
+    expect(scored.players.find((player) => player.id === "p3")).toMatchObject({ vp: 0 });
 
     rules.processAbilityEvent(scored, {
       id: "battle-phase:4:battle:shinto:1:result",
@@ -132,9 +125,9 @@ describe("Battle Winner conformance Gate B", () => {
       battlefieldId: "shinto",
       battleResult: { winners: ["p1", "p2"], loserIds: ["p3"] },
     });
-    expect(scored.players.find((player) => player.id === "p1")).toMatchObject({ vp: 4, militaryResult: 0 });
-    expect(scored.players.find((player) => player.id === "p2")).toMatchObject({ vp: 2, militaryResult: 0 });
-    expect(scored.players.find((player) => player.id === "p3")).toMatchObject({ vp: 0, militaryResult: 0 });
+    expect(scored.players.find((player) => player.id === "p1")).toMatchObject({ vp: 4 });
+    expect(scored.players.find((player) => player.id === "p2")).toMatchObject({ vp: 2 });
+    expect(scored.players.find((player) => player.id === "p3")).toMatchObject({ vp: 0 });
     expect(scored.abilityRuntime!.processedEvents).toContain("battle-phase:4:battle:shinto:1:result:lose:p3");
 
     const p1Breakdown = scored.scoringBreakdown.find((entry) => entry.playerId === "p1")!;

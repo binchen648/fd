@@ -1,0 +1,111 @@
+
+ RUN  v3.2.7 D:/fd-validation/a-b-integration-close-20261129
+
+ ❯ packages/rules/tests/match-session.test.ts (30 tests | 1 failed | 29 skipped) 10461ms
+   ↓ MatchSession semi-auto runtime > starts a 7-player match and exposes the first human decision
+   ↓ MatchSession semi-auto runtime > only exposes deployment during the advance phase and awards magic workshop mana
+   ↓ MatchSession semi-auto runtime > filters Kayneth deployment choices through Pride when a lower-VP lone battlefield is available
+   ↓ MatchSession semi-auto runtime > instantiates Ereshkigal starting deck from the reviewed servant overview
+   ↓ MatchSession semi-auto runtime > uses reviewed special basic attack powers
+   ↓ MatchSession semi-auto runtime > instantiates a command spell card in every master command spell zone
+   ↓ MatchSession semi-auto runtime > moves Surveil one step during its authored action-phase target window
+   ↓ MatchSession semi-auto runtime > keeps Luck power without changing the ordinary lower-power battle loser (A3)
+   ↓ MatchSession semi-auto runtime > moves round attack-area basic cards to the owner discard pile at cleanup
+   ↓ MatchSession semi-auto runtime > uses Irisviel proxy text to expose command spells during the advance phase
+   ↓ MatchSession semi-auto runtime > lets Kiritsugu choose one deck card to replace with Origin Bullet during preparation
+   ↓ MatchSession semi-auto runtime > caps magic workshop deployment to one player when the climax situation requires it
+   ↓ MatchSession semi-auto runtime > runs one semi-auto round through the same dispatch path
+   ↓ MatchSession semi-auto runtime > serializes and restores a playable session snapshot
+   ↓ MatchSession semi-auto runtime > authenticates gameplay-affecting MatchSession fields outside GameState
+   ↓ MatchSession semi-auto runtime > keeps independent direct MatchSession lifecycles isolated even under one host secret
+   ↓ MatchSession semi-auto runtime > lets the current human end their action decision and advances priority to the next seat
+   ↓ MatchSession semi-auto runtime > projects response window source and available response choices for the active viewer
+   ↓ MatchSession semi-auto runtime > prepares the official situation deck by burning two non-climax situations
+   ↓ MatchSession semi-auto runtime > uses event deck draws, reveals Shinto events at action start, and keeps printed event VP
+   ↓ MatchSession semi-auto runtime > recycles the event discard pile when the event deck is exhausted
+   ↓ MatchSession semi-auto runtime > scores battle VP from all events at that battlefield plus competition VP
+   ↓ MatchSession semi-auto runtime > places two events per battlefield in the first two climax rounds and three Miyama events in the final round
+   ↓ MatchSession semi-auto runtime > applies situation noble phantasm forbids through backend legal actions
+   ↓ MatchSession semi-auto runtime > adds same-attribute situation power in battle breakdowns
+   ↓ MatchSession semi-auto runtime > round-trips the production Artoria Caster looked-card continuation and rejects modified continuation state
+   ↓ MatchSession semi-auto runtime > authenticates the resolved prefix behind the production Artoria Caster recon continuation
+   ↓ MatchSession semi-auto runtime > restores a replay checkpoint by id
+   ↓ MatchSession semi-auto runtime > runs a three-round event smoke with revealable battle breakdowns
+   × MatchSession semi-auto runtime > runs eleven rounds or pauses with an explicit handled reason 10460ms
+     → Test timed out in 10000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ❯ packages/rules/tests/regression/full-seven-player-match.test.ts (5 tests | 1 failed | 3 skipped) 61451ms
+   ↓ A-MATCH-03 preparation supplies > draws hand supply before situation mana and event placement
+   ↓ A-MATCH-03 preparation supplies > increments the authoritative revision after workshop deployment
+   ↓ A-MATCH-03 preparation supplies > uses remaining deck cards then recycles only its own discard and fills the rest
+   ✓ plays a real seven-human room from round1 through a verified round11 outcome (20260904)  29534ms
+   × plays a real seven-human room from round1 through a verified round11 outcome (20260905) 31917ms
+     → Test timed out in 30000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ❯ packages/rules/tests/acceptance/seven-roster-full-match.test.ts (1 test | 1 failed) 30324ms
+   × A-ACCEPT-06 complete seven-player integration baseline > runs seven human seats with a resource-aware active policy and accepted responses through round eleven 30323ms
+     → Test timed out in 30000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  packages/rules/tests/match-session.test.ts > MatchSession semi-auto runtime > runs eleven rounds or pauses with an explicit handled reason
+Error: Test timed out in 10000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ❯ packages/rules/tests/match-session.test.ts:652:3
+    650|   });
+    651| 
+    652|   it('runs eleven rounds or pauses with an explicit handled reason', (…
+       |   ^
+    653|     const session = createMatchSession({ startingServantIds: reference…
+    654|     const reason = session.runFullMatch({ maxRounds: 11 });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  packages/rules/tests/acceptance/seven-roster-full-match.test.ts > A-ACCEPT-06 complete seven-player integration baseline > runs seven human seats with a resource-aware active policy and accepted responses through round eleven
+Error: Test timed out in 30000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ❯ packages/rules/tests/acceptance/seven-roster-full-match.test.ts:11:3
+      9| // L3 only: the original assertions and 30-second limit are unchanged.
+     10| describe('A-ACCEPT-06 complete seven-player integration baseline', () …
+     11|   it('runs seven human seats with a resource-aware active policy and a…
+       |   ^
+     12|     const hub = createMatchRoomHub();
+     13|     const roomId = 'a-accept-06-active-policy';
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  packages/rules/tests/regression/full-seven-player-match.test.ts > plays a real seven-human room from round1 through a verified round11 outcome (20260905)
+Error: Test timed out in 30000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ❯ packages/rules/tests/regression/full-seven-player-match.test.ts:44:39
+     42| });
+     43| 
+     44| for(const seed of [20260904,20260905])it(`plays a real seven-human roo…
+       |                                       ^
+     45|  const hub=createMatchRoomHub();const roomId=`full-match-${seed}`;
+     46|  hub.createRoom({startingServantIds: referenceSevenServants, roomId,se…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+⎯⎯⎯⎯⎯⎯ Unhandled Errors ⎯⎯⎯⎯⎯⎯
+
+Vitest caught 1 unhandled error during the test run.
+This might cause false positive tests. Resolve unhandled errors to make sure your tests are not affected.
+
+⎯⎯⎯⎯⎯⎯ Unhandled Error ⎯⎯⎯⎯⎯⎯⎯
+Error: [vitest-worker]: Timeout calling "onTaskUpdate"
+ ❯ Object.onTimeoutError node_modules/vitest/dist/chunks/rpc.-pEldfrD.js:53:10
+ ❯ Timeout._onTimeout node_modules/vitest/dist/chunks/index.B521nVV-.js:59:62
+ ❯ listOnTimeout node:internal/timers:605:17
+ ❯ processTimers node:internal/timers:541:7
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+
+
+ Test Files  3 failed (3)
+      Tests  3 failed | 1 passed | 32 skipped (36)
+     Errors  1 error
+   Start at  15:22:08
+   Duration  106.07s (transform 1.20s, setup 0ms, collect 2.40s, tests 102.24s, environment 0ms, prepare 402ms)
+

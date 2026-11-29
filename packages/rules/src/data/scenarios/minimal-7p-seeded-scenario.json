@@ -50,13 +50,13 @@
   "initialState": {
     "id": "match-seeded-001",
     "players": [
-      { "id": "p1", "seat": 1, "status": "active", "masterCardId": "master-1", "servantCardId": "servant-1", "vp": 0, "militaryResult": 0, "mana": 0 },
-      { "id": "p2", "seat": 2, "status": "active", "masterCardId": "master-2", "servantCardId": "servant-2", "vp": 0, "militaryResult": 0, "mana": 0 },
-      { "id": "p3", "seat": 3, "status": "active", "masterCardId": "master-3", "servantCardId": "servant-3", "vp": 0, "militaryResult": 0, "mana": 0 },
-      { "id": "p4", "seat": 4, "status": "active", "masterCardId": "master-4", "servantCardId": "servant-4", "vp": 0, "militaryResult": 0, "mana": 0 },
-      { "id": "p5", "seat": 5, "status": "active", "masterCardId": "master-5", "servantCardId": "servant-5", "vp": 0, "militaryResult": 0, "mana": 0 },
-      { "id": "p6", "seat": 6, "status": "active", "masterCardId": "master-6", "servantCardId": "servant-6", "vp": 0, "militaryResult": 0, "mana": 0 },
-      { "id": "p7", "seat": 7, "status": "active", "masterCardId": "master-7", "servantCardId": "servant-7", "vp": 0, "militaryResult": 0, "mana": 0 }
+      { "id": "p1", "seat": 1, "status": "active", "masterCardId": "master-1", "servantCardId": "servant-1", "vp": 0, "mana": 0 },
+      { "id": "p2", "seat": 2, "status": "active", "masterCardId": "master-2", "servantCardId": "servant-2", "vp": 0, "mana": 0 },
+      { "id": "p3", "seat": 3, "status": "active", "masterCardId": "master-3", "servantCardId": "servant-3", "vp": 0, "mana": 0 },
+      { "id": "p4", "seat": 4, "status": "active", "masterCardId": "master-4", "servantCardId": "servant-4", "vp": 0, "mana": 0 },
+      { "id": "p5", "seat": 5, "status": "active", "masterCardId": "master-5", "servantCardId": "servant-5", "vp": 0, "mana": 0 },
+      { "id": "p6", "seat": 6, "status": "active", "masterCardId": "master-6", "servantCardId": "servant-6", "vp": 0, "mana": 0 },
+      { "id": "p7", "seat": 7, "status": "active", "masterCardId": "master-7", "servantCardId": "servant-7", "vp": 0, "mana": 0 }
     ],
     "round": {
       "roundNumber": 1,

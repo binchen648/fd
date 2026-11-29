@@ -1,0 +1,5 @@
+
+> fd-prototype@0.1.0 content:validate
+> tsx scripts/compile-playtest-content-pack.ts --pack data/packs/fd-playtest-v1/pack.json --validate-only
+
+7 masters, 11 servants, 20 events, 0 blocking issues

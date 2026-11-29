@@ -1,4 +1,6 @@
-import { effectDefeatedPlayerIds } from '../ability/effect-defeat';
+import { effectiveCardDefinition } from '../ability/temporary-attacks';
+import { isUninitializedCardValue } from '../ability/interpreter';
+import { effectDefeatedPlayerIds, immuneToEffectDefeat } from '../ability/effect-defeat';
 import starterPack from "../data/cards/starter-pack.json";
 import type {
   BattleModifierBreakdown,
@@ -13,7 +15,7 @@ import type { LocationDefinition } from "../schema/location";
 import type { VisibilityState } from "../schema/visibility";
 import type { ResolverResult } from "./resolver-contracts";
 import { getLocationById } from "./map-engine";
-import { calculateCardPower, classifyCardPlay, liveOngoing, subjectPlayerIds, hasActiveRuleModifier, matchingActiveRuleModifiers, processAbilityEvent } from '../ability/interpreter';
+import { calculateCardPower, classifyCardPlay, liveOngoing, subjectPlayerIds, hasActiveRuleModifier, matchingActiveRuleModifiers, processAbilityEvent, isProtectedFromOpponentEffects } from '../ability/interpreter';
 import { isAcceptedRoundActiveAttackPaidCostCombatPowerAbility, isAcceptedStaticCombatRewardDistributionAbility } from '../ability/loader';
 import { roundTotalPowerAdjustment } from '../ability/outer-god-life';
 import { clearTransientCardTransformState, getEffectiveCardAttributes } from '../ability/card-instance-state';
@@ -27,7 +29,7 @@ export interface CombatParticipantInput {
   totalPower: number;
   attackTags?: string[];
   /** Physical grouping for per-attack event and situation modifiers. */
-  attackCards?: Array<{ instanceId: string; tags: string[] }>;
+  attackCards?: Array<{ instanceId: string; tags: string[]; power?: number }>;
   externalSkillEffects?: ExternalSkillEffect[];
   terrainSlotIndex?: number;
 }
@@ -196,8 +198,7 @@ function cannotWinBattleThisRound(state: GameState, playerId: string): boolean {
  * 此读点只保护被赋予的败北事实（战前/气息遮断等），不改变正常输赢和军绩。
  */
 function ignoresBattleLossEffects(state: GameState, playerId: string, battlefieldId: CombatResolutionInput["battlefieldId"]): boolean {
-  return !!state.abilityRuntime && state.players.some(player => player.id === playerId && player.locationId === battlefieldId) &&
-    hasActiveRuleModifier(state, playerId, 'immune_to_defeat', 'add', { requireActivation: true });
+  return immuneToEffectDefeat(state, playerId, battlefieldId);
 }
 
 /**
@@ -303,6 +304,7 @@ export function getTotalPowerBreakdowns(
       const scope = node(modifier.definition.scope);
       const subjects = subjectPlayerIds(state, scope, modifier.controllerId, ongoing.sourceCardId);
       if (!subjects.includes(participant.playerId)) continue;
+      if (isProtectedFromOpponentEffects(state, participant.playerId, modifier.controllerId)) continue;
       const applicable = nodes(scope.constraints).every((c) => {
         if (c.type === "opponent_has_no_terrain") return participant.terrainSlotIndex === undefined;
         if (c.type === "is_attack") return true;
@@ -371,9 +373,11 @@ function buildParticipantBreakdown(
 export function deriveBattleParticipantsFromState(
   state: GameState,
   battlefieldId: CombatResolutionInput["battlefieldId"],
+  requestedPlayerIds?: readonly string[],
 ): CombatParticipantInput[] {
   return state.players
-    .filter((player) => player.status === "active" && player.locationId === battlefieldId)
+    .filter((player) => player.status === "active" && player.locationId === battlefieldId &&
+      (requestedPlayerIds === undefined || requestedPlayerIds.includes(player.id)))
     .map((player) => {
       const publicAttackCards = state.cards.filter((card) => {
         if (card.controllerPlayerId !== player.id || !isCombatCardZone(state, card)) {
@@ -422,8 +426,9 @@ export function deriveBattleParticipantsFromState(
         card.controllerPlayerId === player.id && isCombatCardZone(state, card) &&
         state.abilityRuntime!.cardState[card.instanceId]?.active &&
         state.abilityRuntime!.pack.cards[card.definitionId]) : [];
+      const authoredAttackCards: NonNullable<CombatParticipantInput['attackCards']> = [];
       const authoredPower = authoredAttacks.reduce((sum, card) => {
-        if (state.abilityRuntime!.cardState[card.instanceId]?.faceDown || classifyCardPlay(state.abilityRuntime!.pack.cards[card.definitionId]).playKind !== 'attack') return sum + calculateCardPower(state,card.instanceId).value;
+        if (state.abilityRuntime!.cardState[card.instanceId]?.faceDown || classifyCardPlay(effectiveCardDefinition(state, card.instanceId)).playKind !== 'attack') return sum + calculateCardPower(state,card.instanceId).value;
         const tags = getEffectiveCardAttributes(state,card.instanceId);
         const physical = {playerId:player.id,totalPower:0,attackCards:[{instanceId:card.instanceId,tags}]};
         // These per-card environmental terms are also itemized by the aggregate breakdown.
@@ -431,7 +436,9 @@ export function deriveBattleParticipantsFromState(
         const environment = reverseSituationAndEventIfNeeded(state,battlefieldId,physical,
           getSituationBreakdowns(state,physical).concat(getEventBreakdowns(state,battlefieldId,physical)))
           .reduce((total,m) => total+m.value,0);
-        return sum + calculateCardPower(state,card.instanceId,environment).value - environment;
+        const power = calculateCardPower(state,card.instanceId,environment).value;
+        authoredAttackCards.push({ instanceId: card.instanceId, tags, power });
+        return sum + power - environment;
       }, 0);
 
       const terrainSlotIndex = assignedTerrainSlotIndex(state, battlefieldId, player.id);
@@ -447,13 +454,10 @@ export function deriveBattleParticipantsFromState(
       }
       // Only uncompiled legacy attacks use starter-pack tags; authored instances use
       // their effective physical face.
-      const attackCards = publicAttackCards
+      const attackCards: NonNullable<CombatParticipantInput['attackCards']> = publicAttackCards
         .filter(card => !state.abilityRuntime?.pack.cards[card.definitionId])
         .map(card => ({ instanceId: card.instanceId, tags: starterPack.servants.find(entry => entry.id === card.definitionId)!.tags }))
-        .concat(authoredAttacks
-          .filter(card => !state.abilityRuntime!.cardState[card.instanceId]?.faceDown &&
-            classifyCardPlay(state.abilityRuntime!.pack.cards[card.definitionId]).playKind === 'attack')
-          .map(card => ({ instanceId: card.instanceId, tags: getEffectiveCardAttributes(state, card.instanceId) })));
+        .concat(authoredAttackCards);
       const participant = {
         playerId: player.id,
         totalPower: definitions.filter(entry => !state.abilityRuntime?.pack.cards[entry.id]).reduce((sum, entry) => sum + (entry.basePower ?? 0), 0) + authoredPower + persistentPowerAdjustment,
@@ -469,10 +473,15 @@ export function deriveBattleParticipantsFromState(
 /** Current public power only; never runs battle events, scoring, or winner determination. */
 export function projectCurrentPlayerPowers(state: GameState, playerIds: string[]): Record<string, number> {
   const powers: Record<string, number> = {};
-  const locations = new Set(state.players.filter(player => playerIds.includes(player.id)).flatMap(player => player.locationId ? [player.locationId] : []));
-  for (const locationId of locations) {
-    for (const participant of deriveBattleParticipantsFromState(state, locationId)) {
-      if (playerIds.includes(participant.playerId)) powers[participant.playerId] = buildParticipantBreakdown(state, locationId, participant).effectivePower;
+  const pending = state.abilityRuntime?.pendingDecision;
+  for (const player of state.players) {
+    if (!playerIds.includes(player.id) || !player.locationId) continue;
+    try {
+      const [participant] = deriveBattleParticipantsFromState(state, player.locationId, [player.id]);
+      if (participant) powers[player.id] = buildParticipantBreakdown(state, player.locationId, participant).effectivePower;
+    } catch (error) {
+      if (pending?.controllerId !== player.id || pending.context.event?.type !== 'on_card_played' ||
+          !isUninitializedCardValue(error)) throw error;
     }
   }
   return powers;
@@ -576,10 +585,22 @@ function hasWinningFullRewardEachModifier(state: GameState, winnerPlayerIds: str
   });
 }
 
+function strongerMatchingAttackOutcome(participants: CombatParticipantInput[], winnerPlayerIds: string[]) {
+  const ids = winnerPlayerIds.filter(winnerId => {
+    const attacks = participants.find(participant => participant.playerId === winnerId)?.attackCards ?? [];
+    return participants.some(opponent => opponent.playerId !== winnerId &&
+      opponent.attackCards?.some(({ power, tags }) => typeof power === 'number' &&
+        attacks.some(attack => typeof attack.power === 'number' && power > attack.power &&
+          attack.tags.some(tag => tags.includes(tag)))));
+  });
+  return ids.length > 0 ? { strongerMatchingAttackWinnerIds: ids } : {};
+}
+
 function buildBattleResultFromRanked(
   state: GameState,
   battlefieldId: CombatResolutionInput["battlefieldId"],
   ranked: BattleParticipantBreakdown[],
+  participants: CombatParticipantInput[],
   presenceConcealmentDefeatedPlayerIds: string[] = [],
   preBattleDefeatedPlayerIds: string[] = [],
 ): GameState["battleResults"][number] | null {
@@ -640,13 +661,7 @@ function buildBattleResultFromRanked(
     winnerPlayerId: winnerPlayerIds.length === 1 ? winnerPlayerIds[0]! : null,
     margin, vpReward, baseVpPerWinner, eventVpPool, competitionVpPool,
     ...(vpAdjustments.length ? { vpAdjustments } : {}),
-    militaryAdjustments: ranked.map((participant) => {
-      const delta = winnerPlayerIds.includes(participant.playerId)
-        ? margin
-        : -margin;
-      return { playerId: participant.playerId, delta: Object.is(delta, -0) ? 0 : delta };
-
-    }),
+    ...strongerMatchingAttackOutcome(participants, winnerPlayerIds),
     participantBreakdowns: ranked,
   };
 }
@@ -733,7 +748,7 @@ export function resolveBattlefield(
       baseVpPerWinner: 0,
       eventVpPool: 0,
       competitionVpPool: 0,
-      militaryAdjustments: allAssignedDefeated ? [] : loserIds.map((playerId) => ({ playerId, delta: -8 })),
+      ...strongerMatchingAttackOutcome(participants, winnerPlayerIds),
       participantBreakdowns: ranked,
     };
     const nextState: GameState = {
@@ -849,7 +864,7 @@ export function resolveBattlefield(
   const defeatedPreBattleTargets = preBattleTargets.filter((playerId) => !ignoredPreBattleTargets.includes(playerId));
 
   const battleResult = buildBattleResultFromRanked(
-    settlementState, input.battlefieldId, ranked, defeatedPresenceTargets, defeatedPreBattleTargets);
+    settlementState, input.battlefieldId, ranked, participants, defeatedPresenceTargets, defeatedPreBattleTargets);
   const nextBattleResults = battleResult
     ? settlementState.battleResults.concat(battleResult)
     : settlementState.battleResults;

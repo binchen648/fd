@@ -1,0 +1,10 @@
+
+ RUN  v3.2.7 D:/fd-validation/a-b-integration-close-20261129
+
+ ✓ packages/rules/tests/match-session.test.ts (30 tests | 29 skipped) 51ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed | 29 skipped (30)
+   Start at  12:48:40
+   Duration  1.77s (transform 923ms, setup 0ms, collect 1.39s, tests 51ms, environment 0ms, prepare 108ms)
+

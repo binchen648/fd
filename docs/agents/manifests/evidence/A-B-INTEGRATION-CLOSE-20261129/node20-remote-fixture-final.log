@@ -1,0 +1,10 @@
+
+ RUN  v3.2.7 D:/fd-validation/a-b-integration-close-20261129/apps/client
+
+ ✓ src/state/remote-room-fixture.test.ts (12 tests) 350ms
+
+ Test Files  1 passed (1)
+      Tests  12 passed (12)
+   Start at  18:31:35
+   Duration  4.58s (transform 1.37s, setup 291ms, collect 1.90s, tests 350ms, environment 731ms, prepare 122ms)
+

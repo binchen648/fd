@@ -1,0 +1,56 @@
+
+ RUN  v3.2.7 D:/fd-validation/a-b-integration-close-20261129
+
+ ❯ packages/rules/tests/match-session.test.ts (30 tests | 1 failed | 29 skipped) 62ms
+   ↓ MatchSession semi-auto runtime > starts a 7-player match and exposes the first human decision
+   ↓ MatchSession semi-auto runtime > only exposes deployment during the advance phase and awards magic workshop mana
+   ↓ MatchSession semi-auto runtime > filters Kayneth deployment choices through Pride when a lower-VP lone battlefield is available
+   ↓ MatchSession semi-auto runtime > instantiates Ereshkigal starting deck from the reviewed servant overview
+   ↓ MatchSession semi-auto runtime > uses reviewed special basic attack powers
+   ↓ MatchSession semi-auto runtime > instantiates a command spell card in every master command spell zone
+   ↓ MatchSession semi-auto runtime > moves Surveil one step during its authored action-phase target window
+   ↓ MatchSession semi-auto runtime > keeps Luck power without changing the ordinary lower-power battle loser (A3)
+   ↓ MatchSession semi-auto runtime > moves round attack-area basic cards to the owner discard pile at cleanup
+   ↓ MatchSession semi-auto runtime > uses Irisviel proxy text to expose command spells during the advance phase
+   ↓ MatchSession semi-auto runtime > lets Kiritsugu choose one deck card to replace with Origin Bullet during preparation
+   ↓ MatchSession semi-auto runtime > caps magic workshop deployment to one player when the climax situation requires it
+   ↓ MatchSession semi-auto runtime > runs one semi-auto round through the same dispatch path
+   ↓ MatchSession semi-auto runtime > serializes and restores a playable session snapshot
+   ↓ MatchSession semi-auto runtime > authenticates gameplay-affecting MatchSession fields outside GameState
+   ↓ MatchSession semi-auto runtime > keeps independent direct MatchSession lifecycles isolated even under one host secret
+   ↓ MatchSession semi-auto runtime > lets the current human end their action decision and advances priority to the next seat
+   × MatchSession semi-auto runtime > projects response window source and available response choices for the active viewer 61ms
+     → expected "projectAbilityState" to be called 1 times, but got 2 times
+   ↓ MatchSession semi-auto runtime > prepares the official situation deck by burning two non-climax situations
+   ↓ MatchSession semi-auto runtime > uses event deck draws, reveals Shinto events at action start, and keeps printed event VP
+   ↓ MatchSession semi-auto runtime > recycles the event discard pile when the event deck is exhausted
+   ↓ MatchSession semi-auto runtime > scores battle VP from all events at that battlefield plus competition VP
+   ↓ MatchSession semi-auto runtime > places two events per battlefield in the first two climax rounds and three Miyama events in the final round
+   ↓ MatchSession semi-auto runtime > applies situation noble phantasm forbids through backend legal actions
+   ↓ MatchSession semi-auto runtime > adds same-attribute situation power in battle breakdowns
+   ↓ MatchSession semi-auto runtime > round-trips the production Artoria Caster looked-card continuation and rejects modified continuation state
+   ↓ MatchSession semi-auto runtime > authenticates the resolved prefix behind the production Artoria Caster recon continuation
+   ↓ MatchSession semi-auto runtime > restores a replay checkpoint by id
+   ↓ MatchSession semi-auto runtime > runs a three-round event smoke with revealable battle breakdowns
+   ↓ MatchSession semi-auto runtime > runs eleven rounds or pauses with an explicit handled reason
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  packages/rules/tests/match-session.test.ts > MatchSession semi-auto runtime > projects response window source and available response choices for the active viewer
+AssertionError: expected "projectAbilityState" to be called 1 times, but got 2 times
+ ❯ packages/rules/tests/match-session.test.ts:387:32
+    385|     try {
+    386|       projected = session.projectToClientState('p1');
+    387|       expect(nativeProjection).toHaveBeenCalledTimes(1);
+       |                                ^
+    388|     } finally {
+    389|       nativeProjection.mockRestore();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 29 skipped (30)
+   Start at  18:23:10
+   Duration  1.77s (transform 893ms, setup 0ms, collect 1.37s, tests 62ms, environment 0ms, prepare 103ms)
+

@@ -32,7 +32,8 @@ export default function MatchTable({
   onEndTurn = () => undefined,
   canAdjudicate = false,
 }: MatchTableProps) {
-  const [inspectedCard, setInspectedCard] = useState<InspectableCard | null>(null);
+  const [inspectedCardId, setInspectedCardId] = useState<string | null>(null);
+  const setInspectedCard = (card: InspectableCard | null) => setInspectedCardId(card?.instanceId ?? null);
   const [workbenchCollapsed, setWorkbenchCollapsed] = useState(false);
   const [manualWorkbenchFocus, setManualWorkbenchFocus] = useState(false);
   const [showReminder, setShowReminder] = useState(false);
@@ -44,6 +45,10 @@ export default function MatchTable({
   const [dismissedAbilityPrompts, setDismissedAbilityPrompts] = useState<Record<string, true>>({});
   const [abilityPaymentsByAction, setAbilityPaymentsByAction] = useState<Record<string, Record<string, number>>>({});
   const cardsById = useMemo(() => new Map(fixture.cards.map((card) => [card.instanceId, card])), [fixture.cards]);
+  const inspectedCard = inspectedCardId ? cardsById.get(inspectedCardId) ?? null : null;
+  useEffect(() => {
+    if (inspectedCardId && !inspectedCard) setInspectedCardId(null);
+  }, [inspectedCardId, inspectedCard]);
   const situationCard = fixture.situation ? cardsById.get(fixture.situation.cardId) : undefined;
   const activeServerView = usingNonPriorityView && fixture.nonPriorityView
     ? fixture.nonPriorityView
@@ -662,7 +667,7 @@ export default function MatchTable({
                   <p key={entry.playerId}>
                     <b>#{entry.rank}</b>
                     <span>{rankedPlayer?.name ?? entry.playerId}</span>
-                    <small>{entry.vp} VP / 军功 {entry.militaryResult}</small>
+                    <small>{entry.vp} VP</small>
                   </p>
                 );
               })}

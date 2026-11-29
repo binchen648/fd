@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "reservationId": "B-GENERATED-CONTENT-ALIGN-20261129",
+  "taskId": "B-GENERATED-CONTENT-ALIGN-20261129",
+  "owner": "B",
+  "baseCommit": "4e4c937637c44d3f5bb8894e7f82ccad7c35eeeb",
+  "branch": "codex/b-generated-content-align-20261129",
+  "worktree": "D:/fd-worktrees/b-generated-content-align-20261129",
+  "reservedFiles": [
+    "data/generated/fd-playtest-v1.content-library.json",
+    "data/generated/fd-playtest-v1.fixture.json",
+    "data/generated/fd-playtest-v1.evidence-report.json",
+    "docs/agents/manifests/reservations/B-GENERATED-CONTENT-ALIGN-20261129.json",
+    "docs/agents/manifests/receipts/B-GENERATED-CONTENT-ALIGN-20261129.json",
+    "docs/agents/manifests/evidence/B-GENERATED-CONTENT-ALIGN-20261129/compile.log",
+    "docs/agents/manifests/evidence/B-GENERATED-CONTENT-ALIGN-20261129/determinism.log",
+    "docs/agents/manifests/evidence/B-GENERATED-CONTENT-ALIGN-20261129/focused-final.log"
+  ],
+  "reservationStatus": "RELEASED",
+  "createdAt": "2026-11-29T00:00:00+08:00"
+}

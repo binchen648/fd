@@ -1,0 +1,18 @@
+
+> @fd/client@0.1.0 test
+> vitest --config vitest.config.ts --run src/state/remote-room-fixture.test.ts src/state/fd-asset-registry.test.ts src/pages/MatchTable.test.tsx src/components/PlayerSeats.test.tsx src/state/engine-bridge.test.ts
+
+
+ RUN  v3.2.7 D:/fd-validation/a-runtime-mainline-align-20261128/apps/client
+
+ ✓ src/components/PlayerSeats.test.tsx (1 test) 36ms
+ ✓ src/state/engine-bridge.test.ts (5 tests) 14ms
+ ✓ src/state/remote-room-fixture.test.ts (12 tests) 363ms
+ ✓ src/state/fd-asset-registry.test.ts (16 tests) 452ms
+ ✓ src/pages/MatchTable.test.tsx (31 tests) 2367ms
+
+ Test Files  5 passed (5)
+      Tests  65 passed (65)
+   Start at  16:46:21
+   Duration  7.41s (transform 2.39s, setup 3.07s, collect 6.46s, tests 3.23s, environment 7.86s, prepare 855ms)
+

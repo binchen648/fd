@@ -1,0 +1,11 @@
+
+ RUN  v3.2.7 D:/fd-validation/a-b-integration-close-20261129
+
+ ✓ packages/rules/tests/match-session.test.ts (30 tests | 28 skipped) 9425ms
+   ✓ MatchSession semi-auto runtime > runs eleven rounds or pauses with an explicit handled reason  9349ms
+
+ Test Files  1 passed (1)
+      Tests  2 passed | 28 skipped (30)
+   Start at  18:23:40
+   Duration  11.30s (transform 998ms, setup 0ms, collect 1.50s, tests 9.43s, environment 0ms, prepare 101ms)
+

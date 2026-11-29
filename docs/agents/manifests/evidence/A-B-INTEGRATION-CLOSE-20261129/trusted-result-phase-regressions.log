@@ -1,0 +1,14 @@
+
+ RUN  v3.2.7 D:/fd-validation/a-b-integration-close-20261129
+
+ ✓ packages/rules/tests/regression/round-transition.test.ts (16 tests) 2884ms
+   ✓ A-ROUND-02 standard product round transitions > uses rotated order for every phase and visits lower seats before ending  304ms
+   ✓ A-ROUND-02 standard product round transitions > resolves round8 cutoff before rotating and never grants an eliminated seat a turn  305ms
+   ✓ A-ROUND-02 standard product round transitions > continues a signed durable round-end save from the old product room flow  430ms
+ ✓ packages/rules/tests/regression/battle-loss-state-transform.test.ts (9 tests) 105ms
+
+ Test Files  2 passed (2)
+      Tests  25 passed (25)
+   Start at  12:54:04
+   Duration  5.68s (transform 1.15s, setup 0ms, collect 2.06s, tests 2.99s, environment 0ms, prepare 210ms)
+

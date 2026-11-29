@@ -200,17 +200,17 @@ describe('Euryale against the exact generated production library and normal Matc
   session.state.round.startingSeat=owner.seat;
   setAction(session,owner.id);
   const sourceCard=source(session,owner.id,skill1);
-  const ownerCompanion=source(session,owner.id,'basic.magecraft.2');
-  const challengerCards=['basic.agility.5','basic.agility.4'].map(id=>source(session,challenger.id,id));
+  const ownerCompanion=source(session,owner.id,'card.carda2');
+  const challengerCards=['card.cardq5','card.cardq4'].map(id=>source(session,challenger.id,id));
   playPair(session,owner.id,[sourceCard.instanceId,ownerCompanion.instanceId]);
   expect(session.state.abilityRuntime!.cardState[sourceCard.instanceId]!.playedRound).toBe(3);
   const gain=session.dispatchPlayerAction(owner.id,{type:'activate_ability',cardInstanceId:sourceCard.instanceId,abilityId:'servant.euryale.skill.sc-euryale-1.gain-vp'});
   expect(gain.ok,JSON.stringify(gain.rejection)).toBe(true);
   expect(player(session,role).vp).toBe(23);
 
-  // The production constructor gives Achilles two legal basic attacks totaling more base power.
-  expect(rules.cards[challengerCards[0]!.definitionId]!.cardFace.basePower).toBe(5);
-  expect(rules.cards[challengerCards[1]!.definitionId]!.cardFace.basePower).toBe(4);
+  // Printed cardq5/cardq4 have power 7/5; their ID suffix is a card index.
+  expect(rules.cards[challengerCards[0]!.definitionId]!.cardFace.basePower).toBe(7);
+  expect(rules.cards[challengerCards[1]!.definitionId]!.cardFace.basePower).toBe(5);
   const planned=new Map([[challenger.id,challengerCards.map(c=>c.instanceId)]]);
   completeActionTurns(session,planned,[owner.id]);
   session.state.abilityRuntime!.preventEffects=true;
@@ -228,8 +228,8 @@ describe('Euryale against the exact generated production library and normal Matc
   owner.locationId=challenger.locationId='shinto';owner.vp=20;
   session.state.round.startingSeat=owner.seat;
   const skill=source(session,owner.id,skill1);
-  const lowCards=['basic.magecraft.2','basic.strength.2'].map(id=>source(session,owner.id,id));
-  const highCards=['basic.agility.5','basic.agility.4'].map(id=>source(session,challenger.id,id));
+  const lowCards=['card.carda2','card.cardb2'].map(id=>source(session,owner.id,id));
+  const highCards=['card.cardq5','card.cardq4'].map(id=>source(session,challenger.id,id));
   setAction(session,owner.id);
   completeActionTurns(session,new Map([[owner.id,lowCards.map(c=>c.instanceId)],[challenger.id,highCards.map(c=>c.instanceId)]]));
   expect(session.state.abilityRuntime!.cardState[skill.instanceId]?.playedRound).not.toBe(3);

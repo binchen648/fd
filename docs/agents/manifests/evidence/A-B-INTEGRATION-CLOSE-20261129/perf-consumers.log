@@ -1,0 +1,15 @@
+
+ RUN  v3.2.7 D:/fd-validation/a-b-integration-close-20261129
+
+ ✓ packages/rules/tests/regression/runtime-copy-capability.test.ts (21 tests) 2823ms
+ ✓ packages/rules/tests/regression/runtime-tesla-mana.test.ts (13 tests) 397ms
+ ✓ packages/rules/tests/regression/runtime-sigurd-revealed-source.test.ts (6 tests) 630ms
+ ✓ packages/rules/tests/regression/runtime-a-jeanne-s2.test.ts (7 tests) 544ms
+ ✓ packages/rules/tests/regression/runtime-phase-replacement-action-end.test.ts (21 tests) 1869ms
+ ✓ packages/rules/tests/regression/runtime-stored-copy-integration.test.ts (13 tests) 487ms
+
+ Test Files  6 passed (6)
+      Tests  81 passed (81)
+   Start at  15:21:20
+   Duration  11.71s (transform 1.13s, setup 0ms, collect 3.15s, tests 6.75s, environment 1ms, prepare 608ms)
+

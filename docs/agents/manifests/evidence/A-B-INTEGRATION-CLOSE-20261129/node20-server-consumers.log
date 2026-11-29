@@ -1,0 +1,14 @@
+
+ RUN  v3.2.7 D:/fd-validation/a-b-integration-close-20261129/apps/server
+
+ ✓ src/match-server.test.ts (19 tests) 3250ms
+   ✓ match websocket server > crosses a seven-human round boundary and rejects stale/duplicate end-turn after reconnect  721ms
+   ✓ match websocket server > preserves DR-P01 authority through raw WS rejection, replay and authenticated durable restore  550ms
+   ✓ match websocket server > rejects empty/default/invalid HTTP room IDs without replacing the running default room  318ms
+   ✓ match websocket server > rejects raw WS missing/invalid/stale revisions for dispatch and end_turn without mutation or accepted broadcasts  545ms
+
+ Test Files  1 passed (1)
+      Tests  19 passed (19)
+   Start at  18:28:39
+   Duration  6.07s (transform 1.24s, setup 0ms, collect 1.74s, tests 3.25s, environment 0ms, prepare 107ms)
+

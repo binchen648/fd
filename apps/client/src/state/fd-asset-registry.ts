@@ -1,3 +1,4 @@
+import { printedLegacyBasicAttackFace } from '@fd/rules/client';
 import { fdRealAssetManifest } from './fd-asset-manifest';
 
 export const approvedAuthoringMasterIds = [
@@ -79,16 +80,23 @@ const printedMasterSkillOwners: Record<string, keyof typeof fdRealAssetManifest.
 };
 
 const basicAttackLabels = { strength: '力量', agility: '敏捷', magecraft: '魔术' } as const;
-const legacyBasicAttackFamily = { b: 'strength', q: 'agility', a: 'magecraft' } as const;
 
 export function resolveBasicAttackFace(definitionId: string) {
-  const match = /^(?:basic\.(strength|agility|magecraft)\.|card\.card([bqa]))([1-5])$/i.exec(definitionId);
+  const legacy = printedLegacyBasicAttackFace(definitionId);
+  if (legacy) {
+    return {
+      name: legacy.name,
+      attribute: legacy.attribute,
+      power: legacy.basePower,
+      cost: legacy.cost,
+      imageUrl: legacy.cost > 0 ? placeholders.card : `/assets/fd/cards/basic-${legacy.family}-${legacy.basePower}.svg`,
+    };
+  }
+  const match = /^basic\.(strength|agility|magecraft)\.([1-5])$/i.exec(definitionId);
   if (!match) return undefined;
-  const family = match[1]
-    ? match[1].toLowerCase() as keyof typeof basicAttackLabels
-    : legacyBasicAttackFamily[match[2]!.toLowerCase() as keyof typeof legacyBasicAttackFamily];
+  const family = match[1]!.toLowerCase() as keyof typeof basicAttackLabels;
   const attribute = basicAttackLabels[family];
-  const power = Number(match[3]);
+  const power = Number(match[2]);
   return {
     name: `${attribute}攻击 ${power}`,
     attribute,

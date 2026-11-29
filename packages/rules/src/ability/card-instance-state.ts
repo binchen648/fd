@@ -1,4 +1,6 @@
+import { conditionalRevealedSourceAttributes } from './revealed-card-mechanics';
 import { isActiveCardSource } from '../core/card-source-state';
+import { effectiveCardDefinition } from './temporary-attacks';
 import type { GameState } from '../schema/game';
 
 /** Current physical-card attributes after instance-scoped transforms. Printed definitions remain immutable. */
@@ -8,7 +10,7 @@ export function getEffectiveCardAttributes(state: GameState, cardInstanceId: str
   const runtime = state.abilityRuntime;
   const override = runtime?.cardState[cardInstanceId]?.attributeOverrides;
 
-  const printed = runtime?.pack.cards[card.definitionId]?.cardFace.attributes;
+  const printed = effectiveCardDefinition(state, cardInstanceId)?.cardFace.attributes;
   const attributes = override ?? printed;
   const base = Array.isArray(attributes) ? attributes.filter((attribute): attribute is string => typeof attribute === 'string') : [];
   const gained = (runtime?.ongoingEffects ?? []).filter(o => o.sourceCardId === cardInstanceId &&
@@ -16,7 +18,27 @@ export function getEffectiveCardAttributes(state: GameState, cardInstanceId: str
     (o.expiresAtRound === undefined || state.round.roundNumber < o.expiresAtRound)).flatMap(o => o.ruleModifiers)
     .filter(m => m.definition.rule === 'card.attributes' && m.definition.operation === 'add')
     .flatMap(m => Array.isArray(m.definition.attributes) ? m.definition.attributes.filter((a): a is string => typeof a === 'string') : []);
-  return [...new Set([...base,...gained])];
+  const passiveGranted: string[] = [];
+  if (runtime && isActiveCardSource(state, cardInstanceId)) {
+    for (const source of state.cards) {
+      if (source.controllerPlayerId !== card.controllerPlayerId || !['skill', 'attack_area', 'field'].includes(source.zone)) continue;
+      if (runtime.cardState[source.instanceId]?.faceDown) continue;
+      const sourceDef = runtime.pack.cards[source.definitionId];
+      for (const ability of sourceDef?.abilities ?? []) {
+        if (ability.kind !== 'passive' || ability.execution.mode !== 'automatic') continue;
+        for (const mod of ability.ruleModifiers) {
+          if (mod.rule !== 'card.attributes' || mod.operation !== 'add') continue;
+          const scope = (mod.scope && typeof mod.scope === 'object' ? mod.scope : {}) as Record<string, unknown>;
+          const defIds = Array.isArray(scope.definitionIds) ? scope.definitionIds : [];
+          if (!defIds.includes(card.definitionId)) continue;
+          if (Array.isArray(mod.attributes)) {
+            for (const attr of mod.attributes) if (typeof attr === 'string') passiveGranted.push(attr);
+          }
+        }
+      }
+    }
+  }
+  return [...new Set([...base,...gained,...passiveGranted,...conditionalRevealedSourceAttributes(state, cardInstanceId)])];
 }
 
 /** Reverse/attribute transforms are physical-card state and expire whenever that card leaves board zones. */
@@ -27,8 +49,10 @@ export function clearTransientCardTransformState(state: GameState, cardInstanceI
   delete cardState.attributeOverrides;
   delete cardState.values;
   if (state.abilityRuntime) state.abilityRuntime.ongoingEffects = state.abilityRuntime.ongoingEffects.filter(o =>
-    o.sourceCardId !== cardInstanceId || !o.ruleModifiers.some(m => m.definition.rule === 'card.attributes' || m.definition.rule === 'attack.currentPower' && m.definition.operation === 'multiply'));
+    o.sourceCardId !== cardInstanceId || !o.ruleModifiers.some(m => m.definition.rule === 'card.attributes' ||
+      ['attack.basePower','attack.currentPower'].includes(String(m.definition.rule)) && m.definition.operation === 'multiply'));
 }
+
 
 /** IDs are source-local data keys, never prototype/object traversal instructions. */
 export function isStoredCardValueId(value: unknown): value is string {
