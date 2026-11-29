@@ -3,11 +3,24 @@
   "packId": "fd-playtest-v1",
   "summary": {
     "masters": 7,
-    "servants": 11,
+    "servants": 26,
     "events": 20,
     "blockingIssues": 0
   },
   "entities": [
+    {
+      "entityId": "card.x-avenger",
+      "displayName": "复仇者职阶卡（Avenger Class）",
+      "entityKind": "generated",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/奥伯龙·伏提庚.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-02_122619_061.png",
+      "imageIndex": 5,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
     {
       "entityId": "card.x-divine-core",
       "displayName": "女神的神核（Divine Core）",
@@ -1038,6 +1051,201 @@
       ]
     },
     {
+      "entityId": "servant.astolfo",
+      "displayName": "阿斯托尔福",
+      "entityKind": "servant",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/阿斯托尔福.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_163924_703.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.astolfo.overview",
+      "displayName": "阿斯托尔福",
+      "entityKind": "servant_overview",
+      "capabilityStatus": "FULL",
+      "htmPath": "chm-extract/阿斯托尔福.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_163924_703.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.astolfo.skill.sc-astolfo-1",
+      "displayName": "唤起恐慌之魔笛",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/阿斯托尔福.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_163924_703.png",
+      "imageIndex": 1,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.astolfo.skill.sc-astolfo-2",
+      "displayName": "一碰就倒！",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/阿斯托尔福.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_163924_703.png",
+      "imageIndex": 3,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.astolfo.skill.sc-astolfo-3",
+      "displayName": "破却宣言",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/阿斯托尔福.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_163924_703.png",
+      "imageIndex": 2,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.barghest",
+      "displayName": "巴格斯特",
+      "entityKind": "servant",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/巴格斯特.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-10-31_212704_165.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.barghest.overview",
+      "displayName": "巴格斯特",
+      "entityKind": "servant_overview",
+      "capabilityStatus": "FULL",
+      "htmPath": "chm-extract/巴格斯特.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-10-31_212704_165.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.barghest.skill.sc-barghest-1",
+      "displayName": "魔性束缚",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/巴格斯特.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-10-31_212704_165.png",
+      "imageIndex": 3,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.barghest.skill.sc-barghest-2",
+      "displayName": "捕食日轮之角",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/巴格斯特.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-10-31_212704_165.png",
+      "imageIndex": 1,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.barghest.skill.sc-barghest-3",
+      "displayName": "吞天食日",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/巴格斯特.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-10-31_212704_165.png",
+      "imageIndex": 2,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.billy",
+      "displayName": "比利小子",
+      "entityKind": "servant",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/比利小子.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_155412_435.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.billy.overview",
+      "displayName": "比利小子",
+      "entityKind": "servant_overview",
+      "capabilityStatus": "FULL",
+      "htmPath": "chm-extract/比利小子.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_155412_435.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.billy.skill.sc-billy-1",
+      "displayName": "坏音霹雳",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/比利小子.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_155422_859.png",
+      "imageIndex": 1,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.billy.skill.sc-billy-2",
+      "displayName": "坏音霹雳",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/比利小子.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_155422_859.png",
+      "imageIndex": 2,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.billy.skill.sc-billy-3",
+      "displayName": "快速拔枪",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/比利小子.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_155422_859.png",
+      "imageIndex": 3,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
       "entityId": "servant.drake",
       "displayName": "弗朗西斯·德雷克",
       "entityKind": "servant",
@@ -1227,6 +1435,214 @@
       "htmPath": "chm-extract/尤瑞艾莉.htm",
       "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_160409_161.png",
       "imageIndex": 2,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.hassan",
+      "displayName": "哈桑·萨巴赫(咒腕)",
+      "entityKind": "servant",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/哈桑·萨巴赫(咒腕).htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_212532_416.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.hassan.overview",
+      "displayName": "哈桑·萨巴赫(咒腕)",
+      "entityKind": "servant_overview",
+      "capabilityStatus": "FULL",
+      "htmPath": "chm-extract/哈桑·萨巴赫(咒腕).htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_212532_416.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.hassan.skill.sc-hassan-1",
+      "displayName": "气息遮断",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/哈桑·萨巴赫(咒腕).htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_212532_416.png",
+      "imageIndex": 1,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.hassan.skill.sc-hassan-2",
+      "displayName": "自我改造",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/哈桑·萨巴赫(咒腕).htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_212532_416.png",
+      "imageIndex": 2,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.hassan.skill.sc-hassan-np",
+      "displayName": "妄想心音",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/哈桑·萨巴赫(咒腕).htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_212532_416.png",
+      "imageIndex": 3,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.hokusai",
+      "displayName": "葛饰北斋",
+      "entityKind": "servant",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/葛饰北斋.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-02_123913_348.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.hokusai.overview",
+      "displayName": "葛饰北斋",
+      "entityKind": "servant_overview",
+      "capabilityStatus": "FULL",
+      "htmPath": "chm-extract/葛饰北斋.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-02_123913_348.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.hokusai.skill.sc-hokusai-1",
+      "displayName": "色彩的彼界",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/葛饰北斋.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-02_123913_348.png",
+      "imageIndex": 3,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.hokusai.skill.sc-hokusai-2",
+      "displayName": "森罗万象",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/葛饰北斋.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-02_123913_348.png",
+      "imageIndex": 4,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.hokusai.skill.sc-hokusai-3",
+      "displayName": "富岳三十六景",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/葛饰北斋.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-02_123913_348.png",
+      "imageIndex": 2,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.hokusai.skill.sc-hokusai-4",
+      "displayName": "领域外生命",
+      "entityKind": "generated",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/葛饰北斋.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-02_123913_348.png",
+      "imageIndex": 1,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.ibaraki",
+      "displayName": "茨木童子",
+      "entityKind": "servant",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/茨木童子.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-02_113143_954.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.ibaraki.overview",
+      "displayName": "茨木童子",
+      "entityKind": "servant_overview",
+      "capabilityStatus": "FULL",
+      "htmPath": "chm-extract/茨木童子.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-02_113143_954.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.ibaraki.skill.sc-ibaraki-1",
+      "displayName": "大江之鬼闹",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/茨木童子.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-02_113143_954.png",
+      "imageIndex": 1,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.ibaraki.skill.sc-ibaraki-2",
+      "displayName": "沸腾之血",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/茨木童子.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-02_113143_954.png",
+      "imageIndex": 2,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.ibaraki.skill.sc-ibaraki-3",
+      "displayName": "罗生门大怨起",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/茨木童子.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-02_113143_954.png",
+      "imageIndex": 3,
       "reviewedAgainstImage": true,
       "issueCodes": [
         "SOURCE_ASSET_UNVERIFIED"
@@ -1493,6 +1909,539 @@
       ]
     },
     {
+      "entityId": "servant.muramasa",
+      "displayName": "千子村正",
+      "entityKind": "servant",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/千子村正.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-10-31_184331_255.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.muramasa.overview",
+      "displayName": "千子村正",
+      "entityKind": "servant_overview",
+      "capabilityStatus": "FULL",
+      "htmPath": "chm-extract/千子村正.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-10-31_184331_255.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.muramasa.skill.sc-muramasa-1",
+      "displayName": "无元剑制",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/千子村正.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-10-31_184331_255.png",
+      "imageIndex": 3,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.muramasa.skill.sc-muramasa-2",
+      "displayName": "试斩",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/千子村正.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-10-31_184331_255.png",
+      "imageIndex": 2,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.muramasa.skill.sc-muramasa-3",
+      "displayName": "他人格（Alter Ego Class）",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/千子村正.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-10-31_184331_255.png",
+      "imageIndex": 1,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.oberon",
+      "displayName": "奥伯龙·伏提庚",
+      "entityKind": "servant",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/奥伯龙·伏提庚.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-02_122619_061.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.oberon.overview",
+      "displayName": "奥伯龙·伏提庚",
+      "entityKind": "servant_overview",
+      "capabilityStatus": "FULL",
+      "htmPath": "chm-extract/奥伯龙·伏提庚.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-02_122619_061.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.oberon.skill.sc-oberon-1",
+      "displayName": "与彼方同坠的梦之瞳眸",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/奥伯龙·伏提庚.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-02_122619_061.png",
+      "imageIndex": 3,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.oberon.skill.sc-oberon-2",
+      "displayName": "伪装者",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/奥伯龙·伏提庚.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-02_122619_061.png",
+      "imageIndex": 4,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.oberon.skill.sc-oberon-3",
+      "displayName": "裁决者",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/奥伯龙·伏提庚.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-02_122619_061.png",
+      "imageIndex": 1,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.oberon.skill.sc-oberon-4",
+      "displayName": "裁决者令咒",
+      "entityKind": "generated",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/奥伯龙·伏提庚.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-02_122619_061.png",
+      "imageIndex": 2,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.ozymandias",
+      "displayName": "奥兹曼迪亚斯",
+      "entityKind": "servant",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/奥兹曼迪亚斯.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_164843_061.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.ozymandias.overview",
+      "displayName": "奥兹曼迪亚斯",
+      "entityKind": "servant_overview",
+      "capabilityStatus": "FULL",
+      "htmPath": "chm-extract/奥兹曼迪亚斯.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_164843_061.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.ozymandias.skill.sc-ozymandias-1",
+      "displayName": "光辉大复合神殿",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/奥兹曼迪亚斯.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_164843_061.png",
+      "imageIndex": 2,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.ozymandias.skill.sc-ozymandias-2",
+      "displayName": "热砂狮身兽",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/奥兹曼迪亚斯.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_164843_061.png",
+      "imageIndex": 1,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.ozymandias.skill.sc-ozymandias-3",
+      "displayName": "丹德拉大电球",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/奥兹曼迪亚斯.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_164843_061.png",
+      "imageIndex": 3,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.siegfried",
+      "displayName": "齐格飞",
+      "entityKind": "servant",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/齐格飞.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-10-31_184155_183.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.siegfried.overview",
+      "displayName": "齐格飞",
+      "entityKind": "servant_overview",
+      "capabilityStatus": "FULL",
+      "htmPath": "chm-extract/齐格飞.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-10-31_184155_183.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.siegfried.skill.sc-siegfried-1",
+      "displayName": "隐身衣",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/齐格飞.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-10-31_184155_183.png",
+      "imageIndex": 1,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.siegfried.skill.sc-siegfried-2",
+      "displayName": "恶龙之血铠",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/齐格飞.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-10-31_184155_183.png",
+      "imageIndex": 2,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.siegfried.skill.sc-siegfried-3",
+      "displayName": "幻想大剑·天魔失坠",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/齐格飞.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-10-31_184155_183.png",
+      "imageIndex": 3,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.sigurd",
+      "displayName": "齐格鲁德",
+      "entityKind": "servant",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/Sigurd.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-10-31_184043_503.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.sigurd.overview",
+      "displayName": "齐格鲁德",
+      "entityKind": "servant_overview",
+      "capabilityStatus": "FULL",
+      "htmPath": "chm-extract/Sigurd.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-10-31_184043_503.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.sigurd.skill.sc-sigurd-1",
+      "displayName": "破灭之黎明",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/Sigurd.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-10-31_184043_503.png",
+      "imageIndex": 1,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.sigurd.skill.sc-sigurd-2",
+      "displayName": "坏劫之天轮",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/Sigurd.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-10-31_184043_503.png",
+      "imageIndex": 2,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.sigurd.skill.sc-sigurd-3",
+      "displayName": "里迪尔·赫萝蒂",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/Sigurd.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-10-31_184043_503.png",
+      "imageIndex": 3,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.stheno",
+      "displayName": "斯忒诺",
+      "entityKind": "servant",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/斯忒诺.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_213906_078.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.stheno.overview",
+      "displayName": "斯忒诺",
+      "entityKind": "servant_overview",
+      "capabilityStatus": "FULL",
+      "htmPath": "chm-extract/斯忒诺.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_213906_078.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.stheno.skill.sc-stheno-1",
+      "displayName": "气息遮断（Assassin Class）",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/斯忒诺.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_213906_078.png",
+      "imageIndex": 1,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.stheno.skill.sc-stheno-2",
+      "displayName": "女神的微笑",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/斯忒诺.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_213906_078.png",
+      "imageIndex": 2,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.stheno.skill.sc-stheno-3",
+      "displayName": "女神的神核",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/斯忒诺.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_213906_078.png",
+      "imageIndex": 3,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.suzuka",
+      "displayName": "铃鹿御前",
+      "entityKind": "servant",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/铃鹿御前.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-10-31_213233_669.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.suzuka.overview",
+      "displayName": "铃鹿御前",
+      "entityKind": "servant_overview",
+      "capabilityStatus": "FULL",
+      "htmPath": "chm-extract/铃鹿御前.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-10-31_213233_669.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.suzuka.skill.sc-suzuka-1",
+      "displayName": "才智的祝福",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/铃鹿御前.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-10-31_213233_669.png",
+      "imageIndex": 1,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.suzuka.skill.sc-suzuka-2",
+      "displayName": "天鬼雨",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/铃鹿御前.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-10-31_213233_669.png",
+      "imageIndex": 2,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.suzuka.skill.sc-suzuka-3",
+      "displayName": "三千大千世界",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/铃鹿御前.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-10-31_213233_669.png",
+      "imageIndex": 3,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.tesla",
+      "displayName": "尼古拉·特斯拉",
+      "entityKind": "servant",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/尼古拉·特斯拉.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_155332_708.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.tesla.overview",
+      "displayName": "尼古拉·特斯拉",
+      "entityKind": "servant_overview",
+      "capabilityStatus": "FULL",
+      "htmPath": "chm-extract/尼古拉·特斯拉.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_155332_708.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.tesla.skill.sc-tesla-1",
+      "displayName": "雷电之手",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/尼古拉·特斯拉.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_155332_708.png",
+      "imageIndex": 1,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.tesla.skill.sc-tesla-2",
+      "displayName": "人类神话·雷电降临",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/尼古拉·特斯拉.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_155332_708.png",
+      "imageIndex": 2,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.tesla.skill.sc-tesla-3",
+      "displayName": "人类神话·雷电降临",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/尼古拉·特斯拉.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_155332_708.png",
+      "imageIndex": 3,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
       "entityId": "servant.tomoe",
       "displayName": "巴御前",
       "entityKind": "servant",
@@ -1556,9 +2505,81 @@
       "issueCodes": [
         "SOURCE_ASSET_UNVERIFIED"
       ]
+    },
+    {
+      "entityId": "servant.xiangyu",
+      "displayName": "项羽",
+      "entityKind": "servant",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/项羽.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-02_112517_851.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.xiangyu.overview",
+      "displayName": "项羽",
+      "entityKind": "servant_overview",
+      "capabilityStatus": "FULL",
+      "htmPath": "chm-extract/项羽.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-02_112517_851.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.xiangyu.skill.sc-xiangyu-1",
+      "displayName": "战术躯体",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/项羽.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-02_112517_851.png",
+      "imageIndex": 1,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.xiangyu.skill.sc-xiangyu-2",
+      "displayName": "霸王之武",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/项羽.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-02_112517_851.png",
+      "imageIndex": 2,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.xiangyu.skill.sc-xiangyu-3",
+      "displayName": "力拔山兮气盖世",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/项羽.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-02_112517_851.png",
+      "imageIndex": 3,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
     }
   ],
   "issues": [
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "card.x-avenger source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-02_122619_061.png",
+      "entityId": "card.x-avenger",
+      "field": "source.imagePath",
+      "blocking": false
+    },
     {
       "code": "SOURCE_ASSET_UNVERIFIED",
       "message": "card.x-divine-core source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-01_160414_386.png",
@@ -2128,6 +3149,111 @@
     },
     {
       "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.astolfo source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-01_163924_703.png",
+      "entityId": "servant.astolfo",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.astolfo.overview source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-01_163924_703.png",
+      "entityId": "servant.astolfo.overview",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.astolfo.skill.sc-astolfo-1 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-01_163924_703.png",
+      "entityId": "servant.astolfo.skill.sc-astolfo-1",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.astolfo.skill.sc-astolfo-2 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-01_163924_703.png",
+      "entityId": "servant.astolfo.skill.sc-astolfo-2",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.astolfo.skill.sc-astolfo-3 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-01_163924_703.png",
+      "entityId": "servant.astolfo.skill.sc-astolfo-3",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.barghest source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-10-31_212704_165.png",
+      "entityId": "servant.barghest",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.barghest.overview source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-10-31_212704_165.png",
+      "entityId": "servant.barghest.overview",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.barghest.skill.sc-barghest-1 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-10-31_212704_165.png",
+      "entityId": "servant.barghest.skill.sc-barghest-1",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.barghest.skill.sc-barghest-2 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-10-31_212704_165.png",
+      "entityId": "servant.barghest.skill.sc-barghest-2",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.barghest.skill.sc-barghest-3 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-10-31_212704_165.png",
+      "entityId": "servant.barghest.skill.sc-barghest-3",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.billy source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-01_155412_435.png",
+      "entityId": "servant.billy",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.billy.overview source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-01_155412_435.png",
+      "entityId": "servant.billy.overview",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.billy.skill.sc-billy-1 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-01_155422_859.png",
+      "entityId": "servant.billy.skill.sc-billy-1",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.billy.skill.sc-billy-2 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-01_155422_859.png",
+      "entityId": "servant.billy.skill.sc-billy-2",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.billy.skill.sc-billy-3 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-01_155422_859.png",
+      "entityId": "servant.billy.skill.sc-billy-3",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
       "message": "servant.drake source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-01_164705_550.png",
       "entityId": "servant.drake",
       "field": "source.imagePath",
@@ -2228,6 +3354,118 @@
       "code": "SOURCE_ASSET_UNVERIFIED",
       "message": "servant.euryale.skill.sc-euryale-3 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-01_160409_161.png",
       "entityId": "servant.euryale.skill.sc-euryale-3",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.hassan source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-01_212532_416.png",
+      "entityId": "servant.hassan",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.hassan.overview source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-01_212532_416.png",
+      "entityId": "servant.hassan.overview",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.hassan.skill.sc-hassan-1 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-01_212532_416.png",
+      "entityId": "servant.hassan.skill.sc-hassan-1",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.hassan.skill.sc-hassan-2 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-01_212532_416.png",
+      "entityId": "servant.hassan.skill.sc-hassan-2",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.hassan.skill.sc-hassan-np source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-01_212532_416.png",
+      "entityId": "servant.hassan.skill.sc-hassan-np",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.hokusai source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-02_123913_348.png",
+      "entityId": "servant.hokusai",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.hokusai.overview source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-02_123913_348.png",
+      "entityId": "servant.hokusai.overview",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.hokusai.skill.sc-hokusai-1 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-02_123913_348.png",
+      "entityId": "servant.hokusai.skill.sc-hokusai-1",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.hokusai.skill.sc-hokusai-2 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-02_123913_348.png",
+      "entityId": "servant.hokusai.skill.sc-hokusai-2",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.hokusai.skill.sc-hokusai-3 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-02_123913_348.png",
+      "entityId": "servant.hokusai.skill.sc-hokusai-3",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.hokusai.skill.sc-hokusai-4 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-02_123913_348.png",
+      "entityId": "servant.hokusai.skill.sc-hokusai-4",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.ibaraki source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-02_113143_954.png",
+      "entityId": "servant.ibaraki",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.ibaraki.overview source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-02_113143_954.png",
+      "entityId": "servant.ibaraki.overview",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.ibaraki.skill.sc-ibaraki-1 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-02_113143_954.png",
+      "entityId": "servant.ibaraki.skill.sc-ibaraki-1",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.ibaraki.skill.sc-ibaraki-2 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-02_113143_954.png",
+      "entityId": "servant.ibaraki.skill.sc-ibaraki-2",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.ibaraki.skill.sc-ibaraki-3 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-02_113143_954.png",
+      "entityId": "servant.ibaraki.skill.sc-ibaraki-3",
       "field": "source.imagePath",
       "blocking": false
     },
@@ -2373,6 +3611,293 @@
     },
     {
       "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.muramasa source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-10-31_184331_255.png",
+      "entityId": "servant.muramasa",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.muramasa.overview source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-10-31_184331_255.png",
+      "entityId": "servant.muramasa.overview",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.muramasa.skill.sc-muramasa-1 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-10-31_184331_255.png",
+      "entityId": "servant.muramasa.skill.sc-muramasa-1",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.muramasa.skill.sc-muramasa-2 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-10-31_184331_255.png",
+      "entityId": "servant.muramasa.skill.sc-muramasa-2",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.muramasa.skill.sc-muramasa-3 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-10-31_184331_255.png",
+      "entityId": "servant.muramasa.skill.sc-muramasa-3",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.oberon source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-02_122619_061.png",
+      "entityId": "servant.oberon",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.oberon.overview source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-02_122619_061.png",
+      "entityId": "servant.oberon.overview",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.oberon.skill.sc-oberon-1 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-02_122619_061.png",
+      "entityId": "servant.oberon.skill.sc-oberon-1",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.oberon.skill.sc-oberon-2 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-02_122619_061.png",
+      "entityId": "servant.oberon.skill.sc-oberon-2",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.oberon.skill.sc-oberon-3 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-02_122619_061.png",
+      "entityId": "servant.oberon.skill.sc-oberon-3",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.oberon.skill.sc-oberon-4 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-02_122619_061.png",
+      "entityId": "servant.oberon.skill.sc-oberon-4",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.ozymandias source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-01_164843_061.png",
+      "entityId": "servant.ozymandias",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.ozymandias.overview source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-01_164843_061.png",
+      "entityId": "servant.ozymandias.overview",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.ozymandias.skill.sc-ozymandias-1 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-01_164843_061.png",
+      "entityId": "servant.ozymandias.skill.sc-ozymandias-1",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.ozymandias.skill.sc-ozymandias-2 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-01_164843_061.png",
+      "entityId": "servant.ozymandias.skill.sc-ozymandias-2",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.ozymandias.skill.sc-ozymandias-3 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-01_164843_061.png",
+      "entityId": "servant.ozymandias.skill.sc-ozymandias-3",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.siegfried source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-10-31_184155_183.png",
+      "entityId": "servant.siegfried",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.siegfried.overview source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-10-31_184155_183.png",
+      "entityId": "servant.siegfried.overview",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.siegfried.skill.sc-siegfried-1 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-10-31_184155_183.png",
+      "entityId": "servant.siegfried.skill.sc-siegfried-1",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.siegfried.skill.sc-siegfried-2 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-10-31_184155_183.png",
+      "entityId": "servant.siegfried.skill.sc-siegfried-2",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.siegfried.skill.sc-siegfried-3 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-10-31_184155_183.png",
+      "entityId": "servant.siegfried.skill.sc-siegfried-3",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.sigurd source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-10-31_184043_503.png",
+      "entityId": "servant.sigurd",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.sigurd.overview source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-10-31_184043_503.png",
+      "entityId": "servant.sigurd.overview",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.sigurd.skill.sc-sigurd-1 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-10-31_184043_503.png",
+      "entityId": "servant.sigurd.skill.sc-sigurd-1",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.sigurd.skill.sc-sigurd-2 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-10-31_184043_503.png",
+      "entityId": "servant.sigurd.skill.sc-sigurd-2",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.sigurd.skill.sc-sigurd-3 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-10-31_184043_503.png",
+      "entityId": "servant.sigurd.skill.sc-sigurd-3",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.stheno source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-01_213906_078.png",
+      "entityId": "servant.stheno",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.stheno.overview source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-01_213906_078.png",
+      "entityId": "servant.stheno.overview",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.stheno.skill.sc-stheno-1 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-01_213906_078.png",
+      "entityId": "servant.stheno.skill.sc-stheno-1",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.stheno.skill.sc-stheno-2 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-01_213906_078.png",
+      "entityId": "servant.stheno.skill.sc-stheno-2",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.stheno.skill.sc-stheno-3 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-01_213906_078.png",
+      "entityId": "servant.stheno.skill.sc-stheno-3",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.suzuka source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-10-31_213233_669.png",
+      "entityId": "servant.suzuka",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.suzuka.overview source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-10-31_213233_669.png",
+      "entityId": "servant.suzuka.overview",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.suzuka.skill.sc-suzuka-1 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-10-31_213233_669.png",
+      "entityId": "servant.suzuka.skill.sc-suzuka-1",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.suzuka.skill.sc-suzuka-2 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-10-31_213233_669.png",
+      "entityId": "servant.suzuka.skill.sc-suzuka-2",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.suzuka.skill.sc-suzuka-3 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-10-31_213233_669.png",
+      "entityId": "servant.suzuka.skill.sc-suzuka-3",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.tesla source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-01_155332_708.png",
+      "entityId": "servant.tesla",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.tesla.overview source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-01_155332_708.png",
+      "entityId": "servant.tesla.overview",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.tesla.skill.sc-tesla-1 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-01_155332_708.png",
+      "entityId": "servant.tesla.skill.sc-tesla-1",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.tesla.skill.sc-tesla-2 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-01_155332_708.png",
+      "entityId": "servant.tesla.skill.sc-tesla-2",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.tesla.skill.sc-tesla-3 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-01_155332_708.png",
+      "entityId": "servant.tesla.skill.sc-tesla-3",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
       "message": "servant.tomoe source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-01_160023_403.png",
       "entityId": "servant.tomoe",
       "field": "source.imagePath",
@@ -2403,6 +3928,41 @@
       "code": "SOURCE_ASSET_UNVERIFIED",
       "message": "servant.tomoe.skill.sc-tomoe-3 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-01_160032_219.png",
       "entityId": "servant.tomoe.skill.sc-tomoe-3",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.xiangyu source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-02_112517_851.png",
+      "entityId": "servant.xiangyu",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.xiangyu.overview source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-02_112517_851.png",
+      "entityId": "servant.xiangyu.overview",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.xiangyu.skill.sc-xiangyu-1 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-02_112517_851.png",
+      "entityId": "servant.xiangyu.skill.sc-xiangyu-1",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.xiangyu.skill.sc-xiangyu-2 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-02_112517_851.png",
+      "entityId": "servant.xiangyu.skill.sc-xiangyu-2",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.xiangyu.skill.sc-xiangyu-3 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-02_112517_851.png",
+      "entityId": "servant.xiangyu.skill.sc-xiangyu-3",
       "field": "source.imagePath",
       "blocking": false
     }

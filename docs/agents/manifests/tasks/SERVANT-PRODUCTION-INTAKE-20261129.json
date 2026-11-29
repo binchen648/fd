@@ -46,9 +46,10 @@
     "packages/rules/tests/fixtures/siegfried-s2-consumer-migration-frozen-179b637d.json",
     "packages/rules/tests/siegfried-s2-consumer-migration.test.ts",
     "packages/rules/tests/regression/runtime-legacy-basic-deck.test.ts",
-    "packages/rules/tests/regression/runtime-restore-explicit-roster.test.ts"
+    "packages/rules/tests/regression/runtime-restore-explicit-roster.test.ts",
+    "data/generated/fd-playtest-v1.evidence-report.json"
   ],
-  "allowedScope": "Selective exact frozen B114 archives into production authoring and pack; compile generated library; add real seven-seat swap focused initialization/restore and existing direct ability tests. Existing printed semantics immutable. Exclude blocked characters; update exact CLI roster count assertions as required by legitimate pool expansion. Correct only admitted-roster duplicate fixture insertion/old absence assertions in five directly affected historical capability test fixtures; preserve all business/rollback assertions. Preserve immutable historical Stheno two-skill migration fixture and update exact admitted/non-admitted boundary tests for Stheno/Oberon.",
+  "allowedScope": "Selective exact frozen B114 archives into production authoring and pack; compile generated library; add real seven-seat swap focused initialization/restore and existing direct ability tests. Existing printed semantics immutable. Exclude blocked characters; update exact CLI roster count assertions as required by legitimate pool expansion. Correct only admitted-roster duplicate fixture insertion/old absence assertions in five directly affected historical capability test fixtures; preserve all business/rollback assertions. Preserve immutable historical Stheno two-skill migration fixture and update exact admitted/non-admitted boundary tests for Stheno/Oberon. Regenerate paired evidence-report artifact as required by standard deterministic generated-content verifier.",
   "forbiddenScope": [
     "Shared Runtime source changes",
     "Timeout fixes or timeout/assertion relaxation",
@@ -91,12 +92,12 @@
     "valkyrie",
     "xiangyu"
   ],
-  "status": "PREFLIGHT_SCREENING",
+  "status": "AWAIT_INDEPENDENT_FINAL_REVIEW",
   "knownBlockers": [
     "Main10s full-match timeout deferred by user; protected gates remain"
   ],
   "value": "Increase playable servant pool with delivered Runtime and frozen B content",
-  "review": "PENDING",
+  "review": "PENDING /root/servant_intake_final_review; prior reviewers usage limit, no final PASS claimed",
   "candidateServants": [
     "astolfo",
     "barghest",
@@ -119,5 +120,9 @@
     "valkyrie": "Partial Commander/deck contracts and missing source images",
     "tezcat": "Frozen B114 Warrior text contradicts later user-authoritative printed card/ruling",
     "darius": "S2 three has_card_id aliases collapse to identical ID, +1 applied3times; actual5 not3 power"
-  }
+  },
+  "candidateSha": "ff534055aa3d9f5de0b4ba6749e2ee0e2e1ec0b2",
+  "actualProductionServants": 26,
+  "actualIncomingServants": 15,
+  "testResult": "365 root cases covered by363 unaffected passes +2 corrected production guards; client33pass; affected typechecks and production build exit0"
 }

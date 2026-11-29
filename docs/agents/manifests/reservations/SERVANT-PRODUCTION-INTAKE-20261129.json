@@ -47,7 +47,8 @@
     "packages/rules/tests/fixtures/siegfried-s2-consumer-migration-frozen-179b637d.json",
     "packages/rules/tests/siegfried-s2-consumer-migration.test.ts",
     "packages/rules/tests/regression/runtime-legacy-basic-deck.test.ts",
-    "packages/rules/tests/regression/runtime-restore-explicit-roster.test.ts"
+    "packages/rules/tests/regression/runtime-restore-explicit-roster.test.ts",
+    "data/generated/fd-playtest-v1.evidence-report.json"
   ],
   "reservationStatus": "RESERVED"
 }
