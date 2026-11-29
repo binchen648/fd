@@ -2,11 +2,11 @@
   "schemaVersion": "1.0",
   "taskId": "SERVANT-PRODUCTION-INTAKE-20261129",
   "baseCommit": "179b637d72f9ec1c37fbb22f2b365ece5c2e6883",
-  "candidateSha": "ad74abad23e5c34905282e45a75afa3ae47cd53f",
+  "candidateSha": "c7edba3e3140e85c883ed7639d42ffd676980db1",
   "branch": "codex/servant-production-intake-20261129",
   "worktree": "D:/fd-validation/servant-production-intake-20261129",
   "dirtyState": true,
-  "workingTreeDiffSha256": "961ce8f29e6b7c85a02dc91128eab820c4788e854797e7a32921f2a40b7198fa",
+  "workingTreeDiffSha256": "3b32aa64b311af31db6449fd3145adba41d9ae3c7745eff7e8799dfea64f037a",
   "changedFiles": [
     "data/authoring/servants/servant.astolfo.json",
     "data/authoring/servants/servant.barghest.json",
@@ -29,6 +29,7 @@
     "docs/agents/manifests/evidence/SERVANT-PRODUCTION-INTAKE-20261129/BLOCKERS.json",
     "docs/agents/manifests/evidence/SERVANT-PRODUCTION-INTAKE-20261129/FINAL-REVIEW.md",
     "docs/agents/manifests/evidence/SERVANT-PRODUCTION-INTAKE-20261129/REPORT.md",
+    "docs/agents/manifests/evidence/SERVANT-PRODUCTION-INTAKE-20261129/admission-count-delta.json",
     "docs/agents/manifests/evidence/SERVANT-PRODUCTION-INTAKE-20261129/admitted-fixtures-final.log",
     "docs/agents/manifests/evidence/SERVANT-PRODUCTION-INTAKE-20261129/archive-provenance.json",
     "docs/agents/manifests/evidence/SERVANT-PRODUCTION-INTAKE-20261129/baseline-typecheck.log",
@@ -50,6 +51,7 @@
     "docs/agents/manifests/evidence/SERVANT-PRODUCTION-INTAKE-20261129/generated-standard-final.log",
     "docs/agents/manifests/evidence/SERVANT-PRODUCTION-INTAKE-20261129/generated-standard-red.log",
     "docs/agents/manifests/evidence/SERVANT-PRODUCTION-INTAKE-20261129/golden-executable.log",
+    "docs/agents/manifests/evidence/SERVANT-PRODUCTION-INTAKE-20261129/hokusai-frozen-migration-provenance.json",
     "docs/agents/manifests/evidence/SERVANT-PRODUCTION-INTAKE-20261129/inherited-source-assets.json",
     "docs/agents/manifests/evidence/SERVANT-PRODUCTION-INTAKE-20261129/production-26-and-shared-final.log",
     "docs/agents/manifests/evidence/SERVANT-PRODUCTION-INTAKE-20261129/production-26-compile.log",
@@ -68,9 +70,13 @@
     "docs/agents/manifests/reservations/SERVANT-PRODUCTION-INTAKE-20261129.json",
     "docs/agents/manifests/tasks/SERVANT-PRODUCTION-INTAKE-20261129.json",
     "docs/reviews/phase3/P3-SERVANT-PRODUCTION-INTAKE-20261129-review.json",
+    "packages/rules/src/__tests__/match-session-regressions.test.ts",
     "packages/rules/tests/executable-card-pack.test.ts",
+    "packages/rules/tests/fixtures/outer-god-life-hokusai-frozen-179b637d.json",
     "packages/rules/tests/fixtures/siegfried-s2-consumer-migration-frozen-179b637d.json",
     "packages/rules/tests/fixtures/stheno-consumer-migration-frozen-179b637d.json",
+    "packages/rules/tests/outer-god-life-consumer-migration.test.ts",
+    "packages/rules/tests/regression/runtime-a-all-player-targets.test.ts",
     "packages/rules/tests/regression/runtime-billy-base-multiplier.test.ts",
     "packages/rules/tests/regression/runtime-legacy-basic-deck.test.ts",
     "packages/rules/tests/regression/runtime-restore-explicit-roster.test.ts",
@@ -81,67 +87,49 @@
     "packages/rules/tests/regression/servant-production-intake-20261129.test.ts",
     "packages/rules/tests/ruler-consumer-migration.test.ts",
     "packages/rules/tests/siegfried-s2-consumer-migration.test.ts",
+    "packages/rules/tests/spartacus-s2-consumer-migration.test.ts",
     "packages/rules/tests/stheno-consumer-migration.test.ts",
-    "scripts/tests/compile-playtest-content-pack.test.ts"
+    "scripts/tests/compile-playtest-content-pack.test.ts",
+    "scripts/tests/phase3-a111-current-main-execution-matrix.test.ts",
+    "scripts/tests/phase3-a112-gap-decomposition.test.ts"
   ],
   "commands": [
     {
-      "cmd": "npm exec --yes --package=node@20.20.2 -- node node_modules/vitest/vitest.mjs run packages/rules/tests/regression/servant-production-intake-20261129.test.ts -t \"pre-entry engagement guard\" --maxWorkers 1 --no-color",
+      "cmd": "npm exec --yes --package=node@20.20.2 -- node node_modules/vitest/vitest.mjs run scripts/tests/phase3-a111-current-main-execution-matrix.test.ts scripts/tests/phase3-a112-gap-decomposition.test.ts packages/rules/tests/spartacus-s2-consumer-migration.test.ts packages/rules/tests/outer-god-life-consumer-migration.test.ts packages/rules/src/__tests__/match-session-regressions.test.ts packages/rules/tests/regression/runtime-a-all-player-targets.test.ts packages/rules/tests/regression/servant-production-intake-20261129.test.ts --maxWorkers 2 --no-color",
+      "logPath": "docs/agents/manifests/evidence/SERVANT-PRODUCTION-INTAKE-20261129/remote-nontimeout-fixes.log",
       "cwd": "D:/fd-validation/servant-production-intake-20261129",
       "exitCode": 0,
-      "logPath": "docs/agents/manifests/evidence/SERVANT-PRODUCTION-INTAKE-20261129/production-engagement-final.log",
-      "logSha256": "208d9599f14f01fe76fca7ed7ce5f9d90b4469e0ce8dcd038ee49d360dcf0781"
+      "logSha256": "aa18580b131328202a2946bfb18f880ab2e0c6872a71fb23a3178f4cb5792971"
+    },
+    {
+      "cmd": "npm exec --yes --package=node@20.20.2 -- node node_modules/vitest/vitest.mjs run packages/rules/src/__tests__/match-session-regressions.test.ts --maxWorkers 1 --no-color",
+      "logPath": "docs/agents/manifests/evidence/SERVANT-PRODUCTION-INTAKE-20261129/dash-fixture-final.log",
+      "cwd": "D:/fd-validation/servant-production-intake-20261129",
+      "exitCode": 0,
+      "logSha256": "ff9051a52239cdda95f0d4e5522a0ac908c28fc95b560d948205c90dbeabd5a3"
     },
     {
       "cmd": "npm exec --yes --package=node@20.20.2 -- node node_modules/typescript/bin/tsc -b packages/contracts packages/content packages/rules",
+      "logPath": "docs/agents/manifests/evidence/SERVANT-PRODUCTION-INTAKE-20261129/nontimeout-typecheck-final.log",
       "cwd": "D:/fd-validation/servant-production-intake-20261129",
       "exitCode": 0,
-      "logPath": "docs/agents/manifests/evidence/SERVANT-PRODUCTION-INTAKE-20261129/final-typecheck.log",
       "logSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-    },
-    {
-      "cmd": "npm exec --yes --package=node@20.20.2 -- node ../../node_modules/vitest/vitest.mjs --config vitest.config.ts --run src/state/fd-asset-registry.test.ts src/state/engine-bridge.test.ts src/state/remote-room-fixture.test.ts",
-      "cwd": "D:/fd-validation/servant-production-intake-20261129/apps/client",
-      "exitCode": 0,
-      "logPath": "docs/agents/manifests/evidence/SERVANT-PRODUCTION-INTAKE-20261129/final-client.log",
-      "logSha256": "e666584d62cf1ce1c040770df99bbbd3bff3834749791f53d24afddce30d2e9c"
-    },
-    {
-      "cmd": "npm exec --yes --package=node@20.20.2 -- node ../../node_modules/typescript/bin/tsc",
-      "cwd": "D:/fd-validation/servant-production-intake-20261129/apps/client",
-      "exitCode": 0,
-      "logPath": "docs/agents/manifests/evidence/SERVANT-PRODUCTION-INTAKE-20261129/final-client-typecheck.log",
-      "logSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-    },
-    {
-      "cmd": "npm exec --yes --package=node@20.20.2 -- node ../../node_modules/vite/bin/vite.js build",
-      "cwd": "D:/fd-validation/servant-production-intake-20261129/apps/client",
-      "exitCode": 0,
-      "logPath": "docs/agents/manifests/evidence/SERVANT-PRODUCTION-INTAKE-20261129/final-client-build.log",
-      "logSha256": "23a9f64882260102bf5b8719c99e7579b5f1f4b266c1ab434e3ec0e13918e6af"
-    },
-    {
-      "cmd": "npm exec --yes --package=node@20.20.2 -- node --import tsx scripts/verify-generated-content-determinism.ts",
-      "cwd": "D:/fd-validation/servant-production-intake-20261129",
-      "exitCode": 0,
-      "logPath": "docs/agents/manifests/evidence/SERVANT-PRODUCTION-INTAKE-20261129/generated-standard-final.log",
-      "logSha256": "264b705dedb8db82fc9bd58b3e76d963cc63e89fe2c2e7107d44679b4e17c513"
     }
   ],
   "tests": {
+    "collected": 65,
+    "passed": 65,
     "failed": 0,
-    "collectionComplete": true,
-    "collected": 51,
-    "passed": 35,
-    "skipped": 16
+    "skipped": 0,
+    "collectionComplete": true
   },
   "unverified": [
-    "Protected-main CI and merge pending; source independent review PASS_WITH_FIXES complete.",
-    "Inherited main10s full-match timeout deferred by user; no new local full-game run.",
-    "Full-pack local required asset validation has2inherited Euryale source-image misses identically on base;15incoming source assets checked required0misses.",
-    "Fresh receipt tests count35pass/16filtered only;363unchanged passing root cases reused from prior mixed run with2fixture failures now fixed. Exact source-equivalence proof and raw failed log retained, no claim of a single365pass command.",
-    "At capture only task/evidence metadata dirty; immutable source candidatead74abad adds only paired generated report afterff534055. Tracked diff captured before Receipt update; separately bound execution logs and source equivalence record retained."
+    "New source remote CI pending; independent increment review PASS complete. Four full-game timeouts remain open and deferred.",
+    "Previous PR704 CI had15fail:4fullmatch timeouts explicitly deferred by user;11remaining admission-dependent failures fixed and directly verified. No Runtime, timeout or CI production changes.",
+    "Prior client33, generated determinism and unchanged production behavior evidence reused; see previous sealed Receipt in173dd280 and source-evidence-reuse.json.",
+    "2inherited Euryale local source images missing; all15incoming required checks0missing.",
+    "Evidence capture metadata dirty; exact tracked diff SHA recorded."
   ],
-  "reviewer": "/root/servant_intake_final_review PASS_WITH_FIXES onad74abad",
+  "reviewer": "/root/servant_intake_final_review PASS c7edba3e increment, prior complete review inherited",
   "timestamp": "2026-11-29T14:58:00.808006+00:00"
 }

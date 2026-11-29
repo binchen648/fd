@@ -1,6 +1,6 @@
 {
   "previousSource": "1d86ef586ab463e73ae69fa887844672e94025e9",
-  "currentSource": "ad74abad23e5c34905282e45a75afa3ae47cd53f",
+  "currentSource": "c7edba3e3140e85c883ed7639d42ffd676980db1",
   "changedCodeOrTestPaths": [
     "data/generated/fd-playtest-v1.evidence-report.json",
     "packages/rules/tests/regression/servant-production-intake-20261129.test.ts"
@@ -18,5 +18,17 @@
     "filtered": 16
   },
   "noFullMatchRun": true,
-  "additionalChange": "Paired generated evidence-report summary regenerated; executable library/fixture unchanged. Standard generated verifier exit0."
+  "additionalChange": "Paired generated evidence-report summary regenerated; executable library/fixture unchanged. Standard generated verifier exit0.",
+  "latestIncrement": {
+    "previousSubmittedHead": "07ffaf90f9e769fc58d0414dd15d40a5bb11199b",
+    "changedProductionSourceOrData": [],
+    "changedTestsCoveredBy": "remote-nontimeout-fixes.log + dash-fixture-final.log",
+    "previousRemote": {
+      "passed": 2640,
+      "failed": 15,
+      "skipped": 1
+    },
+    "closedFailures": 11,
+    "deferredFullTimeoutFailures": 4
+  }
 }

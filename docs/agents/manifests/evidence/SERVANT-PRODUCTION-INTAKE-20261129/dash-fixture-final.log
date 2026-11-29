@@ -1,0 +1,11 @@
+
+ RUN  v3.2.7 D:/fd-validation/servant-production-intake-20261129
+
+ ✓ packages/rules/src/__tests__/match-session-regressions.test.ts (9 tests) 1899ms
+   ✓ match session gameplay regressions > allows the normal two-card attack batch and rejects a third attack in the round  321ms
+
+ Test Files  1 passed (1)
+      Tests  9 passed (9)
+   Start at  23:24:28
+   Duration  5.66s (transform 2.03s, setup 0ms, collect 3.12s, tests 1.90s, environment 0ms, prepare 194ms)
+

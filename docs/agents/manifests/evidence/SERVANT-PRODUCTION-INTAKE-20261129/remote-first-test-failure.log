@@ -1,0 +1,1685 @@
+test	Run tests	﻿2026-11-29T15:06:49.5792081Z ##[group]Run npm run test:ci
+test	Run tests	2026-11-29T15:06:49.5792429Z [36;1mnpm run test:ci[0m
+test	Run tests	2026-11-29T15:06:49.5826444Z shell: /usr/bin/bash -e {0}
+test	Run tests	2026-11-29T15:06:49.5826724Z ##[endgroup]
+test	Run tests	2026-11-29T15:06:49.6986863Z 
+test	Run tests	2026-11-29T15:06:49.6987644Z > fd-prototype@0.1.0 test:ci
+test	Run tests	2026-11-29T15:06:49.6990878Z > vitest run --exclude "packages/rules/tests/*-authoring.test.ts" --exclude "packages/rules/tests/five-servants-authoring.test.ts" --exclude "packages/content/src/__tests__/fd-playtest-masters.test.ts" --exclude "packages/content/src/__tests__/fd-playtest-servants.test.ts" --exclude "scripts/tests/compile-playtest-content-pack.test.ts" --exclude "scripts/tests/verify-fd-playtest-v1.test.ts" --maxWorkers=2
+test	Run tests	2026-11-29T15:06:49.6993240Z 
+test	Run tests	2026-11-29T15:06:50.0227766Z 
+test	Run tests	2026-11-29T15:06:50.0229731Z [1m[46m RUN [49m[22m [36mv3.2.7 [39m[90m/home/runner/work/fd/fd[39m
+test	Run tests	2026-11-29T15:06:50.0230846Z 
+test	Run tests	2026-11-29T15:06:57.1282152Z  [32m✓[39m packages/rules/tests/fb2-49-opponent-close-to-one-interaction.test.ts [2m([22m[2m51 tests[22m[2m)[22m[33m 5263[2mms[22m[39m
+test	Run tests	2026-11-29T15:06:57.1283885Z    [33m[2m✓[22m[39m P3-FB2-49 opponent close non-residual cards to one[2m > [22mfails closed at restore without raw exceptions for malformed persisted authority seals [33m 861[2mms[22m[39m
+test	Run tests	2026-11-29T15:06:57.1285702Z    [33m[2m✓[22m[39m P3-FB2-49 opponent close non-residual cards to one[2m > [22mrejects nested malformed replay snapshots with a controlled restore-boundary error [33m 367[2mms[22m[39m
+test	Run tests	2026-11-29T15:06:57.1287235Z    [33m[2m✓[22m[39m P3-FB2-49 opponent close non-residual cards to one[2m > [22mround-trips ordinary no-FB2 room and fresh-Hub snapshots without persistence-scope coupling [33m 383[2mms[22m[39m
+test	Run tests	2026-11-29T15:07:02.5709745Z  [32m✓[39m packages/rules/tests/regression/complex-skills-regression.test.ts [2m([22m[2m39 tests[22m[2m)[22m[33m 4989[2mms[22m[39m
+test	Run tests	2026-11-29T15:07:02.5711749Z    [33m[2m✓[22m[39m complex master and session regressions[2m > [22mkeeps event and situation modifier sources in three-round MatchSession battle breakdown logs [33m 4524[2mms[22m[39m
+test	Run tests	2026-11-29T15:07:03.3056072Z  [32m✓[39m packages/content/src/__tests__/playtest-pack-loader.test.ts [2m([22m[2m66 tests[22m[2m)[22m[33m 478[2mms[22m[39m
+test	Run tests	2026-11-29T15:07:12.5481612Z  [32m✓[39m packages/rules/tests/executable-card-pack.test.ts [2m([22m[2m98 tests[22m[2m)[22m[33m 8842[2mms[22m[39m
+test	Run tests	2026-11-29T15:07:43.8207311Z  [31m❯[39m packages/rules/tests/match-session.test.ts [2m([22m[2m30 tests[22m[2m | [22m[31m1 failed[39m[2m)[22m[33m 30801[2mms[22m[39m
+test	Run tests	2026-11-29T15:07:43.8209934Z    [32m✓[39m MatchSession semi-auto runtime[2m > [22mstarts a 7-player match and exposes the first human decision[32m 92[2mms[22m[39m
+test	Run tests	2026-11-29T15:07:43.8212413Z    [32m✓[39m MatchSession semi-auto runtime[2m > [22monly exposes deployment during the advance phase and awards magic workshop mana[32m 96[2mms[22m[39m
+test	Run tests	2026-11-29T15:07:43.8215512Z    [32m✓[39m MatchSession semi-auto runtime[2m > [22mfilters Kayneth deployment choices through Pride when a lower-VP lone battlefield is available[32m 50[2mms[22m[39m
+test	Run tests	2026-11-29T15:07:43.8218343Z    [32m✓[39m MatchSession semi-auto runtime[2m > [22minstantiates Ereshkigal starting deck from the reviewed servant overview[32m 49[2mms[22m[39m
+test	Run tests	2026-11-29T15:07:43.8221240Z    [32m✓[39m MatchSession semi-auto runtime[2m > [22muses reviewed special basic attack powers[32m 47[2mms[22m[39m
+test	Run tests	2026-11-29T15:07:43.8223569Z    [32m✓[39m MatchSession semi-auto runtime[2m > [22minstantiates a command spell card in every master command spell zone[32m 65[2mms[22m[39m
+test	Run tests	2026-11-29T15:07:43.8226138Z    [32m✓[39m MatchSession semi-auto runtime[2m > [22mmoves Surveil one step during its authored action-phase target window[32m 96[2mms[22m[39m
+test	Run tests	2026-11-29T15:07:43.8236528Z    [32m✓[39m MatchSession semi-auto runtime[2m > [22mkeeps Luck power without changing the ordinary lower-power battle loser (A3)[32m 66[2mms[22m[39m
+test	Run tests	2026-11-29T15:07:43.8239305Z    [32m✓[39m MatchSession semi-auto runtime[2m > [22mmoves round attack-area basic cards to the owner discard pile at cleanup[32m 60[2mms[22m[39m
+test	Run tests	2026-11-29T15:07:43.8241634Z    [32m✓[39m MatchSession semi-auto runtime[2m > [22muses Irisviel proxy text to expose command spells during the advance phase[32m 54[2mms[22m[39m
+test	Run tests	2026-11-29T15:07:43.8243951Z    [32m✓[39m MatchSession semi-auto runtime[2m > [22mlets Kiritsugu choose one deck card to replace with Origin Bullet during preparation[32m 90[2mms[22m[39m
+test	Run tests	2026-11-29T15:07:43.8246505Z    [32m✓[39m MatchSession semi-auto runtime[2m > [22mcaps magic workshop deployment to one player when the climax situation requires it[32m 95[2mms[22m[39m
+test	Run tests	2026-11-29T15:07:43.8248792Z    [33m[2m✓[22m[39m MatchSession semi-auto runtime[2m > [22mruns one semi-auto round through the same dispatch path [33m 1811[2mms[22m[39m
+test	Run tests	2026-11-29T15:07:43.8250872Z    [32m✓[39m MatchSession semi-auto runtime[2m > [22mserializes and restores a playable session snapshot[32m 230[2mms[22m[39m
+test	Run tests	2026-11-29T15:07:43.8253124Z    [33m[2m✓[22m[39m MatchSession semi-auto runtime[2m > [22mauthenticates gameplay-affecting MatchSession fields outside GameState [33m 5446[2mms[22m[39m
+test	Run tests	2026-11-29T15:07:43.8255788Z    [32m✓[39m MatchSession semi-auto runtime[2m > [22mkeeps independent direct MatchSession lifecycles isolated even under one host secret[32m 183[2mms[22m[39m
+test	Run tests	2026-11-29T15:07:43.8258317Z    [32m✓[39m MatchSession semi-auto runtime[2m > [22mlets the current human end their action decision and advances priority to the next seat[32m 57[2mms[22m[39m
+test	Run tests	2026-11-29T15:07:43.8260822Z    [32m✓[39m MatchSession semi-auto runtime[2m > [22mprojects response window source and available response choices for the active viewer[32m 77[2mms[22m[39m
+test	Run tests	2026-11-29T15:07:43.8263168Z    [32m✓[39m MatchSession semi-auto runtime[2m > [22mprepares the official situation deck by burning two non-climax situations[32m 48[2mms[22m[39m
+test	Run tests	2026-11-29T15:07:43.8265744Z    [32m✓[39m MatchSession semi-auto runtime[2m > [22muses event deck draws, reveals Shinto events at action start, and keeps printed event VP[32m 73[2mms[22m[39m
+test	Run tests	2026-11-29T15:07:43.8267970Z    [32m✓[39m MatchSession semi-auto runtime[2m > [22mrecycles the event discard pile when the event deck is exhausted[32m 48[2mms[22m[39m
+test	Run tests	2026-11-29T15:07:43.8270114Z    [32m✓[39m MatchSession semi-auto runtime[2m > [22mscores battle VP from all events at that battlefield plus competition VP[32m 56[2mms[22m[39m
+test	Run tests	2026-11-29T15:07:43.8272550Z    [32m✓[39m MatchSession semi-auto runtime[2m > [22mplaces two events per battlefield in the first two climax rounds and three Miyama events in the final round[32m 104[2mms[22m[39m
+test	Run tests	2026-11-29T15:07:43.8275107Z    [32m✓[39m MatchSession semi-auto runtime[2m > [22mapplies situation noble phantasm forbids through backend legal actions[32m 48[2mms[22m[39m
+test	Run tests	2026-11-29T15:07:43.8277216Z    [32m✓[39m MatchSession semi-auto runtime[2m > [22madds same-attribute situation power in battle breakdowns[32m 78[2mms[22m[39m
+test	Run tests	2026-11-29T15:07:43.8279805Z    [33m[2m✓[22m[39m MatchSession semi-auto runtime[2m > [22mround-trips the production Artoria Caster looked-card continuation and rejects modified continuation state [33m 1491[2mms[22m[39m
+test	Run tests	2026-11-29T15:07:43.8282756Z    [33m[2m✓[22m[39m MatchSession semi-auto runtime[2m > [22mauthenticates the resolved prefix behind the production Artoria Caster recon continuation [33m 820[2mms[22m[39m
+test	Run tests	2026-11-29T15:07:43.8285219Z    [33m[2m✓[22m[39m MatchSession semi-auto runtime[2m > [22mrestores a replay checkpoint by id [33m 1578[2mms[22m[39m
+test	Run tests	2026-11-29T15:07:43.8287302Z    [33m[2m✓[22m[39m MatchSession semi-auto runtime[2m > [22mruns a three-round event smoke with revealable battle breakdowns [33m 4103[2mms[22m[39m
+test	Run tests	2026-11-29T15:07:43.8289798Z [31m   [31m×[31m MatchSession semi-auto runtime[2m > [22mruns eleven rounds or pauses with an explicit handled reason[39m[33m 13683[2mms[22m[39m
+test	Run tests	2026-11-29T15:07:43.8291491Z [31m     → Test timed out in 10000ms.
+test	Run tests	2026-11-29T15:07:43.8293040Z If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".[39m
+test	Run tests	2026-11-29T15:08:00.0010964Z  [32m✓[39m packages/rules/tests/regression/action-turn-delivery.test.ts [2m([22m[2m31 tests[22m[2m)[22m[33m 15667[2mms[22m[39m
+test	Run tests	2026-11-29T15:08:00.0013576Z    [33m[2m✓[22m[39m DR-P01 authoritative action turn[2m > [22mrejects early play, repeated skip/move and second regular batch; keeps opponent staging private [33m 391[2mms[22m[39m
+test	Run tests	2026-11-29T15:08:00.0016465Z    [33m[2m✓[22m[39m DR-P01 authoritative action turn[2m > [22mrequires all remaining hand cards when hand has one or two, and supports only-one or empty batches [33m 505[2mms[22m[39m
+test	Run tests	2026-11-29T15:08:00.0018188Z    [33m[2m✓[22m[39m DR-P01 authoritative action turn[2m > [22mrequires a face-up attack at a battlefield, and validates aggregate payment before any trigger [33m 310[2mms[22m[39m
+test	Run tests	2026-11-29T15:08:00.0019853Z    [33m[2m✓[22m[39m DR-P01 authoritative action turn[2m > [22muses affordable skill sources only behind the unchanged eight-mana gate when the mandatory hand batch is too expensive [33m 370[2mms[22m[39m
+test	Run tests	2026-11-29T15:08:00.0021388Z    [33m[2m✓[22m[39m DR-P01 authoritative action turn[2m > [22mrestores an affordable reduced batch and revalidates changed mana before confirmation [33m 495[2mms[22m[39m
+test	Run tests	2026-11-29T15:08:00.0022899Z    [33m[2m✓[22m[39m DR-P01 authoritative action turn[2m > [22mrestores exactly before move, after move, while staged and after regular play; rejects erased or forged continuation [33m 2553[2mms[22m[39m
+test	Run tests	2026-11-29T15:08:00.0025018Z    [33m[2m✓[22m[39m DR-P01 authoritative action turn[2m > [22mallows phase abilities before movement, between steps and after the complete batch, but not inside staging [33m 322[2mms[22m[39m
+test	Run tests	2026-11-29T15:08:00.0027840Z    [33m[2m✓[22m[39m DR-P01 authoritative action turn[2m > [22muses pre-batch eight-mana eligibility and aggregate costs without interleaved gains [33m 498[2mms[22m[39m
+test	Run tests	2026-11-29T15:08:00.0029632Z    [33m[2m✓[22m[39m DR-P01 authoritative action turn[2m > [22mreveals the hand only for the explicit all-face-up-forbidden fallback, then completes face-down [33m 338[2mms[22m[39m
+test	Run tests	2026-11-29T15:08:00.0031173Z    [33m[2m✓[22m[39m DR-P01 authoritative action turn[2m > [22mfails closed on legacy action snapshots, and safely enables the contract before legacy preparation resumes [33m 490[2mms[22m[39m
+test	Run tests	2026-11-29T15:08:00.0033276Z    [33m[2m✓[22m[39m DR-P01 authoritative action turn[2m > [22mfinishes all seven action turns before seven battle decisions, and settles only once [33m 1355[2mms[22m[39m
+test	Run tests	2026-11-29T15:08:00.0036169Z    [33m[2m✓[22m[39m DR-P01 authoritative action turn[2m > [22mresumes a signed post-scoring response after durable restore without reopening any completed battle decision [33m 4162[2mms[22m[39m
+test	Run tests	2026-11-29T15:08:00.2745927Z  [32m✓[39m packages/pipeline/tests/runners/guardrail-preflight.test.ts [2m([22m[2m35 tests[22m[2m)[22m[32m 16[2mms[22m[39m
+test	Run tests	2026-11-29T15:08:01.5276053Z  [32m✓[39m packages/rules/tests/fb2-47-controller-defeated-vp-reward.test.ts [2m([22m[2m12 tests[22m[2m)[22m[33m 813[2mms[22m[39m
+test	Run tests	2026-11-29T15:08:02.2060077Z  [32m✓[39m packages/rules/tests/fb2-44-face-up-cards-per-round.test.ts [2m([22m[2m16 tests[22m[2m)[22m[32m 251[2mms[22m[39m
+test	Run tests	2026-11-29T15:08:02.4563174Z  [32m✓[39m packages/pipeline/tests/validators/structure-response.test.ts [2m([22m[2m15 tests[22m[2m)[22m[32m 12[2mms[22m[39m
+test	Run tests	2026-11-29T15:08:03.4964234Z [90mstdout[2m | scripts/tests/phase3-e09-b11-final-binding.test.ts
+test	Run tests	2026-11-29T15:08:03.4966217Z [22m[39mFD_EVIDENCE_FIXTURE_TIMING {"file":"phase3-e09-b11-final-binding.test.ts","name":"shared historical objects and transport binding","durationMs":699}
+test	Run tests	2026-11-29T15:08:03.4967446Z 
+test	Run tests	2026-11-29T15:08:04.2097132Z [90mstdout[2m | scripts/tests/phase3-e09-b11-final-binding.test.ts[2m > [22m[2mcandidate -> independent RA -> G -> synchronization -> actual final HEAD closure
+test	Run tests	2026-11-29T15:08:04.2098576Z [22m[39mFD_EVIDENCE_FIXTURE_TIMING {"file":"phase3-e09-b11-final-binding.test.ts","name":"frozen producer and contract binding","durationMs":712}
+test	Run tests	2026-11-29T15:08:04.2099326Z 
+test	Run tests	2026-11-29T15:08:04.2467889Z [90mstdout[2m | scripts/tests/phase3-e09-b11-final-binding.test.ts[2m > [22m[2mcandidate -> independent RA -> G -> synchronization -> actual final HEAD closure
+test	Run tests	2026-11-29T15:08:04.2470790Z [22m[39mFD_EVIDENCE_FIXTURE_TIMING {"file":"phase3-e09-b11-final-binding.test.ts","name":"independent exact review fixture","durationMs":35}
+test	Run tests	2026-11-29T15:08:04.2472019Z 
+test	Run tests	2026-11-29T15:08:04.2782717Z [90mstdout[2m | scripts/tests/phase3-e09-b11-final-binding.test.ts[2m > [22m[2mcandidate -> independent RA -> G -> synchronization -> actual final HEAD closure
+test	Run tests	2026-11-29T15:08:04.2786219Z [22m[39mFD_EVIDENCE_FIXTURE_TIMING {"file":"phase3-e09-b11-final-binding.test.ts","name":"three exact governance outputs","durationMs":28}
+test	Run tests	2026-11-29T15:08:04.2787631Z 
+test	Run tests	2026-11-29T15:08:04.3287587Z [90mstdout[2m | scripts/tests/phase3-e09-b11-final-binding.test.ts[2m > [22m[2mcandidate -> independent RA -> G -> synchronization -> actual final HEAD closure
+test	Run tests	2026-11-29T15:08:04.3290826Z [22m[39mFD_EVIDENCE_FIXTURE_TIMING {"file":"phase3-e09-b11-final-binding.test.ts","name":"synchronization and actual final HEAD","durationMs":53}
+test	Run tests	2026-11-29T15:08:04.3292237Z 
+test	Run tests	2026-11-29T15:08:04.6557798Z [90mstdout[2m | scripts/tests/phase3-e09-b11-final-binding.test.ts[2m > [22m[2mcandidate -> independent RA -> G -> synchronization -> actual final HEAD closure
+test	Run tests	2026-11-29T15:08:04.6559263Z [22m[39mFD_EVIDENCE_FIXTURE_TIMING {"file":"phase3-e09-b11-final-binding.test.ts","name":"complete new candidate RA G final proof","durationMs":326}
+test	Run tests	2026-11-29T15:08:04.6559832Z 
+test	Run tests	2026-11-29T15:08:05.5449799Z [90mstdout[2m | scripts/tests/phase3-e09-b11-final-binding.test.ts[2m > [22m[2mcandidate -> independent RA -> G -> synchronization -> actual final HEAD closure
+test	Run tests	2026-11-29T15:08:05.5452868Z [22m[39mFD_EVIDENCE_FIXTURE_TIMING {"file":"phase3-e09-b11-final-binding.test.ts","name":"complete real rejected historical proof","durationMs":890}
+test	Run tests	2026-11-29T15:08:05.5453829Z 
+test	Run tests	2026-11-29T15:08:07.8269412Z [90mstdout[2m | scripts/tests/phase3-e09-b11-final-binding.test.ts[2m > [22m[2mexplicit immutable real assembly is not a producer fixture
+test	Run tests	2026-11-29T15:08:07.8272289Z [22m[39mFD_EVIDENCE_FIXTURE_TIMING {"file":"phase3-e09-b11-final-binding.test.ts","name":"explicit historical real assembly checkout","durationMs":1066}
+test	Run tests	2026-11-29T15:08:07.8273437Z 
+test	Run tests	2026-11-29T15:08:08.1923342Z [90mstdout[2m | scripts/tests/phase3-e09-b11-final-binding.test.ts[2m > [22m[2mB11 current transport evidence is distinct from immutable history
+test	Run tests	2026-11-29T15:08:08.1925676Z [22m[39mFD_EVIDENCE_FIXTURE_TIMING {"file":"phase3-e09-b11-final-binding.test.ts","name":"restore exact transport fixture","durationMs":29}
+test	Run tests	2026-11-29T15:08:08.1926519Z 
+test	Run tests	2026-11-29T15:08:09.4204615Z [90mstdout[2m | scripts/tests/phase3-e09-b11-final-binding.test.ts[2m > [22m[2mintegration binds preserved main control without broadening historical acceptance
+test	Run tests	2026-11-29T15:08:09.4208220Z [22m[39mFD_EVIDENCE_FIXTURE_TIMING {"file":"phase3-e09-b11-final-binding.test.ts","name":"immutable integration contract and checkout","durationMs":73}
+test	Run tests	2026-11-29T15:08:09.4209485Z 
+test	Run tests	2026-11-29T15:08:09.6410870Z [90mstdout[2m | scripts/tests/phase3-e09-b11-final-binding.test.ts[2m > [22m[2mintegration binds preserved main control without broadening historical acceptance
+test	Run tests	2026-11-29T15:08:09.6416593Z [22m[39mFD_EVIDENCE_FIXTURE_TIMING {"file":"phase3-e09-b11-final-binding.test.ts","name":"complete preserved main and technical preflight","durationMs":220}
+test	Run tests	2026-11-29T15:08:09.6441456Z 
+test	Run tests	2026-11-29T15:08:10.9775490Z  [32m✓[39m scripts/tests/phase3-e09-b11-final-binding.test.ts [2m([22m[2m55 tests[22m[2m)[22m[33m 8182[2mms[22m[39m
+test	Run tests	2026-11-29T15:08:10.9777750Z    [33m[2m✓[22m[39m B11 current transport evidence is distinct from immutable history[2m > [22mrecomputes current coverage separately without rewriting the historical artifact or classifier [33m 670[2mms[22m[39m
+test	Run tests	2026-11-29T15:08:11.7553120Z  [32m✓[39m packages/rules/tests/authoring-interpreter.test.ts [2m([22m[2m38 tests[22m[2m)[22m[33m 354[2mms[22m[39m
+test	Run tests	2026-11-29T15:08:12.0044959Z  [32m✓[39m scripts/tests/phase3-coverage.test.ts [2m([22m[2m22 tests[22m[2m)[22m[32m 32[2mms[22m[39m
+test	Run tests	2026-11-29T15:08:12.9551141Z  [32m✓[39m packages/rules/tests/regression/fb2-game-start-rule-overrides.test.ts [2m([22m[2m11 tests[22m[2m)[22m[33m 529[2mms[22m[39m
+test	Run tests	2026-11-29T15:08:14.5316142Z  [32m✓[39m packages/rules/tests/regression/runtime-suzuka-wisdom.test.ts [2m([22m[2m11 tests[22m[2m)[22m[33m 1157[2mms[22m[39m
+test	Run tests	2026-11-29T15:08:14.5317642Z    [33m[2m✓[22m[39m B16 Suzuka source, runtime and candidate boundary[2m > [22mrequires Tenkiame to stay active and controlled through both replay decisions [33m 489[2mms[22m[39m
+test	Run tests	2026-11-29T15:08:15.1041155Z  [32m✓[39m packages/rules/tests/regression/resolution-dataflow.test.ts [2m([22m[2m15 tests[22m[2m)[22m[32m 161[2mms[22m[39m
+test	Run tests	2026-11-29T15:08:16.7640960Z  [32m✓[39m packages/rules/tests/regression/runtime-a-ozy-s1-s3.test.ts [2m([22m[2m5 tests[22m[2m)[22m[33m 1264[2mms[22m[39m
+test	Run tests	2026-11-29T15:08:16.7643102Z    [33m[2m✓[22m[39m A-OZY-S1-S3: Ozymandias S1 placement/aura/lock & S3 other-location/return/additionalPlay[2m > [22msupports additionalPlay: true cleanly in real MatchSession action turns (2+S3, 1+S3, 1 alone, 0+S3 solo, and does not unlock append_only) [33m 532[2mms[22m[39m
+test	Run tests	2026-11-29T15:08:17.1144874Z  [32m✓[39m packages/rules/tests/core/combat-resolver.test.ts [2m([22m[2m10 tests[22m[2m)[22m[32m 11[2mms[22m[39m
+test	Run tests	2026-11-29T15:08:18.4900760Z  [32m✓[39m packages/rules/tests/regression/runtime-a-facedown-activate.test.ts [2m([22m[2m5 tests[22m[2m)[22m[33m 966[2mms[22m[39m
+test	Run tests	2026-11-29T15:08:18.4918256Z    [33m[2m✓[22m[39m A-FACEDOWN-ACTIVATE: Leonidas S3, Kotarou S2/S3, Hijikata S2/S3 primitives[2m > [22mLeonidas S3 (3x cost, 1 use) & Kotarou S2 (2 mana, 2 uses): activate face-down attack in combat and allow action-phase ability in combat with restore roundtrip [33m 485[2mms[22m[39m
+test	Run tests	2026-11-29T15:08:19.8970701Z  [32m✓[39m packages/rules/tests/regression/runtime-a-obe-s1-s2.test.ts [2m([22m[2m5 tests[22m[2m)[22m[33m 994[2mms[22m[39m
+test	Run tests	2026-11-29T15:08:20.6673311Z  [32m✓[39m packages/rules/tests/regression/fb2-ruler-seal-subsystem.test.ts [2m([22m[2m13 tests[22m[2m)[22m[33m 342[2mms[22m[39m
+test	Run tests	2026-11-29T15:08:27.1461446Z  [32m✓[39m packages/rules/tests/regression/runtime-copy-capability.test.ts [2m([22m[2m21 tests[22m[2m)[22m[33m 6075[2mms[22m[39m
+test	Run tests	2026-11-29T15:08:27.1463858Z    [33m[2m✓[22m[39m COPY-02: printed canonical attacks use the native interpreter (test-only host)[2m > [22mcopies printed phase abilities with independent usage, excluding original runtime modifiers [33m 590[2mms[22m[39m
+test	Run tests	2026-11-29T15:08:27.1466654Z    [33m[2m✓[22m[39m COPY-02: printed canonical attacks use the native interpreter (test-only host)[2m > [22mevaluates copied formula power in the new instance context and projects every printed attribute [33m 339[2mms[22m[39m
+test	Run tests	2026-11-29T15:08:27.1468794Z    [33m[2m✓[22m[39m keeps printed round-end consumers alive through native cleanup, then dissolves the copy [33m 393[2mms[22m[39m
+test	Run tests	2026-11-29T15:08:27.1469879Z    [33m[2m✓[22m[39m resumes a copied close-source effect across a private target window and authenticated restore [33m 449[2mms[22m[39m
+test	Run tests	2026-11-29T15:08:27.1470955Z    [33m[2m✓[22m[39m restores a copied close-source branch after payment changes its already evaluated condition [33m 460[2mms[22m[39m
+test	Run tests	2026-11-29T15:08:27.1472000Z    [33m[2m✓[22m[39m records a later preselected branch and retains the printed tail after its target window [33m 388[2mms[22m[39m
+test	Run tests	2026-11-29T15:08:27.1473084Z    [33m[2m✓[22m[39m restores a generated attack after its copied producer closes [33m 382[2mms[22m[39m
+test	Run tests	2026-11-29T15:08:27.1474950Z    [33m[2m✓[22m[39m keeps a settled controller-wide printed attack bonus after the copy closes and restores [33m 379[2mms[22m[39m
+test	Run tests	2026-11-29T15:08:27.1476758Z    [33m[2m✓[22m[39m restores an applied defeat after the temporary producer is gone [33m 387[2mms[22m[39m
+test	Run tests	2026-11-29T15:08:27.1478083Z    [33m[2m✓[22m[39m restores a temporary attack produced by the printed creates list [33m 347[2mms[22m[39m
+test	Run tests	2026-11-29T15:08:27.1479607Z    [33m[2m✓[22m[39m keeps a settled independent battle total after its copied source closes and restores [33m 332[2mms[22m[39m
+test	Run tests	2026-11-29T15:08:32.7303627Z  [32m✓[39m packages/rules/tests/regression/b67-euryale-production-acceptance.test.ts [2m([22m[2m8 tests[22m[2m)[22m[33m 5142[2mms[22m[39m
+test	Run tests	2026-11-29T15:08:32.7322916Z    [33m[2m✓[22m[39m Euryale against the exact generated production library and normal MatchSession constructor[2m > [22msettles Independent Action in first-half priority and atomically refuses it in second-half priority [33m 452[2mms[22m[39m
+test	Run tests	2026-11-29T15:08:32.7326556Z    [33m[2m✓[22m[39m Euryale against the exact generated production library and normal MatchSession constructor[2m > [22mapplies the unpreventable five-VP loss once from a real production battle result [33m 1276[2mms[22m[39m
+test	Run tests	2026-11-29T15:08:32.7328495Z    [33m[2m✓[22m[39m Euryale against the exact generated production library and normal MatchSession constructor[2m > [22mdoes not apply the battle-loss penalty when the production skill was not played [33m 1096[2mms[22m[39m
+test	Run tests	2026-11-29T15:08:32.7330604Z    [33m[2m✓[22m[39m Euryale against the exact generated production library and normal MatchSession constructor[2m > [22mrestores the advance-phase choice, waives only priority, charges the real group cost and settles the converted action-end ability once [33m 1476[2mms[22m[39m
+test	Run tests	2026-11-29T15:08:33.2401054Z  [32m✓[39m packages/pipeline/tests/runners/export-smoke-scenarios.test.ts [2m([22m[2m12 tests[22m[2m)[22m[32m 12[2mms[22m[39m
+test	Run tests	2026-11-29T15:08:39.5024354Z  [32m✓[39m packages/rules/tests/match-room-hub.test.ts [2m([22m[2m10 tests[22m[2m)[22m[33m 5864[2mms[22m[39m
+test	Run tests	2026-11-29T15:08:39.5026824Z    [33m[2m✓[22m[39m MatchRoomHub local multiplayer transport layer[2m > [22mrejects invalid or duplicate room creation before revoking trust or changing the running room [33m 642[2mms[22m[39m
+test	Run tests	2026-11-29T15:08:39.5028456Z    [33m[2m✓[22m[39m MatchRoomHub local multiplayer transport layer[2m > [22mrejects missing, invalid and stale revisions for both mutation commands without any side effects [33m 1121[2mms[22m[39m
+test	Run tests	2026-11-29T15:08:39.5030038Z    [33m[2m✓[22m[39m MatchRoomHub local multiplayer transport layer[2m > [22mrejects deferred runtime state sealed for a different room scope without replacing the target room [33m 540[2mms[22m[39m
+test	Run tests	2026-11-29T15:08:39.5031548Z    [33m[2m✓[22m[39m MatchRoomHub local multiplayer transport layer[2m > [22mrejects referentially invalid restored board state without replacing the room [33m 1166[2mms[22m[39m
+test	Run tests	2026-11-29T15:08:39.5033479Z    [33m[2m✓[22m[39m MatchRoomHub local multiplayer transport layer[2m > [22mrejects deferred authority and generic continuations forged from an existing unrelated production ability [33m 536[2mms[22m[39m
+test	Run tests	2026-11-29T15:08:39.5035336Z    [33m[2m✓[22m[39m MatchRoomHub local multiplayer transport layer[2m > [22mrejects malformed required AbilityRuntime and optional GameState containers before replacing the room [33m 752[2mms[22m[39m
+test	Run tests	2026-11-29T15:08:39.5037658Z    [33m[2m✓[22m[39m MatchRoomHub local multiplayer transport layer[2m > [22mkeeps bulk Hub restore atomic for malformed session logs and event placements [33m 424[2mms[22m[39m
+test	Run tests	2026-11-29T15:08:46.8768959Z  [32m✓[39m scripts/tests/phase3-readiness-preflight.test.ts [2m([22m[2m28 tests[22m[2m)[22m[33m 6652[2mms[22m[39m
+test	Run tests	2026-11-29T15:09:01.0956815Z  [32m✓[39m packages/rules/tests/acceptance/b-field-five-closeout.test.ts [2m([22m[2m48 tests[22m[2m)[22m[33m 13814[2mms[22m[39m
+test	Run tests	2026-11-29T15:09:01.0959044Z    [33m[2m✓[22m[39m B field closeout: actual Session authoring consumers[2m > [22mCaster counts basic.luck once per owned discard instance and recomputes after restore [33m 771[2mms[22m[39m
+test	Run tests	2026-11-29T15:09:01.0960587Z    [33m[2m✓[22m[39m B field closeout: actual Session authoring consumers[2m > [22mCaster counts card.luck once per owned discard instance and recomputes after restore [33m 717[2mms[22m[39m
+test	Run tests	2026-11-29T15:09:01.0962039Z    [33m[2m✓[22m[39m B field closeout: actual Session authoring consumers[2m > [22mCaster counts mixed once per owned discard instance and recomputes after restore [33m 679[2mms[22m[39m
+test	Run tests	2026-11-29T15:09:01.0963503Z    [33m[2m✓[22m[39m B field closeout: actual Session authoring consumers[2m > [22mTomoe confirm rechecks changed order after staging and restored state [33m 636[2mms[22m[39m
+test	Run tests	2026-11-29T15:09:01.0965366Z    [33m[2m✓[22m[39m Anchored placement actual consumers[2m > [22mplacement reverses actual field modifiers through restore and movement, rewards only later deployment, and cleans up [33m 999[2mms[22m[39m
+test	Run tests	2026-11-29T15:09:01.0966919Z    [33m[2m✓[22m[39m Actual mana loss result feeds source power in one typed resolution[2m > [22mmana=0 protected=false, pending restore and repeated choice [33m 621[2mms[22m[39m
+test	Run tests	2026-11-29T15:09:01.0968295Z    [33m[2m✓[22m[39m Actual mana loss result feeds source power in one typed resolution[2m > [22mmana=1 protected=false, pending restore and repeated choice [33m 615[2mms[22m[39m
+test	Run tests	2026-11-29T15:09:01.0970668Z    [33m[2m✓[22m[39m Actual mana loss result feeds source power in one typed resolution[2m > [22mmana=9 protected=false, pending restore and repeated choice [33m 590[2mms[22m[39m
+test	Run tests	2026-11-29T15:09:01.0972895Z    [33m[2m✓[22m[39m Actual mana loss result feeds source power in one typed resolution[2m > [22mmana=12 protected=false, pending restore and repeated choice [33m 647[2mms[22m[39m
+test	Run tests	2026-11-29T15:09:01.0975330Z    [33m[2m✓[22m[39m Actual mana loss result feeds source power in one typed resolution[2m > [22mmana=9 protected=true, pending restore and repeated choice [33m 669[2mms[22m[39m
+test	Run tests	2026-11-29T15:09:01.0977720Z    [33m[2m✓[22m[39m Exact VP cost and base terrain, actual Session[2m > [22mbalance 0 is omitted from projection and atomically refused [33m 303[2mms[22m[39m
+test	Run tests	2026-11-29T15:09:01.0979784Z    [33m[2m✓[22m[39m Exact VP cost and base terrain, actual Session[2m > [22mpays exactly once and computes (base 0 +1)*2 through restore and expiry [33m 756[2mms[22m[39m
+test	Run tests	2026-11-29T15:09:01.0981139Z    [33m[2m✓[22m[39m Exact VP cost and base terrain, actual Session[2m > [22mpays exactly once and computes (base 3 +1)*2 through restore and expiry [33m 779[2mms[22m[39m
+test	Run tests	2026-11-29T15:09:01.0982540Z    [33m[2m✓[22m[39m Exact VP cost and base terrain, actual Session[2m > [22mself-use is exempt but a missing or changed recipient is never replaced by source ownership [33m 414[2mms[22m[39m
+test	Run tests	2026-11-29T15:09:01.1007703Z    [33m[2m✓[22m[39m Exact VP cost and base terrain, actual Session[2m > [22mrolls back a valid exact fee when a downstream effect fails [33m 302[2mms[22m[39m
+test	Run tests	2026-11-29T15:09:02.2143297Z  [32m✓[39m packages/rules/tests/fb2-45-prebattle-defeat-round-attack-attribute.test.ts [2m([22m[2m12 tests[22m[2m)[22m[33m 679[2mms[22m[39m
+test	Run tests	2026-11-29T15:09:14.8108203Z  [32m✓[39m packages/rules/tests/acceptance/seven-roster-session-effects.test.ts [2m([22m[2m57 tests[22m[2m)[22m[33m 12199[2mms[22m[39m
+test	Run tests	2026-11-29T15:09:14.8109708Z    [33m[2m✓[22m[39m A-ACCEPT-06 production seven-roster bounded Session witnesses[2m > [22mAlter curse forbids a real same-field opponent noble iff controller mana 7 < 8 [33m 429[2mms[22m[39m
+test	Run tests	2026-11-29T15:09:14.8111868Z    [33m[2m✓[22m[39m A-ACCEPT-06 production seven-roster bounded Session witnesses[2m > [22mKintoki Golden Impact copy 1 plays below eight and cannot be replayed [33m 310[2mms[22m[39m
+test	Run tests	2026-11-29T15:09:15.7294985Z  [32m✓[39m packages/rules/tests/regression/runtime-a-mel-s1.test.ts [2m([22m[2m3 tests[22m[2m)[22m[33m 500[2mms[22m[39m
+test	Run tests	2026-11-29T15:09:15.7296851Z    [33m[2m✓[22m[39m A-MEL-S1-01 Melusine S1 Horizon of Light -> Albion replacement[2m > [22mreveals sc-melusine-1 on first defeat without replacing servant yet, then replaces with Albion and reveals true name on second defeat [33m 372[2mms[22m[39m
+test	Run tests	2026-11-29T15:09:21.2993286Z  [32m✓[39m packages/rules/tests/regression/runtime-revealed-hand-play.test.ts [2m([22m[2m27 tests[22m[2m)[22m[33m 5154[2mms[22m[39m
+test	Run tests	2026-11-29T15:09:21.2995755Z    [33m[2m✓[22m[39m native snapshot hand reveal and bound borrowed play[2m > [22msnapshots all co-located hands once, projects them publicly and keeps unrelated zones private [33m 415[2mms[22m[39m
+test	Run tests	2026-11-29T15:09:21.2998563Z    [33m[2m✓[22m[39m native snapshot hand reveal and bound borrowed play[2m > [22mcannot select unseen, non-Luck, multi-card or repeated choices, with no state or resource mutation [33m 574[2mms[22m[39m
+test	Run tests	2026-11-29T15:09:21.3000193Z    [33m[2m✓[22m[39m native snapshot hand reveal and bound borrowed play[2m > [22mrestores the exact pending snapshot and refuses fabricated owner/binding authority [33m 500[2mms[22m[39m
+test	Run tests	2026-11-29T15:09:21.3001666Z    [33m[2m✓[22m[39m native snapshot hand reveal and bound borrowed play[2m > [22mreturns a borrowed attack to the original owner through real battle and round cleanup [33m 349[2mms[22m[39m
+test	Run tests	2026-11-29T15:09:21.3003143Z    [33m[2m✓[22m[39m native snapshot hand reveal and bound borrowed play[2m > [22mrestores a later native target after the revealed card was already legally borrowed [33m 385[2mms[22m[39m
+test	Run tests	2026-11-29T15:09:22.4333049Z  [32m✓[39m packages/rules/tests/regression/runtime-a-bil-s1.test.ts [2m([22m[2m5 tests[22m[2m)[22m[33m 718[2mms[22m[39m
+test	Run tests	2026-11-29T15:09:22.4338435Z    [33m[2m✓[22m[39m A-BIL-S1-01: close Billy skills + activate up to 2 (0 mana) or all (3 mana) face-down Agility basics in-place[2m > [22mcloses all active Billy skills (leaving non-Billy active), continues after source closes, restores pending choice cleanly, and activates up to 2 chosen hidden Agility basics for 0 mana [33m 344[2mms[22m[39m
+test	Run tests	2026-11-29T15:09:23.8251289Z  [32m✓[39m packages/rules/tests/regression/runtime-a-bar-s3.test.ts [2m([22m[2m5 tests[22m[2m)[22m[33m 963[2mms[22m[39m
+test	Run tests	2026-11-29T15:09:23.8276482Z    [33m[2m✓[22m[39m A-BAR-S3-01: Barghest S3 action-turn-start restricted draw-2 and discard-non-special-to-play-skill (-2 mana)[2m > [22mhides unaffordable discounted skills when mana is 0, allows 0-cost floor (1 - 2 = 0), and clears restriction on round 2 advance + restore [33m 342[2mms[22m[39m
+test	Run tests	2026-11-29T15:09:24.1648066Z  [32m✓[39m packages/rules/tests/core/effect-resolver.test.ts [2m([22m[2m7 tests[22m[2m)[22m[32m 9[2mms[22m[39m
+test	Run tests	2026-11-29T15:09:25.3558515Z  [32m✓[39m packages/rules/tests/regression/runtime-a-hok-s1-s2.test.ts [2m([22m[2m4 tests[22m[2m)[22m[33m 787[2mms[22m[39m
+test	Run tests	2026-11-29T15:09:25.3562574Z    [33m[2m✓[22m[39m A-HOK-S1-S2: Hokusai S1 all-attributes Foreigner + temp remove/place & S2 color tokens attribute override[2m > [22mS1: pays removed attack mana cost (excluding per_game attacks), temporarily removes it until round end, places Foreigner active with all 5 attributes, survives restore, and restores removed card at round end [33m 367[2mms[22m[39m
+test	Run tests	2026-11-29T15:09:25.3566184Z    [33m[2m✓[22m[39m A-HOK-S1-S2: Hokusai S1 all-attributes Foreigner + temp remove/place & S2 color tokens attribute override[2m > [22mS2: assigns distinct color tokens to different face-up cards via color_token_choice_v1, overrides attributes, survives mid-queue restore, allows early done, and expires at round end [33m 350[2mms[22m[39m
+test	Run tests	2026-11-29T15:09:25.8537024Z  [32m✓[39m packages/rules/tests/regression/fb2-alter-ego-transform.test.ts [2m([22m[2m7 tests[22m[2m)[22m[32m 99[2mms[22m[39m
+test	Run tests	2026-11-29T15:09:26.8426178Z  [32m✓[39m packages/rules/tests/regression/runtime-a-cbt-post-battle.test.ts [2m([22m[2m4 tests[22m[2m)[22m[33m 596[2mms[22m[39m
+test	Run tests	2026-11-29T15:09:29.5449559Z  [32m✓[39m packages/rules/tests/regression/runtime-stheno-b62.test.ts [2m([22m[2m7 tests[22m[2m)[22m[33m 2309[2mms[22m[39m
+test	Run tests	2026-11-29T15:09:29.5451123Z    [33m[2m✓[22m[39m continues to the next seat (move: false, recycle: false, return: false, phase: false, skip: false) [33m 395[2mms[22m[39m
+test	Run tests	2026-11-29T15:09:29.5452577Z    [33m[2m✓[22m[39m continues to the next seat (move: true, recycle: false, return: false, phase: false, skip: false) [33m 324[2mms[22m[39m
+test	Run tests	2026-11-29T15:09:29.5454013Z    [33m[2m✓[22m[39m continues to the next seat (move: false, recycle: true, return: false, phase: false, skip: false) [33m 378[2mms[22m[39m
+test	Run tests	2026-11-29T15:09:29.5455722Z    [33m[2m✓[22m[39m continues to the next seat (move: false, recycle: false, return: false, phase: true, skip: false) [33m 611[2mms[22m[39m
+test	Run tests	2026-11-29T15:09:32.3106150Z  [32m✓[39m packages/rules/tests/regression/runtime-billy-base-multiplier.test.ts [2m([22m[2m21 tests[22m[2m)[22m[33m 2372[2mms[22m[39m
+test	Run tests	2026-11-29T15:09:32.3107770Z    [33m[2m✓[22m[39m Billy signed base-power activation contract[2m > [22mdoes not refresh use on phase reentry or trusted restore and expires at the next round boundary [33m 360[2mms[22m[39m
+test	Run tests	2026-11-29T15:09:34.0069458Z  [32m✓[39m packages/rules/tests/fb2-34-combat-reward-distribution.test.ts [2m([22m[2m16 tests[22m[2m)[22m[33m 1253[2mms[22m[39m
+test	Run tests	2026-11-29T15:09:34.7236471Z  [32m✓[39m packages/rules/tests/regression/fb2-same-battlefield-private-hand-return-interaction.test.ts [2m([22m[2m11 tests[22m[2m)[22m[32m 271[2mms[22m[39m
+test	Run tests	2026-11-29T15:09:35.6674596Z  [32m✓[39m packages/rules/tests/regression/runtime-a-bar-s1.test.ts [2m([22m[2m3 tests[22m[2m)[22m[33m 540[2mms[22m[39m
+test	Run tests	2026-11-29T15:09:35.6677513Z    [33m[2m✓[22m[39m A-BAR-S1-01-02: Barghest S1 movement.forbid_edges & card_used_ability_in_phase[2m > [22msets same-battlefield opponent attacks that used an action or combat phase ability this round to 0 power while leaving unused and other-battlefield attacks intact, and survives restore [33m 379[2mms[22m[39m
+test	Run tests	2026-11-29T15:09:36.1728835Z  [32m✓[39m packages/rules/tests/fb2-38-current-round-combat-loss-condition.test.ts [2m([22m[2m12 tests[22m[2m)[22m[32m 104[2mms[22m[39m
+test	Run tests	2026-11-29T15:09:37.2411852Z  [32m✓[39m packages/rules/tests/regression/card-action-add-to-attack.test.ts [2m([22m[2m11 tests[22m[2m)[22m[33m 676[2mms[22m[39m
+test	Run tests	2026-11-29T15:09:38.1750569Z  [32m✓[39m packages/rules/tests/medusa-s2-consumer-migration.test.ts [2m([22m[2m9 tests[22m[2m)[22m[33m 538[2mms[22m[39m
+test	Run tests	2026-11-29T15:09:40.8495664Z  [32m✓[39m packages/rules/tests/regression/runtime-treasury-business.test.ts [2m([22m[2m20 tests[22m[2m)[22m[33m 2280[2mms[22m[39m
+test	Run tests	2026-11-29T15:09:40.8497203Z    [33m[2m✓[22m[39m full Treasury runtime business package[2m > [22mlimits each same-card phase ability once per round, including reentry and restored state [33m 381[2mms[22m[39m
+test	Run tests	2026-11-29T15:09:40.8499203Z    [33m[2m✓[22m[39m full Treasury runtime business package[2m > [22mrestores acquired attributes and quotes without query side effects [33m 300[2mms[22m[39m
+test	Run tests	2026-11-29T15:09:42.8201121Z  [32m✓[39m packages/rules/tests/regression/setup-create-to-skill-current-lineage.test.ts [2m([22m[2m27 tests[22m[2m)[22m[33m 1590[2mms[22m[39m
+test	Run tests	2026-11-29T15:09:43.9488959Z  [32m✓[39m packages/rules/tests/regression/runtime-tesla-mana.test.ts [2m([22m[2m13 tests[22m[2m)[22m[33m 713[2mms[22m[39m
+test	Run tests	2026-11-29T15:09:49.6572475Z  [32m✓[39m packages/rules/tests/regression/round-transition.test.ts [2m([22m[2m16 tests[22m[2m)[22m[33m 5322[2mms[22m[39m
+test	Run tests	2026-11-29T15:09:49.6576772Z    [33m[2m✓[22m[39m A-ROUND-02 standard product round transitions[2m > [22muses rotated order for every phase and visits lower seats before ending [33m 497[2mms[22m[39m
+test	Run tests	2026-11-29T15:09:49.6600169Z    [33m[2m✓[22m[39m A-ROUND-02 standard product round transitions[2m > [22mwaits on end windows and preserves order when signed/restored [33m 464[2mms[22m[39m
+test	Run tests	2026-11-29T15:09:49.6602617Z    [33m[2m✓[22m[39m A-ROUND-02 standard product round transitions[2m > [22mresolves round8 cutoff before rotating and never grants an eliminated seat a turn [33m 632[2mms[22m[39m
+test	Run tests	2026-11-29T15:09:49.6605615Z    [33m[2m✓[22m[39m A-ROUND-02 standard product round transitions[2m > [22mcan restore a suspended cleanup window without repeating cleanup or end resolution [33m 418[2mms[22m[39m
+test	Run tests	2026-11-29T15:09:49.6608366Z    [33m[2m✓[22m[39m A-ROUND-02 standard product round transitions[2m > [22mawards workshop slots by deployment occupancy after rotation, not physical seat [33m 405[2mms[22m[39m
+test	Run tests	2026-11-29T15:09:49.6611038Z    [33m[2m✓[22m[39m A-ROUND-02 standard product round transitions[2m > [22msigns and restores a pending round_start with preparation setup still deferred [33m 403[2mms[22m[39m
+test	Run tests	2026-11-29T15:09:49.6613564Z    [33m[2m✓[22m[39m A-ROUND-02 standard product round transitions[2m > [22mcontinues a signed durable round-end save from the old product room flow [33m 877[2mms[22m[39m
+test	Run tests	2026-11-29T15:09:50.0364996Z  [32m✓[39m packages/rules/tests/core/game-loop-battle-cleanup.test.ts [2m([22m[2m10 tests[22m[2m)[22m[32m 18[2mms[22m[39m
+test	Run tests	2026-11-29T15:09:50.8999848Z  [32m✓[39m packages/rules/tests/nobunaga-s3-consumer-migration.test.ts [2m([22m[2m8 tests[22m[2m)[22m[33m 464[2mms[22m[39m
+test	Run tests	2026-11-29T15:09:51.1143387Z hint: Using 'master' as the name for the initial branch. This default branch name
+test	Run tests	2026-11-29T15:09:51.1144863Z hint: will change to "main" in Git 3.0. To configure the initial branch name
+test	Run tests	2026-11-29T15:09:51.1145985Z hint: to use in all of your new repositories, which will suppress this warning,
+test	Run tests	2026-11-29T15:09:51.1146716Z hint: call:
+test	Run tests	2026-11-29T15:09:51.1147061Z hint:
+test	Run tests	2026-11-29T15:09:51.1147639Z hint: 	git config --global init.defaultBranch <name>
+test	Run tests	2026-11-29T15:09:51.1148194Z hint:
+test	Run tests	2026-11-29T15:09:51.1148849Z hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+test	Run tests	2026-11-29T15:09:51.1149877Z hint: 'development'. The just-created branch can be renamed via this command:
+test	Run tests	2026-11-29T15:09:51.1150558Z hint:
+test	Run tests	2026-11-29T15:09:51.1150987Z hint: 	git branch -m <name>
+test	Run tests	2026-11-29T15:09:51.1151564Z hint:
+test	Run tests	2026-11-29T15:09:51.1152197Z hint: Disable this message with "git config set advice.defaultBranchName false"
+test	Run tests	2026-11-29T15:09:51.1729101Z HEAD is now at 6fe29f2 base
+test	Run tests	2026-11-29T15:09:51.1899718Z Warning: you are leaving 1 commit behind, not connected to
+test	Run tests	2026-11-29T15:09:51.1900432Z any of your branches:
+test	Run tests	2026-11-29T15:09:51.1900716Z 
+test	Run tests	2026-11-29T15:09:51.1900898Z   a546f6e review attestation
+test	Run tests	2026-11-29T15:09:51.1901178Z 
+test	Run tests	2026-11-29T15:09:51.1901667Z If you want to keep it by creating a new branch, this may be a good time
+test	Run tests	2026-11-29T15:09:51.1902318Z to do so with:
+test	Run tests	2026-11-29T15:09:51.1902920Z 
+test	Run tests	2026-11-29T15:09:51.1903175Z  git branch <new-branch-name> a546f6e
+test	Run tests	2026-11-29T15:09:51.1903529Z 
+test	Run tests	2026-11-29T15:09:51.1903744Z HEAD is now at 3be88b2 head
+test	Run tests	2026-11-29T15:09:51.2317597Z fatal: path 'docs/reviews/phase3/missing.json' does not exist in 'a546f6e2764dc11fc5f582351f0b8e74e80ec770'
+test	Run tests	2026-11-29T15:09:51.2428765Z  [32m✓[39m scripts/tests/phase3-preflight.test.ts [2m([22m[2m22 tests[22m[2m)[22m[32m 134[2mms[22m[39m
+test	Run tests	2026-11-29T15:09:52.7253959Z  [32m✓[39m packages/rules/tests/regression/runtime-a-jeanne-s2.test.ts [2m([22m[2m7 tests[22m[2m)[22m[33m 1089[2mms[22m[39m
+test	Run tests	2026-11-29T15:09:52.7256289Z    [33m[2m✓[22m[39m Jeanne S2 (JEA-S2-01): multi-player draw, combat playPhase for Luck, public_board Luck power[2m > [22mdraws 1 card for all active players and lets both seats play newly drawn Luck in battle phase [33m 514[2mms[22m[39m
+test	Run tests	2026-11-29T15:09:53.6467974Z  [32m✓[39m packages/rules/tests/regression/runtime-tezcat.test.ts [2m([22m[2m10 tests[22m[2m)[22m[33m 505[2mms[22m[39m
+test	Run tests	2026-11-29T15:09:54.8180383Z  [32m✓[39m packages/rules/tests/regression/fb2-presence-concealment-pre-scoring.test.ts [2m([22m[2m10 tests[22m[2m)[22m[33m 766[2mms[22m[39m
+test	Run tests	2026-11-29T15:09:56.0582864Z  [32m✓[39m packages/rules/tests/regression/runtime-a-ori-s1-s2.test.ts [2m([22m[2m3 tests[22m[2m)[22m[33m 836[2mms[22m[39m
+test	Run tests	2026-11-29T15:09:56.0585874Z    [33m[2m✓[22m[39m A-ORI-S1-S2: Orion S1 post-activation basic power & same-attribute bonus + S2 residual Luck until battle loss[2m > [22mS1 boosts only basic attacks played AFTER activation (+2) and grants +3 battle.totalPower on regular play of >=2 same-attribute attacks (survives restore) [33m 457[2mms[22m[39m
+test	Run tests	2026-11-29T15:09:56.0588674Z    [33m[2m✓[22m[39m A-ORI-S1-S2: Orion S1 post-activation basic power & same-attribute bonus + S2 residual Luck until battle loss[2m > [22mS2 adds real production basic.luck from hand/deck as residual until battle loss, survives round-end cleanup & restore, allows 2nd use for 4 mana, and closes on battle loss [33m 375[2mms[22m[39m
+test	Run tests	2026-11-29T15:09:59.1760128Z  [32m✓[39m packages/rules/tests/acceptance/chaldeas-reveal-response.test.ts [2m([22m[2m12 tests[22m[2m)[22m[33m 2726[2mms[22m[39m
+test	Run tests	2026-11-29T15:09:59.1761889Z    [33m[2m✓[22m[39m Chaldeas authentic reveal-before-effect windows[2m > [22mholds the original situation and applies the actual ordinary bottom after restore [33m 307[2mms[22m[39m
+test	Run tests	2026-11-29T15:09:59.1763425Z    [33m[2m✓[22m[39m Chaldeas authentic reveal-before-effect windows[2m > [22mopens a hidden Shinto event only at its action reveal and rebuilds the replacement metadata [33m 503[2mms[22m[39m
+test	Run tests	2026-11-29T15:09:59.1765268Z    [33m[2m✓[22m[39m Chaldeas authentic reveal-before-effect windows[2m > [22mrestores legacy hidden event notices and only shows current public events after swap [33m 465[2mms[22m[39m
+test	Run tests	2026-11-29T15:09:59.1766751Z    [33m[2m✓[22m[39m Chaldeas authentic reveal-before-effect windows[2m > [22mrestores legacy hidden event notices and only shows current public events after keep [33m 477[2mms[22m[39m
+test	Run tests	2026-11-29T15:10:01.9914547Z  [32m✓[39m packages/rules/tests/regression/production-resolution-bridge.test.ts [2m([22m[2m14 tests[22m[2m)[22m[33m 2402[2mms[22m[39m
+test	Run tests	2026-11-29T15:10:01.9916532Z    [33m[2m✓[22m[39m P3-B11 result binding production bridge[2m > [22mroutes Golden Eater through typed staged result binding in MatchSession [33m 427[2mms[22m[39m
+test	Run tests	2026-11-29T15:10:02.8001404Z  [32m✓[39m packages/rules/tests/regression/runtime-a-dar-s3.test.ts [2m([22m[2m5 tests[22m[2m)[22m[33m 398[2mms[22m[39m
+test	Run tests	2026-11-29T15:10:04.2259553Z  [32m✓[39m packages/rules/tests/regression/runtime-a-sasaki-s1.test.ts [2m([22m[2m7 tests[22m[2m)[22m[33m 1014[2mms[22m[39m
+test	Run tests	2026-11-29T15:10:04.2265101Z    [33m[2m✓[22m[39m Sasaki S1 (SASAKI-S1-COMBAT): close source -> play Strength basic -> +2 mana & optional close opponent basic[2m > [22mpreserves pending close decision across restoreMatchSession [33m 301[2mms[22m[39m
+test	Run tests	2026-11-29T15:10:05.0985083Z hint: Using 'master' as the name for the initial branch. This default branch name
+test	Run tests	2026-11-29T15:10:05.0986282Z hint: will change to "main" in Git 3.0. To configure the initial branch name
+test	Run tests	2026-11-29T15:10:05.0987323Z hint: to use in all of your new repositories, which will suppress this warning,
+test	Run tests	2026-11-29T15:10:05.0987967Z hint: call:
+test	Run tests	2026-11-29T15:10:05.0988173Z hint:
+test	Run tests	2026-11-29T15:10:05.0988508Z hint: 	git config --global init.defaultBranch <name>
+test	Run tests	2026-11-29T15:10:05.0988829Z hint:
+test	Run tests	2026-11-29T15:10:05.0989219Z hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+test	Run tests	2026-11-29T15:10:05.0989850Z hint: 'development'. The just-created branch can be renamed via this command:
+test	Run tests	2026-11-29T15:10:05.0990578Z hint:
+test	Run tests	2026-11-29T15:10:05.0990800Z hint: 	git branch -m <name>
+test	Run tests	2026-11-29T15:10:05.0991046Z hint:
+test	Run tests	2026-11-29T15:10:05.0991475Z hint: Disable this message with "git config set advice.defaultBranchName false"
+test	Run tests	2026-11-29T15:10:05.4890491Z  [32m✓[39m scripts/tests/phase3-full-roster-inventory.test.ts [2m([22m[2m12 tests[22m[2m | [22m[33m1 skipped[39m[2m)[22m[33m 400[2mms[22m[39m
+test	Run tests	2026-11-29T15:10:11.0059799Z  [32m✓[39m packages/rules/tests/regression/standard-endgame.test.ts [2m([22m[2m21 tests[22m[2m)[22m[33m 5090[2mms[22m[39m
+test	Run tests	2026-11-29T15:10:11.0061293Z    [33m[2m✓[22m[39m seven-player standard terminal contract[2m > [22mround 8 keeps VP cutoff 4 [33m 364[2mms[22m[39m
+test	Run tests	2026-11-29T15:10:11.0062676Z    [33m[2m✓[22m[39m seven-player standard terminal contract[2m > [22mround 9 keeps VP cutoff 3 [33m 342[2mms[22m[39m
+test	Run tests	2026-11-29T15:10:11.0064500Z    [33m[2m✓[22m[39m seven-player standard terminal contract[2m > [22mround 10 keeps VP cutoff 2 [33m 343[2mms[22m[39m
+test	Run tests	2026-11-29T15:10:11.0066514Z    [33m[2m✓[22m[39m standard resolver boundaries and persistence[2m > [22mpreserves signed final result, rejects edits/deletion and refuses further commands atomically [33m 674[2mms[22m[39m
+test	Run tests	2026-11-29T15:10:11.0068108Z    [33m[2m✓[22m[39m uses an actual seventh battle pass and authoritative Miyama result to break a final tie [33m 767[2mms[22m[39m
+test	Run tests	2026-11-29T15:10:11.0069470Z    [33m[2m✓[22m[39m suspends the actual round-end trigger, signs/restores its pending window, then cuts off after resolving [33m 640[2mms[22m[39m
+test	Run tests	2026-11-29T15:10:11.4655004Z  [32m✓[39m packages/rules/tests/fb2-46-battle-loss-vp-winner-reward.test.ts [2m([22m[2m9 tests[22m[2m)[22m[32m 54[2mms[22m[39m
+test	Run tests	2026-11-29T15:10:12.5345789Z  [32m✓[39m packages/rules/tests/regression/runtime-a-mur-s1-s2.test.ts [2m([22m[2m3 tests[22m[2m)[22m[33m 659[2mms[22m[39m
+test	Run tests	2026-11-29T15:10:12.5347960Z    [33m[2m✓[22m[39m A-MUR-S1-S2: Muramasa S2 Tameshigiri remove+accumulate X & S1 Tsumukari Muramasa sole play + dynamic X power[2m > [22mremoves up to 3 hand cards, boosts S2 by sum of basePower, accumulates across rounds, powers S1 via controller.counter.<key>, and survives restore [33m 350[2mms[22m[39m
+test	Run tests	2026-11-29T15:10:12.5350385Z    [33m[2m✓[22m[39m A-MUR-S1-S2: Muramasa S2 Tameshigiri remove+accumulate X & S1 Tsumukari Muramasa sole play + dynamic X power[2m > [22menforces sole_play_this_round on S1: rejects simultaneous play with another card, rejects after another play, and blocks subsequent plays after S1 [33m 306[2mms[22m[39m
+test	Run tests	2026-11-29T15:10:13.0476415Z  [32m✓[39m packages/rules/tests/fb2-48-combat-opponent-power-vp-reward.test.ts [2m([22m[2m10 tests[22m[2m)[22m[32m 78[2mms[22m[39m
+test	Run tests	2026-11-29T15:10:13.6536207Z  [32m✓[39m packages/rules/tests/regression/battle-loss-state-transform.test.ts [2m([22m[2m9 tests[22m[2m)[22m[32m 198[2mms[22m[39m
+test	Run tests	2026-11-29T15:10:17.8695087Z  [32m✓[39m packages/rules/tests/regression/b67-native-medea-seals-authoring.test.ts [2m([22m[2m10 tests[22m[2m)[22m[33m 3692[2mms[22m[39m
+test	Run tests	2026-11-29T15:10:17.8697922Z    [33m[2m✓[22m[39m Actual A native Rule Breaker typed ledger from isolated B Rule Breaker[2m > [22msettles originalseals=0 through a restored actual target decision [33m 640[2mms[22m[39m
+test	Run tests	2026-11-29T15:10:17.8701265Z    [33m[2m✓[22m[39m Actual A native Rule Breaker typed ledger from isolated B Rule Breaker[2m > [22msettles originalseals=1 through a restored actual target decision [33m 533[2mms[22m[39m
+test	Run tests	2026-11-29T15:10:17.8704055Z    [33m[2m✓[22m[39m Actual A native Rule Breaker typed ledger from isolated B Rule Breaker[2m > [22msettles originalseals=2 through a restored actual target decision [33m 511[2mms[22m[39m
+test	Run tests	2026-11-29T15:10:17.8707378Z    [33m[2m✓[22m[39m Actual A native Rule Breaker typed ledger from isolated B Rule Breaker[2m > [22mprojects and restores applied defeat, then excludes the higher-Power target from battle [33m 475[2mms[22m[39m
+test	Run tests	2026-11-29T15:10:17.8710348Z    [33m[2m✓[22m[39m Medea stored battle declaration and recovery[2m > [22mhandles actual battle loss with declaration=false after restore [33m 498[2mms[22m[39m
+test	Run tests	2026-11-29T15:10:17.8712693Z    [33m[2m✓[22m[39m Medea stored battle declaration and recovery[2m > [22mhandles actual battle loss with declaration=true after restore [33m 513[2mms[22m[39m
+test	Run tests	2026-11-29T15:10:20.4414591Z  [32m✓[39m packages/rules/tests/regression/runtime-hand-visibility.test.ts [2m([22m[2m14 tests[22m[2m)[22m[33m 2169[2mms[22m[39m
+test	Run tests	2026-11-29T15:10:20.4416713Z    [33m[2m✓[22m[39m HAND-001 live current-round hand visibility[2m > [22mretains the activated round effect after source close and restores it without query mutations [33m 313[2mms[22m[39m
+test	Run tests	2026-11-29T15:10:20.4418371Z    [33m[2m✓[22m[39m HAND-001 live current-round hand visibility[2m > [22mretains only the independent public-hand record when its native copied source dissolves, including restore [33m 527[2mms[22m[39m
+test	Run tests	2026-11-29T15:10:20.9585911Z  [32m✓[39m packages/rules/tests/leonidas-s1-consumer-migration.test.ts [2m([22m[2m8 tests[22m[2m)[22m[32m 107[2mms[22m[39m
+test	Run tests	2026-11-29T15:10:22.7576187Z  [32m✓[39m packages/rules/tests/regression/runtime-ability-usage-reference.test.ts [2m([22m[2m10 tests[22m[2m)[22m[33m 1385[2mms[22m[39m
+test	Run tests	2026-11-29T15:10:22.7578582Z    [33m[2m✓[22m[39m real MatchSession usage-reference consumers[2m > [22mquotes the first use free and repeated uses 2..6 at one mana through the real cost consumer, blocking use 7 [33m 440[2mms[22m[39m
+test	Run tests	2026-11-29T15:10:22.7580207Z    [33m[2m✓[22m[39m real MatchSession usage-reference consumers[2m > [22mfires a round-end trigger only when the referenced ability was used, and keeps the count across restore [33m 695[2mms[22m[39m
+test	Run tests	2026-11-29T15:10:24.5181345Z  [32m✓[39m packages/rules/tests/regression/battle-first-loss-delayed-activation-recert.test.ts [2m([22m[2m3 tests[22m[2m)[22m[33m 1300[2mms[22m[39m
+test	Run tests	2026-11-29T15:10:24.5203886Z    [33m[2m✓[22m[39m P3-B17 Olga first-loss ACTIVATE TO14 recertification[2m > [22mstages exactly once only after both scoring receipts, keeps full first-loss provenance, and activates only at round_end [33m 933[2mms[22m[39m
+test	Run tests	2026-11-29T15:10:25.3546107Z  [32m✓[39m packages/rules/tests/regression/runtime-a-life-next-round.test.ts [2m([22m[2m4 tests[22m[2m)[22m[33m 435[2mms[22m[39m
+test	Run tests	2026-11-29T15:10:25.8148756Z  [32m✓[39m packages/rules/tests/regression/fb2-event-rule-executable-bridge.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 44[2mms[22m[39m
+test	Run tests	2026-11-29T15:10:26.2822635Z  [32m✓[39m packages/rules/tests/fb2-36-skill-use-forbid-selectors.test.ts [2m([22m[2m8 tests[22m[2m)[22m[32m 73[2mms[22m[39m
+test	Run tests	2026-11-29T15:10:27.2366456Z  [32m✓[39m packages/rules/tests/regression/battle-loss-servant-reveal.test.ts [2m([22m[2m8 tests[22m[2m)[22m[33m 544[2mms[22m[39m
+test	Run tests	2026-11-29T15:10:29.9714296Z  [32m✓[39m packages/rules/tests/regression/runtime-preentry-engagement.test.ts [2m([22m[2m24 tests[22m[2m)[22m[33m 2331[2mms[22m[39m
+test	Run tests	2026-11-29T15:10:34.2316812Z  [32m✓[39m packages/rules/tests/regression/runtime-copy-x-ruling.test.ts [2m([22m[2m11 tests[22m[2m)[22m[33m 3872[2mms[22m[39m
+test	Run tests	2026-11-29T15:10:34.2318722Z    [33m[2m✓[22m[39m user copy X ruling 2026-11-18[2m > [22mreturns a full native paid original play and pending choice without guessing uninitialized total power [33m 585[2mms[22m[39m
+test	Run tests	2026-11-29T15:10:34.2320190Z    [33m[2m✓[22m[39m user copy X ruling 2026-11-18[2m > [22mcopies exact High Love after actually returning three cards, with no repeated return, play or inherited X [33m 490[2mms[22m[39m
+test	Run tests	2026-11-29T15:10:34.2321643Z    [33m[2m✓[22m[39m user copy X ruling 2026-11-18[2m > [22mdefaults the whole printed power, not just X, then uses the copied instance value 0 actually initialized [33m 506[2mms[22m[39m
+test	Run tests	2026-11-29T15:10:34.2323260Z    [33m[2m✓[22m[39m user copy X ruling 2026-11-18[2m > [22mdefaults the whole printed power, not just X, then uses the copied instance value 9 actually initialized [33m 504[2mms[22m[39m
+test	Run tests	2026-11-29T15:10:34.2324880Z    [33m[2m✓[22m[39m user copy X ruling 2026-11-18[2m > [22mretains live count formulas in the current controller context instead of zeroing all copied X [33m 392[2mms[22m[39m
+test	Run tests	2026-11-29T15:10:38.2895116Z  [32m✓[39m packages/rules/tests/regression/runtime-phase-replacement-action-end.test.ts [2m([22m[2m21 tests[22m[2m)[22m[33m 3652[2mms[22m[39m
+test	Run tests	2026-11-29T15:10:38.2896699Z    [33m[2m✓[22m[39m canonical phase replacement and own action-end settlement[2m > [22mrestores replacement and declared=false promises from canonical templates [33m 361[2mms[22m[39m
+test	Run tests	2026-11-29T15:10:38.2898175Z    [33m[2m✓[22m[39m canonical phase replacement and own action-end settlement[2m > [22mrestores replacement and declared=true promises from canonical templates [33m 434[2mms[22m[39m
+test	Run tests	2026-11-29T15:10:38.2899765Z    [33m[2m✓[22m[39m canonical phase replacement and own action-end settlement[2m > [22mpreserves the original loss penalty after the replacement was used and the physical card removed [33m 418[2mms[22m[39m
+test	Run tests	2026-11-29T15:10:40.4455990Z  [32m✓[39m packages/rules/tests/regression/runtime-a-ozymandias-s2.test.ts [2m([22m[2m11 tests[22m[2m)[22m[33m 1746[2mms[22m[39m
+test	Run tests	2026-11-29T15:10:40.4458060Z    [33m[2m✓[22m[39m Sphinx residual mana effects[2m > [22muses existing caps and blocked gains, then rejects repeat loss settlement after restore [33m 314[2mms[22m[39m
+test	Run tests	2026-11-29T15:10:40.4459404Z    [33m[2m✓[22m[39m Sphinx residual mana effects[2m > [22mrejects a canonical loss event before its result and settles the later true loss [33m 301[2mms[22m[39m
+test	Run tests	2026-11-29T15:10:40.9052623Z  [32m✓[39m packages/rules/tests/regression/fb2-required-additional-play.test.ts [2m([22m[2m8 tests[22m[2m)[22m[32m 76[2mms[22m[39m
+test	Run tests	2026-11-29T15:10:41.2609380Z  [32m✓[39m packages/rules/tests/regression/replay.test.ts [2m([22m[2m14 tests[22m[2m)[22m[32m 24[2mms[22m[39m
+test	Run tests	2026-11-29T15:10:42.0038570Z  [32m✓[39m scripts/tests/phase3-full-roster-audit.test.ts [2m([22m[2m7 tests[22m[2m)[22m[32m 17[2mms[22m[39m
+test	Run tests	2026-11-29T15:10:43.2460800Z  [32m✓[39m packages/rules/tests/regression/runtime-a-nob-s1.test.ts [2m([22m[2m4 tests[22m[2m)[22m[33m 838[2mms[22m[39m
+test	Run tests	2026-11-29T15:10:43.2488281Z    [33m[2m✓[22m[39m A-NOB-S1-01: Nobunaga S1 permanent power cap +7, defeat+close Luck controllers, and voluntary upkeep close[2m > [22mupkeep allows controller with >= 2 mana to voluntarily decline and close source (and auto-closes when mana < 2) [33m 344[2mms[22m[39m
+test	Run tests	2026-11-29T15:10:47.1362041Z  [32m✓[39m packages/rules/tests/acceptance/event-promotion-boundaries.test.ts [2m([22m[2m23 tests[22m[2m)[22m[33m 3503[2mms[22m[39m
+test	Run tests	2026-11-29T15:10:47.1364279Z    [33m[2m✓[22m[39m L2 movement-lock event lifecycle uses current authoritative placements[2m > [22mrestores the public barrier and ignores stale lock caches when the source is absent [33m 761[2mms[22m[39m
+test	Run tests	2026-11-29T15:10:49.0294605Z  [32m✓[39m scripts/tests/phase3-e06-post-merge-recount.test.ts [2m([22m[2m3 tests[22m[2m)[22m[33m 879[2mms[22m[39m
+test	Run tests	2026-11-29T15:10:49.0297725Z    [33m[2m✓[22m[39m P3-E06 post-merge setup/create-to-skill recount[2m > [22mrecalculates coverage and binds current main without rewriting historical failures or credit [33m 675[2mms[22m[39m
+test	Run tests	2026-11-29T15:10:50.2367898Z  [31m❯[39m packages/rules/src/__tests__/match-session-regressions.test.ts [2m([22m[2m9 tests[22m[2m | [22m[31m2 failed[39m[2m)[22m[33m 808[2mms[22m[39m
+test	Run tests	2026-11-29T15:10:50.2370221Z    [32m✓[39m match session gameplay regressions[2m > [22mprojects correct basic special attack costs and power[32m 78[2mms[22m[39m
+test	Run tests	2026-11-29T15:10:50.2371721Z    [32m✓[39m match session gameplay regressions[2m > [22mdoes not offer ordinary advance deployment to recon[32m 65[2mms[22m[39m
+test	Run tests	2026-11-29T15:10:50.2373659Z    [32m✓[39m match session gameplay regressions[2m > [22mkeeps command spell effects reusable while seals remain[32m 93[2mms[22m[39m
+test	Run tests	2026-11-29T15:10:50.2375510Z    [32m✓[39m match session gameplay regressions[2m > [22mallows the normal two-card attack batch and rejects a third attack in the round[32m 147[2mms[22m[39m
+test	Run tests	2026-11-29T15:10:50.2377253Z    [32m✓[39m match session gameplay regressions[2m > [22mpreserves deployment terrain slots when another player later moves into the battlefield[32m 102[2mms[22m[39m
+test	Run tests	2026-11-29T15:10:50.2378924Z    [32m✓[39m match session gameplay regressions[2m > [22mapplies remote operation terrain doubling and win bonus from the real special card[32m 86[2mms[22m[39m
+test	Run tests	2026-11-29T15:10:50.2380652Z [31m   [31m×[31m match session gameplay regressions[2m > [22moffers dash movement in action phase only after the special card is active[39m[32m 56[2mms[22m[39m
+test	Run tests	2026-11-29T15:10:50.2381770Z [31m     → expected undefined to be defined[39m
+test	Run tests	2026-11-29T15:10:50.2383245Z    [32m✓[39m match session gameplay regressions[2m > [22mrejects a movement seal from the workshop without spending a seal[32m 131[2mms[22m[39m
+test	Run tests	2026-11-29T15:10:50.2385891Z [31m   [31m×[31m match session gameplay regressions[2m > [22mkeeps an active Dash unavailable under the real seeded entry/exit barrier[39m[32m 48[2mms[22m[39m
+test	Run tests	2026-11-29T15:10:50.2387230Z [31m     → Cannot set properties of undefined (setting 'zone')[39m
+test	Run tests	2026-11-29T15:10:52.2182848Z {"status":"INPUT_INCOMPLETE","error":"unknown/duplicate/missing CLI argument","automationAvailable":true,"acceptanceGranted":false,"creditDelta":0}
+test	Run tests	2026-11-29T15:10:52.2185750Z {"status":"INPUT_INCOMPLETE","error":"unknown/duplicate/missing CLI argument","automationAvailable":true,"acceptanceGranted":false,"creditDelta":0}
+test	Run tests	2026-11-29T15:10:52.2187980Z {"status":"INPUT_INCOMPLETE","error":"--task required","automationAvailable":true,"acceptanceGranted":false,"creditDelta":0}
+test	Run tests	2026-11-29T15:10:52.2190165Z {"status":"INPUT_INCOMPLETE","error":"unknown/duplicate/missing CLI argument","automationAvailable":true,"acceptanceGranted":false,"creditDelta":0}
+test	Run tests	2026-11-29T15:10:52.2776755Z  [32m✓[39m scripts/tests/engineering-failure-preflight.test.ts [2m([22m[2m22 tests[22m[2m)[22m[33m 1819[2mms[22m[39m
+test	Run tests	2026-11-29T15:10:52.4660965Z  [32m✓[39m packages/rules/tests/core/scoring-resolver.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 8[2mms[22m[39m
+test	Run tests	2026-11-29T15:10:59.4453048Z [90mstdout[2m | scripts/tests/phase3-contract-parity.test.ts[2m > [22m[2mB11 real API contract parity diagnostics
+test	Run tests	2026-11-29T15:10:59.4455143Z [22m[39mFD_EVIDENCE_FIXTURE_TIMING {"file":"phase3-contract-parity.test.ts","name":"exact adapter closure fixture","durationMs":111}
+test	Run tests	2026-11-29T15:10:59.4455723Z 
+test	Run tests	2026-11-29T15:11:01.0808345Z  [32m✓[39m scripts/tests/phase3-contract-parity.test.ts [2m([22m[2m12 tests[22m[2m)[22m[33m 8035[2mms[22m[39m
+test	Run tests	2026-11-29T15:11:01.0809734Z    [33m[2m✓[22m[39m B11 real API contract parity diagnostics[2m > [22mdetects a real API disagreement rather than equating hand-filled owner values [33m 665[2mms[22m[39m
+test	Run tests	2026-11-29T15:11:02.6489069Z  [32m✓[39m packages/rules/tests/regression/runtime-a-scathach-s2.test.ts [2m([22m[2m8 tests[22m[2m)[22m[33m 1160[2mms[22m[39m
+test	Run tests	2026-11-29T15:11:03.7516845Z  [32m✓[39m packages/rules/tests/regression/runtime-a-hsr-s3-01.test.ts [2m([22m[2m3 tests[22m[2m)[22m[33m 705[2mms[22m[39m
+test	Run tests	2026-11-29T15:11:03.7529067Z    [33m[2m✓[22m[39m A-HSR-S3-01: Hassan of Serenity S3 double Poison Body uses and next-round magic_workshop resource gain forbid[2m > [22mforbids mana and VP gain for ALL players at magic_workshop in round N+1 only (not round N, not non-workshop, not VP loss, expires round N+2) [33m 460[2mms[22m[39m
+test	Run tests	2026-11-29T15:11:04.4057317Z  [32m✓[39m packages/rules/tests/regression/interaction-private-optional-runtime.test.ts [2m([22m[2m7 tests[22m[2m)[22m[32m 255[2mms[22m[39m
+test	Run tests	2026-11-29T15:11:04.9945882Z  [32m✓[39m packages/rules/tests/regression/battle-result-optional-vp-trigger.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 188[2mms[22m[39m
+test	Run tests	2026-11-29T15:11:05.4547031Z  [32m✓[39m packages/rules/tests/fb2-35-round-active-attack-paid-cost-combat-power.test.ts [2m([22m[2m8 tests[22m[2m)[22m[32m 69[2mms[22m[39m
+test	Run tests	2026-11-29T15:11:06.5759891Z  [32m✓[39m packages/rules/tests/regression/runtime-a-has-s2.test.ts [2m([22m[2m5 tests[22m[2m)[22m[33m 726[2mms[22m[39m
+test	Run tests	2026-11-29T15:11:06.5761775Z    [33m[2m✓[22m[39m A-HAS-S2-02: Hassan S2 hide_servant_true_name consumer and engaged-opponent-eliminated +1 power[2m > [22mhides controller true name on play, grants +2 VP, stays hidden after round advance and restore [33m 347[2mms[22m[39m
+test	Run tests	2026-11-29T15:11:07.6521077Z  [32m✓[39m packages/rules/tests/regression/runtime-a-hsr-s3-location.test.ts [2m([22m[2m8 tests[22m[2m)[22m[33m 676[2mms[22m[39m
+test	Run tests	2026-11-29T15:11:09.2628353Z  [32m✓[39m packages/rules/tests/regression/card-action-activate.test.ts [2m([22m[2m8 tests[22m[2m)[22m[33m 1223[2mms[22m[39m
+test	Run tests	2026-11-29T15:11:09.8537947Z  [32m✓[39m packages/rules/tests/regression/battle-terminal-gatou-reward.test.ts [2m([22m[2m8 tests[22m[2m)[22m[32m 188[2mms[22m[39m
+test	Run tests	2026-11-29T15:11:10.9309341Z  [32m✓[39m packages/rules/tests/regression/runtime-a-ast-s3.test.ts [2m([22m[2m5 tests[22m[2m)[22m[33m 681[2mms[22m[39m
+test	Run tests	2026-11-29T15:11:10.9313185Z    [33m[2m✓[22m[39m A-AST-S3-01: Astolfo S3 Casseur de Logistille (close same-location skill with volunteer mana)[2m > [22mfilters to same-location skill cards, collects volunteer mana pledges across players with mid-queue restore, and atomically deducts mana, grants 1 VP per helper, and closes target [33m 376[2mms[22m[39m
+test	Run tests	2026-11-29T15:11:11.4638158Z  [32m✓[39m packages/rules/tests/regression/lifecycle-source-active-runtime.test.ts [2m([22m[2m8 tests[22m[2m)[22m[32m 126[2mms[22m[39m
+test	Run tests	2026-11-29T15:11:16.3411271Z  [32m✓[39m packages/rules/tests/acceptance/seven-roster-repair.test.ts [2m([22m[2m17 tests[22m[2m)[22m[33m 4484[2mms[22m[39m
+test	Run tests	2026-11-29T15:11:16.3436655Z    [33m[2m✓[22m[39m A-ACCEPT-06 repair permission and payment boundaries[2m > [22ma total-power seal survives serialization state and expires next round without changing individual attacks [33m 614[2mms[22m[39m
+test	Run tests	2026-11-29T15:11:16.3439660Z    [33m[2m✓[22m[39m A-ACCEPT-06 repair permission and payment boundaries[2m > [22man installed Alter prohibition follows current mana across seven/eight instead of latching its initial condition [33m 324[2mms[22m[39m
+test	Run tests	2026-11-29T15:11:16.8293986Z  [32m✓[39m packages/rules/tests/fb2-43-event-location-equals-controller.test.ts [2m([22m[2m10 tests[22m[2m)[22m[32m 37[2mms[22m[39m
+test	Run tests	2026-11-29T15:11:53.6002459Z  [32m✓[39m packages/rules/tests/regression/cb-a0-time-alter-origin-bullet.test.ts [2m([22m[2m14 tests[22m[2m)[22m[33m 36358[2mms[22m[39m
+test	Run tests	2026-11-29T15:11:53.6005369Z    [33m[2m✓[22m[39m Time Alter user-ruling production path[2m > [22mreplaces and draws Origin Bullet through real setup before face-down effect play and one draw [33m 3385[2mms[22m[39m
+test	Run tests	2026-11-29T15:11:53.6008250Z    [33m[2m✓[22m[39m Time Alter user-ruling production path[2m > [22mexcludes a fabricated servant_skill hand target from projection and rejects it atomically [33m 2829[2mms[22m[39m
+test	Run tests	2026-11-29T15:11:53.6010805Z    [33m[2m✓[22m[39m Time Alter user-ruling production path[2m > [22mexcludes a fabricated master_skill hand target from projection and rejects it atomically [33m 2639[2mms[22m[39m
+test	Run tests	2026-11-29T15:11:53.6012732Z    [33m[2m✓[22m[39m Time Alter user-ruling production path[2m > [22mrejects owner target drift without state/event/revision mutation [33m 2549[2mms[22m[39m
+test	Run tests	2026-11-29T15:11:53.6014456Z    [33m[2m✓[22m[39m Time Alter user-ruling production path[2m > [22mrejects controller target drift without state/event/revision mutation [33m 2528[2mms[22m[39m
+test	Run tests	2026-11-29T15:11:53.6017040Z    [33m[2m✓[22m[39m Time Alter user-ruling production path[2m > [22mrejects zone target drift without state/event/revision mutation [33m 2519[2mms[22m[39m
+test	Run tests	2026-11-29T15:11:53.6018728Z    [33m[2m✓[22m[39m Time Alter user-ruling production path[2m > [22mrejects moved target drift without state/event/revision mutation [33m 2509[2mms[22m[39m
+test	Run tests	2026-11-29T15:11:53.6020412Z    [33m[2m✓[22m[39m Time Alter user-ruling production path[2m > [22mrejects empty target drift without state/event/revision mutation [33m 2454[2mms[22m[39m
+test	Run tests	2026-11-29T15:11:53.6021724Z    [33m[2m✓[22m[39m Time Alter user-ruling production path[2m > [22mrejects source target drift without state/event/revision mutation [33m 2455[2mms[22m[39m
+test	Run tests	2026-11-29T15:11:53.6022996Z    [33m[2m✓[22m[39m Time Alter user-ruling production path[2m > [22mrejects stale target drift without state/event/revision mutation [33m 2519[2mms[22m[39m
+test	Run tests	2026-11-29T15:11:53.6024206Z    [33m[2m✓[22m[39m Time Alter user-ruling production path[2m > [22mdoes not offer or accept activation outside the action phase [33m 2432[2mms[22m[39m
+test	Run tests	2026-11-29T15:11:53.6025789Z    [33m[2m✓[22m[39m Time Alter user-ruling production path[2m > [22mhides forbidden targets and revalidates a prohibition added after the offer [33m 2552[2mms[22m[39m
+test	Run tests	2026-11-29T15:11:53.6027161Z    [33m[2m✓[22m[39m Time Alter user-ruling production path[2m > [22mrejects a corrupt pending target graph with resolution_failed and rolls back play and draw [33m 2460[2mms[22m[39m
+test	Run tests	2026-11-29T15:11:53.6028565Z    [33m[2m✓[22m[39m Time Alter user-ruling production path[2m > [22mrejects a corrupt pending draw graph with resolution_failed and rolls back play and draw [33m 2524[2mms[22m[39m
+test	Run tests	2026-11-29T15:11:54.0853562Z  [32m✓[39m packages/rules/tests/fb2-30-master-skill-definition-return.test.ts [2m([22m[2m8 tests[22m[2m)[22m[32m 40[2mms[22m[39m
+test	Run tests	2026-11-29T15:11:54.5454241Z  [32m✓[39m packages/rules/tests/fb2-42-controlled-card-close-forbid.test.ts [2m([22m[2m9 tests[22m[2m)[22m[32m 57[2mms[22m[39m
+test	Run tests	2026-11-29T15:11:59.0194540Z  [32m✓[39m scripts/tests/phase3-e08-b11-coverage-sync.test.ts [2m([22m[2m21 tests[22m[2m)[22m[33m 3834[2mms[22m[39m
+test	Run tests	2026-11-29T15:11:59.0196417Z    [33m[2m✓[22m[39m B11 exact candidate coverage synchronization[2m > [22mbinds the report to exact artifact bytes and regenerates deterministically [33m 1206[2mms[22m[39m
+test	Run tests	2026-11-29T15:11:59.9652650Z  [32m✓[39m packages/rules/tests/regression/runtime-a-dav-s2-shop.test.ts [2m([22m[2m4 tests[22m[2m)[22m[33m 549[2mms[22m[39m
+test	Run tests	2026-11-29T15:12:00.4554805Z  [31m❯[39m packages/rules/tests/spartacus-s2-consumer-migration.test.ts [2m([22m[2m8 tests[22m[2m | [22m[31m1 failed[39m[2m)[22m[32m 103[2mms[22m[39m
+test	Run tests	2026-11-29T15:12:00.4556817Z    [32m✓[39m P3 S R100 Spartacus s2 consumer migration[2m > [22mauthors exactly the frozen identity, accepted F1 evidence, and locked static metadata[32m 4[2mms[22m[39m
+test	Run tests	2026-11-29T15:12:00.4558506Z    [32m✓[39m P3 S R100 Spartacus s2 consumer migration[2m > [22mloads blocker-free through exactly the accepted FB2-48 whole-ability envelope[32m 8[2mms[22m[39m
+test	Run tests	2026-11-29T15:12:00.4560014Z    [32m✓[39m P3 S R100 Spartacus s2 consumer migration[2m > [22menforces 8 mana in skill zone and charges printed cost 3 on real play[32m 13[2mms[22m[39m
+test	Run tests	2026-11-29T15:12:00.4561678Z    [32m✓[39m P3 S R100 Spartacus s2 consumer migration[2m > [22muses exactly one frozen combat opponent and floors the selected power divided by five[32m 11[2mms[22m[39m
+test	Run tests	2026-11-29T15:12:00.4562982Z    [32m✓[39m P3 S R100 Spartacus s2 consumer migration[2m > [22mkeeps trigger-time power authoritative and exact root replay idempotent[32m 3[2mms[22m[39m
+test	Run tests	2026-11-29T15:12:00.4564364Z    [32m✓[39m P3 S R100 Spartacus s2 consumer migration[2m > [22mdoes not trigger for inactive source, wrong controller battlefield, or malformed frozen powers[32m 6[2mms[22m[39m
+test	Run tests	2026-11-29T15:12:00.4566311Z    [32m✓[39m P3 S R100 Spartacus s2 consumer migration[2m > [22mreceives frozen participant powers from the real post-scoring game-loop producer on the played card[32m 9[2mms[22m[39m
+test	Run tests	2026-11-29T15:12:00.4567923Z [31m   [31m×[31m P3 S R100 Spartacus s2 consumer migration[2m > [22mstays outside product/generated outputs and is the exact sole +1 frozen material addition[39m[32m 48[2mms[22m[39m
+test	Run tests	2026-11-29T15:12:00.4569105Z [31m     → expected [ 'master.amakusa.skill.s1', …(192) ] to have a length of 154 but got 193[39m
+test	Run tests	2026-11-29T15:12:01.2648391Z  [32m✓[39m packages/rules/tests/regression/runtime-a-ast-s2.test.ts [2m([22m[2m3 tests[22m[2m)[22m[33m 421[2mms[22m[39m
+test	Run tests	2026-11-29T15:12:01.2650392Z    [33m[2m✓[22m[39m A-AST-S2-01: Astolfo S2 per-card opponent binary choice (close+refund manaCost+1 OR pay 3 mana to prevent)[2m > [22mqueues only engaged opponents 力量/迅捷 attacks, lets p2 pay 3 mana to prevent close, survives mid-queue restore, and forces close+refund for p3 with <3 mana [33m 345[2mms[22m[39m
+test	Run tests	2026-11-29T15:12:05.1912105Z  [32m✓[39m packages/rules/tests/acceptance/a-intake-closeout.test.ts [2m([22m[2m11 tests[22m[2m)[22m[33m 3509[2mms[22m[39m
+test	Run tests	2026-11-29T15:12:05.1913590Z    [33m[2m✓[22m[39m A intake A3 real Session ordinary loss versus assigned defeat[2m > [22mkeeps Luck normal loss, first-loss trigger and restored results exactly once [33m 1085[2mms[22m[39m
+test	Run tests	2026-11-29T15:12:05.1915327Z    [33m[2m✓[22m[39m Live static attribute prohibition reader boundaries[2m > [22mreads current mana and location for a noble, including non-skill=false [33m 367[2mms[22m[39m
+test	Run tests	2026-11-29T15:12:05.1916713Z    [33m[2m✓[22m[39m Live static attribute prohibition reader boundaries[2m > [22mreads current mana and location for a noble, including non-skill=true [33m 343[2mms[22m[39m
+test	Run tests	2026-11-29T15:12:06.1986322Z  [32m✓[39m packages/rules/tests/regression/runtime-gorgon-residual.test.ts [2m([22m[2m8 tests[22m[2m)[22m[33m 603[2mms[22m[39m
+test	Run tests	2026-11-29T15:12:09.7815746Z  [32m✓[39m packages/rules/tests/regression/runtime-a-ibaraki-b75-s3.test.ts [2m([22m[2m4 tests[22m[2m)[22m[33m 3209[2mms[22m[39m
+test	Run tests	2026-11-29T15:12:09.7816858Z    [33m[2m✓[22m[39m targets actual encounters (settle=false, public first=false) [33m 494[2mms[22m[39m
+test	Run tests	2026-11-29T15:12:09.7817724Z    [33m[2m✓[22m[39m targets actual encounters (settle=true, public first=false) [33m 1339[2mms[22m[39m
+test	Run tests	2026-11-29T15:12:09.7818547Z    [33m[2m✓[22m[39m targets actual encounters (settle=true, public first=true) [33m 1268[2mms[22m[39m
+test	Run tests	2026-11-29T15:12:10.7262179Z  [32m✓[39m packages/rules/tests/regression/runtime-a-leo-s2-s3.test.ts [2m([22m[2m3 tests[22m[2m)[22m[33m 535[2mms[22m[39m
+test	Run tests	2026-11-29T15:12:10.7265781Z    [33m[2m✓[22m[39m A-LEO-S2-S3: Leonidas S2 next-round total power from opponent attack & S3 allow face-down play of S2[2m > [22mS2 grants next-round battle.totalPower equal to selected engaged opponent attack power (inactive in round 1, active in round 2, expired in round 3, survives restore) [33m 333[2mms[22m[39m
+test	Run tests	2026-11-29T15:12:11.3676626Z  [32m✓[39m packages/rules/tests/regression/battle-terminal-source-card-zone.test.ts [2m([22m[2m7 tests[22m[2m)[22m[32m 245[2mms[22m[39m
+test	Run tests	2026-11-29T15:12:12.7489273Z  [32m✓[39m packages/rules/tests/regression/runtime-xiangyu-reaction.test.ts [2m([22m[2m7 tests[22m[2m)[22m[33m 992[2mms[22m[39m
+test	Run tests	2026-11-29T15:12:12.7491183Z    [33m[2m✓[22m[39m credits each opponent once at action end, including after restore [33m 312[2mms[22m[39m
+test	Run tests	2026-11-29T15:12:13.5512229Z  [32m✓[39m packages/rules/tests/regression/card-action-play-source-response.test.ts [2m([22m[2m6 tests[22m[2m)[22m[33m 436[2mms[22m[39m
+test	Run tests	2026-11-29T15:12:14.1572184Z  [32m✓[39m packages/rules/tests/regression/battle-loss-unpreventable-vp-trigger.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 213[2mms[22m[39m
+test	Run tests	2026-11-29T15:12:14.6059804Z  [32m✓[39m packages/rules/tests/regression/fb2-deployment-resource-reward.test.ts [2m([22m[2m7 tests[22m[2m)[22m[32m 60[2mms[22m[39m
+test	Run tests	2026-11-29T15:12:15.0641261Z  [31m❯[39m packages/rules/tests/outer-god-life-consumer-migration.test.ts [2m([22m[2m5 tests[22m[2m | [22m[31m3 failed[39m[2m)[22m[32m 71[2mms[22m[39m
+test	Run tests	2026-11-29T15:12:15.0643620Z [31m   [31m×[31m P3 R67 Outer-God-Life consumer migration[2m > [22mcontains exactly the five F1-grounded standalone definitions and each matches the accepted structural contract[39m[32m 25[2mms[22m[39m
+test	Run tests	2026-11-29T15:12:15.0645361Z [31m     → expected [ { …(13) }, { …(12) }, …(2) ] to have a length of 1 but got 4[39m
+test	Run tests	2026-11-29T15:12:15.0647053Z [31m   [31m×[31m P3 R67 Outer-God-Life consumer migration[2m > [22mexecutes every real migrated definition through the same structural relation without an identity special case[39m[32m 22[2mms[22m[39m
+test	Run tests	2026-11-29T15:12:15.0648243Z [31m     → expected false to be true // Object.is equality[39m
+test	Run tests	2026-11-29T15:12:15.0649492Z    [32m✓[39m P3 R67 Outer-God-Life consumer migration[2m > [22mrequires exactly one live owner at use time and ignores eliminated duplicate matches transactionally[32m 12[2mms[22m[39m
+test	Run tests	2026-11-29T15:12:15.0651205Z    [32m✓[39m P3 R67 Outer-God-Life consumer migration[2m > [22mkeeps an established physical return after later owner elimination and terminal replay is idempotent[32m 4[2mms[22m[39m
+test	Run tests	2026-11-29T15:12:15.0653216Z [31m   [31m×[31m P3 R67 Outer-God-Life consumer migration[2m > [22mstacks independent physical sources, feeds production combat power, expires by round identity, and skips derived returns[39m[32m 6[2mms[22m[39m
+test	Run tests	2026-11-29T15:12:15.0654438Z [31m     → expected false to be true // Object.is equality[39m
+test	Run tests	2026-11-29T15:12:16.9863040Z  [32m✓[39m packages/rules/tests/regression/runtime-a-gilles-draw.test.ts [2m([22m[2m10 tests[22m[2m)[22m[33m 1532[2mms[22m[39m
+test	Run tests	2026-11-29T15:12:16.9864424Z    [33m[2m✓[22m[39m same-batch Magecraft companion draw[2m > [22mdraws once with a face-up basic_attack Magecraft attack in a real play batch [33m 440[2mms[22m[39m
+test	Run tests	2026-11-29T15:12:16.9866164Z    [33m[2m✓[22m[39m same-batch Magecraft companion draw[2m > [22mdraws once with a face-up servant_deck_card Magecraft attack in a real play batch [33m 390[2mms[22m[39m
+test	Run tests	2026-11-29T15:12:17.9361479Z  [32m✓[39m packages/rules/tests/regression/runtime-a-scathach-s1-defeat.test.ts [2m([22m[2m6 tests[22m[2m)[22m[33m 547[2mms[22m[39m
+test	Run tests	2026-11-29T15:12:19.1285640Z  [32m✓[39m packages/rules/tests/regression/battle-loss-resource-trigger.test.ts [2m([22m[2m8 tests[22m[2m)[22m[33m 799[2mms[22m[39m
+test	Run tests	2026-11-29T15:12:19.9393372Z  [32m✓[39m packages/rules/tests/regression/runtime-a-nur-s1-restart.test.ts [2m([22m[2m3 tests[22m[2m)[22m[33m 418[2mms[22m[39m
+test	Run tests	2026-11-29T15:12:19.9396957Z    [33m[2m✓[22m[39m A-NUR-S1-RESTART: Nursery Rhyme S1 restart round from preparation before losing battle[2m > [22mintercepts defeat before scoring, closes source and all non-residual attacks, keeps other residual cards, removes all players from board, restarts round 1 at preparation, resets per_round usage while preserving per_game limit, allows re-running battle in restarted round 1, and survives restore [33m 303[2mms[22m[39m
+test	Run tests	2026-11-29T15:12:20.4099417Z  [32m✓[39m packages/rules/tests/helena-consumer-migration.test.ts [2m([22m[2m7 tests[22m[2m)[22m[32m 65[2mms[22m[39m
+test	Run tests	2026-11-29T15:12:21.7223585Z  [32m✓[39m packages/rules/tests/regression/runtime-stored-copy-integration.test.ts [2m([22m[2m13 tests[22m[2m)[22m[33m 940[2mms[22m[39m
+test	Run tests	2026-11-29T15:12:22.3296086Z  [32m✓[39m packages/rules/tests/regression/fb2-outer-god-life-subsystem.test.ts [2m([22m[2m7 tests[22m[2m)[22m[32m 217[2mms[22m[39m
+test	Run tests	2026-11-29T15:12:23.0757716Z  [32m✓[39m packages/rules/tests/regression/fb2-fixed-controller-mana-cost.test.ts [2m([22m[2m5 tests[22m[2m)[22m[33m 374[2mms[22m[39m
+test	Run tests	2026-11-29T15:12:23.5670976Z  [32m✓[39m packages/rules/tests/regression/fb2-source-play-basic-draw-trigger.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 72[2mms[22m[39m
+test	Run tests	2026-11-29T15:12:24.0252045Z  [32m✓[39m packages/rules/tests/regression/fb2-any-location-except-workshop-movement.test.ts [2m([22m[2m7 tests[22m[2m)[22m[32m 46[2mms[22m[39m
+test	Run tests	2026-11-29T15:12:24.9152721Z  [32m✓[39m packages/rules/tests/regression/runtime-valkyrie.test.ts [2m([22m[2m6 tests[22m[2m)[22m[33m 483[2mms[22m[39m
+test	Run tests	2026-11-29T15:12:25.4261659Z  [32m✓[39m packages/rules/tests/regression/attack-play-classifier-regression.test.ts [2m([22m[2m11 tests[22m[2m)[22m[32m 121[2mms[22m[39m
+test	Run tests	2026-11-29T15:12:26.5345824Z  [32m✓[39m packages/rules/tests/regression/runtime-cost-aura.test.ts [2m([22m[2m19 tests[22m[2m)[22m[33m 725[2mms[22m[39m
+test	Run tests	2026-11-29T15:12:27.0337196Z  [32m✓[39m packages/rules/tests/regression/battle-win-unique-create-card-trigger.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 83[2mms[22m[39m
+test	Run tests	2026-11-29T15:12:27.4765261Z  [32m✓[39m packages/rules/tests/regression/fb2-ryougi-s3-support-definition.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 45[2mms[22m[39m
+test	Run tests	2026-11-29T15:12:36.3113053Z  [32m✓[39m packages/rules/tests/acceptance/seven-roster-deployment.test.ts [2m([22m[2m28 tests[22m[2m)[22m[33m 8457[2mms[22m[39m
+test	Run tests	2026-11-29T15:12:36.3115442Z    [33m[2m✓[22m[39m A-ACCEPT-06 paid deployment, timing and movement recovery[2m > [22mgatou power seal settles its personal victory reward after restore and never twice for one result [33m 688[2mms[22m[39m
+test	Run tests	2026-11-29T15:12:36.3117753Z    [33m[2m✓[22m[39m A-ACCEPT-06 paid deployment, timing and movement recovery[2m > [22molga-marie power seal settles its personal victory reward after restore and never twice for one result [33m 621[2mms[22m[39m
+test	Run tests	2026-11-29T15:12:36.3119847Z    [33m[2m✓[22m[39m A-ACCEPT-06 paid deployment, timing and movement recovery[2m > [22mInferno payment 1 charges once and selects an affordable terrain slot [33m 314[2mms[22m[39m
+test	Run tests	2026-11-29T15:12:36.3121712Z    [33m[2m✓[22m[39m A-ACCEPT-06 paid deployment, timing and movement recovery[2m > [22mrestores Inferno before payment and preserves its fixed location and expiry [33m 705[2mms[22m[39m
+test	Run tests	2026-11-29T15:12:36.3123647Z    [33m[2m✓[22m[39m A-ACCEPT-06 paid deployment, timing and movement recovery[2m > [22mmovement seal restores its pending choice, respects closed destinations and never pays mana [33m 568[2mms[22m[39m
+test	Run tests	2026-11-29T15:12:36.7844103Z  [32m✓[39m packages/rules/tests/regression/fb2-saber-magic-resistance.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 40[2mms[22m[39m
+test	Run tests	2026-11-29T15:12:37.2772946Z  [32m✓[39m packages/rules/tests/darnic-s1a-consumer-migration.test.ts [2m([22m[2m8 tests[22m[2m)[22m[32m 92[2mms[22m[39m
+test	Run tests	2026-11-29T15:12:38.0421544Z  [32m✓[39m scripts/tests/phase3-decision-packets.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 25[2mms[22m[39m
+test	Run tests	2026-11-29T15:12:38.4731646Z  [32m✓[39m packages/rules/tests/fb2-41-current-round-combat-win-condition.test.ts [2m([22m[2m10 tests[22m[2m)[22m[32m 28[2mms[22m[39m
+test	Run tests	2026-11-29T15:12:39.0976729Z  [32m✓[39m packages/rules/tests/regression/fb2-fixed-controller-draw.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 246[2mms[22m[39m
+test	Run tests	2026-11-29T15:12:39.5392711Z  [32m✓[39m packages/rules/tests/nero-s1-consumer-migration.test.ts [2m([22m[2m7 tests[22m[2m)[22m[32m 47[2mms[22m[39m
+test	Run tests	2026-11-29T15:12:39.9852225Z  [32m✓[39m packages/rules/tests/regression/trigger-resource-runtime.test.ts [2m([22m[2m9 tests[22m[2m)[22m[32m 48[2mms[22m[39m
+test	Run tests	2026-11-29T15:12:40.7767109Z  [32m✓[39m scripts/tests/phase3-full-roster-semantics.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 67[2mms[22m[39m
+test	Run tests	2026-11-29T15:12:41.2182294Z  [32m✓[39m packages/rules/tests/fb2-39-game-start-player-status-assignment.test.ts [2m([22m[2m8 tests[22m[2m)[22m[32m 41[2mms[22m[39m
+test	Run tests	2026-11-29T15:12:43.3700570Z  [32m✓[39m packages/rules/tests/regression/runtime-cannon-round-bonus.test.ts [2m([22m[2m9 tests[22m[2m)[22m[33m 1774[2mms[22m[39m
+test	Run tests	2026-11-29T15:12:43.3702560Z    [33m[2m✓[22m[39m King's Cannon signed Runtime contract[2m > [22mdraws after normal preparation once, including after signed restore [33m 497[2mms[22m[39m
+test	Run tests	2026-11-29T15:12:43.7081461Z  [32m✓[39m packages/rules/tests/core/game-loop-action-play.test.ts [2m([22m[2m9 tests[22m[2m)[22m[32m 9[2mms[22m[39m
+test	Run tests	2026-11-29T15:12:45.4556912Z  [32m✓[39m packages/rules/tests/regression/runtime-sigurd-revealed-source.test.ts [2m([22m[2m6 tests[22m[2m)[22m[33m 1332[2mms[22m[39m
+test	Run tests	2026-11-29T15:12:45.4576205Z    [33m[2m✓[22m[39m refunds the paid cost from a staged terminal opponent attack exactly once after restore [33m 385[2mms[22m[39m
+test	Run tests	2026-11-29T15:12:45.9264777Z  [32m✓[39m packages/rules/tests/ruler-consumer-migration.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 83[2mms[22m[39m
+test	Run tests	2026-11-29T15:12:46.9557935Z  [32m✓[39m packages/rules/tests/regression/runtime-a-hok-deck.test.ts [2m([22m[2m4 tests[22m[2m)[22m[33m 630[2mms[22m[39m
+test	Run tests	2026-11-29T15:12:46.9559810Z    [33m[2m✓[22m[39m A-HOK-DECK-01: strict deck mapping for card.x-foreigner (领域外生命)[2m > [22mstrictly compiles a 12-card deck with 2x card.x-foreigner by synthesizing a per-servant outer_god_life servant_deck_card and executes it in MatchSession [33m 328[2mms[22m[39m
+test	Run tests	2026-11-29T15:12:49.2071728Z  [32m✓[39m packages/rules/tests/regression/runtime-advance-group-play.test.ts [2m([22m[2m22 tests[22m[2m)[22m[33m 1858[2mms[22m[39m
+test	Run tests	2026-11-29T15:12:49.6486936Z  [32m✓[39m packages/rules/tests/nursery-consumer-migration.test.ts [2m([22m[2m7 tests[22m[2m)[22m[32m 43[2mms[22m[39m
+test	Run tests	2026-11-29T15:12:50.0859075Z  [32m✓[39m packages/rules/tests/darius-consumer-migration.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 45[2mms[22m[39m
+test	Run tests	2026-11-29T15:12:50.7078459Z  [32m✓[39m packages/rules/tests/regression/battle-shared-victory-vp-trigger.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 232[2mms[22m[39m
+test	Run tests	2026-11-29T15:12:51.6190430Z  [32m✓[39m packages/rules/tests/regression/runtime-euryale-mainline-closure.test.ts [2m([22m[2m4 tests[22m[2m)[22m[33m 530[2mms[22m[39m
+test	Run tests	2026-11-29T15:12:52.0882372Z  [32m✓[39m packages/rules/tests/siegfried-s2-consumer-migration.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 77[2mms[22m[39m
+test	Run tests	2026-11-29T15:12:52.9900522Z  [32m✓[39m packages/rules/tests/fb2-37-deployment-destinations.test.ts [2m([22m[2m9 tests[22m[2m)[22m[33m 517[2mms[22m[39m
+test	Run tests	2026-11-29T15:12:53.9265767Z  [32m✓[39m packages/rules/tests/regression/runtime-a-f04-advance-facedown.test.ts [2m([22m[2m4 tests[22m[2m)[22m[33m 550[2mms[22m[39m
+test	Run tests	2026-11-29T15:12:54.4706418Z  [32m✓[39m packages/rules/tests/regression/fb2-terrain-deployment-bonus-metric.test.ts [2m([22m[2m7 tests[22m[2m)[22m[32m 149[2mms[22m[39m
+test	Run tests	2026-11-29T15:12:55.1218947Z  [32m✓[39m packages/rules/tests/regression/card-action-play.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 283[2mms[22m[39m
+test	Run tests	2026-11-29T15:12:55.5433651Z  [32m✓[39m packages/rules/tests/darius-s2-consumer-migration.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 36[2mms[22m[39m
+test	Run tests	2026-11-29T15:12:56.1363804Z  [32m✓[39m packages/rules/tests/regression/card-zone-core-direct-action.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 217[2mms[22m[39m
+test	Run tests	2026-11-29T15:12:56.5787562Z  [32m✓[39m packages/rules/tests/stheno-consumer-migration.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 50[2mms[22m[39m
+test	Run tests	2026-11-29T15:12:56.9031288Z  [32m✓[39m packages/rules/tests/regression/fb2-fixed-controller-set-mana.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 11[2mms[22m[39m
+test	Run tests	2026-11-29T15:12:57.7845476Z  [32m✓[39m scripts/tests/phase3-full-roster-capabilities.test.ts [2m([22m[2m8 tests[22m[2m)[22m[32m 118[2mms[22m[39m
+test	Run tests	2026-11-29T15:13:02.3716397Z  [32m✓[39m scripts/tests/phase3-efp-k03-evidence-contract.test.ts [2m([22m[2m13 tests[22m[2m)[22m[33m 4400[2mms[22m[39m
+test	Run tests	2026-11-29T15:13:02.3719702Z    [33m[2m✓[22m[39m K03 exact source and scoped RB evidence remain separate from B11 history[2m > [22mbinds frozen source/test objects to exact RB while classifying baseline as pre-guard history [33m 576[2mms[22m[39m
+test	Run tests	2026-11-29T15:13:02.3722146Z    [33m[2m✓[22m[39m K03 exact source and scoped RB evidence remain separate from B11 history[2m > [22mverifies frozen K03 independently of a different outer runtime, test and report HEAD [33m 600[2mms[22m[39m
+test	Run tests	2026-11-29T15:13:02.3724416Z    [33m[2m✓[22m[39m K03 exact source and scoped RB evidence remain separate from B11 history[2m > [22mrejects observed current source drift despite valid historical RB [33m 481[2mms[22m[39m
+test	Run tests	2026-11-29T15:13:02.3738966Z    [33m[2m✓[22m[39m K03 exact source and scoped RB evidence remain separate from B11 history[2m > [22mrejects observed current test drift despite valid historical RB [33m 447[2mms[22m[39m
+test	Run tests	2026-11-29T15:13:02.3741552Z    [33m[2m✓[22m[39m K03 exact source and scoped RB evidence remain separate from B11 history[2m > [22mrejects observed current bytes drift despite valid historical RB [33m 459[2mms[22m[39m
+test	Run tests	2026-11-29T15:13:02.3744220Z    [33m[2m✓[22m[39m K03 exact source and scoped RB evidence remain separate from B11 history[2m > [22mrejects actual committed fixture runtime drift despite unchanged accepted RB [33m 964[2mms[22m[39m
+test	Run tests	2026-11-29T15:13:04.4830957Z  [32m✓[39m packages/rules/tests/regression/runtime-anastasia-composition.test.ts [2m([22m[2m9 tests[22m[2m)[22m[33m 1717[2mms[22m[39m
+test	Run tests	2026-11-29T15:13:04.4858429Z    [33m[2m✓[22m[39m A-WP-05 existing generic composition review[2m > [22mreads opponent order from a snapshot with starting seat 1 rather than installation time [33m 354[2mms[22m[39m
+test	Run tests	2026-11-29T15:13:04.4861165Z    [33m[2m✓[22m[39m A-WP-05 existing generic composition review[2m > [22mreads opponent order from a snapshot with starting seat 3 rather than installation time [33m 330[2mms[22m[39m
+test	Run tests	2026-11-29T15:13:05.1330403Z  [32m✓[39m packages/rules/tests/regression/runtime-siegfried-b56.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 249[2mms[22m[39m
+test	Run tests	2026-11-29T15:13:06.5590011Z  [32m✓[39m packages/rules/tests/regression/runtime-a-dragon-heart.test.ts [2m([22m[2m7 tests[22m[2m)[22m[33m 1025[2mms[22m[39m
+test	Run tests	2026-11-29T15:13:07.0135745Z  [32m✓[39m packages/rules/tests/regression/fb2-ciel-s2-support-definition.test.ts [2m([22m[2m7 tests[22m[2m)[22m[32m 53[2mms[22m[39m
+test	Run tests	2026-11-29T15:13:07.4259832Z  [32m✓[39m packages/rules/tests/fb2-32-source-state-conditions.test.ts [2m([22m[2m8 tests[22m[2m)[22m[32m 26[2mms[22m[39m
+test	Run tests	2026-11-29T15:13:07.7459849Z  [32m✓[39m packages/rules/tests/regression/fb2-fixed-source-removal.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 9[2mms[22m[39m
+test	Run tests	2026-11-29T15:13:08.5236157Z  [32m✓[39m packages/rules/tests/regression/runtime-a-hsr-s2.test.ts [2m([22m[2m2 tests[22m[2m)[22m[33m 395[2mms[22m[39m
+test	Run tests	2026-11-29T15:13:08.5239165Z    [33m[2m✓[22m[39m A-HSR-S2-01: HassanSer S2 Kiss of Death close same-battlefield basic card & both lose 1 VP[2m > [22mcloses an opponent active basic_attack at the same battlefield, deducts 1 VP from controller and card owner, ignores non-basic/other-battlefield cards, and survives restore [33m 316[2mms[22m[39m
+test	Run tests	2026-11-29T15:13:08.9689582Z  [32m✓[39m packages/rules/tests/regression/battle-result-optional-extra-vp-trigger.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 59[2mms[22m[39m
+test	Run tests	2026-11-29T15:13:10.3868532Z  [32m✓[39m packages/rules/tests/regression/card-action-close.test.ts [2m([22m[2m5 tests[22m[2m)[22m[33m 1051[2mms[22m[39m
+test	Run tests	2026-11-29T15:13:10.3870175Z    [33m[2m✓[22m[39m CARD_ACTION_SEMANTICS_MINIMAL_CLOSE recovery[2m > [22mcloses active Artoria Alter source through typed data-flow after a real noble-phantasm play [33m 300[2mms[22m[39m
+test	Run tests	2026-11-29T15:13:10.8243427Z  [32m✓[39m packages/rules/tests/regression/fb2-game-start-skill-provisioning.test.ts [2m([22m[2m7 tests[22m[2m)[22m[32m 37[2mms[22m[39m
+test	Run tests	2026-11-29T15:13:11.8175723Z  [32m✓[39m packages/rules/tests/fb2-26-provisioning-consumer-migration.test.ts [2m([22m[2m5 tests[22m[2m)[22m[33m 596[2mms[22m[39m
+test	Run tests	2026-11-29T15:13:12.4747476Z  [32m✓[39m packages/rules/tests/regression/resource-numeric-core-direct-action.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 287[2mms[22m[39m
+test	Run tests	2026-11-29T15:13:13.6443073Z  [32m✓[39m packages/rules/tests/regression/runtime-a-melusine-s2.test.ts [2m([22m[2m8 tests[22m[2m)[22m[33m 789[2mms[22m[39m
+test	Run tests	2026-11-29T15:13:14.0543669Z  [32m✓[39m packages/rules/tests/regression/fb2-fixed-controller-resource-component.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 20[2mms[22m[39m
+test	Run tests	2026-11-29T15:13:15.4228143Z  [32m✓[39m packages/rules/tests/regression/golden-card-content-pipeline.test.ts [2m([22m[2m2 tests[22m[2m)[22m[33m 981[2mms[22m[39m
+test	Run tests	2026-11-29T15:13:15.4230765Z    [33m[2m✓[22m[39m Phase 2 golden-card compiled-content pipeline[2m > [22minitializes MatchSession from the versioned compiled definitions [33m 301[2mms[22m[39m
+test	Run tests	2026-11-29T15:13:15.4233474Z    [33m[2m✓[22m[39m Phase 2 golden-card compiled-content pipeline[2m > [22mconsumes requirements, offers, effects, and lifecycle through MatchSession [33m 678[2mms[22m[39m
+test	Run tests	2026-11-29T15:14:22.7936130Z  [31m❯[39m packages/rules/tests/regression/full-seven-player-match.test.ts [2m([22m[2m5 tests[22m[2m | [22m[31m2 failed[39m[2m)[22m[33m 66987[2mms[22m[39m
+test	Run tests	2026-11-29T15:14:22.7938705Z    [32m✓[39m A-MATCH-03 preparation supplies[2m > [22mdraws hand supply before situation mana and event placement[32m 76[2mms[22m[39m
+test	Run tests	2026-11-29T15:14:22.7945734Z    [32m✓[39m A-MATCH-03 preparation supplies[2m > [22mincrements the authoritative revision after workshop deployment[32m 250[2mms[22m[39m
+test	Run tests	2026-11-29T15:14:22.7948007Z    [32m✓[39m A-MATCH-03 preparation supplies[2m > [22muses remaining deck cards then recycles only its own discard and fills the rest[32m 51[2mms[22m[39m
+test	Run tests	2026-11-29T15:14:22.7950484Z [31m   [31m×[31m plays a real seven-human room from round1 through a verified round11 outcome (20260904)[39m[33m 33022[2mms[22m[39m
+test	Run tests	2026-11-29T15:14:22.7951844Z [31m     → Test timed out in 30000ms.
+test	Run tests	2026-11-29T15:14:22.7953495Z If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".[39m
+test	Run tests	2026-11-29T15:14:22.7955686Z [31m   [31m×[31m plays a real seven-human room from round1 through a verified round11 outcome (20260905)[39m[33m 33587[2mms[22m[39m
+test	Run tests	2026-11-29T15:14:22.7956901Z [31m     → Test timed out in 30000ms.
+test	Run tests	2026-11-29T15:14:22.7958254Z If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".[39m
+test	Run tests	2026-11-29T15:14:23.7534534Z  [31m❯[39m packages/rules/tests/regression/runtime-a-all-player-targets.test.ts [2m([22m[2m5 tests[22m[2m | [22m[31m3 failed[39m[2m)[22m[33m 377[2mms[22m[39m
+test	Run tests	2026-11-29T15:14:23.7536559Z [31m   [31m×[31m Mana Burn settles full target sets (eligible: true, changes eligibility: false)[39m[32m 93[2mms[22m[39m
+test	Run tests	2026-11-29T15:14:23.7537464Z [31m     → expected { …(12) } to be undefined[39m
+test	Run tests	2026-11-29T15:14:23.7538428Z [31m   [31m×[31m Mana Burn settles full target sets (eligible: false, changes eligibility: false)[39m[32m 54[2mms[22m[39m
+test	Run tests	2026-11-29T15:14:23.7539570Z [31m     → expected { …(12) } to be undefined[39m
+test	Run tests	2026-11-29T15:14:23.7540398Z [31m   [31m×[31m Mana Burn settles full target sets (eligible: true, changes eligibility: true)[39m[32m 44[2mms[22m[39m
+test	Run tests	2026-11-29T15:14:23.7541117Z [31m     → expected { …(12) } to be undefined[39m
+test	Run tests	2026-11-29T15:14:23.7541850Z    [32m✓[39m Red Lotus validates the battlefield after save and restore (closed: false)[32m 103[2mms[22m[39m
+test	Run tests	2026-11-29T15:14:23.7542773Z    [32m✓[39m Red Lotus validates the battlefield after save and restore (closed: true)[32m 79[2mms[22m[39m
+test	Run tests	2026-11-29T15:14:24.5433414Z  [32m✓[39m packages/rules/tests/regression/achilles-gale-advance.test.ts [2m([22m[2m4 tests[22m[2m)[22m[33m 402[2mms[22m[39m
+test	Run tests	2026-11-29T15:14:24.9701516Z  [32m✓[39m packages/rules/tests/regression/fb2-game-start-fixed-set-mana.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 32[2mms[22m[39m
+test	Run tests	2026-11-29T15:14:25.6750400Z  [32m✓[39m packages/rules/tests/kayneth-s3-consumer-migration.test.ts [2m([22m[2m5 tests[22m[2m)[22m[33m 312[2mms[22m[39m
+test	Run tests	2026-11-29T15:14:26.5901008Z  [32m✓[39m packages/rules/tests/regression/runtime-a-dav-s3.test.ts [2m([22m[2m3 tests[22m[2m)[22m[33m 519[2mms[22m[39m
+test	Run tests	2026-11-29T15:14:27.0202864Z  [32m✓[39m packages/rules/tests/fb2-33-event-combat-outcome.test.ts [2m([22m[2m7 tests[22m[2m)[22m[32m 27[2mms[22m[39m
+test	Run tests	2026-11-29T15:14:27.4935857Z  [32m✓[39m packages/rules/tests/regression/battle-win-unique-luck-trigger.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 73[2mms[22m[39m
+test	Run tests	2026-11-29T15:14:30.8474018Z  [32m✓[39m packages/rules/tests/acceptance/seven-roster-combinations.test.ts [2m([22m[2m9 tests[22m[2m)[22m[33m 2967[2mms[22m[39m
+test	Run tests	2026-11-29T15:14:30.8475838Z    [33m[2m✓[22m[39m A-ACCEPT-06 bounded cross-effect and lifecycle witnesses[2m > [22mTomoe Inferno withholds unpaid positive terrain only next round: round 1 [33m 353[2mms[22m[39m
+test	Run tests	2026-11-29T15:14:30.8477392Z    [33m[2m✓[22m[39m A-ACCEPT-06 bounded cross-effect and lifecycle witnesses[2m > [22mMaiya borrowed Support Shot requires the full two VP, payer starts with 0 [33m 308[2mms[22m[39m
+test	Run tests	2026-11-29T15:14:30.8480402Z    [33m[2m✓[22m[39m A-ACCEPT-06 bounded cross-effect and lifecycle witnesses[2m > [22mCaster private looked-card continuation survives restore and rejects another player choosing it [33m 779[2mms[22m[39m
+test	Run tests	2026-11-29T15:14:31.2800572Z  [32m✓[39m packages/rules/tests/fm05-territory-variant-extension.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 35[2mms[22m[39m
+test	Run tests	2026-11-29T15:14:43.1967280Z  [32m✓[39m packages/rules/tests/acceptance/runtime-convergence/seals.test.ts [2m([22m[2m28 tests[22m[2m)[22m[33m 11529[2mms[22m[39m
+test	Run tests	2026-11-29T15:14:43.1970043Z    [33m[2m✓[22m[39m RC01 typed fallback seals real Session[2m > [22mkayneth moves battlefield to workshop through a private restorable choice [33m 705[2mms[22m[39m
+test	Run tests	2026-11-29T15:14:43.1972495Z    [33m[2m✓[22m[39m RC01 typed fallback seals real Session[2m > [22mshinji moves battlefield to workshop through a private restorable choice [33m 630[2mms[22m[39m
+test	Run tests	2026-11-29T15:14:43.1975048Z    [33m[2m✓[22m[39m RC01 typed fallback seals real Session[2m > [22mkiritsugu moves battlefield to workshop through a private restorable choice [33m 592[2mms[22m[39m
+test	Run tests	2026-11-29T15:14:43.1977416Z    [33m[2m✓[22m[39m RC01 typed fallback seals real Session[2m > [22mmaiya moves battlefield to workshop through a private restorable choice [33m 627[2mms[22m[39m
+test	Run tests	2026-11-29T15:14:43.1979747Z    [33m[2m✓[22m[39m RC01 typed fallback seals real Session[2m > [22mirisviel moves battlefield to workshop through a private restorable choice [33m 559[2mms[22m[39m
+test	Run tests	2026-11-29T15:14:43.1981893Z    [33m[2m✓[22m[39m RC03 aggregate power seals[2m > [22mkayneth adds two once to total and preserves printed attacks [33m 560[2mms[22m[39m
+test	Run tests	2026-11-29T15:14:43.1984299Z    [33m[2m✓[22m[39m RC03 aggregate power seals[2m > [22mshinji adds two once to total and preserves printed attacks [33m 543[2mms[22m[39m
+test	Run tests	2026-11-29T15:14:43.1986428Z    [33m[2m✓[22m[39m RC03 aggregate power seals[2m > [22mkiritsugu adds two once to total and preserves printed attacks [33m 580[2mms[22m[39m
+test	Run tests	2026-11-29T15:14:43.1988375Z    [33m[2m✓[22m[39m RC03 aggregate power seals[2m > [22mmaiya adds two once to total and preserves printed attacks [33m 561[2mms[22m[39m
+test	Run tests	2026-11-29T15:14:43.1990310Z    [33m[2m✓[22m[39m RC03 aggregate power seals[2m > [22mirisviel adds two once to total and preserves printed attacks [33m 543[2mms[22m[39m
+test	Run tests	2026-11-29T15:14:43.1992251Z    [33m[2m✓[22m[39m RC03 aggregate power seals[2m > [22mgatou adds two once to total and preserves printed attacks [33m 531[2mms[22m[39m
+test	Run tests	2026-11-29T15:14:43.1994489Z    [33m[2m✓[22m[39m RC03 aggregate power seals[2m > [22molga-marie adds two once to total and preserves printed attacks [33m 520[2mms[22m[39m
+test	Run tests	2026-11-29T15:14:43.1996556Z    [33m[2m✓[22m[39m RC source availability[2m > [22mrejects removed source after suspending movement [33m 397[2mms[22m[39m
+test	Run tests	2026-11-29T15:14:43.1998709Z    [33m[2m✓[22m[39m Personal seal reward consumer[2m > [22mkayneth two consumed seals each pay personal2VP exactly once, after pre-battle restore [33m 589[2mms[22m[39m
+test	Run tests	2026-11-29T15:14:43.2001122Z    [33m[2m✓[22m[39m Personal seal reward consumer[2m > [22mgatou two consumed seals each pay personal2VP exactly once, after pre-battle restore [33m 581[2mms[22m[39m
+test	Run tests	2026-11-29T15:14:43.2003545Z    [33m[2m✓[22m[39m Personal seal reward consumer[2m > [22molga-marie two consumed seals each pay personal2VP exactly once, after pre-battle restore [33m 597[2mms[22m[39m
+test	Run tests	2026-11-29T15:14:44.0125586Z  [32m✓[39m packages/rules/tests/regression/runtime-skadi-castle.test.ts [2m([22m[2m5 tests[22m[2m)[22m[33m 400[2mms[22m[39m
+test	Run tests	2026-11-29T15:15:15.9421293Z  [31m❯[39m packages/rules/tests/acceptance/seven-roster-full-match.test.ts [2m([22m[2m1 test[22m[2m | [22m[31m1 failed[39m[2m)[22m[33m 31544[2mms[22m[39m
+test	Run tests	2026-11-29T15:15:15.9424582Z [31m   [31m×[31m A-ACCEPT-06 complete seven-player integration baseline[2m > [22mruns seven human seats with a resource-aware active policy and accepted responses through round eleven[39m[33m 31543[2mms[22m[39m
+test	Run tests	2026-11-29T15:15:15.9426098Z [31m     → Test timed out in 30000ms.
+test	Run tests	2026-11-29T15:15:15.9427049Z If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".[39m
+test	Run tests	2026-11-29T15:15:16.2343047Z  [32m✓[39m packages/pipeline/tests/run-servant-page.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 19[2mms[22m[39m
+test	Run tests	2026-11-29T15:15:16.4145750Z  [32m✓[39m packages/pipeline/tests/servant-main-card.test.ts [2m([22m[2m7 tests[22m[2m)[22m[32m 6[2mms[22m[39m
+test	Run tests	2026-11-29T15:15:16.8405117Z  [32m✓[39m packages/rules/tests/fb2-25-initial-mana-consumer-migration.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 33[2mms[22m[39m
+test	Run tests	2026-11-29T15:15:17.2443273Z  [32m✓[39m packages/rules/tests/regression/fb2-fixed-controller-command-seal-component.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 8[2mms[22m[39m
+test	Run tests	2026-11-29T15:15:18.4039031Z  [32m✓[39m packages/rules/tests/regression/golden-flow-2-combat-power-winner-vp.test.ts [2m([22m[2m1 test[22m[2m)[22m[33m 794[2mms[22m[39m
+test	Run tests	2026-11-29T15:15:18.4042761Z    [33m[2m✓[22m[39m Golden Flow 2 combat -> power -> winner -> VP[2m > [22msettles from the real room end-turn path and survives serialize/restore without duplicate scoring [33m 792[2mms[22m[39m
+test	Run tests	2026-11-29T15:15:18.8250056Z  [32m✓[39m packages/rules/tests/amakusa-s1-consumer-migration.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 31[2mms[22m[39m
+test	Run tests	2026-11-29T15:15:19.9922288Z  [32m✓[39m packages/rules/tests/regression/interaction-room-boundary.test.ts [2m([22m[2m3 tests[22m[2m)[22m[33m 784[2mms[22m[39m
+test	Run tests	2026-11-29T15:15:20.4633081Z    [33m[2m✓[22m[39m P3-TO-13 production interaction boundary[2m > [22mrequires expectedRevision for a server-owned interaction and rejects missing/stale CAS mutation-free [33m 313[2mms[22m[39m
+test	Run tests	2026-11-29T15:15:20.4635155Z  [32m✓[39m packages/rules/tests/ability-interaction-projection.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 79[2mms[22m[39m
+test	Run tests	2026-11-29T15:15:20.9076690Z  [32m✓[39m packages/rules/tests/regression/runtime-a-scathach-s1-mode.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 47[2mms[22m[39m
+test	Run tests	2026-11-29T15:15:21.8741841Z  [32m✓[39m packages/rules/tests/match-room.test.ts [2m([22m[2m7 tests[22m[2m)[22m[33m 585[2mms[22m[39m
+test	Run tests	2026-11-29T15:15:21.8743807Z    [33m[2m✓[22m[39m MatchRoom product session layer[2m > [22mserializes, restores, reconnects, and keeps dispatch ownership [33m 304[2mms[22m[39m
+test	Run tests	2026-11-29T15:15:23.4198749Z  [32m✓[39m packages/rules/tests/regression/runtime-no-military.test.ts [2m([22m[2m6 tests[22m[2m)[22m[33m 1147[2mms[22m[39m
+test	Run tests	2026-11-29T15:15:23.4200297Z    [33m[2m✓[22m[39m user ruling: cumulative military is removed[2m > [22msettles an actual Session battle and keeps its lower-power loser active until the formal VP round-end rule [33m 569[2mms[22m[39m
+test	Run tests	2026-11-29T15:15:24.3790779Z  [32m✓[39m packages/rules/tests/acceptance/chaldeas-deck-privacy.test.ts [2m([22m[2m8 tests[22m[2m)[22m[33m 550[2mms[22m[39m
+test	Run tests	2026-11-29T15:15:30.1670646Z  [32m✓[39m packages/rules/tests/acceptance/runtime-convergence/terrain.test.ts [2m([22m[2m17 tests[22m[2m)[22m[33m 5397[2mms[22m[39m
+test	Run tests	2026-11-29T15:15:30.1673646Z    [33m[2m✓[22m[39m Current integrated candidate boundary witnesses using actual terrainBid protocol[2m > [22mnext-round Inferno does not require payment during the activation round [33m 355[2mms[22m[39m
+test	Run tests	2026-11-29T15:15:30.1677333Z    [33m[2m✓[22m[39m Current integrated candidate boundary witnesses using actual terrainBid protocol[2m > [22mpaid slot and VP remain identical after signed Session restore [33m 765[2mms[22m[39m
+test	Run tests	2026-11-29T15:15:30.1679702Z    [33m[2m✓[22m[39m RC04 stable terrain identity and refusal boundaries[2m > [22mleaving the high slot never promotes the low-slot player, including after restore [33m 681[2mms[22m[39m
+test	Run tests	2026-11-29T15:15:30.3745616Z  [32m✓[39m packages/content/src/__tests__/playtest-content-pack.test.ts [2m([22m[2m11 tests[22m[2m)[22m[32m 6[2mms[22m[39m
+test	Run tests	2026-11-29T15:15:31.7021615Z  [32m✓[39m packages/rules/tests/regression/runtime-printed-cost-mainline.test.ts [2m([22m[2m9 tests[22m[2m)[22m[33m 940[2mms[22m[39m
+test	Run tests	2026-11-29T15:15:32.3832216Z  [32m✓[39m packages/rules/tests/regression/runtime-a-sca-s3.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 277[2mms[22m[39m
+test	Run tests	2026-11-29T15:15:32.7286912Z  [32m✓[39m packages/rules/src/__tests__/content-bridge.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 17[2mms[22m[39m
+test	Run tests	2026-11-29T15:15:32.9286716Z  [32m✓[39m packages/pipeline/tests/servant-main-card-postprocess.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 11[2mms[22m[39m
+test	Run tests	2026-11-29T15:15:34.0564193Z  [32m✓[39m packages/rules/tests/regression/runtime-event-clone-dispatch.test.ts [2m([22m[2m4 tests[22m[2m)[22m[33m 751[2mms[22m[39m
+test	Run tests	2026-11-29T15:15:34.0566522Z    [33m[2m✓[22m[39m EVT-005 authoritative event queues across native transaction clones[2m > [22mretains a later optional response and public hand after a forced transactional effect [33m 314[2mms[22m[39m
+test	Run tests	2026-11-29T15:15:34.4084630Z [90mstdout[2m | packages/rules/src/__tests__/all-card-types.test.ts[2m > [22m[2mall card types in content library[2m > [22m[2mprocesses all 8 card types end-to-end
+test	Run tests	2026-11-29T15:15:34.4086589Z [22m[39mAll 8 card types processed successfully!
+test	Run tests	2026-11-29T15:15:34.4087277Z Card IDs: [
+test	Run tests	2026-11-29T15:15:34.4087877Z   [32m'command-spell-1'[39m,
+test	Run tests	2026-11-29T15:15:34.4088477Z   [32m'event-1'[39m,
+test	Run tests	2026-11-29T15:15:34.4089045Z   [32m'master-identity-1'[39m,
+test	Run tests	2026-11-29T15:15:34.4089619Z   [32m'master-skill-1'[39m,
+test	Run tests	2026-11-29T15:15:34.4090766Z   [32m'servant-attack-1'[39m,
+test	Run tests	2026-11-29T15:15:34.4091402Z   [32m'servant-overview-1'[39m,
+test	Run tests	2026-11-29T15:15:34.4092054Z   [32m'servant-skill-1'[39m,
+test	Run tests	2026-11-29T15:15:34.4092588Z   [32m'situation-1'[39m
+test	Run tests	2026-11-29T15:15:34.4093030Z ]
+test	Run tests	2026-11-29T15:15:34.4093374Z Zones: [
+test	Run tests	2026-11-29T15:15:34.4093652Z   [32m'command_spell'[39m,
+test	Run tests	2026-11-29T15:15:34.4093940Z   [32m'event_deck'[39m,
+test	Run tests	2026-11-29T15:15:34.4094198Z   [32m'master'[39m,
+test	Run tests	2026-11-29T15:15:34.4094462Z   [32m'master_spell'[39m,
+test	Run tests	2026-11-29T15:15:34.4095073Z   [32m'field'[39m,
+test	Run tests	2026-11-29T15:15:34.4095355Z   [32m'hand'[39m,
+test	Run tests	2026-11-29T15:15:34.4095584Z   [32m'hand'[39m,
+test	Run tests	2026-11-29T15:15:34.4095828Z   [32m'situation_deck'[39m
+test	Run tests	2026-11-29T15:15:34.4096449Z ]
+test	Run tests	2026-11-29T15:15:34.4096637Z 
+test	Run tests	2026-11-29T15:15:34.4097666Z  [32m✓[39m packages/rules/src/__tests__/all-card-types.test.ts [2m([22m[2m1 test[22m[2m)[22m[32m 17[2mms[22m[39m
+test	Run tests	2026-11-29T15:15:35.0079560Z  [32m✓[39m packages/rules/tests/regression/runtime-a-barghest-s2.test.ts [2m([22m[2m7 tests[22m[2m)[22m[32m 208[2mms[22m[39m
+test	Run tests	2026-11-29T15:15:35.1956888Z  [32m✓[39m packages/content/src/__tests__/fd-playtest-events.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 12[2mms[22m[39m
+test	Run tests	2026-11-29T15:15:35.9179196Z hint: Using 'master' as the name for the initial branch. This default branch name
+test	Run tests	2026-11-29T15:15:35.9179964Z hint: will change to "main" in Git 3.0. To configure the initial branch name
+test	Run tests	2026-11-29T15:15:35.9180629Z hint: to use in all of your new repositories, which will suppress this warning,
+test	Run tests	2026-11-29T15:15:35.9181061Z hint: call:
+test	Run tests	2026-11-29T15:15:35.9181276Z hint:
+test	Run tests	2026-11-29T15:15:35.9181607Z hint: 	git config --global init.defaultBranch <name>
+test	Run tests	2026-11-29T15:15:35.9181976Z hint:
+test	Run tests	2026-11-29T15:15:35.9182384Z hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+test	Run tests	2026-11-29T15:15:35.9183022Z hint: 'development'. The just-created branch can be renamed via this command:
+test	Run tests	2026-11-29T15:15:35.9183448Z hint:
+test	Run tests	2026-11-29T15:15:35.9183698Z hint: 	git branch -m <name>
+test	Run tests	2026-11-29T15:15:35.9183947Z hint:
+test	Run tests	2026-11-29T15:15:35.9184380Z hint: Disable this message with "git config set advice.defaultBranchName false"
+test	Run tests	2026-11-29T15:15:35.9857120Z hint: Using 'master' as the name for the initial branch. This default branch name
+test	Run tests	2026-11-29T15:15:35.9857928Z hint: will change to "main" in Git 3.0. To configure the initial branch name
+test	Run tests	2026-11-29T15:15:35.9858598Z hint: to use in all of your new repositories, which will suppress this warning,
+test	Run tests	2026-11-29T15:15:35.9859017Z hint: call:
+test	Run tests	2026-11-29T15:15:35.9859226Z hint:
+test	Run tests	2026-11-29T15:15:35.9859558Z hint: 	git config --global init.defaultBranch <name>
+test	Run tests	2026-11-29T15:15:35.9859890Z hint:
+test	Run tests	2026-11-29T15:15:35.9860326Z hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+test	Run tests	2026-11-29T15:15:35.9860971Z hint: 'development'. The just-created branch can be renamed via this command:
+test	Run tests	2026-11-29T15:15:35.9861389Z hint:
+test	Run tests	2026-11-29T15:15:35.9861619Z hint: 	git branch -m <name>
+test	Run tests	2026-11-29T15:15:35.9861878Z hint:
+test	Run tests	2026-11-29T15:15:35.9862306Z hint: Disable this message with "git config set advice.defaultBranchName false"
+test	Run tests	2026-11-29T15:15:36.0429656Z hint: Using 'master' as the name for the initial branch. This default branch name
+test	Run tests	2026-11-29T15:15:36.0431086Z hint: will change to "main" in Git 3.0. To configure the initial branch name
+test	Run tests	2026-11-29T15:15:36.0432298Z hint: to use in all of your new repositories, which will suppress this warning,
+test	Run tests	2026-11-29T15:15:36.0433008Z hint: call:
+test	Run tests	2026-11-29T15:15:36.0433356Z hint:
+test	Run tests	2026-11-29T15:15:36.0433915Z hint: 	git config --global init.defaultBranch <name>
+test	Run tests	2026-11-29T15:15:36.0434456Z hint:
+test	Run tests	2026-11-29T15:15:36.0435354Z hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+test	Run tests	2026-11-29T15:15:36.0436453Z hint: 'development'. The just-created branch can be renamed via this command:
+test	Run tests	2026-11-29T15:15:36.0437163Z hint:
+test	Run tests	2026-11-29T15:15:36.0437549Z hint: 	git branch -m <name>
+test	Run tests	2026-11-29T15:15:36.0437961Z hint:
+test	Run tests	2026-11-29T15:15:36.0438709Z hint: Disable this message with "git config set advice.defaultBranchName false"
+test	Run tests	2026-11-29T15:15:36.1119105Z hint: Using 'master' as the name for the initial branch. This default branch name
+test	Run tests	2026-11-29T15:15:36.1120477Z hint: will change to "main" in Git 3.0. To configure the initial branch name
+test	Run tests	2026-11-29T15:15:36.1121689Z hint: to use in all of your new repositories, which will suppress this warning,
+test	Run tests	2026-11-29T15:15:36.1122408Z hint: call:
+test	Run tests	2026-11-29T15:15:36.1122765Z hint:
+test	Run tests	2026-11-29T15:15:36.1123338Z hint: 	git config --global init.defaultBranch <name>
+test	Run tests	2026-11-29T15:15:36.1123916Z hint:
+test	Run tests	2026-11-29T15:15:36.1124614Z hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+test	Run tests	2026-11-29T15:15:36.1126316Z hint: 'development'. The just-created branch can be renamed via this command:
+test	Run tests	2026-11-29T15:15:36.1127395Z hint:
+test	Run tests	2026-11-29T15:15:36.1127794Z hint: 	git branch -m <name>
+test	Run tests	2026-11-29T15:15:36.1128206Z hint:
+test	Run tests	2026-11-29T15:15:36.1128993Z hint: Disable this message with "git config set advice.defaultBranchName false"
+test	Run tests	2026-11-29T15:15:36.1990022Z hint: Using 'master' as the name for the initial branch. This default branch name
+test	Run tests	2026-11-29T15:15:36.1990971Z hint: will change to "main" in Git 3.0. To configure the initial branch name
+test	Run tests	2026-11-29T15:15:36.1991653Z hint: to use in all of your new repositories, which will suppress this warning,
+test	Run tests	2026-11-29T15:15:36.1992117Z hint: call:
+test	Run tests	2026-11-29T15:15:36.1992336Z hint:
+test	Run tests	2026-11-29T15:15:36.1992683Z hint: 	git config --global init.defaultBranch <name>
+test	Run tests	2026-11-29T15:15:36.1993034Z hint:
+test	Run tests	2026-11-29T15:15:36.1993450Z hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+test	Run tests	2026-11-29T15:15:36.1994121Z hint: 'development'. The just-created branch can be renamed via this command:
+test	Run tests	2026-11-29T15:15:36.1994591Z hint:
+test	Run tests	2026-11-29T15:15:36.1995094Z hint: 	git branch -m <name>
+test	Run tests	2026-11-29T15:15:36.1995368Z hint:
+test	Run tests	2026-11-29T15:15:36.1995836Z hint: Disable this message with "git config set advice.defaultBranchName false"
+test	Run tests	2026-11-29T15:15:36.2788585Z hint: Using 'master' as the name for the initial branch. This default branch name
+test	Run tests	2026-11-29T15:15:36.2789437Z hint: will change to "main" in Git 3.0. To configure the initial branch name
+test	Run tests	2026-11-29T15:15:36.2790140Z hint: to use in all of your new repositories, which will suppress this warning,
+test	Run tests	2026-11-29T15:15:36.2790603Z hint: call:
+test	Run tests	2026-11-29T15:15:36.2790819Z hint:
+test	Run tests	2026-11-29T15:15:36.2791185Z hint: 	git config --global init.defaultBranch <name>
+test	Run tests	2026-11-29T15:15:36.2791536Z hint:
+test	Run tests	2026-11-29T15:15:36.2791958Z hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+test	Run tests	2026-11-29T15:15:36.2792641Z hint: 'development'. The just-created branch can be renamed via this command:
+test	Run tests	2026-11-29T15:15:36.2793094Z hint:
+test	Run tests	2026-11-29T15:15:36.2793370Z hint: 	git branch -m <name>
+test	Run tests	2026-11-29T15:15:36.2793657Z hint:
+test	Run tests	2026-11-29T15:15:36.2794152Z hint: Disable this message with "git config set advice.defaultBranchName false"
+test	Run tests	2026-11-29T15:15:36.3392158Z hint: Using 'master' as the name for the initial branch. This default branch name
+test	Run tests	2026-11-29T15:15:36.3393674Z hint: will change to "main" in Git 3.0. To configure the initial branch name
+test	Run tests	2026-11-29T15:15:36.3395129Z hint: to use in all of your new repositories, which will suppress this warning,
+test	Run tests	2026-11-29T15:15:36.3395851Z hint: call:
+test	Run tests	2026-11-29T15:15:36.3396208Z hint:
+test	Run tests	2026-11-29T15:15:36.3396819Z hint: 	git config --global init.defaultBranch <name>
+test	Run tests	2026-11-29T15:15:36.3397433Z hint:
+test	Run tests	2026-11-29T15:15:36.3398171Z hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+test	Run tests	2026-11-29T15:15:36.3399352Z hint: 'development'. The just-created branch can be renamed via this command:
+test	Run tests	2026-11-29T15:15:36.3400155Z hint:
+test	Run tests	2026-11-29T15:15:36.3400578Z hint: 	git branch -m <name>
+test	Run tests	2026-11-29T15:15:36.3401067Z hint:
+test	Run tests	2026-11-29T15:15:36.3401900Z hint: Disable this message with "git config set advice.defaultBranchName false"
+test	Run tests	2026-11-29T15:15:36.3951922Z  [32m✓[39m scripts/tests/phase3-reference-lock.test.ts [2m([22m[2m8 tests[22m[2m)[22m[33m 486[2mms[22m[39m
+test	Run tests	2026-11-29T15:15:36.8241183Z  [32m✓[39m packages/rules/tests/fb2-31-event-player-relation.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 23[2mms[22m[39m
+test	Run tests	2026-11-29T15:15:37.2639758Z  [32m✓[39m packages/rules/tests/regression/battle-winner-conformance.test.ts [2m([22m[2m1 test[22m[2m)[22m[32m 48[2mms[22m[39m
+test	Run tests	2026-11-29T15:15:37.7237785Z  [32m✓[39m packages/rules/tests/seven-servant-decks.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 81[2mms[22m[39m
+test	Run tests	2026-11-29T15:15:40.3612542Z  [32m✓[39m packages/rules/tests/regression/runtime-medea-location-consumer.test.ts [2m([22m[2m4 tests[22m[2m)[22m[33m 2259[2mms[22m[39m
+test	Run tests	2026-11-29T15:15:40.3613838Z    [33m[2m✓[22m[39m uses authoritative post-scoring battlefield location and validates signed queued restore [33m 1632[2mms[22m[39m
+test	Run tests	2026-11-29T15:15:42.5046445Z  [32m✓[39m packages/rules/tests/acceptance/kayneth-readmission.test.ts [2m([22m[2m7 tests[22m[2m)[22m[33m 1741[2mms[22m[39m
+test	Run tests	2026-11-29T15:15:42.5048770Z    [33m[2m✓[22m[39m Registered Kayneth exact-version re-admission[2m > [22mpride actually restricts deployment, rejects wrong destination, survives restore and deploys [33m 665[2mms[22m[39m
+test	Run tests	2026-11-29T15:15:42.6933109Z  [32m✓[39m packages/pipeline/tests/validators/vision-response.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 5[2mms[22m[39m
+test	Run tests	2026-11-29T15:15:43.6298784Z  [32m✓[39m packages/rules/tests/regression/runtime-residual-cost-aura.test.ts [2m([22m[2m2 tests[22m[2m)[22m[33m 573[2mms[22m[39m
+test	Run tests	2026-11-29T15:15:43.6300008Z    [33m[2m✓[22m[39m reads an actual played residual on restore and charges only its eligible hand targets [33m 467[2mms[22m[39m
+test	Run tests	2026-11-29T15:15:44.0591025Z  [32m✓[39m packages/rules/tests/regression/fb2-round-number-formula.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 23[2mms[22m[39m
+test	Run tests	2026-11-29T15:15:44.3963504Z  [32m✓[39m packages/rules/tests/core/game-loop-round-start.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 8[2mms[22m[39m
+test	Run tests	2026-11-29T15:15:45.4996328Z  [32m✓[39m packages/rules/tests/regression/fb2-explicit-outside-game-initial-placement.test.ts [2m([22m[2m9 tests[22m[2m)[22m[33m 774[2mms[22m[39m
+test	Run tests	2026-11-29T15:15:45.6872720Z  [32m✓[39m packages/rules/tests/core/map-engine.test.ts [2m([22m[2m8 tests[22m[2m)[22m[32m 5[2mms[22m[39m
+test	Run tests	2026-11-29T15:15:45.8796894Z  [32m✓[39m scripts/tests/phase3-b11-diagnostic-api.test.ts [2m([22m[2m20 tests[22m[2m)[22m[32m 12[2mms[22m[39m
+test	Run tests	2026-11-29T15:15:46.8159128Z  [32m✓[39m packages/rules/tests/regression/runtime-tristan-pending-power.test.ts [2m([22m[2m4 tests[22m[2m)[22m[33m 546[2mms[22m[39m
+test	Run tests	2026-11-29T15:15:46.8161121Z    [33m[2m✓[22m[39m keeps the original Tristan paid play and restored target choice usable while its printed power is pending [33m 536[2mms[22m[39m
+test	Run tests	2026-11-29T15:15:49.2398468Z  [32m✓[39m packages/rules/tests/regression/b11-conversion-binding-ownership.test.ts [2m([22m[2m15 tests[22m[2m)[22m[33m 2026[2mms[22m[39m
+test	Run tests	2026-11-29T15:15:49.6819288Z  [32m✓[39m packages/rules/tests/fb2-40-source-active-round-count.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 29[2mms[22m[39m
+test	Run tests	2026-11-29T15:15:52.0339074Z  [32m✓[39m packages/rules/tests/acceptance/seven-roster-aggregate-followup.test.ts [2m([22m[2m7 tests[22m[2m)[22m[33m 1959[2mms[22m[39m
+test	Run tests	2026-11-29T15:15:52.0341269Z    [33m[2m✓[22m[39m Soul Drag activation snapshot and lifecycle[2m > [22msnapshots activation round, does not stack on repeated refresh, and restores the same aggregate [33m 542[2mms[22m[39m
+test	Run tests	2026-11-29T15:15:54.8456521Z  [32m✓[39m packages/rules/tests/acceptance/runtime-convergence/square-accel.test.ts [2m([22m[2m6 tests[22m[2m)[22m[33m 2408[2mms[22m[39m
+test	Run tests	2026-11-29T15:15:54.8458379Z    [33m[2m✓[22m[39m RC02 mandatory typed Square Accel plan[2m > [22mcollects both choices before closing attack (skill=false), restores and executes once [33m 688[2mms[22m[39m
+test	Run tests	2026-11-29T15:15:54.8459771Z    [33m[2m✓[22m[39m RC02 mandatory typed Square Accel plan[2m > [22mcollects both choices before closing attack (skill=true), restores and executes once [33m 680[2mms[22m[39m
+test	Run tests	2026-11-29T15:15:54.8461117Z    [33m[2m✓[22m[39m RC02 mandatory typed Square Accel plan[2m > [22mrejects wrong actor and missing/duplicate choices without closing anything [33m 310[2mms[22m[39m
+test	Run tests	2026-11-29T15:15:55.0705869Z  [32m✓[39m packages/content/src/__tests__/guardrail-integration.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 7[2mms[22m[39m
+test	Run tests	2026-11-29T15:15:55.2582679Z  [32m✓[39m packages/rules/tests/projection/player-match-view.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 6[2mms[22m[39m
+test	Run tests	2026-11-29T15:15:56.0185635Z  [32m✓[39m packages/rules/tests/regression/fb2-nonplayable-master-rule-archive.test.ts [2m([22m[2m2 tests[22m[2m)[22m[33m 368[2mms[22m[39m
+test	Run tests	2026-11-29T15:15:59.4255855Z  [32m✓[39m packages/rules/tests/regression/servant-production-intake-20261129.test.ts [2m([22m[2m18 tests[22m[2m)[22m[33m 2993[2mms[22m[39m
+test	Run tests	2026-11-29T15:16:00.3655501Z  [32m✓[39m packages/rules/tests/regression/runtime-legacy-basic-deck.test.ts [2m([22m[2m2 tests[22m[2m)[22m[33m 525[2mms[22m[39m
+test	Run tests	2026-11-29T15:16:00.3658439Z    [33m[2m✓[22m[39m B22 locked Reference numeric basic attacks[2m > [22mresolves all 15 source IDs to their printed faces and leaves canonical identities intact [33m 387[2mms[22m[39m
+test	Run tests	2026-11-29T15:16:00.6034933Z  [32m✓[39m scripts/tests/fd-skill-semantic-axis-inventory.test.ts [2m([22m[2m14 tests[22m[2m)[22m[32m 9[2mms[22m[39m
+test	Run tests	2026-11-29T15:16:00.8288589Z  [32m✓[39m packages/content/src/__tests__/index.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 6[2mms[22m[39m
+test	Run tests	2026-11-29T15:16:01.1711952Z  [32m✓[39m packages/rules/tests/core/card-source-state.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 7[2mms[22m[39m
+test	Run tests	2026-11-29T15:16:02.2434328Z  [32m✓[39m packages/rules/tests/regression/runtime-restore-explicit-roster.test.ts [2m([22m[2m2 tests[22m[2m)[22m[33m 724[2mms[22m[39m
+test	Run tests	2026-11-29T15:16:02.2437109Z    [33m[2m✓[22m[39m compiles and initializes all three Tesla skills and the twelve printed deck cards [33m 364[2mms[22m[39m
+test	Run tests	2026-11-29T15:16:02.2438252Z    [33m[2m✓[22m[39m B27-RESTORE-ROSTER: the restored roster must match authoritative seat assignments [33m 358[2mms[22m[39m
+test	Run tests	2026-11-29T15:16:02.4478087Z  [32m✓[39m packages/pipeline/tests/master-main-card-postprocess.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 9[2mms[22m[39m
+test	Run tests	2026-11-29T15:16:03.3052143Z  [31m❯[39m scripts/tests/phase3-a111-current-main-execution-matrix.test.ts [2m([22m[2m5 tests[22m[2m | [22m[31m1 failed[39m[2m)[22m[33m 605[2mms[22m[39m
+test	Run tests	2026-11-29T15:16:03.3055026Z [31m   [31m×[31m P3-E04-A111 current-main execution matrix[2m > [22mrecomputes the frozen 111/944 accounting and separates allowed batch overlap from illegal duplicates[39m[32m 161[2mms[22m[39m
+test	Run tests	2026-11-29T15:16:03.3057306Z [31m     → expected [ 'master.bazett.skill.s1b', …(81) ] to have a length of 85 but got 82[39m
+test	Run tests	2026-11-29T15:16:03.3059810Z    [32m✓[39m P3-E04-A111 current-main execution matrix[2m > [22mfails closed when an unapproved cross-batch duplicate is introduced[32m 1[2mms[22m[39m
+test	Run tests	2026-11-29T15:16:03.3062366Z    [32m✓[39m P3-E04-A111 current-main execution matrix[2m > [22mdoes not hide current-main material outside the accepted numerator[32m 125[2mms[22m[39m
+test	Run tests	2026-11-29T15:16:03.3070473Z    [32m✓[39m P3-E04-A111 current-main execution matrix[2m > [22mdoes not promote family names or unbound reports to identity execution evidence[32m 103[2mms[22m[39m
+test	Run tests	2026-11-29T15:16:03.3072815Z    [32m✓[39m P3-E04-A111 current-main execution matrix[2m > [22muses only allowed currentMainStatus values and remains stable except for generatedAt[32m 213[2mms[22m[39m
+test	Run tests	2026-11-29T15:16:03.7870821Z  [31m❯[39m scripts/tests/phase3-a112-gap-decomposition.test.ts [2m([22m[2m4 tests[22m[2m | [22m[31m1 failed[39m[2m)[22m[32m 281[2mms[22m[39m
+test	Run tests	2026-11-29T15:16:03.7873219Z [31m   [31m×[31m P3-E04-A112 accepted 111 gap decomposition[2m > [22mkeeps A111 accounting unchanged and distinguishes registry diagnosis[39m[32m 95[2mms[22m[39m
+test	Run tests	2026-11-29T15:16:03.7874236Z [31m     → expected 82 to be 85 // Object.is equality[39m
+test	Run tests	2026-11-29T15:16:03.7875496Z    [32m✓[39m P3-E04-A112 accepted 111 gap decomposition[2m > [22mdoes not authorize a batch from a gap classification[32m 61[2mms[22m[39m
+test	Run tests	2026-11-29T15:16:03.7877198Z    [32m✓[39m P3-E04-A112 accepted 111 gap decomposition[2m > [22mfails closed for tampered or stale A111 source matrices with unchanged counts[32m 15[2mms[22m[39m
+test	Run tests	2026-11-29T15:16:03.7878384Z    [32m✓[39m P3-E04-A112 accepted 111 gap decomposition[2m > [22mis deterministic apart from generatedAt[32m 109[2mms[22m[39m
+test	Run tests	2026-11-29T15:16:04.1957302Z  [32m✓[39m packages/rules/tests/regression/scenario-matrix-loader.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 10[2mms[22m[39m
+test	Run tests	2026-11-29T15:16:04.4041596Z  [32m✓[39m packages/pipeline/tests/servant-card-layout-agent.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 7[2mms[22m[39m
+test	Run tests	2026-11-29T15:16:04.5904329Z  [32m✓[39m packages/pipeline/tests/main-card-locator.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 7[2mms[22m[39m
+test	Run tests	2026-11-29T15:16:05.4807037Z  [32m✓[39m packages/rules/tests/regression/tomoe-independent-action-production.test.ts [2m([22m[2m4 tests[22m[2m)[22m[33m 509[2mms[22m[39m
+test	Run tests	2026-11-29T15:16:05.8142605Z  [32m✓[39m scripts/tests/phase3-b11-observation-gaps.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 134[2mms[22m[39m
+test	Run tests	2026-11-29T15:16:06.0142989Z  [32m✓[39m packages/content/src/__tests__/persistence.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 24[2mms[22m[39m
+test	Run tests	2026-11-29T15:16:06.9518940Z  [32m✓[39m packages/rules/tests/portable-sha256.test.ts [2m([22m[2m10 tests[22m[2m)[22m[32m 232[2mms[22m[39m
+test	Run tests	2026-11-29T15:16:07.1413967Z  [32m✓[39m packages/pipeline/tests/servant-main-card-selection.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 6[2mms[22m[39m
+test	Run tests	2026-11-29T15:16:07.3704931Z  [32m✓[39m packages/pipeline/tests/request-builders.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 5[2mms[22m[39m
+test	Run tests	2026-11-29T15:16:07.7209761Z  [32m✓[39m packages/rules/src/__tests__/real-content-integration.test.ts [2m([22m[2m1 test[22m[2m)[22m[32m 15[2mms[22m[39m
+test	Run tests	2026-11-29T15:16:08.3126170Z  [32m✓[39m scripts/tests/phase3-b11-premise-review-sync.test.ts [2m([22m[2m14 tests[22m[2m)[22m[33m 388[2mms[22m[39m
+test	Run tests	2026-11-29T15:16:08.6271755Z  [32m✓[39m packages/rules/tests/core/decks.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 4[2mms[22m[39m
+test	Run tests	2026-11-29T15:16:08.8119045Z  [32m✓[39m packages/pipeline/tests/servant-folder-materializer.test.ts [2m([22m[2m1 test[22m[2m)[22m[32m 7[2mms[22m[39m
+test	Run tests	2026-11-29T15:16:08.9936109Z  [32m✓[39m packages/content/src/__tests__/chm-card-types.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 4[2mms[22m[39m
+test	Run tests	2026-11-29T15:16:09.2231635Z  [32m✓[39m scripts/tests/run-servant-page-workflow.test.ts [2m([22m[2m1 test[22m[2m)[22m[32m 12[2mms[22m[39m
+test	Run tests	2026-11-29T15:16:09.7545093Z  [32m✓[39m packages/rules/tests/regression/resource-numeric-room-boundary.test.ts [2m([22m[2m1 test[22m[2m)[22m[32m 158[2mms[22m[39m
+test	Run tests	2026-11-29T15:16:10.6880359Z  [32m✓[39m packages/rules/tests/regression/runtime-named-deck.test.ts [2m([22m[2m5 tests[22m[2m)[22m[33m 609[2mms[22m[39m
+test	Run tests	2026-11-29T15:16:11.9090281Z  [32m✓[39m packages/rules/tests/regression/medea-production-roster.test.ts [2m([22m[2m5 tests[22m[2m)[22m[33m 836[2mms[22m[39m
+test	Run tests	2026-11-29T15:16:11.9091614Z    [33m[2m✓[22m[39m Medea in the generated production roster[2m > [22mcan be drawn and initializes all three skills and the printed deck [33m 627[2mms[22m[39m
+test	Run tests	2026-11-29T15:16:12.2358721Z  [32m✓[39m packages/rules/tests/core/movement.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 6[2mms[22m[39m
+test	Run tests	2026-11-29T15:16:12.8223666Z  [32m✓[39m packages/rules/tests/acceptance/resistance-promotion.test.ts [2m([22m[2m8 tests[22m[2m)[22m[32m 207[2mms[22m[39m
+test	Run tests	2026-11-29T15:16:14.5854098Z  [32m✓[39m packages/rules/tests/acceptance/runtime-convergence/legality.test.ts [2m([22m[2m6 tests[22m[2m)[22m[33m 1379[2mms[22m[39m
+test	Run tests	2026-11-29T15:16:14.7777294Z  [32m✓[39m packages/pipeline/tests/servant-page-orchestrator.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 4[2mms[22m[39m
+test	Run tests	2026-11-29T15:16:14.9607737Z  [32m✓[39m packages/pipeline/tests/servant-review-routing.test.ts [2m([22m[2m1 test[22m[2m)[22m[32m 6[2mms[22m[39m
+test	Run tests	2026-11-29T15:16:15.1383397Z  [32m✓[39m packages/pipeline/tests/validators/guardrail-response.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 5[2mms[22m[39m
+test	Run tests	2026-11-29T15:16:15.4715901Z  [32m✓[39m packages/rules/tests/regression/b11-conversion-classification-api.test.ts [2m([22m[2m7 tests[22m[2m)[22m[32m 21[2mms[22m[39m
+test	Run tests	2026-11-29T15:16:15.6497303Z  [32m✓[39m packages/pipeline/tests/card-extractor-types.test.ts [2m([22m[2m1 test[22m[2m)[22m[32m 4[2mms[22m[39m
+test	Run tests	2026-11-29T15:16:15.9773284Z  [32m✓[39m packages/rules/tests/core/game-loop-action.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 5[2mms[22m[39m
+test	Run tests	2026-11-29T15:16:16.1562751Z  [32m✓[39m packages/pipeline/tests/local-easyocr.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 5[2mms[22m[39m
+test	Run tests	2026-11-29T15:16:16.3368465Z  [32m✓[39m packages/pipeline/tests/card-draft-writer.test.ts [2m([22m[2m1 test[22m[2m)[22m[32m 6[2mms[22m[39m
+test	Run tests	2026-11-29T15:16:16.5243985Z  [32m✓[39m packages/pipeline/tests/validators/sample-manifest-coverage.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 3[2mms[22m[39m
+test	Run tests	2026-11-29T15:16:17.5396372Z  [32m✓[39m packages/rules/tests/regression/kinggil-production-roster.test.ts [2m([22m[2m1 test[22m[2m)[22m[33m 642[2mms[22m[39m
+test	Run tests	2026-11-29T15:16:17.5397889Z    [33m[2m✓[22m[39m Kinggil in the generated production roster[2m > [22mcan be drawn and initializes all three skills and the printed deck [33m 641[2mms[22m[39m
+test	Run tests	2026-11-29T15:16:18.5555045Z  [32m✓[39m packages/rules/tests/regression/jeanne-production-roster.test.ts [2m([22m[2m1 test[22m[2m)[22m[33m 632[2mms[22m[39m
+test	Run tests	2026-11-29T15:16:18.5556415Z    [33m[2m✓[22m[39m Jeanne in the generated production roster[2m > [22mcan be drawn and initializes all three skills and the printed deck [33m 631[2mms[22m[39m
+test	Run tests	2026-11-29T15:16:18.7407641Z  [32m✓[39m packages/rules/tests/regression/scenario-matrix-config.test.ts [2m([22m[2m1 test[22m[2m)[22m[32m 4[2mms[22m[39m
+test	Run tests	2026-11-29T15:16:19.0601252Z  [32m✓[39m packages/rules/tests/core/phase-machine.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 4[2mms[22m[39m
+test	Run tests	2026-11-29T15:16:19.2377111Z  [32m✓[39m scripts/tests/phase3-e04-s00-a2-current-candidate-sync.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 4[2mms[22m[39m
+test	Run tests	2026-11-29T15:16:19.4178636Z  [32m✓[39m packages/content/tests/review-draft-schema.test.ts [2m([22m[2m1 test[22m[2m)[22m[32m 6[2mms[22m[39m
+test	Run tests	2026-11-29T15:16:19.7470457Z  [32m✓[39m packages/rules/tests/regression/seeded-scenario.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 8[2mms[22m[39m
+test	Run tests	2026-11-29T15:16:20.0752111Z  [32m✓[39m packages/rules/tests/regression/shinto-hidden-event-scenario.test.ts [2m([22m[2m1 test[22m[2m)[22m[32m 7[2mms[22m[39m
+test	Run tests	2026-11-29T15:16:20.4046555Z  [32m✓[39m packages/rules/tests/regression/moon-holy-grail-scenario.test.ts [2m([22m[2m1 test[22m[2m)[22m[32m 6[2mms[22m[39m
+test	Run tests	2026-11-29T15:16:20.6018468Z  [32m✓[39m scripts/tests/phase3-e04-s00-a2-reviewer-a-sync-binding.test.ts [2m([22m[2m1 test[22m[2m)[22m[32m 4[2mms[22m[39m
+test	Run tests	2026-11-29T15:16:20.7781259Z  [32m✓[39m packages/pipeline/tests/card-rename-policy.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 4[2mms[22m[39m
+test	Run tests	2026-11-29T15:16:20.9489665Z  [32m✓[39m scripts/tests/fd-playtest-v1-docs.test.ts [2m([22m[2m1 test[22m[2m)[22m[32m 3[2mms[22m[39m
+test	Run tests	2026-11-29T15:16:21.1317291Z  [32m✓[39m packages/rules/tests/core/elimination-resolver.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 5[2mms[22m[39m
+test	Run tests	2026-11-29T15:16:21.3127095Z  [32m✓[39m packages/rules/tests/regression/fd-playtest-v1-7p.test.ts [2m([22m[2m1 test[22m[2m)[22m[32m 5[2mms[22m[39m
+test	Run tests	2026-11-29T15:16:21.8783888Z  [32m✓[39m packages/rules/tests/regression/runtime-a-ibaraki-b75-deck.test.ts [2m([22m[2m1 test[22m[2m)[22m[32m 240[2mms[22m[39m
+test	Run tests	2026-11-29T15:16:22.0561981Z  [32m✓[39m scripts/tests/project-paths.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 4[2mms[22m[39m
+test	Run tests	2026-11-29T15:16:24.1310793Z  [32m✓[39m packages/rules/tests/acceptance/runtime-convergence/seal-contract.test.ts [2m([22m[2m9 tests[22m[2m)[22m[33m 1690[2mms[22m[39m
+test	Run tests	2026-11-29T15:16:24.3166838Z  [32m✓[39m packages/providers/tests/config-validator.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 3[2mms[22m[39m
+test	Run tests	2026-11-29T15:16:24.5309849Z  [32m✓[39m packages/providers/tests/structure-prompt.test.ts [2m([22m[2m1 test[22m[2m)[22m[32m 3[2mms[22m[39m
+test	Run tests	2026-11-29T15:16:24.8527098Z  [32m✓[39m packages/rules/tests/regression/default-map-without-moon.test.ts [2m([22m[2m1 test[22m[2m)[22m[32m 4[2mms[22m[39m
+test	Run tests	2026-11-29T15:16:25.0294127Z  [32m✓[39m packages/pipeline/tests/servant-workflow-rules.test.ts [2m([22m[2m1 test[22m[2m)[22m[32m 4[2mms[22m[39m
+test	Run tests	2026-11-29T15:16:25.2000967Z  [32m✓[39m packages/rules/tests/schema/game-schema.test.ts [2m([22m[2m1 test[22m[2m)[22m[32m 3[2mms[22m[39m
+test	Run tests	2026-11-29T15:16:25.3687069Z  [32m✓[39m packages/providers/tests/source-ref.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 4[2mms[22m[39m
+test	Run tests	2026-11-29T15:16:25.5441259Z  [32m✓[39m packages/providers/tests/vision-prompt.test.ts [2m([22m[2m1 test[22m[2m)[22m[32m 3[2mms[22m[39m
+test	Run tests	2026-11-29T15:16:26.1146091Z  [32m✓[39m packages/rules/tests/regression/room-persistence-serialization.test.ts [2m([22m[2m1 test[22m[2m)[22m[32m 201[2mms[22m[39m
+test	Run tests	2026-11-29T15:16:26.4989318Z  [32m✓[39m packages/rules/tests/regression/package-exports.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 3[2mms[22m[39m
+test	Run tests	2026-11-29T15:16:26.8235158Z  [32m✓[39m packages/rules/tests/tools/replay.test.ts [2m([22m[2m1 test[22m[2m)[22m[32m 3[2mms[22m[39m
+test	Run tests	2026-11-29T15:16:26.8455270Z 
+test	Run tests	2026-11-29T15:16:26.8456918Z [31m⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 15 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+test	Run tests	2026-11-29T15:16:26.8459143Z 
+test	Run tests	2026-11-29T15:16:26.8461750Z [41m[1m FAIL [22m[49m scripts/tests/phase3-a111-current-main-execution-matrix.test.ts[2m > [22mP3-E04-A111 current-main execution matrix[2m > [22mrecomputes the frozen 111/944 accounting and separates allowed batch overlap from illegal duplicates
+test	Run tests	2026-11-29T15:16:26.8464986Z [31m[1mAssertionError[22m: expected [ 'master.bazett.skill.s1b', …(81) ] to have a length of 85 but got 82[39m
+test	Run tests	2026-11-29T15:16:26.8466130Z 
+test	Run tests	2026-11-29T15:16:26.8466565Z [32m- Expected[39m
+test	Run tests	2026-11-29T15:16:26.8467231Z [31m+ Received[39m
+test	Run tests	2026-11-29T15:16:26.8467693Z 
+test	Run tests	2026-11-29T15:16:26.8468087Z [32m- 85[39m
+test	Run tests	2026-11-29T15:16:26.8468697Z [31m+ 82[39m
+test	Run tests	2026-11-29T15:16:26.8469431Z 
+test	Run tests	2026-11-29T15:16:26.8470544Z [36m [2m❯[22m scripts/tests/phase3-a111-current-main-execution-matrix.test.ts:[2m19:48[22m[39m
+test	Run tests	2026-11-29T15:16:26.8507871Z     [90m 17| [39m    expect(matrix.allowedBatchOverlapIds).toEqual(matrix.acceptedBatch…
+test	Run tests	2026-11-29T15:16:26.8509569Z     [90m 18| [39m    [34mexpect[39m(matrix[33m.[39mmissingAcceptedIds)[33m.[39m[34mtoEqual[39m([])[33m;[39m
+test	Run tests	2026-11-29T15:16:26.8511516Z     [90m 19| [39m    [34mexpect[39m(matrix[33m.[39mmissingGeneratedRegistryIds)[33m.[39m[34mtoHaveLength[39m([34m85[39m)[33m;[39m
+test	Run tests	2026-11-29T15:16:26.8513011Z     [90m   | [39m                                               [31m^[39m
+test	Run tests	2026-11-29T15:16:26.8515118Z     [90m 20| [39m    [34mexpect[39m(matrix[33m.[39mgateCPendingIdentityCount)[33m.[39m[34mtoBe[39m([34m111[39m)[33m;[39m
+test	Run tests	2026-11-29T15:16:26.8517056Z     [90m 21| [39m    [34mexpect[39m(matrix[33m.[39midentities)[33m.[39m[34mtoHaveLength[39m([34m111[39m)[33m;[39m
+test	Run tests	2026-11-29T15:16:26.8517927Z 
+test	Run tests	2026-11-29T15:16:26.8518552Z [31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/15]⎯[22m[39m
+test	Run tests	2026-11-29T15:16:26.8518958Z 
+test	Run tests	2026-11-29T15:16:26.8520913Z [41m[1m FAIL [22m[49m scripts/tests/phase3-a112-gap-decomposition.test.ts[2m > [22mP3-E04-A112 accepted 111 gap decomposition[2m > [22mkeeps A111 accounting unchanged and distinguishes registry diagnosis
+test	Run tests	2026-11-29T15:16:26.8523034Z [31m[1mAssertionError[22m: expected 82 to be 85 // Object.is equality[39m
+test	Run tests	2026-11-29T15:16:26.8523613Z 
+test	Run tests	2026-11-29T15:16:26.8523856Z [32m- Expected[39m
+test	Run tests	2026-11-29T15:16:26.8524320Z [31m+ Received[39m
+test	Run tests	2026-11-29T15:16:26.8524566Z 
+test	Run tests	2026-11-29T15:16:26.8524967Z [32m- 85[39m
+test	Run tests	2026-11-29T15:16:26.8525452Z [31m+ 82[39m
+test	Run tests	2026-11-29T15:16:26.8525665Z 
+test	Run tests	2026-11-29T15:16:26.8526453Z [36m [2m❯[22m scripts/tests/phase3-a112-gap-decomposition.test.ts:[2m17:64[22m[39m
+test	Run tests	2026-11-29T15:16:26.8535564Z     [90m 15| [39m    [34mexpect[39m(decomposition[33m.[39maccounting[33m.[39mcreditChange)[33m.[39m[34mtoBe[39m([32m'NONE'[39m)[33m;[39m
+test	Run tests	2026-11-29T15:16:26.8537796Z     [90m 16| [39m    [34mexpect[39m(decomposition[33m.[39maccounting[33m.[39mmainCoverageCreditDelta)[33m.[39m[34mtoBe[39m([34m0[39m)[33m;[39m
+test	Run tests	2026-11-29T15:16:26.8539577Z     [90m 17| [39m    expect(decomposition.gapCounts.GENERATED_REGISTRY_MISSING).toBe(85…
+test	Run tests	2026-11-29T15:16:26.8540776Z     [90m   | [39m                                                               [31m^[39m
+test	Run tests	2026-11-29T15:16:26.8541917Z     [90m 18| [39m    expect(decomposition.registryDiagnosisCounts.AUTHORING_SOURCE_NOT_…
+test	Run tests	2026-11-29T15:16:26.8543232Z     [90m 19| [39m    expect(decomposition.registryDiagnosisCounts.AUTHORING_PRESENT_BUT…
+test	Run tests	2026-11-29T15:16:26.8543904Z 
+test	Run tests	2026-11-29T15:16:26.8544337Z [31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/15]⎯[22m[39m
+test	Run tests	2026-11-29T15:16:26.8544972Z 
+test	Run tests	2026-11-29T15:16:26.8546650Z [41m[1m FAIL [22m[49m packages/rules/tests/match-session.test.ts[2m > [22mMatchSession semi-auto runtime[2m > [22mruns eleven rounds or pauses with an explicit handled reason
+test	Run tests	2026-11-29T15:16:26.8548347Z [31m[1mError[22m: Test timed out in 10000ms.
+test	Run tests	2026-11-29T15:16:26.8549872Z If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".[39m
+test	Run tests	2026-11-29T15:16:26.8551429Z [36m [2m❯[22m packages/rules/tests/match-session.test.ts:[2m667:3[22m[39m
+test	Run tests	2026-11-29T15:16:26.8736058Z     [90m665| [39m  })[33m;[39m
+test	Run tests	2026-11-29T15:16:26.8815825Z     [90m666| [39m
+test	Run tests	2026-11-29T15:16:26.8838987Z     [90m667| [39m  it('runs eleven rounds or pauses with an explicit handled reason', (…
+test	Run tests	2026-11-29T15:16:26.8875525Z     [90m   | [39m  [31m^[39m
+test	Run tests	2026-11-29T15:16:26.8907789Z     [90m668| [39m    const session = createMatchSession({ startingServantIds: reference…
+test	Run tests	2026-11-29T15:16:26.8909667Z     [90m669| [39m    [35mconst[39m reason [33m=[39m session[33m.[39m[34mrunFullMatch[39m({ maxRounds[33m:[39m [34m11[39m })[33m;[39m
+test	Run tests	2026-11-29T15:16:26.8910604Z 
+test	Run tests	2026-11-29T15:16:26.8911582Z [31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/15]⎯[22m[39m
+test	Run tests	2026-11-29T15:16:26.8911981Z 
+test	Run tests	2026-11-29T15:16:26.8914389Z [41m[1m FAIL [22m[49m packages/rules/tests/outer-god-life-consumer-migration.test.ts[2m > [22mP3 R67 Outer-God-Life consumer migration[2m > [22mcontains exactly the five F1-grounded standalone definitions and each matches the accepted structural contract
+test	Run tests	2026-11-29T15:16:26.8937694Z [31m[1mAssertionError[22m: expected [ { …(13) }, { …(12) }, …(2) ] to have a length of 1 but got 4[39m
+test	Run tests	2026-11-29T15:16:26.8938436Z 
+test	Run tests	2026-11-29T15:16:26.8938745Z [32m- Expected[39m
+test	Run tests	2026-11-29T15:16:26.8939253Z [31m+ Received[39m
+test	Run tests	2026-11-29T15:16:26.8939510Z 
+test	Run tests	2026-11-29T15:16:26.8939714Z [32m- 1[39m
+test	Run tests	2026-11-29T15:16:26.8940853Z [31m+ 4[39m
+test	Run tests	2026-11-29T15:16:26.8941074Z 
+test	Run tests	2026-11-29T15:16:26.8941996Z [36m [2m❯[22m packages/rules/tests/outer-god-life-consumer-migration.test.ts:[2m80:25[22m[39m
+test	Run tests	2026-11-29T15:16:26.8942618Z     [90m 78| [39m        }[33m,[39m
+test	Run tests	2026-11-29T15:16:26.8942996Z     [90m 79| [39m      })[33m;[39m
+test	Run tests	2026-11-29T15:16:26.8943630Z     [90m 80| [39m      [34mexpect[39m(raw[33m.[39mcards)[33m.[39m[34mtoHaveLength[39m([34m1[39m)[33m;[39m
+test	Run tests	2026-11-29T15:16:26.8944229Z     [90m   | [39m                        [31m^[39m
+test	Run tests	2026-11-29T15:16:26.8945465Z     [90m 81| [39m      [35mconst[39m authored [33m=[39m raw[33m.[39mcards[[34m0[39m][33m;[39m
+test	Run tests	2026-11-29T15:16:26.8946685Z     [90m 82| [39m      ids[33m.[39m[34mpush[39m(authored[33m.[39mid)[33m;[39m
+test	Run tests	2026-11-29T15:16:26.8947224Z 
+test	Run tests	2026-11-29T15:16:26.8947689Z [31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/15]⎯[22m[39m
+test	Run tests	2026-11-29T15:16:26.8948058Z 
+test	Run tests	2026-11-29T15:16:26.8950170Z [41m[1m FAIL [22m[49m packages/rules/tests/outer-god-life-consumer-migration.test.ts[2m > [22mP3 R67 Outer-God-Life consumer migration[2m > [22mexecutes every real migrated definition through the same structural relation without an identity special case
+test	Run tests	2026-11-29T15:16:26.8951557Z [31m[1mAssertionError[22m: expected false to be true // Object.is equality[39m
+test	Run tests	2026-11-29T15:16:26.8951904Z 
+test	Run tests	2026-11-29T15:16:26.8952041Z [32m- Expected[39m
+test	Run tests	2026-11-29T15:16:26.8952307Z [31m+ Received[39m
+test	Run tests	2026-11-29T15:16:26.8952439Z 
+test	Run tests	2026-11-29T15:16:26.8952545Z [32m- true[39m
+test	Run tests	2026-11-29T15:16:26.8952788Z [31m+ false[39m
+test	Run tests	2026-11-29T15:16:26.8952911Z 
+test	Run tests	2026-11-29T15:16:26.8953401Z [36m [2m❯[22m packages/rules/tests/outer-god-life-consumer-migration.test.ts:[2m112:61[22m[39m
+test	Run tests	2026-11-29T15:16:26.8954150Z     [90m110| [39m    [35mfor[39m ([35mconst[39m member [35mof[39m [33mMEMBERS[39m) {
+test	Run tests	2026-11-29T15:16:26.8955599Z     [90m111| [39m      [35mconst[39m { state[33m,[39m instance[33m,[39m abilityId } [33m=[39m [34msetup[39m(member)[33m;[39m
+test	Run tests	2026-11-29T15:16:26.8957796Z     [90m112| [39m      [34mexpect[39m([34mactivate[39m(state[33m,[39m [32m'p1'[39m[33m,[39m instance[33m,[39m abilityId)[33m.[39mok)[33m.[39m[34mtoBe[39m([35mtrue[39m)[33m;[39m
+test	Run tests	2026-11-29T15:16:26.8959111Z     [90m   | [39m                                                            [31m^[39m
+test	Run tests	2026-11-29T15:16:26.8959753Z     [90m113| [39m      expect(state.abilityRuntime!.roundTotalPowerAdjustments.byPlayer…
+test	Run tests	2026-11-29T15:16:26.8960707Z     [90m114| [39m      [34mexpect[39m(state[33m.[39mabilityRuntime[33m![39m[33m.[39mpendingSourceCardReturns)[33m.[39m[34mtoEqual[39m([
+test	Run tests	2026-11-29T15:16:26.8961460Z 
+test	Run tests	2026-11-29T15:16:26.8961850Z [31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/15]⎯[22m[39m
+test	Run tests	2026-11-29T15:16:26.8962204Z 
+test	Run tests	2026-11-29T15:16:26.8964511Z [41m[1m FAIL [22m[49m packages/rules/tests/outer-god-life-consumer-migration.test.ts[2m > [22mP3 R67 Outer-God-Life consumer migration[2m > [22mstacks independent physical sources, feeds production combat power, expires by round identity, and skips derived returns
+test	Run tests	2026-11-29T15:16:26.8967264Z [31m[1mAssertionError[22m: expected false to be true // Object.is equality[39m
+test	Run tests	2026-11-29T15:16:26.8967865Z 
+test	Run tests	2026-11-29T15:16:26.8968085Z [32m- Expected[39m
+test	Run tests	2026-11-29T15:16:26.8969312Z [31m+ Received[39m
+test	Run tests	2026-11-29T15:16:26.8969555Z 
+test	Run tests	2026-11-29T15:16:26.8969741Z [32m- true[39m
+test	Run tests	2026-11-29T15:16:26.8970145Z [31m+ false[39m
+test	Run tests	2026-11-29T15:16:26.8970358Z 
+test	Run tests	2026-11-29T15:16:26.8971253Z [36m [2m❯[22m packages/rules/tests/outer-god-life-consumer-migration.test.ts:[2m172:83[22m[39m
+test	Run tests	2026-11-29T15:16:26.8972260Z     [90m170| [39m    })[33m;[39m
+test	Run tests	2026-11-29T15:16:26.8973195Z     [90m171| [39m    stacked.state.abilityRuntime!.cardState[second] = { active: true, …
+test	Run tests	2026-11-29T15:16:26.8974449Z     [90m172| [39m    expect(activate(stacked.state, 'p1', stacked.instance, stacked.abi…
+test	Run tests	2026-11-29T15:16:26.8976071Z     [90m   | [39m                                                                                  [31m^[39m
+test	Run tests	2026-11-29T15:16:26.8977496Z     [90m173| [39m    expect(activate(stacked.state, 'p1', second, stacked.abilityId).ok…
+test	Run tests	2026-11-29T15:16:26.8978753Z     [90m174| [39m    expect(stacked.state.abilityRuntime!.roundTotalPowerAdjustments.by…
+test	Run tests	2026-11-29T15:16:26.8979401Z 
+test	Run tests	2026-11-29T15:16:26.8979805Z [31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/15]⎯[22m[39m
+test	Run tests	2026-11-29T15:16:26.8980148Z 
+test	Run tests	2026-11-29T15:16:26.8982084Z [41m[1m FAIL [22m[49m packages/rules/tests/spartacus-s2-consumer-migration.test.ts[2m > [22mP3 S R100 Spartacus s2 consumer migration[2m > [22mstays outside product/generated outputs and is the exact sole +1 frozen material addition
+test	Run tests	2026-11-29T15:16:26.8984840Z [31m[1mAssertionError[22m: expected [ 'master.amakusa.skill.s1', …(192) ] to have a length of 154 but got 193[39m
+test	Run tests	2026-11-29T15:16:26.8985630Z 
+test	Run tests	2026-11-29T15:16:26.8985914Z [32m- Expected[39m
+test	Run tests	2026-11-29T15:16:26.8986380Z [31m+ Received[39m
+test	Run tests	2026-11-29T15:16:26.8986605Z 
+test	Run tests	2026-11-29T15:16:26.8986822Z [32m- 154[39m
+test	Run tests	2026-11-29T15:16:26.8987198Z [31m+ 193[39m
+test	Run tests	2026-11-29T15:16:26.8987425Z 
+test	Run tests	2026-11-29T15:16:26.8988338Z [36m [2m❯[22m packages/rules/tests/spartacus-s2-consumer-migration.test.ts:[2m66:812[22m[39m
+test	Run tests	2026-11-29T15:16:26.8989039Z 
+test	Run tests	2026-11-29T15:16:26.8989050Z 
+test	Run tests	2026-11-29T15:16:26.8989485Z [31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/15]⎯[22m[39m
+test	Run tests	2026-11-29T15:16:26.8989868Z 
+test	Run tests	2026-11-29T15:16:26.8991815Z [41m[1m FAIL [22m[49m packages/rules/src/__tests__/match-session-regressions.test.ts[2m > [22mmatch session gameplay regressions[2m > [22moffers dash movement in action phase only after the special card is active
+test	Run tests	2026-11-29T15:16:26.8993828Z [31m[1mAssertionError[22m: expected undefined to be defined[39m
+test	Run tests	2026-11-29T15:16:26.8995853Z [36m [2m❯[22m packages/rules/src/__tests__/match-session-regressions.test.ts:[2m170:18[22m[39m
+test	Run tests	2026-11-29T15:16:26.8997158Z     [90m168| [39m    player[33m.[39mmana [33m=[39m [34m10[39m[33m;[39m
+test	Run tests	2026-11-29T15:16:26.8998296Z     [90m169| [39m    const dash = state.cards.find((card) => card.ownerPlayerId === 'p1…
+test	Run tests	2026-11-29T15:16:26.8999506Z     [90m170| [39m    [34mexpect[39m(dash)[33m.[39m[34mtoBeDefined[39m()[33m;[39m
+test	Run tests	2026-11-29T15:16:26.9000382Z     [90m   | [39m                 [31m^[39m
+test	Run tests	2026-11-29T15:16:26.9001351Z     [90m171| [39m    dash[33m![39m[33m.[39mzone [33m=[39m [32m'hand'[39m[33m;[39m
+test	Run tests	2026-11-29T15:16:26.9003116Z     [90m172| [39m    dash[33m![39m[33m.[39mvisibility [33m=[39m { scope[33m:[39m [32m'owner_only'[39m[33m,[39m ownerPlayerId[33m:[39m [32m'p1'[39m }[33m;[39m
+test	Run tests	2026-11-29T15:16:26.9004183Z 
+test	Run tests	2026-11-29T15:16:26.9004864Z [31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/15]⎯[22m[39m
+test	Run tests	2026-11-29T15:16:26.9005211Z 
+test	Run tests	2026-11-29T15:16:26.9007135Z [41m[1m FAIL [22m[49m packages/rules/src/__tests__/match-session-regressions.test.ts[2m > [22mmatch session gameplay regressions[2m > [22mkeeps an active Dash unavailable under the real seeded entry/exit barrier
+test	Run tests	2026-11-29T15:16:26.9009278Z [31m[1mTypeError[22m: Cannot set properties of undefined (setting 'zone')[39m
+test	Run tests	2026-11-29T15:16:26.9010740Z [36m [2m❯[22m packages/rules/src/__tests__/match-session-regressions.test.ts:[2m208:12[22m[39m
+test	Run tests	2026-11-29T15:16:26.9012090Z     [90m206| [39m    session.state.players.find(p=>p.id==='p1')!.locationId='miyama_tow…
+test	Run tests	2026-11-29T15:16:26.9013839Z     [90m207| [39m    const source=session.state.cards.find(c=>c.ownerPlayerId==='p1'&&c…
+test	Run tests	2026-11-29T15:16:26.9015860Z     [90m208| [39m    source[33m.[39mzone[33m=[39m[32m'attack_area'[39m[33m;[39msource[33m.[39mvisibility[33m=[39m{scope[33m:[39m[32m'public'[39m}[33m;[39m
+test	Run tests	2026-11-29T15:16:26.9017179Z     [90m   | [39m           [31m^[39m
+test	Run tests	2026-11-29T15:16:26.9018132Z     [90m209| [39m    session.state.abilityRuntime!.cardState[source.instanceId]={active…
+test	Run tests	2026-11-29T15:16:26.9019364Z     [90m210| [39m    expect((session.state as any).modeState.movementLocks).toContainEq…
+test	Run tests	2026-11-29T15:16:26.9019963Z 
+test	Run tests	2026-11-29T15:16:26.9020372Z [31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/15]⎯[22m[39m
+test	Run tests	2026-11-29T15:16:26.9020987Z 
+test	Run tests	2026-11-29T15:16:26.9023449Z [41m[1m FAIL [22m[49m packages/rules/tests/acceptance/seven-roster-full-match.test.ts[2m > [22mA-ACCEPT-06 complete seven-player integration baseline[2m > [22mruns seven human seats with a resource-aware active policy and accepted responses through round eleven
+test	Run tests	2026-11-29T15:16:26.9025845Z [31m[1mError[22m: Test timed out in 30000ms.
+test	Run tests	2026-11-29T15:16:26.9027276Z If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".[39m
+test	Run tests	2026-11-29T15:16:26.9028982Z [36m [2m❯[22m packages/rules/tests/acceptance/seven-roster-full-match.test.ts:[2m11:3[22m[39m
+test	Run tests	2026-11-29T15:16:26.9030367Z     [90m  9| [39m[90m// L3 only: the original assertions and 30-second limit are unchanged.[39m
+test	Run tests	2026-11-29T15:16:26.9032017Z     [90m 10| [39mdescribe('A-ACCEPT-06 complete seven-player integration baseline', () …
+test	Run tests	2026-11-29T15:16:26.9033390Z     [90m 11| [39m  it('runs seven human seats with a resource-aware active policy and a…
+test	Run tests	2026-11-29T15:16:26.9034405Z     [90m   | [39m  [31m^[39m
+test	Run tests	2026-11-29T15:16:26.9035660Z     [90m 12| [39m    [35mconst[39m hub [33m=[39m [34mcreateMatchRoomHub[39m()[33m;[39m
+test	Run tests	2026-11-29T15:16:26.9037107Z     [90m 13| [39m    [35mconst[39m roomId [33m=[39m [32m'a-accept-06-active-policy'[39m[33m;[39m
+test	Run tests	2026-11-29T15:16:26.9037931Z 
+test	Run tests	2026-11-29T15:16:26.9038513Z [31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/15]⎯[22m[39m
+test	Run tests	2026-11-29T15:16:26.9039042Z 
+test	Run tests	2026-11-29T15:16:26.9040886Z [41m[1m FAIL [22m[49m packages/rules/tests/regression/full-seven-player-match.test.ts[2m > [22mplays a real seven-human room from round1 through a verified round11 outcome (20260904)
+test	Run tests	2026-11-29T15:16:26.9044013Z [41m[1m FAIL [22m[49m packages/rules/tests/regression/full-seven-player-match.test.ts[2m > [22mplays a real seven-human room from round1 through a verified round11 outcome (20260905)
+test	Run tests	2026-11-29T15:16:26.9046082Z [31m[1mError[22m: Test timed out in 30000ms.
+test	Run tests	2026-11-29T15:16:26.9047697Z If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".[39m
+test	Run tests	2026-11-29T15:16:26.9049642Z [36m [2m❯[22m packages/rules/tests/regression/full-seven-player-match.test.ts:[2m44:39[22m[39m
+test	Run tests	2026-11-29T15:16:26.9050806Z     [90m 42| [39m})[33m;[39m
+test	Run tests	2026-11-29T15:16:26.9051451Z     [90m 43| [39m
+test	Run tests	2026-11-29T15:16:26.9052436Z     [90m 44| [39mfor(const seed of [20260904,20260905])it(`plays a real seven-human roo…
+test	Run tests	2026-11-29T15:16:26.9053589Z     [90m   | [39m                                      [31m^[39m
+test	Run tests	2026-11-29T15:16:26.9069614Z     [90m 45| [39m [35mconst[39m hub[33m=[39m[34mcreateMatchRoomHub[39m()[33m;[39m[35mconst[39m roomId[33m=[39m[32m`full-match-[39m[36m${[39mseed[36m}[39m[32m`[39m[33m;[39m
+test	Run tests	2026-11-29T15:16:26.9071669Z     [90m 46| [39m hub.createRoom({startingServantIds: referenceSevenServants, roomId,se…
+test	Run tests	2026-11-29T15:16:26.9072506Z 
+test	Run tests	2026-11-29T15:16:26.9073142Z [31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[11/15]⎯[22m[39m
+test	Run tests	2026-11-29T15:16:26.9073714Z 
+test	Run tests	2026-11-29T15:16:26.9075724Z [41m[1m FAIL [22m[49m packages/rules/tests/regression/runtime-a-all-player-targets.test.ts[2m > [22mMana Burn settles full target sets (eligible: true, changes eligibility: false)
+test	Run tests	2026-11-29T15:16:26.9079199Z [41m[1m FAIL [22m[49m packages/rules/tests/regression/runtime-a-all-player-targets.test.ts[2m > [22mMana Burn settles full target sets (eligible: false, changes eligibility: false)
+test	Run tests	2026-11-29T15:16:26.9082211Z [41m[1m FAIL [22m[49m packages/rules/tests/regression/runtime-a-all-player-targets.test.ts[2m > [22mMana Burn settles full target sets (eligible: true, changes eligibility: true)
+test	Run tests	2026-11-29T15:16:26.9084205Z [31m[1mAssertionError[22m: expected { …(12) } to be undefined[39m
+test	Run tests	2026-11-29T15:16:26.9085058Z 
+test	Run tests	2026-11-29T15:16:26.9085452Z [32m- Expected:[39m 
+test	Run tests	2026-11-29T15:16:26.9085989Z undefined
+test	Run tests	2026-11-29T15:16:26.9086322Z 
+test	Run tests	2026-11-29T15:16:26.9086936Z [31m+ Received:[39m 
+test	Run tests	2026-11-29T15:16:26.9087464Z {
+test	Run tests	2026-11-29T15:16:26.9087935Z   "abilities": [
+test	Run tests	2026-11-29T15:16:26.9088418Z     {
+test	Run tests	2026-11-29T15:16:26.9088883Z       "activation": {
+test	Run tests	2026-11-29T15:16:26.9089550Z         "opens": "controller_combat_action_window",
+test	Run tests	2026-11-29T15:16:26.9090282Z         "phase": "combat",
+test	Run tests	2026-11-29T15:16:26.9090932Z         "requiresSourceState": "active",
+test	Run tests	2026-11-29T15:16:26.9091580Z       },
+test	Run tests	2026-11-29T15:16:26.9092102Z       "conditions": [],
+test	Run tests	2026-11-29T15:16:26.9092653Z       "cost": [],
+test	Run tests	2026-11-29T15:16:26.9093155Z       "creates": [],
+test	Run tests	2026-11-29T15:16:26.9093657Z       "effects": [
+test	Run tests	2026-11-29T15:16:26.9094162Z         {
+test	Run tests	2026-11-29T15:16:26.9094840Z           "branches": [
+test	Run tests	2026-11-29T15:16:26.9095104Z 
+test	Run tests	2026-11-29T15:16:26.9095434Z             {
+test	Run tests	2026-11-29T15:16:26.9095943Z               "if": {
+test	Run tests	2026-11-29T15:16:26.9096549Z                 "targetRef": "high-mana",
+test	Run tests	2026-11-29T15:16:26.9097270Z                 "type": "exists_target",
+test	Run tests	2026-11-29T15:16:26.9097911Z               },
+test	Run tests	2026-11-29T15:16:26.9098435Z               "then": [
+test	Run tests	2026-11-29T15:16:26.9098973Z                 [Object],
+test	Run tests	2026-11-29T15:16:26.9099519Z               ],
+test	Run tests	2026-11-29T15:16:26.9100016Z             },
+test	Run tests	2026-11-29T15:16:26.9100506Z           ],
+test	Run tests	2026-11-29T15:16:26.9101017Z           "type": "branch",
+test	Run tests	2026-11-29T15:16:26.9101581Z         },
+test	Run tests	2026-11-29T15:16:26.9102046Z         {
+test	Run tests	2026-11-29T15:16:26.9102534Z           "branches": [
+test	Run tests	2026-11-29T15:16:26.9103064Z             {
+test	Run tests	2026-11-29T15:16:26.9103560Z               "if": {
+test	Run tests	2026-11-29T15:16:26.9104199Z                 "targetRef": "engaged-high-mana",
+test	Run tests	2026-11-29T15:16:26.9105089Z                 "type": "exists_target",
+test	Run tests	2026-11-29T15:16:26.9105726Z               },
+test	Run tests	2026-11-29T15:16:26.9106246Z               "then": [
+test	Run tests	2026-11-29T15:16:26.9106790Z                 [Object],
+test	Run tests	2026-11-29T15:16:26.9107346Z               ],
+test	Run tests	2026-11-29T15:16:26.9107855Z             },
+test	Run tests	2026-11-29T15:16:26.9108347Z           ],
+test	Run tests	2026-11-29T15:16:26.9108848Z           "type": "branch",
+test	Run tests	2026-11-29T15:16:26.9109998Z [2m Test Files [22m [1m[31m9 failed[39m[22m[2m | [22m[1m[32m293 passed[39m[22m[90m (302)[39m
+test	Run tests	2026-11-29T15:16:26.9110957Z         },
+test	Run tests	2026-11-29T15:16:26.9111446Z       ],
+test	Run tests	2026-11-29T15:16:26.9111954Z       "execution": {
+test	Run tests	2026-11-29T15:16:26.9112563Z         "allowedOperations": [
+test	Run tests	2026-11-29T15:16:26.9113219Z           "adjust-mana",
+test	Run tests	2026-11-29T15:16:26.9113875Z           "adjust-victory-points",
+test	Run tests	2026-11-29T15:16:26.9114561Z           "move-card",
+test	Run tests	2026-11-29T15:16:26.9115316Z           "create-status",
+test	Run tests	2026-11-29T15:16:26.9115926Z           "skip-ability",
+test	Run tests	2026-11-29T15:16:26.9116607Z         ],
+test	Run tests	2026-11-29T15:16:26.9117124Z         "mode": "automatic",
+test	Run tests	2026-11-29T15:16:26.9117681Z       },
+test	Run tests	2026-11-29T15:16:26.9118222Z       "id": "sc-ibaraki-2.mana-burn",
+test	Run tests	2026-11-29T15:16:26.9118875Z       "kind": "phase_action",
+test	Run tests	2026-11-29T15:16:26.9119463Z       "lifecycle": {},
+test	Run tests	2026-11-29T15:16:26.9119999Z       "limit": {},
+test	Run tests	2026-11-29T15:16:26.9121071Z       "printedClause": "战斗阶段：令拥有8点或以上魔力的玩家各失去1点战果，若该玩家是你的交战对手，其额外失去1点战果。",
+test	Run tests	2026-11-29T15:16:26.9121940Z       "responseWindow": {
+test	Run tests	2026-11-29T15:16:26.9122555Z         "order": "turn_order",
+test	Run tests	2026-11-29T15:16:26.9123222Z         "passBehavior": "decline_this_window",
+test	Run tests	2026-11-29T15:16:26.9123889Z       },
+test	Run tests	2026-11-29T15:16:26.9124975Z       "ruleModifiers": [],
+test	Run tests	2026-11-29T15:16:26.9125558Z       "targets": [
+test	Run tests	2026-11-29T15:16:26.9126110Z         {
+test	Run tests	2026-11-29T15:16:26.9126609Z           "constraints": [
+test	Run tests	2026-11-29T15:16:26.9127171Z             {
+test	Run tests	2026-11-29T15:16:26.9127787Z               "type": "controller_mana_at_least",
+test	Run tests	2026-11-29T15:16:26.9128482Z               "value": 8,
+test	Run tests	2026-11-29T15:16:26.9129022Z             },
+test	Run tests	2026-11-29T15:16:26.9129516Z           ],
+test	Run tests	2026-11-29T15:16:26.9130019Z           "count": {
+test	Run tests	2026-11-29T15:16:26.9130557Z             "max": 100,
+test	Run tests	2026-11-29T15:16:26.9131115Z             "min": 0,
+test	Run tests	2026-11-29T15:16:26.9131649Z           },
+test	Run tests	2026-11-29T15:16:26.9132165Z           "id": "high-mana",
+test	Run tests	2026-11-29T15:16:26.9132769Z           "selection": "all",
+test	Run tests	2026-11-29T15:16:26.9133684Z           "selector": "all_players",
+test	Run tests	2026-11-29T15:16:26.9134354Z           "type": "player",
+test	Run tests	2026-11-29T15:16:26.9135187Z         },
+test	Run tests	2026-11-29T15:16:26.9136486Z [2m      Tests [22m [1m[31m15 failed[39m[22m[2m | [22m[1m[32m2640 passed[39m[22m[2m | [22m[33m1 skipped[39m[90m (2656)[39m
+test	Run tests	2026-11-29T15:16:26.9137609Z         {
+test	Run tests	2026-11-29T15:16:26.9138113Z           "constraints": [
+test	Run tests	2026-11-29T15:16:26.9138679Z             {
+test	Run tests	2026-11-29T15:16:26.9139278Z               "type": "controller_mana_at_least",
+test	Run tests	2026-11-29T15:16:26.9139954Z               "value": 8,
+test	Run tests	2026-11-29T15:16:26.9140497Z             },
+test	Run tests	2026-11-29T15:16:26.9141005Z           ],
+test	Run tests	2026-11-29T15:16:26.9141505Z           "count": {
+test	Run tests	2026-11-29T15:16:26.9142040Z             "max": 100,
+test	Run tests	2026-11-29T15:16:26.9142585Z             "min": 0,
+test	Run tests	2026-11-29T15:16:26.9143094Z           },
+test	Run tests	2026-11-29T15:16:26.9143656Z           "id": "engaged-high-mana",
+test	Run tests	2026-11-29T15:16:26.9144305Z           "selection": "all",
+test	Run tests	2026-11-29T15:16:26.9145221Z           "selector": "engaged_opponents_same_battlefield",
+test	Run tests	2026-11-29T15:16:26.9145981Z           "type": "player",
+test	Run tests	2026-11-29T15:16:26.9146543Z         },
+test	Run tests	2026-11-29T15:16:26.9147020Z       ],
+test	Run tests	2026-11-29T15:16:26.9147516Z       "visibility": {},
+test	Run tests	2026-11-29T15:16:26.9148070Z     },
+test	Run tests	2026-11-29T15:16:26.9148535Z   ],
+test	Run tests	2026-11-29T15:16:26.9149043Z   "cardFace": {
+test	Run tests	2026-11-29T15:16:26.9149590Z     "attributes": [
+test	Run tests	2026-11-29T15:16:26.9150205Z       "特殊",
+test	Run tests	2026-11-29T15:16:26.9150707Z     ],
+test	Run tests	2026-11-29T15:16:26.9151223Z     "basePower": 6,
+test	Run tests	2026-11-29T15:16:26.9151764Z     "cost": 2,
+test	Run tests	2026-11-29T15:16:26.9152379Z     "typeLabel": "特殊",
+test	Run tests	2026-11-29T15:16:26.9152955Z   },
+test	Run tests	2026-11-29T15:16:26.9153528Z   "cardType": "servant_skill",
+test	Run tests	2026-11-29T15:16:26.9154243Z   "destinationZone": "attack_area",
+test	Run tests	2026-11-29T15:16:26.9155222Z   "id": "servant.ibaraki.skill.sc-ibaraki-2",
+test	Run tests	2026-11-29T15:16:26.9156030Z [2m     Errors [22m [1m[31m1 error[39m[22m
+test	Run tests	2026-11-29T15:16:26.9156728Z [2m   Start at [22m 15:06:50
+test	Run tests	2026-11-29T15:16:26.9158132Z [2m   Duration [22m 576.82s[2m (transform 5.89s, setup 0ms, collect 61.58s, tests 463.67s, environment 50ms, prepare 17.27s)[22m
+test	Run tests	2026-11-29T15:16:26.9158975Z 
+test	Run tests	2026-11-29T15:16:26.9159375Z   "initialZone": "skill",
+test	Run tests	2026-11-29T15:16:26.9160009Z   "mode": "automatic",
+test	Run tests	2026-11-29T15:16:26.9160646Z   "name": "沸腾之血",
+test	Run tests	2026-11-29T15:16:26.9161312Z   "ownerId": "servant.ibaraki",
+test	Run tests	2026-11-29T15:16:26.9161933Z   "playKind": "attack",
+test	Run tests	2026-11-29T15:16:26.9162504Z   "playRequirements": [
+test	Run tests	2026-11-29T15:16:26.9163042Z     {
+test	Run tests	2026-11-29T15:16:26.9163532Z       "condition": {
+test	Run tests	2026-11-29T15:16:26.9164167Z         "type": "controller_mana_at_least",
+test	Run tests	2026-11-29T15:16:26.9165014Z         "value": 8,
+test	Run tests	2026-11-29T15:16:26.9165539Z       },
+test	Run tests	2026-11-29T15:16:26.9166095Z       "type": "not",
+test	Run tests	2026-11-29T15:16:26.9166612Z     },
+test	Run tests	2026-11-29T15:16:26.9167072Z   ],
+test	Run tests	2026-11-29T15:16:26.9167550Z   "playTiming": {
+test	Run tests	2026-11-29T15:16:26.9168078Z     "phase": "action",
+test	Run tests	2026-11-29T15:16:26.9168746Z     "window": "controller_play_card_window",
+test	Run tests	2026-11-29T15:16:26.9169404Z   },
+test	Run tests	2026-11-29T15:16:26.9169896Z }
+test	Run tests	2026-11-29T15:16:26.9170222Z 
+test	Run tests	2026-11-29T15:16:26.9171338Z [36m [2m❯[22m packages/rules/tests/regression/runtime-a-all-player-targets.test.ts:[2m50:28[22m[39m
+test	Run tests	2026-11-29T15:16:26.9173125Z     [90m 48| [39m  state[33m.[39mcurrentSituationModifiers [33m=[39m [][33m;[39m
+test	Run tests	2026-11-29T15:16:26.9174860Z     [90m 49| [39m  [35mconst[39m pack [33m=[39m state[33m.[39mabilityRuntime[33m![39m[33m.[39mpack[33m;[39m
+test	Run tests	2026-11-29T15:16:26.9176576Z     [90m 50| [39m  [34mexpect[39m(pack[33m.[39mcards[card])[33m.[39m[34mtoBeUndefined[39m()[33m;[39m
+test	Run tests	2026-11-29T15:16:26.9177817Z     [90m   | [39m                           [31m^[39m
+test	Run tests	2026-11-29T15:16:26.9179459Z     [90m 51| [39m  [35mconst[39m basic [33m=[39m [33mObject[39m[33m.[39m[34mvalues[39m(pack[33m.[39mcards)[33m.[39m[34mfind[39m((def) [33m=>[39m
+test	Run tests	2026-11-29T15:16:26.9181167Z     [90m 52| [39m    def.cardType === 'basic_attack' && def.cardFace.cost === 0 && def.…
+test	Run tests	2026-11-29T15:16:26.9182178Z 
+test	Run tests	2026-11-29T15:16:26.9182774Z [31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[12/15]⎯[22m[39m
+test	Run tests	2026-11-29T15:16:26.9183314Z 
+test	Run tests	2026-11-29T15:16:26.9184023Z [31m⎯⎯⎯⎯⎯⎯[39m[1m[41m Unhandled Errors [49m[22m[31m⎯⎯⎯⎯⎯⎯[39m
+test	Run tests	2026-11-29T15:16:26.9185038Z [31m[1m
+test	Run tests	2026-11-29T15:16:26.9185861Z Vitest caught 1 unhandled error during the test run.
+test	Run tests	2026-11-29T15:16:26.9187479Z This might cause false positive tests. Resolve unhandled errors to make sure your tests are not affected.[22m[39m
+test	Run tests	2026-11-29T15:16:26.9188483Z 
+test	Run tests	2026-11-29T15:16:26.9189194Z [31m⎯⎯⎯⎯⎯⎯[39m[1m[41m Unhandled Error [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+test	Run tests	2026-11-29T15:16:26.9190423Z [31m[1mError[22m: [vitest-worker]: Timeout calling "onTaskUpdate"[39m
+test	Run tests	2026-11-29T15:16:26.9192056Z [90m [2m❯[22m Object.onTimeoutError node_modules/vitest/dist/chunks/rpc.-pEldfrD.js:[2m53:10[22m[39m
+test	Run tests	2026-11-29T15:16:26.9193867Z [90m [2m❯[22m Timeout._onTimeout node_modules/vitest/dist/chunks/index.B521nVV-.js:[2m59:62[22m[39m
+test	Run tests	2026-11-29T15:16:26.9195585Z [90m [2m❯[22m listOnTimeout node:internal/timers:[2m581:17[22m[39m
+test	Run tests	2026-11-29T15:16:26.9196853Z [90m [2m❯[22m processTimers node:internal/timers:[2m519:7[22m[39m
+test	Run tests	2026-11-29T15:16:26.9197527Z 
+test	Run tests	2026-11-29T15:16:26.9198064Z [31m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[39m
+test	Run tests	2026-11-29T15:16:26.9198548Z 
+test	Run tests	2026-11-29T15:16:26.9238735Z 
+test	Run tests	2026-11-29T15:16:26.9269963Z ##[error]AssertionError: expected [ 'master.bazett.skill.s1b', …(81) ] to have a length of 85 but got 82
+test	Run tests	
+test	Run tests	- Expected
+test	Run tests	+ Received
+test	Run tests	
+test	Run tests	- 85
+test	Run tests	+ 82
+test	Run tests	
+test	Run tests	 ❯ scripts/tests/phase3-a111-current-main-execution-matrix.test.ts:19:48
+test	Run tests	
+test	Run tests	
+test	Run tests	2026-11-29T15:16:26.9281423Z 
+test	Run tests	2026-11-29T15:16:26.9284472Z ##[error]AssertionError: expected 82 to be 85 // Object.is equality
+test	Run tests	
+test	Run tests	- Expected
+test	Run tests	+ Received
+test	Run tests	
+test	Run tests	- 85
+test	Run tests	+ 82
+test	Run tests	
+test	Run tests	 ❯ scripts/tests/phase3-a112-gap-decomposition.test.ts:17:64
+test	Run tests	
+test	Run tests	
+test	Run tests	2026-11-29T15:16:26.9286574Z 
+test	Run tests	2026-11-29T15:16:26.9289234Z ##[error]Error: Test timed out in 10000ms.
+test	Run tests	If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+test	Run tests	 ❯ packages/rules/tests/match-session.test.ts:667:3
+test	Run tests	
+test	Run tests	
+test	Run tests	2026-11-29T15:16:26.9290471Z 
+test	Run tests	2026-11-29T15:16:26.9292165Z ##[error]AssertionError: expected [ { …(13) }, { …(12) }, …(2) ] to have a length of 1 but got 4
+test	Run tests	
+test	Run tests	- Expected
+test	Run tests	+ Received
+test	Run tests	
+test	Run tests	- 1
+test	Run tests	+ 4
+test	Run tests	
+test	Run tests	 ❯ packages/rules/tests/outer-god-life-consumer-migration.test.ts:80:25
+test	Run tests	
+test	Run tests	
+test	Run tests	2026-11-29T15:16:26.9293597Z 
+test	Run tests	2026-11-29T15:16:26.9296025Z ##[error]AssertionError: expected false to be true // Object.is equality
+test	Run tests	
+test	Run tests	- Expected
+test	Run tests	+ Received
+test	Run tests	
+test	Run tests	- true
+test	Run tests	+ false
+test	Run tests	
+test	Run tests	 ❯ packages/rules/tests/outer-god-life-consumer-migration.test.ts:112:61
+test	Run tests	
+test	Run tests	
+test	Run tests	2026-11-29T15:16:26.9298019Z 
+test	Run tests	2026-11-29T15:16:26.9300089Z ##[error]AssertionError: expected false to be true // Object.is equality
+test	Run tests	
+test	Run tests	- Expected
+test	Run tests	+ Received
+test	Run tests	
+test	Run tests	- true
+test	Run tests	+ false
+test	Run tests	
+test	Run tests	 ❯ packages/rules/tests/outer-god-life-consumer-migration.test.ts:172:83
+test	Run tests	
+test	Run tests	
+test	Run tests	2026-11-29T15:16:26.9301239Z 
+test	Run tests	2026-11-29T15:16:26.9303042Z ##[error]AssertionError: expected [ 'master.amakusa.skill.s1', …(192) ] to have a length of 154 but got 193
+test	Run tests	
+test	Run tests	- Expected
+test	Run tests	+ Received
+test	Run tests	
+test	Run tests	- 154
+test	Run tests	+ 193
+test	Run tests	
+test	Run tests	 ❯ packages/rules/tests/spartacus-s2-consumer-migration.test.ts:66:812
+test	Run tests	
+test	Run tests	
+test	Run tests	2026-11-29T15:16:26.9304521Z 
+test	Run tests	2026-11-29T15:16:26.9306105Z ##[error]AssertionError: expected undefined to be defined
+test	Run tests	 ❯ packages/rules/src/__tests__/match-session-regressions.test.ts:170:18
+test	Run tests	
+test	Run tests	
+test	Run tests	2026-11-29T15:16:26.9307097Z 
+test	Run tests	2026-11-29T15:16:26.9308435Z ##[error]TypeError: Cannot set properties of undefined (setting 'zone')
+test	Run tests	 ❯ packages/rules/src/__tests__/match-session-regressions.test.ts:208:12
+test	Run tests	
+test	Run tests	
+test	Run tests	2026-11-29T15:16:26.9309416Z 
+test	Run tests	2026-11-29T15:16:26.9311390Z ##[error]Error: Test timed out in 30000ms.
+test	Run tests	If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+test	Run tests	 ❯ packages/rules/tests/acceptance/seven-roster-full-match.test.ts:11:3
+test	Run tests	
+test	Run tests	
+test	Run tests	2026-11-29T15:16:26.9312672Z 
+test	Run tests	2026-11-29T15:16:26.9314550Z ##[error]Error: Test timed out in 30000ms.
+test	Run tests	If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+test	Run tests	 ❯ packages/rules/tests/regression/full-seven-player-match.test.ts:44:39
+test	Run tests	
+test	Run tests	
+test	Run tests	2026-11-29T15:16:26.9316321Z 
+test	Run tests	2026-11-29T15:16:26.9318264Z ##[error]Error: Test timed out in 30000ms.
+test	Run tests	If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+test	Run tests	 ❯ packages/rules/tests/regression/full-seven-player-match.test.ts:44:39
+test	Run tests	
+test	Run tests	
+test	Run tests	2026-11-29T15:16:26.9319549Z 
+test	Run tests	2026-11-29T15:16:26.9340523Z ##[error]AssertionError: expected { …(12) } to be undefined
+test	Run tests	
+test	Run tests	- Expected: 
+test	Run tests	undefined
+test	Run tests	
+test	Run tests	+ Received: 
+test	Run tests	{
+test	Run tests	  "abilities": [
+test	Run tests	    {
+test	Run tests	      "activation": {
+test	Run tests	        "opens": "controller_combat_action_window",
+test	Run tests	        "phase": "combat",
+test	Run tests	        "requiresSourceState": "active",
+test	Run tests	      },
+test	Run tests	      "conditions": [],
+test	Run tests	      "cost": [],
+test	Run tests	      "creates": [],
+test	Run tests	      "effects": [
+test	Run tests	        {
+test	Run tests	          "branches": [
+test	Run tests	            {
+test	Run tests	              "if": {
+test	Run tests	                "targetRef": "high-mana",
+test	Run tests	                "type": "exists_target",
+test	Run tests	              },
+test	Run tests	              "then": [
+test	Run tests	                [Object],
+test	Run tests	              ],
+test	Run tests	            },
+test	Run tests	          ],
+test	Run tests	          "type": "branch",
+test	Run tests	        },
+test	Run tests	        {
+test	Run tests	          "branches": [
+test	Run tests	            {
+test	Run tests	              "if": {
+test	Run tests	                "targetRef": "engaged-high-mana",
+test	Run tests	                "type": "exists_target",
+test	Run tests	              },
+test	Run tests	              "then": [
+test	Run tests	                [Object],
+test	Run tests	              ],
+test	Run tests	            },
+test	Run tests	          ],
+test	Run tests	          "type": "branch",
+test	Run tests	        },
+test	Run tests	      ],
+test	Run tests	      "execution": {
+test	Run tests	        "allowedOperations": [
+test	Run tests	          "adjust-mana",
+test	Run tests	          "adjust-victory-points",
+test	Run tests	          "move-card",
+test	Run tests	          "create-status",
+test	Run tests	          "skip-ability",
+test	Run tests	        ],
+test	Run tests	        "mode": "automatic",
+test	Run tests	      },
+test	Run tests	      "id": "sc-ibaraki-2.mana-burn",
+test	Run tests	      "kind": "phase_action",
+test	Run tests	      "lifecycle": {},
+test	Run tests	      "limit": {},
+test	Run tests	      "printedClause": "战斗阶段：令拥有8点或以上魔力的玩家各失去1点战果，若该玩家是你的交战对手，其额外失去1点战果。",
+test	Run tests	      "responseWindow": {
+test	Run tests	        "order": "turn_order",
+test	Run tests	        "passBehavior": "decline_this_window",
+test	Run tests	      },
+test	Run tests	      "ruleModifiers": [],
+test	Run tests	      "targets": [
+test	Run tests	        {
+test	Run tests	          "constraints": [
+test	Run tests	            {
+test	Run tests	              "type": "controller_mana_at_least",
+test	Run tests	              "value": 8,
+test	Run tests	            },
+test	Run tests	          ],
+test	Run tests	          "count": {
+test	Run tests	            "max": 100,
+test	Run tests	            "min": 0,
+test	Run tests	          },
+test	Run tests	          "id": "high-mana",
+test	Run tests	          "selection": "all",
+test	Run tests	          "selector": "all_players",
+test	Run tests	          "type": "player",
+test	Run tests	        },
+test	Run tests	        {
+test	Run tests	          "constraints": [
+test	Run tests	            {
+test	Run tests	              "type": "controller_mana_at_least",
+test	Run tests	              "value": 8,
+test	Run tests	            },
+test	Run tests	          ],
+test	Run tests	          "count": {
+test	Run tests	            "max": 100,
+test	Run tests	            "min": 0,
+test	Run tests	          },
+test	Run tests	          "id": "engaged-high-mana",
+test	Run tests	          "selection": "all",
+test	Run tests	          "selector": "engaged_opponents_same_battlefield",
+test	Run tests	          "type": "player",
+test	Run tests	        },
+test	Run tests	      ],
+test	Run tests	      "visibility": {},
+test	Run tests	    },
+test	Run tests	  ],
+test	Run tests	  "cardFace": {
+test	Run tests	    "attributes": [
+test	Run tests	      "特殊",
+test	Run tests	    ],
+test	Run tests	    "basePower": 6,
+test	Run tests	    "cost": 2,
+test	Run tests	    "typeLabel": "特殊",
+test	Run tests	  },
+test	Run tests	  "cardType": "servant_skill",
+test	Run tests	  "destinationZone": "attack_area",
+test	Run tests	  "id": "servant.ibaraki.skill.sc-ibaraki-2",
+test	Run tests	  "initialZone": "skill",
+test	Run tests	  "mode": "automatic",
+test	Run tests	  "name": "沸腾之血",
+test	Run tests	  "ownerId": "servant.ibaraki",
+test	Run tests	  "playKind": "attack",
+test	Run tests	  "playRequirements": [
+test	Run tests	    {
+test	Run tests	      "condition": {
+test	Run tests	        "type": "controller_mana_at_least",
+test	Run tests	        "value": 8,
+test	Run tests	      },
+test	Run tests	      "type": "not",
+test	Run tests	    },
+test	Run tests	  ],
+test	Run tests	  "playTiming": {
+test	Run tests	    "phase": "action",
+test	Run tests	    "window": "controller_play_card_window",
+test	Run tests	  },
+test	Run tests	}
+test	Run tests	
+test	Run tests	 ❯ packages/rules/tests/regression/runtime-a-all-player-targets.test.ts:50:28
+test	Run tests	
+test	Run tests	
+test	Run tests	2026-11-29T15:16:26.9356130Z 
+test	Run tests	2026-11-29T15:16:26.9397086Z ##[error]AssertionError: expected { …(12) } to be undefined
+test	Run tests	
+test	Run tests	- Expected: 
+test	Run tests	undefined
+test	Run tests	
+test	Run tests	+ Received: 
+test	Run tests	{
+test	Run tests	  "abilities": [
+test	Run tests	    {
+test	Run tests	      "activation": {
+test	Run tests	        "opens": "controller_combat_action_window",
+test	Run tests	        "phase": "combat",
+test	Run tests	        "requiresSourceState": "active",
+test	Run tests	      },
+test	Run tests	      "conditions": [],
+test	Run tests	      "cost": [],
+test	Run tests	      "creates": [],
+test	Run tests	      "effects": [
+test	Run tests	        {
+test	Run tests	          "branches": [
+test	Run tests	            {
+test	Run tests	              "if": {
+test	Run tests	                "targetRef": "high-mana",
+test	Run tests	                "type": "exists_target",
+test	Run tests	              },
+test	Run tests	              "then": [
+test	Run tests	                [Object],
+test	Run tests	              ],
+test	Run tests	            },
+test	Run tests	          ],
+test	Run tests	          "type": "branch",
+test	Run tests	        },
+test	Run tests	        {
+test	Run tests	          "branches": [
+test	Run tests	            {
+test	Run tests	              "if": {
+test	Run tests	                "targetRef": "engaged-high-mana",
+test	Run tests	                "type": "exists_target",
+test	Run tests	              },
+test	Run tests	              "then": [
+test	Run tests	                [Object],
+test	Run tests	              ],
+test	Run tests	            },
+test	Run tests	          ],
+test	Run tests	          "type": "branch",
+test	Run tests	        },
+test	Run tests	      ],
+test	Run tests	      "execution": {
+test	Run tests	        "allowedOperations": [
+test	Run tests	          "adjust-mana",
+test	Run tests	          "adjust-victory-points",
+test	Run tests	          "move-card",
+test	Run tests	          "create-status",
+test	Run tests	          "skip-ability",
+test	Run tests	        ],
+test	Run tests	        "mode": "automatic",
+test	Run tests	      },
+test	Run tests	      "id": "sc-ibaraki-2.mana-burn",
+test	Run tests	      "kind": "phase_action",
+test	Run tests	      "lifecycle": {},
+test	Run tests	      "limit": {},
+test	Run tests	      "printedClause": "战斗阶段：令拥有8点或以上魔力的玩家各失去1点战果，若该玩家是你的交战对手，其额外失去1点战果。",
+test	Run tests	      "responseWindow": {
+test	Run tests	        "order": "turn_order",
+test	Run tests	        "passBehavior": "decline_this_window",
+test	Run tests	      },
+test	Run tests	      "ruleModifiers": [],
+test	Run tests	      "targets": [
+test	Run tests	        {
+test	Run tests	          "constraints": [
+test	Run tests	            {
+test	Run tests	              "type": "controller_mana_at_least",
+test	Run tests	              "value": 8,
+test	Run tests	            },
+test	Run tests	          ],
+test	Run tests	          "count": {
+test	Run tests	            "max": 100,
+test	Run tests	            "min": 0,
+test	Run tests	          },
+test	Run tests	          "id": "high-mana",
+test	Run tests	          "selection": "all",
+test	Run tests	          "selector": "all_players",
+test	Run tests	          "type": "player",
+test	Run tests	        },
+test	Run tests	        {
+test	Run tests	          "constraints": [
+test	Run tests	            {
+test	Run tests	              "type": "controller_mana_at_least",
+test	Run tests	              "value": 8,
+test	Run tests	            },
+test	Run tests	          ],
+test	Run tests	          "count": {
+test	Run tests	            "max": 100,
+test	Run tests	            "min": 0,
+test	Run tests	          },
+test	Run tests	          "id": "engaged-high-mana",
+test	Run tests	          "selection": "all",
+test	Run tests	          "selector": "engaged_opponents_same_battlefield",
+test	Run tests	          "type": "player",
+test	Run tests	        },
+test	Run tests	      ],
+test	Run tests	      "visibility": {},
+test	Run tests	    },
+test	Run tests	  ],
+test	Run tests	  "cardFace": {
+test	Run tests	    "attributes": [
+test	Run tests	      "特殊",
+test	Run tests	    ],
+test	Run tests	    "basePower": 6,
+test	Run tests	    "cost": 2,
+test	Run tests	    "typeLabel": "特殊",
+test	Run tests	  },
+test	Run tests	  "cardType": "servant_skill",
+test	Run tests	  "destinationZone": "attack_area",
+test	Run tests	  "id": "servant.ibaraki.skill.sc-ibaraki-2",
+test	Run tests	  "initialZone": "skill",
+test	Run tests	  "mode": "automatic",
+test	Run tests	  "name": "沸腾之血",
+test	Run tests	  "ownerId": "servant.ibaraki",
+test	Run tests	  "playKind": "attack",
+test	Run tests	  "playRequirements": [
+test	Run tests	    {
+test	Run tests	      "condition": {
+test	Run tests	        "type": "controller_mana_at_least",
+test	Run tests	        "value": 8,
+test	Run tests	      },
+test	Run tests	      "type": "not",
+test	Run tests	    },
+test	Run tests	  ],
+test	Run tests	  "playTiming": {
+test	Run tests	    "phase": "action",
+test	Run tests	    "window": "controller_play_card_window",
+test	Run tests	  },
+test	Run tests	}
+test	Run tests	
+test	Run tests	 ❯ packages/rules/tests/regression/runtime-a-all-player-targets.test.ts:50:28
+test	Run tests	
+test	Run tests	
+test	Run tests	2026-11-29T15:16:26.9412628Z 
+test	Run tests	2026-11-29T15:16:26.9457951Z ##[error]AssertionError: expected { …(12) } to be undefined
+test	Run tests	
+test	Run tests	- Expected: 
+test	Run tests	undefined
+test	Run tests	
+test	Run tests	+ Received: 
+test	Run tests	{
+test	Run tests	  "abilities": [
+test	Run tests	    {
+test	Run tests	      "activation": {
+test	Run tests	        "opens": "controller_combat_action_window",
+test	Run tests	        "phase": "combat",
+test	Run tests	        "requiresSourceState": "active",
+test	Run tests	      },
+test	Run tests	      "conditions": [],
+test	Run tests	      "cost": [],
+test	Run tests	      "creates": [],
+test	Run tests	      "effects": [
+test	Run tests	        {
+test	Run tests	          "branches": [
+test	Run tests	            {
+test	Run tests	              "if": {
+test	Run tests	                "targetRef": "high-mana",
+test	Run tests	                "type": "exists_target",
+test	Run tests	              },
+test	Run tests	              "then": [
+test	Run tests	                [Object],
+test	Run tests	              ],
+test	Run tests	            },
+test	Run tests	          ],
+test	Run tests	          "type": "branch",
+test	Run tests	        },
+test	Run tests	        {
+test	Run tests	          "branches": [
+test	Run tests	            {
+test	Run tests	              "if": {
+test	Run tests	                "targetRef": "engaged-high-mana",
+test	Run tests	                "type": "exists_target",
+test	Run tests	              },
+test	Run tests	              "then": [
+test	Run tests	                [Object],
+test	Run tests	              ],
+test	Run tests	            },
+test	Run tests	          ],
+test	Run tests	          "type": "branch",
+test	Run tests	        },
+test	Run tests	      ],
+test	Run tests	      "execution": {
+test	Run tests	        "allowedOperations": [
+test	Run tests	          "adjust-mana",
+test	Run tests	          "adjust-victory-points",
+test	Run tests	          "move-card",
+test	Run tests	          "create-status",
+test	Run tests	          "skip-ability",
+test	Run tests	        ],
+test	Run tests	        "mode": "automatic",
+test	Run tests	      },
+test	Run tests	      "id": "sc-ibaraki-2.mana-burn",
+test	Run tests	      "kind": "phase_action",
+test	Run tests	      "lifecycle": {},
+test	Run tests	      "limit": {},
+test	Run tests	      "printedClause": "战斗阶段：令拥有8点或以上魔力的玩家各失去1点战果，若该玩家是你的交战对手，其额外失去1点战果。",
+test	Run tests	      "responseWindow": {
+test	Run tests	        "order": "turn_order",
+test	Run tests	        "passBehavior": "decline_this_window",
+test	Run tests	      },
+test	Run tests	      "ruleModifiers": [],
+test	Run tests	      "targets": [
+test	Run tests	        {
+test	Run tests	          "constraints": [
+test	Run tests	            {
+test	Run tests	              "type": "controller_mana_at_least",
+test	Run tests	              "value": 8,
+test	Run tests	            },
+test	Run tests	          ],
+test	Run tests	          "count": {
+test	Run tests	            "max": 100,
+test	Run tests	            "min": 0,
+test	Run tests	          },
+test	Run tests	          "id": "high-mana",
+test	Run tests	          "selection": "all",
+test	Run tests	          "selector": "all_players",
+test	Run tests	          "type": "player",
+test	Run tests	        },
+test	Run tests	        {
+test	Run tests	          "constraints": [
+test	Run tests	            {
+test	Run tests	              "type": "controller_mana_at_least",
+test	Run tests	              "value": 8,
+test	Run tests	            },
+test	Run tests	          ],
+test	Run tests	          "count": {
+test	Run tests	            "max": 100,
+test	Run tests	            "min": 0,
+test	Run tests	          },
+test	Run tests	          "id": "engaged-high-mana",
+test	Run tests	          "selection": "all",
+test	Run tests	          "selector": "engaged_opponents_same_battlefield",
+test	Run tests	          "type": "player",
+test	Run tests	        },
+test	Run tests	      ],
+test	Run tests	      "visibility": {},
+test	Run tests	    },
+test	Run tests	  ],
+test	Run tests	  "cardFace": {
+test	Run tests	    "attributes": [
+test	Run tests	      "特殊",
+test	Run tests	    ],
+test	Run tests	    "basePower": 6,
+test	Run tests	    "cost": 2,
+test	Run tests	    "typeLabel": "特殊",
+test	Run tests	  },
+test	Run tests	  "cardType": "servant_skill",
+test	Run tests	  "destinationZone": "attack_area",
+test	Run tests	  "id": "servant.ibaraki.skill.sc-ibaraki-2",
+test	Run tests	  "initialZone": "skill",
+test	Run tests	  "mode": "automatic",
+test	Run tests	  "name": "沸腾之血",
+test	Run tests	  "ownerId": "servant.ibaraki",
+test	Run tests	  "playKind": "attack",
+test	Run tests	  "playRequirements": [
+test	Run tests	    {
+test	Run tests	      "condition": {
+test	Run tests	        "type": "controller_mana_at_least",
+test	Run tests	        "value": 8,
+test	Run tests	      },
+test	Run tests	      "type": "not",
+test	Run tests	    },
+test	Run tests	  ],
+test	Run tests	  "playTiming": {
+test	Run tests	    "phase": "action",
+test	Run tests	    "window": "controller_play_card_window",
+test	Run tests	  },
+test	Run tests	}
+test	Run tests	
+test	Run tests	 ❯ packages/rules/tests/regression/runtime-a-all-player-targets.test.ts:50:28
+test	Run tests	
+test	Run tests	
+test	Run tests	2026-11-29T15:16:27.0181916Z ##[error]Process completed with exit code 1.
