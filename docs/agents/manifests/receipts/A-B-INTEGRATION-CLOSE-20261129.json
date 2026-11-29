@@ -2,44 +2,63 @@
   "schemaVersion": "1.0",
   "taskId": "A-B-INTEGRATION-CLOSE-20261129",
   "baseCommit": "ebbcbacb689e1f5a025236671d77466980b4a221",
-  "candidateSha": "5204d3813e3f09204d83e1cba07fb8ddc6049be0",
+  "candidateSha": "edbb9fe4baa01ef4e7ff70a0b0b22f8af271e52f",
   "branch": "codex/a-b-integration-close-20261129",
   "worktree": "D:/fd-validation/a-b-integration-close-20261129",
   "dirtyState": false,
   "workingTreeDiffSha256": null,
   "changedFiles": [
-    "scripts/tests/compile-playtest-content-pack.test.ts",
+    "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/FINAL-REVIEW.md",
+    "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/REPORT.md",
+    "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/build-review-context.mjs",
+    "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/cli-final.log",
+    "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/context-build.log",
+    "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/context-provenance.json",
+    "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/receipt-validation.log",
+    "docs/agents/manifests/receipts/A-B-INTEGRATION-CLOSE-20261129.json",
+    "docs/agents/manifests/reservations/A-B-INTEGRATION-CLOSE-20261129.json",
     "docs/agents/manifests/tasks/A-B-INTEGRATION-CLOSE-20261129.json",
-    "docs/agents/manifests/reservations/A-B-INTEGRATION-CLOSE-20261129.json"
+    "docs/reviews/phase3/P3-A-B-RUNTIME-INTEGRATION-20261129-review.json",
+    "packages/rules/src/ability/interpreter.ts",
+    "packages/rules/src/match-session.ts",
+    "scripts/tests/compile-playtest-content-pack.test.ts"
   ],
   "commands": [
     {
-      "cmd": "node node_modules/vitest/vitest.mjs run scripts/tests/compile-playtest-content-pack.test.ts --maxWorkers 2 --no-color",
-      "logPath": "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/cli-final.log",
+      "logSha256": "f61b07aff5e02a97c52ec9115194c6bb7b097667d563f5ca8abbb52b311eac33",
       "exitCode": 0,
-      "cwd": "D:/fd-validation/a-b-integration-close-20261129",
-      "logSha256": "b84241d0b0b38991dc3012ef31ff8b1dde39008b8a0b4a7211d982c170e47a31"
+      "logPath": "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/build-compat-regressions.log",
+      "cmd": "node node_modules/vitest/vitest.mjs run packages/rules/tests/regression/runtime-a-jeanne-s2.test.ts packages/rules/tests/regression/runtime-a-ori-s1-s2.test.ts packages/rules/tests/regression/runtime-restore-explicit-roster.test.ts packages/rules/tests/regression/runtime-a-hsr-s2.test.ts --maxWorkers 2 --no-color",
+      "cwd": "D:/fd-validation/a-b-integration-close-20261129"
     },
     {
+      "logSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "exitCode": 0,
-      "logPath": "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/context-build.log",
-      "logSha256": "9e9fa51c65b65a9bc8809472f64c3fe7e93d591d202a8d077edc35208d0d04bc",
-      "cmd": "node docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/build-review-context.mjs",
+      "logPath": "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/affected-typecheck-fixed.log",
+      "cmd": "npx tsc -b packages/contracts packages/content packages/rules",
+      "cwd": "D:/fd-validation/a-b-integration-close-20261129"
+    },
+    {
+      "logSha256": "82a5f285c66f5a8c686b915e9783a7b62654663d11687d75e4737351614552ec",
+      "exitCode": 0,
+      "logPath": "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/client-build-fixed-local.log",
+      "cmd": "npm run build --workspace @fd/client",
       "cwd": "D:/fd-validation/a-b-integration-close-20261129"
     }
   ],
   "tests": {
-    "collected": 4,
     "collectionComplete": true,
-    "passed": 4,
+    "passed": 14,
+    "collected": 14,
     "failed": 0,
     "skipped": 0
   },
   "unverified": [
-    "Original A Runtime overall independent audit remains pending; no main merge or production promotion.",
-    "Task-local index reconstructs exact manifest/receipt bytes; it does not replace global index or verify Runtime reachability.",
-    "No new typecheck: only test expectations changed; Runtime source unchanged. No full CI/full-match E2E."
+    "Protected-main CI pending for final integration head.",
+    "Runtime behavior evidence reused for unchanged paths. Final direct regressions, affected typecheck and client build pass on edbb9fe4 source.",
+    "Superseded remote CI canceled following required client build failure to avoid duplicate full CI.",
+    "Initial local shared-junction build is excluded; authoritative checks use isolated workspace dependencies."
   ],
-  "reviewer": "/root/b_generated_closure_review: PASS (B generated output and CLI correction only; excludes original A Runtime scope)",
-  "timestamp": "2026-11-29T03:54:09.1022763Z"
+  "reviewer": "/root/a_runtime_merge_review: PASS for edbb9fe4; original integration PASS reused",
+  "timestamp": "2026-11-29T04:33:04.2372756Z"
 }

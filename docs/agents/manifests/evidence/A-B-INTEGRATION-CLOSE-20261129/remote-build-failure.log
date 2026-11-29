@@ -1,0 +1,30 @@
+build	Build client	﻿2026-11-29T04:28:28.3738710Z ##[group]Run npm run build
+build	Build client	2026-11-29T04:28:28.3738967Z [36;1mnpm run build[0m
+build	Build client	2026-11-29T04:28:28.3768907Z shell: /usr/bin/bash -e {0}
+build	Build client	2026-11-29T04:28:28.3769128Z ##[endgroup]
+build	Build client	2026-11-29T04:28:28.4949579Z 
+build	Build client	2026-11-29T04:28:28.4950173Z > @fd/client@0.1.0 build
+build	Build client	2026-11-29T04:28:28.4950482Z > tsc && vite build
+build	Build client	2026-11-29T04:28:28.4950608Z 
+build	Build client	2026-11-29T04:28:35.2138190Z ##[error]../../packages/rules/src/ability/interpreter.ts(1,10): error TS6133: 'ARM_OPPONENT_ACTION_REACTION_COUNTER_EFFECT' is declared but its value is never read.
+build	Build client	2026-11-29T04:28:35.2146014Z ##[error]../../packages/rules/src/ability/interpreter.ts(1,55): error TS6133: 'HALVE_REACTION_COUNTER_AFTER_BATTLE_EFFECT' is declared but its value is never read.
+build	Build client	2026-11-29T04:28:35.2147726Z ##[error]../../packages/rules/src/ability/interpreter.ts(2,3): error TS6133: 'SPEND_REACTION_COUNTER_MOVE_ONE_EFFECT' is declared but its value is never read.
+build	Build client	2026-11-29T04:28:35.2149207Z ##[error]../../packages/rules/src/ability/interpreter.ts(2,43): error TS6133: 'SPEND_REACTION_COUNTER_PLAY_TOP_EFFECT' is declared but its value is never read.
+build	Build client	2026-11-29T04:28:35.2150691Z ##[error]../../packages/rules/src/ability/interpreter.ts(2,83): error TS6133: 'SPEND_REACTION_COUNTER_PLAY_HAND_FREE_EFFECT' is declared but its value is never read.
+build	Build client	2026-11-29T04:28:35.2152368Z ##[error]../../packages/rules/src/ability/interpreter.ts(3,3): error TS6133: 'PAY_MANA_GAIN_REACTION_COUNTER_EFFECT' is declared but its value is never read.
+build	Build client	2026-11-29T04:28:35.2153908Z ##[error]../../packages/rules/src/ability/interpreter.ts(3,42): error TS6133: 'DOUBLE_SOURCE_BASE_POWER_IF_MOVED_EFFECT' is declared but its value is never read.
+build	Build client	2026-11-29T04:28:35.2155154Z ##[error]../../packages/rules/src/ability/interpreter.ts(4834,13): error TS6133: 'targetDef' is declared but its value is never read.
+build	Build client	2026-11-29T04:28:35.2156949Z ##[error]../../packages/rules/src/ability/interpreter.ts(7623,24): error TS2550: Property 'at' does not exist on type 'RuleNode[]'. Do you need to change your target library? Try changing the 'lib' compiler option to 'es2022' or later.
+build	Build client	2026-11-29T04:28:35.2158403Z ##[error]../../packages/rules/src/ability/interpreter.ts(8294,11): error TS6133: 'target' is declared but its value is never read.
+build	Build client	2026-11-29T04:28:35.2160186Z ##[error]../../packages/rules/src/match-session.ts(624,106): error TS2550: Property 'hasOwn' does not exist on type 'ObjectConstructor'. Do you need to change your target library? Try changing the 'lib' compiler option to 'es2022' or later.
+build	Build client	2026-11-29T04:28:35.2162315Z ##[error]../../packages/rules/src/match-session.ts(872,16): error TS2550: Property 'hasOwn' does not exist on type 'ObjectConstructor'. Do you need to change your target library? Try changing the 'lib' compiler option to 'es2022' or later.
+build	Build client	2026-11-29T04:28:35.2164309Z ##[error]../../packages/rules/src/match-session.ts(873,16): error TS2550: Property 'hasOwn' does not exist on type 'ObjectConstructor'. Do you need to change your target library? Try changing the 'lib' compiler option to 'es2022' or later.
+build	Build client	2026-11-29T04:28:35.2166293Z ##[error]../../packages/rules/src/match-session.ts(874,16): error TS2550: Property 'hasOwn' does not exist on type 'ObjectConstructor'. Do you need to change your target library? Try changing the 'lib' compiler option to 'es2022' or later.
+build	Build client	2026-11-29T04:28:35.2501373Z npm error Lifecycle script `build` failed with error:
+build	Build client	2026-11-29T04:28:35.2505269Z npm error code 2
+build	Build client	2026-11-29T04:28:35.2506810Z npm error path /home/runner/work/fd/fd/apps/client
+build	Build client	2026-11-29T04:28:35.2507774Z npm error workspace @fd/client@0.1.0
+build	Build client	2026-11-29T04:28:35.2508265Z npm error location /home/runner/work/fd/fd/apps/client
+build	Build client	2026-11-29T04:28:35.2508693Z npm error command failed
+build	Build client	2026-11-29T04:28:35.2509105Z npm error command sh -c tsc && vite build
+build	Build client	2026-11-29T04:28:35.2564992Z ##[error]Process completed with exit code 2.

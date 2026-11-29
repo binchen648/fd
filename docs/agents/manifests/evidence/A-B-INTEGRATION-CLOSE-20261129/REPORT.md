@@ -27,3 +27,11 @@ Receipt Validator: exit 0, `VALID_WITH_UNVERIFIED`, errors empty. This validates
 Integrated independent review subsequently returned PASS for e498b203. See FINAL-REVIEW.md and docs/reviews/phase3/P3-A-B-RUNTIME-INTEGRATION-20261129-review.json. The reviewer checked the remaining non-conflict production scope through two 22-path module reviews; original code and generated evidence remain unchanged. UNKNOWN is no longer a review blocker.
 
 PR https://github.com/binchen648/fd/pull/703 publishes the integration. Independent review publication: https://github.com/binchen648/fd/pull/703#issuecomment-7250647317. Attestation commit 4247bf69; synchronization commit e3386b9a. Protected-main build/test/policy gates remain separate and pending. No main merge is claimed by this report.
+
+## Required client-build compatibility follow-up
+
+Remote policy passed at 7847a6c3, but client build rejected unused Runtime bindings and ES2022 APIs under the client's existing ES2020/noUnusedLocals configuration. Original failure is retained in remote-build-failure.log. Same-owner A scope transfer reserves interpreter.ts and match-session.ts for this necessary integration follow-up.
+
+Final source candidate edbb9fe4 removes unused imports/bindings while preserving validation calls, replaces final-element Array.at with indexed access, and uses the existing hasOwnProperty.call idiom. No tsconfig relaxation. A brief local follow-up restored the definition validation call explicitly before the final checks; this is recorded rather than treating the earlier source's check as final evidence.
+
+Authoritative final checks: 4 direct files / 14 tests pass; affected contracts/content/rules typecheck exits 0; client production build exits 0. Shared node_modules initially redirected workspace imports to the original A worktree; that build is excluded. The junction was moved intact under ignored node_modules/.prior-dependencies-link and separate dependencies installed in this worktree. Final checks used the correct local source. The updated Receipt binds these logs and the new source candidate.

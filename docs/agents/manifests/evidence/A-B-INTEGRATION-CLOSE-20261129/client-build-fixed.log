@@ -1,0 +1,25 @@
+
+> @fd/client@0.1.0 build
+> tsc && vite build
+
+../../../a-runtime-mainline-align-20261128/packages/rules/src/ability/interpreter.ts(1,10): error TS6133: 'ARM_OPPONENT_ACTION_REACTION_COUNTER_EFFECT' is declared but its value is never read.
+../../../a-runtime-mainline-align-20261128/packages/rules/src/ability/interpreter.ts(1,55): error TS6133: 'HALVE_REACTION_COUNTER_AFTER_BATTLE_EFFECT' is declared but its value is never read.
+../../../a-runtime-mainline-align-20261128/packages/rules/src/ability/interpreter.ts(2,3): error TS6133: 'SPEND_REACTION_COUNTER_MOVE_ONE_EFFECT' is declared but its value is never read.
+../../../a-runtime-mainline-align-20261128/packages/rules/src/ability/interpreter.ts(2,43): error TS6133: 'SPEND_REACTION_COUNTER_PLAY_TOP_EFFECT' is declared but its value is never read.
+../../../a-runtime-mainline-align-20261128/packages/rules/src/ability/interpreter.ts(2,83): error TS6133: 'SPEND_REACTION_COUNTER_PLAY_HAND_FREE_EFFECT' is declared but its value is never read.
+../../../a-runtime-mainline-align-20261128/packages/rules/src/ability/interpreter.ts(3,3): error TS6133: 'PAY_MANA_GAIN_REACTION_COUNTER_EFFECT' is declared but its value is never read.
+../../../a-runtime-mainline-align-20261128/packages/rules/src/ability/interpreter.ts(3,42): error TS6133: 'DOUBLE_SOURCE_BASE_POWER_IF_MOVED_EFFECT' is declared but its value is never read.
+../../../a-runtime-mainline-align-20261128/packages/rules/src/ability/interpreter.ts(4834,13): error TS6133: 'targetDef' is declared but its value is never read.
+../../../a-runtime-mainline-align-20261128/packages/rules/src/ability/interpreter.ts(7623,24): error TS2550: Property 'at' does not exist on type 'RuleNode[]'. Do you need to change your target library? Try changing the 'lib' compiler option to 'es2022' or later.
+../../../a-runtime-mainline-align-20261128/packages/rules/src/ability/interpreter.ts(8294,11): error TS6133: 'target' is declared but its value is never read.
+../../../a-runtime-mainline-align-20261128/packages/rules/src/match-session.ts(624,106): error TS2550: Property 'hasOwn' does not exist on type 'ObjectConstructor'. Do you need to change your target library? Try changing the 'lib' compiler option to 'es2022' or later.
+../../../a-runtime-mainline-align-20261128/packages/rules/src/match-session.ts(872,16): error TS2550: Property 'hasOwn' does not exist on type 'ObjectConstructor'. Do you need to change your target library? Try changing the 'lib' compiler option to 'es2022' or later.
+../../../a-runtime-mainline-align-20261128/packages/rules/src/match-session.ts(873,16): error TS2550: Property 'hasOwn' does not exist on type 'ObjectConstructor'. Do you need to change your target library? Try changing the 'lib' compiler option to 'es2022' or later.
+../../../a-runtime-mainline-align-20261128/packages/rules/src/match-session.ts(874,16): error TS2550: Property 'hasOwn' does not exist on type 'ObjectConstructor'. Do you need to change your target library? Try changing the 'lib' compiler option to 'es2022' or later.
+npm error Lifecycle script `build` failed with error:
+npm error code 2
+npm error path D:\fd-validation\a-b-integration-close-20261129\apps\client
+npm error workspace @fd/client@0.1.0
+npm error location D:\fd-validation\a-b-integration-close-20261129\apps\client
+npm error command failed
+npm error command C:\WINDOWS\system32\cmd.exe /d /s /c tsc && vite build

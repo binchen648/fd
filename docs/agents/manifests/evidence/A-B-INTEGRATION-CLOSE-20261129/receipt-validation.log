@@ -6,20 +6,20 @@
   "legacy": false,
   "errors": [],
   "warnings": [
-    "unverified reasons: Original A Runtime overall independent audit remains pending; no main merge or production promotion.; Task-local index reconstructs exact manifest/receipt bytes; it does not replace global index or verify Runtime reachability.; No new typecheck: only test expectations changed; Runtime source unchanged. No full CI/full-match E2E."
+    "unverified reasons: Protected-main CI pending for final integration head.; Runtime behavior evidence reused for unchanged paths. Final direct regressions, affected typecheck and client build pass on edbb9fe4 source.; Superseded remote CI canceled following required client build failure to avoid duplicate full CI.; Initial local shared-junction build is excluded; authoritative checks use isolated workspace dependencies."
   ],
   "summary": {
     "taskId": "A-B-INTEGRATION-CLOSE-20261129",
     "baseCommit": "ebbcbacb689e1f5a025236671d77466980b4a221",
-    "candidateSha": "5204d3813e3f09204d83e1cba07fb8ddc6049be0",
+    "candidateSha": "edbb9fe4baa01ef4e7ff70a0b0b22f8af271e52f",
     "dirtyState": false,
-    "collected": 4,
-    "passed": 4,
+    "collected": 14,
+    "passed": 14,
     "failed": 0,
     "skipped": 0,
     "collectionComplete": true,
-    "reviewer": "/root/b_generated_closure_review: PASS (B generated output and CLI correction only; excludes original A Runtime scope)",
-    "unverified": 3
+    "reviewer": "/root/a_runtime_merge_review: PASS for edbb9fe4; original integration PASS reused",
+    "unverified": 4
   },
   "legacyInfo": null
 }
