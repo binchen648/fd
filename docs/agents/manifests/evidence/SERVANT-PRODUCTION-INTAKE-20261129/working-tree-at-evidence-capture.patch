@@ -1,0 +1,16 @@
+diff --git a/docs/agents/manifests/tasks/SERVANT-PRODUCTION-INTAKE-20261129.json b/docs/agents/manifests/tasks/SERVANT-PRODUCTION-INTAKE-20261129.json
+index c6db8ce5..12e91f34 100644
+--- a/docs/agents/manifests/tasks/SERVANT-PRODUCTION-INTAKE-20261129.json
++++ b/docs/agents/manifests/tasks/SERVANT-PRODUCTION-INTAKE-20261129.json
+@@ -121,8 +121,9 @@
+     "tezcat": "Frozen B114 Warrior text contradicts later user-authoritative printed card/ruling",
+     "darius": "S2 three has_card_id aliases collapse to identical ID, +1 applied3times; actual5 not3 power"
+   },
+-  "candidateSha": "ff534055aa3d9f5de0b4ba6749e2ee0e2e1ec0b2",
++  "candidateSha": "ad74abad23e5c34905282e45a75afa3ae47cd53f",
+   "actualProductionServants": 26,
+   "actualIncomingServants": 15,
+-  "testResult": "365 root cases covered by363 unaffected passes +2 corrected production guards; client33pass; affected typechecks and production build exit0"
++  "testResult": "365 root cases covered by363 unaffected passes +2 corrected production guards; client33pass; affected typechecks and production build exit0",
++  "latestCandidateCommit": "ad74abad23e5c34905282e45a75afa3ae47cd53f"
+ }

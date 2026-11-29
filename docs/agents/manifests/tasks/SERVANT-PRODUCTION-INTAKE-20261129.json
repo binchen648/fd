@@ -92,12 +92,12 @@
     "valkyrie",
     "xiangyu"
   ],
-  "status": "AWAIT_INDEPENDENT_FINAL_REVIEW",
+  "status": "INDEPENDENT_REVIEW_ACCEPTED_CI_PENDING",
   "knownBlockers": [
     "Main10s full-match timeout deferred by user; protected gates remain"
   ],
   "value": "Increase playable servant pool with delivered Runtime and frozen B content",
-  "review": "PENDING /root/servant_intake_final_review; prior reviewers usage limit, no final PASS claimed",
+  "review": "PASS_WITH_FIXES /root/servant_intake_final_review; B1 regenerated artifact fixed and independently reverified",
   "candidateServants": [
     "astolfo",
     "barghest",
@@ -121,8 +121,10 @@
     "tezcat": "Frozen B114 Warrior text contradicts later user-authoritative printed card/ruling",
     "darius": "S2 three has_card_id aliases collapse to identical ID, +1 applied3times; actual5 not3 power"
   },
-  "candidateSha": "ff534055aa3d9f5de0b4ba6749e2ee0e2e1ec0b2",
+  "candidateSha": "ad74abad23e5c34905282e45a75afa3ae47cd53f",
   "actualProductionServants": 26,
   "actualIncomingServants": 15,
-  "testResult": "365 root cases covered by363 unaffected passes +2 corrected production guards; client33pass; affected typechecks and production build exit0"
+  "testResult": "365 root cases covered by363 unaffected passes +2 corrected production guards; client33pass; affected typechecks and production build exit0",
+  "latestCandidateCommit": "ad74abad23e5c34905282e45a75afa3ae47cd53f",
+  "reviewThread": "https://github.com/binchen648/fd/pull/703#issuecomment-7257760191"
 }

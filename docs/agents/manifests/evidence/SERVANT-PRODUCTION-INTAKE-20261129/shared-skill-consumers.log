@@ -1,0 +1,339 @@
+
+ RUN  v3.2.7 D:/fd-validation/servant-production-intake-20261129
+
+ ✓ packages/rules/tests/fb2-49-opponent-close-to-one-interaction.test.ts (51 tests) 4932ms
+   ✓ P3-FB2-49 opponent close non-residual cards to one > fails closed at restore without raw exceptions for malformed persisted authority seals  838ms
+   ✓ P3-FB2-49 opponent close non-residual cards to one > rejects nested malformed replay snapshots with a controlled restore-boundary error  342ms
+   ✓ P3-FB2-49 opponent close non-residual cards to one > round-trips ordinary no-FB2 room and fresh-Hub snapshots without persistence-scope coupling  379ms
+ ✓ packages/rules/tests/regression/fb2-ruler-seal-subsystem.test.ts (13 tests) 289ms
+ ❯ packages/rules/tests/ruler-consumer-migration.test.ts (5 tests | 1 failed) 74ms
+   ✓ P3 Ruler consumer migration > contains exactly six source-grounded frozen identities and matches accepted FB2-27 classifiers 19ms
+   ✓ P3 Ruler consumer migration > preserves ordered least-bound selection with the real migrated Oberon Ruler definition 19ms
+   ✓ P3 Ruler consumer migration > executes move and round-lock branches through the real migrated seal definition 16ms
+   ✓ P3 Ruler consumer migration > executes free play and delayed +2 VP reward through the real migrated seal definition 8ms
+   × P3 Ruler consumer migration > keeps the other migrated standalone archives outside the production playtest pack 11ms
+     → expected '{\r\n  "id": "fd-playtest-v1",\r\n  "…' not to contain 'data/authoring/servants/servant.obero…'
+ ✓ packages/rules/tests/darius-consumer-migration.test.ts (5 tests) 51ms
+ ❯ packages/rules/tests/darius-s2-consumer-migration.test.ts (5 tests | 3 failed) 42ms
+   × P3 S R88 Darius s2 consumer migration > adds exactly Darius s2 beside the accepted s1 with frozen hashes and Reference static metadata 8ms
+     → expected [ …(4) ] to deeply equal [ …(2) ]
+   × P3 S R88 Darius s2 consumer migration > loads the complete card automatically with the exact normalized modifier set and visibility 11ms
+     → expected [ { …(15) }, { …(15) } ] to have a length of 1 but got 2
+   × P3 S R88 Darius s2 consumer migration > grants +1 power and close protection only to all three matching controller-owned undead definitions 11ms
+     → expected [ 5, 2, 2, 2, 2 ] to deeply equal [ 3, 3, 3, 2, 2 ]
+   ✓ P3 S R88 Darius s2 consumer migration > rejects a protected typed close atomically, then expires both effects exactly next round 7ms
+   ✓ P3 S R88 Darius s2 consumer migration > drops both modifier families when the Gate source is no longer active 4ms
+ ❯ packages/rules/tests/stheno-consumer-migration.test.ts (5 tests | 2 failed) 55ms
+   × P3 S R73 Stheno consumer migration > materializes exactly the frozen Stheno card with F1 hashes, Reference metadata, and accepted compiled semantics 8ms
+     → expected [ …(3) ] to deeply equal [ …(2) ]
+   ✓ P3 S R73 Stheno consumer migration > uses the real migrated definition to give every tied winner the full shared reward pools 13ms
+   ✓ P3 S R73 Stheno consumer migration > fails closed for a losing, inactive, or face-down migrated source 6ms
+   ✓ P3 S R73 Stheno consumer migration > settles the normalized win reward exactly once for the winning controller and rejects non-owner/inactive events 18ms
+   × P3 S R73 Stheno consumer migration > keeps the standalone migration out of the production pack/generated product 8ms
+     → expected '{\r\n  "id": "fd-playtest-v1",\r\n  "…' not to contain 'data/authoring/servants/servant.sthen…'
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 6 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  packages/rules/tests/darius-s2-consumer-migration.test.ts > P3 S R88 Darius s2 consumer migration > adds exactly Darius s2 beside the accepted s1 with frozen hashes and Reference static metadata
+AssertionError: expected [ …(4) ] to deeply equal [ …(2) ]
+
+- Expected
++ Received
+
+  [
+    "servant.darius.skill.sc-darius-1",
+    "servant.darius.skill.sc-darius-2",
++   "servant.darius.skill.sc-darius-3",
++   "servant.darius.skill.sc-darius-4",
+  ]
+
+ ❯ packages/rules/tests/darius-s2-consumer-migration.test.ts:82:51
+     80|   it('adds exactly Darius s2 beside the accepted s1 with frozen hashes…
+     81|     const raw = rawArchive();
+     82|     expect(raw.cards.map((card: any) => card.id)).toEqual([S1, ID]);
+       |                                                   ^
+     83|     const authored = raw.cards[1];
+     84|     expect(authored).toMatchObject({
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/6]⎯
+
+ FAIL  packages/rules/tests/darius-s2-consumer-migration.test.ts > P3 S R88 Darius s2 consumer migration > loads the complete card automatically with the exact normalized modifier set and visibility
+AssertionError: expected [ { …(15) }, { …(15) } ] to have a length of 1 but got 2
+
+- Expected
++ Received
+
+- 1
++ 2
+
+ ❯ packages/rules/tests/darius-s2-consumer-migration.test.ts:111:28
+    109|     const card = pack.cards[ID]!;
+    110|     expect(card.mode).toBe('automatic');
+    111|     expect(card.abilities).toHaveLength(1);
+       |                            ^
+    112|     const ability = card.abilities[0]!;
+    113|     expect(ability).toMatchObject({
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/6]⎯
+
+ FAIL  packages/rules/tests/darius-s2-consumer-migration.test.ts > P3 S R88 Darius s2 consumer migration > grants +1 power and close protection only to all three matching controller-owned undead definitions
+AssertionError: expected [ 5, 2, 2, 2, 2 ] to deeply equal [ 3, 3, 3, 2, 2 ]
+
+- Expected
++ Received
+
+  [
+-   3,
+-   3,
+-   3,
++   5,
++   2,
++   2,
+    2,
+    2,
+  ]
+
+ ❯ packages/rules/tests/darius-s2-consumer-migration.test.ts:134:109
+    132|     openGate(state);
+    133|     expect(state.abilityRuntime!.ongoingEffects).toHaveLength(1);
+    134|     expect(['undead-1', 'undead-2', 'undead-3', 'unrelated', 'enemy-un…
+       |                                                                                                             ^
+    135|     expect(['undead-1', 'undead-2', 'undead-3', 'unrelated', 'enemy-un…
+    136|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/6]⎯
+
+ FAIL  packages/rules/tests/ruler-consumer-migration.test.ts > P3 Ruler consumer migration > keeps the other migrated standalone archives outside the production playtest pack
+AssertionError: expected '{\r\n  "id": "fd-playtest-v1",\r\n  "…' not to contain 'data/authoring/servants/servant.obero…'
+
+- Expected
++ Received
+
+- data/authoring/servants/servant.oberon.json
++ {
++   "id": "fd-playtest-v1",
++   "name": "FD 首批可玩内容包",
++   "version": 1,
++   "dictionaries": {
++     "basicAttacks": "data/packs/fd-playtest-v1/dictionaries/basic-attacks.json"
++   },
++   "servantFiles": [],
++   "servantCardFiles": [],
++   "masterFiles": [],
++   "masterCardFiles": [],
++   "authoringServantFiles": [
++     "data/authoring/servants/servant.artoriac.json",
++     "data/authoring/servants/servant.drake.json",
++     "data/authoring/servants/servant.achilles.json",
++     "data/authoring/servants/servant.artoria-alt.json",
++     "data/authoring/servants/servant.ereshkigal.json",
++     "data/authoring/servants/servant.tomoe.json",
++     "data/authoring/servants/servant.kintoki.json",
++     "data/authoring/servants/servant.euryale.json",
++     "data/authoring/servants/servant.kinggil.json",
++     "data/authoring/servants/servant.medea.json",
++     "data/authoring/servants/servant.jeanne.json",
++     "data/authoring/servants/servant.astolfo.json",
++     "data/authoring/servants/servant.barghest.json",
++     "data/authoring/servants/servant.billy.json",
++     "data/authoring/servants/servant.darius.json",
++     "data/authoring/servants/servant.hassan.json",
++     "data/authoring/servants/servant.hokusai.json",
++     "data/authoring/servants/servant.ibaraki.json",
++     "data/authoring/servants/servant.muramasa.json",
++     "data/authoring/servants/servant.oberon.json",
++     "data/authoring/servants/servant.ozymandias.json",
++     "data/authoring/servants/servant.siegfried.json",
++     "data/authoring/servants/servant.sigurd.json",
++     "data/authoring/servants/servant.stheno.json",
++     "data/authoring/servants/servant.suzuka.json",
++     "data/authoring/servants/servant.tesla.json",
++     "data/authoring/servants/servant.xiangyu.json"
++   ],
++   "authoringMasterFiles": [
++     "data/authoring/masters/master.kayneth.json",
++     "data/authoring/masters/master.shinji.json",
++     "data/authoring/masters/master.kiritsugu.json",
++     "data/authoring/masters/master.maiya.json",
++     "data/authoring/masters/master.gatou.json",
++     "data/authoring/masters/master.irisviel.json",
++     "data/authoring/masters/master.olga-marie.json"
++   ],
++   "authoringMasterSupportFiles": [],
++   "eventSetFiles": [
++     "data/packs/fd-playtest-v1/events/waxing-moon-ritual.json"
++   ],
++   "eventCardFiles": [
++     "data/packs/fd-playtest-v1/cards/events/waxing-moon-ritual/ritual.json",
++     "data/packs/fd-playtest-v1/cards/events/waxing-moon-ritual/resistance.json",
++     "data/packs/fd-playtest-v1/cards/events/waxing-moon-ritual/dark-current.json",
++     "data/packs/fd-playtest-v1/cards/events/waxing-moon-ritual/sudden-loss.json",
++     "data/packs/fd-playtest-v1/cards/events/waxing-moon-ritual/bloody-sunset.json",
++     "data/packs/fd-playtest-v1/cards/events/waxing-moon-ritual/banquet.json",
++     "data/packs/fd-playtest-v1/cards/events/waxing-moon-ritual/rage-rising.json",
++     "data/packs/fd-playtest-v1/cards/events/waxing-moon-ritual/curse-god.json",
++     "data/packs/fd-playtest-v1/cards/events/waxing-moon-ritual/white-night-walk.json",
++     "data/packs/fd-playtest-v1/cards/events/waxing-moon-ritual/edo.json",
++     "data/packs/fd-playtest-v1/cards/events/waxing-moon-ritual/yokosuka.json",
++     "data/packs/fd-playtest-v1/cards/events/waxing-moon-ritual/akasaka.json",
++     "data/packs/fd-playtest-v1/cards/events/waxing-moon-ritual/vengeful-spirit-barrier.json",
++     "data/packs/fd-playtest-v1/cards/events/waxing-moon-ritual/beautiful-thing.json",
++     "data/packs/fd-playtest-v1/cards/events/waxing-moon-ritual/narrow-path-encounter.json",
++     "data/packs/fd-playtest-v1/cards/events/waxing-moon-ritual/gentle-hometown.json",
++     "data/packs/fd-playtest-v1/cards/events/waxing-moon-ritual/growth.json",
++     "data/packs/fd-playtest-v1/cards/events/waxing-moon-ritual/keian-ceremony.json",
++     "data/packs/fd-playtest-v1/cards/events/cheat-device.json",
++     "data/packs/fd-playtest-v1/cards/events/close-quarters.json",
++     "data/packs/fd-playtest-v1/cards/events/core-intrusion.json",
++     "data/packs/fd-playtest-v1/cards/events/merged-vortex.json",
++     "data/packs/fd-playtest-v1/cards/events/superior-firepower.json"
++   ],
++   "authoringMasterRuleFiles": [
++     "data/authoring/masters/master.ciel.json",
++     "data/authoring/masters/master.shiki-ryougi.json",
++     "data/authoring/masters/master.shirou-emiya.json"
++   ]
++ }
++
+
+ ❯ packages/rules/tests/ruler-consumer-migration.test.ts:150:116
+    148|   it('keeps the other migrated standalone archives outside the product…
+    149|     const manifest = readFileSync(resolve(ROOT, 'data/packs/fd-playtes…
+    150|     for (const owner of ['servant.amakusa','servant.amor','servant.mor…
+       |                                                                                                                    ^
+    151|     expect(manifest).toContain('data/authoring/servants/servant.jeanne…
+    152|     const generated = readFileSync(resolve(ROOT, 'data/generated/fd-pl…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/6]⎯
+
+ FAIL  packages/rules/tests/stheno-consumer-migration.test.ts > P3 S R73 Stheno consumer migration > materializes exactly the frozen Stheno card with F1 hashes, Reference metadata, and accepted compiled semantics
+AssertionError: expected [ …(3) ] to deeply equal [ …(2) ]
+
+- Expected
++ Received
+
+  [
+    "servant.stheno.skill.sc-stheno-1",
+    "servant.stheno.skill.sc-stheno-2",
++   "servant.stheno.skill.sc-stheno-3",
+  ]
+
+ ❯ packages/rules/tests/stheno-consumer-migration.test.ts:85:51
+     83|       },
+     84|     });
+     85|     expect(raw.cards.map((card: any) => card.id)).toEqual([
+       |                                                   ^
+     86|       'servant.stheno.skill.sc-stheno-1',
+     87|       ID,
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/6]⎯
+
+ FAIL  packages/rules/tests/stheno-consumer-migration.test.ts > P3 S R73 Stheno consumer migration > keeps the standalone migration out of the production pack/generated product
+AssertionError: expected '{\r\n  "id": "fd-playtest-v1",\r\n  "…' not to contain 'data/authoring/servants/servant.sthen…'
+
+- Expected
++ Received
+
+- data/authoring/servants/servant.stheno.json
++ {
++   "id": "fd-playtest-v1",
++   "name": "FD 首批可玩内容包",
++   "version": 1,
++   "dictionaries": {
++     "basicAttacks": "data/packs/fd-playtest-v1/dictionaries/basic-attacks.json"
++   },
++   "servantFiles": [],
++   "servantCardFiles": [],
++   "masterFiles": [],
++   "masterCardFiles": [],
++   "authoringServantFiles": [
++     "data/authoring/servants/servant.artoriac.json",
++     "data/authoring/servants/servant.drake.json",
++     "data/authoring/servants/servant.achilles.json",
++     "data/authoring/servants/servant.artoria-alt.json",
++     "data/authoring/servants/servant.ereshkigal.json",
++     "data/authoring/servants/servant.tomoe.json",
++     "data/authoring/servants/servant.kintoki.json",
++     "data/authoring/servants/servant.euryale.json",
++     "data/authoring/servants/servant.kinggil.json",
++     "data/authoring/servants/servant.medea.json",
++     "data/authoring/servants/servant.jeanne.json",
++     "data/authoring/servants/servant.astolfo.json",
++     "data/authoring/servants/servant.barghest.json",
++     "data/authoring/servants/servant.billy.json",
++     "data/authoring/servants/servant.darius.json",
++     "data/authoring/servants/servant.hassan.json",
++     "data/authoring/servants/servant.hokusai.json",
++     "data/authoring/servants/servant.ibaraki.json",
++     "data/authoring/servants/servant.muramasa.json",
++     "data/authoring/servants/servant.oberon.json",
++     "data/authoring/servants/servant.ozymandias.json",
++     "data/authoring/servants/servant.siegfried.json",
++     "data/authoring/servants/servant.sigurd.json",
++     "data/authoring/servants/servant.stheno.json",
++     "data/authoring/servants/servant.suzuka.json",
++     "data/authoring/servants/servant.tesla.json",
++     "data/authoring/servants/servant.xiangyu.json"
++   ],
++   "authoringMasterFiles": [
++     "data/authoring/masters/master.kayneth.json",
++     "data/authoring/masters/master.shinji.json",
++     "data/authoring/masters/master.kiritsugu.json",
++     "data/authoring/masters/master.maiya.json",
++     "data/authoring/masters/master.gatou.json",
++     "data/authoring/masters/master.irisviel.json",
++     "data/authoring/masters/master.olga-marie.json"
++   ],
++   "authoringMasterSupportFiles": [],
++   "eventSetFiles": [
++     "data/packs/fd-playtest-v1/events/waxing-moon-ritual.json"
++   ],
++   "eventCardFiles": [
++     "data/packs/fd-playtest-v1/cards/events/waxing-moon-ritual/ritual.json",
++     "data/packs/fd-playtest-v1/cards/events/waxing-moon-ritual/resistance.json",
++     "data/packs/fd-playtest-v1/cards/events/waxing-moon-ritual/dark-current.json",
++     "data/packs/fd-playtest-v1/cards/events/waxing-moon-ritual/sudden-loss.json",
++     "data/packs/fd-playtest-v1/cards/events/waxing-moon-ritual/bloody-sunset.json",
++     "data/packs/fd-playtest-v1/cards/events/waxing-moon-ritual/banquet.json",
++     "data/packs/fd-playtest-v1/cards/events/waxing-moon-ritual/rage-rising.json",
++     "data/packs/fd-playtest-v1/cards/events/waxing-moon-ritual/curse-god.json",
++     "data/packs/fd-playtest-v1/cards/events/waxing-moon-ritual/white-night-walk.json",
++     "data/packs/fd-playtest-v1/cards/events/waxing-moon-ritual/edo.json",
++     "data/packs/fd-playtest-v1/cards/events/waxing-moon-ritual/yokosuka.json",
++     "data/packs/fd-playtest-v1/cards/events/waxing-moon-ritual/akasaka.json",
++     "data/packs/fd-playtest-v1/cards/events/waxing-moon-ritual/vengeful-spirit-barrier.json",
++     "data/packs/fd-playtest-v1/cards/events/waxing-moon-ritual/beautiful-thing.json",
++     "data/packs/fd-playtest-v1/cards/events/waxing-moon-ritual/narrow-path-encounter.json",
++     "data/packs/fd-playtest-v1/cards/events/waxing-moon-ritual/gentle-hometown.json",
++     "data/packs/fd-playtest-v1/cards/events/waxing-moon-ritual/growth.json",
++     "data/packs/fd-playtest-v1/cards/events/waxing-moon-ritual/keian-ceremony.json",
++     "data/packs/fd-playtest-v1/cards/events/cheat-device.json",
++     "data/packs/fd-playtest-v1/cards/events/close-quarters.json",
++     "data/packs/fd-playtest-v1/cards/events/core-intrusion.json",
++     "data/packs/fd-playtest-v1/cards/events/merged-vortex.json",
++     "data/packs/fd-playtest-v1/cards/events/superior-firepower.json"
++   ],
++   "authoringMasterRuleFiles": [
++     "data/authoring/masters/master.ciel.json",
++     "data/authoring/masters/master.shiki-ryougi.json",
++     "data/authoring/masters/master.shirou-emiya.json"
++   ]
++ }
++
+
+ ❯ packages/rules/tests/stheno-consumer-migration.test.ts:180:26
+    178|     const manifest = readFileSync(resolve(ROOT, 'data/packs/fd-playtes…
+    179|     const generated = readFileSync(resolve(ROOT, 'data/generated/fd-pl…
+    180|     expect(manifest).not.toContain('data/authoring/servants/servant.st…
+       |                          ^
+    181|     expect(generated).not.toContain(ID);
+    182|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/6]⎯
+
+
+ Test Files  3 failed | 3 passed (6)
+      Tests  6 failed | 78 passed (84)
+   Start at  19:10:32
+   Duration  10.50s (transform 1.19s, setup 0ms, collect 3.41s, tests 5.44s, environment 1ms, prepare 588ms)
+

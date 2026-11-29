@@ -1,0 +1,26 @@
+{
+  "status": "VALID_WITH_UNVERIFIED",
+  "exitCode": 0,
+  "receiptPath": "docs/agents/manifests/receipts/SERVANT-PRODUCTION-INTAKE-20261129.json",
+  "repoRoot": "D:\\fd-validation\\servant-production-intake-20261129",
+  "legacy": false,
+  "errors": [],
+  "warnings": [
+    "dirty working tree: this receipt is not an immutable candidate commit",
+    "unverified reasons: Protected-main CI and merge pending; source independent review PASS_WITH_FIXES complete.; Inherited main10s full-match timeout deferred by user; no new local full-game run.; Full-pack local required asset validation has2inherited Euryale source-image misses identically on base;15incoming source assets checked required0misses.; Fresh receipt tests count35pass/16filtered only;363unchanged passing root cases reused from prior mixed run with2fixture failures now fixed. Exact source-equivalence proof and raw failed log retained, no claim of a single365pass command.; At capture only task/evidence metadata dirty; immutable source candidatead74abad adds only paired generated report afterff534055. Tracked diff captured before Receipt update; separately bound execution logs and source equivalence record retained."
+  ],
+  "summary": {
+    "taskId": "SERVANT-PRODUCTION-INTAKE-20261129",
+    "baseCommit": "179b637d72f9ec1c37fbb22f2b365ece5c2e6883",
+    "candidateSha": "ad74abad23e5c34905282e45a75afa3ae47cd53f",
+    "dirtyState": true,
+    "collected": 51,
+    "passed": 35,
+    "failed": 0,
+    "skipped": 16,
+    "collectionComplete": true,
+    "reviewer": "/root/servant_intake_final_review PASS_WITH_FIXES onad74abad",
+    "unverified": 5
+  },
+  "legacyInfo": null
+}

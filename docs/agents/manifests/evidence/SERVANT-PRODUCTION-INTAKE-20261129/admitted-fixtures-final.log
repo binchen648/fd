@@ -1,0 +1,56 @@
+
+ RUN  v3.2.7 D:/fd-validation/servant-production-intake-20261129
+
+ ❯ packages/rules/tests/regression/runtime-billy-base-multiplier.test.ts (21 tests | 1 failed) 2286ms
+   × Billy signed base-power activation contract > strictly compiles the exact frozen B skill2 source with the main pack 190ms
+     → servant.billy references missing skill card servant.billy.skill.sc-billy-1
+   ✓ Billy signed base-power activation contract > accepts the exact bridge by its shape and rejects inverted Luck discriminators 2ms
+   ✓ Billy signed base-power activation contract > rejects source base doubling when detached from the actual Luck transaction 111ms
+   ✓ Billy signed base-power activation contract > flips a same-zone controlled hidden basic.luck and doubles only this physical source base 122ms
+   ✓ Billy signed base-power activation contract > flips a same-zone controlled hidden card.luck and doubles only this physical source base 121ms
+   ✓ Billy signed base-power activation contract > doubles printed base before event and current additions in a real battle query 136ms
+   ✓ Billy signed base-power activation contract > does not offer an ineligible target (enemy controller) 122ms
+   ✓ Billy signed base-power activation contract > does not offer an ineligible target (wrong zone) 108ms
+   ✓ Billy signed base-power activation contract > does not offer an ineligible target (faceup) 102ms
+   ✓ Billy signed base-power activation contract > does not offer an ineligible target (already active) 100ms
+   ✓ Billy signed base-power activation contract > does not offer an ineligible target (non-Luck basic) 101ms
+   ✓ Billy signed base-power activation contract > revalidates a target that becomes active after the target window opens 112ms
+   ✓ Billy signed base-power activation contract > keeps legacy current additions outside the base multiplier and base-power filters 108ms
+   ✓ Billy signed base-power activation contract > preserves omitted-rule typed source additions as current card power 74ms
+   ✓ Billy signed base-power activation contract > keeps the typed move/activation transaction unchanged when a later typed effect fails 101ms
+   ✓ Billy signed base-power activation contract > rejects an owned target whose control changed before the primitive executes 93ms
+   ✓ Billy signed base-power activation contract > clears only this physical source multiplier when the source is closed 107ms
+   ✓ Billy signed base-power activation contract > does not refresh use on phase reentry or trusted restore and expires at the next round boundary  341ms
+   ✓ Billy signed base-power activation contract > keeps the overlay on its exact physical source and leaves Query reads pure 129ms
+   ✓ selected-card source zone compatibility > preserves the registered structured source for add-first-golden-impact 1ms
+   ✓ selected-card source zone compatibility > preserves the registered structured source for add-second-golden-impact 1ms
+ ✓ packages/rules/tests/regression/runtime-suzuka-wisdom.test.ts (11 tests) 1122ms
+   ✓ B16 Suzuka source, runtime and candidate boundary > requires Tenkiame to stay active and controlled through both replay decisions  493ms
+ ✓ packages/rules/tests/regression/runtime-sigurd-revealed-source.test.ts (6 tests) 1318ms
+   ✓ refunds the paid cost from a staged terminal opponent attack exactly once after restore  358ms
+ ✓ packages/rules/tests/regression/runtime-tesla-mana.test.ts (13 tests) 672ms
+ ✓ packages/rules/tests/regression/runtime-xiangyu-reaction.test.ts (7 tests) 1028ms
+   ✓ credits each opponent once at action end, including after restore  324ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  packages/rules/tests/regression/runtime-billy-base-multiplier.test.ts > Billy signed base-power activation contract > strictly compiles the exact frozen B skill2 source with the main pack
+Error: servant.billy references missing skill card servant.billy.skill.sc-billy-1
+ ❯ validatePresentationReferences packages/rules/src/ability/executable-card-pack.ts:737:33
+    735|   for (const character of [...input.masters, ...input.servants]) {
+    736|     for (const cardId of character.skillCardIds) {
+    737|       if (!cards[cardId]) throw new Error(`${character.id} references …
+       |                                 ^
+    738|     }
+    739|   }
+ ❯ compileExecutableCardPack packages/rules/src/ability/executable-card-pack.ts:943:3
+ ❯ packages/rules/tests/regression/runtime-billy-base-multiplier.test.ts:97:22
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 4 passed (5)
+      Tests  1 failed | 57 passed (58)
+   Start at  19:08:10
+   Duration  11.34s (transform 1.33s, setup 0ms, collect 3.44s, tests 6.43s, environment 1ms, prepare 525ms)
+

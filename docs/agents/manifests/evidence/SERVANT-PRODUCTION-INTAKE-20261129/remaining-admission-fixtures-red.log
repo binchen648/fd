@@ -1,0 +1,255 @@
+
+ RUN  v3.2.7 D:/fd-validation/servant-production-intake-20261129
+
+ ❯ packages/rules/tests/siegfried-s2-consumer-migration.test.ts (6 tests | 4 failed) 122ms
+   × P3 S R90 Siegfried s2 consumer migration > materializes exactly the frozen card with F1 hash, Reference static metadata, and accepted contracts 10ms
+     → expected { …(9) } to match object { …(6) }
+(6 matching properties omitted from actual)
+   × P3 S R90 Siegfried s2 consumer migration > loads blocker-free as the exact automatic normalized whole-card composition 13ms
+     → expected [ { …(15) }, { …(15) } ] to have a length of 1 but got 2
+   × P3 S R90 Siegfried s2 consumer migration > closes through the real movement producer when an opponent enters the revealed controller battlefield 11ms
+     → expected false to be true // Object.is equality
+   ✓ P3 S R90 Siegfried s2 consumer migration > fails closed for another location, self movement, unrevealed servant, non-battlefield controller, or inactive source 14ms
+   × P3 S R90 Siegfried s2 consumer migration > stays a standalone migration outside product pack/generated outputs 12ms
+     → expected '{\r\n  "id": "fd-playtest-v1",\r\n  "…' not to contain 'data/authoring/servants/servant.siegf…'
+   ✓ P3 S R90 Siegfried s2 consumer migration > keeps Siegfried s2 authored exactly once with no duplicate frozen ids 59ms
+ ❯ packages/rules/tests/regression/runtime-legacy-basic-deck.test.ts (2 tests | 1 failed) 368ms
+   ✓ B22 locked Reference numeric basic attacks > resolves all 15 source IDs to their printed faces and leaves canonical identities intact 284ms
+   × B22 locked Reference numeric basic attacks > strictly compiles both frozen role decks and preserves paid and printed-4 source copies 83ms
+     → Duplicate archive definition: servant.suzuka
+ ❯ packages/rules/tests/regression/runtime-restore-explicit-roster.test.ts (2 tests | 2 failed) 134ms
+   × compiles and initializes all three Tesla skills and the twelve printed deck cards 86ms
+     → expected true to be false // Object.is equality
+   × B27-RESTORE-ROSTER: the restored roster must match authoritative seat assignments 47ms
+     → expected true to be false // Object.is equality
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 7 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  packages/rules/tests/siegfried-s2-consumer-migration.test.ts > P3 S R90 Siegfried s2 consumer migration > materializes exactly the frozen card with F1 hash, Reference static metadata, and accepted contracts
+AssertionError: expected { …(9) } to match object { …(6) }
+(6 matching properties omitted from actual)
+
+- Expected
++ Received
+
+@@ -3,9 +3,8 @@
+    "class": "Saber",
+    "id": "servant.siegfried",
+    "name": "齐格飞",
+    "schemaVersion": "fd-card-authoring-v1",
+    "sourcePolicy": {
+-     "phase3EvidenceCommit": "59f145434695d29bdd17e4cb3adc887e84182377",
+      "referenceMetadataCommit": "b2f9fa15fba07c63530bbf4612b03b8b704755f9",
+    },
+  }
+
+ ❯ packages/rules/tests/siegfried-s2-consumer-migration.test.ts:66:17
+     64|   it('materializes exactly the frozen card with F1 hash, Reference sta…
+     65|     const raw = rawArchive();
+     66|     expect(raw).toMatchObject({
+       |                 ^
+     67|       schemaVersion: 'fd-card-authoring-v1',
+     68|       archiveType: 'servant_skill_card_archive',
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/7]⎯
+
+ FAIL  packages/rules/tests/siegfried-s2-consumer-migration.test.ts > P3 S R90 Siegfried s2 consumer migration > loads blocker-free as the exact automatic normalized whole-card composition
+AssertionError: expected [ { …(15) }, { …(15) } ] to have a length of 1 but got 2
+
+- Expected
++ Received
+
+- 1
++ 2
+
+ ❯ packages/rules/tests/siegfried-s2-consumer-migration.test.ts:112:28
+    110|     const card = pack.cards[ID]!;
+    111|     expect(card.mode).toBe('automatic');
+    112|     expect(card.abilities).toHaveLength(1);
+       |                            ^
+    113|     expect(card.abilities[0]).toMatchObject({
+    114|       id: 'armor-of-fafnir', kind: 'forced_trigger',
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/7]⎯
+
+ FAIL  packages/rules/tests/siegfried-s2-consumer-migration.test.ts > P3 S R90 Siegfried s2 consumer migration > closes through the real movement producer when an opponent enters the revealed controller battlefield
+AssertionError: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ packages/rules/tests/siegfried-s2-consumer-migration.test.ts:134:72
+    132|     expect(result.nextState.players.find((player) => player.id === 'p2…
+    133|     expect(result.nextState.abilityRuntime!.processedEvents.some((id) …
+    134|     expect(sourceClosed(result.nextState as ReturnType<typeof setup>))…
+       |                                                                        ^
+    135|   });
+    136| 
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/7]⎯
+
+ FAIL  packages/rules/tests/siegfried-s2-consumer-migration.test.ts > P3 S R90 Siegfried s2 consumer migration > stays a standalone migration outside product pack/generated outputs
+AssertionError: expected '{\r\n  "id": "fd-playtest-v1",\r\n  "…' not to contain 'data/authoring/servants/servant.siegf…'
+
+- Expected
++ Received
+
+- data/authoring/servants/servant.siegfried.json
++ {
++   "id": "fd-playtest-v1",
++   "name": "FD 首批可玩内容包",
++   "version": 1,
++   "dictionaries": {
++     "basicAttacks": "data/packs/fd-playtest-v1/dictionaries/basic-attacks.json"
++   },
++   "servantFiles": [],
++   "servantCardFiles": [],
++   "masterFiles": [],
++   "masterCardFiles": [],
++   "authoringServantFiles": [
++     "data/authoring/servants/servant.artoriac.json",
++     "data/authoring/servants/servant.drake.json",
++     "data/authoring/servants/servant.achilles.json",
++     "data/authoring/servants/servant.artoria-alt.json",
++     "data/authoring/servants/servant.ereshkigal.json",
++     "data/authoring/servants/servant.tomoe.json",
++     "data/authoring/servants/servant.kintoki.json",
++     "data/authoring/servants/servant.euryale.json",
++     "data/authoring/servants/servant.kinggil.json",
++     "data/authoring/servants/servant.medea.json",
++     "data/authoring/servants/servant.jeanne.json",
++     "data/authoring/servants/servant.astolfo.json",
++     "data/authoring/servants/servant.barghest.json",
++     "data/authoring/servants/servant.billy.json",
++     "data/authoring/servants/servant.hassan.json",
++     "data/authoring/servants/servant.hokusai.json",
++     "data/authoring/servants/servant.ibaraki.json",
++     "data/authoring/servants/servant.muramasa.json",
++     "data/authoring/servants/servant.oberon.json",
++     "data/authoring/servants/servant.ozymandias.json",
++     "data/authoring/servants/servant.siegfried.json",
++     "data/authoring/servants/servant.sigurd.json",
++     "data/authoring/servants/servant.stheno.json",
++     "data/authoring/servants/servant.suzuka.json",
++     "data/authoring/servants/servant.tesla.json",
++     "data/authoring/servants/servant.xiangyu.json"
++   ],
++   "authoringMasterFiles": [
++     "data/authoring/masters/master.kayneth.json",
++     "data/authoring/masters/master.shinji.json",
++     "data/authoring/masters/master.kiritsugu.json",
++     "data/authoring/masters/master.maiya.json",
++     "data/authoring/masters/master.gatou.json",
++     "data/authoring/masters/master.irisviel.json",
++     "data/authoring/masters/master.olga-marie.json"
++   ],
++   "authoringMasterSupportFiles": [],
++   "eventSetFiles": [
++     "data/packs/fd-playtest-v1/events/waxing-moon-ritual.json"
++   ],
++   "eventCardFiles": [
++     "data/packs/fd-playtest-v1/cards/events/waxing-moon-ritual/ritual.json",
++     "data/packs/fd-playtest-v1/cards/events/waxing-moon-ritual/resistance.json",
++     "data/packs/fd-playtest-v1/cards/events/waxing-moon-ritual/dark-current.json",
++     "data/packs/fd-playtest-v1/cards/events/waxing-moon-ritual/sudden-loss.json",
++     "data/packs/fd-playtest-v1/cards/events/waxing-moon-ritual/bloody-sunset.json",
++     "data/packs/fd-playtest-v1/cards/events/waxing-moon-ritual/banquet.json",
++     "data/packs/fd-playtest-v1/cards/events/waxing-moon-ritual/rage-rising.json",
++     "data/packs/fd-playtest-v1/cards/events/waxing-moon-ritual/curse-god.json",
++     "data/packs/fd-playtest-v1/cards/events/waxing-moon-ritual/white-night-walk.json",
++     "data/packs/fd-playtest-v1/cards/events/waxing-moon-ritual/edo.json",
++     "data/packs/fd-playtest-v1/cards/events/waxing-moon-ritual/yokosuka.json",
++     "data/packs/fd-playtest-v1/cards/events/waxing-moon-ritual/akasaka.json",
++     "data/packs/fd-playtest-v1/cards/events/waxing-moon-ritual/vengeful-spirit-barrier.json",
++     "data/packs/fd-playtest-v1/cards/events/waxing-moon-ritual/beautiful-thing.json",
++     "data/packs/fd-playtest-v1/cards/events/waxing-moon-ritual/narrow-path-encounter.json",
++     "data/packs/fd-playtest-v1/cards/events/waxing-moon-ritual/gentle-hometown.json",
++     "data/packs/fd-playtest-v1/cards/events/waxing-moon-ritual/growth.json",
++     "data/packs/fd-playtest-v1/cards/events/waxing-moon-ritual/keian-ceremony.json",
++     "data/packs/fd-playtest-v1/cards/events/cheat-device.json",
++     "data/packs/fd-playtest-v1/cards/events/close-quarters.json",
++     "data/packs/fd-playtest-v1/cards/events/core-intrusion.json",
++     "data/packs/fd-playtest-v1/cards/events/merged-vortex.json",
++     "data/packs/fd-playtest-v1/cards/events/superior-firepower.json"
++   ],
++   "authoringMasterRuleFiles": [
++     "data/authoring/masters/master.ciel.json",
++     "data/authoring/masters/master.shiki-ryougi.json",
++     "data/authoring/masters/master.shirou-emiya.json"
++   ]
++ }
++
+
+ ❯ packages/rules/tests/siegfried-s2-consumer-migration.test.ts:157:26
+    155|     const manifest = readFileSync(resolve(ROOT, 'data/packs/fd-playtes…
+    156|     const generated = readFileSync(resolve(ROOT, 'data/generated/fd-pl…
+    157|     expect(manifest).not.toContain('data/authoring/servants/servant.si…
+       |                          ^
+    158|     expect(manifest).not.toContain(ID);
+    159|     expect(generated).not.toContain(ID);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/7]⎯
+
+ FAIL  packages/rules/tests/regression/runtime-legacy-basic-deck.test.ts > B22 locked Reference numeric basic attacks > strictly compiles both frozen role decks and preserves paid and printed-4 source copies
+Error: Duplicate archive definition: servant.suzuka
+ ❯ packages/rules/src/ability/executable-card-pack.ts:884:43
+    882| 
+    883|   archives.forEach((archive, archiveIndex) => {
+    884|     if (archiveIds.has(archive.id)) throw new Error(`Duplicate archive…
+       |                                           ^
+    885|     archiveIds.add(archive.id);
+    886|     assertEventRuleArchive(archive);
+ ❯ compileExecutableCardPack packages/rules/src/ability/executable-card-pack.ts:883:12
+ ❯ packages/rules/tests/regression/runtime-legacy-basic-deck.test.ts:35:18
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/7]⎯
+
+ FAIL  packages/rules/tests/regression/runtime-restore-explicit-roster.test.ts > compiles and initializes all three Tesla skills and the twelve printed deck cards
+AssertionError: expected true to be false // Object.is equality
+
+- Expected
++ Received
+
+- false
++ true
+
+ ❯ withTeslaSession packages/rules/tests/regression/runtime-restore-explicit-roster.test.ts:21:68
+     19|     'data/packs/fd-playtest-v1/pack.json', { workspaceRoot: process.cw…
+     20|   ));
+     21|   expect(library.rules.archives.some(entry => entry.id === owner)).toB…
+       |                                                                    ^
+     22|   library.rules.archives.push(archive);
+     23|   const rules = compileExecutableCardPack(library);
+ ❯ packages/rules/tests/regression/runtime-restore-explicit-roster.test.ts:71:9
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/7]⎯
+
+ FAIL  packages/rules/tests/regression/runtime-restore-explicit-roster.test.ts > B27-RESTORE-ROSTER: the restored roster must match authoritative seat assignments
+AssertionError: expected true to be false // Object.is equality
+
+- Expected
++ Received
+
+- false
++ true
+
+ ❯ withTeslaSession packages/rules/tests/regression/runtime-restore-explicit-roster.test.ts:21:68
+     19|     'data/packs/fd-playtest-v1/pack.json', { workspaceRoot: process.cw…
+     20|   ));
+     21|   expect(library.rules.archives.some(entry => entry.id === owner)).toB…
+       |                                                                    ^
+     22|   library.rules.archives.push(archive);
+     23|   const rules = compileExecutableCardPack(library);
+ ❯ packages/rules/tests/regression/runtime-restore-explicit-roster.test.ts:75:24
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/7]⎯
+
+
+ Test Files  3 failed (3)
+      Tests  7 failed | 3 passed (10)
+   Start at  19:14:11
+   Duration  3.77s (transform 1.14s, setup 0ms, collect 2.30s, tests 624ms, environment 0ms, prepare 289ms)
+

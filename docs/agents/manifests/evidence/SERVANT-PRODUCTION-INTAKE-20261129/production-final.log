@@ -1,0 +1,88 @@
+
+ RUN  v3.2.7 D:/fd-validation/servant-production-intake-20261129
+
+ ❯ packages/rules/tests/regression/servant-production-intake-20261129.test.ts (17 tests | 16 failed) 662ms
+   ✓ Selective servant production intake on the real seven-seat roster > registers each approved incoming servant in the production pack and generated pool 3ms
+   × Selective servant production intake on the real seven-seat roster > servant.astolfo initializes its exact printed skills/deck, projects and restores through normal production 67ms
+     → expected [ 'master.shinji.command-spell', …(7) ] to deeply equal [ …(3) ]
+   × Selective servant production intake on the real seven-seat roster > servant.barghest initializes its exact printed skills/deck, projects and restores through normal production 42ms
+     → expected [ 'master.shinji.command-spell', …(7) ] to deeply equal [ …(3) ]
+   × Selective servant production intake on the real seven-seat roster > servant.billy initializes its exact printed skills/deck, projects and restores through normal production 41ms
+     → expected [ 'master.shinji.command-spell', …(7) ] to deeply equal [ …(3) ]
+   × Selective servant production intake on the real seven-seat roster > servant.darius initializes its exact printed skills/deck, projects and restores through normal production 43ms
+     → expected [ 'master.shinji.command-spell', …(7) ] to deeply equal [ …(3) ]
+   × Selective servant production intake on the real seven-seat roster > servant.hassan initializes its exact printed skills/deck, projects and restores through normal production 38ms
+     → expected [ 'master.shinji.command-spell', …(7) ] to deeply equal [ …(3) ]
+   × Selective servant production intake on the real seven-seat roster > servant.hokusai initializes its exact printed skills/deck, projects and restores through normal production 39ms
+     → expected [ 'master.shinji.command-spell', …(7) ] to deeply equal [ …(3) ]
+   × Selective servant production intake on the real seven-seat roster > servant.ibaraki initializes its exact printed skills/deck, projects and restores through normal production 44ms
+     → expected [ 'master.shinji.command-spell', …(7) ] to deeply equal [ …(3) ]
+   × Selective servant production intake on the real seven-seat roster > servant.muramasa initializes its exact printed skills/deck, projects and restores through normal production 38ms
+     → expected [ 'master.shinji.command-spell', …(7) ] to deeply equal [ …(3) ]
+   × Selective servant production intake on the real seven-seat roster > servant.oberon initializes its exact printed skills/deck, projects and restores through normal production 37ms
+     → expected [ 'master.shinji.command-spell', …(7) ] to deeply equal [ …(3) ]
+   × Selective servant production intake on the real seven-seat roster > servant.ozymandias initializes its exact printed skills/deck, projects and restores through normal production 43ms
+     → expected [ 'master.shinji.command-spell', …(7) ] to deeply equal [ …(3) ]
+   × Selective servant production intake on the real seven-seat roster > servant.siegfried initializes its exact printed skills/deck, projects and restores through normal production 38ms
+     → expected [ 'master.shinji.command-spell', …(7) ] to deeply equal [ …(3) ]
+   × Selective servant production intake on the real seven-seat roster > servant.sigurd initializes its exact printed skills/deck, projects and restores through normal production 37ms
+     → expected [ 'master.shinji.command-spell', …(7) ] to deeply equal [ …(3) ]
+   × Selective servant production intake on the real seven-seat roster > servant.stheno initializes its exact printed skills/deck, projects and restores through normal production 39ms
+     → expected [ 'master.shinji.command-spell', …(7) ] to deeply equal [ …(3) ]
+   × Selective servant production intake on the real seven-seat roster > servant.suzuka initializes its exact printed skills/deck, projects and restores through normal production 37ms
+     → expected [ 'master.shinji.command-spell', …(7) ] to deeply equal [ …(3) ]
+   × Selective servant production intake on the real seven-seat roster > servant.tesla initializes its exact printed skills/deck, projects and restores through normal production 36ms
+     → expected [ 'master.shinji.command-spell', …(7) ] to deeply equal [ …(3) ]
+   × Selective servant production intake on the real seven-seat roster > servant.xiangyu initializes its exact printed skills/deck, projects and restores through normal production 40ms
+     → expected [ 'master.shinji.command-spell', …(7) ] to deeply equal [ …(3) ]
+
+⎯⎯⎯⎯⎯⎯ Failed Tests 16 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  packages/rules/tests/regression/servant-production-intake-20261129.test.ts > Selective servant production intake on the real seven-seat roster > servant.astolfo initializes its exact printed skills/deck, projects and restores through normal production
+ FAIL  packages/rules/tests/regression/servant-production-intake-20261129.test.ts > Selective servant production intake on the real seven-seat roster > servant.barghest initializes its exact printed skills/deck, projects and restores through normal production
+ FAIL  packages/rules/tests/regression/servant-production-intake-20261129.test.ts > Selective servant production intake on the real seven-seat roster > servant.billy initializes its exact printed skills/deck, projects and restores through normal production
+ FAIL  packages/rules/tests/regression/servant-production-intake-20261129.test.ts > Selective servant production intake on the real seven-seat roster > servant.darius initializes its exact printed skills/deck, projects and restores through normal production
+ FAIL  packages/rules/tests/regression/servant-production-intake-20261129.test.ts > Selective servant production intake on the real seven-seat roster > servant.hassan initializes its exact printed skills/deck, projects and restores through normal production
+ FAIL  packages/rules/tests/regression/servant-production-intake-20261129.test.ts > Selective servant production intake on the real seven-seat roster > servant.hokusai initializes its exact printed skills/deck, projects and restores through normal production
+ FAIL  packages/rules/tests/regression/servant-production-intake-20261129.test.ts > Selective servant production intake on the real seven-seat roster > servant.ibaraki initializes its exact printed skills/deck, projects and restores through normal production
+ FAIL  packages/rules/tests/regression/servant-production-intake-20261129.test.ts > Selective servant production intake on the real seven-seat roster > servant.muramasa initializes its exact printed skills/deck, projects and restores through normal production
+ FAIL  packages/rules/tests/regression/servant-production-intake-20261129.test.ts > Selective servant production intake on the real seven-seat roster > servant.oberon initializes its exact printed skills/deck, projects and restores through normal production
+ FAIL  packages/rules/tests/regression/servant-production-intake-20261129.test.ts > Selective servant production intake on the real seven-seat roster > servant.ozymandias initializes its exact printed skills/deck, projects and restores through normal production
+ FAIL  packages/rules/tests/regression/servant-production-intake-20261129.test.ts > Selective servant production intake on the real seven-seat roster > servant.siegfried initializes its exact printed skills/deck, projects and restores through normal production
+ FAIL  packages/rules/tests/regression/servant-production-intake-20261129.test.ts > Selective servant production intake on the real seven-seat roster > servant.sigurd initializes its exact printed skills/deck, projects and restores through normal production
+ FAIL  packages/rules/tests/regression/servant-production-intake-20261129.test.ts > Selective servant production intake on the real seven-seat roster > servant.stheno initializes its exact printed skills/deck, projects and restores through normal production
+ FAIL  packages/rules/tests/regression/servant-production-intake-20261129.test.ts > Selective servant production intake on the real seven-seat roster > servant.suzuka initializes its exact printed skills/deck, projects and restores through normal production
+ FAIL  packages/rules/tests/regression/servant-production-intake-20261129.test.ts > Selective servant production intake on the real seven-seat roster > servant.tesla initializes its exact printed skills/deck, projects and restores through normal production
+ FAIL  packages/rules/tests/regression/servant-production-intake-20261129.test.ts > Selective servant production intake on the real seven-seat roster > servant.xiangyu initializes its exact printed skills/deck, projects and restores through normal production
+AssertionError: expected [ 'master.shinji.command-spell', …(7) ] to deeply equal [ …(3) ]
+
+- Expected
++ Received
+
+  [
++   "master.shinji.command-spell",
++   "master.shinji.skill.clown",
++   "master.shinji.skill.drain-command",
++   "master.shinji.skill.false-attendant-book",
++   "master.shinji.skill.useless-person",
+    "servant.astolfo.skill.sc-astolfo-1",
+    "servant.astolfo.skill.sc-astolfo-2",
+    "servant.astolfo.skill.sc-astolfo-3",
+  ]
+
+ ❯ packages/rules/tests/regression/servant-production-intake-20261129.test.ts:28:89
+     26|     expect(owner).toBeDefined();
+     27|     const cards=session.state.cards.filter(card=>card.ownerPlayerId===…
+     28|     expect(cards.filter(card=>card.zone==='skill').map(card=>card.defi…
+       |                                                                                         ^
+     29|     expect(cards.filter(card=>['hand','deck'].includes(card.zone)).map…
+     30|     expect(()=>session.projectToClientState(owner.id)).not.toThrow();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/16]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  16 failed | 1 passed (17)
+   Start at  19:04:58
+   Duration  2.41s (transform 901ms, setup 0ms, collect 1.40s, tests 662ms, environment 0ms, prepare 109ms)
+

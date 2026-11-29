@@ -1,0 +1,12 @@
+
+ RUN  v3.2.7 D:/fd-validation/servant-production-intake-20261129/apps/client
+
+ ✓ src/state/engine-bridge.test.ts (5 tests) 17ms
+ ✓ src/state/remote-room-fixture.test.ts (12 tests) 448ms
+ ✓ src/state/fd-asset-registry.test.ts (16 tests) 547ms
+
+ Test Files  3 passed (3)
+      Tests  33 passed (33)
+   Start at  22:56:25
+   Duration  5.07s (transform 1.78s, setup 1.30s, collect 4.92s, tests 1.01s, environment 3.43s, prepare 362ms)
+

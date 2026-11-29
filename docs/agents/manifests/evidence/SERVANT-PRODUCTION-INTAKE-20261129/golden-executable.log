@@ -1,0 +1,133 @@
+
+ RUN  v3.2.7 D:/fd-validation/servant-production-intake-20261129
+
+ ❯ packages/rules/tests/executable-card-pack.test.ts (98 tests | 1 failed) 8945ms
+   × ExecutableCardPack compiler > normalizes one canonical runtime definition and explicit deck per source archive 231ms
+     → expected [ …(157) ] to have a length of 105 but got 157
+   ✓ ExecutableCardPack compiler > registers master support archives without creating playable character, fallback spell, deck, or archive-order drift 179ms
+   ✓ ExecutableCardPack compiler > fails closed for malformed executable master support archive: missing support discriminator 87ms
+   ✓ ExecutableCardPack compiler > fails closed for malformed executable master support archive: normal-master discriminator on support shape 77ms
+   ✓ ExecutableCardPack compiler > fails closed for malformed executable master support archive: near-match support discriminator 87ms
+   ✓ ExecutableCardPack compiler > fails closed for malformed executable master support archive: wrong owner family 78ms
+   ✓ ExecutableCardPack compiler > fails closed for malformed executable master support archive: empty archive 82ms
+   ✓ ExecutableCardPack compiler > fails closed for malformed executable master support archive: non-master-skill card 82ms
+   ✓ ExecutableCardPack compiler > fails closed for malformed executable master support archive: missing outside-game placement 99ms
+   ✓ ExecutableCardPack compiler > fails closed for malformed executable master support archive: deck surface 85ms
+   ✓ ExecutableCardPack compiler > fails closed for malformed executable master support archive: playable public information 82ms
+   ✓ ExecutableCardPack compiler > compiles mixed master rule archives without playable character, fallback spell, or deck surface 144ms
+   ✓ ExecutableCardPack compiler > fails closed for malformed executable mixed master rule archive: missing rule discriminator 75ms
+   ✓ ExecutableCardPack compiler > fails closed for malformed executable mixed master rule archive: normal-master discriminator on rule shape 80ms
+   ✓ ExecutableCardPack compiler > fails closed for malformed executable mixed master rule archive: near-match rule discriminator 71ms
+   ✓ ExecutableCardPack compiler > fails closed for malformed executable mixed master rule archive: missing rule discriminator + deck 70ms
+   ✓ ExecutableCardPack compiler > fails closed for malformed executable mixed master rule archive: normal-master discriminator + deck 70ms
+   ✓ ExecutableCardPack compiler > fails closed for malformed executable mixed master rule archive: near-match rule discriminator + deck 71ms
+   ✓ ExecutableCardPack compiler > fails closed for malformed executable mixed master rule archive: missing rule discriminator + publicInformation 72ms
+   ✓ ExecutableCardPack compiler > fails closed for malformed executable mixed master rule archive: normal-master discriminator + publicInformation 73ms
+   ✓ ExecutableCardPack compiler > fails closed for malformed executable mixed master rule archive: near-match rule discriminator + publicInformation 89ms
+   ✓ ExecutableCardPack compiler > fails closed for malformed executable mixed master rule archive: support discriminator on mixed shape 102ms
+   ✓ ExecutableCardPack compiler > fails closed for malformed executable mixed master rule archive: wrong owner family 81ms
+   ✓ ExecutableCardPack compiler > fails closed for malformed executable mixed master rule archive: one-card archive 70ms
+   ✓ ExecutableCardPack compiler > fails closed for malformed executable mixed master rule archive: non-master-skill card 71ms
+   ✓ ExecutableCardPack compiler > fails closed for malformed executable mixed master rule archive: missing outside-game card 75ms
+   ✓ ExecutableCardPack compiler > fails closed for malformed executable mixed master rule archive: all-outside-game support shape 71ms
+   ✓ ExecutableCardPack compiler > fails closed for malformed executable mixed master rule archive: mismatched card owner 69ms
+   ✓ ExecutableCardPack compiler > fails closed for malformed executable mixed master rule archive: deck surface 71ms
+   ✓ ExecutableCardPack compiler > fails closed for malformed executable mixed master rule archive: playable public information 70ms
+   ✓ ExecutableCardPack compiler > preserves the structural outer_god_life semantic category into executable definitions 103ms
+   ✓ ExecutableCardPack compiler > compiles event rule archives into a separate executable eventRules map without player-product surfaces 136ms
+   ✓ ExecutableCardPack compiler > fails closed for malformed executable event rule archive: missing discriminator 69ms
+   ✓ ExecutableCardPack compiler > fails closed for malformed executable event rule archive: master-rule discriminator 69ms
+   ✓ ExecutableCardPack compiler > fails closed for malformed executable event rule archive: near-match discriminator 68ms
+   ✓ ExecutableCardPack compiler > fails closed for malformed executable event rule archive: missing discriminator + deck 71ms
+   ✓ ExecutableCardPack compiler > fails closed for malformed executable event rule archive: near-match discriminator + publicInformation 69ms
+   ✓ ExecutableCardPack compiler > fails closed for malformed executable event rule archive: empty archive 71ms
+   ✓ ExecutableCardPack compiler > fails closed for malformed executable event rule archive: non-event card 73ms
+   ✓ ExecutableCardPack compiler > fails closed for malformed executable event rule archive: player initial placement 75ms
+   ✓ ExecutableCardPack compiler > fails closed for malformed executable event rule archive: deck surface 74ms
+   ✓ ExecutableCardPack compiler > fails closed for malformed executable event rule archive: playable public information 75ms
+   ✓ ExecutableCardPack compiler > fails closed for malformed executable event rule archive: empty event tag 87ms
+   ✓ ExecutableCardPack compiler > fails closed for malformed executable event rule archive: negative printed reward 83ms
+   ✓ ExecutableCardPack compiler > fails closed for malformed executable event rule archive: missing event trigger 78ms
+   ✓ ExecutableCardPack compiler > fails closed for malformed executable event rule archive: missing event controller 76ms
+   ✓ ExecutableCardPack compiler > fails closed for malformed executable event rule archive: invalid event controller 72ms
+   ✓ ExecutableCardPack compiler > fails closed for malformed executable event rule archive: mixed event/non-event + missing discriminator 76ms
+   ✓ ExecutableCardPack compiler > fails closed for malformed executable event rule archive: mixed event/non-event + near-match + deck 79ms
+   ✓ ExecutableCardPack compiler > classifies exact required-additional master skills as attack-area cards through the shared marker contract 270ms
+   ✓ ExecutableCardPack compiler > defers game-start provisioned master skills from initial state placement 142ms
+   ✓ ExecutableCardPack compiler > rejects malformed setup create-to-skill wrong kind before executable output 50ms
+   ✓ ExecutableCardPack compiler > rejects malformed setup create-to-skill wrong trigger before executable output 73ms
+   ✓ ExecutableCardPack compiler > rejects malformed setup create-to-skill extra cost before executable output 76ms
+   ✓ ExecutableCardPack compiler > rejects malformed setup create-to-skill extra target before executable output 74ms
+   ✓ ExecutableCardPack compiler > rejects malformed setup create-to-skill nested continuation before executable output 77ms
+   ✓ ExecutableCardPack compiler > rejects malformed setup create-to-skill wrong destination before executable output 82ms
+   ✓ ExecutableCardPack compiler > rejects malformed setup create-to-skill non-master-skill target definition before executable output 76ms
+   ✓ ExecutableCardPack compiler > rejects malformed setup create-to-skill create_card moved to creates before executable output 77ms
+   ✓ ExecutableCardPack compiler > rejects malformed setup create-to-skill create_card moved to creates and deck before executable output 75ms
+   ✓ ExecutableCardPack compiler > rejects malformed setup create-to-skill nested branch create_card and deck before executable output 79ms
+   ✓ ExecutableCardPack compiler > rejects a setup create-to-skill target absent from the compiled pack 76ms
+   ✓ ExecutableCardPack compiler > rejects malformed provisioning envelope before it can defer initial skills: non-game-start trigger 129ms
+   ✓ ExecutableCardPack compiler > rejects malformed provisioning envelope before it can defer initial skills: duplicate target ids 120ms
+   ✓ ExecutableCardPack compiler > rejects malformed provisioning envelope before it can defer initial skills: extra effect field 113ms
+   ✓ ExecutableCardPack compiler > rejects malformed provisioning envelope before it can defer initial skills: extra effect 109ms
+   ✓ ExecutableCardPack compiler > rejects a structurally valid provisioning envelope from a command-spell source 109ms
+   ✓ ExecutableCardPack compiler > rejects cross-owner and self provisioning targets before initial-zone deferral 225ms
+   ✓ ExecutableCardPack compiler > changes definitionHash when golden-card requirement changes 180ms
+   ✓ ExecutableCardPack compiler > changes definitionHash when golden-card effect parameter changes 218ms
+   ✓ ExecutableCardPack compiler > fails closed for unsupported mechanic 64ms
+   ✓ ExecutableCardPack compiler > fails closed for duplicate card id 75ms
+   ✓ ExecutableCardPack compiler > fails closed for dangling skillCardId 86ms
+   ✓ ExecutableCardPack compiler > fails closed for unknown deck entry 85ms
+   ✓ ExecutableCardPack compiler > fails closed for 11-card deck 94ms
+   ✓ ExecutableCardPack compiler > fails closed for 13-card deck 96ms
+   ✓ ExecutableCardPack compiler > fails closed for invalid primitive parameter 76ms
+   ✓ ExecutableCardPack compiler > fails closed for missing named reference 91ms
+   ✓ ExecutableCardPack compiler > fails closed for dangling rule reference 87ms
+   ✓ ExecutableCardPack compiler > fails closed for missing target reference 93ms
+   ✓ ExecutableCardPack compiler > fails closed for invalid direct resource amount 63ms
+   ✓ ExecutableCardPack compiler > fails closed for unsupported direct resource target 61ms
+   ✓ ExecutableCardPack compiler > fails closed for unsupported card-zone move owner 78ms
+   ✓ ExecutableCardPack compiler > fails closed for unsupported card-zone move destination 105ms
+   ✓ ExecutableCardPack compiler > fails closed for unsupported card-zone draw player 62ms
+   ✓ ExecutableCardPack compiler > fails closed for unsupported add-to-attack return marker 107ms
+   ✓ ExecutableCardPack compiler > fails closed for unsupported source-card response face-down play 110ms
+   ✓ ExecutableCardPack compiler > fails closed for TO13 private optional interaction private target visibility drift 75ms
+   ✓ ExecutableCardPack compiler > fails closed for TO13 private optional interaction optional target max drift 68ms
+   ✓ ExecutableCardPack compiler > fails closed for TO13 private optional interaction hand scope drift 66ms
+   ✓ ExecutableCardPack compiler > fails closed for TO13 private optional interaction base-power constraint drift 64ms
+   ✓ ExecutableCardPack compiler > fails closed for TO13 private optional interaction continuation effect drift 65ms
+   ✓ ExecutableCardPack compiler > fails closed for an unsupported lifecycle source-validity policy through the executable compiler path 63ms
+   ✓ ExecutableCardPack compiler > accepts Phase 3A resolution data-flow nodes through the executable compiler path 117ms
+   ✓ ExecutableCardPack compiler > fails closed for Phase 3A resolution data-flow unknown binding through the executable compiler path 110ms
+   ✓ ExecutableCardPack compiler > fails closed for Phase 3A resolution data-flow future binding through the executable compiler path 92ms
+   ✓ ExecutableCardPack compiler > fails closed for Phase 3A resolution data-flow wrong expression type through the executable compiler path 90ms
+   ✓ ExecutableCardPack compiler > fails closed for Phase 3A resolution data-flow schema-runtime field drift through the executable compiler path 88ms
+ ✓ packages/rules/tests/regression/golden-card-content-pipeline.test.ts (2 tests) 796ms
+   ✓ Phase 2 golden-card compiled-content pipeline > consumes requirements, offers, effects, and lifecycle through MatchSession  540ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  packages/rules/tests/executable-card-pack.test.ts > ExecutableCardPack compiler > normalizes one canonical runtime definition and explicit deck per source archive
+AssertionError: expected [ …(157) ] to have a length of 105 but got 157
+
+- Expected
++ Received
+
+- 105
++ 157
+
+ ❯ packages/rules/tests/executable-card-pack.test.ts:105:21
+    103|     expect(executable.definitionHash).toMatch(/^[a-f0-9]{64}$/);
+    104|     const cardIds = Object.keys(executable.cards);
+    105|     expect(cardIds).toHaveLength(105);
+       |                     ^
+    106|     expect(cardIds.filter((id) => /^card\.card[abq][1-5]$/.test(id))).…
+    107|     expect(Object.values(executable.decks)).toHaveLength(11);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 1 passed (2)
+      Tests  1 failed | 99 passed (100)
+   Start at  19:08:58
+   Duration  12.35s (transform 1.13s, setup 0ms, collect 1.98s, tests 9.74s, environment 0ms, prepare 220ms)
+

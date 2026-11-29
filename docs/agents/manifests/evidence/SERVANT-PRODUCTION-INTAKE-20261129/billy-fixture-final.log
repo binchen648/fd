@@ -1,0 +1,11 @@
+
+ RUN  v3.2.7 D:/fd-validation/servant-production-intake-20261129
+
+ ✓ packages/rules/tests/regression/runtime-billy-base-multiplier.test.ts (21 tests) 2210ms
+   ✓ Billy signed base-power activation contract > does not refresh use on phase reentry or trusted restore and expires at the next round boundary  360ms
+
+ Test Files  1 passed (1)
+      Tests  21 passed (21)
+   Start at  19:09:25
+   Duration  4.11s (transform 1.02s, setup 0ms, collect 1.58s, tests 2.21s, environment 0ms, prepare 100ms)
+
