@@ -12,3 +12,7 @@ The A-only 607/608 Gate B result had one generated-library identity failure. B r
 The reviewer independently rebuilt/queryed task-local context (EXACT), directly checked original manifests/reservations for fields that the index adapter cannot map, and checked clean status and generated blob identity; checks exited 0. No global CI or full match was run during this review. The previously disclosed unauthorized full-match run was excluded from acceptance evidence.
 
 This review accepts the integration candidate within the stated A/B scope. Protected-main CI remains a separate merge gate. The original A-only BLOCKED Receipt is preserved as historical evidence and does not describe the final integrated candidate.
+
+## Final compatibility increment
+
+The same independent reviewer subsequently issued PASS for edbb9fe4baa01ef4e7ff70a0b0b22f8af271e52f after checking the two-file ES2020/noUnusedLocals delta against 7847a6c3. Card and definition validation calls remain; own-property and final-element operations retain semantics. The reviewer verified final 14/14 direct regression, affected typecheck exit 0 and client production build exit 0 logs, and reused the original integration review for unchanged scope. No global tests were run by the reviewer. Published at https://github.com/binchen648/fd/pull/703#issuecomment-7250761404. CI remains a separate gate.
