@@ -4828,6 +4828,7 @@ export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode
       const targetId = ctx.selections[targetRef]?.[0];
       if (!targetId) reject('invalid_target', 'add_attribute_basic_from_hand_or_deck_as_residual_until_loss requires target card');
       const targetCard = card(s, targetId);
+      definition(s, targetId);
       if (targetCard.controllerPlayerId !== p.id || !['hand', 'deck'].includes(targetCard.zone) ||
           !matchesResidualAttributeBasic(s, targetId, attr)) {
         reject('invalid_target', 'Target must be a controller basic_attack with matching attribute in hand or deck');
