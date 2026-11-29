@@ -1,0 +1,13 @@
+
+ RUN  v3.2.7 D:/fd-validation/a-b-integration-close-20261129
+
+ ✓ packages/rules/tests/regression/b67-euryale-production-acceptance.test.ts (8 tests) 2785ms
+   ✓ Euryale against the exact generated production library and normal MatchSession constructor > applies the unpreventable five-VP loss once from a real production battle result  735ms
+   ✓ Euryale against the exact generated production library and normal MatchSession constructor > does not apply the battle-loss penalty when the production skill was not played  624ms
+   ✓ Euryale against the exact generated production library and normal MatchSession constructor > restores the advance-phase choice, waives only priority, charges the real group cost and settles the converted action-end ability once  745ms
+
+ Test Files  1 passed (1)
+      Tests  8 passed (8)
+   Start at  12:49:14
+   Duration  4.77s (transform 1.03s, setup 0ms, collect 1.63s, tests 2.78s, environment 0ms, prepare 107ms)
+

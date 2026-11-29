@@ -1,0 +1,25 @@
+
+ RUN  v3.2.7 D:/fd-validation/a-b-integration-close-20261129
+
+ ✓ packages/rules/tests/regression/cb-a0-time-alter-origin-bullet.test.ts (14 tests) 25787ms
+   ✓ Time Alter user-ruling production path > replaces and draws Origin Bullet through real setup before face-down effect play and one draw  2092ms
+   ✓ Time Alter user-ruling production path > excludes a fabricated servant_skill hand target from projection and rejects it atomically  1616ms
+   ✓ Time Alter user-ruling production path > excludes a fabricated master_skill hand target from projection and rejects it atomically  1519ms
+   ✓ Time Alter user-ruling production path > rejects owner target drift without state/event/revision mutation  1631ms
+   ✓ Time Alter user-ruling production path > rejects controller target drift without state/event/revision mutation  1726ms
+   ✓ Time Alter user-ruling production path > rejects zone target drift without state/event/revision mutation  1706ms
+   ✓ Time Alter user-ruling production path > rejects moved target drift without state/event/revision mutation  1764ms
+   ✓ Time Alter user-ruling production path > rejects empty target drift without state/event/revision mutation  2232ms
+   ✓ Time Alter user-ruling production path > rejects source target drift without state/event/revision mutation  1769ms
+   ✓ Time Alter user-ruling production path > rejects stale target drift without state/event/revision mutation  1775ms
+   ✓ Time Alter user-ruling production path > does not offer or accept activation outside the action phase  1997ms
+   ✓ Time Alter user-ruling production path > hides forbidden targets and revalidates a prohibition added after the offer  2054ms
+   ✓ Time Alter user-ruling production path > rejects a corrupt pending target graph with resolution_failed and rolls back play and draw  1918ms
+   ✓ Time Alter user-ruling production path > rejects a corrupt pending draw graph with resolution_failed and rolls back play and draw  1984ms
+ ✓ packages/rules/tests/match-room.test.ts (7 tests) 422ms
+
+ Test Files  2 passed (2)
+      Tests  21 passed (21)
+   Start at  12:53:34
+   Duration  28.87s (transform 1.08s, setup 0ms, collect 1.91s, tests 26.21s, environment 0ms, prepare 227ms)
+

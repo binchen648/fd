@@ -6,19 +6,19 @@
   "legacy": false,
   "errors": [],
   "warnings": [
-    "unverified reasons: Protected-main CI pending for final integration head.; Runtime behavior evidence reused for unchanged paths. Final direct regressions, affected typecheck and client build pass on edbb9fe4 source.; Superseded remote CI canceled following required client build failure to avoid duplicate full CI.; Initial local shared-junction build is excluded; authoritative checks use isolated workspace dependencies."
+    "unverified reasons: Protected-main test gate must rerun on final head; previous 23 failed cases now have direct passing evidence.; Typecheck/client build and original integration review reused: production source unchanged since edbb9fe4.; Direct logs generated on exact final test-source bytes; commit only froze those already-validated bytes.; 29 skipped cases are name filtering in match-session.test.ts to avoid full-game tests."
   ],
   "summary": {
     "taskId": "A-B-INTEGRATION-CLOSE-20261129",
     "baseCommit": "ebbcbacb689e1f5a025236671d77466980b4a221",
-    "candidateSha": "edbb9fe4baa01ef4e7ff70a0b0b22f8af271e52f",
+    "candidateSha": "b937ecc9f7762444bccd9745333bf37aadb99749",
     "dirtyState": false,
-    "collected": 14,
-    "passed": 14,
+    "collected": 90,
+    "passed": 61,
     "failed": 0,
-    "skipped": 0,
+    "skipped": 29,
     "collectionComplete": true,
-    "reviewer": "/root/a_runtime_merge_review: PASS for edbb9fe4; original integration PASS reused",
+    "reviewer": "/root/a_runtime_merge_review PASS lifecycle four tests; /root/b_generated_closure_review PASS printed-ID/field four tests; original Runtime integration PASS edbb9fe4 reused",
     "unverified": 4
   },
   "legacyInfo": null

@@ -1,0 +1,11 @@
+
+ RUN  v3.2.7 D:/fd-validation/a-b-integration-close-20261129
+
+ ✓ packages/rules/tests/seven-servant-decks.test.ts (2 tests) 57ms
+ ✓ packages/rules/tests/core/game-loop-round-start.test.ts (4 tests) 5ms
+
+ Test Files  2 passed (2)
+      Tests  6 passed (6)
+   Start at  12:55:03
+   Duration  2.38s (transform 965ms, setup 0ms, collect 1.69s, tests 62ms, environment 0ms, prepare 203ms)
+

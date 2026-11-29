@@ -1,0 +1,43 @@
+
+ RUN  v3.2.7 D:/fd-validation/a-b-integration-close-20261129
+
+ ❯ packages/rules/tests/regression/b67-euryale-production-acceptance.test.ts (8 tests | 1 failed) 2426ms
+   ✓ Euryale against the exact generated production library and normal MatchSession constructor > draws seven unique servants from the production pool and permits a fixed Euryale lineup 108ms
+   ✓ Euryale against the exact generated production library and normal MatchSession constructor > initializes the complete role, all three skills, two Divine Cores and its twelve-card deck 53ms
+   ✓ Euryale against the exact generated production library and normal MatchSession constructor > settles Independent Action in first-half priority and atomically refuses it in second-half priority 248ms
+   × Euryale against the exact generated production library and normal MatchSession constructor > applies the unpreventable five-VP loss once from a real production battle result 138ms
+     → expected 7 to be 5 // Object.is equality
+   ✓ Euryale against the exact generated production library and normal MatchSession constructor > does not apply the battle-loss penalty when the production skill was not played  717ms
+   ✓ Euryale against the exact generated production library and normal MatchSession constructor > restores the advance-phase choice, waives only priority, charges the real group cost and settles the converted action-end ability once  746ms
+   ✓ Euryale against the exact generated production library and normal MatchSession constructor > applies Lure of Siren cost reduction to a co-located skill only (same-location) 197ms
+   ✓ Euryale against the exact generated production library and normal MatchSession constructor > applies Lure of Siren cost reduction to a co-located skill only (different-location) 217ms
+ ✓ packages/rules/tests/seven-servant-decks.test.ts (2 tests) 56ms
+ ✓ packages/rules/tests/core/game-loop-round-start.test.ts (4 tests) 6ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  packages/rules/tests/regression/b67-euryale-production-acceptance.test.ts > Euryale against the exact generated production library and normal MatchSession constructor > applies the unpreventable five-VP loss once from a real production battle result
+AssertionError: expected 7 to be 5 // Object.is equality
+
+- Expected
++ Received
+
+- 5
++ 7
+
+ ❯ packages/rules/tests/regression/b67-euryale-production-acceptance.test.ts:212:77
+    210| 
+    211|   // The production constructor gives Achilles two legal basic attacks…
+    212|   expect(rules.cards[challengerCards[0]!.definitionId]!.cardFace.baseP…
+       |                                                                             ^
+    213|   expect(rules.cards[challengerCards[1]!.definitionId]!.cardFace.baseP…
+    214|   const planned=new Map([[challenger.id,challengerCards.map(c=>c.insta…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 2 passed (3)
+      Tests  1 failed | 13 passed (14)
+   Start at  12:48:43
+   Duration  5.49s (transform 988ms, setup 0ms, collect 1.99s, tests 2.49s, environment 0ms, prepare 342ms)
+

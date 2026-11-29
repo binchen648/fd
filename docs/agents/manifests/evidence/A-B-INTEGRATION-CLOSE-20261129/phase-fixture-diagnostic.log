@@ -1,0 +1,70 @@
+
+ RUN  v3.2.7 D:/fd-validation/a-b-integration-close-20261129
+
+ ❯ packages/rules/tests/regression/cb-a0-time-alter-origin-bullet.test.ts (14 tests | 1 failed | 13 skipped) 1284ms
+   × Time Alter user-ruling production path > replaces and draws Origin Bullet through real setup before face-down effect play and one draw 1283ms
+     → {"phase":"battle","rejection":{"code":"battle_settling","message":"Battle decisions are complete; continue the pending settlement"}}: expected false to be true // Object.is equality
+   ↓ Time Alter user-ruling production path > excludes a fabricated servant_skill hand target from projection and rejects it atomically
+   ↓ Time Alter user-ruling production path > excludes a fabricated master_skill hand target from projection and rejects it atomically
+   ↓ Time Alter user-ruling production path > rejects owner target drift without state/event/revision mutation
+   ↓ Time Alter user-ruling production path > rejects controller target drift without state/event/revision mutation
+   ↓ Time Alter user-ruling production path > rejects zone target drift without state/event/revision mutation
+   ↓ Time Alter user-ruling production path > rejects moved target drift without state/event/revision mutation
+   ↓ Time Alter user-ruling production path > rejects empty target drift without state/event/revision mutation
+   ↓ Time Alter user-ruling production path > rejects source target drift without state/event/revision mutation
+   ↓ Time Alter user-ruling production path > rejects stale target drift without state/event/revision mutation
+   ↓ Time Alter user-ruling production path > does not offer or accept activation outside the action phase
+   ↓ Time Alter user-ruling production path > hides forbidden targets and revalidates a prohibition added after the offer
+   ↓ Time Alter user-ruling production path > rejects a corrupt pending target graph with resolution_failed and rolls back play and draw
+   ↓ Time Alter user-ruling production path > rejects a corrupt pending draw graph with resolution_failed and rolls back play and draw
+ ❯ packages/rules/tests/match-room.test.ts (7 tests | 1 failed | 6 skipped) 59ms
+   ↓ MatchRoom product session layer > keeps random credentials out of every public projection and rejects duplicate identities
+   ↓ MatchRoom product session layer > rejects legacy predictable persisted credentials without insecure adoption
+   ↓ MatchRoom product session layer > creates a room, joins clients, selects seats, and starts a 7-seat match as host
+   ↓ MatchRoom product session layer > projects spectators without player-owned legal actions or private self cards
+   × MatchRoom product session layer > serializes, restores, reconnects, and keeps dispatch ownership 58ms
+     → []: expected undefined to be defined
+   ↓ MatchRoom product session layer > ends the active local client decision and exposes the next human seat
+   ↓ MatchRoom product session layer > lets the host consume directives and restore replay checkpoints
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  packages/rules/tests/match-room.test.ts > MatchRoom product session layer > serializes, restores, reconnects, and keeps dispatch ownership
+AssertionError: []: expected undefined to be defined
+ ❯ packages/rules/tests/match-room.test.ts:68:62
+     66|     const before = room.getProjection('alice').match!;
+     67|     const action = before.view.legalActions.find((candidate) => candid…
+     68|     expect(action, JSON.stringify(before.view.legalActions)).toBeDefin…
+       |                                                              ^
+     69| 
+     70|     const snapshot = room.serializeRoom();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  packages/rules/tests/regression/cb-a0-time-alter-origin-bullet.test.ts > Time Alter user-ruling production path > replaces and draws Origin Bullet through real setup before face-down effect play and one draw
+AssertionError: {"phase":"battle","rejection":{"code":"battle_settling","message":"Battle decisions are complete; continue the pending settlement"}}: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ pass packages/rules/tests/regression/cb-a0-time-alter-origin-bullet.test.ts:39:110
+     37|   }
+     38|   const result = session.passPriority(priority.id);
+     39|   expect(result.ok, JSON.stringify({ phase: session.state.round.active…
+       |                                                                                                              ^
+     40| }
+     41| 
+ ❯ fixture packages/rules/tests/regression/cb-a0-time-alter-origin-bullet.test.ts:73:92
+ ❯ packages/rules/tests/regression/cb-a0-time-alter-origin-bullet.test.ts:87:15
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  2 failed (2)
+      Tests  2 failed | 19 skipped (21)
+   Start at  12:52:48
+   Duration  3.49s (transform 848ms, setup 0ms, collect 1.53s, tests 1.34s, environment 0ms, prepare 208ms)
+
