@@ -20,3 +20,7 @@ The same independent reviewer subsequently issued PASS for edbb9fe4baa01ef4e7ff7
 ## Final fixture increment
 
 Overall PASS for b937ecc9f7762444bccd9745333bf37aadb99749 from /root/a_runtime_merge_review, combining the original Runtime review with two independently reviewed four-file fixture groups (/root/a_runtime_merge_review and /root/b_generated_closure_review). No production source changed after edbb9fe4. Exact contract/lifecycle fixture fixes close the previous remote gate's 23 failures; final focused evidence is 61 pass / 29 name-filtered cases. Published at https://github.com/binchen648/fd/pull/703#issuecomment-7250970611. Protected-main CI remains mandatory.
+
+## Final performance increment
+
+PASS for 97d4b50326b53b8cfe7a2c291471d51ab004b8c9 from /root/performance_final_review after independent source/consumer audit, 26/26 direct test reruns, and closure of metadata finding F1. The reviewer confirmed no source-state/query mutation or missing temporary/phase-replacement/granted-ability consumers. Existing transaction/rollback paths remain when a relevant mana grant exists. Original integration review is inherited for unchanged scope. Bound local evidence: 81 capability tests and 4 explicitly user-authorized full cases pass, at unchanged original timeouts, with 32 name-filtered cases. Affected typecheck and production client build pass. Published at https://github.com/binchen648/fd/pull/703#issuecomment-7254058354. Final remote CI remains a separate gate.
