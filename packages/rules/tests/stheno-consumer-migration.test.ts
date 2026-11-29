@@ -21,7 +21,7 @@ function hash(text: string): string {
 }
 
 function rawArchive(): any {
-  return JSON.parse(readFileSync(resolve(ROOT, 'data/authoring/servants/servant.stheno.json'), 'utf8'));
+  return JSON.parse(readFileSync(resolve(ROOT, 'packages/rules/tests/fixtures/stheno-consumer-migration-frozen-179b637d.json'), 'utf8'));
 }
 
 function loadedPack() {
@@ -174,10 +174,10 @@ describe('P3 S R73 Stheno consumer migration', () => {
     expect(inactive.players.find((p) => p.id === 'p1')!.vp).toBe(0);
   });
 
-  it('keeps the standalone migration out of the production pack/generated product', () => {
+  it('registers the completed Stheno archive in the production pack/generated product', () => {
     const manifest = readFileSync(resolve(ROOT, 'data/packs/fd-playtest-v1/pack.json'), 'utf8');
     const generated = readFileSync(resolve(ROOT, 'data/generated/fd-playtest-v1.content-library.json'), 'utf8');
-    expect(manifest).not.toContain('data/authoring/servants/servant.stheno.json');
-    expect(generated).not.toContain(ID);
+    expect(manifest).toContain('data/authoring/servants/servant.stheno.json');
+    expect(generated).toContain(ID);
   });
 });

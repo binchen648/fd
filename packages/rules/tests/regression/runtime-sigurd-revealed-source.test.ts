@@ -13,6 +13,7 @@ function compileSigurd() {
   const {library} = compileLoadedPlaytestPack(loadPlaytestContentPack('data/packs/fd-playtest-v1/pack.json', {
     workspaceRoot: process.cwd(),
   }));
+  library.rules.archives = library.rules.archives.filter(existing => existing.id !== archive.id);
   library.rules.archives.push(archive);
   return {archive, pack: compileExecutableCardPack(library)};
 }

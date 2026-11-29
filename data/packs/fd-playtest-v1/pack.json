@@ -20,7 +20,22 @@
     "data/authoring/servants/servant.euryale.json",
     "data/authoring/servants/servant.kinggil.json",
     "data/authoring/servants/servant.medea.json",
-    "data/authoring/servants/servant.jeanne.json"
+    "data/authoring/servants/servant.jeanne.json",
+    "data/authoring/servants/servant.astolfo.json",
+    "data/authoring/servants/servant.barghest.json",
+    "data/authoring/servants/servant.billy.json",
+    "data/authoring/servants/servant.hassan.json",
+    "data/authoring/servants/servant.hokusai.json",
+    "data/authoring/servants/servant.ibaraki.json",
+    "data/authoring/servants/servant.muramasa.json",
+    "data/authoring/servants/servant.oberon.json",
+    "data/authoring/servants/servant.ozymandias.json",
+    "data/authoring/servants/servant.siegfried.json",
+    "data/authoring/servants/servant.sigurd.json",
+    "data/authoring/servants/servant.stheno.json",
+    "data/authoring/servants/servant.suzuka.json",
+    "data/authoring/servants/servant.tesla.json",
+    "data/authoring/servants/servant.xiangyu.json"
   ],
   "authoringMasterFiles": [
     "data/authoring/masters/master.kayneth.json",

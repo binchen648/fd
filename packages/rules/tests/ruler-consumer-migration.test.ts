@@ -147,10 +147,12 @@ describe('P3 Ruler consumer migration', () => {
 
   it('keeps the other migrated standalone archives outside the production playtest pack', () => {
     const manifest = readFileSync(resolve(ROOT, 'data/packs/fd-playtest-v1/pack.json'), 'utf8');
-    for (const owner of ['servant.amakusa','servant.amor','servant.morgan','servant.oberon']) expect(manifest).not.toContain(`data/authoring/servants/${owner}.json`);
+    for (const owner of ['servant.amakusa','servant.amor','servant.morgan']) expect(manifest).not.toContain(`data/authoring/servants/${owner}.json`);
     expect(manifest).toContain('data/authoring/servants/servant.jeanne.json');
+    expect(manifest).toContain('data/authoring/servants/servant.oberon.json');
     const generated = readFileSync(resolve(ROOT, 'data/generated/fd-playtest-v1.content-library.json'), 'utf8');
     expect(generated).toContain('servant.jeanne.skill.sc-jeanne-1');
-    for (const id of IDS.filter(id => !id.startsWith('servant.jeanne.'))) expect(generated).not.toContain(id);
+    expect(generated).toContain('servant.oberon.skill.sc-oberon-3');
+    for (const id of IDS.filter(id => !id.startsWith('servant.jeanne.') && !id.startsWith('servant.oberon.'))) expect(generated).not.toContain(id);
   });
 });

@@ -1,0 +1,36 @@
+{
+  "source": "755d9655",
+  "deferredByUser": "10s full-game performance issue; no implementation in this task",
+  "characters": {
+    "darius": {
+      "reason": "S2 aliases collapse into one target, three additive+1 modifiers stack as+3 instead of+1",
+      "redLog": "shared-skill-consumers.log",
+      "observed": [
+        5,
+        2,
+        2,
+        2,
+        2
+      ],
+      "expected": [
+        3,
+        3,
+        3,
+        2,
+        2
+      ]
+    },
+    "tezcat": {
+      "reason": "B114 old action-turn invite behavior contradicts user-approved battle-stage secret VP/top-deck attack contract"
+    },
+    "melusine": {
+      "reason": "Missing Albion replacement card definitions"
+    },
+    "valkyrie": {
+      "reason": "Partial Commander contracts and5missing source image references"
+    }
+  },
+  "inherited": {
+    "sourceAssetMissing": "Euryale2screenshots missing identically on main179b637d, see inherited-source-assets.json"
+  }
+}

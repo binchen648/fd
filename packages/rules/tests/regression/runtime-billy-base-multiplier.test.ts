@@ -89,8 +89,9 @@ describe('Billy signed base-power activation contract',()=>{
     // Neutral companions satisfy the compiler's three-skill roster shape without exercising unrelated Billy abilities.
     const exactSkill = billySkill2Archive.cards[0];
     const companions = [1, 3].map(index => ({
-      ...exactSkill, id: `servant.billy.fixture-companion-${index}`, name: `Fixture companion ${index}`, abilities: [],
+      ...exactSkill, id: `servant.billy.skill.sc-billy-${index}`, name: `Fixture companion ${index}`, abilities: [],
     }));
+    input.rules.archives = input.rules.archives.filter(existing => existing.id !== billySkill2Archive.id);
     input.rules.archives.push({...billySkill2Archive, cards: [exactSkill, ...companions],
       deck: archive.deck});
     const compiled = compileExecutableCardPack(input);

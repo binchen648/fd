@@ -78,6 +78,7 @@ describe('B16 Suzuka source, runtime and candidate boundary', () => {
     expect(loaded.cards[SC3]!.abilities.some(rules.isAcceptedPhysicalCardReplayGrowthAbility)).toBe(true);
     expect(loaded.cards[SC2]!.abilities.find((ability) => ability.id === 'true-name-release')!.visibility).toMatchObject({ revealsTrueName: true, revealTiming: 'on_use_declared', revealScope: 'servant_package' });
     const library=compileLoadedPlaytestPack(loadPlaytestContentPack('data/packs/fd-playtest-v1/pack.json',{workspaceRoot:process.cwd()})).library;
+    library.rules.archives = library.rules.archives.filter(existing => existing.id !== raw.id);
     library.rules.archives.push(raw);
     const replay = raw.cards[1].abilities.find((ability: {id: string}) => ability.id === 'sc-suzuka-2.tenkiame-replay');
     replay.activation.requiresSourceState = 'active';

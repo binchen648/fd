@@ -5,17 +5,168 @@
   "name": "齐格飞",
   "class": "Saber",
   "sourcePolicy": {
-    "phase3EvidenceCommit": "59f145434695d29bdd17e4cb3adc887e84182377",
+    "phase3EvidenceBase": "3412aac11f14d9e8012e4aa8c4761fccbf58e581",
     "referenceMetadataCommit": "b2f9fa15fba07c63530bbf4612b03b8b704755f9",
-    "note": "Semantics come from frozen F1 plus accepted Phase-3 contracts; locked Reference is used only for owner/static metadata."
+    "note": "Semantics are frozen FULL confirmed overrides/source evidence; current-main runtime remains generic, data-driven and fail closed.",
+    "aConsumerCommit": "73300c8bc19f4ee542e972e25762aa0917f19b78"
   },
+  "sources": [
+    {
+      "id": "development_card_images",
+      "type": "development_image_set",
+      "imageOrder": [
+        "chm-extract/图包/ScreenShot_2025-10-31_184155_183.png",
+        "chm-extract/图包/ScreenShot_2025-10-31_184155_183.png",
+        "chm-extract/图包/ScreenShot_2025-10-31_184155_183.png",
+        "chm-extract/图包/ScreenShot_2025-10-31_184155_183.png"
+      ]
+    }
+  ],
+  "deck": [
+    {
+      "cardId": "card.cardb1",
+      "count": 1
+    },
+    {
+      "cardId": "card.cardb2",
+      "count": 2
+    },
+    {
+      "cardId": "card.cardb3",
+      "count": 2
+    },
+    {
+      "cardId": "card.cardb4",
+      "count": 1
+    },
+    {
+      "cardId": "card.cardq2",
+      "count": 1
+    },
+    {
+      "cardId": "card.cardq3",
+      "count": 2
+    },
+    {
+      "cardId": "card.carda1",
+      "count": 1
+    },
+    {
+      "cardId": "card.cardluck",
+      "count": 1
+    },
+    {
+      "cardId": "card.cardsurveil",
+      "count": 1
+    }
+  ],
   "cards": [
     {
-      "id": "servant.siegfried.skill.sc-siegfried-2",
-      "aliases": [
-        "sc_siegfried_2"
+      "id": "servant.siegfried.skill.sc-siegfried-1",
+      "name": "隐身衣",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.siegfried"
+      },
+      "cardFace": {
+        "typeLabel": "特殊",
+        "attributes": [
+          "特殊"
+        ],
+        "cost": 0,
+        "basePower": 7
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [],
+      "abilities": [
+        {
+          "id": "sc-siegfried-1.play-vp-loss",
+          "kind": "forced_trigger",
+          "printedClause": "打出时：失去X点战果，X为本局游戏你打出此牌的次数。",
+          "activation": {
+            "trigger": "on_card_played",
+            "requiresSourceState": "active"
+          },
+          "conditions": [],
+          "targets": [],
+          "effects": [
+            {
+              "type": "lose_victory_points_equal_source_play_count"
+            }
+          ],
+          "cost": [],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {
+            "order": "turn_order",
+            "passBehavior": "decline_this_window"
+          },
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "sc-siegfried-1.invisibility-cloak",
+          "kind": "phase_action",
+          "printedClause": "行动阶段：直到回合结束，齐格飞的真名处于隐藏状态。你不受你所在地点的其他玩家的能力影响。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window",
+            "requiresSourceState": "active"
+          },
+          "conditions": [],
+          "targets": [],
+          "effects": [
+            {
+              "type": "hide_servant_true_name_until_round_end"
+            }
+          ],
+          "cost": [],
+          "ruleModifiers": [
+            {
+              "operation": "ignore",
+              "rule": "other_player_ability_effect",
+              "scope": {
+                "subject": "controller",
+                "sourcePlayers": "same_location_opponents"
+              }
+            }
+          ],
+          "creates": [],
+          "lifecycle": {
+            "duration": "this_round"
+          },
+          "responseWindow": {
+            "order": "turn_order",
+            "passBehavior": "decline_this_window"
+          },
+          "limit": {
+            "type": "per_round",
+            "uses": 1,
+            "scope": "this_card"
+          },
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
       ],
-      "legacyId": "sc_siegfried_2",
+      "verification": {
+        "implementationStatus": "complete"
+      },
+      "printedText": "打出时：失去X点战果，X为本局游戏你打出此牌的次数。\n行动阶段：直到回合结束，齐格飞的真名处于隐藏状态。你不受你所在地点的其他玩家的能力影响。"
+    },
+    {
+      "id": "servant.siegfried.skill.sc-siegfried-2",
       "name": "恶龙之血铠",
       "cardType": "servant_skill",
       "owner": {
@@ -43,9 +194,37 @@
       ],
       "abilities": [
         {
-          "id": "armor-of-fafnir",
+          "conditions": [],
+          "targets": [],
+          "cost": [],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          },
+          "id": "servant.siegfried.skill.sc-siegfried-2.release",
+          "kind": "declaration_reveal",
+          "printedClause": "【真名解放】",
+          "activation": {
+            "trigger": "on_use_declared"
+          },
+          "effects": [
+            {
+              "type": "reveal_information",
+              "subject": "controller.servant",
+              "scope": "servant_package"
+            }
+          ]
+        },
+        {
+          "id": "servant.siegfried.skill.sc-siegfried-2.close-on-entry",
           "kind": "forced_trigger",
-          "printedClause": "【真名解放】\n若你的真名已经公开并处于交战状态，当一名对手移动至你所在的战场时，关闭此牌。",
+          "printedClause": "若你的真名已经公开并处于交战状态，当一名对手移动至你所在的战场时，关闭此牌。",
           "activation": {
             "trigger": "after_controller_enters_location",
             "requiresSourceState": "active"
@@ -65,6 +244,9 @@
             },
             {
               "type": "event_location_equals_controller"
+            },
+            {
+              "type": "event_controller_was_engaged_before_entry"
             }
           ],
           "targets": [],
@@ -79,70 +261,155 @@
           "lifecycle": {},
           "responseWindow": {},
           "limit": {},
-          "visibility": {
-            "revealsTrueName": true,
-            "revealTiming": "on_use_declared",
-            "revealScope": "servant_package"
-          },
+          "visibility": {},
           "execution": {
             "mode": "automatic"
           }
         }
       ],
-      "phase3Evidence": {
-        "f1Commit": "59f145434695d29bdd17e4cb3adc887e84182377",
-        "f1SourceReferences": [
-          {
-            "kind": "chm",
-            "document": "FD全卡图鉴V2.0.chm",
-            "category": "servant/english",
-            "page": "齐格飞.htm",
-            "locator": "从者/剑士/英文版/齐格飞.htm"
-          },
-          {
-            "kind": "development-image",
-            "document": "Fate_Domination-开发版",
-            "category": "servant",
-            "page": "images/servants/齐格飞.png",
-            "locator": "servant.siegfried/齐格飞"
-          }
-        ],
-        "f1ClauseSources": [
-          {
-            "document": "src/content/authoring/cards.json",
-            "locator": "skillCards[0].abilities[0].printedClause",
-            "sha256": "7203c9276b4653d632bec22e8c81567db4b26e4e1c9db2d60f4031989990eacb"
-          }
-        ],
-        "f1FullPrintedTextSha256": "7203c9276b4653d632bec22e8c81567db4b26e4e1c9db2d60f4031989990eacb",
-        "referenceStaticMetadata": {
-          "commit": "b2f9fa15fba07c63530bbf4612b03b8b704755f9",
-          "legacySkillId": "sc_siegfried_2",
-          "class": "Saber",
-          "cost": 3,
-          "basePower": 9,
-          "legacyRequirement": 8,
-          "typeLabel": "宝具",
-          "attributes": [
-            "宝具"
-          ]
+      "sourceRefs": [
+        {
+          "kind": "chm",
+          "document": "FD全卡图鉴V2.0.chm",
+          "category": "servant/english",
+          "page": "齐格飞.htm",
+          "locator": "从者/剑士/英文版/齐格飞.htm"
         },
-        "canonicalSkillZoneManaRequirement": {
-          "value": 8,
-          "authority": "final_rules_9.4",
-          "note": "Locked Reference requirement is consistent; current authoring uses the accepted explicit skill-zone threshold."
-        },
-        "acceptedContracts": {
-          "sourceActive": "P3-R71/FB2-32",
-          "movementTrigger": "P3-TO-11 authoritative after_controller_enters_location producer",
-          "eventPlayerOpponent": "P3-R70/FB2-31",
-          "eventLocationEqualsController": "P3-R90/FB2-43",
-          "battlefieldPresence": "GENERIC_CONDITION_EVALUATION at_battlefield",
-          "servantRevealState": "GENERIC_CONDITION_EVALUATION controller_servant_revealed",
-          "closeSourceCard": "CARD_ACTION_CLOSE",
-          "trueNameRelease": "GENERIC_VISIBILITY structural revealsTrueName"
+        {
+          "kind": "development-image",
+          "document": "Fate_Domination-开发版",
+          "category": "servant",
+          "page": "images/servants/齐格飞.png",
+          "locator": "servant.siegfried/齐格飞"
         }
-      }
+      ],
+      "source": {
+        "jsonPath": "references/fate-domination-b2f9fa1/src/content/generated/legacy-content.json#servant.siegfried.skill.sc-siegfried-2",
+        "sourceSha256": "f52adc1426805e9cb5908ab79eea8b0d3f2f51d589cc243e04a6a1c1ff56bb66",
+        "printedTextSha256": "7203c9276b4653d632bec22e8c81567db4b26e4e1c9db2d60f4031989990eacb",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-10-31_184155_183.png",
+        "imageSha256": "432cb05ebed9110c7de943ff98a33d2d3670517fb2f919ac91357f25b28947ce",
+        "htmPath": "chm-extract/齐格飞.htm",
+        "imageIndex": 3,
+        "reviewedAgainstImage": true
+      },
+      "authoringStatus": "complete_source_definition_runtime_consumer_pending",
+      "fieldContractEvidence": {
+        "AExactProposalCommit": "40c7f6d8d799c6e33c2fb93dd24b223b8efde5de",
+        "BFieldSignaturePath": "data/authoring-candidates/contracts/siegfried-pre-entry-field-signature.json",
+        "BReviewDecision": "ACCEPTABLE_FOR_B_FIELD_SIGNATURE",
+        "implementationAllowed": false
+      },
+      "adapterNotes": [
+        "完整来源定义保留已有交战时才关闭的用户裁定；新条件使用A精确草案，Runtime尚未支持，不计执行或生产通过。"
+      ]
+    },
+    {
+      "id": "servant.siegfried.skill.sc-siegfried-3",
+      "name": "幻想大剑·天魔失坠",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.siegfried"
+      },
+      "cardFace": {
+        "typeLabel": "力量/宝具",
+        "attributes": [
+          "力量",
+          "宝具"
+        ],
+        "cost": 7,
+        "basePower": 9
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "id": "sc-siegfried-3.true-name-release",
+          "kind": "declaration_reveal",
+          "printedClause": "【真名解放】",
+          "markers": [
+            "真名解放"
+          ],
+          "activation": {
+            "trigger": "on_use_declared"
+          },
+          "conditions": [],
+          "targets": [],
+          "effects": [
+            {
+              "type": "reveal_information",
+              "scope": "servant_package",
+              "subject": "controller.servant"
+            }
+          ],
+          "cost": [],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {
+            "order": "turn_order",
+            "passBehavior": "decline_this_window"
+          },
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "sc-siegfried-3.reveal-hand-power",
+          "kind": "phase_action",
+          "printedClause": "行动阶段：展示你的手牌。其中每有一张威力不低于4的牌，合计威力+2（最大为6）",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window",
+            "requiresSourceState": "active"
+          },
+          "conditions": [],
+          "targets": [],
+          "effects": [
+            {
+              "type": "reveal_hand_and_add_round_power_by_base_power",
+              "minBasePower": 4,
+              "perCard": 2,
+              "max": 6,
+              "duration": "this_round"
+            }
+          ],
+          "cost": [],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {
+            "order": "turn_order",
+            "passBehavior": "decline_this_window"
+          },
+          "limit": {
+            "type": "per_round",
+            "uses": 1,
+            "scope": "this_card"
+          },
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "verification": {
+        "implementationStatus": "complete"
+      },
+      "printedText": "【真名解放】\n行动阶段：展示你的手牌。其中每有一张威力不低于4的牌，合计威力+2（最大为6）"
     }
   ]
 }

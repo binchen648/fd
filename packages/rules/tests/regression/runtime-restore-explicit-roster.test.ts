@@ -18,7 +18,8 @@ async function withTeslaSession(checkRestore: boolean) {
   const { library } = compileLoadedPlaytestPack(loadPlaytestContentPack(
     'data/packs/fd-playtest-v1/pack.json', { workspaceRoot: process.cwd() },
   ));
-  expect(library.rules.archives.some(entry => entry.id === owner)).toBe(false);
+  expect(library.rules.archives.some(entry => entry.id === owner)).toBe(true);
+  library.rules.archives = library.rules.archives.filter(entry => entry.id !== owner);
   library.rules.archives.push(archive);
   const rules = compileExecutableCardPack(library);
   const deck = expectedDeck.flatMap(([id, , , , count]) => Array<string>(count).fill(id));
