@@ -1,0 +1,102 @@
+
+ RUN  v3.2.7 D:/fd-validation/a-b-integration-close-20261129/apps/client
+
+ ✓ src/components/PlayerSeats.test.tsx (1 test) 42ms
+ ✓ src/state/engine-bridge.test.ts (5 tests) 16ms
+ ❯ src/state/remote-room-fixture.test.ts (12 tests | 1 failed) 345ms
+   ✓ projects revealed hand history and controlled attacks without changing ownership 3ms
+   ✓ projects the actual reveal rules to all viewers and the bottom rules only to Olga 75ms
+   ✓ renders distinct server-authorized deployment destinations in the outpost phase 127ms
+   ✓ shows the exact VP cost and preserves the server-authorized deployment payment 0ms
+   ✓ does not expose a participation command from an old room projection 0ms
+   ✓ preserves authoritative public terrain holes rather than assigning by player order 0ms
+   × shows the printed color, power, and art of real seven-seat opening attacks 42ms
+     → expected [] to deeply equal [ 'agility', 'magecraft', 'strength' ]
+   ✓ does not attach a basic face to a face-down opponent card 0ms
+   ✓ uses the current public defeat flag and clears it when the next projection omits it 0ms
+   ✓ renders authoritative temporary faces remotely without inferring template cost, power or art 1ms
+   ✓ uses the local session temporary face and excludes a closed continuation anchor 47ms
+   ✓ uses authoritative live hand publicity in local and remote adapters, then removes expired opponent cards (consumer fixture) 46ms
+ ❯ src/state/fd-asset-registry.test.ts (16 tests | 1 failed) 428ms
+   ✓ FD asset registry > covers the approved seven authoring masters and seven authoring servants 10ms
+   ✓ FD asset registry > uses reviewed CHM entity art for every approved raw overview identity 0ms
+   ✓ FD asset registry > shows owner overview art for the fourteen printed master abilities instead of generic placeholders 11ms
+   ✓ FD asset registry > keeps the imported CHM real-asset manifest loadable 20ms
+   ✓ FD asset registry > gives every seven-authoring projected card either a loadable image URL or a public event text face 79ms
+   × FD asset registry > projects the seven reference starting decks from the reviewed overview cards 49ms
+     → servant.tomoe: expected [ 'basic:agility:3:2', …(8) ] to deeply equal [ 'basic:agility:2:2', …(8) ]
+   ✓ FD asset registry > projects Medea when one reference servant is replaced in the seven-seat roster 39ms
+   ✓ FD asset registry > projects Jeanne when one reference servant is replaced in the seven-seat roster 37ms
+   ✓ FD asset registry > projects Maiya Support Shot as a master skill card in her player workbench 39ms
+   ✓ FD asset registry > shows backend target-window notes in inspectable skill descriptions 39ms
+   ✓ FD asset registry > resolves every card in the approved authoring archives 18ms
+   ✓ FD asset registry > keeps the full source catalog distinct from explicit playable and art admission 59ms
+   ✓ FD asset registry > rejects external or escaping asset paths and detects missing files 2ms
+   ✓ FD asset registry > keeps the generated playtest fixture free of broken card art URLs 12ms
+   ✓ resolves all fifteen three-color basic attacks to dedicated, existing faces 10ms
+   ✓ reads printed legacy power and cost while retaining canonical basic faces 4ms
+ ✓ src/pages/MatchTable.test.tsx (31 tests) 2610ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/state/fd-asset-registry.test.ts > FD asset registry > projects the seven reference starting decks from the reviewed overview cards
+AssertionError: servant.tomoe: expected [ 'basic:agility:3:2', …(8) ] to deeply equal [ 'basic:agility:2:2', …(8) ]
+
+- Expected
++ Received
+
+  [
+-   "basic:agility:2:2",
+    "basic:agility:3:2",
+-   "basic:agility:4:1",
+-   "basic:strength:3:1",
++   "basic:agility:4:2",
++   "basic:agility:5:1",
+    "basic:strength:4:1",
+-   "basic:strength:5:2",
++   "basic:strength:5:1",
++   "basic:strength:7:2",
+    "named:basic.luck:1",
+    "named:basic.preparation:1",
+    "named:basic.surveil:1",
+  ]
+
+ ❯ src/state/fd-asset-registry.test.ts:225:86
+    223|       const servantDeckGuide = fixture.cards.find((card) => card.insta…
+    224| 
+    225|       expect(fixture.self.deck.entries.map(deckEntryKey).sort(), pairi…
+       |                                                                                      ^
+    226|       expect(servantDeckGuide?.rulesSummaryZh, pairing.servant.id).toC…
+    227|     }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  src/state/remote-room-fixture.test.ts > shows the printed color, power, and art of real seven-seat opening attacks
+AssertionError: expected [] to deeply equal [ 'agility', 'magecraft', 'strength' ]
+
+- Expected
++ Received
+
+- [
+-   "agility",
+-   "magecraft",
+-   "strength",
+- ]
++ []
+
+ ❯ src/state/remote-room-fixture.test.ts:122:29
+    120|     }
+    121|   }
+    122|   expect([...types].sort()).toEqual(['agility', 'magecraft', 'strength…
+       |                             ^
+    123| });
+    124| 
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  2 failed | 3 passed (5)
+      Tests  2 failed | 63 passed (65)
+   Start at  18:27:55
+   Duration  7.64s (transform 2.43s, setup 2.91s, collect 6.94s, tests 3.44s, environment 7.86s, prepare 695ms)
+

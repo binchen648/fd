@@ -1,0 +1,14 @@
+
+ RUN  v3.2.7 D:/fd-validation/a-b-integration-close-20261129
+
+ ✓ packages/rules/tests/regression/full-seven-player-match.test.ts (5 tests | 3 skipped) 52809ms
+   ✓ plays a real seven-human room from round1 through a verified round11 outcome (20260904)  25575ms
+   ✓ plays a real seven-human room from round1 through a verified round11 outcome (20260905)  27232ms
+ ✓ packages/rules/tests/acceptance/seven-roster-full-match.test.ts (1 test) 24059ms
+   ✓ A-ACCEPT-06 complete seven-player integration baseline > runs seven human seats with a resource-aware active policy and accepted responses through round eleven  24058ms
+
+ Test Files  2 passed (2)
+      Tests  3 passed | 3 skipped (6)
+   Start at  18:24:50
+   Duration  79.54s (transform 1.03s, setup 0ms, collect 1.84s, tests 76.87s, environment 0ms, prepare 213ms)
+

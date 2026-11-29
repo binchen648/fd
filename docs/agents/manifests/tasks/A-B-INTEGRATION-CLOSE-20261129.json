@@ -63,5 +63,6 @@
   "integratedReview": "PASS /root/performance_final_review on30cfa5e6; prior integration review inherited",
   "pullRequest": "https://github.com/binchen648/fd/pull/703",
   "latestCandidateCommit": "30cfa5e64d1fe19d4027ce9349d1c0a5e6fd9e22",
-  "fullValidationAuthorization": "User explicitly authorized only the four existing seven-player eleven-round timeout cases, preserving 10s/30s limits, on 2026-11-29."
+  "fullValidationAuthorization": "User explicitly authorized only the four existing seven-player eleven-round timeout cases, preserving 10s/30s limits, on 2026-11-29.",
+  "synchronization": "Reviewed source30cfa5e6; independent review attestationd1179990; remote protected-main CI pending"
 }

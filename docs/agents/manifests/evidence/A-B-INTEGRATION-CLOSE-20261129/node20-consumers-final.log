@@ -1,0 +1,20 @@
+
+ RUN  v3.2.7 D:/fd-validation/a-b-integration-close-20261129
+
+ ✓ packages/rules/tests/regression/runtime-a-ozy-s1-s3.test.ts (5 tests) 766ms
+   ✓ A-OZY-S1-S3: Ozymandias S1 placement/aura/lock & S3 other-location/return/additionalPlay > supports additionalPlay: true cleanly in real MatchSession action turns (2+S3, 1+S3, 1 alone, 0+S3 solo, and does not unlock append_only)  304ms
+ ✓ packages/rules/tests/regression/runtime-copy-capability.test.ts (21 tests) 3519ms
+   ✓ COPY-02: printed canonical attacks use the native interpreter (test-only host) > copies printed phase abilities with independent usage, excluding original runtime modifiers  360ms
+ ✓ packages/rules/tests/regression/runtime-phase-replacement-action-end.test.ts (21 tests) 2103ms
+ ✓ packages/rules/tests/regression/runtime-a-jeanne-s2.test.ts (7 tests) 650ms
+   ✓ Jeanne S2 (JEA-S2-01): multi-player draw, combat playPhase for Luck, public_board Luck power > draws 1 card for all active players and lets both seats play newly drawn Luck in battle phase  315ms
+ ✓ packages/rules/tests/regression/runtime-gorgon-residual.test.ts (8 tests) 381ms
+ ✓ packages/rules/tests/regression/runtime-sigurd-revealed-source.test.ts (6 tests) 754ms
+ ✓ packages/rules/tests/regression/runtime-stored-copy-integration.test.ts (13 tests) 566ms
+ ✓ packages/rules/tests/regression/runtime-tesla-mana.test.ts (13 tests) 452ms
+
+ Test Files  8 passed (8)
+      Tests  94 passed (94)
+   Start at  18:27:09
+   Duration  15.22s (transform 1.25s, setup 0ms, collect 3.87s, tests 9.19s, environment 1ms, prepare 764ms)
+
