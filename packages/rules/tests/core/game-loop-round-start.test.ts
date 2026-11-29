@@ -116,21 +116,18 @@ describe("game loop round start", () => {
       {
         playerId: "p1",
         vpDelta: 1,
-        militaryDelta: 0,
         eliminated: false,
         reasons: [{ source: "location_vp", value: 1, label: "magic_workshop.location" }],
       },
       {
         playerId: "p2",
         vpDelta: 2,
-        militaryDelta: 0,
         eliminated: false,
         reasons: [{ source: "recon_vp", value: 2, label: "recon.scout" }],
       },
       {
         playerId: "p3",
         vpDelta: 1,
-        militaryDelta: 0,
         eliminated: false,
         reasons: [{ source: "location_vp", value: 1, label: "moon_holy_grail.location" }],
       },

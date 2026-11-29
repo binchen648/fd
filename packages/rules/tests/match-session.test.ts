@@ -119,18 +119,18 @@ describe('MatchSession semi-auto runtime', () => {
       .sort();
 
     expect(ids).toEqual([
-      'basic.agility.2',
-      'basic.agility.3',
-      'basic.agility.3',
-      'basic.agility.4',
+      'card.cardq2',
+      'card.cardq3',
+      'card.cardq3',
+      'card.cardq4',
       'basic.luck',
-      'basic.magecraft.2',
-      'basic.magecraft.4',
-      'basic.magecraft.5',
+      'card.carda2',
+      'card.carda4',
+      'card.carda5',
       'basic.preparation',
       'basic.preparation',
-      'basic.strength.2',
-      'basic.strength.4',
+      'card.cardb2',
+      'card.cardb4',
     ].sort());
   });
 

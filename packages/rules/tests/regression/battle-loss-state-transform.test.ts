@@ -121,6 +121,11 @@ describe('P3-B23 Olga source-bound battle-loss state transform', () => {
     expect(state.abilityRuntime!.ongoingEffects.some((ongoing) => ongoing.sourceCardId === SOURCE_ID)).toBe(true);
 
     const event = lossEvent();
+    rules.processAbilityEvent(state, {
+      ...event,
+      id: event.resultId,
+      type: 'after_battle_result_determined',
+    });
     rules.processAbilityEvent(state, event);
 
     expect(transformedSources(state)).toEqual([SOURCE_ID]);

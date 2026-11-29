@@ -63,11 +63,10 @@ describe('MatchRoom product session layer', () => {
     const alice = room.joinRoom({ clientId: 'alice', displayName: 'Alice' });
     room.selectSeat('alice', 1);
     room.startMatch('host-a');
-    room.endClientTurn('alice');
-    room.endClientTurn('alice');
+    expect(room.endClientTurn('alice').ok).toBe(true);
     const before = room.getProjection('alice').match!;
-    const action = before.view.legalActions.find((candidate) => candidate.type === 'play_card');
-    expect(action).toBeDefined();
+    const action = before.view.legalActions.find((candidate) => candidate.type === 'deploy_player');
+    expect(action, JSON.stringify(before.view.legalActions)).toBeDefined();
 
     const snapshot = room.serializeRoom();
     const restored = restoreMatchRoom(snapshot);

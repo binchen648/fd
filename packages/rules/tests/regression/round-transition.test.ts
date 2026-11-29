@@ -43,6 +43,9 @@ describe('A-ROUND-02 standard product round transitions', () => {
       const deployment = s.getPlayerView(id).legalActions.find(a => a.type === 'deploy_player');
       expect(deployment).toBeDefined();
       expect(s.dispatchPlayerAction(id, deployment!)).toMatchObject({ok:true});
+      if (s.state.round.activePhase === 'advance' && s.projectToClientState().priorityPlayerId === id) {
+        expect(s.passPriority(id).ok).toBe(true);
+      }
     }
     expect(s.state.round).toMatchObject({activePhase: 'action', prioritySeat: 2});
   });
@@ -111,6 +114,9 @@ describe('A-ROUND-02 standard product round transitions', () => {
       const workshop=!['p5','p6','p7'].includes(id);const player=s.state.players.find(p=>p.id===id)!;const before=player.mana;
       expect(s.dispatchPlayerCommand(id,{type:'deploy_player',locationId:workshop?'magic_workshop':'miyama_town'}).ok).toBe(true);
       if(workshop)gains.push(s.state.players.find(p=>p.id===id)!.mana-before);
+      if(s.state.round.activePhase==='advance'&&s.projectToClientState().priorityPlayerId===id) {
+        expect(s.passPriority(id).ok).toBe(true);
+      }
     }
     expect(gains).toEqual([2,1,1,1]);
   });

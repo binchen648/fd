@@ -154,7 +154,13 @@ describe('seven servant overview deck projections', () => {
         .filter((card) => card.ownerPlayerId === pairing.playerId && ['hand', 'deck'].includes(card.zone))
         .map((card) => card.definitionId)
         .sort();
-      expect(actual, pairing.servant.id).toEqual([...expected!].sort());
+      // Production now preserves the printed a/b/q identity from the archive.
+      const printedExpected = expected!.map((id) => {
+        const [kind, attribute, power] = id.split('.');
+        const prefix = ({ magecraft: 'a', strength: 'b', agility: 'q' } as Record<string, string>)[attribute!];
+        return kind === 'basic' && prefix && power ? `card.card${prefix}${power}` : id;
+      });
+      expect(actual, pairing.servant.id).toEqual(printedExpected.sort());
     }
   });
 });
