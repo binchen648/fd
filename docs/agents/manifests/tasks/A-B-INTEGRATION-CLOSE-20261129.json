@@ -12,9 +12,11 @@
     "docs/agents/manifests/receipts/A-B-INTEGRATION-CLOSE-20261129.json",
     "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/**",
     "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/build-review-context.mjs",
-    "docs/reviews/phase3/P3-A-B-RUNTIME-INTEGRATION-20261129-review.json"
+    "docs/reviews/phase3/P3-A-B-RUNTIME-INTEGRATION-20261129-review.json",
+    "packages/rules/src/ability/interpreter.ts",
+    "packages/rules/src/match-session.ts"
   ],
-  "allowedScope": "Fix two stale CLI roster-count expectations only; retain exact assertions. Bind B generated delivery and independent review evidence. User 2026-11-29 authorized self-locating UNKNOWN context: create task-local reproducible index snapshot from exact existing tool and manifests; do not overwrite shared index. Record independent integrated review using existing promotion attestation format and prepare authorized mainline PR.",
+  "allowedScope": "Fix two stale CLI roster-count expectations only; retain exact assertions. Bind B generated delivery and independent review evidence. User 2026-11-29 authorized self-locating UNKNOWN context: create task-local reproducible index snapshot from exact existing tool and manifests; do not overwrite shared index. Record independent integrated review using existing promotion attestation format and prepare authorized mainline PR. Same Owner A transfer of these two integration hotspots from original A task: repair required client build unused locals/ES2020 API incompatibility only, retain runtime semantics.",
   "forbiddenScope": [
     "Runtime source changes",
     "Authoring, pack and generated artifact changes",
@@ -30,7 +32,7 @@
   "requiredTests": [
     "scripts/tests/compile-playtest-content-pack.test.ts"
   ],
-  "status": "SYNCED_FOR_PROTECTED_MAIN_CI",
+  "status": "REPAIR_REQUIRED_CLIENT_BUILD",
   "proposalReview": "/root/b_generated_closure_review approved shared CLI test scope; production pack lists 11 servants",
   "value": "Close two stale assertions blocking integrated Runtime/content pipeline without changing gameplay or test strictness",
   "dependencies": [

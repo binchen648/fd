@@ -1,7 +1,4 @@
-import { ARM_OPPONENT_ACTION_REACTION_COUNTER_EFFECT, HALVE_REACTION_COUNTER_AFTER_BATTLE_EFFECT,
-  SPEND_REACTION_COUNTER_MOVE_ONE_EFFECT, SPEND_REACTION_COUNTER_PLAY_TOP_EFFECT, SPEND_REACTION_COUNTER_PLAY_HAND_FREE_EFFECT,
-  PAY_MANA_GAIN_REACTION_COUNTER_EFFECT, DOUBLE_SOURCE_BASE_POWER_IF_MOVED_EFFECT,
-  containsReactionCounterPrivilegedNode, isAcceptedReactionCounterCapabilityAbility, isAcceptedReactionCounterPlayHandAbility,
+import { containsReactionCounterPrivilegedNode, isAcceptedReactionCounterCapabilityAbility, isAcceptedReactionCounterPlayHandAbility,
   armReactionCounter, isAcceptedMovedSourceDoubleAbility, isAcceptedReactionCounterArmAbility,
   isAcceptedReactionCounterGainAbility, isAcceptedReactionCounterHalveAbility, isAcceptedReactionCounterMoveAbility,
   isAcceptedReactionCounterPlayTopAbility, reactionCounterValue, setReactionCounterValue, settleReactionCounterEvent, notifyReactionCounterCommandSealUse } from './reaction-counter-capability';
@@ -4831,7 +4828,6 @@ export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode
       const targetId = ctx.selections[targetRef]?.[0];
       if (!targetId) reject('invalid_target', 'add_attribute_basic_from_hand_or_deck_as_residual_until_loss requires target card');
       const targetCard = card(s, targetId);
-      const targetDef = definition(s, targetId);
       if (targetCard.controllerPlayerId !== p.id || !['hand', 'deck'].includes(targetCard.zone) ||
           !matchesResidualAttributeBasic(s, targetId, attr)) {
         reject('invalid_target', 'Target must be a controller basic_attack with matching attribute in hand or deck');
@@ -7620,7 +7616,7 @@ function pushResourceDirectives(s: GameState, ctx: EffectContext, results: Known
 }
 
 function executeResolutionEffects(s: GameState, ctx: EffectContext, effects: RuleNode[]): void {
-  const draw = effects.at(-1);
+  const draw = effects[effects.length - 1];
   // The current typed draw routes end in a fixed, unbound draw. Run the
   // transactional prefix first, then suspend only that final draw if needed.
   if (draw?.type === 'draw_cards' && draw.bind === undefined && Number.isSafeInteger(draw.count) && Number(draw.count) > 0 &&
@@ -8291,7 +8287,7 @@ function executeEffects(s: GameState, ctx: EffectContext, effects: RuleNode[]): 
     if (phase(s) !== 'combat' || !commanderSkillSourceAvailable(s, source.instanceId, ctx.controllerId) ||
         !Number.isSafeInteger(cost) || cost < 0 || controller.mana < cost) reject('resolution_failed', 'Recall/source-join preflight failed');
     spendMana(s, ctx.controllerId, cost);
-    const target = card(s, targetId); moveCard(s, targetId, 'hand');
+    card(s, targetId); moveCard(s, targetId, 'hand');
     const targetState = runtime(s).cardState[targetId] ??= { active: false, faceDown: false, playedRound: s.round.roundNumber };
     targetState.active = false; targetState.faceDown = false; delete targetState.paidManaOnPlay;
     moveCard(s, source.instanceId, 'attack_area'); source.visibility = { scope: 'public' };

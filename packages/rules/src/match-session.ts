@@ -621,7 +621,7 @@ function isRestoreInteractionConstraints(value: unknown, targetKinds: readonly s
 }
 
 function hasExactRestoreKeys(value: unknown, keys: readonly string[]): value is Record<string, unknown> {
-  return isRestoreRecord(value) && Object.keys(value).length === keys.length && keys.every(key => Object.hasOwn(value, key));
+  return isRestoreRecord(value) && Object.keys(value).length === keys.length && keys.every(key => Object.prototype.hasOwnProperty.call(value, key));
 }
 
 function isRestorePendingInteraction(value: unknown): boolean {
@@ -869,9 +869,9 @@ function isRestoreBattleCloseDrawPlayTransaction(value: unknown): boolean {
   const required = ['transactionId','controllerId','sourceCardId','abilityId','round','battlefieldId','opponentIds','closeIndex','playIndex','rewards'];
   if (!hasExactRestoreKeys(value, [
     ...required,
-    ...(Object.hasOwn(value, 'discardedLuckCardId') ? ['discardedLuckCardId'] : []),
-    ...(Object.hasOwn(value, 'pendingDrawDecisionId') ? ['pendingDrawDecisionId'] : []),
-    ...(Object.hasOwn(value, 'phaseWindowId') ? ['phaseWindowId'] : []),
+    ...(Object.prototype.hasOwnProperty.call(value, 'discardedLuckCardId') ? ['discardedLuckCardId'] : []),
+    ...(Object.prototype.hasOwnProperty.call(value, 'pendingDrawDecisionId') ? ['pendingDrawDecisionId'] : []),
+    ...(Object.prototype.hasOwnProperty.call(value, 'phaseWindowId') ? ['phaseWindowId'] : []),
   ])) return false;
   return typeof value.transactionId === 'string' && /^battle-close-draw-play-\d+$/.test(value.transactionId) &&
     typeof value.controllerId === 'string' && typeof value.sourceCardId === 'string' && typeof value.abilityId === 'string' &&
