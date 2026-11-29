@@ -47,7 +47,7 @@
     "tsc -b packages/contracts packages/content packages/rules",
     "client production build"
   ],
-  "status": "PERFORMANCE_CHECKS_PASS_REVIEW_PENDING",
+  "status": "PERFORMANCE_REVIEW_PASS_CI_PENDING",
   "proposalReview": "/root/b_generated_closure_review approved shared CLI test scope; production pack lists 11 servants",
   "value": "Close two stale assertions blocking integrated Runtime/content pipeline without changing gameplay or test strictness",
   "dependencies": [
@@ -58,7 +58,7 @@
   "candidateSha": "97d4b50326b53b8cfe7a2c291471d51ab004b8c9",
   "review": "/root/b_generated_closure_review: PASS (B generated output and CLI correction only; excludes original A Runtime scope)",
   "testResult": "CLI 4/4 PASS, exit 0",
-  "integratedReview": "PASS /root/a_runtime_merge_review for b937ecc9 with two independent fixture reviews",
+  "integratedReview": "PASS /root/performance_final_review on97d4b503 delta; earlier b937 integration PASS inherited",
   "pullRequest": "https://github.com/binchen648/fd/pull/703",
   "latestCandidateCommit": "97d4b50326b53b8cfe7a2c291471d51ab004b8c9",
   "fullValidationAuthorization": "User explicitly authorized only the four existing seven-player eleven-round timeout cases, preserving 10s/30s limits, on 2026-11-29."
