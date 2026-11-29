@@ -1,0 +1,51 @@
+{
+  "schemaVersion": "1.0",
+  "taskId": "B-GENERATED-CONTENT-ALIGN-20261129",
+  "baseCommit": "4e4c937637c44d3f5bb8894e7f82ccad7c35eeeb",
+  "candidateSha": "4f2f73abbb1831ca42746ee1273761d4424118a9",
+  "branch": "codex/b-generated-content-align-20261129",
+  "worktree": "D:/fd-worktrees/b-generated-content-align-20261129",
+  "dirtyState": false,
+  "workingTreeDiffSha256": null,
+  "changedFiles": [
+    "data/generated/fd-playtest-v1.content-library.json",
+    "docs/agents/manifests/reservations/B-GENERATED-CONTENT-ALIGN-20261129.json"
+  ],
+  "commands": [
+    {
+      "cwd": "D:/fd-worktrees/b-generated-content-align-20261129",
+      "cmd": "node node_modules/tsx/dist/cli.mjs scripts/compile-playtest-content-pack.ts --pack data/packs/fd-playtest-v1/pack.json",
+      "exitCode": 0,
+      "logPath": "docs/agents/manifests/evidence/B-GENERATED-CONTENT-ALIGN-20261129/compile.log",
+      "logSha256": "46e8cd71ebc7ba04d4169b35d08707d59590b01f7fa2d8ae59c68ad8428e6daa"
+    },
+    {
+      "cwd": "D:/fd-worktrees/b-generated-content-align-20261129",
+      "cmd": "node node_modules/tsx/dist/cli.mjs scripts/verify-generated-content-determinism.ts",
+      "exitCode": 0,
+      "logPath": "docs/agents/manifests/evidence/B-GENERATED-CONTENT-ALIGN-20261129/determinism.log",
+      "logSha256": "5c4d914225774610d39a03b76df494bd397f1afeda6d081e82aaef5c0300409b"
+    },
+    {
+      "cwd": "D:/fd-worktrees/b-generated-content-align-20261129",
+      "cmd": "node node_modules/vitest/vitest.mjs run packages/rules/tests/regression/golden-card-content-pipeline.test.ts packages/rules/tests/executable-card-pack.test.ts scripts/tests/compile-playtest-content-pack.test.ts --maxWorkers 2 --no-color",
+      "exitCode": 1,
+      "logPath": "docs/agents/manifests/evidence/B-GENERATED-CONTENT-ALIGN-20261129/focused-final.log",
+      "logSha256": "37eb20d72e2d02f64c074e7c4ae087a2968e72b4171f16e943693c1fc194b85e"
+    }
+  ],
+  "tests": {
+    "collected": 104,
+    "passed": 102,
+    "failed": 2,
+    "skipped": 0,
+    "collectionComplete": true
+  },
+  "unverified": [
+    "Independent review of A integration and B generated output pending.",
+    "compile-playtest-content-pack.test.ts has two stale seven-servant assertions; current pack contains eleven. No assertion changed.",
+    "No full CI or full-game test performed."
+  ],
+  "reviewer": null,
+  "timestamp": "2026-11-29T00:00:00+08:00"
+}

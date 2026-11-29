@@ -11,8 +11,11 @@
     "data/generated/fd-playtest-v1.fixture.json",
     "data/generated/fd-playtest-v1.evidence-report.json",
     "docs/agents/manifests/reservations/B-GENERATED-CONTENT-ALIGN-20261129.json",
-    "docs/agents/manifests/receipts/B-GENERATED-CONTENT-ALIGN-20261129.json"
+    "docs/agents/manifests/receipts/B-GENERATED-CONTENT-ALIGN-20261129.json",
+    "docs/agents/manifests/evidence/B-GENERATED-CONTENT-ALIGN-20261129/compile.log",
+    "docs/agents/manifests/evidence/B-GENERATED-CONTENT-ALIGN-20261129/determinism.log",
+    "docs/agents/manifests/evidence/B-GENERATED-CONTENT-ALIGN-20261129/focused-final.log"
   ],
-  "reservationStatus": "RESERVED",
+  "reservationStatus": "RELEASED",
   "createdAt": "2026-11-29T00:00:00+08:00"
 }
