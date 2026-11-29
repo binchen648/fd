@@ -11,7 +11,8 @@
     "docs/agents/manifests/tasks/A-B-INTEGRATION-CLOSE-20261129.json",
     "docs/agents/manifests/reservations/A-B-INTEGRATION-CLOSE-20261129.json",
     "docs/agents/manifests/receipts/A-B-INTEGRATION-CLOSE-20261129.json",
-    "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/**"
+    "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/**",
+    "docs/reviews/phase3/P3-A-B-RUNTIME-INTEGRATION-20261129-review.json"
   ],
   "reservationStatus": "RESERVED",
   "createdAt": "2026-11-29T03:53:19.1334157Z"
