@@ -126,5 +126,6 @@
   "actualIncomingServants": 15,
   "testResult": "365 root cases covered by363 unaffected passes +2 corrected production guards; client33pass; affected typechecks and production build exit0",
   "latestCandidateCommit": "ad74abad23e5c34905282e45a75afa3ae47cd53f",
-  "reviewThread": "https://github.com/binchen648/fd/pull/703#issuecomment-7257760191"
+  "reviewThread": "https://github.com/binchen648/fd/pull/703#issuecomment-7257760191",
+  "synchronization": "Candidatead74abad independent source review accepted in173dd280; only protected-main gates and merge remain"
 }

@@ -50,5 +50,5 @@
     "packages/rules/tests/regression/runtime-restore-explicit-roster.test.ts",
     "data/generated/fd-playtest-v1.evidence-report.json"
   ],
-  "reservationStatus": "RESERVED"
+  "reservationStatus": "RELEASED"
 }
