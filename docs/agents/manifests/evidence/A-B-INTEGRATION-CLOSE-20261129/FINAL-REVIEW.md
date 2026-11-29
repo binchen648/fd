@@ -1,0 +1,14 @@
+# Independent integrated review
+
+Reviewer: `/root/a_runtime_merge_review`.
+Outcome: **PASS**.
+Reviewed candidate: `e498b2030877490ba6025a393046ddf32b91d8d2`.
+This file transcribes the independent review result; it is not an implementer self-approval.
+
+The reviewer confirmed 167/167 A paths were reserved; previous 10 conflict resolutions and 3 follow-up fixes preserve main behavior. Two independent module reviews each covered 22 non-conflicted production paths (ability and integration), finding no concrete issue. Source bytes and valid scoped evidence were reused.
+
+The A-only 607/608 Gate B result had one generated-library identity failure. B regeneration closed that dependency: Golden 2/2, executable pack 98/98, deterministic generation verified; generated blob is unchanged between B candidate 4f2f73ab and integrated candidate. CLI correction passed 4/4 at 5204d381. Runtime source is unchanged since 6aa6f90f.
+
+The reviewer independently rebuilt/queryed task-local context (EXACT), directly checked original manifests/reservations for fields that the index adapter cannot map, and checked clean status and generated blob identity; checks exited 0. No global CI or full match was run during this review. The previously disclosed unauthorized full-match run was excluded from acceptance evidence.
+
+This review accepts the integration candidate within the stated A/B scope. Protected-main CI remains a separate merge gate. The original A-only BLOCKED Receipt is preserved as historical evidence and does not describe the final integrated candidate.

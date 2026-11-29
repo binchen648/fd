@@ -11,9 +11,10 @@
     "docs/agents/manifests/reservations/A-B-INTEGRATION-CLOSE-20261129.json",
     "docs/agents/manifests/receipts/A-B-INTEGRATION-CLOSE-20261129.json",
     "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/**",
-    "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/build-review-context.mjs"
+    "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/build-review-context.mjs",
+    "docs/reviews/phase3/P3-A-B-RUNTIME-INTEGRATION-20261129-review.json"
   ],
-  "allowedScope": "Fix two stale CLI roster-count expectations only; retain exact assertions. Bind B generated delivery and independent review evidence. User 2026-11-29 authorized self-locating UNKNOWN context: create task-local reproducible index snapshot from exact existing tool and manifests; do not overwrite shared index.",
+  "allowedScope": "Fix two stale CLI roster-count expectations only; retain exact assertions. Bind B generated delivery and independent review evidence. User 2026-11-29 authorized self-locating UNKNOWN context: create task-local reproducible index snapshot from exact existing tool and manifests; do not overwrite shared index. Record independent integrated review using existing promotion attestation format and prepare authorized mainline PR.",
   "forbiddenScope": [
     "Runtime source changes",
     "Authoring, pack and generated artifact changes",
@@ -29,7 +30,7 @@
   "requiredTests": [
     "scripts/tests/compile-playtest-content-pack.test.ts"
   ],
-  "status": "CLI_CLOSED_A_OVERALL_REVIEW_PENDING",
+  "status": "INDEPENDENT_REVIEW_PASS_PREPARE_PR",
   "proposalReview": "/root/b_generated_closure_review approved shared CLI test scope; production pack lists 11 servants",
   "value": "Close two stale assertions blocking integrated Runtime/content pipeline without changing gameplay or test strictness",
   "dependencies": [
