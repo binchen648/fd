@@ -1,0 +1,39 @@
+
+ RUN  v3.2.7 D:/fd-validation/a-b-integration-close-20261129
+
+ ❯ packages/rules/tests/regression/runtime-sigurd-revealed-source.test.ts (6 tests | 1 failed | 5 skipped) 110ms
+   ↓ strictly compiles all three frozen B18 Sigurd skills and their deck
+   × does not inspect reveal state for physical sources without the granting rule 109ms
+     → expected 1 to be +0 // Object.is equality
+   ↓ retains a physical reveal after closure, charges the next round once and adds owned attributes
+   ↓ doubles a paid basic attack at the base layer and removes it only at staged terminal
+   ↓ refunds the paid cost from a staged terminal opponent attack exactly once after restore
+   ↓ serializes simultaneous paid-cost refunds without replacing the first choice
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  packages/rules/tests/regression/runtime-sigurd-revealed-source.test.ts > does not inspect reveal state for physical sources without the granting rule
+AssertionError: expected 1 to be +0 // Object.is equality
+
+- Expected
++ Received
+
+- 0
++ 1
+
+ ❯ packages/rules/tests/regression/runtime-sigurd-revealed-source.test.ts:55:26
+     53|   });
+     54|   expect(grantedBasicDoubleRemoveAbility(state, 'basic')).toBeUndefine…
+     55|   expect(unrelatedReads).toBe(0);
+       |                          ^
+     56| });
+     57| function play(state: State, id: string, actor = 'p1') {
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 5 skipped (6)
+   Start at  15:19:54
+   Duration  2.32s (transform 1.20s, setup 0ms, collect 1.85s, tests 110ms, environment 0ms, prepare 126ms)
+

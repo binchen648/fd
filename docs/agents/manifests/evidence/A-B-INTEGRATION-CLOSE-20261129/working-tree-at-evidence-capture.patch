@@ -1,0 +1,293 @@
+diff --git a/docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/REPORT.md b/docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/REPORT.md
+index b760441e..44d9d9c1 100644
+--- a/docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/REPORT.md
++++ b/docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/REPORT.md
+@@ -43,3 +43,11 @@ Remote build and policy passed at 242582ab; root test CI completed with 2613 pas
+ Candidate b937ecc9 changes only fixtures and exact expectations: printed basic attack IDs and printed power 7/5 for q5/q4; removal of the deleted militaryDelta property; real deployment and settlement continuation in the Time Alter bounded driver; real deploy command for MatchRoom serialization/ownership; explicit end of remaining advance decisions after deployment; and registering the matching trusted result event before the canonical Olga loss event. Existing gameplay, rollback, composition, resource and provenance assertions remain. No production source or content changed in this follow-up.
+ 
+ Final direct results: Ereshkigal single case 1 pass / 29 name-filtered skips; deck/round-start 6 pass; Euryale production 8 pass; Time Alter/MatchRoom 21 pass; round transition/Olga 25 pass. Total 61 pass / 29 filtered skips. The Time Alter driver required one follow-up beyond initial opening setup: deployment and battle settlement were also explicit decisions, and settlement can traverse round_end before yielding. Original failed local attempts remain archived. It now stops at the actual round-two decision instead of using runFullMatch.
++
++## Required full-case performance gate
++
++Remote CI at 42dca2c0 closed the original 23 assertion failures but timed out four full-match cases: 2632 passed / 4 failed / 1 skipped. Exact main 56a4aa2e had passed the same CI. Failure evidence is remote-test-timeouts-42dca2c0.log.
++
++Bounded one-round profiling (at most 100 decisions; no eleven-round run) identified repeated physical-card lookup, reveal-state queries before ruling out irrelevant source definitions, and cloning/legal-query work even with no mana-grant source. Two small performance increments at 904f8d3c and final 97d4b503 remove this irrelevant work without caching, pack sharing, rule changes, timeout changes or relaxed assertions. Query-only skipping of inactive derived grants preserves the granted ability's existing active-source requirement; command and special-window paths retain defaults. A deterministic lookup regression was recorded red before repair. Single-shot timings are diagnostic, not a statistical benchmark; same-profile-mode before/after logs are provided. The baseline completed 59 decisions and the integration 60, so baseline timings are indicative only.
++
++User explicitly authorized only the four existing seven-player eleven-round timeout cases at their original 10/30-second limits. First authorized run at 904f8d3c passed 1/4; final run at 97d4b503 passed 4/4: 7.901s, 25.635s, 26.224s, 26.620s, plus 32 name-filtered skips. Six direct capability files passed 81/81; affected typecheck and client production build exit 0. Original reviewer hit its usage limit; replacement independent reviewer /root/performance_final_review read the actual delta and independently passed Sigurd/Jeanne/Tesla 26/26, reviewed all performance semantics, then closed metadata finding F1 and issued PASS. Final Receipt binds candidate 97d4b503, 85 passes and 32 filtered cases; protected-main CI remains pending on the final head.
+diff --git a/docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/receipt-validation.log b/docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/receipt-validation.log
+index 6a513a00..3a9c13dc 100644
+--- a/docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/receipt-validation.log
++++ b/docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/receipt-validation.log
+@@ -6,19 +6,19 @@
+   "legacy": false,
+   "errors": [],
+   "warnings": [
+-    "unverified reasons: Protected-main test gate must rerun on final head; previous 23 failed cases now have direct passing evidence.; Typecheck/client build and original integration review reused: production source unchanged since edbb9fe4.; Direct logs generated on exact final test-source bytes; commit only froze those already-validated bytes.; 29 skipped cases are name filtering in match-session.test.ts to avoid full-game tests."
++    "unverified reasons: Final protected-main CI pending; current remote 42dca2c0 has four timeouts, now directly fixed on 97d4b503.; Prior 61 passing fixture tests and integration reviews reused for unchanged code; current commands count 85 passes and 32 name-filtered skips.; Only four full cases expressly authorized by user were run; original limits retained.; Mainline merge not yet performed."
+   ],
+   "summary": {
+     "taskId": "A-B-INTEGRATION-CLOSE-20261129",
+     "baseCommit": "ebbcbacb689e1f5a025236671d77466980b4a221",
+-    "candidateSha": "b937ecc9f7762444bccd9745333bf37aadb99749",
++    "candidateSha": "97d4b50326b53b8cfe7a2c291471d51ab004b8c9",
+     "dirtyState": false,
+-    "collected": 90,
+-    "passed": 61,
++    "collected": 117,
++    "passed": 85,
+     "failed": 0,
+-    "skipped": 29,
++    "skipped": 32,
+     "collectionComplete": true,
+-    "reviewer": "/root/a_runtime_merge_review PASS lifecycle four tests; /root/b_generated_closure_review PASS printed-ID/field four tests; original Runtime integration PASS edbb9fe4 reused",
++    "reviewer": "/root/performance_final_review: final performance increment review pending; prior integration/fixture reviews PASS",
+     "unverified": 4
+   },
+   "legacyInfo": null
+diff --git a/docs/agents/manifests/receipts/A-B-INTEGRATION-CLOSE-20261129.json b/docs/agents/manifests/receipts/A-B-INTEGRATION-CLOSE-20261129.json
+index 3aeb44ea..1f0c58de 100644
+--- a/docs/agents/manifests/receipts/A-B-INTEGRATION-CLOSE-20261129.json
++++ b/docs/agents/manifests/receipts/A-B-INTEGRATION-CLOSE-20261129.json
+@@ -2,7 +2,7 @@
+   "schemaVersion": "1.0",
+   "taskId": "A-B-INTEGRATION-CLOSE-20261129",
+   "baseCommit": "ebbcbacb689e1f5a025236671d77466980b4a221",
+-  "candidateSha": "b937ecc9f7762444bccd9745333bf37aadb99749",
++  "candidateSha": "97d4b50326b53b8cfe7a2c291471d51ab004b8c9",
+   "branch": "codex/a-b-integration-close-20261129",
+   "worktree": "D:/fd-validation/a-b-integration-close-20261129",
+   "dirtyState": false,
+@@ -18,14 +18,25 @@
+     "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/client-build-fixed.log",
+     "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/context-build.log",
+     "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/context-provenance.json",
++    "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/deck-round-start-final.log",
+     "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/dependencies-local.log",
++    "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/eresh-printed-deck.log",
++    "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/euryale-printed-final.log",
++    "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/opening-fixture-regressions.log",
++    "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/phase-fixture-diagnostic-second.log",
++    "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/phase-fixture-diagnostic.log",
++    "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/phase-fixture-final.log",
++    "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/printed-contract-regressions.log",
+     "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/receipt-validation.log",
+     "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/remote-build-failure.log",
++    "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/remote-test-failure-242582ab.log",
++    "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/trusted-result-phase-regressions.log",
+     "docs/agents/manifests/receipts/A-B-INTEGRATION-CLOSE-20261129.json",
+     "docs/agents/manifests/reservations/A-B-INTEGRATION-CLOSE-20261129.json",
+     "docs/agents/manifests/tasks/A-B-INTEGRATION-CLOSE-20261129.json",
+     "docs/reviews/phase3/P3-A-B-RUNTIME-INTEGRATION-20261129-review.json",
+     "packages/rules/src/ability/interpreter.ts",
++    "packages/rules/src/ability/revealed-card-mechanics.ts",
+     "packages/rules/src/match-session.ts",
+     "packages/rules/tests/core/game-loop-round-start.test.ts",
+     "packages/rules/tests/match-room.test.ts",
+@@ -34,59 +45,53 @@
+     "packages/rules/tests/regression/battle-loss-state-transform.test.ts",
+     "packages/rules/tests/regression/cb-a0-time-alter-origin-bullet.test.ts",
+     "packages/rules/tests/regression/round-transition.test.ts",
++    "packages/rules/tests/regression/runtime-sigurd-revealed-source.test.ts",
+     "packages/rules/tests/seven-servant-decks.test.ts",
+     "scripts/tests/compile-playtest-content-pack.test.ts"
+   ],
+   "commands": [
+     {
++      "logPath": "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/perf-consumers-final.log",
++      "cmd": "node node_modules/vitest/vitest.mjs run packages/rules/tests/regression/runtime-sigurd-revealed-source.test.ts packages/rules/tests/regression/runtime-tesla-mana.test.ts packages/rules/tests/regression/runtime-copy-capability.test.ts packages/rules/tests/regression/runtime-stored-copy-integration.test.ts packages/rules/tests/regression/runtime-phase-replacement-action-end.test.ts packages/rules/tests/regression/runtime-a-jeanne-s2.test.ts --maxWorkers 2 --no-color",
++      "logSha256": "a60977b7d0af1c0fbf4daaded027c97da288e60532f5c7716790e6c7333dbc8c",
+       "cwd": "D:/fd-validation/a-b-integration-close-20261129",
+-      "logPath": "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/eresh-printed-deck.log",
+-      "exitCode": 0,
+-      "logSha256": "5bd3dc84d2255e4ad79789e88315b93ad36fea3d52894ebea7ff45ea568dcc5a",
+-      "cmd": "node node_modules/vitest/vitest.mjs run packages/rules/tests/match-session.test.ts -t 'instantiates Ereshkigal starting deck' --maxWorkers 2 --no-color"
++      "exitCode": 0
+     },
+     {
++      "logPath": "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/authorized-four-full-cases-final.log",
++      "cmd": "node node_modules/vitest/vitest.mjs run packages/rules/tests/match-session.test.ts packages/rules/tests/acceptance/seven-roster-full-match.test.ts packages/rules/tests/regression/full-seven-player-match.test.ts -t 'runs eleven rounds or pauses|runs seven human seats|plays a real seven-human room' --maxWorkers 1 --no-color",
++      "logSha256": "e7a989c79aa6e610f357d000a0a5bdd7918d70889dc7df4f066cbb80d2697ae2",
+       "cwd": "D:/fd-validation/a-b-integration-close-20261129",
+-      "logPath": "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/deck-round-start-final.log",
+-      "exitCode": 0,
+-      "logSha256": "043f60f8ce453a3cf950dad3ad33500f8602a7420cf397ee18f6e82965003544",
+-      "cmd": "node node_modules/vitest/vitest.mjs run packages/rules/tests/seven-servant-decks.test.ts packages/rules/tests/core/game-loop-round-start.test.ts --maxWorkers 2 --no-color"
++      "exitCode": 0
+     },
+     {
++      "logPath": "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/perf-typecheck.log",
++      "cmd": "npx tsc -b packages/contracts packages/content packages/rules",
++      "logSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+       "cwd": "D:/fd-validation/a-b-integration-close-20261129",
+-      "logPath": "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/euryale-printed-final.log",
+-      "exitCode": 0,
+-      "logSha256": "9c49f7d4d86fa31fd60e9e2413a819fc64165c0c4ce573787b88c62e7a0521a4",
+-      "cmd": "node node_modules/vitest/vitest.mjs run packages/rules/tests/regression/b67-euryale-production-acceptance.test.ts --maxWorkers 2 --no-color"
++      "exitCode": 0
+     },
+     {
++      "logPath": "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/perf-client-build.log",
++      "cmd": "npm run build --workspace @fd/client",
++      "logSha256": "303272c86309a1056cb12a5a52794a9689cb514ec75399ad8b812c17bb8284fb",
+       "cwd": "D:/fd-validation/a-b-integration-close-20261129",
+-      "logPath": "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/phase-fixture-final.log",
+-      "exitCode": 0,
+-      "logSha256": "469a197cd5cf148c65bc06443075cea3546221386b93aa95dd24d95b3aeae59b",
+-      "cmd": "node node_modules/vitest/vitest.mjs run packages/rules/tests/match-room.test.ts packages/rules/tests/regression/cb-a0-time-alter-origin-bullet.test.ts --maxWorkers 2 --no-color"
+-    },
+-    {
+-      "cwd": "D:/fd-validation/a-b-integration-close-20261129",
+-      "logPath": "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/trusted-result-phase-regressions.log",
+-      "exitCode": 0,
+-      "logSha256": "d8bc621f28c260af41b9ae004b5b04027b903d76137679655de89db9e3103539",
+-      "cmd": "node node_modules/vitest/vitest.mjs run packages/rules/tests/regression/round-transition.test.ts packages/rules/tests/regression/battle-loss-state-transform.test.ts --maxWorkers 2 --no-color"
++      "exitCode": 0
+     }
+   ],
+   "tests": {
+-    "skipped": 29,
+-    "collected": 90,
+-    "passed": 61,
++    "failed": 0,
+     "collectionComplete": true,
+-    "failed": 0
++    "skipped": 32,
++    "collected": 117,
++    "passed": 85
+   },
+   "unverified": [
+-    "Protected-main test gate must rerun on final head; previous 23 failed cases now have direct passing evidence.",
+-    "Typecheck/client build and original integration review reused: production source unchanged since edbb9fe4.",
+-    "Direct logs generated on exact final test-source bytes; commit only froze those already-validated bytes.",
+-    "29 skipped cases are name filtering in match-session.test.ts to avoid full-game tests."
++    "Final protected-main CI pending; current remote 42dca2c0 has four timeouts, now directly fixed on 97d4b503.",
++    "Prior 61 passing fixture tests and integration reviews reused for unchanged code; current commands count 85 passes and 32 name-filtered skips.",
++    "Only four full cases expressly authorized by user were run; original limits retained.",
++    "Mainline merge not yet performed."
+   ],
+-  "reviewer": "/root/a_runtime_merge_review PASS lifecycle four tests; /root/b_generated_closure_review PASS printed-ID/field four tests; original Runtime integration PASS edbb9fe4 reused",
+-  "timestamp": "2026-11-29T04:33:04.2372756Z"
++  "reviewer": "/root/performance_final_review: final performance increment review pending; prior integration/fixture reviews PASS",
++  "timestamp": "2026-11-29T09:50:03.6988030Z"
+ }
+diff --git a/docs/agents/manifests/tasks/A-B-INTEGRATION-CLOSE-20261129.json b/docs/agents/manifests/tasks/A-B-INTEGRATION-CLOSE-20261129.json
+index c7b7679e..d86962ed 100644
+--- a/docs/agents/manifests/tasks/A-B-INTEGRATION-CLOSE-20261129.json
++++ b/docs/agents/manifests/tasks/A-B-INTEGRATION-CLOSE-20261129.json
+@@ -26,24 +26,28 @@
+     "packages/rules/src/ability/revealed-card-mechanics.ts",
+     "packages/rules/tests/regression/runtime-sigurd-revealed-source.test.ts"
+   ],
+-  "allowedScope": "Fix two stale CLI roster-count expectations only; retain exact assertions. Bind B generated delivery and independent review evidence. User 2026-11-29 authorized self-locating UNKNOWN context: create task-local reproducible index snapshot from exact existing tool and manifests; do not overwrite shared index. Record independent integrated review using existing promotion attestation format and prepare authorized mainline PR. Same Owner A transfer of these two integration hotspots from original A task: repair required client build unused locals/ES2020 API incompatibility only, retain runtime semantics. Diagnose the 8 failing final-CI files; implement exact printed-ID and removed-military-field fixture adaptations within these four tests after shared-scope review. No production content changes. Required CI performance closure: bounded one-round profiling against exact main; optimize redundant definition lookup and irrelevant revealed-grant/mana-grant query work only. No immutable-pack sharing, cache, timeout increase, rule or persistence changes.",
++  "allowedScope": "Integrate fixed A Runtime and B generated delivery; repair exact CLI/printed-card/lifecycle fixtures; fix reserved shared Runtime ES2020 compatibility and measured performance only in interpreter.ts, match-session.ts, revealed-card-mechanics.ts. Task-local evidence/context generation allowed. Source/fixture paths must be reserved; no new card authoring or pack registration.",
+   "forbiddenScope": [
+-    "Runtime source changes",
+-    "Authoring, pack and generated artifact changes",
+-    "Shared knowledge index edits",
+-    "Full-match tests",
+-    "Merge without independent acceptance"
++    "Runtime source modifications outside the three explicitly reserved consumers or unrelated refactors",
++    "Authoring/pack/generated-library edits in this A closure task",
++    "Global knowledge-index overwrite",
++    "Additional seven-player eleven-round tests outside the four cases explicitly authorized by the user",
++    "Relaxing timeouts, assertions or protected-main gates"
+   ],
+   "acceptanceCriteria": [
+-    "CLI 4/4 pass",
+-    "Independent read-only review recorded",
+-    "Receipt validates"
++    "Exact contract and lifecycle fixtures pass without weakened assertions",
++    "Relevant shared Runtime behavior and client build pass",
++    "Only the four authorized full cases pass at existing 10s/30s limits",
++    "Independent incremental review and Receipt validation",
++    "Protected-main CI passes before merge"
+   ],
+   "requiredTests": [
+-    "scripts/tests/compile-playtest-content-pack.test.ts",
+-    "Bounded one-round timing plus Sigurd grant positives/negatives and direct mana-grant consumers"
++    "6 direct capability files (Sigurd/Tesla/copy/stored-copy/phase-replacement/Jeanne)",
++    "4 explicitly authorized full cases only, original timeouts",
++    "tsc -b packages/contracts packages/content packages/rules",
++    "client production build"
+   ],
+-  "status": "REPAIR_REQUIRED_CI_PERFORMANCE",
++  "status": "PERFORMANCE_CHECKS_PASS_REVIEW_PENDING",
+   "proposalReview": "/root/b_generated_closure_review approved shared CLI test scope; production pack lists 11 servants",
+   "value": "Close two stale assertions blocking integrated Runtime/content pipeline without changing gameplay or test strictness",
+   "dependencies": [
+@@ -51,10 +55,11 @@
+     "B generated candidate 4f2f73ab"
+   ],
+   "failureEvidence": "docs/agents/manifests/evidence/B-GENERATED-CONTENT-ALIGN-20261129/focused-final.log",
+-  "candidateSha": "5204d3813e3f09204d83e1cba07fb8ddc6049be0",
++  "candidateSha": "97d4b50326b53b8cfe7a2c291471d51ab004b8c9",
+   "review": "/root/b_generated_closure_review: PASS (B generated output and CLI correction only; excludes original A Runtime scope)",
+   "testResult": "CLI 4/4 PASS, exit 0",
+   "integratedReview": "PASS /root/a_runtime_merge_review for b937ecc9 with two independent fixture reviews",
+   "pullRequest": "https://github.com/binchen648/fd/pull/703",
+-  "latestCandidateCommit": "b937ecc9f7762444bccd9745333bf37aadb99749"
++  "latestCandidateCommit": "97d4b50326b53b8cfe7a2c291471d51ab004b8c9",
++  "fullValidationAuthorization": "User explicitly authorized only the four existing seven-player eleven-round timeout cases, preserving 10s/30s limits, on 2026-11-29."
+ }
+diff --git a/docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/profile-bounded-runtime.mjs b/docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/profile-bounded-runtime.mjs
+new file mode 100644
+index 00000000..15a8bcac
+--- /dev/null
++++ b/docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/profile-bounded-runtime.mjs
+@@ -0,0 +1,19 @@
++import { performance } from 'node:perf_hooks';
++import { pathToFileURL } from 'node:url';
++import { resolve } from 'node:path';
++
++const { createMatchSession } = await import(pathToFileURL(resolve('packages/rules/src/match-session.ts')));
++const pool = ['servant.artoriac', 'servant.drake', 'servant.achilles', 'servant.artoria-alt', 'servant.ereshkigal', 'servant.tomoe', 'servant.kintoki'];
++const start = performance.now();
++const session = createMatchSession({ startingServantIds: pool, seed: 20260904, humanPlayerIds: Array.from({ length: 7 }, (_, i) => `p${i + 1}`) });
++console.log(JSON.stringify({ operation: 'construct', ms: performance.now() - start }));
++for (const [name, action, count] of [
++  ['abilityView', () => session.getPlayerView('p1'), 100],
++  ['clientProjection', () => session.projectToClientState('p1'), 100],
++  ['serialize', () => session.serializeSession(), 20],
++]) {
++  const before = performance.now();
++  for (let i = 0; i < count; i++) action();
++  console.log(JSON.stringify({ operation: name, count, ms: performance.now() - before }));
++}
++console.log(JSON.stringify({ round: session.state.round.roundNumber, phase: session.state.round.activePhase, scope: 'initial state queries only; no full match executed' }));
+diff --git a/docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/profile-one-round.mjs b/docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/profile-one-round.mjs
+new file mode 100644
+index 00000000..a350283e
+--- /dev/null
++++ b/docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/profile-one-round.mjs
+@@ -0,0 +1,31 @@
++import { performance } from 'node:perf_hooks';
++import { pathToFileURL } from 'node:url';
++import { resolve } from 'node:path';
++const { createMatchRoomHub } = await import(pathToFileURL(resolve('packages/rules/src/match-room-hub.ts')));
++const { chooseFullMatchDecision } = await import(pathToFileURL(resolve('e2e/support/full-seven-player-driver.ts')));
++const hub = createMatchRoomHub();
++const roomId = 'bounded-profile';
++const startingServantIds = ['servant.artoriac','servant.drake','servant.achilles','servant.artoria-alt','servant.ereshkigal','servant.tomoe','servant.kintoki'];
++hub.createRoom({roomId, startingServantIds, seed:20260904, hostClientId:'seat-1'});
++for(let seat=1;seat<=7;seat++) {
++  const clientId=`seat-${seat}`;
++  if(seat>1) hub.joinRoom(roomId,{clientId,displayName:clientId,role:'player'});
++  hub.selectSeat(roomId,clientId,seat);
++}
++hub.startMatch(roomId,'seat-1');
++const start = performance.now();
++let projectionsMs=0, commandsMs=0, steps=0;
++for(; steps<100; steps++) {
++  if(hub.getRoom(roomId).session.state.round.roundNumber>1) break;
++  const before=performance.now();
++  const projections=Array.from({length:7},(_,i)=>hub.project(roomId,`seat-${i+1}`));
++  projectionsMs+=performance.now()-before;
++  const {projection,command}=chooseFullMatchDecision(projections);
++  const time=performance.now();
++  const result=command
++    ? hub.dispatchCommand(roomId,projection.viewer.clientId,command,projection.match.view.revision)
++    : hub.endTurn(roomId,projection.viewer.clientId,projection.match.view.revision);
++  commandsMs+=performance.now()-time;
++  if(!result.result.ok) throw new Error(JSON.stringify(result.result.rejection));
++}
++console.log(JSON.stringify({steps,projectionsMs,commandsMs,totalMs:performance.now()-start,round:hub.getRoom(roomId).session.state.round.roundNumber,scope:'at most one round; hard cap 100 decisions; no eleven-round test'}));

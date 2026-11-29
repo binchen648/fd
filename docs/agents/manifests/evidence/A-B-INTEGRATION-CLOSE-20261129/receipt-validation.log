@@ -6,20 +6,21 @@
   "legacy": false,
   "errors": [],
   "warnings": [
-    "unverified reasons: Protected-main test gate must rerun on final head; previous 23 failed cases now have direct passing evidence.; Typecheck/client build and original integration review reused: production source unchanged since edbb9fe4.; Direct logs generated on exact final test-source bytes; commit only froze those already-validated bytes.; 29 skipped cases are name filtering in match-session.test.ts to avoid full-game tests."
+    "dirty working tree: this receipt is not an immutable candidate commit",
+    "unverified reasons: Final protected-main CI pending for performance candidate.; At evidence capture source/test blobs equal immutable candidate97d4b503; docs/profiling artifacts were dirty. Exact pre-receipt tracked/untracked diff stored in working-tree-at-evidence-capture.patch; its SHA256 is workingTreeDiffSha256.; Prior accepted integration and 61 fixture tests reused; current commands bind81 capability passes plus4 authorized full-case passes and32 name-filtered cases."
   ],
   "summary": {
     "taskId": "A-B-INTEGRATION-CLOSE-20261129",
     "baseCommit": "ebbcbacb689e1f5a025236671d77466980b4a221",
-    "candidateSha": "b937ecc9f7762444bccd9745333bf37aadb99749",
-    "dirtyState": false,
-    "collected": 90,
-    "passed": 61,
+    "candidateSha": "97d4b50326b53b8cfe7a2c291471d51ab004b8c9",
+    "dirtyState": true,
+    "collected": 117,
+    "passed": 85,
     "failed": 0,
-    "skipped": 29,
+    "skipped": 32,
     "collectionComplete": true,
-    "reviewer": "/root/a_runtime_merge_review PASS lifecycle four tests; /root/b_generated_closure_review PASS printed-ID/field four tests; original Runtime integration PASS edbb9fe4 reused",
-    "unverified": 4
+    "reviewer": "/root/performance_final_review PASS (performance delta); prior full integration and fixture reviews PASS, inherited unchanged scope",
+    "unverified": 3
   },
   "legacyInfo": null
 }

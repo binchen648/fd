@@ -3,46 +3,31 @@
   "taskId": "P3-A-B-RUNTIME-INTEGRATION-20261129",
   "reviewer": "github:binchen648",
   "publisherNote": "The GitHub account publishes this independent agent review; this does not assert personal user review.",
-  "reviewThread": "https://github.com/binchen648/fd/pull/703#issuecomment-7250970611",
-  "candidateSha": "b937ecc9f7762444bccd9745333bf37aadb99749",
+  "reviewThread": "https://github.com/binchen648/fd/pull/703#issuecomment-7254058354",
+  "candidateSha": "97d4b50326b53b8cfe7a2c291471d51ab004b8c9",
   "conclusion": "IMPLEMENTATION_ACCEPTED_CANDIDATE",
   "independentVerification": {
-    "moduleReviews": [
-      {
-        "scope": "22 non-conflict ability paths",
-        "reviewer": "/root/a_runtime_merge_review/a_runtime_ability_review",
-        "verdict": "PASS"
-      },
-      {
-        "scope": "22 non-conflict core/client/content/contracts paths",
-        "reviewer": "/root/a_runtime_merge_review/a_runtime_integrations_review",
-        "verdict": "PASS"
-      }
-    ],
-    "scope": "167 reserved A paths, 10 conflict resolutions and follow-up fixes; independently reviewed B output and CLI closure",
-    "reviewer": "/root/a_runtime_merge_review",
-    "verdict": "PASS",
-    "evidence": "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/FINAL-REVIEW.md",
-    "incrementalReview": "PASS for edbb9fe4: ES2020-compatible own-property/last-element access; unused bindings removed while preserving validation calls; original e498 integration review reused.",
-    "finalFixtureReview": {
-      "verdict": "PASS",
-      "lead": "/root/a_runtime_merge_review",
-      "scope": "8 failing integration test files; no production source changes after edbb9fe4",
-      "results": "61 pass / 29 name-filtered; original 23 CI failures directly closed",
-      "coReviewer": "/root/b_generated_closure_review"
-    }
+    "directIndependentTests": "Sigurd/Jeanne13+Tesla13, 26/26 exit0",
+    "inheritedReview": {
+      "reviewer": "/root/a_runtime_merge_review",
+      "candidate": "b937ecc9f7762444bccd9745333bf37aadb99749",
+      "coReviewer": "/root/b_generated_closure_review",
+      "evidence": "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/FINAL-REVIEW.md"
+    },
+    "scope": "Performance delta: two source consumers and one regression test; no rules, cache, pack-sharing, timeout or assertion weakening",
+    "reviewer": "/root/performance_final_review",
+    "metadataReview": "F1 closed: actual manifests/Receipt/log SHA256 rechecked",
+    "verdict": "PASS"
   },
   "limits": [
-    "Protected-main CI and merge gate pending.",
-    "Old A-only BLOCKED Receipt is historical; its Golden failure is closed by B regeneration.",
-    "No full CI/full-match run claimed as local review evidence; previously unauthorized full-match excluded.",
-    "Index adapter UNKNOWN fields checked directly in source manifests."
+    "Final protected-main CI and merge remain pending.",
+    "Only four user-authorized full cases run locally; earlier unauthorized review full-match excluded.",
+    "Old A-only BLOCKED Receipt is historical; generated hash and fixture failures closed by later delivery.",
+    "Current evidence capture has metadata dirty state; final source is immutable candidate97d4b503."
   ],
   "tests": [
-    "A unchanged Runtime: valid scoped Gate B/typecheck/client/content evidence reused.",
-    "B Golden 2/2; executable pack 98/98; determinism verified.",
-    "CLI 4/4.",
-    "Final 14/14 direct regression, affected typecheck exit0, client build exit0 on edbb9fe4 source.",
-    "Final integration fixtures: 61 pass, 29 name-filtered cases; old remote 23 failures closed by exact contract/lifecycle fixture adaptation."
+    "81/81 direct capability tests",
+    "4/4 expressly authorized existing full cases, original10s/30s limits retained;32 filtered cases",
+    "affected contracts/content/rules typecheck exit0; client production build exit0"
   ]
 }

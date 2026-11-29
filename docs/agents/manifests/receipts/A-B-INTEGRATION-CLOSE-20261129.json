@@ -2,11 +2,11 @@
   "schemaVersion": "1.0",
   "taskId": "A-B-INTEGRATION-CLOSE-20261129",
   "baseCommit": "ebbcbacb689e1f5a025236671d77466980b4a221",
-  "candidateSha": "b937ecc9f7762444bccd9745333bf37aadb99749",
+  "candidateSha": "97d4b50326b53b8cfe7a2c291471d51ab004b8c9",
   "branch": "codex/a-b-integration-close-20261129",
   "worktree": "D:/fd-validation/a-b-integration-close-20261129",
-  "dirtyState": false,
-  "workingTreeDiffSha256": null,
+  "dirtyState": true,
+  "workingTreeDiffSha256": "680888aca64aa5748723174d57bf92f66aeb3235c8e9fa6f94102883569eeb6d",
   "changedFiles": [
     "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/FINAL-REVIEW.md",
     "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/REPORT.md",
@@ -18,14 +18,25 @@
     "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/client-build-fixed.log",
     "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/context-build.log",
     "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/context-provenance.json",
+    "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/deck-round-start-final.log",
     "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/dependencies-local.log",
+    "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/eresh-printed-deck.log",
+    "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/euryale-printed-final.log",
+    "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/opening-fixture-regressions.log",
+    "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/phase-fixture-diagnostic-second.log",
+    "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/phase-fixture-diagnostic.log",
+    "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/phase-fixture-final.log",
+    "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/printed-contract-regressions.log",
     "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/receipt-validation.log",
     "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/remote-build-failure.log",
+    "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/remote-test-failure-242582ab.log",
+    "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/trusted-result-phase-regressions.log",
     "docs/agents/manifests/receipts/A-B-INTEGRATION-CLOSE-20261129.json",
     "docs/agents/manifests/reservations/A-B-INTEGRATION-CLOSE-20261129.json",
     "docs/agents/manifests/tasks/A-B-INTEGRATION-CLOSE-20261129.json",
     "docs/reviews/phase3/P3-A-B-RUNTIME-INTEGRATION-20261129-review.json",
     "packages/rules/src/ability/interpreter.ts",
+    "packages/rules/src/ability/revealed-card-mechanics.ts",
     "packages/rules/src/match-session.ts",
     "packages/rules/tests/core/game-loop-round-start.test.ts",
     "packages/rules/tests/match-room.test.ts",
@@ -34,59 +45,52 @@
     "packages/rules/tests/regression/battle-loss-state-transform.test.ts",
     "packages/rules/tests/regression/cb-a0-time-alter-origin-bullet.test.ts",
     "packages/rules/tests/regression/round-transition.test.ts",
+    "packages/rules/tests/regression/runtime-sigurd-revealed-source.test.ts",
     "packages/rules/tests/seven-servant-decks.test.ts",
     "scripts/tests/compile-playtest-content-pack.test.ts"
   ],
   "commands": [
     {
+      "logPath": "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/perf-consumers-final.log",
+      "cmd": "node node_modules/vitest/vitest.mjs run packages/rules/tests/regression/runtime-sigurd-revealed-source.test.ts packages/rules/tests/regression/runtime-tesla-mana.test.ts packages/rules/tests/regression/runtime-copy-capability.test.ts packages/rules/tests/regression/runtime-stored-copy-integration.test.ts packages/rules/tests/regression/runtime-phase-replacement-action-end.test.ts packages/rules/tests/regression/runtime-a-jeanne-s2.test.ts --maxWorkers 2 --no-color",
+      "logSha256": "a60977b7d0af1c0fbf4daaded027c97da288e60532f5c7716790e6c7333dbc8c",
       "cwd": "D:/fd-validation/a-b-integration-close-20261129",
-      "logPath": "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/eresh-printed-deck.log",
-      "exitCode": 0,
-      "logSha256": "5bd3dc84d2255e4ad79789e88315b93ad36fea3d52894ebea7ff45ea568dcc5a",
-      "cmd": "node node_modules/vitest/vitest.mjs run packages/rules/tests/match-session.test.ts -t 'instantiates Ereshkigal starting deck' --maxWorkers 2 --no-color"
+      "exitCode": 0
     },
     {
+      "logPath": "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/authorized-four-full-cases-final.log",
+      "cmd": "node node_modules/vitest/vitest.mjs run packages/rules/tests/match-session.test.ts packages/rules/tests/acceptance/seven-roster-full-match.test.ts packages/rules/tests/regression/full-seven-player-match.test.ts -t 'runs eleven rounds or pauses|runs seven human seats|plays a real seven-human room' --maxWorkers 1 --no-color",
+      "logSha256": "e7a989c79aa6e610f357d000a0a5bdd7918d70889dc7df4f066cbb80d2697ae2",
       "cwd": "D:/fd-validation/a-b-integration-close-20261129",
-      "logPath": "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/deck-round-start-final.log",
-      "exitCode": 0,
-      "logSha256": "043f60f8ce453a3cf950dad3ad33500f8602a7420cf397ee18f6e82965003544",
-      "cmd": "node node_modules/vitest/vitest.mjs run packages/rules/tests/seven-servant-decks.test.ts packages/rules/tests/core/game-loop-round-start.test.ts --maxWorkers 2 --no-color"
+      "exitCode": 0
     },
     {
+      "logPath": "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/perf-typecheck.log",
+      "cmd": "npx tsc -b packages/contracts packages/content packages/rules",
+      "logSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "cwd": "D:/fd-validation/a-b-integration-close-20261129",
-      "logPath": "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/euryale-printed-final.log",
-      "exitCode": 0,
-      "logSha256": "9c49f7d4d86fa31fd60e9e2413a819fc64165c0c4ce573787b88c62e7a0521a4",
-      "cmd": "node node_modules/vitest/vitest.mjs run packages/rules/tests/regression/b67-euryale-production-acceptance.test.ts --maxWorkers 2 --no-color"
+      "exitCode": 0
     },
     {
+      "logPath": "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/perf-client-build.log",
+      "cmd": "npm run build --workspace @fd/client",
+      "logSha256": "303272c86309a1056cb12a5a52794a9689cb514ec75399ad8b812c17bb8284fb",
       "cwd": "D:/fd-validation/a-b-integration-close-20261129",
-      "logPath": "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/phase-fixture-final.log",
-      "exitCode": 0,
-      "logSha256": "469a197cd5cf148c65bc06443075cea3546221386b93aa95dd24d95b3aeae59b",
-      "cmd": "node node_modules/vitest/vitest.mjs run packages/rules/tests/match-room.test.ts packages/rules/tests/regression/cb-a0-time-alter-origin-bullet.test.ts --maxWorkers 2 --no-color"
-    },
-    {
-      "cwd": "D:/fd-validation/a-b-integration-close-20261129",
-      "logPath": "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/trusted-result-phase-regressions.log",
-      "exitCode": 0,
-      "logSha256": "d8bc621f28c260af41b9ae004b5b04027b903d76137679655de89db9e3103539",
-      "cmd": "node node_modules/vitest/vitest.mjs run packages/rules/tests/regression/round-transition.test.ts packages/rules/tests/regression/battle-loss-state-transform.test.ts --maxWorkers 2 --no-color"
+      "exitCode": 0
     }
   ],
   "tests": {
-    "skipped": 29,
-    "collected": 90,
-    "passed": 61,
+    "failed": 0,
     "collectionComplete": true,
-    "failed": 0
+    "skipped": 32,
+    "collected": 117,
+    "passed": 85
   },
   "unverified": [
-    "Protected-main test gate must rerun on final head; previous 23 failed cases now have direct passing evidence.",
-    "Typecheck/client build and original integration review reused: production source unchanged since edbb9fe4.",
-    "Direct logs generated on exact final test-source bytes; commit only froze those already-validated bytes.",
-    "29 skipped cases are name filtering in match-session.test.ts to avoid full-game tests."
+    "Final protected-main CI pending for performance candidate.",
+    "At evidence capture source/test blobs equal immutable candidate97d4b503; docs/profiling artifacts were dirty. Exact pre-receipt tracked/untracked diff stored in working-tree-at-evidence-capture.patch; its SHA256 is workingTreeDiffSha256.",
+    "Prior accepted integration and 61 fixture tests reused; current commands bind81 capability passes plus4 authorized full-case passes and32 name-filtered cases."
   ],
-  "reviewer": "/root/a_runtime_merge_review PASS lifecycle four tests; /root/b_generated_closure_review PASS printed-ID/field four tests; original Runtime integration PASS edbb9fe4 reused",
-  "timestamp": "2026-11-29T04:33:04.2372756Z"
+  "reviewer": "/root/performance_final_review PASS (performance delta); prior full integration and fixture reviews PASS, inherited unchanged scope",
+  "timestamp": "2026-11-29T09:53:27.7949126Z"
 }
