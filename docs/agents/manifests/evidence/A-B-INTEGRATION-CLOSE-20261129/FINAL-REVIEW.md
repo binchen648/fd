@@ -16,3 +16,7 @@ This review accepts the integration candidate within the stated A/B scope. Prote
 ## Final compatibility increment
 
 The same independent reviewer subsequently issued PASS for edbb9fe4baa01ef4e7ff70a0b0b22f8af271e52f after checking the two-file ES2020/noUnusedLocals delta against 7847a6c3. Card and definition validation calls remain; own-property and final-element operations retain semantics. The reviewer verified final 14/14 direct regression, affected typecheck exit 0 and client production build exit 0 logs, and reused the original integration review for unchanged scope. No global tests were run by the reviewer. Published at https://github.com/binchen648/fd/pull/703#issuecomment-7250761404. CI remains a separate gate.
+
+## Final fixture increment
+
+Overall PASS for b937ecc9f7762444bccd9745333bf37aadb99749 from /root/a_runtime_merge_review, combining the original Runtime review with two independently reviewed four-file fixture groups (/root/a_runtime_merge_review and /root/b_generated_closure_review). No production source changed after edbb9fe4. Exact contract/lifecycle fixture fixes close the previous remote gate's 23 failures; final focused evidence is 61 pass / 29 name-filtered cases. Published at https://github.com/binchen648/fd/pull/703#issuecomment-7250970611. Protected-main CI remains mandatory.
