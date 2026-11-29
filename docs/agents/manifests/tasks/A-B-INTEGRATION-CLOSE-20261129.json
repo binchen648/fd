@@ -26,7 +26,7 @@
     "packages/rules/src/ability/revealed-card-mechanics.ts",
     "packages/rules/tests/regression/runtime-sigurd-revealed-source.test.ts"
   ],
-  "allowedScope": "Integrate fixed A Runtime and B generated delivery; repair exact CLI/printed-card/lifecycle fixtures; fix reserved shared Runtime ES2020 compatibility and measured performance only in interpreter.ts, match-session.ts, revealed-card-mechanics.ts. Task-local evidence/context generation allowed. Source/fixture paths must be reserved; no new card authoring or pack registration.",
+  "allowedScope": "Integrate fixed A Runtime and B generated delivery; repair exact CLI/printed-card/lifecycle fixtures; fix reserved shared Runtime ES2020 compatibility and measured performance only in interpreter.ts, match-session.ts, revealed-card-mechanics.ts. Task-local evidence/context generation allowed. Source/fixture paths must be reserved; no new card authoring or pack registration. Node20 worker profile refinement: share one native view calculation only within a single client projection while preserving independent DTOs; pass already-known physical cards in read-only trigger collection and reject unrelated trigger types before structural capability checks. No persistence or transaction clone semantics changes.",
   "forbiddenScope": [
     "Runtime source modifications outside the three explicitly reserved consumers or unrelated refactors",
     "Authoring/pack/generated-library edits in this A closure task",
@@ -47,7 +47,7 @@
     "tsc -b packages/contracts packages/content packages/rules",
     "client production build"
   ],
-  "status": "PERFORMANCE_REVIEW_PASS_CI_PENDING",
+  "status": "REPAIR_NODE20_PERFORMANCE",
   "proposalReview": "/root/b_generated_closure_review approved shared CLI test scope; production pack lists 11 servants",
   "value": "Close two stale assertions blocking integrated Runtime/content pipeline without changing gameplay or test strictness",
   "dependencies": [

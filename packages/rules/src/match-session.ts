@@ -2068,8 +2068,7 @@ function terrainSlotCount(state: GameState, locationId: LocationId): number {
 }
 
 
-function projectInteractionWindows(state: GameState, viewerId: string): MatchInteractionWindow[] {
-  const view = projectAbilityState(state, viewerId);
+function projectInteractionWindows(state: GameState, viewerId: string, view: AbilityPlayerView): MatchInteractionWindow[] {
   const windows: MatchInteractionWindow[] = [];
   const variableAction = view.legalActions.find((action) => action.type === 'activate_ability' && action.variableCosts?.length);
   if (variableAction?.type === 'activate_ability') {
@@ -2332,8 +2331,8 @@ export class MatchSession {
       .map((candidate) => candidate.locationId as LocationId))];
   }
 
-  private projectAbilityView(playerId: string): AbilityPlayerView {
-    const view = this.projectSessionView(projectAbilityState(this.state, playerId));
+  private projectAbilityView(playerId: string, nativeView = projectAbilityState(this.state, playerId)): AbilityPlayerView {
+    const view = this.projectSessionView(nativeView);
     const deploymentActions = this.legalDeploymentActions(playerId);
     return deploymentActions.length
       ? { ...view, legalActions: [...deploymentActions, ...view.legalActions] }
@@ -2674,7 +2673,11 @@ export class MatchSession {
   }
 
   projectToClientState(playerId = this.humanPlayerId): MatchClientState {
-    const view = this.projectAbilityView(playerId);
+    const nativeView = projectAbilityState(this.state, playerId);
+    // Build windows from the native view before Session-specific action filtering.
+    // Keep their DTO graph independent from the view returned to the client.
+    const interactionWindows = structuredClone(projectInteractionWindows(this.state, playerId, nativeView));
+    const view = this.projectAbilityView(playerId, nativeView);
     const outcome = this.standardOutcome();
     const reveal = matchReveal(this.state);
     const revealedCard = reveal?.kind === 'situation' ? situationById.get(reveal.originalId) : reveal ? eventCardById.get(reveal.originalId) : undefined;
@@ -2698,7 +2701,7 @@ export class MatchSession {
       phase: this.state.round.activePhase,
       priorityPlayerId: reveal?.controllerId ?? this.priorityPlayer()?.id ?? this.humanPlayerId,
       view,
-      interactionWindows: projectInteractionWindows(this.state, playerId),
+      interactionWindows,
       directives: [
         ...this.directiveViews().map(directive => ({ ...directive,
           ...(directive.payload ? { payload: this.projectEventPayload(directive.payload, hiddenEventIds) as Record<string, unknown> } : {}),

@@ -227,8 +227,8 @@ function player(s: GameState, id: string) {
 function card(s: GameState, id: string): CardInstance {
   const c = s.cards.find(c => c.instanceId === id); if (!c) reject('illegal_action', 'Card is not available'); return c;
 }
-function definition(s: GameState, id: string): AuthoringCard | undefined {
-  const physical = s.cards.find(candidate => candidate.instanceId === id);
+function definition(s: GameState, id: string, knownPhysical?: CardInstance): AuthoringCard | undefined {
+  const physical = knownPhysical ?? s.cards.find(candidate => candidate.instanceId === id);
   if (physical) {
     const base = runtime(s).cardState[id]?.temporaryAttack
       ? effectiveCardDefinition(s, id)
@@ -2782,16 +2782,20 @@ export function collectTriggeredAbilities(s: GameState, event: AbilityEvent): Tr
   const found: TriggeredAbility[] = [];
   for (const c of s.cards) {
     if (!battleEventControllerEligibleAfterScoring(s, event, c.controllerPlayerId)) continue;
-    for (const a of definition(s, c.instanceId)?.abilities ?? []) {
-      if (a.activation.trigger === 'after_player_deployed_to_battlefield' && supportsBattlefieldPlacement(definition(s,c.instanceId))) {
+    const sourceDefinition = definition(s, c.instanceId, c);
+    for (const a of sourceDefinition?.abilities ?? []) {
+      if (a.activation.trigger === 'after_player_deployed_to_battlefield' && supportsBattlefieldPlacement(sourceDefinition)) {
         const anchor = runtime(s).cardState[c.instanceId]?.boardLocationId;
         if (anchor && isBattlefield(s,anchor) && event.type === 'after_player_deployed_to_battlefield' && active(s,c.instanceId) &&
             anchor === event.locationId) found.push({cardInstanceId:c.instanceId,abilityId:a.id,controllerId:c.controllerPlayerId});
         continue;
       }
+      const ordinaryMatch = a.activation.trigger === event.type || (!a.activation.trigger && a.kind === 'phase_action' && a.activation.opens === event.type);
+      if (!ordinaryMatch && event.type !== 'after_battle_ended') continue;
       const matches = isCrowdedTerminalCloseAbility({...a}, true)
         ? event.type === 'after_battle_ended'
-        : a.activation.trigger === event.type || (!a.activation.trigger && a.kind === 'phase_action' && a.activation.opens === event.type);
+        : ordinaryMatch;
+      if (!matches) continue;
       if (event.type === 'while_active') {
         const transformed = runtime(s).transformedReturnSilenceSourceCardIds?.includes(c.instanceId) === true;
         const isSoulDragState = a.effects.some((effect) => effect.type === 'soul_drag_power_bonus');

@@ -1,5 +1,6 @@
 import { referenceSevenServants } from './acceptance/seven-roster-test-helpers';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import * as abilityInterpreter from '../src/ability/interpreter';
 
 import contentLibrary from '../../../data/generated/fd-playtest-v1.content-library.json';
 import { createMatchSession as createProductionMatchSession, restoreMatchSession, restoreSession } from '../src/match-session';
@@ -378,7 +379,21 @@ describe('MatchSession semi-auto runtime', () => {
       group: { groupId: 'test-group', policy: 'only_one_effect_may_activate_per_window' },
     });
 
-    const window = session.projectToClientState('p1').interactionWindows.find((candidate) => candidate.id === 'test-response-window');
+    const beforeProjection = structuredClone(session.state);
+    const nativeProjection = vi.spyOn(abilityInterpreter, 'projectAbilityState');
+    let projected: ReturnType<typeof session.projectToClientState>;
+    try {
+      projected = session.projectToClientState('p1');
+      expect(nativeProjection).toHaveBeenCalledTimes(1);
+    } finally {
+      nativeProjection.mockRestore();
+    }
+    expect(session.state).toEqual(beforeProjection);
+    const window = projected.interactionWindows.find((candidate) => candidate.id === 'test-response-window');
+    const windowAction = window!.legalActions[0]!;
+    const viewAction = projected.view.legalActions.find(action => action.type === windowAction.type);
+    expect(viewAction).toBeDefined();
+    expect(windowAction).not.toBe(viewAction);
 
     expect(window).toMatchObject({
       kind: 'response',
