@@ -28,3 +28,5 @@ PASS for 97d4b50326b53b8cfe7a2c291471d51ab004b8c9 from /root/performance_final_r
 ## Final Node20 and direct-client increment
 
 Independent PASS from /root/performance_final_review for 30cfa5e64d1fe19d4027ce9349d1c0a5e6fd9e22. Runtime readonly projection and trigger-collection delta reviewed; final two client fixtures preserve all assertions and add exact printed power/cost expectations. Reviewer independently reran28/28 client cases on Node20.20.2, verified8 command-log hashes and183pass/31filtered/0fail totals, and inherited earlier unchanged integration reviews. Metadata changedFiles and dirty-capture snapshot have been refreshed; Receipt Validator exit0/errors[]. Public record: https://github.com/binchen648/fd/pull/703#issuecomment-7254556587. Protected-main CI remains mandatory.
+
+Final metadata seal: source candidate30cfa5e6; review attestationd1179990; synchronization670cf93b. Local Node20 evidence and independent PASS are sealed. Only protected-main checks and ordinary merge remain.
