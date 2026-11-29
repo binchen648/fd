@@ -6,6 +6,7 @@ import { createSeededGameState } from '../../src/tools/seeded-state';
 import { getEffectiveCardAttributes } from '../../src/ability/card-instance-state';
 import { stageBattleTerminalEvent, flushBattleTerminalEvent } from '../../src/ability/battle-terminal';
 import { compileExecutableCardPack } from '../../src/ability/executable-card-pack';
+import { grantedBasicDoubleRemoveAbility } from '../../src/ability/revealed-card-mechanics';
 
 function compileSigurd() {
   const archive = JSON.parse(readFileSync('packages/rules/tests/fixtures/b18-sigurd.json', 'utf8'));
@@ -43,6 +44,16 @@ function setup(...cards: [string, string, string, 'hand' | 'skill'][]) {
   return state;
 }
 type State = ReturnType<typeof setup>;
+it('does not inspect reveal state for physical sources without the granting rule', () => {
+  const state = setup(['basic', BASIC, 'p1', 'hand'], ['unrelated', GRAM, 'p1', 'skill']);
+  let unrelatedReads = 0;
+  Object.defineProperty(state.abilityRuntime!.cardState, 'unrelated', {
+    enumerable: true,
+    get() { unrelatedReads++; return undefined; },
+  });
+  expect(grantedBasicDoubleRemoveAbility(state, 'basic')).toBeUndefined();
+  expect(unrelatedReads).toBe(0);
+});
 function play(state: State, id: string, actor = 'p1') {
   state.round.prioritySeat = state.players.find(player => player.id === actor)!.seat;
   const result = rules.dispatchAbilityCommand(state, actor, {type: 'play_card', cardInstanceId: id});

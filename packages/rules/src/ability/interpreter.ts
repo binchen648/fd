@@ -229,7 +229,12 @@ function card(s: GameState, id: string): CardInstance {
 }
 function definition(s: GameState, id: string): AuthoringCard | undefined {
   const physical = s.cards.find(candidate => candidate.instanceId === id);
-  if (physical) return withPhaseReplacement(s, id, effectiveCardDefinition(s, id));
+  if (physical) {
+    const base = runtime(s).cardState[id]?.temporaryAttack
+      ? effectiveCardDefinition(s, id)
+      : runtime(s).pack.cards[physical.definitionId];
+    return withPhaseReplacement(s, id, base);
+  }
   const eventPlacement = eventRulePlacementByInstance(s, id);
   return eventPlacement ? runtime(s).pack.eventRules?.[eventPlacement.eventCardId] : undefined;
 }
@@ -2728,6 +2733,9 @@ function manaGrantOpponents(s: GameState, controllerId: string): string[] {
 
 export function resolveMandatoryCombatManaGrants(s: GameState, playerId: string): boolean {
   if (s.round.activePhase !== 'battle' || s.round.prioritySeat !== player(s,playerId).seat) return true;
+  if (!s.cards.some(source => source.controllerPlayerId === playerId &&
+    definition(s, source.instanceId)?.abilities.some(ability =>
+      ability.kind === 'phase_action' && isAcceptedGrantSameLocationOpponentsManaAbility(ability)))) return true;
   const copy=structuredClone(s);
   copyOpponentCloseToOneServerAuthority(s,copy);
   copyBattlefieldAttackOfferServerAuthority(s,copy);

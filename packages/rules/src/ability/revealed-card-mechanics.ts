@@ -100,8 +100,8 @@ function controllerHasRevealedGrantSource(state: GameState, controllerId: string
   return state.cards.some((candidate) => {
     const definition = runtime.pack.cards[candidate.definitionId];
     return candidate.ownerPlayerId === controllerId && candidate.controllerPlayerId === controllerId &&
-      physicalCardWasRevealed(state, candidate.instanceId) && definition?.mode === 'automatic' &&
-      definition.abilities.some(isAcceptedRevealedBasicGrantMarkerAbility);
+      definition?.mode === 'automatic' && definition.abilities.some(isAcceptedRevealedBasicGrantMarkerAbility) &&
+      physicalCardWasRevealed(state, candidate.instanceId);
   });
 }
 
