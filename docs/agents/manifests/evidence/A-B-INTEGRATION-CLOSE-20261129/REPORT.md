@@ -24,4 +24,6 @@ Independent reviewer /root/b_generated_closure_review rebuilt the snapshot, chec
 
 Receipt Validator: exit 0, `VALID_WITH_UNVERIFIED`, errors empty. This validates evidence structure, not production admission or independent PASS.
 
-At final remote check, main remains `56a4aa2e5cfab268a66ac7f39dd985262005a5d1`. No push or main merge performed. Recovery: authorized knowledge-index owner supplies queryable reviewer contexts, then independent reviewer completes remaining A audit and signs the unified candidate before merge.
+Integrated independent review subsequently returned PASS for e498b203. See FINAL-REVIEW.md and docs/reviews/phase3/P3-A-B-RUNTIME-INTEGRATION-20261129-review.json. The reviewer checked the remaining non-conflict production scope through two 22-path module reviews; original code and generated evidence remain unchanged. UNKNOWN is no longer a review blocker.
+
+PR https://github.com/binchen648/fd/pull/703 publishes the integration. Independent review publication: https://github.com/binchen648/fd/pull/703#issuecomment-7250647317. Attestation commit 4247bf69; synchronization commit e3386b9a. Protected-main build/test/policy gates remain separate and pending. No main merge is claimed by this report.
