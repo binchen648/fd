@@ -24,9 +24,11 @@
     "packages/rules/tests/regression/round-transition.test.ts",
     "packages/rules/tests/regression/battle-loss-state-transform.test.ts",
     "packages/rules/src/ability/revealed-card-mechanics.ts",
-    "packages/rules/tests/regression/runtime-sigurd-revealed-source.test.ts"
+    "packages/rules/tests/regression/runtime-sigurd-revealed-source.test.ts",
+    "apps/client/src/state/fd-asset-registry.test.ts",
+    "apps/client/src/state/remote-room-fixture.test.ts"
   ],
-  "allowedScope": "Integrate fixed A Runtime and B generated delivery; repair exact CLI/printed-card/lifecycle fixtures; fix reserved shared Runtime ES2020 compatibility and measured performance only in interpreter.ts, match-session.ts, revealed-card-mechanics.ts. Task-local evidence/context generation allowed. Source/fixture paths must be reserved; no new card authoring or pack registration. Node20 worker profile refinement: share one native view calculation only within a single client projection while preserving independent DTOs; pass already-known physical cards in read-only trigger collection and reject unrelated trigger types before structural capability checks. No persistence or transaction clone semantics changes.",
+  "allowedScope": "Integrate fixed A Runtime and B generated delivery; repair exact CLI/printed-card/lifecycle fixtures; fix reserved shared Runtime ES2020 compatibility and measured performance only in interpreter.ts, match-session.ts, revealed-card-mechanics.ts. Task-local evidence/context generation allowed. Source/fixture paths must be reserved; no new card authoring or pack registration. Node20 worker profile refinement: share one native view calculation only within a single client projection while preserving independent DTOs; pass already-known physical cards in read-only trigger collection and reject unrelated trigger types before structural capability checks. No persistence or transaction clone semantics changes. Align the two direct client-test fixtures with the already-approved printed-ID/power contract, without changing client production code.",
   "forbiddenScope": [
     "Runtime source modifications outside the three explicitly reserved consumers or unrelated refactors",
     "Authoring/pack/generated-library edits in this A closure task",

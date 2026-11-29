@@ -108,15 +108,21 @@ it('shows the printed color, power, and art of real seven-seat opening attacks',
   for (let seat = 1; seat <= 7; seat++) {
     const fixture = projectRemoteRoomFixture(room.getProjection(`seat-${seat}`))!;
     for (const card of fixture.cards.filter(card => fixture.self.hand.includes(card.instanceId))) {
-      const parts = /^basic\.(strength|agility|magecraft)\.([1-5])$/.exec(card.definitionId);
+      const parts = /^card\.card([abq])([1-5])$/.exec(card.definitionId);
       if (!parts) continue;
-      types.add(parts[1]!);
+      const type = ({ a: 'magecraft', b: 'strength', q: 'agility' } as Record<string, string>)[parts[1]!]!;
+      types.add(type);
+      const index = Number(parts[2]) - 1;
+      const power = [2, 3, 4, 5, 7][index]!;
+      const cost = [0, 0, 0, 1, 3][index]!;
       const definition = session.state.abilityRuntime!.pack.cards[card.definitionId]!;
       expect(card.name).toBe(definition.name);
       expect(card.power).toBe(definition.cardFace.basePower);
       expect(card.cost).toBe(definition.cardFace.cost);
+      expect(card.power).toBe(power);
+      expect(card.cost).toBe(cost);
       expect(card.keywords).toEqual(definition.cardFace.attributes);
-      expect(card.imageUrl).toBe(`/assets/fd/cards/basic-${parts[1]}-${parts[2]}.svg`);
+      expect(card.imageUrl).toBe(cost > 0 ? '/assets/fd/placeholders/card.svg' : `/assets/fd/cards/basic-${type}-${power}.svg`);
     }
   }
   expect([...types].sort()).toEqual(['agility', 'magecraft', 'strength']);

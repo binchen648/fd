@@ -24,7 +24,9 @@
     "packages/rules/tests/regression/round-transition.test.ts",
     "packages/rules/tests/regression/battle-loss-state-transform.test.ts",
     "packages/rules/src/ability/revealed-card-mechanics.ts",
-    "packages/rules/tests/regression/runtime-sigurd-revealed-source.test.ts"
+    "packages/rules/tests/regression/runtime-sigurd-revealed-source.test.ts",
+    "apps/client/src/state/fd-asset-registry.test.ts",
+    "apps/client/src/state/remote-room-fixture.test.ts"
   ],
   "reservationStatus": "RESERVED",
   "createdAt": "2026-11-29T03:53:19.1334157Z"
