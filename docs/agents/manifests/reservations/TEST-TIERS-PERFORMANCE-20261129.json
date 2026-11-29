@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "reservationId": "TEST-TIERS-PERFORMANCE-20261129",
+  "taskId": "TEST-TIERS-PERFORMANCE-20261129",
+  "owner": "A",
+  "baseCommit": "f2ed337ec9293dbeacb82c3d09a51d68d40bccd8",
+  "branch": "codex/servant-production-intake-20261129",
+  "worktree": "D:/fd-validation/servant-production-intake-20261129",
+  "reservedFiles": [
+    "vitest.config.ts",
+    "apps/server/vitest.config.ts",
+    "apps/client/vitest.config.ts",
+    ".github/workflows/test.yml",
+    "scripts/testing/test-policy.ts",
+    "scripts/testing/performance-reporter.ts",
+    "scripts/testing/performance-baseline.json",
+    "scripts/tests/test-tiers-performance.test.ts",
+    "packages/rules/tests/match-session.test.ts",
+    "packages/rules/tests/acceptance/seven-roster-full-match.test.ts",
+    "packages/rules/tests/regression/full-seven-player-match.test.ts",
+    "apps/server/src/full-seven-player-match.test.ts",
+    "docs/agents/manifests/tasks/TEST-TIERS-PERFORMANCE-20261129.json",
+    "docs/agents/manifests/reservations/TEST-TIERS-PERFORMANCE-20261129.json",
+    "docs/agents/manifests/receipts/TEST-TIERS-PERFORMANCE-20261129.json",
+    "docs/agents/manifests/evidence/TEST-TIERS-PERFORMANCE-20261129/**",
+    "docs/reviews/phase3/TEST-TIERS-PERFORMANCE-20261129-review.json"
+  ],
+  "reservationStatus": "RESERVED"
+}

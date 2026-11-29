@@ -12,6 +12,7 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     
     steps:
       - uses: actions/checkout@v4
@@ -28,13 +29,25 @@ jobs:
         run: npm ci
       
       - name: TypeScript check
+        id: typecheck
         run: npm run typecheck
       
       - name: Run tests
         run: npm run test:ci
 
       - name: Client tests
+        if: ${{ !cancelled() && steps.typecheck.outcome == 'success' }}
         run: npm run test:client
 
       - name: Server tests
+        if: ${{ !cancelled() && steps.typecheck.outcome == 'success' }}
         run: npm test --workspace @fd/server
+
+      - name: Save test timing and performance history
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-performance-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/test-performance/*.json
+          retention-days: 14
+          if-no-files-found: warn

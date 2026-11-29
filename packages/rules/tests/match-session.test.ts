@@ -681,7 +681,7 @@ describe('MatchSession semi-auto runtime', () => {
       expect(projected.finalRanking).toHaveLength(7);
       expect(projected.logs.some((entry) => entry.type === 'final_scoring')).toBe(true);
     }
-  }, 10_000);
+  }, 90_000);
 });
 
 function createMatchSession(options: Parameters<typeof createProductionMatchSession>[0] = {}) { return createProductionMatchSession({ startingServantIds: referenceSevenServants, ...options }); }

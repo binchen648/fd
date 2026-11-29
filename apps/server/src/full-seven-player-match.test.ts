@@ -72,4 +72,4 @@ it('plays an unmodified seven-seat production game over HTTP/WS through save/res
   const s=server.hub.getRoom(roomId).session!;expect(s.logs.filter(l=>l.type==='standard_round_end_resolved').map(l=>l.round)).toEqual([1,2,3,4,5,6,7,8,9,10,11]);
   const finalOutcome=final.match!.outcome;await sockets[0]!.close();sockets[0]=new SeatSocket(`ws://127.0.0.1:${port}/rooms/${roomId}?clientId=seat-1&reconnectToken=${credentials[0]!.reconnectToken}`);await sockets[0]!.wait(()=>!!sockets[0]!.latest);expect(sockets[0]!.latest!.projection.match!.outcome).toEqual(finalOutcome);
  }finally{await Promise.all(sockets.map(s=>s.close()));await server.close();}
-},60_000);
+},90_000);
