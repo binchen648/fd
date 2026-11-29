@@ -13615,6 +13615,358 @@
         "playKind": "attack",
         "destinationZone": "attack_area"
       },
+      "card.carda1": {
+        "id": "card.carda1",
+        "name": "低位魔法",
+        "cardType": "basic_attack",
+        "cardFace": {
+          "typeLabel": "魔术",
+          "attributes": [
+            "魔术"
+          ],
+          "cost": 0,
+          "basePower": 2
+        },
+        "playTiming": {
+          "phase": "action",
+          "window": "controller_play_card_window"
+        },
+        "playRequirements": [],
+        "abilities": [],
+        "mode": "automatic",
+        "playKind": "attack",
+        "destinationZone": "attack_area"
+      },
+      "card.carda2": {
+        "id": "card.carda2",
+        "name": "中位魔法",
+        "cardType": "basic_attack",
+        "cardFace": {
+          "typeLabel": "魔术",
+          "attributes": [
+            "魔术"
+          ],
+          "cost": 0,
+          "basePower": 3
+        },
+        "playTiming": {
+          "phase": "action",
+          "window": "controller_play_card_window"
+        },
+        "playRequirements": [],
+        "abilities": [],
+        "mode": "automatic",
+        "playKind": "attack",
+        "destinationZone": "attack_area"
+      },
+      "card.carda3": {
+        "id": "card.carda3",
+        "name": "高位魔法",
+        "cardType": "basic_attack",
+        "cardFace": {
+          "typeLabel": "魔术",
+          "attributes": [
+            "魔术"
+          ],
+          "cost": 0,
+          "basePower": 4
+        },
+        "playTiming": {
+          "phase": "action",
+          "window": "controller_play_card_window"
+        },
+        "playRequirements": [],
+        "abilities": [],
+        "mode": "automatic",
+        "playKind": "attack",
+        "destinationZone": "attack_area"
+      },
+      "card.carda4": {
+        "id": "card.carda4",
+        "name": "高位魔法",
+        "cardType": "basic_attack",
+        "cardFace": {
+          "typeLabel": "魔术",
+          "attributes": [
+            "魔术"
+          ],
+          "cost": 1,
+          "basePower": 5
+        },
+        "playTiming": {
+          "phase": "action",
+          "window": "controller_play_card_window"
+        },
+        "playRequirements": [],
+        "abilities": [],
+        "mode": "automatic",
+        "playKind": "attack",
+        "destinationZone": "attack_area"
+      },
+      "card.carda5": {
+        "id": "card.carda5",
+        "name": "狂战士魔法1",
+        "cardType": "basic_attack",
+        "cardFace": {
+          "typeLabel": "魔术",
+          "attributes": [
+            "魔术"
+          ],
+          "cost": 3,
+          "basePower": 7
+        },
+        "playTiming": {
+          "phase": "action",
+          "window": "controller_play_card_window"
+        },
+        "playRequirements": [],
+        "abilities": [],
+        "mode": "automatic",
+        "playKind": "attack",
+        "destinationZone": "attack_area"
+      },
+      "card.cardb1": {
+        "id": "card.cardb1",
+        "name": "迫击",
+        "cardType": "basic_attack",
+        "cardFace": {
+          "typeLabel": "力量",
+          "attributes": [
+            "力量"
+          ],
+          "cost": 0,
+          "basePower": 2
+        },
+        "playTiming": {
+          "phase": "action",
+          "window": "controller_play_card_window"
+        },
+        "playRequirements": [],
+        "abilities": [],
+        "mode": "automatic",
+        "playKind": "attack",
+        "destinationZone": "attack_area"
+      },
+      "card.cardb2": {
+        "id": "card.cardb2",
+        "name": "强打",
+        "cardType": "basic_attack",
+        "cardFace": {
+          "typeLabel": "力量",
+          "attributes": [
+            "力量"
+          ],
+          "cost": 0,
+          "basePower": 3
+        },
+        "playTiming": {
+          "phase": "action",
+          "window": "controller_play_card_window"
+        },
+        "playRequirements": [],
+        "abilities": [],
+        "mode": "automatic",
+        "playKind": "attack",
+        "destinationZone": "attack_area"
+      },
+      "card.cardb3": {
+        "id": "card.cardb3",
+        "name": "浑身的一击",
+        "cardType": "basic_attack",
+        "cardFace": {
+          "typeLabel": "力量",
+          "attributes": [
+            "力量"
+          ],
+          "cost": 0,
+          "basePower": 4
+        },
+        "playTiming": {
+          "phase": "action",
+          "window": "controller_play_card_window"
+        },
+        "playRequirements": [],
+        "abilities": [],
+        "mode": "automatic",
+        "playKind": "attack",
+        "destinationZone": "attack_area"
+      },
+      "card.cardb4": {
+        "id": "card.cardb4",
+        "name": "会心的一击",
+        "cardType": "basic_attack",
+        "cardFace": {
+          "typeLabel": "力量",
+          "attributes": [
+            "力量"
+          ],
+          "cost": 1,
+          "basePower": 5
+        },
+        "playTiming": {
+          "phase": "action",
+          "window": "controller_play_card_window"
+        },
+        "playRequirements": [],
+        "abilities": [],
+        "mode": "automatic",
+        "playKind": "attack",
+        "destinationZone": "attack_area"
+      },
+      "card.cardb5": {
+        "id": "card.cardb5",
+        "name": "狂战士力量1",
+        "cardType": "basic_attack",
+        "cardFace": {
+          "typeLabel": "力量",
+          "attributes": [
+            "力量"
+          ],
+          "cost": 3,
+          "basePower": 7
+        },
+        "playTiming": {
+          "phase": "action",
+          "window": "controller_play_card_window"
+        },
+        "playRequirements": [],
+        "abilities": [],
+        "mode": "automatic",
+        "playKind": "attack",
+        "destinationZone": "attack_area"
+      },
+      "card.cardb6": {
+        "id": "card.cardb6",
+        "name": "狂战士力量2",
+        "cardType": "basic_attack",
+        "cardFace": {
+          "typeLabel": "力量",
+          "attributes": [
+            "力量"
+          ],
+          "cost": 5,
+          "basePower": 9
+        },
+        "playTiming": {
+          "phase": "action",
+          "window": "controller_play_card_window"
+        },
+        "playRequirements": [],
+        "abilities": [],
+        "mode": "automatic",
+        "playKind": "attack",
+        "destinationZone": "attack_area"
+      },
+      "card.cardq1": {
+        "id": "card.cardq1",
+        "name": "翻弄",
+        "cardType": "basic_attack",
+        "cardFace": {
+          "typeLabel": "迅捷",
+          "attributes": [
+            "迅捷"
+          ],
+          "cost": 0,
+          "basePower": 2
+        },
+        "playTiming": {
+          "phase": "action",
+          "window": "controller_play_card_window"
+        },
+        "playRequirements": [],
+        "abilities": [],
+        "mode": "automatic",
+        "playKind": "attack",
+        "destinationZone": "attack_area"
+      },
+      "card.cardq2": {
+        "id": "card.cardq2",
+        "name": "瞬间移动",
+        "cardType": "basic_attack",
+        "cardFace": {
+          "typeLabel": "迅捷",
+          "attributes": [
+            "迅捷"
+          ],
+          "cost": 0,
+          "basePower": 3
+        },
+        "playTiming": {
+          "phase": "action",
+          "window": "controller_play_card_window"
+        },
+        "playRequirements": [],
+        "abilities": [],
+        "mode": "automatic",
+        "playKind": "attack",
+        "destinationZone": "attack_area"
+      },
+      "card.cardq3": {
+        "id": "card.cardq3",
+        "name": "瞬间的一击",
+        "cardType": "basic_attack",
+        "cardFace": {
+          "typeLabel": "迅捷",
+          "attributes": [
+            "迅捷"
+          ],
+          "cost": 0,
+          "basePower": 4
+        },
+        "playTiming": {
+          "phase": "action",
+          "window": "controller_play_card_window"
+        },
+        "playRequirements": [],
+        "abilities": [],
+        "mode": "automatic",
+        "playKind": "attack",
+        "destinationZone": "attack_area"
+      },
+      "card.cardq4": {
+        "id": "card.cardq4",
+        "name": "刹那的一击",
+        "cardType": "basic_attack",
+        "cardFace": {
+          "typeLabel": "迅捷",
+          "attributes": [
+            "迅捷"
+          ],
+          "cost": 1,
+          "basePower": 5
+        },
+        "playTiming": {
+          "phase": "action",
+          "window": "controller_play_card_window"
+        },
+        "playRequirements": [],
+        "abilities": [],
+        "mode": "automatic",
+        "playKind": "attack",
+        "destinationZone": "attack_area"
+      },
+      "card.cardq5": {
+        "id": "card.cardq5",
+        "name": "狂战士迅捷1",
+        "cardType": "basic_attack",
+        "cardFace": {
+          "typeLabel": "迅捷",
+          "attributes": [
+            "迅捷"
+          ],
+          "cost": 3,
+          "basePower": 7
+        },
+        "playTiming": {
+          "phase": "action",
+          "window": "controller_play_card_window"
+        },
+        "playRequirements": [],
+        "abilities": [],
+        "mode": "automatic",
+        "playKind": "attack",
+        "destinationZone": "attack_area"
+      },
       "basic.preparation": {
         "id": "basic.preparation",
         "name": "远隔操作",
@@ -15004,152 +15356,152 @@
     },
     "decks": {
       "servant.artoriac": [
-        "basic.agility.2",
-        "basic.agility.2",
-        "basic.agility.3",
-        "basic.magecraft.2",
-        "basic.magecraft.3",
-        "basic.magecraft.3",
-        "basic.magecraft.4",
-        "basic.magecraft.4",
-        "basic.magecraft.5",
+        "card.cardq2",
+        "card.cardq2",
+        "card.cardq3",
+        "card.carda2",
+        "card.carda3",
+        "card.carda3",
+        "card.carda4",
+        "card.carda4",
+        "card.carda5",
         "servant.artoriac.skill.sc-artoriac-4",
         "servant.artoriac.skill.sc-artoriac-5",
         "servant.artoriac.skill.sc-artoriac-6"
       ],
       "servant.drake": [
-        "basic.strength.2",
-        "basic.strength.3",
-        "basic.strength.3",
-        "basic.agility.2",
-        "basic.agility.3",
-        "basic.agility.3",
-        "basic.agility.4",
-        "basic.agility.5",
+        "card.cardb2",
+        "card.cardb3",
+        "card.cardb3",
+        "card.cardq2",
+        "card.cardq3",
+        "card.cardq3",
+        "card.cardq4",
+        "card.cardq5",
         "basic.luck",
         "basic.surveil",
         "basic.surveil",
         "basic.surveil"
       ],
       "servant.achilles": [
-        "basic.strength.2",
-        "basic.strength.3",
-        "basic.strength.4",
-        "basic.strength.5",
-        "basic.agility.2",
-        "basic.agility.3",
-        "basic.agility.4",
-        "basic.agility.4",
-        "basic.agility.5",
+        "card.cardb2",
+        "card.cardb3",
+        "card.cardb4",
+        "card.cardb5",
+        "card.cardq2",
+        "card.cardq3",
+        "card.cardq4",
+        "card.cardq4",
+        "card.cardq5",
         "basic.luck",
         "basic.surveil",
         "basic.surveil"
       ],
       "servant.artoria-alt": [
-        "basic.strength.2",
-        "basic.strength.3",
-        "basic.strength.4",
-        "basic.strength.5",
-        "basic.strength.5",
-        "basic.strength.5",
-        "basic.agility.2",
-        "basic.magecraft.2",
-        "basic.magecraft.2",
-        "basic.magecraft.3",
+        "card.cardb2",
+        "card.cardb3",
+        "card.cardb4",
+        "card.cardb5",
+        "card.cardb5",
+        "card.cardb5",
+        "card.cardq2",
+        "card.carda2",
+        "card.carda2",
+        "card.carda3",
         "basic.luck",
         "basic.surveil"
       ],
       "servant.ereshkigal": [
-        "basic.strength.2",
-        "basic.strength.4",
-        "basic.agility.2",
-        "basic.agility.3",
-        "basic.agility.3",
-        "basic.agility.4",
-        "basic.magecraft.2",
-        "basic.magecraft.4",
-        "basic.magecraft.5",
+        "card.cardb2",
+        "card.cardb4",
+        "card.cardq2",
+        "card.cardq3",
+        "card.cardq3",
+        "card.cardq4",
+        "card.carda2",
+        "card.carda4",
+        "card.carda5",
         "basic.luck",
         "basic.preparation",
         "basic.preparation"
       ],
       "servant.tomoe": [
-        "basic.strength.3",
-        "basic.strength.4",
-        "basic.strength.5",
-        "basic.strength.5",
-        "basic.agility.2",
-        "basic.agility.2",
-        "basic.agility.3",
-        "basic.agility.3",
-        "basic.agility.4",
+        "card.cardb3",
+        "card.cardb4",
+        "card.cardb5",
+        "card.cardb5",
+        "card.cardq2",
+        "card.cardq2",
+        "card.cardq3",
+        "card.cardq3",
+        "card.cardq4",
         "basic.luck",
         "basic.surveil",
         "basic.preparation"
       ],
       "servant.kintoki": [
-        "basic.strength.2",
-        "basic.strength.3",
-        "basic.strength.5",
-        "basic.strength.5",
-        "basic.strength.5",
-        "basic.strength.5",
-        "basic.agility.2",
-        "basic.agility.2",
-        "basic.agility.4",
-        "basic.agility.5",
+        "card.cardb2",
+        "card.cardb3",
+        "card.cardb5",
+        "card.cardb5",
+        "card.cardb5",
+        "card.cardb5",
+        "card.cardq2",
+        "card.cardq2",
+        "card.cardq4",
+        "card.cardq5",
         "basic.luck",
         "basic.luck"
       ],
       "servant.euryale": [
-        "basic.strength.1",
-        "basic.strength.2",
-        "basic.agility.1",
-        "basic.agility.1",
-        "basic.agility.1",
-        "basic.agility.2",
-        "basic.agility.4",
-        "basic.magecraft.1",
-        "basic.magecraft.2",
-        "basic.magecraft.2",
+        "card.cardb1",
+        "card.cardb2",
+        "card.cardq1",
+        "card.cardq1",
+        "card.cardq1",
+        "card.cardq2",
+        "card.cardq4",
+        "card.carda1",
+        "card.carda2",
+        "card.carda2",
         "card.x-divine-core",
         "card.x-divine-core"
       ],
       "servant.kinggil": [
-        "basic.strength.1",
-        "basic.strength.2",
-        "basic.strength.2",
-        "basic.agility.1",
-        "basic.agility.2",
-        "basic.agility.2",
-        "basic.magecraft.2",
-        "basic.magecraft.3",
-        "basic.magecraft.4",
+        "card.cardb1",
+        "card.cardb2",
+        "card.cardb2",
+        "card.cardq1",
+        "card.cardq2",
+        "card.cardq2",
+        "card.carda2",
+        "card.carda3",
+        "card.carda4",
         "basic.luck",
         "basic.preparation",
         "basic.preparation"
       ],
       "servant.medea": [
-        "basic.agility.1",
-        "basic.agility.2",
-        "basic.agility.3",
-        "basic.magecraft.1",
-        "basic.magecraft.2",
-        "basic.magecraft.2",
-        "basic.magecraft.3",
-        "basic.magecraft.3",
-        "basic.magecraft.4",
+        "card.cardq1",
+        "card.cardq2",
+        "card.cardq3",
+        "card.carda1",
+        "card.carda2",
+        "card.carda2",
+        "card.carda3",
+        "card.carda3",
+        "card.carda4",
         "basic.surveil",
         "basic.luck",
         "basic.preparation"
       ],
       "servant.jeanne": [
-        "basic.strength.1",
-        "basic.strength.2",
-        "basic.strength.3",
-        "basic.agility.1",
-        "basic.agility.2",
-        "basic.magecraft.2",
+        "card.cardb1",
+        "card.cardb2",
+        "card.cardb3",
+        "card.cardq1",
+        "card.cardq2",
+        "card.carda2",
         "basic.luck",
         "basic.luck",
         "basic.luck",
@@ -15165,11 +15517,11 @@
       "master.maiya": "master.maiya.command-spell",
       "master.irisviel": "master.irisviel.command-spell"
     },
-    "definitionHash": "08813391aca7acc0e9c2845790a3ef725704f35483bca56a73961862081899fb",
+    "definitionHash": "bfcab33bbcc768fd7829ab84ebdcebdc0d0e6c3e7f6781593ecb848d88414a69",
     "contentIdentity": {
       "packId": "fd-playtest-v1",
       "version": 1,
-      "definitionHash": "08813391aca7acc0e9c2845790a3ef725704f35483bca56a73961862081899fb"
+      "definitionHash": "bfcab33bbcc768fd7829ab84ebdcebdc0d0e6c3e7f6781593ecb848d88414a69"
     },
     "sourceMap": {
       "master.kayneth.skill.double-master": {
