@@ -14,7 +14,8 @@ describe('Selective servant production intake on the real seven-seat roster', ()
     const state=createSeededGameState({activeSeats:[1,2,3]});
     state.round.activePhase='action';
     state.players[0]!.locationId='miyama_town';
-    state.players[1]!.locationId='shinto';
+    state.players[1]!.locationId='magic_workshop';
+    state.players[1]!.mana=5;
     state.players[2]!.locationId=engaged?'miyama_town':'shinto';
     state.cards=[{instanceId:'armor',definitionId:'servant.siegfried.skill.sc-siegfried-2',ownerPlayerId:'p1',controllerPlayerId:'p1',zone:'field',visibility:{scope:'public'}}];
     initializeAbilityRuntime(state,loadAuthoringJson(archive));
