@@ -24,6 +24,6 @@
     "packages/rules/tests/regression/round-transition.test.ts",
     "packages/rules/tests/regression/battle-loss-state-transform.test.ts"
   ],
-  "reservationStatus": "RESERVED",
+  "reservationStatus": "RELEASED",
   "createdAt": "2026-11-29T03:53:19.1334157Z"
 }
