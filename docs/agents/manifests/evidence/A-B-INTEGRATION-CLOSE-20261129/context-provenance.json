@@ -1,0 +1,162 @@
+{
+  "root": "D:\\fd-validation\\a-b-integration-close-20261129",
+  "head": "44e3c6bad48e764bbfd6e2c12f142746bb3ccfd2",
+  "provenance": [
+    {
+      "source": "D:/fd/tools/fdkb.mjs",
+      "relative": "tools/fdkb.mjs",
+      "sha256": "468ef54eca8e5d8006284a2570949686bb1d273efadc08be3aa6aea81f3b6539"
+    },
+    {
+      "source": "D:\\fd-validation\\a-b-integration-close-20261129\\docs\\agents\\manifests\\tasks\\A-ASSET-01.json",
+      "relative": "docs/agents/manifests/tasks/A-ASSET-01.json",
+      "sha256": "294d22d34e6ee6001216df52b8bad6da80beb1750fb98f8bc30b4ddc3efda1dd"
+    },
+    {
+      "source": "D:\\fd-validation\\a-b-integration-close-20261129\\docs\\agents\\manifests\\tasks\\A-B-FIELD-CLOSEOUT-20261107.json",
+      "relative": "docs/agents/manifests/tasks/A-B-FIELD-CLOSEOUT-20261107.json",
+      "sha256": "6600bdf411789cc51180d53a6e117f4c0fe845d2332b7a7e3fba44531fec2b1f"
+    },
+    {
+      "source": "D:\\fd-validation\\a-b-integration-close-20261129\\docs\\agents\\manifests\\tasks\\A-B-INTEGRATION-CLOSE-20261129.json",
+      "relative": "docs/agents/manifests/tasks/A-B-INTEGRATION-CLOSE-20261129.json",
+      "sha256": "c55bc29381ea7f15ea023268f5f773a13b46fb6095656ad08b4b12608e480597"
+    },
+    {
+      "source": "D:\\fd-validation\\a-b-integration-close-20261129\\docs\\agents\\manifests\\tasks\\A-BASIC-CARD-FACES.json",
+      "relative": "docs/agents/manifests/tasks/A-BASIC-CARD-FACES.json",
+      "sha256": "d3c1e1840a7b7566dc34777dbf4a33a5d213f8b9ddecc2520cdaa38888773c7f"
+    },
+    {
+      "source": "D:\\fd-validation\\a-b-integration-close-20261129\\docs\\agents\\manifests\\tasks\\A-CHALDEAS-DECK-PRIVACY.json",
+      "relative": "docs/agents/manifests/tasks/A-CHALDEAS-DECK-PRIVACY.json",
+      "sha256": "4514e8adf2461d51fa0eb9dea338f17a36d2cb9ad2689e584c7b957d9e11f71c"
+    },
+    {
+      "source": "D:\\fd-validation\\a-b-integration-close-20261129\\docs\\agents\\manifests\\tasks\\A-CHALDEAS-REVEAL-RESPONSE.json",
+      "relative": "docs/agents/manifests/tasks/A-CHALDEAS-REVEAL-RESPONSE.json",
+      "sha256": "65a2bcef3ec9f6ddaddc828f0f6e5cae7e582a761d440d1f65cadd395a43d284"
+    },
+    {
+      "source": "D:\\fd-validation\\a-b-integration-close-20261129\\docs\\agents\\manifests\\tasks\\A-END-01.json",
+      "relative": "docs/agents/manifests/tasks/A-END-01.json",
+      "sha256": "ad82d2dd35187a07aaaf451e9f51c71d754bbb1d8f087f0e703267ea96c70b0f"
+    },
+    {
+      "source": "D:\\fd-validation\\a-b-integration-close-20261129\\docs\\agents\\manifests\\tasks\\A-INTAKE-CLOSEOUT-01.json",
+      "relative": "docs/agents/manifests/tasks/A-INTAKE-CLOSEOUT-01.json",
+      "sha256": "66884ad13d59b9765325602a8b70639f1e5eb6539724fd16453e13d9e691197c"
+    },
+    {
+      "source": "D:\\fd-validation\\a-b-integration-close-20261129\\docs\\agents\\manifests\\tasks\\A-INTAKE-PROMOTION-693.json",
+      "relative": "docs/agents/manifests/tasks/A-INTAKE-PROMOTION-693.json",
+      "sha256": "993980098c56de038306296b316e6eb806f4a1f1d20df28a2a5ae50e89da94f6"
+    },
+    {
+      "source": "D:\\fd-validation\\a-b-integration-close-20261129\\docs\\agents\\manifests\\tasks\\A-MATCH-03.json",
+      "relative": "docs/agents/manifests/tasks/A-MATCH-03.json",
+      "sha256": "b577abd8844a9564de00cffbe9dffd521f6bd28b5bcc4c05bd31ca023b1369ca"
+    },
+    {
+      "source": "D:\\fd-validation\\a-b-integration-close-20261129\\docs\\agents\\manifests\\tasks\\A-PAGES-BROWSER-BUNDLE.json",
+      "relative": "docs/agents/manifests/tasks/A-PAGES-BROWSER-BUNDLE.json",
+      "sha256": "d0b22b812950414775d3c634021b8de43f5ea26a4d85373ce604d62aee7fb231"
+    },
+    {
+      "source": "D:\\fd-validation\\a-b-integration-close-20261129\\docs\\agents\\manifests\\tasks\\A-RECOVER-04.json",
+      "relative": "docs/agents/manifests/tasks/A-RECOVER-04.json",
+      "sha256": "ea0e473680bef95ebb923bdbc0cdc9afae284c9fb8cd709d5d03b1ef3da0ea55"
+    },
+    {
+      "source": "D:\\fd-validation\\a-b-integration-close-20261129\\docs\\agents\\manifests\\tasks\\A-ROUND-02-CI-01.json",
+      "relative": "docs/agents/manifests/tasks/A-ROUND-02-CI-01.json",
+      "sha256": "b98325551567ada26cd105a29d4a1e50ca88ace3bbd39b221313e2768773541b"
+    },
+    {
+      "source": "D:\\fd-validation\\a-b-integration-close-20261129\\docs\\agents\\manifests\\tasks\\A-ROUND-02.json",
+      "relative": "docs/agents/manifests/tasks/A-ROUND-02.json",
+      "sha256": "ebc9dc16f09029b94e46a6f2b28e163dce295d5b45ba21b549141b763fa368d8"
+    },
+    {
+      "source": "D:\\fd-validation\\a-b-integration-close-20261129\\docs\\agents\\manifests\\tasks\\A-RUNTIME-MAINLINE-ALIGN-20261128.json",
+      "relative": "docs/agents/manifests/tasks/A-RUNTIME-MAINLINE-ALIGN-20261128.json",
+      "sha256": "7b980d61e22b740b8abc76290196946e2db53d6f6033bbc1e329b89a9185e2aa"
+    },
+    {
+      "source": "D:\\fd-validation\\a-b-integration-close-20261129\\docs\\agents\\manifests\\tasks\\B11_CONVERSION_BINDING_OWNERSHIP_REPAIR.json",
+      "relative": "docs/agents/manifests/tasks/B11_CONVERSION_BINDING_OWNERSHIP_REPAIR.json",
+      "sha256": "2c282f13214e45773d619a64553235fdd965b93642fd7a75ec870b79b0d7ca9c"
+    },
+    {
+      "source": "D:\\fd-validation\\a-b-integration-close-20261129\\docs\\agents\\manifests\\tasks\\B11_CONVERSION_STRUCTURAL_CLASSIFICATION_API.json",
+      "relative": "docs/agents/manifests/tasks/B11_CONVERSION_STRUCTURAL_CLASSIFICATION_API.json",
+      "sha256": "798f978ce0fc49bda8f3b819f7a33a9d17e544c9b591708e045f0b2d7b7662f8"
+    },
+    {
+      "source": "D:\\fd-validation\\a-b-integration-close-20261129\\docs\\agents\\manifests\\tasks\\DR-P01.json",
+      "relative": "docs/agents/manifests/tasks/DR-P01.json",
+      "sha256": "86381c41f75805d15da77e8d409e698983db1da6324bd4f011c2f6b7c458323c"
+    },
+    {
+      "source": "D:\\fd-validation\\a-b-integration-close-20261129\\docs\\agents\\manifests\\tasks\\FD-RC-20261105.json",
+      "relative": "docs/agents/manifests/tasks/FD-RC-20261105.json",
+      "sha256": "7eb918966ac85bcea5198d764129916adba45d6677d483269a75f9ab3bd4c162"
+    },
+    {
+      "source": "D:\\fd-validation\\a-b-integration-close-20261129\\docs\\agents\\manifests\\tasks\\KAYNETH-READMISSION-01.json",
+      "relative": "docs/agents/manifests/tasks/KAYNETH-READMISSION-01.json",
+      "sha256": "292ece572cca8b1a81407d003fa7b4ffe9f038dbca027809c2652aae9b132a33"
+    },
+    {
+      "source": "D:\\fd-validation\\a-b-integration-close-20261129\\docs\\agents\\manifests\\tasks\\P3-E08-B11-RESULT-BINDING-CURRENT-MAIN-REPLAY.json",
+      "relative": "docs/agents/manifests/tasks/P3-E08-B11-RESULT-BINDING-CURRENT-MAIN-REPLAY.json",
+      "sha256": "ba0200e136eb894b6426bcf8fa682311341703c93c1853356bb401f05e96b6b2"
+    },
+    {
+      "source": "D:\\fd-validation\\a-b-integration-close-20261129\\docs\\agents\\manifests\\tasks\\P3-E08-SHARED-SOCKET-LIFECYCLE-FIX.json",
+      "relative": "docs/agents/manifests/tasks/P3-E08-SHARED-SOCKET-LIFECYCLE-FIX.json",
+      "sha256": "16448c7d7db80ca50149d80c76f00f024fc9a7da872cfc75afdb5941b676883a"
+    },
+    {
+      "source": "D:\\fd-validation\\a-b-integration-close-20261129\\docs\\agents\\manifests\\tasks\\P3-JEANNE-ROSTER-SWAP-TEST-20261128.json",
+      "relative": "docs/agents/manifests/tasks/P3-JEANNE-ROSTER-SWAP-TEST-20261128.json",
+      "sha256": "a7a0e71df79dcb84bfebdc600728963f9668d4a97668db350b4957fe38b3f07f"
+    },
+    {
+      "source": "D:\\fd-validation\\a-b-integration-close-20261129\\docs\\agents\\manifests\\tasks\\P3-PRODUCTION-ROSTER-SWAP-TEST-20261128.json",
+      "relative": "docs/agents/manifests/tasks/P3-PRODUCTION-ROSTER-SWAP-TEST-20261128.json",
+      "sha256": "066f8305c996b4e8e1df6482e766faa0f39381a9ca19c10476cf17f7ba084e8e"
+    },
+    {
+      "source": "D:\\fd-validation\\a-b-integration-close-20261129\\docs\\agents\\manifests\\tasks\\RC-CI-01.json",
+      "relative": "docs/agents/manifests/tasks/RC-CI-01.json",
+      "sha256": "b0d96501beb1c3c3828ea689071fabd5e4f438051ff86dc8653fb03c620db703"
+    },
+    {
+      "source": "D:\\fd-validation\\a-b-integration-close-20261129\\docs\\agents\\manifests\\tasks\\RC-CI-A02.json",
+      "relative": "docs/agents/manifests/tasks/RC-CI-A02.json",
+      "sha256": "0a40960c293716e09245fa6247f7b5e4100b4951cba834a7963b82430efa65e7"
+    },
+    {
+      "source": "D:\\fd-validation\\a-b-integration-close-20261129\\docs\\agents\\manifests\\tasks\\RC-CI-A03.json",
+      "relative": "docs/agents/manifests/tasks/RC-CI-A03.json",
+      "sha256": "0a4a3d565bf0403eb27757eed1ce63d868e0587e61b7225786e33407aa8431bf"
+    },
+    {
+      "source": "D:\\fd-validation\\a-b-integration-close-20261129\\docs\\agents\\manifests\\receipts\\A-B-INTEGRATION-CLOSE-20261129.json",
+      "relative": "docs/agent-efficiency/receipts/A-B-INTEGRATION-CLOSE-20261129.json",
+      "sha256": "ac4035a1bf0490a5514bafa72c3320b32ebba12935089d80c494c61f7ffdcca3"
+    },
+    {
+      "source": "D:\\fd-validation\\a-b-integration-close-20261129\\docs\\agents\\manifests\\receipts\\A-RUNTIME-MAINLINE-ALIGN-20261128.json",
+      "relative": "docs/agent-efficiency/receipts/A-RUNTIME-MAINLINE-ALIGN-20261128.json",
+      "sha256": "e1cc8047cebe6f3f6c6f7608e588feea9b7f18dcf84b64046c135d3a96579501"
+    },
+    {
+      "source": "D:\\fd-validation\\a-b-integration-close-20261129\\docs\\agents\\manifests\\receipts\\B-GENERATED-CONTENT-ALIGN-20261129.json",
+      "relative": "docs/agent-efficiency/receipts/B-GENERATED-CONTENT-ALIGN-20261129.json",
+      "sha256": "24fe888d42338460cc261b3fe07df09a3cc3e4c109e2705e086abc290c2cb345"
+    }
+  ],
+  "scope": "Task-local context only; no global index replacement or verification promotion"
+}

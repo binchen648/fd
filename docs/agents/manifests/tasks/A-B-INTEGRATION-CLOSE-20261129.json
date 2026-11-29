@@ -10,9 +10,10 @@
     "docs/agents/manifests/tasks/A-B-INTEGRATION-CLOSE-20261129.json",
     "docs/agents/manifests/reservations/A-B-INTEGRATION-CLOSE-20261129.json",
     "docs/agents/manifests/receipts/A-B-INTEGRATION-CLOSE-20261129.json",
-    "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/**"
+    "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/**",
+    "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/build-review-context.mjs"
   ],
-  "allowedScope": "Fix two stale CLI roster-count expectations only; retain exact assertions. Bind B generated delivery and independent review evidence.",
+  "allowedScope": "Fix two stale CLI roster-count expectations only; retain exact assertions. Bind B generated delivery and independent review evidence. User 2026-11-29 authorized self-locating UNKNOWN context: create task-local reproducible index snapshot from exact existing tool and manifests; do not overwrite shared index.",
   "forbiddenScope": [
     "Runtime source changes",
     "Authoring, pack and generated artifact changes",
@@ -28,7 +29,7 @@
   "requiredTests": [
     "scripts/tests/compile-playtest-content-pack.test.ts"
   ],
-  "status": "BLOCKED_REVIEW_CONTEXT",
+  "status": "CLI_CLOSED_A_OVERALL_REVIEW_PENDING",
   "proposalReview": "/root/b_generated_closure_review approved shared CLI test scope; production pack lists 11 servants",
   "value": "Close two stale assertions blocking integrated Runtime/content pipeline without changing gameplay or test strictness",
   "dependencies": [
@@ -37,6 +38,6 @@
   ],
   "failureEvidence": "docs/agents/manifests/evidence/B-GENERATED-CONTENT-ALIGN-20261129/focused-final.log",
   "candidateSha": "5204d3813e3f09204d83e1cba07fb8ddc6049be0",
-  "review": "/root/b_generated_closure_review: INSUFFICIENT_EVIDENCE",
+  "review": "/root/b_generated_closure_review: PASS (B generated output and CLI correction only; excludes original A Runtime scope)",
   "testResult": "CLI 4/4 PASS, exit 0"
 }

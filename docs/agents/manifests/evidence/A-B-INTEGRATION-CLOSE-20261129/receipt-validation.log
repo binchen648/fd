@@ -6,7 +6,7 @@
   "legacy": false,
   "errors": [],
   "warnings": [
-    "unverified reasons: Independent technical review found no issue but formal outcome INSUFFICIENT_EVIDENCE: fdkb reviewer context UNKNOWN.; No new typecheck: test expectation only; Runtime source unchanged from B delivery.; Overall A Runtime independent acceptance still unresolved; no merge, promotion, full CI or full-match E2E."
+    "unverified reasons: Original A Runtime overall independent audit remains pending; no main merge or production promotion.; Task-local index reconstructs exact manifest/receipt bytes; it does not replace global index or verify Runtime reachability.; No new typecheck: only test expectations changed; Runtime source unchanged. No full CI/full-match E2E."
   ],
   "summary": {
     "taskId": "A-B-INTEGRATION-CLOSE-20261129",
@@ -18,7 +18,7 @@
     "failed": 0,
     "skipped": 0,
     "collectionComplete": true,
-    "reviewer": "/root/b_generated_closure_review: INSUFFICIENT_EVIDENCE",
+    "reviewer": "/root/b_generated_closure_review: PASS (B generated output and CLI correction only; excludes original A Runtime scope)",
     "unverified": 3
   },
   "legacyInfo": null

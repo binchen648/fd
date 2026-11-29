@@ -18,7 +18,9 @@ On CLI candidate: reviewer ran `node node_modules/vitest/vitest.mjs run scripts/
 
 ## Remaining gate
 
-Formal review remains `INSUFFICIENT_EVIDENCE`: fdkb lookup returns UNKNOWN for A integration, B regeneration and closure task. `D:/fd/.agents/skills/fd-review/SKILL.md` explicitly requires this outcome when reviewer context cannot be found. Shared knowledge index is outside this task's Reservation. Original A Runtime non-conflict audit coverage also remains incomplete. This task cannot grant overall Runtime acceptance.
+The original UNKNOWN lookup has been diagnosed: the tool derives ROOT from its own location (D:/fd), scans only that root's manifests, and reads receipts from docs/agent-efficiency/receipts rather than this delivery's docs/agents/manifests/receipts. Task-local reconstruction using the exact existing generator now returns EXACT for all three tasks. Run build-review-context.mjs from this worktree to reproduce. context-provenance.json records exact original/copied bytes. No global index was overwritten. The node_modules junction resolves the cache into the original A worktree's node_modules directory. For CLI querying use node --preserve-symlinks-main, or import the original findKnowledge export with explicit root.
+
+Independent reviewer /root/b_generated_closure_review rebuilt the snapshot, checked all 31 provenance hashes and self-queried contexts. The reviewer issued PASS for B generated output and CLI correction, scoped to those two deliverables. B has no task manifest, so its Reservation was inspected directly. A manifest field names baseCommit/latestCandidateCommit/reservedFiles are not the indexer's baseSha/candidateSha/allowedFiles; missing indexed fields remain UNKNOWN, and source documents must still be read directly. Original A Runtime non-conflict audit coverage remains pending; this limited PASS does not grant overall Runtime acceptance.
 
 Receipt Validator: exit 0, `VALID_WITH_UNVERIFIED`, errors empty. This validates evidence structure, not production admission or independent PASS.
 
