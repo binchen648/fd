@@ -16,6 +16,6 @@
     "packages/rules/src/ability/interpreter.ts",
     "packages/rules/src/match-session.ts"
   ],
-  "reservationStatus": "RESERVED",
+  "reservationStatus": "RELEASED",
   "createdAt": "2026-11-29T03:53:19.1334157Z"
 }

@@ -32,7 +32,7 @@
   "requiredTests": [
     "scripts/tests/compile-playtest-content-pack.test.ts"
   ],
-  "status": "REPAIR_REQUIRED_CLIENT_BUILD",
+  "status": "SYNCED_FOR_REQUIRED_CI",
   "proposalReview": "/root/b_generated_closure_review approved shared CLI test scope; production pack lists 11 servants",
   "value": "Close two stale assertions blocking integrated Runtime/content pipeline without changing gameplay or test strictness",
   "dependencies": [
@@ -43,6 +43,7 @@
   "candidateSha": "5204d3813e3f09204d83e1cba07fb8ddc6049be0",
   "review": "/root/b_generated_closure_review: PASS (B generated output and CLI correction only; excludes original A Runtime scope)",
   "testResult": "CLI 4/4 PASS, exit 0",
-  "integratedReview": "PASS /root/a_runtime_merge_review; candidate e498b203",
-  "pullRequest": "https://github.com/binchen648/fd/pull/703"
+  "integratedReview": "PASS /root/a_runtime_merge_review for edbb9fe4",
+  "pullRequest": "https://github.com/binchen648/fd/pull/703",
+  "latestCandidateCommit": "edbb9fe4baa01ef4e7ff70a0b0b22f8af271e52f"
 }
