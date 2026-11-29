@@ -5,10 +5,29 @@ import { createMatchSession, restoreMatchSession } from '../../src/match-session
 import { referenceSevenServants } from '../acceptance/seven-roster-test-helpers';
 import { getLegalActions } from '../../src/ability/interpreter';
 import { createSeededGameState } from '../../src/tools/seeded-state';
-import { initializeAbilityRuntime, loadAuthoringJson } from '../../src/index';
+import { dispatchAbilityCommand, initializeAbilityRuntime, loadAuthoringJson, processAbilityEvent } from '../../src/index';
 import { stepGameLoop } from '../../src/core/game-loop';
 const incoming = ['servant.astolfo', 'servant.barghest', 'servant.billy', 'servant.hassan', 'servant.hokusai', 'servant.ibaraki', 'servant.muramasa', 'servant.oberon', 'servant.ozymandias', 'servant.siegfried', 'servant.sigurd', 'servant.stheno', 'servant.suzuka', 'servant.tesla', 'servant.xiangyu'] as const;
 describe('Selective servant production intake on the real seven-seat roster', () => {
+  it.each([false, true])('Hokusai production deck life grants power once per recipient and returns to its servant (self=%s)', (self) => {
+    const state=createSeededGameState({activeSeats:[1,2,3]});
+    const recipient=self?'p1':'p2';
+    state.round.activePhase='battle';
+    state.round.prioritySeat=1;
+    state.players.find(player=>player.id===recipient)!.servantCardId='servant.hokusai';
+    state.cards=[{instanceId:'life',definitionId:'servant.hokusai.skill.sc-hokusai-4',ownerPlayerId:'p1',controllerPlayerId:'p1',zone:'attack_area',visibility:{scope:'public'}}];
+    initializeAbilityRuntime(state,structuredClone(library.rules) as any);
+    state.abilityRuntime!.cardState.life={active:true,faceDown:false,playedRound:state.round.roundNumber};
+    expect(dispatchAbilityCommand(state,'p1',{type:'activate_ability',cardInstanceId:'life',abilityId:'sc-hokusai-4.outer-god-life'}).ok).toBe(true);
+    expect(state.abilityRuntime!.roundTotalPowerAdjustments.byPlayer).toEqual(self?{p1:6}:{p1:6,p2:6});
+    expect(state.abilityRuntime!.pendingSourceCardReturns).toEqual([expect.objectContaining({sourceCardId:'life',recipientPlayerId:recipient})]);
+    const terminal={id:'production-life-terminal',type:'after_battle_ended',battlePhaseResolutionId:'production-life-phase',battleIds:['b1'],resultIds:['r1'],scoringReceiptIds:['s1'],battleParticipantIds:['p1','p2'],battleOutcomes:[{battlefieldId:'miyama_town',winnerPlayerIds:['p1']}]} as const;
+    processAbilityEvent(state,terminal);
+    expect(state.cards[0]).toMatchObject({ownerPlayerId:recipient,controllerPlayerId:recipient,zone:'discard'});
+    const after=structuredClone(state);
+    processAbilityEvent(state,terminal);
+    expect(state).toEqual(after);
+  });
   it.each([false, true])('Siegfried armor uses the production pre-entry engagement guard (engaged=%s)', (engaged) => {
     const archive=JSON.parse(readFileSync('data/authoring/servants/servant.siegfried.json','utf8'));
     const state=createSeededGameState({activeSeats:[1,2,3]});

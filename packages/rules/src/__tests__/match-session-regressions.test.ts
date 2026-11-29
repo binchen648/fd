@@ -2,6 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { createMatchSession, resolveBattlefield, type GameState } from '../index';
 import type { ActivateAbilityAction } from '../ability/types';
 
+// Keep these seeded gameplay fixtures independent of additions to the playable pool.
+const referenceSevenServants = [
+  'servant.artoriac', 'servant.drake', 'servant.achilles', 'servant.artoria-alt',
+  'servant.ereshkigal', 'servant.tomoe', 'servant.kintoki',
+] as const;
+
 function mutableState(session: ReturnType<typeof createMatchSession>): GameState {
   return (session as unknown as { state: GameState }).state;
 }
@@ -34,7 +40,7 @@ describe('match session gameplay regressions', () => {
   });
 
   it('does not offer ordinary advance deployment to recon', () => {
-    const session = createMatchSession({ seed: 20260906, humanPlayerId: 'p1' });
+    const session = createMatchSession({ startingServantIds: referenceSevenServants, seed: 20260906, humanPlayerId: 'p1' });
     const state = mutableState(session);
     setPriority(state, 'p1', 'advance');
     delete state.players.find((player) => player.id === 'p1')!.locationId;
@@ -49,7 +55,7 @@ describe('match session gameplay regressions', () => {
   });
 
   it('keeps command spell effects reusable while seals remain', () => {
-    const session = createMatchSession({ seed: 20260906, humanPlayerId: 'p1' });
+    const session = createMatchSession({ startingServantIds: referenceSevenServants, seed: 20260906, humanPlayerId: 'p1' });
     const state = mutableState(session);
     setPriority(state, 'p1', 'action');
     // L1 fixture: provide a legal battlefield origin and isolate unrelated seeded events.
@@ -85,7 +91,7 @@ describe('match session gameplay regressions', () => {
   });
 
   it('allows the normal two-card attack batch and rejects a third attack in the round', () => {
-    const session = createMatchSession({ seed: 20260906, humanPlayerId: 'p1' });
+    const session = createMatchSession({ startingServantIds: referenceSevenServants, seed: 20260906, humanPlayerId: 'p1' });
     const state = mutableState(session);
     setPriority(state, 'p1', 'action');
     state.players.find((player) => player.id === 'p1')!.mana = 10;
@@ -106,7 +112,7 @@ describe('match session gameplay regressions', () => {
   });
 
   it('preserves deployment terrain slots when another player later moves into the battlefield', () => {
-    const session = createMatchSession({ seed: 20260906, humanPlayerId: 'p1' });
+    const session = createMatchSession({ startingServantIds: referenceSevenServants, seed: 20260906, humanPlayerId: 'p1' });
     const state = mutableState(session);
     for (const playerId of ['p3', 'p4']) {
       setPriority(state, playerId, 'advance');
@@ -125,7 +131,7 @@ describe('match session gameplay regressions', () => {
   });
 
   it('applies remote operation terrain doubling and win bonus from the real special card', () => {
-    const session = createMatchSession({ seed: 20260906, humanPlayerId: 'p1' });
+    const session = createMatchSession({ startingServantIds: referenceSevenServants, seed: 20260906, humanPlayerId: 'p1' });
     const state = mutableState(session);
     setPriority(state, 'p3', 'advance');
     expect(session.dispatchPlayerAction('p3', { type: 'deploy_player', locationId: 'miyama_town' }).ok).toBe(true);
@@ -155,7 +161,7 @@ describe('match session gameplay regressions', () => {
   });
 
   it('offers dash movement in action phase only after the special card is active', () => {
-    const session = createMatchSession({ seed: 20260906, humanPlayerId: 'p1' });
+    const session = createMatchSession({ startingServantIds: referenceSevenServants, seed: 20260906, humanPlayerId: 'p1' });
     const state = mutableState(session);
     setPriority(state, 'p1', 'action');
     (state as unknown as { modeState?: { cardPlayForbids?: unknown[] } }).modeState ??= {};
@@ -190,7 +196,7 @@ describe('match session gameplay regressions', () => {
     expect(action).toBeDefined();
   });
   it('rejects a movement seal from the workshop without spending a seal', () => {
-    const session=createMatchSession({seed:20260906,humanPlayerId:'p1'});
+    const session=createMatchSession({startingServantIds:referenceSevenServants,seed:20260906,humanPlayerId:'p1'});
     setPriority(session.state,'p1','action');
     session.state.players.find(p=>p.id==='p1')!.locationId='magic_workshop';
     const source=session.state.cards.find(c=>c.controllerPlayerId==='p1'&&session.state.abilityRuntime!.pack.cards[c.definitionId]?.cardType==='command_spell')!;
@@ -201,7 +207,7 @@ describe('match session gameplay regressions', () => {
   });
 
   it('keeps an active Dash unavailable under the real seeded entry/exit barrier', () => {
-    const session=createMatchSession({seed:20260906,humanPlayerId:'p1'});
+    const session=createMatchSession({startingServantIds:referenceSevenServants,seed:20260906,humanPlayerId:'p1'});
     setPriority(session.state,'p1','action');
     session.state.players.find(p=>p.id==='p1')!.locationId='miyama_town';
     const source=session.state.cards.find(c=>c.ownerPlayerId==='p1'&&c.definitionId==='basic.surveil')!;

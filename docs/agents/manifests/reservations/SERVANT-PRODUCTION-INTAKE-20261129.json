@@ -48,7 +48,14 @@
     "packages/rules/tests/siegfried-s2-consumer-migration.test.ts",
     "packages/rules/tests/regression/runtime-legacy-basic-deck.test.ts",
     "packages/rules/tests/regression/runtime-restore-explicit-roster.test.ts",
-    "data/generated/fd-playtest-v1.evidence-report.json"
+    "data/generated/fd-playtest-v1.evidence-report.json",
+    "packages/rules/tests/outer-god-life-consumer-migration.test.ts",
+    "packages/rules/tests/fixtures/outer-god-life-hokusai-frozen-179b637d.json",
+    "packages/rules/tests/regression/runtime-a-all-player-targets.test.ts",
+    "packages/rules/src/__tests__/match-session-regressions.test.ts",
+    "packages/rules/tests/spartacus-s2-consumer-migration.test.ts",
+    "scripts/tests/phase3-a111-current-main-execution-matrix.test.ts",
+    "scripts/tests/phase3-a112-gap-decomposition.test.ts"
   ],
-  "reservationStatus": "RELEASED"
+  "reservationStatus": "RESERVED"
 }

@@ -47,9 +47,16 @@
     "packages/rules/tests/siegfried-s2-consumer-migration.test.ts",
     "packages/rules/tests/regression/runtime-legacy-basic-deck.test.ts",
     "packages/rules/tests/regression/runtime-restore-explicit-roster.test.ts",
-    "data/generated/fd-playtest-v1.evidence-report.json"
+    "data/generated/fd-playtest-v1.evidence-report.json",
+    "packages/rules/tests/outer-god-life-consumer-migration.test.ts",
+    "packages/rules/tests/fixtures/outer-god-life-hokusai-frozen-179b637d.json",
+    "packages/rules/tests/regression/runtime-a-all-player-targets.test.ts",
+    "packages/rules/src/__tests__/match-session-regressions.test.ts",
+    "packages/rules/tests/spartacus-s2-consumer-migration.test.ts",
+    "scripts/tests/phase3-a111-current-main-execution-matrix.test.ts",
+    "scripts/tests/phase3-a112-gap-decomposition.test.ts"
   ],
-  "allowedScope": "Selective exact frozen B114 archives into production authoring and pack; compile generated library; add real seven-seat swap focused initialization/restore and existing direct ability tests. Existing printed semantics immutable. Exclude blocked characters; update exact CLI roster count assertions as required by legitimate pool expansion. Correct only admitted-roster duplicate fixture insertion/old absence assertions in five directly affected historical capability test fixtures; preserve all business/rollback assertions. Preserve immutable historical Stheno two-skill migration fixture and update exact admitted/non-admitted boundary tests for Stheno/Oberon. Regenerate paired evidence-report artifact as required by standard deterministic generated-content verifier.",
+  "allowedScope": "Selective exact frozen B114 archives into production authoring and pack; compile generated library; add real seven-seat swap focused initialization/restore and existing direct ability tests. Existing printed semantics immutable. Exclude blocked characters; update exact CLI roster count assertions as required by legitimate pool expansion. Correct only admitted-roster duplicate fixture insertion/old absence assertions in five directly affected historical capability test fixtures; preserve all business/rollback assertions. Preserve immutable historical Stheno two-skill migration fixture and update exact admitted/non-admitted boundary tests for Stheno/Oberon. Regenerate paired evidence-report artifact as required by standard deterministic generated-content verifier. Repair only remote-discovered admission-affected history tests, freeze Hokusai pre-intake migration contract exactly; stabilize Dash fixture with reference7; assert3new accepted registry entries and39new frozen authoring identities without awarding credit. No Runtime or timeout changes.",
   "forbiddenScope": [
     "Shared Runtime source changes",
     "Timeout fixes or timeout/assertion relaxation",
@@ -92,7 +99,7 @@
     "valkyrie",
     "xiangyu"
   ],
-  "status": "INDEPENDENT_REVIEW_ACCEPTED_CI_PENDING",
+  "status": "REPAIR_ADMISSION_AFFECTED_FIXTURES",
   "knownBlockers": [
     "Main10s full-match timeout deferred by user; protected gates remain"
   ],
