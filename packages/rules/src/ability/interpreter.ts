@@ -238,9 +238,10 @@ function definition(s: GameState, id: string): AuthoringCard | undefined {
   const eventPlacement = eventRulePlacementByInstance(s, id);
   return eventPlacement ? runtime(s).pack.eventRules?.[eventPlacement.eventCardId] : undefined;
 }
-function availableCardAbilities(s: GameState, sourceId: string): AuthoringAbility[] {
+function availableCardAbilities(s: GameState, sourceId: string, activeGrantsOnly = false): AuthoringAbility[] {
   const authored = definition(s, sourceId)?.abilities ?? [];
-  const granted = grantedBasicDoubleRemoveAbility(s, sourceId);
+  const granted = !activeGrantsOnly || active(s, sourceId)
+    ? grantedBasicDoubleRemoveAbility(s, sourceId) : undefined;
   return granted ? [...authored, granted] : authored;
 }
 function abilityDefinition(s: GameState, source: string, abilityId: string): AuthoringAbility {
@@ -2713,7 +2714,7 @@ export function getLegalActions(s: GameState, playerId: string): LegalAction[] {
         if (!turn || regularAttackPlan(s, playerId, [{ type: 'play_card', cardInstanceId: c.instanceId, faceDown: true }], false, planContext)) result.push({ type: 'stage_attack_card', cardInstanceId: c.instanceId, faceDown: true });
       }
     }
-    for (const a of availableCardAbilities(s, c.instanceId)) {
+    for (const a of availableCardAbilities(s, c.instanceId, true)) {
       const interaction = classifyAbilityInteraction(a);
       if (interaction.kind !== 'phase_activation' || effectiveActivationPhase(s, c.instanceId, a) !== phase(s) ||
           (s.round.prioritySeat !== p.seat && !approvedAdvanceGroup(a)) || !canActivate(s, c.instanceId, a)) continue;
