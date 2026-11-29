@@ -3,31 +3,31 @@
   "taskId": "P3-A-B-RUNTIME-INTEGRATION-20261129",
   "reviewer": "github:binchen648",
   "publisherNote": "The GitHub account publishes this independent agent review; this does not assert personal user review.",
-  "reviewThread": "https://github.com/binchen648/fd/pull/703#issuecomment-7254058354",
-  "candidateSha": "97d4b50326b53b8cfe7a2c291471d51ab004b8c9",
+  "reviewThread": "https://github.com/binchen648/fd/pull/703#issuecomment-7254556587",
+  "candidateSha": "30cfa5e64d1fe19d4027ce9349d1c0a5e6fd9e22",
   "conclusion": "IMPLEMENTATION_ACCEPTED_CANDIDATE",
   "independentVerification": {
-    "directIndependentTests": "Sigurd/Jeanne13+Tesla13, 26/26 exit0",
+    "directIndependentTests": "Final client28/28 Node20.20.2 exit0; earlier projection/Gorgon9/9 and Sigurd/Jeanne/Tesla26/26",
     "inheritedReview": {
       "reviewer": "/root/a_runtime_merge_review",
       "candidate": "b937ecc9f7762444bccd9745333bf37aadb99749",
       "coReviewer": "/root/b_generated_closure_review",
       "evidence": "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/FINAL-REVIEW.md"
     },
-    "scope": "Performance delta: two source consumers and one regression test; no rules, cache, pack-sharing, timeout or assertion weakening",
+    "scope": "Final readonly query/trigger delta plus two printed-contract client fixtures; earlier integration review inherited",
     "reviewer": "/root/performance_final_review",
-    "metadataReview": "F1 closed: actual manifests/Receipt/log SHA256 rechecked",
+    "metadataReview": "8 log hashes/counts matched; changedFiles includes two client tests; dirty snapshot refreshed; Validator exit0 errors[]",
     "verdict": "PASS"
   },
   "limits": [
-    "Final protected-main CI and merge remain pending.",
-    "Only four user-authorized full cases run locally; earlier unauthorized review full-match excluded.",
-    "Old A-only BLOCKED Receipt is historical; generated hash and fixture failures closed by later delivery.",
-    "Current evidence capture has metadata dirty state; final source is immutable candidate97d4b503."
+    "Protected-main CI and merge pending. Windows Node20.20.2 local timings do not replace Linux CI.",
+    "Only four existing full cases expressly authorized by user; no additional full-game tests.",
+    "Historical failed/stale-dependency evidence retained and excluded from final passes.",
+    "Evidence capture metadata dirty recorded with exact diff SHA; code candidate30cfa5e6 immutable."
   ],
   "tests": [
-    "81/81 direct capability tests",
-    "4/4 expressly authorized existing full cases, original10s/30s limits retained;32 filtered cases",
-    "affected contracts/content/rules typecheck exit0; client production build exit0"
+    "94 direct capabilities; projection plus4 authorized full cases;19 server;65 client:183 pass31 filtered0failed",
+    "Original full-case timeouts retained:9.349/25.575/27.232/24.058 seconds",
+    "Affected contracts/content/rules and client typechecks exit0; client production build exit0"
   ]
 }

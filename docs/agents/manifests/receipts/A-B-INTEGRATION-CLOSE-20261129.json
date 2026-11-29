@@ -2,15 +2,19 @@
   "schemaVersion": "1.0",
   "taskId": "A-B-INTEGRATION-CLOSE-20261129",
   "baseCommit": "ebbcbacb689e1f5a025236671d77466980b4a221",
-  "candidateSha": "97d4b50326b53b8cfe7a2c291471d51ab004b8c9",
+  "candidateSha": "30cfa5e64d1fe19d4027ce9349d1c0a5e6fd9e22",
   "branch": "codex/a-b-integration-close-20261129",
   "worktree": "D:/fd-validation/a-b-integration-close-20261129",
   "dirtyState": true,
-  "workingTreeDiffSha256": "680888aca64aa5748723174d57bf92f66aeb3235c8e9fa6f94102883569eeb6d",
+  "workingTreeDiffSha256": "114b6ddbb35641963c6673fb610b42941b5550ecbf7fd315eda2c5c9e19640d9",
   "changedFiles": [
+    "apps/client/src/state/fd-asset-registry.test.ts",
+    "apps/client/src/state/remote-room-fixture.test.ts",
     "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/FINAL-REVIEW.md",
     "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/REPORT.md",
     "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/affected-typecheck-fixed.log",
+    "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/authorized-four-full-cases-final.log",
+    "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/authorized-four-full-cases.log",
     "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/build-compat-regressions.log",
     "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/build-review-context.mjs",
     "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/cli-final.log",
@@ -22,15 +26,39 @@
     "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/dependencies-local.log",
     "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/eresh-printed-deck.log",
     "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/euryale-printed-final.log",
+    "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/node20-client-build-final.log",
+    "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/node20-client-consumers.log",
+    "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/node20-client-contract-final.log",
+    "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/node20-client-final.log",
+    "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/node20-client-typecheck.log",
+    "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/node20-consumers-final.log",
+    "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/node20-query-work.log",
+    "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/node20-remote-fixture-final.log",
+    "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/node20-server-consumers.log",
+    "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/node20-three-full-cases.log",
+    "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/node20-typecheck-final.log",
+    "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/one-round-after.log",
+    "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/one-round-before.log",
+    "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/one-round-final-profiled.log",
+    "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/one-round-final.log",
     "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/opening-fixture-regressions.log",
+    "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/perf-client-build.log",
+    "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/perf-consumers-final.log",
+    "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/perf-consumers.log",
+    "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/perf-typecheck.log",
     "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/phase-fixture-diagnostic-second.log",
     "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/phase-fixture-diagnostic.log",
     "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/phase-fixture-final.log",
     "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/printed-contract-regressions.log",
+    "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/profile-bounded-runtime.mjs",
+    "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/profile-one-round.mjs",
     "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/receipt-validation.log",
     "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/remote-build-failure.log",
     "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/remote-test-failure-242582ab.log",
+    "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/remote-test-timeouts-42dca2c0.log",
+    "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/reveal-lookup-red.log",
     "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/trusted-result-phase-regressions.log",
+    "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/working-tree-at-evidence-capture.patch",
     "docs/agents/manifests/receipts/A-B-INTEGRATION-CLOSE-20261129.json",
     "docs/agents/manifests/reservations/A-B-INTEGRATION-CLOSE-20261129.json",
     "docs/agents/manifests/tasks/A-B-INTEGRATION-CLOSE-20261129.json",
@@ -47,50 +75,80 @@
     "packages/rules/tests/regression/round-transition.test.ts",
     "packages/rules/tests/regression/runtime-sigurd-revealed-source.test.ts",
     "packages/rules/tests/seven-servant-decks.test.ts",
-    "scripts/tests/compile-playtest-content-pack.test.ts"
+    "scripts/tests/compile-playtest-content-pack.test.ts",
+    "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/node20-working-tree-at-evidence-capture.patch"
   ],
   "commands": [
     {
-      "logPath": "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/perf-consumers-final.log",
-      "cmd": "node node_modules/vitest/vitest.mjs run packages/rules/tests/regression/runtime-sigurd-revealed-source.test.ts packages/rules/tests/regression/runtime-tesla-mana.test.ts packages/rules/tests/regression/runtime-copy-capability.test.ts packages/rules/tests/regression/runtime-stored-copy-integration.test.ts packages/rules/tests/regression/runtime-phase-replacement-action-end.test.ts packages/rules/tests/regression/runtime-a-jeanne-s2.test.ts --maxWorkers 2 --no-color",
-      "logSha256": "a60977b7d0af1c0fbf4daaded027c97da288e60532f5c7716790e6c7333dbc8c",
+      "logPath": "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/node20-consumers-final.log",
+      "cmd": "npm exec --yes --package=node@20.20.2 -- node node_modules/vitest/vitest.mjs run packages/rules/tests/regression/runtime-sigurd-revealed-source.test.ts packages/rules/tests/regression/runtime-tesla-mana.test.ts packages/rules/tests/regression/runtime-copy-capability.test.ts packages/rules/tests/regression/runtime-stored-copy-integration.test.ts packages/rules/tests/regression/runtime-phase-replacement-action-end.test.ts packages/rules/tests/regression/runtime-a-jeanne-s2.test.ts packages/rules/tests/regression/runtime-gorgon-residual.test.ts packages/rules/tests/regression/runtime-a-ozy-s1-s3.test.ts --maxWorkers 1 --no-color",
       "cwd": "D:/fd-validation/a-b-integration-close-20261129",
-      "exitCode": 0
+      "exitCode": 0,
+      "logSha256": "7f414c23f8e06273b5b6ac40e15d396142d1b52d78abfcf1944401393cb6cff9"
     },
     {
-      "logPath": "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/authorized-four-full-cases-final.log",
-      "cmd": "node node_modules/vitest/vitest.mjs run packages/rules/tests/match-session.test.ts packages/rules/tests/acceptance/seven-roster-full-match.test.ts packages/rules/tests/regression/full-seven-player-match.test.ts -t 'runs eleven rounds or pauses|runs seven human seats|plays a real seven-human room' --maxWorkers 1 --no-color",
-      "logSha256": "e7a989c79aa6e610f357d000a0a5bdd7918d70889dc7df4f066cbb80d2697ae2",
+      "logPath": "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/node20-query-work.log",
+      "cmd": "npm exec --yes --package=node@20.20.2 -- node node_modules/vitest/vitest.mjs run packages/rules/tests/match-session.test.ts -t 'projects response window source|runs eleven rounds or pauses' --maxWorkers 1 --no-color",
       "cwd": "D:/fd-validation/a-b-integration-close-20261129",
-      "exitCode": 0
+      "exitCode": 0,
+      "logSha256": "5726c5f583401de4c603ab0840480118b1e14bbd7bc762b2d3376c60102c6721"
     },
     {
-      "logPath": "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/perf-typecheck.log",
-      "cmd": "npx tsc -b packages/contracts packages/content packages/rules",
-      "logSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "logPath": "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/node20-three-full-cases.log",
+      "cmd": "npm exec --yes --package=node@20.20.2 -- node node_modules/vitest/vitest.mjs run packages/rules/tests/acceptance/seven-roster-full-match.test.ts packages/rules/tests/regression/full-seven-player-match.test.ts -t 'runs seven human seats|plays a real seven-human room' --maxWorkers 1 --no-color",
       "cwd": "D:/fd-validation/a-b-integration-close-20261129",
-      "exitCode": 0
+      "exitCode": 0,
+      "logSha256": "dd244e1caea59177bd48726eda08fdfc399508dec5ec007ed1116546c35dd749"
     },
     {
-      "logPath": "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/perf-client-build.log",
-      "cmd": "npm run build --workspace @fd/client",
-      "logSha256": "303272c86309a1056cb12a5a52794a9689cb514ec75399ad8b812c17bb8284fb",
+      "logPath": "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/node20-typecheck-final.log",
+      "cmd": "npm exec --yes --package=node@20.20.2 -- node node_modules/typescript/bin/tsc -b packages/contracts packages/content packages/rules",
       "cwd": "D:/fd-validation/a-b-integration-close-20261129",
-      "exitCode": 0
+      "exitCode": 0,
+      "logSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "logPath": "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/node20-server-consumers.log",
+      "cmd": "npm exec --yes --package=node@20.20.2 -- node ../../node_modules/vitest/vitest.mjs --run src/match-server.test.ts",
+      "cwd": "D:/fd-validation/a-b-integration-close-20261129/apps/server",
+      "exitCode": 0,
+      "logSha256": "992b6b016102a22fb327093d5bb309f0e5828bbe18f730b6cca2a6f0c741e823"
+    },
+    {
+      "logPath": "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/node20-client-final.log",
+      "cmd": "npm exec --yes --package=node@20.20.2 -- node ../../node_modules/vitest/vitest.mjs --config vitest.config.ts --run src/state/fd-asset-registry.test.ts src/state/remote-room-fixture.test.ts src/pages/MatchTable.test.tsx src/components/PlayerSeats.test.tsx src/state/engine-bridge.test.ts",
+      "cwd": "D:/fd-validation/a-b-integration-close-20261129/apps/client",
+      "exitCode": 0,
+      "logSha256": "7cc8e1690e1c0a1684667634c0c7424de079f0836dca42e92b7a53def35e6fc2"
+    },
+    {
+      "logPath": "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/node20-client-typecheck.log",
+      "cmd": "npm exec --yes --package=node@20.20.2 -- node ../../node_modules/typescript/bin/tsc",
+      "cwd": "D:/fd-validation/a-b-integration-close-20261129/apps/client",
+      "exitCode": 0,
+      "logSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "logPath": "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/node20-client-build-final.log",
+      "cmd": "npm exec --yes --package=node@20.20.2 -- node ../../node_modules/vite/bin/vite.js build",
+      "cwd": "D:/fd-validation/a-b-integration-close-20261129/apps/client",
+      "exitCode": 0,
+      "logSha256": "09313f9443dee973164f5aca3b8e67d9698eb25a788ccf22f3833dd3f54faef1"
     }
   ],
   "tests": {
     "failed": 0,
     "collectionComplete": true,
-    "skipped": 32,
-    "collected": 117,
-    "passed": 85
+    "skipped": 31,
+    "collected": 214,
+    "passed": 183
   },
   "unverified": [
-    "Final protected-main CI pending for performance candidate.",
-    "At evidence capture source/test blobs equal immutable candidate97d4b503; docs/profiling artifacts were dirty. Exact pre-receipt tracked/untracked diff stored in working-tree-at-evidence-capture.patch; its SHA256 is workingTreeDiffSha256.",
-    "Prior accepted integration and 61 fixture tests reused; current commands bind81 capability passes plus4 authorized full-case passes and32 name-filtered cases."
+    "Final protected-main CI pending; local environment Windows Node20.20.2, remote Linux.",
+    "Current source candidate30cfa5e6 only adds two client fixture corrections to runtime candidateed2a9c5d; 94 capabilities, projection, four full cases and19 server cases reuse identical source/test/dependency blobs.",
+    "At evidence capture source/test blobs equal candidate30cfa5e6; only metadata/evidence were dirty. Exact tracked binary diff captured before receipt update in node20-working-tree-at-evidence-capture.patch; workingTreeDiffSha256 hashes its bytes. New ignored execution logs are separately bound in commands.",
+    "Prior failed client fixture logs and Node24/remote timeout logs retained; earlier failed or stale-dependency runs are excluded from passing totals."
   ],
-  "reviewer": "/root/performance_final_review PASS (performance delta); prior full integration and fixture reviews PASS, inherited unchanged scope",
-  "timestamp": "2026-11-29T09:53:27.7949126Z"
+  "reviewer": "/root/performance_final_review PASS on30cfa5e6; independent Node20 client28/28, prior Runtime/integration reviews inherited",
+  "timestamp": "2026-11-29T10:35:42.323405+00:00"
 }

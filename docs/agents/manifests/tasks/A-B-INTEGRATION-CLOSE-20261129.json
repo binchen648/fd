@@ -44,12 +44,12 @@
     "Protected-main CI passes before merge"
   ],
   "requiredTests": [
-    "6 direct capability files (Sigurd/Tesla/copy/stored-copy/phase-replacement/Jeanne)",
-    "4 explicitly authorized full cases only, original timeouts",
-    "tsc -b packages/contracts packages/content packages/rules",
-    "client production build"
+    "8 direct capability files: 94 cases",
+    "MatchSession projection and 4 authorized full cases, original limits",
+    "19 server and 65 client direct consumers",
+    "contracts/content/rules and client typechecks; client production build"
   ],
-  "status": "REPAIR_NODE20_PERFORMANCE",
+  "status": "REVIEW_PASS_CI_PENDING",
   "proposalReview": "/root/b_generated_closure_review approved shared CLI test scope; production pack lists 11 servants",
   "value": "Close two stale assertions blocking integrated Runtime/content pipeline without changing gameplay or test strictness",
   "dependencies": [
@@ -57,11 +57,11 @@
     "B generated candidate 4f2f73ab"
   ],
   "failureEvidence": "docs/agents/manifests/evidence/B-GENERATED-CONTENT-ALIGN-20261129/focused-final.log",
-  "candidateSha": "97d4b50326b53b8cfe7a2c291471d51ab004b8c9",
-  "review": "/root/b_generated_closure_review: PASS (B generated output and CLI correction only; excludes original A Runtime scope)",
-  "testResult": "CLI 4/4 PASS, exit 0",
-  "integratedReview": "PASS /root/performance_final_review on97d4b503 delta; earlier b937 integration PASS inherited",
+  "candidateSha": "30cfa5e64d1fe19d4027ce9349d1c0a5e6fd9e22",
+  "review": "Final independent integrated PASS; public record https://github.com/binchen648/fd/pull/703#issuecomment-7254556587",
+  "testResult": "Node20: 183 pass / 31 filtered / 0 failed; typechecks and client build exit0",
+  "integratedReview": "PASS /root/performance_final_review on30cfa5e6; prior integration review inherited",
   "pullRequest": "https://github.com/binchen648/fd/pull/703",
-  "latestCandidateCommit": "97d4b50326b53b8cfe7a2c291471d51ab004b8c9",
+  "latestCandidateCommit": "30cfa5e64d1fe19d4027ce9349d1c0a5e6fd9e22",
   "fullValidationAuthorization": "User explicitly authorized only the four existing seven-player eleven-round timeout cases, preserving 10s/30s limits, on 2026-11-29."
 }
