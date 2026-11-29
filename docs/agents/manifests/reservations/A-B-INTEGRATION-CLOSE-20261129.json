@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "reservationId": "A-B-INTEGRATION-CLOSE-20261129",
+  "taskId": "A-B-INTEGRATION-CLOSE-20261129",
+  "owner": "A",
+  "branch": "codex/a-b-integration-close-20261129",
+  "worktree": "D:/fd-validation/a-b-integration-close-20261129",
+  "baseCommit": "ebbcbacb689e1f5a025236671d77466980b4a221",
+  "reservedFiles": [
+    "scripts/tests/compile-playtest-content-pack.test.ts",
+    "docs/agents/manifests/tasks/A-B-INTEGRATION-CLOSE-20261129.json",
+    "docs/agents/manifests/reservations/A-B-INTEGRATION-CLOSE-20261129.json",
+    "docs/agents/manifests/receipts/A-B-INTEGRATION-CLOSE-20261129.json",
+    "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/**"
+  ],
+  "reservationStatus": "RESERVED",
+  "createdAt": "2026-11-29T03:53:19.1334157Z"
+}

@@ -1,0 +1,39 @@
+{
+  "taskId": "A-B-INTEGRATION-CLOSE-20261129",
+  "owner": "A",
+  "baseCommit": "ebbcbacb689e1f5a025236671d77466980b4a221",
+  "branch": "codex/a-b-integration-close-20261129",
+  "worktree": "D:/fd-validation/a-b-integration-close-20261129",
+  "frozenContractCommit": "676bb3094675eb67498b3743f1c6dfa1807686ce",
+  "reservedFiles": [
+    "scripts/tests/compile-playtest-content-pack.test.ts",
+    "docs/agents/manifests/tasks/A-B-INTEGRATION-CLOSE-20261129.json",
+    "docs/agents/manifests/reservations/A-B-INTEGRATION-CLOSE-20261129.json",
+    "docs/agents/manifests/receipts/A-B-INTEGRATION-CLOSE-20261129.json",
+    "docs/agents/manifests/evidence/A-B-INTEGRATION-CLOSE-20261129/**"
+  ],
+  "allowedScope": "Fix two stale CLI roster-count expectations only; retain exact assertions. Bind B generated delivery and independent review evidence.",
+  "forbiddenScope": [
+    "Runtime source changes",
+    "Authoring, pack and generated artifact changes",
+    "Shared knowledge index edits",
+    "Full-match tests",
+    "Merge without independent acceptance"
+  ],
+  "acceptanceCriteria": [
+    "CLI 4/4 pass",
+    "Independent read-only review recorded",
+    "Receipt validates"
+  ],
+  "requiredTests": [
+    "scripts/tests/compile-playtest-content-pack.test.ts"
+  ],
+  "status": "ACTIVE",
+  "proposalReview": "/root/b_generated_closure_review approved shared CLI test scope; production pack lists 11 servants",
+  "value": "Close two stale assertions blocking integrated Runtime/content pipeline without changing gameplay or test strictness",
+  "dependencies": [
+    "A Runtime 6aa6f90f",
+    "B generated candidate 4f2f73ab"
+  ],
+  "failureEvidence": "docs/agents/manifests/evidence/B-GENERATED-CONTENT-ALIGN-20261129/focused-final.log"
+}
