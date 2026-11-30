@@ -57,5 +57,5 @@
     "scripts/tests/phase3-a111-current-main-execution-matrix.test.ts",
     "scripts/tests/phase3-a112-gap-decomposition.test.ts"
   ],
-  "reservationStatus": "RESERVED"
+  "reservationStatus": "RELEASED"
 }

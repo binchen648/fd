@@ -57,5 +57,6 @@
   "candidateSha": "2011cebbb96f42cfa875df3da6de25d5bc295d83",
   "testResult": "Policy18/18; config/reporter tsc0;303files unchanged+1;143cases collected0executed confirm5full90s,Runtime20s,unit5s",
   "review": "PASS /root/test_tiers_final_review on2011cebb",
-  "reviewThread": "https://github.com/binchen648/fd/pull/704#issuecomment-7266693562"
+  "reviewThread": "https://github.com/binchen648/fd/pull/704#issuecomment-7266693562",
+  "synchronization": "Joint reviewed source2011cebb; independent attestation94238ba4; full protected root/client/serverCI,typecheck/build pending"
 }

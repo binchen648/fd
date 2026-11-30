@@ -134,6 +134,6 @@
   "testResult": "First remote2640pass15fail1skip;11non-timeout failures repaired in56/56 targeted cases; final Dash9/9 and tsc0;4fulltimeouts deferred",
   "latestCandidateCommit": "2011cebbb96f42cfa875df3da6de25d5bc295d83",
   "reviewThread": "https://github.com/binchen648/fd/pull/704#issuecomment-7266693562",
-  "synchronization": "Candidatead74abad independent source review accepted in173dd280; only protected-main gates and merge remain",
+  "synchronization": "Joint reviewed source2011cebb; independent attestation94238ba4; full protected root/client/serverCI,typecheck/build pending",
   "testPolicyTask": "TEST-TIERS-PERFORMANCE-20261129"
 }
