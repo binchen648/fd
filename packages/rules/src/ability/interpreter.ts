@@ -255,9 +255,10 @@ function active(s: GameState, id: string): boolean {
 }
 function phase(s: GameState): string { return s.round.activePhase === 'battle' ? 'combat' : s.round.activePhase; }
 function isAttack(d: AuthoringCard | undefined): boolean {
-  return !!d && ['servant_skill', 'servant_deck_card', 'servant_attack', 'basic_attack', 'master_deck_card'].includes(d.cardType);
+  return !!d && d.playTiming.mode !== 'ability_only' && ['servant_skill', 'servant_deck_card', 'servant_attack', 'basic_attack', 'master_deck_card'].includes(d.cardType);
 }
 function legacyCardPlayClassification(d: AuthoringCard | undefined): CardPlayClassification {
+  if (d?.playTiming.mode === 'ability_only') return { playKind: 'ability_only', destinationZone: 'field' };
   if (!d) return { playKind: 'support', destinationZone: 'field' };
   const attributes = d.cardFace.attributes;
   const hasPowerFormula = typeof d.cardFace.basePower === 'object' && d.cardFace.basePower !== null;
@@ -270,6 +271,7 @@ function legacyCardPlayClassification(d: AuthoringCard | undefined): CardPlayCla
 }
 /** Stable play classification. Card type, rather than power or effects, owns destination semantics. */
 export function classifyCardPlay(d: AuthoringCard | undefined): CardPlayClassification {
+  if (d?.playTiming.mode === 'ability_only') return { playKind: 'ability_only', destinationZone: 'field' };
   if (hasRequiredAdditionalPlayMarker(d)) return { playKind: 'attack', destinationZone: 'attack_area' };
   if (d && 'playKind' in d && 'destinationZone' in d) {
     return {
@@ -2445,6 +2447,7 @@ function playFailure(s: GameState, p: string, sourceId: string, faceDown = false
   const restricted = !ignoreRestrictedDrawLock ? runtime(s).restrictedActionTurnPlayByPlayer?.[p] : undefined;
   if (restricted && restricted.round === s.round.roundNumber && !restricted.allowedCardIds.includes(sourceId)) return 'restricted_to_drawn_cards';
   const c = card(s, sourceId); const d = definition(s, sourceId); if (!d) return 'unsupported';
+  if (d.playTiming.mode === 'ability_only') return 'activation_only';
   if (d.mode !== 'automatic') return d.mode;
   if (c.controllerPlayerId !== p || !sourceZones.includes(c.zone) || player(s, p).status !== 'active') return 'illegal_action';
   if (d.abilities.some(isAcceptedDefinitionSetRelocationAbility)) return 'activation_only';
@@ -3786,6 +3789,7 @@ export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode
       break;
     }
     case 'play_source_card': {
+      if (definition(s, ctx.sourceCardId)?.playTiming.mode === 'ability_only') reject('activation_only', 'Ability-only sources cannot be played');
       if (hasEffectDefeat(s, p.id)) reject('defeated_cannot_play', 'A defeated player cannot play cards');
       const source = card(s, ctx.sourceCardId);
       if (source.controllerPlayerId !== p.id || source.zone !== 'hand') reject('illegal_action', 'Source card is not playable from hand');

@@ -1,0 +1,11 @@
+
+ RUN  v3.2.7 D:/fd-validation/a-ability-only-admission-20261130
+
+ ✓ |runtime| packages/rules/tests/regression/runtime-ability-only-admission.test.ts (43 tests | 42 skipped) 299ms
+[test-performance] root: 0 exceed recorded old budgets; 0 regressions among 0 comparable completed baselines; 43 non-comparable observations. D:\fd-validation\a-ability-only-admission-20261130\artifacts\test-performance\root.json
+
+ Test Files  1 passed (1)
+      Tests  1 passed | 42 skipped (43)
+   Start at  16:17:51
+   Duration  2.27s (transform 1.01s, setup 0ms, collect 1.56s, tests 299ms, environment 0ms, prepare 101ms)
+

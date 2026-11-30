@@ -1160,7 +1160,8 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
       }
     }
     if (node(raw.verification).implementationStatus && node(raw.verification).implementationStatus !== 'complete') issue('verification.implementationStatus', 'Archive explicitly marks this card as unfinished');
-    if (str(raw.cardType) !== 'event' && (timing.phase !== 'action' || timing.window !== 'controller_play_card_window')) issue('playTiming', 'Unsupported card play window');
+    const abilityOnly = timing.mode === 'ability_only' && Object.keys(timing).length === 1;
+    if (timing.mode !== undefined ? !abilityOnly : str(raw.cardType) !== 'event' && (timing.phase !== 'action' || timing.window !== 'controller_play_card_window')) issue('playTiming', 'Unsupported card play window or mode');
     const seen = new Set<string>();
     const abilities = nodes(raw.abilities).map((a): AuthoringAbility => {
       const id = str(a.id); if (!id || seen.has(id)) throw new Error('Invalid or duplicate ability id'); seen.add(id);
