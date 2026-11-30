@@ -1,0 +1,55 @@
+{
+  "schemaVersion": 1,
+  "handoffId": "A-OBERON-FIRST-ACTIVATION-X-20261130-TO-B",
+  "taskId": "A-OBERON-FIRST-ACTIVATION-X-20261130",
+  "direction": "A_TO_B",
+  "fromLine": "A",
+  "toLine": "B",
+  "createdAt": "2026-11-30T14:32:25.866781+00:00",
+  "baseCommit": "ad6d4357b597e097aebe179580870a03599abd14",
+  "branch": "codex/a-oberon-first-activation-x-20261130",
+  "worktree": "D:/fd-validation/a-oberon-first-activation-x-20261130",
+  "status": "OPEN",
+  "payload": {
+    "supportedCapabilities": [
+      "Native firstphysicalactivation captures globalround permanently; sharedVP/power read; repeatedevent/close/reopen/restore/copy lifecycle support"
+    ],
+    "consumerStatus": "IMPLEMENTED_INDEPENDENT_REVIEW_PASS b688c02cee13f3ef20dc57584521a55a730d3a5b;GateB198/198 plus independent16/16;productionmigrationpending",
+    "supportedFieldShapes": [
+      "cardFace.basePower:{formula:{formulaRef:\"card.storedValue\",id:\"first_activation_round\"},printedExpression:\"X\"}",
+      "Native initializer declared by existing activate_source_skill_and_gain_first_activation_round_vp effect in actualeffects/creates and supported nested effectpositions;no new externalfield",
+      "Keep source-verified S2printedcost3 andordinaryattackidentity;neveradd it toability_only. Runtime supportsperphysicalvalue;B ownsfinalmapping."
+    ],
+    "testEvidence": [
+      {
+        "command": "& 'C:/Users/chenshang/AppData/Local/npm-cache/_npx/185e25162edaacfb/node_modules/node/bin/node.exe' node_modules/vitest/vitest.mjs run packages/rules/tests/regression/runtime-oberon-first-activation-x.test.ts packages/rules/tests/regression/runtime-a-obe-s1-s2.test.ts packages/rules/tests/regression/runtime-a-facedown-activate.test.ts packages/rules/tests/regression/runtime-copy-capability.test.ts packages/rules/tests/regression/runtime-copy-x-ruling.test.ts packages/rules/tests/regression/runtime-stored-copy-integration.test.ts packages/rules/tests/regression/resolution-dataflow.test.ts packages/rules/tests/regression/production-resolution-bridge.test.ts packages/rules/tests/executable-card-pack.test.ts --maxWorkers 1 --no-color",
+        "exitCode": 0,
+        "logPath": "docs/agents/manifests/evidence/A-OBERON-FIRST-ACTIVATION-X-20261130/gate-b-sealed.log",
+        "logSha256": "11535d4559d957bcc6c390f7a435171e581f302e24cbe2b02ad221551c3dc792",
+        "hashVerified": true
+      },
+      {
+        "command": "& 'C:/Users/chenshang/AppData/Local/npm-cache/_npx/185e25162edaacfb/node_modules/node/bin/node.exe' node_modules/typescript/bin/tsc -b packages/rules",
+        "exitCode": 0,
+        "logPath": "docs/agents/manifests/evidence/A-OBERON-FIRST-ACTIVATION-X-20261130/build-final.log",
+        "logSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "hashVerified": true
+      },
+      {
+        "command": "& 'C:/Users/chenshang/AppData/Local/npm-cache/_npx/185e25162edaacfb/node_modules/node/bin/node.exe' node_modules/vitest/vitest.mjs run packages/rules/tests/regression/runtime-oberon-first-activation-x.test.ts --maxWorkers 1 --no-color (independent reviewer)",
+        "exitCode": 0,
+        "logPath": "docs/agents/manifests/evidence/A-OBERON-FIRST-ACTIVATION-X-20261130/independent-final.log",
+        "logSha256": "bf94dbe35d8cc505aaeaf15211c1d8fb2b527dedf5c6079903da5e35a59bfcb6",
+        "hashVerified": true
+      }
+    ],
+    "limitations": [
+      "B93aebec1 stays authoritative sourceface proposal; bindAST and completefieldsignoff beforeliftingblocked_runtime; selectivelyregenerate libraryandpairedreport,notwholehistoricalBbranch.",
+      "S1printedtrue-name marker lacks Typeddeclaration_reveal incurrentabilities; providecorrectexistingtrigger/effectmapping. Tests explicitlyusedfixture.oberon-x.reveal;notactualS1acceptance.",
+      "Verify literal迅捷 attributeagainst Runtime canonicalagilityvocabulary; nativeXtests do not certify attributebonuses.",
+      "Verify oldpack/savebehavior againstnewcontentidentity;nosilentobsoleteattack/defaultXsemantics.",
+      "No3039/main/authoring/generatededits,push,productionadmission,coveragecreditorPromotion;nofullCI/game/browser."
+    ]
+  },
+  "notes": "Implementation commits510da6c6 thenb688c02c (initialreviewREJECT B1,finalPASS). B may integrate exact reviewed Runtime changes, then performproducerbinding and contentadmission. Userglobalroundruling:normalR8firstreveal=>8;earlierlegitimateactivationretainsitsround."
+}

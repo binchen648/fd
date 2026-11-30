@@ -33,3 +33,9 @@ A candidate only; no B authoring/generated/sandbox/main edit or push. B must use
 Initial source510da6c6 review:REJECT B1. Reviewer proved numeric native effect wrapped in a supported branch produced undefinedcapture and NaNVP. Preserved disclosed failure; not accepted on the strength of12passingcases. Added strict executable-position recursive scan (effects/creates,branchthen/else,create/increase-costthen;ignoremetadata), shared restore producer check and earlyreject of undeclarednativeexecution. Nested native AST/direct numeric legacy branches now execute finiteVP through actual Sessiondeclarationfixtures andrestore. Nativefree reopen additionally refreshes playedRound/currentactivationpaidMana0 while retaining permanentX.
 
 Final changed-source gate:gate-b-sealed.log9files198/198 exit0,33.90s. Newfamily16cases plus existingrelated182. build-final.log tsc-b rules0. No broaderCI/game. Source after these fixes awaits independent re-review; source510da6c6 is explicitly superseded, not PASS.
+
+## Final independent acceptance
+
+Finalreviewedsource b688c02cee13f3ef20dc57584521a55a730d3a5b:PASS,GateB. Independently16/16,related198/198,build0,ReceiptValidator0/errors[]/VALID_WITH_UNVERIFIED. B1andN1closed. Newsource unchanged afterreview;finaldelivery commit metadataonly. A-TO-B.json describes exactexistingAST andremainingproductionlimitations. Worktree willsealclean;noRemotePush/mainmerge.
+
+Actual production sourcefiles:packages/rules/src/ability/first-activation-value.ts,loader.ts,interpreter.ts,extended-effects.ts,resolution-dataflow.ts,temporary-attacks.ts;packages/rules/src/match-session.ts. Newtest:packages/rules/tests/regression/runtime-oberon-first-activation-x.test.ts. Otherchanges are declared task/reservation/receipt/evidencemetadata. NoBcontent orapps files changed.
