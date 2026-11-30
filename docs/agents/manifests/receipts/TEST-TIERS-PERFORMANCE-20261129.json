@@ -81,14 +81,14 @@
       "cmd": "node20 rpc-starvation-repro.mjs (real Vitest fork RPC, scaled finite deadline)",
       "cwd": "D:/fd-validation/servant-production-intake-20261129",
       "logPath": "docs/agents/manifests/evidence/TEST-TIERS-PERFORMANCE-20261129/rpc-starvation-repro.log",
-      "logSha256": "1dd4f107f849062d0dc1b332892378b2a4f86a24b99e8f79f59acec9d8c8683f",
+      "logSha256": "7993f02a9ed40d9215d161f4947873b8d0ad49b9987b2ab1f082734cd06b639a",
       "exitCode": 0
     },
     {
       "cmd": "node20 node_modules/vitest/vitest.mjs run packages/rules/tests/regression/full-seven-player-match.test.ts --maxWorkers 1 --no-color",
       "cwd": "D:/fd-validation/servant-production-intake-20261129",
       "logPath": "docs/agents/manifests/evidence/TEST-TIERS-PERFORMANCE-20261129/rpc-full-match-green.log",
-      "logSha256": "d09d84924e14338fbc5e54013cb2810aca0b6d75ed36cd72ff1294957c01d20b",
+      "logSha256": "017bb42aae64dce043fe09742e9830d2070e79061051ee8ac9e096a3c7097d1f",
       "exitCode": 0
     },
     {
@@ -110,6 +110,6 @@
     "New final protected CI pending; previous source run46339112412 functional suites passed but root had RPC error, preserved as failure.",
     "Budget increases are not performance optimization;4old-budget exceedances retained."
   ],
-  "reviewer": "RPC increment review pending /root/test_tiers_final_review; inherited2011cebb reviewPASS",
-  "timestamp": "2026-11-30T02:28:17.505849+00:00"
+  "reviewer": "/root/test_tiers_final_review PASS onfc7a70d9; inherited2011cebbPASS",
+  "timestamp": "2026-11-30T02:29:58.945125+00:00"
 }
