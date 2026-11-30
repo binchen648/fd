@@ -1,9 +1,45 @@
 {
   "source": "PR704 first run 46276478376; all four records failed their old timeout, not passing benchmarks",
   "tests": [
-    { "file": "packages/rules/tests/match-session.test.ts", "name": "runs eleven rounds or pauses with an explicit handled reason", "durationMs": 13683, "oldLimitMs": 10000, "platform": "linux", "nodeMajor": 20, "source": "07ffaf90 / Actions 46276478376" },
-    { "file": "packages/rules/tests/regression/full-seven-player-match.test.ts", "name": "plays a real seven-human room from round1 through a verified round11 outcome (20260904)", "durationMs": 33022, "oldLimitMs": 30000, "platform": "linux", "nodeMajor": 20, "source": "07ffaf90 / Actions 46276478376" },
-    { "file": "packages/rules/tests/regression/full-seven-player-match.test.ts", "name": "plays a real seven-human room from round1 through a verified round11 outcome (20260905)", "durationMs": 33587, "oldLimitMs": 30000, "platform": "linux", "nodeMajor": 20, "source": "07ffaf90 / Actions 46276478376" },
-    { "file": "packages/rules/tests/acceptance/seven-roster-full-match.test.ts", "name": "runs seven human seats with a resource-aware active policy and accepted responses through round eleven", "durationMs": 31543, "oldLimitMs": 30000, "platform": "linux", "nodeMajor": 20, "source": "07ffaf90 / Actions 46276478376" }
+    {
+      "file": "packages/rules/tests/match-session.test.ts",
+      "name": "runs eleven rounds or pauses with an explicit handled reason",
+      "durationMs": 13683,
+      "oldLimitMs": 10000,
+      "platform": "linux",
+      "nodeMajor": 20,
+      "source": "07ffaf90 / Actions 46276478376",
+      "state": "failed"
+    },
+    {
+      "file": "packages/rules/tests/regression/full-seven-player-match.test.ts",
+      "name": "plays a real seven-human room from round1 through a verified round11 outcome (20260904)",
+      "durationMs": 33022,
+      "oldLimitMs": 30000,
+      "platform": "linux",
+      "nodeMajor": 20,
+      "source": "07ffaf90 / Actions 46276478376",
+      "state": "failed"
+    },
+    {
+      "file": "packages/rules/tests/regression/full-seven-player-match.test.ts",
+      "name": "plays a real seven-human room from round1 through a verified round11 outcome (20260905)",
+      "durationMs": 33587,
+      "oldLimitMs": 30000,
+      "platform": "linux",
+      "nodeMajor": 20,
+      "source": "07ffaf90 / Actions 46276478376",
+      "state": "failed"
+    },
+    {
+      "file": "packages/rules/tests/acceptance/seven-roster-full-match.test.ts",
+      "name": "runs seven human seats with a resource-aware active policy and accepted responses through round eleven",
+      "durationMs": 31543,
+      "oldLimitMs": 30000,
+      "platform": "linux",
+      "nodeMajor": 20,
+      "source": "07ffaf90 / Actions 46276478376",
+      "state": "failed"
+    }
   ]
 }

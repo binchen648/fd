@@ -35,6 +35,89 @@ export const runtimeTestFiles = [
   'packages/rules/tests/regression/round-transition.test.ts',
   'packages/rules/tests/regression/cb-a0-time-alter-origin-bullet.test.ts',
   'packages/rules/tests/regression/full-seven-player-match.test.ts',
+  // Historical Runtime consumers with names predating the runtime-* convention.
+  'packages/rules/tests/authoring-interpreter.test.ts',
+  'packages/rules/tests/fb2-30-master-skill-definition-return.test.ts',
+  'packages/rules/tests/fb2-31-event-player-relation.test.ts',
+  'packages/rules/tests/fb2-32-source-state-conditions.test.ts',
+  'packages/rules/tests/fb2-33-event-combat-outcome.test.ts',
+  'packages/rules/tests/fb2-34-combat-reward-distribution.test.ts',
+  'packages/rules/tests/fb2-35-round-active-attack-paid-cost-combat-power.test.ts',
+  'packages/rules/tests/fb2-36-skill-use-forbid-selectors.test.ts',
+  'packages/rules/tests/fb2-37-deployment-destinations.test.ts',
+  'packages/rules/tests/fb2-38-current-round-combat-loss-condition.test.ts',
+  'packages/rules/tests/fb2-39-game-start-player-status-assignment.test.ts',
+  'packages/rules/tests/fb2-40-source-active-round-count.test.ts',
+  'packages/rules/tests/fb2-41-current-round-combat-win-condition.test.ts',
+  'packages/rules/tests/fb2-42-controlled-card-close-forbid.test.ts',
+  'packages/rules/tests/fb2-43-event-location-equals-controller.test.ts',
+  'packages/rules/tests/fb2-44-face-up-cards-per-round.test.ts',
+  'packages/rules/tests/fb2-45-prebattle-defeat-round-attack-attribute.test.ts',
+  'packages/rules/tests/fb2-46-battle-loss-vp-winner-reward.test.ts',
+  'packages/rules/tests/fb2-47-controller-defeated-vp-reward.test.ts',
+  'packages/rules/tests/fb2-48-combat-opponent-power-vp-reward.test.ts',
+  'packages/rules/tests/fm05-territory-variant-extension.test.ts',
+  'packages/rules/tests/seven-servant-decks.test.ts',
+  'packages/rules/src/__tests__/all-card-types.test.ts',
+  'packages/rules/src/__tests__/content-bridge.test.ts',
+  'packages/rules/tests/core/card-source-state.test.ts',
+  'packages/rules/tests/core/game-loop-action-play.test.ts',
+  'packages/rules/tests/core/game-loop-action.test.ts',
+  'packages/rules/tests/core/game-loop-battle-cleanup.test.ts',
+  'packages/rules/tests/core/game-loop-round-start.test.ts',
+  'packages/rules/tests/core/phase-machine.test.ts',
+  'packages/rules/tests/regression/achilles-gale-advance.test.ts',
+  'packages/rules/tests/regression/attack-play-classifier-regression.test.ts',
+  'packages/rules/tests/regression/b11-conversion-binding-ownership.test.ts',
+  'packages/rules/tests/regression/b67-native-medea-seals-authoring.test.ts',
+  'packages/rules/tests/regression/battle-first-loss-delayed-activation-recert.test.ts',
+  'packages/rules/tests/regression/battle-loss-resource-trigger.test.ts',
+  'packages/rules/tests/regression/battle-loss-servant-reveal.test.ts',
+  'packages/rules/tests/regression/battle-loss-unpreventable-vp-trigger.test.ts',
+  'packages/rules/tests/regression/battle-result-optional-extra-vp-trigger.test.ts',
+  'packages/rules/tests/regression/battle-result-optional-vp-trigger.test.ts',
+  'packages/rules/tests/regression/battle-shared-victory-vp-trigger.test.ts',
+  'packages/rules/tests/regression/battle-terminal-gatou-reward.test.ts',
+  'packages/rules/tests/regression/battle-terminal-source-card-zone.test.ts',
+  'packages/rules/tests/regression/battle-win-unique-create-card-trigger.test.ts',
+  'packages/rules/tests/regression/battle-win-unique-luck-trigger.test.ts',
+  'packages/rules/tests/regression/battle-winner-conformance.test.ts',
+  'packages/rules/tests/regression/card-action-activate.test.ts',
+  'packages/rules/tests/regression/card-action-add-to-attack.test.ts',
+  'packages/rules/tests/regression/card-action-close.test.ts',
+  'packages/rules/tests/regression/card-action-play-source-response.test.ts',
+  'packages/rules/tests/regression/card-action-play.test.ts',
+  'packages/rules/tests/regression/card-zone-core-direct-action.test.ts',
+  'packages/rules/tests/regression/complex-skills-regression.test.ts',
+  'packages/rules/tests/regression/fb2-alter-ego-transform.test.ts',
+  'packages/rules/tests/regression/fb2-any-location-except-workshop-movement.test.ts',
+  'packages/rules/tests/regression/fb2-ciel-s2-support-definition.test.ts',
+  'packages/rules/tests/regression/fb2-deployment-resource-reward.test.ts',
+  'packages/rules/tests/regression/fb2-event-rule-executable-bridge.test.ts',
+  'packages/rules/tests/regression/fb2-fixed-controller-draw.test.ts',
+  'packages/rules/tests/regression/fb2-fixed-controller-mana-cost.test.ts',
+  'packages/rules/tests/regression/fb2-fixed-controller-resource-component.test.ts',
+  'packages/rules/tests/regression/fb2-game-start-fixed-set-mana.test.ts',
+  'packages/rules/tests/regression/fb2-game-start-rule-overrides.test.ts',
+  'packages/rules/tests/regression/fb2-game-start-skill-provisioning.test.ts',
+  'packages/rules/tests/regression/fb2-nonplayable-master-rule-archive.test.ts',
+  'packages/rules/tests/regression/fb2-outer-god-life-subsystem.test.ts',
+  'packages/rules/tests/regression/fb2-presence-concealment-pre-scoring.test.ts',
+  'packages/rules/tests/regression/fb2-required-additional-play.test.ts',
+  'packages/rules/tests/regression/fb2-round-number-formula.test.ts',
+  'packages/rules/tests/regression/fb2-ruler-seal-subsystem.test.ts',
+  'packages/rules/tests/regression/fb2-ryougi-s3-support-definition.test.ts',
+  'packages/rules/tests/regression/fb2-saber-magic-resistance.test.ts',
+  'packages/rules/tests/regression/fb2-source-play-basic-draw-trigger.test.ts',
+  'packages/rules/tests/regression/fb2-terrain-deployment-bonus-metric.test.ts',
+  'packages/rules/tests/regression/golden-card-content-pipeline.test.ts',
+  'packages/rules/tests/regression/golden-flow-2-combat-power-winner-vp.test.ts',
+  'packages/rules/tests/regression/lifecycle-source-active-runtime.test.ts',
+  'packages/rules/tests/regression/resolution-dataflow.test.ts',
+  'packages/rules/tests/regression/resource-numeric-core-direct-action.test.ts',
+  'packages/rules/tests/regression/setup-create-to-skill-current-lineage.test.ts',
+  'packages/rules/tests/regression/standard-endgame.test.ts',
+  'packages/rules/tests/regression/trigger-resource-runtime.test.ts',
 ];
 
 export interface TimingInput {
@@ -55,6 +138,7 @@ export interface TimingBaseline {
   platform: string;
   nodeMajor: number;
   source: string;
+  state: string;
 }
 
 export function describeTiming(input: TimingInput, previous?: TimingBaseline) {
@@ -64,7 +148,8 @@ export function describeTiming(input: TimingInput, previous?: TimingBaseline) {
   const comparable = !!previous && previous.platform === process.platform
     && previous.nodeMajor === Number(process.versions.node.split('.')[0]);
   const measured = input.durationMs !== null && input.state !== 'skipped';
-  const deltaMs = measured && previous?.durationMs != null
+  const completedPair = input.state === 'passed' && previous?.state === 'passed';
+  const deltaMs = measured && completedPair && previous?.durationMs != null
     ? input.durationMs! - previous.durationMs : null;
   return {
     ...input,
@@ -74,10 +159,12 @@ export function describeTiming(input: TimingInput, previous?: TimingBaseline) {
     exceedsOldLimit: measured && previous?.oldLimitMs != null
       ? input.durationMs! > previous.oldLimitMs : null,
     previousDurationMs: previous?.durationMs ?? null,
+    previousState: previous?.state ?? null,
     baselineSource: previous?.source ?? null,
     comparableEnvironment: comparable,
+    comparableDuration: comparable && completedPair && deltaMs !== null,
     deltaMs,
-    regressionWarning: comparable && deltaMs !== null && deltaMs > 1_000
+    regressionWarning: comparable && completedPair && deltaMs !== null && deltaMs > 1_000
       && input.durationMs! > previous!.durationMs! * 1.2,
   };
 }

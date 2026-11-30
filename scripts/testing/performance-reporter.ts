@@ -24,7 +24,7 @@ export default class PerformanceReporter implements Reporter {
       const history = JSON.parse(readFileSync(historyPath, 'utf8'));
       for (const row of history.tests) {
         if (row.durationMs === null || row.state === 'skipped') continue;
-        previous.unshift({ file: row.file, name: row.fullName, durationMs: row.durationMs,
+        previous.unshift({ file: row.file, name: row.fullName, state: row.state, durationMs: row.durationMs,
           oldLimitMs: row.oldLimitMs ?? row.timeoutMs, platform: history.run.platform,
           nodeMajor: Number(history.run.nodeVersion.split('.')[0]), source: history.run.commit });
       }
@@ -44,14 +44,17 @@ export default class PerformanceReporter implements Reporter {
     }));
     const oldBudgetWarnings = tests.filter(test => test.exceedsOldLimit).length;
     const regressions = tests.filter(test => test.regressionWarning).length;
+    const comparableBaselines = tests.filter(test => test.comparableDuration).length;
+    const nonComparableBaselines = tests.filter(test => test.previousDurationMs !== null && !test.comparableDuration).length;
     mkdirSync(dirname(output), { recursive: true });
     writeFileSync(output, JSON.stringify({ schemaVersion: 1, run: {
       label: this.label, reason, recordedAt: new Date().toISOString(),
       commit: process.env.GITHUB_SHA || execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim(),
       nodeVersion: process.versions.node, platform: process.platform, arch: process.arch,
-    }, summary: { tests: tests.length, errors: errors.length, oldBudgetWarnings, regressions },
+    }, summary: { tests: tests.length, errors: errors.length, oldBudgetWarnings, regressions,
+      comparableBaselines, nonComparableBaselines },
     modules: modules.map(module => ({ file: relative(root, module.moduleId).split('\\').join('/'), state: module.state() })),
     tests }, null, 2) + '\n');
-    console.log(`[test-performance] ${this.label}: ${oldBudgetWarnings} exceed recorded old budgets; ${regressions} comparable-duration regressions. ${output}`);
+    console.log(`[test-performance] ${this.label}: ${oldBudgetWarnings} exceed recorded old budgets; ${regressions} regressions among ${comparableBaselines} comparable completed baselines; ${nonComparableBaselines} non-comparable observations. ${output}`);
   }
 }
