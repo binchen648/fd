@@ -46,13 +46,14 @@
   ],
   "authorization": "Latest user explicitly authorizes bounded timeout tier changes and full CI; supersedes previous ban for this task only.",
   "value": "Keep integration/playable-pool delivery separate from honest bounded performance budgets.",
-  "status": "INDEPENDENT_REVIEW_PASS_CI_PENDING",
+  "status": "FIXING_CI_RUNNER_RPC_STARVATION",
   "implementationNotes": [
     "Ordinary5s default retained; Runtime20s including previous15s signature case;5fullcases90s",
     "Failed historical timings retained only for legacy-limit warnings; completed-baseline comparisons requirepassed status",
     "Runtime214files/unit89files;303files=302previous+1policy,no drops/duplicates",
     "143cases collected for effective budgets,0test bodies executed",
-    "Restore prior per-case reports bycurrent/basebranch, expose missing history aswarning, uploadcurrenthistory even onfailure"
+    "Restore prior per-case reports bycurrent/basebranch, expose missing history aswarning, uploadcurrenthistory even onfailure",
+    "CI46339112412:303files,2675passed1skipped;client/serverpassed;rootexit1onlyonTaskUpdateRPC60s. Minimalforkrepro:2x40msCPUblockswith60msRPCfails;yieldbetweensucceeds. Scope:synchronouscomplete-matchtestdriveronly."
   ],
   "candidateSha": "2011cebbb96f42cfa875df3da6de25d5bc295d83",
   "testResult": "Policy18/18; config/reporter tsc0;303files unchanged+1;143cases collected0executed confirm5full90s,Runtime20s,unit5s",

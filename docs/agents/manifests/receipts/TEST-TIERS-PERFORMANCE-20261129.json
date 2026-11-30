@@ -76,6 +76,27 @@
       "logSha256": "6c6c2ade4920d48b8b86c5bde6598a5323245ce43bb312bef420e92ee56b9562",
       "cwd": "D:/fd-validation/servant-production-intake-20261129",
       "exitCode": 0
+    },
+    {
+      "cmd": "node20 rpc-starvation-repro.mjs (real Vitest fork RPC, scaled finite deadline)",
+      "cwd": "D:/fd-validation/servant-production-intake-20261129",
+      "logPath": "docs/agents/manifests/evidence/TEST-TIERS-PERFORMANCE-20261129/rpc-starvation-repro.log",
+      "logSha256": "1dd4f107f849062d0dc1b332892378b2a4f86a24b99e8f79f59acec9d8c8683f",
+      "exitCode": 0
+    },
+    {
+      "cmd": "node20 node_modules/vitest/vitest.mjs run packages/rules/tests/regression/full-seven-player-match.test.ts --maxWorkers 1 --no-color",
+      "cwd": "D:/fd-validation/servant-production-intake-20261129",
+      "logPath": "docs/agents/manifests/evidence/TEST-TIERS-PERFORMANCE-20261129/rpc-full-match-green.log",
+      "logSha256": "d09d84924e14338fbc5e54013cb2810aca0b6d75ed36cd72ff1294957c01d20b",
+      "exitCode": 0
+    },
+    {
+      "cmd": "node20 node_modules/typescript/bin/tsc -b packages/rules",
+      "cwd": "D:/fd-validation/servant-production-intake-20261129",
+      "logPath": "docs/agents/manifests/evidence/TEST-TIERS-PERFORMANCE-20261129/rpc-rules-build.log",
+      "logSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "exitCode": 0
     }
   ],
   "tests": {
@@ -86,11 +107,9 @@
     "collectionComplete": true
   },
   "unverified": [
-    "Complete remote root/client/serverCI,typecheck/build pending; independent source review PASS complete.",
-    "Budgets are not a performance optimization: old-budget exceedances and incomplete/failed baselines remain explicit.",
-    "Only collection for143case budget audit; no local complete-game run.",
-    "At evidence capture only metadata/evidence dirty; tracked patch hashes exact capture; logs individually bound."
+    "New final protected CI pending; previous source run46339112412 functional suites passed but root had RPC error, preserved as failure.",
+    "Budget increases are not performance optimization;4old-budget exceedances retained."
   ],
   "reviewer": "/root/test_tiers_final_review PASS",
-  "timestamp": "2026-11-30T02:01:11.873223+00:00"
+  "timestamp": "2026-11-30T02:28:17.505849+00:00"
 }

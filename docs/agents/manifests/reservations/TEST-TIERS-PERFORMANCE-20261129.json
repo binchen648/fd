@@ -25,5 +25,9 @@
     "docs/agents/manifests/evidence/TEST-TIERS-PERFORMANCE-20261129/**",
     "docs/reviews/phase3/TEST-TIERS-PERFORMANCE-20261129-review.json"
   ],
-  "reservationStatus": "RELEASED"
+  "reservationStatus": "ACTIVE",
+  "addendum": {
+    "reason": "Same Owner reopens scoped complete-match scheduling after CI46339112412:2675pass/1skip but Vitest60s RPC timeout. No extra production files.",
+    "baseCommit": "a8c4ad7aef5e815aaab9be0603f1b6bbd06b6396"
+  }
 }
