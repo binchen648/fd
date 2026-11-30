@@ -1,4 +1,4 @@
-import { firstActivationStoredValueId, recordFirstActivationRound } from './first-activation-value';
+import { firstActivationStoredValueId, hasFirstActivationRoundInitializer, recordFirstActivationRound } from './first-activation-value';
 import { containsReactionCounterPrivilegedNode, isAcceptedReactionCounterCapabilityAbility, isAcceptedReactionCounterPlayHandAbility,
   armReactionCounter, isAcceptedMovedSourceDoubleAbility, isAcceptedReactionCounterArmAbility,
   isAcceptedReactionCounterGainAbility, isAcceptedReactionCounterHalveAbility, isAcceptedReactionCounterMoveAbility,
@@ -3429,16 +3429,19 @@ export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode
       r.events.push({ type: 'servant_true_name_hidden', playerId: p.id, sourceCardId: ctx.sourceCardId, abilityId: a.id });
       break;
     case 'activate_source_skill_and_gain_first_activation_round_vp': {
+      if (!hasFirstActivationRoundInitializer(definition(s, ctx.sourceCardId))) reject('unsupported', 'Source has no native first activation initializer');
       const source = card(s, ctx.sourceCardId);
       if (source.controllerPlayerId !== p.id || !['skill', 'field', 'attack_area'].includes(source.zone)) {
         reject('invalid_target', 'Source skill must be controlled by controller in skill or attack_area');
       }
+      const wasActive = active(s, ctx.sourceCardId);
       if (source.zone !== 'attack_area') {
         moveCard(s, ctx.sourceCardId, 'attack_area');
       }
       source.visibility = { scope: 'public' };
       const physical = r.cardState[ctx.sourceCardId] ??= { active: false, faceDown: false, playedRound: s.round.roundNumber };
       physical.active = true; physical.faceDown = false;
+      if (!wasActive) { physical.playedRound = s.round.roundNumber; physical.paidManaOnPlay = 0; }
       const capturedX = recordFirstActivationRound(s, ctx.sourceCardId)!;
       const before = p.vp;
       const gainedVp = isLocationResourceGainForbidden(s, p.id, 'vp') ? 0 : capturedX;

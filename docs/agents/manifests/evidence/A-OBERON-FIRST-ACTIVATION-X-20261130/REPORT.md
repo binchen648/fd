@@ -27,3 +27,9 @@ Implementation initially omitted fieldzone in existing true-name dispatch; exten
 ## Boundaries and B handoff requirements
 
 A candidate only; no B authoring/generated/sandbox/main edit or push. B must use exact supported AST, review/lift blocked_runtime only after fullcontentbinding, strictly recompile and regenerate paired outputs. Check S1 missing true-name declaration and the literal source attribute迅捷 vs existing Runtime agility vocabulary rather than treating numericXtests as attributeacceptance. Revalidate old production snapshots against migrated packidentity; no silent oldattack/defaultvalue inference. Source image/formula/abilityapproval belongs toB. No automatic cardadmission,coveragecredit orPromotion.
+
+## Independent review correction and final source verification
+
+Initial source510da6c6 review:REJECT B1. Reviewer proved numeric native effect wrapped in a supported branch produced undefinedcapture and NaNVP. Preserved disclosed failure; not accepted on the strength of12passingcases. Added strict executable-position recursive scan (effects/creates,branchthen/else,create/increase-costthen;ignoremetadata), shared restore producer check and earlyreject of undeclarednativeexecution. Nested native AST/direct numeric legacy branches now execute finiteVP through actual Sessiondeclarationfixtures andrestore. Nativefree reopen additionally refreshes playedRound/currentactivationpaidMana0 while retaining permanentX.
+
+Final changed-source gate:gate-b-sealed.log9files198/198 exit0,33.90s. Newfamily16cases plus existingrelated182. build-final.log tsc-b rules0. No broaderCI/game. Source after these fixes awaits independent re-review; source510da6c6 is explicitly superseded, not PASS.

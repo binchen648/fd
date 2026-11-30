@@ -8,10 +8,11 @@ import {dissolveTemporaryAttacks} from '../../src/ability/temporary-attacks';
 import {calculateCardPower,initializeActionTurns,resolveEffect,processAbilityEvent,evaluateFormula} from '../../src/ability/interpreter';
 const S1='servant.oberon.skill.sc-oberon-1',S2='servant.oberon.skill.sc-oberon-2';
 const X={formulaRef:'card.storedValue',id:'first_activation_round'};
-function input(withPower=true){
+function input(withPower=true,nested=false){
  const input=compileLoadedPlaytestPack(loadPlaytestContentPack('data/packs/fd-playtest-v1/pack.json',{workspaceRoot:process.cwd()})).library;
  const obe=input.rules.archives.find(a=>a.id==='servant.oberon')!;
  const s2=obe.cards.find(c=>c.id===S2)!;s2.cardFace.cost=3;if(withPower)s2.cardFace.basePower={formula:X,printedExpression:'X'};
+ if(nested)s2.abilities![0]!.effects=[{type:'branch',branches:[{else:structuredClone(s2.abilities![0]!.effects)}]}];
  const s1=obe.cards.find(c=>c.id===S1)!;s1.cardFace.cost=5;s1.cardFace.basePower=10;
  // Explicit test-only reveal fixture. B's S1 currently lacks a declaration_reveal mapping.
  s1.abilities!.push({id:'fixture.oberon-x.reveal',kind:'declaration_reveal',printedClause:'Test-only controller true-name disclosure',activation:{trigger:'on_use_declared'},conditions:[],targets:[],effects:[{type:'reveal_information',subject:'controller.servant',scope:'servant_package'}],cost:[],ruleModifiers:[],creates:[],lifecycle:{},responseWindow:{},limit:{},visibility:{},execution:{mode:'automatic',allowedOperations:[]}});
@@ -23,9 +24,9 @@ function actionRound(session:ReturnType<typeof createMatchSession>,round:number,
  const r=s.abilityRuntime!;r.hostRequests=[];r.responseWindows=[];delete r.pendingDecision;r.attackPlayFacts=[];r.playCounters={round,cardsPlayedByPlayer:{},faceUpCardsPlayedByPlayer:{},attacksDeclaredByPlayer:{}};
  initializeActionTurns(s);expect(session.dispatchPlayerAction(playerId,{type:'skip_normal_move'}).ok).toBe(true);
 }
-function setup(withPower=true,round=2,mana=12){
+function setup(withPower=true,round=2,mana=12,nested=false){
  const session=createMatchSession({startingServantIds:['oberon','achilles','artoriac','drake','kinggil','medea','kintoki'].map(id=>'servant.'+id),humanPlayerIds:['p1','p2','p3','p4','p5','p6','p7'],seed:20261130});
- const s=session.state; s.abilityRuntime!.pack=compileExecutableCardPack(input(withPower));
+ const s=session.state; s.abilityRuntime!.pack=compileExecutableCardPack(input(withPower,nested));
  const source=s.cards.find(c=>c.definitionId===S2)!,actor=s.players.find(p=>p.id===source.controllerPlayerId)!;
  for(const p of s.players){p.locationId='shinto';p.mana=12;}actor.mana=mana;s.eventPlacements=[];s.currentSituationModifiers=[];
  s.abilityRuntime!.revealedServants=s.abilityRuntime!.revealedServants.filter(id=>id!==actor.id);source.zone='hand';actionRound(session,round,actor.id);
@@ -90,6 +91,7 @@ describe('native first activation fixes permanent round X',()=>{
   actionRound(session,8,actor.id);const reveal=s.cards.find(c=>c.definitionId===S1)!;reveal.zone='hand';const before=s.players.find(p=>p.id===actor.id)!.vp;
   expect(play(session,actor.id,reveal.instanceId).ok).toBe(true);
   expect(s.abilityRuntime!.firstActivationRoundByCard?.[source.instanceId]).toBe(2);expect(s.players.find(p=>p.id===actor.id)!.vp-before).toBe(2);expect(calculateCardPower(s,source.instanceId).value).toBe(2);
+  expect(s.abilityRuntime!.cardState[source.instanceId]).toMatchObject({playedRound:8,paidManaOnPlay:0});
  });
  it('effect activation by definition records before a later true-name disclosure',()=>{
   const {session,s,source,actor}=setup(true,3);source.zone='skill';
@@ -128,5 +130,29 @@ describe('native first activation fixes permanent round X',()=>{
   expect(s.abilityRuntime!.firstActivationRoundByCard?.[source.instanceId]).toBe(2);
   s.round.activePhase='round_end';dissolveTemporaryAttacks(s);
   expect(s.abilityRuntime!.firstActivationRoundByCard?.[copy.instanceId]).toBeUndefined();expect(s.abilityRuntime!.firstActivationRoundByCard?.[source.instanceId]).toBe(2);
+ });
+ it('nested native effects retain earliest X, award finite VP through actual declaration and restore',()=>{
+  const {session,s,source,actor}=setup(true,2,12,true);expect(play(session,actor.id,source.instanceId).ok).toBe(true);
+  actionRound(session,8,actor.id);const reveal=s.cards.find(c=>c.definitionId===S1)!;reveal.zone='hand';const before=s.players.find(p=>p.id===actor.id)!.vp;
+  expect(play(session,actor.id,reveal.instanceId).ok).toBe(true);
+  expect(s.players.find(p=>p.id===actor.id)!.vp-before).toBe(2);expect(calculateCardPower(s,source.instanceId).value).toBe(2);
+  const restored=restoreMatchSession(JSON.parse(JSON.stringify(session.serializeSession())));expect(calculateCardPower(restored.state,source.instanceId).value).toBe(2);
+ });
+ it('native markers in metadata do not declare an executable initializer',()=>{
+  const archive=input().rules.archives.find(a=>a.id==='servant.oberon')!;const source=archive.cards.find(c=>c.id===S2)!;
+  (source as any).phase3Evidence={unexecuted:structuredClone(source.abilities![0]!.effects)};source.abilities![0]!.effects=[];
+  expect(loadAuthoringJson(archive).report.some(issue=>issue.path.startsWith('cardFace.basePower'))).toBe(true);
+ });
+ it('numeric legacy sources with nested native effects emit finite rewards instead of NaN',()=>{
+  const {session,s,source,actor}=setup(false,2,12,true);expect(play(session,actor.id,source.instanceId).ok).toBe(true);
+  actionRound(session,8,actor.id);const reveal=s.cards.find(c=>c.definitionId===S1)!;reveal.zone='hand';const before=s.players.find(p=>p.id===actor.id)!.vp;
+  expect(play(session,actor.id,reveal.instanceId).ok).toBe(true);
+  expect(Number.isFinite(s.players.find(p=>p.id===actor.id)!.vp)).toBe(true);expect(s.players.find(p=>p.id===actor.id)!.vp-before).toBe(2);
+  expect(s.abilityRuntime!.firstActivationRoundByCard?.[source.instanceId]).toBe(2);
+ });
+ it('undeclared native effect execution is rejected without publishing NaN or mutating the card',()=>{
+  const {s,actor}=setup();const other=s.cards.find(c=>c.definitionId===S1)!;other.zone='skill';const before=JSON.stringify(s);
+  expect(()=>resolveEffect(s,{controllerId:actor.id,sourceCardId:other.instanceId,abilityId:'fixture.oberon-x.reveal',selections:{}},{type:'activate_source_skill_and_gain_first_activation_round_vp'})).toThrow();
+  expect(JSON.stringify(s)).toBe(before);
  });
 });

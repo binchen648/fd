@@ -5,11 +5,17 @@ const EFFECT = 'activate_source_skill_and_gain_first_activation_round_vp';
 const object = (value: unknown): Record<string, unknown> => value !== null && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
 
 export function hasFirstActivationRoundInitializer(card: unknown): boolean {
+  const containsEffect = (input: unknown): boolean => {
+    if (Array.isArray(input)) return input.some(containsEffect);
+    const effect = object(input);
+    if (effect.type === EFFECT) return true;
+    if (effect.type === 'branch' && Array.isArray(effect.branches)) {
+      return effect.branches.some(branch => containsEffect(object(branch).then) || containsEffect(object(branch).else));
+    }
+    return (effect.type === 'create_card' || effect.type === 'increase_this_card_mana_cost') && containsEffect(effect.then);
+  };
   const abilities = object(card).abilities;
-  return Array.isArray(abilities) && abilities.some(ability => {
-    const effects = object(ability).effects;
-    return Array.isArray(effects) && effects.some(effect => object(effect).type === EFFECT);
-  });
+  return Array.isArray(abilities) && abilities.some(ability => containsEffect(object(ability).effects) || containsEffect(object(ability).creates));
 }
 
 /** Existing stored-value syntax, initialized natively rather than by on-play effects. */

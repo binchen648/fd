@@ -43,9 +43,10 @@
     "tsc-b rules"
   ],
   "gate": "B",
-  "status": "IMPLEMENTED_REVIEW_PENDING",
+  "status": "REVIEW_B1_FIXED_RECHECK_PENDING",
   "ownerAcceptance": "A accepts generic consumer support using existing card.storedValue shape; no new external field. B must bind final AST and remove blocked_runtime after joint verification.",
   "scopeAddendum": "SameOwner adds existing temporary dissolution consumer: newly captured copied-card ledger must be deleted only when that physical temporary instance is destroyed, never ordinary close.",
-  "testResult": "9files194/194;projection1targetpass;rulesbuild0",
-  "producerLimit": "B AST binding/generatedmigration and S1 declaration_reveal mapping remain; typed source fixtures not production admission"
+  "testResult": "Final9files198/198;rulesbuild0; initial510 sourceREJECT B1superseded",
+  "producerLimit": "B AST binding/generatedmigration and S1 declaration_reveal mapping remain; typed source fixtures not production admission",
+  "candidateSha": "510da6c69d99e3ffdc6da072d363d6490c6173be"
 }
