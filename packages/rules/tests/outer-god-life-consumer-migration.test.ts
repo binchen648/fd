@@ -17,7 +17,8 @@ const MEMBERS = [
 ] as const;
 
 function archive(owner: string): any {
-  return JSON.parse(readFileSync(resolve(ROOT, `data/authoring/servants/${owner}.json`), 'utf8'));
+  const file = owner === 'servant.hokusai' ? 'packages/rules/tests/fixtures/outer-god-life-hokusai-frozen-179b637d.json' : `data/authoring/servants/${owner}.json`;
+  return JSON.parse(readFileSync(resolve(ROOT, file), 'utf8'));
 }
 function hash(text: string): string {
   return createHash('sha256').update(text, 'utf8').digest('hex');
@@ -101,8 +102,13 @@ describe('P3 R67 Outer-God-Life consumer migration', () => {
     const manifest = readFileSync(resolve(ROOT, 'data/packs/fd-playtest-v1/pack.json'), 'utf8');
     const generated = readFileSync(resolve(ROOT, 'data/generated/fd-playtest-v1.content-library.json'), 'utf8');
     for (const member of MEMBERS) {
-      expect(manifest).not.toContain(`data/authoring/servants/${member.owner}.json`);
-      expect(generated).not.toContain(member.id);
+      if (member.owner === 'servant.hokusai') {
+        expect(manifest).toContain(`data/authoring/servants/${member.owner}.json`);
+        expect(generated).toContain(member.id);
+      } else {
+        expect(manifest).not.toContain(`data/authoring/servants/${member.owner}.json`);
+        expect(generated).not.toContain(member.id);
+      }
     }
   });
 

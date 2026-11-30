@@ -47,7 +47,7 @@ it.each([
   state.eventPlacements = [];
   state.currentSituationModifiers = [];
   const pack = state.abilityRuntime!.pack;
-  expect(pack.cards[card]).toBeUndefined();
+  expect(pack.cards[card]?.id).toBe(card);
   const basic = Object.values(pack.cards).find((def) =>
     def.cardType === 'basic_attack' && def.cardFace.cost === 0 && def.cardFace.attributes.includes('力量'))!;
   delete state.abilityRuntime;

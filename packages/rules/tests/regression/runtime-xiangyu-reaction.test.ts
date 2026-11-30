@@ -22,8 +22,8 @@ function setup(mana = 14) {
   const servant = { id: OWNER, name: raw.name, kind: 'servant' as const, class: 'Berserker', cardIds: [SC2, SC3], publicInformation: {} };
   session.pairings = session.pairings.map((pairing) => pairing.playerId === 'p1' ? { ...pairing, servant } : pairing);
   const pack = state.abilityRuntime!.pack;
-  expect(pack.cards[SC2]).toBeUndefined();
-  expect(pack.cards[SC3]).toBeUndefined();
+  expect(pack.cards[SC2]?.id).toBe(SC2);
+  expect(pack.cards[SC3]?.id).toBe(SC3);
   state.cards = [];
   state.eventPlacements = [];
   state.currentSituationModifiers = [];

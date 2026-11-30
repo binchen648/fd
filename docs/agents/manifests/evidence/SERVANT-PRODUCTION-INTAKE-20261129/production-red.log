@@ -1,0 +1,235 @@
+
+ RUN  v3.2.7 D:/fd-validation/servant-production-intake-20261129
+
+ ❯ packages/rules/tests/regression/servant-production-intake-20261129.test.ts (17 tests | 17 failed) 34ms
+   × Selective servant production intake on the real seven-seat roster > registers each approved incoming servant in the production pack and generated pool 14ms
+     → expected [ …(11) ] to have a length of 27 but got 11
+   × Selective servant production intake on the real seven-seat roster > servant.astolfo initializes its exact printed skills/deck, projects and restores through normal production 2ms
+     → ENOENT: no such file or directory, open 'D:\fd-validation\servant-production-intake-20261129\data\authoring\servants\servant.astolfo.json'
+   × Selective servant production intake on the real seven-seat roster > servant.barghest initializes its exact printed skills/deck, projects and restores through normal production 1ms
+     → ENOENT: no such file or directory, open 'D:\fd-validation\servant-production-intake-20261129\data\authoring\servants\servant.barghest.json'
+   × Selective servant production intake on the real seven-seat roster > servant.billy initializes its exact printed skills/deck, projects and restores through normal production 1ms
+     → ENOENT: no such file or directory, open 'D:\fd-validation\servant-production-intake-20261129\data\authoring\servants\servant.billy.json'
+   × Selective servant production intake on the real seven-seat roster > servant.darius initializes its exact printed skills/deck, projects and restores through normal production 3ms
+     → expected [ …(2) ] to have a length of 3 but got 2
+   × Selective servant production intake on the real seven-seat roster > servant.hassan initializes its exact printed skills/deck, projects and restores through normal production 2ms
+     → expected [ 'servant.hassan.skill.sc-hassan-1' ] to have a length of 3 but got 1
+   × Selective servant production intake on the real seven-seat roster > servant.hokusai initializes its exact printed skills/deck, projects and restores through normal production 1ms
+     → expected [ Array(1) ] to have a length of 3 but got 1
+   × Selective servant production intake on the real seven-seat roster > servant.ibaraki initializes its exact printed skills/deck, projects and restores through normal production 1ms
+     → ENOENT: no such file or directory, open 'D:\fd-validation\servant-production-intake-20261129\data\authoring\servants\servant.ibaraki.json'
+   × Selective servant production intake on the real seven-seat roster > servant.muramasa initializes its exact printed skills/deck, projects and restores through normal production 2ms
+     → expected [ Array(1) ] to have a length of 3 but got 1
+   × Selective servant production intake on the real seven-seat roster > servant.oberon initializes its exact printed skills/deck, projects and restores through normal production 2ms
+     → expected [ …(2) ] to have a length of 3 but got 2
+   × Selective servant production intake on the real seven-seat roster > servant.ozymandias initializes its exact printed skills/deck, projects and restores through normal production 1ms
+     → ENOENT: no such file or directory, open 'D:\fd-validation\servant-production-intake-20261129\data\authoring\servants\servant.ozymandias.json'
+   × Selective servant production intake on the real seven-seat roster > servant.siegfried initializes its exact printed skills/deck, projects and restores through normal production 1ms
+     → expected [ Array(1) ] to have a length of 3 but got 1
+   × Selective servant production intake on the real seven-seat roster > servant.sigurd initializes its exact printed skills/deck, projects and restores through normal production 1ms
+     → ENOENT: no such file or directory, open 'D:\fd-validation\servant-production-intake-20261129\data\authoring\servants\servant.sigurd.json'
+   × Selective servant production intake on the real seven-seat roster > servant.stheno initializes its exact printed skills/deck, projects and restores through normal production 1ms
+     → expected [ …(2) ] to have a length of 3 but got 2
+   × Selective servant production intake on the real seven-seat roster > servant.suzuka initializes its exact printed skills/deck, projects and restores through normal production 0ms
+     → ENOENT: no such file or directory, open 'D:\fd-validation\servant-production-intake-20261129\data\authoring\servants\servant.suzuka.json'
+   × Selective servant production intake on the real seven-seat roster > servant.tesla initializes its exact printed skills/deck, projects and restores through normal production 1ms
+     → ENOENT: no such file or directory, open 'D:\fd-validation\servant-production-intake-20261129\data\authoring\servants\servant.tesla.json'
+   × Selective servant production intake on the real seven-seat roster > servant.xiangyu initializes its exact printed skills/deck, projects and restores through normal production 0ms
+     → ENOENT: no such file or directory, open 'D:\fd-validation\servant-production-intake-20261129\data\authoring\servants\servant.xiangyu.json'
+
+⎯⎯⎯⎯⎯⎯ Failed Tests 17 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  packages/rules/tests/regression/servant-production-intake-20261129.test.ts > Selective servant production intake on the real seven-seat roster > registers each approved incoming servant in the production pack and generated pool
+AssertionError: expected [ …(11) ] to have a length of 27 but got 11
+
+- Expected
++ Received
+
+- 27
++ 11
+
+ ❯ packages/rules/tests/regression/servant-production-intake-20261129.test.ts:10:44
+      8|   it('registers each approved incoming servant in the production pack …
+      9|     const manifest=JSON.parse(readFileSync('data/packs/fd-playtest-v1/…
+     10|     expect(manifest.authoringServantFiles).toHaveLength(27);
+       |                                            ^
+     11|     for(const id of incoming){
+     12|       expect(manifest.authoringServantFiles).toContain(`data/authoring…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/17]⎯
+
+ FAIL  packages/rules/tests/regression/servant-production-intake-20261129.test.ts > Selective servant production intake on the real seven-seat roster > servant.astolfo initializes its exact printed skills/deck, projects and restores through normal production
+Error: ENOENT: no such file or directory, open 'D:\fd-validation\servant-production-intake-20261129\data\authoring\servants\servant.astolfo.json'
+ ❯ packages/rules/tests/regression/servant-production-intake-20261129.test.ts:18:30
+     16|   });
+     17|   it.each(incoming)('%s initializes its exact printed skills/deck, pro…
+     18|     const archive=JSON.parse(readFileSync(`data/authoring/servants/${i…
+       |                              ^
+     19|     expect(archive.openQuestions ?? []).toEqual([]);
+     20|     const expectedSkills=archive.cards.filter((card:any)=>card.cardTyp…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/17]⎯
+
+ FAIL  packages/rules/tests/regression/servant-production-intake-20261129.test.ts > Selective servant production intake on the real seven-seat roster > servant.barghest initializes its exact printed skills/deck, projects and restores through normal production
+Error: ENOENT: no such file or directory, open 'D:\fd-validation\servant-production-intake-20261129\data\authoring\servants\servant.barghest.json'
+ ❯ packages/rules/tests/regression/servant-production-intake-20261129.test.ts:18:30
+     16|   });
+     17|   it.each(incoming)('%s initializes its exact printed skills/deck, pro…
+     18|     const archive=JSON.parse(readFileSync(`data/authoring/servants/${i…
+       |                              ^
+     19|     expect(archive.openQuestions ?? []).toEqual([]);
+     20|     const expectedSkills=archive.cards.filter((card:any)=>card.cardTyp…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/17]⎯
+
+ FAIL  packages/rules/tests/regression/servant-production-intake-20261129.test.ts > Selective servant production intake on the real seven-seat roster > servant.billy initializes its exact printed skills/deck, projects and restores through normal production
+Error: ENOENT: no such file or directory, open 'D:\fd-validation\servant-production-intake-20261129\data\authoring\servants\servant.billy.json'
+ ❯ packages/rules/tests/regression/servant-production-intake-20261129.test.ts:18:30
+     16|   });
+     17|   it.each(incoming)('%s initializes its exact printed skills/deck, pro…
+     18|     const archive=JSON.parse(readFileSync(`data/authoring/servants/${i…
+       |                              ^
+     19|     expect(archive.openQuestions ?? []).toEqual([]);
+     20|     const expectedSkills=archive.cards.filter((card:any)=>card.cardTyp…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/17]⎯
+
+ FAIL  packages/rules/tests/regression/servant-production-intake-20261129.test.ts > Selective servant production intake on the real seven-seat roster > servant.darius initializes its exact printed skills/deck, projects and restores through normal production
+ FAIL  packages/rules/tests/regression/servant-production-intake-20261129.test.ts > Selective servant production intake on the real seven-seat roster > servant.oberon initializes its exact printed skills/deck, projects and restores through normal production
+ FAIL  packages/rules/tests/regression/servant-production-intake-20261129.test.ts > Selective servant production intake on the real seven-seat roster > servant.stheno initializes its exact printed skills/deck, projects and restores through normal production
+AssertionError: expected [ …(2) ] to have a length of 3 but got 2
+
+- Expected
++ Received
+
+- 3
++ 2
+
+ ❯ packages/rules/tests/regression/servant-production-intake-20261129.test.ts:21:28
+     19|     expect(archive.openQuestions ?? []).toEqual([]);
+     20|     const expectedSkills=archive.cards.filter((card:any)=>card.cardTyp…
+     21|     expect(expectedSkills).toHaveLength(3);
+       |                            ^
+     22|     const session=createMatchSession({seed:20261129,startingServantIds…
+     23|     expect(session.state.players).toHaveLength(7);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/17]⎯
+
+ FAIL  packages/rules/tests/regression/servant-production-intake-20261129.test.ts > Selective servant production intake on the real seven-seat roster > servant.hassan initializes its exact printed skills/deck, projects and restores through normal production
+AssertionError: expected [ 'servant.hassan.skill.sc-hassan-1' ] to have a length of 3 but got 1
+
+- Expected
++ Received
+
+- 3
++ 1
+
+ ❯ packages/rules/tests/regression/servant-production-intake-20261129.test.ts:21:28
+     19|     expect(archive.openQuestions ?? []).toEqual([]);
+     20|     const expectedSkills=archive.cards.filter((card:any)=>card.cardTyp…
+     21|     expect(expectedSkills).toHaveLength(3);
+       |                            ^
+     22|     const session=createMatchSession({seed:20261129,startingServantIds…
+     23|     expect(session.state.players).toHaveLength(7);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/17]⎯
+
+ FAIL  packages/rules/tests/regression/servant-production-intake-20261129.test.ts > Selective servant production intake on the real seven-seat roster > servant.hokusai initializes its exact printed skills/deck, projects and restores through normal production
+ FAIL  packages/rules/tests/regression/servant-production-intake-20261129.test.ts > Selective servant production intake on the real seven-seat roster > servant.muramasa initializes its exact printed skills/deck, projects and restores through normal production
+ FAIL  packages/rules/tests/regression/servant-production-intake-20261129.test.ts > Selective servant production intake on the real seven-seat roster > servant.siegfried initializes its exact printed skills/deck, projects and restores through normal production
+AssertionError: expected [ Array(1) ] to have a length of 3 but got 1
+
+- Expected
++ Received
+
+- 3
++ 1
+
+ ❯ packages/rules/tests/regression/servant-production-intake-20261129.test.ts:21:28
+     19|     expect(archive.openQuestions ?? []).toEqual([]);
+     20|     const expectedSkills=archive.cards.filter((card:any)=>card.cardTyp…
+     21|     expect(expectedSkills).toHaveLength(3);
+       |                            ^
+     22|     const session=createMatchSession({seed:20261129,startingServantIds…
+     23|     expect(session.state.players).toHaveLength(7);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/17]⎯
+
+ FAIL  packages/rules/tests/regression/servant-production-intake-20261129.test.ts > Selective servant production intake on the real seven-seat roster > servant.ibaraki initializes its exact printed skills/deck, projects and restores through normal production
+Error: ENOENT: no such file or directory, open 'D:\fd-validation\servant-production-intake-20261129\data\authoring\servants\servant.ibaraki.json'
+ ❯ packages/rules/tests/regression/servant-production-intake-20261129.test.ts:18:30
+     16|   });
+     17|   it.each(incoming)('%s initializes its exact printed skills/deck, pro…
+     18|     const archive=JSON.parse(readFileSync(`data/authoring/servants/${i…
+       |                              ^
+     19|     expect(archive.openQuestions ?? []).toEqual([]);
+     20|     const expectedSkills=archive.cards.filter((card:any)=>card.cardTyp…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/17]⎯
+
+ FAIL  packages/rules/tests/regression/servant-production-intake-20261129.test.ts > Selective servant production intake on the real seven-seat roster > servant.ozymandias initializes its exact printed skills/deck, projects and restores through normal production
+Error: ENOENT: no such file or directory, open 'D:\fd-validation\servant-production-intake-20261129\data\authoring\servants\servant.ozymandias.json'
+ ❯ packages/rules/tests/regression/servant-production-intake-20261129.test.ts:18:30
+     16|   });
+     17|   it.each(incoming)('%s initializes its exact printed skills/deck, pro…
+     18|     const archive=JSON.parse(readFileSync(`data/authoring/servants/${i…
+       |                              ^
+     19|     expect(archive.openQuestions ?? []).toEqual([]);
+     20|     const expectedSkills=archive.cards.filter((card:any)=>card.cardTyp…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/17]⎯
+
+ FAIL  packages/rules/tests/regression/servant-production-intake-20261129.test.ts > Selective servant production intake on the real seven-seat roster > servant.sigurd initializes its exact printed skills/deck, projects and restores through normal production
+Error: ENOENT: no such file or directory, open 'D:\fd-validation\servant-production-intake-20261129\data\authoring\servants\servant.sigurd.json'
+ ❯ packages/rules/tests/regression/servant-production-intake-20261129.test.ts:18:30
+     16|   });
+     17|   it.each(incoming)('%s initializes its exact printed skills/deck, pro…
+     18|     const archive=JSON.parse(readFileSync(`data/authoring/servants/${i…
+       |                              ^
+     19|     expect(archive.openQuestions ?? []).toEqual([]);
+     20|     const expectedSkills=archive.cards.filter((card:any)=>card.cardTyp…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/17]⎯
+
+ FAIL  packages/rules/tests/regression/servant-production-intake-20261129.test.ts > Selective servant production intake on the real seven-seat roster > servant.suzuka initializes its exact printed skills/deck, projects and restores through normal production
+Error: ENOENT: no such file or directory, open 'D:\fd-validation\servant-production-intake-20261129\data\authoring\servants\servant.suzuka.json'
+ ❯ packages/rules/tests/regression/servant-production-intake-20261129.test.ts:18:30
+     16|   });
+     17|   it.each(incoming)('%s initializes its exact printed skills/deck, pro…
+     18|     const archive=JSON.parse(readFileSync(`data/authoring/servants/${i…
+       |                              ^
+     19|     expect(archive.openQuestions ?? []).toEqual([]);
+     20|     const expectedSkills=archive.cards.filter((card:any)=>card.cardTyp…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[11/17]⎯
+
+ FAIL  packages/rules/tests/regression/servant-production-intake-20261129.test.ts > Selective servant production intake on the real seven-seat roster > servant.tesla initializes its exact printed skills/deck, projects and restores through normal production
+Error: ENOENT: no such file or directory, open 'D:\fd-validation\servant-production-intake-20261129\data\authoring\servants\servant.tesla.json'
+ ❯ packages/rules/tests/regression/servant-production-intake-20261129.test.ts:18:30
+     16|   });
+     17|   it.each(incoming)('%s initializes its exact printed skills/deck, pro…
+     18|     const archive=JSON.parse(readFileSync(`data/authoring/servants/${i…
+       |                              ^
+     19|     expect(archive.openQuestions ?? []).toEqual([]);
+     20|     const expectedSkills=archive.cards.filter((card:any)=>card.cardTyp…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[12/17]⎯
+
+ FAIL  packages/rules/tests/regression/servant-production-intake-20261129.test.ts > Selective servant production intake on the real seven-seat roster > servant.xiangyu initializes its exact printed skills/deck, projects and restores through normal production
+Error: ENOENT: no such file or directory, open 'D:\fd-validation\servant-production-intake-20261129\data\authoring\servants\servant.xiangyu.json'
+ ❯ packages/rules/tests/regression/servant-production-intake-20261129.test.ts:18:30
+     16|   });
+     17|   it.each(incoming)('%s initializes its exact printed skills/deck, pro…
+     18|     const archive=JSON.parse(readFileSync(`data/authoring/servants/${i…
+       |                              ^
+     19|     expect(archive.openQuestions ?? []).toEqual([]);
+     20|     const expectedSkills=archive.cards.filter((card:any)=>card.cardTyp…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[13/17]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  17 failed (17)
+   Start at  19:04:13
+   Duration  3.05s (transform 1.59s, setup 0ms, collect 2.43s, tests 34ms, environment 0ms, prepare 199ms)
+

@@ -1,12 +1,21 @@
-import { defineConfig } from "vitest/config";
+import { configDefaults, defineConfig } from "vitest/config";
+import { cliExcludes, rootTestFiles, runtimeTestFiles, UNIT_TIMEOUT_MS, RUNTIME_TIMEOUT_MS } from './scripts/testing/test-policy';
+import PerformanceReporter from './scripts/testing/performance-reporter';
 
 export default defineConfig({
   test: {
-    include: ["packages/**/tests/**/*.test.ts", "packages/**/__tests__/**/*.test.ts", "scripts/tests/**/*.test.ts"],
     environment: "node",
     globals: false,
     // Full-match simulations and historical proof suites share limited CI CPU.
-    // Preserve every test and timeout while avoiding cross-file resource contention.
+    // Preserve existing serialization; budget changes do not fix performance.
     fileParallelism: false,
+    reporters: ['default', new PerformanceReporter('root')],
+    projects: [
+      { extends: true, test: { name: 'unit', include: rootTestFiles,
+        exclude: [...configDefaults.exclude, ...runtimeTestFiles, ...cliExcludes(process.argv)], testTimeout: UNIT_TIMEOUT_MS } },
+      { extends: true, test: { name: 'runtime', include: runtimeTestFiles,
+        exclude: [...configDefaults.exclude, ...cliExcludes(process.argv)],
+        testTimeout: RUNTIME_TIMEOUT_MS } },
+    ],
   },
 });

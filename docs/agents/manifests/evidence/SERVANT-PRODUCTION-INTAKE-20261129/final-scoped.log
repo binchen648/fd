@@ -1,0 +1,117 @@
+
+ RUN  v3.2.7 D:/fd-validation/servant-production-intake-20261129
+
+ ✓ packages/rules/tests/regression/runtime-legacy-basic-deck.test.ts (2 tests) 409ms
+ ✓ packages/rules/tests/regression/runtime-restore-explicit-roster.test.ts (2 tests) 693ms
+   ✓ compiles and initializes all three Tesla skills and the twelve printed deck cards  369ms
+   ✓ B27-RESTORE-ROSTER: the restored roster must match authoritative seat assignments  322ms
+ ✓ packages/rules/tests/siegfried-s2-consumer-migration.test.ts (6 tests) 84ms
+ ✓ packages/rules/tests/fb2-49-opponent-close-to-one-interaction.test.ts (51 tests) 4789ms
+   ✓ P3-FB2-49 opponent close non-residual cards to one > fails closed at restore without raw exceptions for malformed persisted authority seals  793ms
+   ✓ P3-FB2-49 opponent close non-residual cards to one > rejects nested malformed replay snapshots with a controlled restore-boundary error  339ms
+   ✓ P3-FB2-49 opponent close non-residual cards to one > round-trips ordinary no-FB2 room and fresh-Hub snapshots without persistence-scope coupling  373ms
+ ✓ packages/rules/tests/regression/runtime-a-ibaraki-b75-s3.test.ts (4 tests) 2879ms
+   ✓ targets actual encounters (settle=false, public first=false)  432ms
+   ✓ targets actual encounters (settle=true, public first=false)  1214ms
+   ✓ targets actual encounters (settle=true, public first=true)  1137ms
+ ❯ packages/rules/tests/regression/servant-production-intake-20261129.test.ts (18 tests | 2 failed) 2806ms
+   × Selective servant production intake on the real seven-seat roster > Siegfried armor uses the production pre-entry engagement guard (engaged=false) 17ms
+     → expected 'shinto' to be 'miyama_town' // Object.is equality
+   × Selective servant production intake on the real seven-seat roster > Siegfried armor uses the production pre-entry engagement guard (engaged=true) 3ms
+     → expected 'shinto' to be 'miyama_town' // Object.is equality
+   ✓ Selective servant production intake on the real seven-seat roster > registers each approved incoming servant in the production pack and generated pool 3ms
+   ✓ Selective servant production intake on the real seven-seat roster > servant.astolfo initializes its exact printed skills/deck, projects and restores through normal production 222ms
+   ✓ Selective servant production intake on the real seven-seat roster > servant.barghest initializes its exact printed skills/deck, projects and restores through normal production 186ms
+   ✓ Selective servant production intake on the real seven-seat roster > servant.billy initializes its exact printed skills/deck, projects and restores through normal production 185ms
+   ✓ Selective servant production intake on the real seven-seat roster > servant.hassan initializes its exact printed skills/deck, projects and restores through normal production 183ms
+   ✓ Selective servant production intake on the real seven-seat roster > servant.hokusai initializes its exact printed skills/deck, projects and restores through normal production 191ms
+   ✓ Selective servant production intake on the real seven-seat roster > servant.ibaraki initializes its exact printed skills/deck, projects and restores through normal production 190ms
+   ✓ Selective servant production intake on the real seven-seat roster > servant.muramasa initializes its exact printed skills/deck, projects and restores through normal production 193ms
+   ✓ Selective servant production intake on the real seven-seat roster > servant.oberon initializes its exact printed skills/deck, projects and restores through normal production 182ms
+   ✓ Selective servant production intake on the real seven-seat roster > servant.ozymandias initializes its exact printed skills/deck, projects and restores through normal production 198ms
+   ✓ Selective servant production intake on the real seven-seat roster > servant.siegfried initializes its exact printed skills/deck, projects and restores through normal production 180ms
+   ✓ Selective servant production intake on the real seven-seat roster > servant.sigurd initializes its exact printed skills/deck, projects and restores through normal production 175ms
+   ✓ Selective servant production intake on the real seven-seat roster > servant.stheno initializes its exact printed skills/deck, projects and restores through normal production 175ms
+   ✓ Selective servant production intake on the real seven-seat roster > servant.suzuka initializes its exact printed skills/deck, projects and restores through normal production 171ms
+   ✓ Selective servant production intake on the real seven-seat roster > servant.tesla initializes its exact printed skills/deck, projects and restores through normal production 172ms
+   ✓ Selective servant production intake on the real seven-seat roster > servant.xiangyu initializes its exact printed skills/deck, projects and restores through normal production 178ms
+ ✓ packages/rules/tests/regression/runtime-billy-base-multiplier.test.ts (21 tests) 2057ms
+   ✓ Billy signed base-power activation contract > does not refresh use on phase reentry or trusted restore and expires at the next round boundary  320ms
+ ✓ packages/rules/tests/regression/runtime-stheno-b62.test.ts (7 tests) 2064ms
+   ✓ continues to the next seat (move: false, recycle: false, return: false, phase: false, skip: false)  345ms
+   ✓ continues to the next seat (move: false, recycle: true, return: false, phase: false, skip: false)  347ms
+   ✓ continues to the next seat (move: false, recycle: false, return: false, phase: true, skip: false)  550ms
+ ✓ packages/rules/tests/regression/runtime-a-ozymandias-s2.test.ts (11 tests) 1555ms
+ ✓ packages/rules/tests/regression/runtime-sigurd-revealed-source.test.ts (6 tests) 1199ms
+   ✓ refunds the paid cost from a staged terminal opponent attack exactly once after restore  348ms
+ ✓ packages/rules/tests/regression/runtime-ability-usage-reference.test.ts (10 tests) 1158ms
+   ✓ real MatchSession usage-reference consumers > quotes the first use free and repeated uses 2..6 at one mana through the real cost consumer, blocking use 7  348ms
+   ✓ real MatchSession usage-reference consumers > fires a round-end trigger only when the referenced ability was used, and keeps the count across restore  592ms
+ ✓ packages/rules/tests/regression/runtime-a-ozy-s1-s3.test.ts (5 tests) 1101ms
+   ✓ A-OZY-S1-S3: Ozymandias S1 placement/aura/lock & S3 other-location/return/additionalPlay > supports additionalPlay: true cleanly in real MatchSession action turns (2+S3, 1+S3, 1 alone, 0+S3 solo, and does not unlock append_only)  450ms
+ ✓ packages/rules/tests/regression/runtime-suzuka-wisdom.test.ts (11 tests) 992ms
+   ✓ B16 Suzuka source, runtime and candidate boundary > requires Tenkiame to stay active and controlled through both replay decisions  443ms
+ ✓ packages/rules/tests/regression/runtime-xiangyu-reaction.test.ts (7 tests) 900ms
+ ✓ packages/rules/tests/regression/runtime-a-bar-s3.test.ts (5 tests) 830ms
+   ✓ A-BAR-S3-01: Barghest S3 action-turn-start restricted draw-2 and discard-non-special-to-play-skill (-2 mana) > hides unaffordable discounted skills when mana is 0, allows 0-cost floor (1 - 2 = 0), and clears restriction on round 2 advance + restore  306ms
+ ✓ packages/rules/tests/regression/runtime-a-obe-s1-s2.test.ts (5 tests) 872ms
+ ✓ packages/rules/tests/regression/golden-card-content-pipeline.test.ts (2 tests) 788ms
+   ✓ Phase 2 golden-card compiled-content pipeline > consumes requirements, offers, effects, and lifecycle through MatchSession  533ms
+ ✓ packages/rules/tests/regression/runtime-a-has-s2.test.ts (5 tests) 638ms
+ ✓ packages/rules/tests/regression/runtime-a-hok-s1-s2.test.ts (4 tests) 710ms
+   ✓ A-HOK-S1-S2: Hokusai S1 all-attributes Foreigner + temp remove/place & S2 color tokens attribute override > S1: pays removed attack mana cost (excluding per_game attacks), temporarily removes it until round end, places Foreigner active with all 5 attributes, survives restore, and restores removed card at round end  327ms
+   ✓ A-HOK-S1-S2: Hokusai S1 all-attributes Foreigner + temp remove/place & S2 color tokens attribute override > S2: assigns distinct color tokens to different face-up cards via color_token_choice_v1, overrides attributes, survives mid-queue restore, allows early done, and expires at round end  321ms
+ ✓ packages/rules/tests/regression/runtime-a-ast-s3.test.ts (5 tests) 643ms
+   ✓ A-AST-S3-01: Astolfo S3 Casseur de Logistille (close same-location skill with volunteer mana) > filters to same-location skill cards, collects volunteer mana pledges across players with mid-queue restore, and atomically deducts mana, grants 1 VP per helper, and closes target  347ms
+ ✓ packages/rules/tests/regression/runtime-tesla-mana.test.ts (13 tests) 674ms
+ ✓ packages/rules/tests/regression/runtime-a-bil-s1.test.ts (5 tests) 700ms
+   ✓ A-BIL-S1-01: close Billy skills + activate up to 2 (0 mana) or all (3 mana) face-down Agility basics in-place > closes all active Billy skills (leaving non-Billy active), continues after source closes, restores pending choice cleanly, and activates up to 2 chosen hidden Agility basics for 0 mana  348ms
+ ✓ packages/rules/tests/regression/runtime-a-mur-s1-s2.test.ts (3 tests) 643ms
+   ✓ A-MUR-S1-S2: Muramasa S2 Tameshigiri remove+accumulate X & S1 Tsumukari Muramasa sole play + dynamic X power > removes up to 3 hand cards, boosts S2 by sum of basePower, accumulates across rounds, powers S1 via controller.counter.<key>, and survives restore  340ms
+   ✓ A-MUR-S1-S2: Muramasa S2 Tameshigiri remove+accumulate X & S1 Tsumukari Muramasa sole play + dynamic X power > enforces sole_play_this_round on S1: rejects simultaneous play with another card, rejects after another play, and blocks subsequent plays after S1  301ms
+ ✓ packages/rules/tests/regression/runtime-a-hok-deck.test.ts (4 tests) 608ms
+   ✓ A-HOK-DECK-01: strict deck mapping for card.x-foreigner (领域外生命) > strictly compiles a 12-card deck with 2x card.x-foreigner by synthesizing a per-servant outer_god_life servant_deck_card and executes it in MatchSession  306ms
+ ✓ packages/rules/tests/regression/runtime-a-bar-s1.test.ts (3 tests) 523ms
+   ✓ A-BAR-S1-01-02: Barghest S1 movement.forbid_edges & card_used_ability_in_phase > sets same-battlefield opponent attacks that used an action or combat phase ability this round to 0 power while leaving unused and other-battlefield attacks intact, and survives restore  374ms
+ ✓ packages/rules/tests/regression/runtime-a-ast-s2.test.ts (3 tests) 403ms
+   ✓ A-AST-S2-01: Astolfo S2 per-card opponent binary choice (close+refund manaCost+1 OR pay 3 mana to prevent) > queues only engaged opponents 力量/迅捷 attacks, lets p2 pay 3 mana to prevent close, survives mid-queue restore, and forces close+refund for p3 with <3 mana  328ms
+ ✓ packages/rules/tests/regression/fb2-ruler-seal-subsystem.test.ts (13 tests) 290ms
+ ✓ packages/rules/tests/executable-card-pack.test.ts (98 tests) 8938ms
+ ✓ packages/rules/tests/regression/runtime-siegfried-b56.test.ts (4 tests) 222ms
+ ✓ packages/rules/tests/regression/runtime-a-ibaraki-b75-deck.test.ts (1 test) 212ms
+ ✓ packages/rules/tests/regression/runtime-a-barghest-s2.test.ts (7 tests) 184ms
+ ✓ packages/rules/tests/ruler-consumer-migration.test.ts (5 tests) 66ms
+ ✓ packages/rules/tests/stheno-consumer-migration.test.ts (5 tests) 44ms
+ ✓ packages/rules/tests/darius-consumer-migration.test.ts (5 tests) 43ms
+ ✓ packages/rules/tests/darius-s2-consumer-migration.test.ts (5 tests) 28ms
+ ✓ scripts/tests/compile-playtest-content-pack.test.ts (4 tests) 2595ms
+   ✓ compile playtest content pack CLI > runs through the real tsx CLI entry point  997ms
+   ✓ compile playtest content pack CLI > rejects invalid source asset validation modes  610ms
+   ✓ compile playtest content pack CLI > rejects missing source asset validation mode values  613ms
+   ✓ compile playtest content pack CLI > writes deterministic library, fixture and evidence artifacts without absolute paths  373ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  packages/rules/tests/regression/servant-production-intake-20261129.test.ts > Selective servant production intake on the real seven-seat roster > Siegfried armor uses the production pre-entry engagement guard (engaged=false)
+ FAIL  packages/rules/tests/regression/servant-production-intake-20261129.test.ts > Selective servant production intake on the real seven-seat roster > Siegfried armor uses the production pre-entry engagement guard (engaged=true)
+AssertionError: expected 'shinto' to be 'miyama_town' // Object.is equality
+
+Expected: "miyama_town"
+Received: "shinto"
+
+ ❯ packages/rules/tests/regression/servant-production-intake-20261129.test.ts:24:53
+     22|     state.abilityRuntime!.cardState.armor={active:true,faceDown:false,…
+     23|     const result=stepGameLoop(state,{action:{type:'move',playerId:'p2'…
+     24|     expect(result.nextState.players[1]!.locationId).toBe('miyama_town'…
+       |                                                     ^
+     25|     expect(result.nextState.abilityRuntime!.cardState.armor?.active).t…
+     26|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+
+ Test Files  1 failed | 35 passed (36)
+      Tests  2 failed | 363 passed (365)
+   Start at  19:16:26
+   Duration  66.63s (transform 1.62s, setup 0ms, collect 13.29s, tests 43.34s, environment 5ms, prepare 3.64s)
+

@@ -1,0 +1,107 @@
+[
+  {
+    "servantId": "servant.astolfo",
+    "sourceCommit": "755d9655b90859c1a194434876b5b4d34e3a0e1e",
+    "sourcePath": "data/authoring-candidates/servants/servant.astolfo.json",
+    "productionPath": "data/authoring/servants/servant.astolfo.json",
+    "sha256": "76d3e5953542ea615c978fea91896757d8db07738130d12a4d52b24a6e0ecc76"
+  },
+  {
+    "servantId": "servant.barghest",
+    "sourceCommit": "755d9655b90859c1a194434876b5b4d34e3a0e1e",
+    "sourcePath": "data/authoring-candidates/servants/servant.barghest.json",
+    "productionPath": "data/authoring/servants/servant.barghest.json",
+    "sha256": "d5d72577e0e26e24438481a6bf99d5dfd01d12f5d82366e3e41d68804abc6eb3"
+  },
+  {
+    "servantId": "servant.billy",
+    "sourceCommit": "755d9655b90859c1a194434876b5b4d34e3a0e1e",
+    "sourcePath": "data/authoring-candidates/servants/servant.billy.json",
+    "productionPath": "data/authoring/servants/servant.billy.json",
+    "sha256": "8a56c47e1e6733c62a1c943ea66f91a06debd51083d3cb7d45afbde82619f016"
+  },
+  {
+    "servantId": "servant.hassan",
+    "sourceCommit": "755d9655b90859c1a194434876b5b4d34e3a0e1e",
+    "sourcePath": "data/authoring-candidates/servants/servant.hassan.json",
+    "productionPath": "data/authoring/servants/servant.hassan.json",
+    "sha256": "00f268c67df07eb020100a23bdf09138cc8a1a1e137e69e4853f8ab1a5628c07"
+  },
+  {
+    "servantId": "servant.hokusai",
+    "sourceCommit": "755d9655b90859c1a194434876b5b4d34e3a0e1e",
+    "sourcePath": "data/authoring-candidates/servants/servant.hokusai.json",
+    "productionPath": "data/authoring/servants/servant.hokusai.json",
+    "sha256": "b51835fb29c989bde7ec331791fbd2b58643fec372fbd2b57416c1324c033ed3"
+  },
+  {
+    "servantId": "servant.ibaraki",
+    "sourceCommit": "755d9655b90859c1a194434876b5b4d34e3a0e1e",
+    "sourcePath": "data/authoring-candidates/servants/servant.ibaraki.json",
+    "productionPath": "data/authoring/servants/servant.ibaraki.json",
+    "sha256": "9323f39d09d03e6a1e7250f84f0c04ba110e6cf641dd31e9afc6ac173e3673f7"
+  },
+  {
+    "servantId": "servant.muramasa",
+    "sourceCommit": "755d9655b90859c1a194434876b5b4d34e3a0e1e",
+    "sourcePath": "data/authoring-candidates/servants/servant.muramasa.json",
+    "productionPath": "data/authoring/servants/servant.muramasa.json",
+    "sha256": "b0ff660ba2cc6cd5c5c20e9acfb2403fd1e78b7e1e1d90295dc7e41ac512f6a0"
+  },
+  {
+    "servantId": "servant.oberon",
+    "sourceCommit": "755d9655b90859c1a194434876b5b4d34e3a0e1e",
+    "sourcePath": "data/authoring-candidates/servants/servant.oberon.json",
+    "productionPath": "data/authoring/servants/servant.oberon.json",
+    "sha256": "cbd01577ad627f48e866edbf88d3b4edf8484d8b0c84c71a9b506c79f0f7eaa6"
+  },
+  {
+    "servantId": "servant.ozymandias",
+    "sourceCommit": "755d9655b90859c1a194434876b5b4d34e3a0e1e",
+    "sourcePath": "data/authoring-candidates/servants/servant.ozymandias.json",
+    "productionPath": "data/authoring/servants/servant.ozymandias.json",
+    "sha256": "84859e7f00604f75f11b6cc6897a28be9544cd45cd6dbe1d555d113a82e771db"
+  },
+  {
+    "servantId": "servant.siegfried",
+    "sourceCommit": "755d9655b90859c1a194434876b5b4d34e3a0e1e",
+    "sourcePath": "data/authoring-candidates/servants/servant.siegfried.json",
+    "productionPath": "data/authoring/servants/servant.siegfried.json",
+    "sha256": "2134e972df3329939a2a29719ab82614c984035c2bb4af0ed2a5a433dda213ec"
+  },
+  {
+    "servantId": "servant.sigurd",
+    "sourceCommit": "755d9655b90859c1a194434876b5b4d34e3a0e1e",
+    "sourcePath": "data/authoring-candidates/servants/servant.sigurd.json",
+    "productionPath": "data/authoring/servants/servant.sigurd.json",
+    "sha256": "b37145da0d3e1e39f62805cb8eada1f200a08d45eb4e13696e24df92b43da776"
+  },
+  {
+    "servantId": "servant.stheno",
+    "sourceCommit": "755d9655b90859c1a194434876b5b4d34e3a0e1e",
+    "sourcePath": "data/authoring-candidates/servants/servant.stheno.json",
+    "productionPath": "data/authoring/servants/servant.stheno.json",
+    "sha256": "67b8622640868cc739028ed8bb8af08103a61490d1a1795b34b6f9ea037909a7"
+  },
+  {
+    "servantId": "servant.suzuka",
+    "sourceCommit": "755d9655b90859c1a194434876b5b4d34e3a0e1e",
+    "sourcePath": "data/authoring-candidates/servants/servant.suzuka.json",
+    "productionPath": "data/authoring/servants/servant.suzuka.json",
+    "sha256": "4724c81ea320d3c03e834be32053af92dd93ed644261bcdde785ad58f4571b79"
+  },
+  {
+    "servantId": "servant.tesla",
+    "sourceCommit": "755d9655b90859c1a194434876b5b4d34e3a0e1e",
+    "sourcePath": "data/authoring-candidates/servants/servant.tesla.json",
+    "productionPath": "data/authoring/servants/servant.tesla.json",
+    "sha256": "c6ac54ae78b837f5df4978ac11057e2cc00045e188a500d2ccb7294d13d841be"
+  },
+  {
+    "servantId": "servant.xiangyu",
+    "sourceCommit": "755d9655b90859c1a194434876b5b4d34e3a0e1e",
+    "sourcePath": "data/authoring-candidates/servants/servant.xiangyu.json",
+    "productionPath": "data/authoring/servants/servant.xiangyu.json",
+    "sha256": "71c0fc21bb0cb00aaf2bced63c15c9a63061677aa999b61cf152d6e1bdf10201"
+  }
+]

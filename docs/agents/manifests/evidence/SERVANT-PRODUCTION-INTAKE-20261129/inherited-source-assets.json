@@ -1,0 +1,19 @@
+{
+  "base": "179b637d72f9ec1c37fbb22f2b365ece5c2e6883",
+  "blocking": [
+    {
+      "code": "MISSING_IMAGE",
+      "message": "servant.euryale.skill.sc-euryale-1 references missing image chm-extract/图包/ScreenShot_2025-11-01_160404_490.png",
+      "entityId": "servant.euryale.skill.sc-euryale-1",
+      "field": "source.imagePath",
+      "blocking": true
+    },
+    {
+      "code": "MISSING_IMAGE",
+      "message": "servant.euryale.skill.sc-euryale-3 references missing image chm-extract/图包/ScreenShot_2025-11-01_160409_161.png",
+      "entityId": "servant.euryale.skill.sc-euryale-3",
+      "field": "source.imagePath",
+      "blocking": true
+    }
+  ]
+}

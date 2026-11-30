@@ -166,6 +166,7 @@ describe('B15 Tesla candidate archive and historical timing boundary', () => {
     const library = compileLoadedPlaytestPack(loadPlaytestContentPack('data/packs/fd-playtest-v1/pack.json', {
       workspaceRoot: process.cwd(),
     })).library;
+    library.rules.archives = library.rules.archives.filter(existing => existing.id !== rawArchive(TIMING_FIXTURE).id);
     library.rules.archives.push(rawArchive(TIMING_FIXTURE));
     const compiled = compileExecutableCardPack(library);
     expect(compiled.characters[ROOT]?.cardIds).toEqual([SC1, SC2, SC3]);

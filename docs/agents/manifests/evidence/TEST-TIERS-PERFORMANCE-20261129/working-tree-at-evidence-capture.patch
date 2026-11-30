@@ -1,0 +1,22 @@
+diff --git a/docs/agents/manifests/tasks/TEST-TIERS-PERFORMANCE-20261129.json b/docs/agents/manifests/tasks/TEST-TIERS-PERFORMANCE-20261129.json
+index e58ceb7c..5d77ca8b 100644
+--- a/docs/agents/manifests/tasks/TEST-TIERS-PERFORMANCE-20261129.json
++++ b/docs/agents/manifests/tasks/TEST-TIERS-PERFORMANCE-20261129.json
+@@ -46,12 +46,15 @@
+   ],
+   "authorization": "Latest user explicitly authorizes bounded timeout tier changes and full CI; supersedes previous ban for this task only.",
+   "value": "Keep integration/playable-pool delivery separate from honest bounded performance budgets.",
+-  "status": "AWAIT_REVIEW_FIXES_RECHECK",
++  "status": "AWAIT_INDEPENDENT_REVIEW",
+   "implementationNotes": [
+     "Ordinary5s default retained; Runtime20s including previous15s signature case;5fullcases90s",
+     "Failed historical timings retained only for legacy-limit warnings; completed-baseline comparisons requirepassed status",
+     "Runtime214files/unit89files;303files=302previous+1policy,no drops/duplicates",
+     "143cases collected for effective budgets,0test bodies executed",
+     "Restore prior per-case reports bycurrent/basebranch, expose missing history aswarning, uploadcurrenthistory even onfailure"
+-  ]
++  ],
++  "candidateSha": "2011cebbb96f42cfa875df3da6de25d5bc295d83",
++  "testResult": "Policy18/18; config/reporter tsc0;303files unchanged+1;143cases collected0executed confirm5full90s,Runtime20s,unit5s",
++  "review": "PENDING"
+ }

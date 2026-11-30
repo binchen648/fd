@@ -1,0 +1,1668 @@
+
+ RUN  v3.2.7 D:/fd-validation/servant-production-intake-20261129
+
+ ❯ packages/rules/tests/regression/runtime-suzuka-wisdom.test.ts (11 tests | 1 failed) 1040ms
+   × B16 Suzuka source, runtime and candidate boundary > materializes exactly sc1 + sc2 + sc3 with frozen text/static metadata and accepted generic seams 159ms
+     → Duplicate archive definition: servant.suzuka
+   ✓ B16 Suzuka source, runtime and candidate boundary > runs sc1 automatic recycle keep choice, gains Wisdom, and spends it for current-round defeat suppression 28ms
+   ✓ B16 Suzuka source, runtime and candidate boundary > enforces the final 8-mana gate and printed costs for sc2/sc3 8ms
+   ✓ B16 Suzuka source, runtime and candidate boundary > keeps the Wisdom passive out of the ordinary play and staging routes 4ms
+   ✓ B16 Suzuka source, runtime and candidate boundary > requires Tenkiame to stay active and controlled through both replay decisions  482ms
+   ✓ B16 Suzuka source, runtime and candidate boundary > runs sc2 X=2 discard-basic replay with ordinary costs and exact-card return to deck after battle 7ms
+   ✓ B16 Suzuka source, runtime and candidate boundary > runs sc3 permanent physical-card cost growth and printed-Power-4 top-three round bonus 88ms
+   ✓ offers the keep choice during the Session round-opening draw and restores before continuing 176ms
+   ✓ counts a real direct self-play toward the same physical fee and revealed-card power 4ms
+   ✓ restores the paid immunity and ignores a subsequent native defeat assignment 79ms
+   ✓ uses the same keep choice from the typed paid advance draw and charges once 4ms
+ ✓ packages/rules/tests/regression/runtime-a-ozy-s1-s3.test.ts (5 tests) 1166ms
+   ✓ A-OZY-S1-S3: Ozymandias S1 placement/aura/lock & S3 other-location/return/additionalPlay > supports additionalPlay: true cleanly in real MatchSession action turns (2+S3, 1+S3, 1 alone, 0+S3 solo, and does not unlock append_only)  481ms
+ ✓ packages/rules/tests/regression/runtime-a-obe-s1-s2.test.ts (5 tests) 917ms
+ ✓ packages/rules/tests/regression/runtime-a-bil-s1.test.ts (5 tests) 651ms
+   ✓ A-BIL-S1-01: close Billy skills + activate up to 2 (0 mana) or all (3 mana) face-down Agility basics in-place > closes all active Billy skills (leaving non-Billy active), continues after source closes, restores pending choice cleanly, and activates up to 2 chosen hidden Agility basics for 0 mana  320ms
+ ✓ packages/rules/tests/regression/runtime-a-bar-s3.test.ts (5 tests) 923ms
+   ✓ A-BAR-S3-01: Barghest S3 action-turn-start restricted draw-2 and discard-non-special-to-play-skill (-2 mana) > hides unaffordable discounted skills when mana is 0, allows 0-cost floor (1 - 2 = 0), and clears restriction on round 2 advance + restore  365ms
+ ✓ packages/rules/tests/regression/runtime-a-hok-s1-s2.test.ts (4 tests) 739ms
+   ✓ A-HOK-S1-S2: Hokusai S1 all-attributes Foreigner + temp remove/place & S2 color tokens attribute override > S1: pays removed attack mana cost (excluding per_game attacks), temporarily removes it until round end, places Foreigner active with all 5 attributes, survives restore, and restores removed card at round end  343ms
+   ✓ A-HOK-S1-S2: Hokusai S1 all-attributes Foreigner + temp remove/place & S2 color tokens attribute override > S2: assigns distinct color tokens to different face-up cards via color_token_choice_v1, overrides attributes, survives mid-queue restore, allows early done, and expires at round end  326ms
+ ✓ packages/rules/tests/regression/runtime-stheno-b62.test.ts (7 tests) 2140ms
+   ✓ continues to the next seat (move: false, recycle: false, return: false, phase: false, skip: false)  346ms
+   ✓ continues to the next seat (move: true, recycle: false, return: false, phase: false, skip: false)  305ms
+   ✓ continues to the next seat (move: false, recycle: true, return: false, phase: false, skip: false)  379ms
+   ✓ continues to the next seat (move: false, recycle: false, return: false, phase: true, skip: false)  551ms
+ ❯ packages/rules/tests/regression/runtime-billy-base-multiplier.test.ts (21 tests | 1 failed) 2161ms
+   × Billy signed base-power activation contract > strictly compiles the exact frozen B skill2 source with the main pack 167ms
+     → Duplicate archive definition: servant.billy
+   ✓ Billy signed base-power activation contract > accepts the exact bridge by its shape and rejects inverted Luck discriminators 3ms
+   ✓ Billy signed base-power activation contract > rejects source base doubling when detached from the actual Luck transaction 108ms
+   ✓ Billy signed base-power activation contract > flips a same-zone controlled hidden basic.luck and doubles only this physical source base 117ms
+   ✓ Billy signed base-power activation contract > flips a same-zone controlled hidden card.luck and doubles only this physical source base 112ms
+   ✓ Billy signed base-power activation contract > doubles printed base before event and current additions in a real battle query 128ms
+   ✓ Billy signed base-power activation contract > does not offer an ineligible target (enemy controller) 112ms
+   ✓ Billy signed base-power activation contract > does not offer an ineligible target (wrong zone) 104ms
+   ✓ Billy signed base-power activation contract > does not offer an ineligible target (faceup) 97ms
+   ✓ Billy signed base-power activation contract > does not offer an ineligible target (already active) 96ms
+   ✓ Billy signed base-power activation contract > does not offer an ineligible target (non-Luck basic) 96ms
+   ✓ Billy signed base-power activation contract > revalidates a target that becomes active after the target window opens 104ms
+   ✓ Billy signed base-power activation contract > keeps legacy current additions outside the base multiplier and base-power filters 101ms
+   ✓ Billy signed base-power activation contract > preserves omitted-rule typed source additions as current card power 72ms
+   ✓ Billy signed base-power activation contract > keeps the typed move/activation transaction unchanged when a later typed effect fails 97ms
+   ✓ Billy signed base-power activation contract > rejects an owned target whose control changed before the primitive executes 89ms
+   ✓ Billy signed base-power activation contract > clears only this physical source multiplier when the source is closed 106ms
+   ✓ Billy signed base-power activation contract > does not refresh use on phase reentry or trusted restore and expires at the next round boundary  326ms
+   ✓ Billy signed base-power activation contract > keeps the overlay on its exact physical source and leaves Query reads pure 120ms
+   ✓ selected-card source zone compatibility > preserves the registered structured source for add-first-golden-impact 1ms
+   ✓ selected-card source zone compatibility > preserves the registered structured source for add-second-golden-impact 0ms
+ ✓ packages/rules/tests/regression/runtime-a-bar-s1.test.ts (3 tests) 505ms
+   ✓ A-BAR-S1-01-02: Barghest S1 movement.forbid_edges & card_used_ability_in_phase > sets same-battlefield opponent attacks that used an action or combat phase ability this round to 0 power while leaving unused and other-battlefield attacks intact, and survives restore  360ms
+ ❯ packages/rules/tests/regression/runtime-tesla-mana.test.ts (13 tests | 1 failed) 601ms
+   ✓ B15 Tesla candidate archive and historical timing boundary > loads all three exact frozen Tesla skill definitions 11ms
+   ✓ B15 Tesla candidate archive and historical timing boundary > enforces the final 8-mana skill-zone gate for both candidate cards and pays their printed costs 27ms
+   ✓ B15 Tesla candidate archive and historical timing boundary > runs real sc1 spend reward, storage-overflow Power stacking, and canonical battle-terminal close 4ms
+   ✓ B15 Tesla candidate archive and historical timing boundary > runs real sc2 overflow defeat and on-play lose-all-mana Power conversion with true-name reveal 5ms
+   ✓ B15 Tesla candidate archive and historical timing boundary > offers S3 manually and does not repeat it when passing or restoring 105ms
+   ✓ B15 Tesla candidate archive and historical timing boundary > round-trips accepted sc1 overflow-close provenance through MatchSession restore 83ms
+   × B15 Tesla candidate archive and historical timing boundary > strictly compiles the 12-card roster and retains the partial-role rejection 136ms
+     → Duplicate archive definition: servant.tesla
+   ✓ uses the B15 mandatory resolver on restored pass after preserving manual ordering 82ms
+   ✓ pays movement from the origin without mutating the query input 3ms
+   ✓ distinguishes storage overflow from reaching the cap, suppression and round gain caps 2ms
+   ✓ does not require a combat declaration when the source is closed or all grants have no effect 92ms
+   ✓ retains a mandatory combat action at capped mana if a real overflow reaction can apply 48ms
+   ✓ retains the debit and storage cap but suppresses Tesla reactions when effects are prevented 2ms
+ ✓ packages/rules/tests/regression/runtime-a-dar-s3.test.ts (5 tests) 370ms
+ ✓ packages/rules/tests/regression/runtime-a-mur-s1-s2.test.ts (3 tests) 604ms
+   ✓ A-MUR-S1-S2: Muramasa S2 Tameshigiri remove+accumulate X & S1 Tsumukari Muramasa sole play + dynamic X power > removes up to 3 hand cards, boosts S2 by sum of basePower, accumulates across rounds, powers S1 via controller.counter.<key>, and survives restore  325ms
+ ✓ packages/rules/tests/regression/runtime-ability-usage-reference.test.ts (10 tests) 1194ms
+   ✓ real MatchSession usage-reference consumers > quotes the first use free and repeated uses 2..6 at one mana through the real cost consumer, blocking use 7  337ms
+   ✓ real MatchSession usage-reference consumers > fires a round-end trigger only when the referenced ability was used, and keeps the count across restore  634ms
+ ✓ packages/rules/tests/regression/runtime-a-ozymandias-s2.test.ts (11 tests) 1673ms
+   ✓ Sphinx residual mana effects > uses existing caps and blocked gains, then rejects repeat loss settlement after restore  315ms
+ ✓ packages/rules/tests/regression/runtime-a-has-s2.test.ts (5 tests) 750ms
+   ✓ A-HAS-S2-02: Hassan S2 hide_servant_true_name consumer and engaged-opponent-eliminated +1 power > hides controller true name on play, grants +2 VP, stays hidden after round advance and restore  338ms
+ ✓ packages/rules/tests/regression/runtime-a-ast-s3.test.ts (5 tests) 691ms
+   ✓ A-AST-S3-01: Astolfo S3 Casseur de Logistille (close same-location skill with volunteer mana) > filters to same-location skill cards, collects volunteer mana pledges across players with mid-queue restore, and atomically deducts mana, grants 1 VP per helper, and closes target  403ms
+ ✓ packages/rules/tests/regression/runtime-a-ast-s2.test.ts (3 tests) 423ms
+   ✓ A-AST-S2-01: Astolfo S2 per-card opponent binary choice (close+refund manaCost+1 OR pay 3 mana to prevent) > queues only engaged opponents 力量/迅捷 attacks, lets p2 pay 3 mana to prevent close, survives mid-queue restore, and forces close+refund for p3 with <3 mana  338ms
+ ✓ packages/rules/tests/regression/runtime-a-ibaraki-b75-s3.test.ts (4 tests) 3381ms
+   ✓ targets actual encounters (settle=false, public first=false)  506ms
+   ✓ targets actual encounters (settle=true, public first=false)  1404ms
+   ✓ targets actual encounters (settle=true, public first=true)  1367ms
+ ❯ packages/rules/tests/regression/runtime-xiangyu-reaction.test.ts (7 tests | 7 failed) 417ms
+   × B24 isolated Xiang Yu Reaction candidates > earns two Reaction with the skill, spends it on legal combat movement and rejects an unaffordable follow-up 89ms
+     → expected { …(12) } to be undefined
+   × B24 isolated Xiang Yu Reaction candidates > spends 4 Reaction on a paid deck attack and 7 on a selected free hand attack 54ms
+     → expected { …(12) } to be undefined
+   × B24 isolated Xiang Yu Reaction candidates > keeps the true-name disclosure on the passive-phase use itself 55ms
+     → expected { …(12) } to be undefined
+   × B24 isolated Xiang Yu Reaction candidates > rejects a second Reaction conversion in the same action phase 56ms
+     → expected { …(12) } to be undefined
+   × B24 isolated Xiang Yu Reaction candidates > reveals on a physical play and doubles the active source after three paid steps 52ms
+     → expected { …(12) } to be undefined
+   × credits each opponent once at action end, including after restore 55ms
+     → expected { …(12) } to be undefined
+   × prevents the Reaction effect without awarding or consuming resources 55ms
+     → expected { …(12) } to be undefined
+ ❯ packages/rules/tests/regression/runtime-sigurd-revealed-source.test.ts (6 tests | 6 failed) 648ms
+   × strictly compiles all three frozen B18 Sigurd skills and their deck 195ms
+     → Duplicate archive definition: servant.sigurd
+   × does not inspect reveal state for physical sources without the granting rule 96ms
+     → Duplicate archive definition: servant.sigurd
+   × retains a physical reveal after closure, charges the next round once and adds owned attributes 91ms
+     → Duplicate archive definition: servant.sigurd
+   × doubles a paid basic attack at the base layer and removes it only at staged terminal 83ms
+     → Duplicate archive definition: servant.sigurd
+   × refunds the paid cost from a staged terminal opponent attack exactly once after restore 91ms
+     → Duplicate archive definition: servant.sigurd
+   × serializes simultaneous paid-cost refunds without replacing the first choice 91ms
+     → Duplicate archive definition: servant.sigurd
+ ✓ packages/rules/tests/regression/runtime-a-hok-deck.test.ts (4 tests) 581ms
+   ✓ A-HOK-DECK-01: strict deck mapping for card.x-foreigner (领域外生命) > strictly compiles a 12-card deck with 2x card.x-foreigner by synthesizing a per-servant outer_god_life servant_deck_card and executes it in MatchSession  301ms
+ ✓ packages/rules/tests/regression/runtime-siegfried-b56.test.ts (4 tests) 227ms
+ ✓ packages/rules/tests/regression/runtime-a-barghest-s2.test.ts (7 tests) 197ms
+ ✓ packages/rules/tests/regression/runtime-a-ibaraki-b75-deck.test.ts (1 test) 212ms
+
+⎯⎯⎯⎯⎯⎯ Failed Tests 16 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  packages/rules/tests/regression/runtime-billy-base-multiplier.test.ts > Billy signed base-power activation contract > strictly compiles the exact frozen B skill2 source with the main pack
+Error: Duplicate archive definition: servant.billy
+ ❯ packages/rules/src/ability/executable-card-pack.ts:884:43
+    882| 
+    883|   archives.forEach((archive, archiveIndex) => {
+    884|     if (archiveIds.has(archive.id)) throw new Error(`Duplicate archive…
+       |                                           ^
+    885|     archiveIds.add(archive.id);
+    886|     assertEventRuleArchive(archive);
+ ❯ compileExecutableCardPack packages/rules/src/ability/executable-card-pack.ts:883:12
+ ❯ packages/rules/tests/regression/runtime-billy-base-multiplier.test.ts:96:22
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/16]⎯
+
+ FAIL  packages/rules/tests/regression/runtime-sigurd-revealed-source.test.ts > strictly compiles all three frozen B18 Sigurd skills and their deck
+Error: Duplicate archive definition: servant.sigurd
+ ❯ packages/rules/src/ability/executable-card-pack.ts:884:43
+    882| 
+    883|   archives.forEach((archive, archiveIndex) => {
+    884|     if (archiveIds.has(archive.id)) throw new Error(`Duplicate archive…
+       |                                           ^
+    885|     archiveIds.add(archive.id);
+    886|     assertEventRuleArchive(archive);
+ ❯ compileExecutableCardPack packages/rules/src/ability/executable-card-pack.ts:883:12
+ ❯ compileSigurd packages/rules/tests/regression/runtime-sigurd-revealed-source.test.ts:17:26
+ ❯ packages/rules/tests/regression/runtime-sigurd-revealed-source.test.ts:21:27
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/16]⎯
+
+ FAIL  packages/rules/tests/regression/runtime-sigurd-revealed-source.test.ts > does not inspect reveal state for physical sources without the granting rule
+Error: Duplicate archive definition: servant.sigurd
+ ❯ packages/rules/src/ability/executable-card-pack.ts:884:43
+    882| 
+    883|   archives.forEach((archive, archiveIndex) => {
+    884|     if (archiveIds.has(archive.id)) throw new Error(`Duplicate archive…
+       |                                           ^
+    885|     archiveIds.add(archive.id);
+    886|     assertEventRuleArchive(archive);
+ ❯ compileExecutableCardPack packages/rules/src/ability/executable-card-pack.ts:883:12
+ ❯ compileSigurd packages/rules/tests/regression/runtime-sigurd-revealed-source.test.ts:17:26
+ ❯ setup packages/rules/tests/regression/runtime-sigurd-revealed-source.test.ts:31:18
+ ❯ packages/rules/tests/regression/runtime-sigurd-revealed-source.test.ts:48:17
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/16]⎯
+
+ FAIL  packages/rules/tests/regression/runtime-sigurd-revealed-source.test.ts > retains a physical reveal after closure, charges the next round once and adds owned attributes
+Error: Duplicate archive definition: servant.sigurd
+ ❯ packages/rules/src/ability/executable-card-pack.ts:884:43
+    882| 
+    883|   archives.forEach((archive, archiveIndex) => {
+    884|     if (archiveIds.has(archive.id)) throw new Error(`Duplicate archive…
+       |                                           ^
+    885|     archiveIds.add(archive.id);
+    886|     assertEventRuleArchive(archive);
+ ❯ compileExecutableCardPack packages/rules/src/ability/executable-card-pack.ts:883:12
+ ❯ compileSigurd packages/rules/tests/regression/runtime-sigurd-revealed-source.test.ts:17:26
+ ❯ setup packages/rules/tests/regression/runtime-sigurd-revealed-source.test.ts:31:18
+ ❯ packages/rules/tests/regression/runtime-sigurd-revealed-source.test.ts:64:17
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/16]⎯
+
+ FAIL  packages/rules/tests/regression/runtime-sigurd-revealed-source.test.ts > doubles a paid basic attack at the base layer and removes it only at staged terminal
+Error: Duplicate archive definition: servant.sigurd
+ ❯ packages/rules/src/ability/executable-card-pack.ts:884:43
+    882| 
+    883|   archives.forEach((archive, archiveIndex) => {
+    884|     if (archiveIds.has(archive.id)) throw new Error(`Duplicate archive…
+       |                                           ^
+    885|     archiveIds.add(archive.id);
+    886|     assertEventRuleArchive(archive);
+ ❯ compileExecutableCardPack packages/rules/src/ability/executable-card-pack.ts:883:12
+ ❯ compileSigurd packages/rules/tests/regression/runtime-sigurd-revealed-source.test.ts:17:26
+ ❯ setup packages/rules/tests/regression/runtime-sigurd-revealed-source.test.ts:31:18
+ ❯ packages/rules/tests/regression/runtime-sigurd-revealed-source.test.ts:79:17
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/16]⎯
+
+ FAIL  packages/rules/tests/regression/runtime-sigurd-revealed-source.test.ts > refunds the paid cost from a staged terminal opponent attack exactly once after restore
+Error: Duplicate archive definition: servant.sigurd
+ ❯ packages/rules/src/ability/executable-card-pack.ts:884:43
+    882| 
+    883|   archives.forEach((archive, archiveIndex) => {
+    884|     if (archiveIds.has(archive.id)) throw new Error(`Duplicate archive…
+       |                                           ^
+    885|     archiveIds.add(archive.id);
+    886|     assertEventRuleArchive(archive);
+ ❯ compileExecutableCardPack packages/rules/src/ability/executable-card-pack.ts:883:12
+ ❯ compileSigurd packages/rules/tests/regression/runtime-sigurd-revealed-source.test.ts:17:26
+ ❯ setup packages/rules/tests/regression/runtime-sigurd-revealed-source.test.ts:31:18
+ ❯ packages/rules/tests/regression/runtime-sigurd-revealed-source.test.ts:106:15
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/16]⎯
+
+ FAIL  packages/rules/tests/regression/runtime-sigurd-revealed-source.test.ts > serializes simultaneous paid-cost refunds without replacing the first choice
+Error: Duplicate archive definition: servant.sigurd
+ ❯ packages/rules/src/ability/executable-card-pack.ts:884:43
+    882| 
+    883|   archives.forEach((archive, archiveIndex) => {
+    884|     if (archiveIds.has(archive.id)) throw new Error(`Duplicate archive…
+       |                                           ^
+    885|     archiveIds.add(archive.id);
+    886|     assertEventRuleArchive(archive);
+ ❯ compileExecutableCardPack packages/rules/src/ability/executable-card-pack.ts:883:12
+ ❯ compileSigurd packages/rules/tests/regression/runtime-sigurd-revealed-source.test.ts:17:26
+ ❯ setup packages/rules/tests/regression/runtime-sigurd-revealed-source.test.ts:31:18
+ ❯ packages/rules/tests/regression/runtime-sigurd-revealed-source.test.ts:131:17
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/16]⎯
+
+ FAIL  packages/rules/tests/regression/runtime-suzuka-wisdom.test.ts > B16 Suzuka source, runtime and candidate boundary > materializes exactly sc1 + sc2 + sc3 with frozen text/static metadata and accepted generic seams
+Error: Duplicate archive definition: servant.suzuka
+ ❯ packages/rules/src/ability/executable-card-pack.ts:884:43
+    882| 
+    883|   archives.forEach((archive, archiveIndex) => {
+    884|     if (archiveIds.has(archive.id)) throw new Error(`Duplicate archive…
+       |                                           ^
+    885|     archiveIds.add(archive.id);
+    886|     assertEventRuleArchive(archive);
+ ❯ compileExecutableCardPack packages/rules/src/ability/executable-card-pack.ts:883:12
+ ❯ packages/rules/tests/regression/runtime-suzuka-wisdom.test.ts:84:20
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/16]⎯
+
+ FAIL  packages/rules/tests/regression/runtime-tesla-mana.test.ts > B15 Tesla candidate archive and historical timing boundary > strictly compiles the 12-card roster and retains the partial-role rejection
+Error: Duplicate archive definition: servant.tesla
+ ❯ packages/rules/src/ability/executable-card-pack.ts:884:43
+    882| 
+    883|   archives.forEach((archive, archiveIndex) => {
+    884|     if (archiveIds.has(archive.id)) throw new Error(`Duplicate archive…
+       |                                           ^
+    885|     archiveIds.add(archive.id);
+    886|     assertEventRuleArchive(archive);
+ ❯ compileExecutableCardPack packages/rules/src/ability/executable-card-pack.ts:883:12
+ ❯ packages/rules/tests/regression/runtime-tesla-mana.test.ts:170:22
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/16]⎯
+
+ FAIL  packages/rules/tests/regression/runtime-xiangyu-reaction.test.ts > B24 isolated Xiang Yu Reaction candidates > earns two Reaction with the skill, spends it on legal combat movement and rejects an unaffordable follow-up
+AssertionError: expected { …(12) } to be undefined
+
+- Expected: 
+undefined
+
++ Received: 
+{
+  "abilities": [
+    {
+      "activation": {
+        "opens": "controller_combat_action_window",
+        "phase": "combat",
+      },
+      "conditions": [],
+      "cost": [],
+      "creates": [],
+      "effects": [
+        {
+          "amount": 1,
+          "counterKey": "xiangyu.reaction",
+          "direction": "backward",
+          "type": "spend_reaction_counter_move_one",
+        },
+      ],
+      "execution": {
+        "allowedOperations": [],
+        "mode": "automatic",
+      },
+      "id": "sc-xiangyu-2.backward-one",
+      "kind": "phase_action",
+      "lifecycle": {},
+      "limit": {},
+      "printedClause": "1反应：逆着箭头移动一步。",
+      "responseWindow": {
+        "order": "turn_order",
+        "passBehavior": "decline_this_window",
+      },
+      "ruleModifiers": [],
+      "targets": [],
+      "visibility": {},
+    },
+    {
+      "activation": {
+        "opens": "controller_combat_action_window",
+        "phase": "combat",
+      },
+      "conditions": [],
+      "cost": [],
+      "creates": [],
+      "effects": [
+        {
+          "amount": 2,
+          "counterKey": "xiangyu.reaction",
+          "direction": "forward",
+          "type": "spend_reaction_counter_move_one",
+        },
+      ],
+      "execution": {
+        "allowedOperations": [],
+        "mode": "automatic",
+      },
+      "id": "sc-xiangyu-2.forward-one",
+      "kind": "phase_action",
+      "lifecycle": {},
+      "limit": {},
+      "printedClause": "2反应：沿着箭头移动一步。",
+      "responseWindow": {
+        "order": "turn_order",
+        "passBehavior": "decline_this_window",
+      },
+      "ruleModifiers": [],
+      "targets": [],
+      "visibility": {},
+    },
+    {
+      "activation": {
+        "opens": "controller_combat_action_window",
+        "phase": "combat",
+      },
+      "conditions": [],
+      "cost": [],
+      "creates": [],
+      "effects": [
+        {
+          "amount": 4,
+          "counterKey": "xiangyu.reaction",
+          "payCardCosts": true,
+          "sourceZone": "deck",
+          "type": "spend_reaction_counter_play_top",
+        },
+      ],
+      "execution": {
+        "allowedOperations": [],
+        "mode": "automatic",
+      },
+      "id": "sc-xiangyu-2.play-top",
+      "kind": "phase_action",
+      "lifecycle": {},
+      "limit": {},
+      "printedClause": "4反应：打出牌库顶的牌（支付魔力）。",
+      "responseWindow": {
+        "order": "turn_order",
+        "passBehavior": "decline_this_window",
+      },
+      "ruleModifiers": [],
+      "targets": [],
+      "visibility": {},
+    },
+    {
+      "activation": {
+        "opens": "controller_combat_action_window",
+        "phase": "combat",
+      },
+      "conditions": [],
+      "cost": [],
+      "creates": [],
+      "effects": [
+        {
+          "amount": 7,
+          "counterKey": "xiangyu.reaction",
+          "payCardCosts": false,
+          "sourceZone": "hand",
+          "target": "hand_card",
+          "type": "spend_reaction_counter_play_hand_free",
+        },
+      ],
+      "execution": {
+        "allowedOperations": [],
+        "mode": "automatic",
+      },
+      "id": "sc-xiangyu-2.play-hand-free",
+      "kind": "phase_action",
+      "lifecycle": {},
+      "limit": {},
+      "printedClause": "7反应：免费打出1张手牌。",
+      "responseWindow": {
+        "order": "turn_order",
+        "passBehavior": "decline_this_window",
+      },
+      "ruleModifiers": [],
+      "targets": [
+        {
+          "constraints": [
+            {
+              "type": "effect_playable_face_up",
+            },
+          ],
+          "count": {
+            "max": 1,
+            "min": 1,
+          },
+          "id": "hand_card",
+          "scope": {
+            "owner": "controller",
+            "zone": "hand",
+          },
+          "type": "card_instance",
+        },
+      ],
+      "visibility": {},
+    },
+  ],
+  "cardFace": {
+    "attributes": [],
+    "basePower": 0,
+    "cost": 0,
+    "typeLabel": "被动",
+  },
+  "cardType": "servant_skill",
+  "destinationZone": "attack_area",
+  "id": "servant.xiangyu.skill.sc-xiangyu-2",
+  "initialZone": "skill",
+  "mode": "automatic",
+  "name": "霸王之武",
+  "ownerId": "servant.xiangyu",
+  "playKind": "attack",
+  "playRequirements": [
+    {
+      "type": "skill_zone_mana_at_least",
+      "value": 8,
+    },
+  ],
+  "playTiming": {
+    "phase": "action",
+    "window": "controller_play_card_window",
+  },
+}
+
+ ❯ setup packages/rules/tests/regression/runtime-xiangyu-reaction.test.ts:25:27
+     23|   session.pairings = session.pairings.map((pairing) => pairing.playerI…
+     24|   const pack = state.abilityRuntime!.pack;
+     25|   expect(pack.cards[SC2]).toBeUndefined();
+       |                           ^
+     26|   expect(pack.cards[SC3]).toBeUndefined();
+     27|   state.cards = [];
+ ❯ packages/rules/tests/regression/runtime-xiangyu-reaction.test.ts:61:21
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/16]⎯
+
+ FAIL  packages/rules/tests/regression/runtime-xiangyu-reaction.test.ts > B24 isolated Xiang Yu Reaction candidates > spends 4 Reaction on a paid deck attack and 7 on a selected free hand attack
+AssertionError: expected { …(12) } to be undefined
+
+- Expected: 
+undefined
+
++ Received: 
+{
+  "abilities": [
+    {
+      "activation": {
+        "opens": "controller_combat_action_window",
+        "phase": "combat",
+      },
+      "conditions": [],
+      "cost": [],
+      "creates": [],
+      "effects": [
+        {
+          "amount": 1,
+          "counterKey": "xiangyu.reaction",
+          "direction": "backward",
+          "type": "spend_reaction_counter_move_one",
+        },
+      ],
+      "execution": {
+        "allowedOperations": [],
+        "mode": "automatic",
+      },
+      "id": "sc-xiangyu-2.backward-one",
+      "kind": "phase_action",
+      "lifecycle": {},
+      "limit": {},
+      "printedClause": "1反应：逆着箭头移动一步。",
+      "responseWindow": {
+        "order": "turn_order",
+        "passBehavior": "decline_this_window",
+      },
+      "ruleModifiers": [],
+      "targets": [],
+      "visibility": {},
+    },
+    {
+      "activation": {
+        "opens": "controller_combat_action_window",
+        "phase": "combat",
+      },
+      "conditions": [],
+      "cost": [],
+      "creates": [],
+      "effects": [
+        {
+          "amount": 2,
+          "counterKey": "xiangyu.reaction",
+          "direction": "forward",
+          "type": "spend_reaction_counter_move_one",
+        },
+      ],
+      "execution": {
+        "allowedOperations": [],
+        "mode": "automatic",
+      },
+      "id": "sc-xiangyu-2.forward-one",
+      "kind": "phase_action",
+      "lifecycle": {},
+      "limit": {},
+      "printedClause": "2反应：沿着箭头移动一步。",
+      "responseWindow": {
+        "order": "turn_order",
+        "passBehavior": "decline_this_window",
+      },
+      "ruleModifiers": [],
+      "targets": [],
+      "visibility": {},
+    },
+    {
+      "activation": {
+        "opens": "controller_combat_action_window",
+        "phase": "combat",
+      },
+      "conditions": [],
+      "cost": [],
+      "creates": [],
+      "effects": [
+        {
+          "amount": 4,
+          "counterKey": "xiangyu.reaction",
+          "payCardCosts": true,
+          "sourceZone": "deck",
+          "type": "spend_reaction_counter_play_top",
+        },
+      ],
+      "execution": {
+        "allowedOperations": [],
+        "mode": "automatic",
+      },
+      "id": "sc-xiangyu-2.play-top",
+      "kind": "phase_action",
+      "lifecycle": {},
+      "limit": {},
+      "printedClause": "4反应：打出牌库顶的牌（支付魔力）。",
+      "responseWindow": {
+        "order": "turn_order",
+        "passBehavior": "decline_this_window",
+      },
+      "ruleModifiers": [],
+      "targets": [],
+      "visibility": {},
+    },
+    {
+      "activation": {
+        "opens": "controller_combat_action_window",
+        "phase": "combat",
+      },
+      "conditions": [],
+      "cost": [],
+      "creates": [],
+      "effects": [
+        {
+          "amount": 7,
+          "counterKey": "xiangyu.reaction",
+          "payCardCosts": false,
+          "sourceZone": "hand",
+          "target": "hand_card",
+          "type": "spend_reaction_counter_play_hand_free",
+        },
+      ],
+      "execution": {
+        "allowedOperations": [],
+        "mode": "automatic",
+      },
+      "id": "sc-xiangyu-2.play-hand-free",
+      "kind": "phase_action",
+      "lifecycle": {},
+      "limit": {},
+      "printedClause": "7反应：免费打出1张手牌。",
+      "responseWindow": {
+        "order": "turn_order",
+        "passBehavior": "decline_this_window",
+      },
+      "ruleModifiers": [],
+      "targets": [
+        {
+          "constraints": [
+            {
+              "type": "effect_playable_face_up",
+            },
+          ],
+          "count": {
+            "max": 1,
+            "min": 1,
+          },
+          "id": "hand_card",
+          "scope": {
+            "owner": "controller",
+            "zone": "hand",
+          },
+          "type": "card_instance",
+        },
+      ],
+      "visibility": {},
+    },
+  ],
+  "cardFace": {
+    "attributes": [],
+    "basePower": 0,
+    "cost": 0,
+    "typeLabel": "被动",
+  },
+  "cardType": "servant_skill",
+  "destinationZone": "attack_area",
+  "id": "servant.xiangyu.skill.sc-xiangyu-2",
+  "initialZone": "skill",
+  "mode": "automatic",
+  "name": "霸王之武",
+  "ownerId": "servant.xiangyu",
+  "playKind": "attack",
+  "playRequirements": [
+    {
+      "type": "skill_zone_mana_at_least",
+      "value": 8,
+    },
+  ],
+  "playTiming": {
+    "phase": "action",
+    "window": "controller_play_card_window",
+  },
+}
+
+ ❯ setup packages/rules/tests/regression/runtime-xiangyu-reaction.test.ts:25:27
+     23|   session.pairings = session.pairings.map((pairing) => pairing.playerI…
+     24|   const pack = state.abilityRuntime!.pack;
+     25|   expect(pack.cards[SC2]).toBeUndefined();
+       |                           ^
+     26|   expect(pack.cards[SC3]).toBeUndefined();
+     27|   state.cards = [];
+ ❯ packages/rules/tests/regression/runtime-xiangyu-reaction.test.ts:77:21
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[11/16]⎯
+
+ FAIL  packages/rules/tests/regression/runtime-xiangyu-reaction.test.ts > B24 isolated Xiang Yu Reaction candidates > keeps the true-name disclosure on the passive-phase use itself
+AssertionError: expected { …(12) } to be undefined
+
+- Expected: 
+undefined
+
++ Received: 
+{
+  "abilities": [
+    {
+      "activation": {
+        "opens": "controller_combat_action_window",
+        "phase": "combat",
+      },
+      "conditions": [],
+      "cost": [],
+      "creates": [],
+      "effects": [
+        {
+          "amount": 1,
+          "counterKey": "xiangyu.reaction",
+          "direction": "backward",
+          "type": "spend_reaction_counter_move_one",
+        },
+      ],
+      "execution": {
+        "allowedOperations": [],
+        "mode": "automatic",
+      },
+      "id": "sc-xiangyu-2.backward-one",
+      "kind": "phase_action",
+      "lifecycle": {},
+      "limit": {},
+      "printedClause": "1反应：逆着箭头移动一步。",
+      "responseWindow": {
+        "order": "turn_order",
+        "passBehavior": "decline_this_window",
+      },
+      "ruleModifiers": [],
+      "targets": [],
+      "visibility": {},
+    },
+    {
+      "activation": {
+        "opens": "controller_combat_action_window",
+        "phase": "combat",
+      },
+      "conditions": [],
+      "cost": [],
+      "creates": [],
+      "effects": [
+        {
+          "amount": 2,
+          "counterKey": "xiangyu.reaction",
+          "direction": "forward",
+          "type": "spend_reaction_counter_move_one",
+        },
+      ],
+      "execution": {
+        "allowedOperations": [],
+        "mode": "automatic",
+      },
+      "id": "sc-xiangyu-2.forward-one",
+      "kind": "phase_action",
+      "lifecycle": {},
+      "limit": {},
+      "printedClause": "2反应：沿着箭头移动一步。",
+      "responseWindow": {
+        "order": "turn_order",
+        "passBehavior": "decline_this_window",
+      },
+      "ruleModifiers": [],
+      "targets": [],
+      "visibility": {},
+    },
+    {
+      "activation": {
+        "opens": "controller_combat_action_window",
+        "phase": "combat",
+      },
+      "conditions": [],
+      "cost": [],
+      "creates": [],
+      "effects": [
+        {
+          "amount": 4,
+          "counterKey": "xiangyu.reaction",
+          "payCardCosts": true,
+          "sourceZone": "deck",
+          "type": "spend_reaction_counter_play_top",
+        },
+      ],
+      "execution": {
+        "allowedOperations": [],
+        "mode": "automatic",
+      },
+      "id": "sc-xiangyu-2.play-top",
+      "kind": "phase_action",
+      "lifecycle": {},
+      "limit": {},
+      "printedClause": "4反应：打出牌库顶的牌（支付魔力）。",
+      "responseWindow": {
+        "order": "turn_order",
+        "passBehavior": "decline_this_window",
+      },
+      "ruleModifiers": [],
+      "targets": [],
+      "visibility": {},
+    },
+    {
+      "activation": {
+        "opens": "controller_combat_action_window",
+        "phase": "combat",
+      },
+      "conditions": [],
+      "cost": [],
+      "creates": [],
+      "effects": [
+        {
+          "amount": 7,
+          "counterKey": "xiangyu.reaction",
+          "payCardCosts": false,
+          "sourceZone": "hand",
+          "target": "hand_card",
+          "type": "spend_reaction_counter_play_hand_free",
+        },
+      ],
+      "execution": {
+        "allowedOperations": [],
+        "mode": "automatic",
+      },
+      "id": "sc-xiangyu-2.play-hand-free",
+      "kind": "phase_action",
+      "lifecycle": {},
+      "limit": {},
+      "printedClause": "7反应：免费打出1张手牌。",
+      "responseWindow": {
+        "order": "turn_order",
+        "passBehavior": "decline_this_window",
+      },
+      "ruleModifiers": [],
+      "targets": [
+        {
+          "constraints": [
+            {
+              "type": "effect_playable_face_up",
+            },
+          ],
+          "count": {
+            "max": 1,
+            "min": 1,
+          },
+          "id": "hand_card",
+          "scope": {
+            "owner": "controller",
+            "zone": "hand",
+          },
+          "type": "card_instance",
+        },
+      ],
+      "visibility": {},
+    },
+  ],
+  "cardFace": {
+    "attributes": [],
+    "basePower": 0,
+    "cost": 0,
+    "typeLabel": "被动",
+  },
+  "cardType": "servant_skill",
+  "destinationZone": "attack_area",
+  "id": "servant.xiangyu.skill.sc-xiangyu-2",
+  "initialZone": "skill",
+  "mode": "automatic",
+  "name": "霸王之武",
+  "ownerId": "servant.xiangyu",
+  "playKind": "attack",
+  "playRequirements": [
+    {
+      "type": "skill_zone_mana_at_least",
+      "value": 8,
+    },
+  ],
+  "playTiming": {
+    "phase": "action",
+    "window": "controller_play_card_window",
+  },
+}
+
+ ❯ setup packages/rules/tests/regression/runtime-xiangyu-reaction.test.ts:25:27
+     23|   session.pairings = session.pairings.map((pairing) => pairing.playerI…
+     24|   const pack = state.abilityRuntime!.pack;
+     25|   expect(pack.cards[SC2]).toBeUndefined();
+       |                           ^
+     26|   expect(pack.cards[SC3]).toBeUndefined();
+     27|   state.cards = [];
+ ❯ packages/rules/tests/regression/runtime-xiangyu-reaction.test.ts:104:21
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[12/16]⎯
+
+ FAIL  packages/rules/tests/regression/runtime-xiangyu-reaction.test.ts > B24 isolated Xiang Yu Reaction candidates > rejects a second Reaction conversion in the same action phase
+AssertionError: expected { …(12) } to be undefined
+
+- Expected: 
+undefined
+
++ Received: 
+{
+  "abilities": [
+    {
+      "activation": {
+        "opens": "controller_combat_action_window",
+        "phase": "combat",
+      },
+      "conditions": [],
+      "cost": [],
+      "creates": [],
+      "effects": [
+        {
+          "amount": 1,
+          "counterKey": "xiangyu.reaction",
+          "direction": "backward",
+          "type": "spend_reaction_counter_move_one",
+        },
+      ],
+      "execution": {
+        "allowedOperations": [],
+        "mode": "automatic",
+      },
+      "id": "sc-xiangyu-2.backward-one",
+      "kind": "phase_action",
+      "lifecycle": {},
+      "limit": {},
+      "printedClause": "1反应：逆着箭头移动一步。",
+      "responseWindow": {
+        "order": "turn_order",
+        "passBehavior": "decline_this_window",
+      },
+      "ruleModifiers": [],
+      "targets": [],
+      "visibility": {},
+    },
+    {
+      "activation": {
+        "opens": "controller_combat_action_window",
+        "phase": "combat",
+      },
+      "conditions": [],
+      "cost": [],
+      "creates": [],
+      "effects": [
+        {
+          "amount": 2,
+          "counterKey": "xiangyu.reaction",
+          "direction": "forward",
+          "type": "spend_reaction_counter_move_one",
+        },
+      ],
+      "execution": {
+        "allowedOperations": [],
+        "mode": "automatic",
+      },
+      "id": "sc-xiangyu-2.forward-one",
+      "kind": "phase_action",
+      "lifecycle": {},
+      "limit": {},
+      "printedClause": "2反应：沿着箭头移动一步。",
+      "responseWindow": {
+        "order": "turn_order",
+        "passBehavior": "decline_this_window",
+      },
+      "ruleModifiers": [],
+      "targets": [],
+      "visibility": {},
+    },
+    {
+      "activation": {
+        "opens": "controller_combat_action_window",
+        "phase": "combat",
+      },
+      "conditions": [],
+      "cost": [],
+      "creates": [],
+      "effects": [
+        {
+          "amount": 4,
+          "counterKey": "xiangyu.reaction",
+          "payCardCosts": true,
+          "sourceZone": "deck",
+          "type": "spend_reaction_counter_play_top",
+        },
+      ],
+      "execution": {
+        "allowedOperations": [],
+        "mode": "automatic",
+      },
+      "id": "sc-xiangyu-2.play-top",
+      "kind": "phase_action",
+      "lifecycle": {},
+      "limit": {},
+      "printedClause": "4反应：打出牌库顶的牌（支付魔力）。",
+      "responseWindow": {
+        "order": "turn_order",
+        "passBehavior": "decline_this_window",
+      },
+      "ruleModifiers": [],
+      "targets": [],
+      "visibility": {},
+    },
+    {
+      "activation": {
+        "opens": "controller_combat_action_window",
+        "phase": "combat",
+      },
+      "conditions": [],
+      "cost": [],
+      "creates": [],
+      "effects": [
+        {
+          "amount": 7,
+          "counterKey": "xiangyu.reaction",
+          "payCardCosts": false,
+          "sourceZone": "hand",
+          "target": "hand_card",
+          "type": "spend_reaction_counter_play_hand_free",
+        },
+      ],
+      "execution": {
+        "allowedOperations": [],
+        "mode": "automatic",
+      },
+      "id": "sc-xiangyu-2.play-hand-free",
+      "kind": "phase_action",
+      "lifecycle": {},
+      "limit": {},
+      "printedClause": "7反应：免费打出1张手牌。",
+      "responseWindow": {
+        "order": "turn_order",
+        "passBehavior": "decline_this_window",
+      },
+      "ruleModifiers": [],
+      "targets": [
+        {
+          "constraints": [
+            {
+              "type": "effect_playable_face_up",
+            },
+          ],
+          "count": {
+            "max": 1,
+            "min": 1,
+          },
+          "id": "hand_card",
+          "scope": {
+            "owner": "controller",
+            "zone": "hand",
+          },
+          "type": "card_instance",
+        },
+      ],
+      "visibility": {},
+    },
+  ],
+  "cardFace": {
+    "attributes": [],
+    "basePower": 0,
+    "cost": 0,
+    "typeLabel": "被动",
+  },
+  "cardType": "servant_skill",
+  "destinationZone": "attack_area",
+  "id": "servant.xiangyu.skill.sc-xiangyu-2",
+  "initialZone": "skill",
+  "mode": "automatic",
+  "name": "霸王之武",
+  "ownerId": "servant.xiangyu",
+  "playKind": "attack",
+  "playRequirements": [
+    {
+      "type": "skill_zone_mana_at_least",
+      "value": 8,
+    },
+  ],
+  "playTiming": {
+    "phase": "action",
+    "window": "controller_play_card_window",
+  },
+}
+
+ ❯ setup packages/rules/tests/regression/runtime-xiangyu-reaction.test.ts:25:27
+     23|   session.pairings = session.pairings.map((pairing) => pairing.playerI…
+     24|   const pack = state.abilityRuntime!.pack;
+     25|   expect(pack.cards[SC2]).toBeUndefined();
+       |                           ^
+     26|   expect(pack.cards[SC3]).toBeUndefined();
+     27|   state.cards = [];
+ ❯ packages/rules/tests/regression/runtime-xiangyu-reaction.test.ts:112:21
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[13/16]⎯
+
+ FAIL  packages/rules/tests/regression/runtime-xiangyu-reaction.test.ts > B24 isolated Xiang Yu Reaction candidates > reveals on a physical play and doubles the active source after three paid steps
+AssertionError: expected { …(12) } to be undefined
+
+- Expected: 
+undefined
+
++ Received: 
+{
+  "abilities": [
+    {
+      "activation": {
+        "opens": "controller_combat_action_window",
+        "phase": "combat",
+      },
+      "conditions": [],
+      "cost": [],
+      "creates": [],
+      "effects": [
+        {
+          "amount": 1,
+          "counterKey": "xiangyu.reaction",
+          "direction": "backward",
+          "type": "spend_reaction_counter_move_one",
+        },
+      ],
+      "execution": {
+        "allowedOperations": [],
+        "mode": "automatic",
+      },
+      "id": "sc-xiangyu-2.backward-one",
+      "kind": "phase_action",
+      "lifecycle": {},
+      "limit": {},
+      "printedClause": "1反应：逆着箭头移动一步。",
+      "responseWindow": {
+        "order": "turn_order",
+        "passBehavior": "decline_this_window",
+      },
+      "ruleModifiers": [],
+      "targets": [],
+      "visibility": {},
+    },
+    {
+      "activation": {
+        "opens": "controller_combat_action_window",
+        "phase": "combat",
+      },
+      "conditions": [],
+      "cost": [],
+      "creates": [],
+      "effects": [
+        {
+          "amount": 2,
+          "counterKey": "xiangyu.reaction",
+          "direction": "forward",
+          "type": "spend_reaction_counter_move_one",
+        },
+      ],
+      "execution": {
+        "allowedOperations": [],
+        "mode": "automatic",
+      },
+      "id": "sc-xiangyu-2.forward-one",
+      "kind": "phase_action",
+      "lifecycle": {},
+      "limit": {},
+      "printedClause": "2反应：沿着箭头移动一步。",
+      "responseWindow": {
+        "order": "turn_order",
+        "passBehavior": "decline_this_window",
+      },
+      "ruleModifiers": [],
+      "targets": [],
+      "visibility": {},
+    },
+    {
+      "activation": {
+        "opens": "controller_combat_action_window",
+        "phase": "combat",
+      },
+      "conditions": [],
+      "cost": [],
+      "creates": [],
+      "effects": [
+        {
+          "amount": 4,
+          "counterKey": "xiangyu.reaction",
+          "payCardCosts": true,
+          "sourceZone": "deck",
+          "type": "spend_reaction_counter_play_top",
+        },
+      ],
+      "execution": {
+        "allowedOperations": [],
+        "mode": "automatic",
+      },
+      "id": "sc-xiangyu-2.play-top",
+      "kind": "phase_action",
+      "lifecycle": {},
+      "limit": {},
+      "printedClause": "4反应：打出牌库顶的牌（支付魔力）。",
+      "responseWindow": {
+        "order": "turn_order",
+        "passBehavior": "decline_this_window",
+      },
+      "ruleModifiers": [],
+      "targets": [],
+      "visibility": {},
+    },
+    {
+      "activation": {
+        "opens": "controller_combat_action_window",
+        "phase": "combat",
+      },
+      "conditions": [],
+      "cost": [],
+      "creates": [],
+      "effects": [
+        {
+          "amount": 7,
+          "counterKey": "xiangyu.reaction",
+          "payCardCosts": false,
+          "sourceZone": "hand",
+          "target": "hand_card",
+          "type": "spend_reaction_counter_play_hand_free",
+        },
+      ],
+      "execution": {
+        "allowedOperations": [],
+        "mode": "automatic",
+      },
+      "id": "sc-xiangyu-2.play-hand-free",
+      "kind": "phase_action",
+      "lifecycle": {},
+      "limit": {},
+      "printedClause": "7反应：免费打出1张手牌。",
+      "responseWindow": {
+        "order": "turn_order",
+        "passBehavior": "decline_this_window",
+      },
+      "ruleModifiers": [],
+      "targets": [
+        {
+          "constraints": [
+            {
+              "type": "effect_playable_face_up",
+            },
+          ],
+          "count": {
+            "max": 1,
+            "min": 1,
+          },
+          "id": "hand_card",
+          "scope": {
+            "owner": "controller",
+            "zone": "hand",
+          },
+          "type": "card_instance",
+        },
+      ],
+      "visibility": {},
+    },
+  ],
+  "cardFace": {
+    "attributes": [],
+    "basePower": 0,
+    "cost": 0,
+    "typeLabel": "被动",
+  },
+  "cardType": "servant_skill",
+  "destinationZone": "attack_area",
+  "id": "servant.xiangyu.skill.sc-xiangyu-2",
+  "initialZone": "skill",
+  "mode": "automatic",
+  "name": "霸王之武",
+  "ownerId": "servant.xiangyu",
+  "playKind": "attack",
+  "playRequirements": [
+    {
+      "type": "skill_zone_mana_at_least",
+      "value": 8,
+    },
+  ],
+  "playTiming": {
+    "phase": "action",
+    "window": "controller_play_card_window",
+  },
+}
+
+ ❯ setup packages/rules/tests/regression/runtime-xiangyu-reaction.test.ts:25:27
+     23|   session.pairings = session.pairings.map((pairing) => pairing.playerI…
+     24|   const pack = state.abilityRuntime!.pack;
+     25|   expect(pack.cards[SC2]).toBeUndefined();
+       |                           ^
+     26|   expect(pack.cards[SC3]).toBeUndefined();
+     27|   state.cards = [];
+ ❯ packages/rules/tests/regression/runtime-xiangyu-reaction.test.ts:119:21
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[14/16]⎯
+
+ FAIL  packages/rules/tests/regression/runtime-xiangyu-reaction.test.ts > credits each opponent once at action end, including after restore
+AssertionError: expected { …(12) } to be undefined
+
+- Expected: 
+undefined
+
++ Received: 
+{
+  "abilities": [
+    {
+      "activation": {
+        "opens": "controller_combat_action_window",
+        "phase": "combat",
+      },
+      "conditions": [],
+      "cost": [],
+      "creates": [],
+      "effects": [
+        {
+          "amount": 1,
+          "counterKey": "xiangyu.reaction",
+          "direction": "backward",
+          "type": "spend_reaction_counter_move_one",
+        },
+      ],
+      "execution": {
+        "allowedOperations": [],
+        "mode": "automatic",
+      },
+      "id": "sc-xiangyu-2.backward-one",
+      "kind": "phase_action",
+      "lifecycle": {},
+      "limit": {},
+      "printedClause": "1反应：逆着箭头移动一步。",
+      "responseWindow": {
+        "order": "turn_order",
+        "passBehavior": "decline_this_window",
+      },
+      "ruleModifiers": [],
+      "targets": [],
+      "visibility": {},
+    },
+    {
+      "activation": {
+        "opens": "controller_combat_action_window",
+        "phase": "combat",
+      },
+      "conditions": [],
+      "cost": [],
+      "creates": [],
+      "effects": [
+        {
+          "amount": 2,
+          "counterKey": "xiangyu.reaction",
+          "direction": "forward",
+          "type": "spend_reaction_counter_move_one",
+        },
+      ],
+      "execution": {
+        "allowedOperations": [],
+        "mode": "automatic",
+      },
+      "id": "sc-xiangyu-2.forward-one",
+      "kind": "phase_action",
+      "lifecycle": {},
+      "limit": {},
+      "printedClause": "2反应：沿着箭头移动一步。",
+      "responseWindow": {
+        "order": "turn_order",
+        "passBehavior": "decline_this_window",
+      },
+      "ruleModifiers": [],
+      "targets": [],
+      "visibility": {},
+    },
+    {
+      "activation": {
+        "opens": "controller_combat_action_window",
+        "phase": "combat",
+      },
+      "conditions": [],
+      "cost": [],
+      "creates": [],
+      "effects": [
+        {
+          "amount": 4,
+          "counterKey": "xiangyu.reaction",
+          "payCardCosts": true,
+          "sourceZone": "deck",
+          "type": "spend_reaction_counter_play_top",
+        },
+      ],
+      "execution": {
+        "allowedOperations": [],
+        "mode": "automatic",
+      },
+      "id": "sc-xiangyu-2.play-top",
+      "kind": "phase_action",
+      "lifecycle": {},
+      "limit": {},
+      "printedClause": "4反应：打出牌库顶的牌（支付魔力）。",
+      "responseWindow": {
+        "order": "turn_order",
+        "passBehavior": "decline_this_window",
+      },
+      "ruleModifiers": [],
+      "targets": [],
+      "visibility": {},
+    },
+    {
+      "activation": {
+        "opens": "controller_combat_action_window",
+        "phase": "combat",
+      },
+      "conditions": [],
+      "cost": [],
+      "creates": [],
+      "effects": [
+        {
+          "amount": 7,
+          "counterKey": "xiangyu.reaction",
+          "payCardCosts": false,
+          "sourceZone": "hand",
+          "target": "hand_card",
+          "type": "spend_reaction_counter_play_hand_free",
+        },
+      ],
+      "execution": {
+        "allowedOperations": [],
+        "mode": "automatic",
+      },
+      "id": "sc-xiangyu-2.play-hand-free",
+      "kind": "phase_action",
+      "lifecycle": {},
+      "limit": {},
+      "printedClause": "7反应：免费打出1张手牌。",
+      "responseWindow": {
+        "order": "turn_order",
+        "passBehavior": "decline_this_window",
+      },
+      "ruleModifiers": [],
+      "targets": [
+        {
+          "constraints": [
+            {
+              "type": "effect_playable_face_up",
+            },
+          ],
+          "count": {
+            "max": 1,
+            "min": 1,
+          },
+          "id": "hand_card",
+          "scope": {
+            "owner": "controller",
+            "zone": "hand",
+          },
+          "type": "card_instance",
+        },
+      ],
+      "visibility": {},
+    },
+  ],
+  "cardFace": {
+    "attributes": [],
+    "basePower": 0,
+    "cost": 0,
+    "typeLabel": "被动",
+  },
+  "cardType": "servant_skill",
+  "destinationZone": "attack_area",
+  "id": "servant.xiangyu.skill.sc-xiangyu-2",
+  "initialZone": "skill",
+  "mode": "automatic",
+  "name": "霸王之武",
+  "ownerId": "servant.xiangyu",
+  "playKind": "attack",
+  "playRequirements": [
+    {
+      "type": "skill_zone_mana_at_least",
+      "value": 8,
+    },
+  ],
+  "playTiming": {
+    "phase": "action",
+    "window": "controller_play_card_window",
+  },
+}
+
+ ❯ setup packages/rules/tests/regression/runtime-xiangyu-reaction.test.ts:25:27
+     23|   session.pairings = session.pairings.map((pairing) => pairing.playerI…
+     24|   const pack = state.abilityRuntime!.pack;
+     25|   expect(pack.cards[SC2]).toBeUndefined();
+       |                           ^
+     26|   expect(pack.cards[SC3]).toBeUndefined();
+     27|   state.cards = [];
+ ❯ packages/rules/tests/regression/runtime-xiangyu-reaction.test.ts:149:19
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[15/16]⎯
+
+ FAIL  packages/rules/tests/regression/runtime-xiangyu-reaction.test.ts > prevents the Reaction effect without awarding or consuming resources
+AssertionError: expected { …(12) } to be undefined
+
+- Expected: 
+undefined
+
++ Received: 
+{
+  "abilities": [
+    {
+      "activation": {
+        "opens": "controller_combat_action_window",
+        "phase": "combat",
+      },
+      "conditions": [],
+      "cost": [],
+      "creates": [],
+      "effects": [
+        {
+          "amount": 1,
+          "counterKey": "xiangyu.reaction",
+          "direction": "backward",
+          "type": "spend_reaction_counter_move_one",
+        },
+      ],
+      "execution": {
+        "allowedOperations": [],
+        "mode": "automatic",
+      },
+      "id": "sc-xiangyu-2.backward-one",
+      "kind": "phase_action",
+      "lifecycle": {},
+      "limit": {},
+      "printedClause": "1反应：逆着箭头移动一步。",
+      "responseWindow": {
+        "order": "turn_order",
+        "passBehavior": "decline_this_window",
+      },
+      "ruleModifiers": [],
+      "targets": [],
+      "visibility": {},
+    },
+    {
+      "activation": {
+        "opens": "controller_combat_action_window",
+        "phase": "combat",
+      },
+      "conditions": [],
+      "cost": [],
+      "creates": [],
+      "effects": [
+        {
+          "amount": 2,
+          "counterKey": "xiangyu.reaction",
+          "direction": "forward",
+          "type": "spend_reaction_counter_move_one",
+        },
+      ],
+      "execution": {
+        "allowedOperations": [],
+        "mode": "automatic",
+      },
+      "id": "sc-xiangyu-2.forward-one",
+      "kind": "phase_action",
+      "lifecycle": {},
+      "limit": {},
+      "printedClause": "2反应：沿着箭头移动一步。",
+      "responseWindow": {
+        "order": "turn_order",
+        "passBehavior": "decline_this_window",
+      },
+      "ruleModifiers": [],
+      "targets": [],
+      "visibility": {},
+    },
+    {
+      "activation": {
+        "opens": "controller_combat_action_window",
+        "phase": "combat",
+      },
+      "conditions": [],
+      "cost": [],
+      "creates": [],
+      "effects": [
+        {
+          "amount": 4,
+          "counterKey": "xiangyu.reaction",
+          "payCardCosts": true,
+          "sourceZone": "deck",
+          "type": "spend_reaction_counter_play_top",
+        },
+      ],
+      "execution": {
+        "allowedOperations": [],
+        "mode": "automatic",
+      },
+      "id": "sc-xiangyu-2.play-top",
+      "kind": "phase_action",
+      "lifecycle": {},
+      "limit": {},
+      "printedClause": "4反应：打出牌库顶的牌（支付魔力）。",
+      "responseWindow": {
+        "order": "turn_order",
+        "passBehavior": "decline_this_window",
+      },
+      "ruleModifiers": [],
+      "targets": [],
+      "visibility": {},
+    },
+    {
+      "activation": {
+        "opens": "controller_combat_action_window",
+        "phase": "combat",
+      },
+      "conditions": [],
+      "cost": [],
+      "creates": [],
+      "effects": [
+        {
+          "amount": 7,
+          "counterKey": "xiangyu.reaction",
+          "payCardCosts": false,
+          "sourceZone": "hand",
+          "target": "hand_card",
+          "type": "spend_reaction_counter_play_hand_free",
+        },
+      ],
+      "execution": {
+        "allowedOperations": [],
+        "mode": "automatic",
+      },
+      "id": "sc-xiangyu-2.play-hand-free",
+      "kind": "phase_action",
+      "lifecycle": {},
+      "limit": {},
+      "printedClause": "7反应：免费打出1张手牌。",
+      "responseWindow": {
+        "order": "turn_order",
+        "passBehavior": "decline_this_window",
+      },
+      "ruleModifiers": [],
+      "targets": [
+        {
+          "constraints": [
+            {
+              "type": "effect_playable_face_up",
+            },
+          ],
+          "count": {
+            "max": 1,
+            "min": 1,
+          },
+          "id": "hand_card",
+          "scope": {
+            "owner": "controller",
+            "zone": "hand",
+          },
+          "type": "card_instance",
+        },
+      ],
+      "visibility": {},
+    },
+  ],
+  "cardFace": {
+    "attributes": [],
+    "basePower": 0,
+    "cost": 0,
+    "typeLabel": "被动",
+  },
+  "cardType": "servant_skill",
+  "destinationZone": "attack_area",
+  "id": "servant.xiangyu.skill.sc-xiangyu-2",
+  "initialZone": "skill",
+  "mode": "automatic",
+  "name": "霸王之武",
+  "ownerId": "servant.xiangyu",
+  "playKind": "attack",
+  "playRequirements": [
+    {
+      "type": "skill_zone_mana_at_least",
+      "value": 8,
+    },
+  ],
+  "playTiming": {
+    "phase": "action",
+    "window": "controller_play_card_window",
+  },
+}
+
+ ❯ setup packages/rules/tests/regression/runtime-xiangyu-reaction.test.ts:25:27
+     23|   session.pairings = session.pairings.map((pairing) => pairing.playerI…
+     24|   const pack = state.abilityRuntime!.pack;
+     25|   expect(pack.cards[SC2]).toBeUndefined();
+       |                           ^
+     26|   expect(pack.cards[SC3]).toBeUndefined();
+     27|   state.cards = [];
+ ❯ packages/rules/tests/regression/runtime-xiangyu-reaction.test.ts:180:19
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[16/16]⎯
+
+
+ Test Files  5 failed | 19 passed (24)
+      Tests  16 failed | 138 passed (154)
+   Start at  19:06:17
+   Duration  38.98s (transform 1.56s, setup 0ms, collect 9.80s, tests 22.21s, environment 4ms, prepare 2.51s)
+

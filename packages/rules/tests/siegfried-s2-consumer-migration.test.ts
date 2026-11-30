@@ -19,7 +19,7 @@ function hash(text: string): string {
 }
 
 function rawArchive(): any {
-  return JSON.parse(readFileSync(resolve(ROOT, 'data/authoring/servants/servant.siegfried.json'), 'utf8'));
+  return JSON.parse(readFileSync(resolve(ROOT, 'packages/rules/tests/fixtures/siegfried-s2-consumer-migration-frozen-179b637d.json'), 'utf8'));
 }
 
 function setup(options: { revealed?: boolean; controllerLocation?: string; active?: boolean } = {}) {
@@ -151,12 +151,12 @@ describe('P3 S R90 Siegfried s2 consumer migration', () => {
     expect(rules.collectTriggeredAbilities(inactive, enterEvent('miyama_town'))).toEqual([]);
   });
 
-  it('stays a standalone migration outside product pack/generated outputs', () => {
+  it('registers the completed Siegfried archive in product outputs', () => {
     const manifest = readFileSync(resolve(ROOT, 'data/packs/fd-playtest-v1/pack.json'), 'utf8');
     const generated = readFileSync(resolve(ROOT, 'data/generated/fd-playtest-v1.content-library.json'), 'utf8');
-    expect(manifest).not.toContain('data/authoring/servants/servant.siegfried.json');
-    expect(manifest).not.toContain(ID);
-    expect(generated).not.toContain(ID);
+    expect(manifest).toContain('data/authoring/servants/servant.siegfried.json');
+    expect(manifest).not.toContain('data/authoring/servants/servant.melusine.json');
+    expect(generated).toContain(ID);
   });
 
   it('keeps Siegfried s2 authored exactly once with no duplicate frozen ids', () => {

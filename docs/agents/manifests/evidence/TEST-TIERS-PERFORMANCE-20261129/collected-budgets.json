@@ -1,0 +1,896 @@
+{
+  "executedTests": 0,
+  "collectedTests": 143,
+  "fullMatchCases": [
+    {
+      "file": "packages/rules/tests/match-session.test.ts",
+      "name": "runs eleven rounds or pauses with an explicit handled reason",
+      "project": "runtime",
+      "timeoutMs": 90000
+    },
+    {
+      "file": "packages/rules/tests/acceptance/seven-roster-full-match.test.ts",
+      "name": "runs seven human seats with a resource-aware active policy and accepted responses through round eleven",
+      "project": "runtime",
+      "timeoutMs": 90000
+    },
+    {
+      "file": "packages/rules/tests/regression/full-seven-player-match.test.ts",
+      "name": "plays a real seven-human room from round1 through a verified round11 outcome (20260904)",
+      "project": "runtime",
+      "timeoutMs": 90000
+    },
+    {
+      "file": "packages/rules/tests/regression/full-seven-player-match.test.ts",
+      "name": "plays a real seven-human room from round1 through a verified round11 outcome (20260905)",
+      "project": "runtime",
+      "timeoutMs": 90000
+    },
+    {
+      "file": "apps/server/src/full-seven-player-match.test.ts",
+      "name": "plays an unmodified seven-seat production game over HTTP/WS through save/restore and final outcome",
+      "project": "server",
+      "timeoutMs": 90000
+    }
+  ],
+  "tests": [
+    {
+      "file": "packages/rules/tests/match-session.test.ts",
+      "name": "starts a 7-player match and exposes the first human decision",
+      "project": "runtime",
+      "timeoutMs": 20000
+    },
+    {
+      "file": "packages/rules/tests/match-session.test.ts",
+      "name": "only exposes deployment during the advance phase and awards magic workshop mana",
+      "project": "runtime",
+      "timeoutMs": 20000
+    },
+    {
+      "file": "packages/rules/tests/match-session.test.ts",
+      "name": "filters Kayneth deployment choices through Pride when a lower-VP lone battlefield is available",
+      "project": "runtime",
+      "timeoutMs": 20000
+    },
+    {
+      "file": "packages/rules/tests/match-session.test.ts",
+      "name": "instantiates Ereshkigal starting deck from the reviewed servant overview",
+      "project": "runtime",
+      "timeoutMs": 20000
+    },
+    {
+      "file": "packages/rules/tests/match-session.test.ts",
+      "name": "uses reviewed special basic attack powers",
+      "project": "runtime",
+      "timeoutMs": 20000
+    },
+    {
+      "file": "packages/rules/tests/match-session.test.ts",
+      "name": "instantiates a command spell card in every master command spell zone",
+      "project": "runtime",
+      "timeoutMs": 20000
+    },
+    {
+      "file": "packages/rules/tests/match-session.test.ts",
+      "name": "moves Surveil one step during its authored action-phase target window",
+      "project": "runtime",
+      "timeoutMs": 20000
+    },
+    {
+      "file": "packages/rules/tests/match-session.test.ts",
+      "name": "keeps Luck power without changing the ordinary lower-power battle loser (A3)",
+      "project": "runtime",
+      "timeoutMs": 20000
+    },
+    {
+      "file": "packages/rules/tests/match-session.test.ts",
+      "name": "moves round attack-area basic cards to the owner discard pile at cleanup",
+      "project": "runtime",
+      "timeoutMs": 20000
+    },
+    {
+      "file": "packages/rules/tests/match-session.test.ts",
+      "name": "uses Irisviel proxy text to expose command spells during the advance phase",
+      "project": "runtime",
+      "timeoutMs": 20000
+    },
+    {
+      "file": "packages/rules/tests/match-session.test.ts",
+      "name": "lets Kiritsugu choose one deck card to replace with Origin Bullet during preparation",
+      "project": "runtime",
+      "timeoutMs": 20000
+    },
+    {
+      "file": "packages/rules/tests/match-session.test.ts",
+      "name": "caps magic workshop deployment to one player when the climax situation requires it",
+      "project": "runtime",
+      "timeoutMs": 20000
+    },
+    {
+      "file": "packages/rules/tests/match-session.test.ts",
+      "name": "runs one semi-auto round through the same dispatch path",
+      "project": "runtime",
+      "timeoutMs": 20000
+    },
+    {
+      "file": "packages/rules/tests/match-session.test.ts",
+      "name": "serializes and restores a playable session snapshot",
+      "project": "runtime",
+      "timeoutMs": 20000
+    },
+    {
+      "file": "packages/rules/tests/match-session.test.ts",
+      "name": "authenticates gameplay-affecting MatchSession fields outside GameState",
+      "project": "runtime",
+      "timeoutMs": 20000
+    },
+    {
+      "file": "packages/rules/tests/match-session.test.ts",
+      "name": "keeps independent direct MatchSession lifecycles isolated even under one host secret",
+      "project": "runtime",
+      "timeoutMs": 20000
+    },
+    {
+      "file": "packages/rules/tests/match-session.test.ts",
+      "name": "lets the current human end their action decision and advances priority to the next seat",
+      "project": "runtime",
+      "timeoutMs": 20000
+    },
+    {
+      "file": "packages/rules/tests/match-session.test.ts",
+      "name": "projects response window source and available response choices for the active viewer",
+      "project": "runtime",
+      "timeoutMs": 20000
+    },
+    {
+      "file": "packages/rules/tests/match-session.test.ts",
+      "name": "prepares the official situation deck by burning two non-climax situations",
+      "project": "runtime",
+      "timeoutMs": 20000
+    },
+    {
+      "file": "packages/rules/tests/match-session.test.ts",
+      "name": "uses event deck draws, reveals Shinto events at action start, and keeps printed event VP",
+      "project": "runtime",
+      "timeoutMs": 20000
+    },
+    {
+      "file": "packages/rules/tests/match-session.test.ts",
+      "name": "recycles the event discard pile when the event deck is exhausted",
+      "project": "runtime",
+      "timeoutMs": 20000
+    },
+    {
+      "file": "packages/rules/tests/match-session.test.ts",
+      "name": "scores battle VP from all events at that battlefield plus competition VP",
+      "project": "runtime",
+      "timeoutMs": 20000
+    },
+    {
+      "file": "packages/rules/tests/match-session.test.ts",
+      "name": "places two events per battlefield in the first two climax rounds and three Miyama events in the final round",
+      "project": "runtime",
+      "timeoutMs": 20000
+    },
+    {
+      "file": "packages/rules/tests/match-session.test.ts",
+      "name": "applies situation noble phantasm forbids through backend legal actions",
+      "project": "runtime",
+      "timeoutMs": 20000
+    },
+    {
+      "file": "packages/rules/tests/match-session.test.ts",
+      "name": "adds same-attribute situation power in battle breakdowns",
+      "project": "runtime",
+      "timeoutMs": 20000
+    },
+    {
+      "file": "packages/rules/tests/match-session.test.ts",
+      "name": "round-trips the production Artoria Caster looked-card continuation and rejects modified continuation state",
+      "project": "runtime",
+      "timeoutMs": 20000
+    },
+    {
+      "file": "packages/rules/tests/match-session.test.ts",
+      "name": "authenticates the resolved prefix behind the production Artoria Caster recon continuation",
+      "project": "runtime",
+      "timeoutMs": 20000
+    },
+    {
+      "file": "packages/rules/tests/match-session.test.ts",
+      "name": "restores a replay checkpoint by id",
+      "project": "runtime",
+      "timeoutMs": 20000
+    },
+    {
+      "file": "packages/rules/tests/match-session.test.ts",
+      "name": "runs a three-round event smoke with revealable battle breakdowns",
+      "project": "runtime",
+      "timeoutMs": 20000
+    },
+    {
+      "file": "packages/rules/tests/match-session.test.ts",
+      "name": "runs eleven rounds or pauses with an explicit handled reason",
+      "project": "runtime",
+      "timeoutMs": 90000
+    },
+    {
+      "file": "packages/rules/tests/acceptance/seven-roster-full-match.test.ts",
+      "name": "runs seven human seats with a resource-aware active policy and accepted responses through round eleven",
+      "project": "runtime",
+      "timeoutMs": 90000
+    },
+    {
+      "file": "packages/rules/tests/regression/full-seven-player-match.test.ts",
+      "name": "draws hand supply before situation mana and event placement",
+      "project": "runtime",
+      "timeoutMs": 20000
+    },
+    {
+      "file": "packages/rules/tests/regression/full-seven-player-match.test.ts",
+      "name": "increments the authoritative revision after workshop deployment",
+      "project": "runtime",
+      "timeoutMs": 20000
+    },
+    {
+      "file": "packages/rules/tests/regression/full-seven-player-match.test.ts",
+      "name": "uses remaining deck cards then recycles only its own discard and fills the rest",
+      "project": "runtime",
+      "timeoutMs": 20000
+    },
+    {
+      "file": "packages/rules/tests/regression/full-seven-player-match.test.ts",
+      "name": "plays a real seven-human room from round1 through a verified round11 outcome (20260904)",
+      "project": "runtime",
+      "timeoutMs": 90000
+    },
+    {
+      "file": "packages/rules/tests/regression/full-seven-player-match.test.ts",
+      "name": "plays a real seven-human room from round1 through a verified round11 outcome (20260905)",
+      "project": "runtime",
+      "timeoutMs": 90000
+    },
+    {
+      "file": "packages/rules/tests/executable-card-pack.test.ts",
+      "name": "normalizes one canonical runtime definition and explicit deck per source archive",
+      "project": "unit",
+      "timeoutMs": 5000
+    },
+    {
+      "file": "packages/rules/tests/executable-card-pack.test.ts",
+      "name": "registers master support archives without creating playable character, fallback spell, deck, or archive-order drift",
+      "project": "unit",
+      "timeoutMs": 5000
+    },
+    {
+      "file": "packages/rules/tests/executable-card-pack.test.ts",
+      "name": "fails closed for malformed executable master support archive: missing support discriminator",
+      "project": "unit",
+      "timeoutMs": 5000
+    },
+    {
+      "file": "packages/rules/tests/executable-card-pack.test.ts",
+      "name": "fails closed for malformed executable master support archive: normal-master discriminator on support shape",
+      "project": "unit",
+      "timeoutMs": 5000
+    },
+    {
+      "file": "packages/rules/tests/executable-card-pack.test.ts",
+      "name": "fails closed for malformed executable master support archive: near-match support discriminator",
+      "project": "unit",
+      "timeoutMs": 5000
+    },
+    {
+      "file": "packages/rules/tests/executable-card-pack.test.ts",
+      "name": "fails closed for malformed executable master support archive: wrong owner family",
+      "project": "unit",
+      "timeoutMs": 5000
+    },
+    {
+      "file": "packages/rules/tests/executable-card-pack.test.ts",
+      "name": "fails closed for malformed executable master support archive: empty archive",
+      "project": "unit",
+      "timeoutMs": 5000
+    },
+    {
+      "file": "packages/rules/tests/executable-card-pack.test.ts",
+      "name": "fails closed for malformed executable master support archive: non-master-skill card",
+      "project": "unit",
+      "timeoutMs": 5000
+    },
+    {
+      "file": "packages/rules/tests/executable-card-pack.test.ts",
+      "name": "fails closed for malformed executable master support archive: missing outside-game placement",
+      "project": "unit",
+      "timeoutMs": 5000
+    },
+    {
+      "file": "packages/rules/tests/executable-card-pack.test.ts",
+      "name": "fails closed for malformed executable master support archive: deck surface",
+      "project": "unit",
+      "timeoutMs": 5000
+    },
+    {
+      "file": "packages/rules/tests/executable-card-pack.test.ts",
+      "name": "fails closed for malformed executable master support archive: playable public information",
+      "project": "unit",
+      "timeoutMs": 5000
+    },
+    {
+      "file": "packages/rules/tests/executable-card-pack.test.ts",
+      "name": "compiles mixed master rule archives without playable character, fallback spell, or deck surface",
+      "project": "unit",
+      "timeoutMs": 5000
+    },
+    {
+      "file": "packages/rules/tests/executable-card-pack.test.ts",
+      "name": "fails closed for malformed executable mixed master rule archive: missing rule discriminator",
+      "project": "unit",
+      "timeoutMs": 5000
+    },
+    {
+      "file": "packages/rules/tests/executable-card-pack.test.ts",
+      "name": "fails closed for malformed executable mixed master rule archive: normal-master discriminator on rule shape",
+      "project": "unit",
+      "timeoutMs": 5000
+    },
+    {
+      "file": "packages/rules/tests/executable-card-pack.test.ts",
+      "name": "fails closed for malformed executable mixed master rule archive: near-match rule discriminator",
+      "project": "unit",
+      "timeoutMs": 5000
+    },
+    {
+      "file": "packages/rules/tests/executable-card-pack.test.ts",
+      "name": "fails closed for malformed executable mixed master rule archive: missing rule discriminator + deck",
+      "project": "unit",
+      "timeoutMs": 5000
+    },
+    {
+      "file": "packages/rules/tests/executable-card-pack.test.ts",
+      "name": "fails closed for malformed executable mixed master rule archive: normal-master discriminator + deck",
+      "project": "unit",
+      "timeoutMs": 5000
+    },
+    {
+      "file": "packages/rules/tests/executable-card-pack.test.ts",
+      "name": "fails closed for malformed executable mixed master rule archive: near-match rule discriminator + deck",
+      "project": "unit",
+      "timeoutMs": 5000
+    },
+    {
+      "file": "packages/rules/tests/executable-card-pack.test.ts",
+      "name": "fails closed for malformed executable mixed master rule archive: missing rule discriminator + publicInformation",
+      "project": "unit",
+      "timeoutMs": 5000
+    },
+    {
+      "file": "packages/rules/tests/executable-card-pack.test.ts",
+      "name": "fails closed for malformed executable mixed master rule archive: normal-master discriminator + publicInformation",
+      "project": "unit",
+      "timeoutMs": 5000
+    },
+    {
+      "file": "packages/rules/tests/executable-card-pack.test.ts",
+      "name": "fails closed for malformed executable mixed master rule archive: near-match rule discriminator + publicInformation",
+      "project": "unit",
+      "timeoutMs": 5000
+    },
+    {
+      "file": "packages/rules/tests/executable-card-pack.test.ts",
+      "name": "fails closed for malformed executable mixed master rule archive: support discriminator on mixed shape",
+      "project": "unit",
+      "timeoutMs": 5000
+    },
+    {
+      "file": "packages/rules/tests/executable-card-pack.test.ts",
+      "name": "fails closed for malformed executable mixed master rule archive: wrong owner family",
+      "project": "unit",
+      "timeoutMs": 5000
+    },
+    {
+      "file": "packages/rules/tests/executable-card-pack.test.ts",
+      "name": "fails closed for malformed executable mixed master rule archive: one-card archive",
+      "project": "unit",
+      "timeoutMs": 5000
+    },
+    {
+      "file": "packages/rules/tests/executable-card-pack.test.ts",
+      "name": "fails closed for malformed executable mixed master rule archive: non-master-skill card",
+      "project": "unit",
+      "timeoutMs": 5000
+    },
+    {
+      "file": "packages/rules/tests/executable-card-pack.test.ts",
+      "name": "fails closed for malformed executable mixed master rule archive: missing outside-game card",
+      "project": "unit",
+      "timeoutMs": 5000
+    },
+    {
+      "file": "packages/rules/tests/executable-card-pack.test.ts",
+      "name": "fails closed for malformed executable mixed master rule archive: all-outside-game support shape",
+      "project": "unit",
+      "timeoutMs": 5000
+    },
+    {
+      "file": "packages/rules/tests/executable-card-pack.test.ts",
+      "name": "fails closed for malformed executable mixed master rule archive: mismatched card owner",
+      "project": "unit",
+      "timeoutMs": 5000
+    },
+    {
+      "file": "packages/rules/tests/executable-card-pack.test.ts",
+      "name": "fails closed for malformed executable mixed master rule archive: deck surface",
+      "project": "unit",
+      "timeoutMs": 5000
+    },
+    {
+      "file": "packages/rules/tests/executable-card-pack.test.ts",
+      "name": "fails closed for malformed executable mixed master rule archive: playable public information",
+      "project": "unit",
+      "timeoutMs": 5000
+    },
+    {
+      "file": "packages/rules/tests/executable-card-pack.test.ts",
+      "name": "preserves the structural outer_god_life semantic category into executable definitions",
+      "project": "unit",
+      "timeoutMs": 5000
+    },
+    {
+      "file": "packages/rules/tests/executable-card-pack.test.ts",
+      "name": "compiles event rule archives into a separate executable eventRules map without player-product surfaces",
+      "project": "unit",
+      "timeoutMs": 5000
+    },
+    {
+      "file": "packages/rules/tests/executable-card-pack.test.ts",
+      "name": "fails closed for malformed executable event rule archive: missing discriminator",
+      "project": "unit",
+      "timeoutMs": 5000
+    },
+    {
+      "file": "packages/rules/tests/executable-card-pack.test.ts",
+      "name": "fails closed for malformed executable event rule archive: master-rule discriminator",
+      "project": "unit",
+      "timeoutMs": 5000
+    },
+    {
+      "file": "packages/rules/tests/executable-card-pack.test.ts",
+      "name": "fails closed for malformed executable event rule archive: near-match discriminator",
+      "project": "unit",
+      "timeoutMs": 5000
+    },
+    {
+      "file": "packages/rules/tests/executable-card-pack.test.ts",
+      "name": "fails closed for malformed executable event rule archive: missing discriminator + deck",
+      "project": "unit",
+      "timeoutMs": 5000
+    },
+    {
+      "file": "packages/rules/tests/executable-card-pack.test.ts",
+      "name": "fails closed for malformed executable event rule archive: near-match discriminator + publicInformation",
+      "project": "unit",
+      "timeoutMs": 5000
+    },
+    {
+      "file": "packages/rules/tests/executable-card-pack.test.ts",
+      "name": "fails closed for malformed executable event rule archive: empty archive",
+      "project": "unit",
+      "timeoutMs": 5000
+    },
+    {
+      "file": "packages/rules/tests/executable-card-pack.test.ts",
+      "name": "fails closed for malformed executable event rule archive: non-event card",
+      "project": "unit",
+      "timeoutMs": 5000
+    },
+    {
+      "file": "packages/rules/tests/executable-card-pack.test.ts",
+      "name": "fails closed for malformed executable event rule archive: player initial placement",
+      "project": "unit",
+      "timeoutMs": 5000
+    },
+    {
+      "file": "packages/rules/tests/executable-card-pack.test.ts",
+      "name": "fails closed for malformed executable event rule archive: deck surface",
+      "project": "unit",
+      "timeoutMs": 5000
+    },
+    {
+      "file": "packages/rules/tests/executable-card-pack.test.ts",
+      "name": "fails closed for malformed executable event rule archive: playable public information",
+      "project": "unit",
+      "timeoutMs": 5000
+    },
+    {
+      "file": "packages/rules/tests/executable-card-pack.test.ts",
+      "name": "fails closed for malformed executable event rule archive: empty event tag",
+      "project": "unit",
+      "timeoutMs": 5000
+    },
+    {
+      "file": "packages/rules/tests/executable-card-pack.test.ts",
+      "name": "fails closed for malformed executable event rule archive: negative printed reward",
+      "project": "unit",
+      "timeoutMs": 5000
+    },
+    {
+      "file": "packages/rules/tests/executable-card-pack.test.ts",
+      "name": "fails closed for malformed executable event rule archive: missing event trigger",
+      "project": "unit",
+      "timeoutMs": 5000
+    },
+    {
+      "file": "packages/rules/tests/executable-card-pack.test.ts",
+      "name": "fails closed for malformed executable event rule archive: missing event controller",
+      "project": "unit",
+      "timeoutMs": 5000
+    },
+    {
+      "file": "packages/rules/tests/executable-card-pack.test.ts",
+      "name": "fails closed for malformed executable event rule archive: invalid event controller",
+      "project": "unit",
+      "timeoutMs": 5000
+    },
+    {
+      "file": "packages/rules/tests/executable-card-pack.test.ts",
+      "name": "fails closed for malformed executable event rule archive: mixed event/non-event + missing discriminator",
+      "project": "unit",
+      "timeoutMs": 5000
+    },
+    {
+      "file": "packages/rules/tests/executable-card-pack.test.ts",
+      "name": "fails closed for malformed executable event rule archive: mixed event/non-event + near-match + deck",
+      "project": "unit",
+      "timeoutMs": 5000
+    },
+    {
+      "file": "packages/rules/tests/executable-card-pack.test.ts",
+      "name": "classifies exact required-additional master skills as attack-area cards through the shared marker contract",
+      "project": "unit",
+      "timeoutMs": 5000
+    },
+    {
+      "file": "packages/rules/tests/executable-card-pack.test.ts",
+      "name": "defers game-start provisioned master skills from initial state placement",
+      "project": "unit",
+      "timeoutMs": 5000
+    },
+    {
+      "file": "packages/rules/tests/executable-card-pack.test.ts",
+      "name": "rejects malformed setup create-to-skill wrong kind before executable output",
+      "project": "unit",
+      "timeoutMs": 5000
+    },
+    {
+      "file": "packages/rules/tests/executable-card-pack.test.ts",
+      "name": "rejects malformed setup create-to-skill wrong trigger before executable output",
+      "project": "unit",
+      "timeoutMs": 5000
+    },
+    {
+      "file": "packages/rules/tests/executable-card-pack.test.ts",
+      "name": "rejects malformed setup create-to-skill extra cost before executable output",
+      "project": "unit",
+      "timeoutMs": 5000
+    },
+    {
+      "file": "packages/rules/tests/executable-card-pack.test.ts",
+      "name": "rejects malformed setup create-to-skill extra target before executable output",
+      "project": "unit",
+      "timeoutMs": 5000
+    },
+    {
+      "file": "packages/rules/tests/executable-card-pack.test.ts",
+      "name": "rejects malformed setup create-to-skill nested continuation before executable output",
+      "project": "unit",
+      "timeoutMs": 5000
+    },
+    {
+      "file": "packages/rules/tests/executable-card-pack.test.ts",
+      "name": "rejects malformed setup create-to-skill wrong destination before executable output",
+      "project": "unit",
+      "timeoutMs": 5000
+    },
+    {
+      "file": "packages/rules/tests/executable-card-pack.test.ts",
+      "name": "rejects malformed setup create-to-skill non-master-skill target definition before executable output",
+      "project": "unit",
+      "timeoutMs": 5000
+    },
+    {
+      "file": "packages/rules/tests/executable-card-pack.test.ts",
+      "name": "rejects malformed setup create-to-skill create_card moved to creates before executable output",
+      "project": "unit",
+      "timeoutMs": 5000
+    },
+    {
+      "file": "packages/rules/tests/executable-card-pack.test.ts",
+      "name": "rejects malformed setup create-to-skill create_card moved to creates and deck before executable output",
+      "project": "unit",
+      "timeoutMs": 5000
+    },
+    {
+      "file": "packages/rules/tests/executable-card-pack.test.ts",
+      "name": "rejects malformed setup create-to-skill nested branch create_card and deck before executable output",
+      "project": "unit",
+      "timeoutMs": 5000
+    },
+    {
+      "file": "packages/rules/tests/executable-card-pack.test.ts",
+      "name": "rejects a setup create-to-skill target absent from the compiled pack",
+      "project": "unit",
+      "timeoutMs": 5000
+    },
+    {
+      "file": "packages/rules/tests/executable-card-pack.test.ts",
+      "name": "rejects malformed provisioning envelope before it can defer initial skills: non-game-start trigger",
+      "project": "unit",
+      "timeoutMs": 5000
+    },
+    {
+      "file": "packages/rules/tests/executable-card-pack.test.ts",
+      "name": "rejects malformed provisioning envelope before it can defer initial skills: duplicate target ids",
+      "project": "unit",
+      "timeoutMs": 5000
+    },
+    {
+      "file": "packages/rules/tests/executable-card-pack.test.ts",
+      "name": "rejects malformed provisioning envelope before it can defer initial skills: extra effect field",
+      "project": "unit",
+      "timeoutMs": 5000
+    },
+    {
+      "file": "packages/rules/tests/executable-card-pack.test.ts",
+      "name": "rejects malformed provisioning envelope before it can defer initial skills: extra effect",
+      "project": "unit",
+      "timeoutMs": 5000
+    },
+    {
+      "file": "packages/rules/tests/executable-card-pack.test.ts",
+      "name": "rejects a structurally valid provisioning envelope from a command-spell source",
+      "project": "unit",
+      "timeoutMs": 5000
+    },
+    {
+      "file": "packages/rules/tests/executable-card-pack.test.ts",
+      "name": "rejects cross-owner and self provisioning targets before initial-zone deferral",
+      "project": "unit",
+      "timeoutMs": 5000
+    },
+    {
+      "file": "packages/rules/tests/executable-card-pack.test.ts",
+      "name": "changes definitionHash when golden-card requirement changes",
+      "project": "unit",
+      "timeoutMs": 5000
+    },
+    {
+      "file": "packages/rules/tests/executable-card-pack.test.ts",
+      "name": "changes definitionHash when golden-card effect parameter changes",
+      "project": "unit",
+      "timeoutMs": 5000
+    },
+    {
+      "file": "packages/rules/tests/executable-card-pack.test.ts",
+      "name": "fails closed for unsupported mechanic",
+      "project": "unit",
+      "timeoutMs": 5000
+    },
+    {
+      "file": "packages/rules/tests/executable-card-pack.test.ts",
+      "name": "fails closed for duplicate card id",
+      "project": "unit",
+      "timeoutMs": 5000
+    },
+    {
+      "file": "packages/rules/tests/executable-card-pack.test.ts",
+      "name": "fails closed for dangling skillCardId",
+      "project": "unit",
+      "timeoutMs": 5000
+    },
+    {
+      "file": "packages/rules/tests/executable-card-pack.test.ts",
+      "name": "fails closed for unknown deck entry",
+      "project": "unit",
+      "timeoutMs": 5000
+    },
+    {
+      "file": "packages/rules/tests/executable-card-pack.test.ts",
+      "name": "fails closed for 11-card deck",
+      "project": "unit",
+      "timeoutMs": 5000
+    },
+    {
+      "file": "packages/rules/tests/executable-card-pack.test.ts",
+      "name": "fails closed for 13-card deck",
+      "project": "unit",
+      "timeoutMs": 5000
+    },
+    {
+      "file": "packages/rules/tests/executable-card-pack.test.ts",
+      "name": "fails closed for invalid primitive parameter",
+      "project": "unit",
+      "timeoutMs": 5000
+    },
+    {
+      "file": "packages/rules/tests/executable-card-pack.test.ts",
+      "name": "fails closed for missing named reference",
+      "project": "unit",
+      "timeoutMs": 5000
+    },
+    {
+      "file": "packages/rules/tests/executable-card-pack.test.ts",
+      "name": "fails closed for dangling rule reference",
+      "project": "unit",
+      "timeoutMs": 5000
+    },
+    {
+      "file": "packages/rules/tests/executable-card-pack.test.ts",
+      "name": "fails closed for missing target reference",
+      "project": "unit",
+      "timeoutMs": 5000
+    },
+    {
+      "file": "packages/rules/tests/executable-card-pack.test.ts",
+      "name": "fails closed for invalid direct resource amount",
+      "project": "unit",
+      "timeoutMs": 5000
+    },
+    {
+      "file": "packages/rules/tests/executable-card-pack.test.ts",
+      "name": "fails closed for unsupported direct resource target",
+      "project": "unit",
+      "timeoutMs": 5000
+    },
+    {
+      "file": "packages/rules/tests/executable-card-pack.test.ts",
+      "name": "fails closed for unsupported card-zone move owner",
+      "project": "unit",
+      "timeoutMs": 5000
+    },
+    {
+      "file": "packages/rules/tests/executable-card-pack.test.ts",
+      "name": "fails closed for unsupported card-zone move destination",
+      "project": "unit",
+      "timeoutMs": 5000
+    },
+    {
+      "file": "packages/rules/tests/executable-card-pack.test.ts",
+      "name": "fails closed for unsupported card-zone draw player",
+      "project": "unit",
+      "timeoutMs": 5000
+    },
+    {
+      "file": "packages/rules/tests/executable-card-pack.test.ts",
+      "name": "fails closed for unsupported add-to-attack return marker",
+      "project": "unit",
+      "timeoutMs": 5000
+    },
+    {
+      "file": "packages/rules/tests/executable-card-pack.test.ts",
+      "name": "fails closed for unsupported source-card response face-down play",
+      "project": "unit",
+      "timeoutMs": 5000
+    },
+    {
+      "file": "packages/rules/tests/executable-card-pack.test.ts",
+      "name": "fails closed for TO13 private optional interaction private target visibility drift",
+      "project": "unit",
+      "timeoutMs": 5000
+    },
+    {
+      "file": "packages/rules/tests/executable-card-pack.test.ts",
+      "name": "fails closed for TO13 private optional interaction optional target max drift",
+      "project": "unit",
+      "timeoutMs": 5000
+    },
+    {
+      "file": "packages/rules/tests/executable-card-pack.test.ts",
+      "name": "fails closed for TO13 private optional interaction hand scope drift",
+      "project": "unit",
+      "timeoutMs": 5000
+    },
+    {
+      "file": "packages/rules/tests/executable-card-pack.test.ts",
+      "name": "fails closed for TO13 private optional interaction base-power constraint drift",
+      "project": "unit",
+      "timeoutMs": 5000
+    },
+    {
+      "file": "packages/rules/tests/executable-card-pack.test.ts",
+      "name": "fails closed for TO13 private optional interaction continuation effect drift",
+      "project": "unit",
+      "timeoutMs": 5000
+    },
+    {
+      "file": "packages/rules/tests/executable-card-pack.test.ts",
+      "name": "fails closed for an unsupported lifecycle source-validity policy through the executable compiler path",
+      "project": "unit",
+      "timeoutMs": 5000
+    },
+    {
+      "file": "packages/rules/tests/executable-card-pack.test.ts",
+      "name": "accepts Phase 3A resolution data-flow nodes through the executable compiler path",
+      "project": "unit",
+      "timeoutMs": 5000
+    },
+    {
+      "file": "packages/rules/tests/executable-card-pack.test.ts",
+      "name": "fails closed for Phase 3A resolution data-flow unknown binding through the executable compiler path",
+      "project": "unit",
+      "timeoutMs": 5000
+    },
+    {
+      "file": "packages/rules/tests/executable-card-pack.test.ts",
+      "name": "fails closed for Phase 3A resolution data-flow future binding through the executable compiler path",
+      "project": "unit",
+      "timeoutMs": 5000
+    },
+    {
+      "file": "packages/rules/tests/executable-card-pack.test.ts",
+      "name": "fails closed for Phase 3A resolution data-flow wrong expression type through the executable compiler path",
+      "project": "unit",
+      "timeoutMs": 5000
+    },
+    {
+      "file": "packages/rules/tests/executable-card-pack.test.ts",
+      "name": "fails closed for Phase 3A resolution data-flow schema-runtime field drift through the executable compiler path",
+      "project": "unit",
+      "timeoutMs": 5000
+    },
+    {
+      "file": "packages/rules/tests/core/map-engine.test.ts",
+      "name": "hides Moon Holy Grail unless config enables it",
+      "project": "unit",
+      "timeoutMs": 5000
+    },
+    {
+      "file": "packages/rules/tests/core/map-engine.test.ts",
+      "name": "enables Moon Holy Grail when match config includes it",
+      "project": "unit",
+      "timeoutMs": 5000
+    },
+    {
+      "file": "packages/rules/tests/core/map-engine.test.ts",
+      "name": "uses the CHM linear path as the default movement rule",
+      "project": "unit",
+      "timeoutMs": 5000
+    },
+    {
+      "file": "packages/rules/tests/core/map-engine.test.ts",
+      "name": "rejects reverse or shortcut movement by default but allows an explicit override",
+      "project": "unit",
+      "timeoutMs": 5000
+    },
+    {
+      "file": "packages/rules/tests/core/map-engine.test.ts",
+      "name": "blocks normal movement while engaged unless an explicit override bypasses it",
+      "project": "unit",
+      "timeoutMs": 5000
+    },
+    {
+      "file": "packages/rules/tests/core/map-engine.test.ts",
+      "name": "rejects movement when Recon has reached its policy-defined occupancy limit",
+      "project": "unit",
+      "timeoutMs": 5000
+    },
+    {
+      "file": "packages/rules/tests/core/map-engine.test.ts",
+      "name": "allows up to four occupants in Magic Workshop before rejecting more",
+      "project": "unit",
+      "timeoutMs": 5000
+    },
+    {
+      "file": "packages/rules/tests/core/map-engine.test.ts",
+      "name": "leaves Moon Holy Grail uncapped by default but supports soft occupancy overrides",
+      "project": "unit",
+      "timeoutMs": 5000
+    },
+    {
+      "file": "apps/server/src/full-seven-player-match.test.ts",
+      "name": "plays an unmodified seven-seat production game over HTTP/WS through save/restore and final outcome",
+      "project": "server",
+      "timeoutMs": 90000
+    }
+  ]
+}

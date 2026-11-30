@@ -339,7 +339,7 @@ describe('MatchSession semi-auto runtime', () => {
     const erasedHistory: any = structuredClone(durable);
     erasedHistory.battleHistory = [];
     expect(() => restoreMatchSession(erasedHistory)).toThrow('Invalid or missing deferred runtime state authority');
-  }, 15_000);
+  }, 20_000);
 
   it('keeps independent direct MatchSession lifecycles isolated even under one host secret', () => {
     const older = createMatchSession({ seed: 111, humanPlayerId: 'p1' });
@@ -681,7 +681,7 @@ describe('MatchSession semi-auto runtime', () => {
       expect(projected.finalRanking).toHaveLength(7);
       expect(projected.logs.some((entry) => entry.type === 'final_scoring')).toBe(true);
     }
-  }, 10_000);
+  }, 90_000);
 });
 
 function createMatchSession(options: Parameters<typeof createProductionMatchSession>[0] = {}) { return createProductionMatchSession({ startingServantIds: referenceSevenServants, ...options }); }

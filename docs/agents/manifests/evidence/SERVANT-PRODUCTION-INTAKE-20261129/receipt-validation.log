@@ -1,0 +1,26 @@
+{
+  "status": "VALID_WITH_UNVERIFIED",
+  "exitCode": 0,
+  "receiptPath": "docs/agents/manifests/receipts/SERVANT-PRODUCTION-INTAKE-20261129.json",
+  "repoRoot": "D:\\fd-validation\\servant-production-intake-20261129",
+  "legacy": false,
+  "errors": [],
+  "warnings": [
+    "dirty working tree: this receipt is not an immutable candidate commit",
+    "unverified reasons: New source remote CI pending; independent increment review PASS complete. Four full-game timeouts remain open and deferred.; Previous PR704 CI had15fail:4fullmatch timeouts explicitly deferred by user;11remaining admission-dependent failures fixed and directly verified. No Runtime, timeout or CI production changes.; Prior client33, generated determinism and unchanged production behavior evidence reused; see previous sealed Receipt in173dd280 and source-evidence-reuse.json.; 2inherited Euryale local source images missing; all15incoming required checks0missing.; Evidence capture metadata dirty; exact tracked diff SHA recorded."
+  ],
+  "summary": {
+    "taskId": "SERVANT-PRODUCTION-INTAKE-20261129",
+    "baseCommit": "179b637d72f9ec1c37fbb22f2b365ece5c2e6883",
+    "candidateSha": "c7edba3e3140e85c883ed7639d42ffd676980db1",
+    "dirtyState": true,
+    "collected": 65,
+    "passed": 65,
+    "failed": 0,
+    "skipped": 0,
+    "collectionComplete": true,
+    "reviewer": "/root/servant_intake_final_review PASS c7edba3e increment, prior complete review inherited",
+    "unverified": 5
+  },
+  "legacyInfo": null
+}

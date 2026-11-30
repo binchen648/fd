@@ -1,0 +1,14 @@
+fd-playtest-v1.content-library.json: e8b4ae910ba1216d1ba29bd125260205e841c3a450b772fe837e329c2d6c2b64
+fd-playtest-v1.fixture.json: fb69383fd91ab56bc645633eae72df8b8c10131cccd2713fd57afcf950a5f057
+D:\fd-validation\servant-production-intake-20261129\scripts\verify-generated-content-determinism.ts:36
+    if (firstHash !== checkedInHash) throw new Error(`${name} differs from the checked-in generated artifact`);
+                                           ^
+
+
+Error: fd-playtest-v1.evidence-report.json differs from the checked-in generated artifact
+    at <anonymous> (D:\fd-validation\servant-production-intake-20261129\scripts\verify-generated-content-determinism.ts:36:44)
+    at ModuleJob.run (node:internal/modules/esm/module_job:325:25)
+    at async ModuleLoader.import (node:internal/modules/esm/loader:606:24)
+    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:117:5)
+
+Node.js v20.20.2

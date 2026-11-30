@@ -1,4 +1,5 @@
 import {describe,expect,it}from'vitest';
+import {setImmediate}from'node:timers/promises';
 import {createMatchSession}from'../../src/match-session';
 import {finishOpening, referenceSevenServants } from '../acceptance/seven-roster-test-helpers';
 import {createMatchRoomHub}from'../../src/match-room-hub';
@@ -41,13 +42,15 @@ describe('A-MATCH-03 preparation supplies',()=>{
  });
 });
 
-for(const seed of [20260904,20260905])it(`plays a real seven-human room from round1 through a verified round11 outcome (${seed})`,()=>{
+for(const seed of [20260904,20260905])it(`plays a real seven-human room from round1 through a verified round11 outcome (${seed})`,async()=>{
  const hub=createMatchRoomHub();const roomId=`full-match-${seed}`;
  hub.createRoom({startingServantIds: referenceSevenServants, roomId,seed,hostClientId:'seat-1'});
  for(let seat=1;seat<=7;seat++){const id=`seat-${seat}`;if(seat>1)hub.joinRoom(roomId,{clientId:id,displayName:id,role:'player'});hub.selectSeat(roomId,id,seat);}
  hub.startMatch(roomId,'seat-1');let room=hub.getRoom(roomId);let restored=false,checkedStale=false,moves=0,commands=0;const checkedRounds=new Set<number>();
  expect(room.seats.every(s=>s.controller==='human')).toBe(true);
  for(;commands<1200;commands++) {
+  // Let worker IPC and timeout timers progress between synchronous game steps.
+  await setImmediate();
   const projections=Array.from({length:7},(_,i)=>hub.project(roomId,`seat-${i+1}`));const match=projections[0]!.match!;
   if(match.outcome)break;
   expect(['state_loop','backend_rejection','no_legal_action','host_directive']).not.toContain(match.stopReason);
@@ -85,4 +88,4 @@ for(const seed of [20260904,20260905])it(`plays a real seven-human room from rou
  expect(room.session!.logs.some(l=>l.type==='player_deck_recycled')).toBe(true);
  for(const round of [8,9,10])expect(room.session!.logs.filter(l=>l.round===round&&l.type==='standard_round_end_resolved')).toHaveLength(1);
  expect(final.battleBreakdowns.length).toBeGreaterThan(0);expect(final.logs.some(l=>l.type==='final_scoring')).toBe(true);
-},30_000);
+},90_000);

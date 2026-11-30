@@ -1,0 +1,14 @@
+
+ RUN  v3.2.7 D:/fd-validation/servant-production-intake-20261129
+
+ ✓ scripts/tests/compile-playtest-content-pack.test.ts (4 tests) 3019ms
+   ✓ compile playtest content pack CLI > runs through the real tsx CLI entry point  1208ms
+   ✓ compile playtest content pack CLI > rejects invalid source asset validation modes  687ms
+   ✓ compile playtest content pack CLI > rejects missing source asset validation mode values  678ms
+   ✓ compile playtest content pack CLI > writes deterministic library, fixture and evidence artifacts without absolute paths  445ms
+
+ Test Files  1 passed (1)
+      Tests  4 passed (4)
+   Start at  19:06:46
+   Duration  4.82s (transform 941ms, setup 0ms, collect 1.43s, tests 3.02s, environment 0ms, prepare 109ms)
+

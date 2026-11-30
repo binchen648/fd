@@ -1,0 +1,11 @@
+
+ RUN  v3.2.7 D:/fd-validation/servant-production-intake-20261129
+
+ ✓ |unit| scripts/tests/test-tiers-performance.test.ts (18 tests) 9ms
+[test-performance] root: 0 exceed recorded old budgets; 0 regressions among 0 comparable completed baselines; 1 non-comparable observations. D:\fd-validation\servant-production-intake-20261129\artifacts\test-performance\root.json
+
+ Test Files  1 passed (1)
+      Tests  18 passed (18)
+   Start at  09:53:14
+   Duration  764ms (transform 59ms, setup 0ms, collect 368ms, tests 9ms, environment 0ms, prepare 95ms)
+

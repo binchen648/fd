@@ -1,0 +1,943 @@
+
+ RUN  v3.2.7 D:/fd-validation/servant-production-intake-20261129
+
+ ❯ scripts/tests/test-tiers-performance.test.ts (5 tests | 5 failed) 19ms
+   × bounded test tier policy > preserves strict unit limits and assigns Runtime a 20s default without file contention 8ms
+     → Cannot read properties of undefined (reading 'find')
+   × bounded test tier policy > gives complete-match cases a finite 90s budget in packages/rules/tests/match-session.test.ts 5ms
+     → expected 'import { referenceSevenServants } fro…' to match /},\s*90_000\)/
+   × bounded test tier policy > gives complete-match cases a finite 90s budget in packages/rules/tests/acceptance/seven-roster-full-match.test.ts 2ms
+     → expected 'import { referenceSevenServants } fro…' to match /},\s*90_000\)/
+   × bounded test tier policy > gives complete-match cases a finite 90s budget in packages/rules/tests/regression/full-seven-player-match.test.ts 1ms
+     → expected 'import {describe,expect,it}from\'vite…' to match /},\s*90_000\)/
+   × bounded test tier policy > gives complete-match cases a finite 90s budget in apps/server/src/full-seven-player-match.test.ts 1ms
+     → expected 'import {expect,it}from\'vitest\';\nim…' to match /},\s*90_000\)/
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  scripts/tests/test-tiers-performance.test.ts > bounded test tier policy > preserves strict unit limits and assigns Runtime a 20s default without file contention
+TypeError: Cannot read properties of undefined (reading 'find')
+ ❯ scripts/tests/test-tiers-performance.test.ts:8:21
+      6|   it('preserves strict unit limits and assigns Runtime a 20s default w…
+      7|     const projects = config.test!.projects as Array<{test: {name: stri…
+      8|     expect(projects.find(project => project.test.name === 'unit')!.tes…
+       |                     ^
+      9|     expect(projects.find(project => project.test.name === 'runtime')!.…
+     10|     expect(config.test!.fileParallelism).toBe(false);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/5]⎯
+
+ FAIL  scripts/tests/test-tiers-performance.test.ts > bounded test tier policy > gives complete-match cases a finite 90s budget in packages/rules/tests/match-session.test.ts
+ FAIL  scripts/tests/test-tiers-performance.test.ts > bounded test tier policy > gives complete-match cases a finite 90s budget in packages/rules/tests/acceptance/seven-roster-full-match.test.ts
+AssertionError: expected 'import { referenceSevenServants } fro…' to match /},\s*90_000\)/
+
+- Expected: 
+/},\s*90_000\)/
+
++ Received: 
+"import { referenceSevenServants } from './acceptance/seven-roster-test-helpers';
+import { describe, expect, it, vi } from 'vitest';
+import * as abilityInterpreter from '../src/ability/interpreter';
+
+import contentLibrary from '../../../data/generated/fd-playtest-v1.content-library.json';
+import { createMatchSession as createProductionMatchSession, restoreMatchSession, restoreSession } from '../src/match-session';
+import { advanceAbilityPhase, projectAbilityState } from '../src/ability/interpreter';
+import { resolveBattlefield } from '../src/core/combat-resolver';
+import { applyBattleScoring } from '../src/core/scoring-resolver';
+
+function playInRegularBatch(session: ReturnType<typeof createMatchSession>, playerId: string, cardInstanceId: string): void {
+  expect(session.dispatchPlayerAction(playerId, { type: 'skip_normal_move' }).ok).toBe(true);
+  expect(session.dispatchPlayerAction(playerId, { type: 'stage_attack_card', cardInstanceId }).ok).toBe(true);
+  const supplement = session.getPlayerView(playerId).legalActions.find(action => action.type === 'stage_attack_card');
+  expect(supplement).toBeDefined();
+  expect(session.dispatchPlayerAction(playerId, supplement!).ok).toBe(true);
+  expect(session.dispatchPlayerAction(playerId, { type: 'confirm_staged_attack' }).ok).toBe(true);
+}
+
+describe('MatchSession semi-auto runtime', () => {
+  it('starts a 7-player match and exposes the first human decision', () => {
+    const session = createMatchSession({ seed: 20260904, humanPlayerId: 'p1' });
+    const reason = session.runUntilHumanInputOrRoundEnd();
+    const projected = session.projectToClientState('p1');
+
+    expect(reason).toBe('human_input');
+    expect(projected.view.players).toHaveLength(7);
+    expect(projected.priorityPlayerId).toBe('p1');
+    expect(projected.phase).toBe('preparation');
+    expect(projected.zones.find((zone) => zone.id === 'hand')?.count).toBe(3);
+    expect(projected.zones.find((zone) => zone.id === 'servant_deck')?.count).toBe(9);
+    expect(projected.zones.map((zone) => zone.id)).toEqual(expect.arrayContaining([
+      'hand',
+      'servant_deck',
+      'master_skill',
+      'servant_skill',
+      'command_spell',
+      'ascension_skill',
+      'field',
+      'discard',
+      'removed_from_game',
+      'event_deck',
+      'event_placements',
+      'event_discard',
+      'situation_deck',
+      'current_situation',
+      'independent_deck',
+      'unowned_servant_pool',
+      'host_directive_queue',
+    ]));
+    const p1BasicCards = session.state.cards.filter((card) => card.ownerPlayerId === 'p1' && ['hand', 'deck'].includes(card.zone));
+    const p1BasicDefinitionIds = p1BasicCards.map((card) => card.definitionId);
+    expect(p1BasicCards).toHaveLength(12);
+    const servantId = session.pairings.find((pairing) => pairing.playerId === 'p1')!.servant.id;
+    expect(p1BasicDefinitionIds.sort()).toEqual([...contentLibrary.rules.decks[servantId]!].sort());
+    expect(p1BasicDefinitionIds).not.toContain('basic.special.2');
+    expect(projected.view.players.find((player) => player.id === 'p1')?.locationId).toBeUndefined();
+    expect(projected.view.legalActions).not.toContainEqual({ type: 'deploy_player', locationId: 'magic_workshop' });
+  });
+
+  it('only exposes deployment during the advance phase and awards magic workshop mana', () => {
+    const session = createMatchSession({ seed: 20260904, humanPlayerId: 'p1', humanPlayerIds: ['p1', 'p2'] });
+    expect(session.runUntilHumanInputOrRoundEnd()).toBe('human_input');
+    const before = session.state.players.find((player) => player.id === 'p1')!.mana;
+    const controller = session as unknown as { advanceToNextDecision: () => void };
+
+    expect(session.projectToClientState('p1').phase).toBe('preparation');
+    expect(session.projectToClientState('p1').view.legalActions).not.toContainEqual({ type: 'deploy_player', locationId: 'magic_workshop' });
+    expect(session.dispatchPlayerCommand('p1', { type: 'deploy_player', locationId: 'magic_workshop' }).ok).toBe(false);
+    for (let index = 0; index < 7; index++) controller.advanceToNextDecision();
+
+    expect(session.projectToClientState('p1').phase).toBe('advance');
+    expect(session.projectToClientState('p1').view.legalActions).toContainEqual({ type: 'deploy_player', locationId: 'magic_workshop' });
+
+    const result = session.dispatchPlayerCommand('p1', { type: 'deploy_player', locationId: 'magic_workshop' });
+
+    expect(result.ok).toBe(true);
+    expect(session.state.players.find((player) => player.id === 'p1')?.locationId).toBe('magic_workshop');
+    expect(session.state.players.find((player) => player.id === 'p1')?.mana).toBe(before + 2);
+    expect(session.projectToClientState('p2').priorityPlayerId).toBe('p2');
+    expect(session.projectToClientState('p1').logs.some((entry) => entry.type === 'player_deployed')).toBe(true);
+    expect(session.projectToClientState('p1').logs.some((entry) => entry.type === 'workshop_deployment_mana_awarded')).toBe(true);
+  });
+
+  it('filters Kayneth deployment choices through Pride when a lower-VP lone battlefield is available', () => {
+    const session = createMatchSession({ seed: 20260904, humanPlayerId: 'p1' });
+    const kayneth = session.pairings.find((pairing) => pairing.master.id === 'master.kayneth')!;
+    session.state.round.activePhase = 'advance';
+    session.state.round.prioritySeat = kayneth.seat;
+    for (const player of session.state.players) {
+      delete player.locationId;
+      player.vp = 0;
+    }
+    const player = session.state.players.find((candidate) => candidate.id === kayneth.playerId)!;
+    const lowerLone = session.state.players.find((candidate) => candidate.id !== kayneth.playerId)!;
+    const crowdedA = session.state.players.find((candidate) => ![kayneth.playerId, lowerLone.id].includes(candidate.id))!;
+    const crowdedB = session.state.players.find((candidate) => ![kayneth.playerId, lowerLone.id, crowdedA.id].includes(candidate.id))!;
+    const higherLone = session.state.players.find((candidate) => ![kayneth.playerId, lowerLone.id, crowdedA.id, crowdedB.id].includes(candidate.id))!;
+    player.vp = 5;
+    lowerLone.vp = 2;
+    lowerLone.locationId = 'shinto';
+    crowdedA.vp = 1;
+    crowdedA.locationId = 'miyama_town';
+    crowdedB.vp = 1;
+    crowdedB.locationId = 'miyama_town';
+    higherLone.vp = 8;
+    higherLone.locationId = 'recon';
+
+    expect(session.projectToClientState(kayneth.playerId).view.legalActions.filter((action) => action.type === 'deploy_player')).toEqual([
+      { type: 'deploy_player', locationId: 'shinto' },
+    ]);
+  });
+
+  it('instantiates Ereshkigal starting deck from the reviewed servant overview', () => {
+    const session = createMatchSession({ seed: 20260904, humanPlayerId: 'p1' });
+    const ereshPairing = session.pairings.find((pairing) => pairing.servant.id === 'servant.ereshkigal')!;
+    const ids = session.state.cards
+      .filter((card) => card.ownerPlayerId === ereshPairing.playerId && ['hand', 'deck'].includes(card.zone))
+      .map((card) => card.definitionId)
+      .sort();
+
+    expect(ids).toEqual([
+      'card.cardq2',
+      'card.cardq3',
+      'card.cardq3',
+      'card.cardq4',
+      'basic.luck',
+      'card.carda2',
+      'card.carda4',
+      'card.carda5',
+      'basic.preparation',
+      'basic.preparation',
+      'card.cardb2',
+      'card.cardb4',
+    ].sort());
+  });
+
+  it('uses reviewed special basic attack powers', () => {
+    const session = createMatchSession({ seed: 20260904, humanPlayerId: 'p1' });
+
+    expect(session.rawCards.get('basic.preparation')?.cardFace?.basePower).toBe(2);
+    expect(session.rawCards.get('basic.surveil')?.cardFace?.basePower).toBe(3);
+    expect(session.rawCards.get('basic.luck')?.cardFace?.basePower).toBe(4);
+  });
+
+  it('instantiates a command spell card in every master command spell zone', () => {
+    const session = createMatchSession({ seed: 20260904, humanPlayerId: 'p1' });
+
+    for (const pairing of session.pairings) {
+      const commandSpells = session.state.cards.filter((card) =>
+        card.ownerPlayerId === pairing.playerId &&
+        card.zone === 'skill' &&
+        session.rawCards.get(card.definitionId)?.cardType === 'command_spell');
+      expect(commandSpells, pairing.master.name).toHaveLength(1);
+      expect(session.projectToClientState(pairing.playerId).zones.find((zone) => zone.id === 'command_spell')?.count).toBe(1);
+    }
+  });
+
+  it('moves Surveil one step during its authored action-phase target window', () => {
+    const session = createMatchSession({ seed: 20260904, humanPlayerId: 'p1', humanPlayerIds: ['p1'] });
+    const player = session.state.players.find((candidate) => candidate.id === 'p1')!;
+    const surveil = session.state.cards.find((card) => card.ownerPlayerId === 'p1' && card.definitionId === 'basic.surveil')!;
+    player.locationId = 'miyama_town';
+    session.state.round.activePhase = 'action';
+    session.state.round.prioritySeat = player.seat;
+    surveil.zone = 'attack_area';
+    surveil.visibility = { scope: 'public' };
+    session.state.abilityRuntime!.cardState[surveil.instanceId] = { active: true, faceDown: false, playedRound: 1 };
+
+    const result = session.dispatchPlayerCommand('p1', {
+      type: 'activate_ability',
+      cardInstanceId: surveil.instanceId,
+      abilityId: 'basic.surveil.battle-dash',
+    });
+
+    expect(result.ok).toBe(true);
+    const window = session.projectToClientState('p1').interactionWindows.find((candidate) => candidate.kind === 'target');
+    expect(window?.candidates?.map((candidate) => candidate.id)).toEqual(['shinto']);
+
+    const move = session.dispatchPlayerCommand('p1', {
+      type: 'choose_target',
+      decisionId: window!.id,
+      selectedIds: ['shinto'],
+    });
+
+    expect(move.ok).toBe(true);
+    expect(session.state.players.find((candidate) => candidate.id === 'p1')?.locationId).toBe('shinto');
+  });
+
+  it('keeps Luck power without changing the ordinary lower-power battle loser (A3)', () => {
+    const session = createMatchSession({ seed: 20260904, humanPlayerId: 'p1', humanPlayerIds: ['p1', 'p2'] });
+    session.state.round.activePhase = 'battle';
+    session.state.eventPlacements = [];
+    session.state.currentSituationModifiers = [];
+    for (const player of session.state.players) {
+      player.locationId = ['p1', 'p2'].includes(player.id) ? 'miyama_town' : 'recon';
+
+    }
+    const luck = session.state.cards.find((card) => card.ownerPlayerId === 'p1' && card.definitionId === 'basic.luck')!;
+    const strength = session.state.cards.find((card) => card.ownerPlayerId === 'p2' && ['hand', 'deck'].includes(card.zone))!;
+    luck.zone = 'attack_area';
+    luck.visibility = { scope: 'public' };
+    session.state.abilityRuntime!.cardState[luck.instanceId] = { active: true, faceDown: false, playedRound: 1 };
+    strength.definitionId = 'basic.magecraft.5';
+    strength.zone = 'attack_area';
+    strength.visibility = { scope: 'public' };
+    session.state.abilityRuntime!.cardState[strength.instanceId] = { active: true, faceDown: false, playedRound: 1 };
+
+    const result = resolveBattlefield(session.state, { battlefieldId: 'miyama_town', revealHiddenEvents: true });
+    const battle = result.nextState.battleResults.at(-1)!;
+
+    expect(battle.winnerPlayerId).toBe('p2');
+    expect(battle.participantBreakdowns.find((entry) => entry.playerId === 'p1')?.basePower).toBe(4);
+    // A3 recorded ruling: immunity to assigned 【败北】 does not waive ordinary loss.
+    const loser = battle.participantBreakdowns.find(entry => entry.playerId === 'p1')!;
+    const winner = battle.participantBreakdowns.find(entry => entry.playerId === 'p2')!;
+    expect(winner.effectivePower).toBeGreaterThan(loser.effectivePower);
+    expect(battle).not.toHaveProperty('militaryAdjustments');
+    expect(result.nextState.log.some(entry => entry.type === 'battle_loss_effect_ignored')).toBe(false);
+  });
+
+  it('moves round attack-area basic cards to the owner discard pile at cleanup', () => {
+    const session = createMatchSession({ seed: 20260904, humanPlayerId: 'p1' });
+    const luck = session.state.cards.find((card) => card.ownerPlayerId === 'p1' && card.definitionId === 'basic.luck')!;
+    luck.zone = 'attack_area';
+    luck.visibility = { scope: 'public' };
+    session.state.abilityRuntime!.cardState[luck.instanceId] = { active: true, faceDown: false, playedRound: 1 };
+
+    (session as unknown as { discardRoundAttackAreaCards: () => void }).discardRoundAttackAreaCards();
+
+    expect(luck.zone).toBe('discard');
+    expect(luck.visibility).toEqual({ scope: 'owner_only', ownerPlayerId: 'p1' });
+    expect(session.projectToClientState('p1').zones.find((zone) => zone.id === 'discard')?.cardIds).toContain(luck.instanceId);
+  });
+
+  it('uses Irisviel proxy text to expose command spells during the advance phase', () => {
+    const session = createMatchSession({ seed: 20260904, humanPlayerId: 'p1' });
+    const pairing = session.pairings.find((candidate) => candidate.master.id === 'master.irisviel')!;
+    const player = session.state.players.find((candidate) => candidate.id === pairing.playerId)!;
+    const commandSpell = session.state.cards.find((card) =>
+      card.ownerPlayerId === pairing.playerId &&
+      session.rawCards.get(card.definitionId)?.cardType === 'command_spell')!;
+    session.state.round.prioritySeat = player.seat;
+    session.state.round.activePhase = 'action';
+    expect(projectAbilityState(session.state, pairing.playerId).legalActions.some((action) =>
+      action.type === 'activate_ability' && action.cardInstanceId === commandSpell.instanceId)).toBe(false);
+
+    session.state.round.activePhase = 'advance';
+    expect(projectAbilityState(session.state, pairing.playerId).legalActions.some((action) =>
+      action.type === 'activate_ability' && action.cardInstanceId === commandSpell.instanceId)).toBe(true);
+  });
+
+  it('lets Kiritsugu choose one deck card to replace with Origin Bullet during preparation', () => {
+    const session = createMatchSession({ seed: 20260904, humanPlayerId: 'p6' });
+    const kiritsuguPairing = session.pairings.find((pairing) => pairing.master.id === 'master.kiritsugu')!;
+    session.state.round.prioritySeat = kiritsuguPairing.seat;
+    const skill = session.state.cards.find((card) =>
+      card.ownerPlayerId === kiritsuguPairing.playerId &&
+      card.definitionId === 'master.kiritsugu.skill.magus-killer');
+    const deckTarget = session.state.cards.find((card) =>
+      card.ownerPlayerId === kiritsuguPairing.playerId &&
+      card.zone === 'deck' &&
+      card.definitionId !== 'master.kiritsugu.deck.origin-bullet');
+
+    expect(skill).toBeTruthy();
+    expect(deckTarget).toBeTruthy();
+    expect(session.dispatchPlayerCommand(kiritsuguPairing.playerId, {
+      type: 'activate_ability',
+      cardInstanceId: skill!.instanceId,
+      abilityId: 'magus-killer.setup',
+    }).ok).toBe(true);
+    const projected = session.projectToClientState(kiritsuguPairing.playerId);
+    const targetWindow = projected.interactionWindows.find((window) => window.kind === 'target');
+    expect(targetWindow).toMatchObject({ min: 1, max: 1 });
+    expect(targetWindow?.candidates?.some((candidate) => candidate.id === deckTarget!.instanceId)).toBe(true);
+    expect(session.dispatchPlayerCommand(kiritsuguPairing.playerId, {
+      type: 'choose_target',
+      decisionId: targetWindow!.id,
+      selectedIds: [deckTarget!.instanceId],
+    }).ok).toBe(true);
+    const activeDeck = session.state.cards.filter((card) =>
+      card.ownerPlayerId === kiritsuguPairing.playerId &&
+      ['hand', 'deck'].includes(card.zone),
+    );
+    expect(activeDeck).toHaveLength(12);
+    expect(session.state.cards.find((card) => card.instanceId === deckTarget!.instanceId)?.definitionId).toBe('master.kiritsugu.deck.origin-bullet');
+    expect(session.projectToClientState(kiritsuguPairing.playerId).logs.some((entry) =>
+      entry.type === 'directive_recorded' &&
+      entry.message === 'replace_one_deck_card_with_origin_bullet',
+    )).toBe(true);
+  });
+
+  it('caps magic workshop deployment to one player when the climax situation requires it', () => {
+    const session = createMatchSession({ seed: 20260904, humanPlayerId: 'p1', humanPlayerIds: ['p1', 'p2'] });
+    const controller = session as unknown as { startRound: (round: number) => void };
+    controller.startRound(10);
+    const advancer = session as unknown as { advanceToNextDecision: () => void };
+    for (let index = 0; index < 7; index++) advancer.advanceToNextDecision();
+
+    expect(session.dispatchPlayerCommand('p1', { type: 'deploy_player', locationId: 'magic_workshop' }).ok).toBe(true);
+    expect(session.projectToClientState('p2').view.legalActions).not.toContainEqual({ type: 'deploy_player', locationId: 'magic_workshop' });
+    expect(session.dispatchPlayerCommand('p2', { type: 'deploy_player', locationId: 'magic_workshop' }).ok).toBe(false);
+  });
+
+  it('runs one semi-auto round through the same dispatch path', () => {
+    const session = createMatchSession({ seed: 20260904, humanPlayerId: 'p1' });
+    const reason = session.runFullMatch({ maxRounds: 1 });
+    const projected = session.projectToClientState('p1');
+
+    expect(reason).toBe('round_end');
+    expect(projected.outcome).toBeUndefined();
+    expect(projected.round).toBe(1);
+    expect(projected.phase).toBe('round_end');
+    expect(projected.logs.some((entry) => entry.type === 'dispatch_ok')).toBe(true);
+    expect(projected.battleBreakdowns.length).toBeGreaterThan(0);
+  });
+
+  it('serializes and restores a playable session snapshot', () => {
+    const session = createMatchSession({ seed: 20260904, humanPlayerId: 'p1' });
+    const firstReason = session.runUntilHumanInputOrRoundEnd();
+    const snapshot = session.serializeSession();
+    const restored = restoreSession(snapshot);
+
+    expect(firstReason).toBe('human_input');
+    expect(restored.getState().round).toEqual(session.getState().round);
+    expect(restored.getClientProjection('p1').view.legalActions).toEqual(session.getClientProjection('p1').view.legalActions);
+  });
+
+  it('authenticates gameplay-affecting MatchSession fields outside GameState', () => {
+    const session = createMatchSession({ seed: 20260904, humanPlayerId: 'p1', maxActionsPerPlayer: 2 });
+    expect(session.runFullMatch({ maxRounds: 1 })).toBe('round_end');
+    const durable = session.serializeSession();
+    expect(durable.battleHistory.length).toBeGreaterThan(0);
+
+    const widenedActions: any = structuredClone(durable);
+    widenedActions.maxActionsPerPlayer = 99;
+    expect(() => restoreMatchSession(widenedActions)).toThrow('Invalid or missing deferred runtime state authority');
+
+    const erasedHistory: any = structuredClone(durable);
+    erasedHistory.battleHistory = [];
+    expect(() => restoreMatchSession(erasedHistory)).toThrow('Invalid or missing deferred runtime state authority');
+  }, 15_000);
+
+  it('keeps independent direct MatchSession lifecycles isolated even under one host secret', () => {
+    const older = createMatchSession({ seed: 111, humanPlayerId: 'p1' });
+    const newer = createMatchSession({ seed: 222, humanPlayerId: 'p1' });
+    const olderSnapshot = older.serializeSession();
+    const newerSnapshot: any = newer.serializeSession();
+    newerSnapshot.state = structuredClone(olderSnapshot.state);
+    newerSnapshot.deferredRuntimeStateSeal = structuredClone(olderSnapshot.deferredRuntimeStateSeal);
+
+    expect(() => restoreMatchSession(newerSnapshot)).toThrow(/Invalid (FB2-49 replay checkpoint lineage|or missing deferred runtime state authority)/);
+  });
+
+  it('lets the current human end their action decision and advances priority to the next seat', () => {
+    const session = createMatchSession({ seed: 20260904, humanPlayerId: 'p1', humanPlayerIds: ['p1', 'p2'] });
+    expect(session.runUntilHumanInputOrRoundEnd()).toBe('human_input');
+
+    const result = session.passPriority('p1');
+
+    expect(result.ok).toBe(true);
+    expect(session.projectToClientState('p2').priorityPlayerId).toBe('p2');
+    expect(session.projectToClientState('p1').logs.some((entry) => entry.type === 'player_passed')).toBe(true);
+  });
+
+  it('projects response window source and available response choices for the active viewer', () => {
+    const session = createMatchSession({ seed: 20260904, humanPlayerId: 'p1' });
+    const responseCard = session.state.cards.find((card) => card.ownerPlayerId === 'p1' && card.zone === 'skill')!;
+    const abilityId = session.state.abilityRuntime!.pack.cards[responseCard.definitionId!]!.abilities[0]!.id;
+    session.state.abilityRuntime!.responseWindows.push({
+      id: 'test-response-window',
+      kind: 'choose_unique_trigger',
+      controllerId: 'p1',
+      opens: 'after_battle_result_determined',
+      choices: [{ cardInstanceId: responseCard.instanceId, abilityId, controllerId: 'p1' }],
+      event: { id: 'test-event', type: 'after_battle_result_determined' },
+      passBehavior: 'decline_this_window',
+      order: 'turn_order',
+      group: { groupId: 'test-group', policy: 'only_one_effect_may_activate_per_window' },
+    });
+
+    const beforeProjection = structuredClone(session.state);
+    const nativeProjection = vi.spyOn(abilityInterpreter, 'projectAbilityState');
+    let projected: ReturnType<typeof session.projectToClientState>;
+    try {
+      projected = session.projectToClientState('p1');
+      expect(nativeProjection).toHaveBeenCalledTimes(1);
+    } finally {
+      nativeProjection.mockRestore();
+    }
+    expect(session.state).toEqual(beforeProjection);
+    const window = projected.interactionWindows.find((candidate) => candidate.id === 'test-response-window');
+    const windowAction = window!.legalActions[0]!;
+    const viewAction = projected.view.legalActions.find(action => action.type === windowAction.type);
+    expect(viewAction).toBeDefined();
+    expect(windowAction).not.toBe(viewAction);
+
+    expect(window).toMatchObject({
+      kind: 'response',
+      title: '唯一触发选择',
+      sourceLabel: 'after_battle_result_determined',
+    });
+    expect(window?.candidates?.[0]).toMatchObject({
+      id: `${responseCard.instanceId}:${abilityId}`,
+      kind: 'option',
+      zone: responseCard.zone,
+    });
+  });
+
+  it('prepares the official situation deck by burning two non-climax situations', () => {
+    const session = createMatchSession({ seed: 20260904, humanPlayerId: 'p1' });
+
+    expect(session.state.burnedSituationCardIds).toHaveLength(2);
+    expect(session.state.burnedSituationCardIds?.every((id) => ![
+      'situation.fate_night',
+      'situation.gate_of_hell',
+      'situation.heavens_cup',
+    ].includes(id))).toBe(true);
+    expect(session.state.situationDeck?.slice(-3)).toEqual([
+      'situation.fate_night',
+      'situation.gate_of_hell',
+      'situation.heavens_cup',
+    ]);
+    expect(session.projectToClientState('p1').logs.some((entry) => entry.type === 'situation_pre_discard')).toBe(true);
+  });
+
+  it('uses event deck draws, reveals Shinto events at action start, and keeps printed event VP', () => {
+    const session = createMatchSession({ seed: 20260904, humanPlayerId: 'p1' });
+    const shintoEvents = session.state.eventPlacements.filter((event) => event.locationId === 'shinto');
+
+    expect(session.state.eventDeck).toHaveLength(18);
+    expect(session.state.eventPlacements).toHaveLength(2);
+    expect(shintoEvents.length).toBeGreaterThan(0);
+    expect(shintoEvents.every((event) => event.visibility.scope === 'hidden_until_trigger')).toBe(true);
+    const controller = session as unknown as { advanceToNextDecision: () => void };
+    for (let index = 0; index < 14; index++) controller.advanceToNextDecision();
+    const revealedShintoEvents = session.state.eventPlacements.filter((event) => event.locationId === 'shinto');
+    expect(session.state.round.activePhase).toBe('action');
+    expect(revealedShintoEvents.every((event) => event.visibility.scope === 'public')).toBe(true);
+    expect(revealedShintoEvents.every((event) => event.visibility.revealReason === 'action_start')).toBe(true);
+    expect(session.state.eventPlacements.every((event) => typeof event.victoryPoints === 'number')).toBe(true);
+    expect(session.projectToClientState('p1').logs.some((entry) => entry.type === 'event_revealed')).toBe(true);
+  });
+
+  it('recycles the event discard pile when the event deck is exhausted', () => {
+    const session = createMatchSession({ seed: 20260904, humanPlayerId: 'p1' });
+    const controller = session as unknown as { drawEventCard: (state: typeof session.state) => string | undefined };
+    session.state.eventDeck = [];
+    session.state.eventDiscardPile = [{
+      locationId: 'miyama_town',
+      eventCardId: 'event.waxing_moon_ritual.bloody_sunset',
+      victoryPoints: 3,
+      visibility: { scope: 'public' },
+    }];
+
+    const drawn = controller.drawEventCard(session.state);
+
+    expect(drawn).toBe('event.waxing_moon_ritual.bloody_sunset');
+    expect(session.state.eventDiscardPile).toEqual([]);
+    expect(session.projectToClientState('p1').logs.some((entry) => entry.type === 'event_deck_recycled')).toBe(true);
+  });
+
+  it('scores battle VP from all events at that battlefield plus competition VP', () => {
+    const session = createMatchSession({ seed: 20260904, humanPlayerId: 'p1' });
+    session.state.round.activePhase = 'battle';
+    session.state.currentSituationModifiers = [];
+    session.state.eventPlacements = [
+      { locationId: 'miyama_town', eventCardId: 'event.test.one', victoryPoints: 3, visibility: { scope: 'public' } },
+      { locationId: 'miyama_town', eventCardId: 'event.test.two', victoryPoints: 2, visibility: { scope: 'public' } },
+    ];
+    session.state.players.find((player) => player.id === 'p1')!.locationId = 'miyama_town';
+    session.state.players.find((player) => player.id === 'p2')!.locationId = 'miyama_town';
+    for (const player of session.state.players.filter((candidate) => !['p1', 'p2'].includes(candidate.id))) {
+      player.locationId = 'recon';
+    }
+    const p1Attack = session.state.cards.find((card) => card.ownerPlayerId === 'p1' && card.definitionId === 'servant.tomoe.skill.sc-tomoe-2')!;
+    p1Attack.zone = 'field';
+    p1Attack.visibility = { scope: 'public' };
+    session.state.abilityRuntime!.cardState[p1Attack.instanceId] = { active: true, faceDown: false, playedRound: 1 };
+
+    const result = resolveBattlefield(session.state, { battlefieldId: 'miyama_town', revealHiddenEvents: true });
+
+    const battle = result.nextState.battleResults.at(-1)!;
+    expect(battle.winnerPlayerId).toBe('p1');
+    expect(battle.vpReward).toBe(5);
+    expect(battle.vpAdjustments).toContainEqual({
+      playerId: 'p1',
+      delta: 2,
+      source: 'competition_vp',
+      label: 'miyama_town.competition',
+    });
+    expect(applyBattleScoring(result.nextState).nextState.players.find((player) => player.id === 'p1')?.vp).toBe(7);
+  });
+
+  it('places two events per battlefield in the first two climax rounds and three Miyama events in the final round', () => {
+    const session = createMatchSession({ seed: 20260904, humanPlayerId: 'p1' });
+    const controller = session as unknown as { startRound: (round: number) => void };
+
+    controller.startRound(9);
+    expect(session.state.eventPlacements.filter((event) => event.locationId === 'miyama_town')).toHaveLength(2);
+    expect(session.state.eventPlacements.filter((event) => event.locationId === 'shinto')).toHaveLength(2);
+    expect(session.state.eventPlacements.filter((event) => event.locationId === 'shinto' && event.visibility.scope === 'hidden_until_trigger')).toHaveLength(1);
+
+    controller.startRound(10);
+    expect(session.state.eventPlacements.filter((event) => event.locationId === 'miyama_town')).toHaveLength(2);
+    expect(session.state.eventPlacements.filter((event) => event.locationId === 'shinto')).toHaveLength(2);
+    expect((session.state as unknown as { modeState?: { deploymentLimitOnly?: Record<string, number> } }).modeState?.deploymentLimitOnly?.magic_workshop).toBe(1);
+
+    controller.startRound(11);
+    expect(session.state.eventPlacements.filter((event) => event.locationId === 'miyama_town')).toHaveLength(3);
+    expect(session.state.eventPlacements.filter((event) => event.locationId === 'shinto')).toHaveLength(0);
+    expect((session.state as unknown as { modeState?: { closedLocations?: string[] } }).modeState?.closedLocations).toContain('shinto');
+  });
+
+  it('applies situation noble phantasm forbids through backend legal actions', () => {
+    const session = createMatchSession({ seed: 20260904, humanPlayerId: 'p1' });
+    const noble = session.state.cards.find((card) => card.ownerPlayerId === 'p1' && card.definitionId === 'servant.tomoe.skill.sc-tomoe-3')!;
+    const player = session.state.players.find((candidate) => candidate.id === 'p1')!;
+    player.mana = 12;
+    session.state.round.prioritySeat = player.seat;
+
+    const legalActions = projectAbilityState(session.state, 'p1').legalActions;
+
+    expect(session.state.currentSituationCardId).toBe('situation.angra_mainyu_shadow');
+    expect(legalActions.some((action) => action.type === 'play_card' && action.cardInstanceId === noble.instanceId)).toBe(false);
+  });
+
+  it('adds same-attribute situation power in battle breakdowns', () => {
+    const session = createMatchSession({ startingServantIds: referenceSevenServants, seed: 20260904, humanPlayerId: 'p1' });
+    const controller = session as unknown as { startRound: (round: number) => void };
+    session.state.situationDeck = ['situation.longing_for_future'];
+    controller.startRound(1);
+    session.state.round.activePhase = 'battle';
+    session.state.eventPlacements = [];
+    session.state.players.find((player) => player.id === 'p6')!.locationId = 'miyama_town';
+    for (const card of session.state.cards.filter((card) => card.ownerPlayerId === 'p6' && ['servant.kintoki.skill.sc-kintoki-1', 'servant.kintoki.skill.sc-kintoki-2'].includes(card.definitionId))) {
+      card.zone = 'field';
+      card.visibility = { scope: 'public' };
+      session.state.abilityRuntime!.cardState[card.instanceId] = { active: true, faceDown: false, playedRound: 1 };
+    }
+
+    const result = resolveBattlefield(session.state, { battlefieldId: 'miyama_town', revealHiddenEvents: true });
+    const p6 = result.nextState.battleResults.at(-1)?.participantBreakdowns.find((entry) => entry.playerId === 'p6');
+
+    expect(p6?.modifiers).toContainEqual(expect.objectContaining({
+      source: 'situation',
+      label: 'situation.longing_for_future.same_attribute',
+      value: 3,
+    }));
+  });
+
+  it('round-trips the production Artoria Caster looked-card continuation and rejects modified continuation state', () => {
+    const session = createMatchSession({ startingServantIds: referenceSevenServants, seed: 20260904, humanPlayerId: 'p5', humanPlayerIds: ['p5'] });
+    advanceAbilityPhase(session.state, 'action', session.state.round.roundNumber);
+    session.state.round.prioritySeat = 5;
+    session.state.players.find((player) => player.id === 'p5')!.mana = 12;
+    const staff = session.state.cards.find((card) =>
+      card.ownerPlayerId === 'p5' && card.definitionId === 'servant.artoriac.skill.sc-artoriac-2')!;
+    expect(staff).toBeTruthy();
+    playInRegularBatch(session, 'p5', staff.instanceId);
+    session.state.round.prioritySeat = 5;
+    expect(session.dispatchPlayerAction('p5', {
+      type: 'activate_ability',
+      cardInstanceId: staff.instanceId,
+      abilityId: 'sc-artoriac-2.pay-x-look-x-plus-two',
+      variables: { X: 2 },
+    }).ok).toBe(true);
+
+    const pending = structuredClone(session.state.abilityRuntime!.pendingDecision!);
+    expect(pending.candidates).toHaveLength(4);
+    expect(pending.remainingEffects.map((effect) => effect.type)).toEqual(['move_card', 'move_all_remaining']);
+    const durable = session.serializeSession();
+    const restored = restoreMatchSession(durable);
+    expect(restored.state.abilityRuntime!.pendingDecision).toEqual(pending);
+
+    const corruptions: Array<(snapshot: any) => void> = [
+      snapshot => { snapshot.state.abilityRuntime.pendingDecision.target.id = 'forged_target'; },
+      snapshot => { snapshot.state.abilityRuntime.pendingDecision.candidates = snapshot.state.abilityRuntime.pendingDecision.candidates.slice(1); },
+      snapshot => { snapshot.state.abilityRuntime.pendingDecision.context.variables.X = 3; },
+      snapshot => { snapshot.state.abilityRuntime.pendingDecision.remainingEffects[0] = { type: 'adjust_victory_points', amount: 100 }; },
+    ];
+    for (const corrupt of corruptions) {
+      const malformed: any = structuredClone(durable);
+      corrupt(malformed);
+      expect(() => restoreMatchSession(malformed)).toThrow('Invalid MatchSession state container');
+    }
+
+    const omittedLiveAuthority: any = structuredClone(durable);
+    delete omittedLiveAuthority.state.abilityRuntime.pendingDecision;
+    delete omittedLiveAuthority.deferredRuntimeStateSeal;
+    expect(() => restoreMatchSession(omittedLiveAuthority)).toThrow('Invalid or missing deferred runtime state authority');
+
+    const omittedReplayAuthority: any = structuredClone(durable);
+    const sensitiveReplay = [...omittedReplayAuthority.replaySnapshots].reverse().find((entry: any) =>
+      entry.state.abilityRuntime?.pendingDecision && entry.deferredRuntimeStateSeal);
+    expect(sensitiveReplay).toBeTruthy();
+    delete sensitiveReplay.state.abilityRuntime.pendingDecision;
+    delete sensitiveReplay.deferredRuntimeStateSeal;
+    expect(() => restoreMatchSession(omittedReplayAuthority)).toThrow('Invalid FB2-49 replay checkpoint lineage');
+  });
+
+  it('authenticates the resolved prefix behind the production Artoria Caster recon continuation', () => {
+    const session = createMatchSession({ startingServantIds: referenceSevenServants, seed: 20260904, humanPlayerId: 'p5', humanPlayerIds: ['p5'] });
+    advanceAbilityPhase(session.state, 'action', session.state.round.roundNumber);
+    session.state.round.prioritySeat = 5;
+    const player = session.state.players.find((candidate) => candidate.id === 'p5')!;
+    player.mana = 12;
+    player.locationId = 'recon';
+    const source = session.state.cards.find((card) =>
+      card.ownerPlayerId === 'p5' && card.definitionId === 'servant.artoriac.skill.sc-artoriac-4')!;
+    expect(source).toBeTruthy();
+    playInRegularBatch(session, 'p5', source.instanceId);
+    session.state.round.prioritySeat = 5;
+    expect(session.dispatchPlayerAction('p5', {
+      type: 'activate_ability',
+      cardInstanceId: source.instanceId,
+      abilityId: 'sc-artoriac-4.recon-gain-vp-and-move',
+    }).ok).toBe(true);
+    expect(session.state.players.find((candidate) => candidate.id === 'p5')!.vp).toBe(2);
+    expect(session.state.abilityRuntime!.pendingDecision!.remainingEffects.map((effect) => effect.type)).toEqual(['move_player']);
+
+    const durable = session.serializeSession();
+    expect(durable.deferredRuntimeStateSeal).toBeDefined();
+    expect(restoreMatchSession(durable).state.players.find((candidate) => candidate.id === 'p5')!.vp).toBe(2);
+
+    const erasedPrefix: any = structuredClone(durable);
+    erasedPrefix.state.players.find((candidate: any) => candidate.id === 'p5').vp = 0;
+    expect(() => restoreMatchSession(erasedPrefix)).toThrow('Invalid or missing deferred runtime state authority');
+
+    const forgedReplayPrefix: any = structuredClone(durable);
+    const sensitiveReplay = [...forgedReplayPrefix.replaySnapshots].reverse().find((entry: any) =>
+      entry.state.abilityRuntime?.pendingDecision && entry.deferredRuntimeStateSeal);
+    expect(sensitiveReplay).toBeTruthy();
+    sensitiveReplay.state.players.find((candidate: any) => candidate.id === 'p5').vp = 0;
+    expect(() => restoreMatchSession(forgedReplayPrefix)).toThrow('Invalid FB2-49 replay checkpoint lineage');
+  });
+
+  it('restores a replay checkpoint by id', () => {
+    const session = createMatchSession({ seed: 20260904, humanPlayerId: 'p1' });
+    const firstCheckpoint = session.projectToClientState('p1').replay[0]!;
+    session.runFullMatch({ maxRounds: 1 });
+
+    const restored = session.restoreToCheckpoint(firstCheckpoint.id);
+
+    expect(restored).toBe(true);
+    expect(session.projectToClientState('p1').replay).toContainEqual(firstCheckpoint);
+    expect(session.projectToClientState('p1').logs.at(-1)?.type).toBe('replay_restored');
+  });
+
+  it('runs a three-round event smoke with revealable battle breakdowns', () => {
+    const session = createMatchSession({ seed: 20260904, humanPlayerId: 'p1' });
+    const reason = session.runFullMatch({ maxRounds: 3 });
+    const projected = session.projectToClientState('p1');
+
+    expect(reason).toBe('round_end');
+    expect(projected.outcome).toBeUndefined();
+    expect(projected.round).toBe(3);
+    expect(projected.logs.some((entry) => entry.type === 'battle_resolved')).toBe(true);
+    expect(projected.battleBreakdowns.some((battle) =>
+      battle.participantBreakdowns.some((participant) =>
+        participant.modifiers.some((modifier) => modifier.source === 'event'),
+      ),
+    )).toBe(true);
+    expect(projected.replay.length).toBeGreaterThanOrEqual(3);
+  });
+
+  it('runs eleven rounds or pauses with an explicit handled reason', () => {
+    const session = createMatchSession({ startingServantIds: referenceSevenServants, seed: 20260904, humanPlayerId: 'p1' });
+    const reason = session.runFullMatch({ maxRounds: 11 });
+    const projected = session.projectToClientState('p1');
+
+    expect([
+      'match_complete',
+      'host_directive',
+      'backend_rejection',
+      'state_loop',
+      'no_legal_action',
+    ]).toContain(reason);
+    expect(projected.stopReason).toBe(reason);
+    if (reason === 'match_complete') {
+      expect(projected.finalRanking).toHaveLength(7);
+      expect(projected.logs.some((entry) => entry.type === 'final_scoring')).toBe(true);
+    }
+  }, 10_000);
+});
+
+function createMatchSession(options: Parameters<typeof createProductionMatchSession>[0] = {}) { return createProductionMatchSession({ startingServantIds: referenceSevenServants, ...options }); }
+"
+
+ ❯ scripts/tests/test-tiers-performance.test.ts:19:20
+     17|   ])('gives complete-match cases a finite 90s budget in %s', (file) =>…
+     18|     const source = readFileSync(file, 'utf8');
+     19|     expect(source).toMatch(/},\s*90_000\)/);
+       |                    ^
+     20|   });
+     21| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/5]⎯
+
+ FAIL  scripts/tests/test-tiers-performance.test.ts > bounded test tier policy > gives complete-match cases a finite 90s budget in packages/rules/tests/regression/full-seven-player-match.test.ts
+AssertionError: expected 'import {describe,expect,it}from\'vite…' to match /},\s*90_000\)/
+
+- Expected: 
+/},\s*90_000\)/
+
++ Received: 
+"import {describe,expect,it}from'vitest';
+import {createMatchSession}from'../../src/match-session';
+import {finishOpening, referenceSevenServants } from '../acceptance/seven-roster-test-helpers';
+import {createMatchRoomHub}from'../../src/match-room-hub';
+import {chooseFullMatchDecision}from'../../../../e2e/support/full-seven-player-driver';
+
+describe('A-MATCH-03 preparation supplies',()=>{
+ it('draws hand supply before situation mana and event placement',()=>{
+  const session=createMatchSession({startingServantIds: referenceSevenServants, seed:20260904});
+  const firstDraw=session.logs.findIndex(l=>l.type==='cards_drawn');
+  const situation=session.logs.findIndex(l=>l.type==='situation_applied');
+  const event=session.logs.findIndex(l=>l.type==='event_drawn');
+  expect(firstDraw).toBeGreaterThanOrEqual(0);expect(firstDraw).toBeLessThan(situation);expect(situation).toBeLessThan(event);
+ });
+ it('increments the authoritative revision after workshop deployment',()=>{
+  const hub=createMatchRoomHub(),roomId='deployment-revision';hub.createRoom({startingServantIds: referenceSevenServants, roomId,seed:20260904,hostClientId:'seat-1'});
+  for(let seat=1;seat<=7;seat++){const id=`seat-${seat}`;if(seat>1)hub.joinRoom(roomId,{clientId:id,displayName:id,role:'player'});hub.selectSeat(roomId,id,seat);}
+  hub.startMatch(roomId,'seat-1');
+  finishOpening(hub.getRoom(roomId).session!);
+  for(let seat=1;seat<=7;seat++)hub.endTurn(roomId,`seat-${seat}`,hub.project(roomId,`seat-${seat}`).match!.view.revision);
+  const before=hub.project(roomId,'seat-1').match!.view.revision;
+  expect(hub.dispatchCommand(roomId,'seat-1',{type:'deploy_player',locationId:'magic_workshop'},before).result.ok).toBe(true);
+  expect(hub.project(roomId,'seat-1').match!.view.revision).toBeGreaterThan(before);
+  expect(()=>hub.endTurn(roomId,'seat-2',before)).toThrow(/Stale/);
+ });
+ it('uses remaining deck cards then recycles only its own discard and fills the rest',()=>{
+  const session=createMatchSession({startingServantIds: referenceSevenServants, seed:20260904});
+  const state=session.state,own=state.cards.filter(c=>c.ownerPlayerId==='p1'&&['hand','deck'].includes(c.zone));
+  // Isolated depletion boundary fixture, not evidence of a full game played.
+  own.forEach(c=>c.zone='discard');own[0]!.zone='deck';
+  const other=state.cards.find(c=>c.ownerPlayerId==='p2'&&c.zone==='hand')!;other.zone='discard';
+  const removed=own[1]!;removed.zone='removed_from_game';
+  const beforeIds=state.cards.map(c=>c.instanceId).sort();
+  (session as unknown as {drawToHandLimit(state:typeof state,id:string):void}).drawToHandLimit(state,'p1');
+  const hand=state.cards.filter(c=>c.ownerPlayerId==='p1'&&c.zone==='hand');
+  expect(hand).toHaveLength(3);expect(hand.some(c=>c.instanceId===own[0]!.instanceId)).toBe(true);
+  expect(state.cards.find(c=>c.instanceId===other.instanceId)!.zone).toBe('discard');
+  expect(state.cards.find(c=>c.instanceId===removed.instanceId)!.zone).toBe('removed_from_game');
+  expect(state.cards.map(c=>c.instanceId).sort()).toEqual(beforeIds);
+  expect(session.logs.some(l=>l.type==='player_deck_recycled'&&l.payload?.playerId==='p1')).toBe(true);
+ });
+});
+
+for(const seed of [20260904,20260905])it(`plays a real seven-human room from round1 through a verified round11 outcome (${seed})`,()=>{
+ const hub=createMatchRoomHub();const roomId=`full-match-${seed}`;
+ hub.createRoom({startingServantIds: referenceSevenServants, roomId,seed,hostClientId:'seat-1'});
+ for(let seat=1;seat<=7;seat++){const id=`seat-${seat}`;if(seat>1)hub.joinRoom(roomId,{clientId:id,displayName:id,role:'player'});hub.selectSeat(roomId,id,seat);}
+ hub.startMatch(roomId,'seat-1');let room=hub.getRoom(roomId);let restored=false,checkedStale=false,moves=0,commands=0;const checkedRounds=new Set<number>();
+ expect(room.seats.every(s=>s.controller==='human')).toBe(true);
+ for(;commands<1200;commands++) {
+  const projections=Array.from({length:7},(_,i)=>hub.project(roomId,`seat-${i+1}`));const match=projections[0]!.match!;
+  if(match.outcome)break;
+  expect(['state_loop','backend_rejection','no_legal_action','host_directive']).not.toContain(match.stopReason);
+  if(match.phase==='preparation'&&!checkedRounds.has(match.round)){
+   checkedRounds.add(match.round);
+   for(const player of room.session!.state.players.filter(p=>p.status==='active')) {
+    const own=room.session!.state.cards.filter(c=>c.ownerPlayerId===player.id);const total=own.filter(c=>['hand','deck','discard'].includes(c.zone)).length;
+    expect(own.filter(c=>c.zone==='hand').length).toBeGreaterThanOrEqual(Math.min(3,total));
+   }
+   const current=room.session!.logs.filter(l=>l.round===match.round);
+   const lastDraw=current.findLastIndex(l=>l.type==='cards_drawn');const situation=current.findIndex(l=>l.type==='situation_applied');
+   if(lastDraw>=0)expect(lastDraw).toBeLessThan(situation);
+  }
+  const {projection,command}=chooseFullMatchDecision(projections);const client=projection.viewer.clientId,revision=projection.match!.view.revision;
+  const result=command?hub.dispatchCommand(roomId,client,command,revision):hub.endTurn(roomId,client,revision);
+  expect(result.result.ok,JSON.stringify({round:match.round,phase:match.phase,command,rejection:result.result.rejection})).toBe(true);
+  if(command?.type==='normal_move')moves++;
+  if(!checkedStale&&command?.type==='stage_attack_card'){
+   checkedStale=true;const before=JSON.stringify(room.session!.state);const logCount=room.session!.logs.length,version=hub.version(roomId);
+   expect(()=>hub.dispatchCommand(roomId,client,command,revision)).toThrow(/Stale/);
+   expect(JSON.stringify(room.session!.state)).toBe(before);expect(room.session!.logs).toHaveLength(logCount);expect(hub.version(roomId)).toBe(version);
+  }
+  if(!restored&&match.round===4&&command?.type==='stage_attack_card'){
+   restored=true;const before=JSON.stringify(room.session!.state);const snapshot=room.serializeRoom();
+   hub.restoreRoom(roomId,snapshot);room=hub.getRoom(roomId);
+   expect(JSON.stringify(room.session!.state)).toBe(before);
+   for(const id of ['seat-1','seat-4']){hub.disconnect(roomId,id);expect(hub.reconnect(roomId,room.getIssuedCredential(id)).viewer.clientId).toBe(id);}
+  }
+ }
+ const final=hub.project(roomId,'seat-1').match!;
+ expect(commands).toBeLessThan(1200);expect(restored&&checkedStale).toBe(true);expect(moves).toBeGreaterThan(0);
+ expect(final.round).toBe(11);expect(final.stopReason).toBe('match_complete');expect(final.outcome).toBeDefined();expect(room.status).toBe('ended');
+ expect(room.session!.logs.filter(l=>l.type==='round_start').map(l=>l.round)).toEqual([1,2,3,4,5,6,7,8,9,10,11]);
+ expect(room.session!.logs.filter(l=>l.type==='standard_round_end_resolved').map(l=>l.round)).toEqual([1,2,3,4,5,6,7,8,9,10,11]);
+ expect(room.session!.logs.some(l=>l.type==='player_deck_recycled')).toBe(true);
+ for(const round of [8,9,10])expect(room.session!.logs.filter(l=>l.round===round&&l.type==='standard_round_end_resolved')).toHaveLength(1);
+ expect(final.battleBreakdowns.length).toBeGreaterThan(0);expect(final.logs.some(l=>l.type==='final_scoring')).toBe(true);
+},30_000);
+"
+
+ ❯ scripts/tests/test-tiers-performance.test.ts:19:20
+     17|   ])('gives complete-match cases a finite 90s budget in %s', (file) =>…
+     18|     const source = readFileSync(file, 'utf8');
+     19|     expect(source).toMatch(/},\s*90_000\)/);
+       |                    ^
+     20|   });
+     21| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/5]⎯
+
+ FAIL  scripts/tests/test-tiers-performance.test.ts > bounded test tier policy > gives complete-match cases a finite 90s budget in apps/server/src/full-seven-player-match.test.ts
+AssertionError: expected 'import {expect,it}from\'vitest\';\nim…' to match /},\s*90_000\)/
+
+- Expected: 
+/},\s*90_000\)/
+
++ Received: 
+"import {expect,it}from'vitest';
+import {WebSocket}from'ws';
+import {createMatchServer}from'./match-server';
+import type {MatchRoomProjection,RoomHttpResponse,ServerRoomMessage,AbilityCommand,LegalAction}from'@fd/rules';
+/** Independent server-side test policy over projections only. */
+function chooseFullMatchDecision(projections: MatchRoomProjection[]): {projection:MatchRoomProjection;command?:AbilityCommand} {
+  const first=projections.find(p=>p.match)!.match!;
+  if(first.directives.some(d=>d.status==='pending')) throw new Error('Unresolved host directive: '+JSON.stringify(first.directives.filter(d=>d.status==='pending')));
+  const projection=projections.find(p=>p.match?.view.legalActions.some(a=>['choose_target','decline_this_window','resolve_response'].includes(a.type)))
+    ??projections.find(p=>p.viewer.playerId===first.priorityPlayerId);
+  if(!projection?.match)throw new Error('No projected decision owner');
+  const m=projection.match,actions=m.view.legalActions,seat=Number(projection.viewer.playerId!.slice(1));
+  let action:LegalAction|undefined=actions.find(a=>a.type==='choose_target')??actions.find(a=>a.type==='decline_this_window');
+  if(!action&&m.phase==='advance')action=actions.find(a=>a.type==='deploy_player'&&a.locationId===(seat<=2?'magic_workshop':seat%2?'miyama_town':'shinto'))??actions.find(a=>a.type==='deploy_player');
+  if(!action&&m.phase==='action')action=actions.find(a=>a.type==='normal_move'&&a.locationId==='recon')??actions.find(a=>a.type==='skip_normal_move')??actions.find(a=>a.type==='confirm_staged_attack')??actions.find(a=>a.type==='complete_empty_regular_play')??actions.find(a=>a.type==='stage_attack_card'&&!a.faceDown)??actions.find(a=>a.type==='stage_attack_card');
+  if(action?.type==='choose_target')return {projection,command:{type:'choose_target',decisionId:action.decisionId,selectedIds:action.candidates.slice(0,action.min)}};
+  return {projection,...(action?{command:action as AbilityCommand}:{})};
+}
+
+
+class SeatSocket {
+ socket:WebSocket;latest?:Extract<ServerRoomMessage,{type:'server:projection'}>;errors:Extract<ServerRoomMessage,{type:'server:error'}>[]=[];
+ private listeners=new Set<()=>void>();
+ constructor(url:string){this.socket=new WebSocket(url);this.socket.on('message',raw=>{const message=JSON.parse(raw.toString())as ServerRoomMessage;if(message.type==='server:projection')this.latest=message;if(message.type==='server:error')this.errors.push(message);for(const listener of this.listeners)listener();});}
+ async wait(predicate:()=>boolean){if(predicate())return;await new Promise<void>((resolve,reject)=>{const timer=setTimeout(()=>{this.listeners.delete(check);reject(new Error('Expected websocket state did not arrive: '+JSON.stringify({viewer:this.latest?.projection.viewer,status:this.latest?.projection.status,seats:this.latest?.projection.seats.map(s=>({seat:s.seat,clientId:s.clientId})),round:this.latest?.projection.match?.round,phase:this.latest?.projection.match?.phase,errors:this.errors})));},5000);const check=()=>{if(predicate()){clearTimeout(timer);this.listeners.delete(check);resolve();}};this.listeners.add(check);});}
+ async close(){if(this.socket.readyState===WebSocket.CLOSED)return;await new Promise<void>(resolve=>{this.socket.once('close',()=>resolve());this.socket.close();});}
+}
+
+it('plays an unmodified seven-seat production game over HTTP/WS through save/restore and final outcome',async()=>{
+ const server=createMatchServer();const port=await server.listen(0),base=`http://127.0.0.1:${port}`;const roomId='full-wire-match';let sockets:SeatSocket[]=[];
+ const credentials:RoomHttpResponse[]=[];
+ async function post(path:string,data:unknown){return fetch(base+path,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(data)});}
+ const connectAll=async()=>{sockets=credentials.map(c=>new SeatSocket(`ws://127.0.0.1:${port}/rooms/${roomId}?clientId=${c.clientId}&reconnectToken=${c.reconnectToken}`));await Promise.all(sockets.map(s=>s.wait(()=>!!s.latest)));};
+ try{
+  for(let seat=1;seat<=7;seat++){
+   const response=await post(seat===1?'/rooms':`/rooms/${roomId}/join`,seat===1?{roomId,seed:20260905,hostClientId:'seat-1'}:{clientId:`seat-${seat}`,displayName:`Seat ${seat}`,role:'player'});
+   expect(response.ok).toBe(true);credentials.push(await response.json()as RoomHttpResponse);
+  }
+  await connectAll();
+  for(let i=0;i<7;i++){sockets[i]!.socket.send(JSON.stringify({type:'client:select_seat',seat:i+1}));await sockets[i]!.wait(()=>sockets[i]!.latest!.projection.seats[i]!.clientId===`seat-${i+1}`);}
+  sockets[0]!.socket.send(JSON.stringify({type:'client:start_match'}));await Promise.all(sockets.map(s=>s.wait(()=>s.latest?.projection.status==='running')));
+  let restored=false,duplicate=false,commands=0;const seenRounds=new Set<number>();
+  for(;commands<1200;commands++){
+   const projections=sockets.map(s=>s.latest!.projection);const m=projections[0]!.match!;seenRounds.add(m.round);
+   if(m.outcome)break;
+   const {projection,command}=chooseFullMatchDecision(projections);const index=Number(projection.viewer.playerId!.slice(1))-1,actor=sockets[index]!,revision=projection.match!.view.revision;
+   const message=command?{type:'client:dispatch_command',requestId:`step-${commands}`,expectedRevision:revision,command}:{type:'client:end_turn',requestId:`step-${commands}`,expectedRevision:revision};
+   actor.socket.send(JSON.stringify(message));
+   await Promise.all(sockets.map(s=>s.wait(()=>!!s.latest?.projection.match&&s.latest.projection.match.view.revision>revision||s.errors.some(e=>e.requestId===`step-${commands}`))));
+   expect(actor.errors.filter(e=>e.requestId===`step-${commands}`)).toEqual([]);
+   if(!duplicate&&command?.type==='stage_attack_card'){
+    duplicate=true;const room=server.hub.getRoom(roomId),before=JSON.stringify(room.session!.state),version=server.hub.version(roomId);
+    actor.socket.send(JSON.stringify({...message,requestId:'duplicate'}));await actor.wait(()=>actor.errors.some(e=>e.requestId==='duplicate'));
+    expect(actor.errors.find(e=>e.requestId==='duplicate')!.message).toContain('Stale');expect(JSON.stringify(room.session!.state)).toBe(before);expect(server.hub.version(roomId)).toBe(version);
+   }
+   if(!restored&&m.round===4&&command?.type==='stage_attack_card'){
+    restored=true;const room=server.hub.getRoom(roomId);const saved=room.serializeRoom();const before=JSON.stringify(room.session!.state);
+    const forged=structuredClone(saved);forged.session!.state.round.roundNumber++;
+    const bad=await post(`/rooms/${roomId}/restore`,{clientId:'seat-1',reconnectToken:credentials[0]!.reconnectToken,snapshot:forged});
+    expect(bad.status).toBe(400);expect(server.hub.getRoom(roomId)).toBe(room);expect(JSON.stringify(room.session!.state)).toBe(before);
+    const valid=await post(`/rooms/${roomId}/restore`,{clientId:'seat-1',reconnectToken:credentials[0]!.reconnectToken,snapshot:saved});expect(valid.ok).toBe(true);
+    await Promise.all(sockets.map(s=>s.close()));await connectAll();expect(JSON.stringify(server.hub.getRoom(roomId).session!.state)).toBe(before);
+   }
+   if(commands===20){
+    const owner=sockets[0]!.latest!.projection.match!.view.cards.filter(c=>c.ownerPlayerId==='p1'&&c.zone==='hand').map(c=>c.instanceId);
+    expect(owner.length).toBeGreaterThan(0);expect(sockets[1]!.latest!.projection.match!.view.cards.some(c=>owner.includes(c.instanceId))).toBe(false);
+    expect(JSON.stringify(sockets[1]!.latest!.projection)).not.toContain(credentials[0]!.reconnectToken);
+   }
+  }
+  const final=sockets[0]!.latest!.projection;expect(commands).toBeLessThan(1200);expect(restored&&duplicate).toBe(true);expect(final.status).toBe('ended');
+  expect([...seenRounds]).toEqual([1,2,3,4,5,6,7,8,9,10,11]);expect(final.match!.outcome).toBeDefined();expect(final.match!.stopReason).toBe('match_complete');
+  const s=server.hub.getRoom(roomId).session!;expect(s.logs.filter(l=>l.type==='standard_round_end_resolved').map(l=>l.round)).toEqual([1,2,3,4,5,6,7,8,9,10,11]);
+  const finalOutcome=final.match!.outcome;await sockets[0]!.close();sockets[0]=new SeatSocket(`ws://127.0.0.1:${port}/rooms/${roomId}?clientId=seat-1&reconnectToken=${credentials[0]!.reconnectToken}`);await sockets[0]!.wait(()=>!!sockets[0]!.latest);expect(sockets[0]!.latest!.projection.match!.outcome).toEqual(finalOutcome);
+ }finally{await Promise.all(sockets.map(s=>s.close()));await server.close();}
+},60_000);
+"
+
+ ❯ scripts/tests/test-tiers-performance.test.ts:19:20
+     17|   ])('gives complete-match cases a finite 90s budget in %s', (file) =>…
+     18|     const source = readFileSync(file, 'utf8');
+     19|     expect(source).toMatch(/},\s*90_000\)/);
+       |                    ^
+     20|   });
+     21| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/5]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  5 failed (5)
+   Start at  23:35:25
+   Duration  1.36s (transform 75ms, setup 0ms, collect 684ms, tests 19ms, environment 0ms, prepare 200ms)
+

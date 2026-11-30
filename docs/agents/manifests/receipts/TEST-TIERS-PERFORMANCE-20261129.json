@@ -1,0 +1,115 @@
+{
+  "schemaVersion": "1.0",
+  "taskId": "TEST-TIERS-PERFORMANCE-20261129",
+  "baseCommit": "f2ed337ec9293dbeacb82c3d09a51d68d40bccd8",
+  "candidateSha": "fc7a70d95d1665843f980be04ba28cebc688b372",
+  "branch": "codex/servant-production-intake-20261129",
+  "worktree": "D:/fd-validation/servant-production-intake-20261129",
+  "dirtyState": true,
+  "workingTreeDiffSha256": "78e90b1d04ed1ef563d444510c97e63ed599f6ded46c8d257bc04363849fa28c",
+  "changedFiles": [
+    ".github/workflows/test.yml",
+    "apps/client/vitest.config.ts",
+    "apps/server/src/full-seven-player-match.test.ts",
+    "apps/server/vitest.config.ts",
+    "docs/agents/manifests/evidence/TEST-TIERS-PERFORMANCE-20261129/FINAL-REVIEW.md",
+    "docs/agents/manifests/evidence/TEST-TIERS-PERFORMANCE-20261129/REPORT.md",
+    "docs/agents/manifests/evidence/TEST-TIERS-PERFORMANCE-20261129/build-review-context.mjs",
+    "docs/agents/manifests/evidence/TEST-TIERS-PERFORMANCE-20261129/collect-budgets.mjs",
+    "docs/agents/manifests/evidence/TEST-TIERS-PERFORMANCE-20261129/collected-budgets-aligned.log",
+    "docs/agents/manifests/evidence/TEST-TIERS-PERFORMANCE-20261129/collected-budgets-final.log",
+    "docs/agents/manifests/evidence/TEST-TIERS-PERFORMANCE-20261129/collected-budgets-red.log",
+    "docs/agents/manifests/evidence/TEST-TIERS-PERFORMANCE-20261129/collected-budgets.json",
+    "docs/agents/manifests/evidence/TEST-TIERS-PERFORMANCE-20261129/collected-budgets.log",
+    "docs/agents/manifests/evidence/TEST-TIERS-PERFORMANCE-20261129/collection-after-fixed.json",
+    "docs/agents/manifests/evidence/TEST-TIERS-PERFORMANCE-20261129/collection-after.json",
+    "docs/agents/manifests/evidence/TEST-TIERS-PERFORMANCE-20261129/collection-audit-current.json",
+    "docs/agents/manifests/evidence/TEST-TIERS-PERFORMANCE-20261129/collection-before.json",
+    "docs/agents/manifests/evidence/TEST-TIERS-PERFORMANCE-20261129/collection-final.json",
+    "docs/agents/manifests/evidence/TEST-TIERS-PERFORMANCE-20261129/collection-parity-final.json",
+    "docs/agents/manifests/evidence/TEST-TIERS-PERFORMANCE-20261129/collection-parity.json",
+    "docs/agents/manifests/evidence/TEST-TIERS-PERFORMANCE-20261129/failed-baseline-red.log",
+    "docs/agents/manifests/evidence/TEST-TIERS-PERFORMANCE-20261129/policy-final.log",
+    "docs/agents/manifests/evidence/TEST-TIERS-PERFORMANCE-20261129/policy-first.log",
+    "docs/agents/manifests/evidence/TEST-TIERS-PERFORMANCE-20261129/policy-red.log",
+    "docs/agents/manifests/evidence/TEST-TIERS-PERFORMANCE-20261129/policy-runner-final.log",
+    "docs/agents/manifests/evidence/TEST-TIERS-PERFORMANCE-20261129/policy-typecheck-final.log",
+    "docs/agents/manifests/evidence/TEST-TIERS-PERFORMANCE-20261129/policy-typecheck.log",
+    "docs/agents/manifests/evidence/TEST-TIERS-PERFORMANCE-20261129/receipt-validation.log",
+    "docs/agents/manifests/evidence/TEST-TIERS-PERFORMANCE-20261129/review-fixes-tests.log",
+    "docs/agents/manifests/evidence/TEST-TIERS-PERFORMANCE-20261129/review-fixes-typecheck.log",
+    "docs/agents/manifests/evidence/TEST-TIERS-PERFORMANCE-20261129/runtime-budget-report.json",
+    "docs/agents/manifests/evidence/TEST-TIERS-PERFORMANCE-20261129/runtime-budget-smoke.log",
+    "docs/agents/manifests/evidence/TEST-TIERS-PERFORMANCE-20261129/runtime-classification-audit.json",
+    "docs/agents/manifests/evidence/TEST-TIERS-PERFORMANCE-20261129/working-tree-at-evidence-capture.patch",
+    "docs/agents/manifests/receipts/TEST-TIERS-PERFORMANCE-20261129.json",
+    "docs/agents/manifests/reservations/TEST-TIERS-PERFORMANCE-20261129.json",
+    "docs/agents/manifests/tasks/TEST-TIERS-PERFORMANCE-20261129.json",
+    "docs/reviews/phase3/TEST-TIERS-PERFORMANCE-20261129-review.json",
+    "packages/rules/tests/acceptance/seven-roster-full-match.test.ts",
+    "packages/rules/tests/match-session.test.ts",
+    "packages/rules/tests/regression/full-seven-player-match.test.ts",
+    "scripts/testing/performance-baseline.json",
+    "scripts/testing/performance-reporter.ts",
+    "scripts/testing/test-policy.ts",
+    "scripts/tests/test-tiers-performance.test.ts",
+    "vitest.config.ts"
+  ],
+  "commands": [
+    {
+      "cmd": "npm exec --yes --package=node@20.20.2 -- node node_modules/vitest/vitest.mjs run scripts/tests/test-tiers-performance.test.ts --maxWorkers 1 --no-color",
+      "logPath": "docs/agents/manifests/evidence/TEST-TIERS-PERFORMANCE-20261129/review-fixes-tests.log",
+      "logSha256": "325b8c6e7fe81856ea1ae4dc48f64cf5da88eec6a5ee5128c16bc429678ebf3c",
+      "cwd": "D:/fd-validation/servant-production-intake-20261129",
+      "exitCode": 0
+    },
+    {
+      "cmd": "npm exec --yes --package=node@20.20.2 -- node node_modules/typescript/bin/tsc --noEmit --target ES2020 --module ESNext --moduleResolution Bundler --skipLibCheck --esModuleInterop --resolveJsonModule vitest.config.ts apps/server/vitest.config.ts apps/client/vitest.config.ts scripts/testing/test-policy.ts scripts/testing/performance-reporter.ts",
+      "logPath": "docs/agents/manifests/evidence/TEST-TIERS-PERFORMANCE-20261129/review-fixes-typecheck.log",
+      "logSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cwd": "D:/fd-validation/servant-production-intake-20261129",
+      "exitCode": 0
+    },
+    {
+      "cmd": "npm exec --yes --package=node@20.20.2 -- node --import tsx docs/agents/manifests/evidence/TEST-TIERS-PERFORMANCE-20261129/collect-budgets.mjs",
+      "logPath": "docs/agents/manifests/evidence/TEST-TIERS-PERFORMANCE-20261129/collected-budgets-aligned.log",
+      "logSha256": "6c6c2ade4920d48b8b86c5bde6598a5323245ce43bb312bef420e92ee56b9562",
+      "cwd": "D:/fd-validation/servant-production-intake-20261129",
+      "exitCode": 0
+    },
+    {
+      "cmd": "node20 rpc-starvation-repro.mjs (real Vitest fork RPC, scaled finite deadline)",
+      "cwd": "D:/fd-validation/servant-production-intake-20261129",
+      "logPath": "docs/agents/manifests/evidence/TEST-TIERS-PERFORMANCE-20261129/rpc-starvation-repro.log",
+      "logSha256": "7993f02a9ed40d9215d161f4947873b8d0ad49b9987b2ab1f082734cd06b639a",
+      "exitCode": 0
+    },
+    {
+      "cmd": "node20 node_modules/vitest/vitest.mjs run packages/rules/tests/regression/full-seven-player-match.test.ts --maxWorkers 1 --no-color",
+      "cwd": "D:/fd-validation/servant-production-intake-20261129",
+      "logPath": "docs/agents/manifests/evidence/TEST-TIERS-PERFORMANCE-20261129/rpc-full-match-green.log",
+      "logSha256": "017bb42aae64dce043fe09742e9830d2070e79061051ee8ac9e096a3c7097d1f",
+      "exitCode": 0
+    },
+    {
+      "cmd": "node20 node_modules/typescript/bin/tsc -b packages/rules",
+      "cwd": "D:/fd-validation/servant-production-intake-20261129",
+      "logPath": "docs/agents/manifests/evidence/TEST-TIERS-PERFORMANCE-20261129/rpc-rules-build.log",
+      "logSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "exitCode": 0
+    }
+  ],
+  "tests": {
+    "collected": 23,
+    "passed": 23,
+    "failed": 0,
+    "skipped": 0,
+    "collectionComplete": true
+  },
+  "unverified": [
+    "New final protected CI pending; previous source run46339112412 functional suites passed but root had RPC error, preserved as failure.",
+    "Budget increases are not performance optimization;4old-budget exceedances retained."
+  ],
+  "reviewer": "/root/test_tiers_final_review PASS onfc7a70d9; inherited2011cebbPASS",
+  "timestamp": "2026-11-30T02:29:58.945125+00:00"
+}

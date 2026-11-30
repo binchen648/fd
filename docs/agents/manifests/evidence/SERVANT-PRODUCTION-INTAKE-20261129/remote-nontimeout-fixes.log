@@ -1,0 +1,41 @@
+
+ RUN  v3.2.7 D:/fd-validation/servant-production-intake-20261129
+
+ ✓ packages/rules/src/__tests__/match-session-regressions.test.ts (9 tests) 1594ms
+ ✓ packages/rules/tests/outer-god-life-consumer-migration.test.ts (5 tests) 109ms
+ ✓ packages/rules/tests/spartacus-s2-consumer-migration.test.ts (8 tests) 194ms
+ ✓ packages/rules/tests/regression/runtime-a-all-player-targets.test.ts (5 tests) 1351ms
+   ✓ Mana Burn settles full target sets (eligible: true, changes eligibility: false)  407ms
+   ✓ Mana Burn settles full target sets (eligible: false, changes eligibility: false)  307ms
+   ✓ Mana Burn settles full target sets (eligible: true, changes eligibility: true)  305ms
+ ✓ packages/rules/tests/regression/servant-production-intake-20261129.test.ts (20 tests) 5745ms
+   ✓ Selective servant production intake on the real seven-seat roster > servant.astolfo initializes its exact printed skills/deck, projects and restores through normal production  435ms
+   ✓ Selective servant production intake on the real seven-seat roster > servant.barghest initializes its exact printed skills/deck, projects and restores through normal production  367ms
+   ✓ Selective servant production intake on the real seven-seat roster > servant.billy initializes its exact printed skills/deck, projects and restores through normal production  410ms
+   ✓ Selective servant production intake on the real seven-seat roster > servant.hassan initializes its exact printed skills/deck, projects and restores through normal production  376ms
+   ✓ Selective servant production intake on the real seven-seat roster > servant.hokusai initializes its exact printed skills/deck, projects and restores through normal production  376ms
+   ✓ Selective servant production intake on the real seven-seat roster > servant.ibaraki initializes its exact printed skills/deck, projects and restores through normal production  351ms
+   ✓ Selective servant production intake on the real seven-seat roster > servant.muramasa initializes its exact printed skills/deck, projects and restores through normal production  375ms
+   ✓ Selective servant production intake on the real seven-seat roster > servant.oberon initializes its exact printed skills/deck, projects and restores through normal production  352ms
+   ✓ Selective servant production intake on the real seven-seat roster > servant.ozymandias initializes its exact printed skills/deck, projects and restores through normal production  352ms
+   ✓ Selective servant production intake on the real seven-seat roster > servant.siegfried initializes its exact printed skills/deck, projects and restores through normal production  358ms
+   ✓ Selective servant production intake on the real seven-seat roster > servant.sigurd initializes its exact printed skills/deck, projects and restores through normal production  357ms
+   ✓ Selective servant production intake on the real seven-seat roster > servant.stheno initializes its exact printed skills/deck, projects and restores through normal production  352ms
+   ✓ Selective servant production intake on the real seven-seat roster > servant.suzuka initializes its exact printed skills/deck, projects and restores through normal production  353ms
+   ✓ Selective servant production intake on the real seven-seat roster > servant.tesla initializes its exact printed skills/deck, projects and restores through normal production  365ms
+   ✓ Selective servant production intake on the real seven-seat roster > servant.xiangyu initializes its exact printed skills/deck, projects and restores through normal production  340ms
+ ✓ scripts/tests/phase3-a111-current-main-execution-matrix.test.ts (5 tests) 2076ms
+   ✓ P3-E04-A111 current-main execution matrix > recomputes the frozen 111/944 accounting and separates allowed batch overlap from illegal duplicates  467ms
+   ✓ P3-E04-A111 current-main execution matrix > does not hide current-main material outside the accepted numerator  407ms
+   ✓ P3-E04-A111 current-main execution matrix > does not promote family names or unbound reports to identity execution evidence  392ms
+   ✓ P3-E04-A111 current-main execution matrix > uses only allowed currentMainStatus values and remains stable except for generatedAt  807ms
+ ✓ scripts/tests/phase3-a112-gap-decomposition.test.ts (4 tests) 1322ms
+   ✓ P3-E04-A112 accepted 111 gap decomposition > keeps A111 accounting unchanged and distinguishes registry diagnosis  358ms
+   ✓ P3-E04-A112 accepted 111 gap decomposition > does not authorize a batch from a gap classification  314ms
+   ✓ P3-E04-A112 accepted 111 gap decomposition > is deterministic apart from generatedAt  615ms
+
+ Test Files  7 passed (7)
+      Tests  56 passed (56)
+   Start at  23:21:54
+   Duration  21.80s (transform 2.22s, setup 0ms, collect 5.69s, tests 12.39s, environment 2ms, prepare 1.36s)
+

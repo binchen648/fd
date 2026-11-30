@@ -1,0 +1,15 @@
+D:\fd-validation\servant-production-intake-20261129\scripts\compile-playtest-content-pack.ts:64
+    throw new Error(`Playtest pack has ${blockingIssues.length} blocking issue(s):\n${details}`);
+          ^
+
+Error: Playtest pack has 2 blocking issue(s):
+MISSING_IMAGE: servant.euryale.skill.sc-euryale-1 references missing image chm-extract/图包/ScreenShot_2025-11-01_160404_490.png
+MISSING_IMAGE: servant.euryale.skill.sc-euryale-3 references missing image chm-extract/图包/ScreenShot_2025-11-01_160409_161.png
+    at compilePlaytestContentPack (D:\fd-validation\servant-production-intake-20261129\scripts\compile-playtest-content-pack.ts:64:11)
+    at runCli (D:\fd-validation\servant-production-intake-20261129\scripts\compile-playtest-content-pack.ts:120:18)
+    at <anonymous> (D:\fd-validation\servant-production-intake-20261129\scripts\compile-playtest-content-pack.ts:139:3)
+    at ModuleJob.run (node:internal/modules/esm/module_job:430:25)
+    at async onImport.tracePromise.__proto__ (node:internal/modules/esm/loader:661:26)
+    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:101:5)
+
+Node.js v24.13.1

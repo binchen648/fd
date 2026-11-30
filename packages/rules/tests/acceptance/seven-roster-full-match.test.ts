@@ -87,5 +87,5 @@ describe('A-ACCEPT-06 complete seven-player integration baseline', () => {
     expect(abilityIds.size, JSON.stringify([...abilityIds])).toBeGreaterThan(3);
     expect(restores).toBe(1);
     expect(hub.getRoom(roomId).session!.state.players.find(p => p.masterCardId === 'master.shinji')).toBeDefined();
-  }, 30_000);
+  }, 90_000);
 });

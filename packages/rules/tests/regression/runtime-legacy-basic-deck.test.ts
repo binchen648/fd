@@ -31,6 +31,7 @@ describe('B22 locked Reference numeric basic attacks', () => {
     const { library } = compileLoadedPlaytestPack(loadPlaytestContentPack(packPath, {workspaceRoot: process.cwd()}));
     const archives = ['b16-suzuka-historical-roster.json', 'b15-tesla-historical-timing.json'].map(name =>
       JSON.parse(readFileSync(`packages/rules/tests/fixtures/${name}`, 'utf8')));
+    library.rules.archives = library.rules.archives.filter(existing => !archives.some(archive => archive.id === existing.id));
     library.rules.archives.push(...archives);
     const pack = compileExecutableCardPack(library);
     for (const archive of archives) {

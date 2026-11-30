@@ -1,0 +1,11 @@
+
+ RUN  v3.2.7 D:/fd-validation/servant-production-intake-20261129
+
+ ✓ |unit| scripts/tests/test-tiers-performance.test.ts (13 tests) 13ms
+[test-performance] root: 0 exceed recorded old budgets; 0 comparable-duration regressions. D:\fd-validation\servant-production-intake-20261129\artifacts\test-performance\root.json
+
+ Test Files  1 passed (1)
+      Tests  13 passed (13)
+   Start at  23:41:27
+   Duration  1.49s (transform 115ms, setup 0ms, collect 740ms, tests 13ms, environment 0ms, prepare 192ms)
+

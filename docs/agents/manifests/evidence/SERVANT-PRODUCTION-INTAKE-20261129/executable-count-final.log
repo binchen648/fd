@@ -1,0 +1,10 @@
+
+ RUN  v3.2.7 D:/fd-validation/servant-production-intake-20261129
+
+ ✓ packages/rules/tests/executable-card-pack.test.ts (98 tests | 97 skipped) 245ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed | 97 skipped (98)
+   Start at  19:10:10
+   Duration  1.88s (transform 862ms, setup 0ms, collect 1.30s, tests 245ms, environment 0ms, prepare 95ms)
+

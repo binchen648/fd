@@ -1,0 +1,11 @@
+
+ RUN  v3.2.7 D:/fd-validation/servant-production-intake-20261129
+
+ ✓ |runtime| packages/rules/tests/regression/servant-production-intake-20261129.test.ts (20 tests | 19 skipped) 10ms
+[test-performance] root: 0 exceed recorded old budgets; 0 comparable-duration regressions. D:\fd-validation\servant-production-intake-20261129\artifacts\test-performance\root.json
+
+ Test Files  1 passed (1)
+      Tests  1 passed | 19 skipped (20)
+   Start at  23:42:41
+   Duration  4.01s (transform 2.11s, setup 0ms, collect 3.23s, tests 10ms, environment 0ms, prepare 197ms)
+

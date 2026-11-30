@@ -1,0 +1,16 @@
+[
+  {
+    "fixture": "packages/rules/tests/fixtures/stheno-consumer-migration-frozen-179b637d.json",
+    "sourceCommit": "179b637d72f9ec1c37fbb22f2b365ece5c2e6883",
+    "sourcePath": "data/authoring/servants/servant.stheno.json",
+    "sha256": "ff23d09f28388c5665881522a304695bbf2c9ae0df74fdb27162954447c855f1",
+    "purpose": "Preserve exact historical migration/F1 contracts; production behavior separately checked using completed B archive"
+  },
+  {
+    "fixture": "packages/rules/tests/fixtures/siegfried-s2-consumer-migration-frozen-179b637d.json",
+    "sourceCommit": "179b637d72f9ec1c37fbb22f2b365ece5c2e6883",
+    "sourcePath": "data/authoring/servants/servant.siegfried.json",
+    "sha256": "af8f5999b19841b45098eca71975f80f95444d7553061679b0f754254914d73c",
+    "purpose": "Preserve exact historical migration/F1 contracts; production behavior separately checked using completed B archive"
+  }
+]

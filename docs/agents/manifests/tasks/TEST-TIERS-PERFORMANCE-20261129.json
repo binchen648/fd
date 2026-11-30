@@ -1,0 +1,63 @@
+{
+  "taskId": "TEST-TIERS-PERFORMANCE-20261129",
+  "owner": "A",
+  "baseCommit": "f2ed337ec9293dbeacb82c3d09a51d68d40bccd8",
+  "branch": "codex/servant-production-intake-20261129",
+  "worktree": "D:/fd-validation/servant-production-intake-20261129",
+  "reservedFiles": [
+    "vitest.config.ts",
+    "apps/server/vitest.config.ts",
+    "apps/client/vitest.config.ts",
+    ".github/workflows/test.yml",
+    "scripts/testing/test-policy.ts",
+    "scripts/testing/performance-reporter.ts",
+    "scripts/testing/performance-baseline.json",
+    "scripts/tests/test-tiers-performance.test.ts",
+    "packages/rules/tests/match-session.test.ts",
+    "packages/rules/tests/acceptance/seven-roster-full-match.test.ts",
+    "packages/rules/tests/regression/full-seven-player-match.test.ts",
+    "apps/server/src/full-seven-player-match.test.ts",
+    "docs/agents/manifests/tasks/TEST-TIERS-PERFORMANCE-20261129.json",
+    "docs/agents/manifests/reservations/TEST-TIERS-PERFORMANCE-20261129.json",
+    "docs/agents/manifests/receipts/TEST-TIERS-PERFORMANCE-20261129.json",
+    "docs/agents/manifests/evidence/TEST-TIERS-PERFORMANCE-20261129/**",
+    "docs/reviews/phase3/TEST-TIERS-PERFORMANCE-20261129-review.json"
+  ],
+  "allowedScope": "Explicitly user-authorized test budgets: preserve stricter existing5s unit default within L1cap10s; Runtime20s; full-match90s. Preserve serial files, tests and assertions. Report duration, limits and historical comparisons; save CI artifacts. No gameplay changes.",
+  "forbiddenScope": [
+    "Skip/delete tests or weaken assertions",
+    "Infinite waits",
+    "Claim raised timeouts fix performance",
+    "Gameplay changes",
+    "Bypass gates"
+  ],
+  "acceptanceCriteria": [
+    "Tier budgets correct",
+    "Pre/post file collection same apart from new policy tests",
+    "Honest timing/history/old-budget warnings",
+    "Independent review and Receipt validation",
+    "Full root/client/server CI and typecheck/build"
+  ],
+  "requiredTests": [
+    "Policy/reporting red-green",
+    "CI file-list parity",
+    "Complete root/client/server CI",
+    "Independent review"
+  ],
+  "authorization": "Latest user explicitly authorizes bounded timeout tier changes and full CI; supersedes previous ban for this task only.",
+  "value": "Keep integration/playable-pool delivery separate from honest bounded performance budgets.",
+  "status": "INDEPENDENT_REVIEW_PASS_CI_PENDING",
+  "implementationNotes": [
+    "Ordinary5s default retained; Runtime20s including previous15s signature case;5fullcases90s",
+    "Failed historical timings retained only for legacy-limit warnings; completed-baseline comparisons requirepassed status",
+    "Runtime214files/unit89files;303files=302previous+1policy,no drops/duplicates",
+    "143cases collected for effective budgets,0test bodies executed",
+    "Restore prior per-case reports bycurrent/basebranch, expose missing history aswarning, uploadcurrenthistory even onfailure",
+    "CI46339112412:303files,2675passed1skipped;client/serverpassed;rootexit1onlyonTaskUpdateRPC60s. Minimalforkrepro:2x40msCPUblockswith60msRPCfails;yieldbetweensucceeds. Scope:synchronouscomplete-matchtestdriveronly."
+  ],
+  "candidateSha": "fc7a70d95d1665843f980be04ba28cebc688b372",
+  "testResult": "Policy18/18; config/reporter tsc0;303files unchanged+1;143cases collected0executed confirm5full90s,Runtime20s,unit5s; RPC increment:5/5 realtargetedfullcase,scaledRPCred/green,projectbuild0",
+  "review": "PASS /root/test_tiers_final_review onfc7a70d9",
+  "reviewThread": "https://github.com/binchen648/fd/pull/704#issuecomment-7267054694",
+  "synchronization": "Joint reviewed source2011cebb; independent attestation94238ba4; full protected root/client/serverCI,typecheck/build pending"
+}
