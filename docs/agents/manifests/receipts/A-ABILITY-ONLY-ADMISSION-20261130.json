@@ -1,0 +1,63 @@
+{
+  "schemaVersion": "1.0",
+  "taskId": "A-ABILITY-ONLY-ADMISSION-20261130",
+  "baseCommit": "ad6d4357b597e097aebe179580870a03599abd14",
+  "candidateSha": "8e13e41ba1f687c8cf934056fcc2b1442f98d7f5",
+  "branch": "codex/a-ability-only-admission-20261130",
+  "worktree": "D:/fd-validation/a-ability-only-admission-20261130",
+  "dirtyState": true,
+  "workingTreeDiffSha256": "548f96480e24d544c1e2ff0dba48db0425b65c097e38b7ea18ea693a9f6cd2b1",
+  "changedFiles": [
+    "docs/agents/manifests/evidence/A-ABILITY-ONLY-ADMISSION-20261130/A-TO-B.json",
+    "docs/agents/manifests/evidence/A-ABILITY-ONLY-ADMISSION-20261130/INDEPENDENT-REVIEW.md",
+    "docs/agents/manifests/evidence/A-ABILITY-ONLY-ADMISSION-20261130/REPORT.md",
+    "docs/agents/manifests/evidence/A-ABILITY-ONLY-ADMISSION-20261130/activation-ledger-final.log",
+    "docs/agents/manifests/evidence/A-ABILITY-ONLY-ADMISSION-20261130/build-review-context.mjs",
+    "docs/agents/manifests/evidence/A-ABILITY-ONLY-ADMISSION-20261130/build.log",
+    "docs/agents/manifests/evidence/A-ABILITY-ONLY-ADMISSION-20261130/first-green.log",
+    "docs/agents/manifests/evidence/A-ABILITY-ONLY-ADMISSION-20261130/full-green.log",
+    "docs/agents/manifests/evidence/A-ABILITY-ONLY-ADMISSION-20261130/gate-b.log",
+    "docs/agents/manifests/evidence/A-ABILITY-ONLY-ADMISSION-20261130/passive-fixture-final.log",
+    "docs/agents/manifests/evidence/A-ABILITY-ONLY-ADMISSION-20261130/red-contract.log",
+    "docs/agents/manifests/evidence/A-ABILITY-ONLY-ADMISSION-20261130/red.log",
+    "docs/agents/manifests/evidence/A-ABILITY-ONLY-ADMISSION-20261130/reviewer-test-transcript.log",
+    "docs/agents/manifests/receipts/A-ABILITY-ONLY-ADMISSION-20261130.json",
+    "docs/agents/manifests/reservations/A-ABILITY-ONLY-ADMISSION-20261130.json",
+    "docs/agents/manifests/tasks/A-ABILITY-ONLY-ADMISSION-20261130.json",
+    "packages/rules/src/ability/executable-card-pack.ts",
+    "packages/rules/src/ability/interpreter.ts",
+    "packages/rules/src/ability/loader.ts",
+    "packages/rules/src/ability/types.ts",
+    "packages/rules/tests/regression/runtime-ability-only-admission.test.ts"
+  ],
+  "commands": [
+    {
+      "cmd": "Independent reviewer Node20.20.2 node_modules/vitest/vitest.mjs run packages/rules/tests/regression/runtime-ability-only-admission.test.ts --maxWorkers 1 --no-color (tool-output transcript, not rerun)",
+      "cwd": "D:/fd-validation/a-ability-only-admission-20261130",
+      "logPath": "docs/agents/manifests/evidence/A-ABILITY-ONLY-ADMISSION-20261130/reviewer-test-transcript.log",
+      "logSha256": "1fd812a078ae16658f56af2a5d7d12ae53ad722edcf20ff3b3693afa5179d953",
+      "exitCode": 0
+    },
+    {
+      "cmd": "node20 node_modules/typescript/bin/tsc -b packages/rules",
+      "cwd": "D:/fd-validation/a-ability-only-admission-20261130",
+      "logPath": "docs/agents/manifests/evidence/A-ABILITY-ONLY-ADMISSION-20261130/build.log",
+      "logSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "exitCode": 0
+    }
+  ],
+  "tests": {
+    "collected": 43,
+    "passed": 43,
+    "failed": 0,
+    "skipped": 0,
+    "collectionComplete": true
+  },
+  "unverified": [
+    "Production source-verified content migration/regeneration and3039 integration remain B/content follow-up. Currentmain/sandbox still lacks mode; no livebug closure claimed.",
+    "No completeCI/full7seat11round/browserrun under scopedGateB; related116consumer cases reused from earlier composite log (its onlyfailure was nowcorrectedpassivefixture).",
+    "Reviewer raw stdout kept in independent toolcontext; checked transcript explicitly labeled, not presented as a newrun or native runner logfile."
+  ],
+  "reviewer": "/root/test_tiers_final_review PASS on8e13e41",
+  "timestamp": "2026-11-30T08:23:24.287367+00:00"
+}

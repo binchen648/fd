@@ -41,8 +41,10 @@
     "tsc -b packages/rules"
   ],
   "gate": "B",
-  "status": "IMPLEMENTED_REVIEW_PENDING",
+  "status": "A_RUNTIME_COMPLETE_B_CONTENT_MIGRATION_PENDING",
   "indexStatus": "Global fdkb UNKNOWN for newtask/mode; task-local original fdkb builder used at review, no global index override",
   "ownerAcceptance": "A accepts Runtime/Consumer impact of user-approved field; B semantics frozen at supplied commits. No rule change.",
-  "implementationScope": "4source files;9insertions3deletions; no B or shared sandbox changes"
+  "implementationScope": "4source files;9insertions3deletions; no B or shared sandbox changes",
+  "candidateSha": "8e13e41ba1f687c8cf934056fcc2b1442f98d7f5",
+  "review": "PASS /root/test_tiers_final_review"
 }
