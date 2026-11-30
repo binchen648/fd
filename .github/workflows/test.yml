@@ -8,6 +8,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   test:
@@ -27,6 +28,27 @@ jobs:
       
       - name: Install dependencies
         run: npm ci
+
+      - name: Restore previous completed timing observations
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PERF_HEAD_BRANCH: ${{ github.head_ref || github.ref_name }}
+          PERF_BASE_BRANCH: ${{ github.base_ref || 'main' }}
+        run: |
+          mkdir -p artifacts/test-performance
+          if ! gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?per_page=100" > "$RUNNER_TEMP/performance-artifacts.json"; then
+            echo "::warning::Timing history unavailable; current observations will still be saved."
+            exit 0
+          fi
+          prior=$(jq -r '[.artifacts[] | select(.expired == false and (.name | startswith("test-performance-")))] | sort_by(.created_at) | reverse | (map(select(.workflow_run.head_branch == env.PERF_HEAD_BRANCH)) + map(select(.workflow_run.head_branch == env.PERF_BASE_BRANCH))) | first | select(. != null) | [.workflow_run.id, .name] | @tsv' "$RUNNER_TEMP/performance-artifacts.json")
+          if [ -z "$prior" ]; then
+            echo "No completed timing history yet; failed legacy observations are not performance baselines."
+            exit 0
+          fi
+          read -r prior_run prior_artifact <<< "$prior"
+          if ! gh run download "$prior_run" --repo "$GITHUB_REPOSITORY" --name "$prior_artifact" --dir artifacts/test-performance; then
+            echo "::warning::Previous timing artifact could not be downloaded; no comparable history claimed."
+          fi
       
       - name: TypeScript check
         id: typecheck

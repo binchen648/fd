@@ -46,5 +46,12 @@
   ],
   "authorization": "Latest user explicitly authorizes bounded timeout tier changes and full CI; supersedes previous ban for this task only.",
   "value": "Keep integration/playable-pool delivery separate from honest bounded performance budgets.",
-  "status": "PREFLIGHT"
+  "status": "AWAIT_REVIEW_FIXES_RECHECK",
+  "implementationNotes": [
+    "Ordinary5s default retained; Runtime20s including previous15s signature case;5fullcases90s",
+    "Failed historical timings retained only for legacy-limit warnings; completed-baseline comparisons requirepassed status",
+    "Runtime214files/unit89files;303files=302previous+1policy,no drops/duplicates",
+    "143cases collected for effective budgets,0test bodies executed",
+    "Restore prior per-case reports bycurrent/basebranch, expose missing history aswarning, uploadcurrenthistory even onfailure"
+  ]
 }
