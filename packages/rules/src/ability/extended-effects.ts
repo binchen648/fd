@@ -1,3 +1,4 @@
+import { recordFirstActivationRound } from './first-activation-value';
 /**
  * Extended effect handlers for 5 servants
  * This module adds support for new effect types needed by:
@@ -210,6 +211,7 @@ export function resolveExtendedEffect(
             faceDown: false,
             playedRound: state.round.roundNumber,
           };
+          recordFirstActivationRound(state, target.instanceId);
         }
       }
       pushMasterDirective(state, controllerId, effect, { ...directiveContext(context), definitionId, activated: target ? 1 : 0 });
@@ -262,6 +264,7 @@ export function resolveExtendedEffect(
         faceDown: false,
         playedRound: state.round.roundNumber,
       };
+      recordFirstActivationRound(state, support.instanceId);
       const store = modeState(state);
       store.supportShotAttachments = store.supportShotAttachments || [];
       store.supportShotAttachments.push({

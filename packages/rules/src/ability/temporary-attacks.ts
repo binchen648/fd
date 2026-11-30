@@ -178,6 +178,7 @@ export function dissolveTemporaryAttacks(state: GameState, options: {preserveSou
   runtime.responseWindows = runtime.responseWindows.filter(window => window.choices.length > 0);
   for (const id of removed) {
     delete runtime.cardState[id];
+    if (runtime.firstActivationRoundByCard) delete runtime.firstActivationRoundByCard[id];
   }
 }
 

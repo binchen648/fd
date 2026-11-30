@@ -60,6 +60,7 @@ import {
   restoreBattlefieldAttackOfferServerAuthority, type BattlefieldAttackOfferServerAuthoritySeal,
 } from './ability/battlefield-attack-offer-authority';
 import { declaredStoredCardValueIds } from './ability/loader';
+import { firstActivationStoredValueId } from './ability/first-activation-value';
 import { clearTransientCardTransformState, isStoredCardValueId } from './ability/card-instance-state';
 import { assertExecutableCardPack, type ExecutableCardPack } from './ability/executable-card-pack';
 import { isAcceptedLowerVpLoneBattlefieldDeploymentAbility } from './ability/deployment-destinations';
@@ -1459,6 +1460,10 @@ function isRestoreGameState(value: unknown, packKind: MatchSessionRestorePackKin
       isAcceptedPhysicalCardReplayGrowthAbility(ability) || isSourcePlayVpLossAbility(ability))) return false;
   }
   for (const [id, physical] of Object.entries(cardRuntime.cardState)) {
+    const firstValueSource = physicalCards.get(id);
+    if (physical.active && !physical.faceDown && firstValueSource &&
+        firstActivationStoredValueId(cardRuntime.pack.cards[firstValueSource.definitionId]) !== undefined &&
+        firstActivationRounds?.[id] === undefined) return false;
     if (physical.reactionMovementBasePowerDoubled && !abilitiesFor(id).some(isAcceptedMovedSourceDoubleAbility)) return false;
     const castle = physical.sourceLocationBasicBasePowerMultiplier;
     if (castle) {

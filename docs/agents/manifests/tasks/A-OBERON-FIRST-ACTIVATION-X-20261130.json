@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "taskId": "A-OBERON-FIRST-ACTIVATION-X-20261130",
+  "owner": "A",
+  "baseCommit": "ad6d4357b597e097aebe179580870a03599abd14",
+  "branch": "codex/a-oberon-first-activation-x-20261130",
+  "worktree": "D:/fd-validation/a-oberon-first-activation-x-20261130",
+  "reservedFiles": [
+    "packages/rules/src/ability/first-activation-value.ts",
+    "packages/rules/src/ability/loader.ts",
+    "packages/rules/src/ability/interpreter.ts",
+    "packages/rules/src/ability/extended-effects.ts",
+    "packages/rules/src/ability/resolution-dataflow.ts",
+    "packages/rules/src/match-session.ts",
+    "packages/rules/tests/regression/runtime-oberon-first-activation-x.test.ts",
+    "docs/agents/manifests/tasks/A-OBERON-FIRST-ACTIVATION-X-20261130.json",
+    "docs/agents/manifests/reservations/A-OBERON-FIRST-ACTIVATION-X-20261130.json",
+    "docs/agents/manifests/receipts/A-OBERON-FIRST-ACTIVATION-X-20261130.json",
+    "docs/agents/manifests/evidence/A-OBERON-FIRST-ACTIVATION-X-20261130/**",
+    "packages/rules/src/ability/temporary-attacks.ts"
+  ],
+  "frozenContractCommit": "93aebec1fd2f3822a9db1d449bf6ca68b5dd1e7c",
+  "allowedScope": "Existing native firstactivation effect: capture globalround at actual earliestactivation, immutable perinstance; reuse existing card.storedValue AST and ledger for power/VP; ordinary/effect/flip/copy entrypoints; restore validation. Source-verified Bface used as contractfixture only.",
+  "forbiddenScope": [
+    "B authoring/generated edits",
+    "3039 dirtysandbox",
+    "Unrelated ability_only task or wholeBmerge",
+    "New public formula field",
+    "FullCI/full7seat11round"
+  ],
+  "ruling": "User20261130: global roundnumber (normal firsttrue-name activationR8 =>X8); preserve earlier legitimate firstactivation per original text. No servanttenure counter.",
+  "value": "Close one coherent native firstactivation/power/reward/lifecycle gap without reimplementing old runtime or guessing tenure.",
+  "acceptanceCriteria": [
+    "Actual earliestactivation captures once and before power/reward use",
+    "Native permanent storedValue power reads sameledger; normal storedvalues unaffected",
+    "Hand3mana pays3,2mana atomicreject; hidden/facedown doesnotcaptureuntilfaceup",
+    "Close/reopen/roundadvance/revealrestore preserveX",
+    "Independentreview+Receipt+Bhandoff; producer migration not represented asproductionclosure"
+  ],
+  "requiredTests": [
+    "New minimal red/green realSession cases",
+    "Related OBE/printed power/copy/resolution consumers",
+    "tsc-b rules"
+  ],
+  "gate": "B",
+  "status": "IMPLEMENTED_REVIEW_PENDING",
+  "ownerAcceptance": "A accepts generic consumer support using existing card.storedValue shape; no new external field. B must bind final AST and remove blocked_runtime after joint verification.",
+  "scopeAddendum": "SameOwner adds existing temporary dissolution consumer: newly captured copied-card ledger must be deleted only when that physical temporary instance is destroyed, never ordinary close.",
+  "testResult": "9files194/194;projection1targetpass;rulesbuild0",
+  "producerLimit": "B AST binding/generatedmigration and S1 declaration_reveal mapping remain; typed source fixtures not production admission"
+}
