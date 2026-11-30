@@ -1,0 +1,18 @@
+node:internal/modules/run_main:123
+    triggerUncaughtException(
+    ^
+
+AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+
+15000 !== 20000
+
+    at file:///D:/fd-validation/servant-production-intake-20261129/docs/agents/manifests/evidence/TEST-TIERS-PERFORMANCE-20261129/collect-budgets.mjs:23:31
+    at process.processTicksAndRejections (node:internal/process/task_queues:95:5) {
+  generatedMessage: true,
+  code: 'ERR_ASSERTION',
+  actual: 15000,
+  expected: 20000,
+  operator: 'strictEqual'
+}
+
+Node.js v20.20.2

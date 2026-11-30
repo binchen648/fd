@@ -1,0 +1,58 @@
+
+ RUN  v3.2.7 D:/fd-validation/servant-production-intake-20261129
+
+ ❯ |unit| scripts/tests/test-tiers-performance.test.ts (14 tests | 1 failed | 13 skipped) 10ms
+   ↓ bounded test tier policy > preserves both CLI exclude syntaxes in every tier and does not invent exclusions
+   ↓ bounded test tier policy > preserves strict unit limits and assigns Runtime a 20s default without file contention
+   ↓ bounded test tier policy > gives complete-match cases a finite 90s budget in packages/rules/tests/match-session.test.ts
+   ↓ bounded test tier policy > gives complete-match cases a finite 90s budget in packages/rules/tests/acceptance/seven-roster-full-match.test.ts
+   ↓ bounded test tier policy > gives complete-match cases a finite 90s budget in packages/rules/tests/regression/full-seven-player-match.test.ts
+   ↓ bounded test tier policy > gives complete-match cases a finite 90s budget in apps/server/src/full-seven-player-match.test.ts
+   ↓ bounded test tier policy > keeps functional pass distinct from exceeding the recorded old performance budget
+   ↓ bounded test tier policy > does not invent a duration, baseline or regression for a skipped or unmatched test
+   × bounded test tier policy > retains failed timeout observations without treating them as completed performance baselines 9ms
+     → expected { file: 'full.test.ts', …(14) } to match object { state: 'passed', …(5) }
+(11 matching properties omitted from actual)
+   ↓ bounded test tier policy > records cross-environment timing differences without declaring comparable regressions
+   ↓ bounded test tier policy > rejects an invalid or unlimited timeout 0
+   ↓ bounded test tier policy > rejects an invalid or unlimited timeout -1
+   ↓ bounded test tier policy > rejects an invalid or unlimited timeout Infinity
+   ↓ bounded test tier policy > rejects an invalid or unlimited timeout NaN
+[test-performance] root: 0 exceed recorded old budgets; 0 comparable-duration regressions. D:\fd-validation\servant-production-intake-20261129\artifacts\test-performance\root.json
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |unit| scripts/tests/test-tiers-performance.test.ts > bounded test tier policy > retains failed timeout observations without treating them as completed performance baselines
+AssertionError: expected { file: 'full.test.ts', …(14) } to match object { state: 'passed', …(5) }
+(11 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  {
+-   "comparableDuration": false,
+-   "deltaMs": null,
++   "deltaMs": 22000,
+    "exceedsOldLimit": true,
+-   "previousState": "failed",
+-   "regressionWarning": false,
++   "regressionWarning": true,
+    "state": "passed",
+  }
+
+ ❯ scripts/tests/test-tiers-performance.test.ts:43:17
+     41|       platform:process.platform,nodeMajor:Number(process.versions.node…
+     42|     const row=describeTiming({file:'full.test.ts',name:'full',fullName…
+     43|     expect(row).toMatchObject({state:'passed',previousState:'failed',e…
+       |                 ^
+     44|       comparableDuration:false,deltaMs:null,regressionWarning:false});
+     45|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 13 skipped (14)
+   Start at  09:51:23
+   Duration  752ms (transform 58ms, setup 0ms, collect 360ms, tests 10ms, environment 0ms, prepare 102ms)
+

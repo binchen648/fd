@@ -1,0 +1,18 @@
+{
+  "schemaVersion": "fd-phase3-review-attestation-v1",
+  "taskId": "TEST-TIERS-PERFORMANCE-20261129",
+  "candidateSha": "2011cebbb96f42cfa875df3da6de25d5bc295d83",
+  "reviewer": "/root/test_tiers_final_review",
+  "conclusion": "PASS",
+  "reviewThread": "https://github.com/binchen648/fd/pull/704#issuecomment-7266693562",
+  "checks": [
+    "Policy18/18 Node20.20.2",
+    "Collection303=302old+1new,0missing/duplicates,214Runtime89unit",
+    "143case collection0executed,5full90s/Runtime20s/unit5s",
+    "Receipt Validator0/errors[]/VALID_WITH_UNVERIFIED",
+    "No gameplay/skip/assertion reductions; failed observations not performance baselines"
+  ],
+  "unverified": [
+    "Full remoteCI/typecheck/build pending"
+  ]
+}

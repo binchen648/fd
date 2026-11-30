@@ -59,7 +59,7 @@
   "allowedScope": "Selective exact frozen B114 archives into production authoring and pack; compile generated library; add real seven-seat swap focused initialization/restore and existing direct ability tests. Existing printed semantics immutable. Exclude blocked characters; update exact CLI roster count assertions as required by legitimate pool expansion. Correct only admitted-roster duplicate fixture insertion/old absence assertions in five directly affected historical capability test fixtures; preserve all business/rollback assertions. Preserve immutable historical Stheno two-skill migration fixture and update exact admitted/non-admitted boundary tests for Stheno/Oberon. Regenerate paired evidence-report artifact as required by standard deterministic generated-content verifier. Repair only remote-discovered admission-affected history tests, freeze Hokusai pre-intake migration contract exactly; stabilize Dash fixture with reference7; assert3new accepted registry entries and39new frozen authoring identities without awarding credit. No Runtime or timeout changes.",
   "forbiddenScope": [
     "Shared Runtime source changes",
-    "Timeout fixes or timeout/assertion relaxation",
+    "Unapproved timeout changes or assertion reductions; approved budgets are owned by TEST-TIERS-PERFORMANCE-20261129",
     "Whole B branch merge",
     "Inventing printed semantics or altering B source candidates",
     "Local full-game or unrelated E2E",
@@ -99,12 +99,12 @@
     "valkyrie",
     "xiangyu"
   ],
-  "status": "INCREMENT_REVIEW_PASS_CI_PENDING",
+  "status": "JOINT_SOURCE_REVIEW_PASS_CI_PENDING",
   "knownBlockers": [
     "Main10s full-match timeout deferred by user; protected gates remain"
   ],
   "value": "Increase playable servant pool with delivered Runtime and frozen B content",
-  "review": "PASS /root/servant_intake_final_review on c7edba3e increment; original ad74abad review inherited",
+  "review": "c7edba admission dependency PASS;2011cebb test-policy PASS; completeCI pending",
   "candidateServants": [
     "astolfo",
     "barghest",
@@ -128,11 +128,12 @@
     "tezcat": "Frozen B114 Warrior text contradicts later user-authoritative printed card/ruling",
     "darius": "S2 three has_card_id aliases collapse to identical ID, +1 applied3times; actual5 not3 power"
   },
-  "candidateSha": "c7edba3e3140e85c883ed7639d42ffd676980db1",
+  "candidateSha": "2011cebbb96f42cfa875df3da6de25d5bc295d83",
   "actualProductionServants": 26,
   "actualIncomingServants": 15,
   "testResult": "First remote2640pass15fail1skip;11non-timeout failures repaired in56/56 targeted cases; final Dash9/9 and tsc0;4fulltimeouts deferred",
-  "latestCandidateCommit": "c7edba3e3140e85c883ed7639d42ffd676980db1",
-  "reviewThread": "https://github.com/binchen648/fd/pull/704#issuecomment-7258106885",
-  "synchronization": "Candidatead74abad independent source review accepted in173dd280; only protected-main gates and merge remain"
+  "latestCandidateCommit": "2011cebbb96f42cfa875df3da6de25d5bc295d83",
+  "reviewThread": "https://github.com/binchen648/fd/pull/704#issuecomment-7266693562",
+  "synchronization": "Candidatead74abad independent source review accepted in173dd280; only protected-main gates and merge remain",
+  "testPolicyTask": "TEST-TIERS-PERFORMANCE-20261129"
 }

@@ -1,0 +1,26 @@
+{
+  "status": "VALID_WITH_UNVERIFIED",
+  "exitCode": 0,
+  "receiptPath": "docs/agents/manifests/receipts/TEST-TIERS-PERFORMANCE-20261129.json",
+  "repoRoot": "D:\\fd-validation\\servant-production-intake-20261129",
+  "legacy": false,
+  "errors": [],
+  "warnings": [
+    "dirty working tree: this receipt is not an immutable candidate commit",
+    "unverified reasons: Complete remote root/client/serverCI,typecheck/build pending; independent source review PASS complete.; Budgets are not a performance optimization: old-budget exceedances and incomplete/failed baselines remain explicit.; Only collection for143case budget audit; no local complete-game run.; At evidence capture only metadata/evidence dirty; tracked patch hashes exact capture; logs individually bound."
+  ],
+  "summary": {
+    "taskId": "TEST-TIERS-PERFORMANCE-20261129",
+    "baseCommit": "f2ed337ec9293dbeacb82c3d09a51d68d40bccd8",
+    "candidateSha": "2011cebbb96f42cfa875df3da6de25d5bc295d83",
+    "dirtyState": true,
+    "collected": 18,
+    "passed": 18,
+    "failed": 0,
+    "skipped": 0,
+    "collectionComplete": true,
+    "reviewer": "/root/test_tiers_final_review PASS",
+    "unverified": 4
+  },
+  "legacyInfo": null
+}

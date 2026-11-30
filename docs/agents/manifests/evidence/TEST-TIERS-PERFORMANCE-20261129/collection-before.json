@@ -1,0 +1,908 @@
+[
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/scripts/tests/engineering-failure-preflight.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/scripts/tests/fd-playtest-v1-docs.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/scripts/tests/fd-skill-semantic-axis-inventory.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/scripts/tests/phase3-a111-current-main-execution-matrix.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/scripts/tests/phase3-a112-gap-decomposition.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/scripts/tests/phase3-b11-diagnostic-api.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/scripts/tests/phase3-b11-observation-gaps.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/scripts/tests/phase3-b11-premise-review-sync.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/scripts/tests/phase3-contract-parity.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/scripts/tests/phase3-coverage.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/scripts/tests/phase3-decision-packets.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/scripts/tests/phase3-e04-s00-a2-current-candidate-sync.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/scripts/tests/phase3-e04-s00-a2-reviewer-a-sync-binding.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/scripts/tests/phase3-e06-post-merge-recount.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/scripts/tests/phase3-e08-b11-coverage-sync.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/scripts/tests/phase3-e09-b11-final-binding.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/scripts/tests/phase3-efp-k03-evidence-contract.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/scripts/tests/phase3-full-roster-audit.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/scripts/tests/phase3-full-roster-capabilities.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/scripts/tests/phase3-full-roster-inventory.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/scripts/tests/phase3-full-roster-semantics.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/scripts/tests/phase3-preflight.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/scripts/tests/phase3-readiness-preflight.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/scripts/tests/phase3-reference-lock.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/scripts/tests/project-paths.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/scripts/tests/run-servant-page-workflow.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/content/tests/review-draft-schema.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/pipeline/tests/card-draft-writer.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/pipeline/tests/card-extractor-types.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/pipeline/tests/card-rename-policy.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/pipeline/tests/local-easyocr.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/pipeline/tests/main-card-locator.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/pipeline/tests/master-main-card-postprocess.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/pipeline/tests/request-builders.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/pipeline/tests/run-servant-page.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/pipeline/tests/servant-card-layout-agent.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/pipeline/tests/servant-folder-materializer.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/pipeline/tests/servant-main-card-postprocess.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/pipeline/tests/servant-main-card-selection.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/pipeline/tests/servant-main-card.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/pipeline/tests/servant-page-orchestrator.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/pipeline/tests/servant-review-routing.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/pipeline/tests/servant-workflow-rules.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/providers/tests/config-validator.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/providers/tests/source-ref.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/providers/tests/structure-prompt.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/providers/tests/vision-prompt.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/ability-interaction-projection.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/amakusa-s1-consumer-migration.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/authoring-interpreter.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/darius-consumer-migration.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/darius-s2-consumer-migration.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/darnic-s1a-consumer-migration.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/executable-card-pack.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/fb2-25-initial-mana-consumer-migration.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/fb2-26-provisioning-consumer-migration.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/fb2-30-master-skill-definition-return.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/fb2-31-event-player-relation.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/fb2-32-source-state-conditions.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/fb2-33-event-combat-outcome.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/fb2-34-combat-reward-distribution.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/fb2-35-round-active-attack-paid-cost-combat-power.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/fb2-36-skill-use-forbid-selectors.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/fb2-37-deployment-destinations.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/fb2-38-current-round-combat-loss-condition.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/fb2-39-game-start-player-status-assignment.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/fb2-40-source-active-round-count.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/fb2-41-current-round-combat-win-condition.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/fb2-42-controlled-card-close-forbid.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/fb2-43-event-location-equals-controller.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/fb2-44-face-up-cards-per-round.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/fb2-45-prebattle-defeat-round-attack-attribute.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/fb2-46-battle-loss-vp-winner-reward.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/fb2-47-controller-defeated-vp-reward.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/fb2-48-combat-opponent-power-vp-reward.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/fb2-49-opponent-close-to-one-interaction.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/fm05-territory-variant-extension.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/helena-consumer-migration.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/kayneth-s3-consumer-migration.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/leonidas-s1-consumer-migration.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/match-room-hub.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/match-room.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/match-session.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/medusa-s2-consumer-migration.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/nero-s1-consumer-migration.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/nobunaga-s3-consumer-migration.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/nursery-consumer-migration.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/outer-god-life-consumer-migration.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/portable-sha256.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/ruler-consumer-migration.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/seven-servant-decks.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/siegfried-s2-consumer-migration.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/spartacus-s2-consumer-migration.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/stheno-consumer-migration.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/pipeline/tests/runners/export-smoke-scenarios.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/pipeline/tests/runners/guardrail-preflight.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/content/src/__tests__/chm-card-types.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/content/src/__tests__/fd-playtest-events.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/content/src/__tests__/guardrail-integration.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/content/src/__tests__/index.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/content/src/__tests__/persistence.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/content/src/__tests__/playtest-content-pack.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/content/src/__tests__/playtest-pack-loader.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/pipeline/tests/validators/guardrail-response.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/pipeline/tests/validators/sample-manifest-coverage.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/pipeline/tests/validators/structure-response.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/pipeline/tests/validators/vision-response.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/src/__tests__/all-card-types.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/src/__tests__/content-bridge.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/src/__tests__/match-session-regressions.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/src/__tests__/real-content-integration.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/acceptance/a-intake-closeout.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/acceptance/b-field-five-closeout.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/acceptance/chaldeas-deck-privacy.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/acceptance/chaldeas-reveal-response.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/acceptance/event-promotion-boundaries.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/acceptance/kayneth-readmission.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/acceptance/resistance-promotion.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/acceptance/seven-roster-aggregate-followup.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/acceptance/seven-roster-combinations.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/acceptance/seven-roster-deployment.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/acceptance/seven-roster-full-match.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/acceptance/seven-roster-repair.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/acceptance/seven-roster-session-effects.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/core/card-source-state.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/core/combat-resolver.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/core/decks.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/core/effect-resolver.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/core/elimination-resolver.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/core/game-loop-action-play.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/core/game-loop-action.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/core/game-loop-battle-cleanup.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/core/game-loop-round-start.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/core/map-engine.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/core/movement.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/core/phase-machine.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/core/scoring-resolver.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/projection/player-match-view.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/achilles-gale-advance.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/action-turn-delivery.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/attack-play-classifier-regression.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/b11-conversion-binding-ownership.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/b11-conversion-classification-api.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/b67-euryale-production-acceptance.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/b67-native-medea-seals-authoring.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/battle-first-loss-delayed-activation-recert.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/battle-loss-resource-trigger.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/battle-loss-servant-reveal.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/battle-loss-state-transform.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/battle-loss-unpreventable-vp-trigger.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/battle-result-optional-extra-vp-trigger.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/battle-result-optional-vp-trigger.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/battle-shared-victory-vp-trigger.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/battle-terminal-gatou-reward.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/battle-terminal-source-card-zone.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/battle-win-unique-create-card-trigger.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/battle-win-unique-luck-trigger.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/battle-winner-conformance.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/card-action-activate.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/card-action-add-to-attack.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/card-action-close.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/card-action-play-source-response.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/card-action-play.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/card-zone-core-direct-action.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/cb-a0-time-alter-origin-bullet.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/complex-skills-regression.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/default-map-without-moon.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/fb2-alter-ego-transform.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/fb2-any-location-except-workshop-movement.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/fb2-ciel-s2-support-definition.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/fb2-deployment-resource-reward.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/fb2-event-rule-executable-bridge.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/fb2-explicit-outside-game-initial-placement.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/fb2-fixed-controller-command-seal-component.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/fb2-fixed-controller-draw.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/fb2-fixed-controller-mana-cost.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/fb2-fixed-controller-resource-component.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/fb2-fixed-controller-set-mana.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/fb2-fixed-source-removal.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/fb2-game-start-fixed-set-mana.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/fb2-game-start-rule-overrides.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/fb2-game-start-skill-provisioning.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/fb2-nonplayable-master-rule-archive.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/fb2-outer-god-life-subsystem.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/fb2-presence-concealment-pre-scoring.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/fb2-required-additional-play.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/fb2-round-number-formula.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/fb2-ruler-seal-subsystem.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/fb2-ryougi-s3-support-definition.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/fb2-saber-magic-resistance.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/fb2-same-battlefield-private-hand-return-interaction.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/fb2-source-play-basic-draw-trigger.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/fb2-terrain-deployment-bonus-metric.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/fd-playtest-v1-7p.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/full-seven-player-match.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/golden-card-content-pipeline.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/golden-flow-2-combat-power-winner-vp.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/interaction-private-optional-runtime.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/interaction-room-boundary.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/jeanne-production-roster.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/kinggil-production-roster.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/lifecycle-source-active-runtime.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/medea-production-roster.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/moon-holy-grail-scenario.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/package-exports.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/production-resolution-bridge.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/replay.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/resolution-dataflow.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/resource-numeric-core-direct-action.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/resource-numeric-room-boundary.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/room-persistence-serialization.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/round-transition.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/runtime-a-all-player-targets.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/runtime-a-ast-s2.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/runtime-a-ast-s3.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/runtime-a-bar-s1.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/runtime-a-bar-s3.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/runtime-a-barghest-s2.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/runtime-a-bil-s1.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/runtime-a-cbt-post-battle.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/runtime-a-dar-s3.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/runtime-a-dav-s2-shop.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/runtime-a-dav-s3.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/runtime-a-dragon-heart.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/runtime-a-f04-advance-facedown.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/runtime-a-facedown-activate.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/runtime-a-gilles-draw.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/runtime-a-has-s2.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/runtime-a-hok-deck.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/runtime-a-hok-s1-s2.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/runtime-a-hsr-s2.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/runtime-a-hsr-s3-01.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/runtime-a-hsr-s3-location.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/runtime-a-ibaraki-b75-deck.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/runtime-a-ibaraki-b75-s3.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/runtime-a-jeanne-s2.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/runtime-a-leo-s2-s3.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/runtime-a-life-next-round.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/runtime-a-mel-s1.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/runtime-a-melusine-s2.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/runtime-a-mur-s1-s2.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/runtime-a-nob-s1.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/runtime-a-nur-s1-restart.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/runtime-a-obe-s1-s2.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/runtime-a-ori-s1-s2.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/runtime-a-ozy-s1-s3.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/runtime-a-ozymandias-s2.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/runtime-a-sasaki-s1.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/runtime-a-sca-s3.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/runtime-a-scathach-s1-defeat.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/runtime-a-scathach-s1-mode.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/runtime-a-scathach-s2.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/runtime-ability-usage-reference.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/runtime-advance-group-play.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/runtime-anastasia-composition.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/runtime-billy-base-multiplier.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/runtime-cannon-round-bonus.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/runtime-copy-capability.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/runtime-copy-x-ruling.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/runtime-cost-aura.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/runtime-euryale-mainline-closure.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/runtime-event-clone-dispatch.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/runtime-gorgon-residual.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/runtime-hand-visibility.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/runtime-legacy-basic-deck.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/runtime-medea-location-consumer.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/runtime-named-deck.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/runtime-no-military.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/runtime-phase-replacement-action-end.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/runtime-preentry-engagement.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/runtime-printed-cost-mainline.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/runtime-residual-cost-aura.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/runtime-restore-explicit-roster.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/runtime-revealed-hand-play.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/runtime-siegfried-b56.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/runtime-sigurd-revealed-source.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/runtime-skadi-castle.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/runtime-stheno-b62.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/runtime-stored-copy-integration.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/runtime-suzuka-wisdom.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/runtime-tesla-mana.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/runtime-tezcat.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/runtime-treasury-business.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/runtime-tristan-pending-power.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/runtime-valkyrie.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/runtime-xiangyu-reaction.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/scenario-matrix-config.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/scenario-matrix-loader.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/seeded-scenario.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/servant-production-intake-20261129.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/setup-create-to-skill-current-lineage.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/shinto-hidden-event-scenario.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/standard-endgame.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/tomoe-independent-action-production.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/regression/trigger-resource-runtime.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/tools/replay.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/schema/game-schema.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/acceptance/runtime-convergence/legality.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/acceptance/runtime-convergence/seal-contract.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/acceptance/runtime-convergence/seals.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/acceptance/runtime-convergence/square-accel.test.ts"
+  },
+  {
+    "file": "D:/fd-validation/servant-production-intake-20261129/packages/rules/tests/acceptance/runtime-convergence/terrain.test.ts"
+  }
+]

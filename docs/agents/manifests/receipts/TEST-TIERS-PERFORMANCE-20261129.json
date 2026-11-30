@@ -1,0 +1,64 @@
+{
+  "schemaVersion": "1.0",
+  "taskId": "TEST-TIERS-PERFORMANCE-20261129",
+  "baseCommit": "f2ed337ec9293dbeacb82c3d09a51d68d40bccd8",
+  "candidateSha": "2011cebbb96f42cfa875df3da6de25d5bc295d83",
+  "branch": "codex/servant-production-intake-20261129",
+  "worktree": "D:/fd-validation/servant-production-intake-20261129",
+  "dirtyState": true,
+  "workingTreeDiffSha256": "cb62cb5416922a6d780187b9e8c96888fa3a3d77d998aac4c31f597fe0ce65ac",
+  "changedFiles": [
+    ".github/workflows/test.yml",
+    "apps/client/vitest.config.ts",
+    "apps/server/src/full-seven-player-match.test.ts",
+    "apps/server/vitest.config.ts",
+    "docs/agents/manifests/reservations/TEST-TIERS-PERFORMANCE-20261129.json",
+    "docs/agents/manifests/tasks/TEST-TIERS-PERFORMANCE-20261129.json",
+    "packages/rules/tests/acceptance/seven-roster-full-match.test.ts",
+    "packages/rules/tests/match-session.test.ts",
+    "packages/rules/tests/regression/full-seven-player-match.test.ts",
+    "scripts/testing/performance-baseline.json",
+    "scripts/testing/performance-reporter.ts",
+    "scripts/testing/test-policy.ts",
+    "scripts/tests/test-tiers-performance.test.ts",
+    "vitest.config.ts"
+  ],
+  "commands": [
+    {
+      "cmd": "npm exec --yes --package=node@20.20.2 -- node node_modules/vitest/vitest.mjs run scripts/tests/test-tiers-performance.test.ts --maxWorkers 1 --no-color",
+      "logPath": "docs/agents/manifests/evidence/TEST-TIERS-PERFORMANCE-20261129/review-fixes-tests.log",
+      "logSha256": "325b8c6e7fe81856ea1ae4dc48f64cf5da88eec6a5ee5128c16bc429678ebf3c",
+      "cwd": "D:/fd-validation/servant-production-intake-20261129",
+      "exitCode": 0
+    },
+    {
+      "cmd": "npm exec --yes --package=node@20.20.2 -- node node_modules/typescript/bin/tsc --noEmit --target ES2020 --module ESNext --moduleResolution Bundler --skipLibCheck --esModuleInterop --resolveJsonModule vitest.config.ts apps/server/vitest.config.ts apps/client/vitest.config.ts scripts/testing/test-policy.ts scripts/testing/performance-reporter.ts",
+      "logPath": "docs/agents/manifests/evidence/TEST-TIERS-PERFORMANCE-20261129/review-fixes-typecheck.log",
+      "logSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cwd": "D:/fd-validation/servant-production-intake-20261129",
+      "exitCode": 0
+    },
+    {
+      "cmd": "npm exec --yes --package=node@20.20.2 -- node --import tsx docs/agents/manifests/evidence/TEST-TIERS-PERFORMANCE-20261129/collect-budgets.mjs",
+      "logPath": "docs/agents/manifests/evidence/TEST-TIERS-PERFORMANCE-20261129/collected-budgets-aligned.log",
+      "logSha256": "6c6c2ade4920d48b8b86c5bde6598a5323245ce43bb312bef420e92ee56b9562",
+      "cwd": "D:/fd-validation/servant-production-intake-20261129",
+      "exitCode": 0
+    }
+  ],
+  "tests": {
+    "collected": 18,
+    "passed": 18,
+    "failed": 0,
+    "skipped": 0,
+    "collectionComplete": true
+  },
+  "unverified": [
+    "Complete remote root/client/serverCI,typecheck/build pending; independent source review PASS complete.",
+    "Budgets are not a performance optimization: old-budget exceedances and incomplete/failed baselines remain explicit.",
+    "Only collection for143case budget audit; no local complete-game run.",
+    "At evidence capture only metadata/evidence dirty; tracked patch hashes exact capture; logs individually bound."
+  ],
+  "reviewer": "/root/test_tiers_final_review PASS",
+  "timestamp": "2026-11-30T02:01:11.873223+00:00"
+}
