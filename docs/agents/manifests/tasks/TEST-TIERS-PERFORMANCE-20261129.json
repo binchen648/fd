@@ -55,7 +55,7 @@
     "Restore prior per-case reports bycurrent/basebranch, expose missing history aswarning, uploadcurrenthistory even onfailure",
     "CI46339112412:303files,2675passed1skipped;client/serverpassed;rootexit1onlyonTaskUpdateRPC60s. Minimalforkrepro:2x40msCPUblockswith60msRPCfails;yieldbetweensucceeds. Scope:synchronouscomplete-matchtestdriveronly."
   ],
-  "candidateSha": "2011cebbb96f42cfa875df3da6de25d5bc295d83",
+  "candidateSha": "fc7a70d95d1665843f980be04ba28cebc688b372",
   "testResult": "Policy18/18; config/reporter tsc0;303files unchanged+1;143cases collected0executed confirm5full90s,Runtime20s,unit5s",
   "review": "PASS /root/test_tiers_final_review on2011cebb",
   "reviewThread": "https://github.com/binchen648/fd/pull/704#issuecomment-7266693562",

@@ -2,11 +2,11 @@
   "schemaVersion": "1.0",
   "taskId": "TEST-TIERS-PERFORMANCE-20261129",
   "baseCommit": "f2ed337ec9293dbeacb82c3d09a51d68d40bccd8",
-  "candidateSha": "2011cebbb96f42cfa875df3da6de25d5bc295d83",
+  "candidateSha": "fc7a70d95d1665843f980be04ba28cebc688b372",
   "branch": "codex/servant-production-intake-20261129",
   "worktree": "D:/fd-validation/servant-production-intake-20261129",
   "dirtyState": true,
-  "workingTreeDiffSha256": "cb62cb5416922a6d780187b9e8c96888fa3a3d77d998aac4c31f597fe0ce65ac",
+  "workingTreeDiffSha256": "78e90b1d04ed1ef563d444510c97e63ed599f6ded46c8d257bc04363849fa28c",
   "changedFiles": [
     ".github/workflows/test.yml",
     "apps/client/vitest.config.ts",
@@ -100,8 +100,8 @@
     }
   ],
   "tests": {
-    "collected": 18,
-    "passed": 18,
+    "collected": 23,
+    "passed": 23,
     "failed": 0,
     "skipped": 0,
     "collectionComplete": true
@@ -110,6 +110,6 @@
     "New final protected CI pending; previous source run46339112412 functional suites passed but root had RPC error, preserved as failure.",
     "Budget increases are not performance optimization;4old-budget exceedances retained."
   ],
-  "reviewer": "/root/test_tiers_final_review PASS",
+  "reviewer": "RPC increment review pending /root/test_tiers_final_review; inherited2011cebb reviewPASS",
   "timestamp": "2026-11-30T02:28:17.505849+00:00"
 }

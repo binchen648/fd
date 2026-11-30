@@ -1,0 +1,2 @@
+{"mode":"blocked","result":{"ok":false,"error":"[vitest-worker]: Timeout calling \"onTaskUpdate\""}}
+{"mode":"yield","result":{"ok":true}}

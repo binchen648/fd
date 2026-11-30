@@ -1,0 +1,13 @@
+
+ RUN  v3.2.7 D:/fd-validation/servant-production-intake-20261129
+
+ ✓ |runtime| packages/rules/tests/regression/full-seven-player-match.test.ts (5 tests) 62434ms
+   ✓ plays a real seven-human room from round1 through a verified round11 outcome (20260904)  30815ms
+   ✓ plays a real seven-human room from round1 through a verified round11 outcome (20260905)  31263ms
+[test-performance] root: 2 exceed recorded old budgets; 0 regressions among 0 comparable completed baselines; 2 non-comparable observations. D:\fd-validation\servant-production-intake-20261129\artifacts\test-performance\root.json
+
+ Test Files  1 passed (1)
+      Tests  5 passed (5)
+   Start at  10:26:30
+   Duration  64.58s (transform 1.09s, setup 0ms, collect 1.61s, tests 62.43s, environment 0ms, prepare 109ms)
+
