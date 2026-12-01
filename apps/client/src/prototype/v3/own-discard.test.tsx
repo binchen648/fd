@@ -6,10 +6,12 @@ import { resolveBasicAttackFace } from '../../state/fd-asset-registry';
 import { V3OwnDiscard } from './own-discard';
 
 describe('self discard and basic attack printed cost', () => {
-  it.each(['strength','agility','magecraft'])('shows one mana on %s five, including legacy aliases', family=>{
-    expect(resolveBasicAttackFace(`basic.${family}.5`)?.cost).toBe(1);
+  it.each(['strength','agility','magecraft'])('shows one mana on printed %s five and retains canonical basic costs', family=>{
+    const legacyPrefix = ({strength:'b',agility:'q',magecraft:'a'} as const)[family as 'strength'|'agility'|'magecraft'];
+    expect(resolveBasicAttackFace(`card.card${legacyPrefix}4`)).toMatchObject({ power: 5, cost: 1 });
+    expect(resolveBasicAttackFace(`card.card${legacyPrefix}5`)).toMatchObject({ power: 7, cost: 3 });
     expect(resolveBasicAttackFace(`basic.${family}.4`)?.cost).toBe(0);
-    expect(resolveBasicAttackFace(`card.card${({strength:'b',agility:'q',magecraft:'a'} as const)[family as 'strength'|'agility'|'magecraft']}5`)?.cost).toBe(1);
+    expect(resolveBasicAttackFace(`basic.${family}.5`)?.cost).toBe(0);
   });
   it('opens an empty discard and closes with Escape', () => {
     render(<V3OwnDiscard cardIds={[]} cardsById={new Map()} onInspect={vi.fn()} />);

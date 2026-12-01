@@ -1,13 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { createMatchSession } from '@fd/rules/match-session';
+import { approvedAuthoringServantIds } from '../../state/fd-asset-registry';
 import { projectSevenAuthoringSessionFixture } from '../../state/seven-authoring-smoke-fixture';
 import { V3LiveRuntimeTable } from './V3LiveRuntimeTable';
 import { V3PhaseAbilityPanel } from './V3PhaseAbilityPanel';
 
 const id='servant.achilles.skill.sc-achilles-1';
 function sourceFixture(){
-  const session=createMatchSession({seed:20260905,humanPlayerIds:['p1','p2','p3','p4','p5','p6','p7']});
+  const session=createMatchSession({seed:20260905,startingServantIds:[...approvedAuthoringServantIds],humanPlayerIds:['p1','p2','p3','p4','p5','p6','p7']});
   const source=session.state.cards.find(c=>c.definitionId===id)!;
   return {session,source,pid:source.controllerPlayerId};
 }
@@ -31,7 +32,7 @@ describe('ability-only production projection and UI',()=>{
   });
   it('renders the live skill without fake zero pips and clicking still opens inspection',()=>{
     const {session,pid}=sourceFixture(),seat=session.state.players.find(p=>p.id===pid)!.seat;
-    render(<V3LiveRuntimeTable sandboxMode />);
+    render(<V3LiveRuntimeTable sandboxMode initialStartingServantIds={approvedAuthoringServantIds} />);
     fireEvent.change(screen.getByRole('combobox',{name:'切换视角客户端'}),{target:{value:seat===1?'host':`client-${seat}`}});
     const button=screen.getByRole('button',{name:'真实技能 勇者的不凋花'});
     expect(within(button).queryByText(/^费 /)).not.toBeInTheDocument();
