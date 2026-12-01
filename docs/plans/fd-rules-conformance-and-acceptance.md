@@ -131,7 +131,7 @@ E2E Evidence
 
 ## 4. Rule Conformance Record
 
-每条重要 Canonical Rule 应建立一份规则一致性记录。
+每条重要 Canonical Rule 应建立一份规则一致性记录。沿用本节记录形状；关联 §7.1 的适用工程检查、具体规范章节/版本和实际读取清单（docs/agent-efficiency/NORMATIVE-CONTEXT-MANIFEST.md），不新增平行规则记录体系。
 
 ```yaml
 ruleId: FD-PLAY-001
@@ -285,6 +285,23 @@ affectedCount = 2
 
 ---
 
+### 7.1 历史错误的工程检查类别
+
+以下是本合同已有 Source/Trigger/Requirements/History/Limit/Lifecycle/Negative/Projection/Scenario 字段的工程检查索引，不新增游戏规则、Rule ID 或 Gate。具体卡牌按原始印文、规则书及有确认出处的用户裁定确定；不能将个例推广。逐项记录适用证据或不适用理由，不能仅填测试文件存在。
+
+| 类别 | 必须确认的执行语义 | 正反向/实际路径证据 |
+|---|---|---|
+| H1 可选/强制触发 | 印文及规则规定是否询问、谁选择、何时暂停 | 选择使用与拒绝/取消、不满足条件不触发；核对 Session 响应路径 |
+| H2 同时/依次打出 | 相同 batch 与分开提交、额外打出隔离 | 同批成立/分批不成立、费用及重复提交；不可按事件先后猜 batch |
+| H3 效果链/令咒实体/次数 | 实际结果绑定、实体身份/Owner、每回合/每局/每实体限制 | 成功/部分/no-op/失败后链、重复使用和独立实体、跨回合重置；模型名不证明令咒是牌 |
+| H4 阶段与玩家选择 | 印刷阶段、允许窗口、选择主体/数量/取消 | 正确阶段可用/错阶段拒绝、非法 actor/选择拒绝；不剥夺规则赋予的选择 |
+| H5 成功状态反馈 | 正式状态变化如何进入玩家可观察结果 | 成功/拒绝/pending 区分、权限裁剪；不仅断言 dispatch.ok 或动画 |
+| H6 反应计数 | 事件过滤、归属/作用域、创建更新重置过期及恢复 | 不相关事件/他人事件不增、重复事件、边界与生命周期；真实写入口和消费者 |
+| H7 纯被动与普通可打牌 | 先按原印文识别纯被动，核对其是否具有打出合同与合法性 | 纯被动不得仅因建模成 card 就开放普通打出；后端拒绝不合法路径。带主动/阶段/特殊例外的卡按自己的合同核对，不一概禁用 |
+| H8 合法阶段操作 | 合法阶段与条件的 ActionOffer/命令一致 | 合法正例、错阶段/失活/无权反例；UI 与 Session/Server 分别核对 |
+| H9 即时真名解放 | 对适用 on_use_declared 的印文，随正式使用声明公开 | 公开时点与 Projection；不得额外强加独立触发窗口。明确印刷条件式时点不被改写 |
+
+记录链：原图/规则/裁定 → 字段与执行合同 → 真实 Consumer → 正反向测试与原日志/退出码/hash → Reviewer。§4 Rule Conformance 的 positiveEvidence/negativeEvidence/scenarioTests 可引用这些类别；缺少来源、负向或实际链路证据时按原标准 NOT_VERIFIED/INSUFFICIENT_EVIDENCE。不得凭此表签署任何卡牌准入。
 ## 8. Result Binding 验收
 
 对于：
