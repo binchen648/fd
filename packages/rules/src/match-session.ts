@@ -60,6 +60,7 @@ import {
   restoreBattlefieldAttackOfferServerAuthority, type BattlefieldAttackOfferServerAuthoritySeal,
 } from './ability/battlefield-attack-offer-authority';
 import { declaredStoredCardValueIds } from './ability/loader';
+import { firstActivationStoredValueId, hasFirstActivationRoundInitializer } from './ability/first-activation-value';
 import { clearTransientCardTransformState, isStoredCardValueId } from './ability/card-instance-state';
 import { assertExecutableCardPack, type ExecutableCardPack } from './ability/executable-card-pack';
 import { isAcceptedLowerVpLoneBattlefieldDeploymentAbility } from './ability/deployment-destinations';
@@ -1449,7 +1450,7 @@ function isRestoreGameState(value: unknown, packKind: MatchSessionRestorePackKin
     const currentRound = (value as unknown as GameState).round.roundNumber;
     for (const [cid, roundVal] of Object.entries(firstActivationRounds)) {
       if (!instanceIds.has(cid) || !isRestoreSafeInteger(roundVal) || roundVal < 1 || roundVal > currentRound ||
-          !abilitiesFor(cid).some(ability => ability.effects.some(effect => effect.type === 'activate_source_skill_and_gain_first_activation_round_vp'))) {
+          !hasFirstActivationRoundInitializer(cardRuntime.pack.cards[physicalCards.get(cid)?.definitionId ?? ''])) {
         return false;
       }
     }
@@ -1459,6 +1460,10 @@ function isRestoreGameState(value: unknown, packKind: MatchSessionRestorePackKin
       isAcceptedPhysicalCardReplayGrowthAbility(ability) || isSourcePlayVpLossAbility(ability))) return false;
   }
   for (const [id, physical] of Object.entries(cardRuntime.cardState)) {
+    const firstValueSource = physicalCards.get(id);
+    if (physical.active && !physical.faceDown && firstValueSource &&
+        firstActivationStoredValueId(cardRuntime.pack.cards[firstValueSource.definitionId]) !== undefined &&
+        firstActivationRounds?.[id] === undefined) return false;
     if (physical.reactionMovementBasePowerDoubled && !abilitiesFor(id).some(isAcceptedMovedSourceDoubleAbility)) return false;
     const castle = physical.sourceLocationBasicBasePowerMultiplier;
     if (castle) {

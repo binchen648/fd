@@ -1,0 +1,84 @@
+{
+  "schemaVersion": "1.0",
+  "taskId": "A-OBERON-FIRST-ACTIVATION-X-20261130",
+  "baseCommit": "ad6d4357b597e097aebe179580870a03599abd14",
+  "candidateSha": "b688c02cee13f3ef20dc57584521a55a730d3a5b",
+  "branch": "codex/a-oberon-first-activation-x-20261130",
+  "worktree": "D:/fd-validation/a-oberon-first-activation-x-20261130",
+  "dirtyState": true,
+  "workingTreeDiffSha256": "84f709676994ec0c98f53892c71547729e8369fdad75d5950bd8fc130ea52ccc",
+  "changedFiles": [
+    "docs/agents/manifests/evidence/A-OBERON-FIRST-ACTIVATION-X-20261130/A-TO-B.json",
+    "docs/agents/manifests/evidence/A-OBERON-FIRST-ACTIVATION-X-20261130/INDEPENDENT-REVIEW.md",
+    "docs/agents/manifests/evidence/A-OBERON-FIRST-ACTIVATION-X-20261130/REPORT.md",
+    "docs/agents/manifests/evidence/A-OBERON-FIRST-ACTIVATION-X-20261130/REVIEW-B1-REPRO.md",
+    "docs/agents/manifests/evidence/A-OBERON-FIRST-ACTIVATION-X-20261130/build-final.log",
+    "docs/agents/manifests/evidence/A-OBERON-FIRST-ACTIVATION-X-20261130/build-review-context.mjs",
+    "docs/agents/manifests/evidence/A-OBERON-FIRST-ACTIVATION-X-20261130/build.log",
+    "docs/agents/manifests/evidence/A-OBERON-FIRST-ACTIVATION-X-20261130/copy-final.log",
+    "docs/agents/manifests/evidence/A-OBERON-FIRST-ACTIVATION-X-20261130/gate-b-final.log",
+    "docs/agents/manifests/evidence/A-OBERON-FIRST-ACTIVATION-X-20261130/gate-b-sealed.log",
+    "docs/agents/manifests/evidence/A-OBERON-FIRST-ACTIVATION-X-20261130/green-complete.log",
+    "docs/agents/manifests/evidence/A-OBERON-FIRST-ACTIVATION-X-20261130/green-fixture-corrected.log",
+    "docs/agents/manifests/evidence/A-OBERON-FIRST-ACTIVATION-X-20261130/green-initial.log",
+    "docs/agents/manifests/evidence/A-OBERON-FIRST-ACTIVATION-X-20261130/green-paths.log",
+    "docs/agents/manifests/evidence/A-OBERON-FIRST-ACTIVATION-X-20261130/green-restored.log",
+    "docs/agents/manifests/evidence/A-OBERON-FIRST-ACTIVATION-X-20261130/independent-final.log",
+    "docs/agents/manifests/evidence/A-OBERON-FIRST-ACTIVATION-X-20261130/nested-green.log",
+    "docs/agents/manifests/evidence/A-OBERON-FIRST-ACTIVATION-X-20261130/nested-red.log",
+    "docs/agents/manifests/evidence/A-OBERON-FIRST-ACTIVATION-X-20261130/projection-final.log",
+    "docs/agents/manifests/evidence/A-OBERON-FIRST-ACTIVATION-X-20261130/red.log",
+    "docs/agents/manifests/evidence/A-OBERON-FIRST-ACTIVATION-X-20261130/reopen-ledger-final.log",
+    "docs/agents/manifests/evidence/A-OBERON-FIRST-ACTIVATION-X-20261130/restore-diagnosis.log",
+    "docs/agents/manifests/evidence/A-OBERON-FIRST-ACTIVATION-X-20261130/restore-trace.log",
+    "docs/agents/manifests/evidence/A-OBERON-FIRST-ACTIVATION-X-20261130/review-old-12.log",
+    "docs/agents/manifests/receipts/A-OBERON-FIRST-ACTIVATION-X-20261130.json",
+    "docs/agents/manifests/reservations/A-OBERON-FIRST-ACTIVATION-X-20261130.json",
+    "docs/agents/manifests/tasks/A-OBERON-FIRST-ACTIVATION-X-20261130.json",
+    "packages/rules/src/ability/extended-effects.ts",
+    "packages/rules/src/ability/first-activation-value.ts",
+    "packages/rules/src/ability/interpreter.ts",
+    "packages/rules/src/ability/loader.ts",
+    "packages/rules/src/ability/resolution-dataflow.ts",
+    "packages/rules/src/ability/temporary-attacks.ts",
+    "packages/rules/src/match-session.ts",
+    "packages/rules/tests/regression/runtime-oberon-first-activation-x.test.ts"
+  ],
+  "commands": [
+    {
+      "cmd": "& 'C:/Users/chenshang/AppData/Local/npm-cache/_npx/185e25162edaacfb/node_modules/node/bin/node.exe' node_modules/vitest/vitest.mjs run packages/rules/tests/regression/runtime-oberon-first-activation-x.test.ts packages/rules/tests/regression/runtime-a-obe-s1-s2.test.ts packages/rules/tests/regression/runtime-a-facedown-activate.test.ts packages/rules/tests/regression/runtime-copy-capability.test.ts packages/rules/tests/regression/runtime-copy-x-ruling.test.ts packages/rules/tests/regression/runtime-stored-copy-integration.test.ts packages/rules/tests/regression/resolution-dataflow.test.ts packages/rules/tests/regression/production-resolution-bridge.test.ts packages/rules/tests/executable-card-pack.test.ts --maxWorkers 1 --no-color",
+      "cwd": "D:/fd-validation/a-oberon-first-activation-x-20261130",
+      "logPath": "docs/agents/manifests/evidence/A-OBERON-FIRST-ACTIVATION-X-20261130/gate-b-sealed.log",
+      "logSha256": "11535d4559d957bcc6c390f7a435171e581f302e24cbe2b02ad221551c3dc792",
+      "exitCode": 0
+    },
+    {
+      "cmd": "& 'C:/Users/chenshang/AppData/Local/npm-cache/_npx/185e25162edaacfb/node_modules/node/bin/node.exe' node_modules/typescript/bin/tsc -b packages/rules",
+      "cwd": "D:/fd-validation/a-oberon-first-activation-x-20261130",
+      "logPath": "docs/agents/manifests/evidence/A-OBERON-FIRST-ACTIVATION-X-20261130/build-final.log",
+      "logSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "exitCode": 0
+    },
+    {
+      "cmd": "& 'C:/Users/chenshang/AppData/Local/npm-cache/_npx/185e25162edaacfb/node_modules/node/bin/node.exe' node_modules/vitest/vitest.mjs run packages/rules/tests/regression/runtime-oberon-first-activation-x.test.ts --maxWorkers 1 --no-color (independent reviewer)",
+      "cwd": "D:/fd-validation/a-oberon-first-activation-x-20261130",
+      "logPath": "docs/agents/manifests/evidence/A-OBERON-FIRST-ACTIVATION-X-20261130/independent-final.log",
+      "logSha256": "bf94dbe35d8cc505aaeaf15211c1d8fb2b527dedf5c6079903da5e35a59bfcb6",
+      "exitCode": 0
+    }
+  ],
+  "tests": {
+    "collected": 198,
+    "passed": 198,
+    "failed": 0,
+    "skipped": 0,
+    "collectionComplete": true
+  },
+  "unverified": [
+    "B still must bind approved storedValue AST, fill S1 declaration mapping, verify attribute vocabulary, recompile/regenerate and validate sandbox/oldsnapshot compatibility; no productionadmission or livebugclosure.",
+    "Declaration and copy test sources explicitly marked contractfixtures, not actual production registration proof. No fullCI/full7seat11round/browserrun.",
+    "Receipt captured while task evidence metadata pending; reviewed sourceb688 is committed and unchanged. Final delivery commit seals metadata only."
+  ],
+  "reviewer": "/root/test_tiers_final_review PASS onb688c02c; B1closed",
+  "timestamp": "2026-11-30T14:32:25.866781+00:00"
+}

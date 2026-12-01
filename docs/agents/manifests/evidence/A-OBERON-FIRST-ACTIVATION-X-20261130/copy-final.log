@@ -1,0 +1,12 @@
+
+ RUN  v3.2.7 D:/fd-validation/a-oberon-first-activation-x-20261130
+
+ ✓ |runtime| packages/rules/tests/regression/runtime-oberon-first-activation-x.test.ts (12 tests | 11 skipped) 540ms
+   ✓ native first activation fixes permanent round X > a newly activated physical copy gets its own round and dissolution cleans only its ledger  539ms
+[test-performance] root: 0 exceed recorded old budgets; 0 regressions among 0 comparable completed baselines; 12 non-comparable observations. D:\fd-validation\a-oberon-first-activation-x-20261130\artifacts\test-performance\root.json
+
+ Test Files  1 passed (1)
+      Tests  1 passed | 11 skipped (12)
+   Start at  22:16:01
+   Duration  2.55s (transform 1.04s, setup 0ms, collect 1.58s, tests 540ms, environment 0ms, prepare 112ms)
+

@@ -1,0 +1,59 @@
+
+ RUN  v3.2.7 D:/fd-validation/a-oberon-first-activation-x-20261130
+
+ ❯ |runtime| packages/rules/tests/regression/runtime-oberon-first-activation-x.test.ts (5 tests | 2 failed) 1077ms
+   ✓ native first activation fixes permanent round X > records a normal early activation before any later true-name event (existing numeric source, no new formula dependency)  361ms
+   ✓ native first activation fixes permanent round X > accepts the existing stored-value AST for this native permanent initializer 160ms
+   × native first activation fixes permanent round X > pays printed3mana, fixes actual power2, and keeps2 after round3 and restore 209ms
+     → expected 3 to be +0 // Object.is equality
+   ✓ native first activation fixes permanent round X > refuses an unaffordable3mana play without capture or resource/zone writes 187ms
+   × native first activation fixes permanent round X > does not capture face-down staging; face-up activation is the first activation 159ms
+     → expected false to be true // Object.is equality
+[test-performance] root: 0 exceed recorded old budgets; 0 regressions among 0 comparable completed baselines; 5 non-comparable observations. D:\fd-validation\a-oberon-first-activation-x-20261130\artifacts\test-performance\root.json
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |runtime| packages/rules/tests/regression/runtime-oberon-first-activation-x.test.ts > native first activation fixes permanent round X > pays printed3mana, fixes actual power2, and keeps2 after round3 and restore
+AssertionError: expected 3 to be +0 // Object.is equality
+
+- Expected
++ Received
+
+- 0
++ 3
+
+ ❯ packages/rules/tests/regression/runtime-oberon-first-activation-x.test.ts:49:132
+     47|  });
+     48|  it('pays printed3mana, fixes actual power2, and keeps2 after round3 a…
+     49|   const {session,s,source,actor}=setup(true,2,3);expect(play(session,a…
+       |                                                                                                                                    ^
+     50|   expect(calculateCardPower(s,source.instanceId).value).toBe(2);s.roun…
+     51|   const restored=restoreMatchSession(JSON.parse(JSON.stringify(session…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  |runtime| packages/rules/tests/regression/runtime-oberon-first-activation-x.test.ts > native first activation fixes permanent round X > does not capture face-down staging; face-up activation is the first activation
+AssertionError: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ packages/rules/tests/regression/runtime-oberon-first-activation-x.test.ts:59:99
+     57|  });
+     58|  it('does not capture face-down staging; face-up activation is the fir…
+     59|   const {session,s,source,actor}=setup();expect(play(session,actor.id,…
+       |                                                                                                   ^
+     60|  });
+     61| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 3 passed (5)
+   Start at  16:37:54
+   Duration  3.07s (transform 1.04s, setup 0ms, collect 1.57s, tests 1.08s, environment 0ms, prepare 104ms)
+

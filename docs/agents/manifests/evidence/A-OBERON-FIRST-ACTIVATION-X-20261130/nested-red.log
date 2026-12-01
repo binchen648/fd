@@ -1,0 +1,55 @@
+
+ RUN  v3.2.7 D:/fd-validation/a-oberon-first-activation-x-20261130
+
+ ❯ |runtime| packages/rules/tests/regression/runtime-oberon-first-activation-x.test.ts (15 tests | 2 failed | 13 skipped) 389ms
+   ↓ native first activation fixes permanent round X > records a normal early activation before any later true-name event (existing numeric source, no new formula dependency)
+   ↓ native first activation fixes permanent round X > accepts the existing stored-value AST for this native permanent initializer
+   ↓ native first activation fixes permanent round X > pays printed3mana, fixes actual power2, and keeps2 after round3 and restore
+   ↓ native first activation fixes permanent round X > refuses an unaffordable3mana play without capture or resource/zone writes
+   ↓ native first activation fixes permanent round X > does not capture a prepared face-down card; its legal face-up activation fixes the current round
+   ↓ native first activation fixes permanent round X > contract-fixture declaration play at round8 activates S2 and awards/powers8
+   ↓ native first activation fixes permanent round X > earlier ordinary activation survives closure, later disclosure and another reopen
+   ↓ native first activation fixes permanent round X > effect activation by definition records before a later true-name disclosure
+   ↓ native first activation fixes permanent round X > read-only power queries never initialize an unactivated source
+   ↓ native first activation fixes permanent round X > rejects an active first-X source with a missing or future ledger during restore
+   ↓ native first activation fixes permanent round X > does not overwrite X or reward twice when the same actual reveal event is redelivered
+   ↓ native first activation fixes permanent round X > a newly activated physical copy gets its own round and dissolution cleans only its ledger
+   × native first activation fixes permanent round X > nested native effects retain earliest X, award finite VP through actual declaration and restore 193ms
+     → Executable compilation rejected unsupported semantics:
+servant.oberon.skill.sc-oberon-2:card:cardFace.basePower.formula: Stored values require a consumed field and a declared same-card safe ID
+   ↓ native first activation fixes permanent round X > native markers in metadata do not declare an executable initializer
+   × native first activation fixes permanent round X > undeclared native effect execution is rejected without publishing NaN or mutating the card 195ms
+     → expected [Function] to throw an error
+[test-performance] root: 0 exceed recorded old budgets; 0 regressions among 0 comparable completed baselines; 12 non-comparable observations. D:\fd-validation\a-oberon-first-activation-x-20261130\artifacts\test-performance\root.json
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |runtime| packages/rules/tests/regression/runtime-oberon-first-activation-x.test.ts > native first activation fixes permanent round X > nested native effects retain earliest X, award finite VP through actual declaration and restore
+Error: Executable compilation rejected unsupported semantics:
+servant.oberon.skill.sc-oberon-2:card:cardFace.basePower.formula: Stored values require a consumed field and a declared same-card safe ID
+ ❯ packages/rules/src/ability/executable-card-pack.ts:892:13
+    890|     if (compiled.report.length) {
+    891|       const detail = compiled.report.map((issue) => `${issue.cardId}:$…
+    892|       throw new Error(`Executable compilation rejected unsupported sem…
+       |             ^
+    893|     }
+    894|     archive.cards.forEach((rawCard, cardIndex) => {
+ ❯ compileExecutableCardPack packages/rules/src/ability/executable-card-pack.ts:883:12
+ ❯ setup packages/rules/tests/regression/runtime-oberon-first-activation-x.test.ts:29:48
+ ❯ packages/rules/tests/regression/runtime-oberon-first-activation-x.test.ts:135:34
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  |runtime| packages/rules/tests/regression/runtime-oberon-first-activation-x.test.ts > native first activation fixes permanent round X > undeclared native effect execution is rejected without publishing NaN or mutating the card
+AssertionError: expected [Function] to throw an error
+ ❯ packages/rules/tests/regression/runtime-oberon-first-activation-x.test.ts:148:202
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 13 skipped (15)
+   Start at  22:25:10
+   Duration  2.34s (transform 998ms, setup 0ms, collect 1.53s, tests 389ms, environment 0ms, prepare 104ms)
+

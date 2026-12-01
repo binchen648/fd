@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "handoffId": "A-ABILITY-ONLY-ADMISSION-20261130-TO-B",
+  "taskId": "A-ABILITY-ONLY-ADMISSION-20261130",
+  "direction": "A_TO_B",
+  "fromLine": "A",
+  "toLine": "B",
+  "createdAt": "2026-11-30T08:23:24.287367+00:00",
+  "baseCommit": "ad6d4357b597e097aebe179580870a03599abd14",
+  "branch": "codex/a-ability-only-admission-20261130",
+  "worktree": "D:/fd-validation/a-ability-only-admission-20261130",
+  "status": "OPEN",
+  "payload": {
+    "supportedCapabilities": [
+      "playTiming.mode:ability_only — generic backend non-playable ability source"
+    ],
+    "consumerStatus": "IMPLEMENTED_AND_INDEPENDENT_REVIEW_PASS at8e13e41ba1f687c8cf934056fcc2b1442f98d7f5;43/43,GateB; productionmigrationpending",
+    "supportedFieldShapes": [
+      "playTiming:{mode:\"ability_only\"} (exact keys; no phase/window)",
+      "Retain servant_skill/cardID/abilities; remove only source-confirmed absent printedcost/basePower and old ordinaryplayRequirements per B6b6cc38f/d48a47a8",
+      "CompiledplayKind:ability_only; normalstage/direct/batch/effectplay reject activation_only; abilityactions/triggers retained"
+    ],
+    "testEvidence": [
+      {
+        "command": "Independent Node20.20.2 node_modules/vitest/vitest.mjs run packages/rules/tests/regression/runtime-ability-only-admission.test.ts --maxWorkers 1 --no-color (reviewer-tool-output transcript)",
+        "exitCode": 0,
+        "logPath": "docs/agents/manifests/evidence/A-ABILITY-ONLY-ADMISSION-20261130/reviewer-test-transcript.log",
+        "logSha256": "1fd812a078ae16658f56af2a5d7d12ae53ad722edcf20ff3b3693afa5179d953",
+        "hashVerified": true
+      }
+    ],
+    "limitations": [
+      "No authoring/generated edits: B must apply only source-verified identity changes to8alreadyproduction cards, preserving current abilities and latest text; do not whole-cherry-pick oldBarchives.",
+      "B must strictly recompile/regenerate paired production output, verify source action/passive identities and resume3039integration; production and sandbox bug closure pending.",
+      "Verify old snapshots/old generated packs cannot retain obsolete attack identity after migration; use normal pack-integrity/version migration/rejection, never infer passive from0/0.",
+      "Oberon source text/cost/power/attribute conflicts not included; B must resolve from authoritative images.",
+      "No newcard admission/coveragecredit, fullCI/fullgame/browsertests in this GateB task."
+    ]
+  },
+  "notes": "Implementation source SHA 8e13e41ba1f687c8cf934056fcc2b1442f98d7f5. B field and source approval at6b6cc38f/d48a47a8 accepted byA. Currentproduction fixtures cover Achilles1/Billy1/Hokusai1/Ibaraki1/Ozymandias1/Suzuka1/Xiangyu1,2. Source main/3039 not modified or promoted."
+}
