@@ -565,8 +565,14 @@ function roundActiveAttackPaidCostCombatPowerAdjustment(state: GameState, battle
     const sourceController = state.players.find((candidate) => candidate.id === source.controllerPlayerId);
     if (!sourceController || sourceController.status !== 'active' || sourceController.locationId !== battlefieldId) return false;
     const definition = runtime.pack.cards[source.definitionId];
-    return definition?.abilities.some((ability) =>
-      isAcceptedRoundActiveAttackPaidCostCombatPowerAbility(ability as unknown as Record<string, unknown>, 'compiled')) === true;
+    return definition?.abilities.some((ability) => {
+      if (!isAcceptedRoundActiveAttackPaidCostCombatPowerAbility(ability as unknown as Record<string, unknown>, 'compiled')) return false;
+      if (ability.kind === 'phase_action') {
+        return !['discard', 'removed_from_game'].includes(source.zone) &&
+          runtime.usedAbilities[`${source.instanceId}:${ability.id}`] === state.round.roundNumber;
+      }
+      return true;
+    }) === true;
   });
   // The accepted seam is one exact modifier source; ambiguous duplicate sources fail closed rather than stack implicitly.
   return sources.length === 1 ? 6 : 0;

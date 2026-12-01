@@ -76,8 +76,11 @@ export function isAcceptedSelfManaOverflowPowerCloseAbility(ability: AuthoringAb
     standardResponse(ability) && emptyVisibility(ability);
 }
 export function isAcceptedOpponentManaOverflowDefeatAbility(ability: AuthoringAbility): boolean {
-  return ability.kind === 'passive' && exactKeys(ability.activation, ['trigger', 'requiresSourceState']) &&
-    ability.activation.trigger === 'after_player_mana_overflow' && ability.activation.requiresSourceState === 'active' &&
+  const act = ability.activation;
+  const validActivation =
+    (exactKeys(act, ['trigger']) && act.trigger === 'after_player_mana_overflow') ||
+    (exactKeys(act, ['trigger', 'requiresSourceState']) && act.trigger === 'after_player_mana_overflow' && act.requiresSourceState === 'active');
+  return ability.kind === 'passive' && validActivation &&
     ability.effects.length === 1 && isOpponentManaOverflowDefeatEffect(ability.effects[0]!) && emptyCommon(ability) &&
     standardResponse(ability) && emptyVisibility(ability);
 }
@@ -114,10 +117,20 @@ function sourceAbilities(state: GameState, predicate: (ability: AuthoringAbility
   if (!runtime) return [] as Array<{ sourceCardId: string; controllerId: string; ability: AuthoringAbility }>;
   const out: Array<{ sourceCardId: string; controllerId: string; ability: AuthoringAbility }> = [];
   for (const source of state.cards) {
-    if (source.ownerPlayerId !== source.controllerPlayerId || !isActiveCardSource(state,source.instanceId)) continue;
+    if (source.ownerPlayerId !== source.controllerPlayerId) continue;
     const definition = effectiveCardDefinition(state,source.instanceId);
     if (!definition) continue;
-    for (const ability of definition.abilities) if (predicate(ability)) out.push({ sourceCardId: source.instanceId, controllerId: source.controllerPlayerId, ability });
+    for (const ability of definition.abilities) {
+      if (!predicate(ability)) continue;
+      if (ability.activation.requiresSourceState === 'active') {
+        if (!isActiveCardSource(state, source.instanceId)) continue;
+      } else if (!['skill', 'hand', 'field', 'attack_area'].includes(source.zone) ||
+          (['field', 'attack_area'].includes(source.zone) && !isActiveCardSource(state, source.instanceId)) ||
+          runtime.cardState[source.instanceId]?.faceDown) {
+        continue;
+      }
+      out.push({ sourceCardId: source.instanceId, controllerId: source.controllerPlayerId, ability });
+    }
   }
   return out;
 }
