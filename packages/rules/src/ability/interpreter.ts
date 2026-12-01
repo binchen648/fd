@@ -77,7 +77,7 @@ import { boundCardInfo } from './binding-cards';
 import { cleanupStatuses, installStatus } from './status';
 import { movementLockAt } from './movement-locks';
 
-import { ENCOUNTER_DISCARD_POWER_EFFECT, ENCOUNTERED_OPPONENT_SELECTOR, isAcceptedEncounterDiscardPowerAbility, isAcceptedLocationManaTrigger, isAcceptedMovementForbidEdgesModifier, isAcceptedUsedPhaseAbilityConstraint, isBattleOpponentCountReward, isPostScoringAttackComparisonPenalty, STRONGER_MATCHING_ATTACK_WIN_CONDITION, isMovedThisRoundChoiceOptionGate, isManaThresholdChoiceOptionGate, declaredStoredCardValueIds, node, nodes, str, isAcceptedTerrainLayer, isAcceptedControllerSkillManaException, isAcceptedSourceBoundAggregate, isAcceptedSourceCardModifier, validManaCostAuraModifier } from './loader';
+import { ENCOUNTER_DISCARD_POWER_EFFECT, ENCOUNTERED_OPPONENT_SELECTOR, isAcceptedEncounterDiscardPowerAbility, isAcceptedLocationManaTrigger, isAcceptedMovementForbidEdgesModifier, isAcceptedRoundActiveAttackPaidCostCombatPowerAbility, isAcceptedUsedPhaseAbilityConstraint, isBattleOpponentCountReward, isPostScoringAttackComparisonPenalty, STRONGER_MATCHING_ATTACK_WIN_CONDITION, isMovedThisRoundChoiceOptionGate, isManaThresholdChoiceOptionGate, declaredStoredCardValueIds, node, nodes, str, isAcceptedTerrainLayer, isAcceptedControllerSkillManaException, isAcceptedSourceBoundAggregate, isAcceptedSourceCardModifier, validManaCostAuraModifier } from './loader';
 import { hostOperations } from './types';
 import { isCardZoneCoreDirectActionRouteCandidate, isCardZoneCoreDirectActionSemantic } from './card-zone-result-binding';
 export { isCardZoneCoreDirectActionRouteCandidate, isCardZoneCoreDirectActionSemantic } from './card-zone-result-binding';
@@ -1256,10 +1256,16 @@ function isMovementEdgeForbidden(s: GameState, playerId: string, from: string | 
   }
   const r = runtime(s);
   for (const source of s.cards) {
-    if ((source.zone !== 'field' && source.zone !== 'attack_area') || !active(s, source.instanceId)) continue;
     for (const ability of r.pack.cards[source.definitionId]?.abilities ?? []) {
-      if (ability.kind !== 'passive' || ability.activation.trigger !== 'while_active' || ability.execution.mode !== 'automatic' ||
-          !ability.conditions.every(filter => condition(s, context(s, source.instanceId, ability.id), filter))) continue;
+      if (ability.kind !== 'passive' || ability.activation.trigger !== 'while_active' || ability.execution.mode !== 'automatic') continue;
+      if (ability.activation.requiresSourceState === 'active') {
+        if ((source.zone !== 'field' && source.zone !== 'attack_area') || !active(s, source.instanceId)) continue;
+      } else if (!['skill', 'hand', 'field', 'attack_area'].includes(source.zone) ||
+          (['field', 'attack_area'].includes(source.zone) && !active(s, source.instanceId)) ||
+          r.cardState[source.instanceId]?.faceDown) {
+        continue;
+      }
+      if (!ability.conditions.every(filter => condition(s, context(s, source.instanceId, ability.id), filter))) continue;
       if (ability.ruleModifiers.some(m => matchesModifier(source.controllerPlayerId, m as unknown as RuleNode))) return true;
     }
   }
@@ -8422,6 +8428,12 @@ function executeEffects(s: GameState, ctx: EffectContext, effects: RuleNode[]): 
     const pending = findPendingTarget(s, ctx, a, effects);
     if (pending) { runtime(s).pendingDecision = pending; return; }
     settleRulerSealUse(s, ctx, a); return;
+  }
+  if (isAcceptedRoundActiveAttackPaidCostCombatPowerAbility(a as unknown as Record<string, unknown>, 'compiled')) {
+    if (a.kind === 'phase_action') {
+      runtime(s).events.push({ type: 'round_active_attack_paid_cost_power_armed', playerId: ctx.controllerId, sourceCardId: ctx.sourceCardId, abilityId: ctx.abilityId });
+    }
+    return;
   }
   if (isOuterGodLifeAbilityCandidate(a)) {
     if (!isOuterGodLifeAbilitySemantic(a)) reject('resolution_failed', 'Unsupported Outer-God-Life relational semantic shape');

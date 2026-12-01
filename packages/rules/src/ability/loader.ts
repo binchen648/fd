@@ -245,15 +245,22 @@ export function isAcceptedRoundActiveAttackPaidCostCombatPowerAbility(
   rawAbility: RuleNode,
   form: 'authoring' | 'compiled' = 'authoring',
 ): boolean {
-  if (str(rawAbility.kind) !== 'passive') return false;
+  const kind = str(rawAbility.kind);
+  const activation = node(rawAbility.activation);
+  const activationKeys = Object.keys(activation);
+  const isLegacyPassive = kind === 'passive' && activationKeys.length === 0;
+  const isPhaseAction = kind === 'phase_action' &&
+    str(activation.phase) === 'action' && str(activation.opens) === 'controller_action_window' &&
+    activationKeys.length === 2 && activationKeys.every((key) => ['phase', 'opens'].includes(key));
+  if (!isLegacyPassive && !isPhaseAction) return false;
   const responseWindow = node(rawAbility.responseWindow);
   const responseKeys = Object.keys(responseWindow);
   const responseAccepted = form === 'authoring'
-    ? responseKeys.length === 0
+    ? responseKeys.length === 0 || (isPhaseAction && responseKeys.every((key) => ['order', 'passBehavior'].includes(key)))
     : responseWindow.order === 'turn_order' && responseWindow.passBehavior === 'decline_this_window' &&
       responseKeys.length === 2 && responseKeys.every((key) => ['order', 'passBehavior'].includes(key));
   const conditions = nodes(rawAbility.conditions);
-  if (Object.keys(node(rawAbility.activation)).length !== 0 || conditions.length !== 1 ||
+  if (conditions.length !== 1 ||
     str(conditions[0]?.type) !== 'source_owned' || !Object.keys(conditions[0]!).every((key) => key === 'type') ||
     nodes(rawAbility.targets).length !== 0 ||
     (Array.isArray(rawAbility.cost) ? nodes(rawAbility.cost).length !== 0 : rawAbility.cost !== undefined) ||
