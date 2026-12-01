@@ -45,10 +45,10 @@ web
 
 ## Evidence on Hand
 
-- 最终规则：`D:/fd/docs/rules/FD-Game-Rules-Final.md`。
+- 最终规则：`docs/rules/FD-Game-Rules-Final.md（当前 worktree 版本，须绑定 hash）`。
 - 原仓库实现与图片：`D:/fd/references/fate-domination`。
-- 已确认桌面设计：`D:/fd/docs/plans/2026-08-31-fd-desktop-ui-reference-design.md`。
-- 通用卡牌检视设计：`D:/fd/docs/plans/2026-08-31-fd-universal-card-inspection-design.md`。
+- 历史设计引用（当前缺失，不能声称已读批准正文）：`D:/fd/docs/plans/2026-08-31-fd-desktop-ui-reference-design.md`。
+- 历史检视设计引用（当前缺失）：`D:/fd/docs/plans/2026-08-31-fd-universal-card-inspection-design.md`。
 - 首批结构化内容：`D:/fd/data/packs/fd-playtest-v1`。
 
 ## Product Principles
@@ -62,3 +62,5 @@ web
 ## Accessibility & Inclusion
 
 主要控件支持键盘操作、可见焦点和 Escape 关闭；状态不能只依靠颜色表达；动效尊重 `prefers-reduced-motion`；正文和控件满足 WCAG AA 对比度目标。
+
+工程入口：../../docs/agent-efficiency/READ-FIRST.md 前端路径；当前可读设计为本目录 DESIGN.md。availableActions 是产品概念，远程实际由 adapter 从 Session legalActions 和服务器 battleParticipation 生成；不能假设 wire 字段同名。

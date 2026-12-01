@@ -1,5 +1,7 @@
 # FD Document Roadmap
 
+P2-04 工程任务从根 AGENTS.md → docs/agent-efficiency/READ-FIRST.md 开始；本路线图的历史阶段计划不作为 P2-04 角色/任务入口。
+
 Document Role: GOVERNANCE
 Status: ACTIVE
 Implementation Status: DOCUMENTATION_GOVERNANCE_ONLY
@@ -87,8 +89,8 @@ CANONICAL:
 GOVERNANCE:
 
 - `docs/FD-DOCUMENT-ROADMAP.md` - this navigation and authority map.
-- `docs/agents/PHASE3-AGENT-CONTRACT.md` - short first-read role and startup contract for Phase 3 agents.
-- `docs/agents/PHASE3-TASK-INDEX.md` - task-block startup index for Phase 3 agents; agents read only their assigned block by default.
+- docs/agent-efficiency/READ-FIRST.md - P2-04 A/B/R and frontend normative reading map.
+- docs/agent-efficiency/AB-COLLABORATION-CONTRACT.md - sole P2-04 process contract.
 - `docs/plans/fd-rules-conformance-and-acceptance.md` - acceptance and release gate baseline.
 - `docs/product/FD本地化游戏PRD.md` - product target proposal; not runtime proof.
 - `docs/spec/guardrail-policy.md` - content pipeline guardrail policy, subordinate to the acceptance baseline.
