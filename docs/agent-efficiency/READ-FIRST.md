@@ -165,3 +165,15 @@ npx tsx scripts/agent-efficiency/status.ts
 它会显示分支与 HEAD、相对 origin/main 的 ahead/behind、未提交 Runtime 模块及其 tracked importers、权威文档状态、测试与 CI 覆盖、字段索引是否过期、最新快照信息。
 
 状态标记固定为：段标签 `[baseline]`、`[working tree]`、`[baseline integrity]`、`[authority documents]`、`[tests]`、`[ci coverage]`、`[field index]`、`[candidate snapshot]`；文档状态 `[TRACKED]`、`[UNTRACKED]`、`[MODIFIED]`；计划标签 `[changed]`、`[T1 (direct/unit)]`、`[T2 (affected set)]`、`[T2 review-only (manual, no command)]`、`[T3 (MatchSession / Gate B, affected set only)]`、`[T4 (full-match, never auto-run)]`、`[needs review]`、`[commands]`、`[notes]`。需人工确认时统一写 `[needs review]`。
+
+## 8. 已确认裁定与历史缺陷的增量阅读（FD-ENGINEERING-STANDARDS-ARCHIVE-01）
+
+不重复 §0–§6 的阅读流程，以下只增加本次已归档定位：
+- A/B/R/准入：docs/rules/FD-Game-Rules-Final.md §16.1/§16.2 是本次所有者确认的来源和有限裁定；§16.3 与 docs/spec/adjudication-log.md 保留未决边界。精确对象/阶段/事件不明不得补写。
+- A/B/R：docs/rules/ability-fields.md §15 区分印文、authoring、Runtime、展示语义；ability_only 是待核实现合同的语义名称，不是假设已支持的新enum。
+- A/B/前端/R：docs/plans/fd-rules-conformance-and-acceptance.md §7.2 Historical Defect Regression Requirements（HDE-01–09）按任务适用性读取；§7.3 HCA-01–12 为逐卡历史记录，含身份候选/未验证/必需回归，不能以报告声称已修复。
+- A/R：同验收文件 §4.1 核验A-F04/奥伯龙历史成果的提交/测试与规则边界；外部历史分支不是当前实现。
+- 前端：同时读HDE-05/07/08/09及相应卡面/裁定；正式状态→Projection→WS→重连→UI必须对应，不用显示效果代替执行证据。
+- R：按fd-review新增强制检查，不因任务未提到HDE而漏报已发现的同类模式；不擅自扩大修复范围。
+
+本次复用既有Normative Context模板与四类阅读模拟，不新增重复入口/阅读平台。新变更索引在 docs/agent-efficiency/engineering-standards-archive-01/HISTORICAL-DEFECT-ARCHIVE.md，它不是规则权威。

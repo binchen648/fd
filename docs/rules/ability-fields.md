@@ -551,3 +551,20 @@ loader 会自动补 `order:'turn_order'` 与 `passBehavior:'decline_this_window'
 - 普通/效果移动释放离开地点的占领，不补领新地利；回合重置清空。事件「给予地利占领者」的加成按玩家去重，不能因占两个槽重复给同一玩家奖励。
 
 骑英之缰绳仍为host_adjudicated：三槽选两槽、自身槽、重部署限制/费用及触发语义未裁决，不新增重占动词，不自动执行移动半句。
+
+## 15. 印文—字段—执行—展示映射与已确认裁定
+
+本节为既有字段的核验地图，不新增 JSON 键、类型、默认值或独立 Registry。项目所有者本次确认只在 FD-Game-Rules-Final.md §16.2 OR-20261201-A–E 的对象/维度适用；未定阶段和事件集合仍为 PENDING_ADJUDICATION。字段默认不能替代未确认规则，现有实现与裁定冲突时保留两方证据，不“归一化”原文。
+
+| 概念 | 印刷/裁定语义 | Authoring 定位 | Runtime 必核对象 | 展示要求与缺口 |
+|---|---|---|---|---|
+| Optional Trigger | 按“可以/被动阶段”等规则决定选择，OR-A/C仅对应对象 | §2.1 kind optional_trigger、§2.2 activation、§2.5 responseWindow；不要只改 execution.mode | interpreter 的响应开放/接受/decline、实际 effect 与 usedAbilities、Session 继续路径 | 接受/拒绝操作明确；拒绝不产生可选效果副作用；字段可解析不代表消费者已接入 |
+| Batch Play | 同批不是依次；OR-B同批不立即反转/加属性，批后效果另算 | 已有 played_with_basic_attack 条件及 play_selected_cards；检查当前 schema 实际支持，不发明 batchId 字段 | playBatch 的 playedCards、事件过滤、regular/effect 配额与费用；同批关系不依赖遍历顺序 | 显示同批/追加来源，不用多条 UI 日志推断顺序 |
+| Event Scope | 具体事件语义来自完整卡图；OR-D仅限该特殊机制 | trigger/conditions/targets/selector 的既有组合；不能猜 event type | processAbilityEvent/processEvent 的 actor、source、目标、战场与派发时点 | 仅向合法查看者显示该归属结果；不同类型 counter 不共用推断 |
+| Counter Owner | 指定实体/玩家/来源的归属；OR-D需独立标记 | limit.scope 和实际状态合同；通用费用/移动账本不是反应标记 | types.ts AbilityRuntime 的真实账本、写入口、Consumer、序列化；本分支未核实完整独立反应标记字段，记 RUNTIME_GAP | 展示谁持有、增加原因，不伪造全局计数 |
+| Counter Lifecycle | 按印文分别确认每阶段/轮/局/实例语义 | §2.4 lifecycle、limit、对应公式/指标；不得把 duration 默认当未知规则答案 | 初始化/更新/重复事件/重置/过期/撤销或恢复（适用时）；manaSpentThisRound 测试不能替代反应计数 | 显示有效/已过期，不保留幽灵状态；期限未知阻塞该语义 |
+| Phase Restriction | 原阶段与玩家选择不丢失，OR-C阶段未定 | activation.phase/opens、playTiming、Requirements 区分；双方矛盾须待裁定 | getLegalActions/canActivate、dispatch、Session阶段推进及所有 Consumer | 正确阶段开放，错阶段 Server 拒绝；UI隐藏不是强制校验 |
+| on_use_declared | 对适用即时真名条款随正式使用声明处理，OR-E不额外开窗 | §2.6 visibility/revealTiming；不覆盖明确 conditional timing | Loader 推导→声明事件/activate→reveal→Projection，单次执行、失败无重复公开 | 正式结果后公开；不能动画假成功或要求第二次点击 |
+| ability_only | 卡面纯能力与普通打出权限必须区分；OR-A不因建模成卡而变成普通攻击 | 是本任务的语义检查名称；当前本分支未核实有该 authoring enum，严禁直接新填 unsupported 字段 | Loader/cardType/打出合法性/真实 playBatch 和效果替代入口都须约束；字段缺失走 P2 Proposal | 不仅隐藏按钮，原始命令也须拒绝非法普通打出；带主动/例外能力逐条核对 |
+
+逐项回归见现有验收规范 §7.2 Historical Defect Regression Requirements；每张卡的历史问题与缺证据见 §7.3。四层必须分别记录，不能拿展示标签证明 Runtime 生效、拿 Runtime 成功反推印文，或拿字段组合覆盖所有者明确裁定。

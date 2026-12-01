@@ -93,3 +93,23 @@ This file tracks wording gaps that materially affect engine behavior. Each entry
 - Status: `decided`
 - Decision: regular play is mandatory while any legal attack is available. With one or two cards in hand, every hand card must be included; other legal sources fill the batch toward two. If all legal sources together contain fewer than two attacks, play all of them. Passing is legal only when no attack can legally be played, unless a specific effect changes the requirement.
 - Reason: card effects can reduce a hand below two, but that shortage does not create a voluntary pass or permission to retain remaining hand cards.
+
+## 2026-12-01 owner rulings and unresolved archive
+
+本节是现有问题记录的索引，规范确认文字只维护在 docs/rules/FD-Game-Rules-Final.md §16.2；工程回归只维护在 docs/plans/fd-rules-conformance-and-acceptance.md §7.2/§7.3。来源为项目所有者 FD-ENGINEERING-STANDARDS-ARCHIVE-01，本节不复制第二套规则。
+
+- Status: decided（仅 OR-20261201-A–E 已列明维度）；对应大江选择权、他人格批次、地利翻倍选择、指定反应独立标记/同场他人范围、领域外生命即时真名。身份不唯一时仍先核对；OR-C最终阶段、OR-D事件集合不在decided范围。
+- Status: tbd（下表）；标签与依赖保持，不推断实现已修复。
+
+| 问题索引 | 对象与缺口 | 当前证据状态 | 恢复条件 |
+|---|---|---|---|
+| PEND-01 | 裁决者具体发动解释 | PENDING_ADJUDICATION | 完整目标印文、规则及所有者裁定 |
+| PEND-02 | 葛饰北斋发动后不能打技能牌 | INSUFFICIENT_EVIDENCE | 确切候选、原始命令/拒绝日志、真实Consumer和最小复现 |
+| PEND-03 | 未指名卡无法在战斗阶段使用 | INSUFFICIENT_EVIDENCE | 卡ID、合法阶段、字段与实际消费者核对 |
+| PEND-04 | 地利印刷战斗阶段/字段冲突 | PENDING_ADJUDICATION | 原图与权威文本；OR-C只定选择权，不能自行定阶段 |
+| PEND-05 | 反应标记具体事件类型 | PENDING_ADJUDICATION | 完整卡图、事件过滤和生命周期合同；OR-D不补未知参数 |
+| PEND-06 | 未确认费用/威力/效果 | INSUFFICIENT_EVIDENCE | 正确原图/身份/版本；不填猜测的0/0、属性或效果 |
+| AF04-03 | 未部署在否定战场条件中的语义 | PENDING_ADJUDICATION | 具体能力规则，不以历史程序分支替代 |
+| AF04-05/06 | 暗置事件抑制范围、奥伯龙X生产闭环 | INSUFFICIENT_EVIDENCE | 原规则/图、实际Command、生产而非fixture和独立日志 |
+
+HCA-01–12 的未验证状态见现有 Card Acceptance §7.3，不在此建立新的逐卡数据库。
