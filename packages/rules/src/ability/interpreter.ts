@@ -2073,7 +2073,11 @@ function reactionMoveDestination(s: GameState, controllerId: string, direction: 
 function executeReactionCounterCapability(s: GameState, ctx: EffectContext, a: AuthoringAbility): void {
   if (!isAcceptedReactionCounterCapabilityAbility(a)) reject('resolution_failed', 'Unsupported reaction-counter semantic shape');
   const effect = a.effects[0]!; const controller = player(s, ctx.controllerId); const key = str(effect.counterKey);
-  if (isAcceptedReactionCounterArmAbility(a)) { armReactionCounter(s, ctx.controllerId, ctx.sourceCardId, a); return; }
+  if (isAcceptedReactionCounterArmAbility(a)) {
+    armReactionCounter(s, ctx.controllerId, ctx.sourceCardId, a);
+    runtime(s).events.push({ type: 'reaction_counter_armed', playerId: ctx.controllerId, sourceCardId: ctx.sourceCardId, abilityId: ctx.abilityId });
+    return;
+  }
   if (isAcceptedReactionCounterHalveAbility(a)) {
     const current = reactionCounterValue(s, ctx.controllerId, key); const lost = Math.ceil(current / 2);
     setReactionCounterValue(s, ctx.controllerId, key, current - lost);
@@ -2221,7 +2225,7 @@ function canActivateWithAvailableValues(s: GameState, sourceId: string, a: Autho
     Number((player(s, card(s, sourceId).controllerPlayerId) as unknown as { commandSpells?: number }).commandSpells ?? 3) <= 0) return false;
   if (isBattleLossResourceTriggerSemantic(a) &&
     Number((player(s, card(s, sourceId).controllerPlayerId) as unknown as { commandSpells?: number }).commandSpells ?? 3) <= 0) return false;
-  if (!isRulerSealUseSemantic(a) && !isCommandSpellCard(s, sourceId) && (!isAcceptedReactionCounterCapabilityAbility(a) || isAcceptedReactionCounterGainAbility(a)) && !a.effects.some(e => e.type === 'discard_restricted_draw_to_play_skill') && a.kind === 'phase_action') {
+  if (!isRulerSealUseSemantic(a) && !isCommandSpellCard(s, sourceId) && (!isAcceptedReactionCounterCapabilityAbility(a) || isAcceptedReactionCounterGainAbility(a) || isAcceptedReactionCounterArmAbility(a)) && !a.effects.some(e => e.type === 'discard_restricted_draw_to_play_skill') && a.kind === 'phase_action') {
     const perRoundUses = effectivePerRoundAbilityUses(s, sourceId, a);
     if (perRoundUses > 1) {
       if ((runtime(s).abilityUsage[`phase_action:${s.round.roundNumber}:${sourceId}:${a.id}`] ?? 0) >= perRoundUses) return false;
@@ -6902,7 +6906,8 @@ export function isAlterEgoTransformSemantic(a: AuthoringAbility): boolean {
 function alterEgoTriggerTarget(s: GameState, sourceCardId: string, event: AbilityEvent | undefined): CardInstance | undefined {
   const source = s.cards.find((candidate) => candidate.instanceId === sourceCardId);
   if (!source || !event || event.type !== 'on_card_played' || event.playerId !== source.controllerPlayerId ||
-    !event.sourceCardId || event.sourceCardId === sourceCardId) return undefined;
+    !event.sourceCardId || event.sourceCardId === sourceCardId ||
+    event.playedCards?.some((candidate) => candidate.instanceId === sourceCardId)) return undefined;
   const played = event.playedCards?.find((candidate) =>
     candidate.instanceId === event.sourceCardId && candidate.controllerId === source.controllerPlayerId && !candidate.faceDown);
   if (!played) return undefined;
