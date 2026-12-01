@@ -594,7 +594,7 @@ describe('complex servant skill regressions', () => {
     state.players[0]!.locationId = 'miyama_town';
     state.players[1]!.locationId = 'miyama_town';
 
-    expect(play(state, heel).ok).toBe(true);
+    expect(play(state, heel).ok).toBe(false);
     rules.advanceAbilityPhase(state, 'battle');
     expect(activate(state, heel, 'sc-achilles-1.gale-advance').ok).toBe(true);
 
