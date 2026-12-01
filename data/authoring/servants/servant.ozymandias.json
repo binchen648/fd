@@ -353,8 +353,8 @@
           "特殊",
           "宝具"
         ],
-        "cost": 2,
-        "basePower": 10
+        "cost": 0,
+        "basePower": 8
       },
       "playTiming": {
         "phase": "action",

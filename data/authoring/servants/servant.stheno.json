@@ -162,7 +162,7 @@
         "type": "servant",
         "id": "servant.stheno"
       },
-      "printedText": "【真名解放】\n被动：若你赢得战斗时，此战斗的胜利者不均分战果，改为一同获得相应战果。（减少战果获得的能力仍然生效）\n战斗阶段：若你赢得一场战斗，获得1点战果。",
+      "printedText": "【真名解放】\n被动：若你赢得战斗时，此战斗的胜利者不均分战果，改为一同获得相应战果。（减少战果获得的能力仍然生效）\n战斗阶段：若你赢得一场战斗，获得4点战果。",
       "cardFace": {
         "typeLabel": "宝具",
         "attributes": [
@@ -242,7 +242,7 @@
         {
           "id": "goddess-smile-win-reward",
           "kind": "forced_trigger",
-          "printedClause": "战斗阶段：若你赢得一场战斗，获得1点战果",
+          "printedClause": "战斗阶段：若你赢得一场战斗，获得4点战果",
           "activation": {
             "trigger": "after_controller_wins_battle",
             "requiresSourceState": "active"
@@ -260,7 +260,7 @@
             {
               "type": "adjust_victory_points",
               "player": "controller",
-              "amount": 1
+              "amount": 4
             }
           ],
           "execution": {

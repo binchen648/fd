@@ -2571,8 +2571,8 @@
         "special"
       ],
       "printedValue": 0,
-      "printedCost": 0,
-      "printedText": "复仇者职阶卡（Avenger Class）。（源Wiki未提供此牌效果文本）",
+      "printedCost": 1,
+      "printedText": "战斗阶段：你的其余攻击威力+1。\n无声业火-残留：此牌残留至你在一场战斗中战胜了一名对手为止。",
       "timing": [
         "action"
       ],
@@ -2582,7 +2582,7 @@
       },
       "source": {
         "htmPath": "chm-extract/奥伯龙·伏提庚.htm",
-        "imagePath": "chm-extract/图包/ScreenShot_2025-11-02_122619_061.png",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-11-02_120354_175.png",
         "imageIndex": 5,
         "reviewedAgainstImage": true
       }
@@ -5323,8 +5323,8 @@
       "attributes": [
         "magecraft"
       ],
-      "printedValue": 4,
-      "printedCost": 3,
+      "printedValue": 8,
+      "printedCost": 7,
       "printedText": "行动阶段：将至多3枚【颜色】标记放置于不同的，明置的牌上直至回合结束，每种【颜色】标记有且仅有一个（力量，迅捷，魔法，特殊和宝具）。被放置【颜色】标记的牌上印刷的所有属性均更改为标记的属性。",
       "timing": [
         "action"
@@ -5349,8 +5349,8 @@
         "magecraft",
         "special"
       ],
-      "printedValue": 0,
-      "printedCost": 0,
+      "printedValue": 5,
+      "printedCost": 4,
       "printedText": "【真名解放】残留：此牌残留至下个回合结束并且下个回合中此牌威力-3。\n战斗阶段：位于你所在的战场的对手的非魔术攻击威力-2。",
       "timing": [
         "action"
@@ -5965,8 +5965,12 @@
       "id": "servant.oberon.skill.sc-oberon-1",
       "name": "与彼方同坠的梦之瞳眸",
       "cardType": "servant_skill",
-      "printedValue": 0,
-      "printedCost": 0,
+      "attribute": "special",
+      "attributes": [
+        "special"
+      ],
+      "printedValue": 10,
+      "printedCost": 5,
       "printedText": "【真名解放】对人理-被动：你无法通过【裁决者令咒】获得战果。当你真名解放后，所有【裁决者令咒】的第一项效果更改为：“行动阶段：将一张游戏外的【复仇者】加入攻击。”",
       "timing": [
         "action"
@@ -5977,7 +5981,7 @@
       },
       "source": {
         "htmPath": "chm-extract/奥伯龙·伏提庚.htm",
-        "imagePath": "chm-extract/图包/ScreenShot_2025-11-02_122619_061.png",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_174437_439.png",
         "imageIndex": 3,
         "reviewedAgainstImage": true
       }
@@ -5986,12 +5990,14 @@
       "id": "servant.oberon.skill.sc-oberon-2",
       "name": "伪装者",
       "cardType": "servant_skill",
-      "attribute": "special",
+      "attribute": "strength",
       "attributes": [
-        "special"
+        "strength",
+        "agility",
+        "magecraft"
       ],
-      "printedValue": 3,
-      "printedCost": 0,
+      "printedValueExpression": "X",
+      "printedCost": 3,
       "printedText": "被动：当你的从者真名公开时，将此牌加入攻击并获得X点战果。\n骗局-当此牌首次激活时，X将永久设置为你以伪装者作为从者时的回合数。",
       "timing": [
         "action"
@@ -6002,7 +6008,7 @@
       },
       "source": {
         "htmPath": "chm-extract/奥伯龙·伏提庚.htm",
-        "imagePath": "chm-extract/图包/ScreenShot_2025-11-02_122619_061.png",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-11-02_120354_175.png",
         "imageIndex": 4,
         "reviewedAgainstImage": true
       }
@@ -6044,7 +6050,7 @@
       },
       "source": {
         "htmPath": "chm-extract/奥伯龙·伏提庚.htm",
-        "imagePath": "chm-extract/图包/ScreenShot_2025-11-02_122619_061.png",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-11-02_122624_348.png",
         "imageIndex": 2,
         "reviewedAgainstImage": true
       }
@@ -6115,8 +6121,8 @@
         "special",
         "special"
       ],
-      "printedValue": 10,
-      "printedCost": 2,
+      "printedValue": 8,
+      "printedCost": 0,
       "printedText": "【真名解放】魔力炮击-若你没在另外一处地点设置【光辉大复合神殿】，则关闭此牌。战斗之后将【光辉大复合神殿】放回技能区。此牌可以追加打出。",
       "timing": [
         "action"
@@ -6358,7 +6364,7 @@
       ],
       "printedValue": 3,
       "printedCost": 0,
-      "printedText": "【真名解放】\n被动：若你赢得战斗时，此战斗的胜利者不均分战果，改为一同获得相应战果。（减少战果获得的能力仍然生效）\n战斗阶段：若你赢得一场战斗，获得1点战果。",
+      "printedText": "【真名解放】\n被动：若你赢得战斗时，此战斗的胜利者不均分战果，改为一同获得相应战果。（减少战果获得的能力仍然生效）\n战斗阶段：若你赢得一场战斗，获得4点战果。",
       "timing": [
         "action"
       ],
@@ -17214,11 +17220,10 @@
           },
           {
             "id": "sc-hokusai-4.outer-god-life",
-            "kind": "phase_action",
+            "kind": "forced_trigger",
             "printedClause": "【真名解放】\n你和葛饰北斋各获得+6合计威力（若你是葛饰北斋，该效果不会令你+12合计威力）。\n战斗阶段结束后，将此牌加入葛饰北斋的弃牌堆。",
             "activation": {
-              "phase": "combat",
-              "opens": "controller_combat_action_window",
+              "trigger": "on_card_played",
               "requiresSourceState": "active"
             },
             "conditions": [],
@@ -17269,8 +17274,8 @@
             "魔术",
             "宝具"
           ],
-          "cost": 0,
-          "basePower": 0
+          "cost": 4,
+          "basePower": 5
         },
         "playTiming": {
           "phase": "action",
@@ -17647,8 +17652,8 @@
           "attributes": [
             "魔术"
           ],
-          "cost": 3,
-          "basePower": 4
+          "cost": 7,
+          "basePower": 8
         },
         "playTiming": {
           "phase": "action",
@@ -17748,9 +17753,12 @@
         "abilities": [
           {
             "id": "great-river-ogre-rampage",
-            "kind": "passive",
+            "kind": "phase_action",
             "printedClause": "熯天炽地-被动/行动阶段：你的战斗中，本回合打出的激活攻击魔力消耗总和最高的玩家+6合计威力。",
-            "activation": {},
+            "activation": {
+              "phase": "action",
+              "opens": "controller_action_window"
+            },
             "conditions": [
               {
                 "type": "source_owned"
@@ -18621,10 +18629,12 @@
         "name": "与彼方同坠的梦之瞳眸",
         "cardType": "servant_skill",
         "cardFace": {
-          "typeLabel": "被动",
-          "attributes": [],
-          "cost": 0,
-          "basePower": 0
+          "typeLabel": "宝具",
+          "attributes": [
+            "宝具"
+          ],
+          "cost": 5,
+          "basePower": 10
         },
         "playTiming": {
           "phase": "action",
@@ -18724,12 +18734,20 @@
         "name": "伪装者",
         "cardType": "servant_skill",
         "cardFace": {
-          "typeLabel": "特殊",
+          "typeLabel": "力量/敏捷/魔术",
           "attributes": [
-            "特殊"
+            "力量",
+            "敏捷",
+            "魔术"
           ],
-          "cost": 0,
-          "basePower": 3
+          "cost": 3,
+          "basePower": {
+            "formula": {
+              "formulaRef": "card.storedValue",
+              "id": "first_activation_round"
+            },
+            "printedExpression": "X"
+          }
         },
         "playTiming": {
           "phase": "action",
@@ -18788,7 +18806,7 @@
           "attributes": [
             "特殊"
           ],
-          "cost": 0,
+          "cost": 1,
           "basePower": 0
         },
         "playTiming": {
@@ -18796,7 +18814,98 @@
           "window": "controller_play_card_window"
         },
         "playRequirements": [],
-        "abilities": [],
+        "abilities": [
+          {
+            "id": "avenger.other-attacks-power-plus-1",
+            "kind": "passive",
+            "printedClause": "战斗阶段：你的其余攻击威力+1。",
+            "activation": {
+              "phase": "combat",
+              "requiresSourceState": "active"
+            },
+            "conditions": [],
+            "targets": [],
+            "effects": [],
+            "cost": [],
+            "ruleModifiers": [
+              {
+                "id": "other-attack-power-plus-1",
+                "printedClause": "你的其余攻击威力+1。",
+                "operation": "add",
+                "rule": "attack.currentPower",
+                "value": 1,
+                "scope": {
+                  "controller": "self",
+                  "object": "attack_card",
+                  "constraints": [
+                    {
+                      "type": "not_source_card",
+                      "sourceCard": "card.x-avenger"
+                    }
+                  ]
+                }
+              }
+            ],
+            "creates": [],
+            "lifecycle": {
+              "starts": "immediate",
+              "duration": "while_card_active",
+              "cleanup": "when_card_leaves_active_area"
+            },
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": [
+                "adjust-mana",
+                "adjust-victory-points",
+                "move-card",
+                "create-status",
+                "skip-ability"
+              ]
+            }
+          },
+          {
+            "id": "avenger.silent-hellfire-residual",
+            "kind": "forced_trigger",
+            "printedClause": "无声业火-残留：此牌残留至你在一场战斗中战胜了一名对手为止。",
+            "activation": {
+              "trigger": "after_controller_wins_battle",
+              "requiresSourceState": "active"
+            },
+            "conditions": [],
+            "targets": [],
+            "effects": [
+              {
+                "type": "close_source_card"
+              }
+            ],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": [
+                "adjust-mana",
+                "adjust-victory-points",
+                "move-card",
+                "create-status",
+                "skip-ability"
+              ]
+            }
+          }
+        ],
         "mode": "automatic",
         "ownerId": "servant.oberon",
         "playKind": "attack",
@@ -19201,8 +19310,8 @@
             "特殊",
             "宝具"
           ],
-          "cost": 2,
-          "basePower": 10
+          "cost": 0,
+          "basePower": 8
         },
         "playTiming": {
           "phase": "action",
@@ -20216,7 +20325,7 @@
           {
             "id": "goddess-smile-win-reward",
             "kind": "forced_trigger",
-            "printedClause": "战斗阶段：若你赢得一场战斗，获得1点战果",
+            "printedClause": "战斗阶段：若你赢得一场战斗，获得4点战果",
             "activation": {
               "trigger": "after_controller_wins_battle",
               "requiresSourceState": "active"
@@ -20227,7 +20336,7 @@
               {
                 "type": "adjust_victory_points",
                 "player": "controller",
-                "amount": 1
+                "amount": 4
               }
             ],
             "cost": [],
@@ -20737,8 +20846,7 @@
             "kind": "passive",
             "printedClause": "过载-被动：当一名位于你所在战场的对手获得的魔力超过其上限时，令其【败北】。",
             "activation": {
-              "trigger": "after_player_mana_overflow",
-              "requiresSourceState": "active"
+              "trigger": "after_player_mana_overflow"
             },
             "conditions": [],
             "targets": [],
@@ -24417,11 +24525,11 @@
       "master.maiya": "master.maiya.command-spell",
       "master.irisviel": "master.irisviel.command-spell"
     },
-    "definitionHash": "62a2b55052953a991c7a85a5cb100c9e2768baf75feb148256698dac2692cf21",
+    "definitionHash": "65feed72e2de600e4d4b598ee487c2eefd112a7b74988fc06cd1a12ea4a77ec8",
     "contentIdentity": {
       "packId": "fd-playtest-v1",
       "version": 1,
-      "definitionHash": "62a2b55052953a991c7a85a5cb100c9e2768baf75feb148256698dac2692cf21"
+      "definitionHash": "65feed72e2de600e4d4b598ee487c2eefd112a7b74988fc06cd1a12ea4a77ec8"
     },
     "sourceMap": {
       "master.kayneth.skill.double-master": {
@@ -26150,6 +26258,20 @@
         "archiveIndex": 25,
         "cardIndex": 4,
         "path": "archives[25].cards[4]"
+      },
+      "card.x-avenger#avenger.other-attacks-power-plus-1": {
+        "archiveId": "servant.oberon",
+        "archiveIndex": 25,
+        "cardIndex": 4,
+        "abilityIndex": 0,
+        "path": "archives[25].cards[4].abilities[0]"
+      },
+      "card.x-avenger#avenger.silent-hellfire-residual": {
+        "archiveId": "servant.oberon",
+        "archiveIndex": 25,
+        "cardIndex": 4,
+        "abilityIndex": 1,
+        "path": "archives[25].cards[4].abilities[1]"
       },
       "servant.ozymandias.skill.sc-ozymandias-2": {
         "archiveId": "servant.ozymandias",
