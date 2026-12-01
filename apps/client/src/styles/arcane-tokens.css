@@ -1,0 +1,108 @@
+:root {
+  color-scheme: dark;
+  font-synthesis: none;
+
+  /* Typography — Ceremonial Display + Crisp CJK UI */
+  --at-font-display: 'Cinzel', 'Noto Serif SC', 'Songti SC', Georgia, serif;
+  --at-font-sans: 'Inter', 'Noto Sans SC', 'Microsoft YaHei UI', 'Microsoft YaHei', 'PingFang SC', system-ui, -apple-system, sans-serif;
+  --at-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* Obsidian Chamber Surfaces */
+  --at-bg-void: #040509;
+  --at-bg-chamber: #070910;
+  --at-bg-surface: #0C0F18;
+  --at-bg-elevated: #141825;
+  --at-bg-glass: rgba(11, 14, 22, 0.86);
+  --at-bg-glass-strong: rgba(7, 9, 15, 0.96);
+
+  /* Ancient Gold & Cathedral Trim */
+  --at-gold-primary: #D4AF37;
+  --at-gold-muted: #8F7034;
+  --at-gold-bright: #F5E2B3;
+  --at-gold-dim: rgba(212, 175, 55, 0.16);
+  --at-border-gold: rgba(212, 175, 55, 0.34);
+  --at-border-gold-strong: rgba(245, 226, 179, 0.72);
+  --at-border-subtle: rgba(255, 255, 255, 0.08);
+
+  /* Mystic & Prana Accents */
+  --at-prana-blue: #0284C7;
+  --at-prana-bright: #38BDF8;
+  --at-prana-glow: rgba(56, 189, 248, 0.28);
+
+  --at-purple-arcane: #9333EA;
+  --at-purple-bright: #C084FC;
+  --at-purple-glow: rgba(147, 51, 234, 0.32);
+
+  --at-crimson-danger: #9F1239;
+  --at-crimson-bright: #FB7185;
+  --at-crimson-soft: rgba(159, 18, 57, 0.24);
+
+  --at-emerald-ready: #10B981;
+  --at-emerald-soft: rgba(16, 185, 129, 0.2);
+
+  /* Text Hierarchy */
+  --at-text-primary: #F3EFE4;
+  --at-text-secondary: #BCC3D4;
+  --at-text-muted: #7C849A;
+  --at-text-gold-label: #C9AF6B;
+
+  /* Shadows & Ritual Depth */
+  --at-shadow-panel: 0 18px 46px rgba(0, 0, 0, 0.62);
+  --at-shadow-modal: 0 32px 96px rgba(0, 0, 0, 0.85), 0 0 0 1px rgba(212, 175, 55, 0.36);
+
+  /* Radii & Motion */
+  --at-radius-sm: 6px;
+  --at-radius-md: 10px;
+  --at-radius-lg: 14px;
+  --at-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --at-dur-fast: 160ms;
+  --at-dur-med: 260ms;
+
+  /* Responsive Tabletop Track Budgets (0px Page Scroll at 1280x720, 1440x900, 1920x1080) */
+  --at-dock-width: clamp(292px, 23vw, 372px);
+  --at-workbench-height: clamp(190px, 23.5dvh, 246px);
+  --at-workbench-collapsed-height: 50px;
+  --at-table-gap: 7px;
+
+  /* Z-Layers */
+  --at-z-leyline: 1;
+  --at-z-table: 10;
+  --at-z-chrome: 25;
+  --at-z-floating: 70;
+  --at-z-hover-portal: 140;
+  --at-z-modal: 200;
+  --at-z-alert: 240;
+}
+
+@media (max-height: 760px), (max-width: 1360px) {
+  :root {
+    --at-dock-width: 284px;
+    --at-workbench-height: 186px;
+    --at-workbench-collapsed-height: 44px;
+    --at-table-gap: 5px;
+  }
+}
+
+@media (min-width: 1700px) and (min-height: 980px) {
+  :root {
+    --at-dock-width: 368px;
+    --at-workbench-height: 244px;
+    --at-workbench-collapsed-height: 54px;
+    --at-table-gap: 9px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --at-dur-fast: 0ms;
+    --at-dur-med: 0ms;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

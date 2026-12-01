@@ -1,4 +1,5 @@
 import { createMatchSession } from '@fd/rules';
+import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { resolve, sep } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -149,8 +150,10 @@ describe('FD asset registry', () => {
 
   it('uses reviewed CHM entity art for every approved raw overview identity', () => {
     for (const id of [...approvedAuthoringMasterIds, ...approvedAuthoringServantIds]) {
-      expect(resolveCardImageUrl({ definitionId: id, cardType: id.startsWith('master.') ? 'master_overview' : 'servant_overview' }), id)
-        .toBe(fdRealAssetManifest.entities[id]);
+      const actual = resolveCardImageUrl({ definitionId: id, cardType: id.startsWith('master.') ? 'master_overview' : 'servant_overview' });
+      // New production URLs retain the reviewed overview bytes for the original roster.
+      const digest = (url: string) => createHash('sha256').update(readFileSync(publicAssetFile(url))).digest('hex');
+      expect(digest(actual), id).toBe(digest(fdRealAssetManifest.entities[id]));
     }
   });
 
@@ -380,7 +383,7 @@ it('reads printed legacy power and cost while retaining canonical basic faces', 
     for (const [index, power] of [2, 3, 4, 5, 7].entries()) {
       const definitionId = `card.card${id}${index + 1}`;
       const url = resolveCardImageUrl({definitionId});
-      expect(url).toBe(index < 3 ? `/assets/fd/cards/basic-${family}-${power}.svg` : '/assets/fd/placeholders/card.svg');
+      expect(url).toBe(`/assets/fd/real/basic-attacks/basic-${family}-${power}.png`);
       expectAssetExists(url);
     }
   }

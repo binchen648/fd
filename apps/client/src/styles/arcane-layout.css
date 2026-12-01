@@ -1,0 +1,163 @@
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  background: var(--at-bg-void);
+  color: var(--at-text-primary);
+  font-family: var(--at-font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+button,
+input,
+select {
+  font: inherit;
+}
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+a:focus-visible,
+summary:focus-visible {
+  outline: 2px solid var(--at-gold-bright);
+  outline-offset: 2px;
+}
+
+/* Full-Bleed Ceremonial App Shell (0px Page Scrollbar) */
+.app-shell {
+  position: relative;
+  width: 100%;
+  height: 100dvh;
+  max-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 44% 46%, rgba(147, 51, 234, 0.14), transparent 52%),
+    radial-gradient(ellipse at 50% 88%, rgba(212, 175, 55, 0.09), transparent 44%),
+    radial-gradient(circle at 50% 50%, #0D111C 0%, #05070C 72%, #030407 100%);
+}
+
+.app-shell > main.match-table {
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+/* Tabletop Stage: Compass + Seat Arc Crown + Central War-Map Canvas & Floating Dock + Master Altar */
+.match-table {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) var(--at-workbench-height);
+  gap: var(--at-table-gap);
+  padding: 4px var(--at-table-gap) var(--at-table-gap);
+  overflow: hidden;
+  color: var(--at-text-primary);
+  background:
+    radial-gradient(circle at 42% 46%, rgba(147, 51, 234, 0.14), transparent 48%),
+    radial-gradient(circle at 42% 46%, rgba(212, 175, 55, 0.08), transparent 64%),
+    repeating-radial-gradient(circle at 42% 46%, rgba(212, 175, 55, 0.015) 0 1px, transparent 1px 42px),
+    linear-gradient(180deg, rgba(6, 8, 13, 0.96), rgba(4, 5, 9, 0.99));
+}
+
+.match-table--workbench-focused {
+  grid-template-rows: auto auto minmax(0, 1fr) var(--at-workbench-height);
+}
+
+.match-table--workbench-collapsed {
+  grid-template-rows: auto auto minmax(0, 1fr) var(--at-workbench-collapsed-height);
+}
+
+.at-hud-track {
+  min-height: 0;
+  display: grid;
+  gap: 3px;
+  z-index: var(--at-z-chrome);
+}
+
+.at-seats-track {
+  min-height: 0;
+  z-index: var(--at-z-table);
+}
+
+/* Central Arena Row: Unboxed Battlefield Board + Floating Sculpted Decision Dock */
+.match-table__layout {
+  min-height: 0;
+  height: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--at-dock-width);
+  gap: var(--at-table-gap);
+  overflow: hidden;
+  z-index: var(--at-z-table);
+}
+
+.at-workbench-track {
+  position: relative;
+  min-height: 0;
+  height: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  z-index: var(--at-z-chrome);
+}
+
+.at-workbench-track--with-confirm {
+  grid-template-columns: minmax(0, 1fr) 124px;
+  gap: var(--at-table-gap);
+}
+
+/* Sleek Obsidian Scrollbars strictly inside sub-chambers */
+.at-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(212, 175, 55, 0.36) rgba(9, 11, 18, 0.55);
+}
+
+.at-scroll::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+.at-scroll::-webkit-scrollbar-track {
+  background: rgba(9, 11, 18, 0.55);
+  border-radius: 3px;
+}
+
+.at-scroll::-webkit-scrollbar-thumb {
+  background: rgba(212, 175, 55, 0.34);
+  border-radius: 3px;
+}
+
+.at-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(245, 226, 179, 0.58);
+}
+
+@media (max-width: 1024px) {
+  .app-shell {
+    height: auto;
+    max-height: none;
+    min-height: 100dvh;
+    overflow-y: auto;
+  }
+  .match-table,
+  .match-table--workbench-focused,
+  .match-table--workbench-collapsed {
+    height: auto;
+    grid-template-rows: auto auto minmax(460px, auto) auto;
+    overflow: visible;
+  }
+  .match-table__layout {
+    grid-template-columns: 1fr;
+    overflow: visible;
+  }
+  .at-workbench-track--with-confirm {
+    grid-template-columns: 1fr;
+  }
+}
