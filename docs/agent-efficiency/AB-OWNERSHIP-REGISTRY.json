@@ -1,0 +1,113 @@
+{
+  "schemaVersion": 1,
+  "documentType": "ab-ownership-registry",
+  "authority": "process-routing-only",
+  "updatedAt": "2026-11-15",
+  "arbitrator": {
+    "role": "project-owner",
+    "scope": [
+      "game-rule-semantics",
+      "cross-line-deadlock"
+    ]
+  },
+  "lines": {
+    "A": {
+      "name": "shared-runtime",
+      "responsibilities": [
+        "Runtime",
+        "Interpreter",
+        "Session",
+        "Resolver",
+        "Projection"
+      ],
+      "ownedPaths": [
+        "packages/rules/src/**",
+        "apps/server/src/**",
+        "apps/client/src/**"
+      ],
+      "runtimeHotspots": [
+        "packages/rules/src/ability/loader.ts",
+        "packages/rules/src/ability/interpreter.ts",
+        "packages/rules/src/ability/extended-effects.ts",
+        "packages/rules/src/ability/executable-card-pack.ts",
+        "packages/rules/src/core/combat-resolver.ts",
+        "packages/rules/src/core/effect-resolver.ts",
+        "packages/rules/src/core/elimination-resolver.ts",
+        "packages/rules/src/core/resolver-contracts.ts",
+        "packages/rules/src/core/game-loop.ts",
+        "packages/rules/src/match-session.ts",
+        "packages/rules/src/projection/player-match-view.ts"
+      ]
+    },
+    "B": {
+      "name": "card-content",
+      "responsibilities": [
+        "printed-card-parsing",
+        "field-mapping",
+        "semantic-contract",
+        "card-tests"
+      ],
+      "ownedPaths": [
+        "docs/rules/ability-fields.md",
+        "data/authoring/**",
+        "data/authoring-candidates/**",
+        "data/packs/**",
+        "packages/rules/tests/**/*authoring*.test.ts",
+        "packages/content/src/__tests__/**"
+      ],
+      "runtimeHotspots": []
+    }
+  },
+  "sharedContracts": [
+    {
+      "topic": "ability-loader-contract",
+      "proposerLine": "B",
+      "approverLines": [
+        "A"
+      ],
+      "rule": "Proposal first; A approves Runtime contract changes."
+    },
+    {
+      "topic": "new-field-request",
+      "proposerLine": "B",
+      "approverLines": [
+        "A",
+        "B"
+      ],
+      "rule": "Proposal must prove existing field combinations cannot implement the printed text; A approves Runtime impact and B approves field semantics."
+    },
+    {
+      "topic": "field-dictionary-semantics",
+      "proposerLine": "A",
+      "approverLines": [
+        "B"
+      ],
+      "rule": "B owns field semantics; A provides Runtime Consumer evidence."
+    },
+    {
+      "topic": "card-schema-change",
+      "proposerLine": "B",
+      "approverLines": [
+        "A",
+        "B"
+      ],
+      "rule": "Schema and Consumer changes require joint approval: A for Runtime impact, B for card semantics."
+    }
+  ],
+  "unlistedFilePolicy": "shared-requires-proposal-and-owner-review",
+  "reservationRequiredFor": "all-modified-files",
+  "conflictTriggers": [
+    "field-semantics-disagreement",
+    "same-file-change",
+    "runtime-vs-printed-text-mismatch",
+    "unadjudicated-game-rule"
+  ],
+  "nonGoals": [
+    "database",
+    "agent-scheduler",
+    "agent-platform",
+    "runtime-authority",
+    "field-authority",
+    "admission-or-coverage-credit"
+  ]
+}

@@ -1,0 +1,41 @@
+
+ RUN  v3.2.7 D:/fd-validation/a-oberon-first-activation-x-20261130
+
+ ✓ |unit| packages/rules/tests/executable-card-pack.test.ts (98 tests) 8292ms
+ ✓ |runtime| packages/rules/tests/regression/runtime-copy-capability.test.ts (21 tests) 5395ms
+   ✓ COPY-02: printed canonical attacks use the native interpreter (test-only host) > copies printed phase abilities with independent usage, excluding original runtime modifiers  542ms
+   ✓ COPY-02: printed canonical attacks use the native interpreter (test-only host) > evaluates copied formula power in the new instance context and projects every printed attribute  311ms
+   ✓ keeps printed round-end consumers alive through native cleanup, then dissolves the copy  333ms
+   ✓ resumes a copied close-source effect across a private target window and authenticated restore  365ms
+   ✓ restores a copied close-source branch after payment changes its already evaluated condition  437ms
+   ✓ records a later preselected branch and retains the printed tail after its target window  340ms
+   ✓ restores a generated attack after its copied producer closes  317ms
+   ✓ keeps a settled controller-wide printed attack bonus after the copy closes and restores  315ms
+   ✓ restores an applied defeat after the temporary producer is gone  384ms
+   ✓ restores a temporary attack produced by the printed creates list  316ms
+   ✓ keeps a settled independent battle total after its copied source closes and restores  332ms
+ ✓ |runtime| packages/rules/tests/regression/runtime-oberon-first-activation-x.test.ts (16 tests) 4346ms
+   ✓ native first activation fixes permanent round X > records a normal early activation before any later true-name event (existing numeric source, no new formula dependency)  314ms
+   ✓ native first activation fixes permanent round X > pays printed3mana, fixes actual power2, and keeps2 after round3 and restore  660ms
+   ✓ native first activation fixes permanent round X > rejects an active first-X source with a missing or future ledger during restore  486ms
+   ✓ native first activation fixes permanent round X > nested native effects retain earliest X, award finite VP through actual declaration and restore  654ms
+ ✓ |runtime| packages/rules/tests/regression/runtime-copy-x-ruling.test.ts (11 tests) 3510ms
+   ✓ user copy X ruling 2026-11-18 > returns a full native paid original play and pending choice without guessing uninitialized total power  504ms
+   ✓ user copy X ruling 2026-11-18 > copies exact High Love after actually returning three cards, with no repeated return, play or inherited X  436ms
+   ✓ user copy X ruling 2026-11-18 > defaults the whole printed power, not just X, then uses the copied instance value 0 actually initialized  450ms
+   ✓ user copy X ruling 2026-11-18 > defaults the whole printed power, not just X, then uses the copied instance value 9 actually initialized  455ms
+   ✓ user copy X ruling 2026-11-18 > retains live count formulas in the current controller context instead of zeroing all copied X  386ms
+ ✓ |runtime| packages/rules/tests/regression/production-resolution-bridge.test.ts (14 tests) 2042ms
+   ✓ P3-B11 result binding production bridge > routes Golden Eater through typed staged result binding in MatchSession  354ms
+ ✓ |runtime| packages/rules/tests/regression/runtime-a-obe-s1-s2.test.ts (5 tests) 862ms
+ ✓ |runtime| packages/rules/tests/regression/runtime-a-facedown-activate.test.ts (5 tests) 834ms
+   ✓ A-FACEDOWN-ACTIVATE: Leonidas S3, Kotarou S2/S3, Hijikata S2/S3 primitives > Leonidas S3 (3x cost, 1 use) & Kotarou S2 (2 mana, 2 uses): activate face-down attack in combat and allow action-phase ability in combat with restore roundtrip  421ms
+ ✓ |runtime| packages/rules/tests/regression/runtime-stored-copy-integration.test.ts (13 tests) 814ms
+ ✓ |runtime| packages/rules/tests/regression/resolution-dataflow.test.ts (15 tests) 136ms
+[test-performance] root: 0 exceed recorded old budgets; 0 regressions among 21 comparable completed baselines; 0 non-comparable observations. D:\fd-validation\a-oberon-first-activation-x-20261130\artifacts\test-performance\root.json
+
+ Test Files  9 passed (9)
+      Tests  198 passed (198)
+   Start at  22:27:20
+   Duration  33.90s (transform 2.04s, setup 0ms, collect 5.09s, tests 26.23s, environment 1ms, prepare 876ms)
+

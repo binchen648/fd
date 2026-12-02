@@ -1,0 +1,3 @@
+# Independent B1 evidence transcript
+
+Reviewer /root/test_tiers_final_review reported actual tool repro on source510da6c6:production OberonS2 numericface unchanged, wrap existing nativeeffect in supported branch{branches:[{else:[nativeeffect]}]}; Loaderreport[]; realprocessAbilityEvent true-name trigger with minimal alreadyactive sourceboundary produced actorVP NaN (JSONnull), Number.isFinite false, undefinedfirstActivationRoundByCard, and victory_points_adjusted.after NaN. This is a communicated diagnostic transcript, not a newly executed native runnerlog. Review conclusion REJECT until fixes rechecked. Native12case stdout preserved separately if available.

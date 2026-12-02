@@ -1,3 +1,4 @@
+import { firstActivationStoredValueId, hasFirstActivationRoundInitializer, recordFirstActivationRound } from './first-activation-value';
 import { containsReactionCounterPrivilegedNode, isAcceptedReactionCounterCapabilityAbility, isAcceptedReactionCounterPlayHandAbility,
   armReactionCounter, isAcceptedMovedSourceDoubleAbility, isAcceptedReactionCounterArmAbility,
   isAcceptedReactionCounterGainAbility, isAcceptedReactionCounterHalveAbility, isAcceptedReactionCounterMoveAbility,
@@ -77,7 +78,7 @@ import { boundCardInfo } from './binding-cards';
 import { cleanupStatuses, installStatus, statusesOf } from './status';
 import { movementLockAt } from './movement-locks';
 
-import { ENCOUNTER_DISCARD_POWER_EFFECT, ENCOUNTERED_OPPONENT_SELECTOR, isAcceptedEncounterDiscardPowerAbility, isAcceptedLocationManaTrigger, isAcceptedMovementForbidEdgesModifier, isAcceptedUsedPhaseAbilityConstraint, isBattleOpponentCountReward, isPostScoringAttackComparisonPenalty, STRONGER_MATCHING_ATTACK_WIN_CONDITION, isMovedThisRoundChoiceOptionGate, isManaThresholdChoiceOptionGate, declaredStoredCardValueIds, node, nodes, str, isAcceptedTerrainLayer, isAcceptedControllerSkillManaException, isAcceptedSourceBoundAggregate, isAcceptedSourceCardModifier, validManaCostAuraModifier } from './loader';
+import { ENCOUNTER_DISCARD_POWER_EFFECT, ENCOUNTERED_OPPONENT_SELECTOR, isAcceptedEncounterDiscardPowerAbility, isAcceptedLocationManaTrigger, isAcceptedMovementForbidEdgesModifier, isAcceptedRoundActiveAttackPaidCostCombatPowerAbility, isAcceptedUsedPhaseAbilityConstraint, isBattleOpponentCountReward, isPostScoringAttackComparisonPenalty, STRONGER_MATCHING_ATTACK_WIN_CONDITION, isMovedThisRoundChoiceOptionGate, isManaThresholdChoiceOptionGate, declaredStoredCardValueIds, node, nodes, str, isAcceptedTerrainLayer, isAcceptedControllerSkillManaException, isAcceptedSourceBoundAggregate, isAcceptedSourceCardModifier, validManaCostAuraModifier } from './loader';
 import { hostOperations } from './types';
 import { isCardZoneCoreDirectActionRouteCandidate, isCardZoneCoreDirectActionSemantic } from './card-zone-result-binding';
 export { isCardZoneCoreDirectActionRouteCandidate, isCardZoneCoreDirectActionSemantic } from './card-zone-result-binding';
@@ -160,7 +161,7 @@ import type {
   BattleCloseDrawPlayReward, PlayerId, RevealedHandCard,
   ActionTurnState, ActionTurnProgress,
   CardPlayLifecycleState, AbilityUsageLifecycleState, ProjectedAbilityState,
-  ProjectedExposedCardEntry,
+  CardExposureLedgerEntry, ProjectedExposedCardEntry,
   ProjectedToken, ProjectedResidualMeta, ResidualBindingTarget,
   DerivedReferenceCardView,
 } from './types';
@@ -259,9 +260,10 @@ function active(s: GameState, id: string): boolean {
 }
 function phase(s: GameState): string { return s.round.activePhase === 'battle' ? 'combat' : s.round.activePhase; }
 function isAttack(d: AuthoringCard | undefined): boolean {
-  return !!d && ['servant_skill', 'servant_deck_card', 'servant_attack', 'basic_attack', 'master_deck_card'].includes(d.cardType);
+  return !!d && d.playTiming.mode !== 'ability_only' && ['servant_skill', 'servant_deck_card', 'servant_attack', 'basic_attack', 'master_deck_card'].includes(d.cardType);
 }
 function legacyCardPlayClassification(d: AuthoringCard | undefined): CardPlayClassification {
+  if (d?.playTiming.mode === 'ability_only') return { playKind: 'ability_only', destinationZone: 'field' };
   if (!d) return { playKind: 'support', destinationZone: 'field' };
   const attributes = d.cardFace.attributes;
   const hasPowerFormula = typeof d.cardFace.basePower === 'object' && d.cardFace.basePower !== null;
@@ -274,6 +276,7 @@ function legacyCardPlayClassification(d: AuthoringCard | undefined): CardPlayCla
 }
 /** Stable play classification. Card type, rather than power or effects, owns destination semantics. */
 export function classifyCardPlay(d: AuthoringCard | undefined): CardPlayClassification {
+  if (d?.playTiming.mode === 'ability_only') return { playKind: 'ability_only', destinationZone: 'field' };
   if (hasRequiredAdditionalPlayMarker(d)) return { playKind: 'attack', destinationZone: 'attack_area' };
   if (d && 'playKind' in d && 'destinationZone' in d) {
     return {
@@ -780,6 +783,12 @@ function evaluateFormulaWithCopyPowerDefault(input: unknown, s: GameState, contr
       return 0;
     }
     if (n.formulaRef === 'card.storedValue') {
+      const nativeId = firstActivationStoredValueId(definition(s, sourceCardId));
+      if (nativeId !== undefined && n.id === nativeId && isStoredCardValueId(n.id)) {
+        const fixed = runtime(s).firstActivationRoundByCard?.[sourceCardId];
+        if (!Number.isSafeInteger(fixed) || Number(fixed) < 1 || Number(fixed) > s.round.roundNumber) reject('uninitialized_card_value', 'First activation value has not been initialized');
+        return fixed!;
+      }
       const source = card(s, sourceCardId), physical = runtime(s).cardState[sourceCardId];
       const declaration = definition(s, sourceCardId);
       if (!isStoredCardValueId(n.id) || !declaration || !declaredStoredCardValueIds(declaration as unknown as RuleNode).has(n.id) ||
@@ -1261,10 +1270,16 @@ function isMovementEdgeForbidden(s: GameState, playerId: string, from: string | 
   }
   const r = runtime(s);
   for (const source of s.cards) {
-    if ((source.zone !== 'field' && source.zone !== 'attack_area') || !active(s, source.instanceId)) continue;
     for (const ability of r.pack.cards[source.definitionId]?.abilities ?? []) {
-      if (ability.kind !== 'passive' || ability.activation.trigger !== 'while_active' || ability.execution.mode !== 'automatic' ||
-          !ability.conditions.every(filter => condition(s, context(s, source.instanceId, ability.id), filter))) continue;
+      if (ability.kind !== 'passive' || ability.activation.trigger !== 'while_active' || ability.execution.mode !== 'automatic') continue;
+      if (ability.activation.requiresSourceState === 'active') {
+        if ((source.zone !== 'field' && source.zone !== 'attack_area') || !active(s, source.instanceId)) continue;
+      } else if (!['skill', 'hand', 'field', 'attack_area'].includes(source.zone) ||
+          (['field', 'attack_area'].includes(source.zone) && !active(s, source.instanceId)) ||
+          r.cardState[source.instanceId]?.faceDown) {
+        continue;
+      }
+      if (!ability.conditions.every(filter => condition(s, context(s, source.instanceId, ability.id), filter))) continue;
       if (ability.ruleModifiers.some(m => matchesModifier(source.controllerPlayerId, m as unknown as RuleNode))) return true;
     }
   }
@@ -2078,7 +2093,11 @@ function reactionMoveDestination(s: GameState, controllerId: string, direction: 
 function executeReactionCounterCapability(s: GameState, ctx: EffectContext, a: AuthoringAbility): void {
   if (!isAcceptedReactionCounterCapabilityAbility(a)) reject('resolution_failed', 'Unsupported reaction-counter semantic shape');
   const effect = a.effects[0]!; const controller = player(s, ctx.controllerId); const key = str(effect.counterKey);
-  if (isAcceptedReactionCounterArmAbility(a)) { armReactionCounter(s, ctx.controllerId, ctx.sourceCardId, a); return; }
+  if (isAcceptedReactionCounterArmAbility(a)) {
+    armReactionCounter(s, ctx.controllerId, ctx.sourceCardId, a);
+    runtime(s).events.push({ type: 'reaction_counter_armed', playerId: ctx.controllerId, sourceCardId: ctx.sourceCardId, abilityId: ctx.abilityId });
+    return;
+  }
   if (isAcceptedReactionCounterHalveAbility(a)) {
     const current = reactionCounterValue(s, ctx.controllerId, key); const lost = Math.ceil(current / 2);
     setReactionCounterValue(s, ctx.controllerId, key, current - lost);
@@ -2226,7 +2245,7 @@ function canActivateWithAvailableValues(s: GameState, sourceId: string, a: Autho
     Number((player(s, card(s, sourceId).controllerPlayerId) as unknown as { commandSpells?: number }).commandSpells ?? 3) <= 0) return false;
   if (isBattleLossResourceTriggerSemantic(a) &&
     Number((player(s, card(s, sourceId).controllerPlayerId) as unknown as { commandSpells?: number }).commandSpells ?? 3) <= 0) return false;
-  if (!isRulerSealUseSemantic(a) && !isCommandSpellCard(s, sourceId) && (!isAcceptedReactionCounterCapabilityAbility(a) || isAcceptedReactionCounterGainAbility(a)) && !a.effects.some(e => e.type === 'discard_restricted_draw_to_play_skill') && a.kind === 'phase_action') {
+  if (!isRulerSealUseSemantic(a) && !isCommandSpellCard(s, sourceId) && (!isAcceptedReactionCounterCapabilityAbility(a) || isAcceptedReactionCounterGainAbility(a) || isAcceptedReactionCounterArmAbility(a)) && !a.effects.some(e => e.type === 'discard_restricted_draw_to_play_skill') && a.kind === 'phase_action') {
     const perRoundUses = effectivePerRoundAbilityUses(s, sourceId, a);
     if (perRoundUses > 1) {
       if ((runtime(s).abilityUsage[`phase_action:${s.round.roundNumber}:${sourceId}:${a.id}`] ?? 0) >= perRoundUses) return false;
@@ -2450,6 +2469,7 @@ function playFailure(s: GameState, p: string, sourceId: string, faceDown = false
   const restricted = !ignoreRestrictedDrawLock ? runtime(s).restrictedActionTurnPlayByPlayer?.[p] : undefined;
   if (restricted && restricted.round === s.round.roundNumber && !restricted.allowedCardIds.includes(sourceId)) return 'restricted_to_drawn_cards';
   const c = card(s, sourceId); const d = definition(s, sourceId); if (!d) return 'unsupported';
+  if (d.playTiming.mode === 'ability_only') return 'activation_only';
   if (d.mode !== 'automatic') return d.mode;
   if (c.controllerPlayerId !== p || !sourceZones.includes(c.zone) || player(s, p).status !== 'active') return 'illegal_action';
   if (d.abilities.some(isAcceptedDefinitionSetRelocationAbility)) return 'activation_only';
@@ -2820,7 +2840,8 @@ export function collectTriggeredAbilities(s: GameState, event: AbilityEvent): Tr
       if (event.type === 'on_source_card_closed' && event.sourceCardId !== c.instanceId) continue;
       if (event.type === 'on_card_enters_skill_zone' && event.sourceCardId !== c.instanceId) continue;
       if (event.type === 'before_controller_loses_battle' && event.playerId !== c.controllerPlayerId) continue;
-      if (event.type === 'on_true_name_revealed' && (event.playerId !== c.controllerPlayerId || !['skill', 'attack_area'].includes(c.zone))) continue;
+      if (event.type === 'on_true_name_revealed' && (event.playerId !== c.controllerPlayerId ||
+          !(['skill', 'attack_area'].includes(c.zone) || c.zone === 'field' && firstActivationStoredValueId(sourceDefinition) !== undefined && active(s, c.instanceId)))) continue;
       if (event.type === 'on_controller_action_turn_start' && event.playerId !== c.controllerPlayerId) continue;
       if (event.type === 'on_engaged_opponent_eliminated') {
         const eliminatedId = event.playerId;
@@ -3254,7 +3275,7 @@ function reveal(s: GameState, controllerId: string, options: { suppressTriggers?
   const r = runtime(s); if (r.revealedServants.includes(controllerId)) return;
   r.revealedServants.push(controllerId); r.events.push({ type: 'servant_package_revealed', playerId: controllerId });
   if (!options.suppressTriggers && s.cards.some(c => c.controllerPlayerId === controllerId &&
-      ['skill', 'attack_area'].includes(c.zone) &&
+      (['skill', 'attack_area'].includes(c.zone) || c.zone === 'field' && firstActivationStoredValueId(definition(s, c.instanceId)) !== undefined && active(s, c.instanceId)) &&
       definition(s, c.instanceId)?.abilities.some(a => a.activation.trigger === 'on_true_name_revealed'))) {
     processEvent(s, { id: nextId(s, 'true-name-revealed'), type: 'on_true_name_revealed', playerId: controllerId });
   }
@@ -3426,20 +3447,20 @@ export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode
       r.events.push({ type: 'servant_true_name_hidden', playerId: p.id, sourceCardId: ctx.sourceCardId, abilityId: a.id });
       break;
     case 'activate_source_skill_and_gain_first_activation_round_vp': {
+      if (!hasFirstActivationRoundInitializer(definition(s, ctx.sourceCardId))) reject('unsupported', 'Source has no native first activation initializer');
       const source = card(s, ctx.sourceCardId);
-      if (source.controllerPlayerId !== p.id || !['skill', 'attack_area'].includes(source.zone)) {
+      if (source.controllerPlayerId !== p.id || !['skill', 'field', 'attack_area'].includes(source.zone)) {
         reject('invalid_target', 'Source skill must be controlled by controller in skill or attack_area');
       }
-      const capturedMap = (r.firstActivationRoundByCard ??= {});
-      if (capturedMap[ctx.sourceCardId] === undefined) {
-        capturedMap[ctx.sourceCardId] = s.round.roundNumber;
-      }
-      const capturedX = capturedMap[ctx.sourceCardId]!;
-      if (source.zone === 'skill') {
+      const wasActive = active(s, ctx.sourceCardId);
+      if (source.zone !== 'attack_area') {
         moveCard(s, ctx.sourceCardId, 'attack_area');
-        source.visibility = { scope: 'public' };
-        r.cardState[ctx.sourceCardId] = { active: true, faceDown: false, playedRound: s.round.roundNumber };
       }
+      source.visibility = { scope: 'public' };
+      const physical = r.cardState[ctx.sourceCardId] ??= { active: false, faceDown: false, playedRound: s.round.roundNumber };
+      physical.active = true; physical.faceDown = false;
+      if (!wasActive) { physical.playedRound = s.round.roundNumber; physical.paidManaOnPlay = 0; }
+      const capturedX = recordFirstActivationRound(s, ctx.sourceCardId)!;
       const before = p.vp;
       const gainedVp = isLocationResourceGainForbidden(s, p.id, 'vp') ? 0 : capturedX;
       p.vp += gainedVp;
@@ -3521,6 +3542,7 @@ export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode
       const id=nextId(s,'temporary-attack');
       s.cards.push({instanceId:id,definitionId:printed.id,ownerPlayerId:p.id,controllerPlayerId:p.id,zone:'attack_area',visibility:{scope:'public'},generatedBy:ctx.sourceCardId});
       r.cardState[id]={active:true,faceDown:false,playedRound:s.round.roundNumber,paidManaOnPlay:0,temporaryAttack:{version:2,sourceCardId:ctx.sourceCardId,sourceDefinitionId:card(s,ctx.sourceCardId).definitionId,creatorPlayerId:p.id,abilityId:ctx.abilityId,createdRound:s.round.roundNumber,basePower:typeof printed.cardFace.basePower==='number'?printed.cardFace.basePower:0,attributes:structuredClone((printed.cardFace.attributes??[]) as string[]),basic:printed.cardType==='basic_attack',copiedFrom:original.instanceId,copiedPlayIndex}};
+      recordFirstActivationRound(s, id);
       // A copied printed formula must be consumable before this transaction is published.
       // Printed power alone applies the user-approved missing-initializer default; invalid formulas still reject atomically.
       calculateCardPower(s, id);
@@ -3538,6 +3560,7 @@ export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode
         const id=nextId(s,'temporary-attack');
         s.cards.push({instanceId:id,definitionId:template.id,ownerPlayerId:p.id,controllerPlayerId:p.id,zone:'attack_area',visibility:{scope:'public'},generatedBy:ctx.sourceCardId});
         r.cardState[id]={active:true,faceDown:false,playedRound:s.round.roundNumber,paidManaOnPlay:0,...(isResidual?{residual:true}:{}),temporaryAttack:{version:1,sourceCardId:ctx.sourceCardId,sourceDefinitionId:card(s,ctx.sourceCardId).definitionId,creatorPlayerId:p.id,abilityId:ctx.abilityId,createdRound:s.round.roundNumber,basePower:Number(effect.basePower),attributes:[str(effect.attribute)],basic:effect.basic,...(isResidual?{residual:true}:{}),...(requestedCardId?{templateDefinitionId:requestedCardId}:{})}};
+      recordFirstActivationRound(s, id);
       }
       break;
     }
@@ -3794,6 +3817,7 @@ export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode
       break;
     }
     case 'play_source_card': {
+      if (definition(s, ctx.sourceCardId)?.playTiming.mode === 'ability_only') reject('activation_only', 'Ability-only sources cannot be played');
       if (hasEffectDefeat(s, p.id)) reject('defeated_cannot_play', 'A defeated player cannot play cards');
       const source = card(s, ctx.sourceCardId);
       if (source.controllerPlayerId !== p.id || source.zone !== 'hand') reject('illegal_action', 'Source card is not playable from hand');
@@ -3808,6 +3832,7 @@ export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode
       recordConsecutivePlay(s, ctx.sourceCardId, effect.face === 'face_down');
       moveCard(s, ctx.sourceCardId, cardPlayClassification(s, ctx.sourceCardId).destinationZone);
       r.cardState[ctx.sourceCardId] = { active: effect.face === 'face_down' ? false : true, faceDown: effect.face === 'face_down', playedRound: s.round.roundNumber, paidManaOnPlay: 0, ...(effect.face !== 'face_down' || r.cardState[ctx.sourceCardId]?.revealedByFaceUpPlay ? {revealedByFaceUpPlay: true as const} : {}), ...(runtime(s).cardState[ctx.sourceCardId]?.removeAfterBattleRound === s.round.roundNumber ? {removeAfterBattleRound: s.round.roundNumber} : {}) };
+      recordFirstActivationRound(s, ctx.sourceCardId);
       recordPhysicalCardPlayCount(s, ctx.sourceCardId, effect.face === 'face_down');
       if (effect.face === 'face_down') source.visibility = { scope: 'owner_only', ownerPlayerId: p.id };
       else {
@@ -3874,6 +3899,7 @@ export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode
         moveCard(s,id,'field');
         target.visibility = {scope:'public'};
         runtime(s).cardState[id] = {active:true,faceDown:false,playedRound:s.round.roundNumber,boardLocationId:player(s,ctx.controllerId).locationId!};
+        recordFirstActivationRound(s, id);
         if (supportsNetherworldPlacement(definition(s,id))) {
           const residual = definition(s,id)!.abilities.find(a => a.kind === 'residual')!;
           installAnchoredReversal(s,{...ctx,sourceCardId:id,abilityId:residual.id});
@@ -3898,7 +3924,7 @@ export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode
       if (effect.activate === true || effect.face === 'face_up') {
         selected.forEach(id => {
           const state = runtime(s).cardState[id];
-          if (state) { state.active = true; state.faceDown = false; }
+          if (state) { state.active = true; state.faceDown = false; recordFirstActivationRound(s, id); }
           card(s, id).visibility = { scope: 'public' };
         });
       }
@@ -4280,6 +4306,7 @@ export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode
           };
         }
       }
+      recordFirstActivationRound(s, ctx.sourceCardId);
       r.events.push({
         type: 'cards_removed_and_power_accumulated',
         playerId: p.id,
@@ -4326,6 +4353,7 @@ export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode
         paidManaOnPlay: 0,
         revealedByFaceUpPlay: true,
       };
+      recordFirstActivationRound(s, placeId);
       r.events.push({
         type: 'card_temporarily_removed_and_replaced',
         playerId: p.id,
@@ -4504,6 +4532,7 @@ export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode
         facedownActivatedInCombatRound: s.round.roundNumber,
         facedownActionUsesInCombat: uses,
       };
+      recordFirstActivationRound(s, targetId);
       r.events.push({
         type: 'facedown_attack_activated_in_combat',
         playerId: p.id,
@@ -4533,6 +4562,7 @@ export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode
         for (const c of cards) {
           c.visibility = { scope: 'public' };
           r.cardState[c.instanceId] = { ...r.cardState[c.instanceId]!, active: true, faceDown: false };
+          recordFirstActivationRound(s, c.instanceId);
           total += Math.max(0, calculateCardPower(s, c.instanceId).value);
         }
         powerByPlayer.set(pl.id, total);
@@ -4885,6 +4915,7 @@ export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode
         revealedByFaceUpPlay: true,
         residualUntilBattleLoss: true,
       };
+      recordFirstActivationRound(s, targetId);
       r.events.push({
         type: 'residual_attribute_basic_added_to_attack',
         playerId: p.id,
@@ -5790,6 +5821,7 @@ function settleRulerSealUse(s: GameState, ctx: EffectContext, a: AuthoringAbilit
         generatedBy: ctx.sourceCardId,
       });
       r.cardState[createdId] = { active: true, faceDown: false, playedRound: s.round.roundNumber };
+      recordFirstActivationRound(s, createdId);
       r.events.push({ type: 'ruler_seal_attack_added', playerId: ctx.controllerId, sourceCardId: createdId, abilityId: ctx.abilityId });
     } else {
       if (rulerSealMovementLocked(s, boundPlayerId)) reject('movement_locked', 'Bound player cannot move this round');
@@ -6927,7 +6959,8 @@ export function isAlterEgoTransformSemantic(a: AuthoringAbility): boolean {
 function alterEgoTriggerTarget(s: GameState, sourceCardId: string, event: AbilityEvent | undefined): CardInstance | undefined {
   const source = s.cards.find((candidate) => candidate.instanceId === sourceCardId);
   if (!source || !event || event.type !== 'on_card_played' || event.playerId !== source.controllerPlayerId ||
-    !event.sourceCardId || event.sourceCardId === sourceCardId) return undefined;
+    !event.sourceCardId || event.sourceCardId === sourceCardId ||
+    event.playedCards?.some((candidate) => candidate.instanceId === sourceCardId)) return undefined;
   const played = event.playedCards?.find((candidate) =>
     candidate.instanceId === event.sourceCardId && candidate.controllerId === source.controllerPlayerId && !candidate.faceDown);
   if (!played) return undefined;
@@ -8309,6 +8342,7 @@ function executeEffects(s: GameState, ctx: EffectContext, effects: RuleNode[]): 
       state.faceDown = false;
       if (destination === 'attack_area') {
         physical.visibility = { scope: 'public' }; state.active = true; state.playedRound = s.round.roundNumber; state.paidManaOnPlay = 0;
+        recordFirstActivationRound(s, physical.instanceId);
       } else { state.active = false; delete state.paidManaOnPlay; }
       runtime(s).events.push({ type: 'definition_set_card_relocated_without_play', playerId: ctx.controllerId,
         sourceCardId: ctx.sourceCardId, abilityId: ctx.abilityId, cardInstanceId: physical.instanceId, toZone: destination, movedCount: 1 });
@@ -8331,6 +8365,7 @@ function executeEffects(s: GameState, ctx: EffectContext, effects: RuleNode[]): 
     targetState.active = false; targetState.faceDown = false; delete targetState.paidManaOnPlay;
     moveCard(s, source.instanceId, 'attack_area'); source.visibility = { scope: 'public' };
     sourceState.active = true; sourceState.faceDown = false; sourceState.playedRound = s.round.roundNumber; sourceState.paidManaOnPlay = 0;
+    recordFirstActivationRound(s, source.instanceId);
     runtime(s).events.push({ type: 'active_definition_recalled_source_joined_without_play', playerId: ctx.controllerId,
       sourceCardId: ctx.sourceCardId, abilityId: ctx.abilityId, cardInstanceId: targetId, toZone: 'hand', movedCount: 1, resource: 'mana', requestedDelta: -cost, delta: -cost });
     return;
@@ -8442,6 +8477,12 @@ function executeEffects(s: GameState, ctx: EffectContext, effects: RuleNode[]): 
     const pending = findPendingTarget(s, ctx, a, effects);
     if (pending) { runtime(s).pendingDecision = pending; return; }
     settleRulerSealUse(s, ctx, a); return;
+  }
+  if (isAcceptedRoundActiveAttackPaidCostCombatPowerAbility(a as unknown as Record<string, unknown>, 'compiled')) {
+    if (a.kind === 'phase_action') {
+      runtime(s).events.push({ type: 'round_active_attack_paid_cost_power_armed', playerId: ctx.controllerId, sourceCardId: ctx.sourceCardId, abilityId: ctx.abilityId });
+    }
+    return;
   }
   if (isOuterGodLifeAbilityCandidate(a)) {
     if (!isOuterGodLifeAbilitySemantic(a)) reject('resolution_failed', 'Unsupported Outer-God-Life relational semantic shape');
@@ -10762,6 +10803,7 @@ function playBatch(s: GameState, playerId: string, choices: PlayCardAction[], qu
     if (jointAdjustment) runtime(s).cardState[c.cardInstanceId]!.jointPlayPower = {
       round: s.round.roundNumber, controllerId: playerId, sources: jointAdjustment.sources,
     };
+    recordFirstActivationRound(s, c.cardInstanceId);
     recordPhysicalCardPlayCount(s, c.cardInstanceId, !!c.faceDown);
     if (c.faceDown) card(s, c.cardInstanceId).visibility = { scope: 'owner_only', ownerPlayerId: playerId };
     else recordCardExposure(s, c.cardInstanceId, 'public', [], true);

@@ -290,8 +290,7 @@
           "kind": "passive",
           "printedClause": "过载-被动：当一名位于你所在战场的对手获得的魔力超过其上限时，令其【败北】。",
           "activation": {
-            "trigger": "after_player_mana_overflow",
-            "requiresSourceState": "active"
+            "trigger": "after_player_mana_overflow"
           },
           "conditions": [],
           "targets": [],

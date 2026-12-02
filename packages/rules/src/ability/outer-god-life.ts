@@ -15,9 +15,14 @@ export function isOuterGodLifeAbilityCandidate(ability: AuthoringAbility): boole
   return ability.effects.some((effect) => effect.type === 'adjust_round_total_power' || effect.type === 'schedule_source_card_return');
 }
 export function isOuterGodLifeAbilitySemantic(ability: AuthoringAbility): boolean {
-  if (!isOuterGodLifeAbilityCandidate(ability) || ability.kind !== 'phase_action' || ability.execution.mode !== 'automatic' || ability.execution.allowedOperations.length) return false;
-  if (ability.activation.phase !== 'combat' || ability.activation.opens !== 'controller_combat_action_window' || ability.activation.requiresSourceState !== 'active' ||
-    !keysAre(ability.activation, ['phase', 'opens', 'requiresSourceState'])) return false;
+  if (!isOuterGodLifeAbilityCandidate(ability) || ability.execution.mode !== 'automatic' || ability.execution.allowedOperations.length) return false;
+  const isCombatPhaseAction = ability.kind === 'phase_action' &&
+    ability.activation.phase === 'combat' && ability.activation.opens === 'controller_combat_action_window' && ability.activation.requiresSourceState === 'active' &&
+    keysAre(ability.activation, ['phase', 'opens', 'requiresSourceState']);
+  const isImmediatePlayTrigger = ability.kind === 'forced_trigger' &&
+    ability.activation.trigger === 'on_card_played' && ability.activation.requiresSourceState === 'active' &&
+    keysAre(ability.activation, ['trigger', 'requiresSourceState']);
+  if (!isCombatPhaseAction && !isImmediatePlayTrigger) return false;
   if (ability.conditions.length || ability.targets.length || ability.cost.length || ability.creates.length || ability.ruleModifiers.length ||
     Object.keys(ability.lifecycle).length || Object.keys(ability.limit).length) return false;
   const responseKeys = Object.keys(ability.responseWindow);

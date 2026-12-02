@@ -87,7 +87,7 @@ export interface AuthoringPack extends AbilityDefinitionPack {
   report: AdapterReportEntry[];
 }
 export type PlayRulesVersion = 'legacy-v0' | 'explicit-v1';
-export type CardPlayKind = 'attack' | 'support';
+export type CardPlayKind = 'attack' | 'support' | 'ability_only';
 export interface CardPlayClassification {
   playKind: CardPlayKind;
   destinationZone: 'attack_area' | 'field';

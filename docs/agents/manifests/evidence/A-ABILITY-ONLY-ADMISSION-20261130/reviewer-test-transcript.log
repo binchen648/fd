@@ -1,0 +1,11 @@
+Independent reviewer tool-output transcript (not a newly executed command or original runner log file).
+Reviewer /root/test_tiers_final_review, source8e13e41ba1f687c8cf934056fcc2b1442f98d7f5.
+Command: Node20.20.2 node_modules/vitest/vitest.mjs run packages/rules/tests/regression/runtime-ability-only-admission.test.ts --maxWorkers 1 --no-color
+ExitCode:0
+RUN v3.2.7 D:/fd-validation/a-ability-only-admission-20261130
+runtime-ability-only-admission.test.ts (43 tests) 3636ms
+Test Files 1 passed (1)
+Tests 43 passed (43)
+Start at16:19:47
+Duration5.68s(transform1.03s/setup0/collect1.62s/tests3.64s/environment0/prepare97ms)
+Native stdout remained in independent review agent tool context; this file transcribes its communicated result without claiming a rerun.

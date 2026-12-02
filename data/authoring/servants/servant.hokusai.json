@@ -66,11 +66,10 @@
         },
         {
           "id": "sc-hokusai-4.outer-god-life",
-          "kind": "phase_action",
+          "kind": "forced_trigger",
           "printedClause": "【真名解放】\n你和葛饰北斋各获得+6合计威力（若你是葛饰北斋，该效果不会令你+12合计威力）。\n战斗阶段结束后，将此牌加入葛饰北斋的弃牌堆。",
           "activation": {
-            "phase": "combat",
-            "opens": "controller_combat_action_window",
+            "trigger": "on_card_played",
             "requiresSourceState": "active"
           },
           "conditions": [],
@@ -160,8 +159,8 @@
           "魔术",
           "宝具"
         ],
-        "cost": 0,
-        "basePower": 0
+        "cost": 4,
+        "basePower": 5
       },
       "playTiming": {
         "phase": "action",
@@ -337,13 +336,10 @@
         "typeLabel": "被动",
         "attributes": [
           "特殊"
-        ],
-        "cost": 0,
-        "basePower": 0
+        ]
       },
       "playTiming": {
-        "phase": "action",
-        "window": "controller_play_card_window"
+        "mode": "ability_only"
       },
       "playRequirements": [],
       "abilities": [
@@ -507,8 +503,8 @@
         "attributes": [
           "魔术"
         ],
-        "cost": 3,
-        "basePower": 4
+        "cost": 7,
+        "basePower": 8
       },
       "playTiming": {
         "phase": "action",

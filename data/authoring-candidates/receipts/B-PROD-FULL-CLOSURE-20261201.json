@@ -1,0 +1,62 @@
+{
+  "taskId": "B-PROD-FULL-CLOSURE-20261201",
+  "owner": "B-line",
+  "reviewer": null,
+  "baseCommit": "8cddc7d9ca1e3a1ec5d5db3493595b4d43460c74",
+  "mergedALineCommits": [
+    "e1ff5a3c",
+    "27fb3f95",
+    "1cc034d8",
+    "4d97cf08"
+  ],
+  "branch": "codex/b-prod-fixes-merge-and-faces-20261201",
+  "worktree": "D:/fd-worktrees/b-prod-fixes-merge-and-faces-20261201",
+  "gate": "Gate B",
+  "itemsClosed": [
+    "PASSIVE-SOURCE-ACTIVE-02: servant.tesla.json sc-tesla-2.overload-defeat removed requiresSourceState",
+    "B9-01: servant.ibaraki.json sc-ibaraki-1 great-river-ogre-rampage -> phase_action (action / controller_action_window)",
+    "B9-09: servant.hokusai.json sc-hokusai-4.outer-god-life -> forced_trigger (on_card_played / active)",
+    "Oberon faces & X: servant.oberon.json sc-oberon-1 (5/10 宝具), sc-oberon-2 (3/X 力量/敏捷/魔术 + card.storedValue:first_activation_round), card.x-avenger (1/0 特殊 + ruleModifiers + after_controller_wins_battle close_source_card)",
+    "Printed face & text reconciliations: sc-hokusai-2 (7/8), sc-hokusai-3 (4/5), sc-ozymandias-3 (0/8), sc-stheno-2 (获得4点战果, amount: 4)",
+    "B9-04: servant.euryale.json divine-core.remote verified in MatchSession (does not auto-double before action declaration, doubles after)"
+  ],
+  "modifiedFiles": [
+    "data/authoring/servants/servant.tesla.json",
+    "data/authoring/servants/servant.ibaraki.json",
+    "data/authoring/servants/servant.hokusai.json",
+    "data/authoring/servants/servant.ozymandias.json",
+    "data/authoring/servants/servant.stheno.json",
+    "data/authoring/servants/servant.oberon.json",
+    "data/generated/fd-playtest-v1.content-library.json",
+    "data/generated/fd-playtest-v1.fixture.json",
+    "data/generated/fd-playtest-v1.evidence-report.json",
+    "packages/rules/tests/regression/b-prod-full-closure-20261201.test.ts",
+    "data/authoring-candidates/logs/B-PROD-FULL-CLOSURE-20261201/red.log",
+    "data/authoring-candidates/logs/B-PROD-FULL-CLOSURE-20261201/focused.log",
+    "data/authoring-candidates/receipts/B-PROD-FULL-CLOSURE-20261201.json"
+  ],
+  "verification": {
+    "contentCompile": {
+      "command": "npm run content:compile",
+      "result": "7 masters, 26 servants, 20 events, 0 blocking issues",
+      "exitCode": 0
+    },
+    "verifyGeneratedContent": {
+      "command": "npm run verify:generated-content",
+      "exitCode": 0
+    },
+    "contentValidate": {
+      "command": "npm run content:validate",
+      "result": "7 masters, 26 servants, 20 events, 0 blocking issues",
+      "exitCode": 0
+    },
+    "focusedVitest": {
+      "command": "npx vitest run packages/rules/tests/regression/b-prod-full-closure-20261201.test.ts packages/rules/tests/regression/b-production-ability-only-and-passive-fix.test.ts packages/rules/tests/regression/runtime-ability-only-admission.test.ts packages/rules/tests/regression/runtime-a-prod-passive-timing.test.ts packages/rules/tests/regression/runtime-oberon-first-activation-x.test.ts packages/rules/tests/regression/runtime-a-b9-fixes.test.ts packages/rules/tests/stheno-consumer-migration.test.ts packages/rules/tests/regression/runtime-stheno-b62.test.ts packages/rules/tests/regression/b67-euryale-production-acceptance.test.ts",
+      "filesPassed": 9,
+      "testsPassed": 100,
+      "testsFailed": 0,
+      "exitCode": 0,
+      "log": "data/authoring-candidates/logs/B-PROD-FULL-CLOSURE-20261201/focused.log"
+    }
+  }
+}

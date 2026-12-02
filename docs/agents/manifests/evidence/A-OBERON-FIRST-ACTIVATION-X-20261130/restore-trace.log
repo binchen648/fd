@@ -1,0 +1,49 @@
+
+ RUN  v3.2.7 D:/fd-validation/a-oberon-first-activation-x-20261130
+
+stdout | packages/rules/tests/regression/runtime-oberon-first-activation-x.test.ts > native first activation fixes permanent round X > pays printed3mana, fixes actual power2, and keeps2 after round3 and restore
+RESTORE_REJECTION_LINE 3286
+RESTORE_REJECTION_LINE 3286
+RESTORE_REJECTION_LINE 3286
+RESTORE_REJECTION_LINE 3286
+RESTORE_REJECTION_LINE 3286
+RESTORE_REJECTION_LINE 3286
+RESTORE_REJECTION_LINE 3286
+RESTORE_REJECTION_LINE 1337
+RESTORE_REJECTION_LINE 1818
+RESTORE_REJECTION_LINE 1835
+
+ ❯ |runtime| packages/rules/tests/regression/runtime-oberon-first-activation-x.test.ts (9 tests | 1 failed | 8 skipped) 644ms
+   ↓ native first activation fixes permanent round X > records a normal early activation before any later true-name event (existing numeric source, no new formula dependency)
+   ↓ native first activation fixes permanent round X > accepts the existing stored-value AST for this native permanent initializer
+   × native first activation fixes permanent round X > pays printed3mana, fixes actual power2, and keeps2 after round3 and restore 643ms
+     → Invalid FB2-49 replay snapshot container
+   ↓ native first activation fixes permanent round X > refuses an unaffordable3mana play without capture or resource/zone writes
+   ↓ native first activation fixes permanent round X > does not capture a prepared face-down card; its legal face-up activation fixes the current round
+   ↓ native first activation fixes permanent round X > contract-fixture declaration play at round8 activates S2 and awards/powers8
+   ↓ native first activation fixes permanent round X > earlier ordinary activation survives closure, later disclosure and another reopen
+   ↓ native first activation fixes permanent round X > effect activation by definition records before a later true-name disclosure
+   ↓ native first activation fixes permanent round X > read-only power queries never initialize an unactivated source
+[test-performance] root: 0 exceed recorded old budgets; 0 regressions among 0 comparable completed baselines; 1 non-comparable observations. D:\fd-validation\a-oberon-first-activation-x-20261130\artifacts\test-performance\root.json
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |runtime| packages/rules/tests/regression/runtime-oberon-first-activation-x.test.ts > native first activation fixes permanent round X > pays printed3mana, fixes actual power2, and keeps2 after round3 and restore
+Error: Invalid FB2-49 replay snapshot container
+ ❯ restoreMatchSession packages/rules/src/match-session.ts:3867:11
+    3865|   const restorePackKind = config.restorePackKind ?? 'production_execut…
+    3866|   if (!hasCoherentReplayRestoreEnvelope(snapshot.replay, snapshot.repl…
+    3867|     throw new Error('Invalid FB2-49 replay snapshot container');
+       |           ^
+    3868|   }
+    3869|   if (!isRestoreGameState(snapshot.state, restorePackKind)) throw new …
+ ❯ packages/rules/tests/regression/runtime-oberon-first-activation-x.test.ts:58:18
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 8 skipped (9)
+   Start at  22:12:15
+   Duration  2.50s (transform 965ms, setup 0ms, collect 1.46s, tests 644ms, environment 0ms, prepare 94ms)
+

@@ -501,7 +501,7 @@
         "type": "servant",
         "id": "servant.euryale"
       },
-      "printedText": "魅惑的美声－与你位于同一地点的玩家手牌和技能区的攻击，魔力消耗−1。\n被动/前哨阶段：无视回合顺位限制打出此牌与【单独行动】，并将其激活能力更改为：“行动阶段：你的行动阶段结束时，你获得7点战果，将此牌移除游戏。”",
+      "printedText": "魅惑的美声－与你位于同一地点的玩家手牌和技能区的攻击，魔力消耗−1。\n被动/前哨阶段：无视回合顺位限制打出此牌与【单独行动】，并将其激活能力更改为：“行动阶段：你的行动阶段结束时，若你位于战场，你获得3点战果。”",
       "cardFace": {
         "typeLabel": "魔术",
         "attributes": [
@@ -633,15 +633,20 @@
                   "type": "schedule_at_player_action_end",
                   "then": [
                     {
-                      "type": "adjust_victory_points",
-                      "amount": 7
-                    },
-                    {
-                      "type": "move_card",
-                      "target": "this_card",
-                      "to": {
-                        "zone": "removed_from_game"
-                      }
+                      "type": "branch",
+                      "branches": [
+                        {
+                          "if": {
+                            "type": "controller_at_battlefield"
+                          },
+                          "then": [
+                            {
+                              "type": "adjust_victory_points",
+                              "amount": 3
+                            }
+                          ]
+                        }
+                      ]
                     }
                   ]
                 }
@@ -664,7 +669,7 @@
           },
           "id": "sc-euryale-2.prelude",
           "kind": "passive",
-          "printedClause": "被动/前哨阶段：无视回合顺位限制打出此牌与【单独行动】，并将其激活能力更改为：“行动阶段：你的行动阶段结束时，你获得7点战果，将此牌移除游戏。”",
+          "printedClause": "被动/前哨阶段：无视回合顺位限制打出此牌与【单独行动】，并将其激活能力更改为：“行动阶段：你的行动阶段结束时，若你位于战场，你获得3点战果。”",
           "activation": {
             "phase": "advance",
             "opens": "controller_action_window",

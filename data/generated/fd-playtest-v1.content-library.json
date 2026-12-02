@@ -2571,8 +2571,8 @@
         "special"
       ],
       "printedValue": 0,
-      "printedCost": 0,
-      "printedText": "复仇者职阶卡（Avenger Class）。（源Wiki未提供此牌效果文本）",
+      "printedCost": 1,
+      "printedText": "战斗阶段：你的其余攻击威力+1。\n无声业火-残留：此牌残留至你在一场战斗中战胜了一名对手为止。",
       "timing": [
         "action"
       ],
@@ -2582,7 +2582,7 @@
       },
       "source": {
         "htmPath": "chm-extract/奥伯龙·伏提庚.htm",
-        "imagePath": "chm-extract/图包/ScreenShot_2025-11-02_122619_061.png",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-11-02_120354_175.png",
         "imageIndex": 5,
         "reviewedAgainstImage": true
       }
@@ -4356,12 +4356,7 @@
       "attributes": [
         "special"
       ],
-      "printedValue": 0,
-      "printedCost": 0,
       "printedText": "阿喀琉斯之踵-被动：当你战败后，你【真名解放】。\n疾风驰骋-被动/战斗阶段：若你真名隐藏，令你的所有交战对手随机弃置一张手牌，然后将未弃置牌或弃置的牌不是【幸运】或敏捷牌的对手的合计威力设为0。",
-      "timing": [
-        "action"
-      ],
       "capability": {
         "status": "HOST_ADJUDICATED",
         "hostRulingReason": "Compiled from authoring archive for product playtest display; detailed automation remains in the rules interpreter."
@@ -4875,12 +4870,7 @@
       "id": "servant.billy.skill.sc-billy-1",
       "name": "坏音霹雳",
       "cardType": "servant_skill",
-      "printedValue": 0,
-      "printedCost": 0,
       "printedText": "【真名解放】\n被动/战斗阶段：关闭比利小子的技能牌，激活你控制的至多2张暗置的迅捷基础攻击。你可以花费3点魔力改为激活你所有暗置的迅捷基础攻击。",
-      "timing": [
-        "action"
-      ],
       "capability": {
         "status": "HOST_ADJUDICATED",
         "hostRulingReason": "Compiled from authoring archive for product playtest display; detailed automation remains in the rules interpreter."
@@ -5170,7 +5160,7 @@
       ],
       "printedValue": 0,
       "printedCost": 4,
-      "printedText": "魅惑的美声－与你位于同一地点的玩家手牌和技能区的攻击，魔力消耗−1。\n被动/前哨阶段：无视回合顺位限制打出此牌与【单独行动】，并将其激活能力更改为：“行动阶段：你的行动阶段结束时，你获得7点战果，将此牌移除游戏。”",
+      "printedText": "魅惑的美声－与你位于同一地点的玩家手牌和技能区的攻击，魔力消耗−1。\n被动/前哨阶段：无视回合顺位限制打出此牌与【单独行动】，并将其激活能力更改为：“行动阶段：你的行动阶段结束时，若你位于战场，你获得3点战果。”",
       "timing": [
         "action"
       ],
@@ -5313,12 +5303,7 @@
       "attributes": [
         "special"
       ],
-      "printedValue": 0,
-      "printedCost": 0,
       "printedText": "被动：激活的【领域外生命】拥有所有属性。\n被动/行动阶段：支付一张激活的非<每局游戏限一次>的攻击的魔力消耗，将其移除游戏直至本回合结束，并将你手牌中的一张【领域外生命】放置入场（如果你无法放置，便不能使用这项能力）。",
-      "timing": [
-        "action"
-      ],
       "capability": {
         "status": "HOST_ADJUDICATED",
         "hostRulingReason": "Compiled from authoring archive for product playtest display; detailed automation remains in the rules interpreter."
@@ -5338,8 +5323,8 @@
       "attributes": [
         "magecraft"
       ],
-      "printedValue": 4,
-      "printedCost": 3,
+      "printedValue": 8,
+      "printedCost": 7,
       "printedText": "行动阶段：将至多3枚【颜色】标记放置于不同的，明置的牌上直至回合结束，每种【颜色】标记有且仅有一个（力量，迅捷，魔法，特殊和宝具）。被放置【颜色】标记的牌上印刷的所有属性均更改为标记的属性。",
       "timing": [
         "action"
@@ -5364,8 +5349,8 @@
         "magecraft",
         "special"
       ],
-      "printedValue": 0,
-      "printedCost": 0,
+      "printedValue": 5,
+      "printedCost": 4,
       "printedText": "【真名解放】残留：此牌残留至下个回合结束并且下个回合中此牌威力-3。\n战斗阶段：位于你所在的战场的对手的非魔术攻击威力-2。",
       "timing": [
         "action"
@@ -5424,12 +5409,7 @@
       "id": "servant.ibaraki.skill.sc-ibaraki-1",
       "name": "大江之鬼闹",
       "cardType": "servant_skill",
-      "printedValue": 0,
-      "printedCost": 0,
       "printedText": "熯天炽地-被动/行动阶段：你的战斗中，本回合打出的激活攻击魔力消耗总和最高的玩家+6合计威力。",
-      "timing": [
-        "action"
-      ],
       "capability": {
         "status": "HOST_ADJUDICATED",
         "hostRulingReason": "Compiled from authoring archive for product playtest display; detailed automation remains in the rules interpreter."
@@ -5985,8 +5965,12 @@
       "id": "servant.oberon.skill.sc-oberon-1",
       "name": "与彼方同坠的梦之瞳眸",
       "cardType": "servant_skill",
-      "printedValue": 0,
-      "printedCost": 0,
+      "attribute": "special",
+      "attributes": [
+        "special"
+      ],
+      "printedValue": 10,
+      "printedCost": 5,
       "printedText": "【真名解放】对人理-被动：你无法通过【裁决者令咒】获得战果。当你真名解放后，所有【裁决者令咒】的第一项效果更改为：“行动阶段：将一张游戏外的【复仇者】加入攻击。”",
       "timing": [
         "action"
@@ -5997,7 +5981,7 @@
       },
       "source": {
         "htmPath": "chm-extract/奥伯龙·伏提庚.htm",
-        "imagePath": "chm-extract/图包/ScreenShot_2025-11-02_122619_061.png",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_174437_439.png",
         "imageIndex": 3,
         "reviewedAgainstImage": true
       }
@@ -6006,12 +5990,14 @@
       "id": "servant.oberon.skill.sc-oberon-2",
       "name": "伪装者",
       "cardType": "servant_skill",
-      "attribute": "special",
+      "attribute": "strength",
       "attributes": [
-        "special"
+        "strength",
+        "agility",
+        "magecraft"
       ],
-      "printedValue": 3,
-      "printedCost": 0,
+      "printedValueExpression": "X",
+      "printedCost": 3,
       "printedText": "被动：当你的从者真名公开时，将此牌加入攻击并获得X点战果。\n骗局-当此牌首次激活时，X将永久设置为你以伪装者作为从者时的回合数。",
       "timing": [
         "action"
@@ -6022,7 +6008,7 @@
       },
       "source": {
         "htmPath": "chm-extract/奥伯龙·伏提庚.htm",
-        "imagePath": "chm-extract/图包/ScreenShot_2025-11-02_122619_061.png",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-11-02_120354_175.png",
         "imageIndex": 4,
         "reviewedAgainstImage": true
       }
@@ -6064,7 +6050,7 @@
       },
       "source": {
         "htmPath": "chm-extract/奥伯龙·伏提庚.htm",
-        "imagePath": "chm-extract/图包/ScreenShot_2025-11-02_122619_061.png",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-11-02_122624_348.png",
         "imageIndex": 2,
         "reviewedAgainstImage": true
       }
@@ -6087,12 +6073,7 @@
       "id": "servant.ozymandias.skill.sc-ozymandias-1",
       "name": "光辉大复合神殿",
       "cardType": "servant_skill",
-      "printedValue": 0,
-      "printedCost": 0,
       "printedText": "被动/行动阶段：花费4点魔力，将此牌放置于你所在的地点。此牌被放置后的地点若为战场，你对手的特殊或宝具牌于此处+3魔力消耗（最大为12）。你位于此处时，对手无法以移动进入或离开此地点。",
-      "timing": [
-        "action"
-      ],
       "capability": {
         "status": "HOST_ADJUDICATED",
         "hostRulingReason": "Compiled from authoring archive for product playtest display; detailed automation remains in the rules interpreter."
@@ -6140,8 +6121,8 @@
         "special",
         "special"
       ],
-      "printedValue": 10,
-      "printedCost": 2,
+      "printedValue": 8,
+      "printedCost": 0,
       "printedText": "【真名解放】魔力炮击-若你没在另外一处地点设置【光辉大复合神殿】，则关闭此牌。战斗之后将【光辉大复合神殿】放回技能区。此牌可以追加打出。",
       "timing": [
         "action"
@@ -6383,7 +6364,7 @@
       ],
       "printedValue": 3,
       "printedCost": 0,
-      "printedText": "【真名解放】\n被动：若你赢得战斗时，此战斗的胜利者不均分战果，改为一同获得相应战果。（减少战果获得的能力仍然生效）\n战斗阶段：若你赢得一场战斗，获得1点战果。",
+      "printedText": "【真名解放】\n被动：若你赢得战斗时，此战斗的胜利者不均分战果，改为一同获得相应战果。（减少战果获得的能力仍然生效）\n战斗阶段：若你赢得一场战斗，获得4点战果。",
       "timing": [
         "action"
       ],
@@ -6441,12 +6422,7 @@
       "id": "servant.suzuka.skill.sc-suzuka-1",
       "name": "才智的祝福",
       "cardType": "servant_skill",
-      "printedValue": 0,
-      "printedCost": 0,
       "printedText": "被动：当你重洗牌库时，你获得1点【才智】且可选择至多3张弃牌堆中的牌不返回牌库。\n被动/前哨阶段：花费1点【才智】，你本回合无视【败北】效果。",
-      "timing": [
-        "action"
-      ],
       "capability": {
         "status": "HOST_ADJUDICATED",
         "hostRulingReason": "Compiled from authoring archive for product playtest display; detailed automation remains in the rules interpreter."
@@ -6703,12 +6679,7 @@
       "id": "servant.xiangyu.skill.sc-xiangyu-1",
       "name": "战术躯体",
       "cardType": "servant_skill",
-      "printedValue": 0,
-      "printedCost": 0,
       "printedText": "被动：战斗阶段结束后，你失去一半【反应】（向上取整）。被动/行动阶段：使用此效果后，每名对手的回合结束时，其每满足以下条件，你便获得1枚【反应】：\n1.每打出一张技能\n2.每使用一枚令咒\n3.移动至你所在的战场\n你可于你的战斗阶段花费【反应】使用【霸王之武】的效果。",
-      "timing": [
-        "action"
-      ],
       "capability": {
         "status": "HOST_ADJUDICATED",
         "hostRulingReason": "Compiled from authoring archive for product playtest display; detailed automation remains in the rules interpreter."
@@ -6724,12 +6695,7 @@
       "id": "servant.xiangyu.skill.sc-xiangyu-2",
       "name": "霸王之武",
       "cardType": "servant_skill",
-      "printedValue": 0,
-      "printedCost": 0,
       "printedText": "支付【反应】启动任意种效果：\n1反应：逆着箭头移动一步。\n2反应：沿着箭头移动一步。\n4反应：打出牌库顶的牌（支付魔力）。\n7反应：免费打出1张手牌。",
-      "timing": [
-        "action"
-      ],
       "capability": {
         "status": "HOST_ADJUDICATED",
         "hostRulingReason": "Compiled from authoring archive for product playtest display; detailed automation remains in the rules interpreter."
@@ -10666,20 +10632,12 @@
           "typeLabel": "特殊",
           "attributes": [
             "特殊"
-          ],
-          "cost": 0,
-          "basePower": 0
+          ]
         },
         "playTiming": {
-          "phase": "action",
-          "window": "controller_play_card_window"
+          "mode": "ability_only"
         },
-        "playRequirements": [
-          {
-            "type": "skill_zone_mana_at_least",
-            "value": 8
-          }
-        ],
+        "playRequirements": [],
         "abilities": [
           {
             "id": "sc-achilles-1.achilles-heel",
@@ -10803,8 +10761,8 @@
         ],
         "mode": "automatic",
         "ownerId": "servant.achilles",
-        "playKind": "attack",
-        "destinationZone": "attack_area",
+        "playKind": "ability_only",
+        "destinationZone": "field",
         "initialZone": "skill"
       },
       "servant.achilles.skill.sc-achilles-2": {
@@ -13569,7 +13527,7 @@
           {
             "id": "sc-euryale-2.prelude",
             "kind": "passive",
-            "printedClause": "被动/前哨阶段：无视回合顺位限制打出此牌与【单独行动】，并将其激活能力更改为：“行动阶段：你的行动阶段结束时，你获得7点战果，将此牌移除游戏。”",
+            "printedClause": "被动/前哨阶段：无视回合顺位限制打出此牌与【单独行动】，并将其激活能力更改为：“行动阶段：你的行动阶段结束时，若你位于战场，你获得3点战果。”",
             "activation": {
               "phase": "advance",
               "opens": "controller_action_window",
@@ -13640,15 +13598,20 @@
                     "type": "schedule_at_player_action_end",
                     "then": [
                       {
-                        "type": "adjust_victory_points",
-                        "amount": 7
-                      },
-                      {
-                        "type": "move_card",
-                        "target": "this_card",
-                        "to": {
-                          "zone": "removed_from_game"
-                        }
+                        "type": "branch",
+                        "branches": [
+                          {
+                            "if": {
+                              "type": "controller_at_battlefield"
+                            },
+                            "then": [
+                              {
+                                "type": "adjust_victory_points",
+                                "amount": 3
+                              }
+                            ]
+                          }
+                        ]
                       }
                     ]
                   }
@@ -16163,8 +16126,7 @@
             "kind": "passive",
             "printedClause": "故土难离-被动：你无法从魔术工房或深山町移动至新都，或是从新都移动至魔术工房或深山町。",
             "activation": {
-              "trigger": "while_active",
-              "requiresSourceState": "active"
+              "trigger": "while_active"
             },
             "conditions": [],
             "targets": [],
@@ -16282,13 +16244,10 @@
         "cardType": "servant_skill",
         "cardFace": {
           "typeLabel": "被动",
-          "attributes": [],
-          "cost": 0,
-          "basePower": 0
+          "attributes": []
         },
         "playTiming": {
-          "phase": "action",
-          "window": "controller_play_card_window"
+          "mode": "ability_only"
         },
         "playRequirements": [],
         "abilities": [
@@ -16335,8 +16294,7 @@
             "printedClause": "被动/战斗阶段：关闭比利小子的技能牌，激活你控制的至多2张暗置的迅捷基础攻击。你可以花费3点魔力改为激活你所有暗置的迅捷基础攻击。",
             "activation": {
               "phase": "combat",
-              "opens": "controller_combat_action_window",
-              "requiresSourceState": "active"
+              "opens": "controller_combat_action_window"
             },
             "conditions": [],
             "targets": [
@@ -16538,8 +16496,8 @@
         ],
         "mode": "automatic",
         "ownerId": "servant.billy",
-        "playKind": "attack",
-        "destinationZone": "attack_area",
+        "playKind": "ability_only",
+        "destinationZone": "field",
         "initialZone": "skill"
       },
       "servant.billy.skill.sc-billy-2": {
@@ -17267,11 +17225,10 @@
           },
           {
             "id": "sc-hokusai-4.outer-god-life",
-            "kind": "phase_action",
+            "kind": "forced_trigger",
             "printedClause": "【真名解放】\n你和葛饰北斋各获得+6合计威力（若你是葛饰北斋，该效果不会令你+12合计威力）。\n战斗阶段结束后，将此牌加入葛饰北斋的弃牌堆。",
             "activation": {
-              "phase": "combat",
-              "opens": "controller_combat_action_window",
+              "trigger": "on_card_played",
               "requiresSourceState": "active"
             },
             "conditions": [],
@@ -17322,8 +17279,8 @@
             "魔术",
             "宝具"
           ],
-          "cost": 0,
-          "basePower": 0
+          "cost": 4,
+          "basePower": 5
         },
         "playTiming": {
           "phase": "action",
@@ -17532,13 +17489,10 @@
           "typeLabel": "被动",
           "attributes": [
             "特殊"
-          ],
-          "cost": 0,
-          "basePower": 0
+          ]
         },
         "playTiming": {
-          "phase": "action",
-          "window": "controller_play_card_window"
+          "mode": "ability_only"
         },
         "playRequirements": [],
         "abilities": [
@@ -17690,8 +17644,8 @@
         ],
         "mode": "automatic",
         "ownerId": "servant.hokusai",
-        "playKind": "attack",
-        "destinationZone": "attack_area",
+        "playKind": "ability_only",
+        "destinationZone": "field",
         "initialZone": "skill"
       },
       "servant.hokusai.skill.sc-hokusai-2": {
@@ -17703,8 +17657,8 @@
           "attributes": [
             "魔术"
           ],
-          "cost": 3,
-          "basePower": 4
+          "cost": 7,
+          "basePower": 8
         },
         "playTiming": {
           "phase": "action",
@@ -17795,21 +17749,21 @@
         "cardType": "servant_skill",
         "cardFace": {
           "typeLabel": "被动",
-          "attributes": [],
-          "cost": 0,
-          "basePower": 0
+          "attributes": []
         },
         "playTiming": {
-          "phase": "action",
-          "window": "controller_play_card_window"
+          "mode": "ability_only"
         },
         "playRequirements": [],
         "abilities": [
           {
             "id": "great-river-ogre-rampage",
-            "kind": "passive",
+            "kind": "phase_action",
             "printedClause": "熯天炽地-被动/行动阶段：你的战斗中，本回合打出的激活攻击魔力消耗总和最高的玩家+6合计威力。",
-            "activation": {},
+            "activation": {
+              "phase": "action",
+              "opens": "controller_action_window"
+            },
             "conditions": [
               {
                 "type": "source_owned"
@@ -17861,8 +17815,8 @@
         ],
         "mode": "automatic",
         "ownerId": "servant.ibaraki",
-        "playKind": "attack",
-        "destinationZone": "attack_area",
+        "playKind": "ability_only",
+        "destinationZone": "field",
         "initialZone": "skill"
       },
       "servant.ibaraki.skill.sc-ibaraki-2": {
@@ -18680,10 +18634,12 @@
         "name": "与彼方同坠的梦之瞳眸",
         "cardType": "servant_skill",
         "cardFace": {
-          "typeLabel": "被动",
-          "attributes": [],
-          "cost": 0,
-          "basePower": 0
+          "typeLabel": "宝具",
+          "attributes": [
+            "宝具"
+          ],
+          "cost": 5,
+          "basePower": 10
         },
         "playTiming": {
           "phase": "action",
@@ -18783,12 +18739,20 @@
         "name": "伪装者",
         "cardType": "servant_skill",
         "cardFace": {
-          "typeLabel": "特殊",
+          "typeLabel": "力量/敏捷/魔术",
           "attributes": [
-            "特殊"
+            "力量",
+            "敏捷",
+            "魔术"
           ],
-          "cost": 0,
-          "basePower": 3
+          "cost": 3,
+          "basePower": {
+            "formula": {
+              "formulaRef": "card.storedValue",
+              "id": "first_activation_round"
+            },
+            "printedExpression": "X"
+          }
         },
         "playTiming": {
           "phase": "action",
@@ -18847,7 +18811,7 @@
           "attributes": [
             "特殊"
           ],
-          "cost": 0,
+          "cost": 1,
           "basePower": 0
         },
         "playTiming": {
@@ -18855,7 +18819,98 @@
           "window": "controller_play_card_window"
         },
         "playRequirements": [],
-        "abilities": [],
+        "abilities": [
+          {
+            "id": "avenger.other-attacks-power-plus-1",
+            "kind": "passive",
+            "printedClause": "战斗阶段：你的其余攻击威力+1。",
+            "activation": {
+              "phase": "combat",
+              "requiresSourceState": "active"
+            },
+            "conditions": [],
+            "targets": [],
+            "effects": [],
+            "cost": [],
+            "ruleModifiers": [
+              {
+                "id": "other-attack-power-plus-1",
+                "printedClause": "你的其余攻击威力+1。",
+                "operation": "add",
+                "rule": "attack.currentPower",
+                "value": 1,
+                "scope": {
+                  "controller": "self",
+                  "object": "attack_card",
+                  "constraints": [
+                    {
+                      "type": "not_source_card",
+                      "sourceCard": "card.x-avenger"
+                    }
+                  ]
+                }
+              }
+            ],
+            "creates": [],
+            "lifecycle": {
+              "starts": "immediate",
+              "duration": "while_card_active",
+              "cleanup": "when_card_leaves_active_area"
+            },
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": [
+                "adjust-mana",
+                "adjust-victory-points",
+                "move-card",
+                "create-status",
+                "skip-ability"
+              ]
+            }
+          },
+          {
+            "id": "avenger.silent-hellfire-residual",
+            "kind": "forced_trigger",
+            "printedClause": "无声业火-残留：此牌残留至你在一场战斗中战胜了一名对手为止。",
+            "activation": {
+              "trigger": "after_controller_wins_battle",
+              "requiresSourceState": "active"
+            },
+            "conditions": [],
+            "targets": [],
+            "effects": [
+              {
+                "type": "close_source_card"
+              }
+            ],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": [
+                "adjust-mana",
+                "adjust-victory-points",
+                "move-card",
+                "create-status",
+                "skip-ability"
+              ]
+            }
+          }
+        ],
         "mode": "automatic",
         "ownerId": "servant.oberon",
         "playKind": "attack",
@@ -19070,13 +19125,10 @@
         "cardType": "servant_skill",
         "cardFace": {
           "typeLabel": "被动",
-          "attributes": [],
-          "cost": 0,
-          "basePower": 0
+          "attributes": []
         },
         "playTiming": {
-          "phase": "action",
-          "window": "controller_play_card_window"
+          "mode": "ability_only"
         },
         "playRequirements": [],
         "abilities": [
@@ -19249,8 +19301,8 @@
         ],
         "mode": "automatic",
         "ownerId": "servant.ozymandias",
-        "playKind": "attack",
-        "destinationZone": "attack_area",
+        "playKind": "ability_only",
+        "destinationZone": "field",
         "initialZone": "skill"
       },
       "servant.ozymandias.skill.sc-ozymandias-3": {
@@ -19263,8 +19315,8 @@
             "特殊",
             "宝具"
           ],
-          "cost": 2,
-          "basePower": 10
+          "cost": 0,
+          "basePower": 8
         },
         "playTiming": {
           "phase": "action",
@@ -20278,7 +20330,7 @@
           {
             "id": "goddess-smile-win-reward",
             "kind": "forced_trigger",
-            "printedClause": "战斗阶段：若你赢得一场战斗，获得1点战果",
+            "printedClause": "战斗阶段：若你赢得一场战斗，获得4点战果",
             "activation": {
               "trigger": "after_controller_wins_battle",
               "requiresSourceState": "active"
@@ -20289,7 +20341,7 @@
               {
                 "type": "adjust_victory_points",
                 "player": "controller",
-                "amount": 1
+                "amount": 4
               }
             ],
             "cost": [],
@@ -20389,13 +20441,10 @@
         "cardType": "servant_skill",
         "cardFace": {
           "typeLabel": "被动",
-          "attributes": [],
-          "cost": 0,
-          "basePower": 0
+          "attributes": []
         },
         "playTiming": {
-          "phase": "action",
-          "window": "controller_play_card_window"
+          "mode": "ability_only"
         },
         "playRequirements": [],
         "abilities": [
@@ -20466,8 +20515,8 @@
         ],
         "mode": "automatic",
         "ownerId": "servant.suzuka",
-        "playKind": "attack",
-        "destinationZone": "attack_area",
+        "playKind": "ability_only",
+        "destinationZone": "field",
         "initialZone": "skill"
       },
       "servant.suzuka.skill.sc-suzuka-2": {
@@ -20802,8 +20851,7 @@
             "kind": "passive",
             "printedClause": "过载-被动：当一名位于你所在战场的对手获得的魔力超过其上限时，令其【败北】。",
             "activation": {
-              "trigger": "after_player_mana_overflow",
-              "requiresSourceState": "active"
+              "trigger": "after_player_mana_overflow"
             },
             "conditions": [],
             "targets": [],
@@ -21008,20 +21056,12 @@
         "cardType": "servant_skill",
         "cardFace": {
           "typeLabel": "被动",
-          "attributes": [],
-          "cost": 0,
-          "basePower": 0
+          "attributes": []
         },
         "playTiming": {
-          "phase": "action",
-          "window": "controller_play_card_window"
+          "mode": "ability_only"
         },
-        "playRequirements": [
-          {
-            "type": "skill_zone_mana_at_least",
-            "value": 8
-          }
-        ],
+        "playRequirements": [],
         "abilities": [
           {
             "id": "sc-xiangyu-1.arm-matrix",
@@ -21092,8 +21132,8 @@
         ],
         "mode": "automatic",
         "ownerId": "servant.xiangyu",
-        "playKind": "attack",
-        "destinationZone": "attack_area",
+        "playKind": "ability_only",
+        "destinationZone": "field",
         "initialZone": "skill"
       },
       "servant.xiangyu.skill.sc-xiangyu-2": {
@@ -21102,20 +21142,12 @@
         "cardType": "servant_skill",
         "cardFace": {
           "typeLabel": "被动",
-          "attributes": [],
-          "cost": 0,
-          "basePower": 0
+          "attributes": []
         },
         "playTiming": {
-          "phase": "action",
-          "window": "controller_play_card_window"
+          "mode": "ability_only"
         },
-        "playRequirements": [
-          {
-            "type": "skill_zone_mana_at_least",
-            "value": 8
-          }
-        ],
+        "playRequirements": [],
         "abilities": [
           {
             "id": "sc-xiangyu-2.backward-one",
@@ -21273,8 +21305,8 @@
         ],
         "mode": "automatic",
         "ownerId": "servant.xiangyu",
-        "playKind": "attack",
-        "destinationZone": "attack_area",
+        "playKind": "ability_only",
+        "destinationZone": "field",
         "initialZone": "skill"
       },
       "servant.xiangyu.skill.sc-xiangyu-3": {
@@ -24498,11 +24530,11 @@
       "master.maiya": "master.maiya.command-spell",
       "master.irisviel": "master.irisviel.command-spell"
     },
-    "definitionHash": "b55551fea68993cd2517d814c0fd3159c6e2bf0e237563dae288d24fe556d5a9",
+    "definitionHash": "80dc8b2c1eae714ed57d2f4f92a9135bf42b78e798468ce96a1ca55048d739a4",
     "contentIdentity": {
       "packId": "fd-playtest-v1",
       "version": 1,
-      "definitionHash": "b55551fea68993cd2517d814c0fd3159c6e2bf0e237563dae288d24fe556d5a9"
+      "definitionHash": "80dc8b2c1eae714ed57d2f4f92a9135bf42b78e798468ce96a1ca55048d739a4"
     },
     "sourceMap": {
       "master.kayneth.skill.double-master": {
@@ -26231,6 +26263,20 @@
         "archiveIndex": 25,
         "cardIndex": 4,
         "path": "archives[25].cards[4]"
+      },
+      "card.x-avenger#avenger.other-attacks-power-plus-1": {
+        "archiveId": "servant.oberon",
+        "archiveIndex": 25,
+        "cardIndex": 4,
+        "abilityIndex": 0,
+        "path": "archives[25].cards[4].abilities[0]"
+      },
+      "card.x-avenger#avenger.silent-hellfire-residual": {
+        "archiveId": "servant.oberon",
+        "archiveIndex": 25,
+        "cardIndex": 4,
+        "abilityIndex": 1,
+        "path": "archives[25].cards[4].abilities[1]"
       },
       "servant.ozymandias.skill.sc-ozymandias-2": {
         "archiveId": "servant.ozymandias",

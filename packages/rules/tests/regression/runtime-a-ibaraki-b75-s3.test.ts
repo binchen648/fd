@@ -153,7 +153,7 @@ it('records an actual deployment encounter before either player moves away', () 
   initializeActionTurns(state);
   state.round.prioritySeat = 1;
   state.ruleOverrides = { ...state.ruleOverrides, ignoreEngagementForMovementPlayerIds: ['p1'] };
-  const separate = session.dispatchPlayerAction('p1', { type: 'normal_move', locationId: 'shinto' });
+  const separate = session.dispatchPlayerAction('p1', { type: 'normal_move', locationId: 'recon' });
   expect(separate.rejection).toBeUndefined();
   expect(resolveTargetCandidates(state, 'p1', '', selector)).toEqual(['p2']);
   expect(resolveTargetCandidates(state, 'p2', '', selector)).toEqual(['p1']);

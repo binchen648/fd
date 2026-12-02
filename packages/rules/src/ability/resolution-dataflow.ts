@@ -1,3 +1,4 @@
+import { recordFirstActivationRound } from './first-activation-value';
 import {releaseTerrain} from './terrain-state';
 import { hasTemporaryServantConcealment } from './owner-self-mechanics';
 import type { GameState, PlayerState } from '../schema/game';
@@ -1196,6 +1197,7 @@ function moveCardPrimitive(
       if (currentState.faceDown && !currentState.active) {
         currentState.active = true;
         currentState.faceDown = false;
+        recordFirstActivationRound(transaction.workingState, cardInstanceId);
         activatedCount += 1;
         activatedCardIds.push(cardInstanceId);
       }
@@ -1884,6 +1886,7 @@ function attachCardToPlayerAttack(
       faceDown: false,
       playedRound: transaction.workingState.round.roundNumber,
     };
+    recordFirstActivationRound(transaction.workingState, support.instanceId);
   }
   const stateWithMode = transaction.workingState as GameState & {
     modeState?: { supportShotAttachments?: Array<Record<string, unknown>> };
@@ -1961,6 +1964,7 @@ function activateCardById(
       faceDown: false,
       playedRound: transaction.workingState.round.roundNumber,
     };
+    recordFirstActivationRound(transaction.workingState, target.instanceId);
   }
   const eventId = `${transaction.context.resolutionId}.${effect.id}.card_activated`;
   transaction.emittedEvents.push({
