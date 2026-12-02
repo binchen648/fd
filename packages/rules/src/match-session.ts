@@ -77,7 +77,7 @@ import type {
 } from './ability/types';
 import type { GameState, PhaseName } from './schema/game';
 import type { CompiledPlaytestContentLibrary } from '@fd/content';
-import { resolveBattlefield, projectCurrentPlayerPowers, projectCurrentPlayerPowerBreakdowns } from './core/combat-resolver';
+import { resolveBattlefield, projectCurrentPlayerPowerBreakdowns } from './core/combat-resolver';
 import { applyBattleScoring } from './core/scoring-resolver';
 import { canOccupyLocation, getEnabledLocations } from './core/map-engine';
 import { canViewFaceDownEvents, canViewOpponentDiscard, grantMana, rulerSealMovementLocked } from './core/rule-overrides';
