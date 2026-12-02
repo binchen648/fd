@@ -2579,11 +2579,12 @@ function regularAttackPlanContext(s: GameState, playerId: string) {
   const battlefield = isBattlefield(s, player(s, playerId).locationId);
   const requireFaceUp = battlefield && !allHandFaceUpForbiddenByEffect(s, playerId);
   const allowance = Math.max(0, attackPlayAllowance(s, playerId) - attacksDeclaredThisRound(s, playerId));
-  return { groups, mandatory, mana, requireFaceUp, allowance, optional: optionalRoundPlays(s, playerId) };
+  const hasHandAttack = hand.length > 0;
+  return { groups, mandatory, hasHandAttack, mana, requireFaceUp, allowance, optional: optionalRoundPlays(s, playerId) };
 }
 function regularAttackPlan(s: GameState, playerId: string, required: PlayCardAction[] = [], exact = false,
   planContext = regularAttackPlanContext(s, playerId)): PlayCardAction[] | undefined {
-  const { groups, mandatory, mana, requireFaceUp, allowance, optional } = planContext;
+  const { groups, mandatory, hasHandAttack, mana, requireFaceUp, allowance, optional } = planContext;
   const ordinaryRequired = required.filter(choice => !isExemptFromAttackPlayLimit(s, choice.cardInstanceId));
   if (new Set(required.map(choice => choice.cardInstanceId)).size !== required.length) return undefined;
   if (ordinaryRequired.some(choice => !groups.some(group => group.some(option =>
@@ -2633,8 +2634,9 @@ function regularAttackPlan(s: GameState, playerId: string, required: PlayCardAct
     // Determine the required batch without the optional cards, then allow explicitly selected extras.
     if (!find(target, [])) continue;
     const selectedCount = ordinaryRequired.length;
-    if (selectedCount > target + optional || (exact && selectedCount < target)) return undefined;
-    const found = find(Math.max(target, selectedCount), ordinaryRequired, extraCost);
+    const minRequiredTarget = hasHandAttack ? target : 0;
+    if (selectedCount > target + optional || (exact && selectedCount < minRequiredTarget)) return undefined;
+    const found = find(Math.max(selectedCount, minRequiredTarget), ordinaryRequired, extraCost);
     if (found && required.every(choice => !isRequiredAdditionalPlayCard(s, choice.cardInstanceId) ||
       !playFailure(s, playerId, choice.cardInstanceId, !!choice.faceDown, true, true, false, found.length > 0))) return found;
     return undefined;
