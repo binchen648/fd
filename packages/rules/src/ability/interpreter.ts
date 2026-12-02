@@ -159,6 +159,8 @@ import type {
   PlayCardAction,
   BattleCloseDrawPlayReward, PlayerId, RevealedHandCard,
   ActionTurnState, ActionTurnProgress,
+  CardPlayLifecycleState, AbilityUsageLifecycleState, ProjectedAbilityState,
+  CardExposureLedgerEntry, ProjectedExposedCardEntry,
 } from './types';
 
 const roundEndDispatchInProgress = new WeakSet<GameState>();
@@ -410,7 +412,8 @@ export function initializeAbilityRuntime(s: GameState, pack: AbilityDefinitionPa
     playersMovedThisRound: [],
 
     playRulesVersion: options.playRulesVersion ?? 'explicit-v1',
-    playCounters: { round: s.round.roundNumber, cardsPlayedByPlayer: {}, faceUpCardsPlayedByPlayer: {}, attacksDeclaredByPlayer: {} } };
+    playCounters: { round: s.round.roundNumber, cardsPlayedByPlayer: {}, faceUpCardsPlayedByPlayer: {}, attacksDeclaredByPlayer: {} },
+    cardExposureLedger: [] };
   // Setup sources are already present in the initial card state, so give only
   // this semantic family an explicit canonical runtime state before game_start.
   // This lets the setup preflight distinguish a valid source from a deleted or
@@ -3760,6 +3763,9 @@ export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode
         cardId: c.instanceId, definitionId: c.definitionId, ownerPlayerId: c.ownerPlayerId, controllerPlayerId: c.controllerPlayerId,
         name: r.pack.cards[c.definitionId]?.name ?? c.definitionId,
       }));
+      for (const entry of revealed) {
+        recordCardExposure(s, entry.cardId, 'private_viewers', [p.id], true);
+      }
       (ctx.bindings ??= {})[str(effect.bind)] = {
         effectType: 'reveal_hands', affectedCount: revealed.length, affectedPlayerIds: subjects,
         affectedCardIds: revealed.map(c => c.cardId), revealedCards: revealed,
@@ -3802,7 +3808,10 @@ export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode
       r.cardState[ctx.sourceCardId] = { active: effect.face === 'face_down' ? false : true, faceDown: effect.face === 'face_down', playedRound: s.round.roundNumber, paidManaOnPlay: 0, ...(effect.face !== 'face_down' || r.cardState[ctx.sourceCardId]?.revealedByFaceUpPlay ? {revealedByFaceUpPlay: true as const} : {}), ...(runtime(s).cardState[ctx.sourceCardId]?.removeAfterBattleRound === s.round.roundNumber ? {removeAfterBattleRound: s.round.roundNumber} : {}) };
       recordPhysicalCardPlayCount(s, ctx.sourceCardId, effect.face === 'face_down');
       if (effect.face === 'face_down') source.visibility = { scope: 'owner_only', ownerPlayerId: p.id };
-      else recordCompletedFaceUpCardPlay(s, p.id);
+      else {
+        recordCompletedFaceUpCardPlay(s, p.id);
+        recordCardExposure(s, ctx.sourceCardId, 'public', [], true);
+      }
       processEvent(s, { id: nextId(s, 'declare'), type: 'on_use_declared', playerId: p.id, sourceCardId: ctx.sourceCardId, playedCards: [{ instanceId: ctx.sourceCardId, controllerId: p.id, cardType: definition(s, ctx.sourceCardId)!.cardType, faceDown: effect.face === 'face_down' }] });
       processEvent(s, { id: nextId(s, 'play'), type: 'on_card_played', playerId: p.id, sourceCardId: ctx.sourceCardId, playedCards: [{ instanceId: ctx.sourceCardId, controllerId: p.id, cardType: definition(s, ctx.sourceCardId)!.cardType, faceDown: effect.face === 'face_down' }] });
       break;
@@ -5685,6 +5694,9 @@ function createSameBattlefieldPrivateHandReturnInteraction(s: GameState, ctx: Ef
     reject('illegal_target', 'Selected player is no longer at the controller battlefield');
   }
   const snapshot = s.cards.filter((candidate) => candidate.ownerPlayerId === selectedPlayerId && candidate.zone === 'hand').map((candidate) => candidate.instanceId);
+  for (const inspectedId of snapshot) {
+    recordCardExposure(s, inspectedId, 'private_viewers', [ctx.controllerId], false);
+  }
   const id = nextId(s, 'interaction');
   const target: RuleNode = {
     id: 'inspected_hand_card', type: 'card_instance', scope: { zone: 'hand', owner: 'any', controller: 'any' },
@@ -9365,13 +9377,150 @@ export function advanceAbilityPhase(s: GameState, next: PhaseName, round = s.rou
   copyBattleCloseDrawPlayServerAuthority(copy, s);
 }
 
+function recordCardExposure(
+  s: GameState,
+  cardInstanceId: string,
+  scope: 'public' | 'private_viewers',
+  viewerIds: PlayerId[],
+  ownerNotified: boolean,
+): void {
+  const targetCard = s.cards.find(entry => entry.instanceId === cardInstanceId);
+  if (!targetCard) return;
+  const ledger = (runtime(s).cardExposureLedger ??= []);
+  const existing = ledger.find(entry => entry.instanceId === cardInstanceId);
+  if (!existing) {
+    ledger.push({
+      instanceId: targetCard.instanceId,
+      definitionId: targetCard.definitionId,
+      ownerPlayerId: targetCard.ownerPlayerId,
+      scope,
+      viewerIds: scope === 'public' ? [] : [...new Set(viewerIds)],
+      ownerNotified: scope === 'public' ? true : ownerNotified,
+      firstExposedRound: s.round.roundNumber,
+    });
+    return;
+  }
+  if (scope === 'public') {
+    existing.scope = 'public';
+    existing.viewerIds = [];
+    existing.ownerNotified = true;
+  } else if (existing.scope === 'private_viewers') {
+    existing.viewerIds = [...new Set([...existing.viewerIds, ...viewerIds])];
+    existing.ownerNotified = existing.ownerNotified || ownerNotified;
+  }
+}
+
+function projectCardPlayLifecycle(
+  s: GameState,
+  viewerId: string,
+  cardInstanceId: string,
+): { playLifecycle: CardPlayLifecycleState; exhaustedReasonZh?: string } {
+  const faceUpFailure = playFailure(s, viewerId, cardInstanceId, false);
+  const faceDownFailure = playFailure(s, viewerId, cardInstanceId, true);
+  if (faceUpFailure === undefined || faceDownFailure === undefined) {
+    return { playLifecycle: 'playable' };
+  }
+  if (faceUpFailure === 'card_limit_reached' && (faceDownFailure === 'card_limit_reached' || faceDownFailure === 'illegal_face_down')) {
+    return { playLifecycle: 'exhausted_for_match', exhaustedReasonZh: '本局游戏打出次数已耗尽' };
+  }
+  if (['face_up_card_play_limit_reached', 'attack_play_limit_reached', 'sole_play_this_round_active'].includes(faceUpFailure)) {
+    return { playLifecycle: 'exhausted_for_round' };
+  }
+  return { playLifecycle: 'temporarily_unavailable' };
+}
+
+function projectCardAbilityStates(
+  s: GameState,
+  viewerId: string,
+  c: GameState['cards'][number],
+): ProjectedAbilityState[] {
+  const def = definition(s, c.instanceId);
+  if (!def) return [];
+  const r = runtime(s);
+  const physicalState = r.cardState[c.instanceId];
+  const controllerId = c.controllerPlayerId ?? c.ownerPlayerId;
+  const out: ProjectedAbilityState[] = [];
+  for (const a of def.abilities) {
+    const category: ProjectedAbilityState['category'] =
+      a.kind === 'passive' && !a.activation.phase ? 'passive_continuous'
+      : a.kind === 'residual' && !!a.activation.phase ? 'residual_phase_action'
+      : a.kind === 'phase_action' || (a.kind === 'passive' && !!a.activation.phase) ? 'phase_action'
+      : 'triggered';
+    if (category === 'passive_continuous') {
+      let passiveStatus: 'active' | 'inactive' | 'suppressed' = 'inactive';
+      if (r.preventEffects) {
+        passiveStatus = 'suppressed';
+      } else {
+        const requiresActive = a.activation.requiresSourceState === 'active';
+        const zoneEligible = requiresActive
+          ? active(s, c.instanceId)
+          : (['skill', 'hand', 'field', 'attack_area'].includes(c.zone) && !physicalState?.faceDown &&
+             (!['field', 'attack_area'].includes(c.zone) || active(s, c.instanceId)));
+        if (zoneEligible) {
+          const allMet = a.conditions.every(cond => {
+            try { return condition(s, context(s, c.instanceId, a.id), cond); } catch { return false; }
+          });
+          if (allMet) passiveStatus = 'active';
+        }
+      }
+      out.push({ cardInstanceId: c.instanceId, abilityId: a.id, category, passiveStatus });
+    } else if (category === 'phase_action' || category === 'residual_phase_action') {
+      const limitType = str(a.limit?.type);
+      let usageState: AbilityUsageLifecycleState = 'temporarily_unavailable';
+      if (limitType === 'per_game' && abilityLimitReached(s, c.instanceId, a)) {
+        usageState = 'exhausted_for_match';
+      } else if (r.usedAbilities[`${c.instanceId}:${a.id}`] === s.round.roundNumber ||
+        (limitType === 'per_round' && abilityLimitReached(s, c.instanceId, a))) {
+        usageState = 'used_this_round';
+      } else if (controllerId === viewerId && canActivate(s, c.instanceId, a)) {
+        usageState = 'available';
+      }
+      out.push({ cardInstanceId: c.instanceId, abilityId: a.id, category, usageState });
+    }
+  }
+  return out;
+}
+
+function projectExposedIntelForViewer(
+  s: GameState,
+  viewerId: string,
+): Record<PlayerId, ProjectedExposedCardEntry[]> | undefined {
+  const ledger = runtime(s).cardExposureLedger ?? [];
+  if (!ledger.length) return undefined;
+  const isSpectator = viewerId.startsWith('spectator:') || !s.players.some(p => p.id === viewerId);
+  const grouped: Record<PlayerId, ProjectedExposedCardEntry[]> = {};
+  for (const entry of ledger) {
+    const visible = entry.scope === 'public'
+      ? true
+      : (!isSpectator && (viewerId === entry.ownerPlayerId ? entry.ownerNotified === true : entry.viewerIds.includes(viewerId)));
+    if (!visible) continue;
+    (grouped[entry.ownerPlayerId] ??= []).push({
+      instanceId: entry.instanceId,
+      definitionId: entry.definitionId,
+      ownerPlayerId: entry.ownerPlayerId,
+      scope: entry.scope,
+      firstExposedRound: entry.firstExposedRound,
+    });
+  }
+  return Object.keys(grouped).length ? grouped : undefined;
+}
+
 export function projectAbilityState(s: GameState, viewerId: string): AbilityPlayerView {
   const r = runtime(s); const ongoing = liveOngoing(s); const exists = s.players.some(p => p.id === viewerId);
   const staged = Object.entries(peekStagedAttacks(s))
     .filter(([playerId]) => playerId === viewerId)
-
-    .map(([playerId, cards]) => ({ playerId, cards: cards.map((entry) => ({ ...entry })) }));
+    .map(([playerId, cards]) => ({
+      playerId,
+      cards: cards.map((entry) => ({
+        ...entry,
+        slotKind: (isRequiredAdditionalPlayCard(s, entry.cardInstanceId) || isExemptFromAttackPlayLimit(s, entry.cardInstanceId)
+          ? 'additional' : 'ordinary') as 'ordinary' | 'additional',
+      })),
+    }));
+  const exposedIntel = projectExposedIntelForViewer(s, viewerId);
+  const projectedAbilityStates: ProjectedAbilityState[] = [];
   const view: AbilityPlayerView = { revision: r.revision, phase: s.round.activePhase, round: s.round.roundNumber,
+    ...(exposedIntel ? { exposedIntelByPlayer: exposedIntel } : {}),
     legalActions: exists ? getLegalActions(s, viewerId) : [],
     terrainSlots: Object.fromEntries(getEnabledLocations(s.map,s.locationConfig).filter(l=>l.terrainBonuses?.length).map(l=>[l.id,{bonuses:[...l.terrainBonuses!],occupants:occupiedTerrainSlots(s,l.id)}])),
     ...(exists && regularTurn(s, viewerId) ? { actionTurn: regularTurn(s, viewerId)! } : {}),
@@ -9450,10 +9599,30 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
     if (printedFace) {
       try { temporaryPower = printedCardPower(s, c.instanceId).value; } catch { /* Omit unavailable printed power. */ }
     }
+    const cardAbilityStates = !hidden ? projectCardAbilityStates(s, viewerId, c) : [];
+    if (cardAbilityStates.length) projectedAbilityStates.push(...cardAbilityStates);
+    const usageStates = cardAbilityStates
+      .filter((entry): entry is ProjectedAbilityState & { usageState: AbilityUsageLifecycleState } => entry.usageState !== undefined)
+      .map((entry) => ({ abilityId: entry.abilityId, state: entry.usageState }));
+    const playLife = !hidden && ['hand', 'skill'].includes(c.zone) && (c.controllerPlayerId ?? c.ownerPlayerId) === viewerId
+      ? projectCardPlayLifecycle(s, viewerId, c.instanceId)
+      : undefined;
+    const exposureEntry = own ? (r.cardExposureLedger ?? []).find(entry => entry.instanceId === c.instanceId) : undefined;
+    const ownerKnownExposure = own
+      ? (exposureEntry?.scope === 'public' || physicalState?.revealedByFaceUpPlay
+          ? 'public_revealed'
+          : exposureEntry?.scope === 'private_viewers' && exposureEntry.ownerNotified
+            ? 'rule_authorized_peek_notice'
+            : 'none')
+      : undefined;
     view.cards.push({ instanceId: hidden ? `hidden-field-${s.cards.indexOf(c)}` : c.instanceId,
       ...(!hidden && (own || privatelyInspected || isPublic) ? { definitionId: c.definitionId } : {}), ownerPlayerId: c.ownerPlayerId,
       controllerPlayerId: c.controllerPlayerId, zone: c.zone,
       ...(!hidden ? { currentManaCost, publiclyVisible: isPublic } : {}),
+      ...(!hidden && isRequiredAdditionalPlayCard(s, c.instanceId) ? { requiredAdditionalPlay: true } : {}),
+      ...(playLife ? { playLifecycle: playLife.playLifecycle, ...(playLife.exhaustedReasonZh ? { exhaustedReasonZh: playLife.exhaustedReasonZh } : {}) } : {}),
+      ...(usageStates.length ? { abilityUsageStates: usageStates } : {}),
+      ...(ownerKnownExposure !== undefined ? { ownerKnownExposure } : {}),
       ...(printedFace && temporary ? { temporaryAttack: {
         name: printedFace.name,
         ...(currentManaCost !== null ? { cost: currentManaCost } : {}),
@@ -9472,6 +9641,7 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
         return physicalState?.attributeOverrides !== undefined || eff.length !== printed.length || eff.some((a, i) => a !== printed[i]);
       })() ? { attributeOverrides: getEffectiveCardAttributes(s,c.instanceId) } : {}) });
   }
+  if (projectedAbilityStates.length) view.abilityStates = projectedAbilityStates;
   if (d) {
     if (d.controllerId === viewerId) {
       const projectedCandidates = d.interaction ? d.candidates : candidates(s, d.context, d.target).filter(id => d.candidates.includes(id));
@@ -10446,6 +10616,7 @@ function playBatch(s: GameState, playerId: string, choices: PlayCardAction[], qu
     };
     recordPhysicalCardPlayCount(s, c.cardInstanceId, !!c.faceDown);
     if (c.faceDown) card(s, c.cardInstanceId).visibility = { scope: 'owner_only', ownerPlayerId: playerId };
+    else recordCardExposure(s, c.cardInstanceId, 'public', [], true);
     
     // Track noble phantasm costs for cards with 宝具 attribute
     const d = definition(s, c.cardInstanceId);
