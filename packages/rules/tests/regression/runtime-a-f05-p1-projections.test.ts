@@ -239,4 +239,50 @@ describe('A-F05-P1-PROJECTIONS: RFC-F05-TOKEN, RFC-F05-RESIDUAL, Battle totalPow
     });
     expect(view.legalActions.some(a => (a.type === 'stage_attack_card' || a.type === 'play_card') && a.cardInstanceId === sealCard!.instanceId)).toBe(false);
   });
+
+  it('Non-Oberon Ruler (Jeanne): projects ruler-seal derivedReferenceCards and spawns usable ruler-seal entry', () => {
+    const session = rules.createMatchSession({
+      seed: 20261202,
+      humanPlayerId: 'p1',
+      humanPlayerIds: ['p1', 'p2', 'p3'],
+      startingServantIds: ['servant.jeanne', 'servant.achilles', 'servant.ibaraki', 'servant.billy', 'servant.hokusai', 'servant.ozymandias', 'servant.suzuka'],
+      restorePackKind: 'production_executable',
+    });
+    const state = session.state;
+    const basePack = state.abilityRuntime!.pack;
+
+    state.players[0]!.servantCardId = 'servant.jeanne';
+    state.cards = [];
+    delete state.abilityRuntime;
+    rules.initializeAbilityRuntime(state, basePack);
+    const refs = session.getPlayerView('p1').derivedReferenceCards ?? [];
+    expect(refs.map(r => r.definitionId)).toContain('servant.oberon.skill.sc-oberon-4');
+
+    state.players[0]!.servantCardId = 'servant.jeanne';
+    state.players[0]!.mana = 12;
+    state.players[0]!.locationId = 'miyama_town';
+    state.cards = [
+      { instanceId: 'jeanne-s1', definitionId: 'servant.jeanne.skill.sc-jeanne-1', ownerPlayerId: 'p1', controllerPlayerId: 'p1', zone: 'skill', visibility: { scope: 'owner_only', ownerPlayerId: 'p1' } },
+    ];
+    delete state.abilityRuntime;
+    rules.initializeAbilityRuntime(state, basePack);
+    state.abilityRuntime!.cardState['jeanne-s1'] = { active: false, faceDown: false, playedRound: 1, paidManaOnPlay: 0 };
+    state.round = { roundNumber: 1, activePhase: 'action', prioritySeat: 1, startingSeat: 1 };
+    state.modeState = { actionTurns: { version: 1, round: 1, byPlayer: { p1: { movement: 'skipped', regularPlay: 'complete' } } } };
+
+    const act = session.dispatchPlayerAction('p1', { type: 'activate_ability', cardInstanceId: 'jeanne-s1', abilityId: 'sc-jeanne-1.ruler-binding' });
+    expect(act.ok, JSON.stringify(act.rejection)).toBe(true);
+    const d1 = session.getPlayerView('p1').pendingDecision!;
+    const choose = session.dispatchPlayerAction('p1', { type: 'choose_target', decisionId: d1.id, selectedIds: ['p2', 'p3'] });
+    expect(choose.ok, JSON.stringify(choose.rejection)).toBe(true);
+
+    const sealCard = state.cards.find(c => c.ownerPlayerId === 'p1' && c.definitionId === 'servant.oberon.skill.sc-oberon-4');
+    expect(sealCard?.zone).toBe('skill');
+    const view = session.getPlayerView('p1');
+    expect(view.legalActions).toContainEqual({
+      type: 'activate_ability',
+      cardInstanceId: sealCard!.instanceId,
+      abilityId: 'sc-oberon-4.ruler-seal-use',
+    });
+  });
 });

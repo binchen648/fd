@@ -5784,6 +5784,13 @@ function rulerFreePlayCandidates(s: GameState, boundPlayerId: string): string[] 
     !playFailure(s, boundPlayerId, candidate.instanceId, false, true, true, true, false, true)).map((candidate) => candidate.instanceId);
 }
 
+function findRulerSealUseCardDef(pack: AbilityRuntime['pack'], issuerServant?: string): ExecutableCardDefinition | undefined {
+  const cards = Object.values(pack.cards) as ExecutableCardDefinition[];
+  return cards.find(def =>
+    def.abilities.some(isRulerSealUseSemantic) && (!def.ownerId || (issuerServant !== undefined && def.ownerId === issuerServant)))
+    ?? cards.find(def => def.abilities.some(isRulerSealUseSemantic));
+}
+
 function ensureRulerSealUseCardForIssuer(s: GameState, issuerPlayerId: PlayerId): void {
   const r = runtime(s);
   const alreadyPresent = s.cards.some(c =>
@@ -5792,9 +5799,7 @@ function ensureRulerSealUseCardForIssuer(s: GameState, issuerPlayerId: PlayerId)
     !!r.pack.cards[c.definitionId]?.abilities.some(isRulerSealUseSemantic));
   if (alreadyPresent) return;
   const issuerServant = player(s, issuerPlayerId).servantCardId;
-  const sealDef = Object.values(r.pack.cards).find(def =>
-    def.abilities.some(isRulerSealUseSemantic) && (!(def as ExecutableCardDefinition).ownerId || (def as ExecutableCardDefinition).ownerId === issuerServant))
-    ?? Object.values(r.pack.cards).find(def => def.abilities.some(isRulerSealUseSemantic));
+  const sealDef = findRulerSealUseCardDef(r.pack, issuerServant);
   if (!sealDef) return;
   const instanceId = nextId(s, 'ruler-seal-card');
   s.cards.push({
@@ -9705,7 +9710,14 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
     const character = r.pack.characters?.[p.servantCardId];
     if (!character) continue;
     const presentDefs = new Set(s.cards.filter(c => c.ownerPlayerId === p.id).map(c => c.definitionId));
-    for (const cardId of character.cardIds) {
+    const candidateCardIds = [...character.cardIds];
+    const hasRulerBinding = candidateCardIds.some(cardId => r.pack.cards[cardId]?.abilities.some(isRulerSealBindingSemantic));
+    const hasRulerUseInDefs = [...candidateCardIds, ...presentDefs].some(cardId => r.pack.cards[cardId]?.abilities.some(isRulerSealUseSemantic));
+    if (hasRulerBinding && !hasRulerUseInDefs) {
+      const sealDef = findRulerSealUseCardDef(r.pack, p.servantCardId);
+      if (sealDef && !candidateCardIds.includes(sealDef.id)) candidateCardIds.push(sealDef.id);
+    }
+    for (const cardId of candidateCardIds) {
       if (presentDefs.has(cardId)) continue;
       const def = r.pack.cards[cardId];
       if (!def) continue;
@@ -9727,6 +9739,12 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
     ...(exists && regularTurn(s, viewerId) ? { actionTurn: regularTurn(s, viewerId)! } : {}),
     players: s.players.map(p => {
       const character = r.pack.characters?.[p.servantCardId];
+      const knownCardIds = character ? [...character.cardIds] : [];
+      if (character && knownCardIds.some(cardId => r.pack.cards[cardId]?.abilities.some(isRulerSealBindingSemantic)) &&
+        !knownCardIds.some(cardId => r.pack.cards[cardId]?.abilities.some(isRulerSealUseSemantic))) {
+        const sealDef = findRulerSealUseCardDef(r.pack, p.servantCardId);
+        if (sealDef && !knownCardIds.includes(sealDef.id)) knownCardIds.push(sealDef.id);
+      }
       const servantPackage = character ? {
         id: character.id,
         name: character.name,
@@ -9737,7 +9755,7 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
           printedText: r.pack.cards[cardId]!.abilities.map(ability => ability.printedClause).filter(Boolean).join('\n'),
           cardFace: r.pack.cards[cardId]!.cardFace,
         })),
-        knownCardDefinitions: character.cardIds.map(cardId => ({
+        knownCardDefinitions: knownCardIds.map(cardId => ({
           id: cardId, name: r.pack.cards[cardId]!.name,
           printedText: r.pack.cards[cardId]!.abilities.map(ability => ability.printedClause).filter(Boolean).join('\n'),
           cardFace: r.pack.cards[cardId]!.cardFace,
