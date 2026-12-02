@@ -1,5 +1,9 @@
 import { printedLegacyBasicAttackFace } from '@fd/rules/client';
 import { fdRealAssetManifest } from './fd-asset-manifest';
+import productionServantArt from './fd-production-servant-art.json';
+
+const productionPortraits: Readonly<Record<string, string>> = productionServantArt.entities;
+const productionCardArt: Readonly<Record<string, string>> = productionServantArt.cards;
 
 export const approvedAuthoringMasterIds = [
   'master.gatou',
@@ -84,12 +88,17 @@ const basicAttackLabels = { strength: '力量', agility: '敏捷', magecraft: '�
 export function resolveBasicAttackFace(definitionId: string) {
   const legacy = printedLegacyBasicAttackFace(definitionId);
   if (legacy) {
+    // The existing face files use printed power, while the legacy ID suffix is a card index.
+    const hasMatchingFace = legacy.cost === ({ 2: 0, 3: 0, 4: 0, 5: 1, 7: 3, 9: 5 } as Record<number, number>)[legacy.basePower]
+      && (legacy.basePower !== 9 || legacy.family === 'strength');
     return {
       name: legacy.name,
       attribute: legacy.attribute,
       power: legacy.basePower,
       cost: legacy.cost,
-      imageUrl: legacy.cost > 0 ? placeholders.card : `/assets/fd/cards/basic-${legacy.family}-${legacy.basePower}.svg`,
+      imageUrl: hasMatchingFace
+        ? `/assets/fd/real/basic-attacks/basic-${legacy.family}-${legacy.basePower}.png`
+        : placeholders.card,
     };
   }
   const match = /^basic\.(strength|agility|magecraft)\.([1-5])$/i.exec(definitionId);
@@ -139,6 +148,7 @@ const cardArt: Record<string, string> = {
 };
 
 export function resolveEntityImageUrl(kind: EntityKind, id: string): string {
+  if (kind === 'servant' && productionPortraits[id]) return productionPortraits[id];
   const realAsset = fdRealAssetManifest.entities[id as keyof typeof fdRealAssetManifest.entities];
   if (realAsset) return realAsset;
 
@@ -149,6 +159,7 @@ export function resolveEntityImageUrl(kind: EntityKind, id: string): string {
 export function resolveCardImageUrl(input: { definitionId: string; cardType?: string }): string {
   const basic = resolveBasicAttackFace(input.definitionId);
   if (basic) return basic.imageUrl;
+  if (productionCardArt[input.definitionId]) return productionCardArt[input.definitionId];
   const realAsset = fdRealAssetManifest.cards[input.definitionId as keyof typeof fdRealAssetManifest.cards];
   if (realAsset) return realAsset;
 
