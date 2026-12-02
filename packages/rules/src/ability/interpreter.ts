@@ -2636,7 +2636,13 @@ function regularAttackPlan(s: GameState, playerId: string, required: PlayCardAct
     const selectedCount = ordinaryRequired.length;
     const minRequiredTarget = hasHandAttack ? target : 0;
     if (selectedCount > target + optional || (exact && selectedCount < minRequiredTarget)) return undefined;
-    const found = find(Math.max(selectedCount, minRequiredTarget), ordinaryRequired, extraCost);
+    const minSize = Math.max(selectedCount, minRequiredTarget);
+    const maxSize = exact ? minSize : Math.max(minSize, target);
+    let found: PlayCardAction[] | undefined;
+    for (let size = minSize; size <= maxSize; size++) {
+      found = find(size, ordinaryRequired, extraCost);
+      if (found) break;
+    }
     if (found && required.every(choice => !isRequiredAdditionalPlayCard(s, choice.cardInstanceId) ||
       !playFailure(s, playerId, choice.cardInstanceId, !!choice.faceDown, true, true, false, found.length > 0))) return found;
     return undefined;
