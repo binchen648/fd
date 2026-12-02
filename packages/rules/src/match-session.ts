@@ -203,7 +203,9 @@ export interface ProjectedVisualEvent {
     | 'residue_anchored'
     | 'effect_defeat_timing'
     | 'immunity_shield'
-    | 'vp_source_label';
+    | 'vp_source_label'
+    | 'temporary_remove_started'
+    | 'temporary_remove_returned';
   actorPlayerId?: string;
   targetPlayerIds?: string[];
   locationId?: LocationId;
@@ -213,6 +215,10 @@ export interface ProjectedVisualEvent {
   defeatTiming?: 'immediate_in_phase' | 'post_battle_settlement';
   immunityKind?: 'luck_ignore_defeat' | 'immune_to_other_player_abilities';
   vpSourceLabelZh?: string;
+  cardInstanceId?: string;
+  definitionId?: string;
+  cardName?: string;
+  returnZone?: 'skill' | 'discard';
   visibility?: 'public' | 'owner_only';
 }
 
@@ -2879,6 +2885,20 @@ export class MatchSession {
           ...(locationId ? { locationId } : {}),
           visibility: 'public',
         });
+      } else if (ev.type === 'card_temporarily_removed_and_replaced' && ev.details?.removedCardId) {
+        const returnZone = ev.details.returnZone === 'skill' || ev.details.returnZone === 'discard'
+          ? ev.details.returnZone : undefined;
+        this.emitVisualEvent({
+          kind: 'temporary_remove_started',
+          actorPlayerId: targetPlayer,
+          targetPlayerIds: [ev.details.removedOwnerPlayerId ?? targetPlayer],
+          ...(locationId ? { locationId } : {}),
+          cardInstanceId: ev.details.removedCardId,
+          ...(ev.details.removedDefinitionId ? { definitionId: ev.details.removedDefinitionId } : {}),
+          ...(ev.details.removedCardName ? { cardName: ev.details.removedCardName } : {}),
+          ...(returnZone ? { returnZone } : {}),
+          visibility: 'public',
+        });
       }
     }
   }
@@ -3410,6 +3430,24 @@ export class MatchSession {
         delete this.state.abilityRuntime.cardState[card.instanceId]!.temporaryRemovedUntilRoundEnd;
       }
       clearTransientCardTransformState(this.state, card.instanceId);
+      const returnedName = this.state.abilityRuntime?.pack.cards[card.definitionId]?.name ?? card.definitionId;
+      this.record('temporary_remove_returned', `${card.instanceId}:returned:${tempRemoved.returnZone}`, {
+        cardInstanceId: card.instanceId,
+        definitionId: card.definitionId,
+        cardName: returnedName,
+        ownerPlayerId: card.ownerPlayerId,
+        returnZone: tempRemoved.returnZone,
+      });
+      this.emitVisualEvent({
+        kind: 'temporary_remove_returned',
+        actorPlayerId: card.ownerPlayerId,
+        targetPlayerIds: [card.ownerPlayerId],
+        cardInstanceId: card.instanceId,
+        definitionId: card.definitionId,
+        cardName: returnedName,
+        returnZone: tempRemoved.returnZone,
+        visibility: 'public',
+      });
     }
   }
 
