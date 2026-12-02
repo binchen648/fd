@@ -1,0 +1,373 @@
+/* FD Arcane Table — Pure CSS + SVG VFX Layer (Zero Canvas/WebGL, pointer-events: none) */
+
+.v3-vfx-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1200;
+  overflow: hidden;
+}
+
+/* 3D Flip Utilities */
+.v3-perspective-1000 {
+  perspective: 1000px;
+}
+.v3-preserve-3d {
+  transform-style: preserve-3d;
+}
+.v3-backface-hidden {
+  backface-visibility: hidden;
+}
+
+/* Keyframes */
+@keyframes v3SpinSlow {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes v3SheenSweep {
+  0% { transform: translateX(-160%) skewX(-25deg); opacity: 0; }
+  30% { opacity: 0.9; }
+  100% { transform: translateX(260%) skewX(-25deg); opacity: 0; }
+}
+
+@keyframes v3CutInSlice {
+  0% { opacity: 0; transform: translateY(-50%) scaleY(0.1) skewY(-2deg); }
+  14% { opacity: 1; transform: translateY(-50%) scaleY(1) skewY(-2deg); }
+  82% { opacity: 1; transform: translateY(-50%) scaleY(1) skewY(-2deg); }
+  100% { opacity: 0; transform: translateY(-50%) scaleY(0.05) skewY(-2deg); }
+}
+
+@keyframes v3SealFlareBurn {
+  0% { transform: scale(1); filter: brightness(1); }
+  30% { transform: scale(1.26); filter: brightness(2.2) drop-shadow(0 0 14px #ef4444); }
+  65% { transform: scale(0.95) rotate(-5deg); filter: brightness(1.5) drop-shadow(0 0 6px #dc2626); }
+  100% { transform: scale(0.88); opacity: 0.35; filter: grayscale(1); }
+}
+
+@keyframes v3CombatFloatUp {
+  0% { opacity: 0; transform: translate(-50%, 10px) scale(0.75); }
+  20% { opacity: 1; transform: translate(-50%, -4px) scale(1.12); }
+  80% { opacity: 1; transform: translate(-50%, -26px) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -44px) scale(0.92); }
+}
+
+@keyframes v3ManaFlow {
+  0% { background-position: 0% 50%; }
+  100% { background-position: 200% 50%; }
+}
+
+@keyframes v3CommandBurstRing {
+  0% { opacity: 0.95; transform: translate(-50%, -50%) scale(0.4); }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(2.1); }
+}
+
+/* Liquid Mana Bar + Delayed White Catch-Up Trail */
+.v3-mana-bar {
+  position: relative;
+  overflow: hidden;
+}
+
+.v3-mana-bar__trail {
+  position: absolute;
+  inset: 0 auto 0 0;
+  height: 100%;
+  background: rgba(255, 255, 255, 0.72);
+  transition: width 380ms cubic-bezier(0.22, 1, 0.36, 1) 140ms;
+  pointer-events: none;
+}
+
+.v3-mana-bar__fill.is-liquid {
+  position: relative;
+  z-index: 1;
+  background-size: 200% 100%;
+  background-image: linear-gradient(
+    90deg,
+    #1d4ed8 0%,
+    #38bdf8 35%,
+    #60a5fa 50%,
+    #38bdf8 65%,
+    #1d4ed8 100%
+  );
+  animation: v3ManaFlow 3.2s linear infinite;
+  transition: width 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Command Spell Burn Animation Class */
+.v3-command-seal.is-burning {
+  animation: v3SealFlareBurn 680ms ease-in-out forwards;
+}
+
+/* Floating Resource Delta Stack (Top-Center Safe Zone, Non-Blocking) */
+.v3-vfx-floater-dock {
+  position: fixed;
+  top: calc(var(--v3-top-h, 66px) + 46px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  pointer-events: none;
+}
+
+.v3-vfx-floater {
+  position: relative;
+  left: 50%;
+  padding: 5px 14px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.65);
+  animation: v3CombatFloatUp var(--v3-vfx-float-ms, 1050ms) cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.v3-vfx-floater.is-gain {
+  background: linear-gradient(135deg, rgba(6, 78, 59, 0.92), rgba(16, 185, 129, 0.85));
+  color: #ecfdf5;
+  border-color: rgba(110, 231, 183, 0.65);
+}
+
+.v3-vfx-floater.is-loss {
+  background: linear-gradient(135deg, rgba(127, 29, 29, 0.94), rgba(220, 38, 38, 0.86));
+  color: #fef2f2;
+  border-color: rgba(252, 165, 165, 0.65);
+}
+
+.v3-vfx-floater__merge {
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.42);
+  font-size: 11px;
+  color: #fde68a;
+}
+
+/* FGO-Style Obsidian-Gold True Name Release Cut-In Banner */
+.v3-vfx-cutin {
+  position: fixed;
+  top: 32%;
+  left: -4%;
+  width: 108%;
+  padding: 18px 8%;
+  background: linear-gradient(
+    90deg,
+    rgba(9, 11, 18, 0.04) 0%,
+    rgba(13, 16, 28, 0.94) 18%,
+    rgba(24, 19, 12, 0.96) 50%,
+    rgba(13, 16, 28, 0.94) 82%,
+    rgba(9, 11, 18, 0.04) 100%
+  );
+  border-top: 2px solid rgba(212, 175, 55, 0.85);
+  border-bottom: 2px solid rgba(212, 175, 55, 0.85);
+  box-shadow: 0 0 36px rgba(212, 175, 55, 0.28), inset 0 0 28px rgba(212, 175, 55, 0.14);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  pointer-events: none;
+  animation: v3CutInSlice var(--v3-vfx-cutin-ms, 2100ms) cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.v3-vfx-cutin__crest {
+  width: 56px;
+  height: 56px;
+  flex-shrink: 0;
+  color: #f5d07a;
+  animation: v3SpinSlow 6s linear infinite;
+}
+
+.v3-vfx-cutin__body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  text-align: center;
+}
+
+.v3-vfx-cutin__kicker {
+  font-size: 11px;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: #e6c675;
+}
+
+.v3-vfx-cutin__title {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #fff8e7;
+  text-shadow: 0 2px 16px rgba(212, 175, 55, 0.65);
+}
+
+.v3-vfx-cutin__sub {
+  font-size: 13px;
+  color: #cbd5e1;
+}
+
+/* Command Spell Burst Banner */
+.v3-vfx-seal-burst {
+  position: fixed;
+  top: 24%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  padding: 10px 22px;
+  border-radius: 999px;
+  background: radial-gradient(circle, rgba(153, 27, 27, 0.94), rgba(69, 10, 10, 0.92));
+  border: 1px solid rgba(248, 113, 113, 0.82);
+  color: #fee2e2;
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  box-shadow: 0 0 28px rgba(239, 68, 68, 0.55);
+  pointer-events: none;
+}
+
+.v3-vfx-seal-burst::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 120px;
+  height: 120px;
+  border-radius: 50%;
+  border: 2px solid rgba(248, 113, 113, 0.8);
+  animation: v3CommandBurstRing 680ms ease-out forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .v3-mana-bar__fill.is-liquid,
+  .v3-vfx-cutin,
+  .v3-vfx-floater,
+  .v3-command-seal.is-burning {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+/* Batch 2: Shinto Staggered Unseal & Moon Cell Glitch / Prism Flip */
+@keyframes v3RgbGlitch {
+  0%, 100% { transform: translate(0, 0); }
+  25% {
+    transform: translate(-3px, 1px);
+    box-shadow: -3px 0 0 rgba(239, 68, 68, 0.72), 3px 0 0 rgba(34, 211, 238, 0.85);
+  }
+  50% {
+    transform: translate(3px, -1px);
+    box-shadow: 3px 0 0 rgba(168, 85, 247, 0.72), -3px 0 0 rgba(34, 211, 238, 0.85);
+  }
+}
+
+@keyframes v3CyberScan {
+  0% { transform: translateY(-100%); opacity: 0; }
+  20%, 80% { opacity: 0.9; }
+  100% { transform: translateY(380%); opacity: 0; }
+}
+
+@keyframes v3ShintoUnseal {
+  0% { transform: rotateY(90deg) scale(0.92); opacity: 0.25; filter: brightness(1.6); }
+  55% { transform: rotateY(-6deg) scale(1.03); opacity: 1; filter: brightness(1.35); }
+  100% { transform: rotateY(0deg) scale(1); opacity: 1; filter: brightness(1); }
+}
+
+@keyframes v3EnergyFlow {
+  to { stroke-dashoffset: -36; }
+}
+
+@keyframes v3AoePulse {
+  0% { opacity: 0; transform: scale(0.97); }
+  25% { opacity: 1; transform: scale(1); }
+  80% { opacity: 0.85; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1.01); }
+}
+
+.v3-event-banner.is-unsealing {
+  animation: v3ShintoUnseal var(--v3-unseal-ms, 560ms) cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: var(--v3-unseal-delay, 0ms);
+  box-shadow: 0 0 18px rgba(212, 175, 55, 0.55);
+}
+
+.v3-vfx-mooncell-banner {
+  position: fixed;
+  top: calc(var(--v3-top-h, 66px) + 12px);
+  left: 50%;
+  transform: translateX(-50%);
+  min-width: 340px;
+  padding: 10px 22px;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid rgba(34, 211, 238, 0.75);
+  background: linear-gradient(135deg, rgba(8, 35, 52, 0.95), rgba(15, 23, 42, 0.94));
+  color: #cffafe;
+  box-shadow: 0 0 28px rgba(34, 211, 238, 0.38);
+  text-align: center;
+  animation: v3RgbGlitch 380ms steps(2, end);
+}
+
+.v3-vfx-mooncell-banner.is-back {
+  border-color: rgba(192, 132, 252, 0.8);
+  background: linear-gradient(135deg, rgba(36, 12, 58, 0.96), rgba(15, 10, 32, 0.95));
+  color: #f3e8ff;
+  box-shadow: 0 0 28px rgba(168, 85, 247, 0.45);
+}
+
+.v3-vfx-mooncell-banner__scan {
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 26%;
+  background: linear-gradient(180deg, transparent, rgba(34, 211, 238, 0.42), transparent);
+  animation: v3CyberScan 800ms linear forwards;
+}
+
+/* Batch 3: Universal 3-Tier Causal Links */
+.v3-vfx-causal-svg {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+}
+
+.v3-vfx-causal-arc-flow {
+  stroke-dasharray: 10 8;
+  animation: v3EnergyFlow 0.75s linear infinite;
+}
+
+.v3-vfx-aoe-halo {
+  position: fixed;
+  border-radius: 14px;
+  pointer-events: none;
+  animation: v3AoePulse var(--v3-aoe-ms, 1100ms) ease-out forwards;
+}
+
+.v3-vfx-aoe-halo.is-debuff {
+  border: 2px solid rgba(248, 113, 113, 0.9);
+  box-shadow: 0 0 26px rgba(239, 68, 68, 0.55), inset 0 0 26px rgba(239, 68, 68, 0.22);
+}
+
+.v3-vfx-aoe-halo.is-buff {
+  border: 2px solid rgba(250, 204, 21, 0.9);
+  box-shadow: 0 0 26px rgba(212, 175, 55, 0.5), inset 0 0 24px rgba(212, 175, 55, 0.2);
+}
+
+.v3-vfx-aoe-halo.is-situation {
+  border: 2px solid rgba(192, 132, 252, 0.9);
+  box-shadow: 0 0 26px rgba(168, 85, 247, 0.5), inset 0 0 22px rgba(168, 85, 247, 0.2);
+}
+
+.v3-vfx-aoe-halo__tag {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(9, 11, 18, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: #fef3c7;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}

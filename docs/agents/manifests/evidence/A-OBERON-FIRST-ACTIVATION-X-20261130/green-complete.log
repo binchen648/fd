@@ -1,0 +1,41 @@
+
+ RUN  v3.2.7 D:/fd-validation/a-oberon-first-activation-x-20261130
+
+ ❯ |runtime| packages/rules/tests/regression/runtime-oberon-first-activation-x.test.ts (12 tests | 1 failed) 3182ms
+   ✓ native first activation fixes permanent round X > records a normal early activation before any later true-name event (existing numeric source, no new formula dependency)  322ms
+   ✓ native first activation fixes permanent round X > accepts the existing stored-value AST for this native permanent initializer 154ms
+   ✓ native first activation fixes permanent round X > pays printed3mana, fixes actual power2, and keeps2 after round3 and restore  625ms
+   ✓ native first activation fixes permanent round X > refuses an unaffordable3mana play without capture or resource/zone writes 176ms
+   ✓ native first activation fixes permanent round X > does not capture a prepared face-down card; its legal face-up activation fixes the current round 136ms
+   ✓ native first activation fixes permanent round X > contract-fixture declaration play at round8 activates S2 and awards/powers8 193ms
+   ✓ native first activation fixes permanent round X > earlier ordinary activation survives closure, later disclosure and another reopen 262ms
+   ✓ native first activation fixes permanent round X > effect activation by definition records before a later true-name disclosure 208ms
+   ✓ native first activation fixes permanent round X > read-only power queries never initialize an unactivated source 147ms
+   ✓ native first activation fixes permanent round X > rejects an active first-X source with a missing or future ledger during restore  543ms
+   ✓ native first activation fixes permanent round X > does not overwrite X or reward twice when the same actual reveal event is redelivered 190ms
+   × native first activation fixes permanent round X > a newly activated physical copy gets its own round and dissolution cleans only its ledger 222ms
+     → Copy requires a proven automatically executable canonical attack
+[test-performance] root: 0 exceed recorded old budgets; 0 regressions among 9 comparable completed baselines; 0 non-comparable observations. D:\fd-validation\a-oberon-first-activation-x-20261130\artifacts\test-performance\root.json
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |runtime| packages/rules/tests/regression/runtime-oberon-first-activation-x.test.ts > native first activation fixes permanent round X > a newly activated physical copy gets its own round and dissolution cleans only its ledger
+Error: Copy requires a proven automatically executable canonical attack
+ ❯ reject packages/rules/src/ability/interpreter.ts:174:63
+    172|   return error instanceof RuleRejection && error.code === 'uninitializ…
+    173| }
+    174| function reject(code: string, message: string): never { throw new Rule…
+       |                                                               ^
+    175| function runtime(s: GameState): AbilityRuntime {
+    176|   if (!s.abilityRuntime) reject('not_initialized', 'Ability runtime is…
+ ❯ resolveEffect packages/rules/src/ability/interpreter.ts:3519:22
+ ❯ packages/rules/tests/regression/runtime-oberon-first-activation-x.test.ts:121:3
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 11 passed (12)
+   Start at  22:15:16
+   Duration  5.05s (transform 943ms, setup 0ms, collect 1.45s, tests 3.18s, environment 0ms, prepare 99ms)
+

@@ -17,6 +17,8 @@ import type {
 } from './playtest-fixture-loader';
 import { inspectableTemporaryAttack } from './temporary-attack-face';
 import { resolveCardImageUrl, resolveEntityImageUrl } from './fd-asset-registry';
+import { classifyCardPlay, calculateCardPower } from '@fd/rules/ability-interpreter';
+import { hasRequiredAdditionalPlayMarker } from '../../../../packages/rules/src/ability/required-additional-play';
 
 type ExecutableCard = {
   id: string;
@@ -84,6 +86,7 @@ const namedBasicAttackIds = new Set([
   'basic.preparation',
   'basic.surveil',
   'basic.luck',
+  'card.luck',
 ]);
 
 const eventCards = Object.fromEntries(
@@ -145,7 +148,7 @@ function cardTypeLabel(cardType: string): string {
   }[cardType] ?? cardType;
 }
 
-function formatPrintedScalar(value: unknown): number | string | undefined {
+function formatPrintedScalar(value: unknown, expression?: string): number | string | undefined {
   if (value === undefined || value === null || value === '') return undefined;
   if (typeof value === 'number' || typeof value === 'string') return value;
   if (typeof value === 'object') {
@@ -153,6 +156,9 @@ function formatPrintedScalar(value: unknown): number | string | undefined {
     if (typeof printedExpression === 'number' || typeof printedExpression === 'string') return printedExpression;
     const formula = (value as { formula?: unknown }).formula;
     if (typeof formula === 'number' || typeof formula === 'string') return formula;
+    // Printed X is supplied by the display record in the same production bundle.
+    // Do not stringify the Runtime expression AST as "[object Object]".
+    return expression || '动态值';
   }
   return String(value);
 }
@@ -188,11 +194,13 @@ function inspectableFromRaw(
   visibility: string,
 ): InspectableCard {
   const compiledCard = executableCard(card.id);
+  const displayCard = contentLibrary.cards.find(entry => entry.id === compiledCard.id);
   const targetNotes = systemTargetNotes(compiledCard);
-  const printedText = compiledCard.abilities
+  const clauses = compiledCard.abilities
     ?.map((ability) => ability.printedClause)
     .filter((clause): clause is string => Boolean(clause))
-    .join('\n');
+    ?? [];
+  const printedText = displayCard?.printedText || compiledCard.printedText || [...new Set(clauses)].join('\n');
   return {
     instanceId,
     definitionId: compiledCard.id,
@@ -201,10 +209,10 @@ function inspectableFromRaw(
     cardRole: compiledCard.cardType.includes('skill') || compiledCard.cardType === 'command_spell' ? 'skill_effect' : 'combat_card',
     ownerLabel,
     visibility,
-    rulesSummaryZh: [printedText || compiledCard.printedText || '规则说明待录入。', ...targetNotes].join('\n'),
+    rulesSummaryZh: [printedText || '规则说明待录入。', ...targetNotes].join('\n'),
     imageUrl: resolveCardImageUrl({ definitionId: compiledCard.id, cardType: compiledCard.cardType }),
     cost: formatPrintedScalar(compiledCard.cardFace?.cost),
-    power: formatPrintedScalar(compiledCard.cardFace?.basePower),
+    power: formatPrintedScalar(compiledCard.cardFace?.basePower, displayCard && 'printedValueExpression' in displayCard ? displayCard.printedValueExpression : undefined),
     effectTiming: compiledCard.playTiming?.phase ? phaseLabels[compiledCard.playTiming.phase] ?? compiledCard.playTiming.phase : undefined,
     revealPolicy: visibility === '公开' ? '公开' : '仅本人可见',
     keywords: compiledCard.cardFace?.attributes,
@@ -238,17 +246,7 @@ function inspectableServantDeckGuide(
   ownerLabel: string,
 ): InspectableCard {
   const entries = deck.entries.map((entry) => {
-    const label = entry.cardId
-      ? ({
-          'basic.preparation': '远隔操作',
-          'basic.surveil': '急行',
-          'basic.luck': '幸运',
-          'servant.artoriac.skill.sc-artoriac-4': "Pilgrim's Call",
-          'servant.artoriac.skill.sc-artoriac-5': "Pilgrim's Respite",
-          'servant.artoriac.skill.sc-artoriac-6': "Pilgrim's Destiny",
-          'master.kiritsugu.deck.origin-bullet': '起源弹',
-        }[entry.cardId] ?? entry.cardId)
-      : `${entry.attribute === 'strength' ? '力量' : entry.attribute === 'agility' ? '敏捷' : entry.attribute === 'magecraft' ? '魔术' : '特殊'} ${entry.printedValue ?? ''}`.trim();
+    const label = deckEntryLabel(entry);
     return `${label}×${entry.copies}`;
   });
   return {
@@ -379,7 +377,7 @@ function buildServantDeckView(
 ): ServantDeckView {
   const deckCards = state.cards.filter((card) => {
     const cardType = rawCards.get(card.definitionId)?.cardType;
-    return card.ownerPlayerId === playerId && (card.zone === 'deck' || card.zone === 'hand') && (cardType === 'basic_attack' || cardType === 'servant_deck_card' || cardType === 'master_deck_card');
+    return card.ownerPlayerId === playerId && ['deck','hand','discard','attack_area','field','looked_cards'].includes(card.zone) && (cardType === 'basic_attack' || cardType === 'servant_deck_card' || cardType === 'master_deck_card');
   });
   const attributeCounts: ServantDeckView['attributeCounts'] = { strength: 0, agility: 0, magecraft: 0, special: 0 };
   const grouped = new Map<string, { entryType: 'basic' | 'named'; attribute: keyof ServantDeckView['attributeCounts']; printedValue?: number | string; cardId?: string; copies: number }>();
@@ -406,12 +404,18 @@ function buildServantDeckView(
   };
 }
 
+export function deckEntryLabel(entry: ServantDeckView['entries'][number]): string {
+  return entry.cardId
+    ? executableRules.cards[entry.cardId]?.name ?? entry.cardId
+    : `${attributeLabels[entry.attribute] ?? entry.attribute}攻击 ${entry.printedValue ?? ''}`.trim();
+}
+
 function actionLabel(action: LegalAction, rawCards?: MatchSession['rawCards'], state?: RulesGameState): string {
   if (action.type === 'decline_this_window' && (state as RulesGameState & { modeState?: { matchReveal?: unknown } })?.modeState?.matchReveal) return '保留揭示牌';
   if (action.type === 'normal_move') return `常规移动至 ${locationLabels[action.locationId as keyof typeof locationLabels] ?? action.locationId} · ${action.manaCost} 魔力`;
   if (action.type === 'skip_normal_move') return '不进行常规移动';
   if (action.type === 'complete_empty_regular_play') return '无合法攻击牌 · 完成常规出牌';
-  if (action.type === 'deploy_player') return `部署到 ${locationLabels[action.locationId as keyof typeof locationLabels] ?? action.locationId}`;
+  if (action.type === 'deploy_player') return `部署到 ${locationLabels[action.locationId as keyof typeof locationLabels] ?? action.locationId}${action.terrainBid !== undefined ? ` · 支付 ${action.terrainBid} 战果` : ''}`;
   if (action.type === 'stage_attack_card') return action.faceDown ? '加入待确认盖放' : '加入待确认攻击';
   if (action.type === 'confirm_staged_attack') return '确认打出攻击区';
   if (action.type === 'cancel_staged_attack') return '取消待确认攻击';
@@ -530,6 +534,15 @@ export function projectSevenAuthoringSessionFixture(session: MatchSession, viewe
     } else if (rawCard) {
       cards.push(inspectableFromRaw(rawCard, cardState.instanceId, ownerLabel, visibility));
     }
+    if (!face) {
+    const runtimeDefinition = state.abilityRuntime?.pack.cards[cardState.definitionId];
+    if (runtimeDefinition) Object.assign(cards[cards.length - 1]!, {
+      playKind: classifyCardPlay(runtimeDefinition).playKind,
+      requiredAdditionalPlay: hasRequiredAdditionalPlayMarker(runtimeDefinition),
+      ...(state.abilityRuntime?.cardState[cardState.instanceId]?.active && typeof runtimeDefinition.cardFace.basePower === 'object'
+        ? {currentPower:calculateCardPower(state,cardState.instanceId).value} : {}),
+    });
+    }
     if (publicNow) publicCardIds.push(cardState.instanceId);
   }
 
@@ -646,6 +659,9 @@ export function projectSevenAuthoringSessionFixture(session: MatchSession, viewe
   const selfPairing = pairings.find((pairing) => pairing.playerId === viewerId) ?? pairings[0]!;
   const selfDeckView = buildStartingServantDeckView(selfPairing.servant);
   const currentDeckView = buildServantDeckView(state, rawCards, viewerId);
+  selfDeckView.size = currentDeckView.size;
+  selfDeckView.entries = currentDeckView.entries;
+  selfDeckView.attributeCounts = currentDeckView.attributeCounts;
   selfDeckView.remaining = state.cards.filter((card) => card.ownerPlayerId === viewerId && card.zone === 'deck').length;
   selfDeckView.handCount = state.cards.filter((card) => card.ownerPlayerId === viewerId && card.zone === 'hand').length;
   selfDeckView.discardCount = state.cards.filter((card) => card.ownerPlayerId === viewerId && card.zone === 'discard').length;
@@ -658,6 +674,32 @@ export function projectSevenAuthoringSessionFixture(session: MatchSession, viewe
     servantDeckGuideCardId,
     `你 · ${selfPairing.servant.name}`,
   ));
+
+  const derivedSelfSkillIds: string[] = [];
+  for (const refCard of currentView.derivedReferenceCards ?? []) {
+    const refId = `derived-ref-${refCard.ownerPlayerId}-${refCard.definitionId}`;
+    const ownerPlayer = players.find((p) => p.id === refCard.ownerPlayerId);
+    const ownerName = refCard.ownerPlayerId === viewerId ? '你' : (ownerPlayer?.name ?? refCard.ownerPlayerId);
+    const face = (refCard.cardFace ?? {}) as { cost?: unknown; basePower?: unknown; attributes?: string[] };
+    cards.push({
+      instanceId: refId,
+      definitionId: refCard.definitionId,
+      name: refCard.name,
+      cardType: '衍生说明',
+      cardRole: 'skill_effect',
+      ownerLabel: ownerName,
+      visibility: refCard.ownerPlayerId === viewerId ? '仅本人' : '公开',
+      rulesSummaryZh: refCard.printedText,
+      imageUrl: resolveCardImageUrl({ definitionId: refCard.definitionId, cardType: refCard.cardType }),
+      ...(face.attributes?.length ? { keywords: face.attributes } : {}),
+      ...(formatPrintedScalar(face.cost) !== undefined ? { cost: formatPrintedScalar(face.cost) } : {}),
+      ...(formatPrintedScalar(face.basePower) !== undefined ? { power: formatPrintedScalar(face.basePower) } : {}),
+      playKind: 'ability_only',
+    });
+    if (refCard.ownerPlayerId === viewerId) {
+      derivedSelfSkillIds.push(refId);
+    }
+  }
 
   return {
     match: {
@@ -738,7 +780,10 @@ export function projectSevenAuthoringSessionFixture(session: MatchSession, viewe
       stagedAttackArea: projected.view.stagedAttacks?.find((entry) => entry.playerId === viewerId)?.cards.map((card) => card.cardInstanceId) ?? [],
       attackArea: visiblePhysicalCards.filter((card) => card.controllerPlayerId === viewerId && card.zone === 'attack_area').map((card) => card.instanceId),
       discard: visiblePhysicalCards.filter((card) => card.ownerPlayerId === viewerId && card.zone === 'discard').map((card) => card.instanceId),
-      skills: visiblePhysicalCards.filter((card) => card.ownerPlayerId === viewerId && card.zone === 'skill' && rawCards.get(card.definitionId)?.cardType === 'servant_skill').map((card) => card.instanceId),
+      skills: [
+        ...visiblePhysicalCards.filter((card) => card.ownerPlayerId === viewerId && card.zone === 'skill' && rawCards.get(card.definitionId)?.cardType === 'servant_skill').map((card) => card.instanceId),
+        ...derivedSelfSkillIds,
+      ],
       masterSkills: visiblePhysicalCards.filter((card) => card.ownerPlayerId === viewerId && card.zone === 'skill' && rawCards.get(card.definitionId)?.cardType === 'master_skill').map((card) => card.instanceId),
       commandSpells: visiblePhysicalCards.filter((card) => card.ownerPlayerId === viewerId && card.zone === 'skill' && rawCards.get(card.definitionId)?.cardType === 'command_spell').map((card) => card.instanceId),
       ascensionSkills: (selfPairing.master.excludedCards ?? []).map((card) => `public-${viewerId}-${card.id}`),

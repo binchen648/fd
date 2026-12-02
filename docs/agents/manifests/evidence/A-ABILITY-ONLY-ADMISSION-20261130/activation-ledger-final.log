@@ -1,0 +1,12 @@
+
+ RUN  v3.2.7 D:/fd-validation/a-ability-only-admission-20261130
+
+ ✓ |runtime| packages/rules/tests/regression/runtime-ability-only-admission.test.ts (43 tests | 42 skipped) 307ms
+   ✓ explicit ability-only source admission > preserves Xiangyu own action ability and public/owner legal-action projection  305ms
+[test-performance] root: 0 exceed recorded old budgets; 0 regressions among 0 comparable completed baselines; 1 non-comparable observations. D:\fd-validation\a-ability-only-admission-20261130\artifacts\test-performance\root.json
+
+ Test Files  1 passed (1)
+      Tests  1 passed | 42 skipped (43)
+   Start at  16:18:15
+   Duration  2.31s (transform 1.02s, setup 0ms, collect 1.59s, tests 307ms, environment 0ms, prepare 102ms)
+

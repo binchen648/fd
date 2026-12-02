@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "taskId": "A-OBERON-FIRST-ACTIVATION-X-20261130",
+  "owner": "A",
+  "baseCommit": "ad6d4357b597e097aebe179580870a03599abd14",
+  "branch": "codex/a-oberon-first-activation-x-20261130",
+  "worktree": "D:/fd-validation/a-oberon-first-activation-x-20261130",
+  "reservedFiles": [
+    "packages/rules/src/ability/first-activation-value.ts",
+    "packages/rules/src/ability/loader.ts",
+    "packages/rules/src/ability/interpreter.ts",
+    "packages/rules/src/ability/extended-effects.ts",
+    "packages/rules/src/ability/resolution-dataflow.ts",
+    "packages/rules/src/match-session.ts",
+    "packages/rules/tests/regression/runtime-oberon-first-activation-x.test.ts",
+    "docs/agents/manifests/tasks/A-OBERON-FIRST-ACTIVATION-X-20261130.json",
+    "docs/agents/manifests/reservations/A-OBERON-FIRST-ACTIVATION-X-20261130.json",
+    "docs/agents/manifests/receipts/A-OBERON-FIRST-ACTIVATION-X-20261130.json",
+    "docs/agents/manifests/evidence/A-OBERON-FIRST-ACTIVATION-X-20261130/**",
+    "packages/rules/src/ability/temporary-attacks.ts"
+  ],
+  "reservationId": "A-OBERON-FIRST-ACTIVATION-X-20261130",
+  "reservationStatus": "RELEASED",
+  "createdAt": "2026-11-30T08:30:15.693642+00:00"
+}

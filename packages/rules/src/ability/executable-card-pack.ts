@@ -305,6 +305,7 @@ export function assertExecutableCardPack(value: unknown, content: ContentIdentit
 }
 
 function classifyCard(card: AuthoringCard): Pick<ExecutableCardDefinition, 'playKind' | 'destinationZone'> {
+  if (card.playTiming.mode === 'ability_only') return { playKind: 'ability_only', destinationZone: 'field' };
   const attack = hasRequiredAdditionalPlayMarker(card) ||
     ['servant_skill', 'servant_deck_card', 'servant_attack', 'basic_attack', 'master_deck_card'].includes(card.cardType);
   return attack

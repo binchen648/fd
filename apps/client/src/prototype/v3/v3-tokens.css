@@ -1,0 +1,115 @@
+/* FD Visual Baseline V3.1.1 — Design Tokens & 3-Tier Exact Pixel Budgets */
+
+.v3-table-root,
+.v3-table-root *,
+.v3-table-root *::before,
+.v3-table-root *::after,
+.v3-portal-layer,
+.v3-portal-layer * {
+  box-sizing: border-box;
+}
+
+:root,
+.v3-table-root {
+  /* Core Palette (Dark Fate Obsidian / Antique Gold / Moon Cell Cyan / Crimson Seal) */
+  --v3-bg-void: #070910;
+  --v3-bg-nebula: #101628;
+  --v3-surface-glass: rgba(9, 12, 21, 0.84);
+  --v3-surface-elevated: rgba(15, 20, 34, 0.94);
+
+  --v3-gold-muted: rgba(196, 160, 92, 0.42);
+  --v3-gold-frame: #c9a45c;
+  --v3-gold-bright: #f4d389;
+  --v3-gold-engaged: #f6ce76;
+
+  --v3-moon-cyan: #42e8d8;
+  --v3-moon-gold: #dec484;
+  --v3-mana-blue: #2fa4ff;
+  --v3-mana-glow: #7ce0ff;
+  --v3-seal-crimson: #d92336;
+  --v3-seal-glow: #ff5b6c;
+  --v3-defeat-red: #e05263;
+
+  --v3-text-primary: #f2ecdc;
+  --v3-text-secondary: #b9c2d6;
+  --v3-text-muted: #7f8ba6;
+
+  /* 1920x1080 Mother Viewport Pixel Budget (Default) */
+  --v3-pad-x: 24px;
+  --v3-pad-y: 12px;
+  --v3-row-gap: 12px;
+  --v3-top-h: 118px;
+  --v3-bottom-h: 256px;
+  --v3-loc-gap: 32px;
+  --v3-moon-h: 174px;
+  --v3-log-w: 304px;
+  --v3-recon-safe-w: 240px;
+
+  --v3-hand-w: 132px;
+  --v3-hand-h: 186px;
+  --v3-skill-w: 124px;
+  --v3-skill-h: 174px;
+  --v3-skill-tray-w: 416px;
+  --v3-master-hud-w: 356px;
+  --v3-master-avatar: 86px;
+  --v3-medallion-size: 46px;
+  --v3-mini-card-w: 25px;
+  --v3-mini-card-h: 35px;
+
+  font-family: 'Noto Serif SC', 'Source Han Serif SC', 'PingFang SC', 'Microsoft YaHei', Georgia, serif;
+  color: var(--v3-text-primary);
+}
+
+/* 1440x900 Mainstream Laptop Pixel Budget */
+@media (max-width: 1680px), (max-height: 960px) {
+  :root,
+.v3-table-root {
+    --v3-pad-x: 16px;
+    --v3-pad-y: 10px;
+    --v3-row-gap: 10px;
+    --v3-top-h: 98px;
+    --v3-bottom-h: 218px;
+    --v3-loc-gap: 24px;
+    --v3-moon-h: 144px;
+    --v3-log-w: 252px;
+    --v3-recon-safe-w: 176px;
+
+    --v3-hand-w: 112px;
+    --v3-hand-h: 158px;
+    --v3-skill-w: 104px;
+    --v3-skill-h: 146px;
+    --v3-skill-tray-w: 344px;
+    --v3-master-hud-w: 292px;
+    --v3-master-avatar: 74px;
+    --v3-medallion-size: 40px;
+    --v3-mini-card-w: 22px;
+    --v3-mini-card-h: 30px;
+  }
+}
+
+/* 1280x720 Compact Safe Pixel Budget (Guards min card sizes: hand >= 94x132, skill >= 88x124) */
+@media (max-width: 1360px), (max-height: 780px) {
+  :root,
+.v3-table-root {
+    --v3-pad-x: 12px;
+    --v3-pad-y: 8px;
+    --v3-row-gap: 6px;
+    --v3-top-h: 76px;
+    --v3-bottom-h: 174px;
+    --v3-loc-gap: 18px;
+    --v3-moon-h: 116px;
+    --v3-log-w: 216px;
+    --v3-recon-safe-w: 160px;
+
+    --v3-hand-w: 94px;
+    --v3-hand-h: 132px;
+    --v3-skill-w: 88px;
+    --v3-skill-h: 124px;
+    --v3-skill-tray-w: 304px;
+    --v3-master-hud-w: 244px;
+    --v3-master-avatar: 62px;
+    --v3-medallion-size: 34px;
+    --v3-mini-card-w: 18px;
+    --v3-mini-card-h: 25px;
+  }
+}

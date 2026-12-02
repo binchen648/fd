@@ -1,0 +1,100 @@
+
+ RUN  v3.2.7 D:/fd-validation/a-oberon-first-activation-x-20261130
+
+ ❯ |runtime| packages/rules/tests/regression/runtime-oberon-first-activation-x.test.ts (9 tests | 5 failed) 2118ms
+   ✓ native first activation fixes permanent round X > records a normal early activation before any later true-name event (existing numeric source, no new formula dependency)  337ms
+   ✓ native first activation fixes permanent round X > accepts the existing stored-value AST for this native permanent initializer 160ms
+   × native first activation fixes permanent round X > pays printed3mana, fixes actual power2, and keeps2 after round3 and restore 422ms
+     → Invalid FB2-49 replay snapshot container
+   ✓ native first activation fixes permanent round X > refuses an unaffordable3mana play without capture or resource/zone writes 191ms
+   × native first activation fixes permanent round X > does not capture a prepared face-down card; its legal face-up activation fixes the current round 162ms
+     → Target must be a controller face-down card in attack_area
+   × native first activation fixes permanent round X > true-name disclosure by a real card play at round8 activates S2 and awards/powers8 202ms
+     → expected [] to include 'p6'
+   × native first activation fixes permanent round X > earlier ordinary activation survives closure, later disclosure and another reopen 284ms
+     → expected +0 to be 2 // Object.is equality
+   × native first activation fixes permanent round X > effect activation by definition records before a later true-name disclosure 208ms
+     → expected +0 to be 3 // Object.is equality
+   ✓ native first activation fixes permanent round X > read-only power queries never initialize an unactivated source 149ms
+[test-performance] root: 0 exceed recorded old budgets; 0 regressions among 3 comparable completed baselines; 1 non-comparable observations. D:\fd-validation\a-oberon-first-activation-x-20261130\artifacts\test-performance\root.json
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |runtime| packages/rules/tests/regression/runtime-oberon-first-activation-x.test.ts > native first activation fixes permanent round X > pays printed3mana, fixes actual power2, and keeps2 after round3 and restore
+Error: Invalid FB2-49 replay snapshot container
+ ❯ restoreMatchSession packages/rules/src/match-session.ts:3866:11
+    3864|   const restorePackKind = config.restorePackKind ?? 'production_execut…
+    3865|   if (!hasCoherentReplayRestoreEnvelope(snapshot.replay, snapshot.repl…
+    3866|     throw new Error('Invalid FB2-49 replay snapshot container');
+       |           ^
+    3867|   }
+    3868|   if (!isRestoreGameState(snapshot.state, restorePackKind)) throw new …
+ ❯ packages/rules/tests/regression/runtime-oberon-first-activation-x.test.ts:51:18
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/5]⎯
+
+ FAIL  |runtime| packages/rules/tests/regression/runtime-oberon-first-activation-x.test.ts > native first activation fixes permanent round X > does not capture a prepared face-down card; its legal face-up activation fixes the current round
+Error: Target must be a controller face-down card in attack_area
+ ❯ reject packages/rules/src/ability/interpreter.ts:174:63
+    172|   return error instanceof RuleRejection && error.code === 'uninitializ…
+    173| }
+    174| function reject(code: string, message: string): never { throw new Rule…
+       |                                                               ^
+    175| function runtime(s: GameState): AbilityRuntime {
+    176|   if (!s.abilityRuntime) reject('not_initialized', 'Ability runtime is…
+ ❯ resolveEffect packages/rules/src/ability/interpreter.ts:4478:9
+ ❯ packages/rules/tests/regression/runtime-oberon-first-activation-x.test.ts:64:3
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/5]⎯
+
+ FAIL  |runtime| packages/rules/tests/regression/runtime-oberon-first-activation-x.test.ts > native first activation fixes permanent round X > true-name disclosure by a real card play at round8 activates S2 and awards/powers8
+AssertionError: expected [] to include 'p6'
+ ❯ packages/rules/tests/regression/runtime-oberon-first-activation-x.test.ts:71:46
+     69|   const reveal=s.cards.find(c=>c.definitionId===S1)!;reveal.zone='hand…
+     70|   expect(play(session,actor.id,reveal.instanceId).ok).toBe(true);
+     71|   expect(s.abilityRuntime!.revealedServants).toContain(actor.id);expec…
+       |                                              ^
+     72|   expect(s.cards.find(c=>c.instanceId===source.instanceId)!.zone).toBe…
+     73|   expect(s.abilityRuntime!.firstActivationRoundByCard?.[source.instanc…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/5]⎯
+
+ FAIL  |runtime| packages/rules/tests/regression/runtime-oberon-first-activation-x.test.ts > native first activation fixes permanent round X > earlier ordinary activation survives closure, later disclosure and another reopen
+AssertionError: expected +0 to be 2 // Object.is equality
+
+- Expected
++ Received
+
+- 2
++ 0
+
+ ❯ packages/rules/tests/regression/runtime-oberon-first-activation-x.test.ts:83:139
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/5]⎯
+
+ FAIL  |runtime| packages/rules/tests/regression/runtime-oberon-first-activation-x.test.ts > native first activation fixes permanent round X > effect activation by definition records before a later true-name disclosure
+AssertionError: expected +0 to be 3 // Object.is equality
+
+- Expected
++ Received
+
+- 3
++ 0
+
+ ❯ packages/rules/tests/regression/runtime-oberon-first-activation-x.test.ts:90:120
+     88|   expect(s.cards.find(c=>c.instanceId===source.instanceId)!.zone).toBe…
+     89|   actionRound(session,8,actor.id);const reveal=s.cards.find(c=>c.defin…
+     90|   expect(play(session,actor.id,reveal.instanceId).ok).toBe(true);expec…
+       |                                                                                                                        ^
+     91|  });
+     92|  it('read-only power queries never initialize an unactivated source',(…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/5]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  5 failed | 4 passed (9)
+   Start at  16:45:13
+   Duration  4.18s (transform 1.05s, setup 0ms, collect 1.61s, tests 2.12s, environment 0ms, prepare 108ms)
+

@@ -318,8 +318,7 @@
           "kind": "passive",
           "printedClause": "故土难离-被动：你无法从魔术工房或深山町移动至新都，或是从新都移动至魔术工房或深山町。",
           "activation": {
-            "trigger": "while_active",
-            "requiresSourceState": "active"
+            "trigger": "while_active"
           },
           "conditions": [],
           "targets": [],

@@ -1,0 +1,81 @@
+import { readFileSync, existsSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { resolve } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { resolveCardImageUrl, resolveEntityImageUrl } from './fd-asset-registry';
+import { createMatchSession } from '@fd/rules';
+import { projectSevenAuthoringSessionFixture } from './seven-authoring-smoke-fixture';
+
+const library = JSON.parse(readFileSync(resolve(__dirname, '../../../../data/generated/fd-playtest-v1.content-library.json'), 'utf8'));
+
+describe('production servant art identity', () => {
+  it('retains the printed-name-reviewed bytes for easily reversed card identities', () => {
+    // Oracle: original CHM faces reviewed by printed name, not archive array order.
+    const reviewedFaces: Record<string, string> = {
+      'servant.artoriac.skill.sc-artoriac-4': '3207e54465f295be402546770d964110e0069a69889425044c7d50937350056b',
+      'servant.artoriac.skill.sc-artoriac-5': 'bc4aaf60eb48ff872a6eb1ff02d89adda54c57980b073b6200c050379c71dd4c',
+      'servant.euryale.skill.sc-euryale-2': 'f88ab3b687673050433398fa8d3b57e762b761d350139b10dc85ad3907ad5500',
+      'servant.billy.skill.sc-billy-2': 'c0be3865e4ce18ecf2d169b0c09eb831fc8bbfea1cf60487d36cee69658e6d52',
+      'servant.hassan.skill.sc-hassan-1': 'a3d64f0d01da5ee20bf6946ace623282a018ae4e5a9a2d206f3392158a43a82b',
+      'servant.hokusai.skill.sc-hokusai-1': '0d3c9b5379d4cb26353d58f7f4f25ebe82ac10ce4a07af3b31faf8c6b6049542',
+      'servant.sigurd.skill.sc-sigurd-1': 'fd48dbcb722d76fe49895981318c03a8c79dc41960fc8ab8f0415356b9ac5e73',
+      'servant.sigurd.skill.sc-sigurd-2': '03d736f16a4396b43211c2113806f6dd6c72e678483356f77112b1852bd0d9ae',
+      'servant.xiangyu.skill.sc-xiangyu-1': '3b5ace5d0ed53d22f05f390af32f01db0f91476f4f26f5d94cbb36e173d30251',
+    };
+    for (const [definitionId, digest] of Object.entries(reviewedFaces)) {
+      const url = resolveCardImageUrl({ definitionId });
+      const bytes = readFileSync(resolve(__dirname, '../../public', '.' + url));
+      expect(createHash('sha256').update(bytes).digest('hex'), definitionId).toBe(digest);
+    }
+  });
+  it('binds every production servant and card to dedicated PNG art', () => {
+    expect(library.servants).toHaveLength(26);
+    for (const servant of library.servants) {
+      const portrait = resolveEntityImageUrl('servant', servant.id);
+      expect(portrait, servant.id).toBe(`/assets/fd/real/production-servants/${servant.id}.png`);
+      expect(existsSync(resolve(__dirname, '../../public', '.' + portrait))).toBe(true);
+      expect(resolveCardImageUrl({ definitionId: servant.id + '.overview', cardType: 'servant_overview' })).toBe(portrait);
+      for (const cardId of servant.skillCardIds) {
+        const url = resolveCardImageUrl({ definitionId: cardId });
+        expect(url, cardId).toBe(`/assets/fd/real/production-servants/${cardId}.png`);
+        expect(existsSync(resolve(__dirname, '../../public', '.' + url)), cardId).toBe(true);
+      }
+    }
+  });
+
+  it('provides dedicated art for every card in the 26 starting decks', () => {
+    const ids = new Set<string>(library.servants.flatMap((s: { id: string }) => library.rules.decks[s.id]));
+    for (const definitionId of ids) {
+      const url = resolveCardImageUrl({ definitionId });
+      expect(url, definitionId).not.toContain('/placeholders/');
+      expect(url, definitionId).toMatch(/\.png$/);
+      expect(existsSync(resolve(__dirname, '../../public', '.' + url)), definitionId).toBe(true);
+    }
+  });
+
+  it('carries exact mapped images through actual Session projections for all 26 servants', () => {
+    const ids: string[] = library.servants.map((s: { id: string }) => s.id);
+    const covered = new Set<string>();
+    for (let offset = 0; offset < ids.length; offset += 7) {
+      const group = ids.slice(offset, offset + 7);
+      for (const id of ids) { if (group.length === 7) break; if (!group.includes(id)) group.push(id); }
+      const session = createMatchSession({ humanPlayerId: 'p1', startingServantIds: group, seed: 20261130 });
+      session.runUntilHumanInputOrRoundEnd();
+      for (const pairing of session.pairings) {
+        covered.add(pairing.servant.id);
+        const fixture = projectSevenAuthoringSessionFixture(session, pairing.playerId);
+        for (const card of fixture.cards.filter(c => c.definitionId?.startsWith(pairing.servant.id + '.skill.'))) {
+          expect(card.imageUrl, card.definitionId).toBe(resolveCardImageUrl({ definitionId: card.definitionId! }));
+          expect(card.imageUrl).toMatch(/\.png$/);
+        }
+        expect(fixture.self.hand.length).toBeGreaterThan(0);
+        for (const instanceId of fixture.self.hand) {
+          const card = fixture.cards.find(c => c.instanceId === instanceId)!;
+          expect(card.imageUrl, card.definitionId).toBe(resolveCardImageUrl({ definitionId: card.definitionId! }));
+          expect(card.imageUrl).toMatch(/\.png$/);
+        }
+      }
+    }
+    expect(covered.size).toBe(26);
+  });
+});

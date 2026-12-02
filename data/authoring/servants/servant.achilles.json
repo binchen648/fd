@@ -106,20 +106,12 @@
         "typeLabel": "特殊",
         "attributes": [
           "特殊"
-        ],
-        "cost": 0,
-        "basePower": 0
+        ]
       },
       "playTiming": {
-        "phase": "action",
-        "window": "controller_play_card_window"
+        "mode": "ability_only"
       },
-      "playRequirements": [
-        {
-          "type": "skill_zone_mana_at_least",
-          "value": 8
-        }
-      ],
+      "playRequirements": [],
       "abilities": [
         {
           "id": "sc-achilles-1.achilles-heel",
@@ -147,14 +139,27 @@
             "phase": "combat",
             "opens": "controller_combat_action_window"
           },
-          "limit": { "type": "per_round", "uses": 1, "scope": "this_card" },
+          "limit": {
+            "type": "per_round",
+            "uses": 1,
+            "scope": "this_card"
+          },
           "conditions": [
             {
               "type": "or",
               "conditions": [
-                { "type": "source_card_in_zone", "zone": "skill" },
-                { "type": "source_card_in_zone", "zone": "hand" },
-                { "type": "source_card_in_zone", "zone": "field" }
+                {
+                  "type": "source_card_in_zone",
+                  "zone": "skill"
+                },
+                {
+                  "type": "source_card_in_zone",
+                  "zone": "hand"
+                },
+                {
+                  "type": "source_card_in_zone",
+                  "zone": "field"
+                }
               ]
             },
             {
@@ -178,7 +183,12 @@
                 "aggregate": "total",
                 "amount": 0,
                 "duration": "this_round",
-                "scope": { "targetsFromBinding": { "binding": "discarded", "flag": "lacks_luck_or_agility" } }
+                "scope": {
+                  "targetsFromBinding": {
+                    "binding": "discarded",
+                    "flag": "lacks_luck_or_agility"
+                  }
+                }
               }
             }
           ],

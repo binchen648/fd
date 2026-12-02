@@ -1,0 +1,15 @@
+
+ RUN  v3.2.7 D:/fd-validation/a-oberon-first-activation-x-20261130
+
+ ✓ |runtime| packages/rules/tests/regression/runtime-oberon-first-activation-x.test.ts (16 tests) 4266ms
+   ✓ native first activation fixes permanent round X > records a normal early activation before any later true-name event (existing numeric source, no new formula dependency)  311ms
+   ✓ native first activation fixes permanent round X > pays printed3mana, fixes actual power2, and keeps2 after round3 and restore  618ms
+   ✓ native first activation fixes permanent round X > rejects an active first-X source with a missing or future ledger during restore  516ms
+   ✓ native first activation fixes permanent round X > nested native effects retain earliest X, award finite VP through actual declaration and restore  651ms
+[test-performance] root: 0 exceed recorded old budgets; 0 regressions among 16 comparable completed baselines; 0 non-comparable observations. D:\fd-validation\a-oberon-first-activation-x-20261130\artifacts\test-performance\root.json
+
+ Test Files  1 passed (1)
+      Tests  16 passed (16)
+   Start at  22:29:41
+   Duration  6.12s (transform 954ms, setup 0ms, collect 1.45s, tests 4.27s, environment 0ms, prepare 98ms)
+

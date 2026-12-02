@@ -1,0 +1,31 @@
+{
+  "taskId": "B-PROD-ABILITY-ONLY-PASSIVE-FIX-20261201",
+  "owner": "B-line",
+  "reviewer": null,
+  "baseCommit": "ad6d4357b597e097aebe179580870a03599abd14",
+  "mergedALineCommit": "8e13e41ba1f687c8cf934056fcc2b1442f98d7f5",
+  "branch": "codex/b-production-ability-only-and-passive-fix-20261201",
+  "gate": "Gate B",
+  "summary": "Consume A-line 8e13e41b (ability_only) to fix the 8 production non-playable ability sources (sc-achilles-1, sc-billy-1, sc-hokusai-1, sc-ibaraki-1, sc-ozymandias-1, sc-suzuka-1, sc-xiangyu-1, sc-xiangyu-2), remove erroneous requiresSourceState:active from sc-billy-1 (B9-08) and sc-barghest-1.homeland-bound (PASSIVE-SOURCE-ACTIVE-01), recompile fd-playtest-v1.content-library.json, and register the 4 remaining A-line Runtime gates (B9-01, B9-09, PASSIVE-SOURCE-ACTIVE-02, and skill-zone movement forbid reader) in B-TO-A-RUNTIME-GAP-HANDOFF-INDEX.md.",
+  "changedFiles": [
+    "data/authoring/servants/servant.achilles.json",
+    "data/authoring/servants/servant.barghest.json",
+    "data/authoring/servants/servant.billy.json",
+    "data/authoring/servants/servant.hokusai.json",
+    "data/authoring/servants/servant.ibaraki.json",
+    "data/authoring/servants/servant.ozymandias.json",
+    "data/authoring/servants/servant.suzuka.json",
+    "data/authoring/servants/servant.xiangyu.json",
+    "data/generated/fd-playtest-v1.content-library.json",
+    "packages/rules/tests/regression/b-production-ability-only-and-passive-fix.test.ts",
+    "data/authoring-candidates/receipts/B-PROD-ABILITY-ONLY-PASSIVE-FIX-20261201.json"
+  ],
+  "verification": {
+    "redFirstLog": "data/authoring-candidates/logs/B-PROD-ABILITY-ONLY-PASSIVE-FIX-20261201/red.log",
+    "focusedLog": "data/authoring-candidates/logs/B-PROD-ABILITY-ONLY-PASSIVE-FIX-20261201/focused.log",
+    "command": "npm run content:compile && npm run verify:generated-content && npm run content:validate && npx vitest run packages/rules/tests/regression/b-production-ability-only-and-passive-fix.test.ts packages/rules/tests/regression/runtime-ability-only-admission.test.ts",
+    "exitCode": 0,
+    "passed": 54,
+    "failed": 0
+  }
+}

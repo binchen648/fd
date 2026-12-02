@@ -1,3 +1,4 @@
+import { firstActivationStoredValueId } from './first-activation-value';
 import { ARM_OPPONENT_ACTION_REACTION_COUNTER_EFFECT, HALVE_REACTION_COUNTER_AFTER_BATTLE_EFFECT,
   SPEND_REACTION_COUNTER_MOVE_ONE_EFFECT, SPEND_REACTION_COUNTER_PLAY_TOP_EFFECT, SPEND_REACTION_COUNTER_PLAY_HAND_FREE_EFFECT,
   PAY_MANA_GAIN_REACTION_COUNTER_EFFECT, DOUBLE_SOURCE_BASE_POWER_IF_MOVED_EFFECT,
@@ -245,15 +246,22 @@ export function isAcceptedRoundActiveAttackPaidCostCombatPowerAbility(
   rawAbility: RuleNode,
   form: 'authoring' | 'compiled' = 'authoring',
 ): boolean {
-  if (str(rawAbility.kind) !== 'passive') return false;
+  const kind = str(rawAbility.kind);
+  const activation = node(rawAbility.activation);
+  const activationKeys = Object.keys(activation);
+  const isLegacyPassive = kind === 'passive' && activationKeys.length === 0;
+  const isPhaseAction = kind === 'phase_action' &&
+    str(activation.phase) === 'action' && str(activation.opens) === 'controller_action_window' &&
+    activationKeys.length === 2 && activationKeys.every((key) => ['phase', 'opens'].includes(key));
+  if (!isLegacyPassive && !isPhaseAction) return false;
   const responseWindow = node(rawAbility.responseWindow);
   const responseKeys = Object.keys(responseWindow);
   const responseAccepted = form === 'authoring'
-    ? responseKeys.length === 0
+    ? responseKeys.length === 0 || (isPhaseAction && responseKeys.every((key) => ['order', 'passBehavior'].includes(key)))
     : responseWindow.order === 'turn_order' && responseWindow.passBehavior === 'decline_this_window' &&
       responseKeys.length === 2 && responseKeys.every((key) => ['order', 'passBehavior'].includes(key));
   const conditions = nodes(rawAbility.conditions);
-  if (Object.keys(node(rawAbility.activation)).length !== 0 || conditions.length !== 1 ||
+  if (conditions.length !== 1 ||
     str(conditions[0]?.type) !== 'source_owned' || !Object.keys(conditions[0]!).every((key) => key === 'type') ||
     nodes(rawAbility.targets).length !== 0 ||
     (Array.isArray(rawAbility.cost) ? nodes(rawAbility.cost).length !== 0 : rawAbility.cost !== undefined) ||
@@ -345,6 +353,8 @@ function usageChildRole(role: UsageRole, key: string, n: RuleNode): UsageRole {
 /** Collect only declarations in effect positions actually traversed by the native executor. */
 export function declaredStoredCardValueIds(card: RuleNode): Set<string> {
   const ids = new Set<string>();
+  const nativeId = firstActivationStoredValueId(card);
+  if (isStoredCardValueId(nativeId)) ids.add(nativeId);
   const visit = (input: unknown, role: UsageRole): void => {
     if (Array.isArray(input)) { for (const value of input) visit(value, role); return; }
     if (!input || typeof input !== 'object') return;
@@ -733,6 +743,7 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
         issue(path, 'Stored values require a consumed field and a declared same-card safe ID', abilityId);
       }
       if (entry.type === 'store_card_value') {
+        if (entry.id === firstActivationStoredValueId(raw)) issue(path, 'Native first activation values cannot be overwritten', abilityId);
         if (role !== 'effect' || !isStoredCardValueId(entry.id) || Object.keys(entry).some(key => !['type', 'id', 'value'].includes(key))) {
           issue(path, 'Stored writes require an effect position and safe ID', abilityId);
         }
@@ -1119,7 +1130,7 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
     validateStoredNodes(node(raw.cardFace).cost, 'cardFace.cost', 'dead');
     const printedPower = node(raw.cardFace).basePower;
     const printedRef = node(node(printedPower).formula);
-    const hasNativeStoredPowerInitializer = printedRef.formulaRef === 'card.storedValue' &&
+    const hasNativeStoredPowerInitializer = (firstActivationStoredValueId(raw) === printedRef.id && printedRef.formulaRef === 'card.storedValue') || (printedRef.formulaRef === 'card.storedValue' &&
       Object.keys(node(printedPower)).every(key => ['formula', 'printedExpression'].includes(key)) &&
       nodes(raw.abilities).some(ability => {
         const activation = node(ability.activation);
@@ -1138,7 +1149,7 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
           move?.type === 'move_card' && move.target === selection.id && node(move.to).zone === 'deck' && !!str(move.resultVar) &&
           write?.type === 'store_card_value' && write.id === printedRef.id && node(write.value).op === 'add' &&
           Array.isArray(args) && args.length === 2 && node(args[0]).var === move.resultVar && args[1] === 2;
-      });
+      }));
     validateStoredNodes(printedPower, 'cardFace.basePower', hasNativeStoredPowerInitializer ? 'formula' : 'dead');
     if (face.cost !== undefined && !(typeof face.cost === 'number' && Number.isFinite(face.cost) && face.cost >= 0)) {
       const cost = node(face.cost);
@@ -1160,7 +1171,8 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
       }
     }
     if (node(raw.verification).implementationStatus && node(raw.verification).implementationStatus !== 'complete') issue('verification.implementationStatus', 'Archive explicitly marks this card as unfinished');
-    if (str(raw.cardType) !== 'event' && (timing.phase !== 'action' || timing.window !== 'controller_play_card_window')) issue('playTiming', 'Unsupported card play window');
+    const abilityOnly = timing.mode === 'ability_only' && Object.keys(timing).length === 1;
+    if (timing.mode !== undefined ? !abilityOnly : str(raw.cardType) !== 'event' && (timing.phase !== 'action' || timing.window !== 'controller_play_card_window')) issue('playTiming', 'Unsupported card play window or mode');
     const seen = new Set<string>();
     const abilities = nodes(raw.abilities).map((a): AuthoringAbility => {
       const id = str(a.id); if (!id || seen.has(id)) throw new Error('Invalid or duplicate ability id'); seen.add(id);

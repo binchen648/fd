@@ -192,8 +192,18 @@ export function settleReactionCounterEvent(state: GameState, event: AbilityEvent
     if (event.type === 'after_controller_action_turn_ended') {
       const amount = arm.pending[actor] ?? 0;
       delete arm.pending[actor];
-      if (amount > 0) setReactionCounterValue(state, arm.controllerId, arm.counterKey,
-        reactionCounterValue(state, arm.controllerId, arm.counterKey) + amount);
+      if (amount > 0) {
+        setReactionCounterValue(state, arm.controllerId, arm.counterKey,
+          reactionCounterValue(state, arm.controllerId, arm.counterKey) + amount);
+        state.abilityRuntime?.events.push({
+          type: 'reaction_counter_gained',
+          playerId: arm.controllerId,
+          sourceCardId: arm.sourceCardId,
+          abilityId: arm.abilityId,
+          delta: amount,
+          details: { actor, round: String(state.round.roundNumber) },
+        });
+      }
     } else if (event.type === 'on_card_played') {
       const source = state.cards.find(card => card.instanceId === event.sourceCardId && card.controllerPlayerId === actor);
       const cardType = source && state.abilityRuntime?.pack.cards[source.definitionId]?.cardType;

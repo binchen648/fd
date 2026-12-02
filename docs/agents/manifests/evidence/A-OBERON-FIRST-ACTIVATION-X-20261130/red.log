@@ -1,0 +1,121 @@
+
+ RUN  v3.2.7 D:/fd-validation/a-oberon-first-activation-x-20261130
+
+ ❯ |runtime| packages/rules/tests/regression/runtime-oberon-first-activation-x.test.ts (5 tests | 5 failed) 746ms
+   × native first activation fixes permanent round X > records a normal early activation before any later true-name event (existing numeric source, no new formula dependency) 333ms
+     → expected undefined to be 2 // Object.is equality
+   × native first activation fixes permanent round X > accepts the existing stored-value AST for this native permanent initializer 54ms
+     → expected [ { …(5) } ] to deeply equal []
+   × native first activation fixes permanent round X > pays printed3mana, fixes actual power2, and keeps2 after round3 and restore 133ms
+     → Executable compilation rejected unsupported semantics:
+servant.oberon.skill.sc-oberon-2:card:cardFace.basePower.formula: Stored values require a consumed field and a declared same-card safe ID
+   × native first activation fixes permanent round X > refuses an unaffordable3mana play without capture or resource/zone writes 112ms
+     → Executable compilation rejected unsupported semantics:
+servant.oberon.skill.sc-oberon-2:card:cardFace.basePower.formula: Stored values require a consumed field and a declared same-card safe ID
+   × native first activation fixes permanent round X > does not capture face-down staging; face-up activation is the first activation 113ms
+     → Executable compilation rejected unsupported semantics:
+servant.oberon.skill.sc-oberon-2:card:cardFace.basePower.formula: Stored values require a consumed field and a declared same-card safe ID
+[test-performance] root: 0 exceed recorded old budgets; 0 regressions among 0 comparable completed baselines; 0 non-comparable observations. D:\fd-validation\a-oberon-first-activation-x-20261130\artifacts\test-performance\root.json
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |runtime| packages/rules/tests/regression/runtime-oberon-first-activation-x.test.ts > native first activation fixes permanent round X > records a normal early activation before any later true-name event (existing numeric source, no new formula dependency)
+AssertionError: expected undefined to be 2 // Object.is equality
+
+- Expected: 
+2
+
++ Received: 
+undefined
+
+ ❯ packages/rules/tests/regression/runtime-oberon-first-activation-x.test.ts:41:77
+     39|   const {session,s,source,actor}=setup(false);expect(play(session,acto…
+     40|   expect(s.abilityRuntime!.cardState[source.instanceId]?.active).toBe(…
+     41|   expect(s.abilityRuntime!.firstActivationRoundByCard?.[source.instanc…
+       |                                                                             ^
+     42|  });
+     43|  it('accepts the existing stored-value AST for this native permanent i…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/5]⎯
+
+ FAIL  |runtime| packages/rules/tests/regression/runtime-oberon-first-activation-x.test.ts > native first activation fixes permanent round X > accepts the existing stored-value AST for this native permanent initializer
+AssertionError: expected [ { …(5) } ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   {
++     "cardId": "servant.oberon.skill.sc-oberon-2",
++     "path": "cardFace.basePower.formula",
++     "reason": "Stored values require a consumed field and a declared same-card safe ID",
++     "status": "unsupported",
++     "suggestedImplementation": "Add a validated handler and behavioral tests for this field before enabling automation.",
++   },
++ ]
+
+ ❯ packages/rules/tests/regression/runtime-oberon-first-activation-x.test.ts:45:45
+     43|  it('accepts the existing stored-value AST for this native permanent i…
+     44|   const archive=input().rules.archives.find(a=>a.id==='servant.oberon'…
+     45|   expect(loadAuthoringJson(archive).report).toEqual([]);
+       |                                             ^
+     46|   expect(compileExecutableCardPack(input()).cards[S2]!.cardFace.basePo…
+     47|  });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/5]⎯
+
+ FAIL  |runtime| packages/rules/tests/regression/runtime-oberon-first-activation-x.test.ts > native first activation fixes permanent round X > pays printed3mana, fixes actual power2, and keeps2 after round3 and restore
+Error: Executable compilation rejected unsupported semantics:
+servant.oberon.skill.sc-oberon-2:card:cardFace.basePower.formula: Stored values require a consumed field and a declared same-card safe ID
+ ❯ packages/rules/src/ability/executable-card-pack.ts:892:13
+    890|     if (compiled.report.length) {
+    891|       const detail = compiled.report.map((issue) => `${issue.cardId}:$…
+    892|       throw new Error(`Executable compilation rejected unsupported sem…
+       |             ^
+    893|     }
+    894|     archive.cards.forEach((rawCard, cardIndex) => {
+ ❯ compileExecutableCardPack packages/rules/src/ability/executable-card-pack.ts:883:12
+ ❯ setup packages/rules/tests/regression/runtime-oberon-first-activation-x.test.ts:24:48
+ ❯ packages/rules/tests/regression/runtime-oberon-first-activation-x.test.ts:49:34
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/5]⎯
+
+ FAIL  |runtime| packages/rules/tests/regression/runtime-oberon-first-activation-x.test.ts > native first activation fixes permanent round X > refuses an unaffordable3mana play without capture or resource/zone writes
+Error: Executable compilation rejected unsupported semantics:
+servant.oberon.skill.sc-oberon-2:card:cardFace.basePower.formula: Stored values require a consumed field and a declared same-card safe ID
+ ❯ packages/rules/src/ability/executable-card-pack.ts:892:13
+    890|     if (compiled.report.length) {
+    891|       const detail = compiled.report.map((issue) => `${issue.cardId}:$…
+    892|       throw new Error(`Executable compilation rejected unsupported sem…
+       |             ^
+    893|     }
+    894|     archive.cards.forEach((rawCard, cardIndex) => {
+ ❯ compileExecutableCardPack packages/rules/src/ability/executable-card-pack.ts:883:12
+ ❯ setup packages/rules/tests/regression/runtime-oberon-first-activation-x.test.ts:24:48
+ ❯ packages/rules/tests/regression/runtime-oberon-first-activation-x.test.ts:55:34
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/5]⎯
+
+ FAIL  |runtime| packages/rules/tests/regression/runtime-oberon-first-activation-x.test.ts > native first activation fixes permanent round X > does not capture face-down staging; face-up activation is the first activation
+Error: Executable compilation rejected unsupported semantics:
+servant.oberon.skill.sc-oberon-2:card:cardFace.basePower.formula: Stored values require a consumed field and a declared same-card safe ID
+ ❯ packages/rules/src/ability/executable-card-pack.ts:892:13
+    890|     if (compiled.report.length) {
+    891|       const detail = compiled.report.map((issue) => `${issue.cardId}:$…
+    892|       throw new Error(`Executable compilation rejected unsupported sem…
+       |             ^
+    893|     }
+    894|     archive.cards.forEach((rawCard, cardIndex) => {
+ ❯ compileExecutableCardPack packages/rules/src/ability/executable-card-pack.ts:883:12
+ ❯ setup packages/rules/tests/regression/runtime-oberon-first-activation-x.test.ts:24:48
+ ❯ packages/rules/tests/regression/runtime-oberon-first-activation-x.test.ts:59:34
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/5]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  5 failed (5)
+   Start at  16:33:08
+   Duration  2.77s (transform 1.02s, setup 0ms, collect 1.59s, tests 746ms, environment 0ms, prepare 103ms)
+

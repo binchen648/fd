@@ -1,0 +1,247 @@
+
+ RUN  v3.2.7 D:/fd-validation/a-ability-only-admission-20261130
+
+ ❯ |runtime| packages/rules/tests/regression/runtime-ability-only-admission.test.ts (39 tests | 39 failed) 1295ms
+   × explicit ability-only source admission > achilles S1 loads and compiles without fabricated printed values 17ms
+     → expected [ { …(5) } ] to deeply equal []
+   × explicit ability-only source admission > billy S1 loads and compiles without fabricated printed values 5ms
+     → expected [ { …(5) } ] to deeply equal []
+   × explicit ability-only source admission > hokusai S1 loads and compiles without fabricated printed values 4ms
+     → expected [ { …(5) } ] to deeply equal []
+   × explicit ability-only source admission > ibaraki S1 loads and compiles without fabricated printed values 3ms
+     → expected [ { …(5) } ] to deeply equal []
+   × explicit ability-only source admission > ozymandias S1 loads and compiles without fabricated printed values 3ms
+     → expected [ { …(5) } ] to deeply equal []
+   × explicit ability-only source admission > suzuka S1 loads and compiles without fabricated printed values 2ms
+     → expected [ { …(5) } ] to deeply equal []
+   × explicit ability-only source admission > xiangyu S1 loads and compiles without fabricated printed values 3ms
+     → expected [ { …(5) } ] to deeply equal []
+   × explicit ability-only source admission > xiangyu S2 loads and compiles without fabricated printed values 4ms
+     → expected [ { …(5) } ] to deeply equal []
+   × explicit ability-only source admission > rejects unknown or conflicting timing {"mode":"unknown","phase":"action","window":"controller_play_card_window"} 2ms
+     → expected false to be true // Object.is equality
+   × explicit ability-only source admission > rejects unknown or conflicting timing {"mode":"ability_only","phase":"action","window":"controller_play_card_window"} 1ms
+     → expected false to be true // Object.is equality
+   × explicit ability-only source admission > rejects all ordinary entry points atomically servant.ibaraki.skill.sc-ibaraki-1/hand/7/false 66ms
+     → input.rules.archives is not iterable
+   × explicit ability-only source admission > rejects all ordinary entry points atomically servant.ibaraki.skill.sc-ibaraki-1/hand/7/true 45ms
+     → input.rules.archives is not iterable
+   × explicit ability-only source admission > rejects all ordinary entry points atomically servant.ibaraki.skill.sc-ibaraki-1/hand/8/false 46ms
+     → input.rules.archives is not iterable
+   × explicit ability-only source admission > rejects all ordinary entry points atomically servant.ibaraki.skill.sc-ibaraki-1/hand/8/true 46ms
+     → input.rules.archives is not iterable
+   × explicit ability-only source admission > rejects all ordinary entry points atomically servant.ibaraki.skill.sc-ibaraki-1/hand/12/false 48ms
+     → input.rules.archives is not iterable
+   × explicit ability-only source admission > rejects all ordinary entry points atomically servant.ibaraki.skill.sc-ibaraki-1/hand/12/true 46ms
+     → input.rules.archives is not iterable
+   × explicit ability-only source admission > rejects all ordinary entry points atomically servant.ibaraki.skill.sc-ibaraki-1/skill/7/false 45ms
+     → input.rules.archives is not iterable
+   × explicit ability-only source admission > rejects all ordinary entry points atomically servant.ibaraki.skill.sc-ibaraki-1/skill/7/true 44ms
+     → input.rules.archives is not iterable
+   × explicit ability-only source admission > rejects all ordinary entry points atomically servant.ibaraki.skill.sc-ibaraki-1/skill/8/false 44ms
+     → input.rules.archives is not iterable
+   × explicit ability-only source admission > rejects all ordinary entry points atomically servant.ibaraki.skill.sc-ibaraki-1/skill/8/true 44ms
+     → input.rules.archives is not iterable
+   × explicit ability-only source admission > rejects all ordinary entry points atomically servant.ibaraki.skill.sc-ibaraki-1/skill/12/false 45ms
+     → input.rules.archives is not iterable
+   × explicit ability-only source admission > rejects all ordinary entry points atomically servant.ibaraki.skill.sc-ibaraki-1/skill/12/true 43ms
+     → input.rules.archives is not iterable
+   × explicit ability-only source admission > rejects all ordinary entry points atomically servant.xiangyu.skill.sc-xiangyu-1/hand/7/false 44ms
+     → input.rules.archives is not iterable
+   × explicit ability-only source admission > rejects all ordinary entry points atomically servant.xiangyu.skill.sc-xiangyu-1/hand/7/true 44ms
+     → input.rules.archives is not iterable
+   × explicit ability-only source admission > rejects all ordinary entry points atomically servant.xiangyu.skill.sc-xiangyu-1/hand/8/false 42ms
+     → input.rules.archives is not iterable
+   × explicit ability-only source admission > rejects all ordinary entry points atomically servant.xiangyu.skill.sc-xiangyu-1/hand/8/true 44ms
+     → input.rules.archives is not iterable
+   × explicit ability-only source admission > rejects all ordinary entry points atomically servant.xiangyu.skill.sc-xiangyu-1/hand/12/false 42ms
+     → input.rules.archives is not iterable
+   × explicit ability-only source admission > rejects all ordinary entry points atomically servant.xiangyu.skill.sc-xiangyu-1/hand/12/true 43ms
+     → input.rules.archives is not iterable
+   × explicit ability-only source admission > rejects all ordinary entry points atomically servant.xiangyu.skill.sc-xiangyu-1/skill/7/false 43ms
+     → input.rules.archives is not iterable
+   × explicit ability-only source admission > rejects all ordinary entry points atomically servant.xiangyu.skill.sc-xiangyu-1/skill/7/true 42ms
+     → input.rules.archives is not iterable
+   × explicit ability-only source admission > rejects all ordinary entry points atomically servant.xiangyu.skill.sc-xiangyu-1/skill/8/false 43ms
+     → input.rules.archives is not iterable
+   × explicit ability-only source admission > rejects all ordinary entry points atomically servant.xiangyu.skill.sc-xiangyu-1/skill/8/true 42ms
+     → input.rules.archives is not iterable
+   × explicit ability-only source admission > rejects all ordinary entry points atomically servant.xiangyu.skill.sc-xiangyu-1/skill/12/false 42ms
+     → input.rules.archives is not iterable
+   × explicit ability-only source admission > rejects all ordinary entry points atomically servant.xiangyu.skill.sc-xiangyu-1/skill/12/true 41ms
+     → input.rules.archives is not iterable
+   × explicit ability-only source admission > rejects forged staged confirmation and preserves source/ledger 41ms
+     → input.rules.archives is not iterable
+   × explicit ability-only source admission > blocks direct play_source_card effect before any state change 42ms
+     → input.rules.archives is not iterable
+   × explicit ability-only source admission > preserves Xiangyu own action ability and public/owner legal-action projection 42ms
+     → input.rules.archives is not iterable
+   × explicit ability-only source admission > preserves real printed zero attacks and passive abilities on normally playable cards 5ms
+     → input.rules.archives is not iterable
+   × explicit ability-only source admission > does not let legacy classification restore attack identity 42ms
+     → input.rules.archives is not iterable
+[test-performance] root: 0 exceed recorded old budgets; 0 regressions among 0 comparable completed baselines; 0 non-comparable observations. D:\fd-validation\a-ability-only-admission-20261130\artifacts\test-performance\root.json
+
+⎯⎯⎯⎯⎯⎯ Failed Tests 39 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |runtime| packages/rules/tests/regression/runtime-ability-only-admission.test.ts > explicit ability-only source admission > achilles S1 loads and compiles without fabricated printed values
+ FAIL  |runtime| packages/rules/tests/regression/runtime-ability-only-admission.test.ts > explicit ability-only source admission > billy S1 loads and compiles without fabricated printed values
+ FAIL  |runtime| packages/rules/tests/regression/runtime-ability-only-admission.test.ts > explicit ability-only source admission > hokusai S1 loads and compiles without fabricated printed values
+ FAIL  |runtime| packages/rules/tests/regression/runtime-ability-only-admission.test.ts > explicit ability-only source admission > ibaraki S1 loads and compiles without fabricated printed values
+ FAIL  |runtime| packages/rules/tests/regression/runtime-ability-only-admission.test.ts > explicit ability-only source admission > ozymandias S1 loads and compiles without fabricated printed values
+ FAIL  |runtime| packages/rules/tests/regression/runtime-ability-only-admission.test.ts > explicit ability-only source admission > suzuka S1 loads and compiles without fabricated printed values
+ FAIL  |runtime| packages/rules/tests/regression/runtime-ability-only-admission.test.ts > explicit ability-only source admission > xiangyu S1 loads and compiles without fabricated printed values
+ FAIL  |runtime| packages/rules/tests/regression/runtime-ability-only-admission.test.ts > explicit ability-only source admission > xiangyu S2 loads and compiles without fabricated printed values
+AssertionError: expected [ { …(5) } ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   {
++     "cardId": "servant.achilles.skill.sc-achilles-1",
++     "path": "playTiming",
++     "reason": "Unsupported card play window",
++     "status": "unsupported",
++     "suggestedImplementation": "Add a validated handler and behavioral tests for this field before enabling automation.",
++   },
++ ]
+
+ ❯ packages/rules/tests/regression/runtime-ability-only-admission.test.ts:35:45
+     33|  it.each(sources)('%s S%s loads and compiles without fabricated printe…
+     34|   const archive=raw(role);identity(archive.cards.find((c:any)=>c.id===…
+     35|   expect(loadAuthoringJson(archive).report).toEqual([]);
+       |                                             ^
+     36|   const d=pack().cards[`servant.${role}.skill.sc-${role}-${n}`]!;
+     37|   expect(d.playKind).toBe('ability_only');expect(d.cardFace).not.toHav…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/39]⎯
+
+ FAIL  |runtime| packages/rules/tests/regression/runtime-ability-only-admission.test.ts > explicit ability-only source admission > rejects unknown or conflicting timing {"mode":"unknown","phase":"action","window":"controller_play_card_window"}
+ FAIL  |runtime| packages/rules/tests/regression/runtime-ability-only-admission.test.ts > explicit ability-only source admission > rejects unknown or conflicting timing {"mode":"ability_only","phase":"action","window":"controller_play_card_window"}
+AssertionError: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ packages/rules/tests/regression/runtime-ability-only-admission.test.ts:42:84
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/39]⎯
+
+ FAIL  |runtime| packages/rules/tests/regression/runtime-ability-only-admission.test.ts > explicit ability-only source admission > rejects all ordinary entry points atomically servant.ibaraki.skill.sc-ibaraki-1/hand/7/false
+ FAIL  |runtime| packages/rules/tests/regression/runtime-ability-only-admission.test.ts > explicit ability-only source admission > rejects all ordinary entry points atomically servant.ibaraki.skill.sc-ibaraki-1/hand/7/true
+ FAIL  |runtime| packages/rules/tests/regression/runtime-ability-only-admission.test.ts > explicit ability-only source admission > rejects all ordinary entry points atomically servant.ibaraki.skill.sc-ibaraki-1/hand/8/false
+ FAIL  |runtime| packages/rules/tests/regression/runtime-ability-only-admission.test.ts > explicit ability-only source admission > rejects all ordinary entry points atomically servant.ibaraki.skill.sc-ibaraki-1/hand/8/true
+ FAIL  |runtime| packages/rules/tests/regression/runtime-ability-only-admission.test.ts > explicit ability-only source admission > rejects all ordinary entry points atomically servant.ibaraki.skill.sc-ibaraki-1/hand/12/false
+ FAIL  |runtime| packages/rules/tests/regression/runtime-ability-only-admission.test.ts > explicit ability-only source admission > rejects all ordinary entry points atomically servant.ibaraki.skill.sc-ibaraki-1/hand/12/true
+ FAIL  |runtime| packages/rules/tests/regression/runtime-ability-only-admission.test.ts > explicit ability-only source admission > rejects all ordinary entry points atomically servant.ibaraki.skill.sc-ibaraki-1/skill/7/false
+ FAIL  |runtime| packages/rules/tests/regression/runtime-ability-only-admission.test.ts > explicit ability-only source admission > rejects all ordinary entry points atomically servant.ibaraki.skill.sc-ibaraki-1/skill/7/true
+ FAIL  |runtime| packages/rules/tests/regression/runtime-ability-only-admission.test.ts > explicit ability-only source admission > rejects all ordinary entry points atomically servant.ibaraki.skill.sc-ibaraki-1/skill/8/false
+ FAIL  |runtime| packages/rules/tests/regression/runtime-ability-only-admission.test.ts > explicit ability-only source admission > rejects all ordinary entry points atomically servant.ibaraki.skill.sc-ibaraki-1/skill/8/true
+ FAIL  |runtime| packages/rules/tests/regression/runtime-ability-only-admission.test.ts > explicit ability-only source admission > rejects all ordinary entry points atomically servant.ibaraki.skill.sc-ibaraki-1/skill/12/false
+ FAIL  |runtime| packages/rules/tests/regression/runtime-ability-only-admission.test.ts > explicit ability-only source admission > rejects all ordinary entry points atomically servant.ibaraki.skill.sc-ibaraki-1/skill/12/true
+ FAIL  |runtime| packages/rules/tests/regression/runtime-ability-only-admission.test.ts > explicit ability-only source admission > rejects all ordinary entry points atomically servant.xiangyu.skill.sc-xiangyu-1/hand/7/false
+ FAIL  |runtime| packages/rules/tests/regression/runtime-ability-only-admission.test.ts > explicit ability-only source admission > rejects all ordinary entry points atomically servant.xiangyu.skill.sc-xiangyu-1/hand/7/true
+ FAIL  |runtime| packages/rules/tests/regression/runtime-ability-only-admission.test.ts > explicit ability-only source admission > rejects all ordinary entry points atomically servant.xiangyu.skill.sc-xiangyu-1/hand/8/false
+ FAIL  |runtime| packages/rules/tests/regression/runtime-ability-only-admission.test.ts > explicit ability-only source admission > rejects all ordinary entry points atomically servant.xiangyu.skill.sc-xiangyu-1/hand/8/true
+ FAIL  |runtime| packages/rules/tests/regression/runtime-ability-only-admission.test.ts > explicit ability-only source admission > rejects all ordinary entry points atomically servant.xiangyu.skill.sc-xiangyu-1/hand/12/false
+ FAIL  |runtime| packages/rules/tests/regression/runtime-ability-only-admission.test.ts > explicit ability-only source admission > rejects all ordinary entry points atomically servant.xiangyu.skill.sc-xiangyu-1/hand/12/true
+ FAIL  |runtime| packages/rules/tests/regression/runtime-ability-only-admission.test.ts > explicit ability-only source admission > rejects all ordinary entry points atomically servant.xiangyu.skill.sc-xiangyu-1/skill/7/false
+ FAIL  |runtime| packages/rules/tests/regression/runtime-ability-only-admission.test.ts > explicit ability-only source admission > rejects all ordinary entry points atomically servant.xiangyu.skill.sc-xiangyu-1/skill/7/true
+ FAIL  |runtime| packages/rules/tests/regression/runtime-ability-only-admission.test.ts > explicit ability-only source admission > rejects all ordinary entry points atomically servant.xiangyu.skill.sc-xiangyu-1/skill/8/false
+ FAIL  |runtime| packages/rules/tests/regression/runtime-ability-only-admission.test.ts > explicit ability-only source admission > rejects all ordinary entry points atomically servant.xiangyu.skill.sc-xiangyu-1/skill/8/true
+ FAIL  |runtime| packages/rules/tests/regression/runtime-ability-only-admission.test.ts > explicit ability-only source admission > rejects all ordinary entry points atomically servant.xiangyu.skill.sc-xiangyu-1/skill/12/false
+ FAIL  |runtime| packages/rules/tests/regression/runtime-ability-only-admission.test.ts > explicit ability-only source admission > rejects all ordinary entry points atomically servant.xiangyu.skill.sc-xiangyu-1/skill/12/true
+TypeError: input.rules.archives is not iterable
+ ❯ pack packages/rules/tests/regression/runtime-ability-only-admission.test.ts:19:35
+     17|  if(cached)return cached;
+     18|  const input=JSON.parse(readFileSync('data/generated/fd-playtest-v1.co…
+     19|  for(const archive of input.rules.archives)for(const c of archive.card…
+       |                                   ^
+     20|  return cached=compileExecutableCardPack(input);
+     21| }
+ ❯ setup packages/rules/tests/regression/runtime-ability-only-admission.test.ts:24:71
+ ❯ packages/rules/tests/regression/runtime-ability-only-admission.test.ts:45:38
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/39]⎯
+
+ FAIL  |runtime| packages/rules/tests/regression/runtime-ability-only-admission.test.ts > explicit ability-only source admission > rejects forged staged confirmation and preserves source/ledger
+TypeError: input.rules.archives is not iterable
+ ❯ pack packages/rules/tests/regression/runtime-ability-only-admission.test.ts:19:35
+     17|  if(cached)return cached;
+     18|  const input=JSON.parse(readFileSync('data/generated/fd-playtest-v1.co…
+     19|  for(const archive of input.rules.archives)for(const c of archive.card…
+       |                                   ^
+     20|  return cached=compileExecutableCardPack(input);
+     21| }
+ ❯ setup packages/rules/tests/regression/runtime-ability-only-admission.test.ts:24:71
+ ❯ packages/rules/tests/regression/runtime-ability-only-admission.test.ts:53:38
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/39]⎯
+
+ FAIL  |runtime| packages/rules/tests/regression/runtime-ability-only-admission.test.ts > explicit ability-only source admission > blocks direct play_source_card effect before any state change
+TypeError: input.rules.archives is not iterable
+ ❯ pack packages/rules/tests/regression/runtime-ability-only-admission.test.ts:19:35
+     17|  if(cached)return cached;
+     18|  const input=JSON.parse(readFileSync('data/generated/fd-playtest-v1.co…
+     19|  for(const archive of input.rules.archives)for(const c of archive.card…
+       |                                   ^
+     20|  return cached=compileExecutableCardPack(input);
+     21| }
+ ❯ setup packages/rules/tests/regression/runtime-ability-only-admission.test.ts:24:71
+ ❯ packages/rules/tests/regression/runtime-ability-only-admission.test.ts:57:30
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/39]⎯
+
+ FAIL  |runtime| packages/rules/tests/regression/runtime-ability-only-admission.test.ts > explicit ability-only source admission > preserves Xiangyu own action ability and public/owner legal-action projection
+TypeError: input.rules.archives is not iterable
+ ❯ pack packages/rules/tests/regression/runtime-ability-only-admission.test.ts:19:35
+     17|  if(cached)return cached;
+     18|  const input=JSON.parse(readFileSync('data/generated/fd-playtest-v1.co…
+     19|  for(const archive of input.rules.archives)for(const c of archive.card…
+       |                                   ^
+     20|  return cached=compileExecutableCardPack(input);
+     21| }
+ ❯ setup packages/rules/tests/regression/runtime-ability-only-admission.test.ts:24:71
+ ❯ packages/rules/tests/regression/runtime-ability-only-admission.test.ts:61:38
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/39]⎯
+
+ FAIL  |runtime| packages/rules/tests/regression/runtime-ability-only-admission.test.ts > explicit ability-only source admission > preserves real printed zero attacks and passive abilities on normally playable cards
+TypeError: input.rules.archives is not iterable
+ ❯ pack packages/rules/tests/regression/runtime-ability-only-admission.test.ts:19:35
+     17|  if(cached)return cached;
+     18|  const input=JSON.parse(readFileSync('data/generated/fd-playtest-v1.co…
+     19|  for(const archive of input.rules.archives)for(const c of archive.card…
+       |                                   ^
+     20|  return cached=compileExecutableCardPack(input);
+     21| }
+ ❯ packages/rules/tests/regression/runtime-ability-only-admission.test.ts:68:11
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/39]⎯
+
+ FAIL  |runtime| packages/rules/tests/regression/runtime-ability-only-admission.test.ts > explicit ability-only source admission > does not let legacy classification restore attack identity
+TypeError: input.rules.archives is not iterable
+ ❯ pack packages/rules/tests/regression/runtime-ability-only-admission.test.ts:19:35
+     17|  if(cached)return cached;
+     18|  const input=JSON.parse(readFileSync('data/generated/fd-playtest-v1.co…
+     19|  for(const archive of input.rules.archives)for(const c of archive.card…
+       |                                   ^
+     20|  return cached=compileExecutableCardPack(input);
+     21| }
+ ❯ setup packages/rules/tests/regression/runtime-ability-only-admission.test.ts:24:71
+ ❯ packages/rules/tests/regression/runtime-ability-only-admission.test.ts:73:38
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/39]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  39 failed (39)
+   Start at  16:13:27
+   Duration  3.29s (transform 1.01s, setup 0ms, collect 1.55s, tests 1.30s, environment 0ms, prepare 117ms)
+

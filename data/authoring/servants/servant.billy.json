@@ -16,13 +16,10 @@
       "printedText": "【真名解放】\n被动/战斗阶段：关闭比利小子的技能牌，激活你控制的至多2张暗置的迅捷基础攻击。你可以花费3点魔力改为激活你所有暗置的迅捷基础攻击。",
       "cardFace": {
         "typeLabel": "被动",
-        "attributes": [],
-        "cost": 0,
-        "basePower": 0
+        "attributes": []
       },
       "playTiming": {
-        "phase": "action",
-        "window": "controller_play_card_window"
+        "mode": "ability_only"
       },
       "playRequirements": [],
       "abilities": [
@@ -59,8 +56,7 @@
           "printedClause": "被动/战斗阶段：关闭比利小子的技能牌，激活你控制的至多2张暗置的迅捷基础攻击。你可以花费3点魔力改为激活你所有暗置的迅捷基础攻击。",
           "activation": {
             "phase": "combat",
-            "opens": "controller_combat_action_window",
-            "requiresSourceState": "active"
+            "opens": "controller_combat_action_window"
           },
           "conditions": [],
           "targets": [

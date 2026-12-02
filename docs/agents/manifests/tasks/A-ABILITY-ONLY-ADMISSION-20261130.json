@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "taskId": "A-ABILITY-ONLY-ADMISSION-20261130",
+  "owner": "A",
+  "baseCommit": "ad6d4357b597e097aebe179580870a03599abd14",
+  "branch": "codex/a-ability-only-admission-20261130",
+  "worktree": "D:/fd-validation/a-ability-only-admission-20261130",
+  "reservedFiles": [
+    "packages/rules/src/ability/types.ts",
+    "packages/rules/src/ability/loader.ts",
+    "packages/rules/src/ability/executable-card-pack.ts",
+    "packages/rules/src/ability/interpreter.ts",
+    "packages/rules/tests/regression/runtime-ability-only-admission.test.ts",
+    "docs/agents/manifests/tasks/A-ABILITY-ONLY-ADMISSION-20261130.json",
+    "docs/agents/manifests/reservations/A-ABILITY-ONLY-ADMISSION-20261130.json",
+    "docs/agents/manifests/receipts/A-ABILITY-ONLY-ADMISSION-20261130.json",
+    "docs/agents/manifests/evidence/A-ABILITY-ONLY-ADMISSION-20261130/**"
+  ],
+  "frozenContractCommit": "6b6cc38f50918e24ec4bd98c8217e1a72fbd7fbb",
+  "approvedContentCandidate": "d48a47a831ba2cea2b6ab99931b0f2aebcc6f09c",
+  "contractCommit": "676bb309 (P2-04 authoritative read-only governance)",
+  "allowedScope": "Accept user-approved B playTiming.mode=ability_only; generic typed loader/compiler/classification/admission; preserve ability activation and passive triggers. Contract fixtures only, no authoring migration.",
+  "forbiddenScope": [
+    "B authoring/printed fields/generated library",
+    "Oberon unresolved content",
+    "3039 sandbox worktree files",
+    "Full CI or full7seat11round games",
+    "Automatic production admission or main merge"
+  ],
+  "value": "Prevent passive-only cards entering attacks through commands or effects while retaining their real abilities; one shared admission guard reused.",
+  "acceptanceCriteria": [
+    "Loader accepts exact ability-only timing and rejects unknown/conflicting modes",
+    "Compiler/interpreter never classify as attack",
+    "RealSession direct/stage/batch/effect/forged staged confirmation reject atomically",
+    "Passive/active abilities remain executable; legacy classification and restore tested",
+    "Independent read-only review, Receipt validation, B handoff with pending content migration explicit"
+  ],
+  "requiredTests": [
+    "runtime-ability-only-admission red/green",
+    "Direct classifier/executable/related activation consumers",
+    "tsc -b packages/rules"
+  ],
+  "gate": "B",
+  "status": "A_RUNTIME_COMPLETE_B_CONTENT_MIGRATION_PENDING",
+  "indexStatus": "Global fdkb UNKNOWN for newtask/mode; task-local original fdkb builder used at review, no global index override",
+  "ownerAcceptance": "A accepts Runtime/Consumer impact of user-approved field; B semantics frozen at supplied commits. No rule change.",
+  "implementationScope": "4source files;9insertions3deletions; no B or shared sandbox changes",
+  "candidateSha": "8e13e41ba1f687c8cf934056fcc2b1442f98d7f5",
+  "review": "PASS /root/test_tiers_final_review"
+}

@@ -1,0 +1,39 @@
+
+ RUN  v3.2.7 D:/fd-validation/a-oberon-first-activation-x-20261130
+
+ ✓ |unit| packages/rules/tests/executable-card-pack.test.ts (98 tests) 8179ms
+ ✓ |runtime| packages/rules/tests/regression/resolution-dataflow.test.ts (15 tests) 136ms
+ ✓ |runtime| packages/rules/tests/regression/runtime-a-facedown-activate.test.ts (5 tests) 837ms
+   ✓ A-FACEDOWN-ACTIVATE: Leonidas S3, Kotarou S2/S3, Hijikata S2/S3 primitives > Leonidas S3 (3x cost, 1 use) & Kotarou S2 (2 mana, 2 uses): activate face-down attack in combat and allow action-phase ability in combat with restore roundtrip  429ms
+ ✓ |runtime| packages/rules/tests/regression/runtime-a-obe-s1-s2.test.ts (5 tests) 867ms
+ ✓ |runtime| packages/rules/tests/regression/runtime-copy-capability.test.ts (21 tests) 5278ms
+   ✓ COPY-02: printed canonical attacks use the native interpreter (test-only host) > copies printed phase abilities with independent usage, excluding original runtime modifiers  489ms
+   ✓ keeps printed round-end consumers alive through native cleanup, then dissolves the copy  319ms
+   ✓ resumes a copied close-source effect across a private target window and authenticated restore  362ms
+   ✓ restores a copied close-source branch after payment changes its already evaluated condition  392ms
+   ✓ records a later preselected branch and retains the printed tail after its target window  329ms
+   ✓ restores a generated attack after its copied producer closes  312ms
+   ✓ keeps a settled controller-wide printed attack bonus after the copy closes and restores  352ms
+   ✓ restores an applied defeat after the temporary producer is gone  391ms
+   ✓ restores a temporary attack produced by the printed creates list  332ms
+   ✓ keeps a settled independent battle total after its copied source closes and restores  337ms
+ ✓ |runtime| packages/rules/tests/regression/production-resolution-bridge.test.ts (14 tests) 2172ms
+   ✓ P3-B11 result binding production bridge > routes Golden Eater through typed staged result binding in MatchSession  381ms
+ ✓ |runtime| packages/rules/tests/regression/runtime-oberon-first-activation-x.test.ts (12 tests) 3266ms
+   ✓ native first activation fixes permanent round X > records a normal early activation before any later true-name event (existing numeric source, no new formula dependency)  310ms
+   ✓ native first activation fixes permanent round X > pays printed3mana, fixes actual power2, and keeps2 after round3 and restore  640ms
+   ✓ native first activation fixes permanent round X > rejects an active first-X source with a missing or future ledger during restore  507ms
+ ✓ |runtime| packages/rules/tests/regression/runtime-copy-x-ruling.test.ts (11 tests) 3479ms
+   ✓ user copy X ruling 2026-11-18 > returns a full native paid original play and pending choice without guessing uninitialized total power  517ms
+   ✓ user copy X ruling 2026-11-18 > copies exact High Love after actually returning three cards, with no repeated return, play or inherited X  429ms
+   ✓ user copy X ruling 2026-11-18 > defaults the whole printed power, not just X, then uses the copied instance value 0 actually initialized  448ms
+   ✓ user copy X ruling 2026-11-18 > defaults the whole printed power, not just X, then uses the copied instance value 9 actually initialized  440ms
+   ✓ user copy X ruling 2026-11-18 > retains live count formulas in the current controller context instead of zeroing all copied X  372ms
+ ✓ |runtime| packages/rules/tests/regression/runtime-stored-copy-integration.test.ts (13 tests) 814ms
+[test-performance] root: 0 exceed recorded old budgets; 0 regressions among 1 comparable completed baselines; 0 non-comparable observations. D:\fd-validation\a-oberon-first-activation-x-20261130\artifacts\test-performance\root.json
+
+ Test Files  9 passed (9)
+      Tests  194 passed (194)
+   Start at  22:17:05
+   Duration  33.06s (transform 2.24s, setup 0ms, collect 5.32s, tests 25.03s, environment 1ms, prepare 925ms)
+

@@ -41,12 +41,17 @@ export interface InspectableCard {
   imageUrl?: string;
   cost?: number | string;
   power?: number | string;
+  /** Current value computed by Runtime for an active formula card; printed power stays separate. */
+  currentPower?: number;
   effectTiming?: string;
   revealPolicy?: string;
   masterSkillKind?: 'native' | 'ascension';
   allowedPhases?: string[];
   keywords?: string[];
   sourceLabel?: string;
+  /** Display metadata only; commands remain subject to authoritative legal actions. */
+  playKind?: 'attack' | 'support' | 'ability_only';
+  requiredAdditionalPlay?: boolean;
 }
 
 export interface ClientAvailableAction {

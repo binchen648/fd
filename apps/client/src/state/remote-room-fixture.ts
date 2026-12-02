@@ -143,7 +143,7 @@ export function projectRemoteRoomFixture(projection: MatchRoomProjection): Playt
       minTargets: 'min' in action ? action.min : undefined,
       maxTargets: 'max' in action ? action.max : undefined,
       backendCommand: action.type === 'choose_target'
-        ? { type: 'choose_target', decisionId: action.decisionId, selectedIds: action.candidates.slice(0, action.min) }
+        ? { type: 'choose_target', decisionId: action.decisionId, selectedIds: [] }
         : action,
     })),
     interactionWindows: match.interactionWindows.map((window) => ({
@@ -176,7 +176,7 @@ export function projectRemoteRoomFixture(projection: MatchRoomProjection): Playt
         minTargets: 'min' in action ? action.min : undefined,
         maxTargets: 'max' in action ? action.max : undefined,
         backendCommand: action.type === 'choose_target'
-          ? { type: 'choose_target', decisionId: action.decisionId, selectedIds: action.candidates.slice(0, action.min) }
+          ? { type: 'choose_target', decisionId: action.decisionId, selectedIds: [] }
           : action,
       })),
     })),

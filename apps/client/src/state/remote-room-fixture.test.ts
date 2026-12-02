@@ -122,7 +122,7 @@ it('shows the printed color, power, and art of real seven-seat opening attacks',
       expect(card.power).toBe(power);
       expect(card.cost).toBe(cost);
       expect(card.keywords).toEqual(definition.cardFace.attributes);
-      expect(card.imageUrl).toBe(cost > 0 ? '/assets/fd/placeholders/card.svg' : `/assets/fd/cards/basic-${type}-${power}.svg`);
+      expect(card.imageUrl).toBe(`/assets/fd/real/basic-attacks/basic-${type}-${power}.png`);
     }
   }
   expect([...types].sort()).toEqual(['agility', 'magecraft', 'strength']);

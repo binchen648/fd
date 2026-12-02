@@ -27,20 +27,12 @@
       "printedText": "被动：战斗阶段结束后，你失去一半【反应】（向上取整）。被动/行动阶段：使用此效果后，每名对手的回合结束时，其每满足以下条件，你便获得1枚【反应】：\n1.每打出一张技能\n2.每使用一枚令咒\n3.移动至你所在的战场\n你可于你的战斗阶段花费【反应】使用【霸王之武】的效果。",
       "cardFace": {
         "typeLabel": "被动",
-        "attributes": [],
-        "cost": 0,
-        "basePower": 0
+        "attributes": []
       },
       "playTiming": {
-        "phase": "action",
-        "window": "controller_play_card_window"
+        "mode": "ability_only"
       },
-      "playRequirements": [
-        {
-          "type": "skill_zone_mana_at_least",
-          "value": 8
-        }
-      ],
+      "playRequirements": [],
       "abilities": [
         {
           "id": "sc-xiangyu-1.arm-matrix",
@@ -163,20 +155,12 @@
       "printedText": "支付【反应】启动任意种效果：\n1反应：逆着箭头移动一步。\n2反应：沿着箭头移动一步。\n4反应：打出牌库顶的牌（支付魔力）。\n7反应：免费打出1张手牌。",
       "cardFace": {
         "typeLabel": "被动",
-        "attributes": [],
-        "cost": 0,
-        "basePower": 0
+        "attributes": []
       },
       "playTiming": {
-        "phase": "action",
-        "window": "controller_play_card_window"
+        "mode": "ability_only"
       },
-      "playRequirements": [
-        {
-          "type": "skill_zone_mana_at_least",
-          "value": 8
-        }
-      ],
+      "playRequirements": [],
       "abilities": [
         {
           "id": "sc-xiangyu-2.backward-one",

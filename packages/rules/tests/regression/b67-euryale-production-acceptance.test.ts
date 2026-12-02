@@ -286,8 +286,8 @@ describe('Euryale against the exact generated production library and normal Matc
   expect(restored.state.abilityRuntime!.pendingPlayerActionEnds).toHaveLength(1);
   const resumed=restoreMatchSession(JSON.parse(JSON.stringify(restored.serializeSession())));
   expect(resumed.passPriority(ownerId).ok).toBe(true);
-  expect(player(resumed,role).vp).toBe(vpBefore+7);
-  expect(resumed.state.cards.find(c=>c.instanceId===companion.instanceId)!.zone).toBe('removed_from_game');
+  expect(player(resumed,role).vp).toBe(vpBefore+3);
+  expect(resumed.state.cards.find(c=>c.instanceId===companion.instanceId)!.zone).toBe('attack_area');
   expect(resumed.state.cards.find(c=>c.instanceId===source2.instanceId)!.zone).toBe('attack_area');
   expect(resumed.state.abilityRuntime!.pendingPlayerActionEnds).toEqual([]);
  });

@@ -1,0 +1,81 @@
+
+ RUN  v3.2.7 D:/fd-validation/a-ability-only-admission-20261130
+
+ ✓ |unit| packages/rules/tests/executable-card-pack.test.ts (98 tests) 8186ms
+ ❯ |runtime| packages/rules/tests/regression/runtime-ability-only-admission.test.ts (43 tests | 1 failed) 3802ms
+   ✓ explicit ability-only source admission > achilles S1 loads and compiles without fabricated printed values 224ms
+   ✓ explicit ability-only source admission > billy S1 loads and compiles without fabricated printed values 3ms
+   ✓ explicit ability-only source admission > hokusai S1 loads and compiles without fabricated printed values 2ms
+   ✓ explicit ability-only source admission > ibaraki S1 loads and compiles without fabricated printed values 1ms
+   ✓ explicit ability-only source admission > ozymandias S1 loads and compiles without fabricated printed values 2ms
+   ✓ explicit ability-only source admission > suzuka S1 loads and compiles without fabricated printed values 1ms
+   ✓ explicit ability-only source admission > xiangyu S1 loads and compiles without fabricated printed values 1ms
+   ✓ explicit ability-only source admission > xiangyu S2 loads and compiles without fabricated printed values 1ms
+   ✓ explicit ability-only source admission > rejects unknown or conflicting timing {"mode":"unknown","phase":"action","window":"controller_play_card_window"} 1ms
+   ✓ explicit ability-only source admission > rejects unknown or conflicting timing {"mode":"ability_only","phase":"action","window":"controller_play_card_window"} 1ms
+   ✓ explicit ability-only source admission > rejects all ordinary entry points atomically servant.ibaraki.skill.sc-ibaraki-1/hand/7/false 162ms
+   ✓ explicit ability-only source admission > rejects all ordinary entry points atomically servant.ibaraki.skill.sc-ibaraki-1/hand/7/true 123ms
+   ✓ explicit ability-only source admission > rejects all ordinary entry points atomically servant.ibaraki.skill.sc-ibaraki-1/hand/8/false 115ms
+   ✓ explicit ability-only source admission > rejects all ordinary entry points atomically servant.ibaraki.skill.sc-ibaraki-1/hand/8/true 113ms
+   ✓ explicit ability-only source admission > rejects all ordinary entry points atomically servant.ibaraki.skill.sc-ibaraki-1/hand/12/false 121ms
+   ✓ explicit ability-only source admission > rejects all ordinary entry points atomically servant.ibaraki.skill.sc-ibaraki-1/hand/12/true 114ms
+   ✓ explicit ability-only source admission > rejects all ordinary entry points atomically servant.ibaraki.skill.sc-ibaraki-1/skill/7/false 110ms
+   ✓ explicit ability-only source admission > rejects all ordinary entry points atomically servant.ibaraki.skill.sc-ibaraki-1/skill/7/true 105ms
+   ✓ explicit ability-only source admission > rejects all ordinary entry points atomically servant.ibaraki.skill.sc-ibaraki-1/skill/8/false 100ms
+   ✓ explicit ability-only source admission > rejects all ordinary entry points atomically servant.ibaraki.skill.sc-ibaraki-1/skill/8/true 101ms
+   ✓ explicit ability-only source admission > rejects all ordinary entry points atomically servant.ibaraki.skill.sc-ibaraki-1/skill/12/false 111ms
+   ✓ explicit ability-only source admission > rejects all ordinary entry points atomically servant.ibaraki.skill.sc-ibaraki-1/skill/12/true 99ms
+   ✓ explicit ability-only source admission > rejects all ordinary entry points atomically servant.xiangyu.skill.sc-xiangyu-1/hand/7/false 106ms
+   ✓ explicit ability-only source admission > rejects all ordinary entry points atomically servant.xiangyu.skill.sc-xiangyu-1/hand/7/true 105ms
+   ✓ explicit ability-only source admission > rejects all ordinary entry points atomically servant.xiangyu.skill.sc-xiangyu-1/hand/8/false 100ms
+   ✓ explicit ability-only source admission > rejects all ordinary entry points atomically servant.xiangyu.skill.sc-xiangyu-1/hand/8/true 105ms
+   ✓ explicit ability-only source admission > rejects all ordinary entry points atomically servant.xiangyu.skill.sc-xiangyu-1/hand/12/false 113ms
+   ✓ explicit ability-only source admission > rejects all ordinary entry points atomically servant.xiangyu.skill.sc-xiangyu-1/hand/12/true 101ms
+   ✓ explicit ability-only source admission > rejects all ordinary entry points atomically servant.xiangyu.skill.sc-xiangyu-1/skill/7/false 106ms
+   ✓ explicit ability-only source admission > rejects all ordinary entry points atomically servant.xiangyu.skill.sc-xiangyu-1/skill/7/true 104ms
+   ✓ explicit ability-only source admission > rejects all ordinary entry points atomically servant.xiangyu.skill.sc-xiangyu-1/skill/8/false 103ms
+   ✓ explicit ability-only source admission > rejects all ordinary entry points atomically servant.xiangyu.skill.sc-xiangyu-1/skill/8/true 99ms
+   ✓ explicit ability-only source admission > rejects all ordinary entry points atomically servant.xiangyu.skill.sc-xiangyu-1/skill/12/false 101ms
+   ✓ explicit ability-only source admission > rejects all ordinary entry points atomically servant.xiangyu.skill.sc-xiangyu-1/skill/12/true 105ms
+   ✓ explicit ability-only source admission > rejects forged staged confirmation and preserves source/ledger 69ms
+   ✓ explicit ability-only source admission > blocks direct play_source_card effect before any state change 59ms
+   ✓ explicit ability-only source admission > preserves Xiangyu own action ability and public/owner legal-action projection 80ms
+   ✓ explicit ability-only source admission > preserves real printed zero attacks and passive abilities on normally playable cards 75ms
+   ✓ explicit ability-only source admission > does not let legacy classification restore attack identity 77ms
+   ✓ explicit ability-only source admission > rejects a passive deck-top effect play and rolls back spent Reaction 88ms
+   ✓ explicit ability-only source admission > filters passive hand cards from free-play choices and rejects a forged choice without spending 101ms
+   × explicit ability-only source admission > keeps passive battle-end halving without first playing the source 83ms
+     → Battle-end mobile-player reward requires frozen terminal battle provenance
+   ✓ explicit ability-only source admission > preserves compiled candidate identity through restore and rejects integrity tampering  305ms
+ ✓ |runtime| packages/rules/tests/regression/runtime-xiangyu-reaction.test.ts (7 tests) 921ms
+ ✓ |runtime| packages/rules/tests/regression/attack-play-classifier-regression.test.ts (11 tests) 107ms
+[test-performance] root: 0 exceed recorded old budgets; 0 regressions among 41 comparable completed baselines; 1 non-comparable observations. D:\fd-validation\a-ability-only-admission-20261130\artifacts\test-performance\root.json
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |runtime| packages/rules/tests/regression/runtime-ability-only-admission.test.ts > explicit ability-only source admission > keeps passive battle-end halving without first playing the source
+Error: Battle-end mobile-player reward requires frozen terminal battle provenance
+ ❯ reject packages/rules/src/ability/interpreter.ts:173:63
+    171|   return error instanceof RuleRejection && error.code === 'uninitializ…
+    172| }
+    173| function reject(code: string, message: string): never { throw new Rule…
+       |                                                               ^
+    174| function runtime(s: GameState): AbilityRuntime {
+    175|   if (!s.abilityRuntime) reject('not_initialized', 'Ability runtime is…
+ ❯ settleBattleEndMobilePlayersReward packages/rules/src/ability/interpreter.ts:7168:5
+ ❯ executeEffects packages/rules/src/ability/interpreter.ts:8436:5
+ ❯ executeAbilityMutable packages/rules/src/ability/interpreter.ts:8971:3
+ ❯ executeAbility packages/rules/src/ability/interpreter.ts:8774:5
+ ❯ processEventWithinDispatch packages/rules/src/ability/interpreter.ts:9191:7
+ ❯ processEvent packages/rules/src/ability/interpreter.ts:9037:5
+ ❯ processAbilityEvent packages/rules/src/ability/interpreter.ts:9248:3
+ ❯ packages/rules/tests/regression/runtime-ability-only-admission.test.ts:103:3
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 3 passed (4)
+      Tests  1 failed | 158 passed (159)
+   Start at  16:16:42
+   Duration  18.42s (transform 2.22s, setup 0ms, collect 4.03s, tests 13.02s, environment 1ms, prepare 422ms)
+

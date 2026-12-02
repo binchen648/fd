@@ -1,0 +1,294 @@
+
+ RUN  v3.2.7 D:/fd-validation/a-ability-only-admission-20261130
+
+ ❯ |runtime| packages/rules/tests/regression/runtime-ability-only-admission.test.ts (39 tests | 39 failed) 2948ms
+   × explicit ability-only source admission > achilles S1 loads and compiles without fabricated printed values 17ms
+     → expected [ { …(5) } ] to deeply equal []
+   × explicit ability-only source admission > billy S1 loads and compiles without fabricated printed values 5ms
+     → expected [ { …(5) } ] to deeply equal []
+   × explicit ability-only source admission > hokusai S1 loads and compiles without fabricated printed values 3ms
+     → expected [ { …(5) } ] to deeply equal []
+   × explicit ability-only source admission > ibaraki S1 loads and compiles without fabricated printed values 3ms
+     → expected [ { …(5) } ] to deeply equal []
+   × explicit ability-only source admission > ozymandias S1 loads and compiles without fabricated printed values 4ms
+     → expected [ { …(5) } ] to deeply equal []
+   × explicit ability-only source admission > suzuka S1 loads and compiles without fabricated printed values 3ms
+     → expected [ { …(5) } ] to deeply equal []
+   × explicit ability-only source admission > xiangyu S1 loads and compiles without fabricated printed values 3ms
+     → expected [ { …(5) } ] to deeply equal []
+   × explicit ability-only source admission > xiangyu S2 loads and compiles without fabricated printed values 5ms
+     → expected [ { …(5) } ] to deeply equal []
+   × explicit ability-only source admission > rejects unknown or conflicting timing {"mode":"unknown","phase":"action","window":"controller_play_card_window"} 3ms
+     → expected false to be true // Object.is equality
+   × explicit ability-only source admission > rejects unknown or conflicting timing {"mode":"ability_only","phase":"action","window":"controller_play_card_window"} 2ms
+     → expected false to be true // Object.is equality
+   × explicit ability-only source admission > rejects all ordinary entry points atomically servant.ibaraki.skill.sc-ibaraki-1/hand/7/false 152ms
+     → Executable compilation rejected unsupported semantics:
+servant.achilles.skill.sc-achilles-1:card:playTiming: Unsupported card play window
+   × explicit ability-only source admission > rejects all ordinary entry points atomically servant.ibaraki.skill.sc-ibaraki-1/hand/7/true 119ms
+     → Executable compilation rejected unsupported semantics:
+servant.achilles.skill.sc-achilles-1:card:playTiming: Unsupported card play window
+   × explicit ability-only source admission > rejects all ordinary entry points atomically servant.ibaraki.skill.sc-ibaraki-1/hand/8/false 112ms
+     → Executable compilation rejected unsupported semantics:
+servant.achilles.skill.sc-achilles-1:card:playTiming: Unsupported card play window
+   × explicit ability-only source admission > rejects all ordinary entry points atomically servant.ibaraki.skill.sc-ibaraki-1/hand/8/true 116ms
+     → Executable compilation rejected unsupported semantics:
+servant.achilles.skill.sc-achilles-1:card:playTiming: Unsupported card play window
+   × explicit ability-only source admission > rejects all ordinary entry points atomically servant.ibaraki.skill.sc-ibaraki-1/hand/12/false 108ms
+     → Executable compilation rejected unsupported semantics:
+servant.achilles.skill.sc-achilles-1:card:playTiming: Unsupported card play window
+   × explicit ability-only source admission > rejects all ordinary entry points atomically servant.ibaraki.skill.sc-ibaraki-1/hand/12/true 107ms
+     → Executable compilation rejected unsupported semantics:
+servant.achilles.skill.sc-achilles-1:card:playTiming: Unsupported card play window
+   × explicit ability-only source admission > rejects all ordinary entry points atomically servant.ibaraki.skill.sc-ibaraki-1/skill/7/false 96ms
+     → Executable compilation rejected unsupported semantics:
+servant.achilles.skill.sc-achilles-1:card:playTiming: Unsupported card play window
+   × explicit ability-only source admission > rejects all ordinary entry points atomically servant.ibaraki.skill.sc-ibaraki-1/skill/7/true 100ms
+     → Executable compilation rejected unsupported semantics:
+servant.achilles.skill.sc-achilles-1:card:playTiming: Unsupported card play window
+   × explicit ability-only source admission > rejects all ordinary entry points atomically servant.ibaraki.skill.sc-ibaraki-1/skill/8/false 99ms
+     → Executable compilation rejected unsupported semantics:
+servant.achilles.skill.sc-achilles-1:card:playTiming: Unsupported card play window
+   × explicit ability-only source admission > rejects all ordinary entry points atomically servant.ibaraki.skill.sc-ibaraki-1/skill/8/true 94ms
+     → Executable compilation rejected unsupported semantics:
+servant.achilles.skill.sc-achilles-1:card:playTiming: Unsupported card play window
+   × explicit ability-only source admission > rejects all ordinary entry points atomically servant.ibaraki.skill.sc-ibaraki-1/skill/12/false 97ms
+     → Executable compilation rejected unsupported semantics:
+servant.achilles.skill.sc-achilles-1:card:playTiming: Unsupported card play window
+   × explicit ability-only source admission > rejects all ordinary entry points atomically servant.ibaraki.skill.sc-ibaraki-1/skill/12/true 116ms
+     → Executable compilation rejected unsupported semantics:
+servant.achilles.skill.sc-achilles-1:card:playTiming: Unsupported card play window
+   × explicit ability-only source admission > rejects all ordinary entry points atomically servant.xiangyu.skill.sc-xiangyu-1/hand/7/false 103ms
+     → Executable compilation rejected unsupported semantics:
+servant.achilles.skill.sc-achilles-1:card:playTiming: Unsupported card play window
+   × explicit ability-only source admission > rejects all ordinary entry points atomically servant.xiangyu.skill.sc-xiangyu-1/hand/7/true 103ms
+     → Executable compilation rejected unsupported semantics:
+servant.achilles.skill.sc-achilles-1:card:playTiming: Unsupported card play window
+   × explicit ability-only source admission > rejects all ordinary entry points atomically servant.xiangyu.skill.sc-xiangyu-1/hand/8/false 95ms
+     → Executable compilation rejected unsupported semantics:
+servant.achilles.skill.sc-achilles-1:card:playTiming: Unsupported card play window
+   × explicit ability-only source admission > rejects all ordinary entry points atomically servant.xiangyu.skill.sc-xiangyu-1/hand/8/true 97ms
+     → Executable compilation rejected unsupported semantics:
+servant.achilles.skill.sc-achilles-1:card:playTiming: Unsupported card play window
+   × explicit ability-only source admission > rejects all ordinary entry points atomically servant.xiangyu.skill.sc-xiangyu-1/hand/12/false 98ms
+     → Executable compilation rejected unsupported semantics:
+servant.achilles.skill.sc-achilles-1:card:playTiming: Unsupported card play window
+   × explicit ability-only source admission > rejects all ordinary entry points atomically servant.xiangyu.skill.sc-xiangyu-1/hand/12/true 99ms
+     → Executable compilation rejected unsupported semantics:
+servant.achilles.skill.sc-achilles-1:card:playTiming: Unsupported card play window
+   × explicit ability-only source admission > rejects all ordinary entry points atomically servant.xiangyu.skill.sc-xiangyu-1/skill/7/false 101ms
+     → Executable compilation rejected unsupported semantics:
+servant.achilles.skill.sc-achilles-1:card:playTiming: Unsupported card play window
+   × explicit ability-only source admission > rejects all ordinary entry points atomically servant.xiangyu.skill.sc-xiangyu-1/skill/7/true 92ms
+     → Executable compilation rejected unsupported semantics:
+servant.achilles.skill.sc-achilles-1:card:playTiming: Unsupported card play window
+   × explicit ability-only source admission > rejects all ordinary entry points atomically servant.xiangyu.skill.sc-xiangyu-1/skill/8/false 99ms
+     → Executable compilation rejected unsupported semantics:
+servant.achilles.skill.sc-achilles-1:card:playTiming: Unsupported card play window
+   × explicit ability-only source admission > rejects all ordinary entry points atomically servant.xiangyu.skill.sc-xiangyu-1/skill/8/true 92ms
+     → Executable compilation rejected unsupported semantics:
+servant.achilles.skill.sc-achilles-1:card:playTiming: Unsupported card play window
+   × explicit ability-only source admission > rejects all ordinary entry points atomically servant.xiangyu.skill.sc-xiangyu-1/skill/12/false 90ms
+     → Executable compilation rejected unsupported semantics:
+servant.achilles.skill.sc-achilles-1:card:playTiming: Unsupported card play window
+   × explicit ability-only source admission > rejects all ordinary entry points atomically servant.xiangyu.skill.sc-xiangyu-1/skill/12/true 90ms
+     → Executable compilation rejected unsupported semantics:
+servant.achilles.skill.sc-achilles-1:card:playTiming: Unsupported card play window
+   × explicit ability-only source admission > rejects forged staged confirmation and preserves source/ledger 90ms
+     → Executable compilation rejected unsupported semantics:
+servant.achilles.skill.sc-achilles-1:card:playTiming: Unsupported card play window
+   × explicit ability-only source admission > blocks direct play_source_card effect before any state change 88ms
+     → Executable compilation rejected unsupported semantics:
+servant.achilles.skill.sc-achilles-1:card:playTiming: Unsupported card play window
+   × explicit ability-only source admission > preserves Xiangyu own action ability and public/owner legal-action projection 92ms
+     → Executable compilation rejected unsupported semantics:
+servant.achilles.skill.sc-achilles-1:card:playTiming: Unsupported card play window
+   × explicit ability-only source admission > preserves real printed zero attacks and passive abilities on normally playable cards 54ms
+     → Executable compilation rejected unsupported semantics:
+servant.achilles.skill.sc-achilles-1:card:playTiming: Unsupported card play window
+   × explicit ability-only source admission > does not let legacy classification restore attack identity 98ms
+     → Executable compilation rejected unsupported semantics:
+servant.achilles.skill.sc-achilles-1:card:playTiming: Unsupported card play window
+[test-performance] root: 0 exceed recorded old budgets; 0 regressions among 0 comparable completed baselines; 39 non-comparable observations. D:\fd-validation\a-ability-only-admission-20261130\artifacts\test-performance\root.json
+
+⎯⎯⎯⎯⎯⎯ Failed Tests 39 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |runtime| packages/rules/tests/regression/runtime-ability-only-admission.test.ts > explicit ability-only source admission > achilles S1 loads and compiles without fabricated printed values
+ FAIL  |runtime| packages/rules/tests/regression/runtime-ability-only-admission.test.ts > explicit ability-only source admission > billy S1 loads and compiles without fabricated printed values
+ FAIL  |runtime| packages/rules/tests/regression/runtime-ability-only-admission.test.ts > explicit ability-only source admission > hokusai S1 loads and compiles without fabricated printed values
+ FAIL  |runtime| packages/rules/tests/regression/runtime-ability-only-admission.test.ts > explicit ability-only source admission > ibaraki S1 loads and compiles without fabricated printed values
+ FAIL  |runtime| packages/rules/tests/regression/runtime-ability-only-admission.test.ts > explicit ability-only source admission > ozymandias S1 loads and compiles without fabricated printed values
+ FAIL  |runtime| packages/rules/tests/regression/runtime-ability-only-admission.test.ts > explicit ability-only source admission > suzuka S1 loads and compiles without fabricated printed values
+ FAIL  |runtime| packages/rules/tests/regression/runtime-ability-only-admission.test.ts > explicit ability-only source admission > xiangyu S1 loads and compiles without fabricated printed values
+ FAIL  |runtime| packages/rules/tests/regression/runtime-ability-only-admission.test.ts > explicit ability-only source admission > xiangyu S2 loads and compiles without fabricated printed values
+AssertionError: expected [ { …(5) } ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   {
++     "cardId": "servant.achilles.skill.sc-achilles-1",
++     "path": "playTiming",
++     "reason": "Unsupported card play window",
++     "status": "unsupported",
++     "suggestedImplementation": "Add a validated handler and behavioral tests for this field before enabling automation.",
++   },
++ ]
+
+ ❯ packages/rules/tests/regression/runtime-ability-only-admission.test.ts:36:45
+     34|  it.each(sources)('%s S%s loads and compiles without fabricated printe…
+     35|   const archive=raw(role);identity(archive.cards.find((c:any)=>c.id===…
+     36|   expect(loadAuthoringJson(archive).report).toEqual([]);
+       |                                             ^
+     37|   const d=pack().cards[`servant.${role}.skill.sc-${role}-${n}`]!;
+     38|   expect(d.playKind).toBe('ability_only');expect(d.cardFace).not.toHav…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/39]⎯
+
+ FAIL  |runtime| packages/rules/tests/regression/runtime-ability-only-admission.test.ts > explicit ability-only source admission > rejects unknown or conflicting timing {"mode":"unknown","phase":"action","window":"controller_play_card_window"}
+ FAIL  |runtime| packages/rules/tests/regression/runtime-ability-only-admission.test.ts > explicit ability-only source admission > rejects unknown or conflicting timing {"mode":"ability_only","phase":"action","window":"controller_play_card_window"}
+AssertionError: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ packages/rules/tests/regression/runtime-ability-only-admission.test.ts:43:84
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/39]⎯
+
+ FAIL  |runtime| packages/rules/tests/regression/runtime-ability-only-admission.test.ts > explicit ability-only source admission > rejects all ordinary entry points atomically servant.ibaraki.skill.sc-ibaraki-1/hand/7/false
+ FAIL  |runtime| packages/rules/tests/regression/runtime-ability-only-admission.test.ts > explicit ability-only source admission > rejects all ordinary entry points atomically servant.ibaraki.skill.sc-ibaraki-1/hand/7/true
+ FAIL  |runtime| packages/rules/tests/regression/runtime-ability-only-admission.test.ts > explicit ability-only source admission > rejects all ordinary entry points atomically servant.ibaraki.skill.sc-ibaraki-1/hand/8/false
+ FAIL  |runtime| packages/rules/tests/regression/runtime-ability-only-admission.test.ts > explicit ability-only source admission > rejects all ordinary entry points atomically servant.ibaraki.skill.sc-ibaraki-1/hand/8/true
+ FAIL  |runtime| packages/rules/tests/regression/runtime-ability-only-admission.test.ts > explicit ability-only source admission > rejects all ordinary entry points atomically servant.ibaraki.skill.sc-ibaraki-1/hand/12/false
+ FAIL  |runtime| packages/rules/tests/regression/runtime-ability-only-admission.test.ts > explicit ability-only source admission > rejects all ordinary entry points atomically servant.ibaraki.skill.sc-ibaraki-1/hand/12/true
+ FAIL  |runtime| packages/rules/tests/regression/runtime-ability-only-admission.test.ts > explicit ability-only source admission > rejects all ordinary entry points atomically servant.ibaraki.skill.sc-ibaraki-1/skill/7/false
+ FAIL  |runtime| packages/rules/tests/regression/runtime-ability-only-admission.test.ts > explicit ability-only source admission > rejects all ordinary entry points atomically servant.ibaraki.skill.sc-ibaraki-1/skill/7/true
+ FAIL  |runtime| packages/rules/tests/regression/runtime-ability-only-admission.test.ts > explicit ability-only source admission > rejects all ordinary entry points atomically servant.ibaraki.skill.sc-ibaraki-1/skill/8/false
+ FAIL  |runtime| packages/rules/tests/regression/runtime-ability-only-admission.test.ts > explicit ability-only source admission > rejects all ordinary entry points atomically servant.ibaraki.skill.sc-ibaraki-1/skill/8/true
+ FAIL  |runtime| packages/rules/tests/regression/runtime-ability-only-admission.test.ts > explicit ability-only source admission > rejects all ordinary entry points atomically servant.ibaraki.skill.sc-ibaraki-1/skill/12/false
+ FAIL  |runtime| packages/rules/tests/regression/runtime-ability-only-admission.test.ts > explicit ability-only source admission > rejects all ordinary entry points atomically servant.ibaraki.skill.sc-ibaraki-1/skill/12/true
+ FAIL  |runtime| packages/rules/tests/regression/runtime-ability-only-admission.test.ts > explicit ability-only source admission > rejects all ordinary entry points atomically servant.xiangyu.skill.sc-xiangyu-1/hand/7/false
+ FAIL  |runtime| packages/rules/tests/regression/runtime-ability-only-admission.test.ts > explicit ability-only source admission > rejects all ordinary entry points atomically servant.xiangyu.skill.sc-xiangyu-1/hand/7/true
+ FAIL  |runtime| packages/rules/tests/regression/runtime-ability-only-admission.test.ts > explicit ability-only source admission > rejects all ordinary entry points atomically servant.xiangyu.skill.sc-xiangyu-1/hand/8/false
+ FAIL  |runtime| packages/rules/tests/regression/runtime-ability-only-admission.test.ts > explicit ability-only source admission > rejects all ordinary entry points atomically servant.xiangyu.skill.sc-xiangyu-1/hand/8/true
+ FAIL  |runtime| packages/rules/tests/regression/runtime-ability-only-admission.test.ts > explicit ability-only source admission > rejects all ordinary entry points atomically servant.xiangyu.skill.sc-xiangyu-1/hand/12/false
+ FAIL  |runtime| packages/rules/tests/regression/runtime-ability-only-admission.test.ts > explicit ability-only source admission > rejects all ordinary entry points atomically servant.xiangyu.skill.sc-xiangyu-1/hand/12/true
+ FAIL  |runtime| packages/rules/tests/regression/runtime-ability-only-admission.test.ts > explicit ability-only source admission > rejects all ordinary entry points atomically servant.xiangyu.skill.sc-xiangyu-1/skill/7/false
+ FAIL  |runtime| packages/rules/tests/regression/runtime-ability-only-admission.test.ts > explicit ability-only source admission > rejects all ordinary entry points atomically servant.xiangyu.skill.sc-xiangyu-1/skill/7/true
+ FAIL  |runtime| packages/rules/tests/regression/runtime-ability-only-admission.test.ts > explicit ability-only source admission > rejects all ordinary entry points atomically servant.xiangyu.skill.sc-xiangyu-1/skill/8/false
+ FAIL  |runtime| packages/rules/tests/regression/runtime-ability-only-admission.test.ts > explicit ability-only source admission > rejects all ordinary entry points atomically servant.xiangyu.skill.sc-xiangyu-1/skill/8/true
+ FAIL  |runtime| packages/rules/tests/regression/runtime-ability-only-admission.test.ts > explicit ability-only source admission > rejects all ordinary entry points atomically servant.xiangyu.skill.sc-xiangyu-1/skill/12/false
+ FAIL  |runtime| packages/rules/tests/regression/runtime-ability-only-admission.test.ts > explicit ability-only source admission > rejects all ordinary entry points atomically servant.xiangyu.skill.sc-xiangyu-1/skill/12/true
+Error: Executable compilation rejected unsupported semantics:
+servant.achilles.skill.sc-achilles-1:card:playTiming: Unsupported card play window
+ ❯ packages/rules/src/ability/executable-card-pack.ts:892:13
+    890|     if (compiled.report.length) {
+    891|       const detail = compiled.report.map((issue) => `${issue.cardId}:$…
+    892|       throw new Error(`Executable compilation rejected unsupported sem…
+       |             ^
+    893|     }
+    894|     archive.cards.forEach((rawCard, cardIndex) => {
+ ❯ compileExecutableCardPack packages/rules/src/ability/executable-card-pack.ts:883:12
+ ❯ pack packages/rules/tests/regression/runtime-ability-only-admission.test.ts:21:16
+ ❯ setup packages/rules/tests/regression/runtime-ability-only-admission.test.ts:25:71
+ ❯ packages/rules/tests/regression/runtime-ability-only-admission.test.ts:46:38
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/39]⎯
+
+ FAIL  |runtime| packages/rules/tests/regression/runtime-ability-only-admission.test.ts > explicit ability-only source admission > rejects forged staged confirmation and preserves source/ledger
+Error: Executable compilation rejected unsupported semantics:
+servant.achilles.skill.sc-achilles-1:card:playTiming: Unsupported card play window
+ ❯ packages/rules/src/ability/executable-card-pack.ts:892:13
+    890|     if (compiled.report.length) {
+    891|       const detail = compiled.report.map((issue) => `${issue.cardId}:$…
+    892|       throw new Error(`Executable compilation rejected unsupported sem…
+       |             ^
+    893|     }
+    894|     archive.cards.forEach((rawCard, cardIndex) => {
+ ❯ compileExecutableCardPack packages/rules/src/ability/executable-card-pack.ts:883:12
+ ❯ pack packages/rules/tests/regression/runtime-ability-only-admission.test.ts:21:16
+ ❯ setup packages/rules/tests/regression/runtime-ability-only-admission.test.ts:25:71
+ ❯ packages/rules/tests/regression/runtime-ability-only-admission.test.ts:54:38
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/39]⎯
+
+ FAIL  |runtime| packages/rules/tests/regression/runtime-ability-only-admission.test.ts > explicit ability-only source admission > blocks direct play_source_card effect before any state change
+Error: Executable compilation rejected unsupported semantics:
+servant.achilles.skill.sc-achilles-1:card:playTiming: Unsupported card play window
+ ❯ packages/rules/src/ability/executable-card-pack.ts:892:13
+    890|     if (compiled.report.length) {
+    891|       const detail = compiled.report.map((issue) => `${issue.cardId}:$…
+    892|       throw new Error(`Executable compilation rejected unsupported sem…
+       |             ^
+    893|     }
+    894|     archive.cards.forEach((rawCard, cardIndex) => {
+ ❯ compileExecutableCardPack packages/rules/src/ability/executable-card-pack.ts:883:12
+ ❯ pack packages/rules/tests/regression/runtime-ability-only-admission.test.ts:21:16
+ ❯ setup packages/rules/tests/regression/runtime-ability-only-admission.test.ts:25:71
+ ❯ packages/rules/tests/regression/runtime-ability-only-admission.test.ts:58:30
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/39]⎯
+
+ FAIL  |runtime| packages/rules/tests/regression/runtime-ability-only-admission.test.ts > explicit ability-only source admission > preserves Xiangyu own action ability and public/owner legal-action projection
+Error: Executable compilation rejected unsupported semantics:
+servant.achilles.skill.sc-achilles-1:card:playTiming: Unsupported card play window
+ ❯ packages/rules/src/ability/executable-card-pack.ts:892:13
+    890|     if (compiled.report.length) {
+    891|       const detail = compiled.report.map((issue) => `${issue.cardId}:$…
+    892|       throw new Error(`Executable compilation rejected unsupported sem…
+       |             ^
+    893|     }
+    894|     archive.cards.forEach((rawCard, cardIndex) => {
+ ❯ compileExecutableCardPack packages/rules/src/ability/executable-card-pack.ts:883:12
+ ❯ pack packages/rules/tests/regression/runtime-ability-only-admission.test.ts:21:16
+ ❯ setup packages/rules/tests/regression/runtime-ability-only-admission.test.ts:25:71
+ ❯ packages/rules/tests/regression/runtime-ability-only-admission.test.ts:62:38
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/39]⎯
+
+ FAIL  |runtime| packages/rules/tests/regression/runtime-ability-only-admission.test.ts > explicit ability-only source admission > preserves real printed zero attacks and passive abilities on normally playable cards
+Error: Executable compilation rejected unsupported semantics:
+servant.achilles.skill.sc-achilles-1:card:playTiming: Unsupported card play window
+ ❯ packages/rules/src/ability/executable-card-pack.ts:892:13
+    890|     if (compiled.report.length) {
+    891|       const detail = compiled.report.map((issue) => `${issue.cardId}:$…
+    892|       throw new Error(`Executable compilation rejected unsupported sem…
+       |             ^
+    893|     }
+    894|     archive.cards.forEach((rawCard, cardIndex) => {
+ ❯ compileExecutableCardPack packages/rules/src/ability/executable-card-pack.ts:883:12
+ ❯ pack packages/rules/tests/regression/runtime-ability-only-admission.test.ts:21:16
+ ❯ packages/rules/tests/regression/runtime-ability-only-admission.test.ts:69:11
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/39]⎯
+
+ FAIL  |runtime| packages/rules/tests/regression/runtime-ability-only-admission.test.ts > explicit ability-only source admission > does not let legacy classification restore attack identity
+Error: Executable compilation rejected unsupported semantics:
+servant.achilles.skill.sc-achilles-1:card:playTiming: Unsupported card play window
+ ❯ packages/rules/src/ability/executable-card-pack.ts:892:13
+    890|     if (compiled.report.length) {
+    891|       const detail = compiled.report.map((issue) => `${issue.cardId}:$…
+    892|       throw new Error(`Executable compilation rejected unsupported sem…
+       |             ^
+    893|     }
+    894|     archive.cards.forEach((rawCard, cardIndex) => {
+ ❯ compileExecutableCardPack packages/rules/src/ability/executable-card-pack.ts:883:12
+ ❯ pack packages/rules/tests/regression/runtime-ability-only-admission.test.ts:21:16
+ ❯ setup packages/rules/tests/regression/runtime-ability-only-admission.test.ts:25:71
+ ❯ packages/rules/tests/regression/runtime-ability-only-admission.test.ts:74:38
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/39]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  39 failed (39)
+   Start at  16:13:42
+   Duration  5.49s (transform 1.15s, setup 0ms, collect 1.83s, tests 2.95s, environment 0ms, prepare 101ms)
+

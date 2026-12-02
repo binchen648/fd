@@ -10,22 +10,35 @@ import { stepGameLoop } from '../../src/core/game-loop';
 const incoming = ['servant.astolfo', 'servant.barghest', 'servant.billy', 'servant.hassan', 'servant.hokusai', 'servant.ibaraki', 'servant.muramasa', 'servant.oberon', 'servant.ozymandias', 'servant.siegfried', 'servant.sigurd', 'servant.stheno', 'servant.suzuka', 'servant.tesla', 'servant.xiangyu'] as const;
 describe('Selective servant production intake on the real seven-seat roster', () => {
   it.each([false, true])('Hokusai production deck life grants power once per recipient and returns to its servant (self=%s)', (self) => {
-    const state=createSeededGameState({activeSeats:[1,2,3]});
-    const recipient=self?'p1':'p2';
-    state.round.activePhase='battle';
-    state.round.prioritySeat=1;
-    state.players.find(player=>player.id===recipient)!.servantCardId='servant.hokusai';
-    state.cards=[{instanceId:'life',definitionId:'servant.hokusai.skill.sc-hokusai-4',ownerPlayerId:'p1',controllerPlayerId:'p1',zone:'attack_area',visibility:{scope:'public'}}];
-    initializeAbilityRuntime(state,structuredClone(library.rules) as any);
-    state.abilityRuntime!.cardState.life={active:true,faceDown:false,playedRound:state.round.roundNumber};
-    expect(dispatchAbilityCommand(state,'p1',{type:'activate_ability',cardInstanceId:'life',abilityId:'sc-hokusai-4.outer-god-life'}).ok).toBe(true);
-    expect(state.abilityRuntime!.roundTotalPowerAdjustments.byPlayer).toEqual(self?{p1:6}:{p1:6,p2:6});
-    expect(state.abilityRuntime!.pendingSourceCardReturns).toEqual([expect.objectContaining({sourceCardId:'life',recipientPlayerId:recipient})]);
-    const terminal={id:'production-life-terminal',type:'after_battle_ended',battlePhaseResolutionId:'production-life-phase',battleIds:['b1'],resultIds:['r1'],scoringReceiptIds:['s1'],battleParticipantIds:['p1','p2'],battleOutcomes:[{battlefieldId:'miyama_town',winnerPlayerIds:['p1']}]} as const;
-    processAbilityEvent(state,terminal);
-    expect(state.cards[0]).toMatchObject({ownerPlayerId:recipient,controllerPlayerId:recipient,zone:'discard'});
-    const after=structuredClone(state);
-    processAbilityEvent(state,terminal);
+    const session = createMatchSession({ seed: 20261129, startingServantIds: [...referenceSevenServants] });
+    const state = session.state;
+    const recipient = self ? 'p1' : 'p2';
+    state.players[0]!.servantCardId = self ? 'servant.hokusai' : 'servant.artoriac';
+    state.players[1]!.servantCardId = self ? 'servant.artoriac' : 'servant.hokusai';
+    state.players[0]!.locationId = 'miyama_town';
+    state.players[0]!.mana = 10;
+    state.cards = [
+      { instanceId: 'life', definitionId: 'servant.hokusai.skill.sc-hokusai-4', ownerPlayerId: 'p1', controllerPlayerId: 'p1', zone: 'hand', visibility: { scope: 'owner_only', ownerPlayerId: 'p1' } },
+      { instanceId: 'atk', definitionId: 'basic.strength.2', ownerPlayerId: 'p1', controllerPlayerId: 'p1', zone: 'hand', visibility: { scope: 'owner_only', ownerPlayerId: 'p1' } },
+    ];
+    delete state.abilityRuntime;
+    initializeAbilityRuntime(state, structuredClone(library.rules) as any);
+    state.round = { roundNumber: 1, activePhase: 'action', prioritySeat: 1, startingSeat: 1 };
+    state.modeState = { actionTurns: { version: 1, round: 1, byPlayer: { p1: { movement: 'skipped', regularPlay: 'pending' } } } };
+
+    expect(session.dispatchPlayerAction('p1', { type: 'stage_attack_card', cardInstanceId: 'life' }).ok).toBe(true);
+    expect(session.dispatchPlayerAction('p1', { type: 'stage_attack_card', cardInstanceId: 'atk' }).ok).toBe(true);
+    expect(session.dispatchPlayerAction('p1', { type: 'confirm_staged_attack' }).ok).toBe(true);
+
+    expect(state.cards.find(c => c.instanceId === 'life')).toMatchObject({ zone: 'attack_area', visibility: { scope: 'public' } });
+    expect(state.abilityRuntime!.cardState.life).toMatchObject({ active: true, faceDown: false });
+    expect(state.abilityRuntime!.roundTotalPowerAdjustments.byPlayer).toEqual(self ? { p1: 6 } : { p1: 6, p2: 6 });
+    expect(state.abilityRuntime!.pendingSourceCardReturns).toEqual([expect.objectContaining({ sourceCardId: 'life', recipientPlayerId: recipient })]);
+    const terminal = { id: 'production-life-terminal', type: 'after_battle_ended', battlePhaseResolutionId: 'production-life-phase', battleIds: ['b1'], resultIds: ['r1'], scoringReceiptIds: ['s1'], battleParticipantIds: ['p1', 'p2'], battleOutcomes: [{ battlefieldId: 'miyama_town', winnerPlayerIds: ['p1'] }] } as const;
+    processAbilityEvent(state, terminal);
+    expect(state.cards.find(c => c.instanceId === 'life')).toMatchObject({ ownerPlayerId: recipient, controllerPlayerId: recipient, zone: 'discard' });
+    const after = structuredClone(state);
+    processAbilityEvent(state, terminal);
     expect(state).toEqual(after);
   });
   it.each([false, true])('Siegfried armor uses the production pre-entry engagement guard (engaged=%s)', (engaged) => {

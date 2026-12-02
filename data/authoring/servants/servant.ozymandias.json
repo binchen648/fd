@@ -173,13 +173,10 @@
       "printedText": "被动/行动阶段：花费4点魔力，将此牌放置于你所在的地点。此牌被放置后的地点若为战场，你对手的特殊或宝具牌于此处+3魔力消耗（最大为12）。你位于此处时，对手无法以移动进入或离开此地点。",
       "cardFace": {
         "typeLabel": "被动",
-        "attributes": [],
-        "cost": 0,
-        "basePower": 0
+        "attributes": []
       },
       "playTiming": {
-        "phase": "action",
-        "window": "controller_play_card_window"
+        "mode": "ability_only"
       },
       "playRequirements": [],
       "abilities": [
@@ -356,8 +353,8 @@
           "特殊",
           "宝具"
         ],
-        "cost": 2,
-        "basePower": 10
+        "cost": 0,
+        "basePower": 8
       },
       "playTiming": {
         "phase": "action",
