@@ -74,10 +74,11 @@ import type {
   ExecutableCardDefinition,
   ExecutableCharacterDefinition,
   LegalAction,
+  SafeEvent,
 } from './ability/types';
 import type { GameState, PhaseName } from './schema/game';
 import type { CompiledPlaytestContentLibrary } from '@fd/content';
-import { resolveBattlefield, projectCurrentPlayerPowers } from './core/combat-resolver';
+import { resolveBattlefield, projectCurrentPlayerPowers, projectCurrentPlayerPowerBreakdowns } from './core/combat-resolver';
 import { applyBattleScoring } from './core/scoring-resolver';
 import { canOccupyLocation, getEnabledLocations } from './core/map-engine';
 import { canViewFaceDownEvents, canViewOpponentDiscard, grantMana, rulerSealMovementLocked } from './core/rule-overrides';
@@ -189,6 +190,39 @@ export interface MatchZoneProjection {
   bottomCard?: { id: string; name: string; rulesText?: string };
 }
 
+export interface ProjectedVisualEvent {
+  eventId: string;
+  seq: number;
+  kind:
+    | 'card_played'
+    | 'ability_activated'
+    | 'resource_delta'
+    | 'true_name_revealed'
+    | 'command_spell_used'
+    | 'events_unsealed'
+    | 'moon_cell_changed'
+    | 'residue_anchored'
+    | 'effect_defeat_timing'
+    | 'immunity_shield'
+    | 'vp_source_label'
+    | 'temporary_remove_started'
+    | 'temporary_remove_returned';
+  actorPlayerId?: string;
+  targetPlayerIds?: string[];
+  locationId?: LocationId;
+  resource?: 'MANA' | 'VP' | 'POWER';
+  delta?: number;
+  sealIndex?: 0 | 1 | 2;
+  defeatTiming?: 'immediate_in_phase' | 'post_battle_settlement';
+  immunityKind?: 'luck_ignore_defeat' | 'immune_to_other_player_abilities';
+  vpSourceLabelZh?: string;
+  cardInstanceId?: string;
+  definitionId?: string;
+  cardName?: string;
+  returnZone?: 'skill' | 'discard';
+  visibility?: 'public' | 'owner_only';
+}
+
 export interface MatchClientState {
   matchId: string;
   contentPack: { id: string; version: number; definitionHash: string };
@@ -202,6 +236,8 @@ export interface MatchClientState {
   zones: MatchZoneProjection[];
   pendingReveal?: { kind: 'situation' | 'event'; id: string; name: string; rulesText?: string; locationId?: LocationId };
   logs: MatchSessionLogEntry[];
+  latestVisualEventSeq?: number;
+  recentVisualEvents?: ProjectedVisualEvent[];
   replay: Array<{ id: string; round: number; phase: PhaseName; revision: number; label: string }>;
   battleBreakdowns: GameState['battleResults'];
   outcome?: StandardMatchOutcome;
@@ -227,6 +263,8 @@ export interface MatchReplayStateSnapshot {
   battlefieldAttackOfferServerAuthority?: BattlefieldAttackOfferServerAuthoritySeal;
   battleCloseDrawPlayServerAuthority?: BattleCloseDrawPlayServerAuthoritySeal;
   logs: MatchSessionLogEntry[];
+  latestVisualEventSeq?: number;
+  recentVisualEvents?: ProjectedVisualEvent[];
   battleHistory: GameState['battleResults'];
   consumedDirectiveCount: number;
   stopReason?: MatchPauseReason;
@@ -249,6 +287,8 @@ export interface MatchSessionSnapshot {
   /** Authenticated replay membership for durable host/room persistence; host scope and secret remain external. */
   opponentCloseToOneReplayManifest?: OpponentCloseToOneReplayManifestSeal;
   logs: MatchSessionLogEntry[];
+  latestVisualEventSeq?: number;
+  recentVisualEvents?: ProjectedVisualEvent[];
   replay: MatchClientState['replay'];
   replaySnapshots: MatchReplayStateSnapshot[];
   battleHistory: GameState['battleResults'];
@@ -2172,6 +2212,8 @@ export class MatchSession {
   private consumedDirectiveCount = 0;
   private seenFingerprints = new Map<string, number>();
   private replayCaptureEnabled = true;
+  private visualEvents: ProjectedVisualEvent[] = [];
+  private visualEventSeq = 0;
 
   constructor(
     config: MatchSessionConfig = {},
@@ -2248,11 +2290,25 @@ export class MatchSession {
     const sharedCommand = privateInteractionMutation || command.type === 'stage_attack_card'
       ? { type: command.type, privateSelection: 'redacted' }
       : command as Record<string, unknown>;
+    const newEvents = result.events.length ? (this.state.abilityRuntime?.events.slice(beforeEventCount) ?? []) : [];
     this.record(result.ok ? 'dispatch_ok' : 'dispatch_rejected', `${playerId}:${command.type}`, {
       command: sharedCommand,
-      ...(result.events.length ? { events: (this.state.abilityRuntime?.events.slice(beforeEventCount) ?? []) as unknown as Record<string, unknown>[] } : {}),
+      ...(newEvents.length ? { events: newEvents as unknown as Record<string, unknown>[] } : {}),
       rejection: result.rejection,
     });
+    if (result.ok) {
+      if (newEvents.length) this.captureAbilityVisualEvents(playerId, newEvents);
+      if ((command.type === 'confirm_staged_attack' || command.type === 'play_card') &&
+          !newEvents.some(ev => ev.type === 'card_played' || ev.type === 'on_card_played')) {
+        const loc = this.state.players.find(p => p.id === playerId)?.locationId;
+        this.emitVisualEvent({
+          kind: 'card_played',
+          actorPlayerId: playerId,
+          ...(loc ? { locationId: loc } : {}),
+          visibility: 'public',
+        });
+      }
+    }
     this.consumeAppliedDirectives();
     if (resolvingReveal && !this.hasPendingInteraction(this.state)) {
       if (this.state.round.activePhase === 'round_start') this.startRound(this.state.round.roundNumber, this.state, this.state.round.startingSeat);
@@ -2348,13 +2404,16 @@ export class MatchSession {
     if (this.standardOutcome()) return { ...view, legalActions: [] };
     if (this.battleSettlementInProgress()) view.legalActions = view.legalActions.filter(action =>
       ['choose_target', 'resolve_response', 'decline_this_window'].includes(action.type));
-    if (this.state.round.activePhase === 'action') {
-      const declaredPlayerIds = view.players.filter(player => actionTurnProgress(this.state, player.id)?.regularPlay === 'complete').map(player => player.id);
-      const powers = projectCurrentPlayerPowers(this.state, declaredPlayerIds);
+    if (this.state.round.activePhase === 'action' || this.state.round.activePhase === 'battle') {
+      const targetPlayerIds = this.state.round.activePhase === 'battle'
+        ? view.players.map(player => player.id)
+        : view.players.filter(player => actionTurnProgress(this.state, player.id)?.regularPlay === 'complete').map(player => player.id);
+      const breakdowns = projectCurrentPlayerPowerBreakdowns(this.state, targetPlayerIds);
       for (const projectedPlayer of view.players) {
-        const power = powers[projectedPlayer.id];
-        if (power !== undefined) projectedPlayer.totalPower = power;
+        const breakdown = breakdowns[projectedPlayer.id];
+        if (breakdown !== undefined) projectedPlayer.totalPower = breakdown.effectivePower;
       }
+      if (Object.keys(breakdowns).length) view.battlePowerBreakdownsByPlayer = breakdowns;
     }
     return view;
   }
@@ -2717,6 +2776,11 @@ export class MatchSession {
       ...(reveal && revealedCard ? { pendingReveal: { kind: reveal.kind, ...revealCardDetails(revealedCard),
         ...(reveal.kind === 'event' ? { locationId: reveal.locationId } : {}) } } : {}),
       logs: this.logs.slice(-80).map(entry => this.projectLogEntry(entry, playerId)),
+      latestVisualEventSeq: this.visualEventSeq,
+      recentVisualEvents: this.visualEvents
+        .filter(ev => ev.visibility !== 'owner_only' || ev.actorPlayerId === playerId)
+        .slice(-40)
+        .map(({ visibility: _v, ...rest }) => rest),
       replay: recentReplay,
       battleBreakdowns: this.battleHistory.map(battle => {
         const { militaryAdjustments: _retired, ...current } =
@@ -2728,6 +2792,125 @@ export class MatchSession {
       ...(this.stopReason ? { stopReason: this.stopReason } : {}),
       ...(this.rejection ? { rejection: this.rejection } : {}),
     };
+  }
+
+  private emitVisualEvent(event: Omit<ProjectedVisualEvent, 'eventId' | 'seq'>): void {
+    const seq = ++this.visualEventSeq;
+    this.visualEvents.push({
+      ...event,
+      seq,
+      eventId: `evt:${seq}:${event.kind}`,
+    });
+    if (this.visualEvents.length > 128) {
+      this.visualEvents = this.visualEvents.slice(-128);
+    }
+  }
+
+  private captureAbilityVisualEvents(actorPlayerId: string, events: readonly SafeEvent[]): void {
+    for (const ev of events) {
+      const targetPlayer = ev.playerId ?? actorPlayerId;
+      const locationId = this.state.players.find(p => p.id === targetPlayer)?.locationId;
+      if (ev.type === 'mana_adjusted' && typeof ev.delta === 'number' && ev.delta !== 0) {
+        this.emitVisualEvent({
+          kind: 'resource_delta',
+          actorPlayerId: targetPlayer,
+          targetPlayerIds: [targetPlayer],
+          ...(locationId ? { locationId } : {}),
+          resource: 'MANA',
+          delta: ev.delta,
+          visibility: 'public',
+        });
+      } else if (ev.type === 'vp_adjusted' && typeof ev.delta === 'number' && ev.delta !== 0) {
+        this.emitVisualEvent({
+          kind: 'resource_delta',
+          actorPlayerId: targetPlayer,
+          targetPlayerIds: [targetPlayer],
+          ...(locationId ? { locationId } : {}),
+          resource: 'VP',
+          delta: ev.delta,
+          visibility: 'public',
+        });
+        if (ev.delta > 0) {
+          this.emitVisualEvent({
+            kind: 'vp_source_label',
+            actorPlayerId: targetPlayer,
+            targetPlayerIds: [targetPlayer],
+            ...(locationId ? { locationId } : {}),
+            resource: 'VP',
+            delta: ev.delta,
+            vpSourceLabelZh: ev.details?.sourceLabel ?? ev.sourceCardId ?? '能力结算',
+            visibility: 'public',
+          });
+        }
+      } else if (ev.type === 'servant_true_name_revealed') {
+        this.emitVisualEvent({
+          kind: 'true_name_revealed',
+          actorPlayerId: targetPlayer,
+          targetPlayerIds: [targetPlayer],
+          ...(locationId ? { locationId } : {}),
+          visibility: 'public',
+        });
+      } else if (ev.type === 'command_seals_adjusted') {
+        this.emitVisualEvent({
+          kind: 'command_spell_used',
+          actorPlayerId: targetPlayer,
+          targetPlayerIds: [targetPlayer],
+          ...(locationId ? { locationId } : {}),
+          visibility: 'public',
+        });
+      } else if (ev.type === 'effect_defeat_applied') {
+        this.emitVisualEvent({
+          kind: 'effect_defeat_timing',
+          actorPlayerId,
+          targetPlayerIds: [targetPlayer],
+          ...(locationId ? { locationId } : {}),
+          defeatTiming: this.state.round.activePhase === 'battle' ? 'post_battle_settlement' : 'immediate_in_phase',
+          visibility: 'public',
+        });
+      } else if (ev.type === 'defeat_ignored' || ev.type === 'immune_to_defeat_triggered' || ev.type === 'ability_immunity_triggered') {
+        this.emitVisualEvent({
+          kind: 'immunity_shield',
+          actorPlayerId: targetPlayer,
+          targetPlayerIds: [targetPlayer],
+          ...(locationId ? { locationId } : {}),
+          immunityKind: ev.type === 'ability_immunity_triggered' ? 'immune_to_other_player_abilities' : 'luck_ignore_defeat',
+          visibility: 'public',
+        });
+      } else if (ev.type === 'card_played' || ev.type === 'on_card_played') {
+        this.emitVisualEvent({
+          kind: 'card_played',
+          actorPlayerId: targetPlayer,
+          ...(locationId ? { locationId } : {}),
+          visibility: 'public',
+        });
+      } else if (ev.type === 'ability_activated') {
+        this.emitVisualEvent({
+          kind: 'ability_activated',
+          actorPlayerId: targetPlayer,
+          ...(locationId ? { locationId } : {}),
+          visibility: 'public',
+        });
+      } else if (ev.type === 'card_temporarily_removed_and_replaced' && ev.details?.removedCardId) {
+        const returnZone = ev.details.returnZone === 'skill' || ev.details.returnZone === 'discard'
+          ? ev.details.returnZone : undefined;
+        this.emitVisualEvent({
+          kind: 'temporary_remove_started',
+          actorPlayerId: targetPlayer,
+          targetPlayerIds: [ev.details.removedOwnerPlayerId ?? targetPlayer],
+          ...(locationId ? { locationId } : {}),
+          cardInstanceId: ev.details.removedCardId,
+          ...(ev.details.removedDefinitionId ? { definitionId: ev.details.removedDefinitionId } : {}),
+          ...(ev.details.removedCardName ? { cardName: ev.details.removedCardName } : {}),
+          ...(returnZone ? { returnZone } : {}),
+          visibility: 'public',
+        });
+      }
+    }
+  }
+
+  private resetVisualEventsFromLogs(): void {
+    this.visualEventSeq = this.logs.length;
+    this.visualEvents = [];
   }
 
   private projectLogEntry(entry: MatchSessionLogEntry, viewerId: string): MatchSessionLogEntry {
@@ -2893,6 +3076,7 @@ export class MatchSession {
     this.installRestoredState(candidateState);
     if (!actionTurnProgress(this.state, this.humanPlayerId)) initializeActionTurns(this.state);
     this.logs = candidateLogs;
+    this.resetVisualEventsFromLogs();
     this.battleHistory = candidateBattleHistory;
     this.consumedDirectiveCount = snapshot.consumedDirectiveCount;
     this.stopReason = snapshot.stopReason;
@@ -3251,6 +3435,24 @@ export class MatchSession {
         delete this.state.abilityRuntime.cardState[card.instanceId]!.temporaryRemovedUntilRoundEnd;
       }
       clearTransientCardTransformState(this.state, card.instanceId);
+      const returnedName = this.state.abilityRuntime?.pack.cards[card.definitionId]?.name ?? card.definitionId;
+      this.record('temporary_remove_returned', `${card.instanceId}:returned:${tempRemoved.returnZone}`, {
+        cardInstanceId: card.instanceId,
+        definitionId: card.definitionId,
+        cardName: returnedName,
+        ownerPlayerId: card.ownerPlayerId,
+        returnZone: tempRemoved.returnZone,
+      });
+      this.emitVisualEvent({
+        kind: 'temporary_remove_returned',
+        actorPlayerId: card.ownerPlayerId,
+        targetPlayerIds: [card.ownerPlayerId],
+        cardInstanceId: card.instanceId,
+        definitionId: card.definitionId,
+        cardName: returnedName,
+        returnZone: tempRemoved.returnZone,
+        visibility: 'public',
+      });
     }
   }
 

@@ -469,6 +469,10 @@ export interface CardRuntimeState {
   removeAfterBattleRound?: number;
   removeAtRoundEnd?: true;
   temporaryRemovedUntilRoundEnd?: { round: number; returnZone: 'skill' | 'discard' };
+  /** F05-TOKEN: card-attached runtime tokens. */
+  tokens?: RuntimeTokenInstance[];
+  /** Tracks which accumulation counter caused this card to be moved to removed_from_game (e.g. muramasa_tameshigiri_power). */
+  removedForCounterKey?: string;
 }
 export interface RulerSealBinding {
   id: string; issuerPlayerId: PlayerId; boundPlayerId: PlayerId; sourceCardId: string; abilityId: string;
@@ -606,6 +610,79 @@ export interface AbilityRuntime {
 
   playRulesVersion: PlayRulesVersion;
   playCounters: RoundPlayCounters;
+  /** F05-EXPOSURE: authoritative card exposure ledger for public vs private_viewers history. */
+  cardExposureLedger?: CardExposureLedgerEntry[];
+}
+export type CardPlayLifecycleState =
+  | 'playable'
+  | 'temporarily_unavailable'
+  | 'exhausted_for_round'
+  | 'exhausted_for_match';
+export type AbilityUsageLifecycleState =
+  | 'available'
+  | 'temporarily_unavailable'
+  | 'used_this_round'
+  | 'exhausted_for_match';
+export interface ProjectedAbilityState {
+  cardInstanceId: string;
+  abilityId: string;
+  category: 'passive_continuous' | 'phase_action' | 'residual_phase_action' | 'triggered';
+  passiveStatus?: 'active' | 'inactive' | 'suppressed';
+  usageState?: AbilityUsageLifecycleState;
+}
+export interface CardExposureLedgerEntry {
+  instanceId: string;
+  definitionId: string;
+  ownerPlayerId: PlayerId;
+  scope: 'public' | 'private_viewers';
+  viewerIds: PlayerId[];
+  ownerNotified: boolean;
+  firstExposedRound: number;
+}
+export interface ProjectedExposedCardEntry {
+  instanceId: string;
+  definitionId: string;
+  ownerPlayerId: PlayerId;
+  scope: 'public' | 'private_viewers';
+  firstExposedRound: number;
+}
+export interface ProjectedToken {
+  id: string;
+  labelZh: string;
+  stacks: number;
+  tone: 'buff' | 'debuff' | 'neutral';
+  visibility: 'public' | 'owner_only';
+  cleanup: 'expire_at_round_end' | 'while_source_active' | 'manual' | 'permanent';
+  expiresAtRound?: number;
+  summaryZh?: string;
+}
+export type RuntimeTokenInstance = ProjectedToken;
+export type ResidualBindingTarget =
+  | { kind: 'player'; playerId: PlayerId }
+  | { kind: 'location'; locationId: string }
+  | { kind: 'global' };
+export interface ProjectedResidualMeta {
+  isResidual: true;
+  ownerPlayerId: PlayerId;
+  controllerPlayerId: PlayerId;
+  bindingTarget: ResidualBindingTarget;
+  currentLocationId?: string;
+  cleanupPolicy: 'remain_active' | 'expire_after_duration' | 'close_at_round_end' | 'discard_at_round_end' | 'manual';
+  hasActivePhaseAbility: boolean;
+}
+export interface BattlePowerBreakdownProjection {
+  basePower: number;
+  totalModifier: number;
+  effectivePower: number;
+  modifiers: Array<{ source: string; label: string; value: number }>;
+}
+export interface DerivedReferenceCardView {
+  ownerPlayerId: PlayerId;
+  definitionId: string;
+  name: string;
+  cardType: string;
+  printedText: string;
+  cardFace: RuleNode;
 }
 export interface PlayCardAction { type: 'play_card'; cardInstanceId: string; faceDown?: boolean }
 export interface StageAttackCardAction { type: 'stage_attack_card'; cardInstanceId: string; faceDown?: boolean }
@@ -644,9 +721,13 @@ export interface AbilityPlayerView {
   terrainSlots?: Record<string,{bonuses:number[];occupants:Array<string|null>}>;
   revision: number; phase: PhaseName; round: number; legalActions: LegalAction[];
   actionTurn?: ActionTurnProgress;
-  players: { id: PlayerId; seat: number; mana: number; vp: number; commandSpells?: number; effectDefeated?: boolean; locationId?: string; totalPower?: number; masterCardId: string; handCount: number; deckCount: number; servantPackage?: ServantPackage }[];
-  cards: { instanceId: string; definitionId?: string; ownerPlayerId: PlayerId; controllerPlayerId?: PlayerId; zone: string; publiclyVisible?: boolean; currentManaCost?: number | null; faceDown?: boolean; reversed?: boolean; attributeOverrides?: string[]; boardLocationId?: string; temporaryAttack?: { name: string; cost?: number; basePower?: number; attributes: string[]; basic: boolean; printedText?: string } }[];
-  stagedAttacks?: { playerId: PlayerId; cards: PlayCardAction[] }[];
+  players: { id: PlayerId; seat: number; mana: number; vp: number; commandSpells?: number; effectDefeated?: boolean; locationId?: string; totalPower?: number; masterCardId: string; handCount: number; deckCount: number; servantPackage?: ServantPackage; tokens?: ProjectedToken[] }[];
+  cards: { instanceId: string; definitionId?: string; ownerPlayerId: PlayerId; controllerPlayerId?: PlayerId; zone: string; publiclyVisible?: boolean; currentManaCost?: number | null; currentPower?: number; faceDown?: boolean; reversed?: boolean; attributeOverrides?: string[]; boardLocationId?: string; temporaryAttack?: { name: string; cost?: number; basePower?: number; attributes: string[]; basic: boolean; printedText?: string }; requiredAdditionalPlay?: boolean; playLifecycle?: CardPlayLifecycleState; exhaustedReasonZh?: string; abilityUsageStates?: Array<{ abilityId: string; state: AbilityUsageLifecycleState }>; ownerKnownExposure?: 'none' | 'public_revealed' | 'rule_authorized_peek_notice'; tokens?: ProjectedToken[]; residual?: ProjectedResidualMeta; removedForCounterKey?: string }[];
+  stagedAttacks?: { playerId: PlayerId; cards: Array<PlayCardAction & { slotKind?: 'ordinary' | 'additional' }> }[];
+  abilityStates?: ProjectedAbilityState[];
+  exposedIntelByPlayer?: Record<PlayerId, ProjectedExposedCardEntry[]>;
+  battlePowerBreakdownsByPlayer?: Record<PlayerId, BattlePowerBreakdownProjection>;
+  derivedReferenceCards?: DerivedReferenceCardView[];
   pendingDecision?: {
     id: string; candidates: string[]; min: number; max: number;
     playBudget?: { mana: number; costs: Record<string, number> };

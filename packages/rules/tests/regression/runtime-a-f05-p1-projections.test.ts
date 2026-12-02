@@ -1,0 +1,203 @@
+import { describe, expect, it } from 'vitest';
+import * as rules from '../../src/index';
+
+describe('A-F05-P1-PROJECTIONS: RFC-F05-TOKEN, RFC-F05-RESIDUAL, Battle totalPower & Breakdown', () => {
+  it('RFC-F05-TOKEN: projects player tokens (reaction, ruler.seal, activeStatuses) and card-attached tokens while hiding hidden card tokens', () => {
+    const session = rules.createMatchSession({ seed: 20261202, humanPlayerId: 'p1', humanPlayerIds: ['p1', 'p2'], restorePackKind: 'trusted_authoring_fixture' });
+    const state = session.state;
+    const basePack = state.abilityRuntime!.pack;
+    state.players[0]!.locationId = 'miyama_town';
+    state.players[1]!.locationId = 'miyama_town';
+    state.cards = [
+      { instanceId: 'p1-pub', definitionId: 'basic.strength.2', ownerPlayerId: 'p1', controllerPlayerId: 'p1', zone: 'attack_area', visibility: { scope: 'public' } },
+      { instanceId: 'p1-hid', definitionId: 'basic.agility.2', ownerPlayerId: 'p1', controllerPlayerId: 'p1', zone: 'attack_area', visibility: { scope: 'owner_only', ownerPlayerId: 'p1' } },
+    ];
+    delete state.abilityRuntime;
+    rules.initializeAbilityRuntime(state, basePack);
+
+    state.abilityRuntime!.structuredPlayerFlagsByPlayer = { p1: { 'xiangyu.reaction': 3 } };
+    state.abilityRuntime!.rulerSealBindings = [
+      { id: 'rs-1', issuerPlayerId: 'p2', boundPlayerId: 'p1', sourceCardId: 's1', abilityId: 'a1', grantedRound: 1, spent: false },
+    ];
+    state.abilityRuntime!.cardState['p1-pub'] = {
+      active: true, faceDown: false, playedRound: 1,
+      tokens: [{ id: 'buff.power', labelZh: '增威', stacks: 2, tone: 'buff', visibility: 'public', cleanup: 'expire_at_round_end', expiresAtRound: 1 }],
+    };
+    state.abilityRuntime!.cardState['p1-hid'] = {
+      active: false, faceDown: true, playedRound: 1,
+      tokens: [{ id: 'secret.mark', labelZh: '暗印', stacks: 1, tone: 'neutral', visibility: 'owner_only', cleanup: 'manual' }],
+    };
+
+    const p1View = rules.projectAbilityState(state, 'p1');
+    const p2View = rules.projectAbilityState(state, 'p2');
+
+    const p1Tokens = p1View.players.find(p => p.id === 'p1')?.tokens ?? [];
+    expect(p1Tokens.find(t => t.id === 'xiangyu.reaction')?.stacks).toBe(3);
+    expect(p1Tokens.find(t => t.id === 'ruler.seal')?.stacks).toBe(1);
+
+    expect(p1View.cards.find(c => c.instanceId === 'p1-pub')?.tokens?.[0]?.id).toBe('buff.power');
+    expect(p1View.cards.find(c => c.instanceId === 'p1-pub')?.currentPower).toBe(2);
+    expect(p1View.cards.find(c => c.instanceId === 'p1-hid')?.tokens?.[0]?.id).toBe('secret.mark');
+    expect(p2View.cards.some(c => c.tokens?.some(t => t.id === 'secret.mark'))).toBe(false);
+  });
+
+  it('RFC-F05-RESIDUAL: projects 4-tuple residual metadata for location-bound and player-bound cards including controller transfer', () => {
+    const archive = {
+      schemaVersion: 'fd-card-authoring-v1',
+      id: 'servant.f05.residual.fixture',
+      name: 'F05 Residual Fixture',
+      class: 'Lancer',
+      cards: [
+        {
+          id: 'fixture.player-residual',
+          name: '玩家绑定残留牌',
+          cardType: 'servant_skill',
+          cardFace: { typeLabel: '魔术', attributes: ['魔术'], cost: 0, basePower: 0 },
+          playTiming: { phase: 'action', window: 'controller_play_card_window' },
+          playRequirements: [],
+          abilities: [
+            {
+              id: 'player-residual.aura',
+              kind: 'residual',
+              printedClause: '残留：持续生效。',
+              activation: { trigger: 'on_card_played', opens: 'immediate' },
+              conditions: [],
+              targets: [],
+              cost: [],
+              effects: [],
+              creates: [],
+              ruleModifiers: [],
+              lifecycle: { starts: 'immediate', duration: 'while_card_active', cleanup: 'remain_active' },
+              responseWindow: {},
+              limit: {},
+              visibility: {},
+              execution: { mode: 'automatic', allowedOperations: [] },
+            },
+          ],
+        },
+      ],
+    };
+
+    const loaded = rules.loadAuthoringJson(archive);
+    expect(loaded.report.filter(r => r.status === 'unsupported')).toEqual([]);
+
+    const session = rules.createMatchSession({ seed: 20261202, humanPlayerId: 'p1', humanPlayerIds: ['p1', 'p2'], restorePackKind: 'trusted_authoring_fixture' });
+    const state = session.state;
+    const basePack = state.abilityRuntime!.pack;
+    state.players[0]!.locationId = 'shinto';
+    state.players[1]!.locationId = 'miyama_town';
+    state.cards = [
+      { instanceId: 'loc-res', definitionId: 'fixture.player-residual', ownerPlayerId: 'p1', controllerPlayerId: 'p1', zone: 'field', visibility: { scope: 'public' } },
+      { instanceId: 'plr-res', definitionId: 'fixture.player-residual', ownerPlayerId: 'p1', controllerPlayerId: 'p2', zone: 'attack_area', visibility: { scope: 'public' } },
+    ];
+    delete state.abilityRuntime;
+    rules.initializeAbilityRuntime(state, { ...basePack, cards: { ...basePack.cards, ...loaded.cards } });
+    state.abilityRuntime!.cardState['loc-res'] = { active: true, faceDown: false, playedRound: 1, boardLocationId: 'miyama_town' };
+    state.abilityRuntime!.cardState['plr-res'] = { active: true, faceDown: false, playedRound: 1 };
+
+    const view = rules.projectAbilityState(state, 'p1');
+    expect(view.cards.find(c => c.instanceId === 'loc-res')?.residual).toEqual({
+      isResidual: true,
+      ownerPlayerId: 'p1',
+      controllerPlayerId: 'p1',
+      bindingTarget: { kind: 'location', locationId: 'miyama_town' },
+      currentLocationId: 'miyama_town',
+      cleanupPolicy: 'remain_active',
+      hasActivePhaseAbility: false,
+    });
+    expect(view.cards.find(c => c.instanceId === 'plr-res')?.residual).toEqual({
+      isResidual: true,
+      ownerPlayerId: 'p1',
+      controllerPlayerId: 'p2',
+      bindingTarget: { kind: 'player', playerId: 'p2' },
+      currentLocationId: 'miyama_town',
+      cleanupPolicy: 'remain_active',
+      hasActivePhaseAbility: false,
+    });
+  });
+
+  it('Battle totalPower & breakdown: MatchSession continuously projects totalPower and battlePowerBreakdownsByPlayer in battle phase', () => {
+    const session = rules.createMatchSession({ seed: 20261202, humanPlayerId: 'p1', humanPlayerIds: ['p1', 'p2'], restorePackKind: 'trusted_authoring_fixture' });
+    const state = session.state;
+    const basePack = state.abilityRuntime!.pack;
+    state.players[0]!.locationId = 'miyama_town';
+    state.players[1]!.locationId = 'miyama_town';
+    state.cards = [
+      { instanceId: 'p1-atk', definitionId: 'basic.strength.5', ownerPlayerId: 'p1', controllerPlayerId: 'p1', zone: 'attack_area', visibility: { scope: 'public' } },
+    ];
+    delete state.abilityRuntime;
+    rules.initializeAbilityRuntime(state, basePack);
+    state.abilityRuntime!.cardState['p1-atk'] = { active: true, faceDown: false, playedRound: 1, paidManaOnPlay: 1 };
+    state.abilityRuntime!.roundTotalPowerAdjustments = { round: 1, byPlayer: { p1: 4 } };
+    state.round = { roundNumber: 1, activePhase: 'battle', prioritySeat: 1, startingSeat: 1 };
+
+    const view = session.getPlayerView('p1');
+    const breakdown = view.battlePowerBreakdownsByPlayer?.p1;
+    expect(breakdown).toBeDefined();
+    expect(breakdown!.basePower).toBe(9);
+    expect(breakdown!.effectivePower).toBe(breakdown!.basePower + breakdown!.totalModifier);
+    expect(view.players.find(p => p.id === 'p1')?.totalPower).toBe(breakdown!.effectivePower);
+  });
+
+  it('Muramasa Tameshigiri: projects removedForCounterKey on removed_from_game cards, player token, and live currentPower on Tsumukari', () => {
+    const session = rules.createMatchSession({ seed: 20261202, humanPlayerId: 'p1', humanPlayerIds: ['p1', 'p2'], restorePackKind: 'production_executable' });
+    const state = session.state;
+    const basePack = state.abilityRuntime!.pack;
+    state.players[0]!.servantCardId = 'servant.muramasa';
+    state.players[0]!.locationId = 'miyama_town';
+    state.players[1]!.locationId = 'miyama_town';
+    state.cards = [
+      { instanceId: 'm-s2', definitionId: 'servant.muramasa.skill.sc-muramasa-2', ownerPlayerId: 'p1', controllerPlayerId: 'p1', zone: 'attack_area', visibility: { scope: 'public' } },
+      { instanceId: 'm-s1', definitionId: 'servant.muramasa.skill.sc-muramasa-1', ownerPlayerId: 'p1', controllerPlayerId: 'p1', zone: 'skill', visibility: { scope: 'owner_only', ownerPlayerId: 'p1' } },
+      { instanceId: 'h-3', definitionId: 'basic.strength.3', ownerPlayerId: 'p1', controllerPlayerId: 'p1', zone: 'hand', visibility: { scope: 'owner_only', ownerPlayerId: 'p1' } },
+      { instanceId: 'h-5', definitionId: 'basic.strength.5', ownerPlayerId: 'p1', controllerPlayerId: 'p1', zone: 'hand', visibility: { scope: 'owner_only', ownerPlayerId: 'p1' } },
+    ];
+    delete state.abilityRuntime;
+    rules.initializeAbilityRuntime(state, basePack);
+    state.abilityRuntime!.cardState['m-s2'] = { active: true, faceDown: false, playedRound: 1, paidManaOnPlay: 5 };
+    state.round = { roundNumber: 1, activePhase: 'battle', prioritySeat: 1, startingSeat: 1 };
+
+    // Before Tameshigiri: Tsumukari currentPower is 0
+    expect(session.getPlayerView('p1').cards.find(c => c.instanceId === 'm-s1')?.currentPower).toBe(0);
+
+    // Activate Tameshigiri battle ability and select h-3 + h-5
+    const tameshigiriId = basePack.cards['servant.muramasa.skill.sc-muramasa-2']!.abilities.find(a => a.activation.phase === 'combat')!.id;
+    const act = session.dispatchPlayerAction('p1', { type: 'activate_ability', cardInstanceId: 'm-s2', abilityId: tameshigiriId });
+    expect(act.ok, JSON.stringify(act.rejection)).toBe(true);
+    const decisionId = session.getPlayerView('p1').pendingDecision!.id;
+    const choose = session.dispatchPlayerAction('p1', { type: 'choose_target', decisionId, selectedIds: ['h-3', 'h-5'] });
+    expect(choose.ok, JSON.stringify(choose.rejection)).toBe(true);
+
+    const afterView = session.getPlayerView('p1');
+    expect(afterView.cards.find(c => c.instanceId === 'm-s1')?.currentPower).toBe(8);
+    expect(afterView.players.find(p => p.id === 'p1')?.tokens?.find(t => t.id === 'muramasa.tameshigiri_power')?.stacks).toBe(8);
+    expect(afterView.cards.find(c => c.instanceId === 'h-3')?.removedForCounterKey).toBe('muramasa_tameshigiri_power');
+    expect(afterView.cards.find(c => c.instanceId === 'h-5')?.removedForCounterKey).toBe('muramasa_tameshigiri_power');
+    expect(session.getPlayerView('p2').cards.find(c => c.instanceId === 'h-3')?.removedForCounterKey).toBe('muramasa_tameshigiri_power');
+  });
+
+  it('derivedReferenceCards: projects unentered derived cards (sc-oberon-4, card.x-avenger) to owner and post-reveal opponents only', () => {
+    const session = rules.createMatchSession({ seed: 20261202, humanPlayerId: 'p1', humanPlayerIds: ['p1', 'p2'], restorePackKind: 'production_executable' });
+    const state = session.state;
+    const basePack = state.abilityRuntime!.pack;
+    state.players[0]!.servantCardId = 'servant.oberon';
+    state.cards = [
+      { instanceId: 'obe-s1', definitionId: 'servant.oberon.skill.sc-oberon-1', ownerPlayerId: 'p1', controllerPlayerId: 'p1', zone: 'skill', visibility: { scope: 'owner_only', ownerPlayerId: 'p1' } },
+    ];
+    delete state.abilityRuntime;
+    rules.initializeAbilityRuntime(state, basePack);
+
+    const p1Refs = session.getPlayerView('p1').derivedReferenceCards ?? [];
+    expect(p1Refs.map(r => r.definitionId)).toContain('servant.oberon.skill.sc-oberon-4');
+    expect(p1Refs.map(r => r.definitionId)).toContain('card.x-avenger');
+
+    // Unrevealed opponent cannot see p1's derived cards
+    const p2Before = session.getPlayerView('p2').derivedReferenceCards ?? [];
+    expect(p2Before.some(r => r.ownerPlayerId === 'p1')).toBe(false);
+
+    // Once p1's servant is revealed, p2 can also inspect them
+    state.abilityRuntime!.revealedServants.push('p1');
+    const p2After = session.getPlayerView('p2').derivedReferenceCards ?? [];
+    expect(p2After.filter(r => r.ownerPlayerId === 'p1').map(r => r.definitionId)).toContain('servant.oberon.skill.sc-oberon-4');
+  });
+});
