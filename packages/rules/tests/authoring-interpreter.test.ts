@@ -66,7 +66,7 @@ describe('Artoria Caster authoring vertical slice', () => {
     expect(s.cards.find((card) => card.instanceId === c)!.zone).toBe('hand');
     expect(s.players[0]!.mana).toBe(12);
     expect(rules.projectAbilityState(s, 'p1').stagedAttacks).toEqual([
-      { playerId: 'p1', cards: [{ type: 'play_card', cardInstanceId: c }] },
+      { playerId: 'p1', cards: [{ type: 'play_card', cardInstanceId: c, slotKind: 'ordinary' }] },
     ]);
     expect(actions(s).some((action) => 'cardInstanceId' in action && action.cardInstanceId === c)).toBe(false);
 
