@@ -190,6 +190,14 @@ export interface MatchZoneProjection {
   bottomCard?: { id: string; name: string; rulesText?: string };
 }
 
+export interface RevealedDiscardCardVisualEntry {
+  cardInstanceId: string;
+  definitionId: string;
+  cardName: string;
+  basePower?: number;
+  matched?: boolean;
+}
+
 export interface ProjectedVisualEvent {
   eventId: string;
   seq: number;
@@ -206,7 +214,8 @@ export interface ProjectedVisualEvent {
     | 'immunity_shield'
     | 'vp_source_label'
     | 'temporary_remove_started'
-    | 'temporary_remove_returned';
+    | 'temporary_remove_returned'
+    | 'skill_effect_feedback';
   actorPlayerId?: string;
   targetPlayerIds?: string[];
   locationId?: LocationId;
@@ -219,6 +228,13 @@ export interface ProjectedVisualEvent {
   cardInstanceId?: string;
   definitionId?: string;
   cardName?: string;
+  abilityId?: string;
+  revealedDiscardCards?: RevealedDiscardCardVisualEntry[];
+  costDelta?: number;
+  newCost?: number;
+  powerDelta?: number;
+  matched?: boolean;
+  summaryZh?: string;
   returnZone?: 'skill' | 'discard';
   visibility?: 'public' | 'owner_only';
 }
@@ -2807,10 +2823,72 @@ export class MatchSession {
   }
 
   private captureAbilityVisualEvents(actorPlayerId: string, events: readonly SafeEvent[]): void {
+    const feedbackGroups = new Map<string, {
+      actorPlayerId: string;
+      locationId?: LocationId;
+      sourceCardId?: string;
+      abilityId?: string;
+      cardName?: string;
+      revealedDiscardCards: RevealedDiscardCardVisualEntry[];
+      costDelta?: number;
+      newCost?: number;
+      powerDelta?: number;
+      matched?: boolean;
+      summaryZh?: string;
+    }>();
+    const ensureFeedbackGroup = (ev: SafeEvent, targetPlayer: string, locationId?: LocationId) => {
+      const key = `${targetPlayer}:${ev.sourceCardId ?? ''}:${ev.abilityId ?? ''}`;
+      let group = feedbackGroups.get(key);
+      if (!group) {
+        const srcCard = ev.sourceCardId ? this.state.cards.find(c => c.instanceId === ev.sourceCardId) : undefined;
+        const srcDef = srcCard ? this.state.abilityRuntime?.pack.cards[srcCard.definitionId] : undefined;
+        group = {
+          actorPlayerId: targetPlayer,
+          ...(locationId ? { locationId } : {}),
+          ...(ev.sourceCardId ? { sourceCardId: ev.sourceCardId } : {}),
+          ...(ev.abilityId ? { abilityId: ev.abilityId } : {}),
+          ...(srcDef?.name ? { cardName: srcDef.name } : {}),
+          revealedDiscardCards: [],
+        };
+        feedbackGroups.set(key, group);
+      }
+      return group;
+    };
+
     for (const ev of events) {
       const targetPlayer = ev.playerId ?? actorPlayerId;
       const locationId = this.state.players.find(p => p.id === targetPlayer)?.locationId;
-      if (ev.type === 'mana_adjusted' && typeof ev.delta === 'number' && ev.delta !== 0) {
+      if (ev.type === 'card_revealed_and_discarded' && ev.cardInstanceId) {
+        const group = ensureFeedbackGroup(ev, targetPlayer, locationId);
+        const card = this.state.cards.find(c => c.instanceId === ev.cardInstanceId);
+        const def = card ? this.state.abilityRuntime?.pack.cards[card.definitionId] : undefined;
+        const details = (ev.details ?? {}) as Record<string, string | undefined>;
+        const parsedPrinted = details.printedPower !== undefined ? Number(details.printedPower) : undefined;
+        const printed = typeof parsedPrinted === 'number' && Number.isFinite(parsedPrinted)
+          ? parsedPrinted
+          : (typeof def?.cardFace?.basePower === 'number' ? def.cardFace.basePower : undefined);
+        const cardMatched = details.matched === 'true' ? true : (details.matched === 'false' ? false : undefined);
+        group.revealedDiscardCards.push({
+          cardInstanceId: ev.cardInstanceId,
+          definitionId: details.definitionId ?? card?.definitionId ?? ev.cardInstanceId,
+          cardName: details.cardName ?? def?.name ?? card?.definitionId ?? ev.cardInstanceId,
+          ...(printed !== undefined ? { basePower: printed } : {}),
+          ...(cardMatched !== undefined ? { matched: cardMatched } : {}),
+        });
+      } else if (ev.type === 'ability_resolution_feedback') {
+        const group = ensureFeedbackGroup(ev, targetPlayer, locationId);
+        const details = (ev.details ?? {}) as Record<string, string | undefined>;
+        if (details.cardName) group.cardName = details.cardName;
+        const costDelta = details.costDelta !== undefined ? Number(details.costDelta) : undefined;
+        const newCost = details.newCost !== undefined ? Number(details.newCost) : undefined;
+        const powerDelta = details.powerDelta !== undefined ? Number(details.powerDelta) : undefined;
+        if (costDelta !== undefined && Number.isFinite(costDelta)) group.costDelta = costDelta;
+        if (newCost !== undefined && Number.isFinite(newCost)) group.newCost = newCost;
+        if (powerDelta !== undefined && Number.isFinite(powerDelta)) group.powerDelta = powerDelta;
+        if (details.matched === 'true') group.matched = true;
+        else if (details.matched === 'false') group.matched = false;
+        if (typeof details.summaryZh === 'string') group.summaryZh = details.summaryZh;
+      } else if (ev.type === 'mana_adjusted' && typeof ev.delta === 'number' && ev.delta !== 0) {
         this.emitVisualEvent({
           kind: 'resource_delta',
           actorPlayerId: targetPlayer,
@@ -2905,6 +2983,25 @@ export class MatchSession {
           visibility: 'public',
         });
       }
+    }
+
+    for (const group of feedbackGroups.values()) {
+      this.emitVisualEvent({
+        kind: 'skill_effect_feedback',
+        actorPlayerId: group.actorPlayerId,
+        targetPlayerIds: [group.actorPlayerId],
+        ...(group.locationId ? { locationId: group.locationId } : {}),
+        ...(group.sourceCardId ? { cardInstanceId: group.sourceCardId } : {}),
+        ...(group.cardName ? { cardName: group.cardName } : {}),
+        ...(group.abilityId ? { abilityId: group.abilityId } : {}),
+        ...(group.revealedDiscardCards.length ? { revealedDiscardCards: group.revealedDiscardCards } : {}),
+        ...(group.costDelta !== undefined ? { costDelta: group.costDelta } : {}),
+        ...(group.newCost !== undefined ? { newCost: group.newCost } : {}),
+        ...(group.powerDelta !== undefined ? { powerDelta: group.powerDelta } : {}),
+        ...(group.matched !== undefined ? { matched: group.matched } : {}),
+        ...(group.summaryZh ? { summaryZh: group.summaryZh } : {}),
+        visibility: 'public',
+      });
     }
   }
 

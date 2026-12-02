@@ -219,7 +219,7 @@ describe('A-F05-P1-PROJECTIONS: RFC-F05-TOKEN, RFC-F05-RESIDUAL, Battle totalPow
     rules.initializeAbilityRuntime(state, basePack);
     state.abilityRuntime!.cardState['obe-s3'] = { active: true, faceDown: false, playedRound: 1, paidManaOnPlay: 0 };
     state.round = { roundNumber: 1, activePhase: 'action', prioritySeat: 1, startingSeat: 1 };
-    state.modeState = { actionTurns: { version: 1, round: 1, byPlayer: { p1: { movement: 'skipped', regularPlay: 'complete' } } } };
+    state.modeState = { actionTurns: { version: 1, round: 1, byPlayer: { p1: { movement: 'skipped', regularPlay: 'pending' } } } };
 
     // Activate sc-oberon-3.ruler-binding and choose p2 + p3
     const act = session.dispatchPlayerAction('p1', { type: 'activate_ability', cardInstanceId: 'obe-s3', abilityId: 'sc-oberon-3.ruler-binding' });
@@ -268,7 +268,7 @@ describe('A-F05-P1-PROJECTIONS: RFC-F05-TOKEN, RFC-F05-RESIDUAL, Battle totalPow
     rules.initializeAbilityRuntime(state, basePack);
     state.abilityRuntime!.cardState['jeanne-s1'] = { active: false, faceDown: false, playedRound: 1, paidManaOnPlay: 0 };
     state.round = { roundNumber: 1, activePhase: 'action', prioritySeat: 1, startingSeat: 1 };
-    state.modeState = { actionTurns: { version: 1, round: 1, byPlayer: { p1: { movement: 'skipped', regularPlay: 'complete' } } } };
+    state.modeState = { actionTurns: { version: 1, round: 1, byPlayer: { p1: { movement: 'skipped', regularPlay: 'pending' } } } };
 
     const act = session.dispatchPlayerAction('p1', { type: 'activate_ability', cardInstanceId: 'jeanne-s1', abilityId: 'sc-jeanne-1.ruler-binding' });
     expect(act.ok, JSON.stringify(act.rejection)).toBe(true);
@@ -284,5 +284,53 @@ describe('A-F05-P1-PROJECTIONS: RFC-F05-TOKEN, RFC-F05-RESIDUAL, Battle totalPow
       cardInstanceId: sealCard!.instanceId,
       abilityId: 'sc-oberon-4.ruler-seal-use',
     });
+  });
+
+  it('skill_effect_feedback: emits top-deck revealed/discarded cards, cost delta, and power response when playing 三千大千世界', () => {
+    const session = rules.createMatchSession({
+      seed: 20261202,
+      humanPlayerId: 'p1',
+      humanPlayerIds: ['p1', 'p2'],
+      startingServantIds: ['servant.suzuka', 'servant.achilles', 'servant.ibaraki', 'servant.billy', 'servant.hokusai', 'servant.ozymandias', 'servant.jeanne'],
+      restorePackKind: 'production_executable',
+    });
+    const state = session.state;
+    const basePack = state.abilityRuntime!.pack;
+    state.players[0]!.servantCardId = 'servant.suzuka';
+    state.players[0]!.mana = 10;
+    state.players[0]!.locationId = 'miyama_town';
+    state.cards = [
+      { instanceId: 'sz-1', definitionId: 'servant.suzuka.skill.sc-suzuka-1', ownerPlayerId: 'p1', controllerPlayerId: 'p1', zone: 'skill', visibility: { scope: 'owner_only', ownerPlayerId: 'p1' } },
+      { instanceId: 'sz-2', definitionId: 'servant.suzuka.skill.sc-suzuka-2', ownerPlayerId: 'p1', controllerPlayerId: 'p1', zone: 'skill', visibility: { scope: 'owner_only', ownerPlayerId: 'p1' } },
+      { instanceId: 'sz-3', definitionId: 'servant.suzuka.skill.sc-suzuka-3', ownerPlayerId: 'p1', controllerPlayerId: 'p1', zone: 'skill', visibility: { scope: 'owner_only', ownerPlayerId: 'p1' } },
+      { instanceId: 'dk-1', definitionId: 'card.cardb2', ownerPlayerId: 'p1', controllerPlayerId: 'p1', zone: 'deck', visibility: { scope: 'hidden' } },
+      { instanceId: 'dk-2', definitionId: 'card.cardq3', ownerPlayerId: 'p1', controllerPlayerId: 'p1', zone: 'deck', visibility: { scope: 'hidden' } },
+      { instanceId: 'dk-3', definitionId: 'card.cardb1', ownerPlayerId: 'p1', controllerPlayerId: 'p1', zone: 'deck', visibility: { scope: 'hidden' } },
+    ];
+    delete state.abilityRuntime;
+    rules.initializeAbilityRuntime(state, basePack);
+    state.round = { roundNumber: 1, activePhase: 'action', prioritySeat: state.players[0]!.seat, startingSeat: state.players[0]!.seat };
+    state.modeState = { actionTurns: { version: 1, round: 1, byPlayer: { p1: { movement: 'skipped', regularPlay: 'pending' } } } };
+
+    const playAction = session.getPlayerView('p1').legalActions.find(
+      a => (a.type === 'stage_attack_card' || a.type === 'play_card') && a.cardInstanceId === 'sz-3' && !a.faceDown,
+    );
+    expect(playAction, JSON.stringify(session.getPlayerView('p1').playDiagnostics?.filter(d => d.cardInstanceId === 'sz-3'))).toBeDefined();
+    const played = session.dispatchPlayerAction('p1', playAction!);
+    expect(played.ok, JSON.stringify(played.rejection)).toBe(true);
+    if (playAction?.type === 'stage_attack_card') {
+      const confirm = session.dispatchPlayerAction('p1', { type: 'confirm_staged_attacks' });
+      expect(confirm.ok, JSON.stringify(confirm.rejection)).toBe(true);
+    }
+
+    const feedback = session.projectToClientState('p1').recentVisualEvents?.find(ev => ev.kind === 'skill_effect_feedback');
+    expect(feedback).toBeDefined();
+    expect(feedback?.cardName).toBe('三千大千世界');
+    expect(feedback?.costDelta).toBe(1);
+    expect(feedback?.newCost).toBe(1);
+    expect(feedback?.matched).toBe(true);
+    expect(feedback?.powerDelta).toBe(1);
+    expect(feedback?.revealedDiscardCards?.map(c => c.cardInstanceId)).toEqual(['dk-1', 'dk-2', 'dk-3']);
+    expect(feedback?.revealedDiscardCards?.some(c => c.basePower === 4 && c.matched === true)).toBe(true);
   });
 });

@@ -18,6 +18,14 @@ export interface AnimationSettings {
 export type CausalLinkScope = 'SINGLE' | 'AOE_LOCATION' | 'GLOBAL';
 export type CausalLinkTone = 'BUFF' | 'DEBUFF' | 'SITUATION';
 
+export interface RevealedDiscardCardVfxEntry {
+  cardInstanceId: string;
+  definitionId: string;
+  cardName: string;
+  basePower?: number;
+  matched?: boolean;
+}
+
 export type GameVisualEvent =
   | {
       id: string;
@@ -67,6 +75,19 @@ export type GameVisualEvent =
       targetLocationId?: FdLocationId;
       tone: CausalLinkTone;
       label?: string;
+    }
+  | {
+      id: string;
+      type: 'SKILL_EFFECT_FEEDBACK';
+      playerId?: string;
+      playerName?: string;
+      cardName?: string;
+      revealedDiscardCards?: RevealedDiscardCardVfxEntry[];
+      costDelta?: number;
+      newCost?: number;
+      powerDelta?: number;
+      matched?: boolean;
+      summaryZh?: string;
     };
 
 export interface MergedResourceFloater {
@@ -115,4 +136,17 @@ export interface CausalLinkVfxItem {
   targetLocationId?: FdLocationId;
   tone: CausalLinkTone;
   label?: string;
+}
+
+export interface SkillEffectFeedbackItem {
+  id: string;
+  playerId?: string;
+  playerName?: string;
+  cardName?: string;
+  revealedDiscardCards?: RevealedDiscardCardVfxEntry[];
+  costDelta?: number;
+  newCost?: number;
+  powerDelta?: number;
+  matched?: boolean;
+  summaryZh?: string;
 }

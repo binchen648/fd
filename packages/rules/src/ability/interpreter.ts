@@ -7963,13 +7963,35 @@ function executePhysicalReplayGrowth(s: GameState, ctx: EffectContext, ability: 
   for (const physical of top) {
     const d = runtime(s).pack.cards[physical.definitionId];
     const printed = Number(d?.cardFace.basePower);
-    if (Number.isFinite(printed) && printed === 4) matched = true;
+    const cardMatched = Number.isFinite(printed) && printed === 4;
+    if (cardMatched) matched = true;
     moveCard(s, physical.instanceId, 'discard');
     physical.visibility = { scope: 'public' };
     runtime(s).events.push({ type: 'card_revealed_and_discarded', playerId: ctx.controllerId, sourceCardId: ctx.sourceCardId,
-      abilityId: ctx.abilityId, cardInstanceId: physical.instanceId });
+      abilityId: ctx.abilityId, cardInstanceId: physical.instanceId,
+      details: {
+        cardName: d?.name ?? physical.definitionId,
+        definitionId: physical.definitionId,
+        ...(Number.isFinite(printed) ? { printedPower: String(printed) } : {}),
+        matched: String(cardMatched),
+      } });
   }
   if (matched) sourceState.roundPowerBonus = { round: s.round.roundNumber, amount: currentCost, sourceAbilityId: ability.id };
+  const sourceDef = runtime(s).pack.cards[source.definitionId];
+  runtime(s).events.push({
+    type: 'ability_resolution_feedback',
+    playerId: ctx.controllerId,
+    sourceCardId: ctx.sourceCardId,
+    abilityId: ctx.abilityId,
+    details: {
+      cardName: sourceDef?.name ?? source.definitionId,
+      costDelta: '1',
+      newCost: String(currentCost),
+      powerDelta: String(matched ? currentCost : 0),
+      matched: String(matched),
+      discardedCount: String(top.length),
+    },
+  });
 }
 
 function stageNextCloseOrPayChoice(s: GameState, ctx: EffectContext): void {

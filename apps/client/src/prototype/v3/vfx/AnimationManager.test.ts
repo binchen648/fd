@@ -123,4 +123,36 @@ describe('AnimationManager — FD VFX Scheduler (Batch 1 + 2 + 3)', () => {
       { id: 'cl-global', scope: 'GLOBAL', tone: 'SITUATION' },
     ]);
   });
+
+  it('dispatches SKILL_EFFECT_FEEDBACK with revealed discard cards and deduplication', () => {
+    const mgr = new AnimationManager();
+    const received: Array<{ id: string; cardName?: string; count: number; powerDelta?: number }> = [];
+    mgr.onSkillEffectFeedback((item) =>
+      received.push({
+        id: item.id,
+        cardName: item.cardName,
+        count: item.revealedDiscardCards?.length ?? 0,
+        powerDelta: item.powerDelta,
+      }),
+    );
+
+    const ev = {
+      id: 'fb-1',
+      type: 'SKILL_EFFECT_FEEDBACK' as const,
+      playerId: 'p1',
+      cardName: '三千大千世界',
+      costDelta: 1,
+      newCost: 1,
+      powerDelta: 1,
+      matched: true,
+      revealedDiscardCards: [
+        { cardInstanceId: 'c1', definitionId: 'card.cardq3', cardName: '中位魔术', basePower: 4, matched: true },
+      ],
+    };
+    mgr.dispatchVisualEvents([ev, ev]);
+
+    expect(received).toEqual([
+      { id: 'fb-1', cardName: '三千大千世界', count: 1, powerDelta: 1 },
+    ]);
+  });
 });

@@ -7,6 +7,7 @@ import type {
   FdResourceKind,
   MergedResourceFloater,
   MoonCellVfxItem,
+  SkillEffectFeedbackItem,
   TrueNameCutInItem,
 } from './vfx-types';
 import './vfx.css';
@@ -72,6 +73,7 @@ export function V3VfxOverlay() {
   const [activeMoonCell, setActiveMoonCell] = useState<MoonCellVfxItem | null>(null);
   const [causalArcs, setCausalArcs] = useState<MeasuredArc[]>([]);
   const [aoeHalos, setAoeHalos] = useState<MeasuredRect[]>([]);
+  const [skillFeedbacks, setSkillFeedbacks] = useState<SkillEffectFeedbackItem[]>([]);
 
   useEffect(() => {
     const timers: ReturnType<typeof setTimeout>[] = [];
@@ -209,12 +211,24 @@ export function V3VfxOverlay() {
       }
     });
 
+    const offSkillFeedback = animationManager.onSkillEffectFeedback((item) => {
+      const ms = animationManager.duration(3600);
+      if (ms <= 0) return;
+      setSkillFeedbacks((prev) => [...prev.slice(-2), item]);
+      timers.push(
+        setTimeout(() => {
+          setSkillFeedbacks((prev) => prev.filter((entry) => entry.id !== item.id));
+        }, ms + 60),
+      );
+    });
+
     return () => {
       offResource();
       offCutIn();
       offSeal();
       offMoon();
       offCausal();
+      offSkillFeedback();
       timers.forEach((t) => clearTimeout(t));
     };
   }, []);
@@ -317,6 +331,57 @@ export function V3VfxOverlay() {
         <div className="v3-vfx-seal-burst" key={activeSealBurst.id}>
           ✦ 令咒发动 · {activeSealBurst.playerName ?? activeSealBurst.playerId} ·{' '}
           {activeSealBurst.effectLabel}
+        </div>
+      )}
+
+      {/* Skill Effect Response / Top-Deck Discard Feedback */}
+      {skillFeedbacks.length > 0 && (
+        <div className="v3-vfx-skill-feedback-dock" role="status" aria-live="polite">
+          {skillFeedbacks.map((item) => (
+            <div className="v3-vfx-skill-feedback" key={item.id}>
+              <div className="v3-vfx-skill-feedback__header">
+                <strong>✦ 技能响应 · {item.cardName ?? '技能结算'}</strong>
+                {item.playerName && (
+                  <span className="v3-vfx-skill-feedback__actor">{item.playerName}</span>
+                )}
+              </div>
+              {item.revealedDiscardCards && item.revealedDiscardCards.length > 0 && (
+                <div className="v3-vfx-skill-feedback__cards">
+                  <span className="v3-vfx-skill-feedback__label">展示并弃置牌堆顶：</span>
+                  {item.revealedDiscardCards.map((c) => (
+                    <span
+                      key={c.cardInstanceId}
+                      className={`v3-vfx-skill-feedback__chip ${c.matched ? 'is-matched' : ''}`}
+                    >
+                      {c.cardName}
+                      {c.basePower !== undefined ? ` (威${c.basePower})` : ''}
+                      {c.matched ? ' ✓' : ''}
+                    </span>
+                  ))}
+                </div>
+              )}
+              <div className="v3-vfx-skill-feedback__outcomes">
+                {typeof item.costDelta === 'number' && item.costDelta !== 0 && (
+                  <span className="v3-vfx-skill-feedback__badge is-cost">
+                    魔力消耗 {item.costDelta > 0 ? `+${item.costDelta}` : item.costDelta}
+                    {item.newCost !== undefined ? ` (当前费 ${item.newCost})` : ''}
+                  </span>
+                )}
+                {typeof item.powerDelta === 'number' && (
+                  <span
+                    className={`v3-vfx-skill-feedback__badge ${item.powerDelta > 0 ? 'is-power-hit' : 'is-power-miss'}`}
+                  >
+                    {item.powerDelta > 0
+                      ? `响应加战 +${item.powerDelta} 威力`
+                      : '未命中条件 · 未触发加战'}
+                  </span>
+                )}
+                {item.summaryZh && (
+                  <span className="v3-vfx-skill-feedback__badge">{item.summaryZh}</span>
+                )}
+              </div>
+            </div>
+          ))}
         </div>
       )}
 
