@@ -200,4 +200,43 @@ describe('A-F05-P1-PROJECTIONS: RFC-F05-TOKEN, RFC-F05-RESIDUAL, Battle totalPow
     const p2After = session.getPlayerView('p2').derivedReferenceCards ?? [];
     expect(p2After.filter(r => r.ownerPlayerId === 'p1').map(r => r.definitionId)).toContain('servant.oberon.skill.sc-oberon-4');
   });
+
+  it('Oberon Ruler Seal: accepts requiresSourceState=active on ruler-binding and auto-spawns sc-oberon-4 use entry in skill zone', () => {
+    const session = rules.createMatchSession({ seed: 20261202, humanPlayerId: 'p1', humanPlayerIds: ['p1', 'p2', 'p3'], restorePackKind: 'production_executable' });
+    const state = session.state;
+    const basePack = state.abilityRuntime!.pack;
+    const bindingDef = basePack.cards['servant.oberon.skill.sc-oberon-3']!;
+    const bindingAbility = bindingDef.abilities.find(a => a.id === 'sc-oberon-3.ruler-binding')!;
+    expect(rules.isRulerSealBindingSemantic({ ...bindingAbility, activation: { ...bindingAbility.activation, requiresSourceState: 'active' } })).toBe(true);
+
+    state.players[0]!.servantCardId = 'servant.oberon';
+    state.players[0]!.mana = 12;
+    state.players[0]!.locationId = 'miyama_town';
+    state.cards = [
+      { instanceId: 'obe-s3', definitionId: 'servant.oberon.skill.sc-oberon-3', ownerPlayerId: 'p1', controllerPlayerId: 'p1', zone: 'attack_area', visibility: { scope: 'public' } },
+    ];
+    delete state.abilityRuntime;
+    rules.initializeAbilityRuntime(state, basePack);
+    state.abilityRuntime!.cardState['obe-s3'] = { active: true, faceDown: false, playedRound: 1, paidManaOnPlay: 0 };
+    state.round = { roundNumber: 1, activePhase: 'action', prioritySeat: 1, startingSeat: 1 };
+    state.modeState = { actionTurns: { version: 1, round: 1, byPlayer: { p1: { movement: 'skipped', regularPlay: 'complete' } } } };
+
+    // Activate sc-oberon-3.ruler-binding and choose p2 + p3
+    const act = session.dispatchPlayerAction('p1', { type: 'activate_ability', cardInstanceId: 'obe-s3', abilityId: 'sc-oberon-3.ruler-binding' });
+    expect(act.ok, JSON.stringify(act.rejection)).toBe(true);
+    const d1 = session.getPlayerView('p1').pendingDecision!;
+    const choose = session.dispatchPlayerAction('p1', { type: 'choose_target', decisionId: d1.id, selectedIds: ['p2', 'p3'] });
+    expect(choose.ok, JSON.stringify(choose.rejection)).toBe(true);
+
+    // sc-oberon-4 is auto-spawned in skill zone, exposes activate_ability, and cannot be staged as an attack
+    const sealCard = state.cards.find(c => c.ownerPlayerId === 'p1' && c.definitionId === 'servant.oberon.skill.sc-oberon-4');
+    expect(sealCard?.zone).toBe('skill');
+    const view = session.getPlayerView('p1');
+    expect(view.legalActions).toContainEqual({
+      type: 'activate_ability',
+      cardInstanceId: sealCard!.instanceId,
+      abilityId: 'sc-oberon-4.ruler-seal-use',
+    });
+    expect(view.legalActions.some(a => (a.type === 'stage_attack_card' || a.type === 'play_card') && a.cardInstanceId === sealCard!.instanceId)).toBe(false);
+  });
 });

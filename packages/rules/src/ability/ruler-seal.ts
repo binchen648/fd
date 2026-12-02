@@ -12,9 +12,10 @@ function emptyResponse(ability: AuthoringAbility): boolean {
   return ability.responseWindow.order === 'turn_order' && ability.responseWindow.passBehavior === 'decline_this_window' &&
     Object.keys(ability.responseWindow).every((key) => ['order', 'passBehavior'].includes(key));
 }
-function exactActionActivation(ability: AuthoringAbility): boolean {
-  return ability.kind === 'phase_action' && ability.activation.phase === 'action' && ability.activation.opens === 'controller_action_window' &&
-    keysAre(ability.activation, ['phase', 'opens']);
+function exactActionActivation(ability: AuthoringAbility, allowRequiresActive = false): boolean {
+  const validKeys = keysAre(ability.activation, ['phase', 'opens']) ||
+    (allowRequiresActive && keysAre(ability.activation, ['phase', 'opens', 'requiresSourceState']) && ability.activation.requiresSourceState === 'active');
+  return ability.kind === 'phase_action' && ability.activation.phase === 'action' && ability.activation.opens === 'controller_action_window' && validKeys;
 }
 function exactAutomaticAuthority(ability: AuthoringAbility): boolean {
   return ability.execution.mode === 'automatic' && Array.isArray(ability.execution.allowedOperations) && ability.execution.allowedOperations.length === 0;
@@ -38,7 +39,7 @@ export function isRulerSealBindingCandidate(ability: AuthoringAbility): boolean 
 }
 
 export function isRulerSealBindingSemantic(ability: AuthoringAbility): boolean {
-  if (!isRulerSealBindingCandidate(ability) || !exactActionActivation(ability) || !exactAutomaticAuthority(ability) || !exactEmptyCommon(ability)) return false;
+  if (!isRulerSealBindingCandidate(ability) || !exactActionActivation(ability, true) || !exactAutomaticAuthority(ability) || !exactEmptyCommon(ability)) return false;
   if (!keysAre(ability.limit, ['type', 'uses', 'scope']) || ability.limit.type !== 'per_game' || ability.limit.uses !== 3 || ability.limit.scope !== 'this_card') return false;
   if (ability.targets.length !== 1 || ability.effects.length !== 2) return false;
   const target = ability.targets[0]!; const count = node(target.count); const constraints = nodes(target.constraints);

@@ -385,18 +385,19 @@ export function V3LiveRuntimeTable({
     (a) => a.backendCommand?.type === 'complete_empty_regular_play',
   );
 
-  const stageActionForCard = (cardId: string, faceDown: boolean) =>
-    vm.availableActions.find(
-      (a) =>
-        (a.backendCommand?.type === 'stage_attack_card' || a.backendCommand?.type === 'play_card') &&
-        a.sourceCardInstanceId === cardId &&
-        Boolean(a.backendCommand.faceDown) === faceDown,
-    ) ??
-    vm.availableActions.find(
-      (a) =>
-        (a.backendCommand?.type === 'stage_attack_card' || a.backendCommand?.type === 'play_card') &&
-        a.sourceCardInstanceId === cardId,
-    );
+  const stageActionForCard = (cardId: string, faceDown: boolean) => {
+    const byType = (type: 'stage_attack_card' | 'play_card') =>
+      vm.availableActions.find(
+        (a) =>
+          a.backendCommand?.type === type &&
+          a.sourceCardInstanceId === cardId &&
+          Boolean(a.backendCommand.faceDown) === faceDown,
+      ) ??
+      vm.availableActions.find(
+        (a) => a.backendCommand?.type === type && a.sourceCardInstanceId === cardId,
+      );
+    return byType('stage_attack_card') ?? byType('play_card');
+  };
 
   const locationActionsForId = (locId: string) =>
     vm.availableActions.filter(
