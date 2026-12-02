@@ -470,19 +470,40 @@ export function deriveBattleParticipantsFromState(
     });
 }
 
-/** Current public power only; never runs battle events, scoring, or winner determination. */
-export function projectCurrentPlayerPowers(state: GameState, playerIds: string[]): Record<string, number> {
-  const powers: Record<string, number> = {};
+/** Current public power breakdown only; never runs battle events, scoring, or winner determination. */
+export function projectCurrentPlayerPowerBreakdowns(
+  state: GameState,
+  playerIds: string[],
+): Record<string, { basePower: number; totalModifier: number; effectivePower: number; modifiers: Array<{ source: string; label: string; value: number }> }> {
+  const breakdowns: Record<string, { basePower: number; totalModifier: number; effectivePower: number; modifiers: Array<{ source: string; label: string; value: number }> }> = {};
   const pending = state.abilityRuntime?.pendingDecision;
   for (const player of state.players) {
     if (!playerIds.includes(player.id) || !player.locationId) continue;
     try {
       const [participant] = deriveBattleParticipantsFromState(state, player.locationId, [player.id]);
-      if (participant) powers[player.id] = buildParticipantBreakdown(state, player.locationId, participant).effectivePower;
+      if (participant) {
+        const b = buildParticipantBreakdown(state, player.locationId, participant);
+        breakdowns[player.id] = {
+          basePower: b.basePower,
+          totalModifier: b.totalModifier,
+          effectivePower: b.effectivePower,
+          modifiers: b.modifiers.map(m => ({ source: m.source, label: m.label, value: m.value })),
+        };
+      }
     } catch (error) {
       if (pending?.controllerId !== player.id || pending.context.event?.type !== 'on_card_played' ||
           !isUninitializedCardValue(error)) throw error;
     }
+  }
+  return breakdowns;
+}
+
+/** Current public power only; never runs battle events, scoring, or winner determination. */
+export function projectCurrentPlayerPowers(state: GameState, playerIds: string[]): Record<string, number> {
+  const breakdowns = projectCurrentPlayerPowerBreakdowns(state, playerIds);
+  const powers: Record<string, number> = {};
+  for (const [playerId, breakdown] of Object.entries(breakdowns)) {
+    powers[playerId] = breakdown.effectivePower;
   }
   return powers;
 }
