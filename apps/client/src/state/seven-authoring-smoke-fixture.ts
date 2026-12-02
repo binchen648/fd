@@ -548,7 +548,7 @@ export function projectSevenAuthoringSessionFixture(session: MatchSession, viewe
       Object.assign(cards[cards.length - 1]!, {
         requiredAdditionalPlay: Boolean(projectedCard.requiredAdditionalPlay),
         ...(projectedCard.currentPower !== undefined ? { currentPower: projectedCard.currentPower } : {}),
-        ...(projectedCard.currentManaCost !== undefined && projectedCard.currentManaCost !== null ? { cost: projectedCard.currentManaCost } : {}),
+        ...(cards[cards.length - 1]!.cost !== undefined && projectedCard.currentManaCost !== undefined && projectedCard.currentManaCost !== null ? { cost: projectedCard.currentManaCost } : {}),
         ...(projectedCard.playLifecycle ? { playLifecycle: projectedCard.playLifecycle } : {}),
         ...(projectedCard.exhaustedReasonZh ? { exhaustedReasonZh: projectedCard.exhaustedReasonZh } : {}),
         ...(projectedCard.abilityUsageStates ? { abilityUsageStates: projectedCard.abilityUsageStates } : {}),
