@@ -296,6 +296,7 @@ export function V3LiveRuntimeTable({
     // 1. Consume authoritative RFC-F05-VFX-EVENT stream with monotonic cursor & bounded deduplication
     const latestSeq = fixture.latestVisualEventSeq ?? 0;
     const stream = fixture.recentVisualEvents ?? [];
+    const vpHandledPlayers = new Set<string>();
     if (lastConsumedEventSeqRef.current === null) {
       // Initial load / reconnect / restore target: syncCursorOnly — never replay historical events
       lastConsumedEventSeqRef.current = latestSeq;
@@ -320,6 +321,7 @@ export function V3LiveRuntimeTable({
         const targetNames = targetIds.map((id) => nameById.get(id) ?? id).join(' / ');
 
         if (ev.kind === 'vp_source_label' && ev.actorPlayerId && ev.delta) {
+          vpHandledPlayers.add(ev.actorPlayerId);
           setVpNoticeBanner(
             `${actorName} 战果 +${ev.delta} VP（${ev.vpSourceLabelZh ?? '权威结算'}）`,
           );
@@ -393,7 +395,7 @@ export function V3LiveRuntimeTable({
           delta: p.mana - old.mana,
         });
       }
-      if (p.vp !== old.vp && !stream.some((e) => e.kind === 'vp_source_label' && e.actorPlayerId === p.id && e.seq > (lastConsumedEventSeqRef.current ?? 0))) {
+      if (p.vp !== old.vp && !vpHandledPlayers.has(p.id)) {
         if (p.vp > old.vp) {
           setVpNoticeBanner((prevBanner) => prevBanner ?? `${p.isSelf ? '你' : p.masterName} 战果 +${p.vp - old.vp}（当前 ${p.vp} VP）`);
         }
@@ -487,7 +489,11 @@ export function V3LiveRuntimeTable({
   const selfPlayer = fixture.players.find((p) => p.isSelf) ?? fixture.players[0]!;
   const stagedIds = fixture.self.stagedAttackArea ?? [];
   const stagedCards = stagedIds.map(id => vm.cardsById.get(id)).filter((card): card is InspectableCard => !!card);
-  const additionalCount = stagedCards.filter(card => card.requiredAdditionalPlay).length;
+  const slotKindById = new Map((fixture.self.stagedAttackEntries ?? []).map((e) => [e.cardInstanceId, e.slotKind]));
+  const additionalCount = stagedCards.filter((card) => {
+    const kind = slotKindById.get(card.instanceId);
+    return kind === 'additional' ? true : kind === 'ordinary' ? false : Boolean(card.requiredAdditionalPlay);
+  }).length;
   const masterAttackCards = (fixture.self.masterSkills ?? [])
     .filter(id => !stagedIds.includes(id))
     .map(id => vm.cardsById.get(id))

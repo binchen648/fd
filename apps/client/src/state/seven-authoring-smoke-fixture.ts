@@ -17,8 +17,7 @@ import type {
 } from './playtest-fixture-loader';
 import { inspectableTemporaryAttack } from './temporary-attack-face';
 import { resolveCardImageUrl, resolveEntityImageUrl } from './fd-asset-registry';
-import { classifyCardPlay, calculateCardPower } from '@fd/rules/ability-interpreter';
-import { hasRequiredAdditionalPlayMarker } from '../../../../packages/rules/src/ability/required-additional-play';
+import { classifyCardPlay } from '@fd/rules/ability-interpreter';
 
 type ExecutableCard = {
   id: string;
@@ -544,15 +543,11 @@ export function projectSevenAuthoringSessionFixture(session: MatchSession, viewe
     const runtimeDefinition = state.abilityRuntime?.pack.cards[cardState.definitionId];
     if (runtimeDefinition) Object.assign(cards[cards.length - 1]!, {
       playKind: classifyCardPlay(runtimeDefinition).playKind,
-      requiredAdditionalPlay: projectedCard?.requiredAdditionalPlay ?? hasRequiredAdditionalPlayMarker(runtimeDefinition),
-      ...(projectedCard?.currentPower !== undefined
-        ? { currentPower: projectedCard.currentPower }
-        : state.abilityRuntime?.cardState[cardState.instanceId]?.active && typeof runtimeDefinition.cardFace.basePower === 'object'
-          ? { currentPower: calculateCardPower(state, cardState.instanceId).value }
-          : {}),
     });
     if (projectedCard) {
       Object.assign(cards[cards.length - 1]!, {
+        requiredAdditionalPlay: Boolean(projectedCard.requiredAdditionalPlay),
+        ...(projectedCard.currentPower !== undefined ? { currentPower: projectedCard.currentPower } : {}),
         ...(projectedCard.currentManaCost !== undefined && projectedCard.currentManaCost !== null ? { cost: projectedCard.currentManaCost } : {}),
         ...(projectedCard.playLifecycle ? { playLifecycle: projectedCard.playLifecycle } : {}),
         ...(projectedCard.exhaustedReasonZh ? { exhaustedReasonZh: projectedCard.exhaustedReasonZh } : {}),
