@@ -59,6 +59,7 @@ function inspectableFromProjection(card: NonNullable<MatchRoomProjection['match'
     ...(card.ownerKnownExposure ? { ownerKnownExposure: card.ownerKnownExposure } : {}),
     ...(card.tokens !== undefined ? { tokens: card.tokens } : {}),
     ...(card.residual ? { residual: card.residual } : {}),
+    ...(card.removedForCounterKey ? { removedForCounterKey: card.removedForCounterKey } : {}),
     ...(temporary ? inspectableTemporaryAttack(temporary) : {}),
   };
 }
@@ -200,6 +201,7 @@ export function projectRemoteRoomFixture(projection: MatchRoomProjection): Playt
     ...(match.view.abilityStates ? { abilityStates: match.view.abilityStates } : {}),
     ...(match.view.exposedIntelByPlayer ? { exposedIntelByPlayer: match.view.exposedIntelByPlayer } : {}),
     ...(match.view.battlePowerBreakdownsByPlayer ? { battlePowerBreakdownsByPlayer: match.view.battlePowerBreakdownsByPlayer } : {}),
+    ...(match.view.derivedReferenceCards ? { derivedReferenceCards: match.view.derivedReferenceCards } : {}),
     ...(match.latestVisualEventSeq !== undefined ? { latestVisualEventSeq: match.latestVisualEventSeq } : {}),
     ...(match.recentVisualEvents ? { recentVisualEvents: match.recentVisualEvents } : {}),
     logs: match.logs.map((entry) => ({ id: entry.id, type: entry.type, message: entry.message })),

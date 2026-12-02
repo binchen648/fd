@@ -555,6 +555,7 @@ export function projectSevenAuthoringSessionFixture(session: MatchSession, viewe
         ...(projectedCard.ownerKnownExposure ? { ownerKnownExposure: projectedCard.ownerKnownExposure } : {}),
         ...(projectedCard.tokens !== undefined ? { tokens: projectedCard.tokens } : {}),
         ...(projectedCard.residual ? { residual: projectedCard.residual } : {}),
+        ...(projectedCard.removedForCounterKey ? { removedForCounterKey: projectedCard.removedForCounterKey } : {}),
       });
     }
     }
@@ -826,6 +827,7 @@ export function projectSevenAuthoringSessionFixture(session: MatchSession, viewe
     ...(currentView.abilityStates ? { abilityStates: currentView.abilityStates } : {}),
     ...(currentView.exposedIntelByPlayer ? { exposedIntelByPlayer: currentView.exposedIntelByPlayer } : {}),
     ...(currentView.battlePowerBreakdownsByPlayer ? { battlePowerBreakdownsByPlayer: currentView.battlePowerBreakdownsByPlayer } : {}),
+    ...(currentView.derivedReferenceCards ? { derivedReferenceCards: currentView.derivedReferenceCards } : {}),
     ...(projected.latestVisualEventSeq !== undefined ? { latestVisualEventSeq: projected.latestVisualEventSeq } : {}),
     ...(projected.recentVisualEvents ? { recentVisualEvents: projected.recentVisualEvents } : {}),
     zones: projected.zones.map((zone) => ({

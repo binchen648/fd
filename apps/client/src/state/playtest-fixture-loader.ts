@@ -60,6 +60,7 @@ export interface InspectableCard {
   ownerKnownExposure?: 'none' | 'public_revealed' | 'rule_authorized_peek_notice';
   tokens?: MatchClientState['view']['players'][number]['tokens'];
   residual?: NonNullable<MatchClientState['view']['cards'][number]['residual']>;
+  removedForCounterKey?: string;
 }
 
 export interface ClientAvailableAction {
@@ -225,6 +226,7 @@ export interface PlaytestClientFixture {
   abilityStates?: MatchClientState['view']['abilityStates'];
   exposedIntelByPlayer?: MatchClientState['view']['exposedIntelByPlayer'];
   battlePowerBreakdownsByPlayer?: MatchClientState['view']['battlePowerBreakdownsByPlayer'];
+  derivedReferenceCards?: MatchClientState['view']['derivedReferenceCards'];
   latestVisualEventSeq?: MatchClientState['latestVisualEventSeq'];
   recentVisualEvents?: MatchClientState['recentVisualEvents'];
 }

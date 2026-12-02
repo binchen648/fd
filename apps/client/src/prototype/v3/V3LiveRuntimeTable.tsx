@@ -362,6 +362,11 @@ export function V3LiveRuntimeTable({
               ? '⚡ 阶段中即时败北（已锁定出牌）'
               : '⚔ 战斗结算后效果败北';
           setDefeatNoticeBanner(`${prefix}：${targetNames || actorName}`);
+        } else if (ev.kind === 'temporary_remove_started') {
+          setVpNoticeBanner(`⏳ ${actorName} 临时移出【${ev.cardName ?? ev.definitionId ?? '卡牌'}】`);
+        } else if (ev.kind === 'temporary_remove_returned') {
+          const dest = ev.returnZone === 'discard' ? '弃牌堆' : '技能区';
+          setVpNoticeBanner(`↩ ${actorName} 临时移出返回${dest}：【${ev.cardName ?? ev.definitionId ?? '卡牌'}】`);
         }
       }
     }
@@ -2195,6 +2200,31 @@ export function V3LiveRuntimeTable({
                             </span>
                           ))
                         )}
+                      </div>
+                    </div>
+                  );
+                })()}
+
+                {(() => {
+                  const derived = (fixture.derivedReferenceCards ?? []).filter(
+                    (d) => d.ownerPlayerId === intelPlayer.id,
+                  );
+                  if (derived.length === 0) return null;
+                  return (
+                    <div>
+                      <div style={{ fontSize: 12, fontWeight: 700, color: '#fde68a', marginBottom: 6 }}>
+                        派生参考卡（未入场 · {derived.length}）
+                      </div>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                        {derived.map((d) => (
+                          <span
+                            key={d.definitionId}
+                            className="v3-token-chip is-neutral"
+                            title={d.printedText ?? d.name}
+                          >
+                            {d.name}
+                          </span>
+                        ))}
                       </div>
                     </div>
                   );
