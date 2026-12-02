@@ -2216,15 +2216,25 @@ export function V3LiveRuntimeTable({
                         派生参考卡（未入场 · {derived.length}）
                       </div>
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                        {derived.map((d) => (
-                          <span
-                            key={d.definitionId}
-                            className="v3-token-chip is-neutral"
-                            title={d.printedText ?? d.name}
-                          >
-                            {d.name}
-                          </span>
-                        ))}
+                        {derived.map((d) => {
+                          const refCard = vm.cardsById.get(`derived-ref-${d.ownerPlayerId}-${d.definitionId}`);
+                          return (
+                            <button
+                              key={d.definitionId}
+                              type="button"
+                              className="v3-wb-btn is-secondary"
+                              onClick={() => {
+                                if (refCard) {
+                                  setIntelSeatPlayerId(null);
+                                  setInspectedCard(refCard);
+                                }
+                              }}
+                              title={d.printedText ?? d.name}
+                            >
+                              {d.name}
+                            </button>
+                          );
+                        })}
                       </div>
                     </div>
                   );

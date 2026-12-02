@@ -1,6 +1,6 @@
 import type { MatchRoomProjection } from '@fd/rules/match-room';
 import { inspectableTemporaryAttack } from './temporary-attack-face';
-import { resolveBasicAttackFace } from './fd-asset-registry';
+import { resolveBasicAttackFace, resolveCardImageUrl } from './fd-asset-registry';
 import type { ClientAvailableAction, InspectableCard, PlaytestClientFixture } from './playtest-fixture-loader';
 
 const locationLabels: Record<string, string> = {
@@ -73,6 +73,31 @@ export function projectRemoteRoomFixture(projection: MatchRoomProjection): Playt
     .filter((card) => card.visibility !== '仅本人')
     .map((card) => card.instanceId);
   const playerLocations = new Map(match.view.players.map((player) => [player.id, player.locationId]));
+  const derivedSelfSkillIds: string[] = [];
+  for (const refCard of match.view.derivedReferenceCards ?? []) {
+    const refId = `derived-ref-${refCard.ownerPlayerId}-${refCard.definitionId}`;
+    const seat = projection.seats.find((s) => s.playerId === refCard.ownerPlayerId);
+    const ownerName = refCard.ownerPlayerId === viewerId ? '你' : (seat?.displayName ?? refCard.ownerPlayerId);
+    const face = (refCard.cardFace ?? {}) as { cost?: number | string; basePower?: number | string; attributes?: string[] };
+    cards.push({
+      instanceId: refId,
+      definitionId: refCard.definitionId,
+      name: refCard.name,
+      cardType: '衍生说明',
+      cardRole: 'skill_effect',
+      ownerLabel: ownerName,
+      visibility: refCard.ownerPlayerId === viewerId ? '仅本人' : '公开',
+      rulesSummaryZh: refCard.printedText,
+      imageUrl: resolveCardImageUrl({ definitionId: refCard.definitionId, cardType: refCard.cardType }),
+      ...(face.attributes?.length ? { keywords: face.attributes } : {}),
+      ...(typeof face.cost === 'number' || typeof face.cost === 'string' ? { cost: face.cost } : {}),
+      ...(typeof face.basePower === 'number' || typeof face.basePower === 'string' ? { power: face.basePower } : {}),
+      playKind: 'ability_only',
+    });
+    if (refCard.ownerPlayerId === viewerId) {
+      derivedSelfSkillIds.push(refId);
+    }
+  }
   const activePhaseIndex = phaseOrder.indexOf(match.phase);
   return {
     ...(match.view.actionTurn ? { actionTurn: match.view.actionTurn } : {}),
@@ -129,7 +154,10 @@ export function projectRemoteRoomFixture(projection: MatchRoomProjection): Playt
       stagedAttackEntries: match.view.stagedAttacks?.find((entry) => entry.playerId === viewerId)?.cards.map((card) => ({ cardInstanceId: card.cardInstanceId, faceDown: Boolean(card.faceDown), ...(card.slotKind ? { slotKind: card.slotKind } : {}) })) ?? [],
       attackArea: match.view.cards.filter((card) => (card.controllerPlayerId ?? card.ownerPlayerId) === viewerId && card.zone === 'attack_area').map((card) => card.instanceId),
       discard: match.view.cards.filter((card) => card.ownerPlayerId === viewerId && card.zone === 'discard').map((card) => card.instanceId),
-      skills: match.view.cards.filter((card) => card.ownerPlayerId === viewerId && card.zone === 'skill' && !(card.definitionId ?? '').includes('command-spell')).map((card) => card.instanceId),
+      skills: [
+        ...match.view.cards.filter((card) => card.ownerPlayerId === viewerId && card.zone === 'skill' && !(card.definitionId ?? '').includes('command-spell')).map((card) => card.instanceId),
+        ...derivedSelfSkillIds,
+      ],
       masterSkills: [],
       commandSpells: match.view.cards.filter((card) => card.ownerPlayerId === viewerId && card.zone === 'skill' && (card.definitionId ?? '').includes('command-spell')).map((card) => card.instanceId),
       ascensionSkills: [],
