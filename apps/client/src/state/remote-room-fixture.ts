@@ -45,11 +45,20 @@ function inspectableFromProjection(card: NonNullable<MatchRoomProjection['match'
     ...(basic ? { imageUrl: basic.imageUrl, power: basic.power, cost: basic.cost, keywords: [basic.attribute] } : {}),
     cardType: cardTypeLabel(card.zone),
     cardRole: card.zone === 'hand' || card.zone === 'field' || card.zone === 'attack_area' ? 'combat_card' : 'skill_effect',
+    zone: card.zone,
+    ...(card.boardLocationId ? { boardLocationId: card.boardLocationId } : {}),
     ownerLabel: card.ownerPlayerId === viewerId ? '你' : card.ownerPlayerId,
     visibility: privateCard ? '仅本人' : '公开',
     rulesSummaryZh: basic ? `基础攻击 · ${basic.attribute} · 基础威力 ${basic.power}`
       : visible ? '远程房间 projection 卡牌。完整规则文本由后端合法 action 与结算日志提供。' : '暗置信息，仅后端持有。',
     revealPolicy: privateCard ? '仅本人可见' : '公开或暗置投影',
+    ...(card.requiredAdditionalPlay !== undefined ? { requiredAdditionalPlay: card.requiredAdditionalPlay } : {}),
+    ...(card.playLifecycle ? { playLifecycle: card.playLifecycle } : {}),
+    ...(card.exhaustedReasonZh ? { exhaustedReasonZh: card.exhaustedReasonZh } : {}),
+    ...(card.abilityUsageStates ? { abilityUsageStates: card.abilityUsageStates } : {}),
+    ...(card.ownerKnownExposure ? { ownerKnownExposure: card.ownerKnownExposure } : {}),
+    ...(card.tokens !== undefined ? { tokens: card.tokens } : {}),
+    ...(card.residual ? { residual: card.residual } : {}),
     ...(temporary ? inspectableTemporaryAttack(temporary) : {}),
   };
 }
@@ -91,6 +100,7 @@ export function projectRemoteRoomFixture(projection: MatchRoomProjection): Playt
         ...(player.effectDefeated ? { effectDefeated: true } : {}),
         commandSpells: player.commandSpells ?? 3,
         isSelf: player.id === viewerId,
+        servantRevealed: Boolean(player.servantPackage),
         publicMasterCardId: undefined,
         publicMasterSkillIds: [],
         publicAscensionSkillIds: [],
@@ -99,6 +109,8 @@ export function projectRemoteRoomFixture(projection: MatchRoomProjection): Playt
             ? card.ownerPlayerId === player.id && !!card.definitionId && card.publiclyVisible === true
             : (card.controllerPlayerId ?? card.ownerPlayerId) === player.id && ['field', 'attack_area'].includes(card.zone),
         ).map(card => card.instanceId),
+        attackAreaCardIds: match.view.cards.filter((card) => (card.controllerPlayerId ?? card.ownerPlayerId) === player.id && card.zone === 'attack_area').map((card) => card.instanceId),
+        ...(player.tokens !== undefined ? { tokens: player.tokens } : {}),
       };
     }),
     locations: [
@@ -113,6 +125,7 @@ export function projectRemoteRoomFixture(projection: MatchRoomProjection): Playt
       deck: { size: 0, attributeCounts: { strength: 0, agility: 0, magecraft: 0, special: 0 }, entries: [] },
       hand: match.view.cards.filter((card) => card.ownerPlayerId === viewerId && card.zone === 'hand').map((card) => card.instanceId),
       stagedAttackArea: match.view.stagedAttacks?.find((entry) => entry.playerId === viewerId)?.cards.map((card) => card.cardInstanceId) ?? [],
+      stagedAttackEntries: match.view.stagedAttacks?.find((entry) => entry.playerId === viewerId)?.cards.map((card) => ({ cardInstanceId: card.cardInstanceId, faceDown: Boolean(card.faceDown), ...(card.slotKind ? { slotKind: card.slotKind } : {}) })) ?? [],
       attackArea: match.view.cards.filter((card) => (card.controllerPlayerId ?? card.ownerPlayerId) === viewerId && card.zone === 'attack_area').map((card) => card.instanceId),
       discard: match.view.cards.filter((card) => card.ownerPlayerId === viewerId && card.zone === 'discard').map((card) => card.instanceId),
       skills: match.view.cards.filter((card) => card.ownerPlayerId === viewerId && card.zone === 'skill' && !(card.definitionId ?? '').includes('command-spell')).map((card) => card.instanceId),
@@ -128,7 +141,7 @@ export function projectRemoteRoomFixture(projection: MatchRoomProjection): Playt
         : action.type === 'confirm_staged_attack' || action.type === 'cancel_staged_attack' ? 'pass'
           : 'respond',
       ownerPlayerId: viewerId ?? '',
-      label: action.type === 'deploy_player' ? `部署至 ${locationLabels[action.locationId] ?? action.locationId}${action.terrainBid ? ` · ${action.terrainBid} 战果` : ''}` : action.type === 'normal_move' ? `常规移动至 ${locationLabels[action.locationId] ?? action.locationId} · ${action.manaCost} 魔力`
+      label: action.type === 'deploy_player' ? `部署至 ${locationLabels[action.locationId] ?? action.locationId}${action.terrainBid !== undefined ? ` · ${action.terrainBid} 战果` : ''}` : action.type === 'normal_move' ? `常规移动至 ${locationLabels[action.locationId] ?? action.locationId} · ${action.manaCost} 魔力`
         : action.type === 'skip_normal_move' ? '不进行常规移动'
         : action.type === 'complete_empty_regular_play' ? '无合法攻击牌 · 完成常规出牌'
         : action.type === 'stage_attack_card' ? action.faceDown ? '加入待确认盖放' : '加入待确认攻击'
@@ -143,7 +156,7 @@ export function projectRemoteRoomFixture(projection: MatchRoomProjection): Playt
       minTargets: 'min' in action ? action.min : undefined,
       maxTargets: 'max' in action ? action.max : undefined,
       backendCommand: action.type === 'choose_target'
-        ? { type: 'choose_target', decisionId: action.decisionId, selectedIds: action.candidates.slice(0, action.min) }
+        ? { type: 'choose_target', decisionId: action.decisionId, selectedIds: [] }
         : action,
     })),
     interactionWindows: match.interactionWindows.map((window) => ({
@@ -176,7 +189,7 @@ export function projectRemoteRoomFixture(projection: MatchRoomProjection): Playt
         minTargets: 'min' in action ? action.min : undefined,
         maxTargets: 'max' in action ? action.max : undefined,
         backendCommand: action.type === 'choose_target'
-          ? { type: 'choose_target', decisionId: action.decisionId, selectedIds: action.candidates.slice(0, action.min) }
+          ? { type: 'choose_target', decisionId: action.decisionId, selectedIds: [] }
           : action,
       })),
     })),
@@ -184,6 +197,11 @@ export function projectRemoteRoomFixture(projection: MatchRoomProjection): Playt
     zones: match.zones,
     ...(match.pendingReveal ? { pendingReveal: match.pendingReveal } : {}),
     ...(match.view.lastHandReveal ? { lastHandReveal: match.view.lastHandReveal } : {}),
+    ...(match.view.abilityStates ? { abilityStates: match.view.abilityStates } : {}),
+    ...(match.view.exposedIntelByPlayer ? { exposedIntelByPlayer: match.view.exposedIntelByPlayer } : {}),
+    ...(match.view.battlePowerBreakdownsByPlayer ? { battlePowerBreakdownsByPlayer: match.view.battlePowerBreakdownsByPlayer } : {}),
+    ...(match.latestVisualEventSeq !== undefined ? { latestVisualEventSeq: match.latestVisualEventSeq } : {}),
+    ...(match.recentVisualEvents ? { recentVisualEvents: match.recentVisualEvents } : {}),
     logs: match.logs.map((entry) => ({ id: entry.id, type: entry.type, message: entry.message })),
     replay: match.replay.map((entry) => ({
       id: entry.id,
