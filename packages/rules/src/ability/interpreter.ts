@@ -4360,6 +4360,13 @@ export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode
         abilityId: ctx.abilityId,
         cardInstanceId: placeId,
         movedCount: 1,
+        details: {
+          removedCardId: removeId,
+          removedDefinitionId: removeCard.definitionId,
+          removedCardName: removeDef?.name ?? removeCard.definitionId,
+          removedOwnerPlayerId: removeCard.ownerPlayerId,
+          returnZone,
+        },
       });
       break;
     }
