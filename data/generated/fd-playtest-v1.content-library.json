@@ -5981,7 +5981,7 @@
       },
       "source": {
         "htmPath": "chm-extract/奥伯龙·伏提庚.htm",
-        "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_174437_439.png",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-11-02_122624_348.png",
         "imageIndex": 3,
         "reviewedAgainstImage": true
       }
@@ -6008,7 +6008,7 @@
       },
       "source": {
         "htmPath": "chm-extract/奥伯龙·伏提庚.htm",
-        "imagePath": "chm-extract/图包/ScreenShot_2025-11-02_120354_175.png",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_174437_439.png",
         "imageIndex": 4,
         "reviewedAgainstImage": true
       }
@@ -6038,19 +6038,14 @@
       "id": "servant.oberon.skill.sc-oberon-4",
       "name": "裁决者令咒",
       "cardType": "generated",
-      "printedValue": 0,
-      "printedCost": 0,
       "printedText": "行动阶段：令被束缚者（限一项）：<每局游戏限一次>\n1.移动至【深山町】或【新都】。\n2.无法移动至本回合结束。\n3.免费打出一张手牌。无论其是否打出，若他获胜，你获得2点战果。",
-      "timing": [
-        "action"
-      ],
       "capability": {
         "status": "HOST_ADJUDICATED",
         "hostRulingReason": "Compiled from authoring archive for product playtest display; detailed automation remains in the rules interpreter."
       },
       "source": {
         "htmPath": "chm-extract/奥伯龙·伏提庚.htm",
-        "imagePath": "chm-extract/图包/ScreenShot_2025-11-02_122624_348.png",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-10-29_222112_924.png",
         "imageIndex": 2,
         "reviewedAgainstImage": true
       }
@@ -18538,20 +18533,12 @@
         "cardType": "servant_deck_card",
         "cardFace": {
           "typeLabel": "被动",
-          "attributes": [],
-          "cost": 0,
-          "basePower": 0
+          "attributes": []
         },
         "playTiming": {
-          "phase": "action",
-          "window": "controller_play_card_window"
+          "mode": "ability_only"
         },
-        "playRequirements": [
-          {
-            "type": "skill_zone_mana_at_least",
-            "value": 8
-          }
-        ],
+        "playRequirements": [],
         "abilities": [
           {
             "id": "sc-oberon-4.ruler-seal-use",
@@ -18626,8 +18613,8 @@
         ],
         "mode": "automatic",
         "ownerId": "servant.oberon",
-        "playKind": "attack",
-        "destinationZone": "attack_area"
+        "playKind": "ability_only",
+        "destinationZone": "field"
       },
       "servant.oberon.skill.sc-oberon-1": {
         "id": "servant.oberon.skill.sc-oberon-1",
@@ -24530,11 +24517,11 @@
       "master.maiya": "master.maiya.command-spell",
       "master.irisviel": "master.irisviel.command-spell"
     },
-    "definitionHash": "80dc8b2c1eae714ed57d2f4f92a9135bf42b78e798468ce96a1ca55048d739a4",
+    "definitionHash": "0d777e3132503ad3eaeac13cb7169656d990c411c8cb3275d133b99cad5d3bcc",
     "contentIdentity": {
       "packId": "fd-playtest-v1",
       "version": 1,
-      "definitionHash": "80dc8b2c1eae714ed57d2f4f92a9135bf42b78e798468ce96a1ca55048d739a4"
+      "definitionHash": "0d777e3132503ad3eaeac13cb7169656d990c411c8cb3275d133b99cad5d3bcc"
     },
     "sourceMap": {
       "master.kayneth.skill.double-master": {

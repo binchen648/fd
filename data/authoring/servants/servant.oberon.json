@@ -138,20 +138,12 @@
       "printedText": "行动阶段：令被束缚者（限一项）：<每局游戏限一次>\n1.移动至【深山町】或【新都】。\n2.无法移动至本回合结束。\n3.免费打出一张手牌。无论其是否打出，若他获胜，你获得2点战果。",
       "cardFace": {
         "typeLabel": "被动",
-        "attributes": [],
-        "cost": 0,
-        "basePower": 0
+        "attributes": []
       },
       "playTiming": {
-        "phase": "action",
-        "window": "controller_play_card_window"
+        "mode": "ability_only"
       },
-      "playRequirements": [
-        {
-          "type": "skill_zone_mana_at_least",
-          "value": 8
-        }
-      ],
+      "playRequirements": [],
       "abilities": [
         {
           "id": "sc-oberon-4.ruler-seal-use",
@@ -253,6 +245,11 @@
         "acceptedContracts": {
           "rulerSealSubsystem": "P3-R58/FB2-27"
         }
+      },
+      "source": {
+        "htmPath": "chm-extract/奥伯龙·伏提庚.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-10-29_222112_924.png",
+        "reviewedAgainstImage": true
       }
     },
     {
