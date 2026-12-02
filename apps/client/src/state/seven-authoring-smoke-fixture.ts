@@ -559,15 +559,6 @@ export function projectSevenAuthoringSessionFixture(session: MatchSession, viewe
       });
     }
     }
-    if (!face) {
-    const runtimeDefinition = state.abilityRuntime?.pack.cards[cardState.definitionId];
-    if (runtimeDefinition) Object.assign(cards[cards.length - 1]!, {
-      playKind: classifyCardPlay(runtimeDefinition).playKind,
-      requiredAdditionalPlay: hasRequiredAdditionalPlayMarker(runtimeDefinition),
-      ...(state.abilityRuntime?.cardState[cardState.instanceId]?.active && typeof runtimeDefinition.cardFace.basePower === 'object'
-        ? {currentPower:calculateCardPower(state,cardState.instanceId).value} : {}),
-    });
-    }
     if (publicNow) publicCardIds.push(cardState.instanceId);
   }
 

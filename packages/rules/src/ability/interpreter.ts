@@ -161,7 +161,7 @@ import type {
   BattleCloseDrawPlayReward, PlayerId, RevealedHandCard,
   ActionTurnState, ActionTurnProgress,
   CardPlayLifecycleState, AbilityUsageLifecycleState, ProjectedAbilityState,
-  CardExposureLedgerEntry, ProjectedExposedCardEntry,
+  ProjectedExposedCardEntry,
   ProjectedToken, ProjectedResidualMeta, ResidualBindingTarget,
   DerivedReferenceCardView,
 } from './types';
