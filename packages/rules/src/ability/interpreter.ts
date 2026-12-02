@@ -75,7 +75,7 @@ import { clearTransientCardTransformState, getEffectiveCardAttributes, isStoredC
 import { isStoredModeGate } from './stored-mode-gate';
 import { commandSpellPhaseOverride, grantMana, isLocationResourceGainForbidden, manaGrantHasEffect, spendMana, ignoresSituationPlayForbid, installGameStartRuleOverride, installRulerSealMovementLock, isExactGameStartRuleOverrideEffect, movementLockedByPersistentRule, persistentExtraAttackAllowance, rulerSealMovementLocked, situationForbidsAttribute } from '../core/rule-overrides';
 import { boundCardInfo } from './binding-cards';
-import { cleanupStatuses, installStatus } from './status';
+import { cleanupStatuses, installStatus, statusesOf } from './status';
 import { movementLockAt } from './movement-locks';
 
 import { ENCOUNTER_DISCARD_POWER_EFFECT, ENCOUNTERED_OPPONENT_SELECTOR, isAcceptedEncounterDiscardPowerAbility, isAcceptedLocationManaTrigger, isAcceptedMovementForbidEdgesModifier, isAcceptedRoundActiveAttackPaidCostCombatPowerAbility, isAcceptedUsedPhaseAbilityConstraint, isBattleOpponentCountReward, isPostScoringAttackComparisonPenalty, STRONGER_MATCHING_ATTACK_WIN_CONDITION, isMovedThisRoundChoiceOptionGate, isManaThresholdChoiceOptionGate, declaredStoredCardValueIds, node, nodes, str, isAcceptedTerrainLayer, isAcceptedControllerSkillManaException, isAcceptedSourceBoundAggregate, isAcceptedSourceCardModifier, validManaCostAuraModifier } from './loader';
@@ -162,6 +162,7 @@ import type {
   ActionTurnState, ActionTurnProgress,
   CardPlayLifecycleState, AbilityUsageLifecycleState, ProjectedAbilityState,
   CardExposureLedgerEntry, ProjectedExposedCardEntry,
+  ProjectedToken, ProjectedResidualMeta, ResidualBindingTarget,
 } from './types';
 
 const roundEndDispatchInProgress = new WeakSet<GameState>();
@@ -9546,6 +9547,94 @@ function projectExposedIntelForViewer(
   return Object.keys(grouped).length ? grouped : undefined;
 }
 
+function projectPlayerTokens(s: GameState, playerId: PlayerId): ProjectedToken[] | undefined {
+  const r = runtime(s);
+  const tokens: ProjectedToken[] = [];
+  const reaction = reactionCounterValue(s, playerId, 'xiangyu.reaction');
+  if (reaction > 0) {
+    tokens.push({
+      id: 'xiangyu.reaction',
+      labelZh: '反应',
+      stacks: reaction,
+      tone: 'buff',
+      visibility: 'public',
+      cleanup: 'permanent',
+    });
+  }
+  const unspentSeals = (r.rulerSealBindings ?? []).filter(b => b.boundPlayerId === playerId && !b.spent).length;
+  if (unspentSeals > 0) {
+    tokens.push({
+      id: 'ruler.seal',
+      labelZh: '裁决者令咒',
+      stacks: unspentSeals,
+      tone: 'neutral',
+      visibility: 'public',
+      cleanup: 'permanent',
+    });
+  }
+  const seen = new Set<string>(tokens.map(t => t.id));
+  for (const st of statusesOf(s)) {
+    if (st.sourceControllerId !== playerId || seen.has(st.id)) continue;
+    seen.add(st.id);
+    tokens.push({
+      id: st.id,
+      labelZh: st.id,
+      stacks: st.stacks,
+      tone: 'neutral',
+      visibility: 'public',
+      cleanup: st.expiresAtRound !== undefined ? 'expire_at_round_end' : 'while_source_active',
+      ...(st.expiresAtRound !== undefined ? { expiresAtRound: st.expiresAtRound } : {}),
+    });
+  }
+  for (const key of r.playerStatusKeysByPlayer?.[playerId] ?? []) {
+    if (seen.has(key)) continue;
+    seen.add(key);
+    tokens.push({
+      id: key,
+      labelZh: key,
+      stacks: 1,
+      tone: 'neutral',
+      visibility: 'public',
+      cleanup: 'permanent',
+    });
+  }
+  return tokens.length ? tokens : undefined;
+}
+
+function projectCardResidualMeta(
+  s: GameState,
+  c: GameState['cards'][number],
+): ProjectedResidualMeta | undefined {
+  if (!['field', 'attack_area'].includes(c.zone)) return undefined;
+  const r = runtime(s);
+  const physicalState = r.cardState[c.instanceId];
+  const def = definition(s, c.instanceId);
+  const residualAbility = def?.abilities.find(a =>
+    a.kind === 'residual' && !['discard_at_round_end', 'close_at_round_end'].includes(str(a.lifecycle?.cleanup)));
+  const hasBoardAnchor = typeof physicalState?.boardLocationId === 'string' && physicalState.boardLocationId.length > 0;
+  if (!hasBoardAnchor && !residualAbility) return undefined;
+  const controllerId = c.controllerPlayerId ?? c.ownerPlayerId;
+  const bindingTarget: ResidualBindingTarget = hasBoardAnchor
+    ? { kind: 'location', locationId: physicalState!.boardLocationId! }
+    : { kind: 'player', playerId: controllerId };
+  const rawCleanup = str(residualAbility?.lifecycle?.cleanup);
+  const cleanupPolicy: ProjectedResidualMeta['cleanupPolicy'] =
+    rawCleanup === 'expire_after_duration' || rawCleanup === 'close_at_round_end' || rawCleanup === 'discard_at_round_end' || rawCleanup === 'manual'
+      ? rawCleanup
+      : 'remain_active';
+  const currentLocationId = physicalState?.boardLocationId ?? player(s, controllerId).locationId;
+  const hasActivePhaseAbility = !!def?.abilities.some(a => a.kind === 'phase_action' || (a.kind === 'residual' && !!a.activation.phase));
+  return {
+    isResidual: true,
+    ownerPlayerId: c.ownerPlayerId,
+    controllerPlayerId: controllerId,
+    bindingTarget,
+    ...(currentLocationId ? { currentLocationId } : {}),
+    cleanupPolicy,
+    hasActivePhaseAbility,
+  };
+}
+
 export function projectAbilityState(s: GameState, viewerId: string): AbilityPlayerView {
   const r = runtime(s); const ongoing = liveOngoing(s); const exists = s.players.some(p => p.id === viewerId);
   const staged = Object.entries(peekStagedAttacks(s))
@@ -9583,10 +9672,12 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
           cardFace: r.pack.cards[cardId]!.cardFace,
         })),
       } : r.pack.servantPackage;
+      const playerTokens = projectPlayerTokens(s, p.id);
       return { id: p.id, seat: p.seat, mana: p.mana, vp: p.vp, commandSpells: Number((p as unknown as { commandSpells?: number }).commandSpells ?? 3), masterCardId: p.masterCardId,
         ...(hasEffectDefeat(s, p.id) ? { effectDefeated: true } : {}),
         ...(p.locationId ? { locationId: p.locationId } : {}), handCount: s.cards.filter(c => c.ownerPlayerId === p.id && c.zone === 'hand').length,
         deckCount: s.cards.filter(c => c.ownerPlayerId === p.id && c.zone === 'deck').length,
+        ...(playerTokens ? { tokens: playerTokens } : {}),
         ...(r.revealedServants.includes(p.id) && servantPackage && p.servantCardId === servantPackage.id
           ? { servantPackage: structuredClone(servantPackage) } : {}) };
     }), cards: [],
@@ -9656,10 +9747,21 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
             ? 'rule_authorized_peek_notice'
             : 'none')
       : undefined;
+    let currentPower: number | undefined;
+    if (!hidden && ['field', 'attack_area', 'hand', 'skill'].includes(c.zone)) {
+      try { currentPower = calculateCardPower(s, c.instanceId).value; } catch { /* Omit unavailable power. */ }
+    }
+    const cardTokens = !hidden && physicalState?.tokens?.length
+      ? physicalState.tokens.filter(t => t.visibility === 'public' || own || c.controllerPlayerId === viewerId)
+      : undefined;
+    const residualMeta = !hidden ? projectCardResidualMeta(s, c) : undefined;
     view.cards.push({ instanceId: hidden ? `hidden-field-${s.cards.indexOf(c)}` : c.instanceId,
       ...(!hidden && (own || privatelyInspected || isPublic) ? { definitionId: c.definitionId } : {}), ownerPlayerId: c.ownerPlayerId,
       controllerPlayerId: c.controllerPlayerId, zone: c.zone,
       ...(!hidden ? { currentManaCost, publiclyVisible: isPublic } : {}),
+      ...(!hidden && currentPower !== undefined ? { currentPower } : {}),
+      ...(cardTokens?.length ? { tokens: cardTokens } : {}),
+      ...(residualMeta ? { residual: residualMeta } : {}),
       ...(!hidden && isRequiredAdditionalPlayCard(s, c.instanceId) ? { requiredAdditionalPlay: true } : {}),
       ...(playLife ? { playLifecycle: playLife.playLifecycle, ...(playLife.exhaustedReasonZh ? { exhaustedReasonZh: playLife.exhaustedReasonZh } : {}) } : {}),
       ...(usageStates.length ? { abilityUsageStates: usageStates } : {}),

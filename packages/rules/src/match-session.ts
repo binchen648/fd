@@ -77,7 +77,7 @@ import type {
 } from './ability/types';
 import type { GameState, PhaseName } from './schema/game';
 import type { CompiledPlaytestContentLibrary } from '@fd/content';
-import { resolveBattlefield, projectCurrentPlayerPowers } from './core/combat-resolver';
+import { resolveBattlefield, projectCurrentPlayerPowers, projectCurrentPlayerPowerBreakdowns } from './core/combat-resolver';
 import { applyBattleScoring } from './core/scoring-resolver';
 import { canOccupyLocation, getEnabledLocations } from './core/map-engine';
 import { canViewFaceDownEvents, canViewOpponentDiscard, grantMana, rulerSealMovementLocked } from './core/rule-overrides';
@@ -2348,13 +2348,16 @@ export class MatchSession {
     if (this.standardOutcome()) return { ...view, legalActions: [] };
     if (this.battleSettlementInProgress()) view.legalActions = view.legalActions.filter(action =>
       ['choose_target', 'resolve_response', 'decline_this_window'].includes(action.type));
-    if (this.state.round.activePhase === 'action') {
-      const declaredPlayerIds = view.players.filter(player => actionTurnProgress(this.state, player.id)?.regularPlay === 'complete').map(player => player.id);
-      const powers = projectCurrentPlayerPowers(this.state, declaredPlayerIds);
+    if (this.state.round.activePhase === 'action' || this.state.round.activePhase === 'battle') {
+      const targetPlayerIds = this.state.round.activePhase === 'battle'
+        ? view.players.map(player => player.id)
+        : view.players.filter(player => actionTurnProgress(this.state, player.id)?.regularPlay === 'complete').map(player => player.id);
+      const breakdowns = projectCurrentPlayerPowerBreakdowns(this.state, targetPlayerIds);
       for (const projectedPlayer of view.players) {
-        const power = powers[projectedPlayer.id];
-        if (power !== undefined) projectedPlayer.totalPower = power;
+        const breakdown = breakdowns[projectedPlayer.id];
+        if (breakdown !== undefined) projectedPlayer.totalPower = breakdown.effectivePower;
       }
+      if (Object.keys(breakdowns).length) view.battlePowerBreakdownsByPlayer = breakdowns;
     }
     return view;
   }
