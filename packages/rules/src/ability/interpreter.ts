@@ -4263,6 +4263,10 @@ export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode
       for (const id of selected) {
         sumBasePower += Math.max(0, printedCardPower(s, id).value);
         moveCard(s, id, 'removed_from_game');
+        r.cardState[id] = {
+          ...(r.cardState[id] ?? { active: false, faceDown: false, playedRound: s.round.roundNumber }),
+          removedForCounterKey: counterKey,
+        };
       }
       if (sumBasePower > 0) {
         setStructuredCounter(s, p.id, counterKey, structuredCounterValue(s, p.id, counterKey) + sumBasePower);
@@ -9520,6 +9524,17 @@ function projectPlayerTokens(s: GameState, playerId: PlayerId): ProjectedToken[]
       cleanup: 'permanent',
     });
   }
+  const tameshigiriPower = structuredCounterValue(s, playerId, 'muramasa_tameshigiri_power');
+  if (tameshigiriPower > 0) {
+    tokens.push({
+      id: 'muramasa.tameshigiri_power',
+      labelZh: '试斩蓄力',
+      stacks: tameshigiriPower,
+      tone: 'buff',
+      visibility: 'public',
+      cleanup: 'permanent',
+    });
+  }
   const unspentSeals = (r.rulerSealBindings ?? []).filter(b => b.boundPlayerId === playerId && !b.spent).length;
   if (unspentSeals > 0) {
     tokens.push({
@@ -9721,6 +9736,8 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
       ...(!hidden && currentPower !== undefined ? { currentPower } : {}),
       ...(cardTokens?.length ? { tokens: cardTokens } : {}),
       ...(residualMeta ? { residual: residualMeta } : {}),
+      ...(!hidden && c.zone === 'removed_from_game' && physicalState?.removedForCounterKey
+        ? { removedForCounterKey: physicalState.removedForCounterKey } : {}),
       ...(!hidden && isRequiredAdditionalPlayCard(s, c.instanceId) ? { requiredAdditionalPlay: true } : {}),
       ...(playLife ? { playLifecycle: playLife.playLifecycle, ...(playLife.exhaustedReasonZh ? { exhaustedReasonZh: playLife.exhaustedReasonZh } : {}) } : {}),
       ...(usageStates.length ? { abilityUsageStates: usageStates } : {}),

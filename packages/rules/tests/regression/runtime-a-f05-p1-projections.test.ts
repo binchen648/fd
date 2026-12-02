@@ -138,4 +138,41 @@ describe('A-F05-P1-PROJECTIONS: RFC-F05-TOKEN, RFC-F05-RESIDUAL, Battle totalPow
     expect(breakdown!.effectivePower).toBe(breakdown!.basePower + breakdown!.totalModifier);
     expect(view.players.find(p => p.id === 'p1')?.totalPower).toBe(breakdown!.effectivePower);
   });
+
+  it('Muramasa Tameshigiri: projects removedForCounterKey on removed_from_game cards, player token, and live currentPower on Tsumukari', () => {
+    const session = rules.createMatchSession({ seed: 20261202, humanPlayerId: 'p1', humanPlayerIds: ['p1', 'p2'], restorePackKind: 'production_executable' });
+    const state = session.state;
+    const basePack = state.abilityRuntime!.pack;
+    state.players[0]!.servantCardId = 'servant.muramasa';
+    state.players[0]!.locationId = 'miyama_town';
+    state.players[1]!.locationId = 'miyama_town';
+    state.cards = [
+      { instanceId: 'm-s2', definitionId: 'servant.muramasa.skill.sc-muramasa-2', ownerPlayerId: 'p1', controllerPlayerId: 'p1', zone: 'attack_area', visibility: { scope: 'public' } },
+      { instanceId: 'm-s1', definitionId: 'servant.muramasa.skill.sc-muramasa-1', ownerPlayerId: 'p1', controllerPlayerId: 'p1', zone: 'skill', visibility: { scope: 'owner_only', ownerPlayerId: 'p1' } },
+      { instanceId: 'h-3', definitionId: 'basic.strength.3', ownerPlayerId: 'p1', controllerPlayerId: 'p1', zone: 'hand', visibility: { scope: 'owner_only', ownerPlayerId: 'p1' } },
+      { instanceId: 'h-5', definitionId: 'basic.strength.5', ownerPlayerId: 'p1', controllerPlayerId: 'p1', zone: 'hand', visibility: { scope: 'owner_only', ownerPlayerId: 'p1' } },
+    ];
+    delete state.abilityRuntime;
+    rules.initializeAbilityRuntime(state, basePack);
+    state.abilityRuntime!.cardState['m-s2'] = { active: true, faceDown: false, playedRound: 1, paidManaOnPlay: 5 };
+    state.round = { roundNumber: 1, activePhase: 'battle', prioritySeat: 1, startingSeat: 1 };
+
+    // Before Tameshigiri: Tsumukari currentPower is 0
+    expect(session.getPlayerView('p1').cards.find(c => c.instanceId === 'm-s1')?.currentPower).toBe(0);
+
+    // Activate Tameshigiri battle ability and select h-3 + h-5
+    const tameshigiriId = basePack.cards['servant.muramasa.skill.sc-muramasa-2']!.abilities.find(a => a.activation.phase === 'combat')!.id;
+    const act = session.dispatchPlayerAction('p1', { type: 'activate_ability', cardInstanceId: 'm-s2', abilityId: tameshigiriId });
+    expect(act.ok, JSON.stringify(act.rejection)).toBe(true);
+    const decisionId = session.getPlayerView('p1').pendingDecision!.id;
+    const choose = session.dispatchPlayerAction('p1', { type: 'choose_target', decisionId, selectedIds: ['h-3', 'h-5'] });
+    expect(choose.ok, JSON.stringify(choose.rejection)).toBe(true);
+
+    const afterView = session.getPlayerView('p1');
+    expect(afterView.cards.find(c => c.instanceId === 'm-s1')?.currentPower).toBe(8);
+    expect(afterView.players.find(p => p.id === 'p1')?.tokens?.find(t => t.id === 'muramasa.tameshigiri_power')?.stacks).toBe(8);
+    expect(afterView.cards.find(c => c.instanceId === 'h-3')?.removedForCounterKey).toBe('muramasa_tameshigiri_power');
+    expect(afterView.cards.find(c => c.instanceId === 'h-5')?.removedForCounterKey).toBe('muramasa_tameshigiri_power');
+    expect(session.getPlayerView('p2').cards.find(c => c.instanceId === 'h-3')?.removedForCounterKey).toBe('muramasa_tameshigiri_power');
+  });
 });
