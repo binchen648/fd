@@ -70,11 +70,15 @@ export function ArcaneTablePage({
     [fixture.players],
   );
 
-  const selectedActions = inspectedCard
+  const activeInspectedCard = inspectedCard
+    ? model.cardsById.get(inspectedCard.instanceId) ?? null
+    : null;
+
+  const selectedActions = activeInspectedCard
     ? model.availableActions.filter(
         (action) =>
-          action.sourceCardInstanceId === inspectedCard.instanceId ||
-          action.targetId === inspectedCard.instanceId,
+          action.sourceCardInstanceId === activeInspectedCard.instanceId ||
+          action.targetId === activeInspectedCard.instanceId,
       )
     : [];
 
@@ -317,9 +321,9 @@ export function ArcaneTablePage({
       }
       overlays={
         <>
-          {inspectedCard ? (
+          {activeInspectedCard ? (
             <CardInspectionOverlay
-              card={inspectedCard}
+              card={activeInspectedCard}
               actions={selectedActions}
               onClose={() => setInspectedCard(null)}
               onAction={onAction}

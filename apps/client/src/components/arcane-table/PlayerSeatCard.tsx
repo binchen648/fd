@@ -62,6 +62,9 @@ export function PlayerSeatCard({
           {totalPower.kind === 'known' ? (
             <em className='seat-card__power'>威 {totalPower.value}</em>
           ) : null}
+          {player.effectDefeated ? (
+            <em className='seat-card__defeat'>效果败北</em>
+          ) : null}
           <span className='seat-card__location'>{player.location}</span>
         </span>
       </span>
