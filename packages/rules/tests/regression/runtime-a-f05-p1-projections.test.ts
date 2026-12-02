@@ -175,4 +175,29 @@ describe('A-F05-P1-PROJECTIONS: RFC-F05-TOKEN, RFC-F05-RESIDUAL, Battle totalPow
     expect(afterView.cards.find(c => c.instanceId === 'h-5')?.removedForCounterKey).toBe('muramasa_tameshigiri_power');
     expect(session.getPlayerView('p2').cards.find(c => c.instanceId === 'h-3')?.removedForCounterKey).toBe('muramasa_tameshigiri_power');
   });
+
+  it('derivedReferenceCards: projects unentered derived cards (sc-oberon-4, card.x-avenger) to owner and post-reveal opponents only', () => {
+    const session = rules.createMatchSession({ seed: 20261202, humanPlayerId: 'p1', humanPlayerIds: ['p1', 'p2'], restorePackKind: 'production_executable' });
+    const state = session.state;
+    const basePack = state.abilityRuntime!.pack;
+    state.players[0]!.servantCardId = 'servant.oberon';
+    state.cards = [
+      { instanceId: 'obe-s1', definitionId: 'servant.oberon.skill.sc-oberon-1', ownerPlayerId: 'p1', controllerPlayerId: 'p1', zone: 'skill', visibility: { scope: 'owner_only', ownerPlayerId: 'p1' } },
+    ];
+    delete state.abilityRuntime;
+    rules.initializeAbilityRuntime(state, basePack);
+
+    const p1Refs = session.getPlayerView('p1').derivedReferenceCards ?? [];
+    expect(p1Refs.map(r => r.definitionId)).toContain('servant.oberon.skill.sc-oberon-4');
+    expect(p1Refs.map(r => r.definitionId)).toContain('card.x-avenger');
+
+    // Unrevealed opponent cannot see p1's derived cards
+    const p2Before = session.getPlayerView('p2').derivedReferenceCards ?? [];
+    expect(p2Before.some(r => r.ownerPlayerId === 'p1')).toBe(false);
+
+    // Once p1's servant is revealed, p2 can also inspect them
+    state.abilityRuntime!.revealedServants.push('p1');
+    const p2After = session.getPlayerView('p2').derivedReferenceCards ?? [];
+    expect(p2After.filter(r => r.ownerPlayerId === 'p1').map(r => r.definitionId)).toContain('servant.oberon.skill.sc-oberon-4');
+  });
 });

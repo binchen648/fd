@@ -676,6 +676,14 @@ export interface BattlePowerBreakdownProjection {
   effectivePower: number;
   modifiers: Array<{ source: string; label: string; value: number }>;
 }
+export interface DerivedReferenceCardView {
+  ownerPlayerId: PlayerId;
+  definitionId: string;
+  name: string;
+  cardType: string;
+  printedText: string;
+  cardFace: RuleNode;
+}
 export interface PlayCardAction { type: 'play_card'; cardInstanceId: string; faceDown?: boolean }
 export interface StageAttackCardAction { type: 'stage_attack_card'; cardInstanceId: string; faceDown?: boolean }
 export interface ConfirmStagedAttackAction { type: 'confirm_staged_attack' }
@@ -719,6 +727,7 @@ export interface AbilityPlayerView {
   abilityStates?: ProjectedAbilityState[];
   exposedIntelByPlayer?: Record<PlayerId, ProjectedExposedCardEntry[]>;
   battlePowerBreakdownsByPlayer?: Record<PlayerId, BattlePowerBreakdownProjection>;
+  derivedReferenceCards?: DerivedReferenceCardView[];
   pendingDecision?: {
     id: string; candidates: string[]; min: number; max: number;
     playBudget?: { mana: number; costs: Record<string, number> };

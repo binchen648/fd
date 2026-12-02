@@ -163,6 +163,7 @@ import type {
   CardPlayLifecycleState, AbilityUsageLifecycleState, ProjectedAbilityState,
   CardExposureLedgerEntry, ProjectedExposedCardEntry,
   ProjectedToken, ProjectedResidualMeta, ResidualBindingTarget,
+  DerivedReferenceCardView,
 } from './types';
 
 const roundEndDispatchInProgress = new WeakSet<GameState>();
@@ -9671,8 +9672,29 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
     }));
   const exposedIntel = projectExposedIntelForViewer(s, viewerId);
   const projectedAbilityStates: ProjectedAbilityState[] = [];
+  const derivedReferenceCards: DerivedReferenceCardView[] = [];
+  for (const p of s.players) {
+    if (p.id !== viewerId && !r.revealedServants.includes(p.id)) continue;
+    const character = r.pack.characters?.[p.servantCardId];
+    if (!character) continue;
+    const presentDefs = new Set(s.cards.filter(c => c.ownerPlayerId === p.id).map(c => c.definitionId));
+    for (const cardId of character.cardIds) {
+      if (presentDefs.has(cardId)) continue;
+      const def = r.pack.cards[cardId];
+      if (!def) continue;
+      derivedReferenceCards.push({
+        ownerPlayerId: p.id,
+        definitionId: cardId,
+        name: def.name,
+        cardType: def.cardType,
+        printedText: def.abilities.map(ability => ability.printedClause).filter(Boolean).join('\n'),
+        cardFace: structuredClone(def.cardFace),
+      });
+    }
+  }
   const view: AbilityPlayerView = { revision: r.revision, phase: s.round.activePhase, round: s.round.roundNumber,
     ...(exposedIntel ? { exposedIntelByPlayer: exposedIntel } : {}),
+    ...(derivedReferenceCards.length ? { derivedReferenceCards } : {}),
     legalActions: exists ? getLegalActions(s, viewerId) : [],
     terrainSlots: Object.fromEntries(getEnabledLocations(s.map,s.locationConfig).filter(l=>l.terrainBonuses?.length).map(l=>[l.id,{bonuses:[...l.terrainBonuses!],occupants:occupiedTerrainSlots(s,l.id)}])),
     ...(exists && regularTurn(s, viewerId) ? { actionTurn: regularTurn(s, viewerId)! } : {}),
