@@ -1745,8 +1745,10 @@ export function V3LiveRuntimeTable({
             const resolvedSkillCards = skillIds
               .map((cid) => vm.cardsById.get(cid))
               .filter((c): c is InspectableCard => c !== undefined);
-            const activeSkillCards = resolvedSkillCards.filter((c) => !isCardExhaustedForMatch(c));
-            const sealedSkillCards = resolvedSkillCards.filter((c) => isCardExhaustedForMatch(c));
+            const derivedSkillCards = resolvedSkillCards.filter((c) => c.cardType === '衍生说明');
+            const physicalSkillCards = resolvedSkillCards.filter((c) => c.cardType !== '衍生说明');
+            const activeSkillCards = physicalSkillCards.filter((c) => !isCardExhaustedForMatch(c));
+            const sealedSkillCards = physicalSkillCards.filter((c) => isCardExhaustedForMatch(c));
             return (
           <section className="v3-wb-section v3-wb-skills" aria-label="真实从者技能区">
             <div className="v3-skill-altar__label">
@@ -1866,6 +1868,27 @@ export function V3LiveRuntimeTable({
                 );
               })}
             </div>
+            {derivedSkillCards.length > 0 && (
+              <div className="v3-skill-derived-row" aria-label="衍生参考卡（只读检视）">
+                <span className="v3-skill-derived-row__label">衍生说明</span>
+                <div className="v3-skill-derived-row__list">
+                  {derivedSkillCards.map((dc) => (
+                    <button
+                      key={dc.instanceId}
+                      type="button"
+                      className="v3-skill-derived-chip"
+                      onClick={() => setInspectedCard(dc)}
+                      title={`${dc.name}（衍生参考卡 · 点击检视详情）`}
+                    >
+                      {dc.imageUrl && (
+                        <img className="v3-skill-derived-chip__thumb" src={dc.imageUrl} alt="" />
+                      )}
+                      <span className="v3-skill-derived-chip__name">{dc.name}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
             {sealedSkillCards.length > 0 && (
               <div className="v3-skill-sealed-row" aria-label="本局已耗尽技能封印横排">
                 <span className="v3-skill-sealed-row__label">已耗尽（仅检视）</span>

@@ -1636,11 +1636,18 @@
   z-index: 2;
 }
 
-.v3-hand-card__top,
-.v3-skill-card__top {
+.v3-hand-card__top {
   display: flex;
   justify-content: space-between;
   align-items: center;
+}
+
+.v3-skill-card__top {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 2px;
 }
 
 .v3-card-pip {
@@ -1668,6 +1675,10 @@
   font-weight: 700;
   color: var(--v3-text-primary);
   line-height: 1.2;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .v3-hand-card__attr {
@@ -1680,6 +1691,8 @@
   flex-direction: column;
   justify-content: space-between;
   padding: 6px 10px 6px;
+  min-width: 0;
+  height: 100%;
 }
 
 .v3-skill-altar__label {
@@ -1700,6 +1713,8 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 6px;
   align-items: end;
+  min-width: 0;
+  width: 100%;
 }
 
 .v3-skill-card-shell {
@@ -1707,11 +1722,15 @@
   flex-direction: column;
   gap: 3px;
   align-items: center;
+  min-width: 0;
+  width: 100%;
 }
 
 .v3-skill-card {
   position: relative;
-  width: var(--v3-skill-w);
+  width: 100%;
+  max-width: var(--v3-skill-w);
+  min-width: 0;
   height: calc(var(--v3-skill-h) - 22px);
   border-radius: 7px;
   overflow: hidden;
@@ -2573,9 +2592,10 @@
 /* Zone C: HandSelectionArea & Slot Badges */
 .v3-hand-selection-area {
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   justify-content: center;
   min-width: 0;
+  padding: 2px 0 4px;
   overflow: visible;
 }
 
@@ -2936,7 +2956,8 @@
   }
 
   .v3-skill-card {
-    width: 82px;
+    width: 100%;
+    max-width: 82px;
     height: 114px;
   }
 }
@@ -2953,7 +2974,8 @@
   }
 
   .v3-skill-card {
-    width: 72px;
+    width: 100%;
+    max-width: 72px;
     height: 100px;
   }
 
@@ -3717,6 +3739,71 @@ button.v3-opp-capsule__tarot:hover {
   font-size: 10px;
   cursor: pointer;
   filter: grayscale(0.75);
+}
+
+.v3-skill-derived-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 3px;
+  padding: 3px 6px;
+  border-radius: 6px;
+  background: rgba(16, 22, 38, 0.85);
+  border: 1px solid rgba(96, 165, 250, 0.32);
+  min-width: 0;
+}
+
+.v3-skill-derived-row__label {
+  flex: 0 0 auto;
+  font-size: 9px;
+  font-weight: 700;
+  color: #93c5fd;
+  letter-spacing: 0.02em;
+}
+
+.v3-skill-derived-row__list {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 4px;
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.v3-skill-derived-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px 2px 3px;
+  border-radius: 4px;
+  background: rgba(30, 58, 138, 0.35);
+  border: 1px solid rgba(147, 197, 253, 0.45);
+  color: #e0f2fe;
+  font-size: 10px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: border-color 140ms ease, background 140ms ease;
+}
+
+.v3-skill-derived-chip:hover {
+  border-color: rgba(191, 219, 254, 0.85);
+  background: rgba(37, 99, 235, 0.45);
+}
+
+.v3-skill-derived-chip__thumb {
+  width: 14px;
+  height: 18px;
+  border-radius: 2px;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.v3-skill-derived-chip__name {
+  max-width: 96px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .v3-broadcast-pill.is-shield {
