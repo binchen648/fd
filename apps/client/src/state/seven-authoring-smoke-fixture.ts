@@ -675,6 +675,32 @@ export function projectSevenAuthoringSessionFixture(session: MatchSession, viewe
     `你 · ${selfPairing.servant.name}`,
   ));
 
+  const derivedSelfSkillIds: string[] = [];
+  for (const refCard of currentView.derivedReferenceCards ?? []) {
+    const refId = `derived-ref-${refCard.ownerPlayerId}-${refCard.definitionId}`;
+    const ownerPlayer = players.find((p) => p.id === refCard.ownerPlayerId);
+    const ownerName = refCard.ownerPlayerId === viewerId ? '你' : (ownerPlayer?.name ?? refCard.ownerPlayerId);
+    const face = (refCard.cardFace ?? {}) as { cost?: unknown; basePower?: unknown; attributes?: string[] };
+    cards.push({
+      instanceId: refId,
+      definitionId: refCard.definitionId,
+      name: refCard.name,
+      cardType: '衍生说明',
+      cardRole: 'skill_effect',
+      ownerLabel: ownerName,
+      visibility: refCard.ownerPlayerId === viewerId ? '仅本人' : '公开',
+      rulesSummaryZh: refCard.printedText,
+      imageUrl: resolveCardImageUrl({ definitionId: refCard.definitionId, cardType: refCard.cardType }),
+      ...(face.attributes?.length ? { keywords: face.attributes } : {}),
+      ...(formatPrintedScalar(face.cost) !== undefined ? { cost: formatPrintedScalar(face.cost) } : {}),
+      ...(formatPrintedScalar(face.basePower) !== undefined ? { power: formatPrintedScalar(face.basePower) } : {}),
+      playKind: 'ability_only',
+    });
+    if (refCard.ownerPlayerId === viewerId) {
+      derivedSelfSkillIds.push(refId);
+    }
+  }
+
   return {
     match: {
       round: state.round.roundNumber,
@@ -754,7 +780,10 @@ export function projectSevenAuthoringSessionFixture(session: MatchSession, viewe
       stagedAttackArea: projected.view.stagedAttacks?.find((entry) => entry.playerId === viewerId)?.cards.map((card) => card.cardInstanceId) ?? [],
       attackArea: visiblePhysicalCards.filter((card) => card.controllerPlayerId === viewerId && card.zone === 'attack_area').map((card) => card.instanceId),
       discard: visiblePhysicalCards.filter((card) => card.ownerPlayerId === viewerId && card.zone === 'discard').map((card) => card.instanceId),
-      skills: visiblePhysicalCards.filter((card) => card.ownerPlayerId === viewerId && card.zone === 'skill' && rawCards.get(card.definitionId)?.cardType === 'servant_skill').map((card) => card.instanceId),
+      skills: [
+        ...visiblePhysicalCards.filter((card) => card.ownerPlayerId === viewerId && card.zone === 'skill' && rawCards.get(card.definitionId)?.cardType === 'servant_skill').map((card) => card.instanceId),
+        ...derivedSelfSkillIds,
+      ],
       masterSkills: visiblePhysicalCards.filter((card) => card.ownerPlayerId === viewerId && card.zone === 'skill' && rawCards.get(card.definitionId)?.cardType === 'master_skill').map((card) => card.instanceId),
       commandSpells: visiblePhysicalCards.filter((card) => card.ownerPlayerId === viewerId && card.zone === 'skill' && rawCards.get(card.definitionId)?.cardType === 'command_spell').map((card) => card.instanceId),
       ascensionSkills: (selfPairing.master.excludedCards ?? []).map((card) => `public-${viewerId}-${card.id}`),
