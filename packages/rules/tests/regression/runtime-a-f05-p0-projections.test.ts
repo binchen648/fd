@@ -125,7 +125,7 @@ describe('A-F05-P0-PROJECTIONS: RFC-F05-PLAY, RFC-F05-ABILITY, RFC-F05-EXPOSURE'
           name: '条件被动技能',
           cardType: 'servant_skill',
           cardFace: { typeLabel: '被动', attributes: [], cost: 0, basePower: 0 },
-          playTiming: { mode: 'ability_only' },
+          playTiming: { phase: 'action', window: 'controller_play_card_window' },
           playRequirements: [],
           abilities: [
             {
