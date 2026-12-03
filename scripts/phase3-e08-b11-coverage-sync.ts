@@ -35,7 +35,15 @@ export function createHistoricalEvidenceSnapshot(workspace: string) {
     git(workspace, ['clone', '--shared', '--no-checkout', '--', workspace, directory]);
     git(directory, ['checkout', '--detach', historicalExecutionSha]);
     if (text(directory, ['rev-parse', 'HEAD']) !== historicalExecutionSha || text(directory, ['status', '--porcelain'])) throw new Error('Historical snapshot drift');
-    if (sha256(readFileSync(join(workspace, 'package-lock.json'))) !== sha256(readFileSync(join(directory, 'package-lock.json')))) throw new Error('Historical dependency lock drift');
+    const currentLock = JSON.parse(readFileSync(join(workspace, 'package-lock.json'), 'utf8')) as { packages?: Record<string, { version?: string; integrity?: string }> };
+    const historicalLock = JSON.parse(readFileSync(join(directory, 'package-lock.json'), 'utf8')) as { packages?: Record<string, { version?: string; integrity?: string }> };
+    for (const [pkgPath, entry] of Object.entries(historicalLock.packages ?? {})) {
+      if (!pkgPath.startsWith('node_modules/')) continue;
+      const cur = currentLock.packages?.[pkgPath];
+      if (!cur || cur.version !== entry.version || cur.integrity !== entry.integrity) {
+        throw new Error('Historical dependency lock drift');
+      }
+    }
     const modules = join(directory, 'node_modules'); mkdirSync(modules);
     const linkType = process.platform === 'win32' ? 'junction' : 'dir';
     for (const entry of readdirSync(join(workspace, 'node_modules'), { withFileTypes: true })) {

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { createMatchSession } from '@fd/rules/match-session';
 import { projectSevenAuthoringSessionFixture } from '../../state/seven-authoring-smoke-fixture';
-import { V3MasterAttackCards, V3StagedAttackCards } from './live-attack-workspace';
+import { resolveCardStageActions, V3MasterAttackCards, V3StagedAttackCards } from './live-attack-workspace';
 import type { ClientAvailableAction } from '../../state/playtest-fixture-loader';
 
 function maiyaCards() {
@@ -69,5 +69,44 @@ describe('master attack cards and complete staged display', () => {
     render(<V3StagedAttackCards cards={ordinary} />);
     expect(screen.getByText('普通攻击 3 张 · 追加 0 张（不占普通额度）')).toBeInTheDocument();
     expect(screen.getByLabelText('普通攻击暂存').children).toHaveLength(3);
+  });
+
+  it('renders authoritative face-up / face-down pills from stagedEntries without inventing flip commands', () => {
+    const { fixture } = maiyaCards();
+    const ordinary = fixture.cards.filter(c => fixture.self.hand.includes(c.instanceId)).slice(0, 2);
+    render(
+      <V3StagedAttackCards
+        cards={ordinary}
+        stagedEntries={[
+          { cardInstanceId: ordinary[0]!.instanceId, faceDown: false },
+          { cardInstanceId: ordinary[1]!.instanceId, faceDown: true },
+        ]}
+      />,
+    );
+    const normalZone = screen.getByLabelText('普通攻击暂存');
+    expect(within(normalZone).getByText('明置')).toBeInTheDocument();
+    expect(within(normalZone).getByText('暗置')).toBeInTheDocument();
+  });
+
+  it('resolves per-card dual/single/empty stage actions strictly from authoritative availableActions', () => {
+    const actions: ClientAvailableAction[] = [
+      { actionId: 'a1', kind: 'play_card', ownerPlayerId: 'p1', label: '明置', sourceCardInstanceId: 'c1', backendCommand: { type: 'stage_attack_card', cardInstanceId: 'c1', faceDown: false } },
+      { actionId: 'a2', kind: 'play_card', ownerPlayerId: 'p1', label: '暗置', sourceCardInstanceId: 'c1', backendCommand: { type: 'stage_attack_card', cardInstanceId: 'c1', faceDown: true } },
+      { actionId: 'a3', kind: 'play_card', ownerPlayerId: 'p1', label: '仅明置', sourceCardInstanceId: 'c2', backendCommand: { type: 'stage_attack_card', cardInstanceId: 'c2', faceDown: false } },
+    ];
+    const dual = resolveCardStageActions(actions, 'c1');
+    expect(dual.hasDualMode).toBe(true);
+    expect(dual.faceUp?.actionId).toBe('a1');
+    expect(dual.faceDown?.actionId).toBe('a2');
+
+    const single = resolveCardStageActions(actions, 'c2');
+    expect(single.hasDualMode).toBe(false);
+    expect(single.faceUp?.actionId).toBe('a3');
+    expect(single.faceDown).toBeUndefined();
+
+    const none = resolveCardStageActions(actions, 'c3');
+    expect(none.hasDualMode).toBe(false);
+    expect(none.faceUp).toBeUndefined();
+    expect(none.faceDown).toBeUndefined();
   });
 });

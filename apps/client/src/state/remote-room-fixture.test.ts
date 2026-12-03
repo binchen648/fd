@@ -224,3 +224,80 @@ it('uses authoritative live hand publicity in local and remote adapters, then re
  projection.viewer.playerId='p2';projection.match!.view=session.getPlayerView('p2');
  expect(projectRemoteRoomFixture(projection)!.cards.some(c=>c.instanceId===hand.instanceId)).toBe(false);
 });
+
+it('preserves stagedAttackEntries faceDown flags, 0-VP deploy bid, and separates attackAreaCardIds from field', () => {
+  const projection = buildProjection();
+  projection.match!.view.stagedAttacks = [
+    {
+      playerId: 'p1',
+      cards: [
+        { type: 'play_card', cardInstanceId: 'c-up', faceDown: false },
+        { type: 'play_card', cardInstanceId: 'c-down', faceDown: true },
+      ],
+    },
+  ];
+  projection.match!.view.cards = [
+    { instanceId: 'atk-1', definitionId: 'basic.strength.3', ownerPlayerId: 'p1', zone: 'attack_area', faceDown: false },
+    { instanceId: 'fld-1', definitionId: 'basic.agility.2', ownerPlayerId: 'p1', zone: 'field', boardLocationId: 'miyama_town', faceDown: false },
+  ];
+  projection.match!.view.legalActions = [
+    { type: 'deploy_player', locationId: 'miyama_town', terrainBid: 0, maxTerrainBid: 5 },
+  ];
+  const fixture = projectRemoteRoomFixture(projection)!;
+  expect(fixture.self.stagedAttackEntries).toEqual([
+    { cardInstanceId: 'c-up', faceDown: false },
+    { cardInstanceId: 'c-down', faceDown: true },
+  ]);
+  expect(fixture.players[0]!.attackAreaCardIds).toEqual(['atk-1']);
+  expect(fixture.players[0]!.publicRevealedCardIds).toEqual(['atk-1', 'fld-1']);
+  expect(fixture.cards.find(c => c.instanceId === 'fld-1')).toMatchObject({
+    zone: 'field',
+    boardLocationId: 'miyama_town',
+  });
+  expect(fixture.availableActions[0]!.label).toBe('部署至 深山町 · 0 战果');
+});
+
+it('projects F05-A2/B/C authoritative fields (slotKind, playLifecycle, exposure, tokens, residual, breakdowns, vfxEvents)', () => {
+  const projection = buildProjection();
+  projection.match!.view.stagedAttacks = [
+    {
+      playerId: 'p1',
+      cards: [{ type: 'play_card', cardInstanceId: 'sup-1', faceDown: false, slotKind: 'additional' }],
+    },
+  ];
+  projection.match!.view.players[0]!.tokens = [
+    { id: 'react', labelZh: '反应', stacks: 2, tone: 'buff', visibility: 'public', cleanup: 'expire_at_round_end' },
+  ];
+  projection.match!.view.cards = [
+    {
+      instanceId: 'sk-1',
+      definitionId: 'servant.test.skill.1',
+      ownerPlayerId: 'p1',
+      zone: 'skill',
+      requiredAdditionalPlay: true,
+      playLifecycle: 'exhausted_for_match',
+      exhaustedReasonZh: '本局限一次已耗尽',
+      ownerKnownExposure: 'public_revealed',
+    },
+  ];
+  projection.match!.view.battlePowerBreakdownsByPlayer = {
+    p1: { basePower: 5, totalModifier: -2, effectivePower: 3, modifiers: [{ source: 'event', label: '减威', value: -2 }] },
+  };
+  projection.match!.latestVisualEventSeq = 12;
+  projection.match!.recentVisualEvents = [
+    { eventId: 'ev-12', seq: 12, kind: 'immunity_shield', actorPlayerId: 'p1', immunityKind: 'luck_ignore_defeat' },
+  ];
+
+  const fixture = projectRemoteRoomFixture(projection)!;
+  expect(fixture.self.stagedAttackEntries?.[0]?.slotKind).toBe('additional');
+  expect(fixture.players[0]?.tokens?.[0]).toMatchObject({ labelZh: '反应', stacks: 2 });
+  expect(fixture.cards[0]).toMatchObject({
+    requiredAdditionalPlay: true,
+    playLifecycle: 'exhausted_for_match',
+    exhaustedReasonZh: '本局限一次已耗尽',
+    ownerKnownExposure: 'public_revealed',
+  });
+  expect(fixture.battlePowerBreakdownsByPlayer?.p1?.effectivePower).toBe(3);
+  expect(fixture.latestVisualEventSeq).toBe(12);
+  expect(fixture.recentVisualEvents?.[0]?.immunityKind).toBe('luck_ignore_defeat');
+});
