@@ -54,11 +54,11 @@ function setup() {
   state.cards = [];
   state.round.activePhase = 'action'; state.round.prioritySeat = 1;
   state.players[0]!.locationId = 'recon'; state.players[1]!.locationId = 'recon'; state.players[2]!.locationId = 'shinto'; state.players[3]!.locationId = 'miyama_town';
-  addInstance(state, 'parent.instance', PARENT, 'p1', 'skill');
+  addInstance(state, 'parent.instance', PARENT, 'p1', 'attack_area');
   addInstance(state, 'use.instance', USE, 'p1', 'skill');
   addInstance(state, FREE_INSTANCE, FREE, 'p2', 'hand');
   rules.initializeAbilityRuntime(state, pack, { seed: 20260919 });
-  state.abilityRuntime!.cardState['parent.instance'] = { active: false, faceDown: false, playedRound: state.round.roundNumber };
+  state.abilityRuntime!.cardState['parent.instance'] = { active: true, faceDown: false, playedRound: state.round.roundNumber };
   state.abilityRuntime!.cardState['use.instance'] = { active: false, faceDown: false, playedRound: state.round.roundNumber };
   return state;
 }
