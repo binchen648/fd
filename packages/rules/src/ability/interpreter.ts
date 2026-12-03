@@ -2473,7 +2473,7 @@ function playFailure(s: GameState, p: string, sourceId: string, faceDown = false
   if (d.mode !== 'automatic') return d.mode;
   if (c.controllerPlayerId !== p || !sourceZones.includes(c.zone) || player(s, p).status !== 'active') return 'illegal_action';
   if (d.abilities.some(isAcceptedDefinitionSetRelocationAbility)) return 'activation_only';
-  if (isPassiveRecycleSource(d) || (c.zone === 'skill' && isActivationOnlyDefinition(s, c.definitionId))) return 'activation_only';
+  if (isPassiveRecycleSource(d) || d.abilities.some(isRulerSealUseSemantic) || (c.zone === 'skill' && isActivationOnlyDefinition(s, c.definitionId))) return 'activation_only';
   const hasLegacyAppendOnlyMarker = d.abilities.some(a => a.effects.some(effect => effect.type === 'append_only_rule' && effect.rule !== 'ignore_battle_loss_effects'));
   const requiredAdditionalPlay = hasRequiredAdditionalPlayMarker(d);
   if (hasLegacyAppendOnlyMarker && (!allowRequiredAdditionalPlay || !requiredAdditionalPlay)) return 'append_only';
@@ -2579,11 +2579,12 @@ function regularAttackPlanContext(s: GameState, playerId: string) {
   const battlefield = isBattlefield(s, player(s, playerId).locationId);
   const requireFaceUp = battlefield && !allHandFaceUpForbiddenByEffect(s, playerId);
   const allowance = Math.max(0, attackPlayAllowance(s, playerId) - attacksDeclaredThisRound(s, playerId));
-  return { groups, mandatory, mana, requireFaceUp, allowance, optional: optionalRoundPlays(s, playerId) };
+  const hasHandAttack = hand.length > 0;
+  return { groups, mandatory, hasHandAttack, mana, requireFaceUp, allowance, optional: optionalRoundPlays(s, playerId) };
 }
 function regularAttackPlan(s: GameState, playerId: string, required: PlayCardAction[] = [], exact = false,
   planContext = regularAttackPlanContext(s, playerId)): PlayCardAction[] | undefined {
-  const { groups, mandatory, mana, requireFaceUp, allowance, optional } = planContext;
+  const { groups, mandatory, hasHandAttack, mana, requireFaceUp, allowance, optional } = planContext;
   const ordinaryRequired = required.filter(choice => !isExemptFromAttackPlayLimit(s, choice.cardInstanceId));
   if (new Set(required.map(choice => choice.cardInstanceId)).size !== required.length) return undefined;
   if (ordinaryRequired.some(choice => !groups.some(group => group.some(option =>
@@ -2633,8 +2634,15 @@ function regularAttackPlan(s: GameState, playerId: string, required: PlayCardAct
     // Determine the required batch without the optional cards, then allow explicitly selected extras.
     if (!find(target, [])) continue;
     const selectedCount = ordinaryRequired.length;
-    if (selectedCount > target + optional || (exact && selectedCount < target)) return undefined;
-    const found = find(Math.max(target, selectedCount), ordinaryRequired, extraCost);
+    const minRequiredTarget = hasHandAttack ? target : 0;
+    if (selectedCount > target + optional || (exact && selectedCount < minRequiredTarget)) return undefined;
+    const minSize = Math.max(selectedCount, minRequiredTarget);
+    const maxSize = exact ? minSize : Math.max(minSize, target);
+    let found: PlayCardAction[] | undefined;
+    for (let size = minSize; size <= maxSize; size++) {
+      found = find(size, ordinaryRequired, extraCost);
+      if (found) break;
+    }
     if (found && required.every(choice => !isRequiredAdditionalPlayCard(s, choice.cardInstanceId) ||
       !playFailure(s, playerId, choice.cardInstanceId, !!choice.faceDown, true, true, false, found.length > 0))) return found;
     return undefined;
@@ -5782,10 +5790,40 @@ function rulerFreePlayCandidates(s: GameState, boundPlayerId: string): string[] 
     !playFailure(s, boundPlayerId, candidate.instanceId, false, true, true, true, false, true)).map((candidate) => candidate.instanceId);
 }
 
+function findRulerSealUseCardDef(pack: AbilityRuntime['pack'], issuerServant?: string): ExecutableCardDefinition | undefined {
+  const cards = Object.values(pack.cards) as ExecutableCardDefinition[];
+  return cards.find(def =>
+    def.abilities.some(isRulerSealUseSemantic) && (!def.ownerId || (issuerServant !== undefined && def.ownerId === issuerServant)))
+    ?? cards.find(def => def.abilities.some(isRulerSealUseSemantic));
+}
+
+function ensureRulerSealUseCardForIssuer(s: GameState, issuerPlayerId: PlayerId): void {
+  const r = runtime(s);
+  const alreadyPresent = s.cards.some(c =>
+    c.controllerPlayerId === issuerPlayerId &&
+    c.zone !== 'removed_from_game' &&
+    !!r.pack.cards[c.definitionId]?.abilities.some(isRulerSealUseSemantic));
+  if (alreadyPresent) return;
+  const issuerServant = player(s, issuerPlayerId).servantCardId;
+  const sealDef = findRulerSealUseCardDef(r.pack, issuerServant);
+  if (!sealDef) return;
+  const instanceId = nextId(s, 'ruler-seal-card');
+  s.cards.push({
+    instanceId,
+    definitionId: sealDef.id,
+    ownerPlayerId: issuerPlayerId,
+    controllerPlayerId: issuerPlayerId,
+    zone: 'skill',
+    visibility: { scope: 'owner_only', ownerPlayerId: issuerPlayerId },
+  });
+  r.cardState[instanceId] = { active: false, faceDown: false, playedRound: s.round.roundNumber };
+}
+
 function grantRulerSealBindings(s: GameState, ctx: EffectContext): void {
   const selected = ctx.selections.bound_players ?? [];
   if (!isLeastBoundSelection(s, ctx.controllerId, selected, 2)) reject('illegal_target', 'Ruler binding must select exactly the two least-bound eligible players');
   const r = runtime(s);
+  ensureRulerSealUseCardForIssuer(s, ctx.controllerId);
   for (const boundPlayerId of selected) {
     const id = nextId(s, 'ruler-seal');
     r.rulerSealBindings.push({ id, issuerPlayerId: ctx.controllerId, boundPlayerId, sourceCardId: ctx.sourceCardId, abilityId: ctx.abilityId, grantedRound: s.round.roundNumber, spent: false });
@@ -7931,13 +7969,35 @@ function executePhysicalReplayGrowth(s: GameState, ctx: EffectContext, ability: 
   for (const physical of top) {
     const d = runtime(s).pack.cards[physical.definitionId];
     const printed = Number(d?.cardFace.basePower);
-    if (Number.isFinite(printed) && printed === 4) matched = true;
+    const cardMatched = Number.isFinite(printed) && printed === 4;
+    if (cardMatched) matched = true;
     moveCard(s, physical.instanceId, 'discard');
     physical.visibility = { scope: 'public' };
     runtime(s).events.push({ type: 'card_revealed_and_discarded', playerId: ctx.controllerId, sourceCardId: ctx.sourceCardId,
-      abilityId: ctx.abilityId, cardInstanceId: physical.instanceId });
+      abilityId: ctx.abilityId, cardInstanceId: physical.instanceId,
+      details: {
+        cardName: d?.name ?? physical.definitionId,
+        definitionId: physical.definitionId,
+        ...(Number.isFinite(printed) ? { printedPower: String(printed) } : {}),
+        matched: String(cardMatched),
+      } });
   }
   if (matched) sourceState.roundPowerBonus = { round: s.round.roundNumber, amount: currentCost, sourceAbilityId: ability.id };
+  const sourceDef = runtime(s).pack.cards[source.definitionId];
+  runtime(s).events.push({
+    type: 'ability_resolution_feedback',
+    playerId: ctx.controllerId,
+    sourceCardId: ctx.sourceCardId,
+    abilityId: ctx.abilityId,
+    details: {
+      cardName: sourceDef?.name ?? source.definitionId,
+      costDelta: '1',
+      newCost: String(currentCost),
+      powerDelta: String(matched ? currentCost : 0),
+      matched: String(matched),
+      discardedCount: String(top.length),
+    },
+  });
 }
 
 function stageNextCloseOrPayChoice(s: GameState, ctx: EffectContext): void {
@@ -9678,7 +9738,14 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
     const character = r.pack.characters?.[p.servantCardId];
     if (!character) continue;
     const presentDefs = new Set(s.cards.filter(c => c.ownerPlayerId === p.id).map(c => c.definitionId));
-    for (const cardId of character.cardIds) {
+    const candidateCardIds = [...character.cardIds];
+    const hasRulerBinding = candidateCardIds.some(cardId => r.pack.cards[cardId]?.abilities.some(isRulerSealBindingSemantic));
+    const hasRulerUseInDefs = [...candidateCardIds, ...presentDefs].some(cardId => r.pack.cards[cardId]?.abilities.some(isRulerSealUseSemantic));
+    if (hasRulerBinding && !hasRulerUseInDefs) {
+      const sealDef = findRulerSealUseCardDef(r.pack, p.servantCardId);
+      if (sealDef && !candidateCardIds.includes(sealDef.id)) candidateCardIds.push(sealDef.id);
+    }
+    for (const cardId of candidateCardIds) {
       if (presentDefs.has(cardId)) continue;
       const def = r.pack.cards[cardId];
       if (!def) continue;
@@ -9700,6 +9767,12 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
     ...(exists && regularTurn(s, viewerId) ? { actionTurn: regularTurn(s, viewerId)! } : {}),
     players: s.players.map(p => {
       const character = r.pack.characters?.[p.servantCardId];
+      const knownCardIds = character ? [...character.cardIds] : [];
+      if (character && knownCardIds.some(cardId => r.pack.cards[cardId]?.abilities.some(isRulerSealBindingSemantic)) &&
+        !knownCardIds.some(cardId => r.pack.cards[cardId]?.abilities.some(isRulerSealUseSemantic))) {
+        const sealDef = findRulerSealUseCardDef(r.pack, p.servantCardId);
+        if (sealDef && !knownCardIds.includes(sealDef.id)) knownCardIds.push(sealDef.id);
+      }
       const servantPackage = character ? {
         id: character.id,
         name: character.name,
@@ -9710,7 +9783,7 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
           printedText: r.pack.cards[cardId]!.abilities.map(ability => ability.printedClause).filter(Boolean).join('\n'),
           cardFace: r.pack.cards[cardId]!.cardFace,
         })),
-        knownCardDefinitions: character.cardIds.map(cardId => ({
+        knownCardDefinitions: knownCardIds.map(cardId => ({
           id: cardId, name: r.pack.cards[cardId]!.name,
           printedText: r.pack.cards[cardId]!.abilities.map(ability => ability.printedClause).filter(Boolean).join('\n'),
           cardFace: r.pack.cards[cardId]!.cardFace,

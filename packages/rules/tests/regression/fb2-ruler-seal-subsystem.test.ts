@@ -160,8 +160,12 @@ describe('P3-FB2-27 Ruler seal relationship subsystem', () => {
     badDestination.cards[1].abilities[0].effects[0].moveDestinations = ['miyama_town'];
     expect(rules.loadAuthoringJson(badDestination).report).toContainEqual(expect.objectContaining({ path: 'rulerSeal.gateway', status: 'unsupported' }));
 
+    const allowedActiveRequirement = archive();
+    allowedActiveRequirement.cards[0].abilities[0].activation.requiresSourceState = 'active';
+    expect(rules.loadAuthoringJson(allowedActiveRequirement).report).not.toContainEqual(expect.objectContaining({ path: 'rulerSeal.gateway', status: 'unsupported' }));
+
     const badActiveRequirement = archive();
-    badActiveRequirement.cards[0].abilities[0].activation.requiresSourceState = 'active';
+    badActiveRequirement.cards[0].abilities[0].activation.requiresSourceState = 'inactive';
     expect(rules.loadAuthoringJson(badActiveRequirement).report).toContainEqual(expect.objectContaining({ path: 'rulerSeal.gateway', status: 'unsupported' }));
 
     const badGenericUseLimit = archive();

@@ -7,6 +7,7 @@ import type {
   MergedResourceFloater,
   MoonCellVfxItem,
   ShintoEventsRevealItem,
+  SkillEffectFeedbackItem,
   TrueNameCutInItem,
 } from './vfx-types';
 
@@ -16,6 +17,7 @@ type CommandSpellListener = (burst: CommandSpellBurstItem) => void;
 type ShintoRevealListener = (item: ShintoEventsRevealItem) => void;
 type MoonCellListener = (item: MoonCellVfxItem) => void;
 type CausalLinkListener = (item: CausalLinkVfxItem) => void;
+type SkillFeedbackListener = (item: SkillEffectFeedbackItem) => void;
 type SettingsListener = (settings: AnimationSettings) => void;
 
 /**
@@ -49,6 +51,7 @@ export class AnimationManager {
   private shintoRevealListeners = new Set<ShintoRevealListener>();
   private moonCellListeners = new Set<MoonCellListener>();
   private causalLinkListeners = new Set<CausalLinkListener>();
+  private skillFeedbackListeners = new Set<SkillFeedbackListener>();
   private settingsListeners = new Set<SettingsListener>();
 
   public getSettings(): AnimationSettings {
@@ -109,6 +112,11 @@ export class AnimationManager {
     return () => this.causalLinkListeners.delete(listener);
   }
 
+  public onSkillEffectFeedback(listener: SkillFeedbackListener): () => void {
+    this.skillFeedbackListeners.add(listener);
+    return () => this.skillFeedbackListeners.delete(listener);
+  }
+
   public dispatchVisualEvents(events: readonly GameVisualEvent[]): void {
     for (const ev of events) {
       if (this.processedEventIds.has(ev.id)) continue;
@@ -147,6 +155,19 @@ export class AnimationManager {
           targetLocationId: ev.targetLocationId,
           tone: ev.tone,
           label: ev.label,
+        });
+      } else if (ev.type === 'SKILL_EFFECT_FEEDBACK') {
+        this.enqueueSkillEffectFeedback({
+          id: ev.id,
+          playerId: ev.playerId,
+          playerName: ev.playerName,
+          cardName: ev.cardName,
+          revealedDiscardCards: ev.revealedDiscardCards,
+          costDelta: ev.costDelta,
+          newCost: ev.newCost,
+          powerDelta: ev.powerDelta,
+          matched: ev.matched,
+          summaryZh: ev.summaryZh,
         });
       }
     }
@@ -218,6 +239,11 @@ export class AnimationManager {
     const normalizedScope =
       item.scope === 'SINGLE' && item.targetPlayerIds.length >= 3 ? 'AOE_LOCATION' : item.scope;
     this.causalLinkListeners.forEach((fn) => fn({ ...item, scope: normalizedScope }));
+  }
+
+  public enqueueSkillEffectFeedback(item: SkillEffectFeedbackItem): void {
+    if (!this.isEnabled()) return;
+    this.skillFeedbackListeners.forEach((fn) => fn(item));
   }
 
   private flushPendingBuffers(): void {

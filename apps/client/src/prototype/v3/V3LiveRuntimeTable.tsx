@@ -113,6 +113,7 @@ export function V3LiveRuntimeTable({
   const prevSnapshotRef = useRef<
     Map<string, { mana: number; vp: number; commandSpells: number; revealed: boolean }> | null
   >(null);
+  const lastVisualSeqRef = useRef<number | null>(null);
 
   const projection = useMemo(
     () => room.getProjection(activeClientId),
@@ -240,6 +241,7 @@ export function V3LiveRuntimeTable({
     try {
       animationManager.flushAll();
       prevSnapshotRef.current = null;
+      lastVisualSeqRef.current = null;
       setRoom(restoreMatchRoom(JSON.parse(raw)));
       setSandboxNotice('已回档至本地快照');
       setRevision((v) => v + 1);
@@ -315,10 +317,39 @@ export function V3LiveRuntimeTable({
     }
 
     prevSnapshotRef.current = nextMap;
+
+    const recentVisualEvents = projection.match?.recentVisualEvents ?? [];
+    if (lastVisualSeqRef.current === null) {
+      lastVisualSeqRef.current = recentVisualEvents.reduce((maxSeq, ev) => Math.max(maxSeq, ev.seq), 0);
+    } else {
+      for (const visualEv of recentVisualEvents) {
+        if (visualEv.seq <= lastVisualSeqRef.current) continue;
+        lastVisualSeqRef.current = Math.max(lastVisualSeqRef.current, visualEv.seq);
+        if (visualEv.kind === 'skill_effect_feedback') {
+          const actor = visualEv.actorPlayerId
+            ? fixture.players.find((p) => p.id === visualEv.actorPlayerId)
+            : undefined;
+          events.push({
+            id: `visual:${visualEv.eventId}`,
+            type: 'SKILL_EFFECT_FEEDBACK',
+            playerId: visualEv.actorPlayerId,
+            playerName: actor?.masterName,
+            cardName: visualEv.cardName,
+            revealedDiscardCards: visualEv.revealedDiscardCards,
+            costDelta: visualEv.costDelta,
+            newCost: visualEv.newCost,
+            powerDelta: visualEv.powerDelta,
+            matched: visualEv.matched,
+            summaryZh: visualEv.summaryZh,
+          });
+        }
+      }
+    }
+
     if (events.length > 0) {
       animationManager.dispatchVisualEvents(events);
     }
-  }, [fixture, revision]);
+  }, [fixture, projection.match?.recentVisualEvents, revision]);
 
   const blockingWindowInfo = useMemo(() => {
     const rt = room.session?.state.abilityRuntime;
@@ -385,18 +416,19 @@ export function V3LiveRuntimeTable({
     (a) => a.backendCommand?.type === 'complete_empty_regular_play',
   );
 
-  const stageActionForCard = (cardId: string, faceDown: boolean) =>
-    vm.availableActions.find(
-      (a) =>
-        (a.backendCommand?.type === 'stage_attack_card' || a.backendCommand?.type === 'play_card') &&
-        a.sourceCardInstanceId === cardId &&
-        Boolean(a.backendCommand.faceDown) === faceDown,
-    ) ??
-    vm.availableActions.find(
-      (a) =>
-        (a.backendCommand?.type === 'stage_attack_card' || a.backendCommand?.type === 'play_card') &&
-        a.sourceCardInstanceId === cardId,
-    );
+  const stageActionForCard = (cardId: string, faceDown: boolean) => {
+    const byType = (type: 'stage_attack_card' | 'play_card') =>
+      vm.availableActions.find(
+        (a) =>
+          a.backendCommand?.type === type &&
+          a.sourceCardInstanceId === cardId &&
+          Boolean(a.backendCommand.faceDown) === faceDown,
+      ) ??
+      vm.availableActions.find(
+        (a) => a.backendCommand?.type === type && a.sourceCardInstanceId === cardId,
+      );
+    return byType('stage_attack_card') ?? byType('play_card');
+  };
 
   const locationActionsForId = (locId: string) =>
     vm.availableActions.filter(
