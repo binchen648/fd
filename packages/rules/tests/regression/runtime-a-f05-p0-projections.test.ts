@@ -242,4 +242,27 @@ describe('A-F05-P0-PROJECTIONS: RFC-F05-PLAY, RFC-F05-ABILITY, RFC-F05-EXPOSURE'
     expect(p1View.cards.find(c => c.instanceId === 'p1-notif')?.ownerKnownExposure).toBe('rule_authorized_peek_notice');
     expect(p2View.cards.some(c => c.ownerKnownExposure !== undefined)).toBe(false);
   });
+
+  it('allows complete_empty_regular_play when hand has 0 attack cards even if skill zone has playable attacks', () => {
+    const session = rules.createMatchSession({ seed: 20261202, humanPlayerId: 'p1', humanPlayerIds: ['p1', 'p2'], restorePackKind: 'production_executable' });
+    const state = session.state;
+    const basePack = state.abilityRuntime!.pack;
+    state.players[0]!.servantCardId = 'servant.ibaraki';
+    state.players[0]!.mana = 9;
+    state.players[0]!.locationId = 'miyama_town';
+    state.cards = [
+      { instanceId: 'iba-s3', definitionId: 'servant.ibaraki.skill.sc-ibaraki-3', ownerPlayerId: 'p1', controllerPlayerId: 'p1', zone: 'skill', visibility: { scope: 'owner_only', ownerPlayerId: 'p1' } },
+    ];
+    delete state.abilityRuntime;
+    rules.initializeAbilityRuntime(state, basePack);
+    state.round = { roundNumber: 1, activePhase: 'action', prioritySeat: 1, startingSeat: 1 };
+    state.modeState = { actionTurns: { version: 1, round: 1, byPlayer: { p1: { movement: 'skipped', regularPlay: 'pending' } } } };
+
+    const view = session.getPlayerView('p1');
+    expect(view.legalActions.some(a => a.type === 'complete_empty_regular_play')).toBe(true);
+    expect(view.legalActions.some(a => a.type === 'stage_attack_card' && a.cardInstanceId === 'iba-s3')).toBe(true);
+
+    const res = session.dispatchPlayerAction('p1', { type: 'complete_empty_regular_play' });
+    expect(res.ok, JSON.stringify(res.rejection)).toBe(true);
+  });
 });

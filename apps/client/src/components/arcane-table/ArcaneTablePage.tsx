@@ -39,7 +39,8 @@ export function ArcaneTablePage({
   onEndTurn = () => undefined,
   canAdjudicate = false,
 }: ArcaneTablePageProps) {
-  const [inspectedCard, setInspectedCard] = useState<InspectableCard | null>(null);
+  const [inspectedCardId, setInspectedCardId] = useState<string | null>(null);
+  const setInspectedCard = (card: InspectableCard | null) => setInspectedCardId(card?.instanceId ?? null);
   const [workbenchCollapsed, setWorkbenchCollapsed] = useState(false);
   const [manualWorkbenchFocus, setManualWorkbenchFocus] = useState(false);
   const [showReminder, setShowReminder] = useState(false);
@@ -64,6 +65,11 @@ export function ArcaneTablePage({
     selectedTargetIds: selectedTargetIdSet,
     canAdjudicate,
   });
+
+  const inspectedCard = inspectedCardId ? model.cardsById.get(inspectedCardId) ?? null : null;
+  useEffect(() => {
+    if (inspectedCardId && !inspectedCard) setInspectedCardId(null);
+  }, [inspectedCardId, inspectedCard]);
 
   const playersById = useMemo(
     () => new Map(fixture.players.map((player) => [player.id, player])),
