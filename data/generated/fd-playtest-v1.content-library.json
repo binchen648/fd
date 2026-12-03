@@ -18470,7 +18470,8 @@
             "printedClause": "此牌及其效果不可被复制或盗用。<每局游戏限三次>神明裁决-行动阶段：令两名其他玩家获得一枚【裁决者令咒】来对其束缚，你仅可束缚本局游戏束缚次数最少的玩家。只有进行束缚的裁决者可以于自己的行动阶段对被束缚者使用【裁决者令咒】。",
             "activation": {
               "phase": "action",
-              "opens": "controller_action_window"
+              "opens": "controller_action_window",
+              "requiresSourceState": "active"
             },
             "conditions": [],
             "targets": [
@@ -24517,11 +24518,11 @@
       "master.maiya": "master.maiya.command-spell",
       "master.irisviel": "master.irisviel.command-spell"
     },
-    "definitionHash": "0d777e3132503ad3eaeac13cb7169656d990c411c8cb3275d133b99cad5d3bcc",
+    "definitionHash": "1d1ac4732c91be2c50d654e90c2072618eb28d713b808e284edad8ad783e09c0",
     "contentIdentity": {
       "packId": "fd-playtest-v1",
       "version": 1,
-      "definitionHash": "0d777e3132503ad3eaeac13cb7169656d990c411c8cb3275d133b99cad5d3bcc"
+      "definitionHash": "1d1ac4732c91be2c50d654e90c2072618eb28d713b808e284edad8ad783e09c0"
     },
     "sourceMap": {
       "master.kayneth.skill.double-master": {

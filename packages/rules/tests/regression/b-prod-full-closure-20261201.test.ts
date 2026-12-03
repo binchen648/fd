@@ -180,5 +180,26 @@ describe('B-line full production closure on 4d97cf08 + 27fb3f95 + 1cc034d8', () 
     expect(act.ok, JSON.stringify(act.rejection)).toBe(true);
     const terrainAfter = currentDeploymentBonus(state, eurPlayer.id);
     expect(terrainAfter).toBe(terrainBefore * 2);
+
+    // 3. Oberon S3 (sc-oberon-3.ruler-binding) requires active source state (cannot fire from skill zone)
+    const obe3 = state.cards.find(c => c.ownerPlayerId === obePlayer.id && c.definitionId === 'servant.oberon.skill.sc-oberon-3')!;
+    obe3.zone = 'skill';
+    state.abilityRuntime!.cardState[obe3.instanceId] = { active: false, faceDown: false, playedRound: 2 };
+    state.round = { roundNumber: 2, activePhase: 'action', prioritySeat: obePlayer.seat, startingSeat: obePlayer.seat };
+    state.modeState = { actionTurns: { version: 1, round: 2, byPlayer: { [obePlayer.id]: { movement: 'skipped', regularPlay: 'complete' } } } };
+    expect(session.dispatchPlayerAction(obePlayer.id, {
+      type: 'activate_ability',
+      cardInstanceId: obe3.instanceId,
+      abilityId: 'sc-oberon-3.ruler-binding',
+    }).ok).toBe(false);
+
+    obe3.zone = 'attack_area';
+    state.abilityRuntime!.cardState[obe3.instanceId] = { active: true, faceDown: false, playedRound: 2 };
+    const rulerAct = session.dispatchPlayerAction(obePlayer.id, {
+      type: 'activate_ability',
+      cardInstanceId: obe3.instanceId,
+      abilityId: 'sc-oberon-3.ruler-binding',
+    });
+    expect(rulerAct.ok, JSON.stringify(rulerAct.rejection)).toBe(true);
   });
 });
