@@ -539,9 +539,23 @@ export function projectSevenAuthoringSessionFixture(session: MatchSession, viewe
     if (runtimeDefinition) Object.assign(cards[cards.length - 1]!, {
       playKind: classifyCardPlay(runtimeDefinition).playKind,
       requiredAdditionalPlay: hasRequiredAdditionalPlayMarker(runtimeDefinition),
-      ...(state.abilityRuntime?.cardState[cardState.instanceId]?.active && typeof runtimeDefinition.cardFace.basePower === 'object'
-        ? {currentPower:calculateCardPower(state,cardState.instanceId).value} : {}),
+      ...(projectedCard?.currentPower !== undefined && runtimeDefinition.cardFace.basePower !== undefined
+        ? { currentPower: projectedCard.currentPower }
+        : state.abilityRuntime?.cardState[cardState.instanceId]?.active && typeof runtimeDefinition.cardFace.basePower === 'object'
+          ? { currentPower: calculateCardPower(state, cardState.instanceId).value }
+          : {}),
     });
+    }
+    if (projectedCard) {
+      Object.assign(cards[cards.length - 1]!, {
+        ...(projectedCard.playLifecycle ? { playLifecycle: projectedCard.playLifecycle } : {}),
+        ...(projectedCard.exhaustedReasonZh ? { exhaustedReasonZh: projectedCard.exhaustedReasonZh } : {}),
+        ...(projectedCard.abilityUsageStates?.length ? { abilityUsageStates: projectedCard.abilityUsageStates } : {}),
+        ...(projectedCard.ownerKnownExposure ? { ownerKnownExposure: projectedCard.ownerKnownExposure } : {}),
+        ...(projectedCard.tokens?.length ? { tokens: projectedCard.tokens } : {}),
+        ...(projectedCard.residual ? { residual: projectedCard.residual } : {}),
+        ...(projectedCard.removedForCounterKey ? { removedForCounterKey: projectedCard.removedForCounterKey } : {}),
+      });
     }
     if (publicNow) publicCardIds.push(cardState.instanceId);
   }
@@ -606,6 +620,8 @@ export function projectSevenAuthoringSessionFixture(session: MatchSession, viewe
           card.visibility.scope === 'public';
       })
       .map((card) => card.instanceId);
+    const projectedPlayer = currentView.players.find(candidate => candidate.id === player.id);
+    const battlePowerBreakdown = currentView.battlePowerBreakdownsByPlayer?.[player.id];
     return {
       id: player.id,
       seat: player.seat,
@@ -615,9 +631,8 @@ export function projectSevenAuthoringSessionFixture(session: MatchSession, viewe
       location: player.locationId ? locationLabels[player.locationId] : '未部署',
       vp: player.vp,
       mana: player.mana,
-      totalPower: currentView.players.find(projectedPlayer => projectedPlayer.id === player.id)?.totalPower,
-      ...(currentView.players.some(projectedPlayer => projectedPlayer.id === player.id && projectedPlayer.effectDefeated)
-        ? { effectDefeated: true } : {}),
+      totalPower: projectedPlayer?.totalPower,
+      ...(projectedPlayer?.effectDefeated ? { effectDefeated: true } : {}),
       commandSpells: (player as { commandSpells?: number }).commandSpells ?? 3,
       isSelf: player.id === viewerId,
       masterImageUrl: resolveEntityImageUrl('master', pairing.master.id),
@@ -626,6 +641,8 @@ export function projectSevenAuthoringSessionFixture(session: MatchSession, viewe
       publicMasterSkillIds,
       publicAscensionSkillIds,
       publicRevealedCardIds,
+      ...(projectedPlayer?.tokens?.length ? { tokens: projectedPlayer.tokens } : {}),
+      ...(battlePowerBreakdown ? { battlePowerBreakdown } : {}),
     };
   });
 
@@ -700,6 +717,33 @@ export function projectSevenAuthoringSessionFixture(session: MatchSession, viewe
       derivedSelfSkillIds.push(refId);
     }
   }
+
+  const exposedIntelByPlayer = currentView.exposedIntelByPlayer
+    ? Object.fromEntries(
+        Object.entries(currentView.exposedIntelByPlayer).map(([playerId, entries]) => [
+          playerId,
+          entries.map((entry) => {
+            const rawCard = rawCards.get(entry.definitionId);
+            const runtimeDef = state.abilityRuntime?.pack.cards[entry.definitionId];
+            const cardName = rawCard?.name ?? runtimeDef?.name;
+            const cardType = rawCard?.cardType ?? runtimeDef?.cardType;
+            const cost = rawCard ? formatPrintedScalar(rawCard.cardFace?.cost) : formatPrintedScalar(runtimeDef?.cardFace?.cost);
+            const power = rawCard ? formatPrintedScalar(rawCard.cardFace?.basePower) : formatPrintedScalar(runtimeDef?.cardFace?.basePower);
+            const rulesSummaryZh = (rawCard as { printedText?: string } | undefined)?.printedText
+              ?? runtimeDef?.abilities.map((a) => a.printedClause).filter(Boolean).join('\n')
+              ?? undefined;
+            return {
+              ...entry,
+              ...(cardName ? { name: cardName } : {}),
+              ...(cardType ? { cardType, imageUrl: resolveCardImageUrl({ definitionId: entry.definitionId, cardType }) } : {}),
+              ...(rulesSummaryZh ? { rulesSummaryZh } : {}),
+              ...(cost !== undefined ? { cost } : {}),
+              ...(power !== undefined ? { power } : {}),
+            };
+          }),
+        ]),
+      )
+    : undefined;
 
   return {
     match: {
@@ -830,6 +874,11 @@ export function projectSevenAuthoringSessionFixture(session: MatchSession, viewe
     })),
     ...(projected.pendingReveal ? { pendingReveal: projected.pendingReveal } : {}),
     ...(currentView.lastHandReveal ? { lastHandReveal: currentView.lastHandReveal } : {}),
+    ...(exposedIntelByPlayer ? { exposedIntelByPlayer } : {}),
+    ...(currentView.abilityStates?.length ? { abilityStates: currentView.abilityStates } : {}),
+    ...(currentView.playSummary ? { playSummary: currentView.playSummary } : {}),
+    ...(currentView.playDiagnostics?.length ? { playDiagnostics: currentView.playDiagnostics } : {}),
+    ...(currentView.battlePowerBreakdownsByPlayer ? { battlePowerBreakdownsByPlayer: currentView.battlePowerBreakdownsByPlayer } : {}),
     zones: projected.zones.map((zone) => ({
       id: zone.id,
       label: zone.label,

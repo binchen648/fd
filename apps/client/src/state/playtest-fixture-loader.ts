@@ -1,5 +1,22 @@
 import type { MatchClientState } from '@fd/rules/match-session';
 type StandardMatchOutcome = NonNullable<MatchClientState['outcome']>;
+type AbilityView = MatchClientState['view'];
+type AbilityViewCard = AbilityView['cards'][number];
+type AbilityViewPlayer = AbilityView['players'][number];
+
+export interface ProjectedExposedIntelCard {
+  instanceId: string;
+  definitionId: string;
+  ownerPlayerId: string;
+  scope: 'public' | 'private_viewers';
+  firstExposedRound: number;
+  name?: string;
+  cardType?: string;
+  imageUrl?: string;
+  rulesSummaryZh?: string;
+  cost?: number | string;
+  power?: number | string;
+}
 import compiledLibrary from '../../../../data/generated/fd-playtest-v1.content-library.json';
 import compiledFixture from '../../../../data/generated/fd-playtest-v1.fixture.json';
 import type { AbilityCommand } from '@fd/rules/ability-client';
@@ -52,6 +69,13 @@ export interface InspectableCard {
   /** Display metadata only; commands remain subject to authoritative legal actions. */
   playKind?: 'attack' | 'support' | 'ability_only';
   requiredAdditionalPlay?: boolean;
+  playLifecycle?: AbilityViewCard['playLifecycle'];
+  exhaustedReasonZh?: string;
+  abilityUsageStates?: AbilityViewCard['abilityUsageStates'];
+  ownerKnownExposure?: AbilityViewCard['ownerKnownExposure'];
+  tokens?: AbilityViewCard['tokens'];
+  residual?: AbilityViewCard['residual'];
+  removedForCounterKey?: string;
 }
 
 export interface ClientAvailableAction {
@@ -144,6 +168,8 @@ export interface PlaytestClientFixture {
     publicMasterSkillIds?: string[];
     publicAscensionSkillIds?: string[];
     publicRevealedCardIds?: string[];
+    tokens?: AbilityViewPlayer['tokens'];
+    battlePowerBreakdown?: NonNullable<AbilityView['battlePowerBreakdownsByPlayer']>[string];
   }>;
   locations: Array<{
     id: string;
@@ -200,6 +226,11 @@ export interface PlaytestClientFixture {
   zones?: ClientZoneGroup[];
   pendingReveal?: MatchClientState['pendingReveal'];
   lastHandReveal?: MatchClientState['view']['lastHandReveal'];
+  exposedIntelByPlayer?: Record<string, ProjectedExposedIntelCard[]>;
+  abilityStates?: AbilityView['abilityStates'];
+  playSummary?: AbilityView['playSummary'];
+  playDiagnostics?: AbilityView['playDiagnostics'];
+  battlePowerBreakdownsByPlayer?: AbilityView['battlePowerBreakdownsByPlayer'];
   logs?: Array<{ id: string; type: string; message: string }>;
   replay?: ClientReplayCheckpoint[];
   outcome?: StandardMatchOutcome;
