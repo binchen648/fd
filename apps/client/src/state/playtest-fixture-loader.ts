@@ -52,6 +52,15 @@ export interface InspectableCard {
   /** Display metadata only; commands remain subject to authoritative legal actions. */
   playKind?: 'attack' | 'support' | 'ability_only';
   requiredAdditionalPlay?: boolean;
+  zone?: string;
+  boardLocationId?: string;
+  playLifecycle?: 'playable' | 'temporarily_unavailable' | 'exhausted_for_round' | 'exhausted_for_match';
+  exhaustedReasonZh?: string;
+  abilityUsageStates?: Array<{ abilityId: string; state: 'available' | 'temporarily_unavailable' | 'used_this_round' | 'exhausted_for_match' }>;
+  ownerKnownExposure?: 'none' | 'public_revealed' | 'rule_authorized_peek_notice';
+  tokens?: MatchClientState['view']['players'][number]['tokens'];
+  residual?: NonNullable<MatchClientState['view']['cards'][number]['residual']>;
+  removedForCounterKey?: string;
 }
 
 export interface ClientAvailableAction {
@@ -140,10 +149,13 @@ export interface PlaytestClientFixture {
     isSelf: boolean;
     masterImageUrl?: string;
     servantImageUrl?: string;
+    servantRevealed?: boolean;
     publicMasterCardId?: string;
     publicMasterSkillIds?: string[];
     publicAscensionSkillIds?: string[];
     publicRevealedCardIds?: string[];
+    attackAreaCardIds?: string[];
+    tokens?: MatchClientState['view']['players'][number]['tokens'];
   }>;
   locations: Array<{
     id: string;
@@ -177,6 +189,7 @@ export interface PlaytestClientFixture {
     deck: ServantDeckView;
     hand: string[];
     stagedAttackArea?: string[];
+    stagedAttackEntries?: Array<{ cardInstanceId: string; faceDown: boolean; slotKind?: 'ordinary' | 'additional' }>;
     attackArea?: string[];
     discard?: string[];
     skills: string[];
@@ -210,6 +223,12 @@ export interface PlaytestClientFixture {
     availableActions: ClientAvailableAction[];
   };
   optionalAbilityReminder?: string;
+  abilityStates?: MatchClientState['view']['abilityStates'];
+  exposedIntelByPlayer?: MatchClientState['view']['exposedIntelByPlayer'];
+  battlePowerBreakdownsByPlayer?: MatchClientState['view']['battlePowerBreakdownsByPlayer'];
+  derivedReferenceCards?: MatchClientState['view']['derivedReferenceCards'];
+  latestVisualEventSeq?: MatchClientState['latestVisualEventSeq'];
+  recentVisualEvents?: MatchClientState['recentVisualEvents'];
 }
 
 interface LibraryCard {

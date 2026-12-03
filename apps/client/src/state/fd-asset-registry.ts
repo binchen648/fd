@@ -110,7 +110,7 @@ export function resolveBasicAttackFace(definitionId: string) {
     name: `${attribute}攻击 ${power}`,
     attribute,
     power,
-    cost: 0,
+    cost: power === 5 ? 1 : 0,
     imageUrl: `/assets/fd/cards/basic-${family}-${power}.svg`,
   };
 }
