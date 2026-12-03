@@ -56,7 +56,6 @@ export function PlayerSeatCard({
         </span>
         <span className='seat-card__stats'>
           <b>{player.vp} VP</b>
-          {player.effectDefeated ? <small>效果败北</small> : null}
           <small>
             ◇{player.mana} · 令{player.commandSpells}
           </small>
