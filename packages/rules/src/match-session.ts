@@ -1907,8 +1907,11 @@ function hasCoherentReplayRestoreEnvelope(
   return true;
 }
 const masterCharacters = Object.values(runtimeContent.rules.characters).filter((character) => character.kind === 'master');
-const playableServantPool = Object.values(runtimeContent.rules.characters)
-  .filter(character => character.kind === 'servant' && runtimeContent.rules.decks[character.id]?.length === 12);
+function isPlayableStartingServant(character: ExecutableCharacterDefinition): boolean {
+  return character.kind === 'servant' && character.publicInformation?.initialRoster !== 'replacement_only' &&
+    runtimeContent.rules.decks[character.id]?.length === 12;
+}
+const playableServantPool = Object.values(runtimeContent.rules.characters).filter(isPlayableStartingServant);
 
 function startingServants(ids: readonly string[]): ExecutableCharacterDefinition[] {
   if (ids.length !== 7 || new Set(ids).size !== ids.length) {
@@ -1916,7 +1919,7 @@ function startingServants(ids: readonly string[]): ExecutableCharacterDefinition
   }
   return ids.map(id => {
     const character = runtimeContent.rules.characters[id];
-    if (!character || character.kind !== 'servant' || runtimeContent.rules.decks[id]?.length !== 12) {
+    if (!character || !isPlayableStartingServant(character)) {
       throw new Error('Starting servant pool contains an unavailable servant: ' + id);
     }
     return character;
