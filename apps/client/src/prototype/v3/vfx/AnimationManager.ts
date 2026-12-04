@@ -1,5 +1,6 @@
 import type {
   AnimationSettings,
+  CardFlightVfxItem,
   CausalLinkVfxItem,
   CommandSpellBurstItem,
   FdResourceKind,
@@ -18,6 +19,8 @@ type ShintoRevealListener = (item: ShintoEventsRevealItem) => void;
 type MoonCellListener = (item: MoonCellVfxItem) => void;
 type CausalLinkListener = (item: CausalLinkVfxItem) => void;
 type SkillFeedbackListener = (item: SkillEffectFeedbackItem) => void;
+type CardFlightListener = (item: CardFlightVfxItem) => void;
+type FlushListener = () => void;
 type SettingsListener = (settings: AnimationSettings) => void;
 
 /**
@@ -52,6 +55,8 @@ export class AnimationManager {
   private moonCellListeners = new Set<MoonCellListener>();
   private causalLinkListeners = new Set<CausalLinkListener>();
   private skillFeedbackListeners = new Set<SkillFeedbackListener>();
+  private cardFlightListeners = new Set<CardFlightListener>();
+  private flushListeners = new Set<FlushListener>();
   private settingsListeners = new Set<SettingsListener>();
 
   public getSettings(): AnimationSettings {
@@ -68,7 +73,15 @@ export class AnimationManager {
   }
 
   public isEnabled(): boolean {
-    return this.settings.speed > 0 && !this.settings.reduceMotion;
+    if (this.settings.speed <= 0 || this.settings.reduceMotion) return false;
+    if (
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    ) {
+      return false;
+    }
+    return true;
   }
 
   /** Scales base duration by current speed (returns 0ms when disabled or reduceMotion). */
@@ -169,6 +182,15 @@ export class AnimationManager {
           matched: ev.matched,
           summaryZh: ev.summaryZh,
         });
+      } else if (ev.type === 'CARD_FLIGHT') {
+        this.enqueueCardFlight({
+          id: ev.id,
+          kind: ev.kind,
+          isFaceDown: ev.isFaceDown,
+          label: ev.label,
+          fromRect: ev.fromRect,
+          toRect: ev.toRect,
+        });
       }
     }
   }
@@ -246,6 +268,21 @@ export class AnimationManager {
     this.skillFeedbackListeners.forEach((fn) => fn(item));
   }
 
+  public enqueueCardFlight(item: CardFlightVfxItem): void {
+    if (!this.isEnabled()) return;
+    this.cardFlightListeners.forEach((fn) => fn(item));
+  }
+
+  public onCardFlight(listener: CardFlightListener): () => void {
+    this.cardFlightListeners.add(listener);
+    return () => this.cardFlightListeners.delete(listener);
+  }
+
+  public onFlush(listener: FlushListener): () => void {
+    this.flushListeners.add(listener);
+    return () => this.flushListeners.delete(listener);
+  }
+
   private flushPendingBuffers(): void {
     this.mergeBuffers.forEach((b) => {
       if (b.timer) clearTimeout(b.timer);
@@ -257,6 +294,7 @@ export class AnimationManager {
   public flushAll(): void {
     this.flushPendingBuffers();
     this.processedEventIds.clear();
+    this.flushListeners.forEach((fn) => fn());
   }
 }
 

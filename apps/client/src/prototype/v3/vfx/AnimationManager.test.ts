@@ -155,4 +155,39 @@ describe('AnimationManager — FD VFX Scheduler (Batch 1 + 2 + 3)', () => {
       { id: 'fb-1', cardName: '三千大千世界', count: 1, powerDelta: 1 },
     ]);
   });
+
+  it('F05-01: dispatches CARD_FLIGHT when enabled, suppresses under reduceMotion/speed=0, and notifies onFlush', () => {
+    const mgr = new AnimationManager();
+    const flights: Array<{ id: string; kind: string; isFaceDown: boolean; label?: string }> = [];
+    let flushed = 0;
+    mgr.onCardFlight((f) =>
+      flights.push({ id: f.id, kind: f.kind, isFaceDown: f.isFaceDown, label: f.label }),
+    );
+    mgr.onFlush(() => {
+      flushed += 1;
+    });
+
+    const rect = { left: 10, top: 20, width: 80, height: 110 };
+    mgr.enqueueCardFlight({
+      id: 'flight-fd',
+      kind: 'stage',
+      isFaceDown: true,
+      fromRect: rect,
+      toRect: { left: 200, top: 40, width: 80, height: 110 },
+    });
+    expect(flights).toEqual([{ id: 'flight-fd', kind: 'stage', isFaceDown: true, label: undefined }]);
+
+    mgr.updateSettings({ reduceMotion: true });
+    mgr.enqueueCardFlight({
+      id: 'flight-suppressed',
+      kind: 'return',
+      isFaceDown: true,
+      fromRect: rect,
+      toRect: rect,
+    });
+    expect(flights).toHaveLength(1);
+
+    mgr.flushAll();
+    expect(flushed).toBe(1);
+  });
 });

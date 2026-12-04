@@ -76,9 +76,18 @@ export function V3MasterAttackCards({ cards, actions, onDispatch, onInspect }: {
 export function V3StagedAttackCards({
   cards,
   stagedEntries,
+  dropTargetState,
+  onSlotDropClick,
 }: {
   cards: InspectableCard[];
   stagedEntries?: ReadonlyArray<{ cardInstanceId: string; faceDown: boolean; slotKind?: 'ordinary' | 'additional' }>;
+  dropTargetState?: {
+    canFaceUp: boolean;
+    canFaceDown: boolean;
+    isAdditional?: boolean;
+    hoveredMode?: 'face_up' | 'face_down' | null;
+  } | null;
+  onSlotDropClick?: (mode: 'face_up' | 'face_down') => void;
 }) {
   const slotKindById = new Map((stagedEntries ?? []).map(entry => [entry.cardInstanceId, entry.slotKind]));
   const isAdditional = (card: InspectableCard) => {
@@ -90,6 +99,13 @@ export function V3StagedAttackCards({
   const ordinary = cards.filter(card => !isAdditional(card));
   const additional = cards.filter(card => isAdditional(card));
   const faceDownById = new Map((stagedEntries ?? []).map(entry => [entry.cardInstanceId, entry.faceDown]));
+  const canDropOrdinary = Boolean(
+    dropTargetState && !dropTargetState.isAdditional && (dropTargetState.canFaceUp || dropTargetState.canFaceDown),
+  );
+  const canDropAdditional = Boolean(
+    dropTargetState && dropTargetState.isAdditional && (dropTargetState.canFaceUp || dropTargetState.canFaceDown),
+  );
+  const firstEmptyIndex = ordinary.length;
   return <>
     <div className="v3-commit-tray__notice">普通攻击 {ordinary.length} 张 · 追加 {additional.length} 张（不占普通额度）</div>
     <div className="v3-commit-tray__slots" aria-label="普通攻击暂存">
@@ -97,35 +113,135 @@ export function V3StagedAttackCards({
         const card = ordinary[index];
         const hasMode = card ? faceDownById.has(card.instanceId) : false;
         const isFaceDown = card ? Boolean(faceDownById.get(card.instanceId)) : false;
+        const isLegalDropSlot = !card && canDropOrdinary && index === firstEmptyIndex;
+        const defaultDropMode: 'face_up' | 'face_down' =
+          dropTargetState?.canFaceDown && !dropTargetState.canFaceUp ? 'face_down' : 'face_up';
+        const slotLetter = index < 2 ? (['A', 'B'][index] as string) : String(index + 1);
         return (
-          <div className={`v3-commit-slot${card ? '' : ' is-empty'}`} key={index}>
-            <span className="v3-commit-slot__letter">{index < 2 ? ['A', 'B'][index] : index + 1}</span>
-            <span className="v3-commit-slot__name">{card?.name ?? '点击手牌/技能暂存'}</span>
+          <div
+            className={`v3-commit-slot${card ? ' is-filled' : ' is-empty'}${isLegalDropSlot ? ' is-legal-drop' : ''}`}
+            key={index}
+            data-slot-letter={slotLetter}
+            data-staged-card-id={card?.instanceId}
+            data-drop-zone={isLegalDropSlot ? 'stage-slot' : undefined}
+            data-drop-mode={isLegalDropSlot ? defaultDropMode : undefined}
+          >
+            {card ? (
+              <div className={`v3-commit-slot__thumb ${isFaceDown ? 'is-face-down' : 'is-face-up'}`}>
+                {!isFaceDown && card.imageUrl ? (
+                  <img src={card.imageUrl} alt="" className="v3-commit-slot__thumb-img" />
+                ) : (
+                  <span className="v3-commit-slot__thumb-back" aria-hidden="true">✦</span>
+                )}
+                <span className="v3-commit-slot__corner-badge" aria-label={`普通槽位 ${slotLetter}`}>
+                  {slotLetter}
+                </span>
+              </div>
+            ) : (
+              <span className="v3-commit-slot__letter">{slotLetter}</span>
+            )}
+            {isLegalDropSlot && dropTargetState ? (
+              <div className="v3-commit-slot__drop-modes">
+                {dropTargetState.canFaceUp && (
+                  <button
+                    type="button"
+                    className={`v3-drop-mode-pill is-face-up${dropTargetState.hoveredMode === 'face_up' ? ' is-hovered' : ''}`}
+                    data-drop-zone="stage-slot"
+                    data-drop-mode="face_up"
+                    onClick={() => onSlotDropClick?.('face_up')}
+                  >
+                    明置入槽
+                  </button>
+                )}
+                {dropTargetState.canFaceDown && (
+                  <button
+                    type="button"
+                    className={`v3-drop-mode-pill is-face-down${dropTargetState.hoveredMode === 'face_down' ? ' is-hovered' : ''}`}
+                    data-drop-zone="stage-slot"
+                    data-drop-mode="face_down"
+                    onClick={() => onSlotDropClick?.('face_down')}
+                  >
+                    暗置入槽
+                  </button>
+                )}
+              </div>
+            ) : (
+              <span className="v3-commit-slot__name">{card?.name ?? '点击或拖拽手牌入槽'}</span>
+            )}
             {hasMode && (
               <span className={`v3-commit-slot__mode ${isFaceDown ? 'is-face-down' : 'is-face-up'}`}>
-                {isFaceDown ? '暗置' : '明置'}
+                {isFaceDown ? (
+                  <>
+                    <span className="v3-commit-slot__lock" aria-hidden="true">🔒</span>
+                    <span>暗置</span>
+                  </>
+                ) : (
+                  '明置'
+                )}
               </span>
             )}
           </div>
         );
       })}
     </div>
-    <div className="v3-additional-attack-list" aria-label="追加攻击暂存">
-      {additional.length ? additional.map(card => {
+    <div
+      className={`v3-additional-attack-list${canDropAdditional ? ' is-legal-additional-drop' : ''}`}
+      aria-label="追加攻击暂存"
+      data-drop-zone={canDropAdditional ? 'stage-slot' : undefined}
+      data-drop-mode={canDropAdditional ? (dropTargetState?.canFaceUp ? 'face_up' : 'face_down') : undefined}
+    >
+      <div className="v3-additional-slot-head">
+        <span className="v3-additional-slot-tag">＋追加打出</span>
+        <span className="v3-commit-tray__notice">独立槽 · 不占普通 A/B</span>
+      </div>
+      {additional.length > 0 && additional.map(card => {
         const hasMode = faceDownById.has(card.instanceId);
         const isFaceDown = Boolean(faceDownById.get(card.instanceId));
         return (
-          <div className="v3-commit-slot" key={card.instanceId}>
-            <span className="v3-commit-slot__letter">＋</span>
+          <div className="v3-commit-slot is-additional-slot" key={card.instanceId} data-staged-card-id={card.instanceId}>
+            <span className="v3-commit-slot__letter is-additional">＋</span>
             <span className="v3-commit-slot__name">{card.name}</span>
             {hasMode && (
               <span className={`v3-commit-slot__mode ${isFaceDown ? 'is-face-down' : 'is-face-up'}`}>
-                {isFaceDown ? '暗置' : '明置'}
+                {isFaceDown ? (
+                  <>
+                    <span className="v3-commit-slot__lock" aria-hidden="true">🔒</span>
+                    <span>暗置</span>
+                  </>
+                ) : (
+                  '明置'
+                )}
               </span>
             )}
           </div>
         );
-      }) : <span className="v3-commit-tray__notice">追加牌与普通攻击一同确认</span>}
+      })}
+      {canDropAdditional && dropTargetState && (
+        <div className="v3-commit-slot__drop-modes">
+          {dropTargetState.canFaceUp && (
+            <button
+              type="button"
+              className="v3-drop-mode-pill is-additional"
+              data-drop-zone="stage-slot"
+              data-drop-mode="face_up"
+              onClick={() => onSlotDropClick?.('face_up')}
+            >
+              ＋明置追加
+            </button>
+          )}
+          {dropTargetState.canFaceDown && (
+            <button
+              type="button"
+              className="v3-drop-mode-pill is-face-down"
+              data-drop-zone="stage-slot"
+              data-drop-mode="face_down"
+              onClick={() => onSlotDropClick?.('face_down')}
+            >
+              ＋暗置追加
+            </button>
+          )}
+        </div>
+      )}
     </div>
   </>;
 }
