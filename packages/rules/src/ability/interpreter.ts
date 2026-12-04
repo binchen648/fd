@@ -1,3 +1,4 @@
+import { THRUD, THRUD_CLOSE_IDS, THRUD_TERMINAL, isThrudTerminalAbility } from './thrud-terminal-close';
 import { firstActivationStoredValueId, hasFirstActivationRoundInitializer, recordFirstActivationRound } from './first-activation-value';
 import { containsReactionCounterPrivilegedNode, isAcceptedReactionCounterCapabilityAbility, isAcceptedReactionCounterPlayHandAbility,
   armReactionCounter, isAcceptedMovedSourceDoubleAbility, isAcceptedReactionCounterArmAbility,
@@ -2827,6 +2828,23 @@ function battleEventControllerEligibleAfterScoring(s: GameState, event: AbilityE
   return (perBattleScoped || phaseTerminalScoped) && event.battleParticipantIds?.includes(controllerId) === true;
 }
 
+function thrudRetriggerKey(s: GameState, source: CardInstance): string {
+  return `${source.instanceId}:${THRUD_TERMINAL}:${source.controllerPlayerId}:round:${s.round.roundNumber}`;
+}
+
+function isPlayedThrudTerminal(s: GameState, source: CardInstance, a: AuthoringAbility, event?: AbilityEvent): boolean {
+  const r = runtime(s);
+  const phaseId = `battle-phase:${s.round.roundNumber}`;
+  const authored = r.pack.cards[THRUD];
+  return source.definitionId === THRUD && isThrudTerminalAbility(a) &&
+    !!authored && 'ownerId' in authored && authored.ownerId === 'servant.valkyrie' &&
+    event?.type === 'after_battle_ended' && event.battlePhaseResolutionId === phaseId &&
+    event.id === `${phaseId}:after_battle_ended` && r.pendingBattleTerminalEvent?.id === event.id &&
+    ((r.attackPlayFacts ?? []).some(fact => fact.instanceId === source.instanceId && fact.definitionId === THRUD &&
+      fact.round === s.round.roundNumber && fact.playerId === source.controllerPlayerId && !fact.faceDown) ||
+      r.abilityUsage[thrudRetriggerKey(s, source)] === 1);
+}
+
 export function collectTriggeredAbilities(s: GameState, event: AbilityEvent): TriggeredAbility[] {
   const found: TriggeredAbility[] = [];
   for (const c of s.cards) {
@@ -2839,6 +2857,7 @@ export function collectTriggeredAbilities(s: GameState, event: AbilityEvent): Tr
             anchor === event.locationId) found.push({cardInstanceId:c.instanceId,abilityId:a.id,controllerId:c.controllerPlayerId});
         continue;
       }
+      if (a.id === THRUD_TERMINAL && !isPlayedThrudTerminal(s, c, a, event)) continue;
       const ordinaryMatch = a.activation.trigger === event.type || (!a.activation.trigger && a.kind === 'phase_action' && a.activation.opens === event.type);
       if (!ordinaryMatch && event.type !== 'after_battle_ended') continue;
       const matches = isCrowdedTerminalCloseAbility({...a}, true)
@@ -2972,10 +2991,10 @@ function hijikataDistinctBasicAttacks(s: GameState, playerId: string): boolean {
 
 }
 
-function settleHijikataHarmonyOnCommittedPlay(
+function settleHijikataHarmony(
   s: GameState,
   playerId: string,
-  playedCards: NonNullable<AbilityEvent['playedCards']>,
+  playedCards?: NonNullable<AbilityEvent['playedCards']>,
 ): void {
   const r = runtime(s);
   const definitionId = 'servant.hijikata.skill.sc-hijikata-3';
@@ -3000,7 +3019,7 @@ function settleHijikataHarmonyOnCommittedPlay(
       law.responseWindow.passBehavior !== 'decline_this_window' ||
       payout?.type !== 'remove_source_and_replace_hand_with_cards' || payout.cardId !== 'card.x-berserker' || payout.count !== 2 ||
       Object.keys(payout).length !== 3 ||
-      !playedCards.some(entry => entry.cardType === 'basic_attack') || !hijikataDistinctBasicAttacks(s, playerId)) return;
+      (playedCards && !playedCards.some(entry => entry.cardType === 'basic_attack')) || !hijikataDistinctBasicAttacks(s, playerId)) return;
   const sources = s.cards.filter(entry => entry.definitionId === definitionId && entry.ownerPlayerId === playerId &&
     entry.controllerPlayerId === playerId && entry.generatedBy === undefined && r.cardState[entry.instanceId]?.temporaryAttack === undefined &&
     (['skill', 'hand'].includes(entry.zone) ||
@@ -3008,7 +3027,7 @@ function settleHijikataHarmonyOnCommittedPlay(
   if (sources.length !== 1) return;
   // FD §13.2 requires choosing the order of concurrent effects. This native path is only for an unopposed trigger.
   // Mixed dark play and other simultaneous rule effects stay with the existing event route until its ordering is supported.
-  if (playedCards.some(entry => entry.faceDown || ['on_use_declared', 'on_card_played'].some(type => {
+  if (playedCards?.some(entry => entry.faceDown || ['on_use_declared', 'on_card_played'].some(type => {
     const event: AbilityEvent = { id: 'hijikata-harmony-trigger-check', type, playerId, sourceCardId: entry.instanceId, playedCards };
     return collectTriggeredAbilities(s, event).length > 0 || collectTriggeredEventRuleAbilities(s, event).length > 0;
   }))) return;
@@ -3251,13 +3270,68 @@ function shortestPath(s: GameState, from: string, to: string): string[] {
   }
   return [from, to];
 }
+const ALBION_CALAMITY = 'servant.albion.skill.sc-albion-2';
+const ALBION_ORIGIN = 'servant.melusine.skill.sc-melusine-1';
+const ALBION_CALAMITY_ABILITY = 'sc-albion-2.first-move-calamity';
+const ALBION_CALAMITY_PRINT = '<每局游戏限一次>\n被动：当你于每回合第一次进行移动后，此攻击获得等于你移动距离的威力直至游戏结束。';
+
+function exactAlbionCalamity(def: AuthoringCard | undefined): boolean {
+  if (!def || def.id !== ALBION_CALAMITY || def.cardType !== 'servant_skill' ||
+      def.cardFace.cost !== 0 || def.cardFace.basePower !== 7 ||
+      !Array.isArray(def.cardFace.attributes) || def.cardFace.attributes.length !== 1 ||
+      def.cardFace.attributes[0] !== '宝具' || def.abilities.length !== 1) return false;
+  const a = def.abilities[0]!;
+  return a.id === ALBION_CALAMITY_ABILITY && a.printedClause === ALBION_CALAMITY_PRINT &&
+    a.kind === 'passive' && a.execution.mode === 'automatic' && !a.execution.allowedOperations.length &&
+    !Object.keys(a.activation).length && a.limit.type === 'per_game' && a.limit.uses === 1 &&
+    a.limit.scope === 'this_card' && Object.keys(a.limit).length === 3 &&
+    [a.effects, a.conditions, a.targets, a.cost, a.creates, a.ruleModifiers, a.bindings ?? []].every(list => !list.length) &&
+    [a.lifecycle, a.visibility].every(node => !Object.keys(node).length) &&
+    Object.entries(a.responseWindow ?? {}).every(([key, value]) =>
+      key === 'order' && value === 'turn_order' || key === 'passBehavior' && value === 'decline_this_window');
+}
+
+function isNativeAlbionCalamity(s: GameState, instanceId: string, playerId: string): boolean {
+  const source = s.cards.find(entry => entry.instanceId === instanceId);
+  if (source?.definitionId !== ALBION_CALAMITY || source.ownerPlayerId !== playerId ||
+      source.controllerPlayerId !== playerId || player(s, playerId).servantCardId !== 'servant.albion' ||
+      !exactAlbionCalamity(runtime(s).pack.cards[source.definitionId]) || runtime(s).cardState[instanceId]?.temporaryAttack) return false;
+  const origin = s.cards.find(entry => entry.instanceId === source.generatedBy);
+  return origin?.definitionId === ALBION_ORIGIN && origin.ownerPlayerId === playerId && origin.zone === 'removed_from_game';
+}
+
+function settleAlbionCalamityFirstMovement(s: GameState, playerId: string, distance: number): void {
+  const r = runtime(s);
+  if (r.preventEffects || player(s, playerId).servantCardId !== 'servant.albion') return;
+  const sources = s.cards.filter(entry => entry.definitionId === ALBION_CALAMITY &&
+    isNativeAlbionCalamity(s, entry.instanceId, playerId) &&
+    (entry.zone === 'skill' || entry.zone === 'hand' ||
+      entry.zone === 'attack_area' && active(s, entry.instanceId) && !r.cardState[entry.instanceId]?.faceDown));
+  if (sources.length !== 1) return;
+  const id = sources[0]!.instanceId;
+  const state = r.cardState[id] ?? (r.cardState[id] = { active: false, faceDown: false, playedRound: 0 });
+  const key = 'albion-calamity:' + id + ':' + s.round.roundNumber;
+  if (r.abilityUsage[key]) return;
+  r.abilityUsage[key] = 1;
+  state.permanentPowerBonus = (state.permanentPowerBonus ?? 0) + distance;
+  const source = sources[0]!;
+  if (source.visibility.scope !== 'public') {
+    source.visibility = { scope: 'public' };
+    recordCardExposure(s, id, 'public', [], true);
+    r.events.push({ type: 'source_card_revealed', playerId, sourceCardId: id, abilityId: ALBION_CALAMITY_ABILITY });
+  }
+  r.events.push({ type: 'source_permanent_power_incremented', playerId, sourceCardId: id, abilityId: ALBION_CALAMITY_ABILITY });
+}
+
 function recordMovementForAbilityRuntime(s: GameState, playerId: string, from: string | undefined, to: string | undefined, movementAlreadyLogged = false, exactStep = false): void {
   if (from !== to) releaseTerrain(s,playerId);
   if (!from || !to || from === to) return;
   const path = exactStep ? [from, to] : shortestPath(s, from, to);
   const distance = Math.max(0, path.length - 1);
   const r = runtime(s);
+  const wasFirstMovement = (r.movementDistanceThisRound[playerId] ?? 0) === 0;
   r.movementDistanceThisRound[playerId] = (r.movementDistanceThisRound[playerId] ?? 0) + distance;
+  if (wasFirstMovement && distance > 0) settleAlbionCalamityFirstMovement(s, playerId, distance);
   const battlefields = path.slice(1).filter(locationId => isBattlefield(s, locationId)).length;
   r.battlefieldsPassedOrStayedThisRound[playerId] = (r.battlefieldsPassedOrStayedThisRound[playerId] ?? 0) + battlefields;
   r.playersMovedThisRound = r.playersMovedThisRound.filter(entry => entry.playerId !== playerId);
@@ -5147,6 +5221,19 @@ export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode
       break;
     }
     case 'close_cards': {
+      if (a.id === THRUD_TERMINAL) {
+        if (!isPlayedThrudTerminal(s, card(s, ctx.sourceCardId), a, ctx.event))
+          reject('unsupported', 'Not a trusted Thrud terminal close');
+        const ids = s.cards.filter(target => target.instanceId !== ctx.sourceCardId &&
+          THRUD_CLOSE_IDS.includes(target.definitionId) && ['attack_area', 'field'].includes(target.zone) &&
+          active(s, target.instanceId)).map(target => target.instanceId);
+        for (const id of ids) {
+          const target = s.cards.find(c => c.instanceId === id);
+          if (target && ['attack_area', 'field'].includes(target.zone) && active(s, id))
+            closeOwnAttack(s, target.controllerPlayerId, id);
+        }
+        break;
+      }
       if (effect.selection === 'all' && Array.isArray(effect.cardIds) && effect.cardIds.length > 0) {
         const wanted = new Set(effect.cardIds.map(String));
         const matching = s.cards.filter(c =>
@@ -8579,6 +8666,9 @@ function executeEffects(s: GameState, ctx: EffectContext, effects: RuleNode[]): 
         if (trigger.kind !== 'forced_trigger' || trigger.activation.trigger !== 'on_card_played' ||
             !canActivate(s, target.instanceId, trigger, event) || !triggerEventScopeMatches(trigger, event)) continue;
         executeAbility(s, context(s, target.instanceId, trigger.id, event));
+        if (a.id === 'false-gungnir-retrigger-commanders' && card(s, ctx.sourceCardId).definitionId === 'servant.valkyrie.skill.sc-valkyrie-3' &&
+            target.definitionId === THRUD && trigger.id === THRUD + '.on-play-power' &&
+            d.abilities.some(isThrudTerminalAbility)) runtime(s).abilityUsage[thrudRetriggerKey(s, target)] = 1;
       }
     }
     runtime(s).events.push({ type: 'active_definition_set_play_effects_retriggered', playerId: ctx.controllerId,
@@ -10793,9 +10883,18 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
             new Set(selected).size !== selected.length || selected.some((id) => !d.candidates.includes(id) || !currentAllowed.includes(id))) {
             reject('resolution_failed', 'Corrupt or stale Alter Ego attribute interaction state');
           }
+          const harmonyCouldNewlyTrigger = !!target &&
+            runtime(s).pack.cards[target.definitionId]?.cardType === 'basic_attack' &&
+            player(s, playerId).servantCardId === 'servant.hijikata' && !hijikataDistinctBasicAttacks(s, playerId);
           d.context.selections[str(d.target.id)] = [...selected];
           delete r.pendingDecision;
           applyAlterEgoTransform(s, d.context, a, selected);
+          // The accepted choice just created this state; this is not a second play or a replay of its triggers.
+          // Do not bypass unresolved competing responses, target choices, or host requests.
+          const settled = runtime(s);
+          if (harmonyCouldNewlyTrigger && !settled.pendingDecision && !settled.responseWindows.length && !settled.hostRequests.length) {
+            settleHijikataHarmony(s, playerId);
+          }
           break;
         }
         if (meta.kind === 'same_battlefield_private_hand_return_v1') {
@@ -11013,6 +11112,7 @@ function playBatch(s: GameState, playerId: string, choices: PlayCardAction[], qu
   for (const c of choices) {
     moveCard(s, c.cardInstanceId, cardPlayClassification(s, c.cardInstanceId).destinationZone);
     const playedDefinition = definition(s, c.cardInstanceId)!;
+    const albionPowerBeforePlay = playedDefinition.id === ALBION_CALAMITY ? runtime(s).cardState[c.cardInstanceId]?.permanentPowerBonus : undefined;
     const limit = perGamePlayLimit(playedDefinition);
     if (limit) runtime(s).abilityUsage[`play:${c.cardInstanceId}:${limit.key}`] = (runtime(s).abilityUsage[`play:${c.cardInstanceId}:${limit.key}`] ?? 0) + 1;
     if (cardPlayClassification(s, c.cardInstanceId).playKind === 'attack') (runtime(s).attackPlayFacts ??= []).push({ instanceId: c.cardInstanceId, definitionId: card(s, c.cardInstanceId).definitionId, playerId, round: s.round.roundNumber, faceDown: !!c.faceDown });
@@ -11024,6 +11124,11 @@ function playBatch(s: GameState, playerId: string, choices: PlayCardAction[], qu
         cardPlayCommandSealCost(playedDefinition)?.abilityId === limit.key &&
         playedDefinition.abilities.some(a => a.id === 'sc-tezcat-3.defeat-engaged' && isAcceptedDefeatAllEngagedOpponentsAbility(a))) {
       runtime(s).cardState[c.cardInstanceId]!.removeAtRoundEnd = true;
+    }
+    if (isNativeAlbionCalamity(s, c.cardInstanceId, playerId)) {
+      const calamity = runtime(s).cardState[c.cardInstanceId]!;
+      if (albionPowerBeforePlay !== undefined) calamity.permanentPowerBonus = albionPowerBeforePlay;
+      calamity.removeAtRoundEnd = true;
     }
     const jointAdjustment = jointAdjustments.get(c.cardInstanceId);
     if (jointAdjustment) runtime(s).cardState[c.cardInstanceId]!.jointPlayPower = {
@@ -11110,7 +11215,7 @@ function playBatch(s: GameState, playerId: string, choices: PlayCardAction[], qu
     counters.attacksDeclaredByPlayer[playerId] = (counters.attacksDeclaredByPlayer[playerId] ?? 0) + regularAttackChoices;
   }
   if (harmonyCanNewlyTrigger && !(sealCost > 0 && sealsAfter === 0)) {
-    settleHijikataHarmonyOnCommittedPlay(s, playerId, playedCards);
+    settleHijikataHarmony(s, playerId, playedCards);
   }
   if (choices.some(choice => choice.faceDown === true && cardPlayClassification(s, choice.cardInstanceId).playKind === 'attack')) {
     settleHijikataSincerity(s, playerId);

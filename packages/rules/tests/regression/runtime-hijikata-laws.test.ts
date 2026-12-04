@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dispatchAbilityCommand, initializeAbilityRuntime, initializeActionTurns, processAbilityEvent, projectAbilityState } from '../../src/ability/interpreter';
+import { dispatchAbilityCommand, getLegalActions, initializeAbilityRuntime, initializeActionTurns, processAbilityEvent, projectAbilityState } from '../../src/ability/interpreter';
 import { loadAuthoringJson } from '../../src/ability/loader';
 import { createSeededGameState } from '../../src/tools/seeded-state';
 import type { GameState } from '../../src/schema/game';
@@ -10,6 +10,7 @@ const s3 = 'servant.hijikata.skill.sc-hijikata-3';
 const berserker = 'card.x-berserker';
 const playTiming = { phase: 'action', window: 'controller_play_card_window' };
 const effect = { type: 'remove_source_and_replace_hand_with_cards', cardId: berserker, count: 2 };
+const transformDef = 'fixture.law.alter-ego';
 function fixture(hasSincerityMarker = true, gateHarmonyByMana = false) {
   const state = createSeededGameState({ activeSeats: [1, 2, 3] });
   const pack = loadAuthoringJson({ schemaVersion: 'fd-card-authoring-v1', id: 'fixture.hijikata.laws', name: 'CHM Hijikata law',
@@ -22,6 +23,18 @@ function fixture(hasSincerityMarker = true, gateHarmonyByMana = false) {
           conditions: [{type:'source_card_in_zone',zone:'skill'},{type:'controller_has_two_distinct_attribute_basic_attacks'}, ...(gateHarmonyByMana ? [{type:'controller_mana_at_least',value:99}] : [])],
           effects: [effect], execution: { mode: 'automatic' } }] },
       { id: berserker, name: '狂战士', cardType: 'servant_deck_card', cardFace: { typeLabel:'力量',attributes:['力量'],cost:3,basePower:7 }, playTiming, abilities: [] },
+      { id: transformDef, name: 'Alter Ego', cardType: 'servant_skill',
+        cardFace: { typeLabel: '\u7279\u6b8a', attributes: ['\u7279\u6b8a'], cost: 0, basePower: 3 }, playTiming,
+        abilities: [{ id: transformDef + '.transform', kind: 'optional_trigger',
+          activation: { phase:'action', trigger:'on_card_played', requiresSourceState:'active' },
+          responseWindow: { opens:'on_card_played' },
+          effects: [{type:'transform_event_source_card'}, {type:'close_source_card'}], execution: {mode:'automatic'} }] },
+      { id: transformDef + '.peer', name: 'Alter Ego', cardType: 'servant_skill',
+        cardFace: { typeLabel: '\u7279\u6b8a', attributes: ['\u7279\u6b8a'], cost: 0, basePower: 3 }, playTiming,
+        abilities: [{ id: transformDef + '.peer' + '.transform', kind: 'optional_trigger',
+          activation: { phase:'action', trigger:'on_card_played', requiresSourceState:'active' },
+          responseWindow: { opens:'on_card_played' },
+          effects: [{type:'transform_event_source_card'}, {type:'close_source_card'}], execution: {mode:'automatic'} }] },
       { id: 'fixture.law.ordinary', name: '基础力量攻击', cardType: 'basic_attack',
         cardFace: { typeLabel:'力量', attributes:['力量'], cost:0, basePower:2 }, playTiming, abilities: [] },
       { id:'fixture.law.agility', name:'基础迅捷攻击', cardType:'basic_attack', cardFace:{typeLabel:'迅捷',attributes:['迅捷'],cost:0,basePower:2},playTiming,abilities:[] },
@@ -167,6 +180,36 @@ describe('Hijikata law of sincerity on canonical committed plays', () => {
     expect(find(state,'harmony')?.zone).toBe('skill');
     expect(state.abilityRuntime!.events.some(e=>e.type==='law_violated_hand_replaced')).toBe(false);
   });
+  it.each([
+    { attribute:'\u8fc5\u6377', competing:false, violated:true },
+    { attribute:'\u529b\u91cf', competing:false, violated:false },
+    { attribute:'\u8fc5\u6377', competing:true, violated:false },
+  ])('checks Harmony after an accepted Alter Ego resolution (competing=$competing, immediate=$violated)', ({ attribute, competing, violated }) => {
+      const state = fixture();
+      play(state, false);
+      state.cards.push({ instanceId:'transform', definitionId:transformDef, ownerPlayerId:'p1', controllerPlayerId:'p1', zone:'attack_area', visibility:{scope:'public'} });
+      state.abilityRuntime!.cardState.transform = {active:true,faceDown:false,playedRound:state.round.roundNumber};
+      if (competing) {
+        state.cards.push({ ...find(state,'transform')!, instanceId:'transform-peer', definitionId:transformDef + '.peer' });
+        state.abilityRuntime!.cardState['transform-peer'] = {active:true,faceDown:false,playedRound:state.round.roundNumber};
+      }
+      play(state, false, 'p1', 'private-hand');
+      const response = getLegalActions(state,'p1').find(a=>a.type==='resolve_response' && a.cardInstanceId==='transform');
+      expect(response).toBeDefined();
+      expect(dispatchAbilityCommand(state,'p1',response!).ok).toBe(true);
+      const choice = getLegalActions(state,'p1').find(a=>a.type==='choose_target');
+      expect(choice).toBeDefined();
+      expect(find(state,'harmony')?.zone).toBe('skill');
+      const picked = dispatchAbilityCommand(state,'p1',{type:'choose_target',decisionId:choice!.decisionId,selectedIds:[attribute]});
+      expect(picked.ok, JSON.stringify({attribute, rejection:picked.rejection})).toBe(true);
+      expect(find(state,'transform')?.zone).toBe('skill');
+      expect(state.abilityRuntime!.cardState['private-hand']?.attributeOverrides).toEqual([attribute]);
+      expect(find(state,'harmony')?.zone).toBe(violated ? 'removed_from_game' : 'skill');
+      expect(state.cards.filter(c=>c.zone==='hand' && c.generatedBy==='harmony')).toHaveLength(violated ? 2 : 0);
+      if (competing) {
+        expect(getLegalActions(state,'p1').some(a=>a.type==='resolve_response' && a.cardInstanceId==='transform-peer')).toBe(true);
+      }
+    });
   it('keeps permanent violation payout after Harmony was removed; it does not reuse either prior physical replacement', () => {
     const state=fixture();
     find(state,'private-hand')!.definitionId='fixture.law.agility';
