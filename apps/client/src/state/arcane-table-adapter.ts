@@ -303,6 +303,14 @@ export function deriveArcaneTableViewModel({
     (fixture.actionTurn!.movement === 'pending' ||
       fixture.actionTurn!.regularPlay !== 'complete');
 
+  const hasDeploymentActions =
+    (fixture.phaseTrack ?? []).some(
+      (phase) => phase.id === 'advance' && phase.status === 'current',
+    ) &&
+    activeServerView.availableActions.some(
+      (action) => action.backendCommand?.type === 'deploy_player',
+    );
+
   const decisionPhaseLabel = fixture.match.phase.includes('准备')
     ? '准备'
     : fixture.match.phase.includes('前哨')
@@ -310,11 +318,16 @@ export function deriveArcaneTableViewModel({
       : fixture.match.phase.includes('战斗')
         ? '战斗'
         : '行动';
-  const decisionTitle = `完成本次${decisionPhaseLabel}`;
+  const decisionTitle = hasDeploymentActions
+    ? '选择部署地点'
+    : `完成本次${decisionPhaseLabel}`;
   const endDecisionLabel =
     decisionPhaseLabel === '行动' ? '结束行动' : `完成${decisionPhaseLabel}`;
   const endTurnDisabled =
-    actionTurnIncomplete || Boolean(fixture.outcome) || Boolean(pendingReveal);
+    hasDeploymentActions ||
+    actionTurnIncomplete ||
+    Boolean(fixture.outcome) ||
+    Boolean(pendingReveal);
 
   return {
     round: fixture.match.round,

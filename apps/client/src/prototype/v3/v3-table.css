@@ -1636,11 +1636,18 @@
   z-index: 2;
 }
 
-.v3-hand-card__top,
-.v3-skill-card__top {
+.v3-hand-card__top {
   display: flex;
   justify-content: space-between;
   align-items: center;
+}
+
+.v3-skill-card__top {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 2px;
 }
 
 .v3-card-pip {
@@ -1668,6 +1675,10 @@
   font-weight: 700;
   color: var(--v3-text-primary);
   line-height: 1.2;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .v3-hand-card__attr {
@@ -1680,6 +1691,8 @@
   flex-direction: column;
   justify-content: space-between;
   padding: 6px 10px 6px;
+  min-width: 0;
+  height: 100%;
 }
 
 .v3-skill-altar__label {
@@ -1700,6 +1713,8 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 6px;
   align-items: end;
+  min-width: 0;
+  width: 100%;
 }
 
 .v3-skill-card-shell {
@@ -1707,11 +1722,15 @@
   flex-direction: column;
   gap: 3px;
   align-items: center;
+  min-width: 0;
+  width: 100%;
 }
 
 .v3-skill-card {
   position: relative;
-  width: var(--v3-skill-w);
+  width: 100%;
+  max-width: var(--v3-skill-w);
+  min-width: 0;
   height: calc(var(--v3-skill-h) - 22px);
   border-radius: 7px;
   overflow: hidden;
@@ -2175,7 +2194,6 @@
 
 .v3-inspector-card__rules {
   margin: 0;
-  white-space: pre-wrap;
   font-size: 13px;
   line-height: 1.6;
   color: var(--v3-text-secondary);
@@ -2574,9 +2592,10 @@
 /* Zone C: HandSelectionArea & Slot Badges */
 .v3-hand-selection-area {
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   justify-content: center;
   min-width: 0;
+  padding: 2px 0 4px;
   overflow: visible;
 }
 
@@ -2937,7 +2956,8 @@
   }
 
   .v3-skill-card {
-    width: 82px;
+    width: 100%;
+    max-width: 82px;
     height: 114px;
   }
 }
@@ -2954,7 +2974,8 @@
   }
 
   .v3-skill-card {
-    width: 72px;
+    width: 100%;
+    max-width: 72px;
     height: 100px;
   }
 
@@ -3307,4 +3328,492 @@
   font-size: 10px;
   color: var(--v3-text-secondary);
   line-height: 1.35;
+}
+
+/* ===== F05-A1: Per-Card Face-Up / Face-Down Popover & Tarot Intel ===== */
+.v3-hand-card-wrap.has-popover-open,
+.v3-skill-card-shell.has-popover-open {
+  position: relative;
+  z-index: 60;
+}
+
+.v3-skill-card-shell {
+  position: relative;
+}
+
+.v3-card-mode-popover {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 88px;
+  padding: 5px;
+  border-radius: 8px;
+  background: rgba(10, 14, 26, 0.96);
+  border: 1px solid rgba(212, 175, 55, 0.72);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.65);
+  z-index: 80;
+}
+
+.v3-card-mode-popover__btn {
+  border: 1px solid rgba(201, 164, 92, 0.42);
+  border-radius: 5px;
+  padding: 4px 8px;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform 120ms ease, background-color 120ms ease;
+}
+
+.v3-card-mode-popover__btn.is-face-up {
+  background: rgba(212, 175, 55, 0.22);
+  color: #fff3c4;
+}
+
+.v3-card-mode-popover__btn.is-face-up:hover {
+  background: rgba(212, 175, 55, 0.38);
+}
+
+.v3-card-mode-popover__btn.is-face-down {
+  background: rgba(71, 85, 105, 0.38);
+  color: #cbd5e1;
+  border-color: rgba(148, 163, 184, 0.5);
+}
+
+.v3-card-mode-popover__btn.is-face-down:hover {
+  background: rgba(100, 116, 139, 0.55);
+}
+
+.v3-card-pip.is-dual {
+  background: rgba(99, 102, 241, 0.78);
+  color: #eef2ff;
+  border: 1px solid rgba(165, 180, 252, 0.7);
+}
+
+.v3-commit-slot__mode {
+  margin-left: auto;
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.v3-commit-slot__mode.is-face-up {
+  background: rgba(212, 175, 55, 0.22);
+  color: #fde68a;
+  border: 1px solid rgba(212, 175, 55, 0.5);
+}
+
+.v3-commit-slot__mode.is-face-down {
+  background: rgba(51, 65, 85, 0.65);
+  color: #cbd5e1;
+  border: 1px solid rgba(148, 163, 184, 0.5);
+}
+
+.v3-master-attack-card__dual {
+  display: flex;
+  gap: 4px;
+}
+
+button.v3-opp-capsule__tarot {
+  position: relative;
+  padding: 0;
+  cursor: pointer;
+}
+
+button.v3-opp-capsule__tarot:hover {
+  border-color: rgba(246, 206, 118, 0.9);
+  box-shadow: 0 0 8px rgba(246, 206, 118, 0.38);
+}
+
+.v3-opp-capsule__tarot-badge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 14px;
+  height: 14px;
+  padding: 0 3px;
+  border-radius: 999px;
+  background: #d4af37;
+  color: #0b0e17;
+  font-size: 9px;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+  line-height: 1;
+}
+
+.v3-mini-pub-card__tag {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  padding: 0 3px;
+  border-radius: 3px;
+  background: rgba(15, 23, 42, 0.88);
+  border: 1px solid rgba(148, 163, 184, 0.65);
+  color: #e2e8f0;
+  font-size: 9px;
+  font-weight: 700;
+}
+
+.v3-card-mode-popover__btn.is-inspect {
+  background: rgba(30, 41, 59, 0.85);
+  color: #e2e8f0;
+  border-color: rgba(148, 163, 184, 0.45);
+}
+
+.v3-card-mode-popover__btn.is-inspect:hover {
+  background: rgba(51, 65, 85, 0.95);
+}
+
+.v3-location-field-strip {
+  position: relative;
+  z-index: 4;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 5px 8px 0;
+}
+
+.v3-location-field-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: rgba(30, 27, 75, 0.78);
+  border: 1px solid rgba(167, 139, 250, 0.65);
+  max-width: 100%;
+}
+
+.v3-location-field-chip__inspect {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: none;
+  background: transparent;
+  padding: 0;
+  color: #ede9fe;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  min-width: 0;
+}
+
+.v3-location-field-chip__art {
+  width: 16px;
+  height: 22px;
+  object-fit: cover;
+  border-radius: 3px;
+  border: 1px solid rgba(212, 175, 55, 0.6);
+  flex-shrink: 0;
+}
+
+.v3-location-field-chip__back {
+  color: #c4b5fd;
+  font-size: 11px;
+  flex-shrink: 0;
+}
+
+.v3-location-field-chip__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.v3-location-field-chip__act {
+  border: 1px solid rgba(251, 191, 36, 0.72);
+  border-radius: 4px;
+  background: rgba(180, 83, 9, 0.48);
+  color: #fef3c7;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 5px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.v3-broadcast-strip {
+  position: relative;
+  z-index: 8;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 12px 6px;
+}
+
+.v3-broadcast-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+}
+
+.v3-broadcast-pill.is-vp {
+  background: rgba(120, 53, 15, 0.9);
+  border: 1px solid rgba(251, 191, 36, 0.78);
+  color: #fef3c7;
+}
+
+.v3-broadcast-pill.is-settlement {
+  background: rgba(15, 23, 42, 0.92);
+  border: 1px solid rgba(96, 165, 250, 0.68);
+  color: #dbeafe;
+}
+
+.v3-broadcast-close {
+  border: none;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font-size: 11px;
+  padding: 0 2px;
+  opacity: 0.75;
+}
+
+.v3-broadcast-close:hover {
+  opacity: 1;
+}
+
+/* ===== F05-A2 / F05-B / F05-C: Tokens, Residuals, Sealed Skills, Shields & Power Deltas ===== */
+.v3-power-delta {
+  margin-left: 3px;
+  font-size: 9px;
+  font-weight: 800;
+}
+
+.v3-power-delta.is-pos {
+  color: #86efac;
+}
+
+.v3-power-delta.is-neg {
+  color: #fca5a5;
+}
+
+.v3-opp-capsule.is-defeated {
+  border-color: rgba(244, 63, 94, 0.72);
+  background: linear-gradient(180deg, rgba(69, 10, 26, 0.78), rgba(15, 23, 42, 0.92));
+}
+
+.v3-opp-capsule__defeat-pill {
+  padding: 0 5px;
+  border-radius: 999px;
+  background: rgba(190, 18, 60, 0.85);
+  color: #ffe4e6;
+  font-size: 9px;
+  font-weight: 800;
+}
+
+.v3-opp-capsule__extras,
+.v3-u02-status-bar,
+.v3-card-token-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 3px;
+}
+
+.v3-token-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 5px;
+  border-radius: 999px;
+  font-size: 9px;
+  font-weight: 700;
+  border: 1px solid transparent;
+  line-height: 1.3;
+}
+
+.v3-token-chip.is-buff {
+  background: rgba(6, 95, 70, 0.75);
+  border-color: rgba(52, 211, 153, 0.65);
+  color: #d1fae5;
+}
+
+.v3-token-chip.is-debuff {
+  background: rgba(127, 29, 29, 0.78);
+  border-color: rgba(248, 113, 113, 0.68);
+  color: #fee2e2;
+}
+
+.v3-token-chip.is-neutral {
+  background: rgba(30, 41, 59, 0.82);
+  border-color: rgba(148, 163, 184, 0.55);
+  color: #e2e8f0;
+}
+
+.v3-residual-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: rgba(49, 46, 129, 0.82);
+  border: 1px solid rgba(165, 180, 252, 0.62);
+  color: #e0e7ff;
+  font-size: 9px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.v3-card-pip.is-additional {
+  background: rgba(217, 119, 6, 0.85);
+  color: #fef3c7;
+}
+
+.v3-card-pip.is-exposed {
+  background: rgba(14, 116, 144, 0.88);
+  color: #cffafe;
+}
+
+.v3-card-pip.is-peeked {
+  background: rgba(126, 34, 206, 0.85);
+  color: #f3e8ff;
+}
+
+.v3-passive-lamp {
+  padding: 0 4px;
+  border-radius: 4px;
+  font-size: 9px;
+  font-weight: 800;
+}
+
+.v3-passive-lamp.is-active {
+  background: rgba(6, 95, 70, 0.85);
+  color: #6ee7b7;
+}
+
+.v3-passive-lamp.is-suppressed {
+  background: rgba(127, 29, 29, 0.85);
+  color: #fca5a5;
+}
+
+.v3-passive-lamp.is-inactive {
+  background: rgba(30, 41, 59, 0.85);
+  color: #94a3b8;
+}
+
+.v3-skill-card.is-round-used {
+  opacity: 0.72;
+  filter: saturate(0.7);
+}
+
+.v3-skill-sealed-row {
+  margin-top: 6px;
+  padding: 4px 6px;
+  border-radius: 6px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px dashed rgba(100, 116, 139, 0.45);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.v3-skill-sealed-row__label {
+  font-size: 9px;
+  color: #94a3b8;
+  font-weight: 700;
+}
+
+.v3-skill-sealed-row__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.v3-skill-sealed-chip {
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: rgba(30, 41, 59, 0.72);
+  border: 1px solid rgba(71, 85, 105, 0.65);
+  color: #94a3b8;
+  font-size: 10px;
+  cursor: pointer;
+  filter: grayscale(0.75);
+}
+
+.v3-skill-derived-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 3px;
+  padding: 3px 6px;
+  border-radius: 6px;
+  background: rgba(16, 22, 38, 0.85);
+  border: 1px solid rgba(96, 165, 250, 0.32);
+  min-width: 0;
+}
+
+.v3-skill-derived-row__label {
+  flex: 0 0 auto;
+  font-size: 9px;
+  font-weight: 700;
+  color: #93c5fd;
+  letter-spacing: 0.02em;
+}
+
+.v3-skill-derived-row__list {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 4px;
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.v3-skill-derived-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px 2px 3px;
+  border-radius: 4px;
+  background: rgba(30, 58, 138, 0.35);
+  border: 1px solid rgba(147, 197, 253, 0.45);
+  color: #e0f2fe;
+  font-size: 10px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: border-color 140ms ease, background 140ms ease;
+}
+
+.v3-skill-derived-chip:hover {
+  border-color: rgba(191, 219, 254, 0.85);
+  background: rgba(37, 99, 235, 0.45);
+}
+
+.v3-skill-derived-chip__thumb {
+  width: 14px;
+  height: 18px;
+  border-radius: 2px;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.v3-skill-derived-chip__name {
+  max-width: 96px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.v3-broadcast-pill.is-shield {
+  background: linear-gradient(90deg, rgba(120, 53, 15, 0.94), rgba(161, 98, 7, 0.92));
+  border: 1px solid rgba(253, 224, 71, 0.9);
+  color: #fef9c3;
+}
+
+.v3-broadcast-pill.is-defeat {
+  background: rgba(88, 28, 135, 0.92);
+  border: 1px solid rgba(244, 114, 182, 0.78);
+  color: #fce7f3;
 }

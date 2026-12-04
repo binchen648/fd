@@ -11,7 +11,10 @@ describe('self discard and basic attack printed cost', () => {
     expect(resolveBasicAttackFace(`card.card${legacyPrefix}4`)).toMatchObject({ power: 5, cost: 1 });
     expect(resolveBasicAttackFace(`card.card${legacyPrefix}5`)).toMatchObject({ power: 7, cost: 3 });
     expect(resolveBasicAttackFace(`basic.${family}.4`)?.cost).toBe(0);
-    expect(resolveBasicAttackFace(`basic.${family}.5`)?.cost).toBe(0);
+    expect(resolveBasicAttackFace(`basic.${family}.5`)?.cost).toBe(1);
+    const code = ({strength:'b',agility:'q',magecraft:'a'} as const)[family as 'strength'|'agility'|'magecraft'];
+    expect(resolveBasicAttackFace(`card.card${code}4`)?.cost).toBe(1);
+    expect(resolveBasicAttackFace(`card.card${code}5`)?.cost).toBe(3);
   });
   it('opens an empty discard and closes with Escape', () => {
     render(<V3OwnDiscard cardIds={[]} cardsById={new Map()} onInspect={vi.fn()} />);

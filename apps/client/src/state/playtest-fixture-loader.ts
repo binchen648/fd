@@ -69,6 +69,8 @@ export interface InspectableCard {
   /** Display metadata only; commands remain subject to authoritative legal actions. */
   playKind?: 'attack' | 'support' | 'ability_only';
   requiredAdditionalPlay?: boolean;
+  zone?: string;
+  boardLocationId?: string;
   playLifecycle?: AbilityViewCard['playLifecycle'];
   exhaustedReasonZh?: string;
   abilityUsageStates?: AbilityViewCard['abilityUsageStates'];
@@ -164,10 +166,12 @@ export interface PlaytestClientFixture {
     isSelf: boolean;
     masterImageUrl?: string;
     servantImageUrl?: string;
+    servantRevealed?: boolean;
     publicMasterCardId?: string;
     publicMasterSkillIds?: string[];
     publicAscensionSkillIds?: string[];
     publicRevealedCardIds?: string[];
+    attackAreaCardIds?: string[];
     tokens?: AbilityViewPlayer['tokens'];
     battlePowerBreakdown?: NonNullable<AbilityView['battlePowerBreakdownsByPlayer']>[string];
   }>;
@@ -203,6 +207,7 @@ export interface PlaytestClientFixture {
     deck: ServantDeckView;
     hand: string[];
     stagedAttackArea?: string[];
+    stagedAttackEntries?: Array<{ cardInstanceId: string; faceDown: boolean; slotKind?: 'ordinary' | 'additional' }>;
     attackArea?: string[];
     discard?: string[];
     skills: string[];
@@ -226,11 +231,8 @@ export interface PlaytestClientFixture {
   zones?: ClientZoneGroup[];
   pendingReveal?: MatchClientState['pendingReveal'];
   lastHandReveal?: MatchClientState['view']['lastHandReveal'];
-  exposedIntelByPlayer?: Record<string, ProjectedExposedIntelCard[]>;
-  abilityStates?: AbilityView['abilityStates'];
   playSummary?: AbilityView['playSummary'];
   playDiagnostics?: AbilityView['playDiagnostics'];
-  battlePowerBreakdownsByPlayer?: AbilityView['battlePowerBreakdownsByPlayer'];
   logs?: Array<{ id: string; type: string; message: string }>;
   replay?: ClientReplayCheckpoint[];
   outcome?: StandardMatchOutcome;
@@ -241,6 +243,12 @@ export interface PlaytestClientFixture {
     availableActions: ClientAvailableAction[];
   };
   optionalAbilityReminder?: string;
+  abilityStates?: MatchClientState['view']['abilityStates'];
+  exposedIntelByPlayer?: Record<string, ProjectedExposedIntelCard[]>;
+  battlePowerBreakdownsByPlayer?: MatchClientState['view']['battlePowerBreakdownsByPlayer'];
+  derivedReferenceCards?: MatchClientState['view']['derivedReferenceCards'];
+  latestVisualEventSeq?: MatchClientState['latestVisualEventSeq'];
+  recentVisualEvents?: MatchClientState['recentVisualEvents'];
 }
 
 interface LibraryCard {
