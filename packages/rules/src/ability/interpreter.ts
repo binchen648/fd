@@ -2937,6 +2937,55 @@ function executeEventRuleAbility(s: GameState, sourceId: string, abilityId: stri
   for (const effect of ability.effects) resolveEffect(s, ctx, effect);
 }
 
+function replaceHandForViolatedLaw(
+  s: GameState, playerId: string, sourceCardId: string, abilityId: string, definitionId: string, count: number,
+): void {
+  const r = runtime(s);
+  if (!r.pack.cards[definitionId]) reject('invalid_definition', `Unknown replacement card definition: ${definitionId}`);
+  moveCard(s, sourceCardId, 'removed_from_game');
+  for (const prior of s.cards.filter(entry => entry.ownerPlayerId === playerId && entry.zone === 'hand')) {
+    const visibility = prior.visibility;
+    moveCard(s, prior.instanceId, 'removed_from_game');
+    // Replacing the hand does not reveal its former contents.
+    prior.visibility = visibility;
+  }
+  for (let i = 0; i < count; i += 1) {
+    const id = nextId(s, 'created');
+    s.cards.push({ instanceId: id, definitionId, ownerPlayerId: playerId, controllerPlayerId: playerId,
+      zone: 'hand', visibility: { scope: 'owner_only', ownerPlayerId: playerId }, generatedBy: sourceCardId });
+    r.cardState[id] = { active: false, faceDown: false, playedRound: 0 };
+  }
+  r.events.push({ type: 'law_violated_hand_replaced', playerId, sourceCardId, abilityId });
+}
+
+// Native because a committed face-down play deliberately does not emit ordinary on-play abilities.
+function settleHijikataSincerity(s: GameState, playerId: string): void {
+  const controller = player(s, playerId);
+  if (controller.servantCardId !== 'servant.hijikata' || !isBattlefield(s, controller.locationId)) return;
+  const r = runtime(s);
+  const flagDefinitionId = 'servant.hijikata.skill.sc-hijikata-2';
+  const harmonyDefinitionId = 'servant.hijikata.skill.sc-hijikata-3';
+  const sincerityId = 'sc-hijikata-2.law-of-sincerity';
+  const definition = r.pack.cards[flagDefinitionId];
+  const marker = definition?.abilities.find(entry => entry.id === sincerityId);
+  if (definition?.cardType !== 'servant_skill' || marker?.kind !== 'passive' ||
+      marker.execution.mode !== 'automatic' || Object.keys(marker.activation).length !== 0 ||
+      marker.effects.length !== 0 || marker.ruleModifiers.length !== 0 || marker.cost.length !== 0 ||
+      marker.conditions.length !== 0 || marker.targets.length !== 0 || marker.creates.length !== 0) return;
+  const sources = s.cards.filter(entry => entry.definitionId === flagDefinitionId && entry.ownerPlayerId === playerId &&
+    entry.controllerPlayerId === playerId && (entry.zone === 'skill' ||
+      (entry.zone === 'attack_area' && active(s, entry.instanceId) && !r.cardState[entry.instanceId]?.faceDown)));
+  if (sources.length !== 1) return;
+  const flag = sources[0]!;
+  const payout = r.pack.cards[harmonyDefinitionId]?.abilities
+    .find(entry => entry.id === harmonyDefinitionId + '.law-of-harmony')?.effects[0];
+  if (payout?.type !== 'remove_source_and_replace_hand_with_cards' || payout.cardId !== 'card.x-berserker' || payout.count !== 2) return;
+  // Law of Harmony says the shared consequence cannot become invalid on Hijikata; don't require its source to be active.
+  // A hidden passive shows the affected card, but it is not a use or a True Name release (FD §§4.3, 11.9).
+  recordCardExposure(s, flag.instanceId, 'public', [], true);
+  replaceHandForViolatedLaw(s, playerId, flag.instanceId, sincerityId, payout.cardId, payout.count);
+}
+
 function moveCard(s: GameState, id: string, zone: string): number {
   if (!['hand', 'deck', 'discard', 'field', 'skill', 'attack_area', 'removed_from_game', 'looked_cards'].includes(zone)) reject('unsupported', 'Unmapped destination zone');
   const c = card(s, id); const moved = c.zone === zone ? 0 : 1; const enteredSkillZone = moved === 1 && zone === 'skill'; c.zone = zone;
@@ -3864,7 +3913,10 @@ export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode
       r.cardState[ctx.sourceCardId] = { active: effect.face === 'face_down' ? false : true, faceDown: effect.face === 'face_down', playedRound: s.round.roundNumber, paidManaOnPlay: 0, ...(effect.face !== 'face_down' || r.cardState[ctx.sourceCardId]?.revealedByFaceUpPlay ? {revealedByFaceUpPlay: true as const} : {}), ...(runtime(s).cardState[ctx.sourceCardId]?.removeAfterBattleRound === s.round.roundNumber ? {removeAfterBattleRound: s.round.roundNumber} : {}) };
       recordFirstActivationRound(s, ctx.sourceCardId);
       recordPhysicalCardPlayCount(s, ctx.sourceCardId, effect.face === 'face_down');
-      if (effect.face === 'face_down') source.visibility = { scope: 'owner_only', ownerPlayerId: p.id };
+      if (effect.face === 'face_down') {
+        source.visibility = { scope: 'owner_only', ownerPlayerId: p.id };
+        if (cardPlayClassification(s, ctx.sourceCardId).playKind === 'attack') settleHijikataSincerity(s, p.id);
+      }
       else {
         recordCompletedFaceUpCardPlay(s, p.id);
         recordCardExposure(s, ctx.sourceCardId, 'public', [], true);
@@ -4625,33 +4677,7 @@ export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode
       break;
     }
     case 'remove_source_and_replace_hand_with_cards': {
-      const defId = str(effect.cardId);
-      const count = Math.max(1, Number(effect.count));
-      if (!r.pack.cards[defId]) reject('invalid_definition', `Unknown replacement card definition: ${defId}`);
-      moveCard(s, ctx.sourceCardId, 'removed_from_game');
-      const currentHand = s.cards.filter(c => c.ownerPlayerId === p.id && c.zone === 'hand');
-      for (const hc of currentHand) {
-        moveCard(s, hc.instanceId, 'removed_from_game');
-      }
-      for (let i = 0; i < count; i += 1) {
-        const id = nextId(s, 'created');
-        s.cards.push({
-          instanceId: id,
-          definitionId: defId,
-          ownerPlayerId: p.id,
-          controllerPlayerId: p.id,
-          zone: 'hand',
-          visibility: { scope: 'owner_only', ownerPlayerId: p.id },
-          generatedBy: ctx.sourceCardId,
-        });
-        r.cardState[id] = { active: false, faceDown: false, playedRound: 0 };
-      }
-      r.events.push({
-        type: 'law_violated_hand_replaced',
-        playerId: p.id,
-        sourceCardId: ctx.sourceCardId,
-        abilityId: ctx.abilityId,
-      });
+      replaceHandForViolatedLaw(s, p.id, ctx.sourceCardId, ctx.abilityId, str(effect.cardId), Math.max(1, Number(effect.count)));
       break;
     }
     case 'start_shop_auction': {
@@ -10986,6 +11012,9 @@ function playBatch(s: GameState, playerId: string, choices: PlayCardAction[], qu
   counters.faceUpCardsPlayedByPlayer[playerId] = (counters.faceUpCardsPlayedByPlayer[playerId] ?? 0) + faceUpChoiceCount;
   if (quota === 'regular') {
     counters.attacksDeclaredByPlayer[playerId] = (counters.attacksDeclaredByPlayer[playerId] ?? 0) + regularAttackChoices;
+  }
+  if (choices.some(choice => choice.faceDown === true && cardPlayClassification(s, choice.cardInstanceId).playKind === 'attack')) {
+    settleHijikataSincerity(s, playerId);
   }
   if (sealCost > 0 && sealsAfter === 0) {
     processEvent(s, { id: nextId(s, 'empty-seals-card-play'), type: 'after_controller_loses_all_command_seals', playerId });
