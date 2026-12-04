@@ -27,6 +27,7 @@
     "servant.tesla": "/assets/fd/real/production-servants/servant.tesla.png",
     "servant.xiangyu": "/assets/fd/real/production-servants/servant.xiangyu.png",
     "servant.darius": "/assets/fd/real/production-servants/servant.darius.png",
+    "servant.sasaki": "/assets/fd/real/production-servants/servant.sasaki.png",
     "servant.melusine": "/assets/fd/real/production-servants/servant.melusine.png",
     "servant.albion": "/assets/fd/real/production-servants/servant.albion.png"
   },
@@ -183,6 +184,11 @@
     "servant.albion.overview": "/assets/fd/real/production-servants/servant.albion.png",
     "servant.albion.skill.sc-albion-1": "/assets/fd/real/production-servants/servant.albion.skill.sc-albion-1.png",
     "servant.albion.skill.sc-albion-2": "/assets/fd/real/production-servants/servant.albion.skill.sc-albion-2.png",
-    "servant.albion.skill.sc-albion-3": "/assets/fd/real/production-servants/servant.albion.skill.sc-albion-3.png"
+    "servant.albion.skill.sc-albion-3": "/assets/fd/real/production-servants/servant.albion.skill.sc-albion-3.png",
+    "servant.sasaki": "/assets/fd/real/production-servants/servant.sasaki.png",
+    "servant.sasaki.skill.sc-sasaki-1": "/assets/fd/real/production-servants/servant.sasaki.skill.sc-sasaki-1.png",
+    "servant.sasaki.skill.sc-sasaki-2": "/assets/fd/real/production-servants/servant.sasaki.skill.sc-sasaki-2.png",
+    "servant.sasaki.skill.sc-sasaki-3": "/assets/fd/real/production-servants/servant.sasaki.skill.sc-sasaki-3.png",
+    "servant.sasaki.overview": "/assets/fd/real/production-servants/servant.sasaki.png"
   }
 }

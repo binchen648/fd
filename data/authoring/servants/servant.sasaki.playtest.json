@@ -1,0 +1,324 @@
+{
+  "schemaVersion": "fd-card-authoring-v1",
+  "archiveType": "servant_skill_card_archive",
+  "id": "servant.sasaki",
+  "name": "佐佐木小次郎",
+  "class": "Assassin",
+  "deck": [
+    {
+      "cardId": "card.cardb1"
+    },
+    {
+      "cardId": "card.cardb2"
+    },
+    {
+      "cardId": "card.cardb3"
+    },
+    {
+      "cardId": "card.cardq1"
+    },
+    {
+      "cardId": "card.cardq2"
+    },
+    {
+      "cardId": "card.cardq2"
+    },
+    {
+      "cardId": "card.cardq3"
+    },
+    {
+      "cardId": "card.cardq4"
+    },
+    {
+      "cardId": "card.cardq4"
+    },
+    {
+      "cardId": "card.cardsurveil"
+    },
+    {
+      "cardId": "card.cardluck"
+    },
+    {
+      "cardId": "card.cardluck"
+    }
+  ],
+  "cards": [
+    {
+      "id": "servant.sasaki.skill.sc-sasaki-1",
+      "name": "一之太刀",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.sasaki"
+      },
+      "printedText": "你拥有的魔力少于8点也可打出此牌。\n战斗阶段：关闭此牌，然后从手牌打出一张力量基础攻击。若如此，获得2点魔力且关闭一名交战玩家至多一张基础攻击。",
+      "cardFace": {
+        "typeLabel": "迅捷",
+        "attributes": [
+          "迅捷"
+        ],
+        "cost": 5,
+        "basePower": 7
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [],
+      "source": {
+        "htmPath": "chm-extract/佐佐木小次郎.htm",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.sasaki.skill.sc-sasaki-1.png",
+        "imageSha256": "f379958903f620786164eff4e9b788cf513d1a6745b5c803c788b1bdbbf066c4",
+        "reviewedAgainstImage": true,
+        "originalScan": "chm-extract/图包/ScreenShot_2025-11-01_212436_720.png",
+        "printedTextSha256": "67a6ece036e85c2afbe69a2e85a83291b9d1bd6078c74d5ced58122b06454394",
+        "sourceRefs": [
+          {
+            "kind": "chm",
+            "document": "FD全卡图鉴V2.0.chm",
+            "category": "servant/english",
+            "page": "佐佐木小次郎.htm",
+            "locator": "chm-extract/图包/ScreenShot_2025-11-01_212436_720.png"
+          }
+        ]
+      },
+      "abilities": [
+        {
+          "id": "sc-sasaki-1.combat-exchange",
+          "kind": "phase_action",
+          "printedClause": "战斗阶段：关闭此牌，然后从手牌打出一张力量基础攻击。若如此，获得2点魔力且关闭一名交战玩家至多一张基础攻击。",
+          "activation": {
+            "phase": "combat",
+            "opens": "controller_combat_action_window",
+            "requiresSourceState": "active"
+          },
+          "conditions": [],
+          "targets": [
+            {
+              "id": "hand_strength_basic",
+              "type": "card_instance",
+              "scope": {
+                "owner": "controller",
+                "zone": "hand"
+              },
+              "constraints": [
+                {
+                  "type": "not",
+                  "condition": {
+                    "type": "not_card_type",
+                    "cardType": "basic_attack"
+                  }
+                },
+                {
+                  "type": "has_attribute",
+                  "attribute": "力量"
+                }
+              ],
+              "count": {
+                "min": 1,
+                "max": 1
+              }
+            },
+            {
+              "id": "engaged_basic",
+              "type": "card_instance",
+              "scope": {
+                "controller": "engaged_opponents_same_battlefield",
+                "owner": "any",
+                "zone": "attack_area"
+              },
+              "constraints": [
+                {
+                  "type": "not",
+                  "condition": {
+                    "type": "not_card_type",
+                    "cardType": "basic_attack"
+                  }
+                }
+              ],
+              "count": {
+                "min": 0,
+                "max": 1
+              }
+            }
+          ],
+          "cost": [],
+          "effects": [
+            {
+              "type": "close_source_card"
+            },
+            {
+              "type": "play_selected_cards",
+              "target": "hand_strength_basic"
+            },
+            {
+              "type": "adjust_mana",
+              "owner": "controller",
+              "amount": 2
+            },
+            {
+              "type": "close_cards",
+              "target": "engaged_basic"
+            }
+          ],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic"
+          }
+        }
+      ]
+    },
+    {
+      "id": "servant.sasaki.skill.sc-sasaki-2",
+      "name": "二之太刀",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.sasaki"
+      },
+      "printedText": "行动阶段：与你位于同一战场的对手无法使用【行动阶段】和【战斗阶段】能力。（令咒为行动阶段能力）",
+      "cardFace": {
+        "typeLabel": "迅捷",
+        "attributes": [
+          "迅捷"
+        ],
+        "cost": 3,
+        "basePower": 5
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [],
+      "source": {
+        "htmPath": "chm-extract/佐佐木小次郎.htm",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.sasaki.skill.sc-sasaki-2.png",
+        "imageSha256": "5372e8d25d7d90eeb6fd2f6f5497125676f72881cec337436bfa93cd436de686",
+        "reviewedAgainstImage": true,
+        "originalScan": "chm-extract/图包/ScreenShot_2025-11-01_212432_015.png",
+        "printedTextSha256": "07892440c86a5ad40e21280355dcdb02e17c7648549576c7c8bcb0c1834a1b1c",
+        "sourceRefs": [
+          {
+            "kind": "chm",
+            "document": "FD全卡图鉴V2.0.chm",
+            "category": "servant/english",
+            "page": "佐佐木小次郎.htm",
+            "locator": "chm-extract/图包/ScreenShot_2025-11-01_212432_015.png"
+          }
+        ]
+      },
+      "abilities": [
+        {
+          "id": "sc-sasaki-2.same-battlefield-silence",
+          "kind": "phase_action",
+          "printedClause": "行动阶段：与你位于同一战场的对手无法使用【行动阶段】和【战斗阶段】能力。（令咒为行动阶段能力）",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window",
+            "requiresSourceState": "active"
+          },
+          "conditions": [],
+          "targets": [],
+          "cost": [],
+          "effects": [],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {
+            "duration": "this_round"
+          },
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic"
+          }
+        }
+      ]
+    },
+    {
+      "id": "servant.sasaki.skill.sc-sasaki-3",
+      "name": "三之太刀",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.sasaki"
+      },
+      "printedText": "你可于打出2张迅捷攻击时追加打出此牌。\n燕返·若【一之太刀】和【二之太刀】同时位于战场时，则【真名解放】并合计威力+3。",
+      "cardFace": {
+        "typeLabel": "迅捷",
+        "attributes": [
+          "迅捷"
+        ],
+        "cost": 2,
+        "basePower": 3
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [],
+      "source": {
+        "htmPath": "chm-extract/佐佐木小次郎.htm",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.sasaki.skill.sc-sasaki-3.png",
+        "imageSha256": "d781334c21e80cd815f999647ae4c4df34e9ad86b327020bba9680c4ecac6ea5",
+        "reviewedAgainstImage": true,
+        "originalScan": "chm-extract/图包/ScreenShot_2025-11-01_212424_712.png",
+        "printedTextSha256": "9f603bca0f7011da5fb78faf9454446c6ec3b7ce0b7a79a5670d81b0d0e2d482",
+        "sourceRefs": [
+          {
+            "kind": "chm",
+            "document": "FD全卡图鉴V2.0.chm",
+            "category": "servant/english",
+            "page": "佐佐木小次郎.htm",
+            "locator": "chm-extract/图包/ScreenShot_2025-11-01_212424_712.png"
+          }
+        ]
+      },
+      "abilities": [
+        {
+          "id": "sc-sasaki-3.triple-blade",
+          "kind": "passive",
+          "printedClause": "你可于打出2张迅捷攻击时追加打出此牌。\n燕返·若【一之太刀】和【二之太刀】同时位于战场时，则【真名解放】并合计威力+3。",
+          "activation": {
+            "trigger": "while_active"
+          },
+          "conditions": [],
+          "targets": [],
+          "cost": [],
+          "effects": [
+            {
+              "type": "append_only_rule"
+            }
+          ],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic"
+          }
+        }
+      ]
+    }
+  ],
+  "authoringStatus": "COMPLETE_CANDIDATE_PENDING_REVIEW",
+  "openQuestions": [],
+  "adapterNotes": [
+    "12-card deck follows original English Sasaki Kojirou overview. S3 uses exact native append marker, no generic additionalPlay.",
+    "S2 is an exact manual action-phase declaration from the active Second Blade. The Sasaki-specific runtime applies the same-battlefield restriction to phase abilities and command seals, not ordinary card play. The settled S3 total-power change remains even if a component blade closes."
+  ],
+  "sourcePolicy": {
+    "htmPath": "chm-extract/佐佐木小次郎.htm",
+    "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.sasaki.png",
+    "imageSha256": "e52cac86c4c27cd812c41c659083c4a19646fe752d1edb5fccfe3518cb250e3c",
+    "reviewedAgainstImage": true,
+    "originalScan": "chm-extract/图包/ScreenShot_2025-11-01_212419_960.png"
+  }
+}

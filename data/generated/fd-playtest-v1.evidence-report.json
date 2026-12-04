@@ -3,7 +3,7 @@
   "packId": "fd-playtest-v1",
   "summary": {
     "masters": 7,
-    "servants": 29,
+    "servants": 30,
     "events": 20,
     "blockingIssues": 0
   },
@@ -2295,6 +2295,61 @@
       "issueCodes": [
         "SOURCE_ASSET_UNVERIFIED"
       ]
+    },
+    {
+      "entityId": "servant.sasaki",
+      "displayName": "佐佐木小次郎",
+      "entityKind": "servant",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/佐佐木小次郎.htm",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.sasaki.skill.sc-sasaki-1.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.sasaki.overview",
+      "displayName": "佐佐木小次郎",
+      "entityKind": "servant_overview",
+      "capabilityStatus": "FULL",
+      "htmPath": "chm-extract/佐佐木小次郎.htm",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.sasaki.skill.sc-sasaki-1.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.sasaki.skill.sc-sasaki-1",
+      "displayName": "一之太刀",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/佐佐木小次郎.htm",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.sasaki.skill.sc-sasaki-2.png",
+      "imageIndex": 1,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.sasaki.skill.sc-sasaki-2",
+      "displayName": "二之太刀",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/佐佐木小次郎.htm",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.sasaki.skill.sc-sasaki-3.png",
+      "imageIndex": 2,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.sasaki.skill.sc-sasaki-3",
+      "displayName": "三之太刀",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/佐佐木小次郎.htm",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.sasaki.png",
+      "imageIndex": 3,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
     },
     {
       "entityId": "servant.siegfried",

@@ -86,7 +86,7 @@ import { isCardZoneCoreDirectActionRouteCandidate, isCardZoneCoreDirectActionSem
 export { isCardZoneCoreDirectActionRouteCandidate, isCardZoneCoreDirectActionSemantic } from './card-zone-result-binding';
 import { isGameStartSkillProvisioningCandidate, isGameStartSkillProvisioningSemantic } from './game-start-skill-provisioning';
 import { isSetupCreateToSkillCandidate, isSetupCreateToSkillSemantic } from './setup-create-to-skill';
-import { hasRequiredAdditionalPlayMarker } from './required-additional-play';
+import { hasRequiredAdditionalPlayMarker, isRequiredAdditionalPlayMarker } from './required-additional-play';
 import {
   eligibleLeastBoundPlayerIds, isLeastBoundSelection, isRulerSealBindingCandidate, isRulerSealBindingSemantic,
   isRulerSealUseCandidate, isRulerSealUseSemantic, unspentRulerSealBindings,
@@ -299,6 +299,113 @@ function entersAttackArea(s: GameState, sourceId: string): boolean {
 function isCommandSpellCard(s: GameState, sourceId: string): boolean {
   return definition(s, sourceId)?.cardType === 'command_spell';
 }
+const SASAKI_TRIPLE_BLADE = 'servant.sasaki.skill.sc-sasaki-3';
+const SASAKI_TRIPLE_BLADE_ABILITY = 'sc-sasaki-3.triple-blade';
+const SASAKI_AGILITY = '\u8fc5\u6377';
+
+const SASAKI_SILENCE = 'servant.sasaki.skill.sc-sasaki-2';
+const SASAKI_SILENCE_ABILITY = 'sc-sasaki-2.same-battlefield-silence';
+const SASAKI_SILENCE_TEXT = "行动阶段：与你位于同一战场的对手无法使用【行动阶段】和【战斗阶段】能力。（令咒为行动阶段能力）";
+const SASAKI_TRIPLE_BLADE_TEXT = "你可于打出2张迅捷攻击时追加打出此牌。\n燕返·若【一之太刀】和【二之太刀】同时位于战场时，则【真名解放】并合计威力+3。";
+
+function isSasakiSilenceAbility(a: AuthoringAbility): boolean {
+  return a.id === SASAKI_SILENCE_ABILITY && a.kind === 'phase_action' && a.execution.mode === 'automatic' &&
+    a.printedClause === SASAKI_SILENCE_TEXT &&
+    a.activation.phase === 'action' && a.activation.opens === 'controller_action_window' &&
+    a.activation.requiresSourceState === 'active' && Object.keys(a.activation).length === 3 &&
+    a.lifecycle.duration === 'this_round' && Object.keys(a.lifecycle).length === 1 &&
+    !a.conditions.length && !a.targets.length && !a.cost.length && !a.creates.length &&
+    !a.effects.length && !a.ruleModifiers.length && !a.bindings?.length &&
+    !Object.keys(a.limit).length && !Object.keys(a.visibility).length &&
+    (!Object.keys(a.responseWindow).length || (Object.keys(a.responseWindow).length === 2 &&
+      a.responseWindow.order === 'turn_order' && a.responseWindow.passBehavior === 'decline_this_window'));
+}
+
+function sasakiSilenceSource(s: GameState, sourceId: string, controllerId: string): boolean {
+  const physical = s.cards.find(c => c.instanceId === sourceId);
+  const d = physical && definition(s, sourceId, physical);
+  return !!physical && physical.controllerPlayerId === controllerId && physical.definitionId === SASAKI_SILENCE &&
+    d?.id === SASAKI_SILENCE && d.cardType === 'servant_skill' && 'ownerId' in d && d.ownerId === 'servant.sasaki' &&
+    d.cardFace.cost === 3 && d.cardFace.basePower === 5 && Array.isArray(d.cardFace.attributes) &&
+    d.cardFace.attributes.length === 1 && d.cardFace.attributes[0] === SASAKI_AGILITY &&
+    d.abilities.length === 1 && !!d.abilities[0] && isSasakiSilenceAbility(d.abilities[0]) &&
+    runtime(s).cardState[sourceId]?.faceDown !== true && active(s, sourceId);
+}
+
+function phaseAbilityUseKey(s: GameState, sourceId: string, abilityId: string): string {
+  // A stolen attack has a fresh use for its new controller (§11.8).
+  return abilityId === SASAKI_SILENCE_ABILITY ? sourceId + ':' + abilityId + ':' + card(s, sourceId).controllerPlayerId : sourceId + ':' + abilityId;
+}
+
+function sasakiSilenceDenies(s: GameState, controllerId: string, sourceId: string, ability: AuthoringAbility): boolean {
+  // Count use of the seal, not spending a seal as another card's payment; an
+  // explicit phase label identifies a phase ability, not its incidental event timing.
+  const interaction = classifyAbilityInteraction(ability);
+  const isRestrictedPhase = interaction.kind === 'phase_activation' &&
+    (interaction.phase === 'action' || interaction.phase === 'combat');
+  if (!isRestrictedPhase && !isCommandSpellCard(s, sourceId)) return false;
+  const target = player(s, controllerId);
+  return runtime(s).ongoingEffects.some(receipt => {
+    if (receipt.abilityId !== SASAKI_SILENCE_ABILITY || receipt.controllerId === controllerId ||
+        receipt.duration !== 'this_round' || receipt.startRound !== s.round.roundNumber ||
+        receipt.expiresAtRound !== receipt.startRound + 1) return false;
+    const owner = player(s, receipt.controllerId);
+    return owner.status === 'active' && sameBattlefield(s, owner.locationId, target.locationId) &&
+      !isClosedBattlefield(s, owner.locationId) && sasakiSilenceSource(s, receipt.sourceCardId, owner.id);
+  });
+}
+
+function isNativeSasakiTripleBlade(s: GameState, playerId: string, sourceId: string): boolean {
+  const source = s.cards.find(c => c.instanceId === sourceId);
+  const d = definition(s, sourceId);
+  const marker = d?.abilities[0];
+  return player(s, playerId).servantCardId === 'servant.sasaki' &&
+    source?.ownerPlayerId === playerId && source.controllerPlayerId === playerId &&
+    source.generatedBy === undefined && runtime(s).cardState[sourceId]?.temporaryAttack === undefined &&
+    d?.id === SASAKI_TRIPLE_BLADE && d.cardType === 'servant_skill' && d.additionalPlay !== true &&
+    d.playTiming.phase === 'action' && d.playTiming.window === 'controller_play_card_window' &&
+    d.cardFace.cost === 2 && d.cardFace.basePower === 3 && Array.isArray(d.cardFace.attributes) &&
+    d.cardFace.attributes.length === 1 && d.cardFace.attributes[0] === SASAKI_AGILITY &&
+    d.abilities.length === 1 && marker?.id === SASAKI_TRIPLE_BLADE_ABILITY &&
+    marker.printedClause === SASAKI_TRIPLE_BLADE_TEXT && !marker.bindings?.length && isRequiredAdditionalPlayMarker(marker);
+}
+
+function sasakiAppendBatchAllowed(s: GameState, playerId: string, choices: readonly PlayCardAction[]): boolean {
+  const triple = choices.filter(c => definition(s, c.cardInstanceId)?.id === SASAKI_TRIPLE_BLADE);
+  if (!triple.length) return true;
+  if (triple.length !== 1 || choices.length !== 3 || triple[0]!.faceDown ||
+      new Set(choices.map(c => c.cardInstanceId)).size !== 3 ||
+      !isNativeSasakiTripleBlade(s, playerId, triple[0]!.cardInstanceId)) return false;
+  return choices.filter(c => c !== triple[0]).every(c => {
+    const companion = s.cards.find(entry => entry.instanceId === c.cardInstanceId);
+    return !c.faceDown && companion?.ownerPlayerId === playerId && companion.controllerPlayerId === playerId &&
+      ['hand', 'skill'].includes(companion.zone) && entersAttackArea(s, c.cardInstanceId) &&
+      getEffectiveCardAttributes(s, c.cardInstanceId).includes(SASAKI_AGILITY);
+  });
+}
+
+function settleSasakiTripleBlade(s: GameState, playerId: string, sourceId: string): void {
+  if (!isNativeSasakiTripleBlade(s, playerId, sourceId) || !active(s, sourceId) ||
+      !isBattlefield(s, player(s, playerId).locationId)) return;
+  const r = runtime(s);
+  const nativeActive = (definitionId: string) => s.cards.filter(c => c.definitionId === definitionId &&
+    c.ownerPlayerId === playerId && c.controllerPlayerId === playerId && c.generatedBy === undefined &&
+    c.zone === 'attack_area' && active(s, c.instanceId) && !r.cardState[c.instanceId]?.faceDown &&
+    r.cardState[c.instanceId]?.temporaryAttack === undefined && definition(s, c.instanceId)?.cardType === 'servant_skill').length === 1;
+  if (!nativeActive('servant.sasaki.skill.sc-sasaki-1') || !nativeActive('servant.sasaki.skill.sc-sasaki-2')) return;
+  if (r.ongoingEffects.some(effect => effect.sourceCardId === sourceId && effect.abilityId === SASAKI_TRIPLE_BLADE_ABILITY &&
+      effect.startRound === s.round.roundNumber)) return;
+  r.ongoingEffects.push({
+    id: nextId(s, 'sasaki-triple-blade'), sourceCardId: sourceId, abilityId: SASAKI_TRIPLE_BLADE_ABILITY, controllerId: playerId,
+    starts: 'immediate', duration: 'this_round', startRound: s.round.roundNumber, expiresAtRound: s.round.roundNumber + 1,
+    cleanup: '', sourceMustRemainActive: false, publicZones: [],
+    ruleModifiers: [{ sourceCardId: sourceId, controllerId: playerId, definition: {
+      id: 'battle_total_power', operation: 'add', rule: 'battle.totalPower', scope: { subject: 'controller' }, value: 3,
+    } }],
+  });
+  reveal(s, playerId);
+}
+
 function isRequiredAdditionalPlayCard(s: GameState, sourceId: string): boolean {
   return hasRequiredAdditionalPlayMarker(definition(s, sourceId));
 }
@@ -1033,7 +1140,8 @@ function sourceBoundOngoingIsLive(s: GameState, ongoing: OngoingEffect): boolean
   return validity.valid;
 }
 function ongoingRetained(s: GameState, o: OngoingEffect): boolean {
-  return sourceBoundOngoingIsLive(s, o) &&
+  return (o.abilityId !== SASAKI_SILENCE_ABILITY || sasakiSilenceSource(s, o.sourceCardId, o.controllerId)) &&
+    sourceBoundOngoingIsLive(s, o) &&
     (!o.publicZones.includes('hand') || s.round.activePhase !== 'round_end' || roundEndDispatchInProgress.has(s) ||
       !!runtime(s).pendingDecision || runtime(s).responseWindows.length > 0 || runtime(s).hostRequests.length > 0) &&
     (o.expiresAtRound === undefined || s.round.roundNumber < o.expiresAtRound);
@@ -2061,6 +2169,12 @@ function exactVpTransferPlan(s: GameState, ctx: EffectContext, cost: RuleNode): 
 /** Shared denial contract; both action projection and dispatch use the latest state. */
 function activationContractFailure(s:GameState,sourceId:string,a:AuthoringAbility,event?:AbilityEvent):{code:string;message:string}|undefined {
  const ctx=context(s,sourceId,a.id,event);
+ if (a.id === SASAKI_SILENCE_ABILITY && (!isSasakiSilenceAbility(a) || !sasakiSilenceSource(s, sourceId, ctx.controllerId))) {
+   return {code:'invalid_source',message:'Declaring Sasaki silence requires the active face-up Second Blade'};
+ }
+ if (sasakiSilenceDenies(s, ctx.controllerId, sourceId, a)) {
+   return {code:'ability_forbidden_by_sasaki',message:'A same-battlefield opponent has sealed action and battle abilities with Sasaki'};
+ }
  if (isAcceptedDiscardBasicReplayCounterAbility(a) && !active(s, sourceId)) {
    return {code: 'invalid_source', message: 'Discard replay requires an active face-up source'};
  }
@@ -2266,7 +2380,7 @@ function canActivateWithAvailableValues(s: GameState, sourceId: string, a: Autho
     const perRoundUses = effectivePerRoundAbilityUses(s, sourceId, a);
     if (perRoundUses > 1) {
       if ((runtime(s).abilityUsage[`phase_action:${s.round.roundNumber}:${sourceId}:${a.id}`] ?? 0) >= perRoundUses) return false;
-    } else if (runtime(s).usedAbilities[`${sourceId}:${a.id}`] === s.round.roundNumber) {
+    } else if (runtime(s).usedAbilities[phaseAbilityUseKey(s, sourceId, a.id)] === s.round.roundNumber) {
       return false;
     }
   }
@@ -2493,6 +2607,7 @@ function playFailure(s: GameState, p: string, sourceId: string, faceDown = false
   if (isPassiveRecycleSource(d) || d.abilities.some(isRulerSealUseSemantic) || (c.zone === 'skill' && isActivationOnlyDefinition(s, c.definitionId))) return 'activation_only';
   const hasLegacyAppendOnlyMarker = d.abilities.some(a => a.effects.some(effect => effect.type === 'append_only_rule' && effect.rule !== 'ignore_battle_loss_effects'));
   const requiredAdditionalPlay = hasRequiredAdditionalPlayMarker(d);
+  if (d.id === SASAKI_TRIPLE_BLADE && (!allowRequiredAdditionalPlay || faceDown || !isNativeSasakiTripleBlade(s, p, sourceId))) return 'append_only';
   if (hasLegacyAppendOnlyMarker && (!allowRequiredAdditionalPlay || !requiredAdditionalPlay)) return 'append_only';
   const grantedCombatPlay = !faceDown && phase(s) === 'combat' && hasAddedCombatPlayPhase(s, p, sourceId);
   if (!ignoreTiming && ((phase(s) !== d.playTiming.phase && !grantedCombatPlay) || s.round.prioritySeat !== player(s, p).seat)) return 'illegal_timing';
@@ -2622,7 +2737,7 @@ function regularAttackPlan(s: GameState, playerId: string, required: PlayCardAct
       if (picked.length === target) {
         if (!skipMandatory && mandatory.some(id => !picked.some(choice => choice.cardInstanceId === id))) return undefined;
         const batch = [...picked, ...required.filter(choice => isExemptFromAttackPlayLimit(s, choice.cardInstanceId))];
-        if (!cardsCanPlayTogether(s, batch.map(choice => choice.cardInstanceId))) return undefined;
+        if (!cardsCanPlayTogether(s, batch.map(choice => choice.cardInstanceId)) || !sasakiAppendBatchAllowed(s, playerId, batch)) return undefined;
         if (additionalCost !== 0 || batch.length !== picked.length) {
           const adjustments = jointAttackAdjustments(s, batch);
           if (cost + [...adjustments.values()].reduce((sum, adjustment) => sum + adjustment.mana, 0) > budget) return undefined;
@@ -2724,7 +2839,7 @@ export function getLegalActions(s: GameState, playerId: string): LegalAction[] {
 
   if (staged.length && s.round.prioritySeat === p.seat) {
     const stagedIds = staged.map(entry => entry.cardInstanceId);
-    if (cardsCanPlayTogether(s, stagedIds) && (!turn || regularAttackPlan(s, playerId, staged, true, planContext))) {
+    if (cardsCanPlayTogether(s, stagedIds) && sasakiAppendBatchAllowed(s, playerId, staged) && (!turn || regularAttackPlan(s, playerId, staged, true, planContext))) {
       result.push({ type: 'confirm_staged_attack' });
     }
     result.push({ type: 'cancel_staged_attack' });
@@ -2733,6 +2848,7 @@ export function getLegalActions(s: GameState, playerId: string): LegalAction[] {
     for (const c of s.cards.filter(c => c.controllerPlayerId === playerId && !staged.some(entry => entry.cardInstanceId === c.instanceId))) {
       if (!cardsCanPlayTogether(s, [...stagedIds, c.instanceId])) continue;
       const allowRequiredAdditional = hasOrdinaryStagedAttack && isRequiredAdditionalPlayCard(s, c.instanceId);
+      if (!sasakiAppendBatchAllowed(s, playerId, [...staged, { type: 'play_card', cardInstanceId: c.instanceId }])) continue;
       if (!playFailure(s, playerId, c.instanceId, false, false, false, false, allowRequiredAdditional) && entersAttackArea(s, c.instanceId) &&
           (!turn || regularAttackPlan(s, playerId, [...staged, { type: 'play_card', cardInstanceId: c.instanceId }], false, planContext))) {
         result.push({ type: 'stage_attack_card', cardInstanceId: c.instanceId });
@@ -3523,7 +3639,7 @@ function installOngoing(s: GameState, ctx: EffectContext, a: AuthoringAbility): 
   }
   const key = a.activation.trigger === 'on_engaged_opponent_eliminated' && ctx.event?.id
     ? `${ctx.sourceCardId}:${a.id}:${ctx.event.id}`
-    : `${ctx.sourceCardId}:${a.id}`;
+    : phaseAbilityUseKey(s, ctx.sourceCardId, a.id);
   if (r.ongoingEffects.some(o => o.id === key)) return;
   const starts: 'immediate' | 'next_round' = str(a.lifecycle.starts) === 'next_round' || duration === 'next_round' ? 'next_round' : 'immediate';
   const effectiveStart = starts === 'next_round' ? s.round.roundNumber + 1 : s.round.roundNumber;
@@ -9229,6 +9345,10 @@ export function executeAbility(s: GameState, ctx: EffectContext): void {
 
 function executeAbilityMutable(s: GameState, ctx: EffectContext): void {
   const a = abilityDefinition(s, ctx.sourceCardId, ctx.abilityId);
+  if (sasakiSilenceDenies(s, ctx.controllerId, ctx.sourceCardId, a))
+    reject('ability_forbidden_by_sasaki', 'A same-battlefield opponent has sealed action and battle abilities with Sasaki');
+  if (a.id === SASAKI_SILENCE_ABILITY && (!isSasakiSilenceAbility(a) || !sasakiSilenceSource(s, ctx.sourceCardId, ctx.controllerId)))
+    reject('invalid_source', 'Declaring Sasaki silence requires the active face-up Second Blade');
   if (containsDeckRecycleReplayGrowthPrivilegedNode(a) && !isAcceptedDeckRecycleReplayGrowthAbility(a)) {
     reject('resolution_failed', 'Unsupported deck recycle/replay/growth semantic shape');
   }
@@ -9394,7 +9514,7 @@ function executeAbilityMutable(s: GameState, ctx: EffectContext): void {
   for (const cost of a.cost.filter(c => c.type === 'move_source_card')) moveCard(s, ctx.sourceCardId, str(node(cost.to).zone));
   if (a.visibility.revealTiming === 'on_use_declared') reveal(s, p.id);
   if (!isRulerSealUseSemantic(a) && !isCommandSpellCard(s, ctx.sourceCardId) && classifyAbilityInteraction(a).kind === 'phase_activation') {
-    runtime(s).usedAbilities[`${ctx.sourceCardId}:${a.id}`] = s.round.roundNumber;
+    runtime(s).usedAbilities[phaseAbilityUseKey(s, ctx.sourceCardId, a.id)] = s.round.roundNumber;
     const phaseActionKey = `phase_action:${s.round.roundNumber}:${ctx.sourceCardId}:${a.id}`;
     runtime(s).abilityUsage[phaseActionKey] = (runtime(s).abilityUsage[phaseActionKey] ?? 0) + 1;
   }
@@ -10296,6 +10416,9 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
       const currentStaged = stagedAttacks(s)[playerId] ?? [];
       const allowRequiredAdditional = isRequiredAdditionalPlayCard(s, command.cardInstanceId) && currentStaged.some((entry) =>
         entersAttackArea(s, entry.cardInstanceId) && !isExemptFromAttackPlayLimit(s, entry.cardInstanceId));
+      if (!sasakiAppendBatchAllowed(s, playerId, [...currentStaged, { type:'play_card', cardInstanceId:command.cardInstanceId, faceDown:command.faceDown === true }])) {
+        reject('append_only', 'Triple Blade requires two distinct face-up Agility attacks in the same batch');
+      }
       const failure = playFailure(s, playerId, command.cardInstanceId, command.faceDown === true, false, false, false, allowRequiredAdditional);
       if (failure) reject(failure, 'Card cannot be staged in the current state');
       if (!entersAttackArea(s, command.cardInstanceId)) reject('not_attack_card', 'Only attack cards can be staged');
@@ -11150,6 +11273,10 @@ function playBatch(s: GameState, playerId: string, choices: PlayCardAction[], qu
   if (!cardsCanPlayTogether(s, choices.map(choice => choice.cardInstanceId))) {
     reject('illegal_action', 'This card must be played alone');
   }
+  const sasakiSource = choices.find(c => definition(s, c.cardInstanceId)?.id === SASAKI_TRIPLE_BLADE);
+  if (sasakiSource && (quota !== 'regular' || !sasakiAppendBatchAllowed(s, playerId, choices))) {
+    reject('append_only', 'Triple Blade requires two distinct face-up Agility attacks in the same regular batch');
+  }
   const harmonyCanNewlyTrigger = quota === 'regular' && player(s, playerId).servantCardId === 'servant.hijikata' &&
     !hijikataDistinctBasicAttacks(s, playerId);
   const faceUpChoiceCount = choices.filter((choice) => choice.faceDown !== true).length;
@@ -11320,6 +11447,7 @@ function playBatch(s: GameState, playerId: string, choices: PlayCardAction[], qu
   if (quota === 'regular') {
     counters.attacksDeclaredByPlayer[playerId] = (counters.attacksDeclaredByPlayer[playerId] ?? 0) + regularAttackChoices;
   }
+  if (sasakiSource) settleSasakiTripleBlade(s, playerId, sasakiSource.cardInstanceId);
   if (harmonyCanNewlyTrigger && !(sealCost > 0 && sealsAfter === 0)) {
     settleHijikataHarmony(s, playerId, playedCards);
   }
