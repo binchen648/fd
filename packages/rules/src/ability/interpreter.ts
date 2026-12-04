@@ -2686,7 +2686,7 @@ export function getLegalActions(s: GameState, playerId: string): LegalAction[] {
   }
   const window = r.responseWindows[0];
   if (window) return window.controllerId === playerId ? [
-    ...window.choices.filter(c => (c.abilityId !== CHALDEAS_SWAP || maySwapMatchReveal(s, c.cardInstanceId, window.event)) &&
+    ...window.choices.filter(c => c.abilityId === ALBION_STARFALL_ABILITY ? window.id === starfallWindow(window.event.id) && starfallDestinations(s, context(s, c.cardInstanceId, c.abilityId, window.event)).length > 0 : (c.abilityId !== CHALDEAS_SWAP || maySwapMatchReveal(s, c.cardInstanceId, window.event)) &&
       canActivate(s, c.cardInstanceId, abilityDefinition(s, c.cardInstanceId, c.abilityId), window.event))
       .map(c => ({ type: 'resolve_response' as const, windowId: window.id, cardInstanceId: c.cardInstanceId, abilityId: c.abilityId })),
     { type: 'decline_this_window', windowId: window.id },
@@ -3274,6 +3274,95 @@ const ALBION_CALAMITY = 'servant.albion.skill.sc-albion-2';
 const ALBION_ORIGIN = 'servant.melusine.skill.sc-melusine-1';
 const ALBION_CALAMITY_ABILITY = 'sc-albion-2.first-move-calamity';
 const ALBION_CALAMITY_PRINT = '<每局游戏限一次>\n被动：当你于每回合第一次进行移动后，此攻击获得等于你移动距离的威力直至游戏结束。';
+
+const ALBION_STARFALL = 'servant.albion.skill.sc-albion-1';
+const ALBION_STARFALL_ABILITY = 'sc-albion-1.recon-starfall';
+const ALBION_STARFALL_PRINT = '星陨-被动：当你进入侦查时，你可以将此牌加入攻击。若如此做，你获得4点魔力与2点战果并移动至除侦查外的任意地点且你于战斗阶段结束后失去8点魔力。';
+const ALBION_STARFALL_TARGET = { id: 'albion_starfall_destination', type: 'location', count: { min: 0, max: 1 },
+  constraints: [{ type: 'any_enabled_location' }, { type: 'not_location_kind', locationKind: 'recon' }] };
+const starfallDebt = (round: number, id: string) => 'albion-starfall-debt:' + round + ':' + id;
+const starfallWindow = (event: string) => 'albion-starfall-window:' + event;
+
+function nativeStarfall(s: GameState, id: string, owner: string, needAvailable: boolean): boolean {
+  const r = runtime(s);
+  const c = s.cards.find(card => card.instanceId === id);
+  if (!c || c.definitionId !== ALBION_STARFALL || c.ownerPlayerId !== owner || r.cardState[id]?.temporaryAttack) return false;
+  const def = r.pack.cards[c.definitionId];
+  const a = def?.abilities[0];
+  if (!def || def.cardType !== 'servant_skill' || def.cardFace.cost !== 13 || def.cardFace.basePower !== 3 ||
+    !Array.isArray(def.cardFace.attributes) || def.cardFace.attributes.length !== 1 || def.cardFace.attributes[0] !== '特殊' || def.abilities.length !== 1 ||
+    !a || a.id !== ALBION_STARFALL_ABILITY || a.printedClause !== ALBION_STARFALL_PRINT ||
+    a.kind !== 'passive' || a.execution.mode !== 'automatic' || a.execution.allowedOperations.length ||
+    [a.effects, a.conditions, a.targets, a.cost, a.creates, a.ruleModifiers, a.bindings ?? []].some(list => list.length) ||
+    [a.activation, a.limit, a.lifecycle, a.visibility].some(value => Object.keys(value).length) ||
+    Object.entries(a.responseWindow ?? {}).some(([key, value]) =>
+      !(key === 'order' && value === 'turn_order' || key === 'passBehavior' && value === 'decline_this_window'))) return false;
+  const origin = s.cards.find(card => card.instanceId === c.generatedBy);
+  if (origin?.definitionId !== ALBION_ORIGIN || origin.ownerPlayerId !== owner || origin.zone !== 'removed_from_game') return false;
+  return !needAvailable || ['skill','hand'].includes(c.zone) && c.controllerPlayerId === owner &&
+    s.players.some(p => p.id === owner && p.status === 'active' && p.servantCardId === 'servant.albion');
+}
+
+function starfallDestinations(s: GameState, ctx: EffectContext): string[] {
+  const e = ctx.event;
+  const r = runtime(s);
+  if (!e || e.type !== 'after_controller_enters_location' || e.locationChanged !== true || e.playerId !== ctx.controllerId ||
+    e.locationId !== 'recon' || !r.processedEvents.includes(e.id) || r.preventEffects ||
+    !nativeStarfall(s, ctx.sourceCardId, ctx.controllerId, true) || player(s, ctx.controllerId).locationId !== 'recon') return [];
+  return candidates(s, ctx, ALBION_STARFALL_TARGET);
+}
+
+function queueStarfall(s: GameState, e: AbilityEvent): void {
+  const owner = e.playerId;
+  if (e.type !== 'after_controller_enters_location' || e.locationChanged !== true || e.locationId !== 'recon' || !owner) return;
+  const sources = s.cards.filter(c => c.ownerPlayerId === owner && nativeStarfall(s, c.instanceId, owner, true));
+  if (sources.length !== 1) return;
+  const ctx = context(s, sources[0]!.instanceId, ALBION_STARFALL_ABILITY, e);
+  if (!starfallDestinations(s, ctx).length) return;
+  runtime(s).responseWindows.push({ id: starfallWindow(e.id), kind: 'response', opens: 'albion_starfall', controllerId: owner,
+    choices: [{ cardInstanceId: ctx.sourceCardId, abilityId: ctx.abilityId, controllerId: owner }],
+    event: e, order: 'turn_order', passBehavior: 'decline_this_window' });
+}
+
+function validStarfallDecision(s: GameState, d: PendingDecision): boolean {
+  return !d.interaction && d.controllerId === d.context.controllerId && Boolean(d.context.event) &&
+    d.id === starfallWindow(d.context.event!.id) + ':location' &&
+    !Object.keys(d.context.variables).length && !Object.keys(d.context.selections).length &&
+    !d.remainingEffects.length && d.min === 0 && d.max === 1 && d.candidates.length > 0 &&
+    exactRestoreValue(d.target, ALBION_STARFALL_TARGET) && exactRestoreValue(d.candidates, starfallDestinations(s, d.context));
+}
+
+function finishStarfall(s: GameState, ctx: EffectContext, destination: string): void {
+  const r = runtime(s);
+  const fromZone = card(s, ctx.sourceCardId).zone;
+  moveCard(s, ctx.sourceCardId, 'attack_area');
+  r.cardState[ctx.sourceCardId] = { active: true, faceDown: false, playedRound: s.round.roundNumber, paidManaOnPlay: 0 };
+  const debt = starfallDebt(s.round.roundNumber, ctx.sourceCardId);
+  r.abilityUsage[debt] = (r.abilityUsage[debt] ?? 0) + 1;
+  r.events.push({ type: 'source_card_added_to_attack_area', playerId: ctx.controllerId, sourceCardId: ctx.sourceCardId,
+    abilityId: ctx.abilityId, fromZone, toZone: 'attack_area' });
+  resolveEffect(s, ctx, { type: 'adjust_mana', amount: 4 });
+  resolveEffect(s, ctx, { type: 'adjust_victory_points', amount: 2 });
+  resolveEffect(s, { ...ctx, selections: { [ALBION_STARFALL_TARGET.id]: [destination] } },
+    { type: 'move_player', player: 'controller', to: ALBION_STARFALL_TARGET.id });
+}
+
+function settleStarfallDebt(s: GameState, e: AbilityEvent): void {
+  const r = runtime(s);
+  if (e.type !== 'after_battle_ended' || e.id !== 'battle-phase:' + s.round.roundNumber + ':after_battle_ended' ||
+    e.battlePhaseResolutionId !== 'battle-phase:' + s.round.roundNumber || r.pendingBattleTerminalEvent?.id !== e.id) return;
+  for (const c of s.cards) {
+    const debt = starfallDebt(s.round.roundNumber, c.instanceId);
+    const count = r.abilityUsage[debt] ?? 0;
+    if (c.definitionId !== ALBION_STARFALL || !Number.isSafeInteger(count) || count < 1 ||
+      !nativeStarfall(s, c.instanceId, c.ownerPlayerId, false)) continue;
+    delete r.abilityUsage[debt];
+    const p = player(s, c.ownerPlayerId), lost = Math.min(8 * count, p.mana);
+    p.mana -= lost;
+    r.events.push({ type: 'albion_starfall_mana_lost_after_battle_phase', playerId: p.id, sourceCardId: c.instanceId,
+      abilityId: ALBION_STARFALL_ABILITY, delta: -lost });
+  }
+}
 
 function exactAlbionCalamity(def: AuthoringCard | undefined): boolean {
   if (!def || def.id !== ALBION_CALAMITY || def.cardType !== 'servant_skill' ||
@@ -5893,6 +5982,7 @@ function isBattleCloseDrawPlayInteraction(decision: PendingDecision | undefined)
 }
 
 export function isCanonicalGenericPendingDecisionForRestore(s: GameState, decision: PendingDecision): boolean {
+  if (decision.context.abilityId === ALBION_STARFALL_ABILITY) return validStarfallDecision(s, decision);
   if (isBattleCloseDrawPlayInteraction(decision)) return isBattleCloseDrawPlayPendingDecisionLiveValid(s, decision);
   if (decision.interaction?.kind === 'battlefield_attack_offer_choice_v1') return isBattlefieldAttackOfferPendingDecisionLiveValid(s, decision);
   const interaction = decision.interaction;
@@ -9500,6 +9590,7 @@ function processEventWithinDispatch(s: GameState, event: AbilityEvent): void {
         sourceCardId:source.instanceId,abilityId:marker.sourceAbilityId});
     }
   }
+  settleStarfallDebt(s, event);
   settlePendingRulerSealRewards(s, event);
   try { settlePendingSourceCardReturns(s, event); } catch (error) { reject('resolution_failed', error instanceof Error ? error.message : 'Source-card return failed'); }
   if (event.type === 'after_battle_result_determined') recordCurrentRoundCombatWinsFromBattleResult(s, event);
@@ -9539,6 +9630,7 @@ function processEventWithinDispatch(s: GameState, event: AbilityEvent): void {
       executeAbility(s, context(s, t.cardInstanceId, t.abilityId, event));
     }
   }
+  queueStarfall(s, event);
   for (const triggeredEventRule of collectTriggeredEventRuleAbilities(s, event)) {
     executeEventRuleAbility(s, triggeredEventRule.ruleInstanceId, triggeredEventRule.abilityId, event);
   }
@@ -10253,6 +10345,13 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
       const d = r.pendingDecision;
       if (!d || d.controllerId !== playerId || d.id !== command.decisionId) reject('illegal_decision', 'Decision is not available');
       const selected = command.selectedIds;
+      if (d.context.abilityId === ALBION_STARFALL_ABILITY) {
+        if (!validStarfallDecision(s, d) || !Array.isArray(selected) || selected.length > 1 ||
+          selected.some(id => !d.candidates.includes(id))) reject('illegal_target', 'Albion Starfall destination is not available');
+        delete r.pendingDecision;
+        if (selected[0]) finishStarfall(s, d.context, selected[0]);
+        break;
+      }
       if (d.interaction) {
         const meta = d.interaction;
         if (meta.kind === 'battle_luck_discard_choice_v1') {
@@ -10976,7 +11075,14 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
     case 'resolve_response': {
       const w = r.responseWindows[0];
       if (!w || w.controllerId !== playerId || w.id !== command.windowId || !legal.some(a => a.type === command.type && a.cardInstanceId === command.cardInstanceId && a.abilityId === command.abilityId)) reject('illegal_response', 'Response is not available');
-      executeAbility(s, context(s, command.cardInstanceId, command.abilityId, w.event)); runtime(s).responseWindows.shift(); break;
+      if (command.abilityId === ALBION_STARFALL_ABILITY) {
+        const ctx = context(s, command.cardInstanceId, command.abilityId, w.event);
+        const options = starfallDestinations(s, ctx);
+        r.pendingDecision = { id: w.id + ':location', controllerId: playerId, target: ALBION_STARFALL_TARGET,
+          candidates: options, min: 0, max: 1, context: structuredClone(ctx), remainingEffects: [] };
+      } else executeAbility(s, context(s, command.cardInstanceId, command.abilityId, w.event));
+      runtime(s).responseWindows.shift();
+      break;
     }
     case 'pass': case 'decline_this_window': {
       const w = r.responseWindows[0];

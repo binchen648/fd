@@ -1,0 +1,456 @@
+{
+  "schemaVersion": "fd-card-authoring-v1",
+  "id": "servant.melusine",
+  "archiveType": "servant_skill_card_archive",
+  "name": "梅柳齐娜",
+  "class": "Lancer",
+  "deck": [
+    {
+      "cardId": "card.cardb2",
+      "source": "references/fate-domination-b2f9fa1/src/content/generated/legacy-content.json#servant.melusine.deck"
+    },
+    {
+      "cardId": "card.cardb2",
+      "source": "references/fate-domination-b2f9fa1/src/content/generated/legacy-content.json#servant.melusine.deck"
+    },
+    {
+      "cardId": "card.cardb2",
+      "source": "references/fate-domination-b2f9fa1/src/content/generated/legacy-content.json#servant.melusine.deck"
+    },
+    {
+      "cardId": "card.cardq3",
+      "source": "references/fate-domination-b2f9fa1/src/content/generated/legacy-content.json#servant.melusine.deck"
+    },
+    {
+      "cardId": "card.cardq3",
+      "source": "references/fate-domination-b2f9fa1/src/content/generated/legacy-content.json#servant.melusine.deck"
+    },
+    {
+      "cardId": "card.cardq4",
+      "source": "references/fate-domination-b2f9fa1/src/content/generated/legacy-content.json#servant.melusine.deck"
+    },
+    {
+      "cardId": "card.cardq4",
+      "source": "references/fate-domination-b2f9fa1/src/content/generated/legacy-content.json#servant.melusine.deck"
+    },
+    {
+      "cardId": "card.carda1",
+      "source": "references/fate-domination-b2f9fa1/src/content/generated/legacy-content.json#servant.melusine.deck"
+    },
+    {
+      "cardId": "card.carda2",
+      "source": "references/fate-domination-b2f9fa1/src/content/generated/legacy-content.json#servant.melusine.deck"
+    },
+    {
+      "cardId": "card.cardluck",
+      "source": "references/fate-domination-b2f9fa1/src/content/generated/legacy-content.json#servant.melusine.deck"
+    },
+    {
+      "cardId": "card.cardsurveil",
+      "source": "references/fate-domination-b2f9fa1/src/content/generated/legacy-content.json#servant.melusine.deck"
+    },
+    {
+      "cardId": "card.cardsurveil",
+      "source": "references/fate-domination-b2f9fa1/src/content/generated/legacy-content.json#servant.melusine.deck"
+    }
+  ],
+  "cards": [
+    {
+      "id": "servant.melusine.skill.sc-melusine-2",
+      "name": "佩里舞者",
+      "cardType": "servant_skill",
+      "printedText": "行动阶段：从手牌中打出至多2张基础攻击。若你于本回合进行了移动，你可将此效果更改为“抽一张牌，然后从手牌中打出至多3张基础攻击。”",
+      "owner": {
+        "type": "servant",
+        "id": "servant.melusine"
+      },
+      "cardFace": {
+        "cost": 4,
+        "basePower": 4,
+        "attributes": [
+          "特殊"
+        ]
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "id": "sc-melusine-2.peri-dancer",
+          "kind": "phase_action",
+          "printedClause": "行动阶段：从手牌中打出至多2张基础攻击。若你于本回合进行了移动，你可将此效果更改为“抽一张牌，然后从手牌中打出至多3张基础攻击。”",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window",
+            "requiresSourceState": "active"
+          },
+          "conditions": [],
+          "targets": [
+            {
+              "id": "route",
+              "type": "choice",
+              "count": {
+                "min": 1,
+                "max": 1
+              },
+              "options": [
+                {
+                  "id": "normal"
+                },
+                {
+                  "id": "moved",
+                  "conditions": [
+                    {
+                      "type": "gt",
+                      "left": {
+                        "var": "controller.movement_distance_this_round"
+                      },
+                      "right": 0
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "normal-attacks",
+              "type": "card_instance",
+              "scope": {
+                "zone": "hand",
+                "owner": "controller"
+              },
+              "constraints": [
+                {
+                  "type": "not",
+                  "condition": {
+                    "type": "not_card_type",
+                    "cardType": "basic_attack"
+                  }
+                }
+              ],
+              "count": {
+                "min": 0,
+                "max": 2
+              },
+              "visibility": "private_to_controller"
+            },
+            {
+              "id": "moved-attacks",
+              "type": "card_instance",
+              "scope": {
+                "zone": "hand",
+                "owner": "controller"
+              },
+              "constraints": [
+                {
+                  "type": "not",
+                  "condition": {
+                    "type": "not_card_type",
+                    "cardType": "basic_attack"
+                  }
+                }
+              ],
+              "count": {
+                "min": 0,
+                "max": 3
+              },
+              "visibility": "private_to_controller"
+            }
+          ],
+          "effects": [
+            {
+              "type": "branch",
+              "branches": [
+                {
+                  "if": {
+                    "type": "choice_is",
+                    "choiceId": "route",
+                    "value": "normal"
+                  },
+                  "then": [
+                    {
+                      "type": "play_selected_cards",
+                      "target": "normal-attacks"
+                    }
+                  ]
+                },
+                {
+                  "if": {
+                    "type": "choice_is",
+                    "choiceId": "route",
+                    "value": "moved"
+                  },
+                  "then": [
+                    {
+                      "type": "draw_cards",
+                      "count": 1
+                    },
+                    {
+                      "type": "play_selected_cards",
+                      "target": "moved-attacks"
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "limit": {
+            "type": "per_round",
+            "uses": 1,
+            "scope": "this_card"
+          },
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "source": {
+        "jsonPath": "references/fate-domination-b2f9fa1/src/content/generated/legacy-content.json#servant.melusine.skill.sc-melusine-2",
+        "sourceRefs": [
+          {
+            "kind": "chm",
+            "document": "FD全卡图鉴V2.0.chm",
+            "category": "servant/english",
+            "page": "梅柳齐娜.htm",
+            "locator": "从者/枪兵/英文版/梅柳齐娜.htm"
+          },
+          {
+            "kind": "development-image",
+            "document": "Fate_Domination-开发版",
+            "category": "servant",
+            "page": "images/servants/梅柳齐娜.png",
+            "locator": "servant.melusine/梅柳齐娜"
+          }
+        ],
+        "sourceSha256": "f52adc1426805e9cb5908ab79eea8b0d3f2f51d589cc243e04a6a1c1ff56bb66",
+        "printedTextSha256": "d16b4903ede2211a04d9d27074627052021aea22d794746eb10753882ea86414",
+        "imageIndex": 3,
+        "htmPath": "chm-extract/梅柳齐娜.htm",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.melusine.skill.sc-melusine-2.png",
+        "imageSha256": "57d3056382860c137ce8e602eb2b2135ce421567a234423118de867b5402244f",
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "servant.melusine.skill.sc-melusine-3",
+      "aliases": [
+        "sc_melusine_3"
+      ],
+      "legacyId": "sc_melusine_3",
+      "name": "尚未知晓的无垢湖光",
+      "cardType": "servant_skill",
+      "printedText": "龙之心-若你赢得了一场战斗，且你的交战对手控制与你控制的攻击具有相同属性且威力高于该攻击的攻击，战斗阶段结束且计算战斗获得的战果后，你失去3点战果。",
+      "owner": {
+        "type": "servant",
+        "id": "servant.melusine"
+      },
+      "cardFace": {
+        "typeLabel": "迅捷/宝具",
+        "cost": 0,
+        "basePower": 7,
+        "attributes": [
+          "迅捷",
+          "宝具"
+        ]
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "id": "sc-melusine-3.dragon-heart",
+          "kind": "forced_trigger",
+          "printedClause": "龙之心-若你赢得了一场战斗，且你的交战对手控制与你控制的攻击具有相同属性且威力高于该攻击的攻击，战斗阶段结束且计算战斗获得的战果后，你失去3点战果。",
+          "activation": {
+            "trigger": "after_battle_ended",
+            "requiresSourceState": "active"
+          },
+          "conditions": [
+            {
+              "type": "winner_faced_stronger_matching_attack"
+            }
+          ],
+          "effects": [
+            {
+              "type": "adjust_victory_points",
+              "amount": -3
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        }
+      ],
+      "source": {
+        "jsonPath": "references/fate-domination-b2f9fa1/src/content/generated/legacy-content.json#servant.melusine.skill.sc-melusine-3",
+        "sourceRefs": [
+          {
+            "kind": "chm",
+            "document": "FD全卡图鉴V2.0.chm",
+            "category": "servant/english",
+            "page": "梅柳齐娜.htm",
+            "locator": "从者/枪兵/英文版/梅柳齐娜.htm"
+          },
+          {
+            "kind": "development-image",
+            "document": "Fate_Domination-开发版",
+            "category": "servant",
+            "page": "images/servants/梅柳齐娜.png",
+            "locator": "servant.melusine/梅柳齐娜"
+          }
+        ],
+        "sourceSha256": "f52adc1426805e9cb5908ab79eea8b0d3f2f51d589cc243e04a6a1c1ff56bb66",
+        "printedTextSha256": "4bd77425bde34cec725d4b43f8a1987b7cd0ecf74c5a175cf64a16d588e89677",
+        "htmPath": "chm-extract/梅柳齐娜.htm",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.melusine.skill.sc-melusine-3.png",
+        "imageSha256": "4f1bb56c9ce998611229d79e68c7ea6cbbcd244f1b26c2a90dede091d1d484ec",
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "servant.melusine.skill.sc-melusine-1",
+      "name": "光之地平线",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.melusine"
+      },
+      "printedText": "被动：此效果无法被复制或盗用，当梅柳齐娜战败时，展示此牌。若她战败时此牌已被展示，将你的从者梅柳齐娜替换为阿尔比恩之骸并【真名解放】（阿尔比恩之骸是一名拥有不同牌库和上述技能的从者）。",
+      "cardFace": {
+        "typeLabel": "被动",
+        "attributes": [
+          "特殊"
+        ]
+      },
+      "playTiming": {
+        "mode": "ability_only"
+      },
+      "playRequirements": [],
+      "abilities": [
+        {
+          "id": "servant.melusine.skill.sc-melusine-1.horizon-of-light",
+          "kind": "forced_trigger",
+          "printedClause": "被动：此效果无法被复制或盗用，当梅柳齐娜战败时，展示此牌。若她战败时此牌已被展示，将你的从者梅柳齐娜替换为阿尔比恩之骸并【真名解放】。",
+          "activation": {
+            "trigger": "after_controller_loses_battle"
+          },
+          "conditions": [
+            {
+              "type": "source_card_in_zone",
+              "zone": "skill"
+            }
+          ],
+          "targets": [],
+          "cost": [],
+          "effects": [
+            {
+              "type": "branch",
+              "branches": [
+                {
+                  "if": {
+                    "type": "source_revealed"
+                  },
+                  "then": [
+                    {
+                      "type": "replace_controller_servant",
+                      "requiredServantId": "servant.melusine",
+                      "servantId": "servant.albion",
+                      "deckCardIds": [
+                        "card.cardb4",
+                        "card.cardb4",
+                        "card.cardb4",
+                        "card.cardq4",
+                        "card.cardq4",
+                        "card.cardq4",
+                        "card.cardq4",
+                        "card.carda4",
+                        "card.carda4",
+                        "basic.luck",
+                        "basic.surveil",
+                        "basic.surveil"
+                      ],
+                      "skillCardIds": [
+                        "servant.albion.skill.sc-albion-1",
+                        "servant.albion.skill.sc-albion-2",
+                        "servant.albion.skill.sc-albion-3"
+                      ],
+                      "revealTrueName": true
+                    }
+                  ]
+                },
+                {
+                  "else": [
+                    {
+                      "type": "reveal_source_card",
+                      "requiredServantId": "servant.melusine"
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic"
+          }
+        }
+      ],
+      "source": {
+        "jsonPath": "references/fate-domination-b2f9fa1/src/content/generated/legacy-content.json#servant.melusine.skill.sc-melusine-1",
+        "sourceRefs": [
+          {
+            "kind": "chm",
+            "document": "FD全卡图鉴V2.0.chm",
+            "category": "servant/english",
+            "page": "梅柳齐娜.htm",
+            "locator": "从者/枪兵/英文版/梅柳齐娜.htm"
+          },
+          {
+            "kind": "development-image",
+            "document": "Fate_Domination-开发版",
+            "category": "servant",
+            "page": "images/servants/梅柳齐娜.png",
+            "locator": "servant.melusine/梅柳齐娜"
+          }
+        ],
+        "htmPath": "chm-extract/梅柳齐娜.htm",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.melusine.skill.sc-melusine-1.png",
+        "imageSha256": "e0d5a9c19aebbfe149c3a2602b3b93bc71239a81a8d8e9f8d98110a77c57feb6",
+        "reviewedAgainstImage": true
+      }
+    }
+  ],
+  "adapterNotes": [
+    "锁定 JSON 为文本来源。已核对卡图中的牌名、印文、印刷费用、威力与属性。",
+    "移动路线与普通路线共用一次声明。移动后仍可选择普通路线，选择替代路线时先抽牌，再选择当前手牌。",
+    "B87 已接入 A 线 6f1ef74e/5d0d0d55 交付的 winner_faced_stronger_matching_attack，完成 S3 尚未知晓的无垢湖光（龙之心）候选接入。",
+    "B106 已接入 A 线 fbde23cc 交付的 S1 光之地平线（reveal_source_card + replace_controller_servant），3/3 技能与 12 张起手牌已完备，待独立审核。"
+  ],
+  "authoringStatus": "COMPLETE_CANDIDATE_PENDING_REVIEW",
+  "sourcePolicy": {
+    "htmPath": "chm-extract/梅柳齐娜.htm",
+    "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.melusine.png",
+    "imageSha256": "565dd7ce9bc405d5301493ac5a7e6fcec1de4051eaca16dfa08c99fe9d8f8cc3",
+    "reviewedAgainstImage": true,
+    "note": "Original canonical source; replacement dependency is Albion only."
+  }
+}

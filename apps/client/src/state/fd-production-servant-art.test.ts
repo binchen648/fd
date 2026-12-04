@@ -12,6 +12,14 @@ describe('production servant art identity', () => {
   it('retains the printed-name-reviewed bytes for easily reversed card identities', () => {
     // Oracle: original CHM faces reviewed by printed name, not archive array order.
     const reviewedFaces: Record<string, string> = {
+      'servant.melusine': '565dd7ce9bc405d5301493ac5a7e6fcec1de4051eaca16dfa08c99fe9d8f8cc3',
+      'servant.melusine.skill.sc-melusine-2': '57d3056382860c137ce8e602eb2b2135ce421567a234423118de867b5402244f',
+      'servant.melusine.skill.sc-melusine-3': '4f1bb56c9ce998611229d79e68c7ea6cbbcd244f1b26c2a90dede091d1d484ec',
+      'servant.melusine.skill.sc-melusine-1': 'e0d5a9c19aebbfe149c3a2602b3b93bc71239a81a8d8e9f8d98110a77c57feb6',
+      'servant.albion': '77fc45ef344b1866eb3adeed8c6e0853d73917ba599336e53b0aef8b3ebb4121',
+      'servant.albion.skill.sc-albion-1': '2861ef6cc68b542267621f4e54c1f4c03d3d7cc0278ff6c9dc1724d6576855a5',
+      'servant.albion.skill.sc-albion-2': 'c5d6cf6702f194df26518558e2ea8baf0d1814de2f86ffcec6ea3bcef1a6a127',
+      'servant.albion.skill.sc-albion-3': '9dec1b51aa0c114cb3538b2a2321ec6dff527cf760fc8af75136894665c22bd1',
       'servant.artoriac.skill.sc-artoriac-4': '3207e54465f295be402546770d964110e0069a69889425044c7d50937350056b',
       'servant.artoriac.skill.sc-artoriac-5': 'bc4aaf60eb48ff872a6eb1ff02d89adda54c57980b073b6200c050379c71dd4c',
       'servant.euryale.skill.sc-euryale-2': 'f88ab3b687673050433398fa8d3b57e762b761d350139b10dc85ad3907ad5500',
@@ -29,7 +37,7 @@ describe('production servant art identity', () => {
     }
   });
   it('binds every production servant and card to dedicated PNG art', () => {
-    expect(library.servants).toHaveLength(27);
+    expect(library.servants).toHaveLength(29);
     for (const servant of library.servants) {
       const portrait = resolveEntityImageUrl('servant', servant.id);
       expect(portrait, servant.id).toBe(`/assets/fd/real/production-servants/${servant.id}.png`);
@@ -43,7 +51,7 @@ describe('production servant art identity', () => {
     }
   });
 
-  it('provides dedicated art for every card in the 27 starting decks', () => {
+  it('provides dedicated art for every card in all 29 compiled decks, including the replacement deck', () => {
     const ids = new Set<string>(library.servants.flatMap((s: { id: string }) => library.rules.decks[s.id]));
     for (const definitionId of ids) {
       const url = resolveCardImageUrl({ definitionId });
@@ -53,8 +61,9 @@ describe('production servant art identity', () => {
     }
   });
 
-  it('carries exact mapped images through actual Session projections for all 27 servants', () => {
-    const ids: string[] = library.servants.map((s: { id: string }) => s.id);
+  it('carries exact mapped images through actual Session projections for all selectable 28 servants', () => {
+    const ids: string[] = library.servants.map((s: { id: string }) => s.id)
+      .filter((id: string) => library.rules.characters[id].publicInformation?.initialRoster !== 'replacement_only');
     const covered = new Set<string>();
     for (let offset = 0; offset < ids.length; offset += 7) {
       const group = ids.slice(offset, offset + 7);
@@ -76,6 +85,6 @@ describe('production servant art identity', () => {
         }
       }
     }
-    expect(covered.size).toBe(27);
+    expect(covered.size).toBe(28);
   });
 });

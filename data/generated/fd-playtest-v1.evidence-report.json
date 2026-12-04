@@ -3,7 +3,7 @@
   "packId": "fd-playtest-v1",
   "summary": {
     "masters": 7,
-    "servants": 27,
+    "servants": 29,
     "events": 20,
     "blockingIssues": 0
   },
@@ -880,6 +880,61 @@
       "issueCodes": [
         "SOURCE_ASSET_UNVERIFIED"
       ]
+    },
+    {
+      "entityId": "servant.albion",
+      "displayName": "阿尔比恩之骸",
+      "entityKind": "servant",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/梅柳齐娜.htm",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.albion.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.albion.overview",
+      "displayName": "阿尔比恩之骸",
+      "entityKind": "servant_overview",
+      "capabilityStatus": "FULL",
+      "htmPath": "chm-extract/梅柳齐娜.htm",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.albion.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.albion.skill.sc-albion-1",
+      "displayName": "未能回归于星的龙",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/梅柳齐娜.htm",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.albion.skill.sc-albion-1.png",
+      "imageIndex": 1,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.albion.skill.sc-albion-2",
+      "displayName": "炎之灾厄",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/梅柳齐娜.htm",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.albion.skill.sc-albion-2.png",
+      "imageIndex": 2,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.albion.skill.sc-albion-3",
+      "displayName": "无人知晓的无垢搏动",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/梅柳齐娜.htm",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.albion.skill.sc-albion-3.png",
+      "imageIndex": 3,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
     },
     {
       "entityId": "servant.artoria-alt",
@@ -1977,6 +2032,61 @@
       "issueCodes": [
         "SOURCE_ASSET_UNVERIFIED"
       ]
+    },
+    {
+      "entityId": "servant.melusine",
+      "displayName": "梅柳齐娜",
+      "entityKind": "servant",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/梅柳齐娜.htm",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.melusine.skill.sc-melusine-2.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.melusine.overview",
+      "displayName": "梅柳齐娜",
+      "entityKind": "servant_overview",
+      "capabilityStatus": "FULL",
+      "htmPath": "chm-extract/梅柳齐娜.htm",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.melusine.skill.sc-melusine-2.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.melusine.skill.sc-melusine-1",
+      "displayName": "光之地平线",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/梅柳齐娜.htm",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.melusine.png",
+      "imageIndex": 3,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.melusine.skill.sc-melusine-2",
+      "displayName": "佩里舞者",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/梅柳齐娜.htm",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.melusine.skill.sc-melusine-3.png",
+      "imageIndex": 1,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.melusine.skill.sc-melusine-3",
+      "displayName": "尚未知晓的无垢湖光",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/梅柳齐娜.htm",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.melusine.skill.sc-melusine-1.png",
+      "imageIndex": 2,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
     },
     {
       "entityId": "servant.muramasa",

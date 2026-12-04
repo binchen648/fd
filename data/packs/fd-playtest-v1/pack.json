@@ -36,7 +36,9 @@
     "data/authoring/servants/servant.suzuka.json",
     "data/authoring/servants/servant.tesla.json",
     "data/authoring/servants/servant.xiangyu.json",
-    "data/authoring/servants/servant.darius.playtest.json"
+    "data/authoring/servants/servant.darius.playtest.json",
+    "data/authoring/servants/servant.melusine.playtest.json",
+    "data/authoring/servants/servant.albion.playtest.json"
   ],
   "authoringMasterFiles": [
     "data/authoring/masters/master.kayneth.json",
