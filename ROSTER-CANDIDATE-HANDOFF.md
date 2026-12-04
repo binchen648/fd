@@ -30,3 +30,7 @@ Playwright actual Edge Chromium on the switched candidate worktree selected serv
 ### Hijikata scoped runtime evidence
 
 The interpreter now quotes, admits, and charges the same one-point reduction only for the precise Berserker card selected by the authentic Fierce March resolution. Ordinary plays and other variants are unchanged. Two expected RED failures converted to GREEN; focused runtime suite 128/128 on the combined candidate, source-backed temporary seven-seat MatchSession probe 5/5 (12 to 10 mana, token provenance exactly 2), and independent scoped diff review passed. The temporary authored source was not committed. This is a runtime prerequisite, not full Hijikata acceptance or roster admission.
+
+### Tezcat isolated plan evidence, not a live ability
+
+An isolated test harness passed seven cases for recipient-private selection and current deck bounds, including an empty draw pile with a nonempty discard pile (X=0 only), submitted-ID and round/seat order verification, exact top IDs, stable pre-settlement resources, position/round/deck changes invalidating stale plans, and private checkpoint version/scope/tamper checks. No helper or match-session runtime is shipped here. Still required: start the choice before authoritative battlefield resolution, bind the existing command route to real authenticated seats and bot/replay behavior, apply recorded VP debits and exact top-card inclusion, and settle the real unique-winner/tie outcomes before enabling S2 or registering Tezcat.
