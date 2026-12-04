@@ -52,6 +52,7 @@ function inspectableFromProjection(card: NonNullable<MatchRoomProjection['match'
     rulesSummaryZh: basic ? `基础攻击 · ${basic.attribute} · 基础威力 ${basic.power}`
       : visible ? '远程房间 projection 卡牌。完整规则文本由后端合法 action 与结算日志提供。' : '暗置信息，仅后端持有。',
     revealPolicy: privateCard ? '仅本人可见' : '公开或暗置投影',
+    ...(card.currentPower !== undefined ? { currentPower: card.currentPower } : {}),
     ...(card.requiredAdditionalPlay !== undefined ? { requiredAdditionalPlay: card.requiredAdditionalPlay } : {}),
     ...(card.playLifecycle ? { playLifecycle: card.playLifecycle } : {}),
     ...(card.exhaustedReasonZh ? { exhaustedReasonZh: card.exhaustedReasonZh } : {}),
@@ -99,6 +100,28 @@ export function projectRemoteRoomFixture(projection: MatchRoomProjection): Playt
     }
   }
   const activePhaseIndex = phaseOrder.indexOf(match.phase);
+  const exposedIntelByPlayer = match.view.exposedIntelByPlayer
+    ? Object.fromEntries(
+        Object.entries(match.view.exposedIntelByPlayer).map(([playerId, entries]) => [
+          playerId,
+          entries.map((entry) => {
+            const basic = resolveBasicAttackFace(entry.definitionId);
+            return {
+              ...entry,
+              ...(basic
+                ? {
+                    name: basic.name,
+                    imageUrl: basic.imageUrl,
+                    cost: basic.cost,
+                    power: basic.power,
+                    rulesSummaryZh: `基础攻击 · ${basic.attribute} · 基础威力 ${basic.power}`,
+                  }
+                : {}),
+            };
+          }),
+        ]),
+      )
+    : undefined;
   return {
     ...(match.view.actionTurn ? { actionTurn: match.view.actionTurn } : {}),
     match: {
@@ -137,6 +160,9 @@ export function projectRemoteRoomFixture(projection: MatchRoomProjection): Playt
         ).map(card => card.instanceId),
         attackAreaCardIds: match.view.cards.filter((card) => (card.controllerPlayerId ?? card.ownerPlayerId) === player.id && card.zone === 'attack_area').map((card) => card.instanceId),
         ...(player.tokens !== undefined ? { tokens: player.tokens } : {}),
+        ...(match.view.battlePowerBreakdownsByPlayer?.[player.id]
+          ? { battlePowerBreakdown: match.view.battlePowerBreakdownsByPlayer[player.id] }
+          : {}),
       };
     }),
     locations: [
@@ -227,7 +253,9 @@ export function projectRemoteRoomFixture(projection: MatchRoomProjection): Playt
     ...(match.pendingReveal ? { pendingReveal: match.pendingReveal } : {}),
     ...(match.view.lastHandReveal ? { lastHandReveal: match.view.lastHandReveal } : {}),
     ...(match.view.abilityStates ? { abilityStates: match.view.abilityStates } : {}),
-    ...(match.view.exposedIntelByPlayer ? { exposedIntelByPlayer: match.view.exposedIntelByPlayer } : {}),
+    ...(exposedIntelByPlayer ? { exposedIntelByPlayer } : {}),
+    ...(match.view.playSummary ? { playSummary: match.view.playSummary } : {}),
+    ...(match.view.playDiagnostics?.length ? { playDiagnostics: match.view.playDiagnostics } : {}),
     ...(match.view.battlePowerBreakdownsByPlayer ? { battlePowerBreakdownsByPlayer: match.view.battlePowerBreakdownsByPlayer } : {}),
     ...(match.view.derivedReferenceCards ? { derivedReferenceCards: match.view.derivedReferenceCards } : {}),
     ...(match.latestVisualEventSeq !== undefined ? { latestVisualEventSeq: match.latestVisualEventSeq } : {}),

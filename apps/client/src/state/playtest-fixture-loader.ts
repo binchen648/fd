@@ -1,5 +1,22 @@
 import type { MatchClientState } from '@fd/rules/match-session';
 type StandardMatchOutcome = NonNullable<MatchClientState['outcome']>;
+type AbilityView = MatchClientState['view'];
+type AbilityViewCard = AbilityView['cards'][number];
+type AbilityViewPlayer = AbilityView['players'][number];
+
+export interface ProjectedExposedIntelCard {
+  instanceId: string;
+  definitionId: string;
+  ownerPlayerId: string;
+  scope: 'public' | 'private_viewers';
+  firstExposedRound: number;
+  name?: string;
+  cardType?: string;
+  imageUrl?: string;
+  rulesSummaryZh?: string;
+  cost?: number | string;
+  power?: number | string;
+}
 import compiledLibrary from '../../../../data/generated/fd-playtest-v1.content-library.json';
 import compiledFixture from '../../../../data/generated/fd-playtest-v1.fixture.json';
 import type { AbilityCommand } from '@fd/rules/ability-client';
@@ -54,12 +71,12 @@ export interface InspectableCard {
   requiredAdditionalPlay?: boolean;
   zone?: string;
   boardLocationId?: string;
-  playLifecycle?: 'playable' | 'temporarily_unavailable' | 'exhausted_for_round' | 'exhausted_for_match';
+  playLifecycle?: AbilityViewCard['playLifecycle'];
   exhaustedReasonZh?: string;
-  abilityUsageStates?: Array<{ abilityId: string; state: 'available' | 'temporarily_unavailable' | 'used_this_round' | 'exhausted_for_match' }>;
-  ownerKnownExposure?: 'none' | 'public_revealed' | 'rule_authorized_peek_notice';
-  tokens?: MatchClientState['view']['players'][number]['tokens'];
-  residual?: NonNullable<MatchClientState['view']['cards'][number]['residual']>;
+  abilityUsageStates?: AbilityViewCard['abilityUsageStates'];
+  ownerKnownExposure?: AbilityViewCard['ownerKnownExposure'];
+  tokens?: AbilityViewCard['tokens'];
+  residual?: AbilityViewCard['residual'];
   removedForCounterKey?: string;
 }
 
@@ -155,7 +172,8 @@ export interface PlaytestClientFixture {
     publicAscensionSkillIds?: string[];
     publicRevealedCardIds?: string[];
     attackAreaCardIds?: string[];
-    tokens?: MatchClientState['view']['players'][number]['tokens'];
+    tokens?: AbilityViewPlayer['tokens'];
+    battlePowerBreakdown?: NonNullable<AbilityView['battlePowerBreakdownsByPlayer']>[string];
   }>;
   locations: Array<{
     id: string;
@@ -213,6 +231,8 @@ export interface PlaytestClientFixture {
   zones?: ClientZoneGroup[];
   pendingReveal?: MatchClientState['pendingReveal'];
   lastHandReveal?: MatchClientState['view']['lastHandReveal'];
+  playSummary?: AbilityView['playSummary'];
+  playDiagnostics?: AbilityView['playDiagnostics'];
   logs?: Array<{ id: string; type: string; message: string }>;
   replay?: ClientReplayCheckpoint[];
   outcome?: StandardMatchOutcome;
@@ -224,7 +244,7 @@ export interface PlaytestClientFixture {
   };
   optionalAbilityReminder?: string;
   abilityStates?: MatchClientState['view']['abilityStates'];
-  exposedIntelByPlayer?: MatchClientState['view']['exposedIntelByPlayer'];
+  exposedIntelByPlayer?: Record<string, ProjectedExposedIntelCard[]>;
   battlePowerBreakdownsByPlayer?: MatchClientState['view']['battlePowerBreakdownsByPlayer'];
   derivedReferenceCards?: MatchClientState['view']['derivedReferenceCards'];
   latestVisualEventSeq?: MatchClientState['latestVisualEventSeq'];

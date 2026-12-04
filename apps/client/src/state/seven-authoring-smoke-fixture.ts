@@ -559,6 +559,17 @@ export function projectSevenAuthoringSessionFixture(session: MatchSession, viewe
       });
     }
     }
+    if (projectedCard) {
+      Object.assign(cards[cards.length - 1]!, {
+        ...(projectedCard.playLifecycle ? { playLifecycle: projectedCard.playLifecycle } : {}),
+        ...(projectedCard.exhaustedReasonZh ? { exhaustedReasonZh: projectedCard.exhaustedReasonZh } : {}),
+        ...(projectedCard.abilityUsageStates?.length ? { abilityUsageStates: projectedCard.abilityUsageStates } : {}),
+        ...(projectedCard.ownerKnownExposure ? { ownerKnownExposure: projectedCard.ownerKnownExposure } : {}),
+        ...(projectedCard.tokens?.length ? { tokens: projectedCard.tokens } : {}),
+        ...(projectedCard.residual ? { residual: projectedCard.residual } : {}),
+        ...(projectedCard.removedForCounterKey ? { removedForCounterKey: projectedCard.removedForCounterKey } : {}),
+      });
+    }
     if (publicNow) publicCardIds.push(cardState.instanceId);
   }
 
@@ -626,6 +637,7 @@ export function projectSevenAuthoringSessionFixture(session: MatchSession, viewe
       .filter((card) => card.controllerPlayerId === player.id && card.zone === 'attack_area')
       .map((card) => card.instanceId);
     const projectedPlayer = currentView.players.find(candidate => candidate.id === player.id);
+    const battlePowerBreakdown = currentView.battlePowerBreakdownsByPlayer?.[player.id];
     return {
       id: player.id,
       seat: player.seat,
@@ -648,6 +660,7 @@ export function projectSevenAuthoringSessionFixture(session: MatchSession, viewe
       publicRevealedCardIds,
       attackAreaCardIds,
       ...(projectedPlayer?.tokens !== undefined ? { tokens: projectedPlayer.tokens } : {}),
+      ...(battlePowerBreakdown ? { battlePowerBreakdown } : {}),
     };
   });
 
@@ -722,6 +735,33 @@ export function projectSevenAuthoringSessionFixture(session: MatchSession, viewe
       derivedSelfSkillIds.push(refId);
     }
   }
+
+  const exposedIntelByPlayer = currentView.exposedIntelByPlayer
+    ? Object.fromEntries(
+        Object.entries(currentView.exposedIntelByPlayer).map(([playerId, entries]) => [
+          playerId,
+          entries.map((entry) => {
+            const rawCard = rawCards.get(entry.definitionId);
+            const runtimeDef = state.abilityRuntime?.pack.cards[entry.definitionId];
+            const cardName = rawCard?.name ?? runtimeDef?.name;
+            const cardType = rawCard?.cardType ?? runtimeDef?.cardType;
+            const cost = rawCard ? formatPrintedScalar(rawCard.cardFace?.cost) : formatPrintedScalar(runtimeDef?.cardFace?.cost);
+            const power = rawCard ? formatPrintedScalar(rawCard.cardFace?.basePower) : formatPrintedScalar(runtimeDef?.cardFace?.basePower);
+            const rulesSummaryZh = (rawCard as { printedText?: string } | undefined)?.printedText
+              ?? runtimeDef?.abilities.map((a) => a.printedClause).filter(Boolean).join('\n')
+              ?? undefined;
+            return {
+              ...entry,
+              ...(cardName ? { name: cardName } : {}),
+              ...(cardType ? { cardType, imageUrl: resolveCardImageUrl({ definitionId: entry.definitionId, cardType }) } : {}),
+              ...(rulesSummaryZh ? { rulesSummaryZh } : {}),
+              ...(cost !== undefined ? { cost } : {}),
+              ...(power !== undefined ? { power } : {}),
+            };
+          }),
+        ]),
+      )
+    : undefined;
 
   return {
     match: {
@@ -854,7 +894,9 @@ export function projectSevenAuthoringSessionFixture(session: MatchSession, viewe
     ...(projected.pendingReveal ? { pendingReveal: projected.pendingReveal } : {}),
     ...(currentView.lastHandReveal ? { lastHandReveal: currentView.lastHandReveal } : {}),
     ...(currentView.abilityStates ? { abilityStates: currentView.abilityStates } : {}),
-    ...(currentView.exposedIntelByPlayer ? { exposedIntelByPlayer: currentView.exposedIntelByPlayer } : {}),
+    ...(exposedIntelByPlayer ? { exposedIntelByPlayer } : {}),
+    ...(currentView.playSummary ? { playSummary: currentView.playSummary } : {}),
+    ...(currentView.playDiagnostics?.length ? { playDiagnostics: currentView.playDiagnostics } : {}),
     ...(currentView.battlePowerBreakdownsByPlayer ? { battlePowerBreakdownsByPlayer: currentView.battlePowerBreakdownsByPlayer } : {}),
     ...(currentView.derivedReferenceCards ? { derivedReferenceCards: currentView.derivedReferenceCards } : {}),
     ...(projected.latestVisualEventSeq !== undefined ? { latestVisualEventSeq: projected.latestVisualEventSeq } : {}),
