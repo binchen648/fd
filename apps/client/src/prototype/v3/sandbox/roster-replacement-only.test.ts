@@ -1,3 +1,5 @@
+import { existsSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { compileLoadedPlaytestPack, loadPlaytestContentPack } from '@fd/content';
 import { compileExecutableCardPack } from '../../../../../../packages/rules/src/ability/executable-card-pack';
 import { describe, expect, it, vi } from 'vitest';
@@ -9,8 +11,12 @@ describe('replacement-only roster boundary', () => {
   it('keeps a compiled replacement out of browser choices and both Session start paths', async () => {
     vi.resetModules();
     vi.doMock('../../../../../../data/generated/fd-playtest-v1.content-library.json', () => {
-      const { library } = compileLoadedPlaytestPack(loadPlaytestContentPack('data/packs/fd-playtest-v1/pack.json', {
-        workspaceRoot: process.cwd(),
+      const requestedPack = 'data/packs/fd-playtest-v1/pack.json';
+      const workspaceRoot = [process.cwd(), resolve(process.cwd(), '../..')]
+        .find(root => existsSync(resolve(root, requestedPack)));
+      if (!workspaceRoot) throw new Error('Expected the FD workspace root or apps/client');
+      const { library } = compileLoadedPlaytestPack(loadPlaytestContentPack(resolve(workspaceRoot, requestedPack), {
+        workspaceRoot,
       }));
       const input = library.rules.archives.find(archive => archive.id === marker)!;
       const publicInformation = input.publicInformation;
