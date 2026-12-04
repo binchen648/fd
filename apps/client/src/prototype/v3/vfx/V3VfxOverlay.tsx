@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { animationManager } from './AnimationManager';
 import type {
+  CardFlightVfxItem,
   CausalLinkTone,
   CausalLinkVfxItem,
   CommandSpellBurstItem,
@@ -74,6 +75,7 @@ export function V3VfxOverlay() {
   const [causalArcs, setCausalArcs] = useState<MeasuredArc[]>([]);
   const [aoeHalos, setAoeHalos] = useState<MeasuredRect[]>([]);
   const [skillFeedbacks, setSkillFeedbacks] = useState<SkillEffectFeedbackItem[]>([]);
+  const [cardFlights, setCardFlights] = useState<CardFlightVfxItem[]>([]);
 
   useEffect(() => {
     const timers: ReturnType<typeof setTimeout>[] = [];
@@ -222,6 +224,30 @@ export function V3VfxOverlay() {
       );
     });
 
+    const offCardFlight = animationManager.onCardFlight((flight) => {
+      const ms = animationManager.duration(210);
+      if (ms <= 0) return;
+      setCardFlights((prev) => [...prev.slice(-5), flight]);
+      timers.push(
+        setTimeout(() => {
+          setCardFlights((prev) => prev.filter((item) => item.id !== flight.id));
+        }, ms + 30),
+      );
+    });
+
+    const offFlush = animationManager.onFlush(() => {
+      timers.forEach((t) => clearTimeout(t));
+      timers.length = 0;
+      setFloaters([]);
+      setActiveCutIn(null);
+      setActiveSealBurst(null);
+      setActiveMoonCell(null);
+      setCausalArcs([]);
+      setAoeHalos([]);
+      setSkillFeedbacks([]);
+      setCardFlights([]);
+    });
+
     return () => {
       offResource();
       offCutIn();
@@ -229,6 +255,8 @@ export function V3VfxOverlay() {
       offMoon();
       offCausal();
       offSkillFeedback();
+      offCardFlight();
+      offFlush();
       timers.forEach((t) => clearTimeout(t));
     };
   }, []);
@@ -236,9 +264,37 @@ export function V3VfxOverlay() {
   const floatMs = animationManager.duration(1050);
   const cutInMs = animationManager.duration(2100);
   const aoeMs = animationManager.duration(1100);
+  const flightMs = animationManager.duration(210);
 
   return (
     <div className="v3-vfx-layer" aria-hidden="true">
+      {/* F05-01: Pure CSS/DOM Physical Card Flight (180–240ms, pointer-events: none) */}
+      {cardFlights.map((flight) => {
+        const dx = flight.toRect.left - flight.fromRect.left;
+        const dy = flight.toRect.top - flight.fromRect.top;
+        return (
+          <div
+            key={flight.id}
+            className={`v3-vfx-card-flight is-${flight.kind} ${flight.isFaceDown ? 'is-face-down' : 'is-face-up'}`}
+            style={
+              {
+                left: `${flight.fromRect.left}px`,
+                top: `${flight.fromRect.top}px`,
+                width: `${Math.max(52, flight.fromRect.width)}px`,
+                height: `${Math.max(40, flight.fromRect.height)}px`,
+                '--v3-flight-dx': `${dx}px`,
+                '--v3-flight-dy': `${dy}px`,
+                '--v3-flight-ms': `${flightMs}ms`,
+              } as React.CSSProperties
+            }
+          >
+            <span className="v3-vfx-card-flight__tag">
+              {flight.isFaceDown ? '暗置' : (flight.label ?? '卡牌')}
+            </span>
+          </div>
+        );
+      })}
+
       {/* Batch 3 Tier 1: Single-Target SVG Energy Arcs */}
       {causalArcs.length > 0 && (
         <svg className="v3-vfx-causal-svg">

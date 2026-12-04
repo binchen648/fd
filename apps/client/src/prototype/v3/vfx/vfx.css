@@ -470,3 +470,61 @@
   border-color: rgba(148, 163, 184, 0.45);
   color: #94a3b8;
 }
+
+/* F05-01: Tactile Physical Card Flight (dark base, subtle lift, short shadow, thin border) */
+.v3-vfx-card-flight {
+  position: fixed;
+  pointer-events: none;
+  z-index: 260;
+  border-radius: 8px;
+  background: rgba(13, 17, 29, 0.94);
+  border: 1.5px solid rgba(212, 175, 55, 0.78);
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 6px;
+  animation: v3CardFlightSlide var(--v3-flight-ms, 210ms) cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: transform, opacity;
+}
+
+.v3-vfx-card-flight.is-face-down {
+  background: linear-gradient(155deg, rgba(16, 20, 34, 0.96), rgba(9, 12, 22, 0.98));
+  border-color: rgba(148, 163, 184, 0.68);
+}
+
+.v3-vfx-card-flight.is-return,
+.v3-vfx-card-flight.is-cancel_preview {
+  border-color: rgba(203, 213, 225, 0.55);
+}
+
+.v3-vfx-card-flight__tag {
+  font-size: 11px;
+  font-weight: 700;
+  color: #f8fafc;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@keyframes v3CardFlightSlide {
+  0% {
+    transform: translate3d(0, -4px, 0) scale(1.03);
+    opacity: 0.96;
+  }
+  70% {
+    opacity: 0.92;
+  }
+  100% {
+    transform: translate3d(var(--v3-flight-dx, 0px), var(--v3-flight-dy, 0px), 0) scale(0.98);
+    opacity: 0.25;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .v3-vfx-card-flight {
+    animation: none;
+    display: none;
+  }
+}

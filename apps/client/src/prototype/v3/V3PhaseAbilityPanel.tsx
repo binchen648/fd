@@ -20,6 +20,10 @@ export interface V3PhaseAbilityPanelProps {
   };
   swapBottom?: { id: string; name: string; rulesText?: string };
   backendRejection?: string;
+  isSpectator?: boolean;
+  responseSourceCardId?: string;
+  selectedTargetsByWindow?: Record<string, string[]>;
+  onToggleCandidate?: (windowId: string, candidateId: string, max?: number) => void;
   onDispatchAction: (action: ClientAvailableAction) => void;
   onInspectCard: (card: InspectableCard) => void;
 }
@@ -39,23 +43,34 @@ export function V3PhaseAbilityPanel({
   pendingReveal,
   swapBottom,
   backendRejection,
+  isSpectator = false,
+  responseSourceCardId,
+  selectedTargetsByWindow: controlledTargets,
+  onToggleCandidate,
   onDispatchAction,
   onInspectCard,
 }: V3PhaseAbilityPanelProps) {
   const [varInputsByAction, setVarInputsByAction] = useState<
     Record<string, Record<string, number>>
   >({});
-  const [selectedTargetsByWindow, setSelectedTargetsByWindow] = useState<
+  const [internalSelectedTargets, setInternalSelectedTargets] = useState<
     Record<string, string[]>
   >({});
+  const selectedTargetsByWindow = controlledTargets ?? internalSelectedTargets;
 
-  const abilityActions = availableActions.filter((action) => {
-    const type = action.backendCommand?.type;
-    return type === 'activate_ability' || type === 'resolve_response' || type === 'decline_this_window';
-  });
+  const abilityActions = isSpectator
+    ? []
+    : availableActions.filter((action) => {
+        const type = action.backendCommand?.type;
+        return type === 'activate_ability' || type === 'resolve_response' || type === 'decline_this_window';
+      });
 
   const toggleCandidate = (windowId: string, candidateId: string, max = 1) => {
-    setSelectedTargetsByWindow((prev) => {
+    if (onToggleCandidate) {
+      onToggleCandidate(windowId, candidateId, max);
+      return;
+    }
+    setInternalSelectedTargets((prev) => {
       const current = prev[windowId] ?? [];
       const next = current.includes(candidateId)
         ? current.filter((id) => id !== candidateId)
@@ -125,8 +140,9 @@ export function V3PhaseAbilityPanel({
       )}
 
       {/* Authoritative Server Interaction Windows (target / payment / response / mode / variable) */}
-      {interactionWindows.map((win) => {
+      {!isSpectator && interactionWindows.map((win) => {
         const selectedIds = selectedTargetsByWindow[win.id] ?? [];
+        const sourceCard = responseSourceCardId ? cardsById.get(responseSourceCardId) : undefined;
         return (
           <div
             key={win.id}
@@ -137,6 +153,20 @@ export function V3PhaseAbilityPanel({
               <span>{win.title}</span>
               <span className="v3-ability-window__kind">{win.kind}</span>
             </div>
+            {sourceCard && (
+              <button
+                type="button"
+                data-card-id={sourceCard.instanceId}
+                className="v3-ability-window__source is-response-source-pulse"
+                onClick={() => onInspectCard(sourceCard)}
+                title={`来源牌：${sourceCard.name}`}
+              >
+                {sourceCard.imageUrl && (
+                  <img src={sourceCard.imageUrl} alt="" className="v3-ability-window__source-thumb" />
+                )}
+                <span>来源：{sourceCard.name}</span>
+              </button>
+            )}
 
             {win.candidates && win.candidates.length > 0 && (
               <div className="v3-ability-candidates">
@@ -161,29 +191,50 @@ export function V3PhaseAbilityPanel({
               {win.actions.map((act) => {
                 const isChooseTarget = act.backendCommand?.type === 'choose_target';
                 const minTargets = win.min ?? act.minTargets ?? 1;
+                const canDecline = isChooseTarget && minTargets === 0;
                 const disabled = isChooseTarget && selectedIds.length < minTargets;
                 return (
-                  <button
-                    key={act.actionId}
-                    type="button"
-                    className="v3-wb-btn is-primary"
-                    disabled={disabled}
-                    onClick={() => {
-                      if (isChooseTarget && act.backendCommand?.type === 'choose_target') {
-                        onDispatchAction({
-                          ...act,
-                          backendCommand: {
-                            ...act.backendCommand,
-                            selectedIds,
-                          },
-                        });
-                      } else {
-                        dispatchActivateWithVariables(act);
-                      }
-                    }}
-                  >
-                    {act.label}
-                  </button>
+                  <div key={act.actionId} style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                    <button
+                      type="button"
+                      className="v3-wb-btn is-primary"
+                      disabled={disabled}
+                      onClick={() => {
+                        if (isChooseTarget && act.backendCommand?.type === 'choose_target') {
+                          onDispatchAction({
+                            ...act,
+                            backendCommand: {
+                              ...act.backendCommand,
+                              selectedIds,
+                            },
+                          });
+                        } else {
+                          dispatchActivateWithVariables(act);
+                        }
+                      }}
+                    >
+                      {act.label}
+                    </button>
+                    {canDecline && act.backendCommand?.type === 'choose_target' && (
+                      <button
+                        type="button"
+                        className="v3-wb-btn is-secondary"
+                        onClick={() => {
+                          if (act.backendCommand?.type !== 'choose_target') return;
+                          onDispatchAction({
+                            ...act,
+                            label: '不发动',
+                            backendCommand: {
+                              ...act.backendCommand,
+                              selectedIds: [],
+                            },
+                          });
+                        }}
+                      >
+                        不发动
+                      </button>
+                    )}
+                  </div>
                 );
               })}
             </div>

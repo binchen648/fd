@@ -88,7 +88,32 @@ export type GameVisualEvent =
       powerDelta?: number;
       matched?: boolean;
       summaryZh?: string;
+    }
+  | {
+      id: string;
+      type: 'CARD_FLIGHT';
+      kind: 'stage' | 'return' | 'confirm' | 'cancel_preview';
+      isFaceDown: boolean;
+      label?: string;
+      fromRect: CardFlightRect;
+      toRect: CardFlightRect;
     };
+
+export interface CardFlightRect {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
+export interface CardFlightVfxItem {
+  id: string;
+  kind: 'stage' | 'return' | 'confirm' | 'cancel_preview';
+  isFaceDown: boolean;
+  label?: string;
+  fromRect: CardFlightRect;
+  toRect: CardFlightRect;
+}
 
 export interface MergedResourceFloater {
   id: string;
