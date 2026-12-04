@@ -8,7 +8,7 @@ Read: current AGENTS, READ-FIRST §0–§3, AB contract and ownership, acceptanc
 ## Delivery state: one playable candidate, nine not registered
 - Included only Darius. Formal compiler 7 masters / 27 servants / 20 events / 0 blockers. Eight focused suites 142/142; deterministic generation matched all three artifacts. Candidate WS regression uses seven real room seats, bounded staged action plateau, authenticated Darius command summons five, same projection checked for spectator and reconnect, stale replay rejected. Art passes dedicated source/instance checks across 27. Independent reviewer checked exact source and document/PNG hashes, reported fdkb UNKNOWN; remote browser and natural terminal creation as further release checks. No main or deployment claim.
 - Valkyrie: S1 ability-only and commander plain loss removal verified. Remaining unique residual and individual Commander restrictions/effects block.
-- Hijikata: real draw then play two verified, selected Berserker charges 3 not printed 2; scoped discount and cross-law payoff unresolved.
+- Hijikata: real draw then play two verified, S2 Fierce March now charges 2 instead of 3 for the exact 3/7 Berserker in this route only. Other Laws and their shared payoff block admission.
 - Melusine: canonical replacement and restored Albion S3 combat proved, S1/S2 and replacement-only vs starting-pool guard unresolved.
 - Tezcat: still old action invite vs approved combat private VP/top deck, requires new authority; deck bound confirmed; pending secure flow implementation.
 - Morgan: exact allocation verified; temporary class, normal/Ruler seal choice, persistent seven-card win/NP removal unresolved.
@@ -26,3 +26,7 @@ Playwright actual Edge Chromium on the switched candidate worktree selected serv
 
 - Transfer only packages/rules/src/ability/interpreter.ts and packages/rules/src/match-session.ts from A-RUNTIME-MAINLINE-ALIGN-20261128 to this candidate task, by the dedicated reservation addendum. The original reservation and every other reserved path remain unchanged.
 - Tezcat S2: X is additionally capped by the current number of cards in that player's draw pile at authoritative resolution; no reshuffling the discard pile or drawing from it to fill the shortfall. Existing current-round and available VP bounds still apply. This is a rules ruling, not evidence of implementation or admission.
+
+### Hijikata scoped runtime evidence
+
+The interpreter now quotes, admits, and charges the same one-point reduction only for the precise Berserker card selected by the authentic Fierce March resolution. Ordinary plays and other variants are unchanged. Two expected RED failures converted to GREEN; focused runtime suite 128/128 on the combined candidate, source-backed temporary seven-seat MatchSession probe 5/5 (12 to 10 mana, token provenance exactly 2), and independent scoped diff review passed. The temporary authored source was not committed. This is a runtime prerequisite, not full Hijikata acceptance or roster admission.

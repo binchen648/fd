@@ -1295,6 +1295,27 @@ function persistentMovementLockBlocksTarget(s: GameState, ctx: EffectContext, ta
   const isMovementTarget = a.effects.some((effect) => effect.type === 'move_player' && str(effect.to) === str(target.id));
   return isMovementTarget && !abilityExplicitlyIgnoresCardMovementRestrictions(a);
 }
+// Printed Fierce March changes the cost only in this selected-play resolution.
+function fierceMarchDiscount(s: GameState, ctx: EffectContext, effect: RuleNode | undefined, instanceId: string): number {
+  if (ctx.abilityId !== 'sc-hijikata-2.fierce-march' || effect?.type !== 'play_selected_cards' ||
+      effect.target !== 'play-cards' || effect.face === 'face_down') return 0;
+  const source = s.cards.find(entry => entry.instanceId === ctx.sourceCardId);
+  if (source?.definitionId !== 'servant.hijikata.skill.sc-hijikata-2' || source.controllerPlayerId !== ctx.controllerId) return 0;
+  const ability = definition(s, ctx.sourceCardId)?.abilities.find(entry => entry.id === ctx.abilityId);
+  if (ability?.kind !== 'phase_action' || ability.activation.phase !== 'action' ||
+      ability.effects.length !== 2 || ability.effects[0]?.type !== 'draw_cards' ||
+      ability.effects[0]?.count !== 1 || ability.effects[1]?.type !== 'play_selected_cards' ||
+      ability.effects[1]?.target !== 'play-cards' || ability.effects[1]?.face === 'face_down') return 0;
+  return s.cards.find(entry => entry.instanceId === instanceId)?.definitionId === 'card.x-berserker' ? 1 : 0;
+}
+
+function canPlaySelectedEffectCard(s: GameState, ctx: EffectContext, effect: RuleNode, instanceId: string): boolean {
+  const discount = fierceMarchDiscount(s, ctx, effect, instanceId);
+  const failure = playFailure(s, ctx.controllerId, instanceId, effect.face === 'face_down', true, true, true, false, discount > 0);
+  if (failure) return false;
+  return discount === 0 || Math.max(0, cardManaCost(s, instanceId) - discount) <= player(s, ctx.controllerId).mana;
+}
+
 function candidates(s: GameState, ctx: EffectContext, target: RuleNode): string[] {
   if (nodes(target.conditions).some(c => !condition(s, ctx, c))) return [];
   if (target.type === 'choice') {
@@ -1444,7 +1465,7 @@ function candidates(s: GameState, ctx: EffectContext, target: RuleNode): string[
     zones.includes(c.zone) &&
     nodes(target.constraints).every(x => constraint(s, ctx, c, x)) &&
     (!faceDownEffectTarget || faceDownEffectPlayFailure(s, ctx.controllerId, c.instanceId) === undefined) &&
-    (!playSelectedEffect || faceDownEffectTarget || playFailure(s, ctx.controllerId, c.instanceId, playSelectedEffect.face === 'face_down', true, true, true) === undefined) &&
+    (!playSelectedEffect || faceDownEffectTarget || canPlaySelectedEffectCard(s, ctx, playSelectedEffect, c.instanceId)) &&
     (!restrictedSkillSwapEffect || (playFailure(s, ctx.controllerId, c.instanceId, false, true, true, true, false, true, false, ['skill'], true) === undefined &&
       Math.max(0, cardManaCost(s, c.instanceId) - restrictedSkillDiscount) <= player(s, ctx.controllerId).mana))).map(c => c.instanceId);
 }
@@ -3736,7 +3757,8 @@ export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode
       break;
     }
     case 'play_selected_cards': playBatch(s, p.id, (ctx.selections[str(effect.target)] ?? []).map(cardInstanceId =>
-      ({ type: 'play_card', cardInstanceId, ...(effect.face === 'face_down' ? { faceDown: true } : {}) })), 'effect'); break;
+      ({ type: 'play_card', cardInstanceId, ...(effect.face === 'face_down' ? { faceDown: true } : {}) })),
+      'effect', false, false, ['hand', 'skill'], false, id => fierceMarchDiscount(s, ctx, effect, id)); break;
     case 'play_card_group': {
       const selected = ctx.selections[str(effect.target)] ?? [];
       if (!approvedAdvanceGroup(a) || selected.length !== 1 || !canPlayAdvanceGroup(s, ctx, selected[0]!, effect)) {
@@ -5359,7 +5381,7 @@ function pendingPlayBudget(s: GameState, pending: PendingDecision, choices: stri
         const preview = structuredClone(s);
         card(preview, id).controllerPlayerId = pending.controllerId;
         costs[id] = cardManaCost(preview, id);
-      } else costs[id] = first!.face === 'face_down' ? 0 : cardManaCost(s, id);
+      } else costs[id] = first!.face === 'face_down' ? 0 : Math.max(0, cardManaCost(s, id) - fierceMarchDiscount(s, pending.context, first, id));
     } catch { /* Missing quotes remain absent so clients cannot confirm them. */ }
   }
   return { mana: player(s, pending.controllerId).mana, costs };
@@ -7767,7 +7789,9 @@ function executeResolutionEffects(s: GameState, ctx: EffectContext, effects: Rul
           return { fromLocationId, toLocationId, movedCount: 1, emittedEventIds: [enterEventId] };
         },
         playSelectedCards: ({ state, playerId, cardInstanceIds, faceDown }) => {
-          playBatch(state, playerId, cardInstanceIds.map((cardInstanceId) => ({ type: 'play_card', cardInstanceId, faceDown })), 'effect');
+          const effect = effects.find(entry => entry.type === 'play_selected_cards');
+          playBatch(state, playerId, cardInstanceIds.map((cardInstanceId) => ({ type: 'play_card', cardInstanceId, faceDown })),
+            'effect', false, false, ['hand', 'skill'], false, id => fierceMarchDiscount(state, ctx, effect, id));
           return { playedCount: cardInstanceIds.length };
         },
         playSourceCard: ({ state, playerId, sourceCardId, faceDown }) => {
@@ -10802,7 +10826,8 @@ function jointAttackAdjustments(s: GameState, choices: readonly PlayCardAction[]
 }
 
 function playBatch(s: GameState, playerId: string, choices: PlayCardAction[], quota: 'regular' | 'effect' = 'regular', waiveManaCost = false,
-  advanceGroupException = false, sourceZones: readonly string[] = ['hand', 'skill'], ignoreRestrictedDrawLock = false, manaDiscount = 0): void {
+  advanceGroupException = false, sourceZones: readonly string[] = ['hand', 'skill'], ignoreRestrictedDrawLock = false,
+  manaDiscount: number | ((instanceId: string) => number) = 0): void {
   if (hasEffectDefeat(s, playerId)) reject('defeated_cannot_play', 'A defeated player cannot play cards');
   if (new Set(choices.map(c => c.cardInstanceId)).size !== choices.length) reject('illegal_action', 'Duplicate card in play batch');
   if (!cardsCanPlayTogether(s, choices.map(choice => choice.cardInstanceId))) {
@@ -10838,13 +10863,14 @@ function playBatch(s: GameState, playerId: string, choices: PlayCardAction[], qu
   const quotedManaByCard = new Map<string, number>();
   for (const c of choices) {
     const allowRequiredAdditional = quota === 'regular' && requiredAdditionalIds.has(c.cardInstanceId) && regularAttackChoices > 0;
+    const discount = typeof manaDiscount === 'function' ? manaDiscount(c.cardInstanceId) : manaDiscount;
     const failure = quota === 'effect' && c.faceDown === true
       ? faceDownEffectPlayFailure(s, playerId, c.cardInstanceId)
-      : playFailure(s, playerId, c.cardInstanceId, c.faceDown === true, true, quota === 'effect', quota === 'effect', allowRequiredAdditional, waiveManaCost || manaDiscount > 0, advanceGroupException, sourceZones, ignoreRestrictedDrawLock);
+      : playFailure(s, playerId, c.cardInstanceId, c.faceDown === true, true, quota === 'effect', quota === 'effect', allowRequiredAdditional, waiveManaCost || discount > 0, advanceGroupException, sourceZones, ignoreRestrictedDrawLock);
     if (failure) reject(failure, 'Card cannot be played in this batch');
     const quotedMana = c.faceDown ? 0 : cardManaCost(s, c.cardInstanceId) + (jointAdjustments.get(c.cardInstanceId)?.mana ?? 0);
     quotedManaByCard.set(c.cardInstanceId, quotedMana);
-    const paidMana = waiveManaCost ? 0 : Math.max(0, quotedMana - manaDiscount);
+    const paidMana = waiveManaCost ? 0 : Math.max(0, quotedMana - discount);
     if (!Number.isSafeInteger(paidMana) || paidMana < 0) reject('invalid_cost', 'Card paid mana provenance must be a nonnegative safe integer');
     paidManaByCard.set(c.cardInstanceId, paidMana);
     cost += paidMana;
