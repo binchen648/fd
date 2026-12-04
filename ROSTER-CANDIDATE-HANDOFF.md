@@ -17,3 +17,7 @@ Read: current AGENTS, READ-FIRST §0–§3, AB contract and ownership, acceptanc
 - Sasaki: actual S1 paid combat exchange tested; S2 phase+seal forbid and S3 precisely two agility in same batch unsupported.
 - Skadi: verified S1 advance draw-choose-two-shuffle preserved across restore, no private leak; complete action→six runes chain missing, S2 reference never registered.
 - Remaining changes are in their designated local evidence worktrees, not shipping broken candidate entries. Shared older reservation transfer and pending rulings not implied by this branch push.
+
+### Later browser smoke evidence
+
+Playwright actual Edge Chromium on the switched candidate worktree selected servant.darius at the real ?prototype=roster-sandbox screen, launched the seven-seat local MatchSession table, and fetched the exact 637086-byte S3 asset with HTTP 200; no uncaught page errors. Exit 0. Raw local log SHA256 ff11b8ceca5652ba4396791d3ab630dab36badcfa14527a5c1ff5975fbce80d0. This is a browser opening smoke test, not browser execution of every ability or a full match. The separate real WebSocket test proves a bounded actual summon, spectator projection, repeat rejection and reconnect. Main remains untouched.
