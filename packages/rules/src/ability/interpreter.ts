@@ -9908,10 +9908,15 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
     if (d.controllerId === viewerId) {
       const projectedCandidates = d.interaction ? d.candidates : candidates(s, d.context, d.target).filter(id => d.candidates.includes(id));
       const playBudget = pendingPlayBudget(s, d, projectedCandidates);
+      const sourceCardInstanceId = d.interaction?.sourceCardInstanceId ?? d.context.sourceCardId;
+      // An opaque battlefield slot is not a visible source identity.
+      const sourceVisible = view.cards.some((card) =>
+        card.instanceId === sourceCardInstanceId && card.definitionId !== undefined);
       view.pendingDecision = { id: d.id, candidates: [...projectedCandidates], min: d.min, max: d.max,
         ...(playBudget ? { playBudget } : {}),
+        ...(sourceVisible ? { sourceCardInstanceId, abilityId: d.interaction?.abilityId ?? d.context.abilityId } : {}),
         ...(d.interaction ? {
-          template: d.interaction.template, sourceCardInstanceId: d.interaction.sourceCardInstanceId, abilityId: d.interaction.abilityId,
+          template: d.interaction.template,
           createdRevision: d.interaction.createdRevision, visibility: d.interaction.visibility, cancelPolicy: d.interaction.cancelPolicy,
         } : {}) };
     } else view.waitingLabel = '等待响应结算';
