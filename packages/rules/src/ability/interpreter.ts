@@ -2973,7 +2973,9 @@ function settleHijikataSincerity(s: GameState, playerId: string): void {
       marker.effects.length !== 0 || marker.ruleModifiers.length !== 0 || marker.cost.length !== 0 ||
       marker.conditions.length !== 0 || marker.targets.length !== 0 || marker.creates.length !== 0) return;
   const sources = s.cards.filter(entry => entry.definitionId === flagDefinitionId && entry.ownerPlayerId === playerId &&
-    entry.controllerPlayerId === playerId && (entry.zone === 'skill' ||
+    entry.controllerPlayerId === playerId && entry.generatedBy === undefined &&
+    r.cardState[entry.instanceId]?.temporaryAttack === undefined &&
+    (['skill', 'hand'].includes(entry.zone) ||
       (entry.zone === 'attack_area' && active(s, entry.instanceId) && !r.cardState[entry.instanceId]?.faceDown)));
   if (sources.length !== 1) return;
   const flag = sources[0]!;

@@ -85,24 +85,39 @@ describe('Hijikata law of sincerity on canonical committed plays', () => {
     expect(s.abilityRuntime!.events.filter(e=>e.type==='law_violated_hand_replaced')).toHaveLength(1);
   });
 
-  it('fails closed without a typed S2 marker, or with ambiguous or hypothetical copies', () => {
+  it('fails closed without a typed S2 marker, with ambiguous untagged sources, or for a synthesized hand copy', () => {
     const missing = fixture(false);
     play(missing, true);
     expect(find(missing,'flag')?.zone).toBe('skill');
 
     const duplicate = fixture();
-    duplicate.cards.push({ ...find(duplicate,'flag')!, instanceId:'flag-copy' });
+    duplicate.cards.push({ ...find(duplicate,'flag')!, instanceId:'flag-copy', zone:'hand' });
     play(duplicate, true);
     expect(find(duplicate,'flag')?.zone).toBe('skill');
-    expect(find(duplicate,'flag-copy')?.zone).toBe('skill');
+    expect(find(duplicate,'flag-copy')?.zone).toBe('hand');
 
     const handCopy = fixture();
-    find(handCopy,'flag')!.zone='hand';
+    Object.assign(find(handCopy,'flag')!, { zone:'hand', generatedBy:'copy-effect' });
     play(handCopy,true);
     expect(find(handCopy,'flag')?.zone).toBe('hand');
     for (const state of [missing, duplicate, handCopy]) {
       expect(state.abilityRuntime!.events.filter(e=>e.type==='law_violated_hand_replaced')).toHaveLength(0);
     }
+  });
+  it('accepts the unique native flag moved to hand and exposes that passive only, without revealing True Name', () => {
+    const state=fixture();
+    find(state,'flag')!.zone='hand';
+    state.cards.push({ ...find(state,'flag')!, instanceId:'copied-flag', generatedBy:'copy-effect' });
+    play(state,true);
+    expect(find(state,'flag')).toMatchObject({zone:'removed_from_game',visibility:{scope:'public'}});
+    expect(find(state,'copied-flag')).toMatchObject({zone:'removed_from_game',visibility:{scope:'owner_only',ownerPlayerId:'p1'}});
+    expect(state.abilityRuntime!.revealedServants).not.toContain('p1');
+    expect(state.abilityRuntime!.cardExposureLedger?.filter(e=>e.scope==='public').map(e=>e.instanceId)).toEqual(['flag']);
+    const foe=projectAbilityState(state,'p2').cards;
+    for(const id of ['copied-flag','private-hand','attack']) {
+      expect(foe.find(card=>card.instanceId===id)?.definitionId).toBeUndefined();
+    }
+    expect(state.abilityRuntime!.events.filter(e=>e.type==='law_violated_hand_replaced').map(e=>e.sourceCardId)).toEqual(['flag']);
   });
   it('accepts the unique real active attack source but not a closed or face-down attack source', () => {
     for (const active of [true,false]) {

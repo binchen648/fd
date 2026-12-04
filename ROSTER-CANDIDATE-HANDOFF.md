@@ -42,3 +42,19 @@ The replacement-only admission marker is consumed by both explicit/default Match
 ### Hijikata Law of Sincerity prerequisite
 
 Scoped runtime now requires the exact native source and explicit passive marker sc-hijikata-2.law-of-sincerity; it does not activate old or untyped data. Staging/cancelling are not plays. A valid committed dark battlefield attack removes the precise affected Law card, leaves the dark attack and former hand owner-only, and does not reveal the servant true name. Existing generic payout no longer discloses the former hand and gains no new persistent exposure record. Native seven-seat source-backed regression injected the exact printed passive marker into the unregistered archive, compiled it, and confirmed the effect and restore; combined targeted regression 21/21. The candidate still does not register Hijikata. S1's last-place comparison waits for the owner decision.
+
+### Remaining nine: verified slices and open admission gates
+
+| Servant | New confirmed slice | Still blocks starting-roster admission |
+| --- | --- | --- |
+| Hijikata | Sincerity v3 follows section 4.3: the one genuine card in hand remains a passive source; provenance-marked generated/temporary cards do not qualify. No extra hidden exposure. 16/16 targeted. | Law of Discipline rank authority, complete Law of Harmony lifecycle and physical-token provenance. |
+| Melusine | Real authored Peri Dancer routes both passed and actual Albion transformation verified; replacement-only start guard shipped. | Albion Starfall (S1) and Flame Calamity (S2). |
+| Tezcat | Original user-approved 2/5 file compiles in isolated staging. Genuine MatchRoom choice/sole winner/tie/rejoin/projection/revision tests 12/12 in isolated workspace, independently rerun. | Owner combat-turn timing vs pre-resolver implementation, participant/deck drift and time-restart/zone-change collision. Native S3 also initially returned the once-per-game card to skill instead of removing it. |
+| Valkyrie | Hildr original discard/out-of-game recall verifies private same-owner target query; 10 focused tests. | Shared Loader rejects the exact target-zone union; must bind before atomic close/recall and complete remaining commander mechanics. |
+| Carmilla | Real effect-defeat command yields correct internal Bloodbath quote; ordinary battle loss and improper callers rejected, original dark targeting classification verified. | Typed optional defeat-response and signed 3-VP immunity restore are unavailable; do not substitute the one-counter existing restore shape. |
+| Morgan | Rechecked S3 choices; genuine S1 missing in native win, missing S2 prevents compile. | Temporary class and seals, activated NP scope/removal and durable seven-card win. |
+| Nitocris | 8/8, including S3 defined effect-defeat immunity only. | Printed event-specific VP replacement/burial/restoration, authoritative buried count and rewards. |
+| Sasaki | Bounded rule test proves generic additionalPlay wrongly permits solo, validates exact two native same-batch face-up Agility. | Bind native irreversible play, S2 silence/command seals and S3 real resolution. |
+| Skadi | All six printed rune-pair routes verified at real play-fact boundary, stale/duplicate/face-down inputs denied. | Native two-card attribute selection, paid resolution and lifecycle for all six effects; S2 remains absent. |
+
+No incomplete servant was added. Browser smoke reconfirmed Darius remains selectable and mounts the real seven-seat table after guard changes.
