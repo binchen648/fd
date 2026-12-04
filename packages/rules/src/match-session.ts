@@ -76,9 +76,13 @@ import type {
   LegalAction,
   SafeEvent,
 } from './ability/types';
+import {
+  createTezcatS2BattlePlanner, isTezcatS2SessionSource, TEZCAT_S2_ABILITY_ID,
+  type TezcatS2PrivateCheckpoint, type TezcatS2ResolutionPlanRow, type TezcatS2TrustedBattle,
+} from './ability/tezcat-secret-battle-plan';
 import type { GameState, PhaseName } from './schema/game';
 import type { CompiledPlaytestContentLibrary } from '@fd/content';
-import { resolveBattlefield, projectCurrentPlayerPowerBreakdowns } from './core/combat-resolver';
+import { deriveBattleParticipantsFromState, resolveBattlefield, projectCurrentPlayerPowerBreakdowns } from './core/combat-resolver';
 import { applyBattleScoring } from './core/scoring-resolver';
 import { canOccupyLocation, getEnabledLocations } from './core/map-engine';
 import { canViewFaceDownEvents, canViewOpponentDiscard, grantMana, rulerSealMovementLocked } from './core/rule-overrides';
@@ -2214,6 +2218,78 @@ function projectInteractionWindows(state: GameState, viewerId: string, view: Abi
   return windows;
 }
 
+interface TezcatS2Collection {
+  round: number;
+  baseRevision: number;
+  battle: TezcatS2TrustedBattle;
+  sourceControllerId: string;
+  checkpoint: TezcatS2PrivateCheckpoint;
+  recoveryCheckpointId?: string;
+}
+interface TezcatS2CommittedRow {
+  playerId: string;
+  actualDebit: number;
+  ids: readonly string[];
+}
+interface TezcatS2Committed {
+  round: number;
+  battlefieldId: LocationId;
+  rows: TezcatS2CommittedRow[];
+  recoveryCheckpointId?: string;
+}
+interface TezcatS2RuntimeMode {
+  collection?: TezcatS2Collection;
+  ready?: TezcatS2Collection;
+  committed?: TezcatS2Committed;
+  blocker?: string;
+}
+function tezcatS2Mode(state: GameState): TezcatS2RuntimeMode | undefined {
+  return (state as GameState & { modeState?: { tezcatS2Private?: TezcatS2RuntimeMode } }).modeState?.tezcatS2Private;
+}
+function tezcatS2PutMode(state: GameState, value: TezcatS2RuntimeMode | undefined): void {
+  if (value) modeStateOf(state).tezcatS2Private = value;
+  else delete modeStateOf(state).tezcatS2Private;
+}
+function tezcatS2TrustedBasis(state: GameState, collection: TezcatS2Collection): GameState | undefined {
+  const r = state.abilityRuntime;
+  if (!r || r.revision < collection.baseRevision) return;
+  // Tickets bind the immutable opening revision. Current phase, location, source,
+  // participant identity and live resources still come from authoritative state.
+  return { ...state, abilityRuntime: { ...r, revision: collection.baseRevision } };
+}
+function tezcatS2ResolutionBattle(state: GameState, battlefieldId: LocationId): TezcatS2TrustedBattle | undefined {
+  const r = state.abilityRuntime;
+  if (!r) return;
+  const participants = deriveBattleParticipantsFromState(state, battlefieldId);
+  if (participants.length < 2) return;
+  const ids = participants.map((p) => p.playerId);
+  const source = state.cards.filter(c => c.zone === 'attack_area' && c.visibility.scope === 'public' &&
+    ids.includes(c.controllerPlayerId) && r.cardState[c.instanceId]?.active === true &&
+    r.cardState[c.instanceId]?.faceDown === false && isTezcatS2SessionSource(r.pack.cards[c.definitionId]));
+  if (source.length > 1) throw new Error('Overlapping Tezcat S2 sources require an explicit ordering contract');
+  if (source.length !== 1) return;
+  return {
+    resolutionId: `tezcat-s2:${state.round.roundNumber}:${battlefieldId}:${source[0]!.instanceId}`,
+    abilityId: TEZCAT_S2_ABILITY_ID,
+    battlefieldId,
+    sourceCardInstanceId: source[0]!.instanceId,
+    participantIds: ids,
+  };
+}
+function tezcatS2ShuffleDeck(state: GameState, playerId: string): void {
+  const runtime = state.abilityRuntime!;
+  const indexes = state.cards.flatMap((c,i) => c.ownerPlayerId === playerId && c.zone === 'deck' ? [i] : []);
+  const deck = indexes.map((i) => state.cards[i]!);
+  for (let i = deck.length - 1; i > 0; i--) {
+    let x = runtime.randomState;
+    x ^= x << 13; x ^= x >>> 17; x ^= x << 5;
+    runtime.randomState = x >>> 0;
+    const j = Math.floor((runtime.randomState / 0x100000000) * (i + 1));
+    [deck[i], deck[j]] = [deck[j]!, deck[i]!];
+  }
+  indexes.forEach((index, i) => { state.cards[index] = deck[i]!; });
+}
+
 export class MatchSession {
   readonly seed: number;
   readonly humanPlayerId: string;
@@ -2289,15 +2365,29 @@ export class MatchSession {
   dispatchPlayerAction(playerId: string, command: AbilityCommand): DispatchResult {
     if (this.standardOutcome()) return { ok:false, view:this.projectAbilityView(playerId), events:[], calculations:[],
       rejection:{code:'match_complete',message:'The standard match has ended'} };
+    if (tezcatS2Mode(this.state)?.collection ||
+        (command?.type === 'choose_target' && Array.isArray(command.selectedIds) &&
+          command.selectedIds.some(id => typeof id === 'string' && id.startsWith('tezcat-x:'))))
+      return this.submitTezcatS2Choice(playerId, command);
+    if (tezcatS2Mode(this.state)?.blocker) return { ok:false, view:this.projectAbilityView(playerId), events:[], calculations:[],
+      rejection:{code:'battle_settling',message:'Mandatory battle settlement cannot safely continue'} };
     if (!command || typeof command !== 'object' || typeof command.type !== 'string') return dispatchAbilityCommand(this.state, playerId, command);
     if (this.battleSettlementInProgress() && !['choose_target', 'resolve_response', 'decline_this_window', 'pass'].includes(command.type)) {
       return { ok: false, view: this.projectAbilityView(playerId), events: [], calculations: [],
         rejection: { code: 'battle_settling', message: 'All battle decisions are complete; resolve the pending battle settlement' } };
     }
+    if (this.priorityPlayer()?.id === playerId && !this.ensureTezcatS2OwnerBattleTurn()) return {
+      ok:false, view:this.projectAbilityView(playerId), events:[], calculations:[],
+      rejection:{code:'pending_window',message:'Resolve the mandatory battle interaction first'},
+    };
     if (command.type === 'deploy_player') return this.dispatchDeployPlayer(playerId, command.locationId as LocationId, command.terrainBid);
     const privateInteractionMutation = command.type === 'choose_target' &&
       this.state.abilityRuntime?.pendingDecision?.interaction?.visibility === 'owner_only';
     const resolvingReveal = matchReveal(this.state);
+    const tezcatBeforeCommand = this.state.round.activePhase === 'battle' ? tezcatS2Mode(this.state) : undefined;
+    const interruptedBattlefieldId = tezcatBeforeCommand?.committed?.battlefieldId;
+    const committedBattleBeforeCommand = interruptedBattlefieldId &&
+      this.state.battleResults.find(battle => battle.battlefieldId === interruptedBattlefieldId);
     const beforeEventCount = this.state.abilityRuntime?.events.length ?? 0;
     const result = dispatchAbilityCommand(this.state, playerId, command);
     if (!result.ok) {
@@ -2313,6 +2403,18 @@ export class MatchSession {
       ? { type: command.type, privateSelection: 'redacted' }
       : command as Record<string, unknown>;
     const newEvents = result.events.length ? (this.state.abilityRuntime?.events.slice(beforeEventCount) ?? []) : [];
+    if (tezcatBeforeCommand && this.state.round.activePhase === 'preparation') {
+      const nativeRestart = newEvents.some(ev => ev.type === 'round_restarted_from_preparation');
+      if (tezcatBeforeCommand.committed) {
+        if (!committedBattleBeforeCommand ||
+            !this.finishPaidTezcatS2AfterNurseryRestart(tezcatBeforeCommand.committed, committedBattleBeforeCommand, newEvents))
+          tezcatS2PutMode(this.state, {...tezcatBeforeCommand, blocker:'restart_after_published_tezcat_settlement'});
+      } else if (tezcatBeforeCommand.ready) {
+        if (nativeRestart) tezcatS2PutMode(this.state, undefined);
+        else tezcatS2PutMode(this.state, {...tezcatBeforeCommand, blocker:'unverified_round_restart'});
+      }
+      if (nativeRestart) this.record('round_restarted', `round ${this.state.round.roundNumber} restarted from preparation`);
+    }
     this.record(result.ok ? 'dispatch_ok' : 'dispatch_rejected', `${playerId}:${command.type}`, {
       command: sharedCommand,
       ...(newEvents.length ? { events: newEvents as unknown as Record<string, unknown>[] } : {}),
@@ -2415,6 +2517,24 @@ export class MatchSession {
   }
 
   private projectAbilityView(playerId: string, nativeView = projectAbilityState(this.state, playerId)): AbilityPlayerView {
+    const tezcatMode = tezcatS2Mode(this.state);
+    if (tezcatMode?.collection || tezcatMode?.blocker) {
+      const view = { ...nativeView, legalActions: [] as LegalAction[] };
+      delete view.pendingDecision;
+      delete view.responseWindow;
+      const own = this.tezcatS2PrivateView(playerId);
+      if (!tezcatMode.blocker && own && own.chosenX === null && tezcatMode.collection) {
+        const candidates = Array.from({length: own.maxX + 1}, (_, i) => `tezcat-x:${i}`);
+        view.pendingDecision = {
+          id: own.planId, candidates, min: 1, max: 1, template: 'target',
+          sourceCardInstanceId: tezcatMode.collection.battle.sourceCardInstanceId,
+          abilityId: TEZCAT_S2_ABILITY_ID, createdRevision: nativeView.revision,
+          visibility: 'owner_only', cancelPolicy: 'forbidden',
+        };
+        view.legalActions = [{ type: 'choose_target', decisionId: own.planId, candidates, min: 1, max: 1 }];
+      }
+      return view;
+    }
     const view = this.projectSessionView(nativeView);
     const deploymentActions = this.legalDeploymentActions(playerId);
     return deploymentActions.length
@@ -2448,8 +2568,15 @@ export class MatchSession {
   }
 
   private battleSettlementInProgress(): boolean {
-    return this.state.round.activePhase === 'battle' && (this.battleScoringBarrierReached() ||
-      this.logs.some(entry => entry.round === this.state.round.roundNumber && entry.type === 'battle_decisions_completed'));
+    if (this.state.round.activePhase !== 'battle') return false;
+    if (this.battleScoringBarrierReached()) return true;
+    for (let i = this.logs.length - 1; i >= 0; i--) {
+      const entry = this.logs[i]!;
+      if (entry.round !== this.state.round.roundNumber) continue;
+      if (entry.type === 'round_restarted') return false;
+      if (entry.type === 'battle_decisions_completed') return true;
+    }
+    return false;
   }
 
   private dispatchDeployPlayer(playerId: string, locationId: LocationId, terrainBid?: number): DispatchResult {
@@ -2535,7 +2662,9 @@ export class MatchSession {
     if (this.state.abilityRuntime?.pendingDecision || this.state.abilityRuntime?.responseWindows.length || this.pendingHostDirectives().length || battleDrawnPhaseWindow(this.state) || hasStagedAttacks(this.state, playerId)) {
       return rejection('pending_window', 'Resolve the current interaction window or host directive before ending the decision');
     }
-    if (this.battleSettlementInProgress()) return rejection('battle_settling', 'Battle decisions are complete; continue the pending settlement');
+    if (this.battleSettlementInProgress() || tezcatS2Mode(this.state)?.collection || tezcatS2Mode(this.state)?.blocker)
+      return rejection('battle_settling', 'Battle decisions are complete; continue the pending settlement');
+    if (!this.ensureTezcatS2OwnerBattleTurn()) return rejection('pending_window', 'Resolve the mandatory battle interaction first');
     if (this.state.round.activePhase === 'advance' && !priority.locationId && this.legalDeploymentActions(playerId).length > 0) {
       return rejection('incomplete_advance_deployment', 'Deploy your master before ending the advance decision');
     }
@@ -2614,6 +2743,11 @@ export class MatchSession {
     if (this.standardOutcome()) { this.stopReason = 'match_complete'; return 'match_complete'; }
     this.stopReason = undefined;
     for (let guard = 0; guard < 300; guard++) {
+      if (tezcatS2Mode(this.state)?.blocker) {
+        this.stopReason = 'backend_rejection';
+        return 'backend_rejection';
+      }
+      if (tezcatS2Mode(this.state)?.collection) { this.stopReason = 'human_input'; return 'human_input'; }
       const fingerprint = actionFingerprint(this.state);
       const seen = (this.seenFingerprints.get(fingerprint) ?? 0) + 1;
       this.seenFingerprints.set(fingerprint, seen);
@@ -2637,6 +2771,7 @@ export class MatchSession {
           this.advanceToNextDecision();
           continue;
         }
+        if (!this.ensureTezcatS2OwnerBattleTurn()) continue;
         if (this.isHumanPlayer(priority.id)) return this.pause('human_input');
         const decisionPhase = this.state.round.activePhase;
         const aiPause = this.runAiTurn(priority.id);
@@ -2719,6 +2854,7 @@ export class MatchSession {
     if (this.state.abilityRuntime?.pendingDecision || this.state.abilityRuntime?.responseWindows.length || this.pendingHostDirectives().length || battleDrawnPhaseWindow(this.state)) return;
     if (this.battleSettlementInProgress()) { this.resolveBattlePhase(); return; }
     if (this.state.round.activePhase === 'battle') {
+      if (!this.ensureTezcatS2OwnerBattleTurn()) return;
       const priority = this.priorityPlayer();
       if (priority && !resolveMandatoryCombatManaGrants(this.state,priority.id)) return;
     }
@@ -2762,8 +2898,19 @@ export class MatchSession {
     const nativeView = projectAbilityState(this.state, playerId);
     // Build windows from the native view before Session-specific action filtering.
     // Keep their DTO graph independent from the view returned to the client.
-    const interactionWindows = structuredClone(projectInteractionWindows(this.state, playerId, nativeView));
     const view = this.projectAbilityView(playerId, nativeView);
+    const tezcat = tezcatS2Mode(this.state);
+    const interactionWindows = tezcat?.collection || tezcat?.blocker
+      ? (view.pendingDecision ? [{
+          id: view.pendingDecision.id, kind: 'target' as const, title: '斗争的魅力：秘密选择战果',
+          controllerId: playerId,
+          ...(view.pendingDecision.sourceCardInstanceId ? { sourceCardInstanceId: view.pendingDecision.sourceCardInstanceId } : {}),
+          abilityId: TEZCAT_S2_ABILITY_ID, min: 1, max: 1, template: 'target' as const,
+          visibility: 'owner_only' as const, cancelPolicy: 'forbidden' as const,
+          createdRevision: view.revision, legalActions: view.legalActions,
+          candidates: view.pendingDecision.candidates.map((id) => ({ id, label: id.slice('tezcat-x:'.length), kind: 'option' as const })),
+        }] : [])
+      : structuredClone(projectInteractionWindows(this.state, playerId, nativeView));
     const outcome = this.standardOutcome();
     const reveal = matchReveal(this.state);
     const revealedCard = reveal?.kind === 'situation' ? situationById.get(reveal.originalId) : reveal ? eventCardById.get(reveal.originalId) : undefined;
@@ -2774,6 +2921,14 @@ export class MatchSession {
     const restoredCheckpointId = latestLog?.type === 'replay_restored' ? latestLog.message : undefined;
     const restoredCheckpoint = this.replay.find(entry => entry.id === restoredCheckpointId);
     if (restoredCheckpoint && !recentReplay.includes(restoredCheckpoint)) recentReplay.splice(0, 1, restoredCheckpoint);
+    const recoveryId = tezcat?.ready?.recoveryCheckpointId ?? tezcat?.committed?.recoveryCheckpointId ?? tezcat?.collection?.recoveryCheckpointId;
+    const recovery = tezcat?.blocker && recoveryId ? this.replay.find(entry => entry.id === recoveryId) : undefined;
+    if (recovery && !recentReplay.includes(recovery)) recentReplay.splice(0, 1, recovery);
+    const rejection = tezcat?.blocker
+      ? { code: 'battle_rules_conflict', message: recovery
+        ? `Battle settlement requires a rules decision. The host may restore combat checkpoint ${recovery.id}.`
+        : 'Battle settlement requires a rules decision.' }
+      : this.rejection;
     const identity = this.restorePackKind === 'production_executable' ? this.state.abilityRuntime?.pack.contentIdentity : undefined;
     return {
       matchId: this.state.id,
@@ -2812,7 +2967,7 @@ export class MatchSession {
       finalRanking: this.standardOutcome() ? this.finalRanking() : [],
       ...(outcome ? { outcome } : {}),
       ...(this.stopReason ? { stopReason: this.stopReason } : {}),
-      ...(this.rejection ? { rejection: this.rejection } : {}),
+      ...(rejection ? { rejection } : {}),
     };
   }
 
@@ -3838,6 +3993,231 @@ export class MatchSession {
     }
   }
 
+  private tezcatS2Planner() {
+    return createTezcatS2BattlePlanner(this.persistenceScope, this.persistenceSecret);
+  }
+
+  private tezcatS2PrivateView(playerId: string) {
+    const collection = tezcatS2Mode(this.state)?.collection;
+    if (!collection) return;
+    const basis = tezcatS2TrustedBasis(this.state, collection);
+    if (!basis) return;
+    const planner = this.tezcatS2Planner();
+    const plan = planner.restorePrivate(basis, collection.battle, collection.checkpoint, collection.checkpoint.version);
+    return plan ? planner.projectOwner(plan, playerId) : undefined;
+  }
+
+  private submitTezcatS2Choice(playerId: string, command: AbilityCommand): DispatchResult {
+    const reject = (code: string): DispatchResult => ({ ok: false, view: this.projectAbilityView(playerId),
+      events: [], calculations: [], rejection: { code, message: 'That battle choice is not available' } });
+    const collection = tezcatS2Mode(this.state)?.collection;
+    const current = collection && tezcatS2TrustedBasis(this.state, collection);
+    if (!collection || !current || !command || typeof command !== 'object' || command.type !== 'choose_target' ||
+        !Array.isArray(command.selectedIds) || command.selectedIds.length !== 1 ||
+        typeof command.selectedIds[0] !== 'string' || !/^tezcat-x:(0|[1-9][0-9]*)$/.test(command.selectedIds[0]))
+      return reject('illegal_target');
+    const x = Number(command.selectedIds[0].slice('tezcat-x:'.length));
+    const planner = this.tezcatS2Planner();
+    const plan = planner.restorePrivate(current, collection.battle, collection.checkpoint, collection.checkpoint.version);
+    if (!plan) return reject('stale_revision');
+    const result = planner.submit(plan, current, collection.battle, playerId, command.decisionId, x);
+    if (!result.ok) return reject(result.reason === 'stale' ? 'stale_revision' : 'illegal_target');
+    const checkpoint = planner.checkpointPrivate(plan)!;
+    const settled = planner.prepareSettlement(plan, current, collection.battle);
+    if (settled) tezcatS2PutMode(this.state, { ready: { ...collection, checkpoint } });
+    else tezcatS2PutMode(this.state, { collection: { ...collection, checkpoint } });
+    // Intentional: no private choice, changed-seat ID, deck ID or amount in logs/replay/visuals.
+    return { ok: true, view: this.projectAbilityView(playerId), events: [], calculations: [] };
+  }
+
+  private commitTezcatS2Rows(battle: TezcatS2TrustedBattle, settled: readonly TezcatS2ResolutionPlanRow[],
+                             recoveryCheckpointId?: string): boolean {
+    const next = structuredClone(this.state);
+    const runtime = next.abilityRuntime!;
+    const rows: TezcatS2CommittedRow[] = [];
+    for (const row of settled) {
+      const owner = next.players.find(p => p.id === row.playerId && p.status === 'active' && p.locationId === battle.battlefieldId);
+      if (!owner || !Number.isSafeInteger(row.requestedVpDebit) || row.requestedVpDebit < 0 ||
+          owner.vp < row.requestedVpDebit) return false;
+      const drawPile = next.cards.filter(c => c.ownerPlayerId === owner.id && c.zone === 'deck');
+      const expected = drawPile.slice(0, row.requestedVpDebit);
+      if (expected.length !== row.deckTopInstanceIds.length ||
+          expected.some((c, index) => c.instanceId !== row.deckTopInstanceIds[index])) return false;
+      const vpBefore = owner.vp;
+      owner.vp -= row.requestedVpDebit;
+      for (const id of row.deckTopInstanceIds) {
+        const c = next.cards.find(x => x.instanceId === id);
+        if (!c || c.zone !== 'deck' || c.ownerPlayerId !== owner.id || !runtime.pack.cards[c.definitionId]) return false;
+        c.zone = 'attack_area';
+        c.controllerPlayerId = owner.id;
+        c.visibility = { scope: 'public' };
+        clearTransientCardTransformState(next, id);
+        const permanentPowerBonus = runtime.cardState[id]?.permanentPowerBonus;
+        runtime.cardState[id] = {
+          active: true, faceDown: false, playedRound: 0,
+          ...(permanentPowerBonus === undefined ? {} : { permanentPowerBonus }),
+        };
+      }
+      rows.push({ playerId: owner.id, actualDebit: vpBefore - owner.vp, ids: [...row.deckTopInstanceIds] });
+    }
+    runtime.revision++;
+    tezcatS2PutMode(next, { committed: { round: next.round.roundNumber, battlefieldId: battle.battlefieldId as LocationId, rows,
+      ...(recoveryCheckpointId ? {recoveryCheckpointId} : {}) } });
+    Object.assign(this.state, next);
+    return true;
+  }
+
+  private ensureTezcatS2OwnerBattleTurn(): boolean {
+    if (this.state.round.activePhase !== 'battle' || this.battleSettlementInProgress()) return true;
+    const mode = tezcatS2Mode(this.state);
+    if (mode?.blocker || mode?.collection || mode?.committed) return false;
+    if (this.pendingInteractionOwnerId() || this.pendingHostDirectives().length) return true;
+    const owner = this.priorityPlayer();
+    if (!owner?.locationId) return true;
+    const runtime = this.state.abilityRuntime!;
+    const candidateSources = this.state.cards.filter(c => c.controllerPlayerId === owner.id &&
+      c.zone === 'attack_area' && c.visibility.scope === 'public' && runtime.cardState[c.instanceId]?.active === true &&
+      runtime.cardState[c.instanceId]?.faceDown === false && isTezcatS2SessionSource(runtime.pack.cards[c.definitionId]));
+    if (!candidateSources.length) return true;
+    let battle: TezcatS2TrustedBattle | undefined;
+    try { battle = tezcatS2ResolutionBattle(this.state, owner.locationId); }
+    catch { tezcatS2PutMode(this.state, {...mode, blocker:'overlapping_sources'}); return false; }
+    if (!battle) return true;
+    const sourceCardInstanceId = battle.sourceCardInstanceId;
+    if (!candidateSources.some(c => c.instanceId === sourceCardInstanceId)) return true;
+    if (mode?.ready) {
+      if (mode.ready.battle.sourceCardInstanceId === battle.sourceCardInstanceId &&
+          mode.ready.battle.battlefieldId === battle.battlefieldId) return true;
+      tezcatS2PutMode(this.state, {...mode, blocker:'multiple_sources_in_round'});
+      return false;
+    }
+    battle = {...battle, resolutionId: battle.resolutionId + ':' + createOpponentCloseToOnePersistenceScope()};
+    const planner = this.tezcatS2Planner();
+    const baseRevision = runtime.revision;
+    const plan = planner.open(this.state, battle);
+    if (!plan) { tezcatS2PutMode(this.state, {blocker:'invalid_battle_basis'}); return false; }
+    const replayCount = this.replay.length;
+    this.checkpoint('combat priority ready');
+    const recoveryCheckpointId = this.replay.length > replayCount ? this.replay[this.replay.length - 1]?.id : undefined;
+    for (const playerId of battle.participantIds) {
+      if (this.isHumanPlayer(playerId)) continue;
+      const view = planner.projectOwner(plan, playerId)!;
+      if (!planner.submit(plan, this.state, battle, playerId, view.planId, 0).ok) {
+        tezcatS2PutMode(this.state, {blocker:'invalid_automated_combat_choice'});
+        return false;
+      }
+    }
+    const collection = {round: this.state.round.roundNumber, baseRevision, battle, sourceControllerId: owner.id,
+      checkpoint: planner.checkpointPrivate(plan)!,
+      ...(recoveryCheckpointId ? {recoveryCheckpointId} : {})};
+    const ready = planner.prepareSettlement(plan, this.state, battle);
+    tezcatS2PutMode(this.state, ready ? {ready:collection} : {collection});
+    return !!ready;
+  }
+
+  private joinTezcatS2AtSettlement(battlefieldId: LocationId): boolean {
+    const mode = tezcatS2Mode(this.state);
+    if (mode?.blocker || mode?.collection) return false;
+    if (mode?.committed) return mode.committed.battlefieldId === battlefieldId && mode.committed.round === this.state.round.roundNumber;
+    const fail = (blocker: string) => { tezcatS2PutMode(this.state, {...mode, blocker}); return false; };
+    let actual: TezcatS2TrustedBattle | undefined;
+    try { actual = tezcatS2ResolutionBattle(this.state, battlefieldId); }
+    catch { return fail('overlapping_sources'); }
+    const ready = mode?.ready?.battle.battlefieldId === battlefieldId ? mode.ready : undefined;
+    if (!ready) return actual ? fail('mandatory_choice_not_captured_on_owner_turn') : true;
+    const liveIds = deriveBattleParticipantsFromState(this.state, battlefieldId).map(p => p.playerId);
+    if (ready.round !== this.state.round.roundNumber || liveIds.length !== ready.battle.participantIds.length ||
+        liveIds.some(id => !ready.battle.participantIds.includes(id)))
+      return fail('battle_participants_changed');
+    const exactSource = this.state.cards.find(c => c.instanceId === ready.battle.sourceCardInstanceId);
+    const runtime = this.state.abilityRuntime!;
+    if (!actual && exactSource?.controllerPlayerId === ready.sourceControllerId &&
+        isTezcatS2SessionSource(runtime.pack.cards[exactSource.definitionId]) &&
+        runtime.cardState[exactSource.instanceId]?.active === false) {
+      // FD Final §11.7 / §12.2: the source is now explicitly inactive and the
+      // pending contribution to settlement has not paid or moved anything.
+      // No controller transfer, missing source or roster change is implied.
+      tezcatS2PutMode(this.state, undefined);
+      return true;
+    }
+    if (!actual || actual.sourceCardInstanceId !== ready.battle.sourceCardInstanceId ||
+        exactSource?.controllerPlayerId !== ready.sourceControllerId)
+      return fail('battle_source_changed');
+    const basis = tezcatS2TrustedBasis(this.state, ready);
+    if (!basis) return fail('invalid_settlement_basis');
+    const planner = this.tezcatS2Planner();
+    const plan = planner.restorePrivate(basis, ready.battle, ready.checkpoint, ready.checkpoint.version);
+    const settled = plan && planner.prepareSettlement(plan, basis, ready.battle);
+    if (!settled) return fail('invalid_settlement_plan');
+    if (!this.commitTezcatS2Rows(ready.battle, settled, ready.recoveryCheckpointId)) return fail('settlement_cost_or_deck_invalid');
+    return true;
+  }
+
+  private finishPaidTezcatS2AfterNurseryRestart(
+    committed: TezcatS2Committed,
+    interruptedBattle: GameState['battleResults'][number],
+    freshEvents: readonly SafeEvent[],
+  ): boolean {
+    if (committed.round !== this.state.round.roundNumber || committed.battlefieldId !== interruptedBattle.battlefieldId ||
+        this.state.round.activePhase !== 'preparation') return false;
+    const nurseryRestartCardId = 'servant.nursery.skill.sc-nursery-1';
+    const losingPlayers = this.battleLoserIds(interruptedBattle);
+    const confirmed = freshEvents.some(event => {
+      if (event.type !== 'round_restarted_from_preparation' || !event.playerId || !event.sourceCardId ||
+          !event.abilityId || !losingPlayers.includes(event.playerId)) return false;
+      const source = this.state.cards.find(card => card.instanceId === event.sourceCardId);
+      if (source?.definitionId !== nurseryRestartCardId || source.controllerPlayerId !== event.playerId) return false;
+      const ability = this.state.abilityRuntime?.pack.cards[nurseryRestartCardId]?.abilities.find(a => a.id === event.abilityId);
+      return ability?.kind === 'forced_trigger' && ability.activation.trigger === 'before_controller_loses_battle' &&
+        ability.activation.requiresSourceState === 'active' && ability.effects.length === 1 &&
+        ability.effects[0]?.type === 'restart_round_from_preparation';
+    });
+    if (!confirmed) return false;
+    // Owner ruling Sentinel_9ca945265f808191b4bf20fd6cd33082:
+    // keep actual payments and the interpreter's native closure. No winner,
+    // no refund, no Tezcat deck shuffle/removal, and no old ledger to replay.
+    tezcatS2PutMode(this.state, undefined);
+    return true;
+  }
+
+  private settleTezcatS2Cards(battle: GameState['battleResults'][number]): boolean {
+    const committed = tezcatS2Mode(this.state)?.committed;
+    if (!committed) return true;
+    const blocked = () => {
+      tezcatS2PutMode(this.state, { committed, blocker: 'joined_card_changed_zone_or_controller' });
+      return false;
+    };
+    if (committed.round !== this.state.round.roundNumber || committed.battlefieldId !== battle.battlefieldId)
+      return blocked();
+    const next = structuredClone(this.state);
+    const runtime = next.abilityRuntime!;
+    const winner = battle.winnerPlayerIds.length === 1 ? battle.winnerPlayerIds[0] : undefined;
+    for (const row of committed.rows) {
+      const player = next.players.find(p => p.id === row.playerId);
+      if (!player || !Number.isSafeInteger(row.actualDebit) || row.actualDebit < 0) return blocked();
+      const won = winner === row.playerId;
+      if (won) player.vp += row.actualDebit;
+      for (const id of row.ids) {
+        const card = next.cards.find(c => c.instanceId === id);
+        if (!card || card.zone !== 'attack_area' || card.controllerPlayerId !== row.playerId || card.ownerPlayerId !== row.playerId)
+          return blocked();
+        card.zone = won ? 'removed_from_game' : 'deck';
+        card.visibility = won ? { scope: 'public' } : { scope: 'owner_only', ownerPlayerId: row.playerId };
+        clearTransientCardTransformState(next, id);
+        if (runtime.cardState[id]) {
+          const bonus = runtime.cardState[id]!.permanentPowerBonus;
+          runtime.cardState[id] = { active: false, faceDown: false, playedRound: 0,
+            ...(bonus === undefined ? {} : { permanentPowerBonus: bonus }) };
+        }
+      }
+      if (!won && row.ids.length > 0) tezcatS2ShuffleDeck(next, row.playerId);
+    }
+    runtime.revision++;
+    tezcatS2PutMode(next, undefined);
+    Object.assign(this.state, next);
+    return true;
+  }
+
   private resolveBattlePhase(): void {
     if (this.state.round.activePhase !== 'battle') {
       advanceAbilityPhase(this.state, 'battle', this.state.round.roundNumber);
@@ -3847,6 +4227,17 @@ export class MatchSession {
     if (this.state.abilityRuntime?.pendingDecision || this.state.abilityRuntime?.responseWindows.length ||
       this.state.abilityRuntime?.hostRequests.length || this.state.abilityRuntime?.pendingPostBattleEvents?.length) return;
 
+    if (tezcatS2Mode(this.state)?.collection || tezcatS2Mode(this.state)?.blocker) return;
+    const previouslyJoined = tezcatS2Mode(this.state)?.committed;
+    if (previouslyJoined) {
+      const completed = this.state.battleResults.find(b => b.battlefieldId === previouslyJoined.battlefieldId);
+      if (completed) {
+        if (!this.settleTezcatS2Cards(completed)) return;
+        // A provisional result remains native-only while pre-loss continuations
+        // are pending. Publication happens once, after the paid ledger closes.
+        this.record('battle_resolved', completed.battlefieldId, completed as unknown as Record<string, unknown>);
+      }
+    }
     if (alreadyScored) { this.finishBattleRound(); return; }
 
     const resolvedBattles: GameState['battleResults'] = structuredClone(this.state.battleResults);
@@ -3856,10 +4247,23 @@ export class MatchSession {
     for (const battlefield of battlefields) {
       if (this.state.abilityRuntime?.pendingDecision || this.state.abilityRuntime?.responseWindows.length) break;
       if (resolvedBattles.some(battle => battle.battlefieldId === battlefield.id)) continue;
+      // Only this Tezcat battlefield needs an isolated native pre-loss attempt.
+      // An unpublished outcome can be abandoned without undoing a game action.
+      const untouched = tezcatS2Mode(this.state)?.ready?.battle.battlefieldId === battlefield.id ? this.state : undefined;
+      if (untouched) this.state = structuredClone(untouched);
+      const abandon = (blocker: string) => {
+        if (untouched) this.state = untouched;
+        tezcatS2PutMode(this.state, {...tezcatS2Mode(this.state), blocker});
+      };
+      if (!this.joinTezcatS2AtSettlement(battlefield.id as LocationId)) {
+        if (untouched) abandon(tezcatS2Mode(this.state)?.blocker ?? 'settlement_not_available');
+        return;
+      }
       const before = this.state.battleResults.length;
       Object.assign(this.state, resolveBattlefield(this.state, { battlefieldId: battlefield.id, revealHiddenEvents: true }).nextState);
       if (this.state.battleResults.length > before) {
         const battle = this.state.battleResults[this.state.battleResults.length - 1]!;
+        const preLossEventOffset = this.state.abilityRuntime?.events.length ?? 0;
         for (const loserId of this.battleLoserIds(battle)) {
           if (this.state.round.activePhase === 'preparation') break;
           processAbilityEvent(this.state, {
@@ -3870,15 +4274,53 @@ export class MatchSession {
           });
         }
         if (this.state.round.activePhase === 'preparation') {
+          const mode = tezcatS2Mode(this.state);
+          const restartEvents = this.state.abilityRuntime?.events.slice(preLossEventOffset) ?? [];
+          const nativeRestart = restartEvents.some(event => event.type === 'round_restarted_from_preparation');
+          if (mode?.committed) {
+            if (!this.finishPaidTezcatS2AfterNurseryRestart(mode.committed, battle, restartEvents)) {
+              abandon('restart_during_tezcat_settlement');
+              return;
+            }
+          } else if (mode?.ready) {
+            if (nativeRestart) tezcatS2PutMode(this.state, undefined); // No cards joined or VP paid for this battlefield.
+            else tezcatS2PutMode(this.state, {...mode, blocker:'unverified_round_restart'});
+          }
           this.record('round_restarted', `round ${this.state.round.roundNumber} restarted from preparation`);
           return;
         }
+        if (tezcatS2Mode(this.state)?.committed) {
+          if (this.state.abilityRuntime?.pendingDecision || this.state.abilityRuntime?.responseWindows.length ||
+              this.state.abilityRuntime?.hostRequests.length) {
+            // The continuation may cancel this provisional result. Do not put
+            // it in Session logs or battle history before cleanup can succeed.
+            return;
+          }
+          if (!this.settleTezcatS2Cards(battle)) {
+            abandon(tezcatS2Mode(this.state)?.blocker ?? 'settlement_cleanup_interrupted');
+            return;
+          }
+        }
         resolvedBattles.push(structuredClone(battle));
         this.record('battle_resolved', battlefield.id, battle as unknown as Record<string, unknown>);
+      } else if (tezcatS2Mode(this.state)?.committed) {
+        if (this.state.abilityRuntime?.pendingDecision || this.state.abilityRuntime?.responseWindows.length ||
+            this.state.abilityRuntime?.hostRequests.length) {
+          // Native post-power windows can precede even a provisional result.
+          // Keep the authenticated paid ledger and resume this battlefield only.
+          return;
+        }
+        abandon('joined_without_battle_result');
+        return;
       }
       this.autoResolveNonInteractiveWindows();
     }
     if (!this.state.abilityRuntime?.pendingDecision && !this.state.abilityRuntime?.responseWindows.length) {
+      const tezcat = tezcatS2Mode(this.state);
+      if (tezcat?.ready) {
+        tezcatS2PutMode(this.state, {...tezcat, blocker:'confirmed_battle_no_longer_available'});
+        return;
+      }
       const scoringLogStart = this.state.log.length;
       Object.assign(this.state, applyBattleScoring(this.state).nextState);
       const freshScoringLogs = this.state.log.slice(scoringLogStart);
@@ -4092,7 +4534,7 @@ export class MatchSession {
   }
 
   private checkpoint(label: string, state = this.state): void {
-    if (!this.replayCaptureEnabled) return;
+    if (!this.replayCaptureEnabled || tezcatS2Mode(state)) return;
     const revision = state.abilityRuntime?.revision ?? 0;
     const checkpoint = {
       id: `checkpoint:${this.replay.length + 1}`,
