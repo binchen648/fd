@@ -3622,7 +3622,18 @@ export class MatchSession {
   }
 
   private discardRoundAttackAreaCards(): void {
-    for (const card of this.state.cards.filter((candidate) => candidate.zone === 'attack_area')) {
+    const runtime = this.state.abilityRuntime;
+    for (const card of this.state.cards.filter(candidate => {
+      if (candidate.zone === 'attack_area') return true;
+      // First Sun closed early follows §11.4 (return to its owner's skill
+      // zone), then §11.6 consumes that same marked physical card at round end.
+      if (candidate.zone !== 'skill' || candidate.definitionId !== 'servant.tezcat.skill.sc-tezcat-3' ||
+          candidate.controllerPlayerId !== candidate.ownerPlayerId) return false;
+      const closed = runtime?.cardState[candidate.instanceId];
+      return closed?.active === false && closed.faceDown === false && closed.removeAtRoundEnd === true &&
+        closed.playedRound === this.state.round.roundNumber &&
+        runtime?.abilityUsage[`play:${candidate.instanceId}:sc-tezcat-3.seal-play-cost`] === 1;
+    })) {
       if (this.state.abilityRuntime?.cardState[card.instanceId]?.temporaryAttack) continue;
       const definition = this.state.abilityRuntime?.pack.cards[card.definitionId] ?? this.rawCards.get(card.definitionId);
       const abilities = (Array.isArray(definition?.abilities) ? definition.abilities : []) as Array<{ kind?: string; lifecycle?: { duration?: string; rounds?: number; cleanup?: string } }>;
@@ -3643,13 +3654,14 @@ export class MatchSession {
       }
       if (shouldRemainActive) continue;
       if (this.state.abilityRuntime?.cardState[card.instanceId]?.removeAtRoundEnd === true) {
+        const removalRecord = card.zone === 'attack_area' ? 'attack_area_card_removed' : 'spent_skill_removed_at_round_end';
         card.zone = 'removed_from_game';
         card.controllerPlayerId = card.ownerPlayerId;
         card.visibility = { scope: 'public' };
         this.state.abilityRuntime.cardState[card.instanceId]!.active = false;
         delete this.state.abilityRuntime.cardState[card.instanceId]!.removeAtRoundEnd;
         clearTransientCardTransformState(this.state, card.instanceId);
-        this.record('attack_area_card_removed', `${card.instanceId}:removed_from_game`, {
+        this.record(removalRecord, `${card.instanceId}:removed_from_game`, {
           cardInstanceId: card.instanceId,
           definitionId: card.definitionId,
           ownerPlayerId: card.ownerPlayerId,

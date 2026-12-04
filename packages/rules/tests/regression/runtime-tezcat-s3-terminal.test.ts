@@ -22,7 +22,7 @@ function prepare(commandSpells: number, renameSealAbility = false) {
   const pack = loadAuthoringJson({ ...archive, cards: [print] });
   expect(pack.report).toEqual([]);
   pack.cards[ordinaryDefinition] = {
-    id: ordinaryDefinition, name: 'Ordinary companion attack', cardType: 'basic_attack', printedText: '',
+    id: ordinaryDefinition, name: 'Ordinary companion attack', cardType: 'basic_attack',
     cardFace: { attributes: ['力量'], cost: 2, basePower: 2 },
     playTiming: { phase: 'action', window: 'controller_play_card_window' },
     playRequirements: [], abilities: [], mode: 'automatic',
@@ -36,7 +36,7 @@ function prepare(commandSpells: number, renameSealAbility = false) {
     { instanceId: companion, definitionId: ordinaryDefinition, ownerPlayerId: 'p1', controllerPlayerId: 'p1', zone: 'hand', visibility: { scope: 'owner_only', ownerPlayerId: 'p1' } },
   ];
   initializeAbilityRuntime(state, pack);
-  state.modeState = { actionTurns: { version: 1, round: state.round.roundNumber, byPlayer: { p1: { movement: 'skipped', regularPlay: 'pending' } } } };
+  Object.assign(state, {modeState:{actionTurns:{version:1,round:state.round.roundNumber,byPlayer:{p1:{movement:'skipped',regularPlay:'pending'}}}}});
   return state;
 }
 
@@ -69,6 +69,67 @@ describe('First Sun per-game terminal disposition', () => {
     expect(restored.state.abilityRuntime!.cardState[sunInstance]?.removeAtRoundEnd).toBeUndefined();
     expect(restored.state.abilityRuntime!.abilityUsage['play:' + sunInstance + ':' +
       (nearMatch ? 'fixture.renamed-seal-cost' : sealAbilityId)]).toBe(1);
+  });
+
+  it('returns the spent First Sun to skill when native Astolfo closes it, then removes it only at round end, through signed restore', () => {
+    const state = prepare(2);
+    const session = createMatchSession({
+      seed: 7, humanPlayerId: 'p1', humanPlayerIds: ['p1', 'p2', 'p3'], restorePackKind: 'trusted_authoring_fixture',
+    });
+    const astolfoDef = 'servant.astolfo.skill.sc-astolfo-1';
+    const astolfoSource = 'fixture.astolfo-native-source';
+    const nativeAstolfo = session.state.abilityRuntime!.pack.cards[astolfoDef]!;
+    expect(nativeAstolfo?.abilities.some(a => a.id === 'panic-flute-close-to-one')).toBe(true);
+    state.abilityRuntime!.pack.cards[astolfoDef] = nativeAstolfo;
+    state.players[1]!.locationId = 'miyama_town';
+    state.players[1]!.servantCardId = 'servant.astolfo';
+    state.servantOwnership = { [servantId]: 'p1', 'servant.astolfo': 'p2' };
+    state.cards.push({ instanceId: astolfoSource, definitionId: astolfoDef, ownerPlayerId: 'p2',
+      controllerPlayerId: 'p2', zone: 'attack_area', visibility: { scope: 'public' } });
+    state.abilityRuntime!.cardState[astolfoSource] = { active: true, faceDown: false, playedRound: 1 };
+    session.state = state;
+    session.logs = [];
+    session.replay = [];
+    session.replaySnapshots = [];
+    session.battleHistory = [];
+    expect(session.dispatchPlayerAction('p1', stage(sunInstance)).ok).toBe(true);
+    expect(session.dispatchPlayerAction('p1', stage(companion)).ok).toBe(true);
+    expect(session.dispatchPlayerAction('p1', { type: 'confirm_staged_attack' }).ok).toBe(true);
+    advanceAbilityPhase(session.state, 'battle');
+    session.state.round.prioritySeat = 2;
+    expect(session.dispatchPlayerAction('p2', { type: 'activate_ability', cardInstanceId: astolfoSource,
+      abilityId: 'panic-flute-close-to-one' }).ok).toBe(true);
+    const choose = session.getPlayerView('p1').pendingDecision!;
+    expect(choose.candidates).toContain(sunInstance);
+    expect(session.dispatchPlayerAction('p1', { type: 'choose_target', decisionId: choose.id, selectedIds: [companion] }).ok).toBe(true);
+    const assertClosed = (current: typeof session) => {
+      expect(current.state.cards.find(c => c.instanceId === sunInstance)).toMatchObject({zone:'skill',controllerPlayerId:'p1'});
+      expect(current.state.abilityRuntime!.cardState[sunInstance]).toMatchObject({
+        active:false,faceDown:false,playedRound:1,removeAtRoundEnd:true,
+      });
+      expect(current.state.abilityRuntime!.abilityUsage['play:' + sunInstance + ':' + sealAbilityId]).toBe(1);
+      expect(current.state.cards.find(c => c.instanceId === companion)?.zone).toBe('attack_area');
+    };
+    assertClosed(session);
+    const restored = restoreMatchSession(JSON.parse(JSON.stringify(session.serializeSession())), {
+      restorePackKind: 'trusted_authoring_fixture',
+    });
+    assertClosed(restored);
+    expect(restored.passPriority('p2').ok).toBe(true);
+    expect(restored.passPriority('p3').ok).toBe(true);
+    expect(restored.runUntilHumanInputOrRoundEnd()).toBe('round_end');
+    expect(restored.state.cards.find(c => c.instanceId === sunInstance)).toMatchObject({
+      zone: 'removed_from_game', controllerPlayerId: 'p1', visibility: {scope:'public'},
+    });
+    expect(restored.state.cards.find(c => c.instanceId === companion)?.zone).toBe('discard');
+    expect(restored.state.abilityRuntime!.cardState[sunInstance]?.removeAtRoundEnd).toBeUndefined();
+    expect(restored.state.players[0]).toMatchObject({commandSpells:1});
+    expect(restored.state.abilityRuntime!.abilityUsage['play:' + sunInstance + ':' + sealAbilityId]).toBe(1);
+    const serialized = JSON.parse(JSON.stringify(restored.serializeSession()));
+    const rejoined = restoreMatchSession(serialized, { restorePackKind: 'trusted_authoring_fixture' });
+    expect(rejoined.state.cards.find(c => c.instanceId === sunInstance)?.zone).toBe('removed_from_game');
+    expect(rejoined.logs.filter(l => l.type === 'spent_skill_removed_at_round_end' &&
+      l.payload?.cardInstanceId === sunInstance)).toHaveLength(1);
   });
 
   it('does not install a terminal flag or spend anything after a zero-Seal rejection', () => {
