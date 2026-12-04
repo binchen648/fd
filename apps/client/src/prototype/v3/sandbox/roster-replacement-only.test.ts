@@ -13,7 +13,11 @@ describe('replacement-only roster boundary', () => {
         workspaceRoot: process.cwd(),
       }));
       const input = library.rules.archives.find(archive => archive.id === marker)!;
-      input.publicInformation = { ...input.publicInformation, initialRoster: 'replacement_only' };
+      const publicInformation = input.publicInformation;
+      input.publicInformation = {
+        ...(publicInformation !== null && typeof publicInformation === 'object' ? publicInformation : {}),
+        initialRoster: 'replacement_only',
+      };
       const rules = compileExecutableCardPack(library);
       const character = rules.characters[marker]!;
       expect(rules.decks[marker]).toHaveLength(12);
