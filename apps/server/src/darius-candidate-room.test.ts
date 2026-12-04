@@ -42,7 +42,8 @@ it('Darius candidate roster starts a seven-seat room and summons five via an aut
   expect(s.cards.filter(x=>x.ownerPlayerId===actor.id&&x.zone==='hand')).toHaveLength(3);
   const summon=s.cards.find(x=>x.controllerPlayerId===actor.id&&x.definitionId===servant+'.skill.sc-darius-3')!;
   // Bounded T3: place an authentic, already deployed source before exercising real WS.
-  s.round.activePhase='action';s.round.prioritySeat=actor.seat;s.modeState={};
+  s.round.activePhase='action';s.round.prioritySeat=actor.seat;
+  Object.assign(s, { modeState: {} });
   actor.locationId='miyama_town';actor.mana=12;
   summon.zone='attack_area';summon.visibility={scope:'public'};
   s.abilityRuntime!.cardState[summon.instanceId]={active:true,faceDown:false,playedRound:s.round.roundNumber};

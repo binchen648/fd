@@ -10926,11 +10926,19 @@ function playBatch(s: GameState, playerId: string, choices: PlayCardAction[], qu
 
   for (const c of choices) {
     moveCard(s, c.cardInstanceId, cardPlayClassification(s, c.cardInstanceId).destinationZone);
-    const limit = perGamePlayLimit(definition(s, c.cardInstanceId)!);
+    const playedDefinition = definition(s, c.cardInstanceId)!;
+    const limit = perGamePlayLimit(playedDefinition);
     if (limit) runtime(s).abilityUsage[`play:${c.cardInstanceId}:${limit.key}`] = (runtime(s).abilityUsage[`play:${c.cardInstanceId}:${limit.key}`] ?? 0) + 1;
     if (cardPlayClassification(s, c.cardInstanceId).playKind === 'attack') (runtime(s).attackPlayFacts ??= []).push({ instanceId: c.cardInstanceId, definitionId: card(s, c.cardInstanceId).definitionId, playerId, round: s.round.roundNumber, faceDown: !!c.faceDown });
     recordConsecutivePlay(s, c.cardInstanceId, c.faceDown === true);
     runtime(s).cardState[c.cardInstanceId] = { active: !c.faceDown, faceDown: !!c.faceDown, playedRound: s.round.roundNumber, playedAtSequence: ++runtime(s).sequence, paidManaOnPlay: paidManaByCard.get(c.cardInstanceId)!, ...(!c.faceDown || runtime(s).cardState[c.cardInstanceId]?.revealedByFaceUpPlay ? {revealedByFaceUpPlay: true as const} : {}), ...(runtime(s).cardState[c.cardInstanceId]?.removeAfterBattleRound === s.round.roundNumber ? {removeAfterBattleRound: s.round.roundNumber} : {}) };
+    // First Sun's exact one-Seal/per-game play is removed by normal round cleanup.
+    if (playedDefinition.id === 'servant.tezcat.skill.sc-tezcat-3' &&
+        limit?.key === 'sc-tezcat-3.seal-play-cost' && limit.uses === 1 &&
+        cardPlayCommandSealCost(playedDefinition)?.abilityId === limit.key &&
+        playedDefinition.abilities.some(a => a.id === 'sc-tezcat-3.defeat-engaged' && isAcceptedDefeatAllEngagedOpponentsAbility(a))) {
+      runtime(s).cardState[c.cardInstanceId]!.removeAtRoundEnd = true;
+    }
     const jointAdjustment = jointAdjustments.get(c.cardInstanceId);
     if (jointAdjustment) runtime(s).cardState[c.cardInstanceId]!.jointPlayPower = {
       round: s.round.roundNumber, controllerId: playerId, sources: jointAdjustment.sources,

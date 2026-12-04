@@ -25,7 +25,7 @@ Playwright actual Edge Chromium on the switched candidate worktree selected serv
 ### User-authorized reservation transfer and Tezcat ruling
 
 - Transfer only packages/rules/src/ability/interpreter.ts and packages/rules/src/match-session.ts from A-RUNTIME-MAINLINE-ALIGN-20261128 to this candidate task, by the dedicated reservation addendum. The original reservation and every other reserved path remain unchanged.
-- Tezcat S2: X is additionally capped by the current number of cards in that player's draw pile at authoritative resolution; no reshuffling the discard pile or drawing from it to fill the shortfall. Existing current-round and available VP bounds still apply. This is a rules ruling, not evidence of implementation or admission.
+- Tezcat S2: At submission X is capped by the current draw pile. Each confirmed X is then fixed. At final resolution, if that player's live draw pile has fewer than X cards, zero cards join but X VP is paid unchanged. No partial join or discard refill. Existing current-round and available VP bounds still apply. This is a rules ruling, not evidence of implementation or admission.
 
 ### Hijikata scoped runtime evidence
 
@@ -49,7 +49,7 @@ Scoped runtime now requires the exact native source and explicit passive marker 
 | --- | --- | --- |
 | Hijikata | Sincerity v3 follows section 4.3: the one genuine card in hand remains a passive source; provenance-marked generated/temporary cards do not qualify. No extra hidden exposure. 16/16 targeted. | Law of Discipline rank authority, complete Law of Harmony lifecycle and physical-token provenance. |
 | Melusine | Real authored Peri Dancer routes both passed and actual Albion transformation verified; replacement-only start guard shipped. | Albion Starfall (S1) and Flame Calamity (S2). |
-| Tezcat | Original user-approved 2/5 file compiles in isolated staging. Genuine MatchRoom choice/sole winner/tie/rejoin/projection/revision tests 12/12 in isolated workspace, independently rerun. | Owner combat-turn timing vs pre-resolver implementation, participant/deck drift and time-restart/zone-change collision. Native S3 also initially returned the once-per-game card to skill instead of removing it. |
+| Tezcat | Original user-approved 2/5 file compiles in isolated staging. Genuine MatchRoom choice/sole winner/tie/rejoin/projection/revision tests 12/12 in isolated workspace, independently rerun. | Owner combat-turn timing vs pre-resolver implementation, participant changes and time-restart/zone-change collision. Confirmed X is locked; S2 proof of shortfall is separate. Normal S3 round-end removal is now fixed; early close remains out of scope. |
 | Valkyrie | Hildr original discard/out-of-game recall verifies private same-owner target query; 10 focused tests. | Shared Loader rejects the exact target-zone union; must bind before atomic close/recall and complete remaining commander mechanics. |
 | Carmilla | Real effect-defeat command yields correct internal Bloodbath quote; ordinary battle loss and improper callers rejected, original dark targeting classification verified. | Typed optional defeat-response and signed 3-VP immunity restore are unavailable; do not substitute the one-counter existing restore shape. |
 | Morgan | Rechecked S3 choices; genuine S1 missing in native win, missing S2 prevents compile. | Temporary class and seals, activated NP scope/removal and durable seven-card win. |
@@ -58,3 +58,9 @@ Scoped runtime now requires the exact native source and explicit passive marker 
 | Skadi | All six printed rune-pair routes verified at real play-fact boundary, stale/duplicate/face-down inputs denied. | Native two-card attribute selection, paid resolution and lifecycle for all six effects; S2 remains absent. |
 
 No incomplete servant was added. Browser smoke reconfirmed Darius remains selectable and mounts the real seven-seat table after guard changes.
+
+### Tezcat S3 normal terminal and final-deck shortfall ruling
+
+The native S3 one-command-seal, per-game exact ability now marks the used physical card for removal during normal round-end cleanup; staging and rejection do not set the flag. Real source seven-seat proof exercised action and battle, true-name reveal, a vulnerable opponent, immunity, actual one-seal payment, recovery and terminal removal. Dedicated live test guards near-match and the combined focused set was 34/34. Early effect-driven close is not covered. A TypeScript-only test-fixture adjustment keeps the existing Darius WebSocket regression valid under a clean, independently installed workspace; repository typecheck exited 0.
+
+For S2, current deck capacity gates X when selected. The owner clarified that a confirmed X is never changed due to subsequent deck shrinkage: if the live draw pile cannot supply X at settlement, no cards are added, yet X VP is deducted as selected, with no discard refill and no smaller partial join. An unrelated disqualification for leaving the battle or insufficient VP after selection has not been inferred. This ruling does not admit the character.
