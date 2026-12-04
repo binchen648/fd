@@ -1,0 +1,31 @@
+{
+  "schemaVersion": "fd-planner-writer-reservation-same-owner-addendum-v1",
+  "addendumId": "AB-ROSTER-PLAYABLE-20261204-A-RUNTIME-TRANSFER",
+  "status": "ACTIVE",
+  "authority": "User approval in this batch explicitly transfers these two reservations only to Dot. All other legacy reservations must remain unchanged.",
+  "ownerTask": "AB-ROSTER-PLAYABLE-20261204",
+  "ownerRole": "Product A/B Builder /root",
+  "ownerChanged": false,
+  "originalBinding": {
+    "reservationId": "A-RUNTIME-MAINLINE-ALIGN-20261128",
+    "taskId": "A-RUNTIME-MAINLINE-ALIGN-20261128",
+    "branch": "codex/a-runtime-mainline-align-20261128",
+    "absoluteWorktree": "D:/fd-validation/a-runtime-mainline-align-20261128",
+    "observedHead": "4e4c937637c44d3f5bb8894e7f82ccad7c35eeeb",
+    "disposition": "Observed original branch ref. Only the two literal paths below transfer; the original manifest, worktree, and all remaining paths are untouched."
+  },
+  "newBinding": {
+    "reservationId": "AB-ROSTER-PLAYABLE-20261204",
+    "branch": "codex/candidate-roster-20261204",
+    "absoluteWorktree": "D:/fd-validation/candidate-roster-20261204",
+    "requiredBase": "009c96fcc38bb80fb23a8c61f9f33149af947d29",
+    "sourceCommit": "2b876bd5d5f6291ad33ceb9966df6cd7586eb54b"
+  },
+  "literalPaths": [
+    "packages/rules/src/ability/interpreter.ts",
+    "packages/rules/src/match-session.ts"
+  ],
+  "scopeRule": "Exclusive candidate write authority transfers for these two exact paths only. Other original reservations remain unchanged. No main write, promotion, or deployment. Candidate qualification still requires real play evidence and independent review.",
+  "acceptanceGranted": false,
+  "productionWriteAuthorized": false
+}

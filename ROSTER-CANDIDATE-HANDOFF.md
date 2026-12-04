@@ -1,6 +1,6 @@
 # AB-ROSTER-PLAYABLE-20261204
 
-Owner A integration + B exact content; candidate branch codex/candidate-roster-20261204; base 009c96fcc38bb80fb23a8c61f9f33149af947d29. User authorizes push to this candidate only, not main, PR merge or production deployment. Source candidates reserved by separate workers. No shared hot-file modifications under old still-active A-RUNTIME-MAINLINE-ALIGN-20261128; no rule guessing. Scope below is candidate branch only.
+Owner A integration + B exact content; candidate branch codex/candidate-roster-20261204; base 009c96fcc38bb80fb23a8c61f9f33149af947d29. User authorizes push to this candidate only, not main, PR merge or production deployment. Source candidates reserved by separate workers. Only the two exact paths in the user-approved transfer below may be modified from the old still-active A-RUNTIME-MAINLINE-ALIGN-20261128 reservation; no rule guessing. Scope below is candidate branch only.
 
 Reservation (declared scoped here, checked historical overlapping records): data/authoring/servants/servant.darius.playtest.json; data/packs/fd-playtest-v1/pack.json; existing data/generated/fd-playtest-v1.{content-library,evidence-report,fixture}.json regenerated; apps/client/src/state/fd-production-servant-art.{json,test.ts}; apps/client/public/assets/fd/real/production-servants/servant.darius*.png; packs/CLI affected exact count and roster tests; new Darius real server/targeted scenario test. Existing standalone Darius historical migration archive untouched. No Runtime/shared interpreter, schema, CI policy, or other feature changes. Source path: corrected, previously independently replayed B-DARIUS-CANDIDATE-20261204; owner decision S2 protection does block self half-close, no global exception inferred. Darius identity and each artwork SHA linked through actual copied original image bytes.
 
@@ -10,14 +10,19 @@ Read: current AGENTS, READ-FIRST §0–§3, AB contract and ownership, acceptanc
 - Valkyrie: S1 ability-only and commander plain loss removal verified. Remaining unique residual and individual Commander restrictions/effects block.
 - Hijikata: real draw then play two verified, selected Berserker charges 3 not printed 2; scoped discount and cross-law payoff unresolved.
 - Melusine: canonical replacement and restored Albion S3 combat proved, S1/S2 and replacement-only vs starting-pool guard unresolved.
-- Tezcat: still old action invite vs approved combat private VP/top deck, requires new authority; undersized deck ruling pending.
+- Tezcat: still old action invite vs approved combat private VP/top deck, requires new authority; deck bound confirmed; pending secure flow implementation.
 - Morgan: exact allocation verified; temporary class, normal/Ruler seal choice, persistent seven-card win/NP removal unresolved.
 - Carmilla: optional S3 verified, S1 core and S2 absent and printed S2-target exclusion not encoded.
 - Nitocris: S1 terrain multiplier, S2 scoped defeat and S3 combat immunity verified in bounded candidate fragments, burial and S3 Holy Sacrifice not wired.
 - Sasaki: actual S1 paid combat exchange tested; S2 phase+seal forbid and S3 precisely two agility in same batch unsupported.
 - Skadi: verified S1 advance draw-choose-two-shuffle preserved across restore, no private leak; complete action→six runes chain missing, S2 reference never registered.
-- Remaining changes are in their designated local evidence worktrees, not shipping broken candidate entries. Shared older reservation transfer and pending rulings not implied by this branch push.
+- Remaining changes are in their designated local evidence worktrees, not shipping broken candidate entries. No other shared reservation transfers or new gameplay rulings are implied by this branch push.
 
 ### Later browser smoke evidence
 
 Playwright actual Edge Chromium on the switched candidate worktree selected servant.darius at the real ?prototype=roster-sandbox screen, launched the seven-seat local MatchSession table, and fetched the exact 637086-byte S3 asset with HTTP 200; no uncaught page errors. Exit 0. Raw local log SHA256 ff11b8ceca5652ba4396791d3ab630dab36badcfa14527a5c1ff5975fbce80d0. This is a browser opening smoke test, not browser execution of every ability or a full match. The separate real WebSocket test proves a bounded actual summon, spectator projection, repeat rejection and reconnect. Main remains untouched.
+
+### User-authorized reservation transfer and Tezcat ruling
+
+- Transfer only packages/rules/src/ability/interpreter.ts and packages/rules/src/match-session.ts from A-RUNTIME-MAINLINE-ALIGN-20261128 to this candidate task, by the dedicated reservation addendum. The original reservation and every other reserved path remain unchanged.
+- Tezcat S2: X is additionally capped by the current number of cards in that player's draw pile at authoritative resolution; no reshuffling the discard pile or drawing from it to fill the shortfall. Existing current-round and available VP bounds still apply. This is a rules ruling, not evidence of implementation or admission.
