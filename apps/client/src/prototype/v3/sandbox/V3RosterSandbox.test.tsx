@@ -12,7 +12,7 @@ describe('V3RosterSandbox — Candidate Pool & 7-Seat Mandatory Setup', () => {
   it('loads the production roster and starts a Session with every selectable servant', () => {
     const pool = loadCompiledCandidatePool();
     expect(pool.masters).toHaveLength(7);
-    expect(pool.servants).toHaveLength(26);
+    expect(pool.servants).toHaveLength(27);
     const ids = pool.servants.map(servant => servant.id);
     for (let offset = 0; offset < ids.length; offset += 7) {
       const group = ids.slice(offset, offset + 7);

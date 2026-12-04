@@ -29,7 +29,7 @@ describe('production servant art identity', () => {
     }
   });
   it('binds every production servant and card to dedicated PNG art', () => {
-    expect(library.servants).toHaveLength(26);
+    expect(library.servants).toHaveLength(27);
     for (const servant of library.servants) {
       const portrait = resolveEntityImageUrl('servant', servant.id);
       expect(portrait, servant.id).toBe(`/assets/fd/real/production-servants/${servant.id}.png`);
@@ -43,7 +43,7 @@ describe('production servant art identity', () => {
     }
   });
 
-  it('provides dedicated art for every card in the 26 starting decks', () => {
+  it('provides dedicated art for every card in the 27 starting decks', () => {
     const ids = new Set<string>(library.servants.flatMap((s: { id: string }) => library.rules.decks[s.id]));
     for (const definitionId of ids) {
       const url = resolveCardImageUrl({ definitionId });
@@ -53,7 +53,7 @@ describe('production servant art identity', () => {
     }
   });
 
-  it('carries exact mapped images through actual Session projections for all 26 servants', () => {
+  it('carries exact mapped images through actual Session projections for all 27 servants', () => {
     const ids: string[] = library.servants.map((s: { id: string }) => s.id);
     const covered = new Set<string>();
     for (let offset = 0; offset < ids.length; offset += 7) {
@@ -76,6 +76,6 @@ describe('production servant art identity', () => {
         }
       }
     }
-    expect(covered.size).toBe(26);
+    expect(covered.size).toBe(27);
   });
 });

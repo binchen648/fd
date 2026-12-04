@@ -1,0 +1,19 @@
+# AB-ROSTER-PLAYABLE-20261204
+
+Owner A integration + B exact content; candidate branch codex/candidate-roster-20261204; base 009c96fcc38bb80fb23a8c61f9f33149af947d29. User authorizes push to this candidate only, not main, PR merge or production deployment. Source candidates reserved by separate workers. No shared hot-file modifications under old still-active A-RUNTIME-MAINLINE-ALIGN-20261128; no rule guessing. Scope below is candidate branch only.
+
+Reservation (declared scoped here, checked historical overlapping records): data/authoring/servants/servant.darius.playtest.json; data/packs/fd-playtest-v1/pack.json; existing data/generated/fd-playtest-v1.{content-library,evidence-report,fixture}.json regenerated; apps/client/src/state/fd-production-servant-art.{json,test.ts}; apps/client/public/assets/fd/real/production-servants/servant.darius*.png; packs/CLI affected exact count and roster tests; new Darius real server/targeted scenario test. Existing standalone Darius historical migration archive untouched. No Runtime/shared interpreter, schema, CI policy, or other feature changes. Source path: corrected, previously independently replayed B-DARIUS-CANDIDATE-20261204; owner decision S2 protection does block self half-close, no global exception inferred. Darius identity and each artwork SHA linked through actual copied original image bytes.
+
+Read: current AGENTS, READ-FIRST §0–§3, AB contract and ownership, acceptance §§7/17/18/23–25, existing intake plan and rollback test precedent, source archive and printed images. fdkb prior context UNKNOWN; browser and independent review must be separately reported, no full 11-round test. Accept: actual official-shaped candidate compile, exact slots/deck + restore, native outcome tests, artwork via actual frontend, deterministic regen, no main change.
+## Delivery state: one playable candidate, nine not registered
+- Included only Darius. Formal compiler 7 masters / 27 servants / 20 events / 0 blockers. Eight focused suites 142/142; deterministic generation matched all three artifacts. Candidate WS regression uses seven real room seats, bounded staged action plateau, authenticated Darius command summons five, same projection checked for spectator and reconnect, stale replay rejected. Art passes dedicated source/instance checks across 27. Independent reviewer checked exact source and document/PNG hashes, reported fdkb UNKNOWN; remote browser and natural terminal creation as further release checks. No main or deployment claim.
+- Valkyrie: S1 ability-only and commander plain loss removal verified. Remaining unique residual and individual Commander restrictions/effects block.
+- Hijikata: real draw then play two verified, selected Berserker charges 3 not printed 2; scoped discount and cross-law payoff unresolved.
+- Melusine: canonical replacement and restored Albion S3 combat proved, S1/S2 and replacement-only vs starting-pool guard unresolved.
+- Tezcat: still old action invite vs approved combat private VP/top deck, requires new authority; undersized deck ruling pending.
+- Morgan: exact allocation verified; temporary class, normal/Ruler seal choice, persistent seven-card win/NP removal unresolved.
+- Carmilla: optional S3 verified, S1 core and S2 absent and printed S2-target exclusion not encoded.
+- Nitocris: S1 terrain multiplier, S2 scoped defeat and S3 combat immunity verified in bounded candidate fragments, burial and S3 Holy Sacrifice not wired.
+- Sasaki: actual S1 paid combat exchange tested; S2 phase+seal forbid and S3 precisely two agility in same batch unsupported.
+- Skadi: verified S1 advance draw-choose-two-shuffle preserved across restore, no private leak; complete action→six runes chain missing, S2 reference never registered.
+- Remaining changes are in their designated local evidence worktrees, not shipping broken candidate entries. Shared older reservation transfer and pending rulings not implied by this branch push.

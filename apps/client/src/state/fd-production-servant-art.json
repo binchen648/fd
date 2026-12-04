@@ -25,7 +25,8 @@
     "servant.stheno": "/assets/fd/real/production-servants/servant.stheno.png",
     "servant.suzuka": "/assets/fd/real/production-servants/servant.suzuka.png",
     "servant.tesla": "/assets/fd/real/production-servants/servant.tesla.png",
-    "servant.xiangyu": "/assets/fd/real/production-servants/servant.xiangyu.png"
+    "servant.xiangyu": "/assets/fd/real/production-servants/servant.xiangyu.png",
+    "servant.darius": "/assets/fd/real/production-servants/servant.darius.png"
   },
   "cards": {
     "servant.artoriac.overview": "/assets/fd/real/production-servants/servant.artoriac.png",
@@ -164,6 +165,12 @@
     "servant.xiangyu": "/assets/fd/real/production-servants/servant.xiangyu.png",
     "servant.xiangyu.skill.sc-xiangyu-1": "/assets/fd/real/production-servants/servant.xiangyu.skill.sc-xiangyu-1.png",
     "servant.xiangyu.skill.sc-xiangyu-2": "/assets/fd/real/production-servants/servant.xiangyu.skill.sc-xiangyu-2.png",
-    "servant.xiangyu.skill.sc-xiangyu-3": "/assets/fd/real/production-servants/servant.xiangyu.skill.sc-xiangyu-3.png"
+    "servant.xiangyu.skill.sc-xiangyu-3": "/assets/fd/real/production-servants/servant.xiangyu.skill.sc-xiangyu-3.png",
+    "servant.darius": "/assets/fd/real/production-servants/servant.darius.png",
+    "servant.darius.overview": "/assets/fd/real/production-servants/servant.darius.png",
+    "servant.darius.skill.sc-darius-1": "/assets/fd/real/production-servants/servant.darius.skill.sc-darius-1.png",
+    "servant.darius.skill.sc-darius-2": "/assets/fd/real/production-servants/servant.darius.skill.sc-darius-2.png",
+    "servant.darius.skill.sc-darius-3": "/assets/fd/real/production-servants/servant.darius.skill.sc-darius-3.png",
+    "servant.darius.skill.sc-darius-4": "/assets/fd/real/production-servants/servant.darius.skill.sc-darius-4.png"
   }
 }
