@@ -12,6 +12,7 @@ import { containsDeckRecycleReplayGrowthPrivilegedNode, isAcceptedDeckRecycleRep
 import { effectiveCardDefinition, dissolveTemporaryAttacks, temporaryCopySource, isClosedTemporarySource, isTemporaryContinuationAnchor, dissolvedTemporarySource, hasTemporaryCopyTarget, hasOnlyRoundHandVisibilityLifecycle } from './temporary-attacks';
 import { isCloseActiveControlledCardRequirement, isRoundPlayBonusEffect, optionalRoundPlays } from './round-play-bonus';
 import { hasEffectDefeat, immuneToEffectDefeat } from './effect-defeat';
+import { HILDR_RECALL_ABILITY, HILDR_ZONE, hildrTargetId, hildrZone, isHildrRecallAbility, hildrRecallOptions, hildrRecallZones, isHildrRecallPhysicalTarget } from './hildr-exact-recall';
 import {
   clearTemporaryServantConcealmentPrior, concealServantForRound, expireTemporaryServantConcealment, hasTemporaryServantConcealment,
   REVEAL_SELECTED_HAND_FOR_PRINTED_POWER, isAcceptedSelectedHandPowerAbility,
@@ -1317,6 +1318,13 @@ function canPlaySelectedEffectCard(s: GameState, ctx: EffectContext, effect: Rul
 }
 
 function candidates(s: GameState, ctx: EffectContext, target: RuleNode): string[] {
+  if (ctx.abilityId === HILDR_RECALL_ABILITY) {
+    const hildr = abilityDefinition(s, ctx.sourceCardId, ctx.abilityId);
+    if (!isHildrRecallAbility(hildr)) return [];
+    if (target.id === HILDR_ZONE) return hildrRecallZones(s, ctx.controllerId, ctx.sourceCardId);
+    const chosenZone = hildrZone(ctx.selections[HILDR_ZONE]?.[0]);
+    return chosenZone && target.id === hildrTargetId(chosenZone) ? hildrRecallOptions(s, ctx.controllerId, ctx.sourceCardId, chosenZone) : [];
+  }
   if (nodes(target.conditions).some(c => !condition(s, ctx, c))) return [];
   if (target.type === 'choice') {
     const ability = ctx.abilityId ? abilityDefinition(s, ctx.sourceCardId, ctx.abilityId) : undefined;
@@ -1602,23 +1610,7 @@ function condition(s: GameState, ctx: EffectContext, c: RuleNode): boolean {
     }) ?? false;
     case 'controller_mana_at_least': case 'min_mana': return p.mana >= Number(c.value);
     case 'source_card_in_zone': return card(s, ctx.sourceCardId).zone === c.zone || (c.zone === 'field' && card(s, ctx.sourceCardId).zone === 'attack_area');
-    case 'controller_has_two_distinct_attribute_basic_attacks': {
-      const basics = s.cards.filter(entry =>
-        entry.controllerPlayerId === ctx.controllerId &&
-        entry.zone === 'attack_area' &&
-        active(s, entry.instanceId) &&
-        !runtime(s).cardState[entry.instanceId]?.faceDown &&
-        definition(s, entry.instanceId)?.cardType === 'basic_attack');
-      for (let i = 0; i < basics.length; i += 1) {
-        const attrsA = getEffectiveCardAttributes(s, basics[i]!.instanceId);
-        if (!attrsA.length) continue;
-        for (let j = i + 1; j < basics.length; j += 1) {
-          const attrsB = getEffectiveCardAttributes(s, basics[j]!.instanceId);
-          if (attrsB.length > 0 && attrsA.every(attr => !attrsB.includes(attr))) return true;
-        }
-      }
-      return false;
-    }
+    case 'controller_has_two_distinct_attribute_basic_attacks': return hijikataDistinctBasicAttacks(s, ctx.controllerId);
     case 'card_not_on_board': return !s.cards.some(candidate => candidate.definitionId === c.cardId && candidate.controllerPlayerId === ctx.controllerId && ['field','attack_area'].includes(candidate.zone));
     case 'card_on_controller_battlefield': return s.cards.some(candidate => candidate.definitionId === c.cardId && candidate.controllerPlayerId === ctx.controllerId && ['field','attack_area'].includes(candidate.zone) && runtime(s).cardState[candidate.instanceId]?.boardLocationId === p.locationId);
     case 'controller_at_location_kind': {
@@ -2084,7 +2076,10 @@ function activationContractFailure(s:GameState,sourceId:string,a:AuthoringAbilit
  return undefined;
 }
 function canActivate(s: GameState, sourceId: string, a: AuthoringAbility, event?: AbilityEvent): boolean {
-  try { return canActivateWithAvailableValues(s, sourceId, a, event); }
+  try {
+    if (a.id === HILDR_RECALL_ABILITY && (!isHildrRecallAbility(a) || !hildrRecallZones(s, card(s, sourceId).controllerPlayerId, sourceId).length)) return false;
+    return canActivateWithAvailableValues(s, sourceId, a, event);
+  }
   catch (error) { if (error instanceof RuleRejection && error.code === 'uninitialized_card_value') return false; throw error; }
 }
 function reactionCounterSpend(s: GameState, playerId: string, key: string, amount: number): void {
@@ -2958,6 +2953,69 @@ function replaceHandForViolatedLaw(
   r.events.push({ type: 'law_violated_hand_replaced', playerId, sourceCardId, abilityId });
 }
 
+function hijikataDistinctBasicAttacks(s: GameState, playerId: string): boolean {
+  const basics = s.cards.filter(entry =>
+    entry.controllerPlayerId === playerId &&
+    entry.zone === 'attack_area' &&
+    active(s, entry.instanceId) &&
+    !runtime(s).cardState[entry.instanceId]?.faceDown &&
+    definition(s, entry.instanceId)?.cardType === 'basic_attack');
+  for (let i = 0; i < basics.length; i += 1) {
+    const attrsA = getEffectiveCardAttributes(s, basics[i]!.instanceId);
+    if (!attrsA.length) continue;
+    for (let j = i + 1; j < basics.length; j += 1) {
+      const attrsB = getEffectiveCardAttributes(s, basics[j]!.instanceId);
+      if (attrsB.length > 0 && attrsA.every(attr => !attrsB.includes(attr))) return true;
+    }
+  }
+  return false;
+
+}
+
+function settleHijikataHarmonyOnCommittedPlay(
+  s: GameState,
+  playerId: string,
+  playedCards: NonNullable<AbilityEvent['playedCards']>,
+): void {
+  const r = runtime(s);
+  const definitionId = 'servant.hijikata.skill.sc-hijikata-3';
+  const abilityId = definitionId + '.law-of-harmony';
+  const definition = r.pack.cards[definitionId];
+  const laws = definition?.abilities.filter(entry => entry.id === abilityId);
+  const law = laws?.[0];
+  const payout = law?.effects[0];
+  // Accelerate only the exact legacy Harmony. The skill-zone clause is the one deliberate override (FD §4.3).
+  if (definition?.cardType !== 'servant_skill' || laws?.length !== 1 || law?.kind !== 'forced_trigger' ||
+      law.execution.mode !== 'automatic' || Object.keys(law.execution).some(key => !['mode', 'allowedOperations'].includes(key)) ||
+      (law.execution.allowedOperations.length !== 0 &&
+        !(law.execution.allowedOperations.length === hostOperations.length &&
+          hostOperations.every((op, index) => law.execution.allowedOperations[index] === op))) ||
+      law.activation.trigger !== 'after_controller_action_turn_ended' || Object.keys(law.activation).length !== 1 ||
+      law.effects.length !== 1 || law.conditions.length !== 2 ||
+      !law.conditions.some(entry => entry.type === 'source_card_in_zone' && entry.zone === 'skill' && Object.keys(entry).length === 2) ||
+      !law.conditions.some(entry => entry.type === 'controller_has_two_distinct_attribute_basic_attacks' && Object.keys(entry).length === 1) ||
+      law.cost.length || law.targets.length || law.creates.length || law.ruleModifiers.length || law.bindings?.length ||
+      Object.keys(law.lifecycle).length || Object.keys(law.limit).length || Object.keys(law.visibility).length ||
+      Object.keys(law.responseWindow).length !== 2 || law.responseWindow.order !== 'turn_order' ||
+      law.responseWindow.passBehavior !== 'decline_this_window' ||
+      payout?.type !== 'remove_source_and_replace_hand_with_cards' || payout.cardId !== 'card.x-berserker' || payout.count !== 2 ||
+      Object.keys(payout).length !== 3 ||
+      !playedCards.some(entry => entry.cardType === 'basic_attack') || !hijikataDistinctBasicAttacks(s, playerId)) return;
+  const sources = s.cards.filter(entry => entry.definitionId === definitionId && entry.ownerPlayerId === playerId &&
+    entry.controllerPlayerId === playerId && entry.generatedBy === undefined && r.cardState[entry.instanceId]?.temporaryAttack === undefined &&
+    (['skill', 'hand'].includes(entry.zone) ||
+      (entry.zone === 'attack_area' && active(s, entry.instanceId) && !r.cardState[entry.instanceId]?.faceDown)));
+  if (sources.length !== 1) return;
+  // FD §13.2 requires choosing the order of concurrent effects. This native path is only for an unopposed trigger.
+  // Mixed dark play and other simultaneous rule effects stay with the existing event route until its ordering is supported.
+  if (playedCards.some(entry => entry.faceDown || ['on_use_declared', 'on_card_played'].some(type => {
+    const event: AbilityEvent = { id: 'hijikata-harmony-trigger-check', type, playerId, sourceCardId: entry.instanceId, playedCards };
+    return collectTriggeredAbilities(s, event).length > 0 || collectTriggeredEventRuleAbilities(s, event).length > 0;
+  }))) return;
+  recordCardExposure(s, sources[0]!.instanceId, 'public', [], true);
+  replaceHandForViolatedLaw(s, playerId, sources[0]!.instanceId, abilityId, payout.cardId, payout.count);
+}
+
 // Native because a committed face-down play deliberately does not emit ordinary on-play abilities.
 function settleHijikataSincerity(s: GameState, playerId: string): void {
   const controller = player(s, playerId);
@@ -3496,6 +3554,22 @@ function canMoveEncounteredOpponent(s: GameState, controllerId: string, target: 
 export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode): void {
   const p = player(s, ctx.controllerId); const r = runtime(s); const a = abilityDefinition(s, ctx.sourceCardId, ctx.abilityId);
   const unpreventable = a.ruleModifiers.some(m => m.rule === 'effect_prevention' && m.operation === 'ignore' && node(m.priority).tier === 'explicit_exception');
+  if (a.id === HILDR_RECALL_ABILITY) {
+    const zone = hildrZone(ctx.selections[HILDR_ZONE]?.[0]);
+    const selected = zone ? ctx.selections[hildrTargetId(zone)] : undefined;
+    const id = selected?.[0];
+    if (!isHildrRecallAbility(a) || !zone || !id || selected?.length !== 1 || r.preventEffects) reject('illegal_target', 'No legal Commander recall is selected');
+    if (effect.type === 'close_source_card') {
+      if (!hildrRecallOptions(s, ctx.controllerId, ctx.sourceCardId, zone).includes(id)) reject('illegal_target', 'Hildr or its selected Commander is no longer eligible');
+      closeOwnAttack(s, ctx.controllerId, ctx.sourceCardId);
+      ctx.sourceCloseApplied = true;
+      return;
+    }
+    if (effect.type !== 'move_card' || effect.target !== hildrTargetId(zone) || node(effect.to).zone !== 'hand' || !ctx.sourceCloseApplied ||
+        !isHildrRecallPhysicalTarget(s, ctx.controllerId, ctx.sourceCardId, zone, id)) reject('illegal_target', 'Hildr recall target changed while closing');
+    moveCard(s, id, 'hand');
+    return;
+  }
   if (r.preventEffects && !unpreventable) { r.events.push({ type: 'effect_prevented', playerId: p.id }); return; }
   switch (effect.type) {
     case BATTLE_LUCK_CLOSE_DRAW_PLAY_EFFECT:
@@ -5186,6 +5260,16 @@ function findPendingTargetRestoreSpec(
   a: AuthoringAbility,
   effects: RuleNode[],
 ): PendingTargetRestoreSpec | undefined {
+  if (a.id === HILDR_RECALL_ABILITY && effects[0]?.type === 'close_source_card') {
+    const zone = hildrZone(ctx.selections[HILDR_ZONE]?.[0]);
+    const target = zone && a.targets.find(node => node.id === hildrTargetId(zone));
+    if (!isHildrRecallAbility(a) || !zone || !target || effects.length !== 2 ||
+        effects[1]?.type !== 'move_card' || effects[1]?.target !== target.id) reject('resolution_failed', 'Invalid Hildr recall continuation');
+    if (Object.prototype.hasOwnProperty.call(ctx.selections, String(target.id))) return undefined;
+    const choices = hildrRecallOptions(s, ctx.controllerId, ctx.sourceCardId, zone);
+    if (!choices.length) reject('no_legal_target', 'No eligible Commander remains in the selected zone');
+    return { target, candidates: choices, min: 1, max: 1, remainingEffects: effects };
+  }
   if (normalizeSealPlan(a, definition(s, ctx.sourceCardId)?.cardType)?.kind === 'movement') {
     const target = a.targets[0]!;
     if (Object.prototype.hasOwnProperty.call(ctx.selections, str(target.id))) return undefined;
@@ -10861,6 +10945,8 @@ function playBatch(s: GameState, playerId: string, choices: PlayCardAction[], qu
   if (!cardsCanPlayTogether(s, choices.map(choice => choice.cardInstanceId))) {
     reject('illegal_action', 'This card must be played alone');
   }
+  const harmonyCanNewlyTrigger = quota === 'regular' && player(s, playerId).servantCardId === 'servant.hijikata' &&
+    !hijikataDistinctBasicAttacks(s, playerId);
   const faceUpChoiceCount = choices.filter((choice) => choice.faceDown !== true).length;
   if (faceUpChoiceCount > 0 && faceUpCardPlayLimitReached(s, playerId, faceUpChoiceCount)) {
     reject('face_up_card_play_limit_reached', 'Face-up card play limit reached for this round');
@@ -11022,6 +11108,9 @@ function playBatch(s: GameState, playerId: string, choices: PlayCardAction[], qu
   counters.faceUpCardsPlayedByPlayer[playerId] = (counters.faceUpCardsPlayedByPlayer[playerId] ?? 0) + faceUpChoiceCount;
   if (quota === 'regular') {
     counters.attacksDeclaredByPlayer[playerId] = (counters.attacksDeclaredByPlayer[playerId] ?? 0) + regularAttackChoices;
+  }
+  if (harmonyCanNewlyTrigger && !(sealCost > 0 && sealsAfter === 0)) {
+    settleHijikataHarmonyOnCommittedPlay(s, playerId, playedCards);
   }
   if (choices.some(choice => choice.faceDown === true && cardPlayClassification(s, choice.cardInstanceId).playKind === 'attack')) {
     settleHijikataSincerity(s, playerId);

@@ -10,7 +10,7 @@ const s3 = 'servant.hijikata.skill.sc-hijikata-3';
 const berserker = 'card.x-berserker';
 const playTiming = { phase: 'action', window: 'controller_play_card_window' };
 const effect = { type: 'remove_source_and_replace_hand_with_cards', cardId: berserker, count: 2 };
-function fixture(hasSincerityMarker = true) {
+function fixture(hasSincerityMarker = true, gateHarmonyByMana = false) {
   const state = createSeededGameState({ activeSeats: [1, 2, 3] });
   const pack = loadAuthoringJson({ schemaVersion: 'fd-card-authoring-v1', id: 'fixture.hijikata.laws', name: 'CHM Hijikata law',
     cards: [
@@ -19,7 +19,7 @@ function fixture(hasSincerityMarker = true) {
       { id: s3, name: '局中法度', cardType: 'servant_skill', printedText: '法度：和-被动：当你控制两张不具有相同属性的基础攻击时，违背此法度。被动：当你违背法度时，将记载该法度的技能牌移除游戏并将所有手牌替换为两张游戏外的力量属性3/7的【狂战士】。此效果于土方岁三不会因任何方式失效。',
         cardFace: { typeLabel: '宝具', attributes: ['宝具'], cost: 0, basePower: 6 }, playTiming,
         abilities: [{ id: s3 + '.law-of-harmony', kind: 'forced_trigger', activation: { trigger: 'after_controller_action_turn_ended' },
-          conditions: [{type:'source_card_in_zone',zone:'skill'},{type:'controller_has_two_distinct_attribute_basic_attacks'}],
+          conditions: [{type:'source_card_in_zone',zone:'skill'},{type:'controller_has_two_distinct_attribute_basic_attacks'}, ...(gateHarmonyByMana ? [{type:'controller_mana_at_least',value:99}] : [])],
           effects: [effect], execution: { mode: 'automatic' } }] },
       { id: berserker, name: '狂战士', cardType: 'servant_deck_card', cardFace: { typeLabel:'力量',attributes:['力量'],cost:3,basePower:7 }, playTiming, abilities: [] },
       { id: 'fixture.law.ordinary', name: '基础力量攻击', cardType: 'basic_attack',
@@ -141,6 +141,46 @@ describe('Hijikata law of sincerity on canonical committed plays', () => {
     expect(find(state,'flag')?.zone).toBe('skill');
     expect(state.abilityRuntime!.cardExposureLedger?.find(e=>e.instanceId==='harmony')).toBeUndefined();
     expect(projectAbilityState(state,'p2').cards.find(c=>c.instanceId==='private-hand')?.definitionId).toBeUndefined();
+  });
+  it('settles Harmony immediately when two different active basic attacks are committed, once per authentic law source', () => {
+    const state=fixture();
+    find(state,'private-hand')!.definitionId='fixture.law.agility';
+    state.cards.push({ ...find(state,'private-hand')!, instanceId:'hidden-spare' });
+    play(state,false);
+    expect(find(state,'harmony')?.zone).toBe('skill');
+    play(state,false,'p1','private-hand');
+    expect(find(state,'harmony')).toMatchObject({zone:'removed_from_game',visibility:{scope:'public'}});
+    expect(find(state,'hidden-spare')).toMatchObject({zone:'removed_from_game',visibility:{scope:'owner_only'}});
+    expect(find(state,'flag')?.zone).toBe('skill');
+    const hand=state.cards.filter(c=>c.ownerPlayerId==='p1'&&c.zone==='hand');
+    expect(hand.map(c=>[c.definitionId,c.generatedBy])).toEqual([[berserker,'harmony'],[berserker,'harmony']]);
+    expect(new Set(hand.map(c=>c.instanceId)).size).toBe(2);
+    processAbilityEvent(state,{id:'same-turn-authored-harmony-fallback',type:'after_controller_action_turn_ended',playerId:'p1'});
+    expect(state.abilityRuntime!.events.filter(e=>e.type==='law_violated_hand_replaced').map(e=>e.sourceCardId)).toEqual(['harmony']);
+  });
+  it('does not accelerate a near-match Harmony with an additional unmet authored condition', () => {
+    const state=fixture(true,true);
+    find(state,'private-hand')!.definitionId='fixture.law.agility';
+    play(state,false); play(state,false,'p1','private-hand');
+    expect(find(state,'harmony')).toMatchObject({zone:'skill',visibility:{scope:'owner_only'}});
+    processAbilityEvent(state,{id:'near-match-harmony-end',type:'after_controller_action_turn_ended',playerId:'p1'});
+    expect(find(state,'harmony')?.zone).toBe('skill');
+    expect(state.abilityRuntime!.events.some(e=>e.type==='law_violated_hand_replaced')).toBe(false);
+  });
+  it('keeps permanent violation payout after Harmony was removed; it does not reuse either prior physical replacement', () => {
+    const state=fixture();
+    find(state,'private-hand')!.definitionId='fixture.law.agility';
+    play(state,false); play(state,false,'p1','private-hand');
+    const prior=state.cards.filter(c=>c.ownerPlayerId==='p1'&&c.zone==='hand');
+    expect(prior).toHaveLength(2);
+    state.round.roundNumber += 1; // Bounded next-round state; this test does not simulate the round driver.
+    play(state,true,'p1',prior[0]!.instanceId);
+    expect(find(state,'harmony')?.zone).toBe('removed_from_game');
+    expect(find(state,'flag')?.zone).toBe('removed_from_game');
+    expect(state.abilityRuntime!.events.filter(e=>e.type==='law_violated_hand_replaced').map(e=>e.sourceCardId)).toEqual(['harmony','flag']);
+    const hand=state.cards.filter(c=>c.ownerPlayerId==='p1'&&c.zone==='hand');
+    expect(hand.map(c=>[c.definitionId,c.generatedBy])).toEqual([[berserker,'flag'],[berserker,'flag']]);
+    expect(hand.every(c=>prior.every(old=>old.instanceId!==c.instanceId))).toBe(true);
   });
   it('does not fire on face-up play, opponent play, or ordinary workshop play', () => {
     const shown=fixture();
