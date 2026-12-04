@@ -39,7 +39,8 @@
     "data/authoring/servants/servant.darius.playtest.json",
     "data/authoring/servants/servant.melusine.playtest.json",
     "data/authoring/servants/servant.albion.playtest.json",
-    "data/authoring/servants/servant.sasaki.playtest.json"
+    "data/authoring/servants/servant.sasaki.playtest.json",
+    "data/authoring/servants/servant.carmilla.playtest.json"
   ],
   "authoringMasterFiles": [
     "data/authoring/masters/master.kayneth.json",

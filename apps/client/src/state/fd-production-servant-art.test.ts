@@ -24,6 +24,10 @@ describe('production servant art identity', () => {
       'servant.sasaki.skill.sc-sasaki-1': 'f379958903f620786164eff4e9b788cf513d1a6745b5c803c788b1bdbbf066c4',
       'servant.sasaki.skill.sc-sasaki-2': '5372e8d25d7d90eeb6fd2f6f5497125676f72881cec337436bfa93cd436de686',
       'servant.sasaki.skill.sc-sasaki-3': 'd781334c21e80cd815f999647ae4c4df34e9ad86b327020bba9680c4ecac6ea5',
+      'servant.carmilla': '551142d256335039c4319e77f8b5fc3a4984028c55ae0444a17300c5eafe9b91',
+      'servant.carmilla.skill.sc-carmilla-1': '02680b099a3c42381478b348a7e7dc26a5f31a0163a6501e3747a9c76b21cfe7',
+      'servant.carmilla.skill.sc-carmilla-2': 'af210e5a18ae5e36196adba4db2dd01af0af36f8005333e863beba506209f57c',
+      'servant.carmilla.skill.sc-carmilla-3': 'ff36ac2cb000cfd12469c040a53a08d1c69f33dd9d40084a2c6e59c5e457ce53',
       'servant.artoriac.skill.sc-artoriac-4': '3207e54465f295be402546770d964110e0069a69889425044c7d50937350056b',
       'servant.artoriac.skill.sc-artoriac-5': 'bc4aaf60eb48ff872a6eb1ff02d89adda54c57980b073b6200c050379c71dd4c',
       'servant.euryale.skill.sc-euryale-2': 'f88ab3b687673050433398fa8d3b57e762b761d350139b10dc85ad3907ad5500',
@@ -41,7 +45,7 @@ describe('production servant art identity', () => {
     }
   });
   it('binds every production servant and card to dedicated PNG art', () => {
-    expect(library.servants).toHaveLength(30);
+    expect(library.servants).toHaveLength(31);
     for (const servant of library.servants) {
       const portrait = resolveEntityImageUrl('servant', servant.id);
       expect(portrait, servant.id).toBe(`/assets/fd/real/production-servants/${servant.id}.png`);
@@ -55,7 +59,7 @@ describe('production servant art identity', () => {
     }
   });
 
-  it('provides dedicated art for every card in all 30 compiled decks, including the replacement deck', () => {
+  it('provides dedicated art for every card in all 31 compiled decks, including the replacement deck', () => {
     const ids = new Set<string>(library.servants.flatMap((s: { id: string }) => library.rules.decks[s.id]));
     for (const definitionId of ids) {
       const url = resolveCardImageUrl({ definitionId });
@@ -65,7 +69,7 @@ describe('production servant art identity', () => {
     }
   });
 
-  it('carries exact mapped images through actual Session projections for all selectable 29 servants', () => {
+  it('carries exact mapped images through actual Session projections for all selectable 30 servants', () => {
     const ids: string[] = library.servants.map((s: { id: string }) => s.id)
       .filter((id: string) => library.rules.characters[id].publicInformation?.initialRoster !== 'replacement_only');
     const covered = new Set<string>();
@@ -89,6 +93,6 @@ describe('production servant art identity', () => {
         }
       }
     }
-    expect(covered.size).toBe(29);
+    expect(covered.size).toBe(30);
   });
 });

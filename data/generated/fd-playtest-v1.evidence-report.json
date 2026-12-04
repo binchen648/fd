@@ -3,7 +3,7 @@
   "packId": "fd-playtest-v1",
   "summary": {
     "masters": 7,
-    "servants": 30,
+    "servants": 31,
     "events": 20,
     "blockingIssues": 0
   },
@@ -1299,6 +1299,61 @@
       "issueCodes": [
         "SOURCE_ASSET_UNVERIFIED"
       ]
+    },
+    {
+      "entityId": "servant.carmilla",
+      "displayName": "卡米拉",
+      "entityKind": "servant",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/卡米拉.htm",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.carmilla.skill.sc-carmilla-1.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.carmilla.overview",
+      "displayName": "卡米拉",
+      "entityKind": "servant_overview",
+      "capabilityStatus": "FULL",
+      "htmPath": "chm-extract/卡米拉.htm",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.carmilla.skill.sc-carmilla-1.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.carmilla.skill.sc-carmilla-1",
+      "displayName": "吸血",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/卡米拉.htm",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.carmilla.skill.sc-carmilla-2.png",
+      "imageIndex": 1,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.carmilla.skill.sc-carmilla-2",
+      "displayName": "拷问技术",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/卡米拉.htm",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.carmilla.skill.sc-carmilla-3.png",
+      "imageIndex": 2,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.carmilla.skill.sc-carmilla-3",
+      "displayName": "幻想铁处女",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/卡米拉.htm",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.carmilla.png",
+      "imageIndex": 3,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
     },
     {
       "entityId": "servant.darius",

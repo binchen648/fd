@@ -1,3 +1,4 @@
+import { CARMILLA_BLOODBATH_WINDOW, isCarmillaBloodbathWindow, isHistoricalCarmillaNurseryPayment, validCarmillaBloodbathReceipt, validCarmillaBloodbathWindow } from './ability/carmilla-native-bloodbath';
 import { validReactionArmState, isAcceptedMovedSourceDoubleAbility } from './ability/reaction-counter-capability';
 import { isAcceptedSourceLocationBasicPowerAbility, SOURCE_LOCATION_BASE_POWER_ATTRIBUTES, type SourceLocationBasePowerAttribute } from './ability/source-location-castle';
 import { isAcceptedBattlePaidCostRefundAbility } from './ability/revealed-card-mechanics';
@@ -14,6 +15,7 @@ import {assignDeploymentTerrain,normalizeTerrainState,releaseTerrain} from './ab
 import { resolveStandardRoundEnd, type StandardMatchOutcome } from './core/elimination-resolver';
 import {
   advanceAbilityPhase,
+  offerCarmillaBloodbathFromManaOverflow,
   battleDrawnPhaseWindow, dispatchAbilityCommand,
   drawOpeningCardsWithRecycleChoice,
   initializeAbilityRuntime,
@@ -80,12 +82,15 @@ import {
   createTezcatS2BattlePlanner, isTezcatS2SessionSource, TEZCAT_S2_ABILITY_ID,
   type TezcatS2PrivateCheckpoint, type TezcatS2ResolutionPlanRow, type TezcatS2TrustedBattle,
 } from './ability/tezcat-secret-battle-plan';
+import { CARMILLA_DEPLOYMENT_ABILITY, CARMILLA_DEPLOYMENT_DECLINE, CARMILLA_DEPLOYMENT_OPTION,
+  CARMILLA_DEPLOYMENT_SOURCE, hasCarmillaVampirismReceipt, isCarmillaDeploymentSource, redactCarmillaVampirismReceipts,
+} from './ability/carmilla-deployment-choice';
 import type { GameState, PhaseName } from './schema/game';
 import type { CompiledPlaytestContentLibrary } from '@fd/content';
 import { deriveBattleParticipantsFromState, resolveBattlefield, projectCurrentPlayerPowerBreakdowns } from './core/combat-resolver';
 import { applyBattleScoring } from './core/scoring-resolver';
 import { canOccupyLocation, getEnabledLocations } from './core/map-engine';
-import { canViewFaceDownEvents, canViewOpponentDiscard, grantMana, rulerSealMovementLocked } from './core/rule-overrides';
+import { canViewFaceDownEvents, canViewOpponentDiscard, grantMana, rulerSealMovementLocked, spendMana } from './core/rule-overrides';
 import { createSeededGameState } from './tools/seeded-state';
 
 import contentLibrary from '../../../data/generated/fd-playtest-v1.content-library.json';
@@ -1396,6 +1401,11 @@ function isRestoreGameState(value: unknown, packKind: MatchSessionRestorePackKin
         Object.prototype.hasOwnProperty.call(definitions, card.definitionId as string)))) return false;
 
   if (!validEffectDefeatState(value as unknown as GameState) || !validTemporaryAttackState(value as unknown as GameState)) return false;
+  const bloodbathRestoreState=value as unknown as GameState;
+  const bloodbathWindows=bloodbathRestoreState.abilityRuntime?.responseWindows.filter(isCarmillaBloodbathWindow) ?? [];
+  if (new Set(bloodbathWindows.map(window=>window.id)).size!==bloodbathWindows.length ||
+      new Set(bloodbathWindows.map(window=>window.controllerId)).size!==bloodbathWindows.length ||
+      !bloodbathWindows.every(window=>validCarmillaBloodbathWindow(bloodbathRestoreState,window))) return false;
   if (!validRoundHandVisibilityState(value as unknown as GameState) || !validReactionArmState(value as unknown as GameState)) return false;
   const restrictedPlays = (value as unknown as GameState).abilityRuntime?.restrictedActionTurnPlayByPlayer;
   if (restrictedPlays !== undefined) {
@@ -1545,9 +1555,17 @@ function isRestoreGameState(value: unknown, packKind: MatchSessionRestorePackKin
     if (replay && (physicalCards.get(id)?.ownerPlayerId !== replay.controllerId ||
         !abilitiesFor(replay.sourceCardId).some(ability => ability.id === replay.abilityId && isAcceptedDiscardBasicReplayCounterAbility(ability)))) return false;
   }
+  const currentBloodbathReceipts=cardRuntime.events.filter(event=>event.type==='carmilla_bloodbath_paid' &&
+    event.details?.round===String(bloodbathRestoreState.round.roundNumber));
+  if (new Set(currentBloodbathReceipts.map(event=>event.playerId)).size!==currentBloodbathReceipts.length ||
+      !currentBloodbathReceipts.every(event=>isHistoricalCarmillaNurseryPayment(bloodbathRestoreState,event) || (event.playerId &&
+        cardRuntime.effectDefeatImmunityRoundByPlayer?.[event.playerId]===bloodbathRestoreState.round.roundNumber &&
+        validCarmillaBloodbathReceipt(bloodbathRestoreState,event,event.playerId,bloodbathRestoreState.round.roundNumber)))) return false;
   for (const [controllerId, round] of Object.entries(cardRuntime.effectDefeatImmunityRoundByPlayer ?? {})) {
     if (round !== (value as unknown as GameState).round.roundNumber ||
-        !cardRuntime.events.some(event => event.type === 'paid_effect_defeat_immunity' &&
+        !cardRuntime.events.some(event => (validCarmillaBloodbathReceipt(bloodbathRestoreState,event,controllerId,round) &&
+          !isHistoricalCarmillaNurseryPayment(bloodbathRestoreState,event)) ||
+          event.type === 'paid_effect_defeat_immunity' &&
           event.playerId === controllerId && event.sourceCardId && event.delta === -1 && event.details?.round === String(round) &&
           abilitiesFor(event.sourceCardId).some(ability => ability.id === event.abilityId &&
             ability.effects[0]?.counterKey === event.details?.counterKey && isAcceptedSpendCounterIgnoreBattleLossAbility(ability)))) return false;
@@ -2205,7 +2223,8 @@ function projectInteractionWindows(state: GameState, viewerId: string, view: Abi
     windows.push({
       id: view.responseWindow.id,
       kind: 'response',
-      title: runtimeWindow?.event.type === CHALDEAS_REVEAL ? '迦勒底亚斯：调换或保留揭示牌'
+      title: runtimeWindow?.event.type === CARMILLA_BLOODBATH_WINDOW ? '\u6d74\u8840\u91cd\u751f\uff08\u82b1\u8d39 3 \u6218\u679c\uff09'
+        : runtimeWindow?.event.type === CHALDEAS_REVEAL ? '迦勒底亚斯：调换或保留揭示牌'
         : view.responseWindow.kind === 'choose_unique_trigger' ? '唯一触发选择'
           : view.responseWindow.kind === 'drawn_card_phase' ? '刚打出牌的能力' : '响应窗口',
       controllerId: viewerId,
@@ -2216,6 +2235,17 @@ function projectInteractionWindows(state: GameState, viewerId: string, view: Abi
     });
   }
   return windows;
+}
+
+interface CarmillaDeploymentAuthority {
+  round:number;
+  handled:string[];
+  pending?:{ id:string; issuerId:string; victimId:string; sourceInstanceId:string };
+  locked?:{ victimId:string; locationId:LocationId };
+}
+function carmillaDeploymentAuthority(state:GameState):CarmillaDeploymentAuthority|undefined {
+  const mode=(state as GameState & {modeState?:{carmillaDeploymentChoice?:CarmillaDeploymentAuthority}}).modeState?.carmillaDeploymentChoice;
+  return state.round.activePhase==='advance' && mode?.round===state.round.roundNumber ? mode : undefined;
 }
 
 interface TezcatS2Collection {
@@ -2363,6 +2393,12 @@ export class MatchSession {
   }
 
   dispatchPlayerAction(playerId: string, command: AbilityCommand): DispatchResult {
+    if (carmillaDeploymentAuthority(this.state)?.pending ||
+        command?.type==='choose_target' && typeof command.decisionId==='string' && command.decisionId.startsWith(CARMILLA_DEPLOYMENT_OPTION))
+      return this.submitCarmillaDeployment(playerId,command);
+    const deploymentLock=carmillaDeploymentAuthority(this.state)?.locked;
+    if (deploymentLock?.victimId===playerId && command?.type!=='deploy_player')
+      return this.rejectCarmillaDeployment(playerId,'deployment_pending');
     if (this.standardOutcome()) return { ok:false, view:this.projectAbilityView(playerId), events:[], calculations:[],
       rejection:{code:'match_complete',message:'The standard match has ended'} };
     if (tezcatS2Mode(this.state)?.collection ||
@@ -2447,6 +2483,13 @@ export class MatchSession {
   }
 
   legalDeploymentActions(playerId: string): LegalAction[] {
+    const mode=carmillaDeploymentAuthority(this.state);
+    if (mode?.pending) return [];
+    return this.nativeDeploymentActions(playerId).filter(a=>mode?.locked?.victimId!==playerId ||
+      a.type==='deploy_player' && a.locationId===mode.locked.locationId);
+  }
+
+  private nativeDeploymentActions(playerId: string): LegalAction[] {
     const player = this.state.players.find((candidate) => candidate.id === playerId && candidate.status === 'active');
     if (!player || this.state.round.activePhase !== 'advance' || this.priorityPlayer()?.id !== playerId || player.locationId || rulerSealMovementLocked(this.state, playerId)) return [];
     const closedLocations = new Set((modeStateOf(this.state).closedLocations as LocationId[] | undefined) ?? []);
@@ -2517,6 +2560,22 @@ export class MatchSession {
   }
 
   private projectAbilityView(playerId: string, nativeView = projectAbilityState(this.state, playerId)): AbilityPlayerView {
+    const carmilla=carmillaDeploymentAuthority(this.state);
+    if (carmilla?.pending || carmilla?.locked) {
+      const view={...nativeView,legalActions:this.legalDeploymentActions(playerId)};
+      delete view.pendingDecision;
+      delete view.responseWindow;
+      if(carmilla.pending?.issuerId===playerId) {
+        const pending=carmilla.pending;
+        const candidates=[CARMILLA_DEPLOYMENT_DECLINE,...this.carmillaDeploymentLocations(pending.victimId)
+          .map(location=>CARMILLA_DEPLOYMENT_OPTION+location)];
+        view.pendingDecision={id:pending.id, candidates, min:1, max:1, template:'target',
+          sourceCardInstanceId:pending.sourceInstanceId, abilityId:CARMILLA_DEPLOYMENT_ABILITY,
+          createdRevision:nativeView.revision, visibility:'owner_only', cancelPolicy:'forbidden'};
+        view.legalActions=[{type:'choose_target', decisionId:pending.id, candidates, min:1, max:1}];
+      }
+      return view;
+    }
     const tezcatMode = tezcatS2Mode(this.state);
     if (tezcatMode?.collection || tezcatMode?.blocker) {
       const view = { ...nativeView, legalActions: [] as LegalAction[] };
@@ -2579,6 +2638,83 @@ export class MatchSession {
     return false;
   }
 
+  private carmillaDeploymentLocations(victimId:string):LocationId[] {
+    return [...new Set(this.nativeDeploymentActions(victimId).flatMap(a=>a.type==='deploy_player'?[a.locationId as LocationId]:[]))];
+  }
+
+  private carmillaDeploymentIssuer(victimId:string) {
+    const r=this.state.abilityRuntime;
+    const issuerId=this.state.servantOwnership?.['servant.carmilla'];
+    const issuer=this.state.players.find(p=>p.id===issuerId&&p.status==='active'&&p.servantCardId==='servant.carmilla');
+    if(!r || r.preventEffects || !issuer || issuer.id===victimId || issuer.mana<2 ||
+        !isCarmillaDeploymentSource(r.pack.cards[CARMILLA_DEPLOYMENT_SOURCE]) ||
+        !hasCarmillaVampirismReceipt(this.state,issuer.id,victimId)) return;
+    const sources=this.state.cards.filter(c=>{
+      const physical=r.cardState[c.instanceId];
+      if(c.definitionId!==CARMILLA_DEPLOYMENT_SOURCE || c.ownerPlayerId!==issuer.id || c.controllerPlayerId!==issuer.id ||
+          c.generatedBy!==undefined || physical?.temporaryAttack!==undefined) return false;
+      // §4.3: the printed pure passive also functions in hand/skill. A
+      // battlefield instance has to be an active, face-up physical attack.
+      return c.zone==='hand' || c.zone==='skill' ||
+        c.zone==='attack_area' && physical?.active===true && physical.faceDown===false;
+    });
+    if(sources.length!==1) return;
+    return {issuer,source:sources[0]!};
+  }
+
+  private openCarmillaDeploymentOffer(victimId:string):boolean {
+    const current=carmillaDeploymentAuthority(this.state);
+    if(current?.handled.includes(victimId) || !this.carmillaDeploymentLocations(victimId).length) return false;
+    const source=this.carmillaDeploymentIssuer(victimId);
+    if(!source || !this.isHumanPlayer(source.issuer.id)) return false; // Optional effect: default AI declines.
+    modeStateOf(this.state).carmillaDeploymentChoice={
+      round:this.state.round.roundNumber, handled:[...(current?.handled??[])],
+      pending:{id:CARMILLA_DEPLOYMENT_OPTION+createOpponentCloseToOnePersistenceScope(),
+        issuerId:source.issuer.id,victimId,sourceInstanceId:source.source.instanceId},
+    } satisfies CarmillaDeploymentAuthority;
+    this.state.abilityRuntime!.revision++;
+    return true;
+  }
+
+  private rejectCarmillaDeployment(playerId:string,code:string):DispatchResult {
+    return {ok:false,view:this.projectAbilityView(playerId),events:[],calculations:[],
+      rejection:{code,message:'That deployment choice is not available'}};
+  }
+
+  private submitCarmillaDeployment(playerId:string,command:AbilityCommand):DispatchResult {
+    const mode=carmillaDeploymentAuthority(this.state), pending=mode?.pending;
+    if(!pending || this.priorityPlayer()?.id!==pending.victimId || pending.issuerId!==playerId ||
+        command?.type!=='choose_target' || command.decisionId!==pending.id ||
+        !Array.isArray(command.selectedIds) || command.selectedIds.length!==1)
+      return this.rejectCarmillaDeployment(playerId,'illegal_target');
+    const selection=command.selectedIds[0];
+    const choice=selection!==CARMILLA_DEPLOYMENT_DECLINE;
+    const issuer=choice?this.carmillaDeploymentIssuer(pending.victimId):undefined;
+    const location=choice?this.carmillaDeploymentLocations(pending.victimId)
+      .find(id=>selection===CARMILLA_DEPLOYMENT_OPTION+id):undefined;
+    if(choice&&(!location || !issuer || issuer.source.instanceId!==pending.sourceInstanceId))
+      return this.rejectCarmillaDeployment(playerId,'illegal_deployment');
+    if(issuer&&location) {
+      spendMana(this.state,playerId,2);
+      // §11.3: a hidden passive source is shown only when it actually affects the game.
+      issuer.source.visibility={scope:'public',revealReason:'carmilla-deployment'};
+      const r=this.state.abilityRuntime!;
+      const exposures=(r.cardExposureLedger??=[]);
+      const shown=exposures.find(e=>e.instanceId===issuer.source.instanceId);
+      if(shown)Object.assign(shown,{scope:'public',viewerIds:[],ownerNotified:true});
+      else exposures.push({instanceId:issuer.source.instanceId,definitionId:issuer.source.definitionId,
+        ownerPlayerId:playerId,scope:'public',viewerIds:[],ownerNotified:true,firstExposedRound:this.state.round.roundNumber});
+      this.record('deployment_location_chosen',`${pending.victimId}:selected ${location}`,
+        {playerId:pending.victimId,controllerId:playerId,locationId:location});
+    }
+    modeStateOf(this.state).carmillaDeploymentChoice={
+      round:this.state.round.roundNumber, handled:[...mode!.handled,pending.victimId],
+      ...(location?{locked:{victimId:pending.victimId,locationId:location}}:{}),
+    } satisfies CarmillaDeploymentAuthority;
+    this.state.abilityRuntime!.revision++;
+    return {ok:true,view:this.projectAbilityView(playerId),events:[],calculations:[]};
+  }
+
   private dispatchDeployPlayer(playerId: string, locationId: LocationId, terrainBid?: number): DispatchResult {
     const view = () => this.projectAbilityView(playerId);
     const rejection = (code: string, message: string): DispatchResult => {
@@ -2587,7 +2723,7 @@ export class MatchSession {
       return {
         ok: false,
         view: view(),
-        events: this.state.abilityRuntime?.events ?? [],
+        events: redactCarmillaVampirismReceipts(this.state.abilityRuntime?.events ?? [],playerId),
         calculations: this.state.abilityRuntime?.calculations.find((entry) => entry.controllerId === playerId)?.lines ?? [],
         rejection: this.rejection,
       };
@@ -2609,6 +2745,12 @@ export class MatchSession {
     if ((terrainBid ?? 0) > slots.maxBid) return rejection('invalid_bid','Terrain bid exceeds the rule maximum');
     if ((terrainBid ?? 0) > player.vp) return rejection('insufficient_vp','Not enough victory points for the terrain bid');
     paidBid = terrainBid ?? 0;
+    // Only an authentic legal deployment attempt is "about to deploy". Do not
+    // persist or disclose the target's abandoned location/bid in the offer.
+    if(this.openCarmillaDeploymentOffer(playerId))
+      return {ok:true,view:view(),events:[],calculations:[]};
+    const carmilla=carmillaDeploymentAuthority(this.state);
+    if(carmilla?.locked?.victimId===playerId)delete carmilla.locked;
     releaseTerrain(this.state,playerId);
     player.locationId = locationId;
     if (paidBid > 0) {
@@ -2633,7 +2775,7 @@ export class MatchSession {
     return {
       ok: true,
       view: view(),
-      events: this.state.abilityRuntime?.events ?? [],
+      events: redactCarmillaVampirismReceipts(this.state.abilityRuntime?.events ?? [],playerId),
       calculations: this.state.abilityRuntime?.calculations.find((entry) => entry.controllerId === playerId)?.lines ?? [],
     };
   }
@@ -2643,6 +2785,9 @@ export class MatchSession {
   }
 
   passPriority(playerId: string): DispatchResult {
+    const carmilla=carmillaDeploymentAuthority(this.state);
+    if(carmilla?.pending || carmilla?.locked?.victimId===playerId)
+      return this.rejectCarmillaDeployment(playerId,'deployment_pending');
     const priority = this.priorityPlayer();
     const rejection = (code: string, message: string): DispatchResult => {
       return {
@@ -2687,7 +2832,7 @@ export class MatchSession {
     return {
       ok: true,
       view: projectAbilityState(this.state, playerId),
-      events: this.state.abilityRuntime?.events ?? [],
+      events: redactCarmillaVampirismReceipts(this.state.abilityRuntime?.events ?? [],playerId),
       calculations: this.state.abilityRuntime?.calculations.find((entry) => entry.controllerId === playerId)?.lines ?? [],
     };
   }
@@ -2706,7 +2851,10 @@ export class MatchSession {
       const action = chooseAiAction(actions);
       if (!action) break;
       if (!['skip_normal_move', 'stage_attack_card', 'confirm_staged_attack', 'complete_empty_regular_play'].includes(action.type)) optionalActions++;
-      this.record('ai_decision', `${playerId}:${action.type}`, action as unknown as Record<string, unknown>);
+      const willOfferCarmilla=action.type==='deploy_player' &&
+        !carmillaDeploymentAuthority(this.state)?.handled.includes(playerId) &&
+        this.carmillaDeploymentIssuer(playerId);
+      this.record('ai_decision', `${playerId}:${action.type}`, willOfferCarmilla ? {type:action.type} : action as unknown as Record<string, unknown>);
       const result = this.dispatchPlayerAction(playerId, legalActionToCommand(action));
       if (!result.ok) return this.pause('backend_rejection');
       const windowPause = this.autoResolveNonInteractiveWindows();
@@ -2718,7 +2866,7 @@ export class MatchSession {
 
   private pendingInteractionOwnerId(): string | undefined {
     const runtime = this.state.abilityRuntime;
-    return runtime?.pendingDecision?.controllerId ?? runtime?.responseWindows[0]?.controllerId ?? battleDrawnPhaseWindow(this.state)?.playerId;
+    return carmillaDeploymentAuthority(this.state)?.pending?.issuerId ?? runtime?.pendingDecision?.controllerId ?? runtime?.responseWindows[0]?.controllerId ?? battleDrawnPhaseWindow(this.state)?.playerId;
   }
 
   autoResolveNonInteractiveWindows(): MatchPauseReason | undefined {
@@ -2801,7 +2949,9 @@ export class MatchSession {
       if (reason === 'human_input') {
         const decisionOwner = this.pendingInteractionOwnerId() ?? this.priorityPlayer()?.id;
         if (decisionOwner !== this.humanPlayerId) return reason;
-        const action = chooseAiAction([...this.legalDeploymentActions(this.humanPlayerId), ...getLegalActions(this.state, this.humanPlayerId)]);
+        const action = chooseAiAction(carmillaDeploymentAuthority(this.state)?.pending
+          ? this.projectAbilityView(this.humanPlayerId).legalActions
+          : [...this.legalDeploymentActions(this.humanPlayerId), ...getLegalActions(this.state, this.humanPlayerId)]);
         if (!action) {
           this.record('human_auto_passed', `${this.humanPlayerId}:no legal action`);
           if (!this.passPriority(this.humanPlayerId).ok) return this.pause('no_legal_action');
@@ -2851,7 +3001,8 @@ export class MatchSession {
   }
 
   advanceToNextDecision(): void {
-    if (this.state.abilityRuntime?.pendingDecision || this.state.abilityRuntime?.responseWindows.length || this.pendingHostDirectives().length || battleDrawnPhaseWindow(this.state)) return;
+    if (carmillaDeploymentAuthority(this.state)?.pending || carmillaDeploymentAuthority(this.state)?.locked ||
+        this.state.abilityRuntime?.pendingDecision || this.state.abilityRuntime?.responseWindows.length || this.pendingHostDirectives().length || battleDrawnPhaseWindow(this.state)) return;
     if (this.battleSettlementInProgress()) { this.resolveBattlePhase(); return; }
     if (this.state.round.activePhase === 'battle') {
       if (!this.ensureTezcatS2OwnerBattleTurn()) return;
@@ -2900,7 +3051,16 @@ export class MatchSession {
     // Keep their DTO graph independent from the view returned to the client.
     const view = this.projectAbilityView(playerId, nativeView);
     const tezcat = tezcatS2Mode(this.state);
-    const interactionWindows = tezcat?.collection || tezcat?.blocker
+    const carmillaPending=carmillaDeploymentAuthority(this.state)?.pending;
+    const interactionWindows = carmillaPending ? (view.pendingDecision ? [{
+        id:view.pendingDecision.id, kind:'target' as const, title:'拷问技术：花费 2 魔力选定部署地点',
+        controllerId:carmillaPending.issuerId, sourceCardInstanceId:carmillaPending.sourceInstanceId,
+        abilityId:CARMILLA_DEPLOYMENT_ABILITY, min:1, max:1, template:'target' as const,
+        visibility:'owner_only' as const,cancelPolicy:'forbidden' as const,createdRevision:view.revision,legalActions:view.legalActions,
+        candidates:view.pendingDecision.candidates.map(id=>id===CARMILLA_DEPLOYMENT_DECLINE
+          ? {id,label:'不发动',kind:'option' as const}
+          : {...labelCandidate(this.state,id.slice(CARMILLA_DEPLOYMENT_OPTION.length)),id}),
+      }] : []) : tezcat?.collection || tezcat?.blocker
       ? (view.pendingDecision ? [{
           id: view.pendingDecision.id, kind: 'target' as const, title: '斗争的魅力：秘密选择战果',
           controllerId: playerId,
@@ -3473,10 +3633,12 @@ export class MatchSession {
     if (resolvedSituation.battleModifiers) targetState.currentSituationModifiers = resolvedSituation.battleModifiers;
     for (const player of targetState.players) {
       if (player.status === 'active') {
+        const defeatCount = targetState.abilityRuntime?.effectDefeats?.length ?? 0;
         grantMana(targetState, player.id, resolvedSituation.mana, {
           source: 'situation',
           isClimaxSituation: Boolean(resolvedSituation.isClimax),
         });
+        offerCarmillaBloodbathFromManaOverflow(targetState, defeatCount);
       }
     }
     this.record('situation_applied', resolvedSituation.id, {
@@ -3771,7 +3933,9 @@ export class MatchSession {
       candidate.status === 'active' && candidate.locationId === 'magic_workshop').length - 1;
     const manaReward = workshopDeploymentManaSlots[slotIndex] ?? 0;
     if (!manaReward) return;
+    const defeatCount = this.state.abilityRuntime?.effectDefeats?.length ?? 0;
     const result = grantMana(this.state, playerId, manaReward, { source: 'deployment' });
+    offerCarmillaBloodbathFromManaOverflow(this.state, defeatCount);
     this.record('workshop_deployment_mana_awarded', `${playerId}:magic_workshop mana +${result.actualAmount}`, {
       playerId,
       locationId,

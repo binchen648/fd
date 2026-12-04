@@ -857,6 +857,89 @@
       }
     },
     {
+      "id": "servant.carmilla",
+      "name": "卡米拉",
+      "classTag": "Assassin",
+      "overviewCardId": "servant.carmilla.overview",
+      "startingDeck": {
+        "size": 12,
+        "entries": [
+          {
+            "entryType": "basic",
+            "attribute": "strength",
+            "printedValue": 1,
+            "copies": 1
+          },
+          {
+            "entryType": "basic",
+            "attribute": "strength",
+            "printedValue": 2,
+            "copies": 1
+          },
+          {
+            "entryType": "basic",
+            "attribute": "agility",
+            "printedValue": 2,
+            "copies": 2
+          },
+          {
+            "entryType": "basic",
+            "attribute": "agility",
+            "printedValue": 3,
+            "copies": 3
+          },
+          {
+            "entryType": "basic",
+            "attribute": "magecraft",
+            "printedValue": 2,
+            "copies": 1
+          },
+          {
+            "entryType": "basic",
+            "attribute": "magecraft",
+            "printedValue": 3,
+            "copies": 1
+          },
+          {
+            "entryType": "basic",
+            "attribute": "magecraft",
+            "printedValue": 4,
+            "copies": 1
+          },
+          {
+            "entryType": "named",
+            "attribute": "special",
+            "cardId": "basic.preparation",
+            "copies": 2
+          }
+        ],
+        "attributeCounts": {
+          "strength": 2,
+          "agility": 5,
+          "magecraft": 3,
+          "special": 2
+        }
+      },
+      "skillCardIds": [
+        "servant.carmilla.skill.sc-carmilla-1",
+        "servant.carmilla.skill.sc-carmilla-2",
+        "servant.carmilla.skill.sc-carmilla-3"
+      ],
+      "linkedCards": {
+        "generated": []
+      },
+      "capability": {
+        "status": "HOST_ADJUDICATED",
+        "hostRulingReason": "Authoring servant converted for seven-player product playtest."
+      },
+      "source": {
+        "htmPath": "chm-extract/卡米拉.htm",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.carmilla.skill.sc-carmilla-1.png",
+        "imageIndex": 0,
+        "reviewedAgainstImage": true
+      }
+    },
+    {
       "id": "servant.darius",
       "name": "大流士三世",
       "classTag": "Berserker",
@@ -5337,6 +5420,96 @@
       "source": {
         "htmPath": "chm-extract/比利小子.htm",
         "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_155422_859.png",
+        "imageIndex": 3,
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "servant.carmilla.overview",
+      "name": "卡米拉",
+      "cardType": "servant_overview",
+      "capability": {
+        "status": "FULL"
+      },
+      "source": {
+        "htmPath": "chm-extract/卡米拉.htm",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.carmilla.skill.sc-carmilla-1.png",
+        "imageIndex": 0,
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "servant.carmilla.skill.sc-carmilla-1",
+      "name": "吸血",
+      "cardType": "servant_skill",
+      "attribute": "strength",
+      "attributes": [
+        "strength"
+      ],
+      "printedValue": 1,
+      "printedCost": 0,
+      "printedText": "你拥有的魔力少于8点也可以使用此牌。\n浴血重生-被动：当你【败北】时，你可以花费3点战果并将此牌移除游戏，若如此做，你无视【败北】至回合结束。\n战斗阶段：从一名你战斗中的胜者处偷取2点魔力。",
+      "timing": [
+        "action"
+      ],
+      "capability": {
+        "status": "HOST_ADJUDICATED",
+        "hostRulingReason": "Compiled from authoring archive for product playtest display; detailed automation remains in the rules interpreter."
+      },
+      "source": {
+        "htmPath": "chm-extract/卡米拉.htm",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.carmilla.skill.sc-carmilla-2.png",
+        "imageIndex": 1,
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "servant.carmilla.skill.sc-carmilla-2",
+      "name": "拷问技术",
+      "cardType": "servant_skill",
+      "attribute": "magecraft",
+      "attributes": [
+        "magecraft"
+      ],
+      "printedValue": 4,
+      "printedCost": 0,
+      "printedText": "被动：当一名被你上回合以【吸血】偷取过魔力的玩家即将于前哨阶段进行部署时，若可能，你可以花费2点魔力为其选定部署的位置。\n战斗阶段：激活一张你的交战对手的暗置攻击，若此牌为基础攻击，你获得其控制权直至回合结束。",
+      "timing": [
+        "action"
+      ],
+      "capability": {
+        "status": "HOST_ADJUDICATED",
+        "hostRulingReason": "Compiled from authoring archive for product playtest display; detailed automation remains in the rules interpreter."
+      },
+      "source": {
+        "htmPath": "chm-extract/卡米拉.htm",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.carmilla.skill.sc-carmilla-3.png",
+        "imageIndex": 2,
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "servant.carmilla.skill.sc-carmilla-3",
+      "name": "幻想铁处女",
+      "cardType": "servant_skill",
+      "attribute": "special",
+      "attributes": [
+        "special",
+        "special"
+      ],
+      "printedValue": 10,
+      "printedCost": 7,
+      "printedText": "【真名解放】\n战斗阶段：战斗结束后，偷取一名合计威力低于你的你战斗中的败者3点战果。你无法偷取你使用了【拷问技术】的战斗阶段能力的玩家。",
+      "timing": [
+        "action"
+      ],
+      "capability": {
+        "status": "HOST_ADJUDICATED",
+        "hostRulingReason": "Compiled from authoring archive for product playtest display; detailed automation remains in the rules interpreter."
+      },
+      "source": {
+        "htmPath": "chm-extract/卡米拉.htm",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.carmilla.png",
         "imageIndex": 3,
         "reviewedAgainstImage": true
       }
@@ -23306,6 +23479,299 @@
         "destinationZone": "attack_area",
         "initialZone": "skill"
       },
+      "servant.carmilla.skill.sc-carmilla-1": {
+        "id": "servant.carmilla.skill.sc-carmilla-1",
+        "name": "吸血",
+        "cardType": "servant_skill",
+        "cardFace": {
+          "typeLabel": "力量",
+          "attributes": [
+            "力量"
+          ],
+          "cost": 0,
+          "basePower": 1
+        },
+        "playTiming": {
+          "phase": "action",
+          "window": "controller_play_card_window"
+        },
+        "playRequirements": [],
+        "abilities": [
+          {
+            "id": "servant.carmilla.skill.sc-carmilla-1.bloodbath-rebirth",
+            "kind": "passive",
+            "printedClause": "浴血重生-被动：当你【败北】时，你可以花费3点战果并将此牌移除游戏，若如此做，你无视【败北】至回合结束。",
+            "activation": {},
+            "conditions": [],
+            "targets": [],
+            "effects": [],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": []
+            }
+          },
+          {
+            "id": "servant.carmilla.skill.sc-carmilla-1.vampirism",
+            "kind": "optional_trigger",
+            "printedClause": "战斗阶段：从一名你战斗中的胜者处偷取2点魔力。",
+            "activation": {
+              "phase": "combat",
+              "trigger": "after_battle_result_determined",
+              "requiresSourceState": "active"
+            },
+            "conditions": [],
+            "targets": [
+              {
+                "id": "vampirism_winner",
+                "type": "player",
+                "selector": "all_opponents",
+                "count": {
+                  "min": 1,
+                  "max": 1
+                },
+                "visibility": "owner_only"
+              }
+            ],
+            "effects": [
+              {
+                "type": "adjust_mana",
+                "targetRef": "vampirism_winner",
+                "amount": -2
+              },
+              {
+                "type": "adjust_mana",
+                "player": "controller",
+                "amount": 2
+              }
+            ],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "opens": "after_battle_result_determined",
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": []
+            }
+          }
+        ],
+        "mode": "automatic",
+        "ownerId": "servant.carmilla",
+        "playKind": "attack",
+        "destinationZone": "attack_area",
+        "initialZone": "skill"
+      },
+      "servant.carmilla.skill.sc-carmilla-2": {
+        "id": "servant.carmilla.skill.sc-carmilla-2",
+        "name": "拷问技术",
+        "cardType": "servant_skill",
+        "cardFace": {
+          "typeLabel": "魔术",
+          "attributes": [
+            "魔术"
+          ],
+          "cost": 0,
+          "basePower": 4
+        },
+        "playTiming": {
+          "phase": "action",
+          "window": "controller_play_card_window"
+        },
+        "playRequirements": [],
+        "abilities": [
+          {
+            "id": "servant.carmilla.skill.sc-carmilla-2.torture-deployment",
+            "kind": "passive",
+            "printedClause": "被动：当一名被你上回合以【吸血】偷取过魔力的玩家即将于前哨阶段进行部署时，若可能，你可以花费2点魔力为其选定部署的位置。",
+            "activation": {
+              "trigger": "while_active"
+            },
+            "conditions": [],
+            "targets": [],
+            "effects": [],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": []
+            }
+          },
+          {
+            "id": "servant.carmilla.skill.sc-carmilla-2.activate-opponent-dark-attack",
+            "kind": "phase_action",
+            "printedClause": "战斗阶段：激活一张你的交战对手的暗置攻击，若此牌为基础攻击，你获得其控制权直至回合结束。",
+            "activation": {
+              "requiresSourceState": "active",
+              "opens": "controller_combat_action_window",
+              "phase": "combat"
+            },
+            "conditions": [],
+            "targets": [],
+            "effects": [],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": []
+            }
+          }
+        ],
+        "mode": "automatic",
+        "ownerId": "servant.carmilla",
+        "playKind": "attack",
+        "destinationZone": "attack_area",
+        "initialZone": "skill"
+      },
+      "servant.carmilla.skill.sc-carmilla-3": {
+        "id": "servant.carmilla.skill.sc-carmilla-3",
+        "name": "幻想铁处女",
+        "cardType": "servant_skill",
+        "cardFace": {
+          "typeLabel": "特殊/宝具",
+          "attributes": [
+            "特殊",
+            "宝具"
+          ],
+          "cost": 7,
+          "basePower": 10
+        },
+        "playTiming": {
+          "phase": "action",
+          "window": "controller_play_card_window"
+        },
+        "playRequirements": [
+          {
+            "type": "skill_zone_mana_at_least",
+            "value": 8
+          }
+        ],
+        "abilities": [
+          {
+            "id": "sc-carmilla-3.true-name-release",
+            "kind": "declaration_reveal",
+            "printedClause": "【真名解放】",
+            "activation": {
+              "trigger": "on_use_declared",
+              "requiresSourceState": "active"
+            },
+            "conditions": [],
+            "targets": [],
+            "effects": [
+              {
+                "type": "reveal_information",
+                "subject": "controller.servant",
+                "scope": "servant_package"
+              }
+            ],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": [
+                "adjust-mana",
+                "adjust-victory-points",
+                "move-card",
+                "create-status",
+                "skip-ability"
+              ]
+            }
+          },
+          {
+            "id": "servant.carmilla.skill.sc-carmilla-3.steal-weaker-loser",
+            "kind": "optional_trigger",
+            "printedClause": "战斗阶段：战斗结束后，偷取一名合计威力低于你的你战斗中的败者3点战果。你无法偷取你使用了【拷问技术】的战斗阶段能力的玩家。",
+            "activation": {
+              "trigger": "after_battle_ended",
+              "requiresSourceState": "active"
+            },
+            "conditions": [],
+            "targets": [
+              {
+                "id": "weaker_loser",
+                "type": "player",
+                "selector": "weaker_battle_losers",
+                "count": {
+                  "min": 1,
+                  "max": 1
+                }
+              }
+            ],
+            "effects": [
+              {
+                "type": "steal_vp",
+                "target": "weaker_loser",
+                "amount": 3
+              }
+            ],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "opens": "after_battle_ended",
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": [
+                "adjust-mana",
+                "adjust-victory-points",
+                "move-card",
+                "create-status",
+                "skip-ability"
+              ]
+            }
+          }
+        ],
+        "mode": "automatic",
+        "ownerId": "servant.carmilla",
+        "playKind": "attack",
+        "destinationZone": "attack_area",
+        "initialZone": "skill"
+      },
       "master.ciel.skill.s1a": {
         "id": "master.ciel.skill.s1a",
         "name": "埋葬机关的修女",
@@ -26069,6 +26535,18 @@
           "servant.sasaki.skill.sc-sasaki-3"
         ],
         "publicInformation": {}
+      },
+      "servant.carmilla": {
+        "id": "servant.carmilla",
+        "name": "卡米拉",
+        "class": "Assassin",
+        "kind": "servant",
+        "cardIds": [
+          "servant.carmilla.skill.sc-carmilla-1",
+          "servant.carmilla.skill.sc-carmilla-2",
+          "servant.carmilla.skill.sc-carmilla-3"
+        ],
+        "publicInformation": {}
       }
     },
     "decks": {
@@ -26491,6 +26969,20 @@
         "basic.surveil",
         "basic.luck",
         "basic.luck"
+      ],
+      "servant.carmilla": [
+        "card.cardb1",
+        "card.cardb2",
+        "card.cardq2",
+        "card.cardq2",
+        "card.cardq3",
+        "card.cardq3",
+        "card.cardq3",
+        "card.carda2",
+        "card.carda3",
+        "card.carda4",
+        "basic.preparation",
+        "basic.preparation"
       ]
     },
     "fallbackCommandSpells": {
@@ -26500,11 +26992,11 @@
       "master.maiya": "master.maiya.command-spell",
       "master.irisviel": "master.irisviel.command-spell"
     },
-    "definitionHash": "4b97b6bd1a0b4937c8a1f53a032d27110fdcd75ecdaa0bc53eecd63ad6dc06bd",
+    "definitionHash": "57611471ef65ba3e71f9e9adc1bb246ec3598423714275a9a0fa36d5bcad679d",
     "contentIdentity": {
       "packId": "fd-playtest-v1",
       "version": 1,
-      "definitionHash": "4b97b6bd1a0b4937c8a1f53a032d27110fdcd75ecdaa0bc53eecd63ad6dc06bd"
+      "definitionHash": "57611471ef65ba3e71f9e9adc1bb246ec3598423714275a9a0fa36d5bcad679d"
     },
     "sourceMap": {
       "master.kayneth.skill.double-master": {
@@ -28907,97 +29399,157 @@
         "abilityIndex": 0,
         "path": "archives[36].cards[2].abilities[0]"
       },
-      "master.ciel.skill.s1a": {
-        "archiveId": "master.ciel",
+      "servant.carmilla.skill.sc-carmilla-1": {
+        "archiveId": "servant.carmilla",
         "archiveIndex": 37,
         "cardIndex": 0,
         "path": "archives[37].cards[0]"
       },
-      "master.ciel.skill.s1a#s1a.game-start-skill-provisioning": {
-        "archiveId": "master.ciel",
+      "servant.carmilla.skill.sc-carmilla-1#servant.carmilla.skill.sc-carmilla-1.bloodbath-rebirth": {
+        "archiveId": "servant.carmilla",
         "archiveIndex": 37,
         "cardIndex": 0,
         "abilityIndex": 0,
         "path": "archives[37].cards[0].abilities[0]"
       },
-      "master.ciel.skill.s2": {
-        "archiveId": "master.ciel",
+      "servant.carmilla.skill.sc-carmilla-1#servant.carmilla.skill.sc-carmilla-1.vampirism": {
+        "archiveId": "servant.carmilla",
+        "archiveIndex": 37,
+        "cardIndex": 0,
+        "abilityIndex": 1,
+        "path": "archives[37].cards[0].abilities[1]"
+      },
+      "servant.carmilla.skill.sc-carmilla-2": {
+        "archiveId": "servant.carmilla",
         "archiveIndex": 37,
         "cardIndex": 1,
         "path": "archives[37].cards[1]"
       },
-      "master.ciel.skill.s2#exorcism-uncontested-win": {
-        "archiveId": "master.ciel",
+      "servant.carmilla.skill.sc-carmilla-2#servant.carmilla.skill.sc-carmilla-2.torture-deployment": {
+        "archiveId": "servant.carmilla",
         "archiveIndex": 37,
         "cardIndex": 1,
         "abilityIndex": 0,
         "path": "archives[37].cards[1].abilities[0]"
       },
-      "master.ciel.skill.s2#clerical-convenience": {
-        "archiveId": "master.ciel",
+      "servant.carmilla.skill.sc-carmilla-2#servant.carmilla.skill.sc-carmilla-2.activate-opponent-dark-attack": {
+        "archiveId": "servant.carmilla",
         "archiveIndex": 37,
         "cardIndex": 1,
         "abilityIndex": 1,
         "path": "archives[37].cards[1].abilities[1]"
       },
-      "master.shiki-ryougi.skill.s1a": {
-        "archiveId": "master.shiki-ryougi",
+      "servant.carmilla.skill.sc-carmilla-3": {
+        "archiveId": "servant.carmilla",
+        "archiveIndex": 37,
+        "cardIndex": 2,
+        "path": "archives[37].cards[2]"
+      },
+      "servant.carmilla.skill.sc-carmilla-3#sc-carmilla-3.true-name-release": {
+        "archiveId": "servant.carmilla",
+        "archiveIndex": 37,
+        "cardIndex": 2,
+        "abilityIndex": 0,
+        "path": "archives[37].cards[2].abilities[0]"
+      },
+      "servant.carmilla.skill.sc-carmilla-3#servant.carmilla.skill.sc-carmilla-3.steal-weaker-loser": {
+        "archiveId": "servant.carmilla",
+        "archiveIndex": 37,
+        "cardIndex": 2,
+        "abilityIndex": 1,
+        "path": "archives[37].cards[2].abilities[1]"
+      },
+      "master.ciel.skill.s1a": {
+        "archiveId": "master.ciel",
         "archiveIndex": 38,
         "cardIndex": 0,
         "path": "archives[38].cards[0]"
       },
-      "master.shiki-ryougi.skill.s1a#s1a.game-start-skill-provisioning": {
-        "archiveId": "master.shiki-ryougi",
+      "master.ciel.skill.s1a#s1a.game-start-skill-provisioning": {
+        "archiveId": "master.ciel",
         "archiveIndex": 38,
         "cardIndex": 0,
         "abilityIndex": 0,
         "path": "archives[38].cards[0].abilities[0]"
       },
-      "master.shiki-ryougi.skill.s3": {
-        "archiveId": "master.shiki-ryougi",
+      "master.ciel.skill.s2": {
+        "archiveId": "master.ciel",
         "archiveIndex": 38,
         "cardIndex": 1,
         "path": "archives[38].cards[1]"
       },
-      "master.shiki-ryougi.skill.s3#required-additional-play": {
-        "archiveId": "master.shiki-ryougi",
+      "master.ciel.skill.s2#exorcism-uncontested-win": {
+        "archiveId": "master.ciel",
         "archiveIndex": 38,
         "cardIndex": 1,
         "abilityIndex": 0,
         "path": "archives[38].cards[1].abilities[0]"
       },
-      "master.shiki-ryougi.skill.s3#same-battlefield-private-hand-return": {
-        "archiveId": "master.shiki-ryougi",
+      "master.ciel.skill.s2#clerical-convenience": {
+        "archiveId": "master.ciel",
         "archiveIndex": 38,
         "cardIndex": 1,
         "abilityIndex": 1,
         "path": "archives[38].cards[1].abilities[1]"
       },
-      "master.shirou-emiya.skill.s2": {
-        "archiveId": "master.shirou-emiya",
+      "master.shiki-ryougi.skill.s1a": {
+        "archiveId": "master.shiki-ryougi",
         "archiveIndex": 39,
         "cardIndex": 0,
         "path": "archives[39].cards[0]"
       },
-      "master.shirou-emiya.skill.s2#s2.game-start-skill-provisioning": {
-        "archiveId": "master.shirou-emiya",
+      "master.shiki-ryougi.skill.s1a#s1a.game-start-skill-provisioning": {
+        "archiveId": "master.shiki-ryougi",
         "archiveIndex": 39,
         "cardIndex": 0,
         "abilityIndex": 0,
         "path": "archives[39].cards[0].abilities[0]"
       },
-      "card.derived.master.shirou-emiya.ganjiang-moye": {
-        "archiveId": "master.shirou-emiya",
+      "master.shiki-ryougi.skill.s3": {
+        "archiveId": "master.shiki-ryougi",
         "archiveIndex": 39,
         "cardIndex": 1,
         "path": "archives[39].cards[1]"
       },
-      "card.derived.master.shirou-emiya.ganjiang-moye#ganjiang-moye.append-only": {
-        "archiveId": "master.shirou-emiya",
+      "master.shiki-ryougi.skill.s3#required-additional-play": {
+        "archiveId": "master.shiki-ryougi",
         "archiveIndex": 39,
         "cardIndex": 1,
         "abilityIndex": 0,
         "path": "archives[39].cards[1].abilities[0]"
+      },
+      "master.shiki-ryougi.skill.s3#same-battlefield-private-hand-return": {
+        "archiveId": "master.shiki-ryougi",
+        "archiveIndex": 39,
+        "cardIndex": 1,
+        "abilityIndex": 1,
+        "path": "archives[39].cards[1].abilities[1]"
+      },
+      "master.shirou-emiya.skill.s2": {
+        "archiveId": "master.shirou-emiya",
+        "archiveIndex": 40,
+        "cardIndex": 0,
+        "path": "archives[40].cards[0]"
+      },
+      "master.shirou-emiya.skill.s2#s2.game-start-skill-provisioning": {
+        "archiveId": "master.shirou-emiya",
+        "archiveIndex": 40,
+        "cardIndex": 0,
+        "abilityIndex": 0,
+        "path": "archives[40].cards[0].abilities[0]"
+      },
+      "card.derived.master.shirou-emiya.ganjiang-moye": {
+        "archiveId": "master.shirou-emiya",
+        "archiveIndex": 40,
+        "cardIndex": 1,
+        "path": "archives[40].cards[1]"
+      },
+      "card.derived.master.shirou-emiya.ganjiang-moye#ganjiang-moye.append-only": {
+        "archiveId": "master.shirou-emiya",
+        "archiveIndex": 40,
+        "cardIndex": 1,
+        "abilityIndex": 0,
+        "path": "archives[40].cards[1].abilities[0]"
       }
     }
   }

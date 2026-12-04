@@ -59,7 +59,7 @@ describe('Selective servant production intake on the real seven-seat roster', ()
   });
   it('registers each approved incoming servant in the production pack and generated pool', () => {
     const manifest=JSON.parse(readFileSync('data/packs/fd-playtest-v1/pack.json','utf8'));
-    expect(manifest.authoringServantFiles).toHaveLength(30);
+    expect(manifest.authoringServantFiles).toHaveLength(31);
     for(const id of incoming){
       expect(manifest.authoringServantFiles).toContain(`data/authoring/servants/${id}.json`);
       expect(library.rules.decks[id]).toHaveLength(12);

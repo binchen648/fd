@@ -1,3 +1,5 @@
+import { attachCarmillaNurseryRestartHistory, captureCarmillaNurseryRestartHistory, CARMILLA_BLOODBATH, CARMILLA_BLOODBATH_COST, buildCarmillaBloodbathWindow, isCarmillaBloodbathWindow, rememberCarmillaPresenceWitness, validCarmillaBloodbathWindow } from './carmilla-native-bloodbath';
+import { CARMILLA_VAMPIRISM, CARMILLA_WINNER, isCarmillaVampirism, vampirismReceiptKey, vampirismTransferAmount, vampirismTrustedWinners } from './carmilla-vampirism';
 import { THRUD, THRUD_CLOSE_IDS, THRUD_TERMINAL, isThrudTerminalAbility } from './thrud-terminal-close';
 import { firstActivationStoredValueId, hasFirstActivationRoundInitializer, recordFirstActivationRound } from './first-activation-value';
 import { containsReactionCounterPrivilegedNode, isAcceptedReactionCounterCapabilityAbility, isAcceptedReactionCounterPlayHandAbility,
@@ -8,7 +10,7 @@ import { isManaGainForbiddenByActiveSourceLocationAura, isAcceptedSourceLocation
   sourceLocationBasicAttackBasePowerMultiplier, SOURCE_LOCATION_BASE_POWER_ATTRIBUTES, type SourceLocationBasePowerAttribute } from './source-location-castle';
 import { isAcceptedBattlePaidCostRefundAbility, grantedBasicDoubleRemoveAbility, isEventBattleOpponentAttackConstraint, isGainManaEqualSelectedPaidCostEffect, isGrantedBasicDoubleRemoveEffect, isSourceRevealedCondition, physicalCardWasRevealed } from './revealed-card-mechanics';
 import { cardsCanPlayTogether, isActiveDefeatIgnoreAbility, isCrowdedTerminalCloseAbility, terminalBattleOpponentCount } from './play-alone-defeat-residual';
-import { addManaTransactionRoundPower, acceptedManaTransactionAbilityAtSource, containsManaTransactionPrivilegedNode, isAcceptedManaTransactionAbility, isAcceptedGrantSameLocationOpponentsManaAbility, isAcceptedLoseAllManaRoundPowerAbility, isAcceptedSelfManaOverflowPowerCloseAbility, GRANT_SAME_LOCATION_OPPONENTS_MANA_EFFECT, LOSE_ALL_MANA_ROUND_POWER_EFFECT } from './mana-transaction-capability';
+import { addManaTransactionRoundPower, acceptedManaTransactionAbilityAtSource, containsManaTransactionPrivilegedNode, isAcceptedManaTransactionAbility, isAcceptedOpponentManaOverflowDefeatAbility, isAcceptedGrantSameLocationOpponentsManaAbility, isAcceptedLoseAllManaRoundPowerAbility, isAcceptedSelfManaOverflowPowerCloseAbility, GRANT_SAME_LOCATION_OPPONENTS_MANA_EFFECT, LOSE_ALL_MANA_ROUND_POWER_EFFECT } from './mana-transaction-capability';
 import { containsDeckRecycleReplayGrowthPrivilegedNode, isAcceptedDeckRecycleReplayGrowthAbility, isAcceptedAutomaticRecycleKeepGainCounterAbility, isAcceptedSpendCounterIgnoreBattleLossAbility, isAcceptedDiscardBasicReplayCounterAbility, isAcceptedPhysicalCardReplayGrowthAbility } from './deck-recycle-replay-growth-capability';
 import { effectiveCardDefinition, dissolveTemporaryAttacks, temporaryCopySource, isClosedTemporarySource, isTemporaryContinuationAnchor, dissolvedTemporarySource, hasTemporaryCopyTarget, hasOnlyRoundHandVisibilityLifecycle } from './temporary-attacks';
 import { isCloseActiveControlledCardRequirement, isRoundPlayBonusEffect, optionalRoundPlays } from './round-play-bonus';
@@ -576,6 +578,32 @@ export function getReachableLocationsAlongArrows(s: GameState, from: string, max
   }
   return result;
 }
+const CARMILLA_IRON_MAIDEN = 'servant.carmilla.skill.sc-carmilla-3.steal-weaker-loser';
+const CARMILLA_IRON_MAIDEN_PRINT = '战斗阶段：战斗结束后，偷取一名合计威力低于你的你战斗中的败者3点战果。你无法偷取你使用了【拷问技术】的战斗阶段能力的玩家。';
+const CARMILLA_TORTURE_COMBAT = 'servant.carmilla.skill.sc-carmilla-2.activate-opponent-dark-attack';
+
+function isPrintedCarmillaIronMaiden(s: GameState, ctx: EffectContext): boolean {
+  const authored = definition(s, ctx.sourceCardId)?.abilities.find(a => a.id === ctx.abilityId);
+  return ctx.abilityId === CARMILLA_IRON_MAIDEN && authored?.printedClause === CARMILLA_IRON_MAIDEN_PRINT;
+}
+
+function carmillaTortureCombatVictims(s: GameState, controllerId: string): Set<string> {
+  const r = runtime(s);
+  const round = String(s.round.roundNumber);
+  return new Set(r.events.flatMap(event => {
+    const victimId = event.details?.affectedControllerId;
+    const source = event.sourceCardId && s.cards.find(c => c.instanceId === event.sourceCardId);
+    const target = event.cardInstanceId && s.cards.find(c => c.instanceId === event.cardInstanceId);
+    if (event.type !== 'carmilla_torture_combat_resolved' || event.playerId !== controllerId ||
+        event.abilityId !== CARMILLA_TORTURE_COMBAT || event.details?.round !== round ||
+        !source || source.definitionId !== 'servant.carmilla.skill.sc-carmilla-2' || !target ||
+        !victimId || victimId === controllerId || !s.players.some(p => p.id === victimId) ||
+        !definition(s, source.instanceId)?.abilities.some(a => a.id === CARMILLA_TORTURE_COMBAT &&
+          a.kind === 'phase_action' && a.activation.phase === 'combat')) return [];
+    return [victimId];
+  }));
+}
+
 function constraint(s: GameState, ctx: EffectContext, candidate: CardInstance, c: RuleNode): boolean {
   const d = runtime(s).pack.cards[candidate.definitionId];
   switch (c.type) {
@@ -681,16 +709,20 @@ export function selectorPlayerIds(s: GameState, ctx: EffectContext, selector: st
     case 'weaker_battle_losers': {
       const event = ctx.event;
       const snapshots = runtime(s).trustedBattleResultSnapshots ?? {};
-      const snapshot = (event?.resultId ? snapshots[event.resultId] : undefined) ??
-        Object.values(snapshots).find(snap =>
-          snap.battlePhaseResolutionId === `battle-phase:${s.round.roundNumber}` &&
-          snap.battleParticipantIds.includes(controller.id),
-        );
+      const phaseId = `battle-phase:${s.round.roundNumber}`;
+      const fullPrint = isPrintedCarmillaIronMaiden(s, ctx);
+      const candidateSnapshots = Object.values(snapshots).filter(snap => snap.battlePhaseResolutionId === phaseId &&
+        snap.battleParticipantIds.includes(controller.id) && (!fullPrint || event?.resultIds?.includes(snap.resultId)));
+      if (fullPrint && (event?.type !== 'after_battle_ended' || event.id !== `${phaseId}:after_battle_ended` ||
+          event.battlePhaseResolutionId !== phaseId || candidateSnapshots.length !== 1)) return [];
+      const snapshot = fullPrint ? candidateSnapshots[0] :
+        (event?.resultId ? snapshots[event.resultId] : undefined) ?? candidateSnapshots[0];
       const powers = snapshot?.battleParticipantPowers;
       if (!snapshot || !powers || !Number.isFinite(powers[controller.id])) return [];
       const controllerPower = powers[controller.id]!;
+      const protectedVictims = fullPrint ? carmillaTortureCombatVictims(s, controller.id) : new Set<string>();
       return snapshot.loserIds.filter(loserId =>
-        loserId !== controller.id &&
+        loserId !== controller.id && !protectedVictims.has(loserId) &&
         Number.isFinite(powers[loserId]) &&
         powers[loserId]! < controllerPower,
       );
@@ -1426,7 +1458,18 @@ function canPlaySelectedEffectCard(s: GameState, ctx: EffectContext, effect: Rul
   return discount === 0 || Math.max(0, cardManaCost(s, instanceId) - discount) <= player(s, ctx.controllerId).mana;
 }
 
+function carmillaVampirismCandidates(s: GameState, ctx: EffectContext): string[] {
+  const a = abilityDefinition(s, ctx.sourceCardId, ctx.abilityId);
+  const winners = isCarmillaVampirism(a) ? vampirismTrustedWinners(s, ctx.sourceCardId, ctx.controllerId, ctx.event) : [];
+  return winners.filter(id => {
+    const donor = s.players.find(candidate => candidate.id === id && candidate.status === 'active');
+    return !!donor && !isProtectedFromOpponentEffects(s, id, ctx.controllerId) &&
+      vampirismTransferAmount(s, ctx, donor.mana) > 0;
+  });
+}
 function candidates(s: GameState, ctx: EffectContext, target: RuleNode): string[] {
+  if (ctx.abilityId === CARMILLA_VAMPIRISM)
+    return target.id === CARMILLA_WINNER ? carmillaVampirismCandidates(s, ctx) : [];
   if (ctx.abilityId === HILDR_RECALL_ABILITY) {
     const hildr = abilityDefinition(s, ctx.sourceCardId, ctx.abilityId);
     if (!isHildrRecallAbility(hildr)) return [];
@@ -2190,8 +2233,103 @@ function activationContractFailure(s:GameState,sourceId:string,a:AuthoringAbilit
  if((normalizeSquareAccelPlan(a)||normalizeSealPlan(a,definition(s,sourceId)?.cardType)?.kind==='movement')&&!hasMandatoryTargetAvailability(s,ctx,a))return {code:'no_legal_target',message:'Required target or mandatory continuation is unavailable'};
  return undefined;
 }
+const CARMILLA_TORTURE = 'servant.carmilla.skill.sc-carmilla-2.activate-opponent-dark-attack';
+const CARMILLA_TORTURE_CARD = 'servant.carmilla.skill.sc-carmilla-2';
+const CARMILLA_TORTURE_PRINT = '战斗阶段：激活一张你的交战对手的暗置攻击，若此牌为基础攻击，你获得其控制权直至回合结束。';
+const CARMILLA_TORTURE_TARGET = {id:'carmilla_opponent_dark_attack_slot',type:'card_instance',count:{min:0,max:1}};
+const carmillaLease = (round:number,id:string) => 'carmilla-control:' + round + ':' + id;
+
+function carmillaTortureAvailable(s:GameState,ctx:EffectContext):boolean {
+  const src=s.cards.find(c=>c.instanceId===ctx.sourceCardId);
+  const actor=s.players.find(p=>p.id===ctx.controllerId);
+  const def=src && definition(s,src.instanceId);
+  const a=def?.abilities.find(a=>a.id===CARMILLA_TORTURE);
+  return ctx.abilityId===CARMILLA_TORTURE && actor?.status==='active' && actor.servantCardId==='servant.carmilla' &&
+    s.round.prioritySeat===actor.seat && phase(s)==='combat' && isBattlefield(s,actor.locationId) &&
+    src?.ownerPlayerId===actor.id && src.controllerPlayerId===actor.id && src.zone==='attack_area' && active(s,src.instanceId) &&
+    !runtime(s).cardState[src.instanceId]?.faceDown && def?.id===CARMILLA_TORTURE_CARD && def.cardType==='servant_skill' &&
+    a?.printedClause===CARMILLA_TORTURE_PRINT && a.kind==='phase_action' && a.activation.phase==='combat' &&
+    a.activation.opens==='controller_combat_action_window' && a.activation.requiresSourceState==='active' &&
+    Object.keys(a.activation).length===3 && a.execution.mode==='automatic' && !a.execution.allowedOperations.length &&
+    [a.effects,a.targets,a.conditions,a.creates,a.cost,a.ruleModifiers,a.bindings??[]].every(nodes=>!nodes.length) &&
+    [a.limit,a.visibility,a.lifecycle].every(node=>!Object.keys(node).length) && !runtime(s).preventEffects;
+}
+function isDemonstrablyDarkAttackPlay(s:GameState,c:CardInstance):boolean {
+  const r=runtime(s), state=r.cardState[c.instanceId];
+  if (state?.faceDown!==true || state.active || state.revealedByFaceUpPlay ||
+    (r.cardExposureLedger??[]).some(e=>e.instanceId===c.instanceId && e.scope==='public' &&
+      e.firstExposedRound===s.round.roundNumber)) return false;
+  const facts=r.attackPlayFacts??[];
+  for(let i=facts.length-1;i>=0;i--){
+    const play=facts[i]!;
+    if (play.instanceId!==c.instanceId || play.round!==s.round.roundNumber) continue;
+    return play.faceDown && play.definitionId===c.definitionId && play.playerId===c.controllerPlayerId;
+  }
+  return false;
+}
+function carmillaDarkSlots(s:GameState,ctx:EffectContext):string[] {
+  if (!carmillaTortureAvailable(s,ctx)) return [];
+  const actor=player(s,ctx.controllerId);
+  return s.cards.flatMap((c,i)=>{
+    const opp=s.players.find(p=>p.id===c.controllerPlayerId);
+    return c.zone==='attack_area' && isDemonstrablyDarkAttackPlay(s,c) &&
+      cardPlayClassification(s,c.instanceId).playKind==='attack' && opp?.status==='active' && opp.id!==actor.id &&
+      sameBattlefield(s,actor.locationId,opp.locationId) && !isProtectedFromOpponentEffects(s,opp.id,actor.id)
+      ? ['hidden-field-'+i]:[];
+  });
+}
+function validCarmillaTortureDecision(s:GameState,d:PendingDecision):boolean {
+  return !d.interaction && d.controllerId===d.context.controllerId && !d.context.event &&
+    d.context.abilityId===CARMILLA_TORTURE && !Object.keys(d.context.variables).length &&
+    !Object.keys(d.context.selections).length && !d.remainingEffects.length && d.min===0 && d.max===1 &&
+    d.candidates.length>0 && exactRestoreValue(d.target,CARMILLA_TORTURE_TARGET) &&
+    exactRestoreValue(d.candidates,carmillaDarkSlots(s,d.context));
+}
+function chooseCarmillaTorture(s:GameState,d:PendingDecision,chosen:string[]):void {
+  if (!validCarmillaTortureDecision(s,d) || !Array.isArray(chosen) || chosen.length>1 ||
+    chosen.some(id=>!d.candidates.includes(id))) reject('illegal_target','Carmilla Torture dark attack slot is unavailable');
+  const r=runtime(s);
+  delete r.pendingDecision;
+  if (!chosen.length) return;
+  const c=s.cards[Number(chosen[0]!.slice('hidden-field-'.length))]!;
+  const target=r.cardState[c.instanceId]!;
+  const previousController=c.controllerPlayerId;
+  target.active=true;
+  target.faceDown=false;
+  delete target.facedownActivatedInCombatRound;
+  delete target.facedownActionUsesInCombat;
+  delete target.actionAbilityAllowedInCombatRound;
+  c.visibility={scope:'public'};
+  recordCardExposure(s,c.instanceId,'public',[],true);
+  recordFirstActivationRound(s,c.instanceId);
+  if (definition(s,c.instanceId)?.cardType==='basic_attack') {
+    c.controllerPlayerId=d.controllerId;
+    r.abilityUsage[carmillaLease(s.round.roundNumber,c.instanceId)]=1;
+  }
+  r.usedAbilities[d.context.sourceCardId+':'+CARMILLA_TORTURE]=s.round.roundNumber;
+  const phaseUse='phase_action:'+s.round.roundNumber+':'+d.context.sourceCardId+':'+CARMILLA_TORTURE;
+  r.abilityUsage[phaseUse]=(r.abilityUsage[phaseUse]??0)+1;
+  r.events.push({type:'carmilla_torture_combat_resolved',playerId:d.controllerId,
+    sourceCardId:d.context.sourceCardId,abilityId:CARMILLA_TORTURE,cardInstanceId:c.instanceId,
+    details:{round:String(s.round.roundNumber),affectedControllerId:previousController}});
+}
+function restoreCarmillaOwnership(s:GameState,round:number):void {
+  const r=runtime(s);
+  for(const c of s.cards) {
+    const key=carmillaLease(round,c.instanceId);
+    if (r.abilityUsage[key]!==1) continue;
+    delete r.abilityUsage[key];
+    // Return only control still attributable to this lease, and never modify physical owner.
+    const event=r.events.find(e=>e.type==='carmilla_torture_combat_resolved' && e.abilityId===CARMILLA_TORTURE &&
+      e.cardInstanceId===c.instanceId && e.details?.round===String(round) && e.playerId===c.controllerPlayerId);
+    if (event) c.controllerPlayerId=c.ownerPlayerId;
+  }
+}
+
 function canActivate(s: GameState, sourceId: string, a: AuthoringAbility, event?: AbilityEvent): boolean {
+  if (a.id===CARMILLA_TORTURE && (event || !carmillaDarkSlots(s,context(s,sourceId,a.id)).length)) return false;
   try {
+    if (a.id === CARMILLA_VAMPIRISM && !carmillaVampirismCandidates(s, context(s, sourceId, a.id, event)).length) return false;
     if (a.id === HILDR_RECALL_ABILITY && (!isHildrRecallAbility(a) || !hildrRecallZones(s, card(s, sourceId).controllerPlayerId, sourceId).length)) return false;
     return canActivateWithAvailableValues(s, sourceId, a, event);
   }
@@ -2794,12 +2932,19 @@ export function getLegalActions(s: GameState, playerId: string): LegalAction[] {
   const r = runtime(s); const p = s.players.find(p => p.id === playerId); if (!p || p.status !== 'active') return [];
   const pending = r.pendingDecision;
   if (pending) {
-    const projectedCandidates = pending.interaction ? pending.candidates : candidates(s, pending.context, pending.target);
+    const projectedCandidates = pending.context.abilityId===CARMILLA_TORTURE ? carmillaDarkSlots(s,pending.context) : pending.interaction ? pending.candidates : candidates(s, pending.context, pending.target);
     return pending.controllerId === playerId
       ? [{ type: 'choose_target', decisionId: pending.id, candidates: [...projectedCandidates], min: pending.min, max: pending.max }]
       : [];
   }
   const window = r.responseWindows[0];
+  if (window && isCarmillaBloodbathWindow(window)) {
+    if (window.controllerId!==playerId) return [];
+    const choice=window.choices[0];
+    return [...(choice && validCarmillaBloodbathWindow(s,window) ? [{ type:'resolve_response' as const,
+      windowId:window.id, cardInstanceId:choice.cardInstanceId, abilityId:choice.abilityId }] : []),
+      {type:'decline_this_window',windowId:window.id}];
+  }
   if (window) return window.controllerId === playerId ? [
     ...window.choices.filter(c => c.abilityId === ALBION_STARFALL_ABILITY ? window.id === starfallWindow(window.event.id) && starfallDestinations(s, context(s, c.cardInstanceId, c.abilityId, window.event)).length > 0 : (c.abilityId !== CHALDEAS_SWAP || maySwapMatchReveal(s, c.cardInstanceId, window.event)) &&
       canActivate(s, c.cardInstanceId, abilityDefinition(s, c.cardInstanceId, c.abilityId), window.event))
@@ -3830,6 +3975,25 @@ function canMoveEncounteredOpponent(s: GameState, controllerId: string, target: 
 }
 
 /** Executes one validated effect; continuation and choices are managed by executeEffects. Server-only. */
+function recordDirectEffectDefeat(s: GameState, ctx: EffectContext, battlefieldId: LocationId, targetPlayerIds: string[]): void {
+  if (!targetPlayerIds.length) return;
+  const r = runtime(s);
+  const ordinal = (r.effectDefeats ??= []).push({
+    round: s.round.roundNumber,
+    battlefieldId,
+    controllerId: ctx.controllerId,
+    sourceCardId: ctx.sourceCardId,
+    sourceDefinitionId: card(s, ctx.sourceCardId).definitionId,
+    abilityId: ctx.abilityId,
+    targetPlayerIds,
+  });
+  for (const id of targetPlayerIds) {
+    if (r.responseWindows.some(window => window.controllerId === id && isCarmillaBloodbathWindow(window))) continue;
+    const offer = buildCarmillaBloodbathWindow(s, id, ordinal);
+    if (offer) r.responseWindows.push(offer);
+  }
+}
+
 export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode): void {
   const p = player(s, ctx.controllerId); const r = runtime(s); const a = abilityDefinition(s, ctx.sourceCardId, ctx.abilityId);
   const unpreventable = a.ruleModifiers.some(m => m.rule === 'effect_prevention' && m.operation === 'ignore' && node(m.priority).tier === 'explicit_exception');
@@ -4026,17 +4190,7 @@ export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode
         reject('illegal_target', 'Defeat target left the battlefield');
       }
       const targetPlayerIds = ids.filter(id => !immuneToEffectDefeat(s, id, battlefieldId) && !isProtectedFromOpponentEffects(s, id, p.id));
-      if (targetPlayerIds.length > 0) {
-        (r.effectDefeats ??= []).push({
-          round: s.round.roundNumber,
-          battlefieldId,
-          controllerId: p.id,
-          sourceCardId: ctx.sourceCardId,
-          sourceDefinitionId: card(s, ctx.sourceCardId).definitionId,
-          abilityId: ctx.abilityId,
-          targetPlayerIds,
-        });
-      }
+      recordDirectEffectDefeat(s, ctx, battlefieldId, targetPlayerIds);
       break;
     }
     case 'defeat_player': {
@@ -4057,6 +4211,14 @@ export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode
           controllerId: ctx.controllerId, sourceCardId: ctx.sourceCardId, abilityId: ctx.abilityId, triggerEventId: event.id,
           resultId: event.resultId, battlefieldId: event.battlefieldId, participantIds: snapshot.participantIds, participantPowers: snapshot.powers, targetPlayerIds,
         });
+        for (const id of targetPlayerIds) {
+          if (r.responseWindows.some(window=>window.controllerId===id && isCarmillaBloodbathWindow(window))) continue;
+          const offer=buildCarmillaBloodbathWindow(s,id,pending.length,event.resultId);
+          if (offer) {
+            rememberCarmillaPresenceWitness(s,offer);
+            r.responseWindows.push(offer);
+          }
+        }
       }
       break;
     }
@@ -4866,6 +5028,7 @@ export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode
     }
     case 'restart_round_from_preparation': {
       if (!active(s, ctx.sourceCardId)) break;
+      const carmillaHistory=captureCarmillaNurseryRestartHistory(s,ctx);
       closeOwnAttack(s, p.id, ctx.sourceCardId);
       for (const c of s.cards) {
         if (c.zone !== 'attack_area') continue;
@@ -4943,6 +5106,7 @@ export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode
         sourceCardId: ctx.sourceCardId,
         abilityId: ctx.abilityId,
       });
+      attachCarmillaNurseryRestartHistory(s,ctx,carmillaHistory);
       break;
     }
     case 'activate_facedown_attack_in_combat': {
@@ -5090,17 +5254,7 @@ export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode
           defeatedIds.push(opp.id);
         }
       }
-      if (defeatedIds.length > 0) {
-        (r.effectDefeats ??= []).push({
-          round: s.round.roundNumber,
-          battlefieldId,
-          controllerId: p.id,
-          sourceCardId: ctx.sourceCardId,
-          sourceDefinitionId: card(s, ctx.sourceCardId).definitionId,
-          abilityId: ctx.abilityId,
-          targetPlayerIds: defeatedIds,
-        });
-      }
+      recordDirectEffectDefeat(s, ctx, battlefieldId, defeatedIds);
       r.events.push({
         type: 'engaged_opponents_mana_drained_or_defeated',
         playerId: p.id,
@@ -5209,17 +5363,7 @@ export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode
           defeatedIds.push(targetPlayer.id);
         }
       }
-      if (defeatedIds.length > 0) {
-        (r.effectDefeats ??= []).push({
-          round: s.round.roundNumber,
-          battlefieldId,
-          controllerId: p.id,
-          sourceCardId: ctx.sourceCardId,
-          sourceDefinitionId: card(s, ctx.sourceCardId).definitionId,
-          abilityId: ctx.abilityId,
-          targetPlayerIds: defeatedIds,
-        });
-      }
+      recordDirectEffectDefeat(s, ctx, battlefieldId, defeatedIds);
       r.events.push({
         type: 'attribute_controllers_defeated_and_closed',
         playerId: p.id,
@@ -6098,6 +6242,7 @@ function isBattleCloseDrawPlayInteraction(decision: PendingDecision | undefined)
 }
 
 export function isCanonicalGenericPendingDecisionForRestore(s: GameState, decision: PendingDecision): boolean {
+  if (decision.context.abilityId===CARMILLA_TORTURE) return validCarmillaTortureDecision(s,decision);
   if (decision.context.abilityId === ALBION_STARFALL_ABILITY) return validStarfallDecision(s, decision);
   if (isBattleCloseDrawPlayInteraction(decision)) return isBattleCloseDrawPlayPendingDecisionLiveValid(s, decision);
   if (decision.interaction?.kind === 'battlefield_attack_offer_choice_v1') return isBattlefieldAttackOfferPendingDecisionLiveValid(s, decision);
@@ -8800,6 +8945,37 @@ function resolveDrawTargetPlayerIds(s: GameState, ctx: EffectContext, a: Authori
 
 function executeEffects(s: GameState, ctx: EffectContext, effects: RuleNode[]): void {
   const a = abilityDefinition(s, ctx.sourceCardId, ctx.abilityId);
+  if (a.id === CARMILLA_VAMPIRISM) {
+    if (!isCarmillaVampirism(a) || !exactRestoreValue(effects, a.effects))
+      reject('resolution_failed', 'Unsupported Carmilla Vampirism transfer shape');
+    const pending = findPendingTarget(s, ctx, a, effects);
+    if (pending) { runtime(s).pendingDecision = pending; return; }
+    const selected = ctx.selections[CARMILLA_WINNER];
+    const target = selected?.[0];
+    if (selected?.length !== 1 || !target || !carmillaVampirismCandidates(s, ctx).includes(target))
+      reject('illegal_target', 'Attested winner can no longer transfer mana');
+    const event = ctx.event;
+    if (!event?.resultId || !event.battleId || !event.battlefieldId || !event.battlePhaseResolutionId)
+      reject('resolution_failed', 'Missing attested Carmilla transfer receipt identity');
+    const donor = player(s, target);
+    const donorBefore = donor.mana;
+    const amount = vampirismTransferAmount(s, ctx, donorBefore);
+    if (amount <= 0) reject('illegal_target', 'No mana can be transferred');
+    const gained = grantMana(s, ctx.controllerId, amount, {source:'generic'});
+    if (gained.actualAmount !== amount || gained.overflowAmount !== 0)
+      reject('resolution_failed', 'Transfer quote changed');
+    donor.mana -= amount; // theft is not a voluntary mana spend
+    runtime(s).abilityUsage[vampirismReceiptKey(s, ctx.sourceCardId, ctx.controllerId)] = 1;
+    runtime(s).events.push({
+      type:'carmilla_vampirism_mana_transferred', playerId:target, controllerId:ctx.controllerId,
+      sourceCardId:ctx.sourceCardId, abilityId:a.id, resource:'mana', delta:amount,
+      before:donorBefore, after:donor.mana,
+      resultId:event.resultId, battleId:event.battleId, battlefieldId:event.battlefieldId,
+      battlePhaseResolutionId:event.battlePhaseResolutionId, triggerEventId:event.id,
+      visibility:ctx.controllerId,
+    });
+    return;
+  }
   if (containsCommanderLifecyclePrivilegedNode(a) && !isAcceptedCommanderLifecyclePrivilegedAbility(a)) {
     reject('resolution_failed', 'Unsupported definition-set relocation/recall/retrigger semantic shape');
   }
@@ -9793,6 +9969,33 @@ function processEventWithinDispatch(s: GameState, event: AbilityEvent): void {
   }
 }
 /** Trusted backend event hook. Events are not part of AbilityCommand. */
+/** Mana overflow is authored elsewhere but records the same exact direct defeat fact.
+ * Observe it only at authoritative transaction boundaries, never during quotations.
+ */
+export function offerCarmillaBloodbathFromManaOverflow(s: GameState, firstNewOrdinalIndex: number): void {
+  const r = s.abilityRuntime;
+  if (!r || !r.effectDefeats || r.effectDefeats.length <= firstNewOrdinalIndex) return;
+  for (let i = firstNewOrdinalIndex; i < r.effectDefeats.length; i++) {
+    const fact = r.effectDefeats[i]!;
+    const producer = r.pack.cards[fact.sourceDefinitionId]?.abilities.find(a => a.id === fact.abilityId);
+    if (!producer || !isAcceptedOpponentManaOverflowDefeatAbility(producer)) continue;
+    for (const target of fact.targetPlayerIds) {
+      if (r.responseWindows.some(w => w.controllerId === target && isCarmillaBloodbathWindow(w))) continue;
+      const offer = buildCarmillaBloodbathWindow(s, target, i+1);
+      if (offer) r.responseWindows.push(offer);
+    }
+  }
+}
+
+function pruneCarmillaBloodbathWindows(s: GameState): void {
+  const r = runtime(s);
+  if (r.responseWindows.some(isCarmillaBloodbathWindow)) {
+    // Another authoritative effect may move the actor or consume their VP
+    // before the queued optional response ever becomes current.
+    r.responseWindows = r.responseWindows.filter(w => !isCarmillaBloodbathWindow(w) || validCarmillaBloodbathWindow(s, w));
+  }
+}
+
 export function processAbilityEvent(s: GameState, event: AbilityEvent): void {
   const battleRuntime = s.abilityRuntime;
   if (event.type === 'after_battle_ended' && battleRuntime?.pendingBattleTerminalEvent?.id === event.id &&
@@ -9807,6 +10010,8 @@ export function processAbilityEvent(s: GameState, event: AbilityEvent): void {
   copyBattleCloseDrawPlayServerAuthority(s, copy);
   processEvent(copy, event);
   dissolveTemporaryAttacks(copy, { expireAtRoundEnd: false });
+  offerCarmillaBloodbathFromManaOverflow(copy, s.abilityRuntime?.effectDefeats?.length ?? 0);
+  pruneCarmillaBloodbathWindows(copy);
   runtime(copy).revision++;
   Object.assign(s, copy);
   copyBattlefieldAttackOfferServerAuthority(copy, s);
@@ -9819,6 +10024,8 @@ export function processAbilitySystemEvent(s: GameState, label: string, event: Om
   copyBattleCloseDrawPlayServerAuthority(s, copy);
   processEvent(copy, { ...event, id: nextId(copy, label) });
   dissolveTemporaryAttacks(copy, { expireAtRoundEnd: false });
+  offerCarmillaBloodbathFromManaOverflow(copy, s.abilityRuntime?.effectDefeats?.length ?? 0);
+  pruneCarmillaBloodbathWindows(copy);
   runtime(copy).revision++;
   Object.assign(s, copy);
   copyBattlefieldAttackOfferServerAuthority(copy, s);
@@ -9863,6 +10070,7 @@ export function advanceAbilityPhase(s: GameState, next: PhaseName, round = s.rou
   const copy = structuredClone(s);
   copyBattlefieldAttackOfferServerAuthority(s, copy);
   copyBattleCloseDrawPlayServerAuthority(s, copy);
+  if (next === 'round_end' || round > s.round.roundNumber) restoreCarmillaOwnership(copy,s.round.roundNumber);
   if (round > s.round.roundNumber) {
     expireTemporaryServantConcealment(copy);
     expireBattleCloseDrawPlayAuthorityBeforeRound(copy, round);
@@ -10344,7 +10552,7 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
   if (projectedAbilityStates.length) view.abilityStates = projectedAbilityStates;
   if (d) {
     if (d.controllerId === viewerId) {
-      const projectedCandidates = d.interaction ? d.candidates : candidates(s, d.context, d.target).filter(id => d.candidates.includes(id));
+      const projectedCandidates = d.context.abilityId===CARMILLA_TORTURE ? carmillaDarkSlots(s,d.context) : d.interaction ? d.candidates : candidates(s, d.context, d.target).filter(id => d.candidates.includes(id));
       const playBudget = pendingPlayBudget(s, d, projectedCandidates);
       const sourceCardInstanceId = d.interaction?.sourceCardInstanceId ?? d.context.sourceCardId;
       // An opaque battlefield slot is not a visible source identity.
@@ -10462,12 +10670,19 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
       }
       if (!legal.some(a => a.type === command.type && a.cardInstanceId === command.cardInstanceId && a.abilityId === command.abilityId)) reject('illegal_action', 'Ability is not available');
       const ctx = context(s, command.cardInstanceId, command.abilityId); ctx.variables = command.variables ?? {};
-      executeAbility(s, ctx); break;
+      if (ctx.abilityId===CARMILLA_TORTURE) {
+        const slots=carmillaDarkSlots(s,ctx);
+        if (!slots.length || Object.keys(ctx.variables).length) reject('illegal_action','Carmilla Torture is unavailable');
+        r.pendingDecision={id:nextId(s,'carmilla-torture'),controllerId:playerId,target:CARMILLA_TORTURE_TARGET,
+          candidates:slots,min:0,max:1,context:ctx,remainingEffects:[]};
+      } else executeAbility(s, ctx);
+      break;
     }
     case 'choose_target': {
       const d = r.pendingDecision;
       if (!d || d.controllerId !== playerId || d.id !== command.decisionId) reject('illegal_decision', 'Decision is not available');
       const selected = command.selectedIds;
+      if (d.context.abilityId===CARMILLA_TORTURE) { chooseCarmillaTorture(s,d,selected); break; }
       if (d.context.abilityId === ALBION_STARFALL_ABILITY) {
         if (!validStarfallDecision(s, d) || !Array.isArray(selected) || selected.length > 1 ||
           selected.some(id => !d.candidates.includes(id))) reject('illegal_target', 'Albion Starfall destination is not available');
@@ -11198,7 +11413,22 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
     case 'resolve_response': {
       const w = r.responseWindows[0];
       if (!w || w.controllerId !== playerId || w.id !== command.windowId || !legal.some(a => a.type === command.type && a.cardInstanceId === command.cardInstanceId && a.abilityId === command.abilityId)) reject('illegal_response', 'Response is not available');
-      if (command.abilityId === ALBION_STARFALL_ABILITY) {
+      if (command.abilityId === CARMILLA_BLOODBATH) {
+        const battlefieldId=w.event.battlefieldId;
+        if (!battlefieldId || !validCarmillaBloodbathWindow(s,w)) reject('illegal_response', 'Bloodbath is no longer available');
+        const p=player(s,playerId), before=p.vp;
+        p.vp-=CARMILLA_BLOODBATH_COST;
+        recordCardExposure(s,command.cardInstanceId,'public',[],true);
+        moveCard(s,command.cardInstanceId,'removed_from_game');
+        const current=runtime(s);
+        (current.effectDefeatImmunityRoundByPlayer ??= {})[playerId]=s.round.roundNumber;
+        current.events.push({type:'carmilla_bloodbath_paid',playerId,sourceCardId:command.cardInstanceId,
+          abilityId:CARMILLA_BLOODBATH,triggerEventId:w.event.id,battlefieldId,
+          resource:'victory_points',delta:-CARMILLA_BLOODBATH_COST,before,after:p.vp,
+          ...(w.event.resultId ? {resultId:w.event.resultId} : {}),
+          details:{round:String(s.round.roundNumber),ordinal:String(w.event.lossOrdinal),
+            ...(w.event.resultId ? {producerId:w.event.sourceCardId} : {})}});
+      } else if (command.abilityId === ALBION_STARFALL_ABILITY) {
         const ctx = context(s, command.cardInstanceId, command.abilityId, w.event);
         const options = starfallDestinations(s, ctx);
         r.pendingDecision = { id: w.id + ':location', controllerId: playerId, target: ALBION_STARFALL_TARGET,
@@ -11489,6 +11719,8 @@ export function dispatchAbilityCommand(s: GameState, playerId: string, command: 
     settleRevealedBasicTerminalRemovals(copy);
     dissolveTemporaryAttacks(copy);
     if (resumesRoundEnd) cleanupOngoing(copy);
+    offerCarmillaBloodbathFromManaOverflow(copy, runtime(s).effectDefeats?.length ?? 0);
+    pruneCarmillaBloodbathWindows(copy);
     runtime(copy).revision++;
     Object.assign(s, copy);
     copyOpponentCloseToOneServerAuthority(copy, s);
