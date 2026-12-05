@@ -3209,7 +3209,7 @@ function ryoumaBatchMatches(s:GameState,ctx:EffectContext, attr:string, basicOnl
     active(s,entry.instanceId) && runtime(s).cardState[entry.instanceId]?.playedRound===s.round.roundNumber &&
     (basicOnly ? definition(s,entry.instanceId)?.cardType==='basic_attack' : isAttack(definition(s,entry.instanceId))) &&
     getEffectiveCardAttributes(s,entry.instanceId).includes(attr)).map(entry=>entry.instanceId);
-  return new Set(ids).size===ids.length && ids.at(-1)===event.sourceCardId ? ids : [];
+  return new Set(ids).size===ids.length && ids[ids.length - 1]===event.sourceCardId ? ids : [];
 }
 function ryoumaExtraPlayOptions(s:GameState,ctx:EffectContext):string[] {
   const blade=ctx.abilityId===RYOUMA_BLADE_READY;
