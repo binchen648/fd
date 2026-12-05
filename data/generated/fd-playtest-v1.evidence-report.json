@@ -3,7 +3,7 @@
   "packId": "fd-playtest-v1",
   "summary": {
     "masters": 7,
-    "servants": 36,
+    "servants": 37,
     "events": 20,
     "blockingIssues": 0
   },
@@ -2367,6 +2367,61 @@
       "issueCodes": [
         "SOURCE_ASSET_UNVERIFIED"
       ]
+    },
+    {
+      "entityId": "servant.nitocris",
+      "displayName": "尼托克丽丝",
+      "entityKind": "servant",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/尼托克丽丝.htm",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.nitocris.skill.sc-nitocris-1.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.nitocris.overview",
+      "displayName": "尼托克丽丝",
+      "entityKind": "servant_overview",
+      "capabilityStatus": "FULL",
+      "htmPath": "chm-extract/尼托克丽丝.htm",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.nitocris.skill.sc-nitocris-1.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.nitocris.skill.sc-nitocris-1",
+      "displayName": "冥府神的伟业",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/尼托克丽丝.htm",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.nitocris.skill.sc-nitocris-2.png",
+      "imageIndex": 1,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.nitocris.skill.sc-nitocris-2",
+      "displayName": "冥镜宝典",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/尼托克丽丝.htm",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.nitocris.skill.sc-nitocris-3.png",
+      "imageIndex": 2,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.nitocris.skill.sc-nitocris-3",
+      "displayName": "天空神的宠爱",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/尼托克丽丝.htm",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.nitocris.png",
+      "imageIndex": 3,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
     },
     {
       "entityId": "servant.oberon",

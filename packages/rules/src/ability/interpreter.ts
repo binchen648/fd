@@ -2,6 +2,8 @@ import type { RulerSealBinding } from './types';
 import { availableSkadiRunes, claimSkadiRuneUse, hasSkadiRuneUse, SKADI_RUNE_ACTION_COST, skadiRuneUnused } from './skadi-rune-use';
 import { MORGAN_AVALON_ABILITY, MORGAN_AVALON_PAYMENT, MORGAN_ORDINARY_SEAL, morganAvalonActive, morganAvalonPaymentTarget, morganAvalonQualifyingAttack, morganAvalonSealQuote, recordMorganAvalonPayment } from './morgan-avalon-advance';
 import { MORGAN_IDEAL_MARKER, MORGAN_IDEAL_RECEIPT, morganCurrentActivatedNoblePhantasms, morganIdealNativeSource, recordMorganResidualPhysicalPlay, writeMorganIdealRemoval } from './morgan-ideal-removals';
+import { NITO_MAGIC_ABILITY, NITO_MAGIC_CARD, exactNitocrisMagic, NITO_FESTIVAL_ABILITY, nitocrisFestivalVp, nitocrisMode, NITO_RESTORE_ABILITY, NITO_RESTORE_TARGET, nitocrisRestorationRows } from './nitocris-egyptian-magic';
+import { NITOCRIS_SKY_ABILITY, NITOCRIS_SKY_CARD, isExactNitocrisSkyAbility } from './nitocris-sky-immunity';
 import { attachCarmillaNurseryRestartHistory, captureCarmillaNurseryRestartHistory, CARMILLA_BLOODBATH, CARMILLA_BLOODBATH_COST, buildCarmillaBloodbathWindow, isCarmillaBloodbathWindow, rememberCarmillaPresenceWitness, validCarmillaBloodbathWindow } from './carmilla-native-bloodbath';
 import { CARMILLA_VAMPIRISM, CARMILLA_WINNER, isCarmillaVampirism, vampirismReceiptKey, vampirismTransferAmount, vampirismTrustedWinners } from './carmilla-vampirism';
 import { canUseCommanderResidue, commanderResidueUsedKey, hasCommanderResidue, isCommanderResidueId } from './commander-combat-residue';
@@ -2575,6 +2577,7 @@ function canActivate(s: GameState, sourceId: string, a: AuthoringAbility, event?
   if(a.id===SKADI_HURRICANE && definition(s,sourceId)?.id!=='servant.skadi.skill.sc-skadi-1') return false;
   if (a.id===MORGAN_AVALON_ABILITY) return !event && morganAvalonSealQuote(s,card(s,sourceId).controllerPlayerId,sourceId,a)!==undefined;
   if (a.id===CARMILLA_TORTURE && (event || !carmillaDarkSlots(s,context(s,sourceId,a.id)).length)) return false;
+  if (a.id === NITO_RESTORE_ABILITY && (event || !nitocrisRestorationRows(s, sourceId, card(s,sourceId).controllerPlayerId,a))) return false;
   try {
     if (a.id === CARMILLA_VAMPIRISM && !carmillaVampirismCandidates(s, context(s, sourceId, a.id, event)).length) return false;
     if (isCommanderResidueId(a.id) && !canUseCommanderResidue(s, card(s, sourceId), a, card(s, sourceId).controllerPlayerId)) return false;
@@ -5073,7 +5076,10 @@ export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode
       break;
     }
     case 'adjust_victory_points': {
-      const amount = numeric(s, ctx, effect.amount);
+      const burialVp = a.id === NITO_FESTIVAL_ABILITY ? nitocrisFestivalVp(s,ctx.sourceCardId,ctx.controllerId,a) : undefined;
+      if (a.id === NITO_FESTIVAL_ABILITY && (burialVp === undefined || effect.amount !== 1))
+        reject('illegal_action','Nitocris cannot use Holy Festival now');
+      const amount = numeric(s, ctx, effect.amount) * (burialVp ?? 1);
       const requested = referencedPlayerIds(s, ctx, effect);
       const recipients = requested.filter(id => !isProtectedFromOpponentEffects(s, id, p.id));
       const targets = str(effect.targetRef) ? recipients.map(id => player(s, id)) : [p];
@@ -6612,6 +6618,7 @@ function isBattleCloseDrawPlayInteraction(decision: PendingDecision | undefined)
 }
 
 export function isCanonicalGenericPendingDecisionForRestore(s: GameState, decision: PendingDecision): boolean {
+  if (decision.target.id===NITO_RESTORE_TARGET) return !!nitocrisRestorationPending(s,decision);
   if (decision.target.id===MORGAN_AVALON_PAYMENT) return !!morganAvalonPaymentOptions(s,decision);
   if(decision.context.abilityId===SKADI_HURRICANE) return validSkadiHurricaneDecision(s,decision);
   if (decision.target.id===HIJIKATA_LAW_ORDER) return validHijikataLawOrder(s,decision);
@@ -9893,6 +9900,20 @@ export function executeAbility(s: GameState, ctx: EffectContext): void {
   }
 }
 
+function canUseNitocrisMagic(s:GameState,sourceId:string,a:AuthoringAbility,actor:string):boolean {
+ const physical=card(s,sourceId),controller=player(s,actor);
+ return physical.definitionId===NITO_MAGIC_CARD && physical.zone==='attack_area' &&
+   physical.controllerPlayerId===actor && physical.ownerPlayerId===actor && controller.status==='active' &&
+   active(s,sourceId) && controller.seat===s.round.prioritySeat && phase(s)==='action' &&
+   !runtime(s).preventEffects && exactNitocrisMagic(a);
+}
+function legalNitocrisSkyImmunity(s:GameState,sourceId:string,a:AuthoringAbility,controllerId:string):boolean {
+  const physical=card(s,sourceId),controller=player(s,controllerId);
+  return physical.definitionId===NITOCRIS_SKY_CARD && physical.controllerPlayerId===controllerId &&
+    physical.zone==='attack_area' && active(s,sourceId) && controller.status==='active' &&
+    controller.seat===s.round.prioritySeat && phase(s)==='combat' && !runtime(s).preventEffects &&
+    isExactNitocrisSkyAbility(a);
+}
 function morganAvalonPaymentOptions(s:GameState,d:PendingDecision) {
   const ctx=d.context;
   if(d.target.id!==MORGAN_AVALON_PAYMENT || ctx.abilityId!==MORGAN_AVALON_ABILITY ||
@@ -9928,6 +9949,45 @@ function chooseMorganAvalonPayment(s:GameState,d:PendingDecision,selected:string
 
 
 
+
+function nitocrisRestorationPending(s: GameState, d: PendingDecision) {
+  const ctx = d.context;
+  if (ctx.abilityId !== NITO_RESTORE_ABILITY || d.controllerId !== ctx.controllerId ||
+      ctx.event || ctx.eventSource || d.interaction || ctx.bindings || ctx.snapshotApplied ||
+      ctx.sourceCloseApplied || ctx.branchTrace || Object.keys(ctx.variables).length ||
+      Object.keys(ctx.selections).length || d.remainingEffects.length || d.min !== 0 ||
+      !/^nitocris-buried-events-\d+$/.test(d.id)) return;
+  const a = availableCardAbilities(s, ctx.sourceCardId).find(a => a.id === NITO_RESTORE_ABILITY);
+  const quote = a && nitocrisRestorationRows(s, ctx.sourceCardId, ctx.controllerId, a);
+  return quote && d.max === quote.candidates.length && exactRestoreValue(d.target, quote.target) &&
+    exactRestoreValue(d.candidates, quote.candidates.map(row => row.physicalId)) ? quote : undefined;
+}
+
+function finishNitocrisRestoration(s: GameState, d: PendingDecision, selected: string[]): void {
+  const quote = nitocrisRestorationPending(s, d);
+  if (!quote || !Array.isArray(selected) || new Set(selected).size !== selected.length ||
+      selected.length > d.max || selected.some(id => !d.candidates.includes(id)))
+    reject('illegal_target', 'Select only distinct currently buried events');
+  const chosen = new Set(selected);
+  const rows = quote.candidates.filter(row => chosen.has(row.physicalId));
+  const ctx = d.context;
+  const r = runtime(s);
+  delete r.pendingDecision;
+  r.usedAbilities[ctx.sourceCardId + ':' + NITO_RESTORE_ABILITY] = s.round.roundNumber;
+  nitocrisMode(s).nitocrisBuriedEvents = nitocrisMode(s).nitocrisBuriedEvents!.filter(row => !chosen.has(row.physicalId));
+  const amount = rows.reduce((sum, row) => sum + row.printedVp, 0);
+  for (const row of rows) {
+    s.eventPlacements.push({ ...structuredClone(row.placement), locationId: quote.battlefield });
+    r.events.push({ type: 'nitocris_buried_event_restored', playerId: ctx.controllerId, sourceCardId: ctx.sourceCardId,
+      abilityId: ctx.abilityId, battlefieldId: quote.battlefield,
+      details: { eventCardId: row.placement.eventCardId, physicalId: row.physicalId, printedVp: String(row.printedVp) } });
+  }
+  if (amount) installCreatedPowerModifier(s, ctx, { type: 'create_modifier', modifier: {
+     type: 'power_bonus', operation: 'add', aggregate: 'total', amount,
+     scope: { subject: 'controller' }, duration: 'this_round',
+  } });
+}
+
 function executeAbilityMutable(s: GameState, ctx: EffectContext): void {
   const a = abilityDefinition(s, ctx.sourceCardId, ctx.abilityId);
   if (a.id===MORGAN_AVALON_ABILITY) {
@@ -9942,10 +10002,23 @@ function executeAbilityMutable(s: GameState, ctx: EffectContext): void {
       min:1,max:1,context:structuredClone(ctx),remainingEffects:[]};
     return;
   }
+  if (a.id === NITO_MAGIC_ABILITY && !canUseNitocrisMagic(s,ctx.sourceCardId,a,ctx.controllerId)) reject('illegal_action','Nitocris cannot use Egyptian Magic now');
+  if (a.id === NITOCRIS_SKY_ABILITY && !legalNitocrisSkyImmunity(s,ctx.sourceCardId,a,ctx.controllerId))
+    reject('illegal_action','Nitocris cannot use this Combat ability now');
   if (sasakiSilenceDenies(s, ctx.controllerId, ctx.sourceCardId, a))
     reject('ability_forbidden_by_sasaki', 'A same-battlefield opponent has sealed action and battle abilities with Sasaki');
   if (a.id === SASAKI_SILENCE_ABILITY && (!isSasakiSilenceAbility(a) || !sasakiSilenceSource(s, ctx.sourceCardId, ctx.controllerId)))
     reject('invalid_source', 'Declaring Sasaki silence requires the active face-up Second Blade');
+  if (a.id===NITO_RESTORE_ABILITY) {
+    const quote=!ctx.event && nitocrisRestorationRows(s,ctx.sourceCardId,ctx.controllerId,a);
+    const r=runtime(s);
+    if (!quote || r.pendingDecision || Object.keys(ctx.variables).length || Object.keys(ctx.selections).length)
+      reject('illegal_action','No eligible buried events in this Action window');
+    r.pendingDecision={id:nextId(s,NITO_RESTORE_TARGET),controllerId:ctx.controllerId,target:quote.target,
+      candidates:quote.candidates.map(row=>row.physicalId),min:0,max:quote.candidates.length,
+      context:structuredClone(ctx),remainingEffects:[]};
+    return;
+  }
   if (isCommanderResidueId(a.id)) {
     const source = card(s, ctx.sourceCardId);
     if (!canUseCommanderResidue(s, source, a, ctx.controllerId) || player(s, ctx.controllerId).seat !== s.round.prioritySeat)
@@ -11166,6 +11239,7 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
       const d = r.pendingDecision;
       if (!d || d.controllerId !== playerId || d.id !== command.decisionId) reject('illegal_decision', 'Decision is not available');
       const selected = command.selectedIds;
+      if (d.target.id===NITO_RESTORE_TARGET) { finishNitocrisRestoration(s,d,selected); break; }
       if (d.target.id===MORGAN_AVALON_PAYMENT) { chooseMorganAvalonPayment(s,d,selected); break; }
       if(d.context.abilityId===SKADI_HURRICANE){ chooseSkadiHurricane(s,d,selected); break; }
       if (d.target.id===HIJIKATA_LAW_ORDER) { chooseHijikataLawOrder(s,d,selected); break; }

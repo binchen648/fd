@@ -1,5 +1,6 @@
 import { MORGAN_AVALON_PAYMENT, validateMorganAvalonHistory } from './ability/morgan-avalon-advance';
 import { deferMorganJoinedNoblePhantasm, morganJoinedTezcatAttackIds, readMorganIdealOutcome, validateMorganIdealRemovalHistory } from './ability/morgan-ideal-removals';
+import { NITO_MAGIC_ABILITY, NITO_MAGIC_CHOICE, makeNitocrisBurialOffer, nitocrisBurialPending, nitocrisMode, NITO_RESTORE_TARGET } from './ability/nitocris-egyptian-magic';
 import { CARMILLA_BLOODBATH_WINDOW, isCarmillaBloodbathWindow, isHistoricalCarmillaNurseryPayment, validCarmillaBloodbathReceipt, validCarmillaBloodbathWindow } from './ability/carmilla-native-bloodbath';
 import { validReactionArmState, isAcceptedMovedSourceDoubleAbility } from './ability/reaction-counter-capability';
 import { isAcceptedSourceLocationBasicPowerAbility, SOURCE_LOCATION_BASE_POWER_ATTRIBUTES, type SourceLocationBasePowerAttribute } from './ability/source-location-castle';
@@ -2198,15 +2199,25 @@ function projectInteractionWindows(state: GameState, viewerId: string, view: Abi
     const isHijikataOrder = lawOrder?.id === view.pendingDecision.id && lawOrder.controllerId === viewerId &&
       lawOrder.target.id === 'hijikata-law-order';
     const isMorganPayment = lawOrder?.id === view.pendingDecision.id && lawOrder.controllerId === viewerId && lawOrder.target.id === MORGAN_AVALON_PAYMENT;
-    const options = (isHijikataOrder || isMorganPayment) && Array.isArray(lawOrder?.target.options) ? lawOrder.target.options : [];
+    const isNitocrisRestore = lawOrder?.id === view.pendingDecision.id && lawOrder.controllerId === viewerId &&
+      lawOrder.target.id === NITO_RESTORE_TARGET;
+    const options = (isHijikataOrder || isMorganPayment || isNitocrisRestore) && Array.isArray(lawOrder?.target.options) ? lawOrder.target.options : [];
     windows.push({
       id: view.pendingDecision.id,
       kind: 'target',
-      title: isHijikataOrder ? '同时违反法度：选择先结算哪一条' : isMorganPayment ? '来自止境：选择支付一枚令咒' : '选择目标',
+      title: isHijikataOrder ? '同时违反法度：选择先结算哪一条' : isMorganPayment ? '来自止境：选择支付一枚令咒' : isNitocrisRestore ? '选择要放回战场的事件牌' : '选择目标',
       controllerId: viewerId,
       min: view.pendingDecision.min,
       max: view.pendingDecision.max,
       candidates: view.pendingDecision.candidates.map((id) => {
+        if (isNitocrisRestore) {
+          const match = options.find(entry => entry && typeof entry === 'object' && entry.id === id &&
+              typeof entry.eventCardId === 'string' && Number.isSafeInteger(entry.printedVp));
+          if (match) {
+            const cardId = match.eventCardId as string;
+            return { id, label: (eventCardById.get(cardId)?.name ?? cardId) + ' · ' + match.printedVp + ' 战果', kind: 'option' as const };
+          }
+        }
         const option = options.find(entry => entry !== null && typeof entry === 'object' && entry.id === id && typeof entry.label === 'string');
         return option ? { id, label: option.label as string, kind: 'option' as const } : labelCandidate(state, id);
       }),
@@ -2415,6 +2426,7 @@ export class MatchSession {
   dispatchPlayerAction(playerId: string, command: AbilityCommand): DispatchResult {
     if (this.standardOutcome()) return { ok:false, view:this.projectAbilityView(playerId), events:[], calculations:[],
       rejection:{code:'match_complete',message:'The match has ended'} };
+    if (nitocrisBurialPending(this.state) || (command?.type==='choose_target' && command.decisionId?.startsWith(NITO_MAGIC_CHOICE))) return this.submitNitocrisBurial(playerId,command);
     if (carmillaDeploymentAuthority(this.state)?.pending ||
         command?.type==='choose_target' && typeof command.decisionId==='string' && command.decisionId.startsWith(CARMILLA_DEPLOYMENT_OPTION))
       return this.submitCarmillaDeployment(playerId,command);
@@ -2437,8 +2449,9 @@ export class MatchSession {
       rejection:{code:'pending_window',message:'Resolve the mandatory battle interaction first'},
     };
     if (command.type === 'deploy_player') return this.dispatchDeployPlayer(playerId, command.locationId as LocationId, command.terrainBid);
+    const owningDecision = this.state.abilityRuntime?.pendingDecision;
     const privateInteractionMutation = command.type === 'choose_target' &&
-      this.state.abilityRuntime?.pendingDecision?.interaction?.visibility === 'owner_only';
+      (owningDecision?.interaction?.visibility === 'owner_only' || owningDecision?.target.id === NITO_RESTORE_TARGET);
     const resolvingReveal = matchReveal(this.state);
     const tezcatBeforeCommand = this.state.round.activePhase === 'battle' ? tezcatS2Mode(this.state) : undefined;
     const interruptedBattlefieldId = tezcatBeforeCommand?.committed?.battlefieldId;
@@ -2580,6 +2593,19 @@ export class MatchSession {
   }
 
   private projectAbilityView(playerId: string, nativeView = projectAbilityState(this.state, playerId)): AbilityPlayerView {
+    const nitocris=nitocrisBurialPending(this.state);
+    if(nitocris) {
+      const view={...nativeView,legalActions:[] as LegalAction[]};
+      delete view.pendingDecision;delete view.responseWindow;
+      if(nitocris.controllerId===playerId){
+        const candidates=nitocris.rows.map(r=>r.id);
+        view.pendingDecision={id:nitocris.id,candidates,min:1,max:1,template:'target',
+          sourceCardInstanceId:nitocris.sourceId,abilityId:NITO_MAGIC_ABILITY,createdRevision:nativeView.revision,
+          visibility:'owner_only',cancelPolicy:'forbidden'};
+        view.legalActions=[{type:'choose_target',decisionId:nitocris.id,candidates,min:1,max:1}];
+      }
+      return view;
+    }
     const carmilla=carmillaDeploymentAuthority(this.state);
     if (carmilla?.pending || carmilla?.locked) {
       const view={...nativeView,legalActions:this.legalDeploymentActions(playerId)};
@@ -2807,6 +2833,7 @@ export class MatchSession {
   passPriority(playerId: string): DispatchResult {
     if (this.standardOutcome()) return { ok:false, view:this.projectAbilityView(playerId), events:[], calculations:[],
       rejection:{code:'match_complete',message:'The match has ended'} };
+    if(nitocrisBurialPending(this.state))return this.rejectNitocrisBurial(playerId);
     const carmilla=carmillaDeploymentAuthority(this.state);
     if(carmilla?.pending || carmilla?.locked?.victimId===playerId)
       return this.rejectCarmillaDeployment(playerId,'deployment_pending');
@@ -2888,7 +2915,7 @@ export class MatchSession {
 
   private pendingInteractionOwnerId(): string | undefined {
     const runtime = this.state.abilityRuntime;
-    return carmillaDeploymentAuthority(this.state)?.pending?.issuerId ?? runtime?.pendingDecision?.controllerId ?? runtime?.responseWindows[0]?.controllerId ?? battleDrawnPhaseWindow(this.state)?.playerId;
+    return nitocrisBurialPending(this.state)?.controllerId ?? carmillaDeploymentAuthority(this.state)?.pending?.issuerId ?? runtime?.pendingDecision?.controllerId ?? runtime?.responseWindows[0]?.controllerId ?? battleDrawnPhaseWindow(this.state)?.playerId;
   }
 
   autoResolveNonInteractiveWindows(): MatchPauseReason | undefined {
@@ -3025,6 +3052,7 @@ export class MatchSession {
 
   advanceToNextDecision(): void {
     if (this.standardOutcome()) return;
+    if(nitocrisBurialPending(this.state))return;
     if (carmillaDeploymentAuthority(this.state)?.pending || carmillaDeploymentAuthority(this.state)?.locked ||
         this.state.abilityRuntime?.pendingDecision || this.state.abilityRuntime?.responseWindows.length || this.pendingHostDirectives().length || battleDrawnPhaseWindow(this.state)) return;
     if (this.battleSettlementInProgress()) { this.resolveBattlePhase(); return; }
@@ -3076,7 +3104,15 @@ export class MatchSession {
     const view = this.projectAbilityView(playerId, nativeView);
     const tezcat = tezcatS2Mode(this.state);
     const carmillaPending=carmillaDeploymentAuthority(this.state)?.pending;
-    const interactionWindows = carmillaPending ? (view.pendingDecision ? [{
+    const nitocris=nitocrisBurialPending(this.state);
+    const interactionWindows = nitocris ? (view.pendingDecision ? [{
+      id:nitocris.id,kind:'target' as const,title:'\u57cb\u846c\u4e8b\u4ef6\u724c',
+      controllerId:nitocris.controllerId,sourceCardInstanceId:nitocris.sourceId,abilityId:NITO_MAGIC_ABILITY,
+      min:1,max:1,template:'target' as const,visibility:'owner_only' as const,cancelPolicy:'forbidden' as const,
+      createdRevision:view.revision,legalActions:view.legalActions,candidates:nitocris.rows.map(r=>({
+        id:r.id,label:eventCardById.get(r.cardId)?.name??r.cardId,kind:'option' as const,
+      })),
+    }] : []) : carmillaPending ? (view.pendingDecision ? [{
         id:view.pendingDecision.id, kind:'target' as const, title:'拷问技术：花费 2 魔力选定部署地点',
         controllerId:carmillaPending.issuerId, sourceCardInstanceId:carmillaPending.sourceInstanceId,
         abilityId:CARMILLA_DEPLOYMENT_ABILITY, min:1, max:1, template:'target' as const,
@@ -4471,7 +4507,46 @@ export class MatchSession {
     return true;
   }
 
+  private rejectNitocrisBurial(playerId:string):DispatchResult{
+    return {ok:false,view:this.projectAbilityView(playerId),events:[],calculations:[],
+      rejection:{code:'illegal_target',message:'A legal Egyptian Magic burial choice is required'}};
+  }
+
+  private submitNitocrisBurial(playerId:string,command:AbilityCommand):DispatchResult{
+    const pending=nitocrisBurialPending(this.state);
+    const fresh=makeNitocrisBurialOffer(this.state,eventVictoryPoints);
+    if(!pending || !fresh || JSON.stringify(pending)!==JSON.stringify(fresh) ||
+       pending.controllerId!==playerId || command?.type!=='choose_target'||command.decisionId!==pending.id||
+       !Array.isArray(command.selectedIds)||command.selectedIds.length!==1)return this.rejectNitocrisBurial(playerId);
+    const row=fresh.rows.find(r=>r.id===command.selectedIds[0]);
+    if(!row)return this.rejectNitocrisBurial(playerId);
+    const tx=structuredClone(this.state);
+    const battle=tx.battleResults.find(b=>b.battlefieldId===fresh.battlefieldId)!;
+    const [placement]=tx.eventPlacements.splice(row.index,1);
+    if(!placement)return this.rejectNitocrisBurial(playerId);
+    // Recompute only Nitocris's rounded share without the chosen event.
+    // The mana gain follows the chosen event's printed VP, not the rounding difference.
+    if (row.ownVpReduction) (battle.vpAdjustments ??= []).push({ playerId, delta: -row.ownVpReduction, source: 'battle_vp',
+      label: 'nitocris.egyptian_magic' });
+    const mana=grantMana(tx,playerId,row.vp,{source:'generic'});
+    const mode=nitocrisMode(tx);
+    (mode.nitocrisBuriedEvents??=[]).push({physicalId:row.id,controllerId:playerId,sourceId:fresh.sourceId,
+      round:fresh.round,printedVp:row.vp,placement});
+    delete mode.nitocrisBurialPending;
+    tx.abilityRuntime!.revision++;
+    const resultEvent:SafeEvent={type:'nitocris_event_buried',playerId,sourceCardId:fresh.sourceId,abilityId:NITO_MAGIC_ABILITY,
+      battlefieldId:fresh.battlefieldId,resource:'mana',requestedDelta:row.vp,delta:mana.actualAmount,
+      details:{eventCardId:row.cardId,physicalId:row.id,printedVp:String(row.vp),ownVpReduction:String(row.ownVpReduction)}};
+    tx.abilityRuntime!.events.push(resultEvent);
+    this.state=tx;
+    this.record('nitocris_event_buried',fresh.id,{eventCardId:row.cardId,printedVp:row.vp,ownVpReduction:row.ownVpReduction,playerId});
+    this.resolveBattlePhase();
+    this.checkpoint('Egyptian Magic burial');
+    return {ok:true,view:this.projectAbilityView(playerId),events:[resultEvent],calculations:[]};
+  }
+
   private resolveBattlePhase(): void {
+    if(nitocrisBurialPending(this.state))return;
     if (this.state.round.activePhase !== 'battle') {
       advanceAbilityPhase(this.state, 'battle', this.state.round.roundNumber);
     }
@@ -4573,6 +4648,11 @@ export class MatchSession {
       const tezcat = tezcatS2Mode(this.state);
       if (tezcat?.ready) {
         tezcatS2PutMode(this.state, {...tezcat, blocker:'confirmed_battle_no_longer_available'});
+        return;
+      }
+      const egyptianMagic=makeNitocrisBurialOffer(this.state,eventVictoryPoints);
+      if(egyptianMagic){
+        nitocrisMode(this.state).nitocrisBurialPending=egyptianMagic;
         return;
       }
       const scoringLogStart = this.state.log.length;

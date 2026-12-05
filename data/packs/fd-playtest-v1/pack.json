@@ -45,7 +45,8 @@
     "data/authoring/servants/servant.tezcat.playtest.json",
     "data/authoring/servants/servant.valkyrie.playtest.json",
     "data/authoring/servants/servant.hijikata.playtest.json",
-    "data/authoring/servants/servant.morgan.playtest.json"
+    "data/authoring/servants/servant.morgan.playtest.json",
+    "data/authoring/servants/servant.nitocris.playtest.json"
   ],
   "authoringMasterFiles": [
     "data/authoring/masters/master.kayneth.json",

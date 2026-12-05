@@ -2245,6 +2245,77 @@
       }
     },
     {
+      "id": "servant.nitocris",
+      "name": "尼托克丽丝",
+      "classTag": "Caster",
+      "overviewCardId": "servant.nitocris.overview",
+      "startingDeck": {
+        "size": 12,
+        "entries": [
+          {
+            "entryType": "basic",
+            "attribute": "agility",
+            "printedValue": 1,
+            "copies": 2
+          },
+          {
+            "entryType": "basic",
+            "attribute": "agility",
+            "printedValue": 2,
+            "copies": 2
+          },
+          {
+            "entryType": "basic",
+            "attribute": "magecraft",
+            "printedValue": 2,
+            "copies": 1
+          },
+          {
+            "entryType": "basic",
+            "attribute": "magecraft",
+            "printedValue": 3,
+            "copies": 3
+          },
+          {
+            "entryType": "basic",
+            "attribute": "magecraft",
+            "printedValue": 4,
+            "copies": 2
+          },
+          {
+            "entryType": "named",
+            "attribute": "special",
+            "cardId": "basic.preparation",
+            "copies": 2
+          }
+        ],
+        "attributeCounts": {
+          "strength": 0,
+          "agility": 4,
+          "magecraft": 6,
+          "special": 2
+        }
+      },
+      "skillCardIds": [
+        "servant.nitocris.skill.sc-nitocris-1",
+        "servant.nitocris.skill.sc-nitocris-2",
+        "servant.nitocris.skill.sc-nitocris-3"
+      ],
+      "linkedCards": {
+        "generated": []
+      },
+      "capability": {
+        "status": "HOST_ADJUDICATED",
+        "hostRulingReason": "Authoring servant converted for seven-player product playtest."
+      },
+      "source": {
+        "htmPath": "chm-extract/尼托克丽丝.htm",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.nitocris.skill.sc-nitocris-1.png",
+        "imageIndex": 0,
+        "reviewedAgainstImage": true
+      }
+    },
+    {
       "id": "servant.oberon",
       "name": "奥伯龙·伏提庚",
       "classTag": "Pretender",
@@ -7414,6 +7485,96 @@
         "htmPath": "chm-extract/千子村正.htm",
         "imagePath": "chm-extract/图包/ScreenShot_2025-10-31_184331_255.png",
         "imageIndex": 1,
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "servant.nitocris.overview",
+      "name": "尼托克丽丝",
+      "cardType": "servant_overview",
+      "capability": {
+        "status": "FULL"
+      },
+      "source": {
+        "htmPath": "chm-extract/尼托克丽丝.htm",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.nitocris.skill.sc-nitocris-1.png",
+        "imageIndex": 0,
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "servant.nitocris.skill.sc-nitocris-1",
+      "name": "冥府神的伟业",
+      "cardType": "servant_skill",
+      "attribute": "magecraft",
+      "attributes": [
+        "magecraft"
+      ],
+      "printedValue": 2,
+      "printedCost": 2,
+      "printedText": "你拥有的魔力少于8点也可使用此牌。\n埃及魔术-行动阶段：三倍化你的地利。若你赢得战斗，选择一张该战斗中的事件牌，你不获得该事件牌提供的战果，改为获得等同于此战果点数的魔力并将该事件牌【埋葬】于此牌下。",
+      "timing": [
+        "action"
+      ],
+      "capability": {
+        "status": "HOST_ADJUDICATED",
+        "hostRulingReason": "Compiled from authoring archive for product playtest display; detailed automation remains in the rules interpreter."
+      },
+      "source": {
+        "htmPath": "chm-extract/尼托克丽丝.htm",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.nitocris.skill.sc-nitocris-2.png",
+        "imageIndex": 1,
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "servant.nitocris.skill.sc-nitocris-2",
+      "name": "冥镜宝典",
+      "cardType": "servant_skill",
+      "attribute": "magecraft",
+      "attributes": [
+        "magecraft",
+        "special"
+      ],
+      "printedValue": 2,
+      "printedCost": 9,
+      "printedText": "【真名解放】\n你无法于本回合【埋葬】事件牌。\n行动阶段：将任意张被【埋葬】的事件牌放置于你所在的战场，你获得等于它们合计战果点数的合计威力。\n战斗阶段：令所有交战对手【败北】。",
+      "timing": [
+        "action"
+      ],
+      "capability": {
+        "status": "HOST_ADJUDICATED",
+        "hostRulingReason": "Compiled from authoring archive for product playtest display; detailed automation remains in the rules interpreter."
+      },
+      "source": {
+        "htmPath": "chm-extract/尼托克丽丝.htm",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.nitocris.skill.sc-nitocris-3.png",
+        "imageIndex": 2,
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "servant.nitocris.skill.sc-nitocris-3",
+      "name": "天空神的宠爱",
+      "cardType": "servant_skill",
+      "attribute": "special",
+      "attributes": [
+        "special"
+      ],
+      "printedValue": 4,
+      "printedCost": 3,
+      "printedText": "【真名解放】\n圣祭-行动阶段：每有一张被【埋葬】的事件牌，你获得1点战果。\n战斗阶段：你无视【败北】效果。",
+      "timing": [
+        "action"
+      ],
+      "capability": {
+        "status": "HOST_ADJUDICATED",
+        "hostRulingReason": "Compiled from authoring archive for product playtest display; detailed automation remains in the rules interpreter."
+      },
+      "source": {
+        "htmPath": "chm-extract/尼托克丽丝.htm",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.nitocris.png",
+        "imageIndex": 3,
         "reviewedAgainstImage": true
       }
     },
@@ -26995,6 +27156,370 @@
         "destinationZone": "attack_area",
         "initialZone": "skill"
       },
+      "servant.nitocris.skill.sc-nitocris-1": {
+        "id": "servant.nitocris.skill.sc-nitocris-1",
+        "name": "冥府神的伟业",
+        "cardType": "servant_skill",
+        "cardFace": {
+          "typeLabel": "魔术",
+          "attributes": [
+            "魔术"
+          ],
+          "cost": 2,
+          "basePower": 2
+        },
+        "playTiming": {
+          "phase": "action",
+          "window": "controller_play_card_window"
+        },
+        "playRequirements": [],
+        "abilities": [
+          {
+            "id": "sc-nitocris-1.egyptian-magic",
+            "kind": "phase_action",
+            "printedClause": "埃及魔术-行动阶段：三倍化你的地利。若你赢得战斗，选择一张该战斗中的事件牌，你不获得该事件牌提供的战果，改为获得等同于此战果点数的魔力并将该事件牌【埋葬】于此牌下。",
+            "activation": {
+              "phase": "action",
+              "opens": "controller_action_window",
+              "requiresSourceState": "active"
+            },
+            "conditions": [
+              {
+                "type": "source_owned"
+              }
+            ],
+            "targets": [],
+            "effects": [
+              {
+                "type": "create_modifier",
+                "modifier": {
+                  "type": "terrain_multiplier",
+                  "target": "controller",
+                  "value": 3,
+                  "duration": "this_round"
+                }
+              }
+            ],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": []
+            }
+          }
+        ],
+        "mode": "automatic",
+        "ownerId": "servant.nitocris",
+        "playKind": "attack",
+        "destinationZone": "attack_area",
+        "initialZone": "skill"
+      },
+      "servant.nitocris.skill.sc-nitocris-2": {
+        "id": "servant.nitocris.skill.sc-nitocris-2",
+        "name": "冥镜宝典",
+        "cardType": "servant_skill",
+        "cardFace": {
+          "typeLabel": "魔术/宝具",
+          "attributes": [
+            "魔术",
+            "宝具"
+          ],
+          "cost": 9,
+          "basePower": 2
+        },
+        "playTiming": {
+          "phase": "action",
+          "window": "controller_play_card_window"
+        },
+        "playRequirements": [
+          {
+            "type": "skill_zone_mana_at_least",
+            "value": 8
+          }
+        ],
+        "abilities": [
+          {
+            "id": "sc-nitocris-2.true-name-release",
+            "kind": "declaration_reveal",
+            "printedClause": "【真名解放】",
+            "activation": {
+              "trigger": "on_use_declared",
+              "requiresSourceState": "active"
+            },
+            "conditions": [],
+            "targets": [],
+            "effects": [
+              {
+                "type": "reveal_information",
+                "subject": "controller.servant",
+                "scope": "servant_package"
+              }
+            ],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": [
+                "adjust-mana",
+                "adjust-victory-points",
+                "move-card",
+                "create-status",
+                "skip-ability"
+              ]
+            }
+          },
+          {
+            "id": "sc-nitocris-2.return-buried-events",
+            "kind": "phase_action",
+            "printedClause": "行动阶段：将任意张被【埋葬】的事件牌放置于你所在的战场，你获得等于它们合计战果点数的合计威力。",
+            "activation": {
+              "phase": "action",
+              "opens": "controller_action_window",
+              "requiresSourceState": "active"
+            },
+            "conditions": [
+              {
+                "type": "controller_at_battlefield"
+              }
+            ],
+            "targets": [],
+            "effects": [],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {
+              "type": "per_round",
+              "uses": 1,
+              "scope": "this_card"
+            },
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": []
+            }
+          },
+          {
+            "id": "sc-nitocris-2.combat-defeat-all",
+            "kind": "phase_action",
+            "printedClause": "战斗阶段：令所有交战对手【败北】。",
+            "activation": {
+              "phase": "combat",
+              "opens": "controller_combat_action_window",
+              "requiresSourceState": "active"
+            },
+            "conditions": [
+              {
+                "type": "controller_at_battlefield"
+              }
+            ],
+            "targets": [
+              {
+                "id": "engaged_opponents",
+                "type": "player",
+                "selector": "engaged_opponents_same_battlefield",
+                "selection": "all",
+                "count": {
+                  "min": 1,
+                  "max": 6
+                }
+              }
+            ],
+            "effects": [
+              {
+                "type": "apply_defeat_status",
+                "targetRef": "engaged_opponents"
+              }
+            ],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {
+              "type": "per_round",
+              "uses": 1,
+              "scope": "this_card"
+            },
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": [
+                "adjust-mana",
+                "adjust-victory-points",
+                "move-card",
+                "create-status",
+                "skip-ability"
+              ]
+            }
+          }
+        ],
+        "mode": "automatic",
+        "ownerId": "servant.nitocris",
+        "playKind": "attack",
+        "destinationZone": "attack_area",
+        "initialZone": "skill"
+      },
+      "servant.nitocris.skill.sc-nitocris-3": {
+        "id": "servant.nitocris.skill.sc-nitocris-3",
+        "name": "天空神的宠爱",
+        "cardType": "servant_skill",
+        "cardFace": {
+          "typeLabel": "特殊",
+          "attributes": [
+            "特殊"
+          ],
+          "cost": 3,
+          "basePower": 4
+        },
+        "playTiming": {
+          "phase": "action",
+          "window": "controller_play_card_window"
+        },
+        "playRequirements": [
+          {
+            "type": "skill_zone_mana_at_least",
+            "value": 8
+          }
+        ],
+        "abilities": [
+          {
+            "id": "sc-nitocris-3.true-name-release",
+            "kind": "declaration_reveal",
+            "printedClause": "【真名解放】",
+            "activation": {
+              "trigger": "on_use_declared",
+              "requiresSourceState": "active"
+            },
+            "conditions": [],
+            "targets": [],
+            "effects": [
+              {
+                "type": "reveal_information",
+                "subject": "controller.servant",
+                "scope": "servant_package"
+              }
+            ],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": [
+                "adjust-mana",
+                "adjust-victory-points",
+                "move-card",
+                "create-status",
+                "skip-ability"
+              ]
+            }
+          },
+          {
+            "id": "sc-nitocris-3.holy-festival",
+            "kind": "phase_action",
+            "printedClause": "圣祭-行动阶段：每有一张被【埋葬】的事件牌，你获得1点战果。",
+            "activation": {
+              "phase": "action",
+              "opens": "controller_action_window",
+              "requiresSourceState": "active"
+            },
+            "conditions": [],
+            "targets": [],
+            "effects": [
+              {
+                "type": "adjust_victory_points",
+                "amount": 1
+              }
+            ],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": []
+            }
+          },
+          {
+            "id": "sc-nitocris-3.combat-ignore-defeat",
+            "kind": "phase_action",
+            "printedClause": "战斗阶段：你无视【败北】效果。",
+            "activation": {
+              "phase": "combat",
+              "opens": "controller_combat_action_window",
+              "requiresSourceState": "active"
+            },
+            "conditions": [],
+            "targets": [],
+            "effects": [],
+            "cost": [],
+            "ruleModifiers": [
+              {
+                "rule": "immune_to_defeat",
+                "operation": "add",
+                "scope": {
+                  "subject": "controller"
+                }
+              }
+            ],
+            "creates": [],
+            "lifecycle": {
+              "duration": "this_round"
+            },
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": []
+            }
+          }
+        ],
+        "mode": "automatic",
+        "ownerId": "servant.nitocris",
+        "playKind": "attack",
+        "destinationZone": "attack_area",
+        "initialZone": "skill"
+      },
       "master.ciel.skill.s1a": {
         "id": "master.ciel.skill.s1a",
         "name": "埋葬机关的修女",
@@ -29834,6 +30359,18 @@
           "servant.morgan.skill.sc-morgan-3"
         ],
         "publicInformation": {}
+      },
+      "servant.nitocris": {
+        "id": "servant.nitocris",
+        "name": "尼托克丽丝",
+        "class": "Caster",
+        "kind": "servant",
+        "cardIds": [
+          "servant.nitocris.skill.sc-nitocris-1",
+          "servant.nitocris.skill.sc-nitocris-2",
+          "servant.nitocris.skill.sc-nitocris-3"
+        ],
+        "publicInformation": {}
       }
     },
     "decks": {
@@ -30340,6 +30877,20 @@
         "basic.luck",
         "basic.preparation",
         "basic.preparation"
+      ],
+      "servant.nitocris": [
+        "card.cardq1",
+        "card.cardq1",
+        "card.cardq2",
+        "card.cardq2",
+        "card.carda2",
+        "card.carda3",
+        "card.carda3",
+        "card.carda3",
+        "card.carda4",
+        "card.carda4",
+        "basic.preparation",
+        "basic.preparation"
       ]
     },
     "fallbackCommandSpells": {
@@ -30349,11 +30900,11 @@
       "master.maiya": "master.maiya.command-spell",
       "master.irisviel": "master.irisviel.command-spell"
     },
-    "definitionHash": "cb230b545a4a57062601caa7fff0ef495e49f6f34affdbb5463722cd29ae8c1a",
+    "definitionHash": "4dc0ac91ff92cc4653cff8320408431d4d27592c15065d1832a193603af4510f",
     "contentIdentity": {
       "packId": "fd-playtest-v1",
       "version": 1,
-      "definitionHash": "cb230b545a4a57062601caa7fff0ef495e49f6f34affdbb5463722cd29ae8c1a"
+      "definitionHash": "4dc0ac91ff92cc4653cff8320408431d4d27592c15065d1832a193603af4510f"
     },
     "sourceMap": {
       "master.kayneth.skill.double-master": {
@@ -33203,97 +33754,164 @@
         "abilityIndex": 0,
         "path": "archives[42].cards[2].abilities[0]"
       },
-      "master.ciel.skill.s1a": {
-        "archiveId": "master.ciel",
+      "servant.nitocris.skill.sc-nitocris-1": {
+        "archiveId": "servant.nitocris",
         "archiveIndex": 43,
         "cardIndex": 0,
         "path": "archives[43].cards[0]"
       },
-      "master.ciel.skill.s1a#s1a.game-start-skill-provisioning": {
-        "archiveId": "master.ciel",
+      "servant.nitocris.skill.sc-nitocris-1#sc-nitocris-1.egyptian-magic": {
+        "archiveId": "servant.nitocris",
         "archiveIndex": 43,
         "cardIndex": 0,
         "abilityIndex": 0,
         "path": "archives[43].cards[0].abilities[0]"
       },
-      "master.ciel.skill.s2": {
-        "archiveId": "master.ciel",
+      "servant.nitocris.skill.sc-nitocris-2": {
+        "archiveId": "servant.nitocris",
         "archiveIndex": 43,
         "cardIndex": 1,
         "path": "archives[43].cards[1]"
       },
-      "master.ciel.skill.s2#exorcism-uncontested-win": {
-        "archiveId": "master.ciel",
+      "servant.nitocris.skill.sc-nitocris-2#sc-nitocris-2.true-name-release": {
+        "archiveId": "servant.nitocris",
         "archiveIndex": 43,
         "cardIndex": 1,
         "abilityIndex": 0,
         "path": "archives[43].cards[1].abilities[0]"
       },
-      "master.ciel.skill.s2#clerical-convenience": {
-        "archiveId": "master.ciel",
+      "servant.nitocris.skill.sc-nitocris-2#sc-nitocris-2.return-buried-events": {
+        "archiveId": "servant.nitocris",
         "archiveIndex": 43,
         "cardIndex": 1,
         "abilityIndex": 1,
         "path": "archives[43].cards[1].abilities[1]"
       },
-      "master.shiki-ryougi.skill.s1a": {
-        "archiveId": "master.shiki-ryougi",
+      "servant.nitocris.skill.sc-nitocris-2#sc-nitocris-2.combat-defeat-all": {
+        "archiveId": "servant.nitocris",
+        "archiveIndex": 43,
+        "cardIndex": 1,
+        "abilityIndex": 2,
+        "path": "archives[43].cards[1].abilities[2]"
+      },
+      "servant.nitocris.skill.sc-nitocris-3": {
+        "archiveId": "servant.nitocris",
+        "archiveIndex": 43,
+        "cardIndex": 2,
+        "path": "archives[43].cards[2]"
+      },
+      "servant.nitocris.skill.sc-nitocris-3#sc-nitocris-3.true-name-release": {
+        "archiveId": "servant.nitocris",
+        "archiveIndex": 43,
+        "cardIndex": 2,
+        "abilityIndex": 0,
+        "path": "archives[43].cards[2].abilities[0]"
+      },
+      "servant.nitocris.skill.sc-nitocris-3#sc-nitocris-3.holy-festival": {
+        "archiveId": "servant.nitocris",
+        "archiveIndex": 43,
+        "cardIndex": 2,
+        "abilityIndex": 1,
+        "path": "archives[43].cards[2].abilities[1]"
+      },
+      "servant.nitocris.skill.sc-nitocris-3#sc-nitocris-3.combat-ignore-defeat": {
+        "archiveId": "servant.nitocris",
+        "archiveIndex": 43,
+        "cardIndex": 2,
+        "abilityIndex": 2,
+        "path": "archives[43].cards[2].abilities[2]"
+      },
+      "master.ciel.skill.s1a": {
+        "archiveId": "master.ciel",
         "archiveIndex": 44,
         "cardIndex": 0,
         "path": "archives[44].cards[0]"
       },
-      "master.shiki-ryougi.skill.s1a#s1a.game-start-skill-provisioning": {
-        "archiveId": "master.shiki-ryougi",
+      "master.ciel.skill.s1a#s1a.game-start-skill-provisioning": {
+        "archiveId": "master.ciel",
         "archiveIndex": 44,
         "cardIndex": 0,
         "abilityIndex": 0,
         "path": "archives[44].cards[0].abilities[0]"
       },
-      "master.shiki-ryougi.skill.s3": {
-        "archiveId": "master.shiki-ryougi",
+      "master.ciel.skill.s2": {
+        "archiveId": "master.ciel",
         "archiveIndex": 44,
         "cardIndex": 1,
         "path": "archives[44].cards[1]"
       },
-      "master.shiki-ryougi.skill.s3#required-additional-play": {
-        "archiveId": "master.shiki-ryougi",
+      "master.ciel.skill.s2#exorcism-uncontested-win": {
+        "archiveId": "master.ciel",
         "archiveIndex": 44,
         "cardIndex": 1,
         "abilityIndex": 0,
         "path": "archives[44].cards[1].abilities[0]"
       },
-      "master.shiki-ryougi.skill.s3#same-battlefield-private-hand-return": {
-        "archiveId": "master.shiki-ryougi",
+      "master.ciel.skill.s2#clerical-convenience": {
+        "archiveId": "master.ciel",
         "archiveIndex": 44,
         "cardIndex": 1,
         "abilityIndex": 1,
         "path": "archives[44].cards[1].abilities[1]"
       },
-      "master.shirou-emiya.skill.s2": {
-        "archiveId": "master.shirou-emiya",
+      "master.shiki-ryougi.skill.s1a": {
+        "archiveId": "master.shiki-ryougi",
         "archiveIndex": 45,
         "cardIndex": 0,
         "path": "archives[45].cards[0]"
       },
-      "master.shirou-emiya.skill.s2#s2.game-start-skill-provisioning": {
-        "archiveId": "master.shirou-emiya",
+      "master.shiki-ryougi.skill.s1a#s1a.game-start-skill-provisioning": {
+        "archiveId": "master.shiki-ryougi",
         "archiveIndex": 45,
         "cardIndex": 0,
         "abilityIndex": 0,
         "path": "archives[45].cards[0].abilities[0]"
       },
-      "card.derived.master.shirou-emiya.ganjiang-moye": {
-        "archiveId": "master.shirou-emiya",
+      "master.shiki-ryougi.skill.s3": {
+        "archiveId": "master.shiki-ryougi",
         "archiveIndex": 45,
         "cardIndex": 1,
         "path": "archives[45].cards[1]"
       },
-      "card.derived.master.shirou-emiya.ganjiang-moye#ganjiang-moye.append-only": {
-        "archiveId": "master.shirou-emiya",
+      "master.shiki-ryougi.skill.s3#required-additional-play": {
+        "archiveId": "master.shiki-ryougi",
         "archiveIndex": 45,
         "cardIndex": 1,
         "abilityIndex": 0,
         "path": "archives[45].cards[1].abilities[0]"
+      },
+      "master.shiki-ryougi.skill.s3#same-battlefield-private-hand-return": {
+        "archiveId": "master.shiki-ryougi",
+        "archiveIndex": 45,
+        "cardIndex": 1,
+        "abilityIndex": 1,
+        "path": "archives[45].cards[1].abilities[1]"
+      },
+      "master.shirou-emiya.skill.s2": {
+        "archiveId": "master.shirou-emiya",
+        "archiveIndex": 46,
+        "cardIndex": 0,
+        "path": "archives[46].cards[0]"
+      },
+      "master.shirou-emiya.skill.s2#s2.game-start-skill-provisioning": {
+        "archiveId": "master.shirou-emiya",
+        "archiveIndex": 46,
+        "cardIndex": 0,
+        "abilityIndex": 0,
+        "path": "archives[46].cards[0].abilities[0]"
+      },
+      "card.derived.master.shirou-emiya.ganjiang-moye": {
+        "archiveId": "master.shirou-emiya",
+        "archiveIndex": 46,
+        "cardIndex": 1,
+        "path": "archives[46].cards[1]"
+      },
+      "card.derived.master.shirou-emiya.ganjiang-moye#ganjiang-moye.append-only": {
+        "archiveId": "master.shirou-emiya",
+        "archiveIndex": 46,
+        "cardIndex": 1,
+        "abilityIndex": 0,
+        "path": "archives[46].cards[1].abilities[0]"
       }
     }
   }

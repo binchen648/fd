@@ -35,7 +35,8 @@
     "servant.tezcat": "/assets/fd/real/production-servants/servant.tezcat.png",
     "servant.valkyrie": "/assets/fd/real/production-servants/servant.valkyrie.png",
     "servant.hijikata": "/assets/fd/real/production-servants/servant.hijikata.png",
-    "servant.morgan": "/assets/fd/real/production-servants/servant.morgan.png"
+    "servant.morgan": "/assets/fd/real/production-servants/servant.morgan.png",
+    "servant.nitocris": "/assets/fd/real/production-servants/servant.nitocris.png"
   },
   "cards": {
     "servant.artoriac.overview": "/assets/fd/real/production-servants/servant.artoriac.png",
@@ -229,6 +230,11 @@
     "servant.morgan": "/assets/fd/real/production-servants/servant.morgan.png",
     "servant.morgan.skill.sc-morgan-1": "/assets/fd/real/production-servants/servant.morgan.skill.sc-morgan-1.png",
     "servant.morgan.skill.sc-morgan-2": "/assets/fd/real/production-servants/servant.morgan.skill.sc-morgan-2.png",
-    "servant.morgan.skill.sc-morgan-3": "/assets/fd/real/production-servants/servant.morgan.skill.sc-morgan-3.png"
+    "servant.morgan.skill.sc-morgan-3": "/assets/fd/real/production-servants/servant.morgan.skill.sc-morgan-3.png",
+    "servant.nitocris": "/assets/fd/real/production-servants/servant.nitocris.png",
+    "servant.nitocris.overview": "/assets/fd/real/production-servants/servant.nitocris.png",
+    "servant.nitocris.skill.sc-nitocris-1": "/assets/fd/real/production-servants/servant.nitocris.skill.sc-nitocris-1.png",
+    "servant.nitocris.skill.sc-nitocris-2": "/assets/fd/real/production-servants/servant.nitocris.skill.sc-nitocris-2.png",
+    "servant.nitocris.skill.sc-nitocris-3": "/assets/fd/real/production-servants/servant.nitocris.skill.sc-nitocris-3.png"
   }
 }
