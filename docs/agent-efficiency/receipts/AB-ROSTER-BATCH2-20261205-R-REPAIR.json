@@ -1,0 +1,49 @@
+{
+  "schemaVersion": "1.0",
+  "taskId": "AB-ROSTER-BATCH2-20261205-R-REPAIR",
+  "baseCommit": "012dcda4e9d3091d439e04257619ce8ed920a334",
+  "candidateSha": "dd55a5560098e86da6c3a93bcaab7210b7c151d2",
+  "branch": "codex/candidate-roster-batch2-20261205",
+  "worktree": "D:/fd-validation/fd-batch2-r-repair-012dcda4-20261205",
+  "dirtyState": false,
+  "workingTreeDiffSha256": null,
+  "changedFiles": [
+    "apps/client/src/prototype/v3/sandbox/V3RosterSandbox.test.tsx",
+    "packages/rules/src/ability/interpreter.ts"
+  ],
+  "commands": [
+    {
+      "cmd": "npm run test:client",
+      "cwd": "D:/fd-validation/fd-batch2-r-repair-012dcda4-20261205",
+      "exitCode": 0,
+      "logPath": "docs/agents/manifests/evidence/AB-ROSTER-BATCH2-20261205-R-REPAIR/f1-green.log",
+      "logSha256": "5c19ef78c8c7ceaaa48718a3791c1ec576e0c9e78cfd87d41ac2c4c42f43bc8c"
+    },
+    {
+      "cmd": "npm run build --workspace @fd/client",
+      "cwd": "D:/fd-validation/fd-batch2-r-repair-012dcda4-20261205",
+      "exitCode": 0,
+      "logPath": "docs/agents/manifests/evidence/AB-ROSTER-BATCH2-20261205-R-REPAIR/b1-green.log",
+      "logSha256": "688a88cd09e0f9ceb5e37f54885838bb72af072cffe80fed522010c0769901d2"
+    },
+    {
+      "cmd": "npm run typecheck",
+      "cwd": "D:/fd-validation/fd-batch2-r-repair-012dcda4-20261205",
+      "exitCode": 0,
+      "logPath": "docs/agents/manifests/evidence/AB-ROSTER-BATCH2-20261205-R-REPAIR/workspace-typecheck-green.log",
+      "logSha256": "fafc376cb3c59fa8158c526a5713051aa1e0f57aac54cfe6b40f57fe6458b518"
+    }
+  ],
+  "tests": {
+    "collected": 153,
+    "passed": 153,
+    "failed": 0,
+    "skipped": 0,
+    "collectionComplete": true
+  },
+  "unverified": [
+    "Independent R is pending. No claim of full eleven-round playthrough or deployment."
+  ],
+  "reviewer": null,
+  "timestamp": "2026-12-05T13:00:03.497Z"
+}

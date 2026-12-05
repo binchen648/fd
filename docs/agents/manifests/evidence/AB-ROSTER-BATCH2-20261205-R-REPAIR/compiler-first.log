@@ -1,0 +1,11 @@
+
+ RUN  v3.2.7 D:/fd-validation/fd-batch2-r-repair-012dcda4-20261205
+
+ ✓ |unit| packages/rules/tests/regression/mana-transaction-cold-import.test.ts (1 test) 1890ms
+   ✓ registers Mana Transaction semantics when starting from compiler-first  1890ms
+[test-performance] root: 0 exceed recorded old budgets; 0 regressions among 0 comparable completed baselines; 0 non-comparable observations. D:\fd-validation\fd-batch2-r-repair-012dcda4-20261205\artifacts\test-performance\root.json
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  20:57:00
+   Duration  2.54s (transform 1.08s, setup 0ms, collect 40ms, tests 1.89s, environment 0ms, prepare 180ms)

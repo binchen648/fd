@@ -1,0 +1,7 @@
+{
+  "schemaVersion": 1,
+  "taskId": "AB-ROSTER-BATCH2-20261205-R-REPAIR",
+  "candidateSha": "dd55a5560098e86da6c3a93bcaab7210b7c151d2",
+  "status": "DEVELOPMENT_RECEIPT_BOUND_INDEPENDENT_R_PENDING",
+  "receiptPath": "docs/agent-efficiency/receipts/AB-ROSTER-BATCH2-20261205-R-REPAIR.json"
+}

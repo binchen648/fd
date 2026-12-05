@@ -1,0 +1,7 @@
+
+> fd-prototype@0.1.0 verify:generated-content
+> tsx scripts/verify-generated-content-determinism.ts
+
+fd-playtest-v1.content-library.json: d7677062da6f533dcc3bb8cb6ba43de281025548deeea5e1489aebf07af64579
+fd-playtest-v1.fixture.json: fb69383fd91ab56bc645633eae72df8b8c10131cccd2713fd57afcf950a5f057
+fd-playtest-v1.evidence-report.json: f4e705d0d7925167f057410ac82d199727acd3e608b82f0372c1299567897385

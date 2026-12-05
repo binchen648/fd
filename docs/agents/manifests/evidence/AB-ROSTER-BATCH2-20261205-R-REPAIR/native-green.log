@@ -1,0 +1,42 @@
+
+ RUN  v3.2.7 D:/fd-validation/fd-batch2-r-repair-012dcda4-20261205
+
+ ✓ |unit| packages/rules/tests/executable-card-pack.test.ts (98 tests) 10780ms
+   ✓ ExecutableCardPack compiler > classifies exact required-additional master skills as attack-area cards through the shared marker contract  346ms
+   ✓ ExecutableCardPack compiler > rejects cross-owner and self provisioning targets before initial-zone deferral  317ms
+ ✓ |runtime| packages/rules/tests/regression/runtime-oberon-first-activation-x.test.ts (16 tests) 7398ms
+   ✓ native first activation fixes permanent round X > records a normal early activation before any later true-name event (existing numeric source, no new formula dependency)  370ms
+   ✓ native first activation fixes permanent round X > pays printed3mana, fixes actual power2, and keeps2 after round3 and restore  876ms
+   ✓ native first activation fixes permanent round X > earlier ordinary activation survives closure, later disclosure and another reopen  390ms
+   ✓ native first activation fixes permanent round X > effect activation by definition records before a later true-name disclosure  323ms
+   ✓ native first activation fixes permanent round X > rejects an active first-X source with a missing or future ledger during restore  746ms
+   ✓ native first activation fixes permanent round X > does not overwrite X or reward twice when the same actual reveal event is redelivered  307ms
+   ✓ native first activation fixes permanent round X > a newly activated physical copy gets its own round and dissolution cleans only its ledger  416ms
+   ✓ native first activation fixes permanent round X > nested native effects retain earliest X, award finite VP through actual declaration and restore  1801ms
+   ✓ native first activation fixes permanent round X > numeric legacy sources with nested native effects emit finite rewards instead of NaN  515ms
+   ✓ native first activation fixes permanent round X > undeclared native effect execution is rejected without publishing NaN or mutating the card  393ms
+ ✓ |runtime| packages/rules/tests/regression/runtime-ability-only-admission.test.ts (43 tests) 7238ms
+   ✓ explicit ability-only source admission > achilles S1 loads and compiles without fabricated printed values  323ms
+   ✓ explicit ability-only source admission > filters passive hand cards from free-play choices and rejects a forged choice without spending  303ms
+   ✓ explicit ability-only source admission > preserves compiled candidate identity through restore and rejects integrity tampering  675ms
+ ✓ |runtime| packages/rules/tests/nursery-consumer-migration.test.ts (7 tests) 46ms
+ ✓ |runtime| packages/rules/tests/regression/runtime-cannon-round-bonus.test.ts (9 tests) 1874ms
+   ✓ King's Cannon signed Runtime contract > draws after normal preparation once, including after signed restore  544ms
+ ✓ |runtime| packages/rules/tests/regression/runtime-a-f04-advance-facedown.test.ts (4 tests) 565ms
+ ✓ |runtime| packages/rules/tests/regression/servant-production-intake-20261129.test.ts (20 tests) 3655ms
+ ✓ |runtime| packages/rules/tests/regression/golden-card-content-pipeline.test.ts (2 tests) 975ms
+   ✓ Phase 2 golden-card compiled-content pipeline > consumes requirements, offers, effects, and lifecycle through MatchSession  690ms
+ ✓ |runtime| packages/rules/tests/regression/batch2-production-roster.test.ts (2 tests) 2415ms
+   ✓ all ten compile into a real seven-seat startup and restore with the exact three printed skills and original 12-card deck  2355ms
+ ✓ |unit| scripts/tests/compile-playtest-content-pack.test.ts (5 tests) 3012ms
+   ✓ compile playtest content pack CLI > runs through the real tsx CLI entry point  982ms
+   ✓ compile playtest content pack CLI > rejects invalid source asset validation modes  676ms
+   ✓ compile playtest content pack CLI > rejects missing source asset validation mode values  697ms
+   ✓ compile playtest content pack CLI > writes deterministic library, fixture and evidence artifacts without absolute paths  456ms
+ ✓ |runtime| packages/rules/tests/regression/medea-production-roster.test.ts (5 tests) 509ms
+[test-performance] root: 0 exceed recorded old budgets; 0 regressions among 0 comparable completed baselines; 0 non-comparable observations. D:\fd-validation\fd-batch2-r-repair-012dcda4-20261205\artifacts\test-performance\root.json
+
+ Test Files  11 passed (11)
+      Tests  211 passed (211)
+   Start at  20:55:08
+   Duration  49.93s (transform 2.61s, setup 0ms, collect 7.38s, tests 38.47s, environment 2ms, prepare 1.28s)
