@@ -73,7 +73,7 @@ describe('production servant art identity', () => {
     }
   });
   it('binds every production servant and card to dedicated PNG art', () => {
-    expect(library.servants).toHaveLength(37);
+    expect(library.servants).toHaveLength(47);
     for (const servant of library.servants) {
       const portrait = resolveEntityImageUrl('servant', servant.id);
       expect(portrait, servant.id).toBe(`/assets/fd/real/production-servants/${servant.id}.png`);
@@ -87,7 +87,7 @@ describe('production servant art identity', () => {
     }
   });
 
-  it('provides dedicated art for every card in all 37 compiled decks, including the replacement deck', () => {
+  it('provides dedicated art for every card in all 47 compiled decks, including the replacement deck', () => {
     const ids = new Set<string>(library.servants.flatMap((s: { id: string }) => library.rules.decks[s.id]));
     for (const definitionId of ids) {
       const url = resolveCardImageUrl({ definitionId });
@@ -97,7 +97,7 @@ describe('production servant art identity', () => {
     }
   });
 
-  it('carries exact mapped images through actual Session projections for all selectable 36 servants', () => {
+  it('carries exact mapped images through actual Session projections for all selectable 46 servants', () => {
     const ids: string[] = library.servants.map((s: { id: string }) => s.id)
       .filter((id: string) => library.rules.characters[id].publicInformation?.initialRoster !== 'replacement_only');
     const covered = new Set<string>();
@@ -121,6 +121,6 @@ describe('production servant art identity', () => {
         }
       }
     }
-    expect(covered.size).toBe(36);
+    expect(covered.size).toBe(46);
   });
 });

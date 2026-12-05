@@ -194,11 +194,21 @@ export function projectRemoteRoomFixture(projection: MatchRoomProjection): Playt
         publicMasterCardId: undefined,
         publicMasterSkillIds: [],
         publicAscensionSkillIds: [],
-        publicRevealedCardIds: match.view.cards.filter(card =>
-          card.zone === 'hand'
+        publicRevealedCardIds: match.view.cards.filter(card => {
+          if (card.zone === 'skill') {
+            // The face and a public intel receipt must identify the same
+            // physical servant skill. A private receipt cannot open a face.
+            return hasMatchingCatalog && card.ownerPlayerId === player.id &&
+              card.publiclyVisible === true && !card.faceDown && !!card.definitionId &&
+              publishedFaces.get(card.definitionId)?.cardType === 'servant_skill' &&
+              (match.view.exposedIntelByPlayer?.[player.id] ?? []).some(entry =>
+                entry.scope === 'public' && entry.ownerPlayerId === player.id &&
+                entry.instanceId === card.instanceId && entry.definitionId === card.definitionId);
+          }
+          return card.zone === 'hand'
             ? card.ownerPlayerId === player.id && !!card.definitionId && card.publiclyVisible === true
-            : (card.controllerPlayerId ?? card.ownerPlayerId) === player.id && ['field', 'attack_area'].includes(card.zone),
-        ).map(card => card.instanceId),
+            : (card.controllerPlayerId ?? card.ownerPlayerId) === player.id && ['field', 'attack_area'].includes(card.zone);
+        }).map(card => card.instanceId),
         attackAreaCardIds: match.view.cards.filter((card) => (card.controllerPlayerId ?? card.ownerPlayerId) === player.id && card.zone === 'attack_area').map((card) => card.instanceId),
         ...(player.tokens !== undefined ? { tokens: player.tokens } : {}),
         ...(match.view.battlePowerBreakdownsByPlayer?.[player.id]

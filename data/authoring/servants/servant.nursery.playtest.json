@@ -1,0 +1,416 @@
+{
+  "schemaVersion": "fd-card-authoring-v1",
+  "archiveType": "servant_skill_card_archive",
+  "id": "servant.nursery",
+  "name": "童谣",
+  "class": "Caster",
+  "sourcePolicy": {
+    "phase3EvidenceCommit": "59f145434695d29bdd17e4cb3adc887e84182377",
+    "referenceMetadataCommit": "b2f9fa15fba07c63530bbf4612b03b8b704755f9",
+    "note": "Semantics come from frozen F1 plus accepted Phase-3 contracts; locked Reference is used only for owner/static metadata."
+  },
+  "cards": [
+    {
+      "id": "servant.nursery.skill.sc-nursery-2",
+      "aliases": [
+        "sc_nursery_2"
+      ],
+      "legacyId": "sc_nursery_2",
+      "name": "无名森林",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.nursery"
+      },
+      "printedText": "【真名解放】\n记忆的游乐场-与你位于同一地点，不位于攻击区，且具有“【真名解放】”文字效果的牌无法被使用。",
+      "cardFace": {
+        "typeLabel": "特殊/宝具",
+        "attributes": [
+          "特殊",
+          "宝具"
+        ],
+        "cost": 3,
+        "basePower": 5
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "id": "sc-nursery-2.true-name-release",
+          "kind": "declaration_reveal",
+          "printedClause": "【真名解放】",
+          "activation": {
+            "trigger": "on_use_declared",
+            "requiresSourceState": "active"
+          },
+          "effects": [
+            {
+              "type": "reveal_information",
+              "subject": "controller.servant",
+              "scope": "servant_package"
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "memory-playground",
+          "kind": "passive",
+          "printedClause": "记忆的游乐场-与你位于同一地点，不位于攻击区，且具有“【真名解放】”文字效果的牌无法被使用",
+          "activation": {},
+          "conditions": [
+            {
+              "type": "source_active"
+            }
+          ],
+          "targets": [],
+          "effects": [],
+          "cost": [],
+          "creates": [],
+          "ruleModifiers": [
+            {
+              "id": "forbid-off-attack-true-name-skill-use",
+              "printedClause": "与你位于同一地点，不位于攻击区，且具有“【真名解放】”文字效果的牌无法被使用",
+              "operation": "forbid",
+              "rule": "skill_use",
+              "scope": {
+                "subject": "players_at_source_location",
+                "skillCard": {
+                  "notInAttack": true,
+                  "trueNameRelease": true
+                }
+              },
+              "lifecycle": {
+                "duration": "while_active"
+              }
+            }
+          ],
+          "lifecycle": {
+            "duration": "while_active"
+          },
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {
+            "revealsTrueName": true,
+            "revealTiming": "on_use_declared",
+            "revealScope": "servant_package"
+          },
+          "execution": {
+            "mode": "automatic"
+          }
+        }
+      ],
+      "phase3Evidence": {
+        "f1Commit": "59f145434695d29bdd17e4cb3adc887e84182377",
+        "f1ClauseSources": [
+          {
+            "document": "src/content/authoring/cards.json",
+            "locator": "skillCards[14].abilities[0].printedClause",
+            "sha256": "7858494efa94ff36bd0479163dfccaeac2c1208209cdc7ad90208d0f12a7c721"
+          }
+        ],
+        "referenceStaticMetadata": {
+          "commit": "b2f9fa15fba07c63530bbf4612b03b8b704755f9",
+          "legacySkillId": "sc_nursery_2",
+          "class": "Caster",
+          "cost": 3,
+          "basePower": 5,
+          "legacyRequirement": 8,
+          "typeLabel": "特殊/宝具",
+          "attributes": [
+            "特殊",
+            "宝具"
+          ]
+        },
+        "canonicalSkillZoneManaRequirement": {
+          "value": 8,
+          "authority": "final_rules_9.4",
+          "note": "Legacy requirement is retained as evidence metadata only."
+        },
+        "acceptedContracts": {
+          "skillUseForbidSelectors": "P3-R76/FB2-36"
+        }
+      },
+      "source": {
+        "htmPath": "chm-extract/童谣.htm",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.nursery.skill.sc-nursery-2.png",
+        "imageSha256": "dbca7566c847fe958c31b90f24b07961f75bb4e221e2e57807434baca4818fa0",
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "servant.nursery.skill.sc-nursery-1",
+      "name": "永久少女·机关帝国",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.nursery"
+      },
+      "printedText": "【真名解放】 <每局游戏限一次>\n残留：当你即将战败时，关闭此牌和场上所有的非残留攻击，然后将所有玩家从桌面移除游戏并从准备阶段开始重新进行本回合。\n永动炉心-前哨阶段：获得1点魔力和1点战果。",
+      "cardFace": {
+        "typeLabel": "魔术/宝具",
+        "attributes": [
+          "魔术",
+          "宝具"
+        ],
+        "cost": 8,
+        "basePower": 2
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "id": "servant.nursery.skill.sc-nursery-1.true-name-release",
+          "kind": "declaration_reveal",
+          "printedClause": "【真名解放】",
+          "activation": {
+            "trigger": "on_use_declared",
+            "requiresSourceState": "active"
+          },
+          "effects": [
+            {
+              "type": "reveal_information",
+              "subject": "controller.servant",
+              "scope": "servant_package"
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "servant.nursery.skill.sc-nursery-1.restart-round-on-defeat",
+          "kind": "forced_trigger",
+          "printedClause": "残留：当你即将战败时，关闭此牌和场上所有的非残留攻击，然后将所有玩家从桌面移除游戏并从准备阶段开始重新进行本回合。",
+          "activation": {
+            "trigger": "before_controller_loses_battle",
+            "requiresSourceState": "active"
+          },
+          "conditions": [],
+          "targets": [],
+          "cost": [],
+          "effects": [
+            {
+              "type": "restart_round_from_preparation"
+            }
+          ],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {
+            "duration": "while_active",
+            "starts": "immediate",
+            "cleanup": "remain_active"
+          },
+          "responseWindow": {},
+          "limit": {
+            "type": "per_game",
+            "uses": 1,
+            "scope": "this_card"
+          },
+          "visibility": {
+            "revealTiming": "on_use_declared"
+          },
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "servant.nursery.skill.sc-nursery-1.eternal-core",
+          "kind": "phase_action",
+          "printedClause": "永动炉心-前哨阶段：获得1点魔力和1点战果。",
+          "activation": {
+            "phase": "advance",
+            "opens": "controller_action_window",
+            "requiresSourceState": "active"
+          },
+          "conditions": [
+            {
+              "type": "source_active"
+            }
+          ],
+          "targets": [],
+          "cost": [],
+          "effects": [
+            {
+              "type": "adjust_mana",
+              "player": "controller",
+              "amount": 1
+            },
+            {
+              "type": "adjust_victory_points",
+              "player": "controller",
+              "amount": 1
+            }
+          ],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic"
+          }
+        }
+      ],
+      "source": {
+        "jsonPath": "references/fate-domination-b2f9fa1/src/content/generated/legacy-content.json#servant.nursery.skill.sc-nursery-1",
+        "sourceRefs": [
+          {
+            "kind": "chm",
+            "document": "FD全卡图鉴V2.0.chm",
+            "category": "servant/english",
+            "page": "童谣.htm",
+            "locator": "从者/魔术师/英文版/童谣.htm"
+          },
+          {
+            "kind": "development-image",
+            "document": "Fate_Domination-开发版",
+            "category": "servant",
+            "page": "images/servants/童谣.png",
+            "locator": "servant.nursery/童谣"
+          }
+        ],
+        "htmPath": "chm-extract/童谣.htm",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.nursery.skill.sc-nursery-1.png",
+        "reviewedAgainstImage": true,
+        "imageSha256": "9f86db3839850c2f2435f471c94ee6391bd2bc42fc01e14a5d1f37fe9e854a18"
+      }
+    },
+    {
+      "id": "servant.nursery.skill.sc-nursery-3",
+      "legacyId": "sc_nursery_3",
+      "aliases": [
+        "sc_nursery_3"
+      ],
+      "name": "炸脖龙",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.nursery"
+      },
+      "printedText": "你需将一张你手中的基础攻击作为【殇】展示后洗入一名与你位于同一地点的对手的牌库中才可打出此牌。\n残留：你的战斗阶段结束时，若你的交战对手控制与【殇】相同的攻击，关闭此牌。",
+      "cardFace": {
+        "typeLabel": "力量/宝具",
+        "attributes": [
+          "力量",
+          "宝具"
+        ],
+        "cost": 4,
+        "basePower": 8
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "id": "sc-nursery-3.same-basic-close",
+          "kind": "residual",
+          "printedClause": "残留：你的战斗阶段结束时，若你的交战对手控制与【殇】相同的攻击，关闭此牌。",
+          "activation": {
+            "trigger": "after_battle_ended",
+            "requiresSourceState": "active"
+          },
+          "conditions": [
+            {
+              "type": "nursery_grief_matches_engaged_basic"
+            }
+          ],
+          "effects": [
+            {
+              "type": "close_source_card"
+            }
+          ],
+          "targets": [],
+          "cost": [],
+          "creates": [],
+          "ruleModifiers": [],
+          "lifecycle": {
+            "duration": "while_active",
+            "starts": "immediate",
+            "cleanup": "remain_active"
+          },
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic"
+          }
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/童谣.htm",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.nursery.skill.sc-nursery-3.png",
+        "imageSha256": "0ff76fb7328460792264249404de952d8dd2ff4fe6d158dee0d68b749a8a25fe"
+      }
+    }
+  ],
+  "deck": [
+    {
+      "cardId": "card.cardb1"
+    },
+    {
+      "cardId": "card.cardb1"
+    },
+    {
+      "cardId": "card.cardb2"
+    },
+    {
+      "cardId": "card.cardq1"
+    },
+    {
+      "cardId": "card.cardq2"
+    },
+    {
+      "cardId": "card.carda1"
+    },
+    {
+      "cardId": "card.carda2"
+    },
+    {
+      "cardId": "card.carda3"
+    },
+    {
+      "cardId": "card.carda4"
+    },
+    {
+      "cardId": "card.cardluck"
+    },
+    {
+      "cardId": "card.cardsurveil"
+    },
+    {
+      "cardId": "card.cardsurveil"
+    }
+  ],
+  "imageOrder": [
+    "apps/client/public/assets/fd/real/production-servants/servant.nursery.png",
+    "apps/client/public/assets/fd/real/production-servants/servant.nursery.skill.sc-nursery-2.png",
+    "apps/client/public/assets/fd/real/production-servants/servant.nursery.skill.sc-nursery-1.png",
+    "apps/client/public/assets/fd/real/production-servants/servant.nursery.skill.sc-nursery-3.png"
+  ]
+}

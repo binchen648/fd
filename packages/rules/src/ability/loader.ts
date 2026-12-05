@@ -377,6 +377,9 @@ import {
 } from './owner-self-mechanics';
 
 const supportedTypes = new Set([
+  'edison_galvanic_battery', 'edison_mass_production', 'edison_wfd_has_battle_magic', 'kotarou_offer_stratagem', 'kotarou_used_presence_concealment', 'nursery_grief_matches_engaged_basic', 'ryouma_discard_strength_for_power',
+    'ryouma_matched_batch_offer', 'ryouma_blade_agility_bonus', 'ryouma_blade_was_used', 'molay_is_foreigner', 'molay_pilgrimage_close', 'molay_special_penalty',
+    'molay_friday_after_loss', 'molay_friday_preparation', 'molay_tempt_location',
   'drain_entering_opponent_mana', 'grant_same_location_mana_then_close_source',
   ENCOUNTER_DISCARD_POWER_EFFECT,
   BATTLE_LUCK_CLOSE_DRAW_PLAY_EFFECT,
@@ -543,7 +546,7 @@ const triggers = new Set(['after_player_spends_mana', 'after_controller_mana_ove
   'after_battle_ended', 'after_player_deployed_to_battlefield', 'when_play_requirements_checked',
   // Master triggers
   'game_start', 'after_controller_enters_location', 'after_controller_loses_all_command_seals',
-  'round_start', 'round_end', 'after_controller_first_loses_battle', 'after_battle_power_calculated',
+  'round_start', 'round_end', 'phase_changed', 'after_controller_first_loses_battle', 'after_battle_power_calculated',
   'on_card_enters_skill_zone',
 
   'before_situation_or_event_resolves', 'when_movement_options_requested',
@@ -960,6 +963,123 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
       )) {
         issue(path, 'add_attribute_basic_from_hand_or_deck_as_residual_until_loss requires non-empty target, attribute, and valid extraUseManaCost', abilityId);
       }
+      if (['edison_galvanic_battery', 'edison_mass_production', 'edison_wfd_has_battle_magic'].includes(str(n.type))) {
+        const ability = nodes(raw.abilities).find(candidate => candidate.id === abilityId);
+        const activation = node(ability?.activation);
+        const isCondition = n.type === 'edison_wfd_has_battle_magic';
+        const expected = n.type === 'edison_galvanic_battery'
+          ? cardId === 'servant.edison.skill.sc-edison-1' && abilityId === 'sc-edison-1.galvanic-battery' &&
+            ability?.kind === 'phase_action' && activation.phase === 'combat' &&
+            activation.opens === 'controller_combat_action_window' && node(ability.limit).type === 'per_round' &&
+            node(ability.limit).uses === 1 && node(ability.limit).scope === 'this_card'
+          : n.type === 'edison_mass_production'
+            ? cardId === 'servant.edison.skill.sc-edison-2' && abilityId === 'sc-edison-2.mass-production' &&
+              ability?.kind === 'residual' && activation.trigger === 'after_player_deployed_to_location' &&
+              activation.eventLocationId === 'magic_workshop'
+            : cardId === 'servant.edison.skill.sc-edison-3' && abilityId === 'sc-edison-3.close-after-magic-battle' &&
+              ability?.kind === 'forced_trigger' && activation.trigger === 'after_battle_ended' &&
+              nodes(ability.effects).length === 1 && nodes(ability.effects)[0]?.type === 'close_source_card';
+        if (!expected || Object.keys(n).length !== 1 || activation.requiresSourceState !== 'active' ||
+            !path.includes(isCondition ? 'conditions' : 'effects') ||
+            (!isCondition && nodes(ability?.effects).length !== 1) ||
+            nodes(ability?.targets).length || nodes(ability?.cost).length || nodes(ability?.creates).length ||
+            nodes(ability?.ruleModifiers).length || str(node(ability?.execution).mode || 'automatic') !== 'automatic') {
+          issue(path, 'Edison native behavior is restricted to its exact printed source and window', abilityId);
+        }
+      }
+      if (n.type === 'kotarou_offer_stratagem') {
+        const ability = nodes(raw.abilities).find(candidate => candidate.id === abilityId);
+        const activation = node(ability?.activation);
+        if (cardId !== 'servant.kotarou.skill.sc-kotarou-3' || abilityId !== 'sc-kotarou-3.offer-stratagem' ||
+            ability?.kind !== 'forced_trigger' || activation.trigger !== 'on_card_played' ||
+            activation.requiresSourceState !== 'active' || !path.includes('effects') || Object.keys(n).length !== 1 ||
+            nodes(ability?.effects).length !== 1 || nodes(ability?.targets).length || nodes(ability?.cost).length ||
+            nodes(ability?.creates).length || nodes(ability?.ruleModifiers).length || str(node(ability?.execution).mode || 'automatic') !== 'automatic') {
+          issue(path, 'Stratagem offer belongs to the exact Kotarou play trigger', abilityId);
+        }
+      }
+      if (n.type === 'kotarou_used_presence_concealment') {
+        const ability = nodes(raw.abilities).find(candidate => candidate.id === abilityId);
+        const activation = node(ability?.activation);
+        const effects = nodes(ability?.effects);
+        if (cardId !== 'servant.kotarou.skill.sc-kotarou-2' || abilityId !== 'sc-kotarou-2.wind-crane' ||
+            ability?.kind !== 'residual' || activation.trigger !== 'after_battle_ended' ||
+            activation.requiresSourceState !== 'active' || !path.includes('conditions') || Object.keys(n).length !== 1 ||
+            effects.length !== 2 || effects[0]?.type !== 'reveal_information' || effects[0]?.subject !== 'controller.servant' ||
+            effects[0]?.scope !== 'servant_package' || effects[1]?.type !== 'close_source_card' ||
+            nodes(ability?.targets).length || nodes(ability?.cost).length || nodes(ability?.creates).length ||
+            nodes(ability?.ruleModifiers).length || str(node(ability?.execution).mode || 'automatic') !== 'automatic') {
+          issue(path, 'Wind-crane only checks actual use on the exact Kotarou source', abilityId);
+        }
+      }
+      if (n.type === 'nursery_grief_matches_engaged_basic') {
+        const ability = nodes(raw.abilities).find(candidate => candidate.id === abilityId);
+        const activation = node(ability?.activation);
+        if (cardId !== 'servant.nursery.skill.sc-nursery-3' || abilityId !== 'sc-nursery-3.same-basic-close' ||
+            ability?.kind !== 'residual' || activation.trigger !== 'after_battle_ended' ||
+            activation.requiresSourceState !== 'active' || !path.includes('conditions') || Object.keys(n).length !== 1 ||
+            nodes(ability?.effects).length !== 1 || nodes(ability?.effects)[0]?.type !== 'close_source_card' ||
+            nodes(ability?.targets).length || nodes(ability?.cost).length || nodes(ability?.creates).length ||
+            nodes(ability?.ruleModifiers).length || str(node(ability?.execution).mode || 'automatic') !== 'automatic') {
+          issue(path, 'Grief matching is restricted to Jabberwock’s battle-terminal close', abilityId);
+        }
+      }
+      if (n.type === 'ryouma_discard_strength_for_power') {
+        const ability = nodes(raw.abilities).find(candidate => candidate.id === abilityId);
+        const activation = node(ability?.activation);
+        const effects = nodes(ability?.effects);
+        const costs = nodes(ability?.cost);
+        if (cardId !== 'servant.ryouma.skill.sc-ryouma-3' || abilityId !== 'sc-ryouma-3.dragon-wrath' ||
+            ability?.kind !== 'phase_action' || activation.phase !== 'action' || activation.opens !== 'controller_action_window' ||
+            activation.requiresSourceState !== 'active' || !path.includes('effects') || Object.keys(n).length !== 1 ||
+            effects.length !== 2 || effects[0]?.type !== 'draw_cards' || effects[0]?.count !== 2 || effects[1]?.type !== n.type ||
+            costs.length !== 1 || costs[0]?.type !== 'pay_mana' || costs[0]?.amount !== 3 ||
+            nodes(ability?.targets).length || nodes(ability?.creates).length || nodes(ability?.ruleModifiers).length ||
+            str(node(ability?.execution).mode || 'automatic') !== 'automatic') {
+          issue(path, 'Dragon Wrath must pay 3, draw 2, then offer exact hand discards', abilityId);
+        }
+      }
+      if (['ryouma_matched_batch_offer','ryouma_blade_agility_bonus','ryouma_blade_was_used'].includes(str(n.type))) {
+        const a = nodes(raw.abilities).find(candidate => candidate.id === abilityId);
+        const activation = node(a?.activation);
+        const isBlade = cardId === 'servant.ryouma.skill.sc-ryouma-2';
+        const offer = n.type === 'ryouma_matched_batch_offer';
+        const bonus = n.type === 'ryouma_blade_agility_bonus';
+        const valid = offer
+          ? (isBlade && abilityId === 'sc-ryouma-2.double-strength' ||
+            cardId === 'servant.ryouma.skill.sc-ryouma-3' && abilityId === 'sc-ryouma-3.double-agility') &&
+            a?.kind === 'optional_trigger' && activation.trigger === 'on_card_played'
+          : isBlade && a?.kind === 'residual' && activation.requiresSourceState === 'active' &&
+            (bonus && abilityId === 'sc-ryouma-2.ship-plans' && activation.trigger === 'on_card_played' ||
+              !bonus && abilityId === 'sc-ryouma-2.ship-plans-close' && activation.trigger === 'round_end' &&
+              nodes(a.effects)[0]?.type === 'close_source_card');
+        if (!valid || !path.includes(offer || bonus ? 'effects' : 'conditions') || Object.keys(n).length !== 1 ||
+            nodes(a?.effects).length !== 1 || nodes(a?.targets).length || nodes(a?.cost).length ||
+            nodes(a?.creates).length || nodes(a?.ruleModifiers).length || str(node(a?.execution).mode || 'automatic') !== 'automatic') {
+          issue(path, 'Ryouma batch and residual effects are bound to their exact printed sources', abilityId);
+        }
+      }
+      if (['molay_is_foreigner','molay_pilgrimage_close','molay_special_penalty','molay_friday_after_loss',
+          'molay_friday_preparation','molay_tempt_location'].includes(str(n.type))) {
+        const ability=nodes(raw.abilities).find(a=>a.id===abilityId);
+        const activation=node(ability?.activation);
+        const base='servant.molay.skill.sc-molay-';
+        const expected = {
+          molay_is_foreigner:[3,'sc-molay-3.foreigner-defeat','on_card_played','forced_trigger','conditions'],
+          molay_pilgrimage_close:[1,'sc-molay-1.pre-combat-close','controller_combat_action_window','residual','effects'],
+          molay_special_penalty:[1,'sc-molay-1.special-penalty','','phase_action','effects'],
+          molay_friday_after_loss:[2,'sc-molay-2.friday-defeat','after_controller_loses_battle','forced_trigger','effects'],
+          molay_friday_preparation:[2,'sc-molay-2.preparation','phase_changed','residual','effects'],
+          molay_tempt_location:[3,'sc-molay-3.temptation','','phase_action','effects'],
+        }[str(n.type)]!;
+        if (cardId!==base+expected[0] || abilityId!==expected[1] || str(activation.trigger)!==expected[2] ||
+            ability?.kind!==expected[3] || !path.includes(String(expected[4])) || Object.keys(n).length!==1 ||
+            nodes(ability?.effects).length!==1 || nodes(ability?.cost).length || nodes(ability?.creates).length ||
+            nodes(ability?.ruleModifiers).length || str(node(ability?.execution).mode||'automatic')!=='automatic' ||
+            (expected[4]==='effects' && nodes(ability?.targets).length)) {
+          issue(path,'Molay mechanic requires its exact printed card and activation',abilityId);
+        }
+      }
       if (n.type && !supportedTypes.has(str(n.type))) issue(`${path}.type`, `Unmapped type: ${str(n.type)}`, abilityId);
       if (n.op && !formulaOps.has(str(n.op))) issue(`${path}.op`, `Unmapped formula: ${str(n.op)}`, abilityId);
       if (n.op) validateFormulaNode(n, path, abilityId);
@@ -1190,12 +1310,21 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
       const execution = node(a.execution); const mode = str(execution.mode || 'automatic');
       if (!['automatic', 'host_adjudicated', 'unsupported', 'text_unconfirmed'].includes(mode)) issue('execution.mode', 'Invalid execution mode', id);
       if (activation.trigger && !triggers.has(str(activation.trigger))) issue('activation.trigger', 'Unmapped trigger', id);
+      if (activation.trigger === 'phase_changed' &&
+          (cardId !== 'servant.molay.skill.sc-molay-2' || id !== 'sc-molay-2.preparation' ||
+            activation.phase !== 'preparation' || activation.requiresSourceState !== 'active' ||
+            nodes(a.effects)[0]?.type !== 'molay_friday_preparation')) {
+        issue('activation.trigger', 'Phase transition entry is restricted to Molay’s preparation clause', id);
+      }
       if (activation.phase && !['preparation', 'advance', 'action', 'combat'].includes(str(activation.phase))) issue('activation.phase', 'Unmapped phase', id);
       if (activation.requiresSourceState && activation.requiresSourceState !== 'active') issue('activation.requiresSourceState', 'Unmapped source state', id);
       if (activation.eventController !== undefined && !['placement_controller', 'event_player'].includes(str(activation.eventController))) {
         issue('activation.eventController', 'Unsupported event-rule controller source', id);
       }
-      if (activation.eventLocationId !== undefined && (!str(activation.eventLocationId) || !['after_controller_enters_location', 'after_player_deployed_to_battlefield'].includes(str(activation.trigger)))) issue('activation.eventLocationId', 'Event location requires a supported location-bearing trigger', id);
+      const edisonWorkshop = cardId === 'servant.edison.skill.sc-edison-2' && id === 'sc-edison-2.mass-production' &&
+        activation.trigger === 'after_player_deployed_to_location' && activation.eventLocationId === 'magic_workshop';
+      if (activation.eventLocationId !== undefined && !edisonWorkshop &&
+          (!str(activation.eventLocationId) || !['after_controller_enters_location', 'after_player_deployed_to_battlefield'].includes(str(activation.trigger)))) issue('activation.eventLocationId', 'Event location requires a supported location-bearing trigger', id);
       if (a.kind === 'phase_action' && !['controller_action_window', 'controller_combat_action_window'].includes(str(activation.opens))) issue('activation.opens', 'Unsupported phase action window', id);
       if (activation.step) issue('activation.step', 'Subphase step mapping is not implemented', id);
       if (!['phase_action', 'passive', 'residual', 'declaration_reveal', 'conditional_reveal', 'forced_trigger', 'optional_trigger', 'response', 'continuous_formula'].includes(str(a.kind))) issue('kind', 'Unmapped ability kind', id);

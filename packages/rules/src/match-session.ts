@@ -3846,8 +3846,21 @@ export class MatchSession {
 
   private discardRoundAttackAreaCards(): void {
     const runtime = this.state.abilityRuntime;
+    const spentShadowRealm = (candidate: GameState['cards'][number]): boolean => {
+      if (!runtime || candidate.definitionId !== 'servant.scathach.skill.sc-scathach-3') return false;
+      const state = runtime.cardState[candidate.instanceId];
+      if (!state || state.playedRound !== this.state.round.roundNumber) return false;
+      if (candidate.zone !== 'attack_area' &&
+          (candidate.zone !== 'skill' || state.active !== false ||
+           candidate.controllerPlayerId !== candidate.ownerPlayerId)) return false;
+      const definition = runtime.pack.cards[candidate.definitionId];
+      const limit = definition?.abilities.find(a => a.id === 'sc-scathach-3.true-name-release' &&
+        a.kind === 'declaration_reveal' && a.execution.mode === 'automatic' &&
+        a.limit.type === 'per_game' && a.limit.scope === 'this_card' && a.limit.uses === 1);
+      return !!limit && runtime.abilityUsage[`play:${candidate.instanceId}:${limit.id}`] === 1;
+    };
     for (const card of this.state.cards.filter(candidate => {
-      if (candidate.zone === 'attack_area') return true;
+      if (candidate.zone === 'attack_area' || spentShadowRealm(candidate)) return true;
       // First Sun closed early follows §11.4 (return to its owner's skill
       // zone), then §11.6 consumes that same marked physical card at round end.
       if (candidate.zone !== 'skill' || candidate.definitionId !== 'servant.tezcat.skill.sc-tezcat-3' ||
@@ -3876,13 +3889,15 @@ export class MatchSession {
         delete cardState.attributeOverrideExpiresAtRound;
       }
       if (shouldRemainActive) continue;
-      if (this.state.abilityRuntime?.cardState[card.instanceId]?.removeAtRoundEnd === true) {
+      // Rule 11.6 consumes this exact once-per-game non-residual card even
+      // if another effect already closed it back into its owner's skill zone.
+      if (cardState && (cardState.removeAtRoundEnd === true || spentShadowRealm(card))) {
         const removalRecord = card.zone === 'attack_area' ? 'attack_area_card_removed' : 'spent_skill_removed_at_round_end';
         card.zone = 'removed_from_game';
         card.controllerPlayerId = card.ownerPlayerId;
         card.visibility = { scope: 'public' };
-        this.state.abilityRuntime.cardState[card.instanceId]!.active = false;
-        delete this.state.abilityRuntime.cardState[card.instanceId]!.removeAtRoundEnd;
+        cardState.active = false;
+        delete cardState.removeAtRoundEnd;
         clearTransientCardTransformState(this.state, card.instanceId);
         this.record(removalRecord, `${card.instanceId}:removed_from_game`, {
           cardInstanceId: card.instanceId,

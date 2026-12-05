@@ -1,0 +1,450 @@
+{
+  "schemaVersion": "fd-card-authoring-v1",
+  "archiveType": "servant_skill_card_archive",
+  "id": "servant.kotarou",
+  "name": "风魔小太郎",
+  "class": "Assassin",
+  "sourcePolicy": {
+    "phase3EvidenceCommit": "59f145434695d29bdd17e4cb3adc887e84182377",
+    "referenceMetadataCommit": "b2f9fa15fba07c63530bbf4612b03b8b704755f9",
+    "note": "Semantics come from frozen F1 plus each card's accepted Phase-3 contract; locked Reference is used only for owner/static metadata."
+  },
+  "cards": [
+    {
+      "id": "servant.kotarou.skill.sc-kotarou-1",
+      "aliases": [
+        "sc_kotarou_1"
+      ],
+      "legacyId": "sc_kotarou_1",
+      "name": "气息遮断（Assassin Class）",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.kotarou"
+      },
+      "printedText": "刺杀-战斗阶段：战力结算后，如果你满足以下条件，令战力最高的所有交战对手【败北】：\n1.你的战力低于战力最高的所有交战对手。\n2.没有除战力最高的交战对手外其他战力高于你的交战对手。\n3.此战斗有3名及以上的参与者。",
+      "cardFace": {
+        "typeLabel": "迅捷",
+        "attributes": [
+          "迅捷"
+        ],
+        "cost": 3,
+        "basePower": 4
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "id": "sc-kotarou-1.presence-concealment",
+          "kind": "optional_trigger",
+          "printedClause": "刺杀-战斗阶段：战力结算后，如果你满足以下条件，令战力最高的所有交战对手【败北】：\n1.你的战力低于战力最高的所有交战对手。\n2.没有除战力最高的交战对手外其他战力高于你的交战对手。\n3.此战斗有3名及以上的参与者。",
+          "activation": {
+            "phase": "combat",
+            "trigger": "after_battle_power_calculated",
+            "requiresSourceState": "active"
+          },
+          "conditions": [
+            {
+              "type": "controller_strict_second_battle_power"
+            }
+          ],
+          "targets": [],
+          "effects": [
+            {
+              "type": "defeat_highest_power_opponents"
+            }
+          ],
+          "cost": [],
+          "creates": [],
+          "ruleModifiers": [],
+          "lifecycle": {},
+          "responseWindow": {
+            "opens": "post_power_response",
+            "order": "turn_order",
+            "passBehavior": "decline_this_window"
+          },
+          "limit": {
+            "type": "per_round",
+            "uses": 1,
+            "scope": "this_card"
+          },
+          "visibility": {},
+          "execution": {
+            "mode": "automatic"
+          }
+        }
+      ],
+      "phase3Evidence": {
+        "f1Commit": "59f145434695d29bdd17e4cb3adc887e84182377",
+        "f1SourceReferences": [
+          {
+            "kind": "chm",
+            "document": "FD全卡图鉴V2.0.chm",
+            "category": "servant/english",
+            "page": "风魔小太郎.htm",
+            "locator": "从者/暗匿者/英文版/风魔小太郎.htm"
+          },
+          {
+            "kind": "development-image",
+            "document": "Fate_Domination-开发版",
+            "category": "servant",
+            "page": "images/servants/风魔小太郎.png",
+            "locator": "servant.kotarou/风魔小太郎"
+          }
+        ],
+        "f1ClauseSources": [
+          {
+            "document": "src/content/generated/legacy-content.json",
+            "locator": "servants[135].skills[0].text#line=1",
+            "sha256": "ee2d737d979d2141319a55ff72d275847a90be89e5173c3f5030e2083d4dc4cb"
+          },
+          {
+            "document": "src/content/generated/legacy-content.json",
+            "locator": "servants[135].skills[0].text#line=2",
+            "sha256": "1e518f04fe63700d7a456ca83de546eb681dd9993f483be7598e5bdac7830b25"
+          },
+          {
+            "document": "src/content/generated/legacy-content.json",
+            "locator": "servants[135].skills[0].text#line=3",
+            "sha256": "0484d7c0b9f4cef66623fdfe67831240d883b04f3203f2acc7e2d6151c2a8217"
+          },
+          {
+            "document": "src/content/generated/legacy-content.json",
+            "locator": "servants[135].skills[0].text#line=4",
+            "sha256": "1f105508aace520b9a8b6703d50633c174f754856c10c4040b05570cfca0b871"
+          }
+        ],
+        "sourceTextSha256": "29b3f6c71d8bc5eb6f004d930e5b753f44ee766fb2e47ea6b9f0d89f5fa9643f",
+        "referenceStaticMetadata": {
+          "commit": "b2f9fa15fba07c63530bbf4612b03b8b704755f9",
+          "legacySkillId": "sc_kotarou_1",
+          "cost": 3,
+          "basePower": 4,
+          "legacyRequirement": 3,
+          "typeLabel": "迅捷"
+        },
+        "canonicalSkillZoneManaRequirement": {
+          "value": 8,
+          "authority": "final_rules_9.4",
+          "note": "Legacy requirement is retained as evidence metadata only."
+        },
+        "acceptedContracts": {
+          "presenceConcealment": "P3-R35/FB2-12"
+        }
+      },
+      "source": {
+        "htmPath": "chm-extract/风魔小太郎.htm",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.kotarou.skill.sc-kotarou-1.png",
+        "imageSha256": "a3d64f0d01da5ee20bf6946ace623282a018ae4e5a9a2d206f3392158a43a82b"
+      }
+    },
+    {
+      "id": "servant.kotarou.skill.sc-kotarou-2",
+      "aliases": [
+        "sc_kotarou_2"
+      ],
+      "legacyId": "sc_kotarou_2",
+      "name": "不灭的混沌旅团",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.kotarou"
+      },
+      "printedText": "风声鹤唳-残留：若你于本回合使用了【气息遮断】的卡牌文字效果，战斗阶段结束后，【真名解放】并关闭此牌。\n草木皆兵-战斗阶段：花费2点魔力，激活你的一张暗置攻击，使用至多两次其【行动阶段】效果。",
+      "cardFace": {
+        "typeLabel": "迅捷/宝具",
+        "attributes": [
+          "迅捷",
+          "宝具"
+        ],
+        "cost": 4,
+        "basePower": 1
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "id": "servant.kotarou.skill.sc-kotarou-2.activate-2mana-2uses",
+          "kind": "phase_action",
+          "printedClause": "草木皆兵-战斗阶段：花费2点魔力，激活你的一张暗置攻击，使用至多两次其【行动阶段】效果。",
+          "activation": {
+            "phase": "combat",
+            "opens": "controller_combat_action_window",
+            "requiresSourceState": "active"
+          },
+          "conditions": [],
+          "targets": [
+            {
+              "id": "facedown_own",
+              "type": "card_instance",
+              "scope": {
+                "zone": "attack_area",
+                "owner": "controller",
+                "controller": "self"
+              },
+              "constraints": [
+                {
+                  "type": "card_face_down"
+                }
+              ],
+              "count": {
+                "min": 1,
+                "max": 1
+              }
+            }
+          ],
+          "cost": [],
+          "effects": [
+            {
+              "type": "activate_facedown_attack_in_combat",
+              "target": "facedown_own",
+              "fixedManaCost": 2,
+              "actionAbilityUses": 2
+            }
+          ],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "sc-kotarou-2.wind-crane",
+          "kind": "residual",
+          "printedClause": "风声鹤唳-残留：若你于本回合使用了【气息遮断】的卡牌文字效果，战斗阶段结束后，【真名解放】并关闭此牌。",
+          "activation": {
+            "trigger": "after_battle_ended",
+            "requiresSourceState": "active"
+          },
+          "conditions": [
+            {
+              "type": "kotarou_used_presence_concealment"
+            }
+          ],
+          "targets": [],
+          "cost": [],
+          "effects": [
+            {
+              "type": "reveal_information",
+              "subject": "controller.servant",
+              "scope": "servant_package"
+            },
+            {
+              "type": "close_source_card"
+            }
+          ],
+          "creates": [],
+          "ruleModifiers": [],
+          "lifecycle": {
+            "duration": "while_active",
+            "starts": "immediate",
+            "cleanup": "remain_active"
+          },
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic"
+          }
+        }
+      ],
+      "source": {
+        "jsonPath": "references/fate-domination-b2f9fa1/src/content/generated/legacy-content.json#servant.kotarou.skill.sc-kotarou-2",
+        "sourceSha256": "f52adc1426805e9cb5908ab79eea8b0d3f2f51d589cc243e04a6a1c1ff56bb66",
+        "printedTextSha256": "f2b17fb735daa33a232dc055b3c672165919d8adff65e6a82698fae39e2b5f6a",
+        "sourceRefs": [
+          {
+            "kind": "chm",
+            "document": "FD全卡图鉴V2.0.chm",
+            "category": "servant/english",
+            "page": "风魔小太郎.htm",
+            "locator": "从者/暗匿者/英文版/风魔小太郎.htm"
+          },
+          {
+            "kind": "development-image",
+            "document": "Fate_Domination-开发版",
+            "category": "servant",
+            "page": "images/servants/风魔小太郎.png",
+            "locator": "servant.kotarou/风魔小太郎"
+          }
+        ],
+        "htmPath": "chm-extract/风魔小太郎.htm",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.kotarou.skill.sc-kotarou-2.png",
+        "imageSha256": "50e23ff995f2f2ffb50673f85649a8c7748306b7fdeb4d11e0be920e77f5fc00"
+      }
+    },
+    {
+      "id": "servant.kotarou.skill.sc-kotarou-3",
+      "name": "破坏工作〔忍术〕",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.kotarou"
+      },
+      "printedText": "被动/行动阶段：按回合顺位，每名玩家可以暗置打出一张手牌作为【策】。\n战斗阶段：激活你战斗中所有的【策】，偷取所有【策】的威力（若没有【策】，视为0）低于你的【策】其他玩家的2点战果，然后弃置所有【策】。",
+      "cardFace": {
+        "typeLabel": "特殊",
+        "attributes": [
+          "特殊"
+        ],
+        "cost": 3,
+        "basePower": 2
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "id": "sc-kotarou-3.offer-stratagem",
+          "kind": "forced_trigger",
+          "printedClause": "被动/行动阶段：按回合顺位，每名玩家可以暗置打出一张手牌作为【策】。",
+          "activation": {
+            "trigger": "on_card_played",
+            "requiresSourceState": "active"
+          },
+          "conditions": [],
+          "targets": [],
+          "cost": [],
+          "effects": [
+            {
+              "type": "kotarou_offer_stratagem"
+            }
+          ],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "servant.kotarou.skill.sc-kotarou-3.settle-stratagems",
+          "kind": "phase_action",
+          "printedClause": "战斗阶段：激活你战斗中所有的【策】，偷取所有【策】的威力（若没有【策】，视为0）低于你的【策】其他玩家的2点战果，然后弃置所有【策】。",
+          "activation": {
+            "phase": "combat",
+            "opens": "controller_combat_action_window",
+            "requiresSourceState": "active"
+          },
+          "conditions": [],
+          "targets": [],
+          "cost": [],
+          "effects": [
+            {
+              "type": "settle_facedown_stratagems",
+              "stealVpAmount": 2
+            }
+          ],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic"
+          }
+        }
+      ],
+      "source": {
+        "jsonPath": "references/fate-domination-b2f9fa1/src/content/generated/legacy-content.json#servant.kotarou.skill.sc-kotarou-3",
+        "sourceRefs": [
+          {
+            "kind": "chm",
+            "document": "FD全卡图鉴V2.0.chm",
+            "category": "servant/english",
+            "page": "风魔小太郎.htm",
+            "locator": "从者/暗匿者/英文版/风魔小太郎.htm"
+          },
+          {
+            "kind": "development-image",
+            "document": "Fate_Domination-开发版",
+            "category": "servant",
+            "page": "images/servants/风魔小太郎.png",
+            "locator": "servant.kotarou/风魔小太郎"
+          }
+        ],
+        "htmPath": "chm-extract/风魔小太郎.htm",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.kotarou.skill.sc-kotarou-3.png",
+        "imageSha256": "36506524b97e3ada27ac7fdd262ee1d8fff51ee4b80709c2382200b59de448eb"
+      }
+    }
+  ],
+  "deck": [
+    {
+      "cardId": "card.cardb1"
+    },
+    {
+      "cardId": "card.cardb2"
+    },
+    {
+      "cardId": "card.cardb3"
+    },
+    {
+      "cardId": "card.cardq1"
+    },
+    {
+      "cardId": "card.cardq2"
+    },
+    {
+      "cardId": "card.cardq3"
+    },
+    {
+      "cardId": "card.cardq4"
+    },
+    {
+      "cardId": "card.carda2"
+    },
+    {
+      "cardId": "card.carda2"
+    },
+    {
+      "cardId": "card.cardsurveil"
+    },
+    {
+      "cardId": "card.cardsurveil"
+    },
+    {
+      "cardId": "card.cardpreparation"
+    }
+  ],
+  "openQuestions": [
+    "BLOCKED_RUNTIME (KOT-S2-S3): sc-kotarou-2 暗置攻击二次行动效果与 sc-kotarou-3 战斗结算【策】已在 B109（315cca86）接入并验证；剩余 S2 气息遮断联动真名解放关闭及 S3 行动阶段按顺位每名玩家暗置打出【策】待 A 线 Runtime。"
+  ],
+  "imageOrder": [
+    "apps/client/public/assets/fd/real/production-servants/servant.kotarou.png",
+    "apps/client/public/assets/fd/real/production-servants/servant.kotarou.skill.sc-kotarou-1.png",
+    "apps/client/public/assets/fd/real/production-servants/servant.kotarou.skill.sc-kotarou-2.png",
+    "apps/client/public/assets/fd/real/production-servants/servant.kotarou.skill.sc-kotarou-3.png"
+  ]
+}

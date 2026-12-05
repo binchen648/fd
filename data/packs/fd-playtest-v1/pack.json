@@ -46,7 +46,17 @@
     "data/authoring/servants/servant.valkyrie.playtest.json",
     "data/authoring/servants/servant.hijikata.playtest.json",
     "data/authoring/servants/servant.morgan.playtest.json",
-    "data/authoring/servants/servant.nitocris.playtest.json"
+    "data/authoring/servants/servant.nitocris.playtest.json",
+    "data/authoring/servants/servant.molay.playtest.json",
+    "data/authoring/servants/servant.nursery.playtest.json",
+    "data/authoring/servants/servant.ryouma.playtest.json",
+    "data/authoring/servants/servant.kotarou.playtest.json",
+    "data/authoring/servants/servant.orion.playtest.json",
+    "data/authoring/servants/servant.edison.playtest.json",
+    "data/authoring/servants/servant.hassanser.playtest.json",
+    "data/authoring/servants/servant.leonidas.playtest.json",
+    "data/authoring/servants/servant.scathach.playtest.json",
+    "data/authoring/servants/servant.nobunaga.playtest.json"
   ],
   "authoringMasterFiles": [
     "data/authoring/masters/master.kayneth.json",

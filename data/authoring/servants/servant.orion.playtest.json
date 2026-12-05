@@ -1,0 +1,649 @@
+{
+  "schemaVersion": "fd-card-authoring-v1",
+  "archiveType": "servant_skill_card_archive",
+  "id": "servant.orion",
+  "name": "超人俄里翁",
+  "class": "Archer",
+  "deck": [
+    {
+      "cardId": "card.cardb4",
+      "source": "references/fate-domination-b2f9fa1/src/content/generated/legacy-content.json#servant.orion.deck"
+    },
+    {
+      "cardId": "card.cardb4",
+      "source": "references/fate-domination-b2f9fa1/src/content/generated/legacy-content.json#servant.orion.deck"
+    },
+    {
+      "cardId": "card.cardb4",
+      "source": "references/fate-domination-b2f9fa1/src/content/generated/legacy-content.json#servant.orion.deck"
+    },
+    {
+      "cardId": "card.cardq1",
+      "source": "references/fate-domination-b2f9fa1/src/content/generated/legacy-content.json#servant.orion.deck"
+    },
+    {
+      "cardId": "card.cardq2",
+      "source": "references/fate-domination-b2f9fa1/src/content/generated/legacy-content.json#servant.orion.deck"
+    },
+    {
+      "cardId": "card.cardq3",
+      "source": "references/fate-domination-b2f9fa1/src/content/generated/legacy-content.json#servant.orion.deck"
+    },
+    {
+      "cardId": "card.cardq3",
+      "source": "references/fate-domination-b2f9fa1/src/content/generated/legacy-content.json#servant.orion.deck"
+    },
+    {
+      "cardId": "card.cardluck",
+      "source": "references/fate-domination-b2f9fa1/src/content/generated/legacy-content.json#servant.orion.deck"
+    },
+    {
+      "cardId": "card.cardluck",
+      "source": "references/fate-domination-b2f9fa1/src/content/generated/legacy-content.json#servant.orion.deck"
+    },
+    {
+      "cardId": "card.cardsurveil",
+      "source": "references/fate-domination-b2f9fa1/src/content/generated/legacy-content.json#servant.orion.deck"
+    },
+    {
+      "cardId": "card.cardsurveil",
+      "source": "references/fate-domination-b2f9fa1/src/content/generated/legacy-content.json#servant.orion.deck"
+    },
+    {
+      "cardId": "card.cardpreparation",
+      "source": "references/fate-domination-b2f9fa1/src/content/generated/legacy-content.json#servant.orion.deck"
+    }
+  ],
+  "cards": [
+    {
+      "id": "servant.orion.skill.sc-orion-3",
+      "name": "吾之箭矢无兽弗届",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.orion"
+      },
+      "printedText": "【真名解放】\n行动阶段：将你手牌或弃牌堆中的X张【幸运】移除游戏，获得+6X合计威力，X至多为2。",
+      "cardFace": {
+        "typeLabel": "力量/宝具",
+        "cost": 7,
+        "basePower": 10,
+        "attributes": [
+          "力量",
+          "宝具"
+        ]
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "sourceRefs": [
+        {
+          "kind": "chm",
+          "document": "FD全卡图鉴V2.0.chm",
+          "category": "servant/english",
+          "page": "超人俄里翁.htm",
+          "locator": "从者/弓兵/英文版/超人俄里翁.htm"
+        },
+        {
+          "kind": "development-image",
+          "document": "Fate_Domination-开发版",
+          "category": "servant",
+          "page": "images/servants/超人俄里翁.png",
+          "locator": "servant.orion/超人俄里翁"
+        }
+      ],
+      "evidence": [
+        {
+          "type": "legacy_generated_content",
+          "path": "references/fate-domination-b2f9fa1/src/content/generated/legacy-content.json"
+        }
+      ],
+      "abilities": [
+        {
+          "id": "sc-orion-3.reveal",
+          "kind": "declaration_reveal",
+          "printedClause": "【真名解放】",
+          "activation": {
+            "trigger": "on_use_declared",
+            "requiresSourceState": "active"
+          },
+          "effects": [
+            {
+              "type": "reveal_information",
+              "subject": "controller.servant",
+              "scope": "servant_package"
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "sc-orion-3.action",
+          "kind": "phase_action",
+          "printedClause": "行动阶段：将你手牌或弃牌堆中的X张【幸运】移除游戏，获得+6X合计威力，X至多为2。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window",
+            "requiresSourceState": "active"
+          },
+          "lifecycle": {
+            "cleanup": "when_card_leaves_active_area"
+          },
+          "targets": [
+            {
+              "id": "luck-zone",
+              "type": "choice",
+              "count": {
+                "min": 1,
+                "max": 1
+              },
+              "options": [
+                {
+                  "label": "从手牌选择（至多两张）",
+                  "id": "hand"
+                },
+                {
+                  "label": "从手牌和弃牌堆分别选择（各至多一张）",
+                  "id": "mixed"
+                },
+                {
+                  "label": "从弃牌堆选择（至多两张）",
+                  "id": "discard"
+                }
+              ]
+            },
+            {
+              "id": "hand_luck",
+              "type": "card_instance",
+              "scope": {
+                "owner": "controller",
+                "zone": "hand"
+              },
+              "count": {
+                "min": 0,
+                "max": 2
+              },
+              "constraints": [
+                {
+                  "type": "or",
+                  "conditions": [
+                    {
+                      "type": "has_card_id",
+                      "cardId": "basic.luck"
+                    },
+                    {
+                      "type": "has_card_id",
+                      "cardId": "card.luck"
+                    },
+                    {
+                      "type": "has_card_id",
+                      "cardId": "card.x-divine-core"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "hand_luck_mixed",
+              "type": "card_instance",
+              "scope": {
+                "owner": "controller",
+                "zone": "hand"
+              },
+              "count": {
+                "min": 0,
+                "max": 1
+              },
+              "constraints": [
+                {
+                  "type": "or",
+                  "conditions": [
+                    {
+                      "type": "has_card_id",
+                      "cardId": "basic.luck"
+                    },
+                    {
+                      "type": "has_card_id",
+                      "cardId": "card.luck"
+                    },
+                    {
+                      "type": "has_card_id",
+                      "cardId": "card.x-divine-core"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "discard_luck_mixed",
+              "type": "card_instance",
+              "scope": {
+                "owner": "controller",
+                "zone": "discard"
+              },
+              "count": {
+                "min": 0,
+                "max": 1
+              },
+              "constraints": [
+                {
+                  "type": "or",
+                  "conditions": [
+                    {
+                      "type": "has_card_id",
+                      "cardId": "basic.luck"
+                    },
+                    {
+                      "type": "has_card_id",
+                      "cardId": "card.luck"
+                    },
+                    {
+                      "type": "has_card_id",
+                      "cardId": "card.x-divine-core"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "discard_luck",
+              "type": "card_instance",
+              "scope": {
+                "owner": "controller",
+                "zone": "discard"
+              },
+              "count": {
+                "min": 0,
+                "max": 2
+              },
+              "constraints": [
+                {
+                  "type": "or",
+                  "conditions": [
+                    {
+                      "type": "has_card_id",
+                      "cardId": "basic.luck"
+                    },
+                    {
+                      "type": "has_card_id",
+                      "cardId": "card.luck"
+                    },
+                    {
+                      "type": "has_card_id",
+                      "cardId": "card.x-divine-core"
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "effects": [
+            {
+              "type": "branch",
+              "branches": [
+                {
+                  "if": {
+                    "choiceId": "luck-zone",
+                    "type": "choice_is",
+                    "value": "hand"
+                  },
+                  "then": [
+                    {
+                      "target": "hand_luck",
+                      "to": {
+                        "zone": "removed_from_game"
+                      },
+                      "resultVar": "luck_removed",
+                      "type": "move_card"
+                    }
+                  ]
+                },
+                {
+                  "if": {
+                    "choiceId": "luck-zone",
+                    "type": "choice_is",
+                    "value": "mixed"
+                  },
+                  "then": [
+                    {
+                      "target": "hand_luck_mixed",
+                      "to": {
+                        "zone": "removed_from_game"
+                      },
+                      "resultVar": "luck_removed",
+                      "type": "move_card"
+                    },
+                    {
+                      "target": "discard_luck_mixed",
+                      "to": {
+                        "zone": "removed_from_game"
+                      },
+                      "resultVar": "luck_removed",
+                      "type": "move_card"
+                    }
+                  ]
+                },
+                {
+                  "if": {
+                    "choiceId": "luck-zone",
+                    "type": "choice_is",
+                    "value": "discard"
+                  },
+                  "then": [
+                    {
+                      "target": "discard_luck",
+                      "to": {
+                        "zone": "removed_from_game"
+                      },
+                      "resultVar": "luck_removed",
+                      "type": "move_card"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "create_modifier",
+              "modifier": {
+                "duration": "this_round",
+                "aggregate": "total",
+                "amount": {
+                  "op": "multiply",
+                  "args": [
+                    6,
+                    {
+                      "var": "luck_removed"
+                    }
+                  ]
+                },
+                "type": "power_bonus",
+                "scope": {
+                  "subject": "controller"
+                }
+              }
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          },
+          "conditions": []
+        }
+      ],
+      "source": {
+        "jsonPath": "references/fate-domination-b2f9fa1/src/content/generated/legacy-content.json#servant.orion.skill.sc-orion-3",
+        "sourceSha256": "f52adc1426805e9cb5908ab79eea8b0d3f2f51d589cc243e04a6a1c1ff56bb66",
+        "printedTextSha256": "60404992b471b899f8704966aa4e72e4e16c9ae4a54f737b1aca5f8b7f61cdae",
+        "htmPath": "chm-extract/超人俄里翁.htm",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.orion.skill.sc-orion-3.png",
+        "imageIndex": 4,
+        "imageSha256": "ef8c2956c023ecc821ef8bc3ec8720126307aaca0743243bd2d442d28e07380b",
+        "reviewedAgainstImage": true
+      },
+      "targetIdentityEvidence": {
+        "baseline": "ca681777604e259431940025492d14e08fca9ab0",
+        "basicLuck": "packages/rules/src/ability/executable-card-pack.ts canonical basic.luck and its card.luck alias",
+        "additionalLuck": "data/authoring/servants/servant.euryale.json card.x-divine-core explicitly counts as Lucky"
+      }
+    },
+    {
+      "id": "servant.orion.skill.sc-orion-2",
+      "aliases": [
+        "sc_orion_2"
+      ],
+      "legacyId": "sc_orion_2",
+      "name": "海〔月〕神的祝福",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.orion"
+      },
+      "printedText": "【真名解放】\n无偿之爱-行动阶段：从你的手牌或牌库将1张【幸运】基础牌加入攻击并令其获得“残留”和“唯一：战斗结束后，若你战败或【败北】，关闭此牌。”直至被关闭。你可以额外花费4点魔力再使用一次此效果。",
+      "cardFace": {
+        "typeLabel": "特殊",
+        "attributes": [
+          "特殊"
+        ],
+        "cost": 4,
+        "basePower": 0
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "id": "sc-orion-2.true-name-release",
+          "kind": "declaration_reveal",
+          "printedClause": "【真名解放】",
+          "activation": {
+            "trigger": "on_use_declared",
+            "requiresSourceState": "active"
+          },
+          "effects": [
+            {
+              "type": "reveal_information",
+              "subject": "controller.servant",
+              "scope": "servant_package"
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "cost": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic"
+          },
+          "id": "servant.orion.skill.sc-orion-2.unconditional-love",
+          "kind": "phase_action",
+          "printedClause": "无偿之爱-行动阶段：从你的手牌或牌库将1张【幸运】基础牌加入攻击并令其获得“残留”和“唯一：战斗结束后，若你战败或【败北】，关闭此牌。”直至被关闭。你可以额外花费4点魔力再使用一次此效果。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window",
+            "requiresSourceState": "active"
+          },
+          "conditions": [],
+          "targets": [
+            {
+              "id": "luck_basic",
+              "type": "card_instance",
+              "scope": {
+                "zone": [
+                  "hand",
+                  "deck"
+                ],
+                "owner": "controller",
+                "controller": "self"
+              },
+              "constraints": [],
+              "count": {
+                "min": 1,
+                "max": 1
+              }
+            }
+          ],
+          "effects": [
+            {
+              "type": "add_attribute_basic_from_hand_or_deck_as_residual_until_loss",
+              "target": "luck_basic",
+              "attribute": "幸运",
+              "extraUseManaCost": 4
+            }
+          ],
+          "ruleModifiers": []
+        }
+      ],
+      "source": {
+        "jsonPath": "references/fate-domination-b2f9fa1/src/content/generated/legacy-content.json#servant.orion.skill.sc-orion-2",
+        "sourceSha256": "f52adc1426805e9cb5908ab79eea8b0d3f2f51d589cc243e04a6a1c1ff56bb66",
+        "printedTextSha256": "d970cd701a5d4078fac87059a98345022173f3ec18e56f8455352ec624c8a8a5",
+        "sourceRefs": [
+          {
+            "kind": "chm",
+            "document": "FD全卡图鉴V2.0.chm",
+            "category": "servant/english",
+            "page": "超人俄里翁.htm",
+            "locator": "从者/弓兵/英文版/超人俄里翁.htm"
+          },
+          {
+            "kind": "development-image",
+            "document": "Fate_Domination-开发版",
+            "category": "servant",
+            "page": "images/servants/超人俄里翁.png",
+            "locator": "servant.orion/超人俄里翁"
+          }
+        ],
+        "htmPath": "chm-extract/超人俄里翁.htm",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.orion.skill.sc-orion-2.png",
+        "imageSha256": "aeded582edfc057456d0e97ea0cf89450dbe2be3f6cc09236ed75263c5b4777d",
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "servant.orion.skill.sc-orion-1",
+      "name": "触及月亮的猎人",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.orion"
+      },
+      "printedText": "被动/行动阶段：花费4点魔力并随机弃置一张手牌，你发动此效果后打出的基础攻击+2威力。同时，若你在常规打牌时打出了至少两张具有相同属性的攻击，+3合计威力。",
+      "cardFace": {
+        "typeLabel": "被动",
+        "attributes": []
+      },
+      "playTiming": {
+        "mode": "ability_only"
+      },
+      "playRequirements": [],
+      "abilities": [
+        {
+          "cost": [
+            {
+              "type": "pay_mana",
+              "amount": 4
+            }
+          ],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {
+            "type": "per_round",
+            "uses": 1,
+            "scope": "this_card"
+          },
+          "visibility": {},
+          "execution": {
+            "mode": "automatic"
+          },
+          "id": "servant.orion.skill.sc-orion-1.moon-hunter",
+          "kind": "phase_action",
+          "printedClause": "被动/行动阶段：花费4点魔力并随机弃置一张手牌，你发动此效果后打出的基础攻击+2威力。同时，若你在常规打牌时打出了至少两张具有相同属性的攻击，+3合计威力。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window"
+          },
+          "conditions": [
+            {
+              "right": 0,
+              "type": "gt",
+              "left": {
+                "owner": "controller",
+                "zone": "hand",
+                "op": "count_cards"
+              }
+            }
+          ],
+          "targets": [
+            {
+              "scope": {
+                "controller": "self",
+                "zone": "hand",
+                "owner": "controller"
+              },
+              "type": "card_instance",
+              "selection": "all",
+              "id": "random_hand",
+              "count": {
+                "max": 9007199254740991,
+                "min": 1
+              }
+            }
+          ],
+          "effects": [
+            {
+              "type": "move_card",
+              "random": "hand",
+              "scope": {
+                "subject": "controller"
+              },
+              "count": 1,
+              "to": {
+                "zone": "discard",
+                "owner": "controller"
+              },
+              "target": "random_hand"
+            },
+            {
+              "type": "grant_post_activation_basic_power_and_same_attr_bonus",
+              "basicPowerBonus": 2,
+              "sameAttributeTotalPowerBonus": 3,
+              "minSameAttributeAttacks": 2
+            }
+          ],
+          "ruleModifiers": []
+        }
+      ],
+      "source": {
+        "jsonPath": "references/fate-domination-b2f9fa1/src/content/generated/legacy-content.json#servant.orion.skill.sc-orion-1",
+        "sourceRefs": [
+          {
+            "kind": "chm",
+            "document": "FD全卡图鉴V2.0.chm",
+            "category": "servant/english",
+            "page": "超人俄里翁.htm",
+            "locator": "从者/弓兵/英文版/超人俄里翁.htm"
+          },
+          {
+            "kind": "development-image",
+            "document": "Fate_Domination-开发版",
+            "category": "servant",
+            "page": "images/servants/超人俄里翁.png",
+            "locator": "servant.orion/超人俄里翁"
+          }
+        ],
+        "htmPath": "chm-extract/超人俄里翁.htm",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.orion.skill.sc-orion-1.png",
+        "imageSha256": "60ddbd25c8d171a77262e23f1fb11cedcf21e59b09f716450ebdc73fc8c15f1a",
+        "reviewedAgainstImage": true
+      }
+    }
+  ],
+  "openQuestions": [],
+  "imageOrder": [
+    "apps/client/public/assets/fd/real/production-servants/servant.orion.png",
+    "apps/client/public/assets/fd/real/production-servants/servant.orion.skill.sc-orion-3.png",
+    "apps/client/public/assets/fd/real/production-servants/servant.orion.skill.sc-orion-2.png",
+    "apps/client/public/assets/fd/real/production-servants/servant.orion.skill.sc-orion-1.png"
+  ]
+}
