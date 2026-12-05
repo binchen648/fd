@@ -40,6 +40,7 @@ export interface TezcatS2TrustedBattle {
   readonly participantIds: readonly string[];
 }
 interface SeatBasis {
+  readonly availableVp: number;
   readonly playerId: string;
   readonly seat: number;
     readonly maxX: number;
@@ -99,7 +100,7 @@ function capture(state: GameState, trusted: TezcatS2TrustedBattle): Basis | unde
   if (state.round.activePhase !== 'battle' || !runtime || !int(runtime.revision) || runtime.revision < 0 ||
       !int(round) || round < 1 || !int(startingSeat) || startingSeat < 1 ||
       abilityId !== TEZCAT_S2_ABILITY_ID || !validString(resolutionId) || !validString(battlefieldId) || !validString(sourceCardInstanceId) ||
-      !Array.isArray(participantIds) || participantIds.length < 2 || participantIds.length > state.players.length ||
+      !Array.isArray(participantIds) || participantIds.length < 1 || participantIds.length > state.players.length ||
       !participantIds.every(validString) || new Set(participantIds).size !== participantIds.length ||
       !state.players.some((p) => p.seat === startingSeat)) return;
   const mode = (state as GameState & { modeState?: { closedLocations?: string[] } }).modeState;
@@ -123,7 +124,7 @@ function capture(state: GameState, trusted: TezcatS2TrustedBattle): Basis | unde
       if (!validString(cardId) || deckIds.has(cardId)) return;
       deckIds.add(cardId);
     }
-    seats.push({ playerId: p.id, seat: p.seat, maxX: Math.min(round, p.vp, deck.length), deckInstanceIds: deck });
+    seats.push({ playerId: p.id, seat: p.seat, availableVp: p.vp, maxX: Math.min(round, p.vp, deck.length), deckInstanceIds: deck });
   }
   if (new Set(seats.map((s) => s.seat)).size !== seats.length) return;
   seats.sort((a, b) => Number(a.seat < startingSeat) - Number(b.seat < startingSeat) || a.seat - b.seat);
@@ -156,7 +157,49 @@ export function createTezcatS2BattlePlanner(matchScope: string, serverSecret: st
     const current = capture(state, battle);
     return current && stableBattleKey(current) === stableBattleKey(basis) ? current : undefined;
   };
+  const readCheckpoint = (basis:Basis,checkpoint:TezcatS2PrivateCheckpoint,latestVersionFromTrustedStore:number) => {
+    if (!int(latestVersionFromTrustedStore) || latestVersionFromTrustedStore < 0 ||
+        checkpoint?.version !== latestVersionFromTrustedStore ||
+        typeof checkpoint.payload !== 'string' || checkpoint.payload.length > 8192 ||
+        typeof checkpoint.mac !== 'string' || !sameMac(checkpoint.mac, sign('checkpoint', checkpoint.payload))) return;
+    let blob: { format: number; version: number; planId: string; choices: unknown[] };
+    try { blob = JSON.parse(checkpoint.payload); } catch { return; }
+    if (!blob || blob.format !== 2 || blob.version !== latestVersionFromTrustedStore ||
+        blob.planId !== sign('window', stableBattleKey(basis)) ||
+        !Array.isArray(blob.choices) || blob.choices.length !== blob.version) return;
+    const choices = new Map<string, LockedChoice>();
+    for (const row of blob.choices) {
+      if (!Array.isArray(row) || row.length !== 3 || !int(row[1]) || !int(row[2])) return;
+      const seat = basis.seats.find((p) => p.playerId === row[0]);
+      if (!seat || choices.has(seat.playerId) || row[1] < 0 || row[1] > row[2] ||
+        row[2] > basis.round) return;
+      choices.set(seat.playerId, {x: row[1], maxAtSelection: row[2]});
+    }
+    return {planId:blob.planId,choices};
+  };
   return {
+    // Only the server can migrate choices: authenticate the old complete seat set,
+    // retain the intersection, and bind a fresh ticket to the live participants.
+    reconcile(state:GameState,previous:TezcatS2TrustedBattle,live:TezcatS2TrustedBattle,
+              oldRevision:number,checkpoint:TezcatS2PrivateCheckpoint):TezcatS2PrivatePlan|undefined {
+      const basis=capture(state,live);
+      if(!basis||!int(oldRevision)||oldRevision<0||oldRevision>=basis.stateRevision||
+        previous.abilityId!==live.abilityId||previous.resolutionId!==live.resolutionId||
+        previous.battlefieldId!==live.battlefieldId||previous.sourceCardInstanceId!==live.sourceCardInstanceId||
+        !previous.participantIds.length||new Set(previous.participantIds).size!==previous.participantIds.length)return;
+      const oldSeats:SeatBasis[]=[];
+      for(const id of previous.participantIds){
+        const player=state.players.find(p=>p.id===id);
+        if(!player||!int(player.seat))return;
+        oldSeats.push({playerId:id,seat:player.seat,availableVp:0,maxX:0,deckInstanceIds:[]});
+      }
+      const start=basis.startingSeat;
+      oldSeats.sort((x,y)=>Number(x.seat<start)-Number(y.seat<start)||x.seat-y.seat);
+      const verified=readCheckpoint({...basis,seats:oldSeats,stateRevision:oldRevision},checkpoint,oldSeats.length);
+      if(!verified)return;
+      const carried=new Map([...verified.choices].filter(([id])=>live.participantIds.includes(id)));
+      return trust(basis,carried);
+    },
     open(state: GameState, trustedBattle: TezcatS2TrustedBattle): TezcatS2PrivatePlan | undefined {
       const basis = capture(state, trustedBattle);
       if (!basis) return;
@@ -194,8 +237,10 @@ export function createTezcatS2BattlePlanner(matchScope: string, serverSecret: st
       if (!live) return;
       return live.seats.map((p) => {
         const {x} = secret.choices.get(p.playerId)!;
+        // Keep signed X unchanged; the authoritative live balance limits the payable amount.
+        const debit = Math.min(x, p.availableVp);
         return { playerId: p.playerId, requestedVpDebit: x,
-          deckTopInstanceIds: p.deckInstanceIds.slice(0, x) };
+          deckTopInstanceIds: p.deckInstanceIds.slice(0, debit) };
       });
     },
     checkpointPrivate(handle: TezcatS2PrivatePlan): TezcatS2PrivateCheckpoint | undefined {
@@ -208,26 +253,11 @@ export function createTezcatS2BattlePlanner(matchScope: string, serverSecret: st
     },
     restorePrivate(state: GameState, trustedBattle: TezcatS2TrustedBattle, checkpoint: TezcatS2PrivateCheckpoint,
                    latestVersionFromTrustedStore: number): TezcatS2PrivatePlan | undefined {
-      if (!int(latestVersionFromTrustedStore) || latestVersionFromTrustedStore < 0 ||
-          checkpoint?.version !== latestVersionFromTrustedStore ||
-          typeof checkpoint.payload !== 'string' || checkpoint.payload.length > 8192 ||
-          typeof checkpoint.mac !== 'string' || !sameMac(checkpoint.mac, sign('checkpoint', checkpoint.payload))) return;
-      const basis = capture(state, trustedBattle);
-      if (!basis) return;
-      let blob: { format: number; version: number; planId: string; choices: unknown[] };
-      try { blob = JSON.parse(checkpoint.payload); } catch { return; }
-      if (!blob || blob.format !== 2 || blob.version !== latestVersionFromTrustedStore ||
-          blob.planId !== sign('window', stableBattleKey(basis)) ||
-          !Array.isArray(blob.choices) || blob.choices.length !== blob.version) return;
-      const choices = new Map<string, LockedChoice>();
-      for (const row of blob.choices) {
-        if (!Array.isArray(row) || row.length !== 3 || !int(row[1]) || !int(row[2])) return;
-        const seat = basis.seats.find((p) => p.playerId === row[0]);
-        if (!seat || choices.has(seat.playerId) || row[1] < 0 || row[1] > row[2] ||
-          row[2] > basis.round) return;
-        choices.set(seat.playerId, {x: row[1], maxAtSelection: row[2]});
-      }
-      const active = opened.get(blob.planId);
+      const basis=capture(state,trustedBattle);
+      const verified=basis&&readCheckpoint(basis,checkpoint,latestVersionFromTrustedStore);
+      if(!basis||!verified)return;
+      const {planId,choices}=verified;
+      const active = opened.get(planId);
       if (active) {
         const secret = plans.get(active)!;
         if (secret.choices.size !== choices.size || ![...choices].every(([id, c]) => {

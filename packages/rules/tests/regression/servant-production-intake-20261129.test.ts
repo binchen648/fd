@@ -59,12 +59,14 @@ describe('Selective servant production intake on the real seven-seat roster', ()
   });
   it('registers each approved incoming servant in the production pack and generated pool', () => {
     const manifest=JSON.parse(readFileSync('data/packs/fd-playtest-v1/pack.json','utf8'));
-    expect(manifest.authoringServantFiles).toHaveLength(32);
+    expect(manifest.authoringServantFiles).toHaveLength(33);
     for(const id of incoming){
       expect(manifest.authoringServantFiles).toContain(`data/authoring/servants/${id}.json`);
       expect(library.rules.decks[id]).toHaveLength(12);
     }
-    for(const id of ['servant.valkyrie','servant.tezcat']) expect(library.rules.decks).not.toHaveProperty(id);
+    expect(manifest.authoringServantFiles).toContain('data/authoring/servants/servant.tezcat.playtest.json');
+    expect(library.rules.decks['servant.tezcat']).toHaveLength(12);
+    expect(library.rules.decks).not.toHaveProperty('servant.valkyrie');
   });
   it.each(incoming)('%s initializes its exact printed skills/deck, projects and restores through normal production', (id) => {
     const archive=JSON.parse(readFileSync(`data/authoring/servants/${id}.json`,'utf8'));

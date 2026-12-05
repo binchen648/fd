@@ -21,16 +21,25 @@ function setup(noExtra=false, journey=false, requested?:readonly [string,string]
       abilities:[...[ACTION,'sc-skadi-1.staged-far-journey'].map(id=>({id,kind:'phase_action',printedClause:PRINT,activation:{phase:'action',opens:'controller_action_window'},
       conditions:[],targets:[],effects:[],execution:{mode:'automatic',allowedOperations:[]}})),{id:THORN,kind:'phase_action',printedClause:'迅捷和特殊属性-死棘 - 战斗阶段：如果与你同一战场的有且仅有一名交战对手，使其【败北】。',activation:{phase:'combat',opens:'controller_combat_action_window'},conditions:[],targets:[{id:'lone_opponent',type:'player',selector:'engaged_opponents_same_battlefield',selection:'all',count:{min:1,max:1}}],effects:[{type:'apply_defeat_status',targetRef:'lone_opponent'}],execution:{mode:'automatic',allowedOperations:[]}}]}]});
   expect(pack.report).toEqual([]);
-  const deck=createMatchSession({...options,seed:20261205,...(requested?.includes('特殊')?{servantSelections:{p1:'servant.shakespeare'}}:{})}).state;
+  // Pin a real roster and its assigned Skadi seat; unrelated new starters cannot alter this test's deck.
+  const deck=createMatchSession({...options,seed:20261205,startingServantIds:[
+    'servant.skadi','servant.artoriac','servant.artoria-alt','servant.achilles','servant.drake','servant.euryale','servant.tomoe',
+  ]}).state;
+  const owner=deck.players.find(p=>p.servantCardId==='servant.skadi')!.id;
+  const outsider=deck.players.find(p=>p.servantCardId==='servant.artoriac')!.id;
   const defs=deck.abilityRuntime!.pack.cards;
-  const owned=deck.cards.filter(c=>c.ownerPlayerId==='p1'&&defs[c.definitionId]?.cardType==='basic_attack');
+  const owned=deck.cards.filter(c=>c.ownerPlayerId===owner&&defs[c.definitionId]?.cardType==='basic_attack'&&c.definitionId!=='basic.preparation');
   const agility=owned.find(c=>getEffectiveCardAttributes(deck,c.instanceId).includes(requested?.[0]??'迅捷'))!;
   const magic=owned.find(c=>c.instanceId!==agility?.instanceId&&getEffectiveCardAttributes(deck,c.instanceId).includes(requested?.[1]??(journey?'迅捷':'魔术')))!;
   expect(agility).toBeDefined(); expect(magic).toBeDefined();
   const hand=owned.find(c=>c.instanceId!==agility.instanceId && c.instanceId!==magic.instanceId)!;
-  const rival=deck.cards.find(c=>c.ownerPlayerId==='p2'&&defs[c.definitionId]?.cardType==='basic_attack')!;
+  const rival=deck.cards.find(c=>c.ownerPlayerId===outsider&&defs[c.definitionId]?.cardType==='basic_attack')!;
   const cards=structuredClone([agility,magic,...(!noExtra?[hand]:[]),rival]);
-  for(const c of cards){pack.cards[c.definitionId]=defs[c.definitionId]!;c.zone='hand';c.visibility={scope:'owner_only',ownerPlayerId:c.ownerPlayerId};}
+  for(const c of cards){
+    pack.cards[c.definitionId]=defs[c.definitionId]!;
+    c.ownerPlayerId=c.controllerPlayerId=c.ownerPlayerId===owner?'p1':'p2';
+    c.zone='hand';c.visibility={scope:'owner_only',ownerPlayerId:c.ownerPlayerId};
+  }
   cards[cards.length-1]!.instanceId=rivalId;
   const r=new MatchSession(options,false),s=createSeededGameState({activeSeats:[1,2,3]});
   r.state=s;s.round.activePhase='action';s.round.prioritySeat=1;s.players[0]!.servantCardId='servant.skadi';

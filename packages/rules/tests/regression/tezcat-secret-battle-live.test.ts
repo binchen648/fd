@@ -67,7 +67,7 @@ function nurseryRestartArchive() {
     ],
   };
 }
-function open(tie=false, legacy=false, many=false, round=1, starter=1, restart: 'earlier'|'committed'|undefined=undefined, nativeDraw=false, delayedCombat=false) {
+function open(tie=false, legacy=false, many=false, round=1, starter=1, restart: 'earlier'|'committed'|undefined=undefined, nativeDraw=false, delayedCombat=false, solo: boolean | "workshop"=false, drake?: "enter" | "leave") {
   const room=createMatchRoom({roomId: 'tezcat-tested-' + (tie?'tie':'winner') + (legacy?'-legacy':'') + (many?'-many':''), seed:20261204,
     hostClientId:'host', restorePackKind:'trusted_authoring_fixture'});
   const active= many ? ['p1','p2','p3','p4','p5'] : restart==='earlier'? ['p1','p2','p3','p4'] : ['p1','p2','p3'];
@@ -134,6 +134,15 @@ function open(tie=false, legacy=false, many=false, round=1, starter=1, restart: 
     put('tezcat-test:nursery-native-restart',loser,'servant.nursery.skill.sc-nursery-1','attack_area');
     put('tezcat-test:nursery-opponent-strength',winner,'basic.strength.5','attack_area');
   }
+  if(solo)s.players.find(p=>p.id==='p2')!.locationId=solo==='workshop'?'shinto':'magic_workshop';
+  if(solo==='workshop'){
+    s.players.find(p=>p.id==='p1')!.locationId='magic_workshop';
+    s.players.find(p=>p.id==='p3')!.locationId='recon';
+  }
+  if(drake) {
+    if(drake==='enter')s.players.find(p=>p.id==='p2')!.locationId='shinto';
+    put('tezcat-test:drake-combat-move','p2','servant.drake.skill.sc-drake-2','attack_area');
+  }
   if(delayedCombat) {
     s.players.find(p=>p.id==='p3')!.locationId='miyama_town';
     put('tezcat-test:stheno-presence','p3','servant.stheno.skill.sc-stheno-1','attack_area');
@@ -149,7 +158,7 @@ function finishCombat(room: MatchRoom, stopOnBlock = false) {
   for(let step=0;session(room).state.round.activePhase==='battle'&&step<8;step++) {
     const state=session(room).state;
     const priority=state.players.find(p=>p.seat===state.round.prioritySeat)!;
-    expect(room.endClientTurn(priority.id).ok).toBe(true);
+    const pass=room.endClientTurn(priority.id); expect(pass.ok, JSON.stringify({why:pass.rejection, seat:priority.id, block:(session(room).state as any).modeState?.tezcatS2Private?.blocker})).toBe(true);
     if(stopOnBlock && session(room).stopReason==='backend_rejection')return;
   }
 }
@@ -217,6 +226,36 @@ describe('approved Tezcat S2 Session-owned battle settlement, without admission'
     expect(match.state.cards.find(c=>c.instanceId===forbiddenDiscard)!.zone).toBe('discard');
     expect(match.state.players.find(p=>p.id==='p1')!.vp).toBe(10+nativeBattleScoring(match,'p1'));
     expect(match.state.players.find(p=>p.id==='p2')!.vp).toBe(9+nativeBattleScoring(match,'p2'));
+  });
+
+  it('uses the printed battle, not only engaged combat, when Tezcat is alone at a battlefield',()=>{
+    const {room}=open(false,false,false,1,1,undefined,false,false,true);
+    const owner=room.getProjection('p1').match!.view.pendingDecision;
+    expect(owner).toBeDefined();
+    expect(room.getProjection('p2').match?.view.pendingDecision).toBeUndefined();
+    expect(room.getProjection('watch').match?.view.pendingDecision).toBeUndefined();
+    const restored=restoreMatchRoom(room.serializeRoom(),{...room.getPersistenceContext(),restorePackKind:'trusted_authoring_fixture'});
+    expect(choose(restored,'p1',1).ok).toBe(true);
+    expect(session(restored).state.players.find(p=>p.id==='p1')!.vp).toBe(10);
+    expect(session(restored).state.cards.find(c=>c.instanceId===p1Top)?.zone).toBe('deck');
+    finishCombat(restored);
+    const evaluated=session(restored);
+    expect(evaluated.battleHistory.find(b=>b.battlefieldId==='miyama_town')?.winnerPlayerIds).toEqual(['p1']);
+    expect(evaluated.state.cards.find(c=>c.instanceId===p1Top)?.zone).toBe('removed_from_game');
+    expect(evaluated.state.cards.find(c=>c.instanceId===p2Top)?.zone).toBe('deck');
+    expect(evaluated.battleHistory.find(b=>b.battlefieldId==='miyama_town')?.competitionVpPool??0).toBe(0);
+    const baseline=open(false,false,false,1,1,undefined,false,false,true).room;
+    expect(choose(baseline,'p1',0).ok).toBe(true);
+    finishCombat(baseline);
+    expect(evaluated.state.players.find(p=>p.id==='p1')!.vp).toBe(session(baseline).state.players.find(p=>p.id==='p1')!.vp);
+  });
+
+  it('does not offer Tezcat secret choices in the workshop even with an active exact source',()=>{
+    const {room}=open(false,false,false,1,1,undefined,false,false,'workshop');
+    expect(room.getProjection('p1').match!.view.pendingDecision).toBeUndefined();
+    finishCombat(room);
+    expect(session(room).stopReason).not.toBe('backend_rejection');
+    expect(session(room).state.cards.find(c=>c.instanceId===p1Top)?.zone).toBe('deck');
   });
 
   it('keeps both exact instances in their owners’ decks on tie, refunds neither',()=>{
@@ -327,6 +366,58 @@ describe('approved Tezcat S2 Session-owned battle settlement, without admission'
     expect(choose(room,'p1',1,abandoned).ok).toBe(false);
   });
 
+  it.each(['enter','leave'] as const)('reconciles private choices after native Drake combat movement (%s)', mode=>{
+    const {room}=open(false,false,false,1,1,undefined,false,false,false,mode);
+    const oldTicket=room.getProjection('p1').match!.view.pendingDecision!.id;
+    expect(choose(room,'p1',1).ok).toBe(true);
+    if(mode==='leave')expect(choose(room,'p2',1).ok).toBe(true);
+    else expect(room.getProjection('p2').match!.view.pendingDecision).toBeUndefined();
+    const passed=room.endClientTurn('p1');
+    expect(passed.ok,JSON.stringify(passed)).toBe(true);
+    expect(session(room).state.round.prioritySeat).toBe(2);
+    const move=room.dispatchClientCommand('p2',{type:'activate_ability',cardInstanceId:'tezcat-test:drake-combat-move',
+      abilityId:'sc-drake-2.reward-and-move'});
+    expect(move.ok,JSON.stringify(move)).toBe(true);
+    const decision=room.getProjection('p2').match!.view.pendingDecision!;
+    const destination=mode==='enter'?'miyama_town':'shinto';
+    expect(decision.candidates).toContain(destination);
+    const moved=room.dispatchClientCommand('p2',{type:'choose_target',decisionId:decision.id,selectedIds:[destination]});
+    expect(moved.ok,JSON.stringify(moved)).toBe(true);
+    expect(session(room).state.players.find(p=>p.id==='p2')!.locationId).toBe(destination);
+    let resumed=room;
+    if(mode==='enter'){
+      for(let i=0;i<7&&!room.getProjection('p2').match!.view.pendingDecision;i++){
+        const state=session(room).state;
+        const p=state.players.find(p=>p.seat===state.round.prioritySeat)!;
+        const pass=room.endClientTurn(p.id); expect(pass.ok, JSON.stringify({why:pass.rejection, seat:p.id, block:(session(room).state as any).modeState?.tezcatS2Private?.blocker})).toBe(true);
+      }
+      const extra=room.getProjection('p2').match!.view.pendingDecision!;
+      expect(extra.candidates).toContain('tezcat-x:1');
+      expect(extra.id).not.toBe(oldTicket);
+      expect(room.getProjection('p1').match!.view.pendingDecision).toBeUndefined();
+      expect(room.getProjection('watch').match!.view.pendingDecision).toBeUndefined();
+      expect(session(room).state.players.find(p=>p.id==='p1')!.vp).toBe(10);
+      expect(session(room).state.cards.find(c=>c.instanceId===p1Top)!.zone).toBe('deck');
+      resumed=restoreMatchRoom(room.serializeRoom(),{...room.getPersistenceContext(),restorePackKind:'trusted_authoring_fixture'});
+      expect(choose(resumed,'p2',0,oldTicket).ok).toBe(false);
+      expect(choose(resumed,'p1',0,extra.id).ok).toBe(false);
+      expect(choose(resumed,'p2',1).ok).toBe(true);
+    } else finishCombat(resumed);
+    const match=session(resumed);
+    expect(match.stopReason).not.toBe('backend_rejection');
+    const battle=match.battleHistory.find(b=>b.battlefieldId==='miyama_town')!;
+    expect(battle.winnerPlayerIds).toEqual([mode==='leave'?'p1':'p2']);
+    expect(battle.participantBreakdowns.find(p=>p.playerId==='p1')!.basePower).toBe(10);
+    expect(match.state.cards.find(c=>c.instanceId===p1Top)!.zone).toBe(mode==='leave'?'removed_from_game':'deck');
+    expect(match.state.cards.find(c=>c.instanceId===p2Top)!.zone).toBe(mode==='leave'?'deck':'removed_from_game');
+    if(mode==='leave')expect(match.state.players.find(p=>p.id==='p2')!.vp).toBeGreaterThanOrEqual(10);
+    else{
+      expect(match.state.players.find(p=>p.id==='p1')!.vp).toBe(9+nativeBattleScoring(match,'p1'));
+      expect(match.state.players.find(p=>p.id==='p2')!.vp).toBe(10+nativeBattleScoring(match,'p2'));
+    }
+    expect(choose(resumed,'p1',1,oldTicket).ok).toBe(false);
+  });
+
   it('waits for the Tezcat owner after actual earlier combat seats, then resumes only that seat',()=>{
     const {room}=open(false,false,false,1,2);
     expect(session(room).state.round.prioritySeat).toBe(2);
@@ -345,14 +436,54 @@ describe('approved Tezcat S2 Session-owned battle settlement, without admission'
     expect(session(room).battleHistory.find(b=>b.battlefieldId==='miyama_town')).toBeDefined();
   });
 
-  it.each(['participants','VP','controller'])('fails closed for a disputed %s change, before moving or debiting any chosen rows', issue=>{
+  it.each([
+    ['p1',2,3],['p2',2,3],['p2',0,3],['p2',2,1],
+  ] as const)('keeps X=3 but caps actual debit for %s at %s VP with %s live cards', (payer,balance,deckSize)=>{
+    const {room}=open(false,false,false,3);
+    const ticket=room.getProjection(payer).match!.view.pendingDecision!.id;
+    expect(choose(room,'p1',payer==='p1'?3:1).ok).toBe(true);
+    expect(choose(room,'p2',payer==='p2'?3:1).ok).toBe(true);
+    const state=session(room).state;
+    const payerCards=payer==='p1'?[p1Top,p1Extra,p1Third]:[p2Top,p2Extra,p2Third];
+    state.players.find(p=>p.id===payer)!.vp=balance;
+    // Simulate live VP depletion after the authenticated choice; keep X unchanged.
+    for(const id of payerCards.slice(deckSize)){
+      const card=state.cards.find(c=>c.instanceId===id)!;
+      card.zone='hand';card.visibility={scope:'owner_only',ownerPlayerId:payer};
+    }
+    const restored=restoreMatchRoom(room.serializeRoom(),{...room.getPersistenceContext(),restorePackKind:'trusted_authoring_fixture'});
+    expect(choose(restored,payer,3,ticket)).toMatchObject({ok:false});
+    expect(restored.getProjection('watch').match?.view.pendingDecision).toBeUndefined();
+    finishCombat(restored);
+    const match=session(restored);
+    expect(match.stopReason).not.toBe('backend_rejection');
+    const battle=match.battleHistory.find(b=>b.battlefieldId==='miyama_town')!;
+    expect(battle.winnerPlayerIds).toEqual(['p1']);
+    const joined=battle.participantBreakdowns.find(p=>p.playerId===payer)!;
+    const expected=payerCards.slice(0,Math.min(balance,deckSize));
+    const zone=(id:string)=>match.state.cards.find(c=>c.instanceId===id)?.zone;
+    if(payer==='p1'){
+      for(const id of expected)expect(zone(id)).toBe('removed_from_game');
+      expect(zone(p1Third)).toBe('deck');
+      expect(match.state.players.find(p=>p.id===payer)!.vp).toBe(balance+nativeBattleScoring(match,payer));
+      expect(match.state.players.find(p=>p.id==='p2')!.vp).toBe(9+nativeBattleScoring(match,'p2'));
+    }else{
+      // Three distinct basic cards from the fixture have 2 power each;
+      // the registered battle breakdown must include exactly the cards paid for.
+      expect(joined.basePower).toBe(expected.length*2);
+      expect(zone(p1Top)).toBe('removed_from_game');
+      expect(match.state.players.find(p=>p.id===payer)!.vp).toBe(nativeBattleScoring(match,payer));
+    }
+    expect(zone(forbiddenDiscard)).not.toBe('removed_from_game');
+    expect(JSON.stringify(restored.getProjection('watch'))).not.toContain('tezcat-x:3');
+  });
+
+  it('fails closed for a disputed controller change, before moving or debiting any chosen rows',()=>{
     const {room}=open();
     expect(choose(room,'p1',1).ok).toBe(true);
     expect(choose(room,'p2',1).ok).toBe(true);
     const s=session(room).state;
-    if(issue==='participants')s.players.find(p=>p.id==='p2')!.locationId='magic_workshop';
-    else if(issue==='VP')s.players.find(p=>p.id==='p2')!.vp=0;
-    else s.cards.find(c=>c.instanceId===sourceId)!.controllerPlayerId='p2';
+    s.cards.find(c=>c.instanceId===sourceId)!.controllerPlayerId='p2';
     finishCombat(room,true);
     expect(session(room).stopReason).toBe('backend_rejection');
     expect(session(room).battleHistory).toEqual([]);

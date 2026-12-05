@@ -3,7 +3,7 @@
   "packId": "fd-playtest-v1",
   "summary": {
     "masters": 7,
-    "servants": 32,
+    "servants": 33,
     "events": 20,
     "blockingIssues": 0
   },
@@ -2795,6 +2795,61 @@
       "issueCodes": [
         "SOURCE_ASSET_UNVERIFIED"
       ]
+    },
+    {
+      "entityId": "servant.tezcat",
+      "displayName": "泰兹卡特里波卡",
+      "entityKind": "servant",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/泰兹卡特里波卡.htm",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.tezcat.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.tezcat.overview",
+      "displayName": "泰兹卡特里波卡",
+      "entityKind": "servant_overview",
+      "capabilityStatus": "FULL",
+      "htmPath": "chm-extract/泰兹卡特里波卡.htm",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.tezcat.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.tezcat.skill.sc-tezcat-1",
+      "displayName": "群豹之王",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/泰兹卡特里波卡.htm",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.tezcat.png",
+      "imageIndex": 1,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.tezcat.skill.sc-tezcat-2",
+      "displayName": "战士之司",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/泰兹卡特里波卡.htm",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.tezcat.skill.sc-tezcat-1.png",
+      "imageIndex": 2,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.tezcat.skill.sc-tezcat-3",
+      "displayName": "第一太阳纪",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/泰兹卡特里波卡.htm",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.tezcat.skill.sc-tezcat-2.png",
+      "imageIndex": 3,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
     },
     {
       "entityId": "servant.tomoe",

@@ -2290,8 +2290,14 @@ function tezcatS2TrustedBasis(state: GameState, collection: TezcatS2Collection):
 function tezcatS2ResolutionBattle(state: GameState, battlefieldId: LocationId): TezcatS2TrustedBattle | undefined {
   const r = state.abilityRuntime;
   if (!r) return;
+  // FD Final 12.4 calls a sole participant a battle winner, not engaged combat.
+  // A non-battle location or a closed battlefield still cannot create an offer.
+  const location = getEnabledLocations(state.map, state.locationConfig).find(l => l.id === battlefieldId);
+  const mode=(state as GameState & {modeState?:{closedLocations?: LocationId[]}}).modeState;
+  if(!location || !(location.tags.includes('battlefield') || location.rewardHooks.includes('battle_rewards')) ||
+    mode?.closedLocations?.includes(battlefieldId))return;
   const participants = deriveBattleParticipantsFromState(state, battlefieldId);
-  if (participants.length < 2) return;
+  if (participants.length === 0) return;
   const ids = participants.map((p) => p.playerId);
   const source = state.cards.filter(c => c.zone === 'attack_area' && c.visibility.scope === 'public' &&
     ids.includes(c.controllerPlayerId) && r.cardState[c.instanceId]?.active === true &&
@@ -4214,13 +4220,14 @@ export class MatchSession {
     for (const row of settled) {
       const owner = next.players.find(p => p.id === row.playerId && p.status === 'active' && p.locationId === battle.battlefieldId);
       if (!owner || !Number.isSafeInteger(row.requestedVpDebit) || row.requestedVpDebit < 0 ||
-          owner.vp < row.requestedVpDebit) return false;
+          !Number.isSafeInteger(owner.vp) || owner.vp < 0) return false;
+      const debit = Math.min(row.requestedVpDebit, owner.vp);
       const drawPile = next.cards.filter(c => c.ownerPlayerId === owner.id && c.zone === 'deck');
-      const expected = drawPile.slice(0, row.requestedVpDebit);
+      const expected = drawPile.slice(0, debit);
       if (expected.length !== row.deckTopInstanceIds.length ||
           expected.some((c, index) => c.instanceId !== row.deckTopInstanceIds[index])) return false;
       const vpBefore = owner.vp;
-      owner.vp -= row.requestedVpDebit;
+      owner.vp -= debit;
       for (const id of row.deckTopInstanceIds) {
         const c = next.cards.find(x => x.instanceId === id);
         if (!c || c.zone !== 'deck' || c.ownerPlayerId !== owner.id || !runtime.pack.cards[c.definitionId]) return false;
@@ -4301,10 +4308,7 @@ export class MatchSession {
     catch { return fail('overlapping_sources'); }
     const ready = mode?.ready?.battle.battlefieldId === battlefieldId ? mode.ready : undefined;
     if (!ready) return actual ? fail('mandatory_choice_not_captured_on_owner_turn') : true;
-    const liveIds = deriveBattleParticipantsFromState(this.state, battlefieldId).map(p => p.playerId);
-    if (ready.round !== this.state.round.roundNumber || liveIds.length !== ready.battle.participantIds.length ||
-        liveIds.some(id => !ready.battle.participantIds.includes(id)))
-      return fail('battle_participants_changed');
+    if (ready.round !== this.state.round.roundNumber) return fail('invalid_settlement_basis');
     const exactSource = this.state.cards.find(c => c.instanceId === ready.battle.sourceCardInstanceId);
     const runtime = this.state.abilityRuntime!;
     if (!actual && exactSource?.controllerPlayerId === ready.sourceControllerId &&
@@ -4319,13 +4323,39 @@ export class MatchSession {
     if (!actual || actual.sourceCardInstanceId !== ready.battle.sourceCardInstanceId ||
         exactSource?.controllerPlayerId !== ready.sourceControllerId)
       return fail('battle_source_changed');
-    const basis = tezcatS2TrustedBasis(this.state, ready);
-    if (!basis) return fail('invalid_settlement_basis');
     const planner = this.tezcatS2Planner();
-    const plan = planner.restorePrivate(basis, ready.battle, ready.checkpoint, ready.checkpoint.version);
-    const settled = plan && planner.prepareSettlement(plan, basis, ready.battle);
+    const liveBattle={...actual,resolutionId:ready.battle.resolutionId};
+    const changed=actual.participantIds.length!==ready.battle.participantIds.length ||
+      actual.participantIds.some(id=>!ready.battle.participantIds.includes(id));
+    let basis:GameState|undefined;
+    let plan;
+    if(changed){
+      // User ruling 2026-12-05: drop departed choices, keep choices of those who
+      // remain, and privately collect new arrivals before any VP or card move.
+      const baseRevision=runtime.revision+1;
+      basis={...this.state,abilityRuntime:{...runtime,revision:baseRevision}};
+      plan=planner.reconcile(basis,ready.battle,liveBattle,ready.baseRevision,ready.checkpoint);
+      if(!plan)return fail('invalid_settlement_plan');
+      for(const id of actual.participantIds){
+        if(this.isHumanPlayer(id))continue;
+        const view=planner.projectOwner(plan,id);
+        if(view?.chosenX===null && !planner.submit(plan,basis,actual,id,view.planId,0).ok)
+          return fail('invalid_automated_combat_choice');
+      }
+      runtime.revision=baseRevision;
+      const checkpoint=planner.checkpointPrivate(plan)!;
+      if(!planner.prepareSettlement(plan,basis,liveBattle)){
+        tezcatS2PutMode(this.state,{collection:{...ready,battle:liveBattle,baseRevision,checkpoint}});
+        return false;
+      }
+    }else{
+      basis=tezcatS2TrustedBasis(this.state,ready);
+      if(!basis)return fail('invalid_settlement_basis');
+      plan=planner.restorePrivate(basis,ready.battle,ready.checkpoint,ready.checkpoint.version);
+    }
+    const settled=plan&&planner.prepareSettlement(plan,basis,liveBattle);
     if (!settled) return fail('invalid_settlement_plan');
-    if (!this.commitTezcatS2Rows(ready.battle, settled, ready.recoveryCheckpointId)) return fail('settlement_cost_or_deck_invalid');
+    if (!this.commitTezcatS2Rows(actual, settled, ready.recoveryCheckpointId)) return fail('settlement_cost_or_deck_invalid');
     return true;
   }
 
@@ -4432,7 +4462,7 @@ export class MatchSession {
         tezcatS2PutMode(this.state, {...tezcatS2Mode(this.state), blocker});
       };
       if (!this.joinTezcatS2AtSettlement(battlefield.id as LocationId)) {
-        if (untouched) abandon(tezcatS2Mode(this.state)?.blocker ?? 'settlement_not_available');
+        if (untouched && !tezcatS2Mode(this.state)?.collection) abandon(tezcatS2Mode(this.state)?.blocker ?? 'settlement_not_available');
         return;
       }
       const before = this.state.battleResults.length;

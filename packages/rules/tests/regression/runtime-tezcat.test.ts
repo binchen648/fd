@@ -52,13 +52,15 @@ describe('Tezcat frozen authoring Runtime', () => {
     ]);
   });
 
-  it('compiles the frozen roster entry and deck without registering it in the production pack', () => {
+  it('compiles the real Tezcat roster while excluding the historical S2 action offer', () => {
     const source = loadPlaytestContentPack('data/packs/fd-playtest-v1/pack.json', { workspaceRoot: process.cwd() });
     const library = compileLoadedPlaytestPack(source).library;
-    library.rules.archives.push(JSON.parse(archive));
+
     const pack = compileExecutableCardPack(library);
     expect(pack.characters[owner]?.cardIds).toEqual([skill(1), skill(2), skill(3)]);
     expect(pack.decks[owner]).toHaveLength(12);
+    expect(pack.cards[skill(2)]?.abilities.map(a=>a.id)).toEqual(['sc-tezcat-2.charm-of-conflict']);
+    expect(pack.cards[skill(2)]?.cardFace).toMatchObject({basePower:5,cost:2});
     expect([skill(1), skill(2), skill(3)].map(id => pack.cards[id]?.mode)).toEqual(['automatic', 'automatic', 'automatic']);
   });
 

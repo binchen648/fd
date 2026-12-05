@@ -31,7 +31,8 @@
     "servant.melusine": "/assets/fd/real/production-servants/servant.melusine.png",
     "servant.albion": "/assets/fd/real/production-servants/servant.albion.png",
     "servant.carmilla": "/assets/fd/real/production-servants/servant.carmilla.png",
-    "servant.skadi": "/assets/fd/real/production-servants/servant.skadi.png"
+    "servant.skadi": "/assets/fd/real/production-servants/servant.skadi.png",
+    "servant.tezcat": "/assets/fd/real/production-servants/servant.tezcat.png"
   },
   "cards": {
     "servant.artoriac.overview": "/assets/fd/real/production-servants/servant.artoriac.png",
@@ -201,6 +202,11 @@
     "servant.skadi.skill.sc-skadi-3": "/assets/fd/real/production-servants/servant.skadi.skill.sc-skadi-3.png",
     "servant.skadi.skill.sc-skadi-1": "/assets/fd/real/production-servants/servant.skadi.skill.sc-skadi-1.png",
     "servant.skadi": "/assets/fd/real/production-servants/servant.skadi.png",
-    "servant.skadi.overview": "/assets/fd/real/production-servants/servant.skadi.png"
+    "servant.skadi.overview": "/assets/fd/real/production-servants/servant.skadi.png",
+    "servant.tezcat": "/assets/fd/real/production-servants/servant.tezcat.png",
+    "servant.tezcat.overview": "/assets/fd/real/production-servants/servant.tezcat.png",
+    "servant.tezcat.skill.sc-tezcat-1": "/assets/fd/real/production-servants/servant.tezcat.skill.sc-tezcat-1.png",
+    "servant.tezcat.skill.sc-tezcat-2": "/assets/fd/real/production-servants/servant.tezcat.skill.sc-tezcat-2.png",
+    "servant.tezcat.skill.sc-tezcat-3": "/assets/fd/real/production-servants/servant.tezcat.skill.sc-tezcat-3.png"
   }
 }
