@@ -1,4 +1,11 @@
 {
+  "imageOrder": [
+    "apps/client/public/assets/fd/real/production-servants/servant.hijikata.png",
+    "apps/client/public/assets/fd/real/production-servants/servant.hijikata.skill.sc-hijikata-1.png",
+    "apps/client/public/assets/fd/real/production-servants/servant.hijikata.skill.sc-hijikata-2.png",
+    "apps/client/public/assets/fd/real/production-servants/servant.hijikata.skill.sc-hijikata-3.png",
+    "apps/client/public/assets/fd/real/production-servants/card.x-berserker.png"
+  ],
   "schemaVersion": "fd-card-authoring-v1",
   "archiveType": "servant_skill_card_archive",
   "id": "servant.hijikata",
@@ -60,7 +67,6 @@
             "mode": "automatic"
           }
         },
-
         {
           "id": "sc-hijikata-1.outpost-power",
           "kind": "phase_action",
@@ -392,7 +398,6 @@
     }
   ],
   "openQuestions": [
-
     "Sincerity and Harmony share a private owner ordering choice for the real mixed regular batch with a prior Ruler-seal attack and no competing triggers. Additional conflicting simultaneous effects remain unresolved."
   ],
   "adapterNotes": [

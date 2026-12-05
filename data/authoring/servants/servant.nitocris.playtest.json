@@ -1,4 +1,10 @@
 {
+  "imageOrder": [
+    "apps/client/public/assets/fd/real/production-servants/servant.nitocris.png",
+    "apps/client/public/assets/fd/real/production-servants/servant.nitocris.skill.sc-nitocris-1.png",
+    "apps/client/public/assets/fd/real/production-servants/servant.nitocris.skill.sc-nitocris-2.png",
+    "apps/client/public/assets/fd/real/production-servants/servant.nitocris.skill.sc-nitocris-3.png"
+  ],
   "schemaVersion": "fd-card-authoring-v1",
   "archiveType": "servant_skill_card_archive",
   "id": "servant.nitocris",

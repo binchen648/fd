@@ -99,3 +99,29 @@ describe('compile playtest content pack CLI', () => {
     expect(firstEvidence).not.toContain(resolve('.'));
   });
 });
+
+it('emits source artwork for the exact candidate card ID rather than the next image', () => {
+  const outputDirectory=mkdtempSync(join(tmpdir(),'fd-candidate-source-order-'));
+  temporaryDirectories.push(outputDirectory);
+  const result=compilePlaytestContentPack({
+    packPath:resolve('data/packs/fd-playtest-v1/pack.json'),outputDirectory,workspaceRoot:resolve('.'),
+    sourceAssetValidation:'metadata_only',
+  });
+  const library=JSON.parse(readFileSync(result.outputPaths.library,'utf8')) as {
+    cards:{id:string;source:{imagePath:string}}[];
+  };
+  const byId=new Map(library.cards.map(c=>[c.id,c.source.imagePath]));
+  const art=JSON.parse(readFileSync(resolve('apps/client/src/state/fd-production-servant-art.json'),'utf8')) as {
+    cards:Record<string,string>;
+  };
+  for(const short of ['melusine','sasaki','carmilla','skadi','tezcat','hijikata','nitocris']){
+    const id='servant.'+short;
+    const archive=JSON.parse(readFileSync(resolve('data/authoring/servants',id+'.playtest.json'),'utf8')) as {
+      cards:{id:string}[];
+    };
+    expect(byId.get(id+'.overview')).toBe('apps/client/public'+art.cards[id]);
+    for(const card of archive.cards){
+      expect(byId.get(card.id),card.id).toBe('apps/client/public'+art.cards[card.id]);
+    }
+  }
+});

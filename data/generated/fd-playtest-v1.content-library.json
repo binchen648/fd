@@ -934,7 +934,7 @@
       },
       "source": {
         "htmPath": "chm-extract/卡米拉.htm",
-        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.carmilla.skill.sc-carmilla-1.png",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.carmilla.png",
         "imageIndex": 0,
         "reviewedAgainstImage": true
       }
@@ -1466,7 +1466,7 @@
       },
       "source": {
         "htmPath": "chm-extract/土方岁三.htm",
-        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.hijikata.skill.sc-hijikata-1.png",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.hijikata.png",
         "imageIndex": 0,
         "reviewedAgainstImage": true
       }
@@ -2067,7 +2067,7 @@
       },
       "source": {
         "htmPath": "chm-extract/梅柳齐娜.htm",
-        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.melusine.skill.sc-melusine-2.png",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.melusine.png",
         "imageIndex": 0,
         "reviewedAgainstImage": true
       }
@@ -2310,7 +2310,7 @@
       },
       "source": {
         "htmPath": "chm-extract/尼托克丽丝.htm",
-        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.nitocris.skill.sc-nitocris-1.png",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.nitocris.png",
         "imageIndex": 0,
         "reviewedAgainstImage": true
       }
@@ -2598,7 +2598,7 @@
       },
       "source": {
         "htmPath": "chm-extract/佐佐木小次郎.htm",
-        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.sasaki.skill.sc-sasaki-1.png",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.sasaki.png",
         "imageIndex": 0,
         "reviewedAgainstImage": true
       }
@@ -2853,7 +2853,7 @@
       },
       "source": {
         "htmPath": "chm-extract/斯卡哈·斯卡蒂.htm",
-        "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_194309_507.png",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.skadi.png",
         "imageIndex": 0,
         "reviewedAgainstImage": true
       }
@@ -3507,7 +3507,7 @@
       },
       "source": {
         "htmPath": "chm-extract/土方岁三.htm",
-        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.hijikata.png",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/card.x-berserker.png",
         "imageIndex": 4,
         "reviewedAgainstImage": true
       }
@@ -6030,7 +6030,7 @@
       },
       "source": {
         "htmPath": "chm-extract/卡米拉.htm",
-        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.carmilla.skill.sc-carmilla-1.png",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.carmilla.png",
         "imageIndex": 0,
         "reviewedAgainstImage": true
       }
@@ -6055,7 +6055,7 @@
       },
       "source": {
         "htmPath": "chm-extract/卡米拉.htm",
-        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.carmilla.skill.sc-carmilla-2.png",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.carmilla.skill.sc-carmilla-1.png",
         "imageIndex": 1,
         "reviewedAgainstImage": true
       }
@@ -6080,7 +6080,7 @@
       },
       "source": {
         "htmPath": "chm-extract/卡米拉.htm",
-        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.carmilla.skill.sc-carmilla-3.png",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.carmilla.skill.sc-carmilla-2.png",
         "imageIndex": 2,
         "reviewedAgainstImage": true
       }
@@ -6106,7 +6106,7 @@
       },
       "source": {
         "htmPath": "chm-extract/卡米拉.htm",
-        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.carmilla.png",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.carmilla.skill.sc-carmilla-3.png",
         "imageIndex": 3,
         "reviewedAgainstImage": true
       }
@@ -6585,7 +6585,7 @@
       },
       "source": {
         "htmPath": "chm-extract/土方岁三.htm",
-        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.hijikata.skill.sc-hijikata-1.png",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.hijikata.png",
         "imageIndex": 0,
         "reviewedAgainstImage": true
       }
@@ -6603,7 +6603,7 @@
       },
       "source": {
         "htmPath": "chm-extract/土方岁三.htm",
-        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.hijikata.skill.sc-hijikata-2.png",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.hijikata.skill.sc-hijikata-1.png",
         "imageIndex": 1,
         "reviewedAgainstImage": true
       }
@@ -6628,7 +6628,7 @@
       },
       "source": {
         "htmPath": "chm-extract/土方岁三.htm",
-        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.hijikata.skill.sc-hijikata-3.png",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.hijikata.skill.sc-hijikata-2.png",
         "imageIndex": 2,
         "reviewedAgainstImage": true
       }
@@ -6653,7 +6653,7 @@
       },
       "source": {
         "htmPath": "chm-extract/土方岁三.htm",
-        "imagePath": "apps/client/public/assets/fd/real/production-servants/card.x-berserker.png",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.hijikata.skill.sc-hijikata-3.png",
         "imageIndex": 3,
         "reviewedAgainstImage": true
       }
@@ -7247,7 +7247,7 @@
       },
       "source": {
         "htmPath": "chm-extract/梅柳齐娜.htm",
-        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.melusine.skill.sc-melusine-2.png",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.melusine.png",
         "imageIndex": 0,
         "reviewedAgainstImage": true
       }
@@ -7267,7 +7267,7 @@
       },
       "source": {
         "htmPath": "chm-extract/梅柳齐娜.htm",
-        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.melusine.png",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.melusine.skill.sc-melusine-1.png",
         "imageIndex": 3,
         "reviewedAgainstImage": true
       }
@@ -7292,7 +7292,7 @@
       },
       "source": {
         "htmPath": "chm-extract/梅柳齐娜.htm",
-        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.melusine.skill.sc-melusine-3.png",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.melusine.skill.sc-melusine-2.png",
         "imageIndex": 1,
         "reviewedAgainstImage": true
       }
@@ -7317,7 +7317,7 @@
       },
       "source": {
         "htmPath": "chm-extract/梅柳齐娜.htm",
-        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.melusine.skill.sc-melusine-1.png",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.melusine.skill.sc-melusine-3.png",
         "imageIndex": 2,
         "reviewedAgainstImage": true
       }
@@ -7497,7 +7497,7 @@
       },
       "source": {
         "htmPath": "chm-extract/尼托克丽丝.htm",
-        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.nitocris.skill.sc-nitocris-1.png",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.nitocris.png",
         "imageIndex": 0,
         "reviewedAgainstImage": true
       }
@@ -7522,7 +7522,7 @@
       },
       "source": {
         "htmPath": "chm-extract/尼托克丽丝.htm",
-        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.nitocris.skill.sc-nitocris-2.png",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.nitocris.skill.sc-nitocris-1.png",
         "imageIndex": 1,
         "reviewedAgainstImage": true
       }
@@ -7548,7 +7548,7 @@
       },
       "source": {
         "htmPath": "chm-extract/尼托克丽丝.htm",
-        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.nitocris.skill.sc-nitocris-3.png",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.nitocris.skill.sc-nitocris-2.png",
         "imageIndex": 2,
         "reviewedAgainstImage": true
       }
@@ -7573,7 +7573,7 @@
       },
       "source": {
         "htmPath": "chm-extract/尼托克丽丝.htm",
-        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.nitocris.png",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.nitocris.skill.sc-nitocris-3.png",
         "imageIndex": 3,
         "reviewedAgainstImage": true
       }
@@ -7773,7 +7773,7 @@
       },
       "source": {
         "htmPath": "chm-extract/佐佐木小次郎.htm",
-        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.sasaki.skill.sc-sasaki-1.png",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.sasaki.png",
         "imageIndex": 0,
         "reviewedAgainstImage": true
       }
@@ -7794,7 +7794,7 @@
       },
       "source": {
         "htmPath": "chm-extract/佐佐木小次郎.htm",
-        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.sasaki.skill.sc-sasaki-2.png",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.sasaki.skill.sc-sasaki-1.png",
         "imageIndex": 1,
         "reviewedAgainstImage": true
       }
@@ -7815,7 +7815,7 @@
       },
       "source": {
         "htmPath": "chm-extract/佐佐木小次郎.htm",
-        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.sasaki.skill.sc-sasaki-3.png",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.sasaki.skill.sc-sasaki-2.png",
         "imageIndex": 2,
         "reviewedAgainstImage": true
       }
@@ -7836,7 +7836,7 @@
       },
       "source": {
         "htmPath": "chm-extract/佐佐木小次郎.htm",
-        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.sasaki.png",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.sasaki.skill.sc-sasaki-3.png",
         "imageIndex": 3,
         "reviewedAgainstImage": true
       }
@@ -8031,7 +8031,7 @@
       },
       "source": {
         "htmPath": "chm-extract/斯卡哈·斯卡蒂.htm",
-        "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_194309_507.png",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.skadi.png",
         "imageIndex": 0,
         "reviewedAgainstImage": true
       }
@@ -8047,7 +8047,7 @@
       },
       "source": {
         "htmPath": "chm-extract/斯卡哈·斯卡蒂.htm",
-        "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_194304_874.png",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.skadi.skill.sc-skadi-1.png",
         "imageIndex": 1,
         "reviewedAgainstImage": true
       }
@@ -8063,7 +8063,7 @@
       },
       "source": {
         "htmPath": "chm-extract/斯卡哈·斯卡蒂.htm",
-        "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_194314_611.png",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.skadi.skill.sc-skadi-2.png",
         "imageIndex": 2,
         "reviewedAgainstImage": true
       }
@@ -8089,7 +8089,7 @@
       },
       "source": {
         "htmPath": "chm-extract/斯卡哈·斯卡蒂.htm",
-        "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_194314_611.png",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.skadi.skill.sc-skadi-3.png",
         "imageIndex": 3,
         "reviewedAgainstImage": true
       }
@@ -8380,7 +8380,7 @@
       },
       "source": {
         "htmPath": "chm-extract/泰兹卡特里波卡.htm",
-        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.tezcat.png",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.tezcat.skill.sc-tezcat-1.png",
         "imageIndex": 1,
         "reviewedAgainstImage": true
       }
@@ -8405,7 +8405,7 @@
       },
       "source": {
         "htmPath": "chm-extract/泰兹卡特里波卡.htm",
-        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.tezcat.skill.sc-tezcat-1.png",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.tezcat.skill.sc-tezcat-2.png",
         "imageIndex": 2,
         "reviewedAgainstImage": true
       }
@@ -8430,7 +8430,7 @@
       },
       "source": {
         "htmPath": "chm-extract/泰兹卡特里波卡.htm",
-        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.tezcat.skill.sc-tezcat-2.png",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.tezcat.skill.sc-tezcat-3.png",
         "imageIndex": 3,
         "reviewedAgainstImage": true
       }
@@ -30900,11 +30900,11 @@
       "master.maiya": "master.maiya.command-spell",
       "master.irisviel": "master.irisviel.command-spell"
     },
-    "definitionHash": "4dc0ac91ff92cc4653cff8320408431d4d27592c15065d1832a193603af4510f",
+    "definitionHash": "ea1f588ceed0d2a30e622b946a7ef280b36da072553b95d6728f25b05aa12c42",
     "contentIdentity": {
       "packId": "fd-playtest-v1",
       "version": 1,
-      "definitionHash": "4dc0ac91ff92cc4653cff8320408431d4d27592c15065d1832a193603af4510f"
+      "definitionHash": "ea1f588ceed0d2a30e622b946a7ef280b36da072553b95d6728f25b05aa12c42"
     },
     "sourceMap": {
       "master.kayneth.skill.double-master": {

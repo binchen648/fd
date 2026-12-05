@@ -1,4 +1,10 @@
 {
+  "imageOrder": [
+    "apps/client/public/assets/fd/real/production-servants/servant.melusine.png",
+    "apps/client/public/assets/fd/real/production-servants/servant.melusine.skill.sc-melusine-2.png",
+    "apps/client/public/assets/fd/real/production-servants/servant.melusine.skill.sc-melusine-3.png",
+    "apps/client/public/assets/fd/real/production-servants/servant.melusine.skill.sc-melusine-1.png"
+  ],
   "schemaVersion": "fd-card-authoring-v1",
   "id": "servant.melusine",
   "archiveType": "servant_skill_card_archive",

@@ -27,7 +27,7 @@
       "entityKind": "generated",
       "capabilityStatus": "HOST_ADJUDICATED",
       "htmPath": "chm-extract/土方岁三.htm",
-      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.hijikata.png",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/card.x-berserker.png",
       "imageIndex": 4,
       "reviewedAgainstImage": true,
       "issueCodes": []
@@ -1350,7 +1350,7 @@
       "entityKind": "servant",
       "capabilityStatus": "HOST_ADJUDICATED",
       "htmPath": "chm-extract/卡米拉.htm",
-      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.carmilla.skill.sc-carmilla-1.png",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.carmilla.png",
       "imageIndex": 0,
       "reviewedAgainstImage": true,
       "issueCodes": []
@@ -1361,7 +1361,7 @@
       "entityKind": "servant_overview",
       "capabilityStatus": "FULL",
       "htmPath": "chm-extract/卡米拉.htm",
-      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.carmilla.skill.sc-carmilla-1.png",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.carmilla.png",
       "imageIndex": 0,
       "reviewedAgainstImage": true,
       "issueCodes": []
@@ -1372,7 +1372,7 @@
       "entityKind": "servant_skill",
       "capabilityStatus": "HOST_ADJUDICATED",
       "htmPath": "chm-extract/卡米拉.htm",
-      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.carmilla.skill.sc-carmilla-2.png",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.carmilla.skill.sc-carmilla-1.png",
       "imageIndex": 1,
       "reviewedAgainstImage": true,
       "issueCodes": []
@@ -1383,7 +1383,7 @@
       "entityKind": "servant_skill",
       "capabilityStatus": "HOST_ADJUDICATED",
       "htmPath": "chm-extract/卡米拉.htm",
-      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.carmilla.skill.sc-carmilla-3.png",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.carmilla.skill.sc-carmilla-2.png",
       "imageIndex": 2,
       "reviewedAgainstImage": true,
       "issueCodes": []
@@ -1394,7 +1394,7 @@
       "entityKind": "servant_skill",
       "capabilityStatus": "HOST_ADJUDICATED",
       "htmPath": "chm-extract/卡米拉.htm",
-      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.carmilla.png",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.carmilla.skill.sc-carmilla-3.png",
       "imageIndex": 3,
       "reviewedAgainstImage": true,
       "issueCodes": []
@@ -1735,7 +1735,7 @@
       "entityKind": "servant",
       "capabilityStatus": "HOST_ADJUDICATED",
       "htmPath": "chm-extract/土方岁三.htm",
-      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.hijikata.skill.sc-hijikata-1.png",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.hijikata.png",
       "imageIndex": 0,
       "reviewedAgainstImage": true,
       "issueCodes": []
@@ -1746,7 +1746,7 @@
       "entityKind": "servant_overview",
       "capabilityStatus": "FULL",
       "htmPath": "chm-extract/土方岁三.htm",
-      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.hijikata.skill.sc-hijikata-1.png",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.hijikata.png",
       "imageIndex": 0,
       "reviewedAgainstImage": true,
       "issueCodes": []
@@ -1757,7 +1757,7 @@
       "entityKind": "servant_skill",
       "capabilityStatus": "HOST_ADJUDICATED",
       "htmPath": "chm-extract/土方岁三.htm",
-      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.hijikata.skill.sc-hijikata-2.png",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.hijikata.skill.sc-hijikata-1.png",
       "imageIndex": 1,
       "reviewedAgainstImage": true,
       "issueCodes": []
@@ -1768,7 +1768,7 @@
       "entityKind": "servant_skill",
       "capabilityStatus": "HOST_ADJUDICATED",
       "htmPath": "chm-extract/土方岁三.htm",
-      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.hijikata.skill.sc-hijikata-3.png",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.hijikata.skill.sc-hijikata-2.png",
       "imageIndex": 2,
       "reviewedAgainstImage": true,
       "issueCodes": []
@@ -1779,7 +1779,7 @@
       "entityKind": "servant_skill",
       "capabilityStatus": "HOST_ADJUDICATED",
       "htmPath": "chm-extract/土方岁三.htm",
-      "imagePath": "apps/client/public/assets/fd/real/production-servants/card.x-berserker.png",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.hijikata.skill.sc-hijikata-3.png",
       "imageIndex": 3,
       "reviewedAgainstImage": true,
       "issueCodes": []
@@ -2193,7 +2193,7 @@
       "entityKind": "servant",
       "capabilityStatus": "HOST_ADJUDICATED",
       "htmPath": "chm-extract/梅柳齐娜.htm",
-      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.melusine.skill.sc-melusine-2.png",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.melusine.png",
       "imageIndex": 0,
       "reviewedAgainstImage": true,
       "issueCodes": []
@@ -2204,7 +2204,7 @@
       "entityKind": "servant_overview",
       "capabilityStatus": "FULL",
       "htmPath": "chm-extract/梅柳齐娜.htm",
-      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.melusine.skill.sc-melusine-2.png",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.melusine.png",
       "imageIndex": 0,
       "reviewedAgainstImage": true,
       "issueCodes": []
@@ -2215,7 +2215,7 @@
       "entityKind": "servant_skill",
       "capabilityStatus": "HOST_ADJUDICATED",
       "htmPath": "chm-extract/梅柳齐娜.htm",
-      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.melusine.png",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.melusine.skill.sc-melusine-1.png",
       "imageIndex": 3,
       "reviewedAgainstImage": true,
       "issueCodes": []
@@ -2226,7 +2226,7 @@
       "entityKind": "servant_skill",
       "capabilityStatus": "HOST_ADJUDICATED",
       "htmPath": "chm-extract/梅柳齐娜.htm",
-      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.melusine.skill.sc-melusine-3.png",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.melusine.skill.sc-melusine-2.png",
       "imageIndex": 1,
       "reviewedAgainstImage": true,
       "issueCodes": []
@@ -2237,7 +2237,7 @@
       "entityKind": "servant_skill",
       "capabilityStatus": "HOST_ADJUDICATED",
       "htmPath": "chm-extract/梅柳齐娜.htm",
-      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.melusine.skill.sc-melusine-1.png",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.melusine.skill.sc-melusine-3.png",
       "imageIndex": 2,
       "reviewedAgainstImage": true,
       "issueCodes": []
@@ -2374,7 +2374,7 @@
       "entityKind": "servant",
       "capabilityStatus": "HOST_ADJUDICATED",
       "htmPath": "chm-extract/尼托克丽丝.htm",
-      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.nitocris.skill.sc-nitocris-1.png",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.nitocris.png",
       "imageIndex": 0,
       "reviewedAgainstImage": true,
       "issueCodes": []
@@ -2385,7 +2385,7 @@
       "entityKind": "servant_overview",
       "capabilityStatus": "FULL",
       "htmPath": "chm-extract/尼托克丽丝.htm",
-      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.nitocris.skill.sc-nitocris-1.png",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.nitocris.png",
       "imageIndex": 0,
       "reviewedAgainstImage": true,
       "issueCodes": []
@@ -2396,7 +2396,7 @@
       "entityKind": "servant_skill",
       "capabilityStatus": "HOST_ADJUDICATED",
       "htmPath": "chm-extract/尼托克丽丝.htm",
-      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.nitocris.skill.sc-nitocris-2.png",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.nitocris.skill.sc-nitocris-1.png",
       "imageIndex": 1,
       "reviewedAgainstImage": true,
       "issueCodes": []
@@ -2407,7 +2407,7 @@
       "entityKind": "servant_skill",
       "capabilityStatus": "HOST_ADJUDICATED",
       "htmPath": "chm-extract/尼托克丽丝.htm",
-      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.nitocris.skill.sc-nitocris-3.png",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.nitocris.skill.sc-nitocris-2.png",
       "imageIndex": 2,
       "reviewedAgainstImage": true,
       "issueCodes": []
@@ -2418,7 +2418,7 @@
       "entityKind": "servant_skill",
       "capabilityStatus": "HOST_ADJUDICATED",
       "htmPath": "chm-extract/尼托克丽丝.htm",
-      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.nitocris.png",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.nitocris.skill.sc-nitocris-3.png",
       "imageIndex": 3,
       "reviewedAgainstImage": true,
       "issueCodes": []
@@ -2572,7 +2572,7 @@
       "entityKind": "servant",
       "capabilityStatus": "HOST_ADJUDICATED",
       "htmPath": "chm-extract/佐佐木小次郎.htm",
-      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.sasaki.skill.sc-sasaki-1.png",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.sasaki.png",
       "imageIndex": 0,
       "reviewedAgainstImage": true,
       "issueCodes": []
@@ -2583,7 +2583,7 @@
       "entityKind": "servant_overview",
       "capabilityStatus": "FULL",
       "htmPath": "chm-extract/佐佐木小次郎.htm",
-      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.sasaki.skill.sc-sasaki-1.png",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.sasaki.png",
       "imageIndex": 0,
       "reviewedAgainstImage": true,
       "issueCodes": []
@@ -2594,7 +2594,7 @@
       "entityKind": "servant_skill",
       "capabilityStatus": "HOST_ADJUDICATED",
       "htmPath": "chm-extract/佐佐木小次郎.htm",
-      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.sasaki.skill.sc-sasaki-2.png",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.sasaki.skill.sc-sasaki-1.png",
       "imageIndex": 1,
       "reviewedAgainstImage": true,
       "issueCodes": []
@@ -2605,7 +2605,7 @@
       "entityKind": "servant_skill",
       "capabilityStatus": "HOST_ADJUDICATED",
       "htmPath": "chm-extract/佐佐木小次郎.htm",
-      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.sasaki.skill.sc-sasaki-3.png",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.sasaki.skill.sc-sasaki-2.png",
       "imageIndex": 2,
       "reviewedAgainstImage": true,
       "issueCodes": []
@@ -2616,7 +2616,7 @@
       "entityKind": "servant_skill",
       "capabilityStatus": "HOST_ADJUDICATED",
       "htmPath": "chm-extract/佐佐木小次郎.htm",
-      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.sasaki.png",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.sasaki.skill.sc-sasaki-3.png",
       "imageIndex": 3,
       "reviewedAgainstImage": true,
       "issueCodes": []
@@ -2757,12 +2757,10 @@
       "entityKind": "servant",
       "capabilityStatus": "HOST_ADJUDICATED",
       "htmPath": "chm-extract/斯卡哈·斯卡蒂.htm",
-      "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_194309_507.png",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.skadi.png",
       "imageIndex": 0,
       "reviewedAgainstImage": true,
-      "issueCodes": [
-        "SOURCE_ASSET_UNVERIFIED"
-      ]
+      "issueCodes": []
     },
     {
       "entityId": "servant.skadi.overview",
@@ -2770,12 +2768,10 @@
       "entityKind": "servant_overview",
       "capabilityStatus": "FULL",
       "htmPath": "chm-extract/斯卡哈·斯卡蒂.htm",
-      "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_194309_507.png",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.skadi.png",
       "imageIndex": 0,
       "reviewedAgainstImage": true,
-      "issueCodes": [
-        "SOURCE_ASSET_UNVERIFIED"
-      ]
+      "issueCodes": []
     },
     {
       "entityId": "servant.skadi.skill.sc-skadi-1",
@@ -2783,12 +2779,10 @@
       "entityKind": "servant_skill",
       "capabilityStatus": "HOST_ADJUDICATED",
       "htmPath": "chm-extract/斯卡哈·斯卡蒂.htm",
-      "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_194304_874.png",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.skadi.skill.sc-skadi-1.png",
       "imageIndex": 1,
       "reviewedAgainstImage": true,
-      "issueCodes": [
-        "SOURCE_ASSET_UNVERIFIED"
-      ]
+      "issueCodes": []
     },
     {
       "entityId": "servant.skadi.skill.sc-skadi-2",
@@ -2796,12 +2790,10 @@
       "entityKind": "servant_skill",
       "capabilityStatus": "HOST_ADJUDICATED",
       "htmPath": "chm-extract/斯卡哈·斯卡蒂.htm",
-      "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_194314_611.png",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.skadi.skill.sc-skadi-2.png",
       "imageIndex": 2,
       "reviewedAgainstImage": true,
-      "issueCodes": [
-        "SOURCE_ASSET_UNVERIFIED"
-      ]
+      "issueCodes": []
     },
     {
       "entityId": "servant.skadi.skill.sc-skadi-3",
@@ -2809,12 +2801,10 @@
       "entityKind": "servant_skill",
       "capabilityStatus": "HOST_ADJUDICATED",
       "htmPath": "chm-extract/斯卡哈·斯卡蒂.htm",
-      "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_194314_611.png",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.skadi.skill.sc-skadi-3.png",
       "imageIndex": 3,
       "reviewedAgainstImage": true,
-      "issueCodes": [
-        "SOURCE_ASSET_UNVERIFIED"
-      ]
+      "issueCodes": []
     },
     {
       "entityId": "servant.stheno",
@@ -3039,7 +3029,7 @@
       "entityKind": "servant_skill",
       "capabilityStatus": "HOST_ADJUDICATED",
       "htmPath": "chm-extract/泰兹卡特里波卡.htm",
-      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.tezcat.png",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.tezcat.skill.sc-tezcat-1.png",
       "imageIndex": 1,
       "reviewedAgainstImage": true,
       "issueCodes": []
@@ -3050,7 +3040,7 @@
       "entityKind": "servant_skill",
       "capabilityStatus": "HOST_ADJUDICATED",
       "htmPath": "chm-extract/泰兹卡特里波卡.htm",
-      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.tezcat.skill.sc-tezcat-1.png",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.tezcat.skill.sc-tezcat-2.png",
       "imageIndex": 2,
       "reviewedAgainstImage": true,
       "issueCodes": []
@@ -3061,7 +3051,7 @@
       "entityKind": "servant_skill",
       "capabilityStatus": "HOST_ADJUDICATED",
       "htmPath": "chm-extract/泰兹卡特里波卡.htm",
-      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.tezcat.skill.sc-tezcat-2.png",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.tezcat.skill.sc-tezcat-3.png",
       "imageIndex": 3,
       "reviewedAgainstImage": true,
       "issueCodes": []
@@ -4503,41 +4493,6 @@
       "code": "SOURCE_ASSET_UNVERIFIED",
       "message": "servant.sigurd.skill.sc-sigurd-3 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-10-31_184043_503.png",
       "entityId": "servant.sigurd.skill.sc-sigurd-3",
-      "field": "source.imagePath",
-      "blocking": false
-    },
-    {
-      "code": "SOURCE_ASSET_UNVERIFIED",
-      "message": "servant.skadi source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-01_194309_507.png",
-      "entityId": "servant.skadi",
-      "field": "source.imagePath",
-      "blocking": false
-    },
-    {
-      "code": "SOURCE_ASSET_UNVERIFIED",
-      "message": "servant.skadi.overview source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-01_194309_507.png",
-      "entityId": "servant.skadi.overview",
-      "field": "source.imagePath",
-      "blocking": false
-    },
-    {
-      "code": "SOURCE_ASSET_UNVERIFIED",
-      "message": "servant.skadi.skill.sc-skadi-1 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-01_194304_874.png",
-      "entityId": "servant.skadi.skill.sc-skadi-1",
-      "field": "source.imagePath",
-      "blocking": false
-    },
-    {
-      "code": "SOURCE_ASSET_UNVERIFIED",
-      "message": "servant.skadi.skill.sc-skadi-2 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-01_194314_611.png",
-      "entityId": "servant.skadi.skill.sc-skadi-2",
-      "field": "source.imagePath",
-      "blocking": false
-    },
-    {
-      "code": "SOURCE_ASSET_UNVERIFIED",
-      "message": "servant.skadi.skill.sc-skadi-3 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-01_194314_611.png",
-      "entityId": "servant.skadi.skill.sc-skadi-3",
       "field": "source.imagePath",
       "blocking": false
     },

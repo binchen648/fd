@@ -1,4 +1,10 @@
 {
+  "imageOrder": [
+    "apps/client/public/assets/fd/real/production-servants/servant.tezcat.png",
+    "apps/client/public/assets/fd/real/production-servants/servant.tezcat.skill.sc-tezcat-1.png",
+    "apps/client/public/assets/fd/real/production-servants/servant.tezcat.skill.sc-tezcat-2.png",
+    "apps/client/public/assets/fd/real/production-servants/servant.tezcat.skill.sc-tezcat-3.png"
+  ],
   "schemaVersion": "fd-card-authoring-v1",
   "archiveType": "servant_skill_card_archive",
   "id": "servant.tezcat",
