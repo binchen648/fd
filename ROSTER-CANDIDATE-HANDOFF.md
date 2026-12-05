@@ -152,3 +152,10 @@ Native regression covers the one-Mana Advance +4, Sincerity on committed dark pl
 The isolated production build opened a real seven-seat Edge table, checked all five artwork hashes, and tested the private order panel with the authentic engine checkpoint loaded by the existing replay controls. Opponent and spectator views did not expose it; save/reload did not replay a settled choice. Fixture-only hooks and local tooling are not committed. This is candidate-development verification, not formal R signoff, deployment, or a mainline merge.
 
 Development checks: 185/185 rules and compiler regressions (including 19 Hijikata), 7/7 client roster/art tests, locked TypeScript/Vite and deterministic generation.
+
+
+## 第一批冻结与复审补记
+
+- 土方之后：摩根 cf367bad，尼托克丽丝 b616a79c，原图 ca9bd7dc，前端授权牌面 6919784b。原冻结 SHA 不移动。
+- 13 个历史模块逐路径登记，所有者确认本次保留并纳入独立 R。旧预约不动、不追加历史写权限。
+- 索引：AB-ROSTER-PLAYABLE-20261204 与 AB-ROSTER-PLAYABLE-20261204-R-REPAIR；[处置与复验](docs/agents/manifests/evidence/AB-ROSTER-PLAYABLE-20261204-R-REPAIR/HANDOFF.md)。未签独立 R PASS。

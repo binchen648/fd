@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 1,
+  "taskId": "AB-ROSTER-PLAYABLE-20261204",
+  "role": "candidate",
+  "baseCommit": "009c96fcc38bb80fb23a8c61f9f33149af947d29",
+  "candidateSha": "6919784ba5fd67abeb52c6037364f4424a1f9a9a",
+  "worktree": "D:/fd-validation/fd-first-roster-r-repair-6919784b-20261205",
+  "status": "FROZEN_ORIGINAL_RE_REVIEW_PENDING",
+  "allowedFiles": [
+    "packages/rules/src/ability/interpreter.ts",
+    "packages/rules/src/match-session.ts"
+  ],
+  "historicalRetentionDecision": {
+    "approvedMessage": "Sentinel_4a2ffd73595c8191b41579844d7dfa0c",
+    "decision": "Retain the 13 exact historical files and include them in this independent re-review. Effective now only; no retroactive write authority, reservation transfer, push, mainline or release approval.",
+    "literalPaths": [
+      "packages/rules/src/ability/carmilla-deployment-choice.ts",
+      "packages/rules/src/ability/carmilla-native-bloodbath.ts",
+      "packages/rules/src/ability/carmilla-vampirism.ts",
+      "packages/rules/src/ability/commander-combat-residue.ts",
+      "packages/rules/src/ability/hildr-exact-recall.ts",
+      "packages/rules/src/ability/morgan-avalon-advance.ts",
+      "packages/rules/src/ability/morgan-ideal-removals.ts",
+      "packages/rules/src/ability/nitocris-egyptian-magic.ts",
+      "packages/rules/src/ability/nitocris-sky-immunity.ts",
+      "packages/rules/src/ability/ortlinde-action-mana.ts",
+      "packages/rules/src/ability/skadi-rune-use.ts",
+      "packages/rules/src/ability/tezcat-secret-battle-plan.ts",
+      "packages/rules/src/ability/thrud-terminal-close.ts"
+    ]
+  },
+  "readOnlyReviewScope": [
+    "009c96fc..6919784b original candidate",
+    "AB-ROSTER-PLAYABLE-20261204-R-REPAIR follow-up patch"
+  ],
+  "evidencePath": [
+    {
+      "gate": "F2",
+      "path": "ROSTER-CANDIDATE-HANDOFF.md",
+      "id": "handoff"
+    }
+  ],
+  "allowedClaim": "The original review snapshot remains frozen; review decision still pending."
+}
