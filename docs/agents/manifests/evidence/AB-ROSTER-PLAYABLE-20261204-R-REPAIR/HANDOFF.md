@@ -31,3 +31,8 @@
 - 审核报告中 6 个测试文件原来 60 失败；B1/F1 独立修复后 79/79 通过。本地无主线修改或推送。
 - 新增 cold import regression 已用实际编译器和生产原始包，在两次独立启动通过。
 - 此工作树仅是修复候选，旧审核结论不覆盖新候选，开发方也不给 PASS。历史模块已获本次保留确认，F2 仍应由独立 R 核查。
+
+
+## Candidate and receipt binding
+
+Code/test commit: 24b6cfd88e058ef20bb8e62bcb0f126478813027 (parent 6919784ba5fd67abeb52c6037364f4424a1f9a9a, checked tree ebda366ca988965f06c1dd7b416ce0ccbe868641). The following evidence-only commit annotates this code SHA and does not alter its bytes. The development Receipt is docs/agent-efficiency/receipts/AB-ROSTER-PLAYABLE-20261204-R-REPAIR.json. No self-issued PASS.

@@ -40,5 +40,15 @@
       "id": "handoff"
     }
   ],
-  "allowedClaim": "The original review snapshot remains frozen; review decision still pending."
+  "allowedClaim": "The original review snapshot remains frozen; review decision still pending.",
+  "currentMain": "009c96fcc38bb80fb23a8c61f9f33149af947d29",
+  "repairCandidateSha": "24b6cfd88e058ef20bb8e62bcb0f126478813027",
+  "evidence": {
+    "gateB": [
+      {
+        "path": "ROSTER-CANDIDATE-HANDOFF.md",
+        "id": "frozen-chain-and-scope"
+      }
+    ]
+  }
 }

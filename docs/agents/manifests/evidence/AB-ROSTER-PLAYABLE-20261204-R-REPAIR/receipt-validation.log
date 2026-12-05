@@ -1,0 +1,26 @@
+{
+  "status": "VALID_WITH_UNVERIFIED",
+  "exitCode": 0,
+  "receiptPath": "docs/agent-efficiency/receipts/AB-ROSTER-PLAYABLE-20261204-R-REPAIR.json",
+  "repoRoot": "D:\\fd-validation\\fd-first-roster-r-repair-6919784b-20261205",
+  "legacy": false,
+  "errors": [],
+  "warnings": [
+    "reviewer is null: independent review is pending",
+    "unverified reasons: This development receipt covers B1/F1 repair checks, not the full CI/build/browser/art/production-promotion matrix.; Independent R initial review covered the exact code tree; final signed decision on the publication metadata and receipt is tracked separately."
+  ],
+  "summary": {
+    "taskId": "AB-ROSTER-PLAYABLE-20261204-R-REPAIR",
+    "baseCommit": "6919784ba5fd67abeb52c6037364f4424a1f9a9a",
+    "candidateSha": "24b6cfd88e058ef20bb8e62bcb0f126478813027",
+    "dirtyState": false,
+    "collected": 81,
+    "passed": 81,
+    "failed": 0,
+    "skipped": 0,
+    "collectionComplete": true,
+    "reviewer": null,
+    "unverified": 2
+  },
+  "legacyInfo": null
+}
