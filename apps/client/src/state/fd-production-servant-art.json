@@ -34,7 +34,8 @@
     "servant.skadi": "/assets/fd/real/production-servants/servant.skadi.png",
     "servant.tezcat": "/assets/fd/real/production-servants/servant.tezcat.png",
     "servant.valkyrie": "/assets/fd/real/production-servants/servant.valkyrie.png",
-    "servant.hijikata": "/assets/fd/real/production-servants/servant.hijikata.png"
+    "servant.hijikata": "/assets/fd/real/production-servants/servant.hijikata.png",
+    "servant.morgan": "/assets/fd/real/production-servants/servant.morgan.png"
   },
   "cards": {
     "servant.artoriac.overview": "/assets/fd/real/production-servants/servant.artoriac.png",
@@ -223,6 +224,11 @@
     "servant.hijikata.skill.sc-hijikata-1": "/assets/fd/real/production-servants/servant.hijikata.skill.sc-hijikata-1.png",
     "servant.hijikata.skill.sc-hijikata-2": "/assets/fd/real/production-servants/servant.hijikata.skill.sc-hijikata-2.png",
     "servant.hijikata.skill.sc-hijikata-3": "/assets/fd/real/production-servants/servant.hijikata.skill.sc-hijikata-3.png",
-    "card.x-berserker": "/assets/fd/real/production-servants/card.x-berserker.png"
+    "card.x-berserker": "/assets/fd/real/production-servants/card.x-berserker.png",
+    "servant.morgan.overview": "/assets/fd/real/production-servants/servant.morgan.png",
+    "servant.morgan": "/assets/fd/real/production-servants/servant.morgan.png",
+    "servant.morgan.skill.sc-morgan-1": "/assets/fd/real/production-servants/servant.morgan.skill.sc-morgan-1.png",
+    "servant.morgan.skill.sc-morgan-2": "/assets/fd/real/production-servants/servant.morgan.skill.sc-morgan-2.png",
+    "servant.morgan.skill.sc-morgan-3": "/assets/fd/real/production-servants/servant.morgan.skill.sc-morgan-3.png"
   }
 }

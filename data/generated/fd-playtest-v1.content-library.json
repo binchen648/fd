@@ -2073,6 +2073,89 @@
       }
     },
     {
+      "id": "servant.morgan",
+      "name": "摩根",
+      "classTag": "Ruler",
+      "overviewCardId": "servant.morgan.overview",
+      "startingDeck": {
+        "size": 12,
+        "entries": [
+          {
+            "entryType": "basic",
+            "attribute": "strength",
+            "printedValue": 1,
+            "copies": 1
+          },
+          {
+            "entryType": "basic",
+            "attribute": "strength",
+            "printedValue": 2,
+            "copies": 1
+          },
+          {
+            "entryType": "basic",
+            "attribute": "agility",
+            "printedValue": 2,
+            "copies": 1
+          },
+          {
+            "entryType": "basic",
+            "attribute": "magecraft",
+            "printedValue": 2,
+            "copies": 1
+          },
+          {
+            "entryType": "basic",
+            "attribute": "magecraft",
+            "printedValue": 3,
+            "copies": 2
+          },
+          {
+            "entryType": "basic",
+            "attribute": "magecraft",
+            "printedValue": 4,
+            "copies": 2
+          },
+          {
+            "entryType": "named",
+            "attribute": "special",
+            "cardId": "basic.luck",
+            "copies": 2
+          },
+          {
+            "entryType": "named",
+            "attribute": "special",
+            "cardId": "basic.preparation",
+            "copies": 2
+          }
+        ],
+        "attributeCounts": {
+          "strength": 2,
+          "agility": 1,
+          "magecraft": 5,
+          "special": 4
+        }
+      },
+      "skillCardIds": [
+        "servant.morgan.skill.sc-morgan-1",
+        "servant.morgan.skill.sc-morgan-2",
+        "servant.morgan.skill.sc-morgan-3"
+      ],
+      "linkedCards": {
+        "generated": []
+      },
+      "capability": {
+        "status": "HOST_ADJUDICATED",
+        "hostRulingReason": "Authoring servant converted for seven-player product playtest."
+      },
+      "source": {
+        "htmPath": "chm-extract/摩根.htm",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.morgan.png",
+        "imageIndex": 0,
+        "reviewedAgainstImage": true
+      }
+    },
+    {
       "id": "servant.muramasa",
       "name": "千子村正",
       "classTag": "Alterego",
@@ -7165,6 +7248,86 @@
         "htmPath": "chm-extract/梅柳齐娜.htm",
         "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.melusine.skill.sc-melusine-1.png",
         "imageIndex": 2,
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "servant.morgan.overview",
+      "name": "摩根",
+      "cardType": "servant_overview",
+      "capability": {
+        "status": "FULL"
+      },
+      "source": {
+        "htmPath": "chm-extract/摩根.htm",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.morgan.png",
+        "imageIndex": 0,
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "servant.morgan.skill.sc-morgan-1",
+      "name": "业已无法抵达的理想乡",
+      "cardType": "servant_skill",
+      "attribute": "magecraft",
+      "attributes": [
+        "magecraft"
+      ],
+      "printedValue": 10,
+      "printedCost": 5,
+      "printedText": "【真名解放】止境-被动：当你赢得一场战斗，移除所有摩根已激活的宝具牌。当你以此法移除第七张牌后，获得游戏胜利。此效果于摩根不会因任何方式失效（包括但不限于此牌失去卡牌文字效果、被移除）。",
+      "timing": [
+        "action"
+      ],
+      "capability": {
+        "status": "HOST_ADJUDICATED",
+        "hostRulingReason": "Compiled from authoring archive for product playtest display; detailed automation remains in the rules interpreter."
+      },
+      "source": {
+        "htmPath": "chm-extract/摩根.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-11-02_122550_461.png",
+        "imageIndex": 1,
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "servant.morgan.skill.sc-morgan-2",
+      "name": "来自止境",
+      "cardType": "servant_skill",
+      "attribute": "special",
+      "attributes": [
+        "special"
+      ],
+      "printedText": "被动/前哨阶段：花费一枚令咒或裁决者令咒，本回合摩根成为【狂战士】且她的魔术攻击与【远隔操作】获得宝具属性和+3威力。",
+      "capability": {
+        "status": "HOST_ADJUDICATED",
+        "hostRulingReason": "Compiled from authoring archive for product playtest display; detailed automation remains in the rules interpreter."
+      },
+      "source": {
+        "htmPath": "chm-extract/摩根.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-11-02_122555_541.png",
+        "imageIndex": 2,
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "servant.morgan.skill.sc-morgan-3",
+      "name": "裁决者",
+      "cardType": "servant_skill",
+      "printedValue": 1,
+      "printedCost": 1,
+      "printedText": "此牌及其效果不可被复制或盗用。<每局游戏限三次>神明裁决-行动阶段：令两名其他玩家获得一枚【裁决者令咒】来对其束缚，你仅可束缚本局游戏束缚次数最少的玩家。只有进行束缚的裁决者可以于自己的行动阶段对被束缚者使用【裁决者令咒】。",
+      "timing": [
+        "action"
+      ],
+      "capability": {
+        "status": "HOST_ADJUDICATED",
+        "hostRulingReason": "Compiled from authoring archive for product playtest display; detailed automation remains in the rules interpreter."
+      },
+      "source": {
+        "htmPath": "chm-extract/摩根.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-11-02_122545_621.png",
+        "imageIndex": 3,
         "reviewedAgainstImage": true
       }
     },
@@ -26601,6 +26764,237 @@
         "playKind": "attack",
         "destinationZone": "attack_area"
       },
+      "servant.morgan.skill.sc-morgan-1": {
+        "id": "servant.morgan.skill.sc-morgan-1",
+        "name": "业已无法抵达的理想乡",
+        "cardType": "servant_skill",
+        "cardFace": {
+          "typeLabel": "魔术",
+          "attributes": [
+            "魔术"
+          ],
+          "cost": 5,
+          "basePower": 10
+        },
+        "playTiming": {
+          "phase": "action",
+          "window": "controller_play_card_window"
+        },
+        "playRequirements": [
+          {
+            "type": "skill_zone_mana_at_least",
+            "value": 8
+          }
+        ],
+        "abilities": [
+          {
+            "id": "sc-morgan-1.true-name-release",
+            "kind": "declaration_reveal",
+            "printedClause": "【真名解放】",
+            "activation": {
+              "trigger": "on_use_declared",
+              "requiresSourceState": "active"
+            },
+            "conditions": [],
+            "targets": [],
+            "effects": [
+              {
+                "type": "reveal_information",
+                "subject": "controller.servant",
+                "scope": "servant_package"
+              }
+            ],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": [
+                "adjust-mana",
+                "adjust-victory-points",
+                "move-card",
+                "create-status",
+                "skip-ability"
+              ]
+            }
+          },
+          {
+            "id": "servant.morgan.skill.sc-morgan-1.roadless-ideal",
+            "kind": "passive",
+            "printedClause": "止境-被动：当你赢得一场战斗，移除所有摩根已激活的宝具牌。当你以此法移除第七张牌后，获得游戏胜利。此效果于摩根不会因任何方式失效（包括但不限于此牌失去卡牌文字效果、被移除）。",
+            "activation": {},
+            "conditions": [],
+            "targets": [],
+            "effects": [],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": []
+            }
+          }
+        ],
+        "mode": "automatic",
+        "ownerId": "servant.morgan",
+        "playKind": "attack",
+        "destinationZone": "attack_area",
+        "initialZone": "skill"
+      },
+      "servant.morgan.skill.sc-morgan-2": {
+        "id": "servant.morgan.skill.sc-morgan-2",
+        "name": "来自止境",
+        "cardType": "servant_skill",
+        "cardFace": {
+          "typeLabel": "宝具",
+          "attributes": [
+            "宝具"
+          ]
+        },
+        "playTiming": {
+          "mode": "ability_only"
+        },
+        "playRequirements": [],
+        "abilities": [
+          {
+            "id": "servant.morgan.skill.sc-morgan-2.advance-veil",
+            "kind": "phase_action",
+            "printedClause": "被动/前哨阶段：花费一枚令咒或裁决者令咒，本回合摩根成为【狂战士】且她的魔术攻击与【远隔操作】获得宝具属性和+3威力。",
+            "activation": {
+              "phase": "advance",
+              "opens": "controller_action_window"
+            },
+            "conditions": [],
+            "targets": [],
+            "effects": [],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {
+              "duration": "this_round"
+            },
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": [
+                "adjust-mana",
+                "adjust-victory-points",
+                "move-card",
+                "create-status",
+                "skip-ability"
+              ]
+            }
+          }
+        ],
+        "mode": "automatic",
+        "ownerId": "servant.morgan",
+        "playKind": "ability_only",
+        "destinationZone": "field",
+        "initialZone": "skill"
+      },
+      "servant.morgan.skill.sc-morgan-3": {
+        "id": "servant.morgan.skill.sc-morgan-3",
+        "name": "裁决者",
+        "cardType": "servant_skill",
+        "cardFace": {
+          "typeLabel": "被动",
+          "attributes": [],
+          "cost": 1,
+          "basePower": 1
+        },
+        "playTiming": {
+          "phase": "action",
+          "window": "controller_play_card_window"
+        },
+        "playRequirements": [
+          {
+            "type": "skill_zone_mana_at_least",
+            "value": 8
+          }
+        ],
+        "abilities": [
+          {
+            "id": "sc-morgan-3.ruler-binding",
+            "kind": "phase_action",
+            "printedClause": "此牌及其效果不可被复制或盗用。<每局游戏限三次>神明裁决-行动阶段：令两名其他玩家获得一枚【裁决者令咒】来对其束缚，你仅可束缚本局游戏束缚次数最少的玩家。只有进行束缚的裁决者可以于自己的行动阶段对被束缚者使用【裁决者令咒】。",
+            "activation": {
+              "phase": "action",
+              "opens": "controller_action_window"
+            },
+            "conditions": [],
+            "targets": [
+              {
+                "id": "bound_players",
+                "type": "player",
+                "count": {
+                  "min": 2,
+                  "max": 2
+                },
+                "constraints": [
+                  {
+                    "type": "not_controller"
+                  },
+                  {
+                    "type": "least_ruler_binding_count"
+                  }
+                ]
+              }
+            ],
+            "effects": [
+              {
+                "type": "grant_ruler_seals",
+                "target": "bound_players"
+              },
+              {
+                "type": "ruler_copy_steal_guard",
+                "policy": "forbid_source_and_effects"
+              }
+            ],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {
+              "type": "per_game",
+              "uses": 3,
+              "scope": "this_card"
+            },
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": []
+            }
+          }
+        ],
+        "mode": "automatic",
+        "ownerId": "servant.morgan",
+        "playKind": "attack",
+        "destinationZone": "attack_area",
+        "initialZone": "skill"
+      },
       "master.ciel.skill.s1a": {
         "id": "master.ciel.skill.s1a",
         "name": "埋葬机关的修女",
@@ -29428,6 +29822,18 @@
           "card.x-berserker"
         ],
         "publicInformation": {}
+      },
+      "servant.morgan": {
+        "id": "servant.morgan",
+        "name": "摩根",
+        "class": "Ruler",
+        "kind": "servant",
+        "cardIds": [
+          "servant.morgan.skill.sc-morgan-1",
+          "servant.morgan.skill.sc-morgan-2",
+          "servant.morgan.skill.sc-morgan-3"
+        ],
+        "publicInformation": {}
       }
     },
     "decks": {
@@ -29920,6 +30326,20 @@
         "basic.luck",
         "basic.luck",
         "basic.surveil"
+      ],
+      "servant.morgan": [
+        "card.cardb1",
+        "card.cardb2",
+        "card.cardq2",
+        "card.carda2",
+        "card.carda3",
+        "card.carda3",
+        "card.carda4",
+        "card.carda4",
+        "basic.luck",
+        "basic.luck",
+        "basic.preparation",
+        "basic.preparation"
       ]
     },
     "fallbackCommandSpells": {
@@ -29929,11 +30349,11 @@
       "master.maiya": "master.maiya.command-spell",
       "master.irisviel": "master.irisviel.command-spell"
     },
-    "definitionHash": "68afaeed4f1a66a462623409286835e442c2a7b30396b6210b5219d5ecd6f38e",
+    "definitionHash": "cb230b545a4a57062601caa7fff0ef495e49f6f34affdbb5463722cd29ae8c1a",
     "contentIdentity": {
       "packId": "fd-playtest-v1",
       "version": 1,
-      "definitionHash": "68afaeed4f1a66a462623409286835e442c2a7b30396b6210b5219d5ecd6f38e"
+      "definitionHash": "cb230b545a4a57062601caa7fff0ef495e49f6f34affdbb5463722cd29ae8c1a"
     },
     "sourceMap": {
       "master.kayneth.skill.double-master": {
@@ -32737,97 +33157,143 @@
         "cardIndex": 3,
         "path": "archives[41].cards[3]"
       },
-      "master.ciel.skill.s1a": {
-        "archiveId": "master.ciel",
+      "servant.morgan.skill.sc-morgan-1": {
+        "archiveId": "servant.morgan",
         "archiveIndex": 42,
         "cardIndex": 0,
         "path": "archives[42].cards[0]"
       },
-      "master.ciel.skill.s1a#s1a.game-start-skill-provisioning": {
-        "archiveId": "master.ciel",
+      "servant.morgan.skill.sc-morgan-1#sc-morgan-1.true-name-release": {
+        "archiveId": "servant.morgan",
         "archiveIndex": 42,
         "cardIndex": 0,
         "abilityIndex": 0,
         "path": "archives[42].cards[0].abilities[0]"
       },
-      "master.ciel.skill.s2": {
-        "archiveId": "master.ciel",
+      "servant.morgan.skill.sc-morgan-1#servant.morgan.skill.sc-morgan-1.roadless-ideal": {
+        "archiveId": "servant.morgan",
+        "archiveIndex": 42,
+        "cardIndex": 0,
+        "abilityIndex": 1,
+        "path": "archives[42].cards[0].abilities[1]"
+      },
+      "servant.morgan.skill.sc-morgan-2": {
+        "archiveId": "servant.morgan",
         "archiveIndex": 42,
         "cardIndex": 1,
         "path": "archives[42].cards[1]"
       },
-      "master.ciel.skill.s2#exorcism-uncontested-win": {
-        "archiveId": "master.ciel",
+      "servant.morgan.skill.sc-morgan-2#servant.morgan.skill.sc-morgan-2.advance-veil": {
+        "archiveId": "servant.morgan",
         "archiveIndex": 42,
         "cardIndex": 1,
         "abilityIndex": 0,
         "path": "archives[42].cards[1].abilities[0]"
       },
-      "master.ciel.skill.s2#clerical-convenience": {
-        "archiveId": "master.ciel",
+      "servant.morgan.skill.sc-morgan-3": {
+        "archiveId": "servant.morgan",
         "archiveIndex": 42,
-        "cardIndex": 1,
-        "abilityIndex": 1,
-        "path": "archives[42].cards[1].abilities[1]"
+        "cardIndex": 2,
+        "path": "archives[42].cards[2]"
       },
-      "master.shiki-ryougi.skill.s1a": {
-        "archiveId": "master.shiki-ryougi",
+      "servant.morgan.skill.sc-morgan-3#sc-morgan-3.ruler-binding": {
+        "archiveId": "servant.morgan",
+        "archiveIndex": 42,
+        "cardIndex": 2,
+        "abilityIndex": 0,
+        "path": "archives[42].cards[2].abilities[0]"
+      },
+      "master.ciel.skill.s1a": {
+        "archiveId": "master.ciel",
         "archiveIndex": 43,
         "cardIndex": 0,
         "path": "archives[43].cards[0]"
       },
-      "master.shiki-ryougi.skill.s1a#s1a.game-start-skill-provisioning": {
-        "archiveId": "master.shiki-ryougi",
+      "master.ciel.skill.s1a#s1a.game-start-skill-provisioning": {
+        "archiveId": "master.ciel",
         "archiveIndex": 43,
         "cardIndex": 0,
         "abilityIndex": 0,
         "path": "archives[43].cards[0].abilities[0]"
       },
-      "master.shiki-ryougi.skill.s3": {
-        "archiveId": "master.shiki-ryougi",
+      "master.ciel.skill.s2": {
+        "archiveId": "master.ciel",
         "archiveIndex": 43,
         "cardIndex": 1,
         "path": "archives[43].cards[1]"
       },
-      "master.shiki-ryougi.skill.s3#required-additional-play": {
-        "archiveId": "master.shiki-ryougi",
+      "master.ciel.skill.s2#exorcism-uncontested-win": {
+        "archiveId": "master.ciel",
         "archiveIndex": 43,
         "cardIndex": 1,
         "abilityIndex": 0,
         "path": "archives[43].cards[1].abilities[0]"
       },
-      "master.shiki-ryougi.skill.s3#same-battlefield-private-hand-return": {
-        "archiveId": "master.shiki-ryougi",
+      "master.ciel.skill.s2#clerical-convenience": {
+        "archiveId": "master.ciel",
         "archiveIndex": 43,
         "cardIndex": 1,
         "abilityIndex": 1,
         "path": "archives[43].cards[1].abilities[1]"
       },
-      "master.shirou-emiya.skill.s2": {
-        "archiveId": "master.shirou-emiya",
+      "master.shiki-ryougi.skill.s1a": {
+        "archiveId": "master.shiki-ryougi",
         "archiveIndex": 44,
         "cardIndex": 0,
         "path": "archives[44].cards[0]"
       },
-      "master.shirou-emiya.skill.s2#s2.game-start-skill-provisioning": {
-        "archiveId": "master.shirou-emiya",
+      "master.shiki-ryougi.skill.s1a#s1a.game-start-skill-provisioning": {
+        "archiveId": "master.shiki-ryougi",
         "archiveIndex": 44,
         "cardIndex": 0,
         "abilityIndex": 0,
         "path": "archives[44].cards[0].abilities[0]"
       },
-      "card.derived.master.shirou-emiya.ganjiang-moye": {
-        "archiveId": "master.shirou-emiya",
+      "master.shiki-ryougi.skill.s3": {
+        "archiveId": "master.shiki-ryougi",
         "archiveIndex": 44,
         "cardIndex": 1,
         "path": "archives[44].cards[1]"
       },
-      "card.derived.master.shirou-emiya.ganjiang-moye#ganjiang-moye.append-only": {
-        "archiveId": "master.shirou-emiya",
+      "master.shiki-ryougi.skill.s3#required-additional-play": {
+        "archiveId": "master.shiki-ryougi",
         "archiveIndex": 44,
         "cardIndex": 1,
         "abilityIndex": 0,
         "path": "archives[44].cards[1].abilities[0]"
+      },
+      "master.shiki-ryougi.skill.s3#same-battlefield-private-hand-return": {
+        "archiveId": "master.shiki-ryougi",
+        "archiveIndex": 44,
+        "cardIndex": 1,
+        "abilityIndex": 1,
+        "path": "archives[44].cards[1].abilities[1]"
+      },
+      "master.shirou-emiya.skill.s2": {
+        "archiveId": "master.shirou-emiya",
+        "archiveIndex": 45,
+        "cardIndex": 0,
+        "path": "archives[45].cards[0]"
+      },
+      "master.shirou-emiya.skill.s2#s2.game-start-skill-provisioning": {
+        "archiveId": "master.shirou-emiya",
+        "archiveIndex": 45,
+        "cardIndex": 0,
+        "abilityIndex": 0,
+        "path": "archives[45].cards[0].abilities[0]"
+      },
+      "card.derived.master.shirou-emiya.ganjiang-moye": {
+        "archiveId": "master.shirou-emiya",
+        "archiveIndex": 45,
+        "cardIndex": 1,
+        "path": "archives[45].cards[1]"
+      },
+      "card.derived.master.shirou-emiya.ganjiang-moye#ganjiang-moye.append-only": {
+        "archiveId": "master.shirou-emiya",
+        "archiveIndex": 45,
+        "cardIndex": 1,
+        "abilityIndex": 0,
+        "path": "archives[45].cards[1].abilities[0]"
       }
     }
   }

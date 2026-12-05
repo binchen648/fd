@@ -1,0 +1,312 @@
+{
+  "schemaVersion": "fd-card-authoring-v1",
+  "archiveType": "servant_skill_card_archive",
+  "id": "servant.morgan",
+  "name": "摩根",
+  "class": "Ruler",
+  "sourcePolicy": {
+    "note": "CHM 摩根页逐面核对；候选分支内可玩，待整批独立 R 线验收。",
+    "htmPath": "chm-extract/摩根.htm",
+    "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.morgan.png",
+    "imageSha256": "e92ffa17709a27872dfddef58234db63d2531d563d9fb208a7f480cb85f332fa",
+    "reviewedAgainstImage": true,
+    "displayOrder": [
+      "chm-extract/图包/ScreenShot_2025-11-02_122555_541.png",
+      "chm-extract/图包/ScreenShot_2025-11-02_122545_621.png",
+      "chm-extract/图包/ScreenShot_2025-11-02_122550_461.png"
+    ]
+  },
+  "cards": [
+    {
+      "id": "servant.morgan.skill.sc-morgan-1",
+      "aliases": [
+        "sc_morgan_1"
+      ],
+      "legacyId": "sc_morgan_1",
+      "name": "业已无法抵达的理想乡",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.morgan"
+      },
+      "printedText": "【真名解放】止境-被动：当你赢得一场战斗，移除所有摩根已激活的宝具牌。当你以此法移除第七张牌后，获得游戏胜利。此效果于摩根不会因任何方式失效（包括但不限于此牌失去卡牌文字效果、被移除）。",
+      "cardFace": {
+        "typeLabel": "魔术",
+        "attributes": [
+          "魔术"
+        ],
+        "cost": 5,
+        "basePower": 10
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "id": "sc-morgan-1.true-name-release",
+          "kind": "declaration_reveal",
+          "printedClause": "【真名解放】",
+          "activation": {
+            "trigger": "on_use_declared",
+            "requiresSourceState": "active"
+          },
+          "effects": [
+            {
+              "type": "reveal_information",
+              "subject": "controller.servant",
+              "scope": "servant_package"
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "servant.morgan.skill.sc-morgan-1.roadless-ideal",
+          "kind": "passive",
+          "printedClause": "止境-被动：当你赢得一场战斗，移除所有摩根已激活的宝具牌。当你以此法移除第七张牌后，获得游戏胜利。此效果于摩根不会因任何方式失效（包括但不限于此牌失去卡牌文字效果、被移除）。",
+          "activation": {},
+          "effects": [],
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "source": {
+        "jsonPath": "references/fate-domination-b2f9fa1/src/content/generated/legacy-content.json#servant.morgan.skill.sc-morgan-1",
+        "sourceSha256": "f52adc1426805e9cb5908ab79eea8b0d3f2f51d589cc243e04a6a1c1ff56bb66",
+        "printedTextSha256": "169fcc24b2ccb416b2d209fedbdad8cdc36ad8cb42fe8b745a07ea1749bb827d",
+        "sourceRefs": [
+          {
+            "kind": "chm",
+            "document": "FD全卡图鉴V2.0.chm",
+            "category": "servant/english",
+            "page": "摩根.htm",
+            "locator": "从者/裁定者/英文版/摩根.htm"
+          },
+          {
+            "kind": "development-image",
+            "document": "Fate_Domination-开发版",
+            "category": "servant",
+            "page": "images/servants/摩根.png",
+            "locator": "servant.morgan/摩根"
+          }
+        ],
+        "htmPath": "chm-extract/摩根.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-11-02_122550_461.png",
+        "imageSha256": "5ddc9ccc8b47cae33adeff92785424667fb6e1dac8719fd53194be2e3f7c1b4a",
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "servant.morgan.skill.sc-morgan-2",
+      "name": "来自止境",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.morgan"
+      },
+      "printedText": "被动/前哨阶段：花费一枚令咒或裁决者令咒，本回合摩根成为【狂战士】且她的魔术攻击与【远隔操作】获得宝具属性和+3威力。",
+      "cardFace": {
+        "typeLabel": "宝具",
+        "attributes": [
+          "宝具"
+        ]
+      },
+      "playTiming": {
+        "mode": "ability_only"
+      },
+      "source": {
+        "htmPath": "chm-extract/摩根.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-11-02_122555_541.png",
+        "imageSha256": "93928a0e791fefebb9ceb600232792b87b641a87cb012fb10c818c5e35a4c0db",
+        "reviewedAgainstImage": true,
+        "printedTextSha256": "c4b477acb75f75bfe141a342ca8721ea7befd8dfd042fe4a8a916fda30f15a24"
+      },
+      "abilities": [
+        {
+          "id": "servant.morgan.skill.sc-morgan-2.advance-veil",
+          "kind": "phase_action",
+          "printedClause": "被动/前哨阶段：花费一枚令咒或裁决者令咒，本回合摩根成为【狂战士】且她的魔术攻击与【远隔操作】获得宝具属性和+3威力。",
+          "activation": {
+            "phase": "advance",
+            "opens": "controller_action_window"
+          },
+          "lifecycle": {
+            "duration": "this_round"
+          },
+          "execution": {
+            "mode": "automatic"
+          }
+        }
+      ],
+      "playRequirements": []
+    },
+    {
+      "id": "servant.morgan.skill.sc-morgan-3",
+      "aliases": [
+        "sc_morgan_3"
+      ],
+      "legacyId": "sc_morgan_3",
+      "name": "裁决者",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.morgan"
+      },
+      "printedText": "此牌及其效果不可被复制或盗用。<每局游戏限三次>神明裁决-行动阶段：令两名其他玩家获得一枚【裁决者令咒】来对其束缚，你仅可束缚本局游戏束缚次数最少的玩家。只有进行束缚的裁决者可以于自己的行动阶段对被束缚者使用【裁决者令咒】。",
+      "cardFace": {
+        "typeLabel": "被动",
+        "attributes": [],
+        "cost": 1,
+        "basePower": 1
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "id": "sc-morgan-3.ruler-binding",
+          "kind": "phase_action",
+          "printedClause": "此牌及其效果不可被复制或盗用。<每局游戏限三次>神明裁决-行动阶段：令两名其他玩家获得一枚【裁决者令咒】来对其束缚，你仅可束缚本局游戏束缚次数最少的玩家。只有进行束缚的裁决者可以于自己的行动阶段对被束缚者使用【裁决者令咒】。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window"
+          },
+          "conditions": [],
+          "targets": [
+            {
+              "id": "bound_players",
+              "type": "player",
+              "count": {
+                "min": 2,
+                "max": 2
+              },
+              "constraints": [
+                {
+                  "type": "not_controller"
+                },
+                {
+                  "type": "least_ruler_binding_count"
+                }
+              ]
+            }
+          ],
+          "effects": [
+            {
+              "type": "grant_ruler_seals",
+              "target": "bound_players"
+            },
+            {
+              "type": "ruler_copy_steal_guard",
+              "policy": "forbid_source_and_effects"
+            }
+          ],
+          "cost": [],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {
+            "type": "per_game",
+            "uses": 3,
+            "scope": "this_card"
+          },
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "phase3Evidence": {
+        "f1Commit": "59f145434695d29bdd17e4cb3adc887e84182377",
+        "f1ClauseSources": [
+          {
+            "sha256": "8340a2b1e14bdf601bebf9f0a5a1dbb67c326c0bafbc596d689110ea3cc51137",
+            "line": 1
+          }
+        ],
+        "sourceTextSha256": "8340a2b1e14bdf601bebf9f0a5a1dbb67c326c0bafbc596d689110ea3cc51137",
+        "referenceStaticMetadata": {
+          "commit": "b2f9fa15fba07c63530bbf4612b03b8b704755f9",
+          "legacySkillId": "sc_morgan_3",
+          "cost": 1,
+          "basePower": 1,
+          "legacyRequirement": 1,
+          "typeLabel": "被动"
+        },
+        "acceptedContracts": {
+          "rulerSealSubsystem": "P3-R58/FB2-27"
+        }
+      },
+      "source": {
+        "htmPath": "chm-extract/摩根.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-11-02_122545_621.png",
+        "imageSha256": "8c7e494672765457330625bc3cf4c2afc3d493d71f724699f72f4ceaa9b2570f",
+        "reviewedAgainstImage": true
+      }
+    }
+  ],
+  "deck": [
+    {
+      "cardId": "card.cardb1"
+    },
+    {
+      "cardId": "card.cardb2"
+    },
+    {
+      "cardId": "card.cardq2"
+    },
+    {
+      "cardId": "card.carda2"
+    },
+    {
+      "cardId": "card.carda3"
+    },
+    {
+      "cardId": "card.carda3"
+    },
+    {
+      "cardId": "card.carda4"
+    },
+    {
+      "cardId": "card.carda4"
+    },
+    {
+      "cardId": "card.cardluck"
+    },
+    {
+      "cardId": "card.cardluck"
+    },
+    {
+      "cardId": "card.cardpreparation"
+    },
+    {
+      "cardId": "card.cardpreparation"
+    }
+  ],
+  "adapterNotes": [
+    "2026-12-05 owner ruling: Morgan may pay with one of her own unspent issued Ruler seals. She picks the exact binding, only it ends, historical binding counts stay, and the ordinary Ruler-seal actions are not invoked.",
+    "规则 §11.1/11.10/13.2：泰兹卡将牌明置加入攻击即激活，不计为打出；与止境争用同一宝具时分回合顺位，第二个效果只处理尚在合法区域的牌，不重复移除或退款。"
+  ],
+  "openQuestions": [
+    "只覆盖候选包内可达的希耶尔独立奖励、泰兹卡库顶明置和卡米拉翻暗牌夺取控制；新卡若能在不夺取控制的情况下翻面激活摩根宝具，或引入新的同时效果冲突，须重新验证。"
+  ],
+  "authoringStatus": "INTEGRATION_CANDIDATE_UNREGISTERED"
+}

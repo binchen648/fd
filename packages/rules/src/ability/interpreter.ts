@@ -1,4 +1,7 @@
+import type { RulerSealBinding } from './types';
 import { availableSkadiRunes, claimSkadiRuneUse, hasSkadiRuneUse, SKADI_RUNE_ACTION_COST, skadiRuneUnused } from './skadi-rune-use';
+import { MORGAN_AVALON_ABILITY, MORGAN_AVALON_PAYMENT, MORGAN_ORDINARY_SEAL, morganAvalonActive, morganAvalonPaymentTarget, morganAvalonQualifyingAttack, morganAvalonSealQuote, recordMorganAvalonPayment } from './morgan-avalon-advance';
+import { MORGAN_IDEAL_MARKER, MORGAN_IDEAL_RECEIPT, morganCurrentActivatedNoblePhantasms, morganIdealNativeSource, recordMorganResidualPhysicalPlay, writeMorganIdealRemoval } from './morgan-ideal-removals';
 import { attachCarmillaNurseryRestartHistory, captureCarmillaNurseryRestartHistory, CARMILLA_BLOODBATH, CARMILLA_BLOODBATH_COST, buildCarmillaBloodbathWindow, isCarmillaBloodbathWindow, rememberCarmillaPresenceWitness, validCarmillaBloodbathWindow } from './carmilla-native-bloodbath';
 import { CARMILLA_VAMPIRISM, CARMILLA_WINNER, isCarmillaVampirism, vampirismReceiptKey, vampirismTransferAmount, vampirismTrustedWinners } from './carmilla-vampirism';
 import { canUseCommanderResidue, commanderResidueUsedKey, hasCommanderResidue, isCommanderResidueId } from './commander-combat-residue';
@@ -1284,6 +1287,15 @@ function baseCardPower(s: GameState, sourceId: string, modifiers = orderedCardPo
   }
   return result;
 }
+export function applyMorganAvalonAttackAttributes(s:GameState,sourceId:string):void {
+  if (!morganAvalonQualifyingAttack(s,sourceId)) return;
+  const physical=runtime(s).cardState[sourceId]!;
+  const attributes=getEffectiveCardAttributes(s,sourceId);
+  if (attributes.includes('宝具')) return;
+  physical.attributeOverrides=[...attributes,'宝具'];
+  physical.attributeOverrideExpiresAtRound=s.round.roundNumber;
+}
+
 export function calculateCardPower(s: GameState, sourceId: string, environmentalPower = 0): { value: number; lines: CalculationLine[] } {
   if (runtime(s).cardState[sourceId]?.faceDown) return { value: 0, lines: [{ label: '暗置攻击无伤害结算', value: 0 }] };
   const source = card(s, sourceId); const d = definition(s, sourceId);
@@ -1308,6 +1320,10 @@ export function calculateCardPower(s: GameState, sourceId: string, environmental
   }
   if (!Number.isFinite(environmentalPower)) reject('invalid_modifier', 'Environmental power must be finite');
   result.value += environmentalPower;
+  if (morganAvalonQualifyingAttack(s,sourceId)) {
+    result.value+=3;
+    result.lines.push({label:MORGAN_AVALON_ABILITY,value:result.value});
+  }
   const growth = runtime(s).cardState[sourceId]?.roundPowerBonus;
   const jointPower = runtime(s).cardState[sourceId]?.jointPlayPower;
   if (jointPower?.round === s.round.roundNumber && active(s, sourceId)) {
@@ -2557,6 +2573,7 @@ function canActivate(s: GameState, sourceId: string, a: AuthoringAbility, event?
   if(a.id.startsWith('sc-skadi-1.staged-') && definition(s,sourceId)?.id==='servant.skadi.skill.sc-skadi-1' &&
     (a.id!==SKADI_STAGED_THORN && (a.id!==SKADI_HURRICANE || event || !canBeginSkadiHurricane(s,context(s,sourceId,a.id))))) return false;
   if(a.id===SKADI_HURRICANE && definition(s,sourceId)?.id!=='servant.skadi.skill.sc-skadi-1') return false;
+  if (a.id===MORGAN_AVALON_ABILITY) return !event && morganAvalonSealQuote(s,card(s,sourceId).controllerPlayerId,sourceId,a)!==undefined;
   if (a.id===CARMILLA_TORTURE && (event || !carmillaDarkSlots(s,context(s,sourceId,a.id)).length)) return false;
   try {
     if (a.id === CARMILLA_VAMPIRISM && !carmillaVampirismCandidates(s, context(s, sourceId, a.id, event)).length) return false;
@@ -4781,6 +4798,8 @@ export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode
       r.cardState[ctx.sourceCardId] = { active: effect.face === 'face_down' ? false : true, faceDown: effect.face === 'face_down', playedRound: s.round.roundNumber, paidManaOnPlay: 0, ...(effect.face !== 'face_down' || r.cardState[ctx.sourceCardId]?.revealedByFaceUpPlay ? {revealedByFaceUpPlay: true as const} : {}), ...(runtime(s).cardState[ctx.sourceCardId]?.removeAfterBattleRound === s.round.roundNumber ? {removeAfterBattleRound: s.round.roundNumber} : {}) };
       recordFirstActivationRound(s, ctx.sourceCardId);
       recordPhysicalCardPlayCount(s, ctx.sourceCardId, effect.face === 'face_down');
+      applyMorganAvalonAttackAttributes(s,ctx.sourceCardId);
+      recordMorganResidualPhysicalPlay(s, p.id, ctx.sourceCardId, residualAttackInstance(s, ctx.sourceCardId));
       if (effect.face === 'face_down') {
         source.visibility = { scope: 'owner_only', ownerPlayerId: p.id };
         if (cardPlayClassification(s, ctx.sourceCardId).playKind === 'attack') settleHijikataSincerity(s, p.id);
@@ -6593,6 +6612,7 @@ function isBattleCloseDrawPlayInteraction(decision: PendingDecision | undefined)
 }
 
 export function isCanonicalGenericPendingDecisionForRestore(s: GameState, decision: PendingDecision): boolean {
+  if (decision.target.id===MORGAN_AVALON_PAYMENT) return !!morganAvalonPaymentOptions(s,decision);
   if(decision.context.abilityId===SKADI_HURRICANE) return validSkadiHurricaneDecision(s,decision);
   if (decision.target.id===HIJIKATA_LAW_ORDER) return validHijikataLawOrder(s,decision);
   if (decision.context.abilityId===CARMILLA_TORTURE) return validCarmillaTortureDecision(s,decision);
@@ -9873,8 +9893,55 @@ export function executeAbility(s: GameState, ctx: EffectContext): void {
   }
 }
 
+function morganAvalonPaymentOptions(s:GameState,d:PendingDecision) {
+  const ctx=d.context;
+  if(d.target.id!==MORGAN_AVALON_PAYMENT || ctx.abilityId!==MORGAN_AVALON_ABILITY ||
+      d.controllerId!==ctx.controllerId || d.interaction || ctx.event || ctx.eventSource || ctx.bindings ||
+      ctx.snapshotApplied || ctx.sourceCloseApplied || ctx.branchTrace || Object.keys(ctx.variables).length ||
+      Object.keys(ctx.selections).length || d.remainingEffects.length || d.min!==1 || d.max!==1 ||
+      !/^morgan-avalon-payment-\d+$/.test(d.id)) return;
+  const a=availableCardAbilities(s,ctx.sourceCardId).find(a=>a.id===MORGAN_AVALON_ABILITY);
+  const quote=a&&morganAvalonSealQuote(s,ctx.controllerId,ctx.sourceCardId,a);
+  if(!quote?.ruler.length || !exactRestoreValue(d.target,morganAvalonPaymentTarget(s,quote))) return;
+  const choices=[...(quote.ordinary>0?[MORGAN_ORDINARY_SEAL]:[]),...quote.ruler.map(b=>b.id)];
+  return exactRestoreValue(d.candidates,choices)?quote:undefined;
+}
+
+function settleMorganAvalonPayment(s:GameState,ctx:EffectContext,payment:number|RulerSealBinding):void {
+  if(typeof payment==='number') (player(s,ctx.controllerId) as {commandSpells?:number}).commandSpells=payment-1;
+  else { payment.spent=true; payment.spentRound=s.round.roundNumber; }
+  recordMorganAvalonPayment(s,ctx.controllerId,ctx.sourceCardId,payment);
+  recordCardExposure(s,ctx.sourceCardId,'public',[],true);
+  for(const c of s.cards.filter(c=>c.controllerPlayerId===ctx.controllerId)) applyMorganAvalonAttackAttributes(s,c.instanceId);
+  if(payment===1) processEvent(s,{id:nextId(s,'morgan-avalon-last-seal'),type:'after_controller_loses_all_command_seals',playerId:ctx.controllerId});
+}
+
+function chooseMorganAvalonPayment(s:GameState,d:PendingDecision,selected:string[]):void {
+  const quote=morganAvalonPaymentOptions(s,d);
+  if(!quote||!Array.isArray(selected)||selected.length!==1||!d.candidates.includes(selected[0]!))
+    reject('illegal_target','Select exactly one available seal for Morgan');
+  const payment=selected[0]===MORGAN_ORDINARY_SEAL?quote.ordinary:quote.ruler.find(b=>b.id===selected[0]);
+  if(payment===undefined || payment===0) reject('illegal_target','The selected seal is unavailable');
+  delete runtime(s).pendingDecision;
+  settleMorganAvalonPayment(s,d.context,payment);
+}
+
+
+
 function executeAbilityMutable(s: GameState, ctx: EffectContext): void {
   const a = abilityDefinition(s, ctx.sourceCardId, ctx.abilityId);
+  if (a.id===MORGAN_AVALON_ABILITY) {
+    const quote=ctx.event?undefined:morganAvalonSealQuote(s,ctx.controllerId,ctx.sourceCardId,a);
+    if(!quote||Object.keys(ctx.variables).length||Object.keys(ctx.selections).length)
+      reject('illegal_action','Morgan requires one eligible seal during her own Advance phase');
+    if(!quote.ruler.length) { settleMorganAvalonPayment(s,ctx,quote.ordinary); return; }
+    const r=runtime(s);
+    if(r.pendingDecision) reject('pending_resolution','Resolve the current choice first');
+    r.pendingDecision={id:nextId(s,MORGAN_AVALON_PAYMENT),controllerId:ctx.controllerId,
+      target:morganAvalonPaymentTarget(s,quote),candidates:[...(quote.ordinary>0?[MORGAN_ORDINARY_SEAL]:[]),...quote.ruler.map(b=>b.id)],
+      min:1,max:1,context:structuredClone(ctx),remainingEffects:[]};
+    return;
+  }
   if (sasakiSilenceDenies(s, ctx.controllerId, ctx.sourceCardId, a))
     reject('ability_forbidden_by_sasaki', 'A same-battlefield opponent has sealed action and battle abilities with Sasaki');
   if (a.id === SASAKI_SILENCE_ABILITY && (!isSasakiSilenceAbility(a) || !sasakiSilenceSource(s, ctx.sourceCardId, ctx.controllerId)))
@@ -10181,6 +10248,27 @@ function trustedBattleOutcome(s: GameState, event: AbilityEvent | undefined, pla
   return (outcome === 'win' ? won : !won && result.loserIds.includes(playerId)) ? result : undefined;
 }
 
+function settleMorganIdealNativeWin(s: GameState, event: AbilityEvent): void {
+  if (event.type !== 'after_controller_wins_battle' || !event.playerId || !event.resultId ||
+    event.battlePhaseResolutionId !== 'battle-phase:' + s.round.roundNumber ||
+    !trustedBattleOutcome(s, event, event.playerId, 'win')) return;
+  const source = morganIdealNativeSource(s, event.playerId);
+  if (!source) return;
+  const cards = morganCurrentActivatedNoblePhantasms(s, event.playerId, id => residualAttackInstance(s, id), event.battlefieldId);
+  if (!cards.length) return;
+  recordCardExposure(s, source.instanceId, 'public', [], true);
+  for (const { id, basis, origin } of cards) {
+    const physical = card(s, id);
+    if (moveCard(s, id, 'removed_from_game') !== 1) continue;
+    writeMorganIdealRemoval(s, {
+      type: MORGAN_IDEAL_RECEIPT, playerId: event.playerId, sourceCardId: source.instanceId,
+      abilityId: MORGAN_IDEAL_MARKER, cardInstanceId: id, resultId: event.resultId, triggerEventId: event.id,
+      ...(event.battleId ? { battleId: event.battleId } : {}), ...(event.battlefieldId ? { battlefieldId: event.battlefieldId } : {}),
+      battlePhaseResolutionId: event.battlePhaseResolutionId, details: { round: String(s.round.roundNumber), definitionId: physical.definitionId, basis, ...(origin ? { origin } : {}) },
+    });
+  }
+}
+
 export function recordBattlefieldEncounters(s: GameState, locationId: string | undefined): void {
   if (!isBattlefield(s, locationId)) return;
   const occupants = s.players.filter(candidate => candidate.status === 'active' && candidate.locationId === locationId);
@@ -10260,6 +10348,22 @@ function processEventWithinDispatch(s: GameState, event: AbilityEvent): void {
   const triggerEvent = event.type === 'after_battle_ended' && r.pendingBattleTerminalEvent?.id === event.id
     ? r.pendingBattleTerminalEvent : event;
   const triggered = collectTriggeredAbilities(s, triggerEvent);
+
+  // The Ciel VP award is independent from removing an NP. Its exact trusted
+  // effect may finish before Morgan without opening a player ordering decision.
+  // Other simultaneous effects still need a shared native ordering continuation.
+  const settleMorganAfterCompatibleTriggers = triggerEvent.type === 'after_controller_wins_battle' &&
+    !!triggerEvent.playerId && !!morganIdealNativeSource(s, triggerEvent.playerId) &&
+    !collectTriggeredEventRuleAbilities(s, event).length && triggered.every(t => {
+      if (t.controllerId !== triggerEvent.playerId || card(s, t.cardInstanceId).definitionId !== 'master.ciel.skill.s2' ||
+        t.abilityId !== 'exorcism-uncontested-win') return false;
+      const a = abilityDefinition(s, t.cardInstanceId, t.abilityId);
+      const [effect] = a.effects;
+      return a.kind === 'forced_trigger' && !a.cost.length && !a.targets.length && !a.creates.length &&
+        !a.ruleModifiers.length && a.effects.length === 1 && effect?.type === 'adjust_victory_points' &&
+        effect.player === 'controller' && Object.keys(effect).every(key => ['type', 'player', 'amount'].includes(key)) &&
+        JSON.stringify(effect.amount) === '{"var":"controller.deployment_bonus"}';
+    });
   for (const t of triggered) {
     if (!s.cards.some(c => c.instanceId === t.cardInstanceId)) continue;
     const a = abilityDefinition(s, t.cardInstanceId, t.abilityId);
@@ -10295,6 +10399,9 @@ function processEventWithinDispatch(s: GameState, event: AbilityEvent): void {
   queueStarfall(s, event);
   for (const triggeredEventRule of collectTriggeredEventRuleAbilities(s, event)) {
     executeEventRuleAbility(s, triggeredEventRule.ruleInstanceId, triggeredEventRule.abilityId, event);
+  }
+  if (settleMorganAfterCompatibleTriggers && !r.pendingDecision && !r.responseWindows.length && !r.hostRequests.length) {
+    settleMorganIdealNativeWin(s, triggerEvent);
   }
   if (event.type === 'after_battle_result_determined' && event.battleResult) {
     const battleResult = createBattleResult(event.battleResult);
@@ -10789,7 +10896,7 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
       const servantPackage = character ? {
         id: character.id,
         name: character.name,
-        class: character.class ?? 'Servant',
+        class: morganAvalonActive(s,p.id) ? 'Berserker' : character.class ?? 'Servant',
         publicInformation: structuredClone(character.publicInformation),
         skillCards: character.cardIds.filter(cardId => r.pack.cards[cardId]?.cardType === 'servant_skill').map(cardId => ({
           id: cardId, name: r.pack.cards[cardId]!.name,
@@ -11059,6 +11166,7 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
       const d = r.pendingDecision;
       if (!d || d.controllerId !== playerId || d.id !== command.decisionId) reject('illegal_decision', 'Decision is not available');
       const selected = command.selectedIds;
+      if (d.target.id===MORGAN_AVALON_PAYMENT) { chooseMorganAvalonPayment(s,d,selected); break; }
       if(d.context.abilityId===SKADI_HURRICANE){ chooseSkadiHurricane(s,d,selected); break; }
       if (d.target.id===HIJIKATA_LAW_ORDER) { chooseHijikataLawOrder(s,d,selected); break; }
       if (d.context.abilityId===CARMILLA_TORTURE) { chooseCarmillaTorture(s,d,selected); break; }
@@ -11978,13 +12086,16 @@ function playBatch(s: GameState, playerId: string, choices: PlayCardAction[], qu
     };
     recordFirstActivationRound(s, c.cardInstanceId);
     recordPhysicalCardPlayCount(s, c.cardInstanceId, !!c.faceDown);
+    applyMorganAvalonAttackAttributes(s,c.cardInstanceId);
+    recordMorganResidualPhysicalPlay(s, playerId, c.cardInstanceId, residualAttackInstance(s, c.cardInstanceId));
     if (c.faceDown) card(s, c.cardInstanceId).visibility = { scope: 'owner_only', ownerPlayerId: playerId };
     else recordCardExposure(s, c.cardInstanceId, 'public', [], true);
     
     // Track noble phantasm costs for cards with 宝具 attribute
     const d = definition(s, c.cardInstanceId);
     if (d && !c.faceDown) {
-      const attributes = Array.isArray(d.cardFace.attributes) ? d.cardFace.attributes : [];
+      const attributes = morganAvalonQualifyingAttack(s,c.cardInstanceId) ? getEffectiveCardAttributes(s,c.cardInstanceId)
+        : Array.isArray(d.cardFace.attributes) ? d.cardFace.attributes : [];
       if (attributes.includes('宝具')) {
         const cardCost = quotedManaByCard.get(c.cardInstanceId)!;
         if (!runtime(s).noblePhantasmCostsThisRound[playerId]) {

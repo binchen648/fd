@@ -62,11 +62,13 @@ export function ArcaneBattleLog({
           <p>
             {outcome.reason === 'highest_vp'
               ? '第11回合最高战果'
-              : outcome.reason === 'miyama_tiebreak'
-                ? '最高战果同分，由本回合深山町胜利破平'
-                : outcome.reason === 'no_eligible_player'
-                  ? '没有符合条件的存活玩家'
-                  : '最高战果同分，深山町未能唯一破平'}
+              : outcome.reason === 'morgan_ideal'
+                ? '摩根以「止境」移除第七张宝具牌'
+                : outcome.reason === 'miyama_tiebreak'
+                  ? '最高战果同分，由本回合深山町胜利破平'
+                  : outcome.reason === 'no_eligible_player'
+                    ? '没有符合条件的存活玩家'
+                    : '最高战果同分，深山町未能唯一破平'}
           </p>
         </section>
       ) : null}

@@ -3,7 +3,7 @@
   "packId": "fd-playtest-v1",
   "summary": {
     "masters": 7,
-    "servants": 35,
+    "servants": 36,
     "events": 20,
     "blockingIssues": 0
   },
@@ -2243,6 +2243,67 @@
       "issueCodes": []
     },
     {
+      "entityId": "servant.morgan",
+      "displayName": "摩根",
+      "entityKind": "servant",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/摩根.htm",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.morgan.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.morgan.overview",
+      "displayName": "摩根",
+      "entityKind": "servant_overview",
+      "capabilityStatus": "FULL",
+      "htmPath": "chm-extract/摩根.htm",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.morgan.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.morgan.skill.sc-morgan-1",
+      "displayName": "业已无法抵达的理想乡",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/摩根.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-02_122550_461.png",
+      "imageIndex": 1,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.morgan.skill.sc-morgan-2",
+      "displayName": "来自止境",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/摩根.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-02_122555_541.png",
+      "imageIndex": 2,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.morgan.skill.sc-morgan-3",
+      "displayName": "裁决者",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/摩根.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-02_122545_621.png",
+      "imageIndex": 3,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
       "entityId": "servant.muramasa",
       "displayName": "千子村正",
       "entityKind": "servant",
@@ -4184,6 +4245,27 @@
       "code": "SOURCE_ASSET_UNVERIFIED",
       "message": "servant.medea.skill.sc-medea-np source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-01_191711_446.png",
       "entityId": "servant.medea.skill.sc-medea-np",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.morgan.skill.sc-morgan-1 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-02_122550_461.png",
+      "entityId": "servant.morgan.skill.sc-morgan-1",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.morgan.skill.sc-morgan-2 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-02_122555_541.png",
+      "entityId": "servant.morgan.skill.sc-morgan-2",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.morgan.skill.sc-morgan-3 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-02_122545_621.png",
+      "entityId": "servant.morgan.skill.sc-morgan-3",
       "field": "source.imagePath",
       "blocking": false
     },

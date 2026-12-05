@@ -1,3 +1,5 @@
+import { MORGAN_AVALON_PAYMENT, validateMorganAvalonHistory } from './ability/morgan-avalon-advance';
+import { deferMorganJoinedNoblePhantasm, morganJoinedTezcatAttackIds, readMorganIdealOutcome, validateMorganIdealRemovalHistory } from './ability/morgan-ideal-removals';
 import { CARMILLA_BLOODBATH_WINDOW, isCarmillaBloodbathWindow, isHistoricalCarmillaNurseryPayment, validCarmillaBloodbathReceipt, validCarmillaBloodbathWindow } from './ability/carmilla-native-bloodbath';
 import { validReactionArmState, isAcceptedMovedSourceDoubleAbility } from './ability/reaction-counter-capability';
 import { isAcceptedSourceLocationBasicPowerAbility, SOURCE_LOCATION_BASE_POWER_ATTRIBUTES, type SourceLocationBasePowerAttribute } from './ability/source-location-castle';
@@ -15,6 +17,7 @@ import {assignDeploymentTerrain,normalizeTerrainState,releaseTerrain} from './ab
 import { resolveStandardRoundEnd, type StandardMatchOutcome } from './core/elimination-resolver';
 import {
   advanceAbilityPhase,
+  applyMorganAvalonAttackAttributes,
   offerCarmillaBloodbathFromManaOverflow,
   battleDrawnPhaseWindow, dispatchAbilityCommand,
   drawOpeningCardsWithRecycleChoice,
@@ -265,7 +268,7 @@ export interface MatchClientState {
   recentVisualEvents?: ProjectedVisualEvent[];
   replay: Array<{ id: string; round: number; phase: PhaseName; revision: number; label: string }>;
   battleBreakdowns: GameState['battleResults'];
-  outcome?: StandardMatchOutcome;
+  outcome?: StandardMatchOutcome | NonNullable<ReturnType<typeof readMorganIdealOutcome>>;
   finalRanking: Array<{ playerId: string; seat: number; vp: number; rank: number }>;
   stopReason?: MatchPauseReason;
   rejection?: DispatchResult['rejection'];
@@ -1401,6 +1404,8 @@ function isRestoreGameState(value: unknown, packKind: MatchSessionRestorePackKin
         Object.prototype.hasOwnProperty.call(definitions, card.definitionId as string)))) return false;
 
   if (!validEffectDefeatState(value as unknown as GameState) || !validTemporaryAttackState(value as unknown as GameState)) return false;
+  if (!validateMorganIdealRemovalHistory(value as unknown as GameState)) return false;
+  if (!validateMorganAvalonHistory(value as unknown as GameState)) return false;
   const bloodbathRestoreState=value as unknown as GameState;
   const bloodbathWindows=bloodbathRestoreState.abilityRuntime?.responseWindows.filter(isCarmillaBloodbathWindow) ?? [];
   if (new Set(bloodbathWindows.map(window=>window.id)).size!==bloodbathWindows.length ||
@@ -2192,11 +2197,12 @@ function projectInteractionWindows(state: GameState, viewerId: string, view: Abi
     const lawOrder = state.abilityRuntime?.pendingDecision;
     const isHijikataOrder = lawOrder?.id === view.pendingDecision.id && lawOrder.controllerId === viewerId &&
       lawOrder.target.id === 'hijikata-law-order';
-    const options = isHijikataOrder && Array.isArray(lawOrder.target.options) ? lawOrder.target.options : [];
+    const isMorganPayment = lawOrder?.id === view.pendingDecision.id && lawOrder.controllerId === viewerId && lawOrder.target.id === MORGAN_AVALON_PAYMENT;
+    const options = (isHijikataOrder || isMorganPayment) && Array.isArray(lawOrder?.target.options) ? lawOrder.target.options : [];
     windows.push({
       id: view.pendingDecision.id,
       kind: 'target',
-      title: isHijikataOrder ? '同时违反法度：选择先结算哪一条' : '选择目标',
+      title: isHijikataOrder ? '同时违反法度：选择先结算哪一条' : isMorganPayment ? '来自止境：选择支付一枚令咒' : '选择目标',
       controllerId: viewerId,
       min: view.pendingDecision.min,
       max: view.pendingDecision.max,
@@ -2272,6 +2278,7 @@ interface TezcatS2Committed {
   round: number;
   battlefieldId: LocationId;
   rows: TezcatS2CommittedRow[];
+  sourceCardInstanceId?: string;
   recoveryCheckpointId?: string;
 }
 interface TezcatS2RuntimeMode {
@@ -2406,14 +2413,14 @@ export class MatchSession {
   }
 
   dispatchPlayerAction(playerId: string, command: AbilityCommand): DispatchResult {
+    if (this.standardOutcome()) return { ok:false, view:this.projectAbilityView(playerId), events:[], calculations:[],
+      rejection:{code:'match_complete',message:'The match has ended'} };
     if (carmillaDeploymentAuthority(this.state)?.pending ||
         command?.type==='choose_target' && typeof command.decisionId==='string' && command.decisionId.startsWith(CARMILLA_DEPLOYMENT_OPTION))
       return this.submitCarmillaDeployment(playerId,command);
     const deploymentLock=carmillaDeploymentAuthority(this.state)?.locked;
     if (deploymentLock?.victimId===playerId && command?.type!=='deploy_player')
       return this.rejectCarmillaDeployment(playerId,'deployment_pending');
-    if (this.standardOutcome()) return { ok:false, view:this.projectAbilityView(playerId), events:[], calculations:[],
-      rejection:{code:'match_complete',message:'The standard match has ended'} };
     if (tezcatS2Mode(this.state)?.collection ||
         (command?.type === 'choose_target' && Array.isArray(command.selectedIds) &&
           command.selectedIds.some(id => typeof id === 'string' && id.startsWith('tezcat-x:'))))
@@ -2798,6 +2805,8 @@ export class MatchSession {
   }
 
   passPriority(playerId: string): DispatchResult {
+    if (this.standardOutcome()) return { ok:false, view:this.projectAbilityView(playerId), events:[], calculations:[],
+      rejection:{code:'match_complete',message:'The match has ended'} };
     const carmilla=carmillaDeploymentAuthority(this.state);
     if(carmilla?.pending || carmilla?.locked?.victimId===playerId)
       return this.rejectCarmillaDeployment(playerId,'deployment_pending');
@@ -2904,6 +2913,7 @@ export class MatchSession {
     if (this.standardOutcome()) { this.stopReason = 'match_complete'; return 'match_complete'; }
     this.stopReason = undefined;
     for (let guard = 0; guard < 300; guard++) {
+      if (this.standardOutcome()) return this.pause('match_complete');
       if (tezcatS2Mode(this.state)?.blocker) {
         this.stopReason = 'backend_rejection';
         return 'backend_rejection';
@@ -3014,6 +3024,7 @@ export class MatchSession {
   }
 
   advanceToNextDecision(): void {
+    if (this.standardOutcome()) return;
     if (carmillaDeploymentAuthority(this.state)?.pending || carmillaDeploymentAuthority(this.state)?.locked ||
         this.state.abilityRuntime?.pendingDecision || this.state.abilityRuntime?.responseWindows.length || this.pendingHostDirectives().length || battleDrawnPhaseWindow(this.state)) return;
     if (this.battleSettlementInProgress()) { this.resolveBattlePhase(); return; }
@@ -3438,6 +3449,7 @@ export class MatchSession {
   }
 
   consumeDirective(id: string): boolean {
+    if (this.standardOutcome()?.reason === 'morgan_ideal') return false;
     if (id.startsWith('host:')) {
       const index = Number(id.slice('host:'.length)) - 1;
       const hostRequests = this.state.abilityRuntime?.hostRequests;
@@ -4153,6 +4165,21 @@ export class MatchSession {
       const event = structuredClone(runtime.pendingPostBattleEvents![0]!);
       if (event.locationId === undefined && event.battlefieldId !== undefined) event.locationId = event.battlefieldId;
       processAbilityEvent(this.state, event);
+      if (event.type === 'after_battle_result_determined' && event.battlefieldId) {
+        // If an earlier effect prevented Morgan from removing the card, Tezcat
+        // still removes an exact, still-present contribution. Never remove it twice.
+        for (const [, , owner, id] of morganJoinedTezcatAttackIds(this.state, event.battlefieldId)) {
+          const c = this.state.cards.find(card => card.instanceId === id);
+          if (c?.zone !== 'attack_area' || c.controllerPlayerId !== owner || c.ownerPlayerId !== owner) continue;
+          c.zone = 'removed_from_game';
+          c.visibility = { scope: 'public' };
+          clearTransientCardTransformState(this.state, id);
+          const cardState = this.state.abilityRuntime!.cardState[id]!;
+          const permanentPowerBonus = cardState.permanentPowerBonus;
+          this.state.abilityRuntime!.cardState[id] = { active: false, faceDown: false, playedRound: 0,
+            ...(permanentPowerBonus === undefined ? {} : { permanentPowerBonus }) };
+        }
+      }
       this.state.abilityRuntime!.pendingPostBattleEvents!.shift();
       this.record(
         event.type === 'after_controller_first_loses_battle'
@@ -4167,6 +4194,11 @@ export class MatchSession {
           ...(event.playerId ? { playerId: event.playerId } : {}),
         },
       );
+      if (readMorganIdealOutcome(this.state)) {
+        this.stopReason = 'match_complete';
+        this.ensureFinalScoring();
+        return;
+      }
       this.autoResolveNonInteractiveWindows();
     }
     const terminal = flushBattleTerminalEvent(this.state);
@@ -4247,11 +4279,14 @@ export class MatchSession {
           active: true, faceDown: false, playedRound: 0,
           ...(permanentPowerBonus === undefined ? {} : { permanentPowerBonus }),
         };
+        // Joining is not playing, but the face-up attack receives its current attributes.
+        applyMorganAvalonAttackAttributes(next, id);
       }
       rows.push({ playerId: owner.id, actualDebit: vpBefore - owner.vp, ids: [...row.deckTopInstanceIds] });
     }
     runtime.revision++;
     tezcatS2PutMode(next, { committed: { round: next.round.roundNumber, battlefieldId: battle.battlefieldId as LocationId, rows,
+      sourceCardInstanceId: battle.sourceCardInstanceId,
       ...(recoveryCheckpointId ? {recoveryCheckpointId} : {}) } });
     Object.assign(this.state, next);
     return true;
@@ -4414,6 +4449,11 @@ export class MatchSession {
         const card = next.cards.find(c => c.instanceId === id);
         if (!card || card.zone !== 'attack_area' || card.controllerPlayerId !== row.playerId || card.ownerPlayerId !== row.playerId)
           return blocked();
+        // The VP refund and non-contested cards stay on the existing path.
+        // For an overlapping winning NP, protect only the exact joined card
+        // until Morgan's earlier, trusted win trigger can recheck it (§13.2).
+        if (won && committed.sourceCardInstanceId &&
+            deferMorganJoinedNoblePhantasm(next, battle.battlefieldId, row.playerId, id, committed.sourceCardInstanceId)) continue;
         card.zone = won ? 'removed_from_game' : 'deck';
         card.visibility = won ? { scope: 'public' } : { scope: 'owner_only', ownerPlayerId: row.playerId };
         clearTransientCardTransformState(next, id);
@@ -4437,6 +4477,7 @@ export class MatchSession {
     }
     const alreadyScored = this.battleScoringBarrierReached();
     this.flushPostScoringBattleEvents();
+    if (this.standardOutcome()) return;
     if (this.state.abilityRuntime?.pendingDecision || this.state.abilityRuntime?.responseWindows.length ||
       this.state.abilityRuntime?.hostRequests.length || this.state.abilityRuntime?.pendingPostBattleEvents?.length) return;
 
@@ -4539,6 +4580,7 @@ export class MatchSession {
       const freshScoringLogs = this.state.log.slice(scoringLogStart);
       this.queuePostScoringBattleEvents(resolvedBattles, freshScoringLogs);
       this.flushPostScoringBattleEvents();
+      if (this.standardOutcome()) return;
       if (this.state.abilityRuntime?.pendingDecision || this.state.abilityRuntime?.responseWindows.length ||
         this.state.abilityRuntime?.hostRequests.length || this.state.abilityRuntime?.pendingPostBattleEvents?.length) return;
       this.finishBattleRound();
@@ -4662,7 +4704,9 @@ export class MatchSession {
     return this.humanPlayerIds.includes(playerId);
   }
 
-  private standardOutcome(): StandardMatchOutcome | undefined {
+  private standardOutcome(): MatchClientState['outcome'] {
+    const morgan = readMorganIdealOutcome(this.state);
+    if (morgan) return morgan;
     const receipt = this.logs.find(entry => entry.type === 'standard_round_end_resolved' && entry.round === 11);
     return receipt?.payload?.outcome ? structuredClone(receipt.payload.outcome) as StandardMatchOutcome : undefined;
   }
@@ -4699,15 +4743,17 @@ export class MatchSession {
   }
 
   private ensureFinalScoring(): void {
-    if (this.state.round.roundNumber !== 11 || !this.standardOutcome() || this.logs.some(entry => entry.type === 'final_scoring')) return;
+    if (!this.standardOutcome() || this.logs.some(entry => entry.type === 'final_scoring')) return;
     this.record('final_scoring', 'match_end', { outcome: this.standardOutcome(), ranking: this.finalRanking() });
     this.checkpoint('match end');
   }
 
   private finalRanking(): MatchClientState['finalRanking'] {
-    const ordered = [...this.state.players].sort((a,b) => b.vp-a.vp);
+    const outcome = readMorganIdealOutcome(this.state);
+    const winner = outcome?.winnerPlayerId;
+    const ordered = [...this.state.players].sort((a,b) => Number(b.id === winner) - Number(a.id === winner) || b.vp-a.vp);
     return ordered.map(p => ({playerId:p.id,seat:p.seat,vp:p.vp,
-      rank:1+ordered.filter(other=>other.vp>p.vp).length}));
+      rank:p.id === winner ? 1 : 1+ordered.filter(other=>other.id === winner || other.vp>p.vp).length}));
   }
 
   private roundSeatOrder() {
