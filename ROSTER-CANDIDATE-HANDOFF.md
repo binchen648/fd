@@ -139,3 +139,16 @@ Native seven-seat coverage follows private Advance relocation, through signed re
 This candidate does not rule on an opponent taking and using Ortlinde's separate Action discount. No current pack producer transferring that card was identified: Carmilla only borrows basic attacks; Euryale's same-place hand action is limited to the specific Luck/Divine Core IDs; no registered attack-copy producer was found. Do not treat this as an implementation of future general theft variants or as a project-owner ruling. Independent formal R remains deferred until all ten are playable.
 
 Development verification: 159/159 rules and compiler checks, 7/7 client roster/art checks, locked TypeScript and Vite, deterministic compiled artifacts, actual browser selecting Valkyrie and opening the seven-seat table. Main and deployment unchanged.
+
+
+### Hijikata candidate admission
+
+Eighth playable starting servant in the ten-role batch. The compiled pack contains 35 servant archives, 34 selectable starters (Albion remains replacement-only), 7 masters and 20 events. The three original skill cards, 12-card starter deck, portrait and physical 3/7 Berserker definition retain original image provenance.
+
+Owner rulings, 2026-12-05: Discipline ranks all active players and only triggers when Hijikata enters the battlefield of the unique lowest-scoring opponent during his own Action turn. An eliminated seat does not rank; Hijikata at sole or tied last does not trigger it. Each violated law independently supplies two new 3/7 Berserkers without a shared stock cap, replacing the current hand and leaving cards in the attack area untouched. The confirming seven-seat regression plays the first pair face-up/face-down after Discipline, then verifies Sincerity gives a separate pair, including projection privacy and signed restore.
+
+Native regression covers the one-Mana Advance +4, Sincerity on committed dark play (not staging), Harmony on differing basic attacks from regular and effect plays, Fierce March's private payable choice and 2+2 cost for the two generated card instances, and Discipline along both normal movement and an actual Command Spell route. In the reached mixed regular batch following Oberon's Ruler-seal free attack, both laws require a private first-effect choice, preserving both orderings and the lawful state across reconnect. No arbitrary extra simultaneous-effect ordering is inferred for untested third-party collisions.
+
+The isolated production build opened a real seven-seat Edge table, checked all five artwork hashes, and tested the private order panel with the authentic engine checkpoint loaded by the existing replay controls. Opponent and spectator views did not expose it; save/reload did not replay a settled choice. Fixture-only hooks and local tooling are not committed. This is candidate-development verification, not formal R signoff, deployment, or a mainline merge.
+
+Development checks: 185/185 rules and compiler regressions (including 19 Hijikata), 7/7 client roster/art tests, locked TypeScript/Vite and deterministic generation.

@@ -1387,6 +1387,91 @@
       }
     },
     {
+      "id": "servant.hijikata",
+      "name": "土方岁三",
+      "classTag": "Berserker",
+      "overviewCardId": "servant.hijikata.overview",
+      "startingDeck": {
+        "size": 12,
+        "entries": [
+          {
+            "entryType": "basic",
+            "attribute": "strength",
+            "printedValue": 1,
+            "copies": 1
+          },
+          {
+            "entryType": "basic",
+            "attribute": "strength",
+            "printedValue": 2,
+            "copies": 1
+          },
+          {
+            "entryType": "basic",
+            "attribute": "strength",
+            "printedValue": 4,
+            "copies": 3
+          },
+          {
+            "entryType": "basic",
+            "attribute": "agility",
+            "printedValue": 1,
+            "copies": 2
+          },
+          {
+            "entryType": "basic",
+            "attribute": "agility",
+            "printedValue": 2,
+            "copies": 1
+          },
+          {
+            "entryType": "basic",
+            "attribute": "agility",
+            "printedValue": 4,
+            "copies": 1
+          },
+          {
+            "entryType": "named",
+            "attribute": "special",
+            "cardId": "basic.luck",
+            "copies": 2
+          },
+          {
+            "entryType": "named",
+            "attribute": "special",
+            "cardId": "basic.surveil",
+            "copies": 1
+          }
+        ],
+        "attributeCounts": {
+          "strength": 5,
+          "agility": 4,
+          "magecraft": 0,
+          "special": 3
+        }
+      },
+      "skillCardIds": [
+        "servant.hijikata.skill.sc-hijikata-1",
+        "servant.hijikata.skill.sc-hijikata-2",
+        "servant.hijikata.skill.sc-hijikata-3"
+      ],
+      "linkedCards": {
+        "generated": [
+          "card.x-berserker"
+        ]
+      },
+      "capability": {
+        "status": "HOST_ADJUDICATED",
+        "hostRulingReason": "Authoring servant converted for seven-player product playtest."
+      },
+      "source": {
+        "htmPath": "chm-extract/土方岁三.htm",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.hijikata.skill.sc-hijikata-1.png",
+        "imageIndex": 0,
+        "reviewedAgainstImage": true
+      }
+    },
+    {
       "id": "servant.hokusai",
       "name": "葛饰北斋",
       "classTag": "Foreigner",
@@ -3246,6 +3331,30 @@
         "htmPath": "chm-extract/奥伯龙·伏提庚.htm",
         "imagePath": "chm-extract/图包/ScreenShot_2025-11-02_120354_175.png",
         "imageIndex": 5,
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "card.x-berserker",
+      "name": "狂战士",
+      "cardType": "generated",
+      "attribute": "strength",
+      "attributes": [
+        "strength"
+      ],
+      "printedValue": 7,
+      "printedCost": 3,
+      "timing": [
+        "action"
+      ],
+      "capability": {
+        "status": "HOST_ADJUDICATED",
+        "hostRulingReason": "Compiled from authoring archive for product playtest display; detailed automation remains in the rules interpreter."
+      },
+      "source": {
+        "htmPath": "chm-extract/土方岁三.htm",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.hijikata.png",
+        "imageIndex": 4,
         "reviewedAgainstImage": true
       }
     },
@@ -6309,6 +6418,88 @@
       "source": {
         "htmPath": "chm-extract/哈桑·萨巴赫(咒腕).htm",
         "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_212532_416.png",
+        "imageIndex": 3,
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "servant.hijikata.overview",
+      "name": "土方岁三",
+      "cardType": "servant_overview",
+      "capability": {
+        "status": "FULL"
+      },
+      "source": {
+        "htmPath": "chm-extract/土方岁三.htm",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.hijikata.skill.sc-hijikata-1.png",
+        "imageIndex": 0,
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "servant.hijikata.skill.sc-hijikata-1",
+      "name": "誓言的羽织",
+      "cardType": "servant_skill",
+      "printedValue": 0,
+      "printedCost": 0,
+      "printedText": "【真名解放】法度：律-被动：当你于你的回合进入唯一一名战果数倒数第一的对手所在的战场时，违背此法度。被动/前哨阶段：花费1点魔力，你+4合计威力。",
+      "capability": {
+        "status": "HOST_ADJUDICATED",
+        "hostRulingReason": "Compiled from authoring archive for product playtest display; detailed automation remains in the rules interpreter."
+      },
+      "source": {
+        "htmPath": "chm-extract/土方岁三.htm",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.hijikata.skill.sc-hijikata-2.png",
+        "imageIndex": 1,
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "servant.hijikata.skill.sc-hijikata-2",
+      "name": "诚之旗",
+      "cardType": "servant_skill",
+      "attribute": "special",
+      "attributes": [
+        "special"
+      ],
+      "printedValue": 0,
+      "printedCost": 3,
+      "printedText": "【真名解放】法度：诚-被动：若你于战场打出暗置攻击，违背此法度。激烈行进-行动阶段：抽一张牌，打出两张手牌。以此法打出的【狂战士】魔力消耗-1。",
+      "timing": [
+        "action"
+      ],
+      "capability": {
+        "status": "HOST_ADJUDICATED",
+        "hostRulingReason": "Compiled from authoring archive for product playtest display; detailed automation remains in the rules interpreter."
+      },
+      "source": {
+        "htmPath": "chm-extract/土方岁三.htm",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.hijikata.skill.sc-hijikata-3.png",
+        "imageIndex": 2,
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "servant.hijikata.skill.sc-hijikata-3",
+      "name": "局中法度",
+      "cardType": "servant_skill",
+      "attribute": "special",
+      "attributes": [
+        "special"
+      ],
+      "printedValue": 6,
+      "printedCost": 0,
+      "printedText": "法度：和-被动：当你控制两张不具有相同属性的基础攻击时，违背此法度。被动：当你违背法度时，将记载该法度的技能牌移除游戏并将所有手牌替换为两张游戏外的力量属性3/7的【狂战士】。此效果于土方岁三不会因任何方式失效。",
+      "timing": [
+        "action"
+      ],
+      "capability": {
+        "status": "HOST_ADJUDICATED",
+        "hostRulingReason": "Compiled from authoring archive for product playtest display; detailed automation remains in the rules interpreter."
+      },
+      "source": {
+        "htmPath": "chm-extract/土方岁三.htm",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/card.x-berserker.png",
         "imageIndex": 3,
         "reviewedAgainstImage": true
       }
@@ -26048,6 +26239,368 @@
         "playKind": "attack",
         "destinationZone": "attack_area"
       },
+      "servant.hijikata.skill.sc-hijikata-1": {
+        "id": "servant.hijikata.skill.sc-hijikata-1",
+        "name": "誓言的羽织",
+        "cardType": "servant_skill",
+        "cardFace": {
+          "typeLabel": "被动",
+          "attributes": [],
+          "cost": 0,
+          "basePower": 0
+        },
+        "playTiming": {
+          "mode": "ability_only"
+        },
+        "playRequirements": [],
+        "abilities": [
+          {
+            "id": "sc-hijikata-1.law-of-discipline",
+            "kind": "passive",
+            "printedClause": "法度：律-被动：当你于你的回合进入唯一一名战果数倒数第一的对手所在的战场时，违背此法度。",
+            "activation": {},
+            "conditions": [],
+            "targets": [],
+            "effects": [],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": [
+                "adjust-mana",
+                "adjust-victory-points",
+                "move-card",
+                "create-status",
+                "skip-ability"
+              ]
+            }
+          },
+          {
+            "id": "sc-hijikata-1.outpost-power",
+            "kind": "phase_action",
+            "printedClause": "被动/前哨阶段：花费1点魔力，你+4合计威力。",
+            "activation": {
+              "phase": "advance",
+              "opens": "controller_action_window"
+            },
+            "conditions": [
+              {
+                "type": "source_owned"
+              }
+            ],
+            "targets": [],
+            "effects": [
+              {
+                "type": "create_modifier",
+                "modifier": {
+                  "type": "power_bonus",
+                  "operation": "add",
+                  "amount": 4,
+                  "aggregate": "total",
+                  "duration": "this_round",
+                  "scope": {
+                    "subject": "controller"
+                  }
+                }
+              }
+            ],
+            "cost": [
+              {
+                "type": "pay_mana",
+                "amount": 1
+              }
+            ],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {
+              "type": "per_round",
+              "uses": 1,
+              "scope": "this_card"
+            },
+            "visibility": {
+              "revealTiming": "on_use_declared",
+              "revealScope": "servant_package"
+            },
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": [
+                "adjust-mana",
+                "adjust-victory-points",
+                "move-card",
+                "create-status",
+                "skip-ability"
+              ]
+            }
+          }
+        ],
+        "mode": "automatic",
+        "ownerId": "servant.hijikata",
+        "playKind": "ability_only",
+        "destinationZone": "field",
+        "initialZone": "skill"
+      },
+      "servant.hijikata.skill.sc-hijikata-2": {
+        "id": "servant.hijikata.skill.sc-hijikata-2",
+        "name": "诚之旗",
+        "cardType": "servant_skill",
+        "cardFace": {
+          "typeLabel": "宝具",
+          "attributes": [
+            "宝具"
+          ],
+          "cost": 3,
+          "basePower": 0
+        },
+        "playTiming": {
+          "phase": "action",
+          "window": "controller_play_card_window"
+        },
+        "playRequirements": [
+          {
+            "type": "skill_zone_mana_at_least",
+            "value": 8
+          }
+        ],
+        "abilities": [
+          {
+            "id": "sc-hijikata-2.true-name-release",
+            "kind": "declaration_reveal",
+            "printedClause": "【真名解放】",
+            "activation": {
+              "trigger": "on_use_declared",
+              "requiresSourceState": "active"
+            },
+            "conditions": [],
+            "targets": [],
+            "effects": [
+              {
+                "type": "reveal_information",
+                "subject": "controller.servant",
+                "scope": "servant_package"
+              }
+            ],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": [
+                "adjust-mana",
+                "adjust-victory-points",
+                "move-card",
+                "create-status",
+                "skip-ability"
+              ]
+            }
+          },
+          {
+            "id": "sc-hijikata-2.fierce-march",
+            "kind": "phase_action",
+            "printedClause": "激烈行进-行动阶段：抽一张牌，打出两张手牌。",
+            "activation": {
+              "phase": "action",
+              "opens": "controller_action_window",
+              "requiresSourceState": "active"
+            },
+            "conditions": [],
+            "targets": [
+              {
+                "id": "play-cards",
+                "type": "card_instance",
+                "scope": {
+                  "zone": "hand",
+                  "owner": "controller"
+                },
+                "count": {
+                  "min": 0,
+                  "max": 2
+                }
+              }
+            ],
+            "effects": [
+              {
+                "type": "draw_cards",
+                "count": 1
+              },
+              {
+                "type": "play_selected_cards",
+                "target": "play-cards"
+              }
+            ],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {
+              "type": "per_round",
+              "uses": 1,
+              "scope": "this_card"
+            },
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": [
+                "adjust-mana",
+                "adjust-victory-points",
+                "move-card",
+                "create-status",
+                "skip-ability"
+              ]
+            }
+          },
+          {
+            "id": "sc-hijikata-2.law-of-sincerity",
+            "kind": "passive",
+            "printedClause": "法度：诚-被动：若你于战场打出暗置攻击，违背此法度。",
+            "activation": {},
+            "conditions": [],
+            "targets": [],
+            "effects": [],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": [
+                "adjust-mana",
+                "adjust-victory-points",
+                "move-card",
+                "create-status",
+                "skip-ability"
+              ]
+            }
+          }
+        ],
+        "mode": "automatic",
+        "ownerId": "servant.hijikata",
+        "playKind": "attack",
+        "destinationZone": "attack_area",
+        "initialZone": "skill"
+      },
+      "servant.hijikata.skill.sc-hijikata-3": {
+        "id": "servant.hijikata.skill.sc-hijikata-3",
+        "name": "局中法度",
+        "cardType": "servant_skill",
+        "cardFace": {
+          "typeLabel": "宝具",
+          "attributes": [
+            "宝具"
+          ],
+          "cost": 0,
+          "basePower": 6
+        },
+        "playTiming": {
+          "phase": "action",
+          "window": "controller_play_card_window"
+        },
+        "playRequirements": [],
+        "abilities": [
+          {
+            "id": "servant.hijikata.skill.sc-hijikata-3.law-of-harmony",
+            "kind": "forced_trigger",
+            "printedClause": "当你违背法度时，将记载该法度的技能牌移除游戏并将所有手牌替换为两张游戏外的力量属性3/7的【狂战士】。",
+            "activation": {
+              "trigger": "after_controller_action_turn_ended"
+            },
+            "conditions": [
+              {
+                "type": "source_card_in_zone",
+                "zone": "skill"
+              },
+              {
+                "type": "controller_has_two_distinct_attribute_basic_attacks"
+              }
+            ],
+            "targets": [],
+            "effects": [
+              {
+                "type": "remove_source_and_replace_hand_with_cards",
+                "cardId": "card.x-berserker",
+                "count": 2
+              }
+            ],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": [
+                "adjust-mana",
+                "adjust-victory-points",
+                "move-card",
+                "create-status",
+                "skip-ability"
+              ]
+            }
+          }
+        ],
+        "mode": "automatic",
+        "ownerId": "servant.hijikata",
+        "playKind": "attack",
+        "destinationZone": "attack_area",
+        "initialZone": "skill"
+      },
+      "card.x-berserker": {
+        "id": "card.x-berserker",
+        "name": "狂战士",
+        "cardType": "servant_deck_card",
+        "cardFace": {
+          "typeLabel": "力量",
+          "attributes": [
+            "力量"
+          ],
+          "cost": 3,
+          "basePower": 7
+        },
+        "playTiming": {
+          "phase": "action",
+          "window": "controller_play_card_window"
+        },
+        "playRequirements": [],
+        "abilities": [],
+        "mode": "automatic",
+        "ownerId": "servant.hijikata",
+        "playKind": "attack",
+        "destinationZone": "attack_area"
+      },
       "master.ciel.skill.s1a": {
         "id": "master.ciel.skill.s1a",
         "name": "埋葬机关的修女",
@@ -28862,6 +29415,19 @@
           "card.x-commanderthrud"
         ],
         "publicInformation": {}
+      },
+      "servant.hijikata": {
+        "id": "servant.hijikata",
+        "name": "土方岁三",
+        "class": "Berserker",
+        "kind": "servant",
+        "cardIds": [
+          "servant.hijikata.skill.sc-hijikata-1",
+          "servant.hijikata.skill.sc-hijikata-2",
+          "servant.hijikata.skill.sc-hijikata-3",
+          "card.x-berserker"
+        ],
+        "publicInformation": {}
       }
     },
     "decks": {
@@ -29340,6 +29906,20 @@
         "card.carda2",
         "basic.luck",
         "basic.luck"
+      ],
+      "servant.hijikata": [
+        "card.cardb1",
+        "card.cardb2",
+        "card.cardb4",
+        "card.cardb4",
+        "card.cardb4",
+        "card.cardq1",
+        "card.cardq1",
+        "card.cardq2",
+        "card.cardq4",
+        "basic.luck",
+        "basic.luck",
+        "basic.surveil"
       ]
     },
     "fallbackCommandSpells": {
@@ -29349,11 +29929,11 @@
       "master.maiya": "master.maiya.command-spell",
       "master.irisviel": "master.irisviel.command-spell"
     },
-    "definitionHash": "7c4dda2ee539565e5d3b3b16690e587c093b6908dc31f1f3478889a3c9d0e915",
+    "definitionHash": "68afaeed4f1a66a462623409286835e442c2a7b30396b6210b5219d5ecd6f38e",
     "contentIdentity": {
       "packId": "fd-playtest-v1",
       "version": 1,
-      "definitionHash": "7c4dda2ee539565e5d3b3b16690e587c093b6908dc31f1f3478889a3c9d0e915"
+      "definitionHash": "68afaeed4f1a66a462623409286835e442c2a7b30396b6210b5219d5ecd6f38e"
     },
     "sourceMap": {
       "master.kayneth.skill.double-master": {
@@ -32091,97 +32671,163 @@
         "abilityIndex": 3,
         "path": "archives[40].cards[5].abilities[3]"
       },
-      "master.ciel.skill.s1a": {
-        "archiveId": "master.ciel",
+      "servant.hijikata.skill.sc-hijikata-1": {
+        "archiveId": "servant.hijikata",
         "archiveIndex": 41,
         "cardIndex": 0,
         "path": "archives[41].cards[0]"
       },
-      "master.ciel.skill.s1a#s1a.game-start-skill-provisioning": {
-        "archiveId": "master.ciel",
+      "servant.hijikata.skill.sc-hijikata-1#sc-hijikata-1.law-of-discipline": {
+        "archiveId": "servant.hijikata",
         "archiveIndex": 41,
         "cardIndex": 0,
         "abilityIndex": 0,
         "path": "archives[41].cards[0].abilities[0]"
       },
-      "master.ciel.skill.s2": {
-        "archiveId": "master.ciel",
+      "servant.hijikata.skill.sc-hijikata-1#sc-hijikata-1.outpost-power": {
+        "archiveId": "servant.hijikata",
+        "archiveIndex": 41,
+        "cardIndex": 0,
+        "abilityIndex": 1,
+        "path": "archives[41].cards[0].abilities[1]"
+      },
+      "servant.hijikata.skill.sc-hijikata-2": {
+        "archiveId": "servant.hijikata",
         "archiveIndex": 41,
         "cardIndex": 1,
         "path": "archives[41].cards[1]"
       },
-      "master.ciel.skill.s2#exorcism-uncontested-win": {
-        "archiveId": "master.ciel",
+      "servant.hijikata.skill.sc-hijikata-2#sc-hijikata-2.true-name-release": {
+        "archiveId": "servant.hijikata",
         "archiveIndex": 41,
         "cardIndex": 1,
         "abilityIndex": 0,
         "path": "archives[41].cards[1].abilities[0]"
       },
-      "master.ciel.skill.s2#clerical-convenience": {
-        "archiveId": "master.ciel",
+      "servant.hijikata.skill.sc-hijikata-2#sc-hijikata-2.fierce-march": {
+        "archiveId": "servant.hijikata",
         "archiveIndex": 41,
         "cardIndex": 1,
         "abilityIndex": 1,
         "path": "archives[41].cards[1].abilities[1]"
       },
-      "master.shiki-ryougi.skill.s1a": {
-        "archiveId": "master.shiki-ryougi",
+      "servant.hijikata.skill.sc-hijikata-2#sc-hijikata-2.law-of-sincerity": {
+        "archiveId": "servant.hijikata",
+        "archiveIndex": 41,
+        "cardIndex": 1,
+        "abilityIndex": 2,
+        "path": "archives[41].cards[1].abilities[2]"
+      },
+      "servant.hijikata.skill.sc-hijikata-3": {
+        "archiveId": "servant.hijikata",
+        "archiveIndex": 41,
+        "cardIndex": 2,
+        "path": "archives[41].cards[2]"
+      },
+      "servant.hijikata.skill.sc-hijikata-3#servant.hijikata.skill.sc-hijikata-3.law-of-harmony": {
+        "archiveId": "servant.hijikata",
+        "archiveIndex": 41,
+        "cardIndex": 2,
+        "abilityIndex": 0,
+        "path": "archives[41].cards[2].abilities[0]"
+      },
+      "card.x-berserker": {
+        "archiveId": "servant.hijikata",
+        "archiveIndex": 41,
+        "cardIndex": 3,
+        "path": "archives[41].cards[3]"
+      },
+      "master.ciel.skill.s1a": {
+        "archiveId": "master.ciel",
         "archiveIndex": 42,
         "cardIndex": 0,
         "path": "archives[42].cards[0]"
       },
-      "master.shiki-ryougi.skill.s1a#s1a.game-start-skill-provisioning": {
-        "archiveId": "master.shiki-ryougi",
+      "master.ciel.skill.s1a#s1a.game-start-skill-provisioning": {
+        "archiveId": "master.ciel",
         "archiveIndex": 42,
         "cardIndex": 0,
         "abilityIndex": 0,
         "path": "archives[42].cards[0].abilities[0]"
       },
-      "master.shiki-ryougi.skill.s3": {
-        "archiveId": "master.shiki-ryougi",
+      "master.ciel.skill.s2": {
+        "archiveId": "master.ciel",
         "archiveIndex": 42,
         "cardIndex": 1,
         "path": "archives[42].cards[1]"
       },
-      "master.shiki-ryougi.skill.s3#required-additional-play": {
-        "archiveId": "master.shiki-ryougi",
+      "master.ciel.skill.s2#exorcism-uncontested-win": {
+        "archiveId": "master.ciel",
         "archiveIndex": 42,
         "cardIndex": 1,
         "abilityIndex": 0,
         "path": "archives[42].cards[1].abilities[0]"
       },
-      "master.shiki-ryougi.skill.s3#same-battlefield-private-hand-return": {
-        "archiveId": "master.shiki-ryougi",
+      "master.ciel.skill.s2#clerical-convenience": {
+        "archiveId": "master.ciel",
         "archiveIndex": 42,
         "cardIndex": 1,
         "abilityIndex": 1,
         "path": "archives[42].cards[1].abilities[1]"
       },
-      "master.shirou-emiya.skill.s2": {
-        "archiveId": "master.shirou-emiya",
+      "master.shiki-ryougi.skill.s1a": {
+        "archiveId": "master.shiki-ryougi",
         "archiveIndex": 43,
         "cardIndex": 0,
         "path": "archives[43].cards[0]"
       },
-      "master.shirou-emiya.skill.s2#s2.game-start-skill-provisioning": {
-        "archiveId": "master.shirou-emiya",
+      "master.shiki-ryougi.skill.s1a#s1a.game-start-skill-provisioning": {
+        "archiveId": "master.shiki-ryougi",
         "archiveIndex": 43,
         "cardIndex": 0,
         "abilityIndex": 0,
         "path": "archives[43].cards[0].abilities[0]"
       },
-      "card.derived.master.shirou-emiya.ganjiang-moye": {
-        "archiveId": "master.shirou-emiya",
+      "master.shiki-ryougi.skill.s3": {
+        "archiveId": "master.shiki-ryougi",
         "archiveIndex": 43,
         "cardIndex": 1,
         "path": "archives[43].cards[1]"
       },
-      "card.derived.master.shirou-emiya.ganjiang-moye#ganjiang-moye.append-only": {
-        "archiveId": "master.shirou-emiya",
+      "master.shiki-ryougi.skill.s3#required-additional-play": {
+        "archiveId": "master.shiki-ryougi",
         "archiveIndex": 43,
         "cardIndex": 1,
         "abilityIndex": 0,
         "path": "archives[43].cards[1].abilities[0]"
+      },
+      "master.shiki-ryougi.skill.s3#same-battlefield-private-hand-return": {
+        "archiveId": "master.shiki-ryougi",
+        "archiveIndex": 43,
+        "cardIndex": 1,
+        "abilityIndex": 1,
+        "path": "archives[43].cards[1].abilities[1]"
+      },
+      "master.shirou-emiya.skill.s2": {
+        "archiveId": "master.shirou-emiya",
+        "archiveIndex": 44,
+        "cardIndex": 0,
+        "path": "archives[44].cards[0]"
+      },
+      "master.shirou-emiya.skill.s2#s2.game-start-skill-provisioning": {
+        "archiveId": "master.shirou-emiya",
+        "archiveIndex": 44,
+        "cardIndex": 0,
+        "abilityIndex": 0,
+        "path": "archives[44].cards[0].abilities[0]"
+      },
+      "card.derived.master.shirou-emiya.ganjiang-moye": {
+        "archiveId": "master.shirou-emiya",
+        "archiveIndex": 44,
+        "cardIndex": 1,
+        "path": "archives[44].cards[1]"
+      },
+      "card.derived.master.shirou-emiya.ganjiang-moye#ganjiang-moye.append-only": {
+        "archiveId": "master.shirou-emiya",
+        "archiveIndex": 44,
+        "cardIndex": 1,
+        "abilityIndex": 0,
+        "path": "archives[44].cards[1].abilities[0]"
       }
     }
   }

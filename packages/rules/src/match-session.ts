@@ -2189,14 +2189,21 @@ function projectInteractionWindows(state: GameState, viewerId: string, view: Abi
     }
   }
   if (view.pendingDecision) {
+    const lawOrder = state.abilityRuntime?.pendingDecision;
+    const isHijikataOrder = lawOrder?.id === view.pendingDecision.id && lawOrder.controllerId === viewerId &&
+      lawOrder.target.id === 'hijikata-law-order';
+    const options = isHijikataOrder && Array.isArray(lawOrder.target.options) ? lawOrder.target.options : [];
     windows.push({
       id: view.pendingDecision.id,
       kind: 'target',
-      title: '选择目标',
+      title: isHijikataOrder ? '同时违反法度：选择先结算哪一条' : '选择目标',
       controllerId: viewerId,
       min: view.pendingDecision.min,
       max: view.pendingDecision.max,
-      candidates: view.pendingDecision.candidates.map((id) => labelCandidate(state, id)),
+      candidates: view.pendingDecision.candidates.map((id) => {
+        const option = options.find(entry => entry !== null && typeof entry === 'object' && entry.id === id && typeof entry.label === 'string');
+        return option ? { id, label: option.label as string, kind: 'option' as const } : labelCandidate(state, id);
+      }),
       legalActions: view.legalActions.filter((action) => action.type === 'choose_target'),
       ...(view.pendingDecision.sourceCardInstanceId !== undefined ? {
         sourceCardInstanceId: view.pendingDecision.sourceCardInstanceId,

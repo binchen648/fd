@@ -1455,6 +1455,25 @@ function fierceMarchDiscount(s: GameState, ctx: EffectContext, effect: RuleNode 
   return s.cards.find(entry => entry.instanceId === instanceId)?.definitionId === 'card.x-berserker' ? 1 : 0;
 }
 
+/** Printed "play two" is not optional when a legal pair can be paid. */
+function hasPayableFierceMarchPair(s:GameState,ctx:EffectContext,effect:RuleNode,choices:readonly string[]):boolean {
+  if(ctx.abilityId!=='sc-hijikata-2.fierce-march'||effect.type!=='play_selected_cards'||effect.target!=='play-cards'||
+    effect.face==='face_down'||definition(s,ctx.sourceCardId)?.id!=='servant.hijikata.skill.sc-hijikata-2'||
+    card(s,ctx.sourceCardId).controllerPlayerId!==ctx.controllerId||
+    hasEffectDefeat(s,ctx.controllerId)||faceUpCardPlayLimitReached(s,ctx.controllerId,2))return false;
+  for(let i=0;i<choices.length;i++)for(let j=i+1;j<choices.length;j++){
+    const ids=[choices[i]!,choices[j]!];
+    if(!ids.every(id=>canPlaySelectedEffectCard(s,ctx,effect,id))||!cardsCanPlayTogether(s,ids))continue;
+    const batch=ids.map(cardInstanceId=>({type:'play_card' as const,cardInstanceId,faceDown:false}));
+    if(batchSealCost(s,batch)>availablePlaySeals(s,ctx.controllerId)||!requiredPlayClosures(s,ctx.controllerId,batch))continue;
+    const adjustments=jointAttackAdjustments(s,batch);
+    const total=ids.reduce((sum,id)=>sum+Math.max(0,cardManaCost(s,id)+(adjustments.get(id)?.mana??0)-
+      fierceMarchDiscount(s,ctx,effect,id)),0);
+    if(total<=player(s,ctx.controllerId).mana)return true;
+  }
+  return false;
+}
+
 function canPlaySelectedEffectCard(s: GameState, ctx: EffectContext, effect: RuleNode, instanceId: string): boolean {
   const discount = fierceMarchDiscount(s, ctx, effect, instanceId);
   const failure = playFailure(s, ctx.controllerId, instanceId, effect.face === 'face_down', true, true, true, false, discount > 0);
@@ -3438,6 +3457,7 @@ function replaceHandForViolatedLaw(
     // Replacing the hand does not reveal its former contents.
     prior.visibility = visibility;
   }
+  // FD owner ruling 2026-12-05: each law supplies a fresh pair. Do not draw from a shared stock or relocate attacks already in play.
   for (let i = 0; i < count; i += 1) {
     const id = nextId(s, 'created');
     s.cards.push({ instanceId: id, definitionId, ownerPlayerId: playerId, controllerPlayerId: playerId,
@@ -3466,11 +3486,7 @@ function hijikataDistinctBasicAttacks(s: GameState, playerId: string): boolean {
 
 }
 
-function settleHijikataHarmony(
-  s: GameState,
-  playerId: string,
-  playedCards?: NonNullable<AbilityEvent['playedCards']>,
-): void {
+function hijikataHarmonyLaw(s: GameState, playerId: string) {
   const r = runtime(s);
   const definitionId = 'servant.hijikata.skill.sc-hijikata-3';
   const abilityId = definitionId + '.law-of-harmony';
@@ -3494,24 +3510,133 @@ function settleHijikataHarmony(
       law.responseWindow.passBehavior !== 'decline_this_window' ||
       payout?.type !== 'remove_source_and_replace_hand_with_cards' || payout.cardId !== 'card.x-berserker' || payout.count !== 2 ||
       Object.keys(payout).length !== 3 ||
-      (playedCards && !playedCards.some(entry => entry.cardType === 'basic_attack')) || !hijikataDistinctBasicAttacks(s, playerId)) return;
+      !hijikataDistinctBasicAttacks(s, playerId)) return;
   const sources = s.cards.filter(entry => entry.definitionId === definitionId && entry.ownerPlayerId === playerId &&
     entry.controllerPlayerId === playerId && entry.generatedBy === undefined && r.cardState[entry.instanceId]?.temporaryAttack === undefined &&
     (['skill', 'hand'].includes(entry.zone) ||
       (entry.zone === 'attack_area' && active(s, entry.instanceId) && !r.cardState[entry.instanceId]?.faceDown)));
   if (sources.length !== 1) return;
-  // FD §13.2 requires choosing the order of concurrent effects. This native path is only for an unopposed trigger.
-  // Mixed dark play and other simultaneous rule effects stay with the existing event route until its ordering is supported.
-  if (playedCards?.some(entry => entry.faceDown || ['on_use_declared', 'on_card_played'].some(type => {
-    const event: AbilityEvent = { id: 'hijikata-harmony-trigger-check', type, playerId, sourceCardId: entry.instanceId, playedCards };
-    return collectTriggeredAbilities(s, event).length > 0 || collectTriggeredEventRuleAbilities(s, event).length > 0;
-  }))) return;
-  recordCardExposure(s, sources[0]!.instanceId, 'public', [], true);
-  replaceHandForViolatedLaw(s, playerId, sources[0]!.instanceId, abilityId, payout.cardId, payout.count);
+  return { source: sources[0]!, abilityId, payout };
 }
 
+type HijikataLaw = { source: CardInstance; abilityId: string; payout: RuleNode };
+type HijikataBatch = NonNullable<AbilityEvent['playedCards']>;
+const HIJIKATA_LAW_ORDER = 'hijikata-law-order';
+
+function hijikataHasOtherBatchTriggers(s: GameState, playerId: string, batch: HijikataBatch): boolean {
+  return batch.some(c => !c.faceDown && ['on_use_declared', 'on_card_played'].some(type => {
+    const event: AbilityEvent = { id: 'hijikata-law-trigger-check', type, playerId, sourceCardId: c.instanceId, playedCards: batch };
+    return collectTriggeredAbilities(s, event).length > 0 || collectTriggeredEventRuleAbilities(s, event).length > 0;
+  }));
+}
+
+function applyHijikataLaw(s: GameState, playerId: string, law: HijikataLaw): void {
+  recordCardExposure(s, law.source.instanceId, 'public', [], true);
+  replaceHandForViolatedLaw(s, playerId, law.source.instanceId, law.abilityId, str(law.payout.cardId), Number(law.payout.count));
+}
+
+function settleHijikataHarmony(s: GameState, playerId: string, batch?: HijikataBatch): void {
+  const law = hijikataHarmonyLaw(s, playerId);
+  if (!law || (batch && (!batch.some(c => !c.faceDown && c.cardType === 'basic_attack') ||
+      batch.some(c => c.faceDown) || hijikataHasOtherBatchTriggers(s, playerId, batch)))) return;
+  applyHijikataLaw(s, playerId, law);
+}
+
+function hijikataOrderTarget(ids: readonly string[]): RuleNode {
+  return { id: HIJIKATA_LAW_ORDER, type: 'choice', count: { min: 1, max: 1 },
+    options: [{ id: ids[0]!, label: '法度：诚' }, { id: ids[1]!, label: '法度：和' }] };
+}
+
+function validHijikataLawOrder(s: GameState, d: PendingDecision): boolean {
+  const p = s.players.find(p => p.id === d.controllerId);
+  const r = runtime(s);
+  if (!p || phase(s) !== 'action' || s.round.prioritySeat !== p.seat ||
+      !new RegExp('^' + HIJIKATA_LAW_ORDER + '-[0-9]+$').test(d.id) || d.interaction ||
+      d.context.controllerId !== p.id || !exactRestoreValue(d.context.variables, { round: s.round.roundNumber }) ||
+      Object.keys(d.context.selections).length !== 1 || d.context.event || d.context.bindings ||
+      d.context.eventSource || d.context.snapshotApplied || d.remainingEffects.length || d.min !== 1 || d.max !== 1) return false;
+  const sincerity = hijikataSincerityLaw(s, p.id);
+  const harmony = hijikataHarmonyLaw(s, p.id);
+  if (!sincerity || !harmony || d.context.abilityId !== sincerity.abilityId || d.context.sourceCardId !== sincerity.source.instanceId) return false;
+  const ids = [sincerity.source.instanceId, harmony.source.instanceId];
+  if (!exactRestoreValue(d.target, hijikataOrderTarget(ids)) || !exactRestoreValue(d.candidates, ids)) return false;
+  const facts = (r.attackPlayFacts ?? []).slice(-2);
+  if (facts.length !== 2 || facts[0]!.instanceId === facts[1]!.instanceId ||
+      !exactRestoreValue(d.context.selections.batch, facts.map(f => f.instanceId)) ||
+      !facts.some(f => f.faceDown) || !facts.some(f => !f.faceDown && r.pack.cards[f.definitionId]?.cardType === 'basic_attack')) return false;
+  if (!facts.every(f => f.round === s.round.roundNumber && f.playerId === p.id && !!r.pack.cards[f.definitionId] &&
+      r.cardState[f.instanceId]?.active === !f.faceDown && r.cardState[f.instanceId]?.faceDown === f.faceDown &&
+      s.cards.some(c => c.instanceId === f.instanceId && c.definitionId === f.definitionId && c.zone === 'attack_area' &&
+        c.controllerPlayerId === p.id))) return false;
+  return !hijikataHasOtherBatchTriggers(s, p.id, facts.map(f => ({
+    instanceId: f.instanceId, controllerId: p.id, cardType: r.pack.cards[f.definitionId]!.cardType, faceDown: f.faceDown,
+  })));
+}
+
+function openHijikataLawOrder(s: GameState, playerId: string, batch: HijikataBatch): boolean {
+  const r = runtime(s);
+  if (batch.length !== 2 || r.pendingDecision || r.responseWindows.length || r.hostRequests.length) return false;
+  const sincerity = hijikataSincerityLaw(s, playerId);
+  const harmony = hijikataHarmonyLaw(s, playerId);
+  if (!sincerity || !harmony) return false;
+  const ids = [sincerity.source.instanceId, harmony.source.instanceId];
+  const decision: PendingDecision = { id: nextId(s, HIJIKATA_LAW_ORDER), controllerId: playerId, target: hijikataOrderTarget(ids),
+    candidates: ids, min: 1, max: 1, context: { controllerId: playerId, sourceCardId: ids[0]!, abilityId: sincerity.abilityId,
+      variables: { round: s.round.roundNumber }, selections: { batch: batch.map(c => c.instanceId) } }, remainingEffects: [] };
+  if (!validHijikataLawOrder(s, decision)) return false;
+  r.pendingDecision = decision;
+  return true;
+}
+
+function chooseHijikataLawOrder(s: GameState, d: PendingDecision, selected: string[]): void {
+  if (!validHijikataLawOrder(s, d) || !Array.isArray(selected) || selected.length !== 1 || !d.candidates.includes(selected[0]!))
+    reject('illegal_target', 'Select which Hijikata law to resolve first');
+  delete runtime(s).pendingDecision;
+  if (selected[0] === d.candidates[0]) {
+    settleHijikataSincerity(s, d.controllerId);
+    settleHijikataHarmony(s, d.controllerId);
+  } else {
+    settleHijikataHarmony(s, d.controllerId);
+    settleHijikataSincerity(s, d.controllerId);
+  }
+}
+
+
+// Native movement supplies the fact; merely reaching the same location or becoming last does not.
+function settleHijikataDiscipline(s: GameState, playerId: string, destination: string): void {
+  const controller = player(s, playerId);
+  if (controller.servantCardId !== 'servant.hijikata' || controller.status !== 'active' ||
+      !regularTurn(s, playerId) || s.round.prioritySeat !== controller.seat ||
+      controller.locationId !== destination || !isBattlefield(s, destination)) return;
+  // Owner adjudication: rank the whole active table, but the unique lowest player must be an opponent.
+  const activePlayers = s.players.filter(entry => entry.status === 'active');
+  const lowest = Math.min(...activePlayers.map(entry => entry.vp));
+  const last = activePlayers.filter(entry => entry.vp === lowest);
+  if (last.length !== 1 || last[0]!.id === playerId || last[0]!.locationId !== destination) return;
+  const r = runtime(s);
+  const definitionId = 'servant.hijikata.skill.sc-hijikata-1';
+  const abilityId = 'sc-hijikata-1.law-of-discipline';
+  const authored = r.pack.cards[definitionId];
+  const law = authored?.abilities.find(entry => entry.id === abilityId);
+  if (authored?.cardType !== 'servant_skill' || law?.kind !== 'passive' || law.execution.mode !== 'automatic' ||
+      Object.keys(law.activation).length || law.cost.length || law.conditions.length || law.targets.length ||
+      law.effects.length || law.creates.length || law.ruleModifiers.length || law.bindings?.length ||
+      Object.keys(law.lifecycle).length || Object.keys(law.limit).length || Object.keys(law.visibility).length) return;
+  const sources = s.cards.filter(entry => entry.definitionId === definitionId && entry.ownerPlayerId === playerId &&
+    entry.controllerPlayerId === playerId && entry.zone === 'skill' && entry.generatedBy === undefined &&
+    !r.cardState[entry.instanceId]?.temporaryAttack);
+  const harmony = 'servant.hijikata.skill.sc-hijikata-3';
+  const payout = r.pack.cards[harmony]?.abilities.find(entry => entry.id === harmony + '.law-of-harmony')?.effects[0];
+  if (sources.length !== 1 || payout?.type !== 'remove_source_and_replace_hand_with_cards' ||
+      payout.cardId !== 'card.x-berserker' || payout.count !== 2) return;
+  const source = sources[0]!;
+  recordCardExposure(s, source.instanceId, 'public', [], true);
+  replaceHandForViolatedLaw(s, playerId, source.instanceId, abilityId, payout.cardId, payout.count);
+}
+
+
 // Native because a committed face-down play deliberately does not emit ordinary on-play abilities.
-function settleHijikataSincerity(s: GameState, playerId: string): void {
+function hijikataSincerityLaw(s: GameState, playerId: string) {
   const controller = player(s, playerId);
   if (controller.servantCardId !== 'servant.hijikata' || !isBattlefield(s, controller.locationId)) return;
   const r = runtime(s);
@@ -3536,8 +3661,12 @@ function settleHijikataSincerity(s: GameState, playerId: string): void {
   if (payout?.type !== 'remove_source_and_replace_hand_with_cards' || payout.cardId !== 'card.x-berserker' || payout.count !== 2) return;
   // Law of Harmony says the shared consequence cannot become invalid on Hijikata; don't require its source to be active.
   // A hidden passive shows the affected card, but it is not a use or a True Name release (FD §§4.3, 11.9).
-  recordCardExposure(s, flag.instanceId, 'public', [], true);
-  replaceHandForViolatedLaw(s, playerId, flag.instanceId, sincerityId, payout.cardId, payout.count);
+  return { source: flag, abilityId: sincerityId, payout };
+}
+
+function settleHijikataSincerity(s: GameState, playerId: string): void {
+  const law = hijikataSincerityLaw(s, playerId);
+  if (law) applyHijikataLaw(s, playerId, law);
 }
 
 function removeCommanderRoundEffectsOnSourceExit(s: GameState, sourceId: string): void {
@@ -3907,6 +4036,7 @@ function recordMovementForAbilityRuntime(s: GameState, playerId: string, from: s
   r.battlefieldsPassedOrStayedThisRound[playerId] = (r.battlefieldsPassedOrStayedThisRound[playerId] ?? 0) + battlefields;
   r.playersMovedThisRound = r.playersMovedThisRound.filter(entry => entry.playerId !== playerId);
   r.playersMovedThisRound.push({ playerId, locationId: to as LocationId });
+  settleHijikataDiscipline(s, playerId, to);
   if (!movementAlreadyLogged) s.log.push({ type: 'movement', message: `player:${playerId}:effect_move:${from}->${to}`, payload: { playerId, from, to, movementKind: 'effect', manaSpent: 0, roundNumber: s.round.roundNumber } });
 }
 function lifecycleTransitions(s: GameState) {
@@ -6124,7 +6254,7 @@ function findPendingTargetRestoreSpec(
       continue;
     }
     if (a.activation.trigger === 'on_card_enters_skill_zone' && min === 0 && choices.length === 0) { ctx.selections[targetRef] = []; continue; }
-    return { target, candidates: choices, min, max, remainingEffects: effects };
+    return { target, candidates: choices, min:hasPayableFierceMarchPair(s,ctx,effect,choices)?2:min, max, remainingEffects: effects };
   }
   return undefined;
 }
@@ -6464,6 +6594,7 @@ function isBattleCloseDrawPlayInteraction(decision: PendingDecision | undefined)
 
 export function isCanonicalGenericPendingDecisionForRestore(s: GameState, decision: PendingDecision): boolean {
   if(decision.context.abilityId===SKADI_HURRICANE) return validSkadiHurricaneDecision(s,decision);
+  if (decision.target.id===HIJIKATA_LAW_ORDER) return validHijikataLawOrder(s,decision);
   if (decision.context.abilityId===CARMILLA_TORTURE) return validCarmillaTortureDecision(s,decision);
   if (decision.context.abilityId === ALBION_STARFALL_ABILITY) return validStarfallDecision(s, decision);
   if (isBattleCloseDrawPlayInteraction(decision)) return isBattleCloseDrawPlayPendingDecisionLiveValid(s, decision);
@@ -10929,6 +11060,7 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
       if (!d || d.controllerId !== playerId || d.id !== command.decisionId) reject('illegal_decision', 'Decision is not available');
       const selected = command.selectedIds;
       if(d.context.abilityId===SKADI_HURRICANE){ chooseSkadiHurricane(s,d,selected); break; }
+      if (d.target.id===HIJIKATA_LAW_ORDER) { chooseHijikataLawOrder(s,d,selected); break; }
       if (d.context.abilityId===CARMILLA_TORTURE) { chooseCarmillaTorture(s,d,selected); break; }
       if (d.context.abilityId === ALBION_STARFALL_ABILITY) {
         if (!validStarfallDecision(s, d) || !Array.isArray(selected) || selected.length > 1 ||
@@ -11754,7 +11886,7 @@ function playBatch(s: GameState, playerId: string, choices: PlayCardAction[], qu
   if (sasakiSource && (quota !== 'regular' || !sasakiAppendBatchAllowed(s, playerId, choices))) {
     reject('append_only', 'Triple Blade requires two distinct face-up Agility attacks in the same regular batch');
   }
-  const harmonyCanNewlyTrigger = quota === 'regular' && player(s, playerId).servantCardId === 'servant.hijikata' &&
+  const harmonyCanNewlyTrigger = player(s, playerId).servantCardId === 'servant.hijikata' &&
     !hijikataDistinctBasicAttacks(s, playerId);
   const faceUpChoiceCount = choices.filter((choice) => choice.faceDown !== true).length;
   if (faceUpChoiceCount > 0 && faceUpCardPlayLimitReached(s, playerId, faceUpChoiceCount)) {
@@ -11925,12 +12057,14 @@ function playBatch(s: GameState, playerId: string, choices: PlayCardAction[], qu
     counters.attacksDeclaredByPlayer[playerId] = (counters.attacksDeclaredByPlayer[playerId] ?? 0) + regularAttackChoices;
   }
   if (sasakiSource) settleSasakiTripleBlade(s, playerId, sasakiSource.cardInstanceId);
-  if (harmonyCanNewlyTrigger && !(sealCost > 0 && sealsAfter === 0)) {
-    settleHijikataHarmony(s, playerId, playedCards);
+  const hasDarkAttack = choices.some(choice => choice.faceDown === true && cardPlayClassification(s, choice.cardInstanceId).playKind === 'attack');
+  const canSettleHarmony = harmonyCanNewlyTrigger && !(sealCost > 0 && sealsAfter === 0);
+  const hasLawOrder = hasDarkAttack && canSettleHarmony && openHijikataLawOrder(s, playerId, playedCards);
+  if (!hasLawOrder && canSettleHarmony) {
+    const batch = hasDarkAttack && !hijikataSincerityLaw(s, playerId) ? playedCards.filter(c => !c.faceDown) : playedCards;
+    settleHijikataHarmony(s, playerId, batch);
   }
-  if (choices.some(choice => choice.faceDown === true && cardPlayClassification(s, choice.cardInstanceId).playKind === 'attack')) {
-    settleHijikataSincerity(s, playerId);
-  }
+  if (!hasLawOrder && hasDarkAttack) settleHijikataSincerity(s, playerId);
   if (sealCost > 0 && sealsAfter === 0) {
     processEvent(s, { id: nextId(s, 'empty-seals-card-play'), type: 'after_controller_loses_all_command_seals', playerId });
   }

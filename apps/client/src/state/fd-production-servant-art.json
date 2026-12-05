@@ -33,7 +33,8 @@
     "servant.carmilla": "/assets/fd/real/production-servants/servant.carmilla.png",
     "servant.skadi": "/assets/fd/real/production-servants/servant.skadi.png",
     "servant.tezcat": "/assets/fd/real/production-servants/servant.tezcat.png",
-    "servant.valkyrie": "/assets/fd/real/production-servants/servant.valkyrie.png"
+    "servant.valkyrie": "/assets/fd/real/production-servants/servant.valkyrie.png",
+    "servant.hijikata": "/assets/fd/real/production-servants/servant.hijikata.png"
   },
   "cards": {
     "servant.artoriac.overview": "/assets/fd/real/production-servants/servant.artoriac.png",
@@ -216,6 +217,12 @@
     "servant.valkyrie.skill.sc-valkyrie-3": "/assets/fd/real/production-servants/servant.valkyrie.skill.sc-valkyrie-3.png",
     "card.x-commanderortlinde": "/assets/fd/real/production-servants/card.x-commanderortlinde.png",
     "card.x-commanderhildr": "/assets/fd/real/production-servants/card.x-commanderhildr.png",
-    "card.x-commanderthrud": "/assets/fd/real/production-servants/card.x-commanderthrud.png"
+    "card.x-commanderthrud": "/assets/fd/real/production-servants/card.x-commanderthrud.png",
+    "servant.hijikata": "/assets/fd/real/production-servants/servant.hijikata.png",
+    "servant.hijikata.overview": "/assets/fd/real/production-servants/servant.hijikata.png",
+    "servant.hijikata.skill.sc-hijikata-1": "/assets/fd/real/production-servants/servant.hijikata.skill.sc-hijikata-1.png",
+    "servant.hijikata.skill.sc-hijikata-2": "/assets/fd/real/production-servants/servant.hijikata.skill.sc-hijikata-2.png",
+    "servant.hijikata.skill.sc-hijikata-3": "/assets/fd/real/production-servants/servant.hijikata.skill.sc-hijikata-3.png",
+    "card.x-berserker": "/assets/fd/real/production-servants/card.x-berserker.png"
   }
 }
