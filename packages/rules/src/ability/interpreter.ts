@@ -1,3 +1,4 @@
+import { availableSkadiRunes, claimSkadiRuneUse, hasSkadiRuneUse, SKADI_RUNE_ACTION_COST, skadiRuneUnused } from './skadi-rune-use';
 import { attachCarmillaNurseryRestartHistory, captureCarmillaNurseryRestartHistory, CARMILLA_BLOODBATH, CARMILLA_BLOODBATH_COST, buildCarmillaBloodbathWindow, isCarmillaBloodbathWindow, rememberCarmillaPresenceWitness, validCarmillaBloodbathWindow } from './carmilla-native-bloodbath';
 import { CARMILLA_VAMPIRISM, CARMILLA_WINNER, isCarmillaVampirism, vampirismReceiptKey, vampirismTransferAmount, vampirismTrustedWinners } from './carmilla-vampirism';
 import { THRUD, THRUD_CLOSE_IDS, THRUD_TERMINAL, isThrudTerminalAbility } from './thrud-terminal-close';
@@ -2326,7 +2327,212 @@ function restoreCarmillaOwnership(s:GameState,round:number):void {
   }
 }
 
+const SKADI_HURRICANE = 'sc-skadi-1.staged-rune-choice';
+const SKADI_RUNE_BRANCH = { id:'skadi_rune_branch',type:'choice',count:{min:1,max:1} };
+const SKADI_RUNE_TRAVEL = { id:'skadi_rune_destination',type:'location',count:{min:1,max:1},constraints:[{type:'any_enabled_location'}] };
+type UnifiedSkadiRune = 'far-journey'|'hurricane'|'freeze'|'mystic'|'enlightenment'|'death-thorn';
+const SKADI_ROUTED_LABELS:Record<UnifiedSkadiRune,string> = {
+  'far-journey':'远行',hurricane:'飓风',freeze:'冰冻',mystic:'秘仪',enlightenment:'启明','death-thorn':'死棘',
+};
+function skadiRouteFromLabel(label:string):UnifiedSkadiRune {
+  const rune=(Object.keys(SKADI_ROUTED_LABELS) as UnifiedSkadiRune[]).find(r=>SKADI_ROUTED_LABELS[r]===label);
+  if(!rune)reject('illegal_target','Unknown Skadi rune');
+  return rune;
+}
+function skadiJourneyLocations(s:GameState,ctx:EffectContext):string[] {
+  if(movementLockedByPersistentRule(s,ctx.controllerId) || rulerSealMovementLocked(s,ctx.controllerId)) return [];
+  return candidates(s,ctx,SKADI_RUNE_TRAVEL);
+}
+function skadiRuneLabels(s:GameState,ctx:EffectContext,pair:readonly string[]):string[] {
+  if(player(s,ctx.controllerId).mana<SKADI_RUNE_ACTION_COST)return [];
+  const routes=availableSkadiRunes(skadiHurricanePairFacts(s,ctx),pair);
+  const labels:string[]=[];
+  if(routes.includes('far-journey') && skadiJourneyLocations(s,ctx).length)labels.push('远行');
+  if(routes.includes('hurricane')){
+    const preview=structuredClone(s);
+    spendMana(preview,ctx.controllerId,SKADI_RUNE_ACTION_COST);
+    if(skadiHurricaneCards(preview,ctx).length)labels.push('飓风');
+  }
+  for(const rune of ['freeze','mystic','enlightenment','death-thorn'] as const) if(routes.includes(rune)) labels.push(SKADI_ROUTED_LABELS[rune]);
+  return labels;
+}
+const SKADI_WISDOM_HURRICANE_PRINT = '被动/行动阶段：花费3点魔力，分别选择你本回合打出的2张基础攻击的一种属性，根据其属性组合获得【原初之卢恩】的相应效果。';
+const SKADI_HURRICANE_PAIR = { id:'skadi_hurricane_rune_pair', type:'card_instance', count:{min:2,max:2} };
+const SKADI_HURRICANE_CARD = { id:'skadi_hurricane_attack_to_play', type:'card_instance', count:{min:1,max:1} };
+const SKADI_HURRICANE_FACE = { id:'skadi_hurricane_attack_face', type:'choice', count:{min:1,max:1} };
+const skadiHurricaneReceipt = (round:number,ctx:EffectContext) => 'skadi-hurricane-paid:'+round+':'+ctx.sourceCardId;
+function isSkadiHurricaneSource(s:GameState,ctx:EffectContext):boolean {
+  const c=s.cards.find(c=>c.instanceId===ctx.sourceCardId), p=s.players.find(p=>p.id===ctx.controllerId);
+  const def=c && definition(s,c.instanceId), a=def?.abilities.find(a=>a.id===SKADI_HURRICANE);
+  return ctx.abilityId===SKADI_HURRICANE && p?.status==='active' && p.servantCardId==='servant.skadi' &&
+    c?.ownerPlayerId===p.id && c.controllerPlayerId===p.id && c.zone==='skill' &&
+    def?.id==='servant.skadi.skill.sc-skadi-1' && def.playTiming.mode==='ability_only' &&
+    a?.kind==='phase_action' && a.printedClause===SKADI_WISDOM_HURRICANE_PRINT && a.activation.phase==='action' &&
+    a.activation.opens==='controller_action_window' && Object.keys(a.activation).length===2 &&
+    a.execution.mode==='automatic' && !a.execution.allowedOperations.length &&
+    [a.cost,a.conditions,a.targets,a.effects,a.creates,a.ruleModifiers,a.bindings??[]].every(nodes=>!nodes.length) &&
+    [a.limit,a.visibility,a.lifecycle].every(n=>!Object.keys(n).length) &&
+    !runtime(s).cardState[c.instanceId]?.faceDown && !runtime(s).preventEffects &&
+    phase(s)==='action' && s.round.prioritySeat===p.seat;
+}
+// A genuine face-up play remains a play after closure; read live attributes when choosing.
+function skadiHurricanePairFacts(s:GameState,ctx:EffectContext):Map<string,readonly string[]> {
+  const r=runtime(s), facts=new Map<string,readonly string[]>();
+  for(const f of r.attackPlayFacts??[]){
+    const c=s.cards.find(c=>c.instanceId===f.instanceId);
+    if(f.playerId!==ctx.controllerId || f.round!==s.round.roundNumber || f.faceDown ||
+      c?.definitionId!==f.definitionId || c.ownerPlayerId!==ctx.controllerId ||
+      c.controllerPlayerId!==ctx.controllerId ||
+      definition(s,c.instanceId)?.cardType!=='basic_attack') continue;
+    const attrs=getEffectiveCardAttributes(s,c.instanceId).filter(a=>a==='迅捷' || a==='魔术' || a==='特殊');
+    if(attrs.length) facts.set(c.instanceId,attrs);
+  }
+  return facts;
+}
+function skadiHurricanePairOptions(s:GameState,ctx:EffectContext):string[] {
+  const ids=[...skadiHurricanePairFacts(s,ctx).keys()];
+  return ids.filter(a=>ids.some(b=>skadiRuneLabels(s,ctx,[a,b]).length));
+}
+function skadiHurricaneFaces(s:GameState,ctx:EffectContext,id:string):string[] {
+  const c=s.cards.find(c=>c.instanceId===id);
+  if(!c || c.ownerPlayerId!==ctx.controllerId || c.controllerPlayerId!==ctx.controllerId ||
+    !['hand','skill'].includes(c.zone) || !entersAttackArea(s,id)) return [];
+  const choices:string[]=[];
+  for(const faceDown of [false,true]){
+    const failure=faceDown ? faceDownEffectPlayFailure(s,ctx.controllerId,id) :
+      playFailure(s,ctx.controllerId,id,false,true,true,true);
+    const batch=[{ type:'play_card' as const,cardInstanceId:id,faceDown }];
+    if(!failure && cardsCanPlayTogether(s,[id]) && requiredPlayClosures(s,ctx.controllerId,batch))
+      choices.push(faceDown?'暗置':'明置');
+  }
+  return choices;
+}
+function skadiHurricaneCards(s:GameState,ctx:EffectContext):string[] {
+  return s.cards.filter(c=>skadiHurricaneFaces(s,ctx,c.instanceId).length).map(c=>c.instanceId);
+}
+function canBeginSkadiHurricane(s:GameState,ctx:EffectContext):boolean {
+  return isSkadiHurricaneSource(s,ctx) && skadiRuneUnused(runtime(s).abilityUsage,s.round.roundNumber,ctx.controllerId) &&
+    player(s,ctx.controllerId).mana>=SKADI_RUNE_ACTION_COST && skadiHurricanePairOptions(s,ctx).length>=2;
+}
+function skadiHurricaneDecisionOptions(s:GameState,d:PendingDecision):string[] {
+  const pair=d.context.selections[SKADI_HURRICANE_PAIR.id];
+  if(d.target.id===SKADI_HURRICANE_PAIR.id) return skadiHurricanePairOptions(s,d.context);
+  if(d.target.id===SKADI_RUNE_BRANCH.id) return pair ? skadiRuneLabels(s,d.context,pair) : [];
+  if(d.target.id===SKADI_RUNE_TRAVEL.id) return skadiJourneyLocations(s,d.context);
+  if(d.target.id===SKADI_HURRICANE_CARD.id) return skadiHurricaneCards(s,d.context);
+  if(d.target.id===SKADI_HURRICANE_FACE.id) return skadiHurricaneFaces(s,d.context,d.context.selections[SKADI_HURRICANE_CARD.id]?.[0]??'');
+  return [];
+}
+function validSkadiHurricaneDecision(s:GameState,d:PendingDecision):boolean {
+  const ctx=d.context;
+  if(!isSkadiHurricaneSource(s,ctx) || d.controllerId!==ctx.controllerId || d.interaction || ctx.event ||
+    d.remainingEffects.length || Object.keys(ctx.variables).length) return false;
+  const options=skadiHurricaneDecisionOptions(s,d);
+  if(!exactRestoreValue(d.candidates,options)||!options.length) return false;
+  const usage=runtime(s).abilityUsage, round=s.round.roundNumber;
+  const receipt=usage[skadiHurricaneReceipt(round,ctx)], keys=Object.keys(ctx.selections).length;
+  const unused=skadiRuneUnused(usage,round,ctx.controllerId);
+  if(exactRestoreValue(d.target,SKADI_HURRICANE_PAIR)) return d.min===2 && d.max===2 && options.length>=2 && !receipt && unused && !keys;
+  const pair=ctx.selections[SKADI_HURRICANE_PAIR.id];
+  if(d.min!==1 || d.max!==1 || pair?.length!==2) return false;
+  if(exactRestoreValue(d.target,SKADI_RUNE_BRANCH)) return unused && !receipt && keys===1 && options.length>1;
+  if(receipt!==1) return false;
+  const available=availableSkadiRunes(skadiHurricanePairFacts(s,ctx),pair);
+  if(exactRestoreValue(d.target,SKADI_RUNE_TRAVEL)) return keys===1 && available.includes('far-journey') &&
+    hasSkadiRuneUse(usage,round,ctx.controllerId,'far-journey');
+  if(!available.includes('hurricane') || !hasSkadiRuneUse(usage,round,ctx.controllerId,'hurricane'))return false;
+  if(exactRestoreValue(d.target,SKADI_HURRICANE_CARD)) return keys===1;
+  return exactRestoreValue(d.target,SKADI_HURRICANE_FACE) && keys===2 && ctx.selections[SKADI_HURRICANE_CARD.id]?.length===1;
+}
+function paySkadiRune(s:GameState,ctx:EffectContext,pair:string[],route:UnifiedSkadiRune):void {
+  const r=runtime(s), round=s.round.roundNumber;
+  if(!skadiRuneLabels(s,ctx,pair).includes(SKADI_ROUTED_LABELS[route]) ||
+     !claimSkadiRuneUse(r.abilityUsage,round,ctx.controllerId,route))
+    reject('illegal_target','Selected Skadi rune is no longer legal');
+  spendMana(s,ctx.controllerId,SKADI_RUNE_ACTION_COST);
+  r.usedAbilities[ctx.sourceCardId+':'+ctx.abilityId]=round;
+  const phaseKey='phase_action:'+round+':'+ctx.sourceCardId+':'+ctx.abilityId;
+  r.abilityUsage[phaseKey]=(r.abilityUsage[phaseKey]??0)+1;
+  delete r.pendingDecision;
+  if(route==='death-thorn')return;
+  if(route==='freeze'){
+    const from=player(s,ctx.controllerId).locationId;
+    const nearby=from ? s.players.filter(p=>p.id!==ctx.controllerId && p.status==='active' && p.locationId===from).map(p=>p.id) : [];
+    if(nearby.length)resolveEffect(s,{...ctx,selections:{nearby}}, {type:'adjust_mana',targetRef:'nearby',amount:-2});
+    return;
+  }
+  if(route==='mystic'){
+    resolveEffect(s,ctx,{type:'create_modifier',modifier:{type:'terrain_multiplier',operation:'multiply',amount:3,duration:'this_round',scope:{subject:'controller'}}});
+    return;
+  }
+  if(route==='enlightenment'){
+    resolveEffect(s,ctx,{type:'adjust_victory_points',amount:4});
+    return;
+  }
+  r.abilityUsage[skadiHurricaneReceipt(round,ctx)]=1;
+  const target=route==='far-journey'?SKADI_RUNE_TRAVEL:SKADI_HURRICANE_CARD;
+  r.pendingDecision={id:nextId(s,'skadi-rune-effect'),controllerId:ctx.controllerId,target,
+    candidates:route==='far-journey'?skadiJourneyLocations(s,ctx):skadiHurricaneCards(s,ctx),min:1,max:1,
+    context:{...ctx,selections:{[SKADI_HURRICANE_PAIR.id]:pair}},remainingEffects:[]};
+}
+function chooseSkadiHurricane(s:GameState,d:PendingDecision,selected:string[]):void {
+  if(!validSkadiHurricaneDecision(s,d) || !Array.isArray(selected) || selected.length!==d.min ||
+    selected.some(id=>!d.candidates.includes(id))) reject('illegal_target','Invalid Skadi rune selection');
+  const r=runtime(s), ctx=d.context, key=skadiHurricaneReceipt(s.round.roundNumber,ctx);
+  if(d.target.id===SKADI_HURRICANE_PAIR.id){
+    const modes=skadiRuneLabels(s,ctx,selected);
+    if(!modes.length)reject('illegal_target','Skadi rune pair is unavailable');
+    if(modes.length===1)paySkadiRune(s,ctx,selected,skadiRouteFromLabel(modes[0]!));
+    else r.pendingDecision={id:nextId(s,'skadi-rune-branch'),controllerId:d.controllerId,target:SKADI_RUNE_BRANCH,
+      candidates:modes,min:1,max:1,context:{...ctx,selections:{[SKADI_HURRICANE_PAIR.id]:selected}},remainingEffects:[]};
+  } else if(d.target.id===SKADI_RUNE_BRANCH.id){
+    paySkadiRune(s,ctx,ctx.selections[SKADI_HURRICANE_PAIR.id]!,skadiRouteFromLabel(selected[0]!));
+  } else if(d.target.id===SKADI_RUNE_TRAVEL.id){
+    delete r.abilityUsage[key];
+    delete r.pendingDecision;
+    resolveEffect(s,{...ctx,selections:{...ctx.selections,[SKADI_RUNE_TRAVEL.id]:selected}},
+      {type:'move_player',player:'controller',to:SKADI_RUNE_TRAVEL.id});
+  } else if(d.target.id===SKADI_HURRICANE_CARD.id){
+    r.pendingDecision={id:nextId(s,'skadi-hurricane-face'),controllerId:d.controllerId,target:SKADI_HURRICANE_FACE,
+      candidates:skadiHurricaneFaces(s,ctx,selected[0]!),min:1,max:1,
+      context:{...ctx,selections:{...ctx.selections,[SKADI_HURRICANE_CARD.id]:selected}},remainingEffects:[]};
+  } else {
+    const id=ctx.selections[SKADI_HURRICANE_CARD.id]![0]!;
+    delete r.abilityUsage[key];
+    delete r.pendingDecision;
+    playBatch(s,ctx.controllerId,[{type:'play_card',cardInstanceId:id,faceDown:selected[0]==='暗置'}],'effect',false,false,['hand','skill']);
+  }
+}
+
+const SKADI_STAGED_THORN='sc-skadi-1.staged-death-thorn-settle';
+const SKADI_THORN_TARGET = {id:'lone_opponent',type:'player',selector:'engaged_opponents_same_battlefield',selection:'all',count:{min:1,max:1}};
+const SKADI_THORN_EFFECT = {type:'apply_defeat_status',targetRef:'lone_opponent'};
+const skadiThornSettled=(round:number,actor:string)=>'phase_action:'+round+':skadi-thorn-settled:'+actor;
+const SKADI_THORN_PRINT='迅捷和特殊属性-死棘 - 战斗阶段：如果与你同一战场的有且仅有一名交战对手，使其【败北】。';
+function skadiDeathThornTarget(s:GameState,ctx:EffectContext):string|undefined {
+  const source=s.cards.find(c=>c.instanceId===ctx.sourceCardId);
+  const p=s.players.find(p=>p.id===ctx.controllerId);
+  const a=source && definition(s,source.instanceId)?.abilities.find(a=>a.id===SKADI_STAGED_THORN);
+  const r=runtime(s);
+  if(!p || p.status!=='active' || p.servantCardId!=='servant.skadi' || s.round.prioritySeat!==p.seat ||
+    phase(s)!=='combat' || !isBattlefield(s,p.locationId) || isClosedBattlefield(s,p.locationId!) ||
+    source?.definitionId!=='servant.skadi.skill.sc-skadi-1' || source.ownerPlayerId!==p.id || source.controllerPlayerId!==p.id ||
+    source.zone!=='skill' || r.cardState[source.instanceId]?.faceDown || r.preventEffects ||
+    !hasSkadiRuneUse(r.abilityUsage,s.round.roundNumber,p.id,'death-thorn') ||
+    r.abilityUsage[skadiThornSettled(s.round.roundNumber,p.id)]===1 ||
+    a?.kind!=='phase_action' || a.printedClause!==SKADI_THORN_PRINT || a.activation.phase!=='combat' ||
+    a.activation.opens!=='controller_combat_action_window' || Object.keys(a.activation).length!==2 ||
+    a.execution.mode!=='automatic' || a.execution.allowedOperations.length ||
+    !exactRestoreValue(a.targets,[SKADI_THORN_TARGET]) || !exactRestoreValue(a.effects,[SKADI_THORN_EFFECT]) || [a.cost,a.conditions,a.creates,a.ruleModifiers,a.bindings??[]].some(nodes=>nodes.length) ||
+    [a.limit,a.visibility,a.lifecycle].some(node=>Object.keys(node).length)) return;
+  const others=s.players.filter(other=>other.id!==p.id && other.status==='active' && sameBattlefield(s,p.locationId,other.locationId));
+  return others.length===1 ? others[0]!.id : undefined;
+}
 function canActivate(s: GameState, sourceId: string, a: AuthoringAbility, event?: AbilityEvent): boolean {
+  if(a.id===SKADI_STAGED_THORN && (event || !skadiDeathThornTarget(s,context(s,sourceId,a.id))))return false;
+  if(a.id.startsWith('sc-skadi-1.staged-') && definition(s,sourceId)?.id==='servant.skadi.skill.sc-skadi-1' &&
+    (a.id!==SKADI_STAGED_THORN && (a.id!==SKADI_HURRICANE || event || !canBeginSkadiHurricane(s,context(s,sourceId,a.id))))) return false;
+  if(a.id===SKADI_HURRICANE && definition(s,sourceId)?.id!=='servant.skadi.skill.sc-skadi-1') return false;
   if (a.id===CARMILLA_TORTURE && (event || !carmillaDarkSlots(s,context(s,sourceId,a.id)).length)) return false;
   try {
     if (a.id === CARMILLA_VAMPIRISM && !carmillaVampirismCandidates(s, context(s, sourceId, a.id, event)).length) return false;
@@ -2932,7 +3138,7 @@ export function getLegalActions(s: GameState, playerId: string): LegalAction[] {
   const r = runtime(s); const p = s.players.find(p => p.id === playerId); if (!p || p.status !== 'active') return [];
   const pending = r.pendingDecision;
   if (pending) {
-    const projectedCandidates = pending.context.abilityId===CARMILLA_TORTURE ? carmillaDarkSlots(s,pending.context) : pending.interaction ? pending.candidates : candidates(s, pending.context, pending.target);
+    const projectedCandidates = pending.context.abilityId===SKADI_HURRICANE ? skadiHurricaneDecisionOptions(s,pending) : pending.context.abilityId===CARMILLA_TORTURE ? carmillaDarkSlots(s,pending.context) : pending.interaction ? pending.candidates : candidates(s, pending.context, pending.target);
     return pending.controllerId === playerId
       ? [{ type: 'choose_target', decisionId: pending.id, candidates: [...projectedCandidates], min: pending.min, max: pending.max }]
       : [];
@@ -6242,6 +6448,7 @@ function isBattleCloseDrawPlayInteraction(decision: PendingDecision | undefined)
 }
 
 export function isCanonicalGenericPendingDecisionForRestore(s: GameState, decision: PendingDecision): boolean {
+  if(decision.context.abilityId===SKADI_HURRICANE) return validSkadiHurricaneDecision(s,decision);
   if (decision.context.abilityId===CARMILLA_TORTURE) return validCarmillaTortureDecision(s,decision);
   if (decision.context.abilityId === ALBION_STARFALL_ABILITY) return validStarfallDecision(s, decision);
   if (isBattleCloseDrawPlayInteraction(decision)) return isBattleCloseDrawPlayPendingDecisionLiveValid(s, decision);
@@ -10552,7 +10759,7 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
   if (projectedAbilityStates.length) view.abilityStates = projectedAbilityStates;
   if (d) {
     if (d.controllerId === viewerId) {
-      const projectedCandidates = d.context.abilityId===CARMILLA_TORTURE ? carmillaDarkSlots(s,d.context) : d.interaction ? d.candidates : candidates(s, d.context, d.target).filter(id => d.candidates.includes(id));
+      const projectedCandidates = d.context.abilityId===SKADI_HURRICANE ? skadiHurricaneDecisionOptions(s,d) : d.context.abilityId===CARMILLA_TORTURE ? carmillaDarkSlots(s,d.context) : d.interaction ? d.candidates : candidates(s, d.context, d.target).filter(id => d.candidates.includes(id));
       const playBudget = pendingPlayBudget(s, d, projectedCandidates);
       const sourceCardInstanceId = d.interaction?.sourceCardInstanceId ?? d.context.sourceCardId;
       // An opaque battlefield slot is not a visible source identity.
@@ -10670,7 +10877,17 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
       }
       if (!legal.some(a => a.type === command.type && a.cardInstanceId === command.cardInstanceId && a.abilityId === command.abilityId)) reject('illegal_action', 'Ability is not available');
       const ctx = context(s, command.cardInstanceId, command.abilityId); ctx.variables = command.variables ?? {};
-      if (ctx.abilityId===CARMILLA_TORTURE) {
+      if(ctx.abilityId===SKADI_HURRICANE){
+        if(Object.keys(ctx.variables).length || !canBeginSkadiHurricane(s,ctx)) reject('illegal_action','Skadi Hurricane is unavailable');
+        r.pendingDecision={id:nextId(s,'skadi-hurricane-pair'),controllerId:playerId,target:SKADI_HURRICANE_PAIR,
+          candidates:skadiHurricanePairOptions(s,ctx),min:2,max:2,context:ctx,remainingEffects:[]};
+      } else if (ctx.abilityId===SKADI_STAGED_THORN){
+        const opponent=skadiDeathThornTarget(s,ctx);
+        if(!opponent || Object.keys(ctx.variables).length)reject('illegal_action','Skadi Death Thorn is unavailable');
+        r.usedAbilities[ctx.sourceCardId+':'+ctx.abilityId]=s.round.roundNumber;
+        r.abilityUsage[skadiThornSettled(s.round.roundNumber,ctx.controllerId)]=1;
+        resolveEffect(s,{...ctx,selections:{lone_opponent:[opponent]}},SKADI_THORN_EFFECT);
+      } else if (ctx.abilityId===CARMILLA_TORTURE) {
         const slots=carmillaDarkSlots(s,ctx);
         if (!slots.length || Object.keys(ctx.variables).length) reject('illegal_action','Carmilla Torture is unavailable');
         r.pendingDecision={id:nextId(s,'carmilla-torture'),controllerId:playerId,target:CARMILLA_TORTURE_TARGET,
@@ -10682,6 +10899,7 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
       const d = r.pendingDecision;
       if (!d || d.controllerId !== playerId || d.id !== command.decisionId) reject('illegal_decision', 'Decision is not available');
       const selected = command.selectedIds;
+      if(d.context.abilityId===SKADI_HURRICANE){ chooseSkadiHurricane(s,d,selected); break; }
       if (d.context.abilityId===CARMILLA_TORTURE) { chooseCarmillaTorture(s,d,selected); break; }
       if (d.context.abilityId === ALBION_STARFALL_ABILITY) {
         if (!validStarfallDecision(s, d) || !Array.isArray(selected) || selected.length > 1 ||

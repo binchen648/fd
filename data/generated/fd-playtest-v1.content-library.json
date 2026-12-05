@@ -2537,6 +2537,89 @@
       }
     },
     {
+      "id": "servant.skadi",
+      "name": "斯卡哈·斯卡蒂",
+      "classTag": "Caster",
+      "overviewCardId": "servant.skadi.overview",
+      "startingDeck": {
+        "size": 12,
+        "entries": [
+          {
+            "entryType": "basic",
+            "attribute": "agility",
+            "printedValue": 1,
+            "copies": 1
+          },
+          {
+            "entryType": "basic",
+            "attribute": "agility",
+            "printedValue": 2,
+            "copies": 2
+          },
+          {
+            "entryType": "basic",
+            "attribute": "agility",
+            "printedValue": 4,
+            "copies": 1
+          },
+          {
+            "entryType": "basic",
+            "attribute": "magecraft",
+            "printedValue": 2,
+            "copies": 2
+          },
+          {
+            "entryType": "basic",
+            "attribute": "magecraft",
+            "printedValue": 3,
+            "copies": 1
+          },
+          {
+            "entryType": "basic",
+            "attribute": "magecraft",
+            "printedValue": 4,
+            "copies": 2
+          },
+          {
+            "entryType": "named",
+            "attribute": "special",
+            "cardId": "basic.luck",
+            "copies": 2
+          },
+          {
+            "entryType": "named",
+            "attribute": "special",
+            "cardId": "basic.preparation",
+            "copies": 1
+          }
+        ],
+        "attributeCounts": {
+          "strength": 0,
+          "agility": 4,
+          "magecraft": 5,
+          "special": 3
+        }
+      },
+      "skillCardIds": [
+        "servant.skadi.skill.sc-skadi-1",
+        "servant.skadi.skill.sc-skadi-2",
+        "servant.skadi.skill.sc-skadi-3"
+      ],
+      "linkedCards": {
+        "generated": []
+      },
+      "capability": {
+        "status": "HOST_ADJUDICATED",
+        "hostRulingReason": "Authoring servant converted for seven-player product playtest."
+      },
+      "source": {
+        "htmPath": "chm-extract/斯卡哈·斯卡蒂.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_194309_507.png",
+        "imageIndex": 0,
+        "reviewedAgainstImage": true
+      }
+    },
+    {
       "id": "servant.stheno",
       "name": "斯忒诺",
       "classTag": "Assassin",
@@ -7169,6 +7252,78 @@
       "source": {
         "htmPath": "chm-extract/Sigurd.htm",
         "imagePath": "chm-extract/图包/ScreenShot_2025-10-31_184043_503.png",
+        "imageIndex": 3,
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "servant.skadi.overview",
+      "name": "斯卡哈·斯卡蒂",
+      "cardType": "servant_overview",
+      "capability": {
+        "status": "FULL"
+      },
+      "source": {
+        "htmPath": "chm-extract/斯卡哈·斯卡蒂.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_194309_507.png",
+        "imageIndex": 0,
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "servant.skadi.skill.sc-skadi-1",
+      "name": "大神的睿智",
+      "cardType": "servant_skill",
+      "printedText": "被动/前哨阶段：花费1点魔力，抽一张牌，然后将2张手牌洗回牌库。\n被动/行动阶段：花费3点魔力，分别选择你本回合打出的2张基础攻击的一种属性，根据其属性组合获得【原初之卢恩】的相应效果。",
+      "capability": {
+        "status": "HOST_ADJUDICATED",
+        "hostRulingReason": "Compiled from authoring archive for product playtest display; detailed automation remains in the rules interpreter."
+      },
+      "source": {
+        "htmPath": "chm-extract/斯卡哈·斯卡蒂.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_194304_874.png",
+        "imageIndex": 1,
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "servant.skadi.skill.sc-skadi-2",
+      "name": "原初之卢恩",
+      "cardType": "servant_skill",
+      "printedText": "迅捷属性-远行 - 移动至任意地点。 迅捷和魔法属性-飓风 - 打出一张攻击。\n迅捷和特殊属性-死棘 - 战斗阶段：如果与你同一战场的有且仅有一名交战对手，使其【败北】。\n魔术属性-冰冻 - 你所在地点的其他玩家失去2点魔力。\n魔术和特殊属性-秘仪 - 将你的地利变为3倍。 启明 - 获得4点战果。",
+      "capability": {
+        "status": "HOST_ADJUDICATED",
+        "hostRulingReason": "Compiled from authoring archive for product playtest display; detailed automation remains in the rules interpreter."
+      },
+      "source": {
+        "htmPath": "chm-extract/斯卡哈·斯卡蒂.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_194314_611.png",
+        "imageIndex": 2,
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "servant.skadi.skill.sc-skadi-3",
+      "name": "通往死亡满溢的魔境之门",
+      "cardType": "servant_skill",
+      "attribute": "magecraft",
+      "attributes": [
+        "magecraft",
+        "special"
+      ],
+      "printedValue": 0,
+      "printedCost": 10,
+      "printedText": "【真名解放】\n影之国-残留：位于你所在地点的对手无法获得魔力。\n前哨阶段：选择一种属性。在你的战斗中，所有具有你选择属性的基础攻击的基本威力翻倍。",
+      "timing": [
+        "action"
+      ],
+      "capability": {
+        "status": "HOST_ADJUDICATED",
+        "hostRulingReason": "Compiled from authoring archive for product playtest display; detailed automation remains in the rules interpreter."
+      },
+      "source": {
+        "htmPath": "chm-extract/斯卡哈·斯卡蒂.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_194314_611.png",
         "imageIndex": 3,
         "reviewedAgainstImage": true
       }
@@ -23772,6 +23927,349 @@
         "destinationZone": "attack_area",
         "initialZone": "skill"
       },
+      "servant.skadi.skill.sc-skadi-1": {
+        "id": "servant.skadi.skill.sc-skadi-1",
+        "name": "大神的睿智",
+        "cardType": "servant_skill",
+        "cardFace": {
+          "typeLabel": "能力",
+          "attributes": []
+        },
+        "playTiming": {
+          "mode": "ability_only"
+        },
+        "playRequirements": [],
+        "abilities": [
+          {
+            "id": "sc-skadi-1.advance-draw-shuffle-two",
+            "kind": "phase_action",
+            "printedClause": "被动/前哨阶段：花费1点魔力，抽一张牌，然后将2张手牌洗回牌库。",
+            "activation": {
+              "phase": "advance",
+              "opens": "controller_action_window"
+            },
+            "conditions": [
+              {
+                "type": "gt",
+                "left": {
+                  "op": "count_cards",
+                  "owner": "controller",
+                  "zone": "hand"
+                },
+                "right": 0
+              }
+            ],
+            "targets": [
+              {
+                "id": "return_two_hand",
+                "type": "card_instance",
+                "scope": {
+                  "owner": "controller",
+                  "controller": "self",
+                  "zone": "hand"
+                },
+                "count": {
+                  "min": 2,
+                  "max": 2
+                }
+              }
+            ],
+            "effects": [
+              {
+                "type": "draw_cards",
+                "count": 1
+              },
+              {
+                "type": "move_card",
+                "target": "return_two_hand",
+                "to": {
+                  "zone": "deck",
+                  "owner": "controller"
+                }
+              },
+              {
+                "type": "shuffle_deck"
+              }
+            ],
+            "cost": [
+              {
+                "type": "pay_mana",
+                "amount": 1
+              }
+            ],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {
+              "type": "per_round",
+              "uses": 1,
+              "scope": "this_card"
+            },
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": [
+                "adjust-mana",
+                "adjust-victory-points",
+                "move-card",
+                "create-status",
+                "skip-ability"
+              ]
+            }
+          },
+          {
+            "id": "sc-skadi-1.staged-rune-choice",
+            "kind": "phase_action",
+            "printedClause": "被动/行动阶段：花费3点魔力，分别选择你本回合打出的2张基础攻击的一种属性，根据其属性组合获得【原初之卢恩】的相应效果。",
+            "activation": {
+              "phase": "action",
+              "opens": "controller_action_window"
+            },
+            "conditions": [],
+            "targets": [],
+            "effects": [],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": []
+            }
+          },
+          {
+            "id": "sc-skadi-1.staged-death-thorn-settle",
+            "kind": "phase_action",
+            "printedClause": "迅捷和特殊属性-死棘 - 战斗阶段：如果与你同一战场的有且仅有一名交战对手，使其【败北】。",
+            "activation": {
+              "phase": "combat",
+              "opens": "controller_combat_action_window"
+            },
+            "conditions": [],
+            "targets": [
+              {
+                "id": "lone_opponent",
+                "type": "player",
+                "selector": "engaged_opponents_same_battlefield",
+                "selection": "all",
+                "count": {
+                  "min": 1,
+                  "max": 1
+                }
+              }
+            ],
+            "effects": [
+              {
+                "type": "apply_defeat_status",
+                "targetRef": "lone_opponent"
+              }
+            ],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": []
+            }
+          }
+        ],
+        "mode": "automatic",
+        "ownerId": "servant.skadi",
+        "playKind": "ability_only",
+        "destinationZone": "field",
+        "initialZone": "skill"
+      },
+      "servant.skadi.skill.sc-skadi-2": {
+        "id": "servant.skadi.skill.sc-skadi-2",
+        "name": "原初之卢恩",
+        "cardType": "servant_skill",
+        "cardFace": {
+          "typeLabel": "被动",
+          "attributes": []
+        },
+        "playTiming": {
+          "mode": "ability_only"
+        },
+        "playRequirements": [],
+        "abilities": [],
+        "mode": "automatic",
+        "ownerId": "servant.skadi",
+        "playKind": "ability_only",
+        "destinationZone": "field",
+        "initialZone": "skill"
+      },
+      "servant.skadi.skill.sc-skadi-3": {
+        "id": "servant.skadi.skill.sc-skadi-3",
+        "name": "通往死亡满溢的魔境之门",
+        "cardType": "servant_skill",
+        "cardFace": {
+          "typeLabel": "魔术/宝具",
+          "attributes": [
+            "魔术",
+            "宝具"
+          ],
+          "cost": 10,
+          "basePower": 0
+        },
+        "playTiming": {
+          "phase": "action",
+          "window": "controller_play_card_window"
+        },
+        "playRequirements": [
+          {
+            "type": "skill_zone_mana_at_least",
+            "value": 10
+          }
+        ],
+        "abilities": [
+          {
+            "id": "sc-skadi-3.true-name-release",
+            "kind": "declaration_reveal",
+            "printedClause": "【真名解放】",
+            "activation": {
+              "trigger": "on_use_declared"
+            },
+            "conditions": [],
+            "targets": [],
+            "effects": [
+              {
+                "type": "reveal_information",
+                "scope": "servant_package",
+                "subject": "controller.servant"
+              }
+            ],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {
+              "revealsTrueName": true,
+              "revealTiming": "on_use_declared",
+              "revealScope": "servant_package"
+            },
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": []
+            }
+          },
+          {
+            "id": "sc-skadi-3.shadow-land-aura",
+            "kind": "residual",
+            "printedClause": "影之国-残留：位于你所在地点的对手无法获得魔力。",
+            "activation": {
+              "trigger": "while_active",
+              "requiresSourceState": "active"
+            },
+            "conditions": [],
+            "targets": [],
+            "effects": [
+              {
+                "type": "forbid_other_players_at_active_source_location_mana_gain"
+              }
+            ],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": []
+            }
+          },
+          {
+            "id": "sc-skadi-3.castle-power",
+            "kind": "phase_action",
+            "printedClause": "前哨阶段：选择一种属性。在你的战斗中，所有具有你选择属性的基础攻击的基本威力翻倍。",
+            "activation": {
+              "phase": "advance",
+              "opens": "controller_action_window",
+              "requiresSourceState": "active"
+            },
+            "conditions": [],
+            "targets": [
+              {
+                "id": "attribute",
+                "type": "choice",
+                "count": {
+                  "min": 1,
+                  "max": 1
+                },
+                "options": [
+                  {
+                    "id": "力量",
+                    "label": "力量"
+                  },
+                  {
+                    "id": "迅捷",
+                    "label": "迅捷"
+                  },
+                  {
+                    "id": "魔术",
+                    "label": "魔术"
+                  },
+                  {
+                    "id": "特殊",
+                    "label": "特殊"
+                  }
+                ]
+              }
+            ],
+            "effects": [
+              {
+                "type": "set_source_location_basic_base_power_multiplier_from_choice",
+                "target": "attribute"
+              }
+            ],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": []
+            }
+          }
+        ],
+        "mode": "automatic",
+        "ownerId": "servant.skadi",
+        "playKind": "attack",
+        "destinationZone": "attack_area",
+        "initialZone": "skill"
+      },
       "master.ciel.skill.s1a": {
         "id": "master.ciel.skill.s1a",
         "name": "埋葬机关的修女",
@@ -26547,6 +27045,18 @@
           "servant.carmilla.skill.sc-carmilla-3"
         ],
         "publicInformation": {}
+      },
+      "servant.skadi": {
+        "id": "servant.skadi",
+        "name": "斯卡哈·斯卡蒂",
+        "class": "Caster",
+        "kind": "servant",
+        "cardIds": [
+          "servant.skadi.skill.sc-skadi-1",
+          "servant.skadi.skill.sc-skadi-2",
+          "servant.skadi.skill.sc-skadi-3"
+        ],
+        "publicInformation": {}
       }
     },
     "decks": {
@@ -26983,6 +27493,20 @@
         "card.carda4",
         "basic.preparation",
         "basic.preparation"
+      ],
+      "servant.skadi": [
+        "card.cardq1",
+        "card.cardq2",
+        "card.cardq2",
+        "card.cardq4",
+        "card.carda2",
+        "card.carda2",
+        "card.carda3",
+        "card.carda4",
+        "card.carda4",
+        "basic.luck",
+        "basic.luck",
+        "basic.preparation"
       ]
     },
     "fallbackCommandSpells": {
@@ -26992,11 +27516,11 @@
       "master.maiya": "master.maiya.command-spell",
       "master.irisviel": "master.irisviel.command-spell"
     },
-    "definitionHash": "57611471ef65ba3e71f9e9adc1bb246ec3598423714275a9a0fa36d5bcad679d",
+    "definitionHash": "175b6dedfce48a051b6e9b71eb69cb61e6bb03defe7501da74c7bd19f047a8f3",
     "contentIdentity": {
       "packId": "fd-playtest-v1",
       "version": 1,
-      "definitionHash": "57611471ef65ba3e71f9e9adc1bb246ec3598423714275a9a0fa36d5bcad679d"
+      "definitionHash": "175b6dedfce48a051b6e9b71eb69cb61e6bb03defe7501da74c7bd19f047a8f3"
     },
     "sourceMap": {
       "master.kayneth.skill.double-master": {
@@ -29459,97 +29983,157 @@
         "abilityIndex": 1,
         "path": "archives[37].cards[2].abilities[1]"
       },
-      "master.ciel.skill.s1a": {
-        "archiveId": "master.ciel",
+      "servant.skadi.skill.sc-skadi-1": {
+        "archiveId": "servant.skadi",
         "archiveIndex": 38,
         "cardIndex": 0,
         "path": "archives[38].cards[0]"
       },
-      "master.ciel.skill.s1a#s1a.game-start-skill-provisioning": {
-        "archiveId": "master.ciel",
+      "servant.skadi.skill.sc-skadi-1#sc-skadi-1.advance-draw-shuffle-two": {
+        "archiveId": "servant.skadi",
         "archiveIndex": 38,
         "cardIndex": 0,
         "abilityIndex": 0,
         "path": "archives[38].cards[0].abilities[0]"
       },
-      "master.ciel.skill.s2": {
-        "archiveId": "master.ciel",
+      "servant.skadi.skill.sc-skadi-1#sc-skadi-1.staged-rune-choice": {
+        "archiveId": "servant.skadi",
+        "archiveIndex": 38,
+        "cardIndex": 0,
+        "abilityIndex": 1,
+        "path": "archives[38].cards[0].abilities[1]"
+      },
+      "servant.skadi.skill.sc-skadi-1#sc-skadi-1.staged-death-thorn-settle": {
+        "archiveId": "servant.skadi",
+        "archiveIndex": 38,
+        "cardIndex": 0,
+        "abilityIndex": 2,
+        "path": "archives[38].cards[0].abilities[2]"
+      },
+      "servant.skadi.skill.sc-skadi-2": {
+        "archiveId": "servant.skadi",
         "archiveIndex": 38,
         "cardIndex": 1,
         "path": "archives[38].cards[1]"
       },
-      "master.ciel.skill.s2#exorcism-uncontested-win": {
-        "archiveId": "master.ciel",
+      "servant.skadi.skill.sc-skadi-3": {
+        "archiveId": "servant.skadi",
         "archiveIndex": 38,
-        "cardIndex": 1,
+        "cardIndex": 2,
+        "path": "archives[38].cards[2]"
+      },
+      "servant.skadi.skill.sc-skadi-3#sc-skadi-3.true-name-release": {
+        "archiveId": "servant.skadi",
+        "archiveIndex": 38,
+        "cardIndex": 2,
         "abilityIndex": 0,
-        "path": "archives[38].cards[1].abilities[0]"
+        "path": "archives[38].cards[2].abilities[0]"
       },
-      "master.ciel.skill.s2#clerical-convenience": {
-        "archiveId": "master.ciel",
+      "servant.skadi.skill.sc-skadi-3#sc-skadi-3.shadow-land-aura": {
+        "archiveId": "servant.skadi",
         "archiveIndex": 38,
-        "cardIndex": 1,
+        "cardIndex": 2,
         "abilityIndex": 1,
-        "path": "archives[38].cards[1].abilities[1]"
+        "path": "archives[38].cards[2].abilities[1]"
       },
-      "master.shiki-ryougi.skill.s1a": {
-        "archiveId": "master.shiki-ryougi",
+      "servant.skadi.skill.sc-skadi-3#sc-skadi-3.castle-power": {
+        "archiveId": "servant.skadi",
+        "archiveIndex": 38,
+        "cardIndex": 2,
+        "abilityIndex": 2,
+        "path": "archives[38].cards[2].abilities[2]"
+      },
+      "master.ciel.skill.s1a": {
+        "archiveId": "master.ciel",
         "archiveIndex": 39,
         "cardIndex": 0,
         "path": "archives[39].cards[0]"
       },
-      "master.shiki-ryougi.skill.s1a#s1a.game-start-skill-provisioning": {
-        "archiveId": "master.shiki-ryougi",
+      "master.ciel.skill.s1a#s1a.game-start-skill-provisioning": {
+        "archiveId": "master.ciel",
         "archiveIndex": 39,
         "cardIndex": 0,
         "abilityIndex": 0,
         "path": "archives[39].cards[0].abilities[0]"
       },
-      "master.shiki-ryougi.skill.s3": {
-        "archiveId": "master.shiki-ryougi",
+      "master.ciel.skill.s2": {
+        "archiveId": "master.ciel",
         "archiveIndex": 39,
         "cardIndex": 1,
         "path": "archives[39].cards[1]"
       },
-      "master.shiki-ryougi.skill.s3#required-additional-play": {
-        "archiveId": "master.shiki-ryougi",
+      "master.ciel.skill.s2#exorcism-uncontested-win": {
+        "archiveId": "master.ciel",
         "archiveIndex": 39,
         "cardIndex": 1,
         "abilityIndex": 0,
         "path": "archives[39].cards[1].abilities[0]"
       },
-      "master.shiki-ryougi.skill.s3#same-battlefield-private-hand-return": {
-        "archiveId": "master.shiki-ryougi",
+      "master.ciel.skill.s2#clerical-convenience": {
+        "archiveId": "master.ciel",
         "archiveIndex": 39,
         "cardIndex": 1,
         "abilityIndex": 1,
         "path": "archives[39].cards[1].abilities[1]"
       },
-      "master.shirou-emiya.skill.s2": {
-        "archiveId": "master.shirou-emiya",
+      "master.shiki-ryougi.skill.s1a": {
+        "archiveId": "master.shiki-ryougi",
         "archiveIndex": 40,
         "cardIndex": 0,
         "path": "archives[40].cards[0]"
       },
-      "master.shirou-emiya.skill.s2#s2.game-start-skill-provisioning": {
-        "archiveId": "master.shirou-emiya",
+      "master.shiki-ryougi.skill.s1a#s1a.game-start-skill-provisioning": {
+        "archiveId": "master.shiki-ryougi",
         "archiveIndex": 40,
         "cardIndex": 0,
         "abilityIndex": 0,
         "path": "archives[40].cards[0].abilities[0]"
       },
-      "card.derived.master.shirou-emiya.ganjiang-moye": {
-        "archiveId": "master.shirou-emiya",
+      "master.shiki-ryougi.skill.s3": {
+        "archiveId": "master.shiki-ryougi",
         "archiveIndex": 40,
         "cardIndex": 1,
         "path": "archives[40].cards[1]"
       },
-      "card.derived.master.shirou-emiya.ganjiang-moye#ganjiang-moye.append-only": {
-        "archiveId": "master.shirou-emiya",
+      "master.shiki-ryougi.skill.s3#required-additional-play": {
+        "archiveId": "master.shiki-ryougi",
         "archiveIndex": 40,
         "cardIndex": 1,
         "abilityIndex": 0,
         "path": "archives[40].cards[1].abilities[0]"
+      },
+      "master.shiki-ryougi.skill.s3#same-battlefield-private-hand-return": {
+        "archiveId": "master.shiki-ryougi",
+        "archiveIndex": 40,
+        "cardIndex": 1,
+        "abilityIndex": 1,
+        "path": "archives[40].cards[1].abilities[1]"
+      },
+      "master.shirou-emiya.skill.s2": {
+        "archiveId": "master.shirou-emiya",
+        "archiveIndex": 41,
+        "cardIndex": 0,
+        "path": "archives[41].cards[0]"
+      },
+      "master.shirou-emiya.skill.s2#s2.game-start-skill-provisioning": {
+        "archiveId": "master.shirou-emiya",
+        "archiveIndex": 41,
+        "cardIndex": 0,
+        "abilityIndex": 0,
+        "path": "archives[41].cards[0].abilities[0]"
+      },
+      "card.derived.master.shirou-emiya.ganjiang-moye": {
+        "archiveId": "master.shirou-emiya",
+        "archiveIndex": 41,
+        "cardIndex": 1,
+        "path": "archives[41].cards[1]"
+      },
+      "card.derived.master.shirou-emiya.ganjiang-moye#ganjiang-moye.append-only": {
+        "archiveId": "master.shirou-emiya",
+        "archiveIndex": 41,
+        "cardIndex": 1,
+        "abilityIndex": 0,
+        "path": "archives[41].cards[1].abilities[0]"
       }
     }
   }

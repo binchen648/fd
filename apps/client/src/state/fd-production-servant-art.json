@@ -30,7 +30,8 @@
     "servant.sasaki": "/assets/fd/real/production-servants/servant.sasaki.png",
     "servant.melusine": "/assets/fd/real/production-servants/servant.melusine.png",
     "servant.albion": "/assets/fd/real/production-servants/servant.albion.png",
-    "servant.carmilla": "/assets/fd/real/production-servants/servant.carmilla.png"
+    "servant.carmilla": "/assets/fd/real/production-servants/servant.carmilla.png",
+    "servant.skadi": "/assets/fd/real/production-servants/servant.skadi.png"
   },
   "cards": {
     "servant.artoriac.overview": "/assets/fd/real/production-servants/servant.artoriac.png",
@@ -195,6 +196,11 @@
     "servant.carmilla.skill.sc-carmilla-1": "/assets/fd/real/production-servants/servant.carmilla.skill.sc-carmilla-1.png",
     "servant.carmilla.skill.sc-carmilla-2": "/assets/fd/real/production-servants/servant.carmilla.skill.sc-carmilla-2.png",
     "servant.carmilla.skill.sc-carmilla-3": "/assets/fd/real/production-servants/servant.carmilla.skill.sc-carmilla-3.png",
-    "servant.carmilla.overview": "/assets/fd/real/production-servants/servant.carmilla.png"
+    "servant.carmilla.overview": "/assets/fd/real/production-servants/servant.carmilla.png",
+    "servant.skadi.skill.sc-skadi-2": "/assets/fd/real/production-servants/servant.skadi.skill.sc-skadi-2.png",
+    "servant.skadi.skill.sc-skadi-3": "/assets/fd/real/production-servants/servant.skadi.skill.sc-skadi-3.png",
+    "servant.skadi.skill.sc-skadi-1": "/assets/fd/real/production-servants/servant.skadi.skill.sc-skadi-1.png",
+    "servant.skadi": "/assets/fd/real/production-servants/servant.skadi.png",
+    "servant.skadi.overview": "/assets/fd/real/production-servants/servant.skadi.png"
   }
 }

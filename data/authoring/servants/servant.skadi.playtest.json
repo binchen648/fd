@@ -1,0 +1,423 @@
+{
+  "schemaVersion": "fd-card-authoring-v1",
+  "archiveType": "servant_skill_card_archive",
+  "id": "servant.skadi",
+  "name": "斯卡哈·斯卡蒂",
+  "class": "Caster",
+  "sourcePolicy": {
+    "phase3EvidenceBase": "bc4304ebbde331af6e2d00c4d33a1fedde6fbf79",
+    "referenceMetadataCommit": "b2f9fa15fba07c63530bbf4612b03b8b704755f9",
+    "note": "Original portrait and all 3 skill scans verified; S2 is a printed reference, the six selectable routes are authored from S1."
+  },
+  "deck": [
+    {
+      "cardId": "card.cardq1"
+    },
+    {
+      "cardId": "card.cardq2",
+      "count": 2
+    },
+    {
+      "cardId": "card.cardq4"
+    },
+    {
+      "cardId": "card.carda2",
+      "count": 2
+    },
+    {
+      "cardId": "card.carda3"
+    },
+    {
+      "cardId": "card.carda4",
+      "count": 2
+    },
+    {
+      "cardId": "card.cardluck",
+      "count": 2
+    },
+    {
+      "cardId": "card.cardpreparation"
+    }
+  ],
+  "cards": [
+    {
+      "id": "servant.skadi.skill.sc-skadi-1",
+      "name": "大神的睿智",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.skadi"
+      },
+      "printedText": "被动/前哨阶段：花费1点魔力，抽一张牌，然后将2张手牌洗回牌库。\n被动/行动阶段：花费3点魔力，分别选择你本回合打出的2张基础攻击的一种属性，根据其属性组合获得【原初之卢恩】的相应效果。",
+      "cardFace": {
+        "typeLabel": "能力",
+        "attributes": []
+      },
+      "playTiming": {
+        "mode": "ability_only"
+      },
+      "playRequirements": [],
+      "abilities": [
+        {
+          "id": "sc-skadi-1.advance-draw-shuffle-two",
+          "kind": "phase_action",
+          "printedClause": "被动/前哨阶段：花费1点魔力，抽一张牌，然后将2张手牌洗回牌库。",
+          "activation": {
+            "phase": "advance",
+            "opens": "controller_action_window"
+          },
+          "conditions": [
+            {
+              "type": "gt",
+              "left": {
+                "op": "count_cards",
+                "owner": "controller",
+                "zone": "hand"
+              },
+              "right": 0
+            }
+          ],
+          "targets": [
+            {
+              "id": "return_two_hand",
+              "type": "card_instance",
+              "scope": {
+                "owner": "controller",
+                "controller": "self",
+                "zone": "hand"
+              },
+              "count": {
+                "min": 2,
+                "max": 2
+              }
+            }
+          ],
+          "effects": [
+            {
+              "type": "draw_cards",
+              "count": 1
+            },
+            {
+              "type": "move_card",
+              "target": "return_two_hand",
+              "to": {
+                "zone": "deck",
+                "owner": "controller"
+              }
+            },
+            {
+              "type": "shuffle_deck"
+            }
+          ],
+          "cost": [
+            {
+              "type": "pay_mana",
+              "amount": 1
+            }
+          ],
+          "creates": [],
+          "ruleModifiers": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {
+            "type": "per_round",
+            "uses": 1,
+            "scope": "this_card"
+          },
+          "visibility": {},
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "sc-skadi-1.staged-rune-choice",
+          "kind": "phase_action",
+          "printedClause": "被动/行动阶段：花费3点魔力，分别选择你本回合打出的2张基础攻击的一种属性，根据其属性组合获得【原初之卢恩】的相应效果。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window"
+          },
+          "effects": [],
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "sc-skadi-1.staged-death-thorn-settle",
+          "kind": "phase_action",
+          "printedClause": "迅捷和特殊属性-死棘 - 战斗阶段：如果与你同一战场的有且仅有一名交战对手，使其【败北】。",
+          "activation": {
+            "phase": "combat",
+            "opens": "controller_combat_action_window"
+          },
+          "conditions": [],
+          "targets": [
+            {
+              "id": "lone_opponent",
+              "type": "player",
+              "selector": "engaged_opponents_same_battlefield",
+              "selection": "all",
+              "count": {
+                "min": 1,
+                "max": 1
+              }
+            }
+          ],
+          "effects": [
+            {
+              "type": "apply_defeat_status",
+              "targetRef": "lone_opponent"
+            }
+          ],
+          "limit": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/斯卡哈·斯卡蒂.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_194309_507.png",
+        "reviewedAgainstImage": true,
+        "imageSha256": "bd96ab8fcb89b7a8d58ad375b3e5cc342a1e14128e394b366d301bc3f2d963de"
+      }
+    },
+    {
+      "id": "servant.skadi.skill.sc-skadi-2",
+      "aliases": [
+        "sc_skadi_2"
+      ],
+      "legacyId": "sc_skadi_2",
+      "name": "原初之卢恩",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.skadi"
+      },
+      "printedText": "迅捷属性-远行 - 移动至任意地点。 迅捷和魔法属性-飓风 - 打出一张攻击。\n迅捷和特殊属性-死棘 - 战斗阶段：如果与你同一战场的有且仅有一名交战对手，使其【败北】。\n魔术属性-冰冻 - 你所在地点的其他玩家失去2点魔力。\n魔术和特殊属性-秘仪 - 将你的地利变为3倍。 启明 - 获得4点战果。",
+      "cardFace": {
+        "typeLabel": "被动",
+        "attributes": []
+      },
+      "playTiming": {
+        "mode": "ability_only"
+      },
+      "playRequirements": [],
+      "abilities": [],
+      "source": {
+        "jsonPath": "references/fate-domination-b2f9fa1/src/content/generated/legacy-content.json#servant.skadi.skill.sc-skadi-2",
+        "sourceSha256": "f52adc1426805e9cb5908ab79eea8b0d3f2f51d589cc243e04a6a1c1ff56bb66",
+        "printedTextSha256": "62f8009a960b3515e5b1bc87e654670531bfdd704fa2a152ed3b063f6ea1365e",
+        "sourceRefs": [
+          {
+            "kind": "chm",
+            "document": "FD全卡图鉴V2.0.chm",
+            "category": "servant/english",
+            "page": "斯卡哈·斯卡蒂.htm",
+            "locator": "从者/魔术师/英文版/斯卡哈·斯卡蒂.htm"
+          },
+          {
+            "kind": "development-image",
+            "document": "Fate_Domination-开发版",
+            "category": "servant",
+            "page": "images/servants/斯卡哈·斯卡蒂.png",
+            "locator": "servant.skadi/斯卡哈·斯卡蒂"
+          }
+        ],
+        "htmPath": "chm-extract/斯卡哈·斯卡蒂.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_194304_874.png",
+        "reviewedAgainstImage": true,
+        "imageSha256": "f1c0ffe3bfbd034f5b6fa94fcb797e6149d4d7f64899786406460b3745a083d0"
+      }
+    },
+    {
+      "id": "servant.skadi.skill.sc-skadi-3",
+      "aliases": [
+        "sc_skadi_3"
+      ],
+      "legacyId": "sc_skadi_3",
+      "name": "通往死亡满溢的魔境之门",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.skadi"
+      },
+      "printedText": "【真名解放】\n影之国-残留：位于你所在地点的对手无法获得魔力。\n前哨阶段：选择一种属性。在你的战斗中，所有具有你选择属性的基础攻击的基本威力翻倍。",
+      "cardFace": {
+        "typeLabel": "魔术/宝具",
+        "attributes": [
+          "魔术",
+          "宝具"
+        ],
+        "cost": 10,
+        "basePower": 0
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 10
+        }
+      ],
+      "abilities": [
+        {
+          "id": "sc-skadi-3.true-name-release",
+          "kind": "declaration_reveal",
+          "printedClause": "【真名解放】",
+          "markers": [
+            "真名解放"
+          ],
+          "activation": {
+            "trigger": "on_use_declared"
+          },
+          "conditions": [],
+          "targets": [],
+          "effects": [
+            {
+              "type": "reveal_information",
+              "scope": "servant_package",
+              "subject": "controller.servant"
+            }
+          ],
+          "cost": [],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {
+            "order": "turn_order",
+            "passBehavior": "decline_this_window"
+          },
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "sc-skadi-3.shadow-land-aura",
+          "kind": "residual",
+          "printedClause": "影之国-残留：位于你所在地点的对手无法获得魔力。",
+          "activation": {
+            "trigger": "while_active",
+            "requiresSourceState": "active"
+          },
+          "conditions": [],
+          "targets": [],
+          "effects": [
+            {
+              "type": "forbid_other_players_at_active_source_location_mana_gain"
+            }
+          ],
+          "cost": [],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {
+            "order": "turn_order",
+            "passBehavior": "decline_this_window"
+          },
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "sc-skadi-3.castle-power",
+          "kind": "phase_action",
+          "printedClause": "前哨阶段：选择一种属性。在你的战斗中，所有具有你选择属性的基础攻击的基本威力翻倍。",
+          "activation": {
+            "phase": "advance",
+            "opens": "controller_action_window",
+            "requiresSourceState": "active"
+          },
+          "conditions": [],
+          "targets": [
+            {
+              "id": "attribute",
+              "type": "choice",
+              "count": {
+                "min": 1,
+                "max": 1
+              },
+              "options": [
+                {
+                  "id": "力量",
+                  "label": "力量"
+                },
+                {
+                  "id": "迅捷",
+                  "label": "迅捷"
+                },
+                {
+                  "id": "魔术",
+                  "label": "魔术"
+                },
+                {
+                  "id": "特殊",
+                  "label": "特殊"
+                }
+              ]
+            }
+          ],
+          "effects": [
+            {
+              "type": "set_source_location_basic_base_power_multiplier_from_choice",
+              "target": "attribute"
+            }
+          ],
+          "cost": [],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {
+            "order": "turn_order",
+            "passBehavior": "decline_this_window"
+          },
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "verification": {
+        "implementationStatus": "complete"
+      },
+      "phase3Evidence": {
+        "referenceCommit": "b2f9fa15fba07c63530bbf4612b03b8b704755f9",
+        "referenceHandler": "core.skadi-castle",
+        "sourceReferences": [
+          {
+            "kind": "chm",
+            "document": "FD全卡图鉴V2.0.chm",
+            "locator": "从者/魔术师/英文版/斯卡哈·斯卡蒂.htm"
+          },
+          {
+            "kind": "development-image",
+            "document": "Fate_Domination-开发版",
+            "locator": "servant.skadi/斯卡哈·斯卡蒂"
+          }
+        ],
+        "acceptedCapability": "PR#466/f807936f26d3e61dc2454a59f918de073fcfeb4f"
+      },
+      "source": {
+        "htmPath": "chm-extract/斯卡哈·斯卡蒂.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_194314_611.png",
+        "reviewedAgainstImage": true,
+        "imageSha256": "efb99069bd0ecb90cf6af291099f2a704b24e725aa296e3b5b897c542b8abf26"
+      }
+    }
+  ],
+  "openQuestions": [
+    "BLOCKED_RUNTIME (SKA-S1-01): sc-skadi-1 大神的睿智属性组合路由至 sc-skadi-2 原初之卢恩各子效果及前哨阶段洗回待 A 线 Runtime（原初之卢恩的启明/死棘/秘仪子能力已在 B93 接入并验证）。"
+  ]
+}
