@@ -1,0 +1,506 @@
+[
+  {
+    "id": "servant.chiron",
+    "htm": "chm-extract/喀戎.htm",
+    "p": "chm-extract/图包/ScreenShot_2025-11-01_154509_940.png",
+    "artSha256": "c0c513be1eab76abbfc9d9d2e5e7f5a16e2ca13c7efe59bf168b0883ff5c9b74",
+    "printed": {
+      "strength": [
+        2,
+        2,
+        5,
+        5
+      ],
+      "agility": [
+        2,
+        2,
+        3,
+        5,
+        5
+      ],
+      "magecraft": [
+        2
+      ],
+      "named": [
+        "luck",
+        "surveil"
+      ]
+    },
+    "size": 12,
+    "compilerExit": 1,
+    "compilerCause": [
+      "Error: Executable compilation rejected unsupported semantics:",
+      "servant.chiron.skill.sc-chiron-3:sc-chiron-3.add-to-attack:cost[0].amount.formulaRef: Unmapped formula reference",
+      "servant.chiron.skill.sc-chiron-2:sc-chiron-2.exchange.strength:effects[0].type: Unmapped type: exchange_cards_to_hands",
+      "servant.chiron.skill.sc-chiron-2:sc-chiron-2.exchange.strength:bindings.read: Unsupported snapshot source: target.base_power",
+      "servant.chiron.skill.sc-chiron-2:sc-chiron-2.exchange.strength:bindings.read: Unsupported snapshot source: target.base_power",
+      "servant.chiron.skill.sc-chiron-2:sc-chiron-2.exchange.strength:targets.constraints[0].type: Unmapped type: controlled_by_battle_participant",
+      "servant.chiron.skill.sc-chiron-2:sc-chiron-2.exchange.strength:targets.constraints[0].type: Unmapped type: controlled_by_battle_participant",
+      "servant.chiron.skill.sc-chiron-2:sc-chiron-2.exchange.quick:effects[0].type: Unmapped type: exchange_cards_to_hands",
+      "servant.chiron.skill.sc-chiron-2:sc-chiron-2.exchange.quick:bindings.read: Unsupported snapshot source: target.base_power",
+      "servant.chiron.skill.sc-chiron-2:sc-chiron-2.exchange.quick:bindings.read: Unsupported snapshot source: target.base_power",
+      "servant.chiron.skill.sc-chiron-2:sc-chiron-2.exchange.quick:targets.constraints[0].type: Unmapped type: controlled_by_battle_participant",
+      "servant.chiron.skill.sc-chiron-2:sc-chiron-2.exchange.quick:targets.constraints[0].type: Unmapped type: controlled_by_battle_participant",
+      "servant.chiron.skill.sc-chiron-2:sc-chiron-2.exchange.agility:effects[0].type: Unmapped type: exchange_cards_to_hands",
+      "servant.chiron.skill.sc-chiron-2:sc-chiron-2.exchange.agility:bindings.read: Unsupported snapshot source: target.base_power",
+      "servant.chiron.skill.sc-chiron-2:sc-chiron-2.exchange.agility:bindings.read: Unsupported snapshot source: target.base_power",
+      "servant.chiron.skill.sc-chiron-2:sc-chiron-2.exchange.agility:targets.constraints[0].type: Unmapped type: controlled_by_battle_participant",
+      "servant.chiron.skill.sc-chiron-2:sc-chiron-2.exchange.agility:targets.constraints[0].type: Unmapped type: controlled_by_battle_participant",
+      "servant.chiron.skill.sc-chiron-2:sc-chiron-2.exchange.magic:effects[0].type: Unmapped type: exchange_cards_to_hands",
+      "servant.chiron.skill.sc-chiron-2:sc-chiron-2.exchange.magic:bindings.read: Unsupported snapshot source: target.base_power",
+      "servant.chiron.skill.sc-chiron-2:sc-chiron-2.exchange.magic:bindings.read: Unsupported snapshot source: target.base_power",
+      "servant.chiron.skill.sc-chiron-2:sc-chiron-2.exchange.magic:targets.constraints[0].type: Unmapped type: controlled_by_battle_participant",
+      "servant.chiron.skill.sc-chiron-2:sc-chiron-2.exchange.magic:targets.constraints[0].type: Unmapped type: controlled_by_battle_participant",
+      "servant.chiron.skill.sc-chiron-2:sc-chiron-2.exchange.special:effects[0].type: Unmapped type: exchange_cards_to_hands",
+      "servant.chiron.skill.sc-chiron-2:sc-chiron-2.exchange.special:bindings.read: Unsupported snapshot source: target.base_power",
+      "servant.chiron.skill.sc-chiron-2:sc-chiron-2.exchange.special:bindings.read: Unsupported snapshot source: target.base_power",
+      "servant.chiron.skill.sc-chiron-2:sc-chiron-2.exchange.special:targets.constraints[0].type: Unmapped type: controlled_by_battle_participant",
+      "servant.chiron.skill.sc-chiron-2:sc-chiron-2.exchange.special:targets.constraints[0].type: Unmapped type: controlled_by_battle_participant",
+      "servant.chiron.skill.sc-chiron-2:sc-chiron-2.exchange.np:effects[0].type: Unmapped type: exchange_cards_to_hands",
+      "servant.chiron.skill.sc-chiron-2:sc-chiron-2.exchange.np:bindings.read: Unsupported snapshot source: target.base_power",
+      "servant.chiron.skill.sc-chiron-2:sc-chiron-2.exchange.np:bindings.read: Unsupported snapshot source: target.base_power",
+      "servant.chiron.skill.sc-chiron-2:sc-chiron-2.exchange.np:targets.constraints[0].type: Unmapped type: controlled_by_battle_participant",
+      "servant.chiron.skill.sc-chiron-2:sc-chiron-2.exchange.np:targets.constraints[0].type: Unmapped type: controlled_by_battle_participant"
+    ],
+    "verification": "PRINTED_DECK_TYPED_MAPPING_VERIFIED_RUNTIME_BLOCKER",
+    "definitionMapping": {
+      "card.cardb1": 2,
+      "card.cardb4": 5,
+      "card.cardq1": 2,
+      "card.cardq2": 3,
+      "card.cardq4": 5,
+      "card.carda1": 2
+    }
+  },
+  {
+    "id": "servant.robin",
+    "htm": "chm-extract/罗宾汉.htm",
+    "p": "chm-extract/图包/ScreenShot_2025-11-01_154603_355.png",
+    "artSha256": "ba6702e6c128576afb7e2f2c32fe57e5ff83e3080ef9d308ffa58ad72e4f4410",
+    "printed": {
+      "strength": [],
+      "agility": [
+        2,
+        2,
+        3,
+        3,
+        3,
+        4
+      ],
+      "magecraft": [
+        2,
+        2,
+        3
+      ],
+      "named": [
+        "surveil",
+        "preparation",
+        "preparation"
+      ]
+    },
+    "size": 12,
+    "compilerExit": 1,
+    "compilerCause": [
+      "Error: Executable compilation rejected unsupported semantics:",
+      "servant.robin.skill.sc-robin-3:sc-robin-3.poison:effects[1].type: Unmapped type: apply_player_status",
+      "servant.robin.skill.sc-robin-3:sc-robin-3.poison:targets.constraints[0].type: Unmapped type: has_player_status"
+    ],
+    "verification": "PRINTED_DECK_TYPED_MAPPING_VERIFIED_RUNTIME_BLOCKER",
+    "definitionMapping": {
+      "card.cardq1": 2,
+      "card.cardq2": 3,
+      "card.cardq3": 4,
+      "card.carda1": 2,
+      "card.carda2": 3
+    }
+  },
+  {
+    "id": "servant.tristan",
+    "htm": "chm-extract/崔斯坦.htm",
+    "p": "chm-extract/图包/ScreenShot_2025-11-01_155627_723.png",
+    "artSha256": "f3563be322b8fe65ab5aff11ea97cf9243d0f2f561506a465c5a3d116c9ac7ad",
+    "printed": {
+      "strength": [
+        2,
+        2,
+        3
+      ],
+      "agility": [
+        2,
+        3,
+        3,
+        4,
+        4,
+        5
+      ],
+      "magecraft": [
+        2
+      ],
+      "named": [
+        "surveil",
+        "preparation"
+      ]
+    },
+    "size": 12,
+    "compilerExit": 0,
+    "compilerCause": "7 masters, 48 servants, 20 events, 0 blocking issues",
+    "verification": "COMPILED_NATIVE_DECK_ART_REVIEW_PENDING",
+    "definitionMapping": {
+      "card.cardb1": 2,
+      "card.cardb2": 3,
+      "card.cardq1": 2,
+      "card.cardq2": 3,
+      "card.cardq3": 4,
+      "card.cardq4": 5,
+      "card.carda1": 2
+    },
+    "authoringFix": "Restore two explicit printedClause strings; exact clause from matching tracked test fixture; no execution nodes changed."
+  },
+  {
+    "id": "servant.iskandar",
+    "htm": "chm-extract/伊斯坎达尔.htm",
+    "p": "chm-extract/图包/ScreenShot_2025-11-01_163842_910.png",
+    "artSha256": "e2d4a51ae91b21408e4917af389bf4b8698a827f55e263b33340dd16487a55f9",
+    "printed": {
+      "strength": [
+        2,
+        2,
+        3,
+        3,
+        4,
+        5
+      ],
+      "agility": [
+        2,
+        3,
+        4
+      ],
+      "magecraft": [
+        3
+      ],
+      "named": [
+        "surveil",
+        "luck"
+      ]
+    },
+    "size": 12,
+    "compilerExit": 1,
+    "compilerCause": [
+      "Error: Executable compilation rejected unsupported semantics:",
+      "servant.iskandar.skill.sc-iskandar-1:sc-iskandar-1.summon-mount:interaction.gateway: Unsupported private optional hand-play interaction semantic shape",
+      "servant.iskandar.skill.sc-iskandar-2:sc-iskandar-2.event-replacement:effects[0].type: Unmapped type: replace_location_event_from_deck"
+    ],
+    "verification": "PRINTED_DECK_TYPED_MAPPING_VERIFIED_RUNTIME_BLOCKER",
+    "definitionMapping": {
+      "card.cardb1": 2,
+      "card.cardb2": 3,
+      "card.cardb3": 4,
+      "card.cardb4": 5,
+      "card.cardq1": 2,
+      "card.cardq2": 3,
+      "card.cardq3": 4,
+      "card.carda2": 3
+    }
+  },
+  {
+    "id": "servant.vlad",
+    "htm": "chm-extract/弗拉德三世.htm",
+    "p": "chm-extract/图包/ScreenShot_2025-11-01_111401_592.png",
+    "artSha256": "895e6481d97ad35641439c47665c02f77a922e2bc12bb051628b31fb338d1d69",
+    "printed": {
+      "strength": [
+        2,
+        2,
+        3
+      ],
+      "agility": [
+        2,
+        2,
+        3,
+        4,
+        5
+      ],
+      "magecraft": [],
+      "named": [
+        "luck",
+        "surveil",
+        "preparation",
+        "preparation"
+      ]
+    },
+    "size": 12,
+    "compilerExit": 1,
+    "compilerCause": [
+      "Error: Executable compilation rejected unsupported semantics:",
+      "servant.vlad.skill.sc-vlad-1:sc-vlad-1.defend:effects[1].type: Unmapped type: schedule_deployment_on_battle_win"
+    ],
+    "verification": "PRINTED_DECK_TYPED_MAPPING_VERIFIED_RUNTIME_BLOCKER",
+    "definitionMapping": {
+      "card.cardb1": 2,
+      "card.cardb2": 3,
+      "card.cardq1": 2,
+      "card.cardq2": 3,
+      "card.cardq3": 4,
+      "card.cardq4": 5
+    }
+  },
+  {
+    "id": "servant.medusa",
+    "htm": "chm-extract/美杜莎.htm",
+    "p": "chm-extract/图包/ScreenShot_2025-11-01_163744_063.png",
+    "artSha256": "f65c906620a8662bc9b85b7ca6c96f5c883711d4cb283ea98a66444466e6fe03",
+    "printed": {
+      "strength": [
+        2,
+        3,
+        5
+      ],
+      "agility": [
+        3,
+        3,
+        4,
+        5
+      ],
+      "magecraft": [
+        3,
+        3
+      ],
+      "named": [
+        "surveil",
+        "preparation",
+        "preparation"
+      ]
+    },
+    "size": 12,
+    "compilerExit": 1,
+    "compilerCause": [
+      "Error: Executable compilation rejected unsupported semantics:",
+      "servant.medusa.skill.sc-medusa-1:sc-medusa-1.summon-mount:interaction.gateway: Unsupported private optional hand-play interaction semantic shape",
+      "servant.medusa.skill.sc-medusa-2:sc-medusa-2.petrifying-mystic-eyes:effects[0].edge: Unmapped mechanic field",
+      "servant.medusa.skill.sc-medusa-2:sc-medusa-2.petrifying-mystic-eyes:effects[0].type: Unmapped type: schedule_at_phase",
+      "servant.medusa.skill.sc-medusa-2:sc-medusa-2.petrifying-mystic-eyes:targets.constraints[0].type: Unmapped type: opponent_lacks_round_attack_attribute"
+    ],
+    "verification": "PRINTED_DECK_TYPED_MAPPING_VERIFIED_RUNTIME_BLOCKER",
+    "definitionMapping": {
+      "card.cardb1": 2,
+      "card.cardb2": 3,
+      "card.cardb4": 5,
+      "card.cardq2": 3,
+      "card.cardq3": 4,
+      "card.cardq4": 5,
+      "card.carda2": 3
+    }
+  },
+  {
+    "id": "servant.nero",
+    "htm": "chm-extract/尼禄·克劳狄乌斯.htm",
+    "p": "chm-extract/图包/ScreenShot_2025-10-31_183212_887.png",
+    "artSha256": "958a47a5b8839416106fd0e1b39ad0159f0284d902248b6f239537093c6cf2cd",
+    "printed": {
+      "strength": [
+        2,
+        3,
+        4,
+        5,
+        5
+      ],
+      "agility": [
+        2,
+        3,
+        4,
+        5
+      ],
+      "magecraft": [
+        2,
+        3
+      ],
+      "named": [
+        "luck"
+      ]
+    },
+    "size": 12,
+    "compilerExit": 1,
+    "compilerCause": [
+      "Error: Executable compilation rejected unsupported semantics:",
+      "servant.nero.skill.sc-nero-2:sc-nero-2.primordial-fire:interaction.gateway: Unsupported private optional hand-play interaction semantic shape",
+      "servant.nero.skill.sc-nero-3:sc-nero-3.emperor-privilege:effects[0].branches[0].then[0].position: Unmapped mechanic field",
+      "servant.nero.skill.sc-nero-3:sc-nero-3.emperor-privilege:effects[0].branches[0].then[0].type: Unmapped type: schedule_round_turn_order_position",
+      "servant.nero.skill.sc-nero-3:sc-nero-3.emperor-privilege:effects[0].branches[1].then[0].position: Unmapped mechanic field",
+      "servant.nero.skill.sc-nero-3:sc-nero-3.emperor-privilege:effects[0].branches[1].then[0].type: Unmapped type: schedule_round_turn_order_position"
+    ],
+    "verification": "PRINTED_DECK_TYPED_MAPPING_VERIFIED_RUNTIME_BLOCKER",
+    "definitionMapping": {
+      "card.cardb1": 2,
+      "card.cardb2": 3,
+      "card.cardb3": 4,
+      "card.cardb4": 5,
+      "card.cardq1": 2,
+      "card.cardq2": 3,
+      "card.cardq3": 4,
+      "card.cardq4": 5,
+      "card.carda1": 2,
+      "card.carda2": 3
+    }
+  },
+  {
+    "id": "servant.cu",
+    "htm": "chm-extract/库·丘林.htm",
+    "p": "chm-extract/图包/ScreenShot_2025-11-01_111054_633.png",
+    "artSha256": "b7838b3bfa46442ffd8678ce1ef7148835c38a5eeb2c31faf7f0c0b63ad50ddf",
+    "printed": {
+      "strength": [
+        2,
+        3
+      ],
+      "agility": [
+        2,
+        4,
+        4,
+        4,
+        5
+      ],
+      "magecraft": [
+        2,
+        4,
+        5
+      ],
+      "named": [
+        "surveil",
+        "surveil"
+      ]
+    },
+    "size": 12,
+    "compilerExit": 1,
+    "compilerCause": [
+      "Error: Executable compilation rejected unsupported semantics:",
+      "servant.cu.skill.sc-cu-1:sc-cu-1.cost-increase:effects[0].type: Unmapped type: increase_this_card_mana_cost",
+      "servant.cu.skill.sc-cu-3:sc-cu-3.gouging-soaring-spear:effects[0].amount.var: Unbound server metric or variable: battle_opponent_count",
+      "servant.cu.skill.sc-cu-3:sc-cu-3.gouging-soaring-spear:effects[1].branches[0].then[0].player: Only controller resource/movement effects are supported",
+      "servant.cu.skill.sc-cu-3:sc-cu-3.gouging-soaring-spear:effects[1].branches[0].then[0].amount.args[0].var: Unbound server metric or variable: battle_opponent_count"
+    ],
+    "verification": "PRINTED_DECK_TYPED_MAPPING_VERIFIED_RUNTIME_BLOCKER",
+    "definitionMapping": {
+      "card.cardb1": 2,
+      "card.cardb2": 3,
+      "card.cardq1": 2,
+      "card.cardq3": 4,
+      "card.cardq4": 5,
+      "card.carda1": 2,
+      "card.carda3": 4,
+      "card.carda4": 5
+    }
+  },
+  {
+    "id": "servant.shuten",
+    "htm": "chm-extract/酒吞童子1.htm",
+    "p": "chm-extract/图包/ScreenShot_2025-11-01_213152_304.png",
+    "artSha256": "414a75e1d6a2a5b237e8943a26440d826c1b0908edff8c23527b695acf625354",
+    "printed": {
+      "strength": [
+        2,
+        3,
+        4,
+        5
+      ],
+      "agility": [
+        2,
+        3
+      ],
+      "magecraft": [
+        2,
+        3,
+        5
+      ],
+      "named": [
+        "luck",
+        "luck",
+        "surveil"
+      ]
+    },
+    "size": 12,
+    "compilerExit": 1,
+    "compilerCause": [
+      "Error: Executable compilation rejected unsupported semantics:",
+      "servant.shuten.skill.sc-shuten-1:sc-shuten-1.place-banquet:effects[0].type: Unmapped type: place_source_card_at_battlefield",
+      "servant.shuten.skill.sc-shuten-1:sc-shuten-1.place-banquet:targets.constraints[0].type: Unmapped type: any_battlefield",
+      "servant.shuten.skill.sc-shuten-1:sc-shuten-1.cost-aura:ruleModifiers: Unmapped rule or operation",
+      "servant.shuten.skill.sc-shuten-1:sc-shuten-1.cost-aura:ruleModifiers.lifecycle: Modifier requires lifecycle",
+      "servant.shuten.skill.sc-shuten-1:sc-shuten-1.cost-aura:ruleModifiers.scope.object: Unmapped modifier scope",
+      "servant.shuten.skill.sc-shuten-1:sc-shuten-1.battle-end-vp:effects[0].type: Unmapped type: grant_vp_to_players_at_source_battlefield",
+      "servant.shuten.skill.sc-shuten-1:sc-shuten-1.round-cleanup:effects[0].type: Unmapped type: return_source_card_to_skill",
+      "servant.shuten.skill.sc-shuten-2:sc-shuten-2.delirium:effects[0].type: Unmapped type: grant_per_game_play_limit_to_active_basic_attacks_at_source_battlefield",
+      "servant.shuten.skill.sc-shuten-3:sc-shuten-3.bone-collector:effects[0].numerator: Unmapped mechanic field",
+      "servant.shuten.skill.sc-shuten-3:sc-shuten-3.bone-collector:effects[0].denominator: Unmapped mechanic field",
+      "servant.shuten.skill.sc-shuten-3:sc-shuten-3.bone-collector:effects[0].defeatIfEmpty: Unmapped mechanic field",
+      "servant.shuten.skill.sc-shuten-3:sc-shuten-3.bone-collector:effects[0].type: Unmapped type: remove_top_starting_deck_fraction_and_defeat_if_empty",
+      "servant.shuten.skill.sc-shuten-3:sc-shuten-3.bone-collector:targets.constraints[1].type: Unmapped type: same_location_as_controller"
+    ],
+    "verification": "PRINTED_DECK_TYPED_MAPPING_VERIFIED_RUNTIME_BLOCKER",
+    "definitionMapping": {
+      "card.cardb1": 2,
+      "card.cardb2": 3,
+      "card.cardb3": 4,
+      "card.cardb4": 5,
+      "card.cardq1": 2,
+      "card.cardq2": 3,
+      "card.carda1": 2,
+      "card.carda2": 3,
+      "card.carda4": 5
+    }
+  },
+  {
+    "id": "servant.sitonai",
+    "htm": "chm-extract/志度内.htm",
+    "p": "chm-extract/图包/ScreenShot_2025-11-01_164918_981.png",
+    "artSha256": "e78d0fe36ee0fcbef355b0df8c4f28f87c08ba50a557f3d2745b6b2d5a1cdb2b",
+    "printed": {
+      "strength": [
+        2,
+        3,
+        4,
+        9
+      ],
+      "agility": [
+        3
+      ],
+      "magecraft": [
+        2,
+        3,
+        3,
+        4
+      ],
+      "named": [
+        "luck",
+        "surveil",
+        "preparation"
+      ]
+    },
+    "size": 12,
+    "verification": "PRINTED_DECK_TYPED_MAPPING_VERIFIED_RUNTIME_BLOCKER",
+    "definitionMapping": {
+      "card.cardb1": 2,
+      "card.cardb2": 3,
+      "card.cardb3": 4,
+      "card.cardb6": 9,
+      "card.cardq2": 3,
+      "card.carda1": 2,
+      "card.carda2": 3,
+      "card.carda3": 4
+    },
+    "compilerExit": 1,
+    "compilerCause": [
+      "Error: Executable compilation rejected unsupported semantics:",
+      "servant.sitonai.skill.sc-sitonai-1:sc-sitonai-1.combination-join:effects[0].type: Unmapped type: join_source_skill_card_to_attack",
+      "servant.sitonai.skill.sc-sitonai-1:sc-sitonai-1.combination-join:conditions[0].firstAttribute: Unmapped mechanic field",
+      "servant.sitonai.skill.sc-sitonai-1:sc-sitonai-1.combination-join:conditions[0].secondAttribute: Unmapped mechanic field",
+      "servant.sitonai.skill.sc-sitonai-1:sc-sitonai-1.combination-join:conditions[0].distinctCards: Unmapped mechanic field",
+      "servant.sitonai.skill.sc-sitonai-1:sc-sitonai-1.combination-join:conditions[0].type: Unmapped type: controller_active_attacks_exact_distinct_attribute_pair",
+      "servant.sitonai.skill.sc-sitonai-2:sc-sitonai-2.freeze-draw:effects[0].resource: Unmapped mechanic field",
+      "servant.sitonai.skill.sc-sitonai-2:sc-sitonai-2.freeze-draw:effects[0].roundsAfterCurrent: Unmapped mechanic field",
+      "servant.sitonai.skill.sc-sitonai-2:sc-sitonai-2.freeze-draw:effects[0].type: Unmapped type: suppress_all_active_players_resource_through_round",
+      "servant.sitonai.skill.sc-sitonai-2:sc-sitonai-2.freeze-mana-gain:effects[0].resource: Unmapped mechanic field",
+      "servant.sitonai.skill.sc-sitonai-2:sc-sitonai-2.freeze-mana-gain:effects[0].roundsAfterCurrent: Unmapped mechanic field",
+      "servant.sitonai.skill.sc-sitonai-2:sc-sitonai-2.freeze-mana-gain:effects[0].type: Unmapped type: suppress_all_active_players_resource_through_round"
+    ]
+  }
+]

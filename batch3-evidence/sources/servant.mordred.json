@@ -1,0 +1,574 @@
+{
+  "schemaVersion": "fd-card-authoring-v1",
+  "archiveType": "servant_skill_card_archive",
+  "id": "servant.mordred",
+  "name": "莫德雷德",
+  "class": "Saber",
+  "deck": [
+    {
+      "cardId": "card.cardb1",
+      "source": "references/fate-domination-b2f9fa1/src/content/generated/legacy-content.json#servant.mordred.deck"
+    },
+    {
+      "cardId": "card.cardb2",
+      "source": "references/fate-domination-b2f9fa1/src/content/generated/legacy-content.json#servant.mordred.deck"
+    },
+    {
+      "cardId": "card.cardb3",
+      "source": "references/fate-domination-b2f9fa1/src/content/generated/legacy-content.json#servant.mordred.deck"
+    },
+    {
+      "cardId": "card.cardb4",
+      "source": "references/fate-domination-b2f9fa1/src/content/generated/legacy-content.json#servant.mordred.deck"
+    },
+    {
+      "cardId": "card.cardb4",
+      "source": "references/fate-domination-b2f9fa1/src/content/generated/legacy-content.json#servant.mordred.deck"
+    },
+    {
+      "cardId": "card.cardb4",
+      "source": "references/fate-domination-b2f9fa1/src/content/generated/legacy-content.json#servant.mordred.deck"
+    },
+    {
+      "cardId": "card.cardq1",
+      "source": "references/fate-domination-b2f9fa1/src/content/generated/legacy-content.json#servant.mordred.deck"
+    },
+    {
+      "cardId": "card.cardq1",
+      "source": "references/fate-domination-b2f9fa1/src/content/generated/legacy-content.json#servant.mordred.deck"
+    },
+    {
+      "cardId": "card.cardq2",
+      "source": "references/fate-domination-b2f9fa1/src/content/generated/legacy-content.json#servant.mordred.deck"
+    },
+    {
+      "cardId": "card.cardluck",
+      "source": "references/fate-domination-b2f9fa1/src/content/generated/legacy-content.json#servant.mordred.deck"
+    },
+    {
+      "cardId": "card.cardluck",
+      "source": "references/fate-domination-b2f9fa1/src/content/generated/legacy-content.json#servant.mordred.deck"
+    },
+    {
+      "cardId": "card.cardsurveil",
+      "source": "references/fate-domination-b2f9fa1/src/content/generated/legacy-content.json#servant.mordred.deck"
+    }
+  ],
+  "cards": [
+    {
+      "id": "servant.mordred.skill.sc-mordred-3",
+      "name": "对魔力（saber class）",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.mordred"
+      },
+      "printedText": "宝具绽放-被动/战斗阶段：若你于本回合打出了你战斗中魔力消耗最高的宝具攻击，获得1点战果。\n若其消耗≥4，你额外获得1点战果。\n魔术抗性-战斗阶段：将与你位于同一战场的交战对手控制的魔术属性攻击威力设置为0。",
+      "cardFace": {
+        "typeLabel": "特殊",
+        "attributes": [
+          "特殊"
+        ],
+        "cost": 3,
+        "basePower": 3
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "id": "sc-mordred-3.noble-bloom",
+          "kind": "optional_trigger",
+          "printedClause": "宝具绽放-被动/战斗阶段：若你于本回合打出了你战斗中魔力消耗最高的宝具攻击，获得1点战果。\n若其消耗≥4，你额外获得1点战果。",
+          "activation": {
+            "phase": "combat",
+            "trigger": "after_battle_result_determined"
+          },
+          "responseWindow": {
+            "opens": "after_battle_result_determined"
+          },
+          "conditions": [
+            {
+              "type": "controller_played_highest_cost_noble_phantasm_in_battle_this_round"
+            },
+            {
+              "type": "or",
+              "conditions": [
+                {
+                  "type": "source_card_in_zone",
+                  "zone": "hand"
+                },
+                {
+                  "type": "source_card_in_zone",
+                  "zone": "skill"
+                },
+                {
+                  "type": "source_card_in_zone",
+                  "zone": "attack_area"
+                }
+              ]
+            }
+          ],
+          "limit": {
+            "type": "per_round",
+            "uses": 1,
+            "scope": "this_card"
+          },
+          "effects": [
+            {
+              "type": "branch",
+              "branches": [
+                {
+                  "if": {
+                    "type": "highest_cost_noble_phantasm_cost_at_least",
+                    "value": 4
+                  },
+                  "then": [
+                    {
+                      "type": "adjust_victory_points",
+                      "player": "controller",
+                      "amount": 2
+                    }
+                  ]
+                },
+                {
+                  "else": [
+                    {
+                      "type": "adjust_victory_points",
+                      "player": "controller",
+                      "amount": 1
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "sc-mordred-3.magic-resistance",
+          "kind": "phase_action",
+          "printedClause": "魔术抗性-战斗阶段：将与你位于同一战场的交战对手控制的魔术属性攻击威力设置为0。",
+          "activation": {
+            "phase": "combat",
+            "opens": "controller_combat_action_window",
+            "requiresSourceState": "active"
+          },
+          "conditions": [
+            {
+              "type": "controller_at_battlefield"
+            }
+          ],
+          "ruleModifiers": [
+            {
+              "id": "sc-mordred-3.zero-magic",
+              "operation": "set",
+              "rule": "attack.currentPower",
+              "scope": {
+                "controller": "engaged_opponents_same_battlefield",
+                "object": "attack_card",
+                "constraints": [
+                  {
+                    "type": "has_attribute",
+                    "attribute": "魔术"
+                  },
+                  {
+                    "type": "in_zone",
+                    "zone": "attack_area"
+                  },
+                  {
+                    "type": "card_active"
+                  }
+                ]
+              },
+              "value": 0,
+              "lifecycle": {
+                "duration": "this_round"
+              }
+            }
+          ],
+          "effects": [],
+          "execution": {
+            "mode": "automatic"
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "chm",
+          "document": "FD全卡图鉴V2.0.chm",
+          "category": "servant/english",
+          "page": "莫德雷德.htm",
+          "locator": "从者/剑士/英文版/莫德雷德.htm"
+        },
+        {
+          "kind": "development-image",
+          "document": "Fate_Domination-开发版",
+          "category": "servant",
+          "page": "images/servants/莫德雷德.png",
+          "locator": "servant.mordred/莫德雷德"
+        }
+      ],
+      "source": {
+        "jsonPath": "references/fate-domination-b2f9fa1/src/content/generated/legacy-content.json#servant.mordred.skill.sc-mordred-3",
+        "sourceSha256": "f52adc1426805e9cb5908ab79eea8b0d3f2f51d589cc243e04a6a1c1ff56bb66",
+        "printedTextSha256": "8a6da48db16868ce5d5766fa7ff05c00b2c392f715106f869cb59aaabee65ffc",
+        "htmPath": "chm-extract/莫德雷德.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-10-31_183120_208.png",
+        "imageIndex": 4,
+        "imageSha256": "230c8144285717e01a3ad67977022cd463136456d0887885f14d3fa5b104516b",
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "servant.mordred.skill.sc-mordred-1",
+      "name": "隐藏不贞的头盔",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.mordred"
+      },
+      "printedText": "行动阶段：隐藏你的从者真名。\n战斗阶段：你可以关闭本牌并打出另一张牌，支付其花费并使用其行动阶段的效果。",
+      "cardFace": {
+        "typeLabel": "特殊",
+        "attributes": [
+          "特殊"
+        ],
+        "cost": 1,
+        "basePower": 2
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "id": "servant.mordred.skill.sc-mordred-1.hide-name",
+          "kind": "phase_action",
+          "printedClause": "行动阶段：隐藏你的从者真名。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window",
+            "requiresSourceState": "active"
+          },
+          "conditions": [],
+          "targets": [],
+          "cost": [],
+          "effects": [
+            {
+              "type": "hide_servant_true_name"
+            }
+          ],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "servant.mordred.skill.sc-mordred-1.close-and-play",
+          "kind": "phase_action",
+          "printedClause": "战斗阶段：你可以关闭本牌并打出另一张牌，支付其花费并使用其行动阶段的效果。",
+          "activation": {
+            "phase": "combat",
+            "opens": "controller_combat_action_window",
+            "requiresSourceState": "active"
+          },
+          "conditions": [],
+          "targets": [],
+          "cost": [],
+          "effects": [],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "unsupported",
+            "reason": "Existing owner optional hand-play envelope is action-phase/basic-limited; need exact combat self-close -> paid arbitrary card -> action ability continuation with rollback, no broadened gateway.",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "authoringStatus": "PARTIAL_TYPED_CLAUSES_STRICT_ADMISSION_BLOCKED",
+      "source": {
+        "jsonPath": "references/fate-domination-b2f9fa1/src/content/generated/legacy-content.json#servant.mordred.skill.sc-mordred-1",
+        "sourceSha256": "f52adc1426805e9cb5908ab79eea8b0d3f2f51d589cc243e04a6a1c1ff56bb66",
+        "sourceRefs": [
+          {
+            "kind": "chm",
+            "document": "FD全卡图鉴V2.0.chm",
+            "category": "servant/english",
+            "page": "莫德雷德.htm",
+            "locator": "从者/剑士/英文版/莫德雷德.htm"
+          },
+          {
+            "kind": "development-image",
+            "document": "Fate_Domination-开发版",
+            "category": "servant",
+            "page": "images/servants/莫德雷德.png",
+            "locator": "servant.mordred/莫德雷德"
+          }
+        ],
+        "printedTextSha256": "de1e933bee541c3922e6ebd5f3874cc66f5db442f0bd268c8022266d461cefbe",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-10-31_183321_671.png",
+        "imageIndex": 2,
+        "imageSha256": "fe410eae584ffb41d97b0f8d5521f7bd4c09b3915b44b874b58c5d5749cab335",
+        "htmPath": "chm-extract/莫德雷德.htm",
+        "reviewedAgainstImage": true,
+        "verifiedAssetRoot": "D:\\fd-validation\\b67-execution-plan-20261117\\source-assets",
+        "recoveredArchive": "D:/FD全卡图鉴V1.0.chm",
+        "versionNote": "Exact actual image text/face checked; no assumed filenameV1/V2 equivalence"
+      }
+    },
+    {
+      "id": "servant.mordred.skill.sc-mordred-2",
+      "name": "向端丽的吾父发起叛逆",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.mordred"
+      },
+      "printedText": "【真名解放】\n魔力放出-行动阶段：花费X点魔力，此牌获得+2X威力（X至多为10）。若你战败，恢复因魔力放出消耗的魔力的一半（向上取整），该恢复效果不能被任何方式阻止。",
+      "cardFace": {
+        "typeLabel": "力量/宝具",
+        "attributes": [
+          "力量",
+          "宝具"
+        ],
+        "cost": 1,
+        "basePower": 1
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "id": "servant.mordred.skill.sc-mordred-2.release",
+          "kind": "declaration_reveal",
+          "printedClause": "【真名解放】",
+          "activation": {
+            "trigger": "on_use_declared",
+            "opens": "immediate"
+          },
+          "conditions": [],
+          "targets": [],
+          "cost": [],
+          "effects": [
+            {
+              "type": "reveal_information",
+              "subject": "controller.servant",
+              "scope": "servant_package"
+            }
+          ],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "servant.mordred.skill.sc-mordred-2.mana-burst",
+          "kind": "phase_action",
+          "printedClause": "魔力放出-行动阶段：花费X点魔力，此牌获得+2X威力（X至多为10）。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window",
+            "requiresSourceState": "active"
+          },
+          "conditions": [],
+          "targets": [],
+          "cost": [
+            {
+              "type": "pay_mana",
+              "amount": {
+                "var": "X",
+                "constraints": [
+                  {
+                    "type": "integer",
+                    "min": 0,
+                    "max": 10
+                  },
+                  {
+                    "type": "lte",
+                    "left": "X",
+                    "right": {
+                      "var": "controller.availableMana"
+                    }
+                  }
+                ]
+              }
+            }
+          ],
+          "effects": [
+            {
+              "type": "store_card_value",
+              "id": "burst-paid",
+              "value": {
+                "var": "X"
+              }
+            },
+            {
+              "type": "create_modifier",
+              "modifier": {
+                "type": "power_bonus",
+                "operation": "add",
+                "amount": {
+                  "op": "multiply",
+                  "args": [
+                    2,
+                    {
+                      "var": "X"
+                    }
+                  ]
+                },
+                "duration": "this_round",
+                "scope": {
+                  "subject": "source_card"
+                }
+              }
+            }
+          ],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "servant.mordred.skill.sc-mordred-2.unpreventable-loss-refund",
+          "kind": "forced_trigger",
+          "printedClause": "若你战败，恢复因魔力放出消耗的魔力的一半（向上取整），该恢复效果不能被任何方式阻止。",
+          "activation": {
+            "trigger": "after_controller_loses_battle",
+            "requiresSourceState": "active"
+          },
+          "conditions": [],
+          "targets": [],
+          "cost": [],
+          "effects": [],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "unsupported",
+            "reason": "Must consume actual burst payment after real loss and bypass only mana-gain prevention for this printed exception; generic adjust_mana/grantMana cannot be assumed unpreventable. Preserve exact source and once/result receipt.",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "authoringStatus": "PARTIAL_TYPED_CLAUSES_STRICT_ADMISSION_BLOCKED",
+      "source": {
+        "jsonPath": "references/fate-domination-b2f9fa1/src/content/generated/legacy-content.json#servant.mordred.skill.sc-mordred-2",
+        "sourceSha256": "f52adc1426805e9cb5908ab79eea8b0d3f2f51d589cc243e04a6a1c1ff56bb66",
+        "sourceRefs": [
+          {
+            "kind": "chm",
+            "document": "FD全卡图鉴V2.0.chm",
+            "category": "servant/english",
+            "page": "莫德雷德.htm",
+            "locator": "从者/剑士/英文版/莫德雷德.htm"
+          },
+          {
+            "kind": "development-image",
+            "document": "Fate_Domination-开发版",
+            "category": "servant",
+            "page": "images/servants/莫德雷德.png",
+            "locator": "servant.mordred/莫德雷德"
+          }
+        ],
+        "printedTextSha256": "ccda6c81d54b17e13f9ce86386971a42ba7c13ae582b0500e9c83bc5b17c5b2a",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-10-31_183317_103.png",
+        "imageIndex": 1,
+        "imageSha256": "1f15776d715ea2d4b71a0a08945b568831dbb9fb3b58b08249ad619da5a9b613",
+        "htmPath": "chm-extract/莫德雷德.htm",
+        "reviewedAgainstImage": true,
+        "verifiedAssetRoot": "D:\\fd-validation\\b67-execution-plan-20261117\\source-assets",
+        "recoveredArchive": "D:/FD全卡图鉴V1.0.chm",
+        "versionNote": "Exact actual image text/face checked; no assumed filenameV1/V2 equivalence"
+      }
+    }
+  ],
+  "referenceMigration": {
+    "authoringSource": "references/fate-domination-b2f9fa1/src/content/generated/legacy-content.json",
+    "programSource": "references/fate-domination-b2f9fa1/docs/skill-rule-programs.json",
+    "existingTemplate": "data/authoring/servants/servant.artoria-alt.json",
+    "sourceTextVerifiedInJson": true,
+    "imagesViewed": false,
+    "newFields": false
+  },
+  "openQuestions": [
+    "尚未接入 servant.mordred.skill.sc-mordred-1（隐藏不贞的头盔）",
+    "尚未接入 servant.mordred.skill.sc-mordred-2（向端丽的吾父发起叛逆）"
+  ],
+  "adapterNotes": [
+    "复用已有对魔力字段；按原规则书§11.3，被动/战斗阶段无需先激活，仍可选择使用。基础1战果与>=4额外1战果合并一次结算，不拆开部分领取。",
+    "只完成本张共享技能，非完整从者包；保留其余技能待接入。",
+    "用户确认魔术抗性是本回合的战场光环。每次计算按双方当前参战地点及攻击状态设置魔术攻击威力，离开范围立即恢复。",
+    "Batch02 six real source definitions: every unmapped clause explicit unsupported; no production registration/complete-role credit; original classskill/deck preserved."
+  ],
+  "authoringStatus": "THREE_SOURCE_SKILLS_PRESENT_PARTIAL_TYPED_STRICT_BLOCKED",
+  "unmappedAbilityClauses": [
+    {
+      "cardId": "servant.mordred.skill.sc-mordred-1",
+      "abilityId": "servant.mordred.skill.sc-mordred-1.close-and-play",
+      "printedText": "战斗阶段：你可以关闭本牌并打出另一张牌，支付其花费并使用其行动阶段的效果。",
+      "missingRuntimeConsumer": "Existing owner optional hand-play envelope is action-phase/basic-limited; need exact combat self-close -> paid arbitrary card -> action ability continuation with rollback, no broadened gateway.",
+      "closestConsumer": "interaction-gateway.isOwnerOptionalHandPlaySemantic; interpreter.playBatch/effectiveActivationPhase",
+      "state": "WAIT_A_EXACT_COMPOSITION",
+      "resumeCondition": "A confirms exact existing combination or reviewed Consumer implementation; no B Runtimechanges",
+      "proposedPrimitive": null
+    },
+    {
+      "cardId": "servant.mordred.skill.sc-mordred-2",
+      "abilityId": "servant.mordred.skill.sc-mordred-2.unpreventable-loss-refund",
+      "printedText": "若你战败，恢复因魔力放出消耗的魔力的一半（向上取整），该恢复效果不能被任何方式阻止。",
+      "missingRuntimeConsumer": "Must consume actual burst payment after real loss and bypass only mana-gain prevention for this printed exception; generic adjust_mana/grantMana cannot be assumed unpreventable. Preserve exact source and once/result receipt.",
+      "closestConsumer": "interpreter.pay_mana/store_card_value/adjust_mana; core/rule-overrides.grantMana",
+      "state": "WAIT_A_EXACT_COMPOSITION",
+      "resumeCondition": "A confirms exact existing combination or reviewed Consumer implementation; no B Runtimechanges",
+      "proposedPrimitive": null
+    }
+  ]
+}

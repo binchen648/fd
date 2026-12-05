@@ -1,0 +1,530 @@
+{
+  "schemaVersion": "fd-card-authoring-v1",
+  "archiveType": "servant_skill_card_archive",
+  "id": "servant.arthur",
+  "name": "亚瑟·潘德拉贡[Prototype]",
+  "class": "Saber",
+  "deck": [
+    {
+      "cardId": "card.cardb2",
+      "source": "references/fate-domination-b2f9fa1/src/content/generated/legacy-content.json#servant.arthur.deck"
+    },
+    {
+      "cardId": "card.cardb3",
+      "source": "references/fate-domination-b2f9fa1/src/content/generated/legacy-content.json#servant.arthur.deck"
+    },
+    {
+      "cardId": "card.cardb3",
+      "source": "references/fate-domination-b2f9fa1/src/content/generated/legacy-content.json#servant.arthur.deck"
+    },
+    {
+      "cardId": "card.cardb4",
+      "source": "references/fate-domination-b2f9fa1/src/content/generated/legacy-content.json#servant.arthur.deck"
+    },
+    {
+      "cardId": "card.cardb4",
+      "source": "references/fate-domination-b2f9fa1/src/content/generated/legacy-content.json#servant.arthur.deck"
+    },
+    {
+      "cardId": "card.cardq1",
+      "source": "references/fate-domination-b2f9fa1/src/content/generated/legacy-content.json#servant.arthur.deck"
+    },
+    {
+      "cardId": "card.cardq2",
+      "source": "references/fate-domination-b2f9fa1/src/content/generated/legacy-content.json#servant.arthur.deck"
+    },
+    {
+      "cardId": "card.carda1",
+      "source": "references/fate-domination-b2f9fa1/src/content/generated/legacy-content.json#servant.arthur.deck"
+    },
+    {
+      "cardId": "card.carda1",
+      "source": "references/fate-domination-b2f9fa1/src/content/generated/legacy-content.json#servant.arthur.deck"
+    },
+    {
+      "cardId": "card.cardluck",
+      "source": "references/fate-domination-b2f9fa1/src/content/generated/legacy-content.json#servant.arthur.deck"
+    },
+    {
+      "cardId": "card.cardsurveil",
+      "source": "references/fate-domination-b2f9fa1/src/content/generated/legacy-content.json#servant.arthur.deck"
+    },
+    {
+      "cardId": "card.cardsurveil",
+      "source": "references/fate-domination-b2f9fa1/src/content/generated/legacy-content.json#servant.arthur.deck"
+    }
+  ],
+  "cards": [
+    {
+      "id": "servant.arthur.skill.sc-arthur-3",
+      "name": "对魔力（saber class）",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.arthur"
+      },
+      "printedText": "宝具绽放-被动/战斗阶段：若你于本回合打出了你战斗中魔力消耗最高的宝具攻击，获得1点战果。\n若其消耗≥4，你额外获得1点战果。\n魔术抗性-战斗阶段：将与你位于同一战场的交战对手控制的魔术属性攻击威力设置为0。",
+      "cardFace": {
+        "typeLabel": "特殊",
+        "attributes": [
+          "特殊"
+        ],
+        "cost": 3,
+        "basePower": 3
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "id": "sc-arthur-3.noble-bloom",
+          "kind": "optional_trigger",
+          "printedClause": "宝具绽放-被动/战斗阶段：若你于本回合打出了你战斗中魔力消耗最高的宝具攻击，获得1点战果。\n若其消耗≥4，你额外获得1点战果。",
+          "activation": {
+            "phase": "combat",
+            "trigger": "after_battle_result_determined"
+          },
+          "responseWindow": {
+            "opens": "after_battle_result_determined"
+          },
+          "conditions": [
+            {
+              "type": "controller_played_highest_cost_noble_phantasm_in_battle_this_round"
+            },
+            {
+              "type": "or",
+              "conditions": [
+                {
+                  "type": "source_card_in_zone",
+                  "zone": "hand"
+                },
+                {
+                  "type": "source_card_in_zone",
+                  "zone": "skill"
+                },
+                {
+                  "type": "source_card_in_zone",
+                  "zone": "attack_area"
+                }
+              ]
+            }
+          ],
+          "limit": {
+            "type": "per_round",
+            "uses": 1,
+            "scope": "this_card"
+          },
+          "effects": [
+            {
+              "type": "branch",
+              "branches": [
+                {
+                  "if": {
+                    "type": "highest_cost_noble_phantasm_cost_at_least",
+                    "value": 4
+                  },
+                  "then": [
+                    {
+                      "type": "adjust_victory_points",
+                      "player": "controller",
+                      "amount": 2
+                    }
+                  ]
+                },
+                {
+                  "else": [
+                    {
+                      "type": "adjust_victory_points",
+                      "player": "controller",
+                      "amount": 1
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "sc-arthur-3.magic-resistance",
+          "kind": "phase_action",
+          "printedClause": "魔术抗性-战斗阶段：将与你位于同一战场的交战对手控制的魔术属性攻击威力设置为0。",
+          "activation": {
+            "phase": "combat",
+            "opens": "controller_combat_action_window",
+            "requiresSourceState": "active"
+          },
+          "conditions": [
+            {
+              "type": "controller_at_battlefield"
+            }
+          ],
+          "ruleModifiers": [
+            {
+              "id": "sc-arthur-3.zero-magic",
+              "operation": "set",
+              "rule": "attack.currentPower",
+              "scope": {
+                "controller": "engaged_opponents_same_battlefield",
+                "object": "attack_card",
+                "constraints": [
+                  {
+                    "type": "has_attribute",
+                    "attribute": "魔术"
+                  },
+                  {
+                    "type": "in_zone",
+                    "zone": "attack_area"
+                  },
+                  {
+                    "type": "card_active"
+                  }
+                ]
+              },
+              "value": 0,
+              "lifecycle": {
+                "duration": "this_round"
+              }
+            }
+          ],
+          "effects": [],
+          "execution": {
+            "mode": "automatic"
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "chm",
+          "document": "FD全卡图鉴V2.0.chm",
+          "category": "servant/english",
+          "page": "亚瑟·潘德拉贡[Prototype].htm",
+          "locator": "从者/剑士/英文版/亚瑟·潘德拉贡[Prototype].htm"
+        },
+        {
+          "kind": "development-image",
+          "document": "Fate_Domination-开发版",
+          "category": "servant",
+          "page": "images/servants/亚瑟·潘德拉贡[Prototype].png",
+          "locator": "servant.arthur/亚瑟·潘德拉贡[Prototype]"
+        }
+      ],
+      "source": {
+        "jsonPath": "references/fate-domination-b2f9fa1/src/content/generated/legacy-content.json#servant.arthur.skill.sc-arthur-3",
+        "sourceSha256": "f52adc1426805e9cb5908ab79eea8b0d3f2f51d589cc243e04a6a1c1ff56bb66",
+        "printedTextSha256": "8a6da48db16868ce5d5766fa7ff05c00b2c392f715106f869cb59aaabee65ffc",
+        "htmPath": "chm-extract/亚瑟·潘德拉贡[Prototype].htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-10-31_183120_208.png",
+        "imageIndex": 3,
+        "imageSha256": "230c8144285717e01a3ad67977022cd463136456d0887885f14d3fa5b104516b",
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "servant.arthur.skill.sc-arthur-2",
+      "name": "风王结界",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.arthur"
+      },
+      "printedText": "被动：该从者无法被真名解放。\n战斗阶段：将与你进行战斗的对手其力量属性攻击威力变为0。",
+      "cardFace": {
+        "typeLabel": "魔术/宝具",
+        "cost": 2,
+        "basePower": 2,
+        "attributes": [
+          "魔术",
+          "宝具"
+        ]
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "id": "sc-arthur-2.hidden-name",
+          "kind": "passive",
+          "printedClause": "被动：该从者无法被真名解放。",
+          "activation": {
+            "trigger": "while_active"
+          },
+          "ruleModifiers": [
+            {
+              "rule": "servant.trueNameReveal",
+              "operation": "forbid",
+              "scope": {
+                "subject": "source_card_owner"
+              }
+            }
+          ],
+          "lifecycle": {
+            "duration": "while_card_active",
+            "cleanup": "when_card_leaves_active_area"
+          },
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "sc-arthur-2.invisible-air",
+          "kind": "phase_action",
+          "printedClause": "战斗阶段：将与你进行战斗的对手其力量属性攻击威力变为0。",
+          "activation": {
+            "phase": "combat",
+            "opens": "controller_combat_action_window",
+            "requiresSourceState": "active"
+          },
+          "ruleModifiers": [
+            {
+              "rule": "attack.currentPower",
+              "operation": "set",
+              "value": 0,
+              "scope": {
+                "controller": "engaged_opponents_same_battlefield",
+                "object": "attack_card",
+                "constraints": [
+                  {
+                    "type": "has_attribute",
+                    "attribute": "力量"
+                  }
+                ]
+              }
+            }
+          ],
+          "lifecycle": {
+            "duration": "this_round",
+            "cleanup": "expire_after_duration"
+          },
+          "execution": {
+            "mode": "automatic"
+          }
+        }
+      ],
+      "source": {
+        "jsonPath": "references/fate-domination-b2f9fa1/src/content/generated/legacy-content.json#servant.arthur.skill.sc-arthur-2",
+        "sourceRefs": [
+          {
+            "kind": "chm",
+            "document": "FD全卡图鉴V2.0.chm",
+            "category": "servant/english",
+            "page": "亚瑟·潘德拉贡[Prototype].htm",
+            "locator": "从者/剑士/英文版/亚瑟·潘德拉贡[Prototype].htm"
+          },
+          {
+            "kind": "development-image",
+            "document": "Fate_Domination-开发版",
+            "category": "servant",
+            "page": "images/servants/亚瑟·潘德拉贡[Prototype].png",
+            "locator": "servant.arthur/亚瑟·潘德拉贡[Prototype]"
+          }
+        ],
+        "sourceSha256": "f52adc1426805e9cb5908ab79eea8b0d3f2f51d589cc243e04a6a1c1ff56bb66",
+        "printedTextSha256": "b902fb2952079315ff97d66835891cc2c2374f97e5c0527a269330a596597366",
+        "reviewedAgainstImage": false
+      }
+    },
+    {
+      "id": "servant.arthur.skill.sc-arthur-1",
+      "name": "契约胜利之剑",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.arthur"
+      },
+      "printedText": "【真名解放】\n行动阶段：将任意数量亚瑟的技能移出游戏。每张移除的技能为[契约胜利之剑]增加5点威力以及2点消耗持续到游戏结束。",
+      "cardFace": {
+        "typeLabel": "力量/宝具",
+        "cost": 4,
+        "basePower": 7,
+        "attributes": [
+          "力量",
+          "宝具"
+        ]
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "id": "sc-arthur-1.true-name-release",
+          "kind": "declaration_reveal",
+          "printedClause": "【真名解放】",
+          "activation": {
+            "trigger": "on_use_declared",
+            "opens": "immediate"
+          },
+          "effects": [
+            {
+              "type": "reveal_information",
+              "subject": "controller.servant",
+              "scope": "servant_package"
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "sc-arthur-1.excalibur",
+          "kind": "phase_action",
+          "printedClause": "行动阶段：将任意数量亚瑟的技能移出游戏。每张移除的技能为[契约胜利之剑]增加5点威力以及2点消耗持续到游戏结束。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window",
+            "requiresSourceState": "active"
+          },
+          "targets": [
+            {
+              "id": "skills",
+              "type": "card_instance",
+              "scope": {
+                "zone": [
+                  "skill",
+                  "attack_area",
+                  "hand",
+                  "deck",
+                  "discard"
+                ],
+                "owner": "controller",
+                "controller": "self"
+              },
+              "count": {
+                "min": 0,
+                "max": 3
+              },
+              "constraints": [
+                {
+                  "type": "or",
+                  "conditions": [
+                    {
+                      "type": "has_card_id",
+                      "cardId": "servant.arthur.skill.sc-arthur-1"
+                    },
+                    {
+                      "type": "has_card_id",
+                      "cardId": "servant.arthur.skill.sc-arthur-3"
+                    },
+                    {
+                      "type": "has_card_id",
+                      "cardId": "servant.arthur.skill.sc-arthur-2"
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "effects": [
+            {
+              "type": "move_card",
+              "target": "skills",
+              "to": {
+                "zone": "removed_from_game"
+              },
+              "bind": "removedSkills"
+            },
+            {
+              "type": "increase_this_card_mana_cost",
+              "amount": {
+                "op": "multiply",
+                "args": [
+                  2,
+                  {
+                    "op": "var",
+                    "var": "result.removedSkills.affectedCount"
+                  }
+                ]
+              }
+            },
+            {
+              "type": "create_modifier",
+              "modifier": {
+                "type": "power_bonus",
+                "operation": "add",
+                "amount": {
+                  "op": "multiply",
+                  "args": [
+                    5,
+                    {
+                      "op": "var",
+                      "var": "result.removedSkills.affectedCount"
+                    }
+                  ]
+                },
+                "duration": "until_end_of_game",
+                "scope": {
+                  "subject": "source_card"
+                }
+              }
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        }
+      ],
+      "source": {
+        "jsonPath": "references/fate-domination-b2f9fa1/src/content/generated/legacy-content.json#servant.arthur.skill.sc-arthur-1",
+        "sourceRefs": [
+          {
+            "kind": "chm",
+            "document": "FD全卡图鉴V2.0.chm",
+            "category": "servant/english",
+            "page": "亚瑟·潘德拉贡[Prototype].htm",
+            "locator": "从者/剑士/英文版/亚瑟·潘德拉贡[Prototype].htm"
+          },
+          {
+            "kind": "development-image",
+            "document": "Fate_Domination-开发版",
+            "category": "servant",
+            "page": "images/servants/亚瑟·潘德拉贡[Prototype].png",
+            "locator": "servant.arthur/亚瑟·潘德拉贡[Prototype]"
+          }
+        ],
+        "sourceSha256": "f52adc1426805e9cb5908ab79eea8b0d3f2f51d589cc243e04a6a1c1ff56bb66",
+        "printedTextSha256": "94fc66fbf2bf05c55fbf591e24272430167f98288267912f3f868bbded339b3c",
+        "reviewedAgainstImage": false
+      }
+    }
+  ],
+  "referenceMigration": {
+    "authoringSource": "references/fate-domination-b2f9fa1/src/content/generated/legacy-content.json",
+    "programSource": "references/fate-domination-b2f9fa1/docs/skill-rule-programs.json",
+    "existingTemplate": "data/authoring/servants/servant.artoria-alt.json",
+    "sourceTextVerifiedInJson": true,
+    "imagesViewed": false,
+    "newFields": false
+  },
+  "openQuestions": [
+    "尚未接入 servant.arthur.skill.sc-arthur-1（契约胜利之剑）",
+    "尚未接入 servant.arthur.skill.sc-arthur-2（风王结界）"
+  ],
+  "adapterNotes": [
+    "复用已有对魔力字段；按原规则书§11.3，被动/战斗阶段无需先激活，仍可选择使用。基础1战果与>=4额外1战果合并一次结算，不拆开部分领取。",
+    "只完成本张共享技能，非完整从者包；保留其余技能待接入。",
+    "用户确认魔术抗性是本回合的战场光环。每次计算按双方当前参战地点及攻击状态设置魔术攻击威力，离开范围立即恢复。"
+  ]
+}

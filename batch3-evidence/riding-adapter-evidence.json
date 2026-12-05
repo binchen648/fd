@@ -1,0 +1,42 @@
+[
+  {
+    "id": "servant.boudica",
+    "appliedAbility": "sc-boudica-3.summon-mount",
+    "path": "batch3-evidence/riding-servant.boudica.json",
+    "sourceImage": "chm-extract/图包/ScreenShot_2025-10-30_192738_090.png",
+    "sourceImageSha256": "932896e8fa8492a2a87d429340b325aecef314e97f238659a968dcbdc4313285",
+    "compiledWholeArchive": false,
+    "remaining": [
+      "Error: Executable compilation rejected unsupported semantics:",
+      "servant.boudica.skill.sc-boudica-1:servant.boudica.skill.sc-boudica-1.opponent-close-protection:execution.mode: Existing card_close forbid accepts only enumerated exactdefinition selectors/this_round and does not distinguish opponent from owner; cannot use it for residual all-controlled-card opponent-only closure immunity.",
+      "servant.boudica.skill.sc-boudica-1:servant.boudica.skill.sc-boudica-1.per-game-card-use:execution.mode: Limit applies to actual card use/physical lifetime across independent abilities; per_game ability limit cannot be copied onto each unrelated ability and mistaken for one card play. Need existing exact printed-card use ledger composition.",
+      "servant.boudica.skill.sc-boudica-2:servant.boudica.skill.sc-boudica-2.oath-round-outcome:execution.mode: Must arm only after successful Luck discard and grant true round outcome based on relative current turn order, not fixed seat or every win, including no-battle loss2; exact terminal outcome/current order aggregate composition needed."
+    ]
+  },
+  {
+    "id": "servant.iskandar",
+    "appliedAbility": "sc-iskandar-1.summon-mount",
+    "path": "batch3-evidence/riding-servant.iskandar.json",
+    "sourceImage": "chm-extract/图包/ScreenShot_2025-10-30_192738_090.png",
+    "sourceImageSha256": "932896e8fa8492a2a87d429340b325aecef314e97f238659a968dcbdc4313285",
+    "compiledWholeArchive": false,
+    "remaining": [
+      "Error: Executable compilation rejected unsupported semantics:",
+      "servant.iskandar.skill.sc-iskandar-2:sc-iskandar-2.event-replacement:effects[0].type: Unmapped type: replace_location_event_from_deck"
+    ]
+  },
+  {
+    "id": "servant.medusa",
+    "appliedAbility": "sc-medusa-1.summon-mount",
+    "path": "batch3-evidence/riding-servant.medusa.json",
+    "sourceImage": "chm-extract/图包/ScreenShot_2025-10-30_192738_090.png",
+    "sourceImageSha256": "932896e8fa8492a2a87d429340b325aecef314e97f238659a968dcbdc4313285",
+    "compiledWholeArchive": false,
+    "remaining": [
+      "Error: Executable compilation rejected unsupported semantics:",
+      "servant.medusa.skill.sc-medusa-2:sc-medusa-2.petrifying-mystic-eyes:effects[0].edge: Unmapped mechanic field",
+      "servant.medusa.skill.sc-medusa-2:sc-medusa-2.petrifying-mystic-eyes:effects[0].type: Unmapped type: schedule_at_phase",
+      "servant.medusa.skill.sc-medusa-2:sc-medusa-2.petrifying-mystic-eyes:targets.constraints[0].type: Unmapped type: opponent_lacks_round_attack_attribute"
+    ]
+  }
+]

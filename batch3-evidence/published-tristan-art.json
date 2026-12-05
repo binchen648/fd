@@ -1,0 +1,42 @@
+[
+  {
+    "key": "overview",
+    "printedName": "崔斯坦",
+    "printedAttribute": "Archer",
+    "printedFace": "12 cards from printed overview",
+    "originalFile": "chm-extract/图包/ScreenShot_2025-11-01_155627_723.png",
+    "sha256": "f3563be322b8fe65ab5aff11ea97cf9243d0f2f561506a465c5a3d116c9ac7ad",
+    "path": "batch3-evidence/tristan-art/servant.tristan.overview.png",
+    "declaredChmImage": "chm-extract/图包/ScreenShot_2025-11-01_155627_723.png"
+  },
+  {
+    "key": "sc-tristan-3",
+    "printedName": "单独行动",
+    "printedAttribute": "特殊",
+    "printedFace": "0 / 6",
+    "originalFile": "chm-extract/图包/ScreenShot_2025-10-30_192733_130.png",
+    "sha256": "ed44780ea7dd9ed5d4d6738a848992fa31f09e16d49deb686c17740562a0e934",
+    "path": "batch3-evidence/tristan-art/servant.tristan.sc-tristan-3.png",
+    "declaredChmImage": "chm-extract/图包/ScreenShot_2025-10-30_192733_130.png"
+  },
+  {
+    "key": "sc-tristan-2",
+    "printedName": "高声颂爱",
+    "printedAttribute": "魔术",
+    "printedFace": "2 / X",
+    "originalFile": "references/fate-domination/images/skills/sc_tristan_2.png",
+    "sha256": "aa891fee41e6cc5a73e698ad0a10ad68cf59b02062e8d05601799e2df4e46903",
+    "path": "batch3-evidence/tristan-art/servant.tristan.sc-tristan-2.png",
+    "declaredChmImage": "chm-extract/图包/ScreenShot_2025-11-01_155632_290.png"
+  },
+  {
+    "key": "sc-tristan-1",
+    "printedName": "痛哭幻奏",
+    "printedAttribute": "敏捷 / 宝具",
+    "printedFace": "5 / 7",
+    "originalFile": "references/fate-domination/images/skills/sc_tristan_1.png",
+    "sha256": "20c490f5058d01f74fa0423c9a0bd12b3b319ce53b6e6f4cf71ed8315dd78526",
+    "path": "batch3-evidence/tristan-art/servant.tristan.sc-tristan-1.png",
+    "declaredChmImage": "chm-extract/图包/ScreenShot_2025-11-01_155636_530.png"
+  }
+]

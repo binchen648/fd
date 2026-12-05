@@ -1,0 +1,365 @@
+{
+  "schemaVersion": "fd-card-authoring-v1",
+  "archiveType": "servant_skill_card_archive",
+  "id": "servant.cu",
+  "name": "库·丘林",
+  "class": "Lancer",
+  "sourcePolicy": {
+    "priority": [
+      "original_card_image",
+      "chm_association",
+      "final_rules",
+      "ocr_draft"
+    ]
+  },
+  "publicInformation": {
+    "overviewImage": "D:/fd/chm-extract/图包/ScreenShot_2025-11-01_111054_633.png",
+    "htmPath": "D:/fd/chm-extract/库·丘林.htm"
+  },
+  "cards": [
+    {
+      "id": "servant.cu.skill.sc-cu-1",
+      "name": "穿刺死棘之枪",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.cu"
+      },
+      "printedText": "【真名解放】\n打出时：此牌+2魔力消耗（可叠加）直至游戏结束。\n贯穿心脏-战斗阶段：若仅有一名对手与你位于同一战场，令其【败北】。",
+      "cardFace": {
+        "typeLabel": "敏捷/宝具",
+        "attributes": [
+          "敏捷",
+          "宝具"
+        ],
+        "cost": 3,
+        "basePower": 6
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "id": "sc-cu-1.cost-increase",
+          "kind": "forced_trigger",
+          "printedClause": "打出时：此牌+2魔力消耗（可叠加）直至游戏结束。",
+          "activation": {
+            "trigger": "on_card_played",
+            "opens": "immediate"
+          },
+          "conditions": [],
+          "targets": [],
+          "effects": [
+            {
+              "type": "increase_this_card_mana_cost",
+              "amount": 2
+            }
+          ],
+          "cost": [],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "sc-cu-1.pierce-heart",
+          "kind": "phase_action",
+          "printedClause": "贯穿心脏-战斗阶段：若仅有一名对手与你位于同一战场，令其【败北】。",
+          "activation": {
+            "phase": "combat",
+            "opens": "controller_combat_action_window",
+            "requiresSourceState": "active"
+          },
+          "conditions": [
+            {
+              "type": "controller_at_battlefield_with_exactly_one_opponent"
+            }
+          ],
+          "targets": [
+            {
+              "id": "victim",
+              "type": "player",
+              "selector": "opponents_at_same_battlefield",
+              "count": {
+                "min": 1,
+                "max": 1
+              }
+            }
+          ],
+          "effects": [
+            {
+              "type": "apply_defeat_status",
+              "targetRef": "victim"
+            }
+          ],
+          "cost": [],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/库·丘林.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-10-31_220540_450.png",
+        "imageIndex": 2,
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "servant.cu.skill.sc-cu-2",
+      "name": "战斗续行",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.cu"
+      },
+      "printedText": "行动阶段：移动至除魔术工房外的任意地点。",
+      "cardFace": {
+        "typeLabel": "敏捷/特殊",
+        "attributes": [
+          "敏捷",
+          "特殊"
+        ],
+        "cost": 3,
+        "basePower": 5
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "id": "sc-cu-2.battle-continuation",
+          "kind": "phase_action",
+          "printedClause": "行动阶段：移动至除魔术工房外的任意地点。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window",
+            "requiresSourceState": "active"
+          },
+          "conditions": [],
+          "targets": [
+            {
+              "id": "destination",
+              "type": "location",
+              "count": {
+                "min": 1,
+                "max": 1
+              },
+              "scope": {
+                "board": "current"
+              },
+              "constraints": [
+                {
+                  "type": "any_enabled_location"
+                },
+                {
+                  "type": "not_location_kind",
+                  "locationKind": "workshop"
+                }
+              ]
+            }
+          ],
+          "effects": [
+            {
+              "type": "move_player",
+              "player": "controller",
+              "to": "destination"
+            }
+          ],
+          "cost": [],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/库·丘林.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-10-30_192743_490.png",
+        "imageIndex": 3,
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "servant.cu.skill.sc-cu-3",
+      "name": "突穿死翔之枪",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.cu"
+      },
+      "printedText": "【真名解放】\n战斗阶段：战斗阶段结束后，每与一名对手进行了战斗便获得1点战果。若你获得胜利，每名交战对手失去该数量的战果。",
+      "cardFace": {
+        "typeLabel": "迅猛/宝具",
+        "attributes": [
+          "迅猛",
+          "宝具"
+        ],
+        "cost": 7,
+        "basePower": 10
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "id": "sc-cu-3.gouging-soaring-spear",
+          "kind": "forced_trigger",
+          "printedClause": "战斗阶段：战斗阶段结束后，每与一名对手进行了战斗便获得1点战果。若你获得胜利，每名交战对手失去该数量的战果。",
+          "activation": {
+            "trigger": "after_battle_result_determined",
+            "opens": "immediate"
+          },
+          "conditions": [],
+          "targets": [],
+          "effects": [
+            {
+              "type": "adjust_victory_points",
+              "player": "controller",
+              "amount": {
+                "var": "battle_opponent_count"
+              }
+            },
+            {
+              "type": "branch",
+              "branches": [
+                {
+                  "if": {
+                    "type": "controller_won_battle"
+                  },
+                  "then": [
+                    {
+                      "type": "adjust_victory_points",
+                      "player": "battle_opponents",
+                      "amount": {
+                        "op": "multiply",
+                        "args": [
+                          {
+                            "var": "battle_opponent_count"
+                          },
+                          {
+                            "op": "const",
+                            "value": -1
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "cost": [],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/库·丘林.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-10-31_220516_882.png",
+        "imageIndex": 4,
+        "reviewedAgainstImage": true
+      }
+    }
+  ],
+  "userConfirmedInterpretations": [],
+  "resolvedQuestions": [
+    "三张技能卡印文按图逐字复核（overview 111054、穿刺死棘 220540、战斗续行 192743、突穿死翔 220516）",
+    "穿心判定沿用既有条件 controller_at_battlefield_with_exactly_one_opponent（同战场对手数严格等于 1）",
+    "「每与一名对手进行了战斗」= winners ∪ loserIds 中除自己以外的参战者数；未参战时记 0"
+  ],
+  "openQuestions": [
+    "「战斗阶段结束后」与「战斗结果判定后」的差异：现挂 after_battle_result_determined；若规则书把收尾的移动/部署也算进战斗阶段，需要在 phase 收尾再派发一次",
+    "战斗续行与埃列什基伽勒的「战斗续行（Lancer Class）」共用同一张印图（ScreenShot_2025-10-30_192743_490.png），两包各自保留 canonical id"
+  ],
+  "adapterNotes": [
+    "候选从者包：不并入 playtest v1，只走 data/authoring-candidates 独立通道。",
+    "穿刺死棘之枪的永久改费走 PR-36 的 increase_this_card_mana_cost + cardManaCost()，读点是卡实例而非卡面。"
+  ],
+  "deck": [
+    {
+      "cardId": "card.cardb1"
+    },
+    {
+      "cardId": "card.cardb2"
+    },
+    {
+      "cardId": "card.cardq1"
+    },
+    {
+      "cardId": "card.cardq3"
+    },
+    {
+      "cardId": "card.cardq3"
+    },
+    {
+      "cardId": "card.cardq3"
+    },
+    {
+      "cardId": "card.cardq4"
+    },
+    {
+      "cardId": "card.carda1"
+    },
+    {
+      "cardId": "card.carda3"
+    },
+    {
+      "cardId": "card.carda4"
+    },
+    {
+      "cardId": "card.cardsurveil"
+    },
+    {
+      "cardId": "card.cardsurveil"
+    }
+  ]
+}

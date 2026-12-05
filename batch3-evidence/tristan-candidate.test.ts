@@ -1,0 +1,21 @@
+import {readFileSync} from 'node:fs';
+import {expect,it,vi} from 'vitest';
+const id='servant.tristan';
+const read=(f:string)=>JSON.parse(readFileSync(f,'utf8'));
+it('boots Tristan from the compiled 48-archive candidate, deals his printed pack and restores with hidden identities',async()=>{
+ const library=read('batch3-evidence/preflight/out-servant.tristan/fd-playtest-v1.content-library.json');
+ vi.doMock('../data/generated/fd-playtest-v1.content-library.json',()=>({default:library}));
+ const {createMatchSession,restoreMatchSession}=await import('../packages/rules/src/match-session');
+ const m=createMatchSession({seed:20261205,startingServantIds:[id,'servant.artoriac','servant.drake','servant.achilles','servant.artoria-alt','servant.ereshkigal','servant.kintoki'],humanPlayerIds:['p1','p2','p3','p4','p5','p6','p7']});
+ const me=m.state.players.find(p=>p.servantCardId===id)!;
+ expect(m.state.players).toHaveLength(7);
+ const other=m.state.players.find(p=>p.id!==me.id)!;
+ const cards=m.state.cards.filter(c=>c.ownerPlayerId===me.id);
+ expect(cards.filter(c=>c.zone==='skill'&&c.definitionId.startsWith(id+'.')).map(c=>c.definitionId).sort()).toEqual(['1','2','3'].map(n=>id+'.skill.sc-tristan-'+n));
+ const printed=['card.cardb1','card.cardb1','card.cardb2','card.cardq1','card.cardq2','card.cardq2','card.cardq3','card.cardq3','card.cardq4','card.carda1','basic.surveil','basic.preparation'].sort();
+ expect(cards.filter(c=>['hand','deck'].includes(c.zone)).map(c=>c.definitionId).sort()).toEqual(printed);
+ expect(m.getPlayerView(other.id).players.find(x=>x.id===me.id)?.servantPackage).toBeUndefined();
+ const restored=restoreMatchSession(m.serializeSession());
+ expect(restored.state.cards).toEqual(m.state.cards);
+ expect(restored.getPlayerView(other.id).players.find(x=>x.id===me.id)?.servantPackage).toBeUndefined();
+});
