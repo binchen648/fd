@@ -19,8 +19,12 @@ function setup(zones:string[]=['removed_from_game','discard']) {
  const s=createSeededGameState({activeSeats:[1,2,3]});s.round.activePhase='action';s.round.prioritySeat=1;
  s.players[0]!.servantCardId=owner;s.players[0]!.locationId='miyama_town';
  session.state=s;session.logs=[];session.replay=[];session.replaySnapshots=[];session.battleHistory=[];
- const put=(instanceId:string,definitionId:string,zone:string,player='p1'):CardInstance=>({instanceId,definitionId,zone,controllerPlayerId:player,ownerPlayerId:player,visibility:{scope:'public' as const}});
- s.cards=[put('h',hildr,'attack_area'),put('deck',thrud,'deck'),put('enemy',ortlinde,'discard','p2'),put('basic','card.cardb1','discard'),
+ const put=(instanceId:string,definitionId:string,zone:string,player='p1',controller=player):CardInstance=>({instanceId,definitionId,zone,controllerPlayerId:controller,ownerPlayerId:player,visibility:{scope:'public' as const}});
+ s.cards=[put('h',hildr,'attack_area'),put('deck',thrud,'deck'),put('basic','card.cardb1','discard'),
+  ...['discard','removed_from_game'].flatMap(zone=>[
+   put('enemy-'+zone,ortlinde,zone,'p2'),
+   put('borrowed-'+zone,thrud,zone,'p2','p1'),
+  ]),
   ...(zones.includes('removed_from_game')?[put('o',ortlinde,'removed_from_game')]:[]),
   ...(zones.includes('discard')?[put('t',thrud,'discard')]:[])];
  rules.initializeAbilityRuntime(s,pack);rules.initializeActionTurns(s);
@@ -45,8 +49,18 @@ it.each([['removed_from_game','o'],['discard','t']])('chooses a legal card in %s
  expect(s.cards.find(c=>c.instanceId==='h')!.zone).toBe('attack_area');
  expect(s.abilityRuntime!.cardState.h.active).toBe(true);
  const restored=rules.restoreMatchSession(session.serializeSession(),{restorePackKind:'trusted_authoring_fixture'});
- expect(choose(restored,'p1','enemy').ok).toBe(false);
- expect(choose(restored,'p1','basic').ok).toBe(false);
+ expect(restored.getPlayerView('p1').pendingDecision?.candidates).toEqual([id]);
+ const atomicSnapshot=()=>({
+  cards:restored.state.cards,
+  sourceState:restored.state.abilityRuntime!.cardState.h,
+  events:restored.state.abilityRuntime!.events,
+  pending:restored.state.abilityRuntime!.pendingDecision,
+ });
+ const beforeForged=structuredClone(atomicSnapshot());
+ for(const illegal of ['enemy-'+zone,'borrowed-'+zone,'basic']){
+  expect(choose(restored,'p1',illegal).ok).toBe(false);
+  expect(atomicSnapshot()).toEqual(beforeForged);
+ }
  const choice={type:'choose_target' as const,decisionId:restored.state.abilityRuntime!.pendingDecision!.id,selectedIds:[id]};
  const resolved=restored.dispatchPlayerAction('p1',choice);
  expect(resolved.ok,JSON.stringify(resolved.rejection)).toBe(true);

@@ -1,6 +1,8 @@
 import { availableSkadiRunes, claimSkadiRuneUse, hasSkadiRuneUse, SKADI_RUNE_ACTION_COST, skadiRuneUnused } from './skadi-rune-use';
 import { attachCarmillaNurseryRestartHistory, captureCarmillaNurseryRestartHistory, CARMILLA_BLOODBATH, CARMILLA_BLOODBATH_COST, buildCarmillaBloodbathWindow, isCarmillaBloodbathWindow, rememberCarmillaPresenceWitness, validCarmillaBloodbathWindow } from './carmilla-native-bloodbath';
 import { CARMILLA_VAMPIRISM, CARMILLA_WINNER, isCarmillaVampirism, vampirismReceiptKey, vampirismTransferAmount, vampirismTrustedWinners } from './carmilla-vampirism';
+import { canUseCommanderResidue, commanderResidueUsedKey, hasCommanderResidue, isCommanderResidueId } from './commander-combat-residue';
+import { ORTLINDE_ACTION, hasActivatedOrtlindeMana, isOrtlindeManaAbility, isOrtlindeManaSource } from './ortlinde-action-mana';
 import { THRUD, THRUD_CLOSE_IDS, THRUD_TERMINAL, isThrudTerminalAbility } from './thrud-terminal-close';
 import { firstActivationStoredValueId, hasFirstActivationRoundInitializer, recordFirstActivationRound } from './first-activation-value';
 import { containsReactionCounterPrivilegedNode, isAcceptedReactionCounterCapabilityAbility, isAcceptedReactionCounterPlayHandAbility,
@@ -1057,7 +1059,7 @@ function continuousManaCostAddition(s: GameState, target: CardInstance, baseCost
   const targetId = target.instanceId;
   const payerId = target.controllerPlayerId;
   const r = runtime(s);
-  let total = 0;
+  let total = hasActivatedOrtlindeMana(s, target) ? -2 : 0;
   const applies = (sourceId: string, controllerId: string, abilityId: string, modifier: RuleNode): number => {
     if (modifier.rule !== 'card.manaCost') return 0;
     if (!validManaCostAuraModifier(modifier)) reject('invalid_cost', 'Invalid mana-cost aura');
@@ -1105,6 +1107,7 @@ function continuousManaCostAddition(s: GameState, target: CardInstance, baseCost
     }
   }
   for (const ongoing of r.ongoingEffects) {
+    if (ongoing.abilityId === ORTLINDE_ACTION) continue; // exact reader above jointly scopes cost and the 8-mana gate
     if (!ongoing.ruleModifiers.some(modifier => modifier.definition.rule === 'card.manaCost') ||
         (ongoing.starts === 'next_round' && s.round.roundNumber < ongoing.startRound + 1) ||
         (ongoing.expiresAtRound !== undefined && s.round.roundNumber >= ongoing.expiresAtRound) ||
@@ -1727,6 +1730,8 @@ function condition(s: GameState, ctx: EffectContext, c: RuleNode): boolean {
     case 'skill_zone_mana_at_least': {
       if (card(s, ctx.sourceCardId).zone !== 'skill' || p.mana >= Number(c.value)) return true;
       const cardDef = definition(s, ctx.sourceCardId);
+      if (c.value === 8 && Object.keys(c).every(k => k === 'type' || k === 'value' || (k === 'negated' && c.negated === undefined)) &&
+          hasActivatedOrtlindeMana(s, card(s, ctx.sourceCardId))) return true;
       if (cardDef && (hasPlayRuleException(cardDef, 'skill_zone_mana_at_least') || hasControllerSkillManaException(s, ctx.controllerId))) return true;
       return false;
     }
@@ -2536,6 +2541,9 @@ function canActivate(s: GameState, sourceId: string, a: AuthoringAbility, event?
   if (a.id===CARMILLA_TORTURE && (event || !carmillaDarkSlots(s,context(s,sourceId,a.id)).length)) return false;
   try {
     if (a.id === CARMILLA_VAMPIRISM && !carmillaVampirismCandidates(s, context(s, sourceId, a.id, event)).length) return false;
+    if (isCommanderResidueId(a.id) && !canUseCommanderResidue(s, card(s, sourceId), a, card(s, sourceId).controllerPlayerId)) return false;
+    if (a.id === ORTLINDE_ACTION && (!isOrtlindeManaAbility(a) || runtime(s).preventEffects ||
+        !isOrtlindeManaSource(s, card(s, sourceId), card(s, sourceId).controllerPlayerId))) return false;
     if (a.id === HILDR_RECALL_ABILITY && (!isHildrRecallAbility(a) || !hildrRecallZones(s, card(s, sourceId).controllerPlayerId, sourceId).length)) return false;
     return canActivateWithAvailableValues(s, sourceId, a, event);
   }
@@ -2720,7 +2728,7 @@ function canActivateWithAvailableValues(s: GameState, sourceId: string, a: Autho
     Number((player(s, card(s, sourceId).controllerPlayerId) as unknown as { commandSpells?: number }).commandSpells ?? 3) <= 0) return false;
   if (isBattleLossResourceTriggerSemantic(a) &&
     Number((player(s, card(s, sourceId).controllerPlayerId) as unknown as { commandSpells?: number }).commandSpells ?? 3) <= 0) return false;
-  if (!isRulerSealUseSemantic(a) && !isCommandSpellCard(s, sourceId) && (!isAcceptedReactionCounterCapabilityAbility(a) || isAcceptedReactionCounterGainAbility(a) || isAcceptedReactionCounterArmAbility(a)) && !a.effects.some(e => e.type === 'discard_restricted_draw_to_play_skill') && a.kind === 'phase_action') {
+  if (!isRulerSealUseSemantic(a) && !isCommandSpellCard(s, sourceId) && (!isAcceptedReactionCounterCapabilityAbility(a) || isAcceptedReactionCounterGainAbility(a) || isAcceptedReactionCounterArmAbility(a)) && !a.effects.some(e => e.type === 'discard_restricted_draw_to_play_skill') && a.kind === 'phase_action' && !isCommanderResidueId(a.id)) {
     const perRoundUses = effectivePerRoundAbilityUses(s, sourceId, a);
     if (perRoundUses > 1) {
       if ((runtime(s).abilityUsage[`phase_action:${s.round.roundNumber}:${sourceId}:${a.id}`] ?? 0) >= perRoundUses) return false;
@@ -3532,7 +3540,14 @@ function settleHijikataSincerity(s: GameState, playerId: string): void {
   replaceHandForViolatedLaw(s, playerId, flag.instanceId, sincerityId, payout.cardId, payout.count);
 }
 
+function removeCommanderRoundEffectsOnSourceExit(s: GameState, sourceId: string): void {
+  const r = runtime(s);
+  const expiresOnSourceExit = (o: OngoingEffect) => o.sourceCardId === sourceId && (o.abilityId === ORTLINDE_ACTION || isCommanderResidueId(o.abilityId));
+  if (r.ongoingEffects.some(expiresOnSourceExit)) r.ongoingEffects = r.ongoingEffects.filter(o => !expiresOnSourceExit(o));
+}
 function moveCard(s: GameState, id: string, zone: string): number {
+  if (['attack_area', 'field'].includes(card(s, id).zone) && !['attack_area', 'field'].includes(zone))
+    removeCommanderRoundEffectsOnSourceExit(s, id);
   if (!['hand', 'deck', 'discard', 'field', 'skill', 'attack_area', 'removed_from_game', 'looked_cards'].includes(zone)) reject('unsupported', 'Unmapped destination zone');
   const c = card(s, id); const moved = c.zone === zone ? 0 : 1; const enteredSkillZone = moved === 1 && zone === 'skill'; c.zone = zone;
   c.visibility = zone === 'field' || zone === 'attack_area' || zone === 'removed_from_game' ? { scope: 'public' } : { scope: 'owner_only', ownerPlayerId: c.ownerPlayerId };
@@ -6977,7 +6992,7 @@ function sameBasePowerCloseTargets(s: GameState, ctx: EffectContext): string[] {
 
 function residualAttackInstance(s: GameState, instanceId: string): boolean {
   const cardState = runtime(s).cardState[instanceId] as { residual?: boolean; residualUntilBattleLoss?: true } | undefined;
-  return cardState?.residualUntilBattleLoss === true || (cardState?.residual ?? isResidualAttackCardDefinition(definition(s, instanceId)));
+  return hasCommanderResidue(s, card(s, instanceId)) || cardState?.residualUntilBattleLoss === true || (cardState?.residual ?? isResidualAttackCardDefinition(definition(s, instanceId)));
 }
 
 function emitSourceCardClosed(s: GameState, controllerId: string, instanceId: string): void {
@@ -6991,6 +7006,7 @@ function closeOwnAttack(s: GameState, controllerId:string, instanceId:string):vo
  const target=card(s,instanceId),d=definition(s,instanceId),r=runtime(s),state=r.cardState[instanceId];
  if(target.controllerPlayerId!==controllerId||!['attack_area','field'].includes(target.zone)||!d||!state?.active||state.faceDown)reject('illegal_target','Required own attack is no longer active');
  state.active=false;delete state.residualUntilBattleLoss;clearTransientCardTransformState(s,instanceId);
+ removeCommanderRoundEffectsOnSourceExit(s, instanceId);
  const limiter=perGamePlayLimit(d);
  if(residualAttackInstance(s,instanceId)&&limiter&&(r.abilityUsage[`play:${instanceId}:${limiter.key}`]??0)>=limiter.uses){target.zone='removed_from_game';target.visibility={scope:'public'};state.faceDown=false;}
  else if(['servant_skill','master_skill'].includes(d.cardType)){target.controllerPlayerId=target.ownerPlayerId;state.faceDown=false;moveCard(s,instanceId,'skill');}
@@ -9732,6 +9748,18 @@ function executeAbilityMutable(s: GameState, ctx: EffectContext): void {
     reject('ability_forbidden_by_sasaki', 'A same-battlefield opponent has sealed action and battle abilities with Sasaki');
   if (a.id === SASAKI_SILENCE_ABILITY && (!isSasakiSilenceAbility(a) || !sasakiSilenceSource(s, ctx.sourceCardId, ctx.controllerId)))
     reject('invalid_source', 'Declaring Sasaki silence requires the active face-up Second Blade');
+  if (isCommanderResidueId(a.id)) {
+    const source = card(s, ctx.sourceCardId);
+    if (!canUseCommanderResidue(s, source, a, ctx.controllerId) || player(s, ctx.controllerId).seat !== s.round.prioritySeat)
+      reject('illegal_action', 'Commander has no legal unique residual action');
+    installOngoing(s, ctx, a);
+    runtime(s).abilityUsage[commanderResidueUsedKey(s, ctx.controllerId)] = 1;
+    runtime(s).events.push({type:'commander_temporary_residual',playerId:ctx.controllerId,sourceCardId:source.instanceId,abilityId:a.id});
+    return;
+  }
+  if (a.id === ORTLINDE_ACTION && (!isOrtlindeManaAbility(a) || runtime(s).preventEffects ||
+      s.round.activePhase !== 'action' || !isOrtlindeManaSource(s, card(s, ctx.sourceCardId), ctx.controllerId) ||
+      player(s, ctx.controllerId).seat !== s.round.prioritySeat)) reject('illegal_action', 'Ortlinde has no legal action window');
   if (containsDeckRecycleReplayGrowthPrivilegedNode(a) && !isAcceptedDeckRecycleReplayGrowthAbility(a)) {
     reject('resolution_failed', 'Unsupported deck recycle/replay/growth semantic shape');
   }
@@ -10548,12 +10576,13 @@ function projectCardResidualMeta(
   const residualAbility = def?.abilities.find(a =>
     a.kind === 'residual' && !['discard_at_round_end', 'close_at_round_end'].includes(str(a.lifecycle?.cleanup)));
   const hasBoardAnchor = typeof physicalState?.boardLocationId === 'string' && physicalState.boardLocationId.length > 0;
-  if (!hasBoardAnchor && !residualAbility) return undefined;
+  const temporaryCommanderResidue = hasCommanderResidue(s, c);
+  if (!hasBoardAnchor && !residualAbility && !temporaryCommanderResidue) return undefined;
   const controllerId = c.controllerPlayerId ?? c.ownerPlayerId;
   const bindingTarget: ResidualBindingTarget = hasBoardAnchor
     ? { kind: 'location', locationId: physicalState!.boardLocationId! }
     : { kind: 'player', playerId: controllerId };
-  const rawCleanup = str(residualAbility?.lifecycle?.cleanup);
+  const rawCleanup = temporaryCommanderResidue ? 'discard_at_round_end' : str(residualAbility?.lifecycle?.cleanup);
   const cleanupPolicy: ProjectedResidualMeta['cleanupPolicy'] =
     rawCleanup === 'expire_after_duration' || rawCleanup === 'close_at_round_end' || rawCleanup === 'discard_at_round_end' || rawCleanup === 'manual'
       ? rawCleanup

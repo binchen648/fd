@@ -32,7 +32,8 @@
     "servant.albion": "/assets/fd/real/production-servants/servant.albion.png",
     "servant.carmilla": "/assets/fd/real/production-servants/servant.carmilla.png",
     "servant.skadi": "/assets/fd/real/production-servants/servant.skadi.png",
-    "servant.tezcat": "/assets/fd/real/production-servants/servant.tezcat.png"
+    "servant.tezcat": "/assets/fd/real/production-servants/servant.tezcat.png",
+    "servant.valkyrie": "/assets/fd/real/production-servants/servant.valkyrie.png"
   },
   "cards": {
     "servant.artoriac.overview": "/assets/fd/real/production-servants/servant.artoriac.png",
@@ -207,6 +208,14 @@
     "servant.tezcat.overview": "/assets/fd/real/production-servants/servant.tezcat.png",
     "servant.tezcat.skill.sc-tezcat-1": "/assets/fd/real/production-servants/servant.tezcat.skill.sc-tezcat-1.png",
     "servant.tezcat.skill.sc-tezcat-2": "/assets/fd/real/production-servants/servant.tezcat.skill.sc-tezcat-2.png",
-    "servant.tezcat.skill.sc-tezcat-3": "/assets/fd/real/production-servants/servant.tezcat.skill.sc-tezcat-3.png"
+    "servant.tezcat.skill.sc-tezcat-3": "/assets/fd/real/production-servants/servant.tezcat.skill.sc-tezcat-3.png",
+    "servant.valkyrie": "/assets/fd/real/production-servants/servant.valkyrie.png",
+    "servant.valkyrie.overview": "/assets/fd/real/production-servants/servant.valkyrie.png",
+    "servant.valkyrie.skill.sc-valkyrie-1": "/assets/fd/real/production-servants/servant.valkyrie.skill.sc-valkyrie-1.png",
+    "servant.valkyrie.skill.sc-valkyrie-2": "/assets/fd/real/production-servants/servant.valkyrie.skill.sc-valkyrie-2.png",
+    "servant.valkyrie.skill.sc-valkyrie-3": "/assets/fd/real/production-servants/servant.valkyrie.skill.sc-valkyrie-3.png",
+    "card.x-commanderortlinde": "/assets/fd/real/production-servants/card.x-commanderortlinde.png",
+    "card.x-commanderhildr": "/assets/fd/real/production-servants/card.x-commanderhildr.png",
+    "card.x-commanderthrud": "/assets/fd/real/production-servants/card.x-commanderthrud.png"
   }
 }

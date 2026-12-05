@@ -3,7 +3,7 @@
   "packId": "fd-playtest-v1",
   "summary": {
     "masters": 7,
-    "servants": 33,
+    "servants": 34,
     "events": 20,
     "blockingIssues": 0
   },
@@ -20,6 +20,39 @@
       "issueCodes": [
         "SOURCE_ASSET_UNVERIFIED"
       ]
+    },
+    {
+      "entityId": "card.x-commanderhildr",
+      "displayName": "指挥官 希露德",
+      "entityKind": "generated",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/瓦尔基里.htm",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/card.x-commanderhildr.png",
+      "imageIndex": 5,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "card.x-commanderortlinde",
+      "displayName": "指挥官 奥特琳德",
+      "entityKind": "generated",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/瓦尔基里.htm",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/card.x-commanderortlinde.png",
+      "imageIndex": 4,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "card.x-commanderthrud",
+      "displayName": "指挥官 斯露德",
+      "entityKind": "generated",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/瓦尔基里.htm",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/card.x-commanderthrud.png",
+      "imageIndex": 6,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
     },
     {
       "entityId": "card.x-divine-core",
@@ -2915,6 +2948,61 @@
       "issueCodes": [
         "SOURCE_ASSET_UNVERIFIED"
       ]
+    },
+    {
+      "entityId": "servant.valkyrie",
+      "displayName": "瓦尔基里",
+      "entityKind": "servant",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/瓦尔基里.htm",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.valkyrie.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.valkyrie.overview",
+      "displayName": "瓦尔基里",
+      "entityKind": "servant_overview",
+      "capabilityStatus": "FULL",
+      "htmPath": "chm-extract/瓦尔基里.htm",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.valkyrie.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.valkyrie.skill.sc-valkyrie-1",
+      "displayName": "终末幻想·少女降临",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/瓦尔基里.htm",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.valkyrie.skill.sc-valkyrie-1.png",
+      "imageIndex": 1,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.valkyrie.skill.sc-valkyrie-2",
+      "displayName": "天鹅礼装",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/瓦尔基里.htm",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.valkyrie.skill.sc-valkyrie-2.png",
+      "imageIndex": 2,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.valkyrie.skill.sc-valkyrie-3",
+      "displayName": "伪·大神宣言",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/瓦尔基里.htm",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.valkyrie.skill.sc-valkyrie-3.png",
+      "imageIndex": 3,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
     },
     {
       "entityId": "servant.xiangyu",
