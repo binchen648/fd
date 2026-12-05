@@ -1,0 +1,4 @@
+{"servant":"servant.nursery","realTwoChoices":true,"private":true,"reconnect":true,"validCost":true}
+{"servant":"servant.kotarou","realChoice":true,"hiddenForPeerAndSpectator":true,"reconnect":true}
+{"servant":"servant.ryouma","pay3":true,"drawThenRealDiscard":true,"power8":true,"reconnect":true}
+{"servant":"servant.molay","realClick":true,"generatedExactlyTwoNextRound":true,"spectatorPublicCards":true,"reconnect":true}
