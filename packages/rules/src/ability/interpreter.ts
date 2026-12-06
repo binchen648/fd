@@ -9619,6 +9619,53 @@ function projectExposedIntelForViewer(
   return Object.keys(grouped).length ? grouped : undefined;
 }
 
+function inferTokenIconKey(id: string, tone: ProjectedToken['tone']): NonNullable<ProjectedToken['iconKey']> {
+  const lower = id.toLowerCase();
+  if (lower.includes('reaction')) return 'reaction';
+  if (lower.includes('ruler')) return 'ruler';
+  if (lower.includes('tameshigiri') || lower.includes('power')) return 'power';
+  if (lower.includes('mana')) return 'mana';
+  if (lower.includes('seal')) return 'seal';
+  if (lower.includes('shield') || lower.includes('immune') || lower.includes('protect')) return 'shield';
+  if (lower.includes('flame') || lower.includes('burn') || lower.includes('fire')) return 'flame';
+  if (lower.includes('curse') || lower.includes('wither') || lower.includes('poison') || tone === 'debuff') return 'curse';
+  if (lower.includes('star') || tone === 'buff') return 'star';
+  return 'default';
+}
+
+function inferPendingDecisionTargetPurpose(
+  s: GameState,
+  d: NonNullable<AbilityRuntime['pendingDecision']>,
+): 'card_token_attachment' | 'general_target' {
+  if (!d.target || typeof d.target !== 'object' || d.target.type !== 'card') return 'general_target';
+  const targetId = d.target.id;
+  const remainingEffects = Array.isArray(d.remainingEffects) ? d.remainingEffects : [];
+  const ctx = d.context && typeof d.context === 'object' ? d.context : undefined;
+  const sourceAbility = remainingEffects.length === 0 && ctx?.sourceCardId && ctx?.abilityId
+    ? definition(s, ctx.sourceCardId)?.abilities.find(a => a.id === ctx.abilityId)
+    : undefined;
+  const effectsToCheck = remainingEffects.length > 0 ? remainingEffects : (sourceAbility?.effects ?? []);
+  const CARD_TOKEN_EFFECT_TYPES = new Set([
+    'add_card_token',
+    'place_token_on_card',
+    'attach_card_token',
+    'set_card_token',
+    'modify_card_token',
+    'mark_card',
+  ]);
+  for (const eff of effectsToCheck) {
+    if (!eff || typeof eff !== 'object') continue;
+    const effType = str(eff.type);
+    const referencesTarget = eff.target === targetId || eff.card === targetId || eff.target === undefined;
+    if (!referencesTarget) continue;
+    if (CARD_TOKEN_EFFECT_TYPES.has(effType)) return 'card_token_attachment';
+    if ((eff.token !== undefined || eff.tokenId !== undefined) && effType.includes('token')) {
+      return 'card_token_attachment';
+    }
+  }
+  return 'general_target';
+}
+
 function projectPlayerTokens(s: GameState, playerId: PlayerId): ProjectedToken[] | undefined {
   const r = runtime(s);
   const tokens: ProjectedToken[] = [];
@@ -9631,6 +9678,7 @@ function projectPlayerTokens(s: GameState, playerId: PlayerId): ProjectedToken[]
       tone: 'buff',
       visibility: 'public',
       cleanup: 'permanent',
+      iconKey: 'reaction',
     });
   }
   const tameshigiriPower = structuredCounterValue(s, playerId, 'muramasa_tameshigiri_power');
@@ -9642,6 +9690,7 @@ function projectPlayerTokens(s: GameState, playerId: PlayerId): ProjectedToken[]
       tone: 'buff',
       visibility: 'public',
       cleanup: 'permanent',
+      iconKey: 'power',
     });
   }
   const unspentSeals = (r.rulerSealBindings ?? []).filter(b => b.boundPlayerId === playerId && !b.spent).length;
@@ -9653,6 +9702,7 @@ function projectPlayerTokens(s: GameState, playerId: PlayerId): ProjectedToken[]
       tone: 'neutral',
       visibility: 'public',
       cleanup: 'permanent',
+      iconKey: 'ruler',
     });
   }
   const seen = new Set<string>(tokens.map(t => t.id));
@@ -9667,6 +9717,7 @@ function projectPlayerTokens(s: GameState, playerId: PlayerId): ProjectedToken[]
       visibility: 'public',
       cleanup: st.expiresAtRound !== undefined ? 'expire_at_round_end' : 'while_source_active',
       ...(st.expiresAtRound !== undefined ? { expiresAtRound: st.expiresAtRound } : {}),
+      iconKey: inferTokenIconKey(st.id, 'neutral'),
     });
   }
   for (const key of r.playerStatusKeysByPlayer?.[playerId] ?? []) {
@@ -9679,6 +9730,7 @@ function projectPlayerTokens(s: GameState, playerId: PlayerId): ProjectedToken[]
       tone: 'neutral',
       visibility: 'public',
       cleanup: 'permanent',
+      iconKey: inferTokenIconKey(key, 'neutral'),
     });
   }
   return tokens.length ? tokens : undefined;
@@ -9712,7 +9764,7 @@ function projectCardResidualMeta(
     ownerPlayerId: c.ownerPlayerId,
     controllerPlayerId: controllerId,
     bindingTarget,
-    ...(currentLocationId ? { currentLocationId } : {}),
+    currentLocationId: currentLocationId ?? null,
     cleanupPolicy,
     hasActivePhaseAbility,
   };
@@ -9869,7 +9921,9 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
       try { currentPower = calculateCardPower(s, c.instanceId).value; } catch { /* Omit unavailable power. */ }
     }
     const cardTokens = !hidden && physicalState?.tokens?.length
-      ? physicalState.tokens.filter(t => t.visibility === 'public' || own || c.controllerPlayerId === viewerId)
+      ? physicalState.tokens
+        .filter(t => t.visibility === 'public' || own || c.controllerPlayerId === viewerId)
+        .map(t => ({ ...t, iconKey: t.iconKey ?? inferTokenIconKey(t.id, t.tone) }))
       : undefined;
     const residualMeta = !hidden ? projectCardResidualMeta(s, c) : undefined;
     view.cards.push({ instanceId: hidden ? `hidden-field-${s.cards.indexOf(c)}` : c.instanceId,
@@ -9912,7 +9966,9 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
       // An opaque battlefield slot is not a visible source identity.
       const sourceVisible = view.cards.some((card) =>
         card.instanceId === sourceCardInstanceId && card.definitionId !== undefined);
+      const targetPurpose = inferPendingDecisionTargetPurpose(s, d);
       view.pendingDecision = { id: d.id, candidates: [...projectedCandidates], min: d.min, max: d.max,
+        targetPurpose,
         ...(playBudget ? { playBudget } : {}),
         ...(sourceVisible ? { sourceCardInstanceId, abilityId: d.interaction?.abilityId ?? d.context.abilityId } : {}),
         ...(d.interaction ? {

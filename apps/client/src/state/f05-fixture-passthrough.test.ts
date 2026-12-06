@@ -105,7 +105,22 @@ describe('F05 P0/P1 client state fixture passthrough', () => {
 
     const boundPlayerId = state.abilityRuntime!.rulerSealBindings[0]!.boundPlayerId;
     const boundPlayer = fixture.players.find((p) => p.id === boundPlayerId)!;
-    expect(boundPlayer.tokens?.some((t) => t.id === 'ruler.seal')).toBe(true);
+    expect(boundPlayer.tokens?.some((t) => t.id === 'ruler.seal' && t.iconKey === 'ruler')).toBe(true);
+
+    // Card-token target window targetPurpose passthrough (local & remote)
+    const handCard = state.cards.find((c) => c.ownerPlayerId === pid && c.zone === 'hand')!;
+    state.abilityRuntime!.pendingDecision = {
+      id: 'dec-f05b-token',
+      controllerId: pid,
+      target: { id: 'target_card', type: 'card', count: { min: 1, max: 1 } },
+      candidates: [handCard.instanceId],
+      min: 1,
+      max: 1,
+      context: { controllerId: pid, sourceCardId: jeanneSkill.instanceId, abilityId, selections: {}, variables: {} },
+      remainingEffects: [{ type: 'add_card_token', target: 'target_card', tokenId: 'mark' }],
+    };
+    const fixtureWithWindow = projectSevenAuthoringSessionFixture(session, pid);
+    expect(fixtureWithWindow.interactionWindows?.find((w) => w.id === 'dec-f05b-token')?.targetPurpose).toBe('card_token_attachment');
 
     // Remote fixture passthrough check
     const remoteFixture = projectRemoteRoomFixture(makeRemoteProjection(session, pid))!;
@@ -114,6 +129,7 @@ describe('F05 P0/P1 client state fixture passthrough', () => {
       state: 'exhausted_for_match',
     });
     expect(remoteFixture.playSummary).toBeDefined();
-    expect(remoteFixture.players.find((p) => p.id === boundPlayerId)?.tokens?.some((t) => t.id === 'ruler.seal')).toBe(true);
+    expect(remoteFixture.players.find((p) => p.id === boundPlayerId)?.tokens?.some((t) => t.id === 'ruler.seal' && t.iconKey === 'ruler')).toBe(true);
+    expect(remoteFixture.interactionWindows?.find((w) => w.id === 'dec-f05b-token')?.targetPurpose).toBe('card_token_attachment');
   });
 });

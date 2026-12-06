@@ -333,4 +333,81 @@ describe('A-F05-P1-PROJECTIONS: RFC-F05-TOKEN, RFC-F05-RESIDUAL, Battle totalPow
     expect(feedback?.revealedDiscardCards?.map(c => c.cardInstanceId)).toEqual(['dk-1', 'dk-2', 'dk-3']);
     expect(feedback?.revealedDiscardCards?.some(c => c.basePower === 4 && c.matched === true)).toBe(true);
   });
+
+  it('F05-B contracts: projects whitelist iconKey on tokens, nullable currentLocationId on residuals, and targetPurpose on pendingDecision/interactionWindows', () => {
+    const session = rules.createMatchSession({
+      seed: 20261206,
+      humanPlayerId: 'p1',
+      humanPlayerIds: ['p1', 'p2'],
+      startingServantIds: ['servant.jeanne', 'servant.achilles', 'servant.ibaraki', 'servant.billy', 'servant.hokusai', 'servant.ozymandias', 'servant.suzuka'],
+      restorePackKind: 'production_executable',
+    });
+    const state = session.state;
+    const basePack = state.abilityRuntime!.pack;
+    const p1 = state.players[0]!;
+    const p2 = state.players[1]!;
+    p1.locationId = undefined;
+
+    // 1. Player & card token iconKey + residual currentLocationId: null when unplaced
+    state.abilityRuntime!.rulerSealBindings.push({
+      id: 'seal-icon-1',
+      issuerPlayerId: p2.id,
+      boundPlayerId: p1.id,
+      sourceCardId: 'src',
+      abilityId: 'ab',
+      grantedRound: 1,
+      spent: false,
+    });
+    const residualCard = state.cards.find(c => c.definitionId === 'servant.ozymandias.skill.sc-ozymandias-3')
+      ?? state.cards.find(c => c.ownerPlayerId === p1.id && c.zone === 'skill')!;
+    residualCard.ownerPlayerId = p1.id;
+    residualCard.controllerPlayerId = p1.id;
+    residualCard.zone = 'field';
+    residualCard.visibility = { scope: 'public' };
+    state.abilityRuntime!.cardState[residualCard.instanceId] = {
+      active: true,
+      faceDown: false,
+      playedRound: 1,
+      tokens: [{ id: 'flame.mark', labelZh: '灼烧', stacks: 2, tone: 'debuff', visibility: 'public', cleanup: 'manual' }],
+    };
+
+    const view1 = session.getPlayerView(p1.id);
+    expect(view1.players.find(p => p.id === p1.id)?.tokens?.find(t => t.id === 'ruler.seal')?.iconKey).toBe('ruler');
+    const projCard = view1.cards.find(c => c.instanceId === residualCard.instanceId)!;
+    expect(projCard.tokens?.find(t => t.id === 'flame.mark')?.iconKey).toBe('flame');
+    if (projCard.residual) {
+      expect(projCard.residual.currentLocationId).toBeNull();
+    }
+
+    // 2. targetPurpose: 'card_token_attachment' vs 'general_target'
+    const handCard = state.cards.find(c => c.ownerPlayerId === p1.id && c.zone === 'hand')!;
+    state.abilityRuntime!.pendingDecision = {
+      id: 'dec-token-attach',
+      controllerId: p1.id,
+      target: { id: 'target_card', type: 'card', count: { min: 1, max: 1 } },
+      candidates: [handCard.instanceId],
+      min: 1,
+      max: 1,
+      context: { controllerId: p1.id, sourceCardId: residualCard.instanceId, abilityId: 'ab', selections: {}, variables: {} },
+      remainingEffects: [{ type: 'add_card_token', target: 'target_card', tokenId: 'mark' }],
+    };
+    const tokenClient = session.projectToClientState(p1.id);
+    expect(tokenClient.view.pendingDecision?.targetPurpose).toBe('card_token_attachment');
+    expect(tokenClient.interactionWindows.find(w => w.id === 'dec-token-attach')?.targetPurpose).toBe('card_token_attachment');
+
+    state.abilityRuntime!.pendingDecision = {
+      id: 'dec-general',
+      controllerId: p1.id,
+      target: { id: 'target_player', type: 'player', count: { min: 1, max: 1 } },
+      candidates: [p2.id],
+      min: 1,
+      max: 1,
+      context: { controllerId: p1.id, sourceCardId: residualCard.instanceId, abilityId: 'ab', selections: {}, variables: {} },
+      remainingEffects: [{ type: 'gain_vp', target: 'target_player', amount: 1 }],
+    };
+    const generalClient = session.projectToClientState(p1.id);
+    expect(generalClient.view.pendingDecision?.targetPurpose).toBe('general_target');
+    expect(generalClient.interactionWindows.find(w => w.id === 'dec-general')?.targetPurpose).toBe('general_target');
+    expect(basePack).toBeDefined();
+  });
 });
