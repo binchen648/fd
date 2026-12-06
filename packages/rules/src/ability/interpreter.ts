@@ -9637,12 +9637,14 @@ function inferPendingDecisionTargetPurpose(
   s: GameState,
   d: NonNullable<AbilityRuntime['pendingDecision']>,
 ): 'card_token_attachment' | 'general_target' {
-  if (d.target.type !== 'card') return 'general_target';
+  if (!d.target || typeof d.target !== 'object' || d.target.type !== 'card') return 'general_target';
   const targetId = d.target.id;
-  const sourceAbility = d.remainingEffects.length === 0 && d.context.sourceCardId && d.context.abilityId
-    ? definition(s, d.context.sourceCardId)?.abilities.find(a => a.id === d.context.abilityId)
+  const remainingEffects = Array.isArray(d.remainingEffects) ? d.remainingEffects : [];
+  const ctx = d.context && typeof d.context === 'object' ? d.context : undefined;
+  const sourceAbility = remainingEffects.length === 0 && ctx?.sourceCardId && ctx?.abilityId
+    ? definition(s, ctx.sourceCardId)?.abilities.find(a => a.id === ctx.abilityId)
     : undefined;
-  const effectsToCheck = d.remainingEffects.length > 0 ? d.remainingEffects : (sourceAbility?.effects ?? []);
+  const effectsToCheck = remainingEffects.length > 0 ? remainingEffects : (sourceAbility?.effects ?? []);
   const CARD_TOKEN_EFFECT_TYPES = new Set([
     'add_card_token',
     'place_token_on_card',
@@ -9652,6 +9654,7 @@ function inferPendingDecisionTargetPurpose(
     'mark_card',
   ]);
   for (const eff of effectsToCheck) {
+    if (!eff || typeof eff !== 'object') continue;
     const effType = str(eff.type);
     const referencesTarget = eff.target === targetId || eff.card === targetId || eff.target === undefined;
     if (!referencesTarget) continue;
