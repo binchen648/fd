@@ -1,0 +1,153 @@
+.fxpg {
+  min-height: 100vh;
+  box-sizing: border-box;
+  padding: 20px 24px 40px;
+  color: #ece3cf;
+  background:
+    radial-gradient(ellipse at 20% 0%, rgba(122, 28, 34, 0.18), transparent 55%),
+    radial-gradient(ellipse at 90% 100%, rgba(201, 164, 92, 0.08), transparent 50%),
+    #0b0a0e;
+  font-family: 'Noto Serif SC', 'Source Han Serif SC', 'Songti SC', serif;
+}
+.fxpg__header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 12px;
+  padding-bottom: 14px;
+  margin-bottom: 18px;
+  border-bottom: 1px solid rgba(201, 164, 92, 0.3);
+}
+.fxpg__header h1 {
+  margin: 0;
+  font-size: 22px;
+  letter-spacing: 0.14em;
+  color: #e9cf91;
+}
+.fxpg__sub { margin: 6px 0 0; font-size: 12px; color: #a99e88; }
+.fxpg__toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 13px; }
+.fxpg__toggle { display: inline-flex; align-items: center; gap: 6px; }
+.fxpg__stat {
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(201, 164, 92, 0.35);
+  font-size: 12px;
+  color: #d8c08a;
+  font-variant-numeric: tabular-nums;
+}
+
+.fxpg__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
+  gap: 18px;
+}
+.fxpg__section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 10px;
+  border: 1px solid rgba(201, 164, 92, 0.22);
+  background: linear-gradient(180deg, rgba(28, 26, 32, 0.85), rgba(14, 13, 17, 0.9));
+  box-shadow: inset 0 1px 0 rgba(255, 240, 210, 0.04);
+  min-width: 0;
+}
+.fxpg__section--glow,
+.fxpg__section--buttons,
+.fxpg__section--stress { grid-column: 1 / -1; }
+.fxpg__section-head h2 { margin: 0; font-size: 15px; letter-spacing: 0.12em; color: #e5c784; }
+.fxpg__section-head p { margin: 4px 0 0; font-size: 12px; color: #9d927d; line-height: 1.5; }
+
+.fxpg__stage {
+  display: grid;
+  place-items: center;
+  min-height: 320px;
+  padding: 18px 0;
+}
+.fxpg__controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+.fxpg__controls--flow { gap: 12px; padding-bottom: 18px; }
+.fxpg__flow-label { color: #a99e88; }
+.fxpg__plain-btn {
+  padding: 6px 14px;
+  border-radius: 5px;
+  border: 1px solid rgba(201, 164, 92, 0.45);
+  background: #1a1920;
+  color: #ece3cf;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.fxpg__plain-btn:hover:not(:disabled) { border-color: #e5c784; }
+.fxpg__plain-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.fxpg__plain-btn.is-on { background: #3a2f17; border-color: #e5c784; color: #f4dfa8; }
+.fxpg__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  font-size: 12px;
+  color: #a99e88;
+  font-family: ui-monospace, 'Cascadia Code', monospace;
+}
+.fxpg__phase.is-busy { color: #e5c784; }
+
+.fxpg__glow-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-around;
+  gap: 20px;
+  padding: 18px 0 6px;
+}
+.fxpg__glow-item {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+.fxpg__glow-item figcaption { font-size: 12px; color: #c9b88f; letter-spacing: 0.08em; }
+.fxpg__glow-lab {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 28px;
+  padding: 16px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.25);
+}
+.fxpg__sliders { display: flex; flex-direction: column; gap: 8px; min-width: 260px; flex: 1; }
+.fxpg__slider { display: grid; grid-template-columns: 72px 1fr 44px; align-items: center; gap: 10px; font-size: 12px; }
+.fxpg__slider input { accent-color: #c9a45c; }
+.fxpg__slider output { text-align: right; color: #d8c08a; font-variant-numeric: tabular-nums; }
+.fxpg__checks { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; padding-top: 4px; }
+
+.fxpg__dual {
+  display: flex;
+  justify-content: center;
+  gap: 32px;
+  padding: 18px 0 4px;
+  flex-wrap: wrap;
+}
+
+.fxpg__btn-table { display: flex; flex-direction: column; gap: 22px; overflow-x: auto; padding: 4px 4px 28px; }
+.fxpg__btn-row {
+  display: grid;
+  grid-template-columns: 120px repeat(5, minmax(150px, 1fr));
+  align-items: center;
+  gap: 12px;
+}
+.fxpg__btn-row.is-head { font-size: 12px; color: #9d927d; letter-spacing: 0.08em; }
+.fxpg__btn-name { font-family: ui-monospace, 'Cascadia Code', monospace; font-size: 12px; color: #c9b88f; }
+
+.fxpg__stress {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  padding: 16px 4px 4px;
+}
