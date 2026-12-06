@@ -112,6 +112,7 @@ export interface ClientInteractionWindow {
   playBudget?: NonNullable<MatchClientState['view']['pendingDecision']>['playBudget'];
   variableCosts?: Array<{ name: string; min: number; max: number }>;
   candidates?: Array<{ id: string; label: string; kind: 'card' | 'player' | 'location' | 'option'; zone?: string }>;
+  targetPurpose?: 'card_token_attachment' | 'general_target';
   actions: ClientAvailableAction[];
 }
 

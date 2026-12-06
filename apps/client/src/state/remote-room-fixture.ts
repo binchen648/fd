@@ -227,6 +227,7 @@ export function projectRemoteRoomFixture(projection: MatchRoomProjection): Playt
       playBudget: match.view.pendingDecision?.id === window.id ? match.view.pendingDecision.playBudget : undefined,
       variableCosts: window.variableCosts,
       candidates: window.candidates,
+      ...(window.targetPurpose ? { targetPurpose: window.targetPurpose } : {}),
       actions: window.legalActions.map((action, index) => ({
         actionId: `${window.id}:${index}`,
         kind: action.type === 'play_card' || action.type === 'stage_attack_card' || action.type === 'activate_ability' ? 'play_card'

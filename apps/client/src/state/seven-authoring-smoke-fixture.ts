@@ -881,6 +881,7 @@ export function projectSevenAuthoringSessionFixture(session: MatchSession, viewe
       playBudget: currentView.pendingDecision?.id === window.id ? currentView.pendingDecision.playBudget : undefined,
       variableCosts: window.variableCosts,
       candidates: window.candidates,
+      ...(window.targetPurpose ? { targetPurpose: window.targetPurpose } : {}),
       actions: window.legalActions.map((action, index) => mapLegalAction(action, index, window.controllerId, rawCards, state)),
     })),
     directives: projected.directives.map((directive) => ({

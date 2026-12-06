@@ -646,6 +646,18 @@ export interface ProjectedExposedCardEntry {
   scope: 'public' | 'private_viewers';
   firstExposedRound: number;
 }
+export type TokenIconKey =
+  | 'reaction'
+  | 'ruler'
+  | 'shield'
+  | 'flame'
+  | 'mana'
+  | 'power'
+  | 'seal'
+  | 'curse'
+  | 'star'
+  | 'default';
+export type PendingDecisionTargetPurpose = 'card_token_attachment' | 'general_target';
 export interface ProjectedToken {
   id: string;
   labelZh: string;
@@ -655,6 +667,7 @@ export interface ProjectedToken {
   cleanup: 'expire_at_round_end' | 'while_source_active' | 'manual' | 'permanent';
   expiresAtRound?: number;
   summaryZh?: string;
+  iconKey?: TokenIconKey;
 }
 export type RuntimeTokenInstance = ProjectedToken;
 export type ResidualBindingTarget =
@@ -666,7 +679,7 @@ export interface ProjectedResidualMeta {
   ownerPlayerId: PlayerId;
   controllerPlayerId: PlayerId;
   bindingTarget: ResidualBindingTarget;
-  currentLocationId?: string;
+  currentLocationId?: string | null;
   cleanupPolicy: 'remain_active' | 'expire_after_duration' | 'close_at_round_end' | 'discard_at_round_end' | 'manual';
   hasActivePhaseAbility: boolean;
 }
@@ -731,6 +744,7 @@ export interface AbilityPlayerView {
   pendingDecision?: {
     id: string; candidates: string[]; min: number; max: number;
     playBudget?: { mana: number; costs: Record<string, number> };
+    targetPurpose?: PendingDecisionTargetPurpose;
     template?: 'target'; sourceCardInstanceId?: string; abilityId?: string; createdRevision?: number;
     visibility?: 'owner_only'; cancelPolicy?: 'forbidden';
   };
