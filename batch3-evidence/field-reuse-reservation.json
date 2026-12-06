@@ -1,0 +1,22 @@
+{
+  "taskId": "FD-B-FIELD-REUSE-02",
+  "owner": "A",
+  "branch": "codex/fd-roster-field-reuse-20261206",
+  "worktree": "D:/fd-validation/fd-roster-field-reuse-20261206",
+  "baseCommit": "aa20ac07d01ed31ac443dd83af9e5af6d4b63540",
+  "reservedFiles": [
+    "packages/rules/src/ability/status.ts",
+    "packages/rules/src/ability/loader.ts",
+    "packages/rules/src/ability/interpreter.ts",
+    "packages/rules/src/ability/play-alone-defeat-residual.ts",
+    "packages/rules/src/match-session.ts",
+    "batch3-evidence/robin-source-bound.json",
+    "batch3-evidence/cu-terminal-pilot.json",
+    "batch3-evidence/field-reuse-regression.test.ts",
+    "batch3-evidence/field-reuse-reservation.json",
+    "batch3-evidence/field-reuse-tsconfig.json",
+    "batch3-evidence/field-reuse-proposal.md"
+  ],
+  "reservationStatus": "RESERVED",
+  "authority": "Sentinel_1519cf8cd9208191851a75f757862444; isolated worktree only; no changes to older reservations or branches."
+}

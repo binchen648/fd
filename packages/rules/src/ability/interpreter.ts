@@ -17,7 +17,7 @@ import { containsReactionCounterPrivilegedNode, isAcceptedReactionCounterCapabil
 import { isManaGainForbiddenByActiveSourceLocationAura, isAcceptedSourceLocationBasicPowerAbility, isAcceptedSourceLocationManaGainForbidAbility,
   sourceLocationBasicAttackBasePowerMultiplier, SOURCE_LOCATION_BASE_POWER_ATTRIBUTES, type SourceLocationBasePowerAttribute } from './source-location-castle';
 import { isAcceptedBattlePaidCostRefundAbility, grantedBasicDoubleRemoveAbility, isEventBattleOpponentAttackConstraint, isGainManaEqualSelectedPaidCostEffect, isGrantedBasicDoubleRemoveEffect, isSourceRevealedCondition, physicalCardWasRevealed } from './revealed-card-mechanics';
-import { cardsCanPlayTogether, isActiveDefeatIgnoreAbility, isCrowdedTerminalCloseAbility, terminalBattleOpponentCount } from './play-alone-defeat-residual';
+import { cardsCanPlayTogether, isActiveDefeatIgnoreAbility, isCrowdedTerminalCloseAbility, terminalBattleOpponentCount, frozenTerminalBattle } from './play-alone-defeat-residual';
 import { addManaTransactionRoundPower, acceptedManaTransactionAbilityAtSource, containsManaTransactionPrivilegedNode, isAcceptedManaTransactionAbility, isAcceptedOpponentManaOverflowDefeatAbility, isAcceptedGrantSameLocationOpponentsManaAbility, isAcceptedLoseAllManaRoundPowerAbility, isAcceptedSelfManaOverflowPowerCloseAbility, GRANT_SAME_LOCATION_OPPONENTS_MANA_EFFECT, LOSE_ALL_MANA_ROUND_POWER_EFFECT } from './mana-transaction-capability';
 import { containsDeckRecycleReplayGrowthPrivilegedNode, isAcceptedDeckRecycleReplayGrowthAbility, isAcceptedAutomaticRecycleKeepGainCounterAbility, isAcceptedSpendCounterIgnoreBattleLossAbility, isAcceptedDiscardBasicReplayCounterAbility, isAcceptedPhysicalCardReplayGrowthAbility } from './deck-recycle-replay-growth-capability';
 import { effectiveCardDefinition, dissolveTemporaryAttacks, temporaryCopySource, isClosedTemporarySource, isTemporaryContinuationAnchor, dissolvedTemporarySource, hasTemporaryCopyTarget, hasOnlyRoundHandVisibilityLifecycle } from './temporary-attacks';
@@ -88,7 +88,7 @@ import { clearTransientCardTransformState, getEffectiveCardAttributes, isStoredC
 import { isStoredModeGate } from './stored-mode-gate';
 import { applyTimedGlobalResourceSuppression, expireTimedGlobalResourceSuppression, isAcceptedTimedGlobalResourceSuppression, isTimedGlobalResourceSuppressionValidForRestore, timedResourceSuppressed, TIMED_GLOBAL_RESOURCE_SUPPRESSION, commandSpellPhaseOverride, grantMana, grantMordredBurstLossRefund, isLocationResourceGainForbidden, manaGrantHasEffect, spendMana, ignoresSituationPlayForbid, installGameStartRuleOverride, installRulerSealMovementLock, isExactGameStartRuleOverrideEffect, movementLockedByPersistentRule, persistentExtraAttackAllowance, rulerSealMovementLocked, situationForbidsAttribute } from '../core/rule-overrides';
 import { boundCardInfo } from './binding-cards';
-import { cleanupStatuses, installStatus, statusesOf } from './status';
+import { cleanupStatuses, hasPlayerStatus, installStatus, statusesOf } from './status';
 import { movementLockAt } from './movement-locks';
 
 import { OKITA_HAORI, OKITA_HAORI_ABILITY, OKITA_WEAKNESS, isOkitaHaoriSchedule, isOkitaSincerityFlag, isOkitaWeaknessRules, ATALANTA_BOAR, ATALANTA_INDEPENDENT, ATALANTA_SERVANT, isAtalantaBoarResidual, GIL_BABYLON_ATTRIBUTES, GIL_BABYLON_CHOICE as BABYLON_CHOICE, isGilBabylonChoiceCost } from './loader';
@@ -755,6 +755,9 @@ export function selectorPlayerIds(s: GameState, ctx: EffectContext, selector: st
     case 'players_at_same_battlefield': return sameField(false);
     case 'battle_participants_at_current_battlefield':
       return phase(s) === 'combat' && !isClosedBattlefield(s, controller.locationId) ? sameField(false) : [];
+    case 'frozen_battle_opponents':
+      return [...new Set(frozenTerminalBattle(s, ctx.controllerId, ctx.event)?.participantPlayerIds ?? [])]
+        .filter(id => id !== ctx.controllerId);
     case ENCOUNTERED_OPPONENT_SELECTOR: {
       const encounters = s.abilityRuntime?.battlefieldEncountersThisRound;
       const prior = encounters?.round === s.round.roundNumber ? encounters.byPlayer[controller.id] ?? [] : [];
@@ -1125,7 +1128,13 @@ function evaluateFormulaWithCopyPowerDefault(input: unknown, s: GameState, contr
   return missingCopyPower ? { value: 0, lines: [{ label: '复制牌未触发存值初始化，基础威力为0', value: 0 }] } : { value, lines };
 }
 function numeric(s: GameState, ctx: EffectContext, input: unknown): number {
-  return evaluateFormula(input, s, ctx.controllerId, ctx.sourceCardId, ctx.variables, ctx.bindings).value;
+  const terminal = ctx.event?.type === 'after_battle_ended' &&
+    abilityDefinition(s, ctx.sourceCardId, ctx.abilityId).targets.some(t => t.selector === 'frozen_battle_opponents')
+    ? frozenTerminalBattle(s, ctx.controllerId, ctx.event) : undefined;
+  const vars = terminal ? {...ctx.variables,
+    battle_opponent_count: new Set(terminal.participantPlayerIds?.filter(id => id !== ctx.controllerId)).size,
+  } : ctx.variables;
+  return evaluateFormula(input, s, ctx.controllerId, ctx.sourceCardId, vars, ctx.bindings).value;
 }
 function abilityManaCost(s: GameState, ctx: EffectContext, cost: RuleNode): number {
   const amount = node(cost.amount);
@@ -1733,7 +1742,7 @@ function candidates(s: GameState, ctx: EffectContext, target: RuleNode): string[
       ? definition(s, ctx.sourceCardId)?.abilities.find(a => a.id === ctx.abilityId) : undefined;
     const encounterMove = sourceAbility && isAcceptedEncounterDiscardPowerAbility(sourceAbility);
     return s.players.filter(candidate => (selectorIds === null || selectorIds.includes(candidate.id)) &&
-      candidate.status === 'active' &&
+      (target.selector === 'frozen_battle_opponents' || candidate.status === 'active') &&
       (!encounterMove || canMoveEncounteredOpponent(s, ctx.controllerId, candidate)) &&
       nodes(target.constraints).every(c => {
         if (c.type === 'not_controller') return candidate.id !== ctx.controllerId;
@@ -2132,6 +2141,19 @@ function condition(s: GameState, ctx: EffectContext, c: RuleNode): boolean {
         (s.abilityRuntime?.pendingPostBattleEvents?.length ?? 0) === 0 &&
         terminal.battleOutcomes?.some(outcome => outcome.strongerMatchingAttackWinnerIds?.includes(ctx.controllerId)) === true;
     }
+    case 'has_player_status': {
+      const id = str(c.statusId);
+      return hasPlayerStatus(s, p.id, id) || (id === 'poisoned' && liveOngoing(s).some(item => {
+        if (item.abilityId !== ROBIN_BOW_POISON || item.sourceMustRemainActive !== false ||
+            item.expiresAtRound !== item.startRound + 2 || item.startRound > s.round.roundNumber) return false;
+        const origin = s.cards.find(card => card.instanceId === item.sourceCardId);
+        return origin?.definitionId === ROBIN_BOW_CARD && item.ruleModifiers.some(m =>
+          m.definition.rule === ROBIN_BOW_EFFECT && Array.isArray(m.definition.targetPlayerIds) &&
+          m.definition.targetPlayerIds.includes(p.id));
+      }));
+    }
+    case 'controller_won_terminal_battle':
+      return frozenTerminalBattle(s, p.id, ctx.event)?.winnerPlayerIds.includes(p.id) ?? false;
     case 'controller_won_battle': return ctx.event?.battleResult?.winners.includes(p.id) ?? false;
     case 'controller_used_command_spell_this_round': {
       const directives = (modeState(s).masterDirectives as Array<Record<string, unknown>> | undefined) ?? [];
@@ -2957,6 +2979,11 @@ function enumaCompanions(s:GameState,sourceId:string,controllerId:string):string
  }).map(c=>c.instanceId);
 }
 function canActivate(s: GameState, sourceId: string, a: AuthoringAbility, event?: AbilityEvent): boolean {
+  if (a.id === ROBIN_BOW_POISON && definition(s, sourceId)?.id === ROBIN_BOW_CARD) {
+    const location = player(s, card(s, sourceId).controllerPlayerId).locationId;
+    if (event || !location || !isBattlefield(s, location) || isClosedBattlefield(s, location) ||
+        runtime(s).cardState[sourceId]?.faceDown) return false;
+  }
   if (a.id===ENKIDU_ENUMA && (event || !enumaReady(s,sourceId,a) || !candidates(s,context(s,sourceId,a.id),a.targets[0]!).length)) return false;
   if (a.id===ENKIDU_ARMAMENT_DISCARD && a.effects[0]?.type===ENKIDU_ARMAMENT_DISCARD_EFFECT && (event || !enkiduPrefixCandidates(s,sourceId,a).length)) return false;
   if (a.id===ENKIDU_ARMAMENT_STACK && a.effects[0]?.type===ENKIDU_ARMAMENT_STACK_EFFECT && (event || !enkiduStackCandidates(s,sourceId,a).length)) return false;
@@ -4123,6 +4150,8 @@ export function collectTriggeredAbilities(s: GameState, event: AbilityEvent): Tr
           (event.sourceCardId !== c.instanceId || event.playerId !== c.controllerPlayerId)) continue;
       if (event.type === 'on_card_played' && isSourcePlayBasicAttackDrawTriggerCandidate(a) &&
         !sourcePlayBasicAttackDrawEventScopeMatches(s, event, a, c.instanceId, c.controllerPlayerId)) continue;
+      if (a.targets.some(t => t.selector === 'frozen_battle_opponents') &&
+          !frozenTerminalBattle(s, c.controllerPlayerId, event)) continue;
       if (!matches || !canActivate(s, c.instanceId, a, event) || !triggerEventScopeMatches(a, event)) continue;
       if (['on_card_played', 'on_use_declared'].includes(event.type) && event.sourceCardId !== c.instanceId &&
         !a.conditions.some((condition) => condition.type === 'event_played_card_has_attribute') &&
@@ -5455,6 +5484,18 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
         ruleModifiers:[{controllerId:p.id,sourceCardId:source.instanceId,
           definition:{rule:ROBIN_BOW_EFFECT,targetPlayerIds:engaged.map(q=>q.id)}}],
       });
+      break;
+    }
+    case 'apply_player_status': {
+      const id = str(effect.statusId);
+      if (id !== 'poisoned' || !['until_end_of_this_round','until_end_of_next_round'].includes(str(effect.duration))) {
+        reject('unsupported', 'Unsupported named player status duration');
+      }
+      for (const targetPlayerId of new Set(referencedPlayerIds(s, ctx, effect))) {
+        if (isProtectedFromOpponentEffects(s, targetPlayerId, p.id)) continue;
+        installStatus(s, { id, controllerId: p.id, targetPlayerId, sourceCardId: ctx.sourceCardId,
+          sourceAbilityId: a.id, duration: 'rounds', rounds: effect.duration === 'until_end_of_next_round' ? 2 : 1 });
+      }
       break;
     }
     case DEFEAT_ALL_ENGAGED_OPPONENTS_EFFECT:
@@ -12764,11 +12805,12 @@ function projectPlayerTokens(s: GameState, playerId: PlayerId): ProjectedToken[]
   }
   const seen = new Set<string>(tokens.map(t => t.id));
   for (const st of statusesOf(s)) {
-    if (st.sourceControllerId !== playerId || seen.has(st.id)) continue;
+    if ((st.targetPlayerId ?? st.sourceControllerId) !== playerId || seen.has(st.id) ||
+        (st.targetPlayerId !== undefined && !hasPlayerStatus(s, playerId, st.id))) continue;
     seen.add(st.id);
     tokens.push({
       id: st.id,
-      labelZh: st.id,
+      labelZh: st.id === 'poisoned' ? '中毒' : st.id,
       stacks: st.stacks,
       tone: 'neutral',
       visibility: 'public',

@@ -283,6 +283,30 @@ export function isRobinPoisonBow(a: AuthoringAbility, cardId: string): boolean {
     a.effects.length === 1 && a.effects[0]?.type === ROBIN_BOW_EFFECT && Object.keys(a.effects[0]).length === 1;
 }
 
+
+function isComposedRobinPoisonBow(a: AuthoringAbility, cardId: string): boolean {
+  const [poisoned, opponents] = a.targets;
+  const [defeat, apply] = a.effects;
+  const allEngaged = (target: RuleNode | undefined, id: string) => {
+    const count = node(target?.count);
+    return target?.id === id && target.type === 'player' && target.selection === 'all' &&
+      target.selector === 'engaged_opponents_same_battlefield' && count.min === 0 && count.max === 6;
+  };
+  const filters = nodes(poisoned?.constraints);
+  return cardId === ROBIN_BOW_CARD && a.id === ROBIN_BOW_POISON && a.kind === 'phase_action' &&
+    a.execution.mode === 'automatic' && a.activation.phase === 'combat' &&
+    a.activation.opens === 'controller_combat_action_window' && a.activation.requiresSourceState === 'active' &&
+    Object.keys(a.activation).length === 3 && a.conditions.length === 1 && a.conditions[0]?.type === 'controller_at_battlefield' &&
+    [a.cost,a.creates,a.ruleModifiers,a.bindings??[]].every(list => list.length === 0) &&
+    [a.lifecycle,a.limit,a.visibility].every(record => Object.keys(record).length === 0) &&
+    a.targets.length === 2 && allEngaged(poisoned, 'already_poisoned') && allEngaged(opponents, 'opponents') &&
+    filters.length === 1 && filters[0]?.type === 'has_player_status' && filters[0]?.statusId === 'poisoned' &&
+    !nodes(opponents?.constraints).length && a.effects.length === 2 &&
+    defeat?.type === 'apply_defeat_status' && defeat.targetRef === 'already_poisoned' && Object.keys(defeat).length === 2 &&
+    apply?.type === 'apply_player_status' && apply.targetRef === 'opponents' &&
+    apply.statusId === 'poisoned' && apply.duration === 'until_end_of_next_round';
+}
+
 export const SABER_EXCALIBUR = 'servant.saber.skill.sc-saber-np';
 export const SABER_ARM_WIN = 'arm_saber_round_eleven_battle_victory';
 export const SABER_DECLARE_WIN = 'settle_saber_round_eleven_battle_victory';
@@ -846,7 +870,7 @@ const supportedTypes = new Set([
   // New types for 5 servants
   'opponents_random_discard',,
   'choice',,
-  'create_status', 'terrain_multiplier', 'controller_seat_in_first_half',
+  'create_status', 'has_player_status', 'apply_player_status', 'controller_won_terminal_battle', 'terrain_multiplier', 'controller_seat_in_first_half',
   'controller_at_battlefield', 'controller_engaged_in_battle', 'increase_this_card_mana_cost', SABER_ARM_WIN, SABER_DECLARE_WIN, ROBIN_BOW_EFFECT, ARTHUR_GROWTH, NERO_ORDER, ENKIDU_CHAINS_EFFECT, BOUDICA_OATH_ARM,  MORDRED_HELM_EFFECT, MORDRED_REFUND_EFFECT, SHUTEN_DECK_EFFECT, SHUTEN_DELIRIUM, SHUTEN_PLACE, SHUTEN_RETURN, SHUTEN_PAYOUT, 'settle_cu_participant_vp', 'schedule_deployment_on_battle_win', 'replace_location_event_from_deck',
   'controller_servant_revealed', 'choice_is', 'hide_servant_true_name', 'close_source_card',
   'controller_at_battlefield_with_exactly_one_opponent',
@@ -1570,6 +1594,17 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
       }
       if (n.type===ENKIDU_CHAINS_EFFECT && (abilityId!==ENKIDU_CHAINS_ABILITY || path!=='effects[0]'))
         issue(path,'Chains of Heaven requires the canonical top-level player binding',abilityId);
+      if (n.type === 'has_player_status' &&
+          (n.statusId !== 'poisoned' || Object.keys(n).length !== 2)) issue(path, 'Unsupported named player status read', abilityId);
+      if (n.type === 'apply_player_status' &&
+          (n.statusId !== 'poisoned' || !['until_end_of_this_round','until_end_of_next_round'].includes(str(n.duration)) ||
+           Object.keys(n).length !== 4 || !nodes(nodes(raw.abilities).find(a => a.id === abilityId)?.targets)
+             .some(t => t.id === n.targetRef && t.type === 'player' && t.selection === 'all'))) {
+        issue(path, 'Named player status requires a declared automatic player target and supported duration', abilityId);
+      }
+      if (n.type === 'controller_won_terminal_battle' &&
+          (Object.keys(n).length !== 1 || node(nodes(raw.abilities).find(a => a.id === abilityId)?.activation).trigger !== 'after_battle_ended'))
+        issue(path, 'Frozen terminal winner requires a phase-terminal trigger', abilityId);
       if (n.type && !supportedTypes.has(str(n.type))) issue(`${path}.type`, `Unmapped type: ${str(n.type)}`, abilityId);
       if (n.op && !formulaOps.has(str(n.op))) issue(`${path}.op`, `Unmapped formula: ${str(n.op)}`, abilityId);
       if (n.op) validateFormulaNode(n, path, abilityId);
@@ -1585,6 +1620,9 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
         (rawVarName === 'play.selected_non_special_attribute_count' && !abilityId && path === 'cardFace.cost.formula' &&
           isGilBabylonChoiceCost(cardId, node(raw.cardFace))) ||
         (rawVarName.startsWith('controller.counter.') && rawVarName.length > 'controller.counter.'.length) ||
+        (rawVarName === 'battle_opponent_count' && path.startsWith('effects[') &&
+          nodes(raw.abilities).some(a => a.id === abilityId && node(a.activation).trigger === 'after_battle_ended' &&
+            nodes(a.targets).some(t => t.type === 'player' && t.selection === 'all' && t.selector === 'frozen_battle_opponents'))) ||
         (rawVarName === 'battle_opponent_count' && path === 'effects[0].amount' &&
           nodes(raw.abilities).some(ability => ability.id === abilityId && isBattleOpponentCountReward(ability)));
 
@@ -2078,6 +2116,10 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
           const acceptedEngagedBoardController = str(scope.controller) === 'engaged_opponents_same_battlefield' && str(scope.zone) === 'attack_area';
           if (scope.controller && !['self', 'any'].includes(str(scope.controller)) && !acceptedEngagedBoardController) issue('targets.scope.controller', 'Only self or any controller targets are supported', id);
         }
+        if (target.selector === 'frozen_battle_opponents' &&
+            (target.type !== 'player' || target.selection !== 'all' || node(a.activation).trigger !== 'after_battle_ended')) {
+          issue('targets.selector', 'Frozen battle opponents require an automatic player set at the phase terminal', id);
+        }
         const count = node(target.count); const min = Number(count.min ?? 1); const max = Number(count.max ?? 1);
         if (!Number.isInteger(min) || !Number.isInteger(max) || min < 0 || min > max) issue('targets.count', 'Invalid target cardinality', id);
       }
@@ -2259,7 +2301,7 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
       if ((id==='sc-robin-3.hidden-cost' || candidateAbility.ruleModifiers.some(m=>m.rule===ROBIN_BOW_HIDDEN_COST)) &&
           !isRobinBowHiddenCost(candidateAbility,cardId)) issue('ruleModifiers','Unsupported exact Robin Hood hidden cost contract',id);
       if ((id===ROBIN_BOW_POISON || candidateAbility.effects.some(e=>e.type===ROBIN_BOW_EFFECT)) &&
-          !isRobinPoisonBow(candidateAbility,cardId)) issue('effects','Unsupported exact Robin Hood poison bow contract',id);
+          !isRobinPoisonBow(candidateAbility,cardId) && !isComposedRobinPoisonBow(candidateAbility,cardId)) issue('effects','Unsupported exact Robin Hood poison bow contract',id);
       if ((id===BOUDICA_OATH_ADVANCE || candidateAbility.effects.some(e=>e.type===BOUDICA_OATH_ARM)) &&
         !isBoudicaOathAdvance(candidateAbility,cardId)) issue('effects','Unsupported exact Boudica Oath Sword advance contract',id);
 

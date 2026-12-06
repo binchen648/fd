@@ -21,6 +21,7 @@ export interface StatusDefinition {
 export interface ActiveStatus {
   id: string;
   sourceControllerId: PlayerId;
+  targetPlayerId?: PlayerId;
   sourceCardId?: string;
   sourceAbilityId?: string;
   appliedRound: number;
@@ -99,6 +100,7 @@ function sourceInPlay(state: GameState, sourceCardId: string): boolean {
 export interface InstallStatusInput {
   id: string;
   controllerId: PlayerId;
+  targetPlayerId?: PlayerId;
   duration?: StatusDuration | string;
   rounds?: number;
   sourceCardId?: string;
@@ -114,6 +116,7 @@ export function installStatus(state: GameState, input: InstallStatusInput): void
   const next: ActiveStatus = {
     id: input.id,
     sourceControllerId: input.controllerId,
+    ...(input.targetPlayerId ? { targetPlayerId: input.targetPlayerId } : {}),
     appliedRound,
     startsAtRound: duration === 'next_round' ? appliedRound + 1 : appliedRound,
     stacks: 1,
@@ -125,7 +128,7 @@ export function installStatus(state: GameState, input: InstallStatusInput): void
 
   const list = carrier(state).activeStatuses as ActiveStatus[];
   const existing = list.find((entry) => entry.id === next.id && entry.sourceControllerId === next.sourceControllerId &&
-    (entry.locationId ?? '') === (next.locationId ?? ''));
+    entry.targetPlayerId === next.targetPlayerId && (entry.locationId ?? '') === (next.locationId ?? ''));
   const policy = lifecycle?.stacking ?? 'refresh';
   if (!existing) { list.push(next); return; }
   if (policy === 'ignore') return;
@@ -142,7 +145,7 @@ export function installStatus(state: GameState, input: InstallStatusInput): void
 export function isStatusActive(state: GameState, id: string, playerId?: PlayerId): boolean {
   const round = state.round.roundNumber;
   return statusesOf(state).some((status) => {
-    if (status.id !== id) return false;
+    if (status.id !== id || status.targetPlayerId !== undefined) return false;
     if (playerId && status.sourceControllerId !== playerId) return false;
     if (status.startsAtRound !== undefined && round < status.startsAtRound) return false;
     if (status.expiresAtRound !== undefined && round >= status.expiresAtRound) return false;
@@ -182,4 +185,19 @@ registerStatus({
   cleanup: 'expire_at_round_end',
   stacking: 'refresh',
   description: '支援射击：本回合该玩家无法成为战斗胜者',
+});
+/** Named recipient statuses are separate from existing location/source statuses. */
+export function hasPlayerStatus(state: GameState, playerId: PlayerId, id: string): boolean {
+  const round = state.round.roundNumber;
+  return statusesOf(state).some(status => status.id === id && status.targetPlayerId === playerId &&
+    status.startsAtRound !== undefined && status.startsAtRound <= round &&
+    status.expiresAtRound !== undefined && round < status.expiresAtRound);
+}
+
+registerStatus({
+  id: 'poisoned',
+  reader: 'interpreter.ts#has_player_status',
+  cleanup: 'expire_at_round_end',
+  stacking: 'refresh',
+  description: 'Named poison marker; no autonomous effect.',
 });

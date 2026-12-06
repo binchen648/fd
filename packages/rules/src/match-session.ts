@@ -1377,6 +1377,17 @@ function isRestoreGameState(value: unknown, packKind: MatchSessionRestorePackKin
 
   const players = value.players as Array<Record<string, unknown>>;
   const playerIds = new Set(players.map((player) => player.id as string));
+  // Validate targeted named status rows without changing older location-status snapshots.
+  if (value.activeStatuses !== undefined && (!Array.isArray(value.activeStatuses) ||
+      value.activeStatuses.some(row => isRestoreRecord(row) && row.targetPlayerId !== undefined &&
+        (row.id !== 'poisoned' || !playerIds.has(String(row.targetPlayerId)) ||
+         !playerIds.has(String(row.sourceControllerId)) || typeof row.targetPlayerId !== 'string' ||
+         typeof row.sourceControllerId !== 'string' || typeof row.sourceCardId !== 'string' ||
+         !(value.cards as Array<Record<string, unknown>>).some(card => card.instanceId === row.sourceCardId) ||
+         typeof row.sourceAbilityId !== 'string' || row.stacks !== 1 ||
+         !isRestoreSafeInteger(row.appliedRound, 1) || Number(row.appliedRound) > Number(round.roundNumber) ||
+         row.startsAtRound !== row.appliedRound || !isRestoreSafeInteger(row.expiresAtRound, 1) ||
+         ![1,2].includes(Number(row.expiresAtRound) - Number(row.appliedRound)))))) return false;
   const seats = new Set(players.map((player) => player.seat as number));
   const map = value.map as Record<string, unknown>;
   if (playerIds.size !== players.length || seats.size !== players.length || map.playerCount !== players.length ||

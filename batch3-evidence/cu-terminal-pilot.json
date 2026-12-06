@@ -252,10 +252,52 @@
             "requiresSourceState": "active"
           },
           "conditions": [],
-          "targets": [],
+          "targets": [
+            {
+              "id": "opponents",
+              "type": "player",
+              "selection": "all",
+              "selector": "frozen_battle_opponents",
+              "count": {
+                "min": 0,
+                "max": 6
+              },
+              "constraints": []
+            }
+          ],
           "effects": [
             {
-              "type": "settle_cu_participant_vp"
+              "type": "adjust_victory_points",
+              "amount": {
+                "op": "var",
+                "var": "battle_opponent_count"
+              }
+            },
+            {
+              "type": "branch",
+              "branches": [
+                {
+                  "if": {
+                    "type": "controller_won_terminal_battle"
+                  },
+                  "then": [
+                    {
+                      "type": "adjust_victory_points",
+                      "targetRef": "opponents",
+                      "amount": {
+                        "op": "multiply",
+                        "args": [
+                          -1,
+                          {
+                            "op": "var",
+                            "var": "battle_opponent_count"
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              ]
             }
           ],
           "cost": [],

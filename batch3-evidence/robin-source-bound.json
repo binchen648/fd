@@ -364,10 +364,45 @@
               "type": "controller_at_battlefield"
             }
           ],
-          "targets": [],
+          "targets": [
+            {
+              "id": "already_poisoned",
+              "type": "player",
+              "selection": "all",
+              "selector": "engaged_opponents_same_battlefield",
+              "count": {
+                "min": 0,
+                "max": 6
+              },
+              "constraints": [
+                {
+                  "type": "has_player_status",
+                  "statusId": "poisoned"
+                }
+              ]
+            },
+            {
+              "id": "opponents",
+              "type": "player",
+              "selection": "all",
+              "selector": "engaged_opponents_same_battlefield",
+              "count": {
+                "min": 0,
+                "max": 6
+              },
+              "constraints": []
+            }
+          ],
           "effects": [
             {
-              "type": "resolve_robin_poison_bow"
+              "type": "apply_defeat_status",
+              "targetRef": "already_poisoned"
+            },
+            {
+              "type": "apply_player_status",
+              "targetRef": "opponents",
+              "statusId": "poisoned",
+              "duration": "until_end_of_next_round"
             }
           ],
           "cost": [],
