@@ -187,6 +187,7 @@ export interface MatchInteractionWindow {
   variableCosts?: Array<{ name: string; min: number; max: number }>;
   candidates?: Array<{ id: string; label: string; kind: 'card' | 'player' | 'location' | 'option'; zone?: string }>;
   legalActions: LegalAction[];
+  targetPurpose?: 'card_token_attachment' | 'general_target';
   template?: 'target';
   createdRevision?: number;
   visibility?: 'owner_only';
@@ -2222,6 +2223,7 @@ function projectInteractionWindows(state: GameState, viewerId: string, view: Abi
         return option ? { id, label: option.label as string, kind: 'option' as const } : labelCandidate(state, id);
       }),
       legalActions: view.legalActions.filter((action) => action.type === 'choose_target'),
+      ...(view.pendingDecision.targetPurpose ? { targetPurpose: view.pendingDecision.targetPurpose } : {}),
       ...(view.pendingDecision.sourceCardInstanceId !== undefined ? {
         sourceCardInstanceId: view.pendingDecision.sourceCardInstanceId,
         ...(view.pendingDecision.abilityId !== undefined ? { abilityId: view.pendingDecision.abilityId } : {}),
