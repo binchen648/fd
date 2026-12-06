@@ -1,0 +1,15 @@
+{
+  "taskId": "FD-PR715-REMEDIATION",
+  "owner": "A/B",
+  "branch": "codex/fd-pr715-remediation-20261206",
+  "baseCommit": "aa20ac07d01ed31ac443dd83af9e5af6d4b63540",
+  "worktree": "D:/fd-validation/fd-pr715-remediation-20261206",
+  "reservedFiles": [
+    "packages/rules/src/ability/interpreter.ts",
+    "packages/rules/src/ability/loader.ts",
+    "packages/content/src/playtest-pack-loader.ts",
+    "batch3-evidence/**"
+  ],
+  "reservationStatus": "RESERVED",
+  "authority": "Sentinel_529c9e573be881919d34f96e239507a4. Isolated remediation only. Original worktrees unchanged."
+}

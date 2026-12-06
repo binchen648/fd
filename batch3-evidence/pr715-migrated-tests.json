@@ -1,0 +1,235 @@
+[
+  {
+    "test": "batch3-evidence/arthur-excalibur.test.ts",
+    "importedFixtures": [],
+    "fixturePolicy": "Historical fixture only tests its explicit boundary; it does not attest the production definition. Compiled-pack tests use the exact 65-servant review manifest."
+  },
+  {
+    "test": "batch3-evidence/arthur-magic-resistance.test.ts",
+    "importedFixtures": [],
+    "fixturePolicy": "Historical fixture only tests its explicit boundary; it does not attest the production definition. Compiled-pack tests use the exact 65-servant review manifest."
+  },
+  {
+    "test": "batch3-evidence/arthur-reveal.test.ts",
+    "importedFixtures": [],
+    "fixturePolicy": "Historical fixture only tests its explicit boundary; it does not attest the production definition. Compiled-pack tests use the exact 65-servant review manifest."
+  },
+  {
+    "test": "batch3-evidence/atalanta-copy.test.ts",
+    "importedFixtures": [
+      "batch3-evidence/sources/servant.atalanta.json"
+    ],
+    "fixturePolicy": "Historical fixture only tests its explicit boundary; it does not attest the production definition. Compiled-pack tests use the exact 65-servant review manifest."
+  },
+  {
+    "test": "batch3-evidence/atalanta-pack.test.ts",
+    "importedFixtures": [],
+    "fixturePolicy": "Historical fixture only tests its explicit boundary; it does not attest the production definition. Compiled-pack tests use the exact 65-servant review manifest."
+  },
+  {
+    "test": "batch3-evidence/boudica-close-protection.test.ts",
+    "importedFixtures": [],
+    "fixturePolicy": "Historical fixture only tests its explicit boundary; it does not attest the production definition. Compiled-pack tests use the exact 65-servant review manifest."
+  },
+  {
+    "test": "batch3-evidence/boudica-oath-advance.test.ts",
+    "importedFixtures": [
+      "batch3-evidence/boudica-oath-advance-pilot.json"
+    ],
+    "fixturePolicy": "Historical fixture only tests its explicit boundary; it does not attest the production definition. Compiled-pack tests use the exact 65-servant review manifest.",
+    "catalog": "medusa-with-seventeen-pilot.json (checks current named Luck deck binding)"
+  },
+  {
+    "test": "batch3-evidence/boudica-oath-loss.test.ts",
+    "importedFixtures": [],
+    "fixturePolicy": "Historical fixture only tests its explicit boundary; it does not attest the production definition. Compiled-pack tests use the exact 65-servant review manifest."
+  },
+  {
+    "test": "batch3-evidence/boudica-wheel-combat.test.ts",
+    "importedFixtures": [
+      "batch3-evidence/boudica-with-oath-blocked.json"
+    ],
+    "fixturePolicy": "Historical fixture only tests its explicit boundary; it does not attest the production definition. Compiled-pack tests use the exact 65-servant review manifest."
+  },
+  {
+    "test": "batch3-evidence/chiron-exchange.test.ts",
+    "importedFixtures": [],
+    "fixturePolicy": "Historical fixture only tests its explicit boundary; it does not attest the production definition. Compiled-pack tests use the exact 65-servant review manifest."
+  },
+  {
+    "test": "batch3-evidence/chiron-s1.test.ts",
+    "importedFixtures": [
+      "batch3-evidence/typed-pilots/servant.chiron.json"
+    ],
+    "fixturePolicy": "Historical fixture only tests its explicit boundary; it does not attest the production definition. Compiled-pack tests use the exact 65-servant review manifest."
+  },
+  {
+    "test": "batch3-evidence/chiron-s3.test.ts",
+    "importedFixtures": [],
+    "fixturePolicy": "Historical fixture only tests its explicit boundary; it does not attest the production definition. Compiled-pack tests use the exact 65-servant review manifest."
+  },
+  {
+    "test": "batch3-evidence/cu-cost-growth.test.ts",
+    "importedFixtures": [],
+    "fixturePolicy": "Historical fixture only tests its explicit boundary; it does not attest the production definition. Compiled-pack tests use the exact 65-servant review manifest."
+  },
+  {
+    "test": "batch3-evidence/cu-terminal.test.ts",
+    "importedFixtures": [],
+    "fixturePolicy": "Historical fixture only tests its explicit boundary; it does not attest the production definition. Compiled-pack tests use the exact 65-servant review manifest."
+  },
+  {
+    "test": "batch3-evidence/enkidu-chains.test.ts",
+    "importedFixtures": [
+      "batch3-evidence/enkidu-source-bound.json"
+    ],
+    "fixturePolicy": "Historical fixture only tests its explicit boundary; it does not attest the production definition. Compiled-pack tests use the exact 65-servant review manifest."
+  },
+  {
+    "test": "batch3-evidence/enkidu-movement.test.ts",
+    "importedFixtures": [],
+    "fixturePolicy": "Historical fixture only tests its explicit boundary; it does not attest the production definition. Compiled-pack tests use the exact 65-servant review manifest."
+  },
+  {
+    "test": "batch3-evidence/gil-babylon.test.ts",
+    "importedFixtures": [],
+    "fixturePolicy": "Historical fixture only tests its explicit boundary; it does not attest the production definition. Compiled-pack tests use the exact 65-servant review manifest."
+  },
+  {
+    "test": "batch3-evidence/gil-enuma-elish.test.ts",
+    "importedFixtures": [
+      "batch3-evidence/gil-source-bound.json"
+    ],
+    "fixturePolicy": "Historical fixture only tests its explicit boundary; it does not attest the production definition. Compiled-pack tests use the exact 65-servant review manifest."
+  },
+  {
+    "test": "batch3-evidence/gil-independent-action.test.ts",
+    "importedFixtures": [],
+    "fixturePolicy": "Historical fixture only tests its explicit boundary; it does not attest the production definition. Compiled-pack tests use the exact 65-servant review manifest."
+  },
+  {
+    "test": "batch3-evidence/gil-terrain.test.ts",
+    "importedFixtures": [],
+    "fixturePolicy": "Historical fixture only tests its explicit boundary; it does not attest the production definition. Compiled-pack tests use the exact 65-servant review manifest."
+  },
+  {
+    "test": "batch3-evidence/iskandar-replacement.test.ts",
+    "importedFixtures": [],
+    "fixturePolicy": "Historical fixture only tests its explicit boundary; it does not attest the production definition. Compiled-pack tests use the exact 65-servant review manifest."
+  },
+  {
+    "test": "batch3-evidence/mordred-helm-resistance.test.ts",
+    "importedFixtures": [],
+    "fixturePolicy": "Historical fixture only tests its explicit boundary; it does not attest the production definition. Compiled-pack tests use the exact 65-servant review manifest."
+  },
+  {
+    "test": "batch3-evidence/mordred-mana-burst.test.ts",
+    "importedFixtures": [
+      "batch3-evidence/sources/servant.mordred.json"
+    ],
+    "fixturePolicy": "Historical fixture only tests its explicit boundary; it does not attest the production definition. Compiled-pack tests use the exact 65-servant review manifest."
+  },
+  {
+    "test": "batch3-evidence/mordred-pack.test.ts",
+    "importedFixtures": [],
+    "fixturePolicy": "Historical fixture only tests its explicit boundary; it does not attest the production definition. Compiled-pack tests use the exact 65-servant review manifest."
+  },
+  {
+    "test": "batch3-evidence/nero-order.test.ts",
+    "importedFixtures": [],
+    "fixturePolicy": "Historical fixture only tests its explicit boundary; it does not attest the production definition. Compiled-pack tests use the exact 65-servant review manifest."
+  },
+  {
+    "test": "batch3-evidence/nero-primordial.test.ts",
+    "importedFixtures": [
+      "batch3-evidence/nero-source-bound.json"
+    ],
+    "fixturePolicy": "Historical fixture only tests its explicit boundary; it does not attest the production definition. Compiled-pack tests use the exact 65-servant review manifest."
+  },
+  {
+    "test": "batch3-evidence/okita-pack.test.ts",
+    "importedFixtures": [],
+    "fixturePolicy": "Historical fixture only tests its explicit boundary; it does not attest the production definition. Compiled-pack tests use the exact 65-servant review manifest."
+  },
+  {
+    "test": "batch3-evidence/okita-weakness-runtime.test.ts",
+    "importedFixtures": [],
+    "fixturePolicy": "Historical fixture only tests its explicit boundary; it does not attest the production definition. Compiled-pack tests use the exact 65-servant review manifest."
+  },
+  {
+    "test": "batch3-evidence/robin-full-session.test.ts",
+    "importedFixtures": [],
+    "fixturePolicy": "Historical fixture only tests its explicit boundary; it does not attest the production definition. Compiled-pack tests use the exact 65-servant review manifest."
+  },
+  {
+    "test": "batch3-evidence/robin-poison.test.ts",
+    "importedFixtures": [
+      "batch3-evidence/robin-poison-pilot.json"
+    ],
+    "fixturePolicy": "Historical fixture only tests its explicit boundary; it does not attest the production definition. Compiled-pack tests use the exact 65-servant review manifest."
+  },
+  {
+    "test": "batch3-evidence/saber-excalibur-climax.test.ts",
+    "importedFixtures": [
+      "batch3-evidence/saber-source-bound.json"
+    ],
+    "fixturePolicy": "Historical fixture only tests its explicit boundary; it does not attest the production definition. Compiled-pack tests use the exact 65-servant review manifest."
+  },
+  {
+    "test": "batch3-evidence/saber-pack-session.test.ts",
+    "importedFixtures": [],
+    "fixturePolicy": "Historical fixture only tests its explicit boundary; it does not attest the production definition. Compiled-pack tests use the exact 65-servant review manifest."
+  },
+  {
+    "test": "batch3-evidence/saber-victory-receipt.test.ts",
+    "importedFixtures": [],
+    "fixturePolicy": "Historical fixture only tests its explicit boundary; it does not attest the production definition. Compiled-pack tests use the exact 65-servant review manifest."
+  },
+  {
+    "test": "batch3-evidence/saber-wind.test.ts",
+    "importedFixtures": [],
+    "fixturePolicy": "Historical fixture only tests its explicit boundary; it does not attest the production definition. Compiled-pack tests use the exact 65-servant review manifest."
+  },
+  {
+    "test": "batch3-evidence/shuten-banquet.test.ts",
+    "importedFixtures": [],
+    "fixturePolicy": "Historical fixture only tests its explicit boundary; it does not attest the production definition. Compiled-pack tests use the exact 65-servant review manifest."
+  },
+  {
+    "test": "batch3-evidence/shuten-deck-fraction.test.ts",
+    "importedFixtures": [],
+    "fixturePolicy": "Historical fixture only tests its explicit boundary; it does not attest the production definition. Compiled-pack tests use the exact 65-servant review manifest."
+  },
+  {
+    "test": "batch3-evidence/shuten-delirium.test.ts",
+    "importedFixtures": [],
+    "fixturePolicy": "Historical fixture only tests its explicit boundary; it does not attest the production definition. Compiled-pack tests use the exact 65-servant review manifest."
+  },
+  {
+    "test": "batch3-evidence/shuten-pack-session.test.ts",
+    "importedFixtures": [],
+    "fixturePolicy": "Historical fixture only tests its explicit boundary; it does not attest the production definition. Compiled-pack tests use the exact 65-servant review manifest."
+  },
+  {
+    "test": "batch3-evidence/sitonai-combination.test.ts",
+    "importedFixtures": [
+      "batch3-evidence/sitonai-combination-pilot.json"
+    ],
+    "fixturePolicy": "Historical fixture only tests its explicit boundary; it does not attest the production definition. Compiled-pack tests use the exact 65-servant review manifest."
+  },
+  {
+    "test": "batch3-evidence/sitonai-fimbul.test.ts",
+    "importedFixtures": [],
+    "fixturePolicy": "Historical fixture only tests its explicit boundary; it does not attest the production definition. Compiled-pack tests use the exact 65-servant review manifest."
+  },
+  {
+    "test": "batch3-evidence/tristan-candidate.test.ts",
+    "importedFixtures": [],
+    "fixturePolicy": "Historical fixture only tests its explicit boundary; it does not attest the production definition. Compiled-pack tests use the exact 65-servant review manifest."
+  },
+  {
+    "test": "batch3-evidence/vlad-deployment.test.ts",
+    "importedFixtures": [],
+    "fixturePolicy": "Historical fixture only tests its explicit boundary; it does not attest the production definition. Compiled-pack tests use the exact 65-servant review manifest."
+  }
+]

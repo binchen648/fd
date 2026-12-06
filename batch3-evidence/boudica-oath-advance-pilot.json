@@ -1,0 +1,275 @@
+{
+  "schemaVersion": "fd-card-authoring-v1",
+  "archiveType": "servant_skill_card_archive",
+  "id": "servant.boudica",
+  "name": "布狄卡",
+  "class": "Rider",
+  "sourcePolicy": {
+    "priority": [
+      "original_card_image",
+      "chm_association",
+      "final_rules",
+      "ocr_draft"
+    ]
+  },
+  "publicInformation": {
+    "overviewImage": "D:/fd/chm-extract/图包/ScreenShot_2025-11-01_165219_583.png",
+    "htmPath": "D:/fd/chm-extract/布狄卡.htm"
+  },
+  "deck": [
+    {
+      "cardId": "card.cardb1",
+      "source": "references/fate-domination-b2f9fa1/src/content/generated/legacy-content.json#servant.boudica.deck"
+    },
+    {
+      "cardId": "card.cardb1",
+      "source": "references/fate-domination-b2f9fa1/src/content/generated/legacy-content.json#servant.boudica.deck"
+    },
+    {
+      "cardId": "card.cardb2",
+      "source": "references/fate-domination-b2f9fa1/src/content/generated/legacy-content.json#servant.boudica.deck"
+    },
+    {
+      "cardId": "card.cardb4",
+      "source": "references/fate-domination-b2f9fa1/src/content/generated/legacy-content.json#servant.boudica.deck"
+    },
+    {
+      "cardId": "card.cardq1",
+      "source": "references/fate-domination-b2f9fa1/src/content/generated/legacy-content.json#servant.boudica.deck"
+    },
+    {
+      "cardId": "card.cardq2",
+      "source": "references/fate-domination-b2f9fa1/src/content/generated/legacy-content.json#servant.boudica.deck"
+    },
+    {
+      "cardId": "card.cardq2",
+      "source": "references/fate-domination-b2f9fa1/src/content/generated/legacy-content.json#servant.boudica.deck"
+    },
+    {
+      "cardId": "card.cardq2",
+      "source": "references/fate-domination-b2f9fa1/src/content/generated/legacy-content.json#servant.boudica.deck"
+    },
+    {
+      "cardId": "card.cardq3",
+      "source": "references/fate-domination-b2f9fa1/src/content/generated/legacy-content.json#servant.boudica.deck"
+    },
+    {
+      "cardId": "card.cardluck",
+      "source": "references/fate-domination-b2f9fa1/src/content/generated/legacy-content.json#servant.boudica.deck"
+    },
+    {
+      "cardId": "card.cardluck",
+      "source": "references/fate-domination-b2f9fa1/src/content/generated/legacy-content.json#servant.boudica.deck"
+    },
+    {
+      "cardId": "card.cardsurveil",
+      "source": "references/fate-domination-b2f9fa1/src/content/generated/legacy-content.json#servant.boudica.deck"
+    }
+  ],
+  "cards": [
+    {
+      "id": "servant.boudica.skill.sc-boudica-2",
+      "name": "无以誓约胜利之剑",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.boudica"
+      },
+      "printedText": "当你输掉一场战斗时，失去1点战果。\n被动/前哨阶段：弃置一张【幸运】，抽一张牌。本回合获得5点合计威力，若你本回合赢得战斗，每有一名回合顺位在你之后的玩家便获得1点战果，若你没有赢得战斗，失去2点战果。",
+      "cardFace": {
+        "typeLabel": "力量/宝具",
+        "attributes": [
+          "力量",
+          "宝具"
+        ],
+        "cost": 1,
+        "basePower": 5
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "id": "servant.boudica.skill.sc-boudica-2.loss-penalty",
+          "kind": "forced_trigger",
+          "printedClause": "当你输掉一场战斗时，失去1点战果。",
+          "activation": {
+            "trigger": "after_controller_loses_battle",
+            "requiresSourceState": "active"
+          },
+          "conditions": [],
+          "targets": [],
+          "cost": [],
+          "effects": [
+            {
+              "type": "adjust_victory_points",
+              "amount": -1
+            }
+          ],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "servant.boudica.skill.sc-boudica-2.discard-luck-and-power",
+          "kind": "passive",
+          "printedClause": "被动/前哨阶段：弃置一张【幸运】，抽一张牌。本回合获得5点合计威力，若你本回合赢得战斗，每有一名回合顺位在你之后的玩家便获得1点战果，若你没有赢得战斗，失去2点战果。",
+          "activation": {
+            "phase": "advance",
+            "opens": "controller_action_window"
+          },
+          "conditions": [],
+          "targets": [
+            {
+              "id": "luck",
+              "type": "card_instance",
+              "scope": {
+                "zone": "hand",
+                "owner": "controller"
+              },
+              "count": {
+                "min": 1,
+                "max": 1
+              },
+              "constraints": [
+                {
+                  "type": "or",
+                  "conditions": [
+                    {
+                      "type": "has_card_id",
+                      "cardId": "basic.luck"
+                    },
+                    {
+                      "type": "has_card_id",
+                      "cardId": "card.luck"
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "cost": [],
+          "effects": [
+            {
+              "type": "move_card",
+              "target": "luck",
+              "to": {
+                "zone": "discard"
+              }
+            },
+            {
+              "type": "draw_cards",
+              "count": 1
+            },
+            {
+              "type": "arm_boudica_oath_round_outcome"
+            }
+          ],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "authoringStatus": "PARTIAL_TYPED_CLAUSES_STRICT_ADMISSION_BLOCKED",
+      "source": {
+        "jsonPath": "references/fate-domination-b2f9fa1/src/content/generated/legacy-content.json#servant.boudica.skill.sc-boudica-2",
+        "sourceSha256": "f52adc1426805e9cb5908ab79eea8b0d3f2f51d589cc243e04a6a1c1ff56bb66",
+        "sourceRefs": [
+          {
+            "kind": "chm",
+            "document": "FD全卡图鉴V2.0.chm",
+            "category": "servant/english",
+            "page": "布狄卡.htm",
+            "locator": "从者/骑兵/英文版/布狄卡.htm"
+          },
+          {
+            "kind": "development-image",
+            "document": "Fate_Domination-开发版",
+            "category": "servant",
+            "page": "images/servants/布狄卡.png",
+            "locator": "servant.boudica/布狄卡"
+          }
+        ],
+        "printedTextSha256": "ef349d35cbc449298017d83a48ba84a39feb7e16251fb8d788aa295d43ffaa68",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_165224_741.png",
+        "imageIndex": 3,
+        "imageSha256": "d93454d64e1775b3bc7453e2f2bd9daa9e61437f1cba962453907161202f7dd8",
+        "htmPath": "chm-extract/布狄卡.htm",
+        "reviewedAgainstImage": true,
+        "verifiedAssetRoot": "D:\\fd-validation\\b67-execution-plan-20261117\\source-assets",
+        "recoveredArchive": "D:/FD全卡图鉴V1.0.chm",
+        "versionNote": "Exact actual image text/face checked; no assumed filenameV1/V2 equivalence"
+      }
+    }
+  ],
+  "userConfirmedInterpretations": [],
+  "resolvedQuestions": [
+    "本张技能按原图核对，HTM实际包含同一张公共技能图；不按HTM顺序推测技能ID。",
+    "复用已验证公共技能字段，不新增effect、condition、selector或读点。",
+    "使用原图名称；参考档案的Class后缀是索引别名，不另加卡面效果。"
+  ],
+  "openQuestions": [
+    "尚未接入 servant.boudica.skill.sc-boudica-1（无以誓约守护之车轮）：需核原图及已有JSON/handler后再评审，本批不推定缺少字段。",
+    "尚未接入 servant.boudica.skill.sc-boudica-2（无以誓约胜利之剑）：需核原图及已有JSON/handler后再评审，本批不推定缺少字段。"
+  ],
+  "adapterNotes": [
+    "本包只接入1张已审公共技能，不是完整从者包；其余技能不生成空ability占位。",
+    "独立候选通道，不注册playtest生产包。",
+    "本批仅数据、测试与审计材料，冻结引擎热点不改动。",
+    "Batch02 six real source definitions: every unmapped clause explicit unsupported; no production registration/complete-role credit; original classskill/deck preserved."
+  ],
+  "authoringStatus": "THREE_SOURCE_SKILLS_PRESENT_PARTIAL_TYPED_STRICT_BLOCKED",
+  "unmappedAbilityClauses": [
+    {
+      "cardId": "servant.boudica.skill.sc-boudica-1",
+      "abilityId": "servant.boudica.skill.sc-boudica-1.opponent-close-protection",
+      "printedText": "残留：对手不能关闭你的牌。",
+      "missingRuntimeConsumer": "Existing card_close forbid accepts only enumerated exactdefinition selectors/this_round and does not distinguish opponent from owner; cannot use it for residual all-controlled-card opponent-only closure immunity.",
+      "closestConsumer": "card-close-forbid.isAcceptedControlledCardCloseForbidModifier/isCardCloseForbidden",
+      "state": "WAIT_A_EXACT_COMPOSITION",
+      "resumeCondition": "A confirms exact existing combination or reviewed Consumer implementation; no B Runtimechanges",
+      "proposedPrimitive": null
+    },
+    {
+      "cardId": "servant.boudica.skill.sc-boudica-1",
+      "abilityId": "servant.boudica.skill.sc-boudica-1.per-game-card-use",
+      "printedText": "<每局游戏限一次>",
+      "missingRuntimeConsumer": "Limit applies to actual card use/physical lifetime across independent abilities; per_game ability limit cannot be copied onto each unrelated ability and mistaken for one card play. Need existing exact printed-card use ledger composition.",
+      "closestConsumer": "interpreter.playBatch/abilityUsage; per_game scope this_card",
+      "state": "WAIT_A_EXACT_COMPOSITION",
+      "resumeCondition": "A confirms exact existing combination or reviewed Consumer implementation; no B Runtimechanges",
+      "proposedPrimitive": null
+    },
+    {
+      "cardId": "servant.boudica.skill.sc-boudica-2",
+      "abilityId": "servant.boudica.skill.sc-boudica-2.oath-round-outcome",
+      "printedText": "若你本回合赢得战斗，每有一名回合顺位在你之后的玩家便获得1点战果，若你没有赢得战斗，失去2点战果。",
+      "missingRuntimeConsumer": "Must arm only after successful Luck discard and grant true round outcome based on relative current turn order, not fixed seat or every win, including no-battle loss2; exact terminal outcome/current order aggregate composition needed.",
+      "closestConsumer": "current-round-combat-win-condition; MatchSession.roundSeatOrder; interpreter.store_card_value/round_end",
+      "state": "WAIT_A_EXACT_COMPOSITION",
+      "resumeCondition": "A confirms exact existing combination or reviewed Consumer implementation; no B Runtimechanges",
+      "proposedPrimitive": null
+    }
+  ]
+}
