@@ -19,7 +19,7 @@ import { isManaGainForbiddenByActiveSourceLocationAura, isAcceptedSourceLocation
 import { isAcceptedBattlePaidCostRefundAbility, grantedBasicDoubleRemoveAbility, isEventBattleOpponentAttackConstraint, isGainManaEqualSelectedPaidCostEffect, isGrantedBasicDoubleRemoveEffect, isSourceRevealedCondition, physicalCardWasRevealed } from './revealed-card-mechanics';
 import { cardsCanPlayTogether, isActiveDefeatIgnoreAbility, isCrowdedTerminalCloseAbility, terminalBattleOpponentCount, frozenTerminalBattle } from './play-alone-defeat-residual';
 import { addManaTransactionRoundPower, acceptedManaTransactionAbilityAtSource, containsManaTransactionPrivilegedNode, isAcceptedManaTransactionAbility, isAcceptedOpponentManaOverflowDefeatAbility, isAcceptedGrantSameLocationOpponentsManaAbility, isAcceptedLoseAllManaRoundPowerAbility, isAcceptedSelfManaOverflowPowerCloseAbility, GRANT_SAME_LOCATION_OPPONENTS_MANA_EFFECT, LOSE_ALL_MANA_ROUND_POWER_EFFECT } from './mana-transaction-capability';
-import { containsDeckRecycleReplayGrowthPrivilegedNode, isAcceptedDeckRecycleReplayGrowthAbility, isAcceptedAutomaticRecycleKeepGainCounterAbility, isAcceptedSpendCounterIgnoreBattleLossAbility, isAcceptedDiscardBasicReplayCounterAbility, isAcceptedPhysicalCardReplayGrowthAbility } from './deck-recycle-replay-growth-capability';
+import { containsDeckRecycleReplayGrowthPrivilegedNode, isAcceptedDeckRecycleReplayGrowthAbility, isAcceptedAutomaticRecycleKeepGainCounterAbility, isAcceptedSpendCounterIgnoreBattleLossAbility, isAcceptedDiscardBasicReplayCounterAbility, isAcceptedPhysicalCardReplayGrowthAbility, sourceReplayCostStep } from './deck-recycle-replay-growth-capability';
 import { effectiveCardDefinition, dissolveTemporaryAttacks, temporaryCopySource, isClosedTemporarySource, isTemporaryContinuationAnchor, dissolvedTemporarySource, hasTemporaryCopyTarget, hasOnlyRoundHandVisibilityLifecycle } from './temporary-attacks';
 import { isCloseActiveControlledCardRequirement, isRoundPlayBonusEffect, optionalRoundPlays } from './round-play-bonus';
 import { hasEffectDefeat, immuneToEffectDefeat } from './effect-defeat';
@@ -687,6 +687,9 @@ function carmillaTortureCombatVictims(s: GameState, controllerId: string): Set<s
 function constraint(s: GameState, ctx: EffectContext, candidate: CardInstance, c: RuleNode): boolean {
   const d = runtime(s).pack.cards[candidate.definitionId];
   switch (c.type) {
+    case 'current_mana_cost_at_least': return !!d && isAttack(d) &&
+      Number.isSafeInteger(c.value) && Number(c.value) >= 0 &&
+      cardManaCost(s, candidate.instanceId) >= Number(c.value);
     case 'base_power_at_most': {
       if (!d || d.mode !== 'automatic' || !d.abilities.every(a => a.execution.mode === 'automatic') || d.cardFace.basePower === undefined) return false;
       try { return baseCardPower(s, candidate.instanceId).value <= Number(c.value); }
@@ -755,6 +758,12 @@ export function selectorPlayerIds(s: GameState, ctx: EffectContext, selector: st
     case 'players_at_same_battlefield': return sameField(false);
     case 'battle_participants_at_current_battlefield':
       return phase(s) === 'combat' && !isClosedBattlefield(s, controller.locationId) ? sameField(false) : [];
+    case 'deployment_event_player': {
+      const e = ctx.event, entrant = s.players.find(q => q.id === e?.playerId);
+      return e?.type === 'after_player_deployed_to_location' && entrant && e.locationId &&
+        entrant.locationId === e.locationId && e.id === 'deploy-location:' + s.round.roundNumber + ':' + entrant.id
+        ? [entrant.id] : [];
+    }
     case 'frozen_battle_opponents':
       return [...new Set(frozenTerminalBattle(s, ctx.controllerId, ctx.event)?.participantPlayerIds ?? [])]
         .filter(id => id !== ctx.controllerId);
@@ -1089,12 +1098,16 @@ function evaluateFormulaWithCopyPowerDefault(input: unknown, s: GameState, contr
     if (n.op === 'const') return visit(n.value);
     if (n.op === 'count_cards') {
       if (n.scope === 'public_board') {
-        if (n.controller !== undefined && n.controller !== 'self') reject('unsupported','Unsupported public count controller');
+        if (n.controller !== undefined && n.controller !== 'self' &&
+            n.controller !== 'engaged_opponents_same_battlefield') reject('unsupported','Unsupported public count controller');
+        const engaged = n.controller === 'engaged_opponents_same_battlefield'
+          ? new Set(selectorPlayerIds(s, ctx, 'engaged_opponents_same_battlefield') ?? []) : undefined;
         const count = s.cards.filter(c =>
           !isClosedTemporarySource(s, c.instanceId) &&
           ['attack_area', 'field'].includes(c.zone) &&
           c.visibility.scope === 'public' &&
           (n.controller !== 'self' || c.controllerPlayerId === controllerId) &&
+          (!engaged || engaged.has(c.controllerPlayerId)) &&
           !runtime(s).cardState[c.instanceId]?.faceDown &&
           nodes(n.constraints).every(x => constraint(s, ctx, c, x))).length;
         lines.push({ label: '公开场上符合条件卡牌数量', value: count }); return count;
@@ -1294,7 +1307,9 @@ export function cardManaCost(s: GameState, instanceId: string, gilBabylonX?: num
     const replayGrowth = definition(s, instanceId)?.abilities.some(isAcceptedPhysicalCardReplayGrowthAbility)
       ? runtime(s).cardPlayCountByInstance?.[instanceId] ?? 0 : 0;
     const cuGrowth = isCuCostGrowthDefinition(definition(s,instanceId)) ? cuCostGrowthFor(s,instanceId) : 0;
-    const base = rawCost + replayGrowth + cuGrowth + 2 * arthurExcaliburRemovals(s,instanceId).length + (entersAttackArea(s,instanceId) && molayFridayActive(s,source.controllerPlayerId) ? 3 : 0);
+    const replayCostStep = definition(s, instanceId)?.abilities.map(sourceReplayCostStep).find(step => step > 0) ?? 0;
+    const permanentReplayCost = (runtime(s).cardPlayCountByInstance?.[instanceId] ?? 0) * replayCostStep;
+    const base = rawCost + replayGrowth + cuGrowth + permanentReplayCost + 2 * arthurExcaliburRemovals(s,instanceId).length + (entersAttackArea(s,instanceId) && molayFridayActive(s,source.controllerPlayerId) ? 3 : 0);
     const atalantaPrintedPower = isAtalantaBoostedAttack(s,source) ? printedCardPower(s,instanceId).value : 0;
     const boostedBase = base + atalantaPrintedPower;
     const aura = continuousManaCostAddition(s, source, boostedBase), total = boostedBase + aura;
@@ -7434,6 +7449,19 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       break;
     }
     case 'create_modifier': {
+      if (node(effect.modifier).rule === 'card.manaCost') {
+        const step = sourceReplayCostStep(a), event = ctx.event, source = card(s,ctx.sourceCardId);
+        if (!step || !exactRestoreValue(a.effects[0],effect)) reject('unsupported', 'Unsupported permanent physical source cost modifier');
+        if (event?.type !== 'on_card_played' || !/^play-\d+$/.test(event.id) ||
+            event.sourceCardId !== source.instanceId || event.playerId !== p.id ||
+            source.controllerPlayerId !== p.id || !active(s,source.instanceId) ||
+            !event.playedCards?.some(x=>x.instanceId===source.instanceId && x.controllerId===p.id && !x.faceDown)) break;
+        const counts = (r.cardPlayCountByInstance ??= {});
+        const next = (counts[source.instanceId] ?? 0) + 1;
+        if (!Number.isSafeInteger(next * step)) reject('invalid_state','Physical source cost growth overflow');
+        counts[source.instanceId] = next;
+        break;
+      }
       if (a.id === VLAD_DEFEND && card(s,ctx.sourceCardId).definitionId === VLAD_SOURCE &&
           node(node(effect.modifier).scope).subject === 'players_moved_into_current_battlefield') {
         const totals=r.roundTotalPowerAdjustments;
@@ -12077,8 +12105,12 @@ function isEdisonMassProduction(source: CardInstance, ability: AuthoringAbility)
   return source.definitionId === 'servant.edison.skill.sc-edison-2' &&
     ability.id === 'sc-edison-2.mass-production' && ability.kind === 'residual' &&
     ability.activation.trigger === 'after_player_deployed_to_location' &&
-    ability.activation.eventLocationId === 'magic_workshop' && ability.effects.length === 1 &&
-    ability.effects[0]?.type === 'edison_mass_production';
+    ability.activation.eventLocationId === 'magic_workshop' &&
+    (ability.effects.length === 1 && ability.effects[0]?.type === 'edison_mass_production' ||
+      ability.effects.length === 3 && ability.effects[0]?.type === 'adjust_mana' && ability.effects[0]?.targetRef === 'entrant' &&
+      ability.effects[0]?.amount === 1 && ability.effects[1]?.type === 'adjust_victory_points' &&
+      ability.effects[1]?.amount === 2 && ability.effects[2]?.type === 'adjust_mana' && ability.effects[2]?.amount === -3 &&
+      ability.targets.some(t => t.id === 'entrant' && t.selector === 'deployment_event_player'));
 }
 
 function closeEdisonBelowTwoMana(s: GameState): void {

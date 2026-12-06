@@ -6,7 +6,7 @@ import { validReactionArmState, isAcceptedMovedSourceDoubleAbility } from './abi
 import { isAcceptedSourceLocationBasicPowerAbility, SOURCE_LOCATION_BASE_POWER_ATTRIBUTES, type SourceLocationBasePowerAttribute } from './ability/source-location-castle';
 import { isAcceptedBattlePaidCostRefundAbility } from './ability/revealed-card-mechanics';
 import { isAcceptedSelfManaOverflowPowerCloseAbility } from './ability/mana-transaction-capability';
-import { isAcceptedSpendCounterIgnoreBattleLossAbility, isAcceptedPhysicalCardReplayGrowthAbility, isAcceptedDiscardBasicReplayCounterAbility } from './ability/deck-recycle-replay-growth-capability';
+import { isAcceptedSpendCounterIgnoreBattleLossAbility, isAcceptedPhysicalCardReplayGrowthAbility, isAcceptedDiscardBasicReplayCounterAbility, sourceReplayCostStep } from './ability/deck-recycle-replay-growth-capability';
 import { projectHistoricalScoringPayload } from './core/scoring-resolver';
 import { dueRoundPlayBonuses } from './ability/round-play-bonus';
 import { dissolveTemporaryAttacks, validTemporaryAttackState, validRoundHandVisibilityState } from './ability/temporary-attacks';
@@ -1557,7 +1557,8 @@ function isRestoreGameState(value: unknown, packKind: MatchSessionRestorePackKin
   }
   for (const [id, count] of Object.entries(cardRuntime.cardPlayCountByInstance ?? {})) {
     if (count < 1 || !abilitiesFor(id).some(ability =>
-      isAcceptedPhysicalCardReplayGrowthAbility(ability) || isSourcePlayVpLossAbility(ability))) return false;
+      isAcceptedPhysicalCardReplayGrowthAbility(ability) || isSourcePlayVpLossAbility(ability) ||
+      sourceReplayCostStep(ability) > 0 && Number.isSafeInteger(count * sourceReplayCostStep(ability)))) return false;
   }
   for (const [id, physical] of Object.entries(cardRuntime.cardState)) {
     const firstValueSource = physicalCards.get(id);

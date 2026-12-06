@@ -26,6 +26,8 @@ it('Cu pays the existing physical-instance cost, then grows by two; signed resto
  expect(m.state.players.find(x=>x.id===p.id)!.mana).toBe(30-quote-pairQuote);
  expect(m.state.abilityRuntime!.cardState[source.instanceId]!.paidManaOnPlay).toBe(quote);
  expect(cardManaCost(m.state,source.instanceId)).toBe(quote+2);
+ expect(m.state.abilityRuntime!.cardPlayCountByInstance?.[source.instanceId]).toBe(1);
+ expect((m.state as unknown as {modeState?:{cuPhysicalCostGrowth?:unknown}}).modeState?.cuPhysicalCostGrowth).toBeUndefined();
  processAbilityEvent(m.state,{type:'on_card_played',id:'retrigger-play-777',playerId:p.id,sourceCardId:source.instanceId,playedCards:[{instanceId:source.instanceId,controllerId:p.id,cardType:'servant_skill',faceDown:false}]});
  expect(cardManaCost(m.state,source.instanceId)).toBe(quote+2);
  const self=m.state.cards.find(c=>c.instanceId===source.instanceId)!;
@@ -46,6 +48,7 @@ it('Cu pays the existing physical-instance cost, then grows by two; signed resto
  send({type:'stage_attack_card',cardInstanceId:second.instanceId});send({type:'confirm_staged_attack'});
  expect(m.state.players.find(other=>other.id===p.id)!.mana).toBe(30-quote-2-pairQuote);
  expect(cardManaCost(m.state,source.instanceId)).toBe(quote+4);
+ expect(m.state.abilityRuntime!.cardPlayCountByInstance?.[source.instanceId]).toBe(2);
  expect(cardManaCost(m.state,independent.instanceId)).toBe(quote);
  expect(isDeferredAbilityRuntimeProvenanceValidForRestore(m.state)).toBe(true);
 });

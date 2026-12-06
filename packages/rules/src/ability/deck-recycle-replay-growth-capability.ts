@@ -93,3 +93,19 @@ export function isAcceptedDeckRecycleReplayGrowthAbility(ability: AuthoringAbili
   return isAcceptedAutomaticRecycleKeepGainCounterAbility(ability) || isAcceptedSpendCounterIgnoreBattleLossAbility(ability) ||
     isAcceptedDiscardBasicReplayCounterAbility(ability) || isAcceptedPhysicalCardReplayGrowthAbility(ability);
 }
+export function sourceReplayCostStep(ability: AuthoringAbility): number {
+  const effect = ability.effects[0];
+  const modifier = effect?.modifier as RuleNode | undefined;
+  const scope = modifier?.scope as RuleNode | undefined;
+  if (ability.kind !== 'forced_trigger' || ability.activation.trigger !== 'on_card_played' ||
+      ability.activation.opens !== 'immediate' || !exactKeys(ability.activation, ['trigger','opens']) ||
+      !emptyArrays(ability) || ability.effects.length !== 1 ||
+      effect?.type !== 'create_modifier' || !exactKeys(effect, ['type','modifier']) ||
+      !modifier || !exactKeys(modifier, ['rule','operation','scope','duration','amount']) ||
+      modifier.rule !== 'card.manaCost' || modifier.operation !== 'add' || modifier.duration !== 'game' ||
+      !scope || !exactKeys(scope, ['object']) || scope.object !== 'source_card' ||
+      !Number.isSafeInteger(modifier.amount) || Number(modifier.amount) < 1 || Number(modifier.amount) > 100 ||
+      !empty(ability.lifecycle) || !(empty(ability.responseWindow) || standardResponse(ability)) || !empty(ability.limit) ||
+      !empty(ability.visibility) || !automaticNoHost(ability)) return 0;
+  return Number(modifier.amount);
+}

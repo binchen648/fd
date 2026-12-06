@@ -58,8 +58,16 @@
           "targets": [],
           "effects": [
             {
-              "type": "increase_this_card_mana_cost",
-              "amount": 2
+              "type": "create_modifier",
+              "modifier": {
+                "rule": "card.manaCost",
+                "operation": "add",
+                "scope": {
+                  "object": "source_card"
+                },
+                "duration": "game",
+                "amount": 2
+              }
             }
           ],
           "cost": [],

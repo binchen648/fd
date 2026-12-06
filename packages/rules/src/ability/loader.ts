@@ -8,7 +8,7 @@ import { containsSourceLocationCastleNode, isAcceptedSourceLocationBasicPowerAbi
 import { isAcceptedBattlePaidCostRefundAbility, isAcceptedConditionalRevealedAttributeMarkerAbility, isAcceptedRevealedBasicGrantMarkerAbility, isConditionalAttributeGrantEffect, isEventBattleOpponentAttackConstraint, isGainManaEqualSelectedPaidCostEffect, isGrantBasicDoubleRemoveEffect, isSourceRevealedCondition } from './revealed-card-mechanics';
 import { isActiveDefeatIgnoreAbility, isCrowdedBattleCondition, isCrowdedTerminalCloseAbility, isDefeatIgnoreRule, isSoloPlayRule, soloPlayDefinition } from './play-alone-defeat-residual';
 import { SAME_LOCATION_MANA_SPEND_REWARD_EFFECT, SELF_MANA_OVERFLOW_POWER_CLOSE_EFFECT, OPPONENT_MANA_OVERFLOW_DEFEAT_EFFECT, LOSE_ALL_MANA_ROUND_POWER_EFFECT, GRANT_SAME_LOCATION_OPPONENTS_MANA_EFFECT, containsManaTransactionPrivilegedNode, isAcceptedManaTransactionAbility } from './mana-transaction-semantics';
-import { containsDeckRecycleReplayGrowthPrivilegedNode, isAcceptedDeckRecycleReplayGrowthAbility, isAutomaticRecycleKeepGainCounterEffect, isSpendCounterIgnoreBattleLossEffect, isDiscardBasicReplayCounterEffect, isPhysicalCardReplayGrowthEffect, AUTOMATIC_RECYCLE_KEEP_GAIN_COUNTER_EFFECT, SPEND_COUNTER_IGNORE_BATTLE_LOSS_EFFECT, DISCARD_BASIC_REPLAY_COUNTER_EFFECT, PHYSICAL_CARD_REPLAY_GROWTH_EFFECT } from './deck-recycle-replay-growth-capability';
+import { containsDeckRecycleReplayGrowthPrivilegedNode, isAcceptedDeckRecycleReplayGrowthAbility, isAutomaticRecycleKeepGainCounterEffect, isSpendCounterIgnoreBattleLossEffect, isDiscardBasicReplayCounterEffect, isPhysicalCardReplayGrowthEffect, sourceReplayCostStep, AUTOMATIC_RECYCLE_KEEP_GAIN_COUNTER_EFFECT, SPEND_COUNTER_IGNORE_BATTLE_LOSS_EFFECT, DISCARD_BASIC_REPLAY_COUNTER_EFFECT, PHYSICAL_CARD_REPLAY_GROWTH_EFFECT } from './deck-recycle-replay-growth-capability';
 import { hasTemporaryCopyTarget } from './temporary-attacks';
 import { isStoredCardValueId } from './card-instance-state';
 import { isStoredModeGate } from './stored-mode-gate';
@@ -878,7 +878,7 @@ const supportedTypes = new Set([
   'controller_played_highest_cost_noble_phantasm_in_battle_this_round',
   'controller_strict_second_battle_power', 'defeat_highest_power_opponents',
   'highest_cost_noble_phantasm_cost_at_least', 'selected_count_at_least',
-  'create_modifier', 'attribute_bonus', 'not_location_kind', 'location_kind', 'power_bonus', 'terrain_bonus', 'card_not_on_board', 'card_on_controller_battlefield', 'not_card_id',
+  'create_modifier', 'current_mana_cost_at_least', 'attribute_bonus', 'not_location_kind', 'location_kind', 'power_bonus', 'terrain_bonus', 'card_not_on_board', 'card_on_controller_battlefield', 'not_card_id',
   // Master authoring adapters
   'record_master_directive', 'adjust_command_seals', 'set_mana', 'create_independent_deck',
   'draw_from_independent_deck', 'activate_card_by_id', 'replace_card_in_deck', 'return_card_by_definition',
@@ -1289,8 +1289,14 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
           issue(path, 'Existing-attack constraint accepts only nonempty same-card attribute filters', abilityId);
         }
       }
-      if (n.op === 'count_cards' && n.controller !== undefined && (n.scope !== 'public_board' || n.controller !== 'self' || n.owner !== undefined))
-        issue(path,'Public count only accepts the exact self controller filter',abilityId);
+      if (n.op === 'count_cards' && n.controller !== undefined && (n.scope !== 'public_board' ||
+           !['self','engaged_opponents_same_battlefield'].includes(str(n.controller)) || n.owner !== undefined))
+        issue(path,'Unsupported public board count controller filter',abilityId);
+      if (n.type === 'current_mana_cost_at_least' && (Object.keys(n).length !== 2 ||
+          !Number.isSafeInteger(n.value) || Number(n.value) < 0 ||
+          !/^effects\[\d+\]\.value\.constraints\[\d+\]$/.test(path))) {
+        issue(path, 'Current mana cost threshold is only supported as a card-count filter in a stored effect value', abilityId);
+      }
       if (n.type === 'source_revealed' && !isSourceRevealedCondition(n)) issue(path, 'source_revealed must use the exact no-argument condition shape', abilityId);
       if (n.type === 'controlled_by_event_battle_opponent_at_controller_location' && !isEventBattleOpponentAttackConstraint(n)) issue(path, 'battle-opponent target constraint must use the exact shape', abilityId);
       if (n.type === 'grant_controller_basic_attack_double_base_remove_action_while_source_revealed' && !isGrantBasicDoubleRemoveEffect(n)) issue(path, 'revealed-source basic-action grant must use the exact supported shape', abilityId);
@@ -1749,6 +1755,8 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
       }
       if (n.optionalCost && str(node(n.optionalCost).type) !== 'pay_mana') issue(`${path}.optionalCost`, 'Only optional mana payment is supported', abilityId);
       if (n.type === 'look_at_deck_top' && (n.resultZone !== 'looked_cards' || n.count === undefined)) issue(`${path}.resultZone`, 'Deck look requires a count and looked_cards temporary zone', abilityId);
+      if (n.type === 'create_modifier' && node(n.modifier).rule === 'card.manaCost' && path !== 'effects[0]')
+        issue(path, 'Permanent replay cost must be a top-level source modifier', abilityId);
       if (n.type === 'create_modifier' && node(n.modifier).type === 'power_bonus' &&
           node(n.modifier).operation === 'multiply' && (!permittedSourceBaseMultiplier || n.modifier !== permittedSourceBaseMultiplier) &&
           !isAcceptedSourceCardModifier(node(n.modifier))) {
@@ -2116,6 +2124,12 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
           const acceptedEngagedBoardController = str(scope.controller) === 'engaged_opponents_same_battlefield' && str(scope.zone) === 'attack_area';
           if (scope.controller && !['self', 'any'].includes(str(scope.controller)) && !acceptedEngagedBoardController) issue('targets.scope.controller', 'Only self or any controller targets are supported', id);
         }
+        if (target.selector === 'deployment_event_player' &&
+            (target.type !== 'player' || target.selection !== 'all' ||
+             node(a.activation).trigger !== 'after_player_deployed_to_location' ||
+             !nodes(a.conditions).some(c=>c.type==='exists_target' && c.targetRef===target.id))) {
+          issue('targets.selector', 'Deployment recipient needs an automatic set gated by the native deployment event', id);
+        }
         if (target.selector === 'frozen_battle_opponents' &&
             (target.type !== 'player' || target.selection !== 'all' || node(a.activation).trigger !== 'after_battle_ended')) {
           issue('targets.selector', 'Frozen battle opponents require an automatic player set at the phase terminal', id);
@@ -2250,6 +2264,12 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
         ruleModifiers: nodes(a.ruleModifiers), creates: nodes(a.creates), lifecycle,
         responseWindow: { ...response, order: 'turn_order', passBehavior: 'decline_this_window' },
         limit, visibility: node(a.visibility), execution: { mode: mode as ExecutionMode, allowedOperations: allowed } };
+      if (candidateAbility.effects.some(e=>e.type==='create_modifier' && node(e.modifier).rule==='card.manaCost') &&
+          (!sourceReplayCostStep(candidateAbility) || nodes(raw.abilities).filter(candidate =>
+             nodes(candidate.effects).some(e => e.type === PHYSICAL_CARD_REPLAY_GROWTH_EFFECT ||
+               e.type === SOURCE_PLAY_VP_LOSS || e.type === 'create_modifier' && node(e.modifier).rule === 'card.manaCost')).length !== 1)) {
+        issue('effects', 'Permanent source cost uses a single unambiguous physical replay counter', id);
+      }
       if (containsDeckRecycleReplayGrowthPrivilegedNode(candidateAbility) && !isAcceptedDeckRecycleReplayGrowthAbility(candidateAbility)) {
         issue('effects', 'Unsupported deck recycle/replay/growth semantic shape', id);
       }
