@@ -90,7 +90,17 @@ export function terrainBonusAt(
 ): number | undefined {
   const location = getLocationById(state.map, state.locationConfig, battlefieldId);
   if (!location?.terrainBonuses?.length || isTerrainSuppressedByAuthoredDuel(state, battlefieldId, playerId)) return undefined;
-  const baseValue = terrainSlotIndex === -1 ? 0 : location.terrainBonuses[terrainSlotIndex];
+  let baseValue = terrainSlotIndex === -1 ? 0 : location.terrainBonuses[terrainSlotIndex];
+  // Live terrain consumers pass the first owned slot. Use it as the anchor
+  // for a confirmed two-slot occupation, preserving explicit single-slot reads.
+  if (terrainSlotIndex >= 0 && assignedTerrainSlotIndex(state, battlefieldId, playerId) === terrainSlotIndex) {
+    const assignments = modeState(state).terrainAssignments as Record<string, unknown> | undefined;
+    const occupied = assignments?.[battlefieldId];
+    if (Array.isArray(occupied)) {
+      const printed = location.terrainBonuses.filter((_, index) => occupied[index] === playerId);
+      if (printed.length === 2) baseValue = printed[0]! + printed[1]!;
+    }
+  }
   const entries = modeState(state).terrainBonuses;
   const sumBonuses = (layer: 'base' | 'final'): number => !Array.isArray(entries) ? 0 : entries.reduce((sum, entry) => {
     if (!entry || typeof entry !== 'object') return sum;

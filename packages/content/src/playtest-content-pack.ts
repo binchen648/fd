@@ -28,13 +28,9 @@ export interface CardInteraction {
   optional?: boolean;
 }
 
-export interface DeckEntry {
-  entryType: 'basic' | 'named';
-  attribute: AttackAttribute;
-  printedValue?: number;
-  cardId?: string;
-  copies: number;
-}
+export type DeckEntry =
+  | { entryType: 'basic' | 'named'; attribute: AttackAttribute; printedValue?: number; cardId?: string; copies: number }
+  | { entryType: 'named'; attribute: null; printedValue?: never; cardId: 'card.x-weak'; copies: 1 };
 
 export interface SourceEvidence {
   htmPath: string;
@@ -202,7 +198,7 @@ export function computeAttributeCounts(entries: DeckEntry[]): AttributeCounts {
   };
 
   for (const entry of entries) {
-    if (ATTACK_ATTRIBUTES.includes(entry.attribute)) {
+    if (entry.attribute!==null && ATTACK_ATTRIBUTES.includes(entry.attribute)) {
       counts[entry.attribute] += entry.copies;
     }
   }
@@ -290,6 +286,13 @@ export function validateServantDefinition(
     });
   }
 
+  const passive = servant.startingDeck.entries.filter(entry=>entry.attribute===null || entry.cardId==='card.x-weak');
+  if (passive.length && (servant.id!=='servant.okita' || passive.length!==1 ||
+      passive[0]?.entryType!=='named' || passive[0].cardId!=='card.x-weak' ||
+      passive[0].attribute!==null || passive[0].copies!==1 || passive[0].printedValue!==undefined)) {
+    issues.push({ code:'SERVANT_ATTRIBUTE_COUNTS', message:'Only the single Okita Weak Constitution is an attribute-free named deck entry',
+      entityId:servant.id,field:'startingDeck.entries' });
+  }
   const computedCounts = computeAttributeCounts(servant.startingDeck.entries);
   if (ATTACK_ATTRIBUTES.some(
     (attribute) => computedCounts[attribute] !== servant.startingDeck.attributeCounts[attribute],

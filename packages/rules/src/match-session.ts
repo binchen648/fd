@@ -18,12 +18,17 @@ import {assignDeploymentTerrain,normalizeTerrainState,releaseTerrain} from './ab
 import { resolveStandardRoundEnd, type StandardMatchOutcome } from './core/elimination-resolver';
 import {
   advanceAbilityPhase,
+  readSaberExcaliburVictory,
+  takeDueVladDeployment,
+  validVladDeploymentsForRestore,
   applyMorganAvalonAttackAttributes,
   offerCarmillaBloodbathFromManaOverflow,
   battleDrawnPhaseWindow, dispatchAbilityCommand,
   drawOpeningCardsWithRecycleChoice,
   initializeAbilityRuntime,
   initializeActionTurns,
+  clearPriorNeroRoundOrder,
+  orderedRoundPlayers,
   removeConsumedDefinitionSetRelocationSources,
   actionTurnProgress,
   completePlayerActionTurn,
@@ -65,7 +70,7 @@ import {
   isBattlefieldAttackOfferServerAuthorityConsistent, persistBattlefieldAttackOfferServerAuthority,
   restoreBattlefieldAttackOfferServerAuthority, type BattlefieldAttackOfferServerAuthoritySeal,
 } from './ability/battlefield-attack-offer-authority';
-import { declaredStoredCardValueIds } from './ability/loader';
+import { ATALANTA_SERVANT, ATALANTA_BOAR, declaredStoredCardValueIds } from './ability/loader';
 import { firstActivationStoredValueId, hasFirstActivationRoundInitializer } from './ability/first-activation-value';
 import { clearTransientCardTransformState, isStoredCardValueId } from './ability/card-instance-state';
 import { assertExecutableCardPack, type ExecutableCardPack } from './ability/executable-card-pack';
@@ -94,7 +99,7 @@ import type { CompiledPlaytestContentLibrary } from '@fd/content';
 import { deriveBattleParticipantsFromState, resolveBattlefield, projectCurrentPlayerPowerBreakdowns } from './core/combat-resolver';
 import { applyBattleScoring } from './core/scoring-resolver';
 import { canOccupyLocation, getEnabledLocations } from './core/map-engine';
-import { canViewFaceDownEvents, canViewOpponentDiscard, grantMana, rulerSealMovementLocked, spendMana } from './core/rule-overrides';
+import { timedResourceSuppressed, canViewFaceDownEvents, canViewOpponentDiscard, grantMana, rulerSealMovementLocked, spendMana } from './core/rule-overrides';
 import { createSeededGameState } from './tools/seeded-state';
 
 import contentLibrary from '../../../data/generated/fd-playtest-v1.content-library.json';
@@ -270,7 +275,9 @@ export interface MatchClientState {
   recentVisualEvents?: ProjectedVisualEvent[];
   replay: Array<{ id: string; round: number; phase: PhaseName; revision: number; label: string }>;
   battleBreakdowns: GameState['battleResults'];
-  outcome?: StandardMatchOutcome | NonNullable<ReturnType<typeof readMorganIdealOutcome>>;
+  outcome?: StandardMatchOutcome | NonNullable<ReturnType<typeof readMorganIdealOutcome>> | {
+    kind: 'winner'; round: 11; winnerPlayerId: string; tiedTopPlayerIds: string[]; reason: 'saber_excalibur';
+  };
   finalRanking: Array<{ playerId: string; seat: number; vp: number; rank: number }>;
   stopReason?: MatchPauseReason;
   rejection?: DispatchResult['rejection'];
@@ -1029,6 +1036,10 @@ function isRestoreAbilityRuntimeBoundary(value: unknown, packKind: MatchSessionR
   if (value.pendingDelayedActivations !== undefined && (!Array.isArray(value.pendingDelayedActivations) || !value.pendingDelayedActivations.every(isRestorePendingDelayedActivation))) return false;
   if (value.pendingPresenceConcealmentDefeats !== undefined && (!Array.isArray(value.pendingPresenceConcealmentDefeats) || !value.pendingPresenceConcealmentDefeats.every(isRestorePendingPresenceConcealmentDefeat))) return false;
   if (value.pendingPreBattleDefeats !== undefined && (!Array.isArray(value.pendingPreBattleDefeats) || !value.pendingPreBattleDefeats.every(isRestorePendingPreBattleDefeat))) return false;
+  if (value.battleBasicCardFacts !== undefined && (!isRestoreRecord(value.battleBasicCardFacts) ||
+      !Object.entries(value.battleBasicCardFacts).every(([key,fact]) => isRestoreRecord(fact) &&
+        fact.battlefieldId === key && isRestoreSafeInteger(fact.round,1) && isRestoreRecord(fact.byPlayer) &&
+        Object.values(fact.byPlayer).every(ids => Array.isArray(ids) && ids.every(id => typeof id === 'string' && id.length > 0))))) return false;
   if (value.pendingPostBattleEvents !== undefined && (!Array.isArray(value.pendingPostBattleEvents) || !value.pendingPostBattleEvents.every(isRestoreAbilityEvent))) return false;
   if (value.pendingCombatOpponentPowerVpRewards !== undefined && (!Array.isArray(value.pendingCombatOpponentPowerVpRewards) || !value.pendingCombatOpponentPowerVpRewards.every(isRestorePendingCombatOpponentPowerVpReward))) return false;
   if (value.pendingOpponentCloseToOne !== undefined && (!Array.isArray(value.pendingOpponentCloseToOne) || !value.pendingOpponentCloseToOne.every(isRestorePendingOpponentCloseToOne))) return false;
@@ -1408,6 +1419,7 @@ function isRestoreGameState(value: unknown, packKind: MatchSessionRestorePackKin
   if (!validEffectDefeatState(value as unknown as GameState) || !validTemporaryAttackState(value as unknown as GameState)) return false;
   if (!validateMorganIdealRemovalHistory(value as unknown as GameState)) return false;
   if (!validateMorganAvalonHistory(value as unknown as GameState)) return false;
+  if (!validVladDeploymentsForRestore(value as unknown as GameState)) return false;
   const bloodbathRestoreState=value as unknown as GameState;
   const bloodbathWindows=bloodbathRestoreState.abilityRuntime?.responseWindows.filter(isCarmillaBloodbathWindow) ?? [];
   if (new Set(bloodbathWindows.map(window=>window.id)).size!==bloodbathWindows.length ||
@@ -1591,6 +1603,27 @@ function isRestoreGameState(value: unknown, packKind: MatchSessionRestorePackKin
 
   if (!value.eventPlacements.every((entry) => isRestoreEventPlacement(entry, locationIds, playerIds, eventIds))) return false;
   const cardsByInstance = new Map(cards.map((card) => [card.instanceId as string, card] as const));
+  const atalantaOrigin = (value.modeState as Record<string,unknown>|undefined)?.atalantaOpeningOrigin;
+  const hasAtalantaBoar = cards.some(card=>card.definitionId===ATALANTA_BOAR && card.generatedBy===undefined);
+  if (hasAtalantaBoar || atalantaOrigin!==undefined) {
+    if (!isRestoreRecord(atalantaOrigin) || !hasExactRestoreKeys(atalantaOrigin,['playerId','cards']) ||
+        typeof atalantaOrigin.playerId!=='string' || !playerIds.has(atalantaOrigin.playerId) || !isRestoreRecord(atalantaOrigin.cards)) return false;
+    const originPlayerId=atalantaOrigin.playerId;
+    const character=runtimeContent.rules.characters[ATALANTA_SERVANT];
+    const deck=runtimeContent.rules.decks[ATALANTA_SERVANT];
+    if (!character || !deck) return false;
+    const expected: Record<string,string>={};
+    const copies=new Map<string,number>();
+    for (const id of character.cardIds) if (runtimeContent.rules.cards[id]?.initialZone) expected[`${originPlayerId}-${id}`]=id;
+    for (const id of deck) {
+      const copy=(copies.get(id)??0)+1;
+      copies.set(id,copy);
+      expected[`${originPlayerId}-${id}-${copy}`]=id;
+    }
+    if (!exactRestoreUnknown(expected,atalantaOrigin.cards) ||
+        !Object.keys(expected).every(id=>cardsByInstance.has(id)) ||
+        cardsByInstance.get(`${originPlayerId}-${ATALANTA_BOAR}`)?.definitionId!==ATALANTA_BOAR) return false;
+  }
   const restoredEventPlacements = value.eventPlacements as Array<Record<string, unknown>>;
   if (Array.isArray(abilityRuntime.roundPlayBonuses) && abilityRuntime.roundPlayBonuses.some(entry =>
       !playerIds.has(entry.beneficiaryId))) return false;
@@ -1757,6 +1790,19 @@ function isRestoreDeferredBattleProvenance(
   const runtime = state.abilityRuntime;
   if (!runtime) return true;
   if (!isRestoreDelayedActivationProvenance(state, battleHistory, logs)) return false;
+  if (modeStateOf(state).saberExcaliburVictory !== undefined) {
+    const victory = readSaberExcaliburVictory(state);
+    if (!victory) return false;
+    const prefix = `battle-phase:11:battle:${victory.battlefieldId}:`;
+    if (!victory.resultId.startsWith(prefix) || !victory.resultId.endsWith(':result')) return false;
+    const ordinalText = victory.resultId.slice(prefix.length, -':result'.length);
+    if (!/^[1-9]\d*$/.test(ordinalText)) return false;
+    const ordinal = Number(ordinalText);
+    const actual = Number.isSafeInteger(ordinal) ? battleHistory[ordinal - 1] : undefined;
+    if (!actual || actual.battlefieldId !== victory.battlefieldId || !actual.winnerPlayerIds.includes(victory.playerId) ||
+        !logs.some(log => log.type === 'battle_result_event_dispatched' && log.round === 11 &&
+          log.message === victory.resultId && log.payload?.resultId === victory.resultId)) return false;
+  }
   if (runtime.battleTerminalRefundEventId !== undefined) {
     const terminalId = `battle-phase:${state.round.roundNumber}:after_battle_ended`;
     if (runtime.battleTerminalRefundEventId !== terminalId || !runtime.processedEvents.includes(terminalId) ||
@@ -2202,11 +2248,15 @@ function projectInteractionWindows(state: GameState, viewerId: string, view: Abi
     const isMorganPayment = lawOrder?.id === view.pendingDecision.id && lawOrder.controllerId === viewerId && lawOrder.target.id === MORGAN_AVALON_PAYMENT;
     const isNitocrisRestore = lawOrder?.id === view.pendingDecision.id && lawOrder.controllerId === viewerId &&
       lawOrder.target.id === NITO_RESTORE_TARGET;
-    const options = (isHijikataOrder || isMorganPayment || isNitocrisRestore) && Array.isArray(lawOrder?.target.options) ? lawOrder.target.options : [];
+    const isIskandar = lawOrder?.id===view.pendingDecision.id && lawOrder?.controllerId===viewerId &&
+      ['iskandar-discard-event','iskandar-place-event'].includes(String(lawOrder.target.id));
+    const isGilBabylon = lawOrder?.id === view.pendingDecision.id && lawOrder.controllerId === viewerId &&
+      lawOrder.target.id === 'gil-babylon-play' && lawOrder.context.abilityId === 'gil-babylon-play';
+    const options = (isHijikataOrder || isMorganPayment || isNitocrisRestore || isIskandar || isGilBabylon) && Array.isArray(lawOrder?.target.options) ? lawOrder.target.options : [];
     windows.push({
       id: view.pendingDecision.id,
       kind: 'target',
-      title: isHijikataOrder ? '同时违反法度：选择先结算哪一条' : isMorganPayment ? '来自止境：选择支付一枚令咒' : isNitocrisRestore ? '选择要放回战场的事件牌' : '选择目标',
+      title: isGilBabylon ? '巴比伦之门：选择属性与魔力消耗' : isIskandar ? (lawOrder?.target.id==='iskandar-discard-event'?'神威车轮：选择要弃置的事件':'神威车轮：选择要明置的事件') : isHijikataOrder ? '同时违反法度：选择先结算哪一条' : isMorganPayment ? '来自止境：选择支付一枚令咒' : isNitocrisRestore ? '选择要放回战场的事件牌' : '选择目标',
       controllerId: viewerId,
       min: view.pendingDecision.min,
       max: view.pendingDecision.max,
@@ -2453,7 +2503,8 @@ export class MatchSession {
     if (command.type === 'deploy_player') return this.dispatchDeployPlayer(playerId, command.locationId as LocationId, command.terrainBid);
     const owningDecision = this.state.abilityRuntime?.pendingDecision;
     const privateInteractionMutation = command.type === 'choose_target' &&
-      (owningDecision?.interaction?.visibility === 'owner_only' || owningDecision?.target.id === NITO_RESTORE_TARGET);
+      (owningDecision?.interaction?.visibility === 'owner_only' || owningDecision?.target.id === NITO_RESTORE_TARGET ||
+       owningDecision?.target.id === 'gil-babylon-play' && owningDecision.context.abilityId === 'gil-babylon-play');
     const resolvingReveal = matchReveal(this.state);
     const tezcatBeforeCommand = this.state.round.activePhase === 'battle' ? tezcatS2Mode(this.state) : undefined;
     const interruptedBattlefieldId = tezcatBeforeCommand?.committed?.battlefieldId;
@@ -3487,7 +3538,8 @@ export class MatchSession {
   }
 
   consumeDirective(id: string): boolean {
-    if (this.standardOutcome()?.reason === 'morgan_ideal') return false;
+    const outcome = this.standardOutcome();
+    if (outcome?.reason === 'morgan_ideal' || outcome?.reason === 'saber_excalibur') return false;
     if (id.startsWith('host:')) {
       const index = Number(id.slice('host:'.length)) - 1;
       const hostRequests = this.state.abilityRuntime?.hostRequests;
@@ -3583,6 +3635,7 @@ export class MatchSession {
     state.eventDeck = shuffle(eventDeckTemplate, this.seed ^ 0x45564e54);
     state.eventDiscardPile = [];
     for (const pairing of pairings) {
+      const atalantaOpening: Record<string,string>|undefined = pairing.servant.id===ATALANTA_SERVANT ? {} : undefined;
       const player = state.players.find((candidate) => candidate.id === pairing.playerId)!;
       player.masterCardId = pairing.master.id;
       player.servantCardId = pairing.servant.id;
@@ -3594,8 +3647,10 @@ export class MatchSession {
           if (!card) throw new Error(`Compiled character ${character.id} references missing card ${cardId}`);
           const zoneName = card.initialZone;
           if (!zoneName) continue;
+          const instanceId = `${pairing.playerId}-${card.id}`;
+          if (atalantaOpening && character.id===ATALANTA_SERVANT) atalantaOpening[instanceId] = card.id;
           state.cards.push({
-            instanceId: `${pairing.playerId}-${card.id}`,
+            instanceId,
             definitionId: card.id,
             ownerPlayerId: pairing.playerId,
             controllerPlayerId: pairing.playerId,
@@ -3622,8 +3677,10 @@ export class MatchSession {
       for (const definitionId of starterDeck) {
         const copy = (copyCountByDefinition.get(definitionId) ?? 0) + 1;
         copyCountByDefinition.set(definitionId, copy);
+        const instanceId = `${pairing.playerId}-${definitionId}-${copy}`;
+        if (atalantaOpening) atalantaOpening[instanceId] = definitionId;
         state.cards.push({
-          instanceId: `${pairing.playerId}-${definitionId}-${copy}`,
+          instanceId,
           definitionId,
           ownerPlayerId: pairing.playerId,
           controllerPlayerId: pairing.playerId,
@@ -3631,6 +3688,7 @@ export class MatchSession {
           visibility: visibleScope('deck', pairing.playerId),
         });
       }
+      if (atalantaOpening) modeStateOf(state).atalantaOpeningOrigin = {playerId:pairing.playerId,cards:atalantaOpening};
     }
     initializeAbilityRuntime(state, pack, { seed: this.seed });
     initializeActionTurns(state);
@@ -3967,6 +4025,7 @@ export class MatchSession {
   }
 
   private drawToHandLimit(targetState: GameState, playerId: string, limit = 3): boolean {
+    if (timedResourceSuppressed(targetState,'normal_card_draw',playerId)) return false;
     const handCount = targetState.cards.filter((card) => card.ownerPlayerId === playerId && card.zone === 'hand').length;
     const drawCount = Math.max(0, limit - handCount);
     if (!drawCount) return false;
@@ -4028,6 +4087,7 @@ export class MatchSession {
   }
 
   private startRound(round: number, targetState = this.state, startingSeat = 1): void {
+    clearPriorNeroRoundOrder(targetState,round);
     // Runtime must observe the old round so its canonical reset and expiration run.
     if (round > targetState.round.roundNumber && targetState.abilityRuntime) {
       targetState.round.startingSeat = startingSeat;
@@ -4096,6 +4156,29 @@ export class MatchSession {
       if (this.openMatchReveal(targetState, original, { kind: 'event', locationId: event.locationId })) return;
       this.recordEventPlacement(targetState, original, event.locationId, 'public');
     }
+    while (!this.hasPendingInteraction(targetState)) {
+      const next = takeDueVladDeployment(targetState);
+      if (!next) break;
+      const {playerId,locationId,sourceId}=next;
+      const recipient=targetState.players.find(p=>p.id===playerId)!;
+      const occupants=targetState.players.filter(p=>p.id!==playerId&&p.status==='active'&&p.locationId===locationId).map(p=>p.id);
+      const location=getEnabledLocations(targetState.map,targetState.locationConfig).find(l=>l.id===locationId);
+      const limit=deploymentLimitFor(targetState,locationId);
+      if (!location?.tags.includes('battlefield') || recipient.locationId || rulerSealMovementLocked(targetState,playerId) ||
+          ((modeStateOf(targetState).closedLocations as LocationId[] | undefined) ?? []).includes(locationId) ||
+          (limit!==undefined && occupants.length>=limit) ||
+          !canOccupyLocation({map:targetState.map,config:targetState.locationConfig,locationId,movingPlayerId:playerId,
+            occupyingPlayerIds:occupants,...(targetState.ruleOverrides?{ruleOverrides:targetState.ruleOverrides}:{})})) continue;
+      const slots=deploymentSlots(targetState,playerId,locationId,terrainSlotCount(targetState,locationId),0);
+      releaseTerrain(targetState,playerId);
+      recipient.locationId=locationId;
+      targetState.abilityRuntime!.revision++;
+      this.record('player_deployed',playerId+':deferred-deployment',{playerId,locationId,sourceCardId:sourceId},targetState);
+      processAbilityEvent(targetState,{id:'vlad-deploy-location:'+round+':'+sourceId,type:'after_player_deployed_to_location',playerId,locationId});
+      assignDeploymentTerrain(targetState,playerId,locationId,slots.usableSlotIndexes);
+      processAbilityEvent(targetState,{id:'vlad-deploy:'+round+':'+sourceId,type:'after_player_deployed_to_battlefield',playerId,locationId});
+    }
+    if (this.hasPendingInteraction(targetState)) return;
     delete modeStateOf(targetState).roundOpening;
     this.refreshEventForbids(targetState);
     advanceAbilityPhase(targetState, 'preparation', round);
@@ -4247,7 +4330,7 @@ export class MatchSession {
           ...(event.playerId ? { playerId: event.playerId } : {}),
         },
       );
-      if (readMorganIdealOutcome(this.state)) {
+      if (readMorganIdealOutcome(this.state) || readSaberExcaliburVictory(this.state)) {
         this.stopReason = 'match_complete';
         this.ensureFinalScoring();
         return;
@@ -4688,6 +4771,7 @@ export class MatchSession {
     if (this.state.round.activePhase !== 'cleanup') advanceAbilityPhase(this.state, 'cleanup', this.state.round.roundNumber);
     const runtime = this.state.abilityRuntime;
     if (runtime?.pendingDecision || runtime?.responseWindows.length || runtime?.hostRequests.length) return;
+    if (runtime) delete runtime.battleBasicCardFacts;
     for (const player of this.state.players) delete player.locationId;
     modeStateOf(this.state).terrainAssignments = {};
     this.discardRoundSituationAndEvents();
@@ -4804,6 +4888,8 @@ export class MatchSession {
   private standardOutcome(): MatchClientState['outcome'] {
     const morgan = readMorganIdealOutcome(this.state);
     if (morgan) return morgan;
+    const saber = readSaberExcaliburVictory(this.state);
+    if (saber) return {kind:'winner', round:11, reason:'saber_excalibur', winnerPlayerId:saber.playerId, tiedTopPlayerIds:[saber.playerId]};
     const receipt = this.logs.find(entry => entry.type === 'standard_round_end_resolved' && entry.round === 11);
     return receipt?.payload?.outcome ? structuredClone(receipt.payload.outcome) as StandardMatchOutcome : undefined;
   }
@@ -4846,23 +4932,22 @@ export class MatchSession {
   }
 
   private finalRanking(): MatchClientState['finalRanking'] {
-    const outcome = readMorganIdealOutcome(this.state);
-    const winner = outcome?.winnerPlayerId;
+    const outcome = this.standardOutcome();
+    const winner = outcome?.kind === 'winner' && (outcome.reason === 'morgan_ideal' || outcome.reason === 'saber_excalibur')
+      ? outcome.winnerPlayerId : undefined;
     const ordered = [...this.state.players].sort((a,b) => Number(b.id === winner) - Number(a.id === winner) || b.vp-a.vp);
     return ordered.map(p => ({playerId:p.id,seat:p.seat,vp:p.vp,
       rank:p.id === winner ? 1 : 1+ordered.filter(other=>other.id === winner || other.vp>p.vp).length}));
   }
 
   private roundSeatOrder() {
-    const starter = this.state.round.startingSeat ?? 1;
-    return this.state.players.filter(player => player.status === 'active').sort((a, b) =>
-      Number(a.seat < starter) - Number(b.seat < starter) || a.seat - b.seat);
+    return orderedRoundPlayers(this.state);
   }
 
   private advanceToNextActiveSeat(): boolean {
-    const starter = this.state.round.startingSeat ?? 1;
-    const key = (seat: number) => seat < starter ? seat + this.state.players.length : seat;
-    const next = this.roundSeatOrder().find(player => key(player.seat) > key(this.state.round.prioritySeat));
+    const order=orderedRoundPlayers(this.state,true);
+    const current=order.findIndex(p=>p.seat===this.state.round.prioritySeat);
+    const next=order.slice(current+1).find(p=>p.status==='active');
     if (!next) return false;
     this.state.round.prioritySeat = next.seat;
     this.record('priority_changed', `priority seat ${next.seat}`);

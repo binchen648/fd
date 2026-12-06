@@ -339,6 +339,11 @@ function assertSemanticSubset(source: unknown, compiled: unknown, path: string):
 }
 
 function validateSemanticSurvival(rawCard: Record<string, unknown>, compiledCard: AuthoringCard, path: string): void {
+  if (rawCard.id==='card.x-weak') {
+    for (const field of ['zoneMoveReplacement','combatHandRule'] as const) {
+      assertSemanticSubset(rawCard[field],compiledCard.cardFace[field],path+'.'+field);
+    }
+  }
   for (const field of ['cardFace', 'playTiming', 'playRequirements'] as const) {
     assertSemanticSubset(rawCard[field] ?? (field === 'playRequirements' ? [] : {}), compiledCard[field], `${path}.${field}`);
   }

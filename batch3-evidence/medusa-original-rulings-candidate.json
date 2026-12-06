@@ -1,0 +1,338 @@
+{
+  "schemaVersion": "fd-card-authoring-v1",
+  "archiveType": "servant_skill_card_archive",
+  "id": "servant.medusa",
+  "name": "美杜莎",
+  "class": "Rider",
+  "sourcePolicy": {
+    "priority": [
+      "original_card_image",
+      "chm_association",
+      "final_rules",
+      "ocr_draft"
+    ]
+  },
+  "publicInformation": {
+    "overviewImage": "batch3-evidence/medusa-source-recovered/overview.png",
+    "htmPath": "chm-extract/美杜莎.htm"
+  },
+  "cards": [
+    {
+      "id": "servant.medusa.skill.sc-medusa-1",
+      "name": "骑乘",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.medusa"
+      },
+      "printedText": "打出时：若此牌与一张基础攻击一同打出，抽一张牌。\n坐骑召唤-行动阶段：打出至多3张基本威力为3或更低的手牌。",
+      "cardFace": {
+        "typeLabel": "特殊",
+        "attributes": [
+          "特殊"
+        ],
+        "cost": 3,
+        "basePower": 0
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "id": "sc-medusa-1.draw-with-basic",
+          "kind": "forced_trigger",
+          "printedClause": "打出时：若此牌与一张基础攻击一同打出，抽一张牌。",
+          "activation": {
+            "trigger": "on_card_played",
+            "opens": "immediate"
+          },
+          "conditions": [
+            {
+              "type": "played_with_basic_attack"
+            }
+          ],
+          "targets": [],
+          "effects": [
+            {
+              "type": "draw_cards",
+              "count": 1
+            }
+          ],
+          "cost": [],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "sc-medusa-1.summon-mount",
+          "kind": "phase_action",
+          "printedClause": "坐骑召唤-行动阶段：打出至多3张基本威力为3或更低的手牌。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window",
+            "requiresSourceState": "active"
+          },
+          "conditions": [],
+          "targets": [
+            {
+              "id": "mount_cards",
+              "type": "card_instance",
+              "scope": {
+                "zone": "hand",
+                "controller": "self"
+              },
+              "count": {
+                "min": 0,
+                "max": 3
+              },
+              "constraints": [
+                {
+                  "type": "base_power_at_most",
+                  "value": 3
+                }
+              ],
+              "visibility": "private_to_controller"
+            }
+          ],
+          "effects": [
+            {
+              "type": "play_selected_cards",
+              "target": "mount_cards"
+            }
+          ],
+          "cost": [],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/美杜莎.htm",
+        "imagePath": "batch3-evidence/medusa-source-recovered/riding-special-icon.png",
+        "imageIndex": 2,
+        "reviewedAgainstImage": true,
+        "imageSha256": "932896e8fa8492a2a87d429340b325aecef314e97f238659a968dcbdc4313285"
+      }
+    },
+    {
+      "id": "servant.medusa.skill.sc-medusa-2",
+      "aliases": [
+        "sc_medusa_2"
+      ],
+      "legacyId": "sc_medusa_2",
+      "name": "石化之魔眼",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.medusa"
+      },
+      "printedText": "【真名解放】\n行动阶段：在战斗阶段开始前，若与你进行战斗的对手本回合没有打出/加入特殊属性攻击，则其【败北】。",
+      "cardFace": {
+        "typeLabel": "魔术",
+        "attributes": [
+          "魔术"
+        ],
+        "cost": 4,
+        "basePower": 1
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 4
+        }
+      ],
+      "abilities": [
+        {
+          "id": "sc-medusa-2.petrifying-mystic-eyes",
+          "kind": "phase_action",
+          "printedClause": "【真名解放】\n行动阶段：在战斗阶段开始前，若与你进行战斗的对手本回合没有打出/加入特殊属性攻击，则其【败北】。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window"
+          },
+          "conditions": [
+            {
+              "type": "source_active"
+            }
+          ],
+          "targets": [],
+          "effects": [
+            {
+              "type": "defeat_player",
+              "target": {
+                "scope": "engaged_opponents",
+                "where": [
+                  {
+                    "type": "no_attack_played_this_round_with_attribute",
+                    "attribute": "特殊"
+                  }
+                ]
+              }
+            }
+          ],
+          "cost": [],
+          "creates": [],
+          "ruleModifiers": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {
+            "revealsTrueName": true,
+            "revealTiming": "on_use_declared",
+            "revealScope": "servant_package"
+          },
+          "execution": {
+            "mode": "automatic"
+          }
+        }
+      ],
+      "source": {
+        "imagePath": "batch3-evidence/medusa-source-recovered/petrifying-mystic-eyes.png",
+        "imageSha256": "dee376001c373e4a2127e4bdd261f3740cdefde21610f480e6a0f5ddea50a5bb",
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "servant.medusa.skill.sc-medusa-np",
+      "name": "骑英之缰绳",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.medusa"
+      },
+      "printedText": "【真名解放】\n行动阶段：移动到任一地点，若为战场，重新部署于该地点的2个地利，原地利的占领者失去该地利。",
+      "cardFace": {
+        "typeLabel": "宝具",
+        "attributes": [
+          "宝具"
+        ],
+        "cost": 9,
+        "basePower": 8
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 9
+        }
+      ],
+      "abilities": [
+        {
+          "id": "sc-medusa-np.bellerophon-two-terrain",
+          "kind": "phase_action",
+          "printedClause": "行动阶段：移动到任一地点，若为战场，重新部署于该地点的2个地利，原地利的占领者失去该地利。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window",
+            "requiresSourceState": "active"
+          },
+          "targets": [
+            {
+              "id": "bellerophon-destination-terrain",
+              "type": "choice",
+              "count": {
+                "min": 1,
+                "max": 1
+              },
+              "options": [
+                {
+                  "id": "runtime",
+                  "label": "选择目的地及地利"
+                }
+              ]
+            }
+          ],
+          "effects": [
+            {
+              "type": "bellerophon_choose_two_terrain",
+              "targetRef": "bellerophon-destination-terrain"
+            }
+          ],
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/美杜莎.htm",
+        "imagePath": "batch3-evidence/medusa-source-recovered/bellerophon.png",
+        "imageIndex": 4,
+        "reviewedAgainstImage": true,
+        "imageSha256": "5b0b512a28e9184496c75aa2ff3adffb8820878cf3c497eff472cc5bd0d5f431"
+      }
+    }
+  ],
+  "userConfirmedInterpretations": [
+    {
+      "reference": "Sentinel_af977136690c819193bb98e61f4f482c",
+      "rule": "玩家自行选择两个地利格；只付牌面9魔力，不另付部署费；自占可以选择，替换原占领者；到非战场只移动。"
+    }
+  ],
+  "deck": [
+    {
+      "cardId": "card.cardb1"
+    },
+    {
+      "cardId": "card.cardb2"
+    },
+    {
+      "cardId": "card.cardb4"
+    },
+    {
+      "cardId": "card.cardq2"
+    },
+    {
+      "cardId": "card.cardq2"
+    },
+    {
+      "cardId": "card.cardq3"
+    },
+    {
+      "cardId": "card.cardq4"
+    },
+    {
+      "cardId": "card.carda2"
+    },
+    {
+      "cardId": "card.carda2"
+    },
+    {
+      "cardId": "card.cardsurveil"
+    },
+    {
+      "cardId": "card.cardpreparation"
+    },
+    {
+      "cardId": "card.cardpreparation"
+    }
+  ]
+}
