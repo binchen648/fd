@@ -59,7 +59,8 @@ function jsonFiles(dir: string): string[] {
   });
 }
 
-export function assertFrozenArchiveIdentity(root: string, expectedStandaloneIds: readonly string[]): void {
+export function assertFrozenArchiveIdentity(root: string, expectedStandaloneIds: readonly string[],
+  exclusiveArchiveById: Readonly<Record<string, string>> = {}): void {
   type Row = { canonicalAbilityId: string };
   const inventory = read<{ staticSkills: Row[]; dynamicSkills: Row[] }>(root, 'data/phase3/full-roster-ability-inventory.json');
   const frozen = new Set([...inventory.staticSkills, ...inventory.dynamicSkills].map(row => row.canonicalAbilityId));
@@ -92,6 +93,9 @@ export function assertFrozenArchiveIdentity(root: string, expectedStandaloneIds:
     duplicates.push({ id, files: rows.map(row => row.file) });
   }
   expect(duplicates).toEqual([]);
+  for (const [id, file] of Object.entries(exclusiveArchiveById)) {
+    expect(byId.get(id)?.map(row => row.file)).toEqual([file]);
+  }
   for (const id of expectedStandaloneIds) {
     const owner = id.split('.skill.')[0];
     expect(byId.get(id)?.filter(row => row.file === `data/authoring/servants/${owner}.json`)).toHaveLength(1);
