@@ -1949,7 +1949,7 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
         a.kind === 'optional_trigger' && node(a.activation).trigger === 'after_battle_result_determined';
       const chironTargets = nodes(a.targets);
       const chironRefs = chironTargets.map(target => str(target.id));
-      const chironAttribute = ({strength:'力量',quick:'迅捷',agility:'敏捷',magic:'魔术',special:'特殊',np:'宝具'} as Record<string,string>)[id.split('.').at(-1) ?? ''];
+      const chironAttribute = ({strength:'力量',quick:'迅捷',agility:'敏捷',magic:'魔术',special:'特殊',np:'宝具'} as Record<string,string>)[id.slice(id.lastIndexOf('.') + 1)];
       const chironEffects = nodes(a.effects);
       const reward = nodes(chironEffects[1]?.branches);
       const comparison = node(reward[0]?.if);

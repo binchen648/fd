@@ -95,7 +95,7 @@ import { OKITA_HAORI, OKITA_HAORI_ABILITY, OKITA_WEAKNESS, isOkitaHaoriSchedule,
 import { ENKIDU_ENUMA, ENKIDU_ENUMA_OPTION, ENKIDU_ENUMA_COMPANION, ENKIDU_ENUMA_DOUBLE, ENKIDU_ENUMA_LOCK, isEnkiduEnuma } from './loader';
 import { ENKIDU_ARMAMENT_CARD, ENKIDU_ARMAMENT_HAND, ENKIDU_ARMAMENT_STACK, ENKIDU_ARMAMENT_STACK_EFFECT, ENKIDU_ARMAMENT_DISCARD, ENKIDU_ARMAMENT_PREFIX, ENKIDU_ARMAMENT_DISCARD_EFFECT, isEnkiduArmamentDiscard, isEnkiduArmamentStack } from './loader';
 
-import { SABER_EXCALIBUR, SABER_ARM_WIN, SABER_DECLARE_WIN, isSaberExcaliburVictoryRoute, ROBIN_BOW_CARD, ROBIN_BOW_POISON, ROBIN_BOW_EFFECT, isRobinPoisonBow, isRobinBowHiddenCost,              MORDRED_HELM, MORDRED_HELM_PLAY, MORDRED_HELM_EFFECT, MORDRED_NP, isMordredHelmPlay, MORDRED_LOSS_REFUND, MORDRED_REFUND_EFFECT, isMordredLossRefund, BOUDICA_OATH_LOSS, isBoudicaOathLoss, BOUDICA_OATH_ADVANCE, BOUDICA_OATH_ARM, isBoudicaOathAdvance, ENKIDU_CHAINS_CARD, ENKIDU_CHAINS_ABILITY, ENKIDU_CHAINS_EFFECT, isEnkiduChains, SABER_WIND, isSaberWindHiddenCost, isExactWindKingStrengthRoute, SHUTEN_PAYOUT, SHUTEN_BANQUET, SHUTEN_PLACE, SHUTEN_RETURN, SHUTEN_DELIRIUM, isShutenDelirium, isShutenBanquetAbility, SHUTEN_DECK_EFFECT, SHUTEN_SOURCE, isShutenDeckFraction, NERO_ORDER, NERO_ORDER_SOURCE, isNeroPreparationOrder, ARTHUR_EXCALIBUR, ARTHUR_GROWTH, ARTHUR_SKILLS, isArthurExcaliburGrowth, ENCOUNTER_DISCARD_POWER_EFFECT, ENCOUNTERED_OPPONENT_SELECTOR, isAcceptedEncounterDiscardPowerAbility, isNeroPrimordialFire, isAcceptedLocationManaTrigger, isAcceptedMovementForbidEdgesModifier, isAcceptedRoundActiveAttackPaidCostCombatPowerAbility, isAcceptedUsedPhaseAbilityConstraint, isBattleOpponentCountReward, isPostScoringAttackComparisonPenalty, STRONGER_MATCHING_ATTACK_WIN_CONDITION, isMovedThisRoundChoiceOptionGate, isManaThresholdChoiceOptionGate, declaredStoredCardValueIds, node, nodes, str, isAcceptedTerrainLayer, isAcceptedControllerSkillManaException, isAcceptedSourceBoundAggregate, isAcceptedSourceCardModifier, validManaCostAuraModifier } from './loader';
+import { SABER_EXCALIBUR, SABER_ARM_WIN, SABER_DECLARE_WIN, isSaberExcaliburVictoryRoute, ROBIN_BOW_CARD, ROBIN_BOW_POISON, ROBIN_BOW_EFFECT, isRobinPoisonBow, isRobinBowHiddenCost, MORDRED_HELM_PLAY, MORDRED_HELM_EFFECT, MORDRED_NP, isMordredHelmPlay, MORDRED_LOSS_REFUND, MORDRED_REFUND_EFFECT, isMordredLossRefund, BOUDICA_OATH_LOSS, isBoudicaOathLoss, BOUDICA_OATH_ADVANCE, BOUDICA_OATH_ARM, isBoudicaOathAdvance, ENKIDU_CHAINS_CARD, ENKIDU_CHAINS_ABILITY, ENKIDU_CHAINS_EFFECT, isEnkiduChains, SABER_WIND, isSaberWindHiddenCost, isExactWindKingStrengthRoute, SHUTEN_PAYOUT, SHUTEN_PLACE, SHUTEN_RETURN, SHUTEN_DELIRIUM, isShutenDelirium, isShutenBanquetAbility, SHUTEN_DECK_EFFECT, SHUTEN_SOURCE, isShutenDeckFraction, NERO_ORDER, NERO_ORDER_SOURCE, isNeroPreparationOrder, ARTHUR_EXCALIBUR, ARTHUR_GROWTH, ARTHUR_SKILLS, isArthurExcaliburGrowth, ENCOUNTER_DISCARD_POWER_EFFECT, ENCOUNTERED_OPPONENT_SELECTOR, isAcceptedEncounterDiscardPowerAbility, isNeroPrimordialFire, isAcceptedLocationManaTrigger, isAcceptedMovementForbidEdgesModifier, isAcceptedRoundActiveAttackPaidCostCombatPowerAbility, isAcceptedUsedPhaseAbilityConstraint, isBattleOpponentCountReward, isPostScoringAttackComparisonPenalty, STRONGER_MATCHING_ATTACK_WIN_CONDITION, isMovedThisRoundChoiceOptionGate, isManaThresholdChoiceOptionGate, declaredStoredCardValueIds, node, nodes, str, isAcceptedTerrainLayer, isAcceptedControllerSkillManaException, isAcceptedSourceBoundAggregate, isAcceptedSourceCardModifier, validManaCostAuraModifier } from './loader';
 import { hostOperations } from './types';
 import { isCardZoneCoreDirectActionRouteCandidate, isCardZoneCoreDirectActionSemantic } from './card-zone-result-binding';
 export { isCardZoneCoreDirectActionRouteCandidate, isCardZoneCoreDirectActionSemantic } from './card-zone-result-binding';
@@ -1860,7 +1860,7 @@ const BATCH3_BLOOM = {
 
 } as const;
 function batch3BloomSource(abilityId:string) {
-  return Object.hasOwn(BATCH3_BLOOM,abilityId) ? BATCH3_BLOOM[abilityId as keyof typeof BATCH3_BLOOM] : undefined;
+  return Object.prototype.hasOwnProperty.call(BATCH3_BLOOM,abilityId) ? BATCH3_BLOOM[abilityId as keyof typeof BATCH3_BLOOM] : undefined;
 }
 function batch3BattleHighestPaidNp(s: GameState, ctx: EffectContext): number | undefined {
   const event = ctx.event, r = runtime(s), round = s.round.roundNumber;
@@ -1905,7 +1905,7 @@ function chironBattleCandidate(s: GameState, ctx: EffectContext, candidate: Card
   const state = runtime(s).cardState[candidate.instanceId];
   return !!proof && proof.battleId === event.battleId && proof.battlefieldId === event.battlefieldId &&
     proof.battlePhaseResolutionId === 'battle-phase:' + s.round.roundNumber && fact?.round === s.round.roundNumber &&
-    Object.hasOwn(fact.byPlayer,ctx.controllerId) && Object.hasOwn(fact.byPlayer,candidate.controllerPlayerId) &&
+    Object.prototype.hasOwnProperty.call(fact.byPlayer,ctx.controllerId) && Object.prototype.hasOwnProperty.call(fact.byPlayer,candidate.controllerPlayerId) &&
     (opponent ? candidate.controllerPlayerId !== ctx.controllerId : candidate.controllerPlayerId === ctx.controllerId) &&
     fact.byPlayer[candidate.controllerPlayerId]?.includes(candidate.instanceId) === true &&
     candidate.zone === 'attack_area' && state?.active === true && !state.faceDown && !state.temporaryAttack &&
@@ -7494,13 +7494,13 @@ function findPendingTargetRestoreSpec(
   effects: RuleNode[],
 ): PendingTargetRestoreSpec | undefined {
   if (a.id===MEDUSA_BELLEROPHON_ABILITY && effects[0]?.type===MEDUSA_BELLEROPHON_EFFECT) {
-    if (Object.hasOwn(ctx.selections,MEDUSA_BELLEROPHON_TARGET)) return undefined;
+    if (Object.prototype.hasOwnProperty.call(ctx.selections,MEDUSA_BELLEROPHON_TARGET)) return undefined;
     const options=bellerophonOptions(s,ctx,a).map(({id,label})=>({id,label}));
     if (!options.length) reject('no_legal_target','No legal Bellerophon destination remains');
     return {target:{...a.targets[0]!,options},candidates:options.map(x=>x.id),min:1,max:1,remainingEffects:effects};
   }
   if (neroFireRoute(s,ctx,a) && effects[0]?.type==='play_selected_cards' &&
-      !Object.hasOwn(ctx.selections,'selected_attacks')) {
+      !Object.prototype.hasOwnProperty.call(ctx.selections,'selected_attacks')) {
     const target=a.targets[0]!;
     const eligible=candidates(s,ctx,target).filter(id=>neroAttackBasePower(s,ctx.controllerId,id)!==undefined);
     return {target,candidates:eligible,min:0,max:eligible.length,remainingEffects:effects};
@@ -7536,7 +7536,7 @@ function findPendingTargetRestoreSpec(
     const effect = effects[index]!;
     if (effect.type === 'exchange_cards_to_hands') {
       for (const ref of ['own','other']) {
-        if (Object.hasOwn(ctx.selections,ref)) continue;
+        if (Object.prototype.hasOwnProperty.call(ctx.selections,ref)) continue;
         const target = a.targets.find(entry => entry.id === ref);
         if (!target) reject('resolution_failed','Missing exchange target');
         const choices = candidates(s,ctx,target);
@@ -8733,7 +8733,7 @@ function settleMordredHelmPlay(s:GameState,ctx:EffectContext,targetId:string,bur
       if (!canActivate(s,targetId,action)) reject('illegal_action','The selected card action is not available');
       executeAbility(s,next);
     }finally{mordredHelmActionScope.delete(s);}
-    if (action!==actions.at(-1) && (runtime(s).pendingDecision || runtime(s).responseWindows.length || runtime(s).hostRequests.length))
+    if (action!==actions[actions.length - 1] && (runtime(s).pendingDecision || runtime(s).responseWindows.length || runtime(s).hostRequests.length))
       reject('pending_resolution','Multiple interrupted helm actions need a separate adapter');
   }
   runtime(s).events.push({type:'mordred_helm_paid_play_completed',playerId:ctx.controllerId,sourceCardId:ctx.sourceCardId,

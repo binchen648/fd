@@ -365,8 +365,8 @@ function definitionHash(archives: AuthoringArchive[]): string {
 }
 
 function workspaceRelative(pathValue: string, workspaceRoot: string): string {
-  const normalized = pathValue.replaceAll('\\', '/');
-  const root = workspaceRoot.replaceAll('\\', '/').replace(/\/$/, '');
+  const normalized = pathValue.replace(/\\/g, '/');
+  const root = workspaceRoot.replace(/\\/g, '/').replace(/\/$/, '');
   return normalized.startsWith(`${root}/`) ? normalized.slice(root.length + 1) : normalized;
 }
 
