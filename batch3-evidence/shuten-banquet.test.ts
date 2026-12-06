@@ -44,7 +44,14 @@ it('places at another battlefield on paid confirmation, quotes +2 locally, and r
  const after=before.map((vp,i)=>vp+(i===1||i===3?1:0));
  expect(read()).toEqual(after);
  rules.processAbilityEvent(s,t);expect(read()).toEqual(after);
+ // A nominal phase event must not return the card before the actual phase.
+ rules.processAbilityEvent(s,{id:'early-round-end',type:'round_end'});
+ expect(s.cards.find(c=>c.instanceId==='source')?.zone).toBe('field');
+ expect(s.abilityRuntime!.cardState.source?.active).toBe(true);
  rules.advanceAbilityPhase(s,'round_end');
  expect(s.cards.find(c=>c.instanceId==='source')?.zone).toBe('skill');
  expect(rules.cardManaCost(s,'guest')).toBe(1);
+ expect(s.cards.find(c=>c.instanceId==='source')?.visibility).toEqual({scope:'owner_only',ownerPlayerId:'p1'});
+ expect(s.abilityRuntime!.cardState.source?.active).toBe(false);
+ expect(s.abilityRuntime!.cardState.source?.boardLocationId).toBeUndefined();
 });

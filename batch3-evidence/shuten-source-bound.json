@@ -204,11 +204,45 @@
             "trigger": "round_end",
             "requiresSourceState": "active"
           },
-          "conditions": [],
-          "targets": [],
+          "conditions": [
+            {
+              "type": "exists_target",
+              "targetRef": "banquet_this_round"
+            }
+          ],
+          "targets": [
+            {
+              "id": "banquet_this_round",
+              "type": "card_instance",
+              "scope": {
+                "zone": "field",
+                "owner": "any",
+                "controller": "any"
+              },
+              "count": {
+                "min": 0,
+                "max": 1
+              },
+              "constraints": [
+                {
+                  "type": "not",
+                  "condition": {
+                    "type": "not_source_card"
+                  }
+                },
+                {
+                  "type": "played_this_round"
+                }
+              ]
+            }
+          ],
           "effects": [
             {
-              "type": "return_shuten_banquet_to_skill_at_round_end"
+              "type": "move_card",
+              "target": "source_card",
+              "to": {
+                "zone": "skill"
+              }
             }
           ],
           "cost": [],

@@ -1,0 +1,20 @@
+{
+  "taskId": "FD-PR715-FIELD-COMPOSITION",
+  "owner": "A/B",
+  "branch": "codex/fd-pr715-field-composition-20261206",
+  "baseCommit": "ddef3a89",
+  "worktree": "D:/fd-validation/fd-pr715-field-composition-20261206",
+  "reservedFiles": [
+    "packages/rules/src/ability/interpreter.ts",
+    "batch3-evidence/shuten-source-bound.json",
+    "batch3-evidence/shuten-banquet.test.ts",
+    "batch3-evidence/ryouma-recomposed.json",
+    "batch3-evidence/ryouma-recomposed.test.ts",
+    "batch3-evidence/preflight/medusa-with-seventeen-pilot.json",
+    "batch3-evidence/field-composition-reservation.json",
+    "batch3-evidence/field-composition-report.md"
+  ],
+  "reservationStatus": "RESERVED",
+  "authority": "Sentinel_2043b75ed5908191818ad757f9f06bc8; isolated field reuse only, originals untouched",
+  "priorReuseCommit": "7c23f43a"
+}

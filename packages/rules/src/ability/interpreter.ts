@@ -4150,6 +4150,9 @@ export function collectTriggeredAbilities(s: GameState, event: AbilityEvent): Tr
           (event.sourceCardId !== c.instanceId || event.playerId !== c.controllerPlayerId)) continue;
       if (event.type === 'on_card_played' && isSourcePlayBasicAttackDrawTriggerCandidate(a) &&
         !sourcePlayBasicAttackDrawEventScopeMatches(s, event, a, c.instanceId, c.controllerPlayerId)) continue;
+      // Preserve the actual round-end boundary for the composed Banquet cleanup.
+      if (a.id === 'sc-shuten-1.round-cleanup' && c.definitionId === 'servant.shuten.skill.sc-shuten-1' &&
+          (phase(s) !== 'round_end' || event.type !== 'round_end')) continue;
       if (a.targets.some(t => t.selector === 'frozen_battle_opponents') &&
           !frozenTerminalBattle(s, c.controllerPlayerId, event)) continue;
       if (!matches || !canActivate(s, c.instanceId, a, event) || !triggerEventScopeMatches(a, event)) continue;
