@@ -16,6 +16,7 @@ import { BattlefieldPrototypeStudio } from './prototype/BattlefieldPrototypeStud
 import { V3ArcaneTablePrototype } from './prototype/v3/V3ArcaneTablePrototype';
 import { V3LiveRuntimeTable } from './prototype/v3/V3LiveRuntimeTable';
 import { V3RosterSandbox } from './prototype/v3/sandbox/V3RosterSandbox';
+import { FxPlayground } from './prototype/fx/FxPlayground';
 import './App.css';
 
 const HOST_CLIENT_ID = 'host';
@@ -79,6 +80,7 @@ export default function App() {
   const protoMode = getPrototypeMode() ?? defaultMode ?? null;
   if (protoMode === 'roster-sandbox') return <V3RosterSandbox />;
   if (protoMode === 'f04-live') return <V3LiveRuntimeTable />;
+  if (protoMode === 'fx-playground') return <FxPlayground />;
   if (protoMode === 'battlefield') return <V3ArcaneTablePrototype />;
   if (protoMode === 'exploration') return <BattlefieldPrototypeStudio />;
   if (getE2eFixtureMode() === 'interaction') return <E2eInteractionHarness />;
