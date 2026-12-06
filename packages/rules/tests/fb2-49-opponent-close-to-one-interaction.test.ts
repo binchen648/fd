@@ -1224,9 +1224,12 @@ describe('P3-FB2-49 opponent close non-residual cards to one', () => {
     const decisionId = session.state.abilityRuntime!.pendingDecision!.id;
     expect(session.dispatchPlayerAction('p2', { type: 'choose_target', decisionId, selectedIds: ['p2-a'] }).ok).toBe(true);
 
+    // An authenticated older branch can omit modeState; restore must not synthesize it on the input snapshot.
+    const authenticatedOlder = structuredClone(olderSnapshot);
     const restoredOlder = rules.restoreMatchSession(olderSnapshot, {
       persistenceSecret: PERSISTENCE_SECRET, restorePackKind: 'trusted_authoring_fixture', persistenceScope: scope,
     });
+    expect(olderSnapshot).toEqual(authenticatedOlder);
     expect(restoredOlder.replaySnapshots.some((entry) => entry.checkpointId === removedCheckpointId)).toBe(false);
 
     const resurrection: any = structuredClone(restoredOlder.serializeSession());

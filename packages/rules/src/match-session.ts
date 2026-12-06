@@ -1802,7 +1802,9 @@ function isRestoreDeferredBattleProvenance(
   const runtime = state.abilityRuntime;
   if (!runtime) return true;
   if (!isRestoreDelayedActivationProvenance(state, battleHistory, logs)) return false;
-  if (modeStateOf(state).saberExcaliburVictory !== undefined) {
+  // Restore provenance is read-only: adding an empty modeState would change the signed lineage.
+  const storedMode = (state as GameState & { modeState?: Record<string,unknown> }).modeState;
+  if (storedMode?.saberExcaliburVictory !== undefined) {
     const victory = readSaberExcaliburVictory(state);
     if (!victory) return false;
     const prefix = `battle-phase:11:battle:${victory.battlefieldId}:`;

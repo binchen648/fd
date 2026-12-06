@@ -3921,10 +3921,15 @@ function regularAttackPlan(s: GameState, playerId: string, required: PlayCardAct
   }
   return undefined;
 }
+function hasPendingDecisionReadShape(decision: PendingDecision | undefined): decision is PendingDecision {
+  return !!decision && isPlainRecord(decision.target) && isPlainRecord(decision.context);
+}
+
 export function getLegalActions(s: GameState, playerId: string): LegalAction[] {
   const r = runtime(s); const p = s.players.find(p => p.id === playerId); if (!p || p.status !== 'active') return [];
   const pending = r.pendingDecision;
   if (pending) {
+    if (pending.controllerId !== playerId || !hasPendingDecisionReadShape(pending)) return [];
     const projectedCandidates = pending.context.abilityId===SKADI_HURRICANE ? skadiHurricaneDecisionOptions(s,pending) : pending.context.abilityId===CARMILLA_TORTURE ? carmillaDarkSlots(s,pending.context) : pending.target.id === MOLAY_CLOSE_TARGET ? molayCloseOptions(s,pending.context) : pending.target.id === RYOUMA_EXTRA_PLAY ? ryoumaExtraPlayOptions(s,pending.context) : pending.target.id === RYOUMA_DRAGON_DISCARD ? ryoumaDiscardOptions(s, playerId) : isNurseryGriefDecision(pending) ? nurseryGriefPendingOptions(s, pending) : pending.interaction ? pending.candidates : candidates(s, pending.context, pending.target);
     return pending.controllerId === playerId
       ? [{ type: 'choose_target', decisionId: pending.id, candidates: [...projectedCandidates], min: pending.min, max: pending.max }]
@@ -7896,7 +7901,9 @@ export function isDeferredAbilityRuntimeProvenanceValidForRestore(s: GameState):
         all.every(id => s.cards.some(c => c.instanceId === id && r.pack.cards[c.definitionId]?.cardType === 'basic_attack'));
     })) return false;
     if (!isTimedGlobalResourceSuppressionValidForRestore(s)) return false;
-    const shutenDeck=modeState(s).shutenStartingDeckSizes;
+    // Restore validators must not initialize fields before persisted signatures are checked.
+    const storedMode = (s as GameState & { modeState?: Record<string, any> }).modeState;
+    const shutenDeck = storedMode?.shutenStartingDeckSizes;
     const shutenDeckExpected=s.players.some(p=>p.servantCardId==='servant.shuten') &&
       !!r.pack.cards[SHUTEN_SOURCE]?.abilities.some(a=>isShutenDeckFraction(a,SHUTEN_SOURCE));
     if (shutenDeckExpected && shutenDeck===undefined) return false;
@@ -7910,7 +7917,7 @@ export function isDeferredAbilityRuntimeProvenanceValidForRestore(s: GameState):
           !s.cards.some(c=>c.instanceId===nero.sourceId && c.ownerPlayerId===nero.playerId && c.definitionId===NERO_ORDER_SOURCE) ||
           !r.pack.cards[NERO_ORDER_SOURCE]?.abilities.some(a=>isNeroPreparationOrder(a,NERO_ORDER_SOURCE))) return false;
     }
-    const excalibur=modeState(s).arthurExcaliburRemovals;
+    const excalibur = storedMode?.arthurExcaliburRemovals;
     if (excalibur !== undefined && (excalibur===null || typeof excalibur!=='object' || Array.isArray(excalibur) ||
         !Object.entries(excalibur).every(([id,ids])=>{
           const source=s.cards.find(c=>c.instanceId===id && c.definitionId===ARTHUR_EXCALIBUR);
@@ -7919,7 +7926,7 @@ export function isDeferredAbilityRuntimeProvenanceValidForRestore(s: GameState):
               typeof removed==='string' && s.cards.some(c=>c.instanceId===removed && c.ownerPlayerId===source.ownerPlayerId &&
                 c.controllerPlayerId===source.ownerPlayerId && c.zone==='removed_from_game' && ARTHUR_SKILLS.includes(c.definitionId)));
         }))) return false;
-    const cuGrowth = modeState(s).cuPhysicalCostGrowth;
+    const cuGrowth = storedMode?.cuPhysicalCostGrowth;
     if (cuGrowth !== undefined && (cuGrowth === null || typeof cuGrowth !== 'object' || Array.isArray(cuGrowth) ||
         !Object.entries(cuGrowth).every(([id,amount]) => typeof amount === 'number' && Number.isSafeInteger(amount) &&
           amount >= 2 && amount % 2 === 0 && s.cards.some(card => card.instanceId === id &&
@@ -13000,7 +13007,7 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
         const reasonCode = playFailure(s, viewerId, c.instanceId, faceDown);
         return { cardInstanceId: c.instanceId, faceDown, ...classification, ...(reasonCode ? { reasonCode } : {}) };
       })) } : {}) };
-  const d = r.pendingDecision;
+  const d = hasPendingDecisionReadShape(r.pendingDecision) ? r.pendingDecision : undefined;
   const revealContext = d && !d.interaction ? d.context : undefined;
   const revealAbility = revealContext && definition(s, revealContext.sourceCardId)?.abilities.find(ability => ability.id === revealContext.abilityId);
   const revealSource = revealContext && s.cards.find(candidate => candidate.instanceId === revealContext.sourceCardId);
@@ -13265,6 +13272,7 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
     case 'choose_target': {
       const d = r.pendingDecision;
       if (!d || d.controllerId !== playerId || d.id !== command.decisionId) reject('illegal_decision', 'Decision is not available');
+      if (!hasPendingDecisionReadShape(d)) reject('resolution_failed', 'Corrupt pending decision metadata');
       const selected = command.selectedIds;
       if (d.context.abilityId===MORDRED_HELM_PLAY || [MORDRED_HELM_TARGET,MORDRED_HELM_VALUE].includes(str(d.target.id))) {
         if (!validMordredHelmDecision(s,d) || !Array.isArray(selected) || selected.length>1 ||

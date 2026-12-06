@@ -1,8 +1,9 @@
 import { createHash } from 'node:crypto';
-import { readFileSync, readdirSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
+import { assertFullPlaytestArchive, assertFrozenArchiveIdentity } from './migration-archive-assertions';
 import * as rules from '../src/index';
 import type { AbilityEvent } from '../src/ability/types';
 import type { GameState } from '../src/schema/game';
@@ -86,13 +87,6 @@ function rootFromBattleResult(state: GameState, result: GameState['battleResults
   const suppressed = new Set(result.lossEffectSuppressedPlayerIds ?? []);
   const losers = participants.filter((playerId) => !result.winnerPlayerIds.includes(playerId) && !suppressed.has(playerId));
   return rootEvent(state, [...result.winnerPlayerIds], losers, participants, ordinal);
-}
-
-function authoringJsonFiles(dir: string): string[] {
-  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
-    const full = join(dir, entry.name);
-    return entry.isDirectory() ? authoringJsonFiles(full) : entry.name.endsWith('.json') ? [full] : [];
-  });
 }
 
 describe('P3 S R98 Nobunaga s3 consumer migration', () => {
@@ -295,25 +289,8 @@ describe('P3 S R98 Nobunaga s3 consumer migration', () => {
     })).toBe(once);
   });
 
-  it('remains standalone outside product/generated outputs and authors every frozen id at most once', () => {
-    const manifest = readFileSync(resolve(ROOT, 'data/packs/fd-playtest-v1/pack.json'), 'utf8');
-    const generated = readFileSync(resolve(ROOT, 'data/generated/fd-playtest-v1.content-library.json'), 'utf8');
-    expect(manifest).not.toContain(ID);
-    expect(generated).not.toContain(ID);
-
-    const inventory = JSON.parse(readFileSync(resolve(ROOT, 'data/phase3/full-roster-ability-inventory.json'), 'utf8'));
-    const frozen = new Set<string>([
-      ...inventory.staticSkills.map((skill: any) => skill.canonicalAbilityId),
-      ...inventory.dynamicSkills.map((skill: any) => skill.canonicalAbilityId),
-    ]);
-    const counts = new Map<string, number>();
-    for (const file of authoringJsonFiles(resolve(ROOT, 'data/authoring'))) {
-      const archive = JSON.parse(readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
-      for (const card of archive.cards ?? []) counts.set(card.id, (counts.get(card.id) ?? 0) + 1);
-    }
-    const duplicateFrozen = [...counts.entries()].filter(([id, count]) => frozen.has(id) && count > 1);
-    expect(frozen.size).toBe(944);
-    expect(duplicateFrozen).toEqual([]);
-    expect(counts.get(ID)).toBe(1);
+  it('registers the full Nobunaga archive and rejects unintended duplicate frozen IDs', () => {
+    assertFullPlaytestArchive(ROOT, 'servant.nobunaga', ID);
+    assertFrozenArchiveIdentity(ROOT, [ID]);
   });
 });
