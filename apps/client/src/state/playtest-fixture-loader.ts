@@ -15,6 +15,8 @@ export interface ProjectedExposedIntelCard {
   imageUrl?: string;
   rulesSummaryZh?: string;
   cost?: number | string;
+  /** Authoritative mana cost computed by Runtime (takes precedence over printed cost when present). */
+  currentManaCost?: number | null;
   power?: number | string;
 }
 import compiledLibrary from '../../../../data/generated/fd-playtest-v1.content-library.json';
@@ -57,6 +59,8 @@ export interface InspectableCard {
   rulesSummaryZh: string;
   imageUrl?: string;
   cost?: number | string;
+  /** Authoritative mana cost computed by Runtime (takes precedence over printed cost when present). */
+  currentManaCost?: number | null;
   power?: number | string;
   /** Current value computed by Runtime for an active formula card; printed power stays separate. */
   currentPower?: number;
