@@ -20,6 +20,24 @@ import { V3VfxOverlay } from './vfx/V3VfxOverlay';
 import { V3PhaserVfxLayer, type PhaserVfxHandle } from './vfx/V3PhaserVfxLayer';
 import './v3-tokens.css';
 import './v3-table.css';
+import './f05b/v3-f05b.css';
+import {
+  isCardTokenTargetWindow,
+  partitionResidualCards,
+  resolveAuthoritativeCardManaCost,
+} from './f05b/f05b-types';
+import {
+  V3CardTokenCornerBadge,
+  V3SeatPublicTokenStrip,
+  V3SelfStatusTokenBar,
+} from './f05b/V3TokenSystem';
+import {
+  V3GlobalResidualStrip,
+  V3ResidualFourTuplePanel,
+  V3Zone1OpponentResiduals,
+  V3Zone2SelfResidualTray,
+  V3Zone3LocationResiduals,
+} from './f05b/V3ResidualZones';
 
 const HOST_CLIENT_ID = 'host';
 const PLAYER_CLIENT_IDS = ['host', 'client-2', 'client-3', 'client-4', 'client-5', 'client-6', 'client-7'];
@@ -32,10 +50,23 @@ export function V3CardPower({card}: {card: InspectableCard}) {
     title={card.currentPower !== undefined && card.power !== undefined ? `印刷威力：${card.power}` : undefined}>威 {value}</span>;
 }
 
-export function V3CardInspector({cardId,cardsById,onClose}: {cardId?: string;cardsById:ReadonlyMap<string,InspectableCard>;onClose:()=>void}) {
+export function V3CardInspector({
+  cardId,
+  cardsById,
+  onClose,
+  playerLabelById,
+  locationLabelById,
+}: {
+  cardId?: string;
+  cardsById: ReadonlyMap<string, InspectableCard>;
+  onClose: () => void;
+  playerLabelById?: ReadonlyMap<string, string>;
+  locationLabelById?: ReadonlyMap<string, string>;
+}) {
   const card = cardId ? cardsById.get(cardId) : undefined;
-  useEffect(() => { if (cardId && !card) onClose(); }, [cardId,card,onClose]);
+  useEffect(() => { if (cardId && !card) onClose(); }, [cardId, card, onClose]);
   if (!card) return null;
+  const authoritativeCost = resolveAuthoritativeCardManaCost(card);
   return <div className="v3-inspector-backdrop" role="dialog" aria-modal="true" onClick={onClose}>
     <div className="v3-inspector-card" onClick={event=>event.stopPropagation()}>
       <button type="button" className="v3-inspector-card__close" onClick={onClose}>✕</button>
@@ -45,12 +76,19 @@ export function V3CardInspector({cardId,cardsById,onClose}: {cardId?: string;car
       <div className="v3-inspector-card__details">
         <div className="v3-inspector-card__kicker">
           <span>{card.cardType}</span><span>{card.visibility}</span>
-          {card.cost !== undefined && <span>费 {card.cost}</span>}
+          {authoritativeCost !== undefined && <span>费 {authoritativeCost}</span>}
           <V3CardPower card={card} />
           {card.keywords && card.keywords.length>0 && <span>{card.keywords.join(' / ')}</span>}
         </div>
         <h3 className="v3-inspector-card__title">{card.name}</h3>
         <p className="v3-inspector-card__rules">{card.rulesSummaryZh}</p>
+        {card.residual?.isResidual && (
+          <V3ResidualFourTuplePanel
+            residual={card.residual}
+            playerLabelById={playerLabelById ?? new Map()}
+            locationLabelById={locationLabelById ?? new Map()}
+          />
+        )}
       </div>
     </div>
   </div>;
@@ -1067,7 +1105,12 @@ export function V3LiveRuntimeTable({
   );
 
   // Authoritative F05-B derived maps (zero local rule inference)
-  const residualCards = fixture.cards.filter((c) => c.residual?.isResidual);
+  const partitionedResiduals = partitionResidualCards(fixture.cards, selfPlayer.id);
+  const playerLabelById = new Map(
+    fixture.players.map((pl) => [pl.id, pl.isSelf ? `${pl.masterName}（你）` : `P${pl.seat} ${pl.masterName}`]),
+  );
+  const locationLabelById = new Map(fixture.locations.map((loc) => [loc.id, loc.name]));
+  const isCardTokenTargetMode = isCardTokenTargetWindow(primaryTargetWindow);
   const passiveStateByCardId = new Map(
     (fixture.abilityStates ?? [])
       .filter((a) => a.category === 'passive_continuous' && a.passiveStatus)
@@ -1282,9 +1325,7 @@ export function V3LiveRuntimeTable({
             const power = seatVm.totalPower.kind === 'known' ? seatVm.totalPower.value : null;
             const bd = breakdownsByPlayer[p.id];
             const zone1Residuals = !p.isSelf
-              ? residualCards.filter(
-                  (rc) => rc.residual?.bindingTarget.kind === 'player' && rc.residual.bindingTarget.playerId === p.id,
-                )
+              ? (partitionedResiduals.zone1ByPlayerId.get(p.id) ?? [])
               : [];
             return (
               <div
@@ -1341,27 +1382,18 @@ export function V3LiveRuntimeTable({
                     {seatVm.isPriority && !p.effectDefeated && <span className="v3-opp-capsule__self-pill">行动中</span>}
                   </div>
                   {((p.tokens && p.tokens.length > 0) || zone1Residuals.length > 0) && (
-                    <div className="v3-opp-capsule__extras">
-                      {(p.tokens ?? []).map((tk) => (
-                        <span
-                          key={tk.id}
-                          className={`v3-token-chip is-${tk.tone}`}
-                          title={tk.summaryZh ?? tk.labelZh}
-                        >
-                          {tk.labelZh}{tk.stacks > 1 ? `×${tk.stacks}` : ''}
-                        </span>
-                      ))}
-                      {zone1Residuals.map((rc) => (
-                        <button
-                          key={rc.instanceId}
-                          type="button"
-                          className="v3-residual-chip"
-                          onClick={() => setInspectedCard(rc)}
-                          title={`Zone 1 对手残留：${rc.name}`}
-                        >
-                          ⏳{rc.name}
-                        </button>
-                      ))}
+                    <div className="v3-f05b-seat-extras">
+                      <V3SeatPublicTokenStrip
+                        rawTokens={p.tokens}
+                        playerLabel={p.masterName}
+                        maxVisible={2}
+                      />
+                      <V3Zone1OpponentResiduals
+                        cards={zone1Residuals}
+                        playerLabel={p.masterName}
+                        onInspect={(rc) => setInspectedCard(rc)}
+                        maxVisible={2}
+                      />
                     </div>
                   )}
                 </div>
@@ -1445,6 +1477,12 @@ export function V3LiveRuntimeTable({
 
       {/* 2. Center 4-Location Real Board (Deploy / Move Directly on Map!) */}
       <main className="v3-battlefield-stage" aria-label="真实对局中央战场">
+        <V3GlobalResidualStrip
+          cards={partitionedResiduals.globalResiduals}
+          availableActions={vm.availableActions}
+          onInspect={(rc) => setInspectedCard(rc)}
+          onExecuteAction={(action) => dispatchCommand(action)}
+        />
         {(vpNoticeBanner || shieldNoticeBanner || defeatNoticeBanner || showOutcomeBar) && (
           <div className="v3-broadcast-strip" aria-label="战果、护盾与结算播报条">
             {shieldNoticeBanner && (
@@ -1725,46 +1763,44 @@ export function V3LiveRuntimeTable({
                     const fieldCards = fixture.cards.filter(
                       (c) => c.zone === 'field' && c.boardLocationId === loc.id,
                     );
-                    const zone3Residuals = residualCards.filter(
-                      (rc) =>
-                        rc.residual?.bindingTarget.kind === 'location' &&
-                        rc.residual.bindingTarget.locationId === loc.id,
-                    );
+                    const zone3Residuals = partitionedResiduals.zone3ByLocationId.get(loc.id) ?? [];
                     if (fieldCards.length === 0 && zone3Residuals.length === 0) return null;
                     return (
-                      <div className="v3-location-field-strip" aria-label={`${loc.name} 驻场地点技能与残留牌`}>
-                        {fieldCards.map((fc) => {
-                          const isFaceDown = fc.visibility === '暗置' || fc.name === '暗置卡';
-                          return (
-                            <div key={fc.instanceId} className="v3-location-field-chip">
-                              <button
-                                type="button"
-                                className="v3-location-field-chip__inspect"
-                                onClick={() => setInspectedCard(fc)}
-                                title={`${fc.ownerLabel} · ${fc.name}（常驻生效 · 点击检视）`}
-                              >
-                                {!isFaceDown && fc.imageUrl ? (
-                                  <img src={fc.imageUrl} alt={fc.name} className="v3-location-field-chip__art" />
-                                ) : (
-                                  <span className="v3-location-field-chip__back">◈</span>
-                                )}
-                                <span className="v3-location-field-chip__name">{fc.name}</span>
-                              </button>
-                            </div>
-                          );
-                        })}
-                        {zone3Residuals.map((rc) => (
-                          <button
-                            key={rc.instanceId}
-                            type="button"
-                            className="v3-residual-chip"
-                            onClick={() => setInspectedCard(rc)}
-                            title={`Zone 3 地点残留 · 控制者 ${rc.residual?.controllerPlayerId}`}
-                          >
-                            ⏳{rc.name}
-                          </button>
-                        ))}
-                      </div>
+                      <>
+                        {fieldCards.length > 0 && (
+                          <div className="v3-location-field-strip" aria-label={`${loc.name} 驻场地点技能`}>
+                            {fieldCards.map((fc) => {
+                              const isFaceDown = fc.visibility === '暗置' || fc.name === '暗置卡';
+                              return (
+                                <div key={fc.instanceId} className="v3-location-field-chip">
+                                  <button
+                                    type="button"
+                                    className="v3-location-field-chip__inspect"
+                                    onClick={() => setInspectedCard(fc)}
+                                    title={`${fc.ownerLabel} · ${fc.name}（常驻生效 · 点击检视）`}
+                                  >
+                                    {!isFaceDown && fc.imageUrl ? (
+                                      <img src={fc.imageUrl} alt={fc.name} className="v3-location-field-chip__art" />
+                                    ) : (
+                                      <span className="v3-location-field-chip__back">◈</span>
+                                    )}
+                                    <span className="v3-location-field-chip__name">{fc.name}</span>
+                                  </button>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
+                        <V3Zone3LocationResiduals
+                          locationId={loc.id}
+                          locationName={loc.name}
+                          cards={zone3Residuals}
+                          availableActions={vm.availableActions}
+                          onInspect={(rc) => setInspectedCard(rc)}
+                          onExecuteAction={(action) => dispatchCommand(action)}
+                          maxVisible={2}
+                        />
+                      </>
                     );
                   })()}
 
@@ -2099,40 +2135,20 @@ export function V3LiveRuntimeTable({
               </div>
             </div>
             </div>
-            {(() => {
-              const zone2Residuals = residualCards.filter(
-                (rc) =>
-                  rc.residual?.bindingTarget.kind === 'player' &&
-                  rc.residual.bindingTarget.playerId === selfPlayer.id,
-              );
-              const ownTokens = selfPlayer.tokens ?? [];
-              if (ownTokens.length === 0 && zone2Residuals.length === 0) return null;
-              return (
-                <div className="v3-u02-status-bar" aria-label="本家 U-02 状态标记与残留区">
-                  {ownTokens.map((tk) => (
-                    <span
-                      key={tk.id}
-                      className={`v3-token-chip is-${tk.tone}`}
-                      title={tk.summaryZh ?? tk.labelZh}
-                    >
-                      {tk.labelZh}{tk.stacks > 1 ? `×${tk.stacks}` : ''}
-                    </span>
-                  ))}
-                  {zone2Residuals.map((rc) => (
-                    <button
-                      key={rc.instanceId}
-                      type="button"
-                      className="v3-residual-chip"
-                      onClick={() => setInspectedCard(rc)}
-                      title={`Zone 2 本家残留：${rc.name}`}
-                    >
-                      ⏳{rc.name}
-                    </button>
-                  ))}
-                </div>
-              );
-            })()}
+            <V3SelfStatusTokenBar rawTokens={selfPlayer.tokens} maxVisible={4} />
           </section>
+
+          {partitionedResiduals.zone2Self.length > 0 && (
+            <>
+              <div className="v3-wb-divider" />
+              <V3Zone2SelfResidualTray
+                cards={partitionedResiduals.zone2Self}
+                availableActions={vm.availableActions}
+                onInspect={(rc) => setInspectedCard(rc)}
+                onExecuteAction={(action) => dispatchCommand(action)}
+              />
+            </>
+          )}
 
           <div className="v3-wb-divider" />
 
@@ -2266,6 +2282,8 @@ export function V3LiveRuntimeTable({
                           hasDualMode ? 'is-dual-mode' : '',
                           isPickedGhost ? 'is-picked-ghost' : '',
                           isLegalTarget ? 'is-legal-decision-target' : '',
+                          isCardTokenTargetMode && isLegalTarget ? 'v3-card-token-target-candidate' : '',
+                          isCardTokenTargetMode && !isLegalTarget ? 'v3-card-token-target-dimmed' : '',
                           isTargetSelected ? 'is-decision-target-selected' : '',
                           isSelfExposed ? 'is-exposed-self-card' : '',
                           hasError ? 'is-error-shake' : '',
@@ -2287,7 +2305,9 @@ export function V3LiveRuntimeTable({
                         )}
                         <div className="v3-hand-card__scrim" />
                         <div className="v3-hand-card__top">
-                          {card.cost !== undefined && <span className="v3-card-pip is-cost">费 {card.cost}</span>}
+                          {resolveAuthoritativeCardManaCost(card) !== undefined && (
+                            <span className="v3-card-pip is-cost">费 {resolveAuthoritativeCardManaCost(card)}</span>
+                          )}
                           <V3CardPower card={card} />
                           {hasDualMode && <span className="v3-card-pip is-dual">明/暗</span>}
                           {card.requiredAdditionalPlay && <span className="v3-card-pip is-additional">＋追加</span>}
@@ -2298,15 +2318,7 @@ export function V3LiveRuntimeTable({
                             <span className="v3-card-pip is-peeked" title="规则授权提示：曾被窥视">曾窥视</span>
                           )}
                         </div>
-                        {card.tokens && card.tokens.length > 0 && (
-                          <div className="v3-card-token-row">
-                            {card.tokens.map((tk) => (
-                              <span key={tk.id} className={`v3-token-chip is-${tk.tone}`} title={tk.summaryZh ?? tk.labelZh}>
-                                {tk.labelZh}{tk.stacks > 1 ? `×${tk.stacks}` : ''}
-                              </span>
-                            ))}
-                          </div>
-                        )}
+                        <V3CardTokenCornerBadge card={card} isOwnerOrSelf={!isSpectator} />
                         <div className="v3-hand-card__bottom">
                           <span className="v3-hand-card__name">{card.name}</span>
                         </div>
@@ -2522,7 +2534,9 @@ export function V3LiveRuntimeTable({
                       )}
                       <div className="v3-skill-card__scrim" />
                       <div className="v3-skill-card__top">
-                        {card.cost !== undefined && <span className="v3-card-pip is-cost">费 {card.cost}</span>}
+                        {resolveAuthoritativeCardManaCost(card) !== undefined && (
+                          <span className="v3-card-pip is-cost">费 {resolveAuthoritativeCardManaCost(card)}</span>
+                        )}
                         <V3CardPower card={card} />
                         {hasDualMode && !isSealedExhausted && <span className="v3-card-pip is-dual">明/暗</span>}
                         {card.requiredAdditionalPlay && <span className="v3-card-pip is-additional">＋追加</span>}
@@ -2545,15 +2559,7 @@ export function V3LiveRuntimeTable({
                       {isSealedExhausted && (
                         <span className="v3-sealed-stamp" aria-hidden="true">已封印</span>
                       )}
-                      {card.tokens && card.tokens.length > 0 && (
-                        <div className="v3-card-token-row">
-                          {card.tokens.map((tk) => (
-                            <span key={tk.id} className={`v3-token-chip is-${tk.tone}`} title={tk.summaryZh ?? tk.labelZh}>
-                              {tk.labelZh}{tk.stacks > 1 ? `×${tk.stacks}` : ''}
-                            </span>
-                          ))}
-                        </div>
-                      )}
+                      <V3CardTokenCornerBadge card={card} isOwnerOrSelf={!isSpectator} />
                       <div className="v3-skill-card__bottom">
                         <span className="v3-skill-card__name">{card.name}</span>
                       </div>
@@ -2590,7 +2596,13 @@ export function V3LiveRuntimeTable({
       </footer>
 
       {/* Card Inspector Portal */}
-      <V3CardInspector cardId={inspectedCard?.instanceId} cardsById={vm.cardsById} onClose={()=>setInspectedCard(null)} />
+      <V3CardInspector
+        cardId={inspectedCard?.instanceId}
+        cardsById={vm.cardsById}
+        onClose={() => setInspectedCard(null)}
+        playerLabelById={playerLabelById}
+        locationLabelById={locationLabelById}
+      />
 
       {/* Deck Composition Modal */}
       {deckModalOpen && fixture.self.deck && (
