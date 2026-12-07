@@ -359,6 +359,24 @@
     "servant.cu.skill.sc-cu-1": "/assets/fd/real/production-servants/servant.cu.skill.sc-cu-1.png",
     "servant.cu.skill.sc-cu-3": "/assets/fd/real/production-servants/servant.cu.skill.sc-cu-3.png",
     "servant.chiron.skill.sc-chiron-3": "/assets/fd/real/production-servants/servant.chiron.skill.sc-chiron-3.png",
-    "servant.chiron.skill.sc-chiron-2": "/assets/fd/real/production-servants/servant.chiron.skill.sc-chiron-2.png"
+    "servant.chiron.skill.sc-chiron-2": "/assets/fd/real/production-servants/servant.chiron.skill.sc-chiron-2.png",
+    "servant.arthur.overview": "/assets/fd/real/production-servants/servant.arthur.png",
+    "servant.atalanta.overview": "/assets/fd/real/production-servants/servant.atalanta.png",
+    "servant.boudica.overview": "/assets/fd/real/production-servants/servant.boudica.png",
+    "servant.chiron.overview": "/assets/fd/real/production-servants/servant.chiron.png",
+    "servant.cu.overview": "/assets/fd/real/production-servants/servant.cu.png",
+    "servant.enkidu.overview": "/assets/fd/real/production-servants/servant.enkidu.png",
+    "servant.gil.overview": "/assets/fd/real/production-servants/servant.gil.png",
+    "servant.iskandar.overview": "/assets/fd/real/production-servants/servant.iskandar.png",
+    "servant.medusa.overview": "/assets/fd/real/production-servants/servant.medusa.png",
+    "servant.mordred.overview": "/assets/fd/real/production-servants/servant.mordred.png",
+    "servant.nero.overview": "/assets/fd/real/production-servants/servant.nero.png",
+    "servant.okita.overview": "/assets/fd/real/production-servants/servant.okita.png",
+    "servant.robin.overview": "/assets/fd/real/production-servants/servant.robin.png",
+    "servant.saber.overview": "/assets/fd/real/production-servants/servant.saber.png",
+    "servant.shuten.overview": "/assets/fd/real/production-servants/servant.shuten.png",
+    "servant.sitonai.overview": "/assets/fd/real/production-servants/servant.sitonai.png",
+    "servant.tristan.overview": "/assets/fd/real/production-servants/servant.tristan.png",
+    "servant.vlad.overview": "/assets/fd/real/production-servants/servant.vlad.png"
   }
 }
