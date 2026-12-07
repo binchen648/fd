@@ -5,10 +5,11 @@ import { chooseFullMatchDecision } from '../../../../e2e/support/full-seven-play
 import type { AbilityCommand } from '../../src/ability/types';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { setImmediate } from 'node:timers/promises';
 
-// L3 only: the original assertions and 30-second limit are unchanged.
+// L3: keep the original assertions and test timeout.
 describe('A-ACCEPT-06 complete seven-player integration baseline', () => {
-  it('runs seven human seats with a resource-aware active policy and accepted responses through round eleven', () => {
+  it('runs seven human seats with a resource-aware active policy and accepted responses through round eleven', async () => {
     const hub = createMatchRoomHub();
     const roomId = 'a-accept-06-active-policy';
     hub.createRoom({ startingServantIds: referenceSevenServants, roomId, seed: 20260907, hostClientId: 'seat-1' });
@@ -22,6 +23,8 @@ describe('A-ACCEPT-06 complete seven-player integration baseline', () => {
     const abilityIds = new Set<string>();
     let restores = 0;
     for (let step = 0; step < 1600; step++) {
+      // Yield between commands so Vitest can acknowledge worker RPC updates.
+      await setImmediate();
       const projections = Array.from({ length: 7 }, (_, i) => hub.project(roomId, `seat-${i + 1}`));
       const first = projections[0]!.match!;
       if (first.outcome) break;
