@@ -1,3 +1,4 @@
+import { containsTimedGlobalResourceSuppression, isAcceptedTimedGlobalResourceSuppression, TIMED_GLOBAL_RESOURCE_SUPPRESSION } from '../core/rule-overrides';
 import { firstActivationStoredValueId } from './first-activation-value';
 import { ARM_OPPONENT_ACTION_REACTION_COUNTER_EFFECT, HALVE_REACTION_COUNTER_AFTER_BATTLE_EFFECT,
   SPEND_REACTION_COUNTER_MOVE_ONE_EFFECT, SPEND_REACTION_COUNTER_PLAY_TOP_EFFECT, SPEND_REACTION_COUNTER_PLAY_HAND_FREE_EFFECT,
@@ -6,8 +7,8 @@ import { ARM_OPPONENT_ACTION_REACTION_COUNTER_EFFECT, HALVE_REACTION_COUNTER_AFT
 import { containsSourceLocationCastleNode, isAcceptedSourceLocationBasicPowerAbility, isAcceptedSourceLocationManaGainForbidAbility } from './source-location-castle';
 import { isAcceptedBattlePaidCostRefundAbility, isAcceptedConditionalRevealedAttributeMarkerAbility, isAcceptedRevealedBasicGrantMarkerAbility, isConditionalAttributeGrantEffect, isEventBattleOpponentAttackConstraint, isGainManaEqualSelectedPaidCostEffect, isGrantBasicDoubleRemoveEffect, isSourceRevealedCondition } from './revealed-card-mechanics';
 import { isActiveDefeatIgnoreAbility, isCrowdedBattleCondition, isCrowdedTerminalCloseAbility, isDefeatIgnoreRule, isSoloPlayRule, soloPlayDefinition } from './play-alone-defeat-residual';
-import { SAME_LOCATION_MANA_SPEND_REWARD_EFFECT, SELF_MANA_OVERFLOW_POWER_CLOSE_EFFECT, OPPONENT_MANA_OVERFLOW_DEFEAT_EFFECT, LOSE_ALL_MANA_ROUND_POWER_EFFECT, GRANT_SAME_LOCATION_OPPONENTS_MANA_EFFECT, containsManaTransactionPrivilegedNode, isAcceptedManaTransactionAbility } from './mana-transaction-capability';
-import { containsDeckRecycleReplayGrowthPrivilegedNode, isAcceptedDeckRecycleReplayGrowthAbility, isAutomaticRecycleKeepGainCounterEffect, isSpendCounterIgnoreBattleLossEffect, isDiscardBasicReplayCounterEffect, isPhysicalCardReplayGrowthEffect, AUTOMATIC_RECYCLE_KEEP_GAIN_COUNTER_EFFECT, SPEND_COUNTER_IGNORE_BATTLE_LOSS_EFFECT, DISCARD_BASIC_REPLAY_COUNTER_EFFECT, PHYSICAL_CARD_REPLAY_GROWTH_EFFECT } from './deck-recycle-replay-growth-capability';
+import { SAME_LOCATION_MANA_SPEND_REWARD_EFFECT, SELF_MANA_OVERFLOW_POWER_CLOSE_EFFECT, OPPONENT_MANA_OVERFLOW_DEFEAT_EFFECT, LOSE_ALL_MANA_ROUND_POWER_EFFECT, GRANT_SAME_LOCATION_OPPONENTS_MANA_EFFECT, containsManaTransactionPrivilegedNode, isAcceptedManaTransactionAbility } from './mana-transaction-semantics';
+import { containsDeckRecycleReplayGrowthPrivilegedNode, isAcceptedDeckRecycleReplayGrowthAbility, isAutomaticRecycleKeepGainCounterEffect, isSpendCounterIgnoreBattleLossEffect, isDiscardBasicReplayCounterEffect, isPhysicalCardReplayGrowthEffect, sourceReplayCostStep, AUTOMATIC_RECYCLE_KEEP_GAIN_COUNTER_EFFECT, SPEND_COUNTER_IGNORE_BATTLE_LOSS_EFFECT, DISCARD_BASIC_REPLAY_COUNTER_EFFECT, PHYSICAL_CARD_REPLAY_GROWTH_EFFECT } from './deck-recycle-replay-growth-capability';
 import { hasTemporaryCopyTarget } from './temporary-attacks';
 import { isStoredCardValueId } from './card-instance-state';
 import { isStoredModeGate } from './stored-mode-gate';
@@ -30,7 +31,7 @@ import {
 } from './ruler-seal';
 import { isOuterGodLifeAbilityCandidate, isOuterGodLifeAbilitySemantic, OUTER_GOD_LIFE_CATEGORY } from './outer-god-life';
 import { classifyAcceptedSkillUseForbidModifier } from './skill-use-forbid';
-import { isAcceptedControlledCardCloseForbidModifier } from './card-close-forbid';
+import { BOUDICA_CLOSE_PROTECTION, isBoudicaOpponentCloseProtection, isAcceptedControlledCardCloseForbidModifier } from './card-close-forbid';
 import { isAcceptedStaticFaceUpCardsPerRoundAbility } from './face-up-cards-per-round';
 import { isAcceptedLowerVpLoneBattlefieldDeploymentAbility } from './deployment-destinations';
 import { isAcceptedCurrentRoundCombatLossAbsenceCondition } from './current-round-combat-loss-condition';
@@ -68,7 +69,7 @@ import {
 } from './game-start-player-status-assignment';
 import { isCloseActiveControlledCardRequirement, isRoundPlayBonusEffect } from './round-play-bonus';
 import { locationIds } from '../schema/location';
-import { hiddenLuckBasePowerBridgeModifier } from './resolution-dataflow';
+import { ARTHUR_REVEAL_FORBID, hiddenLuckBasePowerBridgeModifier, isArthurRevealForbid } from './resolution-dataflow';
 
 
 import {
@@ -161,7 +162,175 @@ export function isAcceptedMovementForbidEdgesModifier(m: RuleNode): boolean {
     Object.keys(m).every((k) => ['id', 'printedClause', 'operation', 'rule', 'scope', 'fromLocationIds', 'toLocationIds', 'bidirectional', 'lifecycle'].includes(k));
 }
 
-function isAcceptedMagicResistanceIndependentModifierLifecycle(rawAbility: RuleNode, modifier: RuleNode): boolean {
+export const OKITA_FLAG = 'servant.okita.skill.sc-okita-1';
+export const OKITA_HAORI = 'servant.okita.skill.sc-okita-3';
+export const OKITA_HAORI_ABILITY = 'sc-okita-3.oath-haori';
+function exactOkitaKeys(input:unknown, keys:string[]):boolean {
+  const v=node(input);
+  return Object.keys(v).length===keys.length && keys.every(k=>Object.prototype.hasOwnProperty.call(v,k));
+}
+export function isOkitaSincerityFlag(a:AuthoringAbility | RuleNode,id:string):boolean {
+  const [t]=nodes(a.targets),sc=node(t?.scope), ct=node(t?.count), [play,draw]=nodes(a.effects), [exists]=nodes(a.conditions);
+  const act=node(a.activation), limit=node(a.limit);
+  return id===OKITA_FLAG && a.id==='sc-okita-1.sincerity-flag' && a.kind==='phase_action' &&
+    node(a.execution).mode==='automatic' && exactOkitaKeys(act,['phase','opens','requiresSourceState']) &&
+    act.phase==='action' && act.opens==='controller_action_window' && act.requiresSourceState==='active' &&
+    exactOkitaKeys(limit,['type','uses','scope']) && limit.type==='per_round' && limit.uses===3 && limit.scope==='this_card' &&
+    [a.cost,a.creates,a.ruleModifiers].every(v=>!nodes(v).length) && !Object.keys(node(a.lifecycle)).length && !node(a.responseWindow).opens &&
+    nodes(a.targets).length===1 && t?.id==='hand_card' && t.type==='card_instance' && t.visibility==='private_to_controller' &&
+    exactOkitaKeys(t,['id','type','scope','count','visibility']) && exactOkitaKeys(sc,['zone','owner','controller']) &&
+    sc.zone==='hand' && sc.owner==='controller' && sc.controller==='self' && exactOkitaKeys(ct,['min','max']) && ct.min===1 && ct.max===1 &&
+    nodes(a.conditions).length===1 && exactOkitaKeys(exists,['type','targetRef']) && exists?.type==='exists_target' && exists.targetRef==='hand_card' &&
+    nodes(a.effects).length===2 && exactOkitaKeys(play,['type','target','face']) && play?.type==='play_selected_cards' && play.target==='hand_card' &&
+    play.face==='face_up' && exactOkitaKeys(draw,['type','count']) && draw?.type==='draw_cards' && draw.count===1;
+}
+export function isOkitaHaoriSchedule(a:AuthoringAbility|RuleNode,id:string):boolean {
+  const [show,power,schedule]=nodes(a.effects), [draw]=nodes(schedule?.then), modifier=node(power?.modifier);
+  const act=node(a.activation), life=node(a.lifecycle),lim=node(a.limit);
+  return id===OKITA_HAORI && a.id===OKITA_HAORI_ABILITY && a.kind==='passive' &&
+    node(a.execution).mode==='automatic' && exactOkitaKeys(act,['phase']) && act.phase==='advance' &&
+    exactOkitaKeys(life,['duration','cleanup']) && life.duration==='this_round' && life.cleanup==='expire_after_duration' &&
+    exactOkitaKeys(lim,['type','uses','scope']) && lim.type==='per_round' && lim.uses===1 && lim.scope==='this_card' &&
+    [a.targets,a.cost,a.creates,a.ruleModifiers].every(v=>!nodes(v).length) && !node(a.responseWindow).opens &&
+    nodes(a.effects).length===3 && exactOkitaKeys(show,['type','zone','owner','visibility']) && show?.type==='set_zone_visibility' &&
+    show.zone==='hand' && show.owner==='controller' && show.visibility==='public' &&
+    exactOkitaKeys(power,['type','modifier']) && power?.type==='create_modifier' &&
+    exactOkitaKeys(modifier,['type','aggregate','amount','duration','scope']) && modifier.type==='power_bonus' &&
+    modifier.aggregate==='total' && modifier.amount===3 && modifier.duration==='this_round' &&
+    exactOkitaKeys(modifier.scope,['subject']) && node(modifier.scope).subject==='controller' &&
+    exactOkitaKeys(schedule,['type','phase','edge','then']) && schedule?.type==='schedule_at_phase' &&
+    schedule.phase==='combat' && schedule.edge==='before' && nodes(schedule.then).length===1 &&
+    exactOkitaKeys(draw,['type','count']) && draw?.type==='draw_cards' && draw.count===1;
+}
+export const OKITA_WEAKNESS = 'card.x-weak';
+export function isOkitaWeaknessRules(id: string, face: RuleNode, move=face.zoneMoveReplacement, combat=face.combatHandRule): boolean {
+  const z=node(move), c=node(combat);
+  return id===OKITA_WEAKNESS && face.typeLabel==='被动' && face.cost===0 && face.basePower===0 &&
+    Array.isArray(face.attributes) && face.attributes.length===0 &&
+    Object.keys(z).length===3 && z.from==='hand' && z.requestedDestination==='removed_from_game' && z.replacementDestination==='discard' &&
+    Object.keys(c).length===3 && c.revealWhenOwnerFights===true && c.totalPower===0 && c.discardAfterCombat===true;
+}
+export const ATALANTA_SERVANT = 'servant.atalanta';
+export const ATALANTA_BOAR = ATALANTA_SERVANT + '.skill.sc-atalanta-1';
+export const ATALANTA_INDEPENDENT = ATALANTA_SERVANT + '.skill.sc-atalanta-3';
+export const ATALANTA_BOAR_RESIDUAL = ATALANTA_BOAR + '.residual';
+export function isAtalantaBoarResidual(a: AuthoringAbility | RuleNode, cardId:string): boolean {
+  const [lock,power,mana] = nodes(a.ruleModifiers);
+  const exact = (v:unknown, keys:string[]) => Object.keys(node(v)).length===keys.length && keys.every(k=>Object.prototype.hasOwnProperty.call(node(v),k));
+  const scopeMatches = (input:unknown, isPower:boolean) => {
+    const scope=node(input), [origin, other]=nodes(scope.constraints);
+    return exact(scope,['subject',isPower?'object':'zone','constraints']) && scope.subject==='controller' &&
+      (isPower ? scope.object==='attack_card' : JSON.stringify(scope.zone)===JSON.stringify(['hand','skill','attack_area','field','deck','discard'])) &&
+      nodes(scope.constraints).length===2 && exact(origin,['type','servantId']) && origin?.type==='has_origin_servant' &&
+      origin.servantId===ATALANTA_SERVANT && exact(other,['type']) && other?.type==='not_source_card';
+  };
+  const modShape=(m:RuleNode|undefined,hasValue:boolean)=>exact(m,['id','printedClause','rule','operation','scope',...(hasValue?['value']:[])]);
+  return cardId===ATALANTA_BOAR && a.id===ATALANTA_BOAR_RESIDUAL && a.kind==='residual' &&
+    node(a.execution).mode==='automatic' && node(a.activation).trigger==='on_card_played' &&
+    node(a.activation).opens==='immediate' && exact(a.activation,['trigger','opens']) &&
+    exact(a.lifecycle,['duration','cleanup']) && node(a.lifecycle).duration==='while_card_active' &&
+    node(a.lifecycle).cleanup==='when_card_leaves_active_area' &&
+    [a.conditions,a.targets,a.cost,a.effects,a.creates].every(list=>!nodes(list).length) &&
+    [node(a.limit),node(a.visibility)].every(entry=>!Object.keys(entry).length) &&
+    (!Object.keys(node(a.responseWindow)).length || exact(a.responseWindow,['order','passBehavior']) &&
+      node(a.responseWindow).order==='turn_order' && node(a.responseWindow).passBehavior==='decline_this_window') &&
+    nodes(a.ruleModifiers).length===3 &&
+    modShape(lock,false) && lock?.id==='forbid-independent-action' && lock.operation==='forbid' && lock.rule==='use_skill_card' &&
+    exact(lock.scope,['subject','skillDefinitionIds']) && node(lock.scope).subject==='controller' &&
+    JSON.stringify(node(lock.scope).skillDefinitionIds)===JSON.stringify([ATALANTA_INDEPENDENT]) &&
+    modShape(power,true) && power?.id==='other-attacks-base-power' && power.operation==='add' &&
+    power.rule==='attack.basePower' && power.value===4 && scopeMatches(power.scope,true) &&
+    modShape(mana,true) && mana?.id==='other-attacks-cost-by-printed-power' && mana.operation==='add' &&
+    mana.rule==='card.manaCost' && exact(mana.value,['formulaRef']) && node(mana.value).formulaRef==='cardFace.basePower' && scopeMatches(mana.scope,false);
+}
+export const GIL_BABYLON_CHOICE = 'gil-babylon-play';
+export const GIL_BABYLON_CARD = 'servant.gil.skill.sc-gil-2';
+export const GIL_BABYLON_ATTRIBUTES = ['力量', '敏捷', '魔术'] as const;
+export function isGilBabylonChoiceCost(cardId: string, face: RuleNode): boolean {
+  const cost = node(face.cost), formula = node(cost.formula);
+  return cardId === GIL_BABYLON_CARD && cost.printedExpression === 'X' && Object.keys(cost).length === 2 &&
+    formula.var === 'play.selected_non_special_attribute_count' && Object.keys(formula).length === 1 &&
+    face.basePower === 4 && Array.isArray(face.attributes) &&
+    face.attributes.length === 1 && face.attributes[0] === '宝具';
+}
+
+export function isExactWindKingStrengthRoute(cardId:string,abilityId:unknown):boolean {
+  return cardId==='servant.arthur.skill.sc-arthur-2' && abilityId==='sc-arthur-2.invisible-air' ||
+    cardId==='servant.saber.skill.sc-saber-2' && abilityId==='sc-saber-2.invisible-air';
+}
+export const ROBIN_BOW_CARD = 'servant.robin.skill.sc-robin-3';
+export const ROBIN_BOW_HIDDEN_COST = 'robin.hiddenBowCost';
+export function isRobinBowHiddenCost(a: AuthoringAbility, id: string): boolean {
+  const m = a.ruleModifiers[0];
+  return id === ROBIN_BOW_CARD && a.id === 'sc-robin-3.hidden-cost' && a.kind === 'passive' &&
+    a.execution.mode === 'automatic' && a.activation.trigger === 'when_play_requirements_checked' &&
+    Object.keys(a.activation).length === 1 &&
+    [a.conditions,a.targets,a.effects,a.creates,a.cost,a.bindings??[]].every(list=>list.length===0) &&
+    [a.lifecycle,a.limit,a.visibility].every(record=>Object.keys(record).length===0) &&
+    a.ruleModifiers.length === 1 && m?.rule === ROBIN_BOW_HIDDEN_COST &&
+    m.operation === 'set' && m.value === 0 && Object.keys(m).length === 3;
+}
+export const ROBIN_BOW_POISON = 'sc-robin-3.poison';
+export const ROBIN_BOW_EFFECT = 'resolve_robin_poison_bow';
+export function isRobinPoisonBow(a: AuthoringAbility, cardId: string): boolean {
+  return cardId === ROBIN_BOW_CARD && a.id === ROBIN_BOW_POISON && a.kind === 'phase_action' &&
+    a.execution.mode === 'automatic' && a.activation.phase === 'combat' &&
+    a.activation.opens === 'controller_combat_action_window' && a.activation.requiresSourceState === 'active' &&
+    Object.keys(a.activation).length === 3 &&
+    a.conditions.length === 1 && a.conditions[0]?.type === 'controller_at_battlefield' && Object.keys(a.conditions[0]).length === 1 &&
+    [a.targets,a.cost,a.creates,a.ruleModifiers,a.bindings??[]].every(list=>list.length===0) &&
+    [a.lifecycle,a.limit,a.visibility].every(record=>Object.keys(record).length===0) &&
+    a.effects.length === 1 && a.effects[0]?.type === ROBIN_BOW_EFFECT && Object.keys(a.effects[0]).length === 1;
+}
+
+
+function isComposedRobinPoisonBow(a: AuthoringAbility, cardId: string): boolean {
+  const [poisoned, opponents] = a.targets;
+  const [defeat, apply] = a.effects;
+  const allEngaged = (target: RuleNode | undefined, id: string) => {
+    const count = node(target?.count);
+    return target?.id === id && target.type === 'player' && target.selection === 'all' &&
+      target.selector === 'engaged_opponents_same_battlefield' && count.min === 0 && count.max === 6;
+  };
+  const filters = nodes(poisoned?.constraints);
+  return cardId === ROBIN_BOW_CARD && a.id === ROBIN_BOW_POISON && a.kind === 'phase_action' &&
+    a.execution.mode === 'automatic' && a.activation.phase === 'combat' &&
+    a.activation.opens === 'controller_combat_action_window' && a.activation.requiresSourceState === 'active' &&
+    Object.keys(a.activation).length === 3 && a.conditions.length === 1 && a.conditions[0]?.type === 'controller_at_battlefield' &&
+    [a.cost,a.creates,a.ruleModifiers,a.bindings??[]].every(list => list.length === 0) &&
+    [a.lifecycle,a.limit,a.visibility].every(record => Object.keys(record).length === 0) &&
+    a.targets.length === 2 && allEngaged(poisoned, 'already_poisoned') && allEngaged(opponents, 'opponents') &&
+    filters.length === 1 && filters[0]?.type === 'has_player_status' && filters[0]?.statusId === 'poisoned' &&
+    !nodes(opponents?.constraints).length && a.effects.length === 2 &&
+    defeat?.type === 'apply_defeat_status' && defeat.targetRef === 'already_poisoned' && Object.keys(defeat).length === 2 &&
+    apply?.type === 'apply_player_status' && apply.targetRef === 'opponents' &&
+    apply.statusId === 'poisoned' && apply.duration === 'until_end_of_next_round';
+}
+
+export const SABER_EXCALIBUR = 'servant.saber.skill.sc-saber-np';
+export const SABER_ARM_WIN = 'arm_saber_round_eleven_battle_victory';
+export const SABER_DECLARE_WIN = 'settle_saber_round_eleven_battle_victory';
+export function isSaberExcaliburVictoryRoute(a: AuthoringAbility, definitionId: string, effect: string): boolean {
+  if (definitionId !== SABER_EXCALIBUR || a.execution.mode !== 'automatic' ||
+      [a.cost,a.targets,a.conditions,a.creates,a.ruleModifiers,a.bindings??[]].some(v=>v.length) ||
+      Object.keys(a.lifecycle).length || a.activation.requiresSourceState !== 'active' ||
+      a.effects[0]?.type !== effect || Object.keys(a.effects[0]).length !== 1) return false;
+  if (effect===SABER_ARM_WIN) return a.id==='sc-saber-np.excalibur' && a.kind==='phase_action' &&
+    a.activation.phase==='combat' && a.activation.opens==='controller_combat_action_window';
+  return effect===SABER_DECLARE_WIN && a.id==='sc-saber-np.game-victory' && a.kind==='forced_trigger' &&
+    a.activation.trigger==='after_controller_wins_battle' && a.effects.length===1;
+}
+
+export const SABER_WIND = 'servant.saber.skill.sc-saber-2';
+export const SABER_HIDDEN_COST = 'saber.hiddenSourceCost';
+export function isSaberWindHiddenCost(a:AuthoringAbility,id:string):boolean {
+  const m=a.ruleModifiers[0];
+  return id===SABER_WIND && a.id==='sc-saber-2.hidden-cost' && a.kind==='passive' && a.execution.mode==='automatic' &&
+    a.activation.trigger==='when_play_requirements_checked' && Object.keys(a.activation).length===1 &&
+    [a.conditions,a.targets,a.effects,a.creates,a.cost].every(v=>v.length===0) && Object.keys(a.lifecycle).length===0 &&
+    a.ruleModifiers.length===1 && m?.rule===SABER_HIDDEN_COST && m.operation==='add' && m.value===-2 && Object.keys(m).length===3;
+}
+function isAcceptedMagicResistanceIndependentModifierLifecycle(rawAbility: RuleNode, modifier: RuleNode, cardId: string): boolean {
   if (str(rawAbility.kind) !== 'phase_action') return false;
   const activation = node(rawAbility.activation);
   if (str(activation.phase) !== 'combat' || str(activation.opens) !== 'controller_combat_action_window' ||
@@ -174,12 +343,20 @@ function isAcceptedMagicResistanceIndependentModifierLifecycle(rawAbility: RuleN
     Object.keys(node(rawAbility.limit)).length !== 0 || Object.keys(node(rawAbility.visibility)).length !== 0) return false;
   const scope = node(modifier.scope); const constraints = nodes(scope.constraints); const lifecycle = node(modifier.lifecycle);
   const c0 = constraints[0];
+  if (modifier.id === 'set_engaged_opponent_strength_attack_power_zero' || ['sc-arthur-2.invisible-air','sc-saber-2.invisible-air'].includes(str(rawAbility.id))) {
+    if (!isExactWindKingStrengthRoute(cardId,rawAbility.id) ||
+        modifier.id !== 'set_engaged_opponent_strength_attack_power_zero' || c0?.attribute !== '力量') return false;
+  }
   const isNotMagic = !!c0 && str(c0.type) === 'not' && Object.keys(c0).every((key) => ['type', 'condition'].includes(key)) &&
     str(node(c0.condition).type) === 'has_attribute' && str(node(c0.condition).attribute) === '魔术' &&
     Object.keys(node(c0.condition)).every((key) => ['type', 'attribute'].includes(key));
   const validConstraint = constraints.length === 1 && (
     (str(c0!.type) === 'has_attribute' && str(c0!.attribute) === '魔术' &&
       Object.keys(c0!).every((key) => ['type', 'attribute'].includes(key))) ||
+    (isExactWindKingStrengthRoute(cardId,rawAbility.id) &&
+     modifier.id === 'set_engaged_opponent_strength_attack_power_zero' && modifier.operation === 'set' && modifier.value === 0 &&
+     nodes(rawAbility.conditions).length === 0 && str(c0!.type) === 'has_attribute' && str(c0!.attribute) === '力量' &&
+     Object.keys(c0!).every(key => ['type','attribute'].includes(key))) ||
     isNotMagic ||
     isAcceptedUsedPhaseAbilityConstraint(c0!));
   const isSetZero = modifier.operation === 'set' && Number(modifier.value) === 0;
@@ -191,6 +368,263 @@ function isAcceptedMagicResistanceIndependentModifierLifecycle(rawAbility: RuleN
     validConstraint &&
     str(lifecycle.duration) === 'this_round' && Object.keys(lifecycle).every((key) => key === 'duration') &&
     Object.keys(modifier).every((key) => ['id', 'printedClause', 'type', 'operation', 'rule', 'scope', 'value', 'lifecycle'].includes(key));
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+export const MORDRED_HELM = 'servant.mordred.skill.sc-mordred-1';
+export const MORDRED_HELM_PLAY = MORDRED_HELM + '.close-and-play';
+export const MORDRED_HELM_EFFECT = 'mordred_close_helm_paid_combat_play';
+export function isMordredHelmPlay(a: AuthoringAbility, id: string): boolean {
+  return id === MORDRED_HELM && a.id === MORDRED_HELM_PLAY && a.kind === 'phase_action' &&
+    a.activation.phase === 'combat' && a.activation.opens === 'controller_combat_action_window' &&
+    a.activation.requiresSourceState === 'active' && Object.keys(a.activation).length === 3 &&
+    a.execution.mode === 'automatic' && [a.targets,a.cost,a.conditions,a.ruleModifiers,a.creates].every(v => v.length === 0) &&
+    [a.lifecycle,a.limit,a.visibility].every(v => Object.keys(v).length === 0) &&
+    a.responseWindow.order === 'turn_order' && a.responseWindow.passBehavior === 'decline_this_window' &&
+    Object.keys(a.responseWindow).length === 2 && a.effects.length === 1 &&
+    a.effects[0]?.type === MORDRED_HELM_EFFECT && Object.keys(a.effects[0]).length === 1;
+}
+export const MORDRED_NP = 'servant.mordred.skill.sc-mordred-2';
+export const MORDRED_LOSS_REFUND = MORDRED_NP + '.unpreventable-loss-refund';
+export const MORDRED_REFUND_EFFECT = 'refund_mordred_burst_after_actual_loss';
+export function isMordredLossRefund(a: AuthoringAbility, id: string): boolean {
+  return id === MORDRED_NP && a.id === MORDRED_LOSS_REFUND && a.kind === 'forced_trigger' &&
+    a.activation.trigger === 'after_controller_loses_battle' && a.activation.requiresSourceState === 'active' &&
+    Object.keys(a.activation).length === 2 && a.execution.mode === 'automatic' &&
+    [a.targets,a.cost,a.conditions,a.ruleModifiers,a.creates].every(v => v.length === 0) &&
+    [a.lifecycle,a.limit,a.visibility].every(v => Object.keys(v).length === 0) &&
+    a.responseWindow.order === 'turn_order' && a.responseWindow.passBehavior === 'decline_this_window' &&
+    Object.keys(a.responseWindow).length === 2 && a.effects.length === 1 &&
+    a.effects[0]?.type === MORDRED_REFUND_EFFECT && Object.keys(a.effects[0]).length === 1;
+}
+
+export const BOUDICA_OATH_CARD='servant.boudica.skill.sc-boudica-2';
+export const BOUDICA_OATH_LOSS=BOUDICA_OATH_CARD+'.loss-penalty';
+export function isBoudicaOathLoss(a:AuthoringAbility,id:string):boolean {
+  const e=a.effects[0];
+  return id===BOUDICA_OATH_CARD && a.id===BOUDICA_OATH_LOSS && a.kind==='forced_trigger' &&
+    a.activation.trigger==='after_controller_loses_battle' && a.activation.requiresSourceState==='active' &&
+    Object.keys(a.activation).length===2 && a.execution.mode==='automatic' &&
+    [a.targets,a.cost,a.conditions,a.ruleModifiers,a.creates].every(v=>v.length===0) &&
+    [a.lifecycle,a.limit,a.visibility].every(v=>Object.keys(v).length===0) &&
+    a.responseWindow.order==='turn_order' && a.responseWindow.passBehavior==='decline_this_window' &&
+    Object.keys(a.responseWindow).length===2 && a.effects.length===1 &&
+    e?.type==='adjust_victory_points' && e.amount===-1 && Object.keys(e).length===2;
+}
+export const BOUDICA_OATH_ADVANCE=BOUDICA_OATH_CARD+'.discard-luck-and-power';
+export const BOUDICA_OATH_ARM='arm_boudica_oath_round_outcome';
+export function isBoudicaOathAdvance(a:AuthoringAbility,id:string):boolean {
+  const t=a.targets[0],scope=node(t?.scope),count=node(t?.count),filter=nodes(t?.constraints);
+  const [move,draw,arm]=a.effects,zone=node(move?.to), options=nodes(filter[0]?.conditions);
+  return id===BOUDICA_OATH_CARD && a.id===BOUDICA_OATH_ADVANCE && a.kind==='passive' &&
+    a.activation.phase==='advance' && a.activation.opens==='controller_action_window' && Object.keys(a.activation).length===2 &&
+    a.execution.mode==='automatic' && [a.cost,a.conditions,a.ruleModifiers,a.creates,a.bindings??[]].every(v=>!v.length) &&
+    [a.lifecycle,a.limit,a.visibility].every(v=>!Object.keys(v).length) &&
+    a.targets.length===1 && t?.id==='luck' && t.type==='card_instance' && Object.keys(t).length===5 &&
+    scope.zone==='hand' && scope.owner==='controller' && Object.keys(scope).length===2 &&
+    count.min===1 && count.max===1 && Object.keys(count).length===2 &&
+    filter.length===1 && filter[0]?.type==='or' && Object.keys(filter[0]).length===2 &&
+    options.length===2 && ['basic.luck','card.luck'].every(cardId=>options.some(x=>
+      x.type==='has_card_id' && x.cardId===cardId && Object.keys(x).length===2)) &&
+    a.effects.length===3 && move?.type==='move_card' && move.target==='luck' && Object.keys(move).length===3 &&
+    zone.zone==='discard' && Object.keys(zone).length===1 &&
+    draw?.type==='draw_cards' && draw.count===1 && Object.keys(draw).length===2 &&
+    arm?.type===BOUDICA_OATH_ARM && Object.keys(arm).length===1;
+}
+
+export const ENKIDU_ARMAMENT_CARD='servant.enkidu.skill.sc-enkidu-1';
+export const ENKIDU_ARMAMENT_STACK='sc-enkidu-1.stack';
+export const ENKIDU_ARMAMENT_HAND='enkidu-armament-hand';
+export const ENKIDU_ARMAMENT_STACK_EFFECT='enkidu_armament_stack_basic';
+export function isEnkiduArmamentStack(a:AuthoringAbility, cardId:string):boolean {
+ const t=a.targets[0], scope=node(t?.scope), count=node(t?.count), e=a.effects[0];
+ return cardId===ENKIDU_ARMAMENT_CARD && a.id===ENKIDU_ARMAMENT_STACK && a.kind==='phase_action' &&
+  a.activation.phase==='action' && a.activation.opens==='controller_action_window' &&
+  a.activation.requiresSourceState==='active' && Object.keys(a.activation).length===3 &&
+  a.execution.mode==='automatic' && !a.execution.allowedOperations.length &&
+  a.responseWindow.order==='turn_order' && a.responseWindow.passBehavior==='decline_this_window' && Object.keys(a.responseWindow).length===2 &&
+  [a.conditions,a.cost,a.ruleModifiers,a.creates,a.bindings??[]].every(v=>v.length===0) &&
+  [a.limit,a.lifecycle,a.visibility].every(v=>Object.keys(v).length===0) &&
+  a.targets.length===1 && t?.type==='card_instance' && t.id===ENKIDU_ARMAMENT_HAND && Object.keys(t).length===4 &&
+  scope.zone==='hand' && scope.owner==='controller' && Object.keys(scope).length===2 &&
+  count.min===1 && count.max===1 && Object.keys(count).length===2 &&
+  a.effects.length===1 && e?.type===ENKIDU_ARMAMENT_STACK_EFFECT && e.targetRef===ENKIDU_ARMAMENT_HAND && Object.keys(e).length===2;
+}
+export const ENKIDU_ARMAMENT_DISCARD='sc-enkidu-1.discard-top';
+export const ENKIDU_ARMAMENT_PREFIX='enkidu-armament-prefix';
+export const ENKIDU_ARMAMENT_DISCARD_EFFECT='enkidu_armament_discard_prefix';
+export function isEnkiduArmamentDiscard(a:AuthoringAbility, cardId:string):boolean {
+ const t=a.targets[0], scope=node(t?.scope), count=node(t?.count), e=a.effects[0];
+ return cardId===ENKIDU_ARMAMENT_CARD && a.id===ENKIDU_ARMAMENT_DISCARD && a.kind==='phase_action' &&
+  a.activation.phase==='action' && a.activation.opens==='controller_action_window' && Object.keys(a.activation).length===2 &&
+  a.execution.mode==='automatic' && !a.execution.allowedOperations.length &&
+  a.responseWindow.order==='turn_order' && a.responseWindow.passBehavior==='decline_this_window' && Object.keys(a.responseWindow).length===2 &&
+  [a.conditions,a.cost,a.ruleModifiers,a.creates,a.bindings??[]].every(v=>v.length===0) &&
+  [a.limit,a.lifecycle,a.visibility].every(v=>Object.keys(v).length===0) &&
+  a.targets.length===1 && t?.type==='card_instance' && t.id===ENKIDU_ARMAMENT_PREFIX && Object.keys(t).length===4 &&
+  scope.zone==='enkidu_stack' && scope.owner==='controller' && Object.keys(scope).length===2 &&
+  count.min===0 && count.max===Number.MAX_SAFE_INTEGER && Object.keys(count).length===2 &&
+  a.effects.length===1 && e?.type===ENKIDU_ARMAMENT_DISCARD_EFFECT && e.targetRef===ENKIDU_ARMAMENT_PREFIX && Object.keys(e).length===2;
+}
+export const ENKIDU_CHAINS_CARD='servant.enkidu.skill.sc-enkidu-2';
+export const ENKIDU_ENUMA='sc-enkidu-2.enuma-choice';
+
+export const MEDUSA_BELLEROPHON_CARD='servant.medusa.skill.sc-medusa-np';
+export const MEDUSA_BELLEROPHON_ABILITY='sc-medusa-np.bellerophon-two-terrain';
+export const MEDUSA_BELLEROPHON_TARGET='bellerophon-destination-terrain';
+export const MEDUSA_BELLEROPHON_EFFECT='bellerophon_choose_two_terrain';
+export function isMedusaBellerophon(a:AuthoringAbility, cardId:string):boolean {
+  const t=a.targets[0], e=a.effects[0], opts=nodes(t?.options), count=node(t?.count);
+  return cardId===MEDUSA_BELLEROPHON_CARD && a.id===MEDUSA_BELLEROPHON_ABILITY && a.kind==='phase_action' &&
+    a.activation.phase==='action' && a.activation.opens==='controller_action_window' &&
+    a.activation.requiresSourceState==='active' && Object.keys(a.activation).length===3 &&
+    a.execution.mode==='automatic' && a.execution.allowedOperations.length===0 &&
+    [a.cost,a.conditions,a.creates,a.ruleModifiers,a.bindings??[]].every(x=>x.length===0) &&
+    [a.visibility,a.limit,a.lifecycle].every(x=>Object.keys(x).length===0) &&
+    a.targets.length===1 && t?.type==='choice' && t.id===MEDUSA_BELLEROPHON_TARGET && Object.keys(t).length===4 &&
+    count.min===1 && count.max===1 && Object.keys(count).length===2 &&
+    opts.length===1 && opts[0]?.id==='runtime' && typeof opts[0]?.label==='string' && Object.keys(opts[0]!).length===2 &&
+    a.effects.length===1 && e?.type===MEDUSA_BELLEROPHON_EFFECT && e.targetRef===MEDUSA_BELLEROPHON_TARGET &&
+    Object.keys(e).length===2;
+}
+export const ENKIDU_ENUMA_OPTION='enkidu-enuma-option';
+export const ENKIDU_ENUMA_COMPANION='enkidu-enuma-companion';
+export const ENKIDU_ENUMA_DOUBLE='enkidu_enuma_double_companion';
+export const ENKIDU_ENUMA_LOCK='enkidu_enuma_lock_battlefield';
+export function isEnkiduEnuma(a:AuthoringAbility, cardId:string):boolean {
+ const [choice,target]=a.targets, branch=a.effects[0], branches=nodes(branch?.branches), scope=node(target?.scope);
+ const options=nodes(choice?.options), pick=(t:RuleNode|undefined)=>node(t?.count).min===1 && node(t?.count).max===1 && Object.keys(node(t?.count)).length===2;
+ const mode=(i:number,id:string,effect:string,ref?:string)=>{
+  const b=branches[i], gate=node(b?.if), results=nodes(b?.then), e=results[0];
+  return !!b && Object.keys(b).length===2 && gate.type==='choice_is' && gate.choiceId===ENKIDU_ENUMA_OPTION && gate.value===id &&
+    Object.keys(gate).length===3 && results.length===1 && e?.type===effect &&
+    Object.keys(e).length===(ref?2:1) && (!ref || e.targetRef===ref);
+ };
+ return cardId===ENKIDU_CHAINS_CARD && a.id===ENKIDU_ENUMA && a.kind==='phase_action' &&
+  a.activation.phase==='action' && a.activation.opens==='controller_action_window' &&
+  a.activation.requiresSourceState==='active' && Object.keys(a.activation).length===3 &&
+  a.execution.mode==='automatic' && !a.execution.allowedOperations.length &&
+  a.responseWindow.order==='turn_order' && a.responseWindow.passBehavior==='decline_this_window' && Object.keys(a.responseWindow).length===2 &&
+  [a.conditions,a.cost,a.ruleModifiers,a.creates,a.bindings??[]].every(v=>!v.length) &&
+  [a.limit,a.lifecycle,a.visibility].every(v=>!Object.keys(v).length) &&
+  a.targets.length===2 && choice?.type==='choice' && choice.id===ENKIDU_ENUMA_OPTION && Object.keys(choice).length===4 && pick(choice) &&
+  options.length===2 && options[0]?.id==='double' && options[1]?.id==='lock' &&
+  options.every(o=>Object.keys(o).length===2 && typeof o.label==='string' && o.label.length>0) &&
+  target?.type==='card_instance' && target.id===ENKIDU_ENUMA_COMPANION && Object.keys(target).length===4 && pick(target) &&
+  scope.zone==='attack_area' && scope.owner==='controller' && Object.keys(scope).length===2 &&
+  a.effects.length===1 && branch?.type==='branch' && Object.keys(branch).length===2 && branches.length===2 &&
+  mode(0,'double',ENKIDU_ENUMA_DOUBLE,ENKIDU_ENUMA_COMPANION) && mode(1,'lock',ENKIDU_ENUMA_LOCK);
+}
+export const ENKIDU_CHAINS_ABILITY='sc-enkidu-2.chains-of-heaven';
+export const ENKIDU_CHAINS_EFFECT='bind_engaged_opponents_noble_phantasms';
+export function isEnkiduChains(a:AuthoringAbility,id:string):boolean {
+  const t=a.targets[0],c=node(t?.count),e=a.effects[0];
+  return id===ENKIDU_CHAINS_CARD && a.id===ENKIDU_CHAINS_ABILITY && a.kind==='phase_action' &&
+    a.execution.mode==='automatic' && a.activation.phase==='combat' &&
+    a.activation.opens==='controller_combat_action_window' && a.activation.requiresSourceState==='active' &&
+    Object.keys(a.activation).length===3 &&
+    [a.cost,a.conditions,a.ruleModifiers,a.creates].every(v=>v.length===0) &&
+    [a.limit,a.lifecycle,a.visibility].every(v=>Object.keys(v).length===0) &&
+    a.responseWindow.order==='turn_order' && a.responseWindow.passBehavior==='decline_this_window' && Object.keys(a.responseWindow).length===2 &&
+    a.targets.length===1 && t?.id==='opponents' && t.type==='player' && t.selector==='engaged_opponents' &&
+    t.selection==='all' && c.min===0 && c.max===6 && Object.keys(c).length===2 && Object.keys(t).length===5 &&
+    a.effects.length===1 && e?.type===ENKIDU_CHAINS_EFFECT && e.targetRef==='opponents' && Object.keys(e).length===2;
+}
+export const SHUTEN_DELIRIUM_CARD='servant.shuten.skill.sc-shuten-2';
+export const SHUTEN_DELIRIUM='grant_per_game_play_limit_to_active_basic_attacks_at_source_battlefield';
+export function isShutenDelirium(a:AuthoringAbility,id:string):boolean {
+  const e=a.effects[0];
+  return id===SHUTEN_DELIRIUM_CARD && a.id==='sc-shuten-2.delirium' && a.kind==='forced_trigger' &&
+    a.execution.mode==='automatic' && a.activation.trigger==='controller_combat_action_window' &&
+    a.activation.requiresSourceState==='active' && Object.keys(a.activation).length===2 &&
+    [a.cost,a.conditions,a.targets,a.creates,a.ruleModifiers,a.bindings??[]].every(x=>!x.length) &&
+    [a.limit,a.lifecycle].every(x=>!Object.keys(x).length) &&
+    a.effects.length===1 && e?.type===SHUTEN_DELIRIUM && Object.keys(e).length===1;
+}
+
+export const SHUTEN_BANQUET='servant.shuten.skill.sc-shuten-1';
+export const SHUTEN_PLACE='place_shuten_banquet_at_chosen_battlefield';
+export const SHUTEN_PAYOUT='settle_shuten_banquet_vp';
+export const SHUTEN_RETURN='return_shuten_banquet_to_skill_at_round_end';
+export function isShutenBanquetAbility(a:AuthoringAbility,id:string):boolean {
+  if(id!==SHUTEN_BANQUET || a.execution.mode!=='automatic' || ![a.cost,a.conditions,a.creates,a.ruleModifiers].every(x=>!x.length)) return false;
+  const t=a.targets[0],e=a.effects[0],c=node(t?.count);
+  if(a.id==='sc-shuten-1.place-banquet') return a.kind==='phase_action' &&
+    a.activation.phase==='preparation' && a.activation.opens==='controller_action_window' && Object.keys(a.activation).length===2 &&
+    a.targets.length===1 && t?.id==='banquet-battlefield' && t.type==='location' && c.min===1 && c.max===1 &&
+    Object.keys(t).length===3 && Object.keys(c).length===2 && a.effects.length===1 &&
+    e?.type===SHUTEN_PLACE && e.target===t.id && Object.keys(e).length===2;
+  if(a.id==='sc-shuten-1.battle-end-vp') return a.kind==='forced_trigger' &&
+    a.activation.trigger==='after_battle_ended' && a.activation.requiresSourceState==='active' && Object.keys(a.activation).length===2 &&
+    !a.targets.length && a.effects.length===1 && e?.type===SHUTEN_PAYOUT && Object.keys(e).length===1;
+  return a.id==='sc-shuten-1.round-cleanup' && a.kind==='forced_trigger' && a.activation.trigger==='round_end' &&
+    a.activation.requiresSourceState==='active' && !a.targets.length && a.effects.length===1 && e?.type===SHUTEN_RETURN && Object.keys(e).length===1;
+}
+export const SHUTEN_DECK_EFFECT='remove_top_starting_deck_fraction_and_defeat_if_empty';
+export const SHUTEN_SOURCE='servant.shuten.skill.sc-shuten-3';
+export function isShutenDeckFraction(a:AuthoringAbility,id:string):boolean {
+  const t=a.targets[0],e=a.effects[0],c=node(t?.count);
+  return id===SHUTEN_SOURCE && a.id==='sc-shuten-3.bone-collector' && a.kind==='phase_action' &&
+    a.activation.phase==='combat' && a.activation.opens==='controller_combat_action_window' &&
+    a.activation.requiresSourceState==='active' && Object.keys(a.activation).length===3 &&
+    a.execution.mode==='automatic' && ![a.cost,a.conditions,a.creates,a.ruleModifiers].some(x=>x.length) &&
+    a.targets.length===1 && t?.type==='player' && t.selector==='engaged_opponents' && t.id==='engaged-opponent' &&
+    c.min===1 && c.max===1 && Object.keys(c).length===2 && Object.keys(t).length===4 &&
+    a.effects.length===1 && e?.type===SHUTEN_DECK_EFFECT && e.target==='engaged-opponent' && Object.keys(e).length===2;
+}
+export const NERO_ORDER='schedule_round_turn_order_position';
+export const NERO_ORDER_SOURCE='servant.nero.skill.sc-nero-3';
+export function isNeroPreparationOrder(a:AuthoringAbility, cardId:string):boolean {
+  const t=a.targets[0], e=a.effects[0], opts=nodes(t?.options), guard=a.conditions[0], zones=nodes(guard?.conditions);
+  const shape=(x:RuleNode,keys:string[])=>Object.keys(x).length===keys.length && Object.keys(x).every(k=>keys.includes(k));
+  return cardId===NERO_ORDER_SOURCE && a.id==='sc-nero-3.emperor-privilege' && a.kind==='passive' &&
+    a.execution.mode==='automatic' && a.activation.phase==='preparation' && shape(a.activation,['phase']) &&
+    a.conditions.length===1 && guard?.type==='or' && shape(guard,['type','conditions']) && zones.length===2 &&
+    zones.every((z,j)=>z.type==='source_card_in_zone' && z.zone===['hand','skill'][j] && shape(z,['type','zone'])) &&
+    a.targets.length===1 && t?.id==='position' && t.type==='choice' && shape(t,['id','type','count','options']) &&
+    shape(node(t.count),['min','max']) && node(t.count).min===1 && node(t.count).max===1 &&
+    opts.length===2 && opts.every((x,j)=>x.id===['first','last'][j] && !!str(x.label) && shape(x,['id','label'])) &&
+    [a.cost,a.creates,a.ruleModifiers].every(x=>x.length===0) && shape(a.lifecycle,[]) &&
+    a.limit.type==='per_round' && a.limit.uses===1 && a.limit.scope==='this_card' && shape(a.limit,['type','uses','scope']) &&
+    a.effects.length===1 && e?.type===NERO_ORDER && e.target==='position' && shape(e,['type','target']);
+}
+export const ARTHUR_GROWTH = 'remove_arthur_skills_to_grow_excalibur';
+export const ARTHUR_EXCALIBUR = 'servant.arthur.skill.sc-arthur-1';
+export const ARTHUR_SKILLS = [ARTHUR_EXCALIBUR, 'servant.arthur.skill.sc-arthur-3', 'servant.arthur.skill.sc-arthur-2'];
+export function isArthurExcaliburGrowth(a: AuthoringAbility, cardId: string): boolean {
+  const act=node(a.activation), t=nodes(a.targets)[0], e=nodes(a.effects)[0], scope=node(t?.scope), c=nodes(t?.constraints)[0];
+  const keys=(x:RuleNode, valid:string[])=>Object.keys(x).length===valid.length && Object.keys(x).every(k=>valid.includes(k));
+  return cardId===ARTHUR_EXCALIBUR && a.id==='sc-arthur-1.excalibur' && a.kind==='phase_action' &&
+    node(a.execution).mode==='automatic' && keys(act,['phase','opens','requiresSourceState']) &&
+    act.phase==='action' && act.opens==='controller_action_window' && act.requiresSourceState==='active' &&
+    [a.conditions,a.cost,a.creates,a.ruleModifiers,a.bindings].every(x=>nodes(x).length===0) &&
+    Object.keys(node(a.limit)).length===0 && Object.keys(node(a.lifecycle)).length===0 &&
+    nodes(a.targets).length===1 && t?.id==='skills' && t.type==='card_instance' &&
+    keys(t,['id','type','scope','count','constraints']) && keys(scope,['zone','owner','controller']) &&
+    scope.owner==='controller' && scope.controller==='self' && Array.isArray(scope.zone) &&
+    scope.zone.join(',')==='skill,attack_area,hand,deck,discard' && keys(node(t.count),['min','max']) &&
+    node(t.count).min===0 && node(t.count).max===3 && nodes(t.constraints).length===1 && c?.type==='or' &&
+    keys(c,['type','conditions']) && nodes(c.conditions).length===3 && nodes(c.conditions).every((q,j)=>
+      q.type==='has_card_id' && q.cardId===ARTHUR_SKILLS[j] && keys(q,['type','cardId'])) &&
+    nodes(a.effects).length===1 && e?.type===ARTHUR_GROWTH && e.target==='skills' && keys(e,['type','target']);
 }
 
 export function isAcceptedStaticCombatRewardDistributionAbility(
@@ -355,6 +789,7 @@ export function declaredStoredCardValueIds(card: RuleNode): Set<string> {
   const ids = new Set<string>();
   const nativeId = firstActivationStoredValueId(card);
   if (isStoredCardValueId(nativeId)) ids.add(nativeId);
+  if (isGilBabylonChoiceCost(str(card.id), node(card.cardFace))) ids.add(GIL_BABYLON_CHOICE);
   const visit = (input: unknown, role: UsageRole): void => {
     if (Array.isArray(input)) { for (const value of input) visit(value, role); return; }
     if (!input || typeof input !== 'object') return;
@@ -376,7 +811,30 @@ import {
   SOURCE_PLAY_VP_LOSS, TEMPORARY_SERVANT_CONCEALMENT,
 } from './owner-self-mechanics';
 
+export function isNeroPrimordialFire(a: AuthoringAbility): boolean {
+  const [draw,play,remove]=a.effects, t=a.targets[0], scope=node(t?.scope), n=node(t?.count);
+  return a.id==='sc-nero-2.primordial-fire' && a.kind==='phase_action' && a.execution.mode==='automatic' &&
+    a.activation.phase==='action' && a.activation.opens==='controller_action_window' && a.activation.requiresSourceState==='active' &&
+    a.targets.length===1 && t?.id==='selected_attacks' && t.type==='card_instance' &&
+    scope.zone==='hand' && scope.owner==='controller' && scope.controller==='self' &&
+    t.visibility==='private_to_controller' && t.distinctBasePower===true &&
+    n.min===0 && n.max===Number.MAX_SAFE_INTEGER && nodes(t.constraints).length===1 && nodes(t.constraints)[0]?.type==='is_attack' &&
+    a.effects.length===3 && draw?.type==='draw_cards' && draw.count===2 && Object.keys(draw).length===2 &&
+    play?.type==='play_selected_cards' && play.target===t.id && Object.keys(play).length===2 &&
+    remove?.type==='move_all_remaining' && remove.from==='hand' && node(remove.to).zone==='removed_from_game' &&
+    Object.keys(remove).length===3 && Object.keys(node(remove.to)).length===1 &&
+    [a.conditions,a.cost,a.creates,a.ruleModifiers,a.bindings??[]].every(list=>list.length===0) &&
+    [a.lifecycle,a.limit,a.visibility].every(record=>Object.keys(record).length===0);
+}
+
 const supportedTypes = new Set([
+  MEDUSA_BELLEROPHON_EFFECT,
+  ENKIDU_ARMAMENT_STACK_EFFECT, ENKIDU_ARMAMENT_DISCARD_EFFECT, ENKIDU_ENUMA_DOUBLE, ENKIDU_ENUMA_LOCK,
+
+  TIMED_GLOBAL_RESOURCE_SUPPRESSION,
+  'edison_galvanic_battery', 'edison_mass_production', 'edison_wfd_has_battle_magic', 'kotarou_offer_stratagem', 'kotarou_used_presence_concealment', 'nursery_grief_matches_engaged_basic', 'ryouma_discard_strength_for_power',
+    'ryouma_matched_batch_offer', 'ryouma_blade_agility_bonus', 'ryouma_blade_was_used', 'molay_is_foreigner', 'molay_pilgrimage_close', 'molay_special_penalty',
+    'molay_friday_after_loss', 'molay_friday_preparation', 'molay_tempt_location',
   'drain_entering_opponent_mana', 'grant_same_location_mana_then_close_source',
   ENCOUNTER_DISCARD_POWER_EFFECT,
   BATTLE_LUCK_CLOSE_DRAW_PLAY_EFFECT,
@@ -398,9 +856,10 @@ const supportedTypes = new Set([
   'controller_alone_at_battlefield', 'claim_and_discard_location_events', 'any_enabled_location',
   'skill_zone_mana_at_least', 'played_with_basic_attack', 'draw_cards', 'play_selected_cards', 'base_power_at_most',
   'reveal_information', 'set_zone_visibility', 'look_at_deck_top', 'move_card', 'move_all_remaining',
+  'controlled_by_battle_participant', 'exchange_cards_to_hands',
   'shuffle_zone_into_deck', 'shuffle_deck', 'adjust_mana', 'adjust_victory_points', 'move_player', 'branch',
   'create_card', 'pay_mana', 'move_source_card', 'integer', 'lte', 'gt', 'exists_target', 'played_this_round',
-  'or', 'and', 'not', 'not_card_type', 'is_attack', 'has_attribute', 'not_source_card', 'has_card_id',
+  'or', 'and', 'not', 'not_card_type', 'robin_no_other_skill_in_batch', 'is_attack', 'has_attribute', 'not_source_card', 'has_card_id',
   'source_card_in_zone', 'controller_at_location_kind', 'reachable_along_arrows', 'can_adjust_mana',
   'forbid_other_players_at_active_source_location_mana_gain', 'set_source_location_basic_base_power_multiplier_from_choice',
   'source_revealed', 'grant_controller_basic_attack_double_base_remove_action_while_source_revealed', 'gain_attribute_if_owned_definition_revealed', 'gain_mana_equal_selected_card_paid_cost', 'controlled_by_event_battle_opponent_at_controller_location',
@@ -411,15 +870,15 @@ const supportedTypes = new Set([
   // New types for 5 servants
   'opponents_random_discard',,
   'choice',,
-  'create_status', 'terrain_multiplier', 'controller_seat_in_first_half',
-  'controller_at_battlefield', 'controller_engaged_in_battle',
+  'create_status', 'has_player_status', 'apply_player_status', 'controller_won_terminal_battle', 'terrain_multiplier', 'controller_seat_in_first_half',
+  'controller_at_battlefield', 'controller_engaged_in_battle', 'increase_this_card_mana_cost', SABER_ARM_WIN, SABER_DECLARE_WIN, ROBIN_BOW_EFFECT, ARTHUR_GROWTH, NERO_ORDER, ENKIDU_CHAINS_EFFECT, BOUDICA_OATH_ARM,  MORDRED_HELM_EFFECT, MORDRED_REFUND_EFFECT, SHUTEN_DECK_EFFECT, SHUTEN_DELIRIUM, SHUTEN_PLACE, SHUTEN_RETURN, SHUTEN_PAYOUT, 'settle_cu_participant_vp', 'schedule_deployment_on_battle_win', 'replace_location_event_from_deck',
   'controller_servant_revealed', 'choice_is', 'hide_servant_true_name', 'close_source_card',
   'controller_at_battlefield_with_exactly_one_opponent',
   'reverse_situation_and_event_power_modifiers',
   'controller_played_highest_cost_noble_phantasm_in_battle_this_round',
   'controller_strict_second_battle_power', 'defeat_highest_power_opponents',
   'highest_cost_noble_phantasm_cost_at_least', 'selected_count_at_least',
-  'create_modifier', 'attribute_bonus', 'not_location_kind', 'location_kind', 'power_bonus', 'terrain_bonus', 'card_not_on_board', 'card_on_controller_battlefield', 'not_card_id',
+  'create_modifier', 'current_mana_cost_at_least', 'attribute_bonus', 'not_location_kind', 'location_kind', 'power_bonus', 'terrain_bonus', 'card_not_on_board', 'card_on_controller_battlefield', 'not_card_id',
   // Master authoring adapters
   'record_master_directive', 'adjust_command_seals', 'set_mana', 'create_independent_deck',
   'draw_from_independent_deck', 'activate_card_by_id', 'replace_card_in_deck', 'return_card_by_definition',
@@ -543,7 +1002,7 @@ const triggers = new Set(['after_player_spends_mana', 'after_controller_mana_ove
   'after_battle_ended', 'after_player_deployed_to_battlefield', 'when_play_requirements_checked',
   // Master triggers
   'game_start', 'after_controller_enters_location', 'after_controller_loses_all_command_seals',
-  'round_start', 'round_end', 'after_controller_first_loses_battle', 'after_battle_power_calculated',
+  'round_start', 'round_end', 'phase_changed', 'after_controller_first_loses_battle', 'after_battle_power_calculated',
   'on_card_enters_skill_zone',
 
   'before_situation_or_event_resolves', 'when_movement_options_requested',
@@ -796,6 +1255,8 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
       if (Array.isArray(value)) { value.forEach((v, i) => scan(v, `${path}[${i}]`, abilityId)); return; }
       if (!value || typeof value !== 'object') return;
       const n = node(value);
+      if (n.type==='schedule_at_phase' && path==='effects[2]' &&
+          nodes(raw.abilities).some(a=>a.id===abilityId && isOkitaHaoriSchedule(a,cardId))) return;
       if (['drain_entering_opponent_mana', 'grant_same_location_mana_then_close_source'].includes(str(n.type)) && path !== 'effects[0]') {
         issue(path, 'Location mana trigger requires a direct effect', abilityId);
       }
@@ -821,6 +1282,21 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
       if (n.type === 'add_status' && !path.startsWith('effects')) {
         issue(path, 'Player-status assignment is supported only by the exact game-start effect envelope', abilityId);
       }
+      if (n.type === 'existing_attack_controlled_by_target' && n.constraints !== undefined) {
+        const filters = nodes(n.constraints);
+        if (!Array.isArray(n.constraints) || !filters.length || filters.length !== n.constraints.length ||
+            filters.some(rule => rule.type !== 'has_attribute' || !str(rule.attribute).trim() || Object.keys(rule).length !== 2)) {
+          issue(path, 'Existing-attack constraint accepts only nonempty same-card attribute filters', abilityId);
+        }
+      }
+      if (n.op === 'count_cards' && n.controller !== undefined && (n.scope !== 'public_board' ||
+           !['self','engaged_opponents_same_battlefield'].includes(str(n.controller)) || n.owner !== undefined))
+        issue(path,'Unsupported public board count controller filter',abilityId);
+      if (n.type === 'current_mana_cost_at_least' && (Object.keys(n).length !== 2 ||
+          !Number.isSafeInteger(n.value) || Number(n.value) < 0 ||
+          !/^effects\[\d+\]\.value\.constraints\[\d+\]$/.test(path))) {
+        issue(path, 'Current mana cost threshold is only supported as a card-count filter in a stored effect value', abilityId);
+      }
       if (n.type === 'source_revealed' && !isSourceRevealedCondition(n)) issue(path, 'source_revealed must use the exact no-argument condition shape', abilityId);
       if (n.type === 'controlled_by_event_battle_opponent_at_controller_location' && !isEventBattleOpponentAttackConstraint(n)) issue(path, 'battle-opponent target constraint must use the exact shape', abilityId);
       if (n.type === 'grant_controller_basic_attack_double_base_remove_action_while_source_revealed' && !isGrantBasicDoubleRemoveEffect(n)) issue(path, 'revealed-source basic-action grant must use the exact supported shape', abilityId);
@@ -842,6 +1318,7 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
           !(n.type === SAME_BATTLEFIELD_TURN_ORDER_ATTACK_EFFECT && key === 'lossVp') && !exactRecycleNode && !reactionEffect &&
         !(n.type === 'create_temporary_attack' && ['basePower', 'basic', 'cardId', 'residual'].includes(key)) &&
         !(n.type === 'close_cards' && ['ratio', 'cardId', 'cardIds', 'selection'].includes(key)) &&
+        !(n.type === TIMED_GLOBAL_RESOURCE_SUPPRESSION && ['resource','roundsAfterCurrent'].includes(key)) &&
         !(n.type === 'power_bonus' && key === 'starts')) issue(`${path}.${key}`, 'Unmapped mechanic field', abilityId);
       if (n.type === 'power_bonus' && n.starts !== undefined && !['immediate', 'next_round'].includes(str(n.starts))) {
         issue(`${path}.starts`, 'Unsupported power_bonus starts value', abilityId);
@@ -960,6 +1437,180 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
       )) {
         issue(path, 'add_attribute_basic_from_hand_or_deck_as_residual_until_loss requires non-empty target, attribute, and valid extraUseManaCost', abilityId);
       }
+      if (n.type === 'increase_this_card_mana_cost') {
+        const a = nodes(raw.abilities).find(candidate => candidate.id === abilityId), activation = node(a?.activation);
+        if (cardId !== 'servant.cu.skill.sc-cu-1' || abilityId !== 'sc-cu-1.cost-increase' ||
+            a?.kind !== 'forced_trigger' || activation.trigger !== 'on_card_played' || activation.opens !== 'immediate' ||
+            Object.keys(activation).length !== 2 || nodes(a.effects).length !== 1 ||
+            [a.cost,a.conditions,a.targets,a.creates,a.ruleModifiers,a.bindings].some(v => nodes(v).length) ||
+            n.amount !== 2 || Object.keys(n).length !== 2) issue(path,'Unsupported exact Cu source cost growth shape',abilityId);
+      }
+      if (n.type === 'settle_cu_participant_vp') {
+        const a = nodes(raw.abilities).find(candidate => candidate.id === abilityId), activation = node(a?.activation);
+        if (cardId !== 'servant.cu.skill.sc-cu-3' || abilityId !== 'sc-cu-3.gouging-soaring-spear' ||
+            a?.kind !== 'forced_trigger' || activation.trigger !== 'after_battle_ended' || activation.opens !== 'immediate' ||
+            activation.requiresSourceState !== 'active' || Object.keys(activation).length !== 3 ||
+            nodes(a.effects).length !== 1 || [a.cost,a.conditions,a.targets,a.creates,a.ruleModifiers,a.bindings].some(v => nodes(v).length) ||
+            Object.keys(n).length !== 1) issue(path,'Unsupported exact Cu terminal participant VP shape',abilityId);
+      }
+      if (n.type === 'replace_location_event_from_deck') {
+        const a = nodes(raw.abilities).find(candidate => candidate.id === abilityId);
+        const activation = node(a?.activation);
+        const targets = nodes(a?.targets), target = targets[0], scope = node(target?.scope), count = node(target?.count);
+        if (cardId !== 'servant.iskandar.skill.sc-iskandar-2' || abilityId !== 'sc-iskandar-2.event-replacement' ||
+            a?.kind !== 'phase_action' || activation.phase !== 'action' || activation.opens !== 'controller_action_window' ||
+            activation.requiresSourceState !== 'active' || nodes(a?.effects).length !== 1 || targets.length !== 1 ||
+            target?.id !== 'replacement_event' || target.type !== 'event_card' || target.visibility !== 'private_to_controller' ||
+            Object.keys(target).length !== 5 || Object.keys(scope).length !== 1 ||
+            !Array.isArray(scope.zones) || scope.zones.length !== 1 || scope.zones[0] !== 'event_battlefield' ||
+            Object.keys(count).length !== 2 || count.min !== 1 || count.max !== 1 ||
+            nodes(a?.cost).length || nodes(a?.ruleModifiers).length || nodes(a?.creates).length ||
+            n.target !== target.id || Object.keys(n).length !== 2) issue(path, 'Unsupported exact Iskandar event replacement semantic shape', abilityId);
+      }
+      if (n.type === 'schedule_deployment_on_battle_win') {
+        const ability = nodes(raw.abilities).find(candidate => candidate.id === abilityId);
+        const activation = node(ability?.activation), effects = nodes(ability?.effects), limit = node(ability?.limit);
+        const modifier = node(effects[0]?.modifier);
+        if (cardId !== 'servant.vlad.skill.sc-vlad-1' || abilityId !== 'sc-vlad-1.defend' ||
+            ability?.kind !== 'passive' || activation.phase !== 'combat' || activation.opens !== 'controller_combat_action_window' ||
+            effects.length !== 2 || effects[0]?.type !== 'create_modifier' || effects[1]?.type !== n.type ||
+            modifier.type !== 'power_bonus' || modifier.aggregate !== 'total' || modifier.amount !== -4 ||
+            modifier.duration !== 'this_round' || node(modifier.scope).subject !== 'players_moved_into_current_battlefield' ||
+            nodes(ability.cost).length !== 1 || nodes(ability.cost)[0]?.type !== 'pay_mana' || nodes(ability.cost)[0]?.amount !== 1 ||
+            limit.type !== 'per_round' || limit.uses !== 1 || limit.scope !== 'this_card' || Object.keys(n).length !== 1) {
+          issue(path, 'Unsupported deferred battlefield deployment semantic shape', abilityId);
+        }
+      }
+      if (['edison_galvanic_battery', 'edison_mass_production', 'edison_wfd_has_battle_magic'].includes(str(n.type))) {
+        const ability = nodes(raw.abilities).find(candidate => candidate.id === abilityId);
+        const activation = node(ability?.activation);
+        const isCondition = n.type === 'edison_wfd_has_battle_magic';
+        const expected = n.type === 'edison_galvanic_battery'
+          ? cardId === 'servant.edison.skill.sc-edison-1' && abilityId === 'sc-edison-1.galvanic-battery' &&
+            ability?.kind === 'phase_action' && activation.phase === 'combat' &&
+            activation.opens === 'controller_combat_action_window' && node(ability.limit).type === 'per_round' &&
+            node(ability.limit).uses === 1 && node(ability.limit).scope === 'this_card'
+          : n.type === 'edison_mass_production'
+            ? cardId === 'servant.edison.skill.sc-edison-2' && abilityId === 'sc-edison-2.mass-production' &&
+              ability?.kind === 'residual' && activation.trigger === 'after_player_deployed_to_location' &&
+              activation.eventLocationId === 'magic_workshop'
+            : cardId === 'servant.edison.skill.sc-edison-3' && abilityId === 'sc-edison-3.close-after-magic-battle' &&
+              ability?.kind === 'forced_trigger' && activation.trigger === 'after_battle_ended' &&
+              nodes(ability.effects).length === 1 && nodes(ability.effects)[0]?.type === 'close_source_card';
+        if (!expected || Object.keys(n).length !== 1 || activation.requiresSourceState !== 'active' ||
+            !path.includes(isCondition ? 'conditions' : 'effects') ||
+            (!isCondition && nodes(ability?.effects).length !== 1) ||
+            nodes(ability?.targets).length || nodes(ability?.cost).length || nodes(ability?.creates).length ||
+            nodes(ability?.ruleModifiers).length || str(node(ability?.execution).mode || 'automatic') !== 'automatic') {
+          issue(path, 'Edison native behavior is restricted to its exact printed source and window', abilityId);
+        }
+      }
+      if (n.type === 'kotarou_offer_stratagem') {
+        const ability = nodes(raw.abilities).find(candidate => candidate.id === abilityId);
+        const activation = node(ability?.activation);
+        if (cardId !== 'servant.kotarou.skill.sc-kotarou-3' || abilityId !== 'sc-kotarou-3.offer-stratagem' ||
+            ability?.kind !== 'forced_trigger' || activation.trigger !== 'on_card_played' ||
+            activation.requiresSourceState !== 'active' || !path.includes('effects') || Object.keys(n).length !== 1 ||
+            nodes(ability?.effects).length !== 1 || nodes(ability?.targets).length || nodes(ability?.cost).length ||
+            nodes(ability?.creates).length || nodes(ability?.ruleModifiers).length || str(node(ability?.execution).mode || 'automatic') !== 'automatic') {
+          issue(path, 'Stratagem offer belongs to the exact Kotarou play trigger', abilityId);
+        }
+      }
+      if (n.type === 'kotarou_used_presence_concealment') {
+        const ability = nodes(raw.abilities).find(candidate => candidate.id === abilityId);
+        const activation = node(ability?.activation);
+        const effects = nodes(ability?.effects);
+        if (cardId !== 'servant.kotarou.skill.sc-kotarou-2' || abilityId !== 'sc-kotarou-2.wind-crane' ||
+            ability?.kind !== 'residual' || activation.trigger !== 'after_battle_ended' ||
+            activation.requiresSourceState !== 'active' || !path.includes('conditions') || Object.keys(n).length !== 1 ||
+            effects.length !== 2 || effects[0]?.type !== 'reveal_information' || effects[0]?.subject !== 'controller.servant' ||
+            effects[0]?.scope !== 'servant_package' || effects[1]?.type !== 'close_source_card' ||
+            nodes(ability?.targets).length || nodes(ability?.cost).length || nodes(ability?.creates).length ||
+            nodes(ability?.ruleModifiers).length || str(node(ability?.execution).mode || 'automatic') !== 'automatic') {
+          issue(path, 'Wind-crane only checks actual use on the exact Kotarou source', abilityId);
+        }
+      }
+      if (n.type === 'nursery_grief_matches_engaged_basic') {
+        const ability = nodes(raw.abilities).find(candidate => candidate.id === abilityId);
+        const activation = node(ability?.activation);
+        if (cardId !== 'servant.nursery.skill.sc-nursery-3' || abilityId !== 'sc-nursery-3.same-basic-close' ||
+            ability?.kind !== 'residual' || activation.trigger !== 'after_battle_ended' ||
+            activation.requiresSourceState !== 'active' || !path.includes('conditions') || Object.keys(n).length !== 1 ||
+            nodes(ability?.effects).length !== 1 || nodes(ability?.effects)[0]?.type !== 'close_source_card' ||
+            nodes(ability?.targets).length || nodes(ability?.cost).length || nodes(ability?.creates).length ||
+            nodes(ability?.ruleModifiers).length || str(node(ability?.execution).mode || 'automatic') !== 'automatic') {
+          issue(path, 'Grief matching is restricted to Jabberwock’s battle-terminal close', abilityId);
+        }
+      }
+      if (n.type === 'ryouma_discard_strength_for_power') {
+        const ability = nodes(raw.abilities).find(candidate => candidate.id === abilityId);
+        const activation = node(ability?.activation);
+        const effects = nodes(ability?.effects);
+        const costs = nodes(ability?.cost);
+        if (cardId !== 'servant.ryouma.skill.sc-ryouma-3' || abilityId !== 'sc-ryouma-3.dragon-wrath' ||
+            ability?.kind !== 'phase_action' || activation.phase !== 'action' || activation.opens !== 'controller_action_window' ||
+            activation.requiresSourceState !== 'active' || !path.includes('effects') || Object.keys(n).length !== 1 ||
+            effects.length !== 2 || effects[0]?.type !== 'draw_cards' || effects[0]?.count !== 2 || effects[1]?.type !== n.type ||
+            costs.length !== 1 || costs[0]?.type !== 'pay_mana' || costs[0]?.amount !== 3 ||
+            nodes(ability?.targets).length || nodes(ability?.creates).length || nodes(ability?.ruleModifiers).length ||
+            str(node(ability?.execution).mode || 'automatic') !== 'automatic') {
+          issue(path, 'Dragon Wrath must pay 3, draw 2, then offer exact hand discards', abilityId);
+        }
+      }
+      if (['ryouma_matched_batch_offer','ryouma_blade_agility_bonus','ryouma_blade_was_used'].includes(str(n.type))) {
+        const a = nodes(raw.abilities).find(candidate => candidate.id === abilityId);
+        const activation = node(a?.activation);
+        const isBlade = cardId === 'servant.ryouma.skill.sc-ryouma-2';
+        const offer = n.type === 'ryouma_matched_batch_offer';
+        const bonus = n.type === 'ryouma_blade_agility_bonus';
+        const valid = offer
+          ? (isBlade && abilityId === 'sc-ryouma-2.double-strength' ||
+            cardId === 'servant.ryouma.skill.sc-ryouma-3' && abilityId === 'sc-ryouma-3.double-agility') &&
+            a?.kind === 'optional_trigger' && activation.trigger === 'on_card_played'
+          : isBlade && a?.kind === 'residual' && activation.requiresSourceState === 'active' &&
+            (bonus && abilityId === 'sc-ryouma-2.ship-plans' && activation.trigger === 'on_card_played' ||
+              !bonus && abilityId === 'sc-ryouma-2.ship-plans-close' && activation.trigger === 'round_end' &&
+              nodes(a.effects)[0]?.type === 'close_source_card');
+        if (!valid || !path.includes(offer || bonus ? 'effects' : 'conditions') || Object.keys(n).length !== 1 ||
+            nodes(a?.effects).length !== 1 || nodes(a?.targets).length || nodes(a?.cost).length ||
+            nodes(a?.creates).length || nodes(a?.ruleModifiers).length || str(node(a?.execution).mode || 'automatic') !== 'automatic') {
+          issue(path, 'Ryouma batch and residual effects are bound to their exact printed sources', abilityId);
+        }
+      }
+      if (['molay_is_foreigner','molay_pilgrimage_close','molay_special_penalty','molay_friday_after_loss',
+          'molay_friday_preparation','molay_tempt_location'].includes(str(n.type))) {
+        const ability=nodes(raw.abilities).find(a=>a.id===abilityId);
+        const activation=node(ability?.activation);
+        const base='servant.molay.skill.sc-molay-';
+        const expected = {
+          molay_is_foreigner:[3,'sc-molay-3.foreigner-defeat','on_card_played','forced_trigger','conditions'],
+          molay_pilgrimage_close:[1,'sc-molay-1.pre-combat-close','controller_combat_action_window','residual','effects'],
+          molay_special_penalty:[1,'sc-molay-1.special-penalty','','phase_action','effects'],
+          molay_friday_after_loss:[2,'sc-molay-2.friday-defeat','after_controller_loses_battle','forced_trigger','effects'],
+          molay_friday_preparation:[2,'sc-molay-2.preparation','phase_changed','residual','effects'],
+          molay_tempt_location:[3,'sc-molay-3.temptation','','phase_action','effects'],
+        }[str(n.type)]!;
+        if (cardId!==base+expected[0] || abilityId!==expected[1] || str(activation.trigger)!==expected[2] ||
+            ability?.kind!==expected[3] || !path.includes(String(expected[4])) || Object.keys(n).length!==1 ||
+            nodes(ability?.effects).length!==1 || nodes(ability?.cost).length || nodes(ability?.creates).length ||
+            nodes(ability?.ruleModifiers).length || str(node(ability?.execution).mode||'automatic')!=='automatic' ||
+            (expected[4]==='effects' && nodes(ability?.targets).length)) {
+          issue(path,'Molay mechanic requires its exact printed card and activation',abilityId);
+        }
+      }
+      if (n.type===ENKIDU_CHAINS_EFFECT && (abilityId!==ENKIDU_CHAINS_ABILITY || path!=='effects[0]'))
+        issue(path,'Chains of Heaven requires the canonical top-level player binding',abilityId);
+      if (n.type === 'has_player_status' &&
+          (n.statusId !== 'poisoned' || Object.keys(n).length !== 2)) issue(path, 'Unsupported named player status read', abilityId);
+      if (n.type === 'apply_player_status' &&
+          (n.statusId !== 'poisoned' || !['until_end_of_this_round','until_end_of_next_round'].includes(str(n.duration)) ||
+           Object.keys(n).length !== 4 || !nodes(nodes(raw.abilities).find(a => a.id === abilityId)?.targets)
+             .some(t => t.id === n.targetRef && t.type === 'player' && t.selection === 'all'))) {
+        issue(path, 'Named player status requires a declared automatic player target and supported duration', abilityId);
+      }
+      if (n.type === 'controller_won_terminal_battle' &&
+          (Object.keys(n).length !== 1 || node(nodes(raw.abilities).find(a => a.id === abilityId)?.activation).trigger !== 'after_battle_ended'))
+        issue(path, 'Frozen terminal winner requires a phase-terminal trigger', abilityId);
       if (n.type && !supportedTypes.has(str(n.type))) issue(`${path}.type`, `Unmapped type: ${str(n.type)}`, abilityId);
       if (n.op && !formulaOps.has(str(n.op))) issue(`${path}.op`, `Unmapped formula: ${str(n.op)}`, abilityId);
       if (n.op) validateFormulaNode(n, path, abilityId);
@@ -972,7 +1623,12 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
         'controller.movement_distance_this_round',
         'round.number', 'controller.players_moved_in_this_round', 'controller.mana_spent_this_round',
         'controller.battlefields_passed_or_stayed_this_round'] as string[]).includes(rawVarName) || resultRefOk ||
+        (rawVarName === 'play.selected_non_special_attribute_count' && !abilityId && path === 'cardFace.cost.formula' &&
+          isGilBabylonChoiceCost(cardId, node(raw.cardFace))) ||
         (rawVarName.startsWith('controller.counter.') && rawVarName.length > 'controller.counter.'.length) ||
+        (rawVarName === 'battle_opponent_count' && path.startsWith('effects[') &&
+          nodes(raw.abilities).some(a => a.id === abilityId && node(a.activation).trigger === 'after_battle_ended' &&
+            nodes(a.targets).some(t => t.type === 'player' && t.selection === 'all' && t.selector === 'frozen_battle_opponents'))) ||
         (rawVarName === 'battle_opponent_count' && path === 'effects[0].amount' &&
           nodes(raw.abilities).some(ability => ability.id === abilityId && isBattleOpponentCountReward(ability)));
 
@@ -980,7 +1636,13 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
         !(abilityId && boundVariables.get(abilityId)?.includes(str(n.var ?? n.name)))) {
         issue(`${path}.var`, `Unbound server metric or variable: ${str(n.var ?? n.name)}`, abilityId);
       }
-      if (n.formulaRef && n.formulaRef !== 'cardFace.basePower' && n.formulaRef !== 'card.storedValue' && n.formulaRef !== 'ability.usesThisRound') issue(`${path}.formulaRef`, 'Unmapped formula reference', abilityId);
+      if (n.formulaRef === 'card.currentManaCost') {
+        const index = /^cost\[(\d+)\]\.amount$/.exec(path);
+        const declaration = nodes(raw.abilities).find(ability => ability.id === abilityId);
+        if (!index || !declaration || nodes(declaration.cost)[Number(index[1])]?.type !== 'pay_mana' || Object.keys(n).length !== 1) {
+          issue(path + '.formulaRef', 'Current card mana cost is only supported as the direct amount of an ability pay_mana cost', abilityId);
+        }
+      } else if (n.formulaRef && n.formulaRef !== 'cardFace.basePower' && n.formulaRef !== 'card.storedValue' && n.formulaRef !== 'ability.usesThisRound') issue(`${path}.formulaRef`, 'Unmapped formula reference', abilityId);
       if (n.formulaRef === 'ability.usesThisRound') {
         const reason = usageReferenceIssue(n, abilityId);
         if (reason) issue(`${path}.formulaRef`, reason, abilityId);
@@ -1093,6 +1755,8 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
       }
       if (n.optionalCost && str(node(n.optionalCost).type) !== 'pay_mana') issue(`${path}.optionalCost`, 'Only optional mana payment is supported', abilityId);
       if (n.type === 'look_at_deck_top' && (n.resultZone !== 'looked_cards' || n.count === undefined)) issue(`${path}.resultZone`, 'Deck look requires a count and looked_cards temporary zone', abilityId);
+      if (n.type === 'create_modifier' && node(n.modifier).rule === 'card.manaCost' && path !== 'effects[0]')
+        issue(path, 'Permanent replay cost must be a top-level source modifier', abilityId);
       if (n.type === 'create_modifier' && node(n.modifier).type === 'power_bonus' &&
           node(n.modifier).operation === 'multiply' && (!permittedSourceBaseMultiplier || n.modifier !== permittedSourceBaseMultiplier) &&
           !isAcceptedSourceCardModifier(node(n.modifier))) {
@@ -1119,6 +1783,15 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
       for (const [key, child] of Object.entries(n)) scan(child, `${path}.${key}`, abilityId);
     };
     const face = node(raw.cardFace);
+    const weakness = !Object.prototype.hasOwnProperty.call(face,'zoneMoveReplacement') &&
+      !Object.prototype.hasOwnProperty.call(face,'combatHandRule') && str(root.id)==='servant.okita' &&
+      raw.cardType==='servant_deck_card' && node(raw.owner).type==='servant' && node(raw.owner).id==='servant.okita' &&
+      Array.isArray(raw.abilities) && raw.abilities.length===0 &&
+      isOkitaWeaknessRules(cardId,face,raw.zoneMoveReplacement,raw.combatHandRule);
+    if (!weakness && (cardId===OKITA_WEAKNESS || raw.zoneMoveReplacement!==undefined || raw.combatHandRule!==undefined ||
+        face.zoneMoveReplacement!==undefined || face.combatHandRule!==undefined)) {
+      issue('combatHandRule','Unsupported Weak Constitution card-level semantics');
+    }
     scan(face.cost, 'cardFace.cost'); scan(face.basePower, 'cardFace.basePower'); scan(face.requirements, 'cardFace.requirements');
     if (face.hasReversalEffect !== undefined && typeof face.hasReversalEffect !== 'boolean') issue('cardFace.hasReversalEffect', 'Expected boolean reversal metadata');
     if (face.revealsTrueNameOnReverse !== undefined && typeof face.revealsTrueNameOnReverse !== 'boolean') issue('cardFace.revealsTrueNameOnReverse', 'Expected boolean reverse reveal metadata');
@@ -1126,6 +1799,11 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
     if (face.semanticCategory !== undefined && face.semanticCategory !== OUTER_GOD_LIFE_CATEGORY) issue('cardFace.semanticCategory', 'Unsupported semantic card category');
     if (typeof face.basePower === 'string') issue('cardFace.basePower', 'String expressions are forbidden; provide a formula AST');
     scan(raw.playRequirements, 'playRequirements');
+    const robinMaskRequirements = nodes(raw.playRequirements).filter(r=>r.type==='robin_no_other_skill_in_batch');
+    if (robinMaskRequirements.length && (cardId!=='servant.robin.skill.sc-robin-2' ||
+        robinMaskRequirements.length!==1 || Object.keys(robinMaskRequirements[0]!).length!==1)) {
+      issue('playRequirements','Unsupported exact Robin Hood skill-batch restriction');
+    }
     validateStoredNodes(raw.playRequirements, 'playRequirements', 'dead');
     validateStoredNodes(node(raw.cardFace).cost, 'cardFace.cost', 'dead');
     const printedPower = node(raw.cardFace).basePower;
@@ -1151,12 +1829,24 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
           Array.isArray(args) && args.length === 2 && node(args[0]).var === move.resultVar && args[1] === 2;
       }));
     validateStoredNodes(printedPower, 'cardFace.basePower', hasNativeStoredPowerInitializer ? 'formula' : 'dead');
+    const babylonSelection = node(raw.playSelection);
+    const babylonCost = isGilBabylonChoiceCost(cardId, face);
+    if (babylonCost && (str(root.id) !== 'servant.gil' || raw.cardType !== 'servant_skill' ||
+        node(raw.owner).id !== 'servant.gil' || node(raw.owner).type !== 'servant' ||
+        babylonSelection.type !== 'attribute_selection' || Object.keys(babylonSelection).length !== 3 ||
+        babylonSelection.costPerAttribute !== 1 ||
+        JSON.stringify(babylonSelection.attributes) !== JSON.stringify(GIL_BABYLON_ATTRIBUTES))) {
+      issue('playSelection', 'Babylon requires its exact distinct non-special attribute selection at X mana');
+    }
+    if (cardId === GIL_BABYLON_CARD && raw.playSelection !== undefined && !babylonCost) {
+      issue('playSelection', 'Babylon attribute selection requires its exact printed X cost');
+    }
     if (face.cost !== undefined && !(typeof face.cost === 'number' && Number.isFinite(face.cost) && face.cost >= 0)) {
       const cost = node(face.cost);
       if (cost.formula === undefined || Object.keys(cost).some(key => key !== 'formula' && key !== 'printedExpression') ||
           (cost.printedExpression !== undefined && typeof cost.printedExpression !== 'string')) {
         issue('cardFace.cost', 'Expected a nonnegative printed mana cost or a formula object');
-      } else if (!validPrintedRoundCost(cost.formula)) {
+      } else if (!babylonCost && !validPrintedRoundCost(cost.formula)) {
         issue('cardFace.cost.formula', 'Unsupported printed round-cost formula');
       }
     }
@@ -1190,12 +1880,21 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
       const execution = node(a.execution); const mode = str(execution.mode || 'automatic');
       if (!['automatic', 'host_adjudicated', 'unsupported', 'text_unconfirmed'].includes(mode)) issue('execution.mode', 'Invalid execution mode', id);
       if (activation.trigger && !triggers.has(str(activation.trigger))) issue('activation.trigger', 'Unmapped trigger', id);
+      if (activation.trigger === 'phase_changed' &&
+          (cardId !== 'servant.molay.skill.sc-molay-2' || id !== 'sc-molay-2.preparation' ||
+            activation.phase !== 'preparation' || activation.requiresSourceState !== 'active' ||
+            nodes(a.effects)[0]?.type !== 'molay_friday_preparation')) {
+        issue('activation.trigger', 'Phase transition entry is restricted to Molay’s preparation clause', id);
+      }
       if (activation.phase && !['preparation', 'advance', 'action', 'combat'].includes(str(activation.phase))) issue('activation.phase', 'Unmapped phase', id);
       if (activation.requiresSourceState && activation.requiresSourceState !== 'active') issue('activation.requiresSourceState', 'Unmapped source state', id);
       if (activation.eventController !== undefined && !['placement_controller', 'event_player'].includes(str(activation.eventController))) {
         issue('activation.eventController', 'Unsupported event-rule controller source', id);
       }
-      if (activation.eventLocationId !== undefined && (!str(activation.eventLocationId) || !['after_controller_enters_location', 'after_player_deployed_to_battlefield'].includes(str(activation.trigger)))) issue('activation.eventLocationId', 'Event location requires a supported location-bearing trigger', id);
+      const edisonWorkshop = cardId === 'servant.edison.skill.sc-edison-2' && id === 'sc-edison-2.mass-production' &&
+        activation.trigger === 'after_player_deployed_to_location' && activation.eventLocationId === 'magic_workshop';
+      if (activation.eventLocationId !== undefined && !edisonWorkshop &&
+          (!str(activation.eventLocationId) || !['after_controller_enters_location', 'after_player_deployed_to_battlefield'].includes(str(activation.trigger)))) issue('activation.eventLocationId', 'Event location requires a supported location-bearing trigger', id);
       if (a.kind === 'phase_action' && !['controller_action_window', 'controller_combat_action_window'].includes(str(activation.opens))) issue('activation.opens', 'Unsupported phase action window', id);
       if (activation.step) issue('activation.step', 'Subphase step mapping is not implemented', id);
       if (!['phase_action', 'passive', 'residual', 'declaration_reveal', 'conditional_reveal', 'forced_trigger', 'optional_trigger', 'response', 'continuous_formula'].includes(str(a.kind))) issue('kind', 'Unmapped ability kind', id);
@@ -1291,8 +1990,46 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
       };
       validatePlacement(a);
       for (const cost of nodes(a.cost)) if (cost.type === 'transfer_vp_to_owner' && !isExactVpTransferCost(cost)) issue('cost', 'Unsupported exact VP transfer cost shape', id);
+      const chironExchange = cardId === 'servant.chiron.skill.sc-chiron-2' &&
+        /^sc-chiron-2\.exchange\.(strength|quick|agility|magic|special|np)$/.test(id) &&
+        a.kind === 'optional_trigger' && node(a.activation).trigger === 'after_battle_result_determined';
+      const chironTargets = nodes(a.targets);
+      const chironRefs = chironTargets.map(target => str(target.id));
+      const chironAttribute = ({strength:'力量',quick:'迅捷',agility:'敏捷',magic:'魔术',special:'特殊',np:'宝具'} as Record<string,string>)[id.slice(id.lastIndexOf('.') + 1)];
+      const chironEffects = nodes(a.effects);
+      const reward = nodes(chironEffects[1]?.branches);
+      const comparison = node(reward[0]?.if);
+      const grant = nodes(reward[0]?.then);
+      const chironExchangeShape = chironExchange && chironRefs.join(',') === 'own,other' &&
+        chironTargets.every((target,index) => {
+          const scope = node(target.scope), count = node(target.count), constraints = nodes(target.constraints);
+          const battle = constraints.find(x => x.type === 'controlled_by_battle_participant');
+          return target.type === 'card_instance' && scope.zone === 'attack_area' && scope.owner === 'any' &&
+            scope.controller === (index ? 'any' : 'self') && count.min === 1 && count.max === 1 &&
+            battle?.type === 'controlled_by_battle_participant' && battle.value === (index ? 'opponent' : undefined) &&
+            Object.keys(battle).length === (index ? 2 : 1) && constraints.length === 5 &&
+            constraints.some(x => x.type === 'has_attribute' && x.attribute === chironAttribute) &&
+            constraints.some(x => x.type === 'card_active') &&
+            constraints.some(x => x.type === 'not' && node(x.condition).type === 'card_face_down') &&
+            constraints.some(x => x.type === 'not' && node(x.condition).type === 'not_card_type' && node(x.condition).cardType === 'basic_attack');
+        }) && nodes(a.effects)[0]?.type === 'exchange_cards_to_hands' &&
+        nodes(a.effects)[0]?.target === 'own' && nodes(a.effects)[0]?.targetRef === 'other' &&
+        chironEffects.length === 2 && chironEffects[1]?.type === 'branch' && reward.length === 1 &&
+        comparison.type === 'gt' && node(comparison.left).var === 'ownPower' && node(comparison.right).var === 'otherPower' &&
+        grant.length === 1 && grant[0]?.type === 'adjust_victory_points' && grant[0]?.amount === 2 &&
+        Object.keys(grant[0]).every(k => k === 'type' || k === 'amount') &&
+        node(a.limit).groupId === 'sc-chiron-2.exchange' && nodes(a.cost).length === 0 &&
+        nodes(a.creates).length === 0 && nodes(a.ruleModifiers).length === 0 &&
+        nodes(a.bindings).length === 2 && ['own','other'].every(ref => nodes(a.bindings).some(b => b.read === 'target.base_power' && b.targetRef === ref));
+      if (JSON.stringify([a.targets,a.effects]).match(/"(controlled_by_battle_participant|exchange_cards_to_hands)"/) &&
+        !chironExchangeShape) issue('effects', 'Battle exchange requires the exact Chiron two-target battle route', id);
       for (const snapshot of nodes(a.bindings)) {
-        if (!['controller.mana', 'controller.command_seals', 'round.number', 'target.mana', 'target.command_seals'].includes(str(snapshot.read))) {
+        if (snapshot.read === 'target.base_power') {
+          if (!chironExchangeShape || !chironRefs.includes(str(snapshot.targetRef)) ||
+              snapshot.id !== (snapshot.targetRef === 'own' ? 'ownPower' : 'otherPower') ||
+              Object.keys(snapshot).some(key => !['id','read','targetRef','readAt'].includes(key)))
+            issue('bindings.read', 'Exchange base power requires the corresponding singleton card target', id);
+        } else if (!['controller.mana', 'controller.command_seals', 'round.number', 'target.mana', 'target.command_seals'].includes(str(snapshot.read))) {
           issue('bindings.read', `Unsupported snapshot source: ${str(snapshot.read)}`, id);
         }
         const readAt = str(snapshot.readAt);
@@ -1368,7 +2105,8 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
             const validZones = ['battle_area', 'attack_area', 'field', 'looked_cards', 'hand', 'deck', 'removed_from_game', 'discard', 'skill'];
             const union = Array.isArray(scope.zone) && scope.zone.length > 1 && new Set(scope.zone).size === scope.zone.length &&
               scope.zone.every((zone) => validZones.includes(str(zone)));
-            if (!union && !validZones.includes(str(scope.zone))) issue('targets.scope.zone', 'Unmapped target zone', id);
+            const exactEnkiduScope = cardId===ENKIDU_ARMAMENT_CARD && id===ENKIDU_ARMAMENT_DISCARD && target.id===ENKIDU_ARMAMENT_PREFIX && scope.zone==='enkidu_stack';
+            if (!union && !validZones.includes(str(scope.zone)) && !exactEnkiduScope) issue('targets.scope.zone', 'Unmapped target zone', id);
           }
           if (target.type === 'event_card') {
             const rawZones = scope.zones;
@@ -1386,6 +2124,16 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
           const acceptedEngagedBoardController = str(scope.controller) === 'engaged_opponents_same_battlefield' && str(scope.zone) === 'attack_area';
           if (scope.controller && !['self', 'any'].includes(str(scope.controller)) && !acceptedEngagedBoardController) issue('targets.scope.controller', 'Only self or any controller targets are supported', id);
         }
+        if (target.selector === 'deployment_event_player' &&
+            (target.type !== 'player' || target.selection !== 'all' ||
+             node(a.activation).trigger !== 'after_player_deployed_to_location' ||
+             !nodes(a.conditions).some(c=>c.type==='exists_target' && c.targetRef===target.id))) {
+          issue('targets.selector', 'Deployment recipient needs an automatic set gated by the native deployment event', id);
+        }
+        if (target.selector === 'frozen_battle_opponents' &&
+            (target.type !== 'player' || target.selection !== 'all' || node(a.activation).trigger !== 'after_battle_ended')) {
+          issue('targets.selector', 'Frozen battle opponents require an automatic player set at the phase terminal', id);
+        }
         const count = node(target.count); const min = Number(count.min ?? 1); const max = Number(count.max ?? 1);
         if (!Number.isInteger(min) || !Number.isInteger(max) || min < 0 || min > max) issue('targets.count', 'Invalid target cardinality', id);
       }
@@ -1393,13 +2141,24 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
       const acceptedPaidCostCombatPower = isAcceptedRoundActiveAttackPaidCostCombatPowerAbility(a);
       const acceptedDeploymentDestinationReplacement = isAcceptedLowerVpLoneBattlefieldDeploymentAbility(a);
       const acceptedFaceUpCardsPerRound = isAcceptedStaticFaceUpCardsPerRoundAbility(a, 'authoring');
+      const boudicaCloseProtection = isBoudicaOpponentCloseProtection(a, cardId);
+      const atalantaBoar = isAtalantaBoarResidual(a, cardId);
+      if (id===ATALANTA_BOAR_RESIDUAL && !atalantaBoar) issue('ruleModifiers','Unsupported exact Atalanta Boar contract',id);
+      if (id === BOUDICA_CLOSE_PROTECTION && mode === 'automatic' && !boudicaCloseProtection) {
+        issue('ruleModifiers', 'Unsupported exact Boudica opponent close protection', id);
+      }
       for (const m of nodes(a.ruleModifiers)) {
+        if (atalantaBoar) continue; // All three nodes are consumed by the exact physical-source readers.
+        if ((m.id === 'set_engaged_opponent_strength_attack_power_zero' || id === 'sc-arthur-2.invisible-air') &&
+            !isAcceptedMagicResistanceIndependentModifierLifecycle(a, m, cardId)) {
+          issue('ruleModifiers', 'Unsupported exact Arthur Strength-zero modifier', id);
+        }
         const acceptedRewardModifier = acceptedStaticCombatRewardDistribution && m === nodes(a.ruleModifiers)[0];
         const acceptedPaidCostModifier = acceptedPaidCostCombatPower && m === nodes(a.ruleModifiers)[0];
         const acceptedDeploymentModifier = acceptedDeploymentDestinationReplacement && m === nodes(a.ruleModifiers)[0];
         const acceptedSkillUseForbid = classifyAcceptedSkillUseForbidModifier(m);
-        const acceptedCardCloseForbid = mode === 'automatic' && lifecycle.duration === 'this_round' &&
-          isAcceptedControlledCardCloseForbidModifier(m);
+        const acceptedCardCloseForbid = boudicaCloseProtection || (mode === 'automatic' && lifecycle.duration === 'this_round' &&
+          isAcceptedControlledCardCloseForbidModifier(m));
         const acceptedFaceUpPlayLimit = acceptedFaceUpCardsPerRound && m === nodes(a.ruleModifiers)[0];
         const acceptedCardPlayPhase = mode === 'automatic' && lifecycle.duration === 'while_card_active' &&
           str(m.rule) === 'card.playPhase' && str(m.operation) === 'add' && str(m.value) === 'combat' &&
@@ -1422,7 +2181,7 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
           (acceptedCardCloseForbid && m.rule === 'card_close') ||
           (acceptedFaceUpPlayLimit && m.rule === 'face_up_cards_per_round') ||
           (acceptedCardPlayPhase && m.rule === 'card.playPhase');
-        if (!operationSupported || (!ruleSupported && !isSameLocationAbilityImmunity(m))) issue('ruleModifiers', 'Unmapped rule or operation', id);
+        if (!operationSupported || (!ruleSupported && !isSameLocationAbilityImmunity(m) && m.rule!==ARTHUR_REVEAL_FORBID && m.rule!==SABER_HIDDEN_COST && m.rule!==ROBIN_BOW_HIDDEN_COST)) issue('ruleModifiers', 'Unmapped rule or operation', id);
         if (m.rule === 'skill_use' && acceptedSkillUseForbid === undefined) issue('ruleModifiers', 'Unsupported skill-use forbid selector shape', id);
         if (m.rule === 'card_close' && !acceptedCardCloseForbid) issue('ruleModifiers', 'Unsupported card-close forbid selector shape', id);
         if (m.rule === 'face_up_cards_per_round' && !acceptedFaceUpPlayLimit) issue('ruleModifiers', 'Unsupported face-up cards-per-round selector shape', id);
@@ -1448,7 +2207,7 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
         if (m.rule === 'effect_prevention' && (m.operation !== 'ignore' || node(m.priority).tier !== 'explicit_exception')) issue('ruleModifiers.priority', 'Prevention exception requires explicit_exception', id);
         const ruleIsPlayException = m.operation === 'ignore' && ['situation_restrictions', 'situation_play_forbid', 'skill_zone_mana_requirement', 'skill_zone_mana_at_least'].includes(str(m.rule));
         const ruleIsStaticException = m.operation === 'ignore' && ['netherworld_protection', 'opponent_ability_effects'].includes(str(m.rule));
-        const ruleIsLifecycleFree = (soloPlay && isSoloPlayRule(m)) || (['command_spell_phase', 'movement.reverse_arrows', 'deployment.requirement'].includes(str(m.rule)) && ['require', 'add'].includes(str(m.operation))) ||
+        const ruleIsLifecycleFree = boudicaCloseProtection || m.rule === SABER_HIDDEN_COST || m.rule === ROBIN_BOW_HIDDEN_COST || (soloPlay && isSoloPlayRule(m)) || (['command_spell_phase', 'movement.reverse_arrows', 'deployment.requirement'].includes(str(m.rule)) && ['require', 'add'].includes(str(m.operation))) ||
           ['ruler_seal.vp_reward', 'ruler_seal.first_option_add_attack_card'].includes(str(m.rule)) ||
           (m.rule === 'card.manaCost' && m.operation === 'add' && node(a.activation).trigger === 'while_active' && ['passive', 'residual'].includes(str(a.kind)));
         if (m.rule !== 'effect_prevention' && !ruleIsPlayException && !ruleIsStaticException && !ruleIsLifecycleFree && !acceptedRewardModifier && !lifecycle.duration && !node(m.lifecycle).duration) issue('ruleModifiers.lifecycle', 'Modifier requires lifecycle', id);
@@ -1457,7 +2216,7 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
         if (node(m.scope).object && !['source_card', 'this_card', 'attack_card', 'this_effect', 'engaged_opponents_same_battlefield', 'opponents_at_same_battlefield', 'all_players'].includes(str(node(m.scope).object))) issue('ruleModifiers.scope.object', 'Unmapped modifier scope', id);
         if (node(m.scope).controller && !['self', 'controller', 'engaged_opponents_same_battlefield', 'opponents_at_same_battlefield'].includes(str(node(m.scope).controller))) issue('ruleModifiers.scope.controller', 'Unmapped modifier controller', id);
         if (m.lifecycle && a.lifecycle && JSON.stringify(m.lifecycle) !== JSON.stringify(a.lifecycle) &&
-          !isAcceptedMagicResistanceIndependentModifierLifecycle(a, m) && !acceptedPaidCostModifier && !acceptedDeploymentModifier) {
+          !isAcceptedMagicResistanceIndependentModifierLifecycle(a, m, cardId) && !acceptedPaidCostModifier && !acceptedDeploymentModifier) {
           issue('ruleModifiers.lifecycle', 'Independent modifier lifecycles require a separate ongoing handler', id);
         }
       }
@@ -1497,7 +2256,7 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
       if (mode !== 'automatic') issue('execution.mode', str(execution.reason) || mode, id, mode as ExecutionMode);
       const candidateAbility: AuthoringAbility = { id, kind: str(a.kind), printedClause: str(a.printedClause), activation,
         ...(nodes(a.bindings).length ? {
-          bindings: nodes(a.bindings).map(entry => ({ id: str(entry.id), read: str(entry.read), ...(entry.readAt ? { readAt: str(entry.readAt) } : {}) })),
+          bindings: nodes(a.bindings).map(entry => ({ id: str(entry.id), read: str(entry.read), ...(entry.read === 'target.base_power' ? { targetRef: str(entry.targetRef) } : {}), ...(entry.readAt ? { readAt: str(entry.readAt) } : {}) })),
         } : {}),
 
         conditions: nodes(a.conditions), targets: nodes(a.targets), effects: nodes(a.effects),
@@ -1505,6 +2264,12 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
         ruleModifiers: nodes(a.ruleModifiers), creates: nodes(a.creates), lifecycle,
         responseWindow: { ...response, order: 'turn_order', passBehavior: 'decline_this_window' },
         limit, visibility: node(a.visibility), execution: { mode: mode as ExecutionMode, allowedOperations: allowed } };
+      if (candidateAbility.effects.some(e=>e.type==='create_modifier' && node(e.modifier).rule==='card.manaCost') &&
+          (!sourceReplayCostStep(candidateAbility) || nodes(raw.abilities).filter(candidate =>
+             nodes(candidate.effects).some(e => e.type === PHYSICAL_CARD_REPLAY_GROWTH_EFFECT ||
+               e.type === SOURCE_PLAY_VP_LOSS || e.type === 'create_modifier' && node(e.modifier).rule === 'card.manaCost')).length !== 1)) {
+        issue('effects', 'Permanent source cost uses a single unambiguous physical replay counter', id);
+      }
       if (containsDeckRecycleReplayGrowthPrivilegedNode(candidateAbility) && !isAcceptedDeckRecycleReplayGrowthAbility(candidateAbility)) {
         issue('effects', 'Unsupported deck recycle/replay/growth semantic shape', id);
       }
@@ -1545,15 +2310,72 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
       const phaseIssue = phaseTemplateIssue(candidateAbility);
       if (phaseIssue) issue('effects', phaseIssue, id);
       const approvedGroup = approvedAdvanceGroup(candidateAbility);
+      if ((id==='sc-arthur-2.hidden-name' || candidateAbility.ruleModifiers.some(m=>m.rule===ARTHUR_REVEAL_FORBID)) &&
+          !isArthurRevealForbid(candidateAbility,cardId)) issue('ruleModifiers','Unsupported exact Arthur true-name forbid contract',id);
+      if ((id==='sc-nero-3.emperor-privilege' || candidateAbility.effects.some(e=>e.type===NERO_ORDER)) &&
+          !isNeroPreparationOrder(candidateAbility,cardId)) issue('effects','Unsupported exact Nero preparation order contract',id);
+      for (const effect of [SABER_ARM_WIN,SABER_DECLARE_WIN]) {
+        if (candidateAbility.effects.some(e=>e.type===effect) && !isSaberExcaliburVictoryRoute(candidateAbility,cardId,effect))
+          issue('effects','Unsupported exact Saber Excalibur victory route',id);
+      }
+      if ((id==='sc-robin-3.hidden-cost' || candidateAbility.ruleModifiers.some(m=>m.rule===ROBIN_BOW_HIDDEN_COST)) &&
+          !isRobinBowHiddenCost(candidateAbility,cardId)) issue('ruleModifiers','Unsupported exact Robin Hood hidden cost contract',id);
+      if ((id===ROBIN_BOW_POISON || candidateAbility.effects.some(e=>e.type===ROBIN_BOW_EFFECT)) &&
+          !isRobinPoisonBow(candidateAbility,cardId) && !isComposedRobinPoisonBow(candidateAbility,cardId)) issue('effects','Unsupported exact Robin Hood poison bow contract',id);
+      if ((id===BOUDICA_OATH_ADVANCE || candidateAbility.effects.some(e=>e.type===BOUDICA_OATH_ARM)) &&
+        !isBoudicaOathAdvance(candidateAbility,cardId)) issue('effects','Unsupported exact Boudica Oath Sword advance contract',id);
+
+
+
+
+      if ((id === MORDRED_HELM_PLAY || candidateAbility.effects.some(effect => effect.type === MORDRED_HELM_EFFECT)) &&
+          !isMordredHelmPlay(candidateAbility,cardId)) issue('effects','Unsupported exact Mordred helm continuation',id);
+      if ((id === MORDRED_LOSS_REFUND || candidateAbility.effects.some(effect => effect.type === MORDRED_REFUND_EFFECT)) &&
+          !isMordredLossRefund(candidateAbility,cardId)) issue('effects','Unsupported exact Mordred battle-loss refund',id);
+    if (id===BOUDICA_OATH_LOSS && !isBoudicaOathLoss(candidateAbility,cardId))
+        issue('effects','Unsupported exact Boudica Oath Sword battle-loss clause',id);
+      if ((candidateAbility.effects.some(effect=>effect.type===ENKIDU_ARMAMENT_STACK_EFFECT || effect.targetRef===ENKIDU_ARMAMENT_HAND) ||
+        candidateAbility.targets.some(target=>target.id===ENKIDU_ARMAMENT_HAND)) && !isEnkiduArmamentStack(candidateAbility,cardId))
+        issue('effects','Unsupported exact Enkidu armament stack contract',id);
+      if ((candidateAbility.effects.some(effect=>effect.type===ENKIDU_ARMAMENT_DISCARD_EFFECT || effect.targetRef===ENKIDU_ARMAMENT_PREFIX) ||
+        candidateAbility.targets.some(target=>target.id===ENKIDU_ARMAMENT_PREFIX)) && !isEnkiduArmamentDiscard(candidateAbility,cardId))
+        issue('effects','Unsupported exact Enkidu armament discard contract',id);
+      if ((id===MEDUSA_BELLEROPHON_ABILITY || candidateAbility.effects.some(e=>e.type===MEDUSA_BELLEROPHON_EFFECT) ||
+          candidateAbility.targets.some(t=>t.id===MEDUSA_BELLEROPHON_TARGET)) && !isMedusaBellerophon(candidateAbility,cardId))
+        issue("effects","Unsupported exact Medusa Bellerophon contract",id);
+      if ((id===ENKIDU_ENUMA || candidateAbility.targets.some(t=>t.id===ENKIDU_ENUMA_OPTION || t.id===ENKIDU_ENUMA_COMPANION) ||
+          JSON.stringify(candidateAbility.effects).includes(ENKIDU_ENUMA_DOUBLE) || JSON.stringify(candidateAbility.effects).includes(ENKIDU_ENUMA_LOCK)) &&
+          !isEnkiduEnuma(candidateAbility,cardId)) issue('effects','Unsupported revised Enkidu Enuma Elish choice',id);
+      if ((id===ENKIDU_CHAINS_ABILITY || candidateAbility.effects.some(e=>e.type===ENKIDU_CHAINS_EFFECT)) &&
+          !isEnkiduChains(candidateAbility,cardId)) issue('effects','Unsupported exact Enkidu Chains of Heaven contract',id);
+      if ((id==='sc-shuten-3.bone-collector' || candidateAbility.effects.some(e=>e.type===SHUTEN_DECK_EFFECT)) &&
+          !isShutenDeckFraction(candidateAbility,cardId)) issue('effects','Unsupported exact Shuten deck fraction contract',id);
+      if ((id==='sc-shuten-2.delirium' || candidateAbility.effects.some(e=>e.type===SHUTEN_DELIRIUM)) &&
+        !isShutenDelirium(candidateAbility,cardId)) issue('effects','Unsupported exact Shuten Delirium contract',id);
+
+    if (candidateAbility.effects.some(e=>[SHUTEN_PLACE,SHUTEN_RETURN,SHUTEN_PAYOUT].includes(str(e.type))) &&
+          !isShutenBanquetAbility(candidateAbility,cardId)) issue('effects','Unsupported exact Shuten banquet contract',id);
+      if ((id==='sc-saber-2.hidden-cost'||candidateAbility.ruleModifiers.some(m=>m.rule===SABER_HIDDEN_COST)) &&
+          !isSaberWindHiddenCost(candidateAbility,cardId)) issue('ruleModifiers','Unsupported exact Saber hidden cost contract',id);
+      const excaliburGrowth = isArthurExcaliburGrowth(candidateAbility,cardId);
+      if (candidateAbility.effects.some(e=>e.type===ARTHUR_GROWTH) && !excaliburGrowth)
+        issue('effects', 'Unsupported exact Arthur Excalibur growth contract', id);
       if (candidateAbility.targets.some(target => Array.isArray(node(target.scope).zone) &&
           (!approvedGroup || target.id !== approvedGroup.target) &&
-          !hasTemporaryCopyTarget(candidateAbility, target.id) &&
+          !excaliburGrowth && !hasTemporaryCopyTarget(candidateAbility, target.id) &&
           !candidateAbility.effects.some(e => e.type === 'add_attribute_basic_from_hand_or_deck_as_residual_until_loss' && str(e.target) === target.id))) {
         issue('targets.scope.zone', 'Union target zones are only supported by the exact approved advance-group contract', id);
       }
       if (isControllerSkillManaExceptionCandidate(candidateAbility) && !isAcceptedControllerSkillManaException(candidateAbility)) issue('ruleModifiers', 'Unsupported controller skill mana exception shape', id);
       if (isActualLossPowerCandidate(candidateAbility) && !lowerActualLossPower(candidateAbility)) issue('effects', 'Unsupported actual-loss power sequence', id);
-      if (isPrivateOptionalHandPlayInteractionCandidate(candidateAbility) && !isPrivateOptionalHandPlayInteractionSemantic(candidateAbility) &&
+      const neroFire=cardId==='servant.nero.skill.sc-nero-2' && isNeroPrimordialFire(candidateAbility);
+      if (candidateAbility.targets.some(target=>target.distinctBasePower!==undefined && typeof target.distinctBasePower!=='boolean' ||
+          target.distinctBasePower===true && !neroFire))
+        issue('targets.distinctBasePower','Distinct base-power requires the verified private Nero draw/play/remove contract',id);
+      const okitaFlag=isOkitaSincerityFlag(candidateAbility,cardId);
+      if (id==='sc-okita-1.sincerity-flag' && !okitaFlag) issue('interaction.gateway','Unsupported exact Sincerity Flag play/draw contract',id);
+      if (id===OKITA_HAORI_ABILITY && !isOkitaHaoriSchedule(candidateAbility,cardId)) issue('effects','Unsupported exact Haori schedule contract',id);
+      if (!okitaFlag && !neroFire && isPrivateOptionalHandPlayInteractionCandidate(candidateAbility) && !isPrivateOptionalHandPlayInteractionSemantic(candidateAbility) &&
           !isAcceptedSelectedHandPowerAbility(candidateAbility)) {
         issue('interaction.gateway', 'Unsupported private optional hand-play interaction semantic shape', id);
       }
@@ -1607,6 +2429,9 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
       if (containsOwnerSelfNode(candidateAbility) && !isSourcePlayVpLossAbility(candidateAbility) && !isTemporaryConcealmentAbility(candidateAbility)) {
         issue('ownerSelf.gateway', 'Unsupported physical play count or temporary concealment ability', id);
       }
+      if (containsTimedGlobalResourceSuppression(a) && !isAcceptedTimedGlobalResourceSuppression(candidateAbility)) {
+        issue('effects','Timed resource suppression requires its exact action-phase reversal shell',id);
+      }
       if (containsBattleLuckCloseDrawPlayNode(candidateAbility) && !isAcceptedBattleLuckCloseDrawPlayAbility(candidateAbility)) {
         issue('battleCloseDrawPlay.gateway', 'Unsupported battle close/refund/draw/immediate-play semantic', id);
       }
@@ -1621,7 +2446,9 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
     if (abilities.some(isOuterGodLifeAbilityCandidate) && face.semanticCategory !== OUTER_GOD_LIFE_CATEGORY) {
       issue('cardFace.semanticCategory', 'Outer-God-Life relational abilities require semanticCategory=outer_god_life');
     }
-    cards[cardId] = { id: cardId, name: str(raw.name), cardType: str(raw.cardType), cardFace: face,
+    cards[cardId] = { id: cardId, name: str(raw.name), cardType: str(raw.cardType), cardFace: weakness
+      ? {...face,zoneMoveReplacement:raw.zoneMoveReplacement,combatHandRule:raw.combatHandRule}
+      : face,
       playTiming: timing, playRequirements: nodes(raw.playRequirements), abilities,
       ...(initialPlacement === 'outside_game' && str(raw.cardType) === 'master_skill' && str(root.id).startsWith('master.')
         ? { initialPlacement: 'outside_game' as const }

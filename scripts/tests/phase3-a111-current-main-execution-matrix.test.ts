@@ -16,8 +16,9 @@ describe('P3-E04-A111 current-main execution matrix', () => {
     ]);
     expect(matrix.allowedBatchOverlapIds).toEqual(matrix.acceptedBatchOverlapIds);
     expect(matrix.missingAcceptedIds).toEqual([]);
-    expect(matrix.missingGeneratedRegistryIds).toHaveLength(82);
-    for (const id of ['servant.hassan.skill.sc-hassan-1', 'servant.muramasa.skill.sc-muramasa-3', 'servant.stheno.skill.sc-stheno-1']) {
+    expect(matrix.missingGeneratedRegistryIds).toHaveLength(80);
+    for (const id of ['servant.hassan.skill.sc-hassan-1', 'servant.muramasa.skill.sc-muramasa-3', 'servant.stheno.skill.sc-stheno-1',
+      'servant.hassanser.skill.sc-hassanser-1', 'servant.kotarou.skill.sc-kotarou-1']) {
       expect(matrix.missingGeneratedRegistryIds).not.toContain(id);
       expect(matrix.identities.find(entry => entry.canonicalIdentityId === id)?.generatedRegistryPresent).toBe(true);
     }

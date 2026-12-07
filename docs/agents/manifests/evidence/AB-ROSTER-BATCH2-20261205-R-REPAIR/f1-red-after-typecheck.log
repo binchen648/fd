@@ -1,0 +1,52 @@
+
+> fd-prototype@0.1.0 test:client
+> npm test --workspace @fd/client -- --run src/prototype/v3/sandbox/V3RosterSandbox.test.tsx
+
+
+> @fd/client@0.1.0 test
+> vitest --config vitest.config.ts --run src/prototype/v3/sandbox/V3RosterSandbox.test.tsx
+
+
+ RUN  v3.2.7 D:/fd-validation/fd-batch2-r-repair-012dcda4-20261205/apps/client
+
+ ❯ src/prototype/v3/sandbox/V3RosterSandbox.test.tsx (3 tests | 1 failed) 582ms
+   × V3RosterSandbox — Candidate Pool & 7-Seat Mandatory Setup > loads the production roster and starts a Session with every selectable servant 10ms
+     → expected [ …(46) ] to have a length of 36 but got 46
+   ✓ V3RosterSandbox — Candidate Pool & 7-Seat Mandatory Setup > parses an external B-track candidate authoring JSON for browser-local preview 1ms
+   ✓ V3RosterSandbox — Candidate Pool & 7-Seat Mandatory Setup > blocks starting match until all 7 seats have unique compiled Masters & Servants, then launches live hotseat table  570ms
+[test-performance] client: 0 exceed recorded old budgets; 0 regressions among 0 comparable completed baselines; 0 non-comparable observations. D:\fd-validation\fd-batch2-r-repair-012dcda4-20261205\artifacts\test-performance\client.json
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/prototype/v3/sandbox/V3RosterSandbox.test.tsx > V3RosterSandbox — Candidate Pool & 7-Seat Mandatory Setup > loads the production roster and starts a Session with every selectable servant
+AssertionError: expected [ …(46) ] to have a length of 36 but got 46
+
+- Expected
++ Received
+
+- 36
++ 46
+
+ ❯ src/prototype/v3/sandbox/V3RosterSandbox.test.tsx:15:27
+     13|     const pool = loadCompiledCandidatePool();
+     14|     expect(pool.masters).toHaveLength(7);
+     15|     expect(pool.servants).toHaveLength(36);
+       |                           ^
+     16|     expect(pool.servants.some(servant => servant.id === 'servant.albio…
+     17|     expect(pool.servants.some(servant => servant.id === 'servant.melus…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 2 passed (3)
+   Start at  20:52:43
+   Duration  6.77s (transform 2.00s, setup 327ms, collect 2.89s, tests 582ms, environment 931ms, prepare 187ms)
+
+npm error Lifecycle script `test` failed with error:
+npm error code 1
+npm error path D:\fd-validation\fd-batch2-r-repair-012dcda4-20261205\apps\client
+npm error workspace @fd/client@0.1.0
+npm error location D:\fd-validation\fd-batch2-r-repair-012dcda4-20261205\apps\client
+npm error command failed
+npm error command C:\WINDOWS\system32\cmd.exe /d /s /c vitest --config vitest.config.ts --run src/prototype/v3/sandbox/V3RosterSandbox.test.tsx

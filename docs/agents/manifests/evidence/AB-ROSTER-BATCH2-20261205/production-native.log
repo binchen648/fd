@@ -1,0 +1,32 @@
+
+ RUN  v3.2.7 D:/fd-validation/fd-roster-batch2-integrated-20261205
+
+ ✓ packages/rules/tests/regression/runtime-oberon-first-activation-x.test.ts (16 tests) 5942ms
+   ✓ native first activation fixes permanent round X > records a normal early activation before any later true-name event (existing numeric source, no new formula dependency)  340ms
+   ✓ native first activation fixes permanent round X > pays printed3mana, fixes actual power2, and keeps2 after round3 and restore  829ms
+   ✓ native first activation fixes permanent round X > earlier ordinary activation survives closure, later disclosure and another reopen  324ms
+   ✓ native first activation fixes permanent round X > rejects an active first-X source with a missing or future ledger during restore  639ms
+   ✓ native first activation fixes permanent round X > a newly activated physical copy gets its own round and dissolution cleans only its ledger  331ms
+   ✓ native first activation fixes permanent round X > nested native effects retain earliest X, award finite VP through actual declaration and restore  1130ms
+   ✓ native first activation fixes permanent round X > numeric legacy sources with nested native effects emit finite rewards instead of NaN  419ms
+ ✓ packages/rules/tests/regression/runtime-ability-only-admission.test.ts (43 tests) 4931ms
+   ✓ explicit ability-only source admission > preserves compiled candidate identity through restore and rejects integrity tampering  417ms
+ ✓ packages/rules/tests/regression/runtime-cannon-round-bonus.test.ts (9 tests) 2686ms
+   ✓ King's Cannon signed Runtime contract > passes the real compiler for the unchanged Cannon skill  349ms
+   ✓ King's Cannon signed Runtime contract > pays and closes a controlled active prerequisite, including a borrowed one  305ms
+   ✓ King's Cannon signed Runtime contract > rejects a missing-control or unaffordable play without changing state  337ms
+   ✓ King's Cannon signed Runtime contract > draws after normal preparation once, including after signed restore  907ms
+   ✓ King's Cannon signed Runtime contract > allows a regular batch of 2 cards when the bonus is available  305ms
+   ✓ King's Cannon signed Runtime contract > allows a regular batch of 3 cards when the bonus is available  320ms
+ ✓ packages/rules/tests/regression/golden-card-content-pipeline.test.ts (2 tests) 1501ms
+   ✓ Phase 2 golden-card compiled-content pipeline > initializes MatchSession from the versioned compiled definitions  455ms
+   ✓ Phase 2 golden-card compiled-content pipeline > consumes requirements, offers, effects, and lifecycle through MatchSession  1044ms
+ ✓ packages/rules/tests/regression/runtime-a-f04-advance-facedown.test.ts (4 tests) 748ms
+ ✓ packages/rules/tests/regression/batch2-production-roster.test.ts (2 tests) 2671ms
+   ✓ all ten compile into a real seven-seat startup and restore with the exact three printed skills and original 12-card deck  2641ms
+ ✓ packages/rules/tests/regression/medea-production-roster.test.ts (5 tests) 475ms
+
+ Test Files  7 passed (7)
+      Tests  81 passed (81)
+   Start at  20:03:44
+   Duration  25.65s (transform 1.32s, setup 0ms, collect 4.09s, tests 18.95s, environment 1ms, prepare 797ms)

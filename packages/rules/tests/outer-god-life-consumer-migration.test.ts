@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
+import { assertFullPlaytestArchive, assertNotInPlaytest } from './migration-archive-assertions';
 import * as rules from '../src/index';
 import type { GameState } from '../src/schema/game';
 import { createSeededGameState } from '../src/tools/seeded-state';
@@ -105,9 +106,10 @@ describe('P3 R67 Outer-God-Life consumer migration', () => {
       if (member.owner === 'servant.hokusai') {
         expect(manifest).toContain(`data/authoring/servants/${member.owner}.json`);
         expect(generated).toContain(member.id);
+      } else if (member.owner === 'servant.molay') {
+        assertFullPlaytestArchive(ROOT, member.owner, member.id);
       } else {
-        expect(manifest).not.toContain(`data/authoring/servants/${member.owner}.json`);
-        expect(generated).not.toContain(member.id);
+        assertNotInPlaytest(ROOT, member.owner, member.id);
       }
     }
   });

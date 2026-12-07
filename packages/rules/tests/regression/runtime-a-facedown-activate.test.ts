@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import * as rules from '../../src/index';
 
@@ -275,34 +276,64 @@ describe('A-FACEDOWN-ACTIVATE: Leonidas S3, Kotarou S2/S3, Hijikata S2/S3 primit
     expect(kot.session.dispatchPlayerAction('p1', { type: 'activate_ability', cardInstanceId: 'c-fd', abilityId: 'fixture.hidden.action.cost2.gain-vp' }).ok).toBe(false);
   });
 
-  it('Kotarou S3: settles face-down stratagems at controller battlefield, steals 2 VP from each weaker opponent (0 if none), and discards all stratagems', () => {
+  it('Kotarou S3 settles native Stratagem selections only, steals up to 2 VP from each weaker local opponent, and discards local Stratagems', () => {
     const { session, state } = setup();
+    const archive = JSON.parse(readFileSync('data/authoring/servants/servant.kotarou.playtest.json', 'utf8'));
+    const loaded = rules.loadAuthoringJson(archive);
+    expect(loaded.report).toEqual([]);
+    state.abilityRuntime!.pack.cards[kotS3Id] = loaded.cards[kotS3Id]!;
+    state.players[0]!.servantCardId = 'servant.kotarou';
+    state.currentSituationModifiers = [];
+    state.eventPlacements = [];
+    state.modeState = {};
     state.players[0]!.vp = 0;
-    state.players[1]!.vp = 3; // p2 has stratagem power 3 (< p1's 5) -> loses 2 VP
-    state.players[2]!.vp = 1; // p3 has no stratagem (power 0 < 5) -> loses 1 VP (clamped)
-    state.players[3]!.vp = 5; // p4 at shinto -> untouched
+    state.players[1]!.vp = 3;
+    state.players[2]!.vp = 1;
+    state.players[3]!.vp = 5;
+    state.round = { roundNumber: 1, activePhase: 'action', prioritySeat: 1, startingSeat: 1 };
 
+    const hand = (instanceId: string, definitionId: string, playerId: string) =>
+      ({ instanceId, definitionId, ownerPlayerId: playerId, controllerPlayerId: playerId, zone: 'hand' as const,
+        visibility: { scope: 'owner_only' as const, ownerPlayerId: playerId } });
     state.cards = [
-      { instanceId: 'c-kot-s3', definitionId: kotS3Id, ownerPlayerId: 'p1', controllerPlayerId: 'p1', zone: 'attack_area', visibility: { scope: 'public' } },
-      { instanceId: 'c-p1-策', definitionId: 'fixture.basic.str.p5', ownerPlayerId: 'p1', controllerPlayerId: 'p1', zone: 'attack_area', visibility: { scope: 'owner_only', ownerPlayerId: 'p1' } },
-      { instanceId: 'c-p2-策', definitionId: 'fixture.basic.qck.p3', ownerPlayerId: 'p2', controllerPlayerId: 'p2', zone: 'attack_area', visibility: { scope: 'owner_only', ownerPlayerId: 'p2' } },
-      { instanceId: 'c-p4-策', definitionId: 'fixture.basic.qck.p3', ownerPlayerId: 'p4', controllerPlayerId: 'p4', zone: 'attack_area', visibility: { scope: 'owner_only', ownerPlayerId: 'p4' } },
+      { ...hand('c-kot-s3', kotS3Id, 'p1'), zone: 'skill' },
+      hand('c-pair', 'fixture.basic.qck.p3', 'p1'),
+      hand('c-p1-plan', 'fixture.basic.str.p5', 'p1'),
+      hand('c-p1-spare', 'fixture.basic.qck.p3', 'p1'),
+      hand('c-p2-plan', 'fixture.basic.qck.p3', 'p2'),
+      hand('c-p3-pass', 'fixture.basic.qck.p3', 'p3'),
+      hand('c-p4-plan', 'fixture.basic.qck.p3', 'p4'),
+      { ...hand('c-ordinary-hidden', 'fixture.basic.str.p5', 'p2'), zone: 'attack_area' },
     ];
-    state.abilityRuntime!.cardState['c-kot-s3'] = { active: true, faceDown: false, playedRound: 1, revealedByFaceUpPlay: true };
-    state.abilityRuntime!.cardState['c-p1-策'] = { active: false, faceDown: true, playedRound: 1 };
-    state.abilityRuntime!.cardState['c-p2-策'] = { active: false, faceDown: true, playedRound: 1 };
-    state.abilityRuntime!.cardState['c-p4-策'] = { active: false, faceDown: true, playedRound: 1 };
+    state.abilityRuntime!.cardState['c-ordinary-hidden'] = { active: false, faceDown: true, playedRound: 1 };
+    rules.initializeActionTurns(state);
+    const act = (playerId: string, command: Parameters<typeof session.dispatchPlayerAction>[1]) => {
+      const result = session.dispatchPlayerAction(playerId, command);
+      expect(result.ok, JSON.stringify({ rejection: result.rejection, command, diagnostics: result.view.playDiagnostics })).toBe(true);
+    };
+    act('p1', { type: 'skip_normal_move' });
+    act('p1', { type: 'stage_attack_card', cardInstanceId: 'c-kot-s3' });
+    act('p1', { type: 'stage_attack_card', cardInstanceId: 'c-pair' });
+    act('p1', { type: 'confirm_staged_attack' });
+    for (const [chooser, selection] of [['p1', ['c-p1-plan']], ['p2', ['c-p2-plan']], ['p3', []], ['p4', ['c-p4-plan']]] as const) {
+      const decision = state.abilityRuntime!.pendingDecision!;
+      expect(decision?.controllerId).toBe(chooser);
+      act(chooser, { type: 'choose_target', decisionId: decision.id, selectedIds: [...selection] });
+    }
+    expect(state.abilityRuntime!.pendingDecision).toBeUndefined();
+    expect(state.abilityRuntime!.cardState['c-p1-plan']?.faceDown).toBe(true);
 
-    const act = session.dispatchPlayerAction('p1', { type: 'activate_ability', cardInstanceId: 'c-kot-s3', abilityId: `${kotS3Id}.settle-stratagems` });
-    expect(act.ok, JSON.stringify(act.rejection)).toBe(true);
-
-    expect(state.players[0]!.vp).toBe(3); // +2 from p2, +1 from p3
-    expect(state.players[1]!.vp).toBe(1);
-    expect(state.players[2]!.vp).toBe(0);
-    expect(state.players[3]!.vp).toBe(5); // different battlefield untouched
-    expect(state.cards.find(c => c.instanceId === 'c-p1-策')!.zone).toBe('discard');
-    expect(state.cards.find(c => c.instanceId === 'c-p2-策')!.zone).toBe('discard');
-    expect(state.cards.find(c => c.instanceId === 'c-p4-策')!.zone).toBe('attack_area');
+    state.round.activePhase = 'battle';
+    state.round.prioritySeat = 1;
+    act('p1', { type: 'activate_ability', cardInstanceId: 'c-kot-s3', abilityId: `${kotS3Id}.settle-stratagems` });
+    expect(state.players.slice(0, 4).map(player => player.vp)).toEqual([3, 1, 0, 5]);
+    const zone = (id: string) => state.cards.find(card => card.instanceId === id)?.zone;
+    expect(zone('c-p1-plan')).toBe('discard');
+    expect(zone('c-p2-plan')).toBe('discard');
+    expect(zone('c-p3-pass')).toBe('hand');
+    expect(zone('c-p4-plan')).toBe('attack_area');
+    expect(zone('c-ordinary-hidden')).toBe('attack_area');
+    expect(state.abilityRuntime!.cardState['c-ordinary-hidden']?.faceDown).toBe(true);
   });
 
   it('Hijikata S3: detects distinct-attribute basic attacks, removes source skill, replaces all hand cards with 2 out-of-game Berserker cards, and survives restore', () => {

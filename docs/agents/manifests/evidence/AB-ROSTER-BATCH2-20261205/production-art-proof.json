@@ -1,0 +1,248 @@
+[
+  {
+    "id": "servant.molay",
+    "source": "chm-extract/图包/ScreenShot_2025-10-31_212220_261.png",
+    "sha256": "9c409f342806d868bcee53ad184dc04e540462cdf7af718b2e2b8a8567392994",
+    "publicPath": "apps/client/public/assets/fd/real/production-servants/servant.molay.png"
+  },
+  {
+    "id": "servant.molay.skill.sc-molay-1",
+    "source": "chm-extract/图包/ScreenShot_2025-10-31_212225_006.png",
+    "sha256": "faa548d8619e57d8bd4176645abb0188ebf32158144e7cc5d93e9c4131c2a0fe",
+    "publicPath": "apps/client/public/assets/fd/real/production-servants/servant.molay.skill.sc-molay-1.png"
+  },
+  {
+    "id": "servant.molay.skill.sc-molay-2",
+    "source": "chm-extract/图包/ScreenShot_2025-10-31_212230_198.png",
+    "sha256": "fbbbef2a865274a3ae1763e63ecae9d45a4acfc8001bc20541eafba792ee0ac9",
+    "publicPath": "apps/client/public/assets/fd/real/production-servants/servant.molay.skill.sc-molay-2.png"
+  },
+  {
+    "id": "servant.molay.skill.sc-molay-3",
+    "source": "chm-extract/图包/ScreenShot_2025-10-31_212235_878.png",
+    "sha256": "77dbeee3365ffc0bcaddd0aa00e8c49f4fd8f9d48f6ce35ab9aaecfe47db70f1",
+    "publicPath": "apps/client/public/assets/fd/real/production-servants/servant.molay.skill.sc-molay-3.png"
+  },
+  {
+    "id": "servant.molay.skill.sc-molay-4",
+    "source": "chm-extract/图包/ScreenShot_2025-10-31_212245_957.png",
+    "sha256": "6fc595fa1e255248513001d4a92be2298ee5327d4bd8035117d7a1b7c8aa40f9",
+    "publicPath": "apps/client/public/assets/fd/real/production-servants/servant.molay.skill.sc-molay-4.png"
+  },
+  {
+    "id": "servant.nursery",
+    "source": "chm-extract/图包/ScreenShot_2025-11-01_194526_258.png",
+    "sha256": "031d2d7f9789fe6de8a0bf63b1c16cbe2c92426f8e68cab9e9b78fed4160e39f",
+    "publicPath": "apps/client/public/assets/fd/real/production-servants/servant.nursery.png"
+  },
+  {
+    "id": "servant.nursery.skill.sc-nursery-2",
+    "source": "chm-extract/图包/ScreenShot_2025-11-01_194535_378.png",
+    "sha256": "dbca7566c847fe958c31b90f24b07961f75bb4e221e2e57807434baca4818fa0",
+    "publicPath": "apps/client/public/assets/fd/real/production-servants/servant.nursery.skill.sc-nursery-2.png"
+  },
+  {
+    "id": "servant.nursery.skill.sc-nursery-1",
+    "source": "chm-extract/图包/ScreenShot_2025-11-01_194530_547.png",
+    "sha256": "9f86db3839850c2f2435f471c94ee6391bd2bc42fc01e14a5d1f37fe9e854a18",
+    "publicPath": "apps/client/public/assets/fd/real/production-servants/servant.nursery.skill.sc-nursery-1.png"
+  },
+  {
+    "id": "servant.nursery.skill.sc-nursery-3",
+    "source": "chm-extract/图包/ScreenShot_2025-11-01_194539_827.png",
+    "sha256": "0ff76fb7328460792264249404de952d8dd2ff4fe6d158dee0d68b749a8a25fe",
+    "publicPath": "apps/client/public/assets/fd/real/production-servants/servant.nursery.skill.sc-nursery-3.png"
+  },
+  {
+    "id": "servant.ryouma",
+    "source": "chm-extract/图包/ScreenShot_2025-11-01_165452_703.png",
+    "sha256": "a6c3f2a779832f62d120580eae5a1f8b40da0f1123a174c3a390bb3d0af73766",
+    "publicPath": "apps/client/public/assets/fd/real/production-servants/servant.ryouma.png"
+  },
+  {
+    "id": "servant.ryouma.skill.sc-ryouma-1",
+    "source": "chm-extract/图包/ScreenShot_2025-11-01_165503_133.png",
+    "sha256": "1eec4eda8213ce61c1195c77c8c1776eccb7787c45ae67f3ba399e2b86f56db1",
+    "publicPath": "apps/client/public/assets/fd/real/production-servants/servant.ryouma.skill.sc-ryouma-1.png"
+  },
+  {
+    "id": "servant.ryouma.skill.sc-ryouma-2",
+    "source": "chm-extract/图包/ScreenShot_2025-11-01_165508_645.png",
+    "sha256": "bb7ca2e8011d20208bc24b239cf89d4e40874c8d956c47e1847a7c9c83c0075d",
+    "publicPath": "apps/client/public/assets/fd/real/production-servants/servant.ryouma.skill.sc-ryouma-2.png"
+  },
+  {
+    "id": "servant.ryouma.skill.sc-ryouma-3",
+    "source": "chm-extract/图包/ScreenShot_2025-11-01_165458_028.png",
+    "sha256": "cffea04ba997e5bac21efb61ef652fe8664bb224ebcffb3754b34489b1bf27d9",
+    "publicPath": "apps/client/public/assets/fd/real/production-servants/servant.ryouma.skill.sc-ryouma-3.png"
+  },
+  {
+    "id": "servant.kotarou",
+    "source": "chm-extract/图包/ScreenShot_2025-11-01_214039_230.png",
+    "sha256": "62fdfd89f6bff06569dbec85447c1a03153e89496ab5dd5b3d9b9cb9adda850c",
+    "publicPath": "apps/client/public/assets/fd/real/production-servants/servant.kotarou.png"
+  },
+  {
+    "id": "servant.kotarou.skill.sc-kotarou-1",
+    "source": "chm-extract/图包/ScreenShot_2025-10-30_192723_203.png",
+    "sha256": "a3d64f0d01da5ee20bf6946ace623282a018ae4e5a9a2d206f3392158a43a82b",
+    "publicPath": "apps/client/public/assets/fd/real/production-servants/servant.kotarou.skill.sc-kotarou-1.png"
+  },
+  {
+    "id": "servant.kotarou.skill.sc-kotarou-2",
+    "source": "chm-extract/图包/ScreenShot_2025-11-01_214048_463.png",
+    "sha256": "50e23ff995f2f2ffb50673f85649a8c7748306b7fdeb4d11e0be920e77f5fc00",
+    "publicPath": "apps/client/public/assets/fd/real/production-servants/servant.kotarou.skill.sc-kotarou-2.png"
+  },
+  {
+    "id": "servant.kotarou.skill.sc-kotarou-3",
+    "source": "chm-extract/图包/ScreenShot_2025-11-01_214043_807.png",
+    "sha256": "36506524b97e3ada27ac7fdd262ee1d8fff51ee4b80709c2382200b59de448eb",
+    "publicPath": "apps/client/public/assets/fd/real/production-servants/servant.kotarou.skill.sc-kotarou-3.png"
+  },
+  {
+    "id": "servant.orion",
+    "source": "chm-extract/图包/ScreenShot_2025-11-01_155844_810.png",
+    "sha256": "7eb5c950dd5f9f77a31410fde304e05c453b2eab3480645b2c6839f5a621f028",
+    "publicPath": "apps/client/public/assets/fd/real/production-servants/servant.orion.png"
+  },
+  {
+    "id": "servant.orion.skill.sc-orion-3",
+    "source": "chm-extract/图包/ScreenShot_2025-11-01_155858_948.png",
+    "sha256": "ef8c2956c023ecc821ef8bc3ec8720126307aaca0743243bd2d442d28e07380b",
+    "publicPath": "apps/client/public/assets/fd/real/production-servants/servant.orion.skill.sc-orion-3.png"
+  },
+  {
+    "id": "servant.orion.skill.sc-orion-2",
+    "source": "chm-extract/图包/ScreenShot_2025-11-01_155854_020.png",
+    "sha256": "aeded582edfc057456d0e97ea0cf89450dbe2be3f6cc09236ed75263c5b4777d",
+    "publicPath": "apps/client/public/assets/fd/real/production-servants/servant.orion.skill.sc-orion-2.png"
+  },
+  {
+    "id": "servant.orion.skill.sc-orion-1",
+    "source": "chm-extract/图包/ScreenShot_2025-11-01_155849_419.png",
+    "sha256": "60ddbd25c8d171a77262e23f1fb11cedcf21e59b09f716450ebdc73fc8c15f1a",
+    "publicPath": "apps/client/public/assets/fd/real/production-servants/servant.orion.skill.sc-orion-1.png"
+  },
+  {
+    "id": "servant.edison",
+    "source": "chm-extract/图包/ScreenShot_2025-11-01_193342_724.png",
+    "sha256": "d7163773b258285ab879e57530b1e3d7955058546cfdb33eb7d9b3202bfe9d6b",
+    "publicPath": "apps/client/public/assets/fd/real/production-servants/servant.edison.png"
+  },
+  {
+    "id": "servant.edison.skill.sc-edison-1",
+    "source": "chm-extract/图包/ScreenShot_2025-11-01_193352_212.png",
+    "sha256": "ab6b536444d447ba8b92c2ec78bad364403a0494c6f20bfe75635eab25ec89e8",
+    "publicPath": "apps/client/public/assets/fd/real/production-servants/servant.edison.skill.sc-edison-1.png"
+  },
+  {
+    "id": "servant.edison.skill.sc-edison-2",
+    "source": "chm-extract/图包/ScreenShot_2025-11-01_193347_357.png",
+    "sha256": "652a958777dfd9bb448197bf366bd89a6c100b638aac4197a2de4bf5429a6e59",
+    "publicPath": "apps/client/public/assets/fd/real/production-servants/servant.edison.skill.sc-edison-2.png"
+  },
+  {
+    "id": "servant.edison.skill.sc-edison-3",
+    "source": "chm-extract/图包/ScreenShot_2025-11-01_193357_019.png",
+    "sha256": "4f776a15cfcaaa1909efaf768f05fbbd8168775af3328f3f720e44428a570032",
+    "publicPath": "apps/client/public/assets/fd/real/production-servants/servant.edison.skill.sc-edison-3.png"
+  },
+  {
+    "id": "servant.hassanser",
+    "source": "chm-extract/图包/ScreenShot_2025-11-01_212704_168.png",
+    "sha256": "63858ecbcb6a1efdb38337eaf9fa0502aa94afb14388c225f963e28299a1932e",
+    "publicPath": "apps/client/public/assets/fd/real/production-servants/servant.hassanser.png"
+  },
+  {
+    "id": "servant.hassanser.skill.sc-hassanser-1",
+    "source": "chm-extract/图包/ScreenShot_2025-10-30_192723_203.png",
+    "sha256": "a3d64f0d01da5ee20bf6946ace623282a018ae4e5a9a2d206f3392158a43a82b",
+    "publicPath": "apps/client/public/assets/fd/real/production-servants/servant.hassanser.skill.sc-hassanser-1.png"
+  },
+  {
+    "id": "servant.hassanser.skill.sc-hassanser-3",
+    "source": "chm-extract/图包/ScreenShot_2025-11-01_212713_719.png",
+    "sha256": "2cd9be9e2f1e7d9a1d8d6831132ccbb50d1c4a361f43c6b8dc86907a19e9f93b",
+    "publicPath": "apps/client/public/assets/fd/real/production-servants/servant.hassanser.skill.sc-hassanser-3.png"
+  },
+  {
+    "id": "servant.hassanser.skill.sc-hassanser-2",
+    "source": "chm-extract/图包/ScreenShot_2025-11-01_212708_728.png",
+    "sha256": "5de49cdf19f3d3fe106e2dcd55f429f37a81e78132db688090030111495956a2",
+    "publicPath": "apps/client/public/assets/fd/real/production-servants/servant.hassanser.skill.sc-hassanser-2.png"
+  },
+  {
+    "id": "servant.leonidas",
+    "source": "chm-extract/图包/ScreenShot_2025-11-01_112453_015.png",
+    "sha256": "12b2d42374b57198a358e55a63026758cedeef061be32d2c36354cbc5ae4bdb6",
+    "publicPath": "apps/client/public/assets/fd/real/production-servants/servant.leonidas.png"
+  },
+  {
+    "id": "servant.leonidas.skill.sc-leonidas-1",
+    "source": "chm-extract/图包/ScreenShot_2025-11-01_112507_343.png",
+    "sha256": "d1bed2818d8feb4951952ca242e6b2314e110ea40fd2c377efbbd70e7b08bda2",
+    "publicPath": "apps/client/public/assets/fd/real/production-servants/servant.leonidas.skill.sc-leonidas-1.png"
+  },
+  {
+    "id": "servant.leonidas.skill.sc-leonidas-2",
+    "source": "chm-extract/图包/ScreenShot_2025-11-01_112457_783.png",
+    "sha256": "6d4012389b4b74c1f951ee86508ad8d31a0bf274477dbf618e228f10df09edae",
+    "publicPath": "apps/client/public/assets/fd/real/production-servants/servant.leonidas.skill.sc-leonidas-2.png"
+  },
+  {
+    "id": "servant.leonidas.skill.sc-leonidas-3",
+    "source": "chm-extract/图包/ScreenShot_2025-11-01_112502_447.png",
+    "sha256": "c7d9ef2d44d72cbcb7532cb444aad48e4c00f9c87a685bd46982241eb8265d2e",
+    "publicPath": "apps/client/public/assets/fd/real/production-servants/servant.leonidas.skill.sc-leonidas-3.png"
+  },
+  {
+    "id": "servant.scathach",
+    "source": "chm-extract/图包/ScreenShot_2025-11-01_111549_681.png",
+    "sha256": "0bcc1faadd01167a539af0ae957a58bf8921188f8b260ffd6a1f89185ab91a2f",
+    "publicPath": "apps/client/public/assets/fd/real/production-servants/servant.scathach.png"
+  },
+  {
+    "id": "servant.scathach.skill.sc-scathach-2",
+    "source": "chm-extract/图包/ScreenShot_2025-10-31_220521_545.png",
+    "sha256": "9c95bec6f0484e01fba96cafd5dd88b7a78ade8ab17a9a64929e6b2fe46713c1",
+    "publicPath": "apps/client/public/assets/fd/real/production-servants/servant.scathach.skill.sc-scathach-2.png"
+  },
+  {
+    "id": "servant.scathach.skill.sc-scathach-3",
+    "source": "chm-extract/图包/ScreenShot_2025-10-31_220508_065.png",
+    "sha256": "9af7d05307df87c1fcf74d6b5c31df5f2f6fb45702ee7aa56a4caa006b4d4b54",
+    "publicPath": "apps/client/public/assets/fd/real/production-servants/servant.scathach.skill.sc-scathach-3.png"
+  },
+  {
+    "id": "servant.scathach.skill.sc-scathach-1",
+    "source": "chm-extract/图包/ScreenShot_2025-11-01_111556_808.png",
+    "sha256": "05a862fb8e2e19b2b46722b49e1e29da152203679547614d9451d4edb60a1e9c",
+    "publicPath": "apps/client/public/assets/fd/real/production-servants/servant.scathach.skill.sc-scathach-1.png"
+  },
+  {
+    "id": "servant.nobunaga",
+    "source": "chm-extract/图包/ScreenShot_2025-11-01_154316_524.png",
+    "sha256": "e043a2e29336c02be4db2ceb13fbb94be281e522817b7d0bfc5916c9cf9e83d5",
+    "publicPath": "apps/client/public/assets/fd/real/production-servants/servant.nobunaga.png"
+  },
+  {
+    "id": "servant.nobunaga.skill.sc-nobunaga-3",
+    "source": "chm-extract/图包/ScreenShot_2025-11-01_154325_429.png",
+    "sha256": "9ad60984549b202bfe2768c2b77fb289a42431ad46593fc9c9523ad4a8c54c1e",
+    "publicPath": "apps/client/public/assets/fd/real/production-servants/servant.nobunaga.skill.sc-nobunaga-3.png"
+  },
+  {
+    "id": "servant.nobunaga.skill.sc-nobunaga-2",
+    "source": "chm-extract/图包/ScreenShot_2025-11-01_154330_365.png",
+    "sha256": "e5cf57304a12bfed8e20051e74f292e72595b96d68a9953f9bcae1c9ab63bf5f",
+    "publicPath": "apps/client/public/assets/fd/real/production-servants/servant.nobunaga.skill.sc-nobunaga-2.png"
+  },
+  {
+    "id": "servant.nobunaga.skill.sc-nobunaga-1",
+    "source": "chm-extract/图包/ScreenShot_2025-11-01_154320_892.png",
+    "sha256": "eed2ef2b2e60ab9b9c9bf0b06d0a345c4ed9b2e06ae175d5cc5bd544974afc3d",
+    "publicPath": "apps/client/public/assets/fd/real/production-servants/servant.nobunaga.skill.sc-nobunaga-1.png"
+  }
+]

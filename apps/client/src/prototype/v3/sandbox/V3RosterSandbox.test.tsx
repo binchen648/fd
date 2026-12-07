@@ -12,8 +12,30 @@ describe('V3RosterSandbox — Candidate Pool & 7-Seat Mandatory Setup', () => {
   it('loads the production roster and starts a Session with every selectable servant', () => {
     const pool = loadCompiledCandidatePool();
     expect(pool.masters).toHaveLength(7);
-    expect(pool.servants).toHaveLength(26);
+    expect(pool.servants).toHaveLength(46);
+    expect(pool.servants.some(servant => servant.id === 'servant.albion')).toBe(false);
+    expect(pool.servants.some(servant => servant.id === 'servant.melusine')).toBe(true);
+    expect(pool.servants.some(servant => servant.id === 'servant.sasaki')).toBe(true);
+    expect(pool.servants.some(servant => servant.id === 'servant.carmilla')).toBe(true);
+    expect(pool.servants.some(servant => servant.id === 'servant.skadi')).toBe(true);
+    expect(pool.servants.some(servant => servant.id === 'servant.tezcat')).toBe(true);
+    expect(pool.servants.some(servant => servant.id === 'servant.valkyrie')).toBe(true);
+    expect(pool.servants.some(servant => servant.id === 'servant.hijikata')).toBe(true);
+    expect(pool.servants.some(servant => servant.id === 'servant.morgan')).toBe(true);
+    expect(pool.servants.some(servant => servant.id === 'servant.nitocris')).toBe(true);
     const ids = pool.servants.map(servant => servant.id);
+    expect(ids).toEqual(expect.arrayContaining([
+      'servant.orion',
+      'servant.hassanser',
+      'servant.leonidas',
+      'servant.scathach',
+      'servant.nobunaga',
+      'servant.edison',
+      'servant.kotarou',
+      'servant.nursery',
+      'servant.ryouma',
+      'servant.molay',
+    ]));
     for (let offset = 0; offset < ids.length; offset += 7) {
       const group = ids.slice(offset, offset + 7);
       const startingServantIds = [...group, ...ids.filter(id => !group.includes(id))].slice(0, 7);

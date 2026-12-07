@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as rules from '../../src/index';
+import tortureOriginal from '../fixtures/carmilla-torture-combat-source.json';
 
 const nobuS2Id = 'servant.nobunaga.skill.sc-nobunaga-2';
 const carmillaS3Id = 'servant.carmilla.skill.sc-carmilla-3';
@@ -371,4 +372,64 @@ describe('A-CBT-POST-BATTLE: POOL40 combat settlement primitives (Nobunaga S2, C
     const scored = rules.applyBattleScoring(restored.state);
     expect(scored.nextState.players[0]!.vp - restored.state.players[0]!.vp).toBe(4);
   });
+});
+
+it('full printed Carmilla S3 excludes the successful combat Torture target and still steals from an eligible weaker loser', () => {
+  const {session,state}=setup();
+  const abilityId=carmillaS3Id+'.steal-weaker-loser';
+  const tortureId='servant.carmilla.skill.sc-carmilla-2';
+  const tortureAbilityId=tortureId+'.activate-opponent-dark-attack';
+  const exactText='战斗阶段：战斗结束后，偷取一名合计威力低于你的你战斗中的败者3点战果。你无法偷取你使用了【拷问技术】的战斗阶段能力的玩家。';
+  const original=makePool40CombatArchive().cards.find(c=>c.id===carmillaS3Id)!;
+  const source=rules.loadAuthoringJson({
+    schemaVersion:'fd-card-authoring-v1',id:'fixture.carmilla.full-s3',name:'Full print S3 only',
+    cards:[{...original,abilities:original.abilities.map(a=>({...a,kind:'optional_trigger',printedClause:exactText,
+      responseWindow:{opens:'after_battle_ended',order:'turn_order',passBehavior:'decline_this_window'}}))},
+      ...tortureOriginal.cards],
+  });
+  expect(source.report).toEqual([]);
+  Object.assign(state.abilityRuntime!.pack.cards,source.cards);
+  const actor='p1', excluded='p2', eligible='p3';
+  state.players[0]!.servantCardId='servant.carmilla';
+  for (const p of state.players) {
+    p.locationId=[actor,excluded,eligible].includes(p.id)?'miyama_town':'magic_workshop';
+    p.vp=5;
+  }
+  state.cards=([
+    ['iron',carmillaS3Id,actor,'attack_area'],['torture',tortureId,actor,'attack_area'],
+    ['weak-locked','fixture.nonmagic.p2',excluded,'hand'],['weak-actor-companion','fixture.nonmagic.p2',excluded,'hand'],['weak-legal','fixture.nonmagic.p2',eligible,'attack_area'],
+  ] as const).map(([instanceId,definitionId,ownerPlayerId,zone])=>({instanceId,definitionId,ownerPlayerId,controllerPlayerId:ownerPlayerId,zone,visibility:{scope:'public'}}));
+  state.abilityRuntime!.cardState=Object.fromEntries(state.cards.map(c=>[c.instanceId,{active:c.zone==='attack_area',faceDown:false,playedRound:1}]));
+  state.round.activePhase='action';
+  state.round.prioritySeat=2;
+  rules.initializeActionTurns(state);
+  expect(session.dispatchPlayerAction(excluded,{type:'skip_normal_move'}).ok).toBe(true);
+  for(const cardInstanceId of ['weak-locked','weak-actor-companion']){
+    expect(session.dispatchPlayerAction(excluded,{type:'stage_attack_card',cardInstanceId,faceDown:cardInstanceId==='weak-locked'}).ok).toBe(true);
+  }
+  expect(session.dispatchPlayerAction(excluded,{type:'confirm_staged_attack'}).ok).toBe(true);
+  rules.advanceAbilityPhase(state,'battle',state.round.roundNumber);
+  state.round.prioritySeat=1;
+  expect(session.dispatchPlayerAction(actor,{type:'activate_ability',cardInstanceId:'torture',abilityId:tortureAbilityId}).ok).toBe(true);
+  const dark=session.getPlayerView(actor).legalActions.find(a=>a.type==='choose_target')!;
+  const hiddenSlot='hidden-field-'+state.cards.findIndex(c=>c.instanceId==='weak-locked');
+  expect(dark.candidates).toEqual([hiddenSlot]);
+  expect(session.dispatchPlayerAction(actor,{type:'choose_target',decisionId:dark.decisionId,selectedIds:[hiddenSlot]}).ok).toBe(true);
+  expect(state.abilityRuntime!.events).toContainEqual(expect.objectContaining({type:'carmilla_torture_combat_resolved',cardInstanceId:'weak-locked',details:{round:String(state.round.roundNumber),affectedControllerId:excluded}}));
+  state.round.prioritySeat=7;
+  state.eventPlacements=[];
+  state.currentSituationModifiers=[];
+  const pass=session.passPriority('p7');
+  expect(pass.ok,JSON.stringify(pass.rejection)).toBe(true);
+  const action=session.getPlayerView(actor).legalActions.find(a=>a.type==='resolve_response'&&a.abilityId===abilityId)!;
+  expect(action).toBeDefined();
+  expect(session.dispatchPlayerAction(actor,action).ok).toBe(true);
+  const pick=session.getPlayerView(actor).legalActions.find(a=>a.type==='choose_target')!;
+  expect(pick?.candidates).toEqual([eligible]);
+  const before=state.players.map(p=>p.vp);
+  expect(session.dispatchPlayerAction(actor,{type:'choose_target',decisionId:pick.decisionId,selectedIds:[excluded]}).ok).toBe(false);
+  expect(state.players.map(p=>p.vp)).toEqual(before);
+  expect(session.dispatchPlayerAction(actor,{type:'choose_target',decisionId:pick.decisionId,selectedIds:[eligible]}).ok).toBe(true);
+  expect(state.players.find(p=>p.id===excluded)!.vp).toBe(before[1]);
+  expect(state.players.find(p=>p.id===eligible)!.vp).toBe(before[2]!-3);
 });

@@ -1,0 +1,432 @@
+{
+  "imageOrder": [
+    "apps/client/public/assets/fd/real/production-servants/servant.nitocris.png",
+    "apps/client/public/assets/fd/real/production-servants/servant.nitocris.skill.sc-nitocris-1.png",
+    "apps/client/public/assets/fd/real/production-servants/servant.nitocris.skill.sc-nitocris-2.png",
+    "apps/client/public/assets/fd/real/production-servants/servant.nitocris.skill.sc-nitocris-3.png"
+  ],
+  "schemaVersion": "fd-card-authoring-v1",
+  "archiveType": "servant_skill_card_archive",
+  "id": "servant.nitocris",
+  "name": "尼托克丽丝",
+  "class": "Caster",
+  "cards": [
+    {
+      "id": "servant.nitocris.skill.sc-nitocris-1",
+      "name": "冥府神的伟业",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.nitocris"
+      },
+      "printedText": "你拥有的魔力少于8点也可使用此牌。\n埃及魔术-行动阶段：三倍化你的地利。若你赢得战斗，选择一张该战斗中的事件牌，你不获得该事件牌提供的战果，改为获得等同于此战果点数的魔力并将该事件牌【埋葬】于此牌下。",
+      "cardFace": {
+        "typeLabel": "魔术",
+        "attributes": [
+          "魔术"
+        ],
+        "cost": 2,
+        "basePower": 2
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [],
+      "abilities": [
+        {
+          "id": "sc-nitocris-1.egyptian-magic",
+          "kind": "phase_action",
+          "printedClause": "埃及魔术-行动阶段：三倍化你的地利。若你赢得战斗，选择一张该战斗中的事件牌，你不获得该事件牌提供的战果，改为获得等同于此战果点数的魔力并将该事件牌【埋葬】于此牌下。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window",
+            "requiresSourceState": "active"
+          },
+          "conditions": [
+            {
+              "type": "source_owned"
+            }
+          ],
+          "targets": [],
+          "cost": [],
+          "creates": [],
+          "ruleModifiers": [],
+          "effects": [
+            {
+              "type": "create_modifier",
+              "modifier": {
+                "type": "terrain_multiplier",
+                "target": "controller",
+                "value": 3,
+                "duration": "this_round"
+              }
+            }
+          ],
+          "lifecycle": {},
+          "limit": {},
+          "visibility": {},
+          "responseWindow": {
+            "order": "turn_order",
+            "passBehavior": "decline_this_window"
+          },
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "source": {
+        "jsonPath": "references/fate-domination-b2f9fa1/src/content/generated/legacy-content.json#servant.nitocris.skill.sc-nitocris-1",
+        "sourceSha256": "f52adc1426805e9cb5908ab79eea8b0d3f2f51d589cc243e04a6a1c1ff56bb66",
+        "printedTextSha256": "a3e1f4ba59401c7eeea1af4b640b4c87057c3f197ef531a3f718df79bd1d685d",
+        "sourceRefs": [
+          {
+            "kind": "chm",
+            "document": "FD全卡图鉴V2.0.chm",
+            "category": "servant/english",
+            "page": "尼托克丽丝.htm",
+            "locator": "从者/魔术师/英文版/尼托克丽丝.htm"
+          },
+          {
+            "kind": "development-image",
+            "document": "Fate_Domination-开发版",
+            "category": "servant",
+            "page": "images/servants/尼托克丽丝.png",
+            "locator": "servant.nitocris/尼托克丽丝"
+          }
+        ],
+        "htmPath": "chm-extract/尼托克丽丝.htm",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.nitocris.skill.sc-nitocris-1.png",
+        "imageSha256": "6d521c2755a74624820be5a713942f33f229898288f4015ef06a71db2668635c",
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "servant.nitocris.skill.sc-nitocris-2",
+      "aliases": [
+        "sc_nitocris_2"
+      ],
+      "legacyId": "sc_nitocris_2",
+      "name": "冥镜宝典",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.nitocris"
+      },
+      "printedText": "【真名解放】\n你无法于本回合【埋葬】事件牌。\n行动阶段：将任意张被【埋葬】的事件牌放置于你所在的战场，你获得等于它们合计战果点数的合计威力。\n战斗阶段：令所有交战对手【败北】。",
+      "cardFace": {
+        "typeLabel": "魔术/宝具",
+        "attributes": [
+          "魔术",
+          "宝具"
+        ],
+        "cost": 9,
+        "basePower": 2
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "id": "sc-nitocris-2.true-name-release",
+          "kind": "declaration_reveal",
+          "printedClause": "【真名解放】",
+          "activation": {
+            "trigger": "on_use_declared",
+            "requiresSourceState": "active"
+          },
+          "effects": [
+            {
+              "type": "reveal_information",
+              "subject": "controller.servant",
+              "scope": "servant_package"
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "sc-nitocris-2.return-buried-events",
+          "kind": "phase_action",
+          "printedClause": "行动阶段：将任意张被【埋葬】的事件牌放置于你所在的战场，你获得等于它们合计战果点数的合计威力。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window",
+            "requiresSourceState": "active"
+          },
+          "conditions": [
+            {
+              "type": "controller_at_battlefield"
+            }
+          ],
+          "targets": [],
+          "effects": [],
+          "limit": {
+            "type": "per_round",
+            "uses": 1,
+            "scope": "this_card"
+          },
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "sc-nitocris-2.combat-defeat-all",
+          "kind": "phase_action",
+          "printedClause": "战斗阶段：令所有交战对手【败北】。",
+          "activation": {
+            "phase": "combat",
+            "opens": "controller_combat_action_window",
+            "requiresSourceState": "active"
+          },
+          "conditions": [
+            {
+              "type": "controller_at_battlefield"
+            }
+          ],
+          "targets": [
+            {
+              "id": "engaged_opponents",
+              "type": "player",
+              "selector": "engaged_opponents_same_battlefield",
+              "selection": "all",
+              "count": {
+                "min": 1,
+                "max": 6
+              }
+            }
+          ],
+          "effects": [
+            {
+              "type": "apply_defeat_status",
+              "targetRef": "engaged_opponents"
+            }
+          ],
+          "limit": {
+            "type": "per_round",
+            "uses": 1,
+            "scope": "this_card"
+          },
+          "execution": {
+            "mode": "automatic"
+          }
+        }
+      ],
+      "source": {
+        "jsonPath": "references/fate-domination-b2f9fa1/src/content/generated/legacy-content.json#servant.nitocris.skill.sc-nitocris-2",
+        "sourceRefs": [
+          {
+            "kind": "chm",
+            "document": "FD全卡图鉴V2.0.chm",
+            "category": "servant/english",
+            "page": "尼托克丽丝.htm",
+            "locator": "从者/魔术师/英文版/尼托克丽丝.htm"
+          },
+          {
+            "kind": "development-image",
+            "document": "Fate_Domination-开发版",
+            "category": "servant",
+            "page": "images/servants/尼托克丽丝.png",
+            "locator": "servant.nitocris/尼托克丽丝"
+          }
+        ],
+        "htmPath": "chm-extract/尼托克丽丝.htm",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.nitocris.skill.sc-nitocris-2.png",
+        "imageSha256": "364247bf4fbe85be3f0168d8c472297aef561dac973b295a36bf20347951ec64",
+        "reviewedAgainstImage": true,
+        "printedTextSha256": "6b07070a06d32f07cef3c39936ad8520d655a853bbad0b0945a61e4030df563f"
+      }
+    },
+    {
+      "id": "servant.nitocris.skill.sc-nitocris-3",
+      "name": "天空神的宠爱",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.nitocris"
+      },
+      "printedText": "【真名解放】\n圣祭-行动阶段：每有一张被【埋葬】的事件牌，你获得1点战果。\n战斗阶段：你无视【败北】效果。",
+      "cardFace": {
+        "typeLabel": "特殊",
+        "attributes": [
+          "特殊"
+        ],
+        "cost": 3,
+        "basePower": 4
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "id": "sc-nitocris-3.true-name-release",
+          "kind": "declaration_reveal",
+          "printedClause": "【真名解放】",
+          "activation": {
+            "trigger": "on_use_declared",
+            "requiresSourceState": "active"
+          },
+          "effects": [
+            {
+              "type": "reveal_information",
+              "subject": "controller.servant",
+              "scope": "servant_package"
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "sc-nitocris-3.holy-festival",
+          "kind": "phase_action",
+          "printedClause": "圣祭-行动阶段：每有一张被【埋葬】的事件牌，你获得1点战果。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window",
+            "requiresSourceState": "active"
+          },
+          "conditions": [],
+          "targets": [],
+          "cost": [],
+          "creates": [],
+          "ruleModifiers": [],
+          "effects": [
+            {
+              "type": "adjust_victory_points",
+              "amount": 1
+            }
+          ],
+          "lifecycle": {},
+          "limit": {},
+          "visibility": {},
+          "responseWindow": {
+            "order": "turn_order",
+            "passBehavior": "decline_this_window"
+          },
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "sc-nitocris-3.combat-ignore-defeat",
+          "kind": "phase_action",
+          "printedClause": "战斗阶段：你无视【败北】效果。",
+          "activation": {
+            "phase": "combat",
+            "opens": "controller_combat_action_window",
+            "requiresSourceState": "active"
+          },
+          "conditions": [],
+          "targets": [],
+          "cost": [],
+          "creates": [],
+          "effects": [],
+          "ruleModifiers": [
+            {
+              "rule": "immune_to_defeat",
+              "operation": "add",
+              "scope": {
+                "subject": "controller"
+              }
+            }
+          ],
+          "lifecycle": {
+            "duration": "this_round"
+          },
+          "limit": {},
+          "visibility": {},
+          "responseWindow": {
+            "order": "turn_order",
+            "passBehavior": "decline_this_window"
+          },
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/尼托克丽丝.htm",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.nitocris.skill.sc-nitocris-3.png",
+        "imageSha256": "4b222b3f5df521f38c6ddd62a3d3fec56e4378935ace3e5ef3b166e638d77f67",
+        "reviewedAgainstImage": true,
+        "printedTextSha256": "bf7dab5f82ec53bebc7f16fd90578782d80ed2a85504f1d1b10146f94386841e"
+      }
+    }
+  ],
+  "deck": [
+    {
+      "cardId": "card.cardq1"
+    },
+    {
+      "cardId": "card.cardq1"
+    },
+    {
+      "cardId": "card.cardq2"
+    },
+    {
+      "cardId": "card.cardq2"
+    },
+    {
+      "cardId": "card.carda2"
+    },
+    {
+      "cardId": "card.carda3"
+    },
+    {
+      "cardId": "card.carda3"
+    },
+    {
+      "cardId": "card.carda3"
+    },
+    {
+      "cardId": "card.carda4"
+    },
+    {
+      "cardId": "card.carda4"
+    },
+    {
+      "cardId": "card.cardpreparation"
+    },
+    {
+      "cardId": "card.cardpreparation"
+    }
+  ],
+  "openQuestions": [],
+  "adapterNotes": [
+    "原始人物与 3 张技能图逐张核对，完整牌组 12 张。",
+    "2026-12-05 裁定：公共池 6、两位胜者原各拿 3，尼托埋葬牌面 1 的事件后为 3 战果和 1 魔力，另一位仍为 3。实现保留其他胜者共享战果，尼托本人按移除所选事件后的池取整，魔力按牌面战果点数。",
+    "战场叠放与单人折算由权威回合结算记录；S2 选已埋葬实体，不复制事件，弹窗仅对应玩家可见。"
+  ],
+  "sources": {
+    "htmPath": "chm-extract/尼托克丽丝.htm",
+    "characterImagePath": "chm-extract/图包/ScreenShot_2025-11-01_194442_635.png",
+    "characterImageSha256": "4a78aa0fd1260e323d847dea759048c9c2d7da98c72ddd33f1707236027fba0e"
+  },
+  "sourcePolicy": {
+    "htmPath": "chm-extract/尼托克丽丝.htm",
+    "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.nitocris.png",
+    "imageSha256": "4a78aa0fd1260e323d847dea759048c9c2d7da98c72ddd33f1707236027fba0e",
+    "reviewedAgainstImage": true
+  },
+  "authoringStatus": "INTEGRATION_CANDIDATE_UNREGISTERED"
+}

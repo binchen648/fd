@@ -184,10 +184,15 @@ describe('P3 S R76 Nursery consumer migration', () => {
     expect(state).toEqual(before);
   });
 
-  it('keeps this standalone migration outside product pack/generated outputs', () => {
+  it('registers the complete Nursery archive, not the standalone migration', () => {
     const manifest = readFileSync(resolve(ROOT, 'data/packs/fd-playtest-v1/pack.json'), 'utf8');
     const generated = readFileSync(resolve(ROOT, 'data/generated/fd-playtest-v1.content-library.json'), 'utf8');
     expect(manifest).not.toContain('data/authoring/servants/servant.nursery.json');
-    expect(generated).not.toContain(ID);
+    expect(manifest).toContain('data/authoring/servants/servant.nursery.playtest.json');
+    const library = JSON.parse(generated);
+    const skills = library.rules.characters[OWNER].cardIds.filter((id: string) => library.rules.cards[id].initialZone === 'skill');
+    expect(skills).toHaveLength(3);
+    expect(skills).toContain(ID);
+    expect(library.rules.cards[ID].abilities.map((ability: { id: string }) => ability.id)).toContain('memory-playground');
   });
 });

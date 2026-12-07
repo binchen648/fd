@@ -1,0 +1,10 @@
+
+ RUN  v3.2.7 D:/fd-validation/fd-roster-batch2-integrated-20261205
+
+ ✓ packages/rules/tests/regression/mana-transaction-cold-import.test.ts (1 test) 1479ms
+   ✓ registers Mana Transaction semantics when starting from compiler-first  1478ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  20:03:39
+   Duration  1.83s (transform 875ms, setup 0ms, collect 34ms, tests 1.48s, environment 0ms, prepare 100ms)

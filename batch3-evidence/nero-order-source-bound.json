@@ -1,0 +1,477 @@
+{
+  "schemaVersion": "fd-card-authoring-v1",
+  "archiveType": "servant_skill_card_archive",
+  "id": "servant.nero",
+  "name": "尼禄·克劳狄乌斯",
+  "class": "Saber",
+  "cards": [
+    {
+      "id": "servant.nero.skill.sc-nero-1",
+      "aliases": [
+        "sc_nero_1"
+      ],
+      "legacyId": "sc_nero_1",
+      "name": "邀至心荡神驰的黄金剧场",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.nero"
+      },
+      "printedText": "【真名解放】\n残留：每当你赢得战斗时，你得到此牌生效后回合数的战果。若你没有赢得战斗，于回合结束时关闭此牌。",
+      "cardFace": {
+        "typeLabel": "特殊/宝具",
+        "attributes": [
+          "特殊",
+          "宝具"
+        ],
+        "cost": 7,
+        "basePower": 6
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "id": "golden-theater-win-reward",
+          "kind": "residual",
+          "printedClause": "残留：每当你赢得战斗时，你得到此牌生效后回合数的战果",
+          "activation": {
+            "trigger": "after_controller_wins_battle",
+            "requiresSourceState": "active"
+          },
+          "conditions": [
+            {
+              "type": "source_active"
+            }
+          ],
+          "targets": [],
+          "effects": [
+            {
+              "type": "adjust_victory_points",
+              "player": "controller",
+              "amount": {
+                "var": "source_card_active_round_count"
+              }
+            }
+          ],
+          "cost": [],
+          "creates": [],
+          "ruleModifiers": [],
+          "lifecycle": {
+            "duration": "while_active",
+            "starts": "immediate",
+            "cleanup": "remain_active"
+          },
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {
+            "revealsTrueName": true,
+            "revealTiming": "on_use_declared",
+            "revealScope": "servant_package"
+          },
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "golden-theater-close-on-no-win",
+          "kind": "residual",
+          "printedClause": "若你没有赢得战斗，于回合结束时关闭此牌",
+          "activation": {
+            "trigger": "round_end",
+            "requiresSourceState": "active"
+          },
+          "conditions": [
+            {
+              "type": "source_active"
+            },
+            {
+              "type": "player_flag_number_not_current_round",
+              "key": "combatWinRound"
+            }
+          ],
+          "targets": [],
+          "effects": [
+            {
+              "type": "close_source_card"
+            }
+          ],
+          "cost": [],
+          "creates": [],
+          "ruleModifiers": [],
+          "lifecycle": {
+            "duration": "while_active",
+            "cleanup": "remain_active"
+          },
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic"
+          }
+        }
+      ],
+      "phase3Evidence": {
+        "f1Commit": "59f145434695d29bdd17e4cb3adc887e84182377",
+        "f1SourceReferences": [
+          {
+            "kind": "chm",
+            "document": "FD全卡图鉴V2.0.chm",
+            "category": "servant/english",
+            "page": "尼禄·克劳狄乌斯.htm",
+            "locator": "从者/剑士/英文版/尼禄·克劳狄乌斯.htm"
+          },
+          {
+            "kind": "development-image",
+            "document": "Fate_Domination-开发版",
+            "category": "servant",
+            "page": "images/servants/尼禄·克劳狄乌斯.png",
+            "locator": "servant.nero/尼禄·克劳狄乌斯"
+          }
+        ],
+        "f1ClauseSources": [
+          {
+            "document": "src/content/authoring/cards.json",
+            "locator": "skillCards[17].abilities[0].printedClause",
+            "sha256": "107c5565a029baec317ec995e49c5936aaa9bae2be0d093e1d895507d31fb7c3"
+          },
+          {
+            "document": "src/content/authoring/cards.json",
+            "locator": "skillCards[17].abilities[1].printedClause",
+            "sha256": "f70b15b49681932cb6a636e3efcaf38fc8456c1a1167f4fc61ee405e9ef6a3c9"
+          }
+        ],
+        "f1FullPrintedTextSha256": "037586179bc5beaa08b9722fefcd87fc11137eee9b469d6493cb11e4e08b74b2",
+        "referenceStaticMetadata": {
+          "commit": "b2f9fa15fba07c63530bbf4612b03b8b704755f9",
+          "legacySkillId": "sc_nero_1",
+          "class": "Saber",
+          "cost": 7,
+          "basePower": 6,
+          "legacyRequirement": 8,
+          "typeLabel": "特殊/宝具",
+          "attributes": [
+            "特殊",
+            "宝具"
+          ]
+        },
+        "canonicalSkillZoneManaRequirement": {
+          "value": 8,
+          "authority": "final_rules_9.4",
+          "note": "Locked Reference requirement is consistent; current authoring uses the accepted explicit skill-zone threshold."
+        },
+        "acceptedContracts": {
+          "battleWinTrigger": "accepted after_controller_wins_battle gateway",
+          "victoryPointResource": "accepted adjust_victory_points Resource Numeric",
+          "sourceActiveRoundCount": "P3-R84/FB2-40",
+          "currentRoundCombatWinAbsence": "P3-R85/FB2-41",
+          "closeSourceCard": "CARD_ACTION_CLOSE",
+          "trueNameRelease": "GENERIC_VISIBILITY structural revealsTrueName"
+        }
+      },
+      "source": {
+        "htmPath": "chm-extract/尼禄·克劳狄乌斯.htm",
+        "imagePath": "batch3-evidence/nero-art/ScreenShot_2025-10-31_183222_455.png",
+        "imageSha256": "9b8317ca81a9f1e1d435f0ba60ea8f748f92668ad0e9bbb8dfbdef36f3958ad5",
+        "imageIndex": 4,
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "servant.nero.skill.sc-nero-2",
+      "name": "陨铁之鞴",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.nero"
+      },
+      "printedText": "【真名解放】\n原初之火-行动阶段：抽2张牌，从手牌中打出任意张基础威力不同的攻击，然后将手牌中剩余的牌移除游戏。",
+      "cardFace": {
+        "typeLabel": "迅捷/宝具",
+        "cost": 4,
+        "basePower": 1,
+        "attributes": [
+          "迅捷",
+          "宝具"
+        ]
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "chm",
+          "document": "FD全卡图鉴V2.0.chm",
+          "category": "servant/english",
+          "page": "尼禄·克劳狄乌斯.htm",
+          "locator": "从者/剑士/英文版/尼禄·克劳狄乌斯.htm"
+        },
+        {
+          "kind": "development-image",
+          "document": "Fate_Domination-开发版",
+          "category": "servant",
+          "page": "images/servants/尼禄·克劳狄乌斯.png",
+          "locator": "servant.nero/尼禄·克劳狄乌斯"
+        }
+      ],
+      "abilities": [
+        {
+          "id": "sc-nero-2.reveal",
+          "kind": "declaration_reveal",
+          "printedClause": "【真名解放】",
+          "activation": {
+            "trigger": "on_use_declared",
+            "requiresSourceState": "active"
+          },
+          "effects": [
+            {
+              "type": "reveal_information",
+              "subject": "controller.servant",
+              "scope": "servant_package"
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "sc-nero-2.primordial-fire",
+          "kind": "phase_action",
+          "printedClause": "原初之火-行动阶段：抽2张牌，从手牌中打出任意张基础威力不同的攻击，然后将手牌中剩余的牌移除游戏。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window",
+            "requiresSourceState": "active"
+          },
+          "targets": [
+            {
+              "id": "selected_attacks",
+              "type": "card_instance",
+              "scope": {
+                "zone": "hand",
+                "owner": "controller",
+                "controller": "self"
+              },
+              "count": {
+                "min": 0,
+                "max": 9007199254740991
+              },
+              "visibility": "private_to_controller",
+              "distinctBasePower": true,
+              "constraints": [
+                {
+                  "type": "is_attack"
+                }
+              ]
+            }
+          ],
+          "effects": [
+            {
+              "type": "draw_cards",
+              "count": 2
+            },
+            {
+              "type": "play_selected_cards",
+              "target": "selected_attacks"
+            },
+            {
+              "type": "move_all_remaining",
+              "from": "hand",
+              "to": {
+                "zone": "removed_from_game"
+              }
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/尼禄·克劳狄乌斯.htm",
+        "imagePath": "batch3-evidence/nero-art/ScreenShot_2025-10-31_183226_992.png",
+        "imageSha256": "c115eaaa8cfed98d7bd44c7b1dd0763ecd91538d54f1328340ce02e8e05bdc64",
+        "imageIndex": 3,
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "servant.nero.skill.sc-nero-3",
+      "name": "皇帝特权",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.nero"
+      },
+      "printedText": "准备阶段/被动：你可以花费2魔力选择在本轮将自己的玩家顺位调至第一或最后一位，这不会影响其他玩家的行动顺序。",
+      "cardFace": {
+        "typeLabel": "被动",
+        "cost": 0,
+        "basePower": 0,
+        "attributes": []
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "abilities": [
+        {
+          "id": "sc-nero-3.emperor-privilege",
+          "kind": "passive",
+          "printedClause": "准备阶段/被动：你可以花费2魔力选择在本轮将自己的玩家顺位调至第一或最后一位，这不会影响其他玩家的行动顺序。",
+          "activation": {
+            "phase": "preparation"
+          },
+          "conditions": [
+            {
+              "type": "or",
+              "conditions": [
+                {
+                  "type": "source_card_in_zone",
+                  "zone": "hand"
+                },
+                {
+                  "type": "source_card_in_zone",
+                  "zone": "skill"
+                }
+              ]
+            }
+          ],
+          "targets": [
+            {
+              "id": "position",
+              "type": "choice",
+              "count": {
+                "min": 1,
+                "max": 1
+              },
+              "options": [
+                {
+                  "id": "first",
+                  "label": "本回合第一位"
+                },
+                {
+                  "id": "last",
+                  "label": "本回合最后一位"
+                }
+              ]
+            }
+          ],
+          "cost": [],
+          "limit": {
+            "type": "per_round",
+            "uses": 1,
+            "scope": "this_card"
+          },
+          "effects": [
+            {
+              "type": "schedule_round_turn_order_position",
+              "target": "position"
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "chm",
+          "document": "FD全卡图鉴V2.0.chm",
+          "category": "servant/english",
+          "page": "尼禄·克劳狄乌斯.htm",
+          "locator": "从者/剑士/英文版/尼禄·克劳狄乌斯.htm"
+        },
+        {
+          "kind": "development-image",
+          "document": "Fate_Domination-开发版",
+          "category": "servant",
+          "page": "images/servants/尼禄·克劳狄乌斯.png",
+          "locator": "servant.nero/尼禄·克劳狄乌斯"
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/尼禄·克劳狄乌斯.htm",
+        "imagePath": "batch3-evidence/nero-art/ScreenShot_2025-10-31_183217_744.png",
+        "imageSha256": "41ac42a295cf7941a1e1d0bf8da26d6adc5e549d327ce007b2a9d73effbdff1b",
+        "imageIndex": 2,
+        "reviewedAgainstImage": true
+      }
+    }
+  ],
+  "sourcePolicy": {
+    "workflow": "Existing structured JSON and rule programs first; images only for text verification."
+  },
+  "referenceMigration": {
+    "authoringSource": "references/fate-domination-b2f9fa1/src/content/authoring/cards.json",
+    "programSource": "references/fate-domination-b2f9fa1/docs/skill-rule-programs.json",
+    "skillId": "servant.nero.skill.sc-nero-1",
+    "newFields": [
+      "targets.distinctBasePower (user approved 2026-11-08)",
+      "schedule_round_turn_order_position (implemented under continuation instruction 2026-11-08)"
+    ]
+  },
+  "openQuestions": [],
+  "adapterNotes": [
+    "生效回合记在来源实例；首个生效回合计1，跨回合胜利按已生效回合数给战果；不新增派生指标。",
+    "皇帝特权在准备阶段支付和声明，准备阶段结束应用本回合 first/last 顺位。其他玩家相对顺序保持，下一回合恢复基础队列后正常轮转。"
+  ],
+  "deck": [
+    {
+      "cardId": "card.cardb1"
+    },
+    {
+      "cardId": "card.cardb2"
+    },
+    {
+      "cardId": "card.cardb3"
+    },
+    {
+      "cardId": "card.cardb4"
+    },
+    {
+      "cardId": "card.cardb4"
+    },
+    {
+      "cardId": "card.cardq1"
+    },
+    {
+      "cardId": "card.cardq2"
+    },
+    {
+      "cardId": "card.cardq3"
+    },
+    {
+      "cardId": "card.cardq4"
+    },
+    {
+      "cardId": "card.carda1"
+    },
+    {
+      "cardId": "card.carda2"
+    },
+    {
+      "cardId": "card.cardluck"
+    }
+  ],
+  "imageOrder": [
+    "batch3-evidence/nero-art/ScreenShot_2025-10-31_183212_887.png",
+    "batch3-evidence/nero-art/ScreenShot_2025-10-31_183217_744.png",
+    "batch3-evidence/nero-art/ScreenShot_2025-10-31_183226_992.png",
+    "batch3-evidence/nero-art/ScreenShot_2025-10-31_183222_455.png"
+  ]
+}

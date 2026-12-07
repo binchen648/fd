@@ -1,0 +1,32 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "baseUrl": "..",
+    "noEmit": true,
+    "paths": {
+      "@fd/content": [
+        "packages/content/src/index.ts"
+      ],
+      "@fd/content/rules": [
+        "packages/content/src/rules-api.ts"
+      ],
+      "@fd/content/playtest-pack": [
+        "packages/content/src/playtest-content-pack.ts"
+      ],
+      "@fd/content/schema": [
+        "packages/content/src/schema.ts"
+      ],
+      "@fd/game-contracts": [
+        "packages/game-contracts/src/index.ts"
+      ]
+    }
+  },
+  "files": [
+    "../packages/rules/src/ability/status.ts",
+    "../packages/rules/src/ability/loader.ts",
+    "../packages/rules/src/ability/interpreter.ts",
+    "../packages/rules/src/ability/play-alone-defeat-residual.ts",
+    "../packages/rules/src/match-session.ts",
+    "../batch3-evidence/field-reuse-regression.test.ts"
+  ]
+}

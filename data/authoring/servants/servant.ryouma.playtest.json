@@ -1,0 +1,467 @@
+{
+  "schemaVersion": "fd-card-authoring-v1",
+  "archiveType": "servant_skill_card_archive",
+  "id": "servant.ryouma",
+  "name": "坂本龙马",
+  "class": "Rider",
+  "sourcePolicy": {
+    "referenceMetadataCommit": "b2f9fa15fba07c63530bbf4612b03b8b704755f9",
+    "sourceEvidenceCommit": "47f74e39bb0227863610e849778ee4e962b10a15",
+    "note": "Partial candidate; only the first skill has an executable definition."
+  },
+  "deck": [
+    {
+      "cardId": "card.cardb1"
+    },
+    {
+      "cardId": "card.cardb3"
+    },
+    {
+      "cardId": "card.cardb3"
+    },
+    {
+      "cardId": "card.cardb4"
+    },
+    {
+      "cardId": "card.cardq1"
+    },
+    {
+      "cardId": "card.cardq1"
+    },
+    {
+      "cardId": "card.cardq2"
+    },
+    {
+      "cardId": "card.cardq2"
+    },
+    {
+      "cardId": "card.cardq3"
+    },
+    {
+      "cardId": "card.cardq3"
+    },
+    {
+      "cardId": "card.cardluck"
+    },
+    {
+      "cardId": "card.cardsurveil"
+    }
+  ],
+  "cards": [
+    {
+      "id": "servant.ryouma.skill.sc-ryouma-1",
+      "aliases": [
+        "sc_ryouma_1"
+      ],
+      "legacyId": "sc_ryouma_1",
+      "name": "如翱翔天际之龙",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.ryouma"
+      },
+      "printedText": "【真名解放】 <每局游戏限一次>\n打出时：此牌获得+10威力至回合结束。\n残留：坂本龙马的其他力量攻击魔力消耗与威力+3。回合结束时，若你的魔力小于4点，关闭此牌。",
+      "cardFace": {
+        "typeLabel": "力量/宝具",
+        "attributes": [
+          "力量",
+          "宝具"
+        ],
+        "cost": 7,
+        "basePower": 0
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "id": "sc-ryouma-1.reveal",
+          "kind": "declaration_reveal",
+          "printedClause": "【真名解放】 <每局游戏限一次>",
+          "activation": {
+            "trigger": "on_use_declared"
+          },
+          "execution": {
+            "mode": "automatic"
+          },
+          "limit": {
+            "type": "per_game",
+            "uses": 1,
+            "scope": "this_card"
+          },
+          "effects": [
+            {
+              "type": "reveal_information",
+              "subject": "controller.servant",
+              "scope": "servant_package"
+            }
+          ]
+        },
+        {
+          "id": "sc-ryouma-1.play-power",
+          "kind": "forced_trigger",
+          "printedClause": "打出时：此牌获得+10威力至回合结束。",
+          "activation": {
+            "trigger": "on_card_played"
+          },
+          "execution": {
+            "mode": "automatic"
+          },
+          "ruleModifiers": [
+            {
+              "operation": "add",
+              "rule": "card.currentPower",
+              "value": 10,
+              "scope": {
+                "object": "source_card"
+              }
+            }
+          ],
+          "lifecycle": {
+            "duration": "this_round"
+          }
+        },
+        {
+          "id": "sc-ryouma-1.strength-aura",
+          "kind": "residual",
+          "printedClause": "残留：坂本龙马的其他力量攻击魔力消耗与威力+3。",
+          "activation": {
+            "trigger": "on_card_played"
+          },
+          "execution": {
+            "mode": "automatic"
+          },
+          "ruleModifiers": [
+            {
+              "operation": "add",
+              "rule": "attack.currentPower",
+              "value": 3,
+              "scope": {
+                "subject": "controller",
+                "object": "attack_card",
+                "constraints": [
+                  {
+                    "type": "not_source_card"
+                  },
+                  {
+                    "type": "has_attribute",
+                    "attribute": "力量"
+                  }
+                ]
+              }
+            },
+            {
+              "operation": "add",
+              "rule": "card.manaCost",
+              "value": 3,
+              "scope": {
+                "subject": "controller",
+                "location": "source_location",
+                "zone": [
+                  "hand",
+                  "skill"
+                ],
+                "constraints": [
+                  {
+                    "type": "is_attack"
+                  },
+                  {
+                    "type": "not_source_card"
+                  },
+                  {
+                    "type": "has_attribute",
+                    "attribute": "力量"
+                  }
+                ]
+              }
+            }
+          ],
+          "lifecycle": {
+            "duration": "while_card_active",
+            "cleanup": "when_card_leaves_active_area"
+          }
+        },
+        {
+          "id": "sc-ryouma-1.mana-close",
+          "kind": "forced_trigger",
+          "printedClause": "回合结束时，若你的魔力小于4点，关闭此牌。",
+          "activation": {
+            "trigger": "round_end"
+          },
+          "execution": {
+            "mode": "automatic"
+          },
+          "conditions": [
+            {
+              "type": "source_active"
+            },
+            {
+              "type": "lte",
+              "left": {
+                "var": "controller.availableMana"
+              },
+              "right": 3
+            }
+          ],
+          "effects": [
+            {
+              "type": "close_source_card"
+            }
+          ]
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/坂本龙马.htm",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.ryouma.skill.sc-ryouma-1.png",
+        "imageSha256": "1eec4eda8213ce61c1195c77c8c1776eccb7787c45ae67f3ba399e2b86f56db1"
+      }
+    },
+    {
+      "id": "servant.ryouma.skill.sc-ryouma-2",
+      "legacyId": "sc_ryouma_2",
+      "aliases": [
+        "sc_ryouma_2"
+      ],
+      "name": "维新之刃",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.ryouma"
+      },
+      "printedText": "与子成说-被动：若你打出了恰好两张力量攻击，你可以打出一张魔术或迅捷牌。\n船中八策-残留：当你使用一张或更多的迅捷基础攻击时，令他们获得威力+2并于回合结束时关闭此牌。",
+      "cardFace": {
+        "typeLabel": "魔术",
+        "attributes": [
+          "魔术"
+        ],
+        "cost": 1,
+        "basePower": 1
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "id": "sc-ryouma-2.double-strength",
+          "kind": "optional_trigger",
+          "printedClause": "与子成说-被动：若你打出了恰好两张力量攻击，你可以打出一张魔术或迅捷牌。",
+          "activation": {
+            "phase": "action",
+            "trigger": "on_card_played"
+          },
+          "effects": [
+            {
+              "type": "ryouma_matched_batch_offer"
+            }
+          ],
+          "conditions": [],
+          "targets": [],
+          "cost": [],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {
+            "opens": "on_card_played",
+            "order": "turn_order",
+            "passBehavior": "decline_this_window"
+          },
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "sc-ryouma-2.ship-plans",
+          "kind": "residual",
+          "printedClause": "船中八策-残留：当你使用一张或更多的迅捷基础攻击时，令他们获得威力+2并于回合结束时关闭此牌。",
+          "activation": {
+            "trigger": "on_card_played",
+            "requiresSourceState": "active"
+          },
+          "effects": [
+            {
+              "type": "ryouma_blade_agility_bonus"
+            }
+          ],
+          "conditions": [],
+          "targets": [],
+          "cost": [],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {
+            "duration": "while_active",
+            "starts": "immediate",
+            "cleanup": "remain_active"
+          },
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "sc-ryouma-2.ship-plans-close",
+          "kind": "residual",
+          "printedClause": "并于回合结束时关闭此牌。",
+          "activation": {
+            "trigger": "round_end",
+            "requiresSourceState": "active"
+          },
+          "effects": [
+            {
+              "type": "close_source_card"
+            }
+          ],
+          "conditions": [
+            {
+              "type": "ryouma_blade_was_used"
+            }
+          ],
+          "targets": [],
+          "cost": [],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic"
+          }
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/坂本龙马.htm",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.ryouma.skill.sc-ryouma-2.png",
+        "imageSha256": "bb7ca2e8011d20208bc24b239cf89d4e40874c8d956c47e1847a7c9c83c0075d"
+      }
+    },
+    {
+      "id": "servant.ryouma.skill.sc-ryouma-3",
+      "legacyId": "sc_ryouma_3",
+      "aliases": [
+        "sc_ryouma_3"
+      ],
+      "name": "维新之龙",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.ryouma"
+      },
+      "printedText": "死生契阔-被动：若你打出了恰好两张迅捷攻击，你可以打出一张力量或特殊牌。\n龙神之怒-行动阶段：支付3点魔力，抽两张牌并弃置任意数量的手牌。每张因此效果弃置的力量属性牌令此牌获得威力+2至回合结束。",
+      "cardFace": {
+        "typeLabel": "力量",
+        "attributes": [
+          "力量"
+        ],
+        "cost": 3,
+        "basePower": 6
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "id": "sc-ryouma-3.double-agility",
+          "kind": "optional_trigger",
+          "printedClause": "死生契阔-被动：若你打出了恰好两张迅捷攻击，你可以打出一张力量或特殊牌。",
+          "activation": {
+            "phase": "action",
+            "trigger": "on_card_played"
+          },
+          "effects": [
+            {
+              "type": "ryouma_matched_batch_offer"
+            }
+          ],
+          "conditions": [],
+          "targets": [],
+          "cost": [],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {
+            "opens": "on_card_played",
+            "order": "turn_order",
+            "passBehavior": "decline_this_window"
+          },
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "sc-ryouma-3.dragon-wrath",
+          "kind": "phase_action",
+          "printedClause": "龙神之怒-行动阶段：支付3点魔力，抽两张牌并弃置任意数量的手牌。每张因此效果弃置的力量属性牌令此牌获得威力+2至回合结束。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window",
+            "requiresSourceState": "active"
+          },
+          "effects": [
+            {
+              "type": "draw_cards",
+              "count": 2
+            },
+            {
+              "type": "ryouma_discard_strength_for_power"
+            }
+          ],
+          "conditions": [],
+          "targets": [],
+          "cost": [
+            {
+              "type": "pay_mana",
+              "amount": 3
+            }
+          ],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic"
+          }
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/坂本龙马.htm",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.ryouma.skill.sc-ryouma-3.png",
+        "imageSha256": "cffea04ba997e5bac21efb61ef652fe8664bb224ebcffb3754b34489b1bf27d9"
+      }
+    }
+  ],
+  "imageOrder": [
+    "apps/client/public/assets/fd/real/production-servants/servant.ryouma.png",
+    "apps/client/public/assets/fd/real/production-servants/servant.ryouma.skill.sc-ryouma-1.png",
+    "apps/client/public/assets/fd/real/production-servants/servant.ryouma.skill.sc-ryouma-2.png",
+    "apps/client/public/assets/fd/real/production-servants/servant.ryouma.skill.sc-ryouma-3.png"
+  ]
+}

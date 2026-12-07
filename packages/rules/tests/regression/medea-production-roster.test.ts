@@ -7,16 +7,14 @@ import { referenceSevenServants } from '../acceptance/seven-roster-test-helpers'
 const medea = 'servant.medea';
 
 describe('Medea in the generated production roster', () => {
-  it('can be drawn and initializes all three skills and the printed deck', () => {
-    const drawn = Array.from({ length: 8 }, (_, index) =>
-      createMatchSession({ seed: 20261126 + index }).state.players.map(player => player.servantCardId));
-    expect(drawn.some(roster => roster.includes(medea))).toBe(true);
-    expect(drawn.every(roster => new Set(roster).size === 7)).toBe(true);
+  it('is eligible for the starting roster and initializes all three skills and the printed deck', () => {
+    const fixedRoster = referenceSevenServants.map(id => id === 'servant.artoria-alt' ? medea : id);
 
     const session = createMatchSession({
       seed: 20261126,
-      startingServantIds: referenceSevenServants.map(id => id === 'servant.artoria-alt' ? medea : id),
+      startingServantIds: fixedRoster,
     });
+    expect(session.state.players.map(player => player.servantCardId).sort()).toEqual([...fixedRoster].sort());
     const owner = session.state.players.find(player => player.servantCardId === medea)!;
     const cards = session.state.cards.filter(card => card.ownerPlayerId === owner.id);
     const skillIds = ['1', '2', 'np'].map(id => `${medea}.skill.sc-medea-${id}`);

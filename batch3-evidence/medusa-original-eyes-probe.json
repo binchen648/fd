@@ -1,0 +1,91 @@
+{
+  "schemaVersion": "fd-card-authoring-v1",
+  "archiveType": "servant_skill_card_archive",
+  "id": "servant.medusa",
+  "name": "美杜莎",
+  "class": "Rider",
+  "cards": [
+    {
+      "id": "servant.medusa.skill.sc-medusa-2",
+      "aliases": [
+        "sc_medusa_2"
+      ],
+      "legacyId": "sc_medusa_2",
+      "name": "石化之魔眼",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.medusa"
+      },
+      "printedText": "【真名解放】\n行动阶段：在战斗阶段开始前，若与你进行战斗的对手本回合没有打出/加入特殊属性攻击，则其【败北】。",
+      "cardFace": {
+        "typeLabel": "魔术",
+        "attributes": [
+          "魔术"
+        ],
+        "cost": 4,
+        "basePower": 1
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 4
+        }
+      ],
+      "abilities": [
+        {
+          "id": "sc-medusa-2.petrifying-mystic-eyes",
+          "kind": "phase_action",
+          "printedClause": "【真名解放】\n行动阶段：在战斗阶段开始前，若与你进行战斗的对手本回合没有打出/加入特殊属性攻击，则其【败北】。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window"
+          },
+          "conditions": [
+            {
+              "type": "source_active"
+            }
+          ],
+          "targets": [],
+          "effects": [
+            {
+              "type": "defeat_player",
+              "target": {
+                "scope": "engaged_opponents",
+                "where": [
+                  {
+                    "type": "no_attack_played_this_round_with_attribute",
+                    "attribute": "特殊"
+                  }
+                ]
+              }
+            }
+          ],
+          "cost": [],
+          "creates": [],
+          "ruleModifiers": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {
+            "revealsTrueName": true,
+            "revealTiming": "on_use_declared",
+            "revealScope": "servant_package"
+          },
+          "execution": {
+            "mode": "automatic"
+          }
+        }
+      ],
+      "source": {
+        "imagePath": "batch3-evidence/medusa-source-recovered/petrifying-mystic-eyes.png",
+        "imageSha256": "dee376001c373e4a2127e4bdd261f3740cdefde21610f480e6a0f5ddea50a5bb",
+        "reviewedAgainstImage": true
+      }
+    }
+  ]
+}

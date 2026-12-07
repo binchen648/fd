@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
+import { assertFullPlaytestArchive, assertNotInPlaytest } from './migration-archive-assertions';
 import * as rules from '../src/index';
 import type { GameState } from '../src/schema/game';
 import { createSeededGameState } from '../src/tools/seeded-state';
@@ -145,7 +146,7 @@ describe('P3 Ruler consumer migration', () => {
     expect(state.players[0]!.vp).toBe(beforeVp + 2);
   });
 
-  it('keeps the other migrated standalone archives outside the production playtest pack', () => {
+  it('registers full Morgan without admitting standalone Amakusa or Amor', () => {
     const manifest = readFileSync(resolve(ROOT, 'data/packs/fd-playtest-v1/pack.json'), 'utf8');
     for (const owner of ['servant.amakusa','servant.amor','servant.morgan']) expect(manifest).not.toContain(`data/authoring/servants/${owner}.json`);
     expect(manifest).toContain('data/authoring/servants/servant.jeanne.json');
@@ -153,6 +154,8 @@ describe('P3 Ruler consumer migration', () => {
     const generated = readFileSync(resolve(ROOT, 'data/generated/fd-playtest-v1.content-library.json'), 'utf8');
     expect(generated).toContain('servant.jeanne.skill.sc-jeanne-1');
     expect(generated).toContain('servant.oberon.skill.sc-oberon-3');
-    for (const id of IDS.filter(id => !id.startsWith('servant.jeanne.') && !id.startsWith('servant.oberon.'))) expect(generated).not.toContain(id);
+    assertFullPlaytestArchive(ROOT, 'servant.morgan', 'servant.morgan.skill.sc-morgan-3');
+    assertNotInPlaytest(ROOT, 'servant.amakusa', 'servant.amakusa.skill.sc-amakusa-3');
+    assertNotInPlaytest(ROOT, 'servant.amor', 'servant.amor.skill.sc-amor-1');
   });
 });

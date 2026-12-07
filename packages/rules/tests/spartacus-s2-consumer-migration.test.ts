@@ -1,6 +1,7 @@
+import { assertFrozenArchiveIdentity } from './migration-archive-assertions';
 import { createHash } from 'node:crypto';
-import { readFileSync, readdirSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import * as rules from '../src/index';
 import type { AbilityEvent } from '../src/ability/types';
@@ -30,7 +31,6 @@ function rootEvent(state: GameState, powers: Record<string, number> = { p1: 7, p
   return { id: resultId, type: 'after_battle_result_determined', battlePhaseResolutionId: phaseId, battleId, resultId, battlefieldId, battleParticipantIds: ['p1', 'p2', 'p3'], battleParticipantPowers: { ...powers }, battleResult: { winners: ['p3'], loserIds: ['p1', 'p2'] } };
 }
 function choose(state: GameState, playerId: string) { const decision = rules.projectAbilityState(state, 'p1').pendingDecision!; return rules.dispatchAbilityCommand(state, 'p1', { type: 'choose_target', decisionId: decision.id, selectedIds: [playerId] }); }
-function authoringJsonFiles(dir: string): string[] { return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => { const full = join(dir, entry.name); return entry.isDirectory() ? authoringJsonFiles(full) : entry.name.endsWith('.json') ? [full] : []; }); }
 
 describe('P3 S R100 Spartacus s2 consumer migration', () => {
   it('authors exactly the frozen identity, accepted F1 evidence, and locked static metadata', () => {
@@ -61,8 +61,8 @@ describe('P3 S R100 Spartacus s2 consumer migration', () => {
   it('receives frozen participant powers from the real post-scoring game-loop producer on the played card', () => {
     const state=setup(); expect(play(state).ok).toBe(true); state.round.activePhase='battle'; const result=rules.stepGameLoop(state); expect(result.transition).toEqual({from:'battle',to:'battle'}); const decision=result.nextState.abilityRuntime!.pendingDecision!; expect(decision.interaction).toMatchObject({kind:'combat_opponent_power_vp_reward_v1',battlefieldId:'shinto',opponentIds:['p2','p3'],participantPowers:expect.objectContaining({p1:4,p2:0,p3:0})}); const root=result.nextState.abilityRuntime!.trustedBattleResultSnapshots?.[decision.interaction!.resultId as string]; expect(root?.battleParticipantPowers).toEqual(expect.objectContaining({p1:4,p2:0,p3:0}));
   });
-  it('stays outside product/generated outputs and is the exact sole +1 frozen material addition', () => {
+  it('keeps this frozen identity solely in its standalone archive, outside production', () => {
     const manifest=readFileSync(resolve(ROOT,'data/packs/fd-playtest-v1/pack.json'),'utf8'); const generated=readFileSync(resolve(ROOT,'data/generated/fd-playtest-v1.content-library.json'),'utf8'); expect(manifest).not.toContain(ID); expect(generated).not.toContain(ID);
-    const inventory=JSON.parse(readFileSync(resolve(ROOT,'data/phase3/full-roster-ability-inventory.json'),'utf8')); const frozen=new Set<string>([...inventory.staticSkills.map((x:any)=>x.canonicalAbilityId),...inventory.dynamicSkills.map((x:any)=>x.canonicalAbilityId)]); const counts=new Map<string,number>(); for(const file of authoringJsonFiles(resolve(ROOT,'data/authoring'))){const archive=JSON.parse(readFileSync(file,'utf8').replace(/^\uFEFF/,'')); for(const card of archive.cards??[]) counts.set(card.id,(counts.get(card.id)??0)+1);} const duplicateFrozen=[...counts.entries()].filter(([id,count])=>frozen.has(id)&&count>1); const overlap=[...counts.keys()].filter(id=>frozen.has(id)); expect(frozen.size).toBe(944); expect(duplicateFrozen).toEqual([]); expect(counts.get(ID)).toBe(1); expect(overlap).toHaveLength(193);
+    assertFrozenArchiveIdentity(ROOT, [], { [ID]: 'data/authoring/servants/servant.spartacus.json' });
   });
 });

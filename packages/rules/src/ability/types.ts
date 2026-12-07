@@ -497,6 +497,8 @@ export interface TrustedBattleResultSnapshot {
 }
 
 export interface AbilityRuntime {
+  /** Private final-scoring physical card membership for post-battle selections. */
+  battleBasicCardFacts?: Record<string, { round: number; battlefieldId: string; byPlayer: Record<PlayerId, string[]> }>;
   structuredPlayerFlagsByPlayer?: Record<PlayerId, Record<string, number>>;
   reactionArms?: Array<{
     controllerId: PlayerId;

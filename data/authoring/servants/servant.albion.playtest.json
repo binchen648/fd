@@ -1,0 +1,232 @@
+{
+  "schemaVersion": "fd-card-authoring-v1",
+  "archiveType": "servant_skill_card_archive",
+  "id": "servant.albion",
+  "name": "阿尔比恩之骸",
+  "class": "Lancer",
+  "sourcePolicy": {
+    "referenceMetadataCommit": "b2f9fa15fba07c63530bbf4612b03b8b704755f9",
+    "note": "Compiled replacement dependency for Melusine, not a legal starting servant. Original card faces and effects verified.",
+    "htmPath": "chm-extract/梅柳齐娜.htm",
+    "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.albion.png",
+    "imageSha256": "77fc45ef344b1866eb3adeed8c6e0853d73917ba599336e53b0aef8b3ebb4121",
+    "reviewedAgainstImage": true
+  },
+  "cards": [
+    {
+      "id": "servant.albion.skill.sc-albion-1",
+      "aliases": [
+        "sc_albion_1"
+      ],
+      "legacyId": "sc_albion_1",
+      "name": "未能回归于星的龙",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.albion"
+      },
+      "printedText": "星陨-被动：当你进入侦查时，你可以将此牌加入攻击。若如此做，你获得4点魔力与2点战果并移动至除侦查外的任意地点且你于战斗阶段结束后失去8点魔力。",
+      "cardFace": {
+        "typeLabel": "特殊",
+        "attributes": [
+          "特殊"
+        ],
+        "cost": 13,
+        "basePower": 3
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "printedClause": "星陨-被动：当你进入侦查时，你可以将此牌加入攻击。若如此做，你获得4点魔力与2点战果并移动至除侦查外的任意地点且你于战斗阶段结束后失去8点魔力。",
+          "activation": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          },
+          "kind": "passive",
+          "id": "sc-albion-1.recon-starfall",
+          "effects": []
+        }
+      ],
+      "source": {
+        "jsonPath": "references/fate-domination-b2f9fa1/src/content/generated/legacy-content.json#servant.albion.skill.sc-albion-1",
+        "htmPath": "chm-extract/梅柳齐娜.htm",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.albion.skill.sc-albion-1.png",
+        "imageSha256": "2861ef6cc68b542267621f4e54c1f4c03d3d7cc0278ff6c9dc1724d6576855a5",
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "servant.albion.skill.sc-albion-2",
+      "aliases": [
+        "sc_albion_2"
+      ],
+      "legacyId": "sc_albion_2",
+      "name": "炎之灾厄",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.albion"
+      },
+      "printedText": "<每局游戏限一次>\n被动：当你于每回合第一次进行移动后，此攻击获得等于你移动距离的威力直至游戏结束。",
+      "cardFace": {
+        "typeLabel": "宝具",
+        "attributes": [
+          "宝具"
+        ],
+        "cost": 0,
+        "basePower": 7
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "id": "sc-albion-2.first-move-calamity",
+          "kind": "passive",
+          "printedClause": "<每局游戏限一次>\n被动：当你于每回合第一次进行移动后，此攻击获得等于你移动距离的威力直至游戏结束。",
+          "activation": {},
+          "effects": [],
+          "limit": {
+            "type": "per_game",
+            "uses": 1,
+            "scope": "this_card"
+          },
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "source": {
+        "jsonPath": "references/fate-domination-b2f9fa1/src/content/generated/legacy-content.json#servant.albion.skill.sc-albion-2",
+        "htmPath": "chm-extract/梅柳齐娜.htm",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.albion.skill.sc-albion-2.png",
+        "imageSha256": "c5d6cf6702f194df26518558e2ea8baf0d1814de2f86ffcec6ea3bcef1a6a127",
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "servant.albion.skill.sc-albion-3",
+      "aliases": [
+        "sc_albion_3"
+      ],
+      "legacyId": "sc_albion_3",
+      "name": "无人知晓的无垢搏动",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.albion"
+      },
+      "printedText": "龙之心-若你赢得了一场战斗，且你的交战对手控制与你控制的攻击具有相同属性且威力高于该攻击的攻击，战斗阶段结束且计算战斗获得的战果后，你失去3点战果。",
+      "cardFace": {
+        "typeLabel": "迅捷/宝具",
+        "attributes": [
+          "迅捷",
+          "宝具"
+        ],
+        "cost": 6,
+        "basePower": 12
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "id": "sc-albion-3.dragon-heart",
+          "kind": "forced_trigger",
+          "printedClause": "龙之心-若你赢得了一场战斗，且你的交战对手控制与你控制的攻击具有相同属性且威力高于该攻击的攻击，战斗阶段结束且计算战斗获得的战果后，你失去3点战果。",
+          "activation": {
+            "trigger": "after_battle_ended",
+            "requiresSourceState": "active"
+          },
+          "conditions": [
+            {
+              "type": "winner_faced_stronger_matching_attack"
+            }
+          ],
+          "effects": [
+            {
+              "type": "adjust_victory_points",
+              "amount": -3
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        }
+      ],
+      "source": {
+        "jsonPath": "references/fate-domination-b2f9fa1/src/content/generated/legacy-content.json#servant.albion.skill.sc-albion-3",
+        "htmPath": "chm-extract/梅柳齐娜.htm",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.albion.skill.sc-albion-3.png",
+        "imageSha256": "9dec1b51aa0c114cb3538b2a2321ec6dff527cf760fc8af75136894665c22bd1",
+        "reviewedAgainstImage": true
+      }
+    }
+  ],
+  "deck": [
+    {
+      "cardId": "card.cardb4"
+    },
+    {
+      "cardId": "card.cardb4"
+    },
+    {
+      "cardId": "card.cardb4"
+    },
+    {
+      "cardId": "card.cardq4"
+    },
+    {
+      "cardId": "card.cardq4"
+    },
+    {
+      "cardId": "card.cardq4"
+    },
+    {
+      "cardId": "card.cardq4"
+    },
+    {
+      "cardId": "card.carda4"
+    },
+    {
+      "cardId": "card.carda4"
+    },
+    {
+      "cardId": "card.cardluck"
+    },
+    {
+      "cardId": "card.cardsurveil"
+    },
+    {
+      "cardId": "card.cardsurveil"
+    }
+  ],
+  "publicInformation": {
+    "initialRoster": "replacement_only"
+  }
+}

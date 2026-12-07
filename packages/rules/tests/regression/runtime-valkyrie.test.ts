@@ -49,7 +49,7 @@ describe('Valkyrie frozen authoring Runtime', () => {
   it('strictly compiles the frozen servant and its three Commander definitions', () => {
     const source = loadPlaytestContentPack('data/packs/fd-playtest-v1/pack.json', { workspaceRoot: process.cwd() });
     const library = compileLoadedPlaytestPack(source).library;
-    library.rules.archives.push(JSON.parse(archive));
+
     const compiled = compileExecutableCardPack(library);
     expect(compiled.characters['servant.valkyrie']?.cardIds).toEqual(expect.arrayContaining([skill(1), skill(2), skill(3)]));
     expect(commanders.map(id => compiled.cards[id]?.mode)).toEqual(['automatic', 'automatic', 'automatic']);

@@ -1,0 +1,415 @@
+{
+  "imageOrder": [
+    "apps/client/public/assets/fd/real/production-servants/servant.hijikata.png",
+    "apps/client/public/assets/fd/real/production-servants/servant.hijikata.skill.sc-hijikata-1.png",
+    "apps/client/public/assets/fd/real/production-servants/servant.hijikata.skill.sc-hijikata-2.png",
+    "apps/client/public/assets/fd/real/production-servants/servant.hijikata.skill.sc-hijikata-3.png",
+    "apps/client/public/assets/fd/real/production-servants/card.x-berserker.png"
+  ],
+  "schemaVersion": "fd-card-authoring-v1",
+  "archiveType": "servant_skill_card_archive",
+  "id": "servant.hijikata",
+  "name": "土方岁三",
+  "class": "Berserker",
+  "cards": [
+    {
+      "id": "servant.hijikata.skill.sc-hijikata-1",
+      "name": "誓言的羽织",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.hijikata"
+      },
+      "printedText": "【真名解放】法度：律-被动：当你于你的回合进入唯一一名战果数倒数第一的对手所在的战场时，违背此法度。被动/前哨阶段：花费1点魔力，你+4合计威力。",
+      "cardFace": {
+        "typeLabel": "被动",
+        "attributes": [],
+        "cost": 0,
+        "basePower": 0
+      },
+      "playTiming": {
+        "mode": "ability_only"
+      },
+      "playRequirements": [],
+      "source": {
+        "jsonPath": "references/fate-domination-b2f9fa1/src/content/generated/legacy-content.json#servant.hijikata.skill.sc-hijikata-1",
+        "sourceSha256": "f52adc1426805e9cb5908ab79eea8b0d3f2f51d589cc243e04a6a1c1ff56bb66",
+        "printedTextSha256": "7928e2e5df000cd50ebb596c2d31cceea99ebba5510245fc0b173db01193a042",
+        "sourceRefs": [
+          {
+            "kind": "chm",
+            "document": "FD全卡图鉴V2.0.chm",
+            "category": "servant/english",
+            "page": "土方岁三.htm",
+            "locator": "从者/狂战士/英文版/土方岁三.htm"
+          },
+          {
+            "kind": "development-image",
+            "document": "Fate_Domination-开发版",
+            "category": "servant",
+            "page": "images/servants/土方岁三.png",
+            "locator": "servant.hijikata/土方岁三"
+          }
+        ],
+        "htmPath": "chm-extract/土方岁三.htm",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.hijikata.skill.sc-hijikata-1.png",
+        "imageSha256": "0b3726661059fd34a3424bd7e11636bcd041a7156c9cff0c8f5c5e5d3b83840f",
+        "reviewedAgainstImage": true
+      },
+      "abilities": [
+        {
+          "id": "sc-hijikata-1.law-of-discipline",
+          "kind": "passive",
+          "printedClause": "法度：律-被动：当你于你的回合进入唯一一名战果数倒数第一的对手所在的战场时，违背此法度。",
+          "activation": {},
+          "effects": [],
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "sc-hijikata-1.outpost-power",
+          "kind": "phase_action",
+          "printedClause": "被动/前哨阶段：花费1点魔力，你+4合计威力。",
+          "activation": {
+            "phase": "advance",
+            "opens": "controller_action_window"
+          },
+          "conditions": [
+            {
+              "type": "source_owned"
+            }
+          ],
+          "cost": [
+            {
+              "type": "pay_mana",
+              "amount": 1
+            }
+          ],
+          "effects": [
+            {
+              "type": "create_modifier",
+              "modifier": {
+                "type": "power_bonus",
+                "operation": "add",
+                "amount": 4,
+                "aggregate": "total",
+                "duration": "this_round",
+                "scope": {
+                  "subject": "controller"
+                }
+              }
+            }
+          ],
+          "limit": {
+            "type": "per_round",
+            "uses": 1,
+            "scope": "this_card"
+          },
+          "visibility": {
+            "revealTiming": "on_use_declared",
+            "revealScope": "servant_package"
+          },
+          "execution": {
+            "mode": "automatic"
+          }
+        }
+      ]
+    },
+    {
+      "id": "servant.hijikata.skill.sc-hijikata-2",
+      "aliases": [
+        "sc_hijikata_2"
+      ],
+      "legacyId": "sc_hijikata_2",
+      "name": "诚之旗",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.hijikata"
+      },
+      "printedText": "【真名解放】法度：诚-被动：若你于战场打出暗置攻击，违背此法度。激烈行进-行动阶段：抽一张牌，打出两张手牌。以此法打出的【狂战士】魔力消耗-1。",
+      "cardFace": {
+        "typeLabel": "宝具",
+        "attributes": [
+          "宝具"
+        ],
+        "cost": 3,
+        "basePower": 0
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "id": "sc-hijikata-2.true-name-release",
+          "kind": "declaration_reveal",
+          "printedClause": "【真名解放】",
+          "activation": {
+            "trigger": "on_use_declared",
+            "requiresSourceState": "active"
+          },
+          "effects": [
+            {
+              "type": "reveal_information",
+              "subject": "controller.servant",
+              "scope": "servant_package"
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "sc-hijikata-2.fierce-march",
+          "kind": "phase_action",
+          "printedClause": "激烈行进-行动阶段：抽一张牌，打出两张手牌。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window",
+            "requiresSourceState": "active"
+          },
+          "targets": [
+            {
+              "id": "play-cards",
+              "type": "card_instance",
+              "scope": {
+                "zone": "hand",
+                "owner": "controller"
+              },
+              "count": {
+                "min": 0,
+                "max": 2
+              }
+            }
+          ],
+          "effects": [
+            {
+              "type": "draw_cards",
+              "count": 1
+            },
+            {
+              "type": "play_selected_cards",
+              "target": "play-cards"
+            }
+          ],
+          "limit": {
+            "type": "per_round",
+            "uses": 1,
+            "scope": "this_card"
+          },
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "sc-hijikata-2.law-of-sincerity",
+          "kind": "passive",
+          "printedClause": "法度：诚-被动：若你于战场打出暗置攻击，违背此法度。",
+          "activation": {},
+          "effects": [],
+          "execution": {
+            "mode": "automatic"
+          }
+        }
+      ],
+      "source": {
+        "jsonPath": "references/fate-domination-b2f9fa1/src/content/generated/legacy-content.json#servant.hijikata.skill.sc-hijikata-2",
+        "sourceSha256": "f52adc1426805e9cb5908ab79eea8b0d3f2f51d589cc243e04a6a1c1ff56bb66",
+        "printedTextSha256": "32259fb3f28b841e01ce17dc22d8c96fe9e2bc60f2cad9e5e261ad217d81c461",
+        "sourceRefs": [
+          {
+            "kind": "chm",
+            "document": "FD全卡图鉴V2.0.chm",
+            "category": "servant/english",
+            "page": "土方岁三.htm",
+            "locator": "从者/狂战士/英文版/土方岁三.htm"
+          },
+          {
+            "kind": "development-image",
+            "document": "Fate_Domination-开发版",
+            "category": "servant",
+            "page": "images/servants/土方岁三.png",
+            "locator": "servant.hijikata/土方岁三"
+          }
+        ],
+        "htmPath": "chm-extract/土方岁三.htm",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.hijikata.skill.sc-hijikata-2.png",
+        "imageSha256": "f50850786abe58282b2ab5d585be68645cbc16427681e7571f48c68de812d92e",
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "servant.hijikata.skill.sc-hijikata-3",
+      "name": "局中法度",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.hijikata"
+      },
+      "printedText": "法度：和-被动：当你控制两张不具有相同属性的基础攻击时，违背此法度。被动：当你违背法度时，将记载该法度的技能牌移除游戏并将所有手牌替换为两张游戏外的力量属性3/7的【狂战士】。此效果于土方岁三不会因任何方式失效。",
+      "cardFace": {
+        "typeLabel": "宝具",
+        "attributes": [
+          "宝具"
+        ],
+        "cost": 0,
+        "basePower": 6
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [],
+      "abilities": [
+        {
+          "id": "servant.hijikata.skill.sc-hijikata-3.law-of-harmony",
+          "kind": "forced_trigger",
+          "printedClause": "当你违背法度时，将记载该法度的技能牌移除游戏并将所有手牌替换为两张游戏外的力量属性3/7的【狂战士】。",
+          "activation": {
+            "trigger": "after_controller_action_turn_ended"
+          },
+          "conditions": [
+            {
+              "type": "source_card_in_zone",
+              "zone": "skill"
+            },
+            {
+              "type": "controller_has_two_distinct_attribute_basic_attacks"
+            }
+          ],
+          "targets": [],
+          "cost": [],
+          "effects": [
+            {
+              "type": "remove_source_and_replace_hand_with_cards",
+              "cardId": "card.x-berserker",
+              "count": 2
+            }
+          ],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic"
+          }
+        }
+      ],
+      "source": {
+        "jsonPath": "references/fate-domination-b2f9fa1/src/content/generated/legacy-content.json#servant.hijikata.skill.sc-hijikata-3",
+        "sourceRefs": [
+          {
+            "kind": "chm",
+            "document": "FD全卡图鉴V2.0.chm",
+            "category": "servant/english",
+            "page": "土方岁三.htm",
+            "locator": "从者/狂战士/英文版/土方岁三.htm"
+          },
+          {
+            "kind": "development-image",
+            "document": "Fate_Domination-开发版",
+            "category": "servant",
+            "page": "images/servants/土方岁三.png",
+            "locator": "servant.hijikata/土方岁三"
+          }
+        ],
+        "htmPath": "chm-extract/土方岁三.htm",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.hijikata.skill.sc-hijikata-3.png",
+        "reviewedAgainstImage": true,
+        "imageSha256": "0eccb4fd3d96201475c681cec64be89061061dce2cbcbf86fb97018c4f8ae9c8"
+      }
+    },
+    {
+      "id": "card.x-berserker",
+      "name": "狂战士",
+      "cardType": "servant_deck_card",
+      "owner": {
+        "type": "servant",
+        "id": "servant.hijikata"
+      },
+      "cardFace": {
+        "typeLabel": "力量",
+        "attributes": [
+          "力量"
+        ],
+        "cost": 3,
+        "basePower": 7
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [],
+      "abilities": [],
+      "source": {
+        "htmPath": "chm-extract/狂战士.htm",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/card.x-berserker.png",
+        "imageSha256": "e3ab3d1a805692e5973259c32794a1ae2ce3150563437734e5a384cacfd0d814",
+        "reviewedAgainstImage": true
+      }
+    }
+  ],
+  "deck": [
+    {
+      "cardId": "card.cardb1"
+    },
+    {
+      "cardId": "card.cardb2"
+    },
+    {
+      "cardId": "card.cardb4"
+    },
+    {
+      "cardId": "card.cardb4"
+    },
+    {
+      "cardId": "card.cardb4"
+    },
+    {
+      "cardId": "card.cardq1"
+    },
+    {
+      "cardId": "card.cardq1"
+    },
+    {
+      "cardId": "card.cardq2"
+    },
+    {
+      "cardId": "card.cardq4"
+    },
+    {
+      "cardId": "card.cardluck"
+    },
+    {
+      "cardId": "card.cardluck"
+    },
+    {
+      "cardId": "card.cardsurveil"
+    }
+  ],
+  "openQuestions": [
+    "Sincerity and Harmony share a private owner ordering choice for the real mixed regular batch with a prior Ruler-seal attack and no competing triggers. Additional conflicting simultaneous effects remain unresolved."
+  ],
+  "adapterNotes": [
+    "Owner adjudication (2026-12-05): Discipline ranks all active players; the only lowest-scoring player must be an opponent at the entered battlefield. A last-place or tied-last controller does not trigger it.",
+    "Owner adjudication (2026-12-05): each distinct law violation supplies two new physical 3/7 Berserkers without a shared stock cap; only the current hand is replaced and all existing attacks retain their instances.",
+    "直接从技能区发动相应阶段能力并公开真名。威力修正本回合有效。"
+  ],
+  "sourcePolicy": {
+    "htmPath": "chm-extract/土方岁三.htm",
+    "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.hijikata.png",
+    "imageSha256": "fb1d70ead5e8fae09fb825709a30d0dcf43c3a9b5b4cd5eb5aa131c352fb8469",
+    "reviewedAgainstImage": true
+  },
+  "authoringStatus": "INTEGRATION_CANDIDATE_UNREGISTERED"
+}

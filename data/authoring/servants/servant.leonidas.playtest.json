@@ -1,0 +1,565 @@
+{
+  "schemaVersion": "fd-card-authoring-v1",
+  "archiveType": "servant_skill_card_archive",
+  "id": "servant.leonidas",
+  "name": "列奥尼达一世",
+  "class": "Lancer",
+  "sourcePolicy": {
+    "phase3EvidenceCommit": "59f145434695d29bdd17e4cb3adc887e84182377",
+    "referenceMetadataCommit": "b2f9fa15fba07c63530bbf4612b03b8b704755f9",
+    "note": "Semantics come from frozen F1 plus accepted Phase-3 contracts; locked Reference is used only for owner/static metadata.",
+    "htmPath": "chm-extract/列奥尼达一世.htm",
+    "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_112453_015.png"
+  },
+  "cards": [
+    {
+      "id": "servant.leonidas.skill.sc-leonidas-1",
+      "aliases": [
+        "sc_leonidas_1"
+      ],
+      "legacyId": "sc_leonidas_1",
+      "name": "炎门守护者",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.leonidas"
+      },
+      "printedText": "【真名解放】\n残留：当你移动时关闭此牌。你所在战场的所有玩家每回合只可打出1张正面牌。",
+      "cardFace": {
+        "typeLabel": "特殊/宝具",
+        "attributes": [
+          "特殊",
+          "宝具"
+        ],
+        "cost": 3,
+        "basePower": 1
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "id": "thermopylae-true-name-release",
+          "kind": "declaration_reveal",
+          "printedClause": "【真名解放】",
+          "markers": [
+            "真名解放"
+          ],
+          "activation": {
+            "trigger": "on_use_declared"
+          },
+          "effects": [
+            {
+              "type": "reveal_information",
+              "scope": "servant_package",
+              "subject": "controller.servant"
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "thermopylae-close-on-move",
+          "kind": "residual",
+          "printedClause": "残留：当你移动时关闭此牌。",
+          "activation": {
+            "trigger": "after_controller_enters_location",
+            "requiresSourceState": "active"
+          },
+          "conditions": [
+            {
+              "type": "source_active"
+            },
+            {
+              "type": "event_player_is_controller"
+            }
+          ],
+          "targets": [],
+          "effects": [
+            {
+              "type": "close_source_card"
+            }
+          ],
+          "cost": [],
+          "creates": [],
+          "ruleModifiers": [],
+          "lifecycle": {
+            "duration": "while_active"
+          },
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "thermopylae-face-up-limit",
+          "kind": "residual",
+          "printedClause": "你所在战场的所有玩家每回合只可打出1张正面牌。",
+          "activation": {},
+          "conditions": [],
+          "targets": [],
+          "effects": [],
+          "cost": [],
+          "creates": [],
+          "ruleModifiers": [
+            {
+              "id": "battlefield-face-up-card-limit",
+              "printedClause": "你所在战场的所有玩家每回合只可打出1张正面牌。",
+              "type": "card_play_rule_override",
+              "operation": "set",
+              "rule": "face_up_cards_per_round",
+              "scope": {
+                "subject": "players_at_source_battlefield"
+              },
+              "value": 1,
+              "lifecycle": {
+                "duration": "while_active"
+              },
+              "priority": {
+                "tier": "card_text",
+                "specificity": "specific"
+              },
+              "conflictPolicy": "host_required"
+            }
+          ],
+          "lifecycle": {
+            "duration": "while_active"
+          },
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic"
+          }
+        }
+      ],
+      "phase3Evidence": {
+        "f1Commit": "59f145434695d29bdd17e4cb3adc887e84182377",
+        "f1SourceReferences": [
+          {
+            "kind": "chm",
+            "document": "FD全卡图鉴V2.0.chm",
+            "category": "servant/english",
+            "page": "列奥尼达一世.htm",
+            "locator": "从者/枪兵/英文版/列奥尼达一世.htm"
+          },
+          {
+            "kind": "development-image",
+            "document": "Fate_Domination-开发版",
+            "category": "servant",
+            "page": "images/servants/列奥尼达一世.png",
+            "locator": "servant.leonidas/列奥尼达一世"
+          }
+        ],
+        "f1ClauseSources": [
+          {
+            "document": "src/content/authoring/cards.json",
+            "locator": "skillCards[3].abilities[0].printedClause",
+            "sha256": "6eb9eb37e4bd20374395ec9cb2023eb3e1df8177f7628feabd880044fde53c5d"
+          },
+          {
+            "document": "src/content/authoring/cards.json",
+            "locator": "skillCards[3].abilities[1].printedClause",
+            "sha256": "44a5359096c7cd6908fb65eda8cf4e229f054a29a00e52e31bdda619b8bdd61f"
+          }
+        ],
+        "f1FullPrintedTextSha256": "0d2672d5170981de388f5f5d9f44ed5bff196c8c84c588f0f52becb64276a2d4",
+        "referenceStaticMetadata": {
+          "commit": "b2f9fa15fba07c63530bbf4612b03b8b704755f9",
+          "legacySkillId": "sc_leonidas_1",
+          "class": "Lancer",
+          "cost": 3,
+          "basePower": 1,
+          "legacyRequirement": 8,
+          "typeLabel": "特殊/宝具",
+          "attributes": [
+            "特殊",
+            "宝具"
+          ]
+        },
+        "canonicalSkillZoneManaRequirement": {
+          "value": 8,
+          "authority": "final_rules_9.4",
+          "note": "Locked Reference requirement is consistent; current authoring uses the accepted explicit skill-zone threshold."
+        },
+        "acceptedContracts": {
+          "sourceActive": "P3-R71/FB2-32",
+          "movementTrigger": "P3-TO-11 authoritative after_controller_enters_location producer",
+          "eventPlayerController": "P3-R70/FB2-31",
+          "closeSourceCard": "CARD_ACTION_CLOSE",
+          "trueNameRelease": "GENERIC_VISIBILITY declaration_reveal/on_use_declared servant-package reveal",
+          "whileActiveLifecycle": "GENERIC_LIFECYCLE_POLICY while_active",
+          "faceUpCardsPerRound": "P3-R92/FB2-44 exact same-battlefield face_up_cards_per_round=set(1)"
+        }
+      },
+      "source": {
+        "htmPath": "chm-extract/列奥尼达一世.htm",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.leonidas.skill.sc-leonidas-1.png",
+        "reviewedAgainstImage": true,
+        "imageSha256": "d1bed2818d8feb4951952ca242e6b2314e110ea40fd2c377efbbd70e7b08bda2"
+      }
+    },
+    {
+      "id": "servant.leonidas.skill.sc-leonidas-2",
+      "aliases": [
+        "sc_leonidas_2"
+      ],
+      "legacyId": "sc_leonidas_2",
+      "name": "战士的雄叫",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.leonidas"
+      },
+      "printedText": "【真名解放】\n战斗阶段：选择一张此战斗中对手的攻击，于下回合获得该牌的攻击数值的合计威力。",
+      "cardFace": {
+        "typeLabel": "宝具",
+        "attributes": [
+          "宝具"
+        ],
+        "cost": 2,
+        "basePower": 2
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "id": "sc-leonidas-2.true-name-release",
+          "kind": "declaration_reveal",
+          "printedClause": "【真名解放】",
+          "activation": {
+            "trigger": "on_use_declared",
+            "requiresSourceState": "active"
+          },
+          "effects": [
+            {
+              "type": "reveal_information",
+              "subject": "controller.servant",
+              "scope": "servant_package"
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "cost": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic"
+          },
+          "id": "servant.leonidas.skill.sc-leonidas-2.copy-next-round-power",
+          "kind": "phase_action",
+          "printedClause": "战斗阶段：选择一张此战斗中对手的攻击，于下回合获得该牌的攻击数值的合计威力。",
+          "activation": {
+            "phase": "combat",
+            "opens": "controller_combat_action_window",
+            "requiresSourceState": "active"
+          },
+          "conditions": [],
+          "targets": [
+            {
+              "id": "opp_attack",
+              "type": "card_instance",
+              "scope": {
+                "zone": "attack_area",
+                "owner": "any",
+                "controller": "any"
+              },
+              "constraints": [],
+              "count": {
+                "min": 1,
+                "max": 1
+              }
+            }
+          ],
+          "effects": [
+            {
+              "type": "gain_next_round_total_power_from_selected_attack",
+              "target": "opp_attack"
+            }
+          ],
+          "ruleModifiers": []
+        }
+      ],
+      "source": {
+        "jsonPath": "references/fate-domination-b2f9fa1/src/content/generated/legacy-content.json#servant.leonidas.skill.sc-leonidas-2",
+        "sourceSha256": "f52adc1426805e9cb5908ab79eea8b0d3f2f51d589cc243e04a6a1c1ff56bb66",
+        "printedTextSha256": "03c51016d2bd837c673d5fd3c56e4021e0a4599163debef7c58b10c79aa34b4d",
+        "sourceRefs": [
+          {
+            "kind": "chm",
+            "document": "FD全卡图鉴V2.0.chm",
+            "category": "servant/english",
+            "page": "列奥尼达一世.htm",
+            "locator": "从者/枪兵/英文版/列奥尼达一世.htm"
+          },
+          {
+            "kind": "development-image",
+            "document": "Fate_Domination-开发版",
+            "category": "servant",
+            "page": "images/servants/列奥尼达一世.png",
+            "locator": "servant.leonidas/列奥尼达一世"
+          }
+        ],
+        "htmPath": "chm-extract/列奥尼达一世.htm",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.leonidas.skill.sc-leonidas-2.png",
+        "reviewedAgainstImage": true,
+        "imageSha256": "6d4012389b4b74c1f951ee86508ad8d31a0bf274477dbf618e228f10df09edae"
+      }
+    },
+    {
+      "id": "servant.leonidas.skill.sc-leonidas-3",
+      "aliases": [
+        "sc_leonidas_3"
+      ],
+      "legacyId": "sc_leonidas_3",
+      "name": "殿军的矜持",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.leonidas"
+      },
+      "printedText": "被动：你的【战士的雄叫】可以被暗置打出。\n战斗阶段：花费一张你控制的暗置攻击三倍消耗的魔力将其激活，你可以使用它的行动阶段能力。\n方阵-战斗阶段：若有对手于本回合移动至你所在的战场，你获得3点基础地利（在翻倍等效果之前计算）。",
+      "cardFace": {
+        "typeLabel": "特殊",
+        "attributes": [
+          "特殊"
+        ],
+        "cost": 3,
+        "basePower": 4
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "id": "sc-leonidas-3.phalanx",
+          "kind": "phase_action",
+          "printedClause": "方阵-战斗阶段：若有对手于本回合移动至你所在的战场，你获得3点基础地利（在翻倍等效果之前计算）。",
+          "activation": {
+            "phase": "combat",
+            "opens": "controller_combat_action_window",
+            "requiresSourceState": "active"
+          },
+          "conditions": [
+            {
+              "type": "controller_at_battlefield"
+            },
+            {
+              "type": "gt",
+              "left": {
+                "var": "controller.players_moved_in_this_round"
+              },
+              "right": 0
+            }
+          ],
+          "effects": [
+            {
+              "type": "create_modifier",
+              "modifier": {
+                "type": "terrain_bonus",
+                "layer": "base",
+                "operation": "add",
+                "amount": 3,
+                "duration": "this_round",
+                "scope": {
+                  "subject": "controller"
+                }
+              }
+            }
+          ],
+          "limit": {
+            "type": "per_round",
+            "uses": 1,
+            "scope": "this_card"
+          },
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "servant.leonidas.skill.sc-leonidas-3.activate-3x",
+          "kind": "phase_action",
+          "printedClause": "战斗阶段：花费一张你控制的暗置攻击三倍消耗的魔力将其激活，你可以使用它的行动阶段能力。",
+          "activation": {
+            "phase": "combat",
+            "opens": "controller_combat_action_window",
+            "requiresSourceState": "active"
+          },
+          "conditions": [],
+          "targets": [
+            {
+              "id": "facedown_own",
+              "type": "card_instance",
+              "scope": {
+                "zone": "attack_area",
+                "owner": "controller",
+                "controller": "self"
+              },
+              "constraints": [
+                {
+                  "type": "card_face_down"
+                }
+              ],
+              "count": {
+                "min": 1,
+                "max": 1
+              }
+            }
+          ],
+          "cost": [],
+          "effects": [
+            {
+              "type": "activate_facedown_attack_in_combat",
+              "target": "facedown_own",
+              "costMultiplier": 3,
+              "actionAbilityUses": 1
+            }
+          ],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "cost": [],
+          "creates": [],
+          "lifecycle": {
+            "duration": "while_card_active"
+          },
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic"
+          },
+          "id": "servant.leonidas.skill.sc-leonidas-3.allow-s2-facedown",
+          "kind": "passive",
+          "printedClause": "被动：你的【战士的雄叫】可以被暗置打出。",
+          "activation": {
+            "trigger": "while_active"
+          },
+          "conditions": [],
+          "targets": [],
+          "effects": [],
+          "ruleModifiers": [
+            {
+              "rule": "card.allow_face_down_play",
+              "operation": "add",
+              "value": true,
+              "scope": {
+                "subject": "controller",
+                "cardId": "servant.leonidas.skill.sc-leonidas-2"
+              }
+            }
+          ]
+        }
+      ],
+      "source": {
+        "jsonPath": "references/fate-domination-b2f9fa1/src/content/generated/legacy-content.json#servant.leonidas.skill.sc-leonidas-3",
+        "sourceSha256": "f52adc1426805e9cb5908ab79eea8b0d3f2f51d589cc243e04a6a1c1ff56bb66",
+        "printedTextSha256": "7cb3c0cbbb9ff052b75fdaf605f160b95f5e25d786cc913427bfe8a3280dc7ae",
+        "sourceRefs": [
+          {
+            "kind": "chm",
+            "document": "FD全卡图鉴V2.0.chm",
+            "category": "servant/english",
+            "page": "列奥尼达一世.htm",
+            "locator": "从者/枪兵/英文版/列奥尼达一世.htm"
+          },
+          {
+            "kind": "development-image",
+            "document": "Fate_Domination-开发版",
+            "category": "servant",
+            "page": "images/servants/列奥尼达一世.png",
+            "locator": "servant.leonidas/列奥尼达一世"
+          }
+        ],
+        "htmPath": "chm-extract/列奥尼达一世.htm",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.leonidas.skill.sc-leonidas-3.png",
+        "reviewedAgainstImage": true,
+        "imageSha256": "c7d9ef2d44d72cbcb7532cb444aad48e4c00f9c87a685bd46982241eb8265d2e"
+      }
+    }
+  ],
+  "deck": [
+    {
+      "cardId": "card.cardb1"
+    },
+    {
+      "cardId": "card.cardb2"
+    },
+    {
+      "cardId": "card.cardb2"
+    },
+    {
+      "cardId": "card.cardb3"
+    },
+    {
+      "cardId": "card.cardq1"
+    },
+    {
+      "cardId": "card.cardq1"
+    },
+    {
+      "cardId": "card.cardq2"
+    },
+    {
+      "cardId": "card.cardq4"
+    },
+    {
+      "cardId": "card.cardluck"
+    },
+    {
+      "cardId": "card.cardpreparation"
+    },
+    {
+      "cardId": "card.cardpreparation"
+    },
+    {
+      "cardId": "card.cardpreparation"
+    }
+  ],
+  "openQuestions": [],
+  "imageOrder": [
+    "apps/client/public/assets/fd/real/production-servants/servant.leonidas.png",
+    "apps/client/public/assets/fd/real/production-servants/servant.leonidas.skill.sc-leonidas-1.png",
+    "apps/client/public/assets/fd/real/production-servants/servant.leonidas.skill.sc-leonidas-2.png",
+    "apps/client/public/assets/fd/real/production-servants/servant.leonidas.skill.sc-leonidas-3.png"
+  ]
+}

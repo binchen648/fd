@@ -1,7 +1,7 @@
 import { isManaGainForbiddenByActiveSourceLocationAura } from '../ability/source-location-castle';
 import { applyStorageManaOverflowReactions, collectSameLocationManaSpendRewards, hasStorageManaOverflowReaction } from '../ability/mana-transaction-capability';
 import type { GameState, PhaseName } from '../schema/game';
-import type { RuleNode } from '../ability/types';
+import type { AuthoringAbility, RuleNode } from '../ability/types';
 
 export type GameStartRuleOverrideName =
   | 'first_logical_day_total_power_adjustment'
@@ -20,6 +20,75 @@ function keysAre(node: RuleNode, keys: string[]): boolean {
   const actual = Object.keys(node).sort();
   const expected = [...keys].sort();
   return actual.length === expected.length && actual.every((key, index) => key === expected[index]);
+}
+
+export const TIMED_GLOBAL_RESOURCE_SUPPRESSION = 'suppress_all_active_players_resource_through_round';
+type FrozenResource = 'normal_card_draw' | 'mana_gain';
+type ResourceFreeze = { round: number; sourceCardId: string; abilityId: string; controllerId: string };
+type ResourceFreezeMap = Partial<Record<FrozenResource,ResourceFreeze>>;
+function resourceMode(state: GameState): {timedGlobalResourceSuppression?: ResourceFreezeMap} | undefined {
+  return (state as GameState & {modeState?: {timedGlobalResourceSuppression?: ResourceFreezeMap}}).modeState;
+}
+export function containsTimedGlobalResourceSuppression(value: unknown): boolean {
+  if (!value || typeof value !== 'object') return false;
+  if (Array.isArray(value)) return value.some(containsTimedGlobalResourceSuppression);
+  const record = value as RuleNode;
+  return record.type === TIMED_GLOBAL_RESOURCE_SUPPRESSION || Object.values(record).some(containsTimedGlobalResourceSuppression);
+}
+export function isAcceptedTimedGlobalResourceSuppression(a: AuthoringAbility): boolean {
+  const condition=a.conditions[0];
+  const resources=a.effects.map(effect=>effect.resource);
+  const reversed=condition?.negated!==true;
+  return a.kind === 'phase_action' && a.execution.mode === 'automatic' && a.execution.allowedOperations.length === 0 &&
+    a.activation.phase === 'action' && a.activation.opens === 'controller_action_window' &&
+    a.activation.requiresSourceState === 'active' && keysAre(a.activation,['phase','opens','requiresSourceState']) &&
+    a.conditions.length === 1 && condition?.type === 'source_reversed' &&
+    a.effects.every(effect=>effect.type === TIMED_GLOBAL_RESOURCE_SUPPRESSION && effect.roundsAfterCurrent === 1 &&
+      keysAre(effect,['type','resource','roundsAfterCurrent'])) &&
+    (!reversed ? resources.length===1 && resources[0]==='normal_card_draw' && keysAre(condition,['type','negated']) :
+      keysAre(condition,['type']) && (resources.length===1 && resources[0]==='mana_gain' ||
+        resources.length===2 && resources[0]==='normal_card_draw' && resources[1]==='mana_gain')) &&
+    [a.targets,a.cost,a.creates,a.ruleModifiers,a.bindings??[]].every(list=>list.length===0) &&
+    [a.lifecycle,a.limit,a.visibility].every(record=>Object.keys(record).length===0) &&
+    (Object.keys(a.responseWindow).length===0 || keysAre(a.responseWindow,['order','passBehavior']) &&
+      a.responseWindow.order==='turn_order' && a.responseWindow.passBehavior==='decline_this_window');
+}
+export function applyTimedGlobalResourceSuppression(
+  state: GameState, resource: FrozenResource, sourceCardId: string, abilityId: string, controllerId: string
+): void {
+  const carrier = state as GameState & {modeState?: {timedGlobalResourceSuppression?: ResourceFreezeMap}};
+  const mode=carrier.modeState??={};
+  (mode.timedGlobalResourceSuppression??={})[resource]={round:state.round.roundNumber,sourceCardId,abilityId,controllerId};
+}
+export function timedResourceSuppressed(state:GameState, resource:FrozenResource, playerId:string): boolean {
+  const entry=resourceMode(state)?.timedGlobalResourceSuppression?.[resource], round=state.round.roundNumber;
+  return !!entry && Number.isSafeInteger(entry.round) && entry.round<=round && round<=entry.round+1 &&
+    state.players.some(player=>player.id===playerId && player.status==='active');
+}
+export function expireTimedGlobalResourceSuppression(state: GameState, nextRound: number): void {
+  const mode = resourceMode(state), entries=mode?.timedGlobalResourceSuppression;
+  if (!mode || !entries) return;
+  for (const resource of ['normal_card_draw','mana_gain'] as const) {
+    if (entries[resource] && entries[resource]!.round+1<nextRound) delete entries[resource];
+  }
+  if (!Object.keys(entries).length) delete mode.timedGlobalResourceSuppression;
+}
+export function isTimedGlobalResourceSuppressionValidForRestore(state: GameState): boolean {
+  const entries=resourceMode(state)?.timedGlobalResourceSuppression;
+  if (entries===undefined) return true;
+  if (!entries || typeof entries!=='object' || Array.isArray(entries)) return false;
+  return Object.entries(entries).every(([resource,entry])=>{
+    if (!['normal_card_draw','mana_gain'].includes(resource) || !entry || typeof entry!=='object' ||
+      !keysAre(entry,['round','sourceCardId','abilityId','controllerId']) || !Number.isSafeInteger(entry.round) ||
+      entry.round<1 || entry.round>state.round.roundNumber || state.round.roundNumber>entry.round+1 ||
+      !state.players.some(p=>p.id===entry.controllerId)) return false;
+    const source=state.cards.find(c=>c.instanceId===entry.sourceCardId);
+    const ability=source && state.abilityRuntime?.pack.cards[source.definitionId]?.abilities.find(a=>a.id===entry.abilityId);
+    return !!ability && isAcceptedTimedGlobalResourceSuppression(ability) && ability.effects.some(effect=>effect.resource===resource) &&
+      !!state.abilityRuntime?.events.some(event=>event.type==='timed_global_resource_suppression' &&
+        event.sourceCardId===entry.sourceCardId && event.abilityId===entry.abilityId && event.playerId===entry.controllerId &&
+        event.details?.round===String(entry.round) && event.details?.resource===resource);
+  });
 }
 
 export function isExactGameStartRuleOverrideEffect(effect: RuleNode | undefined): boolean {
@@ -191,7 +260,7 @@ export function isLocationResourceGainForbidden(state: GameState, playerId: stri
   return false;
 }
 
-function planManaGrant(state: GameState, playerId: string, requestedAmount: number, options: ManaGrantOptions) {
+function planManaGrant(state: GameState, playerId: string, requestedAmount: number, options: ManaGrantOptions, mordredRefund = false) {
   if (!Number.isSafeInteger(requestedAmount) || requestedAmount < 0) throw new Error('Mana grant must be a nonnegative safe integer.');
   const player = state.players.find((candidate) => candidate.id === playerId);
   if (!player) throw new Error(`Unknown mana recipient: ${playerId}`);
@@ -214,7 +283,7 @@ function planManaGrant(state: GameState, playerId: string, requestedAmount: numb
     }
   }
   const storageCap = runtime?.manaCaps[playerId] ?? 12;
-  const blocked = runtime?.manaGainBlocked.includes(playerId) === true || isManaGainForbiddenByActiveSourceLocationAura(state, playerId) || isLocationResourceGainForbidden(state, playerId, 'mana');
+  const blocked = !mordredRefund && (timedResourceSuppressed(state,'mana_gain',playerId) || runtime?.manaGainBlocked.includes(playerId) === true || isManaGainForbiddenByActiveSourceLocationAura(state, playerId) || isLocationResourceGainForbidden(state, playerId, 'mana'));
   const actual = blocked ? 0 : Math.min(cappedRequestAmount, Math.max(0, storageCap - before));
   return { player, before, after:before + actual, cappedRequestAmount, storageOverflow:blocked ? 0 : cappedRequestAmount - actual };
 }
@@ -225,8 +294,38 @@ export function manaGrantHasEffect(state: GameState, playerId: string, amount: n
 }
 
 export function grantMana(state: GameState, playerId: string, requestedAmount: number, options: ManaGrantOptions = {}): ManaGrantResult {
+  return applyManaGrantPlan(state, playerId, requestedAmount, planManaGrant(state, playerId, requestedAmount, options));
+}
+
+// The exception is specific to the physical Mordred NP that actually paid for its burst.
+export function grantMordredBurstLossRefund(state: GameState, playerId: string, sourceId: string, resultId: string): ManaGrantResult | undefined {
   const runtime = state.abilityRuntime;
-  const {player,before,after,cappedRequestAmount,storageOverflow}=planManaGrant(state,playerId,requestedAmount,options);
+  const round = state.round.roundNumber;
+  const np = 'servant.mordred.skill.sc-mordred-2';
+  const receipt = sourceId + ':' + np + '.unpreventable-loss-refund';
+  const player = state.players.find(candidate => candidate.id === playerId);
+  const source = state.cards.find(card => card.instanceId === sourceId);
+  const physical = runtime?.cardState[sourceId];
+  const result = runtime?.trustedBattleResultSnapshots?.[resultId];
+  const paid = physical?.values?.['burst-paid'];
+  if (!runtime || player?.servantCardId !== 'servant.mordred' || !source || source.definitionId !== np ||
+      source.ownerPlayerId !== playerId || source.controllerPlayerId !== playerId || source.zone !== 'attack_area' ||
+      physical?.active !== true || physical.faceDown || physical.playedRound !== round ||
+      result?.battlePhaseResolutionId !== 'battle-phase:' + round || result.battlefieldId !== player.locationId ||
+      !result.battleParticipantIds.includes(playerId) || !result.loserIds.includes(playerId) || result.winners.includes(playerId) ||
+      runtime.usedAbilities[sourceId + ':' + np + '.mana-burst'] !== round ||
+      runtime.usedAbilities[receipt] === round || typeof paid !== 'number' || !Number.isInteger(paid) || paid < 0 || paid > 10)
+    return undefined;
+  runtime.usedAbilities[receipt] = round;
+  const amount = Math.ceil(paid / 2);
+  // Gain prevention does not apply; the ordinary capacity/overflow rules still do.
+  return applyManaGrantPlan(state, playerId, amount,
+    planManaGrant(state, playerId, amount, { source:'generic', bypassRoundGainCap:true }, true));
+}
+
+function applyManaGrantPlan(state: GameState, playerId: string, requestedAmount: number, plan: ReturnType<typeof planManaGrant>): ManaGrantResult {
+  const runtime = state.abilityRuntime;
+  const {player,before,after,cappedRequestAmount,storageOverflow}=plan;
   player.mana = after;
   const actualAmount = after - before;
   if (runtime && actualAmount > 0) {

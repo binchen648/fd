@@ -1,0 +1,58 @@
+{
+  "schemaVersion": "1.0",
+  "taskId": "AB-ROSTER-PLAYABLE-20261204-R-REPAIR",
+  "baseCommit": "6919784ba5fd67abeb52c6037364f4424a1f9a9a",
+  "candidateSha": "24b6cfd88e058ef20bb8e62bcb0f126478813027",
+  "branch": "codex/candidate-roster-20261204",
+  "worktree": "D:/fd-validation/fd-first-roster-r-repair-6919784b-20261205",
+  "dirtyState": false,
+  "workingTreeDiffSha256": null,
+  "changedFiles": [
+    "ROSTER-CANDIDATE-HANDOFF.md",
+    "docs/agents/manifests/evidence/AB-ROSTER-PLAYABLE-20261204-R-REPAIR/HANDOFF.md",
+    "docs/agents/manifests/tasks/AB-ROSTER-PLAYABLE-20261204-R-REPAIR.json",
+    "docs/agents/manifests/tasks/AB-ROSTER-PLAYABLE-20261204.json",
+    "packages/rules/src/ability/loader.ts",
+    "packages/rules/src/ability/mana-transaction-capability.ts",
+    "packages/rules/src/ability/mana-transaction-semantics.ts",
+    "packages/rules/tests/regression/mana-transaction-cold-import.test.ts",
+    "packages/rules/tests/regression/medea-production-roster.test.ts",
+    "packages/rules/tests/regression/runtime-a-f04-advance-facedown.test.ts"
+  ],
+  "commands": [
+    {
+      "cmd": "node node_modules/vitest/vitest.mjs run --config docs/agents/manifests/evidence/AB-ROSTER-PLAYABLE-20261204-R-REPAIR/review-vitest.config.mts packages/rules/tests/regression/golden-card-content-pipeline.test.ts packages/rules/tests/regression/medea-production-roster.test.ts packages/rules/tests/regression/runtime-a-f04-advance-facedown.test.ts packages/rules/tests/regression/runtime-ability-only-admission.test.ts packages/rules/tests/regression/runtime-cannon-round-bonus.test.ts packages/rules/tests/regression/runtime-oberon-first-activation-x.test.ts --no-color",
+      "cwd": "D:/fd-validation/fd-first-roster-r-repair-6919784b-20261205",
+      "exitCode": 0,
+      "logPath": "docs/agents/manifests/evidence/AB-ROSTER-PLAYABLE-20261204-R-REPAIR/candidate-six.log",
+      "logSha256": "625d3e110e583c192d40e90a778da7230a97d813d5a82aa2a8cea35b9bd3e93f"
+    },
+    {
+      "cmd": "FD_COLD_IMPORT_ORDER=compiler-first node node_modules/vitest/vitest.mjs run --config docs/agents/manifests/evidence/AB-ROSTER-PLAYABLE-20261204-R-REPAIR/review-vitest.config.mts packages/rules/tests/regression/mana-transaction-cold-import.test.ts --no-color",
+      "cwd": "D:/fd-validation/fd-first-roster-r-repair-6919784b-20261205",
+      "exitCode": 0,
+      "logPath": "docs/agents/manifests/evidence/AB-ROSTER-PLAYABLE-20261204-R-REPAIR/candidate-compiler-first.log",
+      "logSha256": "dce4ae18625209ad520a497bd7ecf00331e2b9b98c23c680e9dd6c7d1ef1c2b9"
+    },
+    {
+      "cmd": "FD_COLD_IMPORT_ORDER=runtime-first node node_modules/vitest/vitest.mjs run --config docs/agents/manifests/evidence/AB-ROSTER-PLAYABLE-20261204-R-REPAIR/review-vitest.config.mts packages/rules/tests/regression/mana-transaction-cold-import.test.ts --no-color",
+      "cwd": "D:/fd-validation/fd-first-roster-r-repair-6919784b-20261205",
+      "exitCode": 0,
+      "logPath": "docs/agents/manifests/evidence/AB-ROSTER-PLAYABLE-20261204-R-REPAIR/candidate-runtime-first.log",
+      "logSha256": "2e3049aead6139b580a88ec60513626744cf1787ab5b371155024f43db194bb7"
+    }
+  ],
+  "tests": {
+    "collected": 81,
+    "passed": 81,
+    "failed": 0,
+    "skipped": 0,
+    "collectionComplete": true
+  },
+  "unverified": [
+    "This development receipt covers B1/F1 repair checks, not the full CI/build/browser/art/production-promotion matrix.",
+    "Independent R initial review covered the exact code tree; final signed decision on the publication metadata and receipt is tracked separately."
+  ],
+  "reviewer": null,
+  "timestamp": "2026-12-05T11:25:09.176Z"
+}

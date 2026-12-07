@@ -1,0 +1,579 @@
+{
+  "schemaVersion": "fd-card-authoring-v1",
+  "archiveType": "servant_skill_card_archive",
+  "id": "servant.hassanser",
+  "name": "哈桑·萨巴赫(静谧)",
+  "class": "Assassin",
+  "sourcePolicy": {
+    "phase3EvidenceCommit": "59f145434695d29bdd17e4cb3adc887e84182377",
+    "referenceMetadataCommit": "b2f9fa15fba07c63530bbf4612b03b8b704755f9",
+    "note": "Semantics come from frozen F1 plus each card's accepted Phase-3 contract; locked Reference is used only for owner/static metadata.",
+    "htmPath": "chm-extract/哈桑·萨巴赫(静谧).htm",
+    "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_212704_168.png"
+  },
+  "cards": [
+    {
+      "id": "servant.hassanser.skill.sc-hassanser-1",
+      "aliases": [
+        "sc_hassanSer_1"
+      ],
+      "legacyId": "sc_hassanSer_1",
+      "name": "气息遮断（Assassin Class）",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.hassanser"
+      },
+      "printedText": "刺杀-战斗阶段：战力结算后，如果你满足以下条件，令战力最高的所有交战对手【败北】：\n1.你的战力低于战力最高的所有交战对手。\n2.没有除战力最高的交战对手外其他战力高于你的交战对手。\n3.此战斗有3名及以上的参与者。",
+      "cardFace": {
+        "typeLabel": "迅捷",
+        "attributes": [
+          "迅捷"
+        ],
+        "cost": 3,
+        "basePower": 4
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "id": "sc-hassanser-1.presence-concealment",
+          "kind": "optional_trigger",
+          "printedClause": "刺杀-战斗阶段：战力结算后，如果你满足以下条件，令战力最高的所有交战对手【败北】：\n1.你的战力低于战力最高的所有交战对手。\n2.没有除战力最高的交战对手外其他战力高于你的交战对手。\n3.此战斗有3名及以上的参与者。",
+          "activation": {
+            "phase": "combat",
+            "trigger": "after_battle_power_calculated",
+            "requiresSourceState": "active"
+          },
+          "conditions": [
+            {
+              "type": "controller_strict_second_battle_power"
+            }
+          ],
+          "targets": [],
+          "effects": [
+            {
+              "type": "defeat_highest_power_opponents"
+            }
+          ],
+          "cost": [],
+          "creates": [],
+          "ruleModifiers": [],
+          "lifecycle": {},
+          "responseWindow": {
+            "opens": "post_power_response",
+            "order": "turn_order",
+            "passBehavior": "decline_this_window"
+          },
+          "limit": {
+            "type": "per_round",
+            "uses": 1,
+            "scope": "this_card"
+          },
+          "visibility": {},
+          "execution": {
+            "mode": "automatic"
+          }
+        }
+      ],
+      "phase3Evidence": {
+        "f1Commit": "59f145434695d29bdd17e4cb3adc887e84182377",
+        "f1SourceReferences": [
+          {
+            "kind": "chm",
+            "document": "FD全卡图鉴V2.0.chm",
+            "category": "servant/english",
+            "page": "哈桑·萨巴赫(静谧).htm",
+            "locator": "从者/暗匿者/英文版/哈桑·萨巴赫(静谧).htm"
+          },
+          {
+            "kind": "development-image",
+            "document": "Fate_Domination-开发版",
+            "category": "servant",
+            "page": "images/servants/哈桑·萨巴赫(静谧).png",
+            "locator": "servant.hassanser/哈桑·萨巴赫(静谧)"
+          }
+        ],
+        "f1ClauseSources": [
+          {
+            "document": "src/content/generated/legacy-content.json",
+            "locator": "servants[122].skills[0].text#line=1",
+            "sha256": "ee2d737d979d2141319a55ff72d275847a90be89e5173c3f5030e2083d4dc4cb"
+          },
+          {
+            "document": "src/content/generated/legacy-content.json",
+            "locator": "servants[122].skills[0].text#line=2",
+            "sha256": "1e518f04fe63700d7a456ca83de546eb681dd9993f483be7598e5bdac7830b25"
+          },
+          {
+            "document": "src/content/generated/legacy-content.json",
+            "locator": "servants[122].skills[0].text#line=3",
+            "sha256": "0484d7c0b9f4cef66623fdfe67831240d883b04f3203f2acc7e2d6151c2a8217"
+          },
+          {
+            "document": "src/content/generated/legacy-content.json",
+            "locator": "servants[122].skills[0].text#line=4",
+            "sha256": "1f105508aace520b9a8b6703d50633c174f754856c10c4040b05570cfca0b871"
+          }
+        ],
+        "sourceTextSha256": "29b3f6c71d8bc5eb6f004d930e5b753f44ee766fb2e47ea6b9f0d89f5fa9643f",
+        "referenceStaticMetadata": {
+          "commit": "b2f9fa15fba07c63530bbf4612b03b8b704755f9",
+          "legacySkillId": "sc_hassanSer_1",
+          "cost": 3,
+          "basePower": 4,
+          "legacyRequirement": 3,
+          "typeLabel": "迅捷"
+        },
+        "canonicalSkillZoneManaRequirement": {
+          "value": 8,
+          "authority": "final_rules_9.4",
+          "note": "Legacy requirement is retained as evidence metadata only."
+        },
+        "acceptedContracts": {
+          "presenceConcealment": "P3-R35/FB2-12"
+        }
+      },
+      "source": {
+        "htmPath": "chm-extract/哈桑·萨巴赫(静谧).htm",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.hassanser.skill.sc-hassanser-1.png",
+        "reviewedAgainstImage": true,
+        "imageSha256": "a3d64f0d01da5ee20bf6946ace623282a018ae4e5a9a2d206f3392158a43a82b"
+      }
+    },
+    {
+      "id": "servant.hassanser.skill.sc-hassanser-3",
+      "aliases": [
+        "sc_hassanser_3"
+      ],
+      "legacyId": "sc_hassanser_3",
+      "name": "静谧之舞",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.hassanser"
+      },
+      "printedText": "【真名解放】\n本回合你可以使用两次【妄想毒身】的能力。\n行动阶段：从一处战场移动至另一处战场。\n战斗阶段：下回合所有玩家位于魔术工房时，不能获得战果或魔力。",
+      "cardFace": {
+        "typeLabel": "迅捷",
+        "attributes": [
+          "迅捷"
+        ],
+        "cost": 3,
+        "basePower": 5
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 0
+        }
+      ],
+      "abilities": [
+        {
+          "id": "sc-hassanser-3.true-name-release",
+          "kind": "declaration_reveal",
+          "printedClause": "【真名解放】",
+          "activation": {
+            "trigger": "on_use_declared",
+            "requiresSourceState": "active"
+          },
+          "effects": [
+            {
+              "type": "reveal_information",
+              "subject": "controller.servant",
+              "scope": "servant_package"
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "sc-hassanser-3.battlefield-move",
+          "kind": "phase_action",
+          "printedClause": "行动阶段：从一处战场移动至另一处战场。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window",
+            "requiresSourceState": "active"
+          },
+          "conditions": [
+            {
+              "type": "controller_at_battlefield"
+            }
+          ],
+          "targets": [
+            {
+              "id": "destination",
+              "type": "location",
+              "count": {
+                "min": 1,
+                "max": 1
+              },
+              "constraints": [
+                {
+                  "type": "any_enabled_location"
+                },
+                {
+                  "type": "location_kind",
+                  "locationKind": "battlefield"
+                }
+              ]
+            }
+          ],
+          "cost": [],
+          "effects": [
+            {
+              "type": "move_player",
+              "player": "controller",
+              "to": "destination"
+            }
+          ],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {
+            "type": "per_round",
+            "uses": 1,
+            "scope": "this_card"
+          },
+          "visibility": {},
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "servant.hassanser.skill.sc-hassanser-3.double-poison-body-uses",
+          "kind": "passive",
+          "printedClause": "本回合你可以使用两次【妄想毒身】的能力。",
+          "activation": {
+            "trigger": "while_active",
+            "requiresSourceState": "active"
+          },
+          "conditions": [],
+          "targets": [],
+          "cost": [],
+          "effects": [],
+          "ruleModifiers": [
+            {
+              "operation": "set",
+              "rule": "card.ability_uses_per_round",
+              "scope": {
+                "subject": "controller",
+                "cardId": "servant.hassanser.skill.sc-hassanser-2"
+              },
+              "value": 2,
+              "lifecycle": {
+                "duration": "this_round"
+              }
+            }
+          ],
+          "creates": [],
+          "lifecycle": {
+            "duration": "this_round"
+          },
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "servant.hassanser.skill.sc-hassanser-3.combat-next-round-workshop-forbid",
+          "kind": "phase_action",
+          "printedClause": "战斗阶段：下回合所有玩家位于魔术工房时，不能获得战果或魔力。",
+          "activation": {
+            "phase": "combat",
+            "opens": "controller_combat_action_window",
+            "requiresSourceState": "active"
+          },
+          "conditions": [],
+          "targets": [],
+          "cost": [],
+          "effects": [],
+          "ruleModifiers": [
+            {
+              "operation": "forbid",
+              "rule": "location.resource_gain",
+              "scope": {
+                "subject": "all_players",
+                "locationId": "magic_workshop"
+              },
+              "resources": [
+                "mana",
+                "vp"
+              ],
+              "lifecycle": {
+                "duration": "next_round"
+              }
+            }
+          ],
+          "creates": [],
+          "lifecycle": {
+            "duration": "next_round"
+          },
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic"
+          }
+        }
+      ],
+      "source": {
+        "jsonPath": "references/fate-domination-b2f9fa1/src/content/generated/legacy-content.json#servant.hassanser.skill.sc-hassanser-3",
+        "sourceSha256": "f52adc1426805e9cb5908ab79eea8b0d3f2f51d589cc243e04a6a1c1ff56bb66",
+        "htmPath": "chm-extract/哈桑·萨巴赫(静谧).htm",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.hassanser.skill.sc-hassanser-3.png",
+        "imageSha256": "2cd9be9e2f1e7d9a1d8d6831132ccbb50d1c4a361f43c6b8dc86907a19e9f93b",
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "servant.hassanser.skill.sc-hassanser-2",
+      "aliases": [
+        "sc_hassanSer_2"
+      ],
+      "legacyId": "sc_hassanSer_2",
+      "name": "妄想毒身",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.hassanser"
+      },
+      "additionalPlay": true,
+      "printedText": "你可将此牌追加打出。\n毒气-行动阶段：与你位于同一战场的对手失去1点战果。\n枯萎-被动/战斗阶段：与你位于同一战场的对手失去1点战果。\n死亡之吻-战斗阶段：关闭此战场的一张基础牌，你和该牌的拥有者各失去1点战果。",
+      "cardFace": {
+        "typeLabel": "宝具",
+        "attributes": [
+          "宝具"
+        ],
+        "cost": 4,
+        "basePower": 1
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "id": "sc-hassanser-2.poison-gas",
+          "kind": "phase_action",
+          "printedClause": "毒气-行动阶段：与你位于同一战场的对手失去1点战果。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window",
+            "requiresSourceState": "active"
+          },
+          "conditions": [
+            {
+              "type": "controller_at_battlefield"
+            }
+          ],
+          "targets": [
+            {
+              "id": "opponents",
+              "type": "player",
+              "selector": "opponents_at_same_battlefield",
+              "selection": "all",
+              "count": {
+                "min": 0,
+                "max": 100
+              }
+            }
+          ],
+          "effects": [
+            {
+              "type": "adjust_victory_points",
+              "targetRef": "opponents",
+              "amount": -1
+            }
+          ],
+          "limit": {
+            "type": "per_round",
+            "uses": 1,
+            "scope": "this_card"
+          },
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "sc-hassanser-2.wither",
+          "kind": "phase_action",
+          "printedClause": "枯萎-被动/战斗阶段：与你位于同一战场的对手失去1点战果。",
+          "activation": {
+            "phase": "combat",
+            "opens": "controller_combat_action_window"
+          },
+          "conditions": [
+            {
+              "type": "controller_at_battlefield"
+            }
+          ],
+          "targets": [
+            {
+              "id": "opponents",
+              "type": "player",
+              "selector": "opponents_at_same_battlefield",
+              "selection": "all",
+              "count": {
+                "min": 0,
+                "max": 100
+              }
+            }
+          ],
+          "effects": [
+            {
+              "type": "adjust_victory_points",
+              "targetRef": "opponents",
+              "amount": -1
+            }
+          ],
+          "limit": {
+            "type": "per_round",
+            "uses": 1,
+            "scope": "this_card"
+          },
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "cost": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic"
+          },
+          "id": "servant.hassanser.skill.sc-hassanser-2.kiss-of-death",
+          "kind": "phase_action",
+          "printedClause": "死亡之吻-战斗阶段：关闭此战场的一张基础牌，你和该牌的拥有者各失去1点战果。",
+          "activation": {
+            "phase": "combat",
+            "opens": "controller_combat_action_window",
+            "requiresSourceState": "active"
+          },
+          "conditions": [],
+          "targets": [
+            {
+              "id": "same_bf_basic",
+              "type": "card_instance",
+              "scope": {
+                "zone": "attack_area",
+                "owner": "any",
+                "controller": "any"
+              },
+              "constraints": [],
+              "count": {
+                "min": 1,
+                "max": 1
+              }
+            }
+          ],
+          "effects": [
+            {
+              "type": "close_same_battlefield_basic_and_both_lose_vp",
+              "target": "same_bf_basic",
+              "vpLoss": 1
+            }
+          ],
+          "ruleModifiers": []
+        }
+      ],
+      "source": {
+        "jsonPath": "references/fate-domination-b2f9fa1/src/content/generated/legacy-content.json#servant.hassanser.skill.sc-hassanser-2",
+        "sourceSha256": "f52adc1426805e9cb5908ab79eea8b0d3f2f51d589cc243e04a6a1c1ff56bb66",
+        "printedTextSha256": "531607fef3f67b46ac52aec539315a334905fbbc31f55365d44ac0261d0aa2f4",
+        "sourceRefs": [
+          {
+            "kind": "chm",
+            "document": "FD全卡图鉴V2.0.chm",
+            "category": "servant/english",
+            "page": "哈桑·萨巴赫(静谧).htm",
+            "locator": "从者/暗匿者/英文版/哈桑·萨巴赫(静谧).htm"
+          },
+          {
+            "kind": "development-image",
+            "document": "Fate_Domination-开发版",
+            "category": "servant",
+            "page": "images/servants/哈桑·萨巴赫(静谧).png",
+            "locator": "servant.hassanser/哈桑·萨巴赫(静谧)"
+          }
+        ],
+        "htmPath": "chm-extract/哈桑·萨巴赫(静谧).htm",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.hassanser.skill.sc-hassanser-2.png",
+        "imageSha256": "5de49cdf19f3d3fe106e2dcd55f429f37a81e78132db688090030111495956a2",
+        "reviewedAgainstImage": true
+      }
+    }
+  ],
+  "openQuestions": [],
+  "deck": [
+    {
+      "cardId": "card.cardb1"
+    },
+    {
+      "cardId": "card.cardb2"
+    },
+    {
+      "cardId": "card.cardq2"
+    },
+    {
+      "cardId": "card.cardq3"
+    },
+    {
+      "cardId": "card.cardq3"
+    },
+    {
+      "cardId": "card.cardq4"
+    },
+    {
+      "cardId": "card.carda1"
+    },
+    {
+      "cardId": "card.carda1"
+    },
+    {
+      "cardId": "card.carda2"
+    },
+    {
+      "cardId": "card.cardluck"
+    },
+    {
+      "cardId": "card.cardsurveil"
+    },
+    {
+      "cardId": "card.cardpreparation"
+    }
+  ],
+  "imageOrder": [
+    "apps/client/public/assets/fd/real/production-servants/servant.hassanser.png",
+    "apps/client/public/assets/fd/real/production-servants/servant.hassanser.skill.sc-hassanser-1.png",
+    "apps/client/public/assets/fd/real/production-servants/servant.hassanser.skill.sc-hassanser-3.png",
+    "apps/client/public/assets/fd/real/production-servants/servant.hassanser.skill.sc-hassanser-2.png"
+  ]
+}

@@ -1,0 +1,153 @@
+{
+  "schemaVersion": 1,
+  "taskId": "AB-ROSTER-BATCH2-20261205",
+  "owner": "A/B Developer",
+  "role": "developer",
+  "baseCommit": "1e58761063bd4ca19272a6f00a5ee30f55d76e37",
+  "candidateSha": "e08fcec1417983d4594704eede7c834a9a6e4884",
+  "candidateTree": "5e8bca1e67808ce83177967aa9f08a5390bcd001",
+  "branch": "codex/candidate-roster-batch2-20261205",
+  "worktree": "D:/fd-validation/fd-roster-batch2-integrated-20261205",
+  "status": "CANDIDATE_COMMITTED_INDEPENDENT_R_PENDING",
+  "currentMain": "009c96fcc38bb80fb23a8c61f9f33149af947d29",
+  "dependencies": [
+    {
+      "taskId": "AB-ROSTER-PLAYABLE-20261204-R-REPAIR",
+      "acceptedCommit": "1e58761063bd4ca19272a6f00a5ee30f55d76e37",
+      "scope": "First batch B1/F1/F2 reviewed candidate basis only; not a mainline promotion or second-batch PASS."
+    }
+  ],
+  "allowedFiles": [
+    "apps/client/public/assets/fd/real/production-servants/servant.edison.png",
+    "apps/client/public/assets/fd/real/production-servants/servant.edison.skill.sc-edison-1.png",
+    "apps/client/public/assets/fd/real/production-servants/servant.edison.skill.sc-edison-2.png",
+    "apps/client/public/assets/fd/real/production-servants/servant.edison.skill.sc-edison-3.png",
+    "apps/client/public/assets/fd/real/production-servants/servant.hassanser.png",
+    "apps/client/public/assets/fd/real/production-servants/servant.hassanser.skill.sc-hassanser-1.png",
+    "apps/client/public/assets/fd/real/production-servants/servant.hassanser.skill.sc-hassanser-2.png",
+    "apps/client/public/assets/fd/real/production-servants/servant.hassanser.skill.sc-hassanser-3.png",
+    "apps/client/public/assets/fd/real/production-servants/servant.kotarou.png",
+    "apps/client/public/assets/fd/real/production-servants/servant.kotarou.skill.sc-kotarou-1.png",
+    "apps/client/public/assets/fd/real/production-servants/servant.kotarou.skill.sc-kotarou-2.png",
+    "apps/client/public/assets/fd/real/production-servants/servant.kotarou.skill.sc-kotarou-3.png",
+    "apps/client/public/assets/fd/real/production-servants/servant.leonidas.png",
+    "apps/client/public/assets/fd/real/production-servants/servant.leonidas.skill.sc-leonidas-1.png",
+    "apps/client/public/assets/fd/real/production-servants/servant.leonidas.skill.sc-leonidas-2.png",
+    "apps/client/public/assets/fd/real/production-servants/servant.leonidas.skill.sc-leonidas-3.png",
+    "apps/client/public/assets/fd/real/production-servants/servant.molay.png",
+    "apps/client/public/assets/fd/real/production-servants/servant.molay.skill.sc-molay-1.png",
+    "apps/client/public/assets/fd/real/production-servants/servant.molay.skill.sc-molay-2.png",
+    "apps/client/public/assets/fd/real/production-servants/servant.molay.skill.sc-molay-3.png",
+    "apps/client/public/assets/fd/real/production-servants/servant.molay.skill.sc-molay-4.png",
+    "apps/client/public/assets/fd/real/production-servants/servant.nobunaga.png",
+    "apps/client/public/assets/fd/real/production-servants/servant.nobunaga.skill.sc-nobunaga-1.png",
+    "apps/client/public/assets/fd/real/production-servants/servant.nobunaga.skill.sc-nobunaga-2.png",
+    "apps/client/public/assets/fd/real/production-servants/servant.nobunaga.skill.sc-nobunaga-3.png",
+    "apps/client/public/assets/fd/real/production-servants/servant.nursery.png",
+    "apps/client/public/assets/fd/real/production-servants/servant.nursery.skill.sc-nursery-1.png",
+    "apps/client/public/assets/fd/real/production-servants/servant.nursery.skill.sc-nursery-2.png",
+    "apps/client/public/assets/fd/real/production-servants/servant.nursery.skill.sc-nursery-3.png",
+    "apps/client/public/assets/fd/real/production-servants/servant.orion.png",
+    "apps/client/public/assets/fd/real/production-servants/servant.orion.skill.sc-orion-1.png",
+    "apps/client/public/assets/fd/real/production-servants/servant.orion.skill.sc-orion-2.png",
+    "apps/client/public/assets/fd/real/production-servants/servant.orion.skill.sc-orion-3.png",
+    "apps/client/public/assets/fd/real/production-servants/servant.ryouma.png",
+    "apps/client/public/assets/fd/real/production-servants/servant.ryouma.skill.sc-ryouma-1.png",
+    "apps/client/public/assets/fd/real/production-servants/servant.ryouma.skill.sc-ryouma-2.png",
+    "apps/client/public/assets/fd/real/production-servants/servant.ryouma.skill.sc-ryouma-3.png",
+    "apps/client/public/assets/fd/real/production-servants/servant.scathach.png",
+    "apps/client/public/assets/fd/real/production-servants/servant.scathach.skill.sc-scathach-1.png",
+    "apps/client/public/assets/fd/real/production-servants/servant.scathach.skill.sc-scathach-2.png",
+    "apps/client/public/assets/fd/real/production-servants/servant.scathach.skill.sc-scathach-3.png",
+    "apps/client/src/state/fd-production-servant-art.json",
+    "apps/client/src/state/fd-production-servant-art.test.ts",
+    "apps/client/src/state/remote-room-fixture.ts",
+    "data/authoring/servants/servant.edison.playtest.json",
+    "data/authoring/servants/servant.hassanser.playtest.json",
+    "data/authoring/servants/servant.kotarou.playtest.json",
+    "data/authoring/servants/servant.leonidas.playtest.json",
+    "data/authoring/servants/servant.molay.playtest.json",
+    "data/authoring/servants/servant.nobunaga.playtest.json",
+    "data/authoring/servants/servant.nursery.playtest.json",
+    "data/authoring/servants/servant.orion.playtest.json",
+    "data/authoring/servants/servant.ryouma.playtest.json",
+    "data/authoring/servants/servant.scathach.playtest.json",
+    "data/generated/fd-playtest-v1.content-library.json",
+    "data/generated/fd-playtest-v1.evidence-report.json",
+    "data/packs/fd-playtest-v1/pack.json",
+    "packages/rules/src/ability/interpreter.ts",
+    "packages/rules/src/ability/loader.ts",
+    "packages/rules/src/match-session.ts",
+    "packages/rules/tests/executable-card-pack.test.ts",
+    "packages/rules/tests/nursery-consumer-migration.test.ts",
+    "packages/rules/tests/regression/batch2-production-roster.test.ts",
+    "packages/rules/tests/regression/servant-production-intake-20261129.test.ts",
+    "scripts/tests/compile-playtest-content-pack.test.ts",
+    "docs/agents/manifests/tasks/AB-ROSTER-BATCH2-20261205.json",
+    "docs/agents/manifests/tasks/AB-ROSTER-BATCH2-20261205.evidence-sync.json",
+    "docs/agent-efficiency/receipts/AB-ROSTER-BATCH2-20261205.json",
+    "docs/agents/manifests/evidence/AB-ROSTER-BATCH2-20261205/production-release-tests.log",
+    "docs/agents/manifests/evidence/AB-ROSTER-BATCH2-20261205/production-native.log",
+    "docs/agents/manifests/evidence/AB-ROSTER-BATCH2-20261205/production-compiler-first.log",
+    "docs/agents/manifests/evidence/AB-ROSTER-BATCH2-20261205/production-runtime-first.log",
+    "docs/agents/manifests/evidence/AB-ROSTER-BATCH2-20261205/production-targeted-final.log",
+    "docs/agents/manifests/evidence/AB-ROSTER-BATCH2-20261205/production-determinism.log",
+    "docs/agents/manifests/evidence/AB-ROSTER-BATCH2-20261205/production-vite.log",
+    "docs/agents/manifests/evidence/AB-ROSTER-BATCH2-20261205/production-browser.log",
+    "docs/agents/manifests/evidence/AB-ROSTER-BATCH2-20261205/production-art-proof.json",
+    "docs/agents/manifests/evidence/AB-ROSTER-BATCH2-20261205/HANDOFF.md"
+  ],
+  "forbiddenFiles": [
+    "main",
+    "first batch ref",
+    "other reservations",
+    "unrelated worktrees"
+  ],
+  "approval": {
+    "publish": "Sentinel_43cf41182b988191b7f5b66102d1156c",
+    "narrowVerification": "Sentinel_b9d6290d19f0819183dbb7a09b1d235b",
+    "note": "Only second-batch publication plus narrow tests; old reservations remain unchanged, no main or deployment."
+  },
+  "requiredClaims": [
+    "10 named source archives, exact source ID, three initial skills and 12 deck cards each; Molay accessory is not an initial skill or a deck card.",
+    "Native compiled candidate content restores through MatchSession; real browser and WS with art assets use committed manifest output.",
+    "Final delta includes no new production Runtime module; existing test total updates are solely due to pack expansion, no weakened behavior or unrelated reservations."
+  ],
+  "evidence": {
+    "gateB": [
+      {
+        "id": "production-release-tests",
+        "path": "docs/agents/manifests/evidence/AB-ROSTER-BATCH2-20261205/production-release-tests.log"
+      },
+      {
+        "id": "production-native",
+        "path": "docs/agents/manifests/evidence/AB-ROSTER-BATCH2-20261205/production-native.log"
+      },
+      {
+        "id": "production-compiler-first",
+        "path": "docs/agents/manifests/evidence/AB-ROSTER-BATCH2-20261205/production-compiler-first.log"
+      },
+      {
+        "id": "production-runtime-first",
+        "path": "docs/agents/manifests/evidence/AB-ROSTER-BATCH2-20261205/production-runtime-first.log"
+      },
+      {
+        "id": "production-targeted-final",
+        "path": "docs/agents/manifests/evidence/AB-ROSTER-BATCH2-20261205/production-targeted-final.log"
+      },
+      {
+        "id": "production-determinism",
+        "path": "docs/agents/manifests/evidence/AB-ROSTER-BATCH2-20261205/production-determinism.log"
+      },
+      {
+        "id": "production-vite",
+        "path": "docs/agents/manifests/evidence/AB-ROSTER-BATCH2-20261205/production-vite.log"
+      },
+      {
+        "id": "production-browser",
+        "path": "docs/agents/manifests/evidence/AB-ROSTER-BATCH2-20261205/production-browser.log"
+      }
+    ]
+  },
+  "receiptPath": "docs/agent-efficiency/receipts/AB-ROSTER-BATCH2-20261205.json"
+}

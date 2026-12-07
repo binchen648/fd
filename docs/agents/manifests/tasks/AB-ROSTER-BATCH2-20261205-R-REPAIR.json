@@ -1,0 +1,97 @@
+{
+  "schemaVersion": 1,
+  "taskId": "AB-ROSTER-BATCH2-20261205-R-REPAIR",
+  "owner": "A/B Developer",
+  "role": "developer",
+  "baseCommit": "012dcda4e9d3091d439e04257619ce8ed920a334",
+  "candidateSha": "dd55a5560098e86da6c3a93bcaab7210b7c151d2",
+  "candidateTree": "96e3fa7e958571ff4b8a325f6eecf929a4ffd24d",
+  "branch": "codex/candidate-roster-batch2-20261205",
+  "worktree": "D:/fd-validation/fd-batch2-r-repair-012dcda4-20261205",
+  "status": "CANDIDATE_COMMITTED_INDEPENDENT_R_PENDING",
+  "dependencies": [
+    {
+      "taskId": "AB-ROSTER-BATCH2-20261205",
+      "acceptedCommit": "012dcda4e9d3091d439e04257619ce8ed920a334",
+      "scope": "Frozen reviewed baseline with REJECT, not a pass"
+    }
+  ],
+  "allowedFiles": [
+    "apps/client/src/prototype/v3/sandbox/V3RosterSandbox.test.tsx",
+    "packages/rules/src/ability/interpreter.ts",
+    "docs/agents/manifests/tasks/AB-ROSTER-BATCH2-20261205-R-REPAIR.json",
+    "docs/agents/manifests/tasks/AB-ROSTER-BATCH2-20261205-R-REPAIR.evidence-sync.json",
+    "docs/agent-efficiency/receipts/AB-ROSTER-BATCH2-20261205-R-REPAIR.json",
+    "docs/agents/manifests/evidence/AB-ROSTER-BATCH2-20261205-R-REPAIR/HANDOFF.md",
+    "docs/agents/manifests/evidence/AB-ROSTER-BATCH2-20261205-R-REPAIR/b1-red-after-typecheck.log",
+    "docs/agents/manifests/evidence/AB-ROSTER-BATCH2-20261205-R-REPAIR/f1-red-after-typecheck.log",
+    "docs/agents/manifests/evidence/AB-ROSTER-BATCH2-20261205-R-REPAIR/b1-green.log",
+    "docs/agents/manifests/evidence/AB-ROSTER-BATCH2-20261205-R-REPAIR/f1-green.log",
+    "docs/agents/manifests/evidence/AB-ROSTER-BATCH2-20261205-R-REPAIR/workspace-typecheck-green.log",
+    "docs/agents/manifests/evidence/AB-ROSTER-BATCH2-20261205-R-REPAIR/native-green.log",
+    "docs/agents/manifests/evidence/AB-ROSTER-BATCH2-20261205-R-REPAIR/browser-green.log",
+    "docs/agents/manifests/evidence/AB-ROSTER-BATCH2-20261205-R-REPAIR/generated-green.log",
+    "docs/agents/manifests/evidence/AB-ROSTER-BATCH2-20261205-R-REPAIR/compiler-first.log",
+    "docs/agents/manifests/evidence/AB-ROSTER-BATCH2-20261205-R-REPAIR/runtime-first.log"
+  ],
+  "forbiddenFiles": [
+    "main",
+    "first batch branch",
+    "third batch worktree",
+    "reservation changes",
+    "production release"
+  ],
+  "approval": [
+    "Sentinel_b8c8cc4d8ce481918ca18bb859a57d5a",
+    "Sentinel_f997c04d177081919af555054a05e115"
+  ],
+  "requiredClaims": [
+    "Exact TypeScript client workspace build and full client test are green; prior red logs match the audit.",
+    "Rules diff is index replacement only; sandbox test preserves prior checks and validates the ten exact new IDs."
+  ],
+  "evidence": {
+    "gateB": [
+      {
+        "id": "b1-red-after-typecheck",
+        "path": "docs/agents/manifests/evidence/AB-ROSTER-BATCH2-20261205-R-REPAIR/b1-red-after-typecheck.log"
+      },
+      {
+        "id": "f1-red-after-typecheck",
+        "path": "docs/agents/manifests/evidence/AB-ROSTER-BATCH2-20261205-R-REPAIR/f1-red-after-typecheck.log"
+      },
+      {
+        "id": "b1-green",
+        "path": "docs/agents/manifests/evidence/AB-ROSTER-BATCH2-20261205-R-REPAIR/b1-green.log"
+      },
+      {
+        "id": "f1-green",
+        "path": "docs/agents/manifests/evidence/AB-ROSTER-BATCH2-20261205-R-REPAIR/f1-green.log"
+      },
+      {
+        "id": "workspace-typecheck-green",
+        "path": "docs/agents/manifests/evidence/AB-ROSTER-BATCH2-20261205-R-REPAIR/workspace-typecheck-green.log"
+      },
+      {
+        "id": "native-green",
+        "path": "docs/agents/manifests/evidence/AB-ROSTER-BATCH2-20261205-R-REPAIR/native-green.log"
+      },
+      {
+        "id": "browser-green",
+        "path": "docs/agents/manifests/evidence/AB-ROSTER-BATCH2-20261205-R-REPAIR/browser-green.log"
+      },
+      {
+        "id": "generated-green",
+        "path": "docs/agents/manifests/evidence/AB-ROSTER-BATCH2-20261205-R-REPAIR/generated-green.log"
+      },
+      {
+        "id": "compiler-first",
+        "path": "docs/agents/manifests/evidence/AB-ROSTER-BATCH2-20261205-R-REPAIR/compiler-first.log"
+      },
+      {
+        "id": "runtime-first",
+        "path": "docs/agents/manifests/evidence/AB-ROSTER-BATCH2-20261205-R-REPAIR/runtime-first.log"
+      }
+    ]
+  },
+  "receiptPath": "docs/agent-efficiency/receipts/AB-ROSTER-BATCH2-20261205-R-REPAIR.json"
+}

@@ -15,7 +15,7 @@ import type { LocationDefinition } from "../schema/location";
 import type { VisibilityState } from "../schema/visibility";
 import type { ResolverResult } from "./resolver-contracts";
 import { getLocationById } from "./map-engine";
-import { calculateCardPower, classifyCardPlay, liveOngoing, subjectPlayerIds, hasActiveRuleModifier, matchingActiveRuleModifiers, processAbilityEvent, isProtectedFromOpponentEffects } from '../ability/interpreter';
+import { calculateCardPower, classifyCardPlay, liveOngoing, subjectPlayerIds, hasActiveRuleModifier, matchingActiveRuleModifiers, processAbilityEvent, isProtectedFromOpponentEffects, okitaWeaknessHandIds, revealOkitaBattleWeakness, discardRevealedOkitaBattleWeakness } from '../ability/interpreter';
 import { isAcceptedRoundActiveAttackPaidCostCombatPowerAbility, isAcceptedStaticCombatRewardDistributionAbility } from '../ability/loader';
 import { roundTotalPowerAdjustment } from '../ability/outer-god-life';
 import { clearTransientCardTransformState, getEffectiveCardAttributes } from '../ability/card-instance-state';
@@ -693,6 +693,37 @@ function buildBattleResultFromRanked(
   };
 }
 
+type WeaknessBattleReceipt = { round:number; battlefieldId:string; byPlayer:Record<string,string[]> };
+type WeaknessBattleCarrier = GameState & {modeState?:{okitaWeaknessBattle?:WeaknessBattleReceipt}};
+function prepareOkitaWeakness(
+  state:GameState,input:CombatResolutionInput,participants:CombatParticipantInput[],
+): {state:GameState; byPlayer:Record<string,string[]>} {
+  const saved=(state as WeaknessBattleCarrier).modeState?.okitaWeaknessBattle;
+  if (state.round.activePhase!=='battle' || state.battleResults.some(b=>b.battlefieldId===input.battlefieldId)) return {state,byPlayer:{}};
+  const actual=new Set(state.players.filter(p=>p.status==='active' && p.locationId===input.battlefieldId &&
+    participants.some(row=>row.playerId===p.id)).map(p=>p.id));
+  if (saved?.round===state.round.roundNumber && saved.battlefieldId===input.battlefieldId) {
+    return {state,byPlayer:Object.fromEntries(Object.entries(saved.byPlayer).filter(([id])=>actual.has(id)))};
+  }
+  if (state.abilityRuntime?.processedEvents.includes('battle-power:'+state.round.roundNumber+':'+input.battlefieldId)) return {state,byPlayer:{}};
+  const byPlayer=Object.fromEntries([...actual].map(id=>[id,okitaWeaknessHandIds(state,id)] as const).filter(([,ids])=>ids.length));
+  if (!Object.keys(byPlayer).length) return {state,byPlayer};
+  const next=structuredClone(state) as WeaknessBattleCarrier;
+  next.modeState??={};
+  next.modeState.okitaWeaknessBattle={round:next.round.roundNumber,battlefieldId:input.battlefieldId,byPlayer};
+  for(const [id,cards] of Object.entries(byPlayer)) for(const cardId of cards) revealOkitaBattleWeakness(next,cardId,id,input.battlefieldId);
+  return {state:next,byPlayer};
+}
+function applyWeaknessTotal(b:BattleParticipantBreakdown,byPlayer:Record<string,string[]>):BattleParticipantBreakdown {
+  if (!Object.prototype.hasOwnProperty.call(byPlayer,b.playerId)) return b;
+  return {...b,effectivePower:0,totalModifier:-b.basePower,modifiers:[...b.modifiers,
+    { source:'skill',payload:{kind:'modifier',sourceType:'skill',sourceId:'card.x-weak',targetTag:'total_power'},label:'病弱：合计威力归零',value:-b.effectivePower }]};
+}
+function finishOkitaWeakness(state:GameState,battlefieldId:string,byPlayer:Record<string,string[]>):void {
+  for (const [playerId,ids] of Object.entries(byPlayer)) for(const id of ids) discardRevealedOkitaBattleWeakness(state,id,playerId);
+  const mode=(state as WeaknessBattleCarrier).modeState;
+  if (mode?.okitaWeaknessBattle?.battlefieldId===battlefieldId) delete mode.okitaWeaknessBattle;
+}
 export function resolveBattlefield(
   state: GameState,
   input: CombatResolutionInput,
@@ -739,12 +770,14 @@ export function resolveBattlefield(
   });
 
   const participants = input.participants ?? deriveBattleParticipantsFromState(state, input.battlefieldId);
+  const weakness=prepareOkitaWeakness(state,input,participants);
+  state=weakness.state;
   const returnSilenceSource = returnSilenceSources(state).find(({ playerId }) =>
     state.players.some((player) => player.id === playerId && player.status === "active" && player.locationId === input.battlefieldId));
   if (returnSilenceSource && participants.length > 1) {
     const { playerId: returnSilenceController, sourceCardId } = returnSilenceSource;
     const ranked = [...participants]
-      .map((participant) => buildParticipantBreakdown(state, input.battlefieldId, participant))
+      .map((participant) => applyWeaknessTotal(buildParticipantBreakdown(state,input.battlefieldId,participant),weakness.byPlayer))
       .sort((left, right) => right.effectivePower - left.effectivePower);
     const allPendingPreBattle = state.abilityRuntime?.pendingPreBattleDefeats ?? [];
     const matchingPendingPreBattle = allPendingPreBattle.filter((entry) =>
@@ -825,10 +858,11 @@ export function resolveBattlefield(
     if (nextState.abilityRuntime && !nextState.abilityRuntime.processedEvents.includes(abilityEventId)) {
       nextState.abilityRuntime.processedEvents.push(abilityEventId);
     }
+    finishOkitaWeakness(nextState,input.battlefieldId,weakness.byPlayer);
     return { nextState, appliedLogEntries: [`return_silence:${input.battlefieldId}`] };
   }
   const ranked = [...participants]
-    .map((participant) => buildParticipantBreakdown(state, input.battlefieldId, participant))
+    .map((participant) => applyWeaknessTotal(buildParticipantBreakdown(state,input.battlefieldId,participant),weakness.byPlayer))
     .sort((left, right) => right.effectivePower - left.effectivePower);
   const resultId = `battle-result:${state.round.roundNumber}:${input.battlefieldId}`;
   const powerEventId = `battle-power:${state.round.roundNumber}:${input.battlefieldId}`;
@@ -924,6 +958,20 @@ export function resolveBattlefield(
       battleResults: nextBattleResults,
       log: settlementState.log.concat(logEntry),
   };
+  if (battleResult && nextState.abilityRuntime && !input.participants &&
+      nextState.cards.some(c => c.definitionId === 'servant.chiron.skill.sc-chiron-2')) {
+    const byPlayer = Object.fromEntries(participants.map(participant => [participant.playerId,
+      (participant.attackCards ?? []).flatMap(({instanceId}) => {
+        const physical = state.cards.find(c => c.instanceId === instanceId);
+        return physical?.zone === 'attack_area' && physical.controllerPlayerId === participant.playerId &&
+          state.abilityRuntime?.pack.cards[physical.definitionId]?.cardType === 'basic_attack' &&
+          !state.abilityRuntime.cardState[instanceId]?.temporaryAttack ? [instanceId] : [];
+      })]));
+    const runtime = nextState.abilityRuntime;
+    const old = Object.values(runtime.battleBasicCardFacts ?? {}).filter(fact => fact.round === state.round.roundNumber);
+    runtime.battleBasicCardFacts = Object.fromEntries(old.map(fact => [fact.battlefieldId, fact]));
+    runtime.battleBasicCardFacts[input.battlefieldId] = {round: state.round.roundNumber, battlefieldId: input.battlefieldId, byPlayer};
+  }
   if (nextState.abilityRuntime && matchingPendingPresence.length) {
     const consumed = new Set(matchingPendingPresence.map((entry) =>
       `${entry.triggerEventId}:${entry.sourceCardId}:${entry.abilityId}`));
@@ -964,6 +1012,7 @@ export function resolveBattlefield(
       payload: { playerId, battlefieldId: input.battlefieldId, roundNumber: settlementState.round.roundNumber, sourceCardDefinitionId: 'basic.luck' },
     });
   }
+  if (battleResult) finishOkitaWeakness(nextState,input.battlefieldId,weakness.byPlayer);
   if (settlementState.abilityRuntime && battleResult) {
     const runtime = nextState.abilityRuntime;
     if (runtime && !runtime.processedEvents.includes(abilityEventId)) {

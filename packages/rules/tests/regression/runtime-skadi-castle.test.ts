@@ -19,12 +19,9 @@ it('accepts the frozen Castle fields without semantic lowering', () => {
 it('strictly compiles the frozen S3 abilities unchanged', () => {
   const archive = frozen();
   const skill = archive.cards[0];
-  // Other skills remain unsupplied in B21. These entries only satisfy the compiler's roster-size gate.
-  archive.cards.push(...[1, 2].map(index => ({...skill, id: `fixture.skadi-${index}`, abilities: []})));
   const {library} = compileLoadedPlaytestPack(loadPlaytestContentPack('data/packs/fd-playtest-v1/pack.json', {
     workspaceRoot: process.cwd(),
   }));
-  library.rules.archives.push(archive);
   const compiled = compileExecutableCardPack(library).cards[skill.id]!;
   for (const raw of skill.abilities) {
     expect(compiled.abilities.find(ability => ability.id === raw.id)?.effects).toEqual(raw.effects);

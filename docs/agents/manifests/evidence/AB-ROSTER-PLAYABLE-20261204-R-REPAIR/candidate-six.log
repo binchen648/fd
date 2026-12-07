@@ -1,0 +1,21 @@
+
+ RUN  v3.2.7 D:/fd-validation/fd-first-roster-r-repair-6919784b-20261205
+
+ ✓ packages/rules/tests/regression/runtime-oberon-first-activation-x.test.ts (16 tests) 4676ms
+   ✓ native first activation fixes permanent round X > records a normal early activation before any later true-name event (existing numeric source, no new formula dependency)  318ms
+   ✓ native first activation fixes permanent round X > pays printed3mana, fixes actual power2, and keeps2 after round3 and restore  690ms
+   ✓ native first activation fixes permanent round X > rejects an active first-X source with a missing or future ledger during restore  511ms
+   ✓ native first activation fixes permanent round X > nested native effects retain earliest X, award finite VP through actual declaration and restore  763ms
+ ✓ packages/rules/tests/regression/runtime-ability-only-admission.test.ts (43 tests) 3501ms
+ ✓ packages/rules/tests/regression/runtime-cannon-round-bonus.test.ts (9 tests) 1818ms
+   ✓ King's Cannon signed Runtime contract > rejects a missing-control or unaffordable play without changing state  305ms
+   ✓ King's Cannon signed Runtime contract > draws after normal preparation once, including after signed restore  563ms
+ ✓ packages/rules/tests/regression/golden-card-content-pipeline.test.ts (2 tests) 912ms
+   ✓ Phase 2 golden-card compiled-content pipeline > consumes requirements, offers, effects, and lifecycle through MatchSession  649ms
+ ✓ packages/rules/tests/regression/runtime-a-f04-advance-facedown.test.ts (4 tests) 526ms
+ ✓ packages/rules/tests/regression/medea-production-roster.test.ts (5 tests) 416ms
+
+ Test Files  6 passed (6)
+      Tests  79 passed (79)
+   Start at  19:23:27
+   Duration  17.21s (transform 1.29s, setup 0ms, collect 3.51s, tests 11.85s, environment 1ms, prepare 601ms)

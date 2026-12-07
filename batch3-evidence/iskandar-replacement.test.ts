@@ -1,0 +1,54 @@
+import {readFileSync} from 'node:fs';import {expect,it,vi} from 'vitest';
+import {advanceAbilityPhase,initializeActionTurns} from '../packages/rules/src/ability/interpreter';
+import {initializeEventRulePlacements} from '../packages/rules/src/ability/event-rule';
+it('Iskandar discards at his own site, privately draws two physical events, restores both decisions and puts the chosen one face up',async()=>{
+ const lib=JSON.parse(readFileSync('batch3-evidence/preflight/out-medusa-with-seventeen-pilot/fd-playtest-v1.content-library.json','utf8'));
+ vi.doMock('../data/generated/fd-playtest-v1.content-library.json',()=>({default:lib}));
+ const {createMatchSession,restoreMatchSession}=await import('../packages/rules/src/match-session');
+ let m=createMatchSession({seed:20261205,startingServantIds:['servant.iskandar','servant.vlad','servant.tristan','servant.artoriac','servant.drake','servant.achilles','servant.artoria-alt'],humanPlayerIds:['p1','p2','p3','p4','p5','p6','p7']});
+ for(let i=0;i<12&&m.state.abilityRuntime!.responseWindows.length;i++){const w=m.state.abilityRuntime!.responseWindows[0]!;expect(m.dispatchPlayerAction(w.controllerId,{type:'decline_this_window',windowId:w.id}).ok).toBe(true);}
+ const s=m.state, me=s.players.find(p=>p.servantCardId==='servant.iskandar')!, other=s.players.find(p=>p.id!==me.id)!;
+ advanceAbilityPhase(s,'action');s.round.prioritySeat=me.seat;
+ for(const p of s.players){p.locationId=p.id===me.id?'shinto':'miyama_town';p.mana=20;}
+ s.currentSituationModifiers=[];
+ const [old,foreign,drawA,drawB,remaining]=Object.keys(s.abilityRuntime!.pack.eventCatalog!).slice(0,5) as [string,string,string,string,string];
+ s.eventPlacements=[{eventCardId:old,locationId:'shinto',visibility:{scope:'hidden_until_trigger'}},{eventCardId:foreign,locationId:'miyama_town',visibility:{scope:'public'}}];
+ s.eventDeck=[drawA,drawB,remaining];s.eventDiscardPile=[];
+ initializeEventRulePlacements(s,s.abilityRuntime!.pack);initializeActionTurns(s);
+ const source=s.cards.find(c=>c.ownerPlayerId===me.id&&c.definitionId==='servant.iskandar.skill.sc-iskandar-2')!;
+ const partner=s.cards.find(c=>c.ownerPlayerId===me.id&&['hand','deck'].includes(c.zone)&&s.abilityRuntime!.pack.cards[c.definitionId]?.cardType==='basic_attack')!;
+ partner.zone='hand';partner.visibility={scope:'owner_only',ownerPlayerId:me.id};
+ const send=(c:Parameters<typeof m.dispatchPlayerAction>[1])=>{const r=m.dispatchPlayerAction(me.id,c);expect(r.ok,JSON.stringify(r.rejection)).toBe(true);};
+ send({type:'skip_normal_move'});send({type:'stage_attack_card',cardInstanceId:source.instanceId});send({type:'stage_attack_card',cardInstanceId:partner.instanceId});send({type:'confirm_staged_attack'});
+ const beforeScarcity=structuredClone(m.state.eventPlacements);
+ m.state.eventDeck=[drawA];
+ const cmd={type:'activate_ability',cardInstanceId:source.instanceId,abilityId:'sc-iskandar-2.event-replacement'} as const;
+ // The current guard prevents a partial discard/commit. This does not settle the printed scarcity rule.
+ const shortage=m.dispatchPlayerAction(me.id,cmd);
+ expect(shortage.ok).toBe(false);
+ expect(m.state.eventPlacements).toEqual(beforeScarcity);
+ expect(m.state.eventDeck).toEqual([drawA]);
+ expect(m.state.eventDiscardPile??[]).toHaveLength(0);
+ expect(m.state.abilityRuntime!.pendingDecision).toBeUndefined();
+ m.state.eventDeck=[drawA,drawB,remaining];
+ send(cmd);
+ m=restoreMatchSession(m.serializeSession());
+ let w=m.projectToClientState(me.id).interactionWindows.find(w=>w.title.includes('神威车轮'))!;
+ expect(w.candidates).toEqual([{id:'iskandar-event-slot:0',label:'未公开事件 1',kind:'option'}]);
+ expect(m.projectToClientState(other.id).interactionWindows.some(w=>w.title.includes('神威车轮'))).toBe(false);
+ const bad=m.dispatchPlayerAction(me.id,{type:'choose_target',decisionId:w.id,selectedIds:['iskandar-event-slot:1']});
+ expect(bad.ok).toBe(false);
+ send({type:'choose_target',decisionId:w.id,selectedIds:[w.candidates[0]!.id]});
+ expect(m.state.eventDeck).toEqual([remaining]);
+ expect(m.state.eventDiscardPile?.map(e=>e.eventCardId)).toEqual([old]);
+ m=restoreMatchSession(m.serializeSession());
+ w=m.projectToClientState(me.id).interactionWindows.find(w=>w.title.includes('神威车轮'))!;
+ expect(w.candidates.map(c=>c.id)).toEqual(['iskandar-drawn:0','iskandar-drawn:1']);
+ expect(w.candidates.map(c=>c.label)).toEqual([drawA,drawB].map(id=>m.state.abilityRuntime!.pack.eventRules?.[id]?.name??id));
+ expect(m.projectToClientState(other.id).interactionWindows.some(w=>w.title.includes('神威车轮'))).toBe(false);
+ send({type:'choose_target',decisionId:w.id,selectedIds:['iskandar-drawn:1']});
+ expect(m.state.eventPlacements).toEqual(expect.arrayContaining([expect.objectContaining({eventCardId:drawB,locationId:'shinto',visibility:{scope:'public'}}),expect.objectContaining({eventCardId:foreign,locationId:'miyama_town'})]));
+ expect(m.state.eventDeck?.slice().sort()).toEqual([remaining,drawA].sort());
+ expect(m.state.eventDiscardPile?.map(e=>e.eventCardId)).toEqual([old]);
+ expect(restoreMatchSession(m.serializeSession()).state.eventPlacements).toEqual(m.state.eventPlacements);
+});

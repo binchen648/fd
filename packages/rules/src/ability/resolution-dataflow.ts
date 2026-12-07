@@ -3,11 +3,12 @@ import {releaseTerrain} from './terrain-state';
 import { hasTemporaryServantConcealment } from './owner-self-mechanics';
 import type { GameState, PlayerState } from '../schema/game';
 import type { LocationId } from '../schema/location';
+import { isActiveCardSource } from '../core/card-source-state';
 import { getEnabledLocations } from '../core/map-engine';
 import type { AbilityRuntime, AuthoringAbility, ExecutableCardDefinition, PlayerId, SafeEvent } from './types';
 import { clearTransientCardTransformState } from './card-instance-state';
 import { isCardCloseForbidden } from './card-close-forbid';
-import { grantMana, isLocationResourceGainForbidden, spendMana } from '../core/rule-overrides';
+import { timedResourceSuppressed, grantMana, isLocationResourceGainForbidden, spendMana } from '../core/rule-overrides';
 import { isSetupCreateToSkillSemantic, isSetupCreateToSkillTargetDefinition } from './setup-create-to-skill';
 
 export type EffectExecutionStatus = 'applied' | 'no_op';
@@ -1698,6 +1699,30 @@ function movePlayer(
   };
 }
 
+export const ARTHUR_REVEAL_FORBID = 'servant.trueNameReveal';
+export const ARTHUR_WIND_KING = 'servant.arthur.skill.sc-arthur-2';
+function exactKeys(value: object, keys: string[]): boolean {
+  return Object.keys(value).length===keys.length && Object.keys(value).every(k=>keys.includes(k));
+}
+export function isArthurRevealForbid(ability: AuthoringAbility, definitionId: string): boolean {
+  const m=ability.ruleModifiers[0], scope=m?.scope;
+  return definitionId===ARTHUR_WIND_KING && ability.id==='sc-arthur-2.hidden-name' &&
+    ability.kind==='passive' && ability.activation.trigger==='while_active' && exactKeys(ability.activation,['trigger']) &&
+    ability.execution.mode==='automatic' && ability.lifecycle.duration==='while_card_active' &&
+    ability.lifecycle.cleanup==='when_card_leaves_active_area' && exactKeys(ability.lifecycle,['duration','cleanup']) &&
+    ![ability.conditions,ability.cost,ability.targets,ability.effects,ability.creates].some(v=>v.length) &&
+    exactKeys(ability.limit,[]) && ability.ruleModifiers.length===1 && !!m && exactKeys(m,['rule','operation','scope']) &&
+    m.rule===ARTHUR_REVEAL_FORBID && m.operation==='forbid' && !!scope && typeof scope==='object' &&
+    exactKeys(scope,['subject']) && (scope as {subject?:unknown}).subject==='source_card_owner';
+}
+export function isArthurServantRevealForbidden(state: GameState, playerId: string): boolean {
+  const r=state.abilityRuntime;
+  if (!r || !state.players.some(p=>p.id===playerId && p.servantCardId==='servant.arthur')) return false;
+  const source=r.pack.cards[ARTHUR_WIND_KING];
+  return !!source?.abilities.some(a=>isArthurRevealForbid(a,source.id)) && state.cards.some(c=>
+    c.ownerPlayerId===playerId && c.definitionId===ARTHUR_WIND_KING && c.visibility.scope==='public' &&
+    r.cardState[c.instanceId]?.faceDown===false && isActiveCardSource(state,c.instanceId));
+}
 function revealServantPackage(
   transaction: AbilityResolutionTransaction,
   effect: Extract<ResolutionEffectNode, { type: 'reveal_servant_package' }>,
@@ -1711,7 +1736,8 @@ function revealServantPackage(
   const abilityRuntime = transaction.workingState.abilityRuntime;
   if (!abilityRuntime) throw new ResolutionRuntimeError('missing_ability_runtime', 'Ability runtime is missing.');
   if (abilityRuntime.revealedServants.includes(transaction.context.controllerId) ||
-      hasTemporaryServantConcealment(transaction.workingState, transaction.context.controllerId)) {
+      hasTemporaryServantConcealment(transaction.workingState, transaction.context.controllerId) ||
+      isArthurServantRevealForbidden(transaction.workingState, transaction.context.controllerId)) {
     return {
       effectId: effect.id,
       effectType: 'reveal_servant_package',
@@ -1748,7 +1774,8 @@ function drawCards(
   const count = evaluateIntegerAmount(transaction, effect.count, 'draw_cards');
   if (count < 0) throw new ResolutionRuntimeError('invalid_count', 'Draw count must be nonnegative.');
   const movedCardIds: string[] = [];
-  for (let index = 0; index < count; index += 1) {
+  const drawsAllowed = !timedResourceSuppressed(transaction.workingState,'normal_card_draw',transaction.context.controllerId);
+  for (let index = 0; drawsAllowed && index < count; index += 1) {
     if (!transaction.workingState.cards.some((candidate) =>
       candidate.ownerPlayerId === transaction.context.controllerId && candidate.zone === 'deck')) {
       for (const discarded of transaction.workingState.cards.filter((candidate) =>

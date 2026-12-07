@@ -1,0 +1,20 @@
+vite v7.3.2 building client environment for production...
+transforming...
+✓ 205 modules transformed.
+
+(!) outDir D:\fd-validation\fd-roster-batch2-integrated-20261205\batch2-evidence\batch2-production-browser-dist is not inside project root and will not be emptied.
+Use --emptyOutDir to override.
+
+rendering chunks...
+computing gzip size...
+../../batch2-evidence/batch2-production-browser-dist/index.html                         0.48 kB │ gzip:   0.30 kB
+../../batch2-evidence/batch2-production-browser-dist/assets/index-Db3jbkBV.css        149.76 kB │ gzip:  29.06 kB
+../../batch2-evidence/batch2-production-browser-dist/assets/vendor-N--QU9DW.js        140.91 kB │ gzip:  45.31 kB
+../../batch2-evidence/batch2-production-browser-dist/assets/phaser.esm-BFUbuVck.js  1,387.45 kB │ gzip: 371.54 kB
+../../batch2-evidence/batch2-production-browser-dist/assets/index-CDOaQR54.js       2,131.06 kB │ gzip: 441.33 kB
+
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 6.46s

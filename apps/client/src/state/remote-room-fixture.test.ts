@@ -301,3 +301,66 @@ it('projects F05-A2/B/C authoritative fields (slotKind, playLifecycle, exposure,
   expect(fixture.latestVisualEventSeq).toBe(12);
   expect(fixture.recentVisualEvents?.[0]?.immunityKind).toBe('luck_ignore_defeat');
 });
+
+it('joins only server-visible card instances to the matching production catalog', () => {
+  const ids = {
+    nitocris: 'servant.nitocris.skill.sc-nitocris-2',
+    morgan: 'servant.morgan.skill.sc-morgan-2',
+    carmilla: 'servant.carmilla.skill.sc-carmilla-1',
+  };
+  const room = createMatchRoom({ seed: 8832, hostClientId: 'only-for-pack' });
+  room.selectSeat('only-for-pack', 1);
+  room.startMatch('only-for-pack');
+  const projection = buildProjection();
+  const match = projection.match!;
+  match.contentPack = room.getProjection('only-for-pack').match!.contentPack;
+  match.view.cards = [
+    { instanceId: 'own', definitionId: ids.nitocris, zone: 'skill', ownerPlayerId: 'p1' },
+    { instanceId: 'public', definitionId: ids.morgan, zone: 'attack_area', ownerPlayerId: 'p2', publiclyVisible: true },
+    { instanceId: 'opaque-1', zone: 'attack_area', ownerPlayerId: 'p2', faceDown: true },
+    { instanceId: 'opaque-2', definitionId: ids.carmilla, zone: 'attack_area', ownerPlayerId: 'p2', faceDown: true },
+  ];
+  const activation = {type:'activate_ability' as const,cardInstanceId:'own',abilityId:'sc-nitocris-2.return-buried-events'};
+  const choice = {type:'choose_target' as const, decisionId:'proof-target',candidates:['event-instance'],min:0,max:1};
+  match.view.legalActions=[activation];
+  match.interactionWindows=[{id:'proof-target',kind:'target',title:'选择事件',controllerId:'p1',
+    min:0,max:1,candidates:[{id:'event-instance',label:'庆安神前比武',kind:'option'}],legalActions:[choice]}];
+
+  const resolved=projectRemoteRoomFixture(projection)!;
+  const get=(id:string)=>resolved.cards.find(c=>c.instanceId===id)!;
+  expect(get('own')).toMatchObject({ name:'冥镜宝典',cost:9,power:2,rulesSummaryZh:expect.stringContaining('被【埋葬】的事件牌'),
+    imageUrl:'/assets/fd/real/production-servants/'+ids.nitocris+'.png' });
+  expect(get('public').imageUrl).toBe('/assets/fd/real/production-servants/'+ids.morgan+'.png');
+  for(const id of ['opaque-1','opaque-2']){
+    expect(get(id)).toMatchObject({definitionId:id,name:'暗置卡'});
+    expect(get(id).imageUrl).toBeUndefined();
+    expect(get(id).cost).toBeUndefined();
+    expect(get(id).power).toBeUndefined();
+    expect(JSON.stringify(get(id))).not.toContain(ids.carmilla);
+  }
+  expect(resolved.availableActions[0]).toMatchObject({label:expect.stringContaining('发动「冥镜宝典」：将任意张'),backendCommand:activation});
+  expect(resolved.interactionWindows?.[0].actions[0]).toMatchObject({label:'确认选择',
+    backendCommand:{type:'choose_target',decisionId:'proof-target',selectedIds:[]}});
+  expect(resolved.interactionWindows?.[0]).toMatchObject({min:0,max:1});
+
+  match.contentPack={...match.contentPack,definitionHash:'different-pack-version'};
+  const mismatch=projectRemoteRoomFixture(projection)!.cards.find(c=>c.instanceId==='own')!;
+  expect(mismatch).toMatchObject({name:ids.nitocris});
+  expect(mismatch.imageUrl).toBeUndefined();
+  expect(mismatch.power).toBeUndefined();
+});
+
+it('keeps distinct printed descriptions for abilities on the same visible card',()=>{
+  const room=createMatchRoom({seed:8832,hostClientId:'pack-identity'});
+  room.selectSeat('pack-identity',1);room.startMatch('pack-identity');
+  const projection=buildProjection();
+  projection.match!.contentPack=room.getProjection('pack-identity').match!.contentPack;
+  projection.match!.view.cards=[{instanceId:'seal',definitionId:'master.gatou.command-spell',zone:'skill',ownerPlayerId:'p1'}];
+  projection.match!.view.legalActions=['command-spell.gain-mana','command-spell.free-move']
+    .map(abilityId=>({type:'activate_ability',abilityId,cardInstanceId:'seal'}));
+  const f=projectRemoteRoomFixture(projection)!;
+  expect(f.availableActions.map(a=>a.label)).toEqual([
+    expect.stringContaining('获得4魔力'),expect.stringContaining('移动至任意位置'),
+  ]);
+  expect(f.availableActions.map(a=>a.backendCommand)).toEqual(projection.match!.view.legalActions);
+});

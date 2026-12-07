@@ -1,0 +1,59 @@
+{
+  "schemaVersion": "fd-card-authoring-v1",
+  "id": "servant.carmilla",
+  "name": "卡米拉",
+  "cards": [
+    {
+      "id": "servant.carmilla.skill.sc-carmilla-2",
+      "name": "拷问技术",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.carmilla"
+      },
+      "printedText": "被动：当一名被你上回合以【吸血】偷取过魔力的玩家即将于前哨阶段进行部署时，若可能，你可以花费2点魔力为其选定部署的位置。\n战斗阶段：激活一张你的交战对手的暗置攻击，若此牌为基础攻击，你获得其控制权直至回合结束。",
+      "cardFace": {
+        "typeLabel": "魔术",
+        "attributes": [
+          "魔术"
+        ],
+        "cost": 0,
+        "basePower": 4
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [],
+      "abilities": [
+        {
+          "printedClause": "战斗阶段：激活一张你的交战对手的暗置攻击，若此牌为基础攻击，你获得其控制权直至回合结束。",
+          "conditions": [],
+          "effects": [],
+          "id": "servant.carmilla.skill.sc-carmilla-2.activate-opponent-dark-attack",
+          "activation": {
+            "requiresSourceState": "active",
+            "opens": "controller_combat_action_window",
+            "phase": "combat"
+          },
+          "targets": [],
+          "execution": {
+            "allowedOperations": [],
+            "mode": "automatic"
+          },
+          "kind": "phase_action"
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/卡米拉.htm",
+        "imagePath": "art/servant.carmilla.skill.sc-carmilla-2.png",
+        "originalScan": "chm-extract/图包/ScreenShot_2025-11-01_214448_911.png",
+        "imageSha256": "af210e5a18ae5e36196adba4db2dd01af0af36f8005333e863beba506209f57c",
+        "reviewedAgainstImage": true,
+        "printedTextSha256": "6bee26cf0e63ad23a02a2a9f9d8c399012324ff4bce8c4c048ad52c1cd06bab2"
+      }
+    }
+  ],
+  "archiveType": "servant_skill_card_archive",
+  "class": "Assassin"
+}

@@ -3,6 +3,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { buildA111Matrix } from '../phase3-a111-current-main-execution-matrix';
 import { buildA112Decomposition, serializeDecomposition } from '../phase3-a112-gap-decomposition';
 
 describe('P3-E04-A112 accepted 111 gap decomposition', () => {
@@ -14,9 +15,12 @@ describe('P3-E04-A112 accepted 111 gap decomposition', () => {
     expect(decomposition.remainingIdentityCount).toBe(833);
     expect(decomposition.accounting.creditChange).toBe('NONE');
     expect(decomposition.accounting.mainCoverageCreditDelta).toBe(0);
-    expect(decomposition.gapCounts.GENERATED_REGISTRY_MISSING).toBe(82);
+    const current = buildA111Matrix({ generatedAt: '2026-09-27T00:00:00.000Z' });
+    const missing = decomposition.identities.filter(row => row.gaps.includes('GENERATED_REGISTRY_MISSING'));
+    expect(missing.map(row => row.canonicalIdentityId).sort()).toEqual(current.missingGeneratedRegistryIds.slice().sort());
+    expect(decomposition.gapCounts.GENERATED_REGISTRY_MISSING).toBe(80);
     expect(decomposition.registryDiagnosisCounts.AUTHORING_SOURCE_NOT_FOUND).toBe(0);
-    expect(decomposition.registryDiagnosisCounts.AUTHORING_PRESENT_BUT_NOT_REGISTERED_IN_ACTIVE_PLAYTEST_PACK).toBe(82);
+    expect(decomposition.registryDiagnosisCounts.AUTHORING_PRESENT_BUT_NOT_REGISTERED_IN_ACTIVE_PLAYTEST_PACK).toBe(missing.length);
     expect(decomposition.registryDiagnosisCounts.PACK_SOURCE_LISTED_BUT_NOT_EMITTED).toBe(0);
     expect(decomposition.registryDiagnosisCounts.RULES_ONLY_MASTER_RULE_ARCHIVE_NOT_REGISTERED_IN_PLAYTEST_PACK).toBeUndefined();
     expect(decomposition.registryDiagnosisNotEvaluated).toContain('RULES_ONLY_MASTER_RULE_ARCHIVE_NOT_REGISTERED_IN_PLAYTEST_PACK');

@@ -365,8 +365,8 @@ function definitionHash(archives: AuthoringArchive[]): string {
 }
 
 function workspaceRelative(pathValue: string, workspaceRoot: string): string {
-  const normalized = pathValue.replaceAll('\\', '/');
-  const root = workspaceRoot.replaceAll('\\', '/').replace(/\/$/, '');
+  const normalized = pathValue.replace(/\\/g, '/');
+  const root = workspaceRoot.replace(/\\/g, '/').replace(/\/$/, '');
   return normalized.startsWith(`${root}/`) ? normalized.slice(root.length + 1) : normalized;
 }
 
@@ -490,6 +490,14 @@ function toNamedCard(
 
 function mapDeckCard(cardId: string, copies: number, archive: AuthoringArchive): ServantDefinition['startingDeck']['entries'][number] {
   const lower = cardId.toLowerCase();
+  if (lower==='card.x-weak') {
+    const matches=archive.cards.filter(card=>card.id==='card.x-weak');
+    const def=matches[0];
+    if (archive.id!=='servant.okita' || copies!==1 || matches.length!==1 || def?.cardType!=='servant_deck_card' ||
+        !Array.isArray(def.cardFace?.attributes) || def.cardFace.attributes.length!==0)
+      throw new Error('Weak Constitution requires the single attribute-free Okita deck card');
+    return {entryType:'named',attribute:null,cardId:'card.x-weak',copies:1};
+  }
   if (lower === 'card.x-pilgrimcall') return { entryType: 'named', attribute: 'special', cardId: 'servant.artoriac.skill.sc-artoriac-4', copies };
   if (lower === 'card.x-pilgrimrespite') return { entryType: 'named', attribute: 'special', cardId: 'servant.artoriac.skill.sc-artoriac-5', copies };
   if (lower === 'card.x-pilgrimdestiny') return { entryType: 'named', attribute: 'special', cardId: 'servant.artoriac.skill.sc-artoriac-6', copies };
@@ -535,6 +543,8 @@ function startingDeckFromAuthoring(archive: AuthoringArchive): ServantDefinition
       candidate.printedValue === entry.printedValue &&
       candidate.cardId === entry.cardId,
     );
+    if (existing?.attribute===null || existing && entry.attribute===null)
+      throw new Error('Weak Constitution cannot have duplicate physical entries');
     if (existing) existing.copies += entry.copies;
     else result.push({ ...entry });
     return result;

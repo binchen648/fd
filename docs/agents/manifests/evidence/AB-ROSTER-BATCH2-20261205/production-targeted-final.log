@@ -1,0 +1,113 @@
+
+ RUN  v3.2.7 D:/fd-validation/fd-roster-batch2-integrated-20261205
+
+stdout | packages/rules/tests/regression/batch2-orion-pilot.test.ts > S1 ability only, no manual discard selection; hand size 0
+S1 result {"n":0,"ok":false,"code":"illegal_action","mana":20,"discard":0}
+
+stdout | packages/rules/tests/regression/batch2-orion-pilot.test.ts > S1 ability only, no manual discard selection; hand size 3
+S1 result {"n":3,"ok":false,"code":"insufficient_mana","mana":3,"discard":0}
+
+stdout | packages/rules/tests/regression/batch2-orion-pilot.test.ts > S1 ability only, no manual discard selection; hand size 4
+S1 result {"n":4,"ok":true,"mana":16,"discard":1}
+
+stdout | packages/rules/tests/regression/batch2-orion-pilot.test.ts > S3 permits original or same-name Luck from hand + discard (definition basic.luck)
+S3 choice {"target":"hand_luck_mixed","names":["orion-s3-hand"]}
+S3 choice {"target":"discard_luck_mixed","names":["orion-s3-discard"]}
+S3 outcome {"zones":["removed_from_game","removed_from_game"],"power":0,"bonuses":[12]}
+
+stdout | packages/rules/tests/regression/batch2-orion-pilot.test.ts > S3 permits original or same-name Luck from hand + discard (definition card.x-divine-core)
+S3 choice {"target":"hand_luck_mixed","names":["orion-s3-hand"]}
+S3 choice {"target":"discard_luck_mixed","names":["orion-s3-discard"]}
+S3 outcome {"zones":["removed_from_game","removed_from_game"],"power":0,"bonuses":[12]}
+
+ ✓ packages/rules/tests/regression/batch2-orion-pilot.test.ts (8 tests) 3972ms
+   ✓ opens exact Orion candidate deck and three skills in seven seats, restores state  904ms
+   ✓ S1 ability only, no manual discard selection; hand size 0  418ms
+   ✓ S1 ability only, no manual discard selection; hand size 3  406ms
+   ✓ S1 ability only, no manual discard selection; hand size 4  457ms
+   ✓ S2 first use from hand free, second from deck costs 4, third denied  472ms
+   ✓ S3 permits original or same-name Luck from hand + discard (definition basic.luck)  429ms
+   ✓ S3 permits original or same-name Luck from hand + discard (definition card.x-divine-core)  420ms
+   ✓ S3 rejects choosing three before mutating and resolves X=0 without a power bonus  464ms
+ ✓ packages/rules/tests/regression/batch2-nursery-probe.test.ts (6 tests) 495ms
+stdout | packages/rules/tests/regression/batch2-hassanser-pilot.test.ts > S2 Wither is usable from the skill zone before full activation, without true-name reveal
+wither-projection {"visibility":{"scope":"owner_only","ownerPlayerId":"p4"},"exposure":[{"instanceId":"p4-servant.hassanser.skill.sc-hassanser-2","definitionId":"servant.hassanser.skill.sc-hassanser-2","ownerPlayerId":"p4","scope":"public","viewerIds":[],"ownerNotified":true,"firstExposedRound":1}],"events":["source_card_revealed","effect_resolved"],"seen":true}
+
+ ✓ packages/rules/tests/regression/batch2-hassanser-pilot.test.ts (5 tests) 2690ms
+   ✓ proper 3 skills and source deck dealt in seven seats; restoration  825ms
+   ✓ S2 poison gas takes VP only from same battlefield opponents  475ms
+   ✓ S3 permits movement only to a different playable battlefield  514ms
+   ✓ S2 stages with two normal cards and pays exactly its printed 4  480ms
+   ✓ S2 Wither is usable from the skill zone before full activation, without true-name reveal  394ms
+ ✓ packages/rules/tests/regression/batch2-ryouma-probe.test.ts (5 tests) 264ms
+stdout | packages/rules/tests/regression/batch2-kotarou-probe.test.ts > ordinary face-down attacks are not stratagems and must remain secret/intact
+ordinary attack after settlement {"instanceId":"normal","definitionId":"ordinary-attack","ownerPlayerId":"p2","controllerPlayerId":"p2","zone":"attack_area","visibility":{"scope":"owner_only","ownerPlayerId":"p2"}} {"active":false,"faceDown":true,"playedRound":1}
+
+ ✓ packages/rules/tests/regression/batch2-kotarou-probe.test.ts (5 tests) 383ms
+   ✓ compiles normalized candidate and initializes correct, provisional 7-seat roster  359ms
+ ✓ packages/rules/tests/regression/batch2-leonidas-pilot.test.ts (2 tests) 1270ms
+   ✓ verified Leonidas candidate opens in seven seats, deals exact kit, restores and projects  761ms
+   ✓ actual loaded S1 closes on authoritative owner movement event  508ms
+ ✓ packages/rules/tests/regression/runtime-morgan-tezcat-removal-order.test.ts (4 tests) 18772ms
+   ✓ rechecks Morgan and Tezcat win removals in turn order (Morgan first: true)  1343ms
+   ✓ rechecks Morgan and Tezcat win removals in turn order (Morgan first: false)  1242ms
+   ✓ the joined card can be the seventh actual removal (Morgan first: true)  7561ms
+   ✓ the joined card can be the seventh actual removal (Morgan first: false)  8623ms
+ ✓ packages/rules/tests/regression/nitocris-source-native.test.ts (10 tests) 13280ms
+   ✓ uses source-correct Nitocris S2 and combat-only activated S3 after a real effect defeat and signed restore  534ms
+   ✓ arms Egyptian Magic in Action and replaces exactly one sole-winner event VP before ordinary scoring  1058ms
+   ✓ does not open Egyptian Magic burial after the same player natively plays the S2 prohibition  332ms
+   ✓ restores exactly 0 buried events in Action after a private signed reconnect  2334ms
+   ✓ restores exactly 1 buried events in Action after a private signed reconnect  2506ms
+   ✓ restores exactly 2 buried events in Action after a private signed reconnect  3108ms
+   ✓ keeps the other winner on 3 VP; the 1-VP event gives Nitocris 1 mana  862ms
+   ✓ keeps the other winner on 4 VP; the 1-VP event gives Nitocris 1 mana  870ms
+   ✓ starts the compiled candidate with seven real seats and plays Egyptian Magic below 8 mana  1455ms
+ ✓ packages/rules/tests/regression/batch2-nursery-kotarou-restore.test.ts (1 test) 3261ms
+   ✓ the authentic local candidate pack restores both Nursery payment decisions and the Kotarou ordered round of private choices  3260ms
+ ✓ packages/rules/tests/regression/runtime-hand-visibility.test.ts (14 tests) 2312ms
+   ✓ HAND-001 live current-round hand visibility > retains the activated round effect after source close and restores it without query mutations  318ms
+   ✓ HAND-001 live current-round hand visibility > retains only the independent public-hand record when its native copied source dissolves, including restore  550ms
+   ✓ HAND-001 live current-round hand visibility > rejects malformed persisted hand-publicity records rather than granting a permanent reveal  326ms
+ ✓ packages/rules/tests/regression/batch2-ten-compiled-room.test.ts (1 test) 2132ms
+   ✓ all ten compile into a real seven-seat startup and restore with the exact three printed skills and original 12-card deck  2132ms
+ ✓ packages/rules/tests/regression/batch2-edison-compiled-room.test.ts (1 test) 1059ms
+   ✓ opens compiled Edison in seven seats, carries native Mass Production and receives actual deployment before restore  1058ms
+ ✓ packages/rules/tests/regression/runtime-a-ori-s1-s2.test.ts (3 tests) 921ms
+   ✓ A-ORI-S1-S2: Orion S1 post-activation basic power & same-attribute bonus + S2 residual Luck until battle loss > S1 boosts only basic attacks played AFTER activation (+2) and grants +3 battle.totalPower on regular play of >=2 same-attribute attacks (survives restore)  512ms
+   ✓ A-ORI-S1-S2: Orion S1 post-activation basic power & same-attribute bonus + S2 residual Luck until battle loss > S2 adds real production basic.luck from hand/deck as residual until battle loss, survives round-end cleanup & restore, allows 2nd use for 4 mana, and closes on battle loss  407ms
+ ✓ packages/rules/tests/regression/runtime-a-scathach-s2.test.ts (8 tests) 1200ms
+ ✓ packages/rules/tests/regression/runtime-a-nob-s1.test.ts (4 tests) 917ms
+   ✓ A-NOB-S1-01: Nobunaga S1 permanent power cap +7, defeat+close Luck controllers, and voluntary upkeep close > upkeep allows controller with >= 2 mana to voluntarily decline and close source (and auto-closes when mana < 2)  377ms
+ ✓ packages/rules/tests/regression/fb2-presence-concealment-pre-scoring.test.ts (10 tests) 777ms
+ ✓ packages/rules/tests/regression/runtime-a-hsr-s3-01.test.ts (3 tests) 752ms
+   ✓ A-HSR-S3-01: Hassan of Serenity S3 double Poison Body uses and next-round magic_workshop resource gain forbid > forbids mana and VP gain for ALL players at magic_workshop in round N+1 only (not round N, not non-workshop, not VP loss, expires round N+2)  507ms
+ ✓ apps/client/src/state/remote-room-fixture.test.ts (16 tests) 704ms
+ ✓ packages/rules/tests/regression/batch2-compiled-seven-seat.test.ts (1 test) 663ms
+   ✓ starts all five next-batch B candidates together from the real compiler output and restores  662ms
+ ✓ packages/rules/tests/regression/runtime-a-hsr-s3-location.test.ts (8 tests) 688ms
+ ✓ packages/rules/tests/regression/runtime-a-f05-p1-projections.test.ts (8 tests) 660ms
+ ✓ packages/rules/tests/regression/runtime-a-scathach-s1-defeat.test.ts (6 tests) 574ms
+ ✓ packages/rules/tests/regression/runtime-a-leo-s2-s3.test.ts (3 tests) 619ms
+   ✓ A-LEO-S2-S3: Leonidas S2 next-round total power from opponent attack & S3 allow face-down play of S2 > S2 grants next-round battle.totalPower equal to selected engaged opponent attack power (inactive in round 1, active in round 2, expired in round 3, survives restore)  357ms
+ ✓ batch2-evidence/edison-original-effects.test.ts (5 tests) 567ms
+ ✓ packages/rules/tests/regression/runtime-a-nur-s1-restart.test.ts (3 tests) 462ms
+   ✓ A-NUR-S1-RESTART: Nursery Rhyme S1 restart round from preparation before losing battle > intercepts defeat before scoring, closes source and all non-residual attacks, keeps other residual cards, removes all players from board, restarts round 1 at preparation, resets per_round usage while preserving per_game limit, allows re-running battle in restarted round 1, and survives restore  330ms
+ ✓ packages/rules/tests/regression/runtime-a-hsr-s2.test.ts (2 tests) 429ms
+   ✓ A-HSR-S2-01: HassanSer S2 Kiss of Death close same-battlefield basic card & both lose 1 VP > closes an opponent active basic_attack at the same battlefield, deducts 1 VP from controller and card owner, ignores non-basic/other-battlefield cards, and survives restore  341ms
+ ✓ packages/rules/tests/regression/runtime-a-f05-p0-projections.test.ts (4 tests) 406ms
+ ✓ packages/rules/tests/regression/runtime-tezcat-s3-terminal.test.ts (4 tests) 408ms
+ ✓ batch2-evidence/edison-native.test.ts (4 tests) 341ms
+ ✓ packages/rules/tests/regression/batch2-molay-starting-identity.probe.test.ts (2 tests) 311ms
+ ✓ packages/rules/tests/regression/runtime-a-sca-s3.test.ts (2 tests) 296ms
+ ✓ packages/rules/tests/regression/batch2-ryouma-full.test.ts (3 tests) 70ms
+ ✓ packages/rules/tests/regression/batch2-molay-native.test.ts (5 tests) 65ms
+ ✓ packages/rules/tests/regression/batch2-nursery-grief.test.ts (3 tests) 44ms
+ ✓ packages/rules/tests/nursery-consumer-migration.test.ts (7 tests) 38ms
+ ✓ packages/rules/tests/regression/runtime-a-scathach-s1-mode.test.ts (3 tests) 36ms
+ ✓ batch2-evidence/remote-public-skill.test.ts (11 tests) 5ms
+
+ Test Files  37 passed (37)
+      Tests  190 passed (190)
+   Start at  20:09:52
+   Duration  84.73s (transform 1.71s, setup 0ms, collect 12.32s, tests 61.84s, environment 4ms, prepare 3.57s)

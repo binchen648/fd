@@ -1,0 +1,516 @@
+{
+  "schemaVersion": "fd-card-authoring-v1",
+  "archiveType": "servant_skill_card_archive",
+  "id": "servant.molay",
+  "name": "雅克·德·莫莱",
+  "class": "Saber",
+  "sourcePolicy": {
+    "phase3EvidenceCommit": "59f145434695d29bdd17e4cb3adc887e84182377",
+    "referenceMetadataCommit": "b2f9fa15fba07c63530bbf4612b03b8b704755f9",
+    "note": "Frozen F1 printed evidence plus accepted P3-R67/FB2-29 Outer-God-Life structural runtime semantics are authoritative. Locked Reference supplies static owner/card metadata only; Reference handler IDs are not runtime routing.",
+    "rosterArchive": "data/authoring-candidates/source-roster/servant.molay.json",
+    "bindingCommit": "5840cba35e0b2e025f7968fc57cac4f0b3b26756"
+  },
+  "cards": [
+    {
+      "id": "servant.molay.skill.sc-molay-1",
+      "legacyId": "sc_molay_1",
+      "aliases": [
+        "sc_molay_1"
+      ],
+      "name": "如此漫长的巡礼之旅",
+      "owner": {
+        "type": "servant",
+        "id": "servant.molay"
+      },
+      "cardType": "servant_skill",
+      "printedText": "【真名解放】\n残留：战斗阶段前，若你是降临者，关闭此牌或一张你控制的【领域外生命】。\n战斗阶段：你的战斗中控制非【幸运】特殊攻击的玩家，其合计威力-5。",
+      "cardFace": {
+        "typeLabel": "魔术/宝具",
+        "attributes": [
+          "魔术",
+          "宝具"
+        ],
+        "cost": 1,
+        "basePower": 3
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/雅克·德·莫莱.htm",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.molay.skill.sc-molay-1.png",
+        "imageSha256": "faa548d8619e57d8bd4176645abb0188ebf32158144e7cc5d93e9c4131c2a0fe"
+      },
+      "abilities": [
+        {
+          "id": "sc-molay-1.reveal",
+          "kind": "declaration_reveal",
+          "printedClause": "【真名解放】",
+          "activation": {
+            "trigger": "on_use_declared",
+            "requiresSourceState": "active"
+          },
+          "effects": [
+            {
+              "type": "reveal_information",
+              "subject": "controller.servant",
+              "scope": "servant_package"
+            }
+          ],
+          "conditions": [],
+          "targets": [],
+          "cost": [],
+          "creates": [],
+          "ruleModifiers": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "sc-molay-1.pre-combat-close",
+          "kind": "residual",
+          "printedClause": "残留：战斗阶段前，若你是降临者，关闭此牌或一张你控制的【领域外生命】。",
+          "activation": {
+            "trigger": "controller_combat_action_window",
+            "requiresSourceState": "active"
+          },
+          "effects": [
+            {
+              "type": "molay_pilgrimage_close"
+            }
+          ],
+          "conditions": [],
+          "targets": [],
+          "cost": [],
+          "creates": [],
+          "ruleModifiers": [],
+          "lifecycle": {
+            "duration": "while_active",
+            "starts": "immediate",
+            "cleanup": "remain_active"
+          },
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "sc-molay-1.special-penalty",
+          "kind": "phase_action",
+          "printedClause": "战斗阶段：你的战斗中控制非【幸运】特殊攻击的玩家，其合计威力-5。",
+          "activation": {
+            "phase": "combat",
+            "opens": "controller_combat_action_window",
+            "requiresSourceState": "active"
+          },
+          "effects": [
+            {
+              "type": "molay_special_penalty"
+            }
+          ],
+          "conditions": [],
+          "targets": [],
+          "cost": [],
+          "creates": [],
+          "ruleModifiers": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic"
+          }
+        }
+      ]
+    },
+    {
+      "id": "servant.molay.skill.sc-molay-2",
+      "legacyId": "sc_molay_2",
+      "aliases": [
+        "sc_molay_2"
+      ],
+      "name": "13号星期五",
+      "owner": {
+        "type": "servant",
+        "id": "servant.molay"
+      },
+      "cardType": "servant_skill",
+      "printedText": "被动：当你作为降临者战败时，你【真名解放】并激活此牌。\n残留：雅克成为女性降临者且她的攻击+3魔力消耗。\n准备阶段：为回合顺位前两位的玩家分别创造并激活一张临时的【领域外生命】。",
+      "cardFace": {
+        "typeLabel": "魔术/宝具",
+        "attributes": [
+          "魔术",
+          "宝具"
+        ],
+        "cost": 13,
+        "basePower": 1
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/雅克·德·莫莱.htm",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.molay.skill.sc-molay-2.png",
+        "imageSha256": "fbbbef2a865274a3ae1763e63ecae9d45a4acfc8001bc20541eafba792ee0ac9"
+      },
+      "abilities": [
+        {
+          "id": "sc-molay-2.friday-defeat",
+          "kind": "forced_trigger",
+          "printedClause": "被动：当你作为降临者战败时，你【真名解放】并激活此牌。",
+          "activation": {
+            "trigger": "after_controller_loses_battle"
+          },
+          "effects": [
+            {
+              "type": "molay_friday_after_loss"
+            }
+          ],
+          "conditions": [],
+          "targets": [],
+          "cost": [],
+          "creates": [],
+          "ruleModifiers": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "sc-molay-2.preparation",
+          "kind": "residual",
+          "printedClause": "残留：雅克成为女性降临者且她的攻击+3魔力消耗。\n准备阶段：为回合顺位前两位的玩家分别创造并激活一张临时的【领域外生命】。",
+          "activation": {
+            "trigger": "phase_changed",
+            "phase": "preparation",
+            "requiresSourceState": "active"
+          },
+          "effects": [
+            {
+              "type": "molay_friday_preparation"
+            }
+          ],
+          "conditions": [],
+          "targets": [],
+          "cost": [],
+          "creates": [],
+          "ruleModifiers": [],
+          "lifecycle": {
+            "duration": "while_active",
+            "starts": "immediate",
+            "cleanup": "remain_active"
+          },
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic"
+          }
+        }
+      ]
+    },
+    {
+      "id": "servant.molay.skill.sc-molay-3",
+      "legacyId": "sc_molay_3",
+      "aliases": [
+        "sc_molay_3"
+      ],
+      "name": "堕落的授职",
+      "owner": {
+        "type": "servant",
+        "id": "servant.molay"
+      },
+      "cardType": "servant_skill",
+      "printedText": "若你是降临者，你【败北】。\n战斗阶段：【劝诱】你所在地点的所有玩家。下回合被【劝诱】的玩家创造并激活一张临时的【领域外生命】，并且雅克在该回合是降临者。",
+      "cardFace": {
+        "typeLabel": "魔术",
+        "attributes": [
+          "魔术"
+        ],
+        "cost": 5,
+        "basePower": 6
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/雅克·德·莫莱.htm",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.molay.skill.sc-molay-3.png",
+        "imageSha256": "77dbeee3365ffc0bcaddd0aa00e8c49f4fd8f9d48f6ce35ab9aaecfe47db70f1"
+      },
+      "abilities": [
+        {
+          "id": "sc-molay-3.foreigner-defeat",
+          "kind": "forced_trigger",
+          "printedClause": "若你是降临者，你【败北】。",
+          "activation": {
+            "trigger": "on_card_played",
+            "requiresSourceState": "active"
+          },
+          "effects": [
+            {
+              "type": "apply_defeat_status",
+              "targetRef": "molay_self",
+              "includeController": true
+            }
+          ],
+          "conditions": [
+            {
+              "type": "molay_is_foreigner"
+            }
+          ],
+          "targets": [
+            {
+              "id": "molay_self",
+              "type": "player",
+              "selector": "controller",
+              "selection": "all",
+              "count": {
+                "min": 1,
+                "max": 1
+              }
+            }
+          ],
+          "cost": [],
+          "creates": [],
+          "ruleModifiers": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "sc-molay-3.temptation",
+          "kind": "phase_action",
+          "printedClause": "战斗阶段：【劝诱】你所在地点的所有玩家。下回合被【劝诱】的玩家创造并激活一张临时的【领域外生命】，并且雅克在该回合是降临者。",
+          "activation": {
+            "phase": "combat",
+            "opens": "controller_combat_action_window",
+            "requiresSourceState": "active"
+          },
+          "effects": [
+            {
+              "type": "molay_tempt_location"
+            }
+          ],
+          "conditions": [],
+          "targets": [],
+          "cost": [],
+          "creates": [],
+          "ruleModifiers": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic"
+          }
+        }
+      ]
+    },
+    {
+      "id": "servant.molay.skill.sc-molay-4",
+      "aliases": [
+        "sc_molay_4"
+      ],
+      "legacyId": "sc_molay_4",
+      "name": "领域外生命",
+      "cardType": "servant_deck_card",
+      "owner": {
+        "type": "servant",
+        "id": "servant.molay"
+      },
+      "printedText": "【真名解放】\n你和降临者各获得合计威力+6。将此牌加入降临者的弃牌堆。",
+      "cardFace": {
+        "typeLabel": "特殊",
+        "attributes": [
+          "特殊"
+        ],
+        "cost": 1,
+        "basePower": 0,
+        "semanticCategory": "outer_god_life"
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [],
+      "abilities": [
+        {
+          "id": "sc-molay-4.reveal",
+          "kind": "declaration_reveal",
+          "printedClause": "【真名解放】",
+          "activation": {
+            "trigger": "on_use_declared",
+            "requiresSourceState": "active"
+          },
+          "effects": [
+            {
+              "type": "reveal_information",
+              "subject": "controller.servant",
+              "scope": "servant_package"
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "sc-molay-4.outer-god-life",
+          "kind": "forced_trigger",
+          "printedClause": "【真名解放】\n你和降临者各获得合计威力+6。将此牌加入降临者的弃牌堆。",
+          "activation": {
+            "trigger": "on_card_played",
+            "requiresSourceState": "active"
+          },
+          "conditions": [],
+          "targets": [],
+          "effects": [
+            {
+              "type": "adjust_round_total_power",
+              "recipients": [
+                "controller",
+                "source_servant_owner"
+              ],
+              "amount": 6,
+              "dedupe": true
+            },
+            {
+              "type": "schedule_source_card_return",
+              "recipient": "source_servant_owner"
+            }
+          ],
+          "cost": [],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "phase3Evidence": {
+        "f1Commit": "59f145434695d29bdd17e4cb3adc887e84182377",
+        "f1ClauseSources": [
+          {
+            "document": "src/content/generated/legacy-content.json",
+            "locator": "servants[27].skills[3].text#line=1",
+            "sha256": "34d0686e0a3e32928564917e173f901363e57039d02d16fb7d63a4003209ab4c"
+          },
+          {
+            "document": "src/content/generated/legacy-content.json",
+            "locator": "servants[27].skills[3].text#line=2",
+            "sha256": "9dfd8a774540b789ab2a1fe8e9fe7481b493a083ba9a4c24b69b5192132cc62e"
+          }
+        ],
+        "sourceTextSha256": "9aa41b08e14ff5d692af6b91a7f653b0626c3419b3a847611da5fa2a750cf97f",
+        "referenceStaticMetadata": {
+          "commit": "b2f9fa15fba07c63530bbf4612b03b8b704755f9",
+          "legacySkillId": "sc_molay_4",
+          "cost": 1,
+          "basePower": 0,
+          "legacyRequirement": 1,
+          "typeLabel": "特殊"
+        },
+        "acceptedContracts": {
+          "outerGodLifeSubsystem": "P3-R67/FB2-29"
+        }
+      },
+      "source": {
+        "htmPath": "chm-extract/雅克·德·莫莱.htm",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.molay.skill.sc-molay-4.png",
+        "imageSha256": "6fc595fa1e255248513001d4a92be2298ee5327d4bd8035117d7a1b7c8aa40f9"
+      }
+    }
+  ],
+  "openQuestions": [
+    "NOT_VERIFIED: servant.molay.skill.sc-molay-1 如此漫长的巡礼之旅",
+    "NOT_VERIFIED: servant.molay.skill.sc-molay-2 13号星期五",
+    "NOT_VERIFIED: servant.molay.skill.sc-molay-3 堕落的授职",
+    "BLOCKED_RUNTIME (POOL40-FAMILIES): sc-molay-1 如此漫长的巡礼之旅的降临者关闭判定与战斗非幸运特殊攻击-5合计威力待 A 线 Runtime，见 docs/plans/2026-11-25-b-pool40-remaining-runtime-gaps.md。",
+    "BLOCKED_RUNTIME (POOL40-FAMILIES): sc-molay-2 13号星期五的降临者战败自动激活、性别/职阶变更+3费用及准备阶段创造临时领域外生命待 A 线 Runtime，见 docs/plans/2026-11-25-b-pool40-remaining-runtime-gaps.md。"
+  ],
+  "deck": [
+    {
+      "cardId": "card.cardb2"
+    },
+    {
+      "cardId": "card.cardb2"
+    },
+    {
+      "cardId": "card.cardb3"
+    },
+    {
+      "cardId": "card.cardb3"
+    },
+    {
+      "cardId": "card.cardq1"
+    },
+    {
+      "cardId": "card.cardq1"
+    },
+    {
+      "cardId": "card.carda1"
+    },
+    {
+      "cardId": "card.carda2"
+    },
+    {
+      "cardId": "card.carda3"
+    },
+    {
+      "cardId": "card.cardluck"
+    },
+    {
+      "cardId": "card.cardsurveil"
+    },
+    {
+      "cardId": "card.cardpreparation"
+    }
+  ],
+  "imageOrder": [
+    "apps/client/public/assets/fd/real/production-servants/servant.molay.png",
+    "apps/client/public/assets/fd/real/production-servants/servant.molay.skill.sc-molay-1.png",
+    "apps/client/public/assets/fd/real/production-servants/servant.molay.skill.sc-molay-2.png",
+    "apps/client/public/assets/fd/real/production-servants/servant.molay.skill.sc-molay-3.png",
+    "apps/client/public/assets/fd/real/production-servants/servant.molay.skill.sc-molay-4.png"
+  ]
+}

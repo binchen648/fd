@@ -1,0 +1,519 @@
+{
+  "imageOrder": [
+    "apps/client/public/assets/fd/real/production-servants/servant.tezcat.png",
+    "apps/client/public/assets/fd/real/production-servants/servant.tezcat.skill.sc-tezcat-1.png",
+    "apps/client/public/assets/fd/real/production-servants/servant.tezcat.skill.sc-tezcat-2.png",
+    "apps/client/public/assets/fd/real/production-servants/servant.tezcat.skill.sc-tezcat-3.png"
+  ],
+  "schemaVersion": "fd-card-authoring-v1",
+  "archiveType": "servant_skill_card_archive",
+  "id": "servant.tezcat",
+  "name": "泰兹卡特里波卡",
+  "class": "Assassin",
+  "sourcePolicy": {
+    "phase3EvidenceCommit": "59f145434695d29bdd17e4cb3adc887e84182377",
+    "referenceMetadataCommit": "b2f9fa15fba07c63530bbf4612b03b8b704755f9",
+    "note": "Canonical CHM portrait, S1 and S3; project-owner-approved replacement S2 print. Original image bytes verified. Candidate development, not formal R acceptance.",
+    "htmPath": "chm-extract/泰兹卡特里波卡.htm",
+    "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.tezcat.png",
+    "reviewedPortrait": {
+      "originalScan": "ScreenShot_2025-11-01_214531_302.png",
+      "imageSha256": "1f95e1eef4717bdc58a142ffdd3519b64611bf85c8055765f6e876af6146116a"
+    }
+  },
+  "sources": [
+    {
+      "id": "development_card_images",
+      "type": "development_image_set",
+      "imageOrder": [
+        "apps/client/public/assets/fd/real/production-servants/servant.tezcat.png",
+        "apps/client/public/assets/fd/real/production-servants/servant.tezcat.skill.sc-tezcat-1.png",
+        "apps/client/public/assets/fd/real/production-servants/servant.tezcat.skill.sc-tezcat-2.png",
+        "apps/client/public/assets/fd/real/production-servants/servant.tezcat.skill.sc-tezcat-3.png"
+      ]
+    }
+  ],
+  "deck": [
+    {
+      "cardId": "card.cardb2",
+      "count": 2
+    },
+    {
+      "cardId": "card.cardb5"
+    },
+    {
+      "cardId": "card.cardq1",
+      "count": 2
+    },
+    {
+      "cardId": "card.cardq3",
+      "count": 2
+    },
+    {
+      "cardId": "card.carda4",
+      "count": 2
+    },
+    {
+      "cardId": "card.cardluck",
+      "count": 2
+    },
+    {
+      "cardId": "card.cardsurveil"
+    }
+  ],
+  "cards": [
+    {
+      "id": "servant.tezcat.skill.sc-tezcat-1",
+      "aliases": [
+        "sc_tezcat_1"
+      ],
+      "legacyId": "sc_tezcat_1",
+      "name": "群豹之王",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.tezcat"
+      },
+      "printedText": "此牌需追加打出。\n山之心脏-所有与此牌一同打出的其他攻击获得+1威力并+2魔力消耗（包括一同打出时）。",
+      "cardFace": {
+        "typeLabel": "力量",
+        "attributes": [
+          "力量"
+        ],
+        "cost": 0,
+        "basePower": 3
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "verification": {
+        "implementationStatus": "complete"
+      },
+      "phase3Evidence": {
+        "f1Commit": "59f145434695d29bdd17e4cb3adc887e84182377",
+        "f1ClauseSources": [
+          {
+            "document": "src/content/generated/legacy-content.json",
+            "locator": "servants[141].skills[0].text#line=1",
+            "sha256": "b8948b29606c56ee673f234c17afe98448ae3986ee1a6155b5b827e23096a239"
+          },
+          {
+            "document": "src/content/generated/legacy-content.json",
+            "locator": "servants[141].skills[0].text#line=2",
+            "sha256": "14ef54db663e2e862ccc7f73f3bb38819f0de7c6ac05cabb3cb9dc5d32280dec"
+          }
+        ],
+        "sourceReferences": [
+          {
+            "kind": "chm",
+            "document": "FD全卡图鉴V2.0.chm",
+            "category": "servant/english",
+            "page": "泰兹卡特里波卡.htm",
+            "locator": "从者/暗匿者/英文版/泰兹卡特里波卡.htm"
+          },
+          {
+            "kind": "development-image",
+            "document": "Fate_Domination-开发版",
+            "category": "servant",
+            "page": "images/servants/泰兹卡特里波卡.png",
+            "locator": "servant.tezcat/泰兹卡特里波卡"
+          }
+        ],
+        "referenceStaticMetadata": {
+          "commit": "b2f9fa15fba07c63530bbf4612b03b8b704755f9",
+          "legacySkillId": "sc_tezcat_1",
+          "class": "Assassin",
+          "cost": 0,
+          "basePower": 3,
+          "legacyRequirement": 0,
+          "typeLabel": "力量",
+          "attributes": [
+            "力量"
+          ]
+        },
+        "canonicalSkillZoneManaRequirement": {
+          "value": 8,
+          "authority": "final_rules_9.4",
+          "note": "Legacy requirement 0 is retained as metadata only; final servant skill-zone threshold is 8."
+        },
+        "acceptedCapability": "PR#487/69c03692ad62e6f2e002b3601ea31992c535d2c9"
+      },
+      "abilities": [
+        {
+          "id": "sc-tezcat-1.required-additional",
+          "kind": "passive",
+          "printedClause": "此牌需追加打出。",
+          "activation": {
+            "trigger": "while_active"
+          },
+          "conditions": [],
+          "targets": [],
+          "effects": [
+            {
+              "type": "append_only_rule"
+            }
+          ],
+          "cost": [],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "sc-tezcat-1.joint-other-modifier",
+          "kind": "passive",
+          "printedClause": "山之心脏-所有与此牌一同打出的其他攻击获得+1威力并+2魔力消耗（包括一同打出时）。",
+          "activation": {
+            "trigger": "while_active"
+          },
+          "conditions": [],
+          "targets": [],
+          "effects": [
+            {
+              "type": "joint_play_other_attacks_cost_power_modifier",
+              "manaCostIncrease": 2,
+              "powerBonus": 1
+            }
+          ],
+          "cost": [],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/泰兹卡特里波卡.htm",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.tezcat.skill.sc-tezcat-1.png",
+        "reviewedAgainstImage": true,
+        "imageSha256": "e3b5492916dfcacc1cb2beba400439d7d61be728fbf23fe09d7091157542dc96",
+        "originalScan": "ScreenShot_2025-11-01_214545_973.png"
+      }
+    },
+    {
+      "id": "servant.tezcat.skill.sc-tezcat-2",
+      "aliases": [
+        "sc_tezcat_2"
+      ],
+      "legacyId": "sc_tezcat_2",
+      "name": "战士之司",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.tezcat"
+      },
+      "printedText": "斗争的魅力-战斗阶段：令你战斗中的所有玩家秘密选择花费X点战果（X至多为当前回合数），战力结算时，按回合顺位将其牌堆顶的X张牌加入攻击。该战斗的唯一胜者获胜时，获得其花费的战果后移除因斗争的魅力加入攻击的牌。其余玩家将加入的牌洗回牌库，此效果具有强制性。",
+      "cardFace": {
+        "typeLabel": "力量",
+        "attributes": [
+          "力量"
+        ],
+        "cost": 2,
+        "basePower": 5
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "verification": {
+        "implementationStatus": "complete"
+      },
+      "phase3Evidence": {
+        "f1Commit": "59f145434695d29bdd17e4cb3adc887e84182377",
+        "f1ClauseSources": [
+          {
+            "document": "src/content/generated/legacy-content.json",
+            "locator": "servants[141].skills[1].text#line=1",
+            "sha256": "817df99f3e9e3a329710d9905f4ff3a01a3a1762c2017bab03feb3558fd6a1b6"
+          }
+        ],
+        "sourceReferences": [
+          {
+            "kind": "chm",
+            "document": "FD全卡图鉴V2.0.chm",
+            "category": "servant/english",
+            "page": "泰兹卡特里波卡.htm",
+            "locator": "从者/暗匿者/英文版/泰兹卡特里波卡.htm"
+          },
+          {
+            "kind": "development-image",
+            "document": "Fate_Domination-开发版",
+            "category": "servant",
+            "page": "images/servants/泰兹卡特里波卡.png",
+            "locator": "servant.tezcat/泰兹卡特里波卡"
+          }
+        ],
+        "referenceStaticMetadata": {
+          "commit": "b2f9fa15fba07c63530bbf4612b03b8b704755f9",
+          "legacySkillId": "sc_tezcat_2",
+          "class": "Assassin",
+          "cost": 2,
+          "basePower": 4,
+          "legacyRequirement": 2,
+          "typeLabel": "力量",
+          "attributes": [
+            "力量"
+          ]
+        },
+        "canonicalSkillZoneManaRequirement": {
+          "value": 8,
+          "authority": "final_rules_9.4",
+          "note": "Legacy requirement 2 is retained as metadata only; final servant skill-zone threshold is 8."
+        },
+        "acceptedCapability": "PR#487/69c03692ad62e6f2e002b3601ea31992c535d2c9"
+      },
+      "abilities": [
+        {
+          "id": "sc-tezcat-2.charm-of-conflict",
+          "kind": "passive",
+          "activation": {
+            "trigger": "while_active",
+            "requiresSourceState": "active"
+          },
+          "printedClause": "斗争的魅力-战斗阶段：令你战斗中的所有玩家秘密选择花费X点战果（X至多为当前回合数），战力结算时，按回合顺位将其牌堆顶的X张牌加入攻击。该战斗的唯一胜者获胜时，获得其花费的战果后移除因斗争的魅力加入攻击的牌。其余玩家将加入的牌洗回牌库，此效果具有强制性。",
+          "conditions": [],
+          "effects": [],
+          "execution": {
+            "mode": "automatic"
+          }
+        }
+      ],
+      "source": {
+        "sourceRefs": [
+          {
+            "kind": "development-image",
+            "document": "User-approved newer Tezcat S2 card",
+            "category": "servant",
+            "page": "warrior-card-user-source.png",
+            "locator": "servant.tezcat.skill.sc-tezcat-2"
+          }
+        ],
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.tezcat.skill.sc-tezcat-2.png",
+        "imageSha256": "e3f350c956948b7abc2292836b811208f45940826667ed6c79946d4fb9041217",
+        "reviewedAgainstImage": true,
+        "printedTextSha256": "0f7559110b7e99809a3f49df795464cab02a29685ddef8f1212da04b2a008fba",
+        "originalScan": "warrior-card-user-source.png"
+      }
+    },
+    {
+      "id": "servant.tezcat.skill.sc-tezcat-3",
+      "aliases": [
+        "sc_tezcat_3"
+      ],
+      "legacyId": "sc_tezcat_3",
+      "name": "第一太阳纪",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.tezcat"
+      },
+      "printedText": "【真名解放】 <每局游戏限一次>\n你需花费一枚令咒来打出此牌。\n黑色太阳-战斗阶段：令你的所有交战对手【败北】。",
+      "cardFace": {
+        "typeLabel": "宝具",
+        "attributes": [
+          "宝具"
+        ],
+        "cost": 5,
+        "basePower": 5
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "verification": {
+        "implementationStatus": "complete"
+      },
+      "phase3Evidence": {
+        "f1Commit": "59f145434695d29bdd17e4cb3adc887e84182377",
+        "f1ClauseSources": [
+          {
+            "document": "src/content/generated/legacy-content.json",
+            "locator": "servants[141].skills[2].text#line=1",
+            "sha256": "1aa9d9b7b2f87932c2fc7a2f884cd211434215006a66ab244e578d6790142aa8"
+          },
+          {
+            "document": "src/content/generated/legacy-content.json",
+            "locator": "servants[141].skills[2].text#line=2",
+            "sha256": "2b0c78009445d036a681d01007577667ff65431e3e1f46972b7e83ed617521b2"
+          },
+          {
+            "document": "src/content/generated/legacy-content.json",
+            "locator": "servants[141].skills[2].text#line=3",
+            "sha256": "3cc25679e7d50905771c7388f3ef554a1753fb0d9f87c064046b34e1b6749203"
+          }
+        ],
+        "sourceReferences": [
+          {
+            "kind": "chm",
+            "document": "FD全卡图鉴V2.0.chm",
+            "category": "servant/english",
+            "page": "泰兹卡特里波卡.htm",
+            "locator": "从者/暗匿者/英文版/泰兹卡特里波卡.htm"
+          },
+          {
+            "kind": "development-image",
+            "document": "Fate_Domination-开发版",
+            "category": "servant",
+            "page": "images/servants/泰兹卡特里波卡.png",
+            "locator": "servant.tezcat/泰兹卡特里波卡"
+          }
+        ],
+        "referenceStaticMetadata": {
+          "commit": "b2f9fa15fba07c63530bbf4612b03b8b704755f9",
+          "legacySkillId": "sc_tezcat_3",
+          "class": "Assassin",
+          "cost": 5,
+          "basePower": 5,
+          "legacyRequirement": 8,
+          "typeLabel": "宝具",
+          "attributes": [
+            "宝具"
+          ]
+        },
+        "canonicalSkillZoneManaRequirement": {
+          "value": 8,
+          "authority": "final_rules_9.4",
+          "note": "Legacy requirement already equals the final skill-zone threshold."
+        },
+        "acceptedCapability": "PR#487/69c03692ad62e6f2e002b3601ea31992c535d2c9"
+      },
+      "abilities": [
+        {
+          "id": "sc-tezcat-3.true-name-release",
+          "kind": "declaration_reveal",
+          "printedClause": "【真名解放】",
+          "markers": [
+            "真名解放"
+          ],
+          "activation": {
+            "trigger": "on_use_declared"
+          },
+          "conditions": [],
+          "targets": [],
+          "effects": [
+            {
+              "type": "reveal_information",
+              "scope": "servant_package",
+              "subject": "controller.servant"
+            }
+          ],
+          "cost": [],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {
+            "order": "turn_order",
+            "passBehavior": "decline_this_window"
+          },
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "sc-tezcat-3.seal-play-cost",
+          "kind": "passive",
+          "printedClause": "你需花费一枚令咒来打出此牌。",
+          "activation": {
+            "trigger": "while_active"
+          },
+          "conditions": [],
+          "targets": [],
+          "effects": [
+            {
+              "type": "card_play_command_seal_cost",
+              "amount": 1
+            }
+          ],
+          "cost": [],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {
+            "type": "per_game",
+            "uses": 1,
+            "scope": "this_card"
+          },
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "sc-tezcat-3.defeat-engaged",
+          "kind": "phase_action",
+          "printedClause": "黑色太阳-战斗阶段：令你的所有交战对手【败北】。",
+          "activation": {
+            "phase": "combat",
+            "opens": "controller_combat_action_window",
+            "requiresSourceState": "active"
+          },
+          "conditions": [],
+          "targets": [],
+          "effects": [
+            {
+              "type": "defeat_all_engaged_opponents"
+            }
+          ],
+          "cost": [],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "source": {
+        "imageSha256": "b6571400203d6b21c6ff173c1e537075a65d8343c8cb87a9d99d2ec625171082",
+        "reviewedAgainstImage": true,
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.tezcat.skill.sc-tezcat-3.png",
+        "originalScan": "ScreenShot_2025-11-01_214536_246.png"
+      }
+    }
+  ],
+  "openQuestions": [
+    "S2: verified normal settlement is implemented on the base, but review/governance and changed participation/controller or a fixed choice no longer affordable are pending.",
+    "S2: ordering of multiple source instances and consequences when a later effect moves an already joined physical instance are not certified.",
+    "Do not register this staging archive or add it to the starting roster through this patch."
+  ]
+}

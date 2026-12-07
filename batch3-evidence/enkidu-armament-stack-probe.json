@@ -1,0 +1,212 @@
+{
+  "schemaVersion": "fd-card-authoring-v1",
+  "archiveType": "servant_skill_card_archive",
+  "id": "servant.enkidu",
+  "name": "恩齐都",
+  "class": "Lancer",
+  "sourcePolicy": {
+    "priority": [
+      "original_card_image",
+      "chm_association",
+      "final_rules",
+      "ocr_draft"
+    ]
+  },
+  "publicInformation": {
+    "overviewImage": "chm-extract/图包/ScreenShot_2025-11-01_111952_153.png",
+    "htmPath": "chm-extract/恩齐都.htm"
+  },
+  "deck": [
+    {
+      "cardId": "card.cardb1",
+      "source": "batch3-evidence/enkidu-art/servant.enkidu.overview.png"
+    },
+    {
+      "cardId": "card.cardb2",
+      "source": "batch3-evidence/enkidu-art/servant.enkidu.overview.png"
+    },
+    {
+      "cardId": "card.cardb3",
+      "source": "batch3-evidence/enkidu-art/servant.enkidu.overview.png"
+    },
+    {
+      "cardId": "card.cardq2",
+      "source": "batch3-evidence/enkidu-art/servant.enkidu.overview.png"
+    },
+    {
+      "cardId": "card.cardq3",
+      "source": "batch3-evidence/enkidu-art/servant.enkidu.overview.png"
+    },
+    {
+      "cardId": "card.cardq3",
+      "source": "batch3-evidence/enkidu-art/servant.enkidu.overview.png"
+    },
+    {
+      "cardId": "card.carda1",
+      "source": "batch3-evidence/enkidu-art/servant.enkidu.overview.png"
+    },
+    {
+      "cardId": "card.carda2",
+      "source": "batch3-evidence/enkidu-art/servant.enkidu.overview.png"
+    },
+    {
+      "cardId": "card.carda3",
+      "source": "batch3-evidence/enkidu-art/servant.enkidu.overview.png"
+    },
+    {
+      "cardId": "card.cardluck",
+      "source": "batch3-evidence/enkidu-art/servant.enkidu.overview.png"
+    },
+    {
+      "cardId": "card.cardsurveil",
+      "source": "batch3-evidence/enkidu-art/servant.enkidu.overview.png"
+    },
+    {
+      "cardId": "card.cardpreparation",
+      "source": "batch3-evidence/enkidu-art/servant.enkidu.overview.png"
+    }
+  ],
+  "cards": [
+    {
+      "id": "servant.enkidu.skill.sc-enkidu-1",
+      "name": "变容",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.enkidu"
+      },
+      "printedText": "神造兵装-被动：【变容】获得此牌上的牌堆顶部牌的威力、费用、属性与能力。\n被动/行动阶段：从此牌上的牌堆顶部弃置任意张牌，你激活的攻击获得所有被弃置牌的属性。\n行动阶段：将一张你手牌中的基础攻击叠放在此牌上。",
+      "cardFace": {
+        "typeLabel": "被动",
+        "attributes": [],
+        "cost": 1,
+        "basePower": 2
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "id": "sc-enkidu-1.stack",
+          "kind": "phase_action",
+          "printedClause": "行动阶段：将一张你手牌中的基础攻击叠放在此牌上。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window",
+            "requiresSourceState": "active"
+          },
+          "targets": [
+            {
+              "id": "enkidu-armament-hand",
+              "type": "card_instance",
+              "scope": {
+                "zone": "hand",
+                "owner": "controller"
+              },
+              "count": {
+                "min": 1,
+                "max": 1
+              }
+            }
+          ],
+          "effects": [
+            {
+              "type": "enkidu_armament_stack_basic",
+              "targetRef": "enkidu-armament-hand"
+            }
+          ],
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "sc-enkidu-1.discard-top",
+          "kind": "phase_action",
+          "printedClause": "被动/行动阶段：从此牌上的牌堆顶部弃置任意张牌，你激活的攻击获得所有被弃置牌的属性。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window"
+          },
+          "targets": [
+            {
+              "id": "enkidu-armament-prefix",
+              "type": "card_instance",
+              "scope": {
+                "zone": "enkidu_stack",
+                "owner": "controller"
+              },
+              "count": {
+                "min": 0,
+                "max": 9007199254740991
+              }
+            }
+          ],
+          "effects": [
+            {
+              "type": "enkidu_armament_discard_prefix",
+              "targetRef": "enkidu-armament-prefix"
+            }
+          ],
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          },
+          "conditions": []
+        }
+      ],
+      "source": {
+        "jsonPath": "references/fate-domination-b2f9fa1/src/content/generated/legacy-content.json#servant.enkidu.skill.sc-enkidu-1",
+        "sourceRefs": [
+          {
+            "kind": "chm",
+            "document": "FD全卡图鉴V2.0.chm",
+            "category": "servant/english",
+            "page": "恩齐都.htm",
+            "locator": "从者/枪兵/英文版/恩齐都.htm"
+          },
+          {
+            "kind": "development-image",
+            "document": "Fate_Domination-开发版",
+            "category": "servant",
+            "page": "images/servants/恩齐都.png",
+            "locator": "servant.enkidu/恩齐都"
+          }
+        ],
+        "sourceSha256": "f52adc1426805e9cb5908ab79eea8b0d3f2f51d589cc243e04a6a1c1ff56bb66",
+        "printedTextSha256": "4d68cb15047a88515162cd2e8f8c661610ab2b8b3b7a762d6d2f95c53edca2c1",
+        "htmPath": "chm-extract/恩齐都.htm",
+        "imagePath": "batch3-evidence/enkidu-art/servant.enkidu.sc-enkidu-1.png",
+        "imageIndex": 3,
+        "reviewedAgainstImage": true,
+        "imageSha256": "14abb3a31ca359c411f52c63f09eeef665e2b8ea5f52b8816388ad219be0d77a"
+      }
+    }
+  ],
+  "userConfirmedInterpretations": [
+    "2026-11-15用户裁定：直接采用顶部牌的威力和费用，不与原卡数值相加。",
+    "2026-11-15用户裁定：保留变容自身能力，并额外获得顶部牌能力。"
+  ],
+  "resolvedQuestions": [
+    "本张技能按原图核对，HTM实际包含同一张公共技能图；不按HTM顺序推测技能ID。",
+    "复用已验证公共技能字段，不新增effect、condition、selector或读点。",
+    "使用原图名称；参考档案的Class后缀是索引别名，不另加卡面效果。"
+  ],
+  "openQuestions": [],
+  "adapterNotes": [
+    "Isolated probe for physical stacking, top inheritance and discard prefix. Stack lifecycle on source closure is not yet decided; do not admit this fixture."
+  ],
+  "imageOrder": [
+    "batch3-evidence/enkidu-art/servant.enkidu.overview.png",
+    "batch3-evidence/enkidu-art/servant.enkidu.sc-enkidu-3.png",
+    "batch3-evidence/enkidu-art/servant.enkidu.sc-enkidu-2.png",
+    "batch3-evidence/enkidu-art/servant.enkidu.sc-enkidu-1.png"
+  ]
+}

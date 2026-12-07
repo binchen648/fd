@@ -1,7 +1,23 @@
+import contentLibrary from '../../../../data/generated/fd-playtest-v1.content-library.json';
 import type { MatchRoomProjection } from '@fd/rules/match-room';
 import { inspectableTemporaryAttack } from './temporary-attack-face';
 import { resolveBasicAttackFace, resolveCardImageUrl } from './fd-asset-registry';
 import type { ClientAvailableAction, InspectableCard, PlaytestClientFixture } from './playtest-fixture-loader';
+
+type PublishedCardFace = {
+  id: string; name: string; cardType: string; printedText?: string;
+  printedCost?: number | string; printedValue?: number | string;
+  attributes?: string[];
+};
+const publishedFaces = new Map<string, PublishedCardFace>(
+  (contentLibrary.cards as PublishedCardFace[]).map(card => [card.id, card]),
+);
+type RemoteMatch = NonNullable<MatchRoomProjection['match']>;
+function usesPublishedFaces(match: RemoteMatch): boolean {
+  return match.contentPack?.id === contentLibrary.pack.id &&
+    match.contentPack.version === contentLibrary.pack.version &&
+    match.contentPack.definitionHash === contentLibrary.rules.definitionHash;
+}
 
 const locationLabels: Record<string, string> = {
   magic_workshop: '魔术工房',
@@ -32,17 +48,27 @@ function cardTypeLabel(zone: string): string {
   return zone;
 }
 
-function inspectableFromProjection(card: NonNullable<MatchRoomProjection['match']>['view']['cards'][number], viewerId?: string): InspectableCard {
+function inspectableFromProjection(card: NonNullable<MatchRoomProjection['match']>['view']['cards'][number], viewerId: string | undefined, hasMatchingCatalog: boolean): InspectableCard {
   const visible = !!card.definitionId && (card.ownerPlayerId === viewerId || !card.faceDown);
   const temporary = visible ? card.temporaryAttack : undefined;
   const publicFace = visible && card.publiclyVisible && (temporary || card.zone === 'hand');
   const privateCard = card.ownerPlayerId === viewerId && !publicFace;
   const basic = visible && !temporary ? resolveBasicAttackFace(card.definitionId!) : undefined;
+  // A catalog entry can describe a definition the server already revealed. It
+  // never discovers instances or supplies an identity for an opaque card.
+  const published = visible && !temporary && !basic && hasMatchingCatalog
+    ? publishedFaces.get(card.definitionId!) : undefined;
   return {
     instanceId: card.instanceId,
     definitionId: visible ? card.definitionId! : card.instanceId,
-    name: visible ? basic?.name ?? card.definitionId! : '暗置卡',
+    name: visible ? basic?.name ?? published?.name ?? card.definitionId! : '暗置卡',
     ...(basic ? { imageUrl: basic.imageUrl, power: basic.power, cost: basic.cost, keywords: [basic.attribute] } : {}),
+    ...(published ? {
+      imageUrl: resolveCardImageUrl({ definitionId: published.id, cardType: published.cardType }),
+      ...(published.printedCost !== undefined ? { cost: published.printedCost } : {}),
+      ...(published.printedValue !== undefined ? { power: published.printedValue } : {}),
+      ...(published.attributes?.length ? { keywords: published.attributes } : {}),
+    } : {}),
     cardType: cardTypeLabel(card.zone),
     cardRole: card.zone === 'hand' || card.zone === 'field' || card.zone === 'attack_area' ? 'combat_card' : 'skill_effect',
     zone: card.zone,
@@ -50,7 +76,7 @@ function inspectableFromProjection(card: NonNullable<MatchRoomProjection['match'
     ownerLabel: card.ownerPlayerId === viewerId ? '你' : card.ownerPlayerId,
     visibility: privateCard ? '仅本人' : '公开',
     rulesSummaryZh: basic ? `基础攻击 · ${basic.attribute} · 基础威力 ${basic.power}`
-      : visible ? '远程房间 projection 卡牌。完整规则文本由后端合法 action 与结算日志提供。' : '暗置信息，仅后端持有。',
+      : visible ? published?.printedText ?? '此版本未提供卡牌说明。' : '暗置信息，仅后端持有。',
     revealPolicy: privateCard ? '仅本人可见' : '公开或暗置投影',
     ...(card.currentManaCost !== undefined ? { currentManaCost: card.currentManaCost } : {}),
     ...(card.currentPower !== undefined ? { currentPower: card.currentPower } : {}),
@@ -70,7 +96,22 @@ export function projectRemoteRoomFixture(projection: MatchRoomProjection): Playt
   const match = projection.match;
   if (!match) return null;
   const viewerId = projection.viewer.playerId;
-  const cards = match.view.cards.map((card) => inspectableFromProjection(card, viewerId));
+  const hasMatchingCatalog = usesPublishedFaces(match);
+  const cards = match.view.cards.map((card) => inspectableFromProjection(card, viewerId, hasMatchingCatalog));
+  const cardByInstance = new Map(cards.map(card => [card.instanceId, card]));
+  const rulesById: Readonly<Record<string, { abilities: { id: string; printedClause?: string }[] } | undefined>>
+    = contentLibrary.rules.cards;
+  const activationLabel = (instanceId: string, abilityId: string) => {
+    const card = cardByInstance.get(instanceId);
+    if (!card || card.name === '暗置卡') return '发动技能';
+    const title = card.name !== card.definitionId ? `发动「${card.name}」` : '发动技能';
+    const clause = hasMatchingCatalog
+      ? rulesById[card.definitionId]?.abilities.find(ability => ability.id === abilityId)?.printedClause
+      : undefined;
+    // Several choices may share a command-spell card. Keep them distinguishable without showing IDs.
+    const description = clause?.trim().replace(/^(?:被动\/)?(?:回合开始|准备|前哨|行动|战斗|清理)阶段[：:]\s*/, '');
+    return description ? `${title}：${description}` : title;
+  };
   const publicCardIds = cards
     .filter((card) => card.visibility !== '仅本人')
     .map((card) => card.instanceId);
@@ -154,11 +195,21 @@ export function projectRemoteRoomFixture(projection: MatchRoomProjection): Playt
         publicMasterCardId: undefined,
         publicMasterSkillIds: [],
         publicAscensionSkillIds: [],
-        publicRevealedCardIds: match.view.cards.filter(card =>
-          card.zone === 'hand'
+        publicRevealedCardIds: match.view.cards.filter(card => {
+          if (card.zone === 'skill') {
+            // The face and a public intel receipt must identify the same
+            // physical servant skill. A private receipt cannot open a face.
+            return hasMatchingCatalog && card.ownerPlayerId === player.id &&
+              card.publiclyVisible === true && !card.faceDown && !!card.definitionId &&
+              publishedFaces.get(card.definitionId)?.cardType === 'servant_skill' &&
+              (match.view.exposedIntelByPlayer?.[player.id] ?? []).some(entry =>
+                entry.scope === 'public' && entry.ownerPlayerId === player.id &&
+                entry.instanceId === card.instanceId && entry.definitionId === card.definitionId);
+          }
+          return card.zone === 'hand'
             ? card.ownerPlayerId === player.id && !!card.definitionId && card.publiclyVisible === true
-            : (card.controllerPlayerId ?? card.ownerPlayerId) === player.id && ['field', 'attack_area'].includes(card.zone),
-        ).map(card => card.instanceId),
+            : (card.controllerPlayerId ?? card.ownerPlayerId) === player.id && ['field', 'attack_area'].includes(card.zone);
+        }).map(card => card.instanceId),
         attackAreaCardIds: match.view.cards.filter((card) => (card.controllerPlayerId ?? card.ownerPlayerId) === player.id && card.zone === 'attack_area').map((card) => card.instanceId),
         ...(player.tokens !== undefined ? { tokens: player.tokens } : {}),
         ...(match.view.battlePowerBreakdownsByPlayer?.[player.id]
@@ -203,7 +254,8 @@ export function projectRemoteRoomFixture(projection: MatchRoomProjection): Playt
         : action.type === 'stage_attack_card' ? action.faceDown ? '加入待确认盖放' : '加入待确认攻击'
         : action.type === 'confirm_staged_attack' ? '确认打出攻击区'
           : action.type === 'cancel_staged_attack' ? '取消待确认攻击'
-            : action.type === 'activate_ability' ? `发动能力 ${action.abilityId}`
+            : action.type === 'activate_ability' ? activationLabel(action.cardInstanceId, action.abilityId)
+            : action.type === 'choose_target' ? '确认选择'
             : action.type === 'resolve_response' && action.abilityId === 'chaldeas.swap-before-resolve' ? '与牌堆底调换'
               : action.type === 'decline_this_window' && match.pendingReveal ? '保留揭示牌' : action.type,
       sourceCardInstanceId: 'cardInstanceId' in action ? action.cardInstanceId : undefined,
@@ -238,7 +290,8 @@ export function projectRemoteRoomFixture(projection: MatchRoomProjection): Playt
         label: action.type === 'stage_attack_card' ? '加入待确认攻击'
           : action.type === 'confirm_staged_attack' ? '确认打出攻击区'
             : action.type === 'cancel_staged_attack' ? '取消待确认攻击'
-              : action.type === 'activate_ability' ? `发动能力 ${action.abilityId}`
+              : action.type === 'activate_ability' ? activationLabel(action.cardInstanceId, action.abilityId)
+              : action.type === 'choose_target' ? '确认选择'
               : action.type === 'resolve_response' && action.abilityId === 'chaldeas.swap-before-resolve' ? '与牌堆底调换'
                 : action.type === 'decline_this_window' && match.pendingReveal ? '保留揭示牌' : action.type,
         targetId: 'candidates' in action ? action.candidates[0] : undefined,

@@ -1,8 +1,12 @@
+import { MORGAN_AVALON_PAYMENT, validateMorganAvalonHistory } from './ability/morgan-avalon-advance';
+import { deferMorganJoinedNoblePhantasm, morganJoinedTezcatAttackIds, readMorganIdealOutcome, validateMorganIdealRemovalHistory } from './ability/morgan-ideal-removals';
+import { NITO_MAGIC_ABILITY, NITO_MAGIC_CHOICE, makeNitocrisBurialOffer, nitocrisBurialPending, nitocrisMode, NITO_RESTORE_TARGET } from './ability/nitocris-egyptian-magic';
+import { CARMILLA_BLOODBATH_WINDOW, isCarmillaBloodbathWindow, isHistoricalCarmillaNurseryPayment, validCarmillaBloodbathReceipt, validCarmillaBloodbathWindow } from './ability/carmilla-native-bloodbath';
 import { validReactionArmState, isAcceptedMovedSourceDoubleAbility } from './ability/reaction-counter-capability';
 import { isAcceptedSourceLocationBasicPowerAbility, SOURCE_LOCATION_BASE_POWER_ATTRIBUTES, type SourceLocationBasePowerAttribute } from './ability/source-location-castle';
 import { isAcceptedBattlePaidCostRefundAbility } from './ability/revealed-card-mechanics';
 import { isAcceptedSelfManaOverflowPowerCloseAbility } from './ability/mana-transaction-capability';
-import { isAcceptedSpendCounterIgnoreBattleLossAbility, isAcceptedPhysicalCardReplayGrowthAbility, isAcceptedDiscardBasicReplayCounterAbility } from './ability/deck-recycle-replay-growth-capability';
+import { isAcceptedSpendCounterIgnoreBattleLossAbility, isAcceptedPhysicalCardReplayGrowthAbility, isAcceptedDiscardBasicReplayCounterAbility, sourceReplayCostStep } from './ability/deck-recycle-replay-growth-capability';
 import { projectHistoricalScoringPayload } from './core/scoring-resolver';
 import { dueRoundPlayBonuses } from './ability/round-play-bonus';
 import { dissolveTemporaryAttacks, validTemporaryAttackState, validRoundHandVisibilityState } from './ability/temporary-attacks';
@@ -14,10 +18,17 @@ import {assignDeploymentTerrain,normalizeTerrainState,releaseTerrain} from './ab
 import { resolveStandardRoundEnd, type StandardMatchOutcome } from './core/elimination-resolver';
 import {
   advanceAbilityPhase,
+  readSaberExcaliburVictory,
+  takeDueVladDeployment,
+  validVladDeploymentsForRestore,
+  applyMorganAvalonAttackAttributes,
+  offerCarmillaBloodbathFromManaOverflow,
   battleDrawnPhaseWindow, dispatchAbilityCommand,
   drawOpeningCardsWithRecycleChoice,
   initializeAbilityRuntime,
   initializeActionTurns,
+  clearPriorNeroRoundOrder,
+  orderedRoundPlayers,
   removeConsumedDefinitionSetRelocationSources,
   actionTurnProgress,
   completePlayerActionTurn,
@@ -59,7 +70,7 @@ import {
   isBattlefieldAttackOfferServerAuthorityConsistent, persistBattlefieldAttackOfferServerAuthority,
   restoreBattlefieldAttackOfferServerAuthority, type BattlefieldAttackOfferServerAuthoritySeal,
 } from './ability/battlefield-attack-offer-authority';
-import { declaredStoredCardValueIds } from './ability/loader';
+import { ATALANTA_SERVANT, ATALANTA_BOAR, declaredStoredCardValueIds } from './ability/loader';
 import { firstActivationStoredValueId, hasFirstActivationRoundInitializer } from './ability/first-activation-value';
 import { clearTransientCardTransformState, isStoredCardValueId } from './ability/card-instance-state';
 import { assertExecutableCardPack, type ExecutableCardPack } from './ability/executable-card-pack';
@@ -76,12 +87,19 @@ import type {
   LegalAction,
   SafeEvent,
 } from './ability/types';
+import {
+  createTezcatS2BattlePlanner, isTezcatS2SessionSource, TEZCAT_S2_ABILITY_ID,
+  type TezcatS2PrivateCheckpoint, type TezcatS2ResolutionPlanRow, type TezcatS2TrustedBattle,
+} from './ability/tezcat-secret-battle-plan';
+import { CARMILLA_DEPLOYMENT_ABILITY, CARMILLA_DEPLOYMENT_DECLINE, CARMILLA_DEPLOYMENT_OPTION,
+  CARMILLA_DEPLOYMENT_SOURCE, hasCarmillaVampirismReceipt, isCarmillaDeploymentSource, redactCarmillaVampirismReceipts,
+} from './ability/carmilla-deployment-choice';
 import type { GameState, PhaseName } from './schema/game';
 import type { CompiledPlaytestContentLibrary } from '@fd/content';
-import { resolveBattlefield, projectCurrentPlayerPowerBreakdowns } from './core/combat-resolver';
+import { deriveBattleParticipantsFromState, resolveBattlefield, projectCurrentPlayerPowerBreakdowns } from './core/combat-resolver';
 import { applyBattleScoring } from './core/scoring-resolver';
 import { canOccupyLocation, getEnabledLocations } from './core/map-engine';
-import { canViewFaceDownEvents, canViewOpponentDiscard, grantMana, rulerSealMovementLocked } from './core/rule-overrides';
+import { timedResourceSuppressed, canViewFaceDownEvents, canViewOpponentDiscard, grantMana, rulerSealMovementLocked, spendMana } from './core/rule-overrides';
 import { createSeededGameState } from './tools/seeded-state';
 
 import contentLibrary from '../../../data/generated/fd-playtest-v1.content-library.json';
@@ -257,7 +275,9 @@ export interface MatchClientState {
   recentVisualEvents?: ProjectedVisualEvent[];
   replay: Array<{ id: string; round: number; phase: PhaseName; revision: number; label: string }>;
   battleBreakdowns: GameState['battleResults'];
-  outcome?: StandardMatchOutcome;
+  outcome?: StandardMatchOutcome | NonNullable<ReturnType<typeof readMorganIdealOutcome>> | {
+    kind: 'winner'; round: 11; winnerPlayerId: string; tiedTopPlayerIds: string[]; reason: 'saber_excalibur';
+  };
   finalRanking: Array<{ playerId: string; seat: number; vp: number; rank: number }>;
   stopReason?: MatchPauseReason;
   rejection?: DispatchResult['rejection'];
@@ -1016,6 +1036,10 @@ function isRestoreAbilityRuntimeBoundary(value: unknown, packKind: MatchSessionR
   if (value.pendingDelayedActivations !== undefined && (!Array.isArray(value.pendingDelayedActivations) || !value.pendingDelayedActivations.every(isRestorePendingDelayedActivation))) return false;
   if (value.pendingPresenceConcealmentDefeats !== undefined && (!Array.isArray(value.pendingPresenceConcealmentDefeats) || !value.pendingPresenceConcealmentDefeats.every(isRestorePendingPresenceConcealmentDefeat))) return false;
   if (value.pendingPreBattleDefeats !== undefined && (!Array.isArray(value.pendingPreBattleDefeats) || !value.pendingPreBattleDefeats.every(isRestorePendingPreBattleDefeat))) return false;
+  if (value.battleBasicCardFacts !== undefined && (!isRestoreRecord(value.battleBasicCardFacts) ||
+      !Object.entries(value.battleBasicCardFacts).every(([key,fact]) => isRestoreRecord(fact) &&
+        fact.battlefieldId === key && isRestoreSafeInteger(fact.round,1) && isRestoreRecord(fact.byPlayer) &&
+        Object.values(fact.byPlayer).every(ids => Array.isArray(ids) && ids.every(id => typeof id === 'string' && id.length > 0))))) return false;
   if (value.pendingPostBattleEvents !== undefined && (!Array.isArray(value.pendingPostBattleEvents) || !value.pendingPostBattleEvents.every(isRestoreAbilityEvent))) return false;
   if (value.pendingCombatOpponentPowerVpRewards !== undefined && (!Array.isArray(value.pendingCombatOpponentPowerVpRewards) || !value.pendingCombatOpponentPowerVpRewards.every(isRestorePendingCombatOpponentPowerVpReward))) return false;
   if (value.pendingOpponentCloseToOne !== undefined && (!Array.isArray(value.pendingOpponentCloseToOne) || !value.pendingOpponentCloseToOne.every(isRestorePendingOpponentCloseToOne))) return false;
@@ -1353,6 +1377,17 @@ function isRestoreGameState(value: unknown, packKind: MatchSessionRestorePackKin
 
   const players = value.players as Array<Record<string, unknown>>;
   const playerIds = new Set(players.map((player) => player.id as string));
+  // Validate targeted named status rows without changing older location-status snapshots.
+  if (value.activeStatuses !== undefined && (!Array.isArray(value.activeStatuses) ||
+      value.activeStatuses.some(row => isRestoreRecord(row) && row.targetPlayerId !== undefined &&
+        (row.id !== 'poisoned' || !playerIds.has(String(row.targetPlayerId)) ||
+         !playerIds.has(String(row.sourceControllerId)) || typeof row.targetPlayerId !== 'string' ||
+         typeof row.sourceControllerId !== 'string' || typeof row.sourceCardId !== 'string' ||
+         !(value.cards as Array<Record<string, unknown>>).some(card => card.instanceId === row.sourceCardId) ||
+         typeof row.sourceAbilityId !== 'string' || row.stacks !== 1 ||
+         !isRestoreSafeInteger(row.appliedRound, 1) || Number(row.appliedRound) > Number(round.roundNumber) ||
+         row.startsAtRound !== row.appliedRound || !isRestoreSafeInteger(row.expiresAtRound, 1) ||
+         ![1,2].includes(Number(row.expiresAtRound) - Number(row.appliedRound)))))) return false;
   const seats = new Set(players.map((player) => player.seat as number));
   const map = value.map as Record<string, unknown>;
   if (playerIds.size !== players.length || seats.size !== players.length || map.playerCount !== players.length ||
@@ -1393,6 +1428,14 @@ function isRestoreGameState(value: unknown, packKind: MatchSessionRestorePackKin
         Object.prototype.hasOwnProperty.call(definitions, card.definitionId as string)))) return false;
 
   if (!validEffectDefeatState(value as unknown as GameState) || !validTemporaryAttackState(value as unknown as GameState)) return false;
+  if (!validateMorganIdealRemovalHistory(value as unknown as GameState)) return false;
+  if (!validateMorganAvalonHistory(value as unknown as GameState)) return false;
+  if (!validVladDeploymentsForRestore(value as unknown as GameState)) return false;
+  const bloodbathRestoreState=value as unknown as GameState;
+  const bloodbathWindows=bloodbathRestoreState.abilityRuntime?.responseWindows.filter(isCarmillaBloodbathWindow) ?? [];
+  if (new Set(bloodbathWindows.map(window=>window.id)).size!==bloodbathWindows.length ||
+      new Set(bloodbathWindows.map(window=>window.controllerId)).size!==bloodbathWindows.length ||
+      !bloodbathWindows.every(window=>validCarmillaBloodbathWindow(bloodbathRestoreState,window))) return false;
   if (!validRoundHandVisibilityState(value as unknown as GameState) || !validReactionArmState(value as unknown as GameState)) return false;
   const restrictedPlays = (value as unknown as GameState).abilityRuntime?.restrictedActionTurnPlayByPlayer;
   if (restrictedPlays !== undefined) {
@@ -1514,7 +1557,8 @@ function isRestoreGameState(value: unknown, packKind: MatchSessionRestorePackKin
   }
   for (const [id, count] of Object.entries(cardRuntime.cardPlayCountByInstance ?? {})) {
     if (count < 1 || !abilitiesFor(id).some(ability =>
-      isAcceptedPhysicalCardReplayGrowthAbility(ability) || isSourcePlayVpLossAbility(ability))) return false;
+      isAcceptedPhysicalCardReplayGrowthAbility(ability) || isSourcePlayVpLossAbility(ability) ||
+      sourceReplayCostStep(ability) > 0 && Number.isSafeInteger(count * sourceReplayCostStep(ability)))) return false;
   }
   for (const [id, physical] of Object.entries(cardRuntime.cardState)) {
     const firstValueSource = physicalCards.get(id);
@@ -1542,9 +1586,17 @@ function isRestoreGameState(value: unknown, packKind: MatchSessionRestorePackKin
     if (replay && (physicalCards.get(id)?.ownerPlayerId !== replay.controllerId ||
         !abilitiesFor(replay.sourceCardId).some(ability => ability.id === replay.abilityId && isAcceptedDiscardBasicReplayCounterAbility(ability)))) return false;
   }
+  const currentBloodbathReceipts=cardRuntime.events.filter(event=>event.type==='carmilla_bloodbath_paid' &&
+    event.details?.round===String(bloodbathRestoreState.round.roundNumber));
+  if (new Set(currentBloodbathReceipts.map(event=>event.playerId)).size!==currentBloodbathReceipts.length ||
+      !currentBloodbathReceipts.every(event=>isHistoricalCarmillaNurseryPayment(bloodbathRestoreState,event) || (event.playerId &&
+        cardRuntime.effectDefeatImmunityRoundByPlayer?.[event.playerId]===bloodbathRestoreState.round.roundNumber &&
+        validCarmillaBloodbathReceipt(bloodbathRestoreState,event,event.playerId,bloodbathRestoreState.round.roundNumber)))) return false;
   for (const [controllerId, round] of Object.entries(cardRuntime.effectDefeatImmunityRoundByPlayer ?? {})) {
     if (round !== (value as unknown as GameState).round.roundNumber ||
-        !cardRuntime.events.some(event => event.type === 'paid_effect_defeat_immunity' &&
+        !cardRuntime.events.some(event => (validCarmillaBloodbathReceipt(bloodbathRestoreState,event,controllerId,round) &&
+          !isHistoricalCarmillaNurseryPayment(bloodbathRestoreState,event)) ||
+          event.type === 'paid_effect_defeat_immunity' &&
           event.playerId === controllerId && event.sourceCardId && event.delta === -1 && event.details?.round === String(round) &&
           abilitiesFor(event.sourceCardId).some(ability => ability.id === event.abilityId &&
             ability.effects[0]?.counterKey === event.details?.counterKey && isAcceptedSpendCounterIgnoreBattleLossAbility(ability)))) return false;
@@ -1563,6 +1615,27 @@ function isRestoreGameState(value: unknown, packKind: MatchSessionRestorePackKin
 
   if (!value.eventPlacements.every((entry) => isRestoreEventPlacement(entry, locationIds, playerIds, eventIds))) return false;
   const cardsByInstance = new Map(cards.map((card) => [card.instanceId as string, card] as const));
+  const atalantaOrigin = (value.modeState as Record<string,unknown>|undefined)?.atalantaOpeningOrigin;
+  const hasAtalantaBoar = cards.some(card=>card.definitionId===ATALANTA_BOAR && card.generatedBy===undefined);
+  if (hasAtalantaBoar || atalantaOrigin!==undefined) {
+    if (!isRestoreRecord(atalantaOrigin) || !hasExactRestoreKeys(atalantaOrigin,['playerId','cards']) ||
+        typeof atalantaOrigin.playerId!=='string' || !playerIds.has(atalantaOrigin.playerId) || !isRestoreRecord(atalantaOrigin.cards)) return false;
+    const originPlayerId=atalantaOrigin.playerId;
+    const character=runtimeContent.rules.characters[ATALANTA_SERVANT];
+    const deck=runtimeContent.rules.decks[ATALANTA_SERVANT];
+    if (!character || !deck) return false;
+    const expected: Record<string,string>={};
+    const copies=new Map<string,number>();
+    for (const id of character.cardIds) if (runtimeContent.rules.cards[id]?.initialZone) expected[`${originPlayerId}-${id}`]=id;
+    for (const id of deck) {
+      const copy=(copies.get(id)??0)+1;
+      copies.set(id,copy);
+      expected[`${originPlayerId}-${id}-${copy}`]=id;
+    }
+    if (!exactRestoreUnknown(expected,atalantaOrigin.cards) ||
+        !Object.keys(expected).every(id=>cardsByInstance.has(id)) ||
+        cardsByInstance.get(`${originPlayerId}-${ATALANTA_BOAR}`)?.definitionId!==ATALANTA_BOAR) return false;
+  }
   const restoredEventPlacements = value.eventPlacements as Array<Record<string, unknown>>;
   if (Array.isArray(abilityRuntime.roundPlayBonuses) && abilityRuntime.roundPlayBonuses.some(entry =>
       !playerIds.has(entry.beneficiaryId))) return false;
@@ -1729,6 +1802,21 @@ function isRestoreDeferredBattleProvenance(
   const runtime = state.abilityRuntime;
   if (!runtime) return true;
   if (!isRestoreDelayedActivationProvenance(state, battleHistory, logs)) return false;
+  // Restore provenance is read-only: adding an empty modeState would change the signed lineage.
+  const storedMode = (state as GameState & { modeState?: Record<string,unknown> }).modeState;
+  if (storedMode?.saberExcaliburVictory !== undefined) {
+    const victory = readSaberExcaliburVictory(state);
+    if (!victory) return false;
+    const prefix = `battle-phase:11:battle:${victory.battlefieldId}:`;
+    if (!victory.resultId.startsWith(prefix) || !victory.resultId.endsWith(':result')) return false;
+    const ordinalText = victory.resultId.slice(prefix.length, -':result'.length);
+    if (!/^[1-9]\d*$/.test(ordinalText)) return false;
+    const ordinal = Number(ordinalText);
+    const actual = Number.isSafeInteger(ordinal) ? battleHistory[ordinal - 1] : undefined;
+    if (!actual || actual.battlefieldId !== victory.battlefieldId || !actual.winnerPlayerIds.includes(victory.playerId) ||
+        !logs.some(log => log.type === 'battle_result_event_dispatched' && log.round === 11 &&
+          log.message === victory.resultId && log.payload?.resultId === victory.resultId)) return false;
+  }
   if (runtime.battleTerminalRefundEventId !== undefined) {
     const terminalId = `battle-phase:${state.round.roundNumber}:after_battle_ended`;
     if (runtime.battleTerminalRefundEventId !== terminalId || !runtime.processedEvents.includes(terminalId) ||
@@ -1908,8 +1996,11 @@ function hasCoherentReplayRestoreEnvelope(
   return true;
 }
 const masterCharacters = Object.values(runtimeContent.rules.characters).filter((character) => character.kind === 'master');
-const playableServantPool = Object.values(runtimeContent.rules.characters)
-  .filter(character => character.kind === 'servant' && runtimeContent.rules.decks[character.id]?.length === 12);
+function isPlayableStartingServant(character: ExecutableCharacterDefinition): boolean {
+  return character.kind === 'servant' && character.publicInformation?.initialRoster !== 'replacement_only' &&
+    runtimeContent.rules.decks[character.id]?.length === 12;
+}
+const playableServantPool = Object.values(runtimeContent.rules.characters).filter(isPlayableStartingServant);
 
 function startingServants(ids: readonly string[]): ExecutableCharacterDefinition[] {
   if (ids.length !== 7 || new Set(ids).size !== ids.length) {
@@ -1917,7 +2008,7 @@ function startingServants(ids: readonly string[]): ExecutableCharacterDefinition
   }
   return ids.map(id => {
     const character = runtimeContent.rules.characters[id];
-    if (!character || character.kind !== 'servant' || runtimeContent.rules.decks[id]?.length !== 12) {
+    if (!character || !isPlayableStartingServant(character)) {
       throw new Error('Starting servant pool contains an unavailable servant: ' + id);
     }
     return character;
@@ -2165,14 +2256,36 @@ function projectInteractionWindows(state: GameState, viewerId: string, view: Abi
     }
   }
   if (view.pendingDecision) {
+    const lawOrder = state.abilityRuntime?.pendingDecision;
+    const isHijikataOrder = lawOrder?.id === view.pendingDecision.id && lawOrder.controllerId === viewerId &&
+      lawOrder.target.id === 'hijikata-law-order';
+    const isMorganPayment = lawOrder?.id === view.pendingDecision.id && lawOrder.controllerId === viewerId && lawOrder.target.id === MORGAN_AVALON_PAYMENT;
+    const isNitocrisRestore = lawOrder?.id === view.pendingDecision.id && lawOrder.controllerId === viewerId &&
+      lawOrder.target.id === NITO_RESTORE_TARGET;
+    const isIskandar = lawOrder?.id===view.pendingDecision.id && lawOrder?.controllerId===viewerId &&
+      ['iskandar-discard-event','iskandar-place-event'].includes(String(lawOrder.target.id));
+    const isGilBabylon = lawOrder?.id === view.pendingDecision.id && lawOrder.controllerId === viewerId &&
+      lawOrder.target.id === 'gil-babylon-play' && lawOrder.context.abilityId === 'gil-babylon-play';
+    const options = (isHijikataOrder || isMorganPayment || isNitocrisRestore || isIskandar || isGilBabylon) && Array.isArray(lawOrder?.target.options) ? lawOrder.target.options : [];
     windows.push({
       id: view.pendingDecision.id,
       kind: 'target',
-      title: '选择目标',
+      title: isGilBabylon ? '巴比伦之门：选择属性与魔力消耗' : isIskandar ? (lawOrder?.target.id==='iskandar-discard-event'?'神威车轮：选择要弃置的事件':'神威车轮：选择要明置的事件') : isHijikataOrder ? '同时违反法度：选择先结算哪一条' : isMorganPayment ? '来自止境：选择支付一枚令咒' : isNitocrisRestore ? '选择要放回战场的事件牌' : '选择目标',
       controllerId: viewerId,
       min: view.pendingDecision.min,
       max: view.pendingDecision.max,
-      candidates: view.pendingDecision.candidates.map((id) => labelCandidate(state, id)),
+      candidates: view.pendingDecision.candidates.map((id) => {
+        if (isNitocrisRestore) {
+          const match = options.find(entry => entry && typeof entry === 'object' && entry.id === id &&
+              typeof entry.eventCardId === 'string' && Number.isSafeInteger(entry.printedVp));
+          if (match) {
+            const cardId = match.eventCardId as string;
+            return { id, label: (eventCardById.get(cardId)?.name ?? cardId) + ' · ' + match.printedVp + ' 战果', kind: 'option' as const };
+          }
+        }
+        const option = options.find(entry => entry !== null && typeof entry === 'object' && entry.id === id && typeof entry.label === 'string');
+        return option ? { id, label: option.label as string, kind: 'option' as const } : labelCandidate(state, id);
+      }),
       legalActions: view.legalActions.filter((action) => action.type === 'choose_target'),
       ...(view.pendingDecision.targetPurpose ? { targetPurpose: view.pendingDecision.targetPurpose } : {}),
       ...(view.pendingDecision.sourceCardInstanceId !== undefined ? {
@@ -2200,7 +2313,8 @@ function projectInteractionWindows(state: GameState, viewerId: string, view: Abi
     windows.push({
       id: view.responseWindow.id,
       kind: 'response',
-      title: runtimeWindow?.event.type === CHALDEAS_REVEAL ? '迦勒底亚斯：调换或保留揭示牌'
+      title: runtimeWindow?.event.type === CARMILLA_BLOODBATH_WINDOW ? '\u6d74\u8840\u91cd\u751f\uff08\u82b1\u8d39 3 \u6218\u679c\uff09'
+        : runtimeWindow?.event.type === CHALDEAS_REVEAL ? '迦勒底亚斯：调换或保留揭示牌'
         : view.responseWindow.kind === 'choose_unique_trigger' ? '唯一触发选择'
           : view.responseWindow.kind === 'drawn_card_phase' ? '刚打出牌的能力' : '响应窗口',
       controllerId: viewerId,
@@ -2211,6 +2325,96 @@ function projectInteractionWindows(state: GameState, viewerId: string, view: Abi
     });
   }
   return windows;
+}
+
+interface CarmillaDeploymentAuthority {
+  round:number;
+  handled:string[];
+  pending?:{ id:string; issuerId:string; victimId:string; sourceInstanceId:string };
+  locked?:{ victimId:string; locationId:LocationId };
+}
+function carmillaDeploymentAuthority(state:GameState):CarmillaDeploymentAuthority|undefined {
+  const mode=(state as GameState & {modeState?:{carmillaDeploymentChoice?:CarmillaDeploymentAuthority}}).modeState?.carmillaDeploymentChoice;
+  return state.round.activePhase==='advance' && mode?.round===state.round.roundNumber ? mode : undefined;
+}
+
+interface TezcatS2Collection {
+  round: number;
+  baseRevision: number;
+  battle: TezcatS2TrustedBattle;
+  sourceControllerId: string;
+  checkpoint: TezcatS2PrivateCheckpoint;
+  recoveryCheckpointId?: string;
+}
+interface TezcatS2CommittedRow {
+  playerId: string;
+  actualDebit: number;
+  ids: readonly string[];
+}
+interface TezcatS2Committed {
+  round: number;
+  battlefieldId: LocationId;
+  rows: TezcatS2CommittedRow[];
+  sourceCardInstanceId?: string;
+  recoveryCheckpointId?: string;
+}
+interface TezcatS2RuntimeMode {
+  collection?: TezcatS2Collection;
+  ready?: TezcatS2Collection;
+  committed?: TezcatS2Committed;
+  blocker?: string;
+}
+function tezcatS2Mode(state: GameState): TezcatS2RuntimeMode | undefined {
+  return (state as GameState & { modeState?: { tezcatS2Private?: TezcatS2RuntimeMode } }).modeState?.tezcatS2Private;
+}
+function tezcatS2PutMode(state: GameState, value: TezcatS2RuntimeMode | undefined): void {
+  if (value) modeStateOf(state).tezcatS2Private = value;
+  else delete modeStateOf(state).tezcatS2Private;
+}
+function tezcatS2TrustedBasis(state: GameState, collection: TezcatS2Collection): GameState | undefined {
+  const r = state.abilityRuntime;
+  if (!r || r.revision < collection.baseRevision) return;
+  // Tickets bind the immutable opening revision. Current phase, location, source,
+  // participant identity and live resources still come from authoritative state.
+  return { ...state, abilityRuntime: { ...r, revision: collection.baseRevision } };
+}
+function tezcatS2ResolutionBattle(state: GameState, battlefieldId: LocationId): TezcatS2TrustedBattle | undefined {
+  const r = state.abilityRuntime;
+  if (!r) return;
+  // FD Final 12.4 calls a sole participant a battle winner, not engaged combat.
+  // A non-battle location or a closed battlefield still cannot create an offer.
+  const location = getEnabledLocations(state.map, state.locationConfig).find(l => l.id === battlefieldId);
+  const mode=(state as GameState & {modeState?:{closedLocations?: LocationId[]}}).modeState;
+  if(!location || !(location.tags.includes('battlefield') || location.rewardHooks.includes('battle_rewards')) ||
+    mode?.closedLocations?.includes(battlefieldId))return;
+  const participants = deriveBattleParticipantsFromState(state, battlefieldId);
+  if (participants.length === 0) return;
+  const ids = participants.map((p) => p.playerId);
+  const source = state.cards.filter(c => c.zone === 'attack_area' && c.visibility.scope === 'public' &&
+    ids.includes(c.controllerPlayerId) && r.cardState[c.instanceId]?.active === true &&
+    r.cardState[c.instanceId]?.faceDown === false && isTezcatS2SessionSource(r.pack.cards[c.definitionId]));
+  if (source.length > 1) throw new Error('Overlapping Tezcat S2 sources require an explicit ordering contract');
+  if (source.length !== 1) return;
+  return {
+    resolutionId: `tezcat-s2:${state.round.roundNumber}:${battlefieldId}:${source[0]!.instanceId}`,
+    abilityId: TEZCAT_S2_ABILITY_ID,
+    battlefieldId,
+    sourceCardInstanceId: source[0]!.instanceId,
+    participantIds: ids,
+  };
+}
+function tezcatS2ShuffleDeck(state: GameState, playerId: string): void {
+  const runtime = state.abilityRuntime!;
+  const indexes = state.cards.flatMap((c,i) => c.ownerPlayerId === playerId && c.zone === 'deck' ? [i] : []);
+  const deck = indexes.map((i) => state.cards[i]!);
+  for (let i = deck.length - 1; i > 0; i--) {
+    let x = runtime.randomState;
+    x ^= x << 13; x ^= x >>> 17; x ^= x << 5;
+    runtime.randomState = x >>> 0;
+    const j = Math.floor((runtime.randomState / 0x100000000) * (i + 1));
+    [deck[i], deck[j]] = [deck[j]!, deck[i]!];
+  }
+  indexes.forEach((index, i) => { state.cards[index] = deck[i]!; });
 }
 
 export class MatchSession {
@@ -2287,16 +2491,39 @@ export class MatchSession {
 
   dispatchPlayerAction(playerId: string, command: AbilityCommand): DispatchResult {
     if (this.standardOutcome()) return { ok:false, view:this.projectAbilityView(playerId), events:[], calculations:[],
-      rejection:{code:'match_complete',message:'The standard match has ended'} };
+      rejection:{code:'match_complete',message:'The match has ended'} };
+    if (nitocrisBurialPending(this.state) || (command?.type==='choose_target' && command.decisionId?.startsWith(NITO_MAGIC_CHOICE))) return this.submitNitocrisBurial(playerId,command);
+    if (carmillaDeploymentAuthority(this.state)?.pending ||
+        command?.type==='choose_target' && typeof command.decisionId==='string' && command.decisionId.startsWith(CARMILLA_DEPLOYMENT_OPTION))
+      return this.submitCarmillaDeployment(playerId,command);
+    const deploymentLock=carmillaDeploymentAuthority(this.state)?.locked;
+    if (deploymentLock?.victimId===playerId && command?.type!=='deploy_player')
+      return this.rejectCarmillaDeployment(playerId,'deployment_pending');
+    if (tezcatS2Mode(this.state)?.collection ||
+        (command?.type === 'choose_target' && Array.isArray(command.selectedIds) &&
+          command.selectedIds.some(id => typeof id === 'string' && id.startsWith('tezcat-x:'))))
+      return this.submitTezcatS2Choice(playerId, command);
+    if (tezcatS2Mode(this.state)?.blocker) return { ok:false, view:this.projectAbilityView(playerId), events:[], calculations:[],
+      rejection:{code:'battle_settling',message:'Mandatory battle settlement cannot safely continue'} };
     if (!command || typeof command !== 'object' || typeof command.type !== 'string') return dispatchAbilityCommand(this.state, playerId, command);
     if (this.battleSettlementInProgress() && !['choose_target', 'resolve_response', 'decline_this_window', 'pass'].includes(command.type)) {
       return { ok: false, view: this.projectAbilityView(playerId), events: [], calculations: [],
         rejection: { code: 'battle_settling', message: 'All battle decisions are complete; resolve the pending battle settlement' } };
     }
+    if (this.priorityPlayer()?.id === playerId && !this.ensureTezcatS2OwnerBattleTurn()) return {
+      ok:false, view:this.projectAbilityView(playerId), events:[], calculations:[],
+      rejection:{code:'pending_window',message:'Resolve the mandatory battle interaction first'},
+    };
     if (command.type === 'deploy_player') return this.dispatchDeployPlayer(playerId, command.locationId as LocationId, command.terrainBid);
+    const owningDecision = this.state.abilityRuntime?.pendingDecision;
     const privateInteractionMutation = command.type === 'choose_target' &&
-      this.state.abilityRuntime?.pendingDecision?.interaction?.visibility === 'owner_only';
+      (owningDecision?.interaction?.visibility === 'owner_only' || owningDecision?.target.id === NITO_RESTORE_TARGET ||
+       owningDecision?.target.id === 'gil-babylon-play' && owningDecision.context.abilityId === 'gil-babylon-play');
     const resolvingReveal = matchReveal(this.state);
+    const tezcatBeforeCommand = this.state.round.activePhase === 'battle' ? tezcatS2Mode(this.state) : undefined;
+    const interruptedBattlefieldId = tezcatBeforeCommand?.committed?.battlefieldId;
+    const committedBattleBeforeCommand = interruptedBattlefieldId &&
+      this.state.battleResults.find(battle => battle.battlefieldId === interruptedBattlefieldId);
     const beforeEventCount = this.state.abilityRuntime?.events.length ?? 0;
     const result = dispatchAbilityCommand(this.state, playerId, command);
     if (!result.ok) {
@@ -2312,6 +2539,18 @@ export class MatchSession {
       ? { type: command.type, privateSelection: 'redacted' }
       : command as Record<string, unknown>;
     const newEvents = result.events.length ? (this.state.abilityRuntime?.events.slice(beforeEventCount) ?? []) : [];
+    if (tezcatBeforeCommand && this.state.round.activePhase === 'preparation') {
+      const nativeRestart = newEvents.some(ev => ev.type === 'round_restarted_from_preparation');
+      if (tezcatBeforeCommand.committed) {
+        if (!committedBattleBeforeCommand ||
+            !this.finishPaidTezcatS2AfterNurseryRestart(tezcatBeforeCommand.committed, committedBattleBeforeCommand, newEvents))
+          tezcatS2PutMode(this.state, {...tezcatBeforeCommand, blocker:'restart_after_published_tezcat_settlement'});
+      } else if (tezcatBeforeCommand.ready) {
+        if (nativeRestart) tezcatS2PutMode(this.state, undefined);
+        else tezcatS2PutMode(this.state, {...tezcatBeforeCommand, blocker:'unverified_round_restart'});
+      }
+      if (nativeRestart) this.record('round_restarted', `round ${this.state.round.roundNumber} restarted from preparation`);
+    }
     this.record(result.ok ? 'dispatch_ok' : 'dispatch_rejected', `${playerId}:${command.type}`, {
       command: sharedCommand,
       ...(newEvents.length ? { events: newEvents as unknown as Record<string, unknown>[] } : {}),
@@ -2344,6 +2583,13 @@ export class MatchSession {
   }
 
   legalDeploymentActions(playerId: string): LegalAction[] {
+    const mode=carmillaDeploymentAuthority(this.state);
+    if (mode?.pending) return [];
+    return this.nativeDeploymentActions(playerId).filter(a=>mode?.locked?.victimId!==playerId ||
+      a.type==='deploy_player' && a.locationId===mode.locked.locationId);
+  }
+
+  private nativeDeploymentActions(playerId: string): LegalAction[] {
     const player = this.state.players.find((candidate) => candidate.id === playerId && candidate.status === 'active');
     if (!player || this.state.round.activePhase !== 'advance' || this.priorityPlayer()?.id !== playerId || player.locationId || rulerSealMovementLocked(this.state, playerId)) return [];
     const closedLocations = new Set((modeStateOf(this.state).closedLocations as LocationId[] | undefined) ?? []);
@@ -2414,6 +2660,53 @@ export class MatchSession {
   }
 
   private projectAbilityView(playerId: string, nativeView = projectAbilityState(this.state, playerId)): AbilityPlayerView {
+    const nitocris=nitocrisBurialPending(this.state);
+    if(nitocris) {
+      const view={...nativeView,legalActions:[] as LegalAction[]};
+      delete view.pendingDecision;delete view.responseWindow;
+      if(nitocris.controllerId===playerId){
+        const candidates=nitocris.rows.map(r=>r.id);
+        view.pendingDecision={id:nitocris.id,candidates,min:1,max:1,template:'target',
+          sourceCardInstanceId:nitocris.sourceId,abilityId:NITO_MAGIC_ABILITY,createdRevision:nativeView.revision,
+          visibility:'owner_only',cancelPolicy:'forbidden'};
+        view.legalActions=[{type:'choose_target',decisionId:nitocris.id,candidates,min:1,max:1}];
+      }
+      return view;
+    }
+    const carmilla=carmillaDeploymentAuthority(this.state);
+    if (carmilla?.pending || carmilla?.locked) {
+      const view={...nativeView,legalActions:this.legalDeploymentActions(playerId)};
+      delete view.pendingDecision;
+      delete view.responseWindow;
+      if(carmilla.pending?.issuerId===playerId) {
+        const pending=carmilla.pending;
+        const candidates=[CARMILLA_DEPLOYMENT_DECLINE,...this.carmillaDeploymentLocations(pending.victimId)
+          .map(location=>CARMILLA_DEPLOYMENT_OPTION+location)];
+        view.pendingDecision={id:pending.id, candidates, min:1, max:1, template:'target',
+          sourceCardInstanceId:pending.sourceInstanceId, abilityId:CARMILLA_DEPLOYMENT_ABILITY,
+          createdRevision:nativeView.revision, visibility:'owner_only', cancelPolicy:'forbidden'};
+        view.legalActions=[{type:'choose_target', decisionId:pending.id, candidates, min:1, max:1}];
+      }
+      return view;
+    }
+    const tezcatMode = tezcatS2Mode(this.state);
+    if (tezcatMode?.collection || tezcatMode?.blocker) {
+      const view = { ...nativeView, legalActions: [] as LegalAction[] };
+      delete view.pendingDecision;
+      delete view.responseWindow;
+      const own = this.tezcatS2PrivateView(playerId);
+      if (!tezcatMode.blocker && own && own.chosenX === null && tezcatMode.collection) {
+        const candidates = Array.from({length: own.maxX + 1}, (_, i) => `tezcat-x:${i}`);
+        view.pendingDecision = {
+          id: own.planId, candidates, min: 1, max: 1, template: 'target',
+          sourceCardInstanceId: tezcatMode.collection.battle.sourceCardInstanceId,
+          abilityId: TEZCAT_S2_ABILITY_ID, createdRevision: nativeView.revision,
+          visibility: 'owner_only', cancelPolicy: 'forbidden',
+        };
+        view.legalActions = [{ type: 'choose_target', decisionId: own.planId, candidates, min: 1, max: 1 }];
+      }
+      return view;
+    }
     const view = this.projectSessionView(nativeView);
     const deploymentActions = this.legalDeploymentActions(playerId);
     return deploymentActions.length
@@ -2447,8 +2740,92 @@ export class MatchSession {
   }
 
   private battleSettlementInProgress(): boolean {
-    return this.state.round.activePhase === 'battle' && (this.battleScoringBarrierReached() ||
-      this.logs.some(entry => entry.round === this.state.round.roundNumber && entry.type === 'battle_decisions_completed'));
+    if (this.state.round.activePhase !== 'battle') return false;
+    if (this.battleScoringBarrierReached()) return true;
+    for (let i = this.logs.length - 1; i >= 0; i--) {
+      const entry = this.logs[i]!;
+      if (entry.round !== this.state.round.roundNumber) continue;
+      if (entry.type === 'round_restarted') return false;
+      if (entry.type === 'battle_decisions_completed') return true;
+    }
+    return false;
+  }
+
+  private carmillaDeploymentLocations(victimId:string):LocationId[] {
+    return [...new Set(this.nativeDeploymentActions(victimId).flatMap(a=>a.type==='deploy_player'?[a.locationId as LocationId]:[]))];
+  }
+
+  private carmillaDeploymentIssuer(victimId:string) {
+    const r=this.state.abilityRuntime;
+    const issuerId=this.state.servantOwnership?.['servant.carmilla'];
+    const issuer=this.state.players.find(p=>p.id===issuerId&&p.status==='active'&&p.servantCardId==='servant.carmilla');
+    if(!r || r.preventEffects || !issuer || issuer.id===victimId || issuer.mana<2 ||
+        !isCarmillaDeploymentSource(r.pack.cards[CARMILLA_DEPLOYMENT_SOURCE]) ||
+        !hasCarmillaVampirismReceipt(this.state,issuer.id,victimId)) return;
+    const sources=this.state.cards.filter(c=>{
+      const physical=r.cardState[c.instanceId];
+      if(c.definitionId!==CARMILLA_DEPLOYMENT_SOURCE || c.ownerPlayerId!==issuer.id || c.controllerPlayerId!==issuer.id ||
+          c.generatedBy!==undefined || physical?.temporaryAttack!==undefined) return false;
+      // §4.3: the printed pure passive also functions in hand/skill. A
+      // battlefield instance has to be an active, face-up physical attack.
+      return c.zone==='hand' || c.zone==='skill' ||
+        c.zone==='attack_area' && physical?.active===true && physical.faceDown===false;
+    });
+    if(sources.length!==1) return;
+    return {issuer,source:sources[0]!};
+  }
+
+  private openCarmillaDeploymentOffer(victimId:string):boolean {
+    const current=carmillaDeploymentAuthority(this.state);
+    if(current?.handled.includes(victimId) || !this.carmillaDeploymentLocations(victimId).length) return false;
+    const source=this.carmillaDeploymentIssuer(victimId);
+    if(!source || !this.isHumanPlayer(source.issuer.id)) return false; // Optional effect: default AI declines.
+    modeStateOf(this.state).carmillaDeploymentChoice={
+      round:this.state.round.roundNumber, handled:[...(current?.handled??[])],
+      pending:{id:CARMILLA_DEPLOYMENT_OPTION+createOpponentCloseToOnePersistenceScope(),
+        issuerId:source.issuer.id,victimId,sourceInstanceId:source.source.instanceId},
+    } satisfies CarmillaDeploymentAuthority;
+    this.state.abilityRuntime!.revision++;
+    return true;
+  }
+
+  private rejectCarmillaDeployment(playerId:string,code:string):DispatchResult {
+    return {ok:false,view:this.projectAbilityView(playerId),events:[],calculations:[],
+      rejection:{code,message:'That deployment choice is not available'}};
+  }
+
+  private submitCarmillaDeployment(playerId:string,command:AbilityCommand):DispatchResult {
+    const mode=carmillaDeploymentAuthority(this.state), pending=mode?.pending;
+    if(!pending || this.priorityPlayer()?.id!==pending.victimId || pending.issuerId!==playerId ||
+        command?.type!=='choose_target' || command.decisionId!==pending.id ||
+        !Array.isArray(command.selectedIds) || command.selectedIds.length!==1)
+      return this.rejectCarmillaDeployment(playerId,'illegal_target');
+    const selection=command.selectedIds[0];
+    const choice=selection!==CARMILLA_DEPLOYMENT_DECLINE;
+    const issuer=choice?this.carmillaDeploymentIssuer(pending.victimId):undefined;
+    const location=choice?this.carmillaDeploymentLocations(pending.victimId)
+      .find(id=>selection===CARMILLA_DEPLOYMENT_OPTION+id):undefined;
+    if(choice&&(!location || !issuer || issuer.source.instanceId!==pending.sourceInstanceId))
+      return this.rejectCarmillaDeployment(playerId,'illegal_deployment');
+    if(issuer&&location) {
+      spendMana(this.state,playerId,2);
+      // §11.3: a hidden passive source is shown only when it actually affects the game.
+      issuer.source.visibility={scope:'public',revealReason:'carmilla-deployment'};
+      const r=this.state.abilityRuntime!;
+      const exposures=(r.cardExposureLedger??=[]);
+      const shown=exposures.find(e=>e.instanceId===issuer.source.instanceId);
+      if(shown)Object.assign(shown,{scope:'public',viewerIds:[],ownerNotified:true});
+      else exposures.push({instanceId:issuer.source.instanceId,definitionId:issuer.source.definitionId,
+        ownerPlayerId:playerId,scope:'public',viewerIds:[],ownerNotified:true,firstExposedRound:this.state.round.roundNumber});
+      this.record('deployment_location_chosen',`${pending.victimId}:selected ${location}`,
+        {playerId:pending.victimId,controllerId:playerId,locationId:location});
+    }
+    modeStateOf(this.state).carmillaDeploymentChoice={
+      round:this.state.round.roundNumber, handled:[...mode!.handled,pending.victimId],
+      ...(location?{locked:{victimId:pending.victimId,locationId:location}}:{}),
+    } satisfies CarmillaDeploymentAuthority;
+    this.state.abilityRuntime!.revision++;
+    return {ok:true,view:this.projectAbilityView(playerId),events:[],calculations:[]};
   }
 
   private dispatchDeployPlayer(playerId: string, locationId: LocationId, terrainBid?: number): DispatchResult {
@@ -2459,7 +2836,7 @@ export class MatchSession {
       return {
         ok: false,
         view: view(),
-        events: this.state.abilityRuntime?.events ?? [],
+        events: redactCarmillaVampirismReceipts(this.state.abilityRuntime?.events ?? [],playerId),
         calculations: this.state.abilityRuntime?.calculations.find((entry) => entry.controllerId === playerId)?.lines ?? [],
         rejection: this.rejection,
       };
@@ -2481,6 +2858,12 @@ export class MatchSession {
     if ((terrainBid ?? 0) > slots.maxBid) return rejection('invalid_bid','Terrain bid exceeds the rule maximum');
     if ((terrainBid ?? 0) > player.vp) return rejection('insufficient_vp','Not enough victory points for the terrain bid');
     paidBid = terrainBid ?? 0;
+    // Only an authentic legal deployment attempt is "about to deploy". Do not
+    // persist or disclose the target's abandoned location/bid in the offer.
+    if(this.openCarmillaDeploymentOffer(playerId))
+      return {ok:true,view:view(),events:[],calculations:[]};
+    const carmilla=carmillaDeploymentAuthority(this.state);
+    if(carmilla?.locked?.victimId===playerId)delete carmilla.locked;
     releaseTerrain(this.state,playerId);
     player.locationId = locationId;
     if (paidBid > 0) {
@@ -2505,7 +2888,7 @@ export class MatchSession {
     return {
       ok: true,
       view: view(),
-      events: this.state.abilityRuntime?.events ?? [],
+      events: redactCarmillaVampirismReceipts(this.state.abilityRuntime?.events ?? [],playerId),
       calculations: this.state.abilityRuntime?.calculations.find((entry) => entry.controllerId === playerId)?.lines ?? [],
     };
   }
@@ -2515,6 +2898,12 @@ export class MatchSession {
   }
 
   passPriority(playerId: string): DispatchResult {
+    if (this.standardOutcome()) return { ok:false, view:this.projectAbilityView(playerId), events:[], calculations:[],
+      rejection:{code:'match_complete',message:'The match has ended'} };
+    if(nitocrisBurialPending(this.state))return this.rejectNitocrisBurial(playerId);
+    const carmilla=carmillaDeploymentAuthority(this.state);
+    if(carmilla?.pending || carmilla?.locked?.victimId===playerId)
+      return this.rejectCarmillaDeployment(playerId,'deployment_pending');
     const priority = this.priorityPlayer();
     const rejection = (code: string, message: string): DispatchResult => {
       return {
@@ -2534,7 +2923,9 @@ export class MatchSession {
     if (this.state.abilityRuntime?.pendingDecision || this.state.abilityRuntime?.responseWindows.length || this.pendingHostDirectives().length || battleDrawnPhaseWindow(this.state) || hasStagedAttacks(this.state, playerId)) {
       return rejection('pending_window', 'Resolve the current interaction window or host directive before ending the decision');
     }
-    if (this.battleSettlementInProgress()) return rejection('battle_settling', 'Battle decisions are complete; continue the pending settlement');
+    if (this.battleSettlementInProgress() || tezcatS2Mode(this.state)?.collection || tezcatS2Mode(this.state)?.blocker)
+      return rejection('battle_settling', 'Battle decisions are complete; continue the pending settlement');
+    if (!this.ensureTezcatS2OwnerBattleTurn()) return rejection('pending_window', 'Resolve the mandatory battle interaction first');
     if (this.state.round.activePhase === 'advance' && !priority.locationId && this.legalDeploymentActions(playerId).length > 0) {
       return rejection('incomplete_advance_deployment', 'Deploy your master before ending the advance decision');
     }
@@ -2557,7 +2948,7 @@ export class MatchSession {
     return {
       ok: true,
       view: projectAbilityState(this.state, playerId),
-      events: this.state.abilityRuntime?.events ?? [],
+      events: redactCarmillaVampirismReceipts(this.state.abilityRuntime?.events ?? [],playerId),
       calculations: this.state.abilityRuntime?.calculations.find((entry) => entry.controllerId === playerId)?.lines ?? [],
     };
   }
@@ -2576,7 +2967,10 @@ export class MatchSession {
       const action = chooseAiAction(actions);
       if (!action) break;
       if (!['skip_normal_move', 'stage_attack_card', 'confirm_staged_attack', 'complete_empty_regular_play'].includes(action.type)) optionalActions++;
-      this.record('ai_decision', `${playerId}:${action.type}`, action as unknown as Record<string, unknown>);
+      const willOfferCarmilla=action.type==='deploy_player' &&
+        !carmillaDeploymentAuthority(this.state)?.handled.includes(playerId) &&
+        this.carmillaDeploymentIssuer(playerId);
+      this.record('ai_decision', `${playerId}:${action.type}`, willOfferCarmilla ? {type:action.type} : action as unknown as Record<string, unknown>);
       const result = this.dispatchPlayerAction(playerId, legalActionToCommand(action));
       if (!result.ok) return this.pause('backend_rejection');
       const windowPause = this.autoResolveNonInteractiveWindows();
@@ -2588,7 +2982,7 @@ export class MatchSession {
 
   private pendingInteractionOwnerId(): string | undefined {
     const runtime = this.state.abilityRuntime;
-    return runtime?.pendingDecision?.controllerId ?? runtime?.responseWindows[0]?.controllerId ?? battleDrawnPhaseWindow(this.state)?.playerId;
+    return nitocrisBurialPending(this.state)?.controllerId ?? carmillaDeploymentAuthority(this.state)?.pending?.issuerId ?? runtime?.pendingDecision?.controllerId ?? runtime?.responseWindows[0]?.controllerId ?? battleDrawnPhaseWindow(this.state)?.playerId;
   }
 
   autoResolveNonInteractiveWindows(): MatchPauseReason | undefined {
@@ -2613,6 +3007,12 @@ export class MatchSession {
     if (this.standardOutcome()) { this.stopReason = 'match_complete'; return 'match_complete'; }
     this.stopReason = undefined;
     for (let guard = 0; guard < 300; guard++) {
+      if (this.standardOutcome()) return this.pause('match_complete');
+      if (tezcatS2Mode(this.state)?.blocker) {
+        this.stopReason = 'backend_rejection';
+        return 'backend_rejection';
+      }
+      if (tezcatS2Mode(this.state)?.collection) { this.stopReason = 'human_input'; return 'human_input'; }
       const fingerprint = actionFingerprint(this.state);
       const seen = (this.seenFingerprints.get(fingerprint) ?? 0) + 1;
       this.seenFingerprints.set(fingerprint, seen);
@@ -2636,6 +3036,7 @@ export class MatchSession {
           this.advanceToNextDecision();
           continue;
         }
+        if (!this.ensureTezcatS2OwnerBattleTurn()) continue;
         if (this.isHumanPlayer(priority.id)) return this.pause('human_input');
         const decisionPhase = this.state.round.activePhase;
         const aiPause = this.runAiTurn(priority.id);
@@ -2665,7 +3066,9 @@ export class MatchSession {
       if (reason === 'human_input') {
         const decisionOwner = this.pendingInteractionOwnerId() ?? this.priorityPlayer()?.id;
         if (decisionOwner !== this.humanPlayerId) return reason;
-        const action = chooseAiAction([...this.legalDeploymentActions(this.humanPlayerId), ...getLegalActions(this.state, this.humanPlayerId)]);
+        const action = chooseAiAction(carmillaDeploymentAuthority(this.state)?.pending
+          ? this.projectAbilityView(this.humanPlayerId).legalActions
+          : [...this.legalDeploymentActions(this.humanPlayerId), ...getLegalActions(this.state, this.humanPlayerId)]);
         if (!action) {
           this.record('human_auto_passed', `${this.humanPlayerId}:no legal action`);
           if (!this.passPriority(this.humanPlayerId).ok) return this.pause('no_legal_action');
@@ -2715,9 +3118,13 @@ export class MatchSession {
   }
 
   advanceToNextDecision(): void {
-    if (this.state.abilityRuntime?.pendingDecision || this.state.abilityRuntime?.responseWindows.length || this.pendingHostDirectives().length || battleDrawnPhaseWindow(this.state)) return;
+    if (this.standardOutcome()) return;
+    if(nitocrisBurialPending(this.state))return;
+    if (carmillaDeploymentAuthority(this.state)?.pending || carmillaDeploymentAuthority(this.state)?.locked ||
+        this.state.abilityRuntime?.pendingDecision || this.state.abilityRuntime?.responseWindows.length || this.pendingHostDirectives().length || battleDrawnPhaseWindow(this.state)) return;
     if (this.battleSettlementInProgress()) { this.resolveBattlePhase(); return; }
     if (this.state.round.activePhase === 'battle') {
+      if (!this.ensureTezcatS2OwnerBattleTurn()) return;
       const priority = this.priorityPlayer();
       if (priority && !resolveMandatoryCombatManaGrants(this.state,priority.id)) return;
     }
@@ -2761,8 +3168,36 @@ export class MatchSession {
     const nativeView = projectAbilityState(this.state, playerId);
     // Build windows from the native view before Session-specific action filtering.
     // Keep their DTO graph independent from the view returned to the client.
-    const interactionWindows = structuredClone(projectInteractionWindows(this.state, playerId, nativeView));
     const view = this.projectAbilityView(playerId, nativeView);
+    const tezcat = tezcatS2Mode(this.state);
+    const carmillaPending=carmillaDeploymentAuthority(this.state)?.pending;
+    const nitocris=nitocrisBurialPending(this.state);
+    const interactionWindows = nitocris ? (view.pendingDecision ? [{
+      id:nitocris.id,kind:'target' as const,title:'\u57cb\u846c\u4e8b\u4ef6\u724c',
+      controllerId:nitocris.controllerId,sourceCardInstanceId:nitocris.sourceId,abilityId:NITO_MAGIC_ABILITY,
+      min:1,max:1,template:'target' as const,visibility:'owner_only' as const,cancelPolicy:'forbidden' as const,
+      createdRevision:view.revision,legalActions:view.legalActions,candidates:nitocris.rows.map(r=>({
+        id:r.id,label:eventCardById.get(r.cardId)?.name??r.cardId,kind:'option' as const,
+      })),
+    }] : []) : carmillaPending ? (view.pendingDecision ? [{
+        id:view.pendingDecision.id, kind:'target' as const, title:'拷问技术：花费 2 魔力选定部署地点',
+        controllerId:carmillaPending.issuerId, sourceCardInstanceId:carmillaPending.sourceInstanceId,
+        abilityId:CARMILLA_DEPLOYMENT_ABILITY, min:1, max:1, template:'target' as const,
+        visibility:'owner_only' as const,cancelPolicy:'forbidden' as const,createdRevision:view.revision,legalActions:view.legalActions,
+        candidates:view.pendingDecision.candidates.map(id=>id===CARMILLA_DEPLOYMENT_DECLINE
+          ? {id,label:'不发动',kind:'option' as const}
+          : {...labelCandidate(this.state,id.slice(CARMILLA_DEPLOYMENT_OPTION.length)),id}),
+      }] : []) : tezcat?.collection || tezcat?.blocker
+      ? (view.pendingDecision ? [{
+          id: view.pendingDecision.id, kind: 'target' as const, title: '斗争的魅力：秘密选择战果',
+          controllerId: playerId,
+          ...(view.pendingDecision.sourceCardInstanceId ? { sourceCardInstanceId: view.pendingDecision.sourceCardInstanceId } : {}),
+          abilityId: TEZCAT_S2_ABILITY_ID, min: 1, max: 1, template: 'target' as const,
+          visibility: 'owner_only' as const, cancelPolicy: 'forbidden' as const,
+          createdRevision: view.revision, legalActions: view.legalActions,
+          candidates: view.pendingDecision.candidates.map((id) => ({ id, label: id.slice('tezcat-x:'.length), kind: 'option' as const })),
+        }] : [])
+      : structuredClone(projectInteractionWindows(this.state, playerId, nativeView));
     const outcome = this.standardOutcome();
     const reveal = matchReveal(this.state);
     const revealedCard = reveal?.kind === 'situation' ? situationById.get(reveal.originalId) : reveal ? eventCardById.get(reveal.originalId) : undefined;
@@ -2773,6 +3208,14 @@ export class MatchSession {
     const restoredCheckpointId = latestLog?.type === 'replay_restored' ? latestLog.message : undefined;
     const restoredCheckpoint = this.replay.find(entry => entry.id === restoredCheckpointId);
     if (restoredCheckpoint && !recentReplay.includes(restoredCheckpoint)) recentReplay.splice(0, 1, restoredCheckpoint);
+    const recoveryId = tezcat?.ready?.recoveryCheckpointId ?? tezcat?.committed?.recoveryCheckpointId ?? tezcat?.collection?.recoveryCheckpointId;
+    const recovery = tezcat?.blocker && recoveryId ? this.replay.find(entry => entry.id === recoveryId) : undefined;
+    if (recovery && !recentReplay.includes(recovery)) recentReplay.splice(0, 1, recovery);
+    const rejection = tezcat?.blocker
+      ? { code: 'battle_rules_conflict', message: recovery
+        ? `Battle settlement requires a rules decision. The host may restore combat checkpoint ${recovery.id}.`
+        : 'Battle settlement requires a rules decision.' }
+      : this.rejection;
     const identity = this.restorePackKind === 'production_executable' ? this.state.abilityRuntime?.pack.contentIdentity : undefined;
     return {
       matchId: this.state.id,
@@ -2811,7 +3254,7 @@ export class MatchSession {
       finalRanking: this.standardOutcome() ? this.finalRanking() : [],
       ...(outcome ? { outcome } : {}),
       ...(this.stopReason ? { stopReason: this.stopReason } : {}),
-      ...(this.rejection ? { rejection: this.rejection } : {}),
+      ...(rejection ? { rejection } : {}),
     };
   }
 
@@ -3109,6 +3552,8 @@ export class MatchSession {
   }
 
   consumeDirective(id: string): boolean {
+    const outcome = this.standardOutcome();
+    if (outcome?.reason === 'morgan_ideal' || outcome?.reason === 'saber_excalibur') return false;
     if (id.startsWith('host:')) {
       const index = Number(id.slice('host:'.length)) - 1;
       const hostRequests = this.state.abilityRuntime?.hostRequests;
@@ -3204,6 +3649,7 @@ export class MatchSession {
     state.eventDeck = shuffle(eventDeckTemplate, this.seed ^ 0x45564e54);
     state.eventDiscardPile = [];
     for (const pairing of pairings) {
+      const atalantaOpening: Record<string,string>|undefined = pairing.servant.id===ATALANTA_SERVANT ? {} : undefined;
       const player = state.players.find((candidate) => candidate.id === pairing.playerId)!;
       player.masterCardId = pairing.master.id;
       player.servantCardId = pairing.servant.id;
@@ -3215,8 +3661,10 @@ export class MatchSession {
           if (!card) throw new Error(`Compiled character ${character.id} references missing card ${cardId}`);
           const zoneName = card.initialZone;
           if (!zoneName) continue;
+          const instanceId = `${pairing.playerId}-${card.id}`;
+          if (atalantaOpening && character.id===ATALANTA_SERVANT) atalantaOpening[instanceId] = card.id;
           state.cards.push({
-            instanceId: `${pairing.playerId}-${card.id}`,
+            instanceId,
             definitionId: card.id,
             ownerPlayerId: pairing.playerId,
             controllerPlayerId: pairing.playerId,
@@ -3243,8 +3691,10 @@ export class MatchSession {
       for (const definitionId of starterDeck) {
         const copy = (copyCountByDefinition.get(definitionId) ?? 0) + 1;
         copyCountByDefinition.set(definitionId, copy);
+        const instanceId = `${pairing.playerId}-${definitionId}-${copy}`;
+        if (atalantaOpening) atalantaOpening[instanceId] = definitionId;
         state.cards.push({
-          instanceId: `${pairing.playerId}-${definitionId}-${copy}`,
+          instanceId,
           definitionId,
           ownerPlayerId: pairing.playerId,
           controllerPlayerId: pairing.playerId,
@@ -3252,6 +3702,7 @@ export class MatchSession {
           visibility: visibleScope('deck', pairing.playerId),
         });
       }
+      if (atalantaOpening) modeStateOf(state).atalantaOpeningOrigin = {playerId:pairing.playerId,cards:atalantaOpening};
     }
     initializeAbilityRuntime(state, pack, { seed: this.seed });
     initializeActionTurns(state);
@@ -3317,10 +3768,12 @@ export class MatchSession {
     if (resolvedSituation.battleModifiers) targetState.currentSituationModifiers = resolvedSituation.battleModifiers;
     for (const player of targetState.players) {
       if (player.status === 'active') {
+        const defeatCount = targetState.abilityRuntime?.effectDefeats?.length ?? 0;
         grantMana(targetState, player.id, resolvedSituation.mana, {
           source: 'situation',
           isClimaxSituation: Boolean(resolvedSituation.isClimax),
         });
+        offerCarmillaBloodbathFromManaOverflow(targetState, defeatCount);
       }
     }
     this.record('situation_applied', resolvedSituation.id, {
@@ -3466,7 +3919,31 @@ export class MatchSession {
   }
 
   private discardRoundAttackAreaCards(): void {
-    for (const card of this.state.cards.filter((candidate) => candidate.zone === 'attack_area')) {
+    const runtime = this.state.abilityRuntime;
+    const spentShadowRealm = (candidate: GameState['cards'][number]): boolean => {
+      if (!runtime || candidate.definitionId !== 'servant.scathach.skill.sc-scathach-3') return false;
+      const state = runtime.cardState[candidate.instanceId];
+      if (!state || state.playedRound !== this.state.round.roundNumber) return false;
+      if (candidate.zone !== 'attack_area' &&
+          (candidate.zone !== 'skill' || state.active !== false ||
+           candidate.controllerPlayerId !== candidate.ownerPlayerId)) return false;
+      const definition = runtime.pack.cards[candidate.definitionId];
+      const limit = definition?.abilities.find(a => a.id === 'sc-scathach-3.true-name-release' &&
+        a.kind === 'declaration_reveal' && a.execution.mode === 'automatic' &&
+        a.limit.type === 'per_game' && a.limit.scope === 'this_card' && a.limit.uses === 1);
+      return !!limit && runtime.abilityUsage[`play:${candidate.instanceId}:${limit.id}`] === 1;
+    };
+    for (const card of this.state.cards.filter(candidate => {
+      if (candidate.zone === 'attack_area' || spentShadowRealm(candidate)) return true;
+      // First Sun closed early follows §11.4 (return to its owner's skill
+      // zone), then §11.6 consumes that same marked physical card at round end.
+      if (candidate.zone !== 'skill' || candidate.definitionId !== 'servant.tezcat.skill.sc-tezcat-3' ||
+          candidate.controllerPlayerId !== candidate.ownerPlayerId) return false;
+      const closed = runtime?.cardState[candidate.instanceId];
+      return closed?.active === false && closed.faceDown === false && closed.removeAtRoundEnd === true &&
+        closed.playedRound === this.state.round.roundNumber &&
+        runtime?.abilityUsage[`play:${candidate.instanceId}:sc-tezcat-3.seal-play-cost`] === 1;
+    })) {
       if (this.state.abilityRuntime?.cardState[card.instanceId]?.temporaryAttack) continue;
       const definition = this.state.abilityRuntime?.pack.cards[card.definitionId] ?? this.rawCards.get(card.definitionId);
       const abilities = (Array.isArray(definition?.abilities) ? definition.abilities : []) as Array<{ kind?: string; lifecycle?: { duration?: string; rounds?: number; cleanup?: string } }>;
@@ -3486,14 +3963,17 @@ export class MatchSession {
         delete cardState.attributeOverrideExpiresAtRound;
       }
       if (shouldRemainActive) continue;
-      if (this.state.abilityRuntime?.cardState[card.instanceId]?.removeAtRoundEnd === true) {
+      // Rule 11.6 consumes this exact once-per-game non-residual card even
+      // if another effect already closed it back into its owner's skill zone.
+      if (cardState && (cardState.removeAtRoundEnd === true || spentShadowRealm(card))) {
+        const removalRecord = card.zone === 'attack_area' ? 'attack_area_card_removed' : 'spent_skill_removed_at_round_end';
         card.zone = 'removed_from_game';
         card.controllerPlayerId = card.ownerPlayerId;
         card.visibility = { scope: 'public' };
-        this.state.abilityRuntime.cardState[card.instanceId]!.active = false;
-        delete this.state.abilityRuntime.cardState[card.instanceId]!.removeAtRoundEnd;
+        cardState.active = false;
+        delete cardState.removeAtRoundEnd;
         clearTransientCardTransformState(this.state, card.instanceId);
-        this.record('attack_area_card_removed', `${card.instanceId}:removed_from_game`, {
+        this.record(removalRecord, `${card.instanceId}:removed_from_game`, {
           cardInstanceId: card.instanceId,
           definitionId: card.definitionId,
           ownerPlayerId: card.ownerPlayerId,
@@ -3559,6 +4039,7 @@ export class MatchSession {
   }
 
   private drawToHandLimit(targetState: GameState, playerId: string, limit = 3): boolean {
+    if (timedResourceSuppressed(targetState,'normal_card_draw',playerId)) return false;
     const handCount = targetState.cards.filter((card) => card.ownerPlayerId === playerId && card.zone === 'hand').length;
     const drawCount = Math.max(0, limit - handCount);
     if (!drawCount) return false;
@@ -3603,7 +4084,9 @@ export class MatchSession {
       candidate.status === 'active' && candidate.locationId === 'magic_workshop').length - 1;
     const manaReward = workshopDeploymentManaSlots[slotIndex] ?? 0;
     if (!manaReward) return;
+    const defeatCount = this.state.abilityRuntime?.effectDefeats?.length ?? 0;
     const result = grantMana(this.state, playerId, manaReward, { source: 'deployment' });
+    offerCarmillaBloodbathFromManaOverflow(this.state, defeatCount);
     this.record('workshop_deployment_mana_awarded', `${playerId}:magic_workshop mana +${result.actualAmount}`, {
       playerId,
       locationId,
@@ -3618,6 +4101,7 @@ export class MatchSession {
   }
 
   private startRound(round: number, targetState = this.state, startingSeat = 1): void {
+    clearPriorNeroRoundOrder(targetState,round);
     // Runtime must observe the old round so its canonical reset and expiration run.
     if (round > targetState.round.roundNumber && targetState.abilityRuntime) {
       targetState.round.startingSeat = startingSeat;
@@ -3686,6 +4170,29 @@ export class MatchSession {
       if (this.openMatchReveal(targetState, original, { kind: 'event', locationId: event.locationId })) return;
       this.recordEventPlacement(targetState, original, event.locationId, 'public');
     }
+    while (!this.hasPendingInteraction(targetState)) {
+      const next = takeDueVladDeployment(targetState);
+      if (!next) break;
+      const {playerId,locationId,sourceId}=next;
+      const recipient=targetState.players.find(p=>p.id===playerId)!;
+      const occupants=targetState.players.filter(p=>p.id!==playerId&&p.status==='active'&&p.locationId===locationId).map(p=>p.id);
+      const location=getEnabledLocations(targetState.map,targetState.locationConfig).find(l=>l.id===locationId);
+      const limit=deploymentLimitFor(targetState,locationId);
+      if (!location?.tags.includes('battlefield') || recipient.locationId || rulerSealMovementLocked(targetState,playerId) ||
+          ((modeStateOf(targetState).closedLocations as LocationId[] | undefined) ?? []).includes(locationId) ||
+          (limit!==undefined && occupants.length>=limit) ||
+          !canOccupyLocation({map:targetState.map,config:targetState.locationConfig,locationId,movingPlayerId:playerId,
+            occupyingPlayerIds:occupants,...(targetState.ruleOverrides?{ruleOverrides:targetState.ruleOverrides}:{})})) continue;
+      const slots=deploymentSlots(targetState,playerId,locationId,terrainSlotCount(targetState,locationId),0);
+      releaseTerrain(targetState,playerId);
+      recipient.locationId=locationId;
+      targetState.abilityRuntime!.revision++;
+      this.record('player_deployed',playerId+':deferred-deployment',{playerId,locationId,sourceCardId:sourceId},targetState);
+      processAbilityEvent(targetState,{id:'vlad-deploy-location:'+round+':'+sourceId,type:'after_player_deployed_to_location',playerId,locationId});
+      assignDeploymentTerrain(targetState,playerId,locationId,slots.usableSlotIndexes);
+      processAbilityEvent(targetState,{id:'vlad-deploy:'+round+':'+sourceId,type:'after_player_deployed_to_battlefield',playerId,locationId});
+    }
+    if (this.hasPendingInteraction(targetState)) return;
     delete modeStateOf(targetState).roundOpening;
     this.refreshEventForbids(targetState);
     advanceAbilityPhase(targetState, 'preparation', round);
@@ -3808,6 +4315,21 @@ export class MatchSession {
       const event = structuredClone(runtime.pendingPostBattleEvents![0]!);
       if (event.locationId === undefined && event.battlefieldId !== undefined) event.locationId = event.battlefieldId;
       processAbilityEvent(this.state, event);
+      if (event.type === 'after_battle_result_determined' && event.battlefieldId) {
+        // If an earlier effect prevented Morgan from removing the card, Tezcat
+        // still removes an exact, still-present contribution. Never remove it twice.
+        for (const [, , owner, id] of morganJoinedTezcatAttackIds(this.state, event.battlefieldId)) {
+          const c = this.state.cards.find(card => card.instanceId === id);
+          if (c?.zone !== 'attack_area' || c.controllerPlayerId !== owner || c.ownerPlayerId !== owner) continue;
+          c.zone = 'removed_from_game';
+          c.visibility = { scope: 'public' };
+          clearTransientCardTransformState(this.state, id);
+          const cardState = this.state.abilityRuntime!.cardState[id]!;
+          const permanentPowerBonus = cardState.permanentPowerBonus;
+          this.state.abilityRuntime!.cardState[id] = { active: false, faceDown: false, playedRound: 0,
+            ...(permanentPowerBonus === undefined ? {} : { permanentPowerBonus }) };
+        }
+      }
       this.state.abilityRuntime!.pendingPostBattleEvents!.shift();
       this.record(
         event.type === 'after_controller_first_loses_battle'
@@ -3822,6 +4344,11 @@ export class MatchSession {
           ...(event.playerId ? { playerId: event.playerId } : {}),
         },
       );
+      if (readMorganIdealOutcome(this.state) || readSaberExcaliburVictory(this.state)) {
+        this.stopReason = 'match_complete';
+        this.ensureFinalScoring();
+        return;
+      }
       this.autoResolveNonInteractiveWindows();
     }
     const terminal = flushBattleTerminalEvent(this.state);
@@ -3837,15 +4364,323 @@ export class MatchSession {
     }
   }
 
+  private tezcatS2Planner() {
+    return createTezcatS2BattlePlanner(this.persistenceScope, this.persistenceSecret);
+  }
+
+  private tezcatS2PrivateView(playerId: string) {
+    const collection = tezcatS2Mode(this.state)?.collection;
+    if (!collection) return;
+    const basis = tezcatS2TrustedBasis(this.state, collection);
+    if (!basis) return;
+    const planner = this.tezcatS2Planner();
+    const plan = planner.restorePrivate(basis, collection.battle, collection.checkpoint, collection.checkpoint.version);
+    return plan ? planner.projectOwner(plan, playerId) : undefined;
+  }
+
+  private submitTezcatS2Choice(playerId: string, command: AbilityCommand): DispatchResult {
+    const reject = (code: string): DispatchResult => ({ ok: false, view: this.projectAbilityView(playerId),
+      events: [], calculations: [], rejection: { code, message: 'That battle choice is not available' } });
+    const collection = tezcatS2Mode(this.state)?.collection;
+    const current = collection && tezcatS2TrustedBasis(this.state, collection);
+    if (!collection || !current || !command || typeof command !== 'object' || command.type !== 'choose_target' ||
+        !Array.isArray(command.selectedIds) || command.selectedIds.length !== 1 ||
+        typeof command.selectedIds[0] !== 'string' || !/^tezcat-x:(0|[1-9][0-9]*)$/.test(command.selectedIds[0]))
+      return reject('illegal_target');
+    const x = Number(command.selectedIds[0].slice('tezcat-x:'.length));
+    const planner = this.tezcatS2Planner();
+    const plan = planner.restorePrivate(current, collection.battle, collection.checkpoint, collection.checkpoint.version);
+    if (!plan) return reject('stale_revision');
+    const result = planner.submit(plan, current, collection.battle, playerId, command.decisionId, x);
+    if (!result.ok) return reject(result.reason === 'stale' ? 'stale_revision' : 'illegal_target');
+    const checkpoint = planner.checkpointPrivate(plan)!;
+    const settled = planner.prepareSettlement(plan, current, collection.battle);
+    if (settled) tezcatS2PutMode(this.state, { ready: { ...collection, checkpoint } });
+    else tezcatS2PutMode(this.state, { collection: { ...collection, checkpoint } });
+    // Intentional: no private choice, changed-seat ID, deck ID or amount in logs/replay/visuals.
+    return { ok: true, view: this.projectAbilityView(playerId), events: [], calculations: [] };
+  }
+
+  private commitTezcatS2Rows(battle: TezcatS2TrustedBattle, settled: readonly TezcatS2ResolutionPlanRow[],
+                             recoveryCheckpointId?: string): boolean {
+    const next = structuredClone(this.state);
+    const runtime = next.abilityRuntime!;
+    const rows: TezcatS2CommittedRow[] = [];
+    for (const row of settled) {
+      const owner = next.players.find(p => p.id === row.playerId && p.status === 'active' && p.locationId === battle.battlefieldId);
+      if (!owner || !Number.isSafeInteger(row.requestedVpDebit) || row.requestedVpDebit < 0 ||
+          !Number.isSafeInteger(owner.vp) || owner.vp < 0) return false;
+      const debit = Math.min(row.requestedVpDebit, owner.vp);
+      const drawPile = next.cards.filter(c => c.ownerPlayerId === owner.id && c.zone === 'deck');
+      const expected = drawPile.slice(0, debit);
+      if (expected.length !== row.deckTopInstanceIds.length ||
+          expected.some((c, index) => c.instanceId !== row.deckTopInstanceIds[index])) return false;
+      const vpBefore = owner.vp;
+      owner.vp -= debit;
+      for (const id of row.deckTopInstanceIds) {
+        const c = next.cards.find(x => x.instanceId === id);
+        if (!c || c.zone !== 'deck' || c.ownerPlayerId !== owner.id || !runtime.pack.cards[c.definitionId]) return false;
+        c.zone = 'attack_area';
+        c.controllerPlayerId = owner.id;
+        c.visibility = { scope: 'public' };
+        clearTransientCardTransformState(next, id);
+        const permanentPowerBonus = runtime.cardState[id]?.permanentPowerBonus;
+        runtime.cardState[id] = {
+          active: true, faceDown: false, playedRound: 0,
+          ...(permanentPowerBonus === undefined ? {} : { permanentPowerBonus }),
+        };
+        // Joining is not playing, but the face-up attack receives its current attributes.
+        applyMorganAvalonAttackAttributes(next, id);
+      }
+      rows.push({ playerId: owner.id, actualDebit: vpBefore - owner.vp, ids: [...row.deckTopInstanceIds] });
+    }
+    runtime.revision++;
+    tezcatS2PutMode(next, { committed: { round: next.round.roundNumber, battlefieldId: battle.battlefieldId as LocationId, rows,
+      sourceCardInstanceId: battle.sourceCardInstanceId,
+      ...(recoveryCheckpointId ? {recoveryCheckpointId} : {}) } });
+    Object.assign(this.state, next);
+    return true;
+  }
+
+  private ensureTezcatS2OwnerBattleTurn(): boolean {
+    if (this.state.round.activePhase !== 'battle' || this.battleSettlementInProgress()) return true;
+    const mode = tezcatS2Mode(this.state);
+    if (mode?.blocker || mode?.collection || mode?.committed) return false;
+    if (this.pendingInteractionOwnerId() || this.pendingHostDirectives().length) return true;
+    const owner = this.priorityPlayer();
+    if (!owner?.locationId) return true;
+    const runtime = this.state.abilityRuntime!;
+    const candidateSources = this.state.cards.filter(c => c.controllerPlayerId === owner.id &&
+      c.zone === 'attack_area' && c.visibility.scope === 'public' && runtime.cardState[c.instanceId]?.active === true &&
+      runtime.cardState[c.instanceId]?.faceDown === false && isTezcatS2SessionSource(runtime.pack.cards[c.definitionId]));
+    if (!candidateSources.length) return true;
+    let battle: TezcatS2TrustedBattle | undefined;
+    try { battle = tezcatS2ResolutionBattle(this.state, owner.locationId); }
+    catch { tezcatS2PutMode(this.state, {...mode, blocker:'overlapping_sources'}); return false; }
+    if (!battle) return true;
+    const sourceCardInstanceId = battle.sourceCardInstanceId;
+    if (!candidateSources.some(c => c.instanceId === sourceCardInstanceId)) return true;
+    if (mode?.ready) {
+      if (mode.ready.battle.sourceCardInstanceId === battle.sourceCardInstanceId &&
+          mode.ready.battle.battlefieldId === battle.battlefieldId) return true;
+      tezcatS2PutMode(this.state, {...mode, blocker:'multiple_sources_in_round'});
+      return false;
+    }
+    battle = {...battle, resolutionId: battle.resolutionId + ':' + createOpponentCloseToOnePersistenceScope()};
+    const planner = this.tezcatS2Planner();
+    const baseRevision = runtime.revision;
+    const plan = planner.open(this.state, battle);
+    if (!plan) { tezcatS2PutMode(this.state, {blocker:'invalid_battle_basis'}); return false; }
+    const replayCount = this.replay.length;
+    this.checkpoint('combat priority ready');
+    const recoveryCheckpointId = this.replay.length > replayCount ? this.replay[this.replay.length - 1]?.id : undefined;
+    for (const playerId of battle.participantIds) {
+      if (this.isHumanPlayer(playerId)) continue;
+      const view = planner.projectOwner(plan, playerId)!;
+      if (!planner.submit(plan, this.state, battle, playerId, view.planId, 0).ok) {
+        tezcatS2PutMode(this.state, {blocker:'invalid_automated_combat_choice'});
+        return false;
+      }
+    }
+    const collection = {round: this.state.round.roundNumber, baseRevision, battle, sourceControllerId: owner.id,
+      checkpoint: planner.checkpointPrivate(plan)!,
+      ...(recoveryCheckpointId ? {recoveryCheckpointId} : {})};
+    const ready = planner.prepareSettlement(plan, this.state, battle);
+    tezcatS2PutMode(this.state, ready ? {ready:collection} : {collection});
+    return !!ready;
+  }
+
+  private joinTezcatS2AtSettlement(battlefieldId: LocationId): boolean {
+    const mode = tezcatS2Mode(this.state);
+    if (mode?.blocker || mode?.collection) return false;
+    if (mode?.committed) return mode.committed.battlefieldId === battlefieldId && mode.committed.round === this.state.round.roundNumber;
+    const fail = (blocker: string) => { tezcatS2PutMode(this.state, {...mode, blocker}); return false; };
+    let actual: TezcatS2TrustedBattle | undefined;
+    try { actual = tezcatS2ResolutionBattle(this.state, battlefieldId); }
+    catch { return fail('overlapping_sources'); }
+    const ready = mode?.ready?.battle.battlefieldId === battlefieldId ? mode.ready : undefined;
+    if (!ready) return actual ? fail('mandatory_choice_not_captured_on_owner_turn') : true;
+    if (ready.round !== this.state.round.roundNumber) return fail('invalid_settlement_basis');
+    const exactSource = this.state.cards.find(c => c.instanceId === ready.battle.sourceCardInstanceId);
+    const runtime = this.state.abilityRuntime!;
+    if (!actual && exactSource?.controllerPlayerId === ready.sourceControllerId &&
+        isTezcatS2SessionSource(runtime.pack.cards[exactSource.definitionId]) &&
+        runtime.cardState[exactSource.instanceId]?.active === false) {
+      // FD Final §11.7 / §12.2: the source is now explicitly inactive and the
+      // pending contribution to settlement has not paid or moved anything.
+      // No controller transfer, missing source or roster change is implied.
+      tezcatS2PutMode(this.state, undefined);
+      return true;
+    }
+    if (!actual || actual.sourceCardInstanceId !== ready.battle.sourceCardInstanceId ||
+        exactSource?.controllerPlayerId !== ready.sourceControllerId)
+      return fail('battle_source_changed');
+    const planner = this.tezcatS2Planner();
+    const liveBattle={...actual,resolutionId:ready.battle.resolutionId};
+    const changed=actual.participantIds.length!==ready.battle.participantIds.length ||
+      actual.participantIds.some(id=>!ready.battle.participantIds.includes(id));
+    let basis:GameState|undefined;
+    let plan;
+    if(changed){
+      // User ruling 2026-12-05: drop departed choices, keep choices of those who
+      // remain, and privately collect new arrivals before any VP or card move.
+      const baseRevision=runtime.revision+1;
+      basis={...this.state,abilityRuntime:{...runtime,revision:baseRevision}};
+      plan=planner.reconcile(basis,ready.battle,liveBattle,ready.baseRevision,ready.checkpoint);
+      if(!plan)return fail('invalid_settlement_plan');
+      for(const id of actual.participantIds){
+        if(this.isHumanPlayer(id))continue;
+        const view=planner.projectOwner(plan,id);
+        if(view?.chosenX===null && !planner.submit(plan,basis,actual,id,view.planId,0).ok)
+          return fail('invalid_automated_combat_choice');
+      }
+      runtime.revision=baseRevision;
+      const checkpoint=planner.checkpointPrivate(plan)!;
+      if(!planner.prepareSettlement(plan,basis,liveBattle)){
+        tezcatS2PutMode(this.state,{collection:{...ready,battle:liveBattle,baseRevision,checkpoint}});
+        return false;
+      }
+    }else{
+      basis=tezcatS2TrustedBasis(this.state,ready);
+      if(!basis)return fail('invalid_settlement_basis');
+      plan=planner.restorePrivate(basis,ready.battle,ready.checkpoint,ready.checkpoint.version);
+    }
+    const settled=plan&&planner.prepareSettlement(plan,basis,liveBattle);
+    if (!settled) return fail('invalid_settlement_plan');
+    if (!this.commitTezcatS2Rows(actual, settled, ready.recoveryCheckpointId)) return fail('settlement_cost_or_deck_invalid');
+    return true;
+  }
+
+  private finishPaidTezcatS2AfterNurseryRestart(
+    committed: TezcatS2Committed,
+    interruptedBattle: GameState['battleResults'][number],
+    freshEvents: readonly SafeEvent[],
+  ): boolean {
+    if (committed.round !== this.state.round.roundNumber || committed.battlefieldId !== interruptedBattle.battlefieldId ||
+        this.state.round.activePhase !== 'preparation') return false;
+    const nurseryRestartCardId = 'servant.nursery.skill.sc-nursery-1';
+    const losingPlayers = this.battleLoserIds(interruptedBattle);
+    const confirmed = freshEvents.some(event => {
+      if (event.type !== 'round_restarted_from_preparation' || !event.playerId || !event.sourceCardId ||
+          !event.abilityId || !losingPlayers.includes(event.playerId)) return false;
+      const source = this.state.cards.find(card => card.instanceId === event.sourceCardId);
+      if (source?.definitionId !== nurseryRestartCardId || source.controllerPlayerId !== event.playerId) return false;
+      const ability = this.state.abilityRuntime?.pack.cards[nurseryRestartCardId]?.abilities.find(a => a.id === event.abilityId);
+      return ability?.kind === 'forced_trigger' && ability.activation.trigger === 'before_controller_loses_battle' &&
+        ability.activation.requiresSourceState === 'active' && ability.effects.length === 1 &&
+        ability.effects[0]?.type === 'restart_round_from_preparation';
+    });
+    if (!confirmed) return false;
+    // Owner ruling Sentinel_9ca945265f808191b4bf20fd6cd33082:
+    // keep actual payments and the interpreter's native closure. No winner,
+    // no refund, no Tezcat deck shuffle/removal, and no old ledger to replay.
+    tezcatS2PutMode(this.state, undefined);
+    return true;
+  }
+
+  private settleTezcatS2Cards(battle: GameState['battleResults'][number]): boolean {
+    const committed = tezcatS2Mode(this.state)?.committed;
+    if (!committed) return true;
+    const blocked = () => {
+      tezcatS2PutMode(this.state, { committed, blocker: 'joined_card_changed_zone_or_controller' });
+      return false;
+    };
+    if (committed.round !== this.state.round.roundNumber || committed.battlefieldId !== battle.battlefieldId)
+      return blocked();
+    const next = structuredClone(this.state);
+    const runtime = next.abilityRuntime!;
+    const winner = battle.winnerPlayerIds.length === 1 ? battle.winnerPlayerIds[0] : undefined;
+    for (const row of committed.rows) {
+      const player = next.players.find(p => p.id === row.playerId);
+      if (!player || !Number.isSafeInteger(row.actualDebit) || row.actualDebit < 0) return blocked();
+      const won = winner === row.playerId;
+      if (won) player.vp += row.actualDebit;
+      for (const id of row.ids) {
+        const card = next.cards.find(c => c.instanceId === id);
+        if (!card || card.zone !== 'attack_area' || card.controllerPlayerId !== row.playerId || card.ownerPlayerId !== row.playerId)
+          return blocked();
+        // The VP refund and non-contested cards stay on the existing path.
+        // For an overlapping winning NP, protect only the exact joined card
+        // until Morgan's earlier, trusted win trigger can recheck it (§13.2).
+        if (won && committed.sourceCardInstanceId &&
+            deferMorganJoinedNoblePhantasm(next, battle.battlefieldId, row.playerId, id, committed.sourceCardInstanceId)) continue;
+        card.zone = won ? 'removed_from_game' : 'deck';
+        card.visibility = won ? { scope: 'public' } : { scope: 'owner_only', ownerPlayerId: row.playerId };
+        clearTransientCardTransformState(next, id);
+        if (runtime.cardState[id]) {
+          const bonus = runtime.cardState[id]!.permanentPowerBonus;
+          runtime.cardState[id] = { active: false, faceDown: false, playedRound: 0,
+            ...(bonus === undefined ? {} : { permanentPowerBonus: bonus }) };
+        }
+      }
+      if (!won && row.ids.length > 0) tezcatS2ShuffleDeck(next, row.playerId);
+    }
+    runtime.revision++;
+    tezcatS2PutMode(next, undefined);
+    Object.assign(this.state, next);
+    return true;
+  }
+
+  private rejectNitocrisBurial(playerId:string):DispatchResult{
+    return {ok:false,view:this.projectAbilityView(playerId),events:[],calculations:[],
+      rejection:{code:'illegal_target',message:'A legal Egyptian Magic burial choice is required'}};
+  }
+
+  private submitNitocrisBurial(playerId:string,command:AbilityCommand):DispatchResult{
+    const pending=nitocrisBurialPending(this.state);
+    const fresh=makeNitocrisBurialOffer(this.state,eventVictoryPoints);
+    if(!pending || !fresh || JSON.stringify(pending)!==JSON.stringify(fresh) ||
+       pending.controllerId!==playerId || command?.type!=='choose_target'||command.decisionId!==pending.id||
+       !Array.isArray(command.selectedIds)||command.selectedIds.length!==1)return this.rejectNitocrisBurial(playerId);
+    const row=fresh.rows.find(r=>r.id===command.selectedIds[0]);
+    if(!row)return this.rejectNitocrisBurial(playerId);
+    const tx=structuredClone(this.state);
+    const battle=tx.battleResults.find(b=>b.battlefieldId===fresh.battlefieldId)!;
+    const [placement]=tx.eventPlacements.splice(row.index,1);
+    if(!placement)return this.rejectNitocrisBurial(playerId);
+    // Recompute only Nitocris's rounded share without the chosen event.
+    // The mana gain follows the chosen event's printed VP, not the rounding difference.
+    if (row.ownVpReduction) (battle.vpAdjustments ??= []).push({ playerId, delta: -row.ownVpReduction, source: 'battle_vp',
+      label: 'nitocris.egyptian_magic' });
+    const mana=grantMana(tx,playerId,row.vp,{source:'generic'});
+    const mode=nitocrisMode(tx);
+    (mode.nitocrisBuriedEvents??=[]).push({physicalId:row.id,controllerId:playerId,sourceId:fresh.sourceId,
+      round:fresh.round,printedVp:row.vp,placement});
+    delete mode.nitocrisBurialPending;
+    tx.abilityRuntime!.revision++;
+    const resultEvent:SafeEvent={type:'nitocris_event_buried',playerId,sourceCardId:fresh.sourceId,abilityId:NITO_MAGIC_ABILITY,
+      battlefieldId:fresh.battlefieldId,resource:'mana',requestedDelta:row.vp,delta:mana.actualAmount,
+      details:{eventCardId:row.cardId,physicalId:row.id,printedVp:String(row.vp),ownVpReduction:String(row.ownVpReduction)}};
+    tx.abilityRuntime!.events.push(resultEvent);
+    this.state=tx;
+    this.record('nitocris_event_buried',fresh.id,{eventCardId:row.cardId,printedVp:row.vp,ownVpReduction:row.ownVpReduction,playerId});
+    this.resolveBattlePhase();
+    this.checkpoint('Egyptian Magic burial');
+    return {ok:true,view:this.projectAbilityView(playerId),events:[resultEvent],calculations:[]};
+  }
+
   private resolveBattlePhase(): void {
+    if(nitocrisBurialPending(this.state))return;
     if (this.state.round.activePhase !== 'battle') {
       advanceAbilityPhase(this.state, 'battle', this.state.round.roundNumber);
     }
     const alreadyScored = this.battleScoringBarrierReached();
     this.flushPostScoringBattleEvents();
+    if (this.standardOutcome()) return;
     if (this.state.abilityRuntime?.pendingDecision || this.state.abilityRuntime?.responseWindows.length ||
       this.state.abilityRuntime?.hostRequests.length || this.state.abilityRuntime?.pendingPostBattleEvents?.length) return;
 
+    if (tezcatS2Mode(this.state)?.collection || tezcatS2Mode(this.state)?.blocker) return;
+    const previouslyJoined = tezcatS2Mode(this.state)?.committed;
+    if (previouslyJoined) {
+      const completed = this.state.battleResults.find(b => b.battlefieldId === previouslyJoined.battlefieldId);
+      if (completed) {
+        if (!this.settleTezcatS2Cards(completed)) return;
+        // A provisional result remains native-only while pre-loss continuations
+        // are pending. Publication happens once, after the paid ledger closes.
+        this.record('battle_resolved', completed.battlefieldId, completed as unknown as Record<string, unknown>);
+      }
+    }
     if (alreadyScored) { this.finishBattleRound(); return; }
 
     const resolvedBattles: GameState['battleResults'] = structuredClone(this.state.battleResults);
@@ -3855,10 +4690,23 @@ export class MatchSession {
     for (const battlefield of battlefields) {
       if (this.state.abilityRuntime?.pendingDecision || this.state.abilityRuntime?.responseWindows.length) break;
       if (resolvedBattles.some(battle => battle.battlefieldId === battlefield.id)) continue;
+      // Only this Tezcat battlefield needs an isolated native pre-loss attempt.
+      // An unpublished outcome can be abandoned without undoing a game action.
+      const untouched = tezcatS2Mode(this.state)?.ready?.battle.battlefieldId === battlefield.id ? this.state : undefined;
+      if (untouched) this.state = structuredClone(untouched);
+      const abandon = (blocker: string) => {
+        if (untouched) this.state = untouched;
+        tezcatS2PutMode(this.state, {...tezcatS2Mode(this.state), blocker});
+      };
+      if (!this.joinTezcatS2AtSettlement(battlefield.id as LocationId)) {
+        if (untouched && !tezcatS2Mode(this.state)?.collection) abandon(tezcatS2Mode(this.state)?.blocker ?? 'settlement_not_available');
+        return;
+      }
       const before = this.state.battleResults.length;
       Object.assign(this.state, resolveBattlefield(this.state, { battlefieldId: battlefield.id, revealHiddenEvents: true }).nextState);
       if (this.state.battleResults.length > before) {
         const battle = this.state.battleResults[this.state.battleResults.length - 1]!;
+        const preLossEventOffset = this.state.abilityRuntime?.events.length ?? 0;
         for (const loserId of this.battleLoserIds(battle)) {
           if (this.state.round.activePhase === 'preparation') break;
           processAbilityEvent(this.state, {
@@ -3869,20 +4717,64 @@ export class MatchSession {
           });
         }
         if (this.state.round.activePhase === 'preparation') {
+          const mode = tezcatS2Mode(this.state);
+          const restartEvents = this.state.abilityRuntime?.events.slice(preLossEventOffset) ?? [];
+          const nativeRestart = restartEvents.some(event => event.type === 'round_restarted_from_preparation');
+          if (mode?.committed) {
+            if (!this.finishPaidTezcatS2AfterNurseryRestart(mode.committed, battle, restartEvents)) {
+              abandon('restart_during_tezcat_settlement');
+              return;
+            }
+          } else if (mode?.ready) {
+            if (nativeRestart) tezcatS2PutMode(this.state, undefined); // No cards joined or VP paid for this battlefield.
+            else tezcatS2PutMode(this.state, {...mode, blocker:'unverified_round_restart'});
+          }
           this.record('round_restarted', `round ${this.state.round.roundNumber} restarted from preparation`);
           return;
         }
+        if (tezcatS2Mode(this.state)?.committed) {
+          if (this.state.abilityRuntime?.pendingDecision || this.state.abilityRuntime?.responseWindows.length ||
+              this.state.abilityRuntime?.hostRequests.length) {
+            // The continuation may cancel this provisional result. Do not put
+            // it in Session logs or battle history before cleanup can succeed.
+            return;
+          }
+          if (!this.settleTezcatS2Cards(battle)) {
+            abandon(tezcatS2Mode(this.state)?.blocker ?? 'settlement_cleanup_interrupted');
+            return;
+          }
+        }
         resolvedBattles.push(structuredClone(battle));
         this.record('battle_resolved', battlefield.id, battle as unknown as Record<string, unknown>);
+      } else if (tezcatS2Mode(this.state)?.committed) {
+        if (this.state.abilityRuntime?.pendingDecision || this.state.abilityRuntime?.responseWindows.length ||
+            this.state.abilityRuntime?.hostRequests.length) {
+          // Native post-power windows can precede even a provisional result.
+          // Keep the authenticated paid ledger and resume this battlefield only.
+          return;
+        }
+        abandon('joined_without_battle_result');
+        return;
       }
       this.autoResolveNonInteractiveWindows();
     }
     if (!this.state.abilityRuntime?.pendingDecision && !this.state.abilityRuntime?.responseWindows.length) {
+      const tezcat = tezcatS2Mode(this.state);
+      if (tezcat?.ready) {
+        tezcatS2PutMode(this.state, {...tezcat, blocker:'confirmed_battle_no_longer_available'});
+        return;
+      }
+      const egyptianMagic=makeNitocrisBurialOffer(this.state,eventVictoryPoints);
+      if(egyptianMagic){
+        nitocrisMode(this.state).nitocrisBurialPending=egyptianMagic;
+        return;
+      }
       const scoringLogStart = this.state.log.length;
       Object.assign(this.state, applyBattleScoring(this.state).nextState);
       const freshScoringLogs = this.state.log.slice(scoringLogStart);
       this.queuePostScoringBattleEvents(resolvedBattles, freshScoringLogs);
       this.flushPostScoringBattleEvents();
+      if (this.standardOutcome()) return;
       if (this.state.abilityRuntime?.pendingDecision || this.state.abilityRuntime?.responseWindows.length ||
         this.state.abilityRuntime?.hostRequests.length || this.state.abilityRuntime?.pendingPostBattleEvents?.length) return;
       this.finishBattleRound();
@@ -3893,6 +4785,7 @@ export class MatchSession {
     if (this.state.round.activePhase !== 'cleanup') advanceAbilityPhase(this.state, 'cleanup', this.state.round.roundNumber);
     const runtime = this.state.abilityRuntime;
     if (runtime?.pendingDecision || runtime?.responseWindows.length || runtime?.hostRequests.length) return;
+    if (runtime) delete runtime.battleBasicCardFacts;
     for (const player of this.state.players) delete player.locationId;
     modeStateOf(this.state).terrainAssignments = {};
     this.discardRoundSituationAndEvents();
@@ -4006,7 +4899,11 @@ export class MatchSession {
     return this.humanPlayerIds.includes(playerId);
   }
 
-  private standardOutcome(): StandardMatchOutcome | undefined {
+  private standardOutcome(): MatchClientState['outcome'] {
+    const morgan = readMorganIdealOutcome(this.state);
+    if (morgan) return morgan;
+    const saber = readSaberExcaliburVictory(this.state);
+    if (saber) return {kind:'winner', round:11, reason:'saber_excalibur', winnerPlayerId:saber.playerId, tiedTopPlayerIds:[saber.playerId]};
     const receipt = this.logs.find(entry => entry.type === 'standard_round_end_resolved' && entry.round === 11);
     return receipt?.payload?.outcome ? structuredClone(receipt.payload.outcome) as StandardMatchOutcome : undefined;
   }
@@ -4043,27 +4940,28 @@ export class MatchSession {
   }
 
   private ensureFinalScoring(): void {
-    if (this.state.round.roundNumber !== 11 || !this.standardOutcome() || this.logs.some(entry => entry.type === 'final_scoring')) return;
+    if (!this.standardOutcome() || this.logs.some(entry => entry.type === 'final_scoring')) return;
     this.record('final_scoring', 'match_end', { outcome: this.standardOutcome(), ranking: this.finalRanking() });
     this.checkpoint('match end');
   }
 
   private finalRanking(): MatchClientState['finalRanking'] {
-    const ordered = [...this.state.players].sort((a,b) => b.vp-a.vp);
+    const outcome = this.standardOutcome();
+    const winner = outcome?.kind === 'winner' && (outcome.reason === 'morgan_ideal' || outcome.reason === 'saber_excalibur')
+      ? outcome.winnerPlayerId : undefined;
+    const ordered = [...this.state.players].sort((a,b) => Number(b.id === winner) - Number(a.id === winner) || b.vp-a.vp);
     return ordered.map(p => ({playerId:p.id,seat:p.seat,vp:p.vp,
-      rank:1+ordered.filter(other=>other.vp>p.vp).length}));
+      rank:p.id === winner ? 1 : 1+ordered.filter(other=>other.id === winner || other.vp>p.vp).length}));
   }
 
   private roundSeatOrder() {
-    const starter = this.state.round.startingSeat ?? 1;
-    return this.state.players.filter(player => player.status === 'active').sort((a, b) =>
-      Number(a.seat < starter) - Number(b.seat < starter) || a.seat - b.seat);
+    return orderedRoundPlayers(this.state);
   }
 
   private advanceToNextActiveSeat(): boolean {
-    const starter = this.state.round.startingSeat ?? 1;
-    const key = (seat: number) => seat < starter ? seat + this.state.players.length : seat;
-    const next = this.roundSeatOrder().find(player => key(player.seat) > key(this.state.round.prioritySeat));
+    const order=orderedRoundPlayers(this.state,true);
+    const current=order.findIndex(p=>p.seat===this.state.round.prioritySeat);
+    const next=order.slice(current+1).find(p=>p.status==='active');
     if (!next) return false;
     this.state.round.prioritySeat = next.seat;
     this.record('priority_changed', `priority seat ${next.seat}`);
@@ -4091,7 +4989,7 @@ export class MatchSession {
   }
 
   private checkpoint(label: string, state = this.state): void {
-    if (!this.replayCaptureEnabled) return;
+    if (!this.replayCaptureEnabled || tezcatS2Mode(state)) return;
     const revision = state.abilityRuntime?.revision ?? 0;
     const checkpoint = {
       id: `checkpoint:${this.replay.length + 1}`,

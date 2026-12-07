@@ -1,0 +1,104 @@
+{
+  "schemaVersion": 1,
+  "taskId": "AB-ROSTER-PLAYABLE-20261204-R-REPAIR",
+  "owner": "A/B Developer",
+  "role": "developer",
+  "baseCommit": "6919784ba5fd67abeb52c6037364f4424a1f9a9a",
+  "worktree": "D:/fd-validation/fd-first-roster-r-repair-6919784b-20261205",
+  "status": "CANDIDATE_COMMITTED_INDEPENDENT_R_PENDING",
+  "allowedFiles": [
+    "packages/rules/src/ability/loader.ts",
+    "packages/rules/src/ability/mana-transaction-capability.ts",
+    "packages/rules/src/ability/mana-transaction-semantics.ts",
+    "packages/rules/tests/regression/medea-production-roster.test.ts",
+    "packages/rules/tests/regression/runtime-a-f04-advance-facedown.test.ts",
+    "packages/rules/tests/regression/mana-transaction-cold-import.test.ts",
+    "docs/agents/manifests/tasks/AB-ROSTER-PLAYABLE-20261204-R-REPAIR.json",
+    "docs/agents/manifests/evidence/AB-ROSTER-PLAYABLE-20261204-R-REPAIR/**",
+    "ROSTER-CANDIDATE-HANDOFF.md",
+    "docs/agents/manifests/tasks/AB-ROSTER-PLAYABLE-20261204.json",
+    "docs/agent-efficiency/receipts/AB-ROSTER-PLAYABLE-20261204-R-REPAIR.json",
+    "docs/agents/manifests/tasks/AB-ROSTER-PLAYABLE-20261204-R-REPAIR.evidence-sync.json"
+  ],
+  "forbiddenFiles": [
+    "First-batch frozen remote ref",
+    "Any existing reservation transfer or unrelated worktree",
+    "Main branch",
+    "Generated production content",
+    "Second-batch working tree"
+  ],
+  "requiredClaims": [
+    "B1 pure Mana Transaction vocabulary/shape validator no runtime import; two fresh processes",
+    "F1 explicit production roster without changing rules or assertions",
+    "F2 literal diff reconciliation and independent reviewer context; do not infer authority for historical modules"
+  ],
+  "evidencePath": [
+    {
+      "gate": "B1/F1",
+      "path": "r-repair-evidence/b1-f1-review-six.log",
+      "id": "R-six"
+    },
+    {
+      "gate": "B1",
+      "path": "r-repair-evidence/vitest-cold-compiler-first.log",
+      "id": "compiler-first"
+    },
+    {
+      "gate": "B1",
+      "path": "r-repair-evidence/vitest-cold-runtime-first.log",
+      "id": "runtime-first"
+    },
+    {
+      "gate": "F2",
+      "path": "docs/agents/manifests/evidence/AB-ROSTER-PLAYABLE-20261204-R-REPAIR/HANDOFF.md",
+      "id": "handoff"
+    }
+  ],
+  "allowedClaim": "Local repair evidence only; never independent R pass or retroactive approval",
+  "historicalScopeStatus": "Retain the 13 exact historical files and include them in this independent re-review. Effective now only; no retroactive write authority, reservation transfer, push, mainline or release approval.",
+  "candidateSha": "24b6cfd88e058ef20bb8e62bcb0f126478813027",
+  "historicalRetentionDecision": {
+    "approvedMessage": "Sentinel_4a2ffd73595c8191b41579844d7dfa0c",
+    "decision": "Retain the 13 exact historical files and include them in this independent re-review. Effective now only; no retroactive write authority, reservation transfer, push, mainline or release approval.",
+    "literalPaths": [
+      "packages/rules/src/ability/carmilla-deployment-choice.ts",
+      "packages/rules/src/ability/carmilla-native-bloodbath.ts",
+      "packages/rules/src/ability/carmilla-vampirism.ts",
+      "packages/rules/src/ability/commander-combat-residue.ts",
+      "packages/rules/src/ability/hildr-exact-recall.ts",
+      "packages/rules/src/ability/morgan-avalon-advance.ts",
+      "packages/rules/src/ability/morgan-ideal-removals.ts",
+      "packages/rules/src/ability/nitocris-egyptian-magic.ts",
+      "packages/rules/src/ability/nitocris-sky-immunity.ts",
+      "packages/rules/src/ability/ortlinde-action-mana.ts",
+      "packages/rules/src/ability/skadi-rune-use.ts",
+      "packages/rules/src/ability/tezcat-secret-battle-plan.ts",
+      "packages/rules/src/ability/thrud-terminal-close.ts"
+    ]
+  },
+  "dependencies": [
+    {
+      "taskId": "AB-ROSTER-PLAYABLE-20261204",
+      "acceptedCommit": "6919784ba5fd67abeb52c6037364f4424a1f9a9a",
+      "scope": "Frozen candidate is the repair base, not a production approval."
+    }
+  ],
+  "candidateTree": "ebda366ca988965f06c1dd7b416ce0ccbe868641",
+  "evidence": {
+    "gateB": [
+      {
+        "path": "docs/agents/manifests/evidence/AB-ROSTER-PLAYABLE-20261204-R-REPAIR/candidate-six.log",
+        "id": "six-original-suites"
+      },
+      {
+        "path": "docs/agents/manifests/evidence/AB-ROSTER-PLAYABLE-20261204-R-REPAIR/candidate-compiler-first.log",
+        "id": "compiler-first"
+      },
+      {
+        "path": "docs/agents/manifests/evidence/AB-ROSTER-PLAYABLE-20261204-R-REPAIR/candidate-runtime-first.log",
+        "id": "runtime-first"
+      }
+    ]
+  },
+  "receiptPath": "docs/agent-efficiency/receipts/AB-ROSTER-PLAYABLE-20261204-R-REPAIR.json"
+}

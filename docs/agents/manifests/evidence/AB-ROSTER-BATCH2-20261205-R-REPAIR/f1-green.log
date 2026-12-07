@@ -1,0 +1,109 @@
+
+> fd-prototype@0.1.0 test:client
+> npm test --workspace @fd/client -- --run
+
+
+> @fd/client@0.1.0 test
+> vitest --config vitest.config.ts --run
+
+
+ RUN  v3.2.7 D:/fd-validation/fd-batch2-r-repair-012dcda4-20261205/apps/client
+
+ ✓ src/prototype/v3/vfx/AnimationManager.test.ts (7 tests) 20ms
+ ✓ src/state/match-room-client.test.ts (2 tests) 18ms
+ ✓ src/components/ServantDeckSummary.test.tsx (2 tests) 107ms
+ ✓ src/components/CardInspectionOverlay.test.tsx (3 tests) 552ms
+   ✓ universal card inspection > opens a fixed hover preview and supports click-to-inspect  420ms
+ ✓ src/prototype/BattlefieldPrototypeStudio.test.tsx (3 tests) 2552ms
+   ✓ BattlefieldPrototypeStudio > switches across all 4 structurally distinct battlefield templates  1172ms
+   ✓ BattlefieldPrototypeStudio > adapts dynamically across 3, 4, 5, and 7 locations and supports live add/remove  931ms
+   ✓ BattlefieldPrototypeStudio > supports card selection, non-occluding preview, playing to a legal battlefield, and combat state distinction  447ms
+ ✓ src/state/content-library-loader.test.ts (2 tests) 35ms
+ ✓ src/state/arcane-table-adapter.test.tsx (3 tests) 23ms
+ ✓ src/state/engine-bridge.test.ts (5 tests) 42ms
+ ✓ src/state/f05-fixture-passthrough.test.ts (2 tests) 1239ms
+   ✓ F05 P0/P1 client state fixture passthrough > forwards persistent exposedIntelByPlayer & ownerKnownExposure in both local and remote fixtures after re-hiding  796ms
+   ✓ F05 P0/P1 client state fixture passthrough > forwards playLifecycle, abilityUsageStates, abilityStates, playSummary, playDiagnostics, and tokens in local and remote fixtures  439ms
+ ✓ src/prototype/v3/own-discard.test.tsx (5 tests) 961ms
+   ✓ self discard and basic attack printed cost > opens an empty discard and closes with Escape  304ms
+   ✓ self discard and basic attack printed cost > shows only the supplied self discard from a real Session, with inspectable cards  646ms
+ ✓ src/components/PlayerSeats.test.tsx (1 test) 153ms
+ ✓ src/state/card-detail-projection.test.ts (5 tests) 2210ms
+   ✓ complete production card detail text > preserves the Mana Burn printed eligibility instead of just its activation summary  579ms
+   ✓ complete production card detail text > explains Muramasa X and the once-per-game limit without object coercion  322ms
+   ✓ complete production card detail text > preserves the true-name marking and precise Pretender X definition  610ms
+   ✓ complete production card detail text > lists every Tactical Body response condition  336ms
+   ✓ complete production card detail text > does not repeat Medea recovery six times or omit the true-name marking  359ms
+ ✓ src/prototype/v3/sandbox/roster-replacement-only.test.ts (1 test) 4151ms
+   ✓ replacement-only roster boundary > keeps a compiled replacement out of browser choices and both Session start paths  4148ms
+ ✓ src/prototype/v3/F04AbilitySystem.test.tsx (10 tests) 2833ms
+   ✓ F04 Ability System — Real A-Track Runtime & UI Integration (T01 ~ T16) > T01: unactivated hand card with 被动/行动阶段 is legal in Runtime and activatable via V3PhaseAbilityPanel without playing  396ms
+   ✓ F04 Ability System — Real A-Track Runtime & UI Integration (T01 ~ T16) > T13, T14 & T15: real V3LiveRuntimeTable drives live 7-player MatchSession (opening response -> preparation -> outpost deploy -> logs intact)  1985ms
+ ✓ src/prototype/v3/live-attack-workspace.test.tsx (8 tests) 3512ms
+   ✓ live attack workspace production metadata > identifies the real Maiya support-shot instance as an additional master attack  631ms
+   ✓ live attack workspace production metadata > does not classify ordinary master abilities as playable attacks  313ms
+   ✓ master attack cards and complete staged display > shows support shot and allows inspection while authoritative staging is unavailable  697ms
+   ✓ master attack cards and complete staged display > dispatches only the provided authoritative stage command  375ms
+   ✓ master attack cards and complete staged display > shows two ordinary cards and every additional card in separate lists  423ms
+   ✓ master attack cards and complete staged display > renders all ordinary cards if the server grants an allowance above two  436ms
+   ✓ master attack cards and complete staged display > renders authoritative face-up / face-down pills from stagedEntries without inventing flip commands  628ms
+ ✓ src/state/remote-room-fixture.test.ts (16 tests) 4254ms
+   ✓ projects the actual reveal rules to all viewers and the bottom rules only to Olga  533ms
+   ✓ renders distinct server-authorized deployment destinations in the outpost phase  1254ms
+   ✓ shows the printed color, power, and art of real seven-seat opening attacks  375ms
+   ✓ uses the local session temporary face and excludes a closed continuation anchor  722ms
+   ✓ uses authoritative live hand publicity in local and remote adapters, then removes expired opponent cards (consumer fixture)  531ms
+   ✓ joins only server-visible card instances to the matching production catalog  402ms
+   ✓ keeps distinct printed descriptions for abilities on the same visible card  405ms
+ ✓ src/components/arcane-table/ArcaneTableLayout.test.tsx (4 tests) 2224ms
+   ✓ Arcane Table components & contracts > renders 4-track tabletop shell without blurring or collapsing the battlefield  396ms
+   ✓ Arcane Table components & contracts > traps focus, supports Escape close, and restores focus to trigger in OverlayShell  319ms
+   ✓ Arcane Table components & contracts > tracks independent multi-variable payment inputs and does not leak raw zone cardIds in title  1346ms
+ ✓ src/prototype/v3/ability-only-admission.test.tsx (4 tests) 3314ms
+   ✓ ability-only production projection and UI > preserves missing printed numbers and the explicit identity in the owner projection  457ms
+   ✓ ability-only production projection and UI > does not leak a hidden source, and preserves absent numbers when it becomes public  368ms
+   ✓ ability-only production projection and UI > renders the live skill without fake zero pips and clicking still opens inspection  1824ms
+   ✓ ability-only production projection and UI > keeps the real inactive-source combat ability available and dispatchable from the phase panel  663ms
+ ✓ src/state/fd-asset-registry.test.ts (16 tests) 4016ms
+   ✓ FD asset registry > gives every seven-authoring projected card either a loadable image URL or a public event text face  662ms
+   ✓ FD asset registry > projects the seven reference starting decks from the reviewed overview cards  810ms
+   ✓ FD asset registry > projects Medea when one reference servant is replaced in the seven-seat roster  349ms
+   ✓ FD asset registry > projects Jeanne when one reference servant is replaced in the seven-seat roster  451ms
+   ✓ FD asset registry > projects Maiya Support Shot as a master skill card in her player workbench  517ms
+   ✓ FD asset registry > shows backend target-window notes in inspectable skill descriptions  383ms
+   ✓ FD asset registry > keeps the full source catalog distinct from explicit playable and art admission  367ms
+ ✓ src/state/fd-production-servant-art.test.ts (4 tests) 4277ms
+   ✓ production servant art identity > carries exact mapped images through actual Session projections for all selectable 46 servants  3894ms
+ ✓ src/prototype/v3/sandbox-inferno-payment.test.ts (1 test) 2647ms
+   ✓ labels each authoritative deployment option with its exact VP payment  2646ms
+ ✓ src/prototype/v3/sandbox/V3RosterSandbox.test.tsx (3 tests) 4632ms
+   ✓ V3RosterSandbox — Candidate Pool & 7-Seat Mandatory Setup > loads the production roster and starts a Session with every selectable servant  2194ms
+   ✓ V3RosterSandbox — Candidate Pool & 7-Seat Mandatory Setup > blocks starting match until all 7 seats have unique compiled Masters & Servants, then launches live hotseat table  2433ms
+ ✓ src/prototype/v3/sandbox-luck-residual.test.tsx (3 tests) 4682ms
+   ✓ lucky deck identity and real residual projection > shows the actual replacement as Lucky and keeps total composition at twelve across card zones  2111ms
+   ✓ lucky deck identity and real residual projection > updates displayed residual power from Runtime when Luck is discarded and after victory shuffles it away  1665ms
+   ✓ lucky deck identity and real residual projection > refreshes an already-open inspector from the current projection and closes when visibility is lost  903ms
+ ✓ src/prototype/v3/V3ArcaneTablePrototype.test.tsx (4 tests) 5112ms
+   ✓ V3ArcaneTablePrototype — F03 Dual-Card PlayCommitWorkspace (F03-01 ~ F03-16) > F03-01 ~ F03-04: selects 0/2 -> 1/2 -> 2/2 normal cards with NO redundant 8-mana gate and handles duplicate/full clicks safely  2499ms
+   ✓ V3ArcaneTablePrototype — F03 Dual-Card PlayCommitWorkspace (F03-01 ~ F03-16) > F03-05 ~ F03-07: checks unified 8-mana gate ONCE for 1 or 2 skill cards and blocks commit when mana < 8  1238ms
+   ✓ V3ArcaneTablePrototype — F03 Dual-Card PlayCommitWorkspace (F03-01 ~ F03-16) > F03-08 ~ F03-14: configures optional abilities independently, picks/cancels map targets, updates PowerPreview, and commits atomically  1112ms
+ ✓ src/pages/MatchTable.test.tsx (31 tests) 7483ms
+   ✓ shows public hand-reveal history without granting a fresh play action  668ms
+   ✓ projects a controlled attack in the local adapter while retaining its owner label  587ms
+   ✓ shows and clears the local seat defeat label using the current server view  1274ms
+   ✓ DR-P01 action-turn projection > shows the real local Session public power including zero only after ordinary play completes  1102ms
+   ✓ MatchTable > lets public opponent cards be inspected but never acted on  304ms
+   ✓ MatchTable > renders payment, target, response, directive, zones, logs, and backend rejection windows  408ms
+ ✓ src/App.test.tsx (8 tests) 7925ms
+   ✓ App room product shell > renders the local room, seven seats, and connection controls  3857ms
+   ✓ App room product shell > saves, restores, and switches between followed player and spectator projections  1593ms
+   ✓ App room product shell > restores an opening response and executes its actual local swap before following preparation  893ms
+   ✓ App room product shell > ends the current local decision and follows the next player client  854ms
+   ✓ App room product shell > creates a remote room from the lobby and persists a launch URL  336ms
+   ✓ App room product shell > joins a remote room from the lobby as a player client  365ms
+[test-performance] client: 0 exceed recorded old budgets; 1 regressions among 2 comparable completed baselines; 1 non-comparable observations. D:\fd-validation\fd-batch2-r-repair-012dcda4-20261205\artifacts\test-performance\client.json
+
+ Test Files  26 passed (26)
+      Tests  153 passed (153)
+   Start at  20:53:21
+   Duration  33.76s (transform 30.93s, setup 77.15s, collect 160.15s, tests 68.97s, environment 237.48s, prepare 19.76s)

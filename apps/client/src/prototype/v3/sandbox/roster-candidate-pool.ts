@@ -41,6 +41,7 @@ type RawRuleCharacter = {
   kind: 'master' | 'servant';
   class?: string;
   cardIds?: string[];
+  publicInformation?: { initialRoster?: string };
 };
 
 function readScalar(v: unknown): number | string | undefined {
@@ -71,7 +72,7 @@ export function loadCompiledCandidatePool(): {
 
   for (const ch of Object.values(rules.characters)) {
     // MatchSession only accepts servants with a complete twelve-card deck.
-    if (ch.kind === 'servant' && rules.decks[ch.id]?.length !== 12) continue;
+    if (ch.kind === 'servant' && (ch.publicInformation?.initialRoster === 'replacement_only' || rules.decks[ch.id]?.length !== 12)) continue;
     const cards: CandidateCardSummary[] = (ch.cardIds ?? [])
       .map((cid) => rules.cards[cid])
       .filter((c): c is RawRuleCard => Boolean(c))

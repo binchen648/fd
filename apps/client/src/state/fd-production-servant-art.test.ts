@@ -12,6 +12,50 @@ describe('production servant art identity', () => {
   it('retains the printed-name-reviewed bytes for easily reversed card identities', () => {
     // Oracle: original CHM faces reviewed by printed name, not archive array order.
     const reviewedFaces: Record<string, string> = {
+      'servant.melusine': '565dd7ce9bc405d5301493ac5a7e6fcec1de4051eaca16dfa08c99fe9d8f8cc3',
+      'servant.melusine.skill.sc-melusine-2': '57d3056382860c137ce8e602eb2b2135ce421567a234423118de867b5402244f',
+      'servant.melusine.skill.sc-melusine-3': '4f1bb56c9ce998611229d79e68c7ea6cbbcd244f1b26c2a90dede091d1d484ec',
+      'servant.melusine.skill.sc-melusine-1': 'e0d5a9c19aebbfe149c3a2602b3b93bc71239a81a8d8e9f8d98110a77c57feb6',
+      'servant.albion': '77fc45ef344b1866eb3adeed8c6e0853d73917ba599336e53b0aef8b3ebb4121',
+      'servant.albion.skill.sc-albion-1': '2861ef6cc68b542267621f4e54c1f4c03d3d7cc0278ff6c9dc1724d6576855a5',
+      'servant.albion.skill.sc-albion-2': 'c5d6cf6702f194df26518558e2ea8baf0d1814de2f86ffcec6ea3bcef1a6a127',
+      'servant.albion.skill.sc-albion-3': '9dec1b51aa0c114cb3538b2a2321ec6dff527cf760fc8af75136894665c22bd1',
+      'servant.sasaki': 'e52cac86c4c27cd812c41c659083c4a19646fe752d1edb5fccfe3518cb250e3c',
+      'servant.sasaki.skill.sc-sasaki-1': 'f379958903f620786164eff4e9b788cf513d1a6745b5c803c788b1bdbbf066c4',
+      'servant.sasaki.skill.sc-sasaki-2': '5372e8d25d7d90eeb6fd2f6f5497125676f72881cec337436bfa93cd436de686',
+      'servant.sasaki.skill.sc-sasaki-3': 'd781334c21e80cd815f999647ae4c4df34e9ad86b327020bba9680c4ecac6ea5',
+      'servant.nitocris': '4a78aa0fd1260e323d847dea759048c9c2d7da98c72ddd33f1707236027fba0e',
+      'servant.nitocris.skill.sc-nitocris-1': '6d521c2755a74624820be5a713942f33f229898288f4015ef06a71db2668635c',
+      'servant.nitocris.skill.sc-nitocris-2': '364247bf4fbe85be3f0168d8c472297aef561dac973b295a36bf20347951ec64',
+      'servant.nitocris.skill.sc-nitocris-3': '4b222b3f5df521f38c6ddd62a3d3fec56e4378935ace3e5ef3b166e638d77f67',
+      'servant.morgan': 'e92ffa17709a27872dfddef58234db63d2531d563d9fb208a7f480cb85f332fa',
+      'servant.morgan.skill.sc-morgan-1': '5ddc9ccc8b47cae33adeff92785424667fb6e1dac8719fd53194be2e3f7c1b4a',
+      'servant.morgan.skill.sc-morgan-2': '93928a0e791fefebb9ceb600232792b87b641a87cb012fb10c818c5e35a4c0db',
+      'servant.morgan.skill.sc-morgan-3': '8c7e494672765457330625bc3cf4c2afc3d493d71f724699f72f4ceaa9b2570f',
+      'servant.hijikata': 'fb1d70ead5e8fae09fb825709a30d0dcf43c3a9b5b4cd5eb5aa131c352fb8469',
+      'servant.hijikata.skill.sc-hijikata-1': '0b3726661059fd34a3424bd7e11636bcd041a7156c9cff0c8f5c5e5d3b83840f',
+      'servant.hijikata.skill.sc-hijikata-2': 'f50850786abe58282b2ab5d585be68645cbc16427681e7571f48c68de812d92e',
+      'servant.hijikata.skill.sc-hijikata-3': '0eccb4fd3d96201475c681cec64be89061061dce2cbcbf86fb97018c4f8ae9c8',
+      'card.x-berserker': 'e3ab3d1a805692e5973259c32794a1ae2ce3150563437734e5a384cacfd0d814',
+      'servant.valkyrie': 'b80fd662a673e20365ce09b540bdd8a4b2ec5e6e64288e8463253b86f3c6a7bb',
+      'servant.valkyrie.skill.sc-valkyrie-1': 'ed9b207217ac73283a5b99c2e82983f93a913ece677ca7bda410a7713009453b',
+      'servant.valkyrie.skill.sc-valkyrie-2': '62c9d41afa1a6908de4d79ad7273136b0df4be433c179f8037a1e9e20daa8603',
+      'servant.valkyrie.skill.sc-valkyrie-3': '2cee961117d73594a23bb2cd000b56398de5ab969733645653c51c71a45bff80',
+      'card.x-commanderortlinde': '921283338556c28b5844ae10ec77604eb93172c5944300919ed66b56e9315f59',
+      'card.x-commanderhildr': '5bd1b828a84bef22830104014e756d370bc1279dc37c279abaec1e537e74ae41',
+      'card.x-commanderthrud': 'd6e99b94b17fa179ab86070dbf0db4a66b71cb76b0e7c0b6e11e31c2b639a325',
+      'servant.tezcat': '1f95e1eef4717bdc58a142ffdd3519b64611bf85c8055765f6e876af6146116a',
+      'servant.tezcat.skill.sc-tezcat-1': 'e3b5492916dfcacc1cb2beba400439d7d61be728fbf23fe09d7091157542dc96',
+      'servant.tezcat.skill.sc-tezcat-2': 'e3f350c956948b7abc2292836b811208f45940826667ed6c79946d4fb9041217',
+      'servant.tezcat.skill.sc-tezcat-3': 'b6571400203d6b21c6ff173c1e537075a65d8343c8cb87a9d99d2ec625171082',
+      'servant.skadi.skill.sc-skadi-2': 'f1c0ffe3bfbd034f5b6fa94fcb797e6149d4d7f64899786406460b3745a083d0',
+      'servant.skadi.skill.sc-skadi-3': 'efb99069bd0ecb90cf6af291099f2a704b24e725aa296e3b5b897c542b8abf26',
+      'servant.skadi': 'c0b24ff9fe61774b5c88c5d6f7beaa1bbed82fba1e38fc12adeabff6a8e8e1d1',
+      'servant.skadi.skill.sc-skadi-1': 'bd96ab8fcb89b7a8d58ad375b3e5cc342a1e14128e394b366d301bc3f2d963de',
+      'servant.carmilla': '551142d256335039c4319e77f8b5fc3a4984028c55ae0444a17300c5eafe9b91',
+      'servant.carmilla.skill.sc-carmilla-1': '02680b099a3c42381478b348a7e7dc26a5f31a0163a6501e3747a9c76b21cfe7',
+      'servant.carmilla.skill.sc-carmilla-2': 'af210e5a18ae5e36196adba4db2dd01af0af36f8005333e863beba506209f57c',
+      'servant.carmilla.skill.sc-carmilla-3': 'ff36ac2cb000cfd12469c040a53a08d1c69f33dd9d40084a2c6e59c5e457ce53',
       'servant.artoriac.skill.sc-artoriac-4': '3207e54465f295be402546770d964110e0069a69889425044c7d50937350056b',
       'servant.artoriac.skill.sc-artoriac-5': 'bc4aaf60eb48ff872a6eb1ff02d89adda54c57980b073b6200c050379c71dd4c',
       'servant.euryale.skill.sc-euryale-2': 'f88ab3b687673050433398fa8d3b57e762b761d350139b10dc85ad3907ad5500',
@@ -29,7 +73,7 @@ describe('production servant art identity', () => {
     }
   });
   it('binds every production servant and card to dedicated PNG art', () => {
-    expect(library.servants).toHaveLength(26);
+    expect(library.servants).toHaveLength(47);
     for (const servant of library.servants) {
       const portrait = resolveEntityImageUrl('servant', servant.id);
       expect(portrait, servant.id).toBe(`/assets/fd/real/production-servants/${servant.id}.png`);
@@ -43,7 +87,7 @@ describe('production servant art identity', () => {
     }
   });
 
-  it('provides dedicated art for every card in the 26 starting decks', () => {
+  it('provides dedicated art for every card in all 47 compiled decks, including the replacement deck', () => {
     const ids = new Set<string>(library.servants.flatMap((s: { id: string }) => library.rules.decks[s.id]));
     for (const definitionId of ids) {
       const url = resolveCardImageUrl({ definitionId });
@@ -53,8 +97,9 @@ describe('production servant art identity', () => {
     }
   });
 
-  it('carries exact mapped images through actual Session projections for all 26 servants', () => {
-    const ids: string[] = library.servants.map((s: { id: string }) => s.id);
+  it('carries exact mapped images through actual Session projections for all selectable 46 servants', () => {
+    const ids: string[] = library.servants.map((s: { id: string }) => s.id)
+      .filter((id: string) => library.rules.characters[id].publicInformation?.initialRoster !== 'replacement_only');
     const covered = new Set<string>();
     for (let offset = 0; offset < ids.length; offset += 7) {
       const group = ids.slice(offset, offset + 7);
@@ -76,6 +121,6 @@ describe('production servant art identity', () => {
         }
       }
     }
-    expect(covered.size).toBe(26);
+    expect(covered.size).toBe(46);
   });
 });

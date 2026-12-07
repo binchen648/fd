@@ -1,0 +1,24 @@
+
+ RUN  v3.2.7 D:/fd-validation/fd-roster-batch2-integrated-20261205
+
+ ✓ packages/rules/tests/nursery-consumer-migration.test.ts (7 tests) 40ms
+ ✓ packages/rules/tests/executable-card-pack.test.ts (98 tests) 11964ms
+   ✓ ExecutableCardPack compiler > classifies exact required-additional master skills as attack-area cards through the shared marker contract  321ms
+   ✓ ExecutableCardPack compiler > rejects cross-owner and self provisioning targets before initial-zone deferral  441ms
+   ✓ ExecutableCardPack compiler > changes definitionHash when golden-card requirement changes  352ms
+   ✓ ExecutableCardPack compiler > changes definitionHash when golden-card effect parameter changes  352ms
+ ✓ packages/rules/tests/regression/servant-production-intake-20261129.test.ts (20 tests) 3656ms
+ ✓ packages/rules/tests/regression/batch2-production-roster.test.ts (2 tests) 2171ms
+   ✓ all ten compile into a real seven-seat startup and restore with the exact three printed skills and original 12-card deck  2142ms
+ ✓ scripts/tests/compile-playtest-content-pack.test.ts (5 tests) 2649ms
+   ✓ compile playtest content pack CLI > runs through the real tsx CLI entry point  835ms
+   ✓ compile playtest content pack CLI > rejects invalid source asset validation modes  606ms
+   ✓ compile playtest content pack CLI > rejects missing source asset validation mode values  616ms
+   ✓ compile playtest content pack CLI > writes deterministic library, fixture and evidence artifacts without absolute paths  412ms
+ ✓ apps/client/src/state/fd-production-servant-art.test.ts (4 tests) 640ms
+   ✓ production servant art identity > carries exact mapped images through actual Session projections for all selectable 46 servants  553ms
+
+ Test Files  6 passed (6)
+      Tests  136 passed (136)
+   Start at  20:09:25
+   Duration  26.45s (transform 1.36s, setup 0ms, collect 3.45s, tests 21.12s, environment 1ms, prepare 599ms)

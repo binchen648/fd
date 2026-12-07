@@ -91,3 +91,22 @@ export function terminalBattleOpponentCount(state: GameState, controllerId: stri
     entry.battlefieldId === locationId && entry.participantPlayerIds?.includes(controllerId));
   return outcome?.participantPlayerIds ? new Set(outcome.participantPlayerIds.filter(id => id !== controllerId)).size : undefined;
 }
+
+/** The phase terminal records actual participants even after their locations change. */
+export function frozenTerminalBattle(state: GameState, controllerId: string, event?: AbilityEvent) {
+  const runtime = state.abilityRuntime;
+  const terminal = runtime?.pendingBattleTerminalEvent;
+  const phaseId = 'battle-phase:' + state.round.roundNumber;
+  if (event?.type !== 'after_battle_ended' || terminal?.type !== event.type ||
+      event.id !== terminal.id || event.battlePhaseResolutionId !== phaseId ||
+      terminal.battlePhaseResolutionId !== phaseId ||
+      terminal.id !== phaseId + ':after_battle_ended' ||
+      runtime?.battleTerminalRefundEventId !== terminal.id) return undefined;
+  const matches = (terminal.battleOutcomes ?? []).filter(row => row.participantPlayerIds?.includes(controllerId));
+  const outcome = matches.length === 1 ? matches[0] : undefined;
+  const participants = outcome?.participantPlayerIds;
+  if (!outcome || !participants || new Set(participants).size !== participants.length ||
+      participants.some(id => !state.players.some(p => p.id === id)) ||
+      outcome.winnerPlayerIds.some(id => !participants.includes(id))) return undefined;
+  return outcome;
+}

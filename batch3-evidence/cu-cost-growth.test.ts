@@ -1,0 +1,54 @@
+import {readFileSync} from 'node:fs';
+import {expect,it,vi} from 'vitest';
+import {advanceAbilityPhase,cardManaCost,initializeActionTurns,processAbilityEvent,isDeferredAbilityRuntimeProvenanceValidForRestore} from '../packages/rules/src/ability/interpreter';
+it('Cu pays the existing physical-instance cost, then grows by two; signed restore and other instances remain correct',async()=>{
+ const lib=JSON.parse(readFileSync('batch3-evidence/preflight/out-medusa-with-seventeen-pilot/fd-playtest-v1.content-library.json','utf8'));
+ vi.doMock('../data/generated/fd-playtest-v1.content-library.json',()=>({default:lib}));
+ const {createMatchSession,restoreMatchSession}=await import('../packages/rules/src/match-session');
+ let m=createMatchSession({seed:20261205,startingServantIds:['servant.cu','servant.tristan','servant.vlad','servant.iskandar','servant.artoriac','servant.drake','servant.achilles'],humanPlayerIds:['p1','p2','p3','p4','p5','p6','p7']});
+ for(let i=0;i<12&&m.state.abilityRuntime!.responseWindows.length;i++){const w=m.state.abilityRuntime!.responseWindows[0]!;expect(m.dispatchPlayerAction(w.controllerId,{type:'decline_this_window',windowId:w.id}).ok).toBe(true);}
+ const id='servant.cu.skill.sc-cu-1',p=m.state.players.find(p=>p.servantCardId==='servant.cu')!;
+ const source=m.state.cards.find(c=>c.ownerPlayerId===p.id&&c.definitionId===id)!;
+ expect(m.state.cards.filter(c=>c.ownerPlayerId===p.id&&c.zone==='skill'&&c.definitionId.startsWith('servant.cu.'))).toHaveLength(3);
+ expect(m.state.cards.filter(c=>c.ownerPlayerId===p.id&&['hand','deck'].includes(c.zone))).toHaveLength(12);
+ advanceAbilityPhase(m.state,'action');
+ m.state.round.prioritySeat=p.seat;
+ for(const player of m.state.players){player.locationId=player.id===p.id?'shinto':'miyama_town';player.mana=30;}
+ m.state.currentSituationModifiers=[];m.state.eventPlacements=[];
+ initializeActionTurns(m.state);
+ const paired=m.state.cards.find(c=>c.ownerPlayerId===p.id&&['hand','deck'].includes(c.zone)&&m.state.abilityRuntime!.pack.cards[c.definitionId]?.cardType==='basic_attack'&&c.definitionId!=='basic.preparation')!;
+ paired.zone='hand';paired.visibility={scope:'owner_only',ownerPlayerId:p.id};
+ expect(m.state.abilityRuntime!.pack.cards[id]!.cardFace.attributes).toEqual(['迅捷','宝具']);
+ const quote=cardManaCost(m.state,source.instanceId),pairQuote=cardManaCost(m.state,paired.instanceId);
+ const send=(cmd:Parameters<typeof m.dispatchPlayerAction>[1])=>{const res=m.dispatchPlayerAction(p.id,cmd);expect(res.ok,JSON.stringify(res.rejection)).toBe(true);};
+ send({type:'skip_normal_move'});send({type:'stage_attack_card',cardInstanceId:source.instanceId});
+ send({type:'stage_attack_card',cardInstanceId:paired.instanceId});send({type:'confirm_staged_attack'});
+ expect(m.state.players.find(x=>x.id===p.id)!.mana).toBe(30-quote-pairQuote);
+ expect(m.state.abilityRuntime!.cardState[source.instanceId]!.paidManaOnPlay).toBe(quote);
+ expect(cardManaCost(m.state,source.instanceId)).toBe(quote+2);
+ expect(m.state.abilityRuntime!.cardPlayCountByInstance?.[source.instanceId]).toBe(1);
+ expect((m.state as unknown as {modeState?:{cuPhysicalCostGrowth?:unknown}}).modeState?.cuPhysicalCostGrowth).toBeUndefined();
+ processAbilityEvent(m.state,{type:'on_card_played',id:'retrigger-play-777',playerId:p.id,sourceCardId:source.instanceId,playedCards:[{instanceId:source.instanceId,controllerId:p.id,cardType:'servant_skill',faceDown:false}]});
+ expect(cardManaCost(m.state,source.instanceId)).toBe(quote+2);
+ const self=m.state.cards.find(c=>c.instanceId===source.instanceId)!;
+ self.zone='hand';self.visibility={scope:'owner_only',ownerPlayerId:p.id};delete m.state.abilityRuntime!.cardState[source.instanceId];
+ m=restoreMatchSession(m.serializeSession());
+ expect(cardManaCost(m.state,source.instanceId)).toBe(quote+2);
+ const other=m.state.players.find(other=>other.id!==p.id)!;
+ const independent={...source,instanceId:'separate-instance',ownerPlayerId:other.id,controllerPlayerId:other.id,zone:'hand' as const,visibility:{scope:'owner_only' as const,ownerPlayerId:other.id}};
+ m.state.cards.push(independent);
+ expect(cardManaCost(m.state,independent.instanceId)).toBe(quote);
+ m.state.players.find(other=>other.id===p.id)!.mana=30;
+ const second=m.state.cards.find(c=>c.instanceId===paired.instanceId)!;
+ second.zone='hand';second.visibility={scope:'owner_only',ownerPlayerId:p.id};delete m.state.abilityRuntime!.cardState[second.instanceId];
+ advanceAbilityPhase(m.state,'action',m.state.round.roundNumber+1);
+ m.state.round.prioritySeat=p.seat;
+ initializeActionTurns(m.state); // Set up a new ordinary play window after the signed restore.
+ send({type:'skip_normal_move'});send({type:'stage_attack_card',cardInstanceId:source.instanceId});
+ send({type:'stage_attack_card',cardInstanceId:second.instanceId});send({type:'confirm_staged_attack'});
+ expect(m.state.players.find(other=>other.id===p.id)!.mana).toBe(30-quote-2-pairQuote);
+ expect(cardManaCost(m.state,source.instanceId)).toBe(quote+4);
+ expect(m.state.abilityRuntime!.cardPlayCountByInstance?.[source.instanceId]).toBe(2);
+ expect(cardManaCost(m.state,independent.instanceId)).toBe(quote);
+ expect(isDeferredAbilityRuntimeProvenanceValidForRestore(m.state)).toBe(true);
+});
