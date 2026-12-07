@@ -4,8 +4,13 @@
   position: fixed;
   inset: 0;
   pointer-events: none;
-  z-index: 1200;
+  z-index: var(--v3-z-micro-vfx, 52);
   overflow: hidden;
+  contain: layout style;
+}
+
+.v3-vfx-layer * {
+  pointer-events: none;
 }
 
 /* 3D Flip Utilities */
@@ -235,17 +240,45 @@
   height: 120px;
   border-radius: 50%;
   border: 2px solid rgba(248, 113, 113, 0.8);
-  animation: v3CommandBurstRing 680ms ease-out forwards;
+  animation: v3CommandBurstRing calc(680ms * var(--v3-vfx-speed-scale, 1)) ease-out forwards;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .v3-mana-bar__fill.is-liquid,
   .v3-vfx-cutin,
+  .v3-vfx-cutin__crest,
   .v3-vfx-floater,
+  .v3-vfx-seal-burst::after,
+  .v3-vfx-mooncell-banner,
+  .v3-vfx-mooncell-banner__scan,
+  .v3-vfx-causal-arc-flow,
+  .v3-vfx-aoe-halo,
   .v3-command-seal.is-burning {
     animation: none !important;
     transition: none !important;
   }
+  .v3-vfx-cutin {
+    transform: translateY(-50%);
+    opacity: 1;
+  }
+  .v3-vfx-seal-burst::after {
+    display: none;
+  }
+}
+
+.v3-vfx-layer[data-reduced-motion='true'] *,
+.v3-vfx-layer[data-reduced-motion='true'] *::after {
+  animation: none !important;
+  transition: none !important;
+}
+
+.v3-vfx-layer[data-reduced-motion='true'] .v3-vfx-cutin {
+  transform: translateY(-50%);
+  opacity: 1;
+}
+
+.v3-vfx-layer[data-reduced-motion='true'] .v3-vfx-seal-burst::after {
+  display: none;
 }
 /* Batch 2: Shinto Staggered Unseal & Moon Cell Glitch / Prism Flip */
 @keyframes v3RgbGlitch {
@@ -372,7 +405,7 @@
   white-space: nowrap;
 }
 
-/* Skill Effect Response & Top-Deck Discard Feedback Dock */
+/* Skill Effect Response & Top-Deck Discard Feedback Dock (scoped inside .v3-vfx-layer stacking context) */
 .v3-vfx-skill-feedback-dock {
   position: fixed;
   top: 64px;
@@ -381,7 +414,7 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  z-index: 1250;
+  z-index: 4;
   max-width: min(560px, 92vw);
   pointer-events: none;
 }
@@ -471,11 +504,11 @@
   color: #94a3b8;
 }
 
-/* F05-01: Tactile Physical Card Flight (dark base, subtle lift, short shadow, thin border) */
+/* F05-01: Tactile Physical Card Flight (scoped inside .v3-vfx-layer stacking context) */
 .v3-vfx-card-flight {
   position: fixed;
   pointer-events: none;
-  z-index: 260;
+  z-index: 3;
   border-radius: 8px;
   background: rgba(13, 17, 29, 0.94);
   border: 1.5px solid rgba(212, 175, 55, 0.78);

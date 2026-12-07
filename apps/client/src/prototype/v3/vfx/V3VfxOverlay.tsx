@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { animationManager } from './AnimationManager';
+import { animationManager, type AnimationManager } from './AnimationManager';
 import type {
+  AnimationSettings,
   CardFlightVfxItem,
   CausalLinkTone,
   CausalLinkVfxItem,
@@ -64,10 +65,15 @@ function getAnchorRect(selector: string): DOMRect | null {
 }
 
 /**
- * Non-blocking VFX overlay layer (`pointer-events: none`).
- * Subscribes exclusively to `animationManager` — never mutates game state.
+ * Non-blocking VFX overlay layer (`pointer-events: none`, unified z-index `var(--v3-z-micro-vfx, 52)`).
+ * Subscribes exclusively to `AnimationManager` — never mutates game state.
  */
-export function V3VfxOverlay() {
+export function V3VfxOverlay({
+  manager = animationManager,
+}: {
+  manager?: AnimationManager;
+} = {}) {
+  const [settings, setSettings] = useState<AnimationSettings>(() => manager.getSettings());
   const [floaters, setFloaters] = useState<MergedResourceFloater[]>([]);
   const [activeCutIn, setActiveCutIn] = useState<TrueNameCutInItem | null>(null);
   const [activeSealBurst, setActiveSealBurst] = useState<CommandSpellBurstItem | null>(null);
@@ -78,54 +84,57 @@ export function V3VfxOverlay() {
   const [cardFlights, setCardFlights] = useState<CardFlightVfxItem[]>([]);
 
   useEffect(() => {
-    const timers: ReturnType<typeof setTimeout>[] = [];
+    const timers = new Set<ReturnType<typeof setTimeout>>();
+    const schedule = (fn: () => void, ms: number) => {
+      const id = setTimeout(() => {
+        timers.delete(id);
+        fn();
+      }, ms);
+      timers.add(id);
+    };
 
-    const offResource = animationManager.onResourceFloater((floater) => {
-      const ms = animationManager.duration(1050);
+    const offSettings = manager.onSettingsChange((next) => {
+      setSettings(next);
+    });
+
+    const offResource = manager.onResourceFloater((floater) => {
+      const ms = manager.duration(1050);
       if (ms <= 0) return;
       setFloaters((prev) => [...prev.slice(-5), floater]);
-      timers.push(
-        setTimeout(() => {
-          setFloaters((prev) => prev.filter((item) => item.id !== floater.id));
-        }, ms + 60),
-      );
+      schedule(() => {
+        setFloaters((prev) => prev.filter((item) => item.id !== floater.id));
+      }, ms + 60);
     });
 
-    const offCutIn = animationManager.onTrueNameCutIn((cutIn) => {
-      const ms = animationManager.duration(2100);
+    const offCutIn = manager.onTrueNameCutIn((cutIn) => {
+      const ms = manager.staticBannerDuration(2100);
       if (ms <= 0) return;
       setActiveCutIn(cutIn);
-      timers.push(
-        setTimeout(() => {
-          setActiveCutIn((curr) => (curr?.id === cutIn.id ? null : curr));
-        }, ms + 60),
-      );
+      schedule(() => {
+        setActiveCutIn((curr) => (curr?.id === cutIn.id ? null : curr));
+      }, ms + 60);
     });
 
-    const offSeal = animationManager.onCommandSpellBurst((burst) => {
-      const ms = animationManager.duration(900);
+    const offSeal = manager.onCommandSpellBurst((burst) => {
+      const ms = manager.staticBannerDuration(900);
       if (ms <= 0) return;
       setActiveSealBurst(burst);
-      timers.push(
-        setTimeout(() => {
-          setActiveSealBurst((curr) => (curr?.id === burst.id ? null : curr));
-        }, ms + 60),
-      );
+      schedule(() => {
+        setActiveSealBurst((curr) => (curr?.id === burst.id ? null : curr));
+      }, ms + 60);
     });
 
-    const offMoon = animationManager.onMoonCellState((moon) => {
-      const ms = animationManager.duration(1400);
+    const offMoon = manager.onMoonCellState((moon) => {
+      const ms = manager.staticBannerDuration(1400);
       if (ms <= 0) return;
       setActiveMoonCell(moon);
-      timers.push(
-        setTimeout(() => {
-          setActiveMoonCell((curr) => (curr?.id === moon.id ? null : curr));
-        }, ms + 60),
-      );
+      schedule(() => {
+        setActiveMoonCell((curr) => (curr?.id === moon.id ? null : curr));
+      }, ms + 60);
     });
 
-    const offCausal = animationManager.onCausalLink((link: CausalLinkVfxItem) => {
-      const ms = animationManager.duration(1100);
+    const offCausal = manager.onCausalLink((link: CausalLinkVfxItem) => {
+      const ms = manager.duration(1100);
       if (ms <= 0) return;
 
       // Tier 1: SINGLE (1-2 targets) -> SVG quadratic Bezier energy arcs
@@ -161,12 +170,10 @@ export function V3VfxOverlay() {
 
         if (newArcs.length > 0) {
           setCausalArcs((prev) => [...prev, ...newArcs]);
-          timers.push(
-            setTimeout(() => {
-              const ids = new Set(newArcs.map((a) => a.id));
-              setCausalArcs((prev) => prev.filter((a) => !ids.has(a.id)));
-            }, ms + 60),
-          );
+          schedule(() => {
+            const ids = new Set(newArcs.map((a) => a.id));
+            setCausalArcs((prev) => prev.filter((a) => !ids.has(a.id)));
+          }, ms + 60);
         }
         return;
       }
@@ -204,40 +211,34 @@ export function V3VfxOverlay() {
 
       if (rects.length > 0) {
         setAoeHalos((prev) => [...prev, ...rects]);
-        timers.push(
-          setTimeout(() => {
-            const ids = new Set(rects.map((r) => r.id));
-            setAoeHalos((prev) => prev.filter((r) => !ids.has(r.id)));
-          }, ms + 60),
-        );
+        schedule(() => {
+          const ids = new Set(rects.map((r) => r.id));
+          setAoeHalos((prev) => prev.filter((r) => !ids.has(r.id)));
+        }, ms + 60);
       }
     });
 
-    const offSkillFeedback = animationManager.onSkillEffectFeedback((item) => {
-      const ms = animationManager.duration(3600);
+    const offSkillFeedback = manager.onSkillEffectFeedback((item) => {
+      const ms = manager.staticBannerDuration(3600);
       if (ms <= 0) return;
       setSkillFeedbacks((prev) => [...prev.slice(-2), item]);
-      timers.push(
-        setTimeout(() => {
-          setSkillFeedbacks((prev) => prev.filter((entry) => entry.id !== item.id));
-        }, ms + 60),
-      );
+      schedule(() => {
+        setSkillFeedbacks((prev) => prev.filter((entry) => entry.id !== item.id));
+      }, ms + 60);
     });
 
-    const offCardFlight = animationManager.onCardFlight((flight) => {
-      const ms = animationManager.duration(210);
+    const offCardFlight = manager.onCardFlight((flight) => {
+      const ms = manager.duration(210);
       if (ms <= 0) return;
       setCardFlights((prev) => [...prev.slice(-5), flight]);
-      timers.push(
-        setTimeout(() => {
-          setCardFlights((prev) => prev.filter((item) => item.id !== flight.id));
-        }, ms + 30),
-      );
+      schedule(() => {
+        setCardFlights((prev) => prev.filter((item) => item.id !== flight.id));
+      }, ms + 30);
     });
 
-    const offFlush = animationManager.onFlush(() => {
+    const offFlush = manager.onFlush(() => {
       timers.forEach((t) => clearTimeout(t));
-      timers.length = 0;
+      timers.clear();
       setFloaters([]);
       setActiveCutIn(null);
       setActiveSealBurst(null);
@@ -249,6 +250,7 @@ export function V3VfxOverlay() {
     });
 
     return () => {
+      offSettings();
       offResource();
       offCutIn();
       offSeal();
@@ -258,16 +260,25 @@ export function V3VfxOverlay() {
       offCardFlight();
       offFlush();
       timers.forEach((t) => clearTimeout(t));
+      timers.clear();
     };
-  }, []);
+  }, [manager]);
 
-  const floatMs = animationManager.duration(1050);
-  const cutInMs = animationManager.duration(2100);
-  const aoeMs = animationManager.duration(1100);
-  const flightMs = animationManager.duration(210);
+  const floatMs = manager.duration(1050);
+  const cutInMs = manager.staticBannerDuration(2100);
+  const aoeMs = manager.duration(1100);
+  const flightMs = manager.duration(210);
+  const reducedMotion = manager.isReducedMotion();
+  const speedScale = settings.speed > 0 ? Number((1 / settings.speed).toFixed(3)) : 0;
 
   return (
-    <div className="v3-vfx-layer" aria-hidden="true">
+    <div
+      className="v3-vfx-layer"
+      aria-hidden="true"
+      data-vfx-speed={settings.speed}
+      data-reduced-motion={reducedMotion ? 'true' : 'false'}
+      style={{ '--v3-vfx-speed-scale': String(speedScale) } as React.CSSProperties}
+    >
       {/* F05-01: Pure CSS/DOM Physical Card Flight (180–240ms, pointer-events: none) */}
       {cardFlights.map((flight) => {
         const dx = flight.toRect.left - flight.fromRect.left;

@@ -185,10 +185,7 @@
   font-size: 10.5px;
 }
 
-.v3-f05b-residual-tag.is-residual-anchor,
-.v3-f05b-zone2-card.is-residual-anchor {
-  animation: v3-f05b-residual-anchor 420ms ease-out 1;
-}
+/* Enter anchor animation is unified in VfxDispatcher -> V3MicroVfxOverlay (VFX-07) to prevent dual firing. */
 
 /* ---------- U-03 Zone 2: Dedicated Self Physical Residual Slot (Separate from Hand, A/B, U-02) ---------- */
 .v3-f05b-zone2 {
@@ -471,7 +468,7 @@
 .v3-f05b-popover {
   position: absolute;
   right: 0;
-  z-index: 60;
+  z-index: var(--v3-z-popover, 80);
   min-width: 220px;
   max-width: 290px;
   padding: 8px 10px;

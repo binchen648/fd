@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import type {
   ClientAvailableAction,
   InspectableCard,
@@ -8,37 +8,6 @@ import {
   normalizeResidualMeta,
   resolveResidualFourTuple,
 } from './f05b-types';
-
-/**
- * Brief single golden anchor feedback when a new residual card enters play.
- * Cleans up timer on unmount; no continuous animation.
- */
-function useNewResidualIds(cards: readonly InspectableCard[]): ReadonlySet<string> {
-  const prevIdsRef = useRef<Set<string>>(new Set());
-  const initializedRef = useRef(false);
-  const [anchored, setAnchored] = useState<ReadonlySet<string>>(new Set());
-  const signature = cards.map((c) => c.instanceId).join('|');
-
-  useEffect(() => {
-    const nextIds = new Set(cards.map((c) => c.instanceId));
-    const entered: string[] = [];
-    if (initializedRef.current) {
-      for (const id of nextIds) {
-        if (!prevIdsRef.current.has(id)) entered.push(id);
-      }
-    }
-    prevIdsRef.current = nextIds;
-    initializedRef.current = true;
-
-    if (entered.length === 0) return undefined;
-    setAnchored(new Set(entered));
-    const timer = window.setTimeout(() => setAnchored(new Set()), 440);
-    return () => window.clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [signature]);
-
-  return anchored;
-}
 
 function useEscClose(open: boolean, onClose: () => void) {
   useEffect(() => {
@@ -68,7 +37,6 @@ export function V3Zone1OpponentResiduals({
   onInspect: (card: InspectableCard) => void;
   maxVisible?: number;
 }) {
-  const anchored = useNewResidualIds(cards);
   const [overflowOpen, setOverflowOpen] = useState(false);
   useEscClose(overflowOpen, () => setOverflowOpen(false));
 
@@ -86,7 +54,9 @@ export function V3Zone1OpponentResiduals({
           <button
             key={rc.instanceId}
             type="button"
-            className={`v3-f05b-residual-tag ${anchored.has(rc.instanceId) ? 'is-residual-anchor' : ''}`}
+            className="v3-f05b-residual-tag"
+            data-residual-card-id={rc.instanceId}
+            data-residual-zone="zone1"
             onClick={(e) => {
               e.stopPropagation();
               onInspect(rc);
@@ -166,7 +136,6 @@ export function V3Zone2SelfResidualTray({
   onInspect: (card: InspectableCard) => void;
   onExecuteAction?: (action: ClientAvailableAction) => void;
 }) {
-  const anchored = useNewResidualIds(cards);
   const [overflowOpen, setOverflowOpen] = useState(false);
   useEscClose(overflowOpen, () => setOverflowOpen(false));
 
@@ -190,8 +159,9 @@ export function V3Zone2SelfResidualTray({
           return (
             <div
               key={rc.instanceId}
-              className={`v3-f05b-zone2-card ${anchored.has(rc.instanceId) ? 'is-residual-anchor' : ''}`}
+              className="v3-f05b-zone2-card"
               data-residual-card-id={rc.instanceId}
+              data-residual-zone="zone2"
             >
               <button
                 type="button"
@@ -204,6 +174,7 @@ export function V3Zone2SelfResidualTray({
                 </span>
                 <span className="v3-f05b-zone2-card__info">
                   <span className="v3-f05b-zone2-card__name">{rc.name}</span>
+                  <span className="fd-vfx-residual-static-tag">❖ 留场</span>
                   {transferred && <span className="v3-f05b-zone2-card__xfer">控制转移</span>}
                 </span>
               </button>
@@ -306,7 +277,6 @@ export function V3Zone3LocationResiduals({
   onExecuteAction?: (action: ClientAvailableAction) => void;
   maxVisible?: number;
 }) {
-  const anchored = useNewResidualIds(cards);
   const [overflowOpen, setOverflowOpen] = useState(false);
   useEscClose(overflowOpen, () => setOverflowOpen(false));
 
@@ -331,7 +301,9 @@ export function V3Zone3LocationResiduals({
             <span key={rc.instanceId} className="v3-f05b-zone3__item">
               <button
                 type="button"
-                className={`v3-f05b-residual-tag is-location ${anchored.has(rc.instanceId) ? 'is-residual-anchor' : ''}`}
+                className="v3-f05b-residual-tag is-location"
+                data-residual-card-id={rc.instanceId}
+                data-residual-zone="zone3"
                 onClick={() => onInspect(rc)}
                 title={`Zone 3 地点残留：${rc.name}（${locationName}） · 点击检视四元归属`}
               >
@@ -421,6 +393,8 @@ export function V3GlobalResidualStrip({
             <button
               type="button"
               className="v3-f05b-residual-tag is-global"
+              data-residual-card-id={rc.instanceId}
+              data-residual-zone="global"
               onClick={() => onInspect(rc)}
             >
               <span className="v3-f05b-residual-tag__sigil" aria-hidden="true">❖</span>
