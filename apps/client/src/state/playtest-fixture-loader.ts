@@ -22,7 +22,7 @@ export interface ProjectedExposedIntelCard {
 import compiledLibrary from '../../../../data/generated/fd-playtest-v1.content-library.json';
 import compiledFixture from '../../../../data/generated/fd-playtest-v1.fixture.json';
 import type { AbilityCommand } from '@fd/rules/ability-client';
-import { resolveCardImageUrl, resolveEntityImageUrl } from './fd-asset-registry';
+import { resolveCardImageUrl, resolveEntityImageUrl, withBaseAssetUrl } from './fd-asset-registry';
 
 export interface DeckEntryView {
   entryType: 'basic' | 'named';
@@ -459,7 +459,7 @@ export function loadPlaytestClientFixture(): PlaytestClientFixture {
       ownerLabel: '新都',
       visibility: '公开',
       rulesSummaryZh: '代表性地点效果；规则说明待录入。',
-      imageUrl: '/assets/fd/locations/shinto.png',
+      imageUrl: withBaseAssetUrl('/assets/fd/locations/shinto.png'),
     },
   ];
 
@@ -497,7 +497,7 @@ export function loadPlaytestClientFixture(): PlaytestClientFixture {
         name: '魔术工房',
         subtitle: '非战场 · 通常容量 4',
         occupants: [],
-        imageUrl: '/assets/fd/locations/workshop.png',
+        imageUrl: withBaseAssetUrl('/assets/fd/locations/workshop.png'),
         mapArea: 'A2',
         capacityLabel: '通常 4',
         workshopManaSlots: [2, 1, 1, 1],
@@ -508,7 +508,7 @@ export function loadPlaytestClientFixture(): PlaytestClientFixture {
         name: '深山町',
         subtitle: '战场 · 明置事件',
         occupants: players.filter((player) => player.location === '深山町').map((player) => player.id),
-        imageUrl: '/assets/fd/locations/miyama.png',
+        imageUrl: withBaseAssetUrl('/assets/fd/locations/miyama.png'),
         mapArea: 'B2',
         terrainSlots: [3, 1],
         contestVp: 2,
@@ -519,7 +519,7 @@ export function loadPlaytestClientFixture(): PlaytestClientFixture {
         name: '新都',
         subtitle: '战场 · 暗置后展示',
         occupants: players.filter((player) => player.location === '新都').map((player) => player.id),
-        imageUrl: '/assets/fd/locations/shinto.png',
+        imageUrl: withBaseAssetUrl('/assets/fd/locations/shinto.png'),
         mapArea: 'B3',
         terrainSlots: [3, 1],
         contestVp: 3,
@@ -530,7 +530,7 @@ export function loadPlaytestClientFixture(): PlaytestClientFixture {
         name: '侦察',
         subtitle: '非战场 · 容量 1',
         occupants: [],
-        imageUrl: '/assets/fd/locations/recon.png',
+        imageUrl: withBaseAssetUrl('/assets/fd/locations/recon.png'),
         mapArea: 'G',
         capacityLabel: '1',
         reconVp: 2,

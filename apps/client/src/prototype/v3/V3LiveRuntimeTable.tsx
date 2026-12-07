@@ -17,7 +17,8 @@ import { MovementCostDiamond, CommandSealCrest, TarotCardBackSvg } from './V3Svg
 import { animationManager } from './vfx/AnimationManager';
 import type { AnimationSpeed, CardFlightRect, GameVisualEvent } from './vfx/vfx-types';
 import { V3VfxOverlay } from './vfx/V3VfxOverlay';
-import { V3PhaserVfxLayer, type PhaserVfxHandle } from './vfx/V3PhaserVfxLayer';
+import { microVfxController } from './vfx/MicroVfxController';
+import { V3MicroVfxOverlay } from './vfx/V3MicroVfxOverlay';
 import './v3-tokens.css';
 import './v3-table.css';
 import './f05b/v3-f05b.css';
@@ -198,13 +199,25 @@ export function V3LiveRuntimeTable({
   const [reduceMotion, setReduceMotion] = useState<boolean>(
     () => animationManager.getSettings().reduceMotion,
   );
+  const [freshLogIds, setFreshLogIds] = useState<ReadonlySet<string>>(() => new Set());
   const prevSnapshotRef = useRef<
     Map<string, { mana: number; vp: number; commandSpells: number; revealed: boolean }> | null
   >(null);
   const lastConsumedEventSeqRef = useRef<number | null>(null);
   const processedEventIdsRef = useRef<Set<string>>(new Set());
-  const phaserVfxRef = useRef<PhaserVfxHandle | null>(null);
   const lastVisualSeqRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    microVfxController.setReducedMotion(reduceMotion);
+  }, [reduceMotion]);
+
+  useEffect(() => {
+    const unsub = microVfxController.subscribe((snap) => setFreshLogIds(snap.freshLogIds));
+    return () => {
+      unsub();
+      microVfxController.flushAll();
+    };
+  }, []);
 
   const projection = useMemo(
     () => room.getProjection(activeClientId),
@@ -294,9 +307,36 @@ export function V3LiveRuntimeTable({
     return () => window.clearTimeout(timer);
   }, [settlementBadge]);
 
+  // VFX-08 (Action Log new entry sweep) & VFX-07 (Residual card enter ripple)
+  useEffect(() => {
+    if (!vm || !fixture) return;
+    microVfxController.ingestActionLogs(vm.logs);
+
+    const activeResiduals = fixture.cards.filter((c) => c.residual?.isResidual);
+    for (const rc of activeResiduals) {
+      const rect =
+        measureElementRect(`[data-residual-card-id="${rc.instanceId}"]`) ??
+        (rc.residual?.bindingTarget.kind === 'location'
+          ? measureElementRect(`[data-location-residual-zone="${rc.residual.bindingTarget.locationId}"]`)
+          : rc.residual?.bindingTarget.kind === 'player'
+            ? measureElementRect(`[data-vfx-anchor="player:${rc.residual.bindingTarget.playerId}"]`)
+            : null);
+      if (rect) {
+        microVfxController.emitResidualEnter({
+          eventId: `residual-enter:${rc.instanceId}:${fixture.match.round}`,
+          cardInstanceId: rc.instanceId,
+          isResidual: true,
+          targetRect: rect,
+        });
+      }
+    }
+    microVfxController.syncActiveResiduals(activeResiduals.map((c) => c.instanceId));
+  }, [fixture, vm]);
+
   // Silent recovery on perspective switch: flush VFX queue & reset cursors without replaying history
   useEffect(() => {
     animationManager.flushAll();
+    microVfxController.resetForRestore();
     prevSnapshotRef.current = null;
     clearTransientInteractionState();
   }, [activeClientId]);
@@ -307,6 +347,7 @@ export function V3LiveRuntimeTable({
     if (!entry) return;
     try {
       animationManager.flushAll();
+      microVfxController.resetForRestore();
       prevSnapshotRef.current = null;
       lastConsumedEventSeqRef.current = null;
       processedEventIdsRef.current.clear();
@@ -354,13 +395,7 @@ export function V3LiveRuntimeTable({
     const confirmFromRect =
       cmdType === 'confirm_staged_attack' ? measureElementRect('.v3-commit-tray') : null;
     const activeDecisionSourceId = projection.match?.view.pendingDecision?.sourceCardInstanceId;
-
-    if (cmdType === 'activate_ability') {
-      phaserVfxRef.current?.play({
-        type: 'ABILITY_ACTIVATE',
-        selector: '.v3-wb-skills',
-      });
-    }
+    const beforeMana = fixture?.players.find((p) => p.isSelf)?.mana;
 
     pushUndoSnapshot();
     const res = room.dispatchClientCommand(activeClientId, cmd);
@@ -421,18 +456,41 @@ export function V3LiveRuntimeTable({
         measureElementRect('.v3-battlefield-strip');
       if (locRect) {
         const anyFaceDown = Boolean(fixture?.self.stagedAttackEntries?.some((e) => e.faceDown));
+        const targetBox = {
+          left: locRect.left + locRect.width / 2 - 44,
+          top: locRect.top + locRect.height / 2 - 28,
+          width: 88,
+          height: 56,
+        };
         animationManager.enqueueCardFlight({
           id: `confirm-${Date.now()}`,
           kind: 'confirm',
           isFaceDown: anyFaceDown,
           label: anyFaceDown ? undefined : '已确认出牌',
           fromRect: confirmFromRect,
-          toRect: {
-            left: locRect.left + locRect.width / 2 - 44,
-            top: locRect.top + locRect.height / 2 - 28,
-            width: 88,
-            height: 56,
-          },
+          toRect: targetBox,
+        });
+        microVfxController.emitPlayComet({
+          eventId: `comet:${projection.viewer.playerId}:${Date.now()}`,
+          fromRect: confirmFromRect,
+          toRect: targetBox,
+        });
+      }
+    } else if (cmdType === 'normal_move' && beforeMana !== undefined) {
+      const nextPlayers = room.getProjection(activeClientId).match?.view.players;
+      const afterMana = nextPlayers?.find((p) => p.id === projection.viewer.playerId)?.mana;
+      const anchorRect =
+        measureElementRect(`[data-vfx-anchor="player:${projection.viewer.playerId}"]`) ??
+        measureElementRect('.v3-wb-master');
+      if (afterMana !== undefined && afterMana < beforeMana && anchorRect) {
+        microVfxController.emitNumericDelta({
+          eventId: `move-mana:${projection.viewer.playerId}:${beforeMana}->${afterMana}:${Date.now()}`,
+          coalesceKey: `mana:${projection.viewer.playerId}`,
+          targetRect: anchorRect,
+          resource: 'MANA',
+          prevValue: beforeMana,
+          nextValue: afterMana,
+          movementCostLinked: true,
         });
       }
     } else if (cmdType === 'choose_target') {
@@ -453,6 +511,16 @@ export function V3LiveRuntimeTable({
         seatPlayerId: projection.viewer.playerId,
       });
     } else if (cmdType === 'activate_ability') {
+      const skillRect =
+        measureElementRect(`[data-card-id="${cmd.cardInstanceId}"]`) ??
+        measureElementRect('.v3-wb-skills');
+      if (skillRect) {
+        microVfxController.emitSkillActivate({
+          eventId: `skill:${cmd.cardInstanceId}:${cmd.abilityId}:${Date.now()}`,
+          targetRect: skillRect,
+          cardId: cmd.cardInstanceId,
+        });
+      }
       const nextPending = room.getProjection(activeClientId).match?.view.pendingDecision;
       if (!nextPending) {
         emitSettlementBadge('已发动', {
@@ -483,6 +551,7 @@ export function V3LiveRuntimeTable({
 
   const handleResetLiveMatch = () => {
     animationManager.flushAll();
+    microVfxController.resetForRestore();
     prevSnapshotRef.current = null;
     lastConsumedEventSeqRef.current = null;
     processedEventIdsRef.current.clear();
@@ -523,6 +592,7 @@ export function V3LiveRuntimeTable({
     }
     try {
       animationManager.flushAll();
+      microVfxController.resetForRestore();
       prevSnapshotRef.current = null;
       lastConsumedEventSeqRef.current = null;
       processedEventIdsRef.current.clear();
@@ -593,10 +663,13 @@ export function V3LiveRuntimeTable({
           setShieldNoticeBanner(`🛡 ${targetNames || actorName} 触发【${shieldLabel}】金色护盾防御`);
           const firstTarget = targetIds[0] ?? ev.actorPlayerId;
           if (firstTarget) {
-            phaserVfxRef.current?.play({
-              type: 'ABILITY_ACTIVATE',
-              selector: `[data-vfx-anchor="player:${firstTarget}"]`,
-            });
+            const shieldRect = measureElementRect(`[data-vfx-anchor="player:${firstTarget}"]`);
+            if (shieldRect) {
+              microVfxController.emitSkillActivate({
+                eventId: `shield:${ev.eventId}`,
+                targetRect: shieldRect,
+              });
+            }
           }
           events.push({
             id: ev.eventId,
@@ -651,7 +724,33 @@ export function V3LiveRuntimeTable({
           delta: p.mana - old.mana,
         });
       }
+      if (p.mana !== old.mana) {
+        const anchorRect = measureElementRect(`[data-vfx-anchor="player:${p.id}"]`);
+        if (anchorRect) {
+          microVfxController.emitNumericDelta({
+            eventId: `mana-diff:${p.id}:${old.mana}->${p.mana}:${fixture.match.round}:${vm?.logs.length ?? 0}`,
+            coalesceKey: `mana:${p.id}`,
+            targetRect: anchorRect,
+            resource: 'MANA',
+            prevValue: old.mana,
+            nextValue: p.mana,
+            movementCostLinked: false,
+          });
+        }
+      }
       if (p.vp !== old.vp && !vpHandledPlayers.has(p.id)) {
+        const anchorRect = measureElementRect(`[data-vfx-anchor="player:${p.id}"]`);
+        if (anchorRect) {
+          microVfxController.emitNumericDelta({
+            eventId: `vp-diff:${p.id}:${old.vp}->${p.vp}:${fixture.match.round}:${vm?.logs.length ?? 0}`,
+            coalesceKey: `vp:${p.id}`,
+            targetRect: anchorRect,
+            resource: 'VP',
+            prevValue: old.vp,
+            nextValue: p.vp,
+            movementCostLinked: false,
+          });
+        }
         if (p.vp > old.vp) {
           setVpNoticeBanner((prevBanner) => prevBanner ?? `${p.isSelf ? '你' : p.masterName} 战果 +${p.vp - old.vp}（当前 ${p.vp} VP）`);
         }
@@ -666,10 +765,13 @@ export function V3LiveRuntimeTable({
       }
       if (p.commandSpells < old.commandSpells) {
         const usedIdx = Math.max(0, Math.min(2, p.commandSpells)) as 0 | 1 | 2;
-        phaserVfxRef.current?.play({
-          type: 'COMMAND_SPELL_IGNITE',
-          selector: `[data-vfx-anchor="player:${p.id}"]`,
-        });
+        const anchorRect = measureElementRect(`[data-vfx-anchor="player:${p.id}"]`);
+        if (anchorRect) {
+          microVfxController.emitSkillActivate({
+            eventId: `seal:${p.id}:${p.commandSpells}:${fixture.match.round}`,
+            targetRect: anchorRect,
+          });
+        }
         events.push({
           id: `rev:${revision}:${p.id}:seal:${p.commandSpells}`,
           type: 'COMMAND_SPELL_USED',
@@ -680,7 +782,6 @@ export function V3LiveRuntimeTable({
         });
       }
       if (revealed && !old.revealed) {
-        phaserVfxRef.current?.play({ type: 'TRUE_NAME_RELEASE' });
         events.push({
           id: `rev:${revision}:${p.id}:true-name`,
           type: 'TRUE_NAME_REVEAL',
@@ -1247,32 +1348,62 @@ export function V3LiveRuntimeTable({
           onChange={(e) => {
             const val = e.currentTarget.value;
             e.currentTarget.value = '';
+            const ts = Date.now();
             if (val === 'comet') {
-              phaserVfxRef.current?.play({
-                type: 'CARD_PLAY',
-                fromSelector: '.v3-hand-fan',
-                toSelector: '[data-location-id="shinto"]',
-              });
+              const from = measureElementRect('.v3-commit-tray') ?? measureElementRect('.v3-hand-fan');
+              const to = measureElementRect('[data-location-id="shinto"]') ?? measureElementRect('.v3-battlefield-strip');
+              if (from && to) {
+                microVfxController.emitPlayComet({ eventId: `demo-comet:${ts}`, fromRect: from, toRect: to });
+              }
             } else if (val === 'ability') {
-              phaserVfxRef.current?.play({
-                type: 'ABILITY_ACTIVATE',
-                selector: '.v3-wb-skills',
-              });
-            } else if (val === 'truename') {
-              phaserVfxRef.current?.play({ type: 'TRUE_NAME_RELEASE' });
-            } else if (val === 'seal') {
-              phaserVfxRef.current?.play({
-                type: 'COMMAND_SPELL_IGNITE',
-                selector: '.v3-seals-row',
-              });
+              const target = measureElementRect('.v3-wb-skills') ?? measureElementRect('.v3-bottom-dock');
+              if (target) {
+                microVfxController.emitSkillActivate({ eventId: `demo-skill:${ts}`, targetRect: target });
+              }
+            } else if (val === 'delta') {
+              const target = measureElementRect('.v3-wb-master') ?? measureElementRect('.v3-bottom-dock');
+              if (target) {
+                microVfxController.emitNumericDelta({
+                  eventId: `demo-delta:${ts}`,
+                  coalesceKey: 'demo:power',
+                  targetRect: target,
+                  resource: 'POWER',
+                  prevValue: 5,
+                  nextValue: 8,
+                  movementCostLinked: false,
+                });
+              }
+            } else if (val === 'buff') {
+              const target = measureElementRect('.v3-f05b-u02-bar') ?? measureElementRect('.v3-wb-master');
+              if (target) {
+                microVfxController.emitBuffChange({
+                  eventId: `demo-buff:${ts}`,
+                  targetRect: target,
+                  prevStacks: 1,
+                  nextStacks: 2,
+                  tone: 'buff',
+                });
+              }
+            } else if (val === 'residual') {
+              const target = measureElementRect('.v3-f05b-zone2') ?? measureElementRect('[data-location-id="shinto"]');
+              if (target) {
+                microVfxController.syncActiveResiduals([]);
+                microVfxController.emitResidualEnter({
+                  eventId: `demo-residual:${ts}`,
+                  cardInstanceId: `demo-res-${ts}`,
+                  isResidual: true,
+                  targetRect: target,
+                });
+              }
             }
           }}
         >
-          <option value="">✦ Phaser特效演示...</option>
-          <option value="comet">1. 金色彗星出牌轨迹</option>
-          <option value="ability">2. 魔术法阵技能发动</option>
-          <option value="truename">3. 真名解放横斩+火星</option>
-          <option value="seal">4. 令咒绯红爆发</option>
+          <option value="">✦ 微特效演示 (fd-micro-vfx-v1)...</option>
+          <option value="comet">1. VFX-03 金色彗星弧线 + 落地金框</option>
+          <option value="ability">2. VFX-04 青色同心环 + 中心四角星芒</option>
+          <option value="delta">3. VFX-05 数值浮字 + 菱形点</option>
+          <option value="buff">4. VFX-06 Buff 顶部放射短线</option>
+          <option value="residual">5. VFX-07 残留牌三层金色波纹</option>
         </select>
         <button
           type="button"
@@ -2058,7 +2189,11 @@ export function V3LiveRuntimeTable({
                   )}
                   <ol className="v3-right-log__list">
                     {[...vm.logs].reverse().map((entry) => (
-                      <li key={entry.id} className="v3-log-item">
+                      <li
+                        key={entry.id}
+                        className={`v3-log-item ${freshLogIds.has(entry.id) ? 'fd-vfx-log-new' : ''}`}
+                        data-log-fresh={freshLogIds.has(entry.id) ? 'true' : 'false'}
+                      >
                         <div className="v3-log-item__body">
                           <span className="v3-log-item__actor">{entry.type}</span>
                           <p className="v3-log-item__summary">{entry.message}</p>
@@ -2277,7 +2412,7 @@ export function V3LiveRuntimeTable({
                         type="button"
                         data-card-id={cid}
                         className={[
-                          'v3-hand-card',
+                          'v3-hand-card fd-vfx-card-hover',
                           canStage || isLegalTarget ? '' : 'is-unplayable',
                           hasDualMode ? 'is-dual-mode' : '',
                           isPickedGhost ? 'is-picked-ghost' : '',
@@ -2506,7 +2641,7 @@ export function V3LiveRuntimeTable({
                       type="button"
                       data-card-id={cid}
                       className={[
-                        'v3-skill-card',
+                        'v3-skill-card fd-vfx-card-hover',
                         hasDualMode && !isSealedExhausted ? 'is-dual-mode' : '',
                         usedThisRound ? 'is-round-used' : '',
                         isPickedGhost ? 'is-picked-ghost' : '',
@@ -2974,9 +3109,9 @@ export function V3LiveRuntimeTable({
         </div>
       )}
 
-      {/* Non-blocking VFX Layer (pointer-events: none) */}
+      {/* Non-blocking VFX Layer (pointer-events: none; Phaser disabled for F05-C) */}
       <V3VfxOverlay />
-      <V3PhaserVfxLayer ref={phaserVfxRef} />
+      <V3MicroVfxOverlay />
     </div>
   );
 }
