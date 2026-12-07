@@ -1,3 +1,4 @@
+import { FdImage } from '../FdImage';
 import { useLayoutEffect, useState, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 
@@ -84,7 +85,7 @@ export function CardHoverPortal({
         width: `${PREVIEW_WIDTH}px`,
       }}
     >
-      {card.imageUrl ? <img src={card.imageUrl} alt='' /> : null}
+      {card.imageUrl ? <FdImage src={card.imageUrl} alt='' /> : null}
       <div className='at-hover-portal__copy'>
         <span>
           {card.cardType} · {card.effectTiming ?? card.visibility}

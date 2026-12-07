@@ -1,3 +1,4 @@
+import { FdImage } from '../../../components/FdImage';
 import { useMemo, useState } from 'react';
 import { V3LiveRuntimeTable } from '../V3LiveRuntimeTable';
 import { resolveCardImageUrl, resolveEntityImageUrl } from '../../../state/fd-asset-registry';
@@ -334,7 +335,7 @@ export function V3RosterSandbox() {
             }}
           >
             {previewCandidate.source === 'compiled_runtime' && (
-              <img
+              <FdImage
                 src={resolveEntityImageUrl(previewCandidate.kind, previewCandidate.id)}
                 alt={`${previewCandidate.name}概览`}
                 loading="lazy"
@@ -360,7 +361,7 @@ export function V3RosterSandbox() {
                 }}
               >
                 {previewCandidate.source === 'compiled_runtime' && (
-                  <img
+                  <FdImage
                     src={resolveCardImageUrl({ definitionId: c.id, cardType: c.cardType })}
                     alt={`${c.name}卡图`}
                     loading="lazy"

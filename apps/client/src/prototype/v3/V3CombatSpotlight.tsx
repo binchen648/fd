@@ -1,3 +1,4 @@
+import { FdImage } from '../../components/FdImage';
 import { createPortal } from 'react-dom';
 import {
   resolveProjectedCardVisibility,
@@ -82,7 +83,7 @@ export function V3CombatSpotlight({
                     .join(' ')}
                 >
                   <div className="v3-spotlight-fighter__head">
-                    <img
+                    <FdImage
                       src={seat.masterImageUrl}
                       alt={seat.masterName}
                       className="v3-spotlight-fighter__avatar"
@@ -144,7 +145,7 @@ export function V3CombatSpotlight({
                           {isOpponentHidden ? (
                             <TarotCardBackSvg compact />
                           ) : resolved.displayImageUrl ? (
-                            <img src={resolved.displayImageUrl} alt={resolved.displayName} />
+                            <FdImage src={resolved.displayImageUrl} alt={resolved.displayName} />
                           ) : null}
                           <div className="v3-spotlight-card__caption">
                             <span>{resolved.displayName}</span>

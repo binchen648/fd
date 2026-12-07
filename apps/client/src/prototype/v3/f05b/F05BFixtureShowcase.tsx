@@ -1,3 +1,4 @@
+import { FdImage } from '../../../components/FdImage';
 import { useState } from 'react';
 import { withBaseAssetUrl } from '../../../state/fd-asset-registry';
 import type {
@@ -415,7 +416,7 @@ export function F05BFixtureShowcase() {
                   }
                 }}
               >
-                {card.imageUrl && <img src={card.imageUrl} alt={card.name} className="v3-hand-card__art" />}
+                {card.imageUrl && <FdImage src={card.imageUrl} alt={card.name} className="v3-hand-card__art" />}
                 <div className="v3-hand-card__scrim" />
                 <div className="v3-hand-card__top">
                   <span className="v3-card-pip is-cost">费 {resolveAuthoritativeCardManaCost(card)}</span>

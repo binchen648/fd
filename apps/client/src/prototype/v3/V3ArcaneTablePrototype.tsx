@@ -1,3 +1,4 @@
+import { FdImage } from '../../components/FdImage';
 import React, { useMemo, useReducer, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -404,7 +405,7 @@ export function V3ArcaneTablePrototype() {
             aria-label={`${expandedSeat.displayName} 的公开与攻击区卡牌`}
           >
             <div className="v3-player-expand-head">
-              <img
+              <FdImage
                 src={expandedSeat.masterImageUrl}
                 alt={expandedSeat.masterName}
                 className="v3-player-expand-avatar"
@@ -449,7 +450,7 @@ export function V3ArcaneTablePrototype() {
                     {isHidden ? (
                       <TarotCardBackSvg compact />
                     ) : resolved.displayImageUrl ? (
-                      <img src={resolved.displayImageUrl} alt={resolved.displayName} />
+                      <FdImage src={resolved.displayImageUrl} alt={resolved.displayName} />
                     ) : null}
                     <div className="v3-expand-card__label">
                       <span>{resolved.displayName}</span>

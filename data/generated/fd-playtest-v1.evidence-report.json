@@ -3,7 +3,7 @@
   "packId": "fd-playtest-v1",
   "summary": {
     "masters": 7,
-    "servants": 47,
+    "servants": 65,
     "events": 20,
     "blockingIssues": 0
   },
@@ -77,6 +77,17 @@
       "issueCodes": [
         "SOURCE_ASSET_UNVERIFIED"
       ]
+    },
+    {
+      "entityId": "card.x-weak",
+      "displayName": "病弱（Weak Constitution）",
+      "entityKind": "generated",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/冲田总司.htm",
+      "imagePath": "batch3-evidence/okita-art/card.x-weak.png",
+      "imageIndex": 4,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
     },
     {
       "entityId": "event-set.waxing_moon_ritual",
@@ -981,6 +992,61 @@
       "issueCodes": []
     },
     {
+      "entityId": "servant.arthur",
+      "displayName": "亚瑟·潘德拉贡[Prototype]",
+      "entityKind": "servant",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/亚瑟·潘德拉贡[Prototype].htm",
+      "imagePath": "batch3-evidence/arthur-art/overview.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.arthur.overview",
+      "displayName": "亚瑟·潘德拉贡[Prototype]",
+      "entityKind": "servant_overview",
+      "capabilityStatus": "FULL",
+      "htmPath": "chm-extract/亚瑟·潘德拉贡[Prototype].htm",
+      "imagePath": "batch3-evidence/arthur-art/overview.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.arthur.skill.sc-arthur-1",
+      "displayName": "契约胜利之剑",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/亚瑟·潘德拉贡[Prototype].htm",
+      "imagePath": "batch3-evidence/arthur-art/1.png",
+      "imageIndex": 3,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.arthur.skill.sc-arthur-2",
+      "displayName": "风王结界",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/亚瑟·潘德拉贡[Prototype].htm",
+      "imagePath": "batch3-evidence/arthur-art/3.png",
+      "imageIndex": 2,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.arthur.skill.sc-arthur-3",
+      "displayName": "对魔力（saber class）",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/亚瑟·潘德拉贡[Prototype].htm",
+      "imagePath": "batch3-evidence/arthur-art/2.png",
+      "imageIndex": 1,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
       "entityId": "servant.artoria-alt",
       "displayName": "阿尔托莉雅·潘德拉贡 (Alter)",
       "entityKind": "servant",
@@ -1215,6 +1281,61 @@
       ]
     },
     {
+      "entityId": "servant.atalanta",
+      "displayName": "阿塔兰忒",
+      "entityKind": "servant",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/阿塔兰忒.htm",
+      "imagePath": "batch3-evidence/atalanta-art/overview.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.atalanta.overview",
+      "displayName": "阿塔兰忒",
+      "entityKind": "servant_overview",
+      "capabilityStatus": "FULL",
+      "htmPath": "chm-extract/阿塔兰忒.htm",
+      "imagePath": "batch3-evidence/atalanta-art/overview.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.atalanta.skill.sc-atalanta-1",
+      "displayName": "神罚的野猪",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/阿塔兰忒.htm",
+      "imagePath": "batch3-evidence/atalanta-art/1.png",
+      "imageIndex": 3,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.atalanta.skill.sc-atalanta-2",
+      "displayName": "诉状箭书",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/阿塔兰忒.htm",
+      "imagePath": "batch3-evidence/atalanta-art/2.png",
+      "imageIndex": 2,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.atalanta.skill.sc-atalanta-3",
+      "displayName": "单独行动",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/阿塔兰忒.htm",
+      "imagePath": "batch3-evidence/atalanta-art/3.png",
+      "imageIndex": 1,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
       "entityId": "servant.barghest",
       "displayName": "巴格斯特",
       "entityKind": "servant",
@@ -1345,6 +1466,71 @@
       ]
     },
     {
+      "entityId": "servant.boudica",
+      "displayName": "布狄卡",
+      "entityKind": "servant",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/布狄卡.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_165219_583.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.boudica.overview",
+      "displayName": "布狄卡",
+      "entityKind": "servant_overview",
+      "capabilityStatus": "FULL",
+      "htmPath": "chm-extract/布狄卡.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_165219_583.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.boudica.skill.sc-boudica-1",
+      "displayName": "无以誓约守护之车轮",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/布狄卡.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_165229_301.png",
+      "imageIndex": 2,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.boudica.skill.sc-boudica-2",
+      "displayName": "无以誓约胜利之剑",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/布狄卡.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_165224_741.png",
+      "imageIndex": 3,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.boudica.skill.sc-boudica-3",
+      "displayName": "骑乘",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/布狄卡.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-10-30_192738_090.png",
+      "imageIndex": 1,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
       "entityId": "servant.carmilla",
       "displayName": "卡米拉",
       "entityKind": "servant",
@@ -1398,6 +1584,136 @@
       "imageIndex": 3,
       "reviewedAgainstImage": true,
       "issueCodes": []
+    },
+    {
+      "entityId": "servant.chiron",
+      "displayName": "喀戎",
+      "entityKind": "servant",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/喀戎.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_154514_428.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.chiron.overview",
+      "displayName": "喀戎",
+      "entityKind": "servant_overview",
+      "capabilityStatus": "FULL",
+      "htmPath": "chm-extract/喀戎.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_154514_428.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.chiron.skill.sc-chiron-1",
+      "displayName": "单独行动",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/喀戎.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-10-30_192733_130.png",
+      "imageIndex": 3,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.chiron.skill.sc-chiron-2",
+      "displayName": "神授智慧",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/喀戎.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-10-30_192733_130.png",
+      "imageIndex": 2,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.chiron.skill.sc-chiron-3",
+      "displayName": "天蝎一射",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/喀戎.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_154519_659.png",
+      "imageIndex": 1,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.cu",
+      "displayName": "库·丘林",
+      "entityKind": "servant",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/库·丘林.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_111054_633.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.cu.overview",
+      "displayName": "库·丘林",
+      "entityKind": "servant_overview",
+      "capabilityStatus": "FULL",
+      "htmPath": "chm-extract/库·丘林.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_111054_633.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.cu.skill.sc-cu-1",
+      "displayName": "穿刺死棘之枪",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/库·丘林.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-10-31_220540_450.png",
+      "imageIndex": 1,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.cu.skill.sc-cu-2",
+      "displayName": "战斗续行",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/库·丘林.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-10-30_192743_490.png",
+      "imageIndex": 2,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.cu.skill.sc-cu-3",
+      "displayName": "突穿死翔之枪",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/库·丘林.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-10-31_220516_882.png",
+      "imageIndex": 3,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
     },
     {
       "entityId": "servant.darius",
@@ -1590,6 +1906,61 @@
       "issueCodes": []
     },
     {
+      "entityId": "servant.enkidu",
+      "displayName": "恩齐都",
+      "entityKind": "servant",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/恩齐都.htm",
+      "imagePath": "batch3-evidence/enkidu-art/servant.enkidu.overview.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.enkidu.overview",
+      "displayName": "恩齐都",
+      "entityKind": "servant_overview",
+      "capabilityStatus": "FULL",
+      "htmPath": "chm-extract/恩齐都.htm",
+      "imagePath": "batch3-evidence/enkidu-art/servant.enkidu.overview.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.enkidu.skill.sc-enkidu-1",
+      "displayName": "变容",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/恩齐都.htm",
+      "imagePath": "batch3-evidence/enkidu-art/servant.enkidu.sc-enkidu-1.png",
+      "imageIndex": 3,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.enkidu.skill.sc-enkidu-2",
+      "displayName": "世人啊，冀以锁系神明",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/恩齐都.htm",
+      "imagePath": "batch3-evidence/enkidu-art/servant.enkidu.sc-enkidu-2.png",
+      "imageIndex": 2,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.enkidu.skill.sc-enkidu-3",
+      "displayName": "战斗续行",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/恩齐都.htm",
+      "imagePath": "batch3-evidence/enkidu-art/servant.enkidu.sc-enkidu-3.png",
+      "imageIndex": 1,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
       "entityId": "servant.ereshkigal",
       "displayName": "埃列什基伽勒",
       "entityKind": "servant",
@@ -1718,6 +2089,61 @@
       "issueCodes": [
         "SOURCE_ASSET_UNVERIFIED"
       ]
+    },
+    {
+      "entityId": "servant.gil",
+      "displayName": "吉尔伽美什",
+      "entityKind": "servant",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/吉尔伽美什.htm",
+      "imagePath": "batch3-evidence/gil-art/servant.gil.overview.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.gil.overview",
+      "displayName": "吉尔伽美什",
+      "entityKind": "servant_overview",
+      "capabilityStatus": "FULL",
+      "htmPath": "chm-extract/吉尔伽美什.htm",
+      "imagePath": "batch3-evidence/gil-art/servant.gil.overview.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.gil.skill.sc-gil-1",
+      "displayName": "单独行动",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/吉尔伽美什.htm",
+      "imagePath": "batch3-evidence/gil-art/servant.gil.sc-gil-1.png",
+      "imageIndex": 1,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.gil.skill.sc-gil-2",
+      "displayName": "巴比伦之门",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/吉尔伽美什.htm",
+      "imagePath": "batch3-evidence/gil-art/servant.gil.sc-gil-2.png",
+      "imageIndex": 3,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.gil.skill.sc-gil-np",
+      "displayName": "天地乖离开辟之星",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/吉尔伽美什.htm",
+      "imagePath": "batch3-evidence/gil-art/servant.gil.sc-gil-np.png",
+      "imageIndex": 2,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
     },
     {
       "entityId": "servant.hassan",
@@ -2036,6 +2462,61 @@
       "issueCodes": [
         "SOURCE_ASSET_UNVERIFIED"
       ]
+    },
+    {
+      "entityId": "servant.iskandar",
+      "displayName": "伊斯坎达尔",
+      "entityKind": "servant",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/伊斯坎达尔.htm",
+      "imagePath": "batch3-evidence/iskandar-art/servant.iskandar.overview.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.iskandar.overview",
+      "displayName": "伊斯坎达尔",
+      "entityKind": "servant_overview",
+      "capabilityStatus": "FULL",
+      "htmPath": "chm-extract/伊斯坎达尔.htm",
+      "imagePath": "batch3-evidence/iskandar-art/servant.iskandar.overview.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.iskandar.skill.sc-iskandar-1",
+      "displayName": "骑乘",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/伊斯坎达尔.htm",
+      "imagePath": "batch3-evidence/iskandar-art/servant.iskandar.sc-iskandar-1.png",
+      "imageIndex": 1,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.iskandar.skill.sc-iskandar-2",
+      "displayName": "神威车轮",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/伊斯坎达尔.htm",
+      "imagePath": "batch3-evidence/iskandar-art/servant.iskandar.sc-iskandar-2.png",
+      "imageIndex": 2,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.iskandar.skill.sc-iskandar-np",
+      "displayName": "王之军势",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/伊斯坎达尔.htm",
+      "imagePath": "batch3-evidence/iskandar-art/servant.iskandar.sc-iskandar-np.png",
+      "imageIndex": 3,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
     },
     {
       "entityId": "servant.jeanne",
@@ -2408,6 +2889,61 @@
       ]
     },
     {
+      "entityId": "servant.medusa",
+      "displayName": "美杜莎",
+      "entityKind": "servant",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/美杜莎.htm",
+      "imagePath": "batch3-evidence/medusa-source-recovered/overview.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.medusa.overview",
+      "displayName": "美杜莎",
+      "entityKind": "servant_overview",
+      "capabilityStatus": "FULL",
+      "htmPath": "chm-extract/美杜莎.htm",
+      "imagePath": "batch3-evidence/medusa-source-recovered/overview.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.medusa.skill.sc-medusa-1",
+      "displayName": "骑乘",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/美杜莎.htm",
+      "imagePath": "batch3-evidence/medusa-source-recovered/riding-special-icon.png",
+      "imageIndex": 1,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.medusa.skill.sc-medusa-2",
+      "displayName": "石化之魔眼",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/美杜莎.htm",
+      "imagePath": "batch3-evidence/medusa-source-recovered/petrifying-mystic-eyes.png",
+      "imageIndex": 2,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.medusa.skill.sc-medusa-np",
+      "displayName": "骑英之缰绳",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/美杜莎.htm",
+      "imagePath": "batch3-evidence/medusa-source-recovered/bellerophon.png",
+      "imageIndex": 3,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
       "entityId": "servant.melusine",
       "displayName": "梅柳齐娜",
       "entityKind": "servant",
@@ -2525,6 +3061,61 @@
       "htmPath": "chm-extract/雅克·德·莫莱.htm",
       "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.molay.skill.sc-molay-4.png",
       "imageIndex": 4,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.mordred",
+      "displayName": "莫德雷德",
+      "entityKind": "servant",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/莫德雷德.htm",
+      "imagePath": "batch3-evidence/mordred-art/overview.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.mordred.overview",
+      "displayName": "莫德雷德",
+      "entityKind": "servant_overview",
+      "capabilityStatus": "FULL",
+      "htmPath": "chm-extract/莫德雷德.htm",
+      "imagePath": "batch3-evidence/mordred-art/overview.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.mordred.skill.sc-mordred-1",
+      "displayName": "隐藏不贞的头盔",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/莫德雷德.htm",
+      "imagePath": "batch3-evidence/mordred-art/sc-mordred-1.png",
+      "imageIndex": 2,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.mordred.skill.sc-mordred-2",
+      "displayName": "向端丽的吾父发起叛逆",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/莫德雷德.htm",
+      "imagePath": "batch3-evidence/mordred-art/sc-mordred-3.png",
+      "imageIndex": 3,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.mordred.skill.sc-mordred-3",
+      "displayName": "对魔力（saber class）",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/莫德雷德.htm",
+      "imagePath": "batch3-evidence/mordred-art/sc-mordred-2.png",
+      "imageIndex": 1,
       "reviewedAgainstImage": true,
       "issueCodes": []
     },
@@ -2653,6 +3244,61 @@
       "issueCodes": [
         "SOURCE_ASSET_UNVERIFIED"
       ]
+    },
+    {
+      "entityId": "servant.nero",
+      "displayName": "尼禄·克劳狄乌斯",
+      "entityKind": "servant",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/尼禄·克劳狄乌斯.htm",
+      "imagePath": "batch3-evidence/nero-art/ScreenShot_2025-10-31_183212_887.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.nero.overview",
+      "displayName": "尼禄·克劳狄乌斯",
+      "entityKind": "servant_overview",
+      "capabilityStatus": "FULL",
+      "htmPath": "chm-extract/尼禄·克劳狄乌斯.htm",
+      "imagePath": "batch3-evidence/nero-art/ScreenShot_2025-10-31_183212_887.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.nero.skill.sc-nero-1",
+      "displayName": "邀至心荡神驰的黄金剧场",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/尼禄·克劳狄乌斯.htm",
+      "imagePath": "batch3-evidence/nero-art/ScreenShot_2025-10-31_183217_744.png",
+      "imageIndex": 1,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.nero.skill.sc-nero-2",
+      "displayName": "陨铁之鞴",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/尼禄·克劳狄乌斯.htm",
+      "imagePath": "batch3-evidence/nero-art/ScreenShot_2025-10-31_183226_992.png",
+      "imageIndex": 2,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.nero.skill.sc-nero-3",
+      "displayName": "皇帝特权",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/尼禄·克劳狄乌斯.htm",
+      "imagePath": "batch3-evidence/nero-art/ScreenShot_2025-10-31_183222_455.png",
+      "imageIndex": 3,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
     },
     {
       "entityId": "servant.nitocris",
@@ -2898,6 +3544,61 @@
       ]
     },
     {
+      "entityId": "servant.okita",
+      "displayName": "冲田总司",
+      "entityKind": "servant",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/冲田总司.htm",
+      "imagePath": "batch3-evidence/okita-art/overview.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.okita.overview",
+      "displayName": "冲田总司",
+      "entityKind": "servant_overview",
+      "capabilityStatus": "FULL",
+      "htmPath": "chm-extract/冲田总司.htm",
+      "imagePath": "batch3-evidence/okita-art/overview.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.okita.skill.sc-okita-1",
+      "displayName": "诚之旗",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/冲田总司.htm",
+      "imagePath": "batch3-evidence/okita-art/sc-okita-1.png",
+      "imageIndex": 1,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.okita.skill.sc-okita-2",
+      "displayName": "无明三段突",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/冲田总司.htm",
+      "imagePath": "batch3-evidence/okita-art/sc-okita-2.png",
+      "imageIndex": 2,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.okita.skill.sc-okita-3",
+      "displayName": "誓言的羽织",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/冲田总司.htm",
+      "imagePath": "batch3-evidence/okita-art/sc-okita-3.png",
+      "imageIndex": 3,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
       "entityId": "servant.orion",
       "displayName": "超人俄里翁",
       "entityKind": "servant",
@@ -3018,6 +3719,61 @@
       ]
     },
     {
+      "entityId": "servant.robin",
+      "displayName": "罗宾汉",
+      "entityKind": "servant",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/罗宾汉.htm",
+      "imagePath": "batch3-evidence/robin-art/1.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.robin.overview",
+      "displayName": "罗宾汉",
+      "entityKind": "servant_overview",
+      "capabilityStatus": "FULL",
+      "htmPath": "chm-extract/罗宾汉.htm",
+      "imagePath": "batch3-evidence/robin-art/1.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.robin.skill.sc-robin-1",
+      "displayName": "单独行动",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/罗宾汉.htm",
+      "imagePath": "batch3-evidence/robin-art/2.png",
+      "imageIndex": 1,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.robin.skill.sc-robin-2",
+      "displayName": "无貌之王",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/罗宾汉.htm",
+      "imagePath": "batch3-evidence/robin-art/4.png",
+      "imageIndex": 3,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.robin.skill.sc-robin-3",
+      "displayName": "祈祷之弓",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/罗宾汉.htm",
+      "imagePath": "batch3-evidence/robin-art/3.png",
+      "imageIndex": 2,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
       "entityId": "servant.ryouma",
       "displayName": "坂本龙马",
       "entityKind": "servant",
@@ -3068,6 +3824,61 @@
       "capabilityStatus": "HOST_ADJUDICATED",
       "htmPath": "chm-extract/坂本龙马.htm",
       "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.ryouma.skill.sc-ryouma-3.png",
+      "imageIndex": 3,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.saber",
+      "displayName": "阿尔托莉雅·潘德拉贡",
+      "entityKind": "servant",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/阿尔托莉雅·潘德拉贡1.htm",
+      "imagePath": "batch3-evidence/saber-art/overview.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.saber.overview",
+      "displayName": "阿尔托莉雅·潘德拉贡",
+      "entityKind": "servant_overview",
+      "capabilityStatus": "FULL",
+      "htmPath": "chm-extract/阿尔托莉雅·潘德拉贡1.htm",
+      "imagePath": "batch3-evidence/saber-art/overview.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.saber.skill.sc-saber-1",
+      "displayName": "对魔力",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/阿尔托莉雅·潘德拉贡1.htm",
+      "imagePath": "batch3-evidence/saber-art/1.png",
+      "imageIndex": 1,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.saber.skill.sc-saber-2",
+      "displayName": "风王结界",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/阿尔托莉雅·潘德拉贡1.htm",
+      "imagePath": "batch3-evidence/saber-art/2.png",
+      "imageIndex": 2,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.saber.skill.sc-saber-np",
+      "displayName": "誓约胜利之剑",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/阿尔托莉雅·潘德拉贡1.htm",
+      "imagePath": "batch3-evidence/saber-art/np.png",
       "imageIndex": 3,
       "reviewedAgainstImage": true,
       "issueCodes": []
@@ -3179,6 +3990,61 @@
       "htmPath": "chm-extract/斯卡哈.htm",
       "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.scathach.skill.sc-scathach-3.png",
       "imageIndex": 2,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.shuten",
+      "displayName": "酒吞童子",
+      "entityKind": "servant",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/酒吞童子1.htm",
+      "imagePath": "batch3-evidence/shuten-art/overview.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.shuten.overview",
+      "displayName": "酒吞童子",
+      "entityKind": "servant_overview",
+      "capabilityStatus": "FULL",
+      "htmPath": "chm-extract/酒吞童子1.htm",
+      "imagePath": "batch3-evidence/shuten-art/overview.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.shuten.skill.sc-shuten-1",
+      "displayName": "放荡之宴",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/酒吞童子1.htm",
+      "imagePath": "batch3-evidence/shuten-art/1.png",
+      "imageIndex": 1,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.shuten.skill.sc-shuten-2",
+      "displayName": "神便鬼毒酒",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/酒吞童子1.htm",
+      "imagePath": "batch3-evidence/shuten-art/2.png",
+      "imageIndex": 2,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.shuten.skill.sc-shuten-3",
+      "displayName": "百花缭乱·我爱你",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/酒吞童子1.htm",
+      "imagePath": "batch3-evidence/shuten-art/3.png",
+      "imageIndex": 3,
       "reviewedAgainstImage": true,
       "issueCodes": []
     },
@@ -3311,6 +4177,61 @@
       "issueCodes": [
         "SOURCE_ASSET_UNVERIFIED"
       ]
+    },
+    {
+      "entityId": "servant.sitonai",
+      "displayName": "志度内",
+      "entityKind": "servant",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/志度内.htm",
+      "imagePath": "batch3-evidence/sitonai-art/ScreenShot_2025-11-01_164918_981.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.sitonai.overview",
+      "displayName": "志度内",
+      "entityKind": "servant_overview",
+      "capabilityStatus": "FULL",
+      "htmPath": "chm-extract/志度内.htm",
+      "imagePath": "batch3-evidence/sitonai-art/ScreenShot_2025-11-01_164918_981.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.sitonai.skill.sc-sitonai-1",
+      "displayName": "连携打击",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/志度内.htm",
+      "imagePath": "batch3-evidence/sitonai-art/ScreenShot_2025-11-01_164929_126.png",
+      "imageIndex": 1,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.sitonai.skill.sc-sitonai-2",
+      "displayName": "冻结吧，天上的诸力",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/志度内.htm",
+      "imagePath": "batch3-evidence/sitonai-art/ScreenShot_2025-11-01_164924_021.png",
+      "imageIndex": 2,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.sitonai.skill.sc-sitonai-3",
+      "displayName": "他人格（Alter Ego Class）",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/志度内.htm",
+      "imagePath": "batch3-evidence/sitonai-art/ScreenShot_2025-10-31_184347_047.png",
+      "imageIndex": 3,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
     },
     {
       "entityId": "servant.skadi",
@@ -3683,6 +4604,61 @@
       ]
     },
     {
+      "entityId": "servant.tristan",
+      "displayName": "崔斯坦",
+      "entityKind": "servant",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/崔斯坦.htm",
+      "imagePath": "batch3-evidence/tristan-art/servant.tristan.overview.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.tristan.overview",
+      "displayName": "崔斯坦",
+      "entityKind": "servant_overview",
+      "capabilityStatus": "FULL",
+      "htmPath": "chm-extract/崔斯坦.htm",
+      "imagePath": "batch3-evidence/tristan-art/servant.tristan.overview.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.tristan.skill.sc-tristan-1",
+      "displayName": "痛哭幻奏",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/崔斯坦.htm",
+      "imagePath": "batch3-evidence/tristan-art/servant.tristan.sc-tristan-1.png",
+      "imageIndex": 3,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.tristan.skill.sc-tristan-2",
+      "displayName": "高声颂爱",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/崔斯坦.htm",
+      "imagePath": "batch3-evidence/tristan-art/servant.tristan.sc-tristan-2.png",
+      "imageIndex": 2,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.tristan.skill.sc-tristan-3",
+      "displayName": "单独行动",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/崔斯坦.htm",
+      "imagePath": "batch3-evidence/tristan-art/servant.tristan.sc-tristan-3.png",
+      "imageIndex": 1,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
       "entityId": "servant.valkyrie",
       "displayName": "瓦尔基里",
       "entityKind": "servant",
@@ -3734,6 +4710,61 @@
       "htmPath": "chm-extract/瓦尔基里.htm",
       "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.valkyrie.skill.sc-valkyrie-3.png",
       "imageIndex": 3,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.vlad",
+      "displayName": "弗拉德三世",
+      "entityKind": "servant",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/弗拉德三世.htm",
+      "imagePath": "batch3-evidence/vlad-art/servant.vlad.overview.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.vlad.overview",
+      "displayName": "弗拉德三世",
+      "entityKind": "servant_overview",
+      "capabilityStatus": "FULL",
+      "htmPath": "chm-extract/弗拉德三世.htm",
+      "imagePath": "batch3-evidence/vlad-art/servant.vlad.overview.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.vlad.skill.sc-vlad-1",
+      "displayName": "护国鬼将",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/弗拉德三世.htm",
+      "imagePath": "batch3-evidence/vlad-art/servant.vlad.sc-vlad-1.png",
+      "imageIndex": 3,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.vlad.skill.sc-vlad-2",
+      "displayName": "极刑王",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/弗拉德三世.htm",
+      "imagePath": "batch3-evidence/vlad-art/servant.vlad.sc-vlad-2.png",
+      "imageIndex": 2,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.vlad.skill.sc-vlad-3",
+      "displayName": "战斗续行",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/弗拉德三世.htm",
+      "imagePath": "batch3-evidence/vlad-art/servant.vlad.sc-vlad-3.png",
+      "imageIndex": 1,
       "reviewedAgainstImage": true,
       "issueCodes": []
     },
@@ -4480,6 +5511,111 @@
       "code": "SOURCE_ASSET_UNVERIFIED",
       "message": "servant.billy.skill.sc-billy-3 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-01_155422_859.png",
       "entityId": "servant.billy.skill.sc-billy-3",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.boudica source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-01_165219_583.png",
+      "entityId": "servant.boudica",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.boudica.overview source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-01_165219_583.png",
+      "entityId": "servant.boudica.overview",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.boudica.skill.sc-boudica-1 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-01_165229_301.png",
+      "entityId": "servant.boudica.skill.sc-boudica-1",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.boudica.skill.sc-boudica-2 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-01_165224_741.png",
+      "entityId": "servant.boudica.skill.sc-boudica-2",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.boudica.skill.sc-boudica-3 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-10-30_192738_090.png",
+      "entityId": "servant.boudica.skill.sc-boudica-3",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.chiron source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-01_154514_428.png",
+      "entityId": "servant.chiron",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.chiron.overview source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-01_154514_428.png",
+      "entityId": "servant.chiron.overview",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.chiron.skill.sc-chiron-1 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-10-30_192733_130.png",
+      "entityId": "servant.chiron.skill.sc-chiron-1",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.chiron.skill.sc-chiron-2 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-10-30_192733_130.png",
+      "entityId": "servant.chiron.skill.sc-chiron-2",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.chiron.skill.sc-chiron-3 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-01_154519_659.png",
+      "entityId": "servant.chiron.skill.sc-chiron-3",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.cu source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-01_111054_633.png",
+      "entityId": "servant.cu",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.cu.overview source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-01_111054_633.png",
+      "entityId": "servant.cu.overview",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.cu.skill.sc-cu-1 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-10-31_220540_450.png",
+      "entityId": "servant.cu.skill.sc-cu-1",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.cu.skill.sc-cu-2 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-10-30_192743_490.png",
+      "entityId": "servant.cu.skill.sc-cu-2",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.cu.skill.sc-cu-3 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-10-31_220516_882.png",
+      "entityId": "servant.cu.skill.sc-cu-3",
       "field": "source.imagePath",
       "blocking": false
     },

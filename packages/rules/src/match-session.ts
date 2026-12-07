@@ -34,6 +34,9 @@ import {
   completePlayerActionTurn,
   getLegalActions,
   isCanonicalGenericPendingDecisionForRestore,
+  isCanonicalCurseGuardResume,
+  isCanonicalCurseGuardPlayQueue,
+  isCanonicalCurseGuardParentContinuation,
   isDeferredAbilityRuntimeProvenanceValidForRestore,
   processAbilityEvent,
   projectAbilityState,
@@ -582,6 +585,11 @@ function isRestoreAbilityEvent(value: unknown): boolean {
       (entry.participantPlayerIds === undefined || isRestoreStringArray(entry.participantPlayerIds)) &&
       (entry.strongerMatchingAttackWinnerIds === undefined || (isRestoreStringArray(entry.strongerMatchingAttackWinnerIds) &&
         entry.strongerMatchingAttackWinnerIds.every(id => (entry.winnerPlayerIds as string[]).includes(id))))))) return false;
+  const guard=value.curseGuardPlayProtection;
+  if (guard!==undefined && (!isRestoreRecord(guard) || typeof guard.useId!=='string' || !/^skill-use-\d+$/.test(guard.useId) ||
+      !isRestoreSafeInteger(guard.round,1) || !isRestoreStringArray(guard.abilityIds) || !isRestoreStringArray(guard.recipientIds) ||
+      (value.type!=='on_use_declared' && value.type!=='on_card_played') || typeof value.sourceCardId!=='string' ||
+      typeof value.playerId!=='string')) return false;
   if (value.playedCards !== undefined && (!Array.isArray(value.playedCards) || !value.playedCards.every((entry) =>
       isRestoreRecord(entry) && typeof entry.instanceId === 'string' && typeof entry.controllerId === 'string' &&
       typeof entry.cardType === 'string' && typeof entry.faceDown === 'boolean'))) return false;
@@ -600,7 +608,20 @@ function isRestoreOngoingEffect(value: unknown): boolean {
     (value.policyKey === undefined || typeof value.policyKey === 'string') &&
     (value.sourceDefinitionIdAtInstall === undefined || typeof value.sourceDefinitionIdAtInstall === 'string') &&
     (value.sourceValidityPolicyId === undefined || typeof value.sourceValidityPolicyId === 'string') &&
-    (value.installedRevision === undefined || isRestoreSafeInteger(value.installedRevision));
+    (value.installedRevision === undefined || isRestoreSafeInteger(value.installedRevision)) &&
+    (value.skillUseProtection === undefined || isRestorableOngoingSkillUseProtection(value));
+}
+
+function isRestorableOngoingSkillUseProtection(effect:Record<string,unknown>):boolean {
+  const p=effect.skillUseProtection;
+  if (!isRestoreRecord(p) || !isRestoreRecord(p.use) || !isRestoreStringArray(p.recipientIds) ||
+      p.recipientIds.length<1 || new Set(p.recipientIds).size!==p.recipientIds.length || p.recipientIds.includes(String(effect.controllerId))) return false;
+  const use=p.use;
+  return typeof use.id==='string' && /^skill-use-\d+$/.test(use.id) && use.round===effect.startRound &&
+    use.sourceCardId===effect.sourceCardId && use.abilityId===effect.abilityId && use.controllerId===effect.controllerId &&
+    Array.isArray(effect.ruleModifiers) && effect.ruleModifiers.length===1 &&
+    isRestoreRecord(effect.ruleModifiers[0]) && isRestoreRecord(effect.ruleModifiers[0].definition) &&
+    effect.ruleModifiers[0].definition.rule==='battle.totalPower';
 }
 
 function isRestoreLifecycleTransition(value: unknown): boolean {
@@ -1307,7 +1328,9 @@ function isRestoreAbilityRuntimeReferences(
       restoreSourceHasAbility(pack, cardsByInstance, eventPlacements, entry.sourceCardId as string, entry.abilityId as string))) return false;
   if (!(value.calculations as Array<Record<string, unknown>>).every((entry) => playerIds.has(entry.controllerId as string))) return false;
   if (!(value.hostRequests as Array<Record<string, unknown>>).every((entry) => playerIds.has(entry.controllerId as string))) return false;
-  if (!(value.ongoingEffects as Array<Record<string, unknown>>).every((entry) => playerIds.has(entry.controllerId as string))) return false;
+  if (!(value.ongoingEffects as Array<Record<string, unknown>>).every((entry) => playerIds.has(entry.controllerId as string) &&
+    (entry.skillUseProtection===undefined || (isRestoreRecord(entry.skillUseProtection) &&
+      isRestoreStringArray(entry.skillUseProtection.recipientIds) && restoreIdsBelongTo(entry.skillUseProtection.recipientIds,playerIds))))) return false;
   if (!(value.responseWindows as Array<Record<string, unknown>>).every((entry) => playerIds.has(entry.controllerId as string))) return false;
 
   if (value.pendingDelayedActivations !== undefined && !(value.pendingDelayedActivations as Array<Record<string, unknown>>).every((entry) =>
@@ -1698,6 +1721,8 @@ function isRestoreGameState(value: unknown, packKind: MatchSessionRestorePackKin
         !window.choices.some(choice => choice.cardInstanceId === reveal.sourceId && choice.abilityId === CHALDEAS_SWAP)) return false;
   }
   if (!isDeferredAbilityRuntimeProvenanceValidForRestore(restoredState)) return false;
+  if (!isCanonicalCurseGuardResume(restoredState) || !isCanonicalCurseGuardPlayQueue(restoredState) ||
+      !isCanonicalCurseGuardParentContinuation(restoredState)) return false;
   if (restoredState.abilityRuntime?.pendingDecision &&
       !isCanonicalGenericPendingDecisionForRestore(restoredState, restoredState.abilityRuntime.pendingDecision)) return false;
   return true;
@@ -2259,6 +2284,8 @@ function projectInteractionWindows(state: GameState, viewerId: string, view: Abi
     const lawOrder = state.abilityRuntime?.pendingDecision;
     const isHijikataOrder = lawOrder?.id === view.pendingDecision.id && lawOrder.controllerId === viewerId &&
       lawOrder.target.id === 'hijikata-law-order';
+    const isCurseGuard = lawOrder?.id === view.pendingDecision.id && lawOrder.controllerId === viewerId &&
+      lawOrder.target.id === 'curse_guard_skill_use' && !!lawOrder.skillUseGuard;
     const isMorganPayment = lawOrder?.id === view.pendingDecision.id && lawOrder.controllerId === viewerId && lawOrder.target.id === MORGAN_AVALON_PAYMENT;
     const isNitocrisRestore = lawOrder?.id === view.pendingDecision.id && lawOrder.controllerId === viewerId &&
       lawOrder.target.id === NITO_RESTORE_TARGET;
@@ -2266,11 +2293,12 @@ function projectInteractionWindows(state: GameState, viewerId: string, view: Abi
       ['iskandar-discard-event','iskandar-place-event'].includes(String(lawOrder.target.id));
     const isGilBabylon = lawOrder?.id === view.pendingDecision.id && lawOrder.controllerId === viewerId &&
       lawOrder.target.id === 'gil-babylon-play' && lawOrder.context.abilityId === 'gil-babylon-play';
-    const options = (isHijikataOrder || isMorganPayment || isNitocrisRestore || isIskandar || isGilBabylon) && Array.isArray(lawOrder?.target.options) ? lawOrder.target.options : [];
+    const options = (isHijikataOrder || isCurseGuard || isMorganPayment || isNitocrisRestore || isIskandar || isGilBabylon) && Array.isArray(lawOrder?.target.options) ? lawOrder.target.options : [];
     windows.push({
       id: view.pendingDecision.id,
       kind: 'target',
-      title: isGilBabylon ? '巴比伦之门：选择属性与魔力消耗' : isIskandar ? (lawOrder?.target.id==='iskandar-discard-event'?'神威车轮：选择要弃置的事件':'神威车轮：选择要明置的事件') : isHijikataOrder ? '同时违反法度：选择先结算哪一条' : isMorganPayment ? '来自止境：选择支付一枚令咒' : isNitocrisRestore ? '选择要放回战场的事件牌' : '选择目标',
+      title: isGilBabylon ? '巴比伦之门：选择属性与魔力消耗' : isIskandar ? (lawOrder?.target.id==='iskandar-discard-event'?'神威车轮：选择要弃置的事件':'神威车轮：选择要明置的事件') : isHijikataOrder ? '同时违反法度：选择先结算哪一条' : isMorganPayment ? '来自止境：选择支付一枚令咒' : isNitocrisRestore ? '选择要放回战场的事件牌' : isCurseGuard ?
+        (lawOrder.skillUseGuard?.stage === 'offer' ? '诅咒守卫：是否发动' : '诅咒守卫：是否支付 2 点魔力') : '选择目标',
       controllerId: viewerId,
       min: view.pendingDecision.min,
       max: view.pendingDecision.max,
@@ -2417,6 +2445,23 @@ function tezcatS2ShuffleDeck(state: GameState, playerId: string): void {
   indexes.forEach((index, i) => { state.cards[index] = deck[i]!; });
 }
 
+type ReplayPack = NonNullable<GameState['abilityRuntime']>['pack'];
+
+function freezeReplayJson<T>(value: T): T {
+  if (value && typeof value === 'object') {
+    for (const child of Object.values(value)) freezeReplayJson(child);
+    Object.freeze(value);
+  }
+  return value;
+}
+
+function withReplayPack(state: GameState, pack: ReplayPack | null): GameState {
+  return {
+    ...state,
+    abilityRuntime: { ...state.abilityRuntime!, pack: pack as ReplayPack },
+  };
+}
+
 export class MatchSession {
   readonly seed: number;
   readonly humanPlayerId: string;
@@ -2437,6 +2482,7 @@ export class MatchSession {
   private consumedDirectiveCount = 0;
   private seenFingerprints = new Map<string, number>();
   private replayCaptureEnabled = true;
+  private lastReplayPack?: { json: string; pack: ReplayPack };
   private visualEvents: ProjectedVisualEvent[] = [];
   private visualEventSeq = 0;
 
@@ -4988,6 +5034,25 @@ export class MatchSession {
     });
   }
 
+  private sharedReplayPack(pack: ReplayPack, json = JSON.stringify(pack)): ReplayPack {
+    if (this.lastReplayPack?.json !== json) {
+      // This is a detached immutable history copy, never the live Runtime pack.
+      this.lastReplayPack = { json, pack: freezeReplayJson(JSON.parse(json) as ReplayPack) };
+    }
+    return this.lastReplayPack.pack;
+  }
+
+  /** Own copies of validated history, sharing only byte-identical immutable pack definitions. */
+  installRestoredReplaySnapshots(snapshots: readonly MatchReplayStateSnapshot[]): void {
+    this.replaySnapshots = snapshots.map(snapshot => {
+      const pack = snapshot.state.abilityRuntime?.pack;
+      if (this.restorePackKind !== 'production_executable' || !pack) return structuredClone(snapshot);
+      const owned = structuredClone({ ...snapshot, state: withReplayPack(snapshot.state, null) });
+      owned.state.abilityRuntime!.pack = this.sharedReplayPack(pack);
+      return owned;
+    });
+  }
+
   private checkpoint(label: string, state = this.state): void {
     if (!this.replayCaptureEnabled || tezcatS2Mode(state)) return;
     const revision = state.abilityRuntime?.revision ?? 0;
@@ -5001,12 +5066,21 @@ export class MatchSession {
     this.replay.push(checkpoint);
     // Checkpoints persist JSON data. Build independent snapshots from those exact wire
     // bytes instead of cloning the entire graph and then serializing it again.
+    // Keep the v1 wire shape and signed bytes intact. Only the in-memory pack
+    // inside historical snapshots is shared, and only by exact serialized equality.
     const stateJson = JSON.stringify(state);
+    const livePack = state.abilityRuntime?.pack;
+    const stateSnapshot: GameState = this.restorePackKind === 'production_executable' && livePack
+      ? JSON.parse(JSON.stringify(withReplayPack(state, null))) as GameState
+      : JSON.parse(stateJson) as GameState;
+    if (stateSnapshot.abilityRuntime && livePack && this.restorePackKind === 'production_executable') {
+      stateSnapshot.abilityRuntime.pack = this.sharedReplayPack(livePack);
+    }
     const logsJson = JSON.stringify(this.logs);
     const battleHistoryJson = JSON.stringify(this.battleHistory);
     const replaySnapshotBase: MatchReplayStateSnapshot = {
       checkpointId: checkpoint.id,
-      state: JSON.parse(stateJson) as GameState,
+      state: stateSnapshot,
       ...persistedOpponentCloseToOneAuthorityField(state, this.persistenceSecret, this.persistenceScope, checkpoint.id),
       ...persistedBattlefieldAttackOfferField(state, this.persistenceSecret, this.persistenceScope, checkpoint.id),
       ...persistedBattleCloseDrawPlayField(state, this.persistenceSecret, this.persistenceScope, checkpoint.id),
@@ -5165,7 +5239,7 @@ export function restoreMatchSession(
   }
   session.logs = structuredClone(snapshot.logs);
   session.replay = structuredClone(snapshot.replay);
-  session.replaySnapshots = structuredClone(snapshot.replaySnapshots ?? []);
+  session.installRestoredReplaySnapshots(snapshot.replaySnapshots);
   session.battleHistory = structuredClone(snapshot.battleHistory);
   session.stopReason = snapshot.stopReason;
   session.rejection = snapshot.rejection ? structuredClone(snapshot.rejection) : undefined;

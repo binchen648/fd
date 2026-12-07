@@ -1,3 +1,4 @@
+import { FdImage } from '../components/FdImage';
 import { useMemo, useState } from 'react';
 
 import { DynamicLocationStage } from './DynamicLocationStage';
@@ -239,7 +240,7 @@ export function BattlefieldPrototypeStudio() {
       title={`${occ.playerName} · ${ROLE_LABELS[occ.status]}`}
     >
       <div className='bp-opp-chip__avatar'>
-        <img src={occ.portraitUrl} alt='' />
+        <FdImage src={occ.portraitUrl} alt='' />
         <span>{occ.seat}</span>
       </div>
       <div className='bp-opp-chip__info'>

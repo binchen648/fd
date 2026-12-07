@@ -1,3 +1,4 @@
+import { FdImage } from '../FdImage';
 import type { ArcaneSeatViewModel } from '../../state/arcane-table-adapter';
 
 export interface PlayerSeatCardProps {
@@ -38,7 +39,7 @@ export function PlayerSeatCard({
       <span className='seat-medallion__crest'>
         <span className='seat-card__portrait'>
           {player.servantImageUrl ? (
-            <img src={player.servantImageUrl} alt='' />
+            <FdImage src={player.servantImageUrl} alt='' />
           ) : (
             <span className='seat-card__sigil' aria-hidden='true'>✦</span>
           )}

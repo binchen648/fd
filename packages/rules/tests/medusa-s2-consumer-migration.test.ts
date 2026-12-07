@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-import { assertNotInPlaytest, assertFrozenArchiveIdentity } from './migration-archive-assertions';
+import { assertFullPlaytestArchive, assertFrozenArchiveIdentity } from './migration-archive-assertions';
 import * as rules from '../src/index';
 import type { GameState } from '../src/schema/game';
 import { createSeededGameState } from '../src/tools/seeded-state';
@@ -352,8 +352,8 @@ describe('P3 S R95 Medusa s2 consumer migration', () => {
     expect(stale.abilityRuntime!.pendingPreBattleDefeats).toEqual([]);
   });
 
-  it('keeps the standalone Medusa migration outside production', () => {
-    assertNotInPlaytest(ROOT, 'servant.medusa', ID);
+  it('includes the complete Medusa archive, not the standalone migration', () => {
+    assertFullPlaytestArchive(ROOT, 'servant.medusa', ID);
   });
 
   it('keeps both Medusa frozen IDs unique within each registration stage', () => {

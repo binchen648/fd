@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { createMatchRoom, restoreMatchRoom } from '../../src/match-room';
+import { referenceSevenServants } from '../acceptance/seven-roster-test-helpers';
 
 function buildGoldenFlow2Room(roomId = 'golden-flow-2-regression') {
   const room = createMatchRoom({
@@ -8,6 +9,7 @@ function buildGoldenFlow2Room(roomId = 'golden-flow-2-regression') {
     hostClientId: 'host-gf2',
     hostName: 'Golden Flow 2 Host',
     seed: 20260914,
+    startingServantIds: referenceSevenServants,
   });
   room.selectSeat('host-gf2', 5);
   room.startMatch('host-gf2');

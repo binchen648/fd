@@ -1,3 +1,4 @@
+import { FdImage } from './FdImage';
 import { useEffect } from 'react';
 
 import type { InspectableCard, PlaytestClientFixture } from '../state/playtest-fixture-loader';
@@ -32,8 +33,8 @@ export function PlayerPublicDrawer({ player, masterCard, masterSkills, ascension
           <p>仅展示公开信息；手牌、未公开技能和暗置牌不会出现在这里。</p>
         </header>
         <div className='player-dossier__portraits'>
-          <figure>{player.masterImageUrl ? <img src={player.masterImageUrl} alt='' /> : null}<figcaption><small>御主</small><strong>{player.masterName}</strong></figcaption></figure>
-          <figure>{player.servantImageUrl ? <img src={player.servantImageUrl} alt='' /> : null}<figcaption><small>从者</small><strong>{player.servantName}</strong></figcaption></figure>
+          <figure>{player.masterImageUrl ? <FdImage src={player.masterImageUrl} alt='' /> : null}<figcaption><small>御主</small><strong>{player.masterName}</strong></figcaption></figure>
+          <figure>{player.servantImageUrl ? <FdImage src={player.servantImageUrl} alt='' /> : null}<figcaption><small>从者</small><strong>{player.servantName}</strong></figcaption></figure>
         </div>
         <dl className='player-dossier__stats'>
           <div><dt>地点</dt><dd>{player.location}</dd></div><div><dt>胜利点</dt><dd>{player.vp}</dd></div>

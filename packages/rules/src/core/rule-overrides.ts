@@ -1,3 +1,5 @@
+import { isProtectedFromOpponentEffects } from '../ability/interpreter';
+import { protectsFromSkillUse, type SkillUseProtection } from '../ability/skill-use-protection';
 import { isManaGainForbiddenByActiveSourceLocationAura } from '../ability/source-location-castle';
 import { applyStorageManaOverflowReactions, collectSameLocationManaSpendRewards, hasStorageManaOverflowReaction } from '../ability/mana-transaction-capability';
 import type { GameState, PhaseName } from '../schema/game';
@@ -24,8 +26,12 @@ function keysAre(node: RuleNode, keys: string[]): boolean {
 
 export const TIMED_GLOBAL_RESOURCE_SUPPRESSION = 'suppress_all_active_players_resource_through_round';
 type FrozenResource = 'normal_card_draw' | 'mana_gain';
-type ResourceFreeze = { round: number; sourceCardId: string; abilityId: string; controllerId: string };
-type ResourceFreezeMap = Partial<Record<FrozenResource,ResourceFreeze>>;
+type ResourceFreeze = { round: number; sourceCardId: string; abilityId: string; controllerId: string; skillUseProtection?: SkillUseProtection };
+// Keep accepting the original single-entry form in signed snapshots.
+type ResourceFreezeMap = Partial<Record<FrozenResource,ResourceFreeze | ResourceFreeze[]>>;
+function resourceFreezes(value: ResourceFreeze | ResourceFreeze[] | undefined): readonly ResourceFreeze[] {
+  return Array.isArray(value) ? value : value ? [value] : [];
+}
 function resourceMode(state: GameState): {timedGlobalResourceSuppression?: ResourceFreezeMap} | undefined {
   return (state as GameState & {modeState?: {timedGlobalResourceSuppression?: ResourceFreezeMap}}).modeState;
 }
@@ -54,22 +60,38 @@ export function isAcceptedTimedGlobalResourceSuppression(a: AuthoringAbility): b
       a.responseWindow.order==='turn_order' && a.responseWindow.passBehavior==='decline_this_window');
 }
 export function applyTimedGlobalResourceSuppression(
-  state: GameState, resource: FrozenResource, sourceCardId: string, abilityId: string, controllerId: string
+  state: GameState, resource: FrozenResource, sourceCardId: string, abilityId: string, controllerId: string,
+  skillUseProtection?: SkillUseProtection
 ): void {
   const carrier = state as GameState & {modeState?: {timedGlobalResourceSuppression?: ResourceFreezeMap}};
   const mode=carrier.modeState??={};
-  (mode.timedGlobalResourceSuppression??={})[resource]={round:state.round.roundNumber,sourceCardId,abilityId,controllerId};
+  const entries=mode.timedGlobalResourceSuppression??={};
+  const round=state.round.roundNumber;
+  const protection=skillUseProtection?.recipientIds.length ? skillUseProtection : undefined;
+  const current=resourceFreezes(entries[resource]).filter(entry=>entry.round+1>=round &&
+    (entry.round!==round || entry.sourceCardId!==sourceCardId || entry.abilityId!==abilityId || entry.controllerId!==controllerId ||
+      entry.skillUseProtection?.use.id!==protection?.use.id));
+  const entry={round,sourceCardId,abilityId,controllerId,...(protection ? {skillUseProtection:protection} : {})};
+  entries[resource]=current.length ? [...current,entry] : entry;
 }
 export function timedResourceSuppressed(state:GameState, resource:FrozenResource, playerId:string): boolean {
-  const entry=resourceMode(state)?.timedGlobalResourceSuppression?.[resource], round=state.round.roundNumber;
-  return !!entry && Number.isSafeInteger(entry.round) && entry.round<=round && round<=entry.round+1 &&
-    state.players.some(player=>player.id===playerId && player.status==='active');
+  if (!state.players.some(player=>player.id===playerId && player.status==='active')) return false;
+  const round=state.round.roundNumber;
+  return resourceFreezes(resourceMode(state)?.timedGlobalResourceSuppression?.[resource]).some(entry=>
+    Number.isSafeInteger(entry.round) && entry.round<=round && round<=entry.round+1 &&
+    (!entry.skillUseProtection || !protectsFromSkillUse(entry.skillUseProtection,{
+      id:entry.skillUseProtection.use.id,round:entry.round,sourceCardId:entry.sourceCardId,abilityId:entry.abilityId,
+      controllerId:entry.controllerId,
+    },playerId)) &&
+    !isProtectedFromOpponentEffects(state,playerId,entry.controllerId));
 }
 export function expireTimedGlobalResourceSuppression(state: GameState, nextRound: number): void {
   const mode = resourceMode(state), entries=mode?.timedGlobalResourceSuppression;
   if (!mode || !entries) return;
   for (const resource of ['normal_card_draw','mana_gain'] as const) {
-    if (entries[resource] && entries[resource]!.round+1<nextRound) delete entries[resource];
+    const live=resourceFreezes(entries[resource]).filter(entry=>entry.round+1>=nextRound);
+    if (live.length) entries[resource]=live.length===1 ? live[0]! : [...live];
+    else delete entries[resource];
   }
   if (!Object.keys(entries).length) delete mode.timedGlobalResourceSuppression;
 }
@@ -77,17 +99,38 @@ export function isTimedGlobalResourceSuppressionValidForRestore(state: GameState
   const entries=resourceMode(state)?.timedGlobalResourceSuppression;
   if (entries===undefined) return true;
   if (!entries || typeof entries!=='object' || Array.isArray(entries)) return false;
-  return Object.entries(entries).every(([resource,entry])=>{
-    if (!['normal_card_draw','mana_gain'].includes(resource) || !entry || typeof entry!=='object' ||
-      !keysAre(entry,['round','sourceCardId','abilityId','controllerId']) || !Number.isSafeInteger(entry.round) ||
-      entry.round<1 || entry.round>state.round.roundNumber || state.round.roundNumber>entry.round+1 ||
-      !state.players.some(p=>p.id===entry.controllerId)) return false;
-    const source=state.cards.find(c=>c.instanceId===entry.sourceCardId);
-    const ability=source && state.abilityRuntime?.pack.cards[source.definitionId]?.abilities.find(a=>a.id===entry.abilityId);
-    return !!ability && isAcceptedTimedGlobalResourceSuppression(ability) && ability.effects.some(effect=>effect.resource===resource) &&
-      !!state.abilityRuntime?.events.some(event=>event.type==='timed_global_resource_suppression' &&
-        event.sourceCardId===entry.sourceCardId && event.abilityId===entry.abilityId && event.playerId===entry.controllerId &&
-        event.details?.round===String(entry.round) && event.details?.resource===resource);
+  return Object.entries(entries).every(([resource,value])=>{
+    if (!['normal_card_draw','mana_gain'].includes(resource) || !value) return false;
+    const entriesForResource=resourceFreezes(value);
+    if (!entriesForResource.length) return false;
+    const seen=new Set<string>();
+    return entriesForResource.every(entry=>{
+      if (!entry || typeof entry!=='object' || Array.isArray(entry) ||
+        !keysAre(entry,['round','sourceCardId','abilityId','controllerId',...(entry.skillUseProtection===undefined ? [] : ['skillUseProtection'])]) || !Number.isSafeInteger(entry.round) ||
+        entry.round<1 || entry.round>state.round.roundNumber || state.round.roundNumber>entry.round+1 ||
+        !state.players.some(p=>p.id===entry.controllerId)) return false;
+      const protection=entry.skillUseProtection;
+      if (protection!==undefined) {
+        if (!protection || !keysAre(protection as unknown as RuleNode,['use','recipientIds']) ||
+            !protection.use || !keysAre(protection.use as unknown as RuleNode,['id','round','controllerId','sourceCardId','abilityId']) ||
+            typeof protection.use.id!=='string' || !/^skill-use-\d+$/.test(protection.use.id) ||
+            !Array.isArray(protection.recipientIds) || !protection.recipientIds.length ||
+            new Set(protection.recipientIds).size!==protection.recipientIds.length ||
+            !protection.recipientIds.every(id=>state.players.some(p=>p.id===id) && protectsFromSkillUse(protection,{
+              id:protection.use.id,round:entry.round,sourceCardId:entry.sourceCardId,abilityId:entry.abilityId,
+              controllerId:entry.controllerId,
+            },id))) return false;
+      }
+      const key=JSON.stringify([entry.round,entry.sourceCardId,entry.abilityId,entry.controllerId,protection?.use.id]);
+      if (seen.has(key)) return false;
+      seen.add(key);
+      const source=state.cards.find(c=>c.instanceId===entry.sourceCardId);
+      const ability=source && state.abilityRuntime?.pack.cards[source.definitionId]?.abilities.find(a=>a.id===entry.abilityId);
+      return !!ability && isAcceptedTimedGlobalResourceSuppression(ability) && ability.effects.some(effect=>effect.resource===resource) &&
+        !!state.abilityRuntime?.events.some(event=>event.type==='timed_global_resource_suppression' &&
+          event.sourceCardId===entry.sourceCardId && event.abilityId===entry.abilityId && event.playerId===entry.controllerId &&
+          event.details?.round===String(entry.round) && event.details?.resource===resource);
+    });
   });
 }
 

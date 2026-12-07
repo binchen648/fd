@@ -1,3 +1,4 @@
+import { FdImage } from '../../components/FdImage';
 import type {
   V3LocationView,
   V3ProjectedCard,
@@ -68,7 +69,7 @@ export function V3LocationPortraitCard({
       }}
       aria-label={`地点 ${location.name}，当前 ${residents.length} 名玩家驻留`}
     >
-      <img src={location.imageUrl} alt={location.name} className="v3-loc-card__bg" />
+      <FdImage src={location.imageUrl} alt={location.name} className="v3-loc-card__bg" />
       <div className="v3-loc-card__vignette" />
       <div className="v3-loc-card__ornate-frame" aria-hidden="true" />
 
@@ -157,7 +158,7 @@ export function V3LocationPortraitCard({
                 {ev.faceDown ? (
                   <TarotCardBackSvg compact />
                 ) : ev.card.imageUrl ? (
-                  <img src={ev.card.imageUrl} alt={ev.card.name ?? '事件'} />
+                  <FdImage src={ev.card.imageUrl} alt={ev.card.name ?? '事件'} />
                 ) : null}
               </div>
               <div className="v3-event-banner__info">
@@ -218,13 +219,13 @@ export function V3LocationPortraitCard({
                   title={`点击展开 ${seat.displayName} 的全部公开/攻击区卡牌`}
                 >
                   <div className="v3-medallion-ring">
-                    <img
+                    <FdImage
                       src={seat.masterImageUrl}
                       alt={seat.masterName}
                       className="v3-medallion-avatar"
                     />
                     {seat.servantRevealed && seat.servantImageUrl && (
-                      <img
+                      <FdImage
                         src={seat.servantImageUrl}
                         alt={seat.servantName ?? '从者'}
                         className="v3-medallion-servant-pip"

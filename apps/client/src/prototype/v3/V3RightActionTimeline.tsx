@@ -1,3 +1,4 @@
+import { FdImage } from '../../components/FdImage';
 import {
   resolveProjectedCardVisibility,
   type V3ProjectedCard,
@@ -67,7 +68,7 @@ export function V3RightActionTimeline({
 
           return (
             <li key={entry.stableEventId} className={`v3-log-item is-${entry.kind}`}>
-              <img
+              <FdImage
                 src={entry.actorAvatarUrl}
                 alt={entry.actorName}
                 className="v3-log-item__avatar"
@@ -100,7 +101,7 @@ export function V3RightActionTimeline({
                   {isHiddenOpponent ? (
                     <TarotCardBackSvg compact />
                   ) : resolvedCard.displayImageUrl ? (
-                    <img src={resolvedCard.displayImageUrl} alt={resolvedCard.displayName} />
+                    <FdImage src={resolvedCard.displayImageUrl} alt={resolvedCard.displayName} />
                   ) : (
                     <span>{resolvedCard.displayName.slice(0, 2)}</span>
                   )}

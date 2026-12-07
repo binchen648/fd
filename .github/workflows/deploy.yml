@@ -34,6 +34,12 @@ jobs:
         env:
           VITE_BASE_PATH: /fd/
       
+      - name: Install Chromium for Pages smoke
+        run: npx playwright install --with-deps chromium
+
+      - name: Verify production assets under the Pages subpath
+        run: node scripts/smoke-fd-pages-release.mjs
+
       - name: Setup Pages
         uses: actions/configure-pages@v4
       

@@ -1,3 +1,4 @@
+import { referenceSevenServants } from '../acceptance/seven-roster-test-helpers';
 import { describe, expect, it } from 'vitest';
 import * as rules from '../../src/index';
 
@@ -83,6 +84,7 @@ function makeAstolfoS2Archive() {
 
 function setup(p2Mana = 5, p3Mana = 1) {
   const session = rules.createMatchSession({
+    startingServantIds: referenceSevenServants,
     restorePackKind: 'trusted_authoring_fixture',
     seed: 20261126,
     humanPlayerId: 'p1',
@@ -174,6 +176,7 @@ describe('A-AST-S2-01: Astolfo S2 per-card opponent binary choice (close+refund 
 
   it('rejects stale close_or_pay_choice_v1 payment without deducting mana if target left attack_area', () => {
     const session = rules.createMatchSession({
+      startingServantIds: referenceSevenServants,
       restorePackKind: 'trusted_authoring_fixture',
       seed: 20261126,
       humanPlayerId: 'p1',

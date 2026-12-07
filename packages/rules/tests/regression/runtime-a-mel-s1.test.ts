@@ -1,3 +1,4 @@
+import { referenceSevenServants } from '../acceptance/seven-roster-test-helpers';
 import { describe, expect, it } from 'vitest';
 import * as rules from '../../src/index';
 
@@ -201,6 +202,7 @@ function makeMelusineArchive() {
 
 function setup(p1ServantId = 'servant.melusine', p1SkillOwnerId: 'p1' | 'p2' = 'p1') {
   const session = rules.createMatchSession({
+    startingServantIds: referenceSevenServants,
     restorePackKind: 'trusted_authoring_fixture',
     seed: 20261126,
     humanPlayerId: 'p1',

@@ -1,3 +1,4 @@
+import { FdImage } from '../../components/FdImage';
 import {
   forwardRef,
   useCallback,
@@ -356,7 +357,7 @@ function FrontFace({ front }: { front: FxCardFront }) {
         <span className="fdfx-front__name">{front.name}</span>
       </header>
       <div className="fdfx-front__art">
-        {front.artUrl ? <img src={front.artUrl} alt="" draggable={false} /> : <span className="fdfx-front__art-empty" />}
+        {front.artUrl ? <FdImage src={front.artUrl} alt="" draggable={false} /> : <span className="fdfx-front__art-empty" />}
         <span className="fdfx-front__sheen" aria-hidden="true" />
         <span className="fdfx-front__highlight" aria-hidden="true" />
         <RuneRing className="fdfx-front__runes" />
