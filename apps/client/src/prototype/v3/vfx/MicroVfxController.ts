@@ -6,6 +6,8 @@
  * cleanup on unmount. Never mutates game state or fabricates Runtime events.
  */
 
+import type { AnimationSpeed } from './vfx-types';
+
 export interface MicroVfxRect {
   left: number;
   top: number;
@@ -67,6 +69,7 @@ export interface MicroVfxSnapshot {
   items: readonly MicroVfxOverlayItem[];
   freshLogIds: ReadonlySet<string>;
   reducedMotion: boolean;
+  speed: AnimationSpeed;
 }
 
 type SnapshotListener = (snapshot: MicroVfxSnapshot) => void;
@@ -93,6 +96,7 @@ export class MicroVfxController {
   private logsBaselineSynced = false;
   private residualsBaselineSynced = false;
   private manualReducedMotion = false;
+  private speed: AnimationSpeed = 1;
   private testHoldMs: number | null = null;
   private timers = new Set<ReturnType<typeof setTimeout>>();
   private listeners = new Set<SnapshotListener>();
@@ -103,6 +107,30 @@ export class MicroVfxController {
       return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     }
     return false;
+  }
+
+  public getSpeed(): AnimationSpeed {
+    return this.speed;
+  }
+
+  public isOff(): boolean {
+    return this.speed <= 0;
+  }
+
+  public setSpeed(speed: AnimationSpeed): void {
+    if (this.speed === speed) return;
+    this.speed = speed;
+    if (speed <= 0) {
+      this.flushAll();
+      return;
+    }
+    this.emitSnapshot();
+  }
+
+  /** Scales base duration by current unified VFX speed without resetting active items. */
+  public scaleDuration(baseMs: number): number {
+    if (this.speed <= 0 || baseMs <= 0) return 0;
+    return Math.max(40, Math.round(baseMs / this.speed));
   }
 
   public setReducedMotion(reduced: boolean): void {
@@ -121,6 +149,7 @@ export class MicroVfxController {
       items: [...this.items],
       freshLogIds: new Set(this.freshLogIds),
       reducedMotion: this.isReducedMotion(),
+      speed: this.speed,
     };
   }
 
@@ -232,8 +261,10 @@ export class MicroVfxController {
     toRect: MicroVfxRect;
   }): boolean {
     if (!this.rememberEventId(params.eventId)) return false;
-    if (this.isReducedMotion()) return false;
+    if (this.isOff() || this.isReducedMotion()) return false;
 
+    const flightMs = this.scaleDuration(MICRO_VFX_DURATIONS.playFlightMs);
+    const impactMs = this.scaleDuration(MICRO_VFX_DURATIONS.impactFrameMs);
     const cometId = `comet:${params.eventId}`;
     this.pushItem(
       {
@@ -243,7 +274,7 @@ export class MicroVfxController {
         fromRect: params.fromRect,
         toRect: params.toRect,
       },
-      MICRO_VFX_DURATIONS.playFlightMs,
+      flightMs,
     );
 
     this.schedule(() => {
@@ -254,9 +285,9 @@ export class MicroVfxController {
           eventId: params.eventId,
           rect: params.toRect,
         },
-        MICRO_VFX_DURATIONS.impactFrameMs,
+        impactMs,
       );
-    }, Math.round(MICRO_VFX_DURATIONS.playFlightMs * 0.72));
+    }, Math.round(flightMs * 0.72));
 
     return true;
   }
@@ -271,7 +302,7 @@ export class MicroVfxController {
     cardId?: string;
   }): boolean {
     if (!this.rememberEventId(params.eventId)) return false;
-    if (this.isReducedMotion()) return false;
+    if (this.isOff() || this.isReducedMotion()) return false;
 
     this.pushItem(
       {
@@ -282,7 +313,7 @@ export class MicroVfxController {
         centerY: params.targetRect.top + params.targetRect.height / 2,
         cardId: params.cardId,
       },
-      MICRO_VFX_DURATIONS.skillBurstMs,
+      this.scaleDuration(MICRO_VFX_DURATIONS.skillBurstMs),
     );
     return true;
   }
@@ -305,6 +336,7 @@ export class MicroVfxController {
   }): boolean {
     const delta = params.nextValue - params.prevValue;
     if (delta === 0 || !Number.isFinite(delta)) return false;
+    if (this.isOff()) return false;
     if (!this.rememberEventId(params.eventId)) return false;
 
     const showMoveCostDiamond = Boolean(
@@ -323,7 +355,7 @@ export class MicroVfxController {
 
     const duration = this.isReducedMotion()
       ? MICRO_VFX_DURATIONS.reducedStaticMs
-      : MICRO_VFX_DURATIONS.deltaFloatMs;
+      : this.scaleDuration(MICRO_VFX_DURATIONS.deltaFloatMs);
 
     this.pushItem(
       {
@@ -355,7 +387,7 @@ export class MicroVfxController {
   }): boolean {
     if (params.prevStacks === params.nextStacks) return false;
     if (!this.rememberEventId(params.eventId)) return false;
-    if (this.isReducedMotion()) return false;
+    if (this.isOff() || this.isReducedMotion()) return false;
 
     this.pushItem(
       {
@@ -366,7 +398,7 @@ export class MicroVfxController {
         topY: params.targetRect.top,
         tone: params.tone,
       },
-      MICRO_VFX_DURATIONS.buffRaysMs,
+      this.scaleDuration(MICRO_VFX_DURATIONS.buffRaysMs),
     );
     return true;
   }
@@ -389,7 +421,7 @@ export class MicroVfxController {
     if (this.knownResidualIds.has(params.cardInstanceId)) return false;
     this.knownResidualIds.add(params.cardInstanceId);
     if (!this.rememberEventId(params.eventId)) return false;
-    if (this.isReducedMotion()) return false;
+    if (this.isOff() || this.isReducedMotion()) return false;
 
     this.pushItem(
       {
@@ -400,7 +432,7 @@ export class MicroVfxController {
         centerY: params.targetRect.top + params.targetRect.height / 2,
         cardInstanceId: params.cardInstanceId,
       },
-      MICRO_VFX_DURATIONS.residualRippleMs,
+      this.scaleDuration(MICRO_VFX_DURATIONS.residualRippleMs),
     );
     return true;
   }
@@ -444,9 +476,16 @@ export class MicroVfxController {
     if (newlyAdded.length === 0) return [];
 
     this.emitSnapshot();
-    const clearMs = this.isReducedMotion()
-      ? MICRO_VFX_DURATIONS.reducedStaticMs
-      : MICRO_VFX_DURATIONS.logSweepMs;
+    const clearMs = this.isOff()
+      ? 0
+      : this.isReducedMotion()
+        ? MICRO_VFX_DURATIONS.reducedStaticMs
+        : this.scaleDuration(MICRO_VFX_DURATIONS.logSweepMs);
+    if (clearMs <= 0) {
+      for (const id of newlyAdded) this.freshLogIds.delete(id);
+      this.emitSnapshot();
+      return newlyAdded;
+    }
     this.schedule(() => {
       for (const id of newlyAdded) this.freshLogIds.delete(id);
       this.emitSnapshot();

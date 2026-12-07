@@ -38,6 +38,9 @@
   --fd-vfx-hover-lift: -5px;
   --fd-vfx-badge-pop-scale: 1.15;
 
+  /* Unified speed scale (1 at 1x, 0.667 at 1.5x, 2 at 0.5x) */
+  --fd-vfx-speed-scale: 1;
+
   /* Overlay stacking layer: above Action Log (25) & Hand Active (35), below Popovers (80) & Modals (90) */
   --fd-vfx-overlay-z: var(--v3-z-micro-vfx, 52);
 }
@@ -155,7 +158,7 @@
 }
 
 /* ============================================================================
- * VFX-03: Confirm Play 3-Layer Gold Comet Arc (340ms) + Landing Impact Frame
+ * VFX-03: Confirm Play Gold Comet (Luminous Head + Tapered Decaying Tail) + Impact Frame
  * ============================================================================ */
 .fd-vfx-comet-svg {
   position: fixed;
@@ -167,38 +170,59 @@
 
 .fd-vfx-comet-outer {
   fill: none;
-  stroke: rgba(215, 180, 106, 0.24);
-  stroke-width: 10;
+  stroke-width: 7;
   stroke-linecap: round;
-  stroke-dasharray: 1;
-  stroke-dashoffset: 1;
-  animation: fd-vfx-comet-draw var(--fd-vfx-play-flight-duration) var(--fd-vfx-l2-easing) 1 forwards;
+  stroke-dasharray: 0.34 1.2;
+  stroke-dashoffset: 0.34;
+  opacity: 0.45;
+  animation: fd-vfx-comet-tail-travel calc(var(--fd-vfx-play-flight-duration) * var(--fd-vfx-speed-scale, 1)) var(--fd-vfx-l2-easing) 1 forwards;
 }
 
 .fd-vfx-comet-mid {
   fill: none;
-  stroke: rgba(244, 216, 146, 0.72);
-  stroke-width: 4;
+  stroke-width: 3.2;
   stroke-linecap: round;
-  stroke-dasharray: 1;
-  stroke-dashoffset: 1;
-  animation: fd-vfx-comet-draw var(--fd-vfx-play-flight-duration) var(--fd-vfx-l2-easing) 1 forwards;
+  stroke-dasharray: 0.28 1.2;
+  stroke-dashoffset: 0.28;
+  animation: fd-vfx-comet-tail-travel calc(var(--fd-vfx-play-flight-duration) * var(--fd-vfx-speed-scale, 1)) var(--fd-vfx-l2-easing) 1 forwards;
 }
 
 .fd-vfx-comet-core {
   fill: none;
-  stroke: var(--fd-vfx-white-gold);
-  stroke-width: 1.8;
+  stroke: #fff9e8;
+  stroke-width: 1.5;
   stroke-linecap: round;
-  stroke-dasharray: 1;
-  stroke-dashoffset: 1;
-  animation: fd-vfx-comet-draw var(--fd-vfx-play-flight-duration) var(--fd-vfx-l2-easing) 1 forwards;
+  stroke-dasharray: 0.14 1.2;
+  stroke-dashoffset: 0.14;
+  animation: fd-vfx-comet-tail-travel calc(var(--fd-vfx-play-flight-duration) * var(--fd-vfx-speed-scale, 1)) var(--fd-vfx-l2-easing) 1 forwards;
 }
 
-@keyframes fd-vfx-comet-draw {
-  0% { stroke-dashoffset: 1; opacity: 0.95; }
-  72% { stroke-dashoffset: 0; opacity: 1; }
-  100% { stroke-dashoffset: -0.15; opacity: 0; }
+.fd-vfx-comet-head {
+  animation: fd-vfx-comet-head-fade calc(var(--fd-vfx-play-flight-duration) * var(--fd-vfx-speed-scale, 1)) var(--fd-vfx-l2-easing) 1 forwards;
+}
+
+.fd-vfx-comet-head-halo {
+  fill: rgba(244, 216, 146, 0.58);
+  filter: drop-shadow(0 0 6px rgba(215, 180, 106, 0.85));
+}
+
+.fd-vfx-comet-head-core {
+  fill: #fffdf5;
+  filter: drop-shadow(0 0 4px rgba(255, 249, 232, 0.95));
+}
+
+@keyframes fd-vfx-comet-tail-travel {
+  0% { stroke-dashoffset: 0.34; opacity: 0.15; }
+  18% { opacity: 1; }
+  82% { stroke-dashoffset: -0.92; opacity: 0.9; }
+  100% { stroke-dashoffset: -1.16; opacity: 0; }
+}
+
+@keyframes fd-vfx-comet-head-fade {
+  0% { opacity: 0.3; }
+  14% { opacity: 1; }
+  84% { opacity: 1; }
+  100% { opacity: 0; }
 }
 
 .fd-vfx-impact-frame {
@@ -206,7 +230,7 @@
   border-radius: 8px;
   border: 2px solid var(--fd-vfx-white-gold);
   box-shadow: 0 0 0 1px var(--fd-vfx-gold), 0 0 16px rgba(215, 180, 106, 0.72);
-  animation: fd-vfx-impact-frame var(--fd-vfx-impact-frame-duration) var(--fd-vfx-l1-easing) 1 forwards;
+  animation: fd-vfx-impact-frame calc(var(--fd-vfx-impact-frame-duration) * var(--fd-vfx-speed-scale, 1)) var(--fd-vfx-l1-easing) 1 forwards;
 }
 
 @keyframes fd-vfx-impact-frame {
@@ -231,33 +255,49 @@
   transform-origin: 50px 50px;
 }
 
+.fd-vfx-skill-ring.is-impact {
+  stroke: #ffffff;
+  stroke-width: 2.6;
+  filter: drop-shadow(0 0 6px rgba(186, 246, 248, 0.95));
+  animation: fd-vfx-impact-snap calc(240ms * var(--fd-vfx-speed-scale, 1)) var(--fd-vfx-l2-easing) 1 forwards;
+}
+
 .fd-vfx-skill-ring.is-r1 {
-  stroke-width: 2;
-  animation: fd-vfx-ring-expand var(--fd-vfx-l2-duration) var(--fd-vfx-l2-easing) 1 forwards;
+  stroke-width: 2.1;
+  filter: drop-shadow(0 0 5px rgba(101, 215, 220, 0.72));
+  animation: fd-vfx-ring-expand calc(var(--fd-vfx-l2-duration) * var(--fd-vfx-speed-scale, 1)) var(--fd-vfx-l2-easing) 1 forwards;
 }
 
 .fd-vfx-skill-ring.is-r2 {
   stroke: var(--fd-vfx-cyan-bright);
-  stroke-width: 1.3;
-  animation: fd-vfx-ring-expand var(--fd-vfx-l2-duration) var(--fd-vfx-l2-easing) 65ms 1 forwards;
+  stroke-width: 1.4;
+  animation: fd-vfx-ring-expand calc(var(--fd-vfx-l2-duration) * var(--fd-vfx-speed-scale, 1)) var(--fd-vfx-l2-easing) calc(55ms * var(--fd-vfx-speed-scale, 1)) 1 forwards;
 }
 
 .fd-vfx-skill-ring.is-r3 {
-  stroke: rgba(101, 215, 220, 0.55);
+  stroke: rgba(101, 215, 220, 0.52);
   stroke-width: 1;
-  animation: fd-vfx-ring-expand var(--fd-vfx-l2-duration) var(--fd-vfx-l2-easing) 125ms 1 forwards;
+  animation: fd-vfx-ring-expand calc(var(--fd-vfx-l2-duration) * var(--fd-vfx-speed-scale, 1)) var(--fd-vfx-l2-easing) calc(115ms * var(--fd-vfx-speed-scale, 1)) 1 forwards;
 }
 
 .fd-vfx-skill-star-outer {
   fill: var(--fd-vfx-cyan);
+  filter: drop-shadow(0 0 6px rgba(101, 215, 220, 0.85));
   transform-origin: 50px 50px;
-  animation: fd-vfx-star-bloom 400ms var(--fd-vfx-l2-easing) 1 forwards;
+  animation: fd-vfx-star-bloom calc(380ms * var(--fd-vfx-speed-scale, 1)) var(--fd-vfx-l2-easing) 1 forwards;
 }
 
 .fd-vfx-skill-star-core {
   fill: #ffffff;
+  filter: drop-shadow(0 0 4px rgba(255, 255, 255, 0.96));
   transform-origin: 50px 50px;
-  animation: fd-vfx-star-bloom 360ms var(--fd-vfx-l2-easing) 1 forwards;
+  animation: fd-vfx-star-bloom calc(340ms * var(--fd-vfx-speed-scale, 1)) var(--fd-vfx-l2-easing) 1 forwards;
+}
+
+@keyframes fd-vfx-impact-snap {
+  0% { transform: scale(0.42); opacity: 1; }
+  40% { transform: scale(1.04); opacity: 0.92; }
+  100% { transform: scale(1.42); opacity: 0; }
 }
 
 .fd-vfx-skill-active-rim {
@@ -293,7 +333,21 @@
   background: rgba(10, 12, 18, 0.88);
   border: 1px solid rgba(215, 180, 106, 0.55);
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55);
-  animation: fd-vfx-delta-rise var(--fd-vfx-l1-duration) var(--fd-vfx-l1-easing) 1 forwards;
+  animation: fd-vfx-delta-rise calc(var(--fd-vfx-l1-duration) * var(--fd-vfx-speed-scale, 1)) var(--fd-vfx-l1-easing) 1 forwards;
+}
+
+.fd-vfx-rolling-num {
+  display: inline-block;
+  font-variant-numeric: tabular-nums;
+  transition: color 140ms ease-out;
+}
+
+.fd-vfx-rolling-num.is-rolling-up {
+  color: var(--fd-vfx-cyan-bright);
+}
+
+.fd-vfx-rolling-num.is-rolling-down {
+  color: #ffb4ba;
 }
 
 .fd-vfx-delta-float.is-pos {
@@ -347,10 +401,11 @@
 .fd-vfx-buff-rays line {
   stroke-width: 1.8;
   stroke-linecap: round;
-  animation: fd-vfx-rays-pop var(--fd-vfx-l1-duration) var(--fd-vfx-l1-easing) 1 forwards;
+  animation: fd-vfx-rays-pop calc(var(--fd-vfx-l1-duration) * var(--fd-vfx-speed-scale, 1)) var(--fd-vfx-l1-easing) 1 forwards;
 }
 
-.fd-vfx-buff-rays.is-buff line { stroke: var(--fd-vfx-cyan); }
+/* C1-01 visual semantics: Buff -> Gold, Debuff -> Crimson, Neutral -> Antique Gold */
+.fd-vfx-buff-rays.is-buff line { stroke: var(--fd-vfx-gold-bright); }
 .fd-vfx-buff-rays.is-debuff line { stroke: var(--fd-vfx-crimson); }
 .fd-vfx-buff-rays.is-neutral line { stroke: var(--fd-vfx-gold); }
 
@@ -378,17 +433,17 @@
 
 .fd-vfx-residual-ripple circle.is-l1 {
   stroke-width: 1.8;
-  animation: fd-vfx-ring-expand var(--fd-vfx-l1-duration) var(--fd-vfx-l1-easing) 1 forwards;
+  animation: fd-vfx-ring-expand calc(var(--fd-vfx-l1-duration) * var(--fd-vfx-speed-scale, 1)) var(--fd-vfx-l1-easing) 1 forwards;
 }
 .fd-vfx-residual-ripple circle.is-l2 {
   stroke: var(--fd-vfx-white-gold);
   stroke-width: 1.2;
-  animation: fd-vfx-ring-expand var(--fd-vfx-l1-duration) var(--fd-vfx-l1-easing) 70ms 1 forwards;
+  animation: fd-vfx-ring-expand calc(var(--fd-vfx-l1-duration) * var(--fd-vfx-speed-scale, 1)) var(--fd-vfx-l1-easing) calc(70ms * var(--fd-vfx-speed-scale, 1)) 1 forwards;
 }
 .fd-vfx-residual-ripple circle.is-l3 {
   stroke: rgba(215, 180, 106, 0.5);
   stroke-width: 1;
-  animation: fd-vfx-ring-expand var(--fd-vfx-l1-duration) var(--fd-vfx-l1-easing) 140ms 1 forwards;
+  animation: fd-vfx-ring-expand calc(var(--fd-vfx-l1-duration) * var(--fd-vfx-speed-scale, 1)) var(--fd-vfx-l1-easing) calc(140ms * var(--fd-vfx-speed-scale, 1)) 1 forwards;
 }
 
 .fd-vfx-residual-static-tag {
@@ -463,11 +518,13 @@
   .fd-vfx-comet-outer,
   .fd-vfx-comet-mid,
   .fd-vfx-comet-core,
+  .fd-vfx-comet-head,
   .fd-vfx-impact-frame,
   .fd-vfx-skill-ring,
   .fd-vfx-skill-star-outer,
   .fd-vfx-skill-star-core,
   .fd-vfx-delta-float,
+  .fd-vfx-rolling-num,
   .fd-vfx-buff-rays line,
   .fd-vfx-residual-ripple circle,
   .fd-vfx-log-new,
@@ -485,23 +542,31 @@
   }
 }
 
+.fd-vfx-overlay[data-reduced-motion='true'] *,
 .is-vfx-disabled .fd-vfx-card-hover,
 .is-vfx-disabled .fd-vfx-card-hover::after,
 .is-vfx-disabled .fd-vfx-ab-badge,
 .is-vfx-disabled .fd-vfx-comet-outer,
 .is-vfx-disabled .fd-vfx-comet-mid,
 .is-vfx-disabled .fd-vfx-comet-core,
+.is-vfx-disabled .fd-vfx-comet-head,
 .is-vfx-disabled .fd-vfx-impact-frame,
 .is-vfx-disabled .fd-vfx-skill-ring,
 .is-vfx-disabled .fd-vfx-skill-star-outer,
 .is-vfx-disabled .fd-vfx-skill-star-core,
 .is-vfx-disabled .fd-vfx-delta-float,
+.is-vfx-disabled .fd-vfx-rolling-num,
 .is-vfx-disabled .fd-vfx-buff-rays line,
 .is-vfx-disabled .fd-vfx-residual-ripple circle,
 .is-vfx-disabled .fd-vfx-log-new,
 .is-vfx-disabled .fd-vfx-log-new::after {
   animation: none !important;
   transition: none !important;
+}
+
+.fd-vfx-overlay[data-reduced-motion='true'] .fd-vfx-delta-float {
+  transform: translate(-50%, -65%);
+  opacity: 1;
 }
 
 .is-vfx-disabled .fd-vfx-card-hover:not(.is-unplayable):not(:disabled):hover,

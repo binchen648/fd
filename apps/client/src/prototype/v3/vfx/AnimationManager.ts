@@ -48,6 +48,7 @@ export class AnimationManager {
   >();
 
   private processedEventIds = new Set<string>();
+  private static readonly MAX_PROCESSED_EVENT_IDS = 512;
   private resourceListeners = new Set<ResourceListener>();
   private cutInListeners = new Set<CutInListener>();
   private commandSpellListeners = new Set<CommandSpellListener>();
@@ -65,28 +66,54 @@ export class AnimationManager {
 
   public updateSettings(partial: Partial<AnimationSettings>): void {
     this.settings = { ...this.settings, ...partial };
-    if (!this.isEnabled()) {
+    if (this.isOff()) {
+      this.flushAll();
+    } else if (!this.isEnabled()) {
       this.flushPendingBuffers();
     }
     const snapshot = this.getSettings();
     this.settingsListeners.forEach((fn) => fn(snapshot));
   }
 
-  public isEnabled(): boolean {
-    if (this.settings.speed <= 0 || this.settings.reduceMotion) return false;
+  public isReducedMotion(): boolean {
+    if (this.settings.reduceMotion) return true;
     if (
       typeof window !== 'undefined' &&
       typeof window.matchMedia === 'function' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches
     ) {
-      return false;
+      return true;
     }
+    return false;
+  }
+
+  public isOff(): boolean {
+    return this.settings.speed <= 0;
+  }
+
+  public isEnabled(): boolean {
+    if (this.isOff() || this.isReducedMotion()) return false;
     return true;
   }
 
-  /** Scales base duration by current speed (returns 0ms when disabled or reduceMotion). */
+  /**
+   * Scales base duration by current speed.
+   * Returns 0ms when speed is 0 (off) or reduceMotion is active.
+   */
   public duration(baseMs: number): number {
     if (!this.isEnabled() || baseMs <= 0) return 0;
+    return Math.max(30, Math.round(baseMs / this.settings.speed));
+  }
+
+  /**
+   * Duration for essential static informational banners (True Name / Command Spell / Moon Cell / Skill Feedback)
+   * when reduced-motion is enabled (still returns 0 when VFX are completely off via speed === 0).
+   */
+  public staticBannerDuration(baseMs: number): number {
+    if (this.isOff() || baseMs <= 0) return 0;
+    if (this.isReducedMotion()) {
+      return Math.min(1200, Math.max(400, Math.round(baseMs * 0.6)));
+    }
     return Math.max(30, Math.round(baseMs / this.settings.speed));
   }
 
@@ -134,6 +161,10 @@ export class AnimationManager {
     for (const ev of events) {
       if (this.processedEventIds.has(ev.id)) continue;
       this.processedEventIds.add(ev.id);
+      if (this.processedEventIds.size > AnimationManager.MAX_PROCESSED_EVENT_IDS) {
+        const oldest = this.processedEventIds.values().next().value;
+        if (oldest !== undefined) this.processedEventIds.delete(oldest);
+      }
 
       if (ev.type === 'RESOURCE_DELTA') {
         this.enqueueResourceDelta(ev.playerId, ev.resource, ev.delta, 150, ev.playerName);
@@ -236,12 +267,12 @@ export class AnimationManager {
   }
 
   public enqueueTrueNameCutIn(item: TrueNameCutInItem): void {
-    if (!this.isEnabled() || !this.settings.enableHighlightCutIns) return;
+    if (this.isOff() || !this.settings.enableHighlightCutIns) return;
     this.cutInListeners.forEach((fn) => fn(item));
   }
 
   public enqueueCommandSpellBurst(item: CommandSpellBurstItem): void {
-    if (!this.isEnabled()) return;
+    if (this.isOff()) return;
     this.commandSpellListeners.forEach((fn) => fn(item));
   }
 
@@ -251,7 +282,7 @@ export class AnimationManager {
   }
 
   public enqueueMoonCellState(item: MoonCellVfxItem): void {
-    if (!this.isEnabled()) return;
+    if (this.isOff()) return;
     this.moonCellListeners.forEach((fn) => fn(item));
   }
 
@@ -264,7 +295,7 @@ export class AnimationManager {
   }
 
   public enqueueSkillEffectFeedback(item: SkillEffectFeedbackItem): void {
-    if (!this.isEnabled()) return;
+    if (this.isOff()) return;
     this.skillFeedbackListeners.forEach((fn) => fn(item));
   }
 
