@@ -1,0 +1,688 @@
+{
+  "schemaVersion": "fd-card-authoring-v1",
+  "archiveType": "servant_skill_card_archive",
+  "id": "servant.boudica",
+  "name": "布狄卡",
+  "class": "Rider",
+  "sourcePolicy": {
+    "priority": [
+      "original_card_image",
+      "chm_association",
+      "final_rules",
+      "ocr_draft"
+    ]
+  },
+  "publicInformation": {
+    "overviewImage": "chm-extract/图包/ScreenShot_2025-11-01_165219_583.png",
+    "htmPath": "chm-extract/布狄卡.htm"
+  },
+  "deck": [
+    {
+      "cardId": "card.cardb1",
+      "source": "references/fate-domination-b2f9fa1/src/content/generated/legacy-content.json#servant.boudica.deck"
+    },
+    {
+      "cardId": "card.cardb1",
+      "source": "references/fate-domination-b2f9fa1/src/content/generated/legacy-content.json#servant.boudica.deck"
+    },
+    {
+      "cardId": "card.cardb2",
+      "source": "references/fate-domination-b2f9fa1/src/content/generated/legacy-content.json#servant.boudica.deck"
+    },
+    {
+      "cardId": "card.cardb4",
+      "source": "references/fate-domination-b2f9fa1/src/content/generated/legacy-content.json#servant.boudica.deck"
+    },
+    {
+      "cardId": "card.cardq1",
+      "source": "references/fate-domination-b2f9fa1/src/content/generated/legacy-content.json#servant.boudica.deck"
+    },
+    {
+      "cardId": "card.cardq2",
+      "source": "references/fate-domination-b2f9fa1/src/content/generated/legacy-content.json#servant.boudica.deck"
+    },
+    {
+      "cardId": "card.cardq2",
+      "source": "references/fate-domination-b2f9fa1/src/content/generated/legacy-content.json#servant.boudica.deck"
+    },
+    {
+      "cardId": "card.cardq2",
+      "source": "references/fate-domination-b2f9fa1/src/content/generated/legacy-content.json#servant.boudica.deck"
+    },
+    {
+      "cardId": "card.cardq3",
+      "source": "references/fate-domination-b2f9fa1/src/content/generated/legacy-content.json#servant.boudica.deck"
+    },
+    {
+      "cardId": "card.cardluck",
+      "source": "references/fate-domination-b2f9fa1/src/content/generated/legacy-content.json#servant.boudica.deck"
+    },
+    {
+      "cardId": "card.cardluck",
+      "source": "references/fate-domination-b2f9fa1/src/content/generated/legacy-content.json#servant.boudica.deck"
+    },
+    {
+      "cardId": "card.cardsurveil",
+      "source": "references/fate-domination-b2f9fa1/src/content/generated/legacy-content.json#servant.boudica.deck"
+    }
+  ],
+  "cards": [
+    {
+      "id": "servant.boudica.skill.sc-boudica-3",
+      "name": "骑乘",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.boudica"
+      },
+      "printedText": "打出时：若此牌与一张基础攻击一同打出，抽一张牌。\n坐骑召唤-行动阶段：打出至多3张基本威力为3或更低的手牌。",
+      "cardFace": {
+        "typeLabel": "特殊",
+        "attributes": [
+          "特殊"
+        ],
+        "cost": 3,
+        "basePower": 0
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "id": "sc-boudica-3.draw-with-basic",
+          "kind": "forced_trigger",
+          "printedClause": "打出时：若此牌与一张基础攻击一同打出，抽一张牌。",
+          "activation": {
+            "trigger": "on_card_played",
+            "opens": "immediate"
+          },
+          "conditions": [
+            {
+              "type": "played_with_basic_attack"
+            }
+          ],
+          "targets": [],
+          "effects": [
+            {
+              "type": "draw_cards",
+              "count": 1
+            }
+          ],
+          "cost": [],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "sc-boudica-3.summon-mount",
+          "kind": "phase_action",
+          "printedClause": "坐骑召唤-行动阶段：打出至多3张基本威力为3或更低的手牌。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window",
+            "requiresSourceState": "active"
+          },
+          "conditions": [],
+          "targets": [
+            {
+              "id": "mount_cards",
+              "type": "card_instance",
+              "scope": {
+                "zone": "hand",
+                "controller": "self"
+              },
+              "count": {
+                "min": 0,
+                "max": 3
+              },
+              "constraints": [
+                {
+                  "type": "base_power_at_most",
+                  "value": 3
+                }
+              ],
+              "visibility": "private_to_controller"
+            }
+          ],
+          "effects": [
+            {
+              "type": "play_selected_cards",
+              "target": "mount_cards"
+            }
+          ],
+          "cost": [],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/布狄卡.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-10-30_192738_090.png",
+        "imageIndex": 2,
+        "reviewedAgainstImage": true,
+        "jsonPath": "references/fate-domination-b2f9fa1/src/content/generated/legacy-content.json#servant.boudica.skill.sc-boudica-3",
+        "sourceSha256": "f52adc1426805e9cb5908ab79eea8b0d3f2f51d589cc243e04a6a1c1ff56bb66",
+        "printedTextSha256": "0514b5cce67642f6c5215fe348f433ce3638806be3af558ac845d39310a3d2b1",
+        "imageSha256": "932896e8fa8492a2a87d429340b325aecef314e97f238659a968dcbdc4313285"
+      }
+    },
+    {
+      "id": "servant.boudica.skill.sc-boudica-1",
+      "name": "无以誓约守护之车轮",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.boudica"
+      },
+      "printedText": "【真名解放】 <每局游戏限一次>\n残留：对手不能关闭你的牌。\n战斗阶段：花费2点魔力，沿着箭头移动一步。\n战斗阶段：获得5点合计威力，战斗阶段结束后关闭此牌。",
+      "cardFace": {
+        "typeLabel": "宝具",
+        "attributes": [
+          "宝具"
+        ],
+        "cost": 4,
+        "basePower": 0
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "id": "servant.boudica.skill.sc-boudica-1.release",
+          "kind": "declaration_reveal",
+          "printedClause": "【真名解放】 <每局游戏限一次>",
+          "activation": {
+            "trigger": "on_use_declared",
+            "opens": "immediate"
+          },
+          "conditions": [],
+          "targets": [],
+          "cost": [],
+          "effects": [
+            {
+              "type": "reveal_information",
+              "subject": "controller.servant",
+              "scope": "servant_package"
+            }
+          ],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {
+            "type": "per_game",
+            "uses": 1,
+            "scope": "this_card"
+          },
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "servant.boudica.skill.sc-boudica-1.residual",
+          "kind": "residual",
+          "printedClause": "残留",
+          "activation": {
+            "trigger": "on_card_played",
+            "opens": "immediate"
+          },
+          "conditions": [],
+          "targets": [],
+          "cost": [],
+          "effects": [],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {
+            "duration": "while_card_active",
+            "cleanup": "when_card_leaves_active_area"
+          },
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "servant.boudica.skill.sc-boudica-1.init-round",
+          "kind": "forced_trigger",
+          "printedClause": "战斗阶段：获得5点合计威力，战斗阶段结束后关闭此牌。",
+          "activation": {
+            "trigger": "on_card_played",
+            "requiresSourceState": "active"
+          },
+          "conditions": [],
+          "targets": [],
+          "cost": [],
+          "effects": [
+            {
+              "type": "store_card_value",
+              "id": "close-after-battle-round",
+              "value": 0
+            }
+          ],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "servant.boudica.skill.sc-boudica-1.opponent-close-protection",
+          "kind": "passive",
+          "printedClause": "残留：对手不能关闭你的牌。",
+          "activation": {
+            "trigger": "while_active",
+            "requiresSourceState": "active"
+          },
+          "conditions": [],
+          "targets": [],
+          "cost": [],
+          "effects": [],
+          "ruleModifiers": [
+            {
+              "rule": "card_close",
+              "operation": "forbid",
+              "scope": {
+                "controller": "self",
+                "initiator": "opponent"
+              }
+            }
+          ],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "servant.boudica.skill.sc-boudica-1.move",
+          "kind": "phase_action",
+          "printedClause": "战斗阶段：花费2点魔力，沿着箭头移动一步。",
+          "activation": {
+            "phase": "combat",
+            "opens": "controller_combat_action_window",
+            "requiresSourceState": "active"
+          },
+          "conditions": [],
+          "targets": [
+            {
+              "id": "destination",
+              "type": "location",
+              "count": {
+                "min": 1,
+                "max": 1
+              },
+              "constraints": [
+                {
+                  "type": "reachable_along_arrows",
+                  "maxSteps": 1
+                }
+              ]
+            }
+          ],
+          "cost": [
+            {
+              "type": "pay_mana",
+              "amount": 2
+            }
+          ],
+          "effects": [
+            {
+              "type": "move_player",
+              "to": "destination"
+            }
+          ],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "servant.boudica.skill.sc-boudica-1.power-and-arm-close",
+          "kind": "phase_action",
+          "printedClause": "战斗阶段：获得5点合计威力，战斗阶段结束后关闭此牌。",
+          "activation": {
+            "phase": "combat",
+            "opens": "controller_combat_action_window",
+            "requiresSourceState": "active"
+          },
+          "conditions": [],
+          "targets": [],
+          "cost": [],
+          "effects": [
+            {
+              "type": "create_modifier",
+              "modifier": {
+                "type": "power_bonus",
+                "aggregate": "total",
+                "operation": "add",
+                "amount": 5,
+                "duration": "this_round",
+                "scope": {
+                  "subject": "controller"
+                },
+                "sourceMustRemainActive": true
+              }
+            },
+            {
+              "type": "store_card_value",
+              "id": "close-after-battle-round",
+              "value": {
+                "var": "round.number"
+              }
+            }
+          ],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "servant.boudica.skill.sc-boudica-1.close-after-battle",
+          "kind": "forced_trigger",
+          "printedClause": "战斗阶段结束后关闭此牌。",
+          "activation": {
+            "trigger": "after_battle_ended",
+            "requiresSourceState": "active"
+          },
+          "conditions": [
+            {
+              "type": "lte",
+              "left": {
+                "formulaRef": "card.storedValue",
+                "id": "close-after-battle-round"
+              },
+              "right": {
+                "var": "round.number"
+              }
+            },
+            {
+              "type": "lte",
+              "left": {
+                "var": "round.number"
+              },
+              "right": {
+                "formulaRef": "card.storedValue",
+                "id": "close-after-battle-round"
+              }
+            }
+          ],
+          "targets": [],
+          "cost": [],
+          "effects": [
+            {
+              "type": "close_source_card"
+            }
+          ],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "authoringStatus": "PARTIAL_TYPED_CLAUSES_STRICT_ADMISSION_BLOCKED",
+      "source": {
+        "jsonPath": "references/fate-domination-b2f9fa1/src/content/generated/legacy-content.json#servant.boudica.skill.sc-boudica-1",
+        "sourceSha256": "f52adc1426805e9cb5908ab79eea8b0d3f2f51d589cc243e04a6a1c1ff56bb66",
+        "sourceRefs": [
+          {
+            "kind": "chm",
+            "document": "FD全卡图鉴V2.0.chm",
+            "category": "servant/english",
+            "page": "布狄卡.htm",
+            "locator": "从者/骑兵/英文版/布狄卡.htm"
+          },
+          {
+            "kind": "development-image",
+            "document": "Fate_Domination-开发版",
+            "category": "servant",
+            "page": "images/servants/布狄卡.png",
+            "locator": "servant.boudica/布狄卡"
+          }
+        ],
+        "printedTextSha256": "709125cc0d9b018add54a603b2261e25eafcc79ccef19bf28f43cde3801c17f7",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_165229_301.png",
+        "imageIndex": 2,
+        "imageSha256": "a8c389369d7a5b298e0f1b6bff8e39976caabc7d2799b1ec8c1e4b4a0d67841f",
+        "htmPath": "chm-extract/布狄卡.htm",
+        "reviewedAgainstImage": true,
+        "verifiedAssetRoot": "source-archive/source-assets",
+        "recoveredArchive": "source-archive/FD全卡图鉴V1.0.chm",
+        "versionNote": "Exact actual image text/face checked; no assumed filenameV1/V2 equivalence"
+      }
+    },
+    {
+      "id": "servant.boudica.skill.sc-boudica-2",
+      "name": "无以誓约胜利之剑",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.boudica"
+      },
+      "printedText": "当你输掉一场战斗时，失去1点战果。\n被动/前哨阶段：弃置一张【幸运】，抽一张牌。本回合获得5点合计威力，若你本回合赢得战斗，每有一名回合顺位在你之后的玩家便获得1点战果，若你没有赢得战斗，失去2点战果。",
+      "cardFace": {
+        "typeLabel": "力量/宝具",
+        "attributes": [
+          "力量",
+          "宝具"
+        ],
+        "cost": 1,
+        "basePower": 5
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "id": "servant.boudica.skill.sc-boudica-2.loss-penalty",
+          "kind": "forced_trigger",
+          "printedClause": "当你输掉一场战斗时，失去1点战果。",
+          "activation": {
+            "trigger": "after_controller_loses_battle",
+            "requiresSourceState": "active"
+          },
+          "conditions": [],
+          "targets": [],
+          "cost": [],
+          "effects": [
+            {
+              "type": "adjust_victory_points",
+              "amount": -1
+            }
+          ],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "servant.boudica.skill.sc-boudica-2.discard-luck-and-power",
+          "kind": "passive",
+          "printedClause": "被动/前哨阶段：弃置一张【幸运】，抽一张牌。本回合获得5点合计威力，若你本回合赢得战斗，每有一名回合顺位在你之后的玩家便获得1点战果，若你没有赢得战斗，失去2点战果。",
+          "activation": {
+            "phase": "advance",
+            "opens": "controller_action_window"
+          },
+          "conditions": [],
+          "targets": [
+            {
+              "id": "luck",
+              "type": "card_instance",
+              "scope": {
+                "zone": "hand",
+                "owner": "controller"
+              },
+              "count": {
+                "min": 1,
+                "max": 1
+              },
+              "constraints": [
+                {
+                  "type": "or",
+                  "conditions": [
+                    {
+                      "type": "has_card_id",
+                      "cardId": "basic.luck"
+                    },
+                    {
+                      "type": "has_card_id",
+                      "cardId": "card.luck"
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "cost": [],
+          "effects": [
+            {
+              "type": "move_card",
+              "target": "luck",
+              "to": {
+                "zone": "discard"
+              }
+            },
+            {
+              "type": "draw_cards",
+              "count": 1
+            },
+            {
+              "type": "arm_boudica_oath_round_outcome"
+            }
+          ],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "authoringStatus": "PARTIAL_TYPED_CLAUSES_STRICT_ADMISSION_BLOCKED",
+      "source": {
+        "jsonPath": "references/fate-domination-b2f9fa1/src/content/generated/legacy-content.json#servant.boudica.skill.sc-boudica-2",
+        "sourceSha256": "f52adc1426805e9cb5908ab79eea8b0d3f2f51d589cc243e04a6a1c1ff56bb66",
+        "sourceRefs": [
+          {
+            "kind": "chm",
+            "document": "FD全卡图鉴V2.0.chm",
+            "category": "servant/english",
+            "page": "布狄卡.htm",
+            "locator": "从者/骑兵/英文版/布狄卡.htm"
+          },
+          {
+            "kind": "development-image",
+            "document": "Fate_Domination-开发版",
+            "category": "servant",
+            "page": "images/servants/布狄卡.png",
+            "locator": "servant.boudica/布狄卡"
+          }
+        ],
+        "printedTextSha256": "ef349d35cbc449298017d83a48ba84a39feb7e16251fb8d788aa295d43ffaa68",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_165224_741.png",
+        "imageIndex": 3,
+        "imageSha256": "d93454d64e1775b3bc7453e2f2bd9daa9e61437f1cba962453907161202f7dd8",
+        "htmPath": "chm-extract/布狄卡.htm",
+        "reviewedAgainstImage": true,
+        "verifiedAssetRoot": "source-archive/source-assets",
+        "recoveredArchive": "source-archive/FD全卡图鉴V1.0.chm",
+        "versionNote": "Exact actual image text/face checked; no assumed filenameV1/V2 equivalence"
+      }
+    }
+  ],
+  "userConfirmedInterpretations": [],
+  "resolvedQuestions": [
+    "本张技能按原图核对，HTM实际包含同一张公共技能图；不按HTM顺序推测技能ID。",
+    "复用已验证公共技能字段，不新增effect、condition、selector或读点。",
+    "使用原图名称；参考档案的Class后缀是索引别名，不另加卡面效果。"
+  ],
+  "openQuestions": [
+    "尚未接入 servant.boudica.skill.sc-boudica-1（无以誓约守护之车轮）：需核原图及已有JSON/handler后再评审，本批不推定缺少字段。",
+    "尚未接入 servant.boudica.skill.sc-boudica-2（无以誓约胜利之剑）：需核原图及已有JSON/handler后再评审，本批不推定缺少字段。"
+  ],
+  "adapterNotes": [
+    "本包只接入1张已审公共技能，不是完整从者包；其余技能不生成空ability占位。",
+    "独立候选通道，不注册playtest生产包。",
+    "本批仅数据、测试与审计材料，冻结引擎热点不改动。",
+    "Batch02 six real source definitions: every unmapped clause explicit unsupported; no production registration/complete-role credit; original classskill/deck preserved."
+  ],
+  "authoringStatus": "THREE_SOURCE_SKILLS_PRESENT_PARTIAL_TYPED_STRICT_BLOCKED",
+  "unmappedAbilityClauses": []
+}

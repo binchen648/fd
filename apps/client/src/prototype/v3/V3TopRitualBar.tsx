@@ -1,3 +1,4 @@
+import { FdImage } from '../../components/FdImage';
 import type { V3ProjectedCard, V3SeatView, V3TableViewModel } from './v3-contracts';
 import { CommandSealCrest, ManaCrystalPip, TarotCardBackSvg } from './V3SvgOrnaments';
 
@@ -29,7 +30,7 @@ export function V3TopRitualBar({ model, onInspectCard, onSelectSeat }: V3TopRitu
           aria-label={`检视当前局势牌 ${model.activeSituation.card.name}`}
         >
           {model.activeSituation.card.imageUrl && (
-            <img
+            <FdImage
               src={model.activeSituation.card.imageUrl}
               alt={model.activeSituation.card.name ?? '局势牌'}
               className="v3-situation-card-btn__art"
@@ -78,7 +79,7 @@ function SeatCapsule({
       aria-label={`席位 ${seat.seat} ${seat.displayName}，${seat.vp} 战果，${seat.mana} 魔力${power !== null && power !== undefined ? `，威力 ${power}` : ''}`}
     >
       <div className="v3-opp-capsule__avatar-wrap">
-        <img src={seat.masterImageUrl} alt={seat.masterName} className="v3-opp-capsule__avatar" />
+        <FdImage src={seat.masterImageUrl} alt={seat.masterName} className="v3-opp-capsule__avatar" />
         <span className="v3-opp-capsule__seat">{seat.seat}</span>
       </div>
 
@@ -135,7 +136,7 @@ function SeatCapsule({
         title={seat.servantRevealed ? `已真名解放：${seat.servantName}` : '暗置从者（真名未公开）'}
       >
         {seat.servantRevealed && seat.servantImageUrl ? (
-          <img
+          <FdImage
             src={seat.servantImageUrl}
             alt={seat.servantName ?? '已解放从者'}
             className="v3-opp-capsule__servant-art"

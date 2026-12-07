@@ -1,3 +1,4 @@
+import { FdImage } from '../FdImage';
 import type {
   ArcaneCardState,
   ArcaneLocationViewModel,
@@ -41,7 +42,7 @@ export function LocationZone({
         onClick={() => onSelectPlayer(playerId)}
       >
         {player?.servantImageUrl ? (
-          <img src={player.servantImageUrl} alt='' />
+          <FdImage src={player.servantImageUrl} alt='' />
         ) : (
           <span>{player?.seat ?? playerId}</span>
         )}
@@ -88,7 +89,7 @@ export function LocationZone({
       }`}
     >
       {location.imageUrl ? (
-        <img className='location-node__image' src={location.imageUrl} alt='' />
+        <FdImage className='location-node__image' src={location.imageUrl} alt='' />
       ) : null}
       <span className='location-node__shade' aria-hidden='true' />
       <span className='location-zone__rune-frame' aria-hidden='true' />

@@ -1,3 +1,4 @@
+import { FdImage } from '../../components/FdImage';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { InspectableCard } from '../../state/playtest-fixture-loader';
@@ -40,7 +41,7 @@ export function V3OwnDiscard({cardIds,cardsById,onInspect}: {
             const card=cardsById.get(id);
             return card?<button key={id} data-card-instance={id} type="button" className="v3-proto-switcher__btn"
               aria-label={`查看弃牌 ${card.name}`} onClick={()=>{close();onInspect(card);}}>
-              {card.imageUrl&&<img src={card.imageUrl} alt="" style={{width:72,height:100,objectFit:'contain',display:'block',margin:'0 auto'}}/>}
+              {card.imageUrl&&<FdImage src={card.imageUrl} alt="" style={{width:72,height:100,objectFit:'contain',display:'block',margin:'0 auto'}}/>}
               <span>{card.name}</span>
             </button>:<span key={id}>卡牌详情未提供</span>;
           })}

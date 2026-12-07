@@ -1,3 +1,4 @@
+import { FdImage } from './FdImage';
 import type { ClientAvailableAction, InspectableCard } from '../state/playtest-fixture-loader';
 import { AvailableActionBar } from './AvailableActionBar';
 import { OverlayShell } from './arcane-table/OverlayShell';
@@ -43,7 +44,7 @@ export function CardInspectionOverlay({
       </button>
       <div className='inspection-card-art' aria-label={`${card.name} 卡面`}>
         {card.imageUrl ? (
-          <img src={card.imageUrl} alt={`${card.name}完整卡图`} />
+          <FdImage src={card.imageUrl} alt={`${card.name}完整卡图`} />
         ) : (
           <>
             <span>F/D</span>

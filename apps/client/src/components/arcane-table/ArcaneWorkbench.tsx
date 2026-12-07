@@ -1,3 +1,4 @@
+import { FdImage } from '../FdImage';
 import type { ArcaneCardState } from '../../state/arcane-table-adapter';
 import type {
   InspectableCard,
@@ -103,7 +104,7 @@ export function ArcaneWorkbench({
               <figure className='altar-crest altar-crest--master'>
                 <span className='altar-crest__avatar'>
                   {self.masterImageUrl ? (
-                    <img src={self.masterImageUrl} alt='' />
+                    <FdImage src={self.masterImageUrl} alt='' />
                   ) : (
                     <div className='workbench__portrait-fallback' aria-hidden='true'>
                       M
@@ -118,7 +119,7 @@ export function ArcaneWorkbench({
               <figure className='altar-crest altar-crest--servant'>
                 <span className='altar-crest__avatar'>
                   {self.servantImageUrl ? (
-                    <img src={self.servantImageUrl} alt='' />
+                    <FdImage src={self.servantImageUrl} alt='' />
                   ) : (
                     <div className='workbench__portrait-fallback' aria-hidden='true'>
                       S

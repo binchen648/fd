@@ -1,3 +1,4 @@
+import { FdImage } from '../../../components/FdImage';
 import { useEffect, useRef, useState } from 'react';
 import type {
   ClientAvailableAction,
@@ -200,7 +201,7 @@ export function V3Zone2SelfResidualTray({
                 title={`点击检视本家残留牌：${rc.name}`}
               >
                 <span className="v3-f05b-zone2-card__thumb">
-                  {rc.imageUrl ? <img src={rc.imageUrl} alt={rc.name} /> : <span>❖</span>}
+                  {rc.imageUrl ? <FdImage src={rc.imageUrl} alt={rc.name} /> : <span>❖</span>}
                 </span>
                 <span className="v3-f05b-zone2-card__info">
                   <span className="v3-f05b-zone2-card__name">{rc.name}</span>

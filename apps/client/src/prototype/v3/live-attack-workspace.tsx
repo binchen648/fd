@@ -1,3 +1,4 @@
+import { FdImage } from '../../components/FdImage';
 import type { ClientAvailableAction, InspectableCard } from '../../state/playtest-fixture-loader';
 
 export interface CardStageActions {
@@ -49,7 +50,7 @@ export function V3MasterAttackCards({ cards, actions, onDispatch, onInspect }: {
       const singleAction = faceUp ?? faceDown;
       return <div className="v3-master-attack-card" key={card.instanceId}>
         <button type="button" className="v3-master-attack-card__inspect" aria-label={`查看御主技能 ${card.name}`} onClick={() => onInspect(card)}>
-          {card.imageUrl && <img src={card.imageUrl} alt="" />}
+          {card.imageUrl && <FdImage src={card.imageUrl} alt="" />}
           <span>{card.name}<small>{card.cost !== undefined ? `费 ${card.cost}` : ''}{card.power !== undefined ? ` · 威 ${card.power}` : ''}</small></span>
         </button>
         {hasDualMode ? (
@@ -129,7 +130,7 @@ export function V3StagedAttackCards({
             {card ? (
               <div className={`v3-commit-slot__thumb ${isFaceDown ? 'is-face-down' : 'is-face-up'}`}>
                 {!isFaceDown && card.imageUrl ? (
-                  <img src={card.imageUrl} alt="" className="v3-commit-slot__thumb-img" />
+                  <FdImage src={card.imageUrl} alt="" className="v3-commit-slot__thumb-img" />
                 ) : (
                   <span className="v3-commit-slot__thumb-back" aria-hidden="true">✦</span>
                 )}

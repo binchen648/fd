@@ -1,3 +1,4 @@
+import { FdImage } from '../components/FdImage';
 import { useEffect, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { createPortal } from 'react-dom';
 
@@ -141,11 +142,11 @@ export function PrototypeHandAndFX({
         {/* Left: Self Master & Servant Identity + Resources */}
         <div className='bp-self-crest'>
           <div className='bp-self-avatars'>
-            <img
+            <FdImage
               src='/assets/fd/real/chm-used/masters/master-olga-marie/00.png'
               alt='御主奥尔加玛丽'
             />
-            <img
+            <FdImage
               src='/assets/fd/real/chm-used/servants/servant-drake/00.png'
               alt='从者德雷克'
             />
@@ -210,7 +211,7 @@ export function PrototypeHandAndFX({
                     onSelectCard(isSelected ? null : card.id)
                   }
                 >
-                  <img className='bp-card__art' src={card.imageUrl} alt='' />
+                  <FdImage className='bp-card__art' src={card.imageUrl} alt='' />
                   <span className='bp-card__shade' aria-hidden='true' />
                   <span className='bp-card__selected-rune' aria-hidden='true' />
                   <span className='bp-card__stats'>
@@ -234,7 +235,7 @@ export function PrototypeHandAndFX({
         >
           {activePreview ? (
             <div className='bp-inspector-card'>
-              <img src={activePreview.imageUrl} alt={`${activePreview.name}预览`} />
+              <FdImage src={activePreview.imageUrl} alt={`${activePreview.name}预览`} />
               <div className='bp-inspector-card__copy'>
                 <span className='bp-inspector-card__type'>
                   {activePreview.cardType} · {activePreview.timing}
@@ -278,7 +279,7 @@ export function PrototypeHandAndFX({
                     }px, 0) rotate(-3deg)`,
                   }}
                 >
-                  <img src={dragState.card.imageUrl} alt='' />
+                  <FdImage src={dragState.card.imageUrl} alt='' />
                   <span>{dragState.card.name}</span>
                 </div>
               ) : null}
@@ -296,7 +297,7 @@ export function PrototypeHandAndFX({
                     } as React.CSSProperties
                   }
                 >
-                  <img src={flight.card.imageUrl} alt='' />
+                  <FdImage src={flight.card.imageUrl} alt='' />
                 </div>
               ))}
             </div>,

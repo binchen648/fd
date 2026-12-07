@@ -1,3 +1,4 @@
+import { FdImage } from '../FdImage';
 import { useRef, useState } from 'react';
 
 import type { ArcaneCardState } from '../../state/arcane-table-adapter';
@@ -73,7 +74,7 @@ export function ArcaneCard({
         onClick={() => onInspect(card)}
       >
         {card.imageUrl ? (
-          <img
+          <FdImage
             className='card-surface__image'
             src={card.imageUrl}
             alt={`${card.name}卡图`}

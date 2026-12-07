@@ -1,3 +1,4 @@
+import { FdImage } from '../../components/FdImage';
 import {
   resolveProjectedCardVisibility,
   type V3ProjectedCard,
@@ -73,7 +74,7 @@ export function V3PublicCardDisplay({
             ) : (
               <>
                 {resolved.displayImageUrl ? (
-                  <img
+                  <FdImage
                     src={resolved.displayImageUrl}
                     alt={resolved.displayName}
                     className="v3-mini-pub-card__art"

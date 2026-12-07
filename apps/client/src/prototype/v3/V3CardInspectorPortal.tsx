@@ -1,3 +1,4 @@
+import { FdImage } from '../../components/FdImage';
 import { createPortal } from 'react-dom';
 import {
   resolveProjectedCardVisibility,
@@ -52,7 +53,7 @@ export function V3CardInspectorPortal({
               <TarotCardBackSvg />
             </div>
           ) : resolved.displayImageUrl ? (
-            <img
+            <FdImage
               src={resolved.displayImageUrl}
               alt={resolved.displayName}
               className="v3-inspector-card__art"

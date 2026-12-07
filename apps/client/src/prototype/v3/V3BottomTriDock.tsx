@@ -1,3 +1,4 @@
+import { FdImage } from '../../components/FdImage';
 import type React from 'react';
 import type {
   V3ProjectedCard,
@@ -56,16 +57,16 @@ export function V3BottomTriDock({
         {/* SECTION 1: Left Master Crest & Resources */}
         <section className="v3-wb-section v3-wb-master" aria-label="本家御主与资源">
           <div className="v3-master-hud__portrait-wrap">
-            <img
+            <FdImage
               src={selfSeat.masterImageUrl}
               alt={selfSeat.masterName}
-              className="v3-master-hud__avatar"
+              portraitFallback className="v3-master-hud__avatar"
             />
             {selfSeat.servantImageUrl && (
-              <img
+              <FdImage
                 src={selfSeat.servantImageUrl}
                 alt={selfSeat.servantName ?? '从者'}
-                className="v3-master-hud__servant-sub"
+                portraitFallback className="v3-master-hud__servant-sub"
                 title={`本家从者：${selfSeat.servantName}`}
               />
             )}
@@ -176,7 +177,7 @@ export function V3BottomTriDock({
                     aria-label={`手牌 ${card.name}，消耗 ${card.cost ?? 0}，威力 ${card.power ?? '-'}`}
                   >
                     {card.imageUrl && (
-                      <img src={card.imageUrl} alt={card.name ?? '手牌'} className="v3-hand-card__art" />
+                      <FdImage src={card.imageUrl} alt={card.name ?? '手牌'} className="v3-hand-card__art" />
                     )}
                     <div className="v3-hand-card__scrim" />
                     <div className="v3-hand-card__top">
@@ -235,7 +236,7 @@ export function V3BottomTriDock({
                     aria-label={`从者技能 ${skill.card.name}，消耗 ${skill.card.cost ?? 0}`}
                   >
                     {skill.card.imageUrl && (
-                      <img
+                      <FdImage
                         src={skill.card.imageUrl}
                         alt={skill.card.name ?? '技能牌'}
                         className="v3-skill-card__art"

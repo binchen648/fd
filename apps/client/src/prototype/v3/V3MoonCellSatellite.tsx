@@ -1,3 +1,4 @@
+import { FdImage } from '../../components/FdImage';
 import type {
   V3LocationView,
   V3ProjectedCard,
@@ -87,7 +88,7 @@ export function V3MoonCellSatellite({
               aria-label={`检视月之圣杯事件牌 ${ev.card.name}`}
             >
               {ev.card.imageUrl ? (
-                <img src={ev.card.imageUrl} alt={ev.card.name ?? '事件'} className="v3-moon-event-card__art" />
+                <FdImage src={ev.card.imageUrl} alt={ev.card.name ?? '事件'} className="v3-moon-event-card__art" />
               ) : (
                 <TarotCardBackSvg compact />
               )}
@@ -118,7 +119,7 @@ export function V3MoonCellSatellite({
                     aria-label={`展开玩家 ${seat.displayName} 的全部公开卡牌`}
                   >
                     <div className="v3-medallion-ring is-moon">
-                      <img src={seat.masterImageUrl} alt={seat.masterName} className="v3-medallion-avatar" />
+                      <FdImage src={seat.masterImageUrl} alt={seat.masterName} className="v3-medallion-avatar" />
                     </div>
                     <div className="v3-medallion-readout">
                       <span className="v3-medallion-name">{seat.displayName}</span>

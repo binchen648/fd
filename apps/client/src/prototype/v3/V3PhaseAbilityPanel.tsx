@@ -1,3 +1,4 @@
+import { FdImage } from '../../components/FdImage';
 import { useState } from 'react';
 import type {
   ClientAvailableAction,
@@ -162,7 +163,7 @@ export function V3PhaseAbilityPanel({
                 title={`来源牌：${sourceCard.name}`}
               >
                 {sourceCard.imageUrl && (
-                  <img src={sourceCard.imageUrl} alt="" className="v3-ability-window__source-thumb" />
+                  <FdImage src={sourceCard.imageUrl} alt="" className="v3-ability-window__source-thumb" />
                 )}
                 <span>来源：{sourceCard.name}</span>
               </button>
@@ -275,7 +276,7 @@ export function V3PhaseAbilityPanel({
                       onClick={() => onInspectCard(sourceCard)}
                       title={`检视来源卡：${sourceCard.name}`}
                     >
-                      <img src={sourceCard.imageUrl} alt={sourceCard.name} />
+                      <FdImage src={sourceCard.imageUrl} alt={sourceCard.name} />
                     </button>
                   )}
                   <div className="v3-ability-card__meta">

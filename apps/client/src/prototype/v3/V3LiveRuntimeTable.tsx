@@ -1,3 +1,4 @@
+import { FdImage } from '../../components/FdImage';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createMatchRoom, restoreMatchRoom, type MatchRoom } from '@fd/rules/match-room';
 import { projectSevenAuthoringSessionFixture, deckEntryLabel } from '../../state/seven-authoring-smoke-fixture';
@@ -71,7 +72,7 @@ export function V3CardInspector({
     <div className="v3-inspector-card" onClick={event=>event.stopPropagation()}>
       <button type="button" className="v3-inspector-card__close" onClick={onClose}>✕</button>
       <div className="v3-inspector-card__media">
-        {card.imageUrl ? <img src={card.imageUrl} alt={card.name} className="v3-inspector-card__art" /> : <TarotCardBackSvg />}
+        {card.imageUrl ? <FdImage src={card.imageUrl} alt={card.name} className="v3-inspector-card__art" /> : <TarotCardBackSvg />}
       </div>
       <div className="v3-inspector-card__details">
         <div className="v3-inspector-card__kicker">
@@ -1306,7 +1307,7 @@ export function V3LiveRuntimeTable({
               onClick={() => setInspectedCard(vm.situation!.card)}
             >
               {vm.situation.card.imageUrl && (
-                <img
+                <FdImage
                   src={vm.situation.card.imageUrl}
                   alt={vm.situation.card.name}
                   className="v3-situation-card-btn__art"
@@ -1343,7 +1344,7 @@ export function V3LiveRuntimeTable({
               >
                 <div className="v3-opp-capsule__avatar-wrap">
                   {p.masterImageUrl && (
-                    <img src={p.masterImageUrl} alt={p.masterName} className="v3-opp-capsule__avatar" />
+                    <FdImage src={p.masterImageUrl} alt={p.masterName} className="v3-opp-capsule__avatar" />
                   )}
                   <span className="v3-opp-capsule__seat">{p.seat}</span>
                 </div>
@@ -1439,7 +1440,7 @@ export function V3LiveRuntimeTable({
                         }
                       >
                         {p.servantRevealed && p.servantImageUrl ? (
-                          <img
+                          <FdImage
                             src={p.servantImageUrl}
                             alt={p.servantName}
                             className="v3-opp-capsule__servant-art"
@@ -1570,7 +1571,7 @@ export function V3LiveRuntimeTable({
                   aria-label={`真实地点 ${loc.name}`}
                 >
                   {loc.imageUrl && (
-                    <img src={loc.imageUrl} alt={loc.name} className="v3-loc-card__bg" />
+                    <FdImage src={loc.imageUrl} alt={loc.name} className="v3-loc-card__bg" />
                   )}
                   <div className="v3-loc-card__vignette" />
                   <div className="v3-loc-card__ornate-frame" aria-hidden="true" />
@@ -1638,7 +1639,7 @@ export function V3LiveRuntimeTable({
                           onClick={() => setInspectedCard(ev.card)}
                         >
                           <div className="v3-event-banner__thumb">
-                            {ev.card.imageUrl && <img src={ev.card.imageUrl} alt={ev.card.name} />}
+                            {ev.card.imageUrl && <FdImage src={ev.card.imageUrl} alt={ev.card.name} />}
                           </div>
                           <div className="v3-event-banner__info">
                             <span className="v3-event-banner__name">{ev.card.name}</span>
@@ -1780,7 +1781,7 @@ export function V3LiveRuntimeTable({
                                     title={`${fc.ownerLabel} · ${fc.name}（常驻生效 · 点击检视）`}
                                   >
                                     {!isFaceDown && fc.imageUrl ? (
-                                      <img src={fc.imageUrl} alt={fc.name} className="v3-location-field-chip__art" />
+                                      <FdImage src={fc.imageUrl} alt={fc.name} className="v3-location-field-chip__art" />
                                     ) : (
                                       <span className="v3-location-field-chip__back">◈</span>
                                     )}
@@ -1815,7 +1816,7 @@ export function V3LiveRuntimeTable({
                             <div className="v3-medallion-core">
                               <div className="v3-medallion-ring">
                                 {p.masterImageUrl && (
-                                  <img src={p.masterImageUrl} alt={p.masterName} className="v3-medallion-avatar" />
+                                  <FdImage src={p.masterImageUrl} alt={p.masterName} className="v3-medallion-avatar" />
                                 )}
                               </div>
                               <div className="v3-medallion-readout">
@@ -1861,7 +1862,7 @@ export function V3LiveRuntimeTable({
                                       aria-label={isHiddenFaceDown ? '本轮战场出牌：暗置卡' : `本轮战场出牌：${card.name}`}
                                     >
                                       {!isHiddenFaceDown && card.imageUrl ? (
-                                        <img src={card.imageUrl} alt={isHiddenFaceDown ? '暗置卡' : card.name} className="v3-mini-pub-card__art" />
+                                        <FdImage src={card.imageUrl} alt={isHiddenFaceDown ? '暗置卡' : card.name} className="v3-mini-pub-card__art" />
                                       ) : (
                                         <TarotCardBackSvg compact />
                                       )}
@@ -2086,7 +2087,7 @@ export function V3LiveRuntimeTable({
               style={{ background: 'transparent', border: 'none', padding: 0, cursor: 'pointer' }}
             >
               {selfPlayer.masterImageUrl && (
-                <img src={selfPlayer.masterImageUrl} alt={selfPlayer.masterName} className="v3-master-hud__avatar" />
+                <FdImage src={selfPlayer.masterImageUrl} alt={selfPlayer.masterName} portraitFallback className="v3-master-hud__avatar" />
               )}
               <span className="v3-master-hud__nameplate">{selfPlayer.masterName}</span>
             </button>
@@ -2301,7 +2302,7 @@ export function V3LiveRuntimeTable({
                         aria-pressed={isLegalTarget ? isTargetSelected : undefined}
                       >
                         {card.imageUrl && (
-                          <img src={card.imageUrl} alt={card.name} className="v3-hand-card__art" />
+                          <FdImage src={card.imageUrl} alt={card.name} className="v3-hand-card__art" />
                         )}
                         <div className="v3-hand-card__scrim" />
                         <div className="v3-hand-card__top">
@@ -2530,7 +2531,7 @@ export function V3LiveRuntimeTable({
                       aria-expanded={isSealedExhausted ? undefined : popoverOpen}
                     >
                       {card.imageUrl && (
-                        <img src={card.imageUrl} alt={card.name} className="v3-skill-card__art" />
+                        <FdImage src={card.imageUrl} alt={card.name} className="v3-skill-card__art" />
                       )}
                       <div className="v3-skill-card__scrim" />
                       <div className="v3-skill-card__top">
@@ -2581,7 +2582,7 @@ export function V3LiveRuntimeTable({
                       title={`${dc.name}（衍生参考卡 · 点击检视详情）`}
                     >
                       {dc.imageUrl && (
-                        <img className="v3-skill-derived-chip__thumb" src={dc.imageUrl} alt="" />
+                        <FdImage className="v3-skill-derived-chip__thumb" src={dc.imageUrl} alt="" />
                       )}
                       <span className="v3-skill-derived-chip__name">{dc.name}</span>
                     </button>

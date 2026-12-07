@@ -1,3 +1,4 @@
+import { FdImage } from '../components/FdImage';
 import type { CSSProperties } from 'react';
 
 import { LocationCardNode } from './LocationCardNode';
@@ -117,7 +118,7 @@ export function DynamicLocationStage({
             <span className='bp-core-crucible__eyebrow'>HOLY GRAIL CRUCIBLE</span>
             <strong>{template.coreVisualLabel}</strong>
             <div className='bp-core-crucible__situation'>
-              <img src='/assets/fd/cards/perfect-flow.png' alt='' />
+              <FdImage src='/assets/fd/cards/perfect-flow.png' alt='' />
               <div>
                 <b>当前局势：完美的流动</b>
                 <small>准备阶段回蓝 +2 · 魔术攻击于深山町/新都 +2 威力</small>

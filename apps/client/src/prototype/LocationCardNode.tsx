@@ -1,3 +1,4 @@
+import { FdImage } from '../components/FdImage';
 import type { CSSProperties } from 'react';
 
 import type {
@@ -97,7 +98,7 @@ export function LocationCardNode({
       onClick={() => onSelectLocation(location.id)}
     >
       {location.imageUrl ? (
-        <img className='bp-loc__bg' src={location.imageUrl} alt='' />
+        <FdImage className='bp-loc__bg' src={location.imageUrl} alt='' />
       ) : null}
       <span className='bp-loc__scrim' aria-hidden='true' />
       <span className='bp-loc__frame' aria-hidden='true' />
@@ -203,7 +204,7 @@ export function LocationCardNode({
                   }}
                   onMouseEnter={() => onHoverCard(eventToInspectableCard(ev))}
                 >
-                  <img src={ev.imageUrl} alt='' />
+                  <FdImage src={ev.imageUrl} alt='' />
                   <span>
                     <strong>{ev.name}</strong>
                     <small>+{ev.rewardVp} VP</small>
@@ -231,7 +232,7 @@ export function LocationCardNode({
                   className={`bp-occ-pill ${roleMeta.className}${occ.isSelf ? ' is-self' : ''}`}
                   title={`${occ.playerName}（${occ.servantName}）— ${roleMeta.text}`}
                 >
-                  <img src={occ.portraitUrl} alt='' />
+                  <FdImage src={occ.portraitUrl} alt='' />
                   <span className='bp-occ-pill__meta'>
                     <strong>
                       {occ.isSelf ? '你' : occ.playerName}

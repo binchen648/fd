@@ -1,3 +1,4 @@
+import { FdImage } from '../../components/FdImage';
 import type {
   CommitSlotEntry,
   CommitSlotStatus,
@@ -152,7 +153,7 @@ function CommitCardSlot({
           title="点击检视完整卡牌"
         >
           {entry.card.imageUrl && (
-            <img src={entry.card.imageUrl} alt={entry.card.name ?? '卡牌'} />
+            <FdImage src={entry.card.imageUrl} alt={entry.card.name ?? '卡牌'} />
           )}
           <span className="v3-commit-slot__badge">{slotLetter}</span>
         </button>
