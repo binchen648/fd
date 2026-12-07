@@ -78,6 +78,7 @@ function inspectableFromProjection(card: NonNullable<MatchRoomProjection['match'
     rulesSummaryZh: basic ? `基础攻击 · ${basic.attribute} · 基础威力 ${basic.power}`
       : visible ? published?.printedText ?? '此版本未提供卡牌说明。' : '暗置信息，仅后端持有。',
     revealPolicy: privateCard ? '仅本人可见' : '公开或暗置投影',
+    ...(card.currentManaCost !== undefined ? { currentManaCost: card.currentManaCost } : {}),
     ...(card.currentPower !== undefined ? { currentPower: card.currentPower } : {}),
     ...(card.requiredAdditionalPlay !== undefined ? { requiredAdditionalPlay: card.requiredAdditionalPlay } : {}),
     ...(card.playLifecycle ? { playLifecycle: card.playLifecycle } : {}),
