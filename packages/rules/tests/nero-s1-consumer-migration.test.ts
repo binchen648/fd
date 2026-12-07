@@ -1,4 +1,5 @@
-﻿import { createHash } from 'node:crypto';
+import { assertFullPlaytestArchive } from './migration-archive-assertions';
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -205,11 +206,7 @@ describe('P3 S R86 Nero s1 consumer migration', () => {
     expect(advanced.abilityRuntime!.cardState[SOURCE]?.active).toBe(true);
   });
 
-  it('keeps the standalone migration outside product pack/generated outputs', () => {
-    const manifest = readFileSync(resolve(ROOT, 'data/packs/fd-playtest-v1/pack.json'), 'utf8');
-    const generated = readFileSync(resolve(ROOT, 'data/generated/fd-playtest-v1.content-library.json'), 'utf8');
-    expect(manifest).not.toContain('data/authoring/servants/servant.nero.json');
-    expect(manifest).not.toContain(ID);
-    expect(generated).not.toContain(ID);
+  it('includes the complete Nero archive, not the standalone migration', () => {
+    assertFullPlaytestArchive(ROOT, 'servant.nero', ID);
   });
 });

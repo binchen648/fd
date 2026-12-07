@@ -1,3 +1,4 @@
+import type { PendingSkillUseProtection, SkillUseIdentity, SkillUseProtection } from './skill-use-protection';
 import type { TemporaryAttack } from './temporary-attacks';
 import type { EffectDefeat } from './effect-defeat';
 import type { LocationId } from '../schema/location';
@@ -102,6 +103,7 @@ export interface RoundPlayCounters {
 export interface BattleResultData { winners: PlayerId[]; loserIds: PlayerId[] }
 export interface BattleResult extends BattleResultData { didWin(playerId: PlayerId): boolean; isSoleWinner(playerId: PlayerId): boolean }
 export interface AbilityEvent {
+  curseGuardPlayProtection?: { useId:string; round:number; abilityIds:readonly string[]; recipientIds:readonly string[] };
   id: string; type: string; playerId?: PlayerId; sourceCardId?: string; battleResult?: BattleResultData;
   /** Server-owned battle identity facts for battle-derived trigger events. */
   battlePhaseResolutionId?: string;
@@ -136,6 +138,7 @@ export interface ResponseWindow {
 }
 export interface RuleModifier { sourceCardId: string; controllerId: PlayerId; definition: RuleNode }
 export interface OngoingEffect {
+  skillUseProtection?: SkillUseProtection;
   id: string; sourceCardId: string; abilityId: string; controllerId: PlayerId;
   starts: 'immediate' | 'next_round'; duration: string; startRound: number; expiresAtRound?: number;
   cleanup: string; ruleModifiers: RuleModifier[]; publicZones: string[]; sourceMustRemainActive?: boolean;
@@ -172,6 +175,10 @@ export interface EffectResultBinding {
   byTarget?: BoundTargetResult[];
 }
 export interface EffectContext {
+  curseGuardPlay?: { events: [AbilityEvent,AbilityEvent]; abilityIds: string[]; dark?: true };
+  /** Server-only origin and specific recipients protected from this use, not from its controller in general. */
+  skillUse?: SkillUseIdentity;
+  skillUseProtection?: SkillUseProtection;
   sourceCloseApplied?: boolean;
   branchTrace?: Array<{ branchSignature: string; selectedIndex: number }>;
   controllerId: PlayerId; sourceCardId: string; abilityId: string;
@@ -378,6 +385,7 @@ export type PendingInteractionMetadata =
   CloseOrPayChoiceInteractionMetadata | ColorTokenChoiceInteractionMetadata | VolunteerManaChoiceInteractionMetadata |
   ShopAuctionChoiceInteractionMetadata | UpkeepPayOrCloseInteractionMetadata;
 export interface PendingDecision {
+  skillUseGuard?: PendingSkillUseProtection;
   id: string; controllerId: PlayerId; target: RuleNode; candidates: string[];
   min: number; max: number; context: EffectContext; remainingEffects: RuleNode[];
   interaction?: PendingInteractionMetadata;
@@ -499,6 +507,9 @@ export interface TrustedBattleResultSnapshot {
 export interface AbilityRuntime {
   /** Private final-scoring physical card membership for post-battle selections. */
   battleBasicCardFacts?: Record<string, { round: number; battlefieldId: string; byPlayer: Record<PlayerId, string[]> }>;
+  pendingCurseGuardPlayQueue?: [AbilityEvent,AbilityEvent][];
+  pendingCurseGuardParent?: { round:number; context:EffectContext; playIndex:number };
+  pendingCurseGuardResume?: { context: EffectContext; transaction: PendingSkillUseProtection };
   structuredPlayerFlagsByPlayer?: Record<PlayerId, Record<string, number>>;
   reactionArms?: Array<{
     controllerId: PlayerId;

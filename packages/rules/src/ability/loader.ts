@@ -1,5 +1,20 @@
 import { containsTimedGlobalResourceSuppression, isAcceptedTimedGlobalResourceSuppression, TIMED_GLOBAL_RESOURCE_SUPPRESSION } from '../core/rule-overrides';
 import { firstActivationStoredValueId } from './first-activation-value';
+
+export const BRADAMANTE_RING_CARD = 'servant.bradamante.skill.sc-bradamante-2';
+export const CURSE_GUARD = 'sc-bradamante-2.curse-guard';
+export const CURSE_GUARD_MARKER = 'offer_skill_use_protection';
+
+export function isCurseGuard(cardId: string, a: AuthoringAbility): boolean {
+  return cardId === BRADAMANTE_RING_CARD && a.id === CURSE_GUARD && a.kind === 'passive' &&
+    !Object.keys(a.activation).length && !a.conditions.length && !a.targets.length && !a.cost.length &&
+    !a.ruleModifiers.length && !a.creates.length && !a.bindings?.length && !Object.keys(a.lifecycle).length &&
+    !Object.keys(a.visibility).length && Object.keys(a.responseWindow).every(key => ['order', 'passBehavior'].includes(key)) &&
+    a.limit.type === 'per_round' && a.limit.uses === 1 && a.limit.scope === 'this_card' && Object.keys(a.limit).length === 3 &&
+    a.execution.mode === 'automatic' && !a.execution.allowedOperations.length && a.effects.length === 1 &&
+    a.effects[0]?.type === CURSE_GUARD_MARKER && Object.keys(a.effects[0]).length === 1;
+}
+
 import { ARM_OPPONENT_ACTION_REACTION_COUNTER_EFFECT, HALVE_REACTION_COUNTER_AFTER_BATTLE_EFFECT,
   SPEND_REACTION_COUNTER_MOVE_ONE_EFFECT, SPEND_REACTION_COUNTER_PLAY_TOP_EFFECT, SPEND_REACTION_COUNTER_PLAY_HAND_FREE_EFFECT,
   PAY_MANA_GAIN_REACTION_COUNTER_EFFECT, DOUBLE_SOURCE_BASE_POWER_IF_MOVED_EFFECT,
@@ -874,7 +889,7 @@ const supportedTypes = new Set([
   'controller_at_battlefield', 'controller_engaged_in_battle', 'increase_this_card_mana_cost', SABER_ARM_WIN, SABER_DECLARE_WIN, ROBIN_BOW_EFFECT, ARTHUR_GROWTH, NERO_ORDER, ENKIDU_CHAINS_EFFECT, BOUDICA_OATH_ARM,  MORDRED_HELM_EFFECT, MORDRED_REFUND_EFFECT, SHUTEN_DECK_EFFECT, SHUTEN_DELIRIUM, SHUTEN_PLACE, SHUTEN_RETURN, SHUTEN_PAYOUT, 'settle_cu_participant_vp', 'schedule_deployment_on_battle_win', 'replace_location_event_from_deck',
   'controller_servant_revealed', 'choice_is', 'hide_servant_true_name', 'close_source_card',
   'controller_at_battlefield_with_exactly_one_opponent',
-  'reverse_situation_and_event_power_modifiers',
+  'reverse_situation_and_event_power_modifiers', CURSE_GUARD_MARKER,
   'controller_played_highest_cost_noble_phantasm_in_battle_this_round',
   'controller_strict_second_battle_power', 'defeat_highest_power_opponents',
   'highest_cost_noble_phantasm_cost_at_least', 'selected_count_at_least',
@@ -958,6 +973,22 @@ const supportedTypes = new Set([
 ]);
 const formulaOps = new Set(['const', 'var', 'add', 'multiply', 'min', 'ceil', 'floor', 'divide', 'count_cards', 'gt', 'lte']);
 /** FD-CANONICAL-EFFECT-IR: every rule modifier must name a rule that has a real reader. */
+function validAttackPowerWardConstraint(value: unknown, depth = 0): boolean {
+  if (!value || typeof value !== 'object' || Array.isArray(value) || depth > 16) return false;
+  const filter = node(value);
+  const only = (...keys: string[]) => Object.keys(filter).every(key => keys.includes(key));
+  switch (filter.type) {
+    case 'has_attribute': return !!str(filter.attribute) && only('type','attribute');
+    case 'has_card_id': case 'not_card_id': return !!str(filter.cardId) && only('type','cardId');
+    case 'in_zone': return ['attack_area','field','hand','skill','deck','discard','removed_from_game'].includes(str(filter.zone)) && only('type','zone');
+    case 'card_active': case 'played_this_round': case 'not_source_card': return only('type');
+    case 'not': return only('type','condition') && validAttackPowerWardConstraint(filter.condition,depth+1);
+    case 'and': case 'or': return only('type','conditions') && Array.isArray(filter.conditions) &&
+      filter.conditions.length>0 && filter.conditions.every(child=>validAttackPowerWardConstraint(child,depth+1));
+    default: return false;
+  }
+}
+
 export const ruleModifierOperations = ['add', 'set', 'ignore', 'lock', 'exclude', 'forbid', 'negate', 'require'] as const;
 export const ruleModifierRules = [
   'attack.currentPower', 'card.currentPower', 'card.manaCost', 'battle.totalPower',
@@ -2167,6 +2198,20 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
         const operationSupported = (ruleModifierOperations as readonly string[]).includes(str(m.operation)) ||
           (acceptedRewardModifier && m.operation === 'replace') ||
           (acceptedDeploymentModifier && m.operation === 'replace');
+        if ((m.rule==='attack.currentPower' || m.rule==='card.currentPower') && !['add','set'].includes(str(m.operation))) {
+          const scope=node(m.scope);
+          const duration=str(lifecycle.duration) || str(node(m.lifecycle).duration);
+          const supportedWard=m.rule==='attack.currentPower' && m.operation==='ignore' &&
+            mode==='automatic' && a.kind==='phase_action' && ['this_round','next_round'].includes(duration) &&
+            (scope.constraints===undefined || Array.isArray(scope.constraints) &&
+              scope.constraints.every(filter=>validAttackPowerWardConstraint(filter))) &&
+            ['attack_card','source_card','this_card'].includes(str(scope.object)) &&
+            (m.value===undefined || m.value===true) &&
+            (scope.subject===undefined || ['controller','self','all_players','source_card','source_card_owner',
+              'opponents_same_battlefield','engaged_opponents_same_battlefield','opponents_at_same_battlefield','opponents_same_location'].includes(str(scope.subject))) &&
+            Object.keys(scope).every(key=>['object','subject','controller','constraints'].includes(key));
+          if (!supportedWard) issue('ruleModifiers','Unsupported current-power protection or operation',id);
+        }
         if (m.rule === 'card.manaCost' && !validManaCostAuraModifier(m)) {
           issue('ruleModifiers', 'Unsupported mana-cost aura scope, filter or numeric addition', id);
         }
@@ -2264,6 +2309,8 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
         ruleModifiers: nodes(a.ruleModifiers), creates: nodes(a.creates), lifecycle,
         responseWindow: { ...response, order: 'turn_order', passBehavior: 'decline_this_window' },
         limit, visibility: node(a.visibility), execution: { mode: mode as ExecutionMode, allowedOperations: allowed } };
+      if ((id === CURSE_GUARD || candidateAbility.effects.some(e => e.type === CURSE_GUARD_MARKER)) && !isCurseGuard(cardId, candidateAbility))
+        issue('effects', 'Unsupported Curse Guard contract', id);
       if (candidateAbility.effects.some(e=>e.type==='create_modifier' && node(e.modifier).rule==='card.manaCost') &&
           (!sourceReplayCostStep(candidateAbility) || nodes(raw.abilities).filter(candidate =>
              nodes(candidate.effects).some(e => e.type === PHYSICAL_CARD_REPLAY_GROWTH_EFFECT ||

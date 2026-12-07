@@ -18,7 +18,7 @@ describe('P3-E04-A112 accepted 111 gap decomposition', () => {
     const current = buildA111Matrix({ generatedAt: '2026-09-27T00:00:00.000Z' });
     const missing = decomposition.identities.filter(row => row.gaps.includes('GENERATED_REGISTRY_MISSING'));
     expect(missing.map(row => row.canonicalIdentityId).sort()).toEqual(current.missingGeneratedRegistryIds.slice().sort());
-    expect(decomposition.gapCounts.GENERATED_REGISTRY_MISSING).toBe(80);
+    expect(decomposition.gapCounts.GENERATED_REGISTRY_MISSING).toBe(current.missingGeneratedRegistryIds.length);
     expect(decomposition.registryDiagnosisCounts.AUTHORING_SOURCE_NOT_FOUND).toBe(0);
     expect(decomposition.registryDiagnosisCounts.AUTHORING_PRESENT_BUT_NOT_REGISTERED_IN_ACTIVE_PLAYTEST_PACK).toBe(missing.length);
     expect(decomposition.registryDiagnosisCounts.PACK_SOURCE_LISTED_BUT_NOT_EMITTED).toBe(0);

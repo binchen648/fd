@@ -1,3 +1,4 @@
+import { referenceSevenServants } from '../acceptance/seven-roster-test-helpers';
 import { describe, expect, it } from 'vitest';
 import * as rules from '../../src/index';
 
@@ -235,6 +236,7 @@ function makeOzyArchive() {
 
 function setup(p1Location: 'miyama_town' | 'shinto' | 'magic_workshop' = 'miyama_town') {
   const session = rules.createMatchSession({
+    startingServantIds: referenceSevenServants,
     restorePackKind: 'trusted_authoring_fixture',
     seed: 20261126,
     humanPlayerId: 'p1',

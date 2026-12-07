@@ -59,7 +59,8 @@ describe('Selective servant production intake on the real seven-seat roster', ()
   });
   it('registers each approved incoming servant in the production pack and generated pool', () => {
     const manifest=JSON.parse(readFileSync('data/packs/fd-playtest-v1/pack.json','utf8'));
-    expect(manifest.authoringServantFiles).toHaveLength(47);
+    // Check this intake's membership, not later releases' total roster size.
+    expect(new Set(manifest.authoringServantFiles).size).toBe(manifest.authoringServantFiles.length);
     for(const id of incoming){
       expect(manifest.authoringServantFiles).toContain(`data/authoring/servants/${id}.json`);
       expect(library.rules.decks[id]).toHaveLength(12);
@@ -74,6 +75,15 @@ describe('Selective servant production intake on the real seven-seat roster', ()
     expect(library.rules.decks['servant.morgan']).toHaveLength(12);
     expect(manifest.authoringServantFiles).toContain('data/authoring/servants/servant.nitocris.playtest.json');
     expect(library.rules.decks['servant.nitocris']).toHaveLength(12);
+  });
+  it('restores the production Shuten roster with its original deck-size records', () => {
+    const roster = referenceSevenServants.map(id => id === 'servant.artoria-alt' ? 'servant.shuten' : id);
+    const session = createMatchSession({ seed: 20261129, startingServantIds: roster });
+    expect(session.state.players.some(player => player.servantCardId === 'servant.shuten')).toBe(true);
+    const deckSizes = Object.fromEntries(session.state.players.map(player => [player.id, 12]));
+    expect(session.state.modeState?.shutenStartingDeckSizes).toEqual(deckSizes);
+    expect(restoreMatchSession(JSON.parse(JSON.stringify(session.serializeSession()))).state.modeState?.shutenStartingDeckSizes)
+      .toEqual(deckSizes);
   });
   it.each(incoming)('%s initializes its exact printed skills/deck, projects and restores through normal production', (id) => {
     const archive=JSON.parse(readFileSync(`data/authoring/servants/${id}.json`,'utf8'));

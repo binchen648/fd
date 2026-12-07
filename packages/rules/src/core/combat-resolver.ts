@@ -15,7 +15,7 @@ import type { LocationDefinition } from "../schema/location";
 import type { VisibilityState } from "../schema/visibility";
 import type { ResolverResult } from "./resolver-contracts";
 import { getLocationById } from "./map-engine";
-import { calculateCardPower, classifyCardPlay, liveOngoing, subjectPlayerIds, hasActiveRuleModifier, matchingActiveRuleModifiers, processAbilityEvent, isProtectedFromOpponentEffects, okitaWeaknessHandIds, revealOkitaBattleWeakness, discardRevealedOkitaBattleWeakness } from '../ability/interpreter';
+import { calculateCardPower, classifyCardPlay, liveOngoing, subjectPlayerIds, hasActiveRuleModifier, matchingActiveRuleModifiers, processAbilityEvent, isProtectedFromOpponentEffects, protectedFromOngoingSkillUse, okitaWeaknessHandIds, revealOkitaBattleWeakness, discardRevealedOkitaBattleWeakness } from '../ability/interpreter';
 import { isAcceptedRoundActiveAttackPaidCostCombatPowerAbility, isAcceptedStaticCombatRewardDistributionAbility } from '../ability/loader';
 import { roundTotalPowerAdjustment } from '../ability/outer-god-life';
 import { clearTransientCardTransformState, getEffectiveCardAttributes } from '../ability/card-instance-state';
@@ -304,7 +304,8 @@ export function getTotalPowerBreakdowns(
       const scope = node(modifier.definition.scope);
       const subjects = subjectPlayerIds(state, scope, modifier.controllerId, ongoing.sourceCardId);
       if (!subjects.includes(participant.playerId)) continue;
-      if (isProtectedFromOpponentEffects(state, participant.playerId, modifier.controllerId)) continue;
+      if (protectedFromOngoingSkillUse(ongoing,participant.playerId) ||
+          isProtectedFromOpponentEffects(state,participant.playerId,modifier.controllerId)) continue;
       const applicable = nodes(scope.constraints).every((c) => {
         if (c.type === "opponent_has_no_terrain") return participant.terrainSlotIndex === undefined;
         if (c.type === "is_attack") return true;

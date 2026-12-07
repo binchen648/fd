@@ -16,7 +16,21 @@ describe('P3-E04-A111 current-main execution matrix', () => {
     ]);
     expect(matrix.allowedBatchOverlapIds).toEqual(matrix.acceptedBatchOverlapIds);
     expect(matrix.missingAcceptedIds).toEqual([]);
-    expect(matrix.missingGeneratedRegistryIds).toHaveLength(80);
+    // The third-batch full archives emit these previously missing accepted IDs;
+    // this changes the registry only, not the frozen accepted numerator.
+    const batch3RegistryIds = [
+      'servant.arthur.skill.sc-arthur-3', 'servant.atalanta.skill.sc-atalanta-3',
+      'servant.boudica.skill.sc-boudica-3', 'servant.chiron.skill.sc-chiron-1',
+      'servant.cu.skill.sc-cu-2', 'servant.enkidu.skill.sc-enkidu-3', 'servant.gil.skill.sc-gil-1',
+      'servant.iskandar.skill.sc-iskandar-1', 'servant.medusa.skill.sc-medusa-1',
+      'servant.mordred.skill.sc-mordred-3', 'servant.robin.skill.sc-robin-1',
+      'servant.saber.skill.sc-saber-1', 'servant.sitonai.skill.sc-sitonai-3',
+      'servant.tristan.skill.sc-tristan-3', 'servant.vlad.skill.sc-vlad-3',
+    ];
+    expect(matrix.missingGeneratedRegistryIds).toHaveLength(65);
+    for (const id of batch3RegistryIds) {
+      expect(matrix.identities.find(entry => entry.canonicalIdentityId === id)?.generatedRegistryPresent).toBe(true);
+    }
     for (const id of ['servant.hassan.skill.sc-hassan-1', 'servant.muramasa.skill.sc-muramasa-3', 'servant.stheno.skill.sc-stheno-1',
       'servant.hassanser.skill.sc-hassanser-1', 'servant.kotarou.skill.sc-kotarou-1']) {
       expect(matrix.missingGeneratedRegistryIds).not.toContain(id);

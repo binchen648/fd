@@ -1,3 +1,6 @@
+import { advanceSkillUseProtection, createSkillUseProtection, protectsFromSkillUse, readSkillUseProtectionDecision,
+  type PendingSkillUseProtection, type SkillUseProtectionCommand } from './skill-use-protection';
+import { BRADAMANTE_RING_CARD, isCurseGuard } from './loader';
 import type { RulerSealBinding } from './types';
 import { availableSkadiRunes, claimSkadiRuneUse, hasSkadiRuneUse, SKADI_RUNE_ACTION_COST, skadiRuneUnused } from './skadi-rune-use';
 import { MORGAN_AVALON_ABILITY, MORGAN_AVALON_PAYMENT, MORGAN_ORDINARY_SEAL, morganAvalonActive, morganAvalonPaymentTarget, morganAvalonQualifyingAttack, morganAvalonSealQuote, recordMorganAvalonPayment } from './morgan-avalon-advance';
@@ -576,7 +579,17 @@ function sameBattlefield(s: GameState, a: string | undefined, b: string | undefi
 }
 function context(s: GameState, sourceCardId: string, abilityId: string, event?: AbilityEvent): EffectContext {
   const physical = s.cards.find((candidate) => candidate.instanceId === sourceCardId);
-  if (physical) return { sourceCardId, abilityId, controllerId: physical.controllerPlayerId, variables: {}, selections: {}, ...(event ? { event } : {}) };
+  if (physical) {
+    const ctx: EffectContext = { sourceCardId, abilityId, controllerId: physical.controllerPlayerId, variables: {}, selections: {}, ...(event ? { event } : {}) };
+    const guard=event?.curseGuardPlayProtection;
+    if (guard && event?.sourceCardId===sourceCardId && event.playerId===physical.controllerPlayerId &&
+        guard.round===s.round.roundNumber && guard.abilityIds.includes(abilityId)) {
+      const use={id:guard.useId,round:guard.round,sourceCardId,abilityId,controllerId:physical.controllerPlayerId};
+      ctx.skillUse=use;
+      ctx.skillUseProtection={use,recipientIds:guard.recipientIds};
+    }
+    return ctx;
+  }
   const placement = eventRulePlacementByInstance(s, sourceCardId);
   if (!placement) reject('illegal_action', 'Ability source is not available');
   const ability = abilityDefinition(s, sourceCardId, abilityId);
@@ -898,6 +911,19 @@ function recordInformationInterception(s: GameState, ctx: EffectContext, effect:
 function informationBlockedForAll(s: GameState, ctx: EffectContext, effect: RuleNode, controllerId: string): boolean {
   const subjects = informationSubjectIds(s, ctx, effect);
   return subjects.length > 0 && subjects.every((id) => isProtectedFromOpponentEffects(s, id, controllerId));
+}
+
+/** A settled protection follows the authenticated effect origin, not the actor's other skills. */
+function isProtectedFromThisSkillUse(ctx: EffectContext, recipientId: string): boolean {
+  const use = ctx.skillUse;
+  return !!use && use.controllerId === ctx.controllerId &&
+    use.sourceCardId === ctx.sourceCardId && use.abilityId === ctx.abilityId &&
+    protectsFromSkillUse(ctx.skillUseProtection, use, recipientId);
+}
+
+function isProtectedFromEffectContext(s: GameState, ctx: EffectContext, recipientId: string): boolean {
+  return isProtectedFromThisSkillUse(ctx, recipientId) ||
+    isProtectedFromOpponentEffects(s, recipientId, ctx.controllerId);
 }
 
 export function isProtectedFromOpponentEffects(s: GameState, protectedPlayerId: string, sourceControllerId: string): boolean {
@@ -1357,6 +1383,12 @@ function ongoingRetained(s: GameState, o: OngoingEffect): boolean {
       !!runtime(s).pendingDecision || runtime(s).responseWindows.length > 0 || runtime(s).hostRequests.length > 0) &&
     (o.expiresAtRound === undefined || s.round.roundNumber < o.expiresAtRound);
 }
+export function protectedFromOngoingSkillUse(o: OngoingEffect, recipientId:string):boolean {
+  const protection=o.skillUseProtection;
+  return !!protection && protectsFromSkillUse(protection,{id:protection.use.id,round:o.startRound,
+    sourceCardId:o.sourceCardId,abilityId:o.abilityId,controllerId:o.controllerId},recipientId);
+}
+
 export function liveOngoing(s: GameState): OngoingEffect[] {
   return runtime(s).ongoingEffects.filter(o =>
     ongoingRetained(s, o) &&
@@ -1472,6 +1504,19 @@ export function applyMorganAvalonAttackAttributes(s:GameState,sourceId:string):v
   physical.attributeOverrideExpiresAtRound=s.round.roundNumber;
 }
 
+function currentPowerModifierContext(s: GameState, source: CardInstance, modifier: OngoingEffect['ruleModifiers'][number]): EffectContext | undefined {
+  const m = modifier.definition; const scope = node(m.scope);
+  if (!modifierControllerApplies(s,modifier.controllerId,source,scope)) return undefined;
+  if (['source_card','this_card'].includes(str(scope.object)) && modifier.sourceCardId!==source.instanceId) return undefined;
+  if (scope.object==='attack_card' && !isAttack(definition(s,source.instanceId))) return undefined;
+  const detached = !s.cards.some(candidate=>candidate.instanceId===modifier.sourceCardId) &&
+    !!dissolvedTemporarySource(s,modifier.sourceCardId);
+  const ctx: EffectContext = detached
+    ? { controllerId:modifier.controllerId,sourceCardId:modifier.sourceCardId,abilityId:'',variables:{},selections:{} }
+    : context(s,modifier.sourceCardId,'');
+  return nodes(scope.constraints).every(c=>constraint(s,ctx,source,c)) ? ctx : undefined;
+}
+
 export function calculateCardPower(s: GameState, sourceId: string, environmentalPower = 0): { value: number; lines: CalculationLine[] } {
   if (runtime(s).cardState[sourceId]?.faceDown) return { value: 0, lines: [{ label: '暗置攻击无伤害结算', value: 0 }] };
   const source = card(s, sourceId); const d = definition(s, sourceId);
@@ -1534,21 +1579,17 @@ export function calculateCardPower(s: GameState, sourceId: string, environmental
       }
     }
   }
+  const ignoresOpposingCurrentPower = isAttack(d) && modifiers.some(modifier =>
+    modifier.definition.rule==='attack.currentPower' && modifier.definition.operation==='ignore' &&
+    currentPowerModifierContext(s,source,modifier)!==undefined);
   for (const modifier of modifiers) {
     const m = modifier.definition; const scope = node(m.scope);
-    // Only card-scoped power rules feed per-card power; battle.totalPower is read by the resolver.
-    if (m.rule !== 'card.currentPower' && m.rule !== 'attack.currentPower') continue;
-
-    if (!modifierControllerApplies(s, modifier.controllerId, source, scope)) continue;
-    if (isProtectedFromOpponentEffects(s, source.controllerPlayerId, modifier.controllerId)) continue;
-    if (scope.object === 'source_card' && modifier.sourceCardId !== sourceId) continue;
-    if (scope.object === 'attack_card' && !isAttack(d)) continue;
-    const detached = !s.cards.some(candidate => candidate.instanceId === modifier.sourceCardId) &&
-      !!dissolvedTemporarySource(s, modifier.sourceCardId);
-    const ctx = detached
-      ? { controllerId: modifier.controllerId, sourceCardId: modifier.sourceCardId, abilityId: '', variables: {}, selections: {} }
-      : context(s, modifier.sourceCardId, '');
-    if (!nodes(scope.constraints).every(c => constraint(s, ctx, source, c))) continue;
+    // Ignore is a guard, not an arithmetic operation. Aggregate/environmental power is separate.
+    if ((m.rule!=='card.currentPower' && m.rule!=='attack.currentPower') || m.operation==='ignore') continue;
+    if (ignoresOpposingCurrentPower && source.controllerPlayerId!==modifier.controllerId) continue;
+    if (isProtectedFromOpponentEffects(s,source.controllerPlayerId,modifier.controllerId)) continue;
+    const ctx = currentPowerModifierContext(s,source,modifier);
+    if (!ctx) continue;
     const amount = numeric(s, ctx, m.value);
     if (m.operation === 'set') result.value = amount;
     else if (m.operation === 'add') result.value += amount;
@@ -3925,12 +3966,289 @@ function hasPendingDecisionReadShape(decision: PendingDecision | undefined): dec
   return !!decision && isPlainRecord(decision.target) && isPlainRecord(decision.context);
 }
 
+const CURSE_GUARD_TARGET = 'curse_guard_skill_use';
+const CURSE_GUARD_HIDDEN_USE = 'opaque-face-down-skill-use';
+const curseGuardLabels = { ask:'询问是否支付 2 点魔力', pass:'不发动', pay:'支付 2 点魔力', refuse:'不支付' } as const;
+
+function curseGuardAbility(s: GameState, sourceId: string): AuthoringAbility | undefined {
+  const c = s.cards.find(c => c.instanceId === sourceId && c.definitionId === BRADAMANTE_RING_CARD &&
+    ['hand','skill','attack_area'].includes(c.zone));
+  if (!c || (c.zone === 'attack_area' && !active(s, c.instanceId) && !runtime(s).cardState[c.instanceId]?.faceDown)) return;
+  return definition(s,sourceId)?.abilities.find(a => isCurseGuard(c.definitionId,a));
+}
+
+function isGuardableSkillEffect(a:AuthoringAbility,e:RuleNode):boolean {
+  if (e.type===TIMED_GLOBAL_RESOURCE_SUPPRESSION) return isAcceptedTimedGlobalResourceSuppression(a);
+  if (['adjust_mana','adjust_victory_points','adjust_command_seals'].includes(str(e.type))) {
+    return typeof e.targetRef==='string' && Number.isSafeInteger(e.amount) &&
+      a.targets.some(t=>t.id===e.targetRef && t.type==='player');
+  }
+  const declared=(ref:unknown,type:string)=>typeof ref==='string' && a.targets.some(t=>t.id===ref && t.type===type);
+  if (e.type==='move_player') return declared(e.targetRef,'player') && typeof e.to==='string' && !!e.to &&
+    Object.keys(e).every(k=>['type','targetRef','to','bind'].includes(k));
+  if (e.type==='close_cards') return declared(e.target,'card_instance') &&
+    Object.keys(e).every(k=>['type','target','bind'].includes(k));
+  if (e.type==='draw_cards') return declared(e.targetRef,'player') && Number.isSafeInteger(e.count) && Number(e.count)>=0 &&
+    Object.keys(e).every(k=>['type','targetRef','count'].includes(k));
+  if (e.type==='steal_vp') return declared(e.target,'player') && Number.isSafeInteger(e.amount) && Number(e.amount)>0 &&
+    Object.keys(e).every(k=>['type','target','amount','bind'].includes(k));
+  if (e.type==='move_card') {
+    const to=node(e.to);
+    return declared(e.target,'card_instance') && Object.keys(to).length===1 &&
+      ['hand','discard','removed_from_game','deck'].includes(str(to.zone)) &&
+      (e.face===undefined || e.face==='face_up' || e.face==='face_down') &&
+      (e.activate===undefined || e.activate===true) && (e.deactivate===undefined || e.deactivate===true) &&
+      Object.keys(e).every(k=>['type','target','to','bind','face','activate','deactivate'].includes(k));
+  }
+  if (e.type==='opponents_random_discard') return Number.isSafeInteger(e.count) && Number(e.count)>0 &&
+    Object.keys(e).every(k=>['type','count','bind'].includes(k));
+  if (e.type==='apply_defeat_status') return declared(e.targetRef,'player') &&
+    (e.includeController===undefined || typeof e.includeController==='boolean') &&
+    Object.keys(e).every(k=>['type','targetRef','includeController'].includes(k));
+  const modifier=node(e.modifier);
+  // Only this existing modifier consumer understands lasting per-recipient protection.
+  return e.type==='create_modifier' && Object.keys(e).every(k=>['type','modifier','bind'].includes(k)) &&
+    modifier.type==='power_bonus' && modifier.aggregate==='total' &&
+    ['add','set'].includes(str(modifier.operation)) && Number.isSafeInteger(modifier.amount) &&
+    ['this_round','next_round'].includes(str(modifier.duration)) &&
+    Object.keys(modifier).every(k=>['id','type','aggregate','operation','amount','duration','scope'].includes(k)) &&
+    Object.keys(node(modifier.scope)).length===1 &&
+    ['all_players','opponents_same_battlefield','opponents_same_location'].includes(str(node(modifier.scope).subject));
+}
+
+/** Bounded gateway: only effects whose actual recipient-specific consumers are wired. */
+function isGuardableDirectSkill(s: GameState, ctx: EffectContext, a: AuthoringAbility | undefined): a is AuthoringAbility {
+  const source = s.cards.find(c => c.instanceId === ctx.sourceCardId && c.controllerPlayerId === ctx.controllerId);
+  const d = source && definition(s, source.instanceId);
+  return !!source && !!d && ['servant_skill','master_skill'].includes(d.cardType) &&
+    !!a && a.kind === 'phase_action' && a.execution.mode === 'automatic' &&
+    a.cost.length <= 1 && a.cost.every(c=>c.type==='pay_mana' && Object.keys(c).length===2 &&
+      Number.isSafeInteger(c.amount) && Number(c.amount)>=0) &&
+    !a.creates.length && !a.ruleModifiers.length && !Object.keys(a.lifecycle).length &&
+    !Object.keys(a.visibility).length && !Object.keys(ctx.variables).length &&
+    a.effects.length > 0 && a.effects.every(e=>isGuardableSkillEffect(a,e));
+}
+
+function makeCurseGuardDecision(s: GameState, ctx: EffectContext, x: PendingSkillUseProtection): PendingDecision | undefined {
+  const payer = s.players.find(p => p.id === ctx.controllerId && p.status === 'active');
+  if (!payer) return;
+  const d = readSkillUseProtectionDecision(x, s.round.roundNumber, payer.mana);
+  if (!d) return;
+  return {id:d.id, controllerId:d.actorId, target:{id:CURSE_GUARD_TARGET,type:'choice',count:{min:1,max:1},
+    options:d.options.map(id=>({id,label:curseGuardLabels[id]}))}, candidates:[...d.options],
+    min:1,max:1,context:ctx,remainingEffects:[],skillUseGuard:x};
+}
+
+function validCurseGuardDecision(s: GameState, d: PendingDecision): boolean {
+  const x = d.skillUseGuard;
+  if (!x || d.target.id !== CURSE_GUARD_TARGET || !x.use || !Array.isArray(x.offers) ||
+      x.offers.length > s.players.length - 1 || !Array.isArray(x.recipientIds) || !Number.isSafeInteger(x.index) || x.index < 0 || x.index >= x.offers.length ||
+      !['offer','payment'].includes(x.stage) || x.use.round !== s.round.roundNumber ||
+      x.use.sourceCardId !== d.context.sourceCardId || x.use.abilityId !== d.context.abilityId ||
+      x.use.controllerId !== d.context.controllerId || typeof x.use.id !== 'string' || !x.use.id.startsWith('skill-use-') ||
+      d.context.skillUse !== undefined || d.context.skillUseProtection !== undefined ||
+      d.context.event !== undefined || Object.keys(d.context.selections).length > 0 ||
+      x.offers.some(o=>!o || typeof o.protectorId !== 'string' || typeof o.sourceCardId !== 'string') ||
+      new Set(x.recipientIds).size !== x.recipientIds.length) return false;
+  const ability = definition(s,d.context.sourceCardId)?.abilities.find(a=>a.id===d.context.abilityId);
+  if (!validCurseGuardSkillOrigin(s,d.context,ability) || new Set(x.offers.map(o=>o?.protectorId)).size !== x.offers.length) return false;
+  const guard = x.offers[x.index];
+  const source = guard && s.cards.find(c=>c.instanceId===guard.sourceCardId && c.controllerPlayerId===guard.protectorId);
+  const sourceAbility = source && curseGuardAbility(s,source.instanceId);
+  if (!guard || !source || !sourceAbility || guard.protectorId===x.use.controllerId ||
+      !s.players.some(p=>p.id===guard.protectorId && p.status==='active') ||
+      abilityLimitReached(s,source.instanceId,sourceAbility) !== (x.stage==='payment') ||
+      !x.recipientIds.every(id=>x.offers.slice(0,x.index).some(o=>o?.protectorId===id))) return false;
+  return exactRestoreValue(d,makeCurseGuardDecision(s,d.context,x));
+}
+
+function hasCommittedGuardedSkill(s: GameState, ctx: EffectContext): boolean {
+  return runtime(s).usedAbilities[phaseAbilityUseKey(s,ctx.sourceCardId,ctx.abilityId)] === s.round.roundNumber;
+}
+
+function validCurseGuardSkillOrigin(s:GameState,ctx:EffectContext,ability:AuthoringAbility|undefined):boolean {
+  if (!ctx.curseGuardPlay) return isGuardableDirectSkill(s,ctx,ability) && hasCommittedGuardedSkill(s,ctx);
+  const play=ctx.curseGuardPlay;
+  if (!Array.isArray(play.events) || !validCurseGuardPlayPair(s,play.events) || !Array.isArray(play.abilityIds) ||
+      play.events[0].sourceCardId!==ctx.sourceCardId || play.events[0].playerId!==ctx.controllerId) return false;
+  const dark=isCurseGuardDarkPair(play.events);
+  if (dark) return play.dark===true && ctx.abilityId===CURSE_GUARD_HIDDEN_USE && play.abilityIds.length===0;
+  if (play.dark!==undefined) return false;
+  const ids=directGuardablePlayAbilityIds(s,ctx.sourceCardId);
+  return ids.length>0 && ctx.abilityId===ids[0] && exactPlayerArray(ids,play.abilityIds);
+}
+
+function startCurseGuardForCommittedUse(s: GameState, ctx: EffectContext): boolean {
+  if (!runtime(s).pack.cards[BRADAMANTE_RING_CARD]) return false;
+  const actors = [...s.players].filter(p=>p.status==='active' && p.id!==ctx.controllerId).sort((a,b)=>a.seat-b.seat);
+  const offers = actors.flatMap(p=>{
+    const source = s.cards.find(c=>{
+      const guard = c.controllerPlayerId===p.id && curseGuardAbility(s,c.instanceId);
+      return guard && !abilityLimitReached(s,c.instanceId,guard);
+    });
+    return source ? [{protectorId:p.id,sourceCardId:source.instanceId}] : [];
+  });
+  if (!offers.length) return false;
+  const r = runtime(s);
+  const use = {id:nextId(s,'skill-use'),round:s.round.roundNumber,controllerId:ctx.controllerId,sourceCardId:ctx.sourceCardId,abilityId:ctx.abilityId};
+  r.pendingCurseGuardResume={ context:structuredClone(ctx), transaction:createSkillUseProtection(use,offers,new Set()) };
+  resumeCurseGuardAfterNestedWork(s);
+  return true;
+}
+
+function settleCurseGuardChoice(s:GameState,d:PendingDecision,actor:string,selected:string[]):void {
+  const x=d.skillUseGuard;
+  if (!x || !validCurseGuardDecision(s,d) || !Array.isArray(selected) || selected.length!==1 || !d.candidates.includes(selected[0]!))
+    reject('illegal_decision','Curse Guard choice is no longer available');
+  const p=player(s,x.use.controllerId);
+  const step=advanceSkillUseProtection(x,s.round.roundNumber,p.mana,{type:selected[0] as SkillUseProtectionCommand['type'],actorId:actor,decisionId:d.id});
+  if (!step) reject('illegal_decision','Invalid Curse Guard choice');
+  const r=runtime(s);
+  delete r.pendingDecision;
+  if (step.consumeRoundUseFor) {
+    const source=x.offers[x.index]!.sourceCardId;
+    const a=curseGuardAbility(s,source);
+    if (!a) reject('invalid_source','Curse Guard source is unavailable');
+    const key=abilityUsageKey(s,source,a,'per_round');
+    r.abilityUsage[key]=(r.abilityUsage[key]??0)+1;
+    if (d.context.curseGuardPlay?.dark) {
+      recordCardExposure(s,source,'private_viewers',[step.consumeRoundUseFor,x.use.controllerId],true);
+    } else recordCardExposure(s,source,'public',[],true);
+  }
+  // Commit the transaction continuation before spending: native mana listeners may
+  // require their own response window before the interrupted skill can continue.
+  r.pendingCurseGuardResume={context:d.context,transaction:step.pending};
+  if (step.manaPayment) spendMana(s,step.manaPayment.playerId,step.manaPayment.amount);
+  resumeCurseGuardAfterNestedWork(s);
+}
+
+export function isCanonicalCurseGuardResume(s: GameState): boolean {
+  const saved = s.abilityRuntime?.pendingCurseGuardResume;
+  if (saved === undefined) return true;
+  if (!saved || typeof saved !== 'object' || !saved.context || !saved.transaction) return false;
+  const {context:ctx,transaction:x}=saved;
+  if (!x.use || !Array.isArray(x.offers) || !Array.isArray(x.recipientIds) ||
+      !Number.isSafeInteger(x.index) || x.index<0 || x.index>x.offers.length ||
+      x.offers.length===0 || x.offers.length>=s.players.length ||
+      typeof x.use.id!=='string' || !/^skill-use-\d+$/.test(x.use.id) ||
+      x.use.round!==s.round.roundNumber || x.use.controllerId!==ctx.controllerId ||
+      x.use.sourceCardId!==ctx.sourceCardId || x.use.abilityId!==ctx.abilityId ||
+      !ctx.variables || !ctx.selections || Object.keys(ctx.selections).length ||
+      ctx.event!==undefined || ctx.skillUse!==undefined || ctx.skillUseProtection!==undefined ||
+      (x.stage==='settled')!==(x.index===x.offers.length) ||
+      new Set(x.recipientIds).size!==x.recipientIds.length ||
+      x.offers.some(o=>!o || typeof o.protectorId!=='string' || typeof o.sourceCardId!=='string') ||
+      new Set(x.offers.map(o=>o.protectorId)).size!==x.offers.length ||
+      x.offers.some(o=>o.protectorId===ctx.controllerId || !s.players.some(p=>p.id===o.protectorId) ||
+        !s.cards.some(c=>c.instanceId===o.sourceCardId && c.definitionId===BRADAMANTE_RING_CARD)) ||
+      !x.recipientIds.every(id=>x.offers.slice(0,x.index).some(o=>o.protectorId===id))) return false;
+  const ability=definition(s,ctx.sourceCardId)?.abilities.find(a=>a.id===ctx.abilityId);
+  if (!validCurseGuardSkillOrigin(s,ctx,ability)) return false;
+  if (x.stage==='settled') return true;
+  return (x.stage==='offer' || x.stage==='payment') && !!makeCurseGuardDecision(s,ctx,x);
+}
+
+function resumeCurseGuardAfterNestedWork(s: GameState): void {
+  const r=runtime(s);
+  const saved=r.pendingCurseGuardResume;
+  if (!saved || r.pendingDecision || r.responseWindows.length || r.hostRequests.length) return;
+  if (!isCanonicalCurseGuardResume(s)) reject('resolution_failed','Invalid interrupted skill continuation');
+  const {context:ctx,transaction:x}=saved;
+  delete r.pendingCurseGuardResume;
+  if (x.stage!=='settled') {
+    const next=makeCurseGuardDecision(s,ctx,x);
+    if (!next || !validCurseGuardDecision(s,next)) reject('resolution_failed','Curse Guard source changed during resolution');
+    r.pendingDecision=next;
+    return;
+  }
+  if (ctx.curseGuardPlay) {
+    // An actual face-down use may be answered, but it must not manufacture the
+    // ordinary face-up activation events or expose the source card.
+    if (ctx.curseGuardPlay.dark) {
+      for (const e of ctx.curseGuardPlay.events) runtime(s).processedEvents.push(e.id);
+      return;
+    }
+    const guard={useId:x.use.id,round:x.use.round,abilityIds:ctx.curseGuardPlay.abilityIds,recipientIds:x.recipientIds};
+    for (const e of ctx.curseGuardPlay.events) processEvent(s,{...e,curseGuardPlayProtection:guard});
+    return;
+  }
+  const a=abilityDefinition(s,ctx.sourceCardId,ctx.abilityId);
+  finishCommittedAbility(s,{...ctx,skillUse:x.use,skillUseProtection:{use:x.use,recipientIds:x.recipientIds}},a);
+}
+
+function directGuardablePlayAbilityIds(s: GameState, sourceId:string): string[] {
+  const def=definition(s,sourceId);
+  if (!def || !['servant_skill','master_skill'].includes(def.cardType)) return [];
+  const play=def.abilities.filter(a=>['on_use_declared','on_card_played'].includes(str(a.activation.trigger)));
+  // Do not advertise the passive for unverified or continuously installed effects.
+  if (!play.length || !play.every(a=>a.kind==='forced_trigger' && a.execution.mode==='automatic' &&
+    !a.cost.length && !a.creates.length && !a.ruleModifiers.length && !Object.keys(a.lifecycle).length &&
+    !Object.keys(a.visibility).length && a.effects.length>0 && a.effects.every(e=>isGuardableSkillEffect(a,e)))) return [];
+  return play.map(a=>a.id);
+}
+
+function isCurseGuardDarkPair(pair:[AbilityEvent,AbilityEvent]):boolean {
+  return pair[0].playedCards?.some(c=>c.instanceId===pair[0].sourceCardId && c.faceDown)===true;
+}
+
+function guardSkillCardType(type:string|undefined):boolean {
+  return type==='servant_skill' || type==='master_skill';
+}
+
+function validCurseGuardPlayPair(s:GameState,pair:readonly AbilityEvent[]):pair is [AbilityEvent,AbilityEvent] {
+  if (pair.length!==2) return false;
+  const [declare,play]=pair;
+  if (!declare || !play || !/^declare-\d+$/.test(declare.id) || !/^play-\d+$/.test(play.id) ||
+      declare.type!=='on_use_declared' || play.type!=='on_card_played' ||
+      declare.playerId!==play.playerId || declare.sourceCardId!==play.sourceCardId ||
+      !declare.sourceCardId || !declare.playerId || !Array.isArray(declare.playedCards) ||
+      !exactRestoreValue(declare.playedCards,play.playedCards) ||
+      declare.curseGuardPlayProtection || play.curseGuardPlayProtection ||
+      runtime(s).processedEvents.includes(declare.id) || runtime(s).processedEvents.includes(play.id)) return false;
+  const physical=s.cards.find(c=>c.instanceId===declare.sourceCardId);
+  const witness=declare.playedCards.find(c=>c?.instanceId===declare.sourceCardId);
+  const state=physical && runtime(s).cardState[physical.instanceId];
+  return !!physical && !!witness && typeof witness.faceDown==='boolean' && witness.controllerId===declare.playerId &&
+    witness.cardType===definition(s,physical.instanceId)?.cardType &&
+    (!witness.faceDown || (guardSkillCardType(witness.cardType) && physical.controllerPlayerId===declare.playerId &&
+      physical.zone==='attack_area' && !!state?.faceDown && !state.active)) &&
+    state?.playedRound===s.round.roundNumber;
+}
+
+export function isCanonicalCurseGuardPlayQueue(s:GameState): boolean {
+  const rows=s.abilityRuntime?.pendingCurseGuardPlayQueue;
+  return rows===undefined || Array.isArray(rows) && rows.length>0 && rows.length<=2 &&
+    rows.every(pair=>Array.isArray(pair) && validCurseGuardPlayPair(s,pair)) &&
+    new Set(rows.flat().map(e=>e.id)).size===rows.length*2;
+}
+
+function drainCurseGuardPlayQueue(s: GameState):void {
+  const r=runtime(s);
+  while (r.pendingCurseGuardPlayQueue?.length && !r.pendingDecision && !r.responseWindows.length &&
+      !r.hostRequests.length && !r.pendingCurseGuardResume) {
+    if (!isCanonicalCurseGuardPlayQueue(s)) reject('resolution_failed','Invalid skill play continuation');
+    const pair=r.pendingCurseGuardPlayQueue.shift()!;
+    if (!r.pendingCurseGuardPlayQueue.length) delete r.pendingCurseGuardPlayQueue;
+    const d=pair[0];
+    const dark=isCurseGuardDarkPair(pair);
+    const abilityIds=dark?[]:directGuardablePlayAbilityIds(s,d.sourceCardId!);
+    const id=dark?CURSE_GUARD_HIDDEN_USE:abilityIds[0];
+    const physical=s.cards.find(c=>c.instanceId===d.sourceCardId && c.controllerPlayerId===d.playerId);
+    if (id && physical && (dark || active(s,physical.instanceId))) {
+      const ctx=context(s,physical.instanceId,id);
+      ctx.curseGuardPlay={events:pair,abilityIds,...(dark?{dark:true as const}:{})};
+      if (startCurseGuardForCommittedUse(s,ctx)) return;
+    }
+    if (!dark) for (const e of pair) processEvent(s,e);
+  }
+}
+
 export function getLegalActions(s: GameState, playerId: string): LegalAction[] {
   const r = runtime(s); const p = s.players.find(p => p.id === playerId); if (!p || p.status !== 'active') return [];
   const pending = r.pendingDecision;
   if (pending) {
     if (pending.controllerId !== playerId || !hasPendingDecisionReadShape(pending)) return [];
-    const projectedCandidates = pending.context.abilityId===SKADI_HURRICANE ? skadiHurricaneDecisionOptions(s,pending) : pending.context.abilityId===CARMILLA_TORTURE ? carmillaDarkSlots(s,pending.context) : pending.target.id === MOLAY_CLOSE_TARGET ? molayCloseOptions(s,pending.context) : pending.target.id === RYOUMA_EXTRA_PLAY ? ryoumaExtraPlayOptions(s,pending.context) : pending.target.id === RYOUMA_DRAGON_DISCARD ? ryoumaDiscardOptions(s, playerId) : isNurseryGriefDecision(pending) ? nurseryGriefPendingOptions(s, pending) : pending.interaction ? pending.candidates : candidates(s, pending.context, pending.target);
+    const projectedCandidates = pending.context.abilityId===SKADI_HURRICANE ? skadiHurricaneDecisionOptions(s,pending) : pending.context.abilityId===CARMILLA_TORTURE ? carmillaDarkSlots(s,pending.context) : pending.target.id === MOLAY_CLOSE_TARGET ? molayCloseOptions(s,pending.context) : pending.target.id === RYOUMA_EXTRA_PLAY ? ryoumaExtraPlayOptions(s,pending.context) : pending.target.id === RYOUMA_DRAGON_DISCARD ? ryoumaDiscardOptions(s, playerId) : isNurseryGriefDecision(pending) ? nurseryGriefPendingOptions(s, pending) : (pending.interaction || pending.skillUseGuard) ? pending.candidates : candidates(s, pending.context, pending.target);
     return pending.controllerId === playerId
       ? [{ type: 'choose_target', decisionId: pending.id, candidates: [...projectedCandidates], min: pending.min, max: pending.max }]
       : [];
@@ -4595,8 +4913,12 @@ function installCreatedPowerModifier(s: GameState, ctx: EffectContext, effect: R
   const retainSettledPower = !!runtime(s).cardState[ctx.sourceCardId]?.temporaryAttack?.copiedFrom &&
     subject !== 'source_card' && modifier.sourceMustRemainActive !== true && duration === 'this_round' && ['add', 'set'].includes(operation) && Number.isFinite(amount);
   if (aggregate === 'total') {
+    // This belongs to the installed effect, not the caster, card, or player in general.
+    const skillUseProtection=ctx.skillUseProtection && ctx.skillUseProtection.recipientIds
+      .filter(id=>isProtectedFromThisSkillUse(ctx,id));
     runtime(s).ongoingEffects.push({
       id: nextId(s, 'created-total-power'), sourceCardId: ctx.sourceCardId, abilityId: ctx.abilityId, controllerId: ctx.controllerId,
+      ...(ctx.skillUse && skillUseProtection?.length ? {skillUseProtection:{use:{...ctx.skillUse},recipientIds:skillUseProtection}} : {}),
       starts, duration, startRound: s.round.roundNumber, expiresAtRound: modifierExpiresAtRound,
       cleanup: retainSettledPower ? '' : 'expire_after_duration', sourceMustRemainActive: modifier.sourceMustRemainActive === true,
       ruleModifiers: [{
@@ -5541,7 +5863,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       if (ids.some(id => player(s, id).status !== 'active' || player(s, id).locationId !== battlefieldId)) {
         reject('illegal_target', 'Defeat target left the battlefield');
       }
-      const targetPlayerIds = ids.filter(id => !immuneToEffectDefeat(s, id, battlefieldId) && !isProtectedFromOpponentEffects(s, id, p.id));
+      const targetPlayerIds = ids.filter(id => !immuneToEffectDefeat(s, id, battlefieldId) && !isProtectedFromEffectContext(s,ctx,id));
       recordDirectEffectDefeat(s, ctx, battlefieldId, targetPlayerIds);
       break;
     }
@@ -5720,7 +6042,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
         const ref = str(effect.targetRef);
         const targetIds = resolveDrawTargetPlayerIds(s, ctx, a, effect, ref);
         for (const targetId of targetIds) {
-          if (player(s, targetId).status !== 'active') continue;
+          if (player(s, targetId).status !== 'active' || isProtectedFromThisSkillUse(ctx, targetId)) continue;
           drawCardsWithAutomaticRecycle(s, ctx, count, [], undefined, targetId);
         }
       } else {
@@ -5767,19 +6089,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       playBatch(s, p.id, [{ type: 'play_card', cardInstanceId: skillId }], 'effect', false, false, ['skill'], true, discount);
       break;
     }
-    case 'play_selected_cards': {
-      const selected=ctx.selections[str(effect.target)]??[];
-      if (neroFireRoute(s,ctx,a)) {
-        const powers=selected.map(id=>neroAttackBasePower(s,p.id,id));
-        if (powers.some(value=>value===undefined) || new Set(powers).size!==powers.length) {
-          reject('illegal_target','选择的攻击牌必须具有两两不同的基本威力');
-        }
-      }
-      if (selected.length || !neroFireRoute(s,ctx,a)) playBatch(s, p.id, selected.map(cardInstanceId =>
-        ({ type: 'play_card', cardInstanceId, ...(effect.face === 'face_down' ? { faceDown: true } : {}) })),
-        'effect', false, false, ['hand', 'skill'], false, id => fierceMarchDiscount(s, ctx, effect, id));
-      break;
-    }
+    case 'play_selected_cards': playSelectedAbilityCards(s,ctx,effect); break;
     case 'play_card_group': {
       const selected = ctx.selections[str(effect.target)] ?? [];
       if (!approvedAdvanceGroup(a) || selected.length !== 1 || !canPlayAdvanceGroup(s, ctx, selected[0]!, effect)) {
@@ -5841,7 +6151,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
     case 'reveal_hands': {
       const issue = handRevealContractIssue(a);
       if (issue) reject('unsupported', issue);
-      const subjects = referencedPlayerIds(s, ctx, effect).filter(id => player(s, id).status === 'active' && !isProtectedFromOpponentEffects(s, id, p.id));
+      const subjects = referencedPlayerIds(s, ctx, effect).filter(id => player(s, id).status === 'active' && !isProtectedFromEffectContext(s, ctx, id));
       const revealed = s.cards.filter(c => c.zone === 'hand' && subjects.includes(c.ownerPlayerId)).map(c => ({
         cardId: c.instanceId, definitionId: c.definitionId, ownerPlayerId: c.ownerPlayerId, controllerPlayerId: c.controllerPlayerId,
         name: r.pack.cards[c.definitionId]?.name ?? c.definitionId,
@@ -5983,23 +6293,42 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
         selected = ctx.selections[str(effect.target)] ?? implicitCardTargets(s, ctx, effect.target);
       }
       if (effect.optionalCost) payEffectCost(s, ctx, node(effect.optionalCost), selected.length);
-      const movable = selected.filter(id => !isProtectedFromOpponentEffects(s, card(s, id).controllerPlayerId, p.id));
-      const moved = movable.reduce((sum, id) => sum + moveCard(s, id, str(node(effect.to).zone)), 0);
-      if (effect.activate === true || effect.face === 'face_up') {
-        selected.forEach(id => {
-          const zone = card(s, id).zone;
+      const affectedCards: string[] = [];
+      const destination = str(node(effect.to).zone);
+      let moved = 0;
+      for (const id of new Set(selected)) {
+        const physical = card(s,id);
+        if (isProtectedFromEffectContext(s,ctx,physical.controllerPlayerId)) continue;
+        const before = runtime(s).cardState[id];
+        const wasActive = before?.active;
+        const wasFaceDown = before?.faceDown;
+        const wasPublic = physical.visibility.scope === 'public';
+        const hadValues = before?.values !== undefined;
+        // Same-zone movement alone is a no-op; explicit activation/closing is not.
+        const expectedDestination = destination === 'removed_from_game' && isOkitaWeaknessInHand(s,physical) ? 'discard' : destination;
+        const actualMove = physical.zone === expectedDestination ? 0 : moveCard(s,id,destination);
+        moved += actualMove;
+        if (effect.activate === true || effect.face === 'face_up') {
+          const zone = physical.zone;
           // A skill entering the board for the first time may have no runtime row yet.
-          const state = runtime(s).cardState[id] ?? (['field', 'attack_area'].includes(zone)
+          const state = runtime(s).cardState[id] ?? (['field','attack_area'].includes(zone)
             ? (runtime(s).cardState[id] = { active: true, faceDown: false, playedRound: 0 }) : undefined);
-          if (state) { state.active = true; state.faceDown = false; recordFirstActivationRound(s, id); }
-          card(s, id).visibility = { scope: 'public' };
-        });
-      }
-      if (effect.deactivate === true || effect.face === 'face_down') {
-        selected.forEach(id => { const state = runtime(s).cardState[id]; if (state) { state.active = false; state.faceDown = true; delete state.values; } });
+          if (state) { state.active = true; state.faceDown = false; recordFirstActivationRound(s,id); }
+          physical.visibility = { scope: 'public' };
+        }
+        if (effect.deactivate === true || effect.face === 'face_down') {
+          const state = runtime(s).cardState[id];
+          if (state) { state.active = false; state.faceDown = true; delete state.values; }
+        }
+        const after = runtime(s).cardState[id];
+        if (actualMove || wasActive !== after?.active || wasFaceDown !== after?.faceDown ||
+            wasPublic !== (physical.visibility.scope === 'public') || hadValues !== (after?.values !== undefined)) {
+          affectedCards.push(id);
+        }
       }
       if (str(effect.resultVar)) ctx.variables[str(effect.resultVar)] = (ctx.variables[str(effect.resultVar)] ?? 0) + moved;
-      recordBinding(ctx, effect, moved, selected, s, selected);
+      const affectedPlayers = [...new Set(affectedCards.map(id => card(s,id).controllerPlayerId))];
+      recordBinding(ctx,effect,affectedCards.length,affectedPlayers,s,affectedCards);
       break;
     }
     case 'move_all_remaining': {
@@ -6077,7 +6406,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
     case 'adjust_mana': {
       const amount = numeric(s, ctx, effect.amount);
       const recipients = referencedPlayerIds(s, ctx, effect)
-        .filter(id => !isProtectedFromOpponentEffects(s, id, p.id));
+        .filter(id => !isProtectedFromEffectContext(s, ctx, id));
       const targets = recipients.length ? recipients.map(id => player(s, id)) : (referencedPlayerIds(s, ctx, effect).length ? [] : [p]);
       let applied = 0;
       for (const target of targets) {
@@ -6103,7 +6432,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
         reject('illegal_action','Invalid timed resource suppression');
       }
       const resource=effect.resource as 'normal_card_draw'|'mana_gain';
-      applyTimedGlobalResourceSuppression(s,resource,ctx.sourceCardId,a.id,ctx.controllerId);
+      applyTimedGlobalResourceSuppression(s,resource,ctx.sourceCardId,a.id,ctx.controllerId,ctx.skillUseProtection);
       r.events.push({type:'timed_global_resource_suppression',playerId:p.id,sourceCardId:ctx.sourceCardId,abilityId:a.id,
         details:{resource,round:String(s.round.roundNumber),throughRound:String(s.round.roundNumber+1)}});
       break;
@@ -6118,7 +6447,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       const targetRef = str(effect.targetRef);
       const targets = targetRef ? referencedPlayerIds(s, ctx, effect).map(id => player(s, id)) : [p];
       for (const target of targets) {
-        if (isProtectedFromOpponentEffects(s, target.id, p.id)) continue;
+        if (isProtectedFromEffectContext(s, ctx, target.id)) continue;
         const current = Number((target as unknown as { commandSpells?: number }).commandSpells ?? 3);
         const next = Math.max(0, current + amount);
         (target as unknown as { commandSpells: number }).commandSpells = next;
@@ -6239,7 +6568,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
         reject('illegal_action','Nitocris cannot use Holy Festival now');
       const amount = numeric(s, ctx, effect.amount) * (burialVp ?? 1);
       const requested = referencedPlayerIds(s, ctx, effect);
-      const recipients = requested.filter(id => !isProtectedFromOpponentEffects(s, id, p.id));
+      const recipients = requested.filter(id => !isProtectedFromEffectContext(s, ctx, id));
       const targets = str(effect.targetRef) ? recipients.map(id => player(s, id)) : [p];
       // Rule 4.3: Wither's previously hidden source is shown when it actually
       // takes VP. Expose only the source as intel, not the whole servant or skill zone.
@@ -6268,7 +6597,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       let totalStolen = 0;
       const affected: string[] = [];
       for (const victimId of selected) {
-        if (victimId === p.id || isProtectedFromOpponentEffects(s, victimId, p.id)) continue;
+        if (victimId === p.id || isProtectedFromEffectContext(s, ctx, victimId)) continue;
         const victim = player(s, victimId);
         const stolen = Math.min(victim.vp, requested);
         if (stolen <= 0) continue;
@@ -7064,7 +7393,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
     }
     case 'move_player': {
       const requestedMovers = referencedPlayerIds(s, ctx, effect);
-      const moverIds = requestedMovers.filter(id => !isProtectedFromOpponentEffects(s, id, p.id));
+      const moverIds = requestedMovers.filter(id => !isProtectedFromEffectContext(s,ctx,id));
       const movers = requestedMovers.length ? moverIds.map(id => player(s, id)) : [p];
       const toRef = str(effect.to);
       const destination = ctx.selections[toRef]?.[0] ?? (toRef ? literalLocationId(s, toRef) : undefined);
@@ -7180,13 +7509,18 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
         if (id === ctx.sourceCardId || !['attack_area','field'].includes(target.zone) || !state?.active || state.faceDown) reject('illegal_target','Close target is no longer an active board card');
       }
       let closed = 0;
+      const affectedPlayers = new Set<string>();
+      const affectedCards: string[] = [];
       for (const id of ids) {
         const target = card(s,id);
-        if (isProtectedFromOpponentEffects(s,target.controllerPlayerId,ctx.controllerId) || isCardCloseForbidden(s,id,ctx.controllerId)) continue;
+        if (isProtectedFromEffectContext(s,ctx,target.controllerPlayerId) || isCardCloseForbidden(s,id,ctx.controllerId)) continue;
+        affectedPlayers.add(target.controllerPlayerId);
+        affectedCards.push(id);
         closeOwnAttack(s,target.controllerPlayerId,id);closed++;
       }
       if (str(effect.resultVar)) ctx.variables[str(effect.resultVar)] = ids.length;
-      recordBinding(ctx,effect,closed);
+      if (ctx.skillUseProtection) recordBinding(ctx,effect,closed,[...affectedPlayers],s,affectedCards);
+      else recordBinding(ctx,effect,closed);
       break;
     }
 
@@ -7478,7 +7812,8 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       }
       installCreatedPowerModifier(s, ctx, effect);
       const scope = node(node(effect.modifier).scope);
-      const affected = str(scope.subject) ? subjectPlayerIds(s, scope, p.id, ctx.sourceCardId) : [p.id];
+      const affected = (str(scope.subject) ? subjectPlayerIds(s, scope, p.id, ctx.sourceCardId) : [p.id])
+        .filter(id=>!isProtectedFromThisSkillUse(ctx,id));
       recordBinding(ctx, effect, affected.length, affected);
       break;
     }
@@ -7514,7 +7849,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       // Final Rules 9.2: declining power comparison does not end engagement.
       const discardOpponentIds = effect.type === 'opponents_random_discard'
         ? (selectorPlayerIds(s, ctx, 'opponents_at_same_battlefield') ?? [])
-            .filter(id => !isProtectedFromOpponentEffects(s, id, p.id))
+            .filter(id => !isProtectedFromEffectContext(s,ctx,id))
         : undefined;
       const wasActiveBeforeClose = effect.type === 'close_source_card' && active(s, ctx.sourceCardId);
       // Try extended effects handler
@@ -8177,6 +8512,7 @@ function isBattleCloseDrawPlayInteraction(decision: PendingDecision | undefined)
 }
 
 export function isCanonicalGenericPendingDecisionForRestore(s: GameState, decision: PendingDecision): boolean {
+  if (decision.skillUseGuard || decision.target.id === CURSE_GUARD_TARGET) return validCurseGuardDecision(s,decision);
   if (decision.context.abilityId===MORDRED_HELM_PLAY || [MORDRED_HELM_TARGET,MORDRED_HELM_VALUE].includes(str(decision.target.id)))
     return validMordredHelmDecision(s,decision);
   if (decision.target.id === ISKANDAR_DISCARD_EVENT || decision.target.id === ISKANDAR_PLACE_EVENT) return validIskandarDecision(s,decision);
@@ -11023,6 +11359,38 @@ function resolveDrawTargetPlayerIds(s: GameState, ctx: EffectContext, a: Authori
   return [];
 }
 
+export function isCanonicalCurseGuardParentContinuation(s:GameState):boolean {
+  const saved=s.abilityRuntime?.pendingCurseGuardParent;
+  if (saved===undefined) return true;
+  if (!saved || !saved.context || saved.round!==s.round.roundNumber || !Number.isSafeInteger(saved.playIndex)) return false;
+  const ctx=saved.context;
+  if (ctx.event!==undefined || ctx.curseGuardPlay!==undefined || ctx.branchTrace!==undefined ||
+      ctx.skillUse!==undefined || ctx.skillUseProtection!==undefined || !ctx.variables || !ctx.selections) return false;
+  const source=s.cards.find(c=>c.instanceId===ctx.sourceCardId && c.controllerPlayerId===ctx.controllerId);
+  const a=source && definition(s,source.instanceId)?.abilities.find(a=>a.id===ctx.abilityId);
+  const played=a?.effects[saved.playIndex];
+  if (!a || a.kind!=='phase_action' || a.execution.mode!=='automatic' || !played || played.type!=='play_selected_cards' ||
+      !hasCommittedGuardedSkill(s,ctx) || !contextVariablesBelongToAbility(a,ctx)) return false;
+  const ids=ctx.selections[str(played.target)];
+  return Array.isArray(ids) && ids.length>0 && ids.length<=2 && new Set(ids).size===ids.length &&
+    ids.every(id=>typeof id==='string' && s.cards.some(c=>c.instanceId===id) &&
+      runtime(s).cardState[id]?.playedRound===s.round.roundNumber);
+}
+
+function resumeCurseGuardParent(s:GameState):void {
+  const r=runtime(s), saved=r.pendingCurseGuardParent;
+  if (!saved || r.pendingDecision || r.responseWindows.length || r.hostRequests.length ||
+      r.pendingCurseGuardResume || r.pendingCurseGuardPlayQueue) return;
+  if (!isCanonicalCurseGuardParentContinuation(s)) reject('resolution_failed','Invalid parent of guarded skill play');
+  delete r.pendingCurseGuardParent;
+  const {context:ctx,playIndex}=saved;
+  const a=abilityDefinition(s,ctx.sourceCardId,ctx.abilityId);
+  executeEffects(s,ctx,[...a.effects.slice(playIndex+1),...a.creates]);
+  if (!runtime(s).pendingDecision && isClosedTemporarySource(s,ctx.sourceCardId)) {
+    dissolveTemporaryAttacks(s,{expireAtRoundEnd:false});
+  }
+}
+
 function executeEffects(s: GameState, ctx: EffectContext, effects: RuleNode[]): void {
   const a = abilityDefinition(s, ctx.sourceCardId, ctx.abilityId);
   if (a.id === CARMILLA_VAMPIRISM) {
@@ -11477,7 +11845,7 @@ function executeEffects(s: GameState, ctx: EffectContext, effects: RuleNode[]): 
         const targetIds = resolveDrawTargetPlayerIds(s, ctx, a, effect, ref);
         for (let idx = 0; idx < targetIds.length; idx++) {
           const targetId = targetIds[idx]!;
-          if (player(s, targetId).status !== 'active') continue;
+          if (player(s, targetId).status !== 'active' || isProtectedFromThisSkillUse(ctx,targetId)) continue;
           const remainingTargets = targetIds.slice(idx + 1);
           const nextCtx: EffectContext = {
             ...ctx,
@@ -11500,7 +11868,20 @@ function executeEffects(s: GameState, ctx: EffectContext, effects: RuleNode[]): 
       if (choices.length > Number(count.max ?? 1)) reject('invalid_count', 'All-player targets exceed the declared bound');
       ctx.selections[targetRef] = choices;
     }
-    resolveEffect(s, ctx, effect);
+    // This is only the existing selected-card primitive in a committed, top-level
+    // phase action; branches or specialized adapters need their own tested boundary.
+    const committedPlayIndex=a.effects.length+a.creates.length-(effects.length-i);
+    if (effect.type==='play_selected_cards' && committedPlayIndex>=0 && committedPlayIndex<a.effects.length &&
+        exactRestoreValue(effect,a.effects[committedPlayIndex]) && a.kind==='phase_action' && !ctx.event && !ctx.branchTrace && hasCommittedGuardedSkill(s,ctx) &&
+        !runtime(s).pendingCurseGuardParent &&
+        exactRestoreValue(effects.slice(i+1),[...a.effects.slice(committedPlayIndex+1),...a.creates])) {
+      playSelectedAbilityCards(s,ctx,effect,true);
+      const r=runtime(s);
+      if (r.pendingDecision?.skillUseGuard || r.pendingCurseGuardResume || r.pendingCurseGuardPlayQueue) {
+        r.pendingCurseGuardParent={round:s.round.roundNumber,context:structuredClone(ctx),playIndex:committedPlayIndex};
+        return;
+      }
+    } else resolveEffect(s, ctx, effect);
   }
   installOngoing(s, ctx, a);
   cleanupOngoing(s);
@@ -11610,10 +11991,10 @@ function preflightFaceUpEffectPlaysAfterPreEffectMutations(
   installOngoing(preview, ctx, a);
   preflightFaceUpEffectPlays(preview, ctx, a);
 }
-export function executeAbility(s: GameState, ctx: EffectContext): void {
+export function executeAbility(s: GameState, ctx: EffectContext, livePhaseCommand = false): void {
   const a = abilityDefinition(s, ctx.sourceCardId, ctx.abilityId);
   if (!hasPotentialFaceUpEffectPlay([...a.effects, ...a.creates])) {
-    executeAbilityMutable(s, ctx);
+    executeAbilityMutable(s, ctx, livePhaseCommand);
     return;
   }
   const transactional = structuredClone(s);
@@ -11622,7 +12003,7 @@ export function executeAbility(s: GameState, ctx: EffectContext): void {
   const duringRoundEndDispatch = roundEndDispatchInProgress.has(s);
   if (duringRoundEndDispatch) roundEndDispatchInProgress.add(transactional);
   try {
-    executeAbilityMutable(transactional, ctx);
+    executeAbilityMutable(transactional, ctx, livePhaseCommand);
     Object.assign(s, transactional);
     copyBattlefieldAttackOfferServerAuthority(transactional, s);
     copyBattleCloseDrawPlayServerAuthority(transactional, s);
@@ -11719,7 +12100,7 @@ function finishNitocrisRestoration(s: GameState, d: PendingDecision, selected: s
   } });
 }
 
-function executeAbilityMutable(s: GameState, ctx: EffectContext): void {
+function executeAbilityMutable(s: GameState, ctx: EffectContext, livePhaseCommand: boolean): void {
   const a = abilityDefinition(s, ctx.sourceCardId, ctx.abilityId);
   if (a.id===MORDRED_HELM_PLAY || a.effects.some(effect=>effect.type===MORDRED_HELM_EFFECT)) {
     if (!isMordredHelmPlay(a,card(s,ctx.sourceCardId).definitionId)) reject('unsupported','Invalid Mordred helm ability');
@@ -11943,6 +12324,11 @@ function executeAbilityMutable(s: GameState, ctx: EffectContext): void {
     runtime(s).abilityUsage[usageKey] = (runtime(s).abilityUsage[usageKey] ?? 0) + 1;
   }
 
+  if (livePhaseCommand && isGuardableDirectSkill(s,ctx,a) && startCurseGuardForCommittedUse(s,ctx)) return;
+  finishCommittedAbility(s,ctx,a);
+}
+
+function finishCommittedAbility(s: GameState, ctx: EffectContext, a: AuthoringAbility): void {
   installOngoing(s, ctx, a);
   executeEffects(s, ctx, [...a.effects, ...a.creates]);
   if (!runtime(s).pendingDecision && isClosedTemporarySource(s, ctx.sourceCardId)) {
@@ -13118,11 +13504,11 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
   if (projectedAbilityStates.length) view.abilityStates = projectedAbilityStates;
   if (d) {
     if (d.controllerId === viewerId) {
-      const projectedCandidates = d.context.abilityId===SKADI_HURRICANE ? skadiHurricaneDecisionOptions(s,d) : d.context.abilityId===CARMILLA_TORTURE ? carmillaDarkSlots(s,d.context) : d.target.id === MOLAY_CLOSE_TARGET ? molayCloseOptions(s,d.context) : d.target.id === RYOUMA_EXTRA_PLAY ? ryoumaExtraPlayOptions(s,d.context) : d.target.id === RYOUMA_DRAGON_DISCARD ? ryoumaDiscardOptions(s, viewerId) : isNurseryGriefDecision(d) ? nurseryGriefPendingOptions(s, d) : d.interaction ? d.candidates : candidates(s, d.context, d.target).filter(id => d.candidates.includes(id));
+      const projectedCandidates = d.context.abilityId===SKADI_HURRICANE ? skadiHurricaneDecisionOptions(s,d) : d.context.abilityId===CARMILLA_TORTURE ? carmillaDarkSlots(s,d.context) : d.target.id === MOLAY_CLOSE_TARGET ? molayCloseOptions(s,d.context) : d.target.id === RYOUMA_EXTRA_PLAY ? ryoumaExtraPlayOptions(s,d.context) : d.target.id === RYOUMA_DRAGON_DISCARD ? ryoumaDiscardOptions(s, viewerId) : isNurseryGriefDecision(d) ? nurseryGriefPendingOptions(s, d) : (d.interaction || d.skillUseGuard) ? d.candidates : candidates(s, d.context, d.target).filter(id => d.candidates.includes(id));
       const playBudget = pendingPlayBudget(s, d, projectedCandidates);
       const sourceCardInstanceId = d.interaction?.sourceCardInstanceId ?? d.context.sourceCardId;
       // An opaque battlefield slot is not a visible source identity.
-      const sourceVisible = view.cards.some((card) =>
+      const sourceVisible = !d.context.curseGuardPlay?.dark && view.cards.some((card) =>
         card.instanceId === sourceCardInstanceId && card.definitionId !== undefined);
       const targetPurpose = inferPendingDecisionTargetPurpose(s, d);
       view.pendingDecision = { id: d.id, candidates: [...projectedCandidates], min: d.min, max: d.max,
@@ -13266,7 +13652,7 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
         if (!slots.length || Object.keys(ctx.variables).length) reject('illegal_action','Carmilla Torture is unavailable');
         r.pendingDecision={id:nextId(s,'carmilla-torture'),controllerId:playerId,target:CARMILLA_TORTURE_TARGET,
           candidates:slots,min:0,max:1,context:ctx,remainingEffects:[]};
-      } else executeAbility(s, ctx);
+      } else executeAbility(s, ctx, true);
       break;
     }
     case 'choose_target': {
@@ -13274,6 +13660,7 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
       if (!d || d.controllerId !== playerId || d.id !== command.decisionId) reject('illegal_decision', 'Decision is not available');
       if (!hasPendingDecisionReadShape(d)) reject('resolution_failed', 'Corrupt pending decision metadata');
       const selected = command.selectedIds;
+      if (d.skillUseGuard || d.target.id === CURSE_GUARD_TARGET) { settleCurseGuardChoice(s,d,playerId,selected); break; }
       if (d.context.abilityId===MORDRED_HELM_PLAY || [MORDRED_HELM_TARGET,MORDRED_HELM_VALUE].includes(str(d.target.id))) {
         if (!validMordredHelmDecision(s,d) || !Array.isArray(selected) || selected.length>1 ||
             selected.some(id=>!d.candidates.includes(id))) reject('illegal_target','Choose one current helm option or cancel');
@@ -14208,10 +14595,27 @@ function jointAttackAdjustments(s: GameState, choices: readonly PlayCardAction[]
   return adjustments;
 }
 
+function playSelectedAbilityCards(s:GameState, ctx:EffectContext, effect:RuleNode, allowGuardedEffectPlay=false):void {
+  const ids=ctx.selections[str(effect.target)] ?? [];
+  const a=abilityDefinition(s,ctx.sourceCardId,ctx.abilityId);
+  if (neroFireRoute(s,ctx,a)) {
+    const powers=ids.map(id=>neroAttackBasePower(s,ctx.controllerId,id));
+    if (powers.some(value=>value===undefined) || new Set(powers).size!==powers.length) {
+      reject('illegal_target','选择的攻击牌必须具有两两不同的基本威力');
+    }
+    if (!ids.length) return;
+  }
+  const choices: PlayCardAction[]=ids.map(cardInstanceId=>({
+    type:'play_card',cardInstanceId,...(effect.face==='face_down'?{faceDown:true}:{}),
+  }));
+  playBatch(s,ctx.controllerId,choices,'effect',false,false,['hand','skill'],false,
+    id=>fierceMarchDiscount(s,ctx,effect,id),undefined,allowGuardedEffectPlay);
+}
+
 function playBatch(s: GameState, playerId: string, choices: BabylonPlay[], quota: 'regular' | 'effect' = 'regular', waiveManaCost = false,
   advanceGroupException = false, sourceZones: readonly string[] = ['hand', 'skill'], ignoreRestrictedDrawLock = false,
   manaDiscount: number | ((instanceId: string) => number) = 0,
-  griefPayment?: {sourceId:string;cardId:string;recipientId:string}): void {
+  griefPayment?: {sourceId:string;cardId:string;recipientId:string}, allowGuardedEffectPlay = false): void {
   if (hasEffectDefeat(s, playerId)) reject('defeated_cannot_play', 'A defeated player cannot play cards');
   if (new Set(choices.map(c => c.cardInstanceId)).size !== choices.length) reject('illegal_action', 'Duplicate card in play batch');
   if (!cardsCanPlayInAuthoredBatch(s, choices.map(choice => choice.cardInstanceId))) {
@@ -14463,7 +14867,25 @@ function playBatch(s: GameState, playerId: string, choices: BabylonPlay[], quota
   if (sealCost > 0 && sealsAfter === 0) {
     processEvent(s, { id: nextId(s, 'empty-seals-card-play'), type: 'after_controller_loses_all_command_seals', playerId });
   }
-  for (const c of choices.filter(c => !c.faceDown)) {
+  const faceUp=choices.filter(c=>!c.faceDown);
+  const guardRows=choices.filter(c=>!c.faceDown || guardSkillCardType(definition(s,c.cardInstanceId)?.cardType));
+  const hasGuardOpportunity=(quota==='regular' || allowGuardedEffectPlay) && guardRows.length>0 && guardRows.length<=2 &&
+    !!runtime(s).pack.cards[BRADAMANTE_RING_CARD] &&
+    s.cards.some(c=>{
+      const guard=c.controllerPlayerId!==playerId && s.players.some(p=>p.id===c.controllerPlayerId && p.status==='active') &&
+        curseGuardAbility(s,c.instanceId);
+      return guard && !abilityLimitReached(s,c.instanceId,guard);
+    }) &&
+    guardRows.some(c=>c.faceDown || directGuardablePlayAbilityIds(s,c.cardInstanceId).length);
+  if (hasGuardOpportunity) {
+    const r=runtime(s);
+    if (r.pendingCurseGuardPlayQueue) reject('resolution_failed','Another guarded play batch is pending');
+    r.pendingCurseGuardPlayQueue=guardRows.map(c=>[
+      {id:nextId(s,'declare'),type:'on_use_declared',playerId,sourceCardId:c.cardInstanceId,playedCards},
+      {id:nextId(s,'play'),type:'on_card_played',playerId,sourceCardId:c.cardInstanceId,playedCards},
+    ]);
+    drainCurseGuardPlayQueue(s);
+  } else for (const c of faceUp) {
     processEvent(s, { id: nextId(s, 'declare'), type: 'on_use_declared', playerId, sourceCardId: c.cardInstanceId, playedCards });
     processEvent(s, { id: nextId(s, 'play'), type: 'on_card_played', playerId, sourceCardId: c.cardInstanceId, playedCards });
   }
@@ -14491,6 +14913,9 @@ export function dispatchAbilityCommand(s: GameState, playerId: string, command: 
     if (resumesRoundEnd) roundEndDispatchInProgress.add(copy);
     try { dispatch(copy, playerId, command); }
     finally { if (resumesRoundEnd) roundEndDispatchInProgress.delete(copy); }
+    resumeCurseGuardAfterNestedWork(copy);
+    drainCurseGuardPlayQueue(copy);
+    resumeCurseGuardParent(copy);
     openNextBattlePaidCostRefund(copy);
     settleRevealedBasicTerminalRemovals(copy);
     dissolveTemporaryAttacks(copy);

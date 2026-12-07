@@ -1,3 +1,4 @@
+import { referenceSevenServants } from '../acceptance/seven-roster-test-helpers';
 import { describe, expect, it } from 'vitest';
 import * as rules from '../../src/index';
 import tortureOriginal from '../fixtures/carmilla-torture-combat-source.json';
@@ -202,6 +203,7 @@ function makePool40CombatArchive() {
 
 function setup() {
   const session = rules.createMatchSession({
+    startingServantIds: referenceSevenServants,
     restorePackKind: 'trusted_authoring_fixture',
     seed: 20261126,
     humanPlayerId: 'p1',
