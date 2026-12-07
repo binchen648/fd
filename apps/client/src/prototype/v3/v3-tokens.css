@@ -34,6 +34,15 @@
   --v3-text-secondary: #b9c2d6;
   --v3-text-muted: #7f8ba6;
 
+  /* Unified Stacking Layers (V3 Table < Action Log < Hand Active < Micro VFX Overlay < Popovers < Modals) */
+  --v3-z-table-base: 10;
+  --v3-z-action-log: 25;
+  --v3-z-hand-active: 35;
+  --v3-z-top-hud: 45;
+  --v3-z-micro-vfx: 52;
+  --v3-z-popover: 80;
+  --v3-z-modal: 90;
+
   /* 1920x1080 Mother Viewport Pixel Budget (Default) */
   --v3-pad-x: 24px;
   --v3-pad-y: 12px;

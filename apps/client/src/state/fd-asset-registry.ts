@@ -147,24 +147,32 @@ const cardArt: Record<string, string> = {
   'situation.perfect_flow': '/assets/fd/cards/perfect-flow.png',
 };
 
-export function resolveEntityImageUrl(kind: EntityKind, id: string): string {
-  if (kind === 'servant' && productionPortraits[id]) return productionPortraits[id];
-  const realAsset = fdRealAssetManifest.entities[id as keyof typeof fdRealAssetManifest.entities];
-  if (realAsset) return realAsset;
+export function withBaseAssetUrl(url: string): string {
+  if (!url.startsWith('/assets/')) return url;
+  const base = (
+    (import.meta as unknown as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/'
+  ).replace(/\/?$/, '/');
+  return `${base}${url.slice(1)}`;
+}
 
-  if (kind === 'master') return masterPortraits[id] ?? placeholders.master;
-  return servantPortraits[id] ?? placeholders.servant;
+export function resolveEntityImageUrl(kind: EntityKind, id: string): string {
+  if (kind === 'servant' && productionPortraits[id]) return withBaseAssetUrl(productionPortraits[id]);
+  const realAsset = fdRealAssetManifest.entities[id as keyof typeof fdRealAssetManifest.entities];
+  if (realAsset) return withBaseAssetUrl(realAsset);
+
+  if (kind === 'master') return withBaseAssetUrl(masterPortraits[id] ?? placeholders.master);
+  return withBaseAssetUrl(servantPortraits[id] ?? placeholders.servant);
 }
 
 export function resolveCardImageUrl(input: { definitionId: string; cardType?: string }): string {
   const basic = resolveBasicAttackFace(input.definitionId);
-  if (basic) return basic.imageUrl;
-  if (productionCardArt[input.definitionId]) return productionCardArt[input.definitionId];
+  if (basic) return withBaseAssetUrl(basic.imageUrl);
+  if (productionCardArt[input.definitionId]) return withBaseAssetUrl(productionCardArt[input.definitionId]);
   const realAsset = fdRealAssetManifest.cards[input.definitionId as keyof typeof fdRealAssetManifest.cards];
-  if (realAsset) return realAsset;
+  if (realAsset) return withBaseAssetUrl(realAsset);
 
   const printedMaster = printedMasterSkillOwners[input.definitionId];
-  if (printedMaster) return fdRealAssetManifest.entities[printedMaster];
+  if (printedMaster) return withBaseAssetUrl(fdRealAssetManifest.entities[printedMaster]);
 
   if (input.cardType === 'master_overview' && approvedAuthoringMasterIdSet.has(input.definitionId)) {
     return resolveEntityImageUrl('master', input.definitionId);
@@ -174,19 +182,19 @@ export function resolveCardImageUrl(input: { definitionId: string; cardType?: st
   }
 
   const mapped = cardArt[input.definitionId];
-  if (mapped) return mapped;
+  if (mapped) return withBaseAssetUrl(mapped);
 
   if (input.cardType === 'command_spell' || input.definitionId.includes('command-spell')) {
-    return placeholders.commandSpell;
+    return withBaseAssetUrl(placeholders.commandSpell);
   }
   if (input.cardType === 'event' || input.definitionId.startsWith('event.')) {
-    return placeholders.event;
+    return withBaseAssetUrl(placeholders.event);
   }
   if (input.cardType === 'situation' || input.definitionId.startsWith('situation.')) {
-    return placeholders.situation;
+    return withBaseAssetUrl(placeholders.situation);
   }
   if (input.cardType?.includes('skill') || input.definitionId.includes('.skill.')) {
-    return placeholders.skill;
+    return withBaseAssetUrl(placeholders.skill);
   }
   if (input.cardType === 'master_overview' || approvedAuthoringMasterIdSet.has(input.definitionId)) {
     return resolveEntityImageUrl('master', input.definitionId);
@@ -195,9 +203,10 @@ export function resolveCardImageUrl(input: { definitionId: string; cardType?: st
     return resolveEntityImageUrl('servant', input.definitionId);
   }
 
-  return placeholders.card;
+  return withBaseAssetUrl(placeholders.card);
 }
 
 export function resolvePublicAssetPath(url: string): string | undefined {
-  return url.startsWith('/assets/') ? url.slice(1) : undefined;
+  const idx = url.indexOf('/assets/');
+  return idx >= 0 ? url.slice(idx + 1) : undefined;
 }

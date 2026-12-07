@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { withBaseAssetUrl } from '../../../state/fd-asset-registry';
 import type {
   ClientAvailableAction,
   InspectableCard,
@@ -114,7 +115,7 @@ export function F05BFixtureShowcase() {
       cardType: '从者技能',
       ownerLabel: '你',
       visibility: '公开',
-      imageUrl: '/assets/fd/skills/riding.png',
+      imageUrl: withBaseAssetUrl('/assets/fd/skills/riding.png'),
       rulesSummaryZh: '[PROTOTYPE_FIXTURE] 本家绑定残留牌（Zone 2），含合法主动动作。',
       residual: {
         isResidual: true,
@@ -223,7 +224,7 @@ export function F05BFixtureShowcase() {
       cardType: '基础攻击',
       ownerLabel: '你',
       visibility: '仅本人',
-      imageUrl: '/assets/fd/cards/strength-2.png',
+      imageUrl: withBaseAssetUrl('/assets/fd/cards/strength-2.png'),
       cost: 3,
       currentManaCost: 2,
       power: 5,
@@ -248,7 +249,7 @@ export function F05BFixtureShowcase() {
       cardType: '从者技能',
       ownerLabel: '你',
       visibility: '仅本人',
-      imageUrl: '/assets/fd/skills/riding.png',
+      imageUrl: withBaseAssetUrl('/assets/fd/skills/riding.png'),
       cost: 2,
       power: 4,
       rulesSummaryZh: '[PROTOTYPE_FIXTURE] 非候选目标卡牌。',

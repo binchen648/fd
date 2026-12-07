@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { microVfxController } from '../vfx/MicroVfxController';
 import {
   filterCardAttachedTokens,
   filterPublicTokens,
@@ -107,6 +108,19 @@ function useTokenPopIds(tokens: readonly ProjectedPlayerToken[] | undefined): Re
         const prev = prevStacksRef.current.get(tk.id);
         if (prev === undefined || tk.stacks > prev) {
           increased.push(tk.id);
+        }
+        if (prev !== undefined && tk.stacks !== prev && typeof document !== 'undefined') {
+          const el = document.querySelector(`[data-token-id="${tk.id}"]`);
+          const rect = el?.getBoundingClientRect();
+          if (rect && rect.width > 0) {
+            microVfxController.emitBuffChange({
+              eventId: `buff:${tk.id}:${prev}->${tk.stacks}:${Date.now()}`,
+              targetRect: { left: rect.left, top: rect.top, width: rect.width, height: rect.height },
+              prevStacks: prev,
+              nextStacks: tk.stacks,
+              tone: tk.tone,
+            });
+          }
         }
       }
     }

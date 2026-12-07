@@ -119,7 +119,7 @@ export function V3StagedAttackCards({
         const slotLetter = index < 2 ? (['A', 'B'][index] as string) : String(index + 1);
         return (
           <div
-            className={`v3-commit-slot${card ? ' is-filled' : ' is-empty'}${isLegalDropSlot ? ' is-legal-drop' : ''}`}
+            className={`v3-commit-slot${card ? ' is-filled fd-vfx-card-selected' : ' is-empty'}${isLegalDropSlot ? ' is-legal-drop' : ''}`}
             key={index}
             data-slot-letter={slotLetter}
             data-staged-card-id={card?.instanceId}
@@ -133,7 +133,7 @@ export function V3StagedAttackCards({
                 ) : (
                   <span className="v3-commit-slot__thumb-back" aria-hidden="true">✦</span>
                 )}
-                <span className="v3-commit-slot__corner-badge" aria-label={`普通槽位 ${slotLetter}`}>
+                <span className="v3-commit-slot__corner-badge fd-vfx-ab-badge" aria-label={`普通槽位 ${slotLetter}`}>
                   {slotLetter}
                 </span>
               </div>
