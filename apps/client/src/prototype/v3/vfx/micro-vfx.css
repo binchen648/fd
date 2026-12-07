@@ -1,0 +1,591 @@
+/* ============================================================================
+ * FD Phase F05-C — Unified Micro-VFX System (fd-micro-vfx-v1, Rich Edition)
+ * Single source of truth for L0 / L1 / L2 tokens, keyframes, SVG styles, and
+ * prefers-reduced-motion degradation. All tokens use the unified --fd-vfx-* prefix.
+ * ============================================================================ */
+
+:root {
+  /* L0: Base micro-interactions */
+  --fd-vfx-l0-duration: 140ms;
+  --fd-vfx-l0-easing: cubic-bezier(0.22, 0.85, 0.35, 1);
+
+  /* L1: Local event feedback */
+  --fd-vfx-l1-duration: 380ms;
+  --fd-vfx-l1-easing: cubic-bezier(0.2, 0.85, 0.3, 1);
+
+  /* L2: High-importance feedback */
+  --fd-vfx-l2-duration: 480ms;
+  --fd-vfx-l2-easing: cubic-bezier(0.18, 0.9, 0.28, 1);
+
+  /* High-frequency confirm play flight (decoupled from L2 480ms) */
+  --fd-vfx-play-flight-duration: 340ms;
+  --fd-vfx-impact-frame-duration: 220ms;
+
+  /* Shared Dark Fate Fantasy Palette */
+  --fd-vfx-gold: #d7b46a;
+  --fd-vfx-gold-bright: #f4d892;
+  --fd-vfx-cyan: #65d7dc;
+  --fd-vfx-cyan-bright: #baf6f8;
+  --fd-vfx-white-gold: #f4e8c7;
+  --fd-vfx-crimson: #e05d68;
+
+  /* Glow & Shadow */
+  --fd-vfx-glow-gold: 0 0 12px rgba(215, 180, 106, 0.48);
+  --fd-vfx-glow-white-gold: 0 0 0 1.5px rgba(244, 232, 199, 0.92), 0 0 14px rgba(215, 180, 106, 0.42);
+  --fd-vfx-glow-cyan: 0 0 14px rgba(101, 215, 220, 0.52);
+
+  /* Scale limits */
+  --fd-vfx-hover-lift: -5px;
+  --fd-vfx-badge-pop-scale: 1.15;
+
+  /* Unified speed scale (1 at 1x, 0.667 at 1.5x, 2 at 0.5x) */
+  --fd-vfx-speed-scale: 1;
+
+  /* Overlay stacking layer: above Action Log (25) & Hand Active (35), below Popovers (80) & Modals (90) */
+  --fd-vfx-overlay-z: var(--v3-z-micro-vfx, 52);
+}
+
+/* ============================================================================
+ * Global Micro-VFX Overlay (Mounted ONCE in V3LiveRuntimeTable)
+ * Strictly pointer-events: none; never blocks any interaction or modal.
+ * ============================================================================ */
+.fd-vfx-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: var(--fd-vfx-overlay-z);
+  pointer-events: none;
+  overflow: hidden;
+  contain: layout style;
+}
+
+.fd-vfx-overlay * {
+  pointer-events: none;
+}
+
+/* Test-only pause hook for deterministic Playwright frame capture (never active in production) */
+[data-vfx-test-pause='true'] .fd-vfx-overlay *,
+[data-vfx-test-pause='true'] .fd-vfx-log-new,
+[data-vfx-test-pause='true'] .fd-vfx-ab-badge {
+  animation-play-state: paused !important;
+}
+
+/* ============================================================================
+ * VFX-01: Card Hover Lift + Narrow Diagonal Metallic Sweep
+ * ============================================================================ */
+.fd-vfx-card-hover {
+  position: relative;
+  transition:
+    transform var(--fd-vfx-l0-duration) var(--fd-vfx-l0-easing),
+    box-shadow var(--fd-vfx-l0-duration) var(--fd-vfx-l0-easing),
+    border-color var(--fd-vfx-l0-duration) var(--fd-vfx-l0-easing);
+}
+
+.fd-vfx-card-hover::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  background: linear-gradient(
+    118deg,
+    transparent 38%,
+    rgba(244, 232, 199, 0.34) 48%,
+    rgba(215, 180, 106, 0.16) 54%,
+    transparent 64%
+  );
+  background-size: 240% 100%;
+  background-position: 130% 0;
+  z-index: 2;
+}
+
+.fd-vfx-card-hover:not(.is-unplayable):not(:disabled):hover,
+.fd-vfx-card-hover:not(.is-unplayable):not(:disabled):focus-visible {
+  transform: translateY(var(--fd-vfx-hover-lift));
+  border-color: rgba(244, 232, 199, 0.88);
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.52), 0 0 10px rgba(244, 232, 199, 0.28);
+}
+
+.fd-vfx-card-hover:not(.is-unplayable):not(:disabled):hover::after,
+.fd-vfx-card-hover:not(.is-unplayable):not(:disabled):focus-visible::after {
+  opacity: 1;
+  animation: fd-vfx-sheen-sweep 340ms var(--fd-vfx-l0-easing) 1 forwards;
+}
+
+@keyframes fd-vfx-sheen-sweep {
+  0% {
+    background-position: 130% 0;
+    opacity: 0.9;
+  }
+  100% {
+    background-position: -30% 0;
+    opacity: 0;
+  }
+}
+
+/* ============================================================================
+ * VFX-02: Card Selected White-Gold Double Outline + A/B Badge Pop
+ * ============================================================================ */
+.fd-vfx-card-selected {
+  border-color: var(--fd-vfx-white-gold) !important;
+  box-shadow:
+    inset 0 0 0 1px rgba(244, 232, 199, 0.78),
+    var(--fd-vfx-glow-white-gold) !important;
+}
+
+.fd-vfx-ab-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: #1b1306;
+  background: linear-gradient(180deg, var(--fd-vfx-white-gold), var(--fd-vfx-gold));
+  border: 1px solid rgba(255, 248, 224, 0.9);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.55), 0 0 8px rgba(215, 180, 106, 0.45);
+  animation: fd-vfx-badge-pop 220ms var(--fd-vfx-l0-easing) 1;
+}
+
+@keyframes fd-vfx-badge-pop {
+  0% { transform: scale(0.76); opacity: 0.5; }
+  55% { transform: scale(var(--fd-vfx-badge-pop-scale)); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+/* ============================================================================
+ * VFX-03: Confirm Play Gold Comet (Luminous Head + Tapered Decaying Tail) + Impact Frame
+ * ============================================================================ */
+.fd-vfx-comet-svg {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  overflow: visible;
+}
+
+.fd-vfx-comet-outer {
+  fill: none;
+  stroke-width: 7;
+  stroke-linecap: round;
+  stroke-dasharray: 0.34 1.2;
+  stroke-dashoffset: 0.34;
+  opacity: 0.45;
+  animation: fd-vfx-comet-tail-travel calc(var(--fd-vfx-play-flight-duration) * var(--fd-vfx-speed-scale, 1)) var(--fd-vfx-l2-easing) 1 forwards;
+}
+
+.fd-vfx-comet-mid {
+  fill: none;
+  stroke-width: 3.2;
+  stroke-linecap: round;
+  stroke-dasharray: 0.28 1.2;
+  stroke-dashoffset: 0.28;
+  animation: fd-vfx-comet-tail-travel calc(var(--fd-vfx-play-flight-duration) * var(--fd-vfx-speed-scale, 1)) var(--fd-vfx-l2-easing) 1 forwards;
+}
+
+.fd-vfx-comet-core {
+  fill: none;
+  stroke: #fff9e8;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-dasharray: 0.14 1.2;
+  stroke-dashoffset: 0.14;
+  animation: fd-vfx-comet-tail-travel calc(var(--fd-vfx-play-flight-duration) * var(--fd-vfx-speed-scale, 1)) var(--fd-vfx-l2-easing) 1 forwards;
+}
+
+.fd-vfx-comet-head {
+  animation: fd-vfx-comet-head-fade calc(var(--fd-vfx-play-flight-duration) * var(--fd-vfx-speed-scale, 1)) var(--fd-vfx-l2-easing) 1 forwards;
+}
+
+.fd-vfx-comet-head-halo {
+  fill: rgba(244, 216, 146, 0.58);
+  filter: drop-shadow(0 0 6px rgba(215, 180, 106, 0.85));
+}
+
+.fd-vfx-comet-head-core {
+  fill: #fffdf5;
+  filter: drop-shadow(0 0 4px rgba(255, 249, 232, 0.95));
+}
+
+@keyframes fd-vfx-comet-tail-travel {
+  0% { stroke-dashoffset: 0.34; opacity: 0.15; }
+  18% { opacity: 1; }
+  82% { stroke-dashoffset: -0.92; opacity: 0.9; }
+  100% { stroke-dashoffset: -1.16; opacity: 0; }
+}
+
+@keyframes fd-vfx-comet-head-fade {
+  0% { opacity: 0.3; }
+  14% { opacity: 1; }
+  84% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+.fd-vfx-impact-frame {
+  position: fixed;
+  border-radius: 8px;
+  border: 2px solid var(--fd-vfx-white-gold);
+  box-shadow: 0 0 0 1px var(--fd-vfx-gold), 0 0 16px rgba(215, 180, 106, 0.72);
+  animation: fd-vfx-impact-frame calc(var(--fd-vfx-impact-frame-duration) * var(--fd-vfx-speed-scale, 1)) var(--fd-vfx-l1-easing) 1 forwards;
+}
+
+@keyframes fd-vfx-impact-frame {
+  0% { transform: scale(1.09); opacity: 0.95; }
+  55% { transform: scale(1); opacity: 1; }
+  100% { transform: scale(1.03); opacity: 0; }
+}
+
+/* ============================================================================
+ * VFX-04: Skill Activate Cyan Concentric Rings + Single Centered 4-Point Star
+ * ============================================================================ */
+.fd-vfx-skill-burst {
+  position: fixed;
+  width: 116px;
+  height: 116px;
+  transform: translate(-50%, -50%);
+}
+
+.fd-vfx-skill-ring {
+  fill: none;
+  stroke: var(--fd-vfx-cyan);
+  transform-origin: 50px 50px;
+}
+
+.fd-vfx-skill-ring.is-impact {
+  stroke: #ffffff;
+  stroke-width: 2.6;
+  filter: drop-shadow(0 0 6px rgba(186, 246, 248, 0.95));
+  animation: fd-vfx-impact-snap calc(240ms * var(--fd-vfx-speed-scale, 1)) var(--fd-vfx-l2-easing) 1 forwards;
+}
+
+.fd-vfx-skill-ring.is-r1 {
+  stroke-width: 2.1;
+  filter: drop-shadow(0 0 5px rgba(101, 215, 220, 0.72));
+  animation: fd-vfx-ring-expand calc(var(--fd-vfx-l2-duration) * var(--fd-vfx-speed-scale, 1)) var(--fd-vfx-l2-easing) 1 forwards;
+}
+
+.fd-vfx-skill-ring.is-r2 {
+  stroke: var(--fd-vfx-cyan-bright);
+  stroke-width: 1.4;
+  animation: fd-vfx-ring-expand calc(var(--fd-vfx-l2-duration) * var(--fd-vfx-speed-scale, 1)) var(--fd-vfx-l2-easing) calc(55ms * var(--fd-vfx-speed-scale, 1)) 1 forwards;
+}
+
+.fd-vfx-skill-ring.is-r3 {
+  stroke: rgba(101, 215, 220, 0.52);
+  stroke-width: 1;
+  animation: fd-vfx-ring-expand calc(var(--fd-vfx-l2-duration) * var(--fd-vfx-speed-scale, 1)) var(--fd-vfx-l2-easing) calc(115ms * var(--fd-vfx-speed-scale, 1)) 1 forwards;
+}
+
+.fd-vfx-skill-star-outer {
+  fill: var(--fd-vfx-cyan);
+  filter: drop-shadow(0 0 6px rgba(101, 215, 220, 0.85));
+  transform-origin: 50px 50px;
+  animation: fd-vfx-star-bloom calc(380ms * var(--fd-vfx-speed-scale, 1)) var(--fd-vfx-l2-easing) 1 forwards;
+}
+
+.fd-vfx-skill-star-core {
+  fill: #ffffff;
+  filter: drop-shadow(0 0 4px rgba(255, 255, 255, 0.96));
+  transform-origin: 50px 50px;
+  animation: fd-vfx-star-bloom calc(340ms * var(--fd-vfx-speed-scale, 1)) var(--fd-vfx-l2-easing) 1 forwards;
+}
+
+@keyframes fd-vfx-impact-snap {
+  0% { transform: scale(0.42); opacity: 1; }
+  40% { transform: scale(1.04); opacity: 0.92; }
+  100% { transform: scale(1.42); opacity: 0; }
+}
+
+.fd-vfx-skill-active-rim {
+  box-shadow: 0 0 0 1.5px rgba(101, 215, 220, 0.85), var(--fd-vfx-glow-cyan);
+}
+
+@keyframes fd-vfx-ring-expand {
+  0% { transform: scale(0.32); opacity: 0.95; }
+  100% { transform: scale(1.18); opacity: 0; }
+}
+
+@keyframes fd-vfx-star-bloom {
+  0% { transform: scale(0.25); opacity: 0; }
+  35% { transform: scale(1.12); opacity: 1; }
+  100% { transform: scale(1.32); opacity: 0; }
+}
+
+/* ============================================================================
+ * VFX-05: Numeric Rolling +N/-N Float + Diamond Dot + Move Cost Diamond
+ * ============================================================================ */
+.fd-vfx-delta-float {
+  position: fixed;
+  transform: translate(-50%, -50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.03em;
+  background: rgba(10, 12, 18, 0.88);
+  border: 1px solid rgba(215, 180, 106, 0.55);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55);
+  animation: fd-vfx-delta-rise calc(var(--fd-vfx-l1-duration) * var(--fd-vfx-speed-scale, 1)) var(--fd-vfx-l1-easing) 1 forwards;
+}
+
+.fd-vfx-rolling-num {
+  display: inline-block;
+  font-variant-numeric: tabular-nums;
+  transition: color 140ms ease-out;
+}
+
+.fd-vfx-rolling-num.is-rolling-up {
+  color: var(--fd-vfx-cyan-bright);
+}
+
+.fd-vfx-rolling-num.is-rolling-down {
+  color: #ffb4ba;
+}
+
+.fd-vfx-delta-float.is-pos {
+  color: var(--fd-vfx-cyan-bright);
+  border-color: rgba(101, 215, 220, 0.72);
+}
+
+.fd-vfx-delta-float.is-neg {
+  color: #ffb4ba;
+  border-color: rgba(224, 93, 104, 0.78);
+}
+
+.fd-vfx-delta-diamond {
+  width: 6px;
+  height: 6px;
+  transform: rotate(45deg);
+  background: currentColor;
+  box-shadow: 0 0 6px currentColor;
+  flex: 0 0 auto;
+}
+
+.fd-vfx-move-cost-diamond {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--fd-vfx-white-gold);
+  background: rgba(28, 22, 12, 0.92);
+  border: 1px solid var(--fd-vfx-gold);
+}
+
+@keyframes fd-vfx-delta-rise {
+  0% { transform: translate(-50%, -20%) scale(0.92); opacity: 0; }
+  22% { transform: translate(-50%, -55%) scale(1.06); opacity: 1; }
+  100% { transform: translate(-50%, -115%) scale(1); opacity: 0; }
+}
+
+/* ============================================================================
+ * VFX-06: Buff Top 3 Radial Short Lines + Stack Micro-Pop
+ * ============================================================================ */
+.fd-vfx-buff-rays {
+  position: fixed;
+  width: 44px;
+  height: 22px;
+  transform: translate(-50%, -100%);
+}
+
+.fd-vfx-buff-rays line {
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  animation: fd-vfx-rays-pop calc(var(--fd-vfx-l1-duration) * var(--fd-vfx-speed-scale, 1)) var(--fd-vfx-l1-easing) 1 forwards;
+}
+
+/* C1-01 visual semantics: Buff -> Gold, Debuff -> Crimson, Neutral -> Antique Gold */
+.fd-vfx-buff-rays.is-buff line { stroke: var(--fd-vfx-gold-bright); }
+.fd-vfx-buff-rays.is-debuff line { stroke: var(--fd-vfx-crimson); }
+.fd-vfx-buff-rays.is-neutral line { stroke: var(--fd-vfx-gold); }
+
+@keyframes fd-vfx-rays-pop {
+  0% { opacity: 0; transform: translateY(4px) scaleY(0.4); }
+  35% { opacity: 1; transform: translateY(0) scaleY(1); }
+  100% { opacity: 0; transform: translateY(-4px) scaleY(0.7); }
+}
+
+/* ============================================================================
+ * VFX-07: Round-End Residual 3-Layer Gold Ripple + Static Remain Tag
+ * ============================================================================ */
+.fd-vfx-residual-ripple {
+  position: fixed;
+  width: 96px;
+  height: 96px;
+  transform: translate(-50%, -50%);
+}
+
+.fd-vfx-residual-ripple circle {
+  fill: none;
+  stroke: var(--fd-vfx-gold);
+  transform-origin: 50px 50px;
+}
+
+.fd-vfx-residual-ripple circle.is-l1 {
+  stroke-width: 1.8;
+  animation: fd-vfx-ring-expand calc(var(--fd-vfx-l1-duration) * var(--fd-vfx-speed-scale, 1)) var(--fd-vfx-l1-easing) 1 forwards;
+}
+.fd-vfx-residual-ripple circle.is-l2 {
+  stroke: var(--fd-vfx-white-gold);
+  stroke-width: 1.2;
+  animation: fd-vfx-ring-expand calc(var(--fd-vfx-l1-duration) * var(--fd-vfx-speed-scale, 1)) var(--fd-vfx-l1-easing) calc(70ms * var(--fd-vfx-speed-scale, 1)) 1 forwards;
+}
+.fd-vfx-residual-ripple circle.is-l3 {
+  stroke: rgba(215, 180, 106, 0.5);
+  stroke-width: 1;
+  animation: fd-vfx-ring-expand calc(var(--fd-vfx-l1-duration) * var(--fd-vfx-speed-scale, 1)) var(--fd-vfx-l1-easing) calc(140ms * var(--fd-vfx-speed-scale, 1)) 1 forwards;
+}
+
+.fd-vfx-residual-static-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 0 5px;
+  border-radius: 3px;
+  font-size: 9.5px;
+  font-weight: 700;
+  color: var(--fd-vfx-white-gold);
+  border: 1px solid rgba(215, 180, 106, 0.58);
+  background: rgba(18, 16, 22, 0.9);
+}
+
+/* ============================================================================
+ * VFX-08: Action Log New Entry Gold Diamond Dot + Single Sweep
+ * ============================================================================ */
+.fd-vfx-log-new {
+  position: relative;
+  overflow: hidden;
+  animation: fd-vfx-log-fade 220ms var(--fd-vfx-l0-easing) 1;
+}
+
+.fd-vfx-log-new::before {
+  content: '';
+  position: absolute;
+  left: 4px;
+  top: 50%;
+  width: 5px;
+  height: 5px;
+  transform: translateY(-50%) rotate(45deg);
+  background: var(--fd-vfx-gold-bright);
+  box-shadow: 0 0 6px rgba(215, 180, 106, 0.8);
+  pointer-events: none;
+}
+
+.fd-vfx-log-new::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(215, 180, 106, 0.24) 45%,
+    rgba(244, 232, 199, 0.14) 55%,
+    transparent 100%
+  );
+  background-size: 220% 100%;
+  animation: fd-vfx-log-sweep 420ms var(--fd-vfx-l1-easing) 1 forwards;
+}
+
+@keyframes fd-vfx-log-fade {
+  0% { opacity: 0.45; }
+  100% { opacity: 1; }
+}
+
+@keyframes fd-vfx-log-sweep {
+  0% { background-position: 120% 0; opacity: 1; }
+  100% { background-position: -40% 0; opacity: 0; }
+}
+
+/* ============================================================================
+ * Reduced-Motion Degradation (System media query + Manual toggle .is-vfx-disabled)
+ * Instant state clarity, zero displacement/blocking/flashing animations.
+ * ============================================================================ */
+@media (prefers-reduced-motion: reduce) {
+  .fd-vfx-card-hover,
+  .fd-vfx-card-hover::after,
+  .fd-vfx-ab-badge,
+  .fd-vfx-comet-outer,
+  .fd-vfx-comet-mid,
+  .fd-vfx-comet-core,
+  .fd-vfx-comet-head,
+  .fd-vfx-impact-frame,
+  .fd-vfx-skill-ring,
+  .fd-vfx-skill-star-outer,
+  .fd-vfx-skill-star-core,
+  .fd-vfx-delta-float,
+  .fd-vfx-rolling-num,
+  .fd-vfx-buff-rays line,
+  .fd-vfx-residual-ripple circle,
+  .fd-vfx-log-new,
+  .fd-vfx-log-new::after {
+    animation: none !important;
+    transition: none !important;
+  }
+  .fd-vfx-card-hover:not(.is-unplayable):not(:disabled):hover,
+  .fd-vfx-card-hover:not(.is-unplayable):not(:disabled):focus-visible {
+    transform: none;
+  }
+  .fd-vfx-delta-float {
+    transform: translate(-50%, -65%);
+    opacity: 1;
+  }
+}
+
+.fd-vfx-overlay[data-reduced-motion='true'] *,
+.is-vfx-disabled .fd-vfx-card-hover,
+.is-vfx-disabled .fd-vfx-card-hover::after,
+.is-vfx-disabled .fd-vfx-ab-badge,
+.is-vfx-disabled .fd-vfx-comet-outer,
+.is-vfx-disabled .fd-vfx-comet-mid,
+.is-vfx-disabled .fd-vfx-comet-core,
+.is-vfx-disabled .fd-vfx-comet-head,
+.is-vfx-disabled .fd-vfx-impact-frame,
+.is-vfx-disabled .fd-vfx-skill-ring,
+.is-vfx-disabled .fd-vfx-skill-star-outer,
+.is-vfx-disabled .fd-vfx-skill-star-core,
+.is-vfx-disabled .fd-vfx-delta-float,
+.is-vfx-disabled .fd-vfx-rolling-num,
+.is-vfx-disabled .fd-vfx-buff-rays line,
+.is-vfx-disabled .fd-vfx-residual-ripple circle,
+.is-vfx-disabled .fd-vfx-log-new,
+.is-vfx-disabled .fd-vfx-log-new::after {
+  animation: none !important;
+  transition: none !important;
+}
+
+.fd-vfx-overlay[data-reduced-motion='true'] .fd-vfx-delta-float {
+  transform: translate(-50%, -65%);
+  opacity: 1;
+}
+
+.is-vfx-disabled .fd-vfx-card-hover:not(.is-unplayable):not(:disabled):hover,
+.is-vfx-disabled .fd-vfx-card-hover:not(.is-unplayable):not(:disabled):focus-visible {
+  transform: none;
+}
+
+/* 1280x720 Compact Readability Safeguards */
+@media (max-width: 1366px), (max-height: 760px) {
+  .fd-vfx-skill-burst {
+    width: 92px;
+    height: 92px;
+  }
+  .fd-vfx-residual-ripple {
+    width: 76px;
+    height: 76px;
+  }
+  .fd-vfx-delta-float {
+    font-size: 11px;
+    padding: 1px 6px;
+  }
+}

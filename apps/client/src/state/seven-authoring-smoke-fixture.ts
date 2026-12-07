@@ -16,7 +16,7 @@ import type {
   ServantDeckView,
 } from './playtest-fixture-loader';
 import { inspectableTemporaryAttack } from './temporary-attack-face';
-import { resolveCardImageUrl, resolveEntityImageUrl } from './fd-asset-registry';
+import { resolveCardImageUrl, resolveEntityImageUrl, withBaseAssetUrl } from './fd-asset-registry';
 import { classifyCardPlay } from '@fd/rules/ability-interpreter';
 
 type ExecutableCard = {
@@ -786,7 +786,7 @@ export function projectSevenAuthoringSessionFixture(session: MatchSession, viewe
         name: '魔术工房',
         subtitle: workshopDeployLimit === 1 ? '非战场 · 仅限一人部署' : '非战场 · 后端状态',
         occupants: occupants('magic_workshop'),
-        imageUrl: '/assets/fd/locations/workshop.png',
+        imageUrl: withBaseAssetUrl('/assets/fd/locations/workshop.png'),
         mapArea: 'A2',
         capacityLabel: workshopDeployLimit === 1 ? '部署 1' : '4',
         workshopManaSlots: [2, 1, 1, 1],
@@ -797,7 +797,7 @@ export function projectSevenAuthoringSessionFixture(session: MatchSession, viewe
         name: '深山町',
         subtitle: '战场 · 公开事件',
         occupants: occupants('miyama_town'),
-        imageUrl: '/assets/fd/locations/miyama.png',
+        imageUrl: withBaseAssetUrl('/assets/fd/locations/miyama.png'),
         mapArea: 'B2',
         terrainSlots: currentView.terrainSlots?.miyama_town?.bonuses ?? [3, 1],
         terrainOccupants: currentView.terrainSlots?.miyama_town?.occupants,
@@ -809,7 +809,7 @@ export function projectSevenAuthoringSessionFixture(session: MatchSession, viewe
         name: '侦察',
         subtitle: closedLocations.has('recon') ? '非战场 · 当前局势禁止进入' : '非战场 · 容量 1',
         occupants: occupants('recon'),
-        imageUrl: '/assets/fd/locations/recon.png',
+        imageUrl: withBaseAssetUrl('/assets/fd/locations/recon.png'),
         mapArea: 'G',
         capacityLabel: '1',
         reconVp: 2,
@@ -819,7 +819,7 @@ export function projectSevenAuthoringSessionFixture(session: MatchSession, viewe
         name: '新都',
         subtitle: closedLocations.has('shinto') ? '战场 · 当前局势关闭' : '战场 · 暗置后展示',
         occupants: occupants('shinto'),
-        imageUrl: '/assets/fd/locations/shinto.png',
+        imageUrl: withBaseAssetUrl('/assets/fd/locations/shinto.png'),
         mapArea: 'B3',
         terrainSlots: currentView.terrainSlots?.shinto?.bonuses ?? [3, 1],
         terrainOccupants: currentView.terrainSlots?.shinto?.occupants,

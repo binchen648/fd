@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
+import { vfxDispatcher } from '../vfx/VfxDispatcher';
 import {
   filterCardAttachedTokens,
   filterPublicTokens,
@@ -89,14 +90,19 @@ export function TokenGlyph({ iconKey, size = 11 }: { iconKey?: string; size?: nu
 }
 
 /**
- * Triggers a single short pop (<= 1.15x, 280ms) ONLY when a token appears or its stacks increase.
- * Never loops; cleans up its timeout on unmount.
+ * Triggers a single short pop (<= 1.15x, 280ms) ONLY when a token appears or its stacks change.
+ * Anchors strictly by stable `ownerPlayerId` (or local container ref) — never global token-id query.
+ * Gracefully no-ops if anchor DOM is absent; cleans up timeout on unmount.
  */
-function useTokenPopIds(tokens: readonly ProjectedPlayerToken[] | undefined): ReadonlySet<string> {
+function useTokenPopIds(
+  tokens: readonly ProjectedPlayerToken[] | undefined,
+  ownerPlayerId?: string,
+  containerRef?: RefObject<HTMLElement | null>,
+): ReadonlySet<string> {
   const prevStacksRef = useRef<Map<string, number>>(new Map());
   const initializedRef = useRef(false);
   const [popping, setPopping] = useState<ReadonlySet<string>>(new Set());
-  const signature = (tokens ?? []).map((tk) => `${tk.id}:${tk.stacks}`).join('|');
+  const signature = `${ownerPlayerId ?? 'anon'}::${(tokens ?? []).map((tk) => `${tk.id}:${tk.stacks}`).join('|')}`;
 
   useEffect(() => {
     const nextMap = new Map<string, number>();
@@ -105,8 +111,40 @@ function useTokenPopIds(tokens: readonly ProjectedPlayerToken[] | undefined): Re
       nextMap.set(tk.id, tk.stacks);
       if (initializedRef.current) {
         const prev = prevStacksRef.current.get(tk.id);
+        const prevCount = prev ?? 0;
         if (prev === undefined || tk.stacks > prev) {
           increased.push(tk.id);
+        }
+        if (tk.stacks !== prevCount && typeof document !== 'undefined') {
+          let el: Element | null = null;
+          if (ownerPlayerId) {
+            el =
+              containerRef?.current?.querySelector(
+                `[data-token-owner="${ownerPlayerId}"][data-token-id="${tk.id}"]`,
+              ) ??
+              document.querySelector(
+                `[data-token-owner="${ownerPlayerId}"][data-token-id="${tk.id}"]`,
+              ) ??
+              document.querySelector(`[data-vfx-anchor="player:${ownerPlayerId}"]`);
+          } else {
+            el =
+              containerRef?.current?.querySelector(`[data-token-id="${tk.id}"]`) ??
+              containerRef?.current?.querySelector(`[data-card-token-id="${tk.id}"]`) ??
+              null;
+          }
+          const rect = el?.getBoundingClientRect();
+          if (rect && rect.width > 0 && rect.height > 0) {
+            vfxDispatcher.dispatch({
+              kind: 'buff_change',
+              eventId: `buff:${ownerPlayerId ?? 'local'}:${tk.id}:${prevCount}->${tk.stacks}:${Date.now()}`,
+              playerId: ownerPlayerId,
+              tokenId: tk.id,
+              targetRect: { left: rect.left, top: rect.top, width: rect.width, height: rect.height },
+              prevStacks: prevCount,
+              nextStacks: tk.stacks,
+              tone: tk.tone,
+            });
+          }
         }
       }
     }
@@ -136,10 +174,12 @@ function useEscClose(open: boolean, onClose: () => void) {
 
 function TokenChip({
   token,
+  ownerPlayerId,
   compact = false,
   popping = false,
 }: {
   token: ProjectedPlayerToken;
+  ownerPlayerId?: string;
   compact?: boolean;
   popping?: boolean;
 }) {
@@ -165,6 +205,7 @@ function TokenChip({
         .filter(Boolean)
         .join(' ')}
       data-token-id={token.id}
+      data-token-owner={ownerPlayerId}
       data-token-visibility={token.visibility}
       title={tooltip}
       aria-label={`${token.labelZh} ${token.stacks} 层${token.visibility === 'owner_only' ? '（私有）' : ''}`}
@@ -183,13 +224,16 @@ function TokenChip({
  */
 export function V3SelfStatusTokenBar({
   rawTokens,
+  ownerPlayerId,
   maxVisible = 4,
 }: {
   rawTokens: unknown;
+  ownerPlayerId?: string;
   maxVisible?: number;
 }) {
+  const containerRef = useRef<HTMLDivElement | null>(null);
   const tokens = normalizeProjectedTokens(rawTokens);
-  const popping = useTokenPopIds(tokens);
+  const popping = useTokenPopIds(tokens, ownerPlayerId, containerRef);
   const [overflowOpen, setOverflowOpen] = useState(false);
   useEscClose(overflowOpen, () => setOverflowOpen(false));
 
@@ -201,10 +245,12 @@ export function V3SelfStatusTokenBar({
 
   return (
     <div
+      ref={containerRef}
       className="v3-f05b-u02-bar"
       role="region"
       aria-label="U-02 本家状态与标记条"
       data-token-state={tokens.length === 0 ? 'empty' : 'populated'}
+      data-token-owner-bar={ownerPlayerId}
     >
       <span className="v3-f05b-u02-bar__kicker">状态</span>
       {tokens.length === 0 ? (
@@ -212,7 +258,7 @@ export function V3SelfStatusTokenBar({
       ) : (
         <div className="v3-f05b-u02-bar__list">
           {visible.map((tk) => (
-            <TokenChip key={tk.id} token={tk} popping={popping.has(tk.id)} />
+            <TokenChip key={tk.id} token={tk} ownerPlayerId={ownerPlayerId} popping={popping.has(tk.id)} />
           ))}
           {hiddenCount > 0 && (
             <div className="v3-f05b-overflow-anchor">
@@ -259,15 +305,18 @@ export function V3SelfStatusTokenBar({
 export function V3SeatPublicTokenStrip({
   rawTokens,
   playerLabel,
+  ownerPlayerId,
   maxVisible = 2,
 }: {
   rawTokens: unknown;
   playerLabel: string;
+  ownerPlayerId?: string;
   maxVisible?: number;
 }) {
+  const containerRef = useRef<HTMLDivElement | null>(null);
   const normalized = normalizeProjectedTokens(rawTokens);
   const publicTokens = filterPublicTokens(normalized);
-  const popping = useTokenPopIds(publicTokens);
+  const popping = useTokenPopIds(publicTokens, ownerPlayerId, containerRef);
   const [overflowOpen, setOverflowOpen] = useState(false);
   useEscClose(overflowOpen, () => setOverflowOpen(false));
 
@@ -277,9 +326,14 @@ export function V3SeatPublicTokenStrip({
   const hiddenCount = Math.max(0, publicTokens.length - visible.length);
 
   return (
-    <div className="v3-f05b-seat-tokens" aria-label={`${playerLabel} 公开标记`}>
+    <div
+      ref={containerRef}
+      className="v3-f05b-seat-tokens"
+      aria-label={`${playerLabel} 公开标记`}
+      data-token-owner-bar={ownerPlayerId}
+    >
       {visible.map((tk) => (
-        <TokenChip key={tk.id} token={tk} compact popping={popping.has(tk.id)} />
+        <TokenChip key={tk.id} token={tk} ownerPlayerId={ownerPlayerId} compact popping={popping.has(tk.id)} />
       ))}
       {hiddenCount > 0 && (
         <div className="v3-f05b-overflow-anchor">
@@ -337,13 +391,14 @@ export function V3CardTokenCornerBadge({
   card: Pick<InspectableCard, 'visibility' | 'tokens'> & { faceDown?: boolean };
   isOwnerOrSelf: boolean;
 }) {
+  const containerRef = useRef<HTMLSpanElement | null>(null);
   const attached: ProjectedCardToken[] | undefined = filterCardAttachedTokens(card, isOwnerOrSelf);
-  const popping = useTokenPopIds(attached);
+  const popping = useTokenPopIds(attached, undefined, containerRef);
 
   if (!attached || attached.length === 0) return null;
 
   return (
-    <span className="v3-f05b-card-token-corner" aria-label="卡牌附着标记">
+    <span ref={containerRef} className="v3-f05b-card-token-corner" aria-label="卡牌附着标记">
       {attached.map((tk) => (
         <span
           key={tk.id}
