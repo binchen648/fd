@@ -316,6 +316,16 @@ function assertEventRuleArchive(archive: AuthoringArchive): void {
 }
 
 function assertNormalAuthoringArchive(archive: AuthoringArchive): void {
+  for (const card of archive.cards ?? []) {
+    const face = card.cardFace;
+    if ((card.cardType !== 'servant_skill' && card.cardType !== 'master_skill') || face?.typeLabel?.trim() !== '被动') continue;
+    // No numeric placeholder on a passive face. Keep truly printed zeroes on
+    // attack faces, and do not reinterpret the timing/cost of the ability itself.
+    if (face.cost === 0 || face.basePower === 0 ||
+        (card.playTiming?.mode === 'ability_only' && (face.cost !== undefined || face.basePower !== undefined))) {
+      throw new Error(`Passive face ${card.id} must omit unprinted cost/basePower; use ability_only for passive-only cards`);
+    }
+  }
   if (isMasterSupportArchive(archive)) {
     throw new Error(`Master support archive must be registered through authoringMasterSupportFiles: ${archive.id}`);
   }
