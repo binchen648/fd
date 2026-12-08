@@ -27,8 +27,6 @@ class SeatSocket {
 }
 
 // Seven real clients synchronously receive projections for every action through round 11.
-const FULL_MATCH_TIMEOUT_MS = 180_000;
-
 it('plays an unmodified seven-seat production game over HTTP/WS through save/restore and final outcome',async()=>{
  const server=createMatchServer();const port=await server.listen(0),base=`http://127.0.0.1:${port}`;const roomId='full-wire-match';let sockets:SeatSocket[]=[];
  const credentials:RoomHttpResponse[]=[];
@@ -75,4 +73,4 @@ it('plays an unmodified seven-seat production game over HTTP/WS through save/res
   const s=server.hub.getRoom(roomId).session!;expect(s.logs.filter(l=>l.type==='standard_round_end_resolved').map(l=>l.round)).toEqual([1,2,3,4,5,6,7,8,9,10,11]);
   const finalOutcome=final.match!.outcome;await sockets[0]!.close();sockets[0]=new SeatSocket(`ws://127.0.0.1:${port}/rooms/${roomId}?clientId=seat-1&reconnectToken=${credentials[0]!.reconnectToken}`);await sockets[0]!.wait(()=>!!sockets[0]!.latest);expect(sockets[0]!.latest!.projection.match!.outcome).toEqual(finalOutcome);
  }finally{await Promise.all(sockets.map(s=>s.close()));await server.close();}
-},FULL_MATCH_TIMEOUT_MS);
+},90_000);

@@ -8,6 +8,7 @@ import {
   type MatchRoomSnapshot,
 } from './match-room';
 import type { AbilityCommand, DispatchResult } from './ability/types';
+import type { MatchSnapshotInputSource } from './match-session';
 import { revokeOpponentCloseToOnePersistenceTrust } from './ability/opponent-close-to-one-authority';
 
 export interface MatchRoomHubSnapshot {
@@ -127,11 +128,11 @@ export class MatchRoomHub {
     };
   }
 
-  restoreRoom(roomId: string, snapshot: MatchRoomSnapshot): MatchRoomProjection {
+  restoreRoom(roomId: string, snapshot: MatchRoomSnapshot, inputSource: MatchSnapshotInputSource = 'in_process'): MatchRoomProjection {
     if (snapshot.roomId !== roomId) throw new Error(`Restore room id mismatch: expected ${roomId}, got ${snapshot.roomId}`);
     const existing = this.getRoom(roomId);
     const existingPersistence = existing.getPersistenceContext();
-    const restored = restoreMatchRoom(snapshot, existingPersistence);
+    const restored = restoreMatchRoom(snapshot, existingPersistence, true, inputSource);
     const projection = restored.getProjection(restored.hostClientId);
     if (!restored.session && existingPersistence.persistenceScope) {
       revokeOpponentCloseToOnePersistenceTrust(existingPersistence.persistenceScope);
@@ -190,7 +191,7 @@ export class MatchRoomHub {
       throw new Error('missing_expected_revision: mutation requires expectedRevision');
     }
     if (!Number.isSafeInteger(expectedRevision) || expectedRevision < 0) throw new Error('invalid_expected_revision: nonnegative safe integer required');
-    const actualRevision = room.getProjection(clientId).match?.view.revision;
+    const actualRevision = room.getClientRevision(clientId);
     if (actualRevision !== expectedRevision) {
       throw new Error(`Stale command revision: expected ${expectedRevision}, current ${actualRevision ?? 'unavailable'}`);
     }
