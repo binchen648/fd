@@ -172,7 +172,11 @@ describe('match websocket server', () => {
     for (let i = 0; room.session!.state.round.activePhase === 'round_start' && i < 12; i++) {
       const projection = room.getProjection('host');
       const client = projection.seats.find(seat => seat.playerId === projection.match!.priorityPlayerId)!.clientId!;
-      const action = room.getProjection(client).match!.view.legalActions.find(action => action.type === 'decline_this_window')!;
+      const actions = room.getProjection(client).match!.view.legalActions;
+      const target = actions.find(action => action.type === 'choose_target');
+      const action = target
+        ? { type: 'choose_target' as const, decisionId: target.decisionId, selectedIds: target.candidates.slice(0, target.min) }
+        : actions.find(action => action.type === 'decline_this_window')!;
       expect(action).toBeDefined();
       expect(room.dispatchClientCommand(client, action).ok).toBe(true);
     }

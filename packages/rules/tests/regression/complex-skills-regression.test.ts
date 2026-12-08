@@ -1251,7 +1251,7 @@ describe('complex master and session regressions', () => {
     markActive(state, origin);
 
     state.round.activePhase = 'preparation';
-    expect(activate(state, killer, 'magus-killer.setup').ok).toBe(true);
+    rules.processAbilityEvent(state, { id: 'kiritsugu-opening', type: 'game_start' });
     let replaceDecision = rules.projectAbilityState(state, 'p1').pendingDecision!;
     expect(replaceDecision).toMatchObject({ min: 1, max: 1 });
     expect(replaceDecision.candidates).toContain(deckCard);

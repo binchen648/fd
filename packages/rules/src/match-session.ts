@@ -2462,6 +2462,13 @@ function withReplayPack(state: GameState, pack: ReplayPack | null): GameState {
   };
 }
 
+function pendingOpeningDeckReplacement(state: GameState) {
+  const decision = state.abilityRuntime?.pendingDecision;
+  return state.round.roundNumber === 1 && state.round.activePhase === 'round_start' &&
+    decision?.context.event?.type === 'game_start' && decision.context.abilityId === 'magus-killer.setup'
+    ? decision : undefined;
+}
+
 export class MatchSession {
   readonly seed: number;
   readonly humanPlayerId: string;
@@ -2561,9 +2568,10 @@ export class MatchSession {
       rejection:{code:'pending_window',message:'Resolve the mandatory battle interaction first'},
     };
     if (command.type === 'deploy_player') return this.dispatchDeployPlayer(playerId, command.locationId as LocationId, command.terrainBid);
+    const openingDeckReplacement = pendingOpeningDeckReplacement(this.state);
     const owningDecision = this.state.abilityRuntime?.pendingDecision;
     const privateInteractionMutation = command.type === 'choose_target' &&
-      (owningDecision?.interaction?.visibility === 'owner_only' || owningDecision?.target.id === NITO_RESTORE_TARGET ||
+      (openingDeckReplacement !== undefined || owningDecision?.interaction?.visibility === 'owner_only' || owningDecision?.target.id === NITO_RESTORE_TARGET ||
        owningDecision?.target.id === 'gil-babylon-play' && owningDecision.context.abilityId === 'gil-babylon-play');
     const resolvingReveal = matchReveal(this.state);
     const tezcatBeforeCommand = this.state.round.activePhase === 'battle' ? tezcatS2Mode(this.state) : undefined;
@@ -2616,12 +2624,12 @@ export class MatchSession {
       }
     }
     this.consumeAppliedDirectives();
-    if (resolvingReveal && !this.hasPendingInteraction(this.state)) {
+    if (result.ok && (resolvingReveal || openingDeckReplacement) && !this.hasPendingInteraction(this.state)) {
       if (this.state.round.activePhase === 'round_start') this.startRound(this.state.round.roundNumber, this.state, this.state.round.startingSeat);
       if (this.state.round.activePhase === 'action') this.finishActionReveal();
     }
     if (result.ok) this.checkpoint(`${playerId}:${command.type}`);
-    return { ...result, view: resolvingReveal ? this.projectAbilityView(playerId) : this.projectSessionView(result.view) };
+    return { ...result, view: resolvingReveal || openingDeckReplacement ? this.projectAbilityView(playerId) : this.projectSessionView(result.view) };
   }
 
   dispatchPlayerCommand(playerId: string, command: AbilityCommand): DispatchResult {
@@ -3273,7 +3281,7 @@ export class MatchSession {
       humanPlayerId: this.humanPlayerId,
       round: this.state.round.roundNumber,
       phase: this.state.round.activePhase,
-      priorityPlayerId: reveal?.controllerId ?? this.priorityPlayer()?.id ?? this.humanPlayerId,
+      priorityPlayerId: pendingOpeningDeckReplacement(this.state)?.controllerId ?? reveal?.controllerId ?? this.priorityPlayer()?.id ?? this.humanPlayerId,
       view,
       interactionWindows,
       directives: [
@@ -3521,6 +3529,9 @@ export class MatchSession {
       payload = { playerId: payload.playerId, handLimit: payload.handLimit,
         drawCount: Array.isArray(payload.drawn) ? payload.drawn.length : 0 };
     }
+    if (entry.type === 'directive_recorded' && entry.message === 'replace_one_deck_card_with_origin_bullet') {
+      delete payload.replacedInstanceId;
+    }
     if (entry.type === 'session_start') {
       // Older saves stored the shuffle seed in the startup log.
       delete payload.seed;
@@ -3753,7 +3764,12 @@ export class MatchSession {
     initializeAbilityRuntime(state, pack, { seed: this.seed });
     initializeActionTurns(state);
     processAbilityEvent(state, { id: 'match-session-game-start', type: 'game_start' });
-    this.startRound(1, state);
+    // Wait for the mandatory setup choice before creating any draw or reveal cursor.
+    if (state.abilityRuntime?.pendingDecision?.context.abilityId === 'magus-killer.setup') {
+      state.round.activePhase = 'round_start';
+    } else {
+      this.startRound(1, state);
+    }
     // A4 口径更正：开局就摆在技能区的常规御主/从者技能不算"进入"；只有升华技被解锁
     // （解锁效果把它放进技能区）才派发 on_card_enters_skill_zone。
     return { state, pairings, rawCards };
@@ -4862,11 +4878,13 @@ export class MatchSession {
     const opponentDiscardIds = mayViewOpponentDiscards
       ? s.cards.filter((card) => card.ownerPlayerId !== playerId && card.zone === 'discard').map((card) => card.instanceId)
       : [];
+    // Deck composition is visible to its owner, not its shuffled positions.
+    const deck = zone(s, 'servant_deck', '牌库', own('deck'));
     return [
       zone(s, 'master_main', '御主主卡', (card) => card.definitionId === s.players.find((player) => player.id === playerId)?.masterCardId),
       zone(s, 'servant_identity', '从者身份', (card) => card.definitionId === s.players.find((player) => player.id === playerId)?.servantCardId, 'host_adjudicated'),
       zone(s, 'hand', '手牌', own('hand')),
-      zone(s, 'servant_deck', '牌库', own('deck')),
+      { ...deck, cardIds: [...deck.cardIds].sort() },
       zone(s, 'master_skill', '御主技能区', (card) => own('skill')(card) && this.rawCards.get(card.definitionId)?.cardType === 'master_skill'),
       zone(s, 'servant_skill', '从者技能区', (card) => own('skill')(card) && this.rawCards.get(card.definitionId)?.cardType === 'servant_skill'),
       zone(s, 'command_spell', '令咒区', (card) => own('skill')(card) && this.rawCards.get(card.definitionId)?.cardType === 'command_spell'),

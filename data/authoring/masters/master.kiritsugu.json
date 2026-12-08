@@ -39,12 +39,12 @@
       "abilities": [
         {
           "id": "magus-killer.setup",
-          "kind": "phase_action",
+          "kind": "forced_trigger",
           "printedClause": "游戏开始时，将你牌库的一张牌替换为【起源弹】。",
           "activation": {
-            "phase": "preparation",
-            "opens": "controller_action_window"
+            "trigger": "game_start"
           },
+          "limit": { "type": "per_game", "scope": "this_card", "uses": 1 },
           "targets": [
             {
               "id": "card_to_replace",
