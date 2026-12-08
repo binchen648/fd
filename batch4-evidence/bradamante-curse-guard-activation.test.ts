@@ -5,6 +5,7 @@ import { loadAuthoringJson, BRADAMANTE_RING_CARD, CURSE_GUARD, CURSE_GUARD_MARKE
 import { advanceAbilityPhase, initializeAbilityRuntime, initializeActionTurns } from '../packages/rules/src/ability/interpreter';
 import { getTotalPowerBreakdowns, projectCurrentPlayerPowerBreakdowns, resolveBattlefield } from '../packages/rules/src/core/combat-resolver';
 import { createMatchSession, restoreMatchSession } from '../packages/rules/src/match-session';
+import { referenceSevenServants } from '../packages/rules/tests/acceptance/seven-roster-test-helpers';
 
 const cfg={seed:20261207,restorePackKind:'trusted_authoring_fixture' as const,persistenceSecret:'curse-guard-activation',
   persistenceScope:'test:curse-guard-activation',humanPlayerIds:['p1','p2','p3','p4','p5','p6','p7']};
@@ -53,8 +54,8 @@ const onPlay=(id:string,trigger:string,amount:number)=>({...use,id,kind:'forced_
   activation:{trigger,requiresSourceState:'active'},effects:[{type:'adjust_victory_points',amount,targetRef:'recipients'}]});
 type Session=ReturnType<typeof createMatchSession>;
 
-function setup(payerMana=4, ringInDeck=false) {
-  const m=createMatchSession(cfg), s=m.state, base=s.abilityRuntime!.pack;
+function setup(payerMana=4, ringInDeck=false, startingServantIds?:readonly string[]) {
+  const m=createMatchSession({...cfg,startingServantIds}), s=m.state, base=s.abilityRuntime!.pack;
   const card=(id:string, name:string, abilities:unknown[])=>({id,name,cardType:'servant_skill',
     cardFace:{cost:0,basePower:5,attributes:['宝具']},playTiming:{phase:'action',window:'controller_play_card_window'},abilities});
   const pack=loadAuthoringJson({schemaVersion:'fd-card-authoring-v1',id:'fixture.curse-window',name:'Fixture',
@@ -381,11 +382,23 @@ const askAndRefuse=(m:Session,abilityId:string)=>{
 };
 describe('Curse Guard recipient protection on live board, hand and VP effects',()=>{
   it('leaves the protector in place, moves nonprotected opponents, and does not fall back to the skill user',()=>{
-    const m=setup(); askAndRefuse(m,moveOpponents.id);
+    // Pin the legal movement scene so new roster entries cannot change the selected opponents.
+    const m=setup(4,false,referenceSevenServants);
+    askAndRefuse(m,moveOpponents.id);
     accept(m.dispatchPlayerAction('p1',{type:'choose_target',decisionId:pending(m)!.id,selectedIds:['p2','p3']}));
     expect(m.state.players.find(p=>p.id==='p2')?.locationId).toBe('shinto');
     expect(m.state.players.find(p=>p.id==='p3')?.locationId).toBe('miyama_town');
     expect(m.state.players.find(p=>p.id==='p1')?.locationId).toBe('shinto');
+  });
+  it('still honors the real Homeland Bound movement restriction for an unprotected opponent',()=>{
+    const roster=referenceSevenServants.map(id=>id==='servant.tomoe'?'servant.barghest':id);
+    const m=setup(4,false,roster);
+    expect(m.pairings.find(p=>p.playerId==='p3')?.servant.id).toBe('servant.barghest');
+    askAndRefuse(m,moveOpponents.id);
+    const result=m.dispatchPlayerAction('p1',{type:'choose_target',decisionId:pending(m)!.id,selectedIds:['p2','p3']});
+    expect(result.ok).toBe(false);
+    expect(result.rejection?.code).toBe('movement_locked');
+    for (const id of ['p1','p2','p3']) expect(m.state.players.find(p=>p.id===id)?.locationId).toBe('shinto');
   });
   it.each([[defender,true],[bystander,false]])('revalidates the chosen attack after restore and only protects the Ring player (%s)',(target,active)=>{
     let m=setup(); placeCloseTargets(m); askAndRefuse(m,closeOpponents.id);

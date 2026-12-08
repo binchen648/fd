@@ -320,13 +320,10 @@
       "printedText": "准备阶段/被动：你可以花费2魔力选择在本轮将自己的玩家顺位调至第一或最后一位，这不会影响其他玩家的行动顺序。",
       "cardFace": {
         "typeLabel": "被动",
-        "cost": 0,
-        "basePower": 0,
         "attributes": []
       },
       "playTiming": {
-        "phase": "action",
-        "window": "controller_play_card_window"
+        "mode": "ability_only"
       },
       "abilities": [
         {
