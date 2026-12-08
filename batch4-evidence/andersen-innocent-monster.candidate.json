@@ -1,0 +1,648 @@
+{
+  "schemaVersion": "fd-card-authoring-v1",
+  "archiveType": "servant_skill_card_archive",
+  "id": "servant.andersen",
+  "name": "汉斯·克里斯蒂安·安徒生",
+  "class": "Caster",
+  "cards": [
+    {
+      "id": "servant.andersen.skill.sc-andersen-3",
+      "name": "无辜的怪物",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.andersen"
+      },
+      "printedText": "【真名解放】\n被动/前哨阶段：花费1点魔力，选择一名对手。若其本回合战败，你获得2点战果。\n行动阶段：花费至多12点魔力。选择一名玩家获得同等数量的合计威力。",
+      "cardFace": {
+        "typeLabel": "魔术",
+        "attributes": [
+          "魔术"
+        ],
+        "cost": 0,
+        "basePower": 2
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "id": "sc-andersen-3.reveal",
+          "kind": "declaration_reveal",
+          "printedClause": "【真名解放】",
+          "activation": {
+            "trigger": "on_use_declared",
+            "requiresSourceState": "active"
+          },
+          "effects": [
+            {
+              "type": "reveal_information",
+              "subject": "controller.servant",
+              "scope": "servant_package"
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "sc-andersen-3.action-power",
+          "kind": "phase_action",
+          "printedClause": "行动阶段：花费至多12点魔力。选择一名玩家获得同等数量的合计威力。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window",
+            "requiresSourceState": "active"
+          },
+          "targets": [
+            {
+              "id": "mana_amount",
+              "type": "choice",
+              "count": {
+                "min": 1,
+                "max": 1
+              },
+              "options": [
+                {
+                  "id": "pay-0",
+                  "label": "0 点魔力",
+                  "conditions": [
+                    {
+                      "type": "controller_mana_at_least",
+                      "value": 0
+                    }
+                  ]
+                },
+                {
+                  "id": "pay-1",
+                  "label": "1 点魔力",
+                  "conditions": [
+                    {
+                      "type": "controller_mana_at_least",
+                      "value": 1
+                    }
+                  ]
+                },
+                {
+                  "id": "pay-2",
+                  "label": "2 点魔力",
+                  "conditions": [
+                    {
+                      "type": "controller_mana_at_least",
+                      "value": 2
+                    }
+                  ]
+                },
+                {
+                  "id": "pay-3",
+                  "label": "3 点魔力",
+                  "conditions": [
+                    {
+                      "type": "controller_mana_at_least",
+                      "value": 3
+                    }
+                  ]
+                },
+                {
+                  "id": "pay-4",
+                  "label": "4 点魔力",
+                  "conditions": [
+                    {
+                      "type": "controller_mana_at_least",
+                      "value": 4
+                    }
+                  ]
+                },
+                {
+                  "id": "pay-5",
+                  "label": "5 点魔力",
+                  "conditions": [
+                    {
+                      "type": "controller_mana_at_least",
+                      "value": 5
+                    }
+                  ]
+                },
+                {
+                  "id": "pay-6",
+                  "label": "6 点魔力",
+                  "conditions": [
+                    {
+                      "type": "controller_mana_at_least",
+                      "value": 6
+                    }
+                  ]
+                },
+                {
+                  "id": "pay-7",
+                  "label": "7 点魔力",
+                  "conditions": [
+                    {
+                      "type": "controller_mana_at_least",
+                      "value": 7
+                    }
+                  ]
+                },
+                {
+                  "id": "pay-8",
+                  "label": "8 点魔力",
+                  "conditions": [
+                    {
+                      "type": "controller_mana_at_least",
+                      "value": 8
+                    }
+                  ]
+                },
+                {
+                  "id": "pay-9",
+                  "label": "9 点魔力",
+                  "conditions": [
+                    {
+                      "type": "controller_mana_at_least",
+                      "value": 9
+                    }
+                  ]
+                },
+                {
+                  "id": "pay-10",
+                  "label": "10 点魔力",
+                  "conditions": [
+                    {
+                      "type": "controller_mana_at_least",
+                      "value": 10
+                    }
+                  ]
+                },
+                {
+                  "id": "pay-11",
+                  "label": "11 点魔力",
+                  "conditions": [
+                    {
+                      "type": "controller_mana_at_least",
+                      "value": 11
+                    }
+                  ]
+                },
+                {
+                  "id": "pay-12",
+                  "label": "12 点魔力",
+                  "conditions": [
+                    {
+                      "type": "controller_mana_at_least",
+                      "value": 12
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "recipient",
+              "type": "player",
+              "count": {
+                "min": 1,
+                "max": 1
+              }
+            }
+          ],
+          "effects": [
+            {
+              "type": "branch",
+              "branches": [
+                {
+                  "if": {
+                    "type": "choice_is",
+                    "choiceId": "mana_amount",
+                    "value": "pay-0"
+                  },
+                  "then": [
+                    {
+                      "type": "pay_mana",
+                      "amount": 0
+                    },
+                    {
+                      "type": "create_modifier",
+                      "targetRef": "recipient",
+                      "modifier": {
+                        "type": "power_bonus",
+                        "aggregate": "total",
+                        "amount": 0,
+                        "duration": "this_round",
+                        "scope": {
+                          "subject": "explicit_ids",
+                          "playerIds": []
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "if": {
+                    "type": "choice_is",
+                    "choiceId": "mana_amount",
+                    "value": "pay-1"
+                  },
+                  "then": [
+                    {
+                      "type": "pay_mana",
+                      "amount": 1
+                    },
+                    {
+                      "type": "create_modifier",
+                      "targetRef": "recipient",
+                      "modifier": {
+                        "type": "power_bonus",
+                        "aggregate": "total",
+                        "amount": 1,
+                        "duration": "this_round",
+                        "scope": {
+                          "subject": "explicit_ids",
+                          "playerIds": []
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "if": {
+                    "type": "choice_is",
+                    "choiceId": "mana_amount",
+                    "value": "pay-2"
+                  },
+                  "then": [
+                    {
+                      "type": "pay_mana",
+                      "amount": 2
+                    },
+                    {
+                      "type": "create_modifier",
+                      "targetRef": "recipient",
+                      "modifier": {
+                        "type": "power_bonus",
+                        "aggregate": "total",
+                        "amount": 2,
+                        "duration": "this_round",
+                        "scope": {
+                          "subject": "explicit_ids",
+                          "playerIds": []
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "if": {
+                    "type": "choice_is",
+                    "choiceId": "mana_amount",
+                    "value": "pay-3"
+                  },
+                  "then": [
+                    {
+                      "type": "pay_mana",
+                      "amount": 3
+                    },
+                    {
+                      "type": "create_modifier",
+                      "targetRef": "recipient",
+                      "modifier": {
+                        "type": "power_bonus",
+                        "aggregate": "total",
+                        "amount": 3,
+                        "duration": "this_round",
+                        "scope": {
+                          "subject": "explicit_ids",
+                          "playerIds": []
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "if": {
+                    "type": "choice_is",
+                    "choiceId": "mana_amount",
+                    "value": "pay-4"
+                  },
+                  "then": [
+                    {
+                      "type": "pay_mana",
+                      "amount": 4
+                    },
+                    {
+                      "type": "create_modifier",
+                      "targetRef": "recipient",
+                      "modifier": {
+                        "type": "power_bonus",
+                        "aggregate": "total",
+                        "amount": 4,
+                        "duration": "this_round",
+                        "scope": {
+                          "subject": "explicit_ids",
+                          "playerIds": []
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "if": {
+                    "type": "choice_is",
+                    "choiceId": "mana_amount",
+                    "value": "pay-5"
+                  },
+                  "then": [
+                    {
+                      "type": "pay_mana",
+                      "amount": 5
+                    },
+                    {
+                      "type": "create_modifier",
+                      "targetRef": "recipient",
+                      "modifier": {
+                        "type": "power_bonus",
+                        "aggregate": "total",
+                        "amount": 5,
+                        "duration": "this_round",
+                        "scope": {
+                          "subject": "explicit_ids",
+                          "playerIds": []
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "if": {
+                    "type": "choice_is",
+                    "choiceId": "mana_amount",
+                    "value": "pay-6"
+                  },
+                  "then": [
+                    {
+                      "type": "pay_mana",
+                      "amount": 6
+                    },
+                    {
+                      "type": "create_modifier",
+                      "targetRef": "recipient",
+                      "modifier": {
+                        "type": "power_bonus",
+                        "aggregate": "total",
+                        "amount": 6,
+                        "duration": "this_round",
+                        "scope": {
+                          "subject": "explicit_ids",
+                          "playerIds": []
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "if": {
+                    "type": "choice_is",
+                    "choiceId": "mana_amount",
+                    "value": "pay-7"
+                  },
+                  "then": [
+                    {
+                      "type": "pay_mana",
+                      "amount": 7
+                    },
+                    {
+                      "type": "create_modifier",
+                      "targetRef": "recipient",
+                      "modifier": {
+                        "type": "power_bonus",
+                        "aggregate": "total",
+                        "amount": 7,
+                        "duration": "this_round",
+                        "scope": {
+                          "subject": "explicit_ids",
+                          "playerIds": []
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "if": {
+                    "type": "choice_is",
+                    "choiceId": "mana_amount",
+                    "value": "pay-8"
+                  },
+                  "then": [
+                    {
+                      "type": "pay_mana",
+                      "amount": 8
+                    },
+                    {
+                      "type": "create_modifier",
+                      "targetRef": "recipient",
+                      "modifier": {
+                        "type": "power_bonus",
+                        "aggregate": "total",
+                        "amount": 8,
+                        "duration": "this_round",
+                        "scope": {
+                          "subject": "explicit_ids",
+                          "playerIds": []
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "if": {
+                    "type": "choice_is",
+                    "choiceId": "mana_amount",
+                    "value": "pay-9"
+                  },
+                  "then": [
+                    {
+                      "type": "pay_mana",
+                      "amount": 9
+                    },
+                    {
+                      "type": "create_modifier",
+                      "targetRef": "recipient",
+                      "modifier": {
+                        "type": "power_bonus",
+                        "aggregate": "total",
+                        "amount": 9,
+                        "duration": "this_round",
+                        "scope": {
+                          "subject": "explicit_ids",
+                          "playerIds": []
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "if": {
+                    "type": "choice_is",
+                    "choiceId": "mana_amount",
+                    "value": "pay-10"
+                  },
+                  "then": [
+                    {
+                      "type": "pay_mana",
+                      "amount": 10
+                    },
+                    {
+                      "type": "create_modifier",
+                      "targetRef": "recipient",
+                      "modifier": {
+                        "type": "power_bonus",
+                        "aggregate": "total",
+                        "amount": 10,
+                        "duration": "this_round",
+                        "scope": {
+                          "subject": "explicit_ids",
+                          "playerIds": []
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "if": {
+                    "type": "choice_is",
+                    "choiceId": "mana_amount",
+                    "value": "pay-11"
+                  },
+                  "then": [
+                    {
+                      "type": "pay_mana",
+                      "amount": 11
+                    },
+                    {
+                      "type": "create_modifier",
+                      "targetRef": "recipient",
+                      "modifier": {
+                        "type": "power_bonus",
+                        "aggregate": "total",
+                        "amount": 11,
+                        "duration": "this_round",
+                        "scope": {
+                          "subject": "explicit_ids",
+                          "playerIds": []
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "if": {
+                    "type": "choice_is",
+                    "choiceId": "mana_amount",
+                    "value": "pay-12"
+                  },
+                  "then": [
+                    {
+                      "type": "pay_mana",
+                      "amount": 12
+                    },
+                    {
+                      "type": "create_modifier",
+                      "targetRef": "recipient",
+                      "modifier": {
+                        "type": "power_bonus",
+                        "aggregate": "total",
+                        "amount": 12,
+                        "duration": "this_round",
+                        "scope": {
+                          "subject": "explicit_ids",
+                          "playerIds": []
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "sc-andersen-3.scout-watch",
+          "kind": "phase_action",
+          "printedClause": "被动/前哨阶段：花费1点魔力，选择一名对手。若其本回合战败，你获得2点战果。",
+          "activation": {
+            "phase": "advance",
+            "opens": "controller_action_window"
+          },
+          "conditions": [
+            {
+              "type": "source_owned"
+            }
+          ],
+          "cost": [
+            {
+              "type": "pay_mana",
+              "amount": 1
+            }
+          ],
+          "targets": [
+            {
+              "id": "scout_opponent",
+              "type": "player",
+              "count": {
+                "min": 1,
+                "max": 1
+              },
+              "constraints": [
+                {
+                  "type": "not_controller"
+                }
+              ]
+            }
+          ],
+          "effects": [
+            {
+              "type": "schedule_on_selected_battle_loss",
+              "targetRef": "scout_opponent",
+              "then": [
+                {
+                  "type": "adjust_victory_points",
+                  "amount": 2
+                }
+              ]
+            }
+          ],
+          "limit": {
+            "type": "per_round",
+            "uses": 1,
+            "scope": "this_card"
+          },
+          "visibility": {
+            "revealTiming": "on_use_declared",
+            "revealScope": "servant_package"
+          },
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/汉斯·克里斯蒂安·安徒生.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_192034_069.png",
+        "imageSha256": "4c1992ceb46750f773ae4c36bd727a8cc5be8fe82248884c9c4d8c3cb06980ce",
+        "reviewedAgainstImage": true
+      }
+    }
+  ],
+  "openQuestions": [
+    "Standalone candidate for both Innocent Monster clauses; not a complete Andersen roster entry or part of any pack."
+  ]
+}

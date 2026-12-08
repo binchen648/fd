@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 1,
+  "scope": "Fourth-batch isolated authoring only. A family reuses its verified existing mechanical fields. A blocked family is never treated as completed.",
+  "families": [
+    {
+      "name": "战斗续行",
+      "type": "battle-continuation",
+      "folder": "verified-common-skills",
+      "reference": "benkei",
+      "members": [
+        "benkei",
+        "bradamante",
+        "brynhildr",
+        "diarmuid",
+        "donquixote",
+        "jaguarman",
+        "kagetora"
+      ],
+      "sourceImage": "ScreenShot_2025-10-30_192743_490.png",
+      "sha256": "7a3b35327308a287331fc1012583f0678948b9112d7ae7e15b2baa8993ac30a8",
+      "status": "verified-template"
+    },
+    {
+      "name": "阵地建造",
+      "type": "territory-creation",
+      "folder": "territory-creation",
+      "reference": "anastasia",
+      "members": [
+        "anastasia",
+        "andersen",
+        "avicebron",
+        "gilles"
+      ],
+      "sourceImage": "ScreenShot_2025-11-01_161019_929.png",
+      "sha256": "31d5244a00c830eb7af81e3ad62b76b1b5ae993e2f46aaae69c6636411127c1b1",
+      "status": "verified-template"
+    },
+    {
+      "name": "单独行动",
+      "type": "independent-action",
+      "folder": "verified-common-skills",
+      "reference": "baobhan",
+      "members": [
+        "baobhan",
+        "emiya-alt",
+        "ishtar"
+      ],
+      "sourceImage": "ScreenShot_2025-10-30_192733_130.png",
+      "sha256": "ed44780ea7dd9ed5d4d6738a848992fa31f09e16d49deb686c17740562a0e934",
+      "status": "verified-template"
+    }
+  ]
+}

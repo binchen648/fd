@@ -1,3 +1,4 @@
+import { matchesLuckName } from './andersen-story';
 import { recordFirstActivationRound } from './first-activation-value';
 /**
  * Extended effect handlers for 5 servants
@@ -131,7 +132,7 @@ export function resolveExtendedEffect(
           cards,
           flags: {
             lacks_luck_or_agility: discardedCards.every((card, index) =>
-              !['basic.luck', 'card.luck', 'card.cardluck'].includes(card.definitionId) &&
+              !matchesLuckName(state,card.instanceId,card.definitionId) &&
               !(cards[index]?.attributes ?? []).some(attribute => attribute === '幸运' || attribute === '敏捷')),
           },
         });
@@ -464,6 +465,7 @@ export function resolveExtendedEffect(
             (card as any).powerModifiers.push({
               id: `reduce-${controllerId}-${card.instanceId}`,
               sourceId: 'extended-effect',
+              sourceControllerId: controllerId,
               kind: 'add',
               value: -amount,
               duration: 'round'

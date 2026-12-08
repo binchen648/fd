@@ -10,7 +10,8 @@ export type PlayerId = string;
 export type RuleNode = Record<string, unknown>;
 export type Formula = number | { op: 'const'; value: number } | { var: string } |
   { op: 'add' | 'multiply' | 'min' | 'gt' | 'lte'; args: Formula[] } |
-  { op: 'count_cards'; zone: string; owner: 'controller'; constraints: RuleNode[] };
+  { op: 'count_cards'; zone: string; owner: 'controller'; constraints: RuleNode[] } |
+  { op: 'count_cards'; scope: 'scored_battle_events'; minPrintedVp?: number; maxPrintedVp?: number };
 export interface CalculationLine { label: string; value: number }
 export type ExecutionMode = 'automatic' | 'host_adjudicated' | 'unsupported' | 'text_unconfirmed';
 export const hostOperations = ['adjust-mana', 'adjust-victory-points', 'move-card', 'create-status', 'skip-ability'] as const;
@@ -115,6 +116,9 @@ export interface AbilityEvent {
   battleParticipantIds?: PlayerId[];
   /** Trusted frozen effective-Power snapshot for the exact pre-scoring battle response gateway. */
   battleParticipantPowers?: Record<PlayerId, number>;
+  /** Full final compared totals, distinct from win/loss-eligible participants. */
+  battleComparedPowers?: Record<PlayerId, number>;
+  battleEventPrintedVp?: number[];
   /** Frozen phase-terminal battle outcome facts used by exact terminal consumers. */
   battleOutcomes?: Array<{ battlefieldId: string; participantPlayerIds?: PlayerId[]; winnerPlayerIds: PlayerId[]; strongerMatchingAttackWinnerIds?: PlayerId[] }>;
   battlefieldId?: string;
@@ -384,7 +388,18 @@ export type PendingInteractionMetadata =
   BattleLuckDiscardInteractionMetadata | BattleOpponentCloseRewardInteractionMetadata | BattleDrawnCardOptionalPlayInteractionMetadata |
   CloseOrPayChoiceInteractionMetadata | ColorTokenChoiceInteractionMetadata | VolunteerManaChoiceInteractionMetadata |
   ShopAuctionChoiceInteractionMetadata | UpkeepPayOrCloseInteractionMetadata;
+export interface SharedAttackPaymentReceipt {
+  cardInstanceId: string;
+  cost: number;
+  payerId: string | null;
+}
+export interface SharedAttackPaymentContinuation {
+  command: AbilityCommand;
+  previousDecision?: PendingDecision;
+  receipts: SharedAttackPaymentReceipt[];
+}
 export interface PendingDecision {
+  sharedAttackPayment?: SharedAttackPaymentContinuation;
   skillUseGuard?: PendingSkillUseProtection;
   id: string; controllerId: PlayerId; target: RuleNode; candidates: string[];
   min: number; max: number; context: EffectContext; remainingEffects: RuleNode[];
@@ -500,6 +515,8 @@ export interface TrustedBattleResultSnapshot {
   battlefieldId: string;
   battleParticipantIds: PlayerId[];
   battleParticipantPowers?: Record<PlayerId, number>;
+  battleComparedPowers?: Record<PlayerId, number>;
+  battleEventPrintedVp?: number[];
   winners: PlayerId[];
   loserIds: PlayerId[];
 }
@@ -536,6 +553,7 @@ export interface AbilityRuntime {
   combatWinRoundByPlayer?: Record<PlayerId, number>;
   ongoingEffects: OngoingEffect[]; lifecycleTransitions?: LifecycleTransition[]; responseWindows: ResponseWindow[]; pendingDecision?: PendingDecision;
   pendingDelayedActivations?: PendingDelayedActivation[];
+  pendingSelectedBattleLoss?: Array<{ sourceCardId: string; controllerId: string; selectedPlayerId: string; round: number }>;
   /** Server-owned pre-scoring battle-local defeat requests staged by the exact Presence Concealment response. */
   pendingPresenceConcealmentDefeats?: PendingPresenceConcealmentDefeat[];
   /** FB2-45 server-owned round+battlefield defeat intents, independent from frozen-Power Presence Concealment state. */
@@ -545,6 +563,12 @@ export interface AbilityRuntime {
   /** Server-owned post-scoring battle events waiting for Trigger Gateway settlement. */
   pendingPostBattleEvents?: AbilityEvent[];
   /** FB2-47 immutable first-seen authoritative root result facts, keyed by exact result id. */
+  pendingAngraVergSettlements?: EffectContext[];
+  /** Physical skill instances set aside by a trusted battle win until their issuer is eliminated. */
+  battleLoserSetAsideSkills?: Array<{
+    sourceCardId: string; abilityId: string; issuerPlayerId: string;
+    targetCardId: string; originalOwnerId: string; resultId: string;
+  }>;
   trustedBattleResultSnapshots?: Record<string, TrustedBattleResultSnapshot>;
   /** FB2-48 serialized frozen-battle opponent-power rewards awaiting owner choice. */
   pendingCombatOpponentPowerVpRewards?: PendingCombatOpponentPowerVpReward[];
@@ -748,7 +772,7 @@ export interface AbilityPlayerView {
   revision: number; phase: PhaseName; round: number; legalActions: LegalAction[];
   actionTurn?: ActionTurnProgress;
   players: { id: PlayerId; seat: number; mana: number; vp: number; commandSpells?: number; effectDefeated?: boolean; locationId?: string; totalPower?: number; masterCardId: string; handCount: number; deckCount: number; servantPackage?: ServantPackage; tokens?: ProjectedToken[] }[];
-  cards: { instanceId: string; definitionId?: string; ownerPlayerId: PlayerId; controllerPlayerId?: PlayerId; zone: string; publiclyVisible?: boolean; currentManaCost?: number | null; currentPower?: number; faceDown?: boolean; reversed?: boolean; attributeOverrides?: string[]; boardLocationId?: string; temporaryAttack?: { name: string; cost?: number; basePower?: number; attributes: string[]; basic: boolean; printedText?: string }; requiredAdditionalPlay?: boolean; playLifecycle?: CardPlayLifecycleState; exhaustedReasonZh?: string; abilityUsageStates?: Array<{ abilityId: string; state: AbilityUsageLifecycleState }>; ownerKnownExposure?: 'none' | 'public_revealed' | 'rule_authorized_peek_notice'; tokens?: ProjectedToken[]; residual?: ProjectedResidualMeta; removedForCounterKey?: string }[];
+  cards: { instanceId: string; definitionId?: string; ownerPlayerId: PlayerId; controllerPlayerId?: PlayerId; zone: string; publiclyVisible?: boolean; currentManaCost?: number | null; currentPower?: number; faceDown?: boolean; reversed?: boolean; attributeOverrides?: string[]; boardLocationId?: string; effectiveName?: string; grantedRulesText?: string; temporaryAttack?: { name: string; cost?: number; basePower?: number; attributes: string[]; basic: boolean; printedText?: string }; requiredAdditionalPlay?: boolean; playLifecycle?: CardPlayLifecycleState; exhaustedReasonZh?: string; abilityUsageStates?: Array<{ abilityId: string; state: AbilityUsageLifecycleState }>; ownerKnownExposure?: 'none' | 'public_revealed' | 'rule_authorized_peek_notice'; tokens?: ProjectedToken[]; residual?: ProjectedResidualMeta; removedForCounterKey?: string }[];
   stagedAttacks?: { playerId: PlayerId; cards: Array<PlayCardAction & { slotKind?: 'ordinary' | 'additional' }> }[];
   abilityStates?: ProjectedAbilityState[];
   exposedIntelByPlayer?: Record<PlayerId, ProjectedExposedCardEntry[]>;

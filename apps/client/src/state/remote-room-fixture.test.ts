@@ -364,3 +364,14 @@ it('keeps distinct printed descriptions for abilities on the same visible card',
   ]);
   expect(f.availableActions.map(a=>a.backendCommand)).toEqual(projection.match!.view.legalActions);
 });
+
+it('shows an effective Luck name and granted rules without replacing the printed basic card',()=>{
+ const projection=buildProjection();
+ projection.match!.view.cards=[
+  {instanceId:'rewritten',definitionId:'basic.preparation',ownerPlayerId:'p1',controllerPlayerId:'p1',zone:'hand',
+    effectiveName:'幸运',grantedRulesText:'战斗阶段：你无视【败北】效果。',currentPower:2},
+ ];
+ const viewed=projectRemoteRoomFixture(projection)!.cards.find(c=>c.instanceId==='rewritten')!;
+ expect(viewed).toMatchObject({definitionId:'basic.preparation',name:'幸运',currentPower:2});
+ expect(viewed.rulesSummaryZh).toContain('你无视【败北】效果');
+});
