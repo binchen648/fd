@@ -72,8 +72,18 @@ describe('production servant art identity', () => {
       expect(createHash('sha256').update(bytes).digest('hex'), definitionId).toBe(digest);
     }
   });
+  it('keeps Batch 4 mapped artwork byte-identical to the verified sources', () => {
+    const receipt = JSON.parse(readFileSync(resolve(__dirname, '../../../../batch4-evidence/production-art-receipt.json'), 'utf8')) as Record<string,string>;
+    expect(Object.keys(receipt)).toHaveLength(63);
+    for (const [definitionId, hash] of Object.entries(receipt)) {
+      const url = definitionId.split('.').length > 2 ? resolveCardImageUrl({ definitionId }) : resolveEntityImageUrl('servant',definitionId);
+      expect(url,definitionId).toBe(`/assets/fd/real/production-servants/${definitionId}.png`);
+      expect(createHash('sha256').update(readFileSync(resolve(__dirname,'../../public','.'+url))).digest('hex'),definitionId).toBe(hash);
+    }
+  });
+
   it('binds every production servant and card to dedicated PNG art', () => {
-    expect(library.servants).toHaveLength(65);
+    expect(library.servants).toHaveLength(80);
     for (const servant of library.servants) {
       const portrait = resolveEntityImageUrl('servant', servant.id);
       expect(portrait, servant.id).toBe(`/assets/fd/real/production-servants/${servant.id}.png`);
@@ -87,7 +97,7 @@ describe('production servant art identity', () => {
     }
   });
 
-  it('provides dedicated art for every card in all 65 compiled decks, including the replacement deck', () => {
+  it('provides dedicated art for every card in all compiled decks, including the replacement deck', () => {
     const ids = new Set<string>(library.servants.flatMap((s: { id: string }) => library.rules.decks[s.id]));
     for (const definitionId of ids) {
       const url = resolveCardImageUrl({ definitionId });
@@ -97,7 +107,7 @@ describe('production servant art identity', () => {
     }
   });
 
-  it('carries exact mapped images through actual Session projections for all selectable 64 servants', () => {
+  it('carries exact mapped images through actual Session projections for all selectable servants', () => {
     const ids: string[] = library.servants.map((s: { id: string }) => s.id)
       .filter((id: string) => library.rules.characters[id].publicInformation?.initialRoster !== 'replacement_only');
     const covered = new Set<string>();
@@ -121,6 +131,6 @@ describe('production servant art identity', () => {
         }
       }
     }
-    expect(covered.size).toBe(64);
-  });
+    expect([...covered].sort()).toEqual([...ids].sort());
+  }, 15_000); // Covers every seven-seat session group in the published roster.
 });

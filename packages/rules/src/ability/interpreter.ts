@@ -618,6 +618,12 @@ function context(s: GameState, sourceCardId: string, abilityId: string, event?: 
   return { sourceCardId, abilityId, controllerId, variables: {}, selections: {}, ...(event ? { event } : {}),
     eventSource: { ruleInstanceId: sourceCardId, definitionId: placement.eventCardId, locationId: placement.locationId } };
 }
+function hasShutenDeckSizeSource(s: GameState): boolean {
+  return !!s.abilityRuntime?.pack.cards[SHUTEN_SOURCE]?.abilities.some(a => isShutenDeckFraction(a, SHUTEN_SOURCE)) &&
+    s.players.some(p => p.servantCardId === 'servant.shuten' &&
+      s.cards.some(c => c.definitionId === SHUTEN_SOURCE && c.ownerPlayerId === p.id));
+}
+
 export function initializeAbilityRuntime(s: GameState, pack: AbilityDefinitionPack, options: { seed?: number; roomMode?: 'standard' | 'development'; playRulesVersion?: 'legacy-v0' | 'explicit-v1' } = {}): void {
   if (s.abilityRuntime) reject('already_initialized', 'Ability runtime already exists');
   s.abilityRuntime = { pack: structuredClone(pack), revision: 0, sequence: 0, randomState: (options.seed ?? 1) >>> 0 || 1,
@@ -634,9 +640,8 @@ export function initializeAbilityRuntime(s: GameState, pack: AbilityDefinitionPa
     playRulesVersion: options.playRulesVersion ?? 'explicit-v1',
     playCounters: { round: s.round.roundNumber, cardsPlayedByPlayer: {}, faceUpCardsPlayedByPlayer: {}, attacksDeclaredByPlayer: {} },
     cardExposureLedger: [] };
-  if (s.players.some(p=>p.servantCardId==='servant.shuten') &&
-      pack.cards[SHUTEN_SOURCE]?.abilities.some(a=>isShutenDeckFraction(a,SHUTEN_SOURCE))) {
-    modeState(s).shutenStartingDeckSizes=Object.fromEntries(s.players.map(p=>[p.id,
+  if (hasShutenDeckSizeSource(s)) {
+    s.abilityRuntime.shutenStartingDeckSizes=Object.fromEntries(s.players.map(p=>[p.id,
       s.cards.filter(c=>c.ownerPlayerId===p.id && c.zone==='deck').length]));
   }
   // Setup sources are already present in the initial card state, so give only
@@ -1576,7 +1581,7 @@ function copyDiscardOptions(s:GameState,id:string):string[] {
   return s.cards.filter(c=>c.ownerPlayerId===id && c.controllerPlayerId===id && c.zone==='hand').map(c=>c.instanceId).sort();
 }
 function queuedCopyOffers(s:GameState):CopyOffer[] {
-  return modeState(s).skillCopyOffers ?? [];
+  return (s as GameState & {modeState?:{skillCopyOffers?:CopyOffer[]}}).modeState?.skillCopyOffers ?? [];
 }
 
 type SkillUseSnapshot = {definitionId:string; recipients:Array<{sourceId:string;recipientId:string}>};
@@ -8614,7 +8619,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
           !target || target.id===p.id || target.status!=='active' || !field || target.locationId!==field ||
           !isBattlefield(s,field) || isClosedBattlefield(s,field) || phase(s)!=='combat')
         reject('illegal_target','Shuten requires one engaged opponent on the same open battlefield');
-      const size=node(modeState(s).shutenStartingDeckSizes)[target.id];
+      const size=r.shutenStartingDeckSizes?.[target.id];
       if (!Number.isSafeInteger(size) || Number(size)<1) reject('invalid_state','Missing Shuten starting deck receipt');
       if (isProtectedFromOpponentEffects(s,target.id,p.id)) break;
       const deck=s.cards.filter(c=>c.ownerPlayerId===target.id && c.zone==='deck');
@@ -9214,13 +9219,12 @@ export function isDeferredAbilityRuntimeProvenanceValidForRestore(s: GameState):
         ![0,3,6,9,12].includes(r.cardState[c.instanceId]!.permanentPowerBonus!))) return false;
     // Restore validators must not initialize fields before persisted signatures are checked.
     const storedMode = (s as GameState & { modeState?: Record<string, any> }).modeState;
-    const shutenDeck = storedMode?.shutenStartingDeckSizes;
-    const shutenDeckExpected=s.players.some(p=>p.servantCardId==='servant.shuten') &&
-      !!r.pack.cards[SHUTEN_SOURCE]?.abilities.some(a=>isShutenDeckFraction(a,SHUTEN_SOURCE));
+    const shutenDeck = r.shutenStartingDeckSizes;
+    const shutenDeckExpected=hasShutenDeckSizeSource(s);
     if (shutenDeckExpected && shutenDeck===undefined) return false;
     if (shutenDeck!==undefined && (!shutenDeck || typeof shutenDeck!=='object' || Array.isArray(shutenDeck) ||
         !shutenDeckExpected ||
-        Object.keys(shutenDeck).length!==s.players.length || s.players.some(p=>!Number.isSafeInteger(shutenDeck[p.id]) || shutenDeck[p.id]<1))) return false;
+        Object.keys(shutenDeck).length!==s.players.length || s.players.some(p=>!Number.isSafeInteger(shutenDeck[p.id]) || (shutenDeck[p.id] ?? 0) < 1))) return false;
     const nero=readNeroRoundOrder(s);
     if (nero!==undefined) {
       if (!nero || Object.keys(nero).sort().join(',')!=='playerId,position,round,sourceId' || nero.round!==s.round.roundNumber ||
@@ -10425,7 +10429,7 @@ function finishIshtarChoice(s:GameState,d:PendingDecision,selected:string[]):voi
 }
 type CrownContinuation={round:number;owner:string;sourceId:string;spent:string;picked:string;nextAction:number;played:boolean};
 function validIshtarCrownContinuation(s:GameState):boolean {
- const q=modeState(s).ishtarCrownContinuation as CrownContinuation|undefined;
+ const q=(s as GameState & {modeState?:{ishtarCrownContinuation?:CrownContinuation}}).modeState?.ishtarCrownContinuation;
  if(q===undefined) return true;
  if(!q || typeof q!=='object'|| !exactRestoreValue(Object.keys(q).sort(),['nextAction','owner','picked','played','round','sourceId','spent'])||
     q.round!==s.round.roundNumber || phase(s)!=='combat'||q.spent===q.picked ||
@@ -16891,6 +16895,8 @@ export function dispatchAbilityCommand(s: GameState, playerId: string, command: 
   let continuation: ShareContinuation | undefined;
   let txn: ShareTransaction | undefined;
   try {
+    if (!command || typeof command !== 'object' || typeof command.type !== 'string')
+      reject('illegal_action', 'Invalid command');
     const pending = runtime(copy).pendingDecision;
     const share = pending?.sharedAttackPayment;
     let nextCommand: AbilityCommand | undefined = command;

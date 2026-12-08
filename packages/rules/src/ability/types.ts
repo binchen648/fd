@@ -522,6 +522,8 @@ export interface TrustedBattleResultSnapshot {
 }
 
 export interface AbilityRuntime {
+  /** Opening deck sizes for the actual Shuten card, not round-local UI state. */
+  shutenStartingDeckSizes?: Record<string, number>;
   /** Private final-scoring physical card membership for post-battle selections. */
   battleBasicCardFacts?: Record<string, { round: number; battlefieldId: string; byPlayer: Record<PlayerId, string[]> }>;
   pendingCurseGuardPlayQueue?: [AbilityEvent,AbilityEvent][];

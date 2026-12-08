@@ -30,10 +30,15 @@ function setup(seed: number) {
   };
   const lose = (id: string) => {
     state.round.activePhase = 'battle';
+    const battlePhaseResolutionId = `battle-phase:${state.round.roundNumber}`;
+    const ordinal = ['unused', 'played', 'duplicate', 'next-round'].indexOf(id) + 1;
+    const battlefieldId = 'miyama_town';
+    const battleId = `${battlePhaseResolutionId}:battle:${battlefieldId}:${ordinal}`;
+    const resultId = `${battleId}:result`;
     processAbilityEvent(state, {
-      id,
-      type: 'after_battle_result_determined',
-      locationId: 'miyama_town',
+      id: resultId, resultId, battleId, battlePhaseResolutionId, battlefieldId,
+      type: 'after_battle_result_determined', locationId: battlefieldId,
+      battleParticipantIds: [opponent.id, player.id],
       battleResult: { winners: [opponent.id], loserIds: [player.id] },
     });
   };
