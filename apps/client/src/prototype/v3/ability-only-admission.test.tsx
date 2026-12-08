@@ -42,7 +42,6 @@ describe('ability-only production projection and UI',()=>{
     expect(within(button).queryByText(/^费 /)).not.toBeInTheDocument();
     expect(within(button).queryByText(/^威 /)).not.toBeInTheDocument();
     fireEvent.click(button);
-    fireEvent.click(screen.getByRole('menuitem', { name: '检视卡牌' }));
     expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
   it('keeps the real inactive-source combat ability available and dispatchable from the phase panel',()=>{
