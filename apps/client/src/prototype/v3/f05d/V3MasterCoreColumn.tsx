@@ -65,7 +65,12 @@ export function V3MasterCoreColumn({
           aria-label={`查看御主 ${masterName} 详情与令咒`}
         >
           {masterImageUrl ? (
-            <FdImage src={masterImageUrl} alt={masterName} className="v3-f05d-master-avatar" />
+            <FdImage
+              src={masterImageUrl}
+              alt={masterName}
+              portraitFallback
+              className="v3-f05d-master-avatar v3-master-hud__avatar"
+            />
           ) : (
             <span className="v3-f05d-master-avatar-fallback" aria-hidden="true">
               {masterName.slice(0, 1)}
