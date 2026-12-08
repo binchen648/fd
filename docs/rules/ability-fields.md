@@ -494,6 +494,7 @@ loader 会自动补 `order:'turn_order'` 与 `passBehavior:'decline_this_window'
 - `create_modifier.modifier.scope.subject:'players_moved_into_current_battlefield'`：服务端从同战场玩家与本回合移动记录交集派生（不是人数公式、不是客户端选人）；创建合计威力修正时固定为实际玩家ID集合。未进入移动记录的普通部署者不匹配。
 - 预约保存在modeState.deferredDeployments，含captured location、declaredRound、dueRound、confirmed/decided及来源身份；快照写出/恢复/回放恢复校验，次回合消费后移除。来源不必持续激活；真实地点/入场/地利限制仍适用。效果部署不推进正常玩家顺位，不触发移动记账。
 - `cardFace.typeLabel:'被动'` 的从者技能不作为免费攻击打出；其既有passive阶段能力可从技能区主动发动。原图没有印刷费用/威力时不捏造数值。
+  纯被动卡用 `playTiming.mode: ability_only`，省略未印的 `cardFace.cost` 和 `cardFace.basePower`，不要填 0 或 null。能力自身的阶段、触发及魔力费用仍写在 `abilities`。正式包编译会拒绝被动技能的 0 占位；确实印有 0 的攻击依原图保留。
 
 
 1. **`negated:true`** — 任意 condition 取反。别为否定新造 type。

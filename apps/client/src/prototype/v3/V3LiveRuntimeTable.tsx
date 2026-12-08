@@ -2225,7 +2225,9 @@ export function V3LiveRuntimeTable({
 
       {/* 4. Bottom Real Runtime PlayCommitWorkspace */}
       <footer className="v3-bottom-dock" aria-label="底部真实对局双牌工作台">
-        <div className="v3-workbench-shell is-f03-grid">
+        <div
+          className={`v3-workbench-shell is-f03-grid ${partitionedResiduals.zone2Self.length > 0 ? 'has-zone2-residuals' : ''}`}
+        >
           <section className="v3-wb-section v3-wb-master">
             <div className="v3-master-hud__summary">
             <button
