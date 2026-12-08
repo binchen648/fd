@@ -2282,6 +2282,10 @@
   grid-template-columns: 310px 1px minmax(0, 1fr) 1px 326px;
 }
 
+.v3-workbench-shell.is-f03-grid.has-zone2-residuals {
+  grid-template-columns: 310px 1px auto 1px minmax(0, 1fr) 1px 326px;
+}
+
 .v3-workbench-shell.is-f03-grid .v3-wb-master {
   flex-direction: column;
   align-items: stretch;
@@ -2965,6 +2969,10 @@
     grid-template-columns: 276px 1px minmax(0, 1fr) 1px 286px;
   }
 
+  .v3-workbench-shell.is-f03-grid.has-zone2-residuals {
+    grid-template-columns: 276px 1px auto 1px minmax(0, 1fr) 1px 286px;
+  }
+
   .v3-commit-workspace-core {
     grid-template-columns: 204px minmax(0, 1fr) 232px;
     gap: 6px;
@@ -2981,6 +2989,10 @@
 @media (max-width: 1360px), (max-height: 780px) {
   .v3-workbench-shell.is-f03-grid {
     grid-template-columns: 250px 1px minmax(0, 1fr) 1px 248px;
+  }
+
+  .v3-workbench-shell.is-f03-grid.has-zone2-residuals {
+    grid-template-columns: 250px 1px auto 1px minmax(0, 1fr) 1px 248px;
   }
 
   .v3-commit-workspace-core {
