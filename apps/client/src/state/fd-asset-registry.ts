@@ -107,7 +107,7 @@ export function resolveBasicAttackFace(definitionId: string) {
   const attribute = basicAttackLabels[family];
   const power = Number(match[2]);
   return {
-    name: `${attribute}攻击 ${power}`,
+    name: `${attribute}攻击${power}`,
     attribute,
     power,
     cost: power === 5 ? 1 : 0,
