@@ -4,7 +4,6 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { expect, it } from 'vitest';
 import { compileLoadedPlaytestPack, loadPlaytestContentPack } from '../playtest-pack-loader';
-import { compileExecutableCardPack } from '../../../rules/src/ability/executable-card-pack';
 
 const manifestPath = 'data/packs/fd-playtest-v1/pack.json';
 const roles = [
@@ -21,10 +20,9 @@ const options = { workspaceRoot: process.cwd() };
 it('omits all four passive faces from production display without erasing actual Special zeroes', () => {
   const { library } = compileLoadedPlaytestPack(loadPlaytestContentPack(manifestPath, options));
   const emitted = readJson('data/generated/fd-playtest-v1.content-library.json');
-  const executable = compileExecutableCardPack(library);
   for (const [role, n] of roles) {
     const id = ['servant', role, 'skill', 'sc-' + role + '-' + n].join('.');
-    expect(executable.cards[id]?.playKind).toBe('ability_only');
+    expect(emitted.rules.cards[id]?.playKind).toBe('ability_only');
     for (const cards of [library.cards, emitted.cards]) {
       const face = cards.find((c: { id: string }) => c.id === id);
       expect(face).toBeDefined();
