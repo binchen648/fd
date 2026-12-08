@@ -1,0 +1,212 @@
+import { describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { computeDynamicHandLayout } from './V3DynamicHandFan';
+import { V3PlayerStatusRail } from './V3PlayerStatusRail';
+import { V3Zone2CollapsiblePanel } from './V3Zone2CollapsiblePanel';
+import { V3UnifiedSkillGrid } from './V3UnifiedSkillGrid';
+import { V3StagingActionColumn } from './V3StagingActionColumn';
+import { F05DFixtureShowcase } from './F05DFixtureShowcase';
+import type { ClientAvailableAction, InspectableCard } from '../../../state/playtest-fixture-loader';
+
+function makeCard(id: string, name: string, extra: Partial<InspectableCard> = {}): InspectableCard {
+  return {
+    instanceId: id,
+    definitionId: `def:${id}`,
+    name,
+    cardType: '从者技能',
+    ownerLabel: '你',
+    visibility: '仅本人',
+    rulesSummaryZh: `${name} 规则说明`,
+    ...extra,
+  };
+}
+
+describe('FD F05-D Four-Column Bottom Player Workbench', () => {
+  it('computes spacious, tight, and crowded dynamic hand layout without dropping below 46px clickable strip', () => {
+    const spacious = computeDynamicHandLayout(700, 4, 98);
+    expect(spacious.overlapPx).toBe(0);
+    expect(spacious.gapPx).toBe(10);
+
+    const tight = computeDynamicHandLayout(420, 4, 98);
+    expect(tight.overlapPx).toBe(0);
+    expect(tight.gapPx).toBeGreaterThanOrEqual(2);
+
+    const crowded = computeDynamicHandLayout(520, 10, 98);
+    expect(crowded.overlapPx).toBeGreaterThan(0);
+    expect(crowded.cardWidth - crowded.overlapPx).toBeGreaterThanOrEqual(46);
+  });
+
+  it('renders V3PlayerStatusRail with fixed empty state, Buff/Debuff/Neutral tones, click inspect, and +N overflow', () => {
+    const { container, rerender } = render(<V3PlayerStatusRail rawTokens={[]} ownerPlayerId="p1" />);
+    expect(container.querySelector('[data-f05d-status-rail="true"]')?.classList.contains('is-empty')).toBe(true);
+    expect(container.querySelector('.v3-f05d-status-rail__hairline')).toBeTruthy();
+
+    const tokens = [
+      { id: 't1', labelZh: '合计威力+', stacks: 5, tone: 'buff', visibility: 'public', cleanup: 'expire_at_round_end', expiresAtRound: 2, summaryZh: '本回合合计威力 +5' },
+      { id: 't2', labelZh: '神殿加费', stacks: 2, tone: 'debuff', visibility: 'public', cleanup: 'expire_at_round_end', summaryZh: '技能耗魔 +2' },
+      { id: 't3', labelZh: '裁决者令咒', stacks: 1, tone: 'neutral', visibility: 'public', cleanup: 'permanent' },
+    ];
+    rerender(<V3PlayerStatusRail rawTokens={tokens} ownerPlayerId="p1" maxVisible={2} />);
+
+    expect(container.querySelector('[data-token-id="t1"]')?.getAttribute('data-token-tone')).toBe('buff');
+    expect(container.querySelector('[data-token-id="t2"]')?.getAttribute('data-token-tone')).toBe('debuff');
+    expect(screen.getByRole('button', { name: '展开其余 1 枚状态标记' })).toBeInTheDocument();
+
+    fireEvent.click(container.querySelector('[data-token-id="t1"]')!);
+    expect(screen.getByRole('dialog', { name: '状态详情：合计威力+' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: '展开其余 1 枚状态标记' }));
+    expect(screen.getByRole('dialog', { name: '全部本家状态标记' })).toBeInTheDocument();
+  });
+
+  it('collapses V3Zone2CollapsiblePanel when empty and expands with inspect + legal action when populated', () => {
+    const onInspect = vi.fn();
+    const onExecute = vi.fn();
+    const { container, rerender } = render(
+      <V3Zone2CollapsiblePanel cards={[]} availableActions={[]} onInspect={onInspect} onExecuteAction={onExecute} />,
+    );
+    expect(container.querySelector('[data-f05d-zone2="collapsed"]')).toBeTruthy();
+
+    const resCard = makeCard('res-1', '冥界佑护', {
+      residual: {
+        isResidual: true,
+        ownerPlayerId: 'p1',
+        controllerPlayerId: 'p1',
+        bindingTarget: { kind: 'player', playerId: 'p1' },
+        cleanupPolicy: 'remain_active',
+        hasActivePhaseAbility: true,
+      },
+    });
+    const legalAct: ClientAvailableAction = {
+      actionId: 'act-res-1',
+      ownerPlayerId: 'p1',
+      label: '发动冥界佑护',
+      abilityId: 'ab-1',
+      abilityLabel: '发动冥界',
+      kind: 'play_card',
+      sourceCardInstanceId: 'res-1',
+      backendCommand: { type: 'activate_ability', cardInstanceId: 'res-1', abilityId: 'ab-1' },
+    };
+
+    rerender(
+      <V3Zone2CollapsiblePanel cards={[resCard]} availableActions={[legalAct]} onInspect={onInspect} onExecuteAction={onExecute} />,
+    );
+    expect(container.querySelector('[data-f05d-zone2="expanded"]')).toBeTruthy();
+    expect(container.querySelector('[data-residual-card-id="res-1"]')).toBeTruthy();
+
+    fireEvent.click(screen.getByText('冥界佑护'));
+    expect(onInspect).toHaveBeenCalledWith(resCard);
+    fireEvent.click(screen.getByRole('button', { name: '发动冥界' }));
+    expect(onExecute).toHaveBeenCalledWith(legalAct);
+  });
+
+  it('filters V3UnifiedSkillGrid, preserves sealed inspection without action button, and shows dimmed <8 mana state', () => {
+    const onInspect = vi.fn();
+    const onDispatch = vi.fn();
+    const s1 = makeCard('s1', '黄金鹿与暴风夜', { cost: 4, power: 7, keywords: ['宝具'] });
+    const s2 = makeCard('s2', '誓约胜利之剑', { cost: 6, power: 9, playLifecycle: 'exhausted_for_match' });
+    const m1 = makeCard('m1', '援护射击', { cardType: '御主技能', cost: 2, power: 0, requiredAdditionalPlay: true });
+    const mAct: ClientAvailableAction = {
+      actionId: 'stage-m1',
+      ownerPlayerId: 'p1',
+      label: '追加 援护射击',
+      kind: 'play_card',
+      sourceCardInstanceId: 'm1',
+      backendCommand: { type: 'stage_attack_card', cardInstanceId: 'm1', faceDown: false },
+    };
+
+    render(
+      <V3UnifiedSkillGrid
+        servantSkills={[s1, s2]}
+        masterSkills={[]}
+        masterAttackCards={[m1]}
+        availableActions={[mAct]}
+        selfMana={4}
+        inActionPhase
+        isSpectator={false}
+        onInspectCard={onInspect}
+        onDispatch={onDispatch}
+      />,
+    );
+
+    // Filter tabs
+    expect(screen.getByRole('tab', { name: '全部 (3)' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: '从者 (2)' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: '御主 (1)' })).toBeInTheDocument();
+
+    // Below 8 mana servant skill shows dimmed 需8蓝 button, still inspectable
+    expect(screen.getByText('需8蓝')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '真实技能 黄金鹿与暴风夜' }));
+    expect(onInspect).toHaveBeenCalledWith(s1);
+
+    // Sealed skill has 已封印 badge, no action button, still inspectable
+    expect(screen.getByTestId('sealed-badge-s2')).toHaveTextContent('已封印');
+    fireEvent.click(screen.getByRole('button', { name: '真实技能 誓约胜利之剑' }));
+    expect(onInspect).toHaveBeenCalledWith(s2);
+
+    // Filter to Master only
+    fireEvent.click(screen.getByRole('tab', { name: '御主 (1)' }));
+    expect(screen.queryByText('黄金鹿与暴风夜')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '追加' }));
+    expect(onDispatch).toHaveBeenCalledWith(mAct);
+  });
+
+  it('switches V3StagingActionColumn primary button strictly by Runtime state (confirm / pending / end)', () => {
+    const onFocus = vi.fn();
+    const onEnd = vi.fn();
+    const { rerender } = render(
+      <V3StagingActionColumn
+        stagedCards={[]}
+        ordinaryCount={0}
+        additionalCount={0}
+        dropTargetState={null}
+        onSlotDropClick={vi.fn()}
+        onInspectCard={vi.fn()}
+        isSpectator={false}
+        decisionTitle="行动阶段"
+        hasPendingDecisionOrResponse
+        endTurnDisabled={false}
+        endDecisionLabel="结束行动"
+        onDispatch={vi.fn()}
+        onEndTurn={onEnd}
+        onFocusPhasePanel={onFocus}
+      />,
+    );
+
+    expect(screen.getByTestId('f05d-staging-summary')).toHaveTextContent('普通 0/2 · 追加 0');
+    // Must NOT show 结束行动 when pending decision is active
+    expect(screen.queryByRole('button', { name: '结束行动' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '处理待决选择' }));
+    expect(onFocus).toHaveBeenCalledTimes(1);
+
+    rerender(
+      <V3StagingActionColumn
+        stagedCards={[]}
+        ordinaryCount={0}
+        additionalCount={0}
+        dropTargetState={null}
+        onSlotDropClick={vi.fn()}
+        onInspectCard={vi.fn()}
+        isSpectator={false}
+        decisionTitle="行动阶段"
+        hasPendingDecisionOrResponse={false}
+        endTurnDisabled={false}
+        endDecisionLabel="结束行动"
+        onDispatch={vi.fn()}
+        onEndTurn={onEnd}
+        onFocusPhasePanel={onFocus}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: '结束行动' }));
+    expect(onEnd).toHaveBeenCalledTimes(1);
+  });
+
+  it('renders F05DFixtureShowcase across all 5 scenarios A-E', () => {
+    const { container } = render(<F05DFixtureShowcase />);
+    expect(container.querySelector('[data-f05d-layout="four-column"]')).toBeTruthy();
+    for (const key of ['B', 'C', 'D', 'E', 'A'] as const) {
+      fireEvent.click(screen.getByRole('button', { name: `场景 ${key}` }));
+      expect(container.querySelector(`[data-f05d-showcase="${key}"]`)).toBeTruthy();
+    }
+  });
+});

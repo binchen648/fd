@@ -1,0 +1,140 @@
+import { FdImage } from '../../../components/FdImage';
+import type { InspectableCard } from '../../../state/playtest-fixture-loader';
+import { V3OwnDiscard } from '../own-discard';
+import { CommandSealCrest } from '../V3SvgOrnaments';
+import { V3RollingNumber } from '../vfx/V3RollingNumber';
+
+function VpCrestSvg() {
+  return (
+    <svg viewBox="0 0 16 16" width={12} height={12} aria-hidden="true" className="v3-f05d-vp-svg">
+      <path
+        d="M4 2.5 H12 V5.5 C12 8.2 10.3 10.2 8 10.7 C5.7 10.2 4 8.2 4 5.5 Z M6.5 10.7 H9.5 V12.5 H11 V14 H5 V12.5 H6.5 Z"
+        fill="currentColor"
+      />
+    </svg>
+  );
+}
+
+/**
+ * F05-D Column ①: Compact Vertical Master Core (164px–210px).
+ * Preserves avatar, name, mana + bar, clickable command spells, VP, discard & deck entry.
+ */
+export function V3MasterCoreColumn({
+  masterName,
+  masterImageUrl,
+  mana,
+  maxMana = 12,
+  commandSpells,
+  vp,
+  discardCardIds,
+  cardsById,
+  deckRemaining,
+  deckSize,
+  onOpenMasterModal,
+  onOpenDeckModal,
+  onInspectCard,
+}: {
+  masterName: string;
+  masterImageUrl?: string;
+  mana: number;
+  maxMana?: number;
+  commandSpells: number;
+  vp: number;
+  discardCardIds: readonly string[];
+  cardsById: ReadonlyMap<string, InspectableCard>;
+  deckRemaining?: number;
+  deckSize?: number;
+  onOpenMasterModal: () => void;
+  onOpenDeckModal: () => void;
+  onInspectCard: (card: InspectableCard) => void;
+}) {
+  const manaPct = Math.min(100, Math.max(0, (mana / maxMana) * 100));
+
+  return (
+    <section
+      className="v3-f05d-col v3-f05d-master-core v3-wb-master"
+      aria-label="御主核心区"
+      data-f05d-col="master-core"
+    >
+      <div className="v3-f05d-master-head">
+        <button
+          type="button"
+          className="v3-f05d-master-avatar-btn"
+          onClick={onOpenMasterModal}
+          title="点击查看御主能力与令咒详情"
+          aria-label={`查看御主 ${masterName} 详情与令咒`}
+        >
+          {masterImageUrl ? (
+            <FdImage src={masterImageUrl} alt={masterName} className="v3-f05d-master-avatar" />
+          ) : (
+            <span className="v3-f05d-master-avatar-fallback" aria-hidden="true">
+              {masterName.slice(0, 1)}
+            </span>
+          )}
+        </button>
+        <div className="v3-f05d-master-ident">
+          <span className="v3-f05d-master-name" title={masterName}>
+            {masterName}
+          </span>
+          <span className="v3-f05d-vp-pill" aria-label={`战果 ${vp} VP`}>
+            <VpCrestSvg />
+            <V3RollingNumber value={vp} />
+            <small>VP</small>
+          </span>
+        </div>
+      </div>
+
+      <div className="v3-f05d-mana-block">
+        <div className="v3-f05d-mana-row">
+          <span className="v3-f05d-mana-label">魔力</span>
+          <span className="v3-mana-header__value v3-f05d-mana-val">
+            <V3RollingNumber value={mana} /> / {maxMana}
+          </span>
+        </div>
+        <div className="v3-mana-bar v3-f05d-mana-bar">
+          <div className="v3-mana-bar__trail" style={{ width: `${manaPct}%` }} />
+          <div className="v3-mana-bar__fill is-liquid" style={{ width: `${manaPct}%` }} />
+        </div>
+      </div>
+
+      <div className="v3-f05d-seals-block" role="group" aria-label={`令咒（剩余 ${commandSpells}/3）`}>
+        <span className="v3-f05d-seals-label">令咒</span>
+        <div className="v3-f05d-seals-list">
+          {Array.from({ length: 3 }, (_, idx) => {
+            const active = idx < commandSpells;
+            return (
+              <button
+                key={idx}
+                type="button"
+                className={`v3-f05d-seal-btn ${active ? 'is-active' : 'is-spent'}`}
+                onClick={onOpenMasterModal}
+                title={active ? `令咒 ${idx + 1}（可用 · 点击打开令咒操作）` : `令咒 ${idx + 1}（已消耗）`}
+                aria-label={`令咒 ${idx + 1}${active ? '可用' : '已消耗'}`}
+              >
+                <CommandSealCrest index={idx} active={active} size={18} />
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="v3-f05d-master-piles">
+        <V3OwnDiscard
+          cardIds={discardCardIds}
+          cardsById={cardsById}
+          onInspect={onInspectCard}
+        />
+        {deckSize !== undefined && (
+          <button
+            type="button"
+            className="v3-f05d-pile-btn"
+            onClick={onOpenDeckModal}
+            aria-label={`查看牌库 ${deckRemaining ?? deckSize}/${deckSize}`}
+          >
+            牌库 {deckRemaining ?? deckSize}/{deckSize}
+          </button>
+        )}
+      </div>
+    </section>
+  );
+}
