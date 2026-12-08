@@ -48,7 +48,18 @@ function hasExplicitFormula(val: number | string | null | undefined): boolean {
   return trimmed.length > 0 && Number.isNaN(Number(trimmed));
 }
 
+function looksPhaseActivatableText(card: InspectableCard): boolean {
+  const timing = card.effectTiming ?? '';
+  const summary = (card.rulesSummaryZh ?? '').trim();
+  if (/前哨|行动|战斗|回合开始|回合结束|清理|准备/.test(timing)) return true;
+  if (/^(被动|【被动】)\s*[/／]\s*(前哨|行动|战斗|回合开始|回合结束|清理|准备)/.test(summary)) {
+    return true;
+  }
+  return false;
+}
+
 function looksPurePassiveText(card: InspectableCard): boolean {
+  if (looksPhaseActivatableText(card)) return false;
   const timing = card.effectTiming ?? '';
   const summary = (card.rulesSummaryZh ?? '').trim();
   if (timing.includes('被动') || timing.includes('常驻')) return true;
@@ -153,7 +164,7 @@ export function resolveF05DSkillDisplayMeta(
     abilityKind = 'passive';
   } else if (responseAction || card.effectTiming?.includes('响应')) {
     abilityKind = 'response';
-  } else if (activateAction || card.effectTiming?.includes('阶段')) {
+  } else if (activateAction || card.effectTiming?.includes('阶段') || looksPhaseActivatableText(card)) {
     abilityKind = 'phase';
   } else if (isCombatPlayable) {
     abilityKind = 'combat';
@@ -162,16 +173,14 @@ export function resolveF05DSkillDisplayMeta(
   let roleBadge: string | null = null;
   if (isNoblePhantasm) {
     roleBadge = '宝具';
-  } else if (isMasterNative) {
-    roleBadge = '卡面能力';
-  } else if (isPassive) {
-    roleBadge = '被动';
   } else if (abilityKind === 'response') {
     roleBadge = '响应';
   } else if (abilityKind === 'phase') {
     roleBadge = '阶段';
-  } else if (card.masterSkillKind === 'ascension') {
-    roleBadge = '升华技';
+  } else if (options.group === 'master') {
+    roleBadge = '御主';
+  } else if (isPassive) {
+    roleBadge = '被动';
   }
 
   // --- Availability Status ---

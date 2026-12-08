@@ -19,16 +19,55 @@ interface UnifiedSkillEntry {
   meta: F05DSkillDisplayMeta;
 }
 
+export interface SkillFanLayoutMetrics {
+  cardWidth: number;
+  cardHeight: number;
+  gapPx: number;
+  overlapPx: number;
+}
+
 const HOVER_ENTER_DELAY_MS = 200;
 
 /**
- * F05-D Rev2 Column ④: Role Card Showcase & Full-Face Skill Grid (27%–31% width).
- * - Pinned top row: Full Servant Card + Master Card (with attached native `卡面能力` chips & legal actions,
- *   never duplicating native abilities as fake standalone entity cards).
- * - Scrollable lower 2-column portrait card grid: Full-face Servant Skills, Noble Phantasms, and
- *   independent Master exclusive skill cards preserving original card art proportions.
- * - Read-only hover high-res preview (`pointer-events: none`, 200ms enter delay, instant swap, leave-to-close).
- * - Click separation: action buttons execute directly (`stopPropagation`); clicking card face opens full modal.
+ * Pure width-driven single-row vertical card fan layout for Column ④.
+ * - Spacious (e.g. 3–4 cards): 8px gap, 0 overlap.
+ * - Crowded (e.g. 6+ cards): dynamic negative margin-left overlap, zero scrollbar.
+ */
+export function computeSkillFanLayout(
+  containerWidth: number,
+  cardCount: number,
+  compactViewport = false,
+): SkillFanLayoutMetrics {
+  const cardWidth = compactViewport ? 92 : 108;
+  const cardHeight = compactViewport ? 120 : 158;
+  if (cardCount <= 1 || containerWidth <= 0) {
+    return { cardWidth, cardHeight, gapPx: 8, overlapPx: 0 };
+  }
+  const usable = Math.max(160, containerWidth - 4);
+  const spaciousNeed = cardCount * cardWidth + (cardCount - 1) * 8;
+  if (spaciousNeed <= usable) {
+    return { cardWidth, cardHeight, gapPx: 8, overlapPx: 0 };
+  }
+  const neededStep = (usable - cardWidth) / (cardCount - 1);
+  const clampedStep = Math.max(24, Math.min(cardWidth, neededStep));
+  const overlapPx = Math.ceil(cardWidth - clampedStep);
+  return { cardWidth, cardHeight, gapPx: 0, overlapPx };
+}
+
+function shortIdentityName(name: string): string {
+  const head = name.split(/[·・]/)[0] ?? name;
+  return head.length > 5 ? `${head.slice(0, 5)}` : head;
+}
+
+/**
+ * F05-D Column ④: Single-Row Topbar + Single-Row Vertical Portrait Skill Card Fan.
+ * - Topbar (28–30px): left compact segmented tabs `全部(N) / 从者(N) / 御主(N)`;
+ *   right two minimal identity pills (`从者·XXX`, `御主·XXX`) with hover preview & click inspector.
+ * - Single-row standard portrait cards (108×158px desktop, 92×142px at 1280×720):
+ *   full-bleed top-aligned artwork, top-left authoritative cost/power pips, top-right type badge,
+ *   bottom dark gradient scrim with name + compact action button ONLY when actionable in Runtime.
+ * - Dynamic spacing/overlap via ResizeObserver (zero vertical/horizontal scrollbars).
+ * - Preserves read-only 200ms hover preview (`pointer-events: none`) & click-to-modal separation.
  */
 export function V3UnifiedSkillGrid({
   servantCard,
@@ -73,6 +112,11 @@ export function V3UnifiedSkillGrid({
   const [hoverPreview, setHoverPreview] = useState<HoverCardPreviewState | null>(null);
   const hoverTimerRef = useRef<number | null>(null);
   const isHoverOpenRef = useRef(false);
+  const fanHostRef = useRef<HTMLDivElement | null>(null);
+  const [fanWidth, setFanWidth] = useState<number>(480);
+  const [compactViewport, setCompactViewport] = useState<boolean>(
+    () => typeof window !== 'undefined' && window.innerWidth <= 1300,
+  );
 
   useEffect(() => {
     isHoverOpenRef.current = hoverPreview !== null;
@@ -84,6 +128,30 @@ export function V3UnifiedSkillGrid({
         window.clearTimeout(hoverTimerRef.current);
       }
     };
+  }, []);
+
+  useEffect(() => {
+    const el = fanHostRef.current;
+    if (!el) return undefined;
+    const update = () => {
+      const w = el.clientWidth;
+      if (w > 0) setFanWidth(w);
+      if (typeof window !== 'undefined') {
+        setCompactViewport(window.innerWidth <= 1300);
+      }
+    };
+    update();
+    if (typeof ResizeObserver === 'function') {
+      const obs = new ResizeObserver(update);
+      obs.observe(el);
+      window.addEventListener('resize', update);
+      return () => {
+        obs.disconnect();
+        window.removeEventListener('resize', update);
+      };
+    }
+    window.addEventListener('resize', update);
+    return () => window.removeEventListener('resize', update);
   }, []);
 
   const scheduleHoverOpen = (
@@ -109,7 +177,6 @@ export function V3UnifiedSkillGrid({
       },
     };
     if (isHoverOpenRef.current) {
-      // Instant swap when already open between sibling cards
       setHoverPreview(nextState);
     } else {
       hoverTimerRef.current = window.setTimeout(() => {
@@ -144,7 +211,7 @@ export function V3UnifiedSkillGrid({
       cardRole: 'public_state',
       ownerLabel: '你',
       visibility: '仅本人',
-      rulesSummaryZh: `${servantName ?? '从者'} 的从者主卡与固有职阶信息。下方展示全部从者技能牌与宝具。`,
+      rulesSummaryZh: `${servantName ?? '从者'} 的从者主卡与固有职阶信息。`,
       imageUrl: servantImageUrl,
     };
   }, [servantCard, servantImageUrl, servantName]);
@@ -166,16 +233,14 @@ export function V3UnifiedSkillGrid({
       cardRole: 'public_state',
       ownerLabel: '你',
       visibility: '公开',
-      rulesSummaryZh: `${masterName ?? '御主'} 的御主主卡与卡面固有能力。独立御主专属技能牌在下方网格单独展示。`,
+      rulesSummaryZh: `${masterName ?? '御主'} 的御主主卡与卡面固有能力。`,
       imageUrl: masterImageUrl,
     };
   }, [masterCard, masterImageUrl, masterName]);
 
-  const { standaloneEntries, masterNativeEntries } = useMemo(() => {
+  const entries = useMemo<UnifiedSkillEntry[]>(() => {
     const seen = new Set<string>();
-    const standalone: UnifiedSkillEntry[] = [];
-    const nativeList: UnifiedSkillEntry[] = [];
-
+    const list: UnifiedSkillEntry[] = [];
     const pushEntry = (card: InspectableCard, group: 'servant' | 'master') => {
       if (seen.has(card.instanceId)) return;
       seen.add(card.instanceId);
@@ -185,151 +250,30 @@ export function V3UnifiedSkillGrid({
         inActionPhase,
         isSpectator,
       });
-      if (group === 'master' && meta.isMasterNative) {
-        nativeList.push({ card, group, meta });
-      } else {
-        standalone.push({ card, group, meta });
-      }
+      list.push({ card, group, meta });
     };
-
     for (const card of servantSkills) pushEntry(card, 'servant');
     for (const card of masterAttackCards) pushEntry(card, 'master');
     for (const card of masterSkills) pushEntry(card, 'master');
-
-    return { standaloneEntries: standalone, masterNativeEntries: nativeList };
+    return list;
   }, [availableActions, inActionPhase, isSpectator, masterAttackCards, masterSkills, selfMana, servantSkills]);
 
   const servantCount = useMemo(
-    () => standaloneEntries.filter((e) => e.group === 'servant').length,
-    [standaloneEntries],
+    () => entries.filter((e) => e.group === 'servant').length,
+    [entries],
   );
   const masterCount = useMemo(
-    () => standaloneEntries.filter((e) => e.group === 'master').length + masterNativeEntries.length,
-    [masterNativeEntries.length, standaloneEntries],
+    () => entries.filter((e) => e.group === 'master').length,
+    [entries],
   );
-  const totalCount = standaloneEntries.length + masterNativeEntries.length;
 
   const visibleEntries = useMemo(() => {
-    if (filter === 'all') return standaloneEntries;
-    return standaloneEntries.filter((e) => e.group === filter);
-  }, [filter, standaloneEntries]);
+    if (filter === 'all') return entries;
+    return entries.filter((e) => e.group === filter);
+  }, [entries, filter]);
 
-  const showServantRole = resolvedServantRoleCard !== null && (filter === 'all' || filter === 'servant');
-  const showMasterRole = resolvedMasterRoleCard !== null && (filter === 'all' || filter === 'master');
-
-  const renderRoleCard = (
-    roleKind: 'servant' | 'master',
-    card: InspectableCard,
-    nativeAbilities: readonly UnifiedSkillEntry[],
-  ) => {
-    const hasActionableNative = nativeAbilities.some((n) => n.meta.hasLegalAction);
-    return (
-      <article
-        key={roleKind}
-        className={`v3-f05d-role-card is-${roleKind} ${hasActionableNative ? 'is-actionable' : ''}`}
-        data-f05d-role-card={roleKind}
-        data-vfx-anchor={roleKind === 'master' ? 'master-card' : 'servant-card'}
-        onMouseEnter={(e) =>
-          scheduleHoverOpen(
-            e.currentTarget,
-            card,
-            undefined,
-            roleKind === 'servant' ? '从者主卡' : '御主主卡',
-          )
-        }
-        onMouseLeave={clearHoverPreview}
-        onClick={() => {
-          clearHoverPreview();
-          onInspectCard(card);
-        }}
-        role="button"
-        tabIndex={0}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            clearHoverPreview();
-            onInspectCard(card);
-          }
-        }}
-        aria-label={`检视${roleKind === 'servant' ? '从者' : '御主'}主卡 ${card.name}`}
-      >
-        <div className="v3-f05d-role-card__art">
-          {card.imageUrl ? (
-            <FdImage src={card.imageUrl} alt={card.name} className="v3-f05d-role-card__img" />
-          ) : (
-            <span className="v3-f05d-role-card__fallback" aria-hidden="true">
-              {roleKind === 'servant' ? '从者' : '御主'}
-            </span>
-          )}
-        </div>
-        <div className="v3-f05d-role-card__info">
-          <div className="v3-f05d-role-card__top">
-            <span className={`v3-f05d-role-tag is-${roleKind}`}>
-              {roleKind === 'servant' ? '从者卡' : '御主卡'}
-            </span>
-            <span className="v3-f05d-role-card__name" title={card.name}>
-              {card.name}
-            </span>
-          </div>
-          {roleKind === 'master' && nativeAbilities.length > 0 ? (
-            <div className="v3-f05d-native-list" data-f05d-master-native-list="true">
-              {nativeAbilities.map(({ card: nCard, meta: nMeta }) => {
-                const nActivate = availableActions.find(
-                  (a) =>
-                    (a.backendCommand?.type === 'activate_ability' || a.kind === 'respond') &&
-                    a.sourceCardInstanceId === nCard.instanceId,
-                );
-                return (
-                  <div
-                    key={nCard.instanceId}
-                    className={`v3-f05d-native-chip ${nMeta.isPassive ? 'is-passive' : ''} ${nActivate ? 'is-ready' : ''}`}
-                    data-f05d-native-ability={nCard.instanceId}
-                    data-vfx-anchor={`card:${nCard.instanceId}`}
-                    onMouseEnter={(e) => {
-                      e.stopPropagation();
-                      scheduleHoverOpen(e.currentTarget, nCard, nMeta, '御主卡面固有能力');
-                    }}
-                    onMouseLeave={clearHoverPreview}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      clearHoverPreview();
-                      onInspectCard(nCard);
-                    }}
-                  >
-                    <span className="v3-f05d-native-chip__badge">
-                      {nMeta.isPassive ? '卡面·被动' : nMeta.abilityKind === 'phase' ? '卡面·阶段' : '卡面能力'}
-                    </span>
-                    <span className="v3-f05d-native-chip__name" title={nCard.name}>
-                      {nCard.name}
-                    </span>
-                    {!isSpectator && !nMeta.isExhausted && nActivate && (
-                      <button
-                        type="button"
-                        className="v3-f05d-native-act-btn"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          clearHoverPreview();
-                          onDispatch(nActivate);
-                        }}
-                      >
-                        发动
-                      </button>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          ) : (
-            <div className="v3-f05d-role-card__sub">
-              {roleKind === 'servant'
-                ? `技能 / 宝具 ${servantCount} 张 · 悬停预览`
-                : '悬停预览完整卡面 · 点击详阅'}
-            </div>
-          )}
-        </div>
-      </article>
-    );
-  };
+  const fanMetrics = computeSkillFanLayout(fanWidth, visibleEntries.length, compactViewport);
+  const isOverlapping = fanMetrics.overlapPx > 0;
 
   return (
     <section
@@ -337,7 +281,8 @@ export function V3UnifiedSkillGrid({
       aria-label="统一技能与宝具区"
       data-f05d-col="skill-grid"
     >
-      <div className="v3-f05d-skills-head">
+      {/* Merged Single-Row 28-30px Topbar: Left Segmented Tabs + Right Minimal Identity Pills */}
+      <div className="v3-f05d-skills-topbar" data-f05d-skills-topbar="true">
         <div className="v3-f05d-skills-tabs" role="tablist" aria-label="技能分类过滤">
           <button
             type="button"
@@ -346,7 +291,7 @@ export function V3UnifiedSkillGrid({
             className={`v3-f05d-skill-tab ${filter === 'all' ? 'is-active' : ''}`}
             onClick={() => setFilter('all')}
           >
-            全部 ({totalCount})
+            全部({entries.length})
           </button>
           <button
             type="button"
@@ -355,7 +300,7 @@ export function V3UnifiedSkillGrid({
             className={`v3-f05d-skill-tab ${filter === 'servant' ? 'is-active' : ''}`}
             onClick={() => setFilter('servant')}
           >
-            从者 ({servantCount})
+            从者({servantCount})
           </button>
           <button
             type="button"
@@ -364,89 +309,127 @@ export function V3UnifiedSkillGrid({
             className={`v3-f05d-skill-tab ${filter === 'master' ? 'is-active' : ''}`}
             onClick={() => setFilter('master')}
           >
-            御主 ({masterCount})
+            御主({masterCount})
           </button>
         </div>
-      </div>
 
-      {/* Pinned Top Role Cards Row (Servant Card + Master Card) */}
-      {(showServantRole || showMasterRole) && (
-        <div
-          className={`v3-f05d-role-header ${showServantRole && showMasterRole ? 'is-dual' : 'is-single'}`}
-          data-f05d-role-header="true"
-        >
-          {showServantRole && resolvedServantRoleCard && renderRoleCard('servant', resolvedServantRoleCard, [])}
-          {showMasterRole && resolvedMasterRoleCard && renderRoleCard('master', resolvedMasterRoleCard, masterNativeEntries)}
-        </div>
-      )}
-
-      {/* Scrollable 2-Column Full-Face Portrait Skill & NP Grid */}
-      <div className="v3-f05d-skills-grid" data-f05d-skill-grid="true">
-        {visibleEntries.length === 0 ? (
-          <div className="v3-f05d-skills-empty">
-            {filter === 'master' && masterNativeEntries.length > 0
-              ? '当前御主能力均印于上方御主卡面'
-              : '当前分类无独立技能牌'}
-          </div>
-        ) : (
-          visibleEntries.map(({ card, group, meta }) => {
-            const cid = card.instanceId;
-            const { faceUp, faceDown, hasDualMode } = resolveCardStageActions(availableActions, cid);
-            const activateAction = availableActions.find(
-              (a) =>
-                (a.backendCommand?.type === 'activate_ability' || a.kind === 'respond') &&
-                a.sourceCardInstanceId === cid,
-            );
-            const isLegalTarget = Boolean(legalDecisionTargetSet?.has(cid));
-            const isTargetSelected = Boolean(selectedTargetIds?.includes(cid));
-            const isPlayableServantSkill =
-              group === 'servant' && card.playKind !== 'ability_only' && !meta.isExhausted && !meta.isPassive;
-            const showBelowEightManaDisabled =
-              !isSpectator &&
-              isPlayableServantSkill &&
-              !faceUp &&
-              !faceDown &&
-              !activateAction &&
-              inActionPhase &&
-              selfMana < 8;
-
-            return (
-              <article
-                key={cid}
-                className={[
-                  'v3-f05d-skill-card',
-                  'is-portrait',
-                  `is-${group}`,
-                  meta.isNoblePhantasm ? 'is-np' : '',
-                  meta.hasLegalAction ? 'is-actionable' : '',
-                  meta.isPassive ? 'is-passive' : '',
-                  meta.isExhausted ? 'is-sealed' : '',
-                  isLegalTarget ? 'is-legal-target' : '',
-                  isTargetSelected ? 'is-target-selected' : '',
-                ]
-                  .filter(Boolean)
-                  .join(' ')}
-                data-f05d-skill-card={cid}
-                data-f05d-skill-group={group}
-                data-f05d-skill-passive={meta.isPassive ? 'true' : 'false'}
-                data-f05d-skill-sealed={meta.isExhausted ? 'true' : 'false'}
-                data-vfx-anchor={`card:${cid}`}
-                onMouseEnter={(e) => scheduleHoverOpen(e.currentTarget, card, meta)}
+        {(resolvedServantRoleCard || resolvedMasterRoleCard) && (
+          <div className="v3-f05d-identity-pills" data-f05d-identity-pills="true">
+            {resolvedServantRoleCard && (
+              <button
+                type="button"
+                className="v3-f05d-id-pill is-servant"
+                data-f05d-role-card="servant"
+                data-vfx-anchor="servant-card"
+                title={`从者·${resolvedServantRoleCard.name}`}
+                aria-label={`检视从者主卡 ${resolvedServantRoleCard.name}`}
+                onMouseEnter={(e) =>
+                  scheduleHoverOpen(e.currentTarget, resolvedServantRoleCard, undefined, '从者主卡')
+                }
                 onMouseLeave={clearHoverPreview}
                 onClick={() => {
                   clearHoverPreview();
-                  if (isLegalTarget && onToggleTarget) {
-                    onToggleTarget(cid);
-                    return;
-                  }
-                  onInspectCard(card);
+                  onInspectCard(resolvedServantRoleCard);
                 }}
               >
-                <div className="v3-f05d-skill-card__face">
+                从者·{shortIdentityName(resolvedServantRoleCard.name)}
+              </button>
+            )}
+            {resolvedMasterRoleCard && (
+              <button
+                type="button"
+                className="v3-f05d-id-pill is-master"
+                data-f05d-role-card="master"
+                data-vfx-anchor="master-card"
+                title={`御主·${resolvedMasterRoleCard.name}`}
+                aria-label={`检视御主主卡 ${resolvedMasterRoleCard.name}`}
+                onMouseEnter={(e) =>
+                  scheduleHoverOpen(e.currentTarget, resolvedMasterRoleCard, undefined, '御主主卡')
+                }
+                onMouseLeave={clearHoverPreview}
+                onClick={() => {
+                  clearHoverPreview();
+                  onInspectCard(resolvedMasterRoleCard);
+                }}
+              >
+                御主·{shortIdentityName(resolvedMasterRoleCard.name)}
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* Single-Row Vertical Portrait Standard Card Fan (Zero Scrollbars) */}
+      <div
+        ref={fanHostRef}
+        className={`v3-f05d-skill-fan ${isOverlapping ? 'is-overlapping' : 'is-spacious'}`}
+        data-f05d-skill-grid="true"
+        data-f05d-skill-overlap={fanMetrics.overlapPx}
+      >
+        {visibleEntries.length === 0 ? (
+          <div className="v3-f05d-skills-empty">当前分类无可用技能</div>
+        ) : (
+          <div
+            className="v3-f05d-skill-fan__track"
+            style={{ gap: `${fanMetrics.gapPx}px` }}
+          >
+            {visibleEntries.map(({ card, group, meta }, index) => {
+              const cid = card.instanceId;
+              const { faceUp, faceDown, hasDualMode } = resolveCardStageActions(availableActions, cid);
+              const activateAction = availableActions.find(
+                (a) =>
+                  (a.backendCommand?.type === 'activate_ability' || a.kind === 'respond') &&
+                  a.sourceCardInstanceId === cid,
+              );
+              const isLegalTarget = Boolean(legalDecisionTargetSet?.has(cid));
+              const isTargetSelected = Boolean(selectedTargetIds?.includes(cid));
+              const hasActiveAction =
+                !meta.isExhausted && !isSpectator && Boolean(faceUp || faceDown || activateAction);
+
+              return (
+                <article
+                  key={cid}
+                  className={[
+                    'v3-f05d-skill-card',
+                    'is-vertical-card',
+                    `is-${group}`,
+                    meta.isNoblePhantasm ? 'is-np' : '',
+                    hasActiveAction ? 'is-actionable' : 'is-quiet',
+                    meta.isPassive ? 'is-passive' : '',
+                    meta.isExhausted ? 'is-sealed' : '',
+                    isOverlapping && index > 0 ? 'has-depth-shadow' : '',
+                    isLegalTarget ? 'is-legal-target' : '',
+                    isTargetSelected ? 'is-target-selected' : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' ')}
+                  style={{
+                    width: `${fanMetrics.cardWidth}px`,
+                    height: `${fanMetrics.cardHeight}px`,
+                    marginLeft: index === 0 ? '0px' : `${-fanMetrics.overlapPx}px`,
+                    zIndex: 5 + index,
+                  }}
+                  data-f05d-skill-card={cid}
+                  data-f05d-skill-group={group}
+                  data-f05d-skill-passive={meta.isPassive ? 'true' : 'false'}
+                  data-f05d-skill-sealed={meta.isExhausted ? 'true' : 'false'}
+                  data-vfx-anchor={`card:${cid}`}
+                  onMouseEnter={(e) => scheduleHoverOpen(e.currentTarget, card, meta)}
+                  onMouseLeave={clearHoverPreview}
+                  onClick={() => {
+                    clearHoverPreview();
+                    if (isLegalTarget && onToggleTarget) {
+                      onToggleTarget(cid);
+                      return;
+                    }
+                    onInspectCard(card);
+                  }}
+                >
+                  {/* Full-bleed vertical portrait card artwork */}
                   {card.imageUrl ? (
-                    <FdImage src={card.imageUrl} alt={card.name} className="v3-f05d-skill-card__img" />
+                    <FdImage src={card.imageUrl} alt={card.name} className="v3-f05d-vcard__art" />
                   ) : (
-                    <div className="v3-f05d-skill-card__art-fallback">
+                    <div className="v3-f05d-vcard__fallback">
                       <span>{group === 'master' ? '御主' : '技能'}</span>
                     </div>
                   )}
@@ -463,7 +446,7 @@ export function V3UnifiedSkillGrid({
                     </div>
                   )}
 
-                  {/* Top-right semantic role badge (宝具 / 被动 / 阶段 / 响应 / 升华技) */}
+                  {/* Top-right semantic type badge (宝具 / 阶段 / 响应 / 御主 / 被动) */}
                   {meta.roleBadge && (
                     <span
                       className={`v3-f05d-skill-role-badge is-${meta.isNoblePhantasm ? 'np' : meta.abilityKind}`}
@@ -472,7 +455,7 @@ export function V3UnifiedSkillGrid({
                     </span>
                   )}
 
-                  {/* Exhausted/sealed stamp overlay */}
+                  {/* Exhausted/sealed stamp overlay in place */}
                   {meta.isExhausted && (
                     <div
                       className="v3-f05d-sealed-stamp"
@@ -482,27 +465,25 @@ export function V3UnifiedSkillGrid({
                       已封印
                     </div>
                   )}
-                </div>
 
-                {/* Footer bar: card name + direct Runtime-authorized action buttons */}
-                <div className="v3-f05d-skill-card__footer">
-                  <button
-                    type="button"
-                    className="v3-f05d-skill-card__title-btn"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      clearHoverPreview();
-                      onInspectCard(card);
-                    }}
-                    title={`点击检视 ${card.name}`}
-                    aria-label={`真实技能 ${card.name}`}
-                  >
-                    {card.name}
-                  </button>
+                  {/* Bottom dark gradient scrim: card name + compact quick action button ONLY when actionable */}
+                  <div className="v3-f05d-vcard__scrim">
+                    <button
+                      type="button"
+                      className="v3-f05d-vcard__name-btn"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        clearHoverPreview();
+                        onInspectCard(card);
+                      }}
+                      title={`点击检视 ${card.name}`}
+                      aria-label={`真实技能 ${card.name}`}
+                    >
+                      {card.name}
+                    </button>
 
-                  <div className="v3-f05d-skill-card__actions">
-                    {!meta.isExhausted && !isSpectator && (
-                      <>
+                    {hasActiveAction && (
+                      <div className="v3-f05d-vcard__actions">
                         {hasDualMode && faceUp && faceDown ? (
                           <>
                             <button
@@ -538,7 +519,7 @@ export function V3UnifiedSkillGrid({
                               onDispatch((faceUp ?? faceDown)!);
                             }}
                           >
-                            {card.requiredAdditionalPlay ? '追加' : '加入攻击区'}
+                            {card.requiredAdditionalPlay ? '+追加' : '发动'}
                           </button>
                         ) : activateAction ? (
                           <button
@@ -552,24 +533,14 @@ export function V3UnifiedSkillGrid({
                           >
                             {meta.abilityKind === 'response' ? '响应' : '发动'}
                           </button>
-                        ) : showBelowEightManaDisabled ? (
-                          <button
-                            type="button"
-                            className="v3-f05d-skill-act-btn is-disabled"
-                            disabled
-                            onClick={(e) => e.stopPropagation()}
-                            title={`当前魔力 ${selfMana}，从者技能牌需要魔力达到 8 蓝才可打出`}
-                          >
-                            需8蓝
-                          </button>
                         ) : null}
-                      </>
+                      </div>
                     )}
                   </div>
-                </div>
-              </article>
-            );
-          })
+                </article>
+              );
+            })}
+          </div>
         )}
       </div>
 

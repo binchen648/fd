@@ -32,9 +32,11 @@ export function computeDynamicHandLayout(
     return { cardWidth: baseCardWidth, overlapPx: 0, gapPx: gap };
   }
 
-  // Overlap mode: guarantee every card exposes at least 46px for reliable clicking
+  // Overlap mode: guarantee every card fits inside the container without horizontal overflow.
+  // Keep >= 46px clickable strip whenever width allows; gracefully tighten down to 28px for 11–12 cards at 1280px.
   const neededStep = (usable - baseCardWidth) / (cardCount - 1);
-  const clampedStep = Math.max(46, Math.min(baseCardWidth, neededStep));
+  const minStep = cardCount >= 11 ? 28 : 46;
+  const clampedStep = Math.max(minStep, Math.min(baseCardWidth, neededStep));
   const overlapPx = Math.round(baseCardWidth - clampedStep);
   return { cardWidth: baseCardWidth, overlapPx, gapPx: 0 };
 }

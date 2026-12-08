@@ -3,7 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { computeDynamicHandLayout } from './V3DynamicHandFan';
 import { V3PlayerStatusRail } from './V3PlayerStatusRail';
 import { V3Zone2CollapsiblePanel } from './V3Zone2CollapsiblePanel';
-import { V3UnifiedSkillGrid } from './V3UnifiedSkillGrid';
+import { computeSkillFanLayout, V3UnifiedSkillGrid } from './V3UnifiedSkillGrid';
 import { resolveF05DSkillDisplayMeta } from './f05d-card-meta';
 import { V3StagingActionColumn } from './V3StagingActionColumn';
 import { F05DFixtureShowcase } from './F05DFixtureShowcase';
@@ -131,13 +131,13 @@ describe('FD F05-D Four-Column Bottom Player Workbench', () => {
       />,
     );
 
-    // Filter tabs
-    expect(screen.getByRole('tab', { name: '全部 (3)' })).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: '从者 (2)' })).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: '御主 (1)' })).toBeInTheDocument();
+    // Filter tabs (compact single-row format)
+    expect(screen.getByRole('tab', { name: '全部(3)' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: '从者(2)' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: '御主(1)' })).toBeInTheDocument();
 
-    // Below 8 mana servant skill shows dimmed 需8蓝 button, still inspectable
-    expect(screen.getByText('需8蓝')).toBeInTheDocument();
+    // Unavailable servant skill stays quiet (no disabled button clutter) and remains inspectable
+    expect(screen.queryByText('需8蓝')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: '真实技能 黄金鹿与暴风夜' }));
     expect(onInspect).toHaveBeenCalledWith(s1);
 
@@ -147,9 +147,9 @@ describe('FD F05-D Four-Column Bottom Player Workbench', () => {
     expect(onInspect).toHaveBeenCalledWith(s2);
 
     // Filter to Master only
-    fireEvent.click(screen.getByRole('tab', { name: '御主 (1)' }));
+    fireEvent.click(screen.getByRole('tab', { name: '御主(1)' }));
     expect(screen.queryByText('黄金鹿与暴风夜')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: '追加' }));
+    fireEvent.click(screen.getByRole('button', { name: '+追加' }));
     expect(onDispatch).toHaveBeenCalledWith(mAct);
   });
 
@@ -264,8 +264,9 @@ describe('FD F05-D Four-Column Bottom Player Workbench', () => {
     expect(sMeta.isNoblePhantasm).toBe(true);
   });
 
-  it('D1: renders pinned Servant & Master role cards and attaches native master abilities without duplicating standalone cards', () => {
+  it('D1: renders single-row identity pills + single-row vertical card fan with spacious/overlap math', () => {
     const onDispatch = vi.fn();
+    const onInspect = vi.fn();
     const nativePassive: InspectableCard = {
       instanceId: 'm-nat-passive',
       definitionId: 'm.nat.p',
@@ -317,8 +318,8 @@ describe('FD F05-D Four-Column Bottom Player Workbench', () => {
 
     const { container } = render(
       <V3UnifiedSkillGrid
-        servantName="阿尔托莉雅"
-        masterName="卫宫切嗣"
+        servantName="冲田总司"
+        masterName="奥尔加玛丽·阿尼姆斯菲亚"
         servantSkills={[]}
         masterSkills={[nativePassive, nativeActive]}
         masterAttackCards={[standaloneMasterCard]}
@@ -326,24 +327,40 @@ describe('FD F05-D Four-Column Bottom Player Workbench', () => {
         selfMana={8}
         inActionPhase
         isSpectator={false}
-        onInspectCard={vi.fn()}
+        onInspectCard={onInspect}
         onDispatch={onDispatch}
       />,
     );
 
-    expect(container.querySelector('[data-f05d-role-card="servant"]')).toBeTruthy();
-    expect(container.querySelector('[data-f05d-role-card="master"]')).toBeTruthy();
-    // Native abilities live inside Master card, NOT duplicated as standalone skill cards
-    expect(container.querySelector('[data-f05d-native-ability="m-nat-passive"]')).toBeTruthy();
-    expect(container.querySelector('[data-f05d-native-ability="m-nat-active"]')).toBeTruthy();
-    expect(container.querySelector('[data-f05d-skill-card="m-nat-passive"]')).toBeNull();
-    expect(container.querySelector('[data-f05d-skill-card="m-nat-active"]')).toBeNull();
-    // Real independent Master card IS in standalone grid
+    // Merged single-row topbar with identity pills
+    expect(container.querySelector('[data-f05d-skills-topbar="true"]')).toBeTruthy();
+    expect(container.querySelector('[data-f05d-role-card="servant"]')?.textContent).toContain('从者·冲田总司');
+    expect(container.querySelector('[data-f05d-role-card="master"]')?.textContent).toContain('御主·奥尔加玛丽');
+
+    // Vertical portrait cards rendered in single-row fan
+    expect(container.querySelector('[data-f05d-skill-card="m-nat-active"]')).toBeTruthy();
     expect(container.querySelector('[data-f05d-skill-card="m-standalone"]')).toBeTruthy();
 
-    // Clicking legal native activate button dispatches directly
+    // Clicking legal activate button dispatches directly without opening inspector
     fireEvent.click(screen.getByRole('button', { name: '发动' }));
     expect(onDispatch).toHaveBeenCalledTimes(1);
+    expect(onInspect).not.toHaveBeenCalled();
+
+    // Fan layout math: 3 cards @ 480px spacious (8px gap, 0 overlap); 6 cards @ 480px overlaps cleanly
+    const spacious = computeSkillFanLayout(480, 3, false);
+    expect(spacious).toEqual({ cardWidth: 108, cardHeight: 158, gapPx: 8, overlapPx: 0 });
+    const crowded1920 = computeSkillFanLayout(480, 6, false);
+    expect(crowded1920.overlapPx).toBeGreaterThan(0);
+    expect(crowded1920.gapPx).toBe(0);
+    const crowded1280 = computeSkillFanLayout(344, 6, true);
+    expect(crowded1280.cardWidth).toBe(92);
+    expect(crowded1280.cardHeight).toBe(120);
+    expect(crowded1280.overlapPx).toBeGreaterThan(0);
+
+    // 12 hand cards at 1280x720 (~470px) fit without overflow
+    const hand12 = computeDynamicHandLayout(470, 12, 98);
+    const total12W = hand12.cardWidth + 11 * (hand12.cardWidth - hand12.overlapPx);
+    expect(total12W).toBeLessThanOrEqual(470);
   });
 
   it('D3: emits distinct Phase Ability (with target arc) and Command Spell crimson burst VFX, deduplicates, and respects reduced-motion', () => {
