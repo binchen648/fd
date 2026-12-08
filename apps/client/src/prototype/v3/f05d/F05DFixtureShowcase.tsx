@@ -12,6 +12,8 @@ import { V3PlayerStatusRail } from './V3PlayerStatusRail';
 import { V3Zone2CollapsiblePanel } from './V3Zone2CollapsiblePanel';
 import { V3UnifiedSkillGrid } from './V3UnifiedSkillGrid';
 import { V3DynamicHandFan } from './V3DynamicHandFan';
+import { V3MicroVfxOverlay } from '../vfx/V3MicroVfxOverlay';
+import { vfxDispatcher } from '../vfx/VfxDispatcher';
 
 export type F05DScenarioKey = 'A' | 'B' | 'C' | 'D' | 'E';
 
@@ -123,11 +125,22 @@ export function F05DFixtureShowcase() {
       makeSkillCard('sk-2', '星之开拓者', { group: 'servant', cost: 2, power: 4 }),
       makeSkillCard('sk-3', '暴风航海者', { group: 'servant', abilityOnly: true }),
     ];
-    const richSkills = [
+    const richSkills: InspectableCard[] = [
       ...baseSkills,
       makeSkillCard('sk-4', '誓约胜利之剑', { group: 'servant', cost: 6, power: 9, np: true, sealed: true }),
       makeSkillCard('sk-5', '援护射击', { group: 'master', cost: 2, power: 0, additional: true }),
-      makeSkillCard('sk-6', '魔术师杀手', { group: 'master', abilityOnly: true }),
+      {
+        ...makeSkillCard('sk-6', '固有时制御', { group: 'master', abilityOnly: true }),
+        masterSkillKind: 'native',
+        effectTiming: '行动阶段',
+        rulesSummaryZh: '行动阶段（卡面固有能力）：本回合你的下一次移动消耗魔力 -1。',
+      },
+      {
+        ...makeSkillCard('sk-6b', '魔术师杀手', { group: 'master', abilityOnly: true }),
+        masterSkillKind: 'native',
+        effectTiming: '被动',
+        rulesSummaryZh: '被动（卡面固有能力）：你的魔术属性攻击对抗敌方技能时获得额外穿透。',
+      },
       makeSkillCard('sk-7', '固有结界·王之军势', { group: 'servant', cost: 5, power: 8, np: true }),
     ];
 
@@ -170,7 +183,7 @@ export function F05DFixtureShowcase() {
         backendCommand: { type: 'stage_attack_card' as const, cardInstanceId: c.instanceId, faceDown: false },
       })),
       ...allSkills
-        .filter((c) => c.playLifecycle !== 'exhausted_for_match')
+        .filter((c) => c.playLifecycle !== 'exhausted_for_match' && c.effectTiming !== '被动')
         .map((c) => ({
           actionId: `act:${c.instanceId}`,
           ownerPlayerId: 'p1',
@@ -238,10 +251,66 @@ export function F05DFixtureShowcase() {
             </button>
           ))}
         </div>
-        <span style={{ fontSize: 11, color: '#94a3b8' }}>{notice}</span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+          <button
+            type="button"
+            className="v3-f05d-pile-btn"
+            style={{ flex: '0 0 auto', padding: '0 8px' }}
+            onClick={() => {
+              const src = document.querySelector('[data-f05d-skill-card]')?.getBoundingClientRect();
+              const dst = document.querySelector('[data-f05d-showcase-stage]')?.getBoundingClientRect();
+              if (src) {
+                vfxDispatcher.dispatch({
+                  kind: 'skill_activate',
+                  eventId: `showcase-phase:${Date.now()}`,
+                  targetRect: { left: src.left, top: src.top, width: src.width, height: src.height },
+                  destinationRect: dst
+                    ? { left: dst.left + dst.width / 2 - 20, top: dst.top + dst.height / 2 - 20, width: 40, height: 40 }
+                    : undefined,
+                  tone: 'cyan_gold',
+                });
+                setNotice('演示：阶段能力发动（青金描边 + 白芯星芒 + 符文环 + 光弧）');
+              }
+            }}
+          >
+            演示阶段能力
+          </button>
+          <button
+            type="button"
+            className="v3-f05d-pile-btn"
+            style={{ flex: '0 0 auto', padding: '0 8px' }}
+            onClick={() => {
+              const src =
+                document.querySelector('[data-vfx-anchor="command-spell:2"]')?.getBoundingClientRect() ??
+                document.querySelector('[data-vfx-anchor="command-seals"]')?.getBoundingClientRect();
+              const dst = document.querySelector('[data-f05d-showcase-stage]')?.getBoundingClientRect();
+              if (src) {
+                vfxDispatcher.dispatch({
+                  kind: 'command_spell',
+                  eventId: `showcase-cs:${Date.now()}`,
+                  playerId: 'p1',
+                  playerName: '卫宫切嗣',
+                  sealIndex: 2,
+                  effectLabel: '令咒发动',
+                  sourceRect: { left: src.left, top: src.top, width: src.width, height: src.height },
+                  destinationRect: dst
+                    ? { left: dst.left + dst.width / 2 - 20, top: dst.top + dst.height / 2 - 20, width: 40, height: 40 }
+                    : undefined,
+                });
+                setNotice('演示：令咒发动（绯红星芒 + 冲击纹 + 灼烧 + 红弧）');
+              }
+            }}
+          >
+            演示令咒发动
+          </button>
+          <span style={{ fontSize: 11, color: '#94a3b8' }}>{notice}</span>
+        </div>
       </header>
 
-      <main style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#64748b', fontSize: 13 }}>
+      <main
+        data-f05d-showcase-stage="true"
+        style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#64748b', fontSize: 13 }}
+      >
         战场视口占位区域（当前验收场景：{scenario}）
       </main>
 
@@ -360,6 +429,8 @@ export function F05DFixtureShowcase() {
           </div>
 
           <V3UnifiedSkillGrid
+            servantName="弗朗西斯·德雷克"
+            masterName="卫宫切嗣"
             servantSkills={data.servantSkills}
             masterSkills={data.masterSkills}
             masterAttackCards={data.masterAttackCards}
@@ -409,6 +480,7 @@ export function F05DFixtureShowcase() {
           </div>
         </div>
       )}
+      <V3MicroVfxOverlay />
     </div>
   );
 }

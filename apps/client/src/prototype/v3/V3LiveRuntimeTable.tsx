@@ -529,14 +529,23 @@ export function V3LiveRuntimeTable({
       });
     } else if (cmdType === 'activate_ability') {
       const skillRect =
+        measureElementRect(`[data-vfx-anchor="card:${cmd.cardInstanceId}"]`) ??
         measureElementRect(`[data-card-id="${cmd.cardInstanceId}"]`) ??
         measureElementRect('.v3-wb-skills');
+      const targetId = action.targetId;
+      const destRect = targetId
+        ? (measureElementRect(`[data-vfx-anchor="player:${targetId}"]`) ??
+          measureElementRect(`[data-vfx-anchor="card:${targetId}"]`) ??
+          measureElementRect(`[data-location-id="${targetId}"]`))
+        : null;
       if (skillRect) {
         vfxDispatcher.dispatch({
           kind: 'skill_activate',
           eventId: `skill:${cmd.cardInstanceId}:${cmd.abilityId}:${Date.now()}`,
           targetRect: skillRect,
+          destinationRect: destRect ?? undefined,
           cardId: cmd.cardInstanceId,
+          tone: 'cyan_gold',
         });
       }
       const nextPending = room.getProjection(activeClientId).match?.view.pendingDecision;
@@ -772,6 +781,11 @@ export function V3LiveRuntimeTable({
       }
       if (p.commandSpells < old.commandSpells) {
         const usedIdx = Math.max(0, Math.min(2, p.commandSpells)) as 0 | 1 | 2;
+        const sealRect = p.isSelf
+          ? (measureElementRect(`[data-vfx-anchor="command-spell:${usedIdx}"]`) ??
+            measureElementRect('[data-vfx-anchor="command-seals"]'))
+          : measureElementRect(`[data-vfx-anchor="player:${p.id}"]`);
+        const selfSeatRect = measureElementRect(`[data-vfx-anchor="player:${p.id}"]`);
         // Command Spell strictly triggers crimson command_spell VFX ONLY (never cyan skill_activate)
         events.push({
           kind: 'command_spell',
@@ -780,6 +794,8 @@ export function V3LiveRuntimeTable({
           playerName: p.masterName,
           sealIndex: usedIdx,
           effectLabel: '令咒消耗',
+          sourceRect: sealRect ?? undefined,
+          destinationRect: p.isSelf && selfSeatRect ? selfSeatRect : undefined,
         });
       }
       if (revealed && !old.revealed) {
@@ -1406,6 +1422,57 @@ export function V3LiveRuntimeTable({
                   targetRect: target,
                 });
               }
+            } else if (val === 'phase_ability') {
+              const src =
+                measureElementRect('[data-f05d-skill-card]') ??
+                measureElementRect('[data-f05d-role-card="master"]') ??
+                measureElementRect('.v3-wb-skills');
+              const dst =
+                measureElementRect('[data-location-id="shinto"]') ??
+                measureElementRect('[data-vfx-anchor^="player:"]');
+              if (src) {
+                vfxDispatcher.dispatch({
+                  kind: 'skill_activate',
+                  eventId: `demo-phase:${ts}`,
+                  targetRect: src,
+                  destinationRect: dst ?? undefined,
+                  tone: 'cyan_gold',
+                });
+              }
+            } else if (val === 'command_spell') {
+              const src =
+                measureElementRect('[data-vfx-anchor="command-spell:2"]') ??
+                measureElementRect('[data-vfx-anchor="command-seals"]') ??
+                measureElementRect('.v3-wb-master');
+              const dst =
+                measureElementRect('[data-vfx-anchor^="player:"]') ??
+                measureElementRect('[data-location-id="shinto"]');
+              if (src) {
+                vfxDispatcher.dispatch({
+                  kind: 'command_spell',
+                  eventId: `demo-cs:${ts}`,
+                  playerId: selfPlayer.id,
+                  playerName: selfPlayer.masterName,
+                  sealIndex: 2,
+                  effectLabel: '令咒发动演示',
+                  sourceRect: src,
+                  destinationRect: dst ?? undefined,
+                });
+              }
+            } else if (val === 'passive_trigger') {
+              const src =
+                measureElementRect('[data-f05d-skill-passive="true"]') ??
+                measureElementRect('[data-f05d-role-card="master"]') ??
+                measureElementRect('.v3-wb-skills');
+              if (src) {
+                vfxDispatcher.dispatch({
+                  kind: 'skill_activate',
+                  eventId: `demo-passive:${ts}`,
+                  targetRect: src,
+                  tone: 'gold',
+                  isPassive: true,
+                });
+              }
             }
           }}
         >
@@ -1415,6 +1482,9 @@ export function V3LiveRuntimeTable({
           <option value="delta">3. VFX-05 数值浮字 + 菱形点</option>
           <option value="buff">4. VFX-06 Buff 顶部放射短线</option>
           <option value="residual">5. VFX-07 残留牌三层金色波纹</option>
+          <option value="phase_ability">6. F05-D 阶段能力发动（符文环+白芯星芒+目标光弧）</option>
+          <option value="command_spell">7. F05-D 令咒发动（绯红星芒+冲击纹+灼烧+红弧）</option>
+          <option value="passive_trigger">8. F05-D 被动能力触发（鎏金光环+卡面亮起）</option>
         </select>
         <button
           type="button"
@@ -2461,6 +2531,18 @@ export function V3LiveRuntimeTable({
               </div>
 
               <V3UnifiedSkillGrid
+                servantCard={Array.from(vm.cardsById.values()).find(
+                  (c) => c.cardType === '从者牌库说明' && c.instanceId.startsWith(`self-${selfPlayer.id}-`),
+                )}
+                masterCard={
+                  selfPlayer.publicMasterCardId
+                    ? vm.cardsById.get(selfPlayer.publicMasterCardId)
+                    : undefined
+                }
+                servantName={selfPlayer.servantName}
+                servantImageUrl={selfPlayer.servantImageUrl}
+                masterName={selfPlayer.masterName}
+                masterImageUrl={selfPlayer.masterImageUrl}
                 servantSkills={physicalSkillCards}
                 masterSkills={resolvedMasterSkills}
                 masterAttackCards={masterAttackCards}

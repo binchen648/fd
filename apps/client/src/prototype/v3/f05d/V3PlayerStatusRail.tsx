@@ -102,7 +102,10 @@ export function V3PlayerStatusRail({
       data-token-owner-bar={ownerPlayerId}
     >
       {tokens.length === 0 ? (
-        <div className="v3-f05d-status-rail__hairline" aria-hidden="true" />
+        <div className="v3-f05d-status-rail__empty">
+          <span className="v3-f05d-status-rail__empty-text">无常驻状态</span>
+          <div className="v3-f05d-status-rail__hairline" aria-hidden="true" />
+        </div>
       ) : (
         <>
           <div className="v3-f05d-status-rail__track">

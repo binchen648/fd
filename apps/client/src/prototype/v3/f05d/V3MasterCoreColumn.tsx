@@ -97,7 +97,12 @@ export function V3MasterCoreColumn({
         </div>
       </div>
 
-      <div className="v3-f05d-seals-block" role="group" aria-label={`令咒（剩余 ${commandSpells}/3）`}>
+      <div
+        className="v3-f05d-seals-block"
+        role="group"
+        aria-label={`令咒（剩余 ${commandSpells}/3）`}
+        data-vfx-anchor="command-seals"
+      >
         <span className="v3-f05d-seals-label">令咒</span>
         <div className="v3-f05d-seals-list">
           {Array.from({ length: 3 }, (_, idx) => {
@@ -107,6 +112,7 @@ export function V3MasterCoreColumn({
                 key={idx}
                 type="button"
                 className={`v3-f05d-seal-btn ${active ? 'is-active' : 'is-spent'}`}
+                data-vfx-anchor={`command-spell:${idx}`}
                 onClick={onOpenMasterModal}
                 title={active ? `令咒 ${idx + 1}（可用 · 点击打开令咒操作）` : `令咒 ${idx + 1}（已消耗）`}
                 aria-label={`令咒 ${idx + 1}${active ? '可用' : '已消耗'}`}

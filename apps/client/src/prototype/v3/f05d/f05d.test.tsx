@@ -4,8 +4,10 @@ import { computeDynamicHandLayout } from './V3DynamicHandFan';
 import { V3PlayerStatusRail } from './V3PlayerStatusRail';
 import { V3Zone2CollapsiblePanel } from './V3Zone2CollapsiblePanel';
 import { V3UnifiedSkillGrid } from './V3UnifiedSkillGrid';
+import { resolveF05DSkillDisplayMeta } from './f05d-card-meta';
 import { V3StagingActionColumn } from './V3StagingActionColumn';
 import { F05DFixtureShowcase } from './F05DFixtureShowcase';
+import { MicroVfxController } from '../vfx/MicroVfxController';
 import type { ClientAvailableAction, InspectableCard } from '../../../state/playtest-fixture-loader';
 
 function makeCard(id: string, name: string, extra: Partial<InspectableCard> = {}): InspectableCard {
@@ -208,5 +210,191 @@ describe('FD F05-D Four-Column Bottom Player Workbench', () => {
       fireEvent.click(screen.getByRole('button', { name: `场景 ${key}` }));
       expect(container.querySelector(`[data-f05d-showcase="${key}"]`)).toBeTruthy();
     }
+  });
+
+  it('D2: hides meaningless 0 cost/power on passive and master ability-only cards while keeping real attack stats', () => {
+    const passiveMaster: InspectableCard = {
+      instanceId: 'm-passive',
+      definitionId: 'master.passive',
+      name: '天体科学',
+      cardType: '御主技能',
+      cardRole: 'skill_effect',
+      ownerLabel: '你',
+      visibility: '公开',
+      rulesSummaryZh: '被动：你的魔术攻击获得额外修正。',
+      cost: 0,
+      power: 0,
+      playKind: 'ability_only',
+      masterSkillKind: 'native',
+    };
+    const npAttack: InspectableCard = {
+      instanceId: 's-np',
+      definitionId: 'servant.np',
+      name: '无明三段突',
+      cardType: '从者技能',
+      cardRole: 'skill_effect',
+      ownerLabel: '你',
+      visibility: '仅本人',
+      rulesSummaryZh: '强力三段突刺。',
+      cost: 8,
+      power: 4,
+      keywords: ['敏捷', '宝具'],
+      playKind: 'attack',
+    };
+
+    const mMeta = resolveF05DSkillDisplayMeta(passiveMaster, [], {
+      group: 'master',
+      selfMana: 4,
+      inActionPhase: true,
+      isSpectator: false,
+    });
+    expect(mMeta.manaCostLabel).toBeNull();
+    expect(mMeta.powerLabel).toBeNull();
+    expect(mMeta.isPassive).toBe(true);
+    expect(mMeta.isMasterNative).toBe(true);
+
+    const sMeta = resolveF05DSkillDisplayMeta(npAttack, [], {
+      group: 'servant',
+      selfMana: 8,
+      inActionPhase: true,
+      isSpectator: false,
+    });
+    expect(sMeta.manaCostLabel).toBe('费 8');
+    expect(sMeta.powerLabel).toBe('威 4');
+    expect(sMeta.isNoblePhantasm).toBe(true);
+  });
+
+  it('D1: renders pinned Servant & Master role cards and attaches native master abilities without duplicating standalone cards', () => {
+    const onDispatch = vi.fn();
+    const nativePassive: InspectableCard = {
+      instanceId: 'm-nat-passive',
+      definitionId: 'm.nat.p',
+      name: '魔术师杀手',
+      cardType: '御主技能',
+      ownerLabel: '你',
+      visibility: '公开',
+      rulesSummaryZh: '被动：对魔术攻击额外生效。',
+      masterSkillKind: 'native',
+      playKind: 'ability_only',
+      effectTiming: '被动',
+    };
+    const nativeActive: InspectableCard = {
+      instanceId: 'm-nat-active',
+      definitionId: 'm.nat.a',
+      name: '固有时制御',
+      cardType: '御主技能',
+      ownerLabel: '你',
+      visibility: '公开',
+      rulesSummaryZh: '行动阶段：移动费用 -1。',
+      masterSkillKind: 'native',
+      playKind: 'ability_only',
+      effectTiming: '行动阶段',
+    };
+    const standaloneMasterCard: InspectableCard = {
+      instanceId: 'm-standalone',
+      definitionId: 'm.atk',
+      name: '援护射击',
+      cardType: '御主攻击牌',
+      ownerLabel: '你',
+      visibility: '公开',
+      rulesSummaryZh: '追加打出。',
+      cost: 2,
+      requiredAdditionalPlay: true,
+      playKind: 'attack',
+    };
+
+    const actions: ClientAvailableAction[] = [
+      {
+        actionId: 'act:native',
+        ownerPlayerId: 'p1',
+        label: '发动固有时制御',
+        kind: 'play_card',
+        sourceCardInstanceId: 'm-nat-active',
+        abilityId: 'nat.a',
+        backendCommand: { type: 'activate_ability', cardInstanceId: 'm-nat-active', abilityId: 'nat.a' },
+      },
+    ];
+
+    const { container } = render(
+      <V3UnifiedSkillGrid
+        servantName="阿尔托莉雅"
+        masterName="卫宫切嗣"
+        servantSkills={[]}
+        masterSkills={[nativePassive, nativeActive]}
+        masterAttackCards={[standaloneMasterCard]}
+        availableActions={actions}
+        selfMana={8}
+        inActionPhase
+        isSpectator={false}
+        onInspectCard={vi.fn()}
+        onDispatch={onDispatch}
+      />,
+    );
+
+    expect(container.querySelector('[data-f05d-role-card="servant"]')).toBeTruthy();
+    expect(container.querySelector('[data-f05d-role-card="master"]')).toBeTruthy();
+    // Native abilities live inside Master card, NOT duplicated as standalone skill cards
+    expect(container.querySelector('[data-f05d-native-ability="m-nat-passive"]')).toBeTruthy();
+    expect(container.querySelector('[data-f05d-native-ability="m-nat-active"]')).toBeTruthy();
+    expect(container.querySelector('[data-f05d-skill-card="m-nat-passive"]')).toBeNull();
+    expect(container.querySelector('[data-f05d-skill-card="m-nat-active"]')).toBeNull();
+    // Real independent Master card IS in standalone grid
+    expect(container.querySelector('[data-f05d-skill-card="m-standalone"]')).toBeTruthy();
+
+    // Clicking legal native activate button dispatches directly
+    fireEvent.click(screen.getByRole('button', { name: '发动' }));
+    expect(onDispatch).toHaveBeenCalledTimes(1);
+  });
+
+  it('D3: emits distinct Phase Ability (with target arc) and Command Spell crimson burst VFX, deduplicates, and respects reduced-motion', () => {
+    const ctrl = new MicroVfxController();
+    const src = { left: 100, top: 600, width: 120, height: 150 };
+    const dst = { left: 500, top: 200, width: 60, height: 60 };
+
+    // Phase ability with target
+    expect(
+      ctrl.emitSkillActivate({
+        eventId: 'phase-1',
+        targetRect: src,
+        destinationRect: dst,
+        cardId: 'c1',
+        tone: 'cyan_gold',
+      }),
+    ).toBe(true);
+    // Duplicate eventId (e.g. reconnect replay) is strictly suppressed
+    expect(
+      ctrl.emitSkillActivate({
+        eventId: 'phase-1',
+        targetRect: src,
+        destinationRect: dst,
+        cardId: 'c1',
+      }),
+    ).toBe(false);
+
+    // Command Spell crimson burst
+    expect(
+      ctrl.emitCommandSpellBurst({
+        eventId: 'cs-1',
+        sourceRect: src,
+        destinationRect: dst,
+        sealIndex: 2,
+      }),
+    ).toBe(true);
+
+    const snap = ctrl.getSnapshot();
+    expect(snap.items.some((i) => i.kind === 'skill_burst' && Boolean(i.destinationRect))).toBe(true);
+    expect(snap.items.some((i) => i.kind === 'command_spell_burst' && i.sealIndex === 2)).toBe(true);
+
+    // Reduced motion suppresses new bursts
+    ctrl.setReducedMotion(true);
+    expect(
+      ctrl.emitCommandSpellBurst({
+        eventId: 'cs-2',
+        sourceRect: src,
+        sealIndex: 1,
+      }),
+    ).toBe(false);
+
+    ctrl.flushAll();
   });
 });
