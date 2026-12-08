@@ -176,14 +176,17 @@ function TokenChip({
   token,
   ownerPlayerId,
   compact = false,
+  iconBadge = false,
   popping = false,
 }: {
   token: ProjectedPlayerToken;
   ownerPlayerId?: string;
   compact?: boolean;
+  iconBadge?: boolean;
   popping?: boolean;
 }) {
   const shortLabel = compact && token.labelZh.length > 4 ? `${token.labelZh.slice(0, 3)}…` : token.labelZh;
+  const toneLabel = token.tone === 'buff' ? '增益' : token.tone === 'debuff' ? '减益' : '印记';
   const tooltip = [
     token.labelZh,
     `层数 ${token.stacks}`,
@@ -199,20 +202,37 @@ function TokenChip({
         'v3-f05b-token-chip',
         `is-${token.tone}`,
         compact ? 'is-compact' : '',
+        iconBadge ? 'is-icon-badge' : '',
         token.visibility === 'owner_only' ? 'is-private' : '',
         popping ? 'is-pop' : '',
       ]
         .filter(Boolean)
         .join(' ')}
+      tabIndex={iconBadge ? 0 : undefined}
       data-token-id={token.id}
       data-token-owner={ownerPlayerId}
       data-token-visibility={token.visibility}
       title={tooltip}
-      aria-label={`${token.labelZh} ${token.stacks} 层${token.visibility === 'owner_only' ? '（私有）' : ''}`}
+      aria-label={`${token.labelZh} ${token.stacks} 层${token.visibility === 'owner_only' ? '（私有）' : ''}${token.summaryZh ? `，${token.summaryZh}` : ''}`}
     >
-      <TokenGlyph iconKey={token.iconKey} size={compact ? 10 : 11} />
-      <span className="v3-f05b-token-chip__label">{shortLabel}</span>
+      <TokenGlyph iconKey={token.iconKey} size={iconBadge ? 13 : compact ? 10 : 11} />
+      {!iconBadge && <span className="v3-f05b-token-chip__label">{shortLabel}</span>}
       <span className="v3-f05b-token-chip__stacks">×{token.stacks}</span>
+      {iconBadge && (
+        <span className="v3-f05b-token-hover-card" role="tooltip">
+          <strong className="v3-f05b-token-hover-card__title">
+            <span>{token.labelZh}</span> · {toneLabel}（×{token.stacks}）
+          </strong>
+          <span className="v3-f05b-token-hover-card__desc">
+            {token.summaryZh ?? `受【${token.labelZh}】效果影响`}
+          </span>
+          {token.expiresAtRound !== undefined && (
+            <span className="v3-f05b-token-hover-card__exp">
+              持续至第 {token.expiresAtRound} 回合结束
+            </span>
+          )}
+        </span>
+      )}
     </span>
   );
 }
@@ -258,7 +278,7 @@ export function V3SelfStatusTokenBar({
       ) : (
         <div className="v3-f05b-u02-bar__list">
           {visible.map((tk) => (
-            <TokenChip key={tk.id} token={tk} ownerPlayerId={ownerPlayerId} popping={popping.has(tk.id)} />
+            <TokenChip key={tk.id} token={tk} ownerPlayerId={ownerPlayerId} iconBadge popping={popping.has(tk.id)} />
           ))}
           {hiddenCount > 0 && (
             <div className="v3-f05b-overflow-anchor">

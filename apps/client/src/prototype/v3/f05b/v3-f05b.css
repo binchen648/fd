@@ -100,6 +100,70 @@
   gap: 3px;
 }
 
+.v3-f05b-token-chip.is-icon-badge {
+  position: relative;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border-radius: 6px;
+  justify-content: center;
+  cursor: help;
+}
+
+.v3-f05b-token-chip.is-icon-badge .v3-f05b-token-chip__stacks {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  padding: 0 3px;
+  border-radius: 999px;
+  font-size: 9px;
+  line-height: 1.25;
+  background: #0d0c11;
+  border: 1px solid rgba(201, 164, 92, 0.55);
+}
+
+.v3-f05b-token-hover-card {
+  display: none;
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 0;
+  z-index: var(--v3-z-popover, 80);
+  min-width: 170px;
+  max-width: 260px;
+  padding: 7px 9px;
+  border-radius: 7px;
+  border: 1px solid rgba(201, 164, 92, 0.65);
+  background: linear-gradient(180deg, #1b1922, #0d0c11);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.78);
+  flex-direction: column;
+  gap: 3px;
+  white-space: normal;
+  text-align: left;
+  pointer-events: none;
+}
+
+.v3-f05b-token-chip.is-icon-badge:hover .v3-f05b-token-hover-card,
+.v3-f05b-token-chip.is-icon-badge:focus-visible .v3-f05b-token-hover-card {
+  display: flex;
+}
+
+.v3-f05b-token-hover-card__title {
+  font-size: 11px;
+  color: #f4dfa8;
+}
+
+.v3-f05b-token-hover-card__desc {
+  font-size: 11px;
+  font-weight: 500;
+  color: #e6dcc8;
+  line-height: 1.4;
+}
+
+.v3-f05b-token-hover-card__exp {
+  font-size: 10px;
+  color: #a99e88;
+}
+
 .v3-f05b-token-chip__stacks {
   font-variant-numeric: tabular-nums;
   font-weight: 700;

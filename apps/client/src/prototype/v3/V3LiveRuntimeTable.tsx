@@ -1166,20 +1166,6 @@ export function V3LiveRuntimeTable({
     } else if (faceDown) {
       dispatchCommand(faceDown);
     } else {
-      const inActionPhase = projection.match?.phase === 'action';
-      const isSkill = fixture.self.skills.includes(card.instanceId);
-      if (inActionPhase && isSkill && selfPlayer.mana < 8) {
-        const msg = `魔力不足：发动从者技能需至少 8 魔力（当前 ${selfPlayer.mana}）`;
-        setCardFeedback({ cardId: card.instanceId, message: msg });
-        emitSettlementBadge('不可用', { reason: msg, cardId: card.instanceId, seatPlayerId: selfPlayer.id });
-        return;
-      }
-      if (inActionPhase && typeof card.cost === 'number' && card.cost > selfPlayer.mana) {
-        const msg = `魔力不足：需要 ${card.cost} 魔力（当前 ${selfPlayer.mana}）`;
-        setCardFeedback({ cardId: card.instanceId, message: msg });
-        emitSettlementBadge('不可用', { reason: msg, cardId: card.instanceId, seatPlayerId: selfPlayer.id });
-        return;
-      }
       setModePopoverCardId((prev) => (prev === card.instanceId ? null : card.instanceId));
     }
   };
@@ -2227,6 +2213,7 @@ export function V3LiveRuntimeTable({
       <footer className="v3-bottom-dock" aria-label="底部真实对局双牌工作台">
         <div className="v3-workbench-shell is-f03-grid">
           <section className="v3-wb-section v3-wb-master">
+            <V3SelfStatusTokenBar rawTokens={selfPlayer.tokens} ownerPlayerId={selfPlayer.id} maxVisible={6} />
             <div className="v3-master-hud__summary">
             <button
               type="button"
@@ -2287,7 +2274,14 @@ export function V3LiveRuntimeTable({
               </div>
             </div>
             </div>
-            <V3SelfStatusTokenBar rawTokens={selfPlayer.tokens} ownerPlayerId={selfPlayer.id} maxVisible={4} />
+            {!isSpectator && masterAttackCards.length > 0 && (
+              <V3MasterAttackCards
+                cards={masterAttackCards}
+                actions={vm.availableActions}
+                onDispatch={dispatchCommand}
+                onInspect={setInspectedCard}
+              />
+            )}
           </section>
 
           {partitionedResiduals.zone2Self.length > 0 && (
@@ -2563,14 +2557,6 @@ export function V3LiveRuntimeTable({
               <span>从者技能 · 宝具</span>
               <span className="v3-skill-altar__hint">权威投影</span>
             </div>
-            {!isSpectator && masterAttackCards.length > 0 && (
-              <V3MasterAttackCards
-                cards={masterAttackCards}
-                actions={vm.availableActions}
-                onDispatch={dispatchCommand}
-                onInspect={setInspectedCard}
-              />
-            )}
             <div className="v3-skill-altar__cards">
               {physicalSkillCards.map((card) => {
                 const cid = card.instanceId;
@@ -2622,7 +2608,7 @@ export function V3LiveRuntimeTable({
                         >
                           检视卡牌
                         </button>
-                        {faceUp && (
+                        {faceUp ? (
                           <button
                             type="button"
                             role="menuitem"
@@ -2636,7 +2622,31 @@ export function V3LiveRuntimeTable({
                           >
                             {hasDualMode ? '明置打出' : '加入攻击区'}
                           </button>
-                        )}
+                        ) : card.playKind !== 'ability_only' ? (() => {
+                          const inAction = projection.match?.phase === 'action';
+                          const reason = !inAction
+                            ? '仅行动阶段可加入攻击区'
+                            : selfPlayer.mana < 8
+                              ? `需要至少 8 魔力才能打出（当前 ${selfPlayer.mana}）`
+                              : '当前暂不可加入攻击区';
+                          return (
+                            <button
+                              type="button"
+                              role="menuitem"
+                              aria-disabled="true"
+                              className="v3-card-mode-popover__btn is-disabled-option"
+                              title={reason}
+                              data-unavailable-reason={reason}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setCardFeedback({ cardId: cid, message: reason });
+                              }}
+                            >
+                              <span>加入攻击区</span>
+                              <span className="v3-card-mode-popover__hover-tip">{reason}</span>
+                            </button>
+                          );
+                        })() : null}
                         {faceDown && (
                           <button
                             type="button"
