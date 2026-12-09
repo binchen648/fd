@@ -4,7 +4,8 @@ import { computeDynamicHandLayout } from './V3DynamicHandFan';
 import { V3PlayerStatusRail } from './V3PlayerStatusRail';
 import { V3Zone2CollapsiblePanel } from './V3Zone2CollapsiblePanel';
 import { computeSkillFanLayout, V3UnifiedSkillGrid } from './V3UnifiedSkillGrid';
-import { resolveF05DSkillDisplayMeta } from './f05d-card-meta';
+import { isHiddenSecretCard, resolveF05DSkillDisplayMeta } from './f05d-card-meta';
+import { V3HoverCardPreview } from './V3HoverCardPreview';
 import { V3StagingActionColumn } from './V3StagingActionColumn';
 import { F05DFixtureShowcase } from './F05DFixtureShowcase';
 import { MicroVfxController } from '../vfx/MicroVfxController';
@@ -244,8 +245,6 @@ describe('FD F05-D Four-Column Bottom Player Workbench', () => {
 
     const mMeta = resolveF05DSkillDisplayMeta(passiveMaster, [], {
       group: 'master',
-      selfMana: 4,
-      inActionPhase: true,
       isSpectator: false,
     });
     expect(mMeta.manaCostLabel).toBeNull();
@@ -255,8 +254,6 @@ describe('FD F05-D Four-Column Bottom Player Workbench', () => {
 
     const sMeta = resolveF05DSkillDisplayMeta(npAttack, [], {
       group: 'servant',
-      selfMana: 8,
-      inActionPhase: true,
       isSpectator: false,
     });
     expect(sMeta.manaCostLabel).toBe('费 8');
@@ -348,7 +345,7 @@ describe('FD F05-D Four-Column Bottom Player Workbench', () => {
 
     // Fan layout math: 3 cards @ 480px spacious (8px gap, 0 overlap); 6 cards @ 480px overlaps cleanly
     const spacious = computeSkillFanLayout(480, 3, false);
-    expect(spacious).toEqual({ cardWidth: 108, cardHeight: 158, gapPx: 8, overlapPx: 0 });
+    expect(spacious).toEqual({ cardWidth: 108, cardHeight: 158, gapPx: 8, overlapPx: 0, isScrollDegraded: false });
     const crowded1920 = computeSkillFanLayout(480, 6, false);
     expect(crowded1920.overlapPx).toBeGreaterThan(0);
     expect(crowded1920.gapPx).toBe(0);
@@ -357,10 +354,136 @@ describe('FD F05-D Four-Column Bottom Player Workbench', () => {
     expect(crowded1280.cardHeight).toBe(120);
     expect(crowded1280.overlapPx).toBeGreaterThan(0);
 
-    // 12 hand cards at 1280x720 (~470px) fit without overflow
+    // 12 hand cards at 1280x720 (~470px): degrades to Tier 4 scroll while preserving >= 36px clickable strip
     const hand12 = computeDynamicHandLayout(470, 12, 98);
-    const total12W = hand12.cardWidth + 11 * (hand12.cardWidth - hand12.overlapPx);
-    expect(total12W).toBeLessThanOrEqual(470);
+    expect(hand12.cardWidth - hand12.overlapPx).toBeGreaterThanOrEqual(36);
+    expect(hand12.isScrollDegraded).toBe(true);
+  });
+
+  it('F05-D.1 D1-01/02: opens anchored multi-action menu for 2+ distinct abilityIds + simultaneous play, and live-revalidates on Runtime update', () => {
+    const onDispatch = vi.fn();
+    const onInspect = vi.fn();
+    const compositeCard = makeCard('sk-comp', '大神的睿智', {
+      cost: 'X',
+      power: 0,
+      playKind: 'attack',
+      effectTiming: '行动阶段',
+    });
+
+    const actPlay: ClientAvailableAction = {
+      actionId: 'stage:sk-comp',
+      ownerPlayerId: 'p1',
+      label: '明置加入攻击区',
+      kind: 'play_card',
+      sourceCardInstanceId: 'sk-comp',
+      backendCommand: { type: 'stage_attack_card', cardInstanceId: 'sk-comp', faceDown: false },
+    };
+    const actAb1: ClientAvailableAction = {
+      actionId: 'ab1:sk-comp',
+      ownerPlayerId: 'p1',
+      label: '前哨抽牌洗回',
+      abilityId: 'sk.draw-shuffle',
+      abilityLabel: '前哨抽牌洗回',
+      kind: 'play_card',
+      sourceCardInstanceId: 'sk-comp',
+      backendCommand: { type: 'activate_ability', cardInstanceId: 'sk-comp', abilityId: 'sk.draw-shuffle' },
+    };
+    const actAb2: ClientAvailableAction = {
+      actionId: 'ab2:sk-comp',
+      ownerPlayerId: 'p1',
+      label: '原初之卢恩组合',
+      abilityId: 'sk.rune-choice',
+      abilityLabel: '原初之卢恩组合',
+      kind: 'play_card',
+      sourceCardInstanceId: 'sk-comp',
+      backendCommand: { type: 'activate_ability', cardInstanceId: 'sk-comp', abilityId: 'sk.rune-choice' },
+    };
+
+    const { rerender } = render(
+      <V3UnifiedSkillGrid
+        servantSkills={[compositeCard]}
+        masterSkills={[]}
+        masterAttackCards={[]}
+        availableActions={[actPlay, actAb1, actAb2]}
+        isSpectator={false}
+        onInspectCard={onInspect}
+        onDispatch={onDispatch}
+      />,
+    );
+
+    // Multi-action trigger shows exact count 3
+    fireEvent.click(screen.getByRole('button', { name: /操作\(3\)/ }));
+    expect(screen.getByRole('menu')).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: /明置加入攻击区/ })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: /前哨抽牌洗回/ })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: /原初之卢恩组合/ })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: /检视完整卡面/ })).toBeInTheDocument();
+
+    // Live revalidation: when Runtime removes actAb1, menu updates immediately without stale entry
+    rerender(
+      <V3UnifiedSkillGrid
+        servantSkills={[compositeCard]}
+        masterSkills={[]}
+        masterAttackCards={[]}
+        availableActions={[actPlay, actAb2]}
+        isSpectator={false}
+        onInspectCard={onInspect}
+        onDispatch={onDispatch}
+      />,
+    );
+    expect(screen.queryByRole('menuitem', { name: /前哨抽牌洗回/ })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('menuitem', { name: /原初之卢恩组合/ }));
+    expect(onDispatch).toHaveBeenCalledWith(actAb2);
+  });
+
+  it('F05-D.1 D1-03/04/05: preserves X formula & real 0, consumes playDiagnostics, degrades 9+ skills cleanly, and protects hidden cards', () => {
+    const formulaCard = makeCard('sk-x', '未知之力', {
+      cost: 'X',
+      power: '2X',
+      playKind: 'attack',
+      effectTiming: '行动阶段',
+    });
+    const diagMap = new Map([
+      ['sk-x', { cardInstanceId: 'sk-x', playable: false, reasonCode: 'mana_below_8', reasonZh: '需要 8 蓝解锁技能区' }],
+    ]);
+    const xMeta = resolveF05DSkillDisplayMeta(formulaCard, [], {
+      group: 'servant',
+      isSpectator: false,
+      diagnostic: diagMap.get('sk-x') ?? null,
+    });
+    expect(xMeta.manaCostLabel).toBe('费 X');
+    expect(xMeta.powerLabel).toBe('威 2X');
+    expect(xMeta.isPassive).toBe(false);
+    expect(xMeta.availabilityStatusZh).toBe('需要 8 蓝解锁技能区');
+
+    // 9 skill cards at 1280px (344px container) degrade to Tier 4 scroll preserving >= 36px step
+    const nineSkills1280 = computeSkillFanLayout(344, 9, true);
+    expect(nineSkills1280.isScrollDegraded).toBe(true);
+    expect(nineSkills1280.cardWidth - nineSkills1280.overlapPx).toBeGreaterThanOrEqual(36);
+
+    // Hidden card never leaks name, rules, or image URL in hover preview
+    const secretCard: InspectableCard = {
+      instanceId: 'sec-1',
+      definitionId: 'hidden-event',
+      name: '机密暗置真名',
+      cardType: '事件牌',
+      ownerLabel: '对手',
+      visibility: '暗置',
+      rulesSummaryZh: '不该被看到的机密文本',
+      imageUrl: '/assets/fd/secret-card.png',
+    };
+    expect(isHiddenSecretCard(secretCard)).toBe(true);
+    render(
+      <V3HoverCardPreview
+        preview={{
+          card: secretCard,
+          anchorRect: { left: 900, top: 700, right: 1000, bottom: 840 },
+        }}
+      />,
+    );
+    expect(document.body.textContent).not.toContain('机密暗置真名');
+    expect(document.body.textContent).not.toContain('不该被看到的机密文本');
+    expect(document.querySelector('img[src*="secret-card"]')).toBeNull();
   });
 
   it('D3: emits distinct Phase Ability (with target arc) and Command Spell crimson burst VFX, deduplicates, and respects reduced-motion', () => {
