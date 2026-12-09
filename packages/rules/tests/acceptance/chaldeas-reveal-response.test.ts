@@ -1,3 +1,4 @@
+import { afterKiritsuguSetup, afterRoomKiritsuguSetup } from '../../src/__tests__/kiritsugu-fixture-opening';
 import { describe, expect, it } from 'vitest';
 import { createMatchSession, restoreMatchSession } from '../../src/match-session';
 import { createMatchRoom, restoreMatchRoom } from '../../src/match-room';
@@ -8,7 +9,7 @@ const abilityId = 'chaldeas.swap-before-resolve';
 const climax = new Set(['situation.fate_night', 'situation.gate_of_hell', 'situation.heavens_cup']);
 
 function begin() {
-  const session = createMatchSession({ seed: 20260907, humanPlayerIds: humans });
+  const session = afterKiritsuguSetup(createMatchSession({ seed: 20260907, humanPlayerIds: humans }));
   const owner = session.state.players.find(p => p.masterCardId === 'master.olga-marie')!.id;
   return { session, owner, other: humans.find(id => id !== owner)! };
 }
@@ -196,6 +197,7 @@ describe('Chaldeas authentic reveal-before-effect windows', () => {
     }
     room.joinRoom({ clientId: 'watcher', displayName: 'Watcher', role: 'spectator' });
     room.startMatch('seat-1');
+  afterRoomKiritsuguSetup(room);
     const owner = room.session!.state.players.find(p => p.masterCardId === 'master.olga-marie')!;
     const clientId = `seat-${owner.seat}`;
     const initial = room.getProjection(clientId).match!;

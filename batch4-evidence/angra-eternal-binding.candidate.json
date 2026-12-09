@@ -1,0 +1,117 @@
+{
+  "schemaVersion": "fd-card-authoring-v1",
+  "archiveType": "servant_skill_card_archive",
+  "id": "servant.angra",
+  "name": "安格拉·曼纽",
+  "class": "Avenger",
+  "sourcePolicy": {
+    "priority": [
+      "original_card_image",
+      "chm_association",
+      "final_rules",
+      "ocr_draft"
+    ]
+  },
+  "publicInformation": {
+    "overviewImage": "chm-extract/图包/ScreenShot_2025-11-02_120543_887.png",
+    "htmPath": "chm-extract/安格拉·曼纽.htm"
+  },
+  "cards": [
+    {
+      "id": "servant.angra.skill.sc-angra-2",
+      "name": "永世束缚",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.angra"
+      },
+      "cardFace": {
+        "typeLabel": "特殊",
+        "attributes": [
+          "特殊"
+        ],
+        "cost": 6,
+        "basePower": 7
+      },
+      "printedText": "行动阶段：将你的弃牌堆中的所有【复仇者】加入手牌。如果你于上一回合中战败，则将它们加入攻击。",
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "id": "sc-angra-2.eternal-binding",
+          "kind": "phase_action",
+          "printedClause": "行动阶段：将你的弃牌堆中的所有【复仇者】加入手牌。如果你于上一回合中战败，则将它们加入攻击。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window",
+            "requiresSourceState": "active"
+          },
+          "effects": [
+            {
+              "type": "branch",
+              "branches": [
+                {
+                  "if": {
+                    "type": "controller_lost_battle_last_round"
+                  },
+                  "then": [
+                    {
+                      "type": "move_card",
+                      "target": "card.x-avenger",
+                      "scope": {
+                        "zone": "discard"
+                      },
+                      "to": {
+                        "zone": "attack_area"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "else": [
+                    {
+                      "type": "move_card",
+                      "target": "card.x-avenger",
+                      "scope": {
+                        "zone": "discard"
+                      },
+                      "to": {
+                        "zone": "hand"
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/安格拉·曼纽.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-11-02_120548_439.png",
+        "imageSha256": "52de7925a8cff67dd611ee675aac35b7a96c7a2d62ec51c604863b1e37822c00",
+        "reviewedAgainstImage": true
+      }
+    }
+  ],
+  "userConfirmedInterpretations": [],
+  "resolvedQuestions": [],
+  "openQuestions": [
+    "只验证永世束缚；尚非整位入包档案。"
+  ],
+  "adapterNotes": [
+    "本包只接入1张已审技能，不是完整从者包。",
+    "独立候选通道，不注册playtest生产包。"
+  ]
+}

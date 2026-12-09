@@ -31,6 +31,31 @@ function containsNodeType(value: unknown, types: Set<string>): boolean {
   return types.has(str(record.type)) || Object.values(record).some((entry) => containsNodeType(entry, types));
 }
 
+export const BISHAMONTEN_SEAL_GRANT = 'sc-kagetora-1.grant-ruler-seal';
+export const BISHAMONTEN_SEAL_TARGET = 'battle_loser_without_source_ruler_seal';
+export const BISHAMONTEN_SEAL_CARD = 'servant.kagetora.extra.ruler-seal';
+
+export function isBishamontenSealGrant(cardId: string, a: AuthoringAbility): boolean {
+  if (cardId !== 'servant.kagetora.skill.sc-kagetora-1' || a.id !== BISHAMONTEN_SEAL_GRANT ||
+      a.kind !== 'forced_trigger' || !keysAre(a.activation, ['trigger', 'requiresSourceState']) ||
+      a.activation.trigger !== 'after_battle_ended' || a.activation.requiresSourceState !== 'active' ||
+      !exactAutomaticAuthority(a) || !exactEmptyCommon(a) || Object.keys(a.limit).length ||
+      a.targets.length !== 1 || a.effects.length !== 2) return false;
+  const [target] = a.targets;
+  const count = node(target?.count);
+  const [grant, reward] = a.effects;
+  return !!target && keysAre(target, ['id', 'type', 'selector', 'count']) &&
+    target.type === 'player' && target.id === 'seal_recipient' && target.selector === BISHAMONTEN_SEAL_TARGET &&
+    keysAre(count, ['min', 'max']) && count.min === 1 && count.max === 1 &&
+    !!grant && keysAre(grant, ['type', 'target']) && grant.type === 'grant_ruler_seals' && grant.target === 'seal_recipient' &&
+    !!reward && keysAre(reward, ['type', 'amount']) && reward.type === 'adjust_victory_points' && reward.amount === 1;
+}
+
+export function isBishamontenSealUse(a: AuthoringAbility): boolean {
+  return a.id === 'sc-kagetora-seal.use' && isRulerSealUseSemantic(a) &&
+    (a.effects[0]?.moveDestinations as unknown[]).join('|') === 'miyama_town|shinto';
+}
+
 const bindingReservedTypes = new Set(['grant_ruler_seals', 'ruler_copy_steal_guard', 'least_ruler_binding_count']);
 const useReservedTypes = new Set(['use_ruler_seal', 'bound_by_controller_ruler_seal']);
 
@@ -109,7 +134,8 @@ export function isLeastBoundSelection(state: GameState, issuerPlayerId: PlayerId
     pair[0] === selectedPlayerIds[0] && pair[1] === selectedPlayerIds[1]);
 }
 
-export function unspentRulerSealBindings(state: GameState, issuerPlayerId: PlayerId, boundPlayerId?: PlayerId): RulerSealBinding[] {
+export function unspentRulerSealBindings(state: GameState, issuerPlayerId: PlayerId, boundPlayerId?: PlayerId, holderCommandsGrantor = false): RulerSealBinding[] {
   return (state.abilityRuntime?.rulerSealBindings ?? []).filter((binding) => !binding.spent && binding.issuerPlayerId === issuerPlayerId &&
+    (binding.abilityId === BISHAMONTEN_SEAL_GRANT) === holderCommandsGrantor &&
     (boundPlayerId === undefined || binding.boundPlayerId === boundPlayerId));
 }

@@ -1,3 +1,4 @@
+import { afterKiritsuguSetup } from '../../../../packages/rules/src/__tests__/kiritsugu-fixture-opening';
 import { describe, expect, it } from 'vitest';
 import { createMatchSession } from '@fd/rules/match-session';
 import { projectSevenAuthoringSessionFixture } from './seven-authoring-smoke-fixture';
@@ -35,11 +36,11 @@ function makeRemoteProjection(session: ReturnType<typeof createMatchSession>, vi
 
 describe('F05 P0/P1 client state fixture passthrough', () => {
   it('forwards persistent exposedIntelByPlayer & ownerKnownExposure in both local and remote fixtures after re-hiding', () => {
-    const session = createMatchSession({
+    const session = afterKiritsuguSetup(createMatchSession({
       seed: 20261203,
       humanPlayerIds: ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7'],
       startingServantIds: [...LINEUP],
-    });
+    }));
     const p1 = session.state.players[0]!;
     const p2 = session.state.players[1]!;
     const handCard = session.state.cards.find((c) => c.ownerPlayerId === p1.id && c.zone === 'hand')!;
@@ -74,11 +75,11 @@ describe('F05 P0/P1 client state fixture passthrough', () => {
   });
 
   it('forwards playLifecycle, abilityUsageStates, abilityStates, playSummary, playDiagnostics, and tokens in local and remote fixtures', () => {
-    const session = createMatchSession({
+    const session = afterKiritsuguSetup(createMatchSession({
       seed: 20261203,
       humanPlayerIds: ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7'],
       startingServantIds: [...LINEUP],
-    });
+    }));
     const state = session.state;
     const jeanneSkill = state.cards.find((c) => c.definitionId === 'servant.jeanne.skill.sc-jeanne-1')!;
     const pid = jeanneSkill.ownerPlayerId;

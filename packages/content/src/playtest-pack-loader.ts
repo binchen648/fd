@@ -509,6 +509,11 @@ function mapDeckCard(cardId: string, copies: number, archive: AuthoringArchive):
       throw new Error('Weak Constitution requires the single attribute-free Okita deck card');
     return {entryType:'named',attribute:null,cardId:'card.x-weak',copies:1};
   }
+  // Angra's original overview names the shared Avenger Class deck card three times.
+  // The library validator still requires the existing exact global definition.
+  if (archive.id === 'servant.angra' && lower === 'card.x-avenger') {
+    return { entryType: 'named', attribute: 'special', cardId: 'card.x-avenger', copies };
+  }
   if (lower === 'card.x-pilgrimcall') return { entryType: 'named', attribute: 'special', cardId: 'servant.artoriac.skill.sc-artoriac-4', copies };
   if (lower === 'card.x-pilgrimrespite') return { entryType: 'named', attribute: 'special', cardId: 'servant.artoriac.skill.sc-artoriac-5', copies };
   if (lower === 'card.x-pilgrimdestiny') return { entryType: 'named', attribute: 'special', cardId: 'servant.artoriac.skill.sc-artoriac-6', copies };

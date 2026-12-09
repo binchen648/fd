@@ -32,6 +32,7 @@ export const runtimeTestFiles = [
   'packages/rules/tests/regression/*production*.test.ts',
   'packages/rules/tests/regression/*delivery*.test.ts',
   'packages/rules/tests/regression/*state-transform*.test.ts',
+  'packages/rules/tests/regression/nitocris-source-native.test.ts',
   'packages/rules/tests/regression/round-transition.test.ts',
   'packages/rules/tests/regression/cb-a0-time-alter-origin-bullet.test.ts',
   'packages/rules/tests/regression/full-seven-player-match.test.ts',

@@ -1,0 +1,91 @@
+{
+  "schemaVersion": "fd-card-authoring-v1",
+  "archiveType": "servant_skill_card_archive",
+  "id": "servant.avicebron",
+  "name": "阿维斯布隆",
+  "class": "Caster",
+  "cards": [
+    {
+      "id": "servant.avicebron.skill.sc-avicebron-2",
+      "name": "王冠·睿智之光",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.avicebron"
+      },
+      "printedText": "【真名解放】 <每局游戏限一次>\n残留：此牌视为【魔像】，若你于进行的战斗中合计威力不是最高，关闭所有【魔像】。若你赢得一场战斗，将一张【魔像】从你的手牌，牌库或弃牌堆加入攻击。",
+      "cardFace": {
+        "typeLabel": "宝具",
+        "attributes": [
+          "宝具"
+        ],
+        "cost": 10,
+        "basePower": 9
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "id": "sc-avicebron-2.reveal",
+          "kind": "declaration_reveal",
+          "printedClause": "【真名解放】 <每局游戏限一次>",
+          "activation": {
+            "trigger": "on_use_declared",
+            "requiresSourceState": "active"
+          },
+          "effects": [
+            {
+              "type": "reveal_information",
+              "subject": "controller.servant",
+              "scope": "servant_package"
+            }
+          ],
+          "limit": {
+            "type": "per_game",
+            "scope": "this_card",
+            "uses": 1
+          },
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "sc-avicebron-2.residual-lifecycle",
+          "kind": "residual",
+          "printedClause": "残留：",
+          "activation": {
+            "trigger": "while_active",
+            "requiresSourceState": "active"
+          },
+          "effects": [],
+          "lifecycle": {
+            "duration": "while_card_active",
+            "cleanup": "when_card_leaves_active_area"
+          },
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/阿维斯布隆.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_192227_054.png",
+        "imageSha256": "defcc16891207fbb45a21d32b64a2670a698f01a3585541ab8bb259f98b4fb97",
+        "reviewedAgainstImage": true
+      }
+    }
+  ],
+  "openQuestions": [
+    "Lifecycle-only prototype. All Golem identity and Crown battle outcomes are unimplemented. Outside every pack."
+  ]
+}

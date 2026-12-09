@@ -1,3 +1,4 @@
+import { afterKiritsuguSetup, afterRoomKiritsuguSetup } from '../../../../packages/rules/src/__tests__/kiritsugu-fixture-opening';
 import {expect,it}from'vitest';
 import {createMatchRoom}from'@fd/rules/match-room';
 import {projectRemoteRoomFixture}from'./remote-room-fixture';
@@ -24,6 +25,7 @@ it('projects the actual reveal rules to all viewers and the bottom rules only to
   }
   room.joinRoom({ clientId: 'watcher', displayName: 'Watcher', role: 'spectator' });
   room.startMatch('seat-1');
+  afterRoomKiritsuguSetup(room);
   const owner = projectRemoteRoomFixture(room.getProjection('seat-2'))!;
   expect(owner.pendingReveal).toMatchObject({ id: 'situation.turning_point', rulesText: expect.stringContaining('增加一张正面事件牌') });
   const bottom = owner.zones!.find(zone => zone.id === 'situation_deck')!.bottomCard!;
@@ -40,6 +42,7 @@ it('renders distinct server-authorized deployment destinations in the outpost ph
  const room=createMatchRoom({seed:20260904,hostClientId:'seat-1'});
  for(let seat=1;seat<=7;seat++){const id=`seat-${seat}`;if(seat>1)room.joinRoom({clientId:id,displayName:id,role:'player'});room.selectSeat(id,seat);}
  room.startMatch('seat-1');
+  afterRoomKiritsuguSetup(room);
  for(let i=0;room.session!.state.round.activePhase==='round_start'&&i<12;i++){
   const owner=room.getProjection('seat-1').match!.priorityPlayerId;
   const client=room.getProjection('seat-1').seats.find(seat=>seat.playerId===owner)!.clientId!;
@@ -103,6 +106,7 @@ it('shows the printed color, power, and art of real seven-seat opening attacks',
     room.selectSeat(id, seat);
   }
   room.startMatch('seat-1');
+  afterRoomKiritsuguSetup(room);
   const session = room.session!;
   const types = new Set<string>();
   for (let seat = 1; seat <= 7; seat++) {
@@ -175,7 +179,7 @@ it('renders authoritative temporary faces remotely without inferring template co
 it('uses the local session temporary face and excludes a closed continuation anchor', async () => {
  const {createMatchSession} = await import('@fd/rules/match-session');
  const {projectSevenAuthoringSessionFixture} = await import('./seven-authoring-smoke-fixture');
- const session = createMatchSession({seed:20260907});
+ const session = afterKiritsuguSetup(createMatchSession({seed:20260907}));
  const state = session.state, runtime=state.abilityRuntime!;
  const template = Object.values(runtime.pack.cards).find(card => card.cardType==='basic_attack' && !card.abilities.length)!;
  const producer = state.cards.find(card => card.ownerPlayerId==='p1')!;
@@ -204,7 +208,7 @@ it('uses the local session temporary face and excludes a closed continuation anc
 it('uses authoritative live hand publicity in local and remote adapters, then removes expired opponent cards (consumer fixture)',async()=>{
  const {createMatchSession}=await import('@fd/rules/match-session');
  const {projectSevenAuthoringSessionFixture}=await import('./seven-authoring-smoke-fixture');
- const session=createMatchSession({seed:20260907}),s=session.state,r=s.abilityRuntime!;
+ const session=afterKiritsuguSetup(createMatchSession({seed:20260907})),s=session.state,r=s.abilityRuntime!;
  s.round.activePhase='advance';r.responseWindows=[];r.hostRequests=[];delete r.pendingDecision;
  const hand=s.cards.find(c=>c.ownerPlayerId==='p1'&&c.zone==='hand')!,source=s.cards.find(c=>c.ownerPlayerId==='p1'&&c.zone==='skill')!;
  // Controlled public-zone consumer state, not a registered production ability/admission.
@@ -311,6 +315,7 @@ it('joins only server-visible card instances to the matching production catalog'
   const room = createMatchRoom({ seed: 8832, hostClientId: 'only-for-pack' });
   room.selectSeat('only-for-pack', 1);
   room.startMatch('only-for-pack');
+  afterRoomKiritsuguSetup(room);
   const projection = buildProjection();
   const match = projection.match!;
   match.contentPack = room.getProjection('only-for-pack').match!.contentPack;
@@ -353,6 +358,7 @@ it('joins only server-visible card instances to the matching production catalog'
 it('keeps distinct printed descriptions for abilities on the same visible card',()=>{
   const room=createMatchRoom({seed:8832,hostClientId:'pack-identity'});
   room.selectSeat('pack-identity',1);room.startMatch('pack-identity');
+  afterRoomKiritsuguSetup(room);
   const projection=buildProjection();
   projection.match!.contentPack=room.getProjection('pack-identity').match!.contentPack;
   projection.match!.view.cards=[{instanceId:'seal',definitionId:'master.gatou.command-spell',zone:'skill',ownerPlayerId:'p1'}];
@@ -363,4 +369,15 @@ it('keeps distinct printed descriptions for abilities on the same visible card',
     expect.stringContaining('获得4魔力'),expect.stringContaining('移动至任意位置'),
   ]);
   expect(f.availableActions.map(a=>a.backendCommand)).toEqual(projection.match!.view.legalActions);
+});
+
+it('shows an effective Luck name and granted rules without replacing the printed basic card',()=>{
+ const projection=buildProjection();
+ projection.match!.view.cards=[
+  {instanceId:'rewritten',definitionId:'basic.preparation',ownerPlayerId:'p1',controllerPlayerId:'p1',zone:'hand',
+    effectiveName:'幸运',grantedRulesText:'战斗阶段：你无视【败北】效果。',currentPower:2},
+ ];
+ const viewed=projectRemoteRoomFixture(projection)!.cards.find(c=>c.instanceId==='rewritten')!;
+ expect(viewed).toMatchObject({definitionId:'basic.preparation',name:'幸运',currentPower:2});
+ expect(viewed.rulesSummaryZh).toContain('你无视【败北】效果');
 });

@@ -1,3 +1,4 @@
+import { afterKiritsuguSetup } from '../../src/__tests__/kiritsugu-fixture-opening';
 import { resolve } from 'node:path';
 
 import { compileLoadedPlaytestPack, loadPlaytestContentPack } from '@fd/content';
@@ -15,7 +16,7 @@ function installGoldenFixture() {
   const loaded = loadPlaytestContentPack(packPath, { workspaceRoot });
   const library = compileLoadedPlaytestPack(loaded).library;
   const executable = compileExecutableCardPack(library);
-  const session = createMatchSession({ seed: 20260912, humanPlayerId: 'p1', humanPlayerIds: ['p1', 'p2'] });
+  const session = afterKiritsuguSetup(createMatchSession({ seed: 20260912, humanPlayerId: 'p1', humanPlayerIds: ['p1', 'p2'] }));
   const runtime = session.state.abilityRuntime!;
   const sourceInstanceId = 'p1-golden-eater-b11';
   const firstTargetInstanceId = 'p1-golden-impact-1-removed';

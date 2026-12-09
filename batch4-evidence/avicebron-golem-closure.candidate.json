@@ -1,0 +1,465 @@
+{
+  "schemaVersion": "fd-card-authoring-v1",
+  "archiveType": "servant_skill_card_archive",
+  "id": "servant.avicebron",
+  "name": "阿维斯布隆",
+  "class": "Caster",
+  "cards": [
+    {
+      "id": "servant.avicebron.skill.sc-avicebron-1",
+      "name": "数秘术",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.avicebron"
+      },
+      "printedText": "被动/前哨阶段：弃置2张魔术基础牌或远隔操作以获得2点魔力。\n战斗阶段：本回合你的【魔像】关闭时机改为战斗阶段结束后。",
+      "cardFace": {
+        "typeLabel": "特殊",
+        "attributes": [
+          "特殊"
+        ],
+        "cost": 2,
+        "basePower": 4
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "id": "sc-avicebron-1.scout-numerology",
+          "kind": "phase_action",
+          "printedClause": "被动/前哨阶段：弃置2张魔术基础牌或远隔操作以获得2点魔力。",
+          "activation": {
+            "phase": "advance",
+            "opens": "controller_action_window"
+          },
+          "conditions": [
+            {
+              "type": "source_owned"
+            },
+            {
+              "type": "gt",
+              "left": {
+                "op": "count_cards",
+                "owner": "controller",
+                "zone": "hand",
+                "constraints": [
+                  {
+                    "type": "and",
+                    "conditions": [
+                      {
+                        "type": "not",
+                        "condition": {
+                          "type": "not_card_type",
+                          "cardType": "basic_attack"
+                        }
+                      },
+                      {
+                        "type": "or",
+                        "conditions": [
+                          {
+                            "type": "has_attribute",
+                            "attribute": "魔术"
+                          },
+                          {
+                            "type": "has_card_id",
+                            "cardId": "basic.preparation"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              "right": 1
+            }
+          ],
+          "targets": [
+            {
+              "id": "discard_two",
+              "type": "card_instance",
+              "scope": {
+                "zone": "hand",
+                "owner": "controller",
+                "controller": "self"
+              },
+              "count": {
+                "min": 2,
+                "max": 2
+              },
+              "constraints": [
+                {
+                  "type": "and",
+                  "conditions": [
+                    {
+                      "type": "not",
+                      "condition": {
+                        "type": "not_card_type",
+                        "cardType": "basic_attack"
+                      }
+                    },
+                    {
+                      "type": "or",
+                      "conditions": [
+                        {
+                          "type": "has_attribute",
+                          "attribute": "魔术"
+                        },
+                        {
+                          "type": "has_card_id",
+                          "cardId": "basic.preparation"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "effects": [
+            {
+              "type": "move_card",
+              "target": "discard_two",
+              "to": {
+                "zone": "discard",
+                "owner": "controller"
+              },
+              "bind": "numerology_discarded"
+            },
+            {
+              "type": "adjust_mana",
+              "amount": {
+                "op": "multiply",
+                "args": [
+                  2,
+                  {
+                    "op": "gt",
+                    "args": [
+                      {
+                        "var": "result.numerology_discarded.affectedCount"
+                      },
+                      1
+                    ]
+                  }
+                ]
+              }
+            }
+          ],
+          "limit": {
+            "type": "per_round",
+            "uses": 1,
+            "scope": "this_card"
+          },
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "sc-avicebron-1.defer-golem-close",
+          "kind": "phase_action",
+          "printedClause": "战斗阶段：本回合你的【魔像】关闭时机改为战斗阶段结束后。",
+          "activation": {
+            "phase": "combat",
+            "opens": "controller_combat_action_window",
+            "requiresSourceState": "active"
+          },
+          "conditions": [
+            {
+              "type": "source_owned"
+            }
+          ],
+          "effects": [],
+          "limit": {
+            "type": "per_round",
+            "uses": 1,
+            "scope": "this_card"
+          },
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/阿维斯布隆.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_192231_750.png",
+        "imageSha256": "44f018a12900330d95835f9106772d2d219894caf73cd492eff8f55b06cbdf14",
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "servant.avicebron.skill.sc-avicebron-4",
+      "name": "小型魔像",
+      "cardType": "servant_deck_card",
+      "owner": {
+        "type": "servant",
+        "id": "servant.avicebron"
+      },
+      "printedText": "残留：你手牌中的【魔像】魔力消耗+1。\n唯一：在你的战斗阶段中每有一名交战对手，便关闭一张非技能牌的【魔像】。",
+      "cardFace": {
+        "typeLabel": "力量",
+        "attributes": [
+          "力量"
+        ],
+        "cost": 0,
+        "basePower": 2
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [],
+      "source": {
+        "htmPath": "chm-extract/阿维斯布隆.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_192242_045.png",
+        "imageSha256": "8f200712409f070f4ed59255822039b5ddfddf2cbe8730a740f956c34316e6a2",
+        "reviewedAgainstImage": true
+      },
+      "abilities": [
+        {
+          "id": "sc-avicebron-4.golem-hand-fee",
+          "kind": "residual",
+          "printedClause": "残留：你手牌中的【魔像】魔力消耗+1。",
+          "activation": {
+            "trigger": "while_active",
+            "requiresSourceState": "active"
+          },
+          "effects": [],
+          "ruleModifiers": [
+            {
+              "operation": "add",
+              "rule": "card.manaCost",
+              "value": 1,
+              "scope": {
+                "subject": "controller",
+                "location": "source_location",
+                "zone": [
+                  "hand"
+                ],
+                "constraints": [
+                  {
+                    "type": "or",
+                    "conditions": [
+                      {
+                        "type": "has_card_id",
+                        "cardId": "servant.avicebron.skill.sc-avicebron-4"
+                      },
+                      {
+                        "type": "has_card_id",
+                        "cardId": "servant.avicebron.skill.sc-avicebron-5"
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          ],
+          "lifecycle": {
+            "duration": "while_card_active",
+            "cleanup": "when_card_leaves_active_area"
+          },
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "avicebron.golem-unique-close",
+          "kind": "passive",
+          "printedClause": "唯一：在你的战斗阶段中每有一名交战对手，便关闭一张非技能牌的【魔像】。",
+          "activation": {},
+          "targets": [
+            {
+              "id": "golems_to_close",
+              "type": "card_instance",
+              "scope": {
+                "owner": "controller",
+                "controller": "self",
+                "zone": "attack_area"
+              },
+              "count": {
+                "min": 0,
+                "max": 6
+              },
+              "constraints": [
+                {
+                  "type": "card_active"
+                },
+                {
+                  "type": "not_card_type",
+                  "cardType": "servant_skill"
+                },
+                {
+                  "type": "or",
+                  "conditions": [
+                    {
+                      "type": "has_card_id",
+                      "cardId": "servant.avicebron.skill.sc-avicebron-4"
+                    },
+                    {
+                      "type": "has_card_id",
+                      "cardId": "servant.avicebron.skill.sc-avicebron-5"
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "effects": [
+            {
+              "type": "close_cards",
+              "target": "golems_to_close"
+            }
+          ],
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "servant.avicebron.skill.sc-avicebron-5",
+      "name": "普通魔像",
+      "cardType": "servant_deck_card",
+      "owner": {
+        "type": "servant",
+        "id": "servant.avicebron"
+      },
+      "printedText": "残留：你手牌中的【魔像】魔力消耗+1。\n唯一：在你的战斗阶段中每有一名交战对手，便关闭一张非技能牌的【魔像】。",
+      "cardFace": {
+        "typeLabel": "力量",
+        "attributes": [
+          "力量"
+        ],
+        "cost": 0,
+        "basePower": 3
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [],
+      "source": {
+        "htmPath": "chm-extract/阿维斯布隆.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_192236_708.png",
+        "imageSha256": "559cfb5b4ec958c19fc832ce106d66055efd16d5e7cb2b2e4ae09ef5cb73fdf3",
+        "reviewedAgainstImage": true
+      },
+      "abilities": [
+        {
+          "id": "sc-avicebron-5.golem-hand-fee",
+          "kind": "residual",
+          "printedClause": "残留：你手牌中的【魔像】魔力消耗+1。",
+          "activation": {
+            "trigger": "while_active",
+            "requiresSourceState": "active"
+          },
+          "effects": [],
+          "ruleModifiers": [
+            {
+              "operation": "add",
+              "rule": "card.manaCost",
+              "value": 1,
+              "scope": {
+                "subject": "controller",
+                "location": "source_location",
+                "zone": [
+                  "hand"
+                ],
+                "constraints": [
+                  {
+                    "type": "or",
+                    "conditions": [
+                      {
+                        "type": "has_card_id",
+                        "cardId": "servant.avicebron.skill.sc-avicebron-4"
+                      },
+                      {
+                        "type": "has_card_id",
+                        "cardId": "servant.avicebron.skill.sc-avicebron-5"
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          ],
+          "lifecycle": {
+            "duration": "while_card_active",
+            "cleanup": "when_card_leaves_active_area"
+          },
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "avicebron.golem-unique-close",
+          "kind": "passive",
+          "printedClause": "唯一：在你的战斗阶段中每有一名交战对手，便关闭一张非技能牌的【魔像】。",
+          "activation": {},
+          "targets": [
+            {
+              "id": "golems_to_close",
+              "type": "card_instance",
+              "scope": {
+                "owner": "controller",
+                "controller": "self",
+                "zone": "attack_area"
+              },
+              "count": {
+                "min": 0,
+                "max": 6
+              },
+              "constraints": [
+                {
+                  "type": "card_active"
+                },
+                {
+                  "type": "not_card_type",
+                  "cardType": "servant_skill"
+                },
+                {
+                  "type": "or",
+                  "conditions": [
+                    {
+                      "type": "has_card_id",
+                      "cardId": "servant.avicebron.skill.sc-avicebron-4"
+                    },
+                    {
+                      "type": "has_card_id",
+                      "cardId": "servant.avicebron.skill.sc-avicebron-5"
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "effects": [
+            {
+              "type": "close_cards",
+              "target": "golems_to_close"
+            }
+          ],
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ]
+    }
+  ],
+  "openQuestions": [
+    "No Crown win/loss effects and not in any pack."
+  ]
+}

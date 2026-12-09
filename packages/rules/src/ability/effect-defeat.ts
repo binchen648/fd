@@ -1,3 +1,4 @@
+import { ECHO_HUNT, ECHO_HUNT_SETTLED, isPowerEchoAbility } from './power-echoes';
 import { isAcceptedOpponentManaOverflowDefeatAbility } from './mana-transaction-capability';
 import type { GameState } from '../schema/game';
 import { hasActiveRuleModifier } from './interpreter';
@@ -62,6 +63,10 @@ export function validEffectDefeatState(state: GameState): boolean {
     const validDissolvedSource = dissolved?.details?.definitionId === fact.sourceDefinitionId &&
       dissolved?.controllerId === fact.controllerId;
     return (!!source || validDissolvedSource) && !!producer && (containsDefeatEffect([...producer.effects, ...producer.creates]) ||
-      isAcceptedOpponentManaOverflowDefeatAbility(producer) || isAcceptedDefeatAllEngagedOpponentsAbility(producer));
+      isAcceptedOpponentManaOverflowDefeatAbility(producer) || isAcceptedDefeatAllEngagedOpponentsAbility(producer) ||
+      (fact.abilityId===ECHO_HUNT && !!producer.effects[0] && isPowerEchoAbility(fact.sourceDefinitionId,producer,producer.effects[0]!) &&
+        fact.targetPlayerIds.length===1 && runtime?.events.some(ev=>ev.type===ECHO_HUNT_SETTLED &&
+          ev.sourceCardId===fact.sourceCardId && ev.playerId===fact.controllerId && ev.battlefieldId===fact.battlefieldId &&
+          ev.details?.round===String(fact.round) && ev.details.targetId===fact.targetPlayerIds[0])));
   });
 }

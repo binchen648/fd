@@ -1,3 +1,4 @@
+import { afterKiritsuguSetup } from '../../src/__tests__/kiritsugu-fixture-opening';
 ﻿import { describe, expect, it } from 'vitest';
 
 import type { AuthoringAbility } from '../../src/ability/types';
@@ -31,7 +32,7 @@ function activateAttack(session: ReturnType<typeof createMatchSession>, ownerPla
 }
 
 function twoBattlefieldSession(): ReturnType<typeof createMatchSession> {
-  const session = createMatchSession({ seed: 20260904, humanPlayerId: 'p1', humanPlayerIds: ['p1'] });
+  const session = afterKiritsuguSetup(createMatchSession({ seed: 20260904, humanPlayerId: 'p1', humanPlayerIds: ['p1'] }));
   expect(session.pairings.find((pairing) => pairing.playerId === 'p1')?.master.id).toBe('master.shinji');
   session.state.round.activePhase = 'battle';
   session.state.eventPlacements = [];

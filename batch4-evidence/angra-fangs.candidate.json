@@ -1,0 +1,160 @@
+{
+  "schemaVersion": "fd-card-authoring-v1",
+  "archiveType": "servant_skill_card_archive",
+  "id": "servant.angra",
+  "name": "安格拉·曼纽",
+  "class": "Avenger",
+  "sourcePolicy": {
+    "priority": [
+      "original_card_image",
+      "chm_association",
+      "final_rules",
+      "ocr_draft"
+    ]
+  },
+  "publicInformation": {
+    "overviewImage": "chm-extract/图包/ScreenShot_2025-11-02_120543_887.png",
+    "htmPath": "chm-extract/安格拉·曼纽.htm"
+  },
+  "cards": [
+    {
+      "id": "servant.angra.skill.sc-angra-3",
+      "name": "左齿啮咬&右齿啮咬",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.angra"
+      },
+      "printedText": "你拥有的魔力少于8点也可使用此牌。\n行动阶段：若你位于的战场存在对手，抽2张牌。若你独自位于一处战场，获得4点魔力。",
+      "cardFace": {
+        "typeLabel": "迅捷",
+        "attributes": [
+          "迅捷"
+        ],
+        "cost": 3,
+        "basePower": 6
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "id": "sc-angra-3.fangs",
+          "kind": "phase_action",
+          "printedClause": "行动阶段：若你位于的战场存在对手，抽2张牌。若你独自位于一处战场，获得4点魔力。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window",
+            "requiresSourceState": "active"
+          },
+          "conditions": [],
+          "targets": [],
+          "effects": [
+            {
+              "type": "branch",
+              "branches": [
+                {
+                  "if": {
+                    "type": "controller_alone_at_battlefield"
+                  },
+                  "then": [
+                    {
+                      "type": "adjust_mana",
+                      "amount": 4
+                    }
+                  ]
+                },
+                {
+                  "if": {
+                    "type": "and",
+                    "conditions": [
+                      {
+                        "type": "controller_at_battlefield"
+                      },
+                      {
+                        "type": "controller_alone_at_battlefield",
+                        "negated": true
+                      }
+                    ]
+                  },
+                  "then": [
+                    {
+                      "type": "draw_cards",
+                      "count": 2
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "cost": [],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "sc-angra-3.skill-zone-exception",
+          "kind": "passive",
+          "printedClause": "你拥有的魔力少于8点也可使用此牌。",
+          "activation": {
+            "trigger": "when_play_requirements_checked"
+          },
+          "ruleModifiers": [
+            {
+              "id": "ignore_skill_zone_mana_requirement",
+              "printedClause": "你拥有的魔力少于8点也可使用此牌。",
+              "type": "exception",
+              "operation": "ignore",
+              "rule": "skill_zone_mana_requirement",
+              "scope": {
+                "subject": "controller",
+                "object": "this_card"
+              },
+              "priority": {
+                "tier": "card_text",
+                "specificity": "explicit_exception"
+              }
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/安格拉·曼纽.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-11-02_120558_886.png",
+        "imageIndex": 3,
+        "reviewedAgainstImage": true,
+        "imageSha256": "e46f1cc72c17a155ad5fef0a0cbe92b05f51aa4642272ee3acd8ad85b835b532"
+      }
+    }
+  ],
+  "userConfirmedInterpretations": [],
+  "resolvedQuestions": [
+    "原图明确允许魔力不足8点时使用；仍支付印刷消耗3。",
+    "复用战场、独处条件及抽牌、魔力字段；未增加字段。"
+  ],
+  "openQuestions": [
+    "尚未接入 servant.angra.skill.sc-angra-1（伪写记载之万象），不将本包视为完整接入。",
+    "尚未接入 servant.angra.skill.sc-angra-2（永世束缚），不将本包视为完整接入。"
+  ],
+  "adapterNotes": [
+    "本包只接入1张已审技能，不是完整从者包。",
+    "独立候选通道，不注册playtest生产包。"
+  ]
+}

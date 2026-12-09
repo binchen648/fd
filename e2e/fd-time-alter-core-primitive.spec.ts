@@ -212,9 +212,7 @@ async function createNaturalTimeAlterRoom(roomId: string): Promise<RoomHttpRespo
       const action = session.getPlayerView('p6').legalActions.find(entry => entry.type === 'choose_target');
       assert.equal(session.dispatchPlayerAction('p6', { type: 'choose_target', decisionId: action.decisionId, selectedIds: [selected] }).ok, true);
     };
-    reach('preparation');
     assert.equal(session.state.cards.find(card => card.instanceId === '${selectedAttackInstanceId}').zone, 'deck');
-    assert.equal(session.dispatchPlayerAction('p6', { type: 'activate_ability', cardInstanceId: 'p6-master.kiritsugu.skill.magus-killer', abilityId: 'magus-killer.setup' }).ok, true);
     choose('${selectedAttackInstanceId}');
     reach('action');
     assert.equal(session.dispatchPlayerAction('p6', { type: 'activate_ability', cardInstanceId: '${timeAlterInstanceId}', abilityId: 'time-alter.action' }).ok, true);

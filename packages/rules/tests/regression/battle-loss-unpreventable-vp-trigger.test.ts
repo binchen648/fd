@@ -1,3 +1,4 @@
+import { afterKiritsuguSetup } from '../../src/__tests__/kiritsugu-fixture-opening';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
@@ -65,7 +66,7 @@ function activateAttack(session: ReturnType<typeof createMatchSession>, ownerPla
 }
 
 function productionTwoBattlefieldSession(): ReturnType<typeof createMatchSession> {
-  const session = createMatchSession({ seed: 20260921, humanPlayerId: 'p1', humanPlayerIds: ['p1'] });
+  const session = afterKiritsuguSetup(createMatchSession({ seed: 20260921, humanPlayerId: 'p1', humanPlayerIds: ['p1'] }));
   session.state.round.activePhase = 'battle';
   session.state.eventPlacements = [];
   session.state.currentSituationModifiers = [];
