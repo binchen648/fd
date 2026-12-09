@@ -15,8 +15,12 @@ export type Session = ReturnType<typeof createMatchSession>;
 export function finishOpening(session: Session) {
   for (let count = 0; session.state.round.activePhase === 'round_start' && count < 12; count++) {
     const owner = session.projectToClientState(humans[0]).priorityPlayerId!;
-    const action = session.getPlayerView(owner).legalActions.find(a => a.type === 'decline_this_window');
-    expect(action, 'opening must have a real decline operation').toBeDefined();
+    const actions = session.getPlayerView(owner).legalActions;
+    const target = actions.find(a => a.type === 'choose_target');
+    const action = target
+      ? { type: 'choose_target' as const, decisionId: target.decisionId, selectedIds: target.candidates.slice(0, target.min) }
+      : actions.find(a => a.type === 'decline_this_window');
+    expect(action, 'opening must have a real target selection or decline').toBeDefined();
     expect(session.dispatchPlayerAction(owner, action!).ok).toBe(true);
   }
   expect(session.state.round.activePhase).not.toBe('round_start');

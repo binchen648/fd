@@ -1,3 +1,4 @@
+import { afterKiritsuguSetup } from '../../src/__tests__/kiritsugu-fixture-opening';
 import { expect, it } from 'vitest';
 import { collectTriggeredAbilities, initializeActionTurns } from '../../src/ability/interpreter';
 import { getTotalPowerBreakdowns } from '../../src/core/combat-resolver';
@@ -9,7 +10,7 @@ const humans = ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7'];
 const silenceId = 'sc-sasaki-2.same-battlefield-silence';
 
 it('Sasaki native seven-seat candidate commits all three blades and must declare the live battlefield silence separately', () => {
-  let room = createMatchSession({ seed: 6027, startingServantIds: roster, humanPlayerIds: humans });
+  let room = afterKiritsuguSetup(createMatchSession({ seed: 6027, startingServantIds: roster, humanPlayerIds: humans }));
   for (let i = 0; i < 20 && room.state.round.activePhase === 'round_start'; i++) {
     const window = room.state.abilityRuntime!.responseWindows[0]!;
     expect(room.dispatchPlayerAction(window.controllerId, { type: 'decline_this_window', windowId: window.id }).ok).toBe(true);
@@ -140,7 +141,7 @@ it('Sasaki native seven-seat candidate commits all three blades and must declare
   expect(terrain()).toBeDefined();
 });
 it('silence does not suppress an authored forced battle trigger and a new controller may declare independently', () => {
-  const room = createMatchSession({ seed: 6737, startingServantIds: [sasaki, 'servant.darius', 'servant.ereshkigal', ...roster.slice(3)], humanPlayerIds: humans });
+  const room = afterKiritsuguSetup(createMatchSession({ seed: 6737, startingServantIds: [sasaki, 'servant.darius', 'servant.ereshkigal', ...roster.slice(3)], humanPlayerIds: humans }));
   for (let i = 0; i < 20 && room.state.round.activePhase === 'round_start'; i++) {
     const window = room.state.abilityRuntime!.responseWindows[0]!;
     expect(room.dispatchPlayerAction(window.controllerId, { type: 'decline_this_window', windowId: window.id }).ok).toBe(true);

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { createMatchSession } from '../../src/match-session';
-import { createPostOpeningSession } from '../acceptance/seven-roster-test-helpers';
+import { finishOpening, referenceSevenServants } from '../acceptance/seven-roster-test-helpers';
 
 const sourceDefinition = 'master.kiritsugu.skill.time-alter';
 const abilityId = 'time-alter.action';
@@ -59,16 +59,13 @@ function choose(session: Session, playerId: string, selectedIds: string[]) {
 }
 
 function fixture() {
-  const session = createPostOpeningSession({ seed: 20260909, humanPlayerIds: ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7'] });
+  const session = createMatchSession({ seed: 20260909, startingServantIds: referenceSevenServants, humanPlayerIds: ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7'] });
   const playerId = session.pairings.find((pairing) => pairing.master.id === 'master.kiritsugu')!.playerId;
   const sourceId = `${playerId}-${sourceDefinition}`;
-  reach(session, playerId, 'preparation');
-  const replacement = session.state.cards.find((card) => card.ownerPlayerId === playerId && card.zone === 'deck')!;
-  expect(session.dispatchPlayerAction(playerId, {
-    type: 'activate_ability', cardInstanceId: `${playerId}-master.kiritsugu.skill.magus-killer`, abilityId: 'magus-killer.setup',
-  }).ok).toBe(true);
+  const replacement = session.state.cards.filter((card) => card.ownerPlayerId === playerId && card.zone === 'deck')[3]!;
   expect(choose(session, playerId, [replacement.instanceId]).ok).toBe(true);
   expect(session.state.cards.find((card) => card.instanceId === replacement.instanceId)!.definitionId).toBe('master.kiritsugu.deck.origin-bullet');
+  finishOpening(session);
   reach(session, playerId, 'action');
   expect(session.dispatchPlayerAction(playerId, { type: 'activate_ability', cardInstanceId: sourceId, abilityId }).ok).toBe(true);
   const ordinary = session.getPlayerView(playerId).legalActions.find((entry) => entry.type === 'choose_target')!.candidates[0]!;

@@ -1,3 +1,4 @@
+import { afterKiritsuguSetup } from '../../src/__tests__/kiritsugu-fixture-opening';
 import { it } from 'vitest';
 import { advanceAbilityPhase } from '../../src/ability/interpreter.ts';
 import assert from 'node:assert/strict';
@@ -11,7 +12,7 @@ const actorDef = 'servant.morgan';
 const roster = [actorDef, 'servant.carmilla', 'servant.sasaki', 'servant.darius', 'servant.stheno', 'servant.hassan', 'servant.melusine'];
 const humans = Array.from({length:7}, (_,i) => 'p'+(i+1));
 const auth = {persistenceSecret:'morgan-production-open-s2-s3', persistenceScope:'morgan-production-opening'};
-const room = createMatchSession({ ...auth, startingServantIds: roster, humanPlayerIds:humans, seed:8832 });
+const room = afterKiritsuguSetup(createMatchSession({ ...auth, startingServantIds: roster, humanPlayerIds:humans, seed:8832 }));
 const state = room.state;
 const owner = state.players.find(p => p.servantCardId === actorDef)!;
 assert(owner);

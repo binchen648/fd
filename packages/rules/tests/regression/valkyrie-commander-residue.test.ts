@@ -1,3 +1,4 @@
+import { afterKiritsuguSetup } from '../../src/__tests__/kiritsugu-fixture-opening';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { expect,it,vi } from 'vitest';
@@ -23,7 +24,7 @@ function compiledCandidate() {
 }
 function setup() {
   const {pack}=compiledCandidate();
-  const session=rules.createMatchSession({humanPlayerId:'p1',humanPlayerIds:['p1','p2','p3'],restorePackKind:'trusted_authoring_fixture'});
+  const session=afterKiritsuguSetup(rules.createMatchSession({humanPlayerId:'p1',humanPlayerIds:['p1','p2','p3'],restorePackKind:'trusted_authoring_fixture'}));
   const s=createSeededGameState({activeSeats:[1,2,3]});
   s.round.activePhase='action';s.round.prioritySeat=1;
   s.players[0]!.servantCardId=VALKYRIE;
@@ -85,9 +86,9 @@ it('uses the complete compiled candidate for seven-seat startup, card source slo
   vi.doMock('../../../../data/generated/fd-playtest-v1.content-library.json',()=>({default:{...library,rules:pack}}));
   try {
     const {createMatchSession,restoreMatchSession}=await import('../../src/match-session');
-    const session=createMatchSession({seed:20261205,
+    const session=afterKiritsuguSetup(createMatchSession({seed:20261205,
       startingServantIds:[VALKYRIE,'servant.artoriac','servant.drake','servant.achilles','servant.ereshkigal','servant.tomoe','servant.kintoki'],
-      humanPlayerIds:['p1','p2','p3','p4','p5','p6','p7']});
+      humanPlayerIds:['p1','p2','p3','p4','p5','p6','p7']}));
     expect(session.state.players).toHaveLength(7);
     const seat=session.state.players.find(p=>p.servantCardId===VALKYRIE)!;
     const cards=session.state.cards.filter(c=>c.ownerPlayerId===seat.id);
@@ -112,7 +113,7 @@ it('runs real seven-seat Maiden Descent into Ortlinde discount and Gungnir retri
     const config={seed:20261205,
       startingServantIds:[VALKYRIE,'servant.artoriac','servant.drake','servant.achilles','servant.ereshkigal','servant.tomoe','servant.kintoki'],
       humanPlayerIds:['p1','p2','p3','p4','p5','p6','p7'],persistenceSecret:'valkyrie-native-integrated-20261205'};
-    let session=createMatchSession(config);
+    let session=afterKiritsuguSetup(createMatchSession(config));
     const player=session.state.players.find(p=>p.servantCardId===VALKYRIE)!;
     const get=(def:string)=>session.state.cards.find(c=>c.ownerPlayerId===player.id&&c.definitionId===def)!;
     const first=get(VALKYRIE+'.skill.sc-valkyrie-1'), third=get(VALKYRIE+'.skill.sc-valkyrie-3');
@@ -172,7 +173,7 @@ it.each(['discard','removed_from_game'] as const)('recalls a physical Commander 
     const {initializeActionTurns,advanceAbilityPhase}=await import('../../src/ability/interpreter');
     const opt={seed:20261205,startingServantIds:[VALKYRIE,'servant.artoriac','servant.drake','servant.achilles','servant.ereshkigal','servant.tomoe','servant.kintoki'],
      humanPlayerIds:['p1','p2','p3','p4','p5','p6','p7'],persistenceSecret:'valkyrie-native-hildr-20261205'};
-    let room=createMatchSession(opt);
+    let room=afterKiritsuguSetup(createMatchSession(opt));
     for(let i=0;i<15&&room.state.round.activePhase==='round_start';i++){
       const w=room.state.abilityRuntime!.responseWindows[0]!;
       expect(room.dispatchPlayerAction(w.controllerId,{type:'decline_this_window',windowId:w.id}).ok).toBe(true);

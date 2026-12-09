@@ -1,3 +1,4 @@
+import { afterKiritsuguSetup } from '../../src/__tests__/kiritsugu-fixture-opening';
 import { describe, expect, it } from 'vitest';
 import { createMatchSession } from '../../src/match-session';
 
@@ -5,7 +6,7 @@ const abilityId = 'test.window-source';
 const viewerId = 'p1';
 
 function setupSourceWindow(faceDown: boolean) {
-  const session = createMatchSession({ seed: 20260905, humanPlayerIds: ['p1', 'p2', 'p3'] });
+  const session = afterKiritsuguSetup(createMatchSession({ seed: 20260905, humanPlayerIds: ['p1', 'p2', 'p3'] }));
   const state = session.state;
   const runtime = state.abilityRuntime!;
   const source = state.cards.find((card) => card.ownerPlayerId === 'p2' && card.zone === 'hand')!;

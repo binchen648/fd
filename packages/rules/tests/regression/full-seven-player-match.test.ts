@@ -1,3 +1,4 @@
+import { afterKiritsuguSetup } from '../../src/__tests__/kiritsugu-fixture-opening';
 import {describe,expect,it}from'vitest';
 import {setImmediate}from'node:timers/promises';
 import {createMatchSession}from'../../src/match-session';
@@ -7,7 +8,7 @@ import {chooseFullMatchDecision}from'../../../../e2e/support/full-seven-player-d
 
 describe('A-MATCH-03 preparation supplies',()=>{
  it('draws hand supply before situation mana and event placement',()=>{
-  const session=createMatchSession({startingServantIds: referenceSevenServants, seed:20260904});
+  const session=afterKiritsuguSetup(createMatchSession({startingServantIds: referenceSevenServants, seed:20260904}));
   const firstDraw=session.logs.findIndex(l=>l.type==='cards_drawn');
   const situation=session.logs.findIndex(l=>l.type==='situation_applied');
   const event=session.logs.findIndex(l=>l.type==='event_drawn');
@@ -25,7 +26,7 @@ describe('A-MATCH-03 preparation supplies',()=>{
   expect(()=>hub.endTurn(roomId,'seat-2',before)).toThrow(/Stale/);
  });
  it('uses remaining deck cards then recycles only its own discard and fills the rest',()=>{
-  const session=createMatchSession({startingServantIds: referenceSevenServants, seed:20260904});
+  const session=afterKiritsuguSetup(createMatchSession({startingServantIds: referenceSevenServants, seed:20260904}));
   const state=session.state,own=state.cards.filter(c=>c.ownerPlayerId==='p1'&&['hand','deck'].includes(c.zone));
   // Isolated depletion boundary fixture, not evidence of a full game played.
   own.forEach(c=>c.zone='discard');own[0]!.zone='deck';

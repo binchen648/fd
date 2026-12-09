@@ -14297,11 +14297,10 @@
         "abilities": [
           {
             "id": "magus-killer.setup",
-            "kind": "phase_action",
+            "kind": "forced_trigger",
             "printedClause": "游戏开始时，将你牌库的一张牌替换为【起源弹】。",
             "activation": {
-              "phase": "preparation",
-              "opens": "controller_action_window"
+              "trigger": "game_start"
             },
             "conditions": [],
             "targets": [
@@ -14340,7 +14339,11 @@
               "order": "turn_order",
               "passBehavior": "decline_this_window"
             },
-            "limit": {},
+            "limit": {
+              "type": "per_game",
+              "scope": "this_card",
+              "uses": 1
+            },
             "visibility": {},
             "execution": {
               "mode": "automatic",
@@ -51407,11 +51410,11 @@
       "master.maiya": "master.maiya.command-spell",
       "master.irisviel": "master.irisviel.command-spell"
     },
-    "definitionHash": "57e4c8000460e7e7b7dd2eb546f1d047a9bc7ed6e276b8bfb563f7a2b0ace30f",
+    "definitionHash": "11c0cd922bb9be7966633f0cd2e820ba578a2be31cf9161b8116d6f8711f7884",
     "contentIdentity": {
       "packId": "fd-playtest-v1",
       "version": 1,
-      "definitionHash": "57e4c8000460e7e7b7dd2eb546f1d047a9bc7ed6e276b8bfb563f7a2b0ace30f"
+      "definitionHash": "11c0cd922bb9be7966633f0cd2e820ba578a2be31cf9161b8116d6f8711f7884"
     },
     "sourceMap": {
       "master.kayneth.skill.double-master": {

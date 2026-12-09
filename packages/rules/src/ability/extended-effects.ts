@@ -229,11 +229,7 @@ export function resolveExtendedEffect(
             c.zone === 'deck' &&
             c.definitionId !== definitionId
           )
-        : state.cards.find(c =>
-            c.ownerPlayerId === controllerId &&
-            c.zone === 'deck' &&
-            c.definitionId !== definitionId
-          );
+        : undefined;
       if (target && definitionId) {
         target.definitionId = definitionId;
         target.visibility = { scope: 'owner_only', ownerPlayerId: controllerId };
@@ -242,7 +238,6 @@ export function resolveExtendedEffect(
         ...directiveContext(context),
         definitionId,
         replaced: target ? 1 : 0,
-        replacedInstanceId: target?.instanceId,
       });
       break;
     }

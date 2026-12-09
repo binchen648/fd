@@ -1,3 +1,4 @@
+import { afterKiritsuguSetup } from '../../src/__tests__/kiritsugu-fixture-opening';
 import {readFileSync} from 'node:fs';
 import {expect,it} from 'vitest';
 import {createHash} from 'node:crypto';
@@ -11,16 +12,18 @@ it('all ten compile into a real seven-seat startup and restore with the exact th
  const humans=Array.from({length:7},(_,i)=>'p'+(i+1));
  const run=(players:string[])=>{
    const m=createMatchSession({seed:20261205,startingServantIds:players.map(id=>'servant.'+id),humanPlayerIds:humans});
+   const before=new Map(m.state.cards.filter(c=>c.zone==='deck').map(c=>[c.instanceId,c.definitionId]));
+   afterKiritsuguSetup(m);
    for(let i=0;i<12&&m.state.round.activePhase==='round_start';i++){
      const w=m.state.abilityRuntime!.responseWindows[0]!;
      expect(w).toBeDefined();
      expect(m.dispatchPlayerAction(w.controllerId,{type:'decline_this_window',windowId:w.id}).ok).toBe(true);
    }
    expect(m.state.players).toHaveLength(7);
-   return m;
+   return {m,before};
  };
  for(const group of rooms){
-   const m=run(group);
+   const {m,before}=run(group);
    for(const slug of group){
      const key='servant.'+slug;
      const p=m.state.players.find(p=>p.servantCardId===key)!;
@@ -30,7 +33,10 @@ it('all ten compile into a real seven-seat startup and restore with the exact th
      for(const card of library.rules.characters[key as keyof typeof library.rules.characters].cardIds)if(library.rules.cards[card as keyof typeof library.rules.cards]?.initialZone==='skill')exact.push(card);
      expect(exact.length).toBe(3);
      expect(owned.filter(c=>c.zone==='skill'&&c.definitionId.startsWith(key+'.')).map(c=>c.definitionId).sort()).toEqual(exact.sort());
-     expect(owned.filter(c=>['deck','hand'].includes(c.zone)).map(c=>c.definitionId).sort()).toEqual([...library.rules.decks[key as keyof typeof library.rules.decks]].sort());
+     const deck=owned.filter(c=>['deck','hand'].includes(c.zone));
+     expect(deck.map(c=>before.get(c.instanceId)).sort()).toEqual([...library.rules.decks[key as keyof typeof library.rules.decks]].sort());
+     const changed=deck.filter(c=>c.definitionId!==before.get(c.instanceId));
+     expect(changed.map(c=>c.definitionId)).toEqual(p.masterCardId==='master.kiritsugu'?['master.kiritsugu.deck.origin-bullet']:[]);
      const other=humans.find(x=>x!==p.id)!;
      expect(projectAbilityState(m.state,other).players.find(x=>x.id===p.id)?.servantPackage).toBeUndefined();
    }
@@ -38,7 +44,7 @@ it('all ten compile into a real seven-seat startup and restore with the exact th
    expect(restored.state.cards).toEqual(m.state.cards);
  }
  // Real Molay command gate and signed persistence for a cross-round effect.
- const m=run(rooms[1]!);
+ const {m}=run(rooms[1]!);
  const s=m.state, me=s.players.find(p=>p.servantCardId==='servant.molay')!,peer=s.players.find(p=>p.id!==me.id)!;
  advanceAbilityPhase(s,'action');s.round.prioritySeat=me.seat;s.eventPlacements=[];s.currentSituationModifiers=[];
  for(const p of s.players){p.locationId=p.id===me.id||p.id===peer.id?'shinto':'miyama_town';p.mana=20;}
