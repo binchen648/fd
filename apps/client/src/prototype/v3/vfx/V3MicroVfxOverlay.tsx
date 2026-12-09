@@ -69,6 +69,13 @@ export function V3MicroVfxOverlay({
   }
 
   const comets = snapshot.items.filter((i) => i.kind === 'comet');
+  const directionalArcs = snapshot.items.filter(
+    (i): i is
+      | (Extract<typeof i, { kind: 'skill_burst' }> & { sourceRect: MicroVfxRect; destinationRect: MicroVfxRect })
+      | (Extract<typeof i, { kind: 'command_spell_burst' }> & { destinationRect: MicroVfxRect }) =>
+      (i.kind === 'skill_burst' && Boolean(i.sourceRect && i.destinationRect)) ||
+      (i.kind === 'command_spell_burst' && Boolean(i.destinationRect)),
+  );
   const cometDurationMs = Math.max(
     40,
     Math.round(MICRO_VFX_DURATIONS.playFlightMs * (speedScale || 1)),
@@ -159,6 +166,39 @@ export function V3MicroVfxOverlay({
         </svg>
       )}
 
+      {/* D3 Directional Target Arcs (Phase Ability cyan-gold / Command Spell crimson) */}
+      {directionalArcs.length > 0 && (
+        <svg
+          className="fd-vfx-comet-svg"
+          viewBox={`0 0 ${typeof window !== 'undefined' ? window.innerWidth : 1920} ${typeof window !== 'undefined' ? window.innerHeight : 1080}`}
+          preserveAspectRatio="none"
+        >
+          {directionalArcs.map((item) => {
+            const isCrimson = item.kind === 'command_spell_burst';
+            const isGold = item.kind === 'skill_burst' && item.tone === 'gold';
+            const geom = buildCometGeometry(item.sourceRect, item.destinationRect);
+            return (
+              <g
+                key={`arc:${item.id}`}
+                data-vfx-kind={isCrimson ? 'command_spell_arc' : 'phase_ability_arc'}
+                data-vfx-event-id={item.eventId}
+              >
+                <path
+                  d={geom.d}
+                  fill="none"
+                  className={`fd-vfx-target-arc-glow ${isCrimson ? 'is-crimson' : isGold ? 'is-gold' : 'is-cyan'}`}
+                />
+                <path
+                  d={geom.d}
+                  fill="none"
+                  className={`fd-vfx-target-arc-core ${isCrimson ? 'is-crimson' : isGold ? 'is-gold' : 'is-cyan'}`}
+                />
+              </g>
+            );
+          })}
+        </svg>
+      )}
+
       {snapshot.items.map((item) => {
         if (item.kind === 'impact_frame') {
           return (
@@ -177,30 +217,122 @@ export function V3MicroVfxOverlay({
         }
 
         if (item.kind === 'skill_burst') {
+          const toneClass = item.tone === 'gold' ? 'is-gold' : 'is-cyan-gold';
           return (
-            <svg
+            <div key={item.id} className="fd-vfx-group" data-vfx-phase-ability="true">
+              {item.sourceRect && (
+                <div
+                  className={`fd-vfx-card-glow ${toneClass}`}
+                  data-vfx-kind="phase_card_glow"
+                  style={{
+                    left: item.sourceRect.left - 2,
+                    top: item.sourceRect.top - 2,
+                    width: item.sourceRect.width + 4,
+                    height: item.sourceRect.height + 4,
+                  }}
+                />
+              )}
+              <svg
+                className={`fd-vfx-skill-burst ${toneClass}`}
+                data-vfx-kind="skill_burst"
+                data-vfx-passive={item.isPassive ? 'true' : 'false'}
+                viewBox="0 0 100 100"
+                style={{ left: item.centerX, top: item.centerY }}
+              >
+                {/* Brief central impact ring */}
+                <circle cx="50" cy="50" r="18" className="fd-vfx-skill-ring is-impact" />
+                {/* Fine magic rune halo ring */}
+                <circle
+                  cx="50"
+                  cy="50"
+                  r="36"
+                  strokeDasharray="3 3.5"
+                  className="fd-vfx-rune-ring"
+                />
+                {/* Concentric arcane rings */}
+                <circle cx="50" cy="50" r="26" className="fd-vfx-skill-ring is-r1" />
+                <circle cx="50" cy="50" r="34" className="fd-vfx-skill-ring is-r2" />
+                <circle cx="50" cy="50" r="42" className="fd-vfx-skill-ring is-r3" />
+                {/* White-Core 4-Point Star */}
+                <path
+                  d="M 50 18 Q 52 48 82 50 Q 52 52 50 82 Q 48 52 18 50 Q 48 48 50 18 Z"
+                  className="fd-vfx-skill-star-outer"
+                />
+                <path
+                  d="M 50 30 Q 51.5 48.5 70 50 Q 51.5 51.5 50 70 Q 48.5 51.5 30 50 Q 48.5 48.5 50 30 Z"
+                  className="fd-vfx-skill-star-core"
+                />
+              </svg>
+              {item.destinationRect && (
+                <div
+                  className={`fd-vfx-target-pulse ${toneClass}`}
+                  data-vfx-kind="target_pulse"
+                  style={{
+                    left: item.destinationRect.left + item.destinationRect.width / 2,
+                    top: item.destinationRect.top + item.destinationRect.height / 2,
+                  }}
+                />
+              )}
+            </div>
+          );
+        }
+
+        if (item.kind === 'command_spell_burst') {
+          const cx = item.sourceRect.left + item.sourceRect.width / 2;
+          const cy = item.sourceRect.top + item.sourceRect.height / 2;
+          return (
+            <div
               key={item.id}
-              className="fd-vfx-skill-burst"
-              data-vfx-kind="skill_burst"
-              viewBox="0 0 100 100"
-              style={{ left: item.centerX, top: item.centerY }}
+              className="fd-vfx-group"
+              data-vfx-kind="command_spell_burst"
+              data-vfx-seal-index={item.sealIndex}
             >
-              {/* Brief central cyan-white impact ring */}
-              <circle cx="50" cy="50" r="18" className="fd-vfx-skill-ring is-impact" />
-              {/* 3 Concentric Cyan Rings */}
-              <circle cx="50" cy="50" r="26" className="fd-vfx-skill-ring is-r1" />
-              <circle cx="50" cy="50" r="34" className="fd-vfx-skill-ring is-r2" />
-              <circle cx="50" cy="50" r="42" className="fd-vfx-skill-ring is-r3" />
-              {/* Single Centered White-Core Cyan 4-Point Star */}
-              <path
-                d="M 50 18 Q 52 48 82 50 Q 52 52 50 82 Q 48 52 18 50 Q 48 48 50 18 Z"
-                className="fd-vfx-skill-star-outer"
+              {/* Crimson flash + scorched burn on seal */}
+              <div
+                className="fd-vfx-cs-flash"
+                style={{
+                  left: item.sourceRect.left - 3,
+                  top: item.sourceRect.top - 3,
+                  width: item.sourceRect.width + 6,
+                  height: item.sourceRect.height + 6,
+                }}
               />
-              <path
-                d="M 50 30 Q 51.5 48.5 70 50 Q 51.5 51.5 50 70 Q 48.5 51.5 30 50 Q 48.5 48.5 50 30 Z"
-                className="fd-vfx-skill-star-core"
-              />
-            </svg>
+              {/* Red 4-point star + irregular crimson mana shockwave + shatter cracks */}
+              <svg
+                className="fd-vfx-cs-burst"
+                viewBox="0 0 100 100"
+                style={{ left: cx, top: cy }}
+              >
+                <path
+                  d="M 50 10 L 60 22 L 77 18 L 76 34 L 90 46 L 78 58 L 83 75 L 65 76 L 54 90 L 42 78 L 25 83 L 26 65 L 10 53 L 23 41 L 19 24 L 37 25 Z"
+                  className="fd-vfx-cs-shockwave"
+                />
+                <path
+                  d="M 50 14 Q 53 47 86 50 Q 53 53 50 86 Q 47 53 14 50 Q 47 47 50 14 Z"
+                  className="fd-vfx-cs-star-outer"
+                />
+                <path
+                  d="M 50 28 Q 51.5 48.5 72 50 Q 51.5 51.5 50 72 Q 48.5 51.5 28 50 Q 48.5 48.5 50 28 Z"
+                  className="fd-vfx-cs-star-core"
+                />
+                <g className="fd-vfx-cs-shatter">
+                  <line x1="50" y1="50" x2="28" y2="26" />
+                  <line x1="50" y1="50" x2="74" y2="30" />
+                  <line x1="50" y1="50" x2="70" y2="74" />
+                  <line x1="50" y1="50" x2="26" y2="70" />
+                </g>
+              </svg>
+              {item.destinationRect && (
+                <div
+                  className="fd-vfx-target-pulse is-crimson"
+                  data-vfx-kind="target_pulse"
+                  style={{
+                    left: item.destinationRect.left + item.destinationRect.width / 2,
+                    top: item.destinationRect.top + item.destinationRect.height / 2,
+                  }}
+                />
+              )}
+            </div>
           );
         }
 

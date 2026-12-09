@@ -13234,6 +13234,40 @@ function projectPlayerTokens(s: GameState, playerId: PlayerId): ProjectedToken[]
       iconKey: 'ruler',
     });
   }
+  // Project active round-scoped total power adjustments (e.g. Boudica advance +5, Outer-God-Life +6, Command Spell +2)
+  let roundPowerBonus =
+    r.roundTotalPowerAdjustments?.round === s.round.roundNumber
+      ? (r.roundTotalPowerAdjustments.byPlayer[playerId] ?? 0)
+      : 0;
+  for (const o of liveOngoing(s)) {
+    for (const mod of o.ruleModifiers ?? []) {
+      const def = mod.definition as { rule?: string; operation?: string; value?: unknown; scope?: { subject?: string } } | undefined;
+      if (
+        mod.controllerId === playerId &&
+        def?.rule === 'battle.totalPower' &&
+        def?.operation === 'add' &&
+        typeof def?.value === 'number' &&
+        Number.isFinite(def.value) &&
+        (!def.scope || def.scope.subject === 'controller')
+      ) {
+        roundPowerBonus += def.value;
+      }
+    }
+  }
+  if (roundPowerBonus !== 0) {
+    const sign = roundPowerBonus > 0 ? `+${roundPowerBonus}` : `${roundPowerBonus}`;
+    tokens.push({
+      id: 'round.total_power_bonus',
+      labelZh: roundPowerBonus > 0 ? '合计威力+' : '合计威力-',
+      stacks: Math.abs(roundPowerBonus),
+      tone: roundPowerBonus > 0 ? 'buff' : 'debuff',
+      visibility: 'public',
+      cleanup: 'expire_at_round_end',
+      expiresAtRound: s.round.roundNumber,
+      summaryZh: `本回合合计威力 ${sign}`,
+      iconKey: 'power',
+    });
+  }
   const seen = new Set<string>(tokens.map(t => t.id));
   for (const st of statusesOf(s)) {
     if ((st.targetPlayerId ?? st.sourceControllerId) !== playerId || seen.has(st.id) ||

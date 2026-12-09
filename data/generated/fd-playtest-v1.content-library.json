@@ -9915,8 +9915,6 @@
       "id": "servant.hijikata.skill.sc-hijikata-1",
       "name": "誓言的羽织",
       "cardType": "servant_skill",
-      "printedValue": 0,
-      "printedCost": 0,
       "printedText": "【真名解放】法度：律-被动：当你于你的回合进入唯一一名战果数倒数第一的对手所在的战场时，违背此法度。被动/前哨阶段：花费1点魔力，你+4合计威力。",
       "capability": {
         "status": "HOST_ADJUDICATED",
@@ -11438,12 +11436,7 @@
       "id": "servant.nero.skill.sc-nero-3",
       "name": "皇帝特权",
       "cardType": "servant_skill",
-      "printedValue": 0,
-      "printedCost": 0,
       "printedText": "准备阶段/被动：你可以花费2魔力选择在本轮将自己的玩家顺位调至第一或最后一位，这不会影响其他玩家的行动顺序。",
-      "timing": [
-        "action"
-      ],
       "capability": {
         "status": "HOST_ADJUDICATED",
         "hostRulingReason": "Compiled from authoring archive for product playtest display; detailed automation remains in the rules interpreter."
@@ -11894,12 +11887,7 @@
       "id": "servant.okita.skill.sc-okita-3",
       "name": "誓言的羽织",
       "cardType": "servant_skill",
-      "printedValue": 0,
-      "printedCost": 0,
       "printedText": "被动/前哨阶段：公开手牌直至本回合结束，你的合计威力+3且在战斗阶段开始时抽1张牌。",
-      "timing": [
-        "action"
-      ],
       "capability": {
         "status": "HOST_ADJUDICATED",
         "hostRulingReason": "Compiled from authoring archive for product playtest display; detailed automation remains in the rules interpreter."
@@ -12525,12 +12513,7 @@
       "id": "servant.shuten.skill.sc-shuten-1",
       "name": "放荡之宴",
       "cardType": "servant_skill",
-      "printedValue": 0,
-      "printedCost": 0,
       "printedText": "被动/准备阶段：花费2点魔力，将此牌放置于一处战场直至回合结束。位于此地点的其他玩家的手牌及技能消耗+2，战斗阶段结束时所有位于此地点的玩家获得1点战果。",
-      "timing": [
-        "action"
-      ],
       "capability": {
         "status": "HOST_ADJUDICATED",
         "hostRulingReason": "Compiled from authoring archive for product playtest display; detailed automation remains in the rules interpreter."
@@ -31583,9 +31566,7 @@
         "cardType": "servant_skill",
         "cardFace": {
           "typeLabel": "被动",
-          "attributes": [],
-          "cost": 0,
-          "basePower": 0
+          "attributes": []
         },
         "playTiming": {
           "mode": "ability_only"
@@ -41657,13 +41638,10 @@
         "cardType": "servant_skill",
         "cardFace": {
           "typeLabel": "被动",
-          "cost": 0,
-          "basePower": 0,
           "attributes": []
         },
         "playTiming": {
-          "phase": "action",
-          "window": "controller_play_card_window"
+          "mode": "ability_only"
         },
         "playRequirements": [],
         "abilities": [
@@ -41743,8 +41721,8 @@
         ],
         "mode": "automatic",
         "ownerId": "servant.nero",
-        "playKind": "attack",
-        "destinationZone": "attack_area",
+        "playKind": "ability_only",
+        "destinationZone": "field",
         "initialZone": "skill"
       },
       "servant.shuten.skill.sc-shuten-1": {
@@ -41753,13 +41731,10 @@
         "cardType": "servant_skill",
         "cardFace": {
           "typeLabel": "被动",
-          "attributes": [],
-          "cost": 0,
-          "basePower": 0
+          "attributes": []
         },
         "playTiming": {
-          "phase": "action",
-          "window": "controller_play_card_window"
+          "mode": "ability_only"
         },
         "playRequirements": [],
         "abilities": [
@@ -41946,8 +41921,8 @@
         ],
         "mode": "automatic",
         "ownerId": "servant.shuten",
-        "playKind": "attack",
-        "destinationZone": "attack_area",
+        "playKind": "ability_only",
+        "destinationZone": "field",
         "initialZone": "skill"
       },
       "servant.shuten.skill.sc-shuten-2": {
@@ -45752,13 +45727,10 @@
         "cardType": "servant_skill",
         "cardFace": {
           "typeLabel": "被动",
-          "cost": 0,
-          "basePower": 0,
           "attributes": []
         },
         "playTiming": {
-          "phase": "action",
-          "window": "controller_play_card_window"
+          "mode": "ability_only"
         },
         "playRequirements": [],
         "abilities": [
@@ -45847,8 +45819,8 @@
         ],
         "mode": "automatic",
         "ownerId": "servant.okita",
-        "playKind": "attack",
-        "destinationZone": "attack_area",
+        "playKind": "ability_only",
+        "destinationZone": "field",
         "initialZone": "skill"
       },
       "card.x-weak": {
@@ -51438,11 +51410,11 @@
       "master.maiya": "master.maiya.command-spell",
       "master.irisviel": "master.irisviel.command-spell"
     },
-    "definitionHash": "07af35693f3af45fc48b444162ec4341eea5f445c5fef55d1c7ed55de7863849",
+    "definitionHash": "11c0cd922bb9be7966633f0cd2e820ba578a2be31cf9161b8116d6f8711f7884",
     "contentIdentity": {
       "packId": "fd-playtest-v1",
       "version": 1,
-      "definitionHash": "07af35693f3af45fc48b444162ec4341eea5f445c5fef55d1c7ed55de7863849"
+      "definitionHash": "11c0cd922bb9be7966633f0cd2e820ba578a2be31cf9161b8116d6f8711f7884"
     },
     "sourceMap": {
       "master.kayneth.skill.double-master": {

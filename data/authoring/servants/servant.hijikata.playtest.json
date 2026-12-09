@@ -23,9 +23,7 @@
       "printedText": "【真名解放】法度：律-被动：当你于你的回合进入唯一一名战果数倒数第一的对手所在的战场时，违背此法度。被动/前哨阶段：花费1点魔力，你+4合计威力。",
       "cardFace": {
         "typeLabel": "被动",
-        "attributes": [],
-        "cost": 0,
-        "basePower": 0
+        "attributes": []
       },
       "playTiming": {
         "mode": "ability_only"
