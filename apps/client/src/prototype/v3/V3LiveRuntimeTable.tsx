@@ -34,6 +34,13 @@ import {
 import { V3PendingDecisionBar } from './f06a/V3PendingDecisionBar';
 import { V3InlineBattlefieldDetail } from './f06a/V3InlineBattlefieldDetail';
 import { V3ActionLogTrace } from './f06a/V3ActionLogTrace';
+import './f06b/v3-f06b-flip.css';
+import {
+  buildAttackVisibilitySnapshot,
+  detectCardRevealFlips,
+  type AttackVisibilitySnapshot,
+} from './f06b/f06b-card-fx-bridge';
+import { V3FlippableAttackCard } from './f06b/V3FlippableAttackCard';
 import { V3MasterCoreColumn } from './f05d/V3MasterCoreColumn';
 import { V3StagingActionColumn } from './f05d/V3StagingActionColumn';
 import { V3PlayerStatusRail } from './f05d/V3PlayerStatusRail';
@@ -270,6 +277,9 @@ export function V3LiveRuntimeTable({
   const prevSnapshotRef = useRef<
     Map<string, { mana: number; vp: number; commandSpells: number; revealed: boolean }> | null
   >(null);
+  const prevAttackVisRef = useRef<AttackVisibilitySnapshot | null>(null);
+  const [revealingCardIds, setRevealingCardIds] = useState<ReadonlySet<string>>(() => new Set());
+  const revealClearTimersRef = useRef<number[]>([]);
   const consumedMoveManaRef = useRef<{ playerId: string; from: number; to: number } | null>(null);
   const lastConsumedEventSeqRef = useRef<number | null>(null);
   const processedEventIdsRef = useRef<Set<string>>(new Set());
@@ -288,6 +298,8 @@ export function V3LiveRuntimeTable({
     return () => {
       unsub();
       vfxDispatcher.flushAll();
+      for (const tid of revealClearTimersRef.current) window.clearTimeout(tid);
+      revealClearTimersRef.current = [];
       if (traceTimerRef.current !== null) {
         window.clearTimeout(traceTimerRef.current);
         traceTimerRef.current = null;
@@ -414,10 +426,35 @@ export function V3LiveRuntimeTable({
     vfxDispatcher.syncActiveResiduals(activeResidualKeys);
   }, [fixture, vm]);
 
+  // F06-B: Detect authoritative face-down -> public reveal transitions without replaying on restore/switch
+  useEffect(() => {
+    if (!fixture || !vm) return;
+    const nextVis = buildAttackVisibilitySnapshot(fixture.players, vm.cardsById);
+    const revealed = detectCardRevealFlips(prevAttackVisRef.current, nextVis);
+    prevAttackVisRef.current = nextVis;
+    if (revealed.length === 0) return;
+
+    setRevealingCardIds((prev) => {
+      const next = new Set(prev);
+      for (const id of revealed) next.add(id);
+      return next;
+    });
+    const tid = window.setTimeout(() => {
+      setRevealingCardIds((prev) => {
+        const next = new Set(prev);
+        for (const id of revealed) next.delete(id);
+        return next;
+      });
+    }, 1050);
+    revealClearTimersRef.current.push(tid);
+  }, [fixture, vm, revision]);
+
   // Silent recovery on perspective switch: flush VFX queue & reset cursors without replaying history
   useEffect(() => {
     vfxDispatcher.resetForRestore();
     prevSnapshotRef.current = null;
+    prevAttackVisRef.current = null;
+    setRevealingCardIds(new Set());
     consumedMoveManaRef.current = null;
     clearTransientInteractionState();
   }, [activeClientId]);
@@ -429,6 +466,8 @@ export function V3LiveRuntimeTable({
     try {
       vfxDispatcher.resetForRestore();
       prevSnapshotRef.current = null;
+      prevAttackVisRef.current = null;
+      setRevealingCardIds(new Set());
       consumedMoveManaRef.current = null;
       lastConsumedEventSeqRef.current = null;
       processedEventIdsRef.current.clear();
@@ -646,6 +685,8 @@ export function V3LiveRuntimeTable({
   const handleResetLiveMatch = () => {
     vfxDispatcher.resetForRestore();
     prevSnapshotRef.current = null;
+    prevAttackVisRef.current = null;
+    setRevealingCardIds(new Set());
     consumedMoveManaRef.current = null;
     lastConsumedEventSeqRef.current = null;
     processedEventIdsRef.current.clear();
@@ -687,6 +728,8 @@ export function V3LiveRuntimeTable({
     try {
       vfxDispatcher.resetForRestore();
       prevSnapshotRef.current = null;
+      prevAttackVisRef.current = null;
+      setRevealingCardIds(new Set());
       consumedMoveManaRef.current = null;
       lastConsumedEventSeqRef.current = null;
       processedEventIdsRef.current.clear();
@@ -2268,55 +2311,21 @@ export function V3LiveRuntimeTable({
                                 className="v3-public-cards"
                                 aria-label={`${p.isSelf ? '你' : p.masterName} 本轮战场出牌`}
                               >
-                                {attackCardIds.slice(0, 3).map((cid, cardIdx) => {
+                                {attackCardIds.slice(0, 3).map((cid) => {
                                   const card = vm.cardsById.get(cid);
-                                  if (!card) {
-                                    return (
-                                      <div
-                                        key={`hidden-atk-${p.id}-${cardIdx}`}
-                                        className="v3-mini-pub-card is-face-down"
-                                        title="本轮战场出牌：暗置卡"
-                                        aria-label="本轮战场出牌：暗置卡"
-                                      >
-                                        <TarotCardBackSvg compact />
-                                        <span className="v3-mini-pub-card__tag">暗</span>
-                                      </div>
-                                    );
-                                  }
-                                  const isHiddenFaceDown = card.visibility === '暗置' || card.name === '暗置卡';
-                                  const isOwnerFaceDown = card.visibility === '仅本人';
-                                  const isFaceDown = isHiddenFaceDown || isOwnerFaceDown;
                                   const isResponseSource = responseSourceCardId === cid;
                                   const cardBadge = settlementBadge?.cardId === cid ? settlementBadge : null;
                                   return (
-                                    <button
+                                    <V3FlippableAttackCard
                                       key={cid}
-                                      type="button"
-                                      data-card-id={cid}
-                                      className={`v3-mini-pub-card ${isFaceDown ? 'is-face-down' : ''} ${isResponseSource ? 'is-response-source-pulse' : ''}`}
-                                      onClick={() => setInspectedCard(card)}
-                                      title={isHiddenFaceDown ? '本轮战场出牌：暗置卡' : `本轮战场出牌：${card.name}`}
-                                      aria-label={isHiddenFaceDown ? '本轮战场出牌：暗置卡' : `本轮战场出牌：${card.name}`}
-                                    >
-                                      {!isHiddenFaceDown && card.imageUrl ? (
-                                        <FdImage src={card.imageUrl} alt={isHiddenFaceDown ? '暗置卡' : card.name} className="v3-mini-pub-card__art" />
-                                      ) : (
-                                        <TarotCardBackSvg compact />
-                                      )}
-                                      {isFaceDown && (
-                                        <span className="v3-mini-pub-card__tag">暗</span>
-                                      )}
-                                      {cardBadge && (
-                                        <span className={`v3-settlement-pill is-${cardBadge.label === '已发动' ? 'ok' : cardBadge.label === '未发动' ? 'muted' : 'err'}`}>
-                                          {cardBadge.label}
-                                        </span>
-                                      )}
-                                      {!isFaceDown && card.currentPower !== undefined && (
-                                        <span style={{ position: 'absolute', bottom: 2, left: 2 }}>
-                                          <V3CardPower card={card} />
-                                        </span>
-                                      )}
-                                    </button>
+                                      cardId={cid}
+                                      card={card}
+                                      isResponseSource={isResponseSource}
+                                      justRevealed={revealingCardIds.has(cid)}
+                                      motion={!reduceMotion}
+                                      settlementLabel={cardBadge?.label}
+                                      onInspect={(inspected) => setInspectedCard(inspected)}
+                                    />
                                   );
                                 })}
                               </div>
