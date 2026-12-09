@@ -1,3 +1,4 @@
+import { afterKiritsuguSetup } from '../../src/__tests__/kiritsugu-fixture-opening';
 import {expect,it} from 'vitest';
 import {createMatchSession,restoreMatchSession} from '../../src/match-session';
 import {initializeActionTurns,resolveEffect} from '../../src/ability/interpreter';
@@ -12,7 +13,7 @@ const config={
 };
 
 it('loads the printed Skadi from the real seven-seat pack and resolves her native rune from a closed card through signed restore',()=>{
-  let session=createMatchSession(config);
+  let session=afterKiritsuguSetup(createMatchSession(config));
   const ok=(res:ReturnType<typeof session.dispatchPlayerAction>)=>expect(res.ok,JSON.stringify(res.rejection)).toBe(true);
   for(let i=0;i<12&&session.state.round.activePhase==='round_start';i++){
     const w=session.state.abilityRuntime!.responseWindows[0]!;

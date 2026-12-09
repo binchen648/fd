@@ -137,6 +137,8 @@ interface RuntimeEventCard {
 }
 
 export type MatchSessionRestorePackKind = 'production_executable' | 'trusted_authoring_fixture';
+/** Server-owned provenance; never take this value from a client field or saved snapshot. */
+export type MatchSnapshotInputSource = 'in_process' | 'parsed_http_json';
 
 export interface MatchSessionConfig {
   seed?: number;
@@ -919,12 +921,34 @@ function isRestoreServantPackage(value: unknown): boolean {
   return value.skillCards.every(validCard) && value.knownCardDefinitions.every(validCard);
 }
 
-function isRestoreAbilityPack(value: unknown, packKind: MatchSessionRestorePackKind): boolean {
+interface RestorePackMemo { verifiedJson?: string }
+
+/** Only called for an unmodified graph read directly by the HTTP JSON parser. */
+function exactParsedPackJson(value: unknown): string | undefined {
+  if (!isRestoreRecord(value)) return undefined;
+  let exact = true;
+  try {
+    const json = JSON.stringify(value, (_key, child: unknown) => {
+      // JSON.stringify merges -0 with 0 and non-finite values with null; do not reuse those cases.
+      if (typeof child === 'number' && (!Number.isFinite(child) || Object.is(child, -0))) exact = false;
+      return child;
+    });
+    return exact ? json : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function isRestoreAbilityPack(value: unknown, packKind: MatchSessionRestorePackKind, packMemo?: RestorePackMemo): boolean {
   if (packKind === 'production_executable') {
     // Production MatchSession snapshots always carry the canonical executable pack.
     // Restore input cannot downgrade this boundary by deleting discriminator or integrity fields.
     try {
+      const exactJson = packMemo ? exactParsedPackJson(value) : undefined;
+      if (exactJson !== undefined && exactJson === packMemo?.verifiedJson) return true;
       assertExecutableCardPack(value, uncheckedContent);
+      // Cache only the last fully verified pack, never a claimed identity or a failed verification.
+      if (packMemo && exactJson !== undefined) packMemo.verifiedJson = exactJson;
       return true;
     } catch {
       return false;
@@ -989,7 +1013,7 @@ function isRestoreBattleCloseDrawImmediatePlayRecord(value: unknown): boolean {
     typeof value.controllerId === 'string' && typeof value.playerId === 'string' && typeof value.cardInstanceId === 'string' && typeof value.sourceCardId === 'string' &&
     typeof value.abilityId === 'string' && isRestoreSafeInteger(value.round, 1);
 }
-function isRestoreAbilityRuntimeBoundary(value: unknown, packKind: MatchSessionRestorePackKind): boolean {
+function isRestoreAbilityRuntimeBoundary(value: unknown, packKind: MatchSessionRestorePackKind, packMemo?: RestorePackMemo): boolean {
   if (!isRestoreRecord(value)) return false;
   if (value.pendingBattleCloseDrawPlayTransaction !== undefined && !isRestoreBattleCloseDrawPlayTransaction(value.pendingBattleCloseDrawPlayTransaction)) return false;
   if (value.battleCloseDrawImmediatePlayHistory !== undefined && (!Array.isArray(value.battleCloseDrawImmediatePlayHistory) ||
@@ -1009,7 +1033,7 @@ function isRestoreAbilityRuntimeBoundary(value: unknown, packKind: MatchSessionR
   if (value.cardPlayCountByInstance !== undefined && !isRestoreNonNegativeIntegerMap(value.cardPlayCountByInstance)) return false;
 
   if (value === undefined) return true;
-  if (!isRestoreRecord(value) || !isRestoreAbilityPack(value.pack, packKind) || !isRestoreRecord(value.cardState) ||
+  if (!isRestoreRecord(value) || !isRestoreAbilityPack(value.pack, packKind, packMemo) || !isRestoreRecord(value.cardState) ||
       !Object.values(value.cardState).every(isRestoreCardRuntimeState) ||
       !isRestoreSafeInteger(value.revision) || !isRestoreSafeInteger(value.sequence) ||
       typeof value.randomState !== 'number' || !Number.isFinite(value.randomState) ||
@@ -1386,13 +1410,13 @@ function isRestoreAbilityRuntimeReferences(
   return value.pendingDecision === undefined || playerIds.has((value.pendingDecision as Record<string, unknown>).controllerId as string);
 }
 
-function isRestoreGameState(value: unknown, packKind: MatchSessionRestorePackKind = 'production_executable'): value is GameState {
+function isRestoreGameState(value: unknown, packKind: MatchSessionRestorePackKind = 'production_executable', packMemo?: RestorePackMemo): value is GameState {
   if (!isRestoreRecord(value) || typeof value.id !== 'string' || !Array.isArray(value.players) || value.players.length < 1 ||
       !value.players.every(isRestorePlayerState) || !isRestoreRecord(value.round) || !isRestoreMapDefinition(value.map) ||
       !isRestoreLocationConfig(value.locationConfig) || !Array.isArray(value.cards) || !value.cards.every(isRestoreCardInstance) ||
       !Array.isArray(value.eventPlacements) || !Array.isArray(value.battleResults) ||
       !Array.isArray(value.effectStack) || !Array.isArray(value.log) || !value.log.every(isRestoreGameLogEntry) ||
-      !isRestoreRecord(value.abilityRuntime) || !isRestoreAbilityRuntimeBoundary(value.abilityRuntime, packKind)) return false;
+      !isRestoreRecord(value.abilityRuntime) || !isRestoreAbilityRuntimeBoundary(value.abilityRuntime, packKind, packMemo)) return false;
   const round = value.round;
   if (!isRestoreSafeInteger(round.roundNumber, 1) || typeof round.activePhase !== 'string' || !validReplayPhases.has(round.activePhase) ||
       !isRestoreSafeInteger(round.prioritySeat, 1) ||
@@ -1986,9 +2010,9 @@ function isRestoreReplayEntry(value: unknown): value is MatchClientState['replay
     typeof value.label === 'string';
 }
 
-function isRestoreReplaySnapshot(value: unknown, packKind: MatchSessionRestorePackKind): value is MatchReplayStateSnapshot {
+function isRestoreReplaySnapshot(value: unknown, packKind: MatchSessionRestorePackKind, packMemo?: RestorePackMemo): value is MatchReplayStateSnapshot {
   if (!isRestoreRecord(value) || typeof value.checkpointId !== 'string' || !/^checkpoint:\d+$/.test(value.checkpointId) ||
-      !isRestoreGameState(value.state, packKind) || !Array.isArray(value.logs) || !value.logs.every(isRestoreLogEntry) ||
+      !isRestoreGameState(value.state, packKind, packMemo) || !Array.isArray(value.logs) || !value.logs.every(isRestoreLogEntry) ||
       !Array.isArray(value.battleHistory) || !value.battleHistory.every((entry) => isRestoreBattleResult(entry)) ||
       !Number.isSafeInteger(value.consumedDirectiveCount) || (value.consumedDirectiveCount as number) < 0) return false;
   if (value.stopReason !== undefined && (typeof value.stopReason !== 'string' || !validPauseReasons.has(value.stopReason))) return false;
@@ -2005,9 +2029,10 @@ function hasCoherentReplayRestoreEnvelope(
   replay: unknown,
   replaySnapshots: unknown,
   packKind: MatchSessionRestorePackKind,
+  packMemo?: RestorePackMemo,
 ): replay is MatchClientState['replay'] {
   if (!Array.isArray(replay) || !Array.isArray(replaySnapshots) || replay.length !== replaySnapshots.length) return false;
-  if (!replay.every(isRestoreReplayEntry) || !replaySnapshots.every((entry) => isRestoreReplaySnapshot(entry, packKind))) return false;
+  if (!replay.every(isRestoreReplayEntry) || !replaySnapshots.every((entry) => isRestoreReplaySnapshot(entry, packKind, packMemo))) return false;
   for (let index = 0; index < replay.length; index++) {
     const replayEntry = replay[index]!;
     const replaySnapshot = replaySnapshots[index]! as MatchReplayStateSnapshot;
@@ -5158,13 +5183,16 @@ export function restoreMatchSession(
   snapshot: MatchSessionSnapshot,
   config: Pick<MatchSessionConfig, 'persistenceSecret' | 'persistenceScope' | 'restorePackKind'> = {},
   reconcileReplayTrust = true,
+  inputSource: MatchSnapshotInputSource = 'in_process',
 ): MatchSession {
   if (snapshot.version !== 1) throw new Error(`Unsupported MatchSession snapshot version: ${snapshot.version}`);
   const restorePackKind = config.restorePackKind ?? 'production_executable';
-  if (!hasCoherentReplayRestoreEnvelope(snapshot.replay, snapshot.replaySnapshots, restorePackKind)) {
+  const packMemo: RestorePackMemo | undefined =
+    inputSource === 'parsed_http_json' && restorePackKind === 'production_executable' ? {} : undefined;
+  if (!hasCoherentReplayRestoreEnvelope(snapshot.replay, snapshot.replaySnapshots, restorePackKind, packMemo)) {
     throw new Error('Invalid FB2-49 replay snapshot container');
   }
-  if (!isRestoreGameState(snapshot.state, restorePackKind)) throw new Error('Invalid MatchSession state container');
+  if (!isRestoreGameState(snapshot.state, restorePackKind, packMemo)) throw new Error('Invalid MatchSession state container');
   if (!Array.isArray(snapshot.logs) || !snapshot.logs.every(isRestoreLogEntry) ||
       !Array.isArray(snapshot.battleHistory) || !snapshot.battleHistory.every((entry) => isRestoreBattleResult(entry)) ||
       typeof snapshot.seed !== 'number' || !Number.isFinite(snapshot.seed) || typeof snapshot.humanPlayerId !== 'string' ||

@@ -1,3 +1,4 @@
+import { afterKiritsuguSetup } from '../../../../../packages/rules/src/__tests__/kiritsugu-fixture-opening';
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { createMatchSession } from '@fd/rules/match-session';
@@ -6,7 +7,7 @@ import { resolveCardStageActions, V3MasterAttackCards, V3StagedAttackCards } fro
 import type { ClientAvailableAction } from '../../state/playtest-fixture-loader';
 
 function maiyaCards() {
-  const session = createMatchSession();
+  const session = afterKiritsuguSetup(createMatchSession());
   const source = session.state.cards.find(card => card.definitionId === 'master.maiya.deck.support-shot')!;
   const fixture = projectSevenAuthoringSessionFixture(session, source.ownerPlayerId);
   return { fixture, support: fixture.cards.find(card => card.instanceId === source.instanceId)! };
@@ -14,7 +15,7 @@ function maiyaCards() {
 
 describe('live attack workspace production metadata', () => {
   it('identifies the real Maiya support-shot instance as an additional master attack', () => {
-    const session = createMatchSession();
+    const session = afterKiritsuguSetup(createMatchSession());
     const source = session.state.cards.find(card => card.definitionId === 'master.maiya.deck.support-shot')!;
     const fixture = projectSevenAuthoringSessionFixture(session, source.ownerPlayerId);
     const card = fixture.cards.find(card => card.instanceId === source.instanceId);
@@ -23,7 +24,7 @@ describe('live attack workspace production metadata', () => {
     expect(card).toMatchObject({ playKind: 'attack', requiredAdditionalPlay: true });
   });
   it('does not classify ordinary master abilities as playable attacks', () => {
-    const session = createMatchSession();
+    const session = afterKiritsuguSetup(createMatchSession());
     const fixture = projectSevenAuthoringSessionFixture(session, 'p1');
     const cards = fixture.cards.filter(card => fixture.self.masterSkills?.includes(card.instanceId));
     expect(cards.length).toBeGreaterThan(0);

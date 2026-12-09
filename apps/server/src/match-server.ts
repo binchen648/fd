@@ -94,14 +94,17 @@ export function createMatchServer(input: { hub?: MatchRoomHub; stateFile?: strin
     }
   };
 
-  const broadcastRoom = (roomId: string, event: string) => {
+  const broadcastRoom = (roomId: string, event: string, actorProjection?: MatchRoomProjection) => {
     for (const clientSocket of sockets) {
       if (clientSocket.roomId !== roomId || clientSocket.socket.readyState !== WebSocket.OPEN) continue;
       if (hub.getRoom(roomId) !== clientSocket.room) {
         clientSocket.socket.close(1008, 'Room replaced; reconnect required');
         continue;
       }
-      const projection = hub.project(roomId, clientSocket.clientId);
+      // Reuse only the current command's actor view. Other recipients still get
+      // their independently masked projection, including other seats in the room.
+      const projection = actorProjection?.roomId === roomId && actorProjection.viewer.clientId === clientSocket.clientId
+        ? actorProjection : hub.project(roomId, clientSocket.clientId);
       sendSocket(clientSocket.socket, {
         type: 'server:projection',
         roomId,
@@ -161,7 +164,8 @@ export function createMatchServer(input: { hub?: MatchRoomHub; stateFile?: strin
           || body.snapshot.clients.find(client => client.id === body.clientId)?.reconnectToken !== body.reconnectToken) {
           throw new Error('Authenticated host and matching snapshot credentials required');
         }
-        const projection = hub.restoreRoom(roomPath.roomId, body.snapshot);
+        // readBody returns this untouched graph directly from JSON.parse.
+        const projection = hub.restoreRoom(roomPath.roomId, body.snapshot, 'parsed_http_json');
         persist();
         sendJson(response, 200, roomResponse(hub, projection));
         broadcastRoom(roomPath.roomId, 'room_restored');
@@ -228,9 +232,9 @@ export function createMatchServer(input: { hub?: MatchRoomHub; stateFile?: strin
         assertStorage();
         if (hub.getRoom(roomId) !== room) throw new Error('Room replaced; authenticated reconnect required');
         room.authenticateClient(clientId, reconnectToken);
-        handleClientMessage(hub, roomId, clientId, message);
+        const actorProjection = handleClientMessage(hub, roomId, clientId, message);
         persist();
-        broadcastRoom(roomId, message.type);
+        broadcastRoom(roomId, message.type, actorProjection);
       } catch (error) {
         sendSocket(socket, {
           type: 'server:error',
@@ -286,7 +290,7 @@ export function createMatchServer(input: { hub?: MatchRoomHub; stateFile?: strin
   };
 }
 
-function handleClientMessage(hub: MatchRoomHub, roomId: string, clientId: string, message: ClientRoomMessage): void {
+function handleClientMessage(hub: MatchRoomHub, roomId: string, clientId: string, message: ClientRoomMessage): MatchRoomProjection | undefined {
   if (message.type === 'client:select_seat') {
     hub.selectSeat(roomId, clientId, message.seat);
     return;
@@ -296,14 +300,14 @@ function handleClientMessage(hub: MatchRoomHub, roomId: string, clientId: string
     return;
   }
   if (message.type === 'client:end_turn') {
-    const { result } = hub.endTurn(roomId, clientId, message.expectedRevision);
+    const { result, projection } = hub.endTurn(roomId, clientId, message.expectedRevision);
     if (!result.ok) throw new Error(result.rejection?.message ?? 'End turn rejected');
-    return;
+    return projection;
   }
   if (message.type === 'client:dispatch_command') {
-    const { result } = hub.dispatchCommand(roomId, clientId, message.command, message.expectedRevision);
+    const { result, projection } = hub.dispatchCommand(roomId, clientId, message.command, message.expectedRevision);
     if (!result.ok) throw new Error(result.rejection?.message ?? 'Command rejected');
-    return;
+    return projection;
   }
   if (message.type === 'client:consume_directive') {
     hub.consumeDirective(roomId, clientId, message.directiveId);

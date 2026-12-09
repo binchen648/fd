@@ -1,3 +1,4 @@
+import { afterKiritsuguSetup } from '../../src/__tests__/kiritsugu-fixture-opening';
 import {readFileSync} from 'node:fs';
 import {describe,expect,it} from 'vitest';
 import {compileLoadedPlaytestPack,loadPlaytestContentPack} from '@fd/content';
@@ -25,7 +26,7 @@ function actionRound(session:ReturnType<typeof createMatchSession>,round:number,
  initializeActionTurns(s);expect(session.dispatchPlayerAction(playerId,{type:'skip_normal_move'}).ok).toBe(true);
 }
 function setup(withPower=true,round=2,mana=12,nested=false){
- const session=createMatchSession({startingServantIds:['oberon','achilles','artoriac','drake','kinggil','medea','kintoki'].map(id=>'servant.'+id),humanPlayerIds:['p1','p2','p3','p4','p5','p6','p7'],seed:20261130});
+ const session=afterKiritsuguSetup(createMatchSession({startingServantIds:['oberon','achilles','artoriac','drake','kinggil','medea','kintoki'].map(id=>'servant.'+id),humanPlayerIds:['p1','p2','p3','p4','p5','p6','p7'],seed:20261130}));
  const s=session.state; s.abilityRuntime!.pack=compileExecutableCardPack(input(withPower,nested));
  const source=s.cards.find(c=>c.definitionId===S2)!,actor=s.players.find(p=>p.id===source.controllerPlayerId)!;
  for(const p of s.players){p.locationId='shinto';p.mana=12;}actor.mana=mana;s.eventPlacements=[];s.currentSituationModifiers=[];

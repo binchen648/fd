@@ -1,3 +1,4 @@
+import { afterKiritsuguSetup } from '../src/__tests__/kiritsugu-fixture-opening';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -31,7 +32,7 @@ function rawArchive(): any {
 function setup() {
   const pack = rules.loadAuthoringJson(rawArchive());
   expect(pack.report).toEqual([]);
-  const session = createMatchSession({ seed: 20260920, humanPlayerId: 'p1' });
+  const session = afterKiritsuguSetup(createMatchSession({ seed: 20260920, humanPlayerId: 'p1' }));
   const actor = session.state.players[0]!;
   const opponent = session.state.players[1]!;
   session.state.round.activePhase = 'advance';
