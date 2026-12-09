@@ -27,6 +27,18 @@ import './v3-tokens.css';
 import './v3-table.css';
 import './f05b/v3-f05b.css';
 import './f05d/v3-f05d.css';
+import './f06a/v3-f06a.css';
+import {
+  adaptBattleHistoryRecords,
+  adaptTraceableLogs,
+  buildPendingDecisionModel,
+  buildRoundSummaries,
+  type F06ACombatParticipant,
+  type F06ACombatSpotlightModel,
+} from './f06a/f06a-types';
+import { V3PendingDecisionBar } from './f06a/V3PendingDecisionBar';
+import { V3InlineBattlefieldDetail } from './f06a/V3InlineBattlefieldDetail';
+import { V3ActionLogTrace } from './f06a/V3ActionLogTrace';
 import { V3MasterCoreColumn } from './f05d/V3MasterCoreColumn';
 import { V3StagingActionColumn } from './f05d/V3StagingActionColumn';
 import { V3PlayerStatusRail } from './f05d/V3PlayerStatusRail';
@@ -244,6 +256,12 @@ export function V3LiveRuntimeTable({
   const [shieldNoticeBanner, setShieldNoticeBanner] = useState<string | null>(null);
   const [defeatNoticeBanner, setDefeatNoticeBanner] = useState<string | null>(null);
   const [dismissedOutcomeRound, setDismissedOutcomeRound] = useState<number | null>(null);
+  const [selectedBattlefieldId, setSelectedBattlefieldId] = useState<string | null>(null);
+  const [traceHighlight, setTraceHighlight] = useState<{
+    locationId?: string;
+    playerId?: string;
+  } | null>(null);
+  const traceTimerRef = useRef<number | null>(null);
   const [inspectedCard, setInspectedCard] = useState<InspectableCard | null>(null);
   const [deckModalOpen, setDeckModalOpen] = useState<boolean>(false);
   const [masterSkillsModalOpen, setMasterSkillsModalOpen] = useState<boolean>(false);
@@ -276,6 +294,10 @@ export function V3LiveRuntimeTable({
     return () => {
       unsub();
       vfxDispatcher.flushAll();
+      if (traceTimerRef.current !== null) {
+        window.clearTimeout(traceTimerRef.current);
+        traceTimerRef.current = null;
+      }
     };
   }, []);
 
@@ -1234,15 +1256,6 @@ export function V3LiveRuntimeTable({
         a.backendCommand.locationId === locId,
     );
 
-  // Authoritative passive/automatic logs from Runtime (zero frontend trigger inference)
-  const passiveLogs = vm.logs.filter(
-    (entry) =>
-      entry.type.includes('passive') ||
-      entry.type.includes('trigger') ||
-      entry.message.includes('被动') ||
-      entry.message.includes('自动'),
-  );
-
   // Authoritative F05-B derived maps (zero local rule inference)
   const partitionedResiduals = partitionResidualCards(fixture.cards, selfPlayer.id);
   const playerLabelById = new Map(
@@ -1251,6 +1264,142 @@ export function V3LiveRuntimeTable({
   const locationLabelById = new Map(fixture.locations.map((loc) => [loc.id, loc.name]));
   const isCardTokenTargetMode = isCardTokenTargetWindow(primaryTargetWindow);
   const breakdownsByPlayer = fixture.battlePowerBreakdownsByPlayer ?? {};
+
+  // F06-A: Strictly viewer-projected pending decision, battlefield detail, settlement & trace logs
+  const playersById = new Map(fixture.players.map((pl) => [pl.id, pl]));
+  const f06aPendingModel = buildPendingDecisionModel({
+    interactionWindows: vm.interactionWindows,
+    availableActions: vm.availableActions,
+    cardsById: vm.cardsById,
+    playerLabelById,
+    viewerPlayerId: projection.viewer.playerId,
+    priorityPlayerId: projection.match?.priorityPlayerId,
+    isSpectator,
+    selectedTargetsByWindow,
+    pendingRevealName: vm.pendingReveal?.name,
+    backendRejection: sandboxNotice ?? vm.backendRejection,
+  });
+
+  const rawProjectedBattleHistory =
+    ((projection.match as unknown as { battleHistory?: Record<string, unknown>[] } | undefined)
+      ?.battleHistory ?? []);
+  const f06aBattleRecords = adaptBattleHistoryRecords({
+    rawBattleHistory: rawProjectedBattleHistory,
+    playerLabelById,
+    locationLabelById,
+    cardsById: vm.cardsById,
+    playersById,
+  });
+  const f06aTraceableLogs = adaptTraceableLogs({
+    rawLogs: projection.match?.logs ?? vm.logs,
+    cardsById: vm.cardsById,
+    playerLabelById,
+    locationLabelById,
+  });
+  const f06aPassiveLogs = f06aTraceableLogs.filter(
+    (entry) =>
+      entry.type.includes('passive') ||
+      entry.type.includes('trigger') ||
+      entry.message.includes('被动') ||
+      entry.message.includes('自动'),
+  );
+  const f06aRoundSummaries = buildRoundSummaries({
+    currentRound: vm.round,
+    battles: f06aBattleRecords,
+    logs: f06aTraceableLogs,
+  });
+
+  const settledSummaryByLocId = new Map<string, string>();
+  for (const rec of f06aBattleRecords) {
+    if (rec.round !== vm.round) continue;
+    const winners = rec.participants
+      .filter((pt) => pt.outcomeKind === 'winner')
+      .map((pt) => pt.displayName);
+    settledSummaryByLocId.set(
+      rec.battlefieldId,
+      winners.length > 0 ? `R${rec.round} · 胜：${winners.join('、')}` : `R${rec.round} · 已结算`,
+    );
+  }
+
+  const handleTraceLocate = (target: { locationId?: string; playerId?: string }) => {
+    setTraceHighlight(target);
+    if (target.locationId) {
+      setSelectedBattlefieldId(target.locationId);
+      setRightCollapsed(false);
+    }
+    if (traceTimerRef.current !== null) {
+      window.clearTimeout(traceTimerRef.current);
+    }
+    traceTimerRef.current = window.setTimeout(() => {
+      setTraceHighlight(null);
+      traceTimerRef.current = null;
+    }, 1450);
+  };
+
+  const selectedBattlefieldModel: F06ACombatSpotlightModel | null = (() => {
+    if (!selectedBattlefieldId) return null;
+    const locVm = vm.locations.find((lv) => lv.location.id === selectedBattlefieldId);
+    if (!locVm) return null;
+    const loc = locVm.location;
+    const terrain = projection.match?.view.terrainSlots?.[loc.id];
+    const participants: F06ACombatParticipant[] = loc.occupants
+      .map((pid) => playersById.get(pid))
+      .filter((p): p is NonNullable<typeof p> => Boolean(p))
+      .map((p) => {
+        const bd = breakdownsByPlayer[p.id];
+        const allAttackCards = (p.attackAreaCardIds ?? [])
+          .map((cid) => vm.cardsById.get(cid))
+          .filter((c): c is InspectableCard => Boolean(c));
+        const publicAttackCards = allAttackCards.filter((c) => c.visibility !== '暗置');
+        const hiddenCardCount = allAttackCards.length - publicAttackCards.length;
+        const pResiduals = [
+          ...(p.isSelf
+            ? partitionedResiduals.zone2Self
+            : (partitionedResiduals.zone1ByPlayerId.get(p.id) ?? [])),
+        ];
+        const terrainBonus =
+          terrain && typeof (terrain as { holderPlayerId?: string }).holderPlayerId === 'string' &&
+          (terrain as { holderPlayerId?: string }).holderPlayerId === p.id &&
+          typeof (terrain as { bonus?: number }).bonus === 'number'
+            ? (terrain as { bonus?: number }).bonus
+            : undefined;
+        return {
+          playerId: p.id,
+          displayName: playerLabelById.get(p.id) ?? p.masterName,
+          seat: p.seat,
+          isSelf: p.isSelf,
+          avatarUrl: p.masterImageUrl,
+          publicAttackCards,
+          hiddenCardCount,
+          terrainBonus,
+          basePower: bd?.basePower,
+          totalModifier: bd?.totalModifier,
+          effectivePower: bd?.effectivePower,
+          modifiers: bd?.modifiers?.map((m) => ({
+            label: m.source,
+            value: m.value,
+          })),
+          effectDefeated: Boolean(p.effectDefeated),
+          rawTokens: p.tokens,
+          residualCards: pResiduals,
+        };
+      });
+
+    return {
+      locationId: loc.id,
+      locationName: loc.name,
+      round: vm.round,
+      phaseLabel: vm.phase,
+      contestVp: loc.contestVp,
+      reconVp: loc.reconVp,
+      events: locVm.events.map((ev) => ({
+        id: ev.card.instanceId,
+        label: ev.card.name,
+        card: ev.card,
+      })),
+      participants,
+    };
+  })();
 
   // Authoritative VP / battle settlement / shield / defeat broadcast logs (non-blocking)
   const outcomeLogs = vm.logs.filter(
@@ -1440,6 +1589,7 @@ export function V3LiveRuntimeTable({
                   p.isSelf ? 'is-self-seat' : '',
                   seatVm.isPriority ? 'is-priority' : '',
                   p.effectDefeated ? 'is-defeated' : '',
+                  traceHighlight?.playerId === p.id ? 'is-f06a-trace-highlight' : '',
                 ]
                   .filter(Boolean)
                   .join(' ')}
@@ -1643,6 +1793,17 @@ export function V3LiveRuntimeTable({
             )}
           </div>
         )}
+        {f06aPendingModel && (
+          <V3PendingDecisionBar
+            model={f06aPendingModel}
+            onInspectCard={(card) => setInspectedCard(card)}
+            onDecline={dispatchCommand}
+            onFocusPanel={() => {
+              setRightTab('abilities');
+              setRightCollapsed(false);
+            }}
+          />
+        )}
         <div className="v3-ground-row">
           {(() => {
             const canonicalOrder = ['magic_workshop', 'miyama_town', 'shinto', 'recon'];
@@ -1659,6 +1820,9 @@ export function V3LiveRuntimeTable({
               .map((pid) => fixture.players.find((p) => p.id === pid))
               .filter((p): p is NonNullable<typeof p> => Boolean(p));
             const isRecon = loc.id === 'recon';
+            const isBfSelected = selectedBattlefieldId === loc.id;
+            const isBfTraced = traceHighlight?.locationId === loc.id;
+            const settledSummary = settledSummaryByLocId.get(loc.id);
 
             return (
               <React.Fragment key={loc.id}>
@@ -1667,11 +1831,22 @@ export function V3LiveRuntimeTable({
                     'v3-loc-card',
                     locActions.length > 0 ? 'is-legal-target' : '',
                     isRecon ? 'is-recon-safe' : '',
+                    isBfSelected ? 'is-f06a-selected' : '',
+                    isBfTraced ? 'is-f06a-trace-highlight' : '',
                   ]
                     .filter(Boolean)
                     .join(' ')}
                   data-location-id={loc.id}
+                  data-f06a-selected={isBfSelected ? 'true' : 'false'}
                   aria-label={`真实地点 ${loc.name}`}
+                  onClick={(e) => {
+                    if ((e.target as HTMLElement).closest('button, a, input')) return;
+                    setSelectedBattlefieldId((prev) => {
+                      const next = prev === loc.id ? null : loc.id;
+                      if (next) setRightCollapsed(false);
+                      return next;
+                    });
+                  }}
                 >
                   {loc.imageUrl && (
                     <FdImage src={loc.imageUrl} alt={loc.name} className="v3-loc-card__bg" />
@@ -1723,6 +1898,11 @@ export function V3LiveRuntimeTable({
                       <h2 className="v3-loc-card__zh">{loc.name}</h2>
                     </div>
                     <div className="v3-loc-card__meta">
+                      {settledSummary && (
+                        <span className="v3-f06a-settled-badge" title="点击日志标签查看完整权威结算明细">
+                          {settledSummary}
+                        </span>
+                      )}
                       {loc.contestVp !== undefined && (
                         <span className="v3-loc-badge is-vp">竞争 +{loc.contestVp} VP</span>
                       )}
@@ -2047,6 +2227,13 @@ export function V3LiveRuntimeTable({
             </div>
 
             <div className="v3-right-tab-body">
+              {selectedBattlefieldModel && (
+                <V3InlineBattlefieldDetail
+                  spotlight={selectedBattlefieldModel}
+                  onClearSelection={() => setSelectedBattlefieldId(null)}
+                  onInspectCard={(card) => setInspectedCard(card)}
+                />
+              )}
               {rightTab === 'abilities' ? (
                 <>
                   {blockingWindowInfo &&
@@ -2149,32 +2336,15 @@ export function V3LiveRuntimeTable({
                   />
                 </>
               ) : (
-                <div className="v3-passive-and-log" aria-label="实时对局行动与被动日志">
-                  {passiveLogs.length > 0 && (
-                    <div className="v3-passive-strip" aria-label="权威被动触发记录">
-                      <span className="v3-passive-strip__title">⚡ Runtime 自动被动触发</span>
-                      {passiveLogs.slice(-3).map((entry) => (
-                        <div key={entry.id} className="v3-passive-strip__item">
-                          {entry.message}
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                  <ol className="v3-right-log__list">
-                    {[...vm.logs].reverse().map((entry) => (
-                      <li
-                        key={entry.id}
-                        className={`v3-log-item ${freshLogIds.has(entry.id) ? 'fd-vfx-log-new' : ''}`}
-                        data-log-fresh={freshLogIds.has(entry.id) ? 'true' : 'false'}
-                      >
-                        <div className="v3-log-item__body">
-                          <span className="v3-log-item__actor">{entry.type}</span>
-                          <p className="v3-log-item__summary">{entry.message}</p>
-                        </div>
-                      </li>
-                    ))}
-                  </ol>
-                </div>
+                <V3ActionLogTrace
+                  logs={f06aTraceableLogs}
+                  passiveLogs={f06aPassiveLogs}
+                  battleRecords={f06aBattleRecords}
+                  roundSummaries={f06aRoundSummaries}
+                  freshLogIds={freshLogIds}
+                  onInspectCard={(card) => setInspectedCard(card)}
+                  onTraceLocate={handleTraceLocate}
+                />
               )}
             </div>
           </>

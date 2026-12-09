@@ -265,4 +265,31 @@ describe('A-F05-P0-PROJECTIONS: RFC-F05-PLAY, RFC-F05-ABILITY, RFC-F05-EXPOSURE'
     const res = session.dispatchPlayerAction('p1', { type: 'complete_empty_regular_play' });
     expect(res.ok, JSON.stringify(res.rejection)).toBe(true);
   });
+
+  it('distinguishes skill_zone_mana_at_least in playDiagnostics and omits synthetic fixed-payment window for ordinary play_card', () => {
+    const session = rules.createMatchSession({ seed: 20261208, humanPlayerId: 'p1', humanPlayerIds: ['p1', 'p2'], restorePackKind: 'production_executable' });
+    const state = session.state;
+    const basePack = state.abilityRuntime!.pack;
+    state.players[0]!.servantCardId = 'servant.ibaraki';
+    state.players[0]!.mana = 6;
+    state.players[0]!.locationId = 'miyama_town';
+    state.cards = [
+      { instanceId: 'iba-s3', definitionId: 'servant.ibaraki.skill.sc-ibaraki-3', ownerPlayerId: 'p1', controllerPlayerId: 'p1', zone: 'skill', visibility: { scope: 'owner_only', ownerPlayerId: 'p1' } },
+      { instanceId: 'p1-hand-1', definitionId: 'card.cardb1', ownerPlayerId: 'p1', controllerPlayerId: 'p1', zone: 'hand', visibility: { scope: 'owner_only', ownerPlayerId: 'p1' } },
+    ];
+    delete state.abilityRuntime;
+    rules.initializeAbilityRuntime(state, basePack);
+    state.round = { roundNumber: 1, activePhase: 'action', prioritySeat: state.players[0]!.seat, startingSeat: state.players[0]!.seat };
+    state.modeState = { actionTurns: { version: 1, round: 1, byPlayer: { p1: { movement: 'skipped', regularPlay: 'pending' } } } };
+
+    // Below 8 mana -> playDiagnostics reports exact 'skill_zone_mana_at_least'
+    const lowView = session.getPlayerView('p1');
+    expect(lowView.playDiagnostics?.find(d => d.cardInstanceId === 'iba-s3' && !d.faceDown)?.reasonCode).toBe('skill_zone_mana_at_least');
+
+    // At 9 mana -> iba-s3 (cost > 0) is playable, and projectToClientState must NOT emit a synthetic fixed-payment window
+    state.players[0]!.mana = 9;
+    const clientState = session.projectToClientState('p1');
+    expect(clientState.view.playDiagnostics?.find(d => d.cardInstanceId === 'iba-s3' && !d.faceDown)?.reasonCode).toBeUndefined();
+    expect(clientState.interactionWindows.some(w => w.id.startsWith('fixed-payment:'))).toBe(false);
+  });
 });
