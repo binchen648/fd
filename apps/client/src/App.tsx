@@ -19,6 +19,7 @@ import { V3RosterSandbox } from './prototype/v3/sandbox/V3RosterSandbox';
 import { FxPlayground } from './prototype/fx/FxPlayground';
 import { F05BFixtureShowcase } from './prototype/v3/f05b/F05BFixtureShowcase';
 import { F05DFixtureShowcase } from './prototype/v3/f05d/F05DFixtureShowcase';
+import { F06AFixtureShowcase } from './prototype/v3/f06a/F06AFixtureShowcase';
 import './App.css';
 
 const HOST_CLIENT_ID = 'host';
@@ -85,6 +86,7 @@ export default function App() {
   if (protoMode === 'fx-playground') return <FxPlayground />;
   if (protoMode === 'f05b-fixture') return <F05BFixtureShowcase />;
   if (protoMode === 'f05d-showcase') return <F05DFixtureShowcase />;
+  if (protoMode === 'f06a-showcase') return <F06AFixtureShowcase />;
   if (protoMode === 'battlefield') return <V3ArcaneTablePrototype />;
   if (protoMode === 'exploration') return <BattlefieldPrototypeStudio />;
   if (getE2eFixtureMode() === 'interaction') return <E2eInteractionHarness />;
