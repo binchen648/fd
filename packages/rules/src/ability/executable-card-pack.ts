@@ -410,7 +410,7 @@ function specialBasicDefinitions(dictionary: BasicAttackDictionary): AuthoringCa
 
 function basicAttackDefinitions(dictionary: BasicAttackDictionary): AuthoringCard[] {
   const ordinary = Object.values(basicAttributes).flatMap((attribute) => [1, 2, 3, 4, 5].map((power): AuthoringCard => ({
-    id: `basic.${attribute.id}.${power}`, name: `${attribute.label}攻击 ${power}`, cardType: 'basic_attack',
+    id: `basic.${attribute.id}.${power}`, name: `${attribute.label}攻击${power}`, cardType: 'basic_attack',
     cardFace: { typeLabel: attribute.label, attributes: [attribute.label], cost: 0, basePower: power },
     playTiming: { phase: 'action', window: 'controller_play_card_window' }, playRequirements: [], abilities: [], mode: 'automatic',
   })));
