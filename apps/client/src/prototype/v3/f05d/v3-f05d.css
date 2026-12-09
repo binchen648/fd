@@ -8,7 +8,7 @@
   width: 100%;
   height: 100%;
   display: grid;
-  grid-template-columns: 196px 204px minmax(0, 1fr) 500px;
+  grid-template-columns: clamp(200px, 12vw, 232px) clamp(216px, 13vw, 252px) minmax(0, 1fr) clamp(500px, 36.5vw, 700px);
   gap: 8px;
   padding: 6px 8px;
   border-radius: 12px;
@@ -1296,9 +1296,9 @@
 }
 
 /* ---------- Responsive Tuning (1440x900 & 1280x720) ---------- */
-@media (max-width: 1440px) {
+@media (max-width: 1520px) {
   .v3-f05d-bottom-shell {
-    grid-template-columns: 180px 190px minmax(0, 1fr) 400px;
+    grid-template-columns: 200px 216px minmax(0, 1fr) 500px;
     gap: 6px;
     padding: 5px 6px;
   }
@@ -1306,14 +1306,14 @@
     width: 132px;
   }
   .v3-f05d-id-pill {
-    max-width: 86px;
-    padding: 0 5px;
+    max-width: 96px;
+    padding: 0 6px;
   }
 }
 
-@media (max-width: 1300px) {
+@media (max-width: 1320px) {
   .v3-f05d-bottom-shell {
-    grid-template-columns: 168px 176px minmax(0, 1fr) 360px;
+    grid-template-columns: 176px 188px minmax(0, 1fr) 410px;
     gap: 6px;
     padding: 4px 6px;
   }

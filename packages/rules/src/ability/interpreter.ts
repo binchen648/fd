@@ -15176,7 +15176,13 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
       .filter(c => c.controllerPlayerId === viewerId && ['hand', 'skill'].includes(c.zone))
       .flatMap(c => [false, true].map(faceDown => {
         const classification = cardPlayClassification(s, c.instanceId);
-        const reasonCode = playFailure(s, viewerId, c.instanceId, faceDown);
+        let reasonCode = playFailure(s, viewerId, c.instanceId, faceDown);
+        if (reasonCode === 'play_requirement') {
+          const def = definition(s, c.instanceId);
+          const reqs = def ? def.playRequirements.concat(nodes(def.cardFace.requirements)).filter(req => str(req.type)) : [];
+          const failed = reqs.find(req => !condition(s, context(s, c.instanceId, ''), req));
+          if (failed?.type === 'skill_zone_mana_at_least') reasonCode = 'skill_zone_mana_at_least';
+        }
         return { cardInstanceId: c.instanceId, faceDown, ...classification, ...(reasonCode ? { reasonCode } : {}) };
       })) } : {}) };
   const d = hasPendingDecisionReadShape(r.pendingDecision) ? r.pendingDecision : undefined;
