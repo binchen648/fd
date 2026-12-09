@@ -15,7 +15,7 @@ it('strictly compiles the twelve-card Ibaraki starting deck and its printed Bers
   const rules = compileExecutableCardPack(library);
   expect(rules.decks[fixture.id]).toEqual([...sourceIds.slice(0, 10), 'basic.luck', 'basic.surveil']);
   expect(rules.cards['card.cardb6']).toMatchObject({
-    id: 'card.cardb6', name: '狂战士力量2', cardType: 'basic_attack',
+    id: 'card.cardb6', name: '力量攻击9', cardType: 'basic_attack',
     cardFace: { cost: 5, basePower: 9, attributes: ['力量'] },
   });
 });
