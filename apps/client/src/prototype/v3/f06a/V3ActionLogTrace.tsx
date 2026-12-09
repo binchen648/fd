@@ -61,7 +61,7 @@ export function V3ActionLogTrace({
   }, [logs, roundFilter]);
 
   return (
-    <div className="v3-f06a-log-root" aria-label="实时对局行动、战斗结算与回合总结">
+    <div className="v3-f06a-log-root" aria-label="实时对局行动与被动日志">
       {/* A4: Round Filter + Collapsible Round Summary */}
       <div className="v3-f06a-round-bar" data-f06a-round-bar="true">
         <div className="v3-f06a-round-pills" role="tablist" aria-label="按回合筛选日志">
