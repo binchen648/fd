@@ -377,9 +377,11 @@ it('resolves all fifteen three-color basic attacks to dedicated, existing faces'
 });
 
 it('reads printed legacy power and cost while retaining canonical basic faces', () => {
-  expect(resolveBasicAttackFace('card.carda5')).toMatchObject({ power: 7, cost: 3, attribute: '魔术' });
-  expect(resolveBasicAttackFace('card.cardq4')).toMatchObject({ power: 5, cost: 1, attribute: '迅捷' });
-  expect(resolveBasicAttackFace('basic.agility.4')).toMatchObject({ power: 4, cost: 0 });
+  expect(resolveBasicAttackFace('card.carda5')).toMatchObject({ name: '魔术攻击7', power: 7, cost: 3, attribute: '魔术' });
+  expect(resolveBasicAttackFace('card.cardb1')).toMatchObject({ name: '力量攻击2', power: 2, cost: 0, attribute: '力量' });
+  expect(resolveBasicAttackFace('card.cardq2')).toMatchObject({ name: '敏捷攻击3', power: 3, cost: 0, attribute: '迅捷' });
+  expect(resolveBasicAttackFace('card.cardq4')).toMatchObject({ name: '敏捷攻击5', power: 5, cost: 1, attribute: '迅捷' });
+  expect(resolveBasicAttackFace('basic.agility.4')).toMatchObject({ name: '敏捷攻击4', power: 4, cost: 0 });
   for (const [id, family] of [['a', 'magecraft'], ['b', 'strength'], ['q', 'agility']] as const) {
     for (const [index, power] of [2, 3, 4, 5, 7].entries()) {
       const definitionId = `card.card${id}${index + 1}`;

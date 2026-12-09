@@ -13,12 +13,12 @@ describe('V3ArcaneTablePrototype — F03 Dual-Card PlayCommitWorkspace (F03-01 ~
     expect(screen.getByRole('button', { name: '确认打出' })).toBeDisabled();
 
     // F03-02: Select 1st card -> 1/2
-    fireEvent.click(screen.getByRole('button', { name: /手牌 力量攻击 4/ }));
+    fireEvent.click(screen.getByRole('button', { name: /手牌 力量攻击4/ }));
     expect(tray.textContent).toContain('1/2');
     expect(screen.getByRole('button', { name: '确认打出' })).toBeDisabled();
 
     // F03-03 & F03-04: Select 2nd normal card -> 2/2, no 8-mana gate required
-    fireEvent.click(screen.getByRole('button', { name: /手牌 魔术攻击 5/ }));
+    fireEvent.click(screen.getByRole('button', { name: /手牌 魔术攻击5/ }));
     expect(tray.textContent).toContain('2/2');
     const gate = screen.getByLabelText('统一技能出牌门槛检查');
     expect(gate.getAttribute('data-gate-required')).toBe('false');
@@ -30,7 +30,7 @@ describe('V3ArcaneTablePrototype — F03 Dual-Card PlayCommitWorkspace (F03-01 ~
     expect(screen.getByRole('alert').textContent).toContain('不会静默覆盖');
 
     // Removing Slot A recovers cleanly to 1/2
-    fireEvent.click(screen.getByRole('button', { name: '移除槽位 A 的 力量攻击 4' }));
+    fireEvent.click(screen.getByRole('button', { name: '移除槽位 A 的 力量攻击4' }));
     expect(tray.textContent).toContain('1/2');
   });
 
@@ -39,7 +39,7 @@ describe('V3ArcaneTablePrototype — F03 Dual-Card PlayCommitWorkspace (F03-01 ~
 
     // F03-05: 1 skill card + 1 normal card -> unified 8-mana gate satisfied at 8/12
     fireEvent.click(screen.getByRole('button', { name: /从者技能 黄金鹿与暴风夜/ }));
-    fireEvent.click(screen.getByRole('button', { name: /手牌 力量攻击 4/ }));
+    fireEvent.click(screen.getByRole('button', { name: /手牌 力量攻击4/ }));
     const gate = screen.getByLabelText('统一技能出牌门槛检查');
     expect(gate.getAttribute('data-gate-required')).toBe('true');
     expect(gate.getAttribute('data-gate-satisfied')).toBe('true');
@@ -47,7 +47,7 @@ describe('V3ArcaneTablePrototype — F03 Dual-Card PlayCommitWorkspace (F03-01 ~
     expect(screen.getByRole('button', { name: '确认打出' })).not.toBeDisabled();
 
     // F03-06: Replace normal card with 2nd skill card -> STILL checked ONCE (2张技能: 8蓝)
-    fireEvent.click(screen.getByRole('button', { name: '移除槽位 B 的 力量攻击 4' }));
+    fireEvent.click(screen.getByRole('button', { name: '移除槽位 B 的 力量攻击4' }));
     fireEvent.click(screen.getByRole('button', { name: /从者技能 骑乘/ }));
     expect(gate.textContent).toContain('统一技能门槛（2张技能）：8 蓝');
     expect(gate.getAttribute('data-gate-satisfied')).toBe('true');
@@ -64,15 +64,15 @@ describe('V3ArcaneTablePrototype — F03 Dual-Card PlayCommitWorkspace (F03-01 ~
 
     // F03-08: Both cards have optional abilities (default OFF, never blocks commit)
     fireEvent.click(screen.getByRole('button', { name: /从者技能 黄金鹿与暴风夜/ }));
-    fireEvent.click(screen.getByRole('button', { name: /手牌 魔术攻击 5/ }));
+    fireEvent.click(screen.getByRole('button', { name: /手牌 魔术攻击5/ }));
 
     const preview = screen.getByLabelText('实时战力预估');
     expect(preview.textContent).toContain('PREVIEW · 非权威结算');
     expect(preview.textContent).toContain('基础 18'); // 13 + 5
     expect(preview.textContent).toContain('预计 18');
 
-    // F03-10 & F03-13: Activate non-targeted optional ability on Slot B (魔术攻击 5 -> +2 威)
-    fireEvent.click(screen.getByRole('button', { name: /Slot B 魔术攻击 5 阶段能力：不发动/ }));
+    // F03-10 & F03-13: Activate non-targeted optional ability on Slot B (魔术攻击5 -> +2 威)
+    fireEvent.click(screen.getByRole('button', { name: /Slot B 魔术攻击5 阶段能力：不发动/ }));
     expect(preview.textContent).toContain('修正 +2');
     expect(preview.textContent).toContain('预计 20');
 
@@ -95,7 +95,7 @@ describe('V3ArcaneTablePrototype — F03 Dual-Card PlayCommitWorkspace (F03-01 ~
     // F03-14: Unified Commit -> transitions through SUBMITTING animation -> updates timeline & clears slots
     fireEvent.click(screen.getByRole('button', { name: '确认打出' }));
     expect(
-      await screen.findByText(/\[原型模拟\] 一次性打出「黄金鹿与暴风夜」\+「魔术攻击 5」/),
+      await screen.findByText(/\[原型模拟\] 一次性打出「黄金鹿与暴风夜」\+「魔术攻击5」/),
     ).toBeTruthy();
     expect(screen.getByLabelText('本次双牌出牌槽位').textContent).toContain('0/2');
   });
@@ -104,8 +104,8 @@ describe('V3ArcaneTablePrototype — F03 Dual-Card PlayCommitWorkspace (F03-01 ~
     render(<V3ArcaneTablePrototype />);
 
     // F03-09: Only one card has optional ability
-    fireEvent.click(screen.getByRole('button', { name: /手牌 力量攻击 4/ }));
-    fireEvent.click(screen.getByRole('button', { name: /手牌 魔术攻击 5/ }));
+    fireEvent.click(screen.getByRole('button', { name: /手牌 力量攻击4/ }));
+    fireEvent.click(screen.getByRole('button', { name: /手牌 魔术攻击5/ }));
     const optOverview = screen.getByLabelText('可选阶段能力总览');
     expect(optOverview.textContent).toContain('可选阶段能力 (1)');
 
