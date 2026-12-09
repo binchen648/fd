@@ -1,3 +1,4 @@
+import { blocksBaseVpGain } from '../ability/andersen-story';
 import type { GameState, PlayerState, LocationId } from "../schema/game";
 import { hasActiveRuleModifier } from '../ability/interpreter';
 
@@ -260,6 +261,7 @@ function settleBattleAtLocation(
 
   // 分配战果给每名胜利者
   for (const winner of winners) {
+    if (blocksBaseVpGain(nextState,winner.playerId)) continue;
     nextState = {
       ...nextState,
       players: nextState.players.map((p) =>

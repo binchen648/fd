@@ -1,0 +1,170 @@
+{
+  "schemaVersion": "fd-card-authoring-v1",
+  "archiveType": "servant_skill_card_archive",
+  "id": "servant.jaguarman",
+  "name": "豹人",
+  "class": "Lancer",
+  "cards": [
+    {
+      "id": "servant.jaguarman.skill.sc-jaguarman-2",
+      "name": "潜伏豹子的暗黑森林",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.jaguarman"
+      },
+      "printedText": "（加强）\n被动：当你进入侦察时，可以将此牌加入攻击。\n残留：与对手战斗后，关闭此牌。若你本回合进行了移动或重新部署，此牌威力翻倍。",
+      "cardFace": {
+        "typeLabel": "力量/迅捷",
+        "attributes": [
+          "力量",
+          "迅捷"
+        ],
+        "cost": 4,
+        "basePower": 3
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "source": {
+        "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_112805_568.png",
+        "imageSha256": "fee0eae370ad6d79a1589a8dc0e9b5818fdb182decf9ce72b393adc188098e63",
+        "reviewedAgainstImage": true
+      },
+      "abilities": [
+        {
+          "id": "sc-jaguarman-2.recon-join",
+          "kind": "optional_trigger",
+          "printedClause": "被动：当你进入侦察时，可以将此牌加入攻击。",
+          "activation": {
+            "trigger": "after_controller_enters_location"
+          },
+          "conditions": [
+            {
+              "type": "event_player_is_controller"
+            },
+            {
+              "type": "event_location_is",
+              "locationId": "recon"
+            },
+            {
+              "type": "source_card_in_zone",
+              "zone": "skill"
+            }
+          ],
+          "effects": [
+            {
+              "type": "move_card",
+              "target": "this_card",
+              "to": {
+                "zone": "attack_area",
+                "owner": "controller"
+              },
+              "activate": true
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          },
+          "responseWindow": {
+            "opens": "after_controller_enters_location",
+            "order": "turn_order",
+            "passBehavior": "decline_this_window"
+          }
+        },
+        {
+          "id": "sc-jaguarman-2.close-after-opposed-combat",
+          "kind": "forced_trigger",
+          "printedClause": "残留：与对手战斗后，关闭此牌。",
+          "activation": {
+            "trigger": "after_battle_result_determined"
+          },
+          "conditions": [
+            {
+              "type": "source_active"
+            },
+            {
+              "type": "event_battlefield_equals_controller"
+            },
+            {
+              "type": "event_battle_opponent_count_at_least",
+              "count": 1
+            }
+          ],
+          "targets": [],
+          "cost": [],
+          "creates": [],
+          "ruleModifiers": [],
+          "limit": {},
+          "visibility": {},
+          "responseWindow": {},
+          "effects": [
+            {
+              "type": "close_source_card"
+            }
+          ],
+          "lifecycle": {
+            "duration": "while_active",
+            "starts": "immediate",
+            "cleanup": "remain_active"
+          },
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "sc-jaguarman-2.moved-or-redeployed-power",
+          "kind": "passive",
+          "printedClause": "若你本回合进行了移动或重新部署，此牌威力翻倍。",
+          "activation": {
+            "requiresSourceState": "active"
+          },
+          "effects": [
+            {
+              "type": "create_modifier",
+              "modifier": {
+                "type": "power_bonus",
+                "operation": "multiply",
+                "rule": "attack.currentPower",
+                "amount": 2,
+                "scope": {
+                  "subject": "source_card"
+                },
+                "duration": "this_round",
+                "sourceMustRemainActive": true
+              }
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "sc-jaguarman-2.residual-lifecycle",
+          "kind": "residual",
+          "printedClause": "残留",
+          "activation": {},
+          "effects": [],
+          "lifecycle": {
+            "starts": "immediate",
+            "duration": "while_active",
+            "cleanup": "remain_active"
+          },
+          "execution": {
+            "mode": "automatic"
+          }
+        }
+      ]
+    }
+  ],
+  "openQuestions": [
+    "Updated isolated Forest candidate: original image remains at printed power 2; owner balance amendment 3. Not registered in a pack pending Death Claw."
+  ]
+}

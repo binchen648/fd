@@ -1,0 +1,96 @@
+{
+  "schemaVersion": "fd-card-authoring-v1",
+  "archiveType": "servant_skill_card_archive",
+  "id": "servant.bradamante",
+  "name": "布拉达曼特",
+  "class": "Lancer",
+  "candidateScope": "Partial: combat Mana Ban only; Curse Guard not admitted.",
+  "cards": [
+    {
+      "id": "servant.bradamante.skill.sc-bradamante-2",
+      "name": "秀美公主的戒指",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.bradamante"
+      },
+      "printedText": "诅咒守卫-被动：每回合限一次，当一名对手使用技能时，你可以询问其是否花费2点魔力。若不花费，你不受该技能及其效果影响。\n魔禁之戒-战斗阶段：支付X点魔力，关闭一张你战斗中魔力消耗为X的魔术攻击（X不可为0）。",
+      "cardFace": {
+        "typeLabel": "宝具",
+        "attributes": [
+          "宝具"
+        ],
+        "cost": 0,
+        "basePower": 5
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/布拉达曼特.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_113130_663.png",
+        "reviewedAgainstImage": true,
+        "imageSha256": "4c28d0a644bcefbc1487e64d9277f1c03fcf66b56822b97bedd67cec5aedf574"
+      },
+      "abilities": [
+        {
+          "id": "sc-bradamante-2.magecraft-close",
+          "kind": "phase_action",
+          "printedClause": "魔禁之戒-战斗阶段：支付X点魔力，关闭一张你战斗中魔力消耗为X的魔术攻击（X不可为0）。",
+          "activation": {
+            "phase": "combat",
+            "opens": "controller_combat_action_window",
+            "requiresSourceState": "active"
+          },
+          "conditions": [],
+          "targets": [
+            {
+              "id": "spell",
+              "type": "card_instance",
+              "scope": {
+                "zone": "attack_area",
+                "owner": "any",
+                "controller": "battle_participants_at_current_battlefield"
+              },
+              "count": {
+                "min": 1,
+                "max": 1
+              },
+              "constraints": [
+                {
+                  "type": "has_attribute",
+                  "attribute": "魔术"
+                }
+              ]
+            }
+          ],
+          "cost": [],
+          "effects": [
+            {
+              "type": "pay_mana",
+              "targetRef": "spell",
+              "amount": {
+                "formulaRef": "target.currentManaCost"
+              }
+            },
+            {
+              "type": "close_cards",
+              "target": "spell"
+            }
+          ],
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ]
+    }
+  ]
+}

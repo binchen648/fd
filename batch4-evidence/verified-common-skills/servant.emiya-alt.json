@@ -1,0 +1,308 @@
+{
+  "schemaVersion": "fd-card-authoring-v1",
+  "archiveType": "servant_skill_card_archive",
+  "id": "servant.emiya-alt",
+  "name": "卫宫 (Alter)",
+  "class": "Archer",
+  "cards": [
+    {
+      "id": "servant.emiya-alt.skill.sc-emiya-alt-1",
+      "name": "单独行动",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.emiya-alt"
+      },
+      "printedText": "当你的行动顺位为当前回合前半数时（向下取整），你才能使用此牌。\n行动阶段：你获得3点战果。\n如果你本回合战斗失败，失去5点战果，此效果不能被任何方法阻止。",
+      "cardFace": {
+        "typeLabel": "特殊",
+        "attributes": [
+          "特殊"
+        ],
+        "cost": 0,
+        "basePower": 6
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        },
+        {
+          "type": "controller_seat_in_first_half"
+        }
+      ],
+      "abilities": [
+        {
+          "conditions": [
+            {
+              "type": "controller_seat_in_first_half"
+            }
+          ],
+          "targets": [],
+          "cost": [],
+          "effects": [
+            {
+              "type": "adjust_victory_points",
+              "amount": 3
+            }
+          ],
+          "creates": [],
+          "ruleModifiers": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          },
+          "id": "servant.emiya-alt.skill.sc-emiya-alt-1.gain-vp",
+          "kind": "phase_action",
+          "printedClause": "行动阶段：你获得3点战果。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window",
+            "requiresSourceState": "active"
+          }
+        },
+        {
+          "conditions": [
+            {
+              "type": "or",
+              "conditions": [
+                {
+                  "type": "exists_target",
+                  "targetRef": "source_in_skill"
+                },
+                {
+                  "type": "exists_target",
+                  "targetRef": "source_in_attack_area"
+                },
+                {
+                  "type": "exists_target",
+                  "targetRef": "source_in_hand"
+                },
+                {
+                  "type": "exists_target",
+                  "targetRef": "source_in_discard"
+                },
+                {
+                  "type": "exists_target",
+                  "targetRef": "source_in_deck"
+                },
+                {
+                  "type": "exists_target",
+                  "targetRef": "source_in_removed_from_game"
+                }
+              ]
+            }
+          ],
+          "targets": [
+            {
+              "id": "source_in_skill",
+              "type": "card_instance",
+              "scope": {
+                "zone": "skill",
+                "owner": "any",
+                "controller": "any"
+              },
+              "count": {
+                "min": 0,
+                "max": 1
+              },
+              "constraints": [
+                {
+                  "type": "not",
+                  "condition": {
+                    "type": "not_source_card"
+                  }
+                },
+                {
+                  "type": "played_this_round"
+                }
+              ]
+            },
+            {
+              "id": "source_in_attack_area",
+              "type": "card_instance",
+              "scope": {
+                "zone": "attack_area",
+                "owner": "any",
+                "controller": "any"
+              },
+              "count": {
+                "min": 0,
+                "max": 1
+              },
+              "constraints": [
+                {
+                  "type": "not",
+                  "condition": {
+                    "type": "not_source_card"
+                  }
+                },
+                {
+                  "type": "played_this_round"
+                }
+              ]
+            },
+            {
+              "id": "source_in_hand",
+              "type": "card_instance",
+              "scope": {
+                "zone": "hand",
+                "owner": "any",
+                "controller": "any"
+              },
+              "count": {
+                "min": 0,
+                "max": 1
+              },
+              "constraints": [
+                {
+                  "type": "not",
+                  "condition": {
+                    "type": "not_source_card"
+                  }
+                },
+                {
+                  "type": "played_this_round"
+                }
+              ]
+            },
+            {
+              "id": "source_in_discard",
+              "type": "card_instance",
+              "scope": {
+                "zone": "discard",
+                "owner": "any",
+                "controller": "any"
+              },
+              "count": {
+                "min": 0,
+                "max": 1
+              },
+              "constraints": [
+                {
+                  "type": "not",
+                  "condition": {
+                    "type": "not_source_card"
+                  }
+                },
+                {
+                  "type": "played_this_round"
+                }
+              ]
+            },
+            {
+              "id": "source_in_deck",
+              "type": "card_instance",
+              "scope": {
+                "zone": "deck",
+                "owner": "any",
+                "controller": "any"
+              },
+              "count": {
+                "min": 0,
+                "max": 1
+              },
+              "constraints": [
+                {
+                  "type": "not",
+                  "condition": {
+                    "type": "not_source_card"
+                  }
+                },
+                {
+                  "type": "played_this_round"
+                }
+              ]
+            },
+            {
+              "id": "source_in_removed_from_game",
+              "type": "card_instance",
+              "scope": {
+                "zone": "removed_from_game",
+                "owner": "any",
+                "controller": "any"
+              },
+              "count": {
+                "min": 0,
+                "max": 1
+              },
+              "constraints": [
+                {
+                  "type": "not",
+                  "condition": {
+                    "type": "not_source_card"
+                  }
+                },
+                {
+                  "type": "played_this_round"
+                }
+              ]
+            }
+          ],
+          "cost": [],
+          "effects": [
+            {
+              "type": "adjust_victory_points",
+              "amount": -5
+            }
+          ],
+          "creates": [],
+          "ruleModifiers": [
+            {
+              "id": "unpreventable-loss",
+              "operation": "ignore",
+              "rule": "effect_prevention",
+              "priority": {
+                "tier": "explicit_exception"
+              }
+            }
+          ],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {
+            "type": "per_round",
+            "uses": 1,
+            "scope": "this_card"
+          },
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          },
+          "id": "servant.emiya-alt.skill.sc-emiya-alt-1.loss-penalty",
+          "kind": "forced_trigger",
+          "printedClause": "如果你本回合战斗失败，失去5点战果，此效果不能被任何方法阻止。",
+          "activation": {
+            "trigger": "after_controller_loses_battle"
+          }
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/卫宫(Alter.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-10-30_192733_130.png",
+        "imageIndex": 4,
+        "reviewedAgainstImage": true,
+        "imageSha256": "ed44780ea7dd9ed5d4d6738a848992fa31f09e16d49deb686c17740562a0e934"
+      }
+    }
+  ],
+  "openQuestions": [
+    "尚未接入 servant.emiya-alt.skill.sc-emiya-alt-2（无限剑制）",
+    "尚未接入 servant.emiya-alt.skill.sc-emiya-alt-3（干将·莫邪）"
+  ],
+  "resolvedQuestions": [
+    "单独行动复用现有目标not_source_card取反与played_this_round，逐实例识别已实际打出的来源，不借用控制者共享标记；源牌关闭后仍执行当回合失败惩罚。"
+  ],
+  "adapterNotes": [
+    "本包为部分技能，不是完整从者包。"
+  ],
+  "candidateScope": "One shared printed skill only; not a complete servant or registered pack."
+}

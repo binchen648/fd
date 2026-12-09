@@ -1031,12 +1031,18 @@ describe('complex servant skill regressions', () => {
     expect(state.players[0]!.vp).toBe(3);
 
     state.abilityRuntime!.preventEffects = true;
+    const battlefieldId = 'miyama_town';
+    const battlePhaseResolutionId = `battle-phase:${state.round.roundNumber}`;
+    const battleId = `${battlePhaseResolutionId}:battle:${battlefieldId}:1`;
+    const resultId = `${battleId}:result`;
+    state.round.activePhase = 'battle';
     rules.processAbilityEvent(state, {
-      id: 'tomoe-loss',
-      type: 'after_controller_loses_battle',
-      playerId: 'p1',
+      id: resultId, resultId, battleId, battlePhaseResolutionId, battlefieldId,
+      type: 'after_battle_result_determined', locationId: battlefieldId,
+      battleParticipantIds: ['p1','p2'],
       battleResult: { winners: ['p2'], loserIds: ['p1'] },
     });
+    state.round.activePhase = 'action';
     expect(state.players[0]!.vp).toBe(0);
     expect(state.abilityRuntime!.events.some((event) => event.type === 'effect_resolved' && event.unpreventable)).toBe(true);
 

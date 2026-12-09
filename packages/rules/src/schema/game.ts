@@ -147,6 +147,8 @@ export interface BattleResultState {
   vpReward: number;
   baseVpPerWinner?: number;
   eventVpPool?: number;
+  /** Printed values of event cards actually included at battle reward calculation. Server-only. */
+  battleEventPrintedVp?: number[];
   competitionVpPool?: number;
   vpAdjustments?: VpAdjustment[];
   /** Winners with a weaker individual attack sharing an effective attribute with an opponent attack. */

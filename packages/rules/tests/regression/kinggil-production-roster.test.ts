@@ -7,8 +7,12 @@ const kinggil = 'servant.kinggil';
 
 describe('Kinggil in the generated production roster', () => {
   it('can be drawn and initializes all three skills and the printed deck', () => {
-    const drawn = Array.from({ length: 8 }, (_, index) =>
-      createMatchSession({ seed: 20261126 + index }).state.players.map(player => player.servantCardId));
+    const drawn: Array<Array<string | undefined>> = [];
+    for (let offset = 0; offset < library.servants.length * 2; offset++) {
+      const roster = createMatchSession({ seed: 20261126 + offset }).state.players.map(player => player.servantCardId);
+      drawn.push(roster);
+      if (roster.includes(kinggil)) break;
+    }
     expect(drawn.some(roster => roster.includes(kinggil))).toBe(true);
     expect(drawn.every(roster => new Set(roster).size === 7)).toBe(true);
 

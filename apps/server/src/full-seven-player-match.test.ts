@@ -26,6 +26,7 @@ class SeatSocket {
  async close(){if(this.socket.readyState===WebSocket.CLOSED)return;await new Promise<void>(resolve=>{this.socket.once('close',()=>resolve());this.socket.close();});}
 }
 
+// Seven real clients synchronously receive projections for every action through round 11.
 it('plays an unmodified seven-seat production game over HTTP/WS through save/restore and final outcome',async()=>{
  const server=createMatchServer();const port=await server.listen(0),base=`http://127.0.0.1:${port}`;const roomId='full-wire-match';let sockets:SeatSocket[]=[];
  const credentials:RoomHttpResponse[]=[];
