@@ -41,6 +41,11 @@ import { V3Zone2CollapsiblePanel } from './f05d/V3Zone2CollapsiblePanel';
 import { V3UnifiedSkillGrid } from './f05d/V3UnifiedSkillGrid';
 import { V3DynamicHandFan } from './f05d/V3DynamicHandFan';
 import {
+  isHiddenSecretCard,
+  isPortraitOnlyAsset,
+  resolveF05DSkillDisplayMeta,
+} from './f05d/f05d-card-meta';
+import {
   isCardTokenTargetWindow,
   partitionResidualCards,
   resolveAuthoritativeCardManaCost,
@@ -82,33 +87,73 @@ export function V3CardInspector({
 }) {
   const card = cardId ? cardsById.get(cardId) : undefined;
   useEffect(() => { if (cardId && !card) onClose(); }, [cardId, card, onClose]);
+  useEffect(() => {
+    if (!card) return undefined;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [card, onClose]);
   if (!card) return null;
-  const authoritativeCost = resolveAuthoritativeCardManaCost(card);
-  return <div className="v3-inspector-backdrop" role="dialog" aria-modal="true" onClick={onClose}>
-    <div className="v3-inspector-card" onClick={event=>event.stopPropagation()}>
-      <button type="button" className="v3-inspector-card__close" onClick={onClose}>✕</button>
-      <div className="v3-inspector-card__media">
-        {card.imageUrl ? <FdImage src={card.imageUrl} alt={card.name} className="v3-inspector-card__art" /> : <TarotCardBackSvg />}
-      </div>
-      <div className="v3-inspector-card__details">
-        <div className="v3-inspector-card__kicker">
-          <span>{card.cardType}</span><span>{card.visibility}</span>
-          {authoritativeCost !== undefined && <span>费 {authoritativeCost}</span>}
-          <V3CardPower card={card} />
-          {card.keywords && card.keywords.length>0 && <span>{card.keywords.join(' / ')}</span>}
+  const hidden = isHiddenSecretCard(card);
+  const portraitOnly = !hidden && isPortraitOnlyAsset(card);
+  const meta = hidden
+    ? null
+    : resolveF05DSkillDisplayMeta(card, [], {
+        group: card.cardType.includes('御主') ? 'master' : 'servant',
+        isSpectator: true,
+      });
+  const safeName = hidden ? '暗置卡牌' : card.name;
+  const safeRules = hidden ? '此牌当前为暗置未公开状态，公开前不展示卡面与规则内容。' : card.rulesSummaryZh;
+  return (
+    <div
+      className="v3-inspector-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-label={`检视卡牌：${safeName}`}
+      onClick={onClose}
+    >
+      <div className="v3-inspector-card" onClick={(event) => event.stopPropagation()}>
+        <button
+          type="button"
+          className="v3-inspector-card__close"
+          aria-label="关闭卡牌检视"
+          onClick={onClose}
+        >
+          ✕
+        </button>
+        <div className="v3-inspector-card__media">
+          {!hidden && card.imageUrl ? (
+            <FdImage src={card.imageUrl} alt={safeName} className="v3-inspector-card__art v3-f05d-contain-art" />
+          ) : (
+            <TarotCardBackSvg />
+          )}
         </div>
-        <h3 className="v3-inspector-card__title">{card.name}</h3>
-        <p className="v3-inspector-card__rules">{card.rulesSummaryZh}</p>
-        {card.residual?.isResidual && (
-          <V3ResidualFourTuplePanel
-            residual={card.residual}
-            playerLabelById={playerLabelById ?? new Map()}
-            locationLabelById={locationLabelById ?? new Map()}
-          />
-        )}
+        <div className="v3-inspector-card__details v3-f05d-inspector-scroll">
+          <div className="v3-inspector-card__kicker">
+            <span>{hidden ? '未公开' : card.cardType}</span>
+            <span>{card.visibility}</span>
+            {portraitOnly && <span>角色立绘</span>}
+            {!hidden && meta?.manaCostLabel && <span>{meta.manaCostLabel}</span>}
+            {!hidden && meta?.powerLabel && <V3CardPower card={card} />}
+            {!hidden && card.keywords && card.keywords.length > 0 && (
+              <span>{card.keywords.join(' / ')}</span>
+            )}
+          </div>
+          <h3 className="v3-inspector-card__title">{safeName}</h3>
+          <p className="v3-inspector-card__rules">{safeRules}</p>
+          {!hidden && card.residual?.isResidual && (
+            <V3ResidualFourTuplePanel
+              residual={card.residual}
+              playerLabelById={playerLabelById ?? new Map()}
+              locationLabelById={locationLabelById ?? new Map()}
+            />
+          )}
+        </div>
       </div>
     </div>
-  </div>;
+  );
 }
 
 function createLiveSevenPlayerRoom(
