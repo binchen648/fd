@@ -1,3 +1,4 @@
+import { blocksBaseVpGain } from '../ability/andersen-story';
 import type { GameState, PlayerScoringBreakdown } from "../schema/game";
 import type { ResolverResult } from "./resolver-contracts";
 
@@ -66,7 +67,7 @@ export function applyOccupiedLocationRewards(state: GameState): ResolverResult {
     let vpDelta = 0;
     const reasons: PlayerScoringBreakdown["reasons"] = [];
 
-    if (location.rewardHooks.includes("location_rewards") && location.vpRewardRules?.location) {
+    if (!blocksBaseVpGain(state,player.id) && location.rewardHooks.includes("location_rewards") && location.vpRewardRules?.location) {
       vpDelta += location.vpRewardRules.location;
       reasons.push({
         source: "location_vp",
@@ -75,7 +76,7 @@ export function applyOccupiedLocationRewards(state: GameState): ResolverResult {
       });
     }
 
-    if (location.rewardHooks.includes("recon_rewards") && location.vpRewardRules?.recon) {
+    if (!blocksBaseVpGain(state,player.id) && location.rewardHooks.includes("recon_rewards") && location.vpRewardRules?.recon) {
       vpDelta += location.vpRewardRules.recon;
       reasons.push({
         source: "recon_vp",
@@ -164,9 +165,10 @@ export function applyBattleScoring(state: GameState): ResolverResult {
     let vpDelta = 0;
     const reasons: PlayerScoringBreakdown["reasons"] = [];
 
+    const blockBaseVp = blocksBaseVpGain(state,player.id);
     for (const result of state.battleResults) {
       const winnerPlayerIds = result.winnerPlayerIds ?? (result.winnerPlayerId ? [result.winnerPlayerId] : []);
-      if (winnerPlayerIds.includes(player.id)) {
+      if (!blockBaseVp && winnerPlayerIds.includes(player.id)) {
         const reward = result.vpReward * battleWinVpMultiplier(state, player.id);
         vpDelta += reward;
         reasons.push({
@@ -181,7 +183,9 @@ export function applyBattleScoring(state: GameState): ResolverResult {
       }
 
       for (const vpAdjustment of result.vpAdjustments ?? []) {
-        if (vpAdjustment.playerId !== player.id) {
+        if (vpAdjustment.playerId !== player.id || (blockBaseVp && vpAdjustment.delta > 0 &&
+          ((vpAdjustment.source === 'competition_vp' && vpAdjustment.label === result.battlefieldId + '.competition') ||
+           (vpAdjustment.source === 'location_vp' && vpAdjustment.label === result.battlefieldId + '.location')))) {
           continue;
         }
 

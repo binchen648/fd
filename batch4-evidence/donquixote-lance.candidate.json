@@ -1,0 +1,140 @@
+{
+  "schemaVersion": "fd-card-authoring-v1",
+  "archiveType": "servant_skill_card_archive",
+  "id": "servant.donquixote",
+  "name": "堂吉诃德",
+  "class": "Lancer",
+  "cards": [
+    {
+      "id": "servant.donquixote.skill.sc-donquixote-1",
+      "name": "献给公主之枪",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.donquixote"
+      },
+      "printedText": "【真名解放】\n愚者之勇-若你战败，此牌魔力消耗与威力+3直至游戏结束（至多+12）。\n向风车的冲锋-行动阶段：若你独自位于一处战场，获得该战场的竞争战果。",
+      "cardFace": {
+        "typeLabel": "宝具/力量",
+        "attributes": [
+          "宝具",
+          "力量"
+        ],
+        "cost": 0,
+        "basePower": 6
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "id": "sc-donquixote-1.reveal",
+          "kind": "declaration_reveal",
+          "printedClause": "【真名解放】",
+          "activation": {
+            "trigger": "on_use_declared",
+            "requiresSourceState": "active"
+          },
+          "effects": [
+            {
+              "type": "reveal_information",
+              "subject": "controller.servant",
+              "scope": "servant_package"
+            }
+          ],
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "sc-donquixote-1.charge",
+          "kind": "phase_action",
+          "printedClause": "向风车的冲锋-行动阶段：若你独自位于一处战场，获得该战场的竞争战果。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window",
+            "requiresSourceState": "active"
+          },
+          "conditions": [
+            {
+              "type": "controller_alone_at_battlefield"
+            },
+            {
+              "type": "gt",
+              "left": {
+                "var": "controller.location_competition_vp"
+              },
+              "right": 0
+            }
+          ],
+          "effects": [
+            {
+              "type": "branch",
+              "branches": [
+                {
+                  "if": {
+                    "type": "gt",
+                    "left": {
+                      "var": "controller.location_competition_vp"
+                    },
+                    "right": 0
+                  },
+                  "then": [
+                    {
+                      "type": "adjust_victory_points",
+                      "amount": {
+                        "var": "controller.location_competition_vp"
+                      },
+                      "player": "controller"
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "sc-donquixote-1.fools-courage",
+          "kind": "forced_trigger",
+          "printedClause": "愚者之勇-若你战败，此牌魔力消耗与威力+3直至游戏结束（至多+12）。",
+          "activation": {
+            "trigger": "after_controller_loses_battle",
+            "requiresSourceState": "active"
+          },
+          "effects": [
+            {
+              "type": "increment_source_permanent_power",
+              "amount": 3,
+              "maxBonus": 12
+            }
+          ],
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/堂吉诃德.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_113501_206.png",
+        "imageSha256": "eed05d2c7189e1aa705b0e1a2940b6789cc4551c9df1f5b2eb9a9e093d3a3296",
+        "reviewedAgainstImage": true
+      }
+    }
+  ],
+  "openQuestions": [
+    "Complete Lance only. The servant passive about printed event VP remains out of scope. Not pack-registered."
+  ]
+}

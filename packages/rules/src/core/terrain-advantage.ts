@@ -1,3 +1,4 @@
+import { cardTextSuppressionSource } from '../ability/interpreter';
 import type { GameState } from '../schema/game';
 import type { LocationId } from '../schema/location';
 import { getLocationById } from './map-engine';
@@ -23,7 +24,7 @@ function hasActiveBasicCardAtBattlefield(
     card.controllerPlayerId === playerId &&
     state.abilityRuntime?.pack.cards[card.definitionId]?.abilities.some((ability) =>
       ability.ruleModifiers.some((modifier) => modifier.rule === rule)) &&
-    card.zone === 'attack_area' &&
+    card.zone === 'attack_area' && !cardTextSuppressionSource(state,card.instanceId) &&
     state.players.some((player) => player.id === playerId && player.locationId === battlefieldId) &&
     state.abilityRuntime?.cardState[card.instanceId]?.active === true &&
     state.abilityRuntime.cardState[card.instanceId]?.faceDown !== true);

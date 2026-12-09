@@ -1,0 +1,126 @@
+{
+  "schemaVersion": "fd-card-authoring-v1",
+  "archiveType": "servant_skill_card_archive",
+  "id": "servant.jaguarman",
+  "name": "豹人",
+  "class": "Lancer",
+  "sourcePolicy": {
+    "priority": [
+      "original_card_image",
+      "chm_association",
+      "final_rules",
+      "ocr_draft"
+    ]
+  },
+  "publicInformation": {
+    "overviewImage": "D:/fd/chm-extract/图包/ScreenShot_2025-11-01_112756_383.png",
+    "htmPath": "D:/fd/chm-extract/豹人.htm"
+  },
+  "cards": [
+    {
+      "id": "servant.jaguarman.skill.sc-jaguarman-1",
+      "name": "战斗续行",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.jaguarman"
+      },
+      "printedText": "行动阶段：移动至除魔术工房外的任意地点。",
+      "cardFace": {
+        "typeLabel": "迅捷/特殊",
+        "attributes": [
+          "迅捷",
+          "特殊"
+        ],
+        "cost": 3,
+        "basePower": 5
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "id": "sc-jaguarman-1.battle-continuation",
+          "kind": "phase_action",
+          "printedClause": "行动阶段：移动至除魔术工房外的任意地点。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window",
+            "requiresSourceState": "active"
+          },
+          "conditions": [],
+          "targets": [
+            {
+              "id": "destination",
+              "type": "location",
+              "count": {
+                "min": 1,
+                "max": 1
+              },
+              "scope": {
+                "board": "current"
+              },
+              "constraints": [
+                {
+                  "type": "any_enabled_location"
+                },
+                {
+                  "type": "not_location_kind",
+                  "locationKind": "workshop"
+                }
+              ]
+            }
+          ],
+          "effects": [
+            {
+              "type": "move_player",
+              "player": "controller",
+              "to": "destination"
+            }
+          ],
+          "cost": [],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/豹人.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-10-30_192743_490.png",
+        "imageIndex": 3,
+        "reviewedAgainstImage": true,
+        "imageSha256": "7a3b35327308a287331fc1012583f0678948b9112d7ae7e15b2baa8993ac30a8"
+      }
+    }
+  ],
+  "userConfirmedInterpretations": [],
+  "resolvedQuestions": [
+    "本张技能按原图核对，HTM实际包含同一张公共技能图；不按HTM顺序推测技能ID。",
+    "复用已验证公共技能字段，不新增effect、condition、selector或读点。",
+    "使用原图名称；参考档案的Class后缀是索引别名，不另加卡面效果。"
+  ],
+  "openQuestions": [
+    "尚未接入 servant.jaguarman.skill.sc-jaguarman-2（潜伏豹子的暗黑森林）：需核原图及已有JSON/handler后再评审，本批不推定缺少字段。",
+    "尚未接入 servant.jaguarman.skill.sc-jaguarman-3（无可逃脱死亡钩爪）：需核原图及已有JSON/handler后再评审，本批不推定缺少字段。"
+  ],
+  "adapterNotes": [
+    "本包只接入1张已审公共技能，不是完整从者包；其余技能不生成空ability占位。",
+    "独立候选通道，不注册playtest生产包。",
+    "本批仅数据、测试与审计材料，冻结引擎热点不改动。"
+  ],
+  "candidateScope": "One shared printed skill only; not a complete servant or registered pack."
+}

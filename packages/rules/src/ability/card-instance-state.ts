@@ -1,3 +1,5 @@
+import { brynMultiplier } from './brynhildr-bond';
+import { retainedAttackAttributes } from './interpreter';
 import { conditionalRevealedSourceAttributes } from './revealed-card-mechanics';
 import { isActiveCardSource } from '../core/card-source-state';
 import { effectiveCardDefinition } from './temporary-attacks';
@@ -38,7 +40,9 @@ export function getEffectiveCardAttributes(state: GameState, cardInstanceId: str
       }
     }
   }
-  return [...new Set([...base,...gained,...passiveGranted,...conditionalRevealedSourceAttributes(state, cardInstanceId)])];
+  const effective=[...base,...gained,...passiveGranted,...conditionalRevealedSourceAttributes(state, cardInstanceId)];
+  const transformed=brynMultiplier(state,card)===2 ? [...effective.filter(a=>a!=='迅捷'),'力量'] : effective;
+  return retainedAttackAttributes(state,card,[...new Set(transformed)]);
 }
 
 /** Reverse/attribute transforms are physical-card state and expire whenever that card leaves board zones. */

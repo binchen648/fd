@@ -27,7 +27,9 @@ describe('P3-E04-A111 current-main execution matrix', () => {
       'servant.saber.skill.sc-saber-1', 'servant.sitonai.skill.sc-sitonai-3',
       'servant.tristan.skill.sc-tristan-3', 'servant.vlad.skill.sc-vlad-3',
     ];
-    expect(matrix.missingGeneratedRegistryIds).toHaveLength(65);
+    // Batch four adds 13 of the accepted identities to the generated registry.
+    // It does not change the frozen acceptance numerator or denominator.
+    expect(matrix.missingGeneratedRegistryIds).toHaveLength(52);
     for (const id of batch3RegistryIds) {
       expect(matrix.identities.find(entry => entry.canonicalIdentityId === id)?.generatedRegistryPresent).toBe(true);
     }

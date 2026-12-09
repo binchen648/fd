@@ -81,9 +81,14 @@ describe('Selective servant production intake on the real seven-seat roster', ()
     const session = createMatchSession({ seed: 20261129, startingServantIds: roster });
     expect(session.state.players.some(player => player.servantCardId === 'servant.shuten')).toBe(true);
     const deckSizes = Object.fromEntries(session.state.players.map(player => [player.id, 12]));
-    expect(session.state.modeState?.shutenStartingDeckSizes).toEqual(deckSizes);
-    expect(restoreMatchSession(JSON.parse(JSON.stringify(session.serializeSession()))).state.modeState?.shutenStartingDeckSizes)
-      .toEqual(deckSizes);
+    expect(session.state.abilityRuntime?.shutenStartingDeckSizes).toEqual(deckSizes);
+    const restored = restoreMatchSession(JSON.parse(JSON.stringify(session.serializeSession())));
+    expect(restored.state.abilityRuntime?.shutenStartingDeckSizes).toEqual(deckSizes);
+  });
+  it('does not record starting deck sizes when Shuten is not selected', () => {
+    const session = createMatchSession({ seed: 20261129, startingServantIds: referenceSevenServants });
+    expect(session.state.abilityRuntime?.shutenStartingDeckSizes).toBeUndefined();
+    expect(restoreMatchSession(session.serializeSession()).state.abilityRuntime?.shutenStartingDeckSizes).toBeUndefined();
   });
   it.each(incoming)('%s initializes its exact printed skills/deck, projects and restores through normal production', (id) => {
     const archive=JSON.parse(readFileSync(`data/authoring/servants/${id}.json`,'utf8'));

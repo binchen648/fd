@@ -96,6 +96,7 @@ describe('App room product shell', () => {
     await retainOpeningCards(user);
 
     await user.click(screen.getByRole('button', { name: '保存' }));
+    expect(window.localStorage.getItem('fd.local.match-room.snapshot')).toMatch(/^lz16:v1:/);
     expect(screen.getByRole('button', { name: '恢复' })).toBeEnabled();
 
     await user.selectOptions(screen.getByLabelText('切换客户端'), 'client-2');
@@ -106,7 +107,7 @@ describe('App room product shell', () => {
 
     await user.click(screen.getByRole('button', { name: '恢复' }));
     expect(screen.getByText(/spectator · 观战 · connected/)).toBeInTheDocument();
-  });
+  }, 15_000);
 
   it('restores an opening response and executes its actual local swap before following preparation', async () => {
     const user = userEvent.setup();

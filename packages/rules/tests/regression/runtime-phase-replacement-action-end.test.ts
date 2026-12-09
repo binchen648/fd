@@ -76,10 +76,10 @@ describe('canonical phase replacement and own action-end settlement',()=>{
  });
  it('automatic advancement consumes the same own-turn-end ledger',()=>{const s=setup();install(s);actionPhase(s);expect(s.dispatchPlayerAction('p1',replacement(s)).ok).toBe(true);expect(s.dispatchPlayerAction('p1',{type:'skip_normal_move'}).ok).toBe(true);expect(s.dispatchPlayerAction('p1',{type:'complete_empty_regular_play'}).ok).toBe(true);s.advanceToNextDecision();expect(s.state.players[0]!.vp).toBe(7);expect(s.state.round.prioritySeat).toBe(2);});
  it('does not advance or settle an incomplete action turn through the automatic entry',()=>{const s=setup();install(s);actionPhase(s);expect(s.dispatchPlayerAction('p1',replacement(s)).ok).toBe(true);const before=s.getState();s.advanceToNextDecision();expect(s.getState()).toEqual(before);});
- it('keeps the canonical forced loss penalty active even while the old phase action is replaced',()=>{
+ it('does not apply a forced loss penalty without a canonical battle result while the phase action is replaced',()=>{
   const s=setup();install(s);actionPhase(s);const canonical=s.state.abilityRuntime!.pack.cards['servant.euryale.skill.sc-euryale-1']!;
   const penalty=canonical.abilities.find(a=>a.kind==='forced_trigger')!;s.state.players[0]!.vp=10;const before=s.state.players[0]!.vp;
-  executeAbility(s.state,{controllerId:'p1',sourceCardId:target,abilityId:penalty.id,variables:{},selections:{}});expect(s.state.players[0]!.vp).toBe(before-5);
+  executeAbility(s.state,{controllerId:'p1',sourceCardId:target,abilityId:penalty.id,variables:{},selections:{}});expect(s.state.players[0]!.vp).toBe(before);
  });
  it('preserves the original loss penalty after the replacement was used and the physical card removed',()=>{
   const s=setup();install(s);actionPhase(s);expect(s.dispatchPlayerAction('p1',replacement(s)).ok).toBe(true);expect(end(s).ok).toBe(true);

@@ -1,0 +1,508 @@
+{
+  "schemaVersion": "fd-card-authoring-v1",
+  "archiveType": "servant_skill_card_archive",
+  "id": "servant.kagetora",
+  "name": "长尾景虎",
+  "class": "Lancer",
+  "sourcePolicy": {
+    "priority": [
+      "original_card_image",
+      "chm_association",
+      "final_rules",
+      "ocr_draft"
+    ]
+  },
+  "publicInformation": {
+    "overviewImage": "D:/fd/chm-extract/图包/ScreenShot_2025-11-01_113541_438.png",
+    "htmPath": "D:/fd/chm-extract/长尾景虎.htm"
+  },
+  "cards": [
+    {
+      "id": "servant.kagetora.skill.sc-kagetora-1",
+      "name": "毗沙门天",
+      "owner": {
+        "type": "servant",
+        "id": "servant.kagetora"
+      },
+      "cardType": "servant_skill",
+      "printedText": "【真名解放】\n武运在天-战斗阶段结束后，选择一名不拥有你的【裁决者令咒】且输掉战斗的其他玩家，他获得一枚你的【裁决者令咒】。若他获得了，你获得1点战果。你视为被该拥有者束缚，他能于自己的回合对你使用此【裁决者令咒】。",
+      "cardFace": {
+        "typeLabel": "特殊",
+        "attributes": [
+          "特殊"
+        ],
+        "cost": 3,
+        "basePower": 7
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/长尾景虎.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_113546_943.png",
+        "imageSha256": "2554f37b708a652ddd7bd913d9624b0bc776506d017c6b037a20d986967ec861",
+        "reviewedAgainstImage": true
+      },
+      "abilities": [
+        {
+          "id": "sc-kagetora-1.reveal",
+          "kind": "declaration_reveal",
+          "printedClause": "【真名解放】",
+          "activation": {
+            "trigger": "on_use_declared",
+            "requiresSourceState": "active"
+          },
+          "effects": [
+            {
+              "type": "reveal_information",
+              "subject": "controller.servant",
+              "scope": "servant_package"
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "sc-kagetora-1.grant-ruler-seal",
+          "kind": "forced_trigger",
+          "printedClause": "武运在天-战斗阶段结束后，选择一名不拥有你的【裁决者令咒】且输掉战斗的其他玩家，他获得一枚你的【裁决者令咒】。若他获得了，你获得1点战果。你视为被该拥有者束缚，他能于自己的回合对你使用此【裁决者令咒】。",
+          "activation": {
+            "trigger": "after_battle_ended",
+            "requiresSourceState": "active"
+          },
+          "targets": [
+            {
+              "id": "seal_recipient",
+              "type": "player",
+              "selector": "battle_loser_without_source_ruler_seal",
+              "count": {
+                "min": 1,
+                "max": 1
+              }
+            }
+          ],
+          "effects": [
+            {
+              "type": "grant_ruler_seals",
+              "target": "seal_recipient"
+            },
+            {
+              "type": "adjust_victory_points",
+              "amount": 1
+            }
+          ],
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "servant.kagetora.skill.sc-kagetora-2",
+      "name": "毗天八相车悬之阵",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.kagetora"
+      },
+      "printedText": "被动：当你移动之后，你可以打出一张攻击。\n被动：你可以花费同时拥有8点及以上魔力和你的【裁决者令咒】的玩家的魔力来支付你攻击消耗的三分之一（向上取整）。\n打出时：打出一张基本威力3及以下的攻击。",
+      "cardFace": {
+        "typeLabel": "宝具",
+        "attributes": [
+          "特殊",
+          "宝具"
+        ],
+        "cost": 6,
+        "basePower": 8
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "id": "sc-kagetora-2.play-at-most-three",
+          "kind": "forced_trigger",
+          "printedClause": "打出时：打出一张基本威力3及以下的攻击。",
+          "activation": {
+            "trigger": "on_card_played",
+            "requiresSourceState": "active"
+          },
+          "conditions": [
+            {
+              "type": "exists_target",
+              "targetRef": "hand-attack"
+            }
+          ],
+          "targets": [
+            {
+              "id": "hand-attack",
+              "type": "card_instance",
+              "scope": {
+                "zone": [
+                  "hand",
+                  "skill"
+                ],
+                "owner": "controller",
+                "controller": "self"
+              },
+              "count": {
+                "min": 1,
+                "max": 1
+              },
+              "visibility": "private_to_controller",
+              "constraints": [
+                {
+                  "type": "is_attack"
+                },
+                {
+                  "type": "base_power_at_most",
+                  "value": 3
+                }
+              ]
+            }
+          ],
+          "effects": [
+            {
+              "type": "play_selected_cards",
+              "target": "hand-attack",
+              "face": "face_up"
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "sc-kagetora-2.after-move",
+          "kind": "optional_trigger",
+          "printedClause": "被动：当你移动之后，你可以打出一张攻击。",
+          "activation": {
+            "trigger": "after_controller_enters_location"
+          },
+          "targets": [
+            {
+              "id": "biten-move-attack",
+              "type": "card_instance",
+              "scope": {
+                "zone": [
+                  "hand",
+                  "skill"
+                ],
+                "owner": "controller",
+                "controller": "self"
+              },
+              "count": {
+                "min": 1,
+                "max": 1
+              },
+              "visibility": "private_to_controller",
+              "constraints": [
+                {
+                  "type": "is_attack"
+                }
+              ]
+            },
+            {
+              "id": "biten-move-face",
+              "type": "choice",
+              "options": [
+                {
+                  "id": "明置"
+                },
+                {
+                  "id": "暗置"
+                }
+              ],
+              "count": {
+                "min": 1,
+                "max": 1
+              }
+            }
+          ],
+          "effects": [
+            {
+              "type": "play_selected_cards",
+              "target": "biten-move-attack"
+            }
+          ],
+          "responseWindow": {
+            "opens": "after_controller_enters_location",
+            "order": "turn_order",
+            "passBehavior": "decline_this_window"
+          },
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "sc-kagetora-2.share-mana",
+          "kind": "passive",
+          "printedClause": "被动：你可以花费同时拥有8点及以上魔力和你的【裁决者令咒】的玩家的魔力来支付你攻击消耗的三分之一（向上取整）。",
+          "activation": {},
+          "effects": [
+            {
+              "type": "share_attack_mana_cost"
+            }
+          ],
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/长尾景虎.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_113552_775.png",
+        "imageSha256": "93a88c772b93d8fb8ab4e6c3d94b12fc216afcc2a777cd3427559349267e3952",
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "servant.kagetora.skill.sc-kagetora-3",
+      "name": "战斗续行",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.kagetora"
+      },
+      "printedText": "行动阶段：移动至除魔术工房外的任意地点。",
+      "cardFace": {
+        "typeLabel": "迅捷/特殊",
+        "attributes": [
+          "迅捷",
+          "特殊"
+        ],
+        "cost": 3,
+        "basePower": 5
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "id": "sc-kagetora-3.battle-continuation",
+          "kind": "phase_action",
+          "printedClause": "行动阶段：移动至除魔术工房外的任意地点。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window",
+            "requiresSourceState": "active"
+          },
+          "conditions": [],
+          "targets": [
+            {
+              "id": "destination",
+              "type": "location",
+              "count": {
+                "min": 1,
+                "max": 1
+              },
+              "scope": {
+                "board": "current"
+              },
+              "constraints": [
+                {
+                  "type": "any_enabled_location"
+                },
+                {
+                  "type": "not_location_kind",
+                  "locationKind": "workshop"
+                }
+              ]
+            }
+          ],
+          "effects": [
+            {
+              "type": "move_player",
+              "player": "controller",
+              "to": "destination"
+            }
+          ],
+          "cost": [],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/长尾景虎.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-10-30_192743_490.png",
+        "imageIndex": 2,
+        "reviewedAgainstImage": true,
+        "imageSha256": "7a3b35327308a287331fc1012583f0678948b9112d7ae7e15b2baa8993ac30a8"
+      }
+    },
+    {
+      "name": "裁决者令咒",
+      "cardType": "servant_deck_card",
+      "printedText": "行动阶段：令被束缚者（限一项）：<每局游戏限一次>\n1.移动至【深山町】或【新都】。\n2.无法移动至本回合结束。\n3.免费打出一张手牌。无论其是否打出，若他获胜，你获得2点战果。",
+      "cardFace": {
+        "typeLabel": "被动",
+        "attributes": []
+      },
+      "playTiming": {
+        "mode": "ability_only"
+      },
+      "playRequirements": [],
+      "abilities": [
+        {
+          "id": "sc-kagetora-seal.use",
+          "kind": "phase_action",
+          "printedClause": "行动阶段：令被束缚者（限一项）：<每局游戏限一次>\n1.移动至【深山町】或【新都】。\n2.无法移动至本回合结束。\n3.免费打出一张手牌。无论其是否打出，若他获胜，你获得2点战果。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window"
+          },
+          "conditions": [],
+          "targets": [
+            {
+              "id": "ruler_seal_option",
+              "type": "choice",
+              "count": {
+                "min": 1,
+                "max": 1
+              },
+              "options": [
+                {
+                  "id": "move"
+                },
+                {
+                  "id": "lock_movement"
+                },
+                {
+                  "id": "free_play_reward"
+                }
+              ]
+            },
+            {
+              "id": "bound_player",
+              "type": "player",
+              "count": {
+                "min": 1,
+                "max": 1
+              },
+              "constraints": [
+                {
+                  "type": "bound_by_controller_ruler_seal"
+                }
+              ]
+            }
+          ],
+          "effects": [
+            {
+              "type": "use_ruler_seal",
+              "target": "bound_player",
+              "option": "ruler_seal_option",
+              "moveDestinations": [
+                "miyama_town",
+                "shinto"
+              ],
+              "rewardVp": 2
+            }
+          ],
+          "cost": [],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "id": "servant.kagetora.extra.ruler-seal",
+      "owner": {
+        "type": "servant",
+        "id": "servant.kagetora"
+      },
+      "source": {
+        "htmPath": "chm-extract/长尾景虎.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-10-29_222112_924.png",
+        "imageSha256": "14ccd5ba5bdb96d9129573c4cdac564c4a1b7c4cef794935ac65c8866fdcbdaf",
+        "reviewedAgainstImage": true
+      }
+    }
+  ],
+  "userConfirmedInterpretations": [],
+  "resolvedQuestions": [
+    "本张技能按原图核对，HTM实际包含同一张公共技能图；不按HTM顺序推测技能ID。",
+    "复用已验证公共技能字段，不新增effect、condition、selector或读点。",
+    "使用原图名称；参考档案的Class后缀是索引别名，不另加卡面效果。"
+  ],
+  "openQuestions": [],
+  "adapterNotes": [
+    "Only the isolated candidate pack loads this archive. The granted seal is not a starting skill or deck card."
+  ],
+  "candidateScope": "Three source-image skills, one granted supplemental seal, and the exact 12-card starting deck.",
+  "deck": [
+    {
+      "cardId": "card.cardb1"
+    },
+    {
+      "cardId": "card.cardb2"
+    },
+    {
+      "cardId": "card.cardb4"
+    },
+    {
+      "cardId": "card.cardq1"
+    },
+    {
+      "cardId": "card.cardq1"
+    },
+    {
+      "cardId": "card.cardq1"
+    },
+    {
+      "cardId": "card.cardq2"
+    },
+    {
+      "cardId": "card.cardq2"
+    },
+    {
+      "cardId": "card.carda1"
+    },
+    {
+      "cardId": "card.cardluck"
+    },
+    {
+      "cardId": "card.cardluck"
+    },
+    {
+      "cardId": "card.cardsurveil"
+    }
+  ]
+}

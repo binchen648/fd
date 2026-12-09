@@ -417,6 +417,7 @@ loader 会自动补 `order:'turn_order'` 与 `passBehavior:'decline_this_window'
 | `divide` | 恰好 2 | **分母 0 直接 reject `Divide by zero`**，不会返回 0 |
 | `gt` / `lte` | 恰好 2 | 返回 0/1 |
 | `count_cards` | 0（用 `owner`/`zone`/`constraints`） | `owner` 只允许 `'controller'`；数「控制者自己、该 zone、满足全部 constraints」的牌 |
+| `count_cards`（本场计分事件牌） | 0（`scope: scored_battle_events`，至少声明 `minPrintedVp` / `maxPrintedVp` 之一，含边界） | 只数已完成结算的这场战斗中实际纳入事件战果池的事件牌，按印刷战果筛选；当前只允许在可信胜战触发的个人战果公式中使用，不支持混用玩家牌的 `owner` / `zone`，不读取其他战场、事件牌库或事件弃牌堆。 |
 
 非 op 取数写法：`{"formula": <AST>}` 直接内联；`{"formulaRef":"cardFace.basePower"}` 取源卡卡面基础攻击力；`{"formulaRef":"card.currentManaCost"}` 在能力cost数组中读取源卡当前魔力消耗（动态卡面费用+既有改费，用户于2026-11-06批准）。后者不可用于cardFace.cost、cardFace.basePower或其他非能力代价路径；loader拒绝，运行时另有递归检测，不回落到0费。
 
