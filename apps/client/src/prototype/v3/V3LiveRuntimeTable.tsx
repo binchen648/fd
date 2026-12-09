@@ -10,10 +10,7 @@ import type {
 import { V3PhaseAbilityPanel } from './V3PhaseAbilityPanel';
 import {
   resolveCardStageActions,
-  V3MasterAttackCards,
-  V3StagedAttackCards,
 } from './live-attack-workspace';
-import { V3OwnDiscard } from './own-discard';
 import { MovementCostDiamond, CommandSealCrest, TarotCardBackSvg } from './V3SvgOrnaments';
 import type { AnimationSpeed, CardFlightRect } from './vfx/vfx-types';
 import { V3VfxOverlay } from './vfx/V3VfxOverlay';
@@ -24,6 +21,18 @@ import { V3RollingNumber } from './vfx/V3RollingNumber';
 import './v3-tokens.css';
 import './v3-table.css';
 import './f05b/v3-f05b.css';
+import './f05d/v3-f05d.css';
+import { V3MasterCoreColumn } from './f05d/V3MasterCoreColumn';
+import { V3StagingActionColumn } from './f05d/V3StagingActionColumn';
+import { V3PlayerStatusRail } from './f05d/V3PlayerStatusRail';
+import { V3Zone2CollapsiblePanel } from './f05d/V3Zone2CollapsiblePanel';
+import { V3UnifiedSkillGrid } from './f05d/V3UnifiedSkillGrid';
+import { V3DynamicHandFan } from './f05d/V3DynamicHandFan';
+import {
+  isHiddenSecretCard,
+  isPortraitOnlyAsset,
+  resolveF05DSkillDisplayMeta,
+} from './f05d/f05d-card-meta';
 import {
   isCardTokenTargetWindow,
   partitionResidualCards,
@@ -32,13 +41,11 @@ import {
 import {
   V3CardTokenCornerBadge,
   V3SeatPublicTokenStrip,
-  V3SelfStatusTokenBar,
 } from './f05b/V3TokenSystem';
 import {
   V3GlobalResidualStrip,
   V3ResidualFourTuplePanel,
   V3Zone1OpponentResiduals,
-  V3Zone2SelfResidualTray,
   V3Zone3LocationResiduals,
 } from './f05b/V3ResidualZones';
 
@@ -68,33 +75,73 @@ export function V3CardInspector({
 }) {
   const card = cardId ? cardsById.get(cardId) : undefined;
   useEffect(() => { if (cardId && !card) onClose(); }, [cardId, card, onClose]);
+  useEffect(() => {
+    if (!card) return undefined;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [card, onClose]);
   if (!card) return null;
-  const authoritativeCost = resolveAuthoritativeCardManaCost(card);
-  return <div className="v3-inspector-backdrop" role="dialog" aria-modal="true" onClick={onClose}>
-    <div className="v3-inspector-card" onClick={event=>event.stopPropagation()}>
-      <button type="button" className="v3-inspector-card__close" onClick={onClose}>✕</button>
-      <div className="v3-inspector-card__media">
-        {card.imageUrl ? <FdImage src={card.imageUrl} alt={card.name} className="v3-inspector-card__art" /> : <TarotCardBackSvg />}
-      </div>
-      <div className="v3-inspector-card__details">
-        <div className="v3-inspector-card__kicker">
-          <span>{card.cardType}</span><span>{card.visibility}</span>
-          {authoritativeCost !== undefined && <span>费 {authoritativeCost}</span>}
-          <V3CardPower card={card} />
-          {card.keywords && card.keywords.length>0 && <span>{card.keywords.join(' / ')}</span>}
+  const hidden = isHiddenSecretCard(card);
+  const portraitOnly = !hidden && isPortraitOnlyAsset(card);
+  const meta = hidden
+    ? null
+    : resolveF05DSkillDisplayMeta(card, [], {
+        group: card.cardType.includes('御主') ? 'master' : 'servant',
+        isSpectator: true,
+      });
+  const safeName = hidden ? '暗置卡牌' : card.name;
+  const safeRules = hidden ? '此牌当前为暗置未公开状态，公开前不展示卡面与规则内容。' : card.rulesSummaryZh;
+  return (
+    <div
+      className="v3-inspector-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-label={`检视卡牌：${safeName}`}
+      onClick={onClose}
+    >
+      <div className="v3-inspector-card" onClick={(event) => event.stopPropagation()}>
+        <button
+          type="button"
+          className="v3-inspector-card__close"
+          aria-label="关闭卡牌检视"
+          onClick={onClose}
+        >
+          ✕
+        </button>
+        <div className="v3-inspector-card__media">
+          {!hidden && card.imageUrl ? (
+            <FdImage src={card.imageUrl} alt={safeName} className="v3-inspector-card__art v3-f05d-contain-art" />
+          ) : (
+            <TarotCardBackSvg />
+          )}
         </div>
-        <h3 className="v3-inspector-card__title">{card.name}</h3>
-        <p className="v3-inspector-card__rules">{card.rulesSummaryZh}</p>
-        {card.residual?.isResidual && (
-          <V3ResidualFourTuplePanel
-            residual={card.residual}
-            playerLabelById={playerLabelById ?? new Map()}
-            locationLabelById={locationLabelById ?? new Map()}
-          />
-        )}
+        <div className="v3-inspector-card__details v3-f05d-inspector-scroll">
+          <div className="v3-inspector-card__kicker">
+            <span>{hidden ? '未公开' : card.cardType}</span>
+            <span>{card.visibility}</span>
+            {portraitOnly && <span>角色立绘</span>}
+            {!hidden && meta?.manaCostLabel && <span>{meta.manaCostLabel}</span>}
+            {!hidden && meta?.powerLabel && <V3CardPower card={card} />}
+            {!hidden && card.keywords && card.keywords.length > 0 && (
+              <span>{card.keywords.join(' / ')}</span>
+            )}
+          </div>
+          <h3 className="v3-inspector-card__title">{safeName}</h3>
+          <p className="v3-inspector-card__rules">{safeRules}</p>
+          {!hidden && card.residual?.isResidual && (
+            <V3ResidualFourTuplePanel
+              residual={card.residual}
+              playerLabelById={playerLabelById ?? new Map()}
+              locationLabelById={locationLabelById ?? new Map()}
+            />
+          )}
+        </div>
       </div>
     </div>
-  </div>;
+  );
 }
 
 function createLiveSevenPlayerRoom(
@@ -527,14 +574,23 @@ export function V3LiveRuntimeTable({
       });
     } else if (cmdType === 'activate_ability') {
       const skillRect =
+        measureElementRect(`[data-vfx-anchor="card:${cmd.cardInstanceId}"]`) ??
         measureElementRect(`[data-card-id="${cmd.cardInstanceId}"]`) ??
         measureElementRect('.v3-wb-skills');
+      const targetId = action.targetId;
+      const destRect = targetId
+        ? (measureElementRect(`[data-vfx-anchor="player:${targetId}"]`) ??
+          measureElementRect(`[data-vfx-anchor="card:${targetId}"]`) ??
+          measureElementRect(`[data-location-id="${targetId}"]`))
+        : null;
       if (skillRect) {
         vfxDispatcher.dispatch({
           kind: 'skill_activate',
           eventId: `skill:${cmd.cardInstanceId}:${cmd.abilityId}:${Date.now()}`,
           targetRect: skillRect,
+          destinationRect: destRect ?? undefined,
           cardId: cmd.cardInstanceId,
+          tone: 'cyan_gold',
         });
       }
       const nextPending = room.getProjection(activeClientId).match?.view.pendingDecision;
@@ -770,6 +826,11 @@ export function V3LiveRuntimeTable({
       }
       if (p.commandSpells < old.commandSpells) {
         const usedIdx = Math.max(0, Math.min(2, p.commandSpells)) as 0 | 1 | 2;
+        const sealRect = p.isSelf
+          ? (measureElementRect(`[data-vfx-anchor="command-spell:${usedIdx}"]`) ??
+            measureElementRect('[data-vfx-anchor="command-seals"]'))
+          : measureElementRect(`[data-vfx-anchor="player:${p.id}"]`);
+        const selfSeatRect = measureElementRect(`[data-vfx-anchor="player:${p.id}"]`);
         // Command Spell strictly triggers crimson command_spell VFX ONLY (never cyan skill_activate)
         events.push({
           kind: 'command_spell',
@@ -778,6 +839,8 @@ export function V3LiveRuntimeTable({
           playerName: p.masterName,
           sealIndex: usedIdx,
           effectLabel: '令咒消耗',
+          sourceRect: sealRect ?? undefined,
+          destinationRect: p.isSelf && selfSeatRect ? selfSeatRect : undefined,
         });
       }
       if (revealed && !old.revealed) {
@@ -1213,11 +1276,6 @@ export function V3LiveRuntimeTable({
   );
   const locationLabelById = new Map(fixture.locations.map((loc) => [loc.id, loc.name]));
   const isCardTokenTargetMode = isCardTokenTargetWindow(primaryTargetWindow);
-  const passiveStateByCardId = new Map(
-    (fixture.abilityStates ?? [])
-      .filter((a) => a.category === 'passive_continuous' && a.passiveStatus)
-      .map((a) => [a.cardInstanceId, a.passiveStatus!]),
-  );
   const breakdownsByPlayer = fixture.battlePowerBreakdownsByPlayer ?? {};
 
   // Authoritative VP / battle settlement / shield / defeat broadcast logs (non-blocking)
@@ -1409,6 +1467,57 @@ export function V3LiveRuntimeTable({
                   targetRect: target,
                 });
               }
+            } else if (val === 'phase_ability') {
+              const src =
+                measureElementRect('[data-f05d-skill-card]') ??
+                measureElementRect('[data-f05d-role-card="master"]') ??
+                measureElementRect('.v3-wb-skills');
+              const dst =
+                measureElementRect('[data-location-id="shinto"]') ??
+                measureElementRect('[data-vfx-anchor^="player:"]');
+              if (src) {
+                vfxDispatcher.dispatch({
+                  kind: 'skill_activate',
+                  eventId: `demo-phase:${ts}`,
+                  targetRect: src,
+                  destinationRect: dst ?? undefined,
+                  tone: 'cyan_gold',
+                });
+              }
+            } else if (val === 'command_spell') {
+              const src =
+                measureElementRect('[data-vfx-anchor="command-spell:2"]') ??
+                measureElementRect('[data-vfx-anchor="command-seals"]') ??
+                measureElementRect('.v3-wb-master');
+              const dst =
+                measureElementRect('[data-vfx-anchor^="player:"]') ??
+                measureElementRect('[data-location-id="shinto"]');
+              if (src) {
+                vfxDispatcher.dispatch({
+                  kind: 'command_spell',
+                  eventId: `demo-cs:${ts}`,
+                  playerId: selfPlayer.id,
+                  playerName: selfPlayer.masterName,
+                  sealIndex: 2,
+                  effectLabel: '令咒发动演示',
+                  sourceRect: src,
+                  destinationRect: dst ?? undefined,
+                });
+              }
+            } else if (val === 'passive_trigger') {
+              const src =
+                measureElementRect('[data-f05d-skill-passive="true"]') ??
+                measureElementRect('[data-f05d-role-card="master"]') ??
+                measureElementRect('.v3-wb-skills');
+              if (src) {
+                vfxDispatcher.dispatch({
+                  kind: 'skill_activate',
+                  eventId: `demo-passive:${ts}`,
+                  targetRect: src,
+                  tone: 'gold',
+                  isPassive: true,
+                });
+              }
             }
           }}
         >
@@ -1418,6 +1527,9 @@ export function V3LiveRuntimeTable({
           <option value="delta">3. VFX-05 数值浮字 + 菱形点</option>
           <option value="buff">4. VFX-06 Buff 顶部放射短线</option>
           <option value="residual">5. VFX-07 残留牌三层金色波纹</option>
+          <option value="phase_ability">6. F05-D 阶段能力发动（符文环+白芯星芒+目标光弧）</option>
+          <option value="command_spell">7. F05-D 令咒发动（绯红星芒+冲击纹+灼烧+红弧）</option>
+          <option value="passive_trigger">8. F05-D 被动能力触发（鎏金光环+卡面亮起）</option>
         </select>
         <button
           type="button"
@@ -2223,99 +2335,44 @@ export function V3LiveRuntimeTable({
         )}
       </aside>
 
-      {/* 4. Bottom Real Runtime PlayCommitWorkspace */}
+      {/* 4. Bottom Real Runtime PlayCommitWorkspace (F05-D Four-Column Architecture) */}
       <footer className="v3-bottom-dock" aria-label="底部真实对局双牌工作台">
-        <div
-          className={`v3-workbench-shell is-f03-grid ${partitionedResiduals.zone2Self.length > 0 ? 'has-zone2-residuals' : ''}`}
-        >
-          <section className="v3-wb-section v3-wb-master">
-            <div className="v3-master-hud__summary">
-            <button
-              type="button"
-              className="v3-master-hud__portrait-wrap"
-              onClick={() => setMasterSkillsModalOpen(true)}
-              title="点击查看御主能力、技能与令咒"
-              style={{ background: 'transparent', border: 'none', padding: 0, cursor: 'pointer' }}
-            >
-              {selfPlayer.masterImageUrl && (
-                <FdImage src={selfPlayer.masterImageUrl} alt={selfPlayer.masterName} portraitFallback className="v3-master-hud__avatar" />
-              )}
-              <span className="v3-master-hud__nameplate">{selfPlayer.masterName}</span>
-            </button>
-            <div className="v3-master-hud__resources">
-              <div className="v3-mana-header">
-                <span className="v3-mana-header__label">魔力</span>
-                <span className="v3-mana-header__value">
-                  <V3RollingNumber value={selfPlayer.mana} /> / 12
-                </span>
-              </div>
-              <div className="v3-mana-bar">
-                <div
-                  className="v3-mana-bar__trail"
-                  style={{ width: `${Math.min(100, (selfPlayer.mana / 12) * 100)}%` }}
-                />
-                <div
-                  className="v3-mana-bar__fill is-liquid"
-                  style={{ width: `${Math.min(100, (selfPlayer.mana / 12) * 100)}%` }}
-                />
-              </div>
-              <div className="v3-seals-row">
-                {Array.from({ length: 3 }, (_, idx) => (
-                  <CommandSealCrest key={idx} index={idx} active={idx < selfPlayer.commandSpells} size={20} />
-                ))}
-              </div>
-              <div className="v3-master-hud__meta-pills">
-                <span>🏆 <V3RollingNumber value={selfPlayer.vp} /> VP</span>
-                <span>手牌 {fixture.self.hand.length}</span>
-                <V3OwnDiscard cardIds={fixture.self.discard ?? []} cardsById={vm.cardsById} onInspect={setInspectedCard} />
-                {fixture.self.deck && (
-                  <button
-                    type="button"
-                    className="v3-proto-switcher__btn"
-                    style={{ padding: '1px 6px', fontSize: 11 }}
-                    onClick={() => setDeckModalOpen(true)}
-                  >
-                    牌库 {fixture.self.deck.remaining ?? fixture.self.deck.size}/{fixture.self.deck.size}
-                  </button>
-                )}
-                <button
-                  type="button"
-                  className="v3-proto-switcher__btn"
-                  style={{ padding: '1px 6px', fontSize: 11 }}
-                  onClick={() => setMasterSkillsModalOpen(true)}
-                >
-                  御主能力 ({(fixture.self.masterSkills?.length ?? 0) + (fixture.self.commandSpells?.length ?? 0)})
-                </button>
-              </div>
-            </div>
-            </div>
-            <V3SelfStatusTokenBar rawTokens={selfPlayer.tokens} ownerPlayerId={selfPlayer.id} maxVisible={4} />
-          </section>
+        {(() => {
+          const resolvedSkillCards = skillIds
+            .map((cid) => vm.cardsById.get(cid))
+            .filter((c): c is InspectableCard => c !== undefined);
+          const physicalSkillCards = resolvedSkillCards.filter((c) => c.cardType !== '衍生说明');
+          const resolvedMasterSkills = (fixture.self.masterSkills ?? [])
+            .map((cid) => vm.cardsById.get(cid))
+            .filter((c): c is InspectableCard => c !== undefined);
+          const hasPendingDecisionOrResponse = Boolean(
+            projection.match?.view.pendingDecision ||
+              projection.match?.view.responseWindow,
+          );
+          const ordinaryStagedCount = Math.max(0, stagedCards.length - additionalCount);
 
-          {partitionedResiduals.zone2Self.length > 0 && (
-            <>
-              <div className="v3-wb-divider" />
-              <V3Zone2SelfResidualTray
-                cards={partitionedResiduals.zone2Self}
-                availableActions={vm.availableActions}
-                onInspect={(rc) => setInspectedCard(rc)}
-                onExecuteAction={(action) => dispatchCommand(action)}
+          return (
+            <div className="v3-f05d-bottom-shell" data-f05d-layout="four-column">
+              <V3MasterCoreColumn
+                masterName={selfPlayer.masterName}
+                masterImageUrl={selfPlayer.masterImageUrl}
+                mana={selfPlayer.mana}
+                commandSpells={selfPlayer.commandSpells}
+                vp={selfPlayer.vp}
+                discardCardIds={fixture.self.discard ?? []}
+                cardsById={vm.cardsById}
+                deckRemaining={fixture.self.deck?.remaining}
+                deckSize={fixture.self.deck?.size}
+                onOpenMasterModal={() => setMasterSkillsModalOpen(true)}
+                onOpenDeckModal={() => setDeckModalOpen(true)}
+                onInspectCard={setInspectedCard}
               />
-            </>
-          )}
 
-          <div className="v3-wb-divider" />
-
-          <div className="v3-commit-workspace-core">
-            {/* Real Server-Staged Dual-Card Tray */}
-            <section className="v3-commit-tray" aria-label="服务端权威攻击暂存区">
-              <div className="v3-commit-tray__head">
-                <span className="v3-commit-tray__title">待确认攻击区</span>
-                <span className="v3-commit-tray__count">普通 {stagedCards.length - additionalCount} · 追加 {additionalCount}</span>
-              </div>
-              <V3StagedAttackCards
-                cards={stagedCards}
+              <V3StagingActionColumn
+                stagedCards={stagedCards}
                 stagedEntries={fixture.self.stagedAttackEntries}
+                ordinaryCount={ordinaryStagedCount}
+                additionalCount={additionalCount}
                 dropTargetState={
                   pickedCard
                     ? {
@@ -2338,415 +2395,226 @@ export function V3LiveRuntimeTable({
                   setModePopoverCardId(null);
                   if (chosen) dispatchCommand(chosen, { fromRect });
                 }}
-              />
-            </section>
-
-            {/* Real Hand */}
-            <section className="v3-hand-selection-area" aria-label="真实手牌区">
-              <div className="v3-hand-fan">
-                {handIds.map((cid, index) => {
-                  const card = vm.cardsById.get(cid);
-                  if (!card) return null;
-                  const { faceUp, faceDown, hasDualMode } = resolveCardStageActions(
-                    vm.availableActions,
-                    cid,
-                  );
-                  const canStage = !isSpectator && Boolean(faceUp || faceDown);
-                  const popoverOpen = !isSpectator && modePopoverCardId === cid;
-                  const isPickedGhost = pickedCard?.cardId === cid;
-                  const isLegalTarget = legalDecisionTargetSet.has(cid);
-                  const isTargetSelected =
-                    primaryTargetWindow !== undefined &&
-                    (selectedTargetsByWindow[primaryTargetWindow.id] ?? []).includes(cid);
-                  const hasError = cardFeedback?.cardId === cid;
-                  const isSelfExposed =
-                    (selfPlayer.publicRevealedCardIds ?? []).includes(cid) ||
-                    (fixture.exposedIntelByPlayer?.[selfPlayer.id] ?? []).some(
-                      (e) => e.instanceId === cid && e.scope === 'public',
-                    ) ||
-                    card.ownerKnownExposure === 'public_revealed';
-                  return (
-                    <div
-                      key={cid}
-                      className={`v3-hand-card-wrap ${popoverOpen ? 'has-popover-open' : ''}`}
-                      style={{ zIndex: popoverOpen ? 60 : 5 + index }}
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      {hasError && (
-                        <div className="v3-card-inline-reason" role="alert">
-                          {cardFeedback.message}
-                        </div>
-                      )}
-                      {popoverOpen && (
-                        <div
-                          className="v3-card-mode-popover"
-                          role="menu"
-                          aria-label={`操作 ${card.name}`}
-                        >
-                          <button
-                            type="button"
-                            role="menuitem"
-                            className="v3-card-mode-popover__btn is-inspect"
-                            onClick={() => {
-                              setModePopoverCardId(null);
-                              setPickedCard(null);
-                              setInspectedCard(card);
-                            }}
-                          >
-                            检视卡牌
-                          </button>
-                          {faceUp && (
-                            <button
-                              type="button"
-                              role="menuitem"
-                              className="v3-card-mode-popover__btn is-face-up"
-                              onClick={() => {
-                                setModePopoverCardId(null);
-                                setPickedCard(null);
-                                const latest = resolveCardStageActions(vm.availableActions, cid);
-                                if (latest.faceUp) dispatchCommand(latest.faceUp);
-                              }}
-                            >
-                              {hasDualMode ? '明置打出' : '加入攻击区'}
-                            </button>
-                          )}
-                          {faceDown && (
-                            <button
-                              type="button"
-                              role="menuitem"
-                              className="v3-card-mode-popover__btn is-face-down"
-                              onClick={() => {
-                                setModePopoverCardId(null);
-                                setPickedCard(null);
-                                const latest = resolveCardStageActions(vm.availableActions, cid);
-                                if (latest.faceDown) dispatchCommand(latest.faceDown);
-                              }}
-                            >
-                              暗置盖放
-                            </button>
-                          )}
-                        </div>
-                      )}
-                      <button
-                        type="button"
-                        data-card-id={cid}
-                        className={[
-                          'v3-hand-card fd-vfx-card-hover',
-                          canStage || isLegalTarget ? '' : 'is-unplayable',
-                          hasDualMode ? 'is-dual-mode' : '',
-                          isPickedGhost ? 'is-picked-ghost' : '',
-                          isLegalTarget ? 'is-legal-decision-target' : '',
-                          isCardTokenTargetMode && isLegalTarget ? 'v3-card-token-target-candidate' : '',
-                          isCardTokenTargetMode && !isLegalTarget ? 'v3-card-token-target-dimmed' : '',
-                          isTargetSelected ? 'is-decision-target-selected' : '',
-                          isSelfExposed ? 'is-exposed-self-card' : '',
-                          hasError ? 'is-error-shake' : '',
-                        ]
-                          .filter(Boolean)
-                          .join(' ')}
-                        onPointerDown={(e) =>
-                          beginCardPointerDown(e, card, Boolean(faceUp), Boolean(faceDown))
-                        }
-                        onClick={() => handleCardSingleClick(card)}
-                        onDoubleClick={() => handleCardDoubleClick(card)}
-                        aria-label={`真实手牌 ${card.name}${isSelfExposed ? '（已曝光）' : ''}`}
-                        aria-haspopup="menu"
-                        aria-expanded={popoverOpen}
-                        aria-pressed={isLegalTarget ? isTargetSelected : undefined}
-                      >
-                        {card.imageUrl && (
-                          <FdImage src={card.imageUrl} alt={card.name} className="v3-hand-card__art" />
-                        )}
-                        <div className="v3-hand-card__scrim" />
-                        <div className="v3-hand-card__top">
-                          {resolveAuthoritativeCardManaCost(card) !== undefined && (
-                            <span className="v3-card-pip is-cost">费 {resolveAuthoritativeCardManaCost(card)}</span>
-                          )}
-                          <V3CardPower card={card} />
-                          {hasDualMode && <span className="v3-card-pip is-dual">明/暗</span>}
-                          {card.requiredAdditionalPlay && <span className="v3-card-pip is-additional">＋追加</span>}
-                          {isSelfExposed && (
-                            <span className="v3-exposed-badge" title="全场已公开">已曝光</span>
-                          )}
-                          {!isSelfExposed && card.ownerKnownExposure === 'rule_authorized_peek_notice' && (
-                            <span className="v3-card-pip is-peeked" title="规则授权提示：曾被窥视">曾窥视</span>
-                          )}
-                        </div>
-                        <V3CardTokenCornerBadge card={card} isOwnerOrSelf={!isSpectator} />
-                        <div className="v3-hand-card__bottom">
-                          <span className="v3-hand-card__name">{card.name}</span>
-                        </div>
-                      </button>
-                    </div>
-                  );
-                })}
-              </div>
-            </section>
-
-            {/* Real Authoritative Action & Phase Controls */}
-            <section className="v3-action-summary" aria-label="真实对局阶段与确认控制">
-              <div className="v3-summary-head">
-                <span className="v3-summary-head__title">{vm.decisionTitle}</span>
-                <span className="v3-summary-phase">{vm.phase}</span>
-              </div>
-              <div className="v3-summary-body">
-                {vm.decisionTitle === '选择部署地点' && (
-                  <span style={{ fontSize: 11, color: '#fde68a' }}>
-                    ✦ 请先点击上方地图地点完成部署
-                  </span>
-                )}
-                {skipMoveAction && (
-                  <button
-                    type="button"
-                    className="v3-wb-btn is-secondary"
-                    onClick={() => dispatchCommand(skipMoveAction)}
-                  >
-                    {skipMoveAction.label}
-                  </button>
-                )}
-                {emptyRegularPlayAction && (
-                  <button
-                    type="button"
-                    className="v3-wb-btn is-secondary"
-                    onClick={() => dispatchCommand(emptyRegularPlayAction)}
-                  >
-                    {emptyRegularPlayAction.label}
-                  </button>
-                )}
-              </div>
-              <div className="v3-commit-bar">
-                {!isSpectator && cancelStagedAction && (
-                  <button
-                    type="button"
-                    className="v3-wb-btn is-secondary"
-                    onClick={() => dispatchCommand(cancelStagedAction)}
-                  >
-                    撤回暂存
-                  </button>
-                )}
-                {!isSpectator && (confirmStagedAction ? (
-                  <button
-                    type="button"
-                    className="v3-wb-btn is-primary"
-                    onClick={() => dispatchCommand(confirmStagedAction)}
-                  >
-                    确认出牌：普通 {stagedCards.length - additionalCount}＋追加 {additionalCount}
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    className="v3-wb-btn is-primary"
-                    disabled={vm.endTurnDisabled}
-                    onClick={handleEndTurn}
-                  >
-                    {vm.endDecisionLabel}
-                  </button>
-                ))}
-              </div>
-            </section>
-          </div>
-
-          <div className="v3-wb-divider" />
-
-          {/* Far Right: Real Servant Skills (with F05-B1 Sealed Row & F05-B5 Passive Lamp) */}
-          {(() => {
-            const isCardExhaustedForMatch = (card: InspectableCard) =>
-              card.playLifecycle === 'exhausted_for_match' &&
-              (!card.abilityUsageStates?.length ||
-                card.abilityUsageStates.every((u) => u.state === 'exhausted_for_match'));
-            const resolvedSkillCards = skillIds
-              .map((cid) => vm.cardsById.get(cid))
-              .filter((c): c is InspectableCard => c !== undefined);
-            const derivedSkillCards = resolvedSkillCards.filter((c) => c.cardType === '衍生说明');
-            const physicalSkillCards = resolvedSkillCards.filter((c) => c.cardType !== '衍生说明');
-            return (
-          <section className="v3-wb-section v3-wb-skills" aria-label="真实从者技能区">
-            <div className="v3-skill-altar__label">
-              <span>从者技能 · 宝具</span>
-              <span className="v3-skill-altar__hint">权威投影</span>
-            </div>
-            {!isSpectator && masterAttackCards.length > 0 && (
-              <V3MasterAttackCards
-                cards={masterAttackCards}
-                actions={vm.availableActions}
+                onInspectCard={setInspectedCard}
+                isSpectator={isSpectator}
+                decisionTitle={vm.decisionTitle}
+                hasPendingDecisionOrResponse={hasPendingDecisionOrResponse}
+                skipMoveAction={skipMoveAction}
+                emptyRegularPlayAction={emptyRegularPlayAction}
+                cancelStagedAction={cancelStagedAction}
+                confirmStagedAction={confirmStagedAction}
+                endTurnDisabled={vm.endTurnDisabled}
+                endDecisionLabel={vm.endDecisionLabel}
                 onDispatch={dispatchCommand}
-                onInspect={setInspectedCard}
+                onEndTurn={handleEndTurn}
+                onFocusPhasePanel={() => {
+                  setRightCollapsed(false);
+                  setRightTab('abilities');
+                }}
               />
-            )}
-            <div className="v3-skill-altar__cards">
-              {physicalSkillCards.map((card) => {
-                const cid = card.instanceId;
-                const isSealedExhausted = isCardExhaustedForMatch(card);
-                const { faceUp, faceDown, hasDualMode } = resolveCardStageActions(
-                  vm.availableActions,
-                  cid,
-                );
-                const popoverOpen = !isSpectator && !isSealedExhausted && modePopoverCardId === cid;
-                const passiveStatus = passiveStateByCardId.get(cid);
-                const usedThisRound =
-                  card.playLifecycle === 'exhausted_for_round' ||
-                  card.abilityUsageStates?.some((u) => u.state === 'used_this_round');
-                const isPickedGhost = pickedCard?.cardId === cid;
-                const isResponseSource = responseSourceCardId === cid;
-                const hasError = cardFeedback?.cardId === cid;
-                const isSelfExposed =
-                  (selfPlayer.publicRevealedCardIds ?? []).includes(cid) ||
-                  (fixture.exposedIntelByPlayer?.[selfPlayer.id] ?? []).some(
-                    (e) => e.instanceId === cid && e.scope === 'public',
-                  ) ||
-                  card.ownerKnownExposure === 'public_revealed';
-                return (
-                  <div
-                    key={cid}
-                    className={`v3-skill-card-shell ${popoverOpen ? 'has-popover-open' : ''}`}
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    {hasError && (
-                      <div className="v3-card-inline-reason" role="alert">
-                        {cardFeedback.message}
-                      </div>
-                    )}
-                    {popoverOpen && (
-                      <div
-                        className="v3-card-mode-popover"
-                        role="menu"
-                        aria-label={`操作 ${card.name}`}
-                      >
-                        <button
-                          type="button"
-                          role="menuitem"
-                          className="v3-card-mode-popover__btn is-inspect"
-                          onClick={() => {
-                            setModePopoverCardId(null);
-                            setPickedCard(null);
-                            setInspectedCard(card);
-                          }}
-                        >
-                          检视卡牌
-                        </button>
-                        {faceUp && (
-                          <button
-                            type="button"
-                            role="menuitem"
-                            className="v3-card-mode-popover__btn is-face-up"
-                            onClick={() => {
-                              setModePopoverCardId(null);
-                              setPickedCard(null);
-                              const latest = resolveCardStageActions(vm.availableActions, cid);
-                              if (latest.faceUp) dispatchCommand(latest.faceUp);
+
+              <div className="v3-f05d-col v3-f05d-central-col" data-f05d-col="central">
+                <V3PlayerStatusRail
+                  rawTokens={selfPlayer.tokens}
+                  ownerPlayerId={selfPlayer.id}
+                  maxVisible={6}
+                />
+
+                <div className="v3-f05d-central-lower">
+                  <V3DynamicHandFan cardCount={handIds.length}>
+                    {(metrics) =>
+                      handIds.map((cid, index) => {
+                        const card = vm.cardsById.get(cid);
+                        if (!card) return null;
+                        const { faceUp, faceDown, hasDualMode } = resolveCardStageActions(
+                          vm.availableActions,
+                          cid,
+                        );
+                        const canStage = !isSpectator && Boolean(faceUp || faceDown);
+                        const popoverOpen = !isSpectator && modePopoverCardId === cid;
+                        const isPickedGhost = pickedCard?.cardId === cid;
+                        const isLegalTarget = legalDecisionTargetSet.has(cid);
+                        const isTargetSelected =
+                          primaryTargetWindow !== undefined &&
+                          (selectedTargetsByWindow[primaryTargetWindow.id] ?? []).includes(cid);
+                        const hasError = cardFeedback?.cardId === cid;
+                        const isSelfExposed =
+                          (selfPlayer.publicRevealedCardIds ?? []).includes(cid) ||
+                          (fixture.exposedIntelByPlayer?.[selfPlayer.id] ?? []).some(
+                            (e) => e.instanceId === cid && e.scope === 'public',
+                          ) ||
+                          card.ownerKnownExposure === 'public_revealed';
+                        return (
+                          <div
+                            key={cid}
+                            className={`v3-hand-card-wrap ${popoverOpen ? 'has-popover-open' : ''}`}
+                            style={{
+                              width: `${metrics.cardWidth}px`,
+                              marginLeft: index === 0 ? '0px' : `${-metrics.overlapPx}px`,
+                              zIndex: popoverOpen ? 60 : 5 + index,
                             }}
+                            onClick={(e) => e.stopPropagation()}
                           >
-                            {hasDualMode ? '明置打出' : '加入攻击区'}
-                          </button>
-                        )}
-                        {faceDown && (
-                          <button
-                            type="button"
-                            role="menuitem"
-                            className="v3-card-mode-popover__btn is-face-down"
-                            onClick={() => {
-                              setModePopoverCardId(null);
-                              setPickedCard(null);
-                              const latest = resolveCardStageActions(vm.availableActions, cid);
-                              if (latest.faceDown) dispatchCommand(latest.faceDown);
-                            }}
-                          >
-                            暗置盖放
-                          </button>
-                        )}
-                      </div>
-                    )}
-                    <button
-                      type="button"
-                      data-card-id={cid}
-                      className={[
-                        'v3-skill-card fd-vfx-card-hover',
-                        hasDualMode && !isSealedExhausted ? 'is-dual-mode' : '',
-                        usedThisRound ? 'is-round-used' : '',
-                        isPickedGhost ? 'is-picked-ghost' : '',
-                        isResponseSource ? 'is-response-source-pulse' : '',
-                        isSelfExposed ? 'is-exposed-self-card' : '',
-                        isSealedExhausted ? 'is-sealed-exhausted' : '',
-                        hasError ? 'is-error-shake' : '',
-                      ]
-                        .filter(Boolean)
-                        .join(' ')}
-                      onPointerDown={(e) =>
-                        !isSealedExhausted &&
-                        beginCardPointerDown(e, card, Boolean(faceUp), Boolean(faceDown))
-                      }
-                      onClick={() =>
-                        isSealedExhausted ? setInspectedCard(card) : handleCardSingleClick(card)
-                      }
-                      onDoubleClick={() => handleCardDoubleClick(card)}
-                      aria-label={`真实技能 ${card.name}${isSelfExposed ? '（已曝光）' : ''}${isSealedExhausted ? '（已封印·仅检视）' : ''}`}
-                      aria-haspopup={isSealedExhausted ? undefined : 'menu'}
-                      aria-expanded={isSealedExhausted ? undefined : popoverOpen}
-                    >
-                      {card.imageUrl && (
-                        <FdImage src={card.imageUrl} alt={card.name} className="v3-skill-card__art" />
-                      )}
-                      <div className="v3-skill-card__scrim" />
-                      <div className="v3-skill-card__top">
-                        {resolveAuthoritativeCardManaCost(card) !== undefined && (
-                          <span className="v3-card-pip is-cost">费 {resolveAuthoritativeCardManaCost(card)}</span>
-                        )}
-                        <V3CardPower card={card} />
-                        {hasDualMode && !isSealedExhausted && <span className="v3-card-pip is-dual">明/暗</span>}
-                        {card.requiredAdditionalPlay && <span className="v3-card-pip is-additional">＋追加</span>}
-                        {isSelfExposed && <span className="v3-exposed-badge">已曝光</span>}
-                        {passiveStatus && (
-                          <span
-                            className={`v3-passive-lamp is-${passiveStatus}`}
-                            title={
-                              passiveStatus === 'active'
-                                ? '被动持续生效中'
-                                : passiveStatus === 'suppressed'
-                                  ? '被动已被压制'
-                                  : '被动未激活'
-                            }
-                          >
-                            {passiveStatus === 'active' ? '●生效' : passiveStatus === 'suppressed' ? '●压制' : '○未启'}
-                          </span>
-                        )}
-                      </div>
-                      {isSealedExhausted && (
-                        <span className="v3-sealed-stamp" aria-hidden="true">已封印</span>
-                      )}
-                      <V3CardTokenCornerBadge card={card} isOwnerOrSelf={!isSpectator} />
-                      <div className="v3-skill-card__bottom">
-                        <span className="v3-skill-card__name">{card.name}</span>
-                      </div>
-                    </button>
-                  </div>
-                );
-              })}
-            </div>
-            {derivedSkillCards.length > 0 && (
-              <div className="v3-skill-derived-row" aria-label="衍生参考卡（只读检视）">
-                <span className="v3-skill-derived-row__label">衍生说明</span>
-                <div className="v3-skill-derived-row__list">
-                  {derivedSkillCards.map((dc) => (
-                    <button
-                      key={dc.instanceId}
-                      type="button"
-                      className="v3-skill-derived-chip"
-                      onClick={() => setInspectedCard(dc)}
-                      title={`${dc.name}（衍生参考卡 · 点击检视详情）`}
-                    >
-                      {dc.imageUrl && (
-                        <FdImage className="v3-skill-derived-chip__thumb" src={dc.imageUrl} alt="" />
-                      )}
-                      <span className="v3-skill-derived-chip__name">{dc.name}</span>
-                    </button>
-                  ))}
+                            {hasError && (
+                              <div className="v3-card-inline-reason" role="alert">
+                                {cardFeedback.message}
+                              </div>
+                            )}
+                            {popoverOpen && (
+                              <div
+                                className="v3-card-mode-popover"
+                                role="menu"
+                                aria-label={`操作 ${card.name}`}
+                              >
+                                <button
+                                  type="button"
+                                  role="menuitem"
+                                  className="v3-card-mode-popover__btn is-inspect"
+                                  onClick={() => {
+                                    setModePopoverCardId(null);
+                                    setPickedCard(null);
+                                    setInspectedCard(card);
+                                  }}
+                                >
+                                  检视卡牌
+                                </button>
+                                {faceUp && (
+                                  <button
+                                    type="button"
+                                    role="menuitem"
+                                    className="v3-card-mode-popover__btn is-face-up"
+                                    onClick={() => {
+                                      setModePopoverCardId(null);
+                                      setPickedCard(null);
+                                      const latest = resolveCardStageActions(vm.availableActions, cid);
+                                      if (latest.faceUp) dispatchCommand(latest.faceUp);
+                                    }}
+                                  >
+                                    {hasDualMode ? '明置打出' : '加入攻击区'}
+                                  </button>
+                                )}
+                                {faceDown && (
+                                  <button
+                                    type="button"
+                                    role="menuitem"
+                                    className="v3-card-mode-popover__btn is-face-down"
+                                    onClick={() => {
+                                      setModePopoverCardId(null);
+                                      setPickedCard(null);
+                                      const latest = resolveCardStageActions(vm.availableActions, cid);
+                                      if (latest.faceDown) dispatchCommand(latest.faceDown);
+                                    }}
+                                  >
+                                    暗置盖放
+                                  </button>
+                                )}
+                              </div>
+                            )}
+                            <button
+                              type="button"
+                              data-card-id={cid}
+                              className={[
+                                'v3-hand-card fd-vfx-card-hover',
+                                canStage || isLegalTarget ? '' : 'is-unplayable',
+                                hasDualMode ? 'is-dual-mode' : '',
+                                isPickedGhost ? 'is-picked-ghost' : '',
+                                isLegalTarget ? 'is-legal-decision-target' : '',
+                                isCardTokenTargetMode && isLegalTarget ? 'v3-card-token-target-candidate' : '',
+                                isCardTokenTargetMode && !isLegalTarget ? 'v3-card-token-target-dimmed' : '',
+                                isTargetSelected ? 'is-decision-target-selected' : '',
+                                isSelfExposed ? 'is-exposed-self-card' : '',
+                                hasError ? 'is-error-shake' : '',
+                              ]
+                                .filter(Boolean)
+                                .join(' ')}
+                              onPointerDown={(e) =>
+                                beginCardPointerDown(e, card, Boolean(faceUp), Boolean(faceDown))
+                              }
+                              onClick={() => handleCardSingleClick(card)}
+                              onDoubleClick={() => handleCardDoubleClick(card)}
+                              aria-label={`真实手牌 ${card.name}${isSelfExposed ? '（已曝光）' : ''}`}
+                              aria-haspopup="menu"
+                              aria-expanded={popoverOpen}
+                              aria-pressed={isLegalTarget ? isTargetSelected : undefined}
+                            >
+                              {card.imageUrl && (
+                                <FdImage src={card.imageUrl} alt={card.name} className="v3-hand-card__art" />
+                              )}
+                              <div className="v3-hand-card__scrim" />
+                              <div className="v3-hand-card__top">
+                                {resolveAuthoritativeCardManaCost(card) !== undefined && (
+                                  <span className="v3-card-pip is-cost">费 {resolveAuthoritativeCardManaCost(card)}</span>
+                                )}
+                                <V3CardPower card={card} />
+                                {hasDualMode && <span className="v3-card-pip is-dual">明/暗</span>}
+                                {card.requiredAdditionalPlay && <span className="v3-card-pip is-additional">＋追加</span>}
+                                {isSelfExposed && (
+                                  <span className="v3-exposed-badge" title="全场已公开">已曝光</span>
+                                )}
+                                {!isSelfExposed && card.ownerKnownExposure === 'rule_authorized_peek_notice' && (
+                                  <span className="v3-card-pip is-peeked" title="规则授权提示：曾被窥视">曾窥视</span>
+                                )}
+                              </div>
+                              <V3CardTokenCornerBadge card={card} isOwnerOrSelf={!isSpectator} />
+                              <div className="v3-hand-card__bottom">
+                                <span className="v3-hand-card__name">{card.name}</span>
+                              </div>
+                            </button>
+                          </div>
+                        );
+                      })
+                    }
+                  </V3DynamicHandFan>
+
+                  <V3Zone2CollapsiblePanel
+                    cards={partitionedResiduals.zone2Self}
+                    availableActions={vm.availableActions}
+                    onInspect={(rc) => setInspectedCard(rc)}
+                    onExecuteAction={(action) => dispatchCommand(action)}
+                  />
                 </div>
               </div>
-            )}
-          </section>
-            );
-          })()}
-        </div>
+
+              <V3UnifiedSkillGrid
+                servantCard={Array.from(vm.cardsById.values()).find(
+                  (c) => c.cardType === '从者牌库说明' && c.instanceId.startsWith(`self-${selfPlayer.id}-`),
+                )}
+                masterCard={
+                  selfPlayer.publicMasterCardId
+                    ? vm.cardsById.get(selfPlayer.publicMasterCardId)
+                    : undefined
+                }
+                servantName={selfPlayer.servantName}
+                servantImageUrl={selfPlayer.servantImageUrl}
+                masterName={selfPlayer.masterName}
+                masterImageUrl={selfPlayer.masterImageUrl}
+                servantSkills={physicalSkillCards}
+                masterSkills={resolvedMasterSkills}
+                masterAttackCards={masterAttackCards}
+                availableActions={vm.availableActions}
+                selfMana={selfPlayer.mana}
+                inActionPhase={projection.match?.phase === 'action'}
+                isSpectator={isSpectator}
+                onInspectCard={setInspectedCard}
+                onDispatch={dispatchCommand}
+                legalDecisionTargetSet={legalDecisionTargetSet}
+                selectedTargetIds={
+                  primaryTargetWindow ? (selectedTargetsByWindow[primaryTargetWindow.id] ?? []) : []
+                }
+                onToggleTarget={
+                  primaryTargetWindow
+                    ? (cid) =>
+                        toggleDecisionCandidate(
+                          primaryTargetWindow.id,
+                          cid,
+                          primaryTargetWindow.max ?? 1,
+                        )
+                    : undefined
+                }
+              />
+            </div>
+          );
+        })()}
       </footer>
 
       {/* Card Inspector Portal */}

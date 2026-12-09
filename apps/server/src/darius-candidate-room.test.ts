@@ -33,8 +33,11 @@ it('Darius candidate roster starts a seven-seat room and summons five via an aut
   for(let k=0;k<12&&s.round.activePhase==='round_start';k++){
    const p=room.getProjection('host');
    const client=p.seats.find(seat=>seat.playerId===p.match!.priorityPlayerId)!.clientId!;
-   const decline=room.getProjection(client).match!.view.legalActions.find(x=>x.type==='decline_this_window')!;
-   expect(decline).toBeDefined();expect(room.dispatchClientCommand(client,decline).ok).toBe(true);
+   const actions=room.getProjection(client).match!.view.legalActions;
+   const choose=actions.find(x=>x.type==='choose_target');
+   const response=choose?.type==='choose_target' ? {type:'choose_target' as const, decisionId:choose.decisionId,selectedIds:choose.candidates.slice(0,choose.min)}
+     : actions.find(x=>x.type==='decline_this_window');
+   expect(response).toBeDefined();expect(room.dispatchClientCommand(client,response!).ok).toBe(true);
   }
   expect(s.players).toHaveLength(7);
   const actor=s.players.find(x=>x.servantCardId===servant)!;

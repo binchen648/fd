@@ -135,7 +135,7 @@ describe('seven master targeted interpreter behavior', () => {
     expect(state.cards.filter(card => card.zone === 'hand' && card.definitionId === 'master.kayneth.deck.volumen-hydrargyrum')).toHaveLength(1);
   });
 
-  it('Kiritsugu chooses one deck card to replace with Origin Bullet during preparation', () => {
+  it('Kiritsugu chooses one deck card to replace with Origin Bullet at game start', () => {
     const raw = archive('data/authoring/masters/master.kiritsugu.json');
     const state = setup(raw);
     state.round.activePhase = 'preparation';
@@ -146,10 +146,6 @@ describe('seven master targeted interpreter behavior', () => {
     rules.processAbilityEvent(state, { id: 'game-start', type: 'game_start' });
     expect(state.cards.filter(card => card.zone === 'deck' && card.definitionId === 'master.kiritsugu.deck.origin-bullet')).toHaveLength(0);
 
-    const action = rules.projectAbilityState(state, 'p1').legalActions.find(action =>
-      action.type === 'activate_ability' && action.abilityId === 'magus-killer.setup');
-    expect(action).toBeTruthy();
-    expect(rules.dispatchAbilityCommand(state, 'p1', action as any).ok).toBe(true);
     const decision = rules.projectAbilityState(state, 'p1').pendingDecision!;
     expect(decision.candidates).toEqual([first, second]);
     expect(rules.dispatchAbilityCommand(state, 'p1', {

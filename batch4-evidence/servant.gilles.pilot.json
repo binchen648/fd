@@ -1,0 +1,422 @@
+{
+  "schemaVersion": "fd-card-authoring-v1",
+  "archiveType": "servant_skill_card_archive",
+  "id": "servant.gilles",
+  "name": "吉尔·德·雷",
+  "class": "Caster",
+  "cards": [
+    {
+      "id": "servant.gilles.skill.sc-gilles-1",
+      "name": "螺湮城教本(水魔)",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.gilles"
+      },
+      "printedText": "【真名解放】\n打出时：若此牌与魔术攻击一同打出，抽一张牌。\n行动阶段：从手牌打出至多3张魔术攻击并将它们的属性切换为力量或敏捷（必须切换）。",
+      "cardFace": {
+        "typeLabel": "宝具",
+        "attributes": [
+          "魔术",
+          "宝具"
+        ],
+        "cost": 4,
+        "basePower": 0
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "id": "sc-gilles-1.reveal",
+          "kind": "declaration_reveal",
+          "printedClause": "【真名解放】",
+          "activation": {
+            "trigger": "on_use_declared",
+            "requiresSourceState": "active"
+          },
+          "effects": [
+            {
+              "type": "reveal_information",
+              "subject": "controller.servant",
+              "scope": "servant_package"
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "sc-gilles-1.same-batch-magecraft-draw",
+          "kind": "forced_trigger",
+          "printedClause": "打出时：若此牌与魔术攻击一同打出，抽一张牌。",
+          "activation": {
+            "trigger": "on_card_played",
+            "requiresSourceState": "active"
+          },
+          "conditions": [
+            {
+              "type": "event_played_card_has_attribute",
+              "attribute": "魔术"
+            }
+          ],
+          "effects": [
+            {
+              "type": "draw_cards",
+              "owner": "controller",
+              "count": 1
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "sc-gilles-1.hand-magecraft-recolor",
+          "kind": "phase_action",
+          "printedClause": "行动阶段：从手牌打出至多3张魔术攻击并将它们的属性切换为力量或敏捷（必须切换）。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window",
+            "requiresSourceState": "active"
+          },
+          "targets": [
+            {
+              "id": "water-attacks",
+              "type": "card_instance",
+              "scope": {
+                "owner": "controller",
+                "zone": "hand"
+              },
+              "count": {
+                "min": 0,
+                "max": 3
+              },
+              "constraints": [
+                {
+                  "type": "has_attribute",
+                  "attribute": "魔术"
+                }
+              ]
+            }
+          ],
+          "effects": [
+            {
+              "type": "play_selected_cards",
+              "target": "water-attacks"
+            },
+            {
+              "type": "override_card_attributes_until_round_end",
+              "target": "water-attacks",
+              "attributes": [
+                "力量",
+                "敏捷"
+              ],
+              "maxAssignments": 3
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/吉尔·德·雷.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_191804_278.png",
+        "imageSha256": "9febc972a45d285554d6890234b9b596c29108c4cf84fb0ffba70b23c6f51398",
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "servant.gilles.skill.sc-gilles-2",
+      "name": "阵地建造",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.gilles"
+      },
+      "printedText": "X为16−（当前回合数×2）\n残留：当你部署于魔术工房时，获得1点魔力和2点战果。",
+      "cardFace": {
+        "typeLabel": "魔术",
+        "attributes": [
+          "魔术"
+        ],
+        "cost": {
+          "formula": {
+            "op": "add",
+            "args": [
+              16,
+              {
+                "op": "multiply",
+                "args": [
+                  -2,
+                  {
+                    "var": "round.number"
+                  }
+                ]
+              }
+            ]
+          },
+          "printedExpression": "16−（当前回合数×2）"
+        },
+        "basePower": 2
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "cost": [],
+          "conditions": [],
+          "targets": [],
+          "ruleModifiers": [],
+          "creates": [],
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          },
+          "id": "servant.gilles.skill.sc-gilles-2.residual",
+          "kind": "residual",
+          "printedClause": "残留",
+          "activation": {
+            "trigger": "on_card_played",
+            "opens": "immediate"
+          },
+          "effects": [],
+          "lifecycle": {
+            "duration": "while_card_active",
+            "cleanup": "when_card_leaves_active_area"
+          }
+        },
+        {
+          "cost": [],
+          "conditions": [
+            {
+              "type": "event_location_is",
+              "locationId": "magic_workshop"
+            }
+          ],
+          "targets": [],
+          "ruleModifiers": [],
+          "creates": [],
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          },
+          "id": "servant.gilles.skill.sc-gilles-2.workshop-reward",
+          "kind": "forced_trigger",
+          "printedClause": "当你部署于魔术工房时，获得1点魔力和2点战果。",
+          "activation": {
+            "trigger": "after_player_deployed_to_location",
+            "opens": "immediate",
+            "requiresSourceState": "active"
+          },
+          "effects": [
+            {
+              "type": "adjust_mana",
+              "amount": 1
+            },
+            {
+              "type": "adjust_victory_points",
+              "amount": 2
+            }
+          ],
+          "lifecycle": {}
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/吉尔·德·雷.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_161019_929.png",
+        "imageIndex": 3,
+        "reviewedAgainstImage": true,
+        "imageSha256": "31d5244a00c830eb7af81e3ad62b76b1b5ae993e2f46aaae69c6636411127c1b1"
+      }
+    },
+    {
+      "id": "servant.gilles.skill.sc-gilles-np",
+      "name": "螺湮城教本",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.gilles"
+      },
+      "printedText": "【真名解放】\n打出时：将此牌放置于你所在的战场或关闭此牌。\n古神的呼唤-此牌失去宝具属性。当你位于被放置的此牌所在的战场时，将此牌加入攻击。当你于此战场战败，该战场关闭或其不（再）为战场时，关闭此牌。",
+      "cardFace": {
+        "attributes": [
+          "力量",
+          "宝具"
+        ],
+        "typeLabel": "力量/宝具",
+        "cost": 8,
+        "basePower": 8
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/吉尔·德·雷.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_191759_277.png",
+        "imageSha256": "dcf740910fb4b0da5b362a4101b57009feb6d86155b5eab1a1e470767fb4861c",
+        "reviewedAgainstImage": true
+      },
+      "abilities": [
+        {
+          "id": "sc-gilles-np.reveal",
+          "kind": "declaration_reveal",
+          "activation": {
+            "trigger": "on_use_declared",
+            "requiresSourceState": "active"
+          },
+          "effects": [
+            {
+              "type": "reveal_information",
+              "subject": "controller.servant",
+              "scope": "servant_package"
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          },
+          "printedClause": "【真名解放】"
+        },
+        {
+          "id": "sc-gilles-np.anchor",
+          "kind": "residual",
+          "activation": {
+            "trigger": "on_card_played",
+            "requiresSourceState": "active"
+          },
+          "lifecycle": {
+            "starts": "immediate",
+            "duration": "while_card_active",
+            "cleanup": "remain_active"
+          },
+          "targets": [
+            {
+              "id": "sea-placement",
+              "type": "choice",
+              "options": [
+                {
+                  "id": "place"
+                },
+                {
+                  "id": "close"
+                }
+              ],
+              "count": {
+                "min": 1,
+                "max": 1
+              }
+            }
+          ],
+          "effects": [
+            {
+              "type": "move_card",
+              "target": "this_card",
+              "to": {
+                "zone": "field",
+                "owner": "controller"
+              },
+              "placement": {
+                "kind": "battlefield_effect",
+                "location": "controller.location",
+                "effectsFrom": "card_definition",
+                "emitPlayEvents": false
+              }
+            },
+            {
+              "type": "close_source_card"
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          },
+          "printedClause": "打出时：将此牌放置于你所在的战场或关闭此牌。古神的呼唤-此牌失去宝具属性。当你位于被放置的此牌所在的战场时，将此牌加入攻击。"
+        },
+        {
+          "id": "sc-gilles-np.close-on-anchor-loss",
+          "kind": "forced_trigger",
+          "activation": {
+            "trigger": "after_controller_loses_battle",
+            "requiresSourceState": "active"
+          },
+          "effects": [
+            {
+              "type": "close_source_card"
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          },
+          "printedClause": "当你于此战场战败，该战场关闭或其不（再）为战场时，关闭此牌。"
+        }
+      ]
+    }
+  ],
+  "deck": [
+    {
+      "cardId": "card.carda1"
+    },
+    {
+      "cardId": "card.carda1"
+    },
+    {
+      "cardId": "card.carda1"
+    },
+    {
+      "cardId": "card.carda2"
+    },
+    {
+      "cardId": "card.carda2"
+    },
+    {
+      "cardId": "card.carda2"
+    },
+    {
+      "cardId": "card.carda3"
+    },
+    {
+      "cardId": "card.carda3"
+    },
+    {
+      "cardId": "card.carda4"
+    },
+    {
+      "cardId": "card.carda4"
+    },
+    {
+      "cardId": "card.cardpreparation"
+    },
+    {
+      "cardId": "card.cardpreparation"
+    }
+  ],
+  "openQuestions": []
+}

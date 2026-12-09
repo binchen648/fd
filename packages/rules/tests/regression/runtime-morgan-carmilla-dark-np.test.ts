@@ -1,3 +1,4 @@
+import { afterKiritsuguSetup } from '../../src/__tests__/kiritsugu-fixture-opening';
 import { expect, it } from 'vitest';
 import { createMatchSession, restoreMatchSession } from '../../src/match-session';
 import { advanceAbilityPhase, initializeActionTurns } from '../../src/ability/interpreter';
@@ -12,7 +13,7 @@ const roster = ['servant.morgan', 'servant.carmilla', 'servant.sasaki', 'servant
 const humans = Array.from({length:7}, (_,i) => 'p'+(i+1));
 
 it.each(['activated', 'declined', 'merely-exposed', 'seal-protected'] as const)('does not count a borrowed or merely exposed attack after Morgan wins (%s)', mode => {
-  let room = createMatchSession({ ...auth, startingServantIds: roster, humanPlayerIds: humans, seed: mode === 'seal-protected' ? 8839 : 8832 });
+  let room = afterKiritsuguSetup(createMatchSession({ ...auth, startingServantIds: roster, humanPlayerIds: humans, seed: mode === 'seal-protected' ? 8839 : 8832 }));
   let s = room.state;
   expect(s.players).toHaveLength(7);
   const morgan = s.players.find(p => p.servantCardId === 'servant.morgan')!;

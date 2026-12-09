@@ -9,6 +9,9 @@ export interface RuleReaderRef {
 }
 
 export const ruleReaders: Record<string, RuleReaderRef[]> = {
+  'card.textEffects': [{ file: 'ability/interpreter.ts', symbol: 'cardTextSuppressionSource' }],
+  'card.attributes': [{ file: 'ability/card-instance-state.ts', symbol: 'getEffectiveCardAttributes' }],
+  'opponent_power_reduction': [{ file: 'ability/interpreter.ts', symbol: 'blocksOpponentPowerReduction' }],
   'attack.currentPower': [{ file: 'ability/interpreter.ts', symbol: 'calculateCardPower' }],
   'card.currentPower': [{ file: 'ability/interpreter.ts', symbol: 'calculateCardPower' }],
   'card.manaCost': [{ file: 'ability/interpreter.ts', symbol: 'continuousManaCostAddition' }],

@@ -40,6 +40,73 @@ async function connect(port: number, id: string, token: string) {
   return { ws, next };
 }
 
+it('restores the mandatory Kiritsugu opening through authenticated sockets without repeating the replacement', async () => {
+  const file = stateFile();
+  const server = start(file);
+  const port = await server.listen(0);
+  const host = await post(port, '/rooms', { roomId: 'restart', hostClientId: 'host', seed: 20260904 });
+  const owner = await post(port, '/rooms/restart/join', { clientId: 'kiritsugu', displayName: 'Seat 6' });
+  const spectator = await post(port, '/rooms/restart/join', { clientId: 'watch', displayName: 'Watch', role: 'spectator' });
+  const h = await connect(port, host.clientId, host.reconnectToken);
+  const c = await connect(port, owner.clientId, owner.reconnectToken);
+  h.ws.send(JSON.stringify({ type: 'client:select_seat', seat: 1 }));
+  await h.next(m => m.type === 'server:projection' && m.projection.viewer.playerId === 'p1');
+  c.ws.send(JSON.stringify({ type: 'client:select_seat', seat: 6 }));
+  await c.next(m => m.type === 'server:projection' && m.projection.viewer.playerId === 'p6');
+  h.ws.send(JSON.stringify({ type: 'client:start_match' }));
+  const initial = (await c.next(m => m.type === 'server:projection' && m.projection.match?.phase === 'round_start')).projection.match;
+  const pending = initial.view.pendingDecision;
+  expect(pending).toMatchObject({ abilityId: 'magus-killer.setup', min: 1, max: 1 });
+  expect(pending.candidates).toHaveLength(12);
+  expect(initial.view.players.every((p: { handCount: number }) => p.handCount === 0)).toBe(true);
+  const selected = pending.candidates[0];
+  await server.close();
+  servers.splice(servers.indexOf(server), 1);
+
+  const restored = start(file);
+  const restoredPort = await restored.listen(0);
+  const readCurrent = async (client: Awaited<ReturnType<typeof connect>>) => {
+    client.ws.send(JSON.stringify({ type: 'client:request_projection' }));
+    return (await client.next(msg => msg.type === 'server:projection')).projection.match;
+  };
+  const privateClient = await connect(restoredPort, owner.clientId, owner.reconnectToken);
+  const publicClient = await connect(restoredPort, host.clientId, host.reconnectToken);
+  const watcher = await connect(restoredPort, spectator.clientId, spectator.reconnectToken);
+  const reopened = await readCurrent(privateClient);
+  expect(reopened.view.pendingDecision).toEqual(pending);
+  for (const reader of [publicClient, watcher]) {
+    const publicView = await readCurrent(reader);
+    expect(publicView.view.pendingDecision).toBeUndefined();
+    expect(JSON.stringify(publicView)).not.toContain(selected);
+  }
+  const revision = reopened.view.revision;
+  const choose = (requestId: string, selectedIds: string[]) => JSON.stringify({
+    type: 'client:dispatch_command', requestId, expectedRevision: revision,
+    command: { type: 'choose_target', decisionId: pending.id, selectedIds },
+  });
+  privateClient.ws.send(choose('empty', []));
+  await privateClient.next(m => m.type === 'server:error' && m.requestId === 'empty');
+  expect((await readCurrent(privateClient)).view.pendingDecision).toEqual(pending);
+  privateClient.ws.send(choose('choose', [selected]));
+  const settled = (await privateClient.next(m => m.type === 'server:projection' && m.projection.match?.view.revision > revision)).projection.match;
+  expect(settled.view.pendingDecision).toBeUndefined();
+  expect(settled.view.players.find((p: { id: string }) => p.id === 'p6')).toMatchObject({ handCount: 3, deckCount: 9 });
+  privateClient.ws.send(choose('retry', [selected]));
+  expect((await privateClient.next(m => m.type === 'server:error' && m.requestId === 'retry')).message).toContain('Stale');
+  await restored.close();
+  servers.splice(servers.indexOf(restored), 1);
+
+  const completed = start(file);
+  const completedPort = await completed.listen(0);
+  const returning = await connect(completedPort, owner.clientId, owner.reconnectToken);
+  const final = await readCurrent(returning);
+  expect(final.view.pendingDecision).toBeUndefined();
+  expect(final.logs.filter((entry: { message: string }) => entry.message === 'replace_one_deck_card_with_origin_bullet')).toHaveLength(1);
+  expect(completed.hub.getRoom('restart').session!.state.cards.filter(c =>
+    c.ownerPlayerId === 'p6' && c.definitionId === 'master.kiritsugu.deck.origin-bullet')).toHaveLength(1);
+}, 20_000);
+
+
 it('durably restores seven real identities and rejects stale/duplicate commands after a new server instance', async () => {
   const file = stateFile(); const server = start(file); const port = await server.listen();
   const credentials: any[] = [];
@@ -56,14 +123,17 @@ it('durably restores seven real identities and rejects stale/duplicate commands 
   c.ws.send(JSON.stringify({ type: 'client:start_match' }));
   await c.next(m => m.type === 'server:projection' && m.projection.status === 'running');
   // Preserve the original preparation/end-turn contract by completing new
-  // optional opening responses through authenticated sockets first.
+  // opening decisions through authenticated sockets first.
   for (let i = 0; server.hub.getRoom('restart').session!.state.round.activePhase === 'round_start' && i < 12; i++) {
     const projected = server.hub.project('restart', 's1');
     const owner = projected.seats.find(seat => seat.playerId === projected.match!.priorityPlayerId)!.clientId!;
     const credential = credentials.find(item => item.clientId === owner)!;
     const responder = await connect(port, owner, credential.reconnectToken);
     const match = server.hub.project('restart', owner).match!;
-    const command = match.view.legalActions.find(action => action.type === 'decline_this_window');
+    const target = match.view.legalActions.find(action => action.type === 'choose_target');
+    const command = target
+      ? { type: 'choose_target', decisionId: target.decisionId, selectedIds: target.candidates.slice(0, target.min) }
+      : match.view.legalActions.find(action => action.type === 'decline_this_window');
     expect(command).toBeDefined();
     responder.ws.send(JSON.stringify({ type: 'client:dispatch_command', expectedRevision: match.view.revision, command }));
     await responder.next(m => m.type === 'server:projection' && m.projection.match.view.revision > match.view.revision);

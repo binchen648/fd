@@ -74,7 +74,22 @@
     "data/authoring/servants/servant.okita.playtest.json",
     "data/authoring/servants/servant.mordred.playtest.json",
     "data/authoring/servants/servant.enkidu.playtest.json",
-    "data/authoring/servants/servant.medusa.playtest.json"
+    "data/authoring/servants/servant.medusa.playtest.json",
+    "data/authoring/servants/servant.anastasia.playtest.json",
+    "data/authoring/servants/servant.andersen.playtest.json",
+    "data/authoring/servants/servant.angra.playtest.json",
+    "data/authoring/servants/servant.avicebron.playtest.json",
+    "data/authoring/servants/servant.baobhan.playtest.json",
+    "data/authoring/servants/servant.benkei.playtest.json",
+    "data/authoring/servants/servant.bradamante.playtest.json",
+    "data/authoring/servants/servant.brynhildr.playtest.json",
+    "data/authoring/servants/servant.diarmuid.playtest.json",
+    "data/authoring/servants/servant.donquixote.playtest.json",
+    "data/authoring/servants/servant.emiya-alt.playtest.json",
+    "data/authoring/servants/servant.gilles.playtest.json",
+    "data/authoring/servants/servant.ishtar.playtest.json",
+    "data/authoring/servants/servant.jaguarman.playtest.json",
+    "data/authoring/servants/servant.kagetora.playtest.json"
   ],
   "authoringMasterFiles": [
     "data/authoring/masters/master.kayneth.json",

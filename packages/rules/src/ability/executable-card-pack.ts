@@ -6,7 +6,7 @@ import type {
   CompiledPlaytestContentLibrary,
 } from '@fd/content';
 
-import { loadAuthoringJson, node, nodes, str } from './loader';
+import { CONTROLLER_LOCATION, isDeathClawAbility, isScoredEventCountVpAbility, hasBattleLoserSkillSetAside, isBattleLoserSkillSetAside, loadAuthoringJson, node, nodes, str } from './loader';
 import { isCardZoneCoreDirectActionRouteCandidate, isCardZoneCoreDirectActionSemantic } from './card-zone-result-binding';
 import { gameStartSkillProvisioningTargetDefinitionIds, isGameStartSkillProvisioningCandidate } from './game-start-skill-provisioning';
 import { isSetupCreateToSkillCandidate, isSetupCreateToSkillSemantic, isSetupCreateToSkillTargetDefinition } from './setup-create-to-skill';
@@ -516,6 +516,7 @@ function defaultOuterGodLifeDeckCard(servantId: string): AuthoringCard {
 
 function mapDeckEntry(cardId: string, archive: RuleArchive): string {
   const lower = cardId.toLowerCase();
+  if (archive.id === 'servant.angra' && lower === 'card.x-avenger') return 'card.x-avenger';
   const named = namedLegacyDeckIds[lower];
   if (named) return named;
   if (lower === 'card.x-foreigner') {
@@ -564,7 +565,8 @@ function validateAbilityTargetReferences(card: ExecutableCardDefinition, cards: 
       } else if (type === 'move_card') {
         references.push({ key: 'target', value: current.target, allowCardDefinition: true });
       }
-      if (type === 'move_player') references.push({ key: 'to', value: current.to });
+      if (type === 'move_player' && !(current.to === CONTROLLER_LOCATION && isDeathClawAbility(card.id, ability)))
+        references.push({ key: 'to', value: current.to });
       for (const reference of references) {
         if (typeof reference.value !== 'string' || ['controller', 'this_card', 'source_card'].includes(reference.value)) continue;
         const matchesCard = reference.allowCardDefinition && Object.keys(cards).some((cardId) =>
@@ -582,6 +584,9 @@ function validateAbilityTargetReferences(card: ExecutableCardDefinition, cards: 
 function validateAbilityResolutionDataFlow(card: ExecutableCardDefinition, cards: Record<string, ExecutableCardDefinition>): void {
   for (const ability of card.abilities) {
     const effects = [...ability.effects, ...ability.creates];
+    if (hasBattleLoserSkillSetAside(ability) && (card.cardType !== 'servant_skill' || !isBattleLoserSkillSetAside(ability))) {
+      throw new Error(`Unsupported battle-loser skill set-aside ability: ${card.id}:${ability.id}`);
+    }
     if (isResultBindingProductionBridgeRouteCandidate(ability) && !isResultBindingProductionBridgeSemantic(ability)) {
       throw new Error(`Unsupported result-binding production bridge semantic shape: ${card.id}:${ability.id}`);
     }
@@ -989,7 +994,8 @@ export function compileExecutableCardPack(input: CompileInput): ExecutableCardPa
   }
 
   const eventBridgeUsed = Object.keys(eventRules).length > 0 || Object.values(cards).some((card) => containsEventBridgeSyntax(card.abilities));
-  const eventCatalog = eventBridgeUsed ? eventCatalogFromContent(input, eventRules) : undefined;
+  const eventCountUsed = Object.values(cards).some(card => card.abilities.some(isScoredEventCountVpAbility));
+  const eventCatalog = eventBridgeUsed || eventCountUsed ? eventCatalogFromContent(input, eventRules) : undefined;
 
   const executableWithoutHash = {
     schemaVersion: 'fd-executable-card-pack-v1',

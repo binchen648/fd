@@ -1,0 +1,371 @@
+{
+  "schemaVersion": "fd-card-authoring-v1",
+  "archiveType": "servant_skill_card_archive",
+  "id": "servant.angra",
+  "name": "安格拉·曼纽",
+  "class": "Avenger",
+  "sourcePolicy": {
+    "priority": [
+      "original_card_image",
+      "chm_association",
+      "final_rules",
+      "ocr_draft"
+    ]
+  },
+  "publicInformation": {
+    "overviewImage": "chm-extract/图包/ScreenShot_2025-11-02_120543_887.png",
+    "htmPath": "chm-extract/安格拉·曼纽.htm"
+  },
+  "cards": [
+    {
+      "id": "servant.angra.skill.sc-angra-1",
+      "name": "伪写记载之万象",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.angra"
+      },
+      "cardFace": {
+        "typeLabel": "魔术",
+        "attributes": [
+          "魔术"
+        ],
+        "cost": 2,
+        "basePower": 4
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "printedText": "【真名解放】\n行动阶段：战斗阶段结束后弃置自己4张牌（若不足4张，则手牌全部弃置）。若你战败，每弃置一张【复仇者】，你便可偷取一名击败你的胜利者2点战果。",
+      "abilities": [
+        {
+          "id": "sc-angra-1.reveal",
+          "kind": "declaration_reveal",
+          "printedClause": "【真名解放】",
+          "activation": {
+            "trigger": "on_use_declared",
+            "requiresSourceState": "active"
+          },
+          "effects": [
+            {
+              "type": "reveal_information",
+              "subject": "controller.servant",
+              "scope": "servant_package"
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "sc-angra-1.arm-for-battle-end",
+          "kind": "phase_action",
+          "printedClause": "行动阶段：战斗阶段结束后弃置自己4张牌（若不足4张，则手牌全部弃置）。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window",
+            "requiresSourceState": "active"
+          },
+          "effects": [
+            {
+              "type": "store_card_value",
+              "id": "angraArmedRound",
+              "value": {
+                "op": "var",
+                "var": "round.number"
+              }
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "sc-angra-1.verg-settlement",
+          "kind": "forced_trigger",
+          "printedClause": "行动阶段：战斗阶段结束后弃置自己4张牌（若不足4张，则手牌全部弃置）。若你战败，每弃置一张【复仇者】，你便可偷取一名击败你的胜利者2点战果。",
+          "activation": {
+            "trigger": "after_battle_ended"
+          },
+          "effects": [
+            {
+              "type": "angra_verg_discard_at_battle_end"
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/安格拉·曼纽.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-11-02_120553_768.png",
+        "reviewedAgainstImage": true,
+        "imageSha256": "ad202fe3dd39cc0cebe44d6c93e309fefc43440cfd01d68671d0cabfeb82bba9"
+      }
+    },
+    {
+      "id": "servant.angra.skill.sc-angra-2",
+      "name": "永世束缚",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.angra"
+      },
+      "cardFace": {
+        "typeLabel": "特殊",
+        "attributes": [
+          "特殊"
+        ],
+        "cost": 6,
+        "basePower": 7
+      },
+      "printedText": "行动阶段：将你的弃牌堆中的所有【复仇者】加入手牌。如果你于上一回合中战败，则将它们加入攻击。",
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "id": "sc-angra-2.eternal-binding",
+          "kind": "phase_action",
+          "printedClause": "行动阶段：将你的弃牌堆中的所有【复仇者】加入手牌。如果你于上一回合中战败，则将它们加入攻击。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window",
+            "requiresSourceState": "active"
+          },
+          "effects": [
+            {
+              "type": "branch",
+              "branches": [
+                {
+                  "if": {
+                    "type": "controller_lost_battle_last_round"
+                  },
+                  "then": [
+                    {
+                      "type": "move_card",
+                      "target": "card.x-avenger",
+                      "scope": {
+                        "zone": "discard"
+                      },
+                      "to": {
+                        "zone": "attack_area"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "else": [
+                    {
+                      "type": "move_card",
+                      "target": "card.x-avenger",
+                      "scope": {
+                        "zone": "discard"
+                      },
+                      "to": {
+                        "zone": "hand"
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/安格拉·曼纽.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-11-02_120548_439.png",
+        "imageSha256": "52de7925a8cff67dd611ee675aac35b7a96c7a2d62ec51c604863b1e37822c00",
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "servant.angra.skill.sc-angra-3",
+      "name": "左齿啮咬&右齿啮咬",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.angra"
+      },
+      "printedText": "你拥有的魔力少于8点也可使用此牌。\n行动阶段：若你位于的战场存在对手，抽2张牌。若你独自位于一处战场，获得4点魔力。",
+      "cardFace": {
+        "typeLabel": "迅捷",
+        "attributes": [
+          "迅捷"
+        ],
+        "cost": 3,
+        "basePower": 6
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "id": "sc-angra-3.fangs",
+          "kind": "phase_action",
+          "printedClause": "行动阶段：若你位于的战场存在对手，抽2张牌。若你独自位于一处战场，获得4点魔力。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window",
+            "requiresSourceState": "active"
+          },
+          "conditions": [],
+          "targets": [],
+          "effects": [
+            {
+              "type": "branch",
+              "branches": [
+                {
+                  "if": {
+                    "type": "controller_alone_at_battlefield"
+                  },
+                  "then": [
+                    {
+                      "type": "adjust_mana",
+                      "amount": 4
+                    }
+                  ]
+                },
+                {
+                  "if": {
+                    "type": "and",
+                    "conditions": [
+                      {
+                        "type": "controller_at_battlefield"
+                      },
+                      {
+                        "type": "controller_alone_at_battlefield",
+                        "negated": true
+                      }
+                    ]
+                  },
+                  "then": [
+                    {
+                      "type": "draw_cards",
+                      "count": 2
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "cost": [],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "sc-angra-3.skill-zone-exception",
+          "kind": "passive",
+          "printedClause": "你拥有的魔力少于8点也可使用此牌。",
+          "activation": {
+            "trigger": "when_play_requirements_checked"
+          },
+          "ruleModifiers": [
+            {
+              "id": "ignore_skill_zone_mana_requirement",
+              "printedClause": "你拥有的魔力少于8点也可使用此牌。",
+              "type": "exception",
+              "operation": "ignore",
+              "rule": "skill_zone_mana_requirement",
+              "scope": {
+                "subject": "controller",
+                "object": "this_card"
+              },
+              "priority": {
+                "tier": "card_text",
+                "specificity": "explicit_exception"
+              }
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/安格拉·曼纽.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-11-02_120558_886.png",
+        "imageIndex": 3,
+        "reviewedAgainstImage": true,
+        "imageSha256": "e46f1cc72c17a155ad5fef0a0cbe92b05f51aa4642272ee3acd8ad85b835b532"
+      }
+    }
+  ],
+  "userConfirmedInterpretations": [],
+  "resolvedQuestions": [
+    "原图明确允许魔力不足8点时使用；仍支付印刷消耗3。",
+    "复用战场、独处条件及抽牌、魔力字段；未增加字段。"
+  ],
+  "deck": [
+    {
+      "cardId": "card.cardb1"
+    },
+    {
+      "cardId": "card.cardb1"
+    },
+    {
+      "cardId": "card.cardb2"
+    },
+    {
+      "cardId": "card.cardq1"
+    },
+    {
+      "cardId": "card.cardq1"
+    },
+    {
+      "cardId": "card.cardq2"
+    },
+    {
+      "cardId": "card.cardq3"
+    },
+    {
+      "cardId": "card.carda1"
+    },
+    {
+      "cardId": "card.carda2"
+    },
+    {
+      "cardId": "card.x-avenger"
+    },
+    {
+      "cardId": "card.x-avenger"
+    },
+    {
+      "cardId": "card.x-avenger"
+    }
+  ]
+}

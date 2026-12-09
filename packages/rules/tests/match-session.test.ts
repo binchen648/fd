@@ -250,10 +250,9 @@ describe('MatchSession semi-auto runtime', () => {
       action.type === 'activate_ability' && action.cardInstanceId === commandSpell.instanceId)).toBe(true);
   });
 
-  it('lets Kiritsugu choose one deck card to replace with Origin Bullet during preparation', () => {
-    const session = createMatchSession({ seed: 20260904, humanPlayerId: 'p6' });
+  it('lets Kiritsugu choose one deck card to replace with Origin Bullet before the initial draw', () => {
+    const session = createProductionMatchSession({ startingServantIds: referenceSevenServants, seed: 20260904, humanPlayerId: 'p6' });
     const kiritsuguPairing = session.pairings.find((pairing) => pairing.master.id === 'master.kiritsugu')!;
-    session.state.round.prioritySeat = kiritsuguPairing.seat;
     const skill = session.state.cards.find((card) =>
       card.ownerPlayerId === kiritsuguPairing.playerId &&
       card.definitionId === 'master.kiritsugu.skill.magus-killer');
@@ -264,11 +263,6 @@ describe('MatchSession semi-auto runtime', () => {
 
     expect(skill).toBeTruthy();
     expect(deckTarget).toBeTruthy();
-    expect(session.dispatchPlayerCommand(kiritsuguPairing.playerId, {
-      type: 'activate_ability',
-      cardInstanceId: skill!.instanceId,
-      abilityId: 'magus-killer.setup',
-    }).ok).toBe(true);
     const projected = session.projectToClientState(kiritsuguPairing.playerId);
     const targetWindow = projected.interactionWindows.find((window) => window.kind === 'target');
     expect(targetWindow).toMatchObject({ min: 1, max: 1 });
@@ -684,4 +678,15 @@ describe('MatchSession semi-auto runtime', () => {
   }, 90_000);
 });
 
-function createMatchSession(options: Parameters<typeof createProductionMatchSession>[0] = {}) { return createProductionMatchSession({ startingServantIds: referenceSevenServants, ...options }); }
+function createMatchSession(options: Parameters<typeof createProductionMatchSession>[0] = {}) {
+  const session = createProductionMatchSession({ startingServantIds: referenceSevenServants, ...options });
+  // Existing later-phase fixtures begin after the mandatory setup, but may
+  // still expect to exercise their own opening reveal response.
+  const setup = session.state.abilityRuntime?.pendingDecision;
+  if (setup?.context.abilityId === 'magus-killer.setup') {
+    expect(session.dispatchPlayerAction(setup.controllerId, {
+      type: 'choose_target', decisionId: setup.id, selectedIds: setup.candidates.slice(0, setup.min),
+    }).ok).toBe(true);
+  }
+  return session;
+}
