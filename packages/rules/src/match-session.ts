@@ -2323,23 +2323,6 @@ function projectInteractionWindows(state: GameState, viewerId: string, view: Abi
       legalActions: [variableAction],
     });
   }
-  const fixedPaymentAction = view.legalActions.find((action) => action.type === 'play_card' && !action.faceDown);
-  if (fixedPaymentAction?.type === 'play_card') {
-    const cost = view.cards.find(card => card.instanceId === fixedPaymentAction.cardInstanceId)?.currentManaCost ?? 0;
-    if (cost > 0) {
-      windows.push({
-        id: `fixed-payment:${fixedPaymentAction.cardInstanceId}`,
-        kind: 'payment',
-        title: '固定额外支付',
-        controllerId: viewerId,
-        sourceCardInstanceId: fixedPaymentAction.cardInstanceId,
-        min: cost,
-        max: cost,
-        currentMana: state.players.find((player) => player.id === viewerId)?.mana ?? 0,
-        legalActions: [fixedPaymentAction],
-      });
-    }
-  }
   if (view.pendingDecision) {
     const lawOrder = state.abilityRuntime?.pendingDecision;
     const isHijikataOrder = lawOrder?.id === view.pendingDecision.id && lawOrder.controllerId === viewerId &&
