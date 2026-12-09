@@ -421,6 +421,9 @@ describe('match websocket server', () => {
     expect(JSON.stringify(publicPending)).not.toContain(hostToken);
     expect(JSON.stringify(publicPending)).not.toContain('reconnectToken');
     if (publicPending.type !== 'server:projection' || pending.type !== 'server:projection') throw new Error('Expected projections');
+    // Compare the wire DTO (undefined fields are omitted) with fresh, independently scoped views.
+    expect(pending.projection).toEqual(JSON.parse(JSON.stringify(serverHandle.hub.project(room.roomId, 'host'))));
+    expect(publicPending.projection).toEqual(JSON.parse(JSON.stringify(serverHandle.hub.project(room.roomId, 'guest'))));
     expect(publicPending.projection.match?.view.legalActions).toEqual([]);
     expect(publicPending.projection.match?.interactionWindows).toEqual([]);
     const replacement = await connectSocket(hostUrl);
@@ -590,7 +593,7 @@ describe('match websocket server', () => {
     const restoreSpy = vi.spyOn(serverHandle.hub, 'restoreRoom');
     const restored = await postJson<RoomHttpResponse>(`${httpBase}/rooms/restore-room/restore`, restoreRequest(snapshot));
     expect(restoreSpy).toHaveBeenCalledTimes(1);
-    expect(restoreSpy).toHaveBeenCalledWith('restore-room', snapshot);
+    expect(restoreSpy).toHaveBeenCalledWith('restore-room', snapshot, 'parsed_http_json');
     expect(restored.roomId).toBe('restore-room');
   });
 
