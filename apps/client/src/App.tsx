@@ -1,3 +1,5 @@
+import { compressToUTF16, decompressFromUTF16 } from 'lz-string';
+import { encodeLocalRoomSnapshot, decodeLocalRoomSnapshot } from './state/local-room-snapshot';
 import { createMatchRoom, restoreMatchRoom, type MatchRoom, type MatchRoomProjection } from '@fd/rules/match-room';
 import MatchTable from './pages/MatchTable';
 import { useEffect, useMemo, useState } from 'react';
@@ -18,6 +20,7 @@ import { V3LiveRuntimeTable } from './prototype/v3/V3LiveRuntimeTable';
 import { V3RosterSandbox } from './prototype/v3/sandbox/V3RosterSandbox';
 import { FxPlayground } from './prototype/fx/FxPlayground';
 import { F05BFixtureShowcase } from './prototype/v3/f05b/F05BFixtureShowcase';
+import { F05DFixtureShowcase } from './prototype/v3/f05d/F05DFixtureShowcase';
 import './App.css';
 
 const HOST_CLIENT_ID = 'host';
@@ -26,6 +29,7 @@ const LOCAL_CLIENT_ID = HOST_CLIENT_ID;
 const WATCHER_CLIENT_ID = 'watcher';
 const STORAGE_KEY = 'fd.local.match-room.snapshot';
 const PAUSE_SNAPSHOT_KEY = 'fd.local.match-room.pause-snapshot';
+const SNAPSHOT_CODEC = 'lz16:v1:';
 const REMOTE_STORAGE_KEY = 'fd.remote.match-room.connection';
 
 function createLocalRoom(): MatchRoom {
@@ -41,17 +45,20 @@ function createLocalRoom(): MatchRoom {
 
 function getStoredSnapshot(): string | null {
   if (typeof window === 'undefined') return null;
-  return window.localStorage.getItem(STORAGE_KEY);
+  const saved = window.localStorage.getItem(STORAGE_KEY);
+  return saved?.startsWith(SNAPSHOT_CODEC)
+    ? decompressFromUTF16(saved.slice(SNAPSHOT_CODEC.length)) || null
+    : saved;
 }
 
 function storeSnapshot(snapshot: string): void {
   if (typeof window === 'undefined') return;
-  window.localStorage.setItem(STORAGE_KEY, snapshot);
+  window.localStorage.setItem(STORAGE_KEY, SNAPSHOT_CODEC + compressToUTF16(snapshot));
 }
 
 function storePauseSnapshot(snapshot: string): void {
   if (typeof window === 'undefined') return;
-  window.localStorage.setItem(PAUSE_SNAPSHOT_KEY, snapshot);
+  window.localStorage.setItem(PAUSE_SNAPSHOT_KEY, SNAPSHOT_CODEC + compressToUTF16(snapshot));
 }
 
 function storeRemoteConnection(connection: RemoteRoomConnection): void {
@@ -83,6 +90,7 @@ export default function App() {
   if (protoMode === 'f04-live') return <V3LiveRuntimeTable />;
   if (protoMode === 'fx-playground') return <FxPlayground />;
   if (protoMode === 'f05b-fixture') return <F05BFixtureShowcase />;
+  if (protoMode === 'f05d-showcase') return <F05DFixtureShowcase />;
   if (protoMode === 'battlefield') return <V3ArcaneTablePrototype />;
   if (protoMode === 'exploration') return <BattlefieldPrototypeStudio />;
   if (getE2eFixtureMode() === 'interaction') return <E2eInteractionHarness />;
@@ -147,15 +155,20 @@ function LocalRoomApp() {
   };
 
   const saveRoom = () => {
-    const snapshot = JSON.stringify(room.serializeRoom());
-    storeSnapshot(snapshot);
-    setSavedSnapshot(snapshot);
+    const snapshot = encodeLocalRoomSnapshot(room.serializeRoom(false));
+    try {
+      storeSnapshot(snapshot);
+      setSavedSnapshot(snapshot);
+      setPauseNotice(null);
+    } catch {
+      setPauseNotice('本地存储空间不足，未保存本次进度。已有存档未被覆盖。');
+    }
   };
 
   const restoreRoom = () => {
     const snapshot = savedSnapshot ?? getStoredSnapshot();
     if (!snapshot) return;
-    setRoom(restoreMatchRoom(JSON.parse(snapshot)));
+    setRoom(restoreMatchRoom(decodeLocalRoomSnapshot(snapshot)));
     setRevision((value) => value + 1);
   };
 
@@ -175,10 +188,14 @@ function LocalRoomApp() {
   };
 
   const pauseForFix = (directiveId: string) => {
-    const snapshot = JSON.stringify(room.serializeRoom());
-    storePauseSnapshot(snapshot);
-    setSavedSnapshot(snapshot);
-    setPauseNotice(`已暂停并保存现场：${directiveId}。存档键 ${PAUSE_SNAPSHOT_KEY}`);
+    const snapshot = encodeLocalRoomSnapshot(room.serializeRoom(false));
+    try {
+      storePauseSnapshot(snapshot);
+      setSavedSnapshot(snapshot);
+      setPauseNotice(`已暂停并保存现场：${directiveId}。存档键 ${PAUSE_SNAPSHOT_KEY}`);
+    } catch {
+      setPauseNotice(`已暂停：${directiveId}。本地空间不足，未保存现场。`);
+    }
   };
 
   const restoreReplay = (checkpointId: string) => {

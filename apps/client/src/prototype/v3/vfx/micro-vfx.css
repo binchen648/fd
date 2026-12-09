@@ -589,3 +589,188 @@
     padding: 1px 6px;
   }
 }
+
+
+/* ============================================================================
+ * F05-D D3: Phase Ability Rune Halo + Card Glow + Target Arc + Command Spell Crimson Burst
+ * All strictly pointer-events: none; respects prefers-reduced-motion.
+ * ============================================================================ */
+.fd-vfx-group {
+  pointer-events: none;
+}
+
+.fd-vfx-card-glow {
+  position: fixed;
+  border-radius: 7px;
+  pointer-events: none;
+  box-sizing: border-box;
+  animation: fd-vfx-card-glow-pop calc(440ms * var(--fd-vfx-speed-scale, 1)) ease-out 1 forwards;
+}
+
+.fd-vfx-card-glow.is-cyan-gold {
+  border: 2px solid #7ef4f8;
+  box-shadow: 0 0 14px rgba(101, 215, 220, 0.72), inset 0 0 10px rgba(244, 216, 146, 0.35);
+}
+
+.fd-vfx-card-glow.is-gold {
+  border: 2px solid #f4d892;
+  box-shadow: 0 0 14px rgba(215, 180, 106, 0.78), inset 0 0 10px rgba(255, 246, 214, 0.35);
+}
+
+@keyframes fd-vfx-card-glow-pop {
+  0% { opacity: 0; transform: scale(0.96); }
+  25% { opacity: 1; transform: scale(1.02); }
+  100% { opacity: 0; transform: scale(1); }
+}
+
+.fd-vfx-rune-ring {
+  fill: none;
+  stroke: #f4d892;
+  stroke-width: 1.6;
+  transform-origin: 50px 50px;
+  animation: fd-vfx-rune-spin calc(440ms * var(--fd-vfx-speed-scale, 1)) ease-out 1 forwards;
+}
+
+.fd-vfx-skill-burst.is-gold .fd-vfx-skill-ring {
+  stroke: #f4d892;
+}
+
+.fd-vfx-skill-burst.is-gold .fd-vfx-skill-star-outer {
+  fill: #f4d892;
+}
+
+@keyframes fd-vfx-rune-spin {
+  0% { opacity: 0; transform: scale(0.45) rotate(0deg); }
+  30% { opacity: 0.95; transform: scale(0.95) rotate(35deg); }
+  100% { opacity: 0; transform: scale(1.32) rotate(85deg); }
+}
+
+.fd-vfx-target-arc-glow {
+  stroke-width: 6;
+  stroke-linecap: round;
+  opacity: 0.45;
+  animation: fd-vfx-arc-flash calc(420ms * var(--fd-vfx-speed-scale, 1)) ease-out 1 forwards;
+}
+
+.fd-vfx-target-arc-core {
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  animation: fd-vfx-arc-flash calc(420ms * var(--fd-vfx-speed-scale, 1)) ease-out 1 forwards;
+}
+
+.fd-vfx-target-arc-glow.is-cyan,
+.fd-vfx-target-arc-core.is-cyan { stroke: #67e8f9; }
+.fd-vfx-target-arc-glow.is-gold,
+.fd-vfx-target-arc-core.is-gold { stroke: #f4d892; }
+.fd-vfx-target-arc-glow.is-crimson,
+.fd-vfx-target-arc-core.is-crimson { stroke: #f43f5e; }
+
+@keyframes fd-vfx-arc-flash {
+  0% { opacity: 0; stroke-dasharray: 0 900; }
+  35% { opacity: 0.95; stroke-dasharray: 900 0; }
+  100% { opacity: 0; stroke-dasharray: 900 0; }
+}
+
+.fd-vfx-target-pulse {
+  position: fixed;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  animation: fd-vfx-target-pulse-pop calc(420ms * var(--fd-vfx-speed-scale, 1)) ease-out 1 forwards;
+}
+
+.fd-vfx-target-pulse.is-cyan-gold {
+  border: 2px solid #67e8f9;
+  box-shadow: 0 0 12px rgba(103, 232, 249, 0.72);
+}
+
+.fd-vfx-target-pulse.is-gold {
+  border: 2px solid #f4d892;
+  box-shadow: 0 0 12px rgba(244, 216, 146, 0.72);
+}
+
+.fd-vfx-target-pulse.is-crimson {
+  border: 2px solid #fb7185;
+  box-shadow: 0 0 14px rgba(244, 63, 94, 0.85);
+}
+
+@keyframes fd-vfx-target-pulse-pop {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(0.4); }
+  35% { opacity: 1; transform: translate(-50%, -50%) scale(1.1); }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(1.65); }
+}
+
+/* Command Spell Crimson Burst (450–650ms) */
+.fd-vfx-cs-flash {
+  position: fixed;
+  border-radius: 8px;
+  border: 2px solid #fb7185;
+  background: radial-gradient(circle, rgba(244, 63, 94, 0.55) 0%, rgba(136, 19, 55, 0.15) 75%, transparent 100%);
+  box-shadow: 0 0 16px rgba(244, 63, 94, 0.85);
+  pointer-events: none;
+  animation: fd-vfx-cs-burn-flash calc(560ms * var(--fd-vfx-speed-scale, 1)) ease-out 1 forwards;
+}
+
+@keyframes fd-vfx-cs-burn-flash {
+  0% { opacity: 0; transform: scale(0.85); filter: brightness(1.8); }
+  22% { opacity: 1; transform: scale(1.12); filter: brightness(1.4); }
+  65% { opacity: 0.75; transform: scale(1.0); filter: brightness(0.85) saturate(1.4); }
+  100% { opacity: 0; transform: scale(0.92); filter: brightness(0.4); }
+}
+
+.fd-vfx-cs-burst {
+  position: fixed;
+  width: 96px;
+  height: 96px;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  overflow: visible;
+}
+
+.fd-vfx-cs-shockwave {
+  fill: none;
+  stroke: #f43f5e;
+  stroke-width: 2.2;
+  transform-origin: 50px 50px;
+  animation: fd-vfx-cs-wave calc(560ms * var(--fd-vfx-speed-scale, 1)) ease-out 1 forwards;
+}
+
+@keyframes fd-vfx-cs-wave {
+  0% { opacity: 0; transform: scale(0.35) rotate(-8deg); }
+  28% { opacity: 0.98; transform: scale(0.92) rotate(6deg); }
+  100% { opacity: 0; transform: scale(1.48) rotate(14deg); }
+}
+
+.fd-vfx-cs-star-outer {
+  fill: #f43f5e;
+  transform-origin: 50px 50px;
+  animation: fd-vfx-cs-star-pop calc(560ms * var(--fd-vfx-speed-scale, 1)) ease-out 1 forwards;
+}
+
+.fd-vfx-cs-star-core {
+  fill: #fff1f2;
+  transform-origin: 50px 50px;
+  animation: fd-vfx-cs-star-pop calc(560ms * var(--fd-vfx-speed-scale, 1)) ease-out 1 forwards;
+}
+
+@keyframes fd-vfx-cs-star-pop {
+  0% { opacity: 0; transform: scale(0.2); }
+  25% { opacity: 1; transform: scale(1.12); }
+  100% { opacity: 0; transform: scale(0.55); }
+}
+
+.fd-vfx-cs-shatter line {
+  stroke: #fda4af;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-dasharray: 26;
+  animation: fd-vfx-cs-crack calc(560ms * var(--fd-vfx-speed-scale, 1)) ease-out 1 forwards;
+}
+
+@keyframes fd-vfx-cs-crack {
+  0% { opacity: 0; stroke-dashoffset: 26; }
+  35% { opacity: 1; stroke-dashoffset: 0; }
+  100% { opacity: 0; stroke-dashoffset: -18; }
+}

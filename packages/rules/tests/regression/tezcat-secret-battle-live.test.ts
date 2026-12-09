@@ -1,3 +1,4 @@
+import { afterRoomKiritsuguSetup } from '../../src/__tests__/kiritsugu-fixture-opening';
 import approvedMarker from '../fixtures/tezcat-secret-battle-approved-marker.json';
 import { describe, expect, it } from 'vitest';
 import { createMatchRoom, restoreMatchRoom } from '../../src/match-room';
@@ -74,6 +75,7 @@ function open(tie=false, legacy=false, many=false, round=1, starter=1, restart: 
   const creds = [...active,'watch'].map((name) => room.joinRoom({clientId:name,displayName:name,role:name==='watch'?'spectator':'player'}));
   for(let i=1;i<=active.length;i++)room.selectSeat('p'+i,i);
   room.startMatch('host');
+  afterRoomKiritsuguSetup(room);
   for(let step=0; session(room).state.round.activePhase==='round_start' && step<12; step++){
     const w=session(room).state.abilityRuntime!.responseWindows[0];
     expect(w).toBeDefined();

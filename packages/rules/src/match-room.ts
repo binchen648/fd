@@ -5,6 +5,7 @@ import {
   type MatchSession,
   type MatchSessionConfig,
   type MatchSessionSnapshot,
+  type MatchSnapshotInputSource,
 } from './match-session';
 import type { AbilityCommand, DispatchResult } from './ability/types';
 import {
@@ -289,6 +290,12 @@ export class MatchRoom {
     this.status = this.session.stopReason === 'match_complete' ? 'ended' : 'running';
   }
 
+  /** Validate the client as projection does, without building a view just to read its revision. */
+  getClientRevision(clientId: string): number | undefined {
+    this.requireClient(clientId);
+    return this.session?.state.abilityRuntime?.revision;
+  }
+
   getProjection(clientId: string): MatchRoomProjection {
     const client = this.requireClient(clientId);
     const controlledSeat = this.seats.find((seat) => seat.clientId === clientId);
@@ -349,6 +356,7 @@ export function restoreMatchRoom(
   snapshot: MatchRoomSnapshot,
   persistence: Pick<MatchSessionConfig, 'persistenceSecret' | 'persistenceScope' | 'restorePackKind'> = {},
   reconcileReplayTrust = true,
+  inputSource: MatchSnapshotInputSource = 'in_process',
 ): MatchRoom {
   if (snapshot.version !== 1) throw new Error(`Unsupported MatchRoom snapshot version: ${snapshot.version}`);
   const persistenceScope = persistence.persistenceScope ?? resolveOpponentCloseToOnePersistenceScope(snapshot.roomId);
@@ -362,7 +370,7 @@ export function restoreMatchRoom(
   const persistenceContext = room.getPersistenceContext();
   room.restoreClients(snapshot.clients);
   const restoredSession = snapshot.session
-    ? restoreMatchSession(snapshot.session, persistenceContext, reconcileReplayTrust)
+    ? restoreMatchSession(snapshot.session, persistenceContext, reconcileReplayTrust, inputSource)
     : undefined;
   room.status = snapshot.status;
   room.seats = structuredClone(snapshot.seats);

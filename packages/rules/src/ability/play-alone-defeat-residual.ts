@@ -59,14 +59,23 @@ export function isActiveDefeatIgnoreAbility(a: RuleNode, compiled = false): bool
 export function isCrowdedBattleCondition(value: unknown): boolean {
   return terminalConditions.includes(String(record(value).type));
 }
+export const JAGUAR_FOREST='servant.jaguarman.skill.sc-jaguarman-2';
+export const JAGUAR_FOREST_CLOSE='sc-jaguarman-2.close-after-opposed-combat';
+export const JAGUAR_FOREST_POWER='sc-jaguarman-2.moved-or-redeployed-power';
+export function isJaguarmanTerminalCloseAbility(sourceId:string,a:RuleNode,compiled=false):boolean {
+  return sourceId===JAGUAR_FOREST && a.id===JAGUAR_FOREST_CLOSE && terminalCloseEnvelope(a,compiled,1);
+}
 export function isCrowdedTerminalCloseAbility(a: RuleNode, compiled = false): boolean {
+  return terminalCloseEnvelope(a,compiled,2);
+}
+function terminalCloseEnvelope(a:RuleNode,compiled:boolean,opponents:number):boolean {
   const effects = list(a.effects);
   const conditions = list(a.conditions);
   return a.kind === 'forced_trigger' && automaticEnvelope(a, compiled) &&
     matches(a.activation, {trigger: 'after_battle_result_determined'}) && matches(a.lifecycle, activeLifecycle) &&
     effects.length === 1 && matches(effects[0], {type: 'close_source_card'}) && list(a.ruleModifiers).length === 0 &&
     conditions.length === 3 && matches(conditions[0], {type: 'source_active'}) &&
-    matches(conditions[1], {type: terminalConditions[0]}) && matches(conditions[2], {type: terminalConditions[1], count: 2});
+    matches(conditions[1], {type: terminalConditions[0]}) && matches(conditions[2], {type: terminalConditions[1], count: opponents});
 }
 
 export function cardsCanPlayTogether(state: GameState, cardIds: readonly string[]): boolean {
@@ -81,14 +90,14 @@ export function cardsCanPlayTogether(state: GameState, cardIds: readonly string[
 }
 
 /** Trust the staged phase terminal produced by settlement, including its frozen participants. */
-export function terminalBattleOpponentCount(state: GameState, controllerId: string, event?: AbilityEvent): number | undefined {
+export function terminalBattleOpponentCount(state: GameState, controllerId: string, event?: AbilityEvent, byParticipant=false): number | undefined {
   const terminal = state.abilityRuntime?.pendingBattleTerminalEvent;
   if (event?.type !== 'after_battle_ended' || terminal?.id !== event.id ||
       !terminal.battlePhaseResolutionId || event.battlePhaseResolutionId !== terminal.battlePhaseResolutionId ||
       terminal.id !== `${terminal.battlePhaseResolutionId}:after_battle_ended`) return undefined;
   const locationId = state.players.find(player => player.id === controllerId)?.locationId;
   const outcome = terminal.battleOutcomes?.find(entry =>
-    entry.battlefieldId === locationId && entry.participantPlayerIds?.includes(controllerId));
+    (byParticipant || entry.battlefieldId === locationId) && entry.participantPlayerIds?.includes(controllerId));
   return outcome?.participantPlayerIds ? new Set(outcome.participantPlayerIds.filter(id => id !== controllerId)).size : undefined;
 }
 

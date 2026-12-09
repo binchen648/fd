@@ -1,0 +1,147 @@
+{
+  "schemaVersion": "fd-card-authoring-v1",
+  "archiveType": "servant_skill_card_archive",
+  "id": "servant.avicebron",
+  "name": "阿维斯布隆",
+  "class": "Caster",
+  "sourcePolicy": {
+    "priority": [
+      "original_card_image",
+      "chm_association",
+      "final_rules"
+    ]
+  },
+  "cards": [
+    {
+      "id": "servant.avicebron.skill.sc-avicebron-3",
+      "name": "阵地建造",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.avicebron"
+      },
+      "printedText": "X为16−（当前回合数×2）\n残留：当你部署于魔术工房时，获得1点魔力和2点战果。",
+      "cardFace": {
+        "typeLabel": "魔术",
+        "attributes": [
+          "魔术"
+        ],
+        "cost": {
+          "formula": {
+            "op": "add",
+            "args": [
+              16,
+              {
+                "op": "multiply",
+                "args": [
+                  -2,
+                  {
+                    "var": "round.number"
+                  }
+                ]
+              }
+            ]
+          },
+          "printedExpression": "16−（当前回合数×2）"
+        },
+        "basePower": 2
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "cost": [],
+          "conditions": [],
+          "targets": [],
+          "ruleModifiers": [],
+          "creates": [],
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          },
+          "id": "servant.avicebron.skill.sc-avicebron-3.residual",
+          "kind": "residual",
+          "printedClause": "残留",
+          "activation": {
+            "trigger": "on_card_played",
+            "opens": "immediate"
+          },
+          "effects": [],
+          "lifecycle": {
+            "duration": "while_card_active",
+            "cleanup": "when_card_leaves_active_area"
+          }
+        },
+        {
+          "cost": [],
+          "conditions": [
+            {
+              "type": "event_location_is",
+              "locationId": "magic_workshop"
+            }
+          ],
+          "targets": [],
+          "ruleModifiers": [],
+          "creates": [],
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          },
+          "id": "servant.avicebron.skill.sc-avicebron-3.workshop-reward",
+          "kind": "forced_trigger",
+          "printedClause": "当你部署于魔术工房时，获得1点魔力和2点战果。",
+          "activation": {
+            "trigger": "after_player_deployed_to_location",
+            "opens": "immediate",
+            "requiresSourceState": "active"
+          },
+          "effects": [
+            {
+              "type": "adjust_mana",
+              "amount": 1
+            },
+            {
+              "type": "adjust_victory_points",
+              "amount": 2
+            }
+          ],
+          "lifecycle": {}
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/阿维斯布隆.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_161019_929.png",
+        "imageIndex": 2,
+        "reviewedAgainstImage": true,
+        "imageSha256": "31d5244a00c830eb7af81e3ad62b76b1b5ae993e2f46aaae69c6636411127c1b1"
+      }
+    }
+  ],
+  "openQuestions": [
+    "尚未接入 servant.avicebron.skill.sc-avicebron-1（数秘术）",
+    "尚未接入 servant.avicebron.skill.sc-avicebron-2（王冠·睿智之光）",
+    "尚未接入 servant.avicebron.skill.sc-avicebron-4（小型魔像（Lesser Golem））",
+    "尚未接入 servant.avicebron.skill.sc-avicebron-5（普通魔像（Common Golem））"
+  ],
+  "resolvedQuestions": [
+    "2026-11-06用户确认动态费用低于0按0支付；复用原有威力公式AST。"
+  ],
+  "adapterNotes": [
+    "本包为部分技能，不是完整从者包。",
+    "独立候选通道，不注册生产包。"
+  ]
+}

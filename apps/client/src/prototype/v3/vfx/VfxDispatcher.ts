@@ -35,6 +35,9 @@ export type UnifiedVfxEvent =
       eventId: string;
       targetRect: MicroVfxRect;
       cardId?: string;
+      destinationRect?: MicroVfxRect;
+      tone?: 'cyan_gold' | 'gold';
+      isPassive?: boolean;
     }
   | {
       kind: 'command_spell';
@@ -43,6 +46,8 @@ export type UnifiedVfxEvent =
       playerName?: string;
       sealIndex: 0 | 1 | 2;
       effectLabel: string;
+      sourceRect?: MicroVfxRect;
+      destinationRect?: MicroVfxRect;
     }
   | {
       kind: 'resource_delta';
@@ -217,6 +222,9 @@ export class VfxDispatcher {
           eventId: event.eventId,
           targetRect: event.targetRect,
           cardId: event.cardId,
+          destinationRect: event.destinationRect,
+          tone: event.tone,
+          isPassive: event.isPassive,
         });
 
       case 'command_spell':
@@ -231,6 +239,14 @@ export class VfxDispatcher {
             effectLabel: event.effectLabel,
           },
         ]);
+        if (event.sourceRect) {
+          this.micro.emitCommandSpellBurst({
+            eventId: event.eventId,
+            sourceRect: event.sourceRect,
+            destinationRect: event.destinationRect,
+            sealIndex: event.sealIndex,
+          });
+        }
         return !this.anim.isOff();
 
       case 'resource_delta':

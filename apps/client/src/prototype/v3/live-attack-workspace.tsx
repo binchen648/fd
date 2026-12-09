@@ -79,6 +79,8 @@ export function V3StagedAttackCards({
   stagedEntries,
   dropTargetState,
   onSlotDropClick,
+  compactSummary = false,
+  onInspectCard,
 }: {
   cards: InspectableCard[];
   stagedEntries?: ReadonlyArray<{ cardInstanceId: string; faceDown: boolean; slotKind?: 'ordinary' | 'additional' }>;
@@ -89,6 +91,8 @@ export function V3StagedAttackCards({
     hoveredMode?: 'face_up' | 'face_down' | null;
   } | null;
   onSlotDropClick?: (mode: 'face_up' | 'face_down') => void;
+  compactSummary?: boolean;
+  onInspectCard?: (card: InspectableCard) => void;
 }) {
   const slotKindById = new Map((stagedEntries ?? []).map(entry => [entry.cardInstanceId, entry.slotKind]));
   const isAdditional = (card: InspectableCard) => {
@@ -108,7 +112,9 @@ export function V3StagedAttackCards({
   );
   const firstEmptyIndex = ordinary.length;
   return <>
-    <div className="v3-commit-tray__notice">普通攻击 {ordinary.length} 张 · 追加 {additional.length} 张（不占普通额度）</div>
+    {!compactSummary && (
+      <div className="v3-commit-tray__notice">普通攻击 {ordinary.length} 张 · 追加 {additional.length} 张（不占普通额度）</div>
+    )}
     <div className="v3-commit-tray__slots" aria-label="普通攻击暂存">
       {Array.from({ length: Math.max(2, ordinary.length) }, (_, index) => {
         const card = ordinary[index];
@@ -166,6 +172,16 @@ export function V3StagedAttackCards({
                   </button>
                 )}
               </div>
+            ) : card && onInspectCard ? (
+              <button
+                type="button"
+                className="v3-commit-slot__name"
+                style={{ border: 'none', background: 'transparent', padding: 0, textAlign: 'left', cursor: 'pointer', color: 'inherit' }}
+                onClick={() => onInspectCard(card)}
+                title={`点击检视暂存牌：${card.name}`}
+              >
+                {card.name}
+              </button>
             ) : (
               <span className="v3-commit-slot__name">{card?.name ?? '点击或拖拽手牌入槽'}</span>
             )}
@@ -193,7 +209,7 @@ export function V3StagedAttackCards({
     >
       <div className="v3-additional-slot-head">
         <span className="v3-additional-slot-tag">＋追加打出</span>
-        <span className="v3-commit-tray__notice">独立槽 · 不占普通 A/B</span>
+        {!compactSummary && <span className="v3-commit-tray__notice">独立槽 · 不占普通 A/B</span>}
       </div>
       {additional.length > 0 && additional.map(card => {
         const hasMode = faceDownById.has(card.instanceId);
@@ -201,7 +217,19 @@ export function V3StagedAttackCards({
         return (
           <div className="v3-commit-slot is-additional-slot" key={card.instanceId} data-staged-card-id={card.instanceId}>
             <span className="v3-commit-slot__letter is-additional">＋</span>
-            <span className="v3-commit-slot__name">{card.name}</span>
+            {onInspectCard ? (
+              <button
+                type="button"
+                className="v3-commit-slot__name"
+                style={{ border: 'none', background: 'transparent', padding: 0, textAlign: 'left', cursor: 'pointer', color: 'inherit' }}
+                onClick={() => onInspectCard(card)}
+                title={`点击检视追加牌：${card.name}`}
+              >
+                {card.name}
+              </button>
+            ) : (
+              <span className="v3-commit-slot__name">{card.name}</span>
+            )}
             {hasMode && (
               <span className={`v3-commit-slot__mode ${isFaceDown ? 'is-face-down' : 'is-face-up'}`}>
                 {isFaceDown ? (

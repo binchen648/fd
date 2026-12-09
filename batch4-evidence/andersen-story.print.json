@@ -1,0 +1,16 @@
+{
+  "id": "servant.andersen.skill.sc-andersen-2",
+  "name": "为你撰写的故事",
+  "cost": 8,
+  "printedBasePower": "X",
+  "attributes": [
+    "魔术",
+    "宝具"
+  ],
+  "printedText": "【真名解放】\nX为你的战果除以5（向上取整）。\n残留：你只能从效果获得战果。你的基础✖特殊牌名为幸运且拥有“战斗阶段：你无视【败北】效果。”",
+  "source": {
+    "image": "ScreenShot_2025-11-01_192028_805.png",
+    "sha256": "6e65149b4d3e503a0a291ea7bafc292c0e5fcbeea6edc6dfaec18687ce295050"
+  },
+  "status": "original-print-reference-only"
+}

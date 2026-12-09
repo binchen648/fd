@@ -1,3 +1,4 @@
+import { afterRoomKiritsuguSetup } from '../../src/__tests__/kiritsugu-fixture-opening';
 import { describe, expect, it } from 'vitest';
 import { createMatchRoom, restoreMatchRoom } from '../../src/match-room';
 import { createMatchSession } from '../../src/match-session';
@@ -15,6 +16,7 @@ function roomFixture() {
   });
   room.joinRoom({ clientId: 'watcher', displayName: 'Watcher', role: 'spectator' });
   room.startMatch('host');
+  afterRoomKiritsuguSetup(room);
   const session = room.session!;
   const owner = session.state.players.find(p => p.masterCardId === 'master.olga-marie')!;
   const ownerClient = seats[owner.seat - 1]!;

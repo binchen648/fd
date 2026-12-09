@@ -36,6 +36,18 @@ export type MicroVfxOverlayItem =
       centerX: number;
       centerY: number;
       cardId?: string;
+      sourceRect?: MicroVfxRect;
+      destinationRect?: MicroVfxRect;
+      tone?: 'cyan_gold' | 'gold';
+      isPassive?: boolean;
+    }
+  | {
+      kind: 'command_spell_burst';
+      id: string;
+      eventId: string;
+      sourceRect: MicroVfxRect;
+      destinationRect?: MicroVfxRect;
+      sealIndex: 0 | 1 | 2;
     }
   | {
       kind: 'delta_float';
@@ -79,7 +91,8 @@ const MAX_SEEN_EVENT_IDS = 512;
 export const MICRO_VFX_DURATIONS = {
   playFlightMs: 340,
   impactFrameMs: 220,
-  skillBurstMs: 480,
+  skillBurstMs: 440,
+  commandSpellBurstMs: 560,
   deltaFloatMs: 420,
   buffRaysMs: 380,
   residualRippleMs: 420,
@@ -293,13 +306,18 @@ export class MicroVfxController {
   }
 
   /**
-   * VFX-04: Skill activation cyan concentric rings + single centered 4-point star.
-   * Must ONLY be invoked after Runtime accepts the skill activation.
+   * VFX-04 / F05-D D3: Phase ability & passive trigger VFX.
+   * Cyan-gold / antique-gold border glow + white-core 4-point star + magic rune ring
+   * + optional directional target light arc & target pulse (350–500ms).
+   * Must ONLY be invoked after Runtime accepts the activation or emits an authoritative passive trigger.
    */
   public emitSkillActivate(params: {
     eventId: string;
     targetRect: MicroVfxRect;
     cardId?: string;
+    destinationRect?: MicroVfxRect;
+    tone?: 'cyan_gold' | 'gold';
+    isPassive?: boolean;
   }): boolean {
     if (!this.rememberEventId(params.eventId)) return false;
     if (this.isOff() || this.isReducedMotion()) return false;
@@ -312,8 +330,40 @@ export class MicroVfxController {
         centerX: params.targetRect.left + params.targetRect.width / 2,
         centerY: params.targetRect.top + params.targetRect.height / 2,
         cardId: params.cardId,
+        sourceRect: params.targetRect,
+        destinationRect: params.destinationRect,
+        tone: params.tone ?? (params.isPassive ? 'gold' : 'cyan_gold'),
+        isPassive: params.isPassive,
       },
       this.scaleDuration(MICRO_VFX_DURATIONS.skillBurstMs),
+    );
+    return true;
+  }
+
+  /**
+   * F05-D D3: Command Spell consumption VFX (450–650ms).
+   * Crimson seal flash + red 4-point star + irregular crimson shockwave + scorched burn
+   * + optional crimson directional target arc. Strictly separate from normal skill VFX.
+   */
+  public emitCommandSpellBurst(params: {
+    eventId: string;
+    sourceRect: MicroVfxRect;
+    destinationRect?: MicroVfxRect;
+    sealIndex: 0 | 1 | 2;
+  }): boolean {
+    if (!this.rememberEventId(`cs-burst:${params.eventId}`)) return false;
+    if (this.isOff() || this.isReducedMotion()) return false;
+
+    this.pushItem(
+      {
+        kind: 'command_spell_burst',
+        id: `cs:${params.eventId}`,
+        eventId: params.eventId,
+        sourceRect: params.sourceRect,
+        destinationRect: params.destinationRect,
+        sealIndex: params.sealIndex,
+      },
+      this.scaleDuration(MICRO_VFX_DURATIONS.commandSpellBurstMs),
     );
     return true;
   }

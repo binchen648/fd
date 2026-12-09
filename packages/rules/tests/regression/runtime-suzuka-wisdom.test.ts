@@ -1,3 +1,4 @@
+import { referenceSevenServants } from '../acceptance/seven-roster-test-helpers';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
@@ -250,7 +251,11 @@ describe('B16 Suzuka source, runtime and candidate boundary', () => {
 
 it('offers the keep choice during the Session round-opening draw and restores before continuing', () => {
   const {loaded}=setup();
-  const session=rules.createMatchSession({seed:20260907,restorePackKind:'trusted_authoring_fixture'});
+  // This fixture replaces every physical card with Suzuka's opening scene.
+  // Do not randomly seat a character whose opening receipt is about those cards.
+  const session=rules.createMatchSession({
+    seed:20260907, restorePackKind:'trusted_authoring_fixture', startingServantIds: referenceSevenServants,
+  });
   const canonical=session.state.abilityRuntime!.pack;
   const current=session.state;
   delete current.abilityRuntime;

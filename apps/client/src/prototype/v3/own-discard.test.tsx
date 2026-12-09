@@ -1,3 +1,4 @@
+import { afterKiritsuguSetup } from '../../../../../packages/rules/src/__tests__/kiritsugu-fixture-opening';
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { createMatchSession } from '@fd/rules/match-session';
@@ -25,7 +26,7 @@ describe('self discard and basic attack printed cost', () => {
     expect(screen.getByRole('button',{name:'弃牌堆 0'})).toHaveFocus();
   });
   it('shows only the supplied self discard from a real Session, with inspectable cards', () => {
-    const session=createMatchSession();
+    const session=afterKiritsuguSetup(createMatchSession());
     const own=session.state.cards.find(c=>c.ownerPlayerId==='p1'&&c.zone==='hand')!;
     const other=session.state.cards.find(c=>c.ownerPlayerId==='p2'&&c.zone==='hand')!;
     own.zone='discard';other.zone='discard';

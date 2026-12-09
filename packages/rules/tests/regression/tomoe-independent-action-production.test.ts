@@ -1,3 +1,4 @@
+import { afterKiritsuguSetup } from '../../src/__tests__/kiritsugu-fixture-opening';
 import { referenceSevenServants } from '../acceptance/seven-roster-test-helpers';
 import { describe, expect, it } from 'vitest';
 import { dispatchAbilityCommand, getLegalActions, processAbilityEvent } from '../../src/ability/interpreter';
@@ -6,7 +7,7 @@ import { createMatchSession } from '../../src/match-session';
 const cardId = 'servant.tomoe.skill.sc-tomoe-1';
 
 function setup(seed: number) {
-  const { state } = createMatchSession({ startingServantIds: referenceSevenServants, seed });
+  const { state } = afterKiritsuguSetup(createMatchSession({ startingServantIds: referenceSevenServants, seed }));
   const player = state.players.find(player => player.servantCardId === 'servant.tomoe')!;
   const source = state.cards.find(card => card.definitionId === cardId && card.controllerPlayerId === player.id)!;
   const opponent = state.players.find(candidate => candidate.id !== player.id)!;
@@ -30,10 +31,15 @@ function setup(seed: number) {
   };
   const lose = (id: string) => {
     state.round.activePhase = 'battle';
+    const battlePhaseResolutionId = `battle-phase:${state.round.roundNumber}`;
+    const ordinal = ['unused', 'played', 'duplicate', 'next-round'].indexOf(id) + 1;
+    const battlefieldId = 'miyama_town';
+    const battleId = `${battlePhaseResolutionId}:battle:${battlefieldId}:${ordinal}`;
+    const resultId = `${battleId}:result`;
     processAbilityEvent(state, {
-      id,
-      type: 'after_battle_result_determined',
-      locationId: 'miyama_town',
+      id: resultId, resultId, battleId, battlePhaseResolutionId, battlefieldId,
+      type: 'after_battle_result_determined', locationId: battlefieldId,
+      battleParticipantIds: [opponent.id, player.id],
       battleResult: { winners: [opponent.id], loserIds: [player.id] },
     });
   };

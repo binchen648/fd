@@ -1,14 +1,15 @@
+import { afterKiritsuguSetup } from '../../src/__tests__/kiritsugu-fixture-opening';
 import { describe, expect, it } from 'vitest';
 import * as rules from '../../src/index';
 import { referenceSevenServants } from '../acceptance/seven-roster-test-helpers';
 
 function setupAdvanceSessionWithMaiya() {
-  const session = rules.createMatchSession({
+  const session = afterKiritsuguSetup(rules.createMatchSession({
     seed: 20261128,
     startingServantIds: referenceSevenServants,
     humanPlayerId: 'p1',
     humanPlayerIds: ['p1', 'p2'],
-  });
+  }));
   // Advance from preparation to advance phase at p1's priority
   const state = session.state;
   state.round = { roundNumber: 1, activePhase: 'advance', prioritySeat: 1, startingSeat: 1 };
@@ -92,12 +93,12 @@ describe('A-F04-ADVANCE-FACEDOWN (RFC-F04-05 + RFC-F04-06)', () => {
   });
 
   it('RFC-F04-06: rejects faceDown play_card and stage_attack_card on ordinary servant_skill and emits no on_card_played triggers for faceDown basic_attack', () => {
-    const session = rules.createMatchSession({
+    const session = afterKiritsuguSetup(rules.createMatchSession({
       seed: 20261128,
       startingServantIds: referenceSevenServants,
       humanPlayerId: 'p1',
       humanPlayerIds: ['p1', 'p2'],
-    });
+    }));
     const state = session.state;
     state.round = { roundNumber: 1, activePhase: 'action', prioritySeat: 1, startingSeat: 1 };
     state.players[0]!.locationId = 'magic_workshop';

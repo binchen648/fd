@@ -1,3 +1,4 @@
+import { copiedSkillDefinition, isCopyableSkill, isSkillCopyId, SKILL_COPY_CARD, SKILL_COPY_CREATED } from './skill-copy-stance';
 import type { GameState } from '../schema/game';
 import type { AuthoringAbility, AuthoringCard, OngoingEffect } from './types';
 
@@ -49,6 +50,15 @@ export function effectiveCardDefinition(state: GameState, instanceId: string): A
   const physical = state.cards.find(card => card.instanceId === instanceId);
   if (!physical) return undefined;
   const canonical = state.abilityRuntime?.pack.cards[physical.definitionId];
+
+  if (physical.definitionId===SKILL_COPY_CARD && isSkillCopyId(instanceId)) {
+    const rt=state.abilityRuntime;
+    const origin=rt?.events.find(e=>e.type===SKILL_COPY_CREATED && e.cardInstanceId===instanceId &&
+      e.sourceCardId===physical.generatedBy && e.playerId===physical.ownerPlayerId);
+    const source=origin?.details?.originalDefinitionId;
+    const original=typeof source==='string'?rt?.pack.cards[source]:undefined;
+    return isCopyableSkill(original)?copiedSkillDefinition(original,instanceId):undefined;
+  }
   const temporary = state.abilityRuntime?.cardState[instanceId]?.temporaryAttack;
   if (!canonical || !temporary) return canonical;
   if (temporary.copiedFrom) return { ...canonical, name: `临时复制 · ${canonical.name}` };

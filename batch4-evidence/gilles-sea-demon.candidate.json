@@ -1,0 +1,136 @@
+{
+  "schemaVersion": "fd-card-authoring-v1",
+  "archiveType": "servant_skill_card_archive",
+  "id": "servant.gilles",
+  "name": "吉尔·德·雷",
+  "class": "Caster",
+  "cards": [
+    {
+      "id": "servant.gilles.skill.sc-gilles-np",
+      "name": "螺湮城教本",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.gilles"
+      },
+      "printedText": "【真名解放】\n打出时：将此牌放置于你所在的战场或关闭此牌。\n古神的呼唤-此牌失去宝具属性。当你位于被放置的此牌所在的战场时，将此牌加入攻击。当你于此战场战败，该战场关闭或其不（再）为战场时，关闭此牌。",
+      "cardFace": {
+        "attributes": [
+          "力量",
+          "宝具"
+        ],
+        "typeLabel": "力量/宝具",
+        "cost": 8,
+        "basePower": 8
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/吉尔·德·雷.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_191759_277.png",
+        "imageSha256": "dcf740910fb4b0da5b362a4101b57009feb6d86155b5eab1a1e470767fb4861c",
+        "reviewedAgainstImage": true
+      },
+      "abilities": [
+        {
+          "id": "sc-gilles-np.reveal",
+          "kind": "declaration_reveal",
+          "activation": {
+            "trigger": "on_use_declared",
+            "requiresSourceState": "active"
+          },
+          "effects": [
+            {
+              "type": "reveal_information",
+              "subject": "controller.servant",
+              "scope": "servant_package"
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          },
+          "printedClause": "【真名解放】"
+        },
+        {
+          "id": "sc-gilles-np.anchor",
+          "kind": "residual",
+          "activation": {
+            "trigger": "on_card_played",
+            "requiresSourceState": "active"
+          },
+          "lifecycle": {
+            "starts": "immediate",
+            "duration": "while_card_active",
+            "cleanup": "remain_active"
+          },
+          "targets": [
+            {
+              "id": "sea-placement",
+              "type": "choice",
+              "options": [
+                {
+                  "id": "place"
+                },
+                {
+                  "id": "close"
+                }
+              ],
+              "count": {
+                "min": 1,
+                "max": 1
+              }
+            }
+          ],
+          "effects": [
+            {
+              "type": "move_card",
+              "target": "this_card",
+              "to": {
+                "zone": "field",
+                "owner": "controller"
+              },
+              "placement": {
+                "kind": "battlefield_effect",
+                "location": "controller.location",
+                "effectsFrom": "card_definition",
+                "emitPlayEvents": false
+              }
+            },
+            {
+              "type": "close_source_card"
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          },
+          "printedClause": "打出时：将此牌放置于你所在的战场或关闭此牌。古神的呼唤-此牌失去宝具属性。当你位于被放置的此牌所在的战场时，将此牌加入攻击。"
+        },
+        {
+          "id": "sc-gilles-np.close-on-anchor-loss",
+          "kind": "forced_trigger",
+          "activation": {
+            "trigger": "after_controller_loses_battle",
+            "requiresSourceState": "active"
+          },
+          "effects": [
+            {
+              "type": "close_source_card"
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          },
+          "printedClause": "当你于此战场战败，该战场关闭或其不（再）为战场时，关闭此牌。"
+        }
+      ]
+    }
+  ]
+}
