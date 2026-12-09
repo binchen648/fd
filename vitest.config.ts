@@ -9,6 +9,7 @@ export default defineConfig({
     // Full-match simulations and historical proof suites share limited CI CPU.
     // Preserve existing serialization; budget changes do not fix performance.
     fileParallelism: false,
+    setupFiles: ['./scripts/testing/vitest-rpc-yield.ts'],
     reporters: ['default', new PerformanceReporter('root')],
     projects: [
       { extends: true, test: { name: 'unit', include: rootTestFiles,
