@@ -61,7 +61,7 @@ function inspectableFromProjection(card: NonNullable<MatchRoomProjection['match'
   return {
     instanceId: card.instanceId,
     definitionId: visible ? card.definitionId! : card.instanceId,
-    name: visible ? basic?.name ?? published?.name ?? card.definitionId! : '暗置卡',
+    name: visible ? card.effectiveName ?? basic?.name ?? published?.name ?? card.definitionId! : '暗置卡',
     ...(basic ? { imageUrl: basic.imageUrl, power: basic.power, cost: basic.cost, keywords: [basic.attribute] } : {}),
     ...(published ? {
       imageUrl: resolveCardImageUrl({ definitionId: published.id, cardType: published.cardType }),
@@ -75,8 +75,10 @@ function inspectableFromProjection(card: NonNullable<MatchRoomProjection['match'
     ...(card.boardLocationId ? { boardLocationId: card.boardLocationId } : {}),
     ownerLabel: card.ownerPlayerId === viewerId ? '你' : card.ownerPlayerId,
     visibility: privateCard ? '仅本人' : '公开',
-    rulesSummaryZh: basic ? `基础攻击 · ${basic.attribute} · 基础威力 ${basic.power}`
-      : visible ? published?.printedText ?? '此版本未提供卡牌说明。' : '暗置信息，仅后端持有。',
+    rulesSummaryZh: visible ? [
+      basic ? `基础攻击 · ${basic.attribute} · 基础威力 ${basic.power}` : published?.printedText,
+      card.grantedRulesText,
+    ].filter(Boolean).join('\n') || '此版本未提供卡牌说明。' : '暗置信息，仅后端持有。',
     revealPolicy: privateCard ? '仅本人可见' : '公开或暗置投影',
     ...(card.currentManaCost !== undefined ? { currentManaCost: card.currentManaCost } : {}),
     ...(card.currentPower !== undefined ? { currentPower: card.currentPower } : {}),

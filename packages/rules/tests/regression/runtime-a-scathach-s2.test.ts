@@ -1,3 +1,4 @@
+import { afterKiritsuguSetup } from '../../src/__tests__/kiritsugu-fixture-opening';
 import { describe, expect, it } from 'vitest';
 
 import { createMatchSession, dispatchAbilityCommand, loadAuthoringJson, processAbilityEvent, projectAbilityState, restoreMatchSession } from '../../src/index';
@@ -53,7 +54,7 @@ describe('Scathach S2 Death Omen', () => {
   });
 
   it.each([1, 2])('awards one VP per actual opponent at the MatchSession battle settlement (%i)', (count) => {
-    const session = createMatchSession({ seed: 20260904, humanPlayerId: 'p1', humanPlayerIds: ['p1'] });
+    const session = afterKiritsuguSetup(createMatchSession({ seed: 20260904, humanPlayerId: 'p1', humanPlayerIds: ['p1'] }));
     const { state } = session;
     state.round.activePhase = 'battle';
     state.eventPlacements = [];
@@ -80,7 +81,7 @@ describe('Scathach S2 Death Omen', () => {
   });
 
   it('counts participants whose battle-loss effects were suppressed', () => {
-    const session = createMatchSession({ seed: 20260904, humanPlayerId: 'p1', humanPlayerIds: ['p1'] });
+    const session = afterKiritsuguSetup(createMatchSession({ seed: 20260904, humanPlayerId: 'p1', humanPlayerIds: ['p1'] }));
     addAbilitySource(session, deathOmen);
     session.state.round.activePhase = 'battle';
     const initialVp = session.state.players[0]!.vp;
@@ -99,7 +100,7 @@ describe('Scathach S2 Death Omen', () => {
   });
 
   it('uses each trusted victory once across restore and ignores standalone win events and losses', () => {
-    const original = createMatchSession({ ...persistence, seed: 20260904, humanPlayerId: 'p1', humanPlayerIds: ['p1'] });
+    const original = afterKiritsuguSetup(createMatchSession({ ...persistence, seed: 20260904, humanPlayerId: 'p1', humanPlayerIds: ['p1'] }));
     addAbilitySource(original, deathOmen);
     original.state.round.activePhase = 'battle';
     const baseVp = original.state.players[0]!.vp;
@@ -140,7 +141,7 @@ const closeAbility = {
 };
 
 function setupClose(count: number, opponentCount = 1) {
-  const session = createMatchSession({ ...persistence, seed: 20260904, humanPlayerId: 'p1', humanPlayerIds: ['p1', 'p2'] });
+  const session = afterKiritsuguSetup(createMatchSession({ ...persistence, seed: 20260904, humanPlayerId: 'p1', humanPlayerIds: ['p1', 'p2'] }));
   const { state } = session;
   state.round.activePhase = 'battle';
   state.round.prioritySeat = state.players[0]!.seat;

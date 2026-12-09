@@ -1,3 +1,4 @@
+import { afterKiritsuguSetup } from '../../../../packages/rules/src/__tests__/kiritsugu-fixture-opening';
 import { createMatchSession } from '@fd/rules';
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
@@ -220,7 +221,7 @@ describe('FD asset registry', () => {
       startingServantIds: [...approvedAuthoringServantIds],
       seed: 20261128,
     });
-    session.runUntilHumanInputOrRoundEnd();
+    // Printed starting decks are measured before any game-start replacement or draw.
     for (const pairing of session.pairings) {
       const fixture = projectSevenAuthoringSessionFixture(session, pairing.playerId);
       const servantDeckGuide = fixture.cards.find((card) => card.instanceId === fixture.self.servantDeckGuideCardId);
@@ -233,7 +234,7 @@ describe('FD asset registry', () => {
   it('projects Medea when one reference servant is replaced in the seven-seat roster', () => {
     const startingServantIds: string[] = [...approvedAuthoringServantIds];
     startingServantIds[0] = 'servant.medea';
-    const session = createMatchSession({ humanPlayerId: 'p1', startingServantIds, seed: 20261128 });
+    const session = afterKiritsuguSetup(createMatchSession({ humanPlayerId: 'p1', startingServantIds, seed: 20261128 }));
     session.runUntilHumanInputOrRoundEnd();
     const pairing = session.pairings.find((candidate) => candidate.servant.id === 'servant.medea');
 
@@ -249,7 +250,7 @@ describe('FD asset registry', () => {
   it('projects Jeanne when one reference servant is replaced in the seven-seat roster', () => {
     const startingServantIds: string[] = [...approvedAuthoringServantIds];
     startingServantIds[0] = 'servant.jeanne';
-    const session = createMatchSession({ humanPlayerId: 'p1', startingServantIds, seed: 20261128 });
+    const session = afterKiritsuguSetup(createMatchSession({ humanPlayerId: 'p1', startingServantIds, seed: 20261128 }));
     session.runUntilHumanInputOrRoundEnd();
     const pairing = session.pairings.find((candidate) => candidate.servant.id === 'servant.jeanne');
 
@@ -278,7 +279,7 @@ describe('FD asset registry', () => {
   });
 
   it('shows backend target-window notes in inspectable skill descriptions', () => {
-    const session = createMatchSession({ humanPlayerId: 'p1', startingServantIds: [...approvedAuthoringServantIds] });
+    const session = afterKiritsuguSetup(createMatchSession({ humanPlayerId: 'p1', startingServantIds: [...approvedAuthoringServantIds] }));
     session.runUntilHumanInputOrRoundEnd();
     const ereshPairing = session.pairings.find((pairing) => pairing.servant.id === 'servant.ereshkigal')!;
     const fixture = projectSevenAuthoringSessionFixture(session, ereshPairing.playerId);

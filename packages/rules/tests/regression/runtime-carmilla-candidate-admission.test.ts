@@ -1,3 +1,4 @@
+import { afterKiritsuguSetup } from '../../src/__tests__/kiritsugu-fixture-opening';
 import { expect, it } from 'vitest';
 import { createMatchSession, restoreMatchSession } from '../../src/match-session';
 import { initializeActionTurns, advanceAbilityPhase } from '../../src/ability/interpreter';
@@ -10,7 +11,7 @@ const humans = ['p1','p2','p3','p4','p5','p6','p7'];
 const saves = { persistenceSecret:'carmilla-preview-native',persistenceScope:'carmilla-preview-native' };
 
 it('a production-format seven-seat Carmilla has all printed cards, exact compiled markers and can natively resume an opaque dark choice', () => {
-  let room=createMatchSession({ ...saves, startingServantIds:roster, humanPlayerIds:humans, seed:9002 });
+  let room=afterKiritsuguSetup(createMatchSession({ ...saves, startingServantIds:roster, humanPlayerIds:humans, seed:9002 }));
   for (let i=0; i<20 && room.state.round.activePhase==='round_start'; i++){
     const w=room.state.abilityRuntime!.responseWindows[0]!;
     expect(room.dispatchPlayerAction(w.controllerId,{type:'decline_this_window',windowId:w.id}).ok).toBe(true);

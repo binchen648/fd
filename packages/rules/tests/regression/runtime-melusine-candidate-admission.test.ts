@@ -1,3 +1,4 @@
+import { afterKiritsuguSetup } from '../../src/__tests__/kiritsugu-fixture-opening';
 import { expect, it } from 'vitest';
 import { initializeActionTurns } from '../../src/ability/interpreter';
 import { createMatchSession, restoreMatchSession, type MatchSession } from '../../src/match-session';
@@ -38,8 +39,8 @@ function nextRound(room: MatchSession) {
 }
 
 it('production seven-seat Melusine takes two native losses, transforms once, restores and completes Starfall', () => {
-  expect(() => createMatchSession({ startingServantIds:[albion,...roster.slice(1)] })).toThrow(/unavailable servant/);
-  let room = createMatchSession({ seed:20261204, startingServantIds:roster, humanPlayerIds:humans });
+  expect(() => afterKiritsuguSetup(createMatchSession({ startingServantIds:[albion,...roster.slice(1)] }))).toThrow(/unavailable servant/);
+  let room = afterKiritsuguSetup(createMatchSession({ seed:20261204, startingServantIds:roster, humanPlayerIds:humans }));
   clearRoundStart(room);
   expect(room.state.players).toHaveLength(7);
   const owner = room.state.players.find(p=>p.servantCardId===melusine)!.id;

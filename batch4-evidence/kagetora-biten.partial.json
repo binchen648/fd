@@ -1,0 +1,176 @@
+{
+  "schemaVersion": "fd-card-authoring-v1",
+  "archiveType": "servant_skill_card_archive",
+  "id": "servant.kagetora",
+  "name": "长尾景虎",
+  "class": "Lancer",
+  "cards": [
+    {
+      "id": "servant.kagetora.skill.sc-kagetora-2",
+      "name": "毗天八相车悬之阵",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.kagetora"
+      },
+      "printedText": "被动：当你移动之后，你可以打出一张攻击。\n被动：你可以花费同时拥有8点及以上魔力和你的【裁决者令咒】的玩家的魔力来支付你攻击消耗的三分之一（向上取整）。\n打出时：打出一张基本威力3及以下的攻击。",
+      "cardFace": {
+        "typeLabel": "宝具",
+        "attributes": [
+          "特殊",
+          "宝具"
+        ],
+        "cost": 6,
+        "basePower": 8
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "id": "sc-kagetora-2.play-at-most-three",
+          "kind": "forced_trigger",
+          "printedClause": "打出时：打出一张基本威力3及以下的攻击。",
+          "activation": {
+            "trigger": "on_card_played",
+            "requiresSourceState": "active"
+          },
+          "conditions": [
+            {
+              "type": "exists_target",
+              "targetRef": "hand-attack"
+            }
+          ],
+          "targets": [
+            {
+              "id": "hand-attack",
+              "type": "card_instance",
+              "scope": {
+                "zone": [
+                  "hand",
+                  "skill"
+                ],
+                "owner": "controller",
+                "controller": "self"
+              },
+              "count": {
+                "min": 1,
+                "max": 1
+              },
+              "visibility": "private_to_controller",
+              "constraints": [
+                {
+                  "type": "is_attack"
+                },
+                {
+                  "type": "base_power_at_most",
+                  "value": 3
+                }
+              ]
+            }
+          ],
+          "effects": [
+            {
+              "type": "play_selected_cards",
+              "target": "hand-attack",
+              "face": "face_up"
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "sc-kagetora-2.after-move",
+          "kind": "optional_trigger",
+          "printedClause": "被动：当你移动之后，你可以打出一张攻击。",
+          "activation": {
+            "trigger": "after_controller_enters_location"
+          },
+          "targets": [
+            {
+              "id": "biten-move-attack",
+              "type": "card_instance",
+              "scope": {
+                "zone": [
+                  "hand",
+                  "skill"
+                ],
+                "owner": "controller",
+                "controller": "self"
+              },
+              "count": {
+                "min": 1,
+                "max": 1
+              },
+              "visibility": "private_to_controller",
+              "constraints": [
+                {
+                  "type": "is_attack"
+                }
+              ]
+            },
+            {
+              "id": "biten-move-face",
+              "type": "choice",
+              "options": [
+                {
+                  "id": "明置"
+                },
+                {
+                  "id": "暗置"
+                }
+              ],
+              "count": {
+                "min": 1,
+                "max": 1
+              }
+            }
+          ],
+          "effects": [
+            {
+              "type": "play_selected_cards",
+              "target": "biten-move-attack"
+            }
+          ],
+          "responseWindow": {
+            "opens": "after_controller_enters_location",
+            "order": "turn_order",
+            "passBehavior": "decline_this_window"
+          },
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "sc-kagetora-2.share-mana",
+          "kind": "passive",
+          "printedClause": "被动：你可以花费同时拥有8点及以上魔力和你的【裁决者令咒】的玩家的魔力来支付你攻击消耗的三分之一（向上取整）。",
+          "activation": {},
+          "effects": [
+            {
+              "type": "share_attack_mana_cost"
+            }
+          ],
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/长尾景虎.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_113552_775.png",
+        "imageSha256": "93a88c772b93d8fb8ab4e6c3d94b12fc216afcc2a777cd3427559349267e3952",
+        "reviewedAgainstImage": true
+      }
+    }
+  ]
+}

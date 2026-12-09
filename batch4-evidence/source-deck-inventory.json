@@ -1,0 +1,1450 @@
+{
+  "baseCommit": "aa20ac07d01ed31ac443dd83af9e5af6d4b63540",
+  "taskId": "FD-B4-15",
+  "scope": "original artwork overview/deck verification; reference-only skill clauses; not an admission manifest",
+  "rosterCount": 15,
+  "deckCountVerifiedAgainstPrintedOverview": 15,
+  "referenceSkillCount": 48,
+  "completedServants": 0,
+  "rows": [
+    {
+      "id": "servant.anastasia",
+      "name": "阿纳斯塔西娅",
+      "sourcePage": "阿纳斯塔西娅.htm",
+      "overviewPng": "ScreenShot_2025-11-01_193424_739.png",
+      "overviewSha256": "79296fa7a7110981e5f132ec1c59d8023528e193acff0c2a245d2ec1bfded14f",
+      "associatedSkillPngsUnordered": [
+        "ScreenShot_2025-11-01_161019_929.png",
+        "ScreenShot_2025-11-01_193433_315.png",
+        "ScreenShot_2025-11-01_193428_980.png"
+      ],
+      "verifiedPrintedDeck": {
+        "strength": [],
+        "agility": [
+          2,
+          2,
+          3
+        ],
+        "magecraft": [
+          3,
+          3,
+          4,
+          4,
+          4,
+          5
+        ],
+        "named": [
+          "basic.luck",
+          "basic.preparation",
+          "basic.preparation"
+        ]
+      },
+      "referenceDeck": [
+        "card.cardq1",
+        "card.cardq2",
+        "card.cardq2",
+        "card.carda2",
+        "card.carda2",
+        "card.carda3",
+        "card.carda3",
+        "card.carda3",
+        "card.carda4",
+        "card.cardluck",
+        "card.cardpreparation",
+        "card.cardpreparation"
+      ],
+      "verifiedOriginalDeckAsReferenceIds": [
+        "card.cardq1",
+        "card.cardq1",
+        "card.cardq2",
+        "card.carda2",
+        "card.carda2",
+        "card.carda3",
+        "card.carda3",
+        "card.carda3",
+        "card.carda4",
+        "card.cardluck",
+        "card.cardpreparation",
+        "card.cardpreparation"
+      ],
+      "originalOnlyDeckEntries": [
+        "card.cardq1"
+      ],
+      "referenceOnlyDeckEntries": [
+        "card.cardq2"
+      ],
+      "missingDeckDefinitionsInFrozenPack": [],
+      "skillsReferenceOnly": [
+        {
+          "id": "servant.anastasia.skill.sc-anastasia-1",
+          "name": "阵地建造（Caster Class）",
+          "typeLabel": "魔术",
+          "cost": 0,
+          "basePower": 2,
+          "text": "X为16-（当前回合数×2）\n残留：当你部署于魔术工房时，获得1点魔力和2点战果。",
+          "candidateSourceImage": "ScreenShot_2025-11-01_161019_929.png",
+          "existingAuthoringFaceDiffersFromCandidate": true
+        },
+        {
+          "id": "servant.anastasia.skill.sc-anastasia-2",
+          "name": "残光、令人憎恶的血之城塞",
+          "typeLabel": "特殊/宝具",
+          "cost": 3,
+          "basePower": 4,
+          "text": "被动：当你的【阵地建造】激活时，你所在地点的对手，其非技能的✖特殊攻击失去所有卡牌文字效果。\n战斗阶段：将进行交战的对手，其攻击失去特殊和宝具外的所有属性。"
+        },
+        {
+          "id": "servant.anastasia.skill.sc-anastasia-3",
+          "name": "疾驰·精灵眼球",
+          "typeLabel": "魔术/宝具",
+          "cost": 4,
+          "basePower": 7,
+          "text": "【真名解放】\n战斗阶段：将与你交战的对手，其特殊属性攻击的威力设为0。你的魔术属性攻击的威力和你的合计威力不能被其他玩家的能力减少。"
+        }
+      ],
+      "candidatePlayableCardId": "servant.anastasia.skill.sc-anastasia-1",
+      "protectedExistingAuthoringCardId": "servant.anastasia.skill.sc-anastasia-1"
+    },
+    {
+      "id": "servant.andersen",
+      "name": "汉斯·克里斯蒂安·安徒生",
+      "sourcePage": "汉斯·克里斯蒂安·安徒生.htm",
+      "overviewPng": "ScreenShot_2025-11-01_192023_270.png",
+      "overviewSha256": "f40cb7e44e24d29f7a63f598cb579104fb400e6fd35144171cf7e267107c6397",
+      "associatedSkillPngsUnordered": [
+        "ScreenShot_2025-11-01_192034_069.png",
+        "ScreenShot_2025-11-01_161019_929.png",
+        "ScreenShot_2025-11-01_192028_805.png"
+      ],
+      "verifiedPrintedDeck": {
+        "strength": [],
+        "agility": [
+          2,
+          2,
+          3
+        ],
+        "magecraft": [
+          2,
+          2,
+          2,
+          2,
+          3,
+          3
+        ],
+        "named": [
+          "basic.preparation",
+          "basic.preparation",
+          "basic.preparation"
+        ]
+      },
+      "referenceDeck": [
+        "card.cardq1",
+        "card.cardq1",
+        "card.cardq2",
+        "card.carda1",
+        "card.carda1",
+        "card.carda1",
+        "card.carda1",
+        "card.carda2",
+        "card.carda2",
+        "card.cardpreparation",
+        "card.cardpreparation",
+        "card.cardpreparation"
+      ],
+      "verifiedOriginalDeckAsReferenceIds": [
+        "card.cardq1",
+        "card.cardq1",
+        "card.cardq2",
+        "card.carda1",
+        "card.carda1",
+        "card.carda1",
+        "card.carda1",
+        "card.carda2",
+        "card.carda2",
+        "card.cardpreparation",
+        "card.cardpreparation",
+        "card.cardpreparation"
+      ],
+      "originalOnlyDeckEntries": [],
+      "referenceOnlyDeckEntries": [],
+      "missingDeckDefinitionsInFrozenPack": [],
+      "skillsReferenceOnly": [
+        {
+          "id": "servant.andersen.skill.sc-andersen-1",
+          "name": "阵地建造（Caster Class）",
+          "typeLabel": "魔术",
+          "cost": 0,
+          "basePower": 2,
+          "text": "X为16-（当前回合数×2）\n残留：当你部署于魔术工房时，获得1点魔力和2点战果。",
+          "candidateSourceImage": "ScreenShot_2025-11-01_161019_929.png",
+          "existingAuthoringFaceDiffersFromCandidate": true
+        },
+        {
+          "id": "servant.andersen.skill.sc-andersen-2",
+          "name": "为你撰写的故事",
+          "typeLabel": "魔术/宝具",
+          "cost": 8,
+          "basePower": 0,
+          "text": "【真名解放】\nX为你的战果除以5（向上取整）。\n残留：你只能从效果获得战果。你的基础特殊牌名为幸运且拥有“战斗阶段：你无视【败北】效果。”"
+        },
+        {
+          "id": "servant.andersen.skill.sc-andersen-3",
+          "name": "无辜的怪物",
+          "typeLabel": "魔术",
+          "cost": 0,
+          "basePower": 2,
+          "text": "【真名解放】\n被动/前哨阶段：花费1点魔力，选择一名对手。若其本回合战败，你获得2点战果。\n行动阶段：花费至多12点魔力。选择一名玩家获得同等数量的合计威力。"
+        }
+      ],
+      "candidatePlayableCardId": "servant.andersen.skill.sc-andersen-1",
+      "protectedExistingAuthoringCardId": "servant.andersen.skill.sc-andersen-1"
+    },
+    {
+      "id": "servant.angra",
+      "name": "安格拉·曼纽",
+      "sourcePage": "安格拉·曼纽.htm",
+      "overviewPng": "ScreenShot_2025-11-02_120543_887.png",
+      "overviewSha256": "59673c3ff5192552d53057b85ff6bcccca9c9155626dcc8218077d2ffb65bc30",
+      "associatedSkillPngsUnordered": [
+        "ScreenShot_2025-11-02_120553_768.png",
+        "ScreenShot_2025-11-02_120558_886.png",
+        "ScreenShot_2025-11-02_120548_439.png"
+      ],
+      "verifiedPrintedDeck": {
+        "strength": [
+          2,
+          2,
+          3
+        ],
+        "agility": [
+          2,
+          2,
+          3,
+          4
+        ],
+        "magecraft": [
+          2,
+          3
+        ],
+        "named": [
+          "card.x-avenger",
+          "card.x-avenger",
+          "card.x-avenger"
+        ]
+      },
+      "referenceDeck": [
+        "card.cardb1",
+        "card.cardb1",
+        "card.cardb2",
+        "card.cardq1",
+        "card.cardq1",
+        "card.cardq2",
+        "card.cardq3",
+        "card.carda1",
+        "card.carda2",
+        "card.card-avenger",
+        "card.card-avenger",
+        "card.card-avenger"
+      ],
+      "verifiedOriginalDeckAsReferenceIds": [
+        "card.cardb1",
+        "card.cardb1",
+        "card.cardb2",
+        "card.cardq1",
+        "card.cardq1",
+        "card.cardq2",
+        "card.cardq3",
+        "card.carda1",
+        "card.carda2",
+        "card.card-avenger",
+        "card.card-avenger",
+        "card.card-avenger"
+      ],
+      "originalOnlyDeckEntries": [],
+      "referenceOnlyDeckEntries": [],
+      "missingDeckDefinitionsInFrozenPack": [],
+      "skillsReferenceOnly": [
+        {
+          "id": "servant.angra.skill.sc-angra-1",
+          "name": "伪写记载之万象",
+          "typeLabel": "魔术",
+          "cost": 2,
+          "basePower": 4,
+          "text": "【真名解放】\n行动阶段：战斗阶段结束后弃置自己4张牌（若不足4张，则手牌全部弃置）。若你战败，每弃置一张【复仇者】，你便可偷取一名击败你的胜利者2点战果。"
+        },
+        {
+          "id": "servant.angra.skill.sc-angra-2",
+          "name": "永世束缚",
+          "typeLabel": "特殊",
+          "cost": 6,
+          "basePower": 7,
+          "text": "行动阶段：将你的弃牌堆中的所有【复仇者】加入手牌。如果你于上一回合中战败，则将它们加入攻击。"
+        },
+        {
+          "id": "servant.angra.skill.sc-angra-3",
+          "name": "左齿啮咬&右齿啮咬",
+          "typeLabel": "迅捷",
+          "cost": 3,
+          "basePower": 6,
+          "text": "你拥有的魔力少于8点也可使用此牌。\n行动阶段：若你位于的战场存在对手，抽2张牌。若你独自位于一处战场，获得4点魔力。",
+          "candidateSourceImage": "ScreenShot_2025-11-02_120558_886.png"
+        }
+      ],
+      "candidatePlayableCardId": "servant.angra.skill.sc-angra-3",
+      "protectedExistingAuthoringCardId": null
+    },
+    {
+      "id": "servant.avicebron",
+      "name": "阿维斯布隆",
+      "sourcePage": "阿维斯布隆.htm",
+      "overviewPng": "ScreenShot_2025-11-01_192222_301.png",
+      "overviewSha256": "8d4e1415bc84311401987e2e3a2d0031b4ff0184932c57b7bcf19b556deacb07",
+      "associatedSkillPngsUnordered": [
+        "ScreenShot_2025-11-01_161019_929.png",
+        "ScreenShot_2025-11-01_192231_750.png",
+        "ScreenShot_2025-11-01_192227_054.png",
+        "ScreenShot_2025-11-01_192242_045.png",
+        "ScreenShot_2025-11-01_192236_708.png"
+      ],
+      "verifiedPrintedDeck": {
+        "strength": [],
+        "agility": [],
+        "magecraft": [
+          2,
+          2,
+          3,
+          4
+        ],
+        "named": [
+          "card.x-lessergolem",
+          "card.x-lessergolem",
+          "card.x-commongolem",
+          "card.x-commongolem",
+          "card.x-commongolem",
+          "basic.surveil",
+          "basic.preparation",
+          "basic.preparation"
+        ]
+      },
+      "referenceDeck": [
+        "card.x-lessergolem",
+        "card.x-lessergolem",
+        "card.x-commongolem",
+        "card.x-commongolem",
+        "card.x-commongolem",
+        "card.carda1",
+        "card.carda1",
+        "card.carda2",
+        "card.carda3",
+        "card.cardsurveil",
+        "card.cardpreparation",
+        "card.cardpreparation"
+      ],
+      "verifiedOriginalDeckAsReferenceIds": [
+        "card.carda1",
+        "card.carda1",
+        "card.carda2",
+        "card.carda3",
+        "card.x-lessergolem",
+        "card.x-lessergolem",
+        "card.x-commongolem",
+        "card.x-commongolem",
+        "card.x-commongolem",
+        "card.cardsurveil",
+        "card.cardpreparation",
+        "card.cardpreparation"
+      ],
+      "originalOnlyDeckEntries": [],
+      "referenceOnlyDeckEntries": [],
+      "missingDeckDefinitionsInFrozenPack": [
+        "card.x-commongolem",
+        "card.x-lessergolem"
+      ],
+      "skillsReferenceOnly": [
+        {
+          "id": "servant.avicebron.skill.sc-avicebron-1",
+          "name": "数秘术",
+          "typeLabel": "特殊",
+          "cost": 2,
+          "basePower": 4,
+          "text": "被动/前哨阶段：弃置2张魔术基础牌或远隔操作以获得2点魔力。\n战斗阶段：本回合你的【魔像】关闭时机改为战斗阶段结束后。"
+        },
+        {
+          "id": "servant.avicebron.skill.sc-avicebron-2",
+          "name": "王冠·睿智之光",
+          "typeLabel": "宝具",
+          "cost": 10,
+          "basePower": 9,
+          "text": "【真名解放】 <每局游戏限一次>\n残留：此牌视为【魔像】，若你于进行的战斗中合计威力不是最高，关闭所有【魔像】。若你赢得一场战斗，将一张【魔像】从你的手牌，牌库或弃牌堆加入攻击。"
+        },
+        {
+          "id": "servant.avicebron.skill.sc-avicebron-3",
+          "name": "阵地建造（Caster Class）",
+          "typeLabel": "魔术",
+          "cost": 0,
+          "basePower": 2,
+          "text": "X为16-（当前回合数×2）\n残留：当你部署于魔术工房时，获得1点魔力和2点战果。",
+          "candidateSourceImage": "ScreenShot_2025-11-01_161019_929.png",
+          "existingAuthoringFaceDiffersFromCandidate": true
+        },
+        {
+          "id": "servant.avicebron.skill.sc-avicebron-4",
+          "name": "小型魔像（Lesser Golem）",
+          "typeLabel": "力量",
+          "cost": 0,
+          "basePower": 2,
+          "text": "残留：你手牌中的【魔像】魔力消耗+1。\n唯一：在你的战斗阶段中每有一名交战对手，便关闭一张非技能牌的【魔像】。"
+        },
+        {
+          "id": "servant.avicebron.skill.sc-avicebron-5",
+          "name": "普通魔像（Common Golem）",
+          "typeLabel": "力量",
+          "cost": 0,
+          "basePower": 3,
+          "text": "残留：你手牌中的【魔像】魔力消耗+1。\n唯一：在你的战斗阶段中每有一名交战对手，便关闭一张非技能牌的【魔像】。"
+        }
+      ],
+      "candidatePlayableCardId": "servant.avicebron.skill.sc-avicebron-3",
+      "protectedExistingAuthoringCardId": "servant.avicebron.skill.sc-avicebron-3"
+    },
+    {
+      "id": "servant.baobhan",
+      "name": "芭万·希",
+      "sourcePage": "芭万·希.htm",
+      "overviewPng": "ScreenShot_2025-11-01_155931_218.png",
+      "overviewSha256": "fbdacc7ff3b055564205656859b9f6b1660fa073438feee9ae991067e15f71ab",
+      "associatedSkillPngsUnordered": [
+        "ScreenShot_2025-11-01_155936_452.png",
+        "ScreenShot_2025-10-30_192733_130.png",
+        "ScreenShot_2025-11-01_155941_674.png"
+      ],
+      "verifiedPrintedDeck": {
+        "strength": [
+          3,
+          3
+        ],
+        "agility": [
+          2,
+          3,
+          4,
+          4
+        ],
+        "magecraft": [
+          2,
+          5,
+          5
+        ],
+        "named": [
+          "basic.surveil",
+          "basic.preparation",
+          "basic.preparation"
+        ]
+      },
+      "referenceDeck": [
+        "card.cardb2",
+        "card.cardb2",
+        "card.cardq1",
+        "card.cardq2",
+        "card.cardq3",
+        "card.cardq3",
+        "card.carda1",
+        "card.carda4",
+        "card.carda4",
+        "card.cardsurveil",
+        "card.cardpreparation",
+        "card.cardpreparation"
+      ],
+      "verifiedOriginalDeckAsReferenceIds": [
+        "card.cardb2",
+        "card.cardb2",
+        "card.cardq1",
+        "card.cardq2",
+        "card.cardq3",
+        "card.cardq3",
+        "card.carda1",
+        "card.carda4",
+        "card.carda4",
+        "card.cardsurveil",
+        "card.cardpreparation",
+        "card.cardpreparation"
+      ],
+      "originalOnlyDeckEntries": [],
+      "referenceOnlyDeckEntries": [],
+      "missingDeckDefinitionsInFrozenPack": [],
+      "skillsReferenceOnly": [
+        {
+          "id": "servant.baobhan.skill.sc-baobhan-1",
+          "name": "妖精的精美收藏",
+          "typeLabel": "特殊",
+          "cost": 1,
+          "basePower": 3,
+          "text": "受祝福的后继者-战斗阶段：选择任意名与你位于同一地点的，不具有【分身】的对手，战力结算时，除非你处于【败北】状态或被选择的对手离开该地点，以他们各自的当前合计威力创造相应的【分身】。"
+        },
+        {
+          "id": "servant.baobhan.skill.sc-baobhan-2",
+          "name": "痛幻哭奏",
+          "typeLabel": "魔术/宝具",
+          "cost": 7,
+          "basePower": 12,
+          "text": "【真名解放】\n妖精吸血-行动阶段：选择一名【分身】，在你的战斗阶段，若你的合计威力超过该【分身】，令【分身】的本体【败北】。回合结束时，移除该【分身】。"
+        },
+        {
+          "id": "servant.baobhan.skill.sc-baobhan-3",
+          "name": "单独行动（Archer Class）",
+          "typeLabel": "特殊",
+          "cost": 0,
+          "basePower": 6,
+          "text": "当你的行动顺位为当前回合前半数时（向下取整），你才能使用此牌。\n行动阶段：你获得3点战果。\n如果你本回合战斗失败，失去5点战果，此效果不能被任何方法阻止。",
+          "candidateSourceImage": "ScreenShot_2025-10-30_192733_130.png"
+        }
+      ],
+      "candidatePlayableCardId": "servant.baobhan.skill.sc-baobhan-3",
+      "protectedExistingAuthoringCardId": "servant.baobhan.skill.sc-baobhan-3"
+    },
+    {
+      "id": "servant.benkei",
+      "name": "武藏坊弁庆",
+      "sourcePage": "武藏坊弁庆.htm",
+      "overviewPng": "ScreenShot_2025-11-01_112841_783.png",
+      "overviewSha256": "54a779c489ba45b26666111dc4e6bc2536a2b0ee75c05899b12c892a85d368a8",
+      "associatedSkillPngsUnordered": [
+        "ScreenShot_2025-11-01_112847_368.png",
+        "ScreenShot_2025-10-30_192743_490.png",
+        "ScreenShot_2025-11-01_112852_687.png"
+      ],
+      "verifiedPrintedDeck": {
+        "strength": [
+          3,
+          4,
+          5,
+          5,
+          5
+        ],
+        "agility": [
+          3,
+          3,
+          3
+        ],
+        "magecraft": [
+          3
+        ],
+        "named": [
+          "basic.luck",
+          "basic.preparation",
+          "basic.preparation"
+        ]
+      },
+      "referenceDeck": [
+        "card.cardb2",
+        "card.cardb3",
+        "card.cardb4",
+        "card.cardb4",
+        "card.cardb4",
+        "card.cardq2",
+        "card.cardq2",
+        "card.cardq2",
+        "card.carda2",
+        "card.cardluck",
+        "card.cardpreparation",
+        "card.cardpreparation"
+      ],
+      "verifiedOriginalDeckAsReferenceIds": [
+        "card.cardb2",
+        "card.cardb3",
+        "card.cardb4",
+        "card.cardb4",
+        "card.cardb4",
+        "card.cardq2",
+        "card.cardq2",
+        "card.cardq2",
+        "card.carda2",
+        "card.cardluck",
+        "card.cardpreparation",
+        "card.cardpreparation"
+      ],
+      "originalOnlyDeckEntries": [],
+      "referenceOnlyDeckEntries": [],
+      "missingDeckDefinitionsInFrozenPack": [],
+      "skillsReferenceOnly": [
+        {
+          "id": "servant.benkei.skill.sc-benkei-1",
+          "name": "战斗续行（Lancer Class）",
+          "typeLabel": "特殊/迅捷",
+          "cost": 3,
+          "basePower": 5,
+          "text": "行动阶段：移动至除魔术工房外的任意地点。",
+          "candidateSourceImage": "ScreenShot_2025-10-30_192743_490.png"
+        },
+        {
+          "id": "servant.benkei.skill.sc-benkei-2",
+          "name": "仁王立姿",
+          "typeLabel": "力量",
+          "cost": 2,
+          "basePower": 6,
+          "text": "【真名解放】\n怨灵调伏-行动阶段：选择下列选项中的一个，对手不可使用你选择的选项直到回合结束：\n-令咒\n-宝具\n-由【颉颃胜负】复制的技能\n每项选项每局游戏仅可选择一次。"
+        },
+        {
+          "id": "servant.benkei.skill.sc-benkei-3",
+          "name": "颉颃胜负",
+          "typeLabel": "被动",
+          "cost": 0,
+          "basePower": 0,
+          "text": "被动：当与你交战的对手使用了一张你未复制的技能时，你可以弃置一张手牌，将其复制并加入你的技能区并令其获得<每局游戏限一次>。复制的激活效果均更改为：“+3合计威力”并失去所有其他卡牌文字效果。\n（激活效果为：-被动/XX阶段：或 -XX阶段：）"
+        }
+      ],
+      "candidatePlayableCardId": "servant.benkei.skill.sc-benkei-1",
+      "protectedExistingAuthoringCardId": "servant.benkei.skill.sc-benkei-1"
+    },
+    {
+      "id": "servant.bradamante",
+      "name": "布拉达曼特",
+      "sourcePage": "布拉达曼特.htm",
+      "overviewPng": "ScreenShot_2025-11-01_113125_303.png",
+      "overviewSha256": "e8dd0a24965cbcbddb53146c11156cbfb8b5518f3fc6e126787ae93f68913638",
+      "associatedSkillPngsUnordered": [
+        "ScreenShot_2025-10-30_192743_490.png",
+        "ScreenShot_2025-11-01_113130_663.png",
+        "ScreenShot_2025-11-01_113135_368.png"
+      ],
+      "verifiedPrintedDeck": {
+        "strength": [
+          3,
+          3
+        ],
+        "agility": [
+          2,
+          4,
+          4,
+          5
+        ],
+        "magecraft": [
+          3,
+          4,
+          4
+        ],
+        "named": [
+          "basic.luck",
+          "basic.surveil",
+          "basic.preparation"
+        ]
+      },
+      "referenceDeck": [
+        "card.cardb2",
+        "card.cardb2",
+        "card.cardq1",
+        "card.cardq3",
+        "card.cardq3",
+        "card.cardq4",
+        "card.carda2",
+        "card.carda3",
+        "card.carda3",
+        "card.cardluck",
+        "card.cardsurveil",
+        "card.cardpreparation"
+      ],
+      "verifiedOriginalDeckAsReferenceIds": [
+        "card.cardb2",
+        "card.cardb2",
+        "card.cardq1",
+        "card.cardq3",
+        "card.cardq3",
+        "card.cardq4",
+        "card.carda2",
+        "card.carda3",
+        "card.carda3",
+        "card.cardluck",
+        "card.cardsurveil",
+        "card.cardpreparation"
+      ],
+      "originalOnlyDeckEntries": [],
+      "referenceOnlyDeckEntries": [],
+      "missingDeckDefinitionsInFrozenPack": [],
+      "skillsReferenceOnly": [
+        {
+          "id": "servant.bradamante.skill.sc-bradamante-1",
+          "name": "战斗续行（Lancer Class）",
+          "typeLabel": "特殊/迅捷",
+          "cost": 3,
+          "basePower": 5,
+          "text": "行动阶段：移动至除魔术工房外的任意地点。",
+          "candidateSourceImage": "ScreenShot_2025-10-30_192743_490.png"
+        },
+        {
+          "id": "servant.bradamante.skill.sc-bradamante-2",
+          "name": "秀美公主的戒指",
+          "typeLabel": "宝具",
+          "cost": 0,
+          "basePower": 5,
+          "text": "诅咒守卫-被动：每回合限一次，当一名对手使用技能时，你可以询问其是否花费2点魔力。若不花费，你不受该技能及其效果影响。\n魔禁之戒-战斗阶段：支付X点魔力，关闭一张你战斗中魔力消耗为X的魔术攻击（X不可为0）。"
+        },
+        {
+          "id": "servant.bradamante.skill.sc-bradamante-3",
+          "name": "炫目的闪光魔盾",
+          "typeLabel": "宝具",
+          "cost": 5,
+          "basePower": 9,
+          "text": "被动/战斗阶段：你的交战对手控制的攻击若与你控制的基础攻击属性相同，该攻击威力无法被局势牌和事件牌增加。\n战斗阶段：支付4点魔力并【真名解放】，从手牌打出一张基础攻击。"
+        }
+      ],
+      "candidatePlayableCardId": "servant.bradamante.skill.sc-bradamante-1",
+      "protectedExistingAuthoringCardId": "servant.bradamante.skill.sc-bradamante-1"
+    },
+    {
+      "id": "servant.brynhildr",
+      "name": "布伦希尔德",
+      "sourcePage": "布伦希尔德.htm",
+      "overviewPng": "ScreenShot_2025-11-01_112244_784.png",
+      "overviewSha256": "1ab35647a2c3551327173240c5d07c2ecf82433157d2ad03ec97a58b14317746",
+      "associatedSkillPngsUnordered": [
+        "ScreenShot_2025-11-01_112253_625.png",
+        "ScreenShot_2025-10-30_192743_490.png",
+        "ScreenShot_2025-11-01_112249_272.png"
+      ],
+      "verifiedPrintedDeck": {
+        "strength": [
+          2,
+          2,
+          3
+        ],
+        "agility": [
+          2,
+          3,
+          4,
+          5
+        ],
+        "magecraft": [
+          3,
+          4,
+          5
+        ],
+        "named": [
+          "basic.luck",
+          "basic.surveil"
+        ]
+      },
+      "referenceDeck": [
+        "card.cardb1",
+        "card.cardb1",
+        "card.cardb2",
+        "card.cardq1",
+        "card.cardq2",
+        "card.cardq3",
+        "card.cardq4",
+        "card.carda2",
+        "card.carda3",
+        "card.carda4",
+        "card.cardluck",
+        "card.cardsurveil"
+      ],
+      "verifiedOriginalDeckAsReferenceIds": [
+        "card.cardb1",
+        "card.cardb1",
+        "card.cardb2",
+        "card.cardq1",
+        "card.cardq2",
+        "card.cardq3",
+        "card.cardq4",
+        "card.carda2",
+        "card.carda3",
+        "card.carda4",
+        "card.cardluck",
+        "card.cardsurveil"
+      ],
+      "originalOnlyDeckEntries": [],
+      "referenceOnlyDeckEntries": [],
+      "missingDeckDefinitionsInFrozenPack": [],
+      "skillsReferenceOnly": [
+        {
+          "id": "servant.brynhildr.skill.sc-brynhildr-1",
+          "name": "战斗续行（Lancer Class）",
+          "typeLabel": "特殊/迅捷",
+          "cost": 3,
+          "basePower": 5,
+          "text": "行动阶段：移动至除魔术工房外的任意地点。",
+          "candidateSourceImage": "ScreenShot_2025-10-30_192743_490.png"
+        },
+        {
+          "id": "servant.brynhildr.skill.sc-brynhildr-2",
+          "name": "英雄的伴娘",
+          "typeLabel": "被动",
+          "cost": 0,
+          "basePower": 0,
+          "text": "自我催眠-被动/前哨阶段：若布伦希尔德处于【爱意】状态，消耗一枚令咒使用。她会与你选择的一名从者坠入【爱意】，直到你再次使用此效果。当【爱人】赢得战斗时，你获得1点战果，若你与其同时赢得战斗，则你获得3点战果。"
+        },
+        {
+          "id": "servant.brynhildr.skill.sc-brynhildr-3",
+          "name": "直至死亡拆散两人",
+          "typeLabel": "迅捷/宝具",
+          "cost": 4,
+          "basePower": 9,
+          "text": "【真名解放】\n被动：当你与【爱人】位于同一战场时，直到回合结束此牌失去迅捷属性然后得到力量属性，基础威力和魔力消耗翻倍。"
+        }
+      ],
+      "candidatePlayableCardId": "servant.brynhildr.skill.sc-brynhildr-1",
+      "protectedExistingAuthoringCardId": "servant.brynhildr.skill.sc-brynhildr-1"
+    },
+    {
+      "id": "servant.diarmuid",
+      "name": "迪卢木多·奥迪那",
+      "sourcePage": "迪卢木多·奥迪那.htm",
+      "overviewPng": "ScreenShot_2025-11-01_111207_280.png",
+      "overviewSha256": "6b1e0214a44f4d6cddc590ce484128c0aaa1f482b05ea26465cfe32389a03d52",
+      "associatedSkillPngsUnordered": [
+        "ScreenShot_2025-11-01_111217_745.png",
+        "ScreenShot_2025-10-30_192743_490.png",
+        "ScreenShot_2025-11-01_111211_896.png"
+      ],
+      "verifiedPrintedDeck": {
+        "strength": [
+          3,
+          4,
+          5
+        ],
+        "agility": [
+          2,
+          3,
+          3,
+          4,
+          4,
+          4,
+          5,
+          5
+        ],
+        "magecraft": [],
+        "named": [
+          "basic.surveil"
+        ]
+      },
+      "referenceDeck": [
+        "card.cardb2",
+        "card.cardb3",
+        "card.cardb4",
+        "card.cardq1",
+        "card.cardq2",
+        "card.cardq2",
+        "card.cardq3",
+        "card.cardq3",
+        "card.cardq3",
+        "card.cardq4",
+        "card.cardq4",
+        "card.cardsurveil"
+      ],
+      "verifiedOriginalDeckAsReferenceIds": [
+        "card.cardb2",
+        "card.cardb3",
+        "card.cardb4",
+        "card.cardq1",
+        "card.cardq2",
+        "card.cardq2",
+        "card.cardq3",
+        "card.cardq3",
+        "card.cardq3",
+        "card.cardq4",
+        "card.cardq4",
+        "card.cardsurveil"
+      ],
+      "originalOnlyDeckEntries": [],
+      "referenceOnlyDeckEntries": [],
+      "missingDeckDefinitionsInFrozenPack": [],
+      "skillsReferenceOnly": [
+        {
+          "id": "servant.diarmuid.skill.sc-diarmuid-1",
+          "name": "必灭的黄蔷薇",
+          "typeLabel": "迅捷/宝具",
+          "cost": 8,
+          "basePower": 9,
+          "text": "【真名解放】\n战斗阶段：若你赢得战斗，所有因此战败的从者随机移除一张未激活的技能牌。当你被淘汰时，他们重新获得该技能。"
+        },
+        {
+          "id": "servant.diarmuid.skill.sc-diarmuid-2",
+          "name": "破魔的红蔷薇",
+          "typeLabel": "迅捷/宝具",
+          "cost": 4,
+          "basePower": 4,
+          "text": "【真名解放】\n战斗阶段：花费6点魔力，关闭此牌并将【必灭的黄蔷薇】加入攻击。\n战斗阶段：将此战场所有对手的宝具威力变为0。"
+        },
+        {
+          "id": "servant.diarmuid.skill.sc-diarmuid-3",
+          "name": "战斗续行",
+          "typeLabel": "迅捷/特殊",
+          "cost": 3,
+          "basePower": 5,
+          "text": "行动阶段：移动至除魔术工房外的任意地点。",
+          "candidateSourceImage": "ScreenShot_2025-10-30_192743_490.png"
+        }
+      ],
+      "candidatePlayableCardId": "servant.diarmuid.skill.sc-diarmuid-3",
+      "protectedExistingAuthoringCardId": "servant.diarmuid.skill.sc-diarmuid-3"
+    },
+    {
+      "id": "servant.donquixote",
+      "name": "堂吉诃德",
+      "sourcePage": "堂吉诃德.htm",
+      "overviewPng": "ScreenShot_2025-11-01_113450_702.png",
+      "overviewSha256": "7021285d256626f9005bc5b95f5671629ec1c237916f1eac92c190d086150445",
+      "associatedSkillPngsUnordered": [
+        "ScreenShot_2025-11-01_113455_471.png",
+        "ScreenShot_2025-10-30_192743_490.png",
+        "ScreenShot_2025-11-01_113501_206.png"
+      ],
+      "verifiedPrintedDeck": {
+        "strength": [
+          2,
+          2,
+          3,
+          4
+        ],
+        "agility": [
+          2,
+          2,
+          3,
+          4,
+          4
+        ],
+        "magecraft": [],
+        "named": [
+          "basic.luck",
+          "basic.surveil",
+          "basic.surveil"
+        ]
+      },
+      "referenceDeck": [
+        "card.cardb1",
+        "card.cardb1",
+        "card.cardb2",
+        "card.cardb3",
+        "card.cardq1",
+        "card.cardq1",
+        "card.cardq2",
+        "card.cardq3",
+        "card.cardq3",
+        "card.cardluck",
+        "card.cardsurveil",
+        "card.cardsurveil"
+      ],
+      "verifiedOriginalDeckAsReferenceIds": [
+        "card.cardb1",
+        "card.cardb1",
+        "card.cardb2",
+        "card.cardb3",
+        "card.cardq1",
+        "card.cardq1",
+        "card.cardq2",
+        "card.cardq3",
+        "card.cardq3",
+        "card.cardluck",
+        "card.cardsurveil",
+        "card.cardsurveil"
+      ],
+      "originalOnlyDeckEntries": [],
+      "referenceOnlyDeckEntries": [],
+      "missingDeckDefinitionsInFrozenPack": [],
+      "skillsReferenceOnly": [
+        {
+          "id": "servant.donquixote.skill.sc-donquixote-1",
+          "name": "献给公主之枪",
+          "typeLabel": "宝具/力量",
+          "cost": 0,
+          "basePower": 6,
+          "text": "【真名解放】\n愚者之勇-若你战败，此牌魔力消耗与威力+3直至游戏结束（至多+12）。\n向风车的冲锋-行动阶段：若你独自位于一处战场，获得该战场的竞争战果。"
+        },
+        {
+          "id": "servant.donquixote.skill.sc-donquixote-2",
+          "name": "流浪骑士的大冒险",
+          "typeLabel": "被动",
+          "cost": 0,
+          "basePower": 0,
+          "text": "被动：当你赢得一场战斗时，该战斗中每张印刷战果数小于等于2的事件牌令你额外获得2点战果；每张印刷战果数大于等于4的事件牌令你少获得2点战果。"
+        },
+        {
+          "id": "servant.donquixote.skill.sc-donquixote-3",
+          "name": "战斗续行（Lancer Class）",
+          "typeLabel": "特殊/迅捷",
+          "cost": 3,
+          "basePower": 5,
+          "text": "行动阶段：移动至除魔术工房外的任意地点。",
+          "candidateSourceImage": "ScreenShot_2025-10-30_192743_490.png"
+        }
+      ],
+      "candidatePlayableCardId": "servant.donquixote.skill.sc-donquixote-3",
+      "protectedExistingAuthoringCardId": "servant.donquixote.skill.sc-donquixote-3"
+    },
+    {
+      "id": "servant.emiya-alt",
+      "name": "卫宫 (Alter)",
+      "sourcePage": "卫宫(Alter.htm",
+      "overviewPng": "ScreenShot_2025-11-01_155707_090.png",
+      "overviewSha256": "a77a41a262f461cb2a9ae1a99f0d8a6c16ac8b79a711170f0562a773803f8547",
+      "associatedSkillPngsUnordered": [
+        "ScreenShot_2025-10-29_231629_600.png",
+        "ScreenShot_2025-10-29_231625_407.png",
+        "ScreenShot_2025-10-30_192733_130.png"
+      ],
+      "verifiedPrintedDeck": {
+        "strength": [
+          2,
+          3
+        ],
+        "agility": [
+          2,
+          3,
+          3,
+          4
+        ],
+        "magecraft": [
+          2,
+          3,
+          4
+        ],
+        "named": [
+          "basic.surveil",
+          "basic.surveil",
+          "basic.preparation"
+        ]
+      },
+      "referenceDeck": [
+        "card.cardb1",
+        "card.cardb2",
+        "card.cardq1",
+        "card.cardq2",
+        "card.cardq2",
+        "card.cardq3",
+        "card.carda1",
+        "card.carda2",
+        "card.carda3",
+        "card.cardsurveil",
+        "card.cardsurveil",
+        "card.cardpreparation"
+      ],
+      "verifiedOriginalDeckAsReferenceIds": [
+        "card.cardb1",
+        "card.cardb2",
+        "card.cardq1",
+        "card.cardq2",
+        "card.cardq2",
+        "card.cardq3",
+        "card.carda1",
+        "card.carda2",
+        "card.carda3",
+        "card.cardsurveil",
+        "card.cardsurveil",
+        "card.cardpreparation"
+      ],
+      "originalOnlyDeckEntries": [],
+      "referenceOnlyDeckEntries": [],
+      "missingDeckDefinitionsInFrozenPack": [],
+      "skillsReferenceOnly": [
+        {
+          "id": "servant.emiya-alt.skill.sc-emiya-alt-1",
+          "name": "单独行动（Archer Class）",
+          "typeLabel": "特殊",
+          "cost": 0,
+          "basePower": 6,
+          "text": "当你的行动顺位为当前回合前半数时（向下取整），你才能使用此牌。\n行动阶段：你获得3点战果。\n如果你本回合战斗失败，失去5点战果，此效果不能被任何方法阻止。",
+          "candidateSourceImage": "ScreenShot_2025-10-30_192733_130.png"
+        },
+        {
+          "id": "servant.emiya-alt.skill.sc-emiya-alt-2",
+          "name": "无限剑制",
+          "typeLabel": "特殊",
+          "cost": 5,
+          "basePower": 3,
+          "text": "嗤笑铁心-战斗阶段：选择一种属性和一名你战斗中的玩家，令其展示其弃牌堆。将所有具有选择的属性的牌洗回其牌库，每以此效果洗回一张牌，便令你获得+2合计威力。若因此效果洗回了4张以上的牌，令该玩家【败北】。"
+        },
+        {
+          "id": "servant.emiya-alt.skill.sc-emiya-alt-3",
+          "name": "干将·莫邪",
+          "typeLabel": "宝具",
+          "cost": 1,
+          "basePower": 5,
+          "text": "【真名解放】\n投影-此牌需追加打出。\n防弹加工-打出此牌需移除你弃牌堆的两张牌，此牌获得因此效果被移除的牌属性至回合结束。"
+        }
+      ],
+      "candidatePlayableCardId": "servant.emiya-alt.skill.sc-emiya-alt-1",
+      "protectedExistingAuthoringCardId": "servant.emiya-alt.skill.sc-emiya-alt-1"
+    },
+    {
+      "id": "servant.gilles",
+      "name": "吉尔·德·雷",
+      "sourcePage": "吉尔·德·雷.htm",
+      "overviewPng": "ScreenShot_2025-11-01_191753_822.png",
+      "overviewSha256": "c78fa871337106c15b9f9e3c1dba93923bdedfff3f58efd855208ee816c07ee4",
+      "associatedSkillPngsUnordered": [
+        "ScreenShot_2025-11-01_191804_278.png",
+        "ScreenShot_2025-11-01_161019_929.png",
+        "ScreenShot_2025-11-01_191759_277.png"
+      ],
+      "verifiedPrintedDeck": {
+        "strength": [],
+        "agility": [],
+        "magecraft": [
+          2,
+          2,
+          2,
+          3,
+          3,
+          3,
+          4,
+          4,
+          5,
+          5
+        ],
+        "named": [
+          "basic.preparation",
+          "basic.preparation"
+        ]
+      },
+      "referenceDeck": [
+        "card.carda1",
+        "card.carda1",
+        "card.carda1",
+        "card.carda2",
+        "card.carda2",
+        "card.carda2",
+        "card.carda3",
+        "card.carda3",
+        "card.carda4",
+        "card.carda4",
+        "card.cardpreparation",
+        "card.cardpreparation"
+      ],
+      "verifiedOriginalDeckAsReferenceIds": [
+        "card.carda1",
+        "card.carda1",
+        "card.carda1",
+        "card.carda2",
+        "card.carda2",
+        "card.carda2",
+        "card.carda3",
+        "card.carda3",
+        "card.carda4",
+        "card.carda4",
+        "card.cardpreparation",
+        "card.cardpreparation"
+      ],
+      "originalOnlyDeckEntries": [],
+      "referenceOnlyDeckEntries": [],
+      "missingDeckDefinitionsInFrozenPack": [],
+      "skillsReferenceOnly": [
+        {
+          "id": "servant.gilles.skill.sc-gilles-1",
+          "name": "螺湮城教本(水魔)",
+          "typeLabel": "魔术/宝具",
+          "cost": 4,
+          "basePower": 0,
+          "text": "【真名解放】\n打出时：若此牌与魔术攻击一同打出，抽一张牌。\n行动阶段：从手牌打出至多3张魔术攻击并将它们的属性切换为力量或敏捷(必须切换)。"
+        },
+        {
+          "id": "servant.gilles.skill.sc-gilles-2",
+          "name": "阵地建造",
+          "typeLabel": "魔术",
+          "cost": 0,
+          "basePower": 2,
+          "text": "X为16 - (当前回合数 × 2)\n残留：当你部署于魔术工房时，获得1点魔力和2点战果。",
+          "candidateSourceImage": "ScreenShot_2025-11-01_161019_929.png",
+          "existingAuthoringFaceDiffersFromCandidate": true
+        },
+        {
+          "id": "servant.gilles.skill.sc-gilles-np",
+          "name": "螺湮城教本(海魔)",
+          "typeLabel": "力量/宝具",
+          "cost": 8,
+          "basePower": 8,
+          "text": "【真名解放】\n打出时：将此牌放置于你所在的战场或关闭此牌。\n古神的呼唤-此牌失去宝具属性。当你位于被放置的此牌所在的战场时，将此牌加入攻击。当你于此战场战败，该战场关闭或其不(再)为战场时，关闭此牌。"
+        }
+      ],
+      "candidatePlayableCardId": "servant.gilles.skill.sc-gilles-2",
+      "protectedExistingAuthoringCardId": "servant.gilles.skill.sc-gilles-2"
+    },
+    {
+      "id": "servant.ishtar",
+      "name": "伊什塔尔",
+      "sourcePage": "伊什塔尔.htm",
+      "overviewPng": "ScreenShot_2025-11-01_154836_852.png",
+      "overviewSha256": "abd328066f9aba8314e7fde927410974a1c71aeb0b97bdf7440aeea100303a5b",
+      "associatedSkillPngsUnordered": [
+        "ScreenShot_2025-11-01_154846_099.png",
+        "ScreenShot_2025-10-30_192733_130.png",
+        "ScreenShot_2025-11-01_154841_524.png"
+      ],
+      "verifiedPrintedDeck": {
+        "strength": [
+          2,
+          3
+        ],
+        "agility": [
+          2,
+          3,
+          4
+        ],
+        "magecraft": [
+          2,
+          4,
+          4,
+          5
+        ],
+        "named": [
+          "basic.surveil",
+          "basic.surveil",
+          "basic.preparation"
+        ]
+      },
+      "referenceDeck": [
+        "card.cardb1",
+        "card.cardb2",
+        "card.cardq1",
+        "card.cardq2",
+        "card.cardq3",
+        "card.carda1",
+        "card.carda3",
+        "card.carda3",
+        "card.carda4",
+        "card.cardsurveil",
+        "card.cardsurveil",
+        "card.cardpreparation"
+      ],
+      "verifiedOriginalDeckAsReferenceIds": [
+        "card.cardb1",
+        "card.cardb2",
+        "card.cardq1",
+        "card.cardq2",
+        "card.cardq3",
+        "card.carda1",
+        "card.carda3",
+        "card.carda3",
+        "card.carda4",
+        "card.cardsurveil",
+        "card.cardsurveil",
+        "card.cardpreparation"
+      ],
+      "originalOnlyDeckEntries": [],
+      "referenceOnlyDeckEntries": [],
+      "missingDeckDefinitionsInFrozenPack": [],
+      "skillsReferenceOnly": [
+        {
+          "id": "servant.ishtar.skill.sc-ishtar-1",
+          "name": "闪耀的大王冠",
+          "typeLabel": "被动",
+          "cost": 0,
+          "basePower": 0,
+          "text": "被动：你的✖特殊属性牌名为【幸运】并获得“战斗阶段：你无视【败北】效果。”\n被动/战斗阶段：【真名解放】。关闭你的一张【幸运】并打出另一张【幸运】，支付其费用并使用其行动阶段能力。"
+        },
+        {
+          "id": "servant.ishtar.skill.sc-ishtar-2",
+          "name": "山脉震撼明星之薪",
+          "typeLabel": "特殊/宝具",
+          "cost": 9,
+          "basePower": 14,
+          "text": "【真名解放】\n打出时：将你从桌面上移除游戏。\n战斗阶段：选择一处战场，若你的合计威力比该处获胜者的合计威力更高，则你取代变为胜利者。"
+        },
+        {
+          "id": "servant.ishtar.skill.sc-ishtar-3",
+          "name": "单独行动（Archer Class）",
+          "typeLabel": "特殊",
+          "cost": 0,
+          "basePower": 6,
+          "text": "当你的行动顺位为当前回合前半数时（向下取整），你才能使用此牌。\n行动阶段：你获得3点战果。\n如果你本回合战斗失败，失去5点战果，此效果不能被任何方法阻止。",
+          "candidateSourceImage": "ScreenShot_2025-10-30_192733_130.png"
+        }
+      ],
+      "candidatePlayableCardId": "servant.ishtar.skill.sc-ishtar-3",
+      "protectedExistingAuthoringCardId": "servant.ishtar.skill.sc-ishtar-3"
+    },
+    {
+      "id": "servant.jaguarman",
+      "name": "豹人",
+      "sourcePage": "豹人.htm",
+      "overviewPng": "ScreenShot_2025-11-01_112756_383.png",
+      "overviewSha256": "d6a5da99bf4fb476a7c858f237647db5ad02e69d14203207f10c23a007592081",
+      "associatedSkillPngsUnordered": [
+        "ScreenShot_2025-11-01_112805_568.png",
+        "ScreenShot_2025-10-30_192743_490.png",
+        "ScreenShot_2025-11-01_112800_503.png"
+      ],
+      "verifiedPrintedDeck": {
+        "strength": [
+          2,
+          2,
+          3,
+          4
+        ],
+        "agility": [
+          2,
+          2,
+          4,
+          4,
+          5
+        ],
+        "magecraft": [],
+        "named": [
+          "basic.luck",
+          "basic.surveil",
+          "basic.surveil"
+        ]
+      },
+      "referenceDeck": [
+        "card.cardb1",
+        "card.cardb1",
+        "card.cardb2",
+        "card.cardb3",
+        "card.cardq1",
+        "card.cardq1",
+        "card.cardq3",
+        "card.cardq3",
+        "card.cardq4",
+        "card.cardluck",
+        "card.cardsurveil",
+        "card.cardsurveil"
+      ],
+      "verifiedOriginalDeckAsReferenceIds": [
+        "card.cardb1",
+        "card.cardb1",
+        "card.cardb2",
+        "card.cardb3",
+        "card.cardq1",
+        "card.cardq1",
+        "card.cardq3",
+        "card.cardq3",
+        "card.cardq4",
+        "card.cardluck",
+        "card.cardsurveil",
+        "card.cardsurveil"
+      ],
+      "originalOnlyDeckEntries": [],
+      "referenceOnlyDeckEntries": [],
+      "missingDeckDefinitionsInFrozenPack": [],
+      "skillsReferenceOnly": [
+        {
+          "id": "servant.jaguarman.skill.sc-jaguarman-1",
+          "name": "战斗续行（Lancer Class）",
+          "typeLabel": "特殊/迅捷",
+          "cost": 3,
+          "basePower": 5,
+          "text": "行动阶段：移动至除魔术工房外的任意地点。",
+          "candidateSourceImage": "ScreenShot_2025-10-30_192743_490.png"
+        },
+        {
+          "id": "servant.jaguarman.skill.sc-jaguarman-2",
+          "name": "潜伏豹子的暗黑森林",
+          "typeLabel": "力量/迅捷",
+          "cost": 4,
+          "basePower": 2,
+          "text": "被动：当你进入侦察时，可以将此牌加入攻击。\n残留：与对手战斗后，关闭此牌。若你本回合进行了移动或重新部署，此牌威力翻倍。"
+        },
+        {
+          "id": "servant.jaguarman.skill.sc-jaguarman-3",
+          "name": "无可逃脱死亡钩爪",
+          "typeLabel": "迅捷/宝具",
+          "cost": 5,
+          "basePower": 9,
+          "text": "【真名解放】\n行动阶段：你可将一名相邻地点未处于交战状态的对手移动至你的战场。你的战斗中，战力小于12的对手于战斗阶段结束后失去2点战果。"
+        }
+      ],
+      "candidatePlayableCardId": "servant.jaguarman.skill.sc-jaguarman-1",
+      "protectedExistingAuthoringCardId": "servant.jaguarman.skill.sc-jaguarman-1"
+    },
+    {
+      "id": "servant.kagetora",
+      "name": "长尾景虎",
+      "sourcePage": "长尾景虎.htm",
+      "overviewPng": "ScreenShot_2025-11-01_113541_438.png",
+      "overviewSha256": "d61728f353a79bceba0450a5d56dd02a8011dad4ea993384f30fe6388c032b2f",
+      "associatedSkillPngsUnordered": [
+        "ScreenShot_2025-10-30_192743_490.png",
+        "ScreenShot_2025-11-01_113546_943.png",
+        "ScreenShot_2025-11-01_113552_775.png",
+        "ScreenShot_2025-10-29_222112_924.png"
+      ],
+      "verifiedPrintedDeck": {
+        "strength": [
+          2,
+          3,
+          5
+        ],
+        "agility": [
+          2,
+          2,
+          2,
+          3,
+          3
+        ],
+        "magecraft": [
+          2
+        ],
+        "named": [
+          "basic.luck",
+          "basic.luck",
+          "basic.surveil"
+        ]
+      },
+      "referenceDeck": [
+        "card.cardb1",
+        "card.cardb2",
+        "card.cardb4",
+        "card.cardq1",
+        "card.cardq1",
+        "card.cardq1",
+        "card.cardq2",
+        "card.cardq2",
+        "card.carda1",
+        "card.cardluck",
+        "card.cardluck",
+        "card.cardsurveil"
+      ],
+      "verifiedOriginalDeckAsReferenceIds": [
+        "card.cardb1",
+        "card.cardb2",
+        "card.cardb4",
+        "card.cardq1",
+        "card.cardq1",
+        "card.cardq1",
+        "card.cardq2",
+        "card.cardq2",
+        "card.carda1",
+        "card.cardluck",
+        "card.cardluck",
+        "card.cardsurveil"
+      ],
+      "originalOnlyDeckEntries": [],
+      "referenceOnlyDeckEntries": [],
+      "missingDeckDefinitionsInFrozenPack": [],
+      "skillsReferenceOnly": [
+        {
+          "id": "servant.kagetora.skill.sc-kagetora-1",
+          "name": "毗沙门天",
+          "typeLabel": "特殊",
+          "cost": 3,
+          "basePower": 7,
+          "text": "【真名解放】\n武运在天-战斗阶段结束后，选择一名不拥有你的【裁决者令咒】且输掉战斗的其他玩家，他获得一枚你的【裁决者令咒】。若他获得了，你获得1点战果。你视为被该拥有者束缚，他能于自己的回合对你使用此【裁决者令咒】。"
+        },
+        {
+          "id": "servant.kagetora.skill.sc-kagetora-2",
+          "name": "毗天八相车悬之阵",
+          "typeLabel": "特殊/宝具",
+          "cost": 6,
+          "basePower": 8,
+          "text": "被动：当你移动之后，你可以打出一张攻击。\n被动：你可以花费同时拥有8点及以上魔力和你的【裁决者令咒】的玩家的魔力来支付你攻击消耗的三分之一（向上取整）。\n打出时：打出一张基本威力3及以下的攻击。"
+        },
+        {
+          "id": "servant.kagetora.skill.sc-kagetora-3",
+          "name": "战斗续行（Lancer Class）",
+          "typeLabel": "特殊/迅捷",
+          "cost": 3,
+          "basePower": 5,
+          "text": "行动阶段：移动至除魔术工房外的任意地点。",
+          "candidateSourceImage": "ScreenShot_2025-10-30_192743_490.png"
+        },
+        {
+          "id": "servant.kagetora.skill.sc-kagetora-4",
+          "name": "裁决者令咒",
+          "typeLabel": "被动",
+          "cost": 0,
+          "basePower": 0,
+          "text": "行动阶段：令被束缚者（限一项）：<每局游戏限一次>\n1.移动至【深山町】或【新都】。\n2.无法移动至本回合结束。\n3.免费打出一张手牌。无论其是否打出，若他获胜，你获得2点战果。"
+        }
+      ],
+      "candidatePlayableCardId": "servant.kagetora.skill.sc-kagetora-3",
+      "protectedExistingAuthoringCardId": "servant.kagetora.skill.sc-kagetora-3"
+    }
+  ]
+}

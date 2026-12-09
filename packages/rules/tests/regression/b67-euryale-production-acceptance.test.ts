@@ -1,3 +1,4 @@
+import { afterKiritsuguSetup } from '../../src/__tests__/kiritsugu-fixture-opening';
 import { referenceSevenServants } from '../acceptance/seven-roster-test-helpers';
 import {describe,expect,it} from 'vitest';
 import contentLibrary from '../../../../data/generated/fd-playtest-v1.content-library.json';
@@ -13,7 +14,7 @@ const core='card.x-divine-core';
 const selectedPool=referenceSevenServants.map(id=>id==='servant.artoria-alt'?role:id);
 
 function productionSession(seed=20260904):MatchSession {
- const session=createMatchSession({seed,startingServantIds:selectedPool,humanPlayerIds:Array.from({length:7},(_,i)=>`p${i+1}`)});
+ const session=afterKiritsuguSetup(createMatchSession({seed,startingServantIds:selectedPool,humanPlayerIds:Array.from({length:7},(_,i)=>`p${i+1}`)}));
  for(let i=0;i<20;i++){
   const window=session.state.abilityRuntime!.responseWindows[0];
   if(!window)break;
@@ -154,16 +155,16 @@ function resolveBattleAndDeclineResponses(session:MatchSession){
 
 describe('Euryale against the exact generated production library and normal MatchSession constructor',()=>{
  it('draws seven unique servants from the production pool and permits a fixed Euryale lineup',()=>{
-  const standard=createMatchSession({seed:20260904});
+  const standard=afterKiritsuguSetup(createMatchSession({seed:20260904}));
   const drawn=standard.state.players.map(player=>player.servantCardId);
   expect(drawn).toHaveLength(7);
   expect(new Set(drawn).size).toBe(7);
   expect(drawn.every(id=>Object.hasOwn(rules.decks,id))).toBe(true);
   const selected=productionSession();
   expect(selected.state.players.map(player=>player.servantCardId).sort()).toEqual([...selectedPool].sort());
-  expect(()=>createMatchSession({startingServantIds:[...selectedPool, 'servant.artoria-alt']})).toThrow('exactly seven distinct');
-  expect(()=>createMatchSession({startingServantIds:[...selectedPool.slice(0,6),selectedPool[0]!]})).toThrow('exactly seven distinct');
-  expect(()=>createMatchSession({startingServantIds:[...selectedPool.slice(0,6),'servant.unavailable']})).toThrow('unavailable servant');
+  expect(()=>afterKiritsuguSetup(createMatchSession({startingServantIds:[...selectedPool, 'servant.artoria-alt']}))).toThrow('exactly seven distinct');
+  expect(()=>afterKiritsuguSetup(createMatchSession({startingServantIds:[...selectedPool.slice(0,6),selectedPool[0]!]}))).toThrow('exactly seven distinct');
+  expect(()=>afterKiritsuguSetup(createMatchSession({startingServantIds:[...selectedPool.slice(0,6),'servant.unavailable']}))).toThrow('unavailable servant');
  });
 
  it('initializes the complete role, all three skills, two Divine Cores and its twelve-card deck',()=>{

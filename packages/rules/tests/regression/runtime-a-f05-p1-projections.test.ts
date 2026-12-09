@@ -1,9 +1,10 @@
+import { afterKiritsuguSetup } from '../../src/__tests__/kiritsugu-fixture-opening';
 import { describe, expect, it } from 'vitest';
 import * as rules from '../../src/index';
 
 describe('A-F05-P1-PROJECTIONS: RFC-F05-TOKEN, RFC-F05-RESIDUAL, Battle totalPower & Breakdown', () => {
   it('RFC-F05-TOKEN: projects player tokens (reaction, ruler.seal, activeStatuses) and card-attached tokens while hiding hidden card tokens', () => {
-    const session = rules.createMatchSession({ seed: 20261202, humanPlayerId: 'p1', humanPlayerIds: ['p1', 'p2'], restorePackKind: 'trusted_authoring_fixture' });
+    const session = afterKiritsuguSetup(rules.createMatchSession({ seed: 20261202, humanPlayerId: 'p1', humanPlayerIds: ['p1', 'p2'], restorePackKind: 'trusted_authoring_fixture' }));
     const state = session.state;
     const basePack = state.abilityRuntime!.pack;
     state.players[0]!.locationId = 'miyama_town';
@@ -81,7 +82,7 @@ describe('A-F05-P1-PROJECTIONS: RFC-F05-TOKEN, RFC-F05-RESIDUAL, Battle totalPow
     const loaded = rules.loadAuthoringJson(archive);
     expect(loaded.report.filter(r => r.status === 'unsupported')).toEqual([]);
 
-    const session = rules.createMatchSession({ seed: 20261202, humanPlayerId: 'p1', humanPlayerIds: ['p1', 'p2'], restorePackKind: 'trusted_authoring_fixture' });
+    const session = afterKiritsuguSetup(rules.createMatchSession({ seed: 20261202, humanPlayerId: 'p1', humanPlayerIds: ['p1', 'p2'], restorePackKind: 'trusted_authoring_fixture' }));
     const state = session.state;
     const basePack = state.abilityRuntime!.pack;
     state.players[0]!.locationId = 'shinto';
@@ -117,7 +118,7 @@ describe('A-F05-P1-PROJECTIONS: RFC-F05-TOKEN, RFC-F05-RESIDUAL, Battle totalPow
   });
 
   it('Battle totalPower & breakdown: MatchSession continuously projects totalPower and battlePowerBreakdownsByPlayer in battle phase', () => {
-    const session = rules.createMatchSession({ seed: 20261202, humanPlayerId: 'p1', humanPlayerIds: ['p1', 'p2'], restorePackKind: 'trusted_authoring_fixture' });
+    const session = afterKiritsuguSetup(rules.createMatchSession({ seed: 20261202, humanPlayerId: 'p1', humanPlayerIds: ['p1', 'p2'], restorePackKind: 'trusted_authoring_fixture' }));
     const state = session.state;
     const basePack = state.abilityRuntime!.pack;
     state.players[0]!.locationId = 'miyama_town';
@@ -140,7 +141,7 @@ describe('A-F05-P1-PROJECTIONS: RFC-F05-TOKEN, RFC-F05-RESIDUAL, Battle totalPow
   });
 
   it('Muramasa Tameshigiri: projects removedForCounterKey on removed_from_game cards, player token, and live currentPower on Tsumukari', () => {
-    const session = rules.createMatchSession({ seed: 20261202, humanPlayerId: 'p1', humanPlayerIds: ['p1', 'p2'], restorePackKind: 'production_executable' });
+    const session = afterKiritsuguSetup(rules.createMatchSession({ seed: 20261202, humanPlayerId: 'p1', humanPlayerIds: ['p1', 'p2'], restorePackKind: 'production_executable' }));
     const state = session.state;
     const basePack = state.abilityRuntime!.pack;
     state.players[0]!.servantCardId = 'servant.muramasa';
@@ -177,7 +178,7 @@ describe('A-F05-P1-PROJECTIONS: RFC-F05-TOKEN, RFC-F05-RESIDUAL, Battle totalPow
   });
 
   it('derivedReferenceCards: projects unentered derived cards (sc-oberon-4, card.x-avenger) to owner and post-reveal opponents only', () => {
-    const session = rules.createMatchSession({ seed: 20261202, humanPlayerId: 'p1', humanPlayerIds: ['p1', 'p2'], restorePackKind: 'production_executable' });
+    const session = afterKiritsuguSetup(rules.createMatchSession({ seed: 20261202, humanPlayerId: 'p1', humanPlayerIds: ['p1', 'p2'], restorePackKind: 'production_executable' }));
     const state = session.state;
     const basePack = state.abilityRuntime!.pack;
     state.players[0]!.servantCardId = 'servant.oberon';
@@ -202,7 +203,7 @@ describe('A-F05-P1-PROJECTIONS: RFC-F05-TOKEN, RFC-F05-RESIDUAL, Battle totalPow
   });
 
   it('Oberon Ruler Seal: accepts requiresSourceState=active on ruler-binding and auto-spawns sc-oberon-4 use entry in skill zone', () => {
-    const session = rules.createMatchSession({ seed: 20261202, humanPlayerId: 'p1', humanPlayerIds: ['p1', 'p2', 'p3'], restorePackKind: 'production_executable' });
+    const session = afterKiritsuguSetup(rules.createMatchSession({ seed: 20261202, humanPlayerId: 'p1', humanPlayerIds: ['p1', 'p2', 'p3'], restorePackKind: 'production_executable' }));
     const state = session.state;
     const basePack = state.abilityRuntime!.pack;
     const bindingDef = basePack.cards['servant.oberon.skill.sc-oberon-3']!;
@@ -241,13 +242,13 @@ describe('A-F05-P1-PROJECTIONS: RFC-F05-TOKEN, RFC-F05-RESIDUAL, Battle totalPow
   });
 
   it('Non-Oberon Ruler (Jeanne): projects ruler-seal derivedReferenceCards and spawns usable ruler-seal entry', () => {
-    const session = rules.createMatchSession({
+    const session = afterKiritsuguSetup(rules.createMatchSession({
       seed: 20261202,
       humanPlayerId: 'p1',
       humanPlayerIds: ['p1', 'p2', 'p3'],
       startingServantIds: ['servant.jeanne', 'servant.achilles', 'servant.ibaraki', 'servant.billy', 'servant.hokusai', 'servant.ozymandias', 'servant.suzuka'],
       restorePackKind: 'production_executable',
-    });
+    }));
     const state = session.state;
     const basePack = state.abilityRuntime!.pack;
 
@@ -287,13 +288,13 @@ describe('A-F05-P1-PROJECTIONS: RFC-F05-TOKEN, RFC-F05-RESIDUAL, Battle totalPow
   });
 
   it('skill_effect_feedback: emits top-deck revealed/discarded cards, cost delta, and power response when playing 三千大千世界', () => {
-    const session = rules.createMatchSession({
+    const session = afterKiritsuguSetup(rules.createMatchSession({
       seed: 20261202,
       humanPlayerId: 'p1',
       humanPlayerIds: ['p1', 'p2'],
       startingServantIds: ['servant.suzuka', 'servant.achilles', 'servant.ibaraki', 'servant.billy', 'servant.hokusai', 'servant.ozymandias', 'servant.jeanne'],
       restorePackKind: 'production_executable',
-    });
+    }));
     const state = session.state;
     const basePack = state.abilityRuntime!.pack;
     state.players[0]!.servantCardId = 'servant.suzuka';
@@ -335,13 +336,13 @@ describe('A-F05-P1-PROJECTIONS: RFC-F05-TOKEN, RFC-F05-RESIDUAL, Battle totalPow
   });
 
   it('F05-B contracts: projects whitelist iconKey on tokens, nullable currentLocationId on residuals, and targetPurpose on pendingDecision/interactionWindows', () => {
-    const session = rules.createMatchSession({
+    const session = afterKiritsuguSetup(rules.createMatchSession({
       seed: 20261206,
       humanPlayerId: 'p1',
       humanPlayerIds: ['p1', 'p2'],
       startingServantIds: ['servant.jeanne', 'servant.achilles', 'servant.ibaraki', 'servant.billy', 'servant.hokusai', 'servant.ozymandias', 'servant.suzuka'],
       restorePackKind: 'production_executable',
-    });
+    }));
     const state = session.state;
     const basePack = state.abilityRuntime!.pack;
     const p1 = state.players[0]!;
