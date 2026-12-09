@@ -1,3 +1,4 @@
+import { afterKiritsuguSetup } from '../../src/__tests__/kiritsugu-fixture-opening';
 import { expect, it } from 'vitest';
 import { advanceAbilityPhase, initializeActionTurns, resolveTargetCandidates } from '../../src/ability/interpreter';
 import { deriveBattleParticipantsFromState, getTotalPowerBreakdowns } from '../../src/core/combat-resolver';
@@ -12,7 +13,7 @@ it.each([
   { settle: true, publicFirst: false },
   { settle: true, publicFirst: true },
 ])('targets actual encounters (settle=$settle, public first=$publicFirst)', ({ settle, publicFirst }) => {
-  let session = createMatchSession({ seed: 751, humanPlayerIds: ['p1', 'p2', 'p3'] });
+  let session = afterKiritsuguSetup(createMatchSession({ seed: 751, humanPlayerIds: ['p1', 'p2', 'p3'] }));
   const state = session.state;
   state.round.activePhase = 'action';
   state.round.prioritySeat = 2;
@@ -134,7 +135,7 @@ it.each([
 });
 
 it('records an actual deployment encounter before either player moves away', () => {
-  const session = createMatchSession({ seed: 752, humanPlayerIds: ['p1', 'p2'] });
+  const session = afterKiritsuguSetup(createMatchSession({ seed: 752, humanPlayerIds: ['p1', 'p2'] }));
   const state = session.state;
   state.round.activePhase = 'advance';
   state.round.prioritySeat = 2;

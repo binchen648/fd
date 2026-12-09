@@ -1,3 +1,4 @@
+import { afterKiritsuguSetup } from '../../../../packages/rules/src/__tests__/kiritsugu-fixture-opening';
 import { readFileSync, existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { resolve } from 'node:path';
@@ -114,7 +115,7 @@ describe('production servant art identity', () => {
     for (let offset = 0; offset < ids.length; offset += 7) {
       const group = ids.slice(offset, offset + 7);
       for (const id of ids) { if (group.length === 7) break; if (!group.includes(id)) group.push(id); }
-      const session = createMatchSession({ humanPlayerId: 'p1', startingServantIds: group, seed: 20261130 });
+      const session = afterKiritsuguSetup(createMatchSession({ humanPlayerId: 'p1', startingServantIds: group, seed: 20261130 }));
       session.runUntilHumanInputOrRoundEnd();
       for (const pairing of session.pairings) {
         covered.add(pairing.servant.id);

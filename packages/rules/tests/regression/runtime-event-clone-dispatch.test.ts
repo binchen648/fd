@@ -1,3 +1,4 @@
+import { afterKiritsuguSetup } from '../../src/__tests__/kiritsugu-fixture-opening';
 import { describe, expect, it } from 'vitest';
 import { createMatchSession } from '../../src/match-session';
 import { loadAuthoringJson } from '../../src/ability/loader';
@@ -6,7 +7,7 @@ import { restoreTrustedAuthoringFixtureSession } from '../trusted-authoring-fixt
 const common={conditions:[],targets:[],cost:[],creates:[],ruleModifiers:[],lifecycle:{},responseWindow:{},limit:{},visibility:{},execution:{mode:'automatic'}};
 const potentialPlay=(tail:unknown[])=>({type:'branch',branches:[{if:{type:'gt',left:0,right:1},then:[{type:'play_source_card',face:'face_up'}]},{else:true,then:tail}]});
 function setup(forced=true,failed=false){
- const session=createMatchSession({seed:20260907}),s=session.state,canonical=s.abilityRuntime!.pack;
+ const session=afterKiritsuguSetup(createMatchSession({seed:20260907})),s=session.state,canonical=s.abilityRuntime!.pack;
  const abilities=[{...common,id:'reveal',kind:'phase_action',printedClause:'test host hand reveal',activation:{phase:'action',opens:'controller_action_window',requiresSourceState:'active'},effects:[{type:'set_zone_visibility',zone:'hand',owner:'controller',visibility:'public'}],lifecycle:{duration:'this_round'}}];
  if(forced)abilities.push({...common,id:'first-forced',kind:'forced_trigger',printedClause:'potential effect play forces native clone',activation:{trigger:'round_end',requiresSourceState:'active'},effects:[potentialPlay(failed?[{type:'pay_mana',amount:99}]:[{type:'adjust_victory_points',amount:1}])]} as never);
  abilities.push({...common,id:'later-choice',kind:'optional_trigger',printedClause:'real optional response after native clone',activation:{trigger:'round_end',requiresSourceState:'active'},effects:[potentialPlay([{type:'adjust_mana',amount:1}])],responseWindow:{opens:'round_end',order:'turn_order',passBehavior:'decline_this_window'}} as never);

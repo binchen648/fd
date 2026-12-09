@@ -2411,7 +2411,7 @@ function candidates(s: GameState, ctx: EffectContext, target: RuleNode): string[
     : undefined;
   const revealBinding = typeof target.targetsFromBinding === 'string' ? ctx.bindings?.[target.targetsFromBinding] : undefined;
   const group = ability && approvedAdvanceGroup(ability);
-  return s.cards.filter(c =>
+  const matchingIds = s.cards.filter(c =>
     !isClosedTemporarySource(s, c.instanceId) &&
     (!hasTemporaryCopyTarget(ability, target.id) ||
       !!temporaryCopySource(s, ctx.controllerId, ctx.sourceCardId, c.instanceId)) &&
@@ -2432,6 +2432,9 @@ function candidates(s: GameState, ctx: EffectContext, target: RuleNode): string[
     (!playSelectedEffect || faceDownEffectTarget || canPlaySelectedEffectCard(s, ctx, playSelectedEffect, c.instanceId)) &&
     (!restrictedSkillSwapEffect || (playFailure(s, ctx.controllerId, c.instanceId, false, true, true, true, false, true, false, ['skill'], true) === undefined &&
       Math.max(0, cardManaCost(s, c.instanceId) - restrictedSkillDiscount) <= player(s, ctx.controllerId).mana))).map(c => c.instanceId);
+  // Reveal replacement choices without revealing the draw order.
+  return ability?.effects.some(e => e.type === 'replace_card_in_deck' && e.target === target.id)
+    ? matchingIds.sort() : matchingIds;
 }
 // Read only successful server round-opening placement receipts, not the cards currently on the field.
 

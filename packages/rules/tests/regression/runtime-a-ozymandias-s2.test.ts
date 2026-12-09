@@ -1,3 +1,4 @@
+import { afterKiritsuguSetup } from '../../src/__tests__/kiritsugu-fixture-opening';
 import { stepGameLoop } from '../../src/core/game-loop';
 import { isCardCloseForbidden } from '../../src/ability/card-close-forbid';
 import { describe, expect, it } from 'vitest';
@@ -9,7 +10,7 @@ const lossId = 'sc-ozymandias-2.on-battle-loss';
 const restoreOptions = { restorePackKind: 'trusted_authoring_fixture' as const };
 
 function setup() {
-  const session = createMatchSession({ ...restoreOptions, seed: 20260904, humanPlayerId: 'p1', humanPlayerIds: ['p1', 'p2'] });
+  const session = afterKiritsuguSetup(createMatchSession({ ...restoreOptions, seed: 20260904, humanPlayerId: 'p1', humanPlayerIds: ['p1', 'p2'] }));
   const { state } = session;
   state.round.activePhase = 'battle';
   state.eventPlacements = [];

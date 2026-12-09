@@ -14,7 +14,19 @@ afterEach(() => {
   window.history.replaceState({}, '', '/');
 });
 
+async function replaceOpeningDeckCard(user: ReturnType<typeof userEvent.setup>) {
+  const confirm = screen.queryAllByRole('button', {name: '选择目标'}).find(button =>
+    Boolean(button.closest('article')?.querySelector('.interaction-window__candidates button')));
+  if (!confirm) return false;
+  const first = confirm.closest('article')?.querySelector<HTMLButtonElement>('.interaction-window__candidates button');
+  if (!first) throw new Error('Opening deck replacement has no candidate');
+  await user.click(first);
+  await user.click(confirm);
+  return true;
+}
+
 async function retainOpeningCards(user: ReturnType<typeof userEvent.setup>) {
+  await replaceOpeningDeckCard(user);
   for (let i = 0; i < 12; i++) {
     const keep = screen.queryAllByRole('button', { name: '保留揭示牌' })[0];
     if (!keep) return;
@@ -62,6 +74,7 @@ describe('App room product shell', () => {
 
     expect(screen.getByLabelText('对局房间')).toBeInTheDocument();
     expect(screen.getByText('实战进行中')).toBeInTheDocument();
+    expect(await replaceOpeningDeckCard(user)).toBe(true);
     expect(screen.getByText(/player · p4 · connected/)).toBeInTheDocument();
     expect(screen.getByLabelText('待结算的揭示牌')).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: '与牌堆底调换' })[0]).toBeEnabled();
@@ -99,6 +112,7 @@ describe('App room product shell', () => {
   it('restores an opening response and executes its actual local swap before following preparation', async () => {
     const user = userEvent.setup();
     render(<App />);
+    expect(await replaceOpeningDeckCard(user)).toBe(true);
     const revealed = screen.getByLabelText('待结算的揭示牌').textContent;
     expect(screen.getByLabelText('揭示牌规则')).toHaveTextContent(/恢复|魔力|威力/);
     expect(screen.getByLabelText('可交换堆底牌规则')).toHaveTextContent(/恢复|魔力|威力/);

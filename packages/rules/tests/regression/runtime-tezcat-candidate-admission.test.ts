@@ -1,3 +1,4 @@
+import { afterKiritsuguSetup } from '../../src/__tests__/kiritsugu-fixture-opening';
 import {expect,it} from 'vitest';
 import {readFileSync} from 'node:fs';
 import {createMatchSession,restoreMatchSession} from '../../src/match-session';
@@ -9,7 +10,7 @@ it('opens the exact portable Tezcat in an actual seven-seat Session, pays to pla
  const id='servant.tezcat';
  const config={seed:20261205,startingServantIds:[id,'servant.artoriac','servant.artoria-alt','servant.achilles','servant.drake','servant.euryale','servant.tomoe'],
    humanPlayerIds:Array.from({length:7},(_,i)=>'p'+(i+1)),persistenceSecret:'tezcat-authored-solo-test-20261205'};
- let room=createMatchSession(config);
+ let room=afterKiritsuguSetup(createMatchSession(config));
  for(let i=0;i<14&&room.state.round.activePhase==='round_start';i++){
    const w=room.state.abilityRuntime!.responseWindows[0]!;
    expect(room.dispatchPlayerAction(w.controllerId,{type:'decline_this_window',windowId:w.id}).ok).toBe(true);
@@ -65,7 +66,7 @@ it('plays the real S1 and S3 together, charging other attacks +2 and exactly one
  const id='servant.tezcat';
  const config={seed:20261205,startingServantIds:[id,'servant.artoriac','servant.artoria-alt','servant.achilles','servant.drake','servant.euryale','servant.tomoe'],
    humanPlayerIds:Array.from({length:7},(_,i)=>'p'+(i+1)),persistenceSecret:'tezcat-source-shared-play-20261205'};
- let room=createMatchSession(config);
+ let room=afterKiritsuguSetup(createMatchSession(config));
  for(let i=0;i<14&&room.state.round.activePhase==='round_start';i++){
    const w=room.state.abilityRuntime!.responseWindows[0]!;
    expect(room.dispatchPlayerAction(w.controllerId,{type:'decline_this_window',windowId:w.id}).ok).toBe(true);

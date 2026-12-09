@@ -1,4 +1,5 @@
 import { compressToUTF16, decompressFromUTF16 } from 'lz-string';
+import { encodeLocalRoomSnapshot, decodeLocalRoomSnapshot } from './state/local-room-snapshot';
 import { createMatchRoom, restoreMatchRoom, type MatchRoom, type MatchRoomProjection } from '@fd/rules/match-room';
 import MatchTable from './pages/MatchTable';
 import { useEffect, useMemo, useState } from 'react';
@@ -154,7 +155,7 @@ function LocalRoomApp() {
   };
 
   const saveRoom = () => {
-    const snapshot = JSON.stringify(room.serializeRoom());
+    const snapshot = encodeLocalRoomSnapshot(room.serializeRoom(false));
     try {
       storeSnapshot(snapshot);
       setSavedSnapshot(snapshot);
@@ -167,7 +168,7 @@ function LocalRoomApp() {
   const restoreRoom = () => {
     const snapshot = savedSnapshot ?? getStoredSnapshot();
     if (!snapshot) return;
-    setRoom(restoreMatchRoom(JSON.parse(snapshot)));
+    setRoom(restoreMatchRoom(decodeLocalRoomSnapshot(snapshot)));
     setRevision((value) => value + 1);
   };
 
@@ -187,7 +188,7 @@ function LocalRoomApp() {
   };
 
   const pauseForFix = (directiveId: string) => {
-    const snapshot = JSON.stringify(room.serializeRoom());
+    const snapshot = encodeLocalRoomSnapshot(room.serializeRoom(false));
     try {
       storePauseSnapshot(snapshot);
       setSavedSnapshot(snapshot);

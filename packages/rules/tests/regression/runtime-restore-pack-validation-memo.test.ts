@@ -1,3 +1,4 @@
+import { afterKiritsuguSetup } from '../../src/__tests__/kiritsugu-fixture-opening';
 import { expect, it, vi } from 'vitest';
 import * as executablePack from '../../src/ability/executable-card-pack';
 import { createMatchSession, restoreMatchSession, type MatchSessionSnapshot } from '../../src/match-session';
@@ -5,7 +6,7 @@ import { referenceSevenServants } from '../acceptance/seven-roster-test-helpers'
 
 function savedRoom() {
   const context = { persistenceScope: 'pack-memo-regression', persistenceSecret: 'pack-memo-test-key' };
-  const session = createMatchSession({ ...context, seed: 20260914, startingServantIds: referenceSevenServants });
+  const session = afterKiritsuguSetup(createMatchSession({ ...context, seed: 20260914, startingServantIds: referenceSevenServants }));
   const json = JSON.stringify(session.serializeSession());
   const read = () => JSON.parse(json) as MatchSessionSnapshot;
   return { context, json, read };

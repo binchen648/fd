@@ -1,3 +1,4 @@
+import { afterKiritsuguSetup } from '../../src/__tests__/kiritsugu-fixture-opening';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { compileLoadedPlaytestPack, loadPlaytestContentPack } from '@fd/content';
@@ -22,7 +23,7 @@ function pack() {
  return cached=compileExecutableCardPack(input);
 }
 function setup(definitionId='servant.ibaraki.skill.sc-ibaraki-1',zone:'hand'|'skill'='skill',mana=12) {
- const session=createMatchSession({startingServantIds:['ibaraki','xiangyu','achilles','billy','hokusai','ozymandias','suzuka'].map(id=>'servant.'+id),humanPlayerIds:['p1','p2','p3','p4','p5','p6','p7'],seed:20261130});
+ const session=afterKiritsuguSetup(createMatchSession({startingServantIds:['ibaraki','xiangyu','achilles','billy','hokusai','ozymandias','suzuka'].map(id=>'servant.'+id),humanPlayerIds:['p1','p2','p3','p4','p5','p6','p7'],seed:20261130}));
  const state=session.state;state.abilityRuntime!.pack=structuredClone(pack());
  const source=state.cards.find(c=>c.definitionId===definitionId)!;const actor=state.players.find(p=>p.id===source.controllerPlayerId)!;
  for(const p of state.players){p.locationId='shinto';p.mana=12;p.vp=6;}actor.mana=mana;source.zone=zone;
