@@ -16,6 +16,9 @@ import type { AnimationSpeed, CardFlightRect } from './vfx/vfx-types';
 import { V3VfxOverlay } from './vfx/V3VfxOverlay';
 import { microVfxController } from './vfx/MicroVfxController';
 import { V3MicroVfxOverlay } from './vfx/V3MicroVfxOverlay';
+import { F06CRuleVfxTracker, type F06CRuleVfxPulse } from './f06c/f06c-rule-vfx';
+import { V3RuleVfxOverlay } from './f06c/V3RuleVfxOverlay';
+import { isCardExhaustedForMatch } from './f05d/f05d-card-meta';
 import { vfxDispatcher, type UnifiedVfxEvent } from './vfx/VfxDispatcher';
 import {
   classifyActivateAbilityOutcome,
@@ -279,6 +282,9 @@ export function V3LiveRuntimeTable({
     () => vfxDispatcher.getSettings().reduceMotion,
   );
   const [freshLogIds, setFreshLogIds] = useState<ReadonlySet<string>>(() => new Set());
+  const f06cTrackerRef = useRef<F06CRuleVfxTracker>(new F06CRuleVfxTracker());
+  const [f06cPulses, setF06cPulses] = useState<readonly F06CRuleVfxPulse[]>([]);
+  const [f06cResetNonce, setF06cResetNonce] = useState<number>(0);
   const prevSnapshotRef = useRef<
     Map<string, { mana: number; vp: number; revealed: boolean }> | null
   >(null);
@@ -460,6 +466,32 @@ export function V3LiveRuntimeTable({
     }, 1050);
     revealClearTimersRef.current.push(tid);
   }, [fixture, vm, revision]);
+
+  // F06-C: Authoritative rule-event micro-VFX ingestion (VFX-05 temp remove, VFX-07 first seal,
+  // VFX-11 immunity shield, VFX-15 effect defeat, VFX-16 phase transition banner).
+  useEffect(() => {
+    if (!fixture || !vm) return;
+    const exhaustedCardIds = fixture.cards
+      .filter((c) => isCardExhaustedForMatch(c))
+      .map((c) => c.instanceId);
+    const pulses = f06cTrackerRef.current.ingest({
+      matchScope: projection.match?.matchId ?? 'local-match',
+      round: vm.round,
+      phaseLabel: vm.phase,
+      recentVisualEvents: projection.match?.recentVisualEvents ?? [],
+      exhaustedCardIds,
+    });
+    if (pulses.length > 0) {
+      setF06cPulses(pulses);
+    }
+  }, [fixture, vm, projection.match?.matchId, projection.match?.recentVisualEvents, revision]);
+
+  // Silent reset of F06-C tracker when switching viewer or resetting/restoring room
+  useEffect(() => {
+    f06cTrackerRef.current.reset();
+    setF06cPulses([]);
+    setF06cResetNonce((n) => n + 1);
+  }, [activeClientId, room]);
 
   // Silent recovery on perspective switch: flush VFX queue & reset cursors without replaying history
   useEffect(() => {
@@ -3024,6 +3056,12 @@ export function V3LiveRuntimeTable({
       {/* Non-blocking VFX Layer (pointer-events: none; Phaser disabled for F05-C) */}
       <V3VfxOverlay />
       <V3MicroVfxOverlay />
+      <V3RuleVfxOverlay
+        incomingPulses={f06cPulses}
+        speedScale={reduceMotion || vfxSpeed === 0 ? 0 : 1 / vfxSpeed}
+        reduceMotion={reduceMotion}
+        resetNonce={f06cResetNonce}
+      />
     </div>
   );
 }
