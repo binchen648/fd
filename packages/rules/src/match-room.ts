@@ -1,6 +1,7 @@
 import {
   createMatchSession,
   restoreMatchSession,
+  validateStartingMasterIds,
   type MatchClientState,
   type MatchSession,
   type MatchSessionConfig,
@@ -67,6 +68,7 @@ export interface MatchRoomSnapshot {
   status: RoomStatus;
   clients: PersistedRoomClient[];
   seats: RoomSeat[];
+  startingMasterIds?: readonly string[];
   session?: MatchSessionSnapshot;
 }
 
@@ -95,6 +97,7 @@ export class MatchRoom {
   clients: RoomClient[];
   seats: RoomSeat[];
   session: MatchSession | undefined;
+  private readonly startingMasterIds: readonly string[] | undefined;
   private readonly startingServantIds: readonly string[] | undefined;
   private readonly persistenceSecret: string;
   private readonly persistenceScope: string;
@@ -104,6 +107,8 @@ export class MatchRoom {
   constructor(config: MatchRoomConfig = {}) {
     this.roomId = resolveMatchRoomId(config);
     this.seed = config.seed ?? 20260904;
+    if (config.startingMasterIds !== undefined) validateStartingMasterIds(config.startingMasterIds);
+    this.startingMasterIds = config.startingMasterIds?.slice();
     this.startingServantIds = config.startingServantIds?.slice();
     this.hostClientId = config.hostClientId ?? 'host';
     this.persistenceSecret = config.persistenceSecret ?? resolveOpponentCloseToOnePersistenceSecret();
@@ -210,6 +215,7 @@ export class MatchRoom {
     const primaryHuman = humanPlayerIds[0] ?? 'p1';
     this.session = createMatchSession({
       seed: this.seed,
+      ...(this.startingMasterIds ? { startingMasterIds: this.startingMasterIds } : {}),
       ...(this.startingServantIds ? { startingServantIds: this.startingServantIds } : {}),
       humanPlayerId: primaryHuman,
       humanPlayerIds: humanPlayerIds.length ? humanPlayerIds : [primaryHuman],
@@ -333,6 +339,7 @@ export class MatchRoom {
       status: this.status,
       clients: this.clients.map(client => ({ ...client, reconnectToken: this.getIssuedCredential(client.id) })),
       seats: structuredClone(this.seats),
+      ...(this.startingMasterIds ? { startingMasterIds: this.startingMasterIds.slice() } : {}),
       ...(this.session ? { session: this.session.serializeSession(copyReplaySnapshots) } : {}),
     };
   }
@@ -363,6 +370,7 @@ export function restoreMatchRoom(
   const room = new MatchRoom({
     roomId: snapshot.roomId,
     seed: snapshot.seed,
+    ...(snapshot.startingMasterIds !== undefined ? { startingMasterIds: snapshot.startingMasterIds } : {}),
     hostClientId: snapshot.hostClientId,
     ...persistence,
     persistenceScope,
@@ -370,12 +378,22 @@ export function restoreMatchRoom(
   const persistenceContext = room.getPersistenceContext();
   room.restoreClients(snapshot.clients);
   const restoredSession = snapshot.session
-    ? restoreMatchSession(snapshot.session, persistenceContext, reconcileReplayTrust, inputSource)
+    ? restoreMatchSession(snapshot.session, persistenceContext, false, inputSource)
     : undefined;
+  if (restoredSession && snapshot.startingMasterIds !== undefined) {
+    const selected = new Set(snapshot.startingMasterIds);
+    if (restoredSession.pairings.length !== selected.size ||
+        restoredSession.pairings.some(pairing => !selected.has(pairing.master.id))) {
+      throw new Error('Restored master roster does not match the selected starting master pool');
+    }
+  }
   room.status = snapshot.status;
   room.seats = structuredClone(snapshot.seats);
   room.session = restoredSession;
   // Bulk restore deliberately defers execution until every room has validated.
-  if (reconcileReplayTrust) room.resumeRestoredBoundary();
+  if (reconcileReplayTrust) {
+    restoredSession?.reconcileReplayPersistenceTrust();
+    room.resumeRestoredBoundary();
+  }
   return room;
 }

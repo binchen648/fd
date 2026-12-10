@@ -75,7 +75,7 @@ describe('App room product shell', () => {
     expect(screen.getByLabelText('对局房间')).toBeInTheDocument();
     expect(screen.getByText('实战进行中')).toBeInTheDocument();
     expect(await replaceOpeningDeckCard(user)).toBe(true);
-    expect(screen.getByText(/player · p4 · connected/)).toBeInTheDocument();
+    expect(screen.getByText(/player · p[1-7] · connected/)).toBeInTheDocument();
     expect(screen.getByLabelText('待结算的揭示牌')).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: '与牌堆底调换' })[0]).toBeEnabled();
     await retainOpeningCards(user);

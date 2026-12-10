@@ -1,4 +1,5 @@
 import { eventRevealAttributes, EVENT_CHALLENGE } from './event-challenge';
+import { lowerWorkshopBattery } from './definition-variant-battery-capability';
 import { printedLegacyBasicAttackFace, printedLegacyBasicFaces } from './printed-legacy-basic-attacks';
 import { OUTER_GOD_LIFE_CATEGORY } from './outer-god-life';
 import { isActualLossPowerCandidate, lowerActualLossPower } from './actual-loss-power';
@@ -89,9 +90,14 @@ function hasMasterSupportArchiveShape(archive: RuleArchive): boolean {
 }
 
 function hasMasterRuleArchiveShape(archive: RuleArchive): boolean {
+  const information=archive.publicInformation as Record<string,unknown>|undefined;
+
   if (!Array.isArray(archive.cards) || archive.cards.length < 2 ||
     !archive.cards.every((card) => card.cardType === 'master_skill' &&
       (card.initialPlacement === undefined || card.initialPlacement === 'outside_game'))) return false;
+  if(archive.archiveType==='master_skill_card_archive' && archive.id.startsWith('master.') && !Object.prototype.hasOwnProperty.call(archive,'deck') &&
+     information?.type==='master_package' && archive.cards.some(c=>c.initialPlacement==='outside_game') && archive.cards.some(c=>c.initialPlacement===undefined) &&
+     archive.cards.every(c=>{const owner=node((c as unknown as RuleNode).owner);return owner.type==='master' && owner.id===archive.id;}))return false;
   return archive.cards.some((card) => card.initialPlacement === 'outside_game') &&
     archive.cards.some((card) => card.initialPlacement === undefined);
 }
@@ -353,7 +359,11 @@ function validateSemanticSurvival(rawCard: Record<string, unknown>, compiledCard
   }
   const rawAbilities = nodes(rawCard.abilities);
   if (rawAbilities.length !== compiledCard.abilities.length) throw new Error(`Semantic loss at ${path}.abilities`);
-  rawAbilities.forEach((rawAbility, abilityIndex) => {
+  rawAbilities.forEach((sourceAbility, abilityIndex) => {
+    // The loader rejects authored internals. Compare the exact public adapter's
+    // canonical semantics without modifying the archive or trusting compiled output.
+    const rawAbility = structuredClone(sourceAbility);
+    lowerWorkshopBattery(rawAbility);
     const compiledAbility = compiledCard.abilities[abilityIndex]!;
     const abilityPath = `${path}.abilities[${abilityIndex}]`;
     for (const field of [

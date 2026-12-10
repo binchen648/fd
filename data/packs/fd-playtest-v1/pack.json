@@ -89,7 +89,8 @@
     "data/authoring/servants/servant.gilles.playtest.json",
     "data/authoring/servants/servant.ishtar.playtest.json",
     "data/authoring/servants/servant.jaguarman.playtest.json",
-    "data/authoring/servants/servant.kagetora.playtest.json"
+    "data/authoring/servants/servant.kagetora.playtest.json",
+    "data/authoring/servants/servant.shakespeare.playtest.json"
   ],
   "authoringMasterFiles": [
     "data/authoring/masters/master.kayneth.json",
@@ -98,7 +99,9 @@
     "data/authoring/masters/master.maiya.json",
     "data/authoring/masters/master.gatou.json",
     "data/authoring/masters/master.irisviel.json",
-    "data/authoring/masters/master.olga-marie.json"
+    "data/authoring/masters/master.olga-marie.json",
+    "data/authoring/masters/master.darnic.playtest.json",
+    "data/authoring/masters/master.caules.playtest.json"
   ],
   "authoringMasterSupportFiles": [],
   "eventSetFiles": [

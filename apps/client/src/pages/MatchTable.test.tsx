@@ -1,3 +1,4 @@
+import { referenceSevenMasters } from '../../../../packages/rules/tests/acceptance/seven-roster-test-helpers';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -38,7 +39,7 @@ it('shows public hand-reveal history without granting a fresh play action', () =
 });
 
 it('projects a controlled attack in the local adapter while retaining its owner label', () => {
-  const session = createSevenAuthoringMatchSession();
+  const session = createSevenAuthoringMatchSession(referenceSevenMasters);
   const borrowed = session.state.cards.find(c => c.ownerPlayerId === 'p2' && c.zone === 'hand')!;
   borrowed.controllerPlayerId = 'p1'; borrowed.zone = 'attack_area'; borrowed.visibility = { scope: 'public' };
   const controller = projectSevenAuthoringSessionFixture(session, 'p1');
@@ -50,7 +51,7 @@ it('projects a controlled attack in the local adapter while retaining its owner 
 });
 
 it('shows and clears the local seat defeat label using the current server view', () => {
-  const session = createSevenAuthoringMatchSession();
+  const session = createSevenAuthoringMatchSession(referenceSevenMasters);
   const projection = session.projectToClientState('p1');
   const player = projection.view.players.find(entry => entry.id === 'p2')!;
   const project = vi.spyOn(session, 'projectToClientState').mockReturnValue(projection);
@@ -568,7 +569,7 @@ const fixture: PlaytestClientFixture = {
 
 describe('DR-P01 action-turn projection', () => {
   it('shows the real local Session public power including zero only after ordinary play completes', () => {
-    const session = createSevenAuthoringMatchSession();
+    const session = createSevenAuthoringMatchSession(referenceSevenMasters);
     session.state.round.activePhase = 'action';
     session.state.round.prioritySeat = 1;
     session.state.players[0]!.locationId = 'magic_workshop';
@@ -976,7 +977,7 @@ describe('MatchTable', () => {
 
 
 it('shows the authoritative standard outcome through the actual local Session projection, including overflow', () => {
- const session=createSevenAuthoringMatchSession(); session.state.round={roundNumber:11,activePhase:'round_end',prioritySeat:1};
+ const session=createSevenAuthoringMatchSession(referenceSevenMasters); session.state.round={roundNumber:11,activePhase:'round_end',prioritySeat:1};
  session.state.players.forEach(p=>p.vp=10); session.runUntilHumanInputOrRoundEnd();
  const projected=projectSevenAuthoringSessionFixture(session);
  expect(projected.outcome?.kind).toBe('grail_overflow');

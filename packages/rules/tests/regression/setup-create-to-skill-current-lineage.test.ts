@@ -1,3 +1,4 @@
+import {referenceSevenMasters} from '../acceptance/seven-roster-test-helpers';
 import { describe, expect, it } from 'vitest';
 
 import { isSetupCreateToSkillSemantic, processAbilityEvent } from '../../src/ability/interpreter';
@@ -11,7 +12,7 @@ const ELIGIBLE = [
 ] as const;
 
 function session() {
-  return createMatchSession({ seed: 20260922, humanPlayerIds: ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7'] });
+  return createMatchSession({startingMasterIds:referenceSevenMasters, seed: 20260922, humanPlayerIds: ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7'] });
 }
 
 function setupSource(current: ReturnType<typeof session>, masterId: string, definitionId: string) {

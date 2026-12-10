@@ -182,6 +182,8 @@ export interface EffectResultBinding {
   byTarget?: BoundTargetResult[];
 }
 export interface EffectContext {
+  /** Server-owned phase-use identity; binds deferred fixed costs to their actual payment receipts. */
+  resourceCostKey?: string;
   directRulerSealId?: string;
   curseGuardPlay?: { events: [AbilityEvent,AbilityEvent]; abilityIds: string[]; dark?: true };
   /** Server-only origin and specific recipients protected from this use, not from its controller in general. */
@@ -526,6 +528,7 @@ export interface TrustedBattleResultSnapshot {
 }
 
 export interface AbilityRuntime {
+  definitionSkillVariants?: Record<string,{controllerId:string;definitionId:string;variantId:string;attribute:string;sourceCardId:string;sourceAbilityId:string;createdRound:number}>;
   /** Opening deck sizes for the actual Shuten card, not round-local UI state. */
   shutenStartingDeckSizes?: Record<string, number>;
   /** Private pending/settled physical skill restrictions; never an own-view payload. */

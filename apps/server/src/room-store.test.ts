@@ -44,7 +44,8 @@ it('restores the mandatory Kiritsugu opening through authenticated sockets witho
   const file = stateFile();
   const server = start(file);
   const port = await server.listen(0);
-  const host = await post(port, '/rooms', { roomId: 'restart', hostClientId: 'host', seed: 20260904 });
+  // Fixed production draw with Kiritsugu in the authenticated sixth seat.
+  const host = await post(port, '/rooms', { roomId: 'restart', hostClientId: 'host', seed: 20260916 });
   const owner = await post(port, '/rooms/restart/join', { clientId: 'kiritsugu', displayName: 'Seat 6' });
   const spectator = await post(port, '/rooms/restart/join', { clientId: 'watch', displayName: 'Watch', role: 'spectator' });
   const h = await connect(port, host.clientId, host.reconnectToken);

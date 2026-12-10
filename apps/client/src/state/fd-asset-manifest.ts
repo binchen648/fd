@@ -1,5 +1,7 @@
 export const fdRealAssetManifest = {
   "entities": {
+    "master.caules": "/assets/fd/real/chm-used/masters/master-caules/00.png",
+    "master.darnic": "/assets/fd/real/chm-used/masters/master-darnic/00.png",
     "master.kayneth": "/assets/fd/real/chm-used/masters/master-kayneth/00.png",
     "master.shinji": "/assets/fd/real/chm-used/masters/master-shinji/00.png",
     "master.kiritsugu": "/assets/fd/real/chm-used/masters/master-kiritsugu/00.png",
@@ -16,6 +18,17 @@ export const fdRealAssetManifest = {
     "servant.kintoki": "/assets/fd/real/chm-used/servants/servant-kintoki/00.png"
   },
   "cards": {
+    "master.caules.overview": "/assets/fd/real/chm-used/masters/master-caules/00.png",
+    "master.caules.command-spell": "/assets/fd/real/chm-used/masters/master-caules/01.png",
+    "master.caules.skill.s1": "/assets/fd/real/chm-used/masters/master-caules/00.png",
+    "master.caules.skill.s1a": "/assets/fd/real/chm-used/masters/master-caules/00.png",
+    "master.caules.skill.s2": "/assets/fd/real/chm-used/masters/master-caules/02.png",
+    "master.caules.skill.ascension": "/assets/fd/real/chm-used/masters/master-caules/03.png",
+    "master.darnic.overview": "/assets/fd/real/chm-used/masters/master-darnic/00.png",
+    "master.darnic.command-spell": "/assets/fd/real/chm-used/masters/master-darnic/01.png",
+    "master.darnic.skill.s1": "/assets/fd/real/chm-used/masters/master-darnic/00.png",
+    "master.darnic.skill.s1a": "/assets/fd/real/chm-used/masters/master-darnic/00.png",
+    "master.darnic.skill.ascension": "/assets/fd/real/chm-used/masters/master-darnic/02.png",
     "master.kayneth.overview": "/assets/fd/real/chm-used/masters/master-kayneth/00.png",
     "master.shinji.overview": "/assets/fd/real/chm-used/masters/master-shinji/00.png",
     "master.kiritsugu.overview": "/assets/fd/real/chm-used/masters/master-kiritsugu/00.png",
@@ -97,6 +110,25 @@ export const fdRealAssetManifest = {
     "event.waxing_moon_ritual.keian_ceremony": "/assets/fd/real/chm-used/events/waxing-moon-ritual/keian-ceremony.png"
   },
   "sources": {
+    "master.caules": {
+      "htmPath": "chm-extract/考列斯·弗尔维吉.htm",
+      "copied": [
+        "/assets/fd/real/chm-used/masters/master-caules/00.png",
+        "/assets/fd/real/chm-used/masters/master-caules/01.png",
+        "/assets/fd/real/chm-used/masters/master-caules/02.png",
+        "/assets/fd/real/chm-used/masters/master-caules/03.png"
+      ],
+      "missing": []
+    },
+    "master.darnic": {
+      "htmPath": "chm-extract/达尼克·普雷斯通.htm",
+      "copied": [
+        "/assets/fd/real/chm-used/masters/master-darnic/00.png",
+        "/assets/fd/real/chm-used/masters/master-darnic/01.png",
+        "/assets/fd/real/chm-used/masters/master-darnic/02.png"
+      ],
+      "missing": []
+    },
     "master.kayneth": {
       "htmPath": "chm-extract/肯尼斯·阿其波卢德.htm",
       "copied": [

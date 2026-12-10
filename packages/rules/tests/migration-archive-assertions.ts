@@ -85,8 +85,29 @@ export function assertFrozenArchiveIdentity(root: string, expectedStandaloneIds:
     // A canonical frozen migration may coexist with exactly one registered full production archive for its owner.
     // Anything else (including duplicate rows in either file) is still a real duplicate.
     const owner = id.split('.skill.')[0];
+    const admittedMaster = owner === 'master.caules' || owner === 'master.darnic';
+    if (admittedMaster) {
+      const legacyMaster = `data/authoring/masters/${owner}.json`;
+      const liveMaster = `data/authoring/masters/${owner}.playtest.json`;
+      const manifest = read<Record<string, string[]>>(root, 'data/packs/fd-playtest-v1/pack.json');
+      const live = read<Archive>(root, liveMaster);
+      const expected = owner === 'master.darnic' ? ['s1', 's1a', 'ascension'] : ['s1', 's1a', 's2', 's3', 'ascension'];
+      const full = live.id === owner && JSON.stringify(live.cards?.map(c => c.id).sort()) ===
+        JSON.stringify(expected.map(key => `${owner}.skill.${key}`).sort());
+      if (full && rows.length === 2 && rows.every(row => row.archiveId === owner) &&
+          rows.some(row => row.file === legacyMaster) && rows.some(row => row.file === liveMaster) &&
+          !productionSet.has(legacyMaster) && manifest.authoringMasterFiles?.filter(file => file === liveMaster).length === 1) continue;
+    }
     const legacy = `data/authoring/servants/${owner}.json`;
     const playtest = `data/authoring/servants/${owner}.playtest.json`;
+    if (owner === 'servant.shakespeare') {
+      const registered = read<Record<string, string[]>>(root, 'data/packs/fd-playtest-v1/pack.json').authoringServantFiles ?? [];
+      const full = read<Archive & { deck?: unknown[] }>(root, playtest);
+      expect(registered.filter(file => file === playtest)).toEqual([playtest]);
+      expect(full.id).toBe(owner);
+      expect(full.cards?.map(c => c.id).sort()).toEqual([1, 2, 3].map(i => owner + '.skill.sc-shakespeare-' + i));
+      expect(full.deck).toHaveLength(12);
+    }
     if (rows.length === 2 && rows.every(row => row.archiveId === owner) &&
         rows.some(row => row.file === legacy) && rows.some(row => row.file === playtest) &&
         !productionSet.has(legacy) && productionSet.has(playtest)) continue;

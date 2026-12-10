@@ -2,8 +2,8 @@
   "schemaVersion": "fd-playtest-evidence-report-v1",
   "packId": "fd-playtest-v1",
   "summary": {
-    "masters": 7,
-    "servants": 80,
+    "masters": 9,
+    "servants": 81,
     "events": 20,
     "blockingIssues": 0
   },
@@ -398,6 +398,162 @@
       "htmPath": "chm-extract/盈月之仪.htm",
       "imagePath": "chm-extract/图包/ScreenShot_2025-10-27_211302_297.png",
       "imageIndex": 11,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "master.caules",
+      "displayName": "考列斯·弗尔维吉",
+      "entityKind": "master",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/考列斯·弗尔维吉.htm",
+      "imagePath": "../../Fate_Domination-开发版/images/masters/考列斯·弗尔维吉.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "master.caules.overview",
+      "displayName": "考列斯·弗尔维吉",
+      "entityKind": "master_overview",
+      "capabilityStatus": "FULL",
+      "htmPath": "chm-extract/考列斯·弗尔维吉.htm",
+      "imagePath": "../../Fate_Domination-开发版/images/masters/考列斯·弗尔维吉.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "master.caules.skill.ascension",
+      "displayName": "回路增强",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/考列斯·弗尔维吉.htm",
+      "imagePath": "../../Fate_Domination-开发版/images/masters/考列斯·弗尔维吉.png",
+      "imageIndex": 5,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "master.caules.skill.s1",
+      "displayName": "生物电学",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/考列斯·弗尔维吉.htm",
+      "imagePath": "../../Fate_Domination-开发版/images/masters/考列斯·弗尔维吉.png",
+      "imageIndex": 1,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "master.caules.skill.s1a",
+      "displayName": "资质平庸",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/考列斯·弗尔维吉.htm",
+      "imagePath": "../../Fate_Domination-开发版/images/masters/考列斯·弗尔维吉.png",
+      "imageIndex": 2,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "master.caules.skill.s2",
+      "displayName": "巴格达电池",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/考列斯·弗尔维吉.htm",
+      "imagePath": "../../Fate_Domination-开发版/images/masters/考列斯·弗尔维吉.png",
+      "imageIndex": 3,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "master.caules.skill.s3",
+      "displayName": "绞首刑之雷",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/考列斯·弗尔维吉.htm",
+      "imagePath": "../../Fate_Domination-开发版/images/masters/考列斯·弗尔维吉.png",
+      "imageIndex": 4,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "master.darnic",
+      "displayName": "达尼克·普雷斯通",
+      "entityKind": "master",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/达尼克·普雷斯通.htm",
+      "imagePath": "../../Fate_Domination-开发版/images/masters/达尼克·普雷斯通.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "master.darnic.overview",
+      "displayName": "达尼克·普雷斯通",
+      "entityKind": "master_overview",
+      "capabilityStatus": "FULL",
+      "htmPath": "chm-extract/达尼克·普雷斯通.htm",
+      "imagePath": "../../Fate_Domination-开发版/images/masters/达尼克·普雷斯通.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "master.darnic.skill.ascension",
+      "displayName": "老相识",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/达尼克·普雷斯通.htm",
+      "imagePath": "../../Fate_Domination-开发版/images/masters/达尼克·普雷斯通.png",
+      "imageIndex": 3,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "master.darnic.skill.s1",
+      "displayName": "领地",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/达尼克·普雷斯通.htm",
+      "imagePath": "../../Fate_Domination-开发版/images/masters/达尼克·普雷斯通.png",
+      "imageIndex": 1,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "master.darnic.skill.s1a",
+      "displayName": "噬魂者",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/达尼克·普雷斯通.htm",
+      "imagePath": "../../Fate_Domination-开发版/images/masters/达尼克·普雷斯通.png",
+      "imageIndex": 2,
       "reviewedAgainstImage": true,
       "issueCodes": [
         "SOURCE_ASSET_UNVERIFIED"
@@ -5008,6 +5164,71 @@
       "issueCodes": []
     },
     {
+      "entityId": "servant.shakespeare",
+      "displayName": "威廉·莎士比亚",
+      "entityKind": "servant",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/威廉·莎士比亚.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_192327_733.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.shakespeare.overview",
+      "displayName": "威廉·莎士比亚",
+      "entityKind": "servant_overview",
+      "capabilityStatus": "FULL",
+      "htmPath": "chm-extract/威廉·莎士比亚.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_192327_733.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.shakespeare.skill.sc-shakespeare-1",
+      "displayName": "阵地建造",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/威廉·莎士比亚.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_161019_929.png",
+      "imageIndex": 3,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.shakespeare.skill.sc-shakespeare-2",
+      "displayName": "魔力附加",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/威廉·莎士比亚.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_192338_308.png",
+      "imageIndex": 1,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.shakespeare.skill.sc-shakespeare-3",
+      "displayName": "开演之刻已至，此处应有雷鸣般的喝彩",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/威廉·莎士比亚.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_192332_805.png",
+      "imageIndex": 2,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
       "entityId": "servant.shuten",
       "displayName": "酒吞童子",
       "entityKind": "servant",
@@ -6042,6 +6263,90 @@
       "code": "SOURCE_ASSET_UNVERIFIED",
       "message": "event.waxing_moon_ritual.yokosuka source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-10-27_211302_297.png",
       "entityId": "event.waxing_moon_ritual.yokosuka",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "master.caules source image was not verified in this checkout: ../../Fate_Domination-开发版/images/masters/考列斯·弗尔维吉.png",
+      "entityId": "master.caules",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "master.caules.overview source image was not verified in this checkout: ../../Fate_Domination-开发版/images/masters/考列斯·弗尔维吉.png",
+      "entityId": "master.caules.overview",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "master.caules.skill.ascension source image was not verified in this checkout: ../../Fate_Domination-开发版/images/masters/考列斯·弗尔维吉.png",
+      "entityId": "master.caules.skill.ascension",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "master.caules.skill.s1 source image was not verified in this checkout: ../../Fate_Domination-开发版/images/masters/考列斯·弗尔维吉.png",
+      "entityId": "master.caules.skill.s1",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "master.caules.skill.s1a source image was not verified in this checkout: ../../Fate_Domination-开发版/images/masters/考列斯·弗尔维吉.png",
+      "entityId": "master.caules.skill.s1a",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "master.caules.skill.s2 source image was not verified in this checkout: ../../Fate_Domination-开发版/images/masters/考列斯·弗尔维吉.png",
+      "entityId": "master.caules.skill.s2",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "master.caules.skill.s3 source image was not verified in this checkout: ../../Fate_Domination-开发版/images/masters/考列斯·弗尔维吉.png",
+      "entityId": "master.caules.skill.s3",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "master.darnic source image was not verified in this checkout: ../../Fate_Domination-开发版/images/masters/达尼克·普雷斯通.png",
+      "entityId": "master.darnic",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "master.darnic.overview source image was not verified in this checkout: ../../Fate_Domination-开发版/images/masters/达尼克·普雷斯通.png",
+      "entityId": "master.darnic.overview",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "master.darnic.skill.ascension source image was not verified in this checkout: ../../Fate_Domination-开发版/images/masters/达尼克·普雷斯通.png",
+      "entityId": "master.darnic.skill.ascension",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "master.darnic.skill.s1 source image was not verified in this checkout: ../../Fate_Domination-开发版/images/masters/达尼克·普雷斯通.png",
+      "entityId": "master.darnic.skill.s1",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "master.darnic.skill.s1a source image was not verified in this checkout: ../../Fate_Domination-开发版/images/masters/达尼克·普雷斯通.png",
+      "entityId": "master.darnic.skill.s1a",
       "field": "source.imagePath",
       "blocking": false
     },
@@ -7680,6 +7985,41 @@
       "code": "SOURCE_ASSET_UNVERIFIED",
       "message": "servant.ozymandias.skill.sc-ozymandias-3 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-01_164843_061.png",
       "entityId": "servant.ozymandias.skill.sc-ozymandias-3",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.shakespeare source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-01_192327_733.png",
+      "entityId": "servant.shakespeare",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.shakespeare.overview source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-01_192327_733.png",
+      "entityId": "servant.shakespeare.overview",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.shakespeare.skill.sc-shakespeare-1 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-01_161019_929.png",
+      "entityId": "servant.shakespeare.skill.sc-shakespeare-1",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.shakespeare.skill.sc-shakespeare-2 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-01_192338_308.png",
+      "entityId": "servant.shakespeare.skill.sc-shakespeare-2",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.shakespeare.skill.sc-shakespeare-3 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-01_192332_805.png",
+      "entityId": "servant.shakespeare.skill.sc-shakespeare-3",
       "field": "source.imagePath",
       "blocking": false
     },

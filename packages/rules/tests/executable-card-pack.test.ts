@@ -14,8 +14,14 @@ function sourceInput() {
   return compileLoadedPlaytestPack(loaded).library;
 }
 
+function archiveFor(input: ReturnType<typeof sourceInput>, owner = 'servant.artoriac') {
+  const archive = input.rules.archives.find(candidate => candidate.id === owner);
+  if (!archive) throw new Error('Missing expected fixture archive: ' + owner);
+  return archive;
+}
+
 function installResolutionFixture(input: ReturnType<typeof sourceInput>, effects: ResolutionEffectNode[]): void {
-  input.rules.archives[7]!.cards[0]!.abilities![0]!.effects = effects;
+  archiveFor(input).cards[0]!.abilities![0]!.effects = effects;
 }
 
 function masterSupportArchive(mutate?: (archive: any) => void): any {
@@ -102,9 +108,9 @@ describe('ExecutableCardPack compiler', () => {
     expect(executable).not.toHaveProperty('archives');
     expect(executable.definitionHash).toMatch(/^[a-f0-9]{64}$/);
     const cardIds = Object.keys(executable.cards);
-    expect(cardIds).toHaveLength(325);
+    expect(cardIds).toHaveLength(338);
     expect(cardIds.filter((id) => /^card\.card[abq][1-5]$/.test(id))).toHaveLength(15);
-    expect(Object.values(executable.decks)).toHaveLength(80);
+    expect(Object.values(executable.decks)).toHaveLength(81);
     expect(Object.values(executable.decks).every((deck) => deck.length === 12)).toBe(true);
     expect(executable.cards['servant.artoriac.skill.sc-artoriac-1']).toMatchObject({
       ownerId: 'servant.artoriac',
@@ -114,9 +120,9 @@ describe('ExecutableCardPack compiler', () => {
     });
     expect(executable.sourceMap['servant.artoriac.skill.sc-artoriac-1']).toEqual({
       archiveId: 'servant.artoriac',
-      archiveIndex: 7,
+      archiveIndex: input.rules.archives.indexOf(archiveFor(input)),
       cardIndex: 0,
-      path: 'archives[7].cards[0]',
+      path: `archives[${input.rules.archives.indexOf(archiveFor(input))}].cards[0]`,
     });
     expect(() => assertExecutableCardPack(executable, input)).not.toThrow();
     expect(() => assertExecutableCardPack({ ...executable, definitionHash: '0'.repeat(64) }, input)).toThrow(/hash mismatch/);
@@ -144,7 +150,7 @@ describe('ExecutableCardPack compiler', () => {
     expect(executable.fallbackCommandSpells['master.support-owner']).toBeUndefined();
     expect(executable.cards['master.support-owner.command-spell']).toBeUndefined();
     expect(executable.decks['master.support-owner']).toBeUndefined();
-    expect(executable.sourceMap['servant.artoriac.skill.sc-artoriac-1']!.archiveIndex).toBe(7);
+    expect(executable.sourceMap['servant.artoriac.skill.sc-artoriac-1']!.archiveIndex).toBe(baseline.sourceMap['servant.artoriac.skill.sc-artoriac-1']!.archiveIndex);
     expect(() => assertExecutableCardPack(executable, input)).not.toThrow();
   });
 
@@ -434,10 +440,10 @@ describe('ExecutableCardPack compiler', () => {
 
   it.each([
     ['requirement', (input: ReturnType<typeof sourceInput>) => {
-      input.rules.archives[7]!.cards[0]!.playRequirements![0]!.value = 9;
+      archiveFor(input).cards[0]!.playRequirements![0]!.value = 9;
     }],
     ['effect parameter', (input: ReturnType<typeof sourceInput>) => {
-      input.rules.archives[7]!.cards[0]!.abilities![2]!.effects![0]!.to = { zone: 'discard', owner: 'controller' };
+      archiveFor(input).cards[0]!.abilities![2]!.effects![0]!.to = { zone: 'discard', owner: 'controller' };
     }],
   ])('changes definitionHash when golden-card %s changes', (_name, mutate) => {
     const baseline = compileExecutableCardPack(sourceInput()).definitionHash;
@@ -448,37 +454,37 @@ describe('ExecutableCardPack compiler', () => {
 
   it.each([
     ['unsupported mechanic', (input: ReturnType<typeof sourceInput>) => {
-      input.rules.archives[7]!.cards[0]!.abilities![0]!.effects = [{ type: 'unknown_phase_2_effect' }];
+      archiveFor(input).cards[0]!.abilities![0]!.effects = [{ type: 'unknown_phase_2_effect' }];
     }, /Unmapped type/],
     ['duplicate card id', (input: ReturnType<typeof sourceInput>) => {
-      input.rules.archives[8]!.cards[0]!.id = input.rules.archives[7]!.cards[0]!.id;
+      archiveFor(input, 'servant.drake').cards[0]!.id = archiveFor(input).cards[0]!.id;
     }, /Duplicate card definition/],
     ['dangling skillCardId', (input: ReturnType<typeof sourceInput>) => {
       input.servants[0]!.skillCardIds[0] = 'servant.missing.skill.card';
     }, /references missing skill card/],
     ['unknown deck entry', (input: ReturnType<typeof sourceInput>) => {
-      input.rules.archives[7]!.deck![0]!.cardId = 'card.guessed-fallback';
+      archiveFor(input).deck![0]!.cardId = 'card.guessed-fallback';
     }, /Unknown deck entry/],
     ['11-card deck', (input: ReturnType<typeof sourceInput>) => {
-      input.rules.archives[7]!.deck![0]!.count = input.rules.archives[7]!.deck![0]!.count! - 1;
+      archiveFor(input).deck![0]!.count = archiveFor(input).deck![0]!.count! - 1;
     }, /exactly 12 cards; found 11/],
     ['13-card deck', (input: ReturnType<typeof sourceInput>) => {
-      input.rules.archives[7]!.deck![0]!.count = input.rules.archives[7]!.deck![0]!.count! + 1;
+      archiveFor(input).deck![0]!.count = archiveFor(input).deck![0]!.count! + 1;
     }, /exactly 12 cards/],
     ['invalid primitive parameter', (input: ReturnType<typeof sourceInput>) => {
-      input.rules.archives[7]!.cards[0]!.abilities![0]!.effects = [{ type: 'draw_cards', count: 'two' }];
+      archiveFor(input).cards[0]!.abilities![0]!.effects = [{ type: 'draw_cards', count: 'two' }];
     }, /Draw count must be a nonnegative integer/],
     ['missing named reference', (input: ReturnType<typeof sourceInput>) => {
-      input.rules.archives[7]!.cards = input.rules.archives[7]!.cards.filter((card) =>
+      archiveFor(input).cards = archiveFor(input).cards.filter((card) =>
         card.id !== 'servant.artoriac.skill.sc-artoriac-4');
     }, /references missing card/],
     ['dangling rule reference', (input: ReturnType<typeof sourceInput>) => {
-      const card = input.rules.archives[7]!.cards.find((candidate) =>
+      const card = archiveFor(input).cards.find((candidate) =>
         candidate.id === 'servant.artoriac.skill.sc-artoriac-4')!;
       card.abilities![0]!.creates = [{ type: 'create_card', cardId: 'card.missing', to: { zone: 'deck', owner: 'controller' } }];
     }, /references missing card/],
     ['missing target reference', (input: ReturnType<typeof sourceInput>) => {
-      input.rules.archives[7]!.cards[0]!.abilities![2]!.effects![0]!.target = 'missing_target';
+      archiveFor(input).cards[0]!.abilities![2]!.effects![0]!.target = 'missing_target';
     }, /references missing target/],
     ['invalid direct resource amount', (input: ReturnType<typeof sourceInput>) => {
       input.rules.archives.flatMap((archive) => archive.cards).find((card) => card.cardType === 'command_spell')!.abilities![0]!.effects![0]!.amount = 'four';

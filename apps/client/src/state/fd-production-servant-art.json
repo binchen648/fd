@@ -79,9 +79,11 @@
     "servant.gilles": "/assets/fd/real/production-servants/servant.gilles.png",
     "servant.ishtar": "/assets/fd/real/production-servants/servant.ishtar.png",
     "servant.jaguarman": "/assets/fd/real/production-servants/servant.jaguarman.png",
-    "servant.kagetora": "/assets/fd/real/production-servants/servant.kagetora.png"
+    "servant.kagetora": "/assets/fd/real/production-servants/servant.kagetora.png",
+    "servant.shakespeare": "/assets/fd/real/production-servants/servant.shakespeare.png"
   },
   "cards": {
+    "servant.shakespeare.overview": "/assets/fd/real/production-servants/servant.shakespeare.png",
     "servant.artoriac.overview": "/assets/fd/real/production-servants/servant.artoriac.png",
     "servant.artoriac": "/assets/fd/real/production-servants/servant.artoriac.png",
     "servant.artoriac.skill.sc-artoriac-1": "/assets/fd/real/production-servants/servant.artoriac.skill.sc-artoriac-1.png",
@@ -455,6 +457,9 @@
     "servant.avicebron.skill.sc-avicebron-3": "/assets/fd/real/production-servants/servant.avicebron.skill.sc-avicebron-3.png",
     "servant.gilles.skill.sc-gilles-2": "/assets/fd/real/production-servants/servant.gilles.skill.sc-gilles-2.png",
     "servant.angra.skill.sc-angra-3": "/assets/fd/real/production-servants/servant.angra.skill.sc-angra-3.png",
-    "servant.brynhildr.skill.sc-brynhildr-3": "/assets/fd/real/production-servants/servant.brynhildr.skill.sc-brynhildr-3.png"
+    "servant.brynhildr.skill.sc-brynhildr-3": "/assets/fd/real/production-servants/servant.brynhildr.skill.sc-brynhildr-3.png",
+    "servant.shakespeare.skill.sc-shakespeare-1": "/assets/fd/real/production-servants/servant.shakespeare.skill.sc-shakespeare-1.png",
+    "servant.shakespeare.skill.sc-shakespeare-2": "/assets/fd/real/production-servants/servant.shakespeare.skill.sc-shakespeare-2.png",
+    "servant.shakespeare.skill.sc-shakespeare-3": "/assets/fd/real/production-servants/servant.shakespeare.skill.sc-shakespeare-3.png"
   }
 }

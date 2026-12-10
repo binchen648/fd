@@ -1,3 +1,4 @@
+import {referenceSevenMasters} from '../acceptance/seven-roster-test-helpers';
 import { afterKiritsuguSetup } from '../../src/__tests__/kiritsugu-fixture-opening';
 import { describe, expect, it } from 'vitest';
 
@@ -227,7 +228,7 @@ describe('P3-FB2-14 identity-free game-start RuleOverride runtime', () => {
 
     let session: ReturnType<typeof createMatchSession>;
     try {
-      session = afterKiritsuguSetup(createMatchSession({ seed: 1, humanPlayerId: 'p1' }));
+      session = afterKiritsuguSetup(createMatchSession({startingMasterIds:referenceSevenMasters, seed: 1, humanPlayerId: 'p1' }));
     } finally {
       setupCard.abilities = originalAbilities;
     }
@@ -365,7 +366,7 @@ describe('P3-FB2-14 identity-free game-start RuleOverride runtime', () => {
   });
 
   it('projects hidden event IDs and opponent discard IDs only to authorized viewers', () => {
-    const session = afterKiritsuguSetup(createMatchSession({ seed: 20260916, humanPlayerId: 'p1' }));
+    const session = afterKiritsuguSetup(createMatchSession({startingMasterIds:referenceSevenMasters, seed: 20260916, humanPlayerId: 'p1' }));
     session.state.eventPlacements = [
       { locationId: 'miyama_town', eventCardId: 'event-public', visibility: { scope: 'public' } },
       { locationId: 'shinto', eventCardId: 'event-secret', visibility: { scope: 'hidden_until_trigger' } },
@@ -387,7 +388,7 @@ describe('P3-FB2-14 identity-free game-start RuleOverride runtime', () => {
   });
 
   it('serializes and restores typed overrides plus the round gain ledger without widening authority', () => {
-    const session = afterKiritsuguSetup(createMatchSession({ seed: 20260916, humanPlayerId: 'p1' }));
+    const session = afterKiritsuguSetup(createMatchSession({startingMasterIds:referenceSevenMasters, seed: 20260916, humanPlayerId: 'p1' }));
     session.state.ruleOverrides = { roundTotalManaGainCapByPlayer: { p1: { regular: 2, climax: 4 } }, viewFaceDownEventsPlayerIds: ['p1'] };
     session.state.abilityRuntime!.manaGainedThisRound = { round: 3, byPlayer: { p1: 2 } };
     const restored = restoreMatchSession(session.serializeSession());
