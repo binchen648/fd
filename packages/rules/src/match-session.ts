@@ -2346,14 +2346,100 @@ function zone(state: GameState, id: string, label: string, predicate: (card: Gam
   return { id, label, cardIds, count: cardIds.length, status: cardIds.length ? status : status === 'disabled' ? 'disabled' : 'empty' };
 }
 
-function labelCandidate(state: GameState, id: string): { id: string; label: string; kind: 'card' | 'player' | 'location' | 'option'; zone?: string } {
+function formatAbilityDisplayLabelZh(
+  cardDef: { name?: string; abilities?: Array<{ id: string; printedClause?: string }> } | undefined,
+  abilityId: string,
+  fallbackCardId: string,
+): string {
+  const cardName = cardDef?.name ?? fallbackCardId;
+  const clause = cardDef?.abilities?.find((a) => a.id === abilityId)?.printedClause?.trim();
+  if (!clause) return cardName;
+  const normalized = clause.replace(/^【真名解放】\s*(?:<[^>]+>\s*)?/, '').trim();
+  const titleMatch = normalized.match(/^([^\s\-—：:，。,()（）<>【】]{1,16})[-—](?:(?:被动\/)?(?:回合开始|准备|前哨|行动|战斗|清理)阶段|被动|打出时|战斗)/);
+  if (titleMatch?.[1]) {
+    const sub = titleMatch[1].trim();
+    return sub === cardName ? cardName : `${cardName} · ${sub}`;
+  }
+  const stripped = normalized
+    .replace(/^(?:<[^>]+>\s*)?(?:(?:被动\/)?(?:回合开始|准备|前哨|行动|战斗|清理)阶段(?:开始时|结束时)?|打出时|被动)[：:]\s*/, '')
+    .split(/\r?\n/)[0]
+    ?.trim();
+  if (!stripped) return cardName;
+  const shortDesc = stripped.length > 24 ? `${stripped.slice(0, 24)}…` : stripped;
+  return `${cardName}：${shortDesc}`;
+}
+
+function formatFallbackChoiceOptionLabelZh(
+  id: string,
+  targetId?: string,
+): string {
+  if (targetId === 'ruler_seal_option' || targetId === 'direct_ruler_seal_option') {
+    if (id === 'move') return '移动至【深山町】或【新都】';
+    if (id === 'lock_movement') return '无法移动至本回合结束';
+    if (id === 'free_play_reward') return '免费打出一张手牌（若其获胜你获得2点战果）';
+  }
+  if (targetId === 'route') {
+    if (id === 'normal') return '常规效果';
+    if (id === 'moved') return '本回合已移动强化效果';
+  }
+  if (targetId === 'upkeep_pay_or_close') {
+    if (id === 'pay') return '支付魔力维持此牌';
+    if (id === 'close') return '关闭此牌';
+  }
+  if (targetId === 'close_or_pay_option') {
+    if (id === 'close_and_refund') return '关闭此牌并返还魔力';
+    if (id === 'pay_to_prevent') return '支付魔力防止关闭';
+  }
+  if (targetId === 'counter_spend') {
+    const match = id.match(/^counter:(\d+)$/);
+    if (match) {
+      const n = Number(match[1]);
+      return n === 0 ? '不消耗计数' : `消耗 ${n} 点计数`;
+    }
+  }
+  if (targetId === 'volunteer_mana_option') {
+    if (id === 'pass' || id === 'decline' || id === '0') return '不支付魔力';
+    if (/^\d+$/.test(id)) return `支付 ${id} 点魔力`;
+  }
+  if (targetId === 'shop_auction_instant_win') {
+    if (id === 'use_mona_lisa') return '使用【蒙娜丽莎】直接拍得';
+    if (id === 'pass') return '放弃使用';
+  }
+  if (targetId === 'shop_auction_bid') {
+    if (id === 'buy') return '出价购买';
+    if (id === 'pass') return '放弃竞拍';
+  }
+  if (targetId === 'skadi_hurricane_attack_face') {
+    if (id === 'face_up') return '表侧打出';
+    if (id === 'face_down') return '里侧盖放';
+  }
+  const commonLabels: Record<string, string> = {
+    strength: '力量',
+    agility: '迅捷',
+    magecraft: '魔术',
+    special: '特殊',
+    noble_phantasm: '宝具',
+    face_up: '表侧打出',
+    face_down: '里侧盖放',
+    pay: '支付魔力',
+    close: '关闭此牌',
+    pass: '跳过',
+    decline: '放弃',
+    cancel: '取消',
+    keep: '保留',
+    discard: '弃置',
+  };
+  return commonLabels[id] ?? id;
+}
+
+function labelCandidate(state: GameState, id: string, targetId?: string): { id: string; label: string; kind: 'card' | 'player' | 'location' | 'option'; zone?: string } {
   const card = state.cards.find((candidate) => candidate.instanceId === id);
   if (card) return { id, label: state.abilityRuntime?.pack.cards[card.definitionId]?.name ?? card.definitionId, kind: 'card', zone: card.zone };
   const player = state.players.find((candidate) => candidate.id === id);
   if (player) return { id, label: `Seat ${player.seat}`, kind: 'player' };
   const location = state.map.locations.find((candidate) => candidate.id === id);
   if (location) return { id, label: location.displayName, kind: 'location' };
-  return { id, label: id, kind: 'option' };
+  return { id, label: formatFallbackChoiceOptionLabelZh(id, targetId), kind: 'option' };
 }
 
 function deploymentLimitFor(state: GameState, locationId: LocationId): number | undefined {
@@ -2403,7 +2489,8 @@ function projectInteractionWindows(state: GameState, viewerId: string, view: Abi
     const isStanceChoice=ownSkillChoice && lawOrder?.target.id==='opponent-use-category';
     const isBitenPayment = lawOrder?.id === view.pendingDecision.id && lawOrder.controllerId === viewerId &&
       lawOrder.sharedAttackPayment !== undefined;
-    const options = (isHijikataOrder || isCurseGuard || isMorganPayment || isNitocrisRestore || isIskandar || isGilBabylon || isBitenPayment || isStanceChoice || isEchoHunt) && Array.isArray(lawOrder?.target.options) ? lawOrder.target.options : [];
+    const options = ownSkillChoice && Array.isArray(lawOrder?.target.options) ? lawOrder.target.options : [];
+    const decisionTargetId = ownSkillChoice ? String(lawOrder?.target.id ?? '') : undefined;
     windows.push({
       id: view.pendingDecision.id,
       kind: 'target',
@@ -2421,8 +2508,8 @@ function projectInteractionWindows(state: GameState, viewerId: string, view: Abi
             return { id, label: (eventCardById.get(cardId)?.name ?? cardId) + ' · ' + match.printedVp + ' 战果', kind: 'option' as const };
           }
         }
-        const option = options.find(entry => entry !== null && typeof entry === 'object' && entry.id === id && typeof entry.label === 'string');
-        return option ? { id, label: option.label as string, kind: 'option' as const } : labelCandidate(state, id);
+        const option = options.find(entry => entry !== null && typeof entry === 'object' && entry.id === id && typeof entry.label === 'string' && entry.label.trim().length > 0);
+        return option ? { id, label: option.label as string, kind: 'option' as const } : labelCandidate(state, id, decisionTargetId);
       }),
       legalActions: view.legalActions.filter((action) => action.type === 'choose_target'),
       ...(view.pendingDecision.targetPurpose ? { targetPurpose: view.pendingDecision.targetPurpose } : {}),
@@ -2440,10 +2527,10 @@ function projectInteractionWindows(state: GameState, viewerId: string, view: Abi
     const runtimeWindow = state.abilityRuntime?.responseWindows.find((candidate) => candidate.id === view.responseWindow?.id);
     const responseCandidates = runtimeWindow?.choices.map((choice) => {
       const card = state.cards.find((candidate) => candidate.instanceId === choice.cardInstanceId);
-      const definitionName = card?.definitionId ? state.abilityRuntime?.pack.cards[card.definitionId]?.name : undefined;
+      const cardDef = card?.definitionId ? state.abilityRuntime?.pack.cards[card.definitionId] : undefined;
       return {
         id: `${choice.cardInstanceId}:${choice.abilityId}`,
-        label: `${definitionName ?? choice.cardInstanceId} / ${choice.abilityId}`,
+        label: formatAbilityDisplayLabelZh(cardDef, choice.abilityId, choice.cardInstanceId),
         kind: 'option' as const,
         ...(card?.zone ? { zone: card.zone } : {}),
       };
