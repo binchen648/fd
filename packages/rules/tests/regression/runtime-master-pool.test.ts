@@ -1,3 +1,4 @@
+import { referenceSevenMasters } from '../acceptance/seven-roster-test-helpers';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { compileLoadedPlaytestPack, loadPlaytestContentPack } from '../../../content/src/playtest-pack-loader';
 import { compileExecutableCardPack } from '../../src/ability/executable-card-pack';
@@ -7,8 +8,15 @@ async function withPool(size: number) {
   const { library } = compileLoadedPlaytestPack(loadPlaytestContentPack(
     'data/packs/fd-playtest-v1/pack.json', { workspaceRoot: process.cwd() },
   ));
-  const originals = library.rules.archives.filter(archive => archive.id.startsWith('master.') && archive.publicInformation);
-  const originalIds = originals.map(archive => archive.id);
+  // These synthetic pools always start from the original seven, not the current
+  // production roster, so size 7 and size 8 stay exact after later admissions.
+  const originalIds = [...referenceSevenMasters];
+  const admitted = new Set<string>(originalIds);
+  const omitted = library.masters.filter(master => !admitted.has(master.id)).map(master => master.id);
+  library.masters = library.masters.filter(master => admitted.has(master.id));
+  library.rules.archives = library.rules.archives.filter(archive => !omitted.includes(archive.id));
+  library.cards = library.cards.filter(card => !omitted.some(id => card.id.startsWith(id + '.')));
+  expect(library.masters.map(master => master.id).sort()).toEqual([...originalIds].sort());
   // Structural pool fixtures only: none represents one of B's 23 candidates,
   // and no authoring/pack/library file is changed or granted admission.
   const extraIds: string[] = [];
