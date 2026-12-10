@@ -1,0 +1,458 @@
+{
+  "schemaVersion": "fd-card-authoring-v1",
+  "archiveType": "servant_skill_card_archive",
+  "id": "servant.mechaeli",
+  "name": "机械伊丽亲",
+  "class": "Alter Ego",
+  "deck": [
+    {
+      "cardId": "card.cardb1",
+      "source": "chm-extract/机械伊丽亲.htm#overview"
+    },
+    {
+      "cardId": "card.cardb2",
+      "source": "chm-extract/机械伊丽亲.htm#overview"
+    },
+    {
+      "cardId": "card.cardb4",
+      "source": "chm-extract/机械伊丽亲.htm#overview"
+    },
+    {
+      "cardId": "card.cardq1",
+      "source": "chm-extract/机械伊丽亲.htm#overview"
+    },
+    {
+      "cardId": "card.cardq1",
+      "source": "chm-extract/机械伊丽亲.htm#overview"
+    },
+    {
+      "cardId": "card.cardq3",
+      "source": "chm-extract/机械伊丽亲.htm#overview"
+    },
+    {
+      "cardId": "card.carda1",
+      "source": "chm-extract/机械伊丽亲.htm#overview"
+    },
+    {
+      "cardId": "card.carda2",
+      "source": "chm-extract/机械伊丽亲.htm#overview"
+    },
+    {
+      "cardId": "card.carda3",
+      "source": "chm-extract/机械伊丽亲.htm#overview"
+    },
+    {
+      "cardId": "card.cardluck",
+      "source": "chm-extract/机械伊丽亲.htm#overview"
+    },
+    {
+      "cardId": "card.cardsurveil",
+      "source": "chm-extract/机械伊丽亲.htm#overview"
+    },
+    {
+      "cardId": "card.cardsurveil",
+      "source": "chm-extract/机械伊丽亲.htm#overview"
+    }
+  ],
+  "cards": [
+    {
+      "id": "servant.mechaeli.skill.sc-mechaeli-1",
+      "legacyId": "sc_mechaeli_1",
+      "name": "火箭飞拳",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.mechaeli"
+      },
+      "printedText": "你可以追加打出此牌。\n砰！－行动阶段反转：或战斗阶段：将一名与你位于同一战场且其回合顺位在你之后的对手沿箭头移动一个地点。\n你每回合可以使用砰！两次。",
+      "cardFace": {
+        "typeLabel": "力量",
+        "attributes": [
+          "力量"
+        ],
+        "cost": 2,
+        "basePower": 2,
+        "hasReversalEffect": true
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "additionalPlay": true,
+      "abilities": [
+        {
+          "id": "sc-mechaeli-1.bang-action",
+          "kind": "phase_action",
+          "printedClause": "砰！－行动阶段反转：或战斗阶段：将一名与你位于同一战场且其回合顺位在你之后的对手沿箭头移动一个地点。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window",
+            "requiresSourceState": "active"
+          },
+          "conditions": [
+            {
+              "type": "source_reversed"
+            }
+          ],
+          "targets": [
+            {
+              "id": "opponent",
+              "type": "player",
+              "selector": "later_opponents_at_same_battlefield",
+              "count": {
+                "min": 1,
+                "max": 1
+              }
+            },
+            {
+              "id": "destination",
+              "type": "location",
+              "targetRef": "opponent",
+              "count": {
+                "min": 1,
+                "max": 1
+              },
+              "constraints": [
+                {
+                  "type": "reachable_along_arrows",
+                  "maxSteps": 1
+                }
+              ]
+            }
+          ],
+          "effects": [
+            {
+              "type": "move_player",
+              "targetRef": "opponent",
+              "to": "destination"
+            }
+          ],
+          "limit": {
+            "type": "per_round",
+            "scope": "definition",
+            "uses": 2,
+            "groupId": "mechaeli-bang"
+          },
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "sc-mechaeli-1.bang-combat",
+          "kind": "phase_action",
+          "printedClause": "砰！－行动阶段反转：或战斗阶段：将一名与你位于同一战场且其回合顺位在你之后的对手沿箭头移动一个地点。",
+          "activation": {
+            "phase": "combat",
+            "opens": "controller_combat_action_window",
+            "requiresSourceState": "active"
+          },
+          "conditions": [],
+          "targets": [
+            {
+              "id": "opponent",
+              "type": "player",
+              "selector": "later_opponents_at_same_battlefield",
+              "count": {
+                "min": 1,
+                "max": 1
+              }
+            },
+            {
+              "id": "destination",
+              "type": "location",
+              "targetRef": "opponent",
+              "count": {
+                "min": 1,
+                "max": 1
+              },
+              "constraints": [
+                {
+                  "type": "reachable_along_arrows",
+                  "maxSteps": 1
+                }
+              ]
+            }
+          ],
+          "effects": [
+            {
+              "type": "move_player",
+              "targetRef": "opponent",
+              "to": "destination"
+            }
+          ],
+          "limit": {
+            "type": "per_round",
+            "scope": "definition",
+            "uses": 2,
+            "groupId": "mechaeli-bang"
+          },
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/机械伊丽亲.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_155034_851.png",
+        "imageIndex": 1,
+        "reviewedAgainstImage": true,
+        "imageSha256": "b32de92d2720d5419fb09a0e99be5d33740f854e00764f41aac407fcb18c7b7d",
+        "printedTextSha256": "0cbba8e2b9513c8dfb74ae576f2e43f8e170d31a81bcf974d243270aeb0050b2",
+        "sourceKind": "CHM"
+      }
+    },
+    {
+      "id": "servant.mechaeli.skill.sc-mechaeli-2",
+      "legacyId": "sc_mechaeli_2",
+      "name": "钢铁天空魔女",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.mechaeli"
+      },
+      "printedText": "【真名解放】\n每有一名对手进入你所在的战场，你的合计威力便+2。\n战斗阶段：若你在未交战的情况下赢得战斗胜利，获得4点战果。",
+      "cardFace": {
+        "typeLabel": "宝具",
+        "attributes": [
+          "宝具"
+        ],
+        "cost": 8,
+        "basePower": 13
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "id": "sc-mechaeli-2.true-name-release",
+          "kind": "declaration_reveal",
+          "printedClause": "【真名解放】",
+          "activation": {
+            "trigger": "on_use_declared",
+            "requiresSourceState": "active"
+          },
+          "effects": [
+            {
+              "type": "reveal_information",
+              "subject": "controller.servant",
+              "scope": "servant_package"
+            }
+          ],
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "sc-mechaeli-2.uncontested-win",
+          "kind": "forced_trigger",
+          "printedClause": "战斗阶段：若你在未交战的情况下赢得战斗胜利，获得4点战果。",
+          "activation": {
+            "trigger": "after_controller_wins_battle",
+            "requiresSourceState": "active"
+          },
+          "conditions": [
+            {
+              "type": "controller_alone_at_battlefield"
+            }
+          ],
+          "effects": [
+            {
+              "type": "adjust_victory_points",
+              "player": "controller",
+              "amount": 4
+            }
+          ],
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "sc-mechaeli-2.entry-power",
+          "kind": "forced_trigger",
+          "printedClause": "每有一名对手进入你所在的战场，你的合计威力便+2。",
+          "activation": {
+            "trigger": "after_controller_enters_location",
+            "requiresSourceState": "active"
+          },
+          "conditions": [
+            {
+              "type": "event_location_equals_controller",
+              "scope": "opponent_battlefield"
+            }
+          ],
+          "effects": [
+            {
+              "type": "create_modifier",
+              "modifier": {
+                "type": "power_bonus",
+                "aggregate": "total",
+                "operation": "add",
+                "amount": 2,
+                "duration": "this_round",
+                "scope": {
+                  "subject": "controller"
+                }
+              }
+            }
+          ],
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "sc-mechaeli-2.deploy-power",
+          "kind": "forced_trigger",
+          "printedClause": "每有一名对手进入你所在的战场，你的合计威力便+2。",
+          "activation": {
+            "trigger": "after_player_deployed_to_location",
+            "requiresSourceState": "active"
+          },
+          "conditions": [
+            {
+              "type": "event_location_equals_controller",
+              "scope": "opponent_battlefield"
+            }
+          ],
+          "effects": [
+            {
+              "type": "create_modifier",
+              "modifier": {
+                "type": "power_bonus",
+                "aggregate": "total",
+                "operation": "add",
+                "amount": 2,
+                "duration": "this_round",
+                "scope": {
+                  "subject": "controller"
+                }
+              }
+            }
+          ],
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/机械伊丽亲.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_155030_115.png",
+        "imageIndex": 3,
+        "reviewedAgainstImage": true,
+        "imageSha256": "b46d478b67f437cbbb2cea4aabfff392d4d9583ae3f50f034381e0d24ee6d35d",
+        "printedTextSha256": "173e0e40dc436b392c71b991aed8965006ee7fb9db3a3de75d00b6c6c736da0d",
+        "sourceKind": "CHM"
+      }
+    },
+    {
+      "id": "servant.mechaeli.skill.sc-mechaeli-3",
+      "aliases": [
+        "sc_mechaeli_3"
+      ],
+      "legacyId": "sc_mechaeli_3",
+      "name": "他人格",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.mechaeli"
+      },
+      "printedText": "残留：当你将一张牌放置入场时，你可以关闭【他人格】以使其获得其反转效果。若其不含有反转效果，你可以任意令其在打出后获得或失去力量/迅捷/魔术属性来达成任意组合。",
+      "cardFace": {
+        "attributes": [],
+        "cost": 2,
+        "basePower": 3
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "id": "sc-mechaeli-3.alter-ego-transform",
+          "kind": "optional_trigger",
+          "printedClause": "残留：当你将一张牌放置入场时，你可以关闭【他人格】以使其获得其反转效果。若其不含有反转效果，你可以任意令其在打出后获得或失去力量/迅捷/魔术属性来达成任意组合。",
+          "activation": {
+            "phase": "action",
+            "trigger": "on_card_played",
+            "requiresSourceState": "active"
+          },
+          "conditions": [],
+          "targets": [],
+          "effects": [
+            {
+              "type": "transform_event_source_card"
+            },
+            {
+              "type": "close_source_card"
+            }
+          ],
+          "cost": [],
+          "creates": [],
+          "ruleModifiers": [],
+          "lifecycle": {},
+          "responseWindow": {
+            "opens": "on_card_played",
+            "order": "turn_order",
+            "passBehavior": "decline_this_window"
+          },
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "sc-mechaeli-3.residual",
+          "kind": "residual",
+          "printedClause": "残留",
+          "activation": {
+            "trigger": "on_card_played",
+            "opens": "immediate"
+          },
+          "lifecycle": {
+            "duration": "while_card_active",
+            "cleanup": "when_card_leaves_active_area"
+          },
+          "effects": [],
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/机械伊丽亲.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-10-31_184347_047.png",
+        "imageIndex": 2,
+        "reviewedAgainstImage": true,
+        "imageSha256": "c31f265679e42cac86386c5af5b54ffcecaa5cd201ef1f8e4426f6ab2a7106ac",
+        "printedTextSha256": "b6c74ac37a50b671ded913dbc6ae6736f2057904fe4c02924d79f84971cebbdf",
+        "sourceKind": "CHM"
+      }
+    }
+  ]
+}

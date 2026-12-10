@@ -6,6 +6,27 @@ import MatchTable from './MatchTable';
 import type { PlaytestClientFixture } from '../state/playtest-fixture-loader';
 import { createSevenAuthoringMatchSession, projectSevenAuthoringSessionFixture } from '../state/seven-authoring-smoke-fixture';
 
+it('shows the ruler seal guide only for a public live seal, without granting a command', async () => {
+  const projected = structuredClone(fixture);
+  projected.availableActions = [];
+  const player = projected.players[0]!;
+  const token = { id: 'ruler.seal', labelZh: '裁决者令咒', stacks: 1, tone: 'neutral', cleanup: 'permanent', iconKey: 'ruler' } as const;
+  const guide = '全局规则 · 裁决者令咒';
+  const { rerender } = render(<MatchTable fixture={projected} />);
+  expect(screen.queryByText(guide)).toBeNull();
+  const setTokens = (visibility: 'owner_only' | 'public', stacks: number) => {
+    rerender(<MatchTable fixture={{ ...projected, players: projected.players.map(p => p.id === player.id
+      ? { ...p, tokens: [{ ...token, visibility, stacks }] } : p) }} />);
+  };
+  setTokens('owner_only', 1); expect(screen.queryByText(guide)).toBeNull();
+  setTokens('public', 1);
+  await userEvent.click(screen.getByText(guide));
+  expect(screen.getByText(/免费打出一张手牌。/)).toBeVisible();
+  expect(within(screen.getByText(guide).parentElement!).queryByRole('button')).toBeNull();
+  expect(projected.availableActions).toEqual([]);
+  setTokens('public', 0); expect(screen.queryByText(guide)).toBeNull();
+});
+
 it('shows public hand-reveal history without granting a fresh play action', () => {
   const projected = structuredClone(fixture);
   projected.lastHandReveal = { round: 4, controllerId: 'player-1', cards: [{ cardId: 'old-revealed', definitionId: 'basic.luck', ownerPlayerId: 'player-2', controllerPlayerId: 'player-2', name: '幸运' }] };

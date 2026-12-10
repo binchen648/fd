@@ -1,0 +1,23 @@
+import {roundTotalPowerAdjustment} from '../packages/rules/src/ability/outer-god-life';
+import {calculateCardPower,advanceAbilityPhase} from '../packages/rules/src/ability/interpreter';
+import {readFileSync} from 'node:fs';
+import {expect,it} from 'vitest';
+import {loadAuthoringJson} from '../packages/rules/src/ability/loader';
+import {initializeAbilityRuntime,dispatchAbilityCommand,getLegalActions} from '../packages/rules/src/ability/interpreter';
+import {createSeededGameState} from '../packages/rules/src/tools/seeded-state';
+it('Slot selects up to three people, discards each physical card once, pays the controller and grants 3 VP only for three like rewards',()=>{
+ const j=JSON.parse(readFileSync(new URL('./servant.bb.extra-draft.json',import.meta.url),'utf8')),pack=loadAuthoringJson(j);expect(pack.report).toEqual([]);const lib=JSON.parse(readFileSync(new URL('../data/generated/fd-playtest-v1.content-library.json',import.meta.url),'utf8')).rules.cards;for(const id of ['card.carda1','basic.luck'])pack.cards[id]=lib[id];
+ const s=createSeededGameState({activeSeats:[1,2,3,4]});s.cards=[];s.players[0].locationId='shinto';s.round.activePhase='action';s.round.prioritySeat=1;initializeAbilityRuntime(s,pack);
+ s.cards.push({instanceId:'slot',definitionId:j.cards[1].id,ownerPlayerId:'p1',controllerPlayerId:'p1',zone:'attack_area',visibility:{scope:'public'}});s.abilityRuntime!.cardState.slot={active:true,faceDown:false,playedRound:s.round.roundNumber};
+ for(const [i,id] of ['card.carda1','basic.luck','card.carda1','card.carda1'].entries()){const actor='p'+(i+1);s.cards.push({instanceId:'c'+i,definitionId:id,ownerPlayerId:actor,controllerPlayerId:actor,zone:'hand',visibility:{scope:'owner_only',ownerPlayerId:actor}});}
+ const before=s.players[0].mana,vp=s.players[0].vp;const choose=(ids:string[])=>dispatchAbilityCommand(s,'p1',{type:'choose_target',decisionId:s.abilityRuntime!.pendingDecision!.id,selectedIds:ids});
+ expect(dispatchAbilityCommand(s,'p1',{type:'activate_ability',cardInstanceId:'slot',abilityId:'bb.slot.roll'}).rejection).toBeUndefined();expect(choose(['p1','p2','p3','p4']).ok).toBe(false);expect(choose(['p1','p2','p4']).rejection).toBeUndefined();const pending=s.abilityRuntime!.pendingDecision!;expect(pending.candidates).toEqual(['power','move','mana']);expect(getLegalActions(s,'p3')).toEqual([]);expect(s.cards.filter(c=>c.zone==='discard').map(c=>c.instanceId)).toEqual(['c0','c1','c3']);expect(choose(['mana']).rejection).toBeUndefined();expect(s.players[0].mana).toBe(before+3);expect(s.players[0].vp).toBe(vp+3);expect(dispatchAbilityCommand(s,'p1',{type:'choose_target',decisionId:pending.id,selectedIds:['mana']}).ok).toBe(false);
+});
+it.each([1,3])('power rewards enter the controller round total, not the attack: %i',n=>{
+ const j=JSON.parse(readFileSync(new URL('./servant.bb.extra-draft.json',import.meta.url),'utf8')),pack=loadAuthoringJson(j);expect(pack.report).toEqual([]);const lib=JSON.parse(readFileSync(new URL('../data/generated/fd-playtest-v1.content-library.json',import.meta.url),'utf8')).rules.cards;for(const id of ['card.cardb1','basic.luck'])pack.cards[id]=lib[id];
+ const s=createSeededGameState({activeSeats:[1,2,3,4]});s.cards=[];s.players[0].locationId='shinto';s.round.activePhase='action';s.round.prioritySeat=1;initializeAbilityRuntime(s,pack);
+ s.cards.push({instanceId:'slot',definitionId:j.cards[1].id,ownerPlayerId:'p1',controllerPlayerId:'p1',zone:'attack_area',visibility:{scope:'public'}});s.abilityRuntime!.cardState.slot={active:true,faceDown:false,playedRound:s.round.roundNumber};
+ for(const [i,id] of ['card.cardb1','card.cardb1','card.cardb1','card.cardb1'].entries()){const actor='p'+(i+1);s.cards.push({instanceId:'c'+i,definitionId:id,ownerPlayerId:actor,controllerPlayerId:actor,zone:'hand',visibility:{scope:'owner_only',ownerPlayerId:actor}});}
+ const before=s.players[0].mana,vp=s.players[0].vp;const choose=(ids:string[])=>dispatchAbilityCommand(s,'p1',{type:'choose_target',decisionId:s.abilityRuntime!.pendingDecision!.id,selectedIds:ids});
+ expect(dispatchAbilityCommand(s,'p1',{type:'activate_ability',cardInstanceId:'slot',abilityId:'bb.slot.roll'}).rejection).toBeUndefined();expect(choose(n===1?['p1']:['p1','p3','p4']).rejection).toBeUndefined();expect(roundTotalPowerAdjustment(s,'p1')).toBe(2*n);expect(calculateCardPower(s,'slot').value).toBe(5);s.abilityRuntime!.cardState.slot.active=false;expect(roundTotalPowerAdjustment(s,'p1')).toBe(2*n);expect(s.players[0].vp).toBe(vp+(n===3?3:0));advanceAbilityPhase(s,'round_start',s.round.roundNumber+1);expect(roundTotalPowerAdjustment(s,'p1')).toBe(0);
+});

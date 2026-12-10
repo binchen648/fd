@@ -1,0 +1,421 @@
+{
+  "schemaVersion": "fd-card-authoring-v1",
+  "archiveType": "servant_skill_card_archive",
+  "id": "servant.saitou",
+  "name": "斋藤一",
+  "class": "Saber",
+  "deck": [
+    {
+      "cardId": "card.cardb1",
+      "source": "chm-extract/斋藤一.htm#overview"
+    },
+    {
+      "cardId": "card.cardb2",
+      "source": "chm-extract/斋藤一.htm#overview"
+    },
+    {
+      "cardId": "card.cardb2",
+      "source": "chm-extract/斋藤一.htm#overview"
+    },
+    {
+      "cardId": "card.cardb4",
+      "source": "chm-extract/斋藤一.htm#overview"
+    },
+    {
+      "cardId": "card.cardq1",
+      "source": "chm-extract/斋藤一.htm#overview"
+    },
+    {
+      "cardId": "card.cardq1",
+      "source": "chm-extract/斋藤一.htm#overview"
+    },
+    {
+      "cardId": "card.cardq2",
+      "source": "chm-extract/斋藤一.htm#overview"
+    },
+    {
+      "cardId": "card.cardq3",
+      "source": "chm-extract/斋藤一.htm#overview"
+    },
+    {
+      "cardId": "card.cardq4",
+      "source": "chm-extract/斋藤一.htm#overview"
+    },
+    {
+      "cardId": "card.cardluck",
+      "source": "chm-extract/斋藤一.htm#overview"
+    },
+    {
+      "cardId": "card.cardsurveil",
+      "source": "chm-extract/斋藤一.htm#overview"
+    },
+    {
+      "cardId": "card.cardsurveil",
+      "source": "chm-extract/斋藤一.htm#overview"
+    }
+  ],
+  "cards": [
+    {
+      "id": "servant.saitou.skill.sc-saitou-1",
+      "aliases": [
+        "sc_saitou_1"
+      ],
+      "legacyId": "sc_saitou_1",
+      "name": "对魔力",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.saitou"
+      },
+      "printedText": "宝具绽放-被动/战斗阶段：若你于本回合打出了你战斗中魔力消耗最高的宝具攻击，获得1点战果。\n若其消耗≥4，你额外获得1点战果。\n魔术抗性-战斗阶段：将与你位于同一战场的交战对手控制的魔法属性攻击威力设置为0。",
+      "cardFace": {
+        "typeLabel": "特殊",
+        "attributes": [
+          "特殊"
+        ],
+        "cost": 3,
+        "basePower": 3
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "id": "sc-saitou-1.noble-bloom",
+          "kind": "optional_trigger",
+          "printedClause": "宝具绽放-被动/战斗阶段：若你于本回合打出了你战斗中魔力消耗最高的宝具攻击，获得1点战果。\n若其消耗≥4，你额外获得1点战果。",
+          "activation": {
+            "phase": "combat",
+            "trigger": "after_battle_result_determined"
+          },
+          "responseWindow": {
+            "opens": "after_battle_result_determined"
+          },
+          "conditions": [
+            {
+              "type": "controller_played_highest_cost_noble_phantasm_in_battle_this_round"
+            },
+            {
+              "type": "or",
+              "conditions": [
+                {
+                  "type": "source_card_in_zone",
+                  "zone": "hand"
+                },
+                {
+                  "type": "source_card_in_zone",
+                  "zone": "skill"
+                },
+                {
+                  "type": "source_card_in_zone",
+                  "zone": "attack_area"
+                }
+              ]
+            }
+          ],
+          "limit": {
+            "type": "per_round",
+            "uses": 1,
+            "scope": "this_card"
+          },
+          "effects": [
+            {
+              "type": "branch",
+              "branches": [
+                {
+                  "if": {
+                    "type": "highest_cost_noble_phantasm_cost_at_least",
+                    "value": 4
+                  },
+                  "then": [
+                    {
+                      "type": "adjust_victory_points",
+                      "player": "controller",
+                      "amount": 2
+                    }
+                  ]
+                },
+                {
+                  "else": [
+                    {
+                      "type": "adjust_victory_points",
+                      "player": "controller",
+                      "amount": 1
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "sc-saitou-1.magic-resistance",
+          "kind": "phase_action",
+          "printedClause": "魔术抗性-战斗阶段：将与你位于同一战场的交战对手控制的魔法属性攻击威力设置为0。",
+          "activation": {
+            "phase": "combat",
+            "opens": "controller_combat_action_window",
+            "requiresSourceState": "active"
+          },
+          "ruleModifiers": [
+            {
+              "id": "set_engaged_opponent_magic_attack_power_zero",
+              "printedClause": "魔术抗性-战斗阶段：将与你位于同一战场的交战对手控制的魔法属性攻击威力设置为0。",
+              "type": "combat_power_modifier",
+              "operation": "set",
+              "rule": "attack.currentPower",
+              "scope": {
+                "controller": "engaged_opponents_same_battlefield",
+                "object": "attack_card",
+                "constraints": [
+                  {
+                    "type": "has_attribute",
+                    "attribute": "魔术"
+                  }
+                ]
+              },
+              "value": 0,
+              "lifecycle": {
+                "duration": "this_round"
+              }
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/斋藤一.htm",
+        "imagePath": "chm-extract/ScreenShot_2025-10-31_183120_208.png",
+        "imageIndex": 3,
+        "reviewedAgainstImage": true,
+        "imageSha256": "230c8144285717e01a3ad67977022cd463136456d0887885f14d3fa5b104516b",
+        "printedTextSha256": "b2b1bc7cdbc3adce79362de44635ed871f652c60e3b5abe691a07e26458a8d05",
+        "sourceKind": "CHM"
+      }
+    },
+    {
+      "id": "servant.saitou.skill.sc-saitou-2",
+      "name": "诚之旗",
+      "aliases": [
+        "sc_saitou_2"
+      ],
+      "legacyId": "sc_saitou_2",
+      "owner": {
+        "type": "servant",
+        "id": "servant.saitou"
+      },
+      "cardType": "servant_skill",
+      "printedText": "【真名解放】\n行动阶段：抽2张牌并展示你的手牌。免费正面打出所有因此效果展示的基础力量和敏捷攻击，然后关闭你所有的基础力量或敏捷攻击。",
+      "cardFace": {
+        "typeLabel": "宝具",
+        "attributes": [
+          "宝具"
+        ],
+        "cost": 3,
+        "basePower": 0
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "id": "sc-saitou-2.true-name-release",
+          "kind": "declaration_reveal",
+          "printedClause": "【真名解放】",
+          "activation": {
+            "trigger": "on_use_declared",
+            "requiresSourceState": "active"
+          },
+          "effects": [
+            {
+              "type": "reveal_information",
+              "subject": "controller.servant",
+              "scope": "servant_package"
+            }
+          ],
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "sc-saitou-2.flag",
+          "kind": "phase_action",
+          "printedClause": "行动阶段：抽2张牌并展示你的手牌。免费正面打出所有因此效果展示的基础力量和敏捷攻击，然后关闭你所有的基础力量或敏捷攻击。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window",
+            "requiresSourceState": "active"
+          },
+          "targets": [
+            {
+              "id": "self",
+              "type": "player",
+              "selector": "controller",
+              "selection": "all",
+              "count": {
+                "min": 1,
+                "max": 1
+              }
+            }
+          ],
+          "effects": [
+            {
+              "type": "draw_cards",
+              "count": 2
+            },
+            {
+              "type": "reveal_hands",
+              "targetRef": "self",
+              "bind": "shown"
+            },
+            {
+              "type": "play_shown_matching_basics_then_close",
+              "binding": "shown",
+              "attributes": [
+                "力量",
+                "迅捷"
+              ]
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/斋藤一.htm",
+        "imagePath": "chm-extract/ScreenShot_2025-10-31_212917_437.png",
+        "imageIndex": 2,
+        "reviewedAgainstImage": true,
+        "imageSha256": "c3d72f2c7e385d1bc8e80ff21004b1517ad1cb0a43c6d3f7507434cd7e8c3bb7",
+        "printedTextSha256": "70fa79309f3e01d4c56d853660eca881b0730d26a6704718f6b0bbc2344ca8ea",
+        "sourceKind": "CHM"
+      }
+    },
+    {
+      "id": "servant.saitou.skill.sc-saitou-3",
+      "aliases": [
+        "sc_saitou_3"
+      ],
+      "legacyId": "sc_saitou_3",
+      "name": "无形",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.saitou"
+      },
+      "printedText": "拔刀自如－被动/战斗阶段：若你控制基础敏捷攻击，将所有未与你控制至少一张与你相同基础敏捷攻击的交战对手的敏捷攻击威力变为0。\n你可以支付3点魔力，将拔刀自如中的“敏捷”更改为“力量”，重复发动一次本效果（即使未发动过）。",
+      "cardFace": {
+        "typeLabel": "被动",
+        "attributes": []
+      },
+      "playTiming": {
+        "mode": "ability_only"
+      },
+      "playRequirements": [],
+      "abilities": [
+        {
+          "id": "sc-saitou-3.quick",
+          "kind": "phase_action",
+          "printedClause": "拔刀自如－被动/战斗阶段：若你控制基础敏捷攻击，将所有未与你控制至少一张与你相同基础敏捷攻击的交战对手的敏捷攻击威力变为0。",
+          "activation": {
+            "phase": "combat",
+            "opens": "controller_combat_action_window"
+          },
+          "conditions": [
+            {
+              "type": "source_card_in_zone",
+              "zone": "skill"
+            },
+            {
+              "type": "controller_has_active_basic_attribute",
+              "attribute": "迅捷"
+            }
+          ],
+          "limit": {
+            "type": "per_round",
+            "uses": 1,
+            "scope": "this_card"
+          },
+          "effects": [
+            {
+              "type": "zero_unmatched_basic_attribute_attacks",
+              "attribute": "迅捷"
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "sc-saitou-3.strength",
+          "kind": "phase_action",
+          "printedClause": "你可以支付3点魔力，将拔刀自如中的“敏捷”更改为“力量”，重复发动一次本效果（即使未发动过）。",
+          "activation": {
+            "phase": "combat",
+            "opens": "controller_combat_action_window"
+          },
+          "conditions": [
+            {
+              "type": "source_card_in_zone",
+              "zone": "skill"
+            },
+            {
+              "type": "controller_has_active_basic_attribute",
+              "attribute": "力量"
+            }
+          ],
+          "limit": {
+            "type": "per_round",
+            "uses": 1,
+            "scope": "this_card"
+          },
+          "cost": [
+            {
+              "type": "pay_mana",
+              "amount": 3
+            }
+          ],
+          "effects": [
+            {
+              "type": "zero_unmatched_basic_attribute_attacks",
+              "attribute": "力量"
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/斋藤一.htm",
+        "imagePath": "chm-extract/ScreenShot_2025-10-31_212923_293.png",
+        "imageIndex": 1,
+        "reviewedAgainstImage": true,
+        "imageSha256": "9d33f6419885416ffadc242b98616e78c2872abcc7fef6bef816b4aed3e8141a",
+        "printedTextSha256": "ea7892f4a5ac9fc4ced32955e9147ef1132087886abe5113989dd678f01f1096",
+        "sourceKind": "CHM"
+      }
+    }
+  ]
+}

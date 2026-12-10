@@ -1,4 +1,5 @@
 import type { GameState } from '../schema/game';
+import { namedServantForMeltCopy } from './meltryllis-copy-origin';
 import type { LocationId } from '../schema/location';
 
 export const ISHTAR='servant.ishtar';
@@ -23,9 +24,16 @@ export function ishtarMarker(s:GameState,defId:string,abilityId:string):boolean 
   a.activation.trigger==='while_active'&&a.execution.mode==='automatic'&&!a.effects.length&&!a.ruleModifiers.length);
 }
 export function crownSource(s:GameState,id:string) {
- if (!ishtarMarker(s,CROWN_CARD,CROWN_PASSIVE)||!s.players.some(p=>p.id===id&&p.status==='active'&&p.servantCardId===ISHTAR)) return;
+ const holder=s.players.find(p=>p.id===id&&p.status==='active');
+ if (!holder||!ishtarMarker(s,CROWN_CARD,CROWN_PASSIVE)) return;
  return s.cards.find(c=>c.definitionId===CROWN_CARD&&c.controllerPlayerId===id&&c.ownerPlayerId===id&&
+   holder.servantCardId===namedServantForMeltCopy(s,c,ISHTAR)&&
    ['hand','skill','attack_area','field'].includes(c.zone)&&!s.abilityRuntime?.cardState[c.instanceId]?.faceDown);
+}
+export function ishtarClaimSource(s:GameState,id:string,sourceId:string) {
+ const source=s.cards.find(c=>c.instanceId===sourceId&&c.definitionId===ISHTAR_NP&&
+   c.ownerPlayerId===id&&c.controllerPlayerId===id);
+ return source&&s.players.some(p=>p.id===id&&p.servantCardId===namedServantForMeltCopy(s,source,ISHTAR))?source:undefined;
 }
 export function validIshtarClaims(s:GameState):boolean {
  const rows=ishtarClaims(s);
@@ -33,8 +41,7 @@ export function validIshtarClaims(s:GameState):boolean {
  if(!rows||typeof rows!=='object'||Array.isArray(rows)) return false;
  return Object.entries(rows).every(([id,c])=>c&&typeof c==='object'&&
   Object.keys(c).every(k=>['round','sourceId','origin','target'].includes(k))&&c.round===s.round.roundNumber&&
-  s.players.some(p=>p.id===id&&p.servantCardId===ISHTAR&&!p.locationId)&&
-  s.cards.some(card=>card.instanceId===c.sourceId&&card.ownerPlayerId===id&&card.definitionId===ISHTAR_NP)&&
+  s.players.some(p=>p.id===id&&!p.locationId)&&!!ishtarClaimSource(s,id,c.sourceId)&&
   ishtarMarker(s,ISHTAR_NP,ISHTAR_DEPART)&&ishtarMarker(s,ISHTAR_NP,ISHTAR_CLAIM)&&
   s.map.locations.some(l=>l.id===c.origin)&&
   (c.target===undefined||s.map.locations.some(l=>l.id===c.target&&l.tags.includes('battlefield'))));

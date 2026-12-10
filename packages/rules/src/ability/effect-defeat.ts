@@ -1,6 +1,8 @@
 import { ECHO_HUNT, ECHO_HUNT_SETTLED, isPowerEchoAbility } from './power-echoes';
 import { isAcceptedOpponentManaOverflowDefeatAbility } from './mana-transaction-capability';
 import type { GameState } from '../schema/game';
+import type { LocationId } from '../schema/location';
+import { groupedAt } from './moon-merge';
 import { hasActiveRuleModifier } from './interpreter';
 import { dissolvedTemporarySource } from './temporary-attacks';
 import { isAcceptedDefeatAllEngagedOpponentsAbility } from './joint-battlefield-attack-capability';
@@ -16,7 +18,7 @@ export interface EffectDefeat {
 }
 
 export function immuneToEffectDefeat(state: GameState, playerId: string, battlefieldId: string): boolean {
-  return !!state.abilityRuntime && state.players.some(player => player.id === playerId && player.locationId === battlefieldId) &&
+  return !!state.abilityRuntime && state.players.some(player => player.id === playerId && groupedAt(state, player.locationId, battlefieldId as LocationId)) &&
     (state.abilityRuntime.effectDefeatImmunityRoundByPlayer?.[playerId] === state.round.roundNumber ||
       hasActiveRuleModifier(state, playerId, 'immune_to_defeat', 'add', { requireActivation: true }));
 }
@@ -29,7 +31,7 @@ export function hasEffectDefeat(state: GameState, playerId: string): boolean {
 
 export function effectDefeatedPlayerIds(state: GameState, battlefieldId: string): string[] {
   return state.players
-    .filter(player => player.locationId === battlefieldId && hasEffectDefeat(state, player.id))
+    .filter(player => groupedAt(state, player.locationId, battlefieldId as LocationId) && hasEffectDefeat(state, player.id))
     .map(player => player.id);
 }
 
@@ -37,7 +39,7 @@ function containsDefeatEffect(input: unknown): boolean {
   if (Array.isArray(input)) return input.some(containsDefeatEffect);
   if (!input || typeof input !== 'object') return false;
   const record = input as Record<string, unknown>;
-  return record.type === 'apply_defeat_status' ||
+  return record.type === 'apply_defeat_status' || record.type === 'arm_ceil_half_power_defeat' || record.type === 'departure_attack_or_defeat' ||
     record.type === 'drain_engaged_opponents_mana_or_defeat' ||
     record.type === 'defeat_and_close_attribute_controllers_at_battlefield' ||
     Object.values(record).some(containsDefeatEffect);

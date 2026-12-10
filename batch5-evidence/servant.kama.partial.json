@@ -1,0 +1,640 @@
+{
+  "schemaVersion": "fd-card-authoring-v1",
+  "archiveType": "servant_skill_card_archive",
+  "id": "servant.kama",
+  "name": "伽摩",
+  "class": "Assassin",
+  "deck": [
+    {
+      "cardId": "card.cardb1",
+      "source": "chm-extract/伽摩.htm#overview"
+    },
+    {
+      "cardId": "card.cardb2",
+      "source": "chm-extract/伽摩.htm#overview"
+    },
+    {
+      "cardId": "card.cardq1",
+      "source": "chm-extract/伽摩.htm#overview"
+    },
+    {
+      "cardId": "card.cardq2",
+      "source": "chm-extract/伽摩.htm#overview"
+    },
+    {
+      "cardId": "card.cardq4",
+      "source": "chm-extract/伽摩.htm#overview"
+    },
+    {
+      "cardId": "card.carda1",
+      "source": "chm-extract/伽摩.htm#overview"
+    },
+    {
+      "cardId": "card.carda2",
+      "source": "chm-extract/伽摩.htm#overview"
+    },
+    {
+      "cardId": "card.carda3",
+      "source": "chm-extract/伽摩.htm#overview"
+    },
+    {
+      "cardId": "card.carda3",
+      "source": "chm-extract/伽摩.htm#overview"
+    },
+    {
+      "cardId": "card.carda4",
+      "source": "chm-extract/伽摩.htm#overview"
+    },
+    {
+      "cardId": "card.cardluck",
+      "source": "chm-extract/伽摩.htm#overview"
+    },
+    {
+      "cardId": "card.cardluck",
+      "source": "chm-extract/伽摩.htm#overview"
+    }
+  ],
+  "cards": [
+    {
+      "id": "servant.kama.skill.sc-kama-1",
+      "name": "持爱却枯，无恋也",
+      "aliases": [
+        "sc_kama_1"
+      ],
+      "legacyId": "sc_kama_1",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.kama"
+      },
+      "printedText": "无形者-残留：于你的行动阶段选择下列一项效果：\n1.获得3点合计威力。　2.沿着箭头移动至多两个地点。\n3.同一地点的所有玩家失去2点魔力。　4.关闭此牌。\n此效果每回合仅可触发一次。每个选项在此牌关闭前仅可被选择一次。",
+      "cardFace": {
+        "attributes": [
+          "迅捷"
+        ],
+        "cost": 1,
+        "basePower": 2
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/伽摩.htm",
+        "imagePath": "chm-extract/ScreenShot_2025-11-01_213824_302.png",
+        "imageIndex": 1,
+        "reviewedAgainstImage": true,
+        "imageSha256": "32c1372f37bf3acf751eb6220d6056f2233920b5a823dd33cf982a58279cbc64",
+        "printedTextSha256": "0578ff16edc423d1a43d979850481fc7441cb4b60b1e2a0252f95d05ac1f5b13",
+        "sourceKind": "CHM"
+      },
+      "abilities": [
+        {
+          "id": "sc-kama-1.residual",
+          "kind": "residual",
+          "printedClause": "残留",
+          "activation": {
+            "trigger": "on_card_played",
+            "opens": "immediate"
+          },
+          "lifecycle": {
+            "duration": "while_card_active",
+            "cleanup": "when_card_leaves_active_area"
+          },
+          "effects": [],
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "sc-kama-1.formless",
+          "kind": "phase_action",
+          "printedClause": "无形者-残留：于你的行动阶段选择下列一项效果：\n1.获得3点合计威力。　2.沿着箭头移动至多两个地点。\n3.同一地点的所有玩家失去2点魔力。　4.关闭此牌。\n此效果每回合仅可触发一次。每个选项在此牌关闭前仅可被选择一次。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window",
+            "requiresSourceState": "active"
+          },
+          "conditions": [
+            {
+              "type": "source_owned"
+            }
+          ],
+          "limit": {
+            "type": "per_round",
+            "scope": "this_card",
+            "uses": 1
+          },
+          "targets": [
+            {
+              "id": "formless_option",
+              "type": "choice",
+              "count": {
+                "min": 1,
+                "max": 1
+              },
+              "options": [
+                {
+                  "id": "power",
+                  "label": "获得3点合计威力",
+                  "conditions": [
+                    {
+                      "type": "source_card_value_exists",
+                      "id": "formless_power",
+                      "value": false
+                    }
+                  ]
+                },
+                {
+                  "id": "move",
+                  "label": "沿箭头移动至多两个地点",
+                  "conditions": [
+                    {
+                      "type": "source_card_value_exists",
+                      "id": "formless_move",
+                      "value": false
+                    }
+                  ]
+                },
+                {
+                  "id": "mana",
+                  "label": "同一地点的所有玩家失去2点魔力",
+                  "conditions": [
+                    {
+                      "type": "source_card_value_exists",
+                      "id": "formless_mana",
+                      "value": false
+                    }
+                  ]
+                },
+                {
+                  "id": "close",
+                  "label": "关闭此牌"
+                }
+              ]
+            },
+            {
+              "id": "destination",
+              "type": "location",
+              "count": {
+                "min": 0,
+                "max": 1
+              },
+              "constraints": [
+                {
+                  "type": "reachable_along_arrows",
+                  "maxSteps": 2
+                }
+              ]
+            },
+            {
+              "id": "local_players",
+              "type": "player",
+              "selector": "players_at_same_location",
+              "selection": "all",
+              "count": {
+                "min": 1,
+                "max": 7
+              }
+            }
+          ],
+          "effects": [
+            {
+              "type": "branch",
+              "branches": [
+                {
+                  "if": {
+                    "type": "choice_is",
+                    "choiceId": "formless_option",
+                    "value": "power"
+                  },
+                  "then": [
+                    {
+                      "type": "create_modifier",
+                      "modifier": {
+                        "type": "power_bonus",
+                        "aggregate": "total",
+                        "operation": "add",
+                        "amount": 3,
+                        "duration": "this_round",
+                        "scope": {
+                          "subject": "controller"
+                        },
+                        "cleanup": "modifier_only"
+                      }
+                    },
+                    {
+                      "type": "store_card_value",
+                      "id": "formless_power",
+                      "value": 1
+                    }
+                  ]
+                },
+                {
+                  "if": {
+                    "type": "choice_is",
+                    "choiceId": "formless_option",
+                    "value": "move"
+                  },
+                  "then": [
+                    {
+                      "type": "move_player",
+                      "to": "destination"
+                    },
+                    {
+                      "type": "store_card_value",
+                      "id": "formless_move",
+                      "value": 1
+                    }
+                  ]
+                },
+                {
+                  "if": {
+                    "type": "choice_is",
+                    "choiceId": "formless_option",
+                    "value": "mana"
+                  },
+                  "then": [
+                    {
+                      "type": "adjust_mana",
+                      "targetRef": "local_players",
+                      "amount": -2
+                    },
+                    {
+                      "type": "store_card_value",
+                      "id": "formless_mana",
+                      "value": 1
+                    }
+                  ]
+                },
+                {
+                  "if": {
+                    "type": "choice_is",
+                    "choiceId": "formless_option",
+                    "value": "close"
+                  },
+                  "then": [
+                    {
+                      "type": "close_source_card"
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "servant.kama.skill.sc-kama-3",
+      "aliases": [
+        "sc_kama_3"
+      ],
+      "legacyId": "sc_kama_3",
+      "name": "气息遮断",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.kama"
+      },
+      "printedText": "刺杀-战斗阶段：战力结算后，如果你满足以下条件，令战力最高的所有交战对手【败北】：\n1.你的战力低于战力最高的所有交战对手。\n2.没有除战力最高的交战对手外其他战力高于你的交战对手。\n3.此战斗有3名及以上的参与者。",
+      "cardFace": {
+        "typeLabel": "迅捷",
+        "attributes": [
+          "迅捷"
+        ],
+        "cost": 3,
+        "basePower": 4
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "id": "sc-kama-3.presence-concealment",
+          "kind": "optional_trigger",
+          "printedClause": "刺杀-战斗阶段：战力结算后，如果你满足以下条件，令战力最高的所有交战对手【败北】：\n1.你的战力低于战力最高的所有交战对手。\n2.没有除战力最高的交战对手外其他战力高于你的交战对手。\n3.此战斗有3名及以上的参与者。",
+          "activation": {
+            "phase": "combat",
+            "trigger": "after_battle_power_calculated",
+            "requiresSourceState": "active"
+          },
+          "conditions": [
+            {
+              "type": "controller_strict_second_battle_power"
+            }
+          ],
+          "targets": [],
+          "effects": [
+            {
+              "type": "defeat_highest_power_opponents"
+            }
+          ],
+          "cost": [],
+          "creates": [],
+          "ruleModifiers": [],
+          "lifecycle": {},
+          "responseWindow": {
+            "opens": "post_power_response",
+            "order": "turn_order",
+            "passBehavior": "decline_this_window"
+          },
+          "limit": {
+            "type": "per_round",
+            "uses": 1,
+            "scope": "this_card"
+          },
+          "visibility": {},
+          "execution": {
+            "mode": "automatic"
+          }
+        }
+      ],
+      "phase3Evidence": {
+        "f1Commit": "59f145434695d29bdd17e4cb3adc887e84182377",
+        "f1SourceReferences": [
+          {
+            "kind": "chm",
+            "document": "FD全卡图鉴V2.0.chm",
+            "category": "servant/english",
+            "page": "伽摩.htm",
+            "locator": "从者/暗匿者/英文版/伽摩.htm"
+          },
+          {
+            "kind": "development-image",
+            "document": "Fate_Domination-开发版",
+            "category": "servant",
+            "page": "images/servants/伽摩.png",
+            "locator": "servant.kama/伽摩"
+          }
+        ],
+        "f1ClauseSources": [
+          {
+            "document": "src/content/generated/legacy-content.json",
+            "locator": "servants[133].skills[2].text#line=1",
+            "sha256": "ee2d737d979d2141319a55ff72d275847a90be89e5173c3f5030e2083d4dc4cb"
+          },
+          {
+            "document": "src/content/generated/legacy-content.json",
+            "locator": "servants[133].skills[2].text#line=2",
+            "sha256": "1e518f04fe63700d7a456ca83de546eb681dd9993f483be7598e5bdac7830b25"
+          },
+          {
+            "document": "src/content/generated/legacy-content.json",
+            "locator": "servants[133].skills[2].text#line=3",
+            "sha256": "0484d7c0b9f4cef66623fdfe67831240d883b04f3203f2acc7e2d6151c2a8217"
+          },
+          {
+            "document": "src/content/generated/legacy-content.json",
+            "locator": "servants[133].skills[2].text#line=4",
+            "sha256": "1f105508aace520b9a8b6703d50633c174f754856c10c4040b05570cfca0b871"
+          }
+        ],
+        "sourceTextSha256": "29b3f6c71d8bc5eb6f004d930e5b753f44ee766fb2e47ea6b9f0d89f5fa9643f",
+        "referenceStaticMetadata": {
+          "commit": "b2f9fa15fba07c63530bbf4612b03b8b704755f9",
+          "legacySkillId": "sc_kama_3",
+          "cost": 3,
+          "basePower": 4,
+          "legacyRequirement": 3,
+          "typeLabel": "迅捷"
+        },
+        "canonicalSkillZoneManaRequirement": {
+          "value": 8,
+          "authority": "final_rules_9.4",
+          "note": "Legacy requirement is retained as evidence metadata only."
+        },
+        "acceptedContracts": {
+          "presenceConcealment": "P3-R35/FB2-12"
+        }
+      },
+      "source": {
+        "htmPath": "chm-extract/伽摩.htm",
+        "imagePath": "chm-extract/ScreenShot_2025-10-30_192723_203.png",
+        "imageIndex": 2,
+        "reviewedAgainstImage": true,
+        "imageSha256": "a3d64f0d01da5ee20bf6946ace623282a018ae4e5a9a2d206f3392158a43a82b",
+        "printedTextSha256": "29b3f6c71d8bc5eb6f004d930e5b753f44ee766fb2e47ea6b9f0d89f5fa9643f",
+        "sourceKind": "CHM"
+      }
+    },
+    {
+      "id": "servant.kama.skill.sc-kama-2",
+      "name": "以恋焦炙，因爱也",
+      "aliases": [
+        "sc_kama_2"
+      ],
+      "legacyId": "sc_kama_2",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.kama"
+      },
+      "printedText": "【真名解放】\n欲望的宇宙-残留：当你位于战场时，若一名对手进入了不是你所在的战场的非魔术工房地点，偷取其1点战果并于回合结束时关闭此牌。",
+      "cardFace": {
+        "attributes": [
+          "魔术",
+          "宝具"
+        ],
+        "typeLabel": "宝具",
+        "cost": 3,
+        "basePower": 4
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [],
+      "abilities": [
+        {
+          "id": "sc-kama-2.true-name-release",
+          "kind": "declaration_reveal",
+          "printedClause": "【真名解放】",
+          "activation": {
+            "trigger": "on_use_declared",
+            "requiresSourceState": "active"
+          },
+          "effects": [
+            {
+              "type": "reveal_information",
+              "subject": "controller.servant",
+              "scope": "servant_package"
+            }
+          ],
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "sc-kama-2.residual",
+          "kind": "residual",
+          "printedClause": "残留",
+          "activation": {
+            "trigger": "on_card_played",
+            "opens": "immediate"
+          },
+          "lifecycle": {
+            "duration": "while_card_active",
+            "cleanup": "when_card_leaves_active_area"
+          },
+          "effects": [],
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "sc-kama-2.desire",
+          "kind": "forced_trigger",
+          "printedClause": "欲望的宇宙-残留：当你位于战场时，若一名对手进入了不是你所在的战场的非魔术工房地点，偷取其1点战果并于回合结束时关闭此牌。",
+          "activation": {
+            "trigger": "after_controller_enters_location",
+            "requiresSourceState": "active"
+          },
+          "conditions": [
+            {
+              "type": "source_owned"
+            },
+            {
+              "type": "event_player_is_opponent"
+            },
+            {
+              "type": "exists_target",
+              "targetRef": "entering_opponent"
+            }
+          ],
+          "targets": [
+            {
+              "id": "entering_opponent",
+              "type": "player",
+              "selector": "moving_opponent_at_other_non_workshop",
+              "selection": "all",
+              "count": {
+                "min": 1,
+                "max": 1
+              }
+            }
+          ],
+          "effects": [
+            {
+              "type": "steal_vp",
+              "target": "entering_opponent",
+              "amount": 1
+            },
+            {
+              "type": "store_card_value",
+              "id": "desire_close_armed",
+              "value": 1
+            }
+          ],
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "sc-kama-2.desire-deployment",
+          "kind": "forced_trigger",
+          "printedClause": "欲望的宇宙-残留：当你位于战场时，若一名对手进入了不是你所在的战场的非魔术工房地点，偷取其1点战果并于回合结束时关闭此牌。",
+          "activation": {
+            "trigger": "after_player_deployed_to_location",
+            "requiresSourceState": "active"
+          },
+          "conditions": [
+            {
+              "type": "source_owned"
+            },
+            {
+              "type": "event_player_is_opponent"
+            },
+            {
+              "type": "exists_target",
+              "targetRef": "entering_opponent"
+            }
+          ],
+          "targets": [
+            {
+              "id": "entering_opponent",
+              "type": "player",
+              "selector": "moving_opponent_at_other_non_workshop",
+              "selection": "all",
+              "count": {
+                "min": 1,
+                "max": 1
+              }
+            }
+          ],
+          "effects": [
+            {
+              "type": "steal_vp",
+              "target": "entering_opponent",
+              "amount": 1
+            },
+            {
+              "type": "store_card_value",
+              "id": "desire_close_armed",
+              "value": 1
+            }
+          ],
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "sc-kama-2.close-at-round-end",
+          "kind": "forced_trigger",
+          "printedClause": "并于回合结束时关闭此牌",
+          "activation": {
+            "trigger": "round_end",
+            "requiresSourceState": "active"
+          },
+          "conditions": [
+            {
+              "type": "source_card_value_exists",
+              "id": "desire_close_armed",
+              "value": true
+            }
+          ],
+          "effects": [
+            {
+              "type": "close_source_card"
+            }
+          ],
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/伽摩.htm",
+        "imagePath": "chm-extract/ScreenShot_2025-11-01_213819_078.png",
+        "imageIndex": 3,
+        "reviewedAgainstImage": true,
+        "imageSha256": "7093779b424ab354410c2db56d1338456c977886a7ba311f28fa6b7b4ef83e43",
+        "printedTextSha256": "212ba26db3d5f5cc2759a34e5092f0a8a055a4d20c93bd444daa79335c845fb2",
+        "sourceKind": "CHM"
+      }
+    }
+  ]
+}

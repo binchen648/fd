@@ -1,0 +1,82 @@
+{
+  "id": "servant.saitou",
+  "sourcePage": "斋藤一.htm",
+  "overview": {
+    "file": "ScreenShot_2025-10-31_212911_805.png",
+    "sha256": "f0dd82a9f0919cd89ffed0f4f02edc49ba78285c96db914449e7f413840b951f"
+  },
+  "deck": [
+    "card.cardb1",
+    "card.cardb2",
+    "card.cardb2",
+    "card.cardb4",
+    "card.cardq1",
+    "card.cardq1",
+    "card.cardq2",
+    "card.cardq3",
+    "card.cardq4",
+    "card.cardluck",
+    "card.cardsurveil",
+    "card.cardsurveil"
+  ],
+  "cards": [
+    {
+      "name": "无形",
+      "printedText": "拔刀自如－被动/战斗阶段：若你控制基础敏捷攻击，将所有未与你控制至少一张与你相同基础敏捷攻击的交战对手的敏捷攻击威力变为0。\n你可以支付3点魔力，将拔刀自如中的“敏捷”更改为“力量”，重复发动一次本效果（即使未发动过）。",
+      "cost": null,
+      "basePower": null,
+      "source": {
+        "htmPath": "chm-extract/斋藤一.htm",
+        "imagePath": "chm-extract/ScreenShot_2025-10-31_212923_293.png",
+        "imageIndex": 1,
+        "reviewedAgainstImage": true,
+        "imageSha256": "9d33f6419885416ffadc242b98616e78c2872abcc7fef6bef816b4aed3e8141a",
+        "printedTextSha256": "ea7892f4a5ac9fc4ced32955e9147ef1132087886abe5113989dd678f01f1096",
+        "sourceKind": "CHM"
+      }
+    },
+    {
+      "name": "对魔力",
+      "printedText": "宝具绽放-被动/战斗阶段：若你于本回合打出了你战斗中魔力消耗最高的宝具攻击，获得1点战果。\n若其消耗≥4，你额外获得1点战果。\n魔术抗性-战斗阶段：将与你位于同一战场的交战对手控制的魔法属性攻击威力设置为0。",
+      "cardFace": {
+        "typeLabel": "特殊",
+        "attributes": [
+          "特殊"
+        ],
+        "cost": 3,
+        "basePower": 3
+      },
+      "source": {
+        "htmPath": "chm-extract/斋藤一.htm",
+        "imagePath": "chm-extract/ScreenShot_2025-10-31_183120_208.png",
+        "imageIndex": 3,
+        "reviewedAgainstImage": true,
+        "imageSha256": "230c8144285717e01a3ad67977022cd463136456d0887885f14d3fa5b104516b",
+        "printedTextSha256": "b2b1bc7cdbc3adce79362de44635ed871f652c60e3b5abe691a07e26458a8d05",
+        "sourceKind": "CHM"
+      }
+    },
+    {
+      "name": "诚之旗",
+      "printedText": "【真名解放】\n行动阶段：抽2张牌并展示你的手牌。免费正面打出所有因此效果展示的基础力量和敏捷攻击，然后关闭你所有的基础力量或敏捷攻击。",
+      "cardFace": {
+        "typeLabel": "宝具",
+        "attributes": [
+          "宝具"
+        ],
+        "cost": 3,
+        "basePower": 0
+      },
+      "source": {
+        "htmPath": "chm-extract/斋藤一.htm",
+        "imagePath": "chm-extract/ScreenShot_2025-10-31_212917_437.png",
+        "imageIndex": 2,
+        "reviewedAgainstImage": true,
+        "imageSha256": "c3d72f2c7e385d1bc8e80ff21004b1517ad1cb0a43c6d3f7507434cd7e8c3bb7",
+        "printedTextSha256": "70fa79309f3e01d4c56d853660eca881b0730d26a6704718f6b0bbc2344ca8ea",
+        "sourceKind": "CHM"
+      }
+    }
+  ],
+  "candidateStatus": "partial_not_registered"
+}

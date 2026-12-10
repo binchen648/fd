@@ -1,3 +1,4 @@
+import {groupLocation,groupedAt} from '../ability/moon-merge';
 import { movementLockAt } from '../ability/movement-locks';
 import {releaseTerrain} from '../ability/terrain-state';
 import type { GameState } from "../schema/game";
@@ -272,7 +273,8 @@ function isPlayerEngaged(state: GameState, playerId: string): boolean {
     return false;
   }
 
-  const location = getLocationById(state.map, state.locationConfig, player.locationId);
+  const field = groupLocation(state, player.locationId);
+  const location = getLocationById(state.map, state.locationConfig, field);
   if (!location?.tags.includes("battlefield")) {
     return false;
   }
@@ -281,7 +283,7 @@ function isPlayerEngaged(state: GameState, playerId: string): boolean {
     (entry) =>
       entry.id !== playerId &&
       entry.status === "active" &&
-      entry.locationId === player.locationId,
+      groupedAt(state, entry.locationId, field),
   );
 }
 

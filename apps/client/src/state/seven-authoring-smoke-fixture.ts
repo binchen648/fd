@@ -419,6 +419,7 @@ function actionLabel(action: LegalAction, rawCards?: MatchSession['rawCards'], s
   if (action.type === 'confirm_staged_attack') return '确认打出攻击区';
   if (action.type === 'cancel_staged_attack') return '取消待确认攻击';
   if (action.type === 'play_card') return action.faceDown ? '盖放此牌' : '打出此牌';
+  if (action.type === 'use_ruler_seal_binding') return '使用裁决者令咒';
   if (action.type === 'activate_ability') return `发动能力 ${action.abilityId}`;
   if (action.type === 'choose_target') return '选择目标';
   if (action.type === 'resolve_response') {

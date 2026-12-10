@@ -1,3 +1,4 @@
+import { PublicRulerSealGuide } from '../../components/PublicRulerSealGuide';
 import { FdImage } from '../../components/FdImage';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createMatchRoom, restoreMatchRoom, type MatchRoom } from '@fd/rules/match-room';
@@ -1626,6 +1627,7 @@ export function V3LiveRuntimeTable({
             <span className="v3-round-pennant__label">R{vm.round}</span>
             <span className="v3-round-pennant__phase">{vm.phase.slice(0, 4)}</span>
           </div>
+          <PublicRulerSealGuide players={fixture.players} />
           {vm.situation && (
             <button
               type="button"

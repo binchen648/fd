@@ -1,0 +1,1360 @@
+{
+  "taskId": "FD-B5-21",
+  "base": "de85402a7ff8693ebb3be39e66d57eee2666024f",
+  "scope": "Isolated fifth batch; all candidates excluded from Batch 4 default pack. Reference only as deck cross-check and locating lead; do not treat unreviewed assets as confirmed.",
+  "rows": [
+    {
+      "id": "servant.corday",
+      "name": "夏洛特·科黛",
+      "className": "Assassin",
+      "sourcePage": "夏洛特·科黛.htm",
+      "assetCandidates": [
+        {
+          "file": "ScreenShot_2025-11-01_213458_975.png",
+          "sha256": "5c471c0455d99efc97bdd28e74a78571c2cf63f396814df6970d894a3e0e0ec4"
+        },
+        {
+          "file": "ScreenShot_2025-11-01_213509_968.png",
+          "sha256": "27b404bf4d6fb61df1fd5de311dac7b9f675b103ccbe1040c7d786693c8fe7bc"
+        },
+        {
+          "file": "ScreenShot_2025-10-30_192723_203.png",
+          "sha256": "a3d64f0d01da5ee20bf6946ace623282a018ae4e5a9a2d206f3392158a43a82b"
+        },
+        {
+          "file": "ScreenShot_2025-11-01_213504_407.png",
+          "sha256": "994829d3db158bcacd9e476b8de0abc7d42e3e6590ba44f4e667632ddbc7f1c6"
+        }
+      ],
+      "referenceDeck": [
+        "card.cardb1",
+        "card.cardb1",
+        "card.cardb2",
+        "card.cardq1",
+        "card.cardq1",
+        "card.cardq2",
+        "card.cardq2",
+        "card.cardq4",
+        "card.cardluck",
+        "card.cardluck",
+        "card.cardsurveil",
+        "card.cardsurveil"
+      ],
+      "referenceOnlySkillIds": [
+        "servant.corday.skill.sc-corday-1",
+        "servant.corday.skill.sc-corday-2",
+        "servant.corday.skill.sc-corday-3"
+      ],
+      "existingSkillIds": [
+        "servant.corday.skill.sc-corday-1"
+      ],
+      "originalVerified": true,
+      "phase": "candidate_pack_verified",
+      "printedDeck": {
+        "strength": [
+          2,
+          2,
+          3
+        ],
+        "agility": [
+          2,
+          2,
+          3,
+          3,
+          5
+        ],
+        "magecraft": [],
+        "named": [
+          "basic.luck",
+          "basic.luck",
+          "basic.surveil",
+          "basic.surveil"
+        ]
+      },
+      "verifiedSkillImages": {
+        "sc-corday-1": "ScreenShot_2025-10-30_192723_203.png",
+        "sc-corday-2": "ScreenShot_2025-11-01_213509_968.png",
+        "sc-corday-3": "ScreenShot_2025-11-01_213504_407.png"
+      },
+      "verifiedRuntime": "12/12 directed regressions; native MatchSession scoring and signed round-trip; 7 masters, 81 servants, 20 events, 0 blockers; default production pack unchanged."
+    },
+    {
+      "id": "servant.bedivere",
+      "name": "贝狄威尔",
+      "className": "Saber",
+      "sourcePage": "贝狄威尔.htm",
+      "assetCandidates": [
+        {
+          "file": "ScreenShot_2025-10-31_183612_751.png",
+          "sha256": "731a89e75aacaa83c8a42aa5920dc0b1173ae2ecd66f32e826c8cccf1c2892b9"
+        },
+        {
+          "file": "ScreenShot_2025-10-31_183617_463.png",
+          "sha256": "fb607f1f509e1ae1cc5c7df3d532bc04c9aa459539a89d506e08016ae4bc718e"
+        },
+        {
+          "file": "ScreenShot_2025-10-31_183120_208.png",
+          "sha256": "230c8144285717e01a3ad67977022cd463136456d0887885f14d3fa5b104516b"
+        },
+        {
+          "file": "ScreenShot_2025-10-31_183622_479.png",
+          "sha256": "c120b44af3d9f43d8c2d4ef8a6e33c98a74955bae45b58dc37db224e776fe20f"
+        }
+      ],
+      "referenceDeck": [
+        "card.cardb3",
+        "card.cardb3",
+        "card.cardq1",
+        "card.cardq2",
+        "card.cardq2",
+        "card.cardq3",
+        "card.cardq4",
+        "card.cardq4",
+        "card.carda2",
+        "card.cardluck",
+        "card.cardsurveil",
+        "card.cardsurveil"
+      ],
+      "referenceOnlySkillIds": [
+        "servant.bedivere.skill.sc-bedivere-1",
+        "servant.bedivere.skill.sc-bedivere-2",
+        "servant.bedivere.skill.sc-bedivere-3"
+      ],
+      "existingSkillIds": [
+        "servant.bedivere.skill.sc-bedivere-1"
+      ],
+      "originalVerified": true,
+      "phase": "candidate_pack_verified",
+      "printedDeck": {
+        "strength": [
+          4,
+          4
+        ],
+        "agility": [
+          2,
+          3,
+          3,
+          4,
+          5,
+          5
+        ],
+        "magecraft": [
+          3
+        ],
+        "named": [
+          "basic.luck",
+          "basic.surveil",
+          "basic.surveil"
+        ]
+      },
+      "verifiedSkillImages": {
+        "sc-bedivere-1": "ScreenShot_2025-10-31_183120_208.png",
+        "sc-bedivere-2": "ScreenShot_2025-10-31_183617_463.png",
+        "sc-bedivere-3": "ScreenShot_2025-10-31_183622_479.png"
+      },
+      "verifiedRuntime": "13 direct regressions; 41/41 focused tests across Batch 5 and shared consumers. Candidate pack 7/82/20/0; production unchanged."
+    },
+    {
+      "id": "servant.napoleon",
+      "name": "拿破仑",
+      "className": "Archer",
+      "sourcePage": "拿破仑.htm",
+      "assetCandidates": [
+        {
+          "file": "ScreenShot_2025-11-01_155502_611.png",
+          "sha256": "ba2c4b9f1c677470f2f759e25c5c424af2846d52a77ea71687dc8587de0860f5"
+        },
+        {
+          "file": "ScreenShot_2025-11-01_155507_692.png",
+          "sha256": "ed9fd58d14f28ac5d32b720a489754253b83b401c8d6c9663e90e2ccf8317dc0"
+        },
+        {
+          "file": "ScreenShot_2025-10-30_192733_130.png",
+          "sha256": "ed44780ea7dd9ed5d4d6738a848992fa31f09e16d49deb686c17740562a0e934"
+        },
+        {
+          "file": "ScreenShot_2025-11-01_155513_523.png",
+          "sha256": "c1e3822d2bc4fa4cb9a33a3022c22eeb57f989e9e447d3b4bc25d0d05c12b031"
+        }
+      ],
+      "referenceDeck": [
+        "card.cardb1",
+        "card.cardb1",
+        "card.cardb2",
+        "card.cardb3",
+        "card.cardb4",
+        "card.cardb4",
+        "card.cardq1",
+        "card.cardq2",
+        "card.cardq4",
+        "card.cardluck",
+        "card.cardsurveil",
+        "card.cardpreparation"
+      ],
+      "referenceOnlySkillIds": [
+        "servant.napoleon.skill.sc-napoleon-1",
+        "servant.napoleon.skill.sc-napoleon-2",
+        "servant.napoleon.skill.sc-napoleon-3"
+      ],
+      "existingSkillIds": [
+        "servant.napoleon.skill.sc-napoleon-3"
+      ],
+      "originalVerified": true,
+      "phase": "candidate_pack_verified",
+      "printedDeck": {
+        "strength": [
+          2,
+          2,
+          3,
+          4,
+          5,
+          5
+        ],
+        "agility": [
+          2,
+          3,
+          5
+        ],
+        "magecraft": [],
+        "named": [
+          "basic.luck",
+          "basic.surveil",
+          "basic.preparation"
+        ]
+      },
+      "verifiedSkillImages": {
+        "sc-napoleon-1": "ScreenShot_2025-11-01_155507_692.png",
+        "sc-napoleon-2": "ScreenShot_2025-11-01_155513_523.png",
+        "sc-napoleon-3": "ScreenShot_2025-10-30_192733_130.png"
+      },
+      "verifiedRuntime": "14/14 Napoleon targeted checks, including real independent action battle and signed payment/settlement restore. 63/63 candidate and shared regression checks, root tsc passes. Candidate 7/83/20/0; default pack unchanged."
+    },
+    {
+      "id": "servant.gawain",
+      "name": "高文",
+      "className": "Saber",
+      "sourcePage": "高文.htm",
+      "assetCandidates": [
+        {
+          "file": "ScreenShot_2025-10-31_183525_479.png",
+          "sha256": "aa630cd594028ef0b00aef0662ad8060c654a7537c7c1706bb04a709f2857374"
+        },
+        {
+          "file": "ScreenShot_2025-10-31_183120_208.png",
+          "sha256": "230c8144285717e01a3ad67977022cd463136456d0887885f14d3fa5b104516b"
+        },
+        {
+          "file": "ScreenShot_2025-10-31_183529_920.png",
+          "sha256": "273af43d3e165d904b446639b90269411e9eb0575e30bde9f7241946843c9f40"
+        },
+        {
+          "file": "ScreenShot_2025-10-31_183534_872.png",
+          "sha256": "6b15de5031506d3852ca30d5490c0b29136ff8ec9a237f53a481e93fb1cc826d"
+        }
+      ],
+      "referenceDeck": [
+        "card.cardb1",
+        "card.cardb1",
+        "card.cardb2",
+        "card.cardb3",
+        "card.cardb4",
+        "card.cardq1",
+        "card.cardq2",
+        "card.cardq3",
+        "card.cardq4",
+        "card.carda2",
+        "card.cardluck",
+        "card.cardpreparation"
+      ],
+      "referenceOnlySkillIds": [
+        "servant.gawain.skill.sc-gawain-1",
+        "servant.gawain.skill.sc-gawain-2",
+        "servant.gawain.skill.sc-gawain-3"
+      ],
+      "existingSkillIds": [
+        "servant.gawain.skill.sc-gawain-3"
+      ],
+      "originalVerified": true,
+      "phase": "candidate_pack_verified",
+      "printedDeck": {
+        "strength": [
+          2,
+          2,
+          3,
+          4,
+          5
+        ],
+        "agility": [
+          2,
+          3,
+          4,
+          5
+        ],
+        "magecraft": [
+          3
+        ],
+        "named": [
+          "basic.luck",
+          "basic.preparation"
+        ]
+      },
+      "verifiedSkillImages": {
+        "sc-gawain-1": "ScreenShot_2025-10-31_183529_920.png",
+        "sc-gawain-2": "ScreenShot_2025-10-31_183534_872.png",
+        "sc-gawain-3": "ScreenShot_2025-10-31_183120_208.png"
+      },
+      "verifiedRuntime": "13 Gawain tests including native revealed-event Session and signed resume; the fifth-batch suite 75/75; root tsc; 7 masters/84 servants/20 events/0 blockers. No production manifest change."
+    },
+    {
+      "id": "servant.musashi",
+      "name": "宫本武藏",
+      "className": "Saber",
+      "sourcePage": "宫本武藏.htm",
+      "assetCandidates": [
+        {
+          "file": "ScreenShot_2025-10-29_171400_821.png",
+          "sha256": "0b8853ebd1a9caee70129f2329375232d3f660b839d523bb1794d320dc40a32c"
+        },
+        {
+          "file": "ScreenShot_2025-10-29_171414_173.png",
+          "sha256": "8c66ce79066493d62c0c5690a986ebd5b77d70d208cf5e84d2807e911c341caf"
+        },
+        {
+          "file": "ScreenShot_2025-10-29_171406_669.png",
+          "sha256": "324d5e5cba62b68aa49875ef4cd13d82bf5ed34188cf0a83e00376a8b9cd5b19"
+        },
+        {
+          "file": "ScreenShot_2025-10-29_171516_292.png",
+          "sha256": "92988e16a1bbdb52f2300b7260651467b975172c71b52128e9597091d6e7e962"
+        },
+        {
+          "file": "ScreenShot_2025-10-29_171527_557.png",
+          "sha256": "2848691329b4305654951c40d927fc49900977db727300177719c005827188ca"
+        },
+        {
+          "file": "ScreenShot_2025-10-29_171438_957.png",
+          "sha256": "c65cb3a6208a18329f1a65d4a0357c66677b126a23c4e9a401b08e2a6eb18580"
+        }
+      ],
+      "referenceDeck": [
+        "card.cardb1",
+        "card.cardb1",
+        "card.cardb2",
+        "card.cardb3",
+        "card.cardb4",
+        "card.cardq1",
+        "card.cardq2",
+        "card.cardq3",
+        "card.cardq4",
+        "card.cardq4",
+        "card.cardluck",
+        "card.cardsurveil"
+      ],
+      "referenceOnlySkillIds": [
+        "servant.musashi.skill.sc-musashi-1",
+        "servant.musashi.skill.sc-musashi-2",
+        "servant.musashi.skill.sc-musashi-3"
+      ],
+      "existingSkillIds": [
+        "servant.musashi.skill.sc-musashi-3"
+      ],
+      "originalVerified": true,
+      "phase": "candidate_pack_verified",
+      "originalSourceNote": "六张 CHM 原图：现有旧档对魔力及旧牌库不是此版，不接入。牌名与牌库见 musashi-original-evidence.json；此项不代表 runtime 验收。",
+      "verifiedDeck": [
+        "card.cardb1",
+        "card.cardb1",
+        "card.cardb4",
+        "card.cardb4",
+        "card.cardq1",
+        "card.cardq1",
+        "card.cardq4",
+        "card.cardq4",
+        "card.x-musashi-twin-flowers",
+        "card.x-musashi-twin-flowers",
+        "card.x-musashi-black-sun",
+        "card.x-musashi-black-sun"
+      ],
+      "verifiedClassName": "Saber",
+      "verifiedRuntime": "三技能与12张真实开局及签名恢复；金刚身、天元阴阳及前哨翻面、极意/登峰、五轮和黑日/双华，仅第五批本地候选。"
+    },
+    {
+      "id": "servant.izou",
+      "name": "冈田以藏",
+      "className": "Assassin",
+      "sourcePage": "冈田以藏.htm",
+      "assetCandidates": [
+        {
+          "file": "ScreenShot_2025-11-01_214127_423.png",
+          "sha256": "ef9a19d0d93327d69a7a013ce62a4516c2299056dace5c58772a117d63420610"
+        },
+        {
+          "file": "ScreenShot_2025-11-01_214132_071.png",
+          "sha256": "ab02c66c52c11db1330bed9b37580ddbb90e1560f72214d73ec4d09fcb203794"
+        },
+        {
+          "file": "ScreenShot_2025-10-30_192723_203.png",
+          "sha256": "a3d64f0d01da5ee20bf6946ace623282a018ae4e5a9a2d206f3392158a43a82b"
+        },
+        {
+          "file": "ScreenShot_2025-11-01_214136_542.png",
+          "sha256": "5a72aa6a20dfa3aa4e7274db5f22967e85afd10b5f5458e0d72cebf9360d5921"
+        }
+      ],
+      "referenceDeck": [
+        "card.cardb1",
+        "card.cardb1",
+        "card.cardb2",
+        "card.cardb3",
+        "card.cardq1",
+        "card.cardq2",
+        "card.cardq2",
+        "card.cardq3",
+        "card.cardq3",
+        "card.cardq4",
+        "card.cardsurveil",
+        "card.cardsurveil"
+      ],
+      "referenceOnlySkillIds": [
+        "servant.izou.skill.sc-izou-1",
+        "servant.izou.skill.sc-izou-2",
+        "servant.izou.skill.sc-izou-3"
+      ],
+      "existingSkillIds": [
+        "servant.izou.skill.sc-izou-3"
+      ],
+      "originalVerified": true,
+      "phase": "candidate_pack_verified",
+      "originalSourceNote": "3技和12张原始牌实际签名开局通过。了结剑绑定攻击实体与结算威力，同类基础牌共用历史；人斩离场时可真付费追加或选择令败，免败仍扣3；两次恢复不重复扣。仅第五批独立候选。"
+    },
+    {
+      "id": "servant.danzou",
+      "name": "加藤段藏",
+      "className": "Assassin",
+      "sourcePage": "加藤段藏.htm",
+      "assetCandidates": [
+        {
+          "file": "ScreenShot_2025-11-01_214208_070.png",
+          "sha256": "ca951bca804c17966ff3bacbb56d96018037e75cbefbf4f445f31ffe2d1c78b7"
+        },
+        {
+          "file": "ScreenShot_2025-11-01_214218_846.png",
+          "sha256": "b6c456fb6ad3fc71a47976c02c47ad87fdb82ff58a28286454f98d0873b2e868"
+        },
+        {
+          "file": "ScreenShot_2025-11-01_214213_294.png",
+          "sha256": "091dc42f91a64e169da39e52494791dab23405d7694e245e3cf9d3f534782f25"
+        },
+        {
+          "file": "ScreenShot_2025-10-30_192723_203.png",
+          "sha256": "a3d64f0d01da5ee20bf6946ace623282a018ae4e5a9a2d206f3392158a43a82b"
+        }
+      ],
+      "referenceDeck": [
+        "card.cardb1",
+        "card.cardb1",
+        "card.cardb1",
+        "card.cardb4",
+        "card.cardq1",
+        "card.cardq1",
+        "card.cardq2",
+        "card.cardq2",
+        "card.cardq3",
+        "card.carda2",
+        "card.cardluck",
+        "card.cardsurveil"
+      ],
+      "referenceOnlySkillIds": [
+        "servant.danzou.skill.sc-danzou-1",
+        "servant.danzou.skill.sc-danzou-2",
+        "servant.danzou.skill.sc-danzou-3"
+      ],
+      "existingSkillIds": [
+        "servant.danzou.skill.sc-danzou-1",
+        "servant.danzou.skill.sc-danzou-2",
+        "servant.danzou.skill.sc-danzou-3"
+      ],
+      "originalVerified": true,
+      "phase": "candidate_pack_verified",
+      "originalSourceNote": "三项技能及原版12张起始牌已验证；超频仅在原本真名隐藏时追加手牌/技能区原生技能，正常支付；只纳入第五批独立本地候选。"
+    },
+    {
+      "id": "servant.saitou",
+      "name": "斋藤一",
+      "className": "Saber",
+      "sourcePage": "斋藤一.htm",
+      "assetCandidates": [
+        {
+          "file": "ScreenShot_2025-10-31_212911_805.png",
+          "sha256": "f0dd82a9f0919cd89ffed0f4f02edc49ba78285c96db914449e7f413840b951f"
+        },
+        {
+          "file": "ScreenShot_2025-10-31_212923_293.png",
+          "sha256": "9d33f6419885416ffadc242b98616e78c2872abcc7fef6bef816b4aed3e8141a"
+        },
+        {
+          "file": "ScreenShot_2025-10-31_212917_437.png",
+          "sha256": "c3d72f2c7e385d1bc8e80ff21004b1517ad1cb0a43c6d3f7507434cd7e8c3bb7"
+        },
+        {
+          "file": "ScreenShot_2025-10-31_183120_208.png",
+          "sha256": "230c8144285717e01a3ad67977022cd463136456d0887885f14d3fa5b104516b"
+        }
+      ],
+      "referenceDeck": [
+        "card.cardb1",
+        "card.cardb2",
+        "card.cardb2",
+        "card.cardb4",
+        "card.cardq1",
+        "card.cardq1",
+        "card.cardq2",
+        "card.cardq3",
+        "card.cardq4",
+        "card.cardluck",
+        "card.cardsurveil",
+        "card.cardsurveil"
+      ],
+      "referenceOnlySkillIds": [
+        "servant.saitou.skill.sc-saitou-1",
+        "servant.saitou.skill.sc-saitou-2",
+        "servant.saitou.skill.sc-saitou-3"
+      ],
+      "existingSkillIds": [
+        "servant.saitou.skill.sc-saitou-1"
+      ],
+      "originalVerified": true,
+      "phase": "candidate_pack_verified",
+      "originalSourceNote": "三项技能和12张原版手牌签名开局已验证。无形按同款基础牌比较，力量可独立付3，读档不重复付；仅第五批独立候选。"
+    },
+    {
+      "id": "servant.mechaeli",
+      "name": "机械伊丽亲",
+      "className": "Alterego",
+      "sourcePage": "机械伊丽亲.htm",
+      "assetCandidates": [
+        {
+          "file": "ScreenShot_2025-11-01_155025_260.png",
+          "sha256": "b064a7aebc8376cf7dc779b3f5266b3cefdc1e243dc9cb72eb9bf23799ef2481"
+        },
+        {
+          "file": "ScreenShot_2025-11-01_155034_851.png",
+          "sha256": "b32de92d2720d5419fb09a0e99be5d33740f854e00764f41aac407fcb18c7b7d"
+        },
+        {
+          "file": "ScreenShot_2025-10-31_184347_047.png",
+          "sha256": "c31f265679e42cac86386c5af5b54ffcecaa5cd201ef1f8e4426f6ab2a7106ac"
+        },
+        {
+          "file": "ScreenShot_2025-11-01_155030_115.png",
+          "sha256": "b46d478b67f437cbbb2cea4aabfff392d4d9583ae3f50f034381e0d24ee6d35d"
+        }
+      ],
+      "referenceDeck": [
+        "card.cardb1",
+        "card.cardb2",
+        "card.cardb4",
+        "card.cardq1",
+        "card.cardq1",
+        "card.cardq3",
+        "card.carda1",
+        "card.carda2",
+        "card.carda3",
+        "card.cardluck",
+        "card.cardsurveil",
+        "card.cardsurveil"
+      ],
+      "referenceOnlySkillIds": [
+        "servant.mechaeli.skill.sc-mechaeli-1",
+        "servant.mechaeli.skill.sc-mechaeli-2",
+        "servant.mechaeli.skill.sc-mechaeli-3"
+      ],
+      "existingSkillIds": [
+        "servant.mechaeli.skill.sc-mechaeli-3"
+      ],
+      "originalVerified": true,
+      "phase": "candidate_pack_verified",
+      "originalSourceNote": "他人格已接，火箭飞拳仅通过追加出牌（砰！未接）；钢铁天空魔女已接真名解放与独占实胜+4。真实入场+2的复用探针确认旧字段会误算原地移，未写入隔离草案。",
+      "verifiedDeck": [
+        "card.cardb1",
+        "card.cardb2",
+        "card.cardb4",
+        "card.cardq1",
+        "card.cardq1",
+        "card.cardq3",
+        "card.carda1",
+        "card.carda2",
+        "card.carda3",
+        "card.cardluck",
+        "card.cardsurveil",
+        "card.cardsurveil"
+      ],
+      "verifiedClassName": "Alter Ego",
+      "verifiedRuntime": "仅第五批本地候选；原图三技能与12起始牌、7人开局签名恢复，真实火箭飞拳反转或战斗共享两次、对手沿箭头移动、钢铁天空魔女入场与未交战独胜、他人格关闭及反转/属性两支。"
+    },
+    {
+      "id": "servant.okita-alt",
+      "name": "冲田总司 (Alter)",
+      "className": "Alterego",
+      "sourcePage": "冲田总司(〔Alter_].htm",
+      "assetCandidates": [
+        {
+          "file": "ScreenShot_2025-10-31_213134_445.png",
+          "sha256": "08fd377c53c8ba392f4a6b5a73815ef6c334328c64d5168a5fe849d9267ccc50"
+        },
+        {
+          "file": "ScreenShot_2025-10-31_184347_047.png",
+          "sha256": "c31f265679e42cac86386c5af5b54ffcecaa5cd201ef1f8e4426f6ab2a7106ac"
+        },
+        {
+          "file": "ScreenShot_2025-10-31_213143_668.png",
+          "sha256": "4e3a98e3f0605be361226bcaf45c7e01e349065005b4f2c5a39d3a8c439e2986"
+        },
+        {
+          "file": "ScreenShot_2025-10-31_213139_269.png",
+          "sha256": "8d9555b931f9333b73c09d591be853050954d0349041b6aaa20a54f46def5ae0"
+        }
+      ],
+      "referenceDeck": [
+        "card.cardb1",
+        "card.cardb1",
+        "card.cardb2",
+        "card.cardq1",
+        "card.cardq1",
+        "card.cardq2",
+        "card.cardq2",
+        "card.cardq3",
+        "card.carda1",
+        "card.cardluck",
+        "card.cardsurveil",
+        "card.cardsurveil"
+      ],
+      "referenceOnlySkillIds": [
+        "servant.okita-alt.skill.sc-okita-alt-1",
+        "servant.okita-alt.skill.sc-okita-alt-2",
+        "servant.okita-alt.skill.sc-okita-alt-3"
+      ],
+      "existingSkillIds": [
+        "servant.okita-alt.skill.sc-okita-alt-1"
+      ],
+      "originalVerified": true,
+      "phase": "candidate_pack_verified",
+      "originalSourceNote": "四张原图及 SHA256 已核对；原图敏捷为 2/3/3/4、魔术为 2/2/2，索敌一张，纠正旧参考。",
+      "verifiedRuntime": "无边正常实付；逐张核对己方激活属性、加攻实扣、不匹配与归零停止；旧弃牌保留询问正常续接。他人格与绝剑沿既有定向回归。仅第五批隔离候选。"
+    },
+    {
+      "id": "servant.meltryllis",
+      "name": "梅尔特莉莉丝",
+      "className": "Alterego",
+      "sourcePage": "梅尔特莉莉丝.htm",
+      "assetCandidates": [
+        {
+          "file": "ScreenShot_2025-11-01_112054_080.png",
+          "sha256": "7245f6bbcd492322279c5a92dc8ce4362b15a178319f97c96911e01de410f032"
+        },
+        {
+          "file": "ScreenShot_2025-10-31_184347_047.png",
+          "sha256": "c31f265679e42cac86386c5af5b54ffcecaa5cd201ef1f8e4426f6ab2a7106ac"
+        },
+        {
+          "file": "ScreenShot_2025-11-01_112106_351.png",
+          "sha256": "fc8e590dc82bdb33851e6c0d3c4f2c57f24366f315bd007908ff793a1d01f24b"
+        },
+        {
+          "file": "ScreenShot_2025-11-01_112100_256.png",
+          "sha256": "2edf886b0a38eb9fd3a9b920c2c96d160eb7c98f688febaa07505334b6160548"
+        }
+      ],
+      "referenceDeck": [
+        "card.cardb1",
+        "card.cardq1",
+        "card.cardq2",
+        "card.cardq2",
+        "card.cardq3",
+        "card.cardq4",
+        "card.carda1",
+        "card.carda2",
+        "card.carda3",
+        "card.cardluck",
+        "card.cardsurveil",
+        "card.cardsurveil"
+      ],
+      "referenceOnlySkillIds": [
+        "servant.meltryllis.skill.sc-meltryllis-1",
+        "servant.meltryllis.skill.sc-meltryllis-2",
+        "servant.meltryllis.skill.sc-meltryllis-3"
+      ],
+      "existingSkillIds": [
+        "servant.meltryllis.skill.sc-meltryllis-3"
+      ],
+      "originalVerified": true,
+      "phase": "candidate_pack_verified",
+      "originalSourceNote": "四图、三技能和12张起始牌已核，加入第五批隔离候选，默认生产包未改。",
+      "verifiedRuntime": "按机制验收：原效果复用、名字及实体归属、临时副本的生成与过期、跨阶段和签名读档；特殊联动待验见 TASK.md，不代表全库逐牌验收。"
+    },
+    {
+      "id": "servant.passionlip",
+      "name": "帕森莉普",
+      "className": "Alterego",
+      "sourcePage": "帕森莉普.htm",
+      "assetCandidates": [
+        {
+          "file": "ScreenShot_2025-11-02_112123_100.png",
+          "sha256": "ccbd65aec9d051432d04de8972c3e5969c9ee5019b241395aa9334ce09143d06"
+        },
+        {
+          "file": "ScreenShot_2025-10-31_184347_047.png",
+          "sha256": "c31f265679e42cac86386c5af5b54ffcecaa5cd201ef1f8e4426f6ab2a7106ac"
+        },
+        {
+          "file": "ScreenShot_2025-11-02_112127_580.png",
+          "sha256": "0a3001b0f8b7a61272ccbc1d0a3698698acf8423aa1d4b41462d9ce6bdc760af"
+        },
+        {
+          "file": "ScreenShot_2025-11-02_112132_972.png",
+          "sha256": "82c35b2ab26eea11a332bee26c52d11348d9a8a4b263cd2ea6939512b5ed7f20"
+        }
+      ],
+      "referenceDeck": [
+        "card.cardb1",
+        "card.cardb3",
+        "card.cardb4",
+        "card.cardb4",
+        "card.cardb5",
+        "card.cardb6",
+        "card.cardq1",
+        "card.cardq2",
+        "card.carda2",
+        "card.cardluck",
+        "card.cardluck",
+        "card.cardsurveil"
+      ],
+      "referenceOnlySkillIds": [
+        "servant.passionlip.skill.sc-passionlip-1",
+        "servant.passionlip.skill.sc-passionlip-2",
+        "servant.passionlip.skill.sc-passionlip-3"
+      ],
+      "existingSkillIds": [
+        "servant.passionlip.skill.sc-passionlip-1"
+      ],
+      "originalVerified": true,
+      "phase": "candidate_pack_verified",
+      "printedDeck": {
+        "strength": [
+          2,
+          4,
+          5,
+          5,
+          7,
+          9
+        ],
+        "agility": [
+          2,
+          3
+        ],
+        "magic": [
+          3
+        ],
+        "luck": 2,
+        "surveil": 1
+      },
+      "originalSourceNote": "三技和12张起始牌已通过签名开局。受虐体质逐牌计数，反转附加次回合总威；杜尔迦之甲只压不抬，每名玩家独立保留自己的攻击，选牌中途恢复。仅第五批独立候选。"
+    },
+    {
+      "id": "servant.kama",
+      "name": "伽摩",
+      "className": "Assassin",
+      "sourcePage": "伽摩.htm",
+      "assetCandidates": [
+        {
+          "file": "ScreenShot_2025-11-01_213814_239.png",
+          "sha256": "f9421ea4b493e24df87c3140cb23b60284a6cf080d0955b9bfa56edbe9ef5224"
+        },
+        {
+          "file": "ScreenShot_2025-11-01_213824_302.png",
+          "sha256": "32c1372f37bf3acf751eb6220d6056f2233920b5a823dd33cf982a58279cbc64"
+        },
+        {
+          "file": "ScreenShot_2025-10-30_192723_203.png",
+          "sha256": "a3d64f0d01da5ee20bf6946ace623282a018ae4e5a9a2d206f3392158a43a82b"
+        },
+        {
+          "file": "ScreenShot_2025-11-01_213819_078.png",
+          "sha256": "7093779b424ab354410c2db56d1338456c977886a7ba311f28fa6b7b4ef83e43"
+        }
+      ],
+      "referenceDeck": [
+        "card.cardb1",
+        "card.cardb2",
+        "card.cardq1",
+        "card.cardq2",
+        "card.cardq4",
+        "card.carda1",
+        "card.carda2",
+        "card.carda3",
+        "card.carda3",
+        "card.carda4",
+        "card.cardluck",
+        "card.cardluck"
+      ],
+      "referenceOnlySkillIds": [
+        "servant.kama.skill.sc-kama-1",
+        "servant.kama.skill.sc-kama-2",
+        "servant.kama.skill.sc-kama-3"
+      ],
+      "existingSkillIds": [
+        "servant.kama.skill.sc-kama-3"
+      ],
+      "originalVerified": true,
+      "phase": "candidate_pack_verified",
+      "printedDeck": {
+        "strength": [
+          2,
+          3
+        ],
+        "agility": [
+          2,
+          3,
+          5
+        ],
+        "magic": [
+          2,
+          3,
+          4,
+          4,
+          5
+        ],
+        "luck": 2,
+        "surveil": 0
+      }
+    },
+    {
+      "id": "servant.hassanhf",
+      "name": "哈桑·萨巴赫(百貌)",
+      "className": "Assassin",
+      "sourcePage": "哈桑·萨巴赫(百貌).htm",
+      "assetCandidates": [
+        {
+          "file": "ScreenShot_2025-11-01_212609_841.png",
+          "sha256": "0d22bc1da2bafbac5d810be5992eed8c3fb948cf8f27a2afd64fb80be654bfef"
+        },
+        {
+          "file": "ScreenShot_2025-11-01_212614_344.png",
+          "sha256": "f8e08b7b2bb01954927dccb3aae87fe5d2924847a9cc3f0a106fcd9f829492d0"
+        },
+        {
+          "file": "ScreenShot_2025-10-30_192723_203.png",
+          "sha256": "a3d64f0d01da5ee20bf6946ace623282a018ae4e5a9a2d206f3392158a43a82b"
+        },
+        {
+          "file": "ScreenShot_2025-11-01_212619_329.png",
+          "sha256": "f12bf40bd569beb2d9f5dc58d493821e4ccaf6daed8d6a3a92afab1ac6e42e64"
+        }
+      ],
+      "referenceDeck": [
+        "card.cardb1",
+        "card.cardb2",
+        "card.cardb3",
+        "card.cardq1",
+        "card.cardq2",
+        "card.cardq2",
+        "card.cardq3",
+        "card.cardq4",
+        "card.carda1",
+        "card.cardsurveil",
+        "card.cardsurveil",
+        "card.cardsurveil"
+      ],
+      "referenceOnlySkillIds": [
+        "servant.hassanhf.skill.sc-hassanhf-1",
+        "servant.hassanhf.skill.sc-hassanhf-2",
+        "servant.hassanhf.skill.sc-hassanhf-3"
+      ],
+      "existingSkillIds": [
+        "servant.hassanhf.skill.sc-hassanhf-3"
+      ],
+      "originalVerified": true,
+      "phase": "candidate_pack_verified",
+      "printedDeck": {
+        "strength": [
+          2,
+          3,
+          4
+        ],
+        "agility": [
+          2,
+          3,
+          3,
+          4,
+          5
+        ],
+        "magic": [
+          2
+        ],
+        "luck": 0,
+        "surveil": 3
+      },
+      "verifiedDeck": [
+        "card.cardb1",
+        "card.cardb2",
+        "card.cardb3",
+        "card.cardq1",
+        "card.cardq2",
+        "card.cardq2",
+        "card.cardq3",
+        "card.cardq4",
+        "card.carda1",
+        "card.cardsurveil",
+        "card.cardsurveil",
+        "card.cardsurveil"
+      ],
+      "verifiedClassName": "Assassin",
+      "verifiedRuntime": "第五批本地候选：跟踪按整回合实体技能使用计数、真实终局先奖励再清同场交战标记；妄想幻象只暗置实际抽得的实体，侦察或实付双牌后强制逐项重查；气息遮断严格次高；3技能12张及签名恢复。"
+    },
+    {
+      "id": "servant.amor",
+      "name": "阿摩耳 [卡莲]",
+      "className": "Ruler",
+      "sourcePage": "阿摩耳〔卡莲].htm",
+      "assetCandidates": [
+        {
+          "file": "ScreenShot_2025-11-02_122441_085.png",
+          "sha256": "9fde6067cb7b26cfc1c0d335d848ce4f2d18c4cff6a15040972b1613018cd3d1"
+        },
+        {
+          "file": "ScreenShot_2025-11-02_122445_941.png",
+          "sha256": "5247a0cd90f981ca5d2758ac02d3b973190cbe17bf037bfdb7282249c961f95b"
+        },
+        {
+          "file": "ScreenShot_2025-11-02_121408_390.png",
+          "sha256": "9fb8c37eb69f0a5ed383ba29b02fcce44567b9aca620df4dfa2f8cf56d568184"
+        },
+        {
+          "file": "ScreenShot_2025-11-02_122451_413.png",
+          "sha256": "89111adb2554b792787726e77d9b93aca4ee6e891c57edb965df40dec4380e6f"
+        }
+      ],
+      "referenceDeck": [
+        "card.cardb1",
+        "card.cardb2",
+        "card.cardq1",
+        "card.cardq2",
+        "card.cardq3",
+        "card.cardq4",
+        "card.carda2",
+        "card.carda2",
+        "card.carda3",
+        "card.cardluck",
+        "card.cardsurveil",
+        "card.cardsurveil"
+      ],
+      "referenceOnlySkillIds": [
+        "servant.amor.skill.sc-amor-1",
+        "servant.amor.skill.sc-amor-2",
+        "servant.amor.skill.sc-amor-3"
+      ],
+      "existingSkillIds": [
+        "servant.amor.skill.sc-amor-1"
+      ],
+      "originalVerified": true,
+      "phase": "candidate_pack_verified",
+      "printedDeck": {
+        "strength": [
+          2,
+          3
+        ],
+        "agility": [
+          2,
+          3,
+          4,
+          5
+        ],
+        "magic": [
+          3,
+          3,
+          4
+        ],
+        "luck": 1,
+        "surveil": 2
+      },
+      "verifiedDeck": [
+        "card.cardb1",
+        "card.cardb2",
+        "card.cardq1",
+        "card.cardq2",
+        "card.cardq3",
+        "card.cardq4",
+        "card.carda2",
+        "card.carda2",
+        "card.carda3",
+        "card.cardluck",
+        "card.cardsurveil",
+        "card.cardsurveil"
+      ],
+      "verifiedClassName": "Ruler",
+      "verifiedRuntime": "仅第五批本地候选；裁决者束缚、黄金之箭双效果及回合末补咒、无偿无限普遍之爱转交及归零，均通过实际命令、签名恢复与3技能12张开局验证。"
+    },
+    {
+      "id": "servant.helena",
+      "name": "海伦娜·布拉瓦茨基",
+      "className": "Caster",
+      "sourcePage": "海伦娜·布拉瓦茨基.htm",
+      "assetCandidates": [
+        {
+          "file": "ScreenShot_2025-11-01_194725_755.png",
+          "sha256": "721262d9c88d4ea7fd174da1771ed57052686acd01be5c47029971682b2f2ebc"
+        },
+        {
+          "file": "ScreenShot_2025-11-01_194740_394.png",
+          "sha256": "b29cfaf54fa92766c5e8e7b4b4ec2a92ca998fe5f4abcb3e2d66e9421a6a71f9"
+        },
+        {
+          "file": "ScreenShot_2025-11-01_194735_146.png",
+          "sha256": "c5c98ba5f11e90b5b3225c6247de87db547265fab29d5cb9b135c4ec441066ca"
+        },
+        {
+          "file": "ScreenShot_2025-11-01_194730_298.png",
+          "sha256": "f9cb6e26592591a0cdb28ba694c100eac4e3f44f0b18d5f95258ec9b97f22e84"
+        }
+      ],
+      "referenceDeck": [
+        "card.cardb1",
+        "card.cardb1",
+        "card.cardb2",
+        "card.cardq1",
+        "card.cardq2",
+        "card.carda2",
+        "card.carda3",
+        "card.carda3",
+        "card.carda4",
+        "card.cardluck",
+        "card.cardpreparation",
+        "card.cardpreparation"
+      ],
+      "referenceOnlySkillIds": [
+        "servant.helena.skill.sc-helena-1",
+        "servant.helena.skill.sc-helena-2",
+        "servant.helena.skill.sc-helena-3"
+      ],
+      "existingSkillIds": [
+        "servant.helena.skill.sc-helena-1",
+        "servant.helena.skill.sc-helena-2",
+        "servant.helena.skill.sc-helena-3"
+      ],
+      "originalVerified": true,
+      "phase": "candidate_pack_verified"
+    },
+    {
+      "id": "servant.altera",
+      "name": "阿蒂拉",
+      "className": "Saber",
+      "sourcePage": "阿蒂拉.htm",
+      "assetCandidates": [
+        {
+          "file": "ScreenShot_2025-10-31_183403_193.png",
+          "sha256": "fc9baa551af05fdd45f92e84938dc81a491c169c2d12ecb5900b8fe21de61b42"
+        },
+        {
+          "file": "ScreenShot_2025-10-31_183120_208.png",
+          "sha256": "230c8144285717e01a3ad67977022cd463136456d0887885f14d3fa5b104516b"
+        },
+        {
+          "file": "ScreenShot_2025-10-31_183408_319.png",
+          "sha256": "c6e46e59de46116fed5746043549ad27ca10823098448754532b85bb6342adc6"
+        },
+        {
+          "file": "ScreenShot_2025-10-31_183412_976.png",
+          "sha256": "2287342be48378a39b726e623bd685ccd4eb0dc7f58733b80d139c1bea50bba2"
+        }
+      ],
+      "referenceDeck": [
+        "card.cardb1",
+        "card.cardb2",
+        "card.cardb3",
+        "card.cardb4",
+        "card.cardb4",
+        "card.cardq1",
+        "card.cardq2",
+        "card.cardq2",
+        "card.cardq4",
+        "card.cardq4",
+        "card.cardluck",
+        "card.cardsurveil"
+      ],
+      "referenceOnlySkillIds": [
+        "servant.altera.skill.sc-altera-1",
+        "servant.altera.skill.sc-altera-2",
+        "servant.altera.skill.sc-altera-3"
+      ],
+      "existingSkillIds": [
+        "servant.altera.skill.sc-altera-1",
+        "servant.altera.skill.sc-altera-2",
+        "servant.altera.skill.sc-altera-3"
+      ],
+      "originalVerified": true,
+      "phase": "candidate_pack_verified"
+    },
+    {
+      "id": "servant.amakusa",
+      "name": "天草四郎时贞",
+      "className": "Ruler",
+      "sourcePage": "天草四郎时贞.htm",
+      "assetCandidates": [
+        {
+          "file": "ScreenShot_2025-11-02_122113_173.png",
+          "sha256": "e2473d88e28d7eddd89ea2771719411fff7a5a216ad5bf1bc259bb05d02b4b2f"
+        },
+        {
+          "file": "ScreenShot_2025-11-02_121408_390.png",
+          "sha256": "9fb8c37eb69f0a5ed383ba29b02fcce44567b9aca620df4dfa2f8cf56d568184"
+        },
+        {
+          "file": "ScreenShot_2025-11-02_122117_895.png",
+          "sha256": "4c46bbcb7a9f694a4d7f39947efc44a45913ce6d4fc62ffe95a0b88c9b221568"
+        },
+        {
+          "file": "ScreenShot_2025-11-02_122122_726.png",
+          "sha256": "36c8446d881c043e2418cb64e26a2fe59124e557c3a2fc1234806899c911bcc4"
+        }
+      ],
+      "referenceDeck": [
+        "card.cardb1",
+        "card.cardb2",
+        "card.cardq1",
+        "card.cardq2",
+        "card.cardq3",
+        "card.cardq4",
+        "card.carda2",
+        "card.carda2",
+        "card.carda3",
+        "card.cardluck",
+        "card.cardluck",
+        "card.cardpreparation"
+      ],
+      "referenceOnlySkillIds": [
+        "servant.amakusa.skill.sc-amakusa-1",
+        "servant.amakusa.skill.sc-amakusa-2",
+        "servant.amakusa.skill.sc-amakusa-3"
+      ],
+      "existingSkillIds": [
+        "servant.amakusa.skill.sc-amakusa-1",
+        "servant.amakusa.skill.sc-amakusa-2",
+        "servant.amakusa.skill.sc-amakusa-3"
+      ],
+      "originalVerified": true,
+      "phase": "candidate_pack_verified",
+      "verifiedDeck": [
+        "card.cardb1",
+        "card.cardb2",
+        "card.cardq1",
+        "card.cardq2",
+        "card.cardq3",
+        "card.cardq4",
+        "card.carda2",
+        "card.carda2",
+        "card.carda3",
+        "card.cardluck",
+        "card.cardluck",
+        "card.cardpreparation"
+      ],
+      "verifiedClassName": "Ruler",
+      "originalSourceNote": "三技能及原版12张起始牌编包零阻塞；奇术师复用原牌直接加入攻击、能力原生支付与计次，战斗终了归还原主弃牌堆；仅第五批独立候选。"
+    },
+    {
+      "id": "servant.lishuwen",
+      "name": "李书文",
+      "className": "Assassin",
+      "sourcePage": "李书文.htm",
+      "assetCandidates": [
+        {
+          "file": "ScreenShot_2025-11-01_120454_187.png",
+          "sha256": "8d091c43a2649fbc7cc10b5accac7dd541f89b2cafc6d60bbbac42d5d5ff4d1e"
+        },
+        {
+          "file": "ScreenShot_2025-11-01_120504_339.png",
+          "sha256": "4b03449fb557a7cd7afa5501cc5cae007c5efa8458244369e88c20670ac929e0"
+        },
+        {
+          "file": "ScreenShot_2025-11-01_120509_483.png",
+          "sha256": "c97c5cc07ec202cae407f52a1f99d78c6512c118929dc0d2a380444251d3a0d0"
+        },
+        {
+          "file": "ScreenShot_2025-11-01_120459_227.png",
+          "sha256": "fe368032e221ca599531a68ebcdfc62f8fb0d6820076fb3226071727b5673e1e"
+        }
+      ],
+      "referenceDeck": [
+        "card.cardb1",
+        "card.cardb2",
+        "card.cardb3",
+        "card.cardb3",
+        "card.cardb4",
+        "card.cardq1",
+        "card.cardq3",
+        "card.cardq3",
+        "card.cardq4",
+        "card.cardq4",
+        "card.cardsurveil",
+        "card.cardsurveil"
+      ],
+      "referenceOnlySkillIds": [
+        "servant.lishuwen.skill.sc-lishuwen-1",
+        "servant.lishuwen.skill.sc-lishuwen-2",
+        "servant.lishuwen.skill.sc-lishuwen-3"
+      ],
+      "existingSkillIds": [
+        "servant.lishuwen.skill.sc-lishuwen-3"
+      ],
+      "originalVerified": true,
+      "phase": "candidate_pack_verified",
+      "verifiedDeck": [
+        "card.cardb1",
+        "card.cardb3",
+        "card.cardb3",
+        "card.cardb4",
+        "card.cardb4",
+        "card.cardq1",
+        "card.cardq2",
+        "card.cardq3",
+        "card.cardq3",
+        "card.cardq4",
+        "card.cardsurveil",
+        "card.cardsurveil"
+      ],
+      "verifiedClassName": "Lancer",
+      "referenceMismatch": "原图为 Lancer，且起始牌库不同；旧「战斗续行」不是这套原图的技能，不复用。",
+      "originalSourceNote": "3技与12张开局已通过签名实测；八极的劲非普通出牌，不支付不供威，公开移除只读印刷威力；登峰基本值翻倍不改印文，神枪快照先于胜负。仅第五批独立候选。"
+    },
+    {
+      "id": "servant.ushiwakamaru",
+      "name": "牛若丸",
+      "className": "Rider",
+      "sourcePage": "牛若丸.htm",
+      "assetCandidates": [
+        {
+          "file": "ScreenShot_2025-11-01_164748_166.png",
+          "sha256": "7a329f1cc3f3c21f9f5c2d7c871f934a40c2c54c2584110d8356d5bc8693ba62"
+        },
+        {
+          "file": "ScreenShot_2025-10-30_192738_090.png",
+          "sha256": "932896e8fa8492a2a87d429340b325aecef314e97f238659a968dcbdc4313285"
+        },
+        {
+          "file": "ScreenShot_2025-11-01_164756_870.png",
+          "sha256": "ba82955a4ad48e6b399edb1cf81e2ee88c67ee3c653d5b6957a40f37195bd7c8"
+        },
+        {
+          "file": "ScreenShot_2025-11-01_164752_670.png",
+          "sha256": "f4bed23abf210663e6d688fe3b30ee1e65210f56fb10e4f68e6f4ef98c007f40"
+        }
+      ],
+      "referenceDeck": [
+        "card.cardb1",
+        "card.cardb2",
+        "card.cardq1",
+        "card.cardq1",
+        "card.cardq2",
+        "card.cardq2",
+        "card.cardq3",
+        "card.cardq4",
+        "card.cardsurveil",
+        "card.cardsurveil",
+        "card.cardpreparation",
+        "card.cardpreparation"
+      ],
+      "referenceOnlySkillIds": [
+        "servant.ushiwakamaru.skill.sc-ushiwakamaru-1",
+        "servant.ushiwakamaru.skill.sc-ushiwakamaru-2",
+        "servant.ushiwakamaru.skill.sc-ushiwakamaru-3"
+      ],
+      "existingSkillIds": [
+        "servant.ushiwakamaru.skill.sc-ushiwakamaru-1",
+        "servant.ushiwakamaru.skill.sc-ushiwakamaru-2",
+        "servant.ushiwakamaru.skill.sc-ushiwakamaru-3"
+      ],
+      "originalVerified": true,
+      "phase": "candidate_pack_verified",
+      "verifiedDeck": [
+        "card.cardb1",
+        "card.cardb2",
+        "card.cardq1",
+        "card.cardq1",
+        "card.cardq2",
+        "card.cardq2",
+        "card.cardq3",
+        "card.cardq4",
+        "card.cardsurveil",
+        "card.cardsurveil",
+        "card.cardpreparation",
+        "card.cardpreparation"
+      ],
+      "verifiedClassName": "Rider",
+      "verifiedRuntime": "Three skills and 12-card signed opening; strict power-based exchange and prior-success attack ability replay with private target reselection."
+    },
+    {
+      "id": "servant.spartacus",
+      "name": "斯巴达克斯",
+      "className": "Berserker",
+      "sourcePage": "斯巴达克斯.htm",
+      "assetCandidates": [
+        {
+          "file": "ScreenShot_2025-11-02_111230_220.png",
+          "sha256": "69ebe8c7a9f0582ad0f48f2c32ef4533600b5199e0665d5df25c116c52ee21b6"
+        },
+        {
+          "file": "ScreenShot_2025-11-02_111240_453.png",
+          "sha256": "1b0deac665d47536fb9d5ae714ba04f2de1dbfeb774b9e43a4d7cb5452071582"
+        },
+        {
+          "file": "ScreenShot_2025-11-02_111235_396.png",
+          "sha256": "3ca8ec47e48054d94046cd72c57357bbfdfacebecf371705b5b87e7720db03c9"
+        },
+        {
+          "file": "ScreenShot_2025-11-02_111245_285.png",
+          "sha256": "8af910be88c858855d88751c22fbe953d7f632aecc58af8a81ba14ef442274f3"
+        }
+      ],
+      "referenceDeck": [
+        "card.cardb1",
+        "card.cardb2",
+        "card.cardb4",
+        "card.cardb4",
+        "card.cardb4",
+        "card.cardb5",
+        "card.cardb5",
+        "card.cardb6",
+        "card.cardq1",
+        "card.cardq1",
+        "card.cardq2",
+        "card.cardluck"
+      ],
+      "referenceOnlySkillIds": [
+        "servant.spartacus.skill.sc-spartacus-1",
+        "servant.spartacus.skill.sc-spartacus-2",
+        "servant.spartacus.skill.sc-spartacus-3"
+      ],
+      "existingSkillIds": [
+        "servant.spartacus.skill.sc-spartacus-2",
+        "servant.spartacus.skill.sc-spartacus-3"
+      ],
+      "originalVerified": true,
+      "phase": "candidate_pack_verified",
+      "verifiedDeck": [
+        "card.cardb1",
+        "card.cardb2",
+        "card.cardb4",
+        "card.cardb4",
+        "card.cardb4",
+        "card.cardb5",
+        "card.cardb5",
+        "card.cardb6",
+        "card.cardq1",
+        "card.cardq1",
+        "card.cardq2",
+        "card.cardluck"
+      ],
+      "verifiedClassName": "Berserker",
+      "verifiedRuntime": "不屈意志、伤兽与反叛；双来源替换只对实际用咒者结算一次。仅第五批隔离候选。"
+    }
+  ]
+}

@@ -63,7 +63,7 @@ export function V3PhaseAbilityPanel({
     ? []
     : availableActions.filter((action) => {
         const type = action.backendCommand?.type;
-        return type === 'activate_ability' || type === 'resolve_response' || type === 'decline_this_window';
+        return type === 'use_ruler_seal_binding' || type === 'activate_ability' || type === 'resolve_response' || type === 'decline_this_window';
       });
 
   const toggleCandidate = (windowId: string, candidateId: string, max = 1) => {

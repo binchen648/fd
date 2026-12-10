@@ -47,6 +47,8 @@ export interface GameLogEntry {
 export interface EventPlacementState {
   locationId: LocationId;
   eventCardId: string;
+  publicRevealId?: string;
+  challengedByPlayerIds?: string[];
   /** Stable server-owned source identity when this physical placement carries an executable event rule. */
   ruleInstanceId?: string;
   /** Optional explicit issuer/controller for owned event rules; neutral events leave this absent. */

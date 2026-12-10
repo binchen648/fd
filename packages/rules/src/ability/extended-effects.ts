@@ -1,3 +1,4 @@
+import { alteraProtectsAttack } from './altera-tear';
 import { matchesLuckName } from './andersen-story';
 import { recordFirstActivationRound } from './first-activation-value';
 /**
@@ -489,7 +490,7 @@ export function resolveExtendedEffect(
       const sourceCardId = (context as any)?.sourceCardId;
       if (sourceCardId) {
         const sourceCard = state.cards.find(c => c.instanceId === sourceCardId);
-        if (sourceCard) {
+        if (sourceCard && !alteraProtectsAttack(state,sourceCard.instanceId)) {
           sourceCard.zone = 'skill';
           (sourceCard as any).active = false;
           if (state.abilityRuntime?.cardState[sourceCard.instanceId]) state.abilityRuntime.cardState[sourceCard.instanceId]!.active = false;

@@ -1,0 +1,107 @@
+{
+  "id": "servant.bb",
+  "notation": "Transcribed from five actual card images; type icons rendered as Chinese text. Isolated extra, not part of fifth-batch manifest.",
+  "rows": [
+    {
+      "id": "servant.bb.overview",
+      "name": "B.B.",
+      "image": "chm-extract/图包/ScreenShot_2025-11-02_123054_861.png",
+      "sha256": "db42e5877e34ad0f0ef2012a53fe16211de3bf00f5ea6700f26b853bd3a02378",
+      "printedCost": null,
+      "printedPower": null,
+      "text": ""
+    },
+    {
+      "id": "servant.bb.skill.access_privilege",
+      "name": "权限访问",
+      "image": "chm-extract/图包/ScreenShot_2025-11-02_123108_893.png",
+      "sha256": "e437e874235681bc7d59c4cd282f1405361fb3ff64726a7a1734e57b462df452",
+      "printedCost": null,
+      "printedPower": null,
+      "text": "被动/行动阶段：花费3点魔力。移动至【月之圣杯】或你于月之圣杯没有处于交战状态时，移动至一处战场并且保留你的地利。"
+    },
+    {
+      "id": "servant.bb.skill.slot_machine",
+      "name": "B.B.老虎机",
+      "image": "chm-extract/图包/ScreenShot_2025-11-02_123104_173.png",
+      "sha256": "4788ed0413d63719a9a05cceb1557c0b085ab2de1fcb5ba418ca7ba4533e3582",
+      "printedCost": 5,
+      "printedPower": 5,
+      "text": "行动阶段：至多三名玩家随机弃置一张牌。根据弃置牌的类型获得奖励：\n力量 获得威力+2；迅捷 沿着箭头移动至多一个地点；魔术 获得1点魔力；特殊 选择上述任意一种奖励。\n若你同时获得三次同样的奖励，获得3点战果。"
+    },
+    {
+      "id": "servant.bb.skill.ccc",
+      "name": "C.C.C.",
+      "image": "chm-extract/图包/ScreenShot_2025-11-02_123059_477.png",
+      "sha256": "d3e3c86a9b1becf87322c2487232f982dbaa09e9d98829cd2a45420365768b98",
+      "printedCost": 7,
+      "printedPower": 8,
+      "text": "【真名解放】\n将你所在地点与【月之圣杯】合成一处地点直至回合结束。若你只处于【月之圣杯】，此牌威力+5。"
+    },
+    {
+      "id": "servant.bb.moon_cancer",
+      "name": "月之癌",
+      "image": "chm-extract/图包/ScreenShot_2025-11-02_123050_005.png",
+      "sha256": "80fa003572f10310aae3c077ffefaf474ff05051171feb4408c83cdd04f34980",
+      "printedCost": 2,
+      "printedPower": 6,
+      "text": "被动/行动阶段：弃置此牌，月之圣杯的事件牌效果只影响你所在的地点。战斗阶段结束后弃置月之圣杯事件牌。\n行动阶段：将你所在地点的一张事件牌与月之圣杯的事件牌互换。"
+    }
+  ],
+  "deck": [
+    {
+      "entryType": "basic",
+      "attribute": "strength",
+      "printedValue": 2,
+      "copies": 2
+    },
+    {
+      "entryType": "basic",
+      "attribute": "strength",
+      "printedValue": 5,
+      "copies": 1
+    },
+    {
+      "entryType": "basic",
+      "attribute": "agility",
+      "printedValue": 2,
+      "copies": 1
+    },
+    {
+      "entryType": "basic",
+      "attribute": "agility",
+      "printedValue": 3,
+      "copies": 1
+    },
+    {
+      "entryType": "basic",
+      "attribute": "magecraft",
+      "printedValue": 2,
+      "copies": 1
+    },
+    {
+      "entryType": "basic",
+      "attribute": "magecraft",
+      "printedValue": 4,
+      "copies": 2
+    },
+    {
+      "entryType": "named",
+      "attribute": "magecraft",
+      "cardId": "servant.bb.moon_cancer",
+      "copies": 2
+    },
+    {
+      "entryType": "named",
+      "attribute": "special",
+      "cardId": "basic.luck",
+      "copies": 1
+    },
+    {
+      "entryType": "named",
+      "attribute": "special",
+      "cardId": "basic.preparation",
+      "copies": 1
+    }
+  ]
+}

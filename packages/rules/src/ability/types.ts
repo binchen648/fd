@@ -39,6 +39,8 @@ export interface AuthoringCard {
   ascensionSkill?: boolean;
   /** 可追加打出：可单独打出，也可在常规攻击打出上限外追加打出。 */
   additionalPlay?: boolean;
+  /** Explicit location reference from the original skill text, never inferred from a visible name. */
+  referencedOptionalLocations?: readonly ['moon_holy_grail'];
 }
 export interface ExecutableCardDefinition extends AuthoringCard {
   ownerId?: string;
@@ -66,6 +68,7 @@ export interface EventCatalogEntry {
   tags: string[];
   eventSetIds: string[];
   printedReward?: number;
+  mentionedAttackAttributes?: string[];
   applicableLocations?: string[];
   battleModifiers?: Array<{ sourceId: string; targetTag: string; value: number; condition?: 'has_attribute' | 'lacks_attribute' | 'has_repeated_attribute' }>;
   forbiddenAttributes?: string[];
@@ -179,6 +182,7 @@ export interface EffectResultBinding {
   byTarget?: BoundTargetResult[];
 }
 export interface EffectContext {
+  directRulerSealId?: string;
   curseGuardPlay?: { events: [AbilityEvent,AbilityEvent]; abilityIds: string[]; dark?: true };
   /** Server-only origin and specific recipients protected from this use, not from its controller in general. */
   skillUse?: SkillUseIdentity;
@@ -499,7 +503,7 @@ export interface CardRuntimeState {
 }
 export interface RulerSealBinding {
   id: string; issuerPlayerId: PlayerId; boundPlayerId: PlayerId; sourceCardId: string; abilityId: string;
-  grantedRound: number; spent: boolean; spentRound?: number;
+  grantedRound: number; spent: boolean; spentRound?: number; originalBoundPlayerId?:PlayerId;
 }
 export interface PendingRulerSealReward {
   sealId: string; issuerPlayerId: PlayerId; boundPlayerId: PlayerId; sourceCardId: string; abilityId: string;
@@ -524,6 +528,11 @@ export interface TrustedBattleResultSnapshot {
 export interface AbilityRuntime {
   /** Opening deck sizes for the actual Shuten card, not round-local UI state. */
   shutenStartingDeckSizes?: Record<string, number>;
+  /** Private pending/settled physical skill restrictions; never an own-view payload. */
+  pendingSkillInfections?: Array<{ sourceCardId: string; controllerId: string; targetPlayerId: string;
+    dueRound: number; reversedAtDeclaration: boolean; processed: boolean; affectedCardId?: string; copiedCardId?: string }>;
+  // Server-owned; never include this table in a player or spectator projection.
+  roundPrivatePlayerBindings?: Array<{ key: string; sourceCardId: string; controllerId: string; targetId: string; round: number }>;
   /** Private final-scoring physical card membership for post-battle selections. */
   battleBasicCardFacts?: Record<string, { round: number; battlefieldId: string; byPlayer: Record<PlayerId, string[]> }>;
   pendingCurseGuardPlayQueue?: [AbilityEvent,AbilityEvent][];
@@ -578,6 +587,7 @@ export interface AbilityRuntime {
   pendingOpponentCloseToOne?: PendingOpponentCloseToOne[];
   pendingBattleCloseDrawPlayTransaction?: PendingBattleCloseDrawPlayTransaction;
   battleCloseDrawImmediatePlayHistory?: BattleCloseDrawImmediatePlayRecord[];
+  amakusaDeckLoans?: { round: number; sourceId: string; borrowedId: string; ownerId: string; controllerId: string; attributes: string[] }[];
   pendingBattlefieldAttackOfferTransaction?: PendingBattlefieldAttackOfferTransaction;
   battlefieldAttackOfferSettlements?: BattlefieldAttackOfferSettlement[];
   /** Server-owned once-per-battle-phase terminal event, staged until ordinary post-battle work is settled. */
@@ -752,6 +762,7 @@ export interface DeployPlayerAction {
   maxTerrainBid?: number;
 }
 export interface NormalMoveAction { type: 'normal_move'; locationId: string; manaCost?: number }
+export interface UseRulerSealBindingAction { type:'use_ruler_seal_binding'; bindingId:string }
 export interface SkipNormalMoveAction { type: 'skip_normal_move' }
 export interface CompleteEmptyRegularPlayAction { type: 'complete_empty_regular_play' }
 export interface ActionTurnProgress {
@@ -762,11 +773,11 @@ export interface ActionTurnState { version: 1; round: number; byPlayer: Record<s
 
 export type LegalAction = PlayCardAction | StageAttackCardAction | ConfirmStagedAttackAction | CancelStagedAttackAction |
   ActivateAbilityAction | ChooseTargetAction | ResolveResponseAction | DeclineWindowAction | DeployPlayerAction |
-  NormalMoveAction | SkipNormalMoveAction | CompleteEmptyRegularPlayAction;
+  NormalMoveAction | SkipNormalMoveAction | CompleteEmptyRegularPlayAction | UseRulerSealBindingAction;
 export type AbilityCommand = PlayCardAction | (ActivateAbilityAction & { variables?: Record<string, number> }) |
   { type: 'choose_target'; decisionId: string; selectedIds: string[] } | ResolveResponseAction | DeclineWindowAction |
   { type: 'pass'; windowId: string } | DeployPlayerAction | StageAttackCardAction | ConfirmStagedAttackAction | CancelStagedAttackAction |
-  NormalMoveAction | SkipNormalMoveAction | CompleteEmptyRegularPlayAction;
+  NormalMoveAction | SkipNormalMoveAction | CompleteEmptyRegularPlayAction | UseRulerSealBindingAction;
 
 export interface AbilityPlayerView {
   lastHandReveal?: { round: number; controllerId: PlayerId; cards: RevealedHandCard[] };
