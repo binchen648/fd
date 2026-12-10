@@ -8,9 +8,9 @@ import {MatchSession,restoreMatchSession} from '../packages/rules/src/match-sess
 import type {AbilityEvent} from '../packages/rules/src/ability/types';
 const mark={type:'activate_ability' as const,cardInstanceId:'secret-skill',abilityId:'sc-corday-2.choose-target'};
 const defeat={type:'activate_ability' as const,cardInstanceId:'corday-np',abilityId:'sc-corday-3.defeat-target'};
-const {cards}=JSON.parse(readFileSync(new URL('../data/authoring/servants/servant.corday.playtest.json',import.meta.url),'utf8'));
+const {cards}=JSON.parse(readFileSync(new URL('./servant.corday.playtest.json',import.meta.url),'utf8'));
 function setup(){
- const raw=JSON.parse(readFileSync(new URL('../data/authoring/servants/servant.corday.playtest.json',import.meta.url),'utf8'));
+ const raw=JSON.parse(readFileSync(new URL('./servant.corday.playtest.json',import.meta.url),'utf8'));
  const pack=loadAuthoringJson(raw);
  expect(pack.report).toEqual([]);
  const s=createSeededGameState({activeSeats:[1,2,3]});

@@ -6,7 +6,7 @@ import {initializeAbilityRuntime,dispatchAbilityCommand,getLegalActions,cardMana
 import {createSeededGameState} from '../packages/rules/src/tools/seeded-state';
 
 it('reuses paid extra play for several own basic Special cards, excluding an ordinary non-Special and an opposing card',()=>{
- const raw=JSON.parse(readFileSync(new URL('../data/authoring/servants/servant.corday.playtest.json',import.meta.url),'utf8'));
+ const raw=JSON.parse(readFileSync(new URL('./servant.corday.playtest.json',import.meta.url),'utf8'));
  const pack=loadAuthoringJson(raw);
  expect(pack.report).toEqual([]);
  const lib=JSON.parse(readFileSync(new URL('../data/generated/fd-playtest-v1.content-library.json',import.meta.url),'utf8'));

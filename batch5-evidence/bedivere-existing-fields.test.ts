@@ -8,7 +8,7 @@ import {protectedOpponentCard,protectedOpposingBattlefieldEvent} from '../packag
 import {MatchSession} from '../packages/rules/src/match-session';
 import type {CardInstance} from '../packages/rules/src/schema/card';
 
-const raw=JSON.parse(readFileSync(new URL('../data/authoring/servants/servant.bedivere.playtest.json',import.meta.url),'utf8'));
+const raw=JSON.parse(readFileSync(new URL('./servant.bedivere.playtest.json',import.meta.url),'utf8'));
 const library=JSON.parse(readFileSync(new URL('../data/generated/fd-playtest-v1.content-library.json',import.meta.url),'utf8'));
 const run=(id:string,abilityId:string)=>({type:'activate_ability' as const,cardInstanceId:id,abilityId});
 const guard=run('oath','sc-bedivere-2.guardian-oath');

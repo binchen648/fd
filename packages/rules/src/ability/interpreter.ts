@@ -1511,7 +1511,7 @@ function arthurExcaliburRemovals(s: GameState, sourceId: string): string[] {
 const liPeak='servant.lishuwen.skill.sc-lishuwen-1',liBaji='servant.lishuwen.skill.sc-lishuwen-2';
 function peakAffects(s:GameState,target:CardInstance):CardInstance|undefined{
   if(!s.abilityRuntime)return;
-  const actor=player(s,target.controllerPlayerId);if(actor.servantCardId!=='servant.lishuwen'||actor.status!=='active')return;
+  const actor=s.players.find(p=>p.id===target.controllerPlayerId);if(!actor||actor.servantCardId!=='servant.lishuwen'||actor.status!=='active')return;
   const d=s.abilityRuntime.pack.cards[target.definitionId];if(!d||!(isAttack(d)||d.cardType==='servant_skill'))return;
   return s.cards.find(c=>c.instanceId!==target.instanceId&&c.controllerPlayerId===actor.id&&c.definitionId===liPeak&&c.zone==='skill'&&
     !!s.abilityRuntime!.abilityUsage['li-peak:'+c.instanceId+':'+actor.id]);
@@ -9724,7 +9724,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
           active(s, target.instanceId)).map(target => target.instanceId);
         for (const id of ids) {
           const target = s.cards.find(c => c.instanceId === id);
-          if (target && ['attack_area', 'field'].includes(target.zone) && active(s, id) && !isCardCloseForbidden(s,id,p.id))
+          if (target && ['attack_area', 'field'].includes(target.zone) && active(s, id) && !isBoudicaOpponentCloseForbidden(s,id,p.id))
             closeOwnAttack(s, target.controllerPlayerId, id);
         }
         break;
@@ -12007,7 +12007,7 @@ function finishSaitouFlagClose(s:GameState):void{
   delete modeState(s).saitouFlagClose;
 }
 function validHassanActions(s:GameState):boolean{
-  const q=modeState(s).hassanForcedActions as HassanForcedActions|undefined;
+  const q=(s as GameState & {modeState?:Record<string,unknown>}).modeState?.hassanForcedActions as HassanForcedActions|undefined;
   if(q===undefined)return true;
   if(!q||!exactRestoreValue(Object.keys(q).sort(),['actor','cards','done','round','source'])||q.round!==s.round.roundNumber||phase(s)!=='combat'||
     !s.players.some(p=>p.id===q.actor)||!Array.isArray(q.cards)||q.cards.length!==2||new Set(q.cards).size!==2||
@@ -18771,21 +18771,34 @@ export function dispatchAbilityCommand(s: GameState, playerId: string, command: 
     if (resumesRoundEnd) roundEndDispatchInProgress.add(copy);
     try {
       if (nextCommand) {
+        const decisionBefore = runtime(copy).pendingDecision;
+        const modeBefore = (copy as GameState & {modeState?: Record<string, unknown>}).modeState;
+        const manual = modeBefore?.pendingManualSkillUse as {decisionId: string; round: number} | undefined;
         dispatch(copy, playerId, nextCommand);
-        const r=runtime(copy),d=r.pendingDecision;
-        // Only carry a player's explicit intent through that same ability's own selection.
-        // A passive, a different player's reaction, and merely opening a prompt are not uses.
-        const intentKey=(id:string)=>'pending-manual-skill-use:'+JSON.stringify(id);
-        const action=nextCommand;
-        if(action.type==='activate_ability'||action.type==='resolve_response'){
-          if(d && d.controllerId===playerId && d.context.sourceCardId===action.cardInstanceId && d.context.abilityId===action.abilityId)
-            r.abilityUsage[intentKey(d.id)]=copy.round.roundNumber;
-          else {markRoundSkillUse(copy,playerId,action.cardInstanceId);noteCastleAction(copy,s,playerId,action.cardInstanceId,action.abilityId);}
-        }else if(action.type==='choose_target' && pending && r.abilityUsage[intentKey(pending.id)]===copy.round.roundNumber){
-          delete r.abilityUsage[intentKey(pending.id)];
-          if(d && d.context.sourceCardId===pending.context.sourceCardId && d.context.abilityId===pending.context.abilityId && d.controllerId===playerId)
-            r.abilityUsage[intentKey(d.id)]=copy.round.roundNumber;
-          else if(action.selectedIds.length && !action.selectedIds.some(id=>[BITEN_PAY_CANCEL,'decline','cancel','skip'].includes(id))) {markRoundSkillUse(copy,playerId,pending.context.sourceCardId);noteCastleAction(copy,s,playerId,pending.context.sourceCardId,pending.context.abilityId);}
+        const d = runtime(copy).pendingDecision;
+        const round = copy.round.roundNumber;
+        // Keep uncommitted intent private, outside the signed pending-decision DTO.
+        // A passive, another player's reaction or merely opening a prompt is not a use.
+        const remember = (decision: PendingDecision) => {
+          modeState(copy).pendingManualSkillUse = {decisionId: decision.id, round};
+        };
+        const commit = (cardId: string, abilityId: string) => {
+          markRoundSkillUse(copy, playerId, cardId);
+          noteCastleAction(copy, s, playerId, cardId, abilityId);
+        };
+        const action = nextCommand;
+        if (action.type === 'activate_ability' || action.type === 'resolve_response') {
+          if (d && d.controllerId === playerId && d.context.sourceCardId === action.cardInstanceId && d.context.abilityId === action.abilityId)
+            remember(d);
+          else commit(action.cardInstanceId, action.abilityId);
+        } else if (action.type === 'choose_target' && decisionBefore && manual &&
+                   decisionBefore.controllerId === playerId && manual.decisionId === decisionBefore.id && manual.round === round) {
+          delete modeState(copy).pendingManualSkillUse;
+          const { sourceCardId, abilityId } = decisionBefore.context;
+          if (d && d.controllerId === playerId && d.context.sourceCardId === sourceCardId && d.context.abilityId === abilityId)
+            remember(d);
+          else if (action.selectedIds.length && !action.selectedIds.some(id => [BITEN_PAY_CANCEL, 'decline', 'cancel', 'skip'].includes(id)))
+            commit(sourceCardId, abilityId);
         }
       }
       if (txn && txn.cursor !== txn.receipts.length) reject('illegal_target','Attack payment choice is no longer current');

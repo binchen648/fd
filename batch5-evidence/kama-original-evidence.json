@@ -98,7 +98,7 @@
   "candidateValidation": {
     "authorization": "Sentinel_574f93f8b1dc819197df951fb90ec157",
     "manifest": "batch5-evidence/pack.json",
-    "archive": "data/authoring/servants/servant.kama.playtest.json",
+    "archive": "batch5-evidence/servant.kama.playtest.json",
     "cardCount": 3,
     "deckCount": 12,
     "targetedPassed": 12,

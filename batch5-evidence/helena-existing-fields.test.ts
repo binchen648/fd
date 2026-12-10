@@ -14,7 +14,7 @@ const SERVANT_SKILL = 'fixture.helena.servant-skill';
 const NON_SKILL = 'fixture.helena.event';
 
 function rawArchive() {
-  return JSON.parse(readFileSync(new URL('../data/authoring/servants/servant.helena.playtest.json', import.meta.url), 'utf8'));
+  return JSON.parse(readFileSync(new URL('./servant.helena.playtest.json', import.meta.url), 'utf8'));
 }
 
 function targetCard(id: string, cardType: 'master_skill' | 'servant_skill' | 'event') {
