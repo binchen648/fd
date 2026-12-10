@@ -20,6 +20,11 @@ import { F06CRuleVfxTracker, type F06CRuleVfxPulse } from './f06c/f06c-rule-vfx'
 import { V3RuleVfxOverlay } from './f06c/V3RuleVfxOverlay';
 import { isCardExhaustedForMatch } from './f05d/f05d-card-meta';
 import { vfxDispatcher, type UnifiedVfxEvent } from './vfx/VfxDispatcher';
+import {
+  classifyActivateAbilityOutcome,
+  ResidualTransitionTracker,
+  routeProjectedVisualEvents,
+} from './vfx/authoritative-vfx-router';
 import { V3RollingNumber } from './vfx/V3RollingNumber';
 import './v3-tokens.css';
 import './v3-table.css';
@@ -281,12 +286,13 @@ export function V3LiveRuntimeTable({
   const [f06cPulses, setF06cPulses] = useState<readonly F06CRuleVfxPulse[]>([]);
   const [f06cResetNonce, setF06cResetNonce] = useState<number>(0);
   const prevSnapshotRef = useRef<
-    Map<string, { mana: number; vp: number; commandSpells: number; revealed: boolean }> | null
+    Map<string, { mana: number; vp: number; revealed: boolean }> | null
   >(null);
+  const residualTrackerRef = useRef<ResidualTransitionTracker>(new ResidualTransitionTracker());
+  const localUiEventSeqRef = useRef<number>(0);
   const prevAttackVisRef = useRef<AttackVisibilitySnapshot | null>(null);
   const [revealingCardIds, setRevealingCardIds] = useState<ReadonlySet<string>>(() => new Set());
   const revealClearTimersRef = useRef<number[]>([]);
-  const consumedMoveManaRef = useRef<{ playerId: string; from: number; to: number } | null>(null);
   const lastConsumedEventSeqRef = useRef<number | null>(null);
   const processedEventIdsRef = useRef<Set<string>>(new Set());
   const lastVisualSeqRef = useRef<number | null>(null);
@@ -410,8 +416,14 @@ export function V3LiveRuntimeTable({
     const activeResidualKeys = activeResiduals.map(
       (c) => `${c.instanceId}:${c.residual?.controllerPlayerId ?? ''}`,
     );
-    for (const rc of activeResiduals) {
-      const residualKey = `${rc.instanceId}:${rc.residual?.controllerPlayerId ?? ''}`;
+    const matchScope = projection.match?.matchId ?? 'local-match';
+    const newlyEntered = residualTrackerRef.current.sync(activeResidualKeys);
+    const residualByKey = new Map(
+      activeResiduals.map((rc) => [`${rc.instanceId}:${rc.residual?.controllerPlayerId ?? ''}`, rc]),
+    );
+    for (const { key: residualKey, epoch } of newlyEntered) {
+      const rc = residualByKey.get(residualKey);
+      if (!rc) continue;
       const rect =
         measureElementRect(`[data-residual-card-id="${rc.instanceId}"]`) ??
         (rc.residual?.bindingTarget.kind === 'location'
@@ -422,7 +434,7 @@ export function V3LiveRuntimeTable({
       if (rect) {
         vfxDispatcher.dispatch({
           kind: 'residual_enter',
-          eventId: `residual-enter:${residualKey}:${fixture.match.round}`,
+          eventId: `${matchScope}:residual:${residualKey}:e${epoch}`,
           cardInstanceId: residualKey,
           isResidual: true,
           targetRect: rect,
@@ -430,7 +442,7 @@ export function V3LiveRuntimeTable({
       }
     }
     vfxDispatcher.syncActiveResiduals(activeResidualKeys);
-  }, [fixture, vm]);
+  }, [fixture, vm, projection.match?.matchId]);
 
   // F06-B: Detect authoritative face-down -> public reveal transitions without replaying on restore/switch
   useEffect(() => {
@@ -485,9 +497,12 @@ export function V3LiveRuntimeTable({
   useEffect(() => {
     vfxDispatcher.resetForRestore();
     prevSnapshotRef.current = null;
+    residualTrackerRef.current.reset();
     prevAttackVisRef.current = null;
     setRevealingCardIds(new Set());
-    consumedMoveManaRef.current = null;
+    lastVisualSeqRef.current = null;
+    lastConsumedEventSeqRef.current = null;
+    processedEventIdsRef.current.clear();
     clearTransientInteractionState();
   }, [activeClientId]);
 
@@ -498,9 +513,9 @@ export function V3LiveRuntimeTable({
     try {
       vfxDispatcher.resetForRestore();
       prevSnapshotRef.current = null;
+      residualTrackerRef.current.reset();
       prevAttackVisRef.current = null;
       setRevealingCardIds(new Set());
-      consumedMoveManaRef.current = null;
       lastConsumedEventSeqRef.current = null;
       processedEventIdsRef.current.clear();
       setShieldNoticeBanner(null);
@@ -547,7 +562,6 @@ export function V3LiveRuntimeTable({
     const confirmFromRect =
       cmdType === 'confirm_staged_attack' ? measureElementRect('.v3-commit-tray') : null;
     const activeDecisionSourceId = projection.match?.view.pendingDecision?.sourceCardInstanceId;
-    const beforeMana = fixture?.players.find((p) => p.isSelf)?.mana;
 
     pushUndoSnapshot();
     const res = room.dispatchClientCommand(activeClientId, cmd);
@@ -615,39 +629,19 @@ export function V3LiveRuntimeTable({
           height: 56,
         };
         // Unified single play feedback: face-up -> golden comet + impact frame; face-down -> single dark card move
+        localUiEventSeqRef.current += 1;
         vfxDispatcher.dispatch({
           kind: 'card_play_confirm',
-          eventId: `confirm:${projection.viewer.playerId}:${Date.now()}`,
+          eventId: `${projection.match?.matchId ?? 'local'}:confirm:${projection.viewer.playerId}:r${revision}:n${localUiEventSeqRef.current}`,
           isFaceDown: anyFaceDown,
           label: anyFaceDown ? undefined : '已确认出牌',
           fromRect: confirmFromRect,
           toRect: targetBox,
         });
       }
-    } else if (cmdType === 'normal_move' && beforeMana !== undefined) {
-      const nextPlayers = room.getProjection(activeClientId).match?.view.players;
-      const afterMana = nextPlayers?.find((p) => p.id === projection.viewer.playerId)?.mana;
-      const anchorRect =
-        measureElementRect(`[data-vfx-anchor="player:${projection.viewer.playerId}"]`) ??
-        measureElementRect('.v3-wb-master');
-      if (afterMana !== undefined && afterMana < beforeMana && anchorRect) {
-        // Record direct normal_move deduction so snapshot-diff does NOT emit a duplicate mana delta
-        consumedMoveManaRef.current = {
-          playerId: projection.viewer.playerId,
-          from: beforeMana,
-          to: afterMana,
-        };
-        vfxDispatcher.dispatch({
-          kind: 'resource_delta',
-          eventId: `move-mana:${projection.viewer.playerId}:${beforeMana}->${afterMana}:${Date.now()}`,
-          playerId: projection.viewer.playerId,
-          targetRect: anchorRect,
-          resource: 'MANA',
-          prevValue: beforeMana,
-          nextValue: afterMana,
-          movementCostLinked: true,
-        });
-      }
+    } else if (cmdType === 'normal_move') {
+      // B5: Do NOT fabricate `movementCostLinked: true` from net mana diff;
+      // authoritative resource_delta / net mana diff displays regular mana change.
     } else if (cmdType === 'choose_target') {
       setSelectedTargetsByWindow({});
       const declined = cmd.selectedIds.length === 0;
@@ -666,28 +660,34 @@ export function V3LiveRuntimeTable({
         seatPlayerId: projection.viewer.playerId,
       });
     } else if (cmdType === 'activate_ability') {
-      const skillRect =
-        measureElementRect(`[data-vfx-anchor="card:${cmd.cardInstanceId}"]`) ??
-        measureElementRect(`[data-card-id="${cmd.cardInstanceId}"]`) ??
-        measureElementRect('.v3-wb-skills');
-      const targetId = action.targetId;
-      const destRect = targetId
-        ? (measureElementRect(`[data-vfx-anchor="player:${targetId}"]`) ??
-          measureElementRect(`[data-vfx-anchor="card:${targetId}"]`) ??
-          measureElementRect(`[data-location-id="${targetId}"]`))
-        : null;
-      if (skillRect) {
-        vfxDispatcher.dispatch({
-          kind: 'skill_activate',
-          eventId: `skill:${cmd.cardInstanceId}:${cmd.abilityId}:${Date.now()}`,
-          targetRect: skillRect,
-          destinationRect: destRect ?? undefined,
-          cardId: cmd.cardInstanceId,
-          tone: 'cyan_gold',
-        });
-      }
-      const nextPending = room.getProjection(activeClientId).match?.view.pendingDecision;
-      if (!nextPending) {
+      // B1: Strictly separate "accepted & waiting for target/payment selection" from "formally activated".
+      const nextView = room.getProjection(activeClientId).match?.view;
+      const lifecycle = classifyActivateAbilityOutcome({
+        hasPendingDecision: Boolean(nextView?.pendingDecision),
+        hasResponseWindow: Boolean(nextView?.responseWindow),
+      });
+      if (lifecycle === 'activated') {
+        const skillRect =
+          measureElementRect(`[data-vfx-anchor="card:${cmd.cardInstanceId}"]`) ??
+          measureElementRect(`[data-card-id="${cmd.cardInstanceId}"]`) ??
+          measureElementRect('.v3-wb-skills');
+        const targetId = action.targetId;
+        const destRect = targetId
+          ? (measureElementRect(`[data-vfx-anchor="player:${targetId}"]`) ??
+            measureElementRect(`[data-vfx-anchor="card:${targetId}"]`) ??
+            measureElementRect(`[data-location-id="${targetId}"]`))
+          : null;
+        if (skillRect) {
+          localUiEventSeqRef.current += 1;
+          vfxDispatcher.dispatch({
+            kind: 'skill_activate',
+            eventId: `${projection.match?.matchId ?? 'local'}:skill:${cmd.cardInstanceId}:${cmd.abilityId}:r${revision}:n${localUiEventSeqRef.current}`,
+            targetRect: skillRect,
+            destinationRect: destRect ?? undefined,
+            cardId: cmd.cardInstanceId,
+            tone: 'cyan_gold',
+          });
+        }
         emitSettlementBadge('已发动', {
           cardId: cmd.cardInstanceId,
           seatPlayerId: projection.viewer.playerId,
@@ -717,10 +717,11 @@ export function V3LiveRuntimeTable({
   const handleResetLiveMatch = () => {
     vfxDispatcher.resetForRestore();
     prevSnapshotRef.current = null;
+    residualTrackerRef.current.reset();
     prevAttackVisRef.current = null;
     setRevealingCardIds(new Set());
-    consumedMoveManaRef.current = null;
     lastConsumedEventSeqRef.current = null;
+    lastVisualSeqRef.current = null;
     processedEventIdsRef.current.clear();
     setShieldNoticeBanner(null);
     setDefeatNoticeBanner(null);
@@ -760,9 +761,9 @@ export function V3LiveRuntimeTable({
     try {
       vfxDispatcher.resetForRestore();
       prevSnapshotRef.current = null;
+      residualTrackerRef.current.reset();
       prevAttackVisRef.current = null;
       setRevealingCardIds(new Set());
-      consumedMoveManaRef.current = null;
       lastConsumedEventSeqRef.current = null;
       processedEventIdsRef.current.clear();
       setShieldNoticeBanner(null);
@@ -860,55 +861,75 @@ export function V3LiveRuntimeTable({
       }
     }
 
-    // 2. Snapshot delta fallback for basic resource / true-name / seal events (single unified feedback per event)
+    // 2. Authoritative ProjectedVisualEvents (B2 / B3 / B4 / B6):
+    //    Strictly drives command_spell_used (-N), ability_activated, true_name_revealed,
+    //    immunity_shield, skill_effect_feedback, and resource_delta with scoped seq IDs.
+    const matchScope = projection.match?.matchId ?? 'local-match';
+    const recentVisualEvents = projection.match?.recentVisualEvents ?? [];
+    const routed = routeProjectedVisualEvents({
+      matchScope,
+      recentVisualEvents,
+      lastSeq: lastVisualSeqRef.current,
+      players: fixture.players,
+      cardsById: vm?.cardsById ?? new Map(),
+      viewerPlayerId: projection.viewer.playerId,
+      anchors: {
+        measureCard: (cid) =>
+          measureElementRect(`[data-vfx-anchor="card:${cid}"]`) ??
+          measureElementRect(`[data-card-id="${cid}"]`),
+        measurePlayer: (pid) => measureElementRect(`[data-vfx-anchor="player:${pid}"]`),
+        measureLocation: (lid) => measureElementRect(`[data-location-id="${lid}"]`),
+        measureCommandSeals: (pid, isSelf, sealIdx) =>
+          isSelf
+            ? (measureElementRect(`[data-vfx-anchor="command-spell:${sealIdx}"]`) ??
+              measureElementRect('[data-vfx-anchor="command-seals"]'))
+            : measureElementRect(`[data-vfx-anchor="player:${pid}"]`),
+      },
+    });
+    lastVisualSeqRef.current = routed.nextLastSeq;
+    events.push(...routed.events);
+
+    // 3. Snapshot delta fallback ONLY for net MANA/VP changes and authoritative servantRevealed
+    //    when not already emitted by recentVisualEvents. Command Spells are NEVER guessed from diff (B3).
     const prev = prevSnapshotRef.current;
-    const consumedMove = consumedMoveManaRef.current;
-    consumedMoveManaRef.current = null;
     const nextMap = new Map<
       string,
-      { mana: number; vp: number; commandSpells: number; revealed: boolean }
+      { mana: number; vp: number; revealed: boolean }
     >();
 
     for (const p of fixture.players) {
-      const revealed = Boolean(p.servantName && !p.servantName.includes('未知'));
+      // B6: Authoritative boolean only — NEVER string-match `!servantName.includes('未知')`
+      const revealed = Boolean(p.servantRevealed && p.servantName);
       nextMap.set(p.id, {
         mana: p.mana,
         vp: p.vp,
-        commandSpells: p.commandSpells,
         revealed,
       });
       if (!prev) continue;
       const old = prev.get(p.id);
       if (!old) continue;
 
-      if (p.mana !== old.mana) {
-        const alreadyHandledByMove =
-          consumedMove !== null &&
-          consumedMove.playerId === p.id &&
-          consumedMove.from === old.mana &&
-          consumedMove.to === p.mana;
-        if (!alreadyHandledByMove) {
-          const anchorRect = measureElementRect(`[data-vfx-anchor="player:${p.id}"]`);
-          if (anchorRect) {
-            events.push({
-              kind: 'resource_delta',
-              eventId: `mana-diff:${p.id}:${old.mana}->${p.mana}:${fixture.match.round}:${vm?.logs.length ?? 0}:${revision}`,
-              playerId: p.id,
-              targetRect: anchorRect,
-              resource: 'MANA',
-              prevValue: old.mana,
-              nextValue: p.mana,
-              movementCostLinked: false,
-            });
-          }
-        }
-      }
-      if (p.vp !== old.vp && !vpHandledPlayers.has(p.id)) {
+      if (p.mana !== old.mana && !routed.coveredResourceKeys.has(`${p.id}:MANA`)) {
         const anchorRect = measureElementRect(`[data-vfx-anchor="player:${p.id}"]`);
         if (anchorRect) {
           events.push({
             kind: 'resource_delta',
-            eventId: `vp-diff:${p.id}:${old.vp}->${p.vp}:${fixture.match.round}:${vm?.logs.length ?? 0}:${revision}`,
+            eventId: `${matchScope}:mana-diff:${p.id}:${old.mana}->${p.mana}:r${fixture.match.round}:rev${revision}`,
+            playerId: p.id,
+            targetRect: anchorRect,
+            resource: 'MANA',
+            prevValue: old.mana,
+            nextValue: p.mana,
+            movementCostLinked: false,
+          });
+        }
+      }
+      if (p.vp !== old.vp && !vpHandledPlayers.has(p.id) && !routed.coveredResourceKeys.has(`${p.id}:VP`)) {
+        const anchorRect = measureElementRect(`[data-vfx-anchor="player:${p.id}"]`);
+        if (anchorRect) {
+          events.push({
+            kind: 'resource_delta',
+            eventId: `${matchScope}:vp-diff:${p.id}:${old.vp}->${p.vp}:r${fixture.match.round}:rev${revision}`,
             playerId: p.id,
             targetRect: anchorRect,
             resource: 'VP',
@@ -921,33 +942,14 @@ export function V3LiveRuntimeTable({
           setVpNoticeBanner((prevBanner) => prevBanner ?? `${p.isSelf ? '你' : p.masterName} 战果 +${p.vp - old.vp}（当前 ${p.vp} VP）`);
         }
       }
-      if (p.commandSpells < old.commandSpells) {
-        const usedIdx = Math.max(0, Math.min(2, p.commandSpells)) as 0 | 1 | 2;
-        const sealRect = p.isSelf
-          ? (measureElementRect(`[data-vfx-anchor="command-spell:${usedIdx}"]`) ??
-            measureElementRect('[data-vfx-anchor="command-seals"]'))
-          : measureElementRect(`[data-vfx-anchor="player:${p.id}"]`);
-        const selfSeatRect = measureElementRect(`[data-vfx-anchor="player:${p.id}"]`);
-        // Command Spell strictly triggers crimson command_spell VFX ONLY (never cyan skill_activate)
-        events.push({
-          kind: 'command_spell',
-          eventId: `rev:${revision}:${p.id}:seal:${p.commandSpells}`,
-          playerId: p.id,
-          playerName: p.masterName,
-          sealIndex: usedIdx,
-          effectLabel: '令咒消耗',
-          sourceRect: sealRect ?? undefined,
-          destinationRect: p.isSelf && selfSeatRect ? selfSeatRect : undefined,
-        });
-      }
-      if (revealed && !old.revealed) {
+      if (revealed && !old.revealed && !routed.coveredTrueNamePlayerIds.has(p.id) && p.servantName) {
         events.push({
           kind: 'true_name_reveal',
-          eventId: `rev:${revision}:${p.id}:true-name`,
+          eventId: `${matchScope}:true-name:${p.id}:rev${revision}`,
           playerId: p.id,
           playerName: p.masterName,
           servantId: p.id,
-          servantName: p.servantName ?? '从者',
+          servantName: p.servantName,
           servantClass: 'Servant',
         });
       }
@@ -955,38 +957,10 @@ export function V3LiveRuntimeTable({
 
     prevSnapshotRef.current = nextMap;
 
-    const recentVisualEvents = projection.match?.recentVisualEvents ?? [];
-    if (lastVisualSeqRef.current === null) {
-      lastVisualSeqRef.current = recentVisualEvents.reduce((maxSeq, ev) => Math.max(maxSeq, ev.seq), 0);
-    } else {
-      for (const visualEv of recentVisualEvents) {
-        if (visualEv.seq <= lastVisualSeqRef.current) continue;
-        lastVisualSeqRef.current = Math.max(lastVisualSeqRef.current, visualEv.seq);
-        if (visualEv.kind === 'skill_effect_feedback') {
-          const actor = visualEv.actorPlayerId
-            ? fixture.players.find((p) => p.id === visualEv.actorPlayerId)
-            : undefined;
-          events.push({
-            kind: 'skill_effect_feedback',
-            eventId: `visual:${visualEv.eventId}`,
-            playerId: visualEv.actorPlayerId,
-            playerName: actor?.masterName,
-            cardName: visualEv.cardName,
-            revealedDiscardCards: visualEv.revealedDiscardCards,
-            costDelta: visualEv.costDelta,
-            newCost: visualEv.newCost,
-            powerDelta: visualEv.powerDelta,
-            matched: visualEv.matched,
-            summaryZh: visualEv.summaryZh,
-          });
-        }
-      }
-    }
-
     if (events.length > 0) {
       vfxDispatcher.dispatchBatch(events);
     }
-  }, [fixture, projection.match?.recentVisualEvents, revision]);
+  }, [fixture, projection.match?.matchId, projection.match?.recentVisualEvents, projection.viewer.playerId, revision, vm]);
 
   // First-time golden sweep on Tarot Intel when a live update adds a brand-new authoritative intel entry
   useEffect(() => {
@@ -1515,9 +1489,12 @@ export function V3LiveRuntimeTable({
   );
   const showOutcomeBar = outcomeLogs.length > 0 && dismissedOutcomeRound !== vm.round;
 
+  const vfxSpeedScale = reduceMotion || vfxSpeed === 0 ? 0 : 1 / vfxSpeed;
+
   return (
     <div
       className="v3-table-root"
+      style={{ '--fd-vfx-speed-scale': String(vfxSpeedScale) } as React.CSSProperties}
       aria-label="FD Arcane Table 真实对局牌桌"
       data-prototype-version="f04-live-runtime"
       data-round={vm.round}
@@ -1624,137 +1601,6 @@ export function V3LiveRuntimeTable({
             )}
           </>
         )}
-        <select
-          aria-label="Phaser特效实机演示"
-          className="v3-proto-switcher__select"
-          value=""
-          onChange={(e) => {
-            const val = e.currentTarget.value;
-            e.currentTarget.value = '';
-            const ts = Date.now();
-            if (val === 'comet') {
-              const from = measureElementRect('.v3-commit-tray') ?? measureElementRect('.v3-hand-fan');
-              const to = measureElementRect('[data-location-id="shinto"]') ?? measureElementRect('.v3-battlefield-strip');
-              if (from && to) {
-                vfxDispatcher.dispatch({
-                  kind: 'card_play_confirm',
-                  eventId: `demo-comet:${ts}`,
-                  fromRect: from,
-                  toRect: to,
-                  isFaceDown: false,
-                });
-              }
-            } else if (val === 'ability') {
-              const target = measureElementRect('.v3-wb-skills') ?? measureElementRect('.v3-bottom-dock');
-              if (target) {
-                vfxDispatcher.dispatch({
-                  kind: 'skill_activate',
-                  eventId: `demo-skill:${ts}`,
-                  targetRect: target,
-                });
-              }
-            } else if (val === 'delta') {
-              const target = measureElementRect('.v3-wb-master') ?? measureElementRect('.v3-bottom-dock');
-              if (target) {
-                vfxDispatcher.dispatch({
-                  kind: 'resource_delta',
-                  eventId: `demo-delta:${ts}`,
-                  playerId: 'demo',
-                  targetRect: target,
-                  resource: 'POWER',
-                  prevValue: 5,
-                  nextValue: 8,
-                  movementCostLinked: false,
-                });
-              }
-            } else if (val === 'buff') {
-              const target = measureElementRect('.v3-f05b-u02-bar') ?? measureElementRect('.v3-wb-master');
-              if (target) {
-                vfxDispatcher.dispatch({
-                  kind: 'buff_change',
-                  eventId: `demo-buff:${ts}`,
-                  targetRect: target,
-                  prevStacks: 1,
-                  nextStacks: 2,
-                  tone: 'buff',
-                });
-              }
-            } else if (val === 'residual') {
-              const target = measureElementRect('.v3-f05b-zone2') ?? measureElementRect('[data-location-id="shinto"]');
-              if (target) {
-                vfxDispatcher.syncActiveResiduals([]);
-                vfxDispatcher.dispatch({
-                  kind: 'residual_enter',
-                  eventId: `demo-residual:${ts}`,
-                  cardInstanceId: `demo-res-${ts}`,
-                  isResidual: true,
-                  targetRect: target,
-                });
-              }
-            } else if (val === 'phase_ability') {
-              const src =
-                measureElementRect('[data-f05d-skill-card]') ??
-                measureElementRect('[data-f05d-role-card="master"]') ??
-                measureElementRect('.v3-wb-skills');
-              const dst =
-                measureElementRect('[data-location-id="shinto"]') ??
-                measureElementRect('[data-vfx-anchor^="player:"]');
-              if (src) {
-                vfxDispatcher.dispatch({
-                  kind: 'skill_activate',
-                  eventId: `demo-phase:${ts}`,
-                  targetRect: src,
-                  destinationRect: dst ?? undefined,
-                  tone: 'cyan_gold',
-                });
-              }
-            } else if (val === 'command_spell') {
-              const src =
-                measureElementRect('[data-vfx-anchor="command-spell:2"]') ??
-                measureElementRect('[data-vfx-anchor="command-seals"]') ??
-                measureElementRect('.v3-wb-master');
-              const dst =
-                measureElementRect('[data-vfx-anchor^="player:"]') ??
-                measureElementRect('[data-location-id="shinto"]');
-              if (src) {
-                vfxDispatcher.dispatch({
-                  kind: 'command_spell',
-                  eventId: `demo-cs:${ts}`,
-                  playerId: selfPlayer.id,
-                  playerName: selfPlayer.masterName,
-                  sealIndex: 2,
-                  effectLabel: '令咒发动演示',
-                  sourceRect: src,
-                  destinationRect: dst ?? undefined,
-                });
-              }
-            } else if (val === 'passive_trigger') {
-              const src =
-                measureElementRect('[data-f05d-skill-passive="true"]') ??
-                measureElementRect('[data-f05d-role-card="master"]') ??
-                measureElementRect('.v3-wb-skills');
-              if (src) {
-                vfxDispatcher.dispatch({
-                  kind: 'skill_activate',
-                  eventId: `demo-passive:${ts}`,
-                  targetRect: src,
-                  tone: 'gold',
-                  isPassive: true,
-                });
-              }
-            }
-          }}
-        >
-          <option value="">✦ 微特效演示 (fd-micro-vfx-v1)...</option>
-          <option value="comet">1. VFX-03 金色彗星弧线 + 落地金框</option>
-          <option value="ability">2. VFX-04 青色同心环 + 中心四角星芒</option>
-          <option value="delta">3. VFX-05 数值浮字 + 菱形点</option>
-          <option value="buff">4. VFX-06 Buff 顶部放射短线</option>
-          <option value="residual">5. VFX-07 残留牌三层金色波纹</option>
-          <option value="phase_ability">6. F05-D 阶段能力发动（符文环+白芯星芒+目标光弧）</option>
-          <option value="command_spell">7. F05-D 令咒发动（绯红星芒+冲击纹+灼烧+红弧）</option>
-          <option value="passive_trigger">8. F05-D 被动能力触发（鎏金光环+卡面亮起）</option>
-        </select>
         <button
           type="button"
           className="v3-proto-switcher__btn"
