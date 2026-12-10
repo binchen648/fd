@@ -1,0 +1,144 @@
+/* ============================================================================
+ * FD Phase F06-B — 3D Card Flip, Reveal Shockwave & Rejection Feedback
+ * Built on `card-fx-state.ts` phase durations (440ms flip / 960ms reveal / 520ms reject).
+ * ============================================================================ */
+
+.v3-f06b-attack-card {
+  position: relative;
+  perspective: 620px;
+  transform-style: preserve-3d;
+  overflow: visible;
+}
+
+.v3-f06b-attack-card__inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  transform-style: preserve-3d;
+  will-change: transform, filter;
+}
+
+/* Owner's own face-down card: dimmed art peek + antique-violet rim so owner never forgets their card */
+.v3-f06b-attack-card.is-owner-peek {
+  border-color: rgba(167, 139, 250, 0.72);
+  box-shadow: inset 0 0 0 1px rgba(139, 92, 246, 0.35);
+}
+
+.v3-f06b-owner-peek-art {
+  opacity: 0.52;
+  filter: saturate(0.55) brightness(0.75);
+}
+
+.v3-mini-pub-card__tag.is-owner-hidden {
+  background: rgba(88, 28, 135, 0.88);
+  color: #e9d5ff;
+  border: 1px solid rgba(192, 132, 252, 0.55);
+}
+
+/* ---------- 3D Flip (440ms: flip-out 200ms -> flip-in 240ms) ---------- */
+.v3-f06b-attack-card.is-fx-flip-out .v3-f06b-attack-card__inner {
+  animation: v3-f06b-flip-out 200ms cubic-bezier(0.4, 0, 0.7, 1) forwards;
+}
+
+.v3-f06b-attack-card.is-fx-flip-in .v3-f06b-attack-card__inner {
+  animation: v3-f06b-flip-in 240ms cubic-bezier(0.2, 0.9, 0.3, 1.08) forwards;
+}
+
+/* ---------- 3D Reveal (960ms: reveal-out 280 -> reveal-in 320 -> reveal-shock 360) ---------- */
+.v3-f06b-attack-card.is-fx-reveal-out .v3-f06b-attack-card__inner {
+  animation: v3-f06b-reveal-out 280ms cubic-bezier(0.35, 0, 0.65, 1) forwards;
+  z-index: 12;
+}
+
+.v3-f06b-attack-card.is-fx-reveal-in .v3-f06b-attack-card__inner {
+  animation: v3-f06b-reveal-in 320ms cubic-bezier(0.16, 1, 0.3, 1.12) forwards;
+  z-index: 12;
+}
+
+.v3-f06b-attack-card.is-fx-reveal-shock {
+  box-shadow: 0 0 14px rgba(244, 211, 137, 0.72), 0 0 28px rgba(56, 189, 248, 0.32);
+  border-color: #f4d892;
+  z-index: 12;
+}
+
+.v3-f06b-reveal-shock {
+  position: absolute;
+  inset: -6px;
+  border-radius: 8px;
+  border: 2px solid rgba(244, 211, 137, 0.92);
+  pointer-events: none;
+  animation: v3-f06b-shock-ring 360ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* ---------- Staged Slot Flip on Face-Down / Face-Up Landing ---------- */
+.v3-commit-slot__thumb.is-face-down {
+  animation: v3-f06b-stage-flip-down 340ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.v3-commit-slot__thumb.is-face-up {
+  animation: v3-f06b-stage-flip-up 340ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* ---------- Server Rejection Shake (520ms) ---------- */
+.v3-f06b-rejected {
+  border-color: rgba(248, 113, 113, 0.92) !important;
+  box-shadow: 0 0 10px rgba(220, 38, 38, 0.55) !important;
+  animation: v3-f06b-reject-shake 520ms cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+@keyframes v3-f06b-flip-out {
+  0% { transform: rotateY(0deg) scale(1); }
+  100% { transform: rotateY(90deg) scale(1.04); }
+}
+
+@keyframes v3-f06b-flip-in {
+  0% { transform: rotateY(-90deg) scale(1.04); }
+  100% { transform: rotateY(0deg) scale(1); }
+}
+
+@keyframes v3-f06b-reveal-out {
+  0% { transform: translateY(0) rotateY(0deg) scale(1); filter: brightness(1); }
+  100% { transform: translateY(-6px) rotateY(90deg) scale(1.16); filter: brightness(1.55); }
+}
+
+@keyframes v3-f06b-reveal-in {
+  0% { transform: translateY(-6px) rotateY(-90deg) scale(1.16); filter: brightness(1.65); }
+  75% { transform: translateY(-2px) rotateY(6deg) scale(1.04); filter: brightness(1.15); }
+  100% { transform: translateY(0) rotateY(0deg) scale(1); filter: brightness(1); }
+}
+
+@keyframes v3-f06b-shock-ring {
+  0% { opacity: 0.95; transform: scale(0.92); }
+  100% { opacity: 0; transform: scale(1.42); }
+}
+
+@keyframes v3-f06b-stage-flip-down {
+  0% { transform: perspective(400px) rotateY(0deg); }
+  48% { transform: perspective(400px) rotateY(90deg) scale(1.05); }
+  100% { transform: perspective(400px) rotateY(0deg); }
+}
+
+@keyframes v3-f06b-stage-flip-up {
+  0% { transform: perspective(400px) rotateY(-85deg) scale(1.04); }
+  100% { transform: perspective(400px) rotateY(0deg) scale(1); }
+}
+
+@keyframes v3-f06b-reject-shake {
+  0%, 100% { transform: translateX(0); }
+  15%, 45%, 75% { transform: translateX(-4px); }
+  30%, 60% { transform: translateX(4px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .v3-f06b-attack-card.is-fx-flip-out .v3-f06b-attack-card__inner,
+  .v3-f06b-attack-card.is-fx-flip-in .v3-f06b-attack-card__inner,
+  .v3-f06b-attack-card.is-fx-reveal-out .v3-f06b-attack-card__inner,
+  .v3-f06b-attack-card.is-fx-reveal-in .v3-f06b-attack-card__inner,
+  .v3-f06b-reveal-shock,
+  .v3-commit-slot__thumb.is-face-down,
+  .v3-commit-slot__thumb.is-face-up,
+  .v3-f06b-rejected {
+    animation: none !important;
+  }
+}
