@@ -469,8 +469,8 @@ function mapLegalAction(action: LegalAction, index: number, ownerPlayerId: strin
   };
 }
 
-export function createSevenAuthoringMatchSession(): MatchSession {
-  const session = createMatchSession({ humanPlayerId: 'p1' });
+export function createSevenAuthoringMatchSession(startingMasterIds?: readonly string[]): MatchSession {
+  const session = createMatchSession({ humanPlayerId: 'p1', ...(startingMasterIds ? { startingMasterIds } : {}) });
   session.runUntilHumanInputOrRoundEnd();
   return session;
 }

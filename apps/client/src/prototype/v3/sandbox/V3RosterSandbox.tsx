@@ -90,6 +90,7 @@ export function V3RosterSandbox() {
     return (
       <V3LiveRuntimeTable
         initialStartingServantIds={seats.map((s) => s.servantId)}
+        initialStartingMasterIds={seats.map((s) => s.masterId)}
         sandboxMode
         onBackToRosterSetup={() => setStage('setup')}
       />

@@ -1,4 +1,4 @@
-import { referenceSevenServants } from './acceptance/seven-roster-test-helpers';
+import { referenceSevenServants, referenceSevenMasters } from './acceptance/seven-roster-test-helpers';
 import { describe, expect, it, vi } from 'vitest';
 import * as abilityInterpreter from '../src/ability/interpreter';
 
@@ -251,7 +251,7 @@ describe('MatchSession semi-auto runtime', () => {
   });
 
   it('lets Kiritsugu choose one deck card to replace with Origin Bullet before the initial draw', () => {
-    const session = createProductionMatchSession({ startingServantIds: referenceSevenServants, seed: 20260904, humanPlayerId: 'p6' });
+    const session = createProductionMatchSession({ startingMasterIds: referenceSevenMasters, startingServantIds: referenceSevenServants, seed: 20260904, humanPlayerId: 'p6' });
     const kiritsuguPairing = session.pairings.find((pairing) => pairing.master.id === 'master.kiritsugu')!;
     const skill = session.state.cards.find((card) =>
       card.ownerPlayerId === kiritsuguPairing.playerId &&
@@ -679,7 +679,7 @@ describe('MatchSession semi-auto runtime', () => {
 });
 
 function createMatchSession(options: Parameters<typeof createProductionMatchSession>[0] = {}) {
-  const session = createProductionMatchSession({ startingServantIds: referenceSevenServants, ...options });
+  const session = createProductionMatchSession({ startingMasterIds: referenceSevenMasters, startingServantIds: referenceSevenServants, ...options });
   // Existing later-phase fixtures begin after the mandatory setup, but may
   // still expect to exercise their own opening reveal response.
   const setup = session.state.abilityRuntime?.pendingDecision;

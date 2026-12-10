@@ -1,3 +1,4 @@
+import {referenceSevenMasters} from '../acceptance/seven-roster-test-helpers';
 import { afterKiritsuguSetup } from '../../src/__tests__/kiritsugu-fixture-opening';
 import {readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
@@ -22,7 +23,7 @@ function setup(){
  const pack=compileExecutableCardPack(library);
  expect(pack.characters[C]?.cardIds).toHaveLength(3);
  expect(pack.decks[C]).toHaveLength(12);
- const session=afterKiritsuguSetup(rules.createMatchSession(options));
+ const session=afterKiritsuguSetup(rules.createMatchSession({startingMasterIds:referenceSevenMasters,...options}));
  const s=createSeededGameState({activeSeats:[1,2,3,4]});s.round.activePhase='battle';s.round.prioritySeat=2;
  for(const p of s.players.filter(p=>p.status==='active'))p.locationId=p.id==='p4'?'miyama_town':'shinto';
  s.players[0]!.servantCardId=C;s.players[1]!.servantCardId=C;
@@ -295,7 +296,7 @@ it.each([
 it('starts the compiled candidate with seven real seats and plays Egyptian Magic below 8 mana', () => {
   const humanPlayerIds=Array.from({length:7},(_,i)=>'p'+(i+1));
   const auth={persistenceSecret:'nitocris-seven-seat-candidate-attestation',persistenceScope:'nitocris-seven-seat'};
-  let room=afterKiritsuguSetup(rules.createMatchSession({...auth,humanPlayerIds,seed:8832,startingServantIds:[
+  let room=afterKiritsuguSetup(rules.createMatchSession({startingMasterIds:referenceSevenMasters,...auth,humanPlayerIds,seed:8832,startingServantIds:[
     C,'servant.tezcat','servant.carmilla','servant.sasaki','servant.darius','servant.stheno','servant.hassan',
   ]}));
   const state=room.state;

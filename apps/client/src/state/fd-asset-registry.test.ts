@@ -1,3 +1,4 @@
+import { referenceSevenMasters } from '../../../../packages/rules/tests/acceptance/seven-roster-test-helpers';
 import { afterKiritsuguSetup } from '../../../../packages/rules/src/__tests__/kiritsugu-fixture-opening';
 import { createMatchSession } from '@fd/rules';
 import { createHash } from 'node:crypto';
@@ -134,8 +135,8 @@ function playableArchivePaths(): string[] {
 }
 
 describe('FD asset registry', () => {
-  it('covers the approved seven authoring masters and seven authoring servants', () => {
-    expect(approvedAuthoringMasterIds).toHaveLength(7);
+  it('covers the approved nine authoring masters and seven authoring servants', () => {
+    expect(approvedAuthoringMasterIds).toHaveLength(9);
     expect(approvedAuthoringServantIds).toHaveLength(7);
 
     for (const id of approvedAuthoringMasterIds) {
@@ -164,8 +165,10 @@ describe('FD asset registry', () => {
     const inline = archives.flatMap(archive => archive.cards
       .filter(card => card.cardType === 'master_skill' && !Object.prototype.hasOwnProperty.call(fdRealAssetManifest.cards, card.id))
       .map(card => ({ owner: archive.id, card })));
-    expect(inline).toHaveLength(14);
-    for (const { owner, card } of inline) {
+    const variantOnly = inline.filter(({ card }) => card.id === 'master.caules.skill.s3');
+    expect(variantOnly).toHaveLength(1);
+    expect(inline).toHaveLength(15);
+    for (const { owner, card } of inline.filter(entry => !variantOnly.includes(entry))) {
       expect(resolveCardImageUrl({ definitionId: card.id, cardType: card.cardType }), card.id)
         .toBe(resolveEntityImageUrl('master', owner));
     }
@@ -175,7 +178,7 @@ describe('FD asset registry', () => {
   });
 
   it('keeps the imported CHM real-asset manifest loadable', () => {
-    expect(Object.keys(fdRealAssetManifest.entities)).toHaveLength(14);
+    expect(Object.keys(fdRealAssetManifest.entities)).toHaveLength(16);
     expect(Object.keys(fdRealAssetManifest.cards).length).toBeGreaterThanOrEqual(50);
 
     for (const url of [
@@ -264,7 +267,7 @@ describe('FD asset registry', () => {
   });
 
   it('projects Maiya Support Shot as a master skill card in her player workbench', () => {
-    const session = createSevenAuthoringMatchSession();
+    const session = createSevenAuthoringMatchSession(referenceSevenMasters);
     const maiyaPairing = session.pairings.find((pairing) => pairing.master.id === 'master.maiya')!;
     const fixture = projectSevenAuthoringSessionFixture(session, maiyaPairing.playerId);
     const supportShot = fixture.self.masterSkills
@@ -297,7 +300,7 @@ describe('FD asset registry', () => {
     const archives = paths.map(path => JSON.parse(readFileSync(resolve(root, path), 'utf8')) as {
       id: string; cards: Array<{ id: string; cardType: string }>;
     }).filter(archive => Object.prototype.hasOwnProperty.call(fdRealAssetManifest.entities, archive.id));
-    expect(new Set(archives.map(archive => archive.id)).size).toBe(14);
+    expect(new Set(archives.map(archive => archive.id)).size).toBe(16);
     expect(archives.map((archive) => archive.id).sort()).toEqual([
       ...approvedAuthoringMasterIds,
       ...approvedAuthoringServantIds,
@@ -310,6 +313,13 @@ describe('FD asset registry', () => {
       }));
       for (const card of archive.cards) {
         const url = resolveCardImageUrl({ definitionId: card.id, cardType: card.cardType });
+        // The single definition represents five Thunder variants, each with different printed rules.
+        // Until the renderer receives the chosen variant, don't display the face of an arbitrary one.
+        if (card.id === 'master.caules.skill.s3') {
+          expect(url).toContain('/placeholders/skill.svg');
+          expectAssetExists(url);
+          continue;
+        }
         expect(url, card.id).not.toContain('/placeholders/');
         expectAssetExists(url);
       }

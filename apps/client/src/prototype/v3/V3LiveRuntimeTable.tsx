@@ -175,12 +175,14 @@ export function V3CardInspector({
 function createLiveSevenPlayerRoom(
   seed = 20260905,
   startingServantIds?: readonly string[],
+  startingMasterIds?: readonly string[],
 ): MatchRoom {
   const room = createMatchRoom({
     seed,
     hostClientId: HOST_CLIENT_ID,
     hostName: '房主',
     ...(startingServantIds && startingServantIds.length === 7 ? { startingServantIds } : {}),
+    ...(startingMasterIds ? { startingMasterIds } : {}),
   });
   PLAYER_CLIENT_IDS.forEach((clientId, index) => {
     if (clientId !== HOST_CLIENT_ID) {
@@ -195,6 +197,7 @@ function createLiveSevenPlayerRoom(
 
 export interface V3LiveRuntimeTableProps {
   initialStartingServantIds?: readonly string[];
+  initialStartingMasterIds?: readonly string[];
   sandboxMode?: boolean;
   onBackToRosterSetup?: () => void;
 }
@@ -209,11 +212,12 @@ const SANDBOX_SNAPSHOT_KEY = 'fd.roster-sandbox.match-snapshot.v1';
  */
 export function V3LiveRuntimeTable({
   initialStartingServantIds,
+  initialStartingMasterIds,
   sandboxMode = false,
   onBackToRosterSetup,
 }: V3LiveRuntimeTableProps = {}) {
   const [room, setRoom] = useState<MatchRoom>(() =>
-    createLiveSevenPlayerRoom(20260905, initialStartingServantIds),
+    createLiveSevenPlayerRoom(20260905, initialStartingServantIds, initialStartingMasterIds),
   );
   const [activeClientId, setActiveClientId] = useState<string>(HOST_CLIENT_ID);
   const [autoFollowPriority, setAutoFollowPriority] = useState<boolean>(!sandboxMode);
@@ -729,7 +733,7 @@ export function V3LiveRuntimeTable({
     clearTransientInteractionState();
     undoStackRef.current = [];
     setUndoCount(0);
-    setRoom(createLiveSevenPlayerRoom(20260905, initialStartingServantIds));
+    setRoom(createLiveSevenPlayerRoom(20260905, initialStartingServantIds, initialStartingMasterIds));
     setActiveClientId(HOST_CLIENT_ID);
     setSandboxNotice(null);
     setRevision((v) => v + 1);

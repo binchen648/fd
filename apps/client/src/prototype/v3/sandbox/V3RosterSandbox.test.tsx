@@ -11,9 +11,11 @@ import { createMatchSession } from '@fd/rules/match-session';
 describe('V3RosterSandbox — Candidate Pool & 7-Seat Mandatory Setup', () => {
   it('loads the production roster and starts a Session with every selectable servant', () => {
     const pool = loadCompiledCandidatePool();
-    expect(pool.masters).toHaveLength(7);
-    expect(pool.servants).toHaveLength(79);
-    expect(new Set(pool.servants.map(s=>s.id)).size).toBe(79);
+    expect(pool.masters).toHaveLength(9);
+    expect(pool.masters.map(master => master.id)).toEqual(expect.arrayContaining(['master.darnic', 'master.caules']));
+    expect(pool.servants).toHaveLength(80);
+    expect(new Set(pool.servants.map(s=>s.id)).size).toBe(80);
+    expect(pool.servants.some(servant => servant.id === 'servant.shakespeare')).toBe(true);
     expect(pool.servants.map(servant => servant.id)).toEqual(expect.arrayContaining([
       "servant.iskandar",
       "servant.vlad",
@@ -106,12 +108,19 @@ describe('V3RosterSandbox — Candidate Pool & 7-Seat Mandatory Setup', () => {
     // Quick-fill 7 unique compiled seats -> enables start button
     fireEvent.click(screen.getByRole('button', { name: '一键填入默认 7 席' }));
     fireEvent.change(screen.getByRole('combobox', { name: 'P1 从者' }), { target: { value: 'servant.xiangyu' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'P1 御主' }), { target: { value: 'master.darnic' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'P2 御主' }), { target: { value: 'master.caules' } });
     expect(startBtn).not.toBeDisabled();
 
     // Start live 7-player hotseat table with QA controls
     fireEvent.click(startBtn);
     expect(screen.getByLabelText('FD Arcane Table 真实对局牌桌')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'QA: 设为 8 蓝' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: '保存快照' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '保存快照' }));
+    const saved = JSON.parse(window.localStorage.getItem('fd.roster-sandbox.match-snapshot.v1')!);
+    expect(saved.startingMasterIds).toEqual(['master.darnic', 'master.caules', ...pool.masters.slice(2, 7).map(master => master.id)]);
+    expect(saved.session.state.players.map((player: { masterCardId: string }) => player.masterCardId).sort())
+      .toEqual([...saved.startingMasterIds].sort());
+    window.localStorage.removeItem('fd.roster-sandbox.match-snapshot.v1');
   });
 });

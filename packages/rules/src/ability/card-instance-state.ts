@@ -13,7 +13,8 @@ export function getEffectiveCardAttributes(state: GameState, cardInstanceId: str
   const override = runtime?.cardState[cardInstanceId]?.attributeOverrides;
 
   const printed = effectiveCardDefinition(state, cardInstanceId)?.cardFace.attributes;
-  const attributes = override ?? printed;
+  const thunder=runtime?.definitionSkillVariants?.[cardInstanceId];
+  const attributes = override ?? (thunder && thunder.definitionId===card.definitionId && thunder.controllerId===card.ownerPlayerId ? (thunder.variantId==='typeless'?[]:[thunder.attribute]) : printed);
   const base = Array.isArray(attributes) ? attributes.filter((attribute): attribute is string => typeof attribute === 'string') : [];
   const gained = (runtime?.ongoingEffects ?? []).filter(o => o.sourceCardId === cardInstanceId &&
     o.sourceMustRemainActive === true && isActiveCardSource(state,cardInstanceId) &&

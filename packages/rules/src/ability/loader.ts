@@ -1,3 +1,4 @@
+import {grantedAttackDefinition,NAMED_OPTIONAL_ATTACK} from './named-optional-attack-capability';
 import { ALTERA_DISCOUNT, isAlteraDiscountAbility, ALTERA_PROTECTION, isAlteraProtectionAbility } from './altera-tear';
 import { AMAKUSA_BORROW_ABILITY, AMAKUSA_BORROW_EFFECT, isAmakusaBorrowAbility } from './amakusa-borrow';
 import { EVENT_PRINTED_VP_SUM, isAmakusaEventPowerInitializer, isAmakusaEventPrintedPower } from './event-removal-power';
@@ -10,6 +11,8 @@ import { DECLARE_ECHO_COLLECTION, DECLARE_ECHO_HUNT, isPowerEchoAbility } from '
 import { SKILL_COPY_EFFECT, USE_STANCE_EFFECT, validSharedSkillNode } from './skill-copy-stance';
 import { ANDERSEN_STORY, STORY_RESIDUAL, BASE_VP_RULE, BASIC_LUCK_RULE, isStoryModifier } from './andersen-story';
 import { containsTimedGlobalResourceSuppression, isAcceptedTimedGlobalResourceSuppression, TIMED_GLOBAL_RESOURCE_SUPPRESSION } from '../core/rule-overrides';
+import {MASTER_ASCENSION_UNLOCK_EFFECT,containsMasterAscensionUnlockPrivilegedNode,isAcceptedMasterAscensionUnlockAbility} from './master-ascension-unlock-capability';
+import { lowerWorkshopBattery,isThunderNode,exactThunder } from './definition-variant-battery-capability';
 import { firstActivationStoredValueId } from './first-activation-value';
 
 export const BRADAMANTE_RING_CARD = 'servant.bradamante.skill.sc-bradamante-2';
@@ -76,6 +79,8 @@ import { BOUDICA_CLOSE_PROTECTION, isBoudicaOpponentCloseProtection, isAcceptedC
 import { isAcceptedStaticFaceUpCardsPerRoundAbility } from './face-up-cards-per-round';
 import { isAcceptedLowerVpLoneBattlefieldDeploymentAbility } from './deployment-destinations';
 import { isAcceptedCurrentRoundCombatLossAbsenceCondition } from './current-round-combat-loss-condition';
+import { containsTerrainCapability, isTerrainCapability, UNCLAIMED_TERRAIN, TERRAIN_UPKEEP } from './unclaimed-terrain-upkeep-capability';
+import { fixedResourceCostTypes, fixedResourceCosts, hasFixedResourceCosts } from './fixed-resource-costs';
 import { isAcceptedCurrentRoundCombatWinAbsenceCondition } from './current-round-combat-win-condition';
 import { isAcceptedPreEntryEngagementCondition, isAcceptedEventLocationEqualsControllerCondition } from './event-location-equals-controller';
 import { isAcceptedPreBattleDefeatAbility, isPreBattleDefeatCandidate } from './pre-battle-defeat';
@@ -920,7 +925,7 @@ const supportedTypes = new Set([OPPONENT_CARD_ZONE_PROTECTION,
   AUTOMATIC_RECYCLE_KEEP_GAIN_COUNTER_EFFECT, SPEND_COUNTER_IGNORE_BATTLE_LOSS_EFFECT,
   DISCARD_BASIC_REPLAY_COUNTER_EFFECT, PHYSICAL_CARD_REPLAY_GROWTH_EFFECT,
   SAME_LOCATION_MANA_SPEND_REWARD_EFFECT, SELF_MANA_OVERFLOW_POWER_CLOSE_EFFECT, OPPONENT_MANA_OVERFLOW_DEFEAT_EFFECT, LOSE_ALL_MANA_ROUND_POWER_EFFECT, GRANT_SAME_LOCATION_OPPONENTS_MANA_EFFECT,
-  'apply_defeat_status', 'flip_tengen_face', 'set_first_release_marker_face', 'claim_unowned_wheel', 'store_card_value', 'close_cards', 'copy_temporary_attack', 'create_temporary_attack',
+  NAMED_OPTIONAL_ATTACK, MASTER_ASCENSION_UNLOCK_EFFECT, UNCLAIMED_TERRAIN, TERRAIN_UPKEEP, 'battery_access_marker', 'battery_workshop_available', 'battery_commit_use', 'apply_defeat_status', 'flip_tengen_face', 'set_first_release_marker_face', 'claim_unowned_wheel', 'store_card_value', 'close_cards', 'copy_temporary_attack', 'create_temporary_attack',
   'replace_phase_abilities', 'schedule_at_player_action_end',
   'play_card_group',
   'merge_current_location_with_moon', 'localize_moon_event_until_battle_end', 'resolve_slot_discards', 'exchange_local_moon_events', 'repeat_committed_attack_ability', 'exchange_if_higher_current_power', 'allow_own_action_abilities_in_combat', 'departure_attack_or_defeat', 'penalize_effect_defeat', 'remember_attack_at_power_settlement', 'choose_baji_jin', 'activate_baji_until_defeat', 'toggle_baji_or_expire_peak', 'arm_ceil_half_power_defeat', 'cap_battle_attacks', 'each_player_preserves_attack', 'zero_unmatched_basic_attribute_attacks', 'play_shown_matching_basics_then_close', 'reveal_hands', 'play_revealed_card', 'close_active_controlled_card', 'schedule_round_bonus',
@@ -929,7 +934,7 @@ const supportedTypes = new Set([OPPONENT_CARD_ZONE_PROTECTION,
   'reveal_information', 'set_zone_visibility', 'look_at_deck_top', 'move_card', 'move_all_remaining', AMAKUSA_BORROW_EFFECT,
   'controlled_by_battle_participant', 'exchange_cards_to_hands',
   'shuffle_zone_into_deck', 'shuffle_deck', 'shuffle_matching_discard_into_deck', 'additional_discard_play_cost', 'adjust_mana', 'adjust_victory_points', 'move_player', 'branch',
-  'create_card', 'pay_mana', 'move_source_card', 'integer', 'lte', 'gt', 'exists_target', 'played_this_round',
+  'create_card', 'pay_mana', ...fixedResourceCostTypes, 'move_source_card', 'integer', 'lte', 'gt', 'exists_target', 'played_this_round',
   'distinct_battle_attack_name_from_previous', 'above_controller_highest_active_attack', 'or', 'and', 'not', 'not_card_type', 'robin_no_other_skill_in_batch', 'is_attack', 'has_attribute', 'not_source_card', 'has_card_id',
   'source_card_in_zone', 'controller_at_location_kind', 'reachable_along_arrows', 'can_adjust_mana',
   'forbid_other_players_at_active_source_location_mana_gain', 'set_source_location_basic_base_power_multiplier_from_choice',
@@ -1099,7 +1104,7 @@ export function isFullDiscardRecyclePowerAbility(a: AuthoringAbility): boolean {
     Object.keys(scope).length === 1 && scope.subject === 'controller';
 }
 
-const triggers = new Set([FULL_DISCARD_RECYCLE_TRIGGER, 'after_player_spends_mana', 'after_controller_mana_overflow', 'after_player_mana_overflow', 'on_use_declared', 'on_card_played', 'on_source_card_closed', 'controller_action_window', 'controller_combat_action_window',
+const triggers = new Set(['after_master_ascension_unlocked',FULL_DISCARD_RECYCLE_TRIGGER, 'after_player_spends_mana', 'after_controller_mana_overflow', 'after_player_mana_overflow', 'on_use_declared', 'on_card_played', 'on_source_card_closed', 'controller_action_window', 'controller_combat_action_window',
   'after_controller_action_turn_ended', 'on_controller_action_turn_start', 'on_engaged_opponent_eliminated', 'on_true_name_revealed', 'after_controller_first_true_name_release', 'after_controller_first_normal_move',
   'after_battle_result_determined', 'after_controller_wins_battle', 'after_controller_gains_victory', 'when_formula_condition_met', 'when_all_in_game_skills_face_up',
   // New triggers for 5 servants
@@ -1631,6 +1636,13 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
   for (const raw of nodes(root.cards)) {
     const cardId = str(raw.id);
     if (!cardId || cards[cardId] || !Array.isArray(raw.abilities)) throw new Error('Invalid or duplicate card definition');
+    const innerBatteryTypes = new Set(['battery_access_marker','battery_commit_use','battery_workshop_available']);
+    const containsInnerBattery = (value: unknown): boolean => !!value && typeof value === 'object' &&
+      (innerBatteryTypes.has(str(node(value).type)) || Object.values(value).some(containsInnerBattery));
+    for(const ability of nodes(raw.abilities)) {
+      if(containsInnerBattery(ability)) report.push({cardId,abilityId:str(ability.id),path:'abilities',reason:'Battery internals cannot be authored directly',status:'unsupported',suggestedImplementation:'Use an accepted battery envelope.'});
+      else lowerWorkshopBattery(ability);
+    }
     const collectResultVars = (value: unknown): string[] => {
       if (Array.isArray(value)) return value.flatMap(collectResultVars);
       if (!value || typeof value !== 'object') return [];
@@ -1638,7 +1650,7 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
       return [str(n.resultVar), ...Object.values(n).flatMap(collectResultVars)].filter(Boolean);
     };
     const boundVariables = new Map(nodes(raw.abilities).map(a => [str(a.id), [
-      ...nodes(Array.isArray(a.cost) ? a.cost : a.cost ? [a.cost] : []).filter(c => c.type === 'pay_mana').map(c => str(node(c.amount).var)).filter(Boolean),
+      ...nodes(Array.isArray(a.cost) ? a.cost : a.cost ? [a.cost] : []).filter(c => c.type === 'pay_mana' || c.type === 'pay_victory_points').map(c => str(node(c.amount).var)).filter(Boolean),
       ...nodes(a.bindings).map(b => str(b.id)).filter(Boolean),
       ...collectResultVars(a.effects),
       ...collectResultVars(a.creates),
@@ -1717,6 +1729,13 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
       if (Array.isArray(value)) { value.forEach((v, i) => scan(v, `${path}[${i}]`, abilityId)); return; }
       if (!value || typeof value !== 'object') return;
       const n = node(value);
+      if(isThunderNode(n)){
+        if(path!=='effects[0]'||!exactThunder(nodes(raw.abilities).find(x=>x.id===abilityId)??{})) issue(path,'Unsupported thunder variant shape',abilityId);
+        return;
+      }
+      if ((fixedResourceCostTypes as readonly unknown[]).includes(n.type) && !/^cost\[\d+\]$/.test(path)) {
+        issue(path, 'Fixed resource payment is supported only in ability.cost[]', abilityId);
+      }
       if (n.type==='schedule_at_phase' && path==='effects[2]' &&
           nodes(raw.abilities).some(a=>a.id===abilityId && isOkitaHaoriSchedule(a,cardId))) return;
       if (['drain_entering_opponent_mana', 'grant_same_location_mana_then_close_source'].includes(str(n.type)) && path !== 'effects[0]') {
@@ -1803,10 +1822,11 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
           !(n.type === SAME_BATTLEFIELD_TURN_ORDER_ATTACK_EFFECT && key === 'lossVp') && !exactRecycleNode && !reactionEffect &&
         !(n.type === 'create_temporary_attack' && ['basePower', 'basic', 'cardId', 'residual'].includes(key)) &&
         !(n.type === 'close_cards' && ['ratio', 'cardId', 'cardIds', 'selection'].includes(key)) &&
+        !(innerBatteryTypes.has(str(n.type)) && key === 'key') &&
         !(n.type === TIMED_GLOBAL_RESOURCE_SUPPRESSION && ['resource','roundsAfterCurrent'].includes(key)) &&
         !(isScoredEventCount(n) && ['minPrintedVp','maxPrintedVp'].includes(key)) &&
         !(n.type==='move_player' && key==='retainOriginalTerrain' && n.retainOriginalTerrain===true) &&
-        !(n.type === 'power_bonus' && ['starts','cleanup'].includes(key))) issue(`${path}.${key}`, 'Unmapped mechanic field', abilityId);
+        !(n.type === TERRAIN_UPKEEP && key === 'victoryPointCost') && !(n.type === 'power_bonus' && ['starts','cleanup'].includes(key))) issue(`${path}.${key}`, 'Unmapped mechanic field', abilityId);
       if (n.type === 'power_bonus' && n.cleanup !== undefined && !isModifierOnlyRoundPower(n))
         issue(path, 'Modifier-only expiry needs additive controller round total power', abilityId);
       if (n.type === 'power_bonus' && n.starts !== undefined && !['immediate', 'next_round'].includes(str(n.starts))) {
@@ -2561,7 +2581,21 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
         Object.values(n).forEach(validatePlacement);
       };
       validatePlacement(a);
+      if (containsTerrainCapability(a) && !isTerrainCapability(a as unknown as AuthoringAbility)) {
+        issue('effects', 'Unsupported unclaimed terrain/upkeep passive envelope', id);
+      }
       for (const cost of nodes(a.cost)) if (cost.type === 'transfer_vp_to_owner' && !isExactVpTransferCost(cost)) issue('cost', 'Unsupported exact VP transfer cost shape', id);
+      if (hasFixedResourceCosts(nodes(a.cost)) &&
+          (a.kind !== 'phase_action' || !fixedResourceCosts(nodes(a.cost)))) {
+        issue('cost', 'Fixed controller resource costs require a phase action and nonnegative safe integer amounts; variable or mixed legacy costs are unsupported', id);
+      }
+      if (hasFixedResourceCosts(nodes(a.cost))) {
+        for (const condition of nodes(a.conditions).filter(condition => condition.type === 'exists_target')) {
+          if (!str(condition.targetRef) || !nodes(a.targets).some(target => target.id === condition.targetRef)) {
+            issue('conditions', 'exists_target requires the declared targetRef from the field dictionary', id);
+          }
+        }
+      }
       const chironExchange = cardId === 'servant.chiron.skill.sc-chiron-2' &&
         /^sc-chiron-2\.exchange\.(strength|quick|agility|magic|special|np)$/.test(id) &&
         a.kind === 'optional_trigger' && node(a.activation).trigger === 'after_battle_result_determined';
@@ -2914,7 +2948,7 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
 
       }
       const requested = execution.hostOps ?? execution.allowedOperations;
-      const defaultAllowed = mode === 'automatic' && (installsRuleOverride || provisionsSkillCards || assignsPlayerStatuses || isBattleLoserSkillSetAside(a)) ? [] : [...hostOperations];
+      const defaultAllowed = mode === 'automatic' && (installsRuleOverride || provisionsSkillCards || assignsPlayerStatuses || isBattleLoserSkillSetAside(a) || nodes(a.effects).some(e=>e.type===NAMED_OPTIONAL_ATTACK||e.type===MASTER_ASCENSION_UNLOCK_EFFECT)) ? [] : [...hostOperations];
       const allowed = Array.isArray(requested) ? hostOperations.filter(op => requested.includes(op)) : defaultAllowed;
       if (Array.isArray(requested) && requested.some(op => !hostOperations.includes(op as typeof hostOperations[number]))) issue('execution.hostOps', 'Operation outside the host allowlist', id);
       if (mode !== 'automatic') issue('execution.mode', str(execution.reason) || mode, id, mode as ExecutionMode);
@@ -3117,6 +3151,8 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
       if (containsJointBattlefieldAttackPrivilegedNode(candidateAbility) && !isAcceptedJointBattlefieldAttackAbility(candidateAbility)) {
         issue('jointBattlefieldAttack.gateway', 'Unsupported joint/battlefield attack semantic shape', id);
       }
+      if(containsMasterAscensionUnlockPrivilegedNode(candidateAbility)&&!isAcceptedMasterAscensionUnlockAbility(candidateAbility)) issue('masterAscensionUnlock.gateway','Unsupported master ascension unlock source or trigger',id);
+      if(candidateAbility.effects.some(e=>e.type===NAMED_OPTIONAL_ATTACK)&&!grantedAttackDefinition(candidateAbility))issue('namedOptionalAttack.gateway','Unsupported additional attack authorization',id);
       if (containsCommanderLifecyclePrivilegedNode(candidateAbility) && !isAcceptedCommanderLifecyclePrivilegedAbility(candidateAbility)) {
         issue('commanderLifecycle.gateway', 'Unsupported definition-set relocation/recall/retrigger semantic shape', id);
       }

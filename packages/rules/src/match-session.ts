@@ -153,6 +153,8 @@ export interface MatchSessionConfig {
   seed?: number;
   /** Server-selected pool of exactly seven playable servant IDs. Omit to draw from the production pool. */
   startingServantIds?: readonly string[];
+  /** Server-selected seven registered masters; omit for seeded selection. */
+  startingMasterIds?: readonly string[];
   humanPlayerId?: string;
   humanPlayerIds?: string[];
   maxActionsPerPlayer?: number;
@@ -834,6 +836,7 @@ function isRestoreEffectContext(value: unknown): boolean {
   if (!isRestoreRecord(value) || typeof value.controllerId !== 'string' || typeof value.sourceCardId !== 'string' ||
       typeof value.abilityId !== 'string' || !isRestoreFiniteNumberMap(value.variables) || !isRestoreStringArrayMap(value.selections)) return false;
   if (value.sourceCloseApplied !== undefined && value.sourceCloseApplied !== true) return false;
+  if (value.resourceCostKey !== undefined && typeof value.resourceCostKey !== 'string') return false;
   if (value.branchTrace !== undefined && (!Array.isArray(value.branchTrace) || value.branchTrace.length > 128 ||
       !value.branchTrace.every(entry => isRestoreRecord(entry) && Object.keys(entry).length === 2 &&
         typeof entry.branchSignature === 'string' && entry.branchSignature.length <= 1000000 &&
@@ -2140,6 +2143,26 @@ function hasCoherentReplayRestoreEnvelope(
   }
   return true;
 }
+export function validateStartingMasterIds(ids: readonly string[]): void {
+  if (!Array.isArray(ids) || ids.length !== 7 || new Set(ids).size !== 7) {
+    throw new Error('Starting master pool must contain exactly seven distinct registered masters');
+  }
+  for (const id of ids) {
+    if (typeof id !== 'string' || runtimeContent.rules.characters[id]?.kind !== 'master') {
+      throw new Error('Starting master pool contains an unavailable master: ' + String(id));
+    }
+  }
+}
+
+function startingMasters(ids?: readonly string[]): ExecutableCharacterDefinition[] {
+  if (ids !== undefined) {
+    validateStartingMasterIds(ids);
+    return ids.map(id => runtimeContent.rules.characters[id]!);
+  }
+  if (masterCharacters.length < 7) throw new Error('Starting master pool requires at least seven registered masters');
+  return masterCharacters;
+}
+
 const masterCharacters = Object.values(runtimeContent.rules.characters).filter((character) => character.kind === 'master');
 function isPlayableStartingServant(character: ExecutableCharacterDefinition): boolean {
   return character.kind === 'servant' && character.publicInformation?.initialRoster !== 'replacement_only' &&
@@ -2615,7 +2638,7 @@ export class MatchSession {
     this.persistenceSecret = config.persistenceSecret ?? resolveOpponentCloseToOnePersistenceSecret();
     this.persistenceScope = config.persistenceScope ?? createOpponentCloseToOnePersistenceScope();
     this.restorePackKind = config.restorePackKind ?? 'production_executable';
-    const built = this.buildInitialState(config.startingServantIds);
+    const built = this.buildInitialState(config.startingServantIds, config.startingMasterIds);
     this.state = built.state;
     this.pairings = built.pairings;
     this.rawCards = built.rawCards;
@@ -3522,7 +3545,7 @@ export class MatchSession {
           delta: ev.delta,
           visibility: 'public',
         });
-      } else if (ev.type === 'vp_adjusted' && typeof ev.delta === 'number' && ev.delta !== 0) {
+      } else if ((ev.type === 'vp_adjusted' || (ev.type === 'ability_cost_paid' && ev.resource === 'victory_points')) && typeof ev.delta === 'number' && ev.delta !== 0) {
         this.emitVisualEvent({
           kind: 'resource_delta',
           actorPlayerId: targetPlayer,
@@ -3812,8 +3835,8 @@ export class MatchSession {
     return true;
   }
 
-  private buildInitialState(startingServantIds?: readonly string[]): { state: GameState; pairings: MatchSession['pairings']; rawCards: MatchSession['rawCards'] } {
-    const masters = shuffle(masterCharacters, this.seed);
+  private buildInitialState(startingServantIds?: readonly string[], startingMasterIds?: readonly string[]): { state: GameState; pairings: MatchSession['pairings']; rawCards: MatchSession['rawCards'] } {
+    const masters = shuffle(startingMasters(startingMasterIds), this.seed).slice(0, 7);
     const servants = shuffle(startingServantIds ? startingServants(startingServantIds) : playableServantPool, this.seed ^ 0x9e3779b9);
     const pairings = masters.map((master, index) => ({ playerId: `p${index + 1}`, seat: index + 1, master, servant: servants[index]! }));
     const pack = runtimeContent.rules;

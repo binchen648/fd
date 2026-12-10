@@ -169,15 +169,16 @@ describe('P3 S R93 Darnic s1a consumer migration', () => {
     expect(state.players[0]!.vp).toBe(5);
   });
 
-  it('stays standalone outside product pack/generated outputs', () => {
-    const manifest = readFileSync(resolve(ROOT, 'data/packs/fd-playtest-v1/pack.json'), 'utf8');
-    const generated = readFileSync(resolve(ROOT, 'data/generated/fd-playtest-v1.content-library.json'), 'utf8');
-    expect(manifest).not.toContain('data/authoring/masters/master.darnic.json');
-    expect(manifest).not.toContain(ID);
-    expect(generated).not.toContain(ID);
-  });
-
-  it('keeps Darnic s1a authored exactly once with no duplicate frozen ids', () => {
-    assertFrozenArchiveIdentity(ROOT, [], { [ID]: 'data/authoring/masters/master.darnic.json' });
+  it('keeps the standalone archive out of production and registers the full master exactly once', () => {
+    const manifest = JSON.parse(readFileSync(resolve(ROOT, 'data/packs/fd-playtest-v1/pack.json'), 'utf8'));
+    const live = 'data/authoring/masters/master.darnic.playtest.json';
+    expect(manifest.authoringMasterFiles).not.toContain('data/authoring/masters/master.darnic.json');
+    expect(manifest.authoringMasterFiles.filter((file: string) => file === live)).toEqual([live]);
+    const full = JSON.parse(readFileSync(resolve(ROOT, live), 'utf8'));
+    const { rules } = JSON.parse(readFileSync(resolve(ROOT, 'data/generated/fd-playtest-v1.content-library.json'), 'utf8'));
+    expect(full.cards.filter((c: {id:string}) => c.id === ID)).toHaveLength(1);
+    expect(rules.cards[ID].ownerId).toBe('master.darnic');
+    expect(rules.cards[ID].abilities.map((a: {id:string}) => a.id)).toEqual(full.cards.find((c: {id:string}) => c.id === ID).abilities.map((a: {id:string}) => a.id));
+    assertFrozenArchiveIdentity(ROOT, []);
   });
 });

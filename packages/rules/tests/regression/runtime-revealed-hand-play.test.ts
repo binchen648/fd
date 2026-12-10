@@ -1,3 +1,4 @@
+import {referenceSevenMasters,referenceSevenServants} from '../acceptance/seven-roster-test-helpers';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { createMatchSession } from '../../src/match-session';
@@ -19,7 +20,7 @@ function raw() {
   ]};
 }
 function setup(options: {protectedTarget?: boolean; failTail?: boolean; pendingTail?: boolean} = {}) {
-  const session = createMatchSession({seed: 20260907}), s = session.state;
+  const session = createMatchSession({seed: 20260907,startingMasterIds:referenceSevenMasters,startingServantIds:referenceSevenServants}), s = session.state;
   const canonical = s.abilityRuntime!.pack, pack = raw();
   if (options.failTail) pack.cards[0].abilities.find((a: {id: string}) => a.id === abilityId).effects.push({type: 'pay_mana', amount: 99});
   if (options.pendingTail) {

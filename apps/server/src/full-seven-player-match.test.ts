@@ -46,9 +46,17 @@ it('plays an unmodified seven-seat production game over HTTP/WS through save/res
    if(m.outcome)break;
    const {projection,command}=chooseFullMatchDecision(projections);const index=Number(projection.viewer.playerId!.slice(1))-1,actor=sockets[index]!,revision=projection.match!.view.revision;
    const message=command?{type:'client:dispatch_command',requestId:`step-${commands}`,expectedRevision:revision,command}:{type:'client:end_turn',requestId:`step-${commands}`,expectedRevision:revision};
+   const roomVersion=actor.latest!.version;
    actor.socket.send(JSON.stringify(message));
-   await Promise.all(sockets.map(s=>s.wait(()=>!!s.latest?.projection.match&&s.latest.projection.match.view.revision>revision||s.errors.some(e=>e.requestId===`step-${commands}`))));
-   expect(actor.errors.filter(e=>e.requestId===`step-${commands}`)).toEqual([]);
+   // A private simultaneous choice advances the room envelope but intentionally
+   // leaves other players' public game revision unchanged until all have chosen.
+   const privateDecision=command?.type==='choose_target' && command.selectedIds.some(id=>id.startsWith('tezcat-x:'))?command.decisionId:undefined;
+   const acknowledged=(seat:SeatSocket)=>!!seat.latest?.projection.match && (privateDecision
+    ? seat.latest.version>roomVersion && (seat!==actor || !seat.latest.projection.match.view.legalActions.some(a=>a.type==='choose_target'&&a.decisionId===privateDecision))
+    : seat.latest.projection.match.view.revision>revision);
+   await actor.wait(()=>acknowledged(actor)||actor.errors.some(e=>e.requestId===message.requestId));
+   expect(actor.errors.filter(e=>e.requestId===message.requestId),JSON.stringify(message)).toEqual([]);
+   await Promise.all(sockets.map(seat=>seat.wait(()=>acknowledged(seat))));
    if(!duplicate&&command?.type==='stage_attack_card'){
     duplicate=true;const room=server.hub.getRoom(roomId),before=JSON.stringify(room.session!.state),version=server.hub.version(roomId);
     actor.socket.send(JSON.stringify({...message,requestId:'duplicate'}));await actor.wait(()=>actor.errors.some(e=>e.requestId==='duplicate'));

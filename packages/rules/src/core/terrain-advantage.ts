@@ -3,6 +3,7 @@ import { cardTextSuppressionSource, musashiEarthTerrain } from '../ability/inter
 import type { GameState } from '../schema/game';
 import type { LocationId } from '../schema/location';
 import { getLocationById } from './map-engine';
+import { unclaimedBattlefieldTerrainBonus } from '../ability/unclaimed-terrain-upkeep-capability';
 
 function modeState(state: GameState): Record<string, unknown> {
   return (state as unknown as { modeState?: Record<string, unknown> }).modeState ?? {};
@@ -114,7 +115,7 @@ export function terrainBonusAt(
     if (candidate.expiresAtRound !== undefined && state.round.roundNumber >= candidate.expiresAtRound) return sum;
     return sum + candidate.bonus;
   }, 0);
-  const baseBonuses=sumBonuses('base')+musashiEarthTerrain(state,playerId,battlefieldId);
+  const baseBonuses=sumBonuses('base')+musashiEarthTerrain(state,playerId,battlefieldId)+unclaimedBattlefieldTerrainBonus(state,playerId,battlefieldId);
   if(retained!==undefined)baseValue=retained;
   if (terrainSlotIndex === -1 && baseBonuses === 0 && retained===undefined) return undefined;
   return typeof baseValue === 'number' ? (baseValue + baseBonuses) * terrainMultiplierForPlayer(state, playerId) + sumBonuses('final') : undefined;

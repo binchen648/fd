@@ -223,7 +223,7 @@ describe('playtest pack loader', () => {
     expect(loaded.servants).toHaveLength(
       loaded.manifest.servantFiles.length + (loaded.manifest.authoringServantFiles?.length ?? 0),
     );
-    expect(loaded.masters).toHaveLength(7);
+    expect(loaded.masters).toHaveLength(9);
     expect(loaded.eventSets).toHaveLength(1);
     expect(loaded.eventSets[0]!.cardIds).toHaveLength(20);
     expect(loaded.eventCards.filter(card => loaded.eventSets[0]!.cardIds.includes(card.id))).toHaveLength(18);
@@ -350,6 +350,26 @@ describe('playtest pack loader', () => {
       addMasterRuleArchive(workspace, mutate, 'master');
       expect(() => loadPlaytestContentPack(workspace.packPath, { workspaceRoot: workspace.root }))
         .toThrow(/Master rule-shaped archive requires archiveType=master_rule_definition_archive and authoringMasterRuleFiles registration/);
+    } finally {
+      rmSync(workspace.root, { recursive: true, force: true });
+    }
+  });
+
+  it.each([false, true])('distinguishes a playable master package with deferred skills (wrong owner: %s)', (wrongOwner) => {
+    const workspace = createMinimalWorkspace(false);
+    try {
+      const archive = addMasterRuleArchive(workspace, (candidate) => {
+        candidate.archiveType = 'master_skill_card_archive';
+        candidate.publicInformation = { type: 'master_package', initialMana: 4 };
+        if (wrongOwner) candidate.cards[1].owner.id = 'master.other';
+      }, 'master');
+      const loadPack = () => loadPlaytestContentPack(workspace.packPath, { workspaceRoot: workspace.root });
+      if (wrongOwner) {
+        expect(loadPack).toThrow(/Master rule-shaped archive requires/);
+      } else {
+        expect(loadPack().masters.find((master) => master.id === archive.id)?.skillCardIds)
+          .toEqual(archive.cards.map((card: { id: string }) => card.id));
+      }
     } finally {
       rmSync(workspace.root, { recursive: true, force: true });
     }

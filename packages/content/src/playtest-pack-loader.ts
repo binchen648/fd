@@ -316,7 +316,20 @@ function assertEventRuleArchive(archive: AuthoringArchive): void {
   }
 }
 
-function assertNormalAuthoringArchive(archive: AuthoringArchive): void {
+function isPlayableMasterWithDeferredSkill(archive: AuthoringArchive): boolean {
+  const info = archive.publicInformation;
+  return archive.archiveType === 'master_skill_card_archive' &&
+    typeof archive.id === 'string' && archive.id.startsWith('master.') &&
+    !Object.prototype.hasOwnProperty.call(archive, 'deck') &&
+    !!info && typeof info === 'object' && (info as Record<string, unknown>).type === 'master_package' &&
+    hasMasterRuleArchiveShape(archive) &&
+    archive.cards.every((card) => {
+      const owner = card.owner as Record<string, unknown> | undefined;
+      return owner?.type === 'master' && owner.id === archive.id;
+    });
+}
+
+function assertNormalAuthoringArchive(archive: AuthoringArchive, channel: 'servant' | 'master'): void {
   for (const card of archive.cards ?? []) {
     const face = card.cardFace;
     if ((card.cardType !== 'servant_skill' && card.cardType !== 'master_skill') || typeof face?.typeLabel !== 'string' || face.typeLabel.trim() !== '被动') continue;
@@ -339,7 +352,7 @@ function assertNormalAuthoringArchive(archive: AuthoringArchive): void {
   if (hasMasterSupportArchiveShape(archive)) {
     throw new Error(`Master support-shaped archive requires archiveType=${MASTER_SUPPORT_ARCHIVE_TYPE} and authoringMasterSupportFiles registration: ${archive.id}`);
   }
-  if (hasMasterRuleArchiveShape(archive)) {
+  if (hasMasterRuleArchiveShape(archive) && !(channel === 'master' && isPlayableMasterWithDeferredSkill(archive))) {
     throw new Error(`Master rule-shaped archive requires archiveType=${MASTER_RULE_ARCHIVE_TYPE} and authoringMasterRuleFiles registration: ${archive.id}`);
   }
   if (hasEventRuleArchiveShape(archive)) {
@@ -712,8 +725,8 @@ export function loadPlaytestContentPack(
     .map((path) => readWorkspaceJson<AuthoringArchive>(options.workspaceRoot, path));
   const authoringEventRuleArchives = (manifest.authoringEventRuleFiles ?? [])
     .map((path) => readWorkspaceJson<AuthoringArchive>(options.workspaceRoot, path));
-  authoringServantArchives.forEach(assertNormalAuthoringArchive);
-  authoringMasterArchives.forEach(assertNormalAuthoringArchive);
+  authoringServantArchives.forEach((archive) => assertNormalAuthoringArchive(archive, 'servant'));
+  authoringMasterArchives.forEach((archive) => assertNormalAuthoringArchive(archive, 'master'));
   authoringMasterSupportArchives.forEach(assertMasterSupportArchive);
   authoringMasterRuleArchives.forEach(assertMasterRuleArchive);
   authoringEventRuleArchives.forEach(assertEventRuleArchive);

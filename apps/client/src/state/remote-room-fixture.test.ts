@@ -1,3 +1,4 @@
+import { referenceSevenMasters } from '../../../../packages/rules/tests/acceptance/seven-roster-test-helpers';
 import { afterKiritsuguSetup, afterRoomKiritsuguSetup } from '../../../../packages/rules/src/__tests__/kiritsugu-fixture-opening';
 import {expect,it}from'vitest';
 import {createMatchRoom}from'@fd/rules/match-room';
@@ -17,7 +18,7 @@ it('projects revealed hand history and controlled attacks without changing owner
 });
 
 it('projects the actual reveal rules to all viewers and the bottom rules only to Olga', () => {
-  const room = createMatchRoom({ seed: 20260907, hostClientId: 'seat-1' });
+  const room = createMatchRoom({ seed: 20260907, hostClientId: 'seat-1', startingMasterIds: referenceSevenMasters });
   for (let seat = 1; seat <= 7; seat++) {
     const id = `seat-${seat}`;
     if (seat > 1) room.joinRoom({ clientId: id, displayName: id });
