@@ -4,11 +4,25 @@ export type TerrainSlots = Array<string | null>;
 type TerrainStore = {
   terrainAssignments?: Record<string, TerrainSlots>;
   terrainStateVersion?: number;
+  retainedTerrain?: Record<string,{locationId:string;round:number;value:number}>;
   terrainCompatibility?: { strategy: 'saved-index-only'; historicalIdentityVerified: false };
 };
 const peek = (s: GameState) => (s as unknown as { modeState?: TerrainStore }).modeState;
 const store = (s: GameState) => ((s as unknown as { modeState?: TerrainStore }).modeState ??= {});
 
+/** A retained base is personal; it never occupies a destination slot. */
+export function retainedTerrainValue(s:GameState,actor:string,location:string):number|undefined {
+  const v=peek(s)?.retainedTerrain?.[actor];
+  return v&&v.round===s.round.roundNumber&&v.locationId===location&&s.players.some(p=>p.id===actor&&p.status==='active'&&p.locationId===location)?v.value:undefined;
+}
+export function ownedTerrainBase(s:GameState,actor:string,location:string):number {
+  const retained=retainedTerrainValue(s,actor,location);if(retained!==undefined)return retained;
+  const values=s.map.locations.find(l=>l.id===location)?.terrainBonuses??[];
+  return terrainIndexes(s,actor,location).reduce((sum,idx)=>sum+(values[idx]??0),0);
+}
+export function retainTerrainBase(s:GameState,actor:string,location:string,value:number):void {
+  if(value!==0)(store(s).retainedTerrain??={})[actor]={locationId:location,round:s.round.roundNumber,value};
+}
 /** Pure compatibility read. Saved indexes cannot prove a legacy array's historical slot identities. */
 export function terrainSlots(s: GameState, locationId: string): TerrainSlots {
   const location = s.map.locations.find(l => l.id === locationId);
@@ -41,6 +55,8 @@ export function normalizeTerrainState(s: GameState): void {
   target.terrainStateVersion = 1;
 }
 export function releaseTerrain(s: GameState, playerId: string): boolean {
+  const personal=peek(s)?.retainedTerrain;
+  if(personal)delete personal[playerId];
   const assignments = peek(s)?.terrainAssignments;
   if (!assignments) return false;
   const changes = Object.keys(assignments).map(id => {
@@ -65,6 +81,7 @@ export function assignDeploymentTerrain(s: GameState, playerId: string, location
   return index;
 }
 export function resetTerrain(s: GameState): void {
+  delete store(s).retainedTerrain;
   store(s).terrainAssignments = {};
   store(s).terrainStateVersion = 1;
 }

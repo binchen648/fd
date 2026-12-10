@@ -1,0 +1,27 @@
+import {expect,it} from 'vitest';
+import {createMatchSession,restoreMatchSession} from '../packages/rules/src/match-session';
+import {dispatchAbilityCommand,advanceAbilityPhase} from '../packages/rules/src/ability/interpreter';
+import {countCommittedSkillCards} from '../packages/rules/src/ability/round-skill-card-use';
+it('signed session: advancing a real voluntary Bond selection is not a use until confirmation; cancel/rejection/round rollover',()=>{
+ const cfg={seed:818,persistenceSecret:'tracking-fixture',persistenceScope:'tracking-fixture',startingServantIds:['servant.brynhildr','servant.jeanne','servant.kagetora','servant.oberon','servant.tomoe','servant.kintoki','servant.gil'],humanPlayerIds:['p1','p2','p3','p4','p5','p6','p7']};
+ let room=createMatchSession(cfg);const state=()=>room.state;
+ const actor=state().players.find(p=>p.servantCardId==='servant.brynhildr')!;
+ const source=state().cards.find(c=>c.ownerPlayerId===actor.id&&c.definitionId.endsWith('sc-brynhildr-2'))!.instanceId;
+ const md=(state() as typeof room.state & {modeState:Record<string,unknown>}).modeState;
+ delete md.roundOpening;delete md.matchReveal;delete state().abilityRuntime!.pendingDecision; state().abilityRuntime!.responseWindows=[]; state().abilityRuntime!.hostRequests=[];
+ advanceAbilityPhase(state(),'advance');state().round.prioritySeat=actor.seat;
+ const count=()=>countCommittedSkillCards(state().abilityRuntime!.abilityUsage,state().round.roundNumber,actor.id);
+ const send=(a:Parameters<typeof dispatchAbilityCommand>[2])=>dispatchAbilityCommand(state(),actor.id,a);
+ const start=()=>send({type:'activate_ability',cardInstanceId:source,abilityId:'sc-brynhildr-2.lover-bond'});
+ const choose=(...selectedIds:string[])=>send({type:'choose_target',decisionId:state().abilityRuntime!.pendingDecision!.id,selectedIds});
+ expect(count()).toBe(0);
+ expect(start().ok).toBe(true);expect(count()).toBe(0);
+ expect(choose().ok).toBe(true);expect(count()).toBe(0);
+ expect(start().ok).toBe(true);
+ room=restoreMatchSession(room.serializeSession(),cfg);
+ expect(choose(actor.id).ok).toBe(false);expect(count()).toBe(0);
+ expect(choose(state().abilityRuntime!.pendingDecision!.candidates[0]!).ok).toBe(true);expect(count()).toBe(1);
+ room=restoreMatchSession(room.serializeSession(),cfg);expect(count()).toBe(1);
+ expect(start().ok).toBe(false);expect(count()).toBe(1);
+ advanceAbilityPhase(state(),'advance',state().round.roundNumber+1);expect(count()).toBe(0);
+});

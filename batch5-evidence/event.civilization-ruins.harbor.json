@@ -1,0 +1,30 @@
+{
+  "id": "event.civilization-ruins.harbor",
+  "name": "被摧毁的码头",
+  "cardType": "event",
+  "printedReward": 4,
+  "applicableLocations": [
+    "deep_mountain",
+    "new_capital"
+  ],
+  "printedText": "于此战场上，基本威力印刷为5或更高的力量攻击获得威力+4。",
+  "timing": [
+    "battle"
+  ],
+  "interactions": [
+    {
+      "kind": "automatic",
+      "visibility": "public"
+    }
+  ],
+  "capability": {
+    "status": "FULL"
+  },
+  "source": {
+    "htmPath": "chm-extract/文明废墟（不会参与轮换）.htm",
+    "imagePath": "chm-extract/图包/文明废墟红.png",
+    "imageIndex": 0,
+    "reviewedAgainstImage": true,
+    "imageSha256": "2402dccbd23183c6728e6b03b9ecd247cbc7dea7612080fa7f7adc60d36c246f"
+  }
+}

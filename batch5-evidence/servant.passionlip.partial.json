@@ -1,0 +1,349 @@
+{
+  "schemaVersion": "fd-card-authoring-v1",
+  "archiveType": "servant_skill_card_archive",
+  "id": "servant.passionlip",
+  "name": "帕森莉普",
+  "class": "Alter Ego",
+  "deck": [
+    {
+      "cardId": "card.cardb1",
+      "source": "chm-extract/帕森莉普.htm#overview"
+    },
+    {
+      "cardId": "card.cardb3",
+      "source": "chm-extract/帕森莉普.htm#overview"
+    },
+    {
+      "cardId": "card.cardb4",
+      "source": "chm-extract/帕森莉普.htm#overview"
+    },
+    {
+      "cardId": "card.cardb4",
+      "source": "chm-extract/帕森莉普.htm#overview"
+    },
+    {
+      "cardId": "card.cardb5",
+      "source": "chm-extract/帕森莉普.htm#overview"
+    },
+    {
+      "cardId": "card.cardb6",
+      "source": "chm-extract/帕森莉普.htm#overview"
+    },
+    {
+      "cardId": "card.cardq1",
+      "source": "chm-extract/帕森莉普.htm#overview"
+    },
+    {
+      "cardId": "card.cardq2",
+      "source": "chm-extract/帕森莉普.htm#overview"
+    },
+    {
+      "cardId": "card.carda2",
+      "source": "chm-extract/帕森莉普.htm#overview"
+    },
+    {
+      "cardId": "card.cardluck",
+      "source": "chm-extract/帕森莉普.htm#overview"
+    },
+    {
+      "cardId": "card.cardluck",
+      "source": "chm-extract/帕森莉普.htm#overview"
+    },
+    {
+      "cardId": "card.cardsurveil",
+      "source": "chm-extract/帕森莉普.htm#overview"
+    }
+  ],
+  "cards": [
+    {
+      "id": "servant.passionlip.skill.sc-passionlip-1",
+      "aliases": [
+        "sc_passionlip_1"
+      ],
+      "legacyId": "sc_passionlip_1",
+      "name": "他人格",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.passionlip"
+      },
+      "printedText": "残留：当你将一张牌放置入场时，你可以关闭【他人格】以使其获得其反转效果。若其不含有反转效果，你可以任意令其在打出后获得或失去力量/迅捷/魔术属性来达成任意组合。",
+      "cardFace": {
+        "attributes": [],
+        "cost": 2,
+        "basePower": 3
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "id": "sc-passionlip-1.alter-ego-transform",
+          "kind": "optional_trigger",
+          "printedClause": "残留：当你将一张牌放置入场时，你可以关闭【他人格】以使其获得其反转效果。若其不含有反转效果，你可以任意令其在打出后获得或失去力量/迅捷/魔术属性来达成任意组合。",
+          "activation": {
+            "phase": "action",
+            "trigger": "on_card_played",
+            "requiresSourceState": "active"
+          },
+          "conditions": [],
+          "targets": [],
+          "effects": [
+            {
+              "type": "transform_event_source_card"
+            },
+            {
+              "type": "close_source_card"
+            }
+          ],
+          "cost": [],
+          "creates": [],
+          "ruleModifiers": [],
+          "lifecycle": {},
+          "responseWindow": {
+            "opens": "on_card_played",
+            "order": "turn_order",
+            "passBehavior": "decline_this_window"
+          },
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "sc-passionlip-1.residual",
+          "kind": "residual",
+          "printedClause": "残留",
+          "activation": {
+            "trigger": "on_card_played",
+            "opens": "immediate"
+          },
+          "lifecycle": {
+            "duration": "while_card_active",
+            "cleanup": "when_card_leaves_active_area"
+          },
+          "effects": [],
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/帕森莉普.htm",
+        "imagePath": "chm-extract/ScreenShot_2025-10-31_184347_047.png",
+        "imageIndex": 1,
+        "reviewedAgainstImage": true,
+        "imageSha256": "c31f265679e42cac86386c5af5b54ffcecaa5cd201ef1f8e4426f6ab2a7106ac",
+        "printedTextSha256": "b6c74ac37a50b671ded913dbc6ae6736f2057904fe4c02924d79f84971cebbdf",
+        "sourceKind": "CHM"
+      }
+    },
+    {
+      "id": "servant.passionlip.skill.sc-passionlip-2",
+      "legacyId": "sc_passionlip_2",
+      "aliases": [
+        "sc_passionlip_2"
+      ],
+      "name": "受虐体质",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.passionlip"
+      },
+      "printedText": "战斗阶段：你的战斗中每有一张由对手控制的，威力高于你最高威力攻击的攻击，你获得1点战果。\n反转：并令你下回合+3合计威力。",
+      "cardFace": {
+        "typeLabel": "力量",
+        "attributes": [
+          "力量"
+        ],
+        "cost": 2,
+        "basePower": 4
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "id": "sc-passionlip-2.masochistic-constitution",
+          "kind": "phase_action",
+          "printedClause": "战斗阶段：你的战斗中每有一张由对手控制的，威力高于你最高威力攻击的攻击，你获得1点战果。\n反转：并令你下回合+3合计威力。",
+          "activation": {
+            "phase": "combat",
+            "opens": "controller_combat_action_window",
+            "requiresSourceState": "active"
+          },
+          "conditions": [
+            {
+              "type": "source_owned"
+            },
+            {
+              "type": "source_card_in_zone",
+              "zone": "attack_area"
+            }
+          ],
+          "effects": [
+            {
+              "type": "adjust_victory_points",
+              "player": "controller",
+              "amount": {
+                "op": "count_cards",
+                "scope": "public_board",
+                "controller": "engaged_opponents_same_battlefield",
+                "constraints": [
+                  {
+                    "type": "above_controller_highest_active_attack"
+                  }
+                ]
+              }
+            },
+            {
+              "type": "branch",
+              "branches": [
+                {
+                  "if": {
+                    "type": "source_reversed"
+                  },
+                  "then": [
+                    {
+                      "type": "create_modifier",
+                      "modifier": {
+                        "type": "power_bonus",
+                        "aggregate": "total",
+                        "operation": "add",
+                        "amount": 3,
+                        "duration": "next_round",
+                        "scope": {
+                          "subject": "controller"
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/帕森莉普.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-11-02_112127_580.png",
+        "imageIndex": 2,
+        "reviewedAgainstImage": true,
+        "imageSha256": "0a3001b0f8b7a61272ccbc1d0a3698698acf8423aa1d4b41462d9ce6bdc760af",
+        "printedTextSha256": "f84de12df8bd177b55ceac20f2c9eb67fe3a14c611074ad23671083797ee2134",
+        "sourceKind": "CHM"
+      }
+    },
+    {
+      "id": "servant.passionlip.skill.sc-passionlip-3",
+      "legacyId": "sc_passionlip_3",
+      "aliases": [
+        "sc_passionlip_3"
+      ],
+      "name": "杜尔迦之甲",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.passionlip"
+      },
+      "printedText": "战斗阶段：将你所在战斗中的所有攻击威力减少至9。\n反转/战斗阶段：【真名解放】\n每名玩家选择一张他的攻击牌，将你的战斗中的所有未被选择的攻击威力减少至0。",
+      "cardFace": {
+        "typeLabel": "宝具",
+        "attributes": [
+          "力量",
+          "宝具"
+        ],
+        "cost": 3,
+        "basePower": 6
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "id": "sc-passionlip-3.cap",
+          "kind": "phase_action",
+          "printedClause": "战斗阶段：将你所在战斗中的所有攻击威力减少至9。",
+          "activation": {
+            "phase": "combat",
+            "opens": "controller_combat_action_window",
+            "requiresSourceState": "active"
+          },
+          "effects": [
+            {
+              "type": "cap_battle_attacks",
+              "amount": 9
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "sc-passionlip-3.reversed",
+          "kind": "phase_action",
+          "printedClause": "反转/战斗阶段：【真名解放】\n每名玩家选择一张他的攻击牌，将你的战斗中的所有未被选择的攻击威力减少至0。",
+          "activation": {
+            "phase": "combat",
+            "opens": "controller_combat_action_window",
+            "requiresSourceState": "active"
+          },
+          "conditions": [
+            {
+              "type": "source_reversed"
+            }
+          ],
+          "effects": [
+            {
+              "type": "reveal_information",
+              "subject": "controller.servant",
+              "scope": "servant_package"
+            },
+            {
+              "type": "each_player_preserves_attack"
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/帕森莉普.htm",
+        "imagePath": "chm-extract/ScreenShot_2025-11-02_112132_972.png",
+        "imageIndex": 3,
+        "reviewedAgainstImage": true,
+        "imageSha256": "82c35b2ab26eea11a332bee26c52d11348d9a8a4b263cd2ea6939512b5ed7f20",
+        "printedTextSha256": "6ef9fc8d6702483cedb20a6bea456ee5e1d755686975f988e862ae1f3cb2bb74",
+        "sourceKind": "CHM"
+      }
+    }
+  ]
+}

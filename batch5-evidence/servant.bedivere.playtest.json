@@ -1,0 +1,520 @@
+{
+  "schemaVersion": "fd-card-authoring-v1",
+  "archiveType": "servant_skill_card_archive",
+  "id": "servant.bedivere",
+  "name": "贝狄威尔",
+  "class": "Saber",
+  "sourcePolicy": {
+    "phase3EvidenceCommit": "59f145434695d29bdd17e4cb3adc887e84182377",
+    "referenceMetadataCommit": "b2f9fa15fba07c63530bbf4612b03b8b704755f9",
+    "note": "Batch 5: original Chinese cards and twelve-card deck verified. Whole discard pile must actually recycle to incur the permanent loss; scoped Oath only protects the printed cards and zones."
+  },
+  "cards": [
+    {
+      "id": "servant.bedivere.skill.sc-bedivere-1",
+      "aliases": [
+        "sc_bedivere_1"
+      ],
+      "legacyId": "sc_bedivere_1",
+      "name": "对魔力（saber class）",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.bedivere"
+      },
+      "printedText": "宝具绽放-被动/战斗阶段：若你于本回合打出了你战斗中魔力消耗最高的宝具攻击，获得1点战果。\n若其消耗≥4，你额外获得1点战果。\n魔术抗性-战斗阶段：将与你位于同一战场的交战对手控制的魔术属性攻击威力设置为0。",
+      "cardFace": {
+        "typeLabel": "特殊",
+        "attributes": [
+          "特殊"
+        ],
+        "cost": 3,
+        "basePower": 3
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "id": "sc-bedivere-1.noble-bloom",
+          "kind": "optional_trigger",
+          "printedClause": "宝具绽放-被动/战斗阶段：若你于本回合打出了你战斗中魔力消耗最高的宝具攻击，获得1点战果。\n若其消耗≥4，你额外获得1点战果。",
+          "activation": {
+            "phase": "combat",
+            "trigger": "after_battle_result_determined"
+          },
+          "responseWindow": {
+            "opens": "after_battle_result_determined"
+          },
+          "conditions": [
+            {
+              "type": "controller_played_highest_cost_noble_phantasm_in_battle_this_round"
+            },
+            {
+              "type": "or",
+              "conditions": [
+                {
+                  "type": "source_card_in_zone",
+                  "zone": "hand"
+                },
+                {
+                  "type": "source_card_in_zone",
+                  "zone": "skill"
+                },
+                {
+                  "type": "source_card_in_zone",
+                  "zone": "attack_area"
+                }
+              ]
+            }
+          ],
+          "limit": {
+            "type": "per_round",
+            "uses": 1,
+            "scope": "this_card"
+          },
+          "effects": [
+            {
+              "type": "branch",
+              "branches": [
+                {
+                  "if": {
+                    "type": "highest_cost_noble_phantasm_cost_at_least",
+                    "value": 4
+                  },
+                  "then": [
+                    {
+                      "type": "adjust_victory_points",
+                      "player": "controller",
+                      "amount": 2
+                    }
+                  ]
+                },
+                {
+                  "else": [
+                    {
+                      "type": "adjust_victory_points",
+                      "player": "controller",
+                      "amount": 1
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "sc-bedivere-1.magic-resistance",
+          "kind": "phase_action",
+          "printedClause": "魔术抗性-战斗阶段：将与你位于同一战场的交战对手控制的魔术属性攻击威力设置为0。",
+          "activation": {
+            "phase": "combat",
+            "opens": "controller_combat_action_window",
+            "requiresSourceState": "active"
+          },
+          "ruleModifiers": [
+            {
+              "id": "set_engaged_opponent_magic_attack_power_zero",
+              "printedClause": "魔术抗性-战斗阶段：将与你位于同一战场的交战对手控制的魔术属性攻击威力设置为0。",
+              "type": "combat_power_modifier",
+              "operation": "set",
+              "rule": "attack.currentPower",
+              "scope": {
+                "controller": "engaged_opponents_same_battlefield",
+                "object": "attack_card",
+                "constraints": [
+                  {
+                    "type": "has_attribute",
+                    "attribute": "魔术"
+                  }
+                ]
+              },
+              "value": 0,
+              "lifecycle": {
+                "duration": "this_round"
+              }
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        }
+      ],
+      "phase3Evidence": {
+        "f1Commit": "59f145434695d29bdd17e4cb3adc887e84182377",
+        "f1SourceReferences": [
+          {
+            "kind": "chm",
+            "document": "FD全卡图鉴V2.0.chm",
+            "category": "servant/english",
+            "page": "贝狄威尔.htm",
+            "locator": "从者/剑士/英文版/贝狄威尔.htm"
+          },
+          {
+            "kind": "development-image",
+            "document": "Fate_Domination-开发版",
+            "category": "servant",
+            "page": "images/servants/贝狄威尔.png",
+            "locator": "servant.bedivere/贝狄威尔"
+          }
+        ],
+        "f1ClauseSources": [
+          {
+            "document": "src/content/generated/legacy-content.json",
+            "locator": "servants[18].skills[0].text#line=1",
+            "sha256": "1cef15482dd584d9d18b4e9016476b7bffb31cb0331efd38b4025a26611c84c2"
+          },
+          {
+            "document": "src/content/generated/legacy-content.json",
+            "locator": "servants[18].skills[0].text#line=2",
+            "sha256": "f0631437ce658c07be75426fc0394d6f32c6fafc10805bcb359ff17d4de97f85"
+          },
+          {
+            "document": "src/content/generated/legacy-content.json",
+            "locator": "servants[18].skills[0].text#line=3",
+            "sha256": "bd7530459d6ccd00217d1192b06509e322d48bafd44f037c383470ecbba55229"
+          }
+        ],
+        "sourceTextSha256": "8a6da48db16868ce5d5766fa7ff05c00b2c392f715106f869cb59aaabee65ffc",
+        "referenceStaticMetadata": {
+          "commit": "b2f9fa15fba07c63530bbf4612b03b8b704755f9",
+          "legacySkillId": "sc_bedivere_1",
+          "cost": 3,
+          "basePower": 3,
+          "legacyRequirement": 3,
+          "typeLabel": "特殊"
+        },
+        "canonicalSkillZoneManaRequirement": {
+          "value": 8,
+          "authority": "final_rules_9.4",
+          "note": "Legacy requirement is retained as metadata only and does not override the final-rule skill-zone threshold."
+        },
+        "acceptedContracts": {
+          "nobleBloom": "P3-R12/B18",
+          "nobleBloomExtraVp": "P3-R13/B19",
+          "magicResistance": "P3-R29/FB2-10"
+        }
+      },
+      "source": {
+        "htmPath": "chm-extract/贝狄威尔.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-10-31_183120_208.png",
+        "imageSha256": "230c8144285717e01a3ad67977022cd463136456d0887885f14d3fa5b104516b",
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "servant.bedivere.skill.sc-bedivere-2",
+      "owner": {
+        "type": "servant",
+        "id": "servant.bedivere"
+      },
+      "name": "守护的誓约",
+      "cardType": "servant_skill",
+      "printedText": "被动/前哨阶段：弃置一张手牌，若如此做，你获得+2合计威力且你控制的攻击，你的技能区、手牌、牌库和你战场的事件牌不会被其他玩家的能力所影响直至回合结束。",
+      "cardFace": {
+        "typeLabel": "被动",
+        "attributes": []
+      },
+      "playTiming": {
+        "mode": "ability_only"
+      },
+      "abilities": [
+        {
+          "id": "sc-bedivere-2.guardian-oath",
+          "kind": "phase_action",
+          "printedClause": "被动/前哨阶段：弃置一张手牌，若如此做，你获得+2合计威力且你控制的攻击，你的技能区、手牌、牌库和你战场的事件牌不会被其他玩家的能力所影响直至回合结束。",
+          "activation": {
+            "phase": "advance",
+            "opens": "controller_action_window"
+          },
+          "conditions": [
+            {
+              "type": "source_owned"
+            },
+            {
+              "type": "source_card_in_zone",
+              "zone": "skill"
+            },
+            {
+              "type": "exists_target",
+              "targetRef": "payment"
+            }
+          ],
+          "targets": [
+            {
+              "id": "payment",
+              "type": "card_instance",
+              "scope": {
+                "zone": "hand",
+                "owner": "controller",
+                "controller": "self"
+              },
+              "count": {
+                "min": 1,
+                "max": 1
+              },
+              "visibility": "private_to_controller"
+            }
+          ],
+          "effects": [
+            {
+              "type": "move_card",
+              "target": "payment",
+              "to": {
+                "zone": "discard"
+              },
+              "resultVar": "discarded"
+            },
+            {
+              "type": "create_modifier",
+              "modifier": {
+                "type": "power_bonus",
+                "aggregate": "total",
+                "operation": "add",
+                "amount": {
+                  "op": "multiply",
+                  "args": [
+                    2,
+                    {
+                      "var": "discarded"
+                    }
+                  ]
+                },
+                "duration": "this_round",
+                "scope": {
+                  "subject": "controller"
+                }
+              }
+            },
+            {
+              "type": "create_modifier",
+              "modifier": {
+                "type": "opponent_card_zone_protection",
+                "duration": "this_round",
+                "amount": {
+                  "var": "discarded"
+                },
+                "scope": {
+                  "subject": "controller",
+                  "zones": [
+                    "attack_area",
+                    "skill",
+                    "hand",
+                    "deck",
+                    "event_battlefield"
+                  ]
+                }
+              }
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/贝狄威尔.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-10-31_183617_463.png",
+        "imageSha256": "fb607f1f509e1ae1cc5c7df3d532bc04c9aa459539a89d506e08016ae4bc718e",
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "servant.bedivere.skill.sc-bedivere-3",
+      "owner": {
+        "type": "servant",
+        "id": "servant.bedivere"
+      },
+      "name": "银之臂",
+      "cardType": "servant_skill",
+      "printedText": "【真名解放】\n一闪即逝-被动：每当你的弃牌堆被洗回牌堆时，本局游戏你的合计威力便-1。\n紧握其剑-被动/行动阶段：将你剩余的牌堆从游戏中移除（至少2张牌），然后将此牌加入你的攻击。",
+      "cardFace": {
+        "typeLabel": "宝具",
+        "attributes": [
+          "宝具"
+        ],
+        "cost": 7,
+        "basePower": 12
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "abilities": [
+        {
+          "id": "sc-bedivere-3.grip-the-sword",
+          "kind": "phase_action",
+          "printedClause": "紧握其剑-被动/行动阶段：将你剩余的牌堆从游戏中移除（至少2张牌），然后将此牌加入你的攻击。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window"
+          },
+          "conditions": [
+            {
+              "type": "source_owned"
+            },
+            {
+              "type": "source_card_in_zone",
+              "zone": "skill"
+            },
+            {
+              "type": "exists_target",
+              "targetRef": "remaining-deck"
+            },
+            {
+              "type": "gt",
+              "left": {
+                "op": "count_cards",
+                "owner": "controller",
+                "zone": "deck",
+                "constraints": []
+              },
+              "right": 1
+            }
+          ],
+          "targets": [
+            {
+              "id": "remaining-deck",
+              "type": "card_instance",
+              "scope": {
+                "zone": "deck",
+                "owner": "controller",
+                "controller": "self"
+              },
+              "count": {
+                "min": 2,
+                "max": 9007199254740991
+              },
+              "selection": "all"
+            }
+          ],
+          "effects": [
+            {
+              "type": "move_card",
+              "target": "remaining-deck",
+              "to": {
+                "zone": "removed_from_game"
+              }
+            },
+            {
+              "type": "move_card",
+              "target": "this_card",
+              "to": {
+                "zone": "attack_area"
+              },
+              "activate": true,
+              "face": "face_up"
+            },
+            {
+              "type": "reveal_information",
+              "subject": "controller.servant",
+              "scope": "servant_package"
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "sc-bedivere-3.fleeting",
+          "kind": "forced_trigger",
+          "printedClause": "一闪即逝-被动：每当你的弃牌堆被洗回牌堆时，本局游戏你的合计威力便-1。",
+          "activation": {
+            "trigger": "after_controller_discard_recycled"
+          },
+          "effects": [
+            {
+              "type": "create_modifier",
+              "modifier": {
+                "type": "power_bonus",
+                "aggregate": "total",
+                "operation": "add",
+                "amount": -1,
+                "duration": "game",
+                "scope": {
+                  "subject": "controller"
+                }
+              }
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "sc-bedivere-3.declaration",
+          "kind": "declaration_reveal",
+          "printedClause": "【真名解放】",
+          "activation": {
+            "trigger": "on_use_declared",
+            "requiresSourceState": "active"
+          },
+          "effects": [
+            {
+              "type": "reveal_information",
+              "subject": "controller.servant",
+              "scope": "servant_package"
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/贝狄威尔.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-10-31_183622_479.png",
+        "imageSha256": "c120b44af3d9f43d8c2d4ef8a6e33c98a74955bae45b58dc37db224e776fe20f",
+        "reviewedAgainstImage": true
+      }
+    }
+  ],
+  "deck": [
+    {
+      "cardId": "card.cardb3"
+    },
+    {
+      "cardId": "card.cardb3"
+    },
+    {
+      "cardId": "card.cardq1"
+    },
+    {
+      "cardId": "card.cardq2"
+    },
+    {
+      "cardId": "card.cardq2"
+    },
+    {
+      "cardId": "card.cardq3"
+    },
+    {
+      "cardId": "card.cardq4"
+    },
+    {
+      "cardId": "card.cardq4"
+    },
+    {
+      "cardId": "card.carda2"
+    },
+    {
+      "cardId": "card.cardluck"
+    },
+    {
+      "cardId": "card.cardsurveil"
+    },
+    {
+      "cardId": "card.cardsurveil"
+    }
+  ]
+}

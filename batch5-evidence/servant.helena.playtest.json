@@ -1,0 +1,367 @@
+{
+  "schemaVersion": "fd-card-authoring-v1",
+  "archiveType": "servant_skill_card_archive",
+  "id": "servant.helena",
+  "name": "海伦娜·布拉瓦茨基",
+  "class": "Caster",
+  "deck": [
+    {
+      "cardId": "card.cardb1",
+      "source": "chm-extract/海伦娜·布拉瓦茨基.htm#overview"
+    },
+    {
+      "cardId": "card.cardb1",
+      "source": "chm-extract/海伦娜·布拉瓦茨基.htm#overview"
+    },
+    {
+      "cardId": "card.cardb2",
+      "source": "chm-extract/海伦娜·布拉瓦茨基.htm#overview"
+    },
+    {
+      "cardId": "card.cardq1",
+      "source": "chm-extract/海伦娜·布拉瓦茨基.htm#overview"
+    },
+    {
+      "cardId": "card.cardq2",
+      "source": "chm-extract/海伦娜·布拉瓦茨基.htm#overview"
+    },
+    {
+      "cardId": "card.carda2",
+      "source": "chm-extract/海伦娜·布拉瓦茨基.htm#overview"
+    },
+    {
+      "cardId": "card.carda3",
+      "source": "chm-extract/海伦娜·布拉瓦茨基.htm#overview"
+    },
+    {
+      "cardId": "card.carda3",
+      "source": "chm-extract/海伦娜·布拉瓦茨基.htm#overview"
+    },
+    {
+      "cardId": "card.carda4",
+      "source": "chm-extract/海伦娜·布拉瓦茨基.htm#overview"
+    },
+    {
+      "cardId": "card.cardluck",
+      "source": "chm-extract/海伦娜·布拉瓦茨基.htm#overview"
+    },
+    {
+      "cardId": "card.cardpreparation",
+      "source": "chm-extract/海伦娜·布拉瓦茨基.htm#overview"
+    },
+    {
+      "cardId": "card.cardpreparation",
+      "source": "chm-extract/海伦娜·布拉瓦茨基.htm#overview"
+    }
+  ],
+  "cards": [
+    {
+      "id": "servant.helena.skill.sc-helena-1",
+      "aliases": [
+        "sc_helena_1"
+      ],
+      "legacyId": "sc_helena_1",
+      "name": "奥尔科特上校",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.helena"
+      },
+      "printedText": "被动/行动阶段：从手牌打出一张力量基础攻击，若如此做，将一名你所在地点的对手技能区明置的一张从者技能暗置。",
+      "cardFace": {
+        "typeLabel": "被动",
+        "attributes": []
+      },
+      "playTiming": {
+        "mode": "ability_only"
+      },
+      "abilities": [
+        {
+          "id": "sc-helena-1.olcott",
+          "kind": "phase_action",
+          "printedClause": "被动/行动阶段：从手牌打出一张力量基础攻击，若如此做，将一名你所在地点的对手技能区明置的一张从者技能暗置。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window"
+          },
+          "conditions": [
+            {
+              "type": "exists_target",
+              "targetRef": "strength"
+            },
+            {
+              "type": "exists_target",
+              "targetRef": "opponent-skill"
+            }
+          ],
+          "targets": [
+            {
+              "id": "strength",
+              "type": "card_instance",
+              "scope": {
+                "owner": "controller",
+                "zone": "hand"
+              },
+              "count": {
+                "min": 1,
+                "max": 1
+              },
+              "visibility": "private_to_controller",
+              "constraints": [
+                {
+                  "type": "has_attribute",
+                  "attribute": "力量"
+                },
+                {
+                  "type": "not",
+                  "condition": {
+                    "type": "not_card_type",
+                    "cardType": "basic_attack"
+                  }
+                }
+              ]
+            },
+            {
+              "id": "opponent-skill",
+              "type": "card_instance",
+              "scope": {
+                "controller": "opponents_same_location",
+                "zone": "skill"
+              },
+              "count": {
+                "min": 1,
+                "max": 1
+              },
+              "constraints": [
+                {
+                  "type": "not",
+                  "condition": {
+                    "type": "not_card_type",
+                    "cardType": "servant_skill"
+                  }
+                }
+              ]
+            }
+          ],
+          "effects": [
+            {
+              "type": "play_selected_cards",
+              "target": "strength"
+            },
+            {
+              "type": "move_card",
+              "target": "opponent-skill",
+              "to": {
+                "zone": "skill"
+              },
+              "face": "face_down"
+            },
+            {
+              "type": "reveal_source_card"
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/海伦娜·布拉瓦茨基.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_194740_394.png",
+        "imageIndex": 1,
+        "reviewedAgainstImage": true,
+        "imageSha256": "b29cfaf54fa92766c5e8e7b4b4ec2a92ca998fe5f4abcb3e2d66e9421a6a71f9",
+        "printedTextSha256": "abc76e38254ac8688fa7caef5392e28a7b8baa507479231db743a638e9f3fc52",
+        "sourceKind": "CHM"
+      }
+    },
+    {
+      "id": "servant.helena.skill.sc-helena-2",
+      "aliases": [
+        "sc_helena_2"
+      ],
+      "legacyId": "sc_helena_2",
+      "name": "探求未知",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.helena"
+      },
+      "printedText": "启示-被动：当一名于本回合明置了技能的对手赢得你所在的战斗时，你获得2点战果。每局游戏限一次，当游戏内的所有技能均明置后，你获得5点战果。",
+      "cardFace": {
+        "typeLabel": "被动",
+        "attributes": []
+      },
+      "playTiming": {
+        "mode": "ability_only"
+      },
+      "abilities": [
+        {
+          "id": "sc-helena-2.battle-reward",
+          "kind": "forced_trigger",
+          "activation": {
+            "trigger": "after_controller_wins_battle"
+          },
+          "printedClause": "启示-被动：当一名于本回合明置了技能的对手赢得你所在的战斗时，你获得2点战果。",
+          "conditions": [
+            {
+              "type": "battle_winner_turned_skill_face_up_this_round"
+            }
+          ],
+          "effects": [
+            {
+              "type": "reveal_source_card"
+            },
+            {
+              "type": "adjust_victory_points",
+              "amount": 2
+            }
+          ],
+          "limit": {},
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "sc-helena-2.all-skills-reward",
+          "kind": "forced_trigger",
+          "activation": {
+            "trigger": "when_all_in_game_skills_face_up"
+          },
+          "printedClause": "每局游戏限一次，当游戏内的所有技能均明置后，你获得5点战果。",
+          "conditions": [
+            {
+              "type": "all_in_game_skills_face_up"
+            }
+          ],
+          "effects": [
+            {
+              "type": "adjust_victory_points",
+              "amount": 5
+            }
+          ],
+          "limit": {
+            "type": "per_game",
+            "scope": "this_card",
+            "uses": 1
+          },
+          "execution": {
+            "mode": "automatic"
+          }
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/海伦娜·布拉瓦茨基.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_194735_146.png",
+        "imageIndex": 2,
+        "reviewedAgainstImage": true,
+        "imageSha256": "c5c98ba5f11e90b5b3225c6247de87db547265fab29d5cb9b135c4ec441066ca",
+        "printedTextSha256": "0fffb7a9ba2e53326dba47bdc9a95683ea07a098a7e78072c05f520b0edbab93",
+        "sourceKind": "CHM"
+      }
+    },
+    {
+      "id": "servant.helena.skill.sc-helena-3",
+      "aliases": [
+        "sc_helena_3"
+      ],
+      "legacyId": "sc_helena_3",
+      "name": "金星神·火炎天主",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.helena"
+      },
+      "printedText": "【真名解放】\n魔力同调-行动阶段：与你位于同一地点的对手技能区内的暗置技能无法被使用。",
+      "cardFace": {
+        "typeLabel": "魔术/宝具",
+        "attributes": [
+          "魔术",
+          "宝具"
+        ],
+        "cost": 3,
+        "basePower": 7
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "id": "mana-synchronization",
+          "kind": "phase_action",
+          "printedClause": "魔力同调-行动阶段：与你位于同一地点的对手技能区内的暗置技能无法被使用",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window",
+            "requiresSourceState": "active"
+          },
+          "conditions": [
+            {
+              "type": "source_active"
+            }
+          ],
+          "targets": [],
+          "effects": [],
+          "cost": [],
+          "creates": [],
+          "ruleModifiers": [
+            {
+              "id": "forbid-facedown-skill-use",
+              "printedClause": "与你位于同一地点的对手技能区内的暗置技能无法被使用",
+              "operation": "forbid",
+              "rule": "skill_use",
+              "scope": {
+                "subject": "opponents_at_source_location",
+                "skillCard": {
+                  "zones": [
+                    "master-skills",
+                    "servant-skills"
+                  ],
+                  "face": "down"
+                }
+              },
+              "lifecycle": {
+                "duration": "this_round"
+              }
+            }
+          ],
+          "lifecycle": {
+            "duration": "this_round"
+          },
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {
+            "revealsTrueName": true,
+            "revealTiming": "on_use_declared",
+            "revealScope": "servant_package"
+          },
+          "execution": {
+            "mode": "automatic"
+          }
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/海伦娜·布拉瓦茨基.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_194730_298.png",
+        "imageIndex": 3,
+        "reviewedAgainstImage": true,
+        "imageSha256": "f9cb6e26592591a0cdb28ba694c100eac4e3f44f0b18d5f95258ec9b97f22e84",
+        "printedTextSha256": "ff3ff32a20b02a8a8504bcf2ddb2f3062c8a4ca091d6360f9897c60187bfc7a5",
+        "sourceKind": "CHM"
+      }
+    }
+  ],
+  "imageOrder": [
+    "chm-extract/图包/ScreenShot_2025-11-01_194725_755.png",
+    "chm-extract/图包/ScreenShot_2025-11-01_194740_394.png",
+    "chm-extract/图包/ScreenShot_2025-11-01_194735_146.png",
+    "chm-extract/图包/ScreenShot_2025-11-01_194730_298.png"
+  ]
+}

@@ -1,0 +1,49 @@
+{
+  "servantId": "servant.mechaeli",
+  "sourcePage": "机械伊丽亲.htm",
+  "overview": {
+    "file": "ScreenShot_2025-11-01_155025_260.png",
+    "sha256": "b064a7aebc8376cf7dc779b3f5266b3cefdc1e243dc9cb72eb9bf23799ef2481"
+  },
+  "deck": [
+    "card.cardb1",
+    "card.cardb2",
+    "card.cardb4",
+    "card.cardq1",
+    "card.cardq1",
+    "card.cardq3",
+    "card.carda1",
+    "card.carda2",
+    "card.carda3",
+    "card.cardluck",
+    "card.cardsurveil",
+    "card.cardsurveil"
+  ],
+  "cards": [
+    {
+      "name": "火箭飞拳",
+      "printedText": "你可以追加打出此牌。\n砰！－行动阶段反转：或战斗阶段：将一名与你位于同一战场且其回合顺位在你之后的对手沿箭头移动一个地点。\n你每回合可以使用砰！两次。",
+      "cost": 2,
+      "basePower": 2,
+      "file": "ScreenShot_2025-11-01_155034_851.png",
+      "sha256": "b32de92d2720d5419fb09a0e99be5d33740f854e00764f41aac407fcb18c7b7d"
+    },
+    {
+      "name": "他人格",
+      "printedText": "残留：当你将一张牌放置入场时，你可以关闭【他人格】以使其获得其反转效果。若其不含有反转效果，你可以任意令其在打出后获得或失去力量/迅捷/魔术属性来达成任意组合。",
+      "cost": 2,
+      "basePower": 3,
+      "file": "ScreenShot_2025-10-31_184347_047.png",
+      "sha256": "c31f265679e42cac86386c5af5b54ffcecaa5cd201ef1f8e4426f6ab2a7106ac"
+    },
+    {
+      "name": "钢铁天空魔女",
+      "printedText": "【真名解放】\n每有一名对手进入你所在的战场，你的合计威力便+2。\n战斗阶段：若你在未交战的情况下赢得战斗胜利，获得4点战果。",
+      "cost": 8,
+      "basePower": 13,
+      "file": "ScreenShot_2025-11-01_155030_115.png",
+      "sha256": "b46d478b67f437cbbb2cea4aabfff392d4d9583ae3f50f034381e0d24ee6d35d"
+    }
+  ],
+  "candidateStatus": "candidate_pack_verified"
+}

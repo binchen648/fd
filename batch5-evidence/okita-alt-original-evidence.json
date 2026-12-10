@@ -1,0 +1,95 @@
+{
+  "servantId": "servant.okita-alt",
+  "sourcePage": "冲田总司(〔Alter_].htm",
+  "overview": {
+    "file": "ScreenShot_2025-10-31_213134_445.png",
+    "sha256": "08fd377c53c8ba392f4a6b5a73815ef6c334328c64d5168a5fe849d9267ccc50"
+  },
+  "deck": [
+    "card.cardb1",
+    "card.cardb1",
+    "card.cardb2",
+    "card.cardq1",
+    "card.cardq2",
+    "card.cardq2",
+    "card.cardq3",
+    "card.carda1",
+    "card.carda1",
+    "card.carda1",
+    "card.cardluck",
+    "card.cardsurveil"
+  ],
+  "legacyDeck": [
+    "card.cardb1",
+    "card.cardb1",
+    "card.cardb2",
+    "card.cardq1",
+    "card.cardq1",
+    "card.cardq2",
+    "card.cardq2",
+    "card.cardq3",
+    "card.carda1",
+    "card.cardluck",
+    "card.cardsurveil",
+    "card.cardsurveil"
+  ],
+  "cards": [
+    {
+      "name": "无边",
+      "printedText": "不断－行动阶段：抽一张牌并将其加入攻击，然后重复此效果。当你未抽到与你激活的攻击具有相同属性的基础攻击时，改为将被抽取的牌弃置并立即停止不断。你每以此法将一张牌加入攻击，便失去1点魔力。若你的魔力因此效果被扣减至0，你【败北】并立即停止不断。",
+      "cost": 4,
+      "basePower": 4,
+      "source": {
+        "htmPath": "chm-extract/冲田总司(〔Alter_].htm",
+        "imagePath": "chm-extract/ScreenShot_2025-10-31_213143_668.png",
+        "imageIndex": 2,
+        "reviewedAgainstImage": true,
+        "imageSha256": "4e3a98e3f0605be361226bcaf45c7e01e349065005b4f2c5a39d3a8c439e2986",
+        "printedTextSha256": "89d7ea12cffddc4706d7b127d4b9b4e145278ac012c6df1466e212789f176430",
+        "sourceKind": "CHM"
+      }
+    },
+    {
+      "name": "他人格",
+      "printedText": "残留：当你将一张牌放置入场时，你可以关闭【他人格】以使其获得其反转效果。若其不含有反转效果，你可以任意令其在打出后获得或失去力量/迅捷/魔术属性来达成任意组合。",
+      "cardFace": {
+        "typeLabel": "被动",
+        "attributes": [],
+        "cost": 2,
+        "basePower": 3
+      },
+      "source": {
+        "htmPath": "chm-extract/冲田总司(〔Alter_].htm",
+        "imagePath": "chm-extract/ScreenShot_2025-10-31_184347_047.png",
+        "imageIndex": 1,
+        "reviewedAgainstImage": true,
+        "imageSha256": "c31f265679e42cac86386c5af5b54ffcecaa5cd201ef1f8e4426f6ab2a7106ac",
+        "printedTextSha256": "b6c74ac37a50b671ded913dbc6ae6736f2057904fe4c02924d79f84971cebbdf",
+        "sourceKind": "CHM"
+      }
+    },
+    {
+      "name": "绝剑·无穹三段",
+      "printedText": "【真名解放】\n你拥有的魔力少于8点也可使用此牌。\n行动阶段：将两张你弃牌堆中的基础攻击洗回牌库。\n炼狱－反转/行动阶段：将你弃牌堆的所有牌移除游戏，若你以此法移除了2张及以上的牌，此牌+8威力。",
+      "cardFace": {
+        "typeLabel": "宝具",
+        "attributes": [
+          "力量",
+          "宝具"
+        ],
+        "cost": 2,
+        "basePower": 6
+      },
+      "source": {
+        "htmPath": "chm-extract/冲田总司(〔Alter_].htm",
+        "imagePath": "chm-extract/ScreenShot_2025-10-31_213139_269.png",
+        "imageIndex": 3,
+        "reviewedAgainstImage": true,
+        "imageSha256": "8d9555b931f9333b73c09d591be853050954d0349041b6aaa20a54f46def5ae0",
+        "printedTextSha256": "b696f579bf88c8bc05db0c38bacca19954bdc56a1b8aa3fe5a2c2424edb70603",
+        "sourceKind": "CHM"
+      }
+    }
+  ],
+  "candidateStatus": "candidate_registered_local"
+}

@@ -1,0 +1,108 @@
+{
+  "servantId": "servant.kama",
+  "sourcePage": "伽摩.htm",
+  "overview": {
+    "file": "ScreenShot_2025-11-01_213814_239.png",
+    "sha256": "f9421ea4b493e24df87c3140cb23b60284a6cf080d0955b9bfa56edbe9ef5224"
+  },
+  "deck": [
+    "card.cardb1",
+    "card.cardb2",
+    "card.cardq1",
+    "card.cardq2",
+    "card.cardq4",
+    "card.carda1",
+    "card.carda2",
+    "card.carda3",
+    "card.carda3",
+    "card.carda4",
+    "card.cardluck",
+    "card.cardluck"
+  ],
+  "cards": [
+    {
+      "id": "servant.kama.skill.sc-kama-1",
+      "name": "持爱却枯，无恋也",
+      "printedText": "无形者-残留：于你的行动阶段选择下列一项效果：\n1.获得3点合计威力。　2.沿着箭头移动至多两个地点。\n3.同一地点的所有玩家失去2点魔力。　4.关闭此牌。\n此效果每回合仅可触发一次。每个选项在此牌关闭前仅可被选择一次。",
+      "cost": 1,
+      "basePower": 2,
+      "attributes": [
+        "迅捷"
+      ],
+      "source": {
+        "htmPath": "chm-extract/伽摩.htm",
+        "imagePath": "chm-extract/ScreenShot_2025-11-01_213824_302.png",
+        "imageIndex": 1,
+        "reviewedAgainstImage": true,
+        "imageSha256": "32c1372f37bf3acf751eb6220d6056f2233920b5a823dd33cf982a58279cbc64",
+        "printedTextSha256": "0578ff16edc423d1a43d979850481fc7441cb4b60b1e2a0252f95d05ac1f5b13",
+        "sourceKind": "CHM"
+      }
+    },
+    {
+      "id": "servant.kama.skill.sc-kama-3",
+      "name": "气息遮断",
+      "printedText": "刺杀-战斗阶段：战力结算后，如果你满足以下条件，令战力最高的所有交战对手【败北】：\n1.你的战力低于战力最高的所有交战对手。\n2.没有除战力最高的交战对手外其他战力高于你的交战对手。\n3.此战斗有3名及以上的参与者。",
+      "cost": 3,
+      "basePower": 4,
+      "attributes": [
+        "迅捷"
+      ],
+      "source": {
+        "htmPath": "chm-extract/伽摩.htm",
+        "imagePath": "chm-extract/ScreenShot_2025-10-30_192723_203.png",
+        "imageIndex": 2,
+        "reviewedAgainstImage": true,
+        "imageSha256": "a3d64f0d01da5ee20bf6946ace623282a018ae4e5a9a2d206f3392158a43a82b",
+        "printedTextSha256": "29b3f6c71d8bc5eb6f004d930e5b753f44ee766fb2e47ea6b9f0d89f5fa9643f",
+        "sourceKind": "CHM"
+      }
+    },
+    {
+      "id": "servant.kama.skill.sc-kama-2",
+      "name": "以恋焦炙，因爱也",
+      "printedText": "【真名解放】\n欲望的宇宙-残留：当你位于战场时，若一名对手进入了不是你所在的战场的非魔术工房地点，偷取其1点战果并于回合结束时关闭此牌。",
+      "cost": 3,
+      "basePower": 4,
+      "attributes": [
+        "魔术",
+        "宝具"
+      ],
+      "source": {
+        "htmPath": "chm-extract/伽摩.htm",
+        "imagePath": "chm-extract/ScreenShot_2025-11-01_213819_078.png",
+        "imageIndex": 3,
+        "reviewedAgainstImage": true,
+        "imageSha256": "7093779b424ab354410c2db56d1338456c977886a7ba311f28fa6b7b4ef83e43",
+        "printedTextSha256": "212ba26db3d5f5cc2759a34e5092f0a8a055a4d20c93bd444daa79335c845fb2",
+        "sourceKind": "CHM"
+      }
+    }
+  ],
+  "reuseReview": {
+    "ready": [
+      "native Assassin power-window strict-second result",
+      "actual Noble Phantasm play declaration and identity disclosure"
+    ],
+    "form": [
+      "reuse existing choice branches, round use counting, physical store_card_value and cleanup, map arrow graph, mana/power/close operations",
+      "choice options accept only legacy movement/mana gates; verify a reusable stored-value gate, reset after close, and path <= 2"
+    ],
+    "desire": [
+      "reuse authoritative after_controller_enters_location, event_player_is_opponent and controller_at_battlefield",
+      "existing event_location_equals_controller gate only accepts exact type; cannot negate in authored data; needs actual entrant and different non-workshop destination predicate",
+      "reuse steal_vp and this_round close_at_round_end only following qualifying entry"
+    ],
+    "registeredInCandidatePack": false
+  },
+  "candidateValidation": {
+    "authorization": "Sentinel_574f93f8b1dc819197df951fb90ec157",
+    "manifest": "batch5-evidence/pack.json",
+    "archive": "batch5-evidence/servant.kama.playtest.json",
+    "cardCount": 3,
+    "deckCount": 12,
+    "targetedPassed": 12,
+    "batchPassed": 139,
+    "blockingIssues": 0
+  }
+}

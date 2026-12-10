@@ -1,0 +1,294 @@
+{
+  "schemaVersion": "fd-card-authoring-v1",
+  "archiveType": "servant_skill_card_archive",
+  "id": "servant.corday",
+  "name": "夏洛特·科黛",
+  "class": "Assassin",
+  "sourcePolicy": {
+    "phase3EvidenceCommit": "59f145434695d29bdd17e4cb3adc887e84182377",
+    "referenceMetadataCommit": "b2f9fa15fba07c63530bbf4612b03b8b704755f9",
+    "note": "Semantics come from frozen F1 plus each card's accepted Phase-3 contract; locked Reference is used only for owner/static metadata."
+  },
+  "cards": [
+    {
+      "id": "servant.corday.skill.sc-corday-1",
+      "aliases": [
+        "sc_corday_1"
+      ],
+      "legacyId": "sc_corday_1",
+      "name": "气息遮断（Assassin Class）",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.corday"
+      },
+      "printedText": "刺杀-战斗阶段：战力结算后，如果你满足以下条件，令战力最高的所有交战对手【败北】：\n1.你的战力低于战力最高的所有交战对手。\n2.没有除战力最高的交战对手外其他战力高于你的交战对手。\n3.此战斗有3名及以上的参与者。",
+      "cardFace": {
+        "typeLabel": "迅捷",
+        "attributes": [
+          "迅捷"
+        ],
+        "cost": 3,
+        "basePower": 4
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "id": "sc-corday-1.presence-concealment",
+          "kind": "optional_trigger",
+          "printedClause": "刺杀-战斗阶段：战力结算后，如果你满足以下条件，令战力最高的所有交战对手【败北】：\n1.你的战力低于战力最高的所有交战对手。\n2.没有除战力最高的交战对手外其他战力高于你的交战对手。\n3.此战斗有3名及以上的参与者。",
+          "activation": {
+            "phase": "combat",
+            "trigger": "after_battle_power_calculated",
+            "requiresSourceState": "active"
+          },
+          "conditions": [
+            {
+              "type": "controller_strict_second_battle_power"
+            }
+          ],
+          "targets": [],
+          "effects": [
+            {
+              "type": "defeat_highest_power_opponents"
+            }
+          ],
+          "cost": [],
+          "creates": [],
+          "ruleModifiers": [],
+          "lifecycle": {},
+          "responseWindow": {
+            "opens": "post_power_response",
+            "order": "turn_order",
+            "passBehavior": "decline_this_window"
+          },
+          "limit": {
+            "type": "per_round",
+            "uses": 1,
+            "scope": "this_card"
+          },
+          "visibility": {},
+          "execution": {
+            "mode": "automatic"
+          }
+        }
+      ],
+      "phase3Evidence": {
+        "f1Commit": "59f145434695d29bdd17e4cb3adc887e84182377",
+        "f1SourceReferences": [
+          {
+            "kind": "chm",
+            "document": "FD全卡图鉴V2.0.chm",
+            "category": "servant/english",
+            "page": "夏洛特·科黛.htm",
+            "locator": "从者/暗匿者/英文版/夏洛特·科黛.htm"
+          },
+          {
+            "kind": "development-image",
+            "document": "Fate_Domination-开发版",
+            "category": "servant",
+            "page": "images/servants/夏洛特·科黛.png",
+            "locator": "servant.corday/夏洛特·科黛"
+          }
+        ],
+        "f1ClauseSources": [
+          {
+            "document": "src/content/generated/legacy-content.json",
+            "locator": "servants[130].skills[0].text#line=1",
+            "sha256": "ee2d737d979d2141319a55ff72d275847a90be89e5173c3f5030e2083d4dc4cb"
+          },
+          {
+            "document": "src/content/generated/legacy-content.json",
+            "locator": "servants[130].skills[0].text#line=2",
+            "sha256": "1e518f04fe63700d7a456ca83de546eb681dd9993f483be7598e5bdac7830b25"
+          },
+          {
+            "document": "src/content/generated/legacy-content.json",
+            "locator": "servants[130].skills[0].text#line=3",
+            "sha256": "0484d7c0b9f4cef66623fdfe67831240d883b04f3203f2acc7e2d6151c2a8217"
+          },
+          {
+            "document": "src/content/generated/legacy-content.json",
+            "locator": "servants[130].skills[0].text#line=4",
+            "sha256": "1f105508aace520b9a8b6703d50633c174f754856c10c4040b05570cfca0b871"
+          }
+        ],
+        "sourceTextSha256": "29b3f6c71d8bc5eb6f004d930e5b753f44ee766fb2e47ea6b9f0d89f5fa9643f",
+        "referenceStaticMetadata": {
+          "commit": "b2f9fa15fba07c63530bbf4612b03b8b704755f9",
+          "legacySkillId": "sc_corday_1",
+          "cost": 3,
+          "basePower": 4,
+          "legacyRequirement": 3,
+          "typeLabel": "迅捷"
+        },
+        "canonicalSkillZoneManaRequirement": {
+          "value": 8,
+          "authority": "final_rules_9.4",
+          "note": "Legacy requirement is retained as evidence metadata only."
+        },
+        "acceptedContracts": {
+          "presenceConcealment": "P3-R35/FB2-12"
+        }
+      },
+      "source": {
+        "htmPath": "chm-extract/夏洛特·科黛.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-10-30_192723_203.png",
+        "imageIndex": 1,
+        "imageSha256": "a3d64f0d01da5ee20bf6946ace623282a018ae4e5a9a2d206f3392158a43a82b",
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "servant.corday.skill.sc-corday-3",
+      "name": "予故国以爱，以沉溺般的梦",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.corday"
+      },
+      "printedText": "【真名解放】\n行动阶段：打出手牌中任意数量的基础特殊攻击。\n战斗阶段：使与你进行战斗的一名【目标】【败北】。",
+      "cardFace": {
+        "typeLabel": "迅捷/宝具",
+        "attributes": [
+          "迅捷",
+          "宝具"
+        ],
+        "cost": 6,
+        "basePower": 6
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "id": "sc-corday-3.play-basic-special",
+          "kind": "phase_action",
+          "printedClause": "行动阶段：打出手牌中任意数量的基础特殊攻击。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window",
+            "requiresSourceState": "active"
+          },
+          "targets": [
+            {
+              "id": "basic-special",
+              "type": "card_instance",
+              "scope": {
+                "owner": "controller",
+                "zone": "hand"
+              },
+              "count": {
+                "min": 0,
+                "max": 9007199254740991
+              },
+              "constraints": [
+                {
+                  "type": "has_attribute",
+                  "attribute": "特殊"
+                },
+                {
+                  "type": "not",
+                  "condition": {
+                    "type": "not_card_type",
+                    "cardType": "basic_attack"
+                  }
+                }
+              ]
+            }
+          ],
+          "effects": [
+            {
+              "type": "play_selected_cards",
+              "target": "basic-special"
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "sc-corday-3.reveal",
+          "kind": "declaration_reveal",
+          "printedClause": "【真名解放】",
+          "activation": {
+            "trigger": "on_use_declared",
+            "requiresSourceState": "active"
+          },
+          "effects": [
+            {
+              "type": "reveal_information",
+              "subject": "controller.servant",
+              "scope": "servant_package"
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/夏洛特·科黛.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_213504_407.png",
+        "imageIndex": 3,
+        "imageSha256": "994829d3db158bcacd9e476b8de0abc7d42e3e6590ba44f4e667632ddbc7f1c6",
+        "reviewedAgainstImage": true
+      }
+    }
+  ],
+  "deck": [
+    {
+      "cardId": "card.cardb1"
+    },
+    {
+      "cardId": "card.cardb1"
+    },
+    {
+      "cardId": "card.cardb2"
+    },
+    {
+      "cardId": "card.cardq1"
+    },
+    {
+      "cardId": "card.cardq1"
+    },
+    {
+      "cardId": "card.cardq2"
+    },
+    {
+      "cardId": "card.cardq2"
+    },
+    {
+      "cardId": "card.cardq4"
+    },
+    {
+      "cardId": "card.cardluck"
+    },
+    {
+      "cardId": "card.cardluck"
+    },
+    {
+      "cardId": "card.cardsurveil"
+    },
+    {
+      "cardId": "card.cardsurveil"
+    }
+  ],
+  "candidateScope": "Test-only partial archive. Do not register. Missing S2 and combat clause of S3."
+}

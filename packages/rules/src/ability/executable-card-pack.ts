@@ -1,3 +1,4 @@
+import { eventRevealAttributes, EVENT_CHALLENGE } from './event-challenge';
 import { printedLegacyBasicAttackFace, printedLegacyBasicFaces } from './printed-legacy-basic-attacks';
 import { OUTER_GOD_LIFE_CATEGORY } from './outer-god-life';
 import { isActualLossPowerCandidate, lowerActualLossPower } from './actual-loss-power';
@@ -842,7 +843,7 @@ function eventStaticMetadata(card: CompileInput['cards'][number]): Pick<EventCat
   };
 }
 
-function eventCatalogFromContent(input: CompileInput, eventRules: Record<string, AuthoringCard>): Record<string, EventCatalogEntry> {
+function eventCatalogFromContent(input: CompileInput, eventRules: Record<string, AuthoringCard>, withChallenge: boolean): Record<string, EventCatalogEntry> {
   const result: Record<string, EventCatalogEntry> = Object.create(null) as Record<string, EventCatalogEntry>;
   const setIdsByCard = new Map<string, string[]>();
   for (const set of input.eventSets) {
@@ -862,6 +863,7 @@ function eventCatalogFromContent(input: CompileInput, eventRules: Record<string,
       ...(card.printedReward !== undefined ? { printedReward: card.printedReward } : {}),
       ...(card.applicableLocations ? { applicableLocations: [...card.applicableLocations] } : {}),
       ...eventStaticMetadata(card),
+      ...(withChallenge ? { mentionedAttackAttributes:eventRevealAttributes(card.printedText) } : {}),
     };
   }
   for (const card of Object.values(eventRules)) {
@@ -995,7 +997,8 @@ export function compileExecutableCardPack(input: CompileInput): ExecutableCardPa
 
   const eventBridgeUsed = Object.keys(eventRules).length > 0 || Object.values(cards).some((card) => containsEventBridgeSyntax(card.abilities));
   const eventCountUsed = Object.values(cards).some(card => card.abilities.some(isScoredEventCountVpAbility));
-  const eventCatalog = eventBridgeUsed || eventCountUsed ? eventCatalogFromContent(input, eventRules) : undefined;
+  const eventChallengeUsed=Object.values(cards).some(card=>card.abilities.some(a=>a.effects.some(e=>e.type===EVENT_CHALLENGE)));
+  const eventCatalog = eventBridgeUsed || eventCountUsed || eventChallengeUsed ? eventCatalogFromContent(input, eventRules,eventChallengeUsed) : undefined;
 
   const executableWithoutHash = {
     schemaVersion: 'fd-executable-card-pack-v1',

@@ -1,0 +1,829 @@
+{
+  "schemaVersion": "fd-card-authoring-v1",
+  "archiveType": "servant_skill_card_archive",
+  "id": "servant.musashi",
+  "name": "宫本武藏",
+  "class": "Saber",
+  "cards": [
+    {
+      "id": "servant.musashi.skill.sc-musashi-original-noble-phantasm",
+      "name": "不动俱利伽罗·伊舍那法天象",
+      "owner": {
+        "type": "servant",
+        "id": "servant.musashi"
+      },
+      "cardType": "servant_skill",
+      "printedText": "【真名解放】\n金刚身－残留：若你作为你战斗中合计威力最高者战败，你可以视为获胜（不获得竞争战果，事件牌战果等获胜常规奖励且不影响原胜者）。当你赢得争夺战后，关闭此牌。\n打出时：你获得+5合计威力。",
+      "cardFace": {
+        "typeLabel": "宝具",
+        "attributes": [
+          "力量",
+          "宝具"
+        ],
+        "cost": 4,
+        "basePower": 3
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "id": "sc-musashi-original-noble-phantasm.true-name-release",
+          "kind": "declaration_reveal",
+          "printedClause": "【真名解放】",
+          "activation": {
+            "trigger": "on_use_declared",
+            "requiresSourceState": "active"
+          },
+          "effects": [
+            {
+              "type": "reveal_information",
+              "subject": "controller.servant",
+              "scope": "servant_package"
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "sc-musashi-original-noble-phantasm.played-power",
+          "kind": "forced_trigger",
+          "printedClause": "打出时：你获得+5合计威力。",
+          "activation": {
+            "trigger": "on_card_played"
+          },
+          "conditions": [
+            {
+              "type": "source_owned"
+            }
+          ],
+          "effects": [
+            {
+              "type": "create_modifier",
+              "modifier": {
+                "type": "power_bonus",
+                "aggregate": "total",
+                "operation": "add",
+                "amount": 5,
+                "duration": "this_round",
+                "scope": {
+                  "subject": "controller"
+                }
+              }
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "sc-musashi-original-noble-phantasm.close-after-win",
+          "kind": "forced_trigger",
+          "printedClause": "当你赢得争夺战后，关闭此牌。",
+          "activation": {
+            "trigger": "after_controller_wins_battle",
+            "requiresSourceState": "active"
+          },
+          "conditions": [
+            {
+              "type": "source_owned"
+            },
+            {
+              "type": "source_card_in_zone",
+              "zone": "attack_area"
+            }
+          ],
+          "effects": [
+            {
+              "type": "close_source_card"
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "sc-musashi-original-noble-phantasm.vajra-residual",
+          "kind": "residual",
+          "printedClause": "金刚身－残留",
+          "activation": {
+            "trigger": "on_card_played",
+            "opens": "immediate"
+          },
+          "effects": [],
+          "lifecycle": {
+            "duration": "while_card_active",
+            "cleanup": "when_card_leaves_active_area"
+          },
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "sc-musashi-original-noble-phantasm.vajra",
+          "kind": "optional_trigger",
+          "printedClause": "若你作为你战斗中合计威力最高者战败，你可以视为获胜（不获得竞争战果，事件牌战果等获胜常规奖励且不影响原胜者）。",
+          "activation": {
+            "trigger": "before_battle_loss_settled",
+            "requiresSourceState": "active"
+          },
+          "responseWindow": {
+            "opens": "before_battle_loss_settled",
+            "order": "turn_order",
+            "passBehavior": "decline_this_window"
+          },
+          "effects": [
+            {
+              "type": "waive_current_battle_loss"
+            }
+          ],
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/宫本武藏.htm",
+        "imagePath": "chm-extract/ScreenShot_2025-10-29_171406_669.png",
+        "imageIndex": 2,
+        "reviewedAgainstImage": true,
+        "imageSha256": "324d5e5cba62b68aa49875ef4cd13d82bf5ed34188cf0a83e00376a8b9cd5b19",
+        "printedTextSha256": "8f3edc3a8481403d7d4bfe64d95369480351fe86cc4302bb7d8cc7838c007fc3",
+        "sourceKind": "CHM"
+      }
+    },
+    {
+      "id": "servant.musashi.skill.sc-musashi-tengen",
+      "name": "天元",
+      "owner": {
+        "type": "servant",
+        "id": "servant.musashi"
+      },
+      "cardType": "servant_skill",
+      "printedText": "被动：当你首次【真名解放】后，将一枚天元标记以【阴】或【阳】面放置于你的从者牌上。\n当其为【阴】时，你基本威力为2的攻击获得极意。\n当其为【阳】时，你基本威力为5的攻击获得登峰。\n被动/前哨阶段：若你于上回合获胜，将天元翻至另一面。\n极意－唯一/被动/行动阶段：花费2点魔力，打出此牌。\n登峰－唯一/被动/行动阶段：花费2点魔力，此牌基本威力翻倍。",
+      "cardFace": {
+        "typeLabel": "被动",
+        "attributes": []
+      },
+      "playTiming": {
+        "mode": "ability_only"
+      },
+      "playRequirements": [],
+      "abilities": [
+        {
+          "id": "sc-musashi-tengen.first-release",
+          "kind": "forced_trigger",
+          "printedClause": "被动：当你首次【真名解放】后，将一枚天元标记以【阴】或【阳】面放置于你的从者牌上。",
+          "activation": {
+            "trigger": "after_controller_first_true_name_release"
+          },
+          "targets": [
+            {
+              "id": "marker_face",
+              "type": "choice",
+              "count": {
+                "min": 1,
+                "max": 1
+              },
+              "options": [
+                {
+                  "id": "yin",
+                  "label": "阴"
+                },
+                {
+                  "id": "yang",
+                  "label": "阳"
+                }
+              ],
+              "visibility": "owner_only"
+            }
+          ],
+          "effects": [
+            {
+              "type": "set_first_release_marker_face"
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "sc-musashi-tengen.flip",
+          "kind": "phase_action",
+          "printedClause": "被动/前哨阶段：若你于上回合获胜，将天元翻至另一面。",
+          "activation": {
+            "phase": "advance",
+            "opens": "controller_action_window"
+          },
+          "conditions": [
+            {
+              "type": "musashi_tengen_can_flip"
+            }
+          ],
+          "effects": [
+            {
+              "type": "flip_tengen_face"
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/宫本武藏.htm",
+        "imagePath": "chm-extract/ScreenShot_2025-10-29_171516_292.png",
+        "reviewedAgainstImage": true,
+        "imageSha256": "92988e16a1bbdb52f2300b7260651467b975172c71b52128e9597091d6e7e962",
+        "printedTextSha256": "b3702b91f68e65bffa732925b1935233738841d5750c209a90ac38be16bed3e5",
+        "sourceKind": "CHM"
+      }
+    },
+    {
+      "id": "servant.musashi.skill.sc-musashi-six-wheels",
+      "name": "六道五轮",
+      "owner": {
+        "type": "servant",
+        "id": "servant.musashi"
+      },
+      "cardType": "servant_skill",
+      "printedText": "被动：当你赢得争夺战时，获得一枚游戏外未获得的【地】【风】【水】【火】【空】标记并获得相应效果。若你已获得所有标记，天元永久视为同时处于【阴】和【阳】状态。\n【地】－若你控制基本威力相同的攻击，获得X点基础地利，X为你已获得的标记数（下同）。\n【风】－你获得“行动阶段：花费1点魔力，创造并激活一张本回合打出的攻击基本威力为1的临时复制，每回合至多X次。”\n【水】－你每回合首次进行常规移动后，获得X点魔力。\n【火】－你常规出牌打出的攻击获得+X威力。\n【空】－所有人的行动阶段开始时，你抽X张牌。",
+      "cardFace": {
+        "typeLabel": "被动",
+        "attributes": []
+      },
+      "playTiming": {
+        "mode": "ability_only"
+      },
+      "playRequirements": [],
+      "abilities": [
+        {
+          "id": "sc-musashi-six-wheels.gain",
+          "kind": "forced_trigger",
+          "printedClause": "被动：当你赢得争夺战时，获得一枚游戏外未获得的【地】【风】【水】【火】【空】标记并获得相应效果。若你已获得所有标记，天元永久视为同时处于【阴】和【阳】状态。",
+          "activation": {
+            "trigger": "after_controller_wins_battle"
+          },
+          "targets": [
+            {
+              "id": "unowned_wheel",
+              "type": "choice",
+              "count": {
+                "min": 1,
+                "max": 1
+              },
+              "options": [
+                {
+                  "id": "earth",
+                  "label": "地"
+                },
+                {
+                  "id": "wind",
+                  "label": "风"
+                },
+                {
+                  "id": "water",
+                  "label": "水"
+                },
+                {
+                  "id": "fire",
+                  "label": "火"
+                },
+                {
+                  "id": "void",
+                  "label": "空"
+                }
+              ],
+              "visibility": "owner_only"
+            }
+          ],
+          "effects": [
+            {
+              "type": "claim_unowned_wheel"
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "sc-musashi-six-wheels.water",
+          "kind": "forced_trigger",
+          "printedClause": "【水】－你每回合首次进行常规移动后，获得X点魔力。",
+          "activation": {
+            "trigger": "after_controller_first_normal_move"
+          },
+          "conditions": [
+            {
+              "type": "gt",
+              "left": {
+                "var": "controller.water_wheel_amount"
+              },
+              "right": 0
+            }
+          ],
+          "effects": [
+            {
+              "type": "adjust_mana",
+              "player": "controller",
+              "amount": {
+                "var": "controller.water_wheel_amount"
+              }
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "sc-musashi-six-wheels.void",
+          "kind": "forced_trigger",
+          "printedClause": "【空】－所有人的行动阶段开始时，你抽X张牌。",
+          "activation": {
+            "trigger": "on_controller_action_turn_start"
+          },
+          "effects": [
+            {
+              "type": "draw_cards",
+              "count": {
+                "var": "controller.wheel_count"
+              }
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "sc-musashi-six-wheels.fire",
+          "kind": "passive",
+          "printedClause": "【火】－你常规出牌打出的攻击获得+X威力。",
+          "activation": {
+            "trigger": "while_active"
+          },
+          "ruleModifiers": [
+            {
+              "rule": "musashi.regular_attack_power",
+              "operation": "add",
+              "scope": {
+                "subject": "controller"
+              }
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          },
+          "lifecycle": {
+            "duration": "while_card_active",
+            "cleanup": "when_card_leaves_active_area"
+          }
+        },
+        {
+          "id": "sc-musashi-six-wheels.earth",
+          "kind": "passive",
+          "printedClause": "【地】－若你控制基本威力相同的攻击，获得X点基础地利，X为你已获得的标记数（下同）。",
+          "activation": {
+            "trigger": "while_active"
+          },
+          "ruleModifiers": [
+            {
+              "rule": "musashi.equal_attack_base_terrain",
+              "operation": "add",
+              "scope": {
+                "subject": "controller"
+              }
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          },
+          "lifecycle": {
+            "duration": "while_card_active",
+            "cleanup": "when_card_leaves_active_area"
+          }
+        },
+        {
+          "id": "sc-musashi-six-wheels.wind",
+          "kind": "phase_action",
+          "printedClause": "【风】－你获得“行动阶段：花费1点魔力，创造并激活一张本回合打出的攻击基本威力为1的临时复制，每回合至多X次。”",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window"
+          },
+          "conditions": [
+            {
+              "type": "musashi_wind_ready"
+            },
+            {
+              "type": "exists_target",
+              "targetRef": "wind_attack"
+            }
+          ],
+          "cost": [
+            {
+              "type": "pay_mana",
+              "amount": 1
+            }
+          ],
+          "targets": [
+            {
+              "id": "wind_attack",
+              "type": "card_instance",
+              "scope": {
+                "zone": [
+                  "attack_area",
+                  "field",
+                  "discard",
+                  "skill",
+                  "hand",
+                  "removed_from_game"
+                ],
+                "owner": "any",
+                "controller": "any"
+              },
+              "count": {
+                "min": 1,
+                "max": 1
+              },
+              "constraints": [
+                {
+                  "type": "not_source_card"
+                }
+              ]
+            }
+          ],
+          "effects": [
+            {
+              "type": "copy_temporary_attack",
+              "target": "wind_attack"
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/宫本武藏.htm",
+        "imagePath": "chm-extract/ScreenShot_2025-10-29_171414_173.png",
+        "reviewedAgainstImage": true,
+        "imageSha256": "8c66ce79066493d62c0c5690a986ebd5b77d70d208cf5e84d2807e911c341caf",
+        "printedTextSha256": "f1325869aad69902e180c94193e4fd2c9a85a60ff9b63dac07e2aacaff52528c",
+        "sourceKind": "CHM"
+      }
+    },
+    {
+      "id": "card.x-musashi-black-sun",
+      "name": "二天一流·黑日",
+      "owner": {
+        "type": "servant",
+        "id": "servant.musashi"
+      },
+      "cardType": "servant_deck_card",
+      "printedText": "打出时：若天元为【阴】，此牌获得【幸运】的卡牌文字效果；若天元为【阳】，此牌获得宝具外的所有属性。",
+      "cardFace": {
+        "typeLabel": "特殊",
+        "attributes": [
+          "特殊"
+        ],
+        "cost": 1,
+        "basePower": 5
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [],
+      "abilities": [
+        {
+          "id": "musashi.black.on-play",
+          "kind": "forced_trigger",
+          "printedClause": "打出时：若天元为【阴】，此牌获得【幸运】的卡牌文字效果；若天元为【阳】，此牌获得宝具外的所有属性。",
+          "activation": {
+            "trigger": "on_card_played",
+            "requiresSourceState": "active"
+          },
+          "effects": [
+            {
+              "type": "store_card_value",
+              "id": "tengen_yin",
+              "value": {
+                "var": "controller.tengen_yin"
+              }
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "musashi.black.luck",
+          "kind": "phase_action",
+          "printedClause": "幸运-战斗阶段：你无视【败北】效果。",
+          "activation": {
+            "phase": "combat",
+            "opens": "controller_combat_action_window",
+            "requiresSourceState": "active"
+          },
+          "execution": {
+            "mode": "automatic"
+          },
+          "ruleModifiers": [
+            {
+              "rule": "immune_to_defeat",
+              "operation": "add",
+              "scope": {
+                "subject": "controller"
+              }
+            }
+          ],
+          "lifecycle": {
+            "duration": "this_round",
+            "cleanup": "expire_after_duration"
+          },
+          "conditions": [
+            {
+              "type": "source_card_value_exists",
+              "id": "tengen_yin",
+              "value": true
+            },
+            {
+              "type": "gt",
+              "left": {
+                "formulaRef": "card.storedValue",
+                "id": "tengen_yin"
+              },
+              "right": 0
+            }
+          ]
+        },
+        {
+          "id": "musashi.black.non-np-attributes",
+          "kind": "forced_trigger",
+          "printedClause": "若天元为【阳】，此牌获得宝具外的所有属性。",
+          "activation": {
+            "trigger": "on_card_played",
+            "requiresSourceState": "active"
+          },
+          "conditions": [
+            {
+              "type": "gt",
+              "left": {
+                "var": "controller.tengen_yang"
+              },
+              "right": 0
+            }
+          ],
+          "ruleModifiers": [
+            {
+              "rule": "card.attributes",
+              "operation": "add",
+              "attributes": [
+                "力量",
+                "迅捷",
+                "魔术",
+                "特殊"
+              ],
+              "scope": {
+                "subject": "source_card"
+              }
+            }
+          ],
+          "lifecycle": {
+            "duration": "while_card_active",
+            "cleanup": "when_card_leaves_active_area",
+            "sourceValidity": {
+              "kind": "accepted_source_state_policy",
+              "owner": "card_zone_source_state",
+              "policyId": "fd.card-zone.active-card-source.v1"
+            }
+          },
+          "execution": {
+            "mode": "automatic"
+          }
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/宫本武藏.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-10-29_171527_557.png",
+        "imageSha256": "2848691329b4305654951c40d927fc49900977db727300177719c005827188ca",
+        "reviewedAgainstImage": true,
+        "printedTextSha256": "c6ee38ba46b96a17e03ed460a111975f3d51263c3b6ea1bb1bed2223184623f1",
+        "sourceKind": "CHM"
+      }
+    },
+    {
+      "id": "card.x-musashi-twin-flowers",
+      "name": "二天一流·双华",
+      "owner": {
+        "type": "servant",
+        "id": "servant.musashi"
+      },
+      "cardType": "servant_deck_card",
+      "printedText": "打出时：若天元为【阴】，此牌获得【远隔操作】的卡牌文字效果；若天元为【阳】，此牌获得【疾行】的卡牌文字效果。",
+      "cardFace": {
+        "typeLabel": "力量/敏捷",
+        "attributes": [
+          "力量",
+          "迅捷"
+        ],
+        "cost": 1,
+        "basePower": 2
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [],
+      "abilities": [
+        {
+          "id": "musashi.twin.on-play",
+          "kind": "forced_trigger",
+          "printedClause": "打出时：若天元为【阴】，此牌获得【远隔操作】的卡牌文字效果；若天元为【阳】，此牌获得【疾行】的卡牌文字效果。",
+          "activation": {
+            "trigger": "on_card_played",
+            "requiresSourceState": "active"
+          },
+          "effects": [
+            {
+              "type": "store_card_value",
+              "id": "tengen_yin",
+              "value": {
+                "var": "controller.tengen_yin"
+              }
+            },
+            {
+              "type": "store_card_value",
+              "id": "tengen_yang",
+              "value": {
+                "var": "controller.tengen_yang"
+              }
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "musashi.twin.remote",
+          "kind": "phase_action",
+          "printedClause": "远隔操作-行动阶段：翻倍你的地利。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window",
+            "requiresSourceState": "active"
+          },
+          "execution": {
+            "mode": "automatic"
+          },
+          "effects": [
+            {
+              "type": "create_modifier",
+              "modifier": {
+                "type": "terrain_multiplier",
+                "amount": 2,
+                "duration": "this_round",
+                "scope": {
+                  "subject": "controller"
+                }
+              }
+            }
+          ],
+          "conditions": [
+            {
+              "type": "source_card_value_exists",
+              "id": "tengen_yin",
+              "value": true
+            },
+            {
+              "type": "gt",
+              "left": {
+                "formulaRef": "card.storedValue",
+                "id": "tengen_yin"
+              },
+              "right": 0
+            }
+          ]
+        },
+        {
+          "id": "musashi.twin.dash",
+          "kind": "phase_action",
+          "printedClause": "疾行-行动阶段：沿箭头移动一步。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window",
+            "requiresSourceState": "active"
+          },
+          "execution": {
+            "mode": "automatic"
+          },
+          "effects": [
+            {
+              "type": "move_player",
+              "to": "destination"
+            }
+          ],
+          "targets": [
+            {
+              "id": "destination",
+              "type": "location",
+              "count": {
+                "min": 1,
+                "max": 1
+              },
+              "constraints": [
+                {
+                  "type": "reachable_along_arrows",
+                  "maxSteps": 1
+                }
+              ]
+            }
+          ],
+          "conditions": [
+            {
+              "type": "source_card_value_exists",
+              "id": "tengen_yang",
+              "value": true
+            },
+            {
+              "type": "gt",
+              "left": {
+                "formulaRef": "card.storedValue",
+                "id": "tengen_yang"
+              },
+              "right": 0
+            }
+          ]
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/宫本武藏.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-10-29_171438_957.png",
+        "imageSha256": "c65cb3a6208a18329f1a65d4a0357c66677b126a23c4e9a401b08e2a6eb18580",
+        "reviewedAgainstImage": true,
+        "printedTextSha256": "ddb81635ac90086a5e962e624029b3f626a82913584cdc8fefd22f4876a5f40a",
+        "sourceKind": "CHM"
+      }
+    }
+  ],
+  "deck": [
+    {
+      "cardId": "card.cardb1",
+      "source": "chm-extract/宫本武藏.htm"
+    },
+    {
+      "cardId": "card.cardb1",
+      "source": "chm-extract/宫本武藏.htm"
+    },
+    {
+      "cardId": "card.cardb4",
+      "source": "chm-extract/宫本武藏.htm"
+    },
+    {
+      "cardId": "card.cardb4",
+      "source": "chm-extract/宫本武藏.htm"
+    },
+    {
+      "cardId": "card.cardq1",
+      "source": "chm-extract/宫本武藏.htm"
+    },
+    {
+      "cardId": "card.cardq1",
+      "source": "chm-extract/宫本武藏.htm"
+    },
+    {
+      "cardId": "card.cardq4",
+      "source": "chm-extract/宫本武藏.htm"
+    },
+    {
+      "cardId": "card.cardq4",
+      "source": "chm-extract/宫本武藏.htm"
+    },
+    {
+      "cardId": "card.x-musashi-twin-flowers",
+      "source": "chm-extract/宫本武藏.htm"
+    },
+    {
+      "cardId": "card.x-musashi-twin-flowers",
+      "source": "chm-extract/宫本武藏.htm"
+    },
+    {
+      "cardId": "card.x-musashi-black-sun",
+      "source": "chm-extract/宫本武藏.htm"
+    },
+    {
+      "cardId": "card.x-musashi-black-sun",
+      "source": "chm-extract/宫本武藏.htm"
+    }
+  ]
+}

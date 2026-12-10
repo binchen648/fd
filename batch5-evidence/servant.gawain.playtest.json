@@ -1,0 +1,629 @@
+{
+  "schemaVersion": "fd-card-authoring-v1",
+  "archiveType": "servant_skill_card_archive",
+  "id": "servant.gawain",
+  "name": "高文",
+  "class": "Saber",
+  "deck": [
+    {
+      "cardId": "card.cardb1",
+      "source": "chm-extract/高文.htm#overview"
+    },
+    {
+      "cardId": "card.cardb1",
+      "source": "chm-extract/高文.htm#overview"
+    },
+    {
+      "cardId": "card.cardb2",
+      "source": "chm-extract/高文.htm#overview"
+    },
+    {
+      "cardId": "card.cardb3",
+      "source": "chm-extract/高文.htm#overview"
+    },
+    {
+      "cardId": "card.cardb4",
+      "source": "chm-extract/高文.htm#overview"
+    },
+    {
+      "cardId": "card.cardq1",
+      "source": "chm-extract/高文.htm#overview"
+    },
+    {
+      "cardId": "card.cardq2",
+      "source": "chm-extract/高文.htm#overview"
+    },
+    {
+      "cardId": "card.cardq3",
+      "source": "chm-extract/高文.htm#overview"
+    },
+    {
+      "cardId": "card.cardq4",
+      "source": "chm-extract/高文.htm#overview"
+    },
+    {
+      "cardId": "card.carda2",
+      "source": "chm-extract/高文.htm#overview"
+    },
+    {
+      "cardId": "card.cardluck",
+      "source": "chm-extract/高文.htm#overview"
+    },
+    {
+      "cardId": "card.cardpreparation",
+      "source": "chm-extract/高文.htm#overview"
+    }
+  ],
+  "cards": [
+    {
+      "id": "servant.gawain.skill.sc-gawain-3",
+      "aliases": [
+        "sc_gawain_3"
+      ],
+      "legacyId": "sc_gawain_3",
+      "name": "对魔力（saber class）",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.gawain"
+      },
+      "printedText": "宝具绽放-被动/战斗阶段：若你于本回合打出了你战斗中魔力消耗最高的宝具攻击，获得1点战果。\n若其消耗≥4，你额外获得1点战果。\n魔术抗性-战斗阶段：将与你位于同一战场的交战对手控制的魔术属性攻击威力设置为0。",
+      "cardFace": {
+        "typeLabel": "特殊",
+        "attributes": [
+          "特殊"
+        ],
+        "cost": 3,
+        "basePower": 3
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "id": "sc-gawain-3.noble-bloom",
+          "kind": "optional_trigger",
+          "printedClause": "宝具绽放-被动/战斗阶段：若你于本回合打出了你战斗中魔力消耗最高的宝具攻击，获得1点战果。\n若其消耗≥4，你额外获得1点战果。",
+          "activation": {
+            "phase": "combat",
+            "trigger": "after_battle_result_determined"
+          },
+          "responseWindow": {
+            "opens": "after_battle_result_determined"
+          },
+          "conditions": [
+            {
+              "type": "controller_played_highest_cost_noble_phantasm_in_battle_this_round"
+            },
+            {
+              "type": "or",
+              "conditions": [
+                {
+                  "type": "source_card_in_zone",
+                  "zone": "hand"
+                },
+                {
+                  "type": "source_card_in_zone",
+                  "zone": "skill"
+                },
+                {
+                  "type": "source_card_in_zone",
+                  "zone": "attack_area"
+                }
+              ]
+            }
+          ],
+          "limit": {
+            "type": "per_round",
+            "uses": 1,
+            "scope": "this_card"
+          },
+          "effects": [
+            {
+              "type": "branch",
+              "branches": [
+                {
+                  "if": {
+                    "type": "highest_cost_noble_phantasm_cost_at_least",
+                    "value": 4
+                  },
+                  "then": [
+                    {
+                      "type": "adjust_victory_points",
+                      "player": "controller",
+                      "amount": 2
+                    }
+                  ]
+                },
+                {
+                  "else": [
+                    {
+                      "type": "adjust_victory_points",
+                      "player": "controller",
+                      "amount": 1
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "sc-gawain-3.magic-resistance",
+          "kind": "phase_action",
+          "printedClause": "魔术抗性-战斗阶段：将与你位于同一战场的交战对手控制的魔术属性攻击威力设置为0。",
+          "activation": {
+            "phase": "combat",
+            "opens": "controller_combat_action_window",
+            "requiresSourceState": "active"
+          },
+          "ruleModifiers": [
+            {
+              "id": "set_engaged_opponent_magic_attack_power_zero",
+              "printedClause": "魔术抗性-战斗阶段：将与你位于同一战场的交战对手控制的魔术属性攻击威力设置为0。",
+              "type": "combat_power_modifier",
+              "operation": "set",
+              "rule": "attack.currentPower",
+              "scope": {
+                "controller": "engaged_opponents_same_battlefield",
+                "object": "attack_card",
+                "constraints": [
+                  {
+                    "type": "has_attribute",
+                    "attribute": "魔术"
+                  }
+                ]
+              },
+              "value": 0,
+              "lifecycle": {
+                "duration": "this_round"
+              }
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        }
+      ],
+      "phase3Evidence": {
+        "f1Commit": "59f145434695d29bdd17e4cb3adc887e84182377",
+        "f1SourceReferences": [
+          {
+            "kind": "chm",
+            "document": "FD全卡图鉴V2.0.chm",
+            "category": "servant/english",
+            "page": "贝狄威尔.htm",
+            "locator": "从者/剑士/英文版/贝狄威尔.htm"
+          },
+          {
+            "kind": "development-image",
+            "document": "Fate_Domination-开发版",
+            "category": "servant",
+            "page": "images/servants/贝狄威尔.png",
+            "locator": "servant.gawain/贝狄威尔"
+          }
+        ],
+        "f1ClauseSources": [
+          {
+            "document": "src/content/generated/legacy-content.json",
+            "locator": "servants[18].skills[0].text#line=1",
+            "sha256": "1cef15482dd584d9d18b4e9016476b7bffb31cb0331efd38b4025a26611c84c2"
+          },
+          {
+            "document": "src/content/generated/legacy-content.json",
+            "locator": "servants[18].skills[0].text#line=2",
+            "sha256": "f0631437ce658c07be75426fc0394d6f32c6fafc10805bcb359ff17d4de97f85"
+          },
+          {
+            "document": "src/content/generated/legacy-content.json",
+            "locator": "servants[18].skills[0].text#line=3",
+            "sha256": "bd7530459d6ccd00217d1192b06509e322d48bafd44f037c383470ecbba55229"
+          }
+        ],
+        "sourceTextSha256": "8a6da48db16868ce5d5766fa7ff05c00b2c392f715106f869cb59aaabee65ffc",
+        "referenceStaticMetadata": {
+          "commit": "b2f9fa15fba07c63530bbf4612b03b8b704755f9",
+          "legacySkillId": "sc_bedivere_1",
+          "cost": 3,
+          "basePower": 3,
+          "legacyRequirement": 3,
+          "typeLabel": "特殊"
+        },
+        "canonicalSkillZoneManaRequirement": {
+          "value": 8,
+          "authority": "final_rules_9.4",
+          "note": "Legacy requirement is retained as metadata only and does not override the final-rule skill-zone threshold."
+        },
+        "acceptedContracts": {
+          "nobleBloom": "P3-R12/B18",
+          "nobleBloomExtraVp": "P3-R13/B19",
+          "magicResistance": "P3-R29/FB2-10"
+        }
+      },
+      "source": {
+        "htmPath": "chm-extract/高文.htm",
+        "imagePath": "chm-extract/ScreenShot_2025-10-31_183120_208.png",
+        "imageIndex": 1,
+        "reviewedAgainstImage": true,
+        "imageSha256": "230c8144285717e01a3ad67977022cd463136456d0887885f14d3fa5b104516b",
+        "printedTextSha256": "8a6da48db16868ce5d5766fa7ff05c00b2c392f715106f869cb59aaabee65ffc",
+        "sourceKind": "CHM"
+      }
+    },
+    {
+      "id": "servant.gawain.skill.sc-gawain-2",
+      "name": "轮转胜利之剑",
+      "aliases": [
+        "sc_gawain_2"
+      ],
+      "legacyId": "sc_gawain_2",
+      "owner": {
+        "type": "servant",
+        "id": "servant.gawain"
+      },
+      "cardType": "servant_skill",
+      "printedText": "【真名解放】\n被动/前哨阶段：如果你位于战场上，获得3点魔力且总威力+3。若你在本回合结束前没有打出【轮转胜利之剑】，失去所有魔力。",
+      "cardFace": {
+        "typeLabel": "宝具",
+        "attributes": [
+          "力量",
+          "宝具"
+        ],
+        "cost": 9,
+        "basePower": 12
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "id": "sc-gawain-2.true-name-release",
+          "kind": "declaration_reveal",
+          "printedClause": "【真名解放】",
+          "activation": {
+            "trigger": "on_use_declared",
+            "requiresSourceState": "active"
+          },
+          "effects": [
+            {
+              "type": "reveal_information",
+              "subject": "controller.servant",
+              "scope": "servant_package"
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "sc-gawain-2.advance-promise",
+          "kind": "phase_action",
+          "printedClause": "被动/前哨阶段：如果你位于战场上，获得3点魔力且总威力+3。",
+          "activation": {
+            "phase": "advance",
+            "opens": "controller_action_window"
+          },
+          "conditions": [
+            {
+              "type": "source_owned"
+            },
+            {
+              "type": "source_card_in_zone",
+              "zone": "skill"
+            },
+            {
+              "type": "controller_at_battlefield"
+            }
+          ],
+          "limit": {
+            "type": "per_round",
+            "scope": "this_card",
+            "uses": 1
+          },
+          "effects": [
+            {
+              "type": "adjust_mana",
+              "amount": 3
+            },
+            {
+              "type": "create_modifier",
+              "modifier": {
+                "type": "power_bonus",
+                "aggregate": "total",
+                "operation": "add",
+                "amount": 3,
+                "duration": "this_round",
+                "scope": {
+                  "subject": "controller"
+                }
+              }
+            }
+          ],
+          "visibility": {
+            "revealTiming": "on_use_declared",
+            "revealScope": "servant_package"
+          },
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "sc-gawain-2.actual-play",
+          "kind": "forced_trigger",
+          "printedClause": "若你在本回合结束前没有打出【轮转胜利之剑】，失去所有魔力。",
+          "activation": {
+            "trigger": "on_card_played"
+          },
+          "conditions": [
+            {
+              "type": "source_owned"
+            }
+          ],
+          "limit": {
+            "type": "per_round",
+            "scope": "this_card",
+            "uses": 1
+          },
+          "effects": [
+            {
+              "type": "adjust_mana",
+              "amount": 0
+            }
+          ],
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "sc-gawain-2.settle-promise",
+          "kind": "forced_trigger",
+          "printedClause": "若你在本回合结束前没有打出【轮转胜利之剑】，失去所有魔力。",
+          "activation": {
+            "trigger": "round_end"
+          },
+          "conditions": [
+            {
+              "type": "source_owned"
+            },
+            {
+              "type": "gt",
+              "left": {
+                "formulaRef": "ability.usesThisRound",
+                "id": "sc-gawain-2.advance-promise"
+              },
+              "right": 0
+            },
+            {
+              "type": "lte",
+              "left": {
+                "formulaRef": "ability.usesThisRound",
+                "id": "sc-gawain-2.actual-play"
+              },
+              "right": 0
+            }
+          ],
+          "limit": {
+            "type": "per_round",
+            "scope": "this_card",
+            "uses": 1
+          },
+          "effects": [
+            {
+              "type": "adjust_mana",
+              "amount": {
+                "op": "multiply",
+                "args": [
+                  -1,
+                  {
+                    "var": "controller.availableMana"
+                  }
+                ]
+              }
+            }
+          ],
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/高文.htm",
+        "imagePath": "chm-extract/ScreenShot_2025-10-31_183534_872.png",
+        "imageIndex": 3,
+        "reviewedAgainstImage": true,
+        "imageSha256": "6b15de5031506d3852ca30d5490c0b29136ff8ec9a237f53a481e93fb1cc826d",
+        "printedTextSha256": "54d6f3d6c5ece96f5096bbe2fc7ec1543a2a3ddbf04a3e3866c9ff5c54f95b2e",
+        "sourceKind": "CHM"
+      }
+    },
+    {
+      "id": "servant.gawain.skill.sc-gawain-1",
+      "name": "圣者的数字",
+      "aliases": [
+        "sc_gawain_1"
+      ],
+      "legacyId": "sc_gawain_1",
+      "owner": {
+        "type": "servant",
+        "id": "servant.gawain"
+      },
+      "cardType": "servant_skill",
+      "printedText": "挑战-被动：当一张事件牌被展示后，你可以弃置一张与其提到的属性对应的手牌。若你如此做，被【挑战】的事件牌获得获得+3战果。\n不夜的魅力-战斗阶段：如果你位于被【挑战】事件牌的战斗中，或你支付3点魔力：将你所有基础威力为3的攻击的基础威力×3。",
+      "cardFace": {
+        "typeLabel": "特殊",
+        "attributes": [
+          "力量",
+          "特殊"
+        ],
+        "cost": 3,
+        "basePower": 3
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "id": "sc-gawain-1.challenge",
+          "kind": "optional_trigger",
+          "printedClause": "挑战-被动：当一张事件牌被展示后，你可以弃置一张与其提到的属性对应的手牌。若你如此做，被【挑战】的事件牌获得获得+3战果。",
+          "activation": {
+            "trigger": "after_event_placement_revealed"
+          },
+          "conditions": [
+            {
+              "type": "source_owned"
+            },
+            {
+              "type": "exists_target",
+              "targetRef": "hand_payment"
+            }
+          ],
+          "targets": [
+            {
+              "id": "hand_payment",
+              "type": "card_instance",
+              "scope": {
+                "owner": "controller",
+                "controller": "self",
+                "zone": "hand"
+              },
+              "count": {
+                "min": 1,
+                "max": 1
+              },
+              "visibility": "private_to_controller"
+            }
+          ],
+          "effects": [
+            {
+              "type": "challenge_revealed_event",
+              "target": "hand_payment",
+              "amount": 3
+            }
+          ],
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          },
+          "responseWindow": {
+            "opens": "after_event_placement_revealed"
+          }
+        },
+        {
+          "id": "sc-gawain-1.charm",
+          "kind": "phase_action",
+          "printedClause": "不夜的魅力-战斗阶段：如果你位于被【挑战】事件牌的战斗中，或你支付3点魔力：将你所有基础威力为3的攻击的基础威力×3。",
+          "activation": {
+            "phase": "combat",
+            "opens": "controller_combat_action_window",
+            "requiresSourceState": "active"
+          },
+          "conditions": [
+            {
+              "type": "or",
+              "conditions": [
+                {
+                  "type": "controller_challenged_event_at_current_battlefield"
+                },
+                {
+                  "type": "controller_mana_at_least",
+                  "value": 3
+                }
+              ]
+            }
+          ],
+          "effects": [
+            {
+              "type": "branch",
+              "branches": [
+                {
+                  "if": {
+                    "type": "controller_challenged_event_at_current_battlefield"
+                  },
+                  "then": [
+                    {
+                      "type": "create_modifier",
+                      "modifier": {
+                        "type": "power_bonus",
+                        "rule": "attack.basePower",
+                        "operation": "multiply",
+                        "amount": 3,
+                        "duration": "this_round",
+                        "scope": {
+                          "subject": "controller",
+                          "value": 3
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "else": [
+                    {
+                      "type": "pay_mana",
+                      "amount": 3
+                    },
+                    {
+                      "type": "create_modifier",
+                      "modifier": {
+                        "type": "power_bonus",
+                        "rule": "attack.basePower",
+                        "operation": "multiply",
+                        "amount": 3,
+                        "duration": "this_round",
+                        "scope": {
+                          "subject": "controller",
+                          "value": 3
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/高文.htm",
+        "imagePath": "chm-extract/ScreenShot_2025-10-31_183529_920.png",
+        "imageIndex": 2,
+        "reviewedAgainstImage": true,
+        "imageSha256": "273af43d3e165d904b446639b90269411e9eb0575e30bde9f7241946843c9f40",
+        "printedTextSha256": "c9a4eec6a5a16faf7db3b6d53c09db6e4970b9599f0f93bc818606ffde82e254",
+        "sourceKind": "CHM"
+      }
+    }
+  ]
+}

@@ -135,7 +135,7 @@ export function isLeastBoundSelection(state: GameState, issuerPlayerId: PlayerId
 }
 
 export function unspentRulerSealBindings(state: GameState, issuerPlayerId: PlayerId, boundPlayerId?: PlayerId, holderCommandsGrantor = false): RulerSealBinding[] {
-  return (state.abilityRuntime?.rulerSealBindings ?? []).filter((binding) => !binding.spent && binding.issuerPlayerId === issuerPlayerId &&
+  return (state.abilityRuntime?.rulerSealBindings ?? []).filter((binding) => !binding.spent && binding.issuerPlayerId!==binding.boundPlayerId && binding.issuerPlayerId === issuerPlayerId &&
     (binding.abilityId === BISHAMONTEN_SEAL_GRANT) === holderCommandsGrantor &&
     (boundPlayerId === undefined || binding.boundPlayerId === boundPlayerId));
 }

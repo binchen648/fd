@@ -1,0 +1,91 @@
+{
+  "servantId": "servant.danzou",
+  "sourcePage": "加藤段藏.htm",
+  "overview": {
+    "file": "ScreenShot_2025-11-01_214208_070.png",
+    "sha256": "ca951bca804c17966ff3bacbb56d96018037e75cbefbf4f445f31ffe2d1c78b7"
+  },
+  "deck": [
+    "card.cardb1",
+    "card.cardb1",
+    "card.cardb1",
+    "card.cardb4",
+    "card.cardq1",
+    "card.cardq1",
+    "card.cardq2",
+    "card.cardq2",
+    "card.cardq3",
+    "card.carda2",
+    "card.cardluck",
+    "card.cardsurveil"
+  ],
+  "cards": [
+    {
+      "name": "气息遮断",
+      "printedText": "刺杀-战斗阶段：战力结算后，如果你满足以下条件，令战力最高的所有交战对手【败北】：\n1.你的战力低于战力最高的所有交战对手。\n2.没有除战力最高的交战对手外其他战力高于你的交战对手。\n3.此战斗有3名及以上的参与者。",
+      "cardFace": {
+        "typeLabel": "迅捷",
+        "attributes": [
+          "迅捷"
+        ],
+        "cost": 3,
+        "basePower": 4
+      },
+      "source": {
+        "htmPath": "chm-extract/加藤段藏.htm",
+        "imagePath": "chm-extract/ScreenShot_2025-10-30_192723_203.png",
+        "imageIndex": 3,
+        "reviewedAgainstImage": true,
+        "imageSha256": "a3d64f0d01da5ee20bf6946ace623282a018ae4e5a9a2d206f3392158a43a82b",
+        "printedTextSha256": "29b3f6c71d8bc5eb6f004d930e5b753f44ee766fb2e47ea6b9f0d89f5fa9643f",
+        "sourceKind": "CHM"
+      }
+    },
+    {
+      "name": "机关幻法·吞牛",
+      "printedText": "【真名解放】\n真空刀刃－行动阶段：展示并弃置至多5张你的手牌。\n战斗阶段：令一名未控制威力高于你以真空刀刃弃置的牌的基本威力之和的攻击的交战玩家【败北】。",
+      "cardFace": {
+        "typeLabel": "宝具",
+        "attributes": [
+          "力量",
+          "魔术",
+          "宝具"
+        ],
+        "cost": 4,
+        "basePower": 0
+      },
+      "source": {
+        "htmPath": "chm-extract/加藤段藏.htm",
+        "imagePath": "chm-extract/ScreenShot_2025-11-01_214218_846.png",
+        "imageIndex": 1,
+        "reviewedAgainstImage": true,
+        "imageSha256": "b6c456fb6ad3fc71a47976c02c47ad87fdb82ff58a28286454f98d0873b2e868",
+        "printedTextSha256": "a8dc8e49e6ebfd5d3b6d8ca65c4d16e7cc92edda4b292407f3d41820f2c821df",
+        "sourceKind": "CHM"
+      }
+    },
+    {
+      "name": "连携爆弹",
+      "printedText": "超频－被动/行动阶段：【真名解放】。若你原本真名隐藏，你可以追加打出任意张加藤段藏的技能牌（你拥有的魔力少于8点也可打出）。\n战术重构－战斗阶段：若你获胜，隐藏真名并抽4张牌。",
+      "cardFace": {
+        "typeLabel": "攻击",
+        "attributes": [
+          "力量",
+          "迅捷"
+        ],
+        "cost": 2,
+        "basePower": 3
+      },
+      "source": {
+        "htmPath": "chm-extract/加藤段藏.htm",
+        "imagePath": "chm-extract/ScreenShot_2025-11-01_214213_294.png",
+        "imageIndex": 2,
+        "reviewedAgainstImage": true,
+        "imageSha256": "091dc42f91a64e169da39e52494791dab23405d7694e245e3cf9d3f534782f25",
+        "printedTextSha256": "e89aa340a848b2ac1698e123a19d3004be126fb4669089183f23e2deed66087a",
+        "sourceKind": "CHM"
+      }
+    }
+  ],
+  "candidateStatus": "partial_not_registered"
+}

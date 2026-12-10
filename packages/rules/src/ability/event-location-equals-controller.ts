@@ -3,6 +3,9 @@ import type { AbilityEvent, PlayerId, RuleNode } from './types';
 import { getLocationById } from '../core/map-engine';
 
 const CONDITION_TYPE = 'event_location_equals_controller';
+export function isOpponentBattlefieldEntryCondition(condition: RuleNode): boolean {
+  return condition.type === CONDITION_TYPE && condition.scope === 'opponent_battlefield' && Object.keys(condition).length === 2;
+}
 const MOVEMENT_EVENT_TYPE = 'after_controller_enters_location';
 
 /** Snapshot combat facts, deliberately independent of permission to move while engaged. */
@@ -24,7 +27,7 @@ export function isAcceptedPreEntryEngagementCondition(condition: RuleNode): bool
  * Player relationship and battlefield checks remain separate conditions.
  */
 export function isAcceptedEventLocationEqualsControllerCondition(condition: RuleNode): boolean {
-  return condition.type === CONDITION_TYPE &&
+  return isOpponentBattlefieldEntryCondition(condition) || condition.type === CONDITION_TYPE &&
     Object.keys(condition).length === 1 && Object.keys(condition).every((key) => key === 'type');
 }
 

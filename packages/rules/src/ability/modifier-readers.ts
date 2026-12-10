@@ -9,6 +9,7 @@ export interface RuleReaderRef {
 }
 
 export const ruleReaders: Record<string, RuleReaderRef[]> = {
+  'opponent_card_zone_protection': [{ file: 'ability/opponent-card-zone-protection.ts', symbol: 'protectedOpponentCardZone' }],
   'card.textEffects': [{ file: 'ability/interpreter.ts', symbol: 'cardTextSuppressionSource' }],
   'card.attributes': [{ file: 'ability/card-instance-state.ts', symbol: 'getEffectiveCardAttributes' }],
   'opponent_power_reduction': [{ file: 'ability/interpreter.ts', symbol: 'blocksOpponentPowerReduction' }],
