@@ -57082,7 +57082,7 @@
       },
       "basic.strength.1": {
         "id": "basic.strength.1",
-        "name": "力量攻击 1",
+        "name": "力量攻击1",
         "cardType": "basic_attack",
         "cardFace": {
           "typeLabel": "力量",
@@ -57104,7 +57104,7 @@
       },
       "basic.strength.2": {
         "id": "basic.strength.2",
-        "name": "力量攻击 2",
+        "name": "力量攻击2",
         "cardType": "basic_attack",
         "cardFace": {
           "typeLabel": "力量",
@@ -57126,7 +57126,7 @@
       },
       "basic.strength.3": {
         "id": "basic.strength.3",
-        "name": "力量攻击 3",
+        "name": "力量攻击3",
         "cardType": "basic_attack",
         "cardFace": {
           "typeLabel": "力量",
@@ -57148,7 +57148,7 @@
       },
       "basic.strength.4": {
         "id": "basic.strength.4",
-        "name": "力量攻击 4",
+        "name": "力量攻击4",
         "cardType": "basic_attack",
         "cardFace": {
           "typeLabel": "力量",
@@ -57170,7 +57170,7 @@
       },
       "basic.strength.5": {
         "id": "basic.strength.5",
-        "name": "力量攻击 5",
+        "name": "力量攻击5",
         "cardType": "basic_attack",
         "cardFace": {
           "typeLabel": "力量",
@@ -57192,7 +57192,7 @@
       },
       "basic.agility.1": {
         "id": "basic.agility.1",
-        "name": "敏捷攻击 1",
+        "name": "敏捷攻击1",
         "cardType": "basic_attack",
         "cardFace": {
           "typeLabel": "敏捷",
@@ -57214,7 +57214,7 @@
       },
       "basic.agility.2": {
         "id": "basic.agility.2",
-        "name": "敏捷攻击 2",
+        "name": "敏捷攻击2",
         "cardType": "basic_attack",
         "cardFace": {
           "typeLabel": "敏捷",
@@ -57236,7 +57236,7 @@
       },
       "basic.agility.3": {
         "id": "basic.agility.3",
-        "name": "敏捷攻击 3",
+        "name": "敏捷攻击3",
         "cardType": "basic_attack",
         "cardFace": {
           "typeLabel": "敏捷",
@@ -57258,7 +57258,7 @@
       },
       "basic.agility.4": {
         "id": "basic.agility.4",
-        "name": "敏捷攻击 4",
+        "name": "敏捷攻击4",
         "cardType": "basic_attack",
         "cardFace": {
           "typeLabel": "敏捷",
@@ -57280,7 +57280,7 @@
       },
       "basic.agility.5": {
         "id": "basic.agility.5",
-        "name": "敏捷攻击 5",
+        "name": "敏捷攻击5",
         "cardType": "basic_attack",
         "cardFace": {
           "typeLabel": "敏捷",
@@ -57302,7 +57302,7 @@
       },
       "basic.magecraft.1": {
         "id": "basic.magecraft.1",
-        "name": "魔术攻击 1",
+        "name": "魔术攻击1",
         "cardType": "basic_attack",
         "cardFace": {
           "typeLabel": "魔术",
@@ -57324,7 +57324,7 @@
       },
       "basic.magecraft.2": {
         "id": "basic.magecraft.2",
-        "name": "魔术攻击 2",
+        "name": "魔术攻击2",
         "cardType": "basic_attack",
         "cardFace": {
           "typeLabel": "魔术",
@@ -57346,7 +57346,7 @@
       },
       "basic.magecraft.3": {
         "id": "basic.magecraft.3",
-        "name": "魔术攻击 3",
+        "name": "魔术攻击3",
         "cardType": "basic_attack",
         "cardFace": {
           "typeLabel": "魔术",
@@ -57368,7 +57368,7 @@
       },
       "basic.magecraft.4": {
         "id": "basic.magecraft.4",
-        "name": "魔术攻击 4",
+        "name": "魔术攻击4",
         "cardType": "basic_attack",
         "cardFace": {
           "typeLabel": "魔术",
@@ -57390,7 +57390,7 @@
       },
       "basic.magecraft.5": {
         "id": "basic.magecraft.5",
-        "name": "魔术攻击 5",
+        "name": "魔术攻击5",
         "cardType": "basic_attack",
         "cardFace": {
           "typeLabel": "魔术",
@@ -57412,7 +57412,7 @@
       },
       "card.carda1": {
         "id": "card.carda1",
-        "name": "低位魔法",
+        "name": "魔术攻击2",
         "cardType": "basic_attack",
         "cardFace": {
           "typeLabel": "魔术",
@@ -57434,7 +57434,7 @@
       },
       "card.carda2": {
         "id": "card.carda2",
-        "name": "中位魔法",
+        "name": "魔术攻击3",
         "cardType": "basic_attack",
         "cardFace": {
           "typeLabel": "魔术",
@@ -57456,7 +57456,7 @@
       },
       "card.carda3": {
         "id": "card.carda3",
-        "name": "高位魔法",
+        "name": "魔术攻击4",
         "cardType": "basic_attack",
         "cardFace": {
           "typeLabel": "魔术",
@@ -57478,7 +57478,7 @@
       },
       "card.carda4": {
         "id": "card.carda4",
-        "name": "高位魔法",
+        "name": "魔术攻击5",
         "cardType": "basic_attack",
         "cardFace": {
           "typeLabel": "魔术",
@@ -57500,7 +57500,7 @@
       },
       "card.carda5": {
         "id": "card.carda5",
-        "name": "狂战士魔法1",
+        "name": "魔术攻击7",
         "cardType": "basic_attack",
         "cardFace": {
           "typeLabel": "魔术",
@@ -57522,7 +57522,7 @@
       },
       "card.cardb1": {
         "id": "card.cardb1",
-        "name": "迫击",
+        "name": "力量攻击2",
         "cardType": "basic_attack",
         "cardFace": {
           "typeLabel": "力量",
@@ -57544,7 +57544,7 @@
       },
       "card.cardb2": {
         "id": "card.cardb2",
-        "name": "强打",
+        "name": "力量攻击3",
         "cardType": "basic_attack",
         "cardFace": {
           "typeLabel": "力量",
@@ -57566,7 +57566,7 @@
       },
       "card.cardb3": {
         "id": "card.cardb3",
-        "name": "浑身的一击",
+        "name": "力量攻击4",
         "cardType": "basic_attack",
         "cardFace": {
           "typeLabel": "力量",
@@ -57588,7 +57588,7 @@
       },
       "card.cardb4": {
         "id": "card.cardb4",
-        "name": "会心的一击",
+        "name": "力量攻击5",
         "cardType": "basic_attack",
         "cardFace": {
           "typeLabel": "力量",
@@ -57610,7 +57610,7 @@
       },
       "card.cardb5": {
         "id": "card.cardb5",
-        "name": "狂战士力量1",
+        "name": "力量攻击7",
         "cardType": "basic_attack",
         "cardFace": {
           "typeLabel": "力量",
@@ -57632,7 +57632,7 @@
       },
       "card.cardb6": {
         "id": "card.cardb6",
-        "name": "狂战士力量2",
+        "name": "力量攻击9",
         "cardType": "basic_attack",
         "cardFace": {
           "typeLabel": "力量",
@@ -57654,7 +57654,7 @@
       },
       "card.cardq1": {
         "id": "card.cardq1",
-        "name": "翻弄",
+        "name": "敏捷攻击2",
         "cardType": "basic_attack",
         "cardFace": {
           "typeLabel": "迅捷",
@@ -57676,7 +57676,7 @@
       },
       "card.cardq2": {
         "id": "card.cardq2",
-        "name": "瞬间移动",
+        "name": "敏捷攻击3",
         "cardType": "basic_attack",
         "cardFace": {
           "typeLabel": "迅捷",
@@ -57698,7 +57698,7 @@
       },
       "card.cardq3": {
         "id": "card.cardq3",
-        "name": "瞬间的一击",
+        "name": "敏捷攻击4",
         "cardType": "basic_attack",
         "cardFace": {
           "typeLabel": "迅捷",
@@ -57720,7 +57720,7 @@
       },
       "card.cardq4": {
         "id": "card.cardq4",
-        "name": "刹那的一击",
+        "name": "敏捷攻击5",
         "cardType": "basic_attack",
         "cardFace": {
           "typeLabel": "迅捷",
@@ -57742,7 +57742,7 @@
       },
       "card.cardq5": {
         "id": "card.cardq5",
-        "name": "狂战士迅捷1",
+        "name": "敏捷攻击7",
         "cardType": "basic_attack",
         "cardFace": {
           "typeLabel": "迅捷",
@@ -61533,11 +61533,11 @@
       "master.maiya": "master.maiya.command-spell",
       "master.irisviel": "master.irisviel.command-spell"
     },
-    "definitionHash": "d718209c0346189be74d0902d104859e3aefe0e70105007779d84e70b441aace",
+    "definitionHash": "9f23b8c738035f9974e236fd663e992beb124463c5b7df40ed8d873a04b73901",
     "contentIdentity": {
       "packId": "fd-playtest-v1",
       "version": 1,
-      "definitionHash": "d718209c0346189be74d0902d104859e3aefe0e70105007779d84e70b441aace"
+      "definitionHash": "9f23b8c738035f9974e236fd663e992beb124463c5b7df40ed8d873a04b73901"
     },
     "sourceMap": {
       "master.kayneth.skill.double-master": {

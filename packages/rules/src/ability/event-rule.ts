@@ -1,3 +1,4 @@
+import { civilizationRuin } from './altera-tear';
 import type { GameState, EventDiscardState, EventPlacementState } from '../schema/game';
 import type { LocationId } from '../schema/location';
 import { getEnabledLocations } from '../core/map-engine';
@@ -80,6 +81,7 @@ export function listEventRuleCandidates(
   state: GameState,
   pack: AbilityDefinitionPack,
   zones: readonly EventRuleZone[],
+  options: { faceUpBattlefieldOnly?: boolean } = {},
 ): EventRuleCandidate[] {
   const allowed = new Set(zones);
   const result: EventRuleCandidate[] = [];
@@ -107,7 +109,7 @@ export function listEventRuleCandidates(
   }
   if (allowed.has('event_battlefield')) {
     state.eventPlacements.forEach((placement, index) => {
-      if (!pack.eventCatalog?.[placement.eventCardId]) return;
+      if (civilizationRuin(placement.eventCardId) || (options.faceUpBattlefieldOnly && placement.visibility.scope !== 'public') || !pack.eventCatalog?.[placement.eventCardId]) return;
       result.push({ token: battlefieldToken(revision, index, placement.eventCardId, placement.ruleInstanceId), zone: 'event_battlefield',
         ...candidateBase(pack, placement.eventCardId), locationId: placement.locationId,
         ...(placement.ruleInstanceId ? { ruleInstanceId: placement.ruleInstanceId } : {}),

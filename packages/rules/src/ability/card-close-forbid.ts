@@ -1,3 +1,5 @@
+import { alteraProtectsAttack } from './altera-tear';
+import { protectedOpponentCard } from './opponent-card-zone-protection';
 import type { GameState } from '../schema/game';
 import { isActiveCardSource } from '../core/card-source-state';
 import type { RuleNode } from './types';
@@ -70,7 +72,7 @@ export function isCardCloseForbidden(state: GameState, cardInstanceId: string, i
   const currentRound = state.round.roundNumber;
   if (!Number.isSafeInteger(currentRound) || currentRound < 1) return false;
 
-  if (isBoudicaOpponentCloseForbidden(state, cardInstanceId, initiatorId)) return true;
+  if (alteraProtectsAttack(state,cardInstanceId) || protectedOpponentCard(state,target,initiatorId) || isBoudicaOpponentCloseForbidden(state, cardInstanceId, initiatorId)) return true;
 
   for (const ongoing of runtime.ongoingEffects) {
     if (ongoing.duration !== 'this_round' || ongoing.startRound !== currentRound ||

@@ -1,0 +1,402 @@
+{
+  "schemaVersion": "fd-card-authoring-v1",
+  "archiveType": "servant_skill_card_archive",
+  "id": "servant.okita-alt",
+  "name": "冲田总司 (Alter)",
+  "class": "Alter Ego",
+  "deck": [
+    {
+      "cardId": "card.cardb1",
+      "source": "chm-extract/冲田总司(〔Alter_].htm#overview"
+    },
+    {
+      "cardId": "card.cardb1",
+      "source": "chm-extract/冲田总司(〔Alter_].htm#overview"
+    },
+    {
+      "cardId": "card.cardb2",
+      "source": "chm-extract/冲田总司(〔Alter_].htm#overview"
+    },
+    {
+      "cardId": "card.cardq1",
+      "source": "chm-extract/冲田总司(〔Alter_].htm#overview"
+    },
+    {
+      "cardId": "card.cardq2",
+      "source": "chm-extract/冲田总司(〔Alter_].htm#overview"
+    },
+    {
+      "cardId": "card.cardq2",
+      "source": "chm-extract/冲田总司(〔Alter_].htm#overview"
+    },
+    {
+      "cardId": "card.cardq3",
+      "source": "chm-extract/冲田总司(〔Alter_].htm#overview"
+    },
+    {
+      "cardId": "card.carda1",
+      "source": "chm-extract/冲田总司(〔Alter_].htm#overview"
+    },
+    {
+      "cardId": "card.carda1",
+      "source": "chm-extract/冲田总司(〔Alter_].htm#overview"
+    },
+    {
+      "cardId": "card.carda1",
+      "source": "chm-extract/冲田总司(〔Alter_].htm#overview"
+    },
+    {
+      "cardId": "card.cardluck",
+      "source": "chm-extract/冲田总司(〔Alter_].htm#overview"
+    },
+    {
+      "cardId": "card.cardsurveil",
+      "source": "chm-extract/冲田总司(〔Alter_].htm#overview"
+    }
+  ],
+  "cards": [
+    {
+      "id": "servant.okita-alt.skill.sc-okita-alt-1",
+      "aliases": [
+        "sc_okita_alt_1"
+      ],
+      "legacyId": "sc_okita_alt_1",
+      "name": "他人格",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.okita-alt"
+      },
+      "printedText": "残留：当你将一张牌放置入场时，你可以关闭【他人格】以使其获得其反转效果。若其不含有反转效果，你可以任意令其在打出后获得或失去力量/迅捷/魔术属性来达成任意组合。",
+      "cardFace": {
+        "typeLabel": "被动",
+        "attributes": [],
+        "cost": 2,
+        "basePower": 3
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "id": "sc-okita-alt-1.alter-ego-transform",
+          "kind": "optional_trigger",
+          "printedClause": "残留：当你将一张牌放置入场时，你可以关闭【他人格】以使其获得其反转效果。若其不含有反转效果，你可以任意令其在打出后获得或失去力量/迅捷/魔术属性来达成任意组合。",
+          "activation": {
+            "phase": "action",
+            "trigger": "on_card_played",
+            "requiresSourceState": "active"
+          },
+          "conditions": [],
+          "targets": [],
+          "effects": [
+            {
+              "type": "transform_event_source_card"
+            },
+            {
+              "type": "close_source_card"
+            }
+          ],
+          "cost": [],
+          "creates": [],
+          "ruleModifiers": [],
+          "lifecycle": {},
+          "responseWindow": {
+            "opens": "on_card_played",
+            "order": "turn_order",
+            "passBehavior": "decline_this_window"
+          },
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "sc-okita-alt-1.residual",
+          "kind": "residual",
+          "printedClause": "残留",
+          "activation": {
+            "trigger": "on_card_played",
+            "opens": "immediate"
+          },
+          "lifecycle": {
+            "duration": "while_card_active",
+            "cleanup": "when_card_leaves_active_area"
+          },
+          "effects": [],
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/冲田总司(〔Alter_].htm",
+        "imagePath": "chm-extract/ScreenShot_2025-10-31_184347_047.png",
+        "imageIndex": 1,
+        "reviewedAgainstImage": true,
+        "imageSha256": "c31f265679e42cac86386c5af5b54ffcecaa5cd201ef1f8e4426f6ab2a7106ac",
+        "printedTextSha256": "b6c74ac37a50b671ded913dbc6ae6736f2057904fe4c02924d79f84971cebbdf",
+        "sourceKind": "CHM"
+      }
+    },
+    {
+      "id": "servant.okita-alt.skill.sc-okita-alt-2",
+      "name": "无边",
+      "owner": {
+        "type": "servant",
+        "id": "servant.okita-alt"
+      },
+      "aliases": [
+        "sc_okita_alt_2"
+      ],
+      "legacyId": "sc_okita_alt_2",
+      "cardType": "servant_skill",
+      "printedText": "不断－行动阶段：抽一张牌并将其加入攻击，然后重复此效果。当你未抽到与你激活的攻击具有相同属性的基础攻击时，改为将被抽取的牌弃置并立即停止不断。你每以此法将一张牌加入攻击，便失去1点魔力。若你的魔力因此效果被扣减至0，你【败北】并立即停止不断。",
+      "cardFace": {
+        "typeLabel": "迅捷",
+        "attributes": [
+          "迅捷"
+        ],
+        "cost": 4,
+        "basePower": 4
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [],
+      "abilities": [
+        {
+          "id": "sc-okita-alt-2.boundless",
+          "kind": "phase_action",
+          "printedClause": "不断－行动阶段：抽一张牌并将其加入攻击，然后重复此效果。当你未抽到与你激活的攻击具有相同属性的基础攻击时，改为将被抽取的牌弃置并立即停止不断。你每以此法将一张牌加入攻击，便失去1点魔力。若你的魔力因此效果被扣减至0，你【败北】并立即停止不断。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window",
+            "requiresSourceState": "active"
+          },
+          "conditions": [
+            {
+              "type": "source_owned"
+            },
+            {
+              "type": "source_card_in_zone",
+              "zone": "attack_area"
+            }
+          ],
+          "targets": [],
+          "effects": [
+            {
+              "type": "repeat_draw_join_matching_basic"
+            }
+          ],
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/冲田总司(〔Alter_].htm",
+        "imagePath": "chm-extract/ScreenShot_2025-10-31_213143_668.png",
+        "imageIndex": 2,
+        "reviewedAgainstImage": true,
+        "imageSha256": "4e3a98e3f0605be361226bcaf45c7e01e349065005b4f2c5a39d3a8c439e2986",
+        "printedTextSha256": "89d7ea12cffddc4706d7b127d4b9b4e145278ac012c6df1466e212789f176430",
+        "sourceKind": "CHM"
+      }
+    },
+    {
+      "id": "servant.okita-alt.skill.sc-okita-alt-3",
+      "name": "绝剑·无穹三段",
+      "owner": {
+        "type": "servant",
+        "id": "servant.okita-alt"
+      },
+      "aliases": [
+        "sc_okita_alt_3"
+      ],
+      "legacyId": "sc_okita_alt_3",
+      "cardType": "servant_skill",
+      "printedText": "【真名解放】\n你拥有的魔力少于8点也可使用此牌。\n行动阶段：将两张你弃牌堆中的基础攻击洗回牌库。\n炼狱－反转/行动阶段：将你弃牌堆的所有牌移除游戏，若你以此法移除了2张及以上的牌，此牌+8威力。",
+      "cardFace": {
+        "typeLabel": "宝具",
+        "attributes": [
+          "力量",
+          "宝具"
+        ],
+        "cost": 2,
+        "basePower": 6
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [],
+      "abilities": [
+        {
+          "id": "sc-okita-alt-3.true-name-release",
+          "kind": "declaration_reveal",
+          "printedClause": "【真名解放】",
+          "activation": {
+            "trigger": "on_use_declared",
+            "requiresSourceState": "active"
+          },
+          "effects": [
+            {
+              "type": "reveal_information",
+              "subject": "controller.servant",
+              "scope": "servant_package"
+            }
+          ],
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "sc-okita-alt-3.return-two",
+          "kind": "phase_action",
+          "printedClause": "行动阶段：将两张你弃牌堆中的基础攻击洗回牌库。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window",
+            "requiresSourceState": "active"
+          },
+          "conditions": [
+            {
+              "type": "source_owned"
+            },
+            {
+              "type": "source_card_in_zone",
+              "zone": "attack_area"
+            }
+          ],
+          "targets": [
+            {
+              "id": "return-basics",
+              "type": "card_instance",
+              "scope": {
+                "zone": "discard",
+                "owner": "controller"
+              },
+              "count": {
+                "min": 2,
+                "max": 2
+              },
+              "constraints": [
+                {
+                  "type": "not",
+                  "condition": {
+                    "type": "not_card_type",
+                    "cardType": "basic_attack"
+                  }
+                }
+              ]
+            }
+          ],
+          "effects": [
+            {
+              "type": "move_card",
+              "target": "return-basics",
+              "to": {
+                "zone": "deck"
+              }
+            },
+            {
+              "type": "shuffle_deck",
+              "owner": "controller"
+            }
+          ],
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "sc-okita-alt-3.purgatory",
+          "kind": "phase_action",
+          "printedClause": "炼狱－反转/行动阶段：将你弃牌堆的所有牌移除游戏，若你以此法移除了2张及以上的牌，此牌+8威力。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window",
+            "requiresSourceState": "active"
+          },
+          "conditions": [
+            {
+              "type": "source_owned"
+            },
+            {
+              "type": "source_card_in_zone",
+              "zone": "attack_area"
+            },
+            {
+              "type": "source_reversed"
+            }
+          ],
+          "targets": [],
+          "effects": [
+            {
+              "type": "move_all_remaining",
+              "from": "discard",
+              "to": {
+                "zone": "removed_from_game"
+              },
+              "resultVar": "purgatoryRemoved"
+            },
+            {
+              "type": "branch",
+              "branches": [
+                {
+                  "if": {
+                    "type": "gt",
+                    "left": {
+                      "var": "purgatoryRemoved"
+                    },
+                    "right": 1
+                  },
+                  "then": [
+                    {
+                      "type": "create_modifier",
+                      "modifier": {
+                        "type": "power_bonus",
+                        "amount": 8,
+                        "operation": "add",
+                        "scope": {
+                          "subject": "source_card"
+                        },
+                        "duration": "this_round"
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/冲田总司(〔Alter_].htm",
+        "imagePath": "chm-extract/ScreenShot_2025-10-31_213139_269.png",
+        "imageIndex": 3,
+        "reviewedAgainstImage": true,
+        "imageSha256": "8d9555b931f9333b73c09d591be853050954d0349041b6aaa20a54f46def5ae0",
+        "printedTextSha256": "b696f579bf88c8bc05db0c38bacca19954bdc56a1b8aa3fe5a2c2424edb70603",
+        "sourceKind": "CHM"
+      }
+    }
+  ]
+}

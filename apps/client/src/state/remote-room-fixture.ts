@@ -256,6 +256,7 @@ export function projectRemoteRoomFixture(projection: MatchRoomProjection): Playt
         : action.type === 'stage_attack_card' ? action.faceDown ? '加入待确认盖放' : '加入待确认攻击'
         : action.type === 'confirm_staged_attack' ? '确认打出攻击区'
           : action.type === 'cancel_staged_attack' ? '取消待确认攻击'
+            : action.type === 'use_ruler_seal_binding' ? '使用裁决者令咒'
             : action.type === 'activate_ability' ? activationLabel(action.cardInstanceId, action.abilityId)
             : action.type === 'choose_target' ? '确认选择'
             : action.type === 'resolve_response' && action.abilityId === 'chaldeas.swap-before-resolve' ? '与牌堆底调换'
@@ -292,7 +293,8 @@ export function projectRemoteRoomFixture(projection: MatchRoomProjection): Playt
         label: action.type === 'stage_attack_card' ? '加入待确认攻击'
           : action.type === 'confirm_staged_attack' ? '确认打出攻击区'
             : action.type === 'cancel_staged_attack' ? '取消待确认攻击'
-              : action.type === 'activate_ability' ? activationLabel(action.cardInstanceId, action.abilityId)
+              : action.type === 'use_ruler_seal_binding' ? '使用裁决者令咒'
+            : action.type === 'activate_ability' ? activationLabel(action.cardInstanceId, action.abilityId)
               : action.type === 'choose_target' ? '确认选择'
               : action.type === 'resolve_response' && action.abilityId === 'chaldeas.swap-before-resolve' ? '与牌堆底调换'
                 : action.type === 'decline_this_window' && match.pendingReveal ? '保留揭示牌' : action.type,

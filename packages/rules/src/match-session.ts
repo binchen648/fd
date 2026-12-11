@@ -1,3 +1,7 @@
+import {expireLocalizedMoonEvent} from './ability/moon-event-locality';
+import { civilizationRuin, civilizationRuins, hasCivilizationRuin } from './ability/altera-tear';
+import { announceEventPlacementReveal, offerUnresolvedJinAtSettlement } from './ability/interpreter';
+import { EVENT_PLACEMENT_REVEALED } from './ability/event-challenge';
 import { powerEchoHuntBattlefields, settlePowerEchoHunts } from './ability/interpreter';
 import { ECHO_HUNT_CHOICE, ECHO_COLLECTION_CHOICE, powerEchoState } from './ability/power-echoes';
 import { CROWN_DEF, CROWN_CLOSE, isCrownBattleAbility, GOLEM_DEFS, GOLEM_CLOSE, isGolemCloseAbility } from './ability/loader';
@@ -78,7 +82,7 @@ import {
   isBattlefieldAttackOfferServerAuthorityConsistent, persistBattlefieldAttackOfferServerAuthority,
   restoreBattlefieldAttackOfferServerAuthority, type BattlefieldAttackOfferServerAuthoritySeal,
 } from './ability/battlefield-attack-offer-authority';
-import { ATALANTA_SERVANT, ATALANTA_BOAR, declaredStoredCardValueIds } from './ability/loader';
+import { ATALANTA_SERVANT, ATALANTA_BOAR, declaredStoredCardValueIds, MELT_ABSORB, MELT_ABSORB_CARD, ROBIN_BOW_CARD, ROBIN_BOW_POISON } from './ability/loader';
 import { firstActivationStoredValueId, hasFirstActivationRoundInitializer } from './ability/first-activation-value';
 import { clearTransientCardTransformState, isStoredCardValueId } from './ability/card-instance-state';
 import { assertExecutableCardPack, type ExecutableCardPack } from './ability/executable-card-pack';
@@ -1035,6 +1039,13 @@ function isRestoreAbilityRuntimeBoundary(value: unknown, packKind: MatchSessionR
   if (value.structuredPlayerFlagsByPlayer !== undefined &&
       (!isRestoreRecord(value.structuredPlayerFlagsByPlayer) || !Object.values(value.structuredPlayerFlagsByPlayer).every(isRestoreNonNegativeIntegerMap))) return false;
   if (value.effectDefeatImmunityRoundByPlayer !== undefined && !isRestoreNonNegativeIntegerMap(value.effectDefeatImmunityRoundByPlayer)) return false;
+  if (value.pendingSkillInfections !== undefined && (!Array.isArray(value.pendingSkillInfections) ||
+      !value.pendingSkillInfections.every(entry => isRestoreRecord(entry) &&
+        typeof entry.sourceCardId === 'string' && typeof entry.controllerId === 'string' &&
+        typeof entry.targetPlayerId === 'string' && entry.controllerId !== entry.targetPlayerId &&
+        isRestoreSafeInteger(entry.dueRound, 2) && typeof entry.reversedAtDeclaration === 'boolean' &&
+        typeof entry.processed === 'boolean' && (entry.affectedCardId === undefined ||
+          (entry.processed && typeof entry.affectedCardId === 'string'))))) return false;
   if (value.cardPlayCountByInstance !== undefined && !isRestoreNonNegativeIntegerMap(value.cardPlayCountByInstance)) return false;
 
   if (value === undefined) return true;
@@ -1120,6 +1131,10 @@ function isRestoreAbilityRuntimeBoundary(value: unknown, packKind: MatchSessionR
 function isRestoreEventPlacement(value: unknown, locationIds: Set<string>, playerIds: Set<string>, eventIds: Set<string>, allowMissingLocation = false): boolean {
   if (!isRestoreRecord(value) || typeof value.eventCardId !== 'string' || !eventIds.has(value.eventCardId) || !isRestoreVisibilityState(value.visibility) ||
       (value.locationId === undefined ? !allowMissingLocation : typeof value.locationId !== 'string' || !locationIds.has(value.locationId)) ||
+      (value.publicRevealId !== undefined && (typeof value.publicRevealId !== 'string' || !/^public-event-reveal:[1-9][0-9]*-[1-9][0-9]*$/.test(value.publicRevealId))) ||
+      (value.challengedByPlayerIds !== undefined && (!value.publicRevealId || !isRestoreStringArray(value.challengedByPlayerIds) ||
+        value.challengedByPlayerIds.length===0 || new Set(value.challengedByPlayerIds).size!==value.challengedByPlayerIds.length ||
+        value.challengedByPlayerIds.some(id=>!playerIds.has(id)))) ||
       (value.ruleInstanceId !== undefined && typeof value.ruleInstanceId !== 'string') ||
       (value.ruleControllerPlayerId !== undefined && (typeof value.ruleControllerPlayerId !== 'string' || !playerIds.has(value.ruleControllerPlayerId))) ||
       (value.victoryPoints !== undefined && (typeof value.victoryPoints !== 'number' || !Number.isFinite(value.victoryPoints))) ||
@@ -1366,7 +1381,12 @@ function isRestoreAbilityRuntimeReferences(
       restoreSourceHasAbility(pack, cardsByInstance, eventPlacements, entry.sourceCardId as string, entry.abilityId as string))) return false;
   if (!(value.pendingRulerSealRewards as Array<Record<string, unknown>>).every((entry) =>
       playerIds.has(entry.issuerPlayerId as string) && playerIds.has(entry.boundPlayerId as string) &&
-      restoreSourceHasAbility(pack, cardsByInstance, eventPlacements, entry.sourceCardId as string, entry.abilityId as string))) return false;
+      (restoreSourceHasAbility(pack, cardsByInstance, eventPlacements, entry.sourceCardId as string, entry.abilityId as string) ||
+       // A direct use carries the grant's original physical source, not a copied control card.
+       // The semantic restore pass also verifies the actual use template and the grant lineage.
+       (value.rulerSealBindings as Array<Record<string,unknown>>).some(b=>b.id===entry.sealId && b.spent===true &&
+         b.spentRound===entry.round && b.sourceCardId===entry.sourceCardId && b.issuerPlayerId===entry.issuerPlayerId &&
+         b.boundPlayerId===entry.boundPlayerId && restoreSourceHasAbility(pack,cardsByInstance,eventPlacements,b.sourceCardId as string,b.abilityId as string))))) return false;
   if (!(value.pendingSourceCardReturns as Array<Record<string, unknown>>).every((entry) =>
       playerIds.has(entry.recipientPlayerId as string) &&
       restoreSourceHasAbility(pack, cardsByInstance, eventPlacements, entry.sourceCardId as string, entry.abilityId as string))) return false;
@@ -1447,13 +1467,34 @@ function isRestoreGameState(value: unknown, packKind: MatchSessionRestorePackKin
 
   const players = value.players as Array<Record<string, unknown>>;
   const playerIds = new Set(players.map((player) => player.id as string));
+  const statusSourceExists = (row: Record<string, unknown>): boolean => {
+    const cards = value.cards as Array<Record<string, unknown>>;
+    if (cards.some(card => card.instanceId === row.sourceCardId)) return true;
+    // Poison is a timed status on the recipient, not an aura tied to the temporary copy.
+    // An absent card is accepted only for the next-round tail of a proven Robin Bow infection.
+    const runtime = value.abilityRuntime as Record<string, unknown>;
+    const events = runtime.events;
+    return typeof row.sourceCardId === 'string' && /^melt-infected-copy-\d+$/.test(row.sourceCardId) &&
+      row.sourceAbilityId === ROBIN_BOW_POISON && row.targetPlayerId !== row.sourceControllerId &&
+      Number(round.roundNumber) === Number(row.appliedRound) + 1 &&
+      Number(row.expiresAtRound) === Number(row.appliedRound) + 2 &&
+      players.some(p => p.id === row.sourceControllerId && p.servantCardId === 'servant.meltryllis') &&
+      Array.isArray(events) && events.some(event => isRestoreRecord(event) && event.type === 'melt_infected_copy_created' &&
+        event.cardInstanceId === row.sourceCardId && event.playerId === row.sourceControllerId &&
+        event.abilityId === MELT_ABSORB && isRestoreRecord(event.details) &&
+        event.details.round === String(row.appliedRound) && event.details.originalDefinitionId === ROBIN_BOW_CARD &&
+        cards.some(c => c.instanceId === event.sourceCardId && c.definitionId === MELT_ABSORB_CARD &&
+          c.ownerPlayerId === row.sourceControllerId) &&
+        cards.some(c => c.instanceId === (event.details as Record<string, unknown>).originalId &&
+          c.definitionId === ROBIN_BOW_CARD && c.ownerPlayerId !== row.sourceControllerId));
+  };
   // Validate targeted named status rows without changing older location-status snapshots.
   if (value.activeStatuses !== undefined && (!Array.isArray(value.activeStatuses) ||
       value.activeStatuses.some(row => isRestoreRecord(row) && row.targetPlayerId !== undefined &&
         (row.id !== 'poisoned' || !playerIds.has(String(row.targetPlayerId)) ||
          !playerIds.has(String(row.sourceControllerId)) || typeof row.targetPlayerId !== 'string' ||
          typeof row.sourceControllerId !== 'string' || typeof row.sourceCardId !== 'string' ||
-         !(value.cards as Array<Record<string, unknown>>).some(card => card.instanceId === row.sourceCardId) ||
+         !statusSourceExists(row) ||
          typeof row.sourceAbilityId !== 'string' || row.stacks !== 1 ||
          !isRestoreSafeInteger(row.appliedRound, 1) || Number(row.appliedRound) > Number(round.roundNumber) ||
          row.startsAtRound !== row.appliedRound || !isRestoreSafeInteger(row.expiresAtRound, 1) ||
@@ -1673,7 +1714,7 @@ function isRestoreGameState(value: unknown, packKind: MatchSessionRestorePackKin
             ability.effects[0]?.counterKey === event.details?.counterKey && isAcceptedSpendCounterIgnoreBattleLossAbility(ability)))) return false;
   }
   const eventCatalog = isRestoreRecord(pack.eventCatalog) ? pack.eventCatalog : {};
-  const eventIds = new Set([...eventCardById.keys(), ...Object.keys(eventCatalog)]);
+  const eventIds = new Set([...eventCardById.keys(), ...Object.keys(eventCatalog), ...Object.keys(civilizationRuins)]);
   const eventArrays = ['eventDeck','eventOutsideGame'] as const;
   for (const key of eventArrays) {
     if (value[key] !== undefined && (!isRestoreStringArray(value[key]) || !(value[key] as string[]).every((id) => eventIds.has(id)))) return false;
@@ -1706,6 +1747,25 @@ function isRestoreGameState(value: unknown, packKind: MatchSessionRestorePackKin
     if (!exactRestoreUnknown(expected,atalantaOrigin.cards) ||
         !Object.keys(expected).every(id=>cardsByInstance.has(id)) ||
         cardsByInstance.get(`${originPlayerId}-${ATALANTA_BOAR}`)?.definitionId!==ATALANTA_BOAR) return false;
+  }
+  const meltOrigin = (value.modeState as Record<string,unknown>|undefined)?.meltOpeningOrigin;
+  if (meltOrigin!==undefined) {
+    if (!isRestoreRecord(meltOrigin) || !hasExactRestoreKeys(meltOrigin,['playerId','cards']) ||
+        typeof meltOrigin.playerId!=='string' || !playerIds.has(meltOrigin.playerId) || !isRestoreRecord(meltOrigin.cards)) return false;
+    const originPlayerId=meltOrigin.playerId;
+    const character=runtimeContent.rules.characters['servant.meltryllis'];
+    const deck=runtimeContent.rules.decks['servant.meltryllis'];
+    if (!character || !deck) return false;
+    const expected: Record<string,string>={};
+    const copies=new Map<string,number>();
+    for (const id of character.cardIds) if (runtimeContent.rules.cards[id]?.initialZone) expected[`${originPlayerId}-${id}`]=id;
+    for (const id of deck) {
+      const copy=(copies.get(id)??0)+1;
+      copies.set(id,copy);
+      expected[`${originPlayerId}-${id}-${copy}`]=id;
+    }
+    if (!exactRestoreUnknown(expected,meltOrigin.cards) ||
+        !Object.keys(expected).every(id=>cardsByInstance.has(id)) ) return false;
   }
   const restoredEventPlacements = value.eventPlacements as Array<Record<string, unknown>>;
   if (Array.isArray(abilityRuntime.roundPlayBonuses) && abilityRuntime.roundPlayBonuses.some(entry =>
@@ -2286,14 +2346,100 @@ function zone(state: GameState, id: string, label: string, predicate: (card: Gam
   return { id, label, cardIds, count: cardIds.length, status: cardIds.length ? status : status === 'disabled' ? 'disabled' : 'empty' };
 }
 
-function labelCandidate(state: GameState, id: string): { id: string; label: string; kind: 'card' | 'player' | 'location' | 'option'; zone?: string } {
+function formatAbilityDisplayLabelZh(
+  cardDef: { name?: string; abilities?: Array<{ id: string; printedClause?: string }> } | undefined,
+  abilityId: string,
+  fallbackCardId: string,
+): string {
+  const cardName = cardDef?.name ?? fallbackCardId;
+  const clause = cardDef?.abilities?.find((a) => a.id === abilityId)?.printedClause?.trim();
+  if (!clause) return cardName;
+  const normalized = clause.replace(/^【真名解放】\s*(?:<[^>]+>\s*)?/, '').trim();
+  const titleMatch = normalized.match(/^([^\s\-—：:，。,()（）<>【】]{1,16})[-—](?:(?:被动\/)?(?:回合开始|准备|前哨|行动|战斗|清理)阶段|被动|打出时|战斗)/);
+  if (titleMatch?.[1]) {
+    const sub = titleMatch[1].trim();
+    return sub === cardName ? cardName : `${cardName} · ${sub}`;
+  }
+  const stripped = normalized
+    .replace(/^(?:<[^>]+>\s*)?(?:(?:被动\/)?(?:回合开始|准备|前哨|行动|战斗|清理)阶段(?:开始时|结束时)?|打出时|被动)[：:]\s*/, '')
+    .split(/\r?\n/)[0]
+    ?.trim();
+  if (!stripped) return cardName;
+  const shortDesc = stripped.length > 24 ? `${stripped.slice(0, 24)}…` : stripped;
+  return `${cardName}：${shortDesc}`;
+}
+
+function formatFallbackChoiceOptionLabelZh(
+  id: string,
+  targetId?: string,
+): string {
+  if (targetId === 'ruler_seal_option' || targetId === 'direct_ruler_seal_option') {
+    if (id === 'move') return '移动至【深山町】或【新都】';
+    if (id === 'lock_movement') return '无法移动至本回合结束';
+    if (id === 'free_play_reward') return '免费打出一张手牌（若其获胜你获得2点战果）';
+  }
+  if (targetId === 'route') {
+    if (id === 'normal') return '常规效果';
+    if (id === 'moved') return '本回合已移动强化效果';
+  }
+  if (targetId === 'upkeep_pay_or_close') {
+    if (id === 'pay') return '支付魔力维持此牌';
+    if (id === 'close') return '关闭此牌';
+  }
+  if (targetId === 'close_or_pay_option') {
+    if (id === 'close_and_refund') return '关闭此牌并返还魔力';
+    if (id === 'pay_to_prevent') return '支付魔力防止关闭';
+  }
+  if (targetId === 'counter_spend') {
+    const match = id.match(/^counter:(\d+)$/);
+    if (match) {
+      const n = Number(match[1]);
+      return n === 0 ? '不消耗计数' : `消耗 ${n} 点计数`;
+    }
+  }
+  if (targetId === 'volunteer_mana_option') {
+    if (id === 'pass' || id === 'decline' || id === '0') return '不支付魔力';
+    if (/^\d+$/.test(id)) return `支付 ${id} 点魔力`;
+  }
+  if (targetId === 'shop_auction_instant_win') {
+    if (id === 'use_mona_lisa') return '使用【蒙娜丽莎】直接拍得';
+    if (id === 'pass') return '放弃使用';
+  }
+  if (targetId === 'shop_auction_bid') {
+    if (id === 'buy') return '出价购买';
+    if (id === 'pass') return '放弃竞拍';
+  }
+  if (targetId === 'skadi_hurricane_attack_face') {
+    if (id === 'face_up') return '表侧打出';
+    if (id === 'face_down') return '里侧盖放';
+  }
+  const commonLabels: Record<string, string> = {
+    strength: '力量',
+    agility: '迅捷',
+    magecraft: '魔术',
+    special: '特殊',
+    noble_phantasm: '宝具',
+    face_up: '表侧打出',
+    face_down: '里侧盖放',
+    pay: '支付魔力',
+    close: '关闭此牌',
+    pass: '跳过',
+    decline: '放弃',
+    cancel: '取消',
+    keep: '保留',
+    discard: '弃置',
+  };
+  return commonLabels[id] ?? id;
+}
+
+function labelCandidate(state: GameState, id: string, targetId?: string): { id: string; label: string; kind: 'card' | 'player' | 'location' | 'option'; zone?: string } {
   const card = state.cards.find((candidate) => candidate.instanceId === id);
   if (card) return { id, label: state.abilityRuntime?.pack.cards[card.definitionId]?.name ?? card.definitionId, kind: 'card', zone: card.zone };
   const player = state.players.find((candidate) => candidate.id === id);
   if (player) return { id, label: `Seat ${player.seat}`, kind: 'player' };
   const location = state.map.locations.find((candidate) => candidate.id === id);
   if (location) return { id, label: location.displayName, kind: 'location' };
-  return { id, label: id, kind: 'option' };
+  return { id, label: formatFallbackChoiceOptionLabelZh(id, targetId), kind: 'option' };
 }
 
 function deploymentLimitFor(state: GameState, locationId: LocationId): number | undefined {
@@ -2323,23 +2469,6 @@ function projectInteractionWindows(state: GameState, viewerId: string, view: Abi
       legalActions: [variableAction],
     });
   }
-  const fixedPaymentAction = view.legalActions.find((action) => action.type === 'play_card' && !action.faceDown);
-  if (fixedPaymentAction?.type === 'play_card') {
-    const cost = view.cards.find(card => card.instanceId === fixedPaymentAction.cardInstanceId)?.currentManaCost ?? 0;
-    if (cost > 0) {
-      windows.push({
-        id: `fixed-payment:${fixedPaymentAction.cardInstanceId}`,
-        kind: 'payment',
-        title: '固定额外支付',
-        controllerId: viewerId,
-        sourceCardInstanceId: fixedPaymentAction.cardInstanceId,
-        min: cost,
-        max: cost,
-        currentMana: state.players.find((player) => player.id === viewerId)?.mana ?? 0,
-        legalActions: [fixedPaymentAction],
-      });
-    }
-  }
   if (view.pendingDecision) {
     const lawOrder = state.abilityRuntime?.pendingDecision;
     const isHijikataOrder = lawOrder?.id === view.pendingDecision.id && lawOrder.controllerId === viewerId &&
@@ -2360,7 +2489,8 @@ function projectInteractionWindows(state: GameState, viewerId: string, view: Abi
     const isStanceChoice=ownSkillChoice && lawOrder?.target.id==='opponent-use-category';
     const isBitenPayment = lawOrder?.id === view.pendingDecision.id && lawOrder.controllerId === viewerId &&
       lawOrder.sharedAttackPayment !== undefined;
-    const options = (isHijikataOrder || isCurseGuard || isMorganPayment || isNitocrisRestore || isIskandar || isGilBabylon || isBitenPayment || isStanceChoice || isEchoHunt) && Array.isArray(lawOrder?.target.options) ? lawOrder.target.options : [];
+    const options = ownSkillChoice && Array.isArray(lawOrder?.target.options) ? lawOrder.target.options : [];
+    const decisionTargetId = ownSkillChoice ? String(lawOrder?.target.id ?? '') : undefined;
     windows.push({
       id: view.pendingDecision.id,
       kind: 'target',
@@ -2378,8 +2508,8 @@ function projectInteractionWindows(state: GameState, viewerId: string, view: Abi
             return { id, label: (eventCardById.get(cardId)?.name ?? cardId) + ' · ' + match.printedVp + ' 战果', kind: 'option' as const };
           }
         }
-        const option = options.find(entry => entry !== null && typeof entry === 'object' && entry.id === id && typeof entry.label === 'string');
-        return option ? { id, label: option.label as string, kind: 'option' as const } : labelCandidate(state, id);
+        const option = options.find(entry => entry !== null && typeof entry === 'object' && entry.id === id && typeof entry.label === 'string' && entry.label.trim().length > 0);
+        return option ? { id, label: option.label as string, kind: 'option' as const } : labelCandidate(state, id, decisionTargetId);
       }),
       legalActions: view.legalActions.filter((action) => action.type === 'choose_target'),
       ...(view.pendingDecision.targetPurpose ? { targetPurpose: view.pendingDecision.targetPurpose } : {}),
@@ -2397,10 +2527,10 @@ function projectInteractionWindows(state: GameState, viewerId: string, view: Abi
     const runtimeWindow = state.abilityRuntime?.responseWindows.find((candidate) => candidate.id === view.responseWindow?.id);
     const responseCandidates = runtimeWindow?.choices.map((choice) => {
       const card = state.cards.find((candidate) => candidate.instanceId === choice.cardInstanceId);
-      const definitionName = card?.definitionId ? state.abilityRuntime?.pack.cards[card.definitionId]?.name : undefined;
+      const cardDef = card?.definitionId ? state.abilityRuntime?.pack.cards[card.definitionId] : undefined;
       return {
         id: `${choice.cardInstanceId}:${choice.abilityId}`,
-        label: `${definitionName ?? choice.cardInstanceId} / ${choice.abilityId}`,
+        label: formatAbilityDisplayLabelZh(cardDef, choice.abilityId, choice.cardInstanceId),
         kind: 'option' as const,
         ...(card?.zone ? { zone: card.zone } : {}),
       };
@@ -2639,8 +2769,12 @@ export class MatchSession {
     const owningDecision = this.state.abilityRuntime?.pendingDecision;
     const privateInteractionMutation = command.type === 'choose_target' &&
       (openingDeckReplacement !== undefined || owningDecision?.interaction?.visibility === 'owner_only' || owningDecision?.target.id === NITO_RESTORE_TARGET ||
+       (owningDecision?.target.visibility === 'private_to_controller' &&
+         owningDecision.remainingEffects.some(effect => effect.type === 'bind_private_round_player')) ||
        owningDecision?.sharedAttackPayment !== undefined || owningDecision?.target.id === 'gil-babylon-play' && owningDecision.context.abilityId === 'gil-babylon-play');
     const resolvingReveal = matchReveal(this.state);
+    const respondingToEventChallenge=this.state.abilityRuntime?.responseWindows[0]?.event.type===EVENT_PLACEMENT_REVEALED ||
+      this.state.abilityRuntime?.pendingDecision?.context.event?.type===EVENT_PLACEMENT_REVEALED;
     const tezcatBeforeCommand = this.state.round.activePhase === 'battle' ? tezcatS2Mode(this.state) : undefined;
     const interruptedBattlefieldId = tezcatBeforeCommand?.committed?.battlefieldId;
     const committedBattleBeforeCommand = interruptedBattlefieldId &&
@@ -2693,13 +2827,16 @@ export class MatchSession {
       }
     }
     this.consumeAppliedDirectives();
-    if (result.ok && (resolvingReveal || openingDeckReplacement) && !this.hasPendingInteraction(this.state)) {
+    if (result.ok && (resolvingReveal || openingDeckReplacement || respondingToEventChallenge) && !this.hasPendingInteraction(this.state)) {
       if (this.state.round.activePhase === 'round_start') this.startRound(this.state.round.roundNumber, this.state, this.state.round.startingSeat);
-      if (this.state.round.activePhase === 'action') this.finishActionReveal();
+      if (this.state.round.activePhase === 'action' && (resolvingReveal || modeStateOf(this.state).challengeOpeningResume === true)) {
+        delete modeStateOf(this.state).challengeOpeningResume;
+        this.finishActionReveal();
+      }
     }
     if (golemCloseChoice && !this.hasPendingInteraction(this.state)) this.advanceToNextDecision();
     if (result.ok) this.checkpoint(`${playerId}:${command.type}`);
-    return { ...result, view: resolvingReveal || openingDeckReplacement || golemCloseChoice ? this.projectAbilityView(playerId) : this.projectSessionView(result.view) };
+    return { ...result, view: resolvingReveal || openingDeckReplacement || respondingToEventChallenge || golemCloseChoice ? this.projectAbilityView(playerId) : this.projectSessionView(result.view) };
   }
 
   dispatchPlayerCommand(playerId: string, command: AbilityCommand): DispatchResult {
@@ -2988,6 +3125,7 @@ export class MatchSession {
       return {ok:true,view:view(),events:[],calculations:[]};
     const carmilla=carmillaDeploymentAuthority(this.state);
     if(carmilla?.locked?.victimId===playerId)delete carmilla.locked;
+    const deploymentChangedLocation = player.locationId !== locationId;
     releaseTerrain(this.state,playerId);
     player.locationId = locationId;
     if (paidBid > 0) {
@@ -2999,7 +3137,7 @@ export class MatchSession {
     this.record('player_deployed', `${playerId}:deployed to ${locationId}`, { playerId, locationId });
     this.applyDeploymentLocationReward(playerId, locationId);
     const deployedLocation = getEnabledLocations(this.state.map, this.state.locationConfig).find((location) => location.id === locationId);
-    processAbilityEvent(this.state, { id: `deploy-location:${this.state.round.roundNumber}:${playerId}`, type: 'after_player_deployed_to_location', playerId, locationId });
+    processAbilityEvent(this.state, { id: `deploy-location:${this.state.round.roundNumber}:${playerId}`, type: 'after_player_deployed_to_location', playerId, locationId, locationChanged: deploymentChangedLocation });
     if (deployedLocation?.tags.includes('battlefield')) {
       this.assignTerrainOnDeployment(playerId, locationId, slots.usableSlotIndexes);
       processAbilityEvent(this.state, { id: `deploy:${this.state.round.roundNumber}:${playerId}`, type: 'after_player_deployed_to_battlefield', playerId, locationId });
@@ -3778,6 +3916,7 @@ export class MatchSession {
     state.eventDiscardPile = [];
     for (const pairing of pairings) {
       const atalantaOpening: Record<string,string>|undefined = pairing.servant.id===ATALANTA_SERVANT ? {} : undefined;
+      const meltOpening: Record<string,string>|undefined = pairing.servant.id==='servant.meltryllis' ? {} : undefined;
       const player = state.players.find((candidate) => candidate.id === pairing.playerId)!;
       player.masterCardId = pairing.master.id;
       player.servantCardId = pairing.servant.id;
@@ -3791,6 +3930,7 @@ export class MatchSession {
           if (!zoneName) continue;
           const instanceId = `${pairing.playerId}-${card.id}`;
           if (atalantaOpening && character.id===ATALANTA_SERVANT) atalantaOpening[instanceId] = card.id;
+          if (meltOpening && character.id==='servant.meltryllis') meltOpening[instanceId] = card.id;
           state.cards.push({
             instanceId,
             definitionId: card.id,
@@ -3821,6 +3961,7 @@ export class MatchSession {
         copyCountByDefinition.set(definitionId, copy);
         const instanceId = `${pairing.playerId}-${definitionId}-${copy}`;
         if (atalantaOpening) atalantaOpening[instanceId] = definitionId;
+        if (meltOpening) meltOpening[instanceId] = definitionId;
         state.cards.push({
           instanceId,
           definitionId,
@@ -3831,6 +3972,7 @@ export class MatchSession {
         });
       }
       if (atalantaOpening) modeStateOf(state).atalantaOpeningOrigin = {playerId:pairing.playerId,cards:atalantaOpening};
+      if (meltOpening) modeStateOf(state).meltOpeningOrigin = {playerId:pairing.playerId,cards:meltOpening};
     }
     initializeAbilityRuntime(state, pack, { seed: this.seed });
     initializeActionTurns(state);
@@ -3893,6 +4035,7 @@ export class MatchSession {
     else targetState.eventPlacements[placementIndex] = placement;
     if (placementIndex === undefined) this.record('event_placed', `${locationId}:${eventCardId}`, { placement }, targetState);
     else this.record('event_revealed', 'shinto action start reveal', { locationId, count: 1, placement }, targetState);
+    if (visibility==='public') announceEventPlacementReveal(targetState, placementIndex ?? targetState.eventPlacements.length-1);
   }
 
   private applySituation(targetState: GameState, resolvedSituation: MatchSituationDefinition): void {
@@ -3971,10 +4114,12 @@ export class MatchSession {
       }
       delete modeStateOf(state).matchReveal;
     }
+    if (this.hasPendingInteraction(state)) { modeStateOf(state).challengeOpeningResume=true; return; }
     for (const [index, placement] of state.eventPlacements.entries()) {
       if (placement.locationId !== 'shinto' || placement.visibility.scope !== 'hidden_until_trigger') continue;
       if (this.openMatchReveal(state, placement.eventCardId, { kind: 'event', locationId: placement.locationId, placementIndex: index })) return;
       this.recordEventPlacement(state, placement.eventCardId, placement.locationId, 'public', index);
+      if (this.hasPendingInteraction(state)) { modeStateOf(state).challengeOpeningResume=true; return; }
     }
     this.refreshEventForbids(state);
     advanceAbilityPhase(state, 'action', state.round.roundNumber);
@@ -4010,8 +4155,9 @@ export class MatchSession {
     if (this.state.currentSituationCardId) {
       this.state.situationDiscardPile = [...(this.state.situationDiscardPile ?? []), this.state.currentSituationCardId];
     }
-    const returning = this.state.eventPlacements.filter((placement) => eventReturnsToDeck(placement.eventCardId)).map((placement) => placement.eventCardId);
-    const discarding = this.state.eventPlacements.filter((placement) => !eventReturnsToDeck(placement.eventCardId));
+    const ordinary = this.state.eventPlacements.filter(p=>!civilizationRuin(p.eventCardId));
+    const returning = ordinary.filter((placement) => eventReturnsToDeck(placement.eventCardId)).map((placement) => placement.eventCardId);
+    const discarding = ordinary.filter((placement) => !eventReturnsToDeck(placement.eventCardId));
     this.state.eventDiscardPile = [...(this.state.eventDiscardPile ?? []), ...discarding];
     this.state.eventDeck = [...(this.state.eventDeck ?? []), ...returning];
     this.record('round_cards_discarded', 'situation and event cards cleaned up', {
@@ -4021,7 +4167,7 @@ export class MatchSession {
     });
     delete this.state.currentSituationCardId;
     delete this.state.currentSituationModifiers;
-    this.state.eventPlacements = [];
+    this.state.eventPlacements = this.state.eventPlacements.filter(p=>civilizationRuin(p.eventCardId));
     this.returnRoundEndAttachedCards();
     this.discardRoundAttackAreaCards();
     this.refreshEventForbids(this.state);
@@ -4251,7 +4397,7 @@ export class MatchSession {
       targetState.round = { roundNumber: round, activePhase: 'round_start', prioritySeat: startingSeat, startingSeat };
       for (const player of targetState.players) delete player.locationId;
       mode.terrainAssignments = {};
-      targetState.eventPlacements = [];
+      targetState.eventPlacements = targetState.eventPlacements.filter(p=>civilizationRuin(p.eventCardId));
       delete targetState.currentSituationCardId;
       const runtime = targetState.abilityRuntime;
       if (runtime?.roundPlayBonuses) runtime.roundPlayBonuses = runtime.roundPlayBonuses.filter(entry => entry.dueRound >= round);
@@ -4294,9 +4440,11 @@ export class MatchSession {
       }
       delete modeStateOf(targetState).matchReveal;
     }
+    if (this.hasPendingInteraction(targetState)) return;
     const schedule = this.roundEventSchedule(situationById.get(targetState.currentSituationCardId!)!, round);
     while (opening.nextEvent < schedule.length) {
       const event = schedule[opening.nextEvent++]!;
+      if (hasCivilizationRuin(targetState,event.locationId)) continue;
       if (event.visibility === 'hidden') {
         this.placeEvent(targetState, event.locationId, 'hidden');
         continue;
@@ -4305,6 +4453,7 @@ export class MatchSession {
       if (!original) continue;
       if (this.openMatchReveal(targetState, original, { kind: 'event', locationId: event.locationId })) return;
       this.recordEventPlacement(targetState, original, event.locationId, 'public');
+      if (this.hasPendingInteraction(targetState)) return;
     }
     while (!this.hasPendingInteraction(targetState)) {
       const next = takeDueVladDeployment(targetState);
@@ -4324,7 +4473,7 @@ export class MatchSession {
       recipient.locationId=locationId;
       targetState.abilityRuntime!.revision++;
       this.record('player_deployed',playerId+':deferred-deployment',{playerId,locationId,sourceCardId:sourceId},targetState);
-      processAbilityEvent(targetState,{id:'vlad-deploy-location:'+round+':'+sourceId,type:'after_player_deployed_to_location',playerId,locationId});
+      processAbilityEvent(targetState,{id:'vlad-deploy-location:'+round+':'+sourceId,type:'after_player_deployed_to_location',playerId,locationId,locationChanged:true});
       assignDeploymentTerrain(targetState,playerId,locationId,slots.usableSlotIndexes);
       processAbilityEvent(targetState,{id:'vlad-deploy:'+round+':'+sourceId,type:'after_player_deployed_to_battlefield',playerId,locationId});
     }
@@ -4808,6 +4957,7 @@ export class MatchSession {
     if (this.state.abilityRuntime?.pendingDecision || this.state.abilityRuntime?.responseWindows.length ||
       this.state.abilityRuntime?.hostRequests.length || this.state.abilityRuntime?.pendingPostBattleEvents?.length) return;
 
+    if (!alreadyScored && offerUnresolvedJinAtSettlement(this.state)) return;
     if (tezcatS2Mode(this.state)?.collection || tezcatS2Mode(this.state)?.blocker) return;
     const previouslyJoined = tezcatS2Mode(this.state)?.committed;
     if (previouslyJoined) {
@@ -4953,6 +5103,7 @@ export class MatchSession {
     if (this.state.round.activePhase !== 'cleanup') advanceAbilityPhase(this.state, 'cleanup', this.state.round.roundNumber);
     const runtime = this.state.abilityRuntime;
     if (runtime?.pendingDecision || runtime?.responseWindows.length || runtime?.hostRequests.length) return;
+    expireLocalizedMoonEvent(this.state);
     if (runtime) delete runtime.battleBasicCardFacts;
     for (const player of this.state.players) delete player.locationId;
     modeStateOf(this.state).terrainAssignments = {};

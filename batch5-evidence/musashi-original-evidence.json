@@ -1,0 +1,79 @@
+{
+  "servantId": "servant.musashi",
+  "sourcePage": "chm-extract/宫本武藏.htm",
+  "overview": {
+    "file": "ScreenShot_2025-10-29_171400_821.png",
+    "sha256": "0b8853ebd1a9caee70129f2329375232d3f660b839d523bb1794d320dc40a32c"
+  },
+  "rosterDeck": [
+    [
+      "card.cardb1",
+      2
+    ],
+    [
+      "card.cardb4",
+      2
+    ],
+    [
+      "card.cardq1",
+      2
+    ],
+    [
+      "card.cardq4",
+      2
+    ],
+    [
+      "二天一流·双华",
+      2
+    ],
+    [
+      "二天一流·黑日",
+      2
+    ]
+  ],
+  "cards": [
+    {
+      "name": "六道五轮",
+      "printedText": "被动：当你赢得争夺战时，获得一枚游戏外未获得的【地】【风】【水】【火】【空】标记并获得相应效果。若你已获得所有标记，天元永久视为同时处于【阴】和【阳】状态。\n【地】－若你控制基本威力相同的攻击，获得X点基础地利，X为你已获得的标记数（下同）。\n【风】－你获得“行动阶段：花费1点魔力，创造并激活一张本回合打出的攻击基本威力为1的临时复制，每回合至多X次。”\n【水】－你每回合首次进行常规移动后，获得X点魔力。\n【火】－你常规出牌打出的攻击获得+X威力。\n【空】－所有人的行动阶段开始时，你抽X张牌。",
+      "file": "ScreenShot_2025-10-29_171414_173.png",
+      "sha256": "8c66ce79066493d62c0c5690a986ebd5b77d70d208cf5e84d2807e911c341caf"
+    },
+    {
+      "name": "不动俱利伽罗·伊舍那法天象",
+      "printedText": "【真名解放】\n金刚身－残留：若你作为你战斗中合计威力最高者战败，你可以视为获胜（不获得竞争战果，事件牌战果等获胜常规奖励且不影响原胜者）。当你赢得争夺战后，关闭此牌。\n打出时：你获得+5合计威力。",
+      "file": "ScreenShot_2025-10-29_171406_669.png",
+      "sha256": "324d5e5cba62b68aa49875ef4cd13d82bf5ed34188cf0a83e00376a8b9cd5b19"
+    },
+    {
+      "name": "天元",
+      "printedText": "被动：当你首次【真名解放】后，将一枚天元标记以【阴】或【阳】面放置于你的从者牌上。\n当其为【阴】时，你基本威力为2的攻击获得极意。\n当其为【阳】时，你基本威力为5的攻击获得登峰。\n被动/前哨阶段：若你于上回合获胜，将天元翻至另一面。\n极意－唯一/被动/行动阶段：花费2点魔力，打出此牌。\n登峰－唯一/被动/行动阶段：花费2点魔力，此牌基本威力翻倍。",
+      "file": "ScreenShot_2025-10-29_171516_292.png",
+      "sha256": "92988e16a1bbdb52f2300b7260651467b975172c71b52128e9597091d6e7e962"
+    },
+    {
+      "name": "二天一流·黑日",
+      "printedText": "打出时：若天元为【阴】，此牌获得【幸运】的卡牌文字效果；若天元为【阳】，此牌获得宝具外的所有属性。",
+      "file": "ScreenShot_2025-10-29_171527_557.png",
+      "sha256": "2848691329b4305654951c40d927fc49900977db727300177719c005827188ca"
+    },
+    {
+      "name": "二天一流·双华",
+      "printedText": "打出时：若天元为【阴】，此牌获得【远隔操作】的卡牌文字效果；若天元为【阳】，此牌获得【疾行】的卡牌文字效果。",
+      "file": "ScreenShot_2025-10-29_171438_957.png",
+      "sha256": "c65cb3a6208a18329f1a65d4a0357c66677b126a23c4e9a401b08e2a6eb18580"
+    }
+  ],
+  "candidateStatus": "partial_not_registered",
+  "adjudication": {
+    "source": "Sentinel_aad28f9c867c8191beab2ed752f3caf4",
+    "deemedWin": {
+      "awardWheelMarker": false,
+      "closeNoblePhantasm": false
+    },
+    "actualWin": {
+      "awardWheelMarker": true,
+      "closeActiveNoblePhantasm": true
+    },
+    "waiverAuthorization": "Sentinel_a8319f1544688191ba09a8d78b065848"
+  }
+}

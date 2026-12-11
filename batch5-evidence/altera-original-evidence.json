@@ -1,0 +1,80 @@
+{
+  "id": "servant.altera",
+  "sourcePage": "阿蒂拉.htm",
+  "assetCandidates": [
+    {
+      "file": "ScreenShot_2025-10-31_183403_193.png",
+      "sha256": "fc9baa551af05fdd45f92e84938dc81a491c169c2d12ecb5900b8fe21de61b42"
+    },
+    {
+      "file": "ScreenShot_2025-10-31_183120_208.png",
+      "sha256": "230c8144285717e01a3ad67977022cd463136456d0887885f14d3fa5b104516b"
+    },
+    {
+      "file": "ScreenShot_2025-10-31_183408_319.png",
+      "sha256": "c6e46e59de46116fed5746043549ad27ca10823098448754532b85bb6342adc6"
+    },
+    {
+      "file": "ScreenShot_2025-10-31_183412_976.png",
+      "sha256": "2287342be48378a39b726e623bd685ccd4eb0dc7f58733b80d139c1bea50bba2"
+    }
+  ],
+  "deck": [
+    "card.cardb1",
+    "card.cardb2",
+    "card.cardb3",
+    "card.cardb4",
+    "card.cardb4",
+    "card.cardq1",
+    "card.cardq2",
+    "card.cardq2",
+    "card.cardq4",
+    "card.cardq4",
+    "card.cardluck",
+    "card.cardsurveil"
+  ],
+  "skills": [
+    {
+      "id": "servant.altera.skill.sc-altera-1",
+      "name": "军神之剑",
+      "printedText": "被动/行动阶段：阿蒂拉的技能牌减少等于你所在战场正面战果最高的事件牌的战果数的魔力消耗。\n行动阶段：你的攻击无法因其他能力被关闭或减少威力。\n战斗阶段：将【军神之剑·泪之星】放置于你所在的地点。",
+      "printedStats": {
+        "cost": 10,
+        "basePower": 13,
+        "attributes": [
+          "力量",
+          "魔术",
+          "迅捷",
+          "宝具"
+        ]
+      },
+      "runtime": "not authored"
+    },
+    {
+      "id": "servant.altera.skill.sc-altera-2",
+      "name": "军神之剑·泪之星",
+      "printedText": "轨道打击-此牌无法被打出。于此牌被放置的回合后，当你于此地点战斗时，于战斗阶段将此牌加入攻击并真名解放，然后于战斗阶段结束后，将此牌移除游戏并为其所在的地点抽取【文明废墟】事件牌代替原本的事件牌直至游戏结束。",
+      "printedStats": {
+        "cost": 12,
+        "basePower": 15,
+        "attributes": [
+          "宝具"
+        ]
+      },
+      "runtime": "not authored"
+    },
+    {
+      "id": "servant.altera.skill.sc-altera-3",
+      "name": "对魔力",
+      "printedText": "宝具绽放-被动/战斗阶段：若你于本回合打出了你战斗中魔力消耗最高的宝具攻击，获得1点战果。\n若其消耗≥4，你额外获得1点战果。\n魔术抗性-战斗阶段：将与你位于同一战场的交战对手控制的魔术属性攻击威力设置为0。",
+      "printedStats": {
+        "cost": 3,
+        "basePower": 3,
+        "attributes": [
+          "特殊"
+        ]
+      },
+      "runtime": "only native magic resistance; Noble Phantasm bloom still pending"
+    }
+  ]
+}

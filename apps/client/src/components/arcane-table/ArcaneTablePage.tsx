@@ -1,3 +1,4 @@
+import { PublicRulerSealGuide } from '../PublicRulerSealGuide';
 import { useEffect, useMemo, useState } from 'react';
 
 import {
@@ -212,7 +213,7 @@ export function ArcaneTablePage({
       workbenchFocused={isWorkbenchFocused}
       workbenchCollapsed={workbenchCollapsed}
       hud={
-        <RoundPhaseTrack
+        <><RoundPhaseTrack
           round={model.round}
           phase={model.phase}
           phaseTrack={model.phaseTrack}
@@ -223,6 +224,7 @@ export function ArcaneTablePage({
           onSelectTab={setActiveHudTab}
           onToggleNonPriorityView={() => setUsingNonPriorityView((value) => !value)}
         />
+          <PublicRulerSealGuide players={fixture.players} /></>
       }
       seats={
         <SeatRing

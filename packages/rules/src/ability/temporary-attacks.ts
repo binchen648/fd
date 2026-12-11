@@ -1,9 +1,10 @@
+import { WHEEL_CARD,WIND_ABILITY,canUseWind } from './musashi-wheels';
 import { copiedSkillDefinition, isCopyableSkill, isSkillCopyId, SKILL_COPY_CARD, SKILL_COPY_CREATED } from './skill-copy-stance';
 import type { GameState } from '../schema/game';
 import type { AuthoringAbility, AuthoringCard, OngoingEffect } from './types';
 
 export interface TemporaryAttack {
-  version: 1 | 2;
+  version: 1 | 2 | 3;
   sourceCardId: string;
   sourceDefinitionId: string;
   creatorPlayerId: string;
@@ -61,7 +62,7 @@ export function effectiveCardDefinition(state: GameState, instanceId: string): A
   }
   const temporary = state.abilityRuntime?.cardState[instanceId]?.temporaryAttack;
   if (!canonical || !temporary) return canonical;
-  if (temporary.copiedFrom) return { ...canonical, name: `临时复制 · ${canonical.name}` };
+  if (temporary.copiedFrom) return { ...canonical,...(temporary.version===3?{cardFace:{...canonical.cardFace,basePower:1}}:{}), name: `临时复制 · ${canonical.name}` };
   if (temporary.templateDefinitionId && canonical.id === temporary.templateDefinitionId) {
     return {
       ...canonical,
@@ -224,7 +225,7 @@ export function validTemporaryAttackState(state: GameState): boolean {
     const validRound = isResidualTemp
       ? (Number.isSafeInteger(temporary.createdRound) && temporary.createdRound >= 1 && temporary.createdRound <= state.round.roundNumber)
       : (temporary.createdRound === state.round.roundNumber && Number.isSafeInteger(temporary.createdRound));
-    if (!record(temporary) || Object.keys(temporary).some(key => !metadataKeys.includes(key)) || ![1,2].includes(temporary.version) ||
+    if (!record(temporary) || Object.keys(temporary).some(key => !metadataKeys.includes(key)) || ![1,2,3].includes(temporary.version) ||
       !validRound ||
       (temporary.residual !== undefined && typeof temporary.residual !== 'boolean') ||
       (temporary.templateDefinitionId !== undefined && typeof temporary.templateDefinitionId !== 'string') ||
@@ -245,10 +246,13 @@ export function validTemporaryAttackState(state: GameState): boolean {
       if (typeof temporary.copiedFrom !== 'string' || temporary.copiedFrom === temporary.sourceCardId ||
         temporary.residual !== undefined || temporary.templateDefinitionId !== undefined) return false;
       const fact = Number.isSafeInteger(temporary.copiedPlayIndex) ? runtime.attackPlayFacts?.[temporary.copiedPlayIndex!] : undefined;
-      if (!fact || fact.instanceId !== temporary.copiedFrom || fact.playerId !== temporary.creatorPlayerId ||
+      const wind=temporary.version===3;
+      if(wind && (temporary.abilityId!==WIND_ABILITY || temporary.sourceDefinitionId!==WHEEL_CARD || source?.definitionId!==WHEEL_CARD || source.ownerPlayerId!==temporary.creatorPlayerId || !state.players.some(p=>p.id===temporary.creatorPlayerId && p.servantCardId==='servant.musashi')))return false;
+      if(!wind && temporary.abilityId===WIND_ABILITY)return false;
+      if (!fact || fact.instanceId !== temporary.copiedFrom || (!wind && fact.playerId !== temporary.creatorPlayerId) ||
         fact.round !== temporary.createdRound || fact.faceDown || fact.definitionId !== card.definitionId ||
         !canonicalCopyDefinition(template) ||
-        (typeof template.cardFace.basePower === 'number' ? template.cardFace.basePower : 0) !== temporary.basePower ||
+        (wind?1:typeof template.cardFace.basePower === 'number' ? template.cardFace.basePower : 0) !== temporary.basePower ||
         JSON.stringify(template.cardFace.attributes ?? []) !== JSON.stringify(temporary.attributes) ||
         (template.cardType === 'basic_attack') !== temporary.basic || !someNode([...producer.effects, ...producer.creates], node => node.type === 'copy_temporary_attack')) return false;
     } else if (temporary.version !== 1 || temporary.copiedPlayIndex !== undefined ||
@@ -264,12 +268,14 @@ export function validTemporaryAttackState(state: GameState): boolean {
 }
 
 /** Reuse the admitted canonical printed definition; never copy mutable instance buffs or counters. */
-export function temporaryCopySource(state: GameState, controllerId: string, sourceId: string, instanceId: string): { index: number; definition: AuthoringCard } | undefined {
+export function temporaryCopySource(state: GameState, controllerId: string, sourceId: string, instanceId: string,abilityId?:string): { index: number; definition: AuthoringCard } | undefined {
   const runtime = state.abilityRuntime;
   if (!runtime || sourceId === instanceId || runtime.cardState[instanceId]?.temporaryAttack || !state.cards.some(card => card.instanceId === instanceId)) return;
+  const wind=abilityId===WIND_ABILITY;
+  if(wind && (!canUseWind(state,sourceId,abilityId,controllerId) || !state.cards.some(c=>c.instanceId===instanceId && ['attack_area','field','discard','skill','hand','removed_from_game'].includes(c.zone) && c.visibility.scope==='public') || runtime.cardState[instanceId]?.faceDown===true))return;
   let index = -1;
   (runtime.attackPlayFacts ?? []).forEach((fact, position) => {
-    if (fact.instanceId === instanceId && fact.playerId === controllerId && fact.round === state.round.roundNumber && !fact.faceDown) index = position;
+    if (fact.instanceId === instanceId && (wind || fact.playerId === controllerId) && fact.round === state.round.roundNumber && !fact.faceDown) index = position;
   });
   const fact = runtime.attackPlayFacts?.[index];
   const definition = fact ? runtime.pack.cards[fact.definitionId] : undefined;

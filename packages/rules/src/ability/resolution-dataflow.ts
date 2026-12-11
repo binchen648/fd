@@ -1,3 +1,4 @@
+import { isPaidBattleCoVictory } from './battle-co-victory';
 import { recordFirstActivationRound } from './first-activation-value';
 import {releaseTerrain} from './terrain-state';
 import { hasTemporaryServantConcealment } from './owner-self-mechanics';
@@ -590,6 +591,8 @@ export function hasResolutionDataFlowSyntax(value: unknown): boolean {
 }
 
 export function isResultBindingProductionBridgeRouteCandidate(ability: AuthoringAbility): boolean {
+  // The paid co-victory has its own exact live routing and consumes the live move receipt.
+  if (isPaidBattleCoVictory(ability as unknown as Record<string,unknown>)) return false;
   if (ability.kind !== 'phase_action' || value(ability.activation.phase) !== 'combat' || value(ability.activation.opens) !== 'controller_combat_action_window') return false;
   return hasEffectType([...ability.effects, ...ability.creates], 'move_card') &&
     (hasResultBindingProductionBridgeSyntax([...ability.effects, ...ability.creates]) || hasResultBindingProductionBridgeTargetShape(ability.targets));

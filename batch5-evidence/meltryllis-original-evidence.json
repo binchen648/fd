@@ -1,0 +1,170 @@
+{
+  "servantId": "servant.meltryllis",
+  "sourcePage": "梅尔特莉莉丝.htm",
+  "overview": {
+    "file": "ScreenShot_2025-11-01_112054_080.png",
+    "sha256": "7245f6bbcd492322279c5a92dc8ce4362b15a178319f97c96911e01de410f032"
+  },
+  "deck": [
+    "card.cardb1",
+    "card.cardq1",
+    "card.cardq2",
+    "card.cardq2",
+    "card.cardq3",
+    "card.cardq4",
+    "card.carda1",
+    "card.carda2",
+    "card.carda3",
+    "card.cardluck",
+    "card.cardsurveil",
+    "card.cardsurveil"
+  ],
+  "cards": [
+    {
+      "name": "梅尔特病毒",
+      "printedText": "吸收－战斗阶段：与你交战的所有对手在其下个回合开始时随机【感染】一张技能区的牌直至回合结束。他们不能使用被【感染】的牌。\n反转：下个回合，将所有被【感染】的牌的临时复制加入你的技能区。当它们提到一个名字时，视为被提到的是你。",
+      "cost": 1,
+      "basePower": 5,
+      "source": {
+        "htmPath": "chm-extract/梅尔特莉莉丝.htm",
+        "imagePath": "chm-extract/ScreenShot_2025-11-01_112106_351.png",
+        "imageIndex": 2,
+        "reviewedAgainstImage": true,
+        "imageSha256": "fc8e590dc82bdb33851e6c0d3c4f2c57f24366f315bd007908ff793a1d01f24b",
+        "printedTextSha256": "e850d4ab4f1c843e32a28f6b294718e6beab11ba9535a57987c78ae91de576f4",
+        "sourceKind": "CHM"
+      }
+    },
+    {
+      "name": "他人格",
+      "printedText": "残留：当你将一张牌放置入场时，你可以关闭【他人格】以使其获得其反转效果。若其不含有反转效果，你可以任意令其在打出后获得或失去力量/迅捷/魔术属性来达成任意组合。",
+      "cardFace": {
+        "typeLabel": "被动",
+        "attributes": [],
+        "cost": 2,
+        "basePower": 3
+      },
+      "source": {
+        "htmPath": "chm-extract/梅尔特莉莉丝.htm",
+        "imagePath": "chm-extract/ScreenShot_2025-10-31_184347_047.png",
+        "imageIndex": 1,
+        "reviewedAgainstImage": true,
+        "imageSha256": "c31f265679e42cac86386c5af5b54ffcecaa5cd201ef1f8e4426f6ab2a7106ac",
+        "printedTextSha256": "b6c74ac37a50b671ded913dbc6ae6736f2057904fe4c02924d79f84971cebbdf",
+        "sourceKind": "CHM"
+      }
+    },
+    {
+      "name": "弁财天五弦琵琶",
+      "printedText": "【真名解放】\n每回合仅限使用【弁财天五弦琵琶】上的一项能力。\n战斗阶段：将与你交战的所有对手的力量属性牌威力减至3点。\n反转/行动阶段：从手牌中打出最多三张牌。",
+      "cardFace": {
+        "typeLabel": "宝具",
+        "attributes": [
+          "迅捷",
+          "宝具"
+        ],
+        "cost": 4,
+        "basePower": 7
+      },
+      "source": {
+        "htmPath": "chm-extract/梅尔特莉莉丝.htm",
+        "imagePath": "chm-extract/ScreenShot_2025-11-01_112100_256.png",
+        "imageIndex": 3,
+        "reviewedAgainstImage": true,
+        "imageSha256": "2edf886b0a38eb9fd3a9b920c2c96d160eb7c98f688febaa07505334b6160548",
+        "printedTextSha256": "14374a9c12336ab32633958f41153eb16b39146a584dc8480b43aba7ffb4b733",
+        "sourceKind": "CHM"
+      }
+    }
+  ],
+  "candidateStatus": "isolated_candidate_registered",
+  "proposedReversedHandPlay": {
+    "id": "sc-meltryllis-2.reversed-hand-play",
+    "kind": "phase_action",
+    "printedClause": "反转/行动阶段：从手牌中打出最多三张牌。",
+    "activation": {
+      "phase": "action",
+      "opens": "controller_action_window",
+      "requiresSourceState": "active"
+    },
+    "conditions": [
+      {
+        "type": "source_owned"
+      },
+      {
+        "type": "source_reversed"
+      },
+      {
+        "type": "source_card_in_zone",
+        "zone": "attack_area"
+      }
+    ],
+    "targets": [
+      {
+        "id": "reversed-hand",
+        "type": "card_instance",
+        "scope": {
+          "owner": "controller",
+          "zone": "hand"
+        },
+        "count": {
+          "min": 0,
+          "max": 3
+        }
+      }
+    ],
+    "effects": [
+      {
+        "type": "play_selected_cards",
+        "target": "reversed-hand"
+      }
+    ],
+    "limit": {
+      "type": "per_round",
+      "scope": "this_card",
+      "uses": 1
+    },
+    "execution": {
+      "mode": "automatic",
+      "allowedOperations": []
+    }
+  },
+  "blocker": "现有 0–3 张手牌私下出牌只放行基本威力至多 3 的既有特例。未授权时保留为证据，不绕开共享门禁；正面分支减至3也不可套固定设0或固定减值。",
+  "infectionReuseReview": {
+    "sourceMessage": "Sentinel_085bebc2255081918ee56a7a2986ea23",
+    "verifiedReuse": {
+      "timing": "on_controller_action_turn_start, per-seat; not shared round_start",
+      "targetSnapshot": "existing engaged_opponents_same_battlefield selector at declaration",
+      "copy": "evaluate reusable parts of the native skill-copy projection/rebinding; cannot replay Benkei trigger or discard payment"
+    },
+    "blocked": {
+      "lock": "useCategoryForbidden currently locks categories (copy, seal, np), not one actual skill instance",
+      "timing": "schedule_at_phase is currently an exact Okita Haori route, not a configurable next-turn cross-player hook",
+      "copy": "Benkei copy allocation is coupled to a just-used skill receipt, its own physical source, discard payment and per-definition history"
+    },
+    "proposed": {
+      "onlyRegisteredSource": true,
+      "bind": "declaring physical source and opposed player, due next action start",
+      "randomPool": "only eligible skills actually in that opponent skill zone at due time",
+      "lockLifetime": "through due global round end; never lock a whole category",
+      "copiedInstance": "keep authorized target’s original untouched; only copy current source infections in the due round; treat self references through existing owner/controller semantics where available",
+      "reverseSnapshot": "whether source is reversed at declaration; pending approval",
+      "noUnsupportedSilentFallback": true
+    },
+    "state": "awaiting_scope_and_timing_confirmation"
+  },
+  "infectionCandidateState": {
+    "authorization": "Sentinel_f800415f3cd081919f15bd79ae686a54",
+    "verifiedImageSha256": "fc8e590dc82bdb33851e6c0d3c4f2c57f24366f315bd007908ff793a1d01f24b",
+    "implemented": [
+      "snapshot reversal and engaged opponents on declaration",
+      "deterministic random target skill instance when its player starts acting next round",
+      "deny playing or voluntarily using that physical instance during the due round",
+      "signed save/restore and rerun-safe timing"
+    ],
+    "unimplemented": [
+      "temporary exact copy and per-copy name resolution; existing replacement copy does not preserve these semantics"
+    ],
+    "registeredInCandidatePack": false
+  }
+}

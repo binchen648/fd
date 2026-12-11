@@ -1,4 +1,5 @@
-import { cardTextSuppressionSource } from '../ability/interpreter';
+import { retainedTerrainValue } from '../ability/terrain-state';
+import { cardTextSuppressionSource, musashiEarthTerrain } from '../ability/interpreter';
 import type { GameState } from '../schema/game';
 import type { LocationId } from '../schema/location';
 import { getLocationById } from './map-engine';
@@ -91,6 +92,7 @@ export function terrainBonusAt(
 ): number | undefined {
   const location = getLocationById(state.map, state.locationConfig, battlefieldId);
   if (!location?.terrainBonuses?.length || isTerrainSuppressedByAuthoredDuel(state, battlefieldId, playerId)) return undefined;
+  const retained=retainedTerrainValue(state,playerId,battlefieldId);
   let baseValue = terrainSlotIndex === -1 ? 0 : location.terrainBonuses[terrainSlotIndex];
   // Live terrain consumers pass the first owned slot. Use it as the anchor
   // for a confirmed two-slot occupation, preserving explicit single-slot reads.
@@ -112,8 +114,10 @@ export function terrainBonusAt(
     if (candidate.expiresAtRound !== undefined && state.round.roundNumber >= candidate.expiresAtRound) return sum;
     return sum + candidate.bonus;
   }, 0);
-  if (terrainSlotIndex === -1 && sumBonuses('base') === 0) return undefined;
-  return typeof baseValue === 'number' ? (baseValue + sumBonuses('base')) * terrainMultiplierForPlayer(state, playerId) + sumBonuses('final') : undefined;
+  const baseBonuses=sumBonuses('base')+musashiEarthTerrain(state,playerId,battlefieldId);
+  if(retained!==undefined)baseValue=retained;
+  if (terrainSlotIndex === -1 && baseBonuses === 0 && retained===undefined) return undefined;
+  return typeof baseValue === 'number' ? (baseValue + baseBonuses) * terrainMultiplierForPlayer(state, playerId) + sumBonuses('final') : undefined;
 }
 
 export function currentDeploymentBonus(state: GameState, playerId: string): number {

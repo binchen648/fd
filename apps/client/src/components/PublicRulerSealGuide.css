@@ -1,0 +1,5 @@
+.public-ruler-seal-guide { position: relative; color: inherit; font-size: .85rem; }
+.public-ruler-seal-guide > summary { cursor: pointer; padding: .3em .55em; }
+.public-ruler-seal-guide > div { padding: .65rem; background: #171526; color: #f4ebd8; border: 1px solid #8f7754; border-radius: .45rem; max-width: 30rem; }
+.public-ruler-seal-guide p { margin: .4em 0; }
+.public-ruler-seal-guide ol { margin: .3em 0; padding-left: 1.6em; }

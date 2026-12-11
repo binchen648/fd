@@ -40,7 +40,11 @@ export function getEffectiveCardAttributes(state: GameState, cardInstanceId: str
       }
     }
   }
-  const effective=[...base,...gained,...passiveGranted,...conditionalRevealedSourceAttributes(state, cardInstanceId)];
+  const borrowedAttributes = isActiveCardSource(state,cardInstanceId)
+    ? (runtime?.amakusaDeckLoans ?? []).filter(loan => loan.sourceId === cardInstanceId &&
+      loan.controllerId === card.controllerPlayerId && loan.round === state.round.roundNumber).flatMap(loan => loan.attributes)
+    : [];
+  const effective=[...base,...gained,...passiveGranted,...borrowedAttributes,...conditionalRevealedSourceAttributes(state, cardInstanceId)];
   const transformed=brynMultiplier(state,card)===2 ? [...effective.filter(a=>a!=='迅捷'),'力量'] : effective;
   return retainedAttackAttributes(state,card,[...new Set(transformed)]);
 }

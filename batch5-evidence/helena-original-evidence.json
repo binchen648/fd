@@ -1,0 +1,62 @@
+{
+  "id": "servant.helena",
+  "sourcePage": "海伦娜·布拉瓦茨基.htm",
+  "assetCandidates": [
+    {
+      "file": "ScreenShot_2025-11-01_194725_755.png",
+      "sha256": "721262d9c88d4ea7fd174da1771ed57052686acd01be5c47029971682b2f2ebc"
+    },
+    {
+      "file": "ScreenShot_2025-11-01_194740_394.png",
+      "sha256": "b29cfaf54fa92766c5e8e7b4b4ec2a92ca998fe5f4abcb3e2d66e9421a6a71f9"
+    },
+    {
+      "file": "ScreenShot_2025-11-01_194735_146.png",
+      "sha256": "c5c98ba5f11e90b5b3225c6247de87db547265fab29d5cb9b135c4ec441066ca"
+    },
+    {
+      "file": "ScreenShot_2025-11-01_194730_298.png",
+      "sha256": "f9cb6e26592591a0cdb28ba694c100eac4e3f44f0b18d5f95258ec9b97f22e84"
+    }
+  ],
+  "deck": [
+    "card.cardb1",
+    "card.cardb1",
+    "card.cardb2",
+    "card.cardq1",
+    "card.cardq2",
+    "card.carda2",
+    "card.carda3",
+    "card.carda3",
+    "card.carda4",
+    "card.cardluck",
+    "card.cardpreparation",
+    "card.cardpreparation"
+  ],
+  "skills": [
+    {
+      "id": "servant.helena.skill.sc-helena-1",
+      "name": "奥尔科特上校",
+      "printedText": "被动/行动阶段：从手牌打出一张力量基础攻击，若如此做，将一名你所在地点的对手技能区明置的一张从者技能暗置。",
+      "printedStats": "absent",
+      "runtime": "candidate: normal paid play then same-location opponent face-up servant skill flipped face down in place"
+    },
+    {
+      "id": "servant.helena.skill.sc-helena-2",
+      "name": "探求未知",
+      "printedText": "启示-被动：当一名于本回合明置了技能的对手赢得你所在的战斗时，你获得2点战果。每局游戏限一次，当游戏内的所有技能均明置后，你获得5点战果。",
+      "printedStats": "absent",
+      "runtime": "Candidate: actual same-battle opponent winner flipped a skill this round; all current in-game skills face up once per game"
+    },
+    {
+      "id": "servant.helena.skill.sc-helena-3",
+      "name": "金星神·火炎天主",
+      "printedText": "【真名解放】\n魔力同调-行动阶段：与你位于同一地点的对手技能区内的暗置技能无法被使用。",
+      "printedStats": {
+        "cost": 3,
+        "basePower": 7
+      },
+      "runtime": "reuses mana-synchronization"
+    }
+  ]
+}

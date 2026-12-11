@@ -1,3 +1,4 @@
+import { hasCivilizationRuin } from '../ability/altera-tear';
 import { preEntryEngagedPlayerIds } from '../ability/event-location-equals-controller';
 import starterPack from "../data/cards/starter-pack.json";
 import type { BattleDeclarationState, GameState, PhaseName } from "../schema/game";
@@ -252,7 +253,7 @@ function runRoundStartSystems(
     nextState = applySituationAtRoundStart(nextState, situationCard).nextState;
   }
 
-  const eventDraws = input?.eventDraws ?? getScheduledEventDrawsForRound(nextState);
+  const eventDraws = (input?.eventDraws ?? getScheduledEventDrawsForRound(nextState)).filter(draw=>!hasCivilizationRuin(nextState,draw.locationId));
   if (eventDraws.length) {
     const placements = createRoundStartEventPlacements(nextState, eventDraws);
 

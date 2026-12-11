@@ -419,12 +419,28 @@ function actionLabel(action: LegalAction, rawCards?: MatchSession['rawCards'], s
   if (action.type === 'confirm_staged_attack') return '确认打出攻击区';
   if (action.type === 'cancel_staged_attack') return '取消待确认攻击';
   if (action.type === 'play_card') return action.faceDown ? '盖放此牌' : '打出此牌';
-  if (action.type === 'activate_ability') return `发动能力 ${action.abilityId}`;
+  if (action.type === 'use_ruler_seal_binding') return '使用裁决者令咒';
+  if (action.type === 'activate_ability') {
+    const sourceCard = state?.cards.find((card) => card.instanceId === action.cardInstanceId);
+    const defId = sourceCard?.definitionId ?? '';
+    const cardName = rawCards?.get(defId)?.name ?? state?.abilityRuntime?.pack.cards[defId]?.name;
+    const clause = state?.abilityRuntime?.pack.cards[defId]?.abilities
+      .find((candidate) => candidate.id === action.abilityId)?.printedClause?.trim();
+    const title = cardName ? `发动「${cardName}」` : '发动技能';
+    const description = clause
+      ?.replace(/^【真名解放】\s*(?:<[^>]+>\s*)?/, '')
+      .replace(/^(?:<[^>]+>\s*)?(?:被动\/)?(?:回合开始|准备|前哨|行动|战斗|清理)阶段(?:开始时|结束时)?[：:]\s*/, '')
+      .split(/\r?\n/)[0]
+      ?.trim();
+    return description ? `${title}：${description}` : title;
+  }
   if (action.type === 'choose_target') return '选择目标';
   if (action.type === 'resolve_response') {
     if (action.abilityId === 'chaldeas.swap-before-resolve') return '与牌堆底调换';
-    const cardName = rawCards?.get(state?.cards.find((card) => card.instanceId === action.cardInstanceId)?.definitionId ?? '')?.name;
-    return cardName ? `发动响应：${cardName}` : `发动响应：${action.abilityId}`;
+    const sourceCard = state?.cards.find((card) => card.instanceId === action.cardInstanceId);
+    const defId = sourceCard?.definitionId ?? '';
+    const cardName = rawCards?.get(defId)?.name ?? state?.abilityRuntime?.pack.cards[defId]?.name;
+    return cardName ? `发动响应：${cardName}` : '发动响应';
   }
   return '放弃响应';
 }
