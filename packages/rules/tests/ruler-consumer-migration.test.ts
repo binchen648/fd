@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-import { assertFullPlaytestArchive, assertNotInPlaytest } from './migration-archive-assertions';
+import { assertFullPlaytestArchive } from './migration-archive-assertions';
 import * as rules from '../src/index';
 import type { GameState } from '../src/schema/game';
 import { createSeededGameState } from '../src/tools/seeded-state';
@@ -146,7 +146,7 @@ describe('P3 Ruler consumer migration', () => {
     expect(state.players[0]!.vp).toBe(beforeVp + 2);
   });
 
-  it('registers full Morgan without admitting standalone Amakusa or Amor', () => {
+  it('registers full Morgan, Amakusa and Amor without admitting their standalone archives', () => {
     const manifest = readFileSync(resolve(ROOT, 'data/packs/fd-playtest-v1/pack.json'), 'utf8');
     for (const owner of ['servant.amakusa','servant.amor','servant.morgan']) expect(manifest).not.toContain(`data/authoring/servants/${owner}.json`);
     expect(manifest).toContain('data/authoring/servants/servant.jeanne.json');
@@ -155,7 +155,7 @@ describe('P3 Ruler consumer migration', () => {
     expect(generated).toContain('servant.jeanne.skill.sc-jeanne-1');
     expect(generated).toContain('servant.oberon.skill.sc-oberon-3');
     assertFullPlaytestArchive(ROOT, 'servant.morgan', 'servant.morgan.skill.sc-morgan-3');
-    assertNotInPlaytest(ROOT, 'servant.amakusa', 'servant.amakusa.skill.sc-amakusa-3');
-    assertNotInPlaytest(ROOT, 'servant.amor', 'servant.amor.skill.sc-amor-1');
+    assertFullPlaytestArchive(ROOT, 'servant.amakusa', 'servant.amakusa.skill.sc-amakusa-3', 'batch5-evidence/servant.amakusa.candidate.json');
+    assertFullPlaytestArchive(ROOT, 'servant.amor', 'servant.amor.skill.sc-amor-1', 'batch5-evidence/servant.amor.candidate.json');
   });
 });

@@ -1,3 +1,4 @@
+import { assertFullPlaytestArchive } from './migration-archive-assertions';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -234,10 +235,7 @@ describe('P3 S R77 Helena consumer migration', () => {
     expect(state).toEqual(before);
   });
 
-  it('keeps this standalone migration outside product pack/generated outputs', () => {
-    const manifest = readFileSync(resolve(ROOT, 'data/packs/fd-playtest-v1/pack.json'), 'utf8');
-    const generated = readFileSync(resolve(ROOT, 'data/generated/fd-playtest-v1.content-library.json'), 'utf8');
-    expect(manifest).not.toContain('data/authoring/servants/servant.helena.json');
-    expect(generated).not.toContain(ID);
+  it('registers full Helena without admitting the standalone migration archive', () => {
+    assertFullPlaytestArchive(ROOT, OWNER, ID, 'batch5-evidence/servant.helena.playtest.json');
   });
 });

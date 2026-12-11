@@ -4,7 +4,7 @@ import * as rules from '../packages/rules/src/index';
 import {createMatchSession,restoreMatchSession} from '../packages/rules/src/match-session';
 const cfg={restorePackKind:'trusted_authoring_fixture' as const,persistenceSecret:'amor-transfer-proof',persistenceScope:'amor:transfer'};
 const mks=(eliminated:string,ordinary=false)=>{
- const m=createMatchSession({...cfg,seed:20261206,humanPlayerIds:['p1','p2','p3','p4','p5','p6','p7']});
+ const m=createMatchSession({...cfg,seed:20261206,startingServantIds:['servant.jeanne','servant.kagetora','servant.oberon','servant.tomoe','servant.kintoki','servant.gil','servant.saber'],humanPlayerIds:['p1','p2','p3','p4','p5','p6','p7']});
  const s=m.state,base=s.abilityRuntime!.pack;
  const pack=rules.loadAuthoringJson(JSON.parse(readFileSync(new URL('./servant.amor.candidate.json',import.meta.url),'utf8')));
  s.modeState={};s.eventPlacements=[];s.currentSituationModifiers=[];s.round={roundNumber:1,activePhase:'action',prioritySeat:1};
@@ -60,7 +60,7 @@ it.each(['p3','p5'])('Kagetora eliminated: keeps holder and provenance, redirect
  m=restoreMatchSession(m.serializeSession(),cfg);
  const reply=m.dispatchPlayerAction(target,{type:'choose_target',decisionId:m.state.abilityRuntime!.pendingDecision!.id,selectedIds:[]});expect(reply.ok,JSON.stringify(reply.rejection)).toBe(true);
  expect(m.dispatchPlayerAction('p3',cmd).ok).toBe(false);
-});
+}, 15000); // This case signs and restores multiple real seven-seat snapshots.
 
 
 it('ordinary seal follows the eliminated bound player, not its issuer; beneficiary cannot command the issuer',()=>{

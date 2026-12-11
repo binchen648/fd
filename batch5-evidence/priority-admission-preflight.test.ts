@@ -25,14 +25,17 @@ it('admits exactly the verified fifth-batch roster, each with 3 skills and 12 st
  expect(manifest.authoringServantFiles.filter((path:string)=>path===melt)).toHaveLength(1);
  const baselineIds=readServantIds(defaults.authoringServantFiles);
  const listed=readServantIds(manifest.authoringServantFiles);
- expect(baselineIds.filter(id=>allIds.includes(id))).toEqual([]);
+ // Promote only characters with an explicit production-roster verification.
+ const productionPromoted=allIds.slice().sort();
+ expect(baselineIds.filter(id=>allIds.includes(id)).sort()).toEqual(productionPromoted);
  expect(new Set(listed).size).toBe(listed.length);
- expect(listed.slice().sort()).toEqual([...baselineIds,...admitted].sort());
+ const expectedIds=[...new Set([...baselineIds,...admitted])].sort();
+ expect(listed.slice().sort()).toEqual(expectedIds);
 
  const tmp=mkdtempSync(join(tmpdir(),'fd-b5-priority-'));
  try {
    const result=compilePlaytestContentPack({packPath:file,workspaceRoot,outputDirectory:tmp,validateOnly:true});
-   expect(result.summary).toMatchObject({servants:baselineIds.length+admitted.length,blockingIssues:0});
+   expect(result.summary).toMatchObject({servants:expectedIds.length,blockingIssues:0});
    const {library}=compileLoadedPlaytestPack(loadPlaytestContentPack(file,{workspaceRoot}));
    expect(library.servants.filter(servant=>allIds.includes(servant.id)).map(servant=>servant.id).sort()).toEqual(admitted);
    for(const id of admitted){

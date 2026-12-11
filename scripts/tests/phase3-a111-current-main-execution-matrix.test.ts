@@ -29,7 +29,30 @@ describe('P3-E04-A111 current-main execution matrix', () => {
     ];
     // Batch four adds 13 of the accepted identities to the generated registry.
     // It does not change the frozen acceptance numerator or denominator.
-    expect(matrix.missingGeneratedRegistryIds).toHaveLength(52);
+    // Batch five registers 16 further accepted identities without changing acceptance evidence.
+    const batch5RegistryIds = [
+      'servant.altera.skill.sc-altera-3',
+      'servant.bedivere.skill.sc-bedivere-1',
+      'servant.corday.skill.sc-corday-1',
+      'servant.danzou.skill.sc-danzou-3',
+      'servant.gawain.skill.sc-gawain-3',
+      'servant.hassanhf.skill.sc-hassanhf-3',
+      'servant.izou.skill.sc-izou-3',
+      'servant.kama.skill.sc-kama-3',
+      'servant.lishuwen.skill.sc-lishuwen-3',
+      'servant.mechaeli.skill.sc-mechaeli-3',
+      'servant.meltryllis.skill.sc-meltryllis-3',
+      'servant.napoleon.skill.sc-napoleon-3',
+      'servant.okita-alt.skill.sc-okita-alt-1',
+      'servant.passionlip.skill.sc-passionlip-1',
+      'servant.saitou.skill.sc-saitou-1',
+      'servant.ushiwakamaru.skill.sc-ushiwakamaru-3',
+    ];
+    expect(matrix.missingGeneratedRegistryIds).toHaveLength(36);
+    for (const id of batch5RegistryIds) {
+      expect(matrix.missingGeneratedRegistryIds).not.toContain(id);
+      expect(matrix.identities.find(entry => entry.canonicalIdentityId === id)?.generatedRegistryPresent).toBe(true);
+    }
     for (const id of batch3RegistryIds) {
       expect(matrix.identities.find(entry => entry.canonicalIdentityId === id)?.generatedRegistryPresent).toBe(true);
     }
@@ -78,11 +101,12 @@ describe('P3-E04-A111 current-main execution matrix', () => {
 
     expect(altera).toBeDefined();
     expect(altera?.acceptedRuntimeContracts).not.toContain(altera?.acceptedFamilyId);
-    expect(altera?.generatedRegistryPresent).toBe(false);
+    // Actual package registration alone is not identity-bound execution evidence.
+    expect(altera?.generatedRegistryPresent).toBe(true);
     expect(altera?.currentMainStatus).toBe('EVIDENCE_BINDING_GAP');
     expect(altera?.acceptanceEvidence.every((evidence) => evidence.sha256MatchesExpected)).toBe(true);
     expect(altera?.acceptanceEvidence.some((evidence) => evidence.validForIdentity)).toBe(false);
-    expect(altera?.blockingReasons).toContain('GENERATED_REGISTRY_MISSING');
+    expect(altera?.blockingReasons).not.toContain('GENERATED_REGISTRY_MISSING');
     expect(altera?.blockingReasons).toContain('ACCEPTANCE_EVIDENCE_IDENTITY_MISSING');
   });
 

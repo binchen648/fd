@@ -338,7 +338,7 @@ describe('FD asset registry', () => {
       masters: Array<{ id: string }>; servants: Array<{ id: string }>;
     };
     expect(generated.masters.map(entity => entity.id).sort()).toEqual([...approvedAuthoringMasterIds].sort());
-    const admittedServantIds = paths.filter(path => path.startsWith('data/authoring/servants/')).map(path =>
+    const admittedServantIds = paths.filter(path => !path.startsWith('data/authoring/masters/')).map(path =>
       (JSON.parse(readFileSync(resolve(__dirname, '../../../..', path), 'utf8')) as { id: string }).id);
     expect(generated.servants.map(entity => entity.id).sort()).toEqual(admittedServantIds.sort());
     for (const id of unapproved) expect(Object.prototype.hasOwnProperty.call(fdRealAssetManifest.entities, id), id).toBe(false);

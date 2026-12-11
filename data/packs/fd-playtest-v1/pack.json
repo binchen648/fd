@@ -89,7 +89,28 @@
     "data/authoring/servants/servant.gilles.playtest.json",
     "data/authoring/servants/servant.ishtar.playtest.json",
     "data/authoring/servants/servant.jaguarman.playtest.json",
-    "data/authoring/servants/servant.kagetora.playtest.json"
+    "data/authoring/servants/servant.kagetora.playtest.json",
+    "batch5-evidence/servant.corday.playtest.json",
+    "batch5-evidence/servant.bedivere.playtest.json",
+    "batch5-evidence/servant.napoleon.playtest.json",
+    "batch5-evidence/servant.gawain.playtest.json",
+    "batch5-evidence/servant.kama.playtest.json",
+    "batch5-evidence/servant.helena.playtest.json",
+    "batch5-evidence/servant.danzou.candidate.json",
+    "batch5-evidence/servant.amakusa.candidate.json",
+    "batch5-evidence/servant.altera.candidate.json",
+    "batch5-evidence/servant.meltryllis.candidate.json",
+    "batch5-evidence/servant.okita-alt.candidate.json",
+    "batch5-evidence/servant.spartacus.candidate.json",
+    "batch5-evidence/servant.musashi.candidate.json",
+    "batch5-evidence/servant.mechaeli.candidate.json",
+    "batch5-evidence/servant.amor.candidate.json",
+    "batch5-evidence/servant.hassanhf.candidate.json",
+    "data/authoring/servants/servant.saitou.playtest.json",
+    "batch5-evidence/servant.passionlip.candidate.json",
+    "batch5-evidence/servant.izou.candidate.json",
+    "batch5-evidence/servant.lishuwen.candidate.json",
+    "batch5-evidence/servant.ushiwakamaru.candidate.json"
   ],
   "authoringMasterFiles": [
     "data/authoring/masters/master.kayneth.json",
@@ -127,7 +148,10 @@
     "data/packs/fd-playtest-v1/cards/events/close-quarters.json",
     "data/packs/fd-playtest-v1/cards/events/core-intrusion.json",
     "data/packs/fd-playtest-v1/cards/events/merged-vortex.json",
-    "data/packs/fd-playtest-v1/cards/events/superior-firepower.json"
+    "data/packs/fd-playtest-v1/cards/events/superior-firepower.json",
+    "batch5-evidence/event.civilization-ruins.harbor.json",
+    "batch5-evidence/event.civilization-ruins.city.json",
+    "batch5-evidence/event.civilization-ruins.temple.json"
   ],
   "authoringMasterRuleFiles": [
     "data/authoring/masters/master.ciel.json",
