@@ -79,6 +79,8 @@ export function PeripheralPhaserStage({
       class FdPeripheralScene extends Phaser.Scene {
       private menuBg?: Phaser.GameObjects.Image;
       private hallBg?: Phaser.GameObjects.Image;
+      private sakura?: Phaser.GameObjects.Image;
+      private rin?: Phaser.GameObjects.Image;
       private shirou?: Phaser.GameObjects.Image;
       private saber?: Phaser.GameObjects.Image;
       private circleWrapper?: Phaser.GameObjects.Container;
@@ -103,6 +105,8 @@ export function PeripheralPhaserStage({
         this.load.image('hall-bg', resolvePublicAssetUrl('/assets/fd/peripheral/lobby-hall-bg.jpg'));
         this.load.image('hero-saber', resolvePublicAssetUrl('/assets/fd/peripheral/hero-saber.png'));
         this.load.image('hero-shirou', resolvePublicAssetUrl('/assets/fd/peripheral/hero-shirou.png'));
+        this.load.image('hero-rin', resolvePublicAssetUrl('/assets/fd/peripheral/hero-rin.png'));
+        this.load.image('hero-sakura', resolvePublicAssetUrl('/assets/fd/peripheral/hero-sakura.png'));
       }
 
       create() {
@@ -118,9 +122,11 @@ export function PeripheralPhaserStage({
         this.drawMagicCircle(this.circleInner, 178, 0x38bdf8, 0xf4d892, false);
         this.circleWrapper = this.add.container(width * 0.5, height * 0.78, [this.circleOuter, this.circleInner]).setDepth(3).setAlpha(0);
 
-        // Foreground characters for Main Menu (independent breathing + parallax layers)
-        this.shirou = this.add.image(width * 0.16, height * 0.62, 'hero-shirou').setDepth(5).setAlpha(0.92);
-        this.saber = this.add.image(width * 0.31, height * 0.64, 'hero-saber').setDepth(6);
+        // Foreground 4-hero ensemble for Main Menu (independent breathing + depth-tiered parallax)
+        this.sakura = this.add.image(width * 0.10, height * 0.57, 'hero-sakura').setDepth(4).setAlpha(0.88);
+        this.rin = this.add.image(width * 0.45, height * 0.56, 'hero-rin').setDepth(4.5).setAlpha(0.92);
+        this.shirou = this.add.image(width * 0.21, height * 0.59, 'hero-shirou').setDepth(5).setAlpha(0.94);
+        this.saber = this.add.image(width * 0.33, height * 0.61, 'hero-saber').setDepth(6);
 
         // Contract ritual dynamic overlay graphics
         this.contractFx = this.add.graphics().setDepth(8);
@@ -184,15 +190,25 @@ export function PeripheralPhaserStage({
         fitCover(this.menuBg);
         fitCover(this.hallBg);
 
+        if (this.sakura && this.sakura.height) {
+          const s = (h * 0.70) / this.sakura.height;
+          this.sakura.setScale(s);
+          this.sakura.setPosition(w * 0.085, h * 0.54);
+        }
+        if (this.rin && this.rin.height) {
+          const s = (h * 0.78) / this.rin.height;
+          this.rin.setScale(s);
+          this.rin.setPosition(w * 0.455, h * 0.62);
+        }
         if (this.shirou && this.shirou.height) {
-          const s = (h * 0.82) / this.shirou.height;
+          const s = (h * 0.80) / this.shirou.height;
           this.shirou.setScale(s);
-          this.shirou.setPosition(w * 0.14, h * 0.58);
+          this.shirou.setPosition(w * 0.225, h * 0.60);
         }
         if (this.saber && this.saber.height) {
-          const s = (h * 0.88) / this.saber.height;
+          const s = (h * 0.86) / this.saber.height;
           this.saber.setScale(s);
-          this.saber.setPosition(w * 0.30, h * 0.59);
+          this.saber.setPosition(w * 0.335, h * 0.61);
         }
         if (this.circleWrapper) {
           const cy = h * 0.78;
@@ -221,19 +237,29 @@ export function PeripheralPhaserStage({
           this.hallBg.setPosition(width * 0.5 + bgOffX * 0.8, height * 0.5 + bgOffY * 0.8);
         }
 
-        // Foreground characters: independent breathing + subtle sway + differential parallax
-        if (this.shirou && this.saber) {
+        // Foreground 4-hero ensemble: independent breathing + subtle sway + depth-tiered parallax
+        if (this.sakura && this.rin && this.shirou && this.saber) {
           const targetHeroAlpha = isMenu ? 1 : 0;
-          this.shirou.alpha = Phaser.Math.Linear(this.shirou.alpha, targetHeroAlpha * 0.9, lerpRate);
+          this.sakura.alpha = Phaser.Math.Linear(this.sakura.alpha, targetHeroAlpha * 0.88, lerpRate);
+          this.rin.alpha = Phaser.Math.Linear(this.rin.alpha, targetHeroAlpha * 0.92, lerpRate);
+          this.shirou.alpha = Phaser.Math.Linear(this.shirou.alpha, targetHeroAlpha * 0.94, lerpRate);
           this.saber.alpha = Phaser.Math.Linear(this.saber.alpha, targetHeroAlpha, lerpRate);
           if (this.saber.alpha > 0.02) {
             const px = cur.reduceMotion ? 0 : cur.pointerNormX;
             const py = cur.reduceMotion ? 0 : cur.pointerNormY;
-            const breathShirou = cur.reduceMotion ? 0 : Math.sin(this.elapsed * 1.45) * 4.5;
-            const breathSaber = cur.reduceMotion ? 0 : Math.sin(this.elapsed * 1.75 + 1.1) * 5.5;
+            const breathSakura = cur.reduceMotion ? 0 : Math.sin(this.elapsed * 1.25 + 2.4) * 3.8;
+            const breathRin = cur.reduceMotion ? 0 : Math.sin(this.elapsed * 1.55 + 0.5) * 4.2;
+            const breathShirou = cur.reduceMotion ? 0 : Math.sin(this.elapsed * 1.4 + 1.8) * 4.5;
+            const breathSaber = cur.reduceMotion ? 0 : Math.sin(this.elapsed * 1.75 + 1.1) * 5.2;
+            const swaySakura = cur.reduceMotion ? 0 : Math.sin(this.elapsed * 0.72 + 1.2) * 0.006;
+            const swayRin = cur.reduceMotion ? 0 : Math.sin(this.elapsed * 0.82 + 2.0) * 0.007;
             const swaySaber = cur.reduceMotion ? 0 : Math.sin(this.elapsed * 0.9) * 0.008;
-            this.shirou.setPosition(width * 0.14 + px * 16, height * 0.58 + py * 8 + breathShirou);
-            this.saber.setPosition(width * 0.30 + px * 26, height * 0.59 + py * 11 + breathSaber);
+            this.sakura.setPosition(width * 0.085 + px * 11, height * 0.54 + py * 6 + breathSakura);
+            this.sakura.setRotation(swaySakura);
+            this.rin.setPosition(width * 0.455 + px * 14, height * 0.62 + py * 7 + breathRin);
+            this.rin.setRotation(swayRin);
+            this.shirou.setPosition(width * 0.225 + px * 18, height * 0.60 + py * 8 + breathShirou);
+            this.saber.setPosition(width * 0.335 + px * 26, height * 0.61 + py * 11 + breathSaber);
             this.saber.setRotation(swaySaber);
           }
         }
