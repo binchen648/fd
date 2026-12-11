@@ -12,8 +12,8 @@ describe('V3RosterSandbox — Candidate Pool & 7-Seat Mandatory Setup', () => {
   it('loads the production roster and starts a Session with every selectable servant', () => {
     const pool = loadCompiledCandidatePool();
     expect(pool.masters).toHaveLength(7);
-    expect(pool.servants).toHaveLength(79);
-    expect(new Set(pool.servants.map(s=>s.id)).size).toBe(79);
+    expect(pool.servants).toHaveLength(100);
+    expect(new Set(pool.servants.map(s=>s.id)).size).toBe(100);
     expect(pool.servants.map(servant => servant.id)).toEqual(expect.arrayContaining([
       "servant.iskandar",
       "servant.vlad",
@@ -44,6 +44,8 @@ describe('V3RosterSandbox — Candidate Pool & 7-Seat Mandatory Setup', () => {
     expect(pool.servants.some(servant => servant.id === 'servant.hijikata')).toBe(true);
     expect(pool.servants.some(servant => servant.id === 'servant.morgan')).toBe(true);
     expect(pool.servants.some(servant => servant.id === 'servant.nitocris')).toBe(true);
+    expect(pool.servants.some(servant => servant.id === 'servant.saitou')).toBe(true);
+    expect(pool.servants.some(servant => servant.id === 'servant.altera')).toBe(true);
     const ids = pool.servants.map(servant => servant.id);
     expect(ids).toEqual(expect.arrayContaining([
       'servant.orion',

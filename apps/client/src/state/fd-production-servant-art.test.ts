@@ -66,6 +66,17 @@ describe('production servant art identity', () => {
       'servant.sigurd.skill.sc-sigurd-1': 'fd48dbcb722d76fe49895981318c03a8c79dc41960fc8ab8f0415356b9ac5e73',
       'servant.sigurd.skill.sc-sigurd-2': '03d736f16a4396b43211c2113806f6dd6c72e678483356f77112b1852bd0d9ae',
       'servant.xiangyu.skill.sc-xiangyu-1': '3b5ace5d0ed53d22f05f390af32f01db0f91476f4f26f5d94cbb36e173d30251',
+      'servant.altera.overview': 'fc9baa551af05fdd45f92e84938dc81a491c169c2d12ecb5900b8fe21de61b42',
+      'servant.altera.skill.sc-altera-3': '230c8144285717e01a3ad67977022cd463136456d0887885f14d3fa5b104516b',
+      'servant.altera.skill.sc-altera-1': 'c6e46e59de46116fed5746043549ad27ca10823098448754532b85bb6342adc6',
+      'servant.altera.skill.sc-altera-2': '2287342be48378a39b726e623bd685ccd4eb0dc7f58733b80d139c1bea50bba2',
+      'event.civilization-ruins.harbor': '2402dccbd23183c6728e6b03b9ecd247cbc7dea7612080fa7f7adc60d36c246f',
+      'event.civilization-ruins.city': '2aaa4abb3ccd271b1dd50676b05f6e47eff650675bae5df003180adda7183c3d',
+      'event.civilization-ruins.temple': '10e64d723b572857972bf9e3ad707a3502a4e053b5a20c0401f30dd828efcaef',
+      'servant.saitou.overview': 'f0dd82a9f0919cd89ffed0f4f02edc49ba78285c96db914449e7f413840b951f',
+      'servant.saitou.skill.sc-saitou-1': '230c8144285717e01a3ad67977022cd463136456d0887885f14d3fa5b104516b',
+      'servant.saitou.skill.sc-saitou-2': 'c3d72f2c7e385d1bc8e80ff21004b1517ad1cb0a43c6d3f7507434cd7e8c3bb7',
+      'servant.saitou.skill.sc-saitou-3': '9d33f6419885416ffadc242b98616e78c2872abcc7fef6bef816b4aed3e8141a',
     };
     for (const [definitionId, digest] of Object.entries(reviewedFaces)) {
       const url = resolveCardImageUrl({ definitionId });
@@ -83,8 +94,18 @@ describe('production servant art identity', () => {
     }
   });
 
+  it('matches every Batch 5 portrait, skill and dedicated deck face to its reviewed SHA', () => {
+    const receipt = JSON.parse(readFileSync(resolve(__dirname, '../../../../batch5-evidence/production-art-receipt.json'), 'utf8')) as Record<string, string>;
+    expect(Object.keys(receipt)).toHaveLength(86);
+    for (const [definitionId, digest] of Object.entries(receipt)) {
+      const url = resolveCardImageUrl({ definitionId });
+      expect(url, definitionId).toMatch(/^\/assets\/fd\/real\/production-servants\//);
+      expect(createHash('sha256').update(readFileSync(resolve(__dirname, '../../public', '.' + url))).digest('hex'), definitionId).toBe(digest);
+    }
+  });
+
   it('binds every production servant and card to dedicated PNG art', () => {
-    expect(library.servants).toHaveLength(80);
+    expect(library.servants).toHaveLength(101);
     for (const servant of library.servants) {
       const portrait = resolveEntityImageUrl('servant', servant.id);
       expect(portrait, servant.id).toBe(`/assets/fd/real/production-servants/${servant.id}.png`);
