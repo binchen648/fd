@@ -235,13 +235,10 @@
       "printedText": "被动/前哨阶段：公开手牌直至本回合结束，你的合计威力+3且在战斗阶段开始时抽1张牌。",
       "cardFace": {
         "typeLabel": "被动",
-        "cost": 0,
-        "basePower": 0,
         "attributes": []
       },
       "playTiming": {
-        "phase": "action",
-        "window": "controller_play_card_window"
+        "mode": "ability_only"
       },
       "abilities": [
         {
@@ -334,7 +331,8 @@
         "htmPath": "chm-extract/冲田总司.htm",
         "imageIndex": 3,
         "reviewedAgainstImage": true
-      }
+      },
+      "playRequirements": []
     },
     {
       "id": "card.x-weak",
@@ -347,9 +345,9 @@
       "printedText": "（当此牌被移除游戏时，改为弃置此牌）被动：本回合的合计威力变为0。若此牌在你的手牌中，在战斗时必须展示此牌，战斗后弃置此牌。",
       "cardFace": {
         "typeLabel": "被动",
+        "attributes": [],
         "cost": 0,
-        "basePower": 0,
-        "attributes": []
+        "basePower": 0
       },
       "playTiming": {
         "phase": "action",
