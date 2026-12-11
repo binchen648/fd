@@ -5,6 +5,7 @@ import {loadAuthoringJson} from '../packages/rules/src/ability/loader';
 import {isRulerSealBindingSemantic,isRulerSealUseSemantic,unspentRulerSealBindings} from '../packages/rules/src/ability/ruler-seal';
 import {advanceAbilityPhase,dispatchAbilityCommand,getLegalActions,initializeAbilityRuntime,initializeActionTurns} from '../packages/rules/src/ability/interpreter';
 import {createMatchSession,restoreMatchSession} from '../packages/rules/src/match-session';
+import {afterKiritsuguSetup} from '../packages/rules/src/__tests__/kiritsugu-fixture-opening';
 import {rulerSealMovementLocked} from '../packages/rules/src/core/rule-overrides';
 import {createSeededGameState} from '../packages/rules/src/tools/seeded-state';
 
@@ -58,7 +59,7 @@ it('real old grant lets the grantor command the recipient, not the holder comman
 });
 it('actual native terminal facts supply genuine losses even at a different battlefield and survive signed restore',()=>{
  const cfg={restorePackKind:'trusted_authoring_fixture' as const,persistenceSecret:'b4-kage-seal-fact',persistenceScope:'b4:kage-seal'};
- const m=createMatchSession({...cfg,seed:20261206,humanPlayerIds:['p1','p2','p3','p4','p5','p6','p7']});
+ const m=afterKiritsuguSetup(createMatchSession({...cfg,seed:20261206,humanPlayerIds:['p1','p2','p3','p4','p5','p6','p7']}));
  const s=m.state,pack=s.abilityRuntime!.pack;
  s.modeState={};s.eventPlacements=[];s.currentSituationModifiers=[];
  delete s.abilityRuntime;initializeAbilityRuntime(s,pack);
@@ -85,7 +86,7 @@ it('actual native terminal facts supply genuine losses even at a different battl
 const cfg={restorePackKind:'trusted_authoring_fixture' as const,persistenceSecret:'b4-kagetora-ruler-seal',persistenceScope:'b4:bishamonten'};
 const seats=['p1','p2','p3','p4','p5','p6','p7'];
 const setup=(played=true,withShare=false)=>{
- const m=createMatchSession({...cfg,seed:20261206,humanPlayerIds:seats});
+ const m=afterKiritsuguSetup(createMatchSession({...cfg,seed:20261206,humanPlayerIds:seats}));
  const s=m.state,base=s.abilityRuntime!.pack,loaded=loadAuthoringJson(withShare ? {...printed,cards:[...printed.cards,...biten.cards,
   {...card('fixture.kage-pay-five',[]),cardType:'basic_attack',cardFace:{cost:5,basePower:3,attributes:['力量']}},
   {...card('fixture.kage-pay-two',[]),cardType:'basic_attack',cardFace:{cost:2,basePower:2,attributes:['力量']}},
