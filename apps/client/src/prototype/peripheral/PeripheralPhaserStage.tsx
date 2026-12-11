@@ -9,7 +9,13 @@ export interface PeripheralPhaserStageProps {
   contractPhase?: 'idle' | 'summoning' | 'linked' | 'complete';
 }
 
-interface HeroSpec {
+/**
+ * Exact anatomical UV regions (u: 0..1 left-to-right, v: 0..1 top-to-bottom)
+ * measured directly from each 768x1024 RGBA portrait so ONLY hair tips, head
+ * accessories, upper-chest breathing, and occasional blinks animate (1-3px).
+ * Face/jaw/eyes core is strictly locked to 0.0px deformation.
+ */
+interface HeroIdleSpec {
   key: string;
   xRatio: number;
   yRatio: number;
@@ -17,27 +23,49 @@ interface HeroSpec {
   depth: number;
   targetAlpha: number;
   phase: number;
-  faceX: number;
-  faceYTop: number; // 0 = top of image, 1 = bottom of image
-  hairWindAmp: number;
-  hemWindAmp: number;
+  /** Locked face & head-core ellipse: [cx, cy, rx, ry] -> 0.0px motion inside */
+  faceLock: [number, number, number, number];
+  /** Primary hair-tip / side-strand zone: [cx, cy, rx, ry] */
+  hairZoneA: [number, number, number, number];
+  /** Secondary hair-tip / ahoge / opposite-strand zone: [cx, cy, rx, ry] */
+  hairZoneB: [number, number, number, number];
+  /** Head accessory / ribbon / bow zone: [cx, cy, rx, ry] */
+  ribbonZone: [number, number, number, number];
+  /** Upper-chest / shoulder breathing zone: [cx, cy, rx, ry] */
+  chestZone: [number, number, number, number];
+  /** Left & right eye ellipses for brief natural blink: [cx, cy, rx, ry] */
+  eyeLeft: [number, number, number, number];
+  eyeRight: [number, number, number, number];
+  /** Hair tip max displacement in UV (~0.0018 = ~1.6px at 1080p) */
+  hairAmp: number;
+  /** Ribbon max displacement in UV (smaller than hair, ~1.0-1.4px) */
+  ribbonAmp: number;
+  /** Upper-chest breathing vertical lift in UV (~0.0013 = ~1.2px at 1080p) */
   breathAmp: number;
+  /** Independent slow breath frequency (rad/s) */
+  breathFreq: number;
 }
 
-const HERO_SPECS: readonly HeroSpec[] = [
+const HERO_IDLE_SPECS: readonly HeroIdleSpec[] = [
   {
     key: 'hero-sakura',
-    xRatio: 0.085,
+    xRatio: 0.09,
     yRatio: 0.54,
     heightRatio: 0.70,
     depth: 4,
     targetAlpha: 0.88,
     phase: 2.4,
-    faceX: 0.48,
-    faceYTop: 0.22,
-    hairWindAmp: 0.0075,
-    hemWindAmp: 0.009,
-    breathAmp: 0.0042,
+    faceLock: [0.45, 0.21, 0.15, 0.105],
+    hairZoneA: [0.20, 0.45, 0.14, 0.18],
+    hairZoneB: [0.76, 0.47, 0.14, 0.18],
+    ribbonZone: [0.68, 0.175, 0.11, 0.09],
+    chestZone: [0.48, 0.42, 0.18, 0.10],
+    eyeLeft: [0.39, 0.218, 0.036, 0.017],
+    eyeRight: [0.512, 0.194, 0.036, 0.017],
+    hairAmp: 0.0024,
+    ribbonAmp: 0.0014,
+    breathAmp: 0.0014,
+    breathFreq: 1.05,
   },
   {
     key: 'hero-rin',
@@ -47,11 +75,17 @@ const HERO_SPECS: readonly HeroSpec[] = [
     depth: 4.5,
     targetAlpha: 0.92,
     phase: 0.5,
-    faceX: 0.46,
-    faceYTop: 0.20,
-    hairWindAmp: 0.0082,
-    hemWindAmp: 0.0085,
-    breathAmp: 0.0045,
+    faceLock: [0.47, 0.185, 0.16, 0.11],
+    hairZoneA: [0.16, 0.44, 0.17, 0.23],
+    hairZoneB: [0.86, 0.54, 0.13, 0.15],
+    ribbonZone: [0.29, 0.09, 0.10, 0.06],
+    chestZone: [0.45, 0.40, 0.18, 0.11],
+    eyeLeft: [0.445, 0.172, 0.034, 0.017],
+    eyeRight: [0.558, 0.194, 0.032, 0.016],
+    hairAmp: 0.0025,
+    ribbonAmp: 0.0013,
+    breathAmp: 0.0015,
+    breathFreq: 1.18,
   },
   {
     key: 'hero-shirou',
@@ -61,11 +95,17 @@ const HERO_SPECS: readonly HeroSpec[] = [
     depth: 5,
     targetAlpha: 0.94,
     phase: 1.8,
-    faceX: 0.50,
-    faceYTop: 0.14,
-    hairWindAmp: 0.0052,
-    hemWindAmp: 0.0105,
-    breathAmp: 0.0048,
+    faceLock: [0.50, 0.105, 0.10, 0.07],
+    hairZoneA: [0.49, 0.032, 0.11, 0.032],
+    hairZoneB: [0.575, 0.075, 0.045, 0.032],
+    ribbonZone: [0.42, 0.07, 0.045, 0.03],
+    chestZone: [0.50, 0.25, 0.14, 0.09],
+    eyeLeft: [0.495, 0.096, 0.022, 0.01],
+    eyeRight: [0.552, 0.103, 0.02, 0.01],
+    hairAmp: 0.0016,
+    ribbonAmp: 0.001,
+    breathAmp: 0.0014,
+    breathFreq: 1.12,
   },
   {
     key: 'hero-saber',
@@ -75,15 +115,21 @@ const HERO_SPECS: readonly HeroSpec[] = [
     depth: 6,
     targetAlpha: 1.0,
     phase: 1.1,
-    faceX: 0.49,
-    faceYTop: 0.14,
-    hairWindAmp: 0.0078,
-    hemWindAmp: 0.011,
-    breathAmp: 0.0052,
+    faceLock: [0.49, 0.095, 0.10, 0.072],
+    hairZoneA: [0.625, 0.145, 0.11, 0.065],
+    hairZoneB: [0.55, 0.022, 0.075, 0.028],
+    ribbonZone: [0.34, 0.155, 0.085, 0.06],
+    chestZone: [0.49, 0.255, 0.15, 0.085],
+    eyeLeft: [0.48, 0.096, 0.022, 0.01],
+    eyeRight: [0.54, 0.102, 0.02, 0.01],
+    hairAmp: 0.0024,
+    ribbonAmp: 0.0014,
+    breathAmp: 0.0013,
+    breathFreq: 1.08,
   },
 ];
 
-const HERO_ALIVE_VERTEX_SHADER = `
+const HERO_IDLE_VERTEX_SHADER = `
 precision mediump float;
 uniform mat4 uProjectionMatrix;
 attribute vec2 inPosition;
@@ -97,57 +143,105 @@ void main() {
 `;
 
 /**
- * WebGL Fragment Shader for organic Hair Wind + Chest Breathing + Garment Hem Sway
- * without distorting the character's face or moving the scene with the mouse.
+ * Subtle Fate-style Idle Motion Fragment Shader:
+ * - Strict Face Lock (0.0px displacement inside face & head-core ellipse)
+ * - 1-3px localized hair-tip & side-strand micro-sway (slow, organic, irregular)
+ * - 1-2px head accessory / ribbon subtle follow
+ * - 1-1.5px localized upper-chest/shoulder breathing (lower body/skirt 100% static)
+ * - Occasional crisp natural blink (4.5-8.5s random interval, ~130ms, skin-sampled lid)
+ * - Zero whole-body float, zero skirt wind, zero mouse parallax
  */
-const HERO_ALIVE_FRAGMENT_SHADER = `
+const HERO_IDLE_FRAGMENT_SHADER = `
 precision mediump float;
 
 uniform sampler2D iChannel0;
 uniform float uTime;
 uniform float uAlpha;
 uniform float uPhase;
-uniform vec2 uFaceCenter;
-uniform float uHairWind;
-uniform float uHemWind;
-uniform float uBreath;
+uniform vec4 uFaceLock;
+uniform vec4 uHairA;
+uniform vec4 uHairB;
+uniform vec4 uRibbon;
+uniform vec4 uChest;
+uniform vec4 uEyeL;
+uniform vec4 uEyeR;
+uniform float uHairAmp;
+uniform float uRibbonAmp;
+uniform float uBreathAmp;
+uniform float uBreathFreq;
+uniform float uBlink;
 
 varying vec2 vUv;
 
+float ellipseMask(vec2 uv, vec4 rect) {
+  vec2 d = (uv - rect.xy) / max(rect.zw, vec2(0.0001));
+  float r = length(d);
+  return 1.0 - smoothstep(0.35, 1.0, r);
+}
+
 void main() {
   vec2 uv = vUv;
-  float vTop = uv.y;
+  // Phaser uploads WebGL textures with FLIP_Y=true: uv.y=1 is top of head, uv.y=0 is bottom of feet.
+  // Convert to top-down coordinates (topUv.y=0 at top, 1 at bottom) for anatomical region masks.
+  vec2 topUv = vec2(uv.x, 1.0 - uv.y);
 
-  // Protect the character's face box so eyes/nose/mouth never warp
-  vec2 faceDelta = (uv - uFaceCenter) * vec2(1.0, 1.35);
-  float faceProtect = smoothstep(0.085, 0.175, length(faceDelta));
+  // 0. Strict face lock: 0.0 inside face ellipse, smoothly rises to 1.0 outside
+  vec2 faceD = (topUv - uFaceLock.xy) / max(uFaceLock.zw, vec2(0.0001));
+  float outsideFace = smoothstep(0.92, 1.25, length(faceD));
 
-  // 1. Chest / torso breathing (upper torso lifts & expands gently while feet stay anchored)
-  float breathWave = sin(uTime * 1.65 + uPhase);
-  float torsoZone = smoothstep(0.16, 0.30, vTop) * (1.0 - smoothstep(0.52, 0.74, vTop));
-  float upperLift = (1.0 - smoothstep(0.45, 0.85, vTop));
-  float dyBreath = -breathWave * uBreath * upperLift;
-  float dxBreath = (uv.x - 0.5) * breathWave * uBreath * 0.55 * torsoZone;
+  // 1. Hair tips & side strands ONLY (1-3px, slow irregular rhythm, no whole-head sway)
+  float mHairA = ellipseMask(topUv, uHairA) * outsideFace;
+  float mHairB = ellipseMask(topUv, uHairB) * outsideFace;
+  float slowWindA = sin(uTime * 0.92 + uPhase + topUv.y * 11.0) * 0.62
+                  + sin(uTime * 1.53 + uPhase * 1.7 + topUv.x * 9.0) * 0.38;
+  float slowWindB = sin(uTime * 0.78 + uPhase + 1.4 + topUv.y * 13.0) * 0.65
+                  + sin(uTime * 1.31 + uPhase * 2.1 - topUv.x * 8.0) * 0.35;
 
-  // 2. Flowing hair & ribbon breeze (upper/side hair strands outside the face protection radius)
-  float hairZone = (1.0 - smoothstep(0.36, 0.62, vTop)) * faceProtect;
-  float hairWave1 = sin(uTime * 2.45 + uPhase + vTop * 13.5 + uv.x * 4.0);
-  float hairWave2 = sin(uTime * 4.2 + uPhase * 1.7 + vTop * 21.0 - uv.x * 7.5);
-  float dxHair = (hairWave1 * 0.72 + hairWave2 * 0.28) * uHairWind * hairZone;
-  float dyHair = cos(uTime * 2.1 + uPhase + uv.x * 9.0) * uHairWind * 0.32 * hairZone;
+  vec2 hairOffset = vec2(
+    (mHairA * slowWindA + mHairB * slowWindB) * uHairAmp,
+    (mHairA * cos(uTime * 0.84 + uPhase + topUv.x * 7.0) + mHairB * cos(uTime * 0.72 + uPhase)) * uHairAmp * 0.25
+  );
 
-  // 3. Lower cloak / dress / skirt hem gentle wind sway
-  float hemZone = smoothstep(0.55, 0.86, vTop);
-  float hemWave = sin(uTime * 1.85 + uPhase * 0.8 + vTop * 7.5 + uv.x * 3.0);
-  float dxHem = hemWave * uHemWind * hemZone;
+  // 2. Head accessory / ribbon micro-follow (smaller amplitude than hair)
+  float mRibbon = ellipseMask(topUv, uRibbon) * outsideFace;
+  float ribbonWave = sin(uTime * 0.86 + uPhase + 0.7 + topUv.y * 8.0) * 0.7
+                   + sin(uTime * 1.42 + uPhase) * 0.3;
+  vec2 ribbonOffset = vec2(mRibbon * ribbonWave * uRibbonAmp, mRibbon * ribbonWave * uRibbonAmp * 0.2);
 
-  vec2 sampleUv = uv + vec2(dxBreath + dxHair + dxHem, dyBreath + dyHair);
+  // 3. Upper-chest / shoulder subtle breathing ONLY (1-1.5px vertical lift, 0 lower-body motion)
+  float mChest = ellipseMask(topUv, uChest) * outsideFace;
+  float breath = sin(uTime * uBreathFreq + uPhase);
+  vec2 breathOffset = vec2(0.0, mChest * breath * uBreathAmp);
 
-  // Prevent edge-smearing outside [0, 1]
+  vec2 sampleUv = uv + hairOffset + ribbonOffset + breathOffset;
   float inBounds = step(0.001, sampleUv.x) * step(sampleUv.x, 0.999)
                  * step(0.001, sampleUv.y) * step(sampleUv.y, 0.999);
 
   vec4 tex = texture2D(iChannel0, clamp(sampleUv, 0.0, 1.0)) * inBounds;
+
+  // 4. Optional natural brief blink (only active for ~140ms every 4.5-8.5s; 0.0 otherwise)
+  if (uBlink > 0.01 && tex.a > 0.5) {
+    vec2 dL = (topUv - uEyeL.xy) / max(uEyeL.zw, vec2(0.0001));
+    vec2 dR = (topUv - uEyeR.xy) / max(uEyeR.zw, vec2(0.0001));
+    float inL = 1.0 - smoothstep(0.72, 1.0, length(dL));
+    float inR = 1.0 - smoothstep(0.72, 1.0, length(dR));
+    if (inL > 0.01 || inR > 0.01) {
+      vec4 eye = inL >= inR ? uEyeL : uEyeR;
+      float mask = max(inL, inR);
+      float topY = eye.y - eye.w;
+      float botY = eye.y + eye.w;
+      float lidY = mix(topY, botY, uBlink);
+      if (topUv.y <= lidY) {
+        // Sample character's own eyelid skin tone directly above the eye (convert back to WebGL UV)
+        float sampleTopY = topY - eye.w * 0.45;
+        vec4 skinSample = texture2D(iChannel0, clamp(vec2(topUv.x, 1.0 - sampleTopY), 0.0, 1.0));
+        float lashEdge = smoothstep(lidY - eye.w * 0.28, lidY, topUv.y);
+        vec3 closedRgb = mix(skinSample.rgb * 0.96, skinSample.rgb * 0.32, lashEdge * 0.85);
+        tex.rgb = mix(tex.rgb, closedRgb, mask * min(1.0, uBlink * 1.4));
+      }
+    }
+  }
+
   float a = tex.a * uAlpha;
   gl_FragColor = vec4(tex.rgb * a, a);
 }
@@ -161,18 +255,26 @@ interface SharedStageState {
 }
 
 interface HeroHandle {
-  spec: HeroSpec;
+  spec: HeroIdleSpec;
   shader?: PhaserTypes.GameObjects.Shader;
   image?: PhaserTypes.GameObjects.Image;
   alpha: number;
+  blinkTimer: number;
+  blinkProgress: number; // 0 = open, 0..1..0 during brief ~135ms blink
+  blinking: boolean;
+}
+
+function nextBlinkInterval(seedOffset: number): number {
+  return 4.4 + Math.random() * 4.2 + seedOffset * 0.2;
 }
 
 /**
  * Fullscreen Phaser 4 Atmospheric Stage powering FD Peripheral UI (P1–P7).
- * - Rock-steady background (no mouse movement)
- * - WebGL GPU Hair-Wind + Torso Breathing + Hem Sway shader for all 4 Main Menu heroes
- * - Cathedral floor flat-perspective counter-rotating summoning circle & P5 contract beam
- * - Graceful Canvas 2D fallback & jsdom skip
+ * - Strictly static background & characters (zero mouse parallax, zero body floating)
+ * - Subtle Fate-style idle micro-motion (1-3px localized hair tips, 1-1.5px upper-chest
+ *   breathing, 1-1.5px ribbon follow, and low-frequency natural blinks)
+ * - Strict face lock (0.0px distortion on eyes/nose/mouth/jaw)
+ * - Full `reduceMotion` / `prefers-reduced-motion` static convergence
  */
 export function PeripheralPhaserStage({
   route,
@@ -252,7 +354,7 @@ export function PeripheralPhaserStage({
           this.menuBg = this.add.image(width * 0.5, height * 0.5, 'menu-bg').setDepth(0);
           this.hallBg = this.add.image(width * 0.5, height * 0.5, 'hall-bg').setDepth(0).setAlpha(0);
 
-          // Floor procedural multi-ring summoning circle (wrapped in non-rotating perspective container)
+          // Floor procedural multi-ring summoning circle (cathedral & contract ritual only)
           this.circleOuter = this.add.graphics();
           this.circleInner = this.add.graphics();
           this.drawMagicCircle(this.circleOuter, 260, 0xd4af37, 0xdc2626, true);
@@ -262,26 +364,41 @@ export function PeripheralPhaserStage({
             .setDepth(3)
             .setAlpha(0);
 
-          // Foreground 4-hero ensemble with WebGL Hair-Wind + Torso Breathing shader (Canvas fallback supported)
+          // Foreground 4-hero ensemble with localized WebGL subtle idle shader (static Canvas fallback)
           const useWebGLShader = this.renderer.type === Phaser.WEBGL && typeof this.add.shader === 'function';
-          this.heroes = HERO_SPECS.map((spec) => {
-            const handle: HeroHandle = { spec, alpha: spec.targetAlpha };
+          this.heroes = HERO_IDLE_SPECS.map((spec, idx) => {
+            const handle: HeroHandle = {
+              spec,
+              alpha: spec.targetAlpha,
+              blinkTimer: 2.2 + idx * 1.7 + Math.random() * 2.4,
+              blinkProgress: 0,
+              blinking: false,
+            };
             if (useWebGLShader) {
               const shader = this.add
                 .shader(
                   {
-                    name: `HeroAlive_${spec.key}`,
-                    vertexSource: HERO_ALIVE_VERTEX_SHADER,
-                    fragmentSource: HERO_ALIVE_FRAGMENT_SHADER,
+                    name: `HeroSubtleIdle_${spec.key}`,
+                    vertexSource: HERO_IDLE_VERTEX_SHADER,
+                    fragmentSource: HERO_IDLE_FRAGMENT_SHADER,
                     setupUniforms: (setUniform: (name: string, value: unknown) => void) => {
+                      const staticMode = shared.current.reduceMotion || shared.current.speedMultiplier === 0;
                       setUniform('iChannel0', 0);
                       setUniform('uTime', this.elapsed);
                       setUniform('uAlpha', handle.alpha);
                       setUniform('uPhase', spec.phase);
-                      setUniform('uFaceCenter', [spec.faceX, spec.faceYTop]);
-                      setUniform('uHairWind', shared.current.reduceMotion ? 0 : spec.hairWindAmp);
-                      setUniform('uHemWind', shared.current.reduceMotion ? 0 : spec.hemWindAmp);
-                      setUniform('uBreath', shared.current.reduceMotion ? 0 : spec.breathAmp);
+                      setUniform('uFaceLock', spec.faceLock);
+                      setUniform('uHairA', spec.hairZoneA);
+                      setUniform('uHairB', spec.hairZoneB);
+                      setUniform('uRibbon', spec.ribbonZone);
+                      setUniform('uChest', spec.chestZone);
+                      setUniform('uEyeL', spec.eyeLeft);
+                      setUniform('uEyeR', spec.eyeRight);
+                      setUniform('uHairAmp', staticMode ? 0 : spec.hairAmp);
+                      setUniform('uRibbonAmp', staticMode ? 0 : spec.ribbonAmp);
+                      setUniform('uBreathAmp', staticMode ? 0 : spec.breathAmp);
+                      setUniform('uBreathFreq', spec.breathFreq);
+                      setUniform('uBlink', staticMode ? 0 : handle.blinkProgress);
                     },
                   },
                   width * spec.xRatio,
@@ -304,19 +421,18 @@ export function PeripheralPhaserStage({
           // Contract ritual dynamic overlay graphics
           this.contractFx = this.add.graphics().setDepth(8);
 
-          // Subtle atmospheric motes (capped at 36 — restrained Fate embers & mana stardust)
-          for (let i = 0; i < 36; i++) {
-            const isWarm = i % 3 === 0;
-            const color = isWarm ? 0xf59e0b : i % 3 === 1 ? 0xef4444 : 0x7dd3fc;
-            const r = 1.2 + (i % 4) * 0.7;
+          // Ultra-quiet ambient stardust (capped at 14 faint, slow specks so background never competes)
+          for (let i = 0; i < 14; i++) {
+            const color = i % 2 === 0 ? 0xf5d08a : 0x93c5fd;
+            const r = 1.0 + (i % 2) * 0.5;
             const arc = this.add
-              .circle(Math.random() * width, Math.random() * height, r, color, 0.35)
-              .setDepth(7);
+              .circle(Math.random() * width, Math.random() * height, r, color, 0.14)
+              .setDepth(2);
             this.motes.push({
               gfx: arc,
-              vx: (Math.random() - 0.5) * 14,
-              vy: -(10 + Math.random() * 22),
-              baseAlpha: 0.18 + Math.random() * 0.38,
+              vx: (Math.random() - 0.5) * 4.5,
+              vy: -(4 + Math.random() * 7),
+              baseAlpha: 0.07 + Math.random() * 0.11,
               phase: Math.random() * Math.PI * 2,
             });
           }
@@ -386,46 +502,66 @@ export function PeripheralPhaserStage({
         update(_time: number, delta: number) {
           const cur = shared.current;
           const { width, height } = this.scale;
-          const dt = (delta / 1000) * (cur.reduceMotion ? 0 : cur.speedMultiplier);
+          const rawDt = Math.min(delta / 1000, 0.05);
+          const staticMode = cur.reduceMotion || cur.speedMultiplier === 0;
+          const dt = staticMode ? 0 : rawDt * cur.speedMultiplier;
           this.elapsed += dt;
 
           const isMenu = cur.route === 'menu';
           const isContract = cur.route === 'contract';
 
-          // Smooth crossfade between Fuyuki night sky and Cathedral hall (rock-steady, zero mouse shift)
-          const lerpRate = cur.reduceMotion ? 1 : Math.min(1, (delta / 1000) * 4.5);
+          // Smooth crossfade between Fuyuki night sky and Cathedral hall (completely stationary)
+          const lerpRate = cur.reduceMotion ? 1 : Math.min(1, rawDt * 4.5);
           if (this.menuBg && this.hallBg) {
             this.menuBg.alpha = Phaser.Math.Linear(this.menuBg.alpha, isMenu ? 1 : 0, lerpRate);
             this.hallBg.alpha = Phaser.Math.Linear(this.hallBg.alpha, isMenu ? 0 : 1, lerpRate);
           }
 
-          // Foreground 4-hero ensemble: shader-driven hair wind & breathing (Canvas fallback uses subtle scaleY/Y)
-          for (const handle of this.heroes) {
+          // Foreground 4-hero ensemble: localized shader micro-motion + independent low-frequency blinks
+          for (let i = 0; i < this.heroes.length; i++) {
+            const handle = this.heroes[i]!;
             const targetA = isMenu ? handle.spec.targetAlpha : 0;
             handle.alpha = Phaser.Math.Linear(handle.alpha, targetA, lerpRate);
             const visible = handle.alpha > 0.01;
+
+            // Update brief natural blink (4.5-8.5s random interval, ~140ms crisp close-open)
+            if (staticMode || !isMenu) {
+              handle.blinking = false;
+              handle.blinkProgress = 0;
+            } else if (handle.blinking) {
+              handle.blinkTimer += dt;
+              const duration = 0.14;
+              if (handle.blinkTimer >= duration) {
+                handle.blinking = false;
+                handle.blinkProgress = 0;
+                handle.blinkTimer = nextBlinkInterval(i);
+              } else {
+                const t = handle.blinkTimer / duration;
+                handle.blinkProgress = Math.sin(t * Math.PI);
+              }
+            } else {
+              handle.blinkTimer -= dt;
+              if (handle.blinkTimer <= 0) {
+                handle.blinking = true;
+                handle.blinkTimer = 0;
+                handle.blinkProgress = 0;
+              }
+            }
+
             if (handle.shader) {
               handle.shader.setVisible(visible);
             } else if (handle.image) {
+              // Canvas fallback remains strictly static (no whole-image floating/scaling)
               handle.image.setAlpha(handle.alpha);
               handle.image.setVisible(visible);
-              if (visible && !cur.reduceMotion && handle.image.height) {
-                const breath = Math.sin(this.elapsed * 1.65 + handle.spec.phase);
-                const baseScale = (height * handle.spec.heightRatio) / handle.image.height;
-                handle.image.setScale(baseScale * (1 + breath * 0.004), baseScale * (1 + breath * 0.009));
-                handle.image.setPosition(
-                  width * handle.spec.xRatio,
-                  height * handle.spec.yRatio - breath * 2.5,
-                );
-              }
             }
           }
 
-          // Cathedral floor magic circle rotation & contract expansion (flat floor perspective)
+          // Cathedral floor magic circle rotation & contract expansion (non-menu routes only)
           if (this.circleWrapper && this.circleOuter && this.circleInner) {
             const circleTargetAlpha = isMenu ? 0 : isContract ? 0.95 : 0.62;
             this.circleWrapper.alpha = Phaser.Math.Linear(this.circleWrapper.alpha, circleTargetAlpha, lerpRate);
-            if (!cur.reduceMotion && circleTargetAlpha > 0) {
+            if (!staticMode && circleTargetAlpha > 0) {
               const rotMul = isContract ? 2.4 : 1;
               this.circleOuter.rotation += dt * 0.16 * rotMul;
               this.circleInner.rotation -= dt * 0.28 * rotMul;
@@ -439,7 +575,7 @@ export function PeripheralPhaserStage({
           if (this.contractFx) {
             this.contractFx.clear();
             if (isContract && (cur.contractPhase === 'linked' || cur.contractPhase === 'complete')) {
-              const pulse = cur.reduceMotion ? 0.8 : 0.6 + Math.sin(this.elapsed * 5) * 0.25;
+              const pulse = staticMode ? 0.8 : 0.6 + Math.sin(this.elapsed * 5) * 0.25;
               const y = height * 0.44;
               this.contractFx.lineStyle(3, 0xf4d892, pulse);
               this.contractFx.beginPath();
@@ -456,10 +592,10 @@ export function PeripheralPhaserStage({
             }
           }
 
-          // Floating embers / mana stardust
+          // Ultra-quiet ambient stardust (disabled in reduceMotion)
           for (const m of this.motes) {
-            if (cur.reduceMotion) {
-              m.gfx.setAlpha(0.12);
+            if (staticMode) {
+              m.gfx.setAlpha(0);
               continue;
             }
             m.gfx.x += m.vx * dt;
@@ -470,7 +606,7 @@ export function PeripheralPhaserStage({
             }
             if (m.gfx.x < -12) m.gfx.x = width + 12;
             if (m.gfx.x > width + 12) m.gfx.x = -12;
-            m.gfx.setAlpha(m.baseAlpha * (0.65 + 0.35 * Math.sin(this.elapsed * 2 + m.phase)));
+            m.gfx.setAlpha(m.baseAlpha * (0.7 + 0.3 * Math.sin(this.elapsed * 1.4 + m.phase)));
           }
         }
       }
