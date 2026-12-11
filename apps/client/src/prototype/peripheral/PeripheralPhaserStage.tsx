@@ -501,18 +501,19 @@ export function PeripheralPhaserStage({
             this.hallBg.alpha = Phaser.Math.Linear(this.hallBg.alpha, isMenu ? 0 : 1, lerpRate);
           }
 
-          // Distant Mt. Enzo Grail beam calm atmospheric breathing glow
+          // Distant Mt. Enzo Grail beam calm atmospheric breathing glow (multi-step soft feather, zero hard edge)
           if (this.grailBeamGlow) {
             this.grailBeamGlow.clear();
             if (isMenu && !staticMode && (this.menuBg?.alpha ?? 0) > 0.1) {
               const pulse = 0.5 + 0.5 * Math.sin(this.elapsed * 1.15);
-              const gx = width * 0.802;
-              const gy = height * 0.38;
-              const a = (0.04 + pulse * 0.09) * (this.menuBg?.alpha ?? 1);
-              this.grailBeamGlow.fillStyle(0xf5d08a, a * 0.55);
-              this.grailBeamGlow.fillEllipse(gx, gy, width * 0.08, height * 0.28);
-              this.grailBeamGlow.fillStyle(0xfff3c4, a);
-              this.grailBeamGlow.fillEllipse(gx, gy + height * 0.06, width * 0.025, height * 0.14);
+              const gx = width * 0.799;
+              const gy = height * 0.42;
+              const baseA = (0.012 + pulse * 0.022) * (this.menuBg?.alpha ?? 1);
+              for (let step = 5; step >= 1; step--) {
+                const ratio = step / 5;
+                this.grailBeamGlow.fillStyle(0xf5d08a, baseA * (1.2 - ratio * 0.7));
+                this.grailBeamGlow.fillEllipse(gx, gy, width * 0.045 * ratio, height * 0.18 * ratio);
+              }
             }
           }
 
