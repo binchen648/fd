@@ -22,9 +22,9 @@ function productionFiles(root: string): string[] {
     .flatMap(key => manifest[key] ?? []);
 }
 
-export function assertFullPlaytestArchive(root: string, owner: string, migratedId: string): void {
+export function assertFullPlaytestArchive(root: string, owner: string, migratedId: string,
+  playtest = `data/authoring/servants/${owner}.playtest.json`): void {
   const legacy = `data/authoring/servants/${owner}.json`;
-  const playtest = `data/authoring/servants/${owner}.playtest.json`;
   const sources = productionFiles(root);
   expect(sources).not.toContain(legacy);
   expect(sources.filter(path => path === playtest)).toHaveLength(1);

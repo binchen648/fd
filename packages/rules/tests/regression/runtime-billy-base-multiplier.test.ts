@@ -16,7 +16,11 @@ const abilityId=sourceDefinition+'.activate-luck-and-double-base';
 const common={conditions:[],targets:[],cost:[],effects:[],creates:[],ruleModifiers:[],lifecycle:{},responseWindow:{},limit:{},visibility:{},execution:{mode:'automatic',allowedOperations:[]}};
 
 function setup(){
-  const session=createMatchSession({seed:20261118});
+  // This fixture replaces the live cards/runtime, but keeps MatchSession's opening replay.
+  // Keep the pre-admission participants instead of changing them on roster expansion.
+  const session=createMatchSession({seed:20261118, startingServantIds:[
+    'servant.baobhan','servant.molay','servant.robin','servant.ozymandias','servant.arthur','servant.anastasia','servant.boudica',
+  ]});
   const state=session.state;
   const input=structuredClone(billySkill2Archive);
   const loaded=loadAuthoringJson(input);
