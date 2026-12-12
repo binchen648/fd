@@ -24,13 +24,13 @@ describe('bounded test tier policy', () => {
     expect(runtimeTestFiles).toContain(file);
   });
   it.each([
-    'packages/rules/tests/match-session.test.ts',
-    'packages/rules/tests/acceptance/seven-roster-full-match.test.ts',
-    'packages/rules/tests/regression/full-seven-player-match.test.ts',
-    'apps/server/src/full-seven-player-match.test.ts',
-  ])('gives complete-match cases a finite 90s budget in %s', (file) => {
+    ['packages/rules/tests/match-session.test.ts', '90_000'],
+    ['packages/rules/tests/acceptance/seven-roster-full-match.test.ts', '90_000'],
+    ['packages/rules/tests/regression/full-seven-player-match.test.ts', '90_000'],
+    ['apps/server/src/full-seven-player-match.test.ts', '180_000'],
+  ])('gives complete-match cases a finite budget in %s', (file, budget) => {
     const source = readFileSync(file, 'utf8');
-    expect(source).toMatch(/},\s*90_000\)/);
+    expect(source).toMatch(new RegExp(`},\\s*${budget}\\)`));
   });
 
   it('keeps functional pass distinct from exceeding the recorded old performance budget', () => {

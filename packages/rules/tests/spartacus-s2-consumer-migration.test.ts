@@ -1,4 +1,4 @@
-import { assertFrozenArchiveIdentity } from './migration-archive-assertions';
+import { assertFrozenArchiveIdentity, assertFullPlaytestArchive } from './migration-archive-assertions';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -61,8 +61,8 @@ describe('P3 S R100 Spartacus s2 consumer migration', () => {
   it('receives frozen participant powers from the real post-scoring game-loop producer on the played card', () => {
     const state=setup(); expect(play(state).ok).toBe(true); state.round.activePhase='battle'; const result=rules.stepGameLoop(state); expect(result.transition).toEqual({from:'battle',to:'battle'}); const decision=result.nextState.abilityRuntime!.pendingDecision!; expect(decision.interaction).toMatchObject({kind:'combat_opponent_power_vp_reward_v1',battlefieldId:'shinto',opponentIds:['p2','p3'],participantPowers:expect.objectContaining({p1:4,p2:0,p3:0})}); const root=result.nextState.abilityRuntime!.trustedBattleResultSnapshots?.[decision.interaction!.resultId as string]; expect(root?.battleParticipantPowers).toEqual(expect.objectContaining({p1:4,p2:0,p3:0}));
   });
-  it('keeps this frozen identity solely in its standalone archive, outside production', () => {
-    const manifest=readFileSync(resolve(ROOT,'data/packs/fd-playtest-v1/pack.json'),'utf8'); const generated=readFileSync(resolve(ROOT,'data/generated/fd-playtest-v1.content-library.json'),'utf8'); expect(manifest).not.toContain(ID); expect(generated).not.toContain(ID);
+  it('registers full Spartacus without admitting the standalone migration archive', () => {
+    assertFullPlaytestArchive(ROOT, OWNER, ID, 'batch5-evidence/servant.spartacus.candidate.json');
     assertFrozenArchiveIdentity(ROOT, [], { [ID]: 'data/authoring/servants/servant.spartacus.json' });
   });
 });

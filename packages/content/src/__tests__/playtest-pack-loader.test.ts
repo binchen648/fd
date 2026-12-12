@@ -227,7 +227,11 @@ describe('playtest pack loader', () => {
     expect(loaded.eventSets).toHaveLength(1);
     expect(loaded.eventSets[0]!.cardIds).toHaveLength(20);
     expect(loaded.eventCards.filter(card => loaded.eventSets[0]!.cardIds.includes(card.id))).toHaveLength(18);
-    expect(loaded.eventCards).toHaveLength(23);
+    expect(loaded.eventCards).toHaveLength(26);
+    expect(loaded.eventCards.filter(card => card.id.startsWith('event.civilization-ruins.')).map(card => card.id).sort()).toEqual([
+      'event.civilization-ruins.city', 'event.civilization-ruins.harbor', 'event.civilization-ruins.temple',
+    ]);
+    expect(loaded.eventSets[0]!.cardIds.some(id => id.startsWith('event.civilization-ruins.'))).toBe(false);
     expect(new Set(loaded.eventSets[0]!.cardIds).size).toBe(18);
     expect(issues.filter((issue) => issue.blocking)).toEqual([]);
     expect(issues).toContainEqual(expect.objectContaining({

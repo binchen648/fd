@@ -41,8 +41,9 @@ describe('Waxing Moon Ritual event set', () => {
     // Normal deck remains 18 unique definitions; supplemental registration is not deck admission.
     const activeCards = eventCards.filter(card => eventSets[0]!.cardIds.includes(card.id));
     expect(activeCards).toHaveLength(18);
-    expect(eventCards).toHaveLength(23);
+    expect(eventCards).toHaveLength(26);
     expect(eventCards.filter(card => !eventSets[0]!.cardIds.includes(card.id)).map(card => card.id).sort()).toEqual([
+      'event.civilization-ruins.city', 'event.civilization-ruins.harbor', 'event.civilization-ruins.temple',
       'event.moon_holy_grail.cheat_device', 'event.moon_holy_grail.close_quarters',
       'event.moon_holy_grail.core_intrusion', 'event.moon_holy_grail.merged_vortex',
       'event.moon_holy_grail.superior_firepower',
@@ -93,7 +94,12 @@ describe('Waxing Moon Ritual event set', () => {
       expect(printedText?.trim().length, card.id).toBeGreaterThan(0);
       expect(card.timing?.length, card.id).toBeGreaterThan(0);
       expect(card.interactions?.length, card.id).toBeGreaterThan(0);
-      expect(card.effects?.length, card.id).toBeGreaterThan(0);
+      if (card.id.startsWith('event.civilization-ruins.')) {
+        expect(card.printedReward, card.id).toBe(4);
+        expect(eventSets.every(set => !set.cardIds.includes(card.id)), card.id).toBe(true);
+      } else {
+        expect(card.effects?.length, card.id).toBeGreaterThan(0);
+      }
       expect(card.applicableLocations, card.id).toEqual(['deep_mountain', 'new_capital']);
     }
   });
@@ -129,7 +135,11 @@ describe('Waxing Moon Ritual event set', () => {
     for (const entity of [...eventSets, ...eventCards]) {
       expect(entity.source.reviewedAgainstImage).toBe(true);
       expect(entity.source.htmPath).toMatch(/^chm-extract\//);
-      expect(entity.source.imagePath).toMatch(/^chm-extract\/图包\/ScreenShot_/);
+      if (entity.id.startsWith('event.civilization-ruins.')) {
+        expect(entity.source.imagePath).toMatch(/^chm-extract\/图包\/文明废墟[红绿蓝]\.png$/);
+      } else {
+        expect(entity.source.imagePath).toMatch(/^chm-extract\/图包\/ScreenShot_/);
+      }
     }
   });
 });

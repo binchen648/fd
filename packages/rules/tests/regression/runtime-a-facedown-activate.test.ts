@@ -210,7 +210,7 @@ function makeFacedownArchive() {
 function setup() {
   const session = rules.createMatchSession({
     restorePackKind: 'trusted_authoring_fixture',
-    seed: 20261127,
+    seed: 20261127,startingServantIds:['servant.jeanne','servant.kagetora','servant.oberon','servant.tomoe','servant.kintoki','servant.gil','servant.saber'],
     humanPlayerId: 'p1',
     humanPlayerIds: ['p1', 'p2', 'p3'],
   });
