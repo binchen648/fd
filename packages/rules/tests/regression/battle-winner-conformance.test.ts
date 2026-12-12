@@ -125,6 +125,13 @@ describe("Battle Winner conformance Gate B", () => {
       battlefieldId: "shinto",
       battleResult: { winners: ["p1", "p2"], loserIds: ["p3"] },
     });
+    // Shared winners receive the ordinary reward immediately; Artoria must accept her extra +2.
+    expect(scored.players.find((player) => player.id === "p1")).toMatchObject({ vp: 2 });
+    const reward = rules.getLegalActions(scored, "p1").find(a =>
+      a.type === "resolve_response" && a.abilityId === "sc-artoriac-6.gain-vp-if-not-sole-winner");
+    expect(reward).toBeDefined();
+    expect(rules.getLegalActions(scored, "p2")).not.toContainEqual(reward);
+    expect(rules.dispatchAbilityCommand(scored, "p1", reward!).ok).toBe(true);
     expect(scored.players.find((player) => player.id === "p1")).toMatchObject({ vp: 4 });
     expect(scored.players.find((player) => player.id === "p2")).toMatchObject({ vp: 2 });
     expect(scored.players.find((player) => player.id === "p3")).toMatchObject({ vp: 0 });
