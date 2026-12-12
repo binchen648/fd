@@ -4607,6 +4607,29 @@ function canActivateWithAvailableValues(s: GameState, sourceId: string, a: Autho
   if (isAcceptedSpendCounterIgnoreBattleLossAbility(a) &&
       structuredCounterValue(s, card(s, sourceId).controllerPlayerId, str(a.effects[0]?.counterKey)) < 1) return false;
   if (a.execution.mode !== 'automatic') return false;
+  if (a.id === 'servant.nobunaga.skill.sc-nobunaga-2.defeat-zero-non-residual') {
+    const source = card(s, sourceId), declaration = 'sc-nobunaga-2.non-magecraft-debuff';
+    if (definition(s, sourceId)?.abilities.some(candidate => candidate.id === declaration) &&
+        (runtime(s).usedAbilities[phaseAbilityUseKey(s, sourceId, declaration)] !== s.round.roundNumber ||
+         !runtime(s).ongoingEffects.some(effect => effect.sourceCardId === sourceId &&
+           effect.controllerId === source.controllerPlayerId && effect.abilityId === declaration &&
+           effect.startRound === s.round.roundNumber && effect.ruleModifiers.length > 0 && ongoingRetained(s, effect)))) return false;
+  }
+  if (a.kind === 'optional_trigger' && a.targets.some(target => target.selector === 'frozen_battle_opponents')) {
+    const source = card(s, sourceId);
+    const result = frozenTerminalBattle(s, source.controllerPlayerId, event);
+    if (!result?.participantPlayerIds || result.participantPlayerIds.length < 2) return false;
+  }
+  if (a.kind === 'optional_trigger' && (isBattleOpponentCountReward(a) ||
+      isBattleLoserSkillSetAside(a) || isOptionalWinPointsReward(a))) {
+    const source = card(s, sourceId);
+    const result = trustedBattleOutcome(s, event, source.controllerPlayerId, 'win');
+    if (!result || result.battlePhaseResolutionId !== `battle-phase:${s.round.roundNumber}`) return false;
+    if (isBattleOpponentCountReward(a) && !result.battleParticipantIds.some(id => id !== source.controllerPlayerId)) return false;
+    if (isBattleLoserSkillSetAside(a) && !result.loserIds.some(id =>
+        !result.winners.includes(id) && result.battleParticipantIds.includes(id) &&
+        eligibleBattleLoserSkills(s, source.controllerPlayerId, id).length > 0)) return false;
+  }
   if (selectsAttackToClose(a)) {
     const source = card(s, sourceId);
     if (source.ownerPlayerId !== source.controllerPlayerId ||
@@ -14805,6 +14828,11 @@ function executeEffects(s: GameState, ctx: EffectContext, effects: RuleNode[]): 
     resolveEffect(s,ctx,{...effects[0],amount});
     return;
   }
+  if (isOptionalWinPointsReward(a)) {
+    if (trustedBattleOutcome(s, ctx.event, ctx.controllerId, 'win')?.battlePhaseResolutionId === `battle-phase:${s.round.roundNumber}`)
+      executeResolutionEffects(s, ctx, effects);
+    return;
+  }
   if (isBattleOpponentCountReward(a)) {
     const result = trustedBattleOutcome(s, ctx.event, ctx.controllerId, 'win');
     if (!result) return;
@@ -15848,6 +15876,19 @@ function settleRevealedBasicTerminalRemovals(s: GameState): void {
 
 
 
+function isOptionalWinPointsReward(a: AuthoringAbility): boolean {
+  if (a.kind !== 'optional_trigger' || a.activation.trigger !== 'after_controller_wins_battle' ||
+      a.activation.requiresSourceState !== 'active' || a.responseWindow.opens !== 'after_controller_wins_battle' ||
+      a.responseWindow.passBehavior !== 'decline_this_window' || a.effects.length !== 1 ||
+      a.targets.length || a.cost.length || a.creates.length || a.ruleModifiers.length) return false;
+  const effect = a.effects[0]!;
+  if (effect.type !== 'adjust_victory_points' || effect.player !== 'controller') return false;
+  if (effect.amount === 4) return a.conditions.length === 1 && a.conditions[0]?.type === 'controller_won_battle';
+  return effect.amount === 2 && a.conditions.length === 2 &&
+    a.conditions.some(condition => condition.type === 'controller_won_battle') &&
+    a.conditions.some(condition => condition.type === 'not' && node(condition.condition).type === 'controller_sole_winner');
+}
+
 function trustedBattleOutcome(s: GameState, event: AbilityEvent | undefined, playerId: string, outcome: 'win' | 'lose') {
   const trigger = outcome === 'win' ? 'after_controller_wins_battle' : 'after_controller_loses_battle';
   if (event?.type !== trigger || event.playerId !== playerId || !event.resultId) return undefined;
@@ -15868,6 +15909,14 @@ function trustedScoredEventCountOutcome(s: GameState, event: AbilityEvent | unde
   return proof;
 }
 
+function eligibleBattleLoserSkills(s: GameState, issuerId: string, loserId: string): CardInstance[] {
+  if (!s.players.some(p => p.id === loserId && p.status === 'active') ||
+      isProtectedFromOpponentEffects(s, loserId, issuerId)) return [];
+  return s.cards.filter(c => c.zone === 'skill' && c.ownerPlayerId === loserId && c.controllerPlayerId === loserId &&
+    definition(s,c.instanceId)?.cardType === 'servant_skill' && !active(s,c.instanceId) &&
+    !runtime(s).cardState[c.instanceId]?.temporaryAttack && !protectedOpponentCard(s,c,issuerId));
+}
+
 function setAsideBattleLoserSkills(s: GameState, ctx: EffectContext): void {
   const r = runtime(s), source = card(s,ctx.sourceCardId);
   const issuer = player(s, ctx.controllerId);
@@ -15877,12 +15926,8 @@ function setAsideBattleLoserSkills(s: GameState, ctx: EffectContext): void {
       source.zone !== 'attack_area' || source.ownerPlayerId !== issuer.id || source.controllerPlayerId !== issuer.id ||
       !active(s,source.instanceId) || r.cardState[source.instanceId]?.faceDown) return;
   for (const loserId of new Set(result.loserIds)) {
-    if (result.winners.includes(loserId) || !result.battleParticipantIds.includes(loserId) ||
-        !s.players.some(p => p.id === loserId && p.status === 'active') ||
-        isProtectedFromOpponentEffects(s,loserId,issuer.id)) continue;
-    const options = s.cards.filter(c => c.zone === 'skill' && c.ownerPlayerId === loserId && c.controllerPlayerId === loserId &&
-      definition(s,c.instanceId)?.cardType === 'servant_skill' && !active(s,c.instanceId) &&
-      !r.cardState[c.instanceId]?.temporaryAttack && !protectedOpponentCard(s,c,issuer.id));
+    if (result.winners.includes(loserId) || !result.battleParticipantIds.includes(loserId)) continue;
+    const options = eligibleBattleLoserSkills(s, issuer.id, loserId);
     const [targetCardId] = pickRandom(s,options.map(c => c.instanceId),1);
     if (!targetCardId || moveCard(s,targetCardId,'removed_from_game') !== 1) continue;
     (r.battleLoserSetAsideSkills ??= []).push({

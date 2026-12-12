@@ -23443,12 +23443,10 @@
           },
           {
             "id": "sc-artoriac-6.gain-vp-if-not-sole-winner",
-            "kind": "forced_trigger",
+            "kind": "optional_trigger",
             "printedClause": "战斗阶段：如果你赢得战斗且不是单独获胜，获得2点战果。",
             "activation": {
-              "phase": "combat",
-              "trigger": "after_battle_result_determined",
-              "opens": "immediate",
+              "trigger": "after_controller_wins_battle",
               "requiresSourceState": "active"
             },
             "conditions": [
@@ -23475,6 +23473,7 @@
             "creates": [],
             "lifecycle": {},
             "responseWindow": {
+              "opens": "after_controller_wins_battle",
               "order": "turn_order",
               "passBehavior": "decline_this_window"
             },
@@ -33677,13 +33676,17 @@
           },
           {
             "id": "goddess-smile-win-reward",
-            "kind": "forced_trigger",
+            "kind": "optional_trigger",
             "printedClause": "战斗阶段：若你赢得一场战斗，获得4点战果",
             "activation": {
               "trigger": "after_controller_wins_battle",
               "requiresSourceState": "active"
             },
-            "conditions": [],
+            "conditions": [
+              {
+                "type": "controller_won_battle"
+              }
+            ],
             "targets": [],
             "effects": [
               {
@@ -33697,6 +33700,7 @@
             "creates": [],
             "lifecycle": {},
             "responseWindow": {
+              "opens": "after_controller_wins_battle",
               "order": "turn_order",
               "passBehavior": "decline_this_window"
             },
@@ -42695,7 +42699,7 @@
           },
           {
             "id": "sc-scathach-2.death-omen-victory",
-            "kind": "forced_trigger",
+            "kind": "optional_trigger",
             "printedClause": "死兆-战斗阶段：若你获胜，你每有一名交战对手，便获得1点战果。",
             "activation": {
               "trigger": "after_controller_wins_battle",
@@ -42721,6 +42725,7 @@
             "creates": [],
             "lifecycle": {},
             "responseWindow": {
+              "opens": "after_controller_wins_battle",
               "order": "turn_order",
               "passBehavior": "decline_this_window"
             },
@@ -45426,11 +45431,10 @@
         "abilities": [
           {
             "id": "sc-cu-3.gouging-soaring-spear",
-            "kind": "forced_trigger",
+            "kind": "optional_trigger",
             "printedClause": "战斗阶段：战斗阶段结束后，每与一名对手进行了战斗便获得1点战果。若你获得胜利，每名交战对手失去该数量的战果。",
             "activation": {
               "trigger": "after_battle_ended",
-              "opens": "immediate",
               "requiresSourceState": "active"
             },
             "conditions": [],
@@ -45487,6 +45491,7 @@
             "creates": [],
             "lifecycle": {},
             "responseWindow": {
+              "opens": "after_battle_ended",
               "order": "turn_order",
               "passBehavior": "decline_this_window"
             },
@@ -57252,7 +57257,7 @@
           },
           {
             "id": "sc-diarmuid-1.set-aside",
-            "kind": "forced_trigger",
+            "kind": "optional_trigger",
             "printedClause": "战斗阶段：若你赢得战斗，所有因此战败的从者随机移除一张未激活的技能牌。当你被淘汰时，他们重新获得该技能。",
             "activation": {
               "trigger": "after_controller_wins_battle",
@@ -57279,6 +57284,7 @@
             "creates": [],
             "lifecycle": {},
             "responseWindow": {
+              "opens": "after_controller_wins_battle",
               "order": "turn_order",
               "passBehavior": "decline_this_window"
             },
@@ -75027,11 +75033,11 @@
       "master.maiya": "master.maiya.command-spell",
       "master.irisviel": "master.irisviel.command-spell"
     },
-    "definitionHash": "15e54741e46b9997f2cc61a6056758b92395666f2d056cdddd7ba9d5d2ebd374",
+    "definitionHash": "e7726f504ac89426e7b83c62fb574b03108751e6572bb655691e2df2e31fe1d0",
     "contentIdentity": {
       "packId": "fd-playtest-v1",
       "version": 1,
-      "definitionHash": "15e54741e46b9997f2cc61a6056758b92395666f2d056cdddd7ba9d5d2ebd374"
+      "definitionHash": "e7726f504ac89426e7b83c62fb574b03108751e6572bb655691e2df2e31fe1d0"
     },
     "sourceMap": {
       "master.kayneth.skill.double-master": {
