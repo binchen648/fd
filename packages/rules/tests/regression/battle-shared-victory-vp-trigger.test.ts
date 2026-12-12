@@ -31,7 +31,10 @@ function setup(active = true) {
   state.round.activePhase = 'battle';
   state.players[0]!.servantCardId = raw.id;
   state.players[0]!.vp = 4;
-  rules.initializeAbilityRuntime(state, rules.loadAuthoringJson(raw), { seed: 1414 });
+  const pack = rules.loadAuthoringJson(raw);
+  const definition = pack.cards['servant.artoriac.skill.sc-artoriac-6']!;
+  definition.abilities = definition.abilities.map(a => a.id === ABILITY_ID ? { ...synthetic(), id: ABILITY_ID } : a);
+  rules.initializeAbilityRuntime(state, pack, { seed: 1414 });
   state.cards.push({
     instanceId: SOURCE_ID,
     definitionId: 'servant.artoriac.skill.sc-artoriac-6',
@@ -74,6 +77,9 @@ function twoBattlefieldSharedWinnerSession() {
     else delete player.locationId;
   }
   state.players.find((player) => player.id === 'p1')!.servantCardId = raw.id;
+  const pack = rules.loadAuthoringJson(raw);
+  state.abilityRuntime!.pack.cards['servant.artoriac.skill.sc-artoriac-6'] =
+    pack.cards['servant.artoriac.skill.sc-artoriac-6']!;
   for (const card of state.cards) {
     if (card.zone === 'field' || card.zone === 'attack_area') {
       card.zone = 'discard';
@@ -153,7 +159,12 @@ describe('P3-B14 shared-victory VP trigger', () => {
 
     expect(scoringReceiptsAtBarrier).toBe(2);
     expect(vpAtBarrier).toBe(2);
-    expect(vpAtSharedResultDispatch).toBe(4);
+    expect(vpAtSharedResultDispatch).toBe(2);
+    expect(session.state.players.find((player) => player.id === 'p1')!.vp).toBe(2);
+    const response = rules.getLegalActions(session.state, 'p1').find(a =>
+      a.type === 'resolve_response' && a.abilityId === ABILITY_ID)!;
+    expect(response).toBeDefined();
+    expect(rules.dispatchAbilityCommand(session.state, 'p1', response).ok).toBe(true);
     expect(session.state.players.find((player) => player.id === 'p1')!.vp).toBe(4);
     expect(session.state.abilityRuntime!.events).toContainEqual(expect.objectContaining({
       type: 'victory_points_adjusted', playerId: 'p1', abilityId: ABILITY_ID,

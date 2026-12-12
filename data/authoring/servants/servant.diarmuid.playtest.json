@@ -55,7 +55,7 @@
         },
         {
           "id": "sc-diarmuid-1.set-aside",
-          "kind": "forced_trigger",
+          "kind": "optional_trigger",
           "activation": {
             "trigger": "after_controller_wins_battle",
             "requiresSourceState": "active"
@@ -78,7 +78,12 @@
             "mode": "automatic",
             "allowedOperations": []
           },
-          "printedClause": "战斗阶段：若你赢得战斗，所有因此战败的从者随机移除一张未激活的技能牌。当你被淘汰时，他们重新获得该技能。"
+          "printedClause": "战斗阶段：若你赢得战斗，所有因此战败的从者随机移除一张未激活的技能牌。当你被淘汰时，他们重新获得该技能。",
+          "responseWindow": {
+            "opens": "after_controller_wins_battle",
+            "order": "turn_order",
+            "passBehavior": "decline_this_window"
+          }
         }
       ],
       "source": {

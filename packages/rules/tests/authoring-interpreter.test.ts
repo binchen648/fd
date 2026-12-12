@@ -189,8 +189,28 @@ describe('Artoria Caster authoring vertical slice', () => {
     expect(s.players[0]!.mana).toBe(12); expect(s.players[0]!.vp).toBe(mana === 12 ? 2 : 0);
   });
   it.each([['p1'], ['p2'], ['p1', 'p2']])('16. destiny rewards shared wins only: %s', (...winners) => {
-    const s = setup(); const c = add(s, 5); play(s, c); battle(s, winners);
-    expect(s.players[0]!.vp).toBe(winners.includes('p1') && winners.length > 1 ? 2 : 0);
+    const s = setup(); const c = add(s, 5); expect(play(s, c).ok).toBe(true);
+    rules.advanceAbilityPhase(s, 'battle');
+    const battlePhaseResolutionId = `battle-phase:${s.round.roundNumber}`;
+    const battleId = `${battlePhaseResolutionId}:battle:shinto:1`;
+    const resultId = `${battleId}:result`;
+    const battleParticipantIds = s.players.map(p => p.id);
+    rules.processAbilityEvent(s, {
+      id: resultId, resultId, type: 'after_battle_result_determined',
+      battlePhaseResolutionId, battleId, battlefieldId: 'shinto', battleParticipantIds,
+      battleResult: { winners, loserIds: battleParticipantIds.filter(id => !winners.includes(id)) },
+    });
+    const isSharedWin = winners.includes('p1') && winners.length > 1;
+    expect(s.players[0]!.vp).toBe(0);
+    const reward = rules.getLegalActions(s, 'p1').find(a =>
+      a.type === 'resolve_response' && a.abilityId === 'sc-artoriac-6.gain-vp-if-not-sole-winner');
+    if (isSharedWin) {
+      expect(reward).toBeDefined();
+      expect(rules.dispatchAbilityCommand(s, 'p1', reward!).ok).toBe(true);
+    } else {
+      expect(reward).toBeUndefined();
+    }
+    expect(s.players[0]!.vp).toBe(isSharedWin ? 2 : 0);
   });
   it('fails closed on unmapped effects, formulas and execution flags', () => {
     const broken = structuredClone(raw); broken.cards[0].abilities[1].effects = [{ type: 'unknown_effect' }];

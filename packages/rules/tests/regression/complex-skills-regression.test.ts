@@ -501,7 +501,7 @@ describe('complex servant skill regressions', () => {
     expect(state.cards.filter((card) => card.zone === 'removed_from_game')).toHaveLength(1);
   });
 
-  it('keeps Artoria Caster sword, star, recon, respite, and destiny branches fully automatic', () => {
+  it('keeps Artoria Caster sword, star, recon, and respite working, and confirms the shared-win reward', () => {
     const raw = archive('data/authoring/servants/servant.artoriac.json');
     const state = setup(raw, { servantId: raw.id });
     const sword = add(state, 'servant.artoriac.skill.sc-artoriac-1', 'skill');
@@ -558,14 +558,32 @@ describe('complex servant skill regressions', () => {
 
     rules.advanceAbilityPhase(state, 'action', 4);
     state.round.prioritySeat = 1;
+    for (const player of state.players.slice(0, 3)) player.locationId = 'shinto';
     expect(play(state, destiny).ok).toBe(true);
     rules.advanceAbilityPhase(state, 'battle');
     rules.processAbilityEvent(state, {
-      id: 'caster-shared-win',
+      id: 'battle-phase:4:battle:shinto:1:result',
+      resultId: 'battle-phase:4:battle:shinto:1:result',
       type: 'after_battle_result_determined',
-      playerId: 'p1',
+      battlePhaseResolutionId: 'battle-phase:4',
+      battleId: 'battle-phase:4:battle:shinto:1',
+      battlefieldId: 'shinto',
+      battleParticipantIds: ['p1', 'p2', 'p3'],
       battleResult: { winners: ['p1', 'p2'], loserIds: ['p3'] },
     });
+    expect(state.players[0]!.vp).toBe(4);
+    const pilgrim = rules.getLegalActions(state, 'p1').find(a =>
+      a.type === 'resolve_response' && a.abilityId === 'sc-artoriac-4.unique-passive-luck-on-win');
+    expect(pilgrim?.type).toBe('resolve_response');
+    if (pilgrim?.type !== 'resolve_response') throw new Error('Expected the Pilgrim response first');
+    expect(rules.dispatchAbilityCommand(state, 'p1', {
+      type: 'decline_this_window', windowId: pilgrim.windowId,
+    }).ok).toBe(true);
+    expect(state.players[0]!.vp).toBe(4);
+    const reward = rules.getLegalActions(state, 'p1').find(a =>
+      a.type === 'resolve_response' && a.abilityId === 'sc-artoriac-6.gain-vp-if-not-sole-winner');
+    expect(reward).toBeDefined();
+    expect(rules.dispatchAbilityCommand(state, 'p1', reward!).ok).toBe(true);
     expect(state.players[0]!.vp).toBe(6);
   });
 

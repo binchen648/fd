@@ -84,11 +84,16 @@
         },
         {
           "id": "sc-scathach-2.death-omen-victory",
-          "kind": "forced_trigger",
+          "kind": "optional_trigger",
           "printedClause": "死兆-战斗阶段：若你获胜，你每有一名交战对手，便获得1点战果。",
           "activation": {
             "trigger": "after_controller_wins_battle",
             "requiresSourceState": "active"
+          },
+          "responseWindow": {
+            "opens": "after_controller_wins_battle",
+            "order": "turn_order",
+            "passBehavior": "decline_this_window"
           },
           "conditions": [
             {

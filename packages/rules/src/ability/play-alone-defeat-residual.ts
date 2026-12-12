@@ -104,7 +104,17 @@ export function terminalBattleOpponentCount(state: GameState, controllerId: stri
 /** The phase terminal records actual participants even after their locations change. */
 export function frozenTerminalBattle(state: GameState, controllerId: string, event?: AbilityEvent) {
   const runtime = state.abilityRuntime;
-  const terminal = runtime?.pendingBattleTerminalEvent;
+  const response = runtime?.responseWindows.find(window => window.controllerId === controllerId &&
+    window.event === event && window.choices.some(choice => {
+      const source = state.cards.find(instance => instance.instanceId === choice.cardInstanceId);
+      return source?.controllerPlayerId === controllerId && runtime.pack.cards[source.definitionId]?.abilities.some(ability =>
+        ability.id === choice.abilityId && ability.kind === 'optional_trigger' &&
+        ability.activation.trigger === 'after_battle_ended' && ability.targets.some(target =>
+          target.type === 'player' && target.selection === 'all' && target.selector === 'frozen_battle_opponents'));
+    }));
+  // The session clears the pending terminal after dispatch. An extant owner response
+  // retains that same immutable event until it is accepted or declined.
+  const terminal = runtime?.pendingBattleTerminalEvent ?? response?.event;
   const phaseId = 'battle-phase:' + state.round.roundNumber;
   if (event?.type !== 'after_battle_ended' || terminal?.type !== event.type ||
       event.id !== terminal.id || event.battlePhaseResolutionId !== phaseId ||
