@@ -30,9 +30,13 @@ export const BRADAMANTE_SHIELD_CARD = 'servant.bradamante.skill.sc-bradamante-3'
 export const BRADAMANTE_SHIELD_ENVIRONMENT = 'sc-bradamante-3.prevent-positive-environment';
 export const BRADAMANTE_SHIELD_EFFECT = 'prevent_positive_environment_attack_power';
 
+export const bradamanteShieldCommitKey = (source: string, controller: string) =>
+  'bradamante-shield:' + JSON.stringify([source,controller]);
+
 export function isBradamanteShieldEnvironment(cardId: string, a: AuthoringAbility): boolean {
-  return cardId === BRADAMANTE_SHIELD_CARD && a.id === BRADAMANTE_SHIELD_ENVIRONMENT && a.kind === 'passive' &&
-    Object.keys(a.activation).length === 1 && a.activation.requiresSourceState === 'active' &&
+  return cardId === BRADAMANTE_SHIELD_CARD && a.id === BRADAMANTE_SHIELD_ENVIRONMENT && a.kind === 'phase_action' &&
+    Object.keys(a.activation).length === 3 && a.activation.requiresSourceState === 'active' &&
+    a.activation.phase === 'combat' && a.activation.opens === 'controller_combat_action_window' &&
     !a.targets.length && !a.conditions.length && !a.cost.length && !a.creates.length && !a.ruleModifiers.length && !a.bindings?.length &&
     !Object.keys(a.limit).length && !Object.keys(a.lifecycle).length && !Object.keys(a.visibility).length &&
     Object.keys(a.responseWindow).every(key => ['order','passBehavior'].includes(key)) &&
@@ -1998,11 +2002,12 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
         const ability = nodes(raw.abilities).find(candidate => candidate.id === abilityId);
         const activation = node(ability?.activation);
         if (cardId !== 'servant.kotarou.skill.sc-kotarou-3' || abilityId !== 'sc-kotarou-3.offer-stratagem' ||
-            ability?.kind !== 'forced_trigger' || activation.trigger !== 'on_card_played' ||
+            ability?.kind !== 'phase_action' || activation.phase !== 'action' ||
+            activation.opens !== 'controller_action_window' || Object.keys(activation).length !== 3 ||
             activation.requiresSourceState !== 'active' || !path.includes('effects') || Object.keys(n).length !== 1 ||
             nodes(ability?.effects).length !== 1 || nodes(ability?.targets).length || nodes(ability?.cost).length ||
             nodes(ability?.creates).length || nodes(ability?.ruleModifiers).length || str(node(ability?.execution).mode || 'automatic') !== 'automatic') {
-          issue(path, 'Stratagem offer belongs to the exact Kotarou play trigger', abilityId);
+          issue(path, 'Stratagem offer belongs to the exact Kotarou action-phase activation', abilityId);
         }
       }
       if (n.type === 'kotarou_used_presence_concealment') {
@@ -2076,11 +2081,14 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
           molay_pilgrimage_close:[1,'sc-molay-1.pre-combat-close','controller_combat_action_window','residual','effects'],
           molay_special_penalty:[1,'sc-molay-1.special-penalty','','phase_action','effects'],
           molay_friday_after_loss:[2,'sc-molay-2.friday-defeat','after_controller_loses_battle','forced_trigger','effects'],
-          molay_friday_preparation:[2,'sc-molay-2.preparation','phase_changed','residual','effects'],
+          molay_friday_preparation:[2,'sc-molay-2.preparation','','phase_action','effects'],
           molay_tempt_location:[3,'sc-molay-3.temptation','','phase_action','effects'],
         }[str(n.type)]!;
         if (cardId!==base+expected[0] || abilityId!==expected[1] || str(activation.trigger)!==expected[2] ||
             ability?.kind!==expected[3] || !path.includes(String(expected[4])) || Object.keys(n).length!==1 ||
+            (n.type==='molay_friday_preparation' && (Object.keys(activation).length!==3 ||
+              activation.phase!=='preparation' || activation.opens!=='controller_action_window' ||
+              activation.requiresSourceState!=='active')) ||
             nodes(ability?.effects).length!==1 || nodes(ability?.cost).length || nodes(ability?.creates).length ||
             nodes(ability?.ruleModifiers).length || str(node(ability?.execution).mode||'automatic')!=='automatic' ||
             (expected[4]==='effects' && nodes(ability?.targets).length)) {
@@ -2941,7 +2949,7 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
       }
       if ((id === BRADAMANTE_SHIELD_ENVIRONMENT || candidateAbility.effects.some(e => e.type === BRADAMANTE_SHIELD_EFFECT)) &&
           !isBradamanteShieldEnvironment(cardId,candidateAbility))
-        issue('effects', 'Unsupported Bradamante environment-power passive', id);
+        issue('effects', 'Unsupported Bradamante environment-power combat action', id);
       if (containsDeckRecycleReplayGrowthPrivilegedNode(candidateAbility) && !isAcceptedDeckRecycleReplayGrowthAbility(candidateAbility)) {
         issue('effects', 'Unsupported deck recycle/replay/growth semantic shape', id);
       }

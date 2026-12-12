@@ -100,7 +100,7 @@ import type {
   SafeEvent,
 } from './ability/types';
 import {
-  createTezcatS2BattlePlanner, isTezcatS2SessionSource, TEZCAT_S2_ABILITY_ID,
+  createTezcatS2BattlePlanner, isTezcatS2SessionSource, hasTezcatS2OptIn, TEZCAT_S2_ABILITY_ID,
   type TezcatS2PrivateCheckpoint, type TezcatS2ResolutionPlanRow, type TezcatS2TrustedBattle,
 } from './ability/tezcat-secret-battle-plan';
 import { CARMILLA_DEPLOYMENT_ABILITY, CARMILLA_DEPLOYMENT_DECLINE, CARMILLA_DEPLOYMENT_OPTION,
@@ -2617,7 +2617,8 @@ function tezcatS2ResolutionBattle(state: GameState, battlefieldId: LocationId): 
   const ids = participants.map((p) => p.playerId);
   const source = state.cards.filter(c => c.zone === 'attack_area' && c.visibility.scope === 'public' &&
     ids.includes(c.controllerPlayerId) && r.cardState[c.instanceId]?.active === true &&
-    r.cardState[c.instanceId]?.faceDown === false && isTezcatS2SessionSource(r.pack.cards[c.definitionId]));
+    r.cardState[c.instanceId]?.faceDown === false && hasTezcatS2OptIn(state,c.instanceId) &&
+    isTezcatS2SessionSource(r.pack.cards[c.definitionId]));
   if (source.length > 1) throw new Error('Overlapping Tezcat S2 sources require an explicit ordering contract');
   if (source.length !== 1) return;
   return {
@@ -2835,8 +2836,10 @@ export class MatchSession {
       }
     }
     if (golemCloseChoice && !this.hasPendingInteraction(this.state)) this.advanceToNextDecision();
+    const tezcatOptIn = result.ok && command.type==='activate_ability' && command.abilityId===TEZCAT_S2_ABILITY_ID;
+    if (tezcatOptIn) this.ensureTezcatS2OwnerBattleTurn();
     if (result.ok) this.checkpoint(`${playerId}:${command.type}`);
-    return { ...result, view: resolvingReveal || openingDeckReplacement || respondingToEventChallenge || golemCloseChoice ? this.projectAbilityView(playerId) : this.projectSessionView(result.view) };
+    return { ...result, view: resolvingReveal || openingDeckReplacement || respondingToEventChallenge || golemCloseChoice || tezcatOptIn ? this.projectAbilityView(playerId) : this.projectSessionView(result.view) };
   }
 
   dispatchPlayerCommand(playerId: string, command: AbilityCommand): DispatchResult {
@@ -3224,6 +3227,7 @@ export class MatchSession {
     for (let attempt = 0; attempt < (actionPhase ? this.state.cards.length + this.maxActionsPerPlayer + 3 : this.maxActionsPerPlayer); attempt++) {
       const actions = [...this.legalDeploymentActions(playerId), ...getLegalActions(this.state, playerId)].filter((action) => ['deploy_player', 'play_card', 'activate_ability'].includes(action.type) ||
         actionPhase && ['skip_normal_move', 'stage_attack_card', 'confirm_staged_attack', 'complete_empty_regular_play'].includes(action.type))
+        .filter(action => action.type!=='activate_ability'||action.abilityId!==TEZCAT_S2_ABILITY_ID)
         .filter(action => !actionPhase || optionalActions < this.maxActionsPerPlayer || ['skip_normal_move', 'stage_attack_card', 'confirm_staged_attack', 'complete_empty_regular_play'].includes(action.type));
       hadAnyAction ||= actions.length > 0;
       const action = chooseAiAction(actions);
@@ -4739,7 +4743,8 @@ export class MatchSession {
     const runtime = this.state.abilityRuntime!;
     const candidateSources = this.state.cards.filter(c => c.controllerPlayerId === owner.id &&
       c.zone === 'attack_area' && c.visibility.scope === 'public' && runtime.cardState[c.instanceId]?.active === true &&
-      runtime.cardState[c.instanceId]?.faceDown === false && isTezcatS2SessionSource(runtime.pack.cards[c.definitionId]));
+      runtime.cardState[c.instanceId]?.faceDown === false && hasTezcatS2OptIn(this.state,c.instanceId) &&
+      isTezcatS2SessionSource(runtime.pack.cards[c.definitionId]));
     if (!candidateSources.length) return true;
     let battle: TezcatS2TrustedBattle | undefined;
     try { battle = tezcatS2ResolutionBattle(this.state, owner.locationId); }

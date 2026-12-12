@@ -71,7 +71,8 @@ export function isAcceptedCombatOpponentPowerVpRewardAbility(
   }
   const effects = nodes(raw.effects);
   if (effects.length !== 1 || effects[0]!.type !== COMBAT_OPPONENT_POWER_VP_REWARD_EFFECT ||
-      !exactKeys(effects[0]!, ['type'])) return false;
+      !exactKeys(effects[0]!, ['type', 'optional']) ||
+      (effects[0]!.optional !== undefined && effects[0]!.optional !== true)) return false;
 
   const lifecycle = node(raw.lifecycle);
   if (!exactKeys(lifecycle, ['duration']) || lifecycle.duration !== 'while_active') return false;

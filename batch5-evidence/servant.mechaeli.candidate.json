@@ -260,7 +260,7 @@
         },
         {
           "id": "sc-mechaeli-2.uncontested-win",
-          "kind": "forced_trigger",
+          "kind": "optional_trigger",
           "printedClause": "战斗阶段：若你在未交战的情况下赢得战斗胜利，获得4点战果。",
           "activation": {
             "trigger": "after_controller_wins_battle",
@@ -278,6 +278,9 @@
               "amount": 4
             }
           ],
+          "responseWindow": {
+            "opens": "after_controller_wins_battle"
+          },
           "execution": {
             "mode": "automatic",
             "allowedOperations": []

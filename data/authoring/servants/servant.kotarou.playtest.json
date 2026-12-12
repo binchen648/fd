@@ -323,10 +323,11 @@
       "abilities": [
         {
           "id": "sc-kotarou-3.offer-stratagem",
-          "kind": "forced_trigger",
+          "kind": "phase_action",
           "printedClause": "被动/行动阶段：按回合顺位，每名玩家可以暗置打出一张手牌作为【策】。",
           "activation": {
-            "trigger": "on_card_played",
+            "phase": "action",
+            "opens": "controller_action_window",
             "requiresSourceState": "active"
           },
           "conditions": [],

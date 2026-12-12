@@ -4,9 +4,9 @@ import {readFileSync} from 'node:fs';
 import {createMatchSession,restoreMatchSession} from '../../src/match-session';
 import * as rules from '../../src/index';
 import {advanceAbilityPhase,initializeActionTurns} from '../../src/ability/interpreter';
-import {TEZCAT_S2_SOURCE_ID,isTezcatS2SessionSource} from '../../src/ability/tezcat-secret-battle-plan';
+import {TEZCAT_S2_ABILITY_ID,TEZCAT_S2_SOURCE_ID,isTezcatS2SessionSource} from '../../src/ability/tezcat-secret-battle-plan';
 
-it('opens the exact portable Tezcat in an actual seven-seat Session, pays to play S2, and restores the solo secret choice',()=>{
+it.each([false,true])('opens the exact portable Tezcat in a seven-seat Session and can skip or authorize the secret choice (activate: %s)',activate=>{
  const id='servant.tezcat';
  const config={seed:20261205,startingServantIds:[id,'servant.artoriac','servant.artoria-alt','servant.achilles','servant.drake','servant.euryale','servant.tomoe'],
    humanPlayerIds:Array.from({length:7},(_,i)=>'p'+(i+1)),persistenceSecret:'tezcat-authored-solo-test-20261205'};
@@ -42,11 +42,34 @@ it('opens the exact portable Tezcat in an actual seven-seat Session, pays to pla
  expect(room.state.abilityRuntime!.cardState[s2.instanceId]).toMatchObject({paidManaOnPlay:2,active:true});
  advanceAbilityPhase(room.state,'battle',room.state.round.roundNumber);
  room.state.round.prioritySeat=owner.seat;
+ const opponent=room.state.players.find(p=>p.id!==owner.id)!;
+ const next=room.state.cards.find(c=>c.ownerPlayerId===owner.id&&c.zone==='deck')!;
+ const rng=room.state.abilityRuntime!.randomState;
+ const command={type:'activate_ability' as const,cardInstanceId:s2.instanceId,abilityId:TEZCAT_S2_ABILITY_ID};
  expect(room.runUntilHumanInputOrStop()).toBe('human_input');
+ expect(room.getPlayerView(owner.id).pendingDecision).toBeUndefined();
+ expect(room.getPlayerView(owner.id).legalActions).toContainEqual(command);
+ expect(room.getPlayerView(opponent.id).legalActions).not.toContainEqual(command);
+ expect(room.state.abilityRuntime!.randomState).toBe(rng);
+ room=restoreMatchSession(room.serializeSession(),config);
+ expect(room.dispatchPlayerAction(opponent.id,command).ok).toBe(false);
+ if(!activate){
+   expect(room.runAiTurn(owner.id)).toBeUndefined();
+   expect(room.getPlayerView(owner.id).pendingDecision).toBeUndefined();
+   ok(room.passPriority(owner.id));
+   expect(room.state.abilityRuntime!.randomState).toBe(rng);
+   for(let i=0;i<7&&room.state.round.activePhase==='battle';i++){
+     const p=room.state.players.find(p=>p.seat===room.state.round.prioritySeat)!;ok(room.passPriority(p.id));
+   }
+   expect(room.battleHistory.find(b=>b.battlefieldId==='miyama_town')?.winnerPlayerIds).toEqual([owner.id]);
+   expect(room.state.cards.find(c=>c.instanceId===next.instanceId)?.zone).not.toBe('removed_from_game');
+   expect(room.state).not.toHaveProperty('modeState.tezcatS2Private');
+   return;
+ }
+ const result=room.dispatchPlayerAction(owner.id,command);
+ ok(result);expect(result.view.pendingDecision?.candidates).toContain('tezcat-x:1');
  let pending=room.getPlayerView(owner.id).pendingDecision!;
  expect(pending?.candidates).toContain('tezcat-x:1');
- const next=room.state.cards.find(c=>c.ownerPlayerId===owner.id&&c.zone==='deck')!;
- const opponent=room.state.players.find(p=>p.id!==owner.id)!;
  expect(room.getPlayerView(opponent.id).pendingDecision).toBeUndefined();
  expect(room.getClientProjection('spectator').interactionWindows.some(w=>w.id===pending.id)).toBe(false);
  room=restoreMatchSession(room.serializeSession(),config);

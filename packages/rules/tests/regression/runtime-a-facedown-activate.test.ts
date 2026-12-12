@@ -315,6 +315,8 @@ describe('A-FACEDOWN-ACTIVATE: Leonidas S3, Kotarou S2/S3, Hijikata S2/S3 primit
     act('p1', { type: 'stage_attack_card', cardInstanceId: 'c-kot-s3' });
     act('p1', { type: 'stage_attack_card', cardInstanceId: 'c-pair' });
     act('p1', { type: 'confirm_staged_attack' });
+    expect(state.abilityRuntime!.pendingDecision).toBeUndefined();
+    act('p1', { type: 'activate_ability', cardInstanceId: 'c-kot-s3', abilityId: 'sc-kotarou-3.offer-stratagem' });
     for (const [chooser, selection] of [['p1', ['c-p1-plan']], ['p2', ['c-p2-plan']], ['p3', []], ['p4', ['c-p4-plan']]] as const) {
       const decision = state.abilityRuntime!.pendingDecision!;
       expect(decision?.controllerId).toBe(chooser);

@@ -244,10 +244,15 @@
         },
         {
           "id": "sc-ereshkigal-2.self-exempt",
-          "kind": "passive",
+          "kind": "phase_action",
           "printedClause": "被动/行动阶段：埃列什基伽勒不受【冥界佑护】的影响。",
           "activation": {
-            "trigger": "when_power_calculation_applied"
+            "phase": "action",
+            "opens": "controller_action_window",
+            "requiresSourceState": "active"
+          },
+          "lifecycle": {
+            "duration": "this_round"
           },
           "ruleModifiers": [
             {
