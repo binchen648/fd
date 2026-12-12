@@ -2767,13 +2767,13 @@ function candidates(s: GameState, ctx: EffectContext, target: RuleNode): string[
       }
     }
     return options.filter(option => {
-      if (option.id === 'move' && target.id === 'ruler_seal_option' && ability &&
-          card(s, ctx.sourceCardId).definitionId === BISHAMONTEN_SEAL_CARD && isBishamontenSealUse(ability)) {
-        const source = card(s, ctx.sourceCardId);
-        const binding = unspentRulerSealBindings(s, ctx.controllerId, undefined, true)
-          .find(entry => entry.sourceCardId === source.generatedBy);
-        if (!binding || (!rulerSealMoveOverride(s, ctx.controllerId) &&
-            !bishamontenSealMoveOptions(s, binding.boundPlayerId, ability).length)) return false;
+      if (option.id === 'move' && target.id === 'ruler_seal_option' && ability && isRulerSealUseSemantic(ability)) {
+        const source = card(s, ctx.sourceCardId), reverse = source.definitionId === BISHAMONTEN_SEAL_CARD;
+        const anyLegal = unspentRulerSealBindings(s, ctx.controllerId, undefined, reverse).some(binding =>
+          (!reverse || binding.sourceCardId === source.generatedBy) &&
+          rulerBindingAllowsOption(s, binding, 'move') &&
+          rulerSealMayChooseMove(s, ctx.controllerId, binding.boundPlayerId, ability));
+        if (!anyLegal) return false;
       }
       if (option.conditions !== undefined) {
         if (!isMovedThisRoundChoiceOptionGate(option.conditions) && !isManaThresholdChoiceOptionGate(option.conditions) &&
@@ -2843,7 +2843,7 @@ function candidates(s: GameState, ctx: EffectContext, target: RuleNode): string[
           return unspentRulerSealBindings(s, ctx.controllerId, candidate.id, reverse)
             .some(binding => (!reverse || binding.sourceCardId === source.generatedBy) &&
               (ctx.selections.ruler_seal_option??[]).every(option=>rulerBindingAllowsOption(s,binding,option) &&
-                (option!=='move'||!hasGoldenArrow(s,ctx.controllerId)||!!rulerSealMoveOverride(s,ctx.controllerId)||!!arrowMoveDestination(s,ctx.controllerId,candidate.id))));
+                (option !== 'move' || rulerSealMayChooseMove(s, ctx.controllerId, candidate.id, abilityDefinition(s, ctx.sourceCardId, ctx.abilityId)))));
         }
         if (c.type === 'has_terrain') return hasTerrainAt(s, candidate.id, candidate.locationId) === (c.value !== false);
 
@@ -3512,7 +3512,8 @@ function condition(s: GameState, ctx: EffectContext, c: RuleNode): boolean {
   }
 }
 function hasPlayRuleException(d: AuthoringCard, rule: string): boolean {
-  const equivalent = rule === 'skill_zone_mana_at_least' ? ['skill_zone_mana_at_least', 'skill_zone_mana_requirement'] : [rule];
+  const equivalent = rule === 'skill_zone_mana_at_least' ? ['skill_zone_mana_at_least', 'skill_zone_mana_requirement'] :
+    rule === 'situation_play_forbid' || rule === 'situation_restrictions' ? ['situation_play_forbid', 'situation_restrictions'] : [rule];
   return d.abilities.some(a => a.execution.mode === 'automatic' && a.ruleModifiers.some(m =>
     m.operation === 'ignore' && equivalent.includes(str(m.rule)) && ['this_card', 'source_card', ''].includes(str(node(m.scope).object))));
 }
@@ -3695,15 +3696,36 @@ function ongoingCardPlayForbidRules(s: GameState, playerId: string, sourceId: st
     }
     return [];
   }));
-  const matchRules = Array.isArray((s as unknown as { modeState?: { cardPlayForbids?: unknown[] } }).modeState?.cardPlayForbids)
-    ? (s as unknown as { modeState: { cardPlayForbids: Array<{ sourceId?: string; sourceType?: string; locationId?: string; attribute?: string; rule?: string }> } }).modeState.cardPlayForbids.flatMap((entry) => {
-        if (entry.locationId && entry.locationId !== targetPlayer.locationId) return [];
-        if (!entry.attribute || !Array.isArray(d.cardFace.attributes) || !d.cardFace.attributes.includes(entry.attribute)) return [];
-        if (entry.sourceType === 'situation' && ignoresSituationPlayForbid(s, playerId, entry.attribute)) return [];
-        return [entry.rule ?? (entry.sourceType === 'situation' ? 'situation_play_forbid' : 'play_card_attribute')];
-      })
-    : [];
-  return staticWhileActiveSkillUseForbidRules(s, playerId, sourceId).concat(ongoingRules, matchRules);
+  return staticWhileActiveSkillUseForbidRules(s, playerId, sourceId)
+    .concat(ongoingRules, matchCardPlayForbidRules(s, playerId, d));
+}
+function matchCardPlayForbidRules(s: GameState, playerId: string, d: AuthoringCard, situationAttribute?: string): string[] {
+  type Forbid = { sourceType?: string; locationId?: string; attribute?: string; rule?: string };
+  const entries = (s as unknown as { modeState?: { cardPlayForbids?: Forbid[] } }).modeState?.cardPlayForbids;
+  if (!Array.isArray(entries)) return [];
+  const locationId = player(s, playerId).locationId;
+  return entries.flatMap(entry => {
+    if (situationAttribute !== undefined && (entry.sourceType !== 'situation' || entry.attribute !== situationAttribute)) return [];
+    if (entry.locationId && entry.locationId !== locationId) return [];
+    if (!entry.attribute || !Array.isArray(d.cardFace.attributes) || !d.cardFace.attributes.includes(entry.attribute)) return [];
+    if (entry.sourceType === 'situation' && ignoresSituationPlayForbid(s, playerId, entry.attribute)) return [];
+    return [entry.rule ?? (entry.sourceType === 'situation' ? 'situation_play_forbid' : 'play_card_attribute')];
+  });
+}
+function situationNoblePlayForbidden(s: GameState, playerId: string, cardId: string): boolean {
+  const d = definition(s, cardId);
+  return !!d && matchCardPlayForbidRules(s, playerId, d, '\u5b9d\u5177').some(rule => !hasPlayRuleException(d, rule));
+}
+function combatFacedownAttackOptions(s: GameState, ctx: EffectContext, target: RuleNode, effect: RuleNode): string[] {
+  const mana = player(s, ctx.controllerId).mana;
+  const affordable = candidates(s, ctx, target).filter(id => {
+    if (situationNoblePlayForbidden(s, ctx.controllerId, id)) return false;
+    const due = effect.fixedManaCost !== undefined ? Number(effect.fixedManaCost) : cardManaCost(s, id) * Number(effect.costMultiplier);
+    return due <= mana;
+  });
+  return effect.count === 2
+    ? affordable.filter(id => affordable.some(other => other !== id && cardManaCost(s, id) + cardManaCost(s, other) <= mana))
+    : affordable;
 }
 function abilityUsageKey(s: GameState, sourceId: string, a: AuthoringAbility, limitType: string): string {
   const scopePrefix = str(a.limit?.scope) === 'definition'
@@ -4773,12 +4795,7 @@ function canActivateWithAvailableValues(s: GameState, sourceId: string, a: Autho
   for (const eff of a.effects.filter(e => e.type === 'activate_facedown_attack_in_combat')) {
     const targetT = a.targets.find(t => t.id === str(eff.target));
     if (!targetT) return false;
-    const manaAvail = player(s, activationContext.controllerId).mana;
-    const affordable = candidates(s, activationContext, targetT).filter(id => {
-      const due = eff.fixedManaCost !== undefined ? Number(eff.fixedManaCost) : cardManaCost(s, id) * Number(eff.costMultiplier);
-      return due <= manaAvail;
-    });
-    if (affordable.length === 0) return false;
+    if (combatFacedownAttackOptions(s, activationContext, targetT, eff).length < (eff.count === 2 ? 2 : 1)) return false;
   }
   for (const eff of a.effects.filter(e => e.type === 'close_same_battlefield_basic_and_both_lose_vp')) {
     const targetT = a.targets.find(t => t.id === str(eff.target));
@@ -5332,6 +5349,7 @@ function playFailure(s: GameState, p: string, sourceId: string, faceDown = false
   if (infectedSkillUseForbidden(s, p, sourceId) || noblePhantasmBound(s,p,sourceId) || useCategoryForbidden(s,p,sourceId)) return 'play_forbidden';
   if (isSkillCopyId(sourceId) && (faceDown || runtime(s).abilityUsage[copyPlayKey(sourceId)] ||
       runtime(s).abilityUsage[copyUsageKey(sourceId)])) return 'card_limit_reached';
+  if (faceDown && situationNoblePlayForbidden(s, p, sourceId)) return 'play_forbidden';
   const forbidRules = ongoingCardPlayForbidRules(s, p, sourceId);
   const faceDownAttributeException = faceDown && !ignoreTiming && !!regularTurn(s, p) && c.zone === 'hand' && allHandFaceUpForbiddenByEffect(s, p);
   if (forbidRules.some(rule => !hasPlayRuleException(d, rule) &&
@@ -5803,7 +5821,8 @@ export function getLegalActions(s: GameState, playerId: string): LegalAction[] {
   const pending = r.pendingDecision;
   if (pending) {
     if (pending.controllerId !== playerId || !hasPendingDecisionReadShape(pending)) return [];
-    const projectedCandidates = pending.target.id==='direct_ruler_seal_option' ? (directSealOffer(s,pending.context.directRulerSealId??'',playerId)?.candidates??[]) : pending.context.abilityId===SKADI_HURRICANE ? skadiHurricaneDecisionOptions(s,pending) : pending.context.abilityId===CARMILLA_TORTURE ? carmillaDarkSlots(s,pending.context) : pending.target.id === MOLAY_CLOSE_TARGET ? molayCloseOptions(s,pending.context) : pending.target.id === RYOUMA_EXTRA_PLAY ? ryoumaExtraPlayOptions(s,pending.context) : pending.target.id === RYOUMA_DRAGON_DISCARD ? ryoumaDiscardOptions(s, playerId) : isNurseryGriefDecision(pending) ? nurseryGriefPendingOptions(s, pending) : [slotRewardTarget,castlePick,slayerChoice,jinChoose,jinResolve,jinAmount].includes(str(pending.target.id)) || pending.target.id===durgaTarget || pending.target.id===hassanVarTarget || pending.interaction || pending.sharedAttackPayment || pending.skillUseGuard || isIshtarChoice(pending) || pending.target.id===BRYN_TARGET || pending.target.id===ECHO_COLLECTION_CHOICE || pending.target.id===ECHO_HUNT_CHOICE ? pending.candidates : candidates(s, pending.context, pending.target);
+    const projectedCandidates = pending.interaction?.kind==='ruler_seal_move_v1'
+      ? rulerSealPendingMoveCandidates(s,pending) : pending.target.id==='direct_ruler_seal_option' ? (directSealOffer(s,pending.context.directRulerSealId??'',playerId)?.candidates??[]) : pending.context.abilityId===SKADI_HURRICANE ? skadiHurricaneDecisionOptions(s,pending) : pending.context.abilityId===CARMILLA_TORTURE ? carmillaDarkSlots(s,pending.context) : pending.target.id === MOLAY_CLOSE_TARGET ? molayCloseOptions(s,pending.context) : pending.target.id === RYOUMA_EXTRA_PLAY ? ryoumaExtraPlayOptions(s,pending.context) : pending.target.id === RYOUMA_DRAGON_DISCARD ? ryoumaDiscardOptions(s, playerId) : isNurseryGriefDecision(pending) ? nurseryGriefPendingOptions(s, pending) : [slotRewardTarget,castlePick,slayerChoice,jinChoose,jinResolve,jinAmount].includes(str(pending.target.id)) || pending.target.id===durgaTarget || pending.target.id===hassanVarTarget || pending.interaction || pending.sharedAttackPayment || pending.skillUseGuard || isIshtarChoice(pending) || pending.target.id===BRYN_TARGET || pending.target.id===ECHO_COLLECTION_CHOICE || pending.target.id===ECHO_HUNT_CHOICE ? pending.candidates : candidates(s, pending.context, pending.target);
     return pending.controllerId === playerId
       ? [{ type: 'choose_target', decisionId: pending.id, candidates: [...projectedCandidates], min: pending.min, max: pending.max }]
       : [];
@@ -5998,7 +6017,9 @@ function isPlayedThrudTerminal(s: GameState, source: CardInstance, a: AuthoringA
       r.abilityUsage[thrudRetriggerKey(s, source)] === 1);
 }
 
-export function collectTriggeredAbilities(s: GameState, event: AbilityEvent): TriggeredAbility[] {
+type OpeningUpkeepBoundary = 'defer' | 'settle';
+
+export function collectTriggeredAbilities(s: GameState, event: AbilityEvent, openingUpkeep?: OpeningUpkeepBoundary): TriggeredAbility[] {
   const found: TriggeredAbility[] = [];
   for (const c of s.cards) {
     if (!battleEventControllerEligibleAfterScoring(s, event, c.controllerPlayerId)) continue;
@@ -6015,7 +6036,14 @@ export function collectTriggeredAbilities(s: GameState, event: AbilityEvent): Tr
       if (a.id === THRUD_TERMINAL && !isPlayedThrudTerminal(s, c, a, event)) continue;
       if (a.id === CROWN_REWARD && (!crownBattleSource(s,c,a) ||
           trustedBattleOutcome(s,event,c.controllerPlayerId,'win')?.battlePhaseResolutionId !== `battle-phase:${s.round.roundNumber}`)) continue;
-      const ordinaryMatch = a.activation.trigger === event.type || (!a.activation.trigger && a.kind === 'phase_action' && a.activation.opens === event.type);
+      // Legacy packs encode this preparation cost as round_start. Only a real
+      // Session opening reschedules it; other round-start triggers stay put.
+      const preparationUpkeep = a.activation.trigger === 'round_start' && a.effects.length === 1 &&
+        a.effects[0]?.type === 'optional_pay_mana_or_close_source';
+      if (openingUpkeep === 'defer' && preparationUpkeep) continue;
+      const ordinaryMatch = a.activation.trigger === event.type ||
+        (openingUpkeep === 'settle' && preparationUpkeep) ||
+        (!a.activation.trigger && a.kind === 'phase_action' && a.activation.opens === event.type);
       if (!ordinaryMatch && event.type !== 'after_battle_ended') continue;
       const matches = (isCrowdedTerminalCloseAbility({...a}, true) || isJaguarmanTerminalCloseAbility(c.definitionId,{...a},true))
         ? event.type === 'after_battle_ended'
@@ -9182,6 +9210,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
         if(ctx.abilityId!=='sc-hassanhf-2.activate-two'||!condition(s,ctx,{type:'unspent_combat_alternative',branch:'activate_pair'})||
           ids.length!==2||new Set(ids).size!==2||ids.some(id=>{const selected=card(s,id);return selected.controllerPlayerId!==p.id||selected.zone!=='attack_area'||!r.cardState[id]?.faceDown;})||
           ids.reduce((sum,id)=>sum+cardManaCost(s,id),0)>p.mana) reject('illegal_target','Two distinct payable face-down attacks are required');
+        if (ids.some(id => situationNoblePlayForbidden(s, p.id, id))) reject('play_forbidden', 'Current Situation forbids the face-down Noble Phantasm');
         for(const id of ids)resolveEffect(s,{...ctx,selections:{...ctx.selections,[ref]:[id]}},{type:'activate_facedown_attack_in_combat',target:ref,costMultiplier:1,actionAbilityUses:1});
         r.usedAbilities['hassan:phantasm:'+ctx.sourceCardId]=s.round.roundNumber;
         modeState(s).hassanForcedActions={actor:p.id,source:ctx.sourceCardId,round:s.round.roundNumber,cards:[...ids],done:[]};
@@ -9195,6 +9224,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       if (targetCard.zone !== 'attack_area' || targetCard.controllerPlayerId !== p.id || !cs?.faceDown) {
         reject('invalid_target', 'Target must be a controller face-down card in attack_area');
       }
+      if (situationNoblePlayForbidden(s, p.id, targetId)) reject('play_forbidden', 'Current Situation forbids the face-down Noble Phantasm');
       const manaDue = effect.fixedManaCost !== undefined
         ? Number(effect.fixedManaCost)
         : cardManaCost(s, targetId) * Number(effect.costMultiplier);
@@ -10356,14 +10386,10 @@ function findPendingTargetRestoreSpec(
       if (targetRef && !Object.prototype.hasOwnProperty.call(ctx.selections, targetRef)) {
         const target = a.targets.find(t => t.id === targetRef);
         if (target) {
-          const manaAvail = player(s, ctx.controllerId).mana;
-          const choices = candidates(s, ctx, target).filter(id => {
-            const due = effect.fixedManaCost !== undefined ? Number(effect.fixedManaCost) : cardManaCost(s, id) * Number(effect.costMultiplier);
-            return due <= manaAvail;
-          });
-          if(effect.count===2){const pairs=choices.filter(id=>choices.some(other=>other!==id && cardManaCost(s,id)+cardManaCost(s,other)<=manaAvail));if(pairs.length<2)reject('no_legal_target','No payable face-down pair available');return {target,candidates:pairs,min:2,max:2,remainingEffects:effects};}
-          if (choices.length < 1) reject('no_legal_target', 'No affordable face-down attack available');
-          return { target, candidates: choices, min: 1, max: 1, remainingEffects: effects };
+          const choices = combatFacedownAttackOptions(s, ctx, target, effect);
+          const count = effect.count === 2 ? 2 : 1;
+          if (choices.length < count) reject('no_legal_target', 'No legal payable face-down attack selection available');
+          return { target, candidates: choices, min: count, max: count, remainingEffects: effects };
         }
       }
       continue;
@@ -11329,15 +11355,16 @@ function grantRulerSealBindings(s: GameState, ctx: EffectContext): void {
   }
 }
 
-function bishamontenSealMoveOptions(s: GameState, boundPlayerId: string, ability: AuthoringAbility): string[] {
+function rulerSealMoveOptions(s: GameState, boundPlayerId: string, ability: AuthoringAbility): string[] {
   const bound = player(s, boundPlayerId), from = bound.locationId;
   if (!from || bound.status !== 'active' || movementLockedByPersistentRule(s, boundPlayerId) ||
       rulerSealMovementLocked(s, boundPlayerId)) return [];
   const enabled = getEnabledLocations(s.map, s.locationConfig).map(location => location.id);
   const locked = lockedBattlefieldIdsForMovement(s, boundPlayerId);
-  if (locked.has(from)) return [];
+  if (locked.has(from) || movementLockAt(s, from, boundPlayerId).blocksExit) return [];
   return ((ability.effects[0]?.moveDestinations ?? []) as LocationId[]).filter(to =>
-    to !== from && enabled.includes(to) && !locked.has(to) && !isMovementEdgeForbidden(s, boundPlayerId, from, to) &&
+    to !== from && enabled.includes(to) && !locked.has(to) &&
+    !movementLockAt(s, to, boundPlayerId).blocksEntry && !isMovementEdgeForbidden(s, boundPlayerId, from, to) &&
     canOccupyLocation({map: s.map, config: s.locationConfig, locationId: to, movingPlayerId: boundPlayerId,
       occupyingPlayerIds: s.players.filter(p => p.id !== boundPlayerId && p.status === 'active' && p.locationId === to).map(p => p.id),
       ...(s.ruleOverrides ? {ruleOverrides: s.ruleOverrides} : {})}));
@@ -11410,13 +11437,30 @@ function directSealSpec(s:GameState,id:string,actor:string,spent=false){
  if(!a)return undefined;
  return {b,src,a,reverse};
 }
+function rulerSealMayChooseMove(s: GameState, issuerId: string, boundId: string, ability: AuthoringAbility): boolean {
+  if (rulerSealMoveOverride(s, issuerId)) return true;
+  return hasGoldenArrow(s, issuerId)
+    ? !!arrowMoveDestination(s, issuerId, boundId)
+    : rulerSealMoveOptions(s, boundId, ability).length > 0;
+}
+
+function rulerSealPendingMoveCandidates(s: GameState, decision: PendingDecision): string[] {
+  const meta = decision.interaction;
+  if (meta?.kind !== 'ruler_seal_move_v1') return [];
+  const direct = decision.context.directRulerSealId === meta.sealId
+    ? directSealSpec(s, meta.sealId, meta.issuerPlayerId, true) : undefined;
+  const ability = direct?.a ?? restoredAbility(s, decision.context.sourceCardId, decision.context.abilityId);
+  if (!ability) return [];
+  return rulerSealMoveOptions(s, meta.boundPlayerId, ability).filter(id =>
+    meta.destinations.includes(id) && decision.candidates.includes(id));
+}
+
 function directSealOffer(s:GameState,id:string,actor:string){
  const spec=directSealSpec(s,id,actor),p=player(s,actor); if(!spec||phase(s)!=='action'||p.seat!==s.round.prioritySeat)return undefined;
- const {a,b,reverse}=spec, arrow=hasGoldenArrow(s,actor);
+ const {a,b}=spec, arrow=hasGoldenArrow(s,actor);
  if(useCategoryForbidden(s,actor,spec.src.instanceId,a,true))return undefined;
  const options=['move','lock_movement','free_play_reward',SEAL_POWER_OPTION].filter(option=>
-  rulerBindingAllowsOption(s,b,option) && (option!=='move'||!!rulerSealMoveOverride(s,actor)||
-    (arrow?!!arrowMoveDestination(s,actor,b.boundPlayerId):reverse?bishamontenSealMoveOptions(s,b.boundPlayerId,a).length>0:!rulerSealMovementLocked(s,b.boundPlayerId))));
+  rulerBindingAllowsOption(s,b,option) && (option!=='move'||rulerSealMayChooseMove(s,actor,b.boundPlayerId,a)));
  if(!options.length)return undefined;
  return {controllerId:actor,target:{id:'direct_ruler_seal_option',type:'choice',count:{min:1,max:arrow?2:1},options:options.map(id=>({id}))},
   candidates:options,min:1,max:arrow?2:1,context:{controllerId:actor,sourceCardId:b.sourceCardId,abilityId:a.id,directRulerSealId:id,
@@ -11442,7 +11486,7 @@ function settleRulerSealUse(s: GameState, ctx: EffectContext, a: AuthoringAbilit
   const binding = direct?.b ?? unspentRulerSealBindings(s, ctx.controllerId, boundPlayerId, reverse)
      .find(entry => (!reverse || (isBishamontenSealUse(a) && entry.sourceCardId === useSource.generatedBy)) && option.every(branch=>rulerBindingAllowsOption(s,entry,branch)));
   if (!binding || binding.boundPlayerId!==boundPlayerId || !option.every(x=>rulerBindingAllowsOption(s,binding,x))) reject('illegal_target', 'No unspent Ruler seal exists for this issuer and bound player');
-  const effect = a.effects[0]!; const destinations = Array.isArray(effect.moveDestinations) ? effect.moveDestinations.filter((entry): entry is string => typeof entry === 'string') : [];
+  const effect = a.effects[0]!;
   const r = runtime(s);
   // Resolve a forced move before installing a same-seal movement lock; queue private free play last.
   for(const branch of ['move','lock_movement',SEAL_POWER_OPTION,'free_play_reward'].filter(id=>option.includes(id))){
@@ -11479,10 +11523,8 @@ function settleRulerSealUse(s: GameState, ctx: EffectContext, a: AuthoringAbilit
         locationId:to,locationChanged:true,preEntryEngagedPlayerIds:preEntry});
     } else {
       if (rulerSealMovementLocked(s, boundPlayerId)) reject('movement_locked', 'Bound player cannot move this round');
-      const enabled = getEnabledLocations(s.map, s.locationConfig).map((location) => location.id);
-      const legalDestinations = reverse ? bishamontenSealMoveOptions(s, boundPlayerId, a)
-        : destinations.filter((id) => enabled.includes(id as LocationId));
-      if (reverse ? legalDestinations.length === 0 : legalDestinations.length !== 2) reject('resolution_failed', 'Ruler seal move destinations are unavailable');
+      const legalDestinations = rulerSealMoveOptions(s, boundPlayerId, a);
+      if (!legalDestinations.length) reject('illegal_target', 'No legal Ruler seal move destination');
       binding.spent = true; binding.spentRound = s.round.roundNumber;
       const id = nextId(s, 'ruler-seal-move');
       r.pendingDecision = {
@@ -15714,7 +15756,7 @@ function closeEdisonBelowTwoMana(s: GameState): void {
   }
 }
 
-function processEvent(s: GameState, event: AbilityEvent): void {
+function processEvent(s: GameState, event: AbilityEvent, openingUpkeep?: OpeningUpkeepBoundary): void {
   // A holder's unused reverse seal disappears; their physical skill card does not move.
   if(event.type==='on_any_player_defeated_or_eliminated' && event.playerId &&
       event.id==='any-player-eliminated:'+s.round.roundNumber+':'+event.playerId && player(s,event.playerId).status==='eliminated'){
@@ -15735,7 +15777,7 @@ function processEvent(s: GameState, event: AbilityEvent): void {
   }
   closeEdisonBelowTwoMana(s);
   if (event.type !== 'round_end' || roundEndDispatchInProgress.has(s)) {
-    processEventWithinDispatch(s, event);
+    processEventWithinDispatch(s, event, openingUpkeep);
   } else {
     roundEndDispatchInProgress.add(s);
     try { processEventWithinDispatch(s, event); }
@@ -16164,7 +16206,7 @@ function settleSelectedBattleLoss(s: GameState, event: AbilityEvent): void {
   }
 }
 
-function processEventWithinDispatch(s: GameState, event: AbilityEvent): void {
+function processEventWithinDispatch(s: GameState, event: AbilityEvent, openingUpkeep?: OpeningUpkeepBoundary): void {
   const r = runtime(s); if (r.processedEvents.includes(event.id)) return;
   if (!event.id) reject('invalid_event', 'Events require stable ids');
   if (r.pack.cards[JAGUAR_FOREST]?.abilities.some(a=>jaguarForestPowerModifier(JAGUAR_FOREST,a)) &&
@@ -16253,7 +16295,7 @@ function processEventWithinDispatch(s: GameState, event: AbilityEvent): void {
   }
   const triggerEvent = event.type === 'after_battle_ended' && r.pendingBattleTerminalEvent?.id === event.id
     ? r.pendingBattleTerminalEvent : event;
-  const triggered = collectTriggeredAbilities(s, triggerEvent);
+  const triggered = collectTriggeredAbilities(s, triggerEvent, openingUpkeep);
 
   // The Ciel VP award is independent from removing an NP. Its exact trusted
   // effect may finish before Morgan without opening a player ordering decision.
@@ -16451,7 +16493,9 @@ export function completePlayerActionTurn(s: GameState, playerId: string): { ok: 
     throw error;
   }
 }
-export function advanceAbilityPhase(s: GameState, next: PhaseName, round = s.round.roundNumber): void {
+export function advanceAbilityPhase(
+  s: GameState, next: PhaseName, round = s.round.roundNumber, openingUpkeep?: OpeningUpkeepBoundary,
+): void {
   const r = runtime(s);
   if (r.pendingDecision || r.responseWindows.length || r.hostRequests.length || battleDrawnPhaseWindow(s)) reject('pending_resolution', 'Resolve the current decision before advancing');
   if (!Number.isInteger(round) || round < s.round.roundNumber) reject('invalid_round', 'Round cannot move backwards');
@@ -16551,7 +16595,7 @@ export function advanceAbilityPhase(s: GameState, next: PhaseName, round = s.rou
     cleanupOngoing(copy);
     cleanupStatuses(copy);
     if (next === 'round_start' || round > s.round.roundNumber) {
-      processEvent(copy, {id: `round-start:${round}`, type: 'round_start'});
+      processEvent(copy, {id: `round-start:${round}`, type: 'round_start'}, openingUpkeep === 'defer' ? openingUpkeep : undefined);
     }
     const type = next === 'battle' ? 'controller_combat_action_window' : next === 'action' ? 'controller_action_window' : next === 'round_end' ? 'round_end' : 'phase_changed';
     if (next === 'battle' && s.round.activePhase !== 'battle') {
@@ -16569,7 +16613,8 @@ export function advanceAbilityPhase(s: GameState, next: PhaseName, round = s.rou
     }
     if (next==='round_end' || round>s.round.roundNumber) delete modeState(copy).okitaHaoriDraw;
     try {
-      processEvent(copy, { id: nextId(copy, 'phase'), type });
+      processEvent(copy, { id: nextId(copy, 'phase'), type },
+        next === 'preparation' && openingUpkeep === 'settle' ? openingUpkeep : undefined);
     } finally {
       shutenBattleStart.delete(copy);
     }
@@ -17131,7 +17176,8 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
   if (projectedAbilityStates.length) view.abilityStates = projectedAbilityStates;
   if (d) {
     if (d.controllerId === viewerId) {
-      const projectedCandidates = d.context.abilityId===SKADI_HURRICANE ? skadiHurricaneDecisionOptions(s,d) : d.context.abilityId===CARMILLA_TORTURE ? carmillaDarkSlots(s,d.context) : d.target.id === MOLAY_CLOSE_TARGET ? molayCloseOptions(s,d.context) : d.target.id === RYOUMA_EXTRA_PLAY ? ryoumaExtraPlayOptions(s,d.context) : d.target.id === RYOUMA_DRAGON_DISCARD ? ryoumaDiscardOptions(s, viewerId) : isNurseryGriefDecision(d) ? nurseryGriefPendingOptions(s, d) : d.interaction || d.sharedAttackPayment || d.skillUseGuard || isIshtarChoice(d) || d.target.id===BRYN_TARGET || d.target.id===COPY_CHOICE || d.target.id===STANCE_CHOICE || d.target.id===ECHO_COLLECTION_CHOICE || d.target.id===ECHO_HUNT_CHOICE ? d.candidates : candidates(s, d.context, d.target).filter(id => d.candidates.includes(id));
+      const projectedCandidates = d.interaction?.kind==='ruler_seal_move_v1'
+        ? rulerSealPendingMoveCandidates(s,d) : d.context.abilityId===SKADI_HURRICANE ? skadiHurricaneDecisionOptions(s,d) : d.context.abilityId===CARMILLA_TORTURE ? carmillaDarkSlots(s,d.context) : d.target.id === MOLAY_CLOSE_TARGET ? molayCloseOptions(s,d.context) : d.target.id === RYOUMA_EXTRA_PLAY ? ryoumaExtraPlayOptions(s,d.context) : d.target.id === RYOUMA_DRAGON_DISCARD ? ryoumaDiscardOptions(s, viewerId) : isNurseryGriefDecision(d) ? nurseryGriefPendingOptions(s, d) : d.interaction || d.sharedAttackPayment || d.skillUseGuard || isIshtarChoice(d) || d.target.id===BRYN_TARGET || d.target.id===COPY_CHOICE || d.target.id===STANCE_CHOICE || d.target.id===ECHO_COLLECTION_CHOICE || d.target.id===ECHO_HUNT_CHOICE ? d.candidates : candidates(s, d.context, d.target).filter(id => d.candidates.includes(id));
       const playBudget = pendingPlayBudget(s, d, projectedCandidates);
       const sourceCardInstanceId = d.interaction?.sourceCardInstanceId ?? d.context.sourceCardId;
       // An opaque battlefield slot is not a visible source identity.
@@ -17918,11 +17964,10 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
         if (meta.kind === 'ruler_seal_move_v1') {
           const direct=d.context.directRulerSealId===meta.sealId?directSealSpec(s,meta.sealId,meta.issuerPlayerId,true):undefined;
           const a = direct?.a ?? abilityDefinition(s, d.context.sourceCardId, d.context.abilityId); const binding = r.rulerSealBindings.find((entry) => entry.id === meta.sealId);
-          const currentEnabled = getEnabledLocations(s.map, s.locationConfig).map((location) => location.id);
           const useSource = card(s, d.context.sourceCardId);
           const reverse = direct?.reverse ?? (useSource.definitionId === BISHAMONTEN_SEAL_CARD);
           if (reverse && (!isBishamontenSealUse(a) || binding?.abilityId !== BISHAMONTEN_SEAL_GRANT ||
-              binding.sourceCardId !== (direct?useSource.instanceId:useSource.generatedBy) || !exactRestoreValue(meta.destinations, bishamontenSealMoveOptions(s, meta.boundPlayerId, a)))) {
+              binding.sourceCardId !== (direct?useSource.instanceId:useSource.generatedBy))) {
             reject('resolution_failed', 'Corrupt or stale granted Ruler seal move');
           }
           if (!isRulerSealUseSemantic(a) || d.controllerId !== meta.issuerPlayerId || d.context.controllerId !== meta.issuerPlayerId ||
@@ -17930,9 +17975,10 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
             meta.createdRevision !== r.revision || meta.sourceCardInstanceId !== d.context.sourceCardId || meta.abilityId !== d.context.abilityId ||
             !binding || !binding.spent || binding.issuerPlayerId !== meta.issuerPlayerId || binding.boundPlayerId !== meta.boundPlayerId ||
             meta.constraints.kind !== 'target' || meta.constraints.targetKind !== 'location' || meta.constraints.min !== 1 || meta.constraints.max !== 1 || !meta.constraints.distinct ||
-            (reverse ? meta.destinations.length < 1 : meta.destinations.length !== 2) ||
+            meta.destinations.length < 1 || !Array.isArray(a.effects[0]?.moveDestinations) ||
+            meta.destinations.some(id => !(a.effects[0]!.moveDestinations as string[]).includes(id)) ||
             new Set(meta.destinations).size !== meta.destinations.length || d.min !== 1 || d.max !== 1 ||
-            !Array.isArray(selected) || selected.length !== 1 || !meta.destinations.includes(selected[0]!) || !currentEnabled.includes(selected[0]! as LocationId)) {
+            !Array.isArray(selected) || selected.length !== 1 || !rulerSealPendingMoveCandidates(s, d).includes(selected[0]!)) {
             reject('resolution_failed', 'Corrupt or stale Ruler seal move interaction state');
           }
           if (movementLockedByPersistentRule(s, meta.boundPlayerId) || rulerSealMovementLocked(s, meta.boundPlayerId)) reject('movement_locked', 'Bound player cannot move this round');

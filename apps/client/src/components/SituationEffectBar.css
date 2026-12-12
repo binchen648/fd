@@ -1,0 +1,375 @@
+.situation-effect-bar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 5px 10px;
+  border: 1px solid rgba(212, 175, 55, 0.34);
+  border-radius: 7px;
+  background: linear-gradient(90deg, rgba(16, 22, 36, 0.94) 0%, rgba(11, 16, 28, 0.9) 100%);
+  box-shadow: inset 0 1px 0 rgba(244, 216, 146, 0.08), 0 4px 14px rgba(0, 0, 0, 0.34);
+  color: #f1e7d1;
+  flex-shrink: 0;
+  z-index: 12;
+}
+
+.situation-effect-bar__source {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 6px 2px 3px;
+  border: 1px solid rgba(212, 175, 55, 0.28);
+  border-radius: 5px;
+  background: rgba(24, 30, 46, 0.78);
+  color: inherit;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: border-color 140ms ease, background 140ms ease;
+}
+
+.situation-effect-bar__source:hover {
+  border-color: rgba(244, 216, 146, 0.65);
+  background: rgba(34, 42, 62, 0.92);
+}
+
+.situation-effect-bar__source:focus-visible {
+  outline: 2px solid #f9d78b;
+  outline-offset: 2px;
+}
+
+.situation-effect-bar__thumb {
+  width: 22px;
+  height: 30px;
+  border-radius: 3px;
+  overflow: hidden;
+  border: 1px solid rgba(212, 175, 55, 0.45);
+  background: #0a0f1a;
+  flex-shrink: 0;
+}
+
+.situation-effect-bar__thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.situation-effect-bar__source-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  line-height: 1.15;
+  text-align: left;
+}
+
+.situation-effect-bar__heading {
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+  color: #d8bb80;
+  text-transform: uppercase;
+}
+
+.situation-effect-bar__card-name {
+  font-size: 12px;
+  font-weight: 600;
+  color: #f8f0dc;
+  white-space: nowrap;
+  max-width: 128px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.situation-effect-bar__divider {
+  width: 1px;
+  height: 22px;
+  background: linear-gradient(180deg, transparent, rgba(212, 175, 55, 0.4), transparent);
+  flex-shrink: 0;
+}
+
+.situation-effect-bar__list {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  list-style: none;
+  margin: 0;
+  padding: 1px 0;
+  overflow-x: auto;
+  min-width: 0;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(212, 175, 55, 0.35) transparent;
+}
+
+.situation-effect-bar__item {
+  flex-shrink: 0;
+}
+
+.situation-effect-bar__item--history-start {
+  padding-inline-start: 8px;
+  border-inline-start: 1px solid rgba(212, 175, 55, 0.26);
+}
+
+.situation-effect-bar__effect {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 4px 9px;
+  white-space: nowrap;
+  color: #e8f6ff;
+  border: 1px solid rgba(70, 148, 178, 0.65);
+  background: linear-gradient(180deg, rgba(19, 44, 62, 0.92), rgba(13, 30, 44, 0.94));
+  border-radius: 5px;
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.2;
+  transition: border-color 140ms ease, filter 140ms ease, transform 140ms ease;
+}
+
+.situation-effect-bar__effect:hover,
+.situation-effect-bar__effect.is-hovered {
+  filter: brightness(1.18);
+  border-color: rgba(147, 217, 245, 0.92);
+}
+
+.situation-effect-bar__effect:focus-visible {
+  outline: 2px solid #f9d78b;
+  outline-offset: 2px;
+}
+
+.situation-effect-bar__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: #38bdf8;
+  box-shadow: 0 0 6px rgba(56, 189, 248, 0.65);
+  flex-shrink: 0;
+}
+
+.situation-effect-bar__icon {
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+  opacity: 0.92;
+}
+
+.situation-effect-bar__label {
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.situation-effect-bar__status {
+  font-size: 10px;
+  color: #d4dde3;
+  border-left: 1px solid rgba(148, 163, 184, 0.35);
+  padding-left: 6px;
+  opacity: 0.9;
+}
+
+/* Kind color semantics */
+.situation-effect-bar__effect--power {
+  border-color: rgba(56, 189, 248, 0.58);
+  background: linear-gradient(180deg, rgba(16, 44, 66, 0.94), rgba(11, 28, 44, 0.95));
+  color: #e4f6ff;
+}
+
+.situation-effect-bar__effect--restriction {
+  border-color: rgba(214, 92, 114, 0.72);
+  background: linear-gradient(180deg, rgba(58, 22, 34, 0.94), rgba(38, 14, 24, 0.95));
+  color: #ffe2e8;
+}
+
+.situation-effect-bar__effect--restriction .situation-effect-bar__dot {
+  background: #fb7185;
+  box-shadow: 0 0 6px rgba(251, 113, 133, 0.7);
+}
+
+.situation-effect-bar__effect--restriction:hover,
+.situation-effect-bar__effect--restriction.is-hovered {
+  border-color: rgba(251, 113, 133, 0.95);
+}
+
+.situation-effect-bar__effect--event,
+.situation-effect-bar__effect--resource {
+  border-color: rgba(186, 152, 82, 0.56);
+  background: linear-gradient(180deg, rgba(44, 36, 20, 0.92), rgba(30, 24, 14, 0.94));
+  color: #f6e8c4;
+}
+
+.situation-effect-bar__effect--event .situation-effect-bar__dot,
+.situation-effect-bar__effect--resource .situation-effect-bar__dot {
+  background: #e4ba60;
+  box-shadow: 0 0 5px rgba(228, 186, 96, 0.5);
+}
+
+.situation-effect-bar__effect--event:hover,
+.situation-effect-bar__effect--resource:hover,
+.situation-effect-bar__effect--event.is-hovered,
+.situation-effect-bar__effect--resource.is-hovered {
+  border-color: rgba(244, 216, 146, 0.9);
+}
+
+/* Status hierarchy: active pops cleanly, resolved is subdued trace, pending pulses gently */
+.situation-effect-bar__effect--status-resolved {
+  opacity: 0.78;
+}
+
+.situation-effect-bar__effect--status-resolved .situation-effect-bar__dot {
+  opacity: 0.45;
+  box-shadow: none;
+}
+
+.situation-effect-bar__effect--status-pending .situation-effect-bar__dot {
+  animation: situation-dot-pulse 1.5s ease-in-out infinite;
+}
+
+@keyframes situation-dot-pulse {
+  0%, 100% {
+    opacity: 0.45;
+    transform: scale(0.9);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.2);
+  }
+}
+
+/* Rich non-blocking hover/focus detail popover */
+.situation-effect-bar__popover {
+  position: absolute;
+  left: 10px;
+  top: calc(100% + 6px);
+  box-sizing: border-box;
+  width: min(380px, calc(100% - 20px));
+  padding: 10px 12px;
+  border-radius: 7px;
+  border: 1px solid rgba(212, 175, 55, 0.52);
+  background: rgba(11, 15, 26, 0.97);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.65);
+  color: #efe6d2;
+  pointer-events: none;
+  z-index: 40;
+}
+
+.situation-effect-bar__popover--power {
+  border-color: rgba(56, 189, 248, 0.62);
+}
+
+.situation-effect-bar__popover--restriction {
+  border-color: rgba(244, 63, 94, 0.68);
+}
+
+.situation-effect-bar__popover-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.situation-effect-bar__popover-kind {
+  font-size: 10px;
+  padding: 1px 6px;
+  border-radius: 3px;
+  background: rgba(212, 175, 55, 0.16);
+  color: #f3d796;
+  border: 1px solid rgba(212, 175, 55, 0.35);
+  white-space: nowrap;
+}
+
+.situation-effect-bar__popover-title {
+  font-size: 13px;
+  color: #fff6e0;
+  flex: 1;
+  min-width: 0;
+}
+
+.situation-effect-bar__popover-status {
+  font-size: 10px;
+  padding: 1px 6px;
+  border-radius: 3px;
+  white-space: nowrap;
+}
+
+.situation-effect-bar__popover-status.is-active {
+  background: rgba(56, 189, 248, 0.18);
+  color: #7dd3fc;
+}
+
+.situation-effect-bar__popover-status.is-pending {
+  background: rgba(245, 158, 11, 0.2);
+  color: #fcd34d;
+}
+
+.situation-effect-bar__popover-status.is-resolved {
+  background: rgba(148, 163, 184, 0.18);
+  color: #cbd5e1;
+}
+
+.situation-effect-bar__popover-detail {
+  margin: 0 0 8px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #dce5f0;
+}
+
+.situation-effect-bar__popover-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(212, 175, 55, 0.18);
+  font-size: 11px;
+  color: #b8a67e;
+}
+
+.situation-nexus > .situation-effect-bar {
+  margin-top: 8px;
+}
+
+@media (max-width: 1366px) {
+  .situation-effect-bar {
+    gap: 8px;
+    padding: 4px 8px;
+  }
+
+  .situation-effect-bar__card-name {
+    max-width: 96px;
+    font-size: 11px;
+  }
+
+  .situation-effect-bar__effect {
+    min-height: 28px;
+    padding: 3px 8px;
+    font-size: 11px;
+  }
+}
+
+@media (max-width: 900px) {
+  .situation-effect-bar {
+    gap: 6px;
+    padding: 4px 6px;
+  }
+
+  .situation-effect-bar__thumb {
+    display: none;
+  }
+
+  .situation-effect-bar__heading {
+    font-size: 10px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .situation-effect-bar__effect,
+  .situation-effect-bar__source {
+    transition: none;
+  }
+
+  .situation-effect-bar__effect--status-pending .situation-effect-bar__dot {
+    animation: none;
+  }
+}

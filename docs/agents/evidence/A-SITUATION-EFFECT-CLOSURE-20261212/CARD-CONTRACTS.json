@@ -1,0 +1,227 @@
+{
+  "sourceLevel": "All13original images individually visually inspected; no rule invented from Runtime description.",
+  "rulebookFixedRounds": "FD-Game-Rules-Final5.2 fixes9/10/11; do not invent threshold-driven reorder.",
+  "cards": [
+    {
+      "id": "situation.turning_point",
+      "name": "转机",
+      "mana": 2,
+      "family": "events",
+      "expected": {
+        "miyama_town": 1,
+        "shinto": 1
+      },
+      "sourceImage": "D:/fd/references/fate-domination/images/situations/转机.png",
+      "sourceSha256": "77ffb022ea2bed71a473db0a9f6f851352d971c78b6a984280e129384ab2a04e",
+      "visuallyRead": true,
+      "attributePowerLocations": null
+    },
+    {
+      "id": "situation.battle_of_shinto",
+      "name": "新都之战",
+      "mana": 2,
+      "family": "events",
+      "expected": {
+        "shinto": 1
+      },
+      "sourceImage": "D:/fd/references/fate-domination/images/situations/新都之战.png",
+      "sourceSha256": "cbfe73abe9f29175040d667fcf5e75b71e66d7817056f53f8d1b7da92b4cc582",
+      "visuallyRead": true,
+      "attributePowerLocations": null
+    },
+    {
+      "id": "situation.miyama_murderer",
+      "name": "深山町的杀人魔",
+      "mana": 2,
+      "family": "events",
+      "expected": {
+        "miyama_town": 1
+      },
+      "sourceImage": "D:/fd/references/fate-domination/images/situations/深山町的杀人魔.png",
+      "sourceSha256": "29790992d8fdb74352cf2259a88e263d6ea053b163ca460c7894ed46325aa4ec",
+      "visuallyRead": true,
+      "attributePowerLocations": null
+    },
+    {
+      "id": "situation.furious",
+      "name": "怒不可遏",
+      "mana": 2,
+      "family": "attribute",
+      "expected": {
+        "attribute": "力量",
+        "bonus": 2
+      },
+      "sourceImage": "D:/fd/references/fate-domination/images/situations/怒不可遏.png",
+      "sourceSha256": "998dd8f261cdc4365883b80b1bad5aa25076401d8742eb9d8616f9a555a5a630",
+      "visuallyRead": true,
+      "attributePowerLocations": [
+        "miyama_town",
+        "shinto"
+      ]
+    },
+    {
+      "id": "situation.calm_before_storm",
+      "name": "暴风雨前的宁静",
+      "mana": 2,
+      "family": "attribute",
+      "expected": {
+        "attribute": "迅捷",
+        "bonus": 2
+      },
+      "sourceImage": "D:/fd/references/fate-domination/images/situations/暴风雨前的宁静.png",
+      "sourceSha256": "207835a3612b327fd83d3356801c9a6f2fc2b7b2ef499540297b08b275d50e49",
+      "visuallyRead": true,
+      "attributePowerLocations": [
+        "miyama_town",
+        "shinto"
+      ]
+    },
+    {
+      "id": "situation.perfect_flow",
+      "name": "完美的流动",
+      "mana": 2,
+      "family": "attribute",
+      "expected": {
+        "attribute": "魔术",
+        "bonus": 2
+      },
+      "sourceImage": "D:/fd/references/fate-domination/images/situations/完美的流动.png",
+      "sourceSha256": "5211b7ff4ce0160d6a8633c86df46d9b044caf4020c8cdc52cddabdafda7a035",
+      "visuallyRead": true,
+      "attributePowerLocations": [
+        "miyama_town",
+        "shinto"
+      ]
+    },
+    {
+      "id": "situation.angra_mainyu_substance",
+      "name": "安哥拉·曼纽的实质",
+      "mana": 0,
+      "family": "attribute_and_noble_forbid",
+      "expected": {
+        "attribute": "魔术",
+        "bonus": 1
+      },
+      "sourceImage": "D:/fd/references/fate-domination/images/situations/安哥拉·曼纽的实质.png",
+      "sourceSha256": "e1c7b420a0295e6f6480f366c49809b98242081cc2936c9b62dd5a59f85001e0",
+      "visuallyRead": true,
+      "attributePowerLocations": [
+        "miyama_town",
+        "shinto"
+      ]
+    },
+    {
+      "id": "situation.angra_mainyu_shadow",
+      "name": "安哥拉·曼纽的阴影",
+      "mana": 0,
+      "family": "attribute_and_noble_forbid",
+      "expected": {
+        "attribute": "迅捷",
+        "bonus": 1
+      },
+      "sourceImage": "D:/fd/references/fate-domination/images/situations/安哥拉·曼纽的阴影.png",
+      "sourceSha256": "c5412c0c514a91303c15cc7d1dbd871f81d3c752a4613ed16a1f391b36c2e330",
+      "visuallyRead": true,
+      "attributePowerLocations": [
+        "miyama_town",
+        "shinto"
+      ]
+    },
+    {
+      "id": "situation.angra_mainyu_curse",
+      "name": "安哥拉·曼纽的诅咒",
+      "mana": 0,
+      "family": "attribute_and_noble_forbid",
+      "expected": {
+        "attribute": "力量",
+        "bonus": 1
+      },
+      "sourceImage": "D:/fd/references/fate-domination/images/situations/安哥拉·曼纽的诅咒.png",
+      "sourceSha256": "eaa0abf4a458bd5d7c59ba14c085a4ea564ecfa8d69e8db20ace1a6ab0beeb5f",
+      "visuallyRead": true,
+      "attributePowerLocations": [
+        "miyama_town",
+        "shinto"
+      ]
+    },
+    {
+      "id": "situation.longing_for_future",
+      "name": "对未来的憧憬",
+      "mana": 0,
+      "family": "common_attribute",
+      "expected": {
+        "bonus": 3,
+        "printedText": "位于深山町和新都的玩家，若其所有攻击至少有一种属性相同，则合计威力+3。"
+      },
+      "sourceImage": "D:/fd/references/fate-domination/images/situations/对未来的憧憬.png",
+      "sourceSha256": "481268a807eb53205738a82172b51b79d7d8451c0902b646b85ee7a06c4be9a1",
+      "visuallyRead": true,
+      "attributePowerLocations": [
+        "miyama_town",
+        "shinto"
+      ]
+    },
+    {
+      "id": "situation.fate_night",
+      "name": "命运之夜",
+      "mana": 4,
+      "family": "climax",
+      "expected": {
+        "round": 9,
+        "printedMinimumPlayers": 4,
+        "extraPublicEvents": {
+          "miyama_town": 1,
+          "shinto": 1
+        }
+      },
+      "sourceImage": "D:/fd/references/fate-domination/images/situations/命运之夜.png",
+      "sourceSha256": "a2e28479993acd05e4f40f886662d2d91c28564bd57f014a5d821b5b09642d08",
+      "visuallyRead": true,
+      "attributePowerLocations": null
+    },
+    {
+      "id": "situation.gate_of_hell",
+      "name": "身处地狱之门",
+      "mana": 4,
+      "family": "climax",
+      "expected": {
+        "round": 10,
+        "printedMinimumPlayers": 3,
+        "forbidDeployOrEnter": [
+          "shinto",
+          "recon"
+        ],
+        "workshopDeploymentLimit": 1,
+        "extraPublicEvents": {
+          "miyama_town": 1
+        }
+      },
+      "sourceImage": "D:/fd/references/fate-domination/images/situations/身处地狱之门.png",
+      "sourceSha256": "bde8d44c14cdb1ed528da7235a69615f4b839c8c31087db14f326e36a20c9f29",
+      "visuallyRead": true,
+      "attributePowerLocations": null
+    },
+    {
+      "id": "situation.heavens_cup",
+      "name": "天之杯",
+      "mana": 6,
+      "family": "climax",
+      "expected": {
+        "round": 11,
+        "printedMinimumPlayers": 2,
+        "forbidDeployOrEnter": [
+          "shinto",
+          "recon"
+        ],
+        "workshopDeploymentLimit": 1,
+        "extraPublicEvents": {
+          "miyama_town": 2
+        }
+      },
+      "sourceImage": "D:/fd/references/fate-domination/images/situations/天之杯.png",
+      "sourceSha256": "6f878f058dd50c988dbd52b71601016943d70ecec2c91803b78a8c3181e6f88f",
+      "visuallyRead": true,
+      "attributePowerLocations": null
+    }
+  ]
+}
