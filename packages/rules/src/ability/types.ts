@@ -240,7 +240,7 @@ export interface CombatOpponentPowerVpRewardInteractionMetadata {
   sourceCardInstanceId: string; abilityId: string; createdRevision: number; continuationRef: string; triggerEventId: string;
   battlePhaseResolutionId: string; battleId: string; resultId: string; battlefieldId: string;
   participantIds: PlayerId[]; participantPowers: Record<PlayerId, number>; opponentIds: PlayerId[]; divisor: 5;
-  constraints: { kind: 'target'; targetKind: 'player'; min: 1; max: 1; distinct: true };
+  constraints: { kind: 'target'; targetKind: 'player'; min: 0 | 1; max: 1; distinct: true };
 }
 export interface PendingCombatOpponentPowerVpReward {
   controllerId: PlayerId; sourceCardId: string; abilityId: string; triggerEventId: string;

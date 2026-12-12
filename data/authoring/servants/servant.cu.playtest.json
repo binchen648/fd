@@ -252,11 +252,10 @@
       "abilities": [
         {
           "id": "sc-cu-3.gouging-soaring-spear",
-          "kind": "forced_trigger",
+          "kind": "optional_trigger",
           "printedClause": "战斗阶段：战斗阶段结束后，每与一名对手进行了战斗便获得1点战果。若你获得胜利，每名交战对手失去该数量的战果。",
           "activation": {
             "trigger": "after_battle_ended",
-            "opens": "immediate",
             "requiresSourceState": "active"
           },
           "conditions": [],
@@ -312,7 +311,11 @@
           "ruleModifiers": [],
           "creates": [],
           "lifecycle": {},
-          "responseWindow": {},
+          "responseWindow": {
+            "opens": "after_battle_ended",
+            "order": "turn_order",
+            "passBehavior": "decline_this_window"
+          },
           "limit": {},
           "visibility": {},
           "execution": {

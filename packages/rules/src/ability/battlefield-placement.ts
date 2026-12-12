@@ -21,7 +21,7 @@ export function supportsNetherworldPlacement(card: AuthoringCard | RuleNode | un
       (Object.keys(n(a.responseWindow)).length !== 0 && !exact(a.responseWindow,{order:'turn_order',passBehavior:'decline_this_window'})))) return false;
   const reversal = abilities.find(a => a.kind === 'residual');
   const deploy = abilities.find(a => n(a.activation).trigger === 'after_player_deployed_to_battlefield');
-  const exemption = abilities.find(a => a.kind === 'passive');
+  const exemption = abilities.find(a => list(a.ruleModifiers).some(m=>m.rule==='netherworld_protection'));
   const cleanup = abilities.find(a => n(a.activation).trigger === 'after_battle_ended');
   return !!reversal && !!deploy && !!exemption && !!cleanup &&
     exact(reversal.activation,{trigger:'on_card_played',opens:'immediate'}) &&
@@ -30,7 +30,11 @@ export function supportsNetherworldPlacement(card: AuthoringCard | RuleNode | un
     deploy.kind === 'forced_trigger' && exact(deploy.activation,{trigger:'after_player_deployed_to_battlefield'}) &&
     !Object.keys(n(deploy.lifecycle)).length && !list(deploy.ruleModifiers).length &&
     exact(deploy.effects,[{type:'adjust_mana',player:'controller',amount:1}]) &&
-    exact(exemption.activation,{trigger:'when_power_calculation_applied'}) && !list(exemption.effects).length && !Object.keys(n(exemption.lifecycle)).length &&
+    !list(exemption.effects).length &&
+    (exemption.kind==='phase_action' && exact(exemption.activation,{phase:'action',opens:'controller_action_window',requiresSourceState:'active'}) &&
+      exact(exemption.lifecycle,{duration:'this_round'}) ||
+     exemption.kind==='passive' && exact(exemption.activation,{trigger:'when_power_calculation_applied'}) &&
+      !Object.keys(n(exemption.lifecycle)).length) &&
     list(exemption.ruleModifiers).length === 1 && (() => {
       const m = list(exemption.ruleModifiers)[0]!;
       return m.operation === 'ignore' && m.rule === 'netherworld_protection' && exact(m.scope,{subject:'controller'}) &&

@@ -23443,12 +23443,10 @@
           },
           {
             "id": "sc-artoriac-6.gain-vp-if-not-sole-winner",
-            "kind": "forced_trigger",
+            "kind": "optional_trigger",
             "printedClause": "战斗阶段：如果你赢得战斗且不是单独获胜，获得2点战果。",
             "activation": {
-              "phase": "combat",
-              "trigger": "after_battle_result_determined",
-              "opens": "immediate",
+              "trigger": "after_controller_wins_battle",
               "requiresSourceState": "active"
             },
             "conditions": [
@@ -23475,6 +23473,7 @@
             "creates": [],
             "lifecycle": {},
             "responseWindow": {
+              "opens": "after_controller_wins_battle",
               "order": "turn_order",
               "passBehavior": "decline_this_window"
             },
@@ -25108,10 +25107,12 @@
           },
           {
             "id": "sc-ereshkigal-2.self-exempt",
-            "kind": "passive",
+            "kind": "phase_action",
             "printedClause": "被动/行动阶段：埃列什基伽勒不受【冥界佑护】的影响。",
             "activation": {
-              "trigger": "when_power_calculation_applied"
+              "phase": "action",
+              "opens": "controller_action_window",
+              "requiresSourceState": "active"
             },
             "conditions": [],
             "targets": [],
@@ -25129,7 +25130,9 @@
               }
             ],
             "creates": [],
-            "lifecycle": {},
+            "lifecycle": {
+              "duration": "this_round"
+            },
             "responseWindow": {
               "order": "turn_order",
               "passBehavior": "decline_this_window"
@@ -33673,13 +33676,17 @@
           },
           {
             "id": "goddess-smile-win-reward",
-            "kind": "forced_trigger",
+            "kind": "optional_trigger",
             "printedClause": "战斗阶段：若你赢得一场战斗，获得4点战果",
             "activation": {
               "trigger": "after_controller_wins_battle",
               "requiresSourceState": "active"
             },
-            "conditions": [],
+            "conditions": [
+              {
+                "type": "controller_won_battle"
+              }
+            ],
             "targets": [],
             "effects": [
               {
@@ -33693,6 +33700,7 @@
             "creates": [],
             "lifecycle": {},
             "responseWindow": {
+              "opens": "after_controller_wins_battle",
               "order": "turn_order",
               "passBehavior": "decline_this_window"
             },
@@ -36727,10 +36735,11 @@
         "abilities": [
           {
             "id": "sc-tezcat-2.charm-of-conflict",
-            "kind": "passive",
+            "kind": "phase_action",
             "printedClause": "斗争的魅力-战斗阶段：令你战斗中的所有玩家秘密选择花费X点战果（X至多为当前回合数），战力结算时，按回合顺位将其牌堆顶的X张牌加入攻击。该战斗的唯一胜者获胜时，获得其花费的战果后移除因斗争的魅力加入攻击的牌。其余玩家将加入的牌洗回牌库，此效果具有强制性。",
             "activation": {
-              "trigger": "while_active",
+              "phase": "combat",
+              "opens": "controller_combat_action_window",
               "requiresSourceState": "active"
             },
             "conditions": [],
@@ -39127,12 +39136,42 @@
             }
           },
           {
-            "id": "sc-molay-2.preparation",
+            "id": "sc-molay-2.friday-residual",
             "kind": "residual",
-            "printedClause": "残留：雅克成为女性降临者且她的攻击+3魔力消耗。\n准备阶段：为回合顺位前两位的玩家分别创造并激活一张临时的【领域外生命】。",
+            "printedClause": "残留：雅克成为女性降临者且她的攻击+3魔力消耗。",
             "activation": {
-              "trigger": "phase_changed",
+              "trigger": "while_active",
+              "requiresSourceState": "active"
+            },
+            "conditions": [],
+            "targets": [],
+            "effects": [],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {
+              "duration": "while_active",
+              "starts": "immediate",
+              "cleanup": "remain_active"
+            },
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": []
+            }
+          },
+          {
+            "id": "sc-molay-2.preparation",
+            "kind": "phase_action",
+            "printedClause": "准备阶段：为回合顺位前两位的玩家分别创造并激活一张临时的【领域外生命】。",
+            "activation": {
               "phase": "preparation",
+              "opens": "controller_action_window",
               "requiresSourceState": "active"
             },
             "conditions": [],
@@ -39145,11 +39184,7 @@
             "cost": [],
             "ruleModifiers": [],
             "creates": [],
-            "lifecycle": {
-              "duration": "while_active",
-              "starts": "immediate",
-              "cleanup": "remain_active"
-            },
+            "lifecycle": {},
             "responseWindow": {
               "order": "turn_order",
               "passBehavior": "decline_this_window"
@@ -40498,10 +40533,11 @@
         "abilities": [
           {
             "id": "sc-kotarou-3.offer-stratagem",
-            "kind": "forced_trigger",
+            "kind": "phase_action",
             "printedClause": "被动/行动阶段：按回合顺位，每名玩家可以暗置打出一张手牌作为【策】。",
             "activation": {
-              "trigger": "on_card_played",
+              "phase": "action",
+              "opens": "controller_action_window",
               "requiresSourceState": "active"
             },
             "conditions": [],
@@ -42663,7 +42699,7 @@
           },
           {
             "id": "sc-scathach-2.death-omen-victory",
-            "kind": "forced_trigger",
+            "kind": "optional_trigger",
             "printedClause": "死兆-战斗阶段：若你获胜，你每有一名交战对手，便获得1点战果。",
             "activation": {
               "trigger": "after_controller_wins_battle",
@@ -42689,6 +42725,7 @@
             "creates": [],
             "lifecycle": {},
             "responseWindow": {
+              "opens": "after_controller_wins_battle",
               "order": "turn_order",
               "passBehavior": "decline_this_window"
             },
@@ -45394,11 +45431,10 @@
         "abilities": [
           {
             "id": "sc-cu-3.gouging-soaring-spear",
-            "kind": "forced_trigger",
+            "kind": "optional_trigger",
             "printedClause": "战斗阶段：战斗阶段结束后，每与一名对手进行了战斗便获得1点战果。若你获得胜利，每名交战对手失去该数量的战果。",
             "activation": {
               "trigger": "after_battle_ended",
-              "opens": "immediate",
               "requiresSourceState": "active"
             },
             "conditions": [],
@@ -45455,6 +45491,7 @@
             "creates": [],
             "lifecycle": {},
             "responseWindow": {
+              "opens": "after_battle_ended",
               "order": "turn_order",
               "passBehavior": "decline_this_window"
             },
@@ -56816,9 +56853,11 @@
         "abilities": [
           {
             "id": "sc-bradamante-3.prevent-positive-environment",
-            "kind": "passive",
+            "kind": "phase_action",
             "printedClause": "被动/战斗阶段：你的交战对手控制的攻击若与你控制的基础攻击属性相同，该攻击威力无法被局势牌和事件牌增加。",
             "activation": {
+              "phase": "combat",
+              "opens": "controller_combat_action_window",
               "requiresSourceState": "active"
             },
             "conditions": [],
@@ -57218,7 +57257,7 @@
           },
           {
             "id": "sc-diarmuid-1.set-aside",
-            "kind": "forced_trigger",
+            "kind": "optional_trigger",
             "printedClause": "战斗阶段：若你赢得战斗，所有因此战败的从者随机移除一张未激活的技能牌。当你被淘汰时，他们重新获得该技能。",
             "activation": {
               "trigger": "after_controller_wins_battle",
@@ -57245,6 +57284,7 @@
             "creates": [],
             "lifecycle": {},
             "responseWindow": {
+              "opens": "after_controller_wins_battle",
               "order": "turn_order",
               "passBehavior": "decline_this_window"
             },
@@ -65242,7 +65282,8 @@
             "targets": [],
             "effects": [
               {
-                "type": "combat_opponent_power_vp_reward"
+                "type": "combat_opponent_power_vp_reward",
+                "optional": true
               }
             ],
             "cost": [],
@@ -66689,7 +66730,7 @@
           },
           {
             "id": "sc-mechaeli-2.uncontested-win",
-            "kind": "forced_trigger",
+            "kind": "optional_trigger",
             "printedClause": "战斗阶段：若你在未交战的情况下赢得战斗胜利，获得4点战果。",
             "activation": {
               "trigger": "after_controller_wins_battle",
@@ -66713,6 +66754,7 @@
             "creates": [],
             "lifecycle": {},
             "responseWindow": {
+              "opens": "after_controller_wins_battle",
               "order": "turn_order",
               "passBehavior": "decline_this_window"
             },
@@ -74991,11 +75033,11 @@
       "master.maiya": "master.maiya.command-spell",
       "master.irisviel": "master.irisviel.command-spell"
     },
-    "definitionHash": "901c844a6365dab3c88ef0e078cf7503a67de6505a6d5a605ea50be86c06afe2",
+    "definitionHash": "e7726f504ac89426e7b83c62fb574b03108751e6572bb655691e2df2e31fe1d0",
     "contentIdentity": {
       "packId": "fd-playtest-v1",
       "version": 1,
-      "definitionHash": "901c844a6365dab3c88ef0e078cf7503a67de6505a6d5a605ea50be86c06afe2"
+      "definitionHash": "e7726f504ac89426e7b83c62fb574b03108751e6572bb655691e2df2e31fe1d0"
     },
     "sourceMap": {
       "master.kayneth.skill.double-master": {
@@ -77952,12 +77994,19 @@
         "abilityIndex": 0,
         "path": "archives[44].cards[1].abilities[0]"
       },
-      "servant.molay.skill.sc-molay-2#sc-molay-2.preparation": {
+      "servant.molay.skill.sc-molay-2#sc-molay-2.friday-residual": {
         "archiveId": "servant.molay",
         "archiveIndex": 44,
         "cardIndex": 1,
         "abilityIndex": 1,
         "path": "archives[44].cards[1].abilities[1]"
+      },
+      "servant.molay.skill.sc-molay-2#sc-molay-2.preparation": {
+        "archiveId": "servant.molay",
+        "archiveIndex": 44,
+        "cardIndex": 1,
+        "abilityIndex": 2,
+        "path": "archives[44].cards[1].abilities[2]"
       },
       "servant.molay.skill.sc-molay-3": {
         "archiveId": "servant.molay",

@@ -20,7 +20,8 @@ import { SKILL_COPY_CARD, SKILL_COPY, SKILL_COPY_EFFECT, SKILL_COPY_CREATED, USE
   copyUsageKey, copyPlayKey, isCopyableSkill, isUseCategory, validSharedSkillNode } from './skill-copy-stance';
 import { advanceSkillUseProtection, createSkillUseProtection, protectsFromSkillUse, readSkillUseProtectionDecision,
   type PendingSkillUseProtection, type SkillUseProtectionCommand } from './skill-use-protection';
-import { BRADAMANTE_RING_CARD, isCurseGuard } from './loader';
+import { BRADAMANTE_RING_CARD, isCurseGuard, BRADAMANTE_SHIELD_ENVIRONMENT, isBradamanteShieldEnvironment, bradamanteShieldCommitKey } from './loader';
+import { TEZCAT_S2_ABILITY_ID, isTezcatS2SessionSource, hasTezcatS2OptIn } from './tezcat-secret-battle-plan';
 import { hasStoryLuck, hasCrownLuck, LUCK_IDS, matchesLuckName, GRANTED_LUCK_TEXT } from './andersen-story';
 import type { RulerSealBinding } from './types';
 import { availableSkadiRunes, claimSkadiRuneUse, hasSkadiRuneUse, SKADI_RUNE_ACTION_COST, skadiRuneUnused } from './skadi-rune-use';
@@ -3937,7 +3938,7 @@ function installAnchoredReversal(s: GameState, ctx: EffectContext): void {
   const store = (s as unknown as {modeState:Record<string,unknown>}).modeState;
   const entries = (store.reversedModifierLocations as RuleNode[] | undefined) ?? [];
   store.reversedModifierLocations = [...entries.filter(e => e.sourceCardId !== ctx.sourceCardId),
-    {locationId,sourceCardId:ctx.sourceCardId,sourceControllerId:ctx.controllerId,exemptPlayers:[ctx.controllerId],duration:'while_active'}];
+    {locationId,sourceCardId:ctx.sourceCardId,sourceControllerId:ctx.controllerId,duration:'while_active'}];
 }
 function exactVpTransferPlan(s: GameState, ctx: EffectContext, cost: RuleNode): { recipientId: string; amount: number } | undefined {
   if (!isExactVpTransferCost(cost)) return undefined;
@@ -4419,6 +4420,14 @@ function canChooseBattleLossWaiver(s: GameState, sourceId: string, a: AuthoringA
 }
 
 function canActivate(s: GameState, sourceId: string, a: AuthoringAbility, event?: AbilityEvent): boolean {
+  if (a.id === TEZCAT_S2_ABILITY_ID) {
+    const c=card(s,sourceId), controller=player(s,c.controllerPlayerId), r=runtime(s);
+    if (event || r.preventEffects || phase(s)!=='combat' || c.zone!=='attack_area' ||
+        c.visibility.scope!=='public' || !r.cardState[sourceId]?.active || r.cardState[sourceId]?.faceDown!==false ||
+        !isTezcatS2SessionSource(r.pack.cards[c.definitionId]) || !isBattlefield(s,controller.locationId) ||
+        isClosedBattlefield(s,controller.locationId) || controller.status!=='active' ||
+        controller.seat!==s.round.prioritySeat || hasTezcatS2OptIn(s,sourceId)) return false;
+  }
   if(a.id==='musashi.granted-mastery'&&playFailure(s,card(s,sourceId).controllerPlayerId,sourceId,false,true,true,false,false,true))return false;
   if(a.id===WHEEL_ABILITY&&!wheelOptions(s,sourceId,event).length)return false;
   if (a.activation.trigger === BATTLE_LOSS_WAIVER_TRIGGER && !canChooseBattleLossWaiver(s, sourceId, a, event)) return false;
@@ -4586,6 +4595,7 @@ function canActivateWithAvailableValues(s: GameState, sourceId: string, a: Autho
   if (containsJointBattlefieldAttackPrivilegedNode(a) && !isAcceptedJointBattlefieldAttackAbility(a)) return false;
   if (isAcceptedSameBattlefieldTurnOrderAttackAbility(a) &&
       (!isBattlefield(s, player(s, card(s, sourceId).controllerPlayerId).locationId) || runtime(s).pendingBattlefieldAttackOfferTransaction)) return false;
+  if (a.id === KOTAROU_STRATAGEM_OFFER && !canOpenKotarouStratagemOffer(s, sourceId, a)) return false;
   if (isAcceptedDefeatAllEngagedOpponentsAbility(a) && !isBattlefield(s, player(s, card(s, sourceId).controllerPlayerId).locationId)) return false;
   if (containsDeckRecycleReplayGrowthPrivilegedNode(a) && !isAcceptedDeckRecycleReplayGrowthAbility(a)) return false;
   if (containsManaTransactionPrivilegedNode(a) && !isAcceptedManaTransactionAbility(a)) return false;
@@ -4597,6 +4607,29 @@ function canActivateWithAvailableValues(s: GameState, sourceId: string, a: Autho
   if (isAcceptedSpendCounterIgnoreBattleLossAbility(a) &&
       structuredCounterValue(s, card(s, sourceId).controllerPlayerId, str(a.effects[0]?.counterKey)) < 1) return false;
   if (a.execution.mode !== 'automatic') return false;
+  if (a.id === 'servant.nobunaga.skill.sc-nobunaga-2.defeat-zero-non-residual') {
+    const source = card(s, sourceId), declaration = 'sc-nobunaga-2.non-magecraft-debuff';
+    if (definition(s, sourceId)?.abilities.some(candidate => candidate.id === declaration) &&
+        (runtime(s).usedAbilities[phaseAbilityUseKey(s, sourceId, declaration)] !== s.round.roundNumber ||
+         !runtime(s).ongoingEffects.some(effect => effect.sourceCardId === sourceId &&
+           effect.controllerId === source.controllerPlayerId && effect.abilityId === declaration &&
+           effect.startRound === s.round.roundNumber && effect.ruleModifiers.length > 0 && ongoingRetained(s, effect)))) return false;
+  }
+  if (a.kind === 'optional_trigger' && a.targets.some(target => target.selector === 'frozen_battle_opponents')) {
+    const source = card(s, sourceId);
+    const result = frozenTerminalBattle(s, source.controllerPlayerId, event);
+    if (!result?.participantPlayerIds || result.participantPlayerIds.length < 2) return false;
+  }
+  if (a.kind === 'optional_trigger' && (isBattleOpponentCountReward(a) ||
+      isBattleLoserSkillSetAside(a) || isOptionalWinPointsReward(a))) {
+    const source = card(s, sourceId);
+    const result = trustedBattleOutcome(s, event, source.controllerPlayerId, 'win');
+    if (!result || result.battlePhaseResolutionId !== `battle-phase:${s.round.roundNumber}`) return false;
+    if (isBattleOpponentCountReward(a) && !result.battleParticipantIds.some(id => id !== source.controllerPlayerId)) return false;
+    if (isBattleLoserSkillSetAside(a) && !result.loserIds.some(id =>
+        !result.winners.includes(id) && result.battleParticipantIds.includes(id) &&
+        eligibleBattleLoserSkills(s, source.controllerPlayerId, id).length > 0)) return false;
+  }
   if (selectsAttackToClose(a)) {
     const source = card(s, sourceId);
     if (source.ownerPlayerId !== source.controllerPlayerId ||
@@ -5896,11 +5929,17 @@ function manaGrantOpponents(s: GameState, controllerId: string): string[] {
     target.locationId === location && !isProtectedFromOpponentEffects(s,target.id,controllerId)).map(target => target.id);
 }
 
+function isMandatoryCombatManaGrant(sourceDefinitionId: string | undefined, ability: AuthoringAbility): boolean {
+  // The owner adjudicated Tesla's printed combat grant as voluntary. His on-play trigger is unchanged.
+  if (sourceDefinitionId === 'servant.tesla.skill.sc-tesla-3' && ability.id === 'sc-tesla-3.combat-grant') return false;
+  return ability.kind === 'phase_action' && isAcceptedGrantSameLocationOpponentsManaAbility(ability);
+}
+
 export function resolveMandatoryCombatManaGrants(s: GameState, playerId: string): boolean {
   if (s.round.activePhase !== 'battle' || s.round.prioritySeat !== player(s,playerId).seat) return true;
   if (!s.cards.some(source => source.controllerPlayerId === playerId &&
     definition(s, source.instanceId)?.abilities.some(ability =>
-      ability.kind === 'phase_action' && isAcceptedGrantSameLocationOpponentsManaAbility(ability)))) return true;
+      isMandatoryCombatManaGrant(source.definitionId, ability)))) return true;
   const copy=structuredClone(s);
   copyOpponentCloseToOneServerAuthority(s,copy);
   copyBattlefieldAttackOfferServerAuthority(s,copy);
@@ -5910,7 +5949,7 @@ export function resolveMandatoryCombatManaGrants(s: GameState, playerId: string)
     for (const legal of getLegalActions(copy,playerId)) {
       if (legal.type !== 'activate_ability') continue;
       const a=abilityDefinition(copy,legal.cardInstanceId,legal.abilityId);
-      if (a.kind !== 'phase_action' || !isAcceptedGrantSameLocationOpponentsManaAbility(a) ||
+      if (!isMandatoryCombatManaGrant(card(copy,legal.cardInstanceId).definitionId, a) ||
           !canActivate(copy,legal.cardInstanceId,a)) continue;
       executeAbility(copy,context(copy,legal.cardInstanceId,a.id));
       resolved=true;
@@ -7880,7 +7919,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       const source=card(s,ctx.sourceCardId);
       const key=molayMark('molay-preparation',source.instanceId);
       if (a.id!=='sc-molay-2.preparation' || source.definitionId!==MOLAY_FRIDAY ||
-          phase(s)!=='preparation' || ctx.event?.type!=='phase_changed' || !molayFridayActive(s,p.id) ||
+          phase(s)!=='preparation' || ctx.event || !molayFridayActive(s,p.id) ||
           r.usedAbilities[key]===s.round.roundNumber) break;
       r.usedAbilities[key]=s.round.roundNumber;
       const start=s.round.startingSeat ?? 1;
@@ -11632,9 +11671,11 @@ function stageNextCombatOpponentPowerVpRewardDecision(s: GameState): void {
   const pending = r.pendingCombatOpponentPowerVpRewards?.[0];
   if (!pending) return;
   const id = nextId(s, 'combat-opponent-power-vp-reward');
-  const target: RuleNode = { id: 'resolved_battle_opponent', type: 'player', count: { min: 1, max: 1 } };
+  const ability = abilityDefinition(s, pending.sourceCardId, pending.abilityId);
+  const min = ability.effects[0]?.optional === true ? 0 : 1;
+  const target: RuleNode = { id: 'resolved_battle_opponent', type: 'player', count: { min, max: 1 } };
   r.pendingDecision = {
-    id, controllerId: pending.controllerId, target, candidates: [...pending.opponentIds], min: 1, max: 1,
+    id, controllerId: pending.controllerId, target, candidates: [...pending.opponentIds], min, max: 1,
     context: { controllerId: pending.controllerId, sourceCardId: pending.sourceCardId, abilityId: pending.abilityId, variables: {}, selections: {} },
     remainingEffects: [],
     interaction: {
@@ -11644,7 +11685,7 @@ function stageNextCombatOpponentPowerVpRewardDecision(s: GameState): void {
       battlePhaseResolutionId: pending.battlePhaseResolutionId, battleId: pending.battleId, resultId: pending.resultId, battlefieldId: pending.battlefieldId,
       participantIds: [...pending.participantIds], participantPowers: { ...pending.participantPowers }, opponentIds: [...pending.opponentIds],
       divisor: COMBAT_OPPONENT_POWER_VP_REWARD_DIVISOR,
-      constraints: { kind: 'target', targetKind: 'player', min: 1, max: 1, distinct: true },
+      constraints: { kind: 'target', targetKind: 'player', min, max: 1, distinct: true },
     },
   };
 }
@@ -12310,9 +12351,20 @@ function battleCloseDrawImmediatePlayHistoryValidForRestore(s: GameState): boole
 }
 const KOTAROU_STRATAGEM_OFFER = 'sc-kotarou-3.offer-stratagem';
 function isKotarouStratagemOffer(ability: AuthoringAbility): boolean {
-  return ability.id === KOTAROU_STRATAGEM_OFFER && ability.kind === 'forced_trigger' &&
-    ability.activation.trigger === 'on_card_played' && ability.activation.requiresSourceState === 'active' &&
+  return ability.id === KOTAROU_STRATAGEM_OFFER && ability.kind === 'phase_action' &&
+    ability.activation.phase === 'action' && ability.activation.opens === 'controller_action_window' &&
+    ability.activation.requiresSourceState === 'active' &&
     ability.effects.length === 1 && ability.effects[0]?.type === 'kotarou_offer_stratagem';
+}
+function canOpenKotarouStratagemOffer(s: GameState, sourceId: string, ability: AuthoringAbility): boolean {
+  const r = runtime(s), source = s.cards.find(candidate => candidate.instanceId === sourceId);
+  const controller = s.players.find(candidate => candidate.id === source?.controllerPlayerId);
+  return isKotarouStratagemOffer(ability) && source?.definitionId === 'servant.kotarou.skill.sc-kotarou-3' &&
+    source.ownerPlayerId === source.controllerPlayerId && source.zone === 'attack_area' &&
+    r.cardState[sourceId]?.active === true && r.cardState[sourceId]?.faceDown === false &&
+    phase(s) === 'action' && !!controller && controller.status === 'active' && s.round.prioritySeat === controller.seat &&
+    isBattlefield(s, controller.locationId) && !isClosedBattlefield(s, controller.locationId) &&
+    !r.pendingBattlefieldAttackOfferTransaction;
 }
 function kotarouStratagemKey(s: GameState, sourceId: string, selectedId: string): string {
   const states = runtime(s).cardState;
@@ -12349,7 +12401,8 @@ function battlefieldAttackOfferTransactionLiveValid(s: GameState, tx: PendingBat
   const ability = source ? r.pack.cards[source.definitionId]?.abilities.find((candidate) => candidate.id === tx.abilityId) : undefined;
   return /^battlefield-attack-offer-tx-\d+$/.test(tx.transactionId) && !!source && !!controller && !!ability &&
     (isAcceptedSameBattlefieldTurnOrderAttackAbility(ability) ||
-      (source.definitionId === 'servant.kotarou.skill.sc-kotarou-3' && isKotarouStratagemOffer(ability))) &&
+      (source.definitionId === 'servant.kotarou.skill.sc-kotarou-3' && isKotarouStratagemOffer(ability) &&
+        r.usedAbilities[phaseAbilityUseKey(s, source.instanceId, ability.id)] === tx.round)) &&
     source.ownerPlayerId === tx.controllerId && source.controllerPlayerId === tx.controllerId &&
     r.cardState[source.instanceId]?.active === true && r.cardState[source.instanceId]?.faceDown === false &&
     controller.status === 'active' && controller.locationId === tx.battlefieldId && isBattlefield(s, tx.battlefieldId) &&
@@ -12412,8 +12465,8 @@ function startBattlefieldAttackOffer(s: GameState, ctx: EffectContext, ability: 
   const controller = s.players.find((candidate) => candidate.id === ctx.controllerId && candidate.status === 'active');
   if (!source || !controller?.locationId || !isBattlefield(s, controller.locationId) ||
       !(isAcceptedSameBattlefieldTurnOrderAttackAbility(ability) ||
-        (isKotarouStratagemOffer(ability) && source.definitionId === 'servant.kotarou.skill.sc-kotarou-3' &&
-          ctx.event?.type === 'on_card_played' && ctx.event.sourceCardId === source.instanceId && ctx.event.playerId === controller.id)) ||
+        (!ctx.event && canOpenKotarouStratagemOffer(s, source.instanceId, ability) &&
+          r.usedAbilities[phaseAbilityUseKey(s, source.instanceId, ability.id)] === s.round.roundNumber)) ||
       source.ownerPlayerId !== ctx.controllerId || source.controllerPlayerId !== ctx.controllerId ||
       r.cardState[source.instanceId]?.active !== true || r.cardState[source.instanceId]?.faceDown !== false ||
       r.pendingBattlefieldAttackOfferTransaction || r.pendingDecision || r.responseWindows.length || r.hostRequests.length) {
@@ -14335,6 +14388,23 @@ function resumeCurseGuardParent(s:GameState):void {
 
 function executeEffects(s: GameState, ctx: EffectContext, effects: RuleNode[]): void {
   const a = abilityDefinition(s, ctx.sourceCardId, ctx.abilityId);
+  if (a.id===BRADAMANTE_SHIELD_ENVIRONMENT) {
+    const r=runtime(s),source=card(s,ctx.sourceCardId),cs=r.cardState[source.instanceId];
+    if (ctx.event || phase(s)!=='combat' || r.preventEffects || source.zone!=='attack_area' ||
+        source.controllerPlayerId!==ctx.controllerId || !cs?.active || cs.faceDown ||
+        !isBradamanteShieldEnvironment(source.definitionId,a) || !exactRestoreValue(effects,a.effects) ||
+        r.usedAbilities[phaseAbilityUseKey(s,source.instanceId,a.id)]!==s.round.roundNumber)
+      reject('illegal_action','Bradamante shield requires its current combat activation');
+    if (!skillCurrentlyFaceUp(s,source)) {
+      source.visibility={scope:'public'};
+      cs.revealedByFaceUpPlay=true;
+      recordCardExposure(s,source.instanceId,'public',[],true);
+      markSkillTurnedFaceUp(s,source,false);
+      r.events.push({type:'source_card_revealed',playerId:ctx.controllerId,sourceCardId:source.instanceId,abilityId:ctx.abilityId});
+    }
+    r.abilityUsage[bradamanteShieldCommitKey(source.instanceId,ctx.controllerId)]=s.round.roundNumber;
+    return;
+  }
   if (a.id===BITEN_AFTER_MOVE) {
     const source=card(s,ctx.sourceCardId);
     if (!isBitenAfterMove(source.definitionId,a) || !exactRestoreValue(effects,a.effects) || !bitenMovementSource(s,ctx))
@@ -14756,6 +14826,11 @@ function executeEffects(s: GameState, ctx: EffectContext, effects: RuleNode[]): 
     if (!Number.isSafeInteger(before+amount) || Math.max(0,before+amount) === before || (amount > 0 && isLocationResourceGainForbidden(s,ctx.controllerId,'vp'))) return;
     recordCardExposure(s,source.instanceId,'public',[],true);
     resolveEffect(s,ctx,{...effects[0],amount});
+    return;
+  }
+  if (isOptionalWinPointsReward(a)) {
+    if (trustedBattleOutcome(s, ctx.event, ctx.controllerId, 'win')?.battlePhaseResolutionId === `battle-phase:${s.round.roundNumber}`)
+      executeResolutionEffects(s, ctx, effects);
     return;
   }
   if (isBattleOpponentCountReward(a)) {
@@ -15190,6 +15265,9 @@ function executeAbilityMutable(s: GameState, ctx: EffectContext, livePhaseComman
   const a = abilityDefinition(s, ctx.sourceCardId, ctx.abilityId);
   if (isVoluntaryAbilityUse(a) && (infectedSkillUseForbidden(s, ctx.controllerId, ctx.sourceCardId) ||
       useCategoryForbidden(s, ctx.controllerId, ctx.sourceCardId, a))) reject('play_forbidden', 'Opponent skill use is forbidden');
+  if (a.id === 'sc-molay-2.preparation' && (!livePhaseCommand || ctx.event ||
+      !molayFridayActive(s,ctx.controllerId)))
+    reject('illegal_action','Molay preparation requires the active owner to declare the phase ability');
   if (a.id === MELT_ABSORB && (!livePhaseCommand || !activeMeltAbsorbSource(s, ctx.sourceCardId, a)))
     reject('illegal_action', 'Absorb requires a live native source in combat');
   if (a.id.startsWith(COPY_ACTIVATION_PREFIX)) {
@@ -15798,6 +15876,19 @@ function settleRevealedBasicTerminalRemovals(s: GameState): void {
 
 
 
+function isOptionalWinPointsReward(a: AuthoringAbility): boolean {
+  if (a.kind !== 'optional_trigger' || a.activation.trigger !== 'after_controller_wins_battle' ||
+      a.activation.requiresSourceState !== 'active' || a.responseWindow.opens !== 'after_controller_wins_battle' ||
+      a.responseWindow.passBehavior !== 'decline_this_window' || a.effects.length !== 1 ||
+      a.targets.length || a.cost.length || a.creates.length || a.ruleModifiers.length) return false;
+  const effect = a.effects[0]!;
+  if (effect.type !== 'adjust_victory_points' || effect.player !== 'controller') return false;
+  if (effect.amount === 4) return a.conditions.length === 1 && a.conditions[0]?.type === 'controller_won_battle';
+  return effect.amount === 2 && a.conditions.length === 2 &&
+    a.conditions.some(condition => condition.type === 'controller_won_battle') &&
+    a.conditions.some(condition => condition.type === 'not' && node(condition.condition).type === 'controller_sole_winner');
+}
+
 function trustedBattleOutcome(s: GameState, event: AbilityEvent | undefined, playerId: string, outcome: 'win' | 'lose') {
   const trigger = outcome === 'win' ? 'after_controller_wins_battle' : 'after_controller_loses_battle';
   if (event?.type !== trigger || event.playerId !== playerId || !event.resultId) return undefined;
@@ -15818,6 +15909,14 @@ function trustedScoredEventCountOutcome(s: GameState, event: AbilityEvent | unde
   return proof;
 }
 
+function eligibleBattleLoserSkills(s: GameState, issuerId: string, loserId: string): CardInstance[] {
+  if (!s.players.some(p => p.id === loserId && p.status === 'active') ||
+      isProtectedFromOpponentEffects(s, loserId, issuerId)) return [];
+  return s.cards.filter(c => c.zone === 'skill' && c.ownerPlayerId === loserId && c.controllerPlayerId === loserId &&
+    definition(s,c.instanceId)?.cardType === 'servant_skill' && !active(s,c.instanceId) &&
+    !runtime(s).cardState[c.instanceId]?.temporaryAttack && !protectedOpponentCard(s,c,issuerId));
+}
+
 function setAsideBattleLoserSkills(s: GameState, ctx: EffectContext): void {
   const r = runtime(s), source = card(s,ctx.sourceCardId);
   const issuer = player(s, ctx.controllerId);
@@ -15827,12 +15926,8 @@ function setAsideBattleLoserSkills(s: GameState, ctx: EffectContext): void {
       source.zone !== 'attack_area' || source.ownerPlayerId !== issuer.id || source.controllerPlayerId !== issuer.id ||
       !active(s,source.instanceId) || r.cardState[source.instanceId]?.faceDown) return;
   for (const loserId of new Set(result.loserIds)) {
-    if (result.winners.includes(loserId) || !result.battleParticipantIds.includes(loserId) ||
-        !s.players.some(p => p.id === loserId && p.status === 'active') ||
-        isProtectedFromOpponentEffects(s,loserId,issuer.id)) continue;
-    const options = s.cards.filter(c => c.zone === 'skill' && c.ownerPlayerId === loserId && c.controllerPlayerId === loserId &&
-      definition(s,c.instanceId)?.cardType === 'servant_skill' && !active(s,c.instanceId) &&
-      !r.cardState[c.instanceId]?.temporaryAttack && !protectedOpponentCard(s,c,issuer.id));
+    if (result.winners.includes(loserId) || !result.battleParticipantIds.includes(loserId)) continue;
+    const options = eligibleBattleLoserSkills(s, issuer.id, loserId);
     const [targetCardId] = pickRandom(s,options.map(c => c.instanceId),1);
     if (!targetCardId || moveCard(s,targetCardId,'removed_from_game') !== 1) continue;
     (r.battleLoserSetAsideSkills ??= []).push({
@@ -17768,8 +17863,9 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
           const pending = pendingQueue?.[0];
           const source = s.cards.find((candidate) => candidate.instanceId === d.context.sourceCardId);
           const frozenRoot = r.trustedBattleResultSnapshots?.[meta.resultId];
+          const min = a.effects[0]?.optional === true ? 0 : 1;
           const exactSyntheticTarget = d.target.id === 'resolved_battle_opponent' && d.target.type === 'player' &&
-            Number(node(d.target.count).min) === 1 && Number(node(d.target.count).max) === 1;
+            Number(node(d.target.count).min) === min && Number(node(d.target.count).max) === 1;
           const rootPowers = frozenRoot?.battleParticipantPowers;
           if (!isAcceptedCombatOpponentPowerVpRewardAbility(a, 'compiled') || !pending ||
             !source || source.controllerPlayerId !== d.controllerId || !active(s, source.instanceId) ||
@@ -17787,16 +17883,23 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
             !exactPlayerArray(frozenRoot.battleParticipantIds, meta.participantIds) || !rootPowers ||
             !exactPlayerPowerMap(rootPowers, meta.participantPowers, meta.participantIds) ||
             meta.divisor !== COMBAT_OPPONENT_POWER_VP_REWARD_DIVISOR ||
-            meta.constraints.kind !== 'target' || meta.constraints.targetKind !== 'player' || meta.constraints.min !== 1 ||
+            meta.constraints.kind !== 'target' || meta.constraints.targetKind !== 'player' || meta.constraints.min !== min ||
             meta.constraints.max !== 1 || meta.constraints.distinct !== true || !exactSyntheticTarget ||
-            d.min !== 1 || d.max !== 1 || !exactPlayerArray(d.candidates, meta.opponentIds) ||
+            d.min !== min || d.max !== 1 || !exactPlayerArray(d.candidates, meta.opponentIds) ||
             new Set(d.candidates).size !== d.candidates.length || meta.opponentIds.includes(d.controllerId) ||
             meta.opponentIds.length !== meta.participantIds.length - 1 ||
             !meta.participantIds.includes(d.controllerId) || meta.participantIds.some((id) =>
               id === d.controllerId ? meta.opponentIds.includes(id) : !meta.opponentIds.includes(id)) ||
-            !Array.isArray(selected) || selected.length !== 1 || !meta.opponentIds.includes(selected[0]!) ||
-            !Number.isSafeInteger(meta.participantPowers[selected[0]!] ?? NaN) || Number(meta.participantPowers[selected[0]!]) < 0) {
+            !Array.isArray(selected) || selected.length < min || selected.length > 1 ||
+            (selected.length === 1 && (!meta.opponentIds.includes(selected[0]!) ||
+              !Number.isSafeInteger(meta.participantPowers[selected[0]!] ?? NaN) || Number(meta.participantPowers[selected[0]!]) < 0))) {
             reject('resolution_failed', 'Corrupt or stale combat-opponent power reward interaction state');
+          }
+          if (selected.length === 0) {
+            delete r.pendingDecision;
+            pendingQueue.shift();
+            stageNextCombatOpponentPowerVpRewardDecision(s);
+            break;
           }
           const selectedPlayerId = selected[0]!;
           const rewardVp = Math.floor(meta.participantPowers[selectedPlayerId]! / COMBAT_OPPONENT_POWER_VP_REWARD_DIVISOR);

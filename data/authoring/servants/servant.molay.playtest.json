@@ -201,12 +201,31 @@
           }
         },
         {
-          "id": "sc-molay-2.preparation",
+          "id": "sc-molay-2.friday-residual",
           "kind": "residual",
-          "printedClause": "残留：雅克成为女性降临者且她的攻击+3魔力消耗。\n准备阶段：为回合顺位前两位的玩家分别创造并激活一张临时的【领域外生命】。",
+          "printedClause": "残留：雅克成为女性降临者且她的攻击+3魔力消耗。",
           "activation": {
-            "trigger": "phase_changed",
+            "trigger": "while_active",
+            "requiresSourceState": "active"
+          },
+          "effects": [],
+          "lifecycle": {
+            "duration": "while_active",
+            "starts": "immediate",
+            "cleanup": "remain_active"
+          },
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "sc-molay-2.preparation",
+          "kind": "phase_action",
+          "printedClause": "准备阶段：为回合顺位前两位的玩家分别创造并激活一张临时的【领域外生命】。",
+          "activation": {
             "phase": "preparation",
+            "opens": "controller_action_window",
             "requiresSourceState": "active"
           },
           "effects": [
@@ -219,11 +238,7 @@
           "cost": [],
           "creates": [],
           "ruleModifiers": [],
-          "lifecycle": {
-            "duration": "while_active",
-            "starts": "immediate",
-            "cleanup": "remain_active"
-          },
+          "lifecycle": {},
           "responseWindow": {},
           "limit": {},
           "visibility": {},

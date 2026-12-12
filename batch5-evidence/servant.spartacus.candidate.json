@@ -210,7 +210,8 @@
           "targets": [],
           "effects": [
             {
-              "type": "combat_opponent_power_vp_reward"
+              "type": "combat_opponent_power_vp_reward",
+              "optional": true
             }
           ],
           "cost": [],

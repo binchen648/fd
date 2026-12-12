@@ -175,7 +175,7 @@ describe('B15 Tesla candidate archive and historical timing boundary', () => {
   });
 });
 
-it('uses the B15 mandatory resolver on restored pass after preserving manual ordering', () => {
+it('allows Tesla to decline the combat grant by passing after signed restore', () => {
   const {state}=setup();
   add(state,SC3,'p1','tesla-pass');
   state.players[3]!.status='active'; state.players[3]!.locationId='miyama_town'; state.players[3]!.mana=4;
@@ -186,7 +186,8 @@ it('uses the B15 mandatory resolver on restored pass after preserving manual ord
   expect(session.passPriority('p2').ok).toBe(false);
   const restored=rules.restoreMatchSession(session.serializeSession(),{restorePackKind:'trusted_authoring_fixture'});
   expect(restored.passPriority('p1').ok).toBe(true);
-  expect(restored.state.players.slice(1,4).map(player=>player.mana)).toEqual([7,5,6]);
+  expect(restored.state.players.slice(1,4).map(player=>player.mana)).toEqual([5,5,4]);
+  expect(restored.state.abilityRuntime!.events.some(event=>event.abilityId==='sc-tesla-3.combat-grant')).toBe(false);
 });
 
 it('pays movement from the origin without mutating the query input', () => {
@@ -240,15 +241,16 @@ it('does not require a combat declaration when the source is closed or all grant
   }
 });
 
-it('retains a mandatory combat action at capped mana if a real overflow reaction can apply', () => {
+it('offers a voluntary combat grant at capped mana if a real overflow reaction can apply', () => {
  const {state}=setup();
  add(state,SC3,'p1','grant-with-overflow');
  add(state,SC2,'p1','overflow-defeat');
  state.players[1]!.mana=12;
  rules.advanceAbilityPhase(state,'battle');
  expect(hasEffectDefeat(state,'p2')).toBe(false);
- expect(rules.getLegalActions(state,'p1').some(action=>action.type==='activate_ability' && action.abilityId==='sc-tesla-3.combat-grant')).toBe(true);
- expect(sessionFor(state).passPriority('p1').ok).toBe(true);
+ const cmd=rules.getLegalActions(state,'p1').find(action=>action.type==='activate_ability' && action.abilityId==='sc-tesla-3.combat-grant')!;
+ expect(cmd).toBeDefined();
+ expect(rules.dispatchAbilityCommand(state,'p1',cmd).ok).toBe(true);
  expect(hasEffectDefeat(state,'p2')).toBe(true);
 });
 

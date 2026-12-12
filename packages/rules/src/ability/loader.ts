@@ -30,9 +30,13 @@ export const BRADAMANTE_SHIELD_CARD = 'servant.bradamante.skill.sc-bradamante-3'
 export const BRADAMANTE_SHIELD_ENVIRONMENT = 'sc-bradamante-3.prevent-positive-environment';
 export const BRADAMANTE_SHIELD_EFFECT = 'prevent_positive_environment_attack_power';
 
+export const bradamanteShieldCommitKey = (source: string, controller: string) =>
+  'bradamante-shield:' + JSON.stringify([source,controller]);
+
 export function isBradamanteShieldEnvironment(cardId: string, a: AuthoringAbility): boolean {
-  return cardId === BRADAMANTE_SHIELD_CARD && a.id === BRADAMANTE_SHIELD_ENVIRONMENT && a.kind === 'passive' &&
-    Object.keys(a.activation).length === 1 && a.activation.requiresSourceState === 'active' &&
+  return cardId === BRADAMANTE_SHIELD_CARD && a.id === BRADAMANTE_SHIELD_ENVIRONMENT && a.kind === 'phase_action' &&
+    Object.keys(a.activation).length === 3 && a.activation.requiresSourceState === 'active' &&
+    a.activation.phase === 'combat' && a.activation.opens === 'controller_combat_action_window' &&
     !a.targets.length && !a.conditions.length && !a.cost.length && !a.creates.length && !a.ruleModifiers.length && !a.bindings?.length &&
     !Object.keys(a.limit).length && !Object.keys(a.lifecycle).length && !Object.keys(a.visibility).length &&
     Object.keys(a.responseWindow).every(key => ['order','passBehavior'].includes(key)) &&
@@ -1398,16 +1402,23 @@ export function isScoredEventCountVpAbility(raw: unknown): boolean {
     validAmount(effect.amount) && containsCount(effect.amount);
 }
 
+function isOwnedBattleWinRewardInteraction(ability: AuthoringAbility | RuleNode): boolean {
+  const response = node(ability.responseWindow);
+  return ability.kind === 'forced_trigger' && !response.opens ||
+    ability.kind === 'optional_trigger' && response.opens === 'after_controller_wins_battle' &&
+    response.order === 'turn_order' && response.passBehavior === 'decline_this_window' &&
+    Object.keys(response).every(key => ['opens','order','passBehavior'].includes(key));
+}
+
 export function isBattleOpponentCountReward(ability: AuthoringAbility | RuleNode): boolean {
   const activation = node(ability.activation);
   const conditions = nodes(ability.conditions);
   const effects = nodes(ability.effects);
   const effect = effects[0];
   const amount = node(effect?.amount);
-  return ability.kind === 'forced_trigger' && activation.trigger === 'after_controller_wins_battle' &&
+  return isOwnedBattleWinRewardInteraction(ability) && activation.trigger === 'after_controller_wins_battle' &&
     activation.requiresSourceState === 'active' && Object.keys(activation).length === 2 &&
     !Object.keys(node(ability.limit)).length && !Object.keys(node(ability.lifecycle)).length &&
-    !node(ability.responseWindow).opens &&
     conditions.length === 1 && conditions[0]?.type === 'controller_won_battle' && Object.keys(conditions[0]).length === 1 &&
     effects.length === 1 && effect?.type === 'adjust_victory_points' &&
     (effect.player === undefined || effect.player === 'controller') &&
@@ -1428,14 +1439,13 @@ export function hasBattleLoserSkillSetAside(value: unknown): boolean {
 
 export function isBattleLoserSkillSetAside(ability: unknown): boolean {
   const a = node(ability), activation = node(a.activation), effects = nodes(a.effects), effect = effects[0];
-  return a.kind === 'forced_trigger' && node(a.execution).mode === 'automatic' &&
+  return isOwnedBattleWinRewardInteraction(a) && node(a.execution).mode === 'automatic' &&
     (node(a.execution).allowedOperations === undefined || Array.isArray(node(a.execution).allowedOperations) &&
       (node(a.execution).allowedOperations as unknown[]).length === 0) && !node(a.execution).hostOps &&
     exactOkitaKeys(activation, ['trigger', 'requiresSourceState']) &&
     activation.trigger === 'after_controller_wins_battle' && activation.requiresSourceState === 'active' &&
     ['conditions', 'targets', 'cost', 'creates', 'ruleModifiers', 'bindings'].every(key => nodes(a[key]).length === 0) &&
     ['limit', 'lifecycle', 'visibility'].every(key => Object.keys(node(a[key])).length === 0) &&
-    !node(a.responseWindow).opens &&
     effects.length === 1 && exactOkitaKeys(effect, ['type', 'random', 'count', 'scope', 'to', 'returnWhen']) &&
     effect?.type === 'move_card' && effect.random === 'skill' && effect.count === 1 &&
     exactOkitaKeys(effect.scope, ['subject']) && node(effect.scope).subject === 'actual_battle_losers' &&
@@ -1998,11 +2008,12 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
         const ability = nodes(raw.abilities).find(candidate => candidate.id === abilityId);
         const activation = node(ability?.activation);
         if (cardId !== 'servant.kotarou.skill.sc-kotarou-3' || abilityId !== 'sc-kotarou-3.offer-stratagem' ||
-            ability?.kind !== 'forced_trigger' || activation.trigger !== 'on_card_played' ||
+            ability?.kind !== 'phase_action' || activation.phase !== 'action' ||
+            activation.opens !== 'controller_action_window' || Object.keys(activation).length !== 3 ||
             activation.requiresSourceState !== 'active' || !path.includes('effects') || Object.keys(n).length !== 1 ||
             nodes(ability?.effects).length !== 1 || nodes(ability?.targets).length || nodes(ability?.cost).length ||
             nodes(ability?.creates).length || nodes(ability?.ruleModifiers).length || str(node(ability?.execution).mode || 'automatic') !== 'automatic') {
-          issue(path, 'Stratagem offer belongs to the exact Kotarou play trigger', abilityId);
+          issue(path, 'Stratagem offer belongs to the exact Kotarou action-phase activation', abilityId);
         }
       }
       if (n.type === 'kotarou_used_presence_concealment') {
@@ -2076,11 +2087,14 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
           molay_pilgrimage_close:[1,'sc-molay-1.pre-combat-close','controller_combat_action_window','residual','effects'],
           molay_special_penalty:[1,'sc-molay-1.special-penalty','','phase_action','effects'],
           molay_friday_after_loss:[2,'sc-molay-2.friday-defeat','after_controller_loses_battle','forced_trigger','effects'],
-          molay_friday_preparation:[2,'sc-molay-2.preparation','phase_changed','residual','effects'],
+          molay_friday_preparation:[2,'sc-molay-2.preparation','','phase_action','effects'],
           molay_tempt_location:[3,'sc-molay-3.temptation','','phase_action','effects'],
         }[str(n.type)]!;
         if (cardId!==base+expected[0] || abilityId!==expected[1] || str(activation.trigger)!==expected[2] ||
             ability?.kind!==expected[3] || !path.includes(String(expected[4])) || Object.keys(n).length!==1 ||
+            (n.type==='molay_friday_preparation' && (Object.keys(activation).length!==3 ||
+              activation.phase!=='preparation' || activation.opens!=='controller_action_window' ||
+              activation.requiresSourceState!=='active')) ||
             nodes(ability?.effects).length!==1 || nodes(ability?.cost).length || nodes(ability?.creates).length ||
             nodes(ability?.ruleModifiers).length || str(node(ability?.execution).mode||'automatic')!=='automatic' ||
             (expected[4]==='effects' && nodes(ability?.targets).length)) {
@@ -2941,7 +2955,7 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
       }
       if ((id === BRADAMANTE_SHIELD_ENVIRONMENT || candidateAbility.effects.some(e => e.type === BRADAMANTE_SHIELD_EFFECT)) &&
           !isBradamanteShieldEnvironment(cardId,candidateAbility))
-        issue('effects', 'Unsupported Bradamante environment-power passive', id);
+        issue('effects', 'Unsupported Bradamante environment-power combat action', id);
       if (containsDeckRecycleReplayGrowthPrivilegedNode(candidateAbility) && !isAcceptedDeckRecycleReplayGrowthAbility(candidateAbility)) {
         issue('effects', 'Unsupported deck recycle/replay/growth semantic shape', id);
       }

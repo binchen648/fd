@@ -501,7 +501,7 @@ describe('complex servant skill regressions', () => {
     expect(state.cards.filter((card) => card.zone === 'removed_from_game')).toHaveLength(1);
   });
 
-  it('keeps Artoria Caster sword, star, recon, respite, and destiny branches fully automatic', () => {
+  it('keeps Artoria Caster sword, star, recon, and respite working, and confirms the shared-win reward', () => {
     const raw = archive('data/authoring/servants/servant.artoriac.json');
     const state = setup(raw, { servantId: raw.id });
     const sword = add(state, 'servant.artoriac.skill.sc-artoriac-1', 'skill');
@@ -558,14 +558,32 @@ describe('complex servant skill regressions', () => {
 
     rules.advanceAbilityPhase(state, 'action', 4);
     state.round.prioritySeat = 1;
+    for (const player of state.players.slice(0, 3)) player.locationId = 'shinto';
     expect(play(state, destiny).ok).toBe(true);
     rules.advanceAbilityPhase(state, 'battle');
     rules.processAbilityEvent(state, {
-      id: 'caster-shared-win',
+      id: 'battle-phase:4:battle:shinto:1:result',
+      resultId: 'battle-phase:4:battle:shinto:1:result',
       type: 'after_battle_result_determined',
-      playerId: 'p1',
+      battlePhaseResolutionId: 'battle-phase:4',
+      battleId: 'battle-phase:4:battle:shinto:1',
+      battlefieldId: 'shinto',
+      battleParticipantIds: ['p1', 'p2', 'p3'],
       battleResult: { winners: ['p1', 'p2'], loserIds: ['p3'] },
     });
+    expect(state.players[0]!.vp).toBe(4);
+    const pilgrim = rules.getLegalActions(state, 'p1').find(a =>
+      a.type === 'resolve_response' && a.abilityId === 'sc-artoriac-4.unique-passive-luck-on-win');
+    expect(pilgrim?.type).toBe('resolve_response');
+    if (pilgrim?.type !== 'resolve_response') throw new Error('Expected the Pilgrim response first');
+    expect(rules.dispatchAbilityCommand(state, 'p1', {
+      type: 'decline_this_window', windowId: pilgrim.windowId,
+    }).ok).toBe(true);
+    expect(state.players[0]!.vp).toBe(4);
+    const reward = rules.getLegalActions(state, 'p1').find(a =>
+      a.type === 'resolve_response' && a.abilityId === 'sc-artoriac-6.gain-vp-if-not-sole-winner');
+    expect(reward).toBeDefined();
+    expect(rules.dispatchAbilityCommand(state, 'p1', reward!).ok).toBe(true);
     expect(state.players[0]!.vp).toBe(6);
   });
 
@@ -927,7 +945,7 @@ describe('complex servant skill regressions', () => {
     expect(state.cards.find((card) => card.instanceId === protection)!.zone).toBe('field');
   });
 
-  it('keeps Ereshkigal Netherworld reversing event and situation battle modifiers except herself', () => {
+  it.each([false,true])('reverses event and situation modifiers and only exempts Ereshkigal after action %s', useExemption => {
     const raw = archive('data/authoring/servants/servant.ereshkigal.json');
     const state = setup(raw, { servantId: raw.id });
     const protection = add(state, 'servant.ereshkigal.skill.sc-ereshkigal-2', 'skill');
@@ -943,6 +961,10 @@ describe('complex servant skill regressions', () => {
     }];
 
     expect(play(state, protection).ok).toBe(true);
+    if(useExemption) {
+      const activated=rules.dispatchAbilityCommand(state,'p1',{type:'activate_ability',cardInstanceId:protection,abilityId:'sc-ereshkigal-2.self-exempt'});
+      expect(activated.ok).toBe(true);
+    }
     const result = rules.resolveBattlefield(state, {
       battlefieldId: 'shinto',
       participants: [
@@ -950,7 +972,7 @@ describe('complex servant skill regressions', () => {
         { playerId: 'p2', totalPower: 10, attackTags: ['魔术'] },
       ],
     }).nextState.battleResults.at(-1)!;
-    expect(result.participantBreakdowns.find((participant) => participant.playerId === 'p1')!.totalModifier).toBe(4);
+    expect(result.participantBreakdowns.find((participant) => participant.playerId === 'p1')!.totalModifier).toBe(useExemption?4:-4);
     expect(result.participantBreakdowns.find((participant) => participant.playerId === 'p2')!.totalModifier).toBe(-4);
     expect(raw.cards.flatMap((card) => card.abilities).map((ability) => ability.id)).toContain('sc-ereshkigal-2.self-exempt');
   });
@@ -971,7 +993,8 @@ describe('complex servant skill regressions', () => {
     expect(participant.totalPower).toBe(0);
     expect(participant.attackTags).toContain('特殊');
     const battle = rules.resolveBattlefield(state, { battlefieldId: 'miyama_town' }).nextState.battleResults.at(-1)!;
-    expect(battle.participantBreakdowns.find((entry) => entry.playerId === 'p1')!.effectivePower).toBe(2);
+    // The 0/0 attack still carries its printed tag; without action activation it gets the reversed modifier.
+    expect(battle.participantBreakdowns.find((entry) => entry.playerId === 'p1')!.effectivePower).toBe(-2);
   });
 
   it('keeps Kintoki low-mana Golden Impact play, true-name reveal, and per-game limit', () => {

@@ -17,10 +17,10 @@ export function isTezcatS2SessionSource(card: AuthoringCard | undefined): boolea
       card.cardFace.attributes.length !== 1 || card.cardFace.attributes[0] !== '力量' ||
       card.abilities.length !== 1) return false;
   const ability = card.abilities[0]!;
-  return ability.id === TEZCAT_S2_ABILITY_ID && ability.kind === 'passive' &&
+  return ability.id === TEZCAT_S2_ABILITY_ID && ability.kind === 'phase_action' &&
     ability.printedClause === TEZCAT_S2_APPROVED_PRINT && ability.execution.mode === 'automatic' &&
-    ability.activation.trigger === 'while_active' && ability.activation.requiresSourceState === 'active' &&
-    Object.keys(ability.activation).length === 2 &&
+    ability.activation.phase === 'combat' && ability.activation.opens === 'controller_combat_action_window' &&
+    ability.activation.requiresSourceState === 'active' && Object.keys(ability.activation).length === 3 &&
     [ability.conditions, ability.effects, ability.targets, ability.cost, ability.creates, ability.ruleModifiers]
       .every(value => !value?.length) &&
     [ability.lifecycle, ability.limit, ability.visibility].every(value => !Object.keys(value ?? {}).length) &&
@@ -28,6 +28,12 @@ export function isTezcatS2SessionSource(card: AuthoringCard | undefined): boolea
       (key === 'order' && ability.responseWindow.order === 'turn_order') ||
       (key === 'passBehavior' && ability.responseWindow.passBehavior === 'decline_this_window'));
 }
+export function hasTezcatS2OptIn(state: GameState, instanceId: string): boolean {
+  return state.abilityRuntime?.abilityUsage[
+    `phase_action:${state.round.roundNumber}:${instanceId}:${TEZCAT_S2_ABILITY_ID}`
+  ] === 1;
+}
+
 declare const privatePlanBrand: unique symbol;
 export type TezcatS2PrivatePlan = { readonly [privatePlanBrand]: true };
 
