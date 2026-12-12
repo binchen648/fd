@@ -5,6 +5,7 @@ on:
     branches: [main]
 
 permissions:
+  actions: read
   contents: read
   pages: write
   id-token: write
@@ -12,6 +13,8 @@ permissions:
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    env:
+      PAGES_ARTIFACT_NAME: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
     
     steps:
       - uses: actions/checkout@v4
@@ -44,9 +47,39 @@ jobs:
         uses: actions/configure-pages@v4
       
       - name: Upload artifact
+        id: pages_upload
         uses: actions/upload-pages-artifact@v3
         with:
+          name: ${{ env.PAGES_ARTIFACT_NAME }}
           path: apps/client/dist
-      
+
+      - name: Wait for the current Pages artifact to be visible
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PAGES_ARTIFACT_ID: ${{ steps.pages_upload.outputs.artifact_id }}
+        shell: bash
+        run: |
+          if [[ ! "$PAGES_ARTIFACT_ID" =~ ^[0-9]+$ ]]; then
+            echo "::error::The Pages upload did not return an artifact ID."
+            exit 1
+          fi
+          artifact_query=(
+            --method GET "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts"
+            -f "name=$PAGES_ARTIFACT_NAME"
+            --jq '.artifacts | map(select(.expired == false)) | if length == 1 then .[0].id else empty end'
+          )
+          for attempt in {1..12}; do
+            artifact_id=$(gh api "${artifact_query[@]}") || artifact_id=
+            if [[ "$artifact_id" == "$PAGES_ARTIFACT_ID" ]]; then
+              echo "Pages artifact $artifact_id is visible for this attempt."
+              exit 0
+            fi
+            if [[ "$attempt" -lt 12 ]]; then sleep 5; fi
+          done
+          echo "::error::Pages artifact $PAGES_ARTIFACT_ID is not visible under $PAGES_ARTIFACT_NAME."
+          exit 1
+
       - name: Deploy to GitHub Pages
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: ${{ env.PAGES_ARTIFACT_NAME }}
