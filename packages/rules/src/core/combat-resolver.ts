@@ -32,7 +32,7 @@ import { clearTransientCardTransformState, getEffectiveCardAttributes } from '..
 import { logicalDayForPlayer } from './rule-overrides';
 import { assignedTerrainSlotIndex, terrainBonusAt } from './terrain-advantage';
 import { isStatusActive } from '../ability/status';
-import { node, nodes, BRADAMANTE_SHIELD_CARD, isBradamanteShieldEnvironment } from '../ability/loader';
+import { node, nodes, BRADAMANTE_SHIELD_CARD, isBradamanteShieldEnvironment, bradamanteShieldCommitKey } from '../ability/loader';
 
 export interface CombatParticipantInput {
   playerId: string;
@@ -297,7 +297,7 @@ function reverseSituationAndEventIfNeeded(
   if (!Array.isArray(entries)) return breakdowns;
   const reversals = entries.filter((entry) => {
     if (!entry || typeof entry !== "object") return false;
-    const candidate = entry as { locationId?: string; exemptPlayers?: string[]; sourceCardId?: string; sourceControllerId?: string };
+    const candidate = entry as { locationId?: string; sourceCardId?: string; sourceControllerId?: string };
     if (candidate.sourceCardId) {
       const source = state.cards.find(c => c.instanceId === candidate.sourceCardId);
       const cs = state.abilityRuntime?.cardState[candidate.sourceCardId];
@@ -305,9 +305,8 @@ function reverseSituationAndEventIfNeeded(
           source.controllerPlayerId !== candidate.sourceControllerId || cs.boardLocationId !== candidate.locationId) return false;
     }
     if (candidate.locationId !== battlefieldId) return false;
-    if (candidate.exemptPlayers?.includes(participant.playerId)) return false;
-    // 埃列什基伽勒的「不受冥界佑护影响」现在由 ruleModifiers 读取，而不是硬编码名单
-    if (hasActiveRuleModifier(state, participant.playerId, 'netherworld_protection', 'ignore')) return false;
+    // Only the controller-scoped effect installed by a real activation grants the exemption.
+    if (hasActiveRuleModifier(state, participant.playerId, 'netherworld_protection', 'ignore', { requireActivation:true })) return false;
     return true;
   });
   if (!reversals.length) return breakdowns;
@@ -337,6 +336,7 @@ function bradamanteShieldedAttackIds(state: GameState, battlefieldId: CombatReso
   for (const source of state.cards) {
     const controller = source.controllerPlayerId;
     if (source.definitionId !== BRADAMANTE_SHIELD_CARD || !available(source) ||
+        rt.abilityUsage[bradamanteShieldCommitKey(source.instanceId,controller)] !== state.round.roundNumber ||
         controller === participant.playerId || !localPlayers.has(controller) ||
         isProtectedFromOpponentEffects(state,participant.playerId,controller)) continue;
     for (const basic of state.cards) {

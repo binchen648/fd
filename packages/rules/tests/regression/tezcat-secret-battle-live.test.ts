@@ -154,7 +154,14 @@ function open(tie=false, legacy=false, many=false, round=1, starter=1, restart: 
   delete s.abilityRuntime!.pendingDecision; s.abilityRuntime!.responseWindows=[];
   initializeActionTurns(s);
   expect(session(room).runUntilHumanInputOrStop()).toBe('human_input');
+  if (!legacy && starter===1 && solo!=='workshop') activateCharm(room);
   return {room,creds,tezcatBattlefield};
+}
+function activateCharm(room: MatchRoom) {
+  expect(room.getProjection('p1').match?.view.pendingDecision).toBeUndefined();
+  expect(room.dispatchClientCommand('p1',{
+    type:'activate_ability',cardInstanceId:sourceId,abilityId:TEZCAT_S2_ABILITY_ID
+  }).ok).toBe(true);
 }
 function finishCombat(room: MatchRoom, stopOnBlock = false) {
   for(let step=0;session(room).state.round.activePhase==='battle'&&step<8;step++) {
@@ -429,6 +436,7 @@ describe('approved Tezcat S2 Session-owned battle settlement, without admission'
     expect(room.getProjection('p1').match!.view.pendingDecision).toBeUndefined();
     expect(room.endClientTurn('p3').ok).toBe(true);
     expect(session(room).state.round.prioritySeat).toBe(1);
+    activateCharm(room);
     expect(room.getProjection('p1').match!.view.pendingDecision).toBeDefined();
     expect(choose(room,'p1',1).ok).toBe(true);
     expect(choose(room,'p2',1).ok).toBe(true);

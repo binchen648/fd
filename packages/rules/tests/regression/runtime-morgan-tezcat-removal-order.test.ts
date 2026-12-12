@@ -7,7 +7,7 @@ import * as scoring from '../../src/core/scoring-resolver';
 import { createMatchSession, restoreMatchSession } from '../../src/match-session';
 import { MORGAN_AVALON_ABILITY, MORGAN_ORDINARY_SEAL } from '../../src/ability/morgan-avalon-advance';
 import { MORGAN_IDEAL, MORGAN_IDEAL_RECEIPT } from '../../src/ability/morgan-ideal-removals';
-import { TEZCAT_S2_SOURCE_ID } from '../../src/ability/tezcat-secret-battle-plan';
+import { TEZCAT_S2_ABILITY_ID, TEZCAT_S2_SOURCE_ID } from '../../src/ability/tezcat-secret-battle-plan';
 
 it.each([true,false])('rechecks Morgan and Tezcat win removals in turn order (Morgan first: %s)',morganFirst=>{
   const auth={persistenceSecret:'morgan-tezcat-joint-match-signed-regression-private',persistenceScope:'morgan-tezcat-joint-match'};
@@ -57,6 +57,7 @@ it.each([true,false])('rechecks Morgan and Tezcat win removals in turn order (Mo
   advanceAbilityPhase(s,'battle',round);
   s.round.startingSeat=(morganFirst?m:t).seat;
   s.round.prioritySeat=t.seat;
+  send(t.id,{type:'activate_ability',cardInstanceId:s.cards.find(c=>c.ownerPlayerId===t.id&&c.definitionId===TEZCAT_S2_SOURCE_ID)!.instanceId,abilityId:TEZCAT_S2_ABILITY_ID});
   expect(room.runUntilHumanInputOrStop()).toBe('human_input');
   room=restoreMatchSession(room.serializeSession(),auth);
   for(const [player,x] of [[m,1],[t,0]] as const){
@@ -184,6 +185,7 @@ it.each([true,false])('the joined card can be the seventh actual removal (Morgan
     s.round.prioritySeat=round===4?foe.seat:p.seat;
     if(round===4){
       expect(removed()).toHaveLength(6);
+      send(foe.id,{type:'activate_ability',cardInstanceId:s.cards.find(c=>c.ownerPlayerId===foe.id&&c.definitionId===TEZCAT_S2_SOURCE_ID)!.instanceId,abilityId:TEZCAT_S2_ABILITY_ID});
       expect(room.runUntilHumanInputOrStop()).toBe('human_input');
       room=restoreMatchSession(room.serializeSession(),auth);
       pick(p.id,['tezcat-x:1']);pick(foe.id,['tezcat-x:0']);

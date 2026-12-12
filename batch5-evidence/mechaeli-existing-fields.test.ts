@@ -93,7 +93,7 @@ it('Steel Sky: legal movement adds 2 once and a stationary/join replay cannot ad
  rules.processAbilityEvent(restored.state,{id:'stationary-test',type:'after_controller_enters_location',playerId:'p2',locationId:'miyama_town',locationChanged:false});
  expect(power(restored.state)).toBe(before+2);
 });
-it.each([false,true])('Steel Sky Witch rewards a real win only if uncontested: contested=%s',(contested)=>{
+it.each([[false,false],[false,true],[true,false]] as const)('Steel Sky Witch reward is optional and only for an uncontested win: contested=%s accept=%s',(contested,accept)=>{
  const s=mechaSetup();s.eventPlacements=[];
  source(s,'np',mechaSkill(2),'skill');source(s,'basic','card.cardb1','hand');
  if(contested)s.players[1]!.locationId='miyama_town';
@@ -110,11 +110,19 @@ it.each([false,true])('Steel Sky Witch rewards a real win only if uncontested: c
  s.round.prioritySeat=1;
  const before=s.players[0]!.vp;
  for(const id of ['p1','p2','p3'])expect(session.passPriority(id).ok).toBe(true);
+ const view=session.getPlayerView('p1');
+ const reward=view.legalActions.find(a=>a.type==='resolve_response'&&a.abilityId==='sc-mechaeli-2.uncontested-win');
+ if(contested)expect(reward).toBeUndefined();
+ else {
+   expect(reward?.type).toBe('resolve_response');
+   if(reward?.type!=='resolve_response')throw Error('Missing solo reward choice');
+   expect(session.dispatchPlayerAction('p1',accept?reward:{type:'decline_this_window',windowId:reward.windowId}).ok).toBe(true);
+ }
  expect(session.runUntilHumanInputOrRoundEnd()).toBe('round_end');
  expect(session.battleHistory.filter(b=>b.battlefieldId==='miyama_town').at(-1)?.winnerPlayerIds).toContain('p1');
- expect(session.state.abilityRuntime!.events.filter(e=>e.abilityId==='sc-mechaeli-2.uncontested-win'&&e.type==='effect_resolved')).toHaveLength(contested?0:1);
+ expect(session.state.abilityRuntime!.events.filter(e=>e.abilityId==='sc-mechaeli-2.uncontested-win'&&e.type==='effect_resolved')).toHaveLength(accept?1:0);
  const ordinary=session.state.scoringBreakdown?.find(e=>e.playerId==='p1')?.vpDelta??0;
- expect(session.state.players[0]!.vp-before-ordinary).toBe(contested?0:4);
+ expect(session.state.players[0]!.vp-before-ordinary).toBe(accept?4:0);
 });
 
 it('Steel Sky counts a legal deployment once despite both location and battlefield notifications',()=>{

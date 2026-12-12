@@ -127,7 +127,7 @@ describe('ability interaction projection', () => {
     )).toBe(true);
   });
 
-  it('offers passive triggered abilities through a declineable response window', () => {
+  it('offers Netherworld self-exemption as an action only after the physical source activates', () => {
     const raw = archive('data/authoring/servants/servant.ereshkigal.json');
     const pack = rules.loadAuthoringJson(raw);
     const state = createSeededGameState();
@@ -135,18 +135,16 @@ describe('ability interaction projection', () => {
     state.players[0]!.servantCardId = raw.id;
     state.round.prioritySeat = 1;
     rules.initializeAbilityRuntime(state, pack, { seed: 42 });
-    addCard(state, 'servant.ereshkigal.skill.sc-ereshkigal-2', 'field');
-
-    rules.processAbilityEvent(state, { id: 'eresh-power-window', type: 'when_power_calculation_applied', playerId: 'p1' });
+    const instanceId=addCard(state, 'servant.ereshkigal.skill.sc-ereshkigal-2', 'field');
+    state.abilityRuntime!.cardState[instanceId]={active:true,faceDown:false,playedRound:state.round.roundNumber};
+    state.round.activePhase='action';
 
     const actions = rules.projectAbilityState(state, 'p1').legalActions;
     expect(actions).toContainEqual(expect.objectContaining({
-      type: 'resolve_response',
+      type: 'activate_ability', cardInstanceId:instanceId,
       abilityId: 'sc-ereshkigal-2.self-exempt',
     }));
-    const decline = actions.find(action => action.type === 'decline_this_window');
-    expect(decline).toBeTruthy();
-    expect(rules.dispatchAbilityCommand(state, 'p1', decline as any).ok).toBe(true);
+    rules.processAbilityEvent(state, { id: 'eresh-power-window', type: 'when_power_calculation_applied', playerId: 'p1' });
     expect(rules.projectAbilityState(state, 'p1').legalActions.some(action => action.type === 'resolve_response')).toBe(false);
   });
 });

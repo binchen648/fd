@@ -927,7 +927,7 @@ describe('complex servant skill regressions', () => {
     expect(state.cards.find((card) => card.instanceId === protection)!.zone).toBe('field');
   });
 
-  it('keeps Ereshkigal Netherworld reversing event and situation battle modifiers except herself', () => {
+  it.each([false,true])('reverses event and situation modifiers and only exempts Ereshkigal after action %s', useExemption => {
     const raw = archive('data/authoring/servants/servant.ereshkigal.json');
     const state = setup(raw, { servantId: raw.id });
     const protection = add(state, 'servant.ereshkigal.skill.sc-ereshkigal-2', 'skill');
@@ -943,6 +943,10 @@ describe('complex servant skill regressions', () => {
     }];
 
     expect(play(state, protection).ok).toBe(true);
+    if(useExemption) {
+      const activated=rules.dispatchAbilityCommand(state,'p1',{type:'activate_ability',cardInstanceId:protection,abilityId:'sc-ereshkigal-2.self-exempt'});
+      expect(activated.ok).toBe(true);
+    }
     const result = rules.resolveBattlefield(state, {
       battlefieldId: 'shinto',
       participants: [
@@ -950,7 +954,7 @@ describe('complex servant skill regressions', () => {
         { playerId: 'p2', totalPower: 10, attackTags: ['魔术'] },
       ],
     }).nextState.battleResults.at(-1)!;
-    expect(result.participantBreakdowns.find((participant) => participant.playerId === 'p1')!.totalModifier).toBe(4);
+    expect(result.participantBreakdowns.find((participant) => participant.playerId === 'p1')!.totalModifier).toBe(useExemption?4:-4);
     expect(result.participantBreakdowns.find((participant) => participant.playerId === 'p2')!.totalModifier).toBe(-4);
     expect(raw.cards.flatMap((card) => card.abilities).map((ability) => ability.id)).toContain('sc-ereshkigal-2.self-exempt');
   });
@@ -971,7 +975,8 @@ describe('complex servant skill regressions', () => {
     expect(participant.totalPower).toBe(0);
     expect(participant.attackTags).toContain('特殊');
     const battle = rules.resolveBattlefield(state, { battlefieldId: 'miyama_town' }).nextState.battleResults.at(-1)!;
-    expect(battle.participantBreakdowns.find((entry) => entry.playerId === 'p1')!.effectivePower).toBe(2);
+    // The 0/0 attack still carries its printed tag; without action activation it gets the reversed modifier.
+    expect(battle.participantBreakdowns.find((entry) => entry.playerId === 'p1')!.effectivePower).toBe(-2);
   });
 
   it('keeps Kintoki low-mana Golden Impact play, true-name reveal, and per-game limit', () => {
