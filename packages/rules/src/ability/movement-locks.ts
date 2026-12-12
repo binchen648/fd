@@ -42,7 +42,9 @@ export function movementLocks(state: GameState): MovementLock[] {
 
 export function movementLockAt(state: GameState, locationId: string | undefined, _playerId?: string): MovementLockState {
   if (!locationId) return NO_LOCK;
-  let blocksEntry = false;
+  const mode = (state as GameState & { modeState?: { closedLocations?: unknown } }).modeState;
+  // Situation deployment/entry bans do not prevent a player already there from leaving.
+  let blocksEntry = Array.isArray(mode?.closedLocations) && mode.closedLocations.includes(locationId);
   let blocksExit = false;
   for (const lock of movementLocks(state)) {
     if (lock.locationId !== locationId) continue;

@@ -199,6 +199,7 @@ export interface PlaytestClientFixture {
     cardId: string;
     effectText: string;
     manaRecovery: number;
+    effects?: NonNullable<MatchClientState['currentSituation']>['effects'];
   };
   battleEvents?: Array<{
     id: string;

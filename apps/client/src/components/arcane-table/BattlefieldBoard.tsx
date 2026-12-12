@@ -1,3 +1,4 @@
+import {SituationEffectBar} from '../SituationEffectBar';
 import type {
   ArcaneCardState,
   ArcaneDeckDockViewModel,
@@ -21,6 +22,7 @@ export interface BattlefieldBoardProps {
     card: InspectableCard;
     effectText: string;
     manaRecovery: number;
+    effects?: NonNullable<PlaytestClientFixture['situation']>['effects'];
   };
   activeTab: HudFilterTab;
   onSelectPlayer: (playerId: string) => void;
@@ -175,6 +177,7 @@ export function BattlefieldBoard({
                   <p>{situation.effectText}</p>
                 </div>
               </div>
+              <SituationEffectBar card={situation.card} effects={situation.effects} onInspect={onInspect}/>
             </section>
           ) : (
             <div className='at-grail-core' aria-hidden='true'>

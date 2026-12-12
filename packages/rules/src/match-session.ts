@@ -272,6 +272,23 @@ export interface ProjectedVisualEvent {
   visibility?: 'public' | 'owner_only';
 }
 
+export interface SituationEffectView {
+  id: string;
+  sourceId: string;
+  label: string;
+  detail: string;
+  kind: 'power' | 'restriction' | 'resource' | 'event';
+  status: 'active' | 'resolved' | 'pending';
+}
+
+export interface CurrentSituationView {
+  id: string;
+  name: string;
+  rulesText: string;
+  manaRecovery: number;
+  effects: SituationEffectView[];
+}
+
 export interface MatchClientState {
   matchId: string;
   contentPack: { id: string; version: number; definitionHash: string };
@@ -283,6 +300,7 @@ export interface MatchClientState {
   interactionWindows: MatchInteractionWindow[];
   directives: MatchDirectiveView[];
   zones: MatchZoneProjection[];
+  currentSituation?: CurrentSituationView;
   pendingReveal?: { kind: 'situation' | 'event'; id: string; name: string; rulesText?: string; locationId?: LocationId };
   logs: MatchSessionLogEntry[];
   latestVisualEventSeq?: number;
@@ -1797,7 +1815,11 @@ function isRestoreGameState(value: unknown, packKind: MatchSessionRestorePackKin
           Object.keys(progress).length === 2 && Object.keys(progress).every(key => ['movement', 'regularPlay'].includes(key)))) return false;
   }
   const reveal = matchReveal(restoredState);
-  const opening = (value.modeState as Record<string, unknown> | undefined)?.roundOpening;
+  const mode = value.modeState as Record<string, unknown> | undefined;
+  const preparationUpkeepRound = mode?.preparationUpkeepRound;
+  if (preparationUpkeepRound !== undefined &&
+      (preparationUpkeepRound !== restoredState.round.roundNumber || restoredState.round.activePhase !== 'round_start')) return false;
+  const opening = mode?.roundOpening;
   if (opening !== undefined) {
     if (!isRestoreRecord(opening) || !isRestoreSafeInteger(opening.nextEvent) ||
         opening.nextEvent > 8 || restoredState.round.activePhase !== 'round_start') return false;
@@ -2174,10 +2196,10 @@ const nonClimaxSituations: MatchSituationDefinition[] = [
   { id: 'situation.battle_of_shinto', name: '新都之战', mana: 2, desc: '于新都增加一张正面事件牌。恢复2点魔力', extraEvents: [{ locationId: 'shinto', visibility: 'public' }] },
   { id: 'situation.miyama_murderer', name: '深山町的杀人魔', mana: 2, desc: '于深山町增加一张正面事件牌。恢复2点魔力', extraEvents: [{ locationId: 'miyama_town', visibility: 'public' }] },
   { id: 'situation.furious', name: '怒不可遏', mana: 2, desc: '力量攻击于深山町和新都获得威力+2。恢复两点魔力', battleModifiers: [{ sourceId: 'situation.furious', targetTag: '力量', value: 2 }] },
-  { id: 'situation.calm_before_storm', name: '暴风雨前的宁静', mana: 2, desc: '敏捷攻击于深山町和新都获得威力+2。恢复两点魔力', battleModifiers: [{ sourceId: 'situation.calm_before_storm', targetTag: '敏捷', value: 2 }] },
+  { id: 'situation.calm_before_storm', name: '暴风雨前的宁静', mana: 2, desc: '迅捷攻击于深山町和新都获得威力+2。恢复两点魔力', battleModifiers: [{ sourceId: 'situation.calm_before_storm', targetTag: '敏捷', value: 2 }] },
   { id: 'situation.perfect_flow', name: '完美的流动', mana: 2, desc: '魔术攻击于深山町和新都获得威力+2。恢复两点魔力', battleModifiers: [{ sourceId: 'situation.perfect_flow', targetTag: '魔术', value: 2 }] },
   { id: 'situation.angra_mainyu_substance', name: '安哥拉·曼纽的实质', mana: 0, desc: '魔术攻击于深山町和新都获得威力+1。宝具禁止使用', battleModifiers: [{ sourceId: 'situation.angra_mainyu_substance', targetTag: '魔术', value: 1 }], forbidAttributes: ['宝具'] },
-  { id: 'situation.angra_mainyu_shadow', name: '安哥拉·曼纽的阴影', mana: 0, desc: '敏捷攻击于深山町和新都获得威力+1。宝具禁止使用', battleModifiers: [{ sourceId: 'situation.angra_mainyu_shadow', targetTag: '敏捷', value: 1 }], forbidAttributes: ['宝具'] },
+  { id: 'situation.angra_mainyu_shadow', name: '安哥拉·曼纽的阴影', mana: 0, desc: '迅捷攻击于深山町和新都获得威力+1。宝具禁止使用', battleModifiers: [{ sourceId: 'situation.angra_mainyu_shadow', targetTag: '敏捷', value: 1 }], forbidAttributes: ['宝具'] },
   { id: 'situation.angra_mainyu_curse', name: '安哥拉·曼纽的诅咒', mana: 0, desc: '力量攻击于深山町和新都获得威力+1。宝具禁止使用', battleModifiers: [{ sourceId: 'situation.angra_mainyu_curse', targetTag: '力量', value: 1 }], forbidAttributes: ['宝具'] },
   { id: 'situation.longing_for_future', name: '对未来的憧憬', mana: 0, desc: '位于深山町和新都的玩家，若其所有攻击至少有一种属性相同，则合计威力+3。', battleModifiers: [{ sourceId: 'situation.longing_for_future', targetTag: 'same_attribute', value: 3, condition: 'has_repeated_attribute' }] },
 ];
@@ -2185,10 +2207,17 @@ const nonClimaxSituations: MatchSituationDefinition[] = [
 const climaxSituations: MatchSituationDefinition[] = [
   { id: 'situation.fate_night', name: '命运之夜', mana: 4, isClimax: true, minimumRemainingPlayers: 4, desc: '高潮：剩余4+人。于深山町和新都增加一张正面事件牌。恢复魔力4点', extraEvents: [{ locationId: 'miyama_town', visibility: 'public' }, { locationId: 'shinto', visibility: 'public' }] },
   { id: 'situation.gate_of_hell', name: '身处地狱之门', mana: 4, isClimax: true, minimumRemainingPlayers: 3, desc: '高潮：剩余3+人。无法部署/进入新都与侦察。魔术工房仅限一人部署。于深山町增加一张正面事件牌。恢复魔力4点', extraEvents: [{ locationId: 'miyama_town', visibility: 'public' }], deploymentLimitOnly: { magic_workshop: 1 }, closedLocations: ['shinto', 'recon'] },
-  { id: 'situation.heavens_cup', name: '天之杯', mana: 6, isClimax: true, minimumRemainingPlayers: 2, desc: '高潮：剩余2+人。关闭新都，无法部署/进入新都与侦察。魔术工房仅限一人部署。于深山町增加两张正面事件牌。恢复魔力6点', extraEvents: [{ locationId: 'miyama_town', visibility: 'public' }, { locationId: 'miyama_town', visibility: 'public' }], deploymentLimitOnly: { magic_workshop: 1 }, closedLocations: ['shinto', 'recon'] },
+  { id: 'situation.heavens_cup', name: '天之杯', mana: 6, isClimax: true, minimumRemainingPlayers: 2, desc: '高潮：剩余2+人。无法部署/进入新都与侦察。魔术工房仅限一人部署。于深山町增加两张正面事件牌。恢复魔力6点', extraEvents: [{ locationId: 'miyama_town', visibility: 'public' }, { locationId: 'miyama_town', visibility: 'public' }], deploymentLimitOnly: { magic_workshop: 1 }, closedLocations: ['shinto', 'recon'] },
 ];
 
 const situationById = new Map([...nonClimaxSituations, ...climaxSituations].map((situation) => [situation.id, situation] as const));
+
+function refreshSituationPowerScope(state: GameState): void {
+  const situation = situationById.get(state.currentSituationCardId ?? '');
+  const mode = modeStateOf(state);
+  mode.situationPowerSourceId = situation?.id;
+  mode.situationPowerLocations = situation?.battleModifiers ? ['miyama_town', 'shinto'] : [];
+}
 
 const eventCards = (contentLibrary as { cards?: RuntimeEventCard[] }).cards ?? [];
 const eventCardById = new Map(eventCards.filter((card) => card.id.startsWith('event.')).map((card) => [card.id, card] as const));
@@ -3484,6 +3513,7 @@ export class MatchSession {
         : 'Battle settlement requires a rules decision.' }
       : this.rejection;
     const identity = this.restorePackKind === 'production_executable' ? this.state.abilityRuntime?.pack.contentIdentity : undefined;
+    const currentSituation = this.projectCurrentSituation();
     return {
       matchId: this.state.id,
       contentPack: {
@@ -3504,6 +3534,7 @@ export class MatchSession {
         ...this.publicEventNotices(),
       ],
       zones: this.projectZones(playerId),
+      ...(currentSituation ? { currentSituation } : {}),
       ...(reveal && revealedCard ? { pendingReveal: { kind: reveal.kind, ...revealCardDetails(revealedCard),
         ...(reveal.kind === 'event' ? { locationId: reveal.locationId } : {}) } } : {}),
       logs: this.logs.slice(-80).map(entry => this.projectLogEntry(entry, playerId)),
@@ -3850,6 +3881,7 @@ export class MatchSession {
   /** Install executable metadata only after the caller has validated the saved state. */
   installRestoredState(state: GameState): void {
     this.state = state;
+    refreshSituationPowerScope(state);
     if (this.restorePackKind !== 'production_executable') return;
     const pack = state.abilityRuntime!.pack as ExecutableCardPack;
     this.pairings = [...state.players].sort((left, right) => left.seat - right.seat).map(player => ({
@@ -4072,16 +4104,16 @@ export class MatchSession {
       attribute,
       rule: 'situation_play_forbid',
     }));
+    // The printed power effects on the base Situation deck apply in the two cities.
+    refreshSituationPowerScope(targetState);
     modeState.closedLocations = situation.closedLocations ?? [];
     modeState.deploymentLimitOnly = situation.deploymentLimitOnly ?? {};
   }
 
-  private roundEventSchedule(situation: MatchSituationDefinition, round: number): Array<{ locationId: LocationId; visibility: 'public' | 'hidden' }> {
+  private roundEventSchedule(situation: MatchSituationDefinition): Array<{ locationId: LocationId; visibility: 'public' | 'hidden' }> {
     const miyama = { locationId: 'miyama_town', visibility: 'public' } as const;
     const hiddenShinto = { locationId: 'shinto', visibility: 'hidden' } as const;
-    if (round === 11) return [miyama, miyama, miyama];
-    if (round >= 9) return [miyama, miyama, { locationId: 'shinto', visibility: 'public' }, hiddenShinto];
-    return [miyama, hiddenShinto, ...(situation.extraEvents ?? []).filter(event => !situation.closedLocations?.includes(event.locationId))];
+    return [miyama, hiddenShinto, ...(situation.extraEvents ?? [])];
   }
 
   private hasPendingInteraction(state: GameState): boolean {
@@ -4171,6 +4203,13 @@ export class MatchSession {
     });
     delete this.state.currentSituationCardId;
     delete this.state.currentSituationModifiers;
+    const mode = modeStateOf(this.state);
+    delete mode.situationPowerSourceId;
+    mode.situationPowerLocations = [];
+    mode.closedLocations = [];
+    mode.deploymentLimitOnly = {};
+    mode.cardPlayForbids = (Array.isArray(mode.cardPlayForbids) ? mode.cardPlayForbids : [])
+      .filter(entry => (entry as { sourceType?: string }).sourceType !== 'situation');
     this.state.eventPlacements = this.state.eventPlacements.filter(p=>civilizationRuin(p.eventCardId));
     this.returnRoundEndAttachedCards();
     this.discardRoundAttackAreaCards();
@@ -4392,7 +4431,9 @@ export class MatchSession {
     if (round > targetState.round.roundNumber && targetState.abilityRuntime) {
       targetState.round.startingSeat = startingSeat;
       targetState.round.prioritySeat = startingSeat;
-      advanceAbilityPhase(targetState, 'round_start', round);
+      advanceAbilityPhase(targetState, 'round_start', round, 'defer');
+      // Old opening saves have no marker: their upkeep already ran at round_start.
+      modeStateOf(targetState).preparationUpkeepRound = round;
       if (this.hasPendingInteraction(targetState)) return;
     }
     const mode = modeStateOf(targetState);
@@ -4445,7 +4486,7 @@ export class MatchSession {
       delete modeStateOf(targetState).matchReveal;
     }
     if (this.hasPendingInteraction(targetState)) return;
-    const schedule = this.roundEventSchedule(situationById.get(targetState.currentSituationCardId!)!, round);
+    const schedule = this.roundEventSchedule(situationById.get(targetState.currentSituationCardId!)!);
     while (opening.nextEvent < schedule.length) {
       const event = schedule[opening.nextEvent++]!;
       if (hasCivilizationRuin(targetState,event.locationId)) continue;
@@ -4482,9 +4523,12 @@ export class MatchSession {
       processAbilityEvent(targetState,{id:'vlad-deploy:'+round+':'+sourceId,type:'after_player_deployed_to_battlefield',playerId,locationId});
     }
     if (this.hasPendingInteraction(targetState)) return;
-    delete modeStateOf(targetState).roundOpening;
+    const finishedOpeningMode = modeStateOf(targetState);
+    const settleUpkeep = finishedOpeningMode.preparationUpkeepRound === round;
+    delete finishedOpeningMode.roundOpening;
+    delete finishedOpeningMode.preparationUpkeepRound;
     this.refreshEventForbids(targetState);
-    advanceAbilityPhase(targetState, 'preparation', round);
+    advanceAbilityPhase(targetState, 'preparation', round, settleUpkeep ? 'settle' : undefined);
     this.record('round_start', `round ${round} started`, { situation: targetState.currentSituationCardId, events: targetState.eventPlacements, closedLocations: modeStateOf(targetState).closedLocations }, targetState);
     this.checkpoint(`round ${round} start`, targetState);
   }
@@ -5117,6 +5161,38 @@ export class MatchSession {
     this.record('round_end', `round ${this.state.round.roundNumber} ended`);
     this.finalizeStandardRoundEnd();
     this.checkpoint(`round ${this.state.round.roundNumber} end`);
+  }
+
+  private projectCurrentSituation(): CurrentSituationView | undefined {
+    const situation = situationById.get(this.state.currentSituationCardId ?? '');
+    if (!situation) return undefined;
+    const effects: SituationEffectView[] = [];
+    const labels: Partial<Record<LocationId, string>> = { miyama_town: '深山町', shinto: '新都', magic_workshop: '魔术工房', recon: '侦察' };
+    const add = (key: string, label: string, detail: string, kind: SituationEffectView['kind'], status: SituationEffectView['status']) =>
+      effects.push({ id: situation.id + ':' + key, sourceId: situation.id, label, detail, kind, status });
+    if (situation.mana > 0) add('mana', `恢复魔力 +${situation.mana}`,
+      `回合开始时所有在场玩家获得 ${situation.mana} 点魔力；实际获得量按个人上限和能力结算。`, 'resource', 'resolved');
+    for (const rule of situation.battleModifiers ?? []) {
+      const total = rule.condition === 'has_repeated_attribute' && rule.targetTag === 'same_attribute';
+      const attribute = rule.targetTag === '敏捷' ? '迅捷' : rule.targetTag;
+      add('power', total ? `共有属性 · 合计威力 +${rule.value}` : `${attribute}攻击 +${rule.value}`,
+        total ? '位于深山町或新都，且所有有效攻击至少有一种共同属性时，合计威力加成一次。'
+          : `本回合深山町和新都的每张${attribute}攻击获得威力 +${rule.value}。`, 'power', 'active');
+    }
+    for (const attribute of situation.forbidAttributes ?? []) add('forbid:' + attribute, `${attribute}禁用`,
+      `本回合禁止使用${attribute}；明确无视局势禁令的能力仍按其规则执行。`, 'restriction', 'active');
+    for (const location of situation.closedLocations ?? []) {
+      const name = labels[location] ?? location;
+      const excluded = location === 'shinto' ? '不结算该战场。' : '';
+      add('entry:' + location, `${name}关闭`, `本回合禁止部署或进入${name}。${excluded}`, 'restriction', 'active');
+    }
+    for (const [location, limit] of Object.entries(situation.deploymentLimitOnly ?? {})) add('capacity:' + location,
+      `${labels[location as LocationId] ?? location}限${limit}人部署`, '本回合的部署人数限制，以服务端合法操作为准。', 'restriction', 'active');
+    const extras = new Map<LocationId, number>();
+    for (const event of situation.extraEvents ?? []) extras.set(event.locationId, (extras.get(event.locationId) ?? 0) + 1);
+    for (const [location, count] of extras) add('event:' + location, `${labels[location] ?? location}明置事件 +${count}`,
+      '回合开始时额外放置；不改变每回合通常放置的基础事件。', 'event', (this.state as GameState & {modeState?:Record<string,unknown>}).modeState?.roundOpening ? 'pending' : 'resolved');
+    return { id: situation.id, name: situation.name, rulesText: situation.desc, manaRecovery: situation.mana, effects };
   }
 
   private projectZones(playerId: string): MatchZoneProjection[] {
