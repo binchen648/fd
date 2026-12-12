@@ -241,19 +241,25 @@
         },
         {
           "id": "goddess-smile-win-reward",
-          "kind": "forced_trigger",
+          "kind": "optional_trigger",
           "printedClause": "战斗阶段：若你赢得一场战斗，获得4点战果",
           "activation": {
             "trigger": "after_controller_wins_battle",
             "requiresSourceState": "active"
           },
-          "conditions": [],
+          "conditions": [
+            { "type": "controller_won_battle" }
+          ],
           "targets": [],
           "cost": [],
           "creates": [],
           "ruleModifiers": [],
           "lifecycle": {},
-          "responseWindow": {},
+          "responseWindow": {
+            "opens": "after_controller_wins_battle",
+            "order": "turn_order",
+            "passBehavior": "decline_this_window"
+          },
           "limit": {},
           "visibility": {},
           "effects": [

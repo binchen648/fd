@@ -1402,16 +1402,23 @@ export function isScoredEventCountVpAbility(raw: unknown): boolean {
     validAmount(effect.amount) && containsCount(effect.amount);
 }
 
+function isOwnedBattleWinRewardInteraction(ability: AuthoringAbility | RuleNode): boolean {
+  const response = node(ability.responseWindow);
+  return ability.kind === 'forced_trigger' && !response.opens ||
+    ability.kind === 'optional_trigger' && response.opens === 'after_controller_wins_battle' &&
+    response.order === 'turn_order' && response.passBehavior === 'decline_this_window' &&
+    Object.keys(response).every(key => ['opens','order','passBehavior'].includes(key));
+}
+
 export function isBattleOpponentCountReward(ability: AuthoringAbility | RuleNode): boolean {
   const activation = node(ability.activation);
   const conditions = nodes(ability.conditions);
   const effects = nodes(ability.effects);
   const effect = effects[0];
   const amount = node(effect?.amount);
-  return ability.kind === 'forced_trigger' && activation.trigger === 'after_controller_wins_battle' &&
+  return isOwnedBattleWinRewardInteraction(ability) && activation.trigger === 'after_controller_wins_battle' &&
     activation.requiresSourceState === 'active' && Object.keys(activation).length === 2 &&
     !Object.keys(node(ability.limit)).length && !Object.keys(node(ability.lifecycle)).length &&
-    !node(ability.responseWindow).opens &&
     conditions.length === 1 && conditions[0]?.type === 'controller_won_battle' && Object.keys(conditions[0]).length === 1 &&
     effects.length === 1 && effect?.type === 'adjust_victory_points' &&
     (effect.player === undefined || effect.player === 'controller') &&
@@ -1432,14 +1439,13 @@ export function hasBattleLoserSkillSetAside(value: unknown): boolean {
 
 export function isBattleLoserSkillSetAside(ability: unknown): boolean {
   const a = node(ability), activation = node(a.activation), effects = nodes(a.effects), effect = effects[0];
-  return a.kind === 'forced_trigger' && node(a.execution).mode === 'automatic' &&
+  return isOwnedBattleWinRewardInteraction(a) && node(a.execution).mode === 'automatic' &&
     (node(a.execution).allowedOperations === undefined || Array.isArray(node(a.execution).allowedOperations) &&
       (node(a.execution).allowedOperations as unknown[]).length === 0) && !node(a.execution).hostOps &&
     exactOkitaKeys(activation, ['trigger', 'requiresSourceState']) &&
     activation.trigger === 'after_controller_wins_battle' && activation.requiresSourceState === 'active' &&
     ['conditions', 'targets', 'cost', 'creates', 'ruleModifiers', 'bindings'].every(key => nodes(a[key]).length === 0) &&
     ['limit', 'lifecycle', 'visibility'].every(key => Object.keys(node(a[key])).length === 0) &&
-    !node(a.responseWindow).opens &&
     effects.length === 1 && exactOkitaKeys(effect, ['type', 'random', 'count', 'scope', 'to', 'returnWhen']) &&
     effect?.type === 'move_card' && effect.random === 'skill' && effect.count === 1 &&
     exactOkitaKeys(effect.scope, ['subject']) && node(effect.scope).subject === 'actual_battle_losers' &&

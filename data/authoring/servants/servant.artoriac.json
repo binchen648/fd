@@ -1166,13 +1166,16 @@
         },
         {
           "id": "sc-artoriac-6.gain-vp-if-not-sole-winner",
-          "kind": "forced_trigger",
+          "kind": "optional_trigger",
           "printedClause": "战斗阶段：如果你赢得战斗且不是单独获胜，获得2点战果。",
           "activation": {
-            "phase": "combat",
-            "trigger": "after_battle_result_determined",
-            "opens": "immediate",
+            "trigger": "after_controller_wins_battle",
             "requiresSourceState": "active"
+          },
+          "responseWindow": {
+            "opens": "after_controller_wins_battle",
+            "order": "turn_order",
+            "passBehavior": "decline_this_window"
           },
           "conditions": [
             {
