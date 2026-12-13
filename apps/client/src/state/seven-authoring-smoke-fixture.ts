@@ -1,3 +1,4 @@
+import {inspectableSituation,situationFixture} from './situation-projection';
 import {
   type LegalAction,
 } from '@fd/rules/ability-client';
@@ -98,22 +99,6 @@ const eventCards = Object.fromEntries(
       keywords: [...new Set((card.effects ?? []).map((effect) => attributeLabels[String(effect.attribute ?? '')]).filter((value): value is string => Boolean(value)))],
     } satisfies Pick<InspectableCard, 'name' | 'cardType' | 'rulesSummaryZh' | 'keywords'>]),
 );
-
-const situationCards: Record<string, Pick<InspectableCard, 'name' | 'rulesSummaryZh' | 'keywords'> & { manaRecovery: number }> = {
-  'situation.turning_point': { name: '转机', manaRecovery: 2, rulesSummaryZh: '于深山町和新都各增加一张正面事件牌。恢复2点魔力。', keywords: ['事件'] },
-  'situation.battle_of_shinto': { name: '新都之战', manaRecovery: 2, rulesSummaryZh: '于新都增加一张正面事件牌。恢复2点魔力。', keywords: ['事件'] },
-  'situation.miyama_murderer': { name: '深山町的杀人魔', manaRecovery: 2, rulesSummaryZh: '于深山町增加一张正面事件牌。恢复2点魔力。', keywords: ['事件'] },
-  'situation.furious': { name: '怒不可遏', manaRecovery: 2, rulesSummaryZh: '力量攻击于深山町和新都获得威力+2。恢复2点魔力。', keywords: ['力量'] },
-  'situation.calm_before_storm': { name: '暴风雨前的宁静', manaRecovery: 2, rulesSummaryZh: '敏捷攻击于深山町和新都获得威力+2。恢复2点魔力。', keywords: ['敏捷'] },
-  'situation.perfect_flow': { name: '完美的流动', manaRecovery: 2, rulesSummaryZh: '魔术攻击于深山町和新都获得威力+2。恢复2点魔力。', keywords: ['魔术'] },
-  'situation.angra_mainyu_substance': { name: '安哥拉·曼纽的实质', manaRecovery: 0, rulesSummaryZh: '魔术攻击于深山町和新都获得威力+1。宝具禁止使用。', keywords: ['魔术', '宝具'] },
-  'situation.angra_mainyu_shadow': { name: '安哥拉·曼纽的阴影', manaRecovery: 0, rulesSummaryZh: '敏捷攻击于深山町和新都获得威力+1。宝具禁止使用。', keywords: ['敏捷', '宝具'] },
-  'situation.angra_mainyu_curse': { name: '安哥拉·曼纽的诅咒', manaRecovery: 0, rulesSummaryZh: '力量攻击于深山町和新都获得威力+1。宝具禁止使用。', keywords: ['力量', '宝具'] },
-  'situation.longing_for_future': { name: '对未来的憧憬', manaRecovery: 0, rulesSummaryZh: '位于深山町和新都的玩家，若其所有攻击至少有一种属性相同，则合计威力+3。', keywords: ['同属性'] },
-  'situation.fate_night': { name: '命运之夜', manaRecovery: 4, rulesSummaryZh: '高潮：剩余4+人。高潮前两回合每个战场共放置两张事件牌。恢复4点魔力。', keywords: ['高潮', '事件'] },
-  'situation.gate_of_hell': { name: '身处地狱之门', manaRecovery: 4, rulesSummaryZh: '高潮：剩余3+人。无法部署/进入新都与侦察，魔术工房仅限一人部署。恢复4点魔力。', keywords: ['高潮', '限制'] },
-  'situation.heavens_cup': { name: '天之杯', manaRecovery: 6, rulesSummaryZh: '高潮：剩余2+人。关闭新都，深山町放置三张事件牌，魔术工房仅限一人部署。恢复6点魔力。', keywords: ['高潮', '事件'] },
-};
 
 const locationLabels = {
   miyama_town: '深山町',
@@ -501,7 +486,7 @@ export function projectSevenAuthoringSessionFixture(session: MatchSession, viewe
     !state.abilityRuntime?.cardState[card.instanceId]?.temporaryAttack ||
     projectedCards.has(card.instanceId));
   const publicCardIds: string[] = [];
-  const currentSituation = state.currentSituationCardId ? situationCards[state.currentSituationCardId] : undefined;
+  const currentSituation = projected.currentSituation;
 
   for (const pairing of pairings) {
     const ownerLabel = `玩家 ${pairing.seat}`;
@@ -614,22 +599,10 @@ export function projectSevenAuthoringSessionFixture(session: MatchSession, viewe
     };
   });
 
-  if (state.currentSituationCardId) {
-    const situationId = `situation-${state.currentSituationCardId}`;
-    cards.push({
-      instanceId: situationId,
-      definitionId: state.currentSituationCardId,
-      name: currentSituation?.name ?? state.currentSituationCardId,
-      cardType: '局势牌',
-      cardRole: 'public_state',
-      ownerLabel: '公共区域',
-      visibility: '公开',
-      rulesSummaryZh: currentSituation?.rulesSummaryZh ?? '当前局势由 MatchSession 在回合开始投影；具体修正由后端战斗 breakdown 展示。',
-      imageUrl: resolveCardImageUrl({ definitionId: state.currentSituationCardId, cardType: 'situation' }),
-      revealPolicy: '回合开始公开',
-      keywords: currentSituation?.keywords,
-    });
-    publicCardIds.push(situationId);
+  if (currentSituation) {
+    const card = inspectableSituation(currentSituation);
+    cards.push(card);
+    publicCardIds.push(card.instanceId);
   }
 
   const players = state.players.map((player) => {
@@ -844,13 +817,7 @@ export function projectSevenAuthoringSessionFixture(session: MatchSession, viewe
       },
     ],
     battleEvents,
-    situation: state.currentSituationCardId
-      ? {
-          cardId: `situation-${state.currentSituationCardId}`,
-          effectText: currentSituation?.rulesSummaryZh ?? '当前局势效果由后端参与战斗结算。',
-          manaRecovery: currentSituation?.manaRecovery ?? 0,
-        }
-      : undefined,
+    situation: currentSituation ? situationFixture(currentSituation) : undefined,
     self: {
       masterName: selfPairing.master.name,
       servantName: selfPairing.servant.name,

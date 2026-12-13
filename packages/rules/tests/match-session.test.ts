@@ -486,7 +486,7 @@ describe('MatchSession semi-auto runtime', () => {
     expect(applyBattleScoring(result.nextState).nextState.players.find((player) => player.id === 'p1')?.vp).toBe(7);
   });
 
-  it('places two events per battlefield in the first two climax rounds and three Miyama events in the final round', () => {
+  it('places the base events plus the printed climax extras while keeping the late locations closed', () => {
     const session = createMatchSession({ seed: 20260904, humanPlayerId: 'p1' });
     const controller = session as unknown as { startRound: (round: number) => void };
 
@@ -497,13 +497,14 @@ describe('MatchSession semi-auto runtime', () => {
 
     controller.startRound(10);
     expect(session.state.eventPlacements.filter((event) => event.locationId === 'miyama_town')).toHaveLength(2);
-    expect(session.state.eventPlacements.filter((event) => event.locationId === 'shinto')).toHaveLength(2);
+    expect(session.state.eventPlacements.filter((event) => event.locationId === 'shinto').map(event => event.visibility.scope)).toEqual(['hidden_until_trigger']);
     expect((session.state as unknown as { modeState?: { deploymentLimitOnly?: Record<string, number> } }).modeState?.deploymentLimitOnly?.magic_workshop).toBe(1);
+    expect((session.state as unknown as { modeState?: { closedLocations?: string[] } }).modeState?.closedLocations).toEqual(['shinto', 'recon']);
 
     controller.startRound(11);
     expect(session.state.eventPlacements.filter((event) => event.locationId === 'miyama_town')).toHaveLength(3);
-    expect(session.state.eventPlacements.filter((event) => event.locationId === 'shinto')).toHaveLength(0);
-    expect((session.state as unknown as { modeState?: { closedLocations?: string[] } }).modeState?.closedLocations).toContain('shinto');
+    expect(session.state.eventPlacements.filter((event) => event.locationId === 'shinto').map(event => event.visibility.scope)).toEqual(['hidden_until_trigger']);
+    expect((session.state as unknown as { modeState?: { closedLocations?: string[] } }).modeState?.closedLocations).toEqual(['shinto', 'recon']);
   });
 
   it('applies situation noble phantasm forbids through backend legal actions', () => {

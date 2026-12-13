@@ -1,3 +1,4 @@
+import {SituationEffectBar} from '../../components/SituationEffectBar';
 import { PublicRulerSealGuide } from '../../components/PublicRulerSealGuide';
 import { FdImage } from '../../components/FdImage';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -1808,6 +1809,7 @@ export function V3LiveRuntimeTable({
 
       {/* 2. Center 4-Location Real Board (Deploy / Move Directly on Map!) */}
       <main className="v3-battlefield-stage" aria-label="真实对局中央战场">
+        {vm.situation && <SituationEffectBar card={vm.situation.card} effects={vm.situation.effects} onInspect={setInspectedCard}/>}
         <V3GlobalResidualStrip
           cards={partitionedResiduals.globalResiduals}
           availableActions={vm.availableActions}
