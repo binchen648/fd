@@ -120,6 +120,7 @@ import { applyTimedGlobalResourceSuppression, expireTimedGlobalResourceSuppressi
 import { boundCardInfo } from './binding-cards';
 import { cleanupStatuses, hasPlayerStatus, installStatus, statusesOf } from './status';
 import { movementLockAt } from './movement-locks';
+import { projectPlayerActiveEffects } from './player-active-effects';
 
 import { OKITA_HAORI, OKITA_HAORI_ABILITY, OKITA_WEAKNESS, isOkitaHaoriSchedule, isOkitaSincerityFlag, isOkitaWeaknessRules, ATALANTA_BOAR, ATALANTA_INDEPENDENT, ATALANTA_SERVANT, isAtalantaBoarResidual, GIL_BABYLON_ATTRIBUTES, GIL_BABYLON_CHOICE as BABYLON_CHOICE, isGilBabylonChoiceCost } from './loader';
 import { ENKIDU_ENUMA, ENKIDU_ENUMA_OPTION, ENKIDU_ENUMA_COMPANION, ENKIDU_ENUMA_DOUBLE, ENKIDU_ENUMA_LOCK, isEnkiduEnuma } from './loader';
@@ -16805,109 +16806,22 @@ function inferPendingDecisionTargetPurpose(
   return 'general_target';
 }
 
-function projectPlayerTokens(s: GameState, playerId: PlayerId): ProjectedToken[] | undefined {
-  const r = runtime(s);
-  const tokens: ProjectedToken[] = [];
-  const reaction = reactionCounterValue(s, playerId, 'xiangyu.reaction');
-  if (reaction > 0) {
-    tokens.push({
-      id: 'xiangyu.reaction',
-      labelZh: '反应',
-      stacks: reaction,
-      tone: 'buff',
-      visibility: 'public',
-      cleanup: 'permanent',
-      iconKey: 'reaction',
-    });
-  }
-  const tameshigiriPower = structuredCounterValue(s, playerId, 'muramasa_tameshigiri_power');
-  if (tameshigiriPower > 0) {
-    tokens.push({
-      id: 'muramasa.tameshigiri_power',
-      labelZh: '试斩蓄力',
-      stacks: tameshigiriPower,
-      tone: 'buff',
-      visibility: 'public',
-      cleanup: 'permanent',
-      iconKey: 'power',
-    });
-  }
-  const unspentSeals = heldRulerSeals(s,playerId).length;
-  if (unspentSeals > 0) {
-    tokens.push({
-      id: 'ruler.seal',
-      labelZh: '裁决者令咒',
-      stacks: unspentSeals,
-      tone: 'neutral',
-      visibility: 'public',
-      cleanup: 'permanent',
-      iconKey: 'ruler',
-    });
-  }
-  // Project active round-scoped total power adjustments (e.g. Boudica advance +5, Outer-God-Life +6, Command Spell +2)
-  let roundPowerBonus =
-    r.roundTotalPowerAdjustments?.round === s.round.roundNumber
-      ? (r.roundTotalPowerAdjustments.byPlayer[playerId] ?? 0)
-      : 0;
-  for (const o of liveOngoing(s)) {
-    for (const mod of o.ruleModifiers ?? []) {
-      const def = mod.definition as { rule?: string; operation?: string; value?: unknown; scope?: { subject?: string } } | undefined;
-      if (
-        mod.controllerId === playerId &&
-        def?.rule === 'battle.totalPower' &&
-        def?.operation === 'add' &&
-        typeof def?.value === 'number' &&
-        Number.isFinite(def.value) &&
-        (!def.scope || def.scope.subject === 'controller')
-      ) {
-        roundPowerBonus += def.value;
-      }
-    }
-  }
-  if (roundPowerBonus !== 0) {
-    const sign = roundPowerBonus > 0 ? `+${roundPowerBonus}` : `${roundPowerBonus}`;
-    tokens.push({
-      id: 'round.total_power_bonus',
-      labelZh: roundPowerBonus > 0 ? '合计威力+' : '合计威力-',
-      stacks: Math.abs(roundPowerBonus),
-      tone: roundPowerBonus > 0 ? 'buff' : 'debuff',
-      visibility: 'public',
-      cleanup: 'expire_at_round_end',
-      expiresAtRound: s.round.roundNumber,
-      summaryZh: `本回合合计威力 ${sign}`,
-      iconKey: 'power',
-    });
-  }
-  const seen = new Set<string>(tokens.map(t => t.id));
-  for (const st of statusesOf(s)) {
-    if ((st.targetPlayerId ?? st.sourceControllerId) !== playerId || seen.has(st.id) ||
-        (st.targetPlayerId !== undefined && !hasPlayerStatus(s, playerId, st.id))) continue;
-    seen.add(st.id);
-    tokens.push({
-      id: st.id,
-      labelZh: st.id === 'poisoned' ? '中毒' : st.id,
-      stacks: st.stacks,
-      tone: 'neutral',
-      visibility: 'public',
-      cleanup: st.expiresAtRound !== undefined ? 'expire_at_round_end' : 'while_source_active',
-      ...(st.expiresAtRound !== undefined ? { expiresAtRound: st.expiresAtRound } : {}),
-      iconKey: inferTokenIconKey(st.id, 'neutral'),
-    });
-  }
-  for (const key of r.playerStatusKeysByPlayer?.[playerId] ?? []) {
-    if (seen.has(key)) continue;
-    seen.add(key);
-    tokens.push({
-      id: key,
-      labelZh: key,
-      stacks: 1,
-      tone: 'neutral',
-      visibility: 'public',
-      cleanup: 'permanent',
-      iconKey: inferTokenIconKey(key, 'neutral'),
-    });
-  }
-  return tokens.length ? tokens : undefined;
+function projectPlayerTokens(s: GameState, playerId: PlayerId, viewerId?: PlayerId): ProjectedToken[] | undefined {
+  return projectPlayerActiveEffects(
+    s,
+    playerId,
+    {
+      liveOngoing,
+      heldRulerSealCount: (state, pid) => heldRulerSeals(state, pid).length,
+      structuredCounterValue,
+      isProtectedFromOpponentEffects,
+      morganAvalonActive,
+      molayIsForeigner,
+      molayFridayActive,
+      inferTokenIconKey,
+    },
+    viewerId,
+  );
 }
 
 function projectCardResidualMeta(
@@ -17017,7 +16931,7 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
           cardFace: r.pack.cards[cardId]!.cardFace,
         })),
       } : r.pack.servantPackage;
-      const playerTokens = projectPlayerTokens(s, p.id);
+      const playerTokens = projectPlayerTokens(s, p.id, viewerId);
       return { id: p.id, seat: p.seat, mana: p.mana, vp: p.vp, commandSpells: Number((p as unknown as { commandSpells?: number }).commandSpells ?? 3), masterCardId: p.masterCardId,
         ...(hasEffectDefeat(s, p.id) ? { effectDefeated: true } : {}),
         ...(p.locationId ? { locationId: p.locationId } : {}), handCount: s.cards.filter(c => c.ownerPlayerId === p.id && c.zone === 'hand').length,
