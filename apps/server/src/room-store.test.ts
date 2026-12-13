@@ -44,17 +44,31 @@ it('restores the mandatory Kiritsugu opening through authenticated sockets witho
   const file = stateFile();
   const server = start(file);
   const port = await server.listen(0);
-  const host = await post(port, '/rooms', { roomId: 'restart', hostClientId: 'host', seed: 20260904 });
+  // Keep the original seven-master draw for this Kiritsugu-specific recovery test.
+  // The production default roster is intentionally free to grow.
+  const hostClientId = 'host';
+  server.hub.createRoom({
+    roomId: 'restart',
+    hostClientId,
+    seed: 20260904,
+    startingMasterIds: [
+      'master.kayneth', 'master.shinji', 'master.kiritsugu', 'master.maiya',
+      'master.gatou', 'master.irisviel', 'master.olga-marie',
+    ],
+  });
+  const hostToken = server.hub.getRoom('restart').getIssuedCredential(hostClientId);
   const owner = await post(port, '/rooms/restart/join', { clientId: 'kiritsugu', displayName: 'Seat 6' });
   const spectator = await post(port, '/rooms/restart/join', { clientId: 'watch', displayName: 'Watch', role: 'spectator' });
-  const h = await connect(port, host.clientId, host.reconnectToken);
+  const h = await connect(port, hostClientId, hostToken);
   const c = await connect(port, owner.clientId, owner.reconnectToken);
   h.ws.send(JSON.stringify({ type: 'client:select_seat', seat: 1 }));
   await h.next(m => m.type === 'server:projection' && m.projection.viewer.playerId === 'p1');
   c.ws.send(JSON.stringify({ type: 'client:select_seat', seat: 6 }));
   await c.next(m => m.type === 'server:projection' && m.projection.viewer.playerId === 'p6');
   h.ws.send(JSON.stringify({ type: 'client:start_match' }));
-  const initial = (await c.next(m => m.type === 'server:projection' && m.projection.match?.phase === 'round_start')).projection.match;
+  const initial = (await c.next(m => m.type === 'server:projection' && m.projection.match)).projection.match;
+  expect(server.hub.getRoom('restart').session?.state.players.find(player => player.id === 'p6')?.masterCardId).toBe('master.kiritsugu');
+  expect(initial.phase).toBe('round_start');
   const pending = initial.view.pendingDecision;
   expect(pending).toMatchObject({ abilityId: 'magus-killer.setup', min: 1, max: 1 });
   expect(pending.candidates).toHaveLength(12);
@@ -70,7 +84,7 @@ it('restores the mandatory Kiritsugu opening through authenticated sockets witho
     return (await client.next(msg => msg.type === 'server:projection')).projection.match;
   };
   const privateClient = await connect(restoredPort, owner.clientId, owner.reconnectToken);
-  const publicClient = await connect(restoredPort, host.clientId, host.reconnectToken);
+  const publicClient = await connect(restoredPort, hostClientId, hostToken);
   const watcher = await connect(restoredPort, spectator.clientId, spectator.reconnectToken);
   const reopened = await readCurrent(privateClient);
   expect(reopened.view.pendingDecision).toEqual(pending);
