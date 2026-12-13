@@ -87,6 +87,7 @@ export interface ArcaneTableViewModel {
     card: InspectableCard;
     effectText: string;
     manaRecovery: number;
+    effects?: NonNullable<PlaytestClientFixture['situation']>['effects'];
   };
   availableActions: ClientAvailableAction[];
   dockActions: ClientAvailableAction[];
@@ -295,6 +296,7 @@ export function deriveArcaneTableViewModel({
           card: situationCard,
           effectText: fixture.situation.effectText,
           manaRecovery: fixture.situation.manaRecovery,
+          effects: fixture.situation.effects,
         }
       : undefined;
 

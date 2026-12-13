@@ -144,7 +144,19 @@ const cardArt: Record<string, string> = {
   'servant.francis_drake.skill.golden_hind_and_stormy_night': '/assets/fd/placeholders/skill.svg',
   'servant.francis_drake.skill.stormy_voyager': '/assets/fd/placeholders/skill.svg',
   'servant.drake.skill.sc-drake-1': '/assets/fd/skills/riding.png',
-  'situation.perfect_flow': '/assets/fd/cards/perfect-flow.png',
+  'situation.turning_point': '/assets/fd/situations/turning_point.png',
+  'situation.battle_of_shinto': '/assets/fd/situations/battle_of_shinto.png',
+  'situation.miyama_murderer': '/assets/fd/situations/miyama_murderer.png',
+  'situation.furious': '/assets/fd/situations/furious.png',
+  'situation.calm_before_storm': '/assets/fd/situations/calm_before_storm.png',
+  'situation.perfect_flow': '/assets/fd/situations/perfect_flow.png',
+  'situation.angra_mainyu_substance': '/assets/fd/situations/angra_mainyu_substance.png',
+  'situation.angra_mainyu_shadow': '/assets/fd/situations/angra_mainyu_shadow.png',
+  'situation.angra_mainyu_curse': '/assets/fd/situations/angra_mainyu_curse.png',
+  'situation.longing_for_future': '/assets/fd/situations/longing_for_future.png',
+  'situation.fate_night': '/assets/fd/situations/fate_night.png',
+  'situation.gate_of_hell': '/assets/fd/situations/gate_of_hell.png',
+  'situation.heavens_cup': '/assets/fd/situations/heavens_cup.png',
 };
 
 export function withBaseAssetUrl(url: string): string {

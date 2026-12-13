@@ -116,13 +116,20 @@ function getRuleBreakdowns(
     ? physicalCards.flatMap(card => [...new Set(card.tags)])
     : (participant.attackTags ?? []);
   const matches = (tags: string[], rule: CombatModifierRule): boolean => {
-    const hasAttribute = tags.some(tag => tag === rule.targetTag);
+    const canonicalTag = (tag: string) => tag === '迅捷' ? '敏捷' : tag;
+    const hasAttribute = tags.some(tag => canonicalTag(tag) === canonicalTag(rule.targetTag));
     return rule.condition === 'lacks_attribute' ? !hasAttribute : hasAttribute;
   };
   return rules.flatMap(rule => {
     if (rule.condition === 'has_repeated_attribute') {
-      return attackTags.some((tag, index) => attackTags.indexOf(tag) !== index)
-        ? [createModifierBreakdown(source, rule)] : [];
+      // Situation total bonuses require a common attribute across every attack.
+      // Keep event rules' existing repeated-attribute semantics unchanged.
+      const matchesCondition = source === 'situation' && rule.targetTag === 'same_attribute'
+        ? !!physicalCards?.length && physicalCards[0]!.tags.some(tag =>
+            physicalCards.every(card => card.tags.some(other =>
+              (other === '迅捷' ? '敏捷' : other) === (tag === '迅捷' ? '敏捷' : tag))))
+        : attackTags.some((tag, index) => attackTags.indexOf(tag) !== index);
+      return matchesCondition ? [createModifierBreakdown(source, rule)] : [];
     }
     if (physicalCards && (source === 'event' || source === 'situation')) {
       return physicalCards.filter(card => matches(card.tags, rule)).map(card => {
@@ -138,8 +145,21 @@ function getSituationBreakdowns(
   state: GameState,
   participant: CombatParticipantInput,
   shielded?: ReadonlySet<string>,
+  battlefieldId?: CombatResolutionInput["battlefieldId"],
+  includeTotalModifiers = true,
 ): AttackBoundBreakdown[] {
-  return getRuleBreakdowns("situation", state.currentSituationModifiers, participant, shielded);
+  const mode = modeState(state);
+  const locations = mode.situationPowerLocations;
+  const locationId = state.players.find(player => player.id === participant.playerId)?.locationId;
+  const rules = state.currentSituationModifiers?.filter(rule => {
+    const total = rule.condition === 'has_repeated_attribute' && rule.targetTag === 'same_attribute';
+    if (total && !includeTotalModifiers) return false;
+    // Bind native-deck location metadata to its source; generic resolver replacements
+    // must not inherit an earlier Session situation's restrictions.
+    return rule.sourceId !== mode.situationPowerSourceId || !Array.isArray(locations) ||
+      locations.includes(total ? locationId : battlefieldId);
+  });
+  return getRuleBreakdowns("situation", rules, participant, shielded);
 }
 
 function getEventBreakdowns(
@@ -358,12 +378,12 @@ function bradamanteShieldedAttackIds(state: GameState, battlefieldId: CombatReso
 }
 
 function environmentPowerBreakdowns(state: GameState, battlefieldId: CombatResolutionInput['battlefieldId'],
-  participant: CombatParticipantInput): BattleModifierBreakdown[] {
+  participant: CombatParticipantInput, includeTotalModifiers = true): BattleModifierBreakdown[] {
   const shielded = bradamanteShieldedAttackIds(state,battlefieldId,participant);
   const protectedIds = participant.attackCards?.filter(c=>alteraProtectsAttack(state,c.instanceId)).map(c=>c.instanceId) ?? [];
   const tagged = protectedIds.length ? new Set([...(shielded ?? []), ...protectedIds]) : shielded;
   const items = reverseSituationAndEventIfNeeded(state,battlefieldId,participant,
-    getSituationBreakdowns(state,participant,tagged).concat(getEventBreakdowns(state,battlefieldId,participant,tagged)));
+    getSituationBreakdowns(state,participant,tagged,battlefieldId,includeTotalModifiers).concat(getEventBreakdowns(state,battlefieldId,participant,tagged)));
   if (!tagged) return items;
   return items.filter(({value,attackInstanceId}) => !attackInstanceId ||
     !(value > 0 && shielded?.has(attackInstanceId) || value < 0 && protectedIds.includes(attackInstanceId)))
@@ -519,7 +539,7 @@ export function deriveBattleParticipantsFromState(
         const physical = {playerId:player.id,totalPower:0,attackCards:[{instanceId:card.instanceId,tags}]};
         // These per-card environmental terms are also itemized by the aggregate breakdown.
         // Subtract their plain value here so it is counted once, after sharing the card layer.
-        const environment = environmentPowerBreakdowns(state,battlefieldId,physical)
+        const environment = environmentPowerBreakdowns(state,battlefieldId,physical,false)
           .reduce((total,m) => total+m.value,0);
         const power = calculateCardPower(state,card.instanceId,environment).value;
         authoredAttackCards.push({ instanceId: card.instanceId, tags, power });

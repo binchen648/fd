@@ -1,3 +1,4 @@
+import {inspectableSituation,situationFixture} from './situation-projection';
 import contentLibrary from '../../../../data/generated/fd-playtest-v1.content-library.json';
 import type { MatchRoomProjection } from '@fd/rules/match-room';
 import { inspectableTemporaryAttack } from './temporary-attack-face';
@@ -100,6 +101,7 @@ export function projectRemoteRoomFixture(projection: MatchRoomProjection): Playt
   const viewerId = projection.viewer.playerId;
   const hasMatchingCatalog = usesPublishedFaces(match);
   const cards = match.view.cards.map((card) => inspectableFromProjection(card, viewerId, hasMatchingCatalog));
+  if (match.currentSituation) cards.push(inspectableSituation(match.currentSituation));
   const cardByInstance = new Map(cards.map(card => [card.instanceId, card]));
   const rulesById: Readonly<Record<string, { abilities: { id: string; printedClause?: string }[] } | undefined>>
     = contentLibrary.rules.cards;
@@ -328,6 +330,7 @@ export function projectRemoteRoomFixture(projection: MatchRoomProjection): Playt
       label: entry.label,
     })),
     battleEvents: [],
+    ...(match.currentSituation ? {situation:situationFixture(match.currentSituation)} : {}),
     finalRanking: match.finalRanking,
     ...(match.outcome ? { outcome: match.outcome } : {}),
     backendRejection: match.rejection ? `${match.rejection.code}: ${match.rejection.message}` : undefined,
