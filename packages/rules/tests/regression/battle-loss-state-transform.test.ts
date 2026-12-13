@@ -1,3 +1,4 @@
+import { referenceSevenMasters } from '../acceptance/seven-roster-test-helpers';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
@@ -181,7 +182,7 @@ describe('P3-B23 Olga source-bound battle-loss state transform', () => {
   });
 
   it('transforms through the production post-scoring MatchSession loss-event lineage', () => {
-    const session = rules.createMatchSession({ seed: 20260904, humanPlayerId: 'p1', humanPlayerIds: ['p1'] });
+    const session = rules.createMatchSession({ startingMasterIds: referenceSevenMasters, seed: 20260904, humanPlayerId: 'p1', humanPlayerIds: ['p1'] });
     const state = session.state;
     const controller = state.players.find((player) => player.masterCardId === raw.id);
     if (!controller) throw new Error('Expected Olga in deterministic match roster');

@@ -1,15 +1,45 @@
+import { acceptsTimedRetentionAbility, mentionsTimedRetention, TIMED_RETENTION_EFFECT, IRISVIEL_MAGIC_ATTACK_EFFECT } from './timed-attack-retention';
+import { fixedResourceCostTypes } from './fixed-resource-costs';
+import { containsTerrainCapability, isTerrainCapability, UNCLAIMED_TERRAIN, TERRAIN_UPKEEP } from './unclaimed-terrain-upkeep-capability';
+import {isIndiaEventMarker} from './peperoncino-era-cycle';
+import { ALICE_NATIVE_EFFECTS, ALICE_DEPLOY_EFFECT, ALICE_MIRROR_EFFECT, ALICE_SHARED_EFFECT, ALICE_TERRAIN_EFFECT, ALICE_SACRIFICE_EFFECT, isAliceSecondaryAbility, isAliceNativePlayOrLoss, isAlicePresenceAbility } from './alice-play-and-loss';
+import { isFujinoWarpAbility, FUJINO_WARP_ACTIVATE } from './fujino-movement-warp';
+import { isFujinoInjuryDraw, FUJINO_INJURY_DRAW } from './fujino-injury-draw';
+import {beast999StoredPowerId, mappedBeastVariableFee, isBeastSourcingType, validBeastEnvelope} from './chaos-beast-deck';
+import { PERSISTENT_LOCATION_TERRAIN_REPLACE_INCREMENT_EFFECT, containsPersistentLocationTerrainPrivilegedNode, isAcceptedPersistentLocationTerrainAbility } from './persistent-location-terrain-capability';
+import { EFFECTIVE_LOCATION_SAME_LOCATION_RESTRICTIONS_EFFECT, containsEffectiveLocationRestrictionPrivilegedNode, isAcceptedEffectiveLocationRestrictionAbility } from './effective-location-restriction-capability';
+import { RECYCLE_ACTIVE_BASIC_FOR_PRINTED_COST_MANA_EFFECT, containsOriginStillnessPrintedCostPrivilegedNode, isAcceptedOriginStillnessPrintedCostAbility } from './origin-stillness-printed-cost-capability';
+import { acceptedSiegAscensionAbility, SIEG_ASCENSION, SIEG_GALVANISM_EFFECT, SIEG_SYNC_EFFECT } from './sieg-ascension-semantics';
+import { TIGER, tigerSource, WORKSHOP, workshopSource } from './taiga-stamps';
+import { SWITCH_ROUND_SKILL_PROFILE_EFFECT, ROUND_CURRENT_LOCATION_TERRAIN_BONUS_EFFECT, ROUND_SKILL_CARD_POWER_BONUS_EFFECT, ROUND_PROFILE_DETERMINATION_REWARD_EFFECT, containsRoundSkillProfilePrivilegedNode, isAcceptedRoundSkillProfileAbility } from './round-skill-profile-capability';
+import { isManaStorageCapEffect } from './mana-storage-cap';
+import { containsLogicalDayCapability, isLogicalDayInitializer, isLogicalDayInitializationAbility, isLogicalDayBoundaryAbility, isLogicalDayBoundaryEffect, isLogicalDayJoinAbility, isLogicalDayJoinEffect, isLogicalDayCondition, isLogicalDayCounterAbility, isLogicalDayCounterEffect, isBazettDayVictoryReward, isBazettRestartAbility, isLogicalDayResetEffect, isLogicalDayAwakenAbility, isLogicalDayAwakenEffect, isLogicalDayAwakeSettlementAbility, isLogicalDayAwakeSettlementEffect, isBazettClimaxPenalty, isBazettSwordProfile } from './logical-day-cycle';
+import { acceptsAmakusaLinkedShape, amakusaLinkedEffects, amakusaLinkedKeys, isAmakusaLinkedEffect } from './amakusa-linked-copy';
+import {grantedAttackDefinition,NAMED_OPTIONAL_ATTACK} from './named-optional-attack-capability';
+import {
+  PROVISION_DEFINITION_SKILL_EFFECT, REMOVE_DEFINITION_SKILL_ON_FIRST_MANA_CROSSING_EFFECT,
+  REACTIVE_OPPONENT_VP_MANA_CONVERSION_EFFECT, BIND_ENGAGED_OPPONENT_ROUND_RULE_EFFECT,
+  GRANT_OPPONENT_BATTLE_WINNERS_VP_EFFECT, containsDefinitionResourceBindingPrivilegedNode,
+  isAcceptedDefinitionResourceBindingAbility,
+} from './definition-resource-binding-capability';
 import { ALTERA_DISCOUNT, isAlteraDiscountAbility, ALTERA_PROTECTION, isAlteraProtectionAbility } from './altera-tear';
 import { AMAKUSA_BORROW_ABILITY, AMAKUSA_BORROW_EFFECT, isAmakusaBorrowAbility } from './amakusa-borrow';
 import { EVENT_PRINTED_VP_SUM, isAmakusaEventPowerInitializer, isAmakusaEventPrintedPower } from './event-removal-power';
 import { DANZOU_OVERCLOCK, isDanzouOverclock } from './danzou-overclock';
 import { BATTLE_LOSS_WAIVER_EFFECT, BATTLE_LOSS_WAIVER_TRIGGER, isBattleLossWaiverAbility } from './battle-loss-waiver';
 import { CONTROLLER_CHALLENGED_EVENT_HERE, EVENT_CHALLENGE, EVENT_PLACEMENT_REVEALED, isControllerBasePowerMultiplier } from './event-challenge';
+import { isAcceptedPermanentReturnedSkillTuningAbility } from './permanent-skill-tuning-capability';
+import { FOU_RESCUE_CARD, FOU_RESCUE_EFFECT, isExactFouRescueAbility } from './fou-elimination-rescue';
 import { ARM_BATTLE_CO_VICTORY, isPaidBattleCoVictory } from './battle-co-victory';
 import { OPPONENT_CARD_ZONE_PROTECTION, isOpponentCardZoneProtectionScope } from './opponent-card-zone-protection';
 import { DECLARE_ECHO_COLLECTION, DECLARE_ECHO_HUNT, isPowerEchoAbility } from './power-echoes';
 import { SKILL_COPY_EFFECT, USE_STANCE_EFFECT, validSharedSkillNode } from './skill-copy-stance';
-import { ANDERSEN_STORY, STORY_RESIDUAL, BASE_VP_RULE, BASIC_LUCK_RULE, isStoryModifier } from './andersen-story';
-import { containsTimedGlobalResourceSuppression, isAcceptedTimedGlobalResourceSuppression, TIMED_GLOBAL_RESOURCE_SUPPRESSION } from '../core/rule-overrides';
+import { ANDERSEN_STORY, STORY_RESIDUAL, BASE_VP_RULE, BASIC_LUCK_RULE, isStoryModifier } from './andersen-story-contract';
+import { containsTimedGlobalResourceSuppression, isAcceptedTimedGlobalResourceSuppression } from '../core/rule-overrides';
+import { TIMED_GLOBAL_RESOURCE_SUPPRESSION } from '../core/resource-suppression-id';
+import {MASTER_ASCENSION_UNLOCK_EFFECT,containsMasterAscensionUnlockPrivilegedNode,isAcceptedMasterAscensionUnlockAbility} from './master-ascension-unlock-capability';
+import { lowerWorkshopBattery,isThunderNode,exactThunder } from './definition-variant-battery-capability';
+import { containsBattleWitherPrivilegedNode, isAcceptedBattleWitherAbility } from './battle-wither-capability';
 import { firstActivationStoredValueId } from './first-activation-value';
 
 export const BRADAMANTE_RING_CARD = 'servant.bradamante.skill.sc-bradamante-2';
@@ -29,7 +59,6 @@ export function isCurseGuard(cardId: string, a: AuthoringAbility): boolean {
 export const BRADAMANTE_SHIELD_CARD = 'servant.bradamante.skill.sc-bradamante-3';
 export const BRADAMANTE_SHIELD_ENVIRONMENT = 'sc-bradamante-3.prevent-positive-environment';
 export const BRADAMANTE_SHIELD_EFFECT = 'prevent_positive_environment_attack_power';
-
 export const bradamanteShieldCommitKey = (source: string, controller: string) =>
   'bradamante-shield:' + JSON.stringify([source,controller]);
 
@@ -58,6 +87,7 @@ import { isStoredCardValueId } from './card-instance-state';
 import { isStoredModeGate } from './stored-mode-gate';
 import { isActualLossPowerCandidate, lowerActualLossPower } from './actual-loss-power';
 import { isAcceptedBattlefieldPlacement } from './battlefield-placement';
+import { acceptedAkashaBaseAbility } from './akasha-vessel-base';
 import { isExactVpTransferCost } from './exact-vp-transfer';
 import { handRevealContractIssue } from './revealed-hand-play';
 import { advanceGroupContractIssue, approvedAdvanceGroup } from './advance-group-play';
@@ -67,7 +97,7 @@ import { hostOperations } from './types';
 import { ACTIVE_CARD_SOURCE_VALIDITY_POLICY_ID } from '../core/card-source-state';
 import {
   isPrivateOptionalHandPlayInteractionCandidate, isPrivateOptionalHandPlayInteractionSemantic, isMeltStrengthCapAbility,
-  isSameBattlefieldPrivateHandReturnInteractionCandidate, isSameBattlefieldPrivateHandReturnInteractionSemantic,
+  isSameBattlefieldPrivateHandReturnInteractionCandidate, isSameBattlefieldPrivateHandReturnInteractionSemantic, isPrivateHandTopDeckInteraction,
 } from './interaction-gateway';
 import {
   BISHAMONTEN_SEAL_CARD, BISHAMONTEN_SEAL_GRANT, BISHAMONTEN_SEAL_TARGET, isBishamontenSealGrant, isBishamontenSealUse,
@@ -124,6 +154,16 @@ import {
 } from './commander-card-lifecycle-capability';
 
 import { BATTLE_LUCK_CLOSE_DRAW_PLAY_EFFECT, containsBattleLuckCloseDrawPlayNode, isAcceptedBattleLuckCloseDrawPlayAbility, isBattleLuckCloseDrawPlayEffect } from './divine-core-capability';
+import {
+SET_OWNED_DEFINITION_SKILL_ACTIVE_EFFECT,
+DEPLOYMENT_BATTERY_CHOICE_EFFECT,
+DECLARED_ATTRIBUTE_PLAY_RULE_EFFECT,
+ZERO_MATCHING_OPPONENT_BASIC_ATTACKS_EFFECT,
+DECLARATION_SECRET_REWRITE_EFFECT,
+SCHEDULE_DECK_REBUILD_AFTER_UNLOCK_EFFECT,
+REVEAL_SECRET_DECLARATIONS_EFFECT
+} from './definition-declaration-deck-ids';
+import { containsDefinitionDeclarationDeckPrivilegedNode, isAcceptedDefinitionDeclarationDeckAbility } from './definition-declaration-deck-capability';
 
 export function node(value: unknown): RuleNode {
   return value !== null && typeof value === 'object' && !Array.isArray(value) ? value as RuleNode : {};
@@ -243,6 +283,49 @@ export function isOkitaSincerityFlag(a:AuthoringAbility | RuleNode,id:string):bo
     nodes(a.conditions).length===1 && exactOkitaKeys(exists,['type','targetRef']) && exists?.type==='exists_target' && exists.targetRef==='hand_card' &&
     nodes(a.effects).length===2 && exactOkitaKeys(play,['type','target','face']) && play?.type==='play_selected_cards' && play.target==='hand_card' &&
     play.face==='face_up' && exactOkitaKeys(draw,['type','count']) && draw?.type==='draw_cards' && draw.count===1;
+}
+export function isBattleWinnerForecast(a:AuthoringAbility|RuleNode):boolean {
+  const [e]=nodes(a.effects);
+  return a.kind==='phase_action' && node(a.activation).phase==='advance' && node(a.execution).mode==='automatic' &&
+    !nodes(a.targets).length && !nodes(a.cost).length && nodes(a.effects).length===1 &&
+    exactOkitaKeys(e,['type','rewardPerBattlefield','excludeReconVp']) && e?.type==='predict_battlefield_winners' &&
+    e.rewardPerBattlefield===1 && e.excludeReconVp===true;
+}
+export function isAdvanceEndLocationDiscard(a:AuthoringAbility|RuleNode):boolean {
+  const [schedule]=nodes(a.effects), [discard]=nodes(schedule?.then), [cost]=nodes(a.cost);
+  return node(a.activation).phase==='advance' && node(a.execution).mode==='automatic' &&
+    nodes(a.cost).length===1 && cost?.type==='pay_mana' && cost.amount===5 &&
+    nodes(a.effects).length===1 && exactOkitaKeys(schedule,['type','phase','edge','then']) &&
+    schedule?.type==='schedule_at_phase' && schedule.phase==='advance' && schedule.edge==='end' &&
+    nodes(schedule.then).length===1 && exactOkitaKeys(discard,['type','subject','count']) &&
+    discard?.type==='discard_random_hand' && discard.subject==='players_at_same_location' && discard.count===2;
+}
+export function isIndiaCycleRemoval(a:AuthoringAbility|RuleNode,id:string):boolean {
+ const [e]=nodes(a.effects);
+ const act=node(a.activation), execution=node(a.execution);
+ if(execution.mode!=='automatic'||nodes(execution.allowedOperations).length||nodes(a.targets).length||
+    nodes(a.cost).length||nodes(a.conditions).length||nodes(a.creates).length||nodes(a.ruleModifiers).length||
+    nodes(a.effects).length!==1||!exactOkitaKeys(e,['type'])||e?.type!=='select_india_cycle_removal')return false;
+ return id==='master.peperoncino.skill.s3'&&a.id==='peperoncino.era.unexpanded'&&a.kind==='forced_trigger'&&
+   exactOkitaKeys(act,['trigger'])&&act.trigger==='round_end' ||
+ id==='master.peperoncino.skill.ascension'&&a.id==='peperoncino.nirvana.void'&&a.kind==='phase_action'&&
+   exactOkitaKeys(act,['phase','opens'])&&act.phase==='advance'&&act.opens==='controller_action_window';
+}
+export function isIndiaForceExpansion(a:AuthoringAbility|RuleNode,id:string):boolean {
+ const [e]=nodes(a.effects),[c]=nodes(a.cost),act=node(a.activation);
+ return id==='master.peperoncino.skill.ascension'&&a.id==='peperoncino.nirvana.force-expansion'&&a.kind==='phase_action'&&
+   exactOkitaKeys(act,['phase','opens'])&&act.phase==='action'&&act.opens==='controller_action_window'&&
+   node(a.execution).mode==='automatic'&&!nodes(node(a.execution).allowedOperations).length&&
+   !nodes(a.targets).length&&!nodes(a.conditions).length&&!nodes(a.creates).length&&!nodes(a.ruleModifiers).length&&
+   nodes(a.effects).length===1&&exactOkitaKeys(e,['type'])&&e?.type==='increase_india_lostbelt_size'&&
+   nodes(a.cost).length===1&&exactOkitaKeys(c,['type','amount'])&&c?.type==='pay_mana'&&c.amount===7;
+}
+export function isIndiaCycleInstall(a:AuthoringAbility|RuleNode,id:string):boolean {
+ const [e]=nodes(a.effects);
+ return id==='master.peperoncino.skill.s1' && a.id==='peperoncino.india-steward' && a.kind==='forced_trigger' &&
+   node(a.execution).mode==='automatic' && exactOkitaKeys(node(a.activation),['trigger']) && node(a.activation).trigger==='game_start' &&
+   !nodes(a.cost).length && !nodes(a.targets).length && !nodes(a.conditions).length && !nodes(a.creates).length && !nodes(a.ruleModifiers).length && nodes(a.effects).length===1 &&
+   exactOkitaKeys(e,['type']) && e?.type==='install_india_era_cycle';
 }
 export function isOkitaHaoriSchedule(a:AuthoringAbility|RuleNode,id:string):boolean {
   const [show,power,schedule]=nodes(a.effects), [draw]=nodes(schedule?.then), modifier=node(power?.modifier);
@@ -862,6 +945,8 @@ export function declaredStoredCardValueIds(card: RuleNode): Set<string> {
   const ids = new Set<string>();
   const nativeId = firstActivationStoredValueId(card);
   if (isStoredCardValueId(nativeId)) ids.add(nativeId);
+  const beastId=beast999StoredPowerId(card);
+  if (isStoredCardValueId(beastId)) ids.add(beastId);
   if (isGilBabylonChoiceCost(str(card.id), node(card.cardFace))) ids.add(GIL_BABYLON_CHOICE);
   const visit = (input: unknown, role: UsageRole): void => {
     if (Array.isArray(input)) { for (const value of input) visit(value, role); return; }
@@ -900,7 +985,16 @@ export function isNeroPrimordialFire(a: AuthoringAbility): boolean {
     [a.lifecycle,a.limit,a.visibility].every(record=>Object.keys(record).length===0);
 }
 
-const supportedTypes = new Set([OPPONENT_CARD_ZONE_PROTECTION,
+const supportedTypes = new Set(['definition_side_deck_setup','definition_side_deck_mana_draw_rule','definition_side_deck_play_action','definition_side_deck_discard_for_mana','definition_side_deck_delayed_draw_discard','definition_side_deck_battle_loss_draw','definition_side_deck_discard_all_source_power','source_opponent_count_power','same_battlefield_definition_power_zero','definition_side_deck_one_shot_choice','definition_side_deck_unlimited_play','definition_side_deck_pay_mana_draw','defeat_engaged_definition_controller','unsealed_engaged_opponent_power_penalty','forward_move_source_power','discard_location_event_by_vp','definition_side_deck_virtual_command_seal',PERSISTENT_LOCATION_TERRAIN_REPLACE_INCREMENT_EFFECT,EFFECTIVE_LOCATION_SAME_LOCATION_RESTRICTIONS_EFFECT,RECYCLE_ACTIVE_BASIC_FOR_PRINTED_COST_MANA_EFFECT,...amakusaLinkedEffects, 'seed_attached_supply', 'play_attached_supply_definition','arm_movement_competition_suppression',
+  WORKSHOP, TIGER,
+  PROVISION_DEFINITION_SKILL_EFFECT, REMOVE_DEFINITION_SKILL_ON_FIRST_MANA_CROSSING_EFFECT,
+  REACTIVE_OPPONENT_VP_MANA_CONVERSION_EFFECT, BIND_ENGAGED_OPPONENT_ROUND_RULE_EFFECT,
+  GRANT_OPPONENT_BATTLE_WINNERS_VP_EFFECT,
+  'controller_not_deployed_at_current_battlefield_this_round',
+  SWITCH_ROUND_SKILL_PROFILE_EFFECT, ROUND_CURRENT_LOCATION_TERRAIN_BONUS_EFFECT, ROUND_SKILL_CARD_POWER_BONUS_EFFECT, ROUND_PROFILE_DETERMINATION_REWARD_EFFECT,
+  'victory_points_greater_than_controller',
+OPPONENT_CARD_ZONE_PROTECTION,
+  'logical_day_cycle_initialize', 'logical_day_cycle_advance', 'round_is_climax', 'logical_day_definition_play_override', 'source_bound_definition_persistence_override', 'logical_day_cycle_awaken', 'restore_command_seals_return_definition_to_skill', 'logical_day_cycle_schedule_reset', 'logical_day_cycle_resolve_reset', 'logical_cycle_awake_is', 'logical_day_is', 'join_source_skill_card_to_attack_zero_cost', 'arm_next_opponent_attribute_use_defeat', 'event_source_card_is_source',
   'bind_private_round_player', 'is_private_round_player', 'controller_won_with_private_round_player',
   'schedule_on_selected_battle_loss',
   MEDUSA_BELLEROPHON_EFFECT,
@@ -910,7 +1004,7 @@ const supportedTypes = new Set([OPPONENT_CARD_ZONE_PROTECTION,
   'edison_galvanic_battery', 'edison_mass_production', 'edison_wfd_has_battle_magic', 'kotarou_offer_stratagem', 'kotarou_used_presence_concealment', 'nursery_grief_matches_engaged_basic', 'ryouma_discard_strength_for_power',
     'ryouma_matched_batch_offer', 'ryouma_blade_agility_bonus', 'ryouma_blade_was_used', 'molay_is_foreigner', 'molay_pilgrimage_close', 'molay_special_penalty',
     'molay_friday_after_loss', 'molay_friday_preparation', 'molay_tempt_location',
-  'drain_entering_opponent_mana', 'grant_same_location_mana_then_close_source',
+  'drain_entering_opponent_mana', 'grant_same_location_mana_then_close_source', SIEG_GALVANISM_EFFECT, SIEG_SYNC_EFFECT,
   ENCOUNTER_DISCARD_POWER_EFFECT,
   BATTLE_LUCK_CLOSE_DRAW_PLAY_EFFECT,
   REVEAL_HAND_ROUND_POWER_EFFECT, REVEAL_SELECTED_HAND_FOR_PRINTED_POWER, SOURCE_PLAY_VP_LOSS, TEMPORARY_SERVANT_CONCEALMENT,
@@ -924,6 +1018,7 @@ const supportedTypes = new Set([OPPONENT_CARD_ZONE_PROTECTION,
   AUTOMATIC_RECYCLE_KEEP_GAIN_COUNTER_EFFECT, SPEND_COUNTER_IGNORE_BATTLE_LOSS_EFFECT,
   DISCARD_BASIC_REPLAY_COUNTER_EFFECT, PHYSICAL_CARD_REPLAY_GROWTH_EFFECT,
   SAME_LOCATION_MANA_SPEND_REWARD_EFFECT, SELF_MANA_OVERFLOW_POWER_CLOSE_EFFECT, OPPONENT_MANA_OVERFLOW_DEFEAT_EFFECT, LOSE_ALL_MANA_ROUND_POWER_EFFECT, GRANT_SAME_LOCATION_OPPONENTS_MANA_EFFECT,
+  UNCLAIMED_TERRAIN, TERRAIN_UPKEEP, MASTER_ASCENSION_UNLOCK_EFFECT, NAMED_OPTIONAL_ATTACK, 'battery_access_marker', 'battery_workshop_available', 'battery_commit_use',
   'apply_defeat_status', 'flip_tengen_face', 'set_first_release_marker_face', 'claim_unowned_wheel', 'store_card_value', 'close_cards', 'copy_temporary_attack', 'create_temporary_attack',
   'replace_phase_abilities', 'schedule_at_player_action_end',
   'play_card_group',
@@ -933,9 +1028,9 @@ const supportedTypes = new Set([OPPONENT_CARD_ZONE_PROTECTION,
   'reveal_information', 'set_zone_visibility', 'look_at_deck_top', 'move_card', 'move_all_remaining', AMAKUSA_BORROW_EFFECT,
   'controlled_by_battle_participant', 'exchange_cards_to_hands',
   'shuffle_zone_into_deck', 'shuffle_deck', 'shuffle_matching_discard_into_deck', 'additional_discard_play_cost', 'adjust_mana', 'adjust_victory_points', 'move_player', 'branch',
-  'create_card', 'pay_mana', 'move_source_card', 'integer', 'lte', 'gt', 'exists_target', 'played_this_round',
+  'create_card', 'pay_mana', ...fixedResourceCostTypes, 'move_source_card', 'integer', 'lte', 'gt', 'exists_target', 'played_this_round',
   'distinct_battle_attack_name_from_previous', 'above_controller_highest_active_attack', 'or', 'and', 'not', 'not_card_type', 'robin_no_other_skill_in_batch', 'is_attack', 'has_attribute', 'not_source_card', 'has_card_id',
-  'source_card_in_zone', 'controller_at_location_kind', 'reachable_along_arrows', 'can_adjust_mana',
+  'source_card_in_zone', 'controller_at_location_kind', 'reachable_along_arrows', 'can_adjust_mana', 'controller_all_attacks_face_down_this_round',
   'forbid_other_players_at_active_source_location_mana_gain', 'set_source_location_basic_base_power_multiplier_from_choice',
   'source_revealed', 'all_in_game_skills_face_up', 'battle_winner_turned_skill_face_up_this_round', 'grant_controller_basic_attack_double_base_remove_action_while_source_revealed', 'gain_attribute_if_owned_definition_revealed', 'gain_mana_equal_selected_card_paid_cost', 'controlled_by_event_battle_opponent_at_controller_location',
   'moon_event_available', 'castle_has_committed_attack_ability', 'baji_can_set_jin', 'baji_can_release_jin', 'baji_inactive', 'controller_has_active_basic_attribute', 'event_played_card_has_attribute', 'source_reversed', 'transform_event_source_card',
@@ -943,8 +1038,8 @@ const supportedTypes = new Set([OPPONENT_CARD_ZONE_PROTECTION,
 
   'winner_faced_stronger_matching_attack', 'controller_won_battle', 'controller_sole_winner', 'controller_mana_at_least', 'min_mana',
   // New types for 5 servants
-  'opponents_random_discard',,
-  'choice',,
+  'opponents_random_discard',
+  'choice',
   'create_status', 'has_player_status', 'apply_player_status', 'controller_won_terminal_battle', 'terrain_multiplier', 'controller_seat_in_first_half',
   'controller_at_battlefield', 'controller_engaged_in_battle', 'engaged_opponent_has_higher_victory_points', ARM_BATTLE_CO_VICTORY, EVENT_CHALLENGE, CONTROLLER_CHALLENGED_EVENT_HERE, CAPTURE_NEXT_ACTION_SKILL, 'increase_this_card_mana_cost', SABER_ARM_WIN, SABER_DECLARE_WIN, ROBIN_BOW_EFFECT, ARTHUR_GROWTH, NERO_ORDER, ENKIDU_CHAINS_EFFECT, BOUDICA_OATH_ARM,  MORDRED_HELM_EFFECT, MORDRED_REFUND_EFFECT, SHUTEN_DECK_EFFECT, SHUTEN_DELIRIUM, SHUTEN_PLACE, SHUTEN_RETURN, SHUTEN_PAYOUT, 'settle_cu_participant_vp', 'schedule_deployment_on_battle_win', 'replace_location_event_from_deck',
   'controller_servant_revealed', 'choice_is', 'hide_servant_true_name', 'close_source_card',
@@ -955,7 +1050,7 @@ const supportedTypes = new Set([OPPONENT_CARD_ZONE_PROTECTION,
   'highest_cost_noble_phantasm_cost_at_least', 'selected_count_at_least',
   'create_modifier', 'current_mana_cost_at_least', 'attribute_bonus', 'not_location_kind', 'location_kind', 'power_bonus', 'terrain_bonus', 'card_not_on_board', 'card_on_controller_battlefield', 'not_card_id',
   // Master authoring adapters
-  'record_master_directive', 'adjust_command_seals', 'set_mana', 'create_independent_deck',
+  'battle_wither_apply_to_winners', 'battle_wither_steal_from_participants', 'wither_pain_stake_action', 'modify_mana_storage_cap', 'record_master_directive', 'adjust_command_seals', 'set_mana', 'create_independent_deck',
   'draw_from_independent_deck', 'activate_card_by_id', 'replace_card_in_deck', 'return_card_by_definition',
   'movement_rule_override', 'deployment_rule_override', 'play_source_card',
 
@@ -969,7 +1064,7 @@ const supportedTypes = new Set([OPPONENT_CARD_ZONE_PROTECTION,
   'controller_used_command_spell_this_round',
 
   // Phase 3A resolution/data-flow infrastructure
-  'remove_advantage_position', 'noop', 'fail_invariant', 'install_rule_override', 'provision_skill_cards',
+  'provision_on_public_display','bind_training_cover','sion_moon_restart','sion_train_moon','sion_train_class_ex','sion_release_low_experience','sion_territory_tick','sion_territory_reward','sion_hunt_destination','sion_berserk_remove','sion_abyss_discard','sion_aether_resolution','sion_temporary_ruler_seal','sion_gym_basic_power','sion_gym_experience','sion_gym_train','sion_cafeteria_mana','sion_library_gain','sion_library_train', 'remove_advantage_position', 'noop', 'fail_invariant', 'install_rule_override', 'provision_skill_cards',
   // FB2-27 Ruler seal relationship subsystem
   'share_attack_mana_cost', 'grant_ruler_seals', 'ruler_copy_steal_guard', 'use_ruler_seal', 'move_to_recon_gain_if_moved','unspent_combat_alternative','draw_into_facedown_attack','mark_colocated_opponents','arm_winner_ruler_seal','grant_winner_ruler_seal','armed_ruler_seal_winner_available','transfer_held_ruler_seals', 'eliminated_event_player_holds_ruler_seals', 'held_ruler_seals_at_least', 'least_ruler_binding_count', 'bound_by_controller_ruler_seal',
   // FB2-28 event-rule executable bridge
@@ -989,6 +1084,7 @@ const supportedTypes = new Set([OPPONENT_CARD_ZONE_PROTECTION,
   BATTLE_LOSS_VP_WINNER_REWARD_EFFECT, COMBAT_OPPONENT_POWER_VP_REWARD_EFFECT, OPPONENT_CLOSE_NON_RESIDUAL_TO_ONE_EFFECT, OPPONENT_CLOSE_ONE_NON_RESIDUAL_EFFECT,
   // FB2-29 source-owner relational power/return primitives
   'adjust_round_total_power', 'schedule_source_card_return',
+  'source_definition_basic_attack_power_bonus',
   // FB2-39 exact game-start player-status assignment
   'add_status',
   // OZY-S3-01: check whether a specific card is placed at another location
@@ -1009,6 +1105,7 @@ const supportedTypes = new Set([OPPONENT_CARD_ZONE_PROTECTION,
   // MUR-S1-S2: remove selected cards & accumulate base power counter + sole play this round
   'remove_selected_cards_and_accumulate_base_power', 'sole_play_this_round',
   // HOK-S1-S2: temporary remove+place and color token attribute override
+  TIMED_RETENTION_EFFECT, IRISVIEL_MAGIC_ATTACK_EFFECT,
   'temporarily_remove_attack_and_place_hand_card', 'override_card_attributes_until_round_end',
   // AST-S3-01: close same-location skill with volunteer mana pledges
   'close_same_location_skill_with_volunteer_mana',
@@ -1032,7 +1129,12 @@ const supportedTypes = new Set([OPPONENT_CARD_ZONE_PROTECTION,
   'grant_post_activation_basic_power_and_same_attr_bonus',
   'add_attribute_basic_from_hand_or_deck_as_residual_until_loss',
   SKILL_COPY_EFFECT, USE_STANCE_EFFECT, DECLARE_ECHO_COLLECTION, DECLARE_ECHO_HUNT,
+  SET_OWNED_DEFINITION_SKILL_ACTIVE_EFFECT, DEPLOYMENT_BATTERY_CHOICE_EFFECT, DECLARED_ATTRIBUTE_PLAY_RULE_EFFECT,
+  ZERO_MATCHING_OPPONENT_BASIC_ATTACKS_EFFECT, DECLARATION_SECRET_REWRITE_EFFECT, SCHEDULE_DECK_REBUILD_AFTER_UNLOCK_EFFECT,
+  REVEAL_SECRET_DECLARATIONS_EFFECT,
 ]);
+for (const type of ['permanent_returned_skill_tuning','controller_spent_command_seal_this_round','returned_to_skill_this_round']) supportedTypes.add(type);
+supportedTypes.add(FOU_RESCUE_EFFECT);
 const formulaOps = new Set(['const', 'var', 'add', 'multiply', 'min', 'ceil', 'floor', 'divide', 'count_cards', 'gt', 'lte']);
 /** FD-CANONICAL-EFFECT-IR: every rule modifier must name a rule that has a real reader. */
 function validAttackPowerWardConstraint(value: unknown, depth = 0): boolean {
@@ -1103,12 +1205,16 @@ export function isFullDiscardRecyclePowerAbility(a: AuthoringAbility): boolean {
     Object.keys(scope).length === 1 && scope.subject === 'controller';
 }
 
-const triggers = new Set([FULL_DISCARD_RECYCLE_TRIGGER, 'after_player_spends_mana', 'after_controller_mana_overflow', 'after_player_mana_overflow', 'on_use_declared', 'on_card_played', 'on_source_card_closed', 'controller_action_window', 'controller_combat_action_window',
+const triggers = new Set(['after_source_public_display','after_master_ascension_unlocked',
+  'servant_package_revealed', 'mana_adjusted', 'victory_points_adjusted',
+FULL_DISCARD_RECYCLE_TRIGGER, 'after_card_batch_played', 'after_player_spends_mana', 'after_controller_mana_overflow', 'after_player_mana_overflow', 'on_use_declared', 'on_card_played', 'on_source_card_closed', 'controller_action_window', 'controller_combat_action_window',
   'after_controller_action_turn_ended', 'on_controller_action_turn_start', 'on_engaged_opponent_eliminated', 'on_true_name_revealed', 'after_controller_first_true_name_release', 'after_controller_first_normal_move',
-  'after_battle_result_determined', 'after_controller_wins_battle', 'after_controller_gains_victory', 'when_formula_condition_met', 'when_all_in_game_skills_face_up',
+  'after_logical_day_cycle_awakened', 'after_battle_result_determined', 'after_controller_wins_battle', 'after_controller_gains_victory', 'when_formula_condition_met', 'when_all_in_game_skills_face_up',
   // New triggers for 5 servants
   'after_controller_loses_battle', 'before_controller_loses_battle', BATTLE_LOSS_WAIVER_TRIGGER, CONTROLLER_DEFEATED_TRIGGER, 'while_active', 'when_power_calculation_applied',
   'after_battle_ended', 'after_player_deployed_to_battlefield', 'when_play_requirements_checked',
+  'after_controller_loses_battle', 'while_active', 'when_power_calculation_applied',
+  'after_battle_ended', 'after_player_deployed_to_battlefield', 'after_player_deployed_to_location', 'after_master_ascension_unlocked', 'when_play_requirements_checked',
   // Master triggers
   'game_start', 'after_controller_enters_location', 'after_controller_loses_all_command_seals',
   'round_start', 'round_end', 'phase_changed', EVENT_PLACEMENT_REVEALED, 'after_controller_first_loses_battle', 'after_battle_power_calculated',
@@ -1120,7 +1226,11 @@ const triggers = new Set([FULL_DISCARD_RECYCLE_TRIGGER, 'after_player_spends_man
   // 任意玩家败北或淘汰
   'on_any_player_defeated_or_eliminated',
 ]);
-const mechanicKeys = new Set(['skillPlayGain', 'commandSealUseGain', 'moveToControllerBattlefieldGain', 'moveAwardOncePerPlayerPerRound', 'rounding', 'direction', 'manaCost', 'minimumMovementDistance', 'multiplier','manaCost', 'basePowerMultiplier', 'removeAfter', 'minimumSpent', 'rewardMana', 'powerBonus', 'closeAfterBattle', 'powerPerMana', 'mandatory', 'sameBattlefield', 'attributesFromBinding', 'roundOffset', 'after', 'drawCards', 'extraNormalPlays', 'costMultiplier', 'fixedManaCost', 'actionAbilityUses', 'stealVpAmount', 'shopDeckCardIds', 'drawCount', 'buyoutVpCost', 'instantWinCardId', 'awardZone', 'manaLossThreshold', 'vpLoss', 'maxBonus', 'basicPowerBonus', 'sameAttributeTotalPowerBonus', 'minSameAttributeAttacks', 'extraUseManaCost', 'type', 'id', 'printedClause', 'scope', 'subject', 'owner', 'player', 'target', 'amount', 'count',
+const mechanicKeys = new Set(['effectiveLocationKind','persistentTerrainMinimum','persistentTerrainProviderDefinitionId','persistentTerrainProviderAbilityId','blockOpponentExit','requireFaceDownStandardAttack','printedCostMultiplier',...amakusaLinkedKeys, 'drawAfterPlay', 'maxPerRound','opponentCount','suppresses','requireSameLocation', 'vpRounding',
+  'createIfMissing', 'firstCrossing', 'qualifyingSourceCardTypes', 'controllerManaLossPerPreventedVp', 'controllerVpPerActualManaLost',
+  'minimumPowerPenalty', 'maximumPowerPenalty', 'blockOwnTurnMovement', 'removeSourceIfTargetLosesThisRound',
+  'stateKey', 'profileKey', 'enhancedDefinitionId', 'suppress', 'mode', 'requireHigherVictoryPointTarget', 'afterBattleManaLoss', 'onBattleLossVictoryPointLoss', 'requireBattlefield', 'requireNoAssignedTerrain', 'cardTypes',
+'skillPlayGain', 'commandSealUseGain', 'moveToControllerBattlefieldGain', 'moveAwardOncePerPlayerPerRound', 'rounding', 'direction', 'manaCost', 'minimumMovementDistance', 'multiplier','manaCost', 'basePowerMultiplier', 'removeAfter', 'minimumSpent', 'rewardMana', 'powerBonus', 'closeAfterBattle', 'powerPerMana', 'mandatory', 'sameBattlefield', 'attributesFromBinding', 'roundOffset', 'after', 'drawCards', 'extraNormalPlays', 'costMultiplier', 'fixedManaCost', 'actionAbilityUses', 'stealVpAmount', 'shopDeckCardIds', 'drawCount', 'buyoutVpCost', 'instantWinCardId', 'awardZone', 'manaLossThreshold', 'vpLoss', 'maxBonus', 'basicPowerBonus', 'sameAttributeTotalPowerBonus', 'minSameAttributeAttacks', 'extraUseManaCost', 'type', 'id', 'printedClause', 'scope', 'subject', 'owner', 'player', 'target', 'amount', 'count',
   'lossAmount', 'winnerRewardAmount', 'returnWhen',
   'resultZone', 'visibility', 'to', 'from', 'optional', 'excluding', 'branches', 'if', 'then', 'else', 'cardId', 'zone',
   'var', 'op', 'args', 'left', 'right', 'formula', 'formulaRef', 'printedExpression', 'constraints', 'value', 'min', 'max',
@@ -1149,7 +1259,7 @@ const mechanicKeys = new Set(['skillPlayGain', 'commandSealUseGain', 'moveToCont
   // FB2-45 nested exact target predicate list.
   'where',
   // Unified modifier dimensions (aggregate: per_card | total, operation, random)
-  'aggregate', 'operation', 'random', 'activate', 'deactivate', 'ignoreEngagement', 'locationIds', 'locationId',
+  'statusKey', 'clearRoundVpGainThreshold', 'discardPolicy', 'aggregate', 'operation', 'random', 'activate', 'deactivate', 'ignoreEngagement', 'locationIds', 'locationId',
   // Declarative target selectors, result bindings and resolution snapshots
   'selector', 'playerIds', 'read', 'prev', 'onFailure', 'transaction', 'snapshot', 'bindings', 'attributes',
   'targetsFromBinding', 'flag', 'phases', 'fromLocationIds', 'toLocationIds', 'bidirectional', 'discardTarget', 'skillTarget', 'manaDiscount', 'preventManaCost', 'refundManaBonus',
@@ -1157,7 +1267,11 @@ const mechanicKeys = new Set(['skillPlayGain', 'commandSealUseGain', 'moveToCont
   'counterKey', 'grantSourcePower', 'removeTarget', 'placeTarget', 'maxAssignments', 'definitionIds',
   'maxHelperManaPerPlayer', 'helperRewardVp',
 
+  'definitionId', 'active', 'allowedAttributes', 'uniquePerGame', 'requiresActiveSkillSource', 'basicOnly', 'sameBattlefield', 'allowRepeat',
+  'targetRoundOffset', 'definitionIds', 'workshopLocationId', 'battlefieldDefinitionId', 'manaGain', 'ignoreDefeatManaCost',
 ]);
+
+for (const key of ['powerDelta','costDelta','minPrintedFraction','preventElimination','swapVictoryPointsWithOpponent','shareVictory']) mechanicKeys.add(key);
 
 export function isControllerSkillManaExceptionCandidate(a: AuthoringAbility | RuleNode): boolean {
   return nodes(a.ruleModifiers).some(m=>['skill_zone_mana_requirement','skill_zone_mana_at_least'].includes(str(m.rule)) && node(m.scope).subject === 'controller' && node(m.scope).object === undefined);
@@ -1219,7 +1333,7 @@ export function isAcceptedTerrainLayer(n: RuleNode): boolean {
   return n.type === 'terrain_bonus' && ['base','final'].includes(str(n.layer)) && n.operation === 'add' &&
     n.duration === 'this_round' && Number.isSafeInteger(n.amount) && Number(n.amount) >= 0 &&
     Object.keys(node(n.scope)).length === 1 && node(n.scope).subject === 'controller' &&
-    Object.keys(n).every(k => ['type','operation','scope','amount','duration','layer'].includes(k));
+    Object.keys(n).every(k => ['type','operation','scope','amount','duration','layer'].includes(k) || (k === 'locationId' && n.layer === 'base' && (n.locationId === 'miyama_town' || n.locationId === 'shinto')));
 }
 function invalidTerrainLayer(value: unknown): boolean {
   if (Array.isArray(value)) return value.some(invalidTerrainLayer);
@@ -1633,6 +1747,71 @@ export function isGolemRetimeAbility(source: string, input: unknown): boolean {
     node(a.execution).mode==='automatic';
 }
 
+export const AKIHA_BLOODLUST_TOKEN = 'akiha.bloodlust';
+export const AKIHA_ASCENSION='akiha.ascension.bloodlust';
+export const AKIHA_ASCENSION_CARD='master.akiha.skill.ascension';
+export const AKIHA_MANA_PAYMENT = 'akiha.s1.colocated-mana';
+export const AKIHA_BLOODLUST_MANA = 'akiha.s1a.spend';
+export const AKIHA_BLOODLUST_DECAY = 'akiha.s1a.decay';
+export const AKIHA_BLOODLUST_ACTION = 'akiha.s3.low-action';
+export const AKIHA_BLOODLUST_THRESHOLDS = 'akiha.s3.thresholds';
+export const AKIHA_BLOODLUST_TRANSFORM = 'akiha.s2.transform';
+const akihaBloodlustShapes: Record<string, RuleNode> = {
+  bloodlust_ascension_modifier_and_plunder: {type:'bloodlust_ascension_modifier_and_plunder',resourceKey:AKIHA_BLOODLUST_TOKEN,
+    transformedCostAdd:3,transformedPowerAdd:4,contributorPowerPenalty:-3},
+  akiha_colocated_mana_payment: {type:'akiha_colocated_mana_payment',minimumPayerMana:6,perPayerPerRound:1},
+  bloodlust_transform_at_round_end: {type:'bloodlust_transform_at_round_end',resourceKey:AKIHA_BLOODLUST_TOKEN,
+    threshold:15,lockValue:15,removeAllCommandSeals:true,manaGainMultiplier:2,vpGainNumerator:1,vpGainDenominator:2,vpRounding:'floor'},
+  bloodlust_threshold_rules: {type:'bloodlust_threshold_rules',resourceKey:AKIHA_BLOODLUST_TOKEN,
+    skillPowerThreshold:5,skillPowerBonus:1,playWaiverThreshold:10,playRequirementType:'skill_zone_mana_at_least',
+    playRequirementValue:8,transformThreshold:15},
+  bloodlust_initialize: { type: 'bloodlust_initialize', resourceKey: AKIHA_BLOODLUST_TOKEN, initial: 0 },
+  bloodlust_track_controller_mana_spend: { type: 'bloodlust_track_controller_mana_spend', resourceKey: AKIHA_BLOODLUST_TOKEN, gainPerManaSpent: 1 },
+  bloodlust_decay_after_battle: { type: 'bloodlust_decay_after_battle', resourceKey: AKIHA_BLOODLUST_TOKEN, minLoss: 1, maxLoss: 3, workshopMultiplier: 2 },
+  bloodlust_low_threshold_action: { type: 'bloodlust_low_threshold_action', resourceKey: AKIHA_BLOODLUST_TOKEN, maximumResourceExclusive: 5, manaGain: 1, roundPowerGain: 2, resourceGain: 3, blockDecayThisRound: true },
+};
+const AKIHA_BLOODLUST_EFFECTS = new Set(Object.keys(akihaBloodlustShapes));
+function sameAkihaRecord(actual: RuleNode, expected: RuleNode): boolean {
+  return Object.keys(actual).length === Object.keys(expected).length &&
+    Object.entries(expected).every(([key, value]) => actual[key] === value);
+}
+function isAkihaBloodlustEffect(a: RuleNode): boolean {
+  const expected = akihaBloodlustShapes[str(a.type)];
+  return AKIHA_BLOODLUST_EFFECTS.has(str(a.type)) && !!expected && sameAkihaRecord(a, expected);
+}
+export function isAkihaBloodlustAbility(cardId: string, raw: unknown): boolean {
+  const a = node(raw), effects = nodes(a.effects), kind = str(a.kind);
+  if (effects.length !== 1 || !isAkihaBloodlustEffect(effects[0]!) ||
+      ['conditions','targets','cost','creates','ruleModifiers'].some(key =>
+        Array.isArray(a[key]) ? (a[key] as unknown[]).length !== 0 : Object.keys(node(a[key])).length !== 0) ||
+      ['lifecycle','limit','visibility'].some(key => Object.keys(node(a[key])).length !== 0)) return false;
+  const response = node(a.responseWindow);
+  if (Object.keys(response).length && !sameAkihaRecord(response,{order:'turn_order',passBehavior:'decline_this_window'})) return false;
+  const execution = node(a.execution);
+  if (execution.mode !== 'automatic' || (Array.isArray(execution.allowedOperations) && execution.allowedOperations.length)) return false;
+  const type = effects[0]!.type, activation = node(a.activation);
+  if (type === 'bloodlust_ascension_modifier_and_plunder') return cardId===AKIHA_ASCENSION_CARD &&
+    a.id===AKIHA_ASCENSION && kind==='passive' && !Object.keys(activation).length;
+  if (type === 'akiha_colocated_mana_payment') return cardId === 'master.akiha.skill.s1' && a.id === AKIHA_MANA_PAYMENT &&
+    kind === 'passive' && !Object.keys(activation).length;
+  if (type === 'bloodlust_low_threshold_action') return cardId === 'master.akiha.skill.s3' && a.id === AKIHA_BLOODLUST_ACTION &&
+    kind === 'phase_action' && sameAkihaRecord(activation,{phase:'action',opens:'controller_action_window'});
+  if (type === 'bloodlust_threshold_rules') return cardId === 'master.akiha.skill.s3' &&
+    a.id === AKIHA_BLOODLUST_THRESHOLDS && kind === 'passive' && !Object.keys(activation).length;
+  if (type === 'bloodlust_transform_at_round_end') return cardId === 'master.akiha.skill.s2' &&
+    a.id === AKIHA_BLOODLUST_TRANSFORM && kind === 'forced_trigger' && sameAkihaRecord(activation,{trigger:'round_end'});
+  if (cardId !== 'master.akiha.skill.s1a') return false;
+  if (type === 'bloodlust_track_controller_mana_spend') return a.id === AKIHA_BLOODLUST_MANA && kind === 'passive' && !Object.keys(activation).length;
+  if (type === 'bloodlust_decay_after_battle') return a.id === AKIHA_BLOODLUST_DECAY && kind === 'forced_trigger' &&
+    sameAkihaRecord(activation,{trigger:'after_battle_ended'});
+  return a.id === 'akiha.s1a.initialize' && kind === 'forced_trigger' && sameAkihaRecord(activation,{trigger:'game_start'});
+}
+export function isAkihaAscensionAttackCard(raw: unknown): boolean {
+  const a=node(raw), timing=node(a.playTiming), face=node(a.cardFace), ability=nodes(a.abilities);
+  return a.id===AKIHA_ASCENSION_CARD && a.cardType==='master_skill' && a.ascensionSkill===true &&
+    a.initialPlacement==='outside_game' && sameAkihaRecord(timing,{mode:'attack',phase:'action',window:'controller_play_card_window'}) &&
+    face.cost===3 && face.basePower===6 && ability.length===1 && isAkihaBloodlustAbility(AKIHA_ASCENSION_CARD,ability[0]);
+}
 export function loadAuthoringJson(input: unknown): AuthoringPack {
   const root = node(typeof input === 'string' ? JSON.parse(input) : structuredClone(input));
   if (root.schemaVersion !== 'fd-card-authoring-v1' || !Array.isArray(root.cards) || !str(root.id)) throw new Error('Invalid authoring archive');
@@ -1641,6 +1820,13 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
   for (const raw of nodes(root.cards)) {
     const cardId = str(raw.id);
     if (!cardId || cards[cardId] || !Array.isArray(raw.abilities)) throw new Error('Invalid or duplicate card definition');
+    const innerBatteryTypes = new Set(['battery_access_marker','battery_commit_use','battery_workshop_available']);
+    const containsInnerBattery = (value: unknown): boolean => !!value && typeof value === 'object' &&
+      (innerBatteryTypes.has(str(node(value).type)) || Object.values(value).some(containsInnerBattery));
+    for(const ability of nodes(raw.abilities)) {
+      if(containsInnerBattery(ability)) report.push({cardId,abilityId:str(ability.id),path:'abilities',reason:'Battery internals cannot be authored directly',status:'unsupported',suggestedImplementation:'Use an accepted battery envelope.'});
+      else lowerWorkshopBattery(ability);
+    }
     const collectResultVars = (value: unknown): string[] => {
       if (Array.isArray(value)) return value.flatMap(collectResultVars);
       if (!value || typeof value !== 'object') return [];
@@ -1648,7 +1834,7 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
       return [str(n.resultVar), ...Object.values(n).flatMap(collectResultVars)].filter(Boolean);
     };
     const boundVariables = new Map(nodes(raw.abilities).map(a => [str(a.id), [
-      ...nodes(Array.isArray(a.cost) ? a.cost : a.cost ? [a.cost] : []).filter(c => c.type === 'pay_mana').map(c => str(node(c.amount).var)).filter(Boolean),
+      ...nodes(Array.isArray(a.cost) ? a.cost : a.cost ? [a.cost] : []).filter(c => c.type === 'pay_mana' || c.type === 'pay_victory_points').map(c => str(node(c.amount).var)).filter(Boolean),
       ...nodes(a.bindings).map(b => str(b.id)).filter(Boolean),
       ...collectResultVars(a.effects),
       ...collectResultVars(a.creates),
@@ -1727,6 +1913,53 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
       if (Array.isArray(value)) { value.forEach((v, i) => scan(v, `${path}[${i}]`, abilityId)); return; }
       if (!value || typeof value !== 'object') return;
       const n = node(value);
+      if (path==='effects[0]' && str(n.type).startsWith('vessel_cycle_') && nodes(raw.abilities).some(ability =>
+          ability.id===abilityId && acceptedAkashaBaseAbility(cardId,ability as unknown as AuthoringAbility))) return;
+      if(isThunderNode(n)){
+        if(path!=='effects[0]'||!exactThunder(nodes(raw.abilities).find(x=>x.id===abilityId)??{})) issue(path,'Unsupported thunder variant shape',abilityId);
+        return;
+      }
+      if(n.type===ALICE_SHARED_EFFECT||n.type===ALICE_TERRAIN_EFFECT||n.type===ALICE_SACRIFICE_EFFECT){
+        if(path!=='effects[0]'||!isAliceSecondaryAbility(nodes(raw.abilities).find(a=>a.id===abilityId) as unknown as AuthoringAbility,cardId))
+          issue(path,'Unsupported Alice secondary ability shape',abilityId);
+        return;
+      }
+      if (n.type===ALICE_DEPLOY_EFFECT || n.type===ALICE_MIRROR_EFFECT) {
+        if(path!=='effects[0]' || !isAlicePresenceAbility(nodes(raw.abilities).find(a=>a.id===abilityId) as unknown as AuthoringAbility,cardId))
+          issue(path,'Unsupported Alice presence ability shape',abilityId);
+        return;
+      }
+      if (ALICE_NATIVE_EFFECTS.includes(str(n.type))) {
+        if (path !== 'effects[0]' || !isAliceNativePlayOrLoss(nodes(raw.abilities).find(a=>a.id===abilityId) as unknown as AuthoringAbility,cardId))
+          issue(path,'Unsupported Alice play or loss ability shape',abilityId);
+        return;
+      }
+      if (n.type === FUJINO_WARP_ACTIVATE) {
+        if (path !== 'effects[0]' || !isFujinoWarpAbility(nodes(raw.abilities).find(a=>a.id===abilityId) as unknown as AuthoringAbility,cardId))
+          issue(path,'Unsupported movement topology override shape',abilityId);
+        return;
+      }
+      if (n.type === FUJINO_INJURY_DRAW) {
+        if (path !== 'effects[0]' || !isFujinoInjuryDraw(nodes(raw.abilities).find(a=>a.id===abilityId) as unknown as AuthoringAbility,cardId))
+          issue(path,'Unsupported injury draw ability shape',abilityId);
+        return;
+      }
+      if ((fixedResourceCostTypes as readonly unknown[]).includes(n.type) && !/^cost\[\d+\]$/.test(path)) {
+        issue(path, 'Fixed resource payment is supported only in ability.cost[]', abilityId);
+      }
+      if(n.type==='predict_battlefield_winners' && path==='effects[0]' && nodes(raw.abilities).some(a=>a.id===abilityId && isBattleWinnerForecast(a))) return;
+      if (n.type==='schedule_at_phase' && path==='effects[0]' && nodes(raw.abilities).some(a=>a.id===abilityId && isAdvanceEndLocationDiscard(a))) return;
+      if(n.type==='india_event_opponent_immunity'||n.type==='india_milk_no_np_defeat'||n.type==='india_judgment_age'){
+        if(path!=='effects[0]'||!nodes(raw.abilities).some(a=>a.id===abilityId&&isIndiaEventMarker(a,cardId)))
+          issue(path,'Unsupported India event marker shape',abilityId);
+        return;
+      }
+      if (n.type==='select_india_cycle_removal'||n.type==='increase_india_lostbelt_size') {
+        if(path!=='effects[0]'||!nodes(raw.abilities).some(a=>a.id===abilityId&&(n.type==='select_india_cycle_removal'?isIndiaCycleRemoval(a,cardId):isIndiaForceExpansion(a,cardId))))
+          issue(path,'Unsupported India cycle effect shape',abilityId);
+        return;
+      }
+      if (n.type==='install_india_era_cycle' && path==='effects[0]' && nodes(raw.abilities).some(a=>a.id===abilityId && isIndiaCycleInstall(a,cardId))) return;
       if (n.type==='schedule_at_phase' && path==='effects[2]' &&
           nodes(raw.abilities).some(a=>a.id===abilityId && isOkitaHaoriSchedule(a,cardId))) return;
       if (['drain_entering_opponent_mana', 'grant_same_location_mana_then_close_source'].includes(str(n.type)) && path !== 'effects[0]') {
@@ -1776,6 +2009,18 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
       }
       if (n.op === 'count_cards' && n.controller !== undefined && (n.scope !== 'public_board' || (n.controller !== 'self' && !(n.controller==='engaged_opponents_same_battlefield' && nodes(n.constraints).length===1 && nodes(n.constraints)[0]?.type==='above_controller_highest_active_attack' && Object.keys(nodes(n.constraints)[0]!).length===1)) || n.owner !== undefined))
         issue(path,'Public count only accepts the exact self controller filter',abilityId);
+      if (n.type === 'controller_all_attacks_face_down_this_round') {
+        const a = nodes(raw.abilities).find(entry => entry.id === abilityId);
+        const grant = nodes(a?.effects);
+        const limit = node(a?.limit);
+        if (Object.keys(n).length !== 1 || path !== 'conditions[0]' || cardId !== 'master.iliya.skill.s3' ||
+            abilityId !== 'iliya.small-grail.round-end-mana' || a?.kind !== 'forced_trigger' ||
+            node(a.activation).trigger !== 'round_end' || nodes(a.conditions).length !== 1 || nodes(a.targets).length ||
+            nodes(a.cost).length || nodes(a.creates).length || nodes(a.ruleModifiers).length || Object.keys(limit).length !== 3 ||
+            limit.type !== 'per_round' || limit.uses !== 1 || limit.scope !== 'this_card' || grant.length !== 1 ||
+            Object.keys(grant[0]!).length !== 2 || grant[0]?.type !== 'adjust_mana' || grant[0]?.amount !== 1)
+          issue(path, 'Small Grail requires the exact source-scoped round-end recovery', abilityId);
+      }
       if (n.type === 'source_revealed' && !isSourceRevealedCondition(n)) issue(path, 'source_revealed must use the exact no-argument condition shape', abilityId);
       if (n.type === 'controlled_by_event_battle_opponent_at_controller_location' && !isEventBattleOpponentAttackConstraint(n)) issue(path, 'battle-opponent target constraint must use the exact shape', abilityId);
       if (n.type === 'grant_controller_basic_attack_double_base_remove_action_while_source_revealed' && !isGrantBasicDoubleRemoveEffect(n)) issue(path, 'revealed-source basic-action grant must use the exact supported shape', abilityId);
@@ -1785,6 +2030,12 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
         [ARM_OPPONENT_ACTION_REACTION_COUNTER_EFFECT, HALVE_REACTION_COUNTER_AFTER_BATTLE_EFFECT,
           SPEND_REACTION_COUNTER_MOVE_ONE_EFFECT, SPEND_REACTION_COUNTER_PLAY_TOP_EFFECT, SPEND_REACTION_COUNTER_PLAY_HAND_FREE_EFFECT,
           PAY_MANA_GAIN_REACTION_COUNTER_EFFECT, DOUBLE_SOURCE_BASE_POWER_IF_MOVED_EFFECT].includes(n.type as never);
+      const akihaBloodlustNode = isAkihaBloodlustEffect(n);
+      if (AKIHA_BLOODLUST_EFFECTS.has(str(n.type)) && (path !== 'effects[0]' ||
+          node(raw.owner).id !== 'master.akiha' || raw.cardType !== 'master_skill' ||
+          !isAkihaBloodlustAbility(cardId, nodes(raw.abilities).find(candidate => candidate.id === abilityId)))) {
+        issue(path, 'Bloodlust requires the original Akiha ability and exact effect shape', abilityId);
+      }
       const exactRecycleNode = isAutomaticRecycleKeepGainCounterEffect(n) || isSpendCounterIgnoreBattleLossEffect(n) ||
         isDiscardBasicReplayCounterEffect(n) || isPhysicalCardReplayGrowthEffect(n);
       const privateRoundNode = ['bind_private_round_player', 'is_private_round_player', 'controller_won_with_private_round_player'].includes(str(n.type));
@@ -1803,20 +2054,26 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
         issue(path, 'Invalid opponent card-zone protection modifier', abilityId);
       }
       const commanderNode = containsCommanderLifecyclePrivilegedNode({ type: n.type }) || isDefinitionSetActiveCardCountAtLeastCondition(n);
-      for (const key of Object.keys(n)) if (!mechanicKeys.has(key) &&
+      for (const key of Object.keys(n)) if (!mechanicKeys.has(key) && !(key === 'cards' && n.type === 'seed_attached_supply') &&
+          !isBeastSourcingType(n) && !(['source_bound_definition_persistence_override','logical_day_definition_play_override'].includes(str(n.type)) &&
+            ['targetDefinitionId','cycleKey','day','requirementType','requirementValue','ignorePerGamePlayLimit','grantResidual'].includes(key)) &&
+          !isLogicalDayAwakenEffect(n) && !isLogicalDayAwakeSettlementEffect(n) && !isLogicalDayInitializer(n) && !isLogicalDayBoundaryEffect(n) && !isLogicalDayResetEffect(n) && !isLogicalDayJoinEffect(n) && !isLogicalDayCounterEffect(n) && !isLogicalDayCondition(n) &&
           !(isBattleLuckCloseDrawPlayEffect(n) && ['discardAttribute', 'maxClosePerOpponent', 'excludePerGame', 'refund',
             'drawCount', 'playDrawnCard', 'immediatePlayQuota', 'actionAbilityPermission'].includes(key)) &&
           !(isRevealHandRoundPowerEffect(n) && ['minBasePower', 'perCard'].includes(key)) &&
           !(commanderNode && ['definitionIds', 'activeOnly', 'sourceZone', 'destinationZone'].includes(key)) &&
           !(privateRoundNode && key === 'key') &&
           !(n.type === JOINT_OTHER_ATTACK_MODIFIER_EFFECT && key === 'manaCostIncrease') &&
-          !(n.type === SAME_BATTLEFIELD_TURN_ORDER_ATTACK_EFFECT && key === 'lossVp') && !exactRecycleNode && !reactionEffect &&
+          !(n.type === SAME_BATTLEFIELD_TURN_ORDER_ATTACK_EFFECT && key === 'lossVp') && !exactRecycleNode && !reactionEffect && !akihaBloodlustNode &&
         !(n.type === 'create_temporary_attack' && ['basePower', 'basic', 'cardId', 'residual'].includes(key)) &&
         !(n.type === 'close_cards' && ['ratio', 'cardId', 'cardIds', 'selection'].includes(key)) &&
+        !(innerBatteryTypes.has(str(n.type)) && key === 'key') &&
         !(n.type === TIMED_GLOBAL_RESOURCE_SUPPRESSION && ['resource','roundsAfterCurrent'].includes(key)) &&
         !(isScoredEventCount(n) && ['minPrintedVp','maxPrintedVp'].includes(key)) &&
         !(n.type==='move_player' && key==='retainOriginalTerrain' && n.retainOriginalTerrain===true) &&
-        !(n.type === 'power_bonus' && ['starts','cleanup'].includes(key))) issue(`${path}.${key}`, 'Unmapped mechanic field', abilityId);
+        !(n.type === 'inspect_target_hand_optional_return_one_to_owner_deck' && key === 'cooldown' && n.destination === 'owner_deck_top' && n.cooldown === 'next_round_after_move') &&
+        !(n.type === 'create_independent_deck' && key === 'definitions') &&
+        !(n.type === TERRAIN_UPKEEP && key === 'victoryPointCost') && !(n.type === 'power_bonus' && ['starts','cleanup'].includes(key))) issue(`${path}.${key}`, 'Unmapped mechanic field', abilityId);
       if (n.type === 'power_bonus' && n.cleanup !== undefined && !isModifierOnlyRoundPower(n))
         issue(path, 'Modifier-only expiry needs additive controller round total power', abilityId);
       if (n.type === 'power_bonus' && n.starts !== undefined && !['immediate', 'next_round'].includes(str(n.starts))) {
@@ -2127,7 +2384,33 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
       if (n.type === ARM_BATTLE_CO_VICTORY && !isPaidBattleCoVictory(node(nodes(raw.abilities).find(a => a.id === abilityId)))) {
         issue(path, 'Co-victory needs a once-per-game combat ability with a bound own-hand payment', abilityId);
       }
-      if (n.type && !supportedTypes.has(str(n.type))) issue(`${path}.type`, `Unmapped type: ${str(n.type)}`, abilityId);
+      if (n.type === WORKSHOP && !workshopSource(str(raw.id),nodes(raw.abilities).find(a=>a.id===abilityId))) issue(path,'Workshop requires the physical Taiga ascension',abilityId);
+      if (n.type === TIGER && !tigerSource(str(raw.id),nodes(raw.abilities).find(a=>a.id===abilityId))) issue(path,'Tiger stamps require the original victory ability and exact loser set',abilityId);
+      if (n.type === 'modify_mana_storage_cap' && !isManaStorageCapEffect(n)) issue(path, 'Invalid mana storage cap effect', abilityId);
+      if (isAmakusaLinkedEffect(n.type)) {
+        const a = nodes(raw.abilities).find(entry => entry.id === abilityId);
+        if (node(raw.owner).id !== 'master.amakusa' || raw.cardType !== 'master_skill' || path !== 'effects[0]' ||
+            !acceptsAmakusaLinkedShape(cardId,a as unknown as import('./types').AuthoringAbility | undefined)) {
+          issue(path,'Linked role is restricted to the authorized Amakusa card and exact effect shape',abilityId);
+        }
+      }
+      if (n.type === 'source_definition_basic_attack_power_bonus') {
+        const a = nodes(raw.abilities).find(entry => entry.id === abilityId);
+        const activation = node(a?.activation);
+        if (cardId !== 'master.amakusa.skill.ascension' || node(raw.owner).id !== 'master.amakusa' ||
+            raw.cardType !== 'master_skill' || raw.initialPlacement !== 'outside_game' ||
+            abilityId !== 'amakusa.ascension.applause' || path !== 'effects[0]' ||
+            a?.kind !== 'forced_trigger' || activation.trigger !== 'on_card_played' ||
+            activation.sourceDefinitionId !== 'servant.shakespeare.skill.sc-shakespeare-3' ||
+            Object.keys(activation).length !== 2 || nodes(a?.effects).length !== 1 ||
+            nodes(a?.conditions).length || nodes(a?.targets).length || nodes(a?.cost).length ||
+            nodes(a?.creates).length || nodes(a?.ruleModifiers).length ||
+            node(a?.execution).mode !== 'automatic' || nodes(node(a?.execution).allowedOperations).length ||
+            n.amount !== 4 || n.duration !== 'while_source_active' || Object.keys(n).length !== 3) {
+          issue(path, 'Applause requires the fixed Amakusa ascension and publicly played Shakespeare source', abilityId);
+        }
+      }
+      if (n.type && !supportedTypes.has(str(n.type)) && !akihaBloodlustNode) issue(`${path}.type`, `Unmapped type: ${str(n.type)}`, abilityId);
       if (n.op && !formulaOps.has(str(n.op))) issue(`${path}.op`, `Unmapped formula: ${str(n.op)}`, abilityId);
       if (n.op) validateFormulaNode(n, path, abilityId);
       if (typeof n.value === 'number' && (!Number.isFinite(n.value) || Math.abs(n.value) > 1_000_000)) {
@@ -2141,6 +2424,7 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
         'controller.battlefields_passed_or_stayed_this_round'] as string[]).includes(rawVarName) || resultRefOk ||
         (rawVarName === 'play.selected_non_special_attribute_count' && !abilityId && path === 'cardFace.cost.formula' &&
           isGilBabylonChoiceCost(cardId, node(raw.cardFace))) ||
+        (rawVarName==='beast.paid_x'&&!abilityId&&path==='cardFace.cost.formula'&&!!mappedBeastVariableFee(raw)) ||
         (rawVarName.startsWith('controller.counter.') && rawVarName.length > 'controller.counter.'.length) ||
         (rawVarName === 'battle_opponent_count' && path.startsWith('effects[') &&
           nodes(raw.abilities).some(a => a.id === abilityId && node(a.activation).trigger === 'after_battle_ended' &&
@@ -2406,7 +2690,7 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
       }));
     const hasEventPowerInitializer = isAmakusaEventPrintedPower(printedPower) &&
       nodes(raw.abilities).some(ability => isAmakusaEventPowerInitializer(cardId, ability));
-    validateStoredNodes(printedPower, 'cardFace.basePower', hasNativeStoredPowerInitializer || hasEventPowerInitializer ? 'formula' : 'dead');
+    validateStoredNodes(printedPower, 'cardFace.basePower', hasNativeStoredPowerInitializer || hasEventPowerInitializer || !!beast999StoredPowerId(raw) ? 'formula' : 'dead');
     const babylonSelection = node(raw.playSelection);
     const babylonCost = isGilBabylonChoiceCost(cardId, face);
     if (babylonCost && (str(root.id) !== 'servant.gil' || raw.cardType !== 'servant_skill' ||
@@ -2424,7 +2708,7 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
       if (cost.formula === undefined || Object.keys(cost).some(key => key !== 'formula' && key !== 'printedExpression') ||
           (cost.printedExpression !== undefined && typeof cost.printedExpression !== 'string')) {
         issue('cardFace.cost', 'Expected a nonnegative printed mana cost or a formula object');
-      } else if (!babylonCost && !validPrintedRoundCost(cost.formula)) {
+      } else if (!babylonCost && !mappedBeastVariableFee(raw) && !validPrintedRoundCost(cost.formula)) {
         issue('cardFace.cost.formula', 'Unsupported printed round-cost formula');
       }
     }
@@ -2439,11 +2723,34 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
       }
     }
     if (node(raw.verification).implementationStatus && node(raw.verification).implementationStatus !== 'complete') issue('verification.implementationStatus', 'Archive explicitly marks this card as unfinished');
+    if (timing.role!==undefined &&
+        (timing.role!=='regular_attack' || str(raw.cardType)!=='master_skill' || Object.keys(timing).length!==3 ||
+         timing.phase!=='action' || timing.window!=='controller_play_card_window' || timing.mode!==undefined ||
+         !Number.isSafeInteger(node(raw.cardFace).cost) || !Number.isSafeInteger(node(raw.cardFace).basePower) ||
+         nodes(raw.abilities).some(a=>nodes(a.effects).some(e=>e.type==='append_only_rule'))))
+      issue('playTiming','Invalid explicit regular master attack role');
     const abilityOnly = timing.mode === 'ability_only' && Object.keys(timing).length === 1;
-    if (timing.mode !== undefined ? !abilityOnly : str(raw.cardType) !== 'event' && (timing.phase !== 'action' || timing.window !== 'controller_play_card_window')) issue('playTiming', 'Unsupported card play window or mode');
+    const bazettCounterAttack = str(root.id) === 'master.bazett' && str(raw.id) === 'master.bazett.skill.s2' &&
+      str(raw.cardType) === 'master_skill' && timing.mode === 'attack' && timing.phase === 'action' &&
+      timing.window === 'controller_play_card_window' && Object.keys(timing).length === 3 &&
+      face.cost === 1 && face.basePower === 4;
+    const siegBalmungAttack = str(root.id) === 'master.sieg' && cardId === 'master.sieg.skill.s2' &&
+      str(raw.cardType) === 'master_skill' && timing.mode === 'attack' && timing.phase === 'action' &&
+      timing.window === 'controller_play_card_window' && Object.keys(timing).length === 3 &&
+      face.cost === 4 && face.basePower === 8 && initialPlacement === 'outside_game';
+    const akihaAscensionAttack = root.id==='master.akiha' && node(raw.owner).id==='master.akiha' && isAkihaAscensionAttackCard(raw);
+    if (timing.mode !== undefined ? !abilityOnly && !bazettCounterAttack && !siegBalmungAttack && !akihaAscensionAttack : str(raw.cardType) !== 'event' && (timing.phase !== 'action' || timing.window !== 'controller_play_card_window')) issue('playTiming', 'Unsupported card play window or mode');
     const seen = new Set<string>();
     const abilities = nodes(raw.abilities).map((a): AuthoringAbility => {
+      const beastNodes = (value:unknown):number => value && typeof value==='object'
+        ? (isBeastSourcingType(value)?1:0)+Object.values(value).reduce<number>((n,v)=>n+beastNodes(v),0) : 0;
+      if (beastNodes(a) && (beastNodes(a)!==1 || root.id!=='master.chaos' || !validBeastEnvelope(cardId,a as unknown as AuthoringAbility))) {
+        issue('abilities','Beast side deck requires the accepted exact source and envelope',str(a.id));
+      }
       const id = str(a.id); if (!id || seen.has(id)) throw new Error('Invalid or duplicate ability id'); seen.add(id);
+      if (id==='sion.s17.seal-play-cost' && (cardId!=='master.sion.skill.s17' || Object.keys(node(a.limit)).length!==0 ||
+          nodes(a.effects).length!==1 || nodes(a.effects)[0]?.type!==CARD_PLAY_COMMAND_SEAL_COST_EFFECT))
+        issue('effects','The recurring Black Barrel seal cost only belongs to its own card',id);
       if (selectsAttackToClose(a) && isAcceptedOpponentCloseToOneAbility(a, 'authoring')) {
         a = { ...a, conditions: [{ type: 'controller_at_battlefield_with_exactly_one_opponent' }] };
       }
@@ -2465,11 +2772,13 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
       const execution = node(a.execution); const mode = str(execution.mode || 'automatic');
       if (!['automatic', 'host_adjudicated', 'unsupported', 'text_unconfirmed'].includes(mode)) issue('execution.mode', 'Invalid execution mode', id);
       if (activation.trigger && !triggers.has(str(activation.trigger))) issue('activation.trigger', 'Unmapped trigger', id);
-      if (activation.trigger === 'phase_changed' &&
+      const kaynethCleanupEntry = cardId === 'master.kayneth.skill.ascension' && id === 'kayneth.ascension.retain-attacks' &&
+        activation.trigger === 'phase_changed' && nodes(a.effects)[0]?.type === TIMED_RETENTION_EFFECT;
+      if (activation.trigger === 'phase_changed' && !kaynethCleanupEntry &&
           (cardId !== 'servant.molay.skill.sc-molay-2' || id !== 'sc-molay-2.preparation' ||
             activation.phase !== 'preparation' || activation.requiresSourceState !== 'active' ||
             nodes(a.effects)[0]?.type !== 'molay_friday_preparation')) {
-        issue('activation.trigger', 'Phase transition entry is restricted to Molay’s preparation clause', id);
+        issue('activation.trigger', 'Phase transition entry is restricted to accepted printed phase hooks', id);
       }
       if (activation.phase && !['preparation', 'advance', 'action', 'combat'].includes(str(activation.phase))) issue('activation.phase', 'Unmapped phase', id);
       if (activation.requiresSourceState && activation.requiresSourceState !== 'active') issue('activation.requiresSourceState', 'Unmapped source state', id);
@@ -2575,6 +2884,9 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
         Object.values(n).forEach(validatePlacement);
       };
       validatePlacement(a);
+      if (containsTerrainCapability(a) && !isTerrainCapability(a as unknown as AuthoringAbility)) {
+        issue('effects', 'Unsupported unclaimed terrain/upkeep passive envelope', id);
+      }
       for (const cost of nodes(a.cost)) if (cost.type === 'transfer_vp_to_owner' && !isExactVpTransferCost(cost)) issue('cost', 'Unsupported exact VP transfer cost shape', id);
       const chironExchange = cardId === 'servant.chiron.skill.sc-chiron-2' &&
         /^sc-chiron-2\.exchange\.(strength|quick|agility|magic|special|np)$/.test(id) &&
@@ -2659,8 +2971,8 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
           issue('effects', 'close_engaged_opponent_attacks_with_pay_or_refund requires non-empty attributes and valid integer mana parameters', id);
         }
         if (effect.type === 'play_selected_cards' && !bitenDualSource && !bitenMove && !danzouOverclock &&
-            !nodes(a.targets).some(t => t.id === effect.target && t.type === 'card_instance' && node(t.scope).zone === 'hand')) {
-          issue('effects.target', 'Effect play requires a declared hand-card target', id);
+            !nodes(a.targets).some(t => t.id === effect.target && t.type === 'card_instance' && (node(t.scope).zone === 'hand' || (node(t.scope).zone === 'discard' && node(t.scope).owner === 'controller' && node(t.scope).controller === 'self')))) {
+          issue('effects.target', 'Effect play requires a declared hand-card or controlled own discard target', id);
         }
         if (effect.type === 'move_event_card' && !(effect.resultMetric === EVENT_PRINTED_VP_SUM && hasEventPowerInitializer && isAmakusaEventPowerInitializer(cardId,a)) &&
             !nodes(a.targets).some(t => t.id === effect.target && t.type === 'event_card')) {
@@ -2898,7 +3210,161 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
           issue('effects','Unsupported copied skill or opponent use-category contract',id);
         }
       }
-      const installsRuleOverride = nodes(a.effects).some(effect => effect.type === 'install_rule_override');
+      if(activation.trigger==='after_source_public_display'||nodes(a.effects).some(e=>e.type==='provision_on_public_display')){
+        const e=nodes(a.effects)[0],ids=['battle-continuation','independent-action','riding','concealment','berserker','magic-resistance-saber'].map(id=>'master.sion.skill.new-chaldea.'+id);
+        if(cardId!=='master.sion.skill.ascension'||id!=='sion.ascension.provision'||activation.trigger!=='after_source_public_display'||str(a.kind)!=='forced_trigger'||
+          mode!=='automatic'||nodes(a.effects).length!==1||e?.type!=='provision_on_public_display'||e.player!=='controller'||!Array.isArray(e.targetDefinitionIds)||
+          e.targetDefinitionIds.length!==ids.length||ids.some(target=>!(e.targetDefinitionIds as unknown[]).includes(target))||Object.keys(e).some(k=>!['type','player','targetDefinitionIds'].includes(k))||
+          nodes(a.targets).length||nodes(a.conditions).length||nodes(a.creates).length||nodes(a.cost).length||nodes(a.ruleModifiers).length)
+          issue('effects','Invalid source public display provisioning contract',id);
+      }
+      if (nodes(a.effects).some(e => ['sion_gym_basic_power','sion_gym_experience'].includes(str(e.type)))) {
+        const power=nodes(a.effects)[0]?.type==='sion_gym_basic_power';
+        if (cardId !== 'master.sion.skill.s4' || id !== (power ? 'sion.s4.gym' : 'sion.s4.gym-experience') ||
+            str(a.kind) !== (power ? 'passive' : 'forced_trigger') || mode !== 'automatic' ||
+            activation.trigger !== (power ? 'while_active' : 'after_battle_result_determined') || Object.keys(activation).length !== 1 ||
+            nodes(a.effects).length !== 1 || Object.keys(nodes(a.effects)[0] ?? {}).length !== 1 ||
+            nodes(a.targets).length || nodes(a.conditions).length || nodes(a.cost).length ||
+            nodes(a.creates).length || nodes(a.ruleModifiers).length)
+          issue('effects','Invalid bound Sion Gym active contract',id);
+      }
+      if (nodes(a.effects).some(e => e.type === 'sion_gym_train')) {
+        const target=nodes(a.targets)[0];
+        if (cardId !== 'master.sion.skill.s1' || id !== 'sion.s1.train-gym' || str(a.kind) !== 'phase_action' || mode !== 'automatic' ||
+            activation.phase !== 'preparation' || activation.opens !== 'controller_action_window' || Object.keys(activation).length !== 2 ||
+            nodes(a.effects).length !== 1 || Object.keys(nodes(a.effects)[0] ?? {}).length !== 1 ||
+            nodes(a.targets).length !== 1 || target?.id !== 'sion_gym_reward' || target.type !== 'choice' ||
+            target.visibility !== 'controller_only' || node(target.count).min !== 1 || node(target.count).max !== 1 ||
+            JSON.stringify(nodes(target.options).map(x=>x.id)) !== '["power","attack_strength","attack_agility"]' ||
+            nodes(a.conditions).length || nodes(a.cost).length || nodes(a.creates).length || nodes(a.ruleModifiers).length)
+          issue('effects','Invalid bound Sion Gym training contract',id);
+      }
+      if (nodes(a.effects).some(e => e.type === 'sion_moon_restart') &&
+          (cardId !== 'master.sion.skill.s15' || id !== 'sion.s15.restart' || str(a.kind) !== 'phase_action' || mode !== 'automatic' ||
+           activation.phase !== 'combat' || activation.opens !== 'controller_combat_action_window' || Object.keys(activation).length !== 2 ||
+           a.limit === undefined || node(a.limit).type !== 'per_game' || node(a.limit).uses !== 1 || node(a.limit).scope !== 'this_card' ||
+           nodes(a.effects).length !== 1 || Object.keys(nodes(a.effects)[0] ?? {}).length !== 1 ||
+           nodes(a.targets).length || nodes(a.conditions).length || nodes(a.cost).length ||
+           nodes(a.creates).length || nodes(a.ruleModifiers).length))
+        issue('effects','Invalid Sion Moon Cancer restart contract',id);
+      if (nodes(a.effects).some(e=>e.type==='sion_temporary_ruler_seal')) {
+        const t=nodes(a.targets)[0];
+        if (cardId!=='master.sion.skill.s14' || id!=='sion.s14.ruler' || str(a.kind)!=='phase_action' || mode!=='automatic' ||
+            activation.phase!=='advance' || activation.opens!=='controller_action_window' || Object.keys(activation).length!==2 ||
+            nodes(a.effects).length!==1 || Object.keys(nodes(a.effects)[0]!).length!==2 ||
+            nodes(a.targets).length!==1 || !t || t.type!=='player' || t.id!=='sion_temporary_seal_recipient' ||
+            nodes(a.effects)[0]?.target!==t.id ||
+            node(t.count).min!==0 || node(t.count).max!==1 || Object.keys(t).length!==3 || Object.keys(node(t.count)).length!==2 ||
+            nodes(a.conditions).length || nodes(a.cost).length || nodes(a.creates).length || nodes(a.ruleModifiers).length)
+          issue('effects','Invalid Sion temporary ruler seal grant',id);
+      }
+      if (nodes(a.effects).some(e=>e.type==='sion_aether_resolution') &&
+          (cardId!=='master.sion.skill.s17' || id!=='sion.s17.aether' || str(a.kind)!=='phase_action' ||
+           mode!=='automatic' || activation.phase!=='combat' || activation.opens!=='controller_combat_action_window' ||
+           activation.requiresSourceState!=='active' || Object.keys(activation).length!==3 ||
+           nodes(a.effects).length!==1 || Object.keys(nodes(a.effects)[0]??{}).length!==1 ||
+           nodes(a.targets).length || nodes(a.conditions).length || nodes(a.cost).length ||
+           nodes(a.creates).length || nodes(a.ruleModifiers).length))
+        issue('effects','Invalid Black Barrel combat resolution',id);
+      if (nodes(a.effects).some(e=>e.type==='sion_abyss_discard')) {
+        const t=nodes(a.targets)[0], c=node(t?.count), options=nodes(t?.options);
+        if (cardId!=='master.sion.skill.s16' || id!=='sion.s16.abyss' || str(a.kind)!=='phase_action' ||
+            mode!=='automatic' || activation.phase!=='action' || activation.opens!=='controller_action_window' ||
+            activation.requiresSourceState!=='active' || Object.keys(activation).length!==3 ||
+            nodes(a.targets).length!==1 || t?.id!=='abyss_scope' || t.type!=='choice' ||
+            c.min!==1 || c.max!==1 || Object.keys(c).length!==2 || Object.keys(t).length!==4 ||
+            options.length!==2 || !options.every((opt,index)=>opt.id===['local','all'][index]&&Object.keys(opt).every(k=>k==='id'||k==='label')) ||
+            nodes(a.effects).length!==1 || nodes(a.effects)[0]?.target!=='abyss_scope' || Object.keys(nodes(a.effects)[0]??{}).length!==2 ||
+            nodes(a.conditions).length || nodes(a.cost).length || nodes(a.creates).length || nodes(a.ruleModifiers).length)
+          issue('effects','Invalid Sion Abyss discard contract',id);
+      }
+      if (nodes(a.effects).some(e=>e.type==='sion_berserk_remove')) {
+        const t=nodes(a.targets)[0], c=node(t?.count), options=nodes(t?.options);
+        if (cardId!=='master.sion.skill.s11' || id!=='sion.s11.berserk' || str(a.kind)!=='phase_action' ||
+            mode!=='automatic' || activation.phase!=='action' || activation.opens!=='controller_action_window' ||
+            activation.requiresSourceState!=='active' || Object.keys(activation).length!==3 ||
+            nodes(a.targets).length!==1 || t?.id!=='berserk_count' || t.type!=='choice' ||
+            c.min!==1 || c.max!==1 || Object.keys(c).length!==2 || Object.keys(t).length!==4 ||
+            options.length!==4 || !options.every((opt,index)=>opt.id===String(index)&&Object.keys(opt).every(k=>k==='id'||k==='label')) ||
+            nodes(a.effects).length!==1 || nodes(a.effects)[0]?.target!=='berserk_count' || Object.keys(nodes(a.effects)[0]??{}).length!==2 ||
+            nodes(a.conditions).length || nodes(a.cost).length || nodes(a.creates).length || nodes(a.ruleModifiers).length)
+          issue('effects','Invalid Sion Berserk removal contract',id);
+      }
+      if (nodes(a.effects).some(e=>e.type==='sion_hunt_destination')) {
+        const t=nodes(a.targets)[0], c=node(t?.count);
+        if (cardId!=='master.sion.skill.s6' || id!=='sion.s6.hunt' || str(a.kind)!=='phase_action' ||
+            mode!=='automatic' || activation.phase!=='action' || activation.opens!=='controller_action_window' ||
+            activation.requiresSourceState!=='active' || Object.keys(activation).length!==3 ||
+            nodes(a.targets).length!==1 || t?.id!=='hunt_destination' || t.type!=='location' ||
+            c.min!==1 || c.max!==1 || Object.keys(c).length!==2 || Object.keys(t).length!==3 ||
+            nodes(a.effects).length!==1 || nodes(a.effects)[0]?.target!=='hunt_destination' || Object.keys(nodes(a.effects)[0]??{}).length!==2 ||
+            nodes(a.conditions).length || nodes(a.cost).length || nodes(a.creates).length || nodes(a.ruleModifiers).length)
+          issue('effects','Invalid Sion Hunt destination contract',id);
+      }
+      for (const effect of nodes(a.effects).filter(e=>['sion_territory_tick','sion_territory_reward'].includes(str(e.type)))) {
+        const win=effect.type==='sion_territory_tick';
+        if (cardId!=='master.sion.skill.s9' || id!==(win?'sion.s9.territory-win':'sion.s9.territory-deploy') ||
+            mode!=='automatic' || str(a.kind)!==(win?'forced_trigger':'residual') ||
+            activation.trigger!==(win?'after_controller_wins_battle':'after_player_deployed_to_location') ||
+            activation.requiresSourceState!=='active' || Object.keys(activation).length!==2 ||
+            nodes(a.effects).length!==(win?2:1) ||
+            win && (nodes(a.effects)[1]?.type!=='store_card_value' || nodes(a.effects)[1]?.id!=='sionTerritoryWins' ||
+              node(nodes(a.effects)[1]?.value).op!=='add' || !Array.isArray(node(nodes(a.effects)[1]?.value).args) ||
+              JSON.stringify(node(nodes(a.effects)[1]?.value).args)!==JSON.stringify([{formulaRef:'card.storedValue',id:'sionTerritoryWins'},1]) ||
+              Object.keys(node(nodes(a.effects)[1]?.value)).length!==2 || Object.keys(nodes(a.effects)[1]!).length!==3) ||
+            Object.keys(effect).length!==1 || nodes(a.targets).length || nodes(a.conditions).length ||
+            nodes(a.cost).length || nodes(a.creates).length || nodes(a.ruleModifiers).length)
+          issue('effects','Invalid Sion territory trigger',id);
+      }
+      if (nodes(a.effects).some(e => e.type === 'sion_release_low_experience') &&
+          (cardId!=='master.sion.skill.s1' || !['sion.s1.release-cafeteria','sion.s1.release-gym'].includes(id) ||
+           str(a.kind)!=='phase_action' || mode!=='automatic' || activation.phase!=='preparation' ||
+           activation.opens!=='controller_action_window' || Object.keys(activation).length!==2 ||
+           nodes(a.effects).length!==1 || Object.keys(nodes(a.effects)[0]??{}).length!==1 ||
+           nodes(a.targets).length || nodes(a.conditions).length || nodes(a.cost).length ||
+           nodes(a.creates).length || nodes(a.ruleModifiers).length))
+        issue('effects','Invalid low-experience Sion school release',id);
+      if (nodes(a.effects).some(e => e.type === 'sion_train_class_ex') &&
+          (cardId !== 'master.sion.skill.s1' || id !== 'sion.s1.train-class-ex' || str(a.kind) !== 'phase_action' || mode !== 'automatic' ||
+           activation.phase !== 'preparation' || activation.opens !== 'controller_action_window' || Object.keys(activation).length !== 2 ||
+           nodes(a.effects).length !== 1 || Object.keys(nodes(a.effects)[0] ?? {}).length !== 1 ||
+           nodes(a.targets).length || nodes(a.conditions).length || nodes(a.cost).length ||
+           nodes(a.creates).length || nodes(a.ruleModifiers).length))
+        issue('effects','Invalid Sion ordinary class EX training contract',id);
+      if (nodes(a.effects).some(e => e.type === 'sion_train_moon') &&
+          (cardId !== 'master.sion.skill.s1' || id !== 'sion.s1.train-moon' || str(a.kind) !== 'phase_action' || mode !== 'automatic' ||
+           activation.phase !== 'preparation' || activation.opens !== 'controller_action_window' || Object.keys(activation).length !== 2 ||
+           nodes(a.effects).length !== 1 || Object.keys(nodes(a.effects)[0] ?? {}).length !== 1 ||
+           nodes(a.targets).length || nodes(a.conditions).length || nodes(a.cost).length ||
+           nodes(a.creates).length || nodes(a.ruleModifiers).length))
+        issue('effects','Invalid Sion Moon Cancer training contract',id);
+      if (nodes(a.effects).some(e => e.type === 'sion_cafeteria_mana') &&
+          (cardId !== 'master.sion.skill.s3' || id !== 'sion.s3.cafeteria' || str(a.kind) !== 'phase_action' || mode !== 'automatic' ||
+           activation.phase !== 'combat' || activation.opens !== 'controller_combat_action_window' || Object.keys(activation).length !== 2 ||
+           nodes(a.effects).length !== 1 || Object.keys(nodes(a.effects)[0] ?? {}).length !== 1 ||
+           nodes(a.targets).length || nodes(a.conditions).length || nodes(a.cost).length ||
+           nodes(a.creates).length || nodes(a.ruleModifiers).length))
+        issue('effects','Invalid bound Sion cafeteria contract',id);
+      if (nodes(a.effects).some(e => ['sion_library_gain','sion_library_train'].includes(str(e.type)))) {
+        const gain = nodes(a.effects)[0]?.type === 'sion_library_gain';
+        if (cardId !== (gain ? 'master.sion.skill.s2' : 'master.sion.skill.s1') ||
+            id !== (gain ? 'sion.s2.library' : 'sion.s1.train-library') || mode !== 'automatic' ||
+            str(a.kind) !== (gain ? 'forced_trigger' : 'phase_action') ||
+            (gain ? activation.trigger !== 'after_controller_first_true_name_release' || Object.keys(activation).length !== 1 :
+              activation.phase !== 'preparation' || activation.opens !== 'controller_action_window' || Object.keys(activation).length !== 2) ||
+            nodes(a.effects).length !== 1 || Object.keys(nodes(a.effects)[0] ?? {}).length !== 1 ||
+            nodes(a.targets).length || nodes(a.conditions).length || nodes(a.cost).length ||
+            nodes(a.creates).length || nodes(a.ruleModifiers).length)
+          issue('effects','Invalid bound Sion library contract',id);
+      }
+      if(nodes(a.effects).some(e=>e.type==='bind_training_cover')){
+        const expected=['master.sion.skill.s2','master.sion.skill.s3','master.sion.skill.s4'];
+        if(cardId!=='master.sion.skill.s1'||id!=='sion.s1.training'||str(a.kind)!=='forced_trigger'||activation.trigger!=='game_start'||
+        nodes(a.effects).length!==3||nodes(a.targets).length!==3||nodes(a.effects).some((e,i)=>e.type!=='bind_training_cover'||e.definitionId!==expected[i]||e.target!=='original_'+(i+1))||
+        nodes(a.targets).some((t,i)=>t.id!=='original_'+(i+1)||t.type!=='card_instance'||node(t.scope).zone!=='skill'||node(t.scope).owner!=='controller'||node(t.scope).controller!=='self'||node(t.count).min!==1||node(t.count).max!==1)||
+        nodes(a.cost).length||nodes(a.creates).length||nodes(a.ruleModifiers).length||nodes(a.conditions).length||mode!=='automatic')issue('effects','Invalid instance-bound opening training contract',id);
+      }
+      const installsRuleOverride = nodes(a.effects).some(effect => effect.type === 'install_rule_override' || effect.type === 'logical_day_cycle_initialize');
       const provisionsSkillCards = nodes(a.effects).some(effect => effect.type === 'provision_skill_cards');
       const assignsPlayerStatuses = nodes(a.effects).some(effect => effect.type === 'add_status');
       if (installsRuleOverride || provisionsSkillCards || assignsPlayerStatuses) {
@@ -2928,7 +3394,7 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
 
       }
       const requested = execution.hostOps ?? execution.allowedOperations;
-      const defaultAllowed = mode === 'automatic' && (installsRuleOverride || provisionsSkillCards || assignsPlayerStatuses || isBattleLoserSkillSetAside(a)) ? [] : [...hostOperations];
+      const defaultAllowed = mode === 'automatic' && (installsRuleOverride || provisionsSkillCards || assignsPlayerStatuses || isBattleLoserSkillSetAside(a) || nodes(a.effects).some(e => e.type === MASTER_ASCENSION_UNLOCK_EFFECT || e.type === NAMED_OPTIONAL_ATTACK)) ? [] : [...hostOperations];
       const allowed = Array.isArray(requested) ? hostOperations.filter(op => requested.includes(op)) : defaultAllowed;
       if (Array.isArray(requested) && requested.some(op => !hostOperations.includes(op as typeof hostOperations[number]))) issue('execution.hostOps', 'Operation outside the host allowlist', id);
       if (mode !== 'automatic') issue('execution.mode', str(execution.reason) || mode, id, mode as ExecutionMode);
@@ -2942,6 +3408,42 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
         ruleModifiers: nodes(a.ruleModifiers), creates: nodes(a.creates), lifecycle,
         responseWindow: { ...response, order: 'turn_order', passBehavior: 'decline_this_window' },
         limit, visibility: node(a.visibility), execution: { mode: mode as ExecutionMode, allowedOperations: allowed } };
+      if (containsPersistentLocationTerrainPrivilegedNode(candidateAbility) && !isAcceptedPersistentLocationTerrainAbility(candidateAbility)) issue('persistentLocationTerrain.gateway','Requires exact persistent terrain semantic',id);
+      if (containsEffectiveLocationRestrictionPrivilegedNode(candidateAbility) && !isAcceptedEffectiveLocationRestrictionAbility(candidateAbility)) issue('effectiveLocationRestriction.gateway','Requires exact effective location restriction semantic',id);
+      if (containsOriginStillnessPrintedCostPrivilegedNode(candidateAbility) && !isAcceptedOriginStillnessPrintedCostAbility(candidateAbility)) issue('originStillness.gateway','Requires exact printed-cost recycle semantic',id);
+      if (containsDefinitionResourceBindingPrivilegedNode(candidateAbility) && !isAcceptedDefinitionResourceBindingAbility(candidateAbility)) {
+        issue('definitionResourceBinding.gateway', 'Definition/resource/bound-opponent privileged mechanics require an accepted exact whole-ability semantic', id);
+      }
+      if (candidateAbility.effects.some(effect=>effect.type===SIEG_GALVANISM_EFFECT||effect.type===SIEG_SYNC_EFFECT) &&
+          (str(root.id)!=='master.sieg'||str(raw.id)!==SIEG_ASCENSION||raw.initialPlacement!=='outside_game'||
+           !acceptedSiegAscensionAbility(cardId,candidateAbility)))issue('effects','Unsupported Sieg ascension contract',id);
+      if (containsLogicalDayCapability(candidateAbility)) {
+        const effect = candidateAbility.effects[0];
+        const bazettClock = str(root.id) === 'master.bazett' && str(raw.id) === 'master.bazett.skill.s1a' &&
+          effect?.cycleKey === 'bazett.lost-in-time' &&
+          ((candidateAbility.id === 'bazett.s1a.initialize' && isLogicalDayInitializationAbility(candidateAbility) &&
+            effect.initialDay === 1 && effect.stageDay === 3 && effect.maxDay === 4 &&
+            effect.stageDefinitionId === 'master.bazett.skill.s5' && effect.awakenDefinitionId === 'master.bazett.skill.s4') ||
+           (candidateAbility.id === 'bazett.s1a.advance' && effect.type === 'logical_day_cycle_advance' && isLogicalDayBoundaryAbility(candidateAbility)));
+        const bazettJoin = str(root.id) === 'master.bazett' && str(raw.id) === 'master.bazett.skill.s5' &&
+          candidateAbility.id === 'bazett.s5.join' && isLogicalDayJoinAbility(candidateAbility) &&
+          effect?.cycleKey === 'bazett.lost-in-time' && effect.day === 3;
+        const bazettCounter = bazettCounterAttack && isLogicalDayCounterAbility(candidateAbility);
+        const bazettVictory = str(root.id) === 'master.bazett' && str(raw.cardType) === 'master_skill' &&
+          isBazettDayVictoryReward(str(raw.id), candidateAbility);
+        const bazettRestart = str(root.id) === 'master.bazett' && str(raw.cardType) === 'master_skill' &&
+          isBazettRestartAbility(str(raw.id), candidateAbility);
+        const bazettAwaken = str(root.id) === 'master.bazett' && str(raw.cardType) === 'master_skill' &&
+          effect?.cycleKey === 'bazett.lost-in-time' && !candidateAbility.bindings?.length &&
+          ((str(raw.id) === 'master.bazett.skill.s1d' && id === 'bazett.s1d.awaken' &&
+             isLogicalDayAwakenAbility(candidateAbility) && effect.day === 4) ||
+           (str(raw.id) === 'master.bazett.skill.s4' && id === 'bazett.s4.awake-settlement' &&
+             isLogicalDayAwakeSettlementAbility(candidateAbility) && effect.definitionId === 'master.bazett.skill.s2'));
+        const bazettFinalProfiles = str(root.id) === 'master.bazett' && str(raw.cardType) === 'master_skill' &&
+          (isBazettClimaxPenalty(str(raw.id),candidateAbility) || isBazettSwordProfile(str(raw.id),candidateAbility));
+        if (!bazettClock && !bazettJoin && !bazettCounter && !bazettVictory && !bazettRestart && !bazettAwaken && !bazettFinalProfiles)
+          issue('effects', 'Unsupported logical-day ability envelope', id);
+      }
       if ((candidateAbility.activation.trigger === BATTLE_LOSS_WAIVER_TRIGGER ||
            candidateAbility.effects.some(effect => effect.type === BATTLE_LOSS_WAIVER_EFFECT)) &&
           !isBattleLossWaiverAbility(candidateAbility)) issue('effects', 'Battle-loss waiver requires the exact optional pre-settlement shape', id);
@@ -2956,6 +3458,10 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
       if ((id === BRADAMANTE_SHIELD_ENVIRONMENT || candidateAbility.effects.some(e => e.type === BRADAMANTE_SHIELD_EFFECT)) &&
           !isBradamanteShieldEnvironment(cardId,candidateAbility))
         issue('effects', 'Unsupported Bradamante environment-power combat action', id);
+      if (mentionsTimedRetention(candidateAbility) && !acceptsTimedRetentionAbility(cardId,candidateAbility)) issue('timedAttackRetention.gateway','Unsupported ascension retention source or effect shape',id);
+      if(containsMasterAscensionUnlockPrivilegedNode(candidateAbility)&&!isAcceptedMasterAscensionUnlockAbility(candidateAbility)) issue('masterAscensionUnlock.gateway','Unsupported master ascension unlock source or trigger',id);
+      if(candidateAbility.effects.some(e=>e.type===NAMED_OPTIONAL_ATTACK)&&!grantedAttackDefinition(candidateAbility))issue('namedOptionalAttack.gateway','Unsupported additional attack authorization',id);
+      if (containsBattleWitherPrivilegedNode(candidateAbility) && !isAcceptedBattleWitherAbility(candidateAbility)) issue('effects', 'Battle-wither requires exact accepted ability', id);
       if (containsDeckRecycleReplayGrowthPrivilegedNode(candidateAbility) && !isAcceptedDeckRecycleReplayGrowthAbility(candidateAbility)) {
         issue('effects', 'Unsupported deck recycle/replay/growth semantic shape', id);
       }
@@ -3022,6 +3528,28 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
           !isMordredLossRefund(candidateAbility,cardId)) issue('effects','Unsupported exact Mordred battle-loss refund',id);
     if (id===BOUDICA_OATH_LOSS && !isBoudicaOathLoss(candidateAbility,cardId))
         issue('effects','Unsupported exact Boudica Oath Sword battle-loss clause',id);
+      const danNodes = JSON.stringify(candidateAbility.effects);
+      if (danNodes.includes('"seed_attached_supply"') || danNodes.includes('"play_attached_supply_definition"')) {
+        const seedShape = id==='dan.ascension.seed-attached-supply' && candidateAbility.kind==='forced_trigger' &&
+          candidateAbility.activation.trigger==='after_master_ascension_unlocked' && candidateAbility.targets.length===0 &&
+          danNodes==='[{"type":"seed_attached_supply","cards":[{"definitionId":"basic.preparation","count":3},{"definitionId":"basic.surveil","count":2}]}]';
+        const danPlayBranches = nodes(candidateAbility.effects[0]?.branches);
+        const playShape = id==='dan.ascension.play-attached' && candidateAbility.kind==='phase_action' &&
+          candidateAbility.activation.phase==='action' && candidateAbility.activation.opens==='controller_action_window' &&
+          candidateAbility.targets.length===1 && candidateAbility.targets[0]?.type==='choice' &&
+          candidateAbility.targets[0]?.id==='supply_kind' && candidateAbility.limit.type==='per_round' &&
+          candidateAbility.limit.uses===1 && candidateAbility.limit.scope==='this_card' &&
+          candidateAbility.effects.length===1 && candidateAbility.effects[0]?.type==='branch' &&
+          danPlayBranches.length===2 && ['basic.preparation','basic.surveil'].every(def=>danPlayBranches.some(b=>{
+            const predicate=node(b.if), effects=nodes(b.then), effect=effects[0];
+            return predicate.type==='choice_is' && predicate.choiceId==='supply_kind' && predicate.value===def &&
+              effects.length===1 && effect?.type==='play_attached_supply_definition' && effect.definitionId===def &&
+              effect.drawAfterPlay===1 && effect.maxPerRound===1 && Object.keys(effect).length===4;
+          }));
+        if (cardId!=='master.dan.skill.ascension' || (!seedShape && !playShape) || candidateAbility.cost.length ||
+            candidateAbility.ruleModifiers.length || candidateAbility.creates.length)
+          issue('effects','Unsupported Dan attached supply contract',id);
+      }
       if ((candidateAbility.effects.some(effect=>effect.type===ENKIDU_ARMAMENT_STACK_EFFECT || effect.targetRef===ENKIDU_ARMAMENT_HAND) ||
         candidateAbility.targets.some(target=>target.id===ENKIDU_ARMAMENT_HAND)) && !isEnkiduArmamentStack(candidateAbility,cardId))
         issue('effects','Unsupported exact Enkidu armament stack contract',id);
@@ -3078,8 +3606,11 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
           !isAcceptedSelectedHandPowerAbility(candidateAbility)) {
         issue('interaction.gateway', 'Unsupported private optional hand-play interaction semantic shape', id);
       }
-      if (isSameBattlefieldPrivateHandReturnInteractionCandidate(candidateAbility) && !isSameBattlefieldPrivateHandReturnInteractionSemantic(candidateAbility)) {
+      if (isSameBattlefieldPrivateHandReturnInteractionCandidate(candidateAbility) && !isPrivateHandTopDeckInteraction(candidateAbility) && !isSameBattlefieldPrivateHandReturnInteractionSemantic(candidateAbility)) {
         issue('interaction.gateway', 'Unsupported same-battlefield private hand-return interaction semantic shape', id);
+      }
+      if (containsDefinitionDeclarationDeckPrivilegedNode(candidateAbility) && !isAcceptedDefinitionDeclarationDeckAbility(candidateAbility)) {
+        issue('definitionDeclarationDeck.gateway', 'Definition declaration/deck privileged mechanics require an accepted exact whole-ability semantic', id);
       }
       if ((id === BITEN_MANA_SHARE || candidateAbility.effects.some(effect => effect.type === BITEN_SHARE_EFFECT)) &&
           !isBitenManaShare(cardId, candidateAbility)) {
@@ -3093,6 +3624,9 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
           (cardId !== BISHAMONTEN_SEAL_CARD || str(raw.cardType) !== 'servant_deck_card' ||
            node(raw.playTiming).mode !== 'ability_only' || nodes(raw.abilities).length !== 1 || !isBishamontenSealUse(candidateAbility))) {
         issue('rulerSeal.gateway', 'Unsupported granted Ruler seal use', id);
+      }
+      if (candidateAbility.activation.trigger==='after_card_batch_played' && !isAliceNativePlayOrLoss(candidateAbility,cardId)) {
+        issue('activation.trigger', 'Unsupported batch-play trigger outside the accepted Alice envelope', id);
       }
       if (isRulerSealBindingCandidate(candidateAbility) && !isRulerSealBindingSemantic(candidateAbility) && !bishopSealGrant) {
         issue('rulerSeal.gateway', 'Unsupported Ruler seal binding semantic shape', id);
@@ -3153,6 +3687,21 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
       }
       if (containsBattleLuckCloseDrawPlayNode(candidateAbility) && !isAcceptedBattleLuckCloseDrawPlayAbility(candidateAbility)) {
         issue('battleCloseDrawPlay.gateway', 'Unsupported battle close/refund/draw/immediate-play semantic', id);
+      }
+      if (containsRoundSkillProfilePrivilegedNode(candidateAbility) && !isAcceptedRoundSkillProfileAbility(candidateAbility)) {
+        issue('roundSkillProfile.gateway', 'Round skill-profile privileged mechanics require an accepted exact whole-ability semantic', id);
+      }
+      if (candidateAbility.conditions.some(c => c.type === 'controller_spent_command_seal_this_round') ||
+          candidateAbility.effects.some(e => e.type === 'permanent_returned_skill_tuning') ||
+          candidateAbility.targets.some(t => Array.isArray(t.constraints) && t.constraints.some(c => c.type === 'returned_to_skill_this_round'))) {
+        if (cardId !== 'master.fou.skill.s1' || id !== 'fou.mark-of-beast' ||
+            !isAcceptedPermanentReturnedSkillTuningAbility(candidateAbility)) {
+          issue('fouTuning.gateway', 'Fou tuning requires its exact source-bound contract', id);
+        }
+      }
+      if (candidateAbility.effects.some(e=>e.type===FOU_RESCUE_EFFECT) &&
+          (cardId!==FOU_RESCUE_CARD || !isExactFouRescueAbility(candidateAbility))) {
+        issue('fouRescue.gateway','Fou rescue requires its exact unlocked-source contract',id);
       }
       const failure = report.find(r => r.abilityId === id && r.status === 'unsupported');
       const visibility = candidateAbility.visibility;

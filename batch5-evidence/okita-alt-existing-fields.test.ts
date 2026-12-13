@@ -90,11 +90,11 @@ it.each([0,1,2])('reversed purgatory counts only actually removed own cards: %s'
 });
 
 it.each(['mismatch','defeat','empty','recycle','keep'] as const)('boundless pays on play and joins only matching physical attacks: %s',mode=>{
- const s=setupNp(mode==='defeat'?5:8,true);
+ const s=setupNp(8,true);
  const rt=s.abilityRuntime!, raw=JSON.parse(readFileSync(new URL('../data/generated/fd-playtest-v1.content-library.json',import.meta.url),'utf8')).rules.cards;
  s.cards=s.cards.filter(c=>c.instanceId==='hand');
- s.cards.find(c=>c.instanceId==='hand')!.definitionId='card.cardb1';
- for(const key of ['card.cardq1','card.carda1'])rt.pack.cards[key]=raw[key];
+ s.cards.find(c=>c.instanceId==='hand')!.definitionId=mode==='defeat'?'card.cardb5':'card.cardb1';
+ for(const key of ['card.cardq1','card.carda1','card.cardb5'])rt.pack.cards[key]=raw[key];
  function put(id:string,definitionId:string,zone:'skill'|'deck'|'discard'){
  s.cards.push({instanceId:id,definitionId,zone,ownerPlayerId:'p1',controllerPlayerId:'p1',visibility:{scope:'owner_only',ownerPlayerId:'p1'}});
  }

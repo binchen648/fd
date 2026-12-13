@@ -1,5 +1,6 @@
 import type {GameState} from '../schema/game';
 import type {PlayerId} from './types';
+import { fujinoPhysicalInjury, FUJINO_INJURY_ABILITY } from './fujino-injury-draw';
 
 // One last-use round per actor, not a list of commands. An ordinary and a Ruler seal
 // used by the same player still qualify as one opponent. These are numeric, persisted flags.
@@ -15,6 +16,14 @@ export function recordActualSealUse(state:GameState, actor:PlayerId, rulerTarget
   const bag=bags[actor] ??= {};
   bag[lastUse]=round;
   if(rulerTarget!==undefined) bag[boundUse(rulerTarget)]=round;
+  const wrist = fujinoPhysicalInjury(state,actor,'wrist');
+  const wearer = wrist && state.players.find(p => p.id === actor);
+  if (wrist && wearer && wearer.vp > 0) {
+    const before = wearer.vp;
+    wearer.vp = Math.max(0,before - 1);
+    runtime.events.push({type:'injury_seal_vp_loss',playerId:actor,sourceCardId:wrist.instanceId,
+      abilityId:FUJINO_INJURY_ABILITY,resource:'victory_points',before,after:wearer.vp,delta:wearer.vp-before});
+  }
 }
 
 // Pass authoritative participants, not all colocated players. The caller decides
@@ -30,4 +39,8 @@ export function countActualSealUsingOpponents(state:GameState, controller:Player
 export function lastRulerUseAgainst(state:GameState, actor:PlayerId, target:PlayerId):number|undefined {
   const value=state.abilityRuntime?.structuredPlayerFlagsByPlayer?.[actor]?.[boundUse(target)];
   return typeof value==='number' && Number.isSafeInteger(value) && value>=1 && value<=state.round.roundNumber ? value:undefined;
+}
+
+export function actualSealUsedThisRound(state: GameState, actor: PlayerId): boolean {
+  return state.abilityRuntime?.structuredPlayerFlagsByPlayer?.[actor]?.[lastUse] === state.round.roundNumber;
 }

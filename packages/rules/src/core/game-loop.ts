@@ -1,3 +1,4 @@
+import { workshopActive } from '../ability/taiga-stamps';
 import { hasCivilizationRuin } from '../ability/altera-tear';
 import { preEntryEngagedPlayerIds } from '../ability/event-location-equals-controller';
 import starterPack from "../data/cards/starter-pack.json";
@@ -21,11 +22,11 @@ import { resolveBattlefield } from "./combat-resolver";
 import { resolveEffectsForWindow } from "./effect-resolver";
 import { getEnabledLocations } from "./map-engine";
 import { copyBattleCloseDrawPlayServerAuthority, expireBattleCloseDrawPlayAuthorityBeforeRound } from '../ability/battle-close-draw-play-authority';
-import { advanceAbilityPhase, battleDrawnPhaseWindow, processAbilityEvent, processAbilitySystemEvent, recordBattlefieldEncounters } from '../ability/interpreter';
+import { advanceAbilityPhase, battleDrawnPhaseWindow, processAbilityEvent, processAbilitySystemEvent, recordBattlefieldEncounters, sionMoonRestartPlan } from '../ability/interpreter';
 import { flushBattleTerminalEvent, stageBattleTerminalEvent } from '../ability/battle-terminal';
 
 function hasPendingAbilityResolution(state: GameState): boolean {
-  return !!state.abilityRuntime && (!!state.abilityRuntime.pendingDecision || state.abilityRuntime.responseWindows.length > 0 || state.abilityRuntime.hostRequests.length > 0 || !!battleDrawnPhaseWindow(state));
+  return !!state.abilityRuntime && (!!state.abilityRuntime.pendingDecision || state.abilityRuntime.responseWindows.length > 0 || state.abilityRuntime.hostRequests.length > 0 || !!battleDrawnPhaseWindow(state) || !!sionMoonRestartPlan(state));
 }
 
 export interface GameLoopResult {
@@ -386,7 +387,7 @@ function runBattlePhase(state: GameState): GameState {
   const enabledLocations = getEnabledLocations(flushed.map, flushed.locationConfig);
   const contestedBattlefields = enabledLocations.filter((location) => {
     const supportsBattle =
-      location.rewardHooks.includes("battle_rewards") || location.tags.includes("battlefield");
+      location.rewardHooks.includes("battle_rewards") || location.tags.includes("battlefield") || workshopActive(flushed,location.id);
 
     if (!supportsBattle || !shouldResolveBattlefield(location.id, flushed.battleDeclarations)) {
       return false;
@@ -490,6 +491,7 @@ export function stepGameLoop(
     });
     nextState = movement.nextState;
     if (movement.moved && nextState.abilityRuntime) {
+      if(movement.lastEntrySealSpent)processAbilitySystemEvent(nextState,'empty-seals-entry',{type:'after_controller_loses_all_command_seals',playerId:movingPlayerId});
       processAbilitySystemEvent(nextState, 'enter-location', {
         type: 'after_controller_enters_location',
         playerId: input.action.playerId,

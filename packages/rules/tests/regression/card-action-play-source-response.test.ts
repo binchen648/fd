@@ -1,3 +1,4 @@
+import { referenceSevenMasters } from '../acceptance/seven-roster-test-helpers';
 import { describe, expect, it } from 'vitest';
 
 import { processAbilityEvent } from '../../src/ability/interpreter';
@@ -34,7 +35,7 @@ function responseAction(session: ReturnType<typeof createMatchSession>, playerId
 
 describe('CARD_ACTION_SEMANTICS_MINIMAL_PLAY_SOURCE_CARD_WITH_COST_RESPONSE', () => {
   it('routes Volumen response source-card play through data-flow', () => {
-    const session = createMatchSession({ seed: 20260909, humanPlayerIds: ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7'] });
+    const session = createMatchSession({ startingMasterIds: referenceSevenMasters, seed: 20260909, humanPlayerIds: ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7'] });
     const { playerId, volumen } = prepareVolumenResponse(session);
     const action = responseAction(session, playerId, volumen);
 
@@ -75,17 +76,17 @@ describe('CARD_ACTION_SEMANTICS_MINIMAL_PLAY_SOURCE_CARD_WITH_COST_RESPONSE', ()
   });
 
   it('does not offer Volumen when mana is insufficient or source card is no longer in hand', () => {
-    const lowMana = createMatchSession({ seed: 20260909, humanPlayerIds: ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7'] });
+    const lowMana = createMatchSession({ startingMasterIds: referenceSevenMasters, seed: 20260909, humanPlayerIds: ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7'] });
     const lowManaSetup = prepareVolumenResponse(lowMana, { mana: 1 });
     expect(responseAction(lowMana, lowManaSetup.playerId, lowManaSetup.volumen)).toBeUndefined();
 
-    const movedSource = createMatchSession({ seed: 20260909, humanPlayerIds: ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7'] });
+    const movedSource = createMatchSession({ startingMasterIds: referenceSevenMasters, seed: 20260909, humanPlayerIds: ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7'] });
     const movedSetup = prepareVolumenResponse(movedSource, { sourceZone: 'discard' });
     expect(responseAction(movedSource, movedSetup.playerId, movedSetup.volumen)).toBeUndefined();
   });
 
   it('revalidates source hand state at dispatch time without charging mana', () => {
-    const session = createMatchSession({ seed: 20260909, humanPlayerIds: ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7'] });
+    const session = createMatchSession({ startingMasterIds: referenceSevenMasters, seed: 20260909, humanPlayerIds: ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7'] });
     const { playerId, volumen } = prepareVolumenResponse(session);
     const action = responseAction(session, playerId, volumen)!;
     session.state.cards.find((card) => card.instanceId === volumen)!.zone = 'discard';
@@ -101,7 +102,7 @@ describe('CARD_ACTION_SEMANTICS_MINIMAL_PLAY_SOURCE_CARD_WITH_COST_RESPONSE', ()
   });
 
   it('revalidates fixed mana at dispatch time without committing stale response actions', () => {
-    const session = createMatchSession({ seed: 20260909, humanPlayerIds: ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7'] });
+    const session = createMatchSession({ startingMasterIds: referenceSevenMasters, seed: 20260909, humanPlayerIds: ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7'] });
     const { playerId, volumen } = prepareVolumenResponse(session);
     const action = responseAction(session, playerId, volumen)!;
     session.state.players.find((player) => player.id === playerId)!.mana = 1;
@@ -121,7 +122,7 @@ describe('CARD_ACTION_SEMANTICS_MINIMAL_PLAY_SOURCE_CARD_WITH_COST_RESPONSE', ()
   });
 
   it('revalidates shared card-play forbids before resolving the response', () => {
-    const session = createMatchSession({ seed: 20260909, humanPlayerIds: ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7'] });
+    const session = createMatchSession({ startingMasterIds: referenceSevenMasters, seed: 20260909, humanPlayerIds: ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7'] });
     const { playerId, volumen } = prepareVolumenResponse(session);
     const action = responseAction(session, playerId, volumen)!;
     const modeState = (session.state as unknown as { modeState?: { cardPlayForbids?: unknown[] } }).modeState ??= {};

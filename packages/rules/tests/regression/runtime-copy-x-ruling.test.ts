@@ -1,3 +1,4 @@
+import { referenceSevenMasters, referenceSevenServants } from '../acceptance/seven-roster-test-helpers';
 import {readFileSync} from 'node:fs';
 import {describe,it,expect} from 'vitest';
 import {createMatchSession, type MatchSession} from '../../src/match-session';
@@ -12,7 +13,7 @@ const common={conditions:[],targets:[],cost:[],effects:[],creates:[],ruleModifie
 const writer=(id:string,kind:string,activation:any,value:number)=>({...common,id,kind,printedClause:'disclosed consumer writer',activation,effects:[{type:'store_card_value',id:'memory',value}]});
 // Real frozen Tristan definitions; host and optional formula probes are explicit test fixtures, not admitted roles.
 function setup(probe?:any, fullDispatch=false){
- let session=createMatchSession({seed:20260907}),s=session.state,canonical=s.abilityRuntime!.pack;
+ let session=createMatchSession({seed:20260907,startingMasterIds:referenceSevenMasters,startingServantIds:referenceSevenServants}),s=session.state,canonical=s.abilityRuntime!.pack;
  const loaded=loadAuthoringJson(archive);expect(loaded.report).toEqual([]);
  const printedProbe = probe?.cardFace.basePower;
  const requiresStoredProbe = probe && JSON.stringify(printedProbe).includes('card.storedValue');

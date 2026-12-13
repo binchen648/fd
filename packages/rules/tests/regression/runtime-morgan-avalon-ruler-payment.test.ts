@@ -1,3 +1,4 @@
+import { referenceSevenMasters } from '../acceptance/seven-roster-test-helpers';
 import { afterKiritsuguSetup } from '../../src/__tests__/kiritsugu-fixture-opening';
 import { expect,it } from 'vitest';
 import { advanceAbilityPhase, calculateCardPower, initializeActionTurns } from '../../src/ability/interpreter';
@@ -10,7 +11,7 @@ const roster=['servant.morgan','servant.oberon','servant.carmilla','servant.sasa
 const humans=Array.from({length:7},(_,i)=>'p'+(i+1));
 
 it.each(['ruler-only','ruler-with-ordinary','ordinary'] as const)('spends only the chosen S2 seal after a private signed restore (%s)',route=>{
-  let room=afterKiritsuguSetup(createMatchSession({...auth,startingServantIds:roster,humanPlayerIds:humans,seed:8832}));
+  let room=afterKiritsuguSetup(createMatchSession({ startingMasterIds: referenceSevenMasters,...auth,startingServantIds:roster,humanPlayerIds:humans,seed:8832}));
   const start=room.state;
   const morgan=start.players.find(p=>p.servantCardId==='servant.morgan')!;
   const oberon=start.players.find(p=>p.servantCardId==='servant.oberon')!;

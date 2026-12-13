@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { createMatchSession } from '../../src/match-session';
-import { finishOpening, referenceSevenServants } from '../acceptance/seven-roster-test-helpers';
+import { finishOpening, referenceSevenMasters, referenceSevenServants } from '../acceptance/seven-roster-test-helpers';
 
 const sourceDefinition = 'master.kiritsugu.skill.time-alter';
 const abilityId = 'time-alter.action';
@@ -59,7 +59,7 @@ function choose(session: Session, playerId: string, selectedIds: string[]) {
 }
 
 function fixture() {
-  const session = createMatchSession({ seed: 20260909, startingServantIds: referenceSevenServants, humanPlayerIds: ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7'] });
+  const session = createMatchSession({ seed: 20260909, startingMasterIds: referenceSevenMasters, startingServantIds: referenceSevenServants, humanPlayerIds: ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7'] });
   const playerId = session.pairings.find((pairing) => pairing.master.id === 'master.kiritsugu')!.playerId;
   const sourceId = `${playerId}-${sourceDefinition}`;
   const replacement = session.state.cards.filter((card) => card.ownerPlayerId === playerId && card.zone === 'deck')[3]!;

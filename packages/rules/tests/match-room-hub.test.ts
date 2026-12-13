@@ -1,4 +1,4 @@
-import { referenceSevenServants } from './acceptance/seven-roster-test-helpers';
+import { referenceSevenMasters, referenceSevenServants } from './acceptance/seven-roster-test-helpers';
 import { describe, expect, it, vi } from 'vitest';
 import * as persistenceAuthority from '../src/ability/opponent-close-to-one-authority';
 
@@ -125,13 +125,13 @@ describe('MatchRoomHub local multiplayer transport layer', () => {
     const hub = createMatchRoomHub();
     const persistenceSecret = 'fb2-49-persistence-secret:shared-room-scope-regression';
     const roomA = hub.createRoom({
-      startingServantIds: referenceSevenServants, roomId: 'deferred-scope-room-a',
+      startingMasterIds: referenceSevenMasters, startingServantIds: referenceSevenServants, roomId: 'deferred-scope-room-a',
       seed: 20260904,
       hostClientId: 'host-a',
       persistenceSecret,
     }).roomId;
     const roomB = hub.createRoom({
-      startingServantIds: referenceSevenServants, roomId: 'deferred-scope-room-b',
+      startingMasterIds: referenceSevenMasters, startingServantIds: referenceSevenServants, roomId: 'deferred-scope-room-b',
       seed: 20260904,
       hostClientId: 'host-b',
       persistenceSecret,

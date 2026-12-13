@@ -1,3 +1,4 @@
+import { referenceSevenMasters } from './acceptance/seven-roster-test-helpers';
 import { afterKiritsuguSetup } from '../src/__tests__/kiritsugu-fixture-opening';
 import { describe, expect, it } from 'vitest';
 
@@ -163,7 +164,7 @@ describe('P3-FB2-37 exact deployment-destination replacement', () => {
   });
 
   it('preserves the existing generic legacy product bridge behavior', () => {
-    const session = afterKiritsuguSetup(createMatchSession({ seed: 20260904, humanPlayerId: 'p1' }));
+    const session = afterKiritsuguSetup(createMatchSession({ seed: 20260904, startingMasterIds: referenceSevenMasters, humanPlayerId: 'p1' }));
     const pairing = session.pairings.find((candidate) => candidate.master.id === 'master.kayneth')!;
     session.state.round.activePhase = 'advance';
     session.state.round.prioritySeat = pairing.seat;

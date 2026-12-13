@@ -262,7 +262,7 @@ interface LibraryCard {
   name: string;
   cardType: string;
   printedValue?: number;
-  printedCost?: number;
+  printedCost?: number | string;
   printedText?: string;
   timing?: string[];
   traits?: string[];

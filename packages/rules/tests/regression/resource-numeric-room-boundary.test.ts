@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { createMatchRoomHub } from '../../src/match-room-hub';
+import { referenceSevenMasters } from '../acceptance/seven-roster-test-helpers';
 
 const roomId = 'resource-numeric-room-boundary';
 const hostClientId = 'host-resource-numeric';
@@ -9,7 +10,7 @@ const gainManaAbilityId = 'command-spell.gain-mana';
 
 function setupHub() {
   const hub = createMatchRoomHub();
-  hub.createRoom({ roomId, seed: 20260905, hostClientId, hostName: 'Host' });
+  hub.createRoom({ roomId, seed: 20260905, hostClientId, hostName: 'Host', startingMasterIds: referenceSevenMasters });
   hub.selectSeat(roomId, hostClientId, 5);
   hub.startMatch(roomId, hostClientId);
 
@@ -21,6 +22,7 @@ function setupHub() {
   state.abilityRuntime!.responseWindows = [];
   delete state.abilityRuntime!.pendingDecision;
   const controller = state.players.find((player) => player.id === 'p5')!;
+  expect(controller.masterCardId).toBe('master.gatou');
   controller.mana = 8;
   controller.commandSpells = 3;
   return hub;
@@ -59,7 +61,7 @@ describe('P3-TO-08 Resource Numeric production room revision boundary', () => {
     expect(snapshot(hub)).toEqual(before);
 
     const accepted = hub.dispatchCommand(roomId, hostClientId, command, before.revision);
-    expect(accepted.result.ok).toBe(true);
+    expect(accepted.result.ok, JSON.stringify(accepted.result)).toBe(true);
     const after = snapshot(hub);
     expect(after.revision).toBeGreaterThan(before.revision);
     expect(after.mana).toBe(12);

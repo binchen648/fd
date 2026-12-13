@@ -135,7 +135,7 @@ export interface NamedCardDefinition {
   attribute?: AttackAttribute;
   attributes?: AttackAttribute[];
   printedValue?: number;
-  printedCost?: number;
+  printedCost?: number | string;
   printedValueExpression?: string;
   printedText?: string;
   timing?: CardTiming[];

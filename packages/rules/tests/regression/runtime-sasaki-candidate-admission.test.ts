@@ -1,3 +1,4 @@
+import { referenceSevenMasters } from '../acceptance/seven-roster-test-helpers';
 import { afterKiritsuguSetup } from '../../src/__tests__/kiritsugu-fixture-opening';
 import { expect, it } from 'vitest';
 import { collectTriggeredAbilities, initializeActionTurns } from '../../src/ability/interpreter';
@@ -10,7 +11,7 @@ const humans = ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7'];
 const silenceId = 'sc-sasaki-2.same-battlefield-silence';
 
 it('Sasaki native seven-seat candidate commits all three blades and must declare the live battlefield silence separately', () => {
-  let room = afterKiritsuguSetup(createMatchSession({ seed: 6027, startingServantIds: roster, humanPlayerIds: humans }));
+  let room = afterKiritsuguSetup(createMatchSession({ seed: 6027, startingMasterIds: referenceSevenMasters, startingServantIds: roster, humanPlayerIds: humans }));
   for (let i = 0; i < 20 && room.state.round.activePhase === 'round_start'; i++) {
     const window = room.state.abilityRuntime!.responseWindows[0]!;
     expect(room.dispatchPlayerAction(window.controllerId, { type: 'decline_this_window', windowId: window.id }).ok).toBe(true);

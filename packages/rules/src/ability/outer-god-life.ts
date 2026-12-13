@@ -1,3 +1,4 @@
+import {indiaJudgmentPower} from './peperoncino-era-cycle';
 import type { GameState } from '../schema/game';
 import { clearTransientCardTransformState } from './card-instance-state';
 import type { AbilityEvent, AuthoringAbility, AuthoringCard, EffectContext, ExecutableCardDefinition, PlayerId } from './types';
@@ -74,7 +75,7 @@ export function applyOuterGodLifeUse(state: GameState, ctx: EffectContext, abili
 
 export function roundTotalPowerAdjustment(state: GameState, playerId: PlayerId): number {
   const ledger = state.abilityRuntime?.roundTotalPowerAdjustments;
-  return ledger?.round === state.round.roundNumber ? ledger.byPlayer[playerId] ?? 0 : 0;
+  return indiaJudgmentPower(state,playerId)+(ledger?.round === state.round.roundNumber ? ledger.byPlayer[playerId] ?? 0 : 0);
 }
 
 export function settlePendingSourceCardReturns(state: GameState, event: AbilityEvent): void {

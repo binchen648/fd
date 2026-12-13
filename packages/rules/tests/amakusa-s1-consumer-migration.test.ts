@@ -137,11 +137,15 @@ describe('P3 S R82 Amakusa s1 consumer migration', () => {
     expect(onlySelf.abilityRuntime!.playerStatusKeysByPlayer).toEqual({});
   });
 
-  it('keeps the standalone migration outside product pack/generated outputs', () => {
+  it('registers only the full approved playtest archive, not its standalone migration', () => {
     const manifest = readFileSync(resolve(ROOT, 'data/packs/fd-playtest-v1/pack.json'), 'utf8');
     const generated = readFileSync(resolve(ROOT, 'data/generated/fd-playtest-v1.content-library.json'), 'utf8');
     expect(manifest).not.toContain('data/authoring/masters/master.amakusa.json');
     expect(manifest).not.toContain(ID);
-    expect(generated).not.toContain(ID);
+    const sources = JSON.parse(manifest).authoringMasterFiles as string[];
+    expect(sources.filter(path => path === 'data/authoring/masters/master.amakusa.playtest.json')).toHaveLength(1);
+    const native = JSON.parse(generated).rules.cards[ID];
+    expect(native).toMatchObject({ ownerId: 'master.amakusa', initialZone: 'skill' });
+    expect(native.abilities.map((ability: { id: string }) => ability.id)).toEqual(["amakusa.s1.initialize"]);
   });
 });

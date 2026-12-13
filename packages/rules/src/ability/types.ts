@@ -182,6 +182,10 @@ export interface EffectResultBinding {
   byTarget?: BoundTargetResult[];
 }
 export interface EffectContext {
+  /** Server-selected battlefield for Alice; never supplied by a client command. */
+  aliceLocationId?: LocationId;
+  /** Server-owned phase-use identity; binds deferred fixed costs to their actual payment receipts. */
+  resourceCostKey?: string;
   directRulerSealId?: string;
   curseGuardPlay?: { events: [AbilityEvent,AbilityEvent]; abilityIds: string[]; dark?: true };
   /** Server-only origin and specific recipients protected from this use, not from its controller in general. */
@@ -384,7 +388,20 @@ export interface PendingShopAuction {
   stage: 'controller_pick' | 'instant_win' | 'bidder_turn';
   queue: PlayerId[];
 }
-export type PendingInteractionMetadata =
+export interface BoundOpponentRoundRuleInteractionMetadata {
+  kind: 'bound_opponent_round_rule_v1'; template: 'target'; visibility: 'owner_only'; cancelPolicy: 'forbidden';
+  sourceCardInstanceId: string; abilityId: string; createdRevision: number; continuationRef: string;
+  controllerId: PlayerId; round: number; opponentIds: PlayerId[]; options: string[];
+  constraints: { kind: 'target'; targetKind: 'choice'; min: 1; max: 1; distinct: true };
+}
+export interface WitherPainStakeInteractionMetadata {
+  kind: 'wither_pain_stake_v1'; template: 'target'; visibility: 'owner_only'; cancelPolicy: 'forbidden';
+  sourceCardInstanceId: string; abilityId: string; createdRevision: number; continuationRef: string;
+  initiatingControllerId: PlayerId; targetPlayerId: PlayerId; remainingTargetPlayerIds: PlayerId[];
+  statusKey: string; manaCost: 2; discardPolicy: 'all_hand';
+  constraints: { kind: 'target'; targetKind: 'choice'; min: 1; max: 1; distinct: true };
+}
+export type PendingInteractionMetadata = WitherPainStakeInteractionMetadata | BoundOpponentRoundRuleInteractionMetadata |
   AutomaticRecycleKeepInteractionMetadata | CounterSpendChoiceInteractionMetadata | DiscardBasicReplayChoiceInteractionMetadata |
   PrivateOptionalHandPlayInteractionMetadata | AlterEgoAttributeChoiceInteractionMetadata | SameBattlefieldPrivateHandReturnInteractionMetadata |
   RulerSealMoveInteractionMetadata | RulerSealFreePlayInteractionMetadata | CombatOpponentPowerVpRewardInteractionMetadata |
@@ -440,6 +457,7 @@ export interface AbilityInteractionClassification {
   reason?: string;
 }
 export interface SafeEvent {
+  roundNumber?: number;
   type: string;
   playerId?: PlayerId;
   sourceCardId?: string;
@@ -469,8 +487,18 @@ export interface SafeEvent {
   movedCount?: number;
   details?: Record<string, string | undefined>;
   revealedCards?: { instanceId: string; definitionId: string }[];
+  attribute?: string;
 }
 export interface CardRuntimeState {
+  /** Exact declaration bound to a physical definition-driven skill play. */
+  declaredAttribute?: string;
+  /** False while an accepted rewrite keeps that declaration secret until combat. */
+  declaredAttributeRevealed?: boolean;
+  sionLibraryExperience?: number;
+  sionCafeteriaExperience?: number;
+  sionGymExperience?: number;
+  trainingCover?: { sourceInstanceId: string; coveredInstanceId: string; controllerId: PlayerId; trainedOriginalDefinitionId?: string };
+  permanentTrainingCostReduction?: number;
   actionAbilityAllowedInCombatRound?: number;
   facedownActivatedInCombatRound?: number;
   facedownActionUsesInCombat?: number;
@@ -511,6 +539,7 @@ export interface PendingRulerSealReward {
 }
 export interface PendingSourceCardReturn {
   sourceCardId: string; abilityId: string; recipientPlayerId: PlayerId; round: number;
+
 }
 export interface TrustedBattleResultSnapshot {
   battlePhaseResolutionId: string;
@@ -525,7 +554,59 @@ export interface TrustedBattleResultSnapshot {
   loserIds: PlayerId[];
 }
 
+export interface RoundSkillProfileRuntimeState {
+  controllerId: PlayerId;
+  stateKey: string;
+  profileKey: string;
+  mode: 'advance' | 'action' | 'ascension';
+  suppression: 'movement_lock' | 'gentle_penalties' | 'round_mana_cap';
+  enhancedCardInstanceId: string;
+  providerSourceCardId: string;
+  providerAbilityId: string;
+  round: number;
+  createdRevision: number;
+  targetPlayerId?: PlayerId;
+  controllerVpAtSelection?: number;
+  targetVpAtSelection?: number;
+  actionPenaltyPending?: boolean;
+  ascensionLossPending?: boolean;
+  determinationRewarded?: boolean;
+}
+export interface RoundSkillProfileSkillPowerActivationState {
+  controllerId: PlayerId;
+  stateKey: string;
+  sourceCardId: string;
+  abilityId: string;
+  round: number;
+  createdRevision: number;
+  ordinal: number;
+}
+export interface RoundSkillProfileTerrainActivationState {
+  controllerId: PlayerId;
+  stateKey: string;
+  sourceCardId: string;
+  abilityId: string;
+  round: number;
+  createdRevision: number;
+  ordinal: number;
+  locationId: string;
+}
+export interface PersistentLocationTerrainState {
+  playerId: PlayerId; locationId: string; sourceCardId: string; abilityId: string; value: number; triggerEventIds: string[];
+}
 export interface AbilityRuntime {
+  persistentLocationTerrainByPlayer?: Record<PlayerId,Record<string,PersistentLocationTerrainState>>;
+  deploymentHistoryThisRound?:{round:number;byPlayer:Record<string,string[]>};
+  /** Restore-authenticated current-round profile switches; replaces generic __fd_rsp flag authority. */
+  roundSkillProfiles?: RoundSkillProfileRuntimeState[];
+  /** Exact accepted paid skill-Power activations; each record contributes +1 for its current round. */
+  roundSkillProfileSkillPowerActivations?: RoundSkillProfileSkillPowerActivationState[];
+  /** Exact accepted current-location terrain activations; each record contributes +2 at its bound battlefield. */
+  roundSkillProfileTerrainActivations?: RoundSkillProfileTerrainActivationState[];
+
+  logicalDayCycles?: Record<string, import('./logical-day-cycle').LogicalDayCycleState>;
+  logicalDayCounterArms?: Record<string, import('./logical-day-cycle').LogicalDayCounterArm>;
+  definitionSkillVariants?: Record<string,{controllerId:string;definitionId:string;variantId:string;attribute:string;sourceCardId:string;sourceAbilityId:string;createdRound:number}>;
   /** Opening deck sizes for the actual Shuten card, not round-local UI state. */
   shutenStartingDeckSizes?: Record<string, number>;
   /** Private pending/settled physical skill restrictions; never an own-view payload. */
@@ -538,6 +619,8 @@ export interface AbilityRuntime {
   pendingCurseGuardPlayQueue?: [AbilityEvent,AbilityEvent][];
   pendingCurseGuardParent?: { round:number; context:EffectContext; playIndex:number };
   pendingCurseGuardResume?: { context: EffectContext; transaction: PendingSkillUseProtection };
+  pendingWitherPainTransaction?: { id: string; controllerId: PlayerId; sourceCardId: string; abilityId: string; statusKey: string; round: number; playerIds: PlayerId[]; nextIndex: number };
+
   structuredPlayerFlagsByPlayer?: Record<PlayerId, Record<string, number>>;
   reactionArms?: Array<{
     controllerId: PlayerId;
@@ -570,9 +653,10 @@ export interface AbilityRuntime {
   /** FB2-45 server-owned round+battlefield defeat intents, independent from frozen-Power Presence Concealment state. */
   pendingPreBattleDefeats?: PendingPreBattleDefeat[];
   effectDefeats?: EffectDefeat[];
-  attackPlayFacts?: Array<{ instanceId: string; definitionId: string; playerId: string; round: number; faceDown: boolean }>;
+  attackPlayFacts?: Array<{ instanceId: string; definitionId: string; playerId: string; round: number; faceDown: boolean; regularHand?: true }>;
   /** Server-owned post-scoring battle events waiting for Trigger Gateway settlement. */
   pendingPostBattleEvents?: AbilityEvent[];
+  pendingBattleStart?: { round: number; event: AbilityEvent; remaining: TriggeredAbility[] };
   /** FB2-47 immutable first-seen authoritative root result facts, keyed by exact result id. */
   pendingAngraVergSettlements?: EffectContext[];
   /** Physical skill instances set aside by a trusted battle win until their issuer is eliminated. */
@@ -657,6 +741,12 @@ export interface AbilityRuntime {
   /** Players (and their destination) that moved during the current round; used by combination fields. */
   playersMovedThisRound: Array<{ playerId: PlayerId; locationId: LocationId }>;
 
+  /** Game-long, per-definition declaration history for accepted declaration-play rules. */
+  declaredAttributesByPlayerDefinition?: Record<PlayerId, Record<string, string[]>>;
+  /** Exact next-round deck rebuilds scheduled by accepted definition-driven ascension rules. */
+  pendingExactDeckRebuilds?: Array<{
+    controllerId: PlayerId; sourceCardId: string; abilityId: string; targetRound: number; definitionIds: string[];
+  }>;
   playRulesVersion: PlayRulesVersion;
   playCounters: RoundPlayCounters;
   /** F05-EXPOSURE: authoritative card exposure ledger for public vs private_viewers history. */
@@ -746,8 +836,8 @@ export interface DerivedReferenceCardView {
   printedText: string;
   cardFace: RuleNode;
 }
-export interface PlayCardAction { type: 'play_card'; cardInstanceId: string; faceDown?: boolean }
-export interface StageAttackCardAction { type: 'stage_attack_card'; cardInstanceId: string; faceDown?: boolean }
+export interface PlayCardAction { type: 'play_card'; cardInstanceId: string; faceDown?: boolean; declaredAttribute?: string }
+export interface StageAttackCardAction { type: 'stage_attack_card'; cardInstanceId: string; faceDown?: boolean; declaredAttribute?: string }
 export interface ConfirmStagedAttackAction { type: 'confirm_staged_attack' }
 export interface CancelStagedAttackAction { type: 'cancel_staged_attack' }
 export interface ActivateAbilityAction { type: 'activate_ability'; cardInstanceId: string; abilityId: string; variableCosts?: { name: string; min: number; max: number }[] }
@@ -782,10 +872,11 @@ export type AbilityCommand = PlayCardAction | (ActivateAbilityAction & { variabl
 export interface AbilityPlayerView {
   lastHandReveal?: { round: number; controllerId: PlayerId; cards: RevealedHandCard[] };
   terrainSlots?: Record<string,{bonuses:number[];occupants:Array<string|null>}>;
+  extraPlayerPresences?: Array<{ playerId: PlayerId; locationId: LocationId; kind: 'alice_phantom' }>;
   revision: number; phase: PhaseName; round: number; legalActions: LegalAction[];
   actionTurn?: ActionTurnProgress;
-  players: { id: PlayerId; seat: number; mana: number; vp: number; commandSpells?: number; effectDefeated?: boolean; locationId?: string; totalPower?: number; masterCardId: string; handCount: number; deckCount: number; servantPackage?: ServantPackage; tokens?: ProjectedToken[] }[];
-  cards: { instanceId: string; definitionId?: string; ownerPlayerId: PlayerId; controllerPlayerId?: PlayerId; zone: string; publiclyVisible?: boolean; currentManaCost?: number | null; currentPower?: number; faceDown?: boolean; reversed?: boolean; attributeOverrides?: string[]; boardLocationId?: string; effectiveName?: string; grantedRulesText?: string; temporaryAttack?: { name: string; cost?: number; basePower?: number; attributes: string[]; basic: boolean; printedText?: string }; requiredAdditionalPlay?: boolean; playLifecycle?: CardPlayLifecycleState; exhaustedReasonZh?: string; abilityUsageStates?: Array<{ abilityId: string; state: AbilityUsageLifecycleState }>; ownerKnownExposure?: 'none' | 'public_revealed' | 'rule_authorized_peek_notice'; tokens?: ProjectedToken[]; residual?: ProjectedResidualMeta; removedForCounterKey?: string }[];
+  players: { id: PlayerId; seat: number; mana: number; manaCap: number; vp: number; commandSpells?: number; effectDefeated?: boolean; locationId?: string; totalPower?: number; masterCardId: string; handCount: number; deckCount: number; servantPackage?: ServantPackage; tokens?: ProjectedToken[] }[];
+  cards: { instanceId: string; definitionId?: string; ownerPlayerId: PlayerId; controllerPlayerId?: PlayerId; zone: string; publiclyVisible?: boolean; currentManaCost?: number | null; currentPower?: number; faceDown?: boolean; reversed?: boolean; declaredAttribute?: string; attributeOverrides?: string[]; boardLocationId?: string; effectiveName?: string; grantedRulesText?: string; temporaryAttack?: { name: string; cost?: number; basePower?: number; attributes: string[]; basic: boolean; printedText?: string }; requiredAdditionalPlay?: boolean; playLifecycle?: CardPlayLifecycleState; exhaustedReasonZh?: string; abilityUsageStates?: Array<{ abilityId: string; state: AbilityUsageLifecycleState }>; ownerKnownExposure?: 'none' | 'public_revealed' | 'rule_authorized_peek_notice'; tokens?: ProjectedToken[]; residual?: ProjectedResidualMeta; removedForCounterKey?: string }[];
   stagedAttacks?: { playerId: PlayerId; cards: Array<PlayCardAction & { slotKind?: 'ordinary' | 'additional' }> }[];
   abilityStates?: ProjectedAbilityState[];
   exposedIntelByPlayer?: Record<PlayerId, ProjectedExposedCardEntry[]>;

@@ -1,3 +1,4 @@
+import { resolveProjectedTokenImageUrl } from '../../../state/fd-asset-registry';
 import { useEffect, useRef, useState } from 'react';
 import {
   normalizeProjectedTokens,
@@ -90,6 +91,7 @@ export function V3PlayerStatusRail({
   const inspectedToken: ProjectedPlayerToken | undefined = inspectedTokenId
     ? tokens.find((tk) => tk.id === inspectedTokenId)
     : undefined;
+  const inspectedTokenImage = inspectedToken && resolveProjectedTokenImageUrl(inspectedToken.id);
 
   return (
     <div
@@ -184,6 +186,9 @@ export function V3PlayerStatusRail({
                   ✕
                 </button>
               </div>
+              {inspectedTokenImage && inspectedToken.visibility === 'owner_only' && (
+                <img src={inspectedTokenImage} alt={inspectedToken.labelZh} width={136} />
+              )}
               <p className="v3-f05d-rail-popover__desc">
                 {inspectedToken.summaryZh ?? `受【${inspectedToken.labelZh}】效果影响`}
               </p>

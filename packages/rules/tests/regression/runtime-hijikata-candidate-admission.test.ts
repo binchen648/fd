@@ -1,3 +1,4 @@
+import { referenceSevenMasters } from '../acceptance/seven-roster-test-helpers';
 import { afterKiritsuguSetup } from '../../src/__tests__/kiritsugu-fixture-opening';
 import {expect,it} from 'vitest';
 import * as rules from '../../src/index';
@@ -5,7 +6,7 @@ import {getTotalPowerBreakdowns} from '../../src/core/combat-resolver';
 const id='servant.hijikata', ids=[id,'servant.artoriac','servant.artoria-alt','servant.achilles','servant.drake','servant.euryale','servant.tomoe'];
 const humans=Array.from({length:7},(_,i)=>'p'+(i+1));
 function setup(roster: string[] = ids) {
-  const room=afterKiritsuguSetup(rules.createMatchSession({seed:20261205,startingServantIds:roster,humanPlayerIds:humans,...TEST_LAWS}));
+  const room=afterKiritsuguSetup(rules.createMatchSession({seed:20261205,startingMasterIds:referenceSevenMasters,startingServantIds:roster,humanPlayerIds:humans,...TEST_LAWS}));
   for(let i=0;i<12 && room.state.round.activePhase==='round_start';i++){const w=room.state.abilityRuntime.responseWindows[0];expect(w).toBeDefined();expect(room.dispatchPlayerAction(w.controllerId,{type:'decline_this_window',windowId:w.id}).ok).toBe(true);}
   const p=room.state.players.find(p=>p.servantCardId===id)!;
   room.state.round.activePhase='advance';room.state.round.prioritySeat=p.seat;p.mana=3;
@@ -257,7 +258,7 @@ it.each(['sincerity','harmony'] as const)('requires a private owner order for si
   const oberon=s.players.find(q=>q.servantCardId==='servant.oberon')!;
   const other=s.players.find(q=>q.id!==p.id&&q.id!==oberon.id)!;
   s.round.activePhase='action';s.round.prioritySeat=oberon.seat;
-  for(const actor of [p,oberon]){actor.locationId='miyama_town';actor.mana=30;}
+  for(const actor of [p,oberon]){actor.locationId='miyama_town';actor.mana=20;}
   s.eventPlacements=[];s.currentSituationModifiers=[];
   rules.initializeActionTurns(s);
   const eligible=s.cards.filter(c=>c.ownerPlayerId===p.id&&['hand','deck'].includes(c.zone)&&s.abilityRuntime!.pack.cards[c.definitionId]!.cardType==='basic_attack');

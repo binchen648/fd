@@ -1,3 +1,4 @@
+import { referenceSevenMasters, referenceSevenServants } from '../acceptance/seven-roster-test-helpers';
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { createMatchSession } from '../../src/match-session';
@@ -10,7 +11,7 @@ const archive = JSON.parse(readFileSync('packages/rules/tests/fixtures/b-tristan
 const originalId = 'servant.tristan.skill.sc-tristan-2';
 
 function setup(){
- let session=createMatchSession({seed:20260907}),s=session.state,canonical=s.abilityRuntime!.pack;
+ let session=createMatchSession({seed:20260907,startingMasterIds:referenceSevenMasters,startingServantIds:referenceSevenServants}),s=session.state,canonical=s.abilityRuntime!.pack;
  const loaded=loadAuthoringJson(archive);expect(loaded.report).toEqual([]);
  const fixtures=loadAuthoringJson({schemaVersion:'fd-card-authoring-v1',id:'fixture.copy-x',name:'disclosed copy host',class:'Archer',cards:[
   {id:'fixture.material',name:'consumer discard',cardType:'basic_attack',cardFace:{cost:0,basePower:1,attributes:['迅捷']},playTiming:{phase:'action',window:'controller_play_card_window'},playRequirements:[],abilities:[]}

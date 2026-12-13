@@ -1,3 +1,4 @@
+import { referenceSevenMasters } from '../acceptance/seven-roster-test-helpers';
 import { describe, expect, it } from 'vitest';
 
 import { createMatchSession } from '../../src/match-session';
@@ -34,7 +35,7 @@ function putTwoControllerCardsInHand(session: ReturnType<typeof createMatchSessi
 
 describe('CARD_ZONE_CORE_DIRECT_ACTION', () => {
   it('routes Conversion Magic by executable semantic form and binds actual moved count', () => {
-    const session = createMatchSession({ seed: 20260909, humanPlayerIds: ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7'] });
+    const session = createMatchSession({ startingMasterIds: referenceSevenMasters, seed: 20260909, humanPlayerIds: ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7'] });
     const pairing = session.pairings.find((candidate) => candidate.master.id === 'master.irisviel')!;
     preparePlayerForAdvance(session, pairing.playerId);
     const source = sourceCard(session, pairing.playerId, 'master.irisviel.skill.conversion-magic');
@@ -66,7 +67,7 @@ describe('CARD_ZONE_CORE_DIRECT_ACTION', () => {
   });
 
   it('fails closed without legacy fallback when a migrated Conversion Magic graph is corrupted', () => {
-    const session = createMatchSession({ seed: 20260909, humanPlayerIds: ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7'] });
+    const session = createMatchSession({ startingMasterIds: referenceSevenMasters, seed: 20260909, humanPlayerIds: ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7'] });
     const pairing = session.pairings.find((candidate) => candidate.master.id === 'master.irisviel')!;
     preparePlayerForAdvance(session, pairing.playerId);
     const source = sourceCard(session, pairing.playerId, 'master.irisviel.skill.conversion-magic');
@@ -91,7 +92,7 @@ describe('CARD_ZONE_CORE_DIRECT_ACTION', () => {
   });
 
   it('fails closed when corrupted Conversion Magic no longer matches the Card/Zone semantic classifier', () => {
-    const session = createMatchSession({ seed: 20260909, humanPlayerIds: ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7'] });
+    const session = createMatchSession({ startingMasterIds: referenceSevenMasters, seed: 20260909, humanPlayerIds: ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7'] });
     const pairing = session.pairings.find((candidate) => candidate.master.id === 'master.irisviel')!;
     preparePlayerForAdvance(session, pairing.playerId);
     const source = sourceCard(session, pairing.playerId, 'master.irisviel.skill.conversion-magic');

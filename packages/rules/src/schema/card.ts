@@ -27,6 +27,11 @@ export interface CardDefinition {
   combatModifiers?: CombatModifierRule[];
 }
 
+/** Cards placed outside the game without showing their faces are not inspectable, even by their owner. */
+export function isFaceDownRemovedCard(card: CardInstance): boolean {
+  return card.zone === 'removed_from_game' && card.visibility.scope === 'hidden_until_trigger';
+}
+
 export interface CardInstance {
   instanceId: string;
   definitionId: string;

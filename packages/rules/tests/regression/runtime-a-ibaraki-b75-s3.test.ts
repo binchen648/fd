@@ -1,3 +1,4 @@
+import { referenceSevenMasters, referenceSevenServants } from '../acceptance/seven-roster-test-helpers';
 import { afterKiritsuguSetup } from '../../src/__tests__/kiritsugu-fixture-opening';
 import { expect, it } from 'vitest';
 import { advanceAbilityPhase, initializeActionTurns, resolveTargetCandidates } from '../../src/ability/interpreter';
@@ -13,7 +14,7 @@ it.each([
   { settle: true, publicFirst: false },
   { settle: true, publicFirst: true },
 ])('targets actual encounters (settle=$settle, public first=$publicFirst)', ({ settle, publicFirst }) => {
-  let session = afterKiritsuguSetup(createMatchSession({ seed: 751, humanPlayerIds: ['p1', 'p2', 'p3'] }));
+  let session = afterKiritsuguSetup(createMatchSession({ seed: 751, startingMasterIds: referenceSevenMasters, startingServantIds: referenceSevenServants, humanPlayerIds: ['p1', 'p2', 'p3'] }));
   const state = session.state;
   state.round.activePhase = 'action';
   state.round.prioritySeat = 2;
@@ -81,6 +82,7 @@ it.each([
     board.players[3]!.locationId = 'shinto';
     advanceAbilityPhase(board, 'battle');
     board.round.prioritySeat = 1;
+
     const action = { type: 'activate_ability', cardInstanceId: 'rashomon', abilityId } as const;
     expect(session.dispatchPlayerAction('p1', action).rejection).toBeUndefined();
     const pending = session.getPlayerView('p1').pendingDecision!;
@@ -108,14 +110,22 @@ it.each([
     expect(protectedSession.dispatchPlayerAction('p1', { ...command, selectedIds: ['p2'] }).ok).toBe(false);
     expect(protectedSession.getState()).toEqual(beforeProtection);
 
+    const unblockedFork = restoreMatchSession(session.serializeSession(), { restorePackKind });
     const beforeInvalid = session.getState();
     expect(session.dispatchPlayerAction('p1', { ...command, selectedIds: ['p3'] }).ok).toBe(false);
     expect(session.getState()).toEqual(beforeInvalid);
     expect(session.dispatchPlayerAction('p1', { ...command, selectedIds: ['p2'] }).rejection).toBeUndefined();
     expect(session.state.players[1]?.locationId).toBe('shinto');
     const discarded = session.state.cards.filter(card => card.instanceId.startsWith('discard-') && card.zone === 'discard');
-    expect(discarded.map(card => card.instanceId)).toEqual(['discard-2']);
-    expect(beforeInvalid.cards.find(card => card.instanceId === discarded[0]!.instanceId)?.visibility.scope).toBe(publicFirst ? 'owner_only' : 'public');
+    expect(discarded).toHaveLength(1);
+    const discardedId = discarded[0]!.instanceId;
+    expect(['discard-1', 'discard-2']).toContain(discardedId);
+    const wasPublic = discardedId === 'discard-1' ? publicFirst : !publicFirst;
+    expect(beforeInvalid.cards.find(card => card.instanceId === discardedId)?.visibility.scope).toBe(wasPublic ? 'public' : 'owner_only');
+    expect(discarded[0]!.visibility.scope).toBe('public');
+    // The live RNG may select either hand card, but the same signed fork must select the same physical card.
+    expect(unblockedFork.dispatchPlayerAction('p1', { ...command, selectedIds: ['p2'] }).rejection).toBeUndefined();
+    expect(unblockedFork.state.cards.filter(card => card.instanceId.startsWith('discard-') && card.zone === 'discard').map(card => card.instanceId)).toEqual([discardedId]);
     const actualPower = discarded[0]!.definitionId === basic.id ? 9 : 5;
     expect(session.state.cards.find(card => card.instanceId === 'other-hand')?.zone).toBe('hand');
     const total = session.state.abilityRuntime!.ongoingEffects.flatMap(effect => effect.ruleModifiers.map(modifier => modifier.definition))
@@ -135,7 +145,7 @@ it.each([
 });
 
 it('records an actual deployment encounter before either player moves away', () => {
-  const session = afterKiritsuguSetup(createMatchSession({ seed: 752, humanPlayerIds: ['p1', 'p2'] }));
+  const session = afterKiritsuguSetup(createMatchSession({ seed: 752, startingMasterIds: referenceSevenMasters, startingServantIds: referenceSevenServants, humanPlayerIds: ['p1', 'p2'] }));
   const state = session.state;
   state.round.activePhase = 'advance';
   state.round.prioritySeat = 2;

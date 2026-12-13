@@ -37,12 +37,12 @@ describe('P3-E04-A112 accepted 111 gap decomposition', () => {
 
     expect(decomposition.identities.every((identity) => identity.gaps.length > 0)).toBe(true);
     expect(decomposition.identities.every((identity) => identity.gapDetails.every((detail) => detail.requiredReviewer.length > 0))).toBe(true);
-    expect(decomposition.identities
-      .filter((identity) => identity.acceptedFamilyId === 'GAME_START_RULE_OVERRIDES')
-      .every((identity) => identity.registryStatus === 'PACK_SOURCE_EXCLUDED')).toBe(true);
-    expect(decomposition.identities
-      .filter((identity) => identity.acceptedFamilyId === 'GAME_START_RULE_OVERRIDES')
-      .every((identity) => identity.gaps.includes('GENERATED_REGISTRY_MISSING'))).toBe(true);
+    const setup = decomposition.identities.filter(identity => identity.acceptedFamilyId === 'GAME_START_RULE_OVERRIDES');
+    expect(setup.filter(identity => identity.registryStatus === 'PACK_SOURCE_EXCLUDED').map(identity => identity.canonicalIdentityId)).toEqual(['master.irisviel.skill.s1']);
+    const registered = setup.filter(identity => identity.registryStatus === 'GENERATED_REGISTRY_PRESENT');
+    expect(registered.map(identity => identity.canonicalIdentityId).sort()).toEqual(["master.bazett.skill.s1b","master.caules.skill.s1a","master.fiore.skill.s2","master.fiore.skill.s3","master.fiore.skill.s4","master.peperoncino.skill.s1a","master.sieg.skill.s1","master.waver.skill.s1","master.zouken.skill.s5"].sort());
+    expect(registered.every(identity => !identity.gaps.includes('GENERATED_REGISTRY_MISSING') && identity.gaps.includes('GATE_C_PENDING'))).toBe(true);
+    expect(decomposition.accounting.mainCoverageCreditDelta).toBe(0);
   });
 
   it('fails closed for tampered or stale A111 source matrices with unchanged counts', () => {

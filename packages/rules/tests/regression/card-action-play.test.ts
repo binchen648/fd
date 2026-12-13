@@ -1,3 +1,4 @@
+import { referenceSevenMasters } from '../acceptance/seven-roster-test-helpers';
 import { afterKiritsuguSetup } from '../../src/__tests__/kiritsugu-fixture-opening';
 import { describe, expect, it } from 'vitest';
 
@@ -33,7 +34,7 @@ function prepareKiritsuguAction(session: ReturnType<typeof createMatchSession>):
 
 describe('CARD_ACTION_SEMANTICS_MINIMAL_PLAY', () => {
   it('routes Time Alter by executable semantic form through data-flow and shared playBatch', () => {
-    const session = afterKiritsuguSetup(createMatchSession({ seed: 20260909, humanPlayerIds: ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7'] }));
+    const session = afterKiritsuguSetup(createMatchSession({ startingMasterIds: referenceSevenMasters, seed: 20260909, humanPlayerIds: ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7'] }));
     const { playerId, timeAlter, handAttack, deckTop } = prepareKiritsuguAction(session);
 
     const activation = session.dispatchPlayerAction(playerId, {
@@ -79,7 +80,7 @@ describe('CARD_ACTION_SEMANTICS_MINIMAL_PLAY', () => {
   });
 
   it('does not offer Time Alter when no controller hand attack is available', () => {
-    const session = afterKiritsuguSetup(createMatchSession({ seed: 20260909, humanPlayerIds: ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7'] }));
+    const session = afterKiritsuguSetup(createMatchSession({ startingMasterIds: referenceSevenMasters, seed: 20260909, humanPlayerIds: ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7'] }));
     const { playerId, timeAlter } = prepareKiritsuguAction(session);
     for (const card of session.state.cards.filter((candidate) => candidate.ownerPlayerId === playerId && candidate.zone === 'hand')) {
       card.zone = 'deck';
@@ -106,7 +107,7 @@ describe('CARD_ACTION_SEMANTICS_MINIMAL_PLAY', () => {
   });
 
   it('fails closed without legacy fallback when a migrated Time Alter graph is corrupted', () => {
-    const session = afterKiritsuguSetup(createMatchSession({ seed: 20260909, humanPlayerIds: ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7'] }));
+    const session = afterKiritsuguSetup(createMatchSession({ startingMasterIds: referenceSevenMasters, seed: 20260909, humanPlayerIds: ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7'] }));
     const { playerId, timeAlter, handAttack, deckTop } = prepareKiritsuguAction(session);
     const ability = session.state.abilityRuntime!.pack.cards['master.kiritsugu.skill.time-alter']!.abilities
       .find((candidate) => candidate.id === 'time-alter.action')!;

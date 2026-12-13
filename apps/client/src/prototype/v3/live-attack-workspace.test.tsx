@@ -5,9 +5,10 @@ import { createMatchSession } from '@fd/rules/match-session';
 import { projectSevenAuthoringSessionFixture } from '../../state/seven-authoring-smoke-fixture';
 import { resolveCardStageActions, V3MasterAttackCards, V3StagedAttackCards } from './live-attack-workspace';
 import type { ClientAvailableAction } from '../../state/playtest-fixture-loader';
+import { referenceOpeningMasterIds } from '../../test/reference-opening-masters';
 
 function maiyaCards() {
-  const session = afterKiritsuguSetup(createMatchSession());
+  const session = afterKiritsuguSetup(createMatchSession({ startingMasterIds: referenceOpeningMasterIds }));
   const source = session.state.cards.find(card => card.definitionId === 'master.maiya.deck.support-shot')!;
   const fixture = projectSevenAuthoringSessionFixture(session, source.ownerPlayerId);
   return { fixture, support: fixture.cards.find(card => card.instanceId === source.instanceId)! };
@@ -15,7 +16,7 @@ function maiyaCards() {
 
 describe('live attack workspace production metadata', () => {
   it('identifies the real Maiya support-shot instance as an additional master attack', () => {
-    const session = afterKiritsuguSetup(createMatchSession());
+    const session = afterKiritsuguSetup(createMatchSession({ startingMasterIds: referenceOpeningMasterIds }));
     const source = session.state.cards.find(card => card.definitionId === 'master.maiya.deck.support-shot')!;
     const fixture = projectSevenAuthoringSessionFixture(session, source.ownerPlayerId);
     const card = fixture.cards.find(card => card.instanceId === source.instanceId);
@@ -24,11 +25,19 @@ describe('live attack workspace production metadata', () => {
     expect(card).toMatchObject({ playKind: 'attack', requiredAdditionalPlay: true });
   });
   it('does not classify ordinary master abilities as playable attacks', () => {
-    const session = afterKiritsuguSetup(createMatchSession());
-    const fixture = projectSevenAuthoringSessionFixture(session, 'p1');
+    const session = afterKiritsuguSetup(createMatchSession({ startingMasterIds: referenceOpeningMasterIds }));
+    const ordinaryMaster = session.pairings.find(pairing => pairing.master.id === 'master.olga-marie');
+    expect(ordinaryMaster).toBeDefined();
+    const fixture = projectSevenAuthoringSessionFixture(session, ordinaryMaster!.playerId);
     const cards = fixture.cards.filter(card => fixture.self.masterSkills?.includes(card.instanceId));
-    expect(cards.length).toBeGreaterThan(0);
-    expect(cards.every(card => card.playKind === 'support' && card.requiredAdditionalPlay === false)).toBe(true);
+    expect(cards.map(card => card.definitionId).sort()).toEqual([
+      'master.olga-marie.skill.astronomical-science',
+      'master.olga-marie.skill.chaldeas',
+      'master.olga-marie.skill.trismegistus-grief',
+    ]);
+    for (const card of cards) {
+      expect(card, card.definitionId).toMatchObject({ playKind: 'ability_only', requiredAdditionalPlay: false });
+    }
   });
 });
 

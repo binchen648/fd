@@ -1,3 +1,4 @@
+import { alicePhantom } from './alice-play-and-loss';
 import type { GameState } from '../schema/game';
 
 export type TerrainSlots = Array<string | null>;
@@ -37,6 +38,19 @@ export function terrainSlots(s: GameState, locationId: string): TerrainSlots {
 export function occupiedTerrainSlots(s: GameState, locationId: string): TerrainSlots {
   return terrainSlots(s, locationId).map(id => id && s.players.some(p => p.id === id && p.status === 'active' && p.locationId === locationId) ? id : null);
 }
+export function phantomTerrainIndex(s:GameState,id:string,location:string):number|undefined {
+  const ph=alicePhantom(s,id),idx=ph?.terrainSlot;
+  if(ph?.location!==location || idx===undefined || !Number.isSafeInteger(idx) || idx<0)return undefined;
+  return occupiedTerrainSlots(s,location)[idx]===null ? idx : undefined;
+}
+export function terrainSlotsWithPhantoms(s:GameState,location:string):TerrainSlots {
+  const slots=occupiedTerrainSlots(s,location);
+  for(const p of s.players){
+    const i=phantomTerrainIndex(s,p.id,location);
+    if(i!==undefined && slots[i]===null)slots[i]=p.id;
+  }
+  return slots;
+}
 export function terrainIndexes(s: GameState, playerId: string, locationId: string): number[] {
   return occupiedTerrainSlots(s, locationId).flatMap((id, i) => id === playerId ? [i] : []);
 }
@@ -72,7 +86,8 @@ export function assignDeploymentTerrain(s: GameState, playerId: string, location
   const values = s.map.locations.find(l => l.id === locationId)?.terrainBonuses ?? [];
   const existing = slots.indexOf(playerId);
   if (existing >= 0) return existing;
-  const index = allowed.filter(i => Number.isInteger(i) && i >= 0 && i < slots.length && slots[i] === null)
+  const unavailable=terrainSlotsWithPhantoms(s,locationId);
+  const index = allowed.filter(i => Number.isInteger(i) && i >= 0 && i < slots.length && unavailable[i] === null)
     .sort((a, b) => values[b]! - values[a]! || a - b)[0];
   if (index === undefined) return undefined;
   slots[index] = playerId;

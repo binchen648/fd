@@ -15,6 +15,7 @@ export interface RosterCandidateEntry {
   kind: 'master' | 'servant';
   servantClass?: string;
   source: 'compiled_runtime' | 'browser_imported';
+  initialRoster?: 'replacement_only';
   cards: CandidateCardSummary[];
 }
 
@@ -56,6 +57,7 @@ function readScalar(v: unknown): number | string | undefined {
 export function loadCompiledCandidatePool(): {
   masters: RosterCandidateEntry[];
   servants: RosterCandidateEntry[];
+  replacementOnlyIds: ReadonlySet<string>;
 } {
   const rules = (
     contentLibrary as unknown as {
@@ -69,10 +71,15 @@ export function loadCompiledCandidatePool(): {
 
   const masters: RosterCandidateEntry[] = [];
   const servants: RosterCandidateEntry[] = [];
+  const replacementOnlyIds = new Set<string>();
 
   for (const ch of Object.values(rules.characters)) {
-    // MatchSession only accepts servants with a complete twelve-card deck.
-    if (ch.kind === 'servant' && (ch.publicInformation?.initialRoster === 'replacement_only' || rules.decks[ch.id]?.length !== 12)) continue;
+    if (ch.publicInformation?.initialRoster === 'replacement_only') {
+      replacementOnlyIds.add(ch.id);
+      continue;
+    }
+    // MatchSession only accepts starting servants with a complete twelve-card deck.
+    if (ch.kind === 'servant' && rules.decks[ch.id]?.length !== 12) continue;
     const cards: CandidateCardSummary[] = (ch.cardIds ?? [])
       .map((cid) => rules.cards[cid])
       .filter((c): c is RawRuleCard => Boolean(c))
@@ -104,7 +111,7 @@ export function loadCompiledCandidatePool(): {
     else servants.push(entry);
   }
 
-  return { masters, servants };
+  return { masters, servants, replacementOnlyIds };
 }
 
 export function loadBrowserImportedCandidates(): RosterCandidateEntry[] {
@@ -158,6 +165,8 @@ export function parseCandidateAuthoringJson(rawText: string): RosterCandidateEnt
     kind,
     servantClass: typeof parsed.class === 'string' ? parsed.class : undefined,
     source: 'browser_imported',
+    ...((parsed.publicInformation as { initialRoster?: unknown } | undefined)?.initialRoster === 'replacement_only'
+      ? { initialRoster: 'replacement_only' as const } : {}),
     cards,
   };
 }

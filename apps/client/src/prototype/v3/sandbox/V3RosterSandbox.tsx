@@ -39,12 +39,12 @@ export function V3RosterSandbox() {
   const [previewCandidate, setPreviewCandidate] = useState<RosterCandidateEntry | null>(null);
 
   const allMasters = useMemo(
-    () => [...compiled.masters, ...imported.filter((e) => e.kind === 'master')],
-    [compiled.masters, imported],
+    () => [...compiled.masters, ...imported.filter((e) => e.kind === 'master' && e.initialRoster !== 'replacement_only' && !compiled.replacementOnlyIds.has(e.id))],
+    [compiled.masters, compiled.replacementOnlyIds, imported],
   );
   const allServants = useMemo(
-    () => [...compiled.servants, ...imported.filter((e) => e.kind === 'servant')],
-    [compiled.servants, imported],
+    () => [...compiled.servants, ...imported.filter((e) => e.kind === 'servant' && e.initialRoster !== 'replacement_only' && !compiled.replacementOnlyIds.has(e.id))],
+    [compiled.servants, compiled.replacementOnlyIds, imported],
   );
 
   const compiledIdSet = useMemo(
@@ -90,6 +90,7 @@ export function V3RosterSandbox() {
     return (
       <V3LiveRuntimeTable
         initialStartingServantIds={seats.map((s) => s.servantId)}
+        initialStartingMasterIds={seats.map((s) => s.masterId)}
         sandboxMode
         onBackToRosterSetup={() => setStage('setup')}
       />

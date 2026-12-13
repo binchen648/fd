@@ -64,7 +64,8 @@ export function isAcceptedSameBattlefieldTurnOrderAttackAbility(ability: Authori
 export function isAcceptedCardPlayCommandSealCostAbility(ability: AuthoringAbility): boolean {
   return ability.kind === 'passive' && exactKeys(ability.activation, ['trigger']) && ability.activation.trigger === 'while_active' &&
     ability.effects.length === 1 && isCardPlayCommandSealCostEffect(ability.effects[0]!) &&
-    emptyShell(ability, true) && perCardLimit(ability, 'per_game');
+    (perCardLimit(ability, 'per_game') ? emptyShell(ability, true) :
+      ability.id === 'sion.s17.seal-play-cost' && emptyShell(ability));
 }
 export function isAcceptedDefeatAllEngagedOpponentsAbility(ability: AuthoringAbility): boolean {
   return ability.kind === 'phase_action' &&
@@ -93,6 +94,7 @@ export function jointOtherAttackModifier(card: AuthoringCard | undefined): { man
 export function cardPlayCommandSealCost(card: AuthoringCard | undefined): { amount: 1; abilityId: string } | undefined {
   if (!card) return undefined;
   const matches = card.abilities.filter(isAcceptedCardPlayCommandSealCostAbility);
-  if (matches.length !== 1) return undefined;
+  if (matches.length !== 1 ||
+      matches[0]!.id === 'sion.s17.seal-play-cost' && card.id !== 'master.sion.skill.s17') return undefined;
   return { amount: 1, abilityId: matches[0]!.id };
 }

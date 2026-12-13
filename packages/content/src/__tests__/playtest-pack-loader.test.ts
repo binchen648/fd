@@ -223,7 +223,7 @@ describe('playtest pack loader', () => {
     expect(loaded.servants).toHaveLength(
       loaded.manifest.servantFiles.length + (loaded.manifest.authoringServantFiles?.length ?? 0),
     );
-    expect(loaded.masters).toHaveLength(7);
+    expect(loaded.masters).toHaveLength(30);
     expect(loaded.eventSets).toHaveLength(1);
     expect(loaded.eventSets[0]!.cardIds).toHaveLength(20);
     expect(loaded.eventCards.filter(card => loaded.eventSets[0]!.cardIds.includes(card.id))).toHaveLength(18);

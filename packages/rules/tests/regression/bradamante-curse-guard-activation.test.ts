@@ -6,9 +6,9 @@ import { getTotalPowerBreakdowns, projectCurrentPlayerPowerBreakdowns, resolveBa
 import { createMatchSession, restoreMatchSession } from '../../src/match-session';
 import { isTimedGlobalResourceSuppressionValidForRestore, timedResourceSuppressed } from '../../src/core/rule-overrides';
 
-import { referenceSevenServants } from '../acceptance/seven-roster-test-helpers';
+import { referenceSevenMasters, referenceSevenServants } from '../acceptance/seven-roster-test-helpers';
 
-const cfg={seed:20261207,restorePackKind:'trusted_authoring_fixture' as const,persistenceSecret:'curse-guard-activation',
+const cfg={seed:20261207,startingMasterIds:referenceSevenMasters,restorePackKind:'trusted_authoring_fixture' as const,persistenceSecret:'curse-guard-activation',
   persistenceScope:'test:curse-guard-activation',humanPlayerIds:['p1','p2','p3','p4','p5','p6','p7']};
 const GUARD={id:CURSE_GUARD,kind:'passive',printedClause:'诅咒守卫-被动：每回合限一次，当一名对手使用技能时，你可以询问其是否花费2点魔力。若不花费，你不受该技能及其效果影响。',
   activation:{},effects:[{type:CURSE_GUARD_MARKER}],limit:{type:'per_round',uses:1,scope:'this_card'},execution:{mode:'automatic',allowedOperations:[]}};

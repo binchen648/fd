@@ -2,13 +2,13 @@ import { afterRoomKiritsuguSetup } from '../../src/__tests__/kiritsugu-fixture-o
 import { describe, expect, it } from 'vitest';
 import { createMatchRoom, restoreMatchRoom } from '../../src/match-room';
 import { createMatchSession } from '../../src/match-session';
-import { humans } from './seven-roster-test-helpers';
+import { humans, referenceSevenMasters } from './seven-roster-test-helpers';
 
 const chaldeas = 'master.olga-marie.skill.chaldeas';
 const climax = new Set(['situation.fate_night', 'situation.gate_of_hell', 'situation.heavens_cup']);
 const deckIds = ['event_deck', 'situation_deck'] as const;
 function roomFixture() {
-  const room = createMatchRoom({ roomId: 'chaldeas-privacy', seed: 20260907, hostClientId: 'host' });
+  const room = createMatchRoom({ roomId: 'chaldeas-privacy', seed: 20260907, startingMasterIds: referenceSevenMasters, hostClientId: 'host' });
   const seats = humans.map((id, index) => {
     const client = room.joinRoom({ clientId: `client-${id}`, displayName: id });
     room.selectSeat(client.id, index + 1);

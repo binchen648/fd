@@ -80,7 +80,9 @@ export function isPrivateOptionalHandPlayInteractionSemantic(ability: AuthoringA
   if (!isPrivateOptionalHandPlayInteractionCandidate(ability)) return false;
   if (ability.activation.requiresSourceState !== 'active' || ability.conditions.length !== 0 ||
     ability.cost.length !== 0 || ability.creates.length !== 0 || ability.ruleModifiers.length !== 0) return false;
-  if (Object.keys(ability.lifecycle).length !== 0 || str(ability.responseWindow.opens) || Object.keys(ability.limit).length !== 0) return false;
+  const lifecycleKeys = Object.keys(ability.lifecycle);
+  const closesAfterUse = lifecycleKeys.length === 2 && ability.lifecycle.duration === 'this_round' && ability.lifecycle.cleanup === 'close_at_round_end';
+  if ((lifecycleKeys.length && !closesAfterUse) || str(ability.responseWindow.opens) || Object.keys(ability.limit).length) return false;
   if (ability.effects.length !== 1) return false;
 
   const target = ability.targets[0]!;
@@ -109,6 +111,21 @@ export function isSameBattlefieldPrivateHandReturnInteractionCandidate(ability: 
 }
 
 /** Exact identity-free semantic contract accepted by FB2-23. */
+
+export function isPrivateHandTopDeckInteraction(a: AuthoringAbility): boolean {
+  const t=a.targets[0], e=a.effects[0];
+  return a.kind==='phase_action' && a.activation.phase==='advance' && a.activation.opens==='controller_action_window'
+    && Object.keys(a.activation).every(k=>['phase','opens'].includes(k)) && a.execution.mode==='automatic'
+    && !(a.execution.allowedOperations?.length) && !a.conditions.length && !a.cost.length && !a.creates.length
+    && !a.ruleModifiers.length && !Object.keys(a.limit).length && !Object.keys(a.lifecycle).length && !Object.keys(a.visibility).length
+    && Object.keys(a.responseWindow).every(k=>['order','passBehavior'].includes(k))
+    && a.responseWindow.order==='turn_order' && a.responseWindow.passBehavior==='decline_this_window'
+    && a.targets.length===1 && a.effects.length===1 && !!t && !!e && t.type==='player' && typeof t.id==='string' && t.id.length>0
+    && Object.keys(t).every(k=>['id','type','count','constraints'].includes(k)) && Array.isArray(t.constraints) && t.constraints.length===0
+    && node(t.count).min===1 && node(t.count).max===1 && Object.keys(node(t.count)).length===2
+    && e.type==='inspect_target_hand_optional_return_one_to_owner_deck' && e.target===t.id
+    && e.destination==='owner_deck_top' && e.cooldown==='next_round_after_move' && Object.keys(e).length===4;
+}
 export function isSameBattlefieldPrivateHandReturnInteractionSemantic(ability: AuthoringAbility): boolean {
   if (!isSameBattlefieldPrivateHandReturnInteractionCandidate(ability)) return false;
   if (ability.kind !== 'phase_action' ||

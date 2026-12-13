@@ -2,14 +2,14 @@ import { afterKiritsuguSetup, afterRoomKiritsuguSetup } from '../../src/__tests_
 import { describe, expect, it } from 'vitest';
 import { createMatchSession, restoreMatchSession } from '../../src/match-session';
 import { createMatchRoom, restoreMatchRoom } from '../../src/match-room';
-import { humans } from './seven-roster-test-helpers';
+import { humans, referenceSevenMasters } from './seven-roster-test-helpers';
 
 type Session = ReturnType<typeof createMatchSession>;
 const abilityId = 'chaldeas.swap-before-resolve';
 const climax = new Set(['situation.fate_night', 'situation.gate_of_hell', 'situation.heavens_cup']);
 
 function begin() {
-  const session = afterKiritsuguSetup(createMatchSession({ seed: 20260907, humanPlayerIds: humans }));
+  const session = afterKiritsuguSetup(createMatchSession({ seed: 20260907, startingMasterIds: referenceSevenMasters, humanPlayerIds: humans }));
   const owner = session.state.players.find(p => p.masterCardId === 'master.olga-marie')!.id;
   return { session, owner, other: humans.find(id => id !== owner)! };
 }
@@ -189,7 +189,7 @@ describe('Chaldeas authentic reveal-before-effect windows', () => {
   });
 
   it('preserves the actual Room response owner through persistence and authenticated reconnect', () => {
-    const room = createMatchRoom({ roomId: 'chaldeas-response-reconnect', seed: 20260907, hostClientId: 'seat-1' });
+    const room = createMatchRoom({ roomId: 'chaldeas-response-reconnect', seed: 20260907, startingMasterIds: referenceSevenMasters, hostClientId: 'seat-1' });
     for (let seat = 1; seat <= 7; seat++) {
       const clientId = `seat-${seat}`;
       if (seat > 1) room.joinRoom({ clientId, displayName: clientId });

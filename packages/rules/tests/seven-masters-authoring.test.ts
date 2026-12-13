@@ -9,7 +9,7 @@ const cases = [
     htmPath: 'D:/fd/chm-extract/肯尼斯·阿其波卢德.htm',
     id: 'master.kayneth',
     name: '肯尼斯·阿其波卢德',
-    cardCount: 4,
+    cardCount: 6,
     excluded: '流体力学',
   },
   {
@@ -25,8 +25,8 @@ const cases = [
     htmPath: 'D:/fd/chm-extract/卫宫切嗣.htm',
     id: 'master.kiritsugu',
     name: '卫宫切嗣',
-    cardCount: 4,
-    excluded: '冷血杀手',
+    cardCount: 5,
+    includedAscension: '冷血杀手',
   },
   {
     archivePath: 'data/authoring/masters/master.maiya.json',
@@ -41,16 +41,16 @@ const cases = [
     htmPath: 'D:/fd/chm-extract/卧藤门司.htm',
     id: 'master.gatou',
     name: '卧藤门司',
-    cardCount: 2,
-    excluded: '豪快战意',
+    cardCount: 3,
+    includedAscension: '豪快战意',
   },
   {
     archivePath: 'data/authoring/masters/master.irisviel.json',
     htmPath: 'D:/fd/chm-extract/爱丽丝菲尔·冯·爱因兹贝伦.htm',
     id: 'master.irisviel',
     name: '爱丽丝菲尔·冯·爱因兹贝伦',
-    cardCount: 2,
-    excluded: '生命赋予',
+    cardCount: 3,
+    includedAscension: '生命赋予',
   },
   {
     archivePath: 'data/authoring/masters/master.olga-marie.json',
@@ -67,7 +67,7 @@ function archive(path: string) {
 }
 
 describe('seven master authoring archives', () => {
-  it.each(cases)('loads $name with ascension excluded from adapter scope', spec => {
+  it.each(cases)('loads $name with its declared ascension admission status', spec => {
     expect(existsSync(spec.archivePath), `${spec.archivePath} must exist`).toBe(true);
     expect(existsSync(spec.htmPath), `${spec.htmPath} must exist`).toBe(true);
     const raw = archive(spec.archivePath);
@@ -76,8 +76,13 @@ describe('seven master authoring archives', () => {
     expect(raw.class).toBe('Master');
     expect(raw.sources.find((s: any) => s.id === 'chm_page')).toMatchObject({ path: spec.htmPath });
     expect(raw.cards).toHaveLength(spec.cardCount);
-    expect(raw.cards.some((card: any) => card.name === spec.excluded)).toBe(false);
-    expect(raw.excludedCards).toContainEqual(expect.objectContaining({ name: spec.excluded, reason: 'user_scope_excluded_ascension' }));
+    if ('includedAscension' in spec) {
+      expect(raw.cards).toContainEqual(expect.objectContaining({ id: spec.id + '.skill.ascension', name: spec.includedAscension }));
+      expect(raw.excludedCards).not.toContainEqual(expect.objectContaining({ name: spec.includedAscension }));
+    } else {
+      expect(raw.cards.some((card: any) => card.name === spec.excluded)).toBe(false);
+      expect(raw.excludedCards).toContainEqual(expect.objectContaining({ name: spec.excluded, reason: 'user_scope_excluded_ascension' }));
+    }
 
     for (const card of raw.cards) {
       expect(card.abilities.length).toBeGreaterThan(0);
@@ -125,14 +130,18 @@ describe('seven master targeted interpreter behavior', () => {
     const state = setup(raw);
     add(state, 'master.kayneth.skill.alchemist');
     rules.processAbilityEvent(state, { id: 'game-start', type: 'game_start' });
-    expect(state.cards.filter(card => card.zone === 'independent_deck')).toHaveLength(6);
+    const side = state.cards.filter(card => card.zone === 'independent_deck');
+    const base = 'master.kayneth.deck.volumen-hydrargyrum';
+    expect(side.map(card => card.definitionId).sort()).toEqual([base, base, base, base + '-alt', base + '-alt', base + '-zero'].sort());
+    expect(state.cards.filter(card => card.zone === 'deck')).toHaveLength(0);
 
     const action = rules.projectAbilityState(state, 'p1').legalActions.find(action =>
       action.type === 'activate_ability' && action.abilityId === 'alchemist.draw-volumen');
     expect(action).toBeTruthy();
     const result = rules.dispatchAbilityCommand(state, 'p1', action as any);
     expect(result.ok).toBe(true);
-    expect(state.cards.filter(card => card.zone === 'hand' && card.definitionId === 'master.kayneth.deck.volumen-hydrargyrum')).toHaveLength(1);
+    expect(state.cards.filter(card => card.zone === 'hand').map(card => card.instanceId)).toEqual([side[0]!.instanceId]);
+    expect(state.cards.filter(card => card.zone === 'independent_deck').map(card => card.instanceId)).toEqual(side.slice(1).map(card => card.instanceId));
   });
 
   it('Kiritsugu chooses one deck card to replace with Origin Bullet at game start', () => {

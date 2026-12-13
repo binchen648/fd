@@ -300,7 +300,7 @@ export function V3VfxOverlay({
             }
           >
             <span className="v3-vfx-card-flight__tag">
-              {flight.isFaceDown ? '暗置' : (flight.label ?? '卡牌')}
+              {flight.kind === 'route' ? (flight.label ?? '卡牌') : flight.isFaceDown ? '暗置' : (flight.label ?? '卡牌')}
             </span>
           </div>
         );

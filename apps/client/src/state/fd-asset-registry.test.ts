@@ -1,3 +1,4 @@
+import { referenceOpeningMasterIds } from '../test/reference-opening-masters';
 import { afterKiritsuguSetup } from '../../../../packages/rules/src/__tests__/kiritsugu-fixture-opening';
 import { createMatchSession } from '@fd/rules';
 import { createHash } from 'node:crypto';
@@ -12,6 +13,7 @@ import {
   resolveBasicAttackFace,
   resolveEntityImageUrl,
   resolvePublicAssetPath,
+  resolveProjectedTokenImageUrl,
 } from './fd-asset-registry';
 import { fdRealAssetManifest } from './fd-asset-manifest';
 import { loadPlaytestClientFixture } from './playtest-fixture-loader';
@@ -126,16 +128,36 @@ function readAuthoringArchives(kind: 'masters' | 'servants'): Array<{
     .map((name) => ({ ...JSON.parse(readFileSync(resolve(directory, name), 'utf8')), sourcePath: `data/authoring/${kind}/${name}` }));
 }
 
-function playableArchivePaths(): string[] {
+function playableArchivePaths(kind?: 'master' | 'servant'): string[] {
   const pack = JSON.parse(readFileSync(resolve(__dirname, '../../../../data/packs/fd-playtest-v1/pack.json'), 'utf8')) as {
     authoringMasterFiles: string[]; authoringServantFiles: string[];
   };
+  if (kind === 'master') return pack.authoringMasterFiles;
+  if (kind === 'servant') return pack.authoringServantFiles;
   return [...pack.authoringMasterFiles, ...pack.authoringServantFiles];
 }
 
 describe('FD asset registry', () => {
-  it('covers the approved seven authoring masters and seven authoring servants', () => {
-    expect(approvedAuthoringMasterIds).toHaveLength(7);
+  it('covers the approved authoring master and servant rosters', () => {
+    expect(approvedAuthoringMasterIds).toHaveLength(30);
+    expect(approvedAuthoringMasterIds).toContain('master.chaos');
+    for (const [key,index] of [['skill.s1','00'],['skill.s11','10'],['skill.s12','11'],['skill.s13','12'],['skill.ascension','17'],['command-spell','18']]) {
+      const actual=resolveCardImageUrl({definitionId:'master.chaos.'+key,cardType:key==='command-spell'?'command_spell':'master_skill'});
+      expect(actual).toBe('/assets/fd/real/chm-used/masters/master-chaos/'+index+'.png');
+      expectAssetExists(actual);
+    }
+    expect(approvedAuthoringMasterIds).toContain('master.fou');
+    expect(approvedAuthoringMasterIds).toContain('master.akasha');
+    for (const [key,index] of [["overview", "00"], ["skill.s1", "00"], ["skill.s1a", "00"], ["skill.s2", "01"], ["skill.s3", "02"], ["skill.s4", "03"], ["skill.s5", "04"], ["skill.s6", "05"], ["command-spell", "06"], ["skill.ascension", "07"]]) {
+      const url = resolveCardImageUrl({ definitionId:'master.akasha.'+key,cardType:key==='command-spell'?'command_spell':'master_skill' });
+      expect(url).toBe('/assets/fd/real/chm-used/masters/master-akasha/'+index+'.png');
+      expectAssetExists(url);
+    }
+    for (const [key, index] of [['skill.s1','00'],['command-spell','01'],['skill.ascension','02']]) {
+      const url = resolveCardImageUrl({ definitionId:'master.fou.' + key, cardType:key === 'command-spell' ? 'command_spell' : 'master_skill' });
+      expect(url).toBe('/assets/fd/real/chm-used/masters/master-fou/' + index + '.png');
+      expectAssetExists(url);
+    }
     expect(approvedAuthoringServantIds).toHaveLength(7);
 
     for (const id of approvedAuthoringMasterIds) {
@@ -158,24 +180,62 @@ describe('FD asset registry', () => {
     }
   });
 
-  it('shows owner overview art for the fourteen printed master abilities instead of generic placeholders', () => {
+  // These authoring definitions summarize several distinct prints, not a single card.
+  const aggregateMasterSkills = [
+    'master.caules.skill.s3',
+    'master.fujino.skill.s4',
+    'master.peperoncino.skill.s4',
+  ];
+
+  it('covers exactly the reviewed master skills printed on the owner overview', () => {
+    const printedOnOverview = [
+      'master.kayneth.skill.double-master', 'master.kayneth.skill.alchemist', 'master.kayneth.skill.pride',
+      'master.shinji.skill.drain-command', 'master.shinji.skill.useless-person', 'master.shinji.skill.clown',
+      'master.kiritsugu.skill.magus-killer', 'master.kiritsugu.skill.time-alter', 'master.kiritsugu.skill.square-accel',
+      'master.maiya.skill.military', 'master.gatou.skill.seeker',
+      'master.irisviel.skill.proxy-master', 'master.irisviel.skill.conversion-magic',
+      'master.olga-marie.skill.astronomical-science',
+    ];
     const paths = new Set(playableArchivePaths());
     const archives = readAuthoringArchives('masters').filter(archive => paths.has(archive.sourcePath));
-    const inline = archives.flatMap(archive => archive.cards
+    const withoutOwnPrint = archives.flatMap(archive => archive.cards
       .filter(card => card.cardType === 'master_skill' && !Object.prototype.hasOwnProperty.call(fdRealAssetManifest.cards, card.id))
       .map(card => ({ owner: archive.id, card })));
-    expect(inline).toHaveLength(14);
-    for (const { owner, card } of inline) {
-      expect(resolveCardImageUrl({ definitionId: card.id, cardType: card.cardType }), card.id)
-        .toBe(resolveEntityImageUrl('master', owner));
+    expect(withoutOwnPrint.map(({ card }) => card.id).sort())
+      .toEqual([...printedOnOverview, ...aggregateMasterSkills].sort());
+    for (const { owner, card } of withoutOwnPrint) {
+      const url = resolveCardImageUrl({ definitionId: card.id, cardType: card.cardType });
+      expect(url, card.id).toBe(printedOnOverview.includes(card.id)
+        ? resolveEntityImageUrl('master', owner)
+        : '/assets/fd/placeholders/skill.svg');
     }
-    // A plausible prefix alone is not an approved mapping.
     expect(resolveCardImageUrl({ definitionId: 'master.kayneth.skill.unreviewed', cardType: 'master_skill' }))
       .toBe('/assets/fd/placeholders/skill.svg');
   });
 
+  it('uses each physical Fujino injury and pain print without assigning an arbitrary S4 face', () => {
+    const dir = '/assets/fd/real/chm-used/masters/master-fujino/';
+    const ids = ['fujino.injury.head', 'fujino.injury.shoulder', 'fujino.injury.stomach',
+      'fujino.injury.wrist', 'fujino.injury.leg', 'fujino.injury.spine', 'fujino.pain'];
+    ids.forEach((id, index) => {
+      const url = resolveProjectedTokenImageUrl(id);
+      expect(url, id).toBe(dir + String(index + 3).padStart(2, '0') + '.png');
+      expectAssetExists(url!);
+    });
+    expect(resolveProjectedTokenImageUrl('fujino.injury.unknown')).toBeUndefined();
+  });
+
+  it('uses each physical India event print without assigning an arbitrary S4 face', () => {
+    const ids = ['lotus.1', 'hunting.1', 'survey.1', 'rock.1', 'lotus.2',
+      'hunting.2', 'survey.2', 'town.1', 'plain.1', 'milk.1'];
+    ids.forEach((id, index) => {
+      const url = resolveCardImageUrl({ definitionId: 'event.india.' + id, cardType: 'event' });
+      expect(url).toBe('/assets/fd/real/chm-used/masters/master-peperoncino/' + (index + 10) + '.png');
+      expectAssetExists(url);
+    });
+  });
   it('keeps the imported CHM real-asset manifest loadable', () => {
-    expect(Object.keys(fdRealAssetManifest.entities)).toHaveLength(14);
+    expect(Object.keys(fdRealAssetManifest.entities).sort()).toEqual([...approvedAuthoringMasterIds, ...approvedAuthoringServantIds].sort());
     expect(Object.keys(fdRealAssetManifest.cards).length).toBeGreaterThanOrEqual(50);
 
     for (const url of [
@@ -264,7 +324,7 @@ describe('FD asset registry', () => {
   });
 
   it('projects Maiya Support Shot as a master skill card in her player workbench', () => {
-    const session = createSevenAuthoringMatchSession();
+    const session = createSevenAuthoringMatchSession(referenceOpeningMasterIds);
     const maiyaPairing = session.pairings.find((pairing) => pairing.master.id === 'master.maiya')!;
     const fixture = projectSevenAuthoringSessionFixture(session, maiyaPairing.playerId);
     const supportShot = fixture.self.masterSkills
@@ -297,7 +357,7 @@ describe('FD asset registry', () => {
     const archives = paths.map(path => JSON.parse(readFileSync(resolve(root, path), 'utf8')) as {
       id: string; cards: Array<{ id: string; cardType: string }>;
     }).filter(archive => Object.prototype.hasOwnProperty.call(fdRealAssetManifest.entities, archive.id));
-    expect(new Set(archives.map(archive => archive.id)).size).toBe(14);
+    expect(new Set(archives.map(archive => archive.id)).size).toBe(archives.length);
     expect(archives.map((archive) => archive.id).sort()).toEqual([
       ...approvedAuthoringMasterIds,
       ...approvedAuthoringServantIds,
@@ -310,6 +370,8 @@ describe('FD asset registry', () => {
       }));
       for (const card of archive.cards) {
         const url = resolveCardImageUrl({ definitionId: card.id, cardType: card.cardType });
+        // Aggregate definitions are audited separately; a single print cannot represent them.
+        if (aggregateMasterSkills.includes(card.id)) continue;
         expect(url, card.id).not.toContain('/placeholders/');
         expectAssetExists(url);
       }
@@ -336,9 +398,11 @@ describe('FD asset registry', () => {
     expect(Object.keys(fdRealAssetManifest.entities).sort()).toEqual([...approved].sort());
     const generated = JSON.parse(readFileSync(resolve(__dirname, '../../../../data/generated/fd-playtest-v1.content-library.json'), 'utf8')) as {
       masters: Array<{ id: string }>; servants: Array<{ id: string }>;
+      rules: { characters: Record<string, { publicInformation?: { initialRoster?: string } }> };
     };
-    expect(generated.masters.map(entity => entity.id).sort()).toEqual([...approvedAuthoringMasterIds].sort());
-    const admittedServantIds = paths.filter(path => !path.startsWith('data/authoring/masters/')).map(path =>
+    const startingMasters = generated.masters.filter(entity => generated.rules.characters[entity.id]?.publicInformation?.initialRoster !== 'replacement_only');
+    expect(startingMasters.map(entity => entity.id).sort()).toEqual([...approvedAuthoringMasterIds].sort());
+    const admittedServantIds = playableArchivePaths('servant').map(path =>
       (JSON.parse(readFileSync(resolve(__dirname, '../../../..', path), 'utf8')) as { id: string }).id);
     expect(generated.servants.map(entity => entity.id).sort()).toEqual(admittedServantIds.sort());
     for (const id of unapproved) expect(Object.prototype.hasOwnProperty.call(fdRealAssetManifest.entities, id), id).toBe(false);
@@ -389,5 +453,104 @@ it('reads printed legacy power and cost while retaining canonical basic faces', 
       expect(url).toBe(`/assets/fd/real/basic-attacks/basic-${family}-${power}.png`);
       expectAssetExists(url);
     }
+  }
+});
+
+it('maps the original Amakusa overview, roles, command seal and ascension to their verified prints', () => {
+  const artworks = ["f1e2148d8cb12ba62ab5964725559668131944e9d040a912fa1735439544c1c2","f01fdee1c368acd61902b63df70e7b8cf76dad4eb9e113ea06f54910b8f2bf4a","9640f7d129131cb674bd64bf68b65ae5342f77007badb3de70b8a950abbe730f","799cf183d069fe853c1a4cb6cb331572ce213546659749f16e499e4990a4b916","63af71e7db4f34118a9200c579e98354eedc3c8e4804c6e091ec04d32d81abee"];
+  const cards = { 'overview': 0, 'skill.s1': 0, 'skill.s1a': 0, 'skill.s2': 1, 'skill.s3': 2, 'command-spell': 3, 'skill.ascension': 4 };
+  expect(resolveEntityImageUrl('master', 'master.amakusa')).toBe('/assets/fd/real/chm-used/masters/master-amakusa/00.png');
+  for(const [key,index] of Object.entries(cards)){
+    const url=resolveCardImageUrl({definitionId:'master.amakusa.'+key, cardType:key==='overview'?'master_overview':key==='command-spell'?'command_spell':'master_skill'});
+    expect(createHash('sha256').update(readFileSync(publicAssetFile(url))).digest('hex')).toBe(artworks[index]);
+  }
+});
+
+it('maps Araya portrait, base skills, command seal and ascension to the three original prints', () => {
+  const hashes = ["4d1ad60b3b65821cf6a92ed89ccb43c0bcd0aeac88b378477d5233f256cb96de","26c9a1c990c9204ce52144b417e9da87c26c42c1b69ad3c64d395f88fff2517a","3bbe09ab2b914ed18594eb5281e7baa833b16bf6d1566f6f3ff56a247af443fd"];
+  expect(resolveEntityImageUrl('master','master.araya')).toBe('/assets/fd/real/chm-used/masters/master-araya/00.png');
+  const cards = {'overview':0,'skill.s1':0,'skill.s1a':0,'command-spell':1,'skill.ascension':2};
+  for(const [name,ix] of Object.entries(cards)){
+    const url=resolveCardImageUrl({definitionId:'master.araya.'+name,cardType:name==='overview'?'master_overview':name==='command-spell'?'command_spell':'master_skill'});
+    expect(createHash('sha256').update(readFileSync(publicAssetFile(url))).digest('hex')).toBe(hashes[ix]);
+  }
+});
+
+it('maps only the original Master Sieg prints, not the Caster Servant prints', () => {
+  const hashes = ['5d9a20abc547c7fec6ec70a3929c4686b5217f7b0d73f0c7df96a4c2f9a3fffa','6ce799c47d7b9a04ebea9b36c0c319d870e64760be3e55be5d56558cba39d263','924742ac554f135ae234a1ab1857fd36d5a84441cce743f0770c06b4b74dc289','0a8cd9bcfc5c8fc725c9b63e9fd91e966290a6bcd4be14d86580e1bd37681887'];
+  expect(resolveEntityImageUrl('master','master.sieg')).toBe('/assets/fd/real/chm-used/masters/master-sieg/00.png');
+  const cards={'overview':0,'skill.s1':0,'skill.s1a':0,'skill.s2':1,'skill.s2.counter':1,'command-spell':2,'skill.ascension':3};
+  for(const [name,idx] of Object.entries(cards)){
+    const url=resolveCardImageUrl({definitionId:'master.sieg.'+name,cardType:name==='overview'?'master_overview':name==='command-spell'?'command_spell':'master_skill'});
+    expect(createHash('sha256').update(readFileSync(publicAssetFile(url))).digest('hex')).toBe(hashes[idx]);
+  }
+});
+
+it('maps Iliya portrait, three printed skills, Heavenly Garment, seal and ascension to four original prints', () => {
+  const hashes = ['952a95d9efd32180a2cc32ce6ba3f6fb8896a1e38588897eb094d54af7f1cbe0',
+    'd89df419deb22b8b741b81b6f4f5f1df13ec3cdbf0f7e5d85d21e3b2418d3867',
+    'a21a5897fc1ef4c5453c95be95ff7d6c31abad4cc8119641b7bef0b7b36b73b7',
+    '2bfc9be9ce5b55868e391946c1c1e8b2b1ce3a48fdef90df2fea237123ca1c97'];
+  const portrait = resolveEntityImageUrl('master', 'master.iliya');
+  expect(createHash('sha256').update(readFileSync(publicAssetFile(portrait))).digest('hex')).toBe(hashes[0]);
+  const cards = { overview:0, 'skill.s1':0, 'skill.s2':0, 'skill.s3':0, 'skill.s4':1, 'command-spell':2, 'skill.ascension':3 };
+  for (const [key, ix] of Object.entries(cards)) {
+    const url = resolveCardImageUrl({ definitionId:'master.iliya.'+key,
+      cardType:key==='overview'?'master_overview':key==='command-spell'?'command_spell':'master_skill' });
+    expect(createHash('sha256').update(readFileSync(publicAssetFile(url))).digest('hex')).toBe(hashes[ix]);
+  }
+});
+
+it('maps Akiha portrait, Bloodline, red form, seal and ascension to the five original images',()=>{
+  const hashes=["c8a72aba4a710614be93395d69af05d1018f462f9bde03b290624ac80e1526d1","08bc34e16a7eb4e3f6518f31862f14033cacc01f69979815da1912a8bff82b8e","eec48b173a442d4220cbae01db7a6f6c191601baa4b0d5d91444fe44f1c689c6","3fd74c4c335a7beb24c44373a4d2c895fda052a4bfe355781d05e14b2c0a6e6f","2c51bc5c7d70b5428103ed5849316554b741c30d2541b9c98d6b9439f2f98488"];
+  expect(resolveEntityImageUrl('master','master.akiha')).toBe('/assets/fd/real/chm-used/masters/master-akiha/00.png');
+  const images={"overview":0,"skill.s1":0,"skill.s1a":0,"skill.s2":2,"skill.s3":1,"command-spell":3,"skill.ascension":4};
+  for(const [key,ix] of Object.entries(images)){
+    const url=resolveCardImageUrl({definitionId:'master.akiha.'+key,cardType:key==='overview'?'master_overview':key==='command-spell'?'command_spell':'master_skill'});
+    expect(createHash('sha256').update(readFileSync(publicAssetFile(url))).digest('hex')).toBe(hashes[ix]);
+  }
+});
+
+it('maps Fiore circuit defect and docility to their distinct original prints', () => {
+  for (const [id, image] of [['s3', '03'], ['s4', '05']]) {
+    const url = resolveCardImageUrl({ definitionId: `master.fiore.skill.${id}`, cardType: 'master_skill' });
+    expect(url).toBe(`/assets/fd/real/chm-used/masters/master-fiore/${image}.png`);
+    expectAssetExists(url);
+  }
+});
+
+it('maps verified Sion prints, keeping EX cards distinct from their New Chaldea counterparts', () => {
+  const base = '/assets/fd/real/chm-used/masters/master-sion/';
+  expect(resolveEntityImageUrl('master', 'master.sion')).toBe(base + '00.png');
+  expect(resolveCardImageUrl({ definitionId: 'master.sion', cardType: 'master_overview' })).toBe(base + '00.png');
+  const cards = {
+    overview: '00', 'skill.s1': '00', 'skill.s2': '01', 'skill.s3': '02', 'skill.s4': '03',
+    'command-spell': '04', 'skill.ascension': '05',
+    'skill.new-chaldea.magic-resistance-saber': '06', 'skill.new-chaldea.battle-continuation': '07',
+    'skill.new-chaldea.independent-action': '08', 'skill.new-chaldea.riding': '09',
+    'skill.new-chaldea.concealment': '10', 'skill.new-chaldea.berserker': '11',
+  };
+  for (const [key, image] of Object.entries(cards)) {
+    const url = resolveCardImageUrl({ definitionId: 'master.sion.' + key });
+    expect(url).toBe(base + image + '.png');
+    expectAssetExists(url);
+  }
+  for (let index = 5; index <= 17; index++) {
+    const url = resolveCardImageUrl({ definitionId: `master.sion.skill.s${index}`, cardType: 'master_skill' });
+    expect(url).toBe(base + String(index + 7).padStart(2, '0') + '.png');
+    expectAssetExists(url);
+  }
+  expect(resolveCardImageUrl({ definitionId: 'master.sion.skill.unknown', cardType: 'master_skill' }))
+    .toBe('/assets/fd/placeholders/skill.svg');
+});
+it('resolves each Kayneth Volumen Hydrargyrum variant to its original print', () => {
+  const originals = [
+    ['volumen-hydrargyrum-alt', '02.png', '3b8ff42a3419ff9de2e897445aecadcdac0485ec258fb3c434fbeec98ed5acbd'],
+    ['volumen-hydrargyrum-zero', '03.png', 'd1f7d34d6cb05b4fe6f6f7f40f027857eca7d3107111fbe5613c50bbd0d47ca6'],
+  ];
+  for (const [suffix, filename, sha256] of originals) {
+    const url = resolveCardImageUrl({ definitionId: 'master.kayneth.deck.' + suffix, cardType: 'master_skill' });
+    expect(url).toBe('/assets/fd/real/chm-used/masters/master-kayneth/' + filename);
+    expect(createHash('sha256').update(readFileSync(publicAssetFile(url))).digest('hex')).toBe(sha256);
   }
 });

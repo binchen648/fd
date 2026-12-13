@@ -1,22 +1,26 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 import { createMatchSession } from '@fd/rules/match-session';
-import { afterKiritsuguSetup } from '../../../../../packages/rules/src/__tests__/kiritsugu-fixture-opening';
+import { finishOpening } from '../../../../../packages/rules/tests/acceptance/seven-roster-test-helpers';
+import { referenceOpeningMasterIds } from '../../test/reference-opening-masters';
 import MatchTable from '../../pages/MatchTable';
 import { projectSevenAuthoringSessionFixture } from '../../state/seven-authoring-smoke-fixture';
 import { projectRemoteRoomFixture } from '../../state/remote-room-fixture';
 import { V3PhaseAbilityPanel } from './V3PhaseAbilityPanel';
 
 it('opens the server option window for the seal holder without an operation card; other viewers get no action', () => {
-  const session = afterKiritsuguSetup(createMatchSession({
+  const session = createMatchSession({
+    startingMasterIds: referenceOpeningMasterIds,
     humanPlayerIds:['p1','p2','p3','p4','p5','p6','p7'],
     seed:20261210, startingServantIds:['servant.kagetora','servant.achilles','servant.ibaraki','servant.billy','servant.hokusai','servant.ozymandias','servant.suzuka'],
-  }));
+  });
+  finishOpening(session);
   const s=session.state, card=s.cards.find(c=>c.definitionId==='servant.kagetora.skill.sc-kagetora-1')!;
   const target=card.ownerPlayerId, holder=s.players.find(p=>p.id!==target)!, other=s.players.find(p=>p.id!==target && p.id!==holder.id)!;
   // Start from an idle action-phase fixture rather than the opening event reveal window.
   s.abilityRuntime!.responseWindows=[];
   s.round.activePhase='action'; s.round.prioritySeat=holder.seat;
+  // Kagetora records the recipient as the seal controller (issuerPlayerId), unlike ordinary grants.
   s.abilityRuntime!.rulerSealBindings.push({id:'binding-test-1',issuerPlayerId:holder.id,boundPlayerId:target,sourceCardId:card.instanceId,abilityId:'sc-kagetora-1.grant-ruler-seal',grantedRound:1,spent:false});
   const remote=(id:string)=>projectRemoteRoomFixture({
     roomId:'r',status:'running',hostClientId:'c1',clients:[],viewer:{clientId:'c1',role:'player',playerId:id,isHost:false},
