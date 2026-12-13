@@ -2214,9 +2214,17 @@ const situationById = new Map([...nonClimaxSituations, ...climaxSituations].map(
 
 function refreshSituationPowerScope(state: GameState): void {
   const situation = situationById.get(state.currentSituationCardId ?? '');
+  if (!situation?.battleModifiers?.length) {
+    if (state.modeState) {
+      const mode = modeStateOf(state);
+      delete mode.situationPowerSourceId;
+      delete mode.situationPowerLocations;
+    }
+    return;
+  }
   const mode = modeStateOf(state);
-  mode.situationPowerSourceId = situation?.id;
-  mode.situationPowerLocations = situation?.battleModifiers ? ['miyama_town', 'shinto'] : [];
+  mode.situationPowerSourceId = situation.id;
+  mode.situationPowerLocations = ['miyama_town', 'shinto'];
 }
 
 const eventCards = (contentLibrary as { cards?: RuntimeEventCard[] }).cards ?? [];
@@ -4203,9 +4211,8 @@ export class MatchSession {
     });
     delete this.state.currentSituationCardId;
     delete this.state.currentSituationModifiers;
+    refreshSituationPowerScope(this.state);
     const mode = modeStateOf(this.state);
-    delete mode.situationPowerSourceId;
-    mode.situationPowerLocations = [];
     mode.closedLocations = [];
     mode.deploymentLimitOnly = {};
     mode.cardPlayForbids = (Array.isArray(mode.cardPlayForbids) ? mode.cardPlayForbids : [])

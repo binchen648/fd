@@ -120,6 +120,7 @@ describe('climax restrictions and restore through direct consumers',()=>{
   }
   const restored=restoreMatchSession(session.serializeSession());
   expect(restored.legalDeploymentActions(actor.id)).toEqual(session.legalDeploymentActions(actor.id));
+  expect(restored.getState()).toEqual(session.getState());
  });
  it.each([false,true])('preserves power and city scope through save/restore, missing old metadata=%s',(legacy)=>{
   const session=createPostOpeningSession({seed:seeds['situation.longing_for_future'],startingServantIds:referenceSevenServants,humanPlayerIds:humans});
@@ -162,6 +163,8 @@ describe('power family boundaries and lifecycle',()=>{
   expect(session.state.currentSituationModifiers).toBeUndefined();
   expect(session.state.currentSituationCardId).toBeUndefined();
   expect(session.state.situationDiscardPile).toContain('situation.furious');
+  expect(session.state.modeState).not.toHaveProperty('situationPowerSourceId');
+  expect(session.state.modeState).not.toHaveProperty('situationPowerLocations');
  });
 });
 
