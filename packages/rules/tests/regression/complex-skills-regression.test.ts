@@ -191,13 +191,15 @@ const strongServantAbilityIds = [
 ] as const;
 
 const strongMasterAbilityIds = [
-  // Kayneth (6)
+  // Kayneth (including the alternate Volumen witnesses in runtime-kayneth-volumen-variants.test.ts)
   'double-master.passive',
   'alchemist.setup',
   'alchemist.draw-volumen',
   'pride.must-deploy',
   'volumen.extra-play',
   'volumen.slash',
+  'volumen.tracking',
+  'volumen.boiling-blood',
   // Shinji (4)
   'drain-command.enter-miyama',
   'useless-person.setup',
@@ -208,21 +210,25 @@ const strongMasterAbilityIds = [
   'time-alter.action',
   'square-accel.combat',
   'origin-bullet.cut-bind',
+  'kiritsugu.ascension.cold-blooded-killer',
   // Maiya (4)
   'military.has-support-shot',
   'military.attach-support-shot',
   'support-shot.append-only',
   'support-shot.suppress',
-  // Gatou (5)
+  // Gatou
   'seeker.battle-end-reward',
   'seeker.meditation',
   'command-spell.gain-mana',
   'command-spell.power-victory',
   'command-spell.victory-vp',
   'command-spell.free-move',
-  // Irisviel (2)
+  'gatou.ascension.win-recovery',
+  // Irisviel (ascension also covered by runtime-timed-attack-retention.test.ts)
   'proxy-master.command-spell-timing',
   'conversion-magic.preparation',
+  'irisviel.ascension.retain-basic',
+  'irisviel.ascension.magic-power',
   // Olga-Marie (6, command-spell abilities shared with Gatou)
   'astronomical-science.has-chaldeas',
   'astronomical-science.first-loss',
@@ -1167,11 +1173,11 @@ describe('complex master and session regressions', () => {
       quantity: 6,
     });
 
+    const top = state.cards.find((card) => card.zone === 'independent_deck')!;
     expect(activate(state, alchemist, 'alchemist.draw-volumen').ok).toBe(true);
-    const volumen = state.cards.find((card) =>
-      card.zone === 'hand' &&
-      card.definitionId === 'master.kayneth.deck.volumen-hydrargyrum')!;
-    expect(volumen).toBeTruthy();
+    const volumen = state.cards.find((card) => card.instanceId === top.instanceId)!;
+    expect(volumen).toMatchObject({ zone: 'hand' });
+    expect(volumen.definitionId).toMatch(/^master\.kayneth\.deck\.volumen-hydrargyrum(?:-alt|-zero)?$/);
     expectDirective(state, 'draw_from_independent_deck', {
       controllerId: 'p1',
       sourceCardId: alchemist,

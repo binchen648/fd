@@ -1,3 +1,4 @@
+import { referenceSevenMasters } from '../acceptance/seven-roster-test-helpers';
 import { afterKiritsuguSetup } from '../../src/__tests__/kiritsugu-fixture-opening';
 import { describe, expect, it } from 'vitest';
 
@@ -227,7 +228,7 @@ describe('P3-FB2-14 identity-free game-start RuleOverride runtime', () => {
 
     let session: ReturnType<typeof createMatchSession>;
     try {
-      session = afterKiritsuguSetup(createMatchSession({ seed: 1, humanPlayerId: 'p1' }));
+      session = afterKiritsuguSetup(createMatchSession({ seed: 1, startingMasterIds: referenceSevenMasters, humanPlayerId: 'p1' }));
     } finally {
       setupCard.abilities = originalAbilities;
     }

@@ -1,3 +1,7 @@
+import { situationById } from './match-situations';
+import { tigerCount, workshopActive } from '../ability/taiga-stamps';
+import { roundSkillProfileSuppressed } from '../ability/round-skill-profile-capability';
+import { danHonorSuppresses } from '../ability/movement-competition-suppression';
 import {activeMoonMerge,groupLocation,groupedAt} from '../ability/moon-merge';
 import {moonEventEffectLocation} from '../ability/moon-event-locality';
 import { ALTERA_TEAR, alteraProtectsAttack, civilizationRuin, isAlteraTearCard } from '../ability/altera-tear';
@@ -7,7 +11,7 @@ import { announceEventPlacementReveal, enterAlteraOrbitalStrike, captureChosenAt
 import { BATTLE_CO_VICTORY_RULE, isPaidBattleCoVictory } from '../ability/battle-co-victory';
 import { protectedOpposingBattlefieldEvent } from '../ability/opponent-card-zone-protection';
 import { ishtarClaims, ishtarClaimSource, ISHTAR_NP, ISHTAR_CLAIM, ishtarMarker } from '../ability/ishtar-claim';
-import { capturePowerEchoes } from '../ability/interpreter';
+import { capturePowerEchoes, isSuppressedSealPowerContribution } from '../ability/interpreter';
 import { effectiveCardDefinition } from '../ability/temporary-attacks';
 import { isUninitializedCardValue } from '../ability/interpreter';
 import { effectDefeatedPlayerIds, immuneToEffectDefeat } from '../ability/effect-defeat';
@@ -30,6 +34,8 @@ import { isScoredEventCountVpAbility, isAcceptedRoundActiveAttackPaidCostCombatP
 import { roundTotalPowerAdjustment } from '../ability/outer-god-life';
 import { clearTransientCardTransformState, getEffectiveCardAttributes } from '../ability/card-instance-state';
 import { logicalDayForPlayer } from './rule-overrides';
+import { presentInExactField } from '../ability/alice-play-and-loss';
+import {currentIndiaCycle,currentEraValue,indiaEventDefinition,indiaOpponentImmune,indiaAttribute} from '../ability/peperoncino-era-cycle';
 import { assignedTerrainSlotIndex, terrainBonusAt } from './terrain-advantage';
 import { isStatusActive } from '../ability/status';
 import { node, nodes, BRADAMANTE_SHIELD_CARD, isBradamanteShieldEnvironment, bradamanteShieldCommitKey } from '../ability/loader';
@@ -172,6 +178,17 @@ function getEventBreakdowns(
 
   const modifiers: AttackBoundBreakdown[] = [];
   for (const placement of placements) {
+    const india=indiaEventDefinition(placement.eventCardId);
+    const cycle=currentIndiaCycle(state), suit=india&&indiaAttribute(india.kind), x=cycle&&currentEraValue(cycle);
+    if(india){
+      if(suit && x!==undefined && placement.visibility.scope==='public' && !indiaOpponentImmune(state,participant.playerId)){
+        const attackCards=participant.attackCards?.filter(card=>state.abilityRuntime?.attackPlayFacts?.some(f=>
+          f.instanceId===card.instanceId&&f.playerId===participant.playerId&&f.round===state.round.roundNumber&&f.regularHand===true&&!f.faceDown))??[];
+        modifiers.push(...getRuleBreakdowns('event',[{sourceId:placement.eventCardId,targetTag:suit,value:x,condition:'has_attribute'}],
+          {...participant,attackCards},shielded));
+      }
+      continue;
+    }
     const ruin=civilizationRuin(placement.eventCardId);
     if (ruin && placement.visibility.scope==='public') {
       const attackCards=participant.attackCards?.filter(c=>{
@@ -401,7 +418,7 @@ export function getTotalPowerBreakdowns(
   const starter = state.round.startingSeat ?? 1;
   for (const ongoing of liveOngoing(state)) {
     for (const modifier of ongoing.ruleModifiers) {
-      if (modifier.definition.rule !== "battle.totalPower") continue;
+      if (modifier.definition.rule !== "battle.totalPower" || isSuppressedSealPowerContribution(state,participant.playerId,ongoing,modifier.definition)) continue;
       const scope = node(modifier.definition.scope);
       const subjects = subjectPlayerIds(state, scope, modifier.controllerId, ongoing.sourceCardId);
       if (!subjects.includes(participant.playerId)) continue;
@@ -459,6 +476,8 @@ function buildParticipantBreakdown(
     .concat(getLocationBreakdowns(state, battlefieldId, participant))
     .concat(getExternalSkillBreakdowns(participant))
     .concat(getTerrainBreakdowns(state, battlefieldId, participant));
+  const tigerBonus=Math.min(3,tigerCount(state,participant.playerId));
+  if(tigerBonus) resolvedModifiers.push({source:'skill',label:'老虎标记',value:tigerBonus,payload:{kind:'modifier',sourceType:'skill',sourceId:'status.tiger-stamp',targetTag:'total_power'}});
   const powerBeforeTotalModifiers = resolvedModifiers.reduce((total, modifier) => total + modifier.value, participant.totalPower);
   resolvedModifiers.push(...getTotalPowerBreakdowns(state, participant, powerBeforeTotalModifiers));
   const totalModifier = resolvedModifiers.reduce((sum, modifier) => sum + modifier.value, 0);
@@ -478,7 +497,7 @@ export function deriveBattleParticipantsFromState(
   requestedPlayerIds?: readonly string[],
 ): CombatParticipantInput[] {
   return state.players
-    .filter((player) => player.status === "active" && player.locationId === battlefieldId &&
+    .filter((player) => player.status === "active" && presentInExactField(state,player.id,player.locationId,battlefieldId) &&
       (requestedPlayerIds === undefined || requestedPlayerIds.includes(player.id)))
     .map((player) => {
       const publicAttackCards = state.cards.filter((card) => {
@@ -552,9 +571,9 @@ export function deriveBattleParticipantsFromState(
       if (logicalDayForPlayer(state, player.id) === 1) {
         persistentPowerAdjustment += state.ruleOverrides?.firstLogicalDayTotalPowerAdjustmentByPlayer?.[player.id] ?? 0;
       }
-      const lowerVpAdjustment = state.ruleOverrides?.lowerVpBattleTotalPowerAdjustmentByPlayer?.[player.id];
+      const lowerVpAdjustment = roundSkillProfileSuppressed(state,player.id,'gentle_penalties') ? undefined : state.ruleOverrides?.lowerVpBattleTotalPowerAdjustmentByPlayer?.[player.id];
       if (typeof lowerVpAdjustment === 'number' && state.players.some((other) =>
-        other.id !== player.id && other.status === 'active' && other.locationId === battlefieldId && other.vp < player.vp)) {
+        other.id !== player.id && other.status === 'active' && presentInExactField(state,other.id,other.locationId,battlefieldId) && other.vp < player.vp)) {
         persistentPowerAdjustment += lowerVpAdjustment;
       }
       // Only uncompiled legacy attacks use starter-pack tags; authored instances use
@@ -619,6 +638,7 @@ function buildDefaultVpAdjustments(
   winnerPlayerIds: string[],
   competitionVpPerWinner: number,
   locationVpPerWinner: number,
+  domestic=false,
 ): VpAdjustment[] | undefined {
   if (!location || winnerPlayerIds.length === 0) {
     return undefined;
@@ -627,7 +647,7 @@ function buildDefaultVpAdjustments(
   const adjustments: VpAdjustment[] = [];
   const hooks = new Set(location.rewardHooks);
 
-  if (competitionVpPerWinner > 0 && hooks.has("competition_rewards")) {
+  if (competitionVpPerWinner > 0 && (domestic || hooks.has("competition_rewards"))) {
     for (const playerId of winnerPlayerIds) {
       adjustments.push({
         playerId,
@@ -793,7 +813,8 @@ function buildBattleResultFromRanked(
   const tied = winnerPlayerIds.length > 1;
   const runnerUp = eligible.find((participant) => participant.effectivePower < highestEligiblePower);
   const margin = challenger ? challenger.breakdown.effectivePower-highestEligiblePower : normalWinnerIds.length > 1 ? 0 : highestEligiblePower - (runnerUp?.effectivePower ?? 0);
-  const eventVpPool = getBattleVpReward(state, battlefieldId, location);
+  const domestic=workshopActive(state,battlefieldId);
+  const eventVpPool = domestic ? 0 : getBattleVpReward(state, battlefieldId, location);
   const pack = state.abilityRuntime?.pack;
   const battleEventPrintedVp = pack && Object.values(pack.cards).some(c => c.abilities.some(isScoredEventCountVpAbility))
     ? state.eventPlacements.flatMap(placement => {
@@ -805,7 +826,9 @@ function buildBattleResultFromRanked(
   const hasCompetitionReward = ranked.length > 1 &&
     location?.rewardHooks.includes("competition_rewards") === true &&
     typeof location.vpRewardRules?.competition === "number";
-  const competitionVpPool = hasCompetitionReward ? location!.vpRewardRules!.competition! : 0;
+  const situation = domestic ? situationById.get(state.currentSituationCardId ?? '') : undefined;
+  if(domestic && !situation) throw new Error('Taiga workshop requires a current known situation');
+  const competitionVpPool = domestic ? (ranked.length>1 ? situation!.mana : 0) : hasCompetitionReward ? location!.vpRewardRules!.competition! : 0;
   const hasLocationReward = location?.rewardHooks.includes("location_rewards") === true &&
     typeof location.vpRewardRules?.location === "number";
   const locationVpPool = hasLocationReward ? location!.vpRewardRules!.location! : 0;
@@ -824,14 +847,14 @@ function buildBattleResultFromRanked(
     ? locationVpPool
     : splitVpPoolPerWinner(locationVpPool, winnerPlayerIds.length);
   const defaultVpAdjustments = buildDefaultVpAdjustments(
-    location, battlefieldId, winnerPlayerIds, competitionVpPerWinner, locationVpPerWinner,
+    location, battlefieldId, winnerPlayerIds, competitionVpPerWinner, locationVpPerWinner, domestic,
   );
   const remoteOperationVpAdjustment = winnerPlayerIds.flatMap(playerId => {
     const delta = declaredWinVpBonus(state, playerId, battlefieldId);
     return delta === undefined ? [] : [{ playerId, delta, source: "battle_vp" as const, label: "basic.preparation.win_bonus" }];
   });
 
-  const vpAdjustments = [...(defaultVpAdjustments ?? []), ...remoteOperationVpAdjustment];
+  const vpAdjustments = [...(defaultVpAdjustments ?? []).filter(row => row.source !== "competition_vp" || !danHonorSuppresses(state, row.playerId, battlefieldId)), ...remoteOperationVpAdjustment];
   // A3: immunity to assigned 【败北】 does not suppress ordinary battle-loss facts.
 
   return {
@@ -968,14 +991,20 @@ export function resolveBattlefield(
     if (state.abilityRuntime?.responseWindows.length || state.abilityRuntime?.pendingDecision || state.abilityRuntime?.hostRequests.length)
       return {nextState:state,appliedLogEntries:[]};
   }
-  if (!input.participants && state.players.filter(p=>p.status==='active' && p.locationId===input.battlefieldId).length>1) {
+  if (!input.participants && state.players.filter(p=>p.status==='active' && presentInExactField(state,p.id,p.locationId,input.battlefieldId)).length>1) {
     enterAlteraOrbitalStrike(state,input.battlefieldId);
     if (state.abilityRuntime?.responseWindows.length || state.abilityRuntime?.pendingDecision || state.abilityRuntime?.hostRequests.length)
       return {nextState:state,appliedLogEntries:[]};
   }
   const merger=activeMoonMerge(state);
   const members=merger && groupedAt(state,merger.other,input.battlefieldId) ? [merger.other,"moon_holy_grail" as const] : [input.battlefieldId];
-  const participants = input.participants ?? members.flatMap(field=>deriveBattleParticipantsFromState(state,field));
+  // In a merged battlefield derive one row per seat. If both bodies are
+  // present, take the original body's row (its terrain remains authoritative).
+  const participantRows = input.participants ? [] : members.flatMap(field=>deriveBattleParticipantsFromState(state,field).map(row=>({field,row})));
+  const participants = input.participants ?? participantRows.filter(({field,row})=>{
+    const primary=state.players.find(p=>p.id===row.playerId)?.locationId;
+    return !primary || !members.includes(primary) || primary===field;
+  }).map(({row})=>row);
   const weakness=prepareOkitaWeakness(state,input,participants);
   state=weakness.state;
   const returnSilenceSource = returnSilenceSources(state).find(({ playerId }) =>

@@ -26,8 +26,8 @@
       "name": "天体科学",
       "cardType": "master_skill",
       "printedText": "天体科学-你拥有【迦勒底亚斯】。无论抵达-当你首次战败后的回合结束时，激活【特里斯墨吉斯忒斯之殇】。",
-      "cardFace": { "cost": 0, "basePower": 0 },
-      "playTiming": { "phase": "action", "window": "controller_play_card_window" },
+      "cardFace": {},
+      "playTiming": { "mode": "ability_only" },
       "playRequirements": [],
       "abilities": [
         {
@@ -54,8 +54,8 @@
       "name": "迦勒底亚斯",
       "cardType": "master_skill",
       "printedText": "事务剪定-你可以查看局势牌堆底和事件牌堆底。每回合限一次，当一张属于原局势或事件牌堆的非高潮局势或事件牌被展示后将要生效前，你可以将其与相应牌堆底的牌调换。",
-      "cardFace": { "cost": 0, "basePower": 0 },
-      "playTiming": { "phase": "action", "window": "controller_play_card_window" },
+      "cardFace": {},
+      "playTiming": { "mode": "ability_only" },
       "playRequirements": [],
       "abilities": [
         {
@@ -84,8 +84,8 @@
       "name": "特里斯墨吉斯忒斯之殇",
       "cardType": "master_skill",
       "printedText": "魂离神引-你的合计威力+X，X为此牌被激活时的回合数的一半（向上取整）。当你战败后，你失去魂离神引并获得归寂。归寂-你必须部署于战场，你的战斗阶段开始时，令所有与你位于同一战场的玩家【败北】，然后移除此牌。",
-      "cardFace": { "cost": 0, "basePower": 0 },
-      "playTiming": { "phase": "action", "window": "controller_play_card_window" },
+      "cardFace": {},
+      "playTiming": { "mode": "ability_only" },
       "playRequirements": [],
       "abilities": [
         {

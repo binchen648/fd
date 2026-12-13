@@ -93,6 +93,13 @@ export type UnifiedVfxEvent =
       label?: string;
     }
   | {
+      kind: 'card_zone_route';
+      eventId: string;
+      fromRect: MicroVfxRect;
+      toRect: MicroVfxRect;
+      label: string;
+    }
+  | {
       kind: 'card_return';
       eventId: string;
       fromRect: MicroVfxRect;
@@ -303,6 +310,17 @@ export class VfxDispatcher {
           id: event.eventId,
           kind: 'stage',
           isFaceDown: event.isFaceDown,
+          label: event.label,
+          fromRect: event.fromRect,
+          toRect: event.toRect,
+        });
+        return this.anim.isEnabled();
+
+      case 'card_zone_route':
+        this.anim.enqueueCardFlight({
+          id: event.eventId,
+          kind: 'route',
+          isFaceDown: true,
           label: event.label,
           fromRect: event.fromRect,
           toRect: event.toRect,

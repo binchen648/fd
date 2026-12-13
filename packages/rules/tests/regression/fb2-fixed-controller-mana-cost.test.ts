@@ -1,3 +1,4 @@
+import { referenceSevenMasters } from '../acceptance/seven-roster-test-helpers';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -29,7 +30,7 @@ function fixedCostAbility(): AuthoringAbility {
 }
 
 function prepareMaiya() {
-  const session = createMatchSession({ seed: 20260916, humanPlayerIds: ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7'] });
+  const session = createMatchSession({ startingMasterIds: referenceSevenMasters, seed: 20260916, humanPlayerIds: ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7'] });
   const pairing = session.pairings.find((candidate) => candidate.master.id === 'master.maiya')!;
   const player = session.state.players.find((candidate) => candidate.id === pairing.playerId)!;
   player.locationId = 'recon';
@@ -45,7 +46,7 @@ function prepareMaiya() {
 }
 
 function prepareVolumen(mana = 5) {
-  const session = createMatchSession({ seed: 20260916, humanPlayerIds: ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7'] });
+  const session = createMatchSession({ startingMasterIds: referenceSevenMasters, seed: 20260916, humanPlayerIds: ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7'] });
   const pairing = session.pairings.find((candidate) => candidate.master.id === 'master.kayneth')!;
   const player = session.state.players.find((candidate) => candidate.id === pairing.playerId)!;
   player.mana = mana;

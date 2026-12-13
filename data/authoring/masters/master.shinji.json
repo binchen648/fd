@@ -25,8 +25,8 @@
       "name": "吸魔命令",
       "cardType": "master_skill",
       "printedText": "进入深山町时，获得1点魔力。",
-      "cardFace": { "cost": 0, "basePower": 0 },
-      "playTiming": { "phase": "action", "window": "controller_play_card_window" },
+      "cardFace": {},
+      "playTiming": { "mode": "ability_only" },
       "playRequirements": [],
       "abilities": [
         {
@@ -45,8 +45,8 @@
       "name": "无用之人",
       "cardType": "master_skill",
       "printedText": "开局获得【伪臣之书】。",
-      "cardFace": { "cost": 0, "basePower": 0 },
-      "playTiming": { "phase": "action", "window": "controller_play_card_window" },
+      "cardFace": {},
+      "playTiming": { "mode": "ability_only" },
       "playRequirements": [],
       "abilities": [
         {
@@ -65,8 +65,8 @@
       "name": "小丑",
       "cardType": "master_skill",
       "printedText": "当你战败时，失去一枚令咒。",
-      "cardFace": { "cost": 0, "basePower": 0 },
-      "playTiming": { "phase": "action", "window": "controller_play_card_window" },
+      "cardFace": {},
+      "playTiming": { "mode": "ability_only" },
       "playRequirements": [],
       "abilities": [
         {
@@ -85,8 +85,8 @@
       "name": "伪臣之书",
       "cardType": "master_skill",
       "printedText": "当间桐樱在场时：当你第一次失去所有令咒时，在该回合结束时，将从者替换为一个随机的，未被使用的从者。重新获得3令咒。 当间桐樱不在场时：当你第一次失去所有令咒时，在该回合结束时，将你的御主替换为【间桐樱】。重置你的魔力，获得2令咒，保持战果不变。",
-      "cardFace": { "cost": 0, "basePower": 0 },
-      "playTiming": { "phase": "action", "window": "controller_play_card_window" },
+      "cardFace": {},
+      "playTiming": { "mode": "ability_only" },
       "playRequirements": [],
       "abilities": [
         {

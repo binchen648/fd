@@ -1,3 +1,4 @@
+import { referenceSevenMasters } from '../acceptance/seven-roster-test-helpers';
 import { expect, it } from 'vitest';
 import { createMatchSession, restoreMatchSession } from '../../src/match-session';
 import { afterKiritsuguSetup } from '../../src/__tests__/kiritsugu-fixture-opening';
@@ -15,6 +16,7 @@ const ids = Array.from({ length: 7 }, (_, i) => 'p' + (i + 1));
 function board() {
   const m = afterKiritsuguSetup(createMatchSession({
     ...cfg,
+    startingMasterIds: referenceSevenMasters,
     seed: 20261207,
     humanPlayerIds: ids,
     startingServantIds: ['servant.gil', 'servant.diarmuid', 'servant.anastasia', 'servant.jaguarman', 'servant.angra', 'servant.enkidu', hero],

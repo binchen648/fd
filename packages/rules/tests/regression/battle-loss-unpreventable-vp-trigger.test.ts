@@ -113,6 +113,11 @@ describe('P3-B21 unpreventable battle-loss VP trigger', () => {
     renamed.ruleModifiers[0]!.id = 'renamed-prevention-exception';
     expect(rules.isBattleLossUnpreventableVpTriggerSemantic(renamed)).toBe(true);
 
+    const liveRules = JSON.parse(readFileSync('data/generated/fd-playtest-v1.content-library.json','utf8')).rules;
+    const archerEx = liveRules.cards['master.sion.skill.s7'].abilities.find((entry: AuthoringAbility) => entry.id === 'sion.s7.independent-loss');
+    expect(archerEx.effects[0].amount).toBe(-3);
+    expect(rules.isBattleLossUnpreventableVpTriggerSemantic(archerEx)).toBe(true);
+
     const wrongAmount = structuredClone(ability);
     wrongAmount.effects[0]!.amount = -4;
     expect(rules.isBattleLossUnpreventableVpTriggerSemantic(wrongAmount)).toBe(false);

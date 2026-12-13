@@ -1,3 +1,4 @@
+import { referenceSevenMasters } from '../acceptance/seven-roster-test-helpers';
 import { describe, expect, it } from 'vitest';
 
 import { createMatchSession } from '../../src/match-session';
@@ -20,7 +21,7 @@ function preparePlayerForAction(session: ReturnType<typeof createMatchSession>, 
 
 describe('RESOURCE_NUMERIC_CORE_DIRECT_ACTION', () => {
   it('routes command spell gain mana by executable semantic form and emits typed resource evidence', () => {
-    const session = createMatchSession({ seed: 20260909, humanPlayerIds: ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7'], startingServantIds: referenceSevenServants });
+    const session = createMatchSession({ startingMasterIds: referenceSevenMasters, seed: 20260909, humanPlayerIds: ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7'], startingServantIds: referenceSevenServants });
     const pairing = session.pairings.find((candidate) => candidate.master.id === 'master.gatou')!;
     preparePlayerForAction(session, pairing.playerId);
 
@@ -62,7 +63,7 @@ describe('RESOURCE_NUMERIC_CORE_DIRECT_ACTION', () => {
   });
 
   it('fails closed through MatchSession dispatch when migrated resource definitions are corrupted', () => {
-    const session = createMatchSession({ seed: 20260909, humanPlayerIds: ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7'], startingServantIds: referenceSevenServants });
+    const session = createMatchSession({ startingMasterIds: referenceSevenMasters, seed: 20260909, humanPlayerIds: ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7'], startingServantIds: referenceSevenServants });
     const pairing = session.pairings.find((candidate) => candidate.master.id === 'master.gatou')!;
     preparePlayerForAction(session, pairing.playerId);
 
@@ -91,7 +92,7 @@ describe('RESOURCE_NUMERIC_CORE_DIRECT_ACTION', () => {
   });
 
   it('routes Tomoe direct VP action from real compiled content without legacy fallback', () => {
-    const session = createMatchSession({ seed: 20260909, humanPlayerIds: ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7'], startingServantIds: referenceSevenServants });
+    const session = createMatchSession({ startingMasterIds: referenceSevenMasters, seed: 20260909, humanPlayerIds: ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7'], startingServantIds: referenceSevenServants });
     const pairing = session.pairings.find((candidate) => candidate.servant.id === 'servant.tomoe')!;
     preparePlayerForAction(session, pairing.playerId);
     const player = session.state.players.find((candidate) => candidate.id === pairing.playerId)!;

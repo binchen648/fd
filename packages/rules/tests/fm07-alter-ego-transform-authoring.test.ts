@@ -94,14 +94,16 @@ function choose(state: GameState, selectedIds: string[]) {
 }
 
 describe('P3-FM07 exact ten-member Alter Ego transform migration', () => {
-  it('contains exactly the ten authorized minimal archives with locked owner/static identity', () => {
+  it('preserves the ten exact migrated identities alongside explicitly integrated cards', () => {
     expect(new Set(members.map(([, cardId]) => cardId)).size).toBe(10);
     for (const [ownerId, cardId, ownerType, expectedClass, legacyId, typeLabel] of members) {
       const raw = readArchive(ownerId, ownerType);
       expect(raw.id).toBe(ownerId);
       expect(raw.class).toBe(expectedClass);
-      expect(raw.cards).toHaveLength(1);
-      const selected = raw.cards[0];
+      const expectedIds = ownerId === 'servant.muramasa'
+        ? [cardId, 'servant.muramasa.skill.sc-muramasa-2', 'servant.muramasa.skill.sc-muramasa-1'] : [cardId];
+      expect(raw.cards.map((item: { id: string }) => item.id).sort()).toEqual([...expectedIds].sort());
+      const selected = raw.cards.find((item: { id: string }) => item.id === cardId);
       expect(selected.id).toBe(cardId);
       expect(selected.legacyId).toBe(legacyId);
       expect(selected.aliases).toContain(legacyId);

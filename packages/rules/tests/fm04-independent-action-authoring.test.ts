@@ -28,13 +28,19 @@ const family = [
 ] as const;
 
 const newMembers = family.filter(([owner]) => owner !== 'servant.tomoe');
+const production = JSON.parse(readFileSync('data/generated/fd-playtest-v1.content-library.json', 'utf8'));
 
 function sha(value: string): string {
   return createHash('sha256').update(value, 'utf8').digest('hex');
 }
 
 function readArchive(ownerId: string): any {
-  return JSON.parse(readFileSync(`data/authoring/servants/${ownerId}.json`, 'utf8'));
+  // The live Euryale archive was promoted in 1a359909. Retain the original
+  // one-card migration evidence byte-for-byte from bf6b1a15, without changing production.
+  const path = ownerId === 'servant.euryale'
+    ? 'packages/rules/tests/fixtures/fm04-euryale-archive-bf6b1a15.json'
+    : `data/authoring/servants/${ownerId}.json`;
+  return JSON.parse(readFileSync(path, 'utf8'));
 }
 
 function selectedCard(ownerId: string, cardId: string): any {
@@ -48,19 +54,29 @@ function abilityIds(cardId: string): { action: string; penalty: string } {
   return { action: `${suffix}.independent-action`, penalty: `${suffix}.penalty-on-defeat` };
 }
 
-function setupAtalanta(phase: 'action' | 'battle', vp: number): { state: GameState; sourceId: string; actionId: string; penaltyId: string } {
+function setupAtalanta(phase: 'action' | 'battle', vp: number, compiledProduct = false): { state: GameState; sourceId: string; actionId: string; penaltyId: string } {
   const ownerId = 'servant.atalanta';
   const cardId = 'servant.atalanta.skill.sc-atalanta-3';
   const archive = readArchive(ownerId);
-  const pack = rules.loadAuthoringJson(archive);
-  expect(pack.report).toEqual([]);
+  const pack = compiledProduct ? structuredClone(production.rules) as ReturnType<typeof rules.loadAuthoringJson>
+    : rules.loadAuthoringJson(archive);
+  expect(pack.report ?? []).toEqual([]);
+  pack.cards['fixture.fm04.opponent-heavy-attack'] = {
+    ...pack.cards[cardId]!, id: 'fixture.fm04.opponent-heavy-attack',
+    name: 'Deterministic opponent attack', cardType: 'basic_attack',
+    cardFace: { cost: 0, basePower: 12, attributes: ['力量'] }, playRequirements: [], abilities: [],
+  };
   const state = createSeededGameState({ activeSeats: [1, 2] });
   state.cards = [];
-  state.round.activePhase = phase;
+  state.round.activePhase = 'action';
   state.round.prioritySeat = 1;
   state.players[0]!.servantCardId = ownerId;
   state.players[0]!.vp = vp;
+  state.players[0]!.mana = 12;
   state.players[1]!.vp = 0;
+  state.players[0]!.locationId = state.players[1]!.locationId = 'shinto';
+  state.eventPlacements = [];
+  state.currentSituationModifiers = [];
   rules.initializeAbilityRuntime(state, pack, { seed: 20260916 });
   const sourceId = 'fm04-atalanta-source';
   state.cards.push({
@@ -68,11 +84,21 @@ function setupAtalanta(phase: 'action' | 'battle', vp: number): { state: GameSta
     definitionId: cardId,
     ownerPlayerId: 'p1',
     controllerPlayerId: 'p1',
-    zone: 'field',
-    visibility: { scope: 'public' },
+    zone: 'skill',
+    visibility: { scope: 'owner_only', ownerPlayerId: 'p1' },
   });
-  state.abilityRuntime!.cardState[sourceId] = { active: true, faceDown: false, playedRound: state.round.roundNumber };
-  const ids = abilityIds(cardId);
+  expect(rules.dispatchAbilityCommand(state, 'p1', { type: 'play_card', cardInstanceId: sourceId }).ok).toBe(true);
+  expect(state.abilityRuntime!.attackPlayFacts).toContainEqual(expect.objectContaining({ instanceId: sourceId }));
+  state.round.activePhase = phase;
+  const foeId = 'fm04-opponent-heavy-attack';
+  state.cards.push({
+    instanceId: foeId, definitionId: 'fixture.fm04.opponent-heavy-attack',
+    ownerPlayerId: 'p2', controllerPlayerId: 'p2', zone: 'attack_area', visibility: { scope: 'public' },
+  });
+  state.abilityRuntime!.cardState[foeId] = { active: true, faceDown: false, playedRound: state.round.roundNumber };
+  const ids = compiledProduct
+    ? { action: cardId + '.gain-vp', penalty: cardId + '.loss-penalty' }
+    : abilityIds(cardId);
   return { state, sourceId, actionId: ids.action, penaltyId: ids.penalty };
 }
 
@@ -153,8 +179,21 @@ describe('P3-FM04 exact Archer Independent Action migration', () => {
     }
   });
 
-  it('runs newly migrated Atalanta through legal first-half +3 VP and unpreventable post-loss -5 VP', () => {
-    const actionSetup = setupAtalanta('action', 1);
+  it('tracks the admitted Euryale separately from the frozen archive', () => {
+    const id = 'servant.euryale.skill.sc-euryale-1';
+    const current = production.rules.cards[id];
+    expect(sha(production.cards.find((card: { id: string; printedText: string }) => card.id === id).printedText))
+      .toBe(FULL_TEXT_SHA);
+    expect(current.playRequirements).toEqual([
+      { type: 'skill_zone_mana_at_least', value: 8 }, { type: 'controller_seat_in_first_half' },
+    ]);
+    expect(current.abilities.map((ability: { id: string }) => ability.id))
+      .toEqual([id + '.gain-vp', id + '.loss-penalty']);
+    expect(rules.isBattleLossUnpreventableVpTriggerSemantic(current.abilities[1])).toBe(true);
+  });
+
+  it.each([false, true])('runs Atalanta first-half +3 VP and trusted, unpreventable post-loss -5 VP (product=%s)', compiledProduct => {
+    const actionSetup = setupAtalanta('action', 1, compiledProduct);
     const legal = rules.getLegalActions(actionSetup.state, 'p1').find((candidate) =>
       candidate.type === 'activate_ability' && candidate.cardInstanceId === actionSetup.sourceId && candidate.abilityId === actionSetup.actionId);
     expect(legal).toBeDefined();
@@ -164,14 +203,19 @@ describe('P3-FM04 exact Archer Independent Action migration', () => {
       type: 'victory_points_adjusted', playerId: 'p1', abilityId: actionSetup.actionId, delta: 3, before: 1, after: 4,
     }));
 
-    const lossSetup = setupAtalanta('battle', 7);
+    const lossSetup = setupAtalanta('battle', 7, compiledProduct);
     lossSetup.state.abilityRuntime!.preventEffects = true;
     rules.processAbilityEvent(lossSetup.state, lossEvent());
-    expect(lossSetup.state.players[0]!.vp).toBe(2);
-    expect(lossSetup.state.abilityRuntime!.events).toContainEqual(expect.objectContaining({
+    expect(lossSetup.state.players[0]!.vp).toBe(7); // A caller-supplied result is not a scored battle.
+    const result = rules.stepGameLoop(lossSetup.state).nextState;
+    expect(Object.values(result.abilityRuntime!.trustedBattleResultSnapshots ?? {})).toContainEqual(
+      expect.objectContaining({ winners: ['p2'], loserIds: ['p1'] }),
+    );
+    expect(result.players[0]!.vp).toBe(2);
+    expect(result.abilityRuntime!.events).toContainEqual(expect.objectContaining({
       type: 'victory_points_adjusted', playerId: 'p1', abilityId: lossSetup.penaltyId,
       delta: -5, before: 7, after: 2, unpreventable: true,
     }));
-    expect(lossSetup.state.abilityRuntime!.events.some((event) => event.type === 'effect_prevented' && event.abilityId === lossSetup.penaltyId)).toBe(false);
+    expect(result.abilityRuntime!.events.some((event) => event.type === 'effect_prevented' && event.abilityId === lossSetup.penaltyId)).toBe(false);
   });
 });

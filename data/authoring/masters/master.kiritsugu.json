@@ -27,14 +27,8 @@
       "name": "魔术师杀手",
       "cardType": "master_skill",
       "printedText": "游戏开始时，将你牌库的一张牌替换为【起源弹】。",
-      "cardFace": {
-        "cost": 0,
-        "basePower": 0
-      },
-      "playTiming": {
-        "phase": "action",
-        "window": "controller_play_card_window"
-      },
+      "cardFace": {},
+      "playTiming": { "mode": "ability_only" },
       "playRequirements": [],
       "abilities": [
         {
@@ -90,14 +84,8 @@
       "name": "固有时制御",
       "cardType": "master_skill",
       "printedText": "行动阶段：暗置打出一张牌，然后抽一张牌。",
-      "cardFace": {
-        "cost": 0,
-        "basePower": 0
-      },
-      "playTiming": {
-        "phase": "action",
-        "window": "controller_play_card_window"
-      },
+      "cardFace": {},
+      "playTiming": { "mode": "ability_only" },
       "playRequirements": [],
       "abilities": [
         {
@@ -155,14 +143,8 @@
       "name": "四倍速",
       "cardType": "master_skill",
       "printedText": "战斗阶段：关闭一张你激活的攻击，然后激活一张你暗置的【起源弹】。",
-      "cardFace": {
-        "cost": 0,
-        "basePower": 0
-      },
-      "playTiming": {
-        "phase": "action",
-        "window": "controller_play_card_window"
-      },
+      "cardFace": {},
+      "playTiming": { "mode": "ability_only" },
       "playRequirements": [],
       "abilities": [
         {
@@ -350,15 +332,142 @@
           "path": "D:/fd/workspaces/fate-domination-ui-redesign/src/content/generated/legacy-content.json"
         }
       ]
-    }
-  ],
-  "excludedCards": [
+    },
     {
       "id": "master.kiritsugu.skill.ascension",
       "name": "冷血杀手",
-      "reason": "user_scope_excluded_ascension"
+      "cardType": "master_skill",
+      "owner": {
+        "type": "master",
+        "id": "master.kiritsugu"
+      },
+      "initialPlacement": "outside_game",
+      "ascensionSkill": true,
+      "printedText": "解锁此技能后立刻移除你弃牌堆中的2张牌并将2张游戏外的起源弹加入手牌。",
+      "cardFace": {},
+      "playTiming": {
+        "mode": "ability_only"
+      },
+      "playRequirements": [],
+      "abilities": [
+        {
+          "id": "kiritsugu.ascension.cold-blooded-killer",
+          "kind": "forced_trigger",
+          "printedClause": "解锁此技能后立刻移除你弃牌堆中的2张牌并将2张游戏外的起源弹加入手牌。",
+          "activation": {
+            "trigger": "after_master_ascension_unlocked"
+          },
+          "conditions": [
+            {
+              "type": "source_owned"
+            },
+            {
+              "type": "event_source_card_is_source"
+            },
+            {
+              "type": "source_card_in_zone",
+              "zone": "skill"
+            }
+          ],
+          "targets": [
+            {
+              "id": "remaining_discard",
+              "type": "card_instance",
+              "scope": {
+                "zone": "discard",
+                "owner": "controller",
+                "controller": "self"
+              },
+              "count": {
+                "min": 0,
+                "max": 1
+              },
+              "selection": "all"
+            },
+            {
+              "id": "discard_pair",
+              "type": "card_instance",
+              "scope": {
+                "zone": "discard",
+                "owner": "controller",
+                "controller": "self"
+              },
+              "count": {
+                "min": 2,
+                "max": 2
+              }
+            }
+          ],
+          "effects": [
+            {
+              "type": "branch",
+              "branches": [
+                {
+                  "if": {
+                    "type": "lte",
+                    "left": {
+                      "op": "count_cards",
+                      "zone": "discard",
+                      "owner": "controller",
+                      "constraints": []
+                    },
+                    "right": {
+                      "op": "const",
+                      "value": 1
+                    }
+                  },
+                  "then": [
+                    {
+                      "type": "move_card",
+                      "target": "remaining_discard",
+                      "to": {
+                        "zone": "removed_from_game"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "else": [
+                    {
+                      "type": "move_card",
+                      "target": "discard_pair",
+                      "to": {
+                        "zone": "removed_from_game"
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "create_card",
+              "cardId": "master.kiritsugu.deck.origin-bullet",
+              "count": 2,
+              "to": {
+                "zone": "hand"
+              }
+            }
+          ],
+          "limit": {
+            "type": "per_game",
+            "uses": 1,
+            "scope": "this_card"
+          },
+          "execution": {
+            "mode": "automatic"
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "type": "original_card_image",
+          "path": "D:/fd/chm-extract/图包/ScreenShot_2025-10-29_215437_375.png",
+          "imageIndex": 3
+        }
+      ]
     }
   ],
+  "excludedCards": [],
   "adapterNotes": [
     "升华技按用户规则排除。"
   ]

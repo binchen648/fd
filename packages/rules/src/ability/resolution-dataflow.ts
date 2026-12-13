@@ -1,6 +1,8 @@
+import { hasFounder } from './zouken-seal-substitution';
 import { isPaidBattleCoVictory } from './battle-co-victory';
 import { recordFirstActivationRound } from './first-activation-value';
 import {releaseTerrain} from './terrain-state';
+import { selectorPlayerIds } from './interpreter';
 import { hasTemporaryServantConcealment } from './owner-self-mechanics';
 import type { GameState, PlayerState } from '../schema/game';
 import type { LocationId } from '../schema/location';
@@ -350,6 +352,10 @@ export interface AbilityResolutionContext {
 }
 
 export interface AbilityResolutionHooks {
+  /** Observe each VP write boundary on the transaction working state, never the committed input. */
+  observeVictoryPoints?: (state: GameState) => void;
+  adjustVictoryPointAward?: (state: GameState, playerId: string, amount: number) => number;
+  payMana?: (state:GameState,playerId:PlayerId,amount:number,effectId:string)=>number;
   canAffectPlayer?: (state: GameState, targetId: string, controllerId: string) => boolean;
   movePlayer?: (input: { state: GameState; playerId: PlayerId; targetId: string; toLocationId: string }) => { fromLocationId: string; toLocationId: string; movedCount: number; emittedEventIds: string[] };
   playSelectedCards?: (input: { state: GameState; playerId: PlayerId; cardInstanceIds: string[]; faceDown: boolean }) => { playedCount: number };
@@ -364,6 +370,7 @@ export type ValueExpression =
 export type TargetExpression =
   | { expr: 'player_ids'; ids: PlayerId[] }
   | { expr: 'same_battlefield_opponents' }
+  | { expr: 'current_combat_opponents' }
   | { expr: 'binding_field'; binding: string; field: string; valueType: 'player_ids' };
 
 export type ConditionExpression =
@@ -1058,7 +1065,7 @@ function validateTargetExpression(
   issues: DataFlowIssue[],
   path: string,
 ): void {
-  if (expression.expr === 'player_ids' || expression.expr === 'same_battlefield_opponents') return;
+  if (expression.expr === 'player_ids' || expression.expr === 'same_battlefield_opponents' || expression.expr === 'current_combat_opponents') return;
   validateBindingField(expression.binding, expression.field, 'player_ids', expression.valueType, available, unsafeBranchBindings, issues, path);
 }
 
@@ -2042,6 +2049,7 @@ function closeSourceCard(
     if (isCardCloseForbidden(transaction.workingState, source.instanceId)) {
       throw new ResolutionRuntimeError('card_close_forbidden', 'Close source card is forbidden by a live rule modifier.');
     }
+    if (runtime.logicalDayCounterArms) delete runtime.logicalDayCounterArms[source.instanceId];
     state.active = false;
     state.faceDown = false;
   }
@@ -2072,11 +2080,14 @@ function adjustVictoryPoints(
   transaction: AbilityResolutionTransaction,
   effect: Extract<ResolutionEffectNode, { type: 'adjust_victory_points' }>,
 ): KnownEffectResult {
+  transaction.context.hooks.observeVictoryPoints?.(transaction.workingState);
   const amount = evaluateIntegerAmount(transaction, effect.amount, 'adjust_victory_points');
   const player = findPlayer(transaction.workingState, transaction.context.controllerId);
   const before = player.vp;
-  const effectiveAmount = amount > 0 && isLocationResourceGainForbidden(transaction.workingState, player.id, 'vp') ? 0 : amount;
+  const effectiveAmount = amount > 0 && isLocationResourceGainForbidden(transaction.workingState, player.id, 'vp') ? 0 :
+    (transaction.context.hooks.adjustVictoryPointAward?.(transaction.workingState, player.id, amount) ?? amount);
   player.vp = Math.max(0, before + effectiveAmount);
+  transaction.context.hooks.observeVictoryPoints?.(transaction.workingState);
   const actualAmount = player.vp - before;
   const eventId = `${transaction.context.resolutionId}.${effect.id}.vp_adjusted`;
   transaction.emittedEvents.push(resourceEvent(transaction, eventId, 'victory_points_adjusted', player.id, 'victory_points', actualAmount, before, player.vp));
@@ -2180,10 +2191,13 @@ function payMana(
       emittedEventIds: [],
     };
   }
-  if (amount > before) throw new ResolutionRuntimeError('insufficient_mana', 'Cannot pay mana.');
-  spendMana(transaction.workingState, player.id, amount);
+  const hook=transaction.context.hooks.payMana;
+  if (!hook&&amount > before) throw new ResolutionRuntimeError('insufficient_mana', 'Cannot pay mana.');
+  let own=amount;
+  if(hook)own=hook(transaction.workingState,player.id,amount,effect.id);
+  else spendMana(transaction.workingState, player.id, amount);
   const eventId = `${transaction.context.resolutionId}.${effect.id}.mana_paid`;
-  transaction.emittedEvents.push(resourceEvent(transaction, eventId, 'mana_paid', player.id, 'mana', -amount, before, player.mana));
+  transaction.emittedEvents.push(resourceEvent(transaction, eventId, 'mana_paid', player.id, 'mana', -own, before, player.mana));
   return {
     effectId: effect.id,
     effectType: 'pay_mana',
@@ -2201,6 +2215,17 @@ function adjustCommandSeals(
   const amount = evaluateIntegerAmount(transaction, effect.amount, 'adjust_command_seals');
   const player = findPlayer(transaction.workingState, transaction.context.controllerId) as PlayerState & { commandSpells?: number };
   const before = Number(player.commandSpells ?? 3);
+  if (amount > 0 && hasFounder(transaction.workingState, player.id)) {
+    if (!Number.isSafeInteger(amount * 4)) throw new ResolutionRuntimeError('invalid_amount','Converted mana amount is not a safe integer.');
+    const manaResult = adjustMana(transaction, {type:'adjust_mana', player:'controller', id:effect.id, amount:amount * 4});
+    // The requested seal grant was replaced: seal-count bindings and listeners must still see zero.
+    return {
+      effectId:effect.id, effectType:'adjust_command_seals', status:manaResult.status,
+      affectedEntities:manaResult.affectedEntities,
+      payload:{playerId:player.id,requestedAmount:amount,actualAmount:0,before,after:before,...(effect.directive?{directive:effect.directive}:{})},
+      emittedEventIds:manaResult.emittedEventIds,
+    };
+  }
   const after = before + amount;
   if (!Number.isSafeInteger(before) || !Number.isSafeInteger(after) || after < 0) {
     throw new ResolutionRuntimeError('insufficient_command_seals', 'Command seal adjustment would go below zero.');
@@ -2299,6 +2324,12 @@ function evaluateIntegerAmount(transaction: AbilityResolutionTransaction, expres
 
 function evaluateTargets(transaction: AbilityResolutionTransaction, expression: TargetExpression): PlayerId[] {
   if (expression.expr === 'player_ids') return expression.ids;
+  if (expression.expr === 'current_combat_opponents') {
+    const { controllerId, sourceCardId, abilityId, variables, selections } = transaction.context;
+    const players = selectorPlayerIds(transaction.workingState, { controllerId, sourceCardId, abilityId, variables, selections },
+      'battle_participants_at_current_battlefield') ?? [];
+    return players.includes(controllerId) ? players.filter(playerId => playerId !== controllerId) : [];
+  }
   if (expression.expr === 'same_battlefield_opponents') {
     const controller = findPlayer(transaction.workingState, transaction.context.controllerId);
     return transaction.workingState.players
@@ -2662,6 +2693,7 @@ function coerceTargetExpression(value: unknown, path: string, issues: DataFlowIs
     };
   }
   if (expression?.expr === 'same_battlefield_opponents') return { expr: 'same_battlefield_opponents' };
+  if (expression?.expr === 'current_combat_opponents') return { expr: 'current_combat_opponents' };
   if (expression?.expr === 'binding_field') {
     return {
       expr: 'binding_field',

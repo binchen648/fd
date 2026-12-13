@@ -1,3 +1,4 @@
+import { referenceSevenMasters } from '../acceptance/seven-roster-test-helpers';
 import {readFileSync} from 'node:fs';
 import {describe,it,expect} from 'vitest';
 import {compileLoadedPlaytestPack, loadPlaytestContentPack} from '@fd/content';
@@ -18,7 +19,7 @@ const common={conditions:[],targets:[],cost:[],effects:[],creates:[],ruleModifie
 function setup(){
   // This fixture replaces the live cards/runtime, but keeps MatchSession's opening replay.
   // Keep the pre-admission participants instead of changing them on roster expansion.
-  const session=createMatchSession({seed:20261118, startingServantIds:[
+  const session=createMatchSession({ startingMasterIds: referenceSevenMasters,seed:20261118, startingServantIds:[
     'servant.baobhan','servant.molay','servant.robin','servant.ozymandias','servant.arthur','servant.anastasia','servant.boudica',
   ]});
   const state=session.state;

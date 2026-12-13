@@ -1,3 +1,4 @@
+import { referenceSevenMasters, referenceSevenServants } from '../acceptance/seven-roster-test-helpers';
 import { describe, expect, it } from 'vitest';
 import * as rules from '../../src/index';
 
@@ -57,7 +58,7 @@ describe('A-PROD-PASSIVE-TIMING (B9-01, B9-09, PASSIVE-SOURCE-ACTIVE-01/02)', ()
     const loaded = rules.loadAuthoringJson(archive);
     expect(loaded.report.filter(r => r.status === 'unsupported')).toEqual([]);
 
-    const session = rules.createMatchSession({ seed: 20261201, humanPlayerId: 'p1', humanPlayerIds: ['p1', 'p2'], restorePackKind: 'trusted_authoring_fixture' });
+    const session = rules.createMatchSession({ seed: 20261201, startingMasterIds: referenceSevenMasters, startingServantIds: referenceSevenServants, humanPlayerId: 'p1', humanPlayerIds: ['p1', 'p2'], restorePackKind: 'trusted_authoring_fixture' });
     const state = session.state;
     const basePack = state.abilityRuntime!.pack;
     state.players[0]!.servantCardId = 'servant.ibaraki';

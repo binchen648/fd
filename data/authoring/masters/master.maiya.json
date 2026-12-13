@@ -27,14 +27,8 @@
       "name": "军旅",
       "cardType": "master_skill",
       "printedText": "你拥有【援护射击】。前哨阶段：若你不位于战场，花费2点魔力，将【援护射击】加入一名其他玩家的攻击，回合结束时令其返回你的技能区。若如此做，你本回合无法成为战斗的胜者。",
-      "cardFace": {
-        "cost": 0,
-        "basePower": 0
-      },
-      "playTiming": {
-        "phase": "action",
-        "window": "controller_play_card_window"
-      },
+      "cardFace": {},
+      "playTiming": { "mode": "ability_only" },
       "playRequirements": [],
       "abilities": [
         {

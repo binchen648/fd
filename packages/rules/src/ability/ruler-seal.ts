@@ -31,6 +31,7 @@ function containsNodeType(value: unknown, types: Set<string>): boolean {
   return types.has(str(record.type)) || Object.values(record).some((entry) => containsNodeType(entry, types));
 }
 
+export const SION_RULER_GRANT = 'sion.s14.ruler';
 export const BISHAMONTEN_SEAL_GRANT = 'sc-kagetora-1.grant-ruler-seal';
 export const BISHAMONTEN_SEAL_TARGET = 'battle_loser_without_source_ruler_seal';
 export const BISHAMONTEN_SEAL_CARD = 'servant.kagetora.extra.ruler-seal';
@@ -136,6 +137,6 @@ export function isLeastBoundSelection(state: GameState, issuerPlayerId: PlayerId
 
 export function unspentRulerSealBindings(state: GameState, issuerPlayerId: PlayerId, boundPlayerId?: PlayerId, holderCommandsGrantor = false): RulerSealBinding[] {
   return (state.abilityRuntime?.rulerSealBindings ?? []).filter((binding) => !binding.spent && binding.issuerPlayerId!==binding.boundPlayerId && binding.issuerPlayerId === issuerPlayerId &&
-    (binding.abilityId === BISHAMONTEN_SEAL_GRANT) === holderCommandsGrantor &&
+    binding.abilityId!==SION_RULER_GRANT && (binding.abilityId === BISHAMONTEN_SEAL_GRANT) === holderCommandsGrantor &&
     (boundPlayerId === undefined || binding.boundPlayerId === boundPlayerId));
 }

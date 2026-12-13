@@ -1,5 +1,5 @@
 import { brynMultiplier } from './brynhildr-bond';
-import { retainedAttackAttributes } from './interpreter';
+import { retainedAttackAttributes, retainedSionTerritoryValues } from './interpreter';
 import { conditionalRevealedSourceAttributes } from './revealed-card-mechanics';
 import { isActiveCardSource } from '../core/card-source-state';
 import { effectiveCardDefinition } from './temporary-attacks';
@@ -55,7 +55,9 @@ export function clearTransientCardTransformState(state: GameState, cardInstanceI
   if (!cardState) return;
   delete cardState.reversed;
   delete cardState.attributeOverrides;
-  delete cardState.values;
+  const retained = retainedSionTerritoryValues(state, cardInstanceId);
+  if (retained) cardState.values = retained;
+  else delete cardState.values;
   if (state.abilityRuntime) state.abilityRuntime.ongoingEffects = state.abilityRuntime.ongoingEffects.filter(o =>
     o.sourceCardId !== cardInstanceId || !o.ruleModifiers.some(m => m.definition.rule === 'card.attributes' ||
       ['attack.basePower','attack.currentPower'].includes(String(m.definition.rule)) && m.definition.operation === 'multiply'));

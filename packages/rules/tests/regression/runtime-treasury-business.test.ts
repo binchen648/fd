@@ -1,3 +1,4 @@
+import { referenceSevenMasters, referenceSevenServants } from '../acceptance/seven-roster-test-helpers';
 import {readFileSync} from 'node:fs';
 import {describe,it,expect} from 'vitest';
 import {createMatchSession} from '../../src/match-session';
@@ -11,7 +12,7 @@ const id='servant.kinggil.skill.sc-kinggil-2';
 const action=id+'.discard-attributes',combat=id+'.double-current-power';
 const treasuryArchive = {...archive, cards: archive.cards.filter((card: {id: string}) => card.id === id), characters: []};
 function setup(failing=false){
- const session=createMatchSession({seed:20260907}),s=session.state,canonical=s.abilityRuntime!.pack,input=structuredClone(treasuryArchive);
+ const session=createMatchSession({seed:20260907,startingMasterIds:referenceSevenMasters,startingServantIds:referenceSevenServants}),s=session.state,canonical=s.abilityRuntime!.pack,input=structuredClone(treasuryArchive);
  if(failing)input.cards.find((c:any)=>c.id===id).abilities.find((a:any)=>a.id===action).effects.push({type:'pay_mana',amount:999});
  const loaded=loadAuthoringJson(input);expect(loaded.report).toEqual([]);
  const materials=loadAuthoringJson({schemaVersion:'fd-card-authoring-v1',id:'fixture.treasury',name:'disclosed materials',cards:[['力量','力量'],['魔术']].map((attributes,i)=>({id:'fixture.material.'+i,name:'material',cardType:'basic_attack',cardFace:{cost:0,basePower:1,attributes},playTiming:{phase:'action',window:'controller_play_card_window'},playRequirements:[],abilities:[]}))});expect(materials.report).toEqual([]);

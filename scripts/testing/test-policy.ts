@@ -90,6 +90,10 @@ export const runtimeTestFiles = [
   'packages/rules/tests/regression/card-action-play.test.ts',
   'packages/rules/tests/regression/card-zone-core-direct-action.test.ts',
   'packages/rules/tests/regression/complex-skills-regression.test.ts',
+  // These exercise MatchRoom/MatchSession with durable or signed restore.
+  'packages/rules/tests/regression/carmilla-deployment-choice.test.ts',
+  'packages/rules/tests/regression/carmilla-vampirism.test.ts',
+  'packages/rules/tests/regression/preparation-upkeep-opening.test.ts',
   'packages/rules/tests/regression/fb2-alter-ego-transform.test.ts',
   'packages/rules/tests/regression/fb2-any-location-except-workshop-movement.test.ts',
   'packages/rules/tests/regression/fb2-ciel-s2-support-definition.test.ts',

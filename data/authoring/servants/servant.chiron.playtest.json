@@ -136,8 +136,7 @@
         "typeLabel": "被动"
       },
       "playTiming": {
-        "phase": "action",
-        "window": "controller_play_card_window"
+        "mode": "ability_only"
       },
       "playRequirements": [],
       "abilities": [

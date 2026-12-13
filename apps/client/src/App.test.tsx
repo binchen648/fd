@@ -7,6 +7,16 @@ import { createMatchRoom } from '@fd/rules/match-room';
 import { RemoteMatchRoomClient } from './state/match-room-client';
 import type { ClientRoomMessage } from '@fd/rules/match-room-protocol';
 
+vi.mock(import('@fd/rules/match-session'), async importActual => {
+  const actual = await importActual();
+  const { referenceOpeningMasterIds } = await import('./test/reference-opening-masters');
+  return {
+    ...actual,
+    createMatchSession: (config?: Parameters<typeof actual.createMatchSession>[0]) =>
+      actual.createMatchSession({ startingMasterIds: referenceOpeningMasterIds, ...config }),
+  };
+});
+
 afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();

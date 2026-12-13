@@ -1,0 +1,605 @@
+{
+  "schemaVersion": "fd-card-authoring-v1",
+  "archiveType": "master_skill_card_archive",
+  "id": "master.zouken",
+  "name": "间桐脏砚",
+  "class": "Master",
+  "publicInformation": {
+    "type": "master_package",
+    "initialMana": 10
+  },
+  "sourcePolicy": {
+    "phase3EvidenceCommit": "59f145434695d29bdd17e4cb3adc887e84182377",
+    "referenceMetadataCommit": "b2f9fa15fba07c63530bbf4612b03b8b704755f9",
+    "note": "Frozen F1/FB2-14/R39 and four CHM faces reviewed against the printed wording. Current candidate uses the actual opening, ascension, and terminal battle pathways. No physical command seal was printed."
+  },
+  "cards": [
+    {
+      "id": "master.zouken.skill.s5",
+      "aliases": [
+        "s5"
+      ],
+      "legacyId": "s5",
+      "name": "间桐家的宗主",
+      "cardType": "master_skill",
+      "owner": {
+        "type": "master",
+        "id": "master.zouken"
+      },
+      "printedText": "局势牌无法禁止你使用宝具。",
+      "cardFace": {
+        "typeLabel": "被动",
+        "attributes": []
+      },
+      "playTiming": {
+        "mode": "ability_only"
+      },
+      "playRequirements": [],
+      "abilities": [
+        {
+          "id": "master.zouken.skill.s5.game-start-rules",
+          "kind": "forced_trigger",
+          "printedClause": "局势牌无法禁止你使用宝具。",
+          "activation": {
+            "trigger": "game_start"
+          },
+          "conditions": [],
+          "targets": [],
+          "cost": [],
+          "creates": [],
+          "ruleModifiers": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "effects": [
+            {
+              "type": "install_rule_override",
+              "player": "controller",
+              "rule": "ignore_situation_play_forbid_attribute",
+              "attribute": "宝具"
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        }
+      ],
+      "phase3Evidence": {
+        "f1Commit": "59f145434695d29bdd17e4cb3adc887e84182377",
+        "f1SourceReferences": [
+          {
+            "kind": "development-image",
+            "document": "Fate_Domination-开发版",
+            "category": "master",
+            "page": "images/masters/间桐脏砚.png",
+            "locator": "master.zouken/间桐脏砚"
+          },
+          {
+            "kind": "legacy",
+            "document": "legacy-content.json",
+            "locator": "master/master.zouken/s5"
+          }
+        ],
+        "f1ClauseSources": [
+          {
+            "document": "src/content/generated/legacy-content.json",
+            "locator": "masters[14].skills[4].text#line=1",
+            "sha256": "1bfe9fda4911dd95b0e6ef1462140b1d7e20cdacdd03df524fae374509bc668f"
+          }
+        ],
+        "sourceTextSha256": "1bfe9fda4911dd95b0e6ef1462140b1d7e20cdacdd03df524fae374509bc668f",
+        "referenceStaticMetadata": {
+          "commit": "b2f9fa15fba07c63530bbf4612b03b8b704755f9",
+          "legacySkillId": "s5",
+          "cost": 0,
+          "basePower": 0,
+          "legacyRequirement": null,
+          "typeLabel": "被动"
+        },
+        "acceptedContracts": {
+          "gameStartRuleOverrides": "P3-R39/FB2-14"
+        }
+      },
+      "verification": {
+        "implementationStatus": "complete"
+      }
+    },
+    {
+      "id": "master.zouken.skill.s1",
+      "aliases": [
+        "s1"
+      ],
+      "legacyId": "s1",
+      "name": "大空洞的亡者",
+      "cardType": "master_skill",
+      "owner": {
+        "type": "master",
+        "id": "master.zouken"
+      },
+      "printedText": "游戏开始时，将你的魔力设置为10点且你的魔力上限为16点。",
+      "cardFace": {
+        "typeLabel": "被动",
+        "attributes": []
+      },
+      "playTiming": {
+        "mode": "ability_only"
+      },
+      "playRequirements": [],
+      "abilities": [
+        {
+          "id": "zouken.s1.initial-mana",
+          "kind": "forced_trigger",
+          "printedClause": "游戏开始时，将你的魔力设置为10点且你的魔力上限为16点。",
+          "activation": {
+            "trigger": "game_start"
+          },
+          "conditions": [],
+          "targets": [],
+          "effects": [
+            {
+              "type": "modify_mana_storage_cap",
+              "player": "controller",
+              "operation": "set",
+              "amount": 16
+            },
+            {
+              "type": "set_mana",
+              "player": "controller",
+              "amount": 10
+            }
+          ],
+          "cost": [],
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "verification": {
+        "implementationStatus": "complete"
+      }
+    },
+    {
+      "id": "master.zouken.skill.s2",
+      "aliases": [
+        "s2"
+      ],
+      "legacyId": "s2",
+      "name": "五百年的活尸",
+      "cardType": "master_skill",
+      "owner": {
+        "type": "master",
+        "id": "master.zouken"
+      },
+      "printedText": "你是大圣杯的【创造者】并怀揣【五百年的执念】。",
+      "cardFace": {
+        "typeLabel": "被动",
+        "attributes": []
+      },
+      "playTiming": {
+        "mode": "ability_only"
+      },
+      "playRequirements": [],
+      "abilities": [
+        {
+          "id": "zouken.undead.game-start-provision",
+          "kind": "forced_trigger",
+          "printedClause": "游戏开始时，你是大圣杯的【创造者】并怀揣【五百年的执念】。",
+          "activation": {
+            "trigger": "game_start"
+          },
+          "conditions": [],
+          "targets": [],
+          "cost": [],
+          "creates": [],
+          "ruleModifiers": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "effects": [
+            {
+              "type": "provision_skill_cards",
+              "player": "controller",
+              "targetDefinitionIds": [
+                "master.zouken.skill.s3",
+                "master.zouken.skill.s4"
+              ]
+            }
+          ],
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "verification": {
+        "implementationStatus": "complete"
+      }
+    },
+    {
+      "id": "master.zouken.skill.s3",
+      "aliases": [
+        "s3"
+      ],
+      "legacyId": "s3",
+      "name": "创造者",
+      "cardType": "master_skill",
+      "owner": {
+        "type": "master",
+        "id": "master.zouken"
+      },
+      "printedText": "你没有令咒。每当你获得令咒时，改为获得4点魔力；当你因其他能力需要花费令咒时，改为花费4点魔力。\n行动阶段：花费2X魔力，获得X点合计威力，若你于本回合赢得战斗，获得X点战果。",
+      "cardFace": {
+        "typeLabel": "行动阶段",
+        "attributes": []
+      },
+      "playTiming": {
+        "mode": "ability_only"
+      },
+      "playRequirements": [],
+      "abilities": [
+        {
+          "id": "zouken.founder",
+          "kind": "passive",
+          "printedClause": "你没有令咒。每当你获得令咒时，改为获得4点魔力；当你因其他能力需要花费令咒时，改为花费4点魔力。",
+          "activation": {
+            "trigger": "while_active"
+          },
+          "conditions": [],
+          "targets": [],
+          "cost": [],
+          "creates": [],
+          "ruleModifiers": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "effects": [
+            {
+              "id": "zouken-founder",
+              "type": "record_master_directive",
+              "directive": "zouken_founder"
+            }
+          ],
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "zouken.founder.power-conversion",
+          "kind": "phase_action",
+          "printedClause": "行动阶段：花费2X魔力，获得X点合计威力，若你于本回合赢得战斗，获得X点战果。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window"
+          },
+          "conditions": [],
+          "targets": [],
+          "cost": [
+            {
+              "type": "pay_mana",
+              "player": "controller",
+              "amount": {
+                "var": "X"
+              }
+            },
+            {
+              "type": "pay_mana",
+              "player": "controller",
+              "amount": {
+                "var": "X"
+              }
+            }
+          ],
+          "creates": [],
+          "ruleModifiers": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "effects": [
+            {
+              "id": "zouken-founder-power",
+              "type": "record_master_directive",
+              "directive": "zouken_founder_power_conversion"
+            }
+          ],
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "zouken.founder.after-win",
+          "kind": "forced_trigger",
+          "printedClause": "若你于本回合赢得战斗，获得X点战果。",
+          "activation": {
+            "trigger": "after_controller_wins_battle",
+            "requiresSourceState": "active"
+          },
+          "conditions": [],
+          "targets": [],
+          "cost": [],
+          "creates": [],
+          "ruleModifiers": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "effects": [
+            {
+              "id": "zouken-founder-vp",
+              "type": "record_master_directive",
+              "directive": "zouken_founder_victory_points"
+            }
+          ],
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "verification": {
+        "implementationStatus": "complete"
+      }
+    },
+    {
+      "id": "master.zouken.skill.s4",
+      "aliases": [
+        "s4",
+        "五百年的执念"
+      ],
+      "legacyId": "s4",
+      "name": "五百年的执着",
+      "cardType": "master_skill",
+      "owner": {
+        "type": "master",
+        "id": "master.zouken"
+      },
+      "printedText": "回合结束时，若你本回合获得的魔力少于3点，失去2点战果。\n刻印虫-战斗阶段：战斗阶段结束后，如果你赢得一场战斗，从该战斗的一名败者处吸取至多3点魔力；若该战斗没有其他玩家或你位于侦查，你获得3点魔力。\n虫之身-战斗阶段：花费7点魔力，移动至一处地点。",
+      "cardFace": {
+        "typeLabel": "被动",
+        "attributes": []
+      },
+      "playTiming": {
+        "mode": "ability_only"
+      },
+      "playRequirements": [],
+      "abilities": [
+        {
+          "id": "zouken.pseudo-vampire.round-end",
+          "kind": "forced_trigger",
+          "printedClause": "回合结束时，若你本回合获得的魔力少于3点，失去2点战果。",
+          "activation": {
+            "trigger": "round_end",
+            "requiresSourceState": "active"
+          },
+          "conditions": [],
+          "targets": [],
+          "cost": [],
+          "creates": [],
+          "ruleModifiers": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "effects": [
+            {
+              "id": "zouken-s4-round-end",
+              "type": "record_master_directive",
+              "directive": "zouken_pseudo_vampire_round_end_vp_loss"
+            }
+          ],
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "zouken.pseudo-vampire.battle-end",
+          "kind": "optional_trigger",
+          "printedClause": "刻印虫-战斗阶段：战斗阶段结束后，如果你赢得一场战斗，从该战斗的一名败者处吸取至多3点魔力；若该战斗没有其他玩家或你位于侦查，你获得3点魔力。",
+          "activation": {
+            "trigger": "after_battle_ended",
+            "requiresSourceState": "active"
+          },
+          "conditions": [],
+          "targets": [],
+          "cost": [],
+          "creates": [],
+          "ruleModifiers": [],
+          "lifecycle": {},
+          "responseWindow": {
+            "opens": "after_battle_ended",
+            "order": "turn_order",
+            "passBehavior": "decline_this_window"
+          },
+          "limit": {},
+          "visibility": {},
+          "effects": [
+            {
+              "id": "zouken-s4-battle-end",
+              "type": "record_master_directive",
+              "directive": "zouken_pseudo_vampire_battle_end_siphon"
+            }
+          ],
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "zouken.s4.insect-body",
+          "kind": "phase_action",
+          "printedClause": "虫之身-战斗阶段：花费7点魔力，移动至一处地点。",
+          "activation": {
+            "phase": "combat",
+            "opens": "controller_combat_action_window"
+          },
+          "conditions": [
+            {
+              "type": "exists_target",
+              "targetRef": "destination"
+            }
+          ],
+          "targets": [
+            {
+              "id": "destination",
+              "type": "location",
+              "count": {
+                "min": 1,
+                "max": 1
+              },
+              "constraints": [
+                {
+                  "type": "any_enabled_location"
+                }
+              ]
+            }
+          ],
+          "effects": [
+            {
+              "type": "move_player",
+              "player": "controller",
+              "to": "destination"
+            }
+          ],
+          "cost": [
+            {
+              "type": "pay_mana",
+              "player": "controller",
+              "amount": 7
+            }
+          ],
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "verification": {
+        "implementationStatus": "complete"
+      }
+    },
+    {
+      "id": "master.zouken.skill.ascension",
+      "aliases": [
+        "ascension"
+      ],
+      "legacyId": "ascension",
+      "name": "幕后主使",
+      "cardType": "master_skill",
+      "owner": {
+        "type": "master",
+        "id": "master.zouken"
+      },
+      "printedText": "当你移动时，可以无视交战状态。移除【刻印虫】\"如果你赢得一场战斗\"的触发条件。\n行动阶段：花费6点魔力，使与你处于同一战场的对手失去一枚令咒。",
+      "cardFace": {
+        "typeLabel": "升华技",
+        "attributes": []
+      },
+      "playTiming": {
+        "mode": "ability_only"
+      },
+      "playRequirements": [],
+      "abilities": [
+        {
+          "id": "zouken.illusive-mastermind",
+          "kind": "passive",
+          "printedClause": "当你移动时，可以无视交战状态。移除【刻印虫】\"如果你赢得一场战斗\"的触发条件。",
+          "activation": {
+            "trigger": "while_active"
+          },
+          "conditions": [],
+          "targets": [],
+          "cost": [],
+          "creates": [],
+          "ruleModifiers": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "effects": [
+            {
+              "id": "zouken-illusive-mastermind",
+              "type": "record_master_directive",
+              "directive": "zouken_illusive_mastermind"
+            }
+          ],
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "zouken.ascension.drain-seals",
+          "kind": "phase_action",
+          "printedClause": "行动阶段：花费6点魔力，使与你处于同一战场的对手失去一枚令咒。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window"
+          },
+          "conditions": [
+            {
+              "type": "controller_at_battlefield"
+            },
+            {
+              "type": "exists_target",
+              "targetRef": "opponents"
+            }
+          ],
+          "targets": [
+            {
+              "id": "opponents",
+              "type": "player",
+              "selector": "engaged_opponents_same_battlefield",
+              "selection": "all",
+              "count": {
+                "min": 0,
+                "max": 100
+              }
+            }
+          ],
+          "effects": [
+            {
+              "type": "adjust_command_seals",
+              "targetRef": "opponents",
+              "amount": -1
+            }
+          ],
+          "cost": [
+            {
+              "type": "pay_mana",
+              "player": "controller",
+              "amount": 6
+            }
+          ],
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "verification": {
+        "implementationStatus": "complete"
+      },
+      "ascensionSkill": true,
+      "initialPlacement": "outside_game"
+    }
+  ],
+  "sources": [
+    {
+      "id": "development_card_images",
+      "type": "development_image_set",
+      "imageOrder": [
+        "chm-extract/图包/ScreenShot_2025-10-30_194137_834.png",
+        "chm-extract/图包/ScreenShot_2025-10-30_194141_962.png",
+        "chm-extract/图包/ScreenShot_2025-10-30_194158_474.png",
+        "chm-extract/图包/ScreenShot_2025-10-30_194202_905.png"
+      ]
+    }
+  ]
+}

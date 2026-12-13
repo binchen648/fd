@@ -1,4 +1,8 @@
-import { isProtectedFromOpponentEffects } from '../ability/interpreter';
+import { akihaManaGainAmount } from '../ability/akiha-red-vermilion';
+import {observeBeastManaGain} from '../ability/chaos-beast-deck';
+import { settleDefinitionResourceAuditEvents } from '../ability/definition-resource-binding-capability';
+import { roundSkillProfileSuppressed } from '../ability/round-skill-profile-capability';
+import { isProtectedFromOpponentEffects, observeSiegAscensionManaPayment, notifyAkihaBloodlustManaPaid } from '../ability/interpreter';
 import { protectsFromSkillUse, type SkillUseProtection } from '../ability/skill-use-protection';
 import { isManaGainForbiddenByActiveSourceLocationAura } from '../ability/source-location-castle';
 import { applyStorageManaOverflowReactions, collectSameLocationManaSpendRewards, hasStorageManaOverflowReaction } from '../ability/mana-transaction-capability';
@@ -24,7 +28,8 @@ function keysAre(node: RuleNode, keys: string[]): boolean {
   return actual.length === expected.length && actual.every((key, index) => key === expected[index]);
 }
 
-export const TIMED_GLOBAL_RESOURCE_SUPPRESSION = 'suppress_all_active_players_resource_through_round';
+import { TIMED_GLOBAL_RESOURCE_SUPPRESSION } from './resource-suppression-id';
+export { TIMED_GLOBAL_RESOURCE_SUPPRESSION } from './resource-suppression-id';
 type FrozenResource = 'normal_card_draw' | 'mana_gain';
 type ResourceFreeze = { round: number; sourceCardId: string; abilityId: string; controllerId: string; skillUseProtection?: SkillUseProtection };
 // Keep accepting the original single-entry form in signed snapshots.
@@ -206,7 +211,8 @@ export function logicalDayForPlayer(state: GameState, playerId: string): number 
 }
 
 export function movementLockedByPersistentRule(state: GameState, playerId: string): boolean {
-  return state.ruleOverrides?.movementLockedOwnActionCombatPlayerIds?.includes(playerId) === true &&
+  return !roundSkillProfileSuppressed(state, playerId, 'movement_lock') &&
+    state.ruleOverrides?.movementLockedOwnActionCombatPlayerIds?.includes(playerId) === true &&
     ['action', 'battle'].includes(state.round.activePhase);
 }
 
@@ -246,6 +252,7 @@ export function canViewOpponentDiscard(state: GameState, viewerId: string): bool
 export interface ManaGrantOptions {
   source?: 'generic' | 'situation' | 'deployment' | 'event';
   isClimaxSituation?: boolean;
+  sourceCardId?: string;
   bypassRoundGainCap?: boolean;
 }
 export interface ManaGrantResult {
@@ -257,7 +264,7 @@ export interface ManaGrantResult {
   after: number;
 }
 
-function isClimaxRound(state: GameState, explicit: boolean | undefined): boolean {
+export function isClimaxRound(state: GameState, explicit?: boolean): boolean {
   if (explicit !== undefined) return explicit;
   const mode = state as unknown as { modeState?: { currentSituationIsClimax?: unknown } };
   if (typeof mode.modeState?.currentSituationIsClimax === 'boolean') return mode.modeState.currentSituationIsClimax;
@@ -308,7 +315,9 @@ function planManaGrant(state: GameState, playerId: string, requestedAmount: numb
   const player = state.players.find((candidate) => candidate.id === playerId);
   if (!player) throw new Error(`Unknown mana recipient: ${playerId}`);
   const before = player.mana;
-  let cappedRequestAmount = requestedAmount;
+  const effectiveRequest = akihaManaGainAmount(state,playerId,requestedAmount);
+  if (!Number.isSafeInteger(effectiveRequest)) throw new Error('Effective mana grant overflows safe integer.');
+  let cappedRequestAmount = effectiveRequest;
   const overrides = state.ruleOverrides;
   const climax = isClimaxRound(state, options.isClimaxSituation);
   if (options.source === 'situation' && !climax) {
@@ -318,7 +327,8 @@ function planManaGrant(state: GameState, playerId: string, requestedAmount: numb
   const runtime = state.abilityRuntime;
   if (runtime && !options.bypassRoundGainCap) {
     const ledger = runtime.manaGainedThisRound;
-    const rule = overrides?.roundTotalManaGainCapByPlayer?.[playerId];
+    const rule = roundSkillProfileSuppressed(state, playerId, 'round_mana_cap') ? undefined : overrides?.roundTotalManaGainCapByPlayer?.[playerId];
+
     if (rule) {
       const limit = climax ? rule.climax : rule.regular;
       const remaining = Math.max(0, limit - (ledger.round === state.round.roundNumber ? ledger.byPlayer[playerId] ?? 0 : 0));
@@ -328,7 +338,7 @@ function planManaGrant(state: GameState, playerId: string, requestedAmount: numb
   const storageCap = runtime?.manaCaps[playerId] ?? 12;
   const blocked = !mordredRefund && (timedResourceSuppressed(state,'mana_gain',playerId) || runtime?.manaGainBlocked.includes(playerId) === true || isManaGainForbiddenByActiveSourceLocationAura(state, playerId) || isLocationResourceGainForbidden(state, playerId, 'mana'));
   const actual = blocked ? 0 : Math.min(cappedRequestAmount, Math.max(0, storageCap - before));
-  return { player, before, after:before + actual, cappedRequestAmount, storageOverflow:blocked ? 0 : cappedRequestAmount - actual };
+  return { player, before, after:before + actual, effectiveRequest, cappedRequestAmount, storageOverflow:blocked ? 0 : cappedRequestAmount - actual, sourceCardId:options.sourceCardId };
 }
 
 export function manaGrantHasEffect(state: GameState, playerId: string, amount: number): boolean {
@@ -375,17 +385,22 @@ function applyManaGrantPlan(state: GameState, playerId: string, requestedAmount:
     const ledger = runtime.manaGainedThisRound;
     if (ledger.round !== state.round.roundNumber) { ledger.round = state.round.roundNumber; ledger.byPlayer = {}; }
     ledger.byPlayer[playerId] = (ledger.byPlayer[playerId] ?? 0) + actualAmount;
+    observeBeastManaGain(state,playerId,actualAmount,plan.sourceCardId);
   }
   if (runtime) applyStorageManaOverflowReactions(state,playerId,storageOverflow);
-  return { requestedAmount, cappedRequestAmount, actualAmount, overflowAmount: requestedAmount - actualAmount, before, after };
+  return { requestedAmount, cappedRequestAmount, actualAmount, overflowAmount: plan.effectiveRequest - actualAmount, before, after };
 }
 
 export function notifyManaSpent(state: GameState, playerId: string, amount: number, paymentLocationId?: string): void {
   if (!Number.isSafeInteger(amount) || amount < 0) throw new Error('Invalid mana spend amount.');
   const runtime = state.abilityRuntime;
   if (!runtime || amount === 0) return;
+  const payer=state.players.find(entry=>entry.id===playerId);
+  if(payer) notifyManaAdjusted(state,playerId,payer.mana+amount,payer.mana,{requestedDelta:-amount});
   const ledger = (runtime.manaSpentThisRound ??= {});
   ledger[playerId] = (ledger[playerId] ?? 0) + amount;
+  observeSiegAscensionManaPayment(state,playerId,amount,paymentLocationId);
+  notifyAkihaBloodlustManaPaid(state, playerId, amount);
   for (const reward of collectSameLocationManaSpendRewards(state, playerId, amount, paymentLocationId)) {
     const result = grantMana(state, reward.controllerId, reward.amount, {source:'generic'});
     runtime.events.push({
@@ -420,4 +435,30 @@ export function resetManaGainLedgerForRound(state: GameState, round: number): vo
 export function situationForbidsAttribute(state: GameState, attribute: string): boolean {
   const store = state as unknown as { modeState?: { cardPlayForbids?: Array<{ sourceType?: string; attribute?: string }> } };
   return Array.isArray(store.modeState?.cardPlayForbids) && store.modeState!.cardPlayForbids!.some((entry) => entry.sourceType === 'situation' && entry.attribute === attribute);
+}
+
+/** Records an authoritative non-payment mana mutation for resource observers. */
+export function notifyManaAdjusted(
+  state: GameState,
+  playerId: string,
+  before: number,
+  after: number,
+  provenance: { controllerId?: string; sourceCardId?: string; abilityId?: string; requestedDelta?: number } = {},
+): void {
+  if (!Number.isSafeInteger(before) || before < 0 || !Number.isSafeInteger(after) || after < 0) {
+    throw new Error('Mana adjustment bounds must be nonnegative safe integers.');
+  }
+  const player = state.players.find((candidate) => candidate.id === playerId);
+  if (!player || player.mana !== after) throw new Error(`Mana adjustment state mismatch: ${playerId}`);
+  const delta = after - before;
+  if (delta === 0 || !state.abilityRuntime) return;
+  const eventStart = state.abilityRuntime.events.length;
+  state.abilityRuntime.events.push({
+    type: 'mana_adjusted', playerId, resource: 'mana',
+    requestedDelta: provenance.requestedDelta ?? delta, delta, before, after,
+    ...(provenance.controllerId ? { controllerId: provenance.controllerId } : {}),
+    ...(provenance.sourceCardId ? { sourceCardId: provenance.sourceCardId } : {}),
+    ...(provenance.abilityId ? { abilityId: provenance.abilityId } : {}),
+  });
+  settleDefinitionResourceAuditEvents(state, eventStart);
 }

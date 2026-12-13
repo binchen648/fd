@@ -85,8 +85,9 @@ export function assertFrozenArchiveIdentity(root: string, expectedStandaloneIds:
     // A canonical frozen migration may coexist with exactly one registered full production archive for its owner.
     // Anything else (including duplicate rows in either file) is still a real duplicate.
     const owner = id.split('.skill.')[0];
-    const legacy = `data/authoring/servants/${owner}.json`;
-    const playtest = `data/authoring/servants/${owner}.playtest.json`;
+    const family = owner.startsWith('master.') ? 'masters' : 'servants';
+    const legacy = `data/authoring/${family}/${owner}.json`;
+    const playtest = `data/authoring/${family}/${owner}.playtest.json`;
     if (rows.length === 2 && rows.every(row => row.archiveId === owner) &&
         rows.some(row => row.file === legacy) && rows.some(row => row.file === playtest) &&
         !productionSet.has(legacy) && productionSet.has(playtest)) continue;

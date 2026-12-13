@@ -198,10 +198,10 @@ export function validTemporaryAttackState(state: GameState): boolean {
   const runtime = state.abilityRuntime;
   if (!runtime) return false;
   if (runtime.attackPlayFacts !== undefined && (!Array.isArray(runtime.attackPlayFacts) || !runtime.attackPlayFacts.every(fact =>
-    record(fact) && Object.keys(fact).every(key => ['instanceId', 'definitionId', 'playerId', 'round', 'faceDown'].includes(key)) &&
+    record(fact) && Object.keys(fact).every(key => ['instanceId', 'definitionId', 'playerId', 'round', 'faceDown', 'regularHand'].includes(key)) &&
     typeof fact.instanceId === 'string' && typeof fact.definitionId === 'string' && !!runtime.pack.cards[fact.definitionId] &&
     state.cards.some(card => card.instanceId === fact.instanceId) && state.players.some(player => player.id === fact.playerId) &&
-    fact.round === state.round.roundNumber && typeof fact.faceDown === 'boolean'))) return false;
+    fact.round === state.round.roundNumber && typeof fact.faceDown === 'boolean' && (fact.regularHand === undefined || fact.regularHand === true)))) return false;
 
   for (const effect of runtime.ongoingEffects) {
     if (isIndependentRoundHandVisibility(effect) || !/^temporary-attack-[1-9][0-9]*$/.test(effect.sourceCardId) ||

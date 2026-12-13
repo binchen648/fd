@@ -52,3 +52,7 @@ export * from './ability/event-location-equals-controller';
 export * from './ability/deck-recycle-replay-growth-capability';
 
 export * from './ability/mana-transaction-capability';
+
+export { isPlayerBattleWithered } from './ability/battle-wither-capability';
+export * from './ability/definition-declaration-deck-capability';
+export * from './ability/round-skill-profile-capability';

@@ -1,3 +1,4 @@
+import { referenceSevenMasters } from '../acceptance/seven-roster-test-helpers';
 import { afterKiritsuguSetup } from '../../src/__tests__/kiritsugu-fixture-opening';
 import { expect, it, vi } from 'vitest';
 import { advanceAbilityPhase, calculateCardPower, initializeActionTurns } from '../../src/ability/interpreter';
@@ -12,7 +13,7 @@ import { TEZCAT_S2_ABILITY_ID, TEZCAT_S2_SOURCE_ID } from '../../src/ability/tez
 it.each([true,false])('rechecks Morgan and Tezcat win removals in turn order (Morgan first: %s)',morganFirst=>{
   const auth={persistenceSecret:'morgan-tezcat-joint-match-signed-regression-private',persistenceScope:'morgan-tezcat-joint-match'};
   const roster=['servant.morgan','servant.tezcat','servant.carmilla','servant.sasaki','servant.darius','servant.stheno','servant.hassan'];
-  let room=afterKiritsuguSetup(createMatchSession({...auth,startingServantIds:roster,humanPlayerIds:Array.from({length:7},(_,i)=>'p'+(i+1)),seed:8832}));
+  let room=afterKiritsuguSetup(createMatchSession({ startingMasterIds: referenceSevenMasters,...auth,startingServantIds:roster,humanPlayerIds:Array.from({length:7},(_,i)=>'p'+(i+1)),seed:8832}));
   const s=room.state;
   const m=s.players.find(p=>p.servantCardId===roster[0])!,t=s.players.find(p=>p.servantCardId===roster[1])!;
   const send=(id:string,command:Parameters<typeof room.dispatchPlayerAction>[1])=>{
@@ -103,7 +104,7 @@ it.each([true,false])('rechecks Morgan and Tezcat win removals in turn order (Mo
 // seven counting cards leave play through real authored actions and results.
 it.each([true,false])('the joined card can be the seventh actual removal (Morgan first: %s)', morganFirst => {
   const auth={persistenceSecret:'morgan-seventh-native-join-signed-test-secret',persistenceScope:'morgan-seventh-native-join'};
-  let room=afterKiritsuguSetup(createMatchSession({...auth,seed:8832,
+  let room=afterKiritsuguSetup(createMatchSession({ startingMasterIds: referenceSevenMasters,...auth,seed:8832,
     humanPlayerIds:Array.from({length:7},(_,i)=>'p'+(i+1)),
     startingServantIds:['servant.morgan','servant.tezcat','servant.carmilla','servant.sasaki','servant.darius','servant.stheno','servant.hassan']}));
   const p=room.state.players.find(p=>p.servantCardId==='servant.morgan')!;

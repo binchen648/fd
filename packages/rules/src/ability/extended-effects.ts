@@ -1,3 +1,5 @@
+import { shuffleOwnedDeckDeterministically } from './deterministic-deck-order';
+import {notifyManaAdjusted} from '../core/rule-overrides';
 import { alteraProtectsAttack } from './altera-tear';
 import { matchesLuckName } from './andersen-story';
 import { recordFirstActivationRound } from './first-activation-value';
@@ -99,6 +101,12 @@ export function resolveExtendedEffect(
   if (!p) return;
 
   switch (str(effect.type)) {
+    case 'set_mana': {
+      if(Object.keys(effect).some(k=>!['type','player','amount'].includes(k)) || (effect.player!==undefined && effect.player!=='controller') || !Number.isSafeInteger(effect.amount) || Number(effect.amount)<0) throw new Error('Invalid set_mana shape');
+      const before=p.mana; p.mana=Number(effect.amount);
+      notifyManaAdjusted(state,controllerId,before,p.mana,{controllerId,sourceCardId:sourceCardId(context),abilityId:str(context?.abilityId),requestedDelta:p.mana-before});
+      break;
+    }
     case 'opponents_random_discard': {
       const count = Number(effect.count ?? 1);
       const eligible = new Set(Array.isArray(context?.discardOpponentIds) ? context.discardOpponentIds : []);
@@ -172,17 +180,27 @@ export function resolveExtendedEffect(
       const deckId = str(effect.deckId);
       const definitionId = str(effect.definitionId);
       const quantity = Math.max(0, Number(effect.quantity ?? 0));
-      for (let i = 0; i < quantity; i++) {
-        state.cards.push({
-          instanceId: `${deckId || 'independent'}-${controllerId}-${i + 1}`,
-          definitionId,
-          ownerPlayerId: controllerId,
-          controllerPlayerId: controllerId,
-          zone: 'independent_deck',
-          visibility: { scope: 'owner_only', ownerPlayerId: controllerId },
-        } as any);
+      if (!Array.isArray(effect.definitions)) {
+        for (let i = 0; i < quantity; i++) {
+          state.cards.push({
+            instanceId: `${deckId || 'independent'}-${controllerId}-${i + 1}`, definitionId,
+            ownerPlayerId: controllerId, controllerPlayerId: controllerId,
+            zone: 'independent_deck', visibility: { scope: 'owner_only', ownerPlayerId: controllerId },
+          });
+        }
+        pushMasterDirective(state, controllerId, effect, { ...directiveContext(context), deckId, definitionId, quantity });
+        break;
       }
-      pushMasterDirective(state, controllerId, effect, { ...directiveContext(context), deckId, definitionId, quantity });
+      const prefix = `${deckId}-${controllerId}-`;
+      if (state.cards.some(card => card.instanceId.startsWith(prefix))) break;
+      const definitions = effect.definitions.flatMap(entry => Array.from({ length: Number(entry.quantity) }, () => str(entry.definitionId)));
+      definitions.forEach((id, i) => state.cards.push({
+        instanceId: `${prefix}${i + 1}`, definitionId: id,
+        ownerPlayerId: controllerId, controllerPlayerId: controllerId,
+        zone: 'independent_deck', visibility: { scope: 'owner_only', ownerPlayerId: controllerId },
+      }));
+      shuffleOwnedDeckDeterministically(state, controllerId, card => card.zone === 'independent_deck' && card.instanceId.startsWith(prefix));
+      pushMasterDirective(state, controllerId, effect, { ...directiveContext(context), deckId, quantity: definitions.length });
       break;
     }
     case 'draw_from_independent_deck': {

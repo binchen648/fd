@@ -201,6 +201,7 @@ describe('CARD_ACTION_SEMANTICS_MINIMAL_ACTIVATE recovery', () => {
       queuePostScoringBattleEvents(
         battles: typeof session.state.battleResults,
         freshScoringLogs: typeof session.state.log,
+        akihaRemainders: ReadonlyMap<number, ReadonlyMap<string, 0 | 1>>,
       ): void;
     };
 
@@ -208,7 +209,7 @@ describe('CARD_ACTION_SEMANTICS_MINIMAL_ACTIVATE recovery', () => {
       type: 'battle_scored',
       message: 'scored:miyama_town',
       payload: { battlefieldId: 'miyama_town' },
-    }]);
+    }], new Map());
     expect(session.state.abilityRuntime!.pendingDelayedActivations).toHaveLength(0);
     expect(session.state.abilityRuntime!.pendingPostBattleEvents?.filter((event) =>
       event.type === 'after_controller_first_loses_battle' && event.playerId === playerId)).toHaveLength(1);
@@ -217,7 +218,7 @@ describe('CARD_ACTION_SEMANTICS_MINIMAL_ACTIVATE recovery', () => {
       type: 'battle_scored',
       message: 'scored:shinto',
       payload: { battlefieldId: 'shinto' },
-    }]);
+    }], new Map());
     expect(session.state.abilityRuntime!.pendingPostBattleEvents?.filter((event) =>
       event.type === 'after_controller_first_loses_battle' && event.playerId === playerId)).toHaveLength(1);
   });

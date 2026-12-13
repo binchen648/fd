@@ -140,6 +140,7 @@ export function V3MasterCoreColumn({
             type="button"
             className="v3-f05d-pile-btn"
             onClick={onOpenDeckModal}
+            data-self-attack-route-zone="deck"
             aria-label={`查看牌库 ${deckRemaining ?? deckSize}/${deckSize}`}
           >
             牌库 {deckRemaining ?? deckSize}/{deckSize}

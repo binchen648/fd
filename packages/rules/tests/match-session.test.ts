@@ -1,4 +1,4 @@
-import { referenceSevenServants } from './acceptance/seven-roster-test-helpers';
+import { referenceSevenMasters, referenceSevenServants } from './acceptance/seven-roster-test-helpers';
 import { describe, expect, it, vi } from 'vitest';
 import * as abilityInterpreter from '../src/ability/interpreter';
 
@@ -83,7 +83,7 @@ describe('MatchSession semi-auto runtime', () => {
   });
 
   it('filters Kayneth deployment choices through Pride when a lower-VP lone battlefield is available', () => {
-    const session = createMatchSession({ seed: 20260904, humanPlayerId: 'p1' });
+    const session = createMatchSession({ startingMasterIds: referenceSevenMasters, seed: 20260904, humanPlayerId: 'p1' });
     const kayneth = session.pairings.find((pairing) => pairing.master.id === 'master.kayneth')!;
     session.state.round.activePhase = 'advance';
     session.state.round.prioritySeat = kayneth.seat;
@@ -234,7 +234,7 @@ describe('MatchSession semi-auto runtime', () => {
   });
 
   it('uses Irisviel proxy text to expose command spells during the advance phase', () => {
-    const session = createMatchSession({ seed: 20260904, humanPlayerId: 'p1' });
+    const session = createMatchSession({ startingMasterIds: referenceSevenMasters, seed: 20260904, humanPlayerId: 'p1' });
     const pairing = session.pairings.find((candidate) => candidate.master.id === 'master.irisviel')!;
     const player = session.state.players.find((candidate) => candidate.id === pairing.playerId)!;
     const commandSpell = session.state.cards.find((card) =>
@@ -251,7 +251,7 @@ describe('MatchSession semi-auto runtime', () => {
   });
 
   it('lets Kiritsugu choose one deck card to replace with Origin Bullet before the initial draw', () => {
-    const session = createProductionMatchSession({ startingServantIds: referenceSevenServants, seed: 20260904, humanPlayerId: 'p6' });
+    const session = createProductionMatchSession({ startingMasterIds: referenceSevenMasters, startingServantIds: referenceSevenServants, seed: 20260904, humanPlayerId: 'p6' });
     const kiritsuguPairing = session.pairings.find((pairing) => pairing.master.id === 'master.kiritsugu')!;
     const skill = session.state.cards.find((card) =>
       card.ownerPlayerId === kiritsuguPairing.playerId &&
@@ -545,7 +545,7 @@ describe('MatchSession semi-auto runtime', () => {
   });
 
   it('round-trips the production Artoria Caster looked-card continuation and rejects modified continuation state', () => {
-    const session = createMatchSession({ startingServantIds: referenceSevenServants, seed: 20260904, humanPlayerId: 'p5', humanPlayerIds: ['p5'] });
+    const session = createMatchSession({ startingMasterIds: referenceSevenMasters, startingServantIds: referenceSevenServants, seed: 20260904, humanPlayerId: 'p5', humanPlayerIds: ['p5'] });
     advanceAbilityPhase(session.state, 'action', session.state.round.roundNumber);
     session.state.round.prioritySeat = 5;
     session.state.players.find((player) => player.id === 'p5')!.mana = 12;
@@ -595,7 +595,7 @@ describe('MatchSession semi-auto runtime', () => {
   });
 
   it('authenticates the resolved prefix behind the production Artoria Caster recon continuation', () => {
-    const session = createMatchSession({ startingServantIds: referenceSevenServants, seed: 20260904, humanPlayerId: 'p5', humanPlayerIds: ['p5'] });
+    const session = createMatchSession({ startingMasterIds: referenceSevenMasters, startingServantIds: referenceSevenServants, seed: 20260904, humanPlayerId: 'p5', humanPlayerIds: ['p5'] });
     advanceAbilityPhase(session.state, 'action', session.state.round.roundNumber);
     session.state.round.prioritySeat = 5;
     const player = session.state.players.find((candidate) => candidate.id === 'p5')!;

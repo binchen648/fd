@@ -1,3 +1,4 @@
+import { referenceSevenMasters } from '../acceptance/seven-roster-test-helpers';
 import { afterKiritsuguSetup } from '../../src/__tests__/kiritsugu-fixture-opening';
 import {expect,it} from 'vitest';
 import {readFileSync} from 'node:fs';
@@ -8,7 +9,7 @@ import {TEZCAT_S2_ABILITY_ID,TEZCAT_S2_SOURCE_ID,isTezcatS2SessionSource} from '
 
 it.each([false,true])('opens the exact portable Tezcat in a seven-seat Session and can skip or authorize the secret choice (activate: %s)',activate=>{
  const id='servant.tezcat';
- const config={seed:20261205,startingServantIds:[id,'servant.artoriac','servant.artoria-alt','servant.achilles','servant.drake','servant.euryale','servant.tomoe'],
+ const config={seed:20261205,startingMasterIds:referenceSevenMasters,startingServantIds:[id,'servant.artoriac','servant.artoria-alt','servant.achilles','servant.drake','servant.euryale','servant.tomoe'],
    humanPlayerIds:Array.from({length:7},(_,i)=>'p'+(i+1)),persistenceSecret:'tezcat-authored-solo-test-20261205'};
  let room=afterKiritsuguSetup(createMatchSession(config));
  for(let i=0;i<14&&room.state.round.activePhase==='round_start';i++){
@@ -87,7 +88,7 @@ it.each([false,true])('opens the exact portable Tezcat in a seven-seat Session a
 
 it('plays the real S1 and S3 together, charging other attacks +2 and exactly one Seal with a signed combat continuation',()=>{
  const id='servant.tezcat';
- const config={seed:20261205,startingServantIds:[id,'servant.artoriac','servant.artoria-alt','servant.achilles','servant.drake','servant.euryale','servant.tomoe'],
+ const config={seed:20261205,startingMasterIds:referenceSevenMasters,startingServantIds:[id,'servant.artoriac','servant.artoria-alt','servant.achilles','servant.drake','servant.euryale','servant.tomoe'],
    humanPlayerIds:Array.from({length:7},(_,i)=>'p'+(i+1)),persistenceSecret:'tezcat-source-shared-play-20261205'};
  let room=afterKiritsuguSetup(createMatchSession(config));
  for(let i=0;i<14&&room.state.round.activePhase==='round_start';i++){

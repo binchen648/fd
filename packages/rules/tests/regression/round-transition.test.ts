@@ -124,7 +124,7 @@ describe('A-ROUND-02 standard product round transitions', () => {
     const s=ending();const runtime=s.state.abilityRuntime!;
     const definition=structuredClone(Object.values(runtime.pack.cards).find(c=>c.abilities.length>0)!);
     definition.id='test.round-transition.phase-changed';
-    definition.abilities=[{id:'start-window',kind:'optional_trigger',printedClause:'test',activation:{trigger:'phase_changed'},conditions:[],targets:[],effects:[],cost:[],creates:[],ruleModifiers:[],lifecycle:{},responseWindow:{opens:'phase_changed'},limit:{},visibility:{},execution:{mode:'automatic'}} as any];
+    definition.abilities=[{id:'start-window',kind:'optional_trigger',printedClause:'test',activation:{trigger:'phase_changed'},conditions:[],targets:[],effects:[],cost:[],creates:[],ruleModifiers:[],lifecycle:{},responseWindow:{opens:'phase_changed'},limit:{},visibility:{},execution:{mode:'automatic',allowedOperations:[]}} as any];
     runtime.pack.cards[definition.id]=definition;
     s.state.cards.push({instanceId:'start-window-source',definitionId:definition.id,ownerPlayerId:'p1',controllerPlayerId:'p1',zone:'skill',visibility:{scope:'public'}});
     expect(s.runUntilHumanInputOrStop()).toBe('human_input');

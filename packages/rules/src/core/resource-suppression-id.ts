@@ -1,0 +1,1 @@
+export const TIMED_GLOBAL_RESOURCE_SUPPRESSION = 'suppress_all_active_players_resource_through_round';

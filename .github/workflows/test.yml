@@ -13,8 +13,8 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
-    # The serial rules suite can take 27 minutes before client and server tests run.
-    timeout-minutes: 40
+    # Rules can approach 40 minutes on hosted runners; leave time for client and server checks.
+    timeout-minutes: 60
     
     steps:
       - uses: actions/checkout@v4

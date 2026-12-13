@@ -1,3 +1,7 @@
+import { isKiritsuguAscensionStockAbility, KIRITSUGU_ORIGIN_BULLET } from './kiritsugu-ascension';
+import { lowerWorkshopBattery } from './definition-variant-battery-capability';
+import { isTriggeredSkillCopyOnAscension } from './fujino-ascension-copy';
+import { isBeastAttackDefinition } from './chaos-beast-deck';
 import { eventRevealAttributes, EVENT_CHALLENGE } from './event-challenge';
 import { printedLegacyBasicAttackFace, printedLegacyBasicFaces } from './printed-legacy-basic-attacks';
 import { OUTER_GOD_LIFE_CATEGORY } from './outer-god-life';
@@ -7,11 +11,11 @@ import type {
   CompiledPlaytestContentLibrary,
 } from '@fd/content';
 
-import { CONTROLLER_LOCATION, isDeathClawAbility, isScoredEventCountVpAbility, hasBattleLoserSkillSetAside, isBattleLoserSkillSetAside, loadAuthoringJson, node, nodes, str } from './loader';
+import { CONTROLLER_LOCATION, isAkihaAscensionAttackCard, isDeathClawAbility, isScoredEventCountVpAbility, hasBattleLoserSkillSetAside, isBattleLoserSkillSetAside, loadAuthoringJson, node, nodes, str } from './loader';
 import { isCardZoneCoreDirectActionRouteCandidate, isCardZoneCoreDirectActionSemantic } from './card-zone-result-binding';
 import { gameStartSkillProvisioningTargetDefinitionIds, isGameStartSkillProvisioningCandidate } from './game-start-skill-provisioning';
 import { isSetupCreateToSkillCandidate, isSetupCreateToSkillSemantic, isSetupCreateToSkillTargetDefinition } from './setup-create-to-skill';
-import { hasRequiredAdditionalPlayMarker } from './required-additional-play';
+import { declaresRegularMasterAttack, hasRequiredAdditionalPlayMarker } from './required-additional-play';
 import { sha256Hex } from './portable-sha256';
 import {
   DataFlowValidationError,
@@ -131,8 +135,19 @@ function assertMasterSupportArchive(archive: RuleArchive): void {
 }
 
 function assertMasterRuleArchive(archive: RuleArchive): void {
+  const masterPublicInfo = archive.publicInformation as { type?: unknown; initialMana?: unknown } | undefined;
+  const playableMixedMaster = archive.archiveType === 'master_skill_card_archive' &&
+    archive.id.startsWith('master.') && archive.class === 'Master' &&
+    masterPublicInfo?.type === 'master_package' &&
+    Number.isSafeInteger(masterPublicInfo?.initialMana) &&
+    Number(masterPublicInfo?.initialMana) >= 0 &&
+    !Object.prototype.hasOwnProperty.call(archive, 'deck') &&
+    archive.cards.every(card => {
+      const owner = card.owner as { type?: unknown; id?: unknown } | undefined;
+      return owner?.type === 'master' && owner.id === archive.id;
+    });
   if (!isMasterRuleArchive(archive)) {
-    if (hasMasterRuleArchiveShape(archive)) {
+    if (hasMasterRuleArchiveShape(archive) && !playableMixedMaster) {
       throw new Error(`Master rule-shaped archive requires archiveType=${MASTER_RULE_ARCHIVE_TYPE}: ${archive.id}`);
     }
     return;
@@ -307,7 +322,12 @@ export function assertExecutableCardPack(value: unknown, content: ContentIdentit
 
 function classifyCard(card: AuthoringCard): Pick<ExecutableCardDefinition, 'playKind' | 'destinationZone'> {
   if (card.playTiming.mode === 'ability_only') return { playKind: 'ability_only', destinationZone: 'field' };
-  const attack = hasRequiredAdditionalPlayMarker(card) ||
+  const siegBalmung = card.id === 'master.sieg.skill.s2' && card.cardType === 'master_skill' &&
+    card.playTiming.mode === 'attack' && card.cardFace.cost === 4 && card.cardFace.basePower === 8 &&
+    card.initialPlacement === 'outside_game';
+  const attack = declaresRegularMasterAttack(card) || isBeastAttackDefinition(card) || isAkihaAscensionAttackCard(card) || siegBalmung || (card.id === 'master.bazett.skill.s2' && card.cardType === 'master_skill' && card.playTiming.mode === 'attack' &&
+      card.playTiming.phase === 'action' && card.playTiming.window === 'controller_play_card_window' &&
+      card.cardFace.cost === 1 && card.cardFace.basePower === 4) || hasRequiredAdditionalPlayMarker(card) ||
     ['servant_skill', 'servant_deck_card', 'servant_attack', 'basic_attack', 'master_deck_card'].includes(card.cardType);
   return attack
     ? { playKind: 'attack', destinationZone: 'attack_area' }
@@ -315,7 +335,8 @@ function classifyCard(card: AuthoringCard): Pick<ExecutableCardDefinition, 'play
 }
 
 function executableDefinition(card: AuthoringCard, ownerId?: string): ExecutableCardDefinition {
-  return { ...card, ...(ownerId ? { ownerId } : {}), ...classifyCard(card) };
+  const scoped = { ...card, ...(ownerId ? { ownerId } : {}) };
+  return { ...scoped, ...classifyCard(scoped) };
 }
 
 function assertSemanticSubset(source: unknown, compiled: unknown, path: string): void {
@@ -353,7 +374,9 @@ function validateSemanticSurvival(rawCard: Record<string, unknown>, compiledCard
   }
   const rawAbilities = nodes(rawCard.abilities);
   if (rawAbilities.length !== compiledCard.abilities.length) throw new Error(`Semantic loss at ${path}.abilities`);
-  rawAbilities.forEach((rawAbility, abilityIndex) => {
+  rawAbilities.forEach((sourceAbility, abilityIndex) => {
+    const rawAbility = structuredClone(sourceAbility);
+    lowerWorkshopBattery(rawAbility);
     const compiledAbility = compiledCard.abilities[abilityIndex]!;
     const abilityPath = `${path}.abilities[${abilityIndex}]`;
     for (const field of [
@@ -592,6 +615,11 @@ function validateAbilityResolutionDataFlow(card: ExecutableCardDefinition, cards
       throw new Error(`Unsupported result-binding production bridge semantic shape: ${card.id}:${ability.id}`);
     }
     const path = `cards.${card.id}.abilities.${ability.id}.effects`;
+    if (isTriggeredSkillCopyOnAscension(ability)) {
+      if(card.id!=='master.fujino.skill.ascension' || !isSetupCreateToSkillTargetDefinition(card,cards['master.fujino.skill.s3'])) throw new Error('Invalid Fujino ascension copy source or target');
+      continue;
+    }
+    if (isKiritsuguAscensionStockAbility(ability, card, cards[KIRITSUGU_ORIGIN_BULLET])) continue;
     if (isSetupCreateToSkillCandidate(ability) && !isSetupCreateToSkillSemantic(ability)) {
       throw new Error(`Unsupported setup create-to-skill semantic shape at ${path}`);
     }
@@ -789,6 +817,22 @@ function deferredCardIds(cards: Record<string, ExecutableCardDefinition>): Set<s
     if (!value || typeof value !== 'object') return;
     const current = value as Record<string, unknown>;
     if (['create_card', 'attach_card_to_player_attack'].includes(str(current.type)) && typeof current.cardId === 'string') deferred.add(current.cardId);
+    if (current.type === 'create_independent_deck' && current.definitions !== undefined) {
+      if (current.definitionId !== undefined || current.quantity !== undefined ||
+          typeof current.deckId !== 'string' || !current.deckId || !Array.isArray(current.definitions) ||
+          !current.definitions.length || current.definitions.length > 50) throw new Error('Invalid independent deck composition');
+      const ids = new Set<string>();
+      let quantity = 0;
+      for (const entry of current.definitions) {
+        if (!entry || typeof entry.definitionId !== 'string' || ids.has(entry.definitionId) ||
+            !Number.isSafeInteger(entry.quantity) || entry.quantity <= 0 ||
+            cards[entry.definitionId]?.cardType !== 'master_deck_card') throw new Error('Invalid independent deck entry');
+        ids.add(entry.definitionId);
+        quantity += entry.quantity;
+      }
+      if (quantity > 100) throw new Error('Invalid independent deck size');
+      ids.forEach(id => deferred.add(id));
+    }
     if (['create_independent_deck', 'replace_card_in_deck'].includes(str(current.type)) && typeof current.definitionId === 'string') deferred.add(current.definitionId);
     Object.values(current).forEach(visit);
   };

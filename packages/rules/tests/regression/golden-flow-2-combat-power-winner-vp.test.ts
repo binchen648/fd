@@ -1,10 +1,11 @@
+import { referenceSevenMasters } from '../acceptance/seven-roster-test-helpers';
 import { describe, expect, it } from 'vitest';
 
 import { createMatchRoom, restoreMatchRoom } from '../../src/match-room';
 import { referenceSevenServants } from '../acceptance/seven-roster-test-helpers';
 
 function buildGoldenFlow2Room(roomId = 'golden-flow-2-regression') {
-  const room = createMatchRoom({
+  const room = createMatchRoom({ startingMasterIds: referenceSevenMasters,
     roomId,
     hostClientId: 'host-gf2',
     hostName: 'Golden Flow 2 Host',

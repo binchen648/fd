@@ -3,6 +3,9 @@ import { createMatchSession } from '../../src/match-session';
 import type { AbilityCommand } from '../../src/ability/types';
 
 // Historical fixtures assert specific master/servant combinations for their seeds.
+export const referenceSevenMasters = [
+  'master.kayneth', 'master.shinji', 'master.kiritsugu', 'master.maiya', 'master.gatou', 'master.irisviel', 'master.olga-marie',
+] as const;
 export const referenceSevenServants = [
   'servant.artoriac', 'servant.drake', 'servant.achilles', 'servant.artoria-alt',
   'servant.ereshkigal', 'servant.tomoe', 'servant.kintoki',
@@ -27,7 +30,7 @@ export function finishOpening(session: Session) {
 }
 
 export function createPostOpeningSession(options?: Parameters<typeof createMatchSession>[0]) {
-  const session = createMatchSession({ startingServantIds: referenceSevenServants, ...options });
+  const session = createMatchSession({ startingMasterIds: referenceSevenMasters, startingServantIds: referenceSevenServants, ...options });
   finishOpening(session);
   return session;
 }
@@ -35,7 +38,7 @@ export function createPostOpeningSession(options?: Parameters<typeof createMatch
 /** Bounded Gate B fixture, NOT a naturally reached seven-player match. Definitions
  * are the unmodified production pack. Only starting phase/resources/zones change. */
 export function fixture(definitionId: string) {
-  const session = createMatchSession({ startingServantIds: referenceSevenServants, seed: 20260907, humanPlayerIds: humans });
+  const session = createMatchSession({ startingMasterIds: referenceSevenMasters, startingServantIds: referenceSevenServants, seed: 20260907, humanPlayerIds: humans });
   finishOpening(session);
   const source = session.state.cards.find(c => c.definitionId === definitionId)!;
   expect(source, definitionId).toBeDefined();

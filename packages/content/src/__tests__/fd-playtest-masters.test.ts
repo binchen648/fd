@@ -9,16 +9,40 @@ const pack = loadPlaytestContentPack(resolve('data/packs/fd-playtest-v1/pack.jso
 });
 
 describe('fd-playtest-v1 master content', () => {
-  it('loads the approved seven authoring masters through the playtest pack', () => {
-    expect(pack.masters.map((master) => master.id)).toEqual([
+  it('loads the exact 30 approved authoring masters through the playtest pack', () => {
+    const expected = [
+      'master.akasha',
+      'master.akiha',
+      'master.alice',
+      'master.amakusa',
+      'master.araya',
+      'master.bazett',
+      'master.caren',
+      'master.caules',
+      'master.caules-yggdmillennia',
+      'master.celenike',
+      'master.chaos',
+      'master.dan',
+      'master.darnic',
+      'master.fiore',
+      'master.fou',
+      'master.fujino',
+      'master.gatou',
+      'master.iliya',
+      'master.irisviel',
       'master.kayneth',
-      'master.shinji',
       'master.kiritsugu',
       'master.maiya',
-      'master.gatou',
-      'master.irisviel',
       'master.olga-marie',
-    ]);
+      'master.peperoncino',
+      'master.shinji',
+      'master.sieg',
+      'master.sion',
+      'master.taiga',
+      'master.waver',
+      'master.zouken',
+    ];
+    expect(pack.masters.map(master => master.id).sort()).toEqual(expected.sort());
   });
 
   it('keeps every master overview, skill, command spell and generated card resolvable', () => {
@@ -45,10 +69,17 @@ describe('fd-playtest-v1 master content', () => {
     expect(cards.some((card) => card.printedCost !== undefined)).toBe(true);
     expect(cards.some((card) => card.printedValue !== undefined)).toBe(true);
 
+    const historical = new Set(['kayneth', 'shinji', 'kiritsugu', 'maiya', 'gatou', 'irisviel', 'olga-marie']);
     for (const card of cards) {
-      expect(card.source.htmPath).toMatch(/^chm-extract\//);
-      expect(card.source.imagePath).toMatch(/^chm-extract\/图包\//);
-      expect(existsSync(resolve(card.source.imagePath)), card.id).toBe(true);
+      expect(card.source.htmPath, card.id).toMatch(/^chm-extract\//);
+      expect(card.source.imagePath, card.id).toMatch(/\.(png|webp)$/i);
+      expect(typeof card.source.reviewedAgainstImage, card.id).toBe('boolean');
+      // These seven archives are the original verified CHM image group. Later
+      // batches can have documented external or packaged art sources.
+      if (historical.has(card.id.split('.')[1]!)) {
+        expect(card.source.imagePath).toMatch(/^chm-extract\/图包\//);
+        expect(existsSync(resolve(card.source.imagePath)), card.id).toBe(true);
+      }
     }
   });
 

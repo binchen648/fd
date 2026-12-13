@@ -91,6 +91,7 @@ export interface VisualEventAnchorResolver {
   measureCard: (cardInstanceId: string) => MicroVfxRect | null;
   measurePlayer: (playerId: string) => MicroVfxRect | null;
   measureLocation: (locationId: string) => MicroVfxRect | null;
+  measureAttackRouteZone?: (playerId: string, zone: 'deck' | 'discard' | 'attack_area') => MicroVfxRect | null;
   measureCommandSeals: (playerId: string, isSelf: boolean, sealIndex: 0 | 1 | 2) => MicroVfxRect | null;
 }
 
@@ -240,6 +241,26 @@ export function routeProjectedVisualEvents(params: {
         matched: ev.matched,
         summaryZh: ev.summaryZh,
       });
+      // A short card-back cue only when both actual zones are rendered. Never synthesize a hand entry.
+      const cardBackAt = (rect: MicroVfxRect): MicroVfxRect => ({
+        left: rect.left + (rect.width - 52) / 2,
+        top: rect.top + (rect.height - 68) / 2,
+        width: 52,
+        height: 68,
+      });
+      for (const [i, route] of (ev.attackCardRoutes ?? []).slice(0, 4).entries()) {
+        if (!Number.isSafeInteger(route.count) || route.count <= 0) continue;
+        const fromRect = anchors.measureAttackRouteZone?.(route.deckPlayerId, 'deck');
+        const toRect = anchors.measureAttackRouteZone?.(route.destinationPlayerId, route.destination);
+        if (!fromRect || !toRect) continue;
+        events.push({
+          kind: 'card_zone_route',
+          eventId: `${scopedId}:route:${i}`,
+          fromRect: cardBackAt(fromRect),
+          toRect: cardBackAt(toRect),
+          label: `${route.count} 张`,
+        });
+      }
       continue;
     }
 

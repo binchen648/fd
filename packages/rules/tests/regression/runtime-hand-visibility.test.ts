@@ -1,3 +1,4 @@
+import { referenceSevenMasters, referenceSevenServants } from '../acceptance/seven-roster-test-helpers';
 import { describe, expect, it } from 'vitest';
 import { createMatchSession } from '../../src/match-session';
 import { loadAuthoringJson } from '../../src/ability/loader';
@@ -9,7 +10,7 @@ const reveal={type:'set_zone_visibility',zone:'hand',owner:'controller',visibili
 const ability=(id:string,effects:unknown[])=>({id,kind:'passive',printedClause:'test-only inactive phase host',activation:{phase:'advance'},conditions:[],targets:[],effects,cost:[],creates:[],ruleModifiers:[],lifecycle:{duration:'this_round',cleanup:'expire_after_duration'},responseWindow:{},limit:{type:'per_round',uses:1,scope:'this_card'},visibility:{},execution:{mode:'automatic'}});
 function raw(){return {schemaVersion:'fd-card-authoring-v1',id:'fixture.hand',name:'hand fixture',class:'Saber',cards:[{id:'fixture.hand-host',name:'hand host',cardType:'servant_skill',cardFace:{cost:0,basePower:0,attributes:[]},playTiming:{phase:'action',window:'controller_play_card_window'},playRequirements:[],abilities:[ability('reveal',[reveal]),ability('fail',[reveal,{type:'pay_mana',amount:99}]),ability('draw',[{type:'draw_cards',count:1}]),ability('close',[{type:'close_source_card'}])]}]};}
 function setup(endWindow=false,copy=false){
- const session=createMatchSession({seed:20260907}),s=session.state,canonical=s.abilityRuntime!.pack,pack=raw();
+ const session=createMatchSession({seed:20260907,startingMasterIds:referenceSevenMasters,startingServantIds:referenceSevenServants}),s=session.state,canonical=s.abilityRuntime!.pack,pack=raw();
  if(endWindow)pack.cards[0]!.abilities.push({...ability('end-forced',[{type:'adjust_victory_points',amount:1}]),kind:'forced_trigger',activation:{trigger:'round_end',requiresSourceState:'active'}} as never);
  if(endWindow)pack.cards[0]!.abilities.push({...ability('end-choice',[{type:'adjust_mana',amount:1}]),kind:'optional_trigger',activation:{trigger:'round_end',requiresSourceState:'active'},responseWindow:{opens:'round_end',order:'turn_order',passBehavior:'decline_this_window'}} as never);
  if(copy)pack.cards[0]!.abilities.push({...ability('copy',[{type:'copy_temporary_attack',target:'attack'}]),targets:[{id:'attack',type:'card_instance',scope:{zone:'attack_area',owner:'controller',controller:'self'},constraints:[{type:'is_attack'},{type:'played_this_round'},{type:'not_source_card'}],count:{min:1,max:1}}]} as never);

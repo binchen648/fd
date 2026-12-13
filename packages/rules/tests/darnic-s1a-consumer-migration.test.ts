@@ -169,15 +169,19 @@ describe('P3 S R93 Darnic s1a consumer migration', () => {
     expect(state.players[0]!.vp).toBe(5);
   });
 
-  it('stays standalone outside product pack/generated outputs', () => {
+  it('registers only the full approved playtest archive, not its standalone migration', () => {
     const manifest = readFileSync(resolve(ROOT, 'data/packs/fd-playtest-v1/pack.json'), 'utf8');
     const generated = readFileSync(resolve(ROOT, 'data/generated/fd-playtest-v1.content-library.json'), 'utf8');
     expect(manifest).not.toContain('data/authoring/masters/master.darnic.json');
     expect(manifest).not.toContain(ID);
-    expect(generated).not.toContain(ID);
+    const sources = JSON.parse(manifest).authoringMasterFiles as string[];
+    expect(sources.filter(path => path === 'data/authoring/masters/master.darnic.playtest.json')).toHaveLength(1);
+    const native = JSON.parse(generated).rules.cards[ID];
+    expect(native).toMatchObject({ ownerId: 'master.darnic', initialZone: 'skill' });
+    expect(native.abilities.map((ability: { id: string }) => ability.id)).toEqual(["darnic.s1a.soul-eater-win","darnic.s1a.soul-eater-round-end"]);
   });
 
-  it('keeps Darnic s1a authored exactly once with no duplicate frozen ids', () => {
-    assertFrozenArchiveIdentity(ROOT, [], { [ID]: 'data/authoring/masters/master.darnic.json' });
+  it('keeps Darnic s1a unique in each registered or historical stage', () => {
+    assertFrozenArchiveIdentity(ROOT, []);
   });
 });

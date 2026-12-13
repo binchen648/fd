@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { isSetupCreateToSkillSemantic, processAbilityEvent } from '../../src/ability/interpreter';
 import type { AuthoringAbility } from '../../src/ability/types';
 import { createMatchSession } from '../../src/match-session';
+import { referenceSevenMasters } from '../acceptance/seven-roster-test-helpers';
 
 const ELIGIBLE = [
   ['master.maiya', 'master.maiya.skill.military', 'military.has-support-shot', 'master.maiya.deck.support-shot'],
@@ -11,7 +12,7 @@ const ELIGIBLE = [
 ] as const;
 
 function session() {
-  return createMatchSession({ seed: 20260922, humanPlayerIds: ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7'] });
+  return createMatchSession({ startingMasterIds: referenceSevenMasters, seed: 20260922, humanPlayerIds: ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7'] });
 }
 
 function setupSource(current: ReturnType<typeof session>, masterId: string, definitionId: string) {

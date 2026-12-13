@@ -119,6 +119,7 @@ function battleBridge(session: Session) {
     queuePostScoringBattleEvents(
       battles: typeof session.state.battleResults,
       freshScoringLogs: typeof session.state.log,
+      akihaRemainders: ReadonlyMap<number, ReadonlyMap<string, 0 | 1>>,
     ): void;
     flushPostScoringBattleEvents(): void;
   };
@@ -142,7 +143,7 @@ describe('P3-B17 Olga first-loss ACTIVATE TO14 recertification', () => {
     expect(session.state.cards.find((card) => card.instanceId === trismegistusInstanceId)?.zone).toBe('skill');
     expect(activatedCount(session)).toBe(0);
 
-    bridge.queuePostScoringBattleEvents(resolvedBattles, freshScoringLogs);
+    bridge.queuePostScoringBattleEvents(resolvedBattles, freshScoringLogs, new Map());
 
     const queuedRestored = restoreMatchSession(session.serializeSession());
     expect(queuedRestored.state.abilityRuntime!.pendingPostBattleEvents).toEqual(session.state.abilityRuntime!.pendingPostBattleEvents);
@@ -236,7 +237,7 @@ describe('P3-B17 Olga first-loss ACTIVATE TO14 recertification', () => {
     expect(session.state.players.find((player) => player.id === OLGA_PLAYER_ID)?.status).toBe('active');
 
     const bridge = battleBridge(session);
-    bridge.queuePostScoringBattleEvents(resolvedBattles, freshScoringLogs);
+    bridge.queuePostScoringBattleEvents(resolvedBattles, freshScoringLogs, new Map());
     bridge.flushPostScoringBattleEvents();
 
     expect(session.state.abilityRuntime!.pendingDelayedActivations).toHaveLength(1);
@@ -254,7 +255,7 @@ describe('P3-B17 Olga first-loss ACTIVATE TO14 recertification', () => {
     const { session, trismegistusInstanceId } = prepareBattleSession();
     const { resolvedBattles, freshScoringLogs } = resolveAndScoreTwoBattles(session);
     const bridge = battleBridge(session);
-    bridge.queuePostScoringBattleEvents(resolvedBattles, freshScoringLogs);
+    bridge.queuePostScoringBattleEvents(resolvedBattles, freshScoringLogs, new Map());
     bridge.flushPostScoringBattleEvents();
     expect(session.state.abilityRuntime!.pendingDelayedActivations).toHaveLength(1);
 

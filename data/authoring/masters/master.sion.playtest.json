@@ -1,0 +1,2427 @@
+{
+  "schemaVersion": "fd-card-authoring-v1",
+  "archiveType": "master_skill_card_archive",
+  "id": "master.sion",
+  "name": "紫苑·艾尔特纳姆",
+  "class": "Master",
+  "publicInformation": {
+    "type": "master_package",
+    "initialMana": 4
+  },
+  "sources": [
+    {
+      "id": "development_card_images",
+      "type": "development_image_set",
+      "imageOrder": [
+        "../../Fate_Domination-开发版/images/masters/紫苑·艾尔特纳姆.png"
+      ]
+    }
+  ],
+  "sourcePolicy": {
+    "phase3EvidenceCommit": "59f145434695d29bdd17e4cb3adc887e84182377",
+    "referenceMetadataCommit": "b2f9fa15fba07c63530bbf4612b03b8b704755f9",
+    "note": "All printed clauses and generated source hashes are frozen. Runtime effects are authenticated by the Sion owner gateway.",
+    "sourceLocators": {
+      "development": "Fate_Domination-开发版/images/masters/紫苑·艾尔特纳姆.png#master.sion/紫苑·艾尔特纳姆",
+      "legacy": {
+        "master.sion.skill.ascension": "legacy-content.json#master/master.sion/ascension",
+        "master.sion.skill.s1": "legacy-content.json#master/master.sion/s1",
+        "master.sion.skill.s2": "legacy-content.json#master/master.sion/s2",
+        "master.sion.skill.s3": "legacy-content.json#master/master.sion/s3",
+        "master.sion.skill.s4": "legacy-content.json#master/master.sion/s4",
+        "master.sion.skill.s5": "legacy-content.json#master/master.sion/s5",
+        "master.sion.skill.s6": "legacy-content.json#master/master.sion/s6",
+        "master.sion.skill.s7": "legacy-content.json#master/master.sion/s7",
+        "master.sion.skill.s8": "legacy-content.json#master/master.sion/s8",
+        "master.sion.skill.s9": "legacy-content.json#master/master.sion/s9",
+        "master.sion.skill.s10": "legacy-content.json#master/master.sion/s10",
+        "master.sion.skill.s11": "legacy-content.json#master/master.sion/s11",
+        "master.sion.skill.s12": "legacy-content.json#master/master.sion/s12",
+        "master.sion.skill.s13": "legacy-content.json#master/master.sion/s13",
+        "master.sion.skill.s14": "legacy-content.json#master/master.sion/s14",
+        "master.sion.skill.s15": "legacy-content.json#master/master.sion/s15",
+        "master.sion.skill.s16": "legacy-content.json#master/master.sion/s16",
+        "master.sion.skill.s17": "legacy-content.json#master/master.sion/s17"
+      },
+      "generated": {
+        "master.sion.skill.ascension": "masters[52].skills[17].text#line=1 sha256=25eb4c46743cb51e34bdf6323cb8f45e7462416b54e76370774f57c0c811a7d2",
+        "master.sion.skill.s1": "masters[52].skills[0].text#line=1 sha256=80923f8c74b6a084deef1d9c73af7e5afd58ae8a0adb4e28cdd0672945dca340;masters[52].skills[0].text#line=2 sha256=6c454c273444db713c98064c966df38782dd45b21281bd8b145847b400dbfc81",
+        "master.sion.skill.s10": "masters[52].skills[9].text#line=1 sha256=53c15760d67187bdefaf87276837fae5fb45152304dd3765472b47936aae7876;masters[52].skills[9].text#line=2 sha256=cab0fa732dd872487028d518afdd992635410fcfd98520dda90b0706641fa691",
+        "master.sion.skill.s11": "masters[52].skills[10].text#line=1 sha256=52f7bce2381d558397ba5f1f2d534b776804e646aac6aec44ed949ae1105efd5;masters[52].skills[10].text#line=2 sha256=93d8aa1eb10d6e0fb6004dae2a7387a460e11dece4932b7be148270c9778750c",
+        "master.sion.skill.s12": "masters[52].skills[11].text#line=1 sha256=43c84de7cf6532ee6b561d8cfa35ddbdeac52850f6105684b23a82121636a892",
+        "master.sion.skill.s13": "skillCards[22].abilities[0].printedClause sha256=381fae14c8722c124a3e6578d17559a3792c4e0ef0b63b1dd5a55f932718980c",
+        "master.sion.skill.s14": "masters[52].skills[13].text#line=1 sha256=df1b7f58a7450a5c2b06e9a36e8e1cb7f448f66d546cea487ee1c13495147a3f",
+        "master.sion.skill.s15": "masters[52].skills[14].text#line=1 sha256=d94a6cf1b6d7d410942f56a6c7d86871352592347f2172f7691da32328195a24;masters[52].skills[14].text#line=2 sha256=39706ee6ac22b2daf65242ec7e33673aa4425022eb7ea7165d9d2837c6bbc4cc;masters[52].skills[14].text#line=3 sha256=c7ce06ac3c24e36bf984f24fb6aba5d5ab7d35cd0f095980b9567c5a5b45c184",
+        "master.sion.skill.s16": "masters[52].skills[15].text#line=1 sha256=82ed8c111a52acee84cc45f5c3500866eea4282e24592147fc1eda67ed32707f",
+        "master.sion.skill.s17": "masters[52].skills[16].text#line=1 sha256=ef899905ef32f2e16e0e8fb887e5982f1e81707658e245ca39234a96a15aacdb;masters[52].skills[16].text#line=2 sha256=72beae45a5db0a85dd87b4566ba975d31e10eee1a381b03c6369d64c32173dc1",
+        "master.sion.skill.s2": "masters[52].skills[1].text#line=1 sha256=ce65f74499522972933e1af07177bf754aa0438360ec67d9ad82d6743ffbf025;masters[52].skills[1].text#line=2 sha256=76685cc5680476df285c2759a258f9f40b1c421412b665fcb6dbb76f79c1bf58",
+        "master.sion.skill.s3": "masters[52].skills[2].text#line=1 sha256=4c57c846bb14b58c2decbd1ae02d9f28fe65e9844102ade5354843c0c4569912;masters[52].skills[2].text#line=2 sha256=71434957df62024c494ddf76de024f3fb3d2b64a7f0d8e00980ba06956563684",
+        "master.sion.skill.s4": "masters[52].skills[3].text#line=1 sha256=fbf8b8e250298a4a8a435065e058211cd515f585a32617bbbec47c1b59fef20f;masters[52].skills[3].text#line=2 sha256=0612c95813732ee78eda7c8bc0d2d7bbda08459cdd5ab1adbc3a28a7ed581d2b",
+        "master.sion.skill.s5": "masters[52].skills[4].text#line=1 sha256=177b76d8d447463c6046dc322441a9e1c70350ea99bd3bedbd49b4fac77b4745",
+        "master.sion.skill.s6": "masters[52].skills[5].text#line=1 sha256=c18c4c5bcd6a2996af3d6de8f21020f096bdb2f47dd375ab0e2cdd9adb4708ed",
+        "master.sion.skill.s7": "masters[52].skills[6].text#line=1 sha256=b441c43c525bfc15048c2f84ad2359eecb61e5125313795a966e2fc943033575;masters[52].skills[6].text#line=2 sha256=f47bd8d15749df33192fcb36f858bb51f2a1bff8fd7df25bcef3e25d5829cacd",
+        "master.sion.skill.s8": "masters[52].skills[7].text#line=1 sha256=bebbfef5240c32e5383b427e1264712c0b5d8b6845c491aa68f0c67491844ee4;masters[52].skills[7].text#line=2 sha256=db468dc7209153b75c852dfdeb9df0b2a7e6a82efc553c4d1876e222644ec522",
+        "master.sion.skill.s9": "masters[52].skills[8].text#line=1 sha256=c77ada71896665f9ef44c7aa8f8201478c983cd33cc520141deb1c9908bd39ea"
+      }
+    }
+  },
+  "cards": [
+    {
+      "id": "master.sion.skill.ascension",
+      "aliases": [
+        "ascension"
+      ],
+      "legacyId": "ascension",
+      "name": "于彷徨海",
+      "cardType": "master_skill",
+      "owner": {
+        "type": "master",
+        "id": "master.sion"
+      },
+      "initialPlacement": "outside_game",
+      "printedText": "新迦勒底-此牌展示时，将【对魔力】，【战斗续行】，【单独行动】，【骑乘】，【气息遮断】与【狂战士】（力量属性，5/9，你拥有的魔力少于8点也可以使用此牌且为技能）分别加入你的技能区。",
+      "cardFace": {
+        "typeLabel": "升华技",
+        "attributes": []
+      },
+      "playTiming": {
+        "mode": "ability_only"
+      },
+      "playRequirements": [],
+      "abilities": [
+        {
+          "id": "sion.ascension.provision",
+          "kind": "forced_trigger",
+          "printedClause": "新迦勒底-此牌展示时，将【对魔力】，【战斗续行】，【单独行动】，【骑乘】，【气息遮断】与【狂战士】（力量属性，5/9，你拥有的魔力少于8点也可以使用此牌且为技能）分别加入你的技能区。",
+          "activation": {
+            "trigger": "after_source_public_display"
+          },
+          "conditions": [],
+          "targets": [],
+          "effects": [
+            {
+              "type": "provision_on_public_display",
+              "player": "controller",
+              "targetDefinitionIds": [
+                "master.sion.skill.new-chaldea.battle-continuation",
+                "master.sion.skill.new-chaldea.independent-action",
+                "master.sion.skill.new-chaldea.riding",
+                "master.sion.skill.new-chaldea.concealment",
+                "master.sion.skill.new-chaldea.berserker",
+                "master.sion.skill.new-chaldea.magic-resistance-saber"
+              ]
+            }
+          ],
+          "cost": [],
+          "creates": [],
+          "ruleModifiers": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "phase3Evidence": {
+        "sourceTextSha256": "25eb4c46743cb51e34bdf6323cb8f45e7462416b54e76370774f57c0c811a7d2",
+        "implementationStatus": "complete"
+      },
+      "verification": {
+        "implementationStatus": "complete"
+      }
+    },
+    {
+      "id": "master.sion.skill.s1",
+      "aliases": [
+        "s1"
+      ],
+      "legacyId": "s1",
+      "name": "实战训练",
+      "cardType": "master_skill",
+      "owner": {
+        "type": "master",
+        "id": "master.sion"
+      },
+      "printedText": "游戏开始时，以3张【迦勒底】技能分别覆盖你的从者技能。被覆盖的技能无法使用且失去所有卡牌文字效果。\n准备阶段：移除任意张你的【迦勒底】技能，然后激活其训练效果。",
+      "cardFace": {
+        "typeLabel": "被动",
+        "attributes": []
+      },
+      "playTiming": {
+        "mode": "ability_only"
+      },
+      "playRequirements": [],
+      "abilities": [
+        {
+          "id": "sion.s1.training",
+          "kind": "forced_trigger",
+          "printedClause": "游戏开始时，以3张【迦勒底】技能分别覆盖你的从者技能。被覆盖的技能无法使用且失去所有卡牌文字效果。",
+          "activation": {
+            "trigger": "game_start"
+          },
+          "conditions": [],
+          "targets": [
+            {
+              "id": "original_1",
+              "type": "card_instance",
+              "scope": {
+                "zone": "skill",
+                "owner": "controller",
+                "controller": "self"
+              },
+              "count": {
+                "min": 1,
+                "max": 1
+              },
+              "visibility": "controller_only",
+              "constraints": []
+            },
+            {
+              "id": "original_2",
+              "type": "card_instance",
+              "scope": {
+                "zone": "skill",
+                "owner": "controller",
+                "controller": "self"
+              },
+              "count": {
+                "min": 1,
+                "max": 1
+              },
+              "visibility": "controller_only",
+              "constraints": []
+            },
+            {
+              "id": "original_3",
+              "type": "card_instance",
+              "scope": {
+                "zone": "skill",
+                "owner": "controller",
+                "controller": "self"
+              },
+              "count": {
+                "min": 1,
+                "max": 1
+              },
+              "visibility": "controller_only",
+              "constraints": []
+            }
+          ],
+          "effects": [
+            {
+              "type": "bind_training_cover",
+              "target": "original_1",
+              "definitionId": "master.sion.skill.s2"
+            },
+            {
+              "type": "bind_training_cover",
+              "target": "original_2",
+              "definitionId": "master.sion.skill.s3"
+            },
+            {
+              "type": "bind_training_cover",
+              "target": "original_3",
+              "definitionId": "master.sion.skill.s4"
+            }
+          ],
+          "cost": [],
+          "creates": [],
+          "ruleModifiers": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "sion.s1.train-library",
+          "kind": "phase_action",
+          "printedClause": "准备阶段：移除任意张你的【迦勒底】技能，然后激活其训练效果。",
+          "activation": {
+            "phase": "preparation",
+            "opens": "controller_action_window"
+          },
+          "conditions": [],
+          "targets": [],
+          "effects": [
+            {
+              "type": "sion_library_train"
+            }
+          ],
+          "cost": [],
+          "creates": [],
+          "ruleModifiers": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "sion.s1.train-gym",
+          "kind": "phase_action",
+          "printedClause": "准备阶段：移除任意张你的【迦勒底】技能，然后激活其训练效果。",
+          "activation": {
+            "phase": "preparation",
+            "opens": "controller_action_window"
+          },
+          "conditions": [],
+          "targets": [
+            {
+              "id": "sion_gym_reward",
+              "type": "choice",
+              "visibility": "controller_only",
+              "count": {
+                "min": 1,
+                "max": 1
+              },
+              "options": [
+                {
+                  "id": "power",
+                  "label": "被覆盖技能永久威力 +1"
+                },
+                {
+                  "id": "attack_strength",
+                  "label": "将一张力量攻击 5 加入手牌"
+                },
+                {
+                  "id": "attack_agility",
+                  "label": "将一张敏捷攻击 5 加入手牌"
+                }
+              ]
+            }
+          ],
+          "effects": [
+            {
+              "type": "sion_gym_train"
+            }
+          ],
+          "cost": [],
+          "creates": [],
+          "ruleModifiers": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "sion.s1.train-moon",
+          "kind": "phase_action",
+          "printedClause": "准备阶段：移除任意张你的【迦勒底】技能，然后激活其训练效果。",
+          "activation": {
+            "phase": "preparation",
+            "opens": "controller_action_window"
+          },
+          "conditions": [],
+          "targets": [],
+          "effects": [
+            {
+              "type": "sion_train_moon"
+            }
+          ],
+          "cost": [],
+          "creates": [],
+          "ruleModifiers": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "sion.s1.train-class-ex",
+          "kind": "phase_action",
+          "printedClause": "训练：若此牌上有2枚及以上的【经验】，你可以将覆盖的技能替换为游戏外的暗置的，你从者职阶的【EX技能】。【EX技能】在卡名上同时视为原技能。",
+          "activation": {
+            "phase": "preparation",
+            "opens": "controller_action_window"
+          },
+          "conditions": [],
+          "targets": [],
+          "effects": [
+            {
+              "type": "sion_train_class_ex"
+            }
+          ],
+          "cost": [],
+          "creates": [],
+          "ruleModifiers": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "sion.s1.release-cafeteria",
+          "kind": "phase_action",
+          "printedClause": "准备阶段：若食堂只有0或1枚经验，可移除它，解除对原技能的覆盖；不获得训练奖励。",
+          "activation": {
+            "phase": "preparation",
+            "opens": "controller_action_window"
+          },
+          "conditions": [],
+          "targets": [],
+          "effects": [
+            {
+              "type": "sion_release_low_experience"
+            }
+          ],
+          "cost": [],
+          "creates": [],
+          "ruleModifiers": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "sion.s1.release-gym",
+          "kind": "phase_action",
+          "printedClause": "准备阶段：若体育馆只有0或1枚经验，可移除它，解除对原技能的覆盖；不获得训练奖励。",
+          "activation": {
+            "phase": "preparation",
+            "opens": "controller_action_window"
+          },
+          "conditions": [],
+          "targets": [],
+          "effects": [
+            {
+              "type": "sion_release_low_experience"
+            }
+          ],
+          "cost": [],
+          "creates": [],
+          "ruleModifiers": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "phase3Evidence": {
+        "sourceTextSha256": "80923f8c74b6a084deef1d9c73af7e5afd58ae8a0adb4e28cdd0672945dca340",
+        "implementationStatus": "complete"
+      }
+    },
+    {
+      "id": "master.sion.skill.s2",
+      "aliases": [
+        "s2"
+      ],
+      "legacyId": "s2",
+      "name": "迦勒底·图书馆",
+      "cardType": "master_skill",
+      "owner": {
+        "type": "master",
+        "id": "master.sion"
+      },
+      "initialPlacement": "outside_game",
+      "printedText": "被动：当一名与你位于同一地点的对手首次真名解放时，你获得1点战果并将1枚【经验】放置于此牌上。\n训练：此牌上每有2枚【经验】，便永久减少此牌覆盖的技能的1点魔力消耗。",
+      "cardFace": {
+        "typeLabel": "魔术",
+        "attributes": [
+          "魔术"
+        ],
+        "cost": 2,
+        "basePower": 0
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [],
+      "abilities": [
+        {
+          "id": "sion.s2.library",
+          "kind": "forced_trigger",
+          "printedClause": "被动：当一名与你位于同一地点的对手首次真名解放时，你获得1点战果并将1枚【经验】放置于此牌上。",
+          "activation": {
+            "trigger": "after_controller_first_true_name_release"
+          },
+          "conditions": [],
+          "targets": [],
+          "effects": [
+            {
+              "type": "sion_library_gain"
+            }
+          ],
+          "cost": [],
+          "creates": [],
+          "ruleModifiers": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "phase3Evidence": {
+        "sourceTextSha256": "ce65f74499522972933e1af07177bf754aa0438360ec67d9ad82d6743ffbf025",
+        "implementationStatus": "complete"
+      }
+    },
+    {
+      "id": "master.sion.skill.s3",
+      "aliases": [
+        "s3"
+      ],
+      "legacyId": "s3",
+      "name": "迦勒底·食堂",
+      "cardType": "master_skill",
+      "owner": {
+        "type": "master",
+        "id": "master.sion"
+      },
+      "initialPlacement": "outside_game",
+      "printedText": "被动/战斗阶段：令所有与你位于同一地点的玩家获得1点魔力。若有对手获得，将1枚【经验】放置于此牌上。\n训练：若此牌上有2枚及以上的【经验】，你可以将覆盖的技能替换为游戏外的暗置的，你从者职阶的【EX技能】。【EX技能】在卡名上同时视为原技能。",
+      "cardFace": {
+        "typeLabel": "魔术",
+        "attributes": [
+          "魔术"
+        ],
+        "cost": 2,
+        "basePower": 0
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [],
+      "abilities": [
+        {
+          "id": "sion.s3.cafeteria",
+          "kind": "phase_action",
+          "printedClause": "被动/战斗阶段：令所有与你位于同一地点的玩家获得1点魔力。若有对手获得，将1枚【经验】放置于此牌上。",
+          "activation": {
+            "phase": "combat",
+            "opens": "controller_combat_action_window"
+          },
+          "conditions": [],
+          "targets": [],
+          "effects": [
+            {
+              "type": "sion_cafeteria_mana"
+            }
+          ],
+          "cost": [],
+          "creates": [],
+          "ruleModifiers": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "phase3Evidence": {
+        "sourceTextSha256": "4c57c846bb14b58c2decbd1ae02d9f28fe65e9844102ade5354843c0c4569912",
+        "implementationStatus": "complete"
+      }
+    },
+    {
+      "id": "master.sion.skill.s4",
+      "aliases": [
+        "s4"
+      ],
+      "legacyId": "s4",
+      "name": "迦勒底·体育馆",
+      "cardType": "master_skill",
+      "owner": {
+        "type": "master",
+        "id": "master.sion"
+      },
+      "initialPlacement": "outside_game",
+      "printedText": "被动：你的基础攻击获得+1威力。当你进行了一场争夺战后，将1枚【经验】放置于此牌上。\n训练：此牌上每有2枚经验，便永久增加此牌覆盖的技能的1点威力或将一张基础力量或敏捷，5威力的攻击加入你的手牌。",
+      "cardFace": {
+        "typeLabel": "魔术",
+        "attributes": [
+          "魔术"
+        ],
+        "cost": 2,
+        "basePower": 0
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [],
+      "abilities": [
+        {
+          "id": "sion.s4.gym",
+          "kind": "passive",
+          "printedClause": "被动：你的基础攻击获得+1威力。",
+          "activation": {
+            "trigger": "while_active"
+          },
+          "conditions": [],
+          "targets": [],
+          "effects": [
+            {
+              "type": "sion_gym_basic_power"
+            }
+          ],
+          "cost": [],
+          "creates": [],
+          "ruleModifiers": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "sion.s4.gym-experience",
+          "kind": "forced_trigger",
+          "printedClause": "当你进行了一场争夺战后，将1枚【经验】放置于此牌上。",
+          "activation": {
+            "trigger": "after_battle_result_determined"
+          },
+          "conditions": [],
+          "targets": [],
+          "effects": [
+            {
+              "type": "sion_gym_experience"
+            }
+          ],
+          "cost": [],
+          "creates": [],
+          "ruleModifiers": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "phase3Evidence": {
+        "sourceTextSha256": "fbf8b8e250298a4a8a435065e058211cd515f585a32617bbbec47c1b59fef20f",
+        "implementationStatus": "complete"
+      }
+    },
+    {
+      "id": "master.sion.skill.s5",
+      "aliases": [
+        "s5"
+      ],
+      "legacyId": "s5",
+      "name": "对魔力 EX",
+      "cardType": "master_skill",
+      "owner": {
+        "type": "master",
+        "id": "master.sion"
+      },
+      "initialPlacement": "outside_game",
+      "printedText": "魔术免疫-战斗阶段：将同一战场所有对手的魔术属性攻击威力以及通过令咒获得的威力变为0。",
+      "cardFace": {
+        "typeLabel": "力量",
+        "attributes": [
+          "力量"
+        ],
+        "cost": 3,
+        "basePower": 5
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window",
+        "role": "regular_attack"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "id": "sion.s5.magic-immunity",
+          "kind": "phase_action",
+          "printedClause": "魔术免疫-战斗阶段：将同一战场所有对手的魔术属性攻击威力以及通过令咒获得的威力变为0。",
+          "activation": {
+            "phase": "combat",
+            "opens": "controller_combat_action_window",
+            "requiresSourceState": "active"
+          },
+          "conditions": [],
+          "targets": [],
+          "effects": [],
+          "cost": [],
+          "creates": [],
+          "ruleModifiers": [
+            {
+              "id": "sion_magic_attack_zero",
+              "type": "combat_power_modifier",
+              "operation": "set",
+              "rule": "attack.currentPower",
+              "value": 0,
+              "scope": {
+                "controller": "engaged_opponents_same_battlefield",
+                "object": "attack_card",
+                "constraints": [
+                  {
+                    "type": "has_attribute",
+                    "attribute": "魔术"
+                  }
+                ]
+              },
+              "lifecycle": {
+                "duration": "this_round"
+              }
+            }
+          ],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic"
+          }
+        }
+      ],
+      "phase3Evidence": {
+        "sourceTextSha256": "177b76d8d447463c6046dc322441a9e1c70350ea99bd3bedbd49b4fac77b4745",
+        "implementationStatus": "complete"
+      }
+    },
+    {
+      "id": "master.sion.skill.s6",
+      "aliases": [
+        "s6"
+      ],
+      "legacyId": "s6",
+      "name": "战斗续行 EX",
+      "cardType": "master_skill",
+      "owner": {
+        "type": "master",
+        "id": "master.sion"
+      },
+      "initialPlacement": "outside_game",
+      "printedText": "追猎-行动阶段：重新部署至一处战场或花费1点魔力，移动至侦查。",
+      "cardFace": {
+        "typeLabel": "敏捷",
+        "attributes": [
+          "敏捷"
+        ],
+        "cost": 2,
+        "basePower": 5
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window",
+        "role": "regular_attack"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "id": "sion.s6.hunt",
+          "kind": "phase_action",
+          "printedClause": "追猎-行动阶段：重新部署至一处战场或花费1点魔力，移动至侦查。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window",
+            "requiresSourceState": "active"
+          },
+          "conditions": [],
+          "targets": [
+            {
+              "id": "hunt_destination",
+              "type": "location",
+              "count": {
+                "min": 1,
+                "max": 1
+              }
+            }
+          ],
+          "effects": [
+            {
+              "type": "sion_hunt_destination",
+              "target": "hunt_destination"
+            }
+          ],
+          "cost": [],
+          "creates": [],
+          "ruleModifiers": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic"
+          }
+        }
+      ],
+      "phase3Evidence": {
+        "sourceTextSha256": "c18c4c5bcd6a2996af3d6de8f21020f096bdb2f47dd375ab0e2cdd9adb4708ed",
+        "implementationStatus": "complete"
+      }
+    },
+    {
+      "id": "master.sion.skill.s7",
+      "aliases": [
+        "s7"
+      ],
+      "legacyId": "s7",
+      "name": "单独行动 EX",
+      "cardType": "master_skill",
+      "owner": {
+        "type": "master",
+        "id": "master.sion"
+      },
+      "initialPlacement": "outside_game",
+      "printedText": "远隔操作-行动阶段：地利效果翻倍。\n战斗阶段：若你赢得战斗，获得2点战果。如果你本回合战斗失败，失去3点战果，此效果不能被任何方式阻止。",
+      "cardFace": {
+        "typeLabel": "特殊",
+        "attributes": [
+          "特殊"
+        ],
+        "cost": 0,
+        "basePower": 6
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window",
+        "role": "regular_attack"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "id": "sion.s7.independent",
+          "kind": "phase_action",
+          "printedClause": "远隔操作-行动阶段：地利效果翻倍。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window",
+            "requiresSourceState": "active"
+          },
+          "conditions": [
+            {
+              "type": "source_owned"
+            },
+            {
+              "type": "or",
+              "conditions": [
+                {
+                  "type": "source_card_in_zone",
+                  "zone": "attack_area"
+                },
+                {
+                  "type": "source_card_in_zone",
+                  "zone": "field"
+                }
+              ]
+            }
+          ],
+          "targets": [],
+          "effects": [
+            {
+              "type": "create_modifier",
+              "modifier": {
+                "type": "terrain_multiplier",
+                "value": 2,
+                "duration": "this_round",
+                "scope": {
+                  "subject": "controller"
+                }
+              }
+            }
+          ],
+          "cost": [],
+          "creates": [],
+          "ruleModifiers": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "sion.s7.independent-battle",
+          "kind": "optional_trigger",
+          "printedClause": "战斗阶段：若你赢得战斗，获得2点战果。",
+          "activation": {
+            "trigger": "after_controller_wins_battle",
+            "requiresSourceState": "active"
+          },
+          "conditions": [],
+          "targets": [],
+          "effects": [
+            {
+              "type": "adjust_victory_points",
+              "player": "controller",
+              "amount": 2
+            }
+          ],
+          "cost": [],
+          "creates": [],
+          "ruleModifiers": [],
+          "lifecycle": {},
+          "responseWindow": {
+            "opens": "after_controller_wins_battle",
+            "order": "turn_order",
+            "passBehavior": "decline_this_window"
+          },
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "sion.s7.independent-loss",
+          "kind": "forced_trigger",
+          "printedClause": "如果你本回合战斗失败，失去3点战果，此效果不能被任何方式阻止。",
+          "activation": {
+            "trigger": "after_controller_loses_battle"
+          },
+          "conditions": [],
+          "targets": [],
+          "effects": [
+            {
+              "type": "adjust_victory_points",
+              "player": "controller",
+              "amount": -3
+            }
+          ],
+          "cost": [],
+          "creates": [],
+          "ruleModifiers": [
+            {
+              "operation": "ignore",
+              "rule": "effect_prevention",
+              "scope": {
+                "object": "this_effect"
+              },
+              "priority": {
+                "tier": "explicit_exception"
+              }
+            }
+          ],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic"
+          }
+        }
+      ],
+      "phase3Evidence": {
+        "sourceTextSha256": "b441c43c525bfc15048c2f84ad2359eecb61e5125313795a966e2fc943033575",
+        "implementationStatus": "complete"
+      }
+    },
+    {
+      "id": "master.sion.skill.s8",
+      "aliases": [
+        "s8"
+      ],
+      "legacyId": "s8",
+      "name": "骑乘 EX",
+      "cardType": "master_skill",
+      "owner": {
+        "type": "master",
+        "id": "master.sion"
+      },
+      "initialPlacement": "outside_game",
+      "printedText": "延时召唤-残留。\n行动阶段：从手牌中追加打出至多3张基本威力3及以下的牌，在你使用此效果的回合结束关闭此牌。",
+      "cardFace": {
+        "typeLabel": "力量/敏捷",
+        "attributes": [
+          "力量",
+          "敏捷"
+        ],
+        "cost": 5,
+        "basePower": 0
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window",
+        "role": "regular_attack"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "id": "sion.s8.riding",
+          "kind": "phase_action",
+          "printedClause": "行动阶段：从手牌中追加打出至多3张基本威力3及以下的牌，在你使用此效果的回合结束关闭此牌。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window",
+            "requiresSourceState": "active"
+          },
+          "conditions": [],
+          "targets": [
+            {
+              "id": "selected_hand_cards",
+              "type": "card_instance",
+              "scope": {
+                "zone": "hand",
+                "controller": "self"
+              },
+              "count": {
+                "min": 0,
+                "max": 3
+              },
+              "visibility": "private_to_controller",
+              "constraints": [
+                {
+                  "type": "base_power_at_most",
+                  "value": 3
+                }
+              ]
+            }
+          ],
+          "effects": [
+            {
+              "type": "play_selected_cards",
+              "target": "selected_hand_cards"
+            }
+          ],
+          "cost": [],
+          "creates": [],
+          "ruleModifiers": [],
+          "lifecycle": {
+            "duration": "this_round",
+            "cleanup": "close_at_round_end"
+          },
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "sion.s8.residual",
+          "kind": "residual",
+          "printedClause": "延时召唤-残留。",
+          "activation": {
+            "trigger": "while_active"
+          },
+          "lifecycle": {
+            "duration": "while_card_active",
+            "cleanup": "when_card_leaves_active_area"
+          },
+          "execution": {
+            "mode": "automatic"
+          }
+        }
+      ],
+      "phase3Evidence": {
+        "sourceTextSha256": "bebbfef5240c32e5383b427e1264712c0b5d8b6845c491aa68f0c67491844ee4",
+        "implementationStatus": "complete"
+      }
+    },
+    {
+      "id": "master.sion.skill.s9",
+      "aliases": [
+        "s9"
+      ],
+      "legacyId": "s9",
+      "name": "阵地作成 EX",
+      "cardType": "master_skill",
+      "owner": {
+        "type": "master",
+        "id": "master.sion"
+      },
+      "initialPlacement": "outside_game",
+      "printedText": "领域扩张-残留：当你部署于魔术工房时，获得X点合计威力和战果。X初始为0，每当你赢得一场战斗，X永久增加1点。",
+      "cardFace": {
+        "typeLabel": "魔术",
+        "attributes": [
+          "魔术"
+        ],
+        "cost": 0,
+        "basePower": 3
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window",
+        "role": "regular_attack"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "id": "sion.s9.territory-win",
+          "kind": "forced_trigger",
+          "printedClause": "领域扩张-残留：当你部署于魔术工房时，获得X点合计威力和战果。X初始为0，每当你赢得一场战斗，X永久增加1点。",
+          "activation": {
+            "trigger": "after_controller_wins_battle",
+            "requiresSourceState": "active"
+          },
+          "conditions": [],
+          "targets": [],
+          "effects": [
+            {
+              "type": "sion_territory_tick"
+            },
+            {
+              "type": "store_card_value",
+              "id": "sionTerritoryWins",
+              "value": {
+                "op": "add",
+                "args": [
+                  {
+                    "formulaRef": "card.storedValue",
+                    "id": "sionTerritoryWins"
+                  },
+                  1
+                ]
+              }
+            }
+          ],
+          "cost": [],
+          "creates": [],
+          "ruleModifiers": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "sion.s9.territory-deploy",
+          "kind": "residual",
+          "printedClause": "领域扩张-残留：当你部署于魔术工房时，获得X点合计威力和战果。X初始为0，每当你赢得一场战斗，X永久增加1点。",
+          "activation": {
+            "trigger": "after_player_deployed_to_location",
+            "requiresSourceState": "active"
+          },
+          "conditions": [],
+          "targets": [],
+          "effects": [
+            {
+              "type": "sion_territory_reward"
+            }
+          ],
+          "cost": [],
+          "creates": [],
+          "ruleModifiers": [],
+          "lifecycle": {
+            "duration": "while_card_active",
+            "cleanup": "remain_active"
+          },
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic"
+          }
+        }
+      ],
+      "phase3Evidence": {
+        "sourceTextSha256": "c77ada71896665f9ef44c7aa8f8201478c983cd33cc520141deb1c9908bd39ea",
+        "implementationStatus": "complete"
+      }
+    },
+    {
+      "id": "master.sion.skill.s10",
+      "aliases": [
+        "s10"
+      ],
+      "legacyId": "s10",
+      "name": "气息遮断 EX",
+      "cardType": "master_skill",
+      "owner": {
+        "type": "master",
+        "id": "master.sion"
+      },
+      "initialPlacement": "outside_game",
+      "printedText": "被动：当你输掉一场战斗后，将此牌移除游戏。\n完美处决-战斗阶段：令一名与你交战的对手【败北】。",
+      "cardFace": {
+        "typeLabel": "敏捷",
+        "attributes": [
+          "敏捷"
+        ],
+        "cost": 4,
+        "basePower": 2
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window",
+        "role": "regular_attack"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "id": "sion.s10.concealment-loss",
+          "kind": "forced_trigger",
+          "printedClause": "被动：当你输掉一场战斗后，将此牌移除游戏。",
+          "activation": {
+            "trigger": "after_controller_loses_battle",
+            "requiresSourceState": "active"
+          },
+          "conditions": [
+            {
+              "type": "or",
+              "conditions": [
+                {
+                  "type": "source_card_in_zone",
+                  "zone": "attack_area"
+                },
+                {
+                  "type": "source_card_in_zone",
+                  "zone": "field"
+                }
+              ]
+            }
+          ],
+          "targets": [],
+          "effects": [
+            {
+              "type": "move_card",
+              "target": "this_card",
+              "to": {
+                "zone": "removed_from_game"
+              }
+            }
+          ],
+          "cost": [],
+          "creates": [],
+          "ruleModifiers": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "sion.s10.execution",
+          "kind": "phase_action",
+          "printedClause": "完美处决-战斗阶段：令一名与你交战的对手【败北】。",
+          "activation": {
+            "phase": "combat",
+            "opens": "controller_combat_action_window",
+            "requiresSourceState": "active"
+          },
+          "conditions": [
+            {
+              "type": "controller_at_battlefield"
+            },
+            {
+              "type": "exists_target",
+              "targetRef": "opponent"
+            }
+          ],
+          "targets": [
+            {
+              "id": "opponent",
+              "type": "player",
+              "selector": "engaged_opponents_same_battlefield",
+              "count": {
+                "min": 1,
+                "max": 1
+              }
+            }
+          ],
+          "effects": [
+            {
+              "type": "apply_defeat_status",
+              "targetRef": "opponent"
+            }
+          ],
+          "cost": [],
+          "creates": [],
+          "ruleModifiers": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic"
+          }
+        }
+      ],
+      "phase3Evidence": {
+        "sourceTextSha256": "53c15760d67187bdefaf87276837fae5fb45152304dd3765472b47936aae7876",
+        "implementationStatus": "complete"
+      }
+    },
+    {
+      "id": "master.sion.skill.s11",
+      "aliases": [
+        "s11"
+      ],
+      "legacyId": "s11",
+      "name": "狂战士 EX",
+      "cardType": "master_skill",
+      "owner": {
+        "type": "master",
+        "id": "master.sion"
+      },
+      "initialPlacement": "outside_game",
+      "printedText": "你拥有的魔力少于8点也可使用此牌。\n狂化-行动阶段：以背面朝上抽取至多三张牌并将其移除（以此方法被移除的牌不触发任何卡牌效果），你每以此法抽一张牌，此牌+4威力。",
+      "cardFace": {
+        "typeLabel": "力量",
+        "attributes": [
+          "力量"
+        ],
+        "cost": 0,
+        "basePower": 0
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window",
+        "role": "regular_attack"
+      },
+      "playRequirements": [],
+      "abilities": [
+        {
+          "id": "sion.s11.berserk",
+          "kind": "phase_action",
+          "printedClause": "狂化-行动阶段：以背面朝上抽取至多三张牌并将其移除（以此方法被移除的牌不触发任何卡牌效果），你每以此法抽一张牌，此牌+4威力。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window",
+            "requiresSourceState": "active"
+          },
+          "conditions": [],
+          "targets": [
+            {
+              "id": "berserk_count",
+              "type": "choice",
+              "count": {
+                "min": 1,
+                "max": 1
+              },
+              "options": [
+                {
+                  "id": "0",
+                  "label": "0张"
+                },
+                {
+                  "id": "1",
+                  "label": "1张"
+                },
+                {
+                  "id": "2",
+                  "label": "2张"
+                },
+                {
+                  "id": "3",
+                  "label": "3张"
+                }
+              ]
+            }
+          ],
+          "effects": [
+            {
+              "type": "sion_berserk_remove",
+              "target": "berserk_count"
+            }
+          ],
+          "cost": [],
+          "creates": [],
+          "ruleModifiers": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "sion.s11.low-mana-play",
+          "kind": "passive",
+          "printedClause": "你拥有的魔力少于8点也可使用此牌。",
+          "activation": {
+            "trigger": "when_play_requirements_checked"
+          },
+          "ruleModifiers": [
+            {
+              "id": "ignore_skill_zone_mana_gate_for_this_card",
+              "printedClause": "你拥有的魔力少于8点也可使用此牌。",
+              "type": "exception",
+              "operation": "ignore",
+              "rule": "skill_zone_mana_at_least",
+              "scope": {
+                "subject": "controller",
+                "object": "source_card"
+              },
+              "priority": {
+                "tier": "card_text",
+                "specificity": "explicit_exception"
+              }
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        }
+      ],
+      "phase3Evidence": {
+        "sourceTextSha256": "52f7bce2381d558397ba5f1f2d534b776804e646aac6aec44ed949ae1105efd5",
+        "implementationStatus": "complete"
+      }
+    },
+    {
+      "id": "master.sion.skill.s12",
+      "aliases": [
+        "s12"
+      ],
+      "legacyId": "s12",
+      "name": "他人格 EX",
+      "cardType": "master_skill",
+      "owner": {
+        "type": "master",
+        "id": "master.sion"
+      },
+      "printedText": "残留：当你将一张牌放置入场时，你可以支付3点魔力以使其获得反转效果。此效果每回合仅对一张牌生效。",
+      "cardFace": {
+        "typeLabel": "特殊",
+        "attributes": [
+          "特殊"
+        ],
+        "cost": 3,
+        "basePower": 3
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window",
+        "role": "regular_attack"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "id": "s12.alter-ego-transform",
+          "kind": "optional_trigger",
+          "printedClause": "残留：当你将一张牌放置入场时，你可以支付3点魔力以使其获得反转效果。此效果每回合仅对一张牌生效。",
+          "activation": {
+            "phase": "action",
+            "trigger": "on_card_played",
+            "requiresSourceState": "active"
+          },
+          "conditions": [],
+          "targets": [],
+          "effects": [
+            {
+              "type": "transform_event_source_card"
+            }
+          ],
+          "cost": [
+            {
+              "type": "pay_mana",
+              "player": "controller",
+              "amount": 3
+            }
+          ],
+          "creates": [],
+          "ruleModifiers": [],
+          "lifecycle": {},
+          "responseWindow": {
+            "opens": "on_card_played"
+          },
+          "limit": {
+            "type": "per_round",
+            "uses": 1,
+            "scope": "this_card"
+          },
+          "visibility": {},
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "sion.s12.residual",
+          "kind": "residual",
+          "printedClause": "残留",
+          "activation": {
+            "trigger": "while_active"
+          },
+          "lifecycle": {
+            "duration": "while_card_active",
+            "cleanup": "when_card_leaves_active_area"
+          },
+          "conditions": [],
+          "targets": [],
+          "effects": [],
+          "cost": [],
+          "creates": [],
+          "ruleModifiers": [],
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "phase3Evidence": {
+        "f1Commit": "59f145434695d29bdd17e4cb3adc887e84182377",
+        "sourceTextSha256": "43c84de7cf6532ee6b561d8cfa35ddbdeac52850f6105684b23a82121636a892",
+        "f1ClauseSources": [
+          {
+            "document": "src/content/generated/legacy-content.json",
+            "locator": "masters[52].skills[11].text#line=1",
+            "sha256": "43c84de7cf6532ee6b561d8cfa35ddbdeac52850f6105684b23a82121636a892"
+          }
+        ],
+        "referenceStaticMetadata": {
+          "commit": "b2f9fa15fba07c63530bbf4612b03b8b704755f9",
+          "legacySkillId": "s12",
+          "cost": 3,
+          "basePower": 3,
+          "legacyRequirement": 3,
+          "typeLabel": "特殊"
+        },
+        "canonicalSkillZoneManaRequirement": {
+          "value": 8,
+          "authority": "final_rules_9.4"
+        },
+        "acceptedContracts": {
+          "alterEgoTransform": "P3-R37/FB2-13"
+        },
+        "implementationStatus": "complete"
+      },
+      "initialPlacement": "outside_game"
+    },
+    {
+      "id": "master.sion.skill.s13",
+      "aliases": [
+        "s13"
+      ],
+      "legacyId": "s13",
+      "name": "复仇者 EX",
+      "cardType": "master_skill",
+      "owner": {
+        "type": "master",
+        "id": "master.sion"
+      },
+      "initialPlacement": "outside_game",
+      "printedText": "滔天怨焰-被动/行动阶段：花费2点战果，从你的弃牌堆打出一张牌。",
+      "cardFace": {
+        "typeLabel": "技能",
+        "attributes": []
+      },
+      "playTiming": {
+        "mode": "ability_only"
+      },
+      "playRequirements": [],
+      "abilities": [
+        {
+          "id": "sion.s13.avenger",
+          "kind": "phase_action",
+          "printedClause": "滔天怨焰-被动/行动阶段：花费2点战果，从你的弃牌堆打出一张牌。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window"
+          },
+          "conditions": [
+            {
+              "type": "exists_target",
+              "targetRef": "discard_card"
+            }
+          ],
+          "targets": [
+            {
+              "id": "discard_card",
+              "type": "card_instance",
+              "scope": {
+                "zone": "discard",
+                "owner": "controller",
+                "controller": "self"
+              },
+              "count": {
+                "min": 1,
+                "max": 1
+              },
+              "visibility": "public",
+              "constraints": []
+            }
+          ],
+          "effects": [
+            {
+              "type": "play_selected_cards",
+              "target": "discard_card"
+            }
+          ],
+          "cost": [
+            {
+              "type": "pay_victory_points",
+              "amount": 2
+            }
+          ],
+          "creates": [],
+          "ruleModifiers": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic"
+          }
+        }
+      ],
+      "phase3Evidence": {
+        "sourceTextSha256": "381fae14c8722c124a3e6578d17559a3792c4e0ef0b63b1dd5a55f932718980c",
+        "implementationStatus": "complete"
+      }
+    },
+    {
+      "id": "master.sion.skill.s14",
+      "aliases": [
+        "s14"
+      ],
+      "legacyId": "s14",
+      "name": "裁决者 EX",
+      "cardType": "master_skill",
+      "owner": {
+        "type": "master",
+        "id": "master.sion"
+      },
+      "initialPlacement": "outside_game",
+      "printedText": "神圣敕条-被动/前哨阶段：令一名其他玩家获得一枚临时的【裁决者令咒】直至回合结束。你不能在三回合之内选择同一名玩家。",
+      "cardFace": {
+        "typeLabel": "被动",
+        "attributes": []
+      },
+      "playTiming": {
+        "mode": "ability_only"
+      },
+      "playRequirements": [],
+      "abilities": [
+        {
+          "id": "sion.s14.ruler",
+          "kind": "phase_action",
+          "printedClause": "神圣敕条-被动/前哨阶段：令一名其他玩家获得一枚临时的【裁决者令咒】直至回合结束。你不能在三回合之内选择同一名玩家。",
+          "activation": {
+            "phase": "advance",
+            "opens": "controller_action_window"
+          },
+          "conditions": [],
+          "targets": [
+            {
+              "type": "player",
+              "id": "sion_temporary_seal_recipient",
+              "count": {
+                "min": 0,
+                "max": 1
+              }
+            }
+          ],
+          "effects": [
+            {
+              "type": "sion_temporary_ruler_seal",
+              "target": "sion_temporary_seal_recipient"
+            }
+          ],
+          "cost": [],
+          "creates": [],
+          "ruleModifiers": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic"
+          }
+        }
+      ],
+      "phase3Evidence": {
+        "sourceTextSha256": "df1b7f58a7450a5c2b06e9a36e8e1cb7f448f66d546cea487ee1c13495147a3f",
+        "implementationStatus": "complete"
+      }
+    },
+    {
+      "id": "master.sion.skill.s15",
+      "aliases": [
+        "s15"
+      ],
+      "legacyId": "s15",
+      "name": "月之癌 EX",
+      "cardType": "master_skill",
+      "owner": {
+        "type": "master",
+        "id": "master.sion"
+      },
+      "initialPlacement": "outside_game",
+      "printedText": "<每局游戏限一次>\n当此牌因训练被展示后，改为获得被覆盖的技能而非替换。\n重启-被动/战斗阶段：依轮次顺序，所有位于【月之圣杯】的玩家重新部署，然后弃置【月之圣杯】上的所有事件牌并将其从游戏中移除（可以再被开启）。",
+      "cardFace": {
+        "typeLabel": "技能",
+        "attributes": []
+      },
+      "playTiming": {
+        "mode": "ability_only"
+      },
+      "playRequirements": [],
+      "abilities": [
+        {
+          "id": "sion.s15.restart",
+          "kind": "phase_action",
+          "printedClause": "重启-被动/战斗阶段：依轮次顺序，所有位于【月之圣杯】的玩家重新部署，然后弃置【月之圣杯】上的所有事件牌并将其从游戏中移除（可以再被开启）。",
+          "activation": {
+            "phase": "combat",
+            "opens": "controller_combat_action_window"
+          },
+          "conditions": [],
+          "targets": [],
+          "effects": [
+            {
+              "type": "sion_moon_restart"
+            }
+          ],
+          "cost": [],
+          "creates": [],
+          "ruleModifiers": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {
+            "type": "per_game",
+            "uses": 1,
+            "scope": "this_card"
+          },
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "phase3Evidence": {
+        "sourceTextSha256": "d94a6cf1b6d7d410942f56a6c7d86871352592347f2172f7691da32328195a24",
+        "implementationStatus": "complete"
+      }
+    },
+    {
+      "id": "master.sion.skill.s16",
+      "aliases": [
+        "s16"
+      ],
+      "legacyId": "s16",
+      "name": "领域外生命 EX",
+      "cardType": "master_skill",
+      "owner": {
+        "type": "master",
+        "id": "master.sion"
+      },
+      "initialPlacement": "outside_game",
+      "printedText": "凝视深渊-行动阶段：你所在地点的所有玩家弃置所有手牌。你可花费2点魔力，将目标更改为\"游戏内的所有玩家\"。",
+      "cardFace": {
+        "typeLabel": "特殊",
+        "attributes": [
+          "特殊"
+        ],
+        "cost": 3,
+        "basePower": 6
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window",
+        "role": "regular_attack"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "id": "sion.s16.abyss",
+          "kind": "phase_action",
+          "printedClause": "凝视深渊-行动阶段：你所在地点的所有玩家弃置所有手牌。你可花费2点魔力，将目标更改为\"游戏内的所有玩家\"。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window",
+            "requiresSourceState": "active"
+          },
+          "conditions": [],
+          "targets": [
+            {
+              "id": "abyss_scope",
+              "type": "choice",
+              "count": {
+                "min": 1,
+                "max": 1
+              },
+              "options": [
+                {
+                  "id": "local",
+                  "label": "同一地点"
+                },
+                {
+                  "id": "all",
+                  "label": "全体（支付 2 点魔力）"
+                }
+              ]
+            }
+          ],
+          "effects": [
+            {
+              "type": "sion_abyss_discard",
+              "target": "abyss_scope"
+            }
+          ],
+          "cost": [],
+          "creates": [],
+          "ruleModifiers": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic"
+          }
+        }
+      ],
+      "phase3Evidence": {
+        "sourceTextSha256": "82ed8c111a52acee84cc45f5c3500866eea4282e24592147fc1eda67ed32707f",
+        "implementationStatus": "complete"
+      }
+    },
+    {
+      "id": "master.sion.skill.s17",
+      "aliases": [
+        "s17"
+      ],
+      "legacyId": "s17",
+      "name": "黑铳",
+      "cardType": "master_skill",
+      "owner": {
+        "type": "master",
+        "id": "master.sion"
+      },
+      "initialPlacement": "outside_game",
+      "printedText": "此牌需花费1枚令咒打出。\n以太湮灭-战斗阶段：关闭你战斗中所有的【幸运】。所有与你交战的对手抽2张牌并展示所有手牌和暗置攻击，然后令展示了【幸运】的所有对手【败北】。",
+      "cardFace": {
+        "typeLabel": "力量/宝具",
+        "attributes": [
+          "力量",
+          "宝具"
+        ],
+        "cost": 3,
+        "basePower": 9
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window",
+        "role": "regular_attack"
+      },
+      "playRequirements": [],
+      "abilities": [
+        {
+          "id": "sion.s17.aether",
+          "kind": "phase_action",
+          "printedClause": "以太湮灭-战斗阶段：关闭你战斗中所有的【幸运】。所有与你交战的对手抽2张牌并展示所有手牌和暗置攻击，然后令展示了【幸运】的所有对手【败北】。",
+          "activation": {
+            "phase": "combat",
+            "opens": "controller_combat_action_window",
+            "requiresSourceState": "active"
+          },
+          "conditions": [],
+          "targets": [],
+          "effects": [
+            {
+              "type": "sion_aether_resolution"
+            }
+          ],
+          "cost": [],
+          "creates": [],
+          "ruleModifiers": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "sion.s17.seal-play-cost",
+          "kind": "passive",
+          "printedClause": "此牌需花费1枚令咒打出。",
+          "activation": {
+            "trigger": "while_active"
+          },
+          "effects": [
+            {
+              "type": "card_play_command_seal_cost",
+              "amount": 1
+            }
+          ],
+          "responseWindow": {
+            "order": "turn_order",
+            "passBehavior": "decline_this_window"
+          },
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "phase3Evidence": {
+        "sourceTextSha256": "ef899905ef32f2e16e0e8fb887e5982f1e81707658e245ca39234a96a15aacdb",
+        "implementationStatus": "complete"
+      }
+    },
+    {
+      "id": "master.sion.skill.new-chaldea.battle-continuation",
+      "name": "战斗续行",
+      "cardType": "master_skill",
+      "owner": {
+        "type": "master",
+        "id": "master.sion"
+      },
+      "initialPlacement": "outside_game",
+      "printedText": "行动阶段：移动至除魔术工房外的任意地点。",
+      "cardFace": {
+        "typeLabel": "迅捷/特殊",
+        "attributes": [
+          "迅捷",
+          "特殊"
+        ],
+        "cost": 3,
+        "basePower": 5
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "id": "sion.new-chaldea.battle-continuation.1",
+          "kind": "phase_action",
+          "printedClause": "行动阶段：移动至除魔术工房外的任意地点。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window",
+            "requiresSourceState": "active"
+          },
+          "targets": [
+            {
+              "id": "destination",
+              "type": "location",
+              "count": {
+                "min": 1,
+                "max": 1
+              },
+              "constraints": [
+                {
+                  "type": "any_enabled_location"
+                },
+                {
+                  "type": "not_location_kind",
+                  "locationKind": "workshop"
+                }
+              ]
+            }
+          ],
+          "effects": [
+            {
+              "type": "move_player",
+              "player": "controller",
+              "to": "destination"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "master.sion.skill.new-chaldea.independent-action",
+      "name": "单独行动",
+      "cardType": "master_skill",
+      "owner": {
+        "type": "master",
+        "id": "master.sion"
+      },
+      "initialPlacement": "outside_game",
+      "printedText": "当你的行动顺位为当前回合前半数时（向下取整），你才能使用此牌。\n行动阶段：你获得3点战果。\n如果你本回合战斗失败，失去5点战果，此效果不能被任何方法阻止。",
+      "cardFace": {
+        "typeLabel": "特殊",
+        "attributes": [
+          "特殊"
+        ],
+        "cost": 0,
+        "basePower": 6
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "id": "sion.new-chaldea.independent-action.1",
+          "kind": "phase_action",
+          "printedClause": "当你的行动顺位为当前回合前半数时（向下取整），你才能使用此牌。\n行动阶段：你获得3点战果。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window",
+            "requiresSourceState": "active"
+          },
+          "conditions": [
+            {
+              "type": "controller_seat_in_first_half"
+            }
+          ],
+          "effects": [
+            {
+              "type": "adjust_victory_points",
+              "player": "controller",
+              "amount": 3
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "sion.new-chaldea.independent-action.2",
+          "kind": "forced_trigger",
+          "printedClause": "如果你本回合战斗失败，失去5点战果，此效果不能被任何方法阻止。",
+          "activation": {
+            "trigger": "after_controller_loses_battle"
+          },
+          "effects": [
+            {
+              "type": "adjust_victory_points",
+              "player": "controller",
+              "amount": -5
+            }
+          ],
+          "ruleModifiers": [
+            {
+              "id": "unpreventable_vp_loss",
+              "printedClause": "此效果不能被任何方法阻止。",
+              "operation": "ignore",
+              "rule": "effect_prevention",
+              "scope": {
+                "object": "this_effect"
+              },
+              "priority": {
+                "tier": "explicit_exception"
+              }
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        }
+      ]
+    },
+    {
+      "id": "master.sion.skill.new-chaldea.riding",
+      "name": "骑乘",
+      "cardType": "master_skill",
+      "owner": {
+        "type": "master",
+        "id": "master.sion"
+      },
+      "initialPlacement": "outside_game",
+      "printedText": "打出时：若此牌与一张基础攻击一同打出，抽一张牌。\n坐骑召唤-行动阶段：打出至多3张基本威力为3或更低的手牌。",
+      "cardFace": {
+        "typeLabel": "特殊",
+        "attributes": [
+          "特殊"
+        ],
+        "cost": 3,
+        "basePower": 0
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "id": "sion.new-chaldea.riding.1",
+          "kind": "forced_trigger",
+          "printedClause": "打出时：若此牌与一张基础攻击一同打出，抽一张牌。",
+          "activation": {
+            "trigger": "on_card_played",
+            "requiresSourceState": "active"
+          },
+          "conditions": [
+            {
+              "type": "played_with_basic_attack"
+            }
+          ],
+          "effects": [
+            {
+              "type": "draw_cards",
+              "owner": "controller",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "id": "sion.new-chaldea.riding.2",
+          "kind": "phase_action",
+          "printedClause": "坐骑召唤-行动阶段：打出至多3张基本威力为3或更低的手牌。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window",
+            "requiresSourceState": "active"
+          },
+          "targets": [
+            {
+              "id": "selected_hand_cards",
+              "type": "card_instance",
+              "scope": {
+                "zone": "hand",
+                "controller": "self"
+              },
+              "count": {
+                "min": 0,
+                "max": 3
+              },
+              "visibility": "private_to_controller",
+              "constraints": [
+                {
+                  "type": "base_power_at_most",
+                  "value": 3
+                }
+              ]
+            }
+          ],
+          "effects": [
+            {
+              "type": "play_selected_cards",
+              "target": "selected_hand_cards"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "master.sion.skill.new-chaldea.concealment",
+      "name": "气息遮断",
+      "cardType": "master_skill",
+      "owner": {
+        "type": "master",
+        "id": "master.sion"
+      },
+      "initialPlacement": "outside_game",
+      "printedText": "刺杀-战斗阶段：战力结算后，如果你满足以下条件，令战力最高的所有交战对手【败北】：\n1.你的战力低于战力最高的所有交战对手。\n2.没有除战力最高的交战对手外其他战力高于你的交战对手。\n3.此战斗有3名及以上的参与者。",
+      "cardFace": {
+        "typeLabel": "迅捷",
+        "attributes": [
+          "迅捷"
+        ],
+        "cost": 3,
+        "basePower": 4
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "id": "sion.new-chaldea.concealment.1",
+          "kind": "optional_trigger",
+          "printedClause": "刺杀-战斗阶段：战力结算后，如果你满足以下条件，令战力最高的所有交战对手【败北】：\n1.你的战力低于战力最高的所有交战对手。\n2.没有除战力最高的交战对手外其他战力高于你的交战对手。\n3.此战斗有3名及以上的参与者。",
+          "activation": {
+            "phase": "combat",
+            "trigger": "after_battle_power_calculated",
+            "requiresSourceState": "active"
+          },
+          "conditions": [
+            {
+              "type": "controller_strict_second_battle_power"
+            }
+          ],
+          "targets": [],
+          "effects": [
+            {
+              "type": "defeat_highest_power_opponents"
+            }
+          ],
+          "cost": [],
+          "creates": [],
+          "ruleModifiers": [],
+          "lifecycle": {},
+          "responseWindow": {
+            "opens": "post_power_response",
+            "order": "turn_order",
+            "passBehavior": "decline_this_window"
+          },
+          "limit": {
+            "type": "per_round",
+            "uses": 1,
+            "scope": "this_card"
+          },
+          "visibility": {},
+          "execution": {
+            "mode": "automatic"
+          }
+        }
+      ]
+    },
+    {
+      "id": "master.sion.skill.new-chaldea.berserker",
+      "name": "狂战士",
+      "cardType": "master_skill",
+      "owner": {
+        "type": "master",
+        "id": "master.sion"
+      },
+      "initialPlacement": "outside_game",
+      "printedText": "你拥有的魔力少于8点也可以使用此牌且为技能",
+      "cardFace": {
+        "typeLabel": "力量",
+        "attributes": [
+          "力量"
+        ],
+        "cost": 5,
+        "basePower": 9
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [],
+      "abilities": [
+        {
+          "id": "sion.new-chaldea.berserker.low-mana",
+          "kind": "passive",
+          "printedClause": "你拥有的魔力少于8点也可以使用此牌且为技能",
+          "activation": {
+            "trigger": "when_play_requirements_checked"
+          },
+          "ruleModifiers": [
+            {
+              "type": "exception",
+              "operation": "ignore",
+              "rule": "skill_zone_mana_at_least",
+              "scope": {
+                "subject": "controller",
+                "object": "source_card"
+              },
+              "priority": {
+                "tier": "card_text",
+                "specificity": "explicit_exception"
+              }
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        }
+      ]
+    },
+    {
+      "id": "master.sion.skill.new-chaldea.magic-resistance-saber",
+      "name": "对魔力",
+      "cardType": "master_skill",
+      "owner": {
+        "type": "master",
+        "id": "master.sion"
+      },
+      "initialPlacement": "outside_game",
+      "printedText": "【宝具绽放】被动/战斗阶段：若你于本回合打出了魔耗最高的宝具攻击，获1战果。若其消耗≥4，额外获1战果。\n【魔术抗性】战斗阶段：将与你位于同战场的交战对手控制的魔法/魔术属性攻击威力设置为0。",
+      "cardFace": {
+        "typeLabel": "特殊",
+        "attributes": [
+          "特殊"
+        ],
+        "cost": 3,
+        "basePower": 3
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "id": "sion.new-chaldea.magic-resistance-saber.noble-bloom",
+          "kind": "optional_trigger",
+          "printedClause": "【宝具绽放】被动/战斗阶段：若你于本回合打出了魔耗最高的宝具攻击，获1战果。",
+          "activation": {
+            "phase": "combat",
+            "trigger": "after_battle_result_determined"
+          },
+          "responseWindow": {
+            "opens": "after_battle_result_determined"
+          },
+          "conditions": [
+            {
+              "type": "controller_played_highest_cost_noble_phantasm_in_battle_this_round"
+            }
+          ],
+          "effects": [
+            {
+              "type": "adjust_victory_points",
+              "player": "controller",
+              "amount": 1
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "sion.new-chaldea.magic-resistance-saber.noble-bloom-extra-vp",
+          "kind": "optional_trigger",
+          "printedClause": "若其消耗≥4，额外获1战果。",
+          "activation": {
+            "phase": "combat",
+            "trigger": "after_battle_result_determined"
+          },
+          "responseWindow": {
+            "opens": "after_battle_result_determined"
+          },
+          "conditions": [
+            {
+              "type": "controller_played_highest_cost_noble_phantasm_in_battle_this_round"
+            },
+            {
+              "type": "highest_cost_noble_phantasm_cost_at_least",
+              "value": 4
+            }
+          ],
+          "effects": [
+            {
+              "type": "adjust_victory_points",
+              "player": "controller",
+              "amount": 1
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "sion.new-chaldea.magic-resistance-saber.magic-resistance",
+          "kind": "phase_action",
+          "printedClause": "【魔术抗性】战斗阶段：将与你位于同战场的交战对手控制的魔法/魔术属性攻击威力设置为0。",
+          "activation": {
+            "phase": "combat",
+            "opens": "controller_combat_action_window",
+            "requiresSourceState": "active"
+          },
+          "ruleModifiers": [
+            {
+              "id": "set_engaged_opponent_magic_attack_power_zero",
+              "printedClause": "【魔术抗性】战斗阶段：将与你位于同战场的交战对手控制的魔法/魔术属性攻击威力设置为0。",
+              "type": "combat_power_modifier",
+              "operation": "set",
+              "rule": "attack.currentPower",
+              "scope": {
+                "controller": "engaged_opponents_same_battlefield",
+                "object": "attack_card",
+                "constraints": [
+                  {
+                    "type": "has_attribute",
+                    "attribute": "魔术"
+                  }
+                ]
+              },
+              "value": 0,
+              "lifecycle": {
+                "duration": "this_round"
+              }
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        }
+      ]
+    }
+  ]
+}
