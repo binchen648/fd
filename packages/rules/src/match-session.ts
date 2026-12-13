@@ -2215,7 +2215,7 @@ const situationById = new Map([...nonClimaxSituations, ...climaxSituations].map(
 function refreshSituationPowerScope(state: GameState): void {
   const situation = situationById.get(state.currentSituationCardId ?? '');
   if (!situation?.battleModifiers?.length) {
-    if (state.modeState) {
+    if ((state as GameState & { modeState?: Record<string, unknown> }).modeState) {
       const mode = modeStateOf(state);
       delete mode.situationPowerSourceId;
       delete mode.situationPowerLocations;

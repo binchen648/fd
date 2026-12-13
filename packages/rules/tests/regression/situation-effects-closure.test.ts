@@ -163,8 +163,8 @@ describe('power family boundaries and lifecycle',()=>{
   expect(session.state.currentSituationModifiers).toBeUndefined();
   expect(session.state.currentSituationCardId).toBeUndefined();
   expect(session.state.situationDiscardPile).toContain('situation.furious');
-  expect(session.state.modeState).not.toHaveProperty('situationPowerSourceId');
-  expect(session.state.modeState).not.toHaveProperty('situationPowerLocations');
+  expect(session.state).not.toHaveProperty('modeState.situationPowerSourceId');
+  expect(session.state).not.toHaveProperty('modeState.situationPowerLocations');
  });
 });
 
