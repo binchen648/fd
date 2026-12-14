@@ -1953,7 +1953,13 @@ function isRestoreGameState(value: unknown, packKind: MatchSessionRestorePackKin
   if (!value.effectStack.every((entry) => isRestoreEffectStackItem(entry, playerIds))) return false;
   const restoredState = value as unknown as GameState;
   if (!validSionMoonRestartForRestore(restoredState) || !validSionClassExTrainingForRestore(restoredState)) return false;
-  try { normalizeTerrainState(structuredClone(restoredState)); } catch { return false; }
+  try {
+    normalizeTerrainState({
+      map: restoredState.map,
+      players: restoredState.players,
+      modeState: value.modeState && typeof value.modeState === 'object' ? { ...(value.modeState as Record<string, unknown>) } : undefined,
+    } as unknown as GameState);
+  } catch { return false; }
   const actionTurns = (value.modeState as Record<string, unknown> | undefined)?.actionTurns;
   if (actionTurns !== undefined) {
     if (!isRestoreRecord(actionTurns) || actionTurns.version !== 1 || !isRestoreSafeInteger(actionTurns.round, 1) ||
@@ -3799,7 +3805,7 @@ export class MatchSession {
       ...(currentSituation ? { currentSituation } : {}),
       ...(reveal && revealedCard ? { pendingReveal: { kind: reveal.kind, ...revealCardDetails(revealedCard),
         ...(reveal.kind === 'event' ? { locationId: reveal.locationId } : {}) } } : {}),
-      logs: this.logs.slice(-80).map(entry => this.projectLogEntry(entry, playerId)),
+      logs: this.logs.slice(-80).map(entry => this.projectLogEntry(entry, playerId, hiddenEventIds)),
       latestVisualEventSeq: this.visualEventSeq,
       recentVisualEvents: this.visualEvents
         .filter(ev => ev.visibility !== 'owner_only' || ev.actorPlayerId === playerId)
@@ -3811,7 +3817,7 @@ export class MatchSession {
           publicScoredBattle(battle) as typeof battle & { militaryAdjustments?: unknown };
         return current;
       }),
-      finalRanking: this.standardOutcome() ? this.finalRanking() : [],
+      finalRanking: outcome ? this.finalRanking() : [],
       ...(outcome ? { outcome } : {}),
       ...(this.stopReason ? { stopReason: this.stopReason } : {}),
       ...(rejection ? { rejection } : {}),
@@ -4062,13 +4068,20 @@ export class MatchSession {
     this.visualEvents = [];
   }
 
-  private projectLogEntry(entry: MatchSessionLogEntry, viewerId: string): MatchSessionLogEntry {
-    const projected = structuredClone(entry);
-    const hiddenEventIds = canViewFaceDownEvents(this.state, viewerId) ? [] : this.state.eventPlacements
-      .filter(event => event.visibility.scope !== 'public').map(event => event.eventCardId);
-    for (const eventId of hiddenEventIds) projected.message = projected.message.split(eventId).join('hidden-event');
-    let payload = projected.payload;
-    if (!payload) return projected;
+  private projectLogEntry(
+    entry: MatchSessionLogEntry,
+    viewerId: string,
+    precomputedHiddenEventIds?: string[],
+  ): MatchSessionLogEntry {
+    const hiddenEventIds = precomputedHiddenEventIds ?? (canViewFaceDownEvents(this.state, viewerId) ? [] : this.state.eventPlacements
+      .filter(event => event.visibility.scope !== 'public').map(event => event.eventCardId));
+    let message = entry.message;
+    for (const eventId of hiddenEventIds) message = message.split(eventId).join('hidden-event');
+    if (!entry.payload) {
+      return { ...entry, message };
+    }
+    const projected: MatchSessionLogEntry = { ...entry, message, payload: structuredClone(entry.payload) };
+    let payload = projected.payload!;
     if (entry.type === 'battle_scored' || entry.type === 'elimination_batch_resolved') {
       payload = projectHistoricalScoringPayload(payload) as Record<string, unknown>;
     }
@@ -4100,11 +4113,14 @@ export class MatchSession {
     if (command?.type === 'choose_target' || command?.type === 'stage_attack_card' || command?.type === 'play_card' && command.faceDown === true) {
       payload.command = { type: command.type, privateSelection: 'redacted' };
     }
-    projected.payload = this.projectEventPayload(payload, hiddenEventIds) as Record<string, unknown>;
+    projected.payload = hiddenEventIds.length > 0
+      ? this.projectEventPayload(payload, hiddenEventIds) as Record<string, unknown>
+      : payload;
     return projected;
   }
 
   private projectEventPayload(value: unknown, hiddenIds: string[]): unknown {
+    if (hiddenIds.length === 0) return value;
     if (typeof value === 'string') return hiddenIds.reduce((text, id) => text.split(id).join('hidden-event'), value);
     if (Array.isArray(value)) return value.map(entry => this.projectEventPayload(entry, hiddenIds));
     if (!value || typeof value !== 'object') return value;
@@ -5879,13 +5895,26 @@ export class MatchSession {
     // bytes instead of cloning the entire graph and then serializing it again.
     // Keep the v1 wire shape and signed bytes intact. Only the in-memory pack
     // inside historical snapshots is shared, and only by exact serialized equality.
-    const stateJson = JSON.stringify(state);
     const livePack = state.abilityRuntime?.pack;
-    const stateSnapshot: GameState = this.restorePackKind === 'production_executable' && livePack
-      ? JSON.parse(JSON.stringify(withReplayPack(state, null))) as GameState
-      : JSON.parse(stateJson) as GameState;
-    if (stateSnapshot.abilityRuntime && livePack && this.restorePackKind === 'production_executable') {
-      stateSnapshot.abilityRuntime.pack = this.sharedReplayPack(livePack);
+    let stateJson: string;
+    let stateSnapshot: GameState;
+    if (this.restorePackKind === 'production_executable' && livePack && state.abilityRuntime) {
+      // Serialize livePack once and share its exact JSON fragment across stateJson and sharedReplayPack.
+      const packJson = JSON.stringify(livePack);
+      const compactStateJson = JSON.stringify(withReplayPack(state, null));
+      stateSnapshot = JSON.parse(compactStateJson) as GameState;
+      stateSnapshot.abilityRuntime!.pack = this.sharedReplayPack(livePack, packJson);
+      const runtimeJson = '{' + Object.entries(state.abilityRuntime).flatMap(([key, child]) => {
+        const encoded = child === livePack ? packJson : JSON.stringify(child);
+        return encoded === undefined ? [] : [JSON.stringify(key) + ':' + encoded];
+      }).join(',') + '}';
+      stateJson = '{' + Object.entries(state).flatMap(([key, child]) => {
+        const encoded = child === state.abilityRuntime ? runtimeJson : JSON.stringify(child);
+        return encoded === undefined ? [] : [JSON.stringify(key) + ':' + encoded];
+      }).join(',') + '}';
+    } else {
+      stateJson = JSON.stringify(state);
+      stateSnapshot = JSON.parse(stateJson) as GameState;
     }
     const logsJson = JSON.stringify(this.logs);
     const battleHistoryJson = JSON.stringify(this.battleHistory);
