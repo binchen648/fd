@@ -176,12 +176,14 @@ export function V3CardInspector({
 function createLiveSevenPlayerRoom(
   seed = 20260905,
   startingServantIds?: readonly string[],
+  startingMasterIds?: readonly string[],
 ): MatchRoom {
   const room = createMatchRoom({
     seed,
     hostClientId: HOST_CLIENT_ID,
     hostName: '房主',
     ...(startingServantIds && startingServantIds.length === 7 ? { startingServantIds } : {}),
+    ...(startingMasterIds ? { startingMasterIds } : {}),
   });
   PLAYER_CLIENT_IDS.forEach((clientId, index) => {
     if (clientId !== HOST_CLIENT_ID) {
@@ -196,6 +198,7 @@ function createLiveSevenPlayerRoom(
 
 export interface V3LiveRuntimeTableProps {
   initialStartingServantIds?: readonly string[];
+  initialStartingMasterIds?: readonly string[];
   sandboxMode?: boolean;
   onBackToRosterSetup?: () => void;
 }
@@ -210,11 +213,12 @@ const SANDBOX_SNAPSHOT_KEY = 'fd.roster-sandbox.match-snapshot.v1';
  */
 export function V3LiveRuntimeTable({
   initialStartingServantIds,
+  initialStartingMasterIds,
   sandboxMode = false,
   onBackToRosterSetup,
 }: V3LiveRuntimeTableProps = {}) {
   const [room, setRoom] = useState<MatchRoom>(() =>
-    createLiveSevenPlayerRoom(20260905, initialStartingServantIds),
+    createLiveSevenPlayerRoom(20260905, initialStartingServantIds, initialStartingMasterIds),
   );
   const [activeClientId, setActiveClientId] = useState<string>(HOST_CLIENT_ID);
   const [autoFollowPriority, setAutoFollowPriority] = useState<boolean>(!sandboxMode);
@@ -730,7 +734,7 @@ export function V3LiveRuntimeTable({
     clearTransientInteractionState();
     undoStackRef.current = [];
     setUndoCount(0);
-    setRoom(createLiveSevenPlayerRoom(20260905, initialStartingServantIds));
+    setRoom(createLiveSevenPlayerRoom(20260905, initialStartingServantIds, initialStartingMasterIds));
     setActiveClientId(HOST_CLIENT_ID);
     setSandboxNotice(null);
     setRevision((v) => v + 1);
@@ -881,6 +885,15 @@ export function V3LiveRuntimeTable({
           measureElementRect(`[data-card-id="${cid}"]`),
         measurePlayer: (pid) => measureElementRect(`[data-vfx-anchor="player:${pid}"]`),
         measureLocation: (lid) => measureElementRect(`[data-location-id="${lid}"]`),
+        measureAttackRouteZone: (pid, zone) => {
+          const player = fixture.players.find(p => p.id === pid);
+          if (!player) return null;
+          if (zone === 'attack_area') {
+            return measureElementRect(`[data-attack-route-zone="${pid}"]`);
+          }
+          // Other seats do not render a deck or discard tray in this view.
+          return player.isSelf ? measureElementRect(`[data-self-attack-route-zone="${zone}"]`) : null;
+        },
         measureCommandSeals: (pid, isSelf, sealIdx) =>
           isSelf
             ? (measureElementRect(`[data-vfx-anchor="command-spell:${sealIdx}"]`) ??
@@ -1305,7 +1318,7 @@ export function V3LiveRuntimeTable({
       const inActionPhase = projection.match?.phase === 'action';
       const isSkill = fixture.self.skills.includes(card.instanceId);
       if (inActionPhase && isSkill && selfPlayer.mana < 8) {
-        const msg = `魔力不足：发动从者技能需至少 8 魔力（当前 ${selfPlayer.mana}）`;
+        const msg = `当前不可常规打出。技能区出牌通常需 8 魔力（当前 ${selfPlayer.mana}）；加入攻击不受此门槛。`;
         setCardFeedback({ cardId: card.instanceId, message: msg });
         emitSettlementBadge('不可用', { reason: msg, cardId: card.instanceId, seatPlayerId: selfPlayer.id });
         return;
@@ -1483,6 +1496,7 @@ export function V3LiveRuntimeTable({
     (entry) =>
       entry.type === 'battle_resolved' ||
       entry.type === 'standard_round_end_resolved' ||
+      entry.type === 'final_scoring' && entry.message.startsWith('天之杯：') ||
       entry.type === 'recon_vp' ||
       entry.type === 'location_vp' ||
       entry.type === 'effect_vp' ||
@@ -2061,6 +2075,14 @@ export function V3LiveRuntimeTable({
                     </div>
                   )}
 
+                  {projection.match?.view.extraPlayerPresences?.filter(p => p.locationId === loc.id).map(p => {
+                    const owner = playersById.get(p.playerId);
+                    return <span className="v3-alice-phantom-badge" key={p.playerId}
+                      aria-label={owner ? 'P' + owner.seat + ' '+ '\u5e7b\u5f71\u7231\u4e3d\u4e1d' : '\u5e7b\u5f71\u7231\u4e3d\u4e1d'}>
+                      {owner ? 'P' + owner.seat + ' ' : ''}{'\u5e7b\u5f71\u7231\u4e3d\u4e1d'}
+                    </span>;
+                  })}
+
                   {(loc.id === 'miyama_town' || loc.id === 'shinto') && (() => {
                     const terrain = projection.match?.view.terrainSlots?.[loc.id];
                     const bonuses = terrain?.bonuses?.length ? terrain.bonuses : [2, 1];
@@ -2191,6 +2213,7 @@ export function V3LiveRuntimeTable({
                             {attackCardIds.length > 0 && (
                               <div
                                 className="v3-public-cards"
+                                data-attack-route-zone={p.id}
                                 aria-label={`${p.isSelf ? '你' : p.masterName} 本轮战场出牌`}
                               >
                                 {attackCardIds.slice(0, 3).map((cid) => {

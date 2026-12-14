@@ -36,6 +36,17 @@ export function isActiveCardSource(state: GameState, cardInstanceId: string): bo
   return !!source && (source.zone === 'field' || source.zone === 'attack_area') && sourceState?.active === true && sourceState.faceDown !== true;
 }
 
+/** Rule 11.1: an owned master ability in its skill zone needs no ordinary play. */
+export function isActiveAbilitySource(state: GameState, cardInstanceId: string): boolean {
+  if (isActiveCardSource(state, cardInstanceId)) return true;
+  const source = state.cards.find(card => card.instanceId === cardInstanceId);
+  if (!source || source.zone !== 'skill' || source.ownerPlayerId !== source.controllerPlayerId ||
+      state.abilityRuntime?.cardState[cardInstanceId]?.faceDown === true) return false;
+  const owner = state.players.find(player => player.id === source.controllerPlayerId && player.status === 'active');
+  const definition = state.abilityRuntime?.pack.cards[source.definitionId] as { cardType: string; ownerId?: string } | undefined;
+  return !!owner && definition?.cardType === 'master_skill' && definition.ownerId === owner.masterCardId;
+}
+
 export function evaluateCardSourceValidity(state: GameState, input: CardSourceValidityInput): CardSourceValidityResult {
   if (input.policyId !== ACTIVE_CARD_SOURCE_VALIDITY_POLICY_ID) {
     return { supported: false, valid: false, reason: 'unknown_policy' };

@@ -339,7 +339,20 @@ function assertNormalAuthoringArchive(archive: AuthoringArchive): void {
   if (hasMasterSupportArchiveShape(archive)) {
     throw new Error(`Master support-shaped archive requires archiveType=${MASTER_SUPPORT_ARCHIVE_TYPE} and authoringMasterSupportFiles registration: ${archive.id}`);
   }
-  if (hasMasterRuleArchiveShape(archive)) {
+  // A typed playable package may include its own deferred skills (e.g. ascension).
+  // A mixed rule-only archive without this exact ownership and metadata still fails closed.
+  const masterPublicInfo = archive.publicInformation as { type?: unknown; initialMana?: unknown } | undefined;
+  const playableMixedMaster = archive.archiveType === 'master_skill_card_archive' &&
+    archive.id.startsWith('master.') && archive.class === 'Master' &&
+    masterPublicInfo?.type === 'master_package' &&
+    Number.isSafeInteger(masterPublicInfo?.initialMana) &&
+    Number(masterPublicInfo?.initialMana) >= 0 &&
+    !Object.prototype.hasOwnProperty.call(archive, 'deck') &&
+    archive.cards.every(card => {
+      const owner = card.owner as { type?: unknown; id?: unknown } | undefined;
+      return owner?.type === 'master' && owner.id === archive.id;
+    });
+  if (hasMasterRuleArchiveShape(archive) && !playableMixedMaster) {
     throw new Error(`Master rule-shaped archive requires archiveType=${MASTER_RULE_ARCHIVE_TYPE} and authoringMasterRuleFiles registration: ${archive.id}`);
   }
   if (hasEventRuleArchiveShape(archive)) {
@@ -446,6 +459,21 @@ function sourceForArchive(
   };
 }
 
+// A per-card reviewed CHM tuple with a recorded image digest takes precedence over
+// archive order. Do not repair or infer incomplete/flattened paths: original
+// asset verification is still performed separately from deterministic compilation.
+function exactNamedCardSource(card: AuthoringCard): SourceEvidence | undefined {
+  const source = card.source as Record<string, unknown> | undefined;
+  if (!source || source.reviewedAgainstImage !== true ||
+      typeof source.htmPath !== 'string' || !/^chm-extract\/[^/\\]+\.htm$/i.test(source.htmPath) ||
+      typeof source.imagePath !== 'string' || !/^chm-extract\/图包\/[^/\\]+\.png$/i.test(source.imagePath) ||
+      typeof source.imageSha256 !== 'string' || !/^[a-f0-9]{64}$/i.test(source.imageSha256) ||
+      typeof source.imageIndex !== 'number' || !Number.isSafeInteger(source.imageIndex) || source.imageIndex < 0) {
+    return undefined;
+  }
+  return { htmPath: source.htmPath, imagePath: source.imagePath, imageIndex: source.imageIndex, reviewedAgainstImage: true };
+}
+
 function toTiming(phase?: string): NamedCardDefinition['timing'] {
   if (!phase) return undefined;
   const normalized = phase === 'movement' ? 'advance' : phase;
@@ -488,14 +516,16 @@ function toNamedCard(
     ...(card.cardFace?.basePower !== undefined && typeof card.cardFace.basePower !== 'number'
       ? { printedValueExpression: String((card.cardFace.basePower as { printedExpression?: unknown }).printedExpression ?? 'X') }
       : {}),
-    ...(card.cardFace?.cost !== undefined ? { printedCost: card.cardFace.cost } : {}),
+    ...(typeof card.cardFace?.cost === 'number' ? { printedCost: card.cardFace.cost } :
+      card.cardFace?.cost && typeof card.cardFace.cost === 'object'
+        ? { printedCost: String((card.cardFace.cost as { printedExpression?: unknown }).printedExpression ?? 'X') } : {}),
     ...(card.printedText ? { printedText: card.printedText } : {}),
     ...(timing ? { timing } : {}),
     capability: {
       status: 'HOST_ADJUDICATED',
       hostRulingReason: 'Compiled from authoring archive for product playtest display; detailed automation remains in the rules interpreter.',
     },
-    source: sourceForArchive(archive, workspaceRoot, imageIndex),
+    source: exactNamedCardSource(card) ?? sourceForArchive(archive, workspaceRoot, imageIndex),
   };
 }
 

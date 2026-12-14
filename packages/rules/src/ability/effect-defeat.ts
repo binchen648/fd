@@ -2,10 +2,14 @@ import { ECHO_HUNT, ECHO_HUNT_SETTLED, isPowerEchoAbility } from './power-echoes
 import { isAcceptedOpponentManaOverflowDefeatAbility } from './mana-transaction-capability';
 import type { GameState } from '../schema/game';
 import type { LocationId } from '../schema/location';
+import { ALICE_ASCENSION, ALICE_SACRIFICE, isAliceSecondaryAbility, alicePhantom } from './alice-play-and-loss';
 import { groupedAt } from './moon-merge';
 import { hasActiveRuleModifier } from './interpreter';
 import { dissolvedTemporarySource } from './temporary-attacks';
 import { isAcceptedDefeatAllEngagedOpponentsAbility } from './joint-battlefield-attack-capability';
+import { isBeastPoolCard, BEAST_SHARK, validBeastEnvelope } from './chaos-beast-deck';
+import { isLogicalDayCounterAbility } from './logical-day-cycle';
+import { INDIA_MILK_ABILITY,currentIndiaCycle,indiaEventDefinition,isIndiaEventMarker } from './peperoncino-era-cycle';
 
 export interface EffectDefeat {
   round: number;
@@ -18,7 +22,7 @@ export interface EffectDefeat {
 }
 
 export function immuneToEffectDefeat(state: GameState, playerId: string, battlefieldId: string): boolean {
-  return !!state.abilityRuntime && state.players.some(player => player.id === playerId && groupedAt(state, player.locationId, battlefieldId as LocationId)) &&
+  return !!state.abilityRuntime && state.players.some(player => player.id === playerId && (groupedAt(state, player.locationId, battlefieldId as LocationId)||groupedAt(state,alicePhantom(state,playerId)?.location,battlefieldId as LocationId))) &&
     (state.abilityRuntime.effectDefeatImmunityRoundByPlayer?.[playerId] === state.round.roundNumber ||
       hasActiveRuleModifier(state, playerId, 'immune_to_defeat', 'add', { requireActivation: true }));
 }
@@ -31,7 +35,15 @@ export function hasEffectDefeat(state: GameState, playerId: string): boolean {
 
 export function effectDefeatedPlayerIds(state: GameState, battlefieldId: string): string[] {
   return state.players
-    .filter(player => groupedAt(state, player.locationId, battlefieldId as LocationId) && hasEffectDefeat(state, player.id))
+    .filter(player => {
+      const ph=alicePhantom(state,player.id),field=battlefieldId as LocationId;
+      if(!ph||groupedAt(state,player.locationId,ph.location))
+        return groupedAt(state,player.locationId,field)&&hasEffectDefeat(state,player.id);
+      if(!groupedAt(state,player.locationId,field)&&!groupedAt(state,ph.location,field))return false;
+      return (state.abilityRuntime?.effectDefeats??[]).some(fact=>fact.round===state.round.roundNumber&&
+        fact.battlefieldId===battlefieldId&&fact.targetPlayerIds.includes(player.id))&&
+        !immuneToEffectDefeat(state,player.id,battlefieldId);
+    })
     .map(player => player.id);
 }
 
@@ -66,6 +78,33 @@ export function validEffectDefeatState(state: GameState): boolean {
       dissolved?.controllerId === fact.controllerId;
     return (!!source || validDissolvedSource) && !!producer && (containsDefeatEffect([...producer.effects, ...producer.creates]) ||
       isAcceptedOpponentManaOverflowDefeatAbility(producer) || isAcceptedDefeatAllEngagedOpponentsAbility(producer) ||
+      (fact.abilityId===ALICE_SACRIFICE&&fact.sourceDefinitionId===ALICE_ASCENSION&&
+        source?.instanceId==='master-ascension:'+fact.controllerId+':'+ALICE_ASCENSION && source.definitionId===ALICE_ASCENSION &&
+        source.ownerPlayerId===fact.controllerId && !!source.generatedBy && isAliceSecondaryAbility(producer,ALICE_ASCENSION)) ||
+      (fact.abilityId===BEAST_SHARK&&source?.definitionId===fact.sourceDefinitionId&&source.ownerPlayerId===fact.controllerId&&
+        isBeastPoolCard(state,source)&&validBeastEnvelope(fact.sourceDefinitionId,producer)&&fact.targetPlayerIds.length===1&&
+        runtime?.events.some(ev=>ev.type==='chaos_shark_defeat'&&ev.sourceCardId===fact.sourceCardId&&
+          ev.playerId===fact.controllerId&&ev.battlefieldId===fact.battlefieldId&&ev.abilityId===fact.abilityId&&
+          ev.details?.round===String(fact.round)&&ev.details?.targetId===fact.targetPlayerIds[0])) ||
+      (fact.sourceDefinitionId === 'master.bazett.skill.s2' && source?.definitionId === fact.sourceDefinitionId &&
+        source.ownerPlayerId === fact.controllerId && isLogicalDayCounterAbility(producer) &&
+        fact.targetPlayerIds.length === 1 && runtime?.events.some(ev => ev.type === 'bazett_counter_consumed' &&
+          ev.sourceCardId === fact.sourceCardId && ev.playerId === fact.controllerId && ev.abilityId === fact.abilityId &&
+          ev.battlefieldId === fact.battlefieldId && ev.details?.round === String(fact.round) &&
+          ev.details.targetId === fact.targetPlayerIds[0] && runtime.attackPlayFacts?.some(play =>
+            play.instanceId === ev.details?.usedCardId && play.playerId === ev.details?.targetId && play.round === fact.round && !play.faceDown))) ||
+      (fact.abilityId===INDIA_MILK_ABILITY&&source?.definitionId===fact.sourceDefinitionId&&source.ownerPlayerId===fact.controllerId&&
+        currentIndiaCycle(state)?.controllerId===fact.controllerId&&isIndiaEventMarker(producer,fact.sourceDefinitionId)&&
+        runtime?.events.some(ev=>ev.type==='india_milk_defeat'&&ev.sourceCardId===fact.sourceCardId&&ev.playerId===fact.controllerId&&
+          ev.battlefieldId===fact.battlefieldId&&ev.details?.round===String(fact.round)&&
+          indiaEventDefinition(ev.details?.eventCardId??'')?.kind==='milk'&&ev.details?.targetIds===fact.targetPlayerIds.join('|'))) ||
+      (source?.definitionId==='master.sion.skill.s17' && fact.sourceDefinitionId===source.definitionId &&
+        source.ownerPlayerId===fact.controllerId && fact.abilityId==='sion.s17.aether' &&
+        producer.effects[0]?.type==='sion_aether_resolution' && fact.targetPlayerIds.length>0 &&
+        !fact.targetPlayerIds.includes(fact.controllerId) && runtime?.events.some(ev=>
+          ev.type==='sion_aether_defeat_resolved' && ev.sourceCardId===fact.sourceCardId &&
+          ev.playerId===fact.controllerId && ev.abilityId===fact.abilityId && ev.battlefieldId===fact.battlefieldId &&
+          ev.details?.round===String(fact.round) && ev.details.targetIds===JSON.stringify(fact.targetPlayerIds))) ||
       (fact.abilityId===ECHO_HUNT && !!producer.effects[0] && isPowerEchoAbility(fact.sourceDefinitionId,producer,producer.effects[0]!) &&
         fact.targetPlayerIds.length===1 && runtime?.events.some(ev=>ev.type===ECHO_HUNT_SETTLED &&
           ev.sourceCardId===fact.sourceCardId && ev.playerId===fact.controllerId && ev.battlefieldId===fact.battlefieldId &&

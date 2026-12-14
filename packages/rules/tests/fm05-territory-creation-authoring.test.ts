@@ -26,7 +26,12 @@ const members = [
 ] as const;
 
 function readArchive(ownerId: string): any {
-  return JSON.parse(readFileSync(`data/authoring/servants/${ownerId}.json`, 'utf8'));
+  // The live Kinggil archive was promoted in bc626b57. The original FM05
+  // one-card artifact is byte-for-byte the migration archive from bf6b1a15.
+  const path = ownerId === 'servant.kinggil'
+    ? 'packages/rules/tests/fixtures/fm05-kinggil-archive-bf6b1a15.json'
+    : `data/authoring/servants/${ownerId}.json`;
+  return JSON.parse(readFileSync(path, 'utf8'));
 }
 
 function sha(value: string): string {
@@ -39,9 +44,10 @@ function selectedCard(ownerId: string, cardId: string): any {
   return card;
 }
 
-function setup(ownerId = 'servant.anastasia', cardId = 'servant.anastasia.skill.sc-anastasia-1'): { state: GameState; sourceId: string } {
-  const pack = rules.loadAuthoringJson(readArchive(ownerId));
-  expect(pack.report).toEqual([]);
+function setup(ownerId = 'servant.anastasia', cardId = 'servant.anastasia.skill.sc-anastasia-1',
+  productPack?: ReturnType<typeof rules.loadAuthoringJson>): { state: GameState; sourceId: string } {
+  const pack = productPack ?? rules.loadAuthoringJson(readArchive(ownerId));
+  expect(pack.report ?? []).toEqual([]);
   const state = createSeededGameState({ activeSeats: [1, 2] });
   state.cards = [];
   state.players[0]!.servantCardId = ownerId;
@@ -137,6 +143,30 @@ describe('P3-FM05 exact ten-member Territory Creation migration', () => {
       state.round.roundNumber = round;
       expect(rules.calculateCardPower(state, sourceId).value).toBe(expected);
     }
+  });
+
+  it('keeps the admitted Kinggil product variant on mana cost, not legacy Power', () => {
+    const owner = 'servant.kinggil', id = owner + '.skill.sc-kinggil-1';
+    const production = JSON.parse(readFileSync('data/generated/fd-playtest-v1.content-library.json', 'utf8'));
+    const pack = production.rules as ReturnType<typeof rules.loadAuthoringJson>;
+    const card = pack.cards[id]!;
+    expect(card.cardFace.basePower).toBe(2);
+    expect(card.playRequirements).toEqual([{ type: 'skill_zone_mana_at_least', value: 8 }]);
+    expect(card.abilities.map(ability => ability.id)).toEqual([id + '.residual', id + '.workshop-reward']);
+    const { state, sourceId } = setup(owner, id, pack);
+    for (const [round, cost] of [[1, 14], [4, 8], [7, 2], [8, 0]] as const) {
+      state.round.roundNumber = round;
+      expect(rules.cardManaCost(state, sourceId)).toBe(cost);
+      expect(rules.calculateCardPower(state, sourceId).value).toBe(2);
+    }
+    const source = state.cards.find(instance => instance.instanceId === sourceId)!;
+    source.zone = 'attack_area';
+    source.visibility = { scope: 'public' };
+    rules.processAbilityEvent(state, {
+      id: 'fm05-production-workshop', type: 'after_player_deployed_to_location',
+      playerId: 'p1', locationId: 'magic_workshop',
+    });
+    expect(state.players[0]).toMatchObject({ mana: 5, vp: 3 });
   });
 
   it('settles deployment at Magic Workshop as +1 mana/+2 VP only for the controller and exact location', () => {

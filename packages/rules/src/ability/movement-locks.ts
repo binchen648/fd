@@ -1,5 +1,6 @@
 import contentLibrary from '../../../../data/generated/fd-playtest-v1.content-library.json';
 import type { GameState } from '../schema/game';
+import {indiaTownLocked} from './peperoncino-era-cycle';
 
 /** Movement restrictions derive from the latest authoritative public event placements.
  * modeState.movementLocks is a diagnostic snapshot, never authority: removal,
@@ -40,12 +41,12 @@ export function movementLocks(state: GameState): MovementLock[] {
   });
 }
 
-export function movementLockAt(state: GameState, locationId: string | undefined, _playerId?: string): MovementLockState {
+export function movementLockAt(state: GameState, locationId: string | undefined, playerId?: string): MovementLockState {
   if (!locationId) return NO_LOCK;
   const mode = (state as GameState & { modeState?: { closedLocations?: unknown } }).modeState;
   // Situation deployment/entry bans do not prevent a player already there from leaving.
   let blocksEntry = Array.isArray(mode?.closedLocations) && mode.closedLocations.includes(locationId);
-  let blocksExit = false;
+  let blocksExit = indiaTownLocked(state,playerId,locationId);
   for (const lock of movementLocks(state)) {
     if (lock.locationId !== locationId) continue;
     blocksEntry ||= lock.blocksEntry === true;

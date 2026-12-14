@@ -1,10 +1,11 @@
+import { referenceSevenMasters } from '../acceptance/seven-roster-test-helpers';
 import { afterKiritsuguSetup } from '../../src/__tests__/kiritsugu-fixture-opening';
 import { describe, expect, it } from 'vitest';
 import * as rules from '../../src/index';
 import { referenceSevenServants } from '../acceptance/seven-roster-test-helpers';
 
 function setupAdvanceSessionWithMaiya() {
-  const session = afterKiritsuguSetup(rules.createMatchSession({
+  const session = afterKiritsuguSetup(rules.createMatchSession({ startingMasterIds: referenceSevenMasters,
     seed: 20261128,
     startingServantIds: referenceSevenServants,
     humanPlayerId: 'p1',
@@ -93,7 +94,7 @@ describe('A-F04-ADVANCE-FACEDOWN (RFC-F04-05 + RFC-F04-06)', () => {
   });
 
   it('RFC-F04-06: rejects faceDown play_card and stage_attack_card on ordinary servant_skill and emits no on_card_played triggers for faceDown basic_attack', () => {
-    const session = afterKiritsuguSetup(rules.createMatchSession({
+    const session = afterKiritsuguSetup(rules.createMatchSession({ startingMasterIds: referenceSevenMasters,
       seed: 20261128,
       startingServantIds: referenceSevenServants,
       humanPlayerId: 'p1',

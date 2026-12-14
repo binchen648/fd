@@ -1,3 +1,10 @@
+import { alicePhantom, presentInExactField } from '../ability/alice-play-and-loss';
+import { effectiveMovementMap, printedMovementArrow } from '../ability/fujino-movement-warp';
+import { effectiveLocationRestrictionBlocksMovement } from '../ability/effective-location-restriction-capability';
+import {boundOpponentRoundMovementLocked} from "../ability/definition-resource-binding-capability";
+import { workshopActive } from '../ability/taiga-stamps';
+import { commitAmakusaMana, quoteAmakusaMana, type AmakusaManaQuote } from '../ability/amakusa-mana-payment';
+import { debitAmakusaVoluntaryEntry, quoteAmakusaVoluntaryEntry } from '../ability/amakusa-voluntary-entry';
 import {groupLocation,groupedAt} from '../ability/moon-merge';
 import { movementLockAt } from '../ability/movement-locks';
 import {releaseTerrain} from '../ability/terrain-state';
@@ -33,6 +40,7 @@ export interface MovePlayerInput {
 export interface MovePlayerResult extends MovementResult {
   moved: boolean;
   manaSpent: number;
+  lastEntrySealSpent?: true;
   reason?:
     | "player_not_found"
     | "inactive"
@@ -42,6 +50,7 @@ export interface MovePlayerResult extends MovementResult {
     | "movement_locked"
     | "invalid_path"
     | "insufficient_mana"
+    | "insufficient_command_seals"
     | "destination_blocked";
 }
 
@@ -81,7 +90,7 @@ export function assignInitialPlayerLocations(state: GameState): MovementResult {
   };
 }
 
-export function movePlayer(state: GameState, input: MovePlayerInput): MovePlayerResult {
+export function movePlayer(state: GameState, input: MovePlayerInput, funding?:AmakusaManaQuote): MovePlayerResult {
   const player = state.players.find((entry) => entry.id === input.playerId);
   if (!player) {
     return failure(state, "player_not_found");
@@ -99,7 +108,7 @@ export function movePlayer(state: GameState, input: MovePlayerInput): MovePlayer
     return failure(state, "not_in_action_phase");
   }
 
-  if ((movementLockedByPersistentRule(state, player.id) || rulerSealMovementLocked(state, player.id)) && input.ignoreCardMovementRestrictions !== true) {
+  if ((movementLockedByPersistentRule(state, player.id) || rulerSealMovementLocked(state, player.id) || (input.movementKind === "normal" && (boundOpponentRoundMovementLocked(state,player.id) || (input.to!==player.locationId && effectiveLocationRestrictionBlocksMovement(state,player.id))))) && input.ignoreCardMovementRestrictions !== true) {
     return failure(state, "movement_locked");
   }
   if (input.ignoreCardMovementRestrictions !== true &&
@@ -111,21 +120,27 @@ export function movePlayer(state: GameState, input: MovePlayerInput): MovePlayer
     return failure(state, "engaged");
   }
 
-  const path = findMovementPath(state.map, state.locationConfig, player.locationId, input.to);
+  const path = findMovementPath(effectiveMovementMap(state), state.locationConfig, player.locationId, input.to);
   if (!path) {
     return failure(state, "invalid_path");
   }
 
+  const entry=input.movementKind==='normal'?quoteAmakusaVoluntaryEntry(state,player.id,input.to,player.id):undefined;
+  if(entry&&!entry.affordable)return failure(state,'insufficient_command_seals');
   const manaSpent = input.movementKind === "normal"
-    ? calculateMovementCost(state.map, state.locationConfig, path)
+    ? calculateMovementCost(state, path)
     : 0;
 
-  if (input.movementKind === "normal" && player.mana < manaSpent) {
+  const liveFunding=funding&&manaSpent>0&&input.movementKind==='normal'?quoteAmakusaMana(state,player.id):undefined;
+  const loan=liveFunding&&liveFunding.borrowerId===player.id&&liveFunding.leaderId===funding?.leaderId&&
+    liveFunding.sourceId===funding.sourceId?liveFunding:undefined;
+  const ownManaSpent=manaSpent-(loan?1:0);
+  if (input.movementKind === "normal" && player.mana < ownManaSpent) {
     return failure(state, "insufficient_mana");
   }
 
   const occupyingPlayerIds = state.players
-    .filter((entry) => entry.id !== player.id && entry.status === "active" && entry.locationId === input.to)
+    .filter((entry) => entry.id !== player.id && entry.status === "active" && presentInExactField(state,entry.id,entry.locationId,input.to))
     .map((entry) => entry.id);
 
   const occupancyAllowed = canOccupyLocation({
@@ -149,9 +164,9 @@ export function movePlayer(state: GameState, input: MovePlayerInput): MovePlayer
         ? {
             ...entry,
             locationId: input.to,
-            mana: input.movementKind === "normal" ? entry.mana - manaSpent : entry.mana,
+            mana: input.movementKind === "normal" ? entry.mana - ownManaSpent : entry.mana,
           }
-        : entry,
+        : loan?.leaderId===entry.id ? {...entry} : entry,
     ),
     log: state.log.concat({
       type: "movement",
@@ -166,9 +181,19 @@ export function movePlayer(state: GameState, input: MovePlayerInput): MovePlayer
     }),
   };
 
+  let lastEntrySealSpent = false;
+  if((entry||loan)&&nextState.abilityRuntime){
+    const {pack,...runtime}=nextState.abilityRuntime;
+    nextState.abilityRuntime={...structuredClone(runtime),pack};
+    nextState.cards=nextState.cards.map(c=>c.instanceId===entry?.sourceId||c.instanceId===loan?.sourceId?{...c}:c);
+    if(entry)lastEntrySealSpent=debitAmakusaVoluntaryEntry(nextState,entry);
+    if(loan)commitAmakusaMana(nextState,loan);
+  }
   releaseTerrain(nextState,input.playerId);
+  const ownPaid=observeReducedManaSpend(nextState,player.id,ownManaSpent,player.locationId);
   return {
-    nextState: observeReducedManaSpend(nextState,player.id,manaSpent,player.locationId),
+    nextState: loan?observeReducedManaSpend(ownPaid,loan.leaderId,1):ownPaid,
+    ...(lastEntrySealSpent?{lastEntrySealSpent:true as const}:{}),
     placedPlayerIds: [input.playerId],
     moved: true,
     manaSpent,
@@ -275,7 +300,7 @@ function isPlayerEngaged(state: GameState, playerId: string): boolean {
 
   const field = groupLocation(state, player.locationId);
   const location = getLocationById(state.map, state.locationConfig, field);
-  if (!location?.tags.includes("battlefield")) {
+  if (!location || (!location.tags.includes("battlefield") && !workshopActive(state,location.id))) {
     return false;
   }
 
@@ -283,7 +308,7 @@ function isPlayerEngaged(state: GameState, playerId: string): boolean {
     (entry) =>
       entry.id !== playerId &&
       entry.status === "active" &&
-      groupedAt(state, entry.locationId, field),
+      (groupedAt(state, entry.locationId, field) || groupedAt(state, alicePhantom(state,entry.id)?.location, field)),
   );
 }
 
@@ -334,11 +359,7 @@ function findMovementPath(
   return null;
 }
 
-function calculateMovementCost(
-  map: MapDefinition,
-  config: MatchLocationConfig,
-  path: LocationId[],
-): number {
+function calculateMovementCost(state: GameState, path: LocationId[]): number {
   // Final rules 9.1 define costs on arrows, not the legacy map's destination labels.
   const baseArrowCosts: Record<string, number> = {
     'magic_workshop:miyama_town': 1,
@@ -346,7 +367,9 @@ function calculateMovementCost(
     'shinto:recon': 2,
   };
   return path.slice(1).reduce((sum, locationId, index) => {
-    const location = getLocationById(map, config, locationId);
-    return sum + (baseArrowCosts[`${path[index]}:${locationId}`] ?? location?.movementCost ?? 0);
+    const from=path[index]!;
+    const printedTo=printedMovementArrow(state,from,locationId);
+    const location = getLocationById(state.map, state.locationConfig, printedTo);
+    return sum + (baseArrowCosts[`${from}:${printedTo}`] ?? location?.movementCost ?? 0);
   }, 0);
 }

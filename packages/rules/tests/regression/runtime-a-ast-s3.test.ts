@@ -1,3 +1,4 @@
+import { referenceSevenMasters, referenceSevenServants } from '../acceptance/seven-roster-test-helpers';
 import { describe, expect, it } from 'vitest';
 import * as rules from '../../src/index';
 
@@ -82,7 +83,7 @@ function makeAstolfoS3Archive() {
 }
 
 function setup(p1Mana = 2, p2Mana = 3, p3Mana = 3) {
-  const session = rules.createMatchSession({
+  const session = rules.createMatchSession({ startingMasterIds: referenceSevenMasters, startingServantIds: referenceSevenServants,
     restorePackKind: 'trusted_authoring_fixture',
     seed: 20261127,
     humanPlayerId: 'p1',

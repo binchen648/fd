@@ -6,6 +6,28 @@ const productionPortraits: Readonly<Record<string, string>> = productionServantA
 const productionCardArt: Readonly<Record<string, string>> = productionServantArt.cards;
 
 export const approvedAuthoringMasterIds = [
+  'master.peperoncino',
+  'master.alice',
+  'master.fujino',
+  'master.sion',
+  'master.chaos',
+  'master.akiha',
+  'master.amakusa',
+  'master.fou',
+  'master.akasha',
+  'master.araya',
+  'master.sieg',
+  'master.iliya',
+  'master.bazett',
+  'master.dan',
+  'master.caren',
+  'master.celenike',
+  'master.fiore',
+  'master.taiga',
+  'master.waver',
+  'master.caules',
+  'master.caules-yggdmillennia',
+  'master.darnic',
   'master.gatou',
   'master.irisviel',
   'master.kayneth',
@@ -13,6 +35,7 @@ export const approvedAuthoringMasterIds = [
   'master.maiya',
   'master.olga-marie',
   'master.shinji',
+  'master.zouken',
 ] as const;
 
 export const approvedAuthoringServantIds = [
@@ -165,6 +188,23 @@ export function withBaseAssetUrl(url: string): string {
     (import.meta as unknown as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/'
   ).replace(/\/?$/, '/');
   return `${base}${url.slice(1)}`;
+}
+
+// Fujino's S4 is an aggregate definition, not a single printed card.
+// Projected owner-only token IDs select the exact physical print.
+const projectedTokenArt: Readonly<Record<string, string>> = {
+  'fujino.injury.head': '/assets/fd/real/chm-used/masters/master-fujino/03.png',
+  'fujino.injury.shoulder': '/assets/fd/real/chm-used/masters/master-fujino/04.png',
+  'fujino.injury.stomach': '/assets/fd/real/chm-used/masters/master-fujino/05.png',
+  'fujino.injury.wrist': '/assets/fd/real/chm-used/masters/master-fujino/06.png',
+  'fujino.injury.leg': '/assets/fd/real/chm-used/masters/master-fujino/07.png',
+  'fujino.injury.spine': '/assets/fd/real/chm-used/masters/master-fujino/08.png',
+  'fujino.pain': '/assets/fd/real/chm-used/masters/master-fujino/09.png',
+};
+
+export function resolveProjectedTokenImageUrl(tokenId: string): string | undefined {
+  if (!Object.prototype.hasOwnProperty.call(projectedTokenArt, tokenId)) return undefined;
+  return withBaseAssetUrl(projectedTokenArt[tokenId]!);
 }
 
 export function resolveEntityImageUrl(kind: EntityKind, id: string): string {

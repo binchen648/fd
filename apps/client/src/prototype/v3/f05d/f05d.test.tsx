@@ -538,3 +538,18 @@ describe('FD F05-D Four-Column Bottom Player Workbench', () => {
     ctrl.flushAll();
   });
 });
+
+it('reveals the exact Fujino token print only inside the existing private status inspection', () => {
+  const token = {
+    id: 'fujino.injury.wrist', labelZh: '创伤·腕部', stacks: 1,
+    tone: 'debuff', visibility: 'owner_only', cleanup: 'manual',
+  };
+  const { container, rerender } = render(<V3PlayerStatusRail rawTokens={[token]} ownerPlayerId="p1" />);
+  expect(screen.queryByRole('img', { name: token.labelZh })).not.toBeInTheDocument();
+  fireEvent.click(container.querySelector('[data-token-id="fujino.injury.wrist"]')!);
+  expect(screen.getByRole('img', { name: token.labelZh })).toHaveAttribute('src',
+    '/assets/fd/real/chm-used/masters/master-fujino/06.png');
+
+  rerender(<V3PlayerStatusRail rawTokens={[{ ...token, visibility: 'public' }]} ownerPlayerId="p1" />);
+  expect(screen.queryByRole('img', { name: token.labelZh })).not.toBeInTheDocument();
+});

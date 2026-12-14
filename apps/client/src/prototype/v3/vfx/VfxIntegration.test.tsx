@@ -58,6 +58,22 @@ describe('F05-C.1 Unified VFX Integration (C1-01 .. C1-05)', () => {
     vi.useRealTimers();
   });
 
+  it('renders an authoritative opaque card-route flight and clears it on restore', () => {
+    const { container, getByText } = render(<V3VfxOverlay manager={anim} />);
+    const summaryZh = '从牌库抽 2 张 → 暗置加入攻击';
+    act(() => {
+      dispatcher.dispatchBatch([
+        { kind: 'skill_effect_feedback', eventId: 'route-feedback', summaryZh },
+        { kind: 'card_zone_route', eventId: 'route-flight', fromRect: RECT_A, toRect: RECT_B, label: '2 张' },
+      ]);
+    });
+    expect(getByText(summaryZh)).toBeTruthy();
+    const flight = container.querySelector('.v3-vfx-card-flight.is-route.is-face-down');
+    expect(flight?.textContent).toBe('2 张');
+    act(() => dispatcher.resetForRestore());
+    expect(container.querySelector('.v3-vfx-card-flight.is-route')).toBeNull();
+  });
+
   it('1. Separates normal skill activation (cyan rings) from Command Spell (crimson burst)', () => {
     const { container } = render(
       <>

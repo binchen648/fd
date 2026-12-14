@@ -200,7 +200,12 @@
         "phase": "action",
         "window": "controller_play_card_window"
       },
-      "playRequirements": [],
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
       "source": {
         "htmPath": "chm-extract/佐佐木小次郎.htm",
         "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.sasaki.skill.sc-sasaki-2.png",

@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { advanceAbilityPhase, processAbilityEvent } from '../../src/ability/interpreter';
 import { createMatchSession, restoreMatchSession } from '../../src/match-session';
-import { finishOpening } from '../acceptance/seven-roster-test-helpers';
+import { finishOpening, referenceSevenMasters } from '../acceptance/seven-roster-test-helpers';
 
 const abilityId = 'magus-killer.setup';
 const bullet = 'master.kiritsugu.deck.origin-bullet';
@@ -10,7 +10,7 @@ const humans = ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7'];
 
 describe('Kiritsugu game-start Origin Bullet replacement', () => {
   it('requires one private replacement before any opening draw, across restore', () => {
-    const session = createMatchSession({ seed: 20260904, humanPlayerIds: humans });
+    const session = createMatchSession({ startingMasterIds: referenceSevenMasters, seed: 20260904, humanPlayerIds: humans });
     const owner = session.pairings.find(p => p.master.id === 'master.kiritsugu')!.playerId;
     const other = humans.find(id => id !== owner)!;
     const cards = () => session.state.cards.filter(c => c.ownerPlayerId === owner && c.zone === 'deck');

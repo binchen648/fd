@@ -1,0 +1,148 @@
+import { expect, it } from 'vitest';
+import pack from '../../../../data/generated/fd-playtest-v1.content-library.json';
+import { MatchSession, restoreMatchSession } from '../../src/match-session';
+import { advanceAbilityPhase, executeAbility } from '../../src/ability/interpreter';
+import { grantMana, spendMana } from '../../src/core/rule-overrides';
+
+const master='master.chaos';
+const auth={persistenceSecret:'master-chaos-admission',persistenceScope:'master-chaos-admission'};
+const masters=[master,'master.bazett','master.kayneth','master.shinji','master.kiritsugu','master.maiya','master.gatou'];
+const seats=['p1','p2','p3','p4','p5','p6','p7'];
+const servants=Object.entries(pack.rules.decks).filter(([,deck])=>deck.length===12).slice(0,7).map(([id])=>id);
+
+it('opens the default seven-seat pool and replaces Scramble only with a genuine Beast Emperor',()=>{
+ let m=new MatchSession({...auth,seed:220,startingMasterIds:masters,startingServantIds:servants,humanPlayerIds:seats});
+ for(let n=0;n<30;n++){
+  const r=m.state.abilityRuntime!,d=r.pendingDecision,w=r.responseWindows[0];
+  if(!d&&!w)break;
+  const res=d?m.dispatchPlayerAction(d.controllerId,{type:'choose_target',decisionId:d.id,selectedIds:d.candidates.slice(0,d.min)}):
+   m.dispatchPlayerAction(w.controllerId,{type:'decline_this_window',windowId:w.id});
+  expect(res.ok).toBe(true);
+ }
+ expect(pack.masters.map(m=>m.id)).toContain(master);
+ const p=m.state.players.find(q=>q.masterCardId===master)!,id=p.id;
+ const own=(definitionId:string)=>m.state.cards.find(c=>c.ownerPlayerId===id&&c.definitionId===definitionId);
+ expect(own(master+'.command-spell')).toBeUndefined();
+ expect(m.state.cards.filter(c=>c.ownerPlayerId===id&&['definition_side_deck','definition_side_hand'].includes(c.zone))).toHaveLength(15);
+ for(let n=2;n<=16;n++){
+  const key=master+'.skill.s'+n as keyof typeof pack.rules.cards;
+  expect(pack.rules.cards[key]).toMatchObject({playKind:'attack',destinationZone:'attack_area'});
+ }
+ for(let n=0;n<3;n++){
+  spendMana(m.state,id,m.state.players.find(q=>q.id===id)!.mana);
+  grantMana(m.state,id,12,{source:'generic'});
+ }
+ advanceAbilityPhase(m.state,'advance',m.state.round.roundNumber);m.state.round.prioritySeat=p.seat;
+ const beast=own(master+'.skill.s11')!.instanceId;
+ expect(m.dispatchPlayerAction(id,{type:'activate_ability',cardInstanceId:own(master+'.skill.s1')!.instanceId,abilityId:'chaos.s1.play-beast'}).ok).toBe(true);
+ let d=m.state.abilityRuntime!.pendingDecision!;
+ expect(m.dispatchPlayerAction(id,{type:'choose_target',decisionId:d.id,selectedIds:[beast]}).ok).toBe(true);
+ m=restoreMatchSession(m.serializeSession(),auth);d=m.state.abilityRuntime!.pendingDecision!;
+ expect(m.dispatchPlayerAction(id,{type:'choose_target',decisionId:d.id,selectedIds:d.candidates.slice(0,1)}).ok).toBe(true);
+ expect(own(master+'.skill.s17')!.zone).toBe('removed_from_game');
+ const seal=own(master+'.command-spell')!;expect(seal.generatedBy).toBe(beast);
+ advanceAbilityPhase(m.state,'action',m.state.round.roundNumber);m.state.round.prioritySeat=p.seat;
+ spendMana(m.state,id,m.state.players.find(q=>q.id===id)!.mana);
+ const use={type:'activate_ability' as const, cardInstanceId:seal.instanceId, abilityId:'command-spell.gain-mana'};
+ expect(m.dispatchPlayerAction(id,use).ok).toBe(true);
+ m=restoreMatchSession(m.serializeSession(),auth);
+ expect(m.state.players.find(q=>q.id===id)!.mana).toBe(4);
+ expect(own(master+'.skill.s11')?.zone).toBe('definition_side_discard');
+ expect(own(master+'.command-spell')?.zone).toBe('removed_from_game');
+ expect(m.dispatchPlayerAction(id,use).ok).toBe(false);
+});
+
+function clearOpening(m:MatchSession){
+ for(let n=0;n<30;n++){
+  const r=m.state.abilityRuntime!,d=r.pendingDecision,w=r.responseWindows[0];
+  if(!d&&!w)return;
+  const res=d?m.dispatchPlayerAction(d.controllerId,{type:'choose_target',decisionId:d.id,selectedIds:d.candidates.slice(0,d.min)}):
+   m.dispatchPlayerAction(w!.controllerId,{type:'decline_this_window',windowId:w!.id});
+  expect(res.ok).toBe(true);
+ }
+ throw new Error('Unresolved opening interaction');
+}
+
+function enterBeastBattle(index:6|7,wrongOutcome=false,faceDown=false){
+ let m=new MatchSession({...auth,seed:220,startingMasterIds:masters,startingServantIds:servants,humanPlayerIds:seats});
+ clearOpening(m);
+ const id=m.state.players.find(q=>q.masterCardId===master)!.id;
+ const pid=(i:string)=>m.state.players.find(q=>q.id===i)!;
+ const original=(i:number)=>m.state.cards.find(c=>c.ownerPlayerId===id&&c.definitionId===master+'.skill.s'+i)!;
+ for(let n=0;n<3;n++){
+  spendMana(m.state,id,pid(id).mana);
+  grantMana(m.state,id,12,{source:'generic'});
+ }
+ advanceAbilityPhase(m.state,'advance',m.state.round.roundNumber);m.state.round.prioritySeat=pid(id).seat;
+ const source=original(index).instanceId;
+ expect(original(index).zone).toBe('definition_side_hand');
+ expect(m.dispatchPlayerAction(id,{type:'activate_ability',cardInstanceId:original(1).instanceId,abilityId:'chaos.s1.play-beast'}).ok).toBe(true);
+ const choose=(picks:string[])=>m.dispatchPlayerAction(id,{type:'choose_target',decisionId:m.state.abilityRuntime!.pendingDecision!.id,selectedIds:picks});
+ expect(choose([source]).ok).toBe(true);
+ if(index===7)expect(choose(m.state.abilityRuntime!.pendingDecision!.candidates.slice(0,2)).ok).toBe(true);
+ expect(original(index).zone).toBe('attack_area');
+ // The deterministic setup above draws the finite reserve to guarantee the
+ // exact subject is in hand. Seed two legal, still-private draw cards for S6.
+ if(index===6){
+  const seeded=m.state.cards.filter(c=>c.ownerPlayerId===id&&c.zone==='definition_side_hand').slice(0,2);
+  expect(seeded).toHaveLength(2);
+  seeded.forEach(c=>{c.zone='definition_side_deck';});
+ }
+ const foes=m.state.players.filter(q=>q.id!==id).slice(0,2).map(p=>p.id);
+ for(const p of m.state.players){p.locationId=[id,...foes].includes(p.id)?'miyama_town':'magic_workshop';p.vp=5;}
+ m.state.eventPlacements=[];m.state.currentSituationModifiers=[];
+ Object.assign(m.state.modeState as object,{terrainAssignments:{}});
+ if(faceDown){
+  m.state.abilityRuntime!.cardState[source]!.faceDown=true;
+  original(index).visibility={scope:'owner_only',ownerPlayerId:id};
+ }
+ if((index===6)!==wrongOutcome){
+  const enemy=foes[0]!;
+  const stronger=Object.values(pack.rules.cards).find(c=>c.cardType==='basic_attack'&&c.cardFace.basePower===5)!;
+  m.state.cards.push({instanceId:'beast-result-fixture-stronger',definitionId:stronger.id,ownerPlayerId:enemy,controllerPlayerId:enemy,zone:'attack_area',visibility:{scope:'public'}});
+  m.state.abilityRuntime!.cardState['beast-result-fixture-stronger']={active:true,faceDown:false,playedRound:m.state.round.roundNumber};
+ }
+ advanceAbilityPhase(m.state,'battle',m.state.round.roundNumber);
+ m.state.round.prioritySeat=7;
+ expect(m.passPriority('p7').ok).toBe(true);
+ return {m,id,foes,source};
+}
+
+it.each([[6,false],[6,true],[7,false],[7,true]] as const)('Beast S%s keeps results untouched until private acceptance=%s', (index,accept)=>{
+ const {m,id,foes,source}=enterBeastBattle(index);
+ const snapshot=Object.values(m.state.abilityRuntime!.trustedBattleResultSnapshots!).find(r=>r.battleParticipantIds.includes(id))!;
+ expect(snapshot).toBeDefined();
+ expect(index===6?snapshot.loserIds:snapshot.winners).toContain(id);
+ const abilityId=index===6?'chaos.s6.giant':'chaos.s7.sacrifice';
+ const w=m.state.abilityRuntime!.responseWindows.find(w=>w.choices.some(c=>c.abilityId===abilityId))!;
+ expect(w.controllerId).toBe(id);
+ const signed=restoreMatchSession(m.serializeSession(),auth);
+ expect(signed.getClientProjection(id).view.responseWindow?.id).toBe(w.id);
+ expect(signed.getClientProjection(foes[0]!).view.responseWindow).toBeUndefined();
+ const command={type:'resolve_response' as const,windowId:w.id,cardInstanceId:source,abilityId};
+ const decline={type:'decline_this_window' as const,windowId:w.id};
+ const count=()=>signed.state.cards.filter(c=>c.ownerPlayerId===id&&c.zone==='definition_side_hand').length;
+ const points=()=>new Map(signed.state.players.map(p=>[p.id,p.vp]));
+ const beforeCount=count(),beforePoints=points(),beforeRandom=signed.state.abilityRuntime!.randomState;
+ const ctx={controllerId:id,sourceCardId:source,abilityId,event:w.event,variables:{},selections:{}};
+ expect(()=>executeAbility(signed.state,ctx)).toThrow();
+ expect(signed.dispatchPlayerAction(foes[0]!,command).ok).toBe(false);
+ expect(signed.dispatchPlayerAction(foes[0]!,decline).ok).toBe(false);
+ expect(signed.dispatchPlayerAction(id,{...command,windowId:w.id+'-forged'}).ok).toBe(false);
+ expect(points()).toEqual(beforePoints);expect(count()).toBe(beforeCount);
+ expect(signed.dispatchPlayerAction(id,accept?command:decline).ok).toBe(true);
+ expect(signed.dispatchPlayerAction(id,command).ok).toBe(false);
+ expect(count()).toBe(beforeCount+(accept&&index===6?2:0));
+ if(!accept)expect(signed.state.abilityRuntime!.randomState).toBe(beforeRandom);
+ for(const [playerId,vp] of points()){
+  const delta=accept&&index===7?(playerId===id?2:snapshot.loserIds.includes(playerId)?-2:0):0;
+  expect(vp).toBe(Math.max(0,beforePoints.get(playerId)!+delta));
+ }
+ expect(restoreMatchSession(signed.serializeSession(),auth).state.players.map(p=>p.vp)).toEqual(signed.state.players.map(p=>p.vp));
+});
+
+it.each([[6,true,false],[7,true,false],[6,false,true],[7,false,true]] as const)('Beast S%s opens no response for wrong result=%s, hidden source=%s',(index,wrong,hidden)=>{
+ const {m}=enterBeastBattle(index,wrong,hidden);
+ const id=index===6?'chaos.s6.giant':'chaos.s7.sacrifice';
+ expect(m.state.abilityRuntime!.responseWindows.some(w=>w.choices.some(c=>c.abilityId===id))).toBe(false);
+});

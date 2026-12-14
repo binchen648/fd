@@ -1,6 +1,8 @@
 import type { GameState } from '../schema/game';
 import type { PlayerId } from './types';
 import { isStatusActive, statusesOf } from './status';
+import { fujinoPhysicalInjury } from './fujino-injury-draw';
+import { occupiedTerrainSlots } from './terrain-state';
 
 /**
  * B-DEPLOYMENT-HOOK-CONTRACT: deployment-phase rule interface.
@@ -62,14 +64,28 @@ export interface DeploymentSlots {
  * Base terrain number is the map printed terrain value; a slot is unusable when its base
  * number exceeds the paid bid ("基础地利数高于其支付战果数的地利位置视为已被占据").
  */
+function unrestrictedTerrainIndexes(state: GameState, playerId: PlayerId, locationId: string, count: number): number[] {
+  const values = state.map.locations.find(l => l.id === locationId)?.terrainBonuses ?? [];
+  const injured = fujinoPhysicalInjury(state,playerId,'stomach');
+  return Array.from({length:count}, (_,index) => index).filter(index => !injured || values[index] !== 3);
+}
+
+/** A forbidden space is skipped, not globally occupied. */
+export function stomachAllowsBattlefieldDeployment(state: GameState, playerId: PlayerId, locationId: string): boolean {
+  if (!fujinoPhysicalInjury(state,playerId,'stomach')) return true;
+  const occupied = occupiedTerrainSlots(state,locationId);
+  return !occupied.length || unrestrictedTerrainIndexes(state,playerId,locationId,occupied.length).some(i => occupied[i] === null);
+}
+
 export function deploymentSlots(state: GameState, playerId: PlayerId, locationId: string,
   terrainSlotCount_: number, bid = 0): DeploymentSlots {
   const active = deploymentHooksFor(state, playerId, locationId);
+  const permitted = unrestrictedTerrainIndexes(state,playerId,locationId,terrainSlotCount_);
   if (active.length === 0) {
-    return { usableSlotIndexes: Array.from({ length: terrainSlotCount_ }, (_, index) => index), maxBid: 0 };
+    return { usableSlotIndexes: permitted, maxBid: 0 };
   }
   const maxBid = Math.max(...active.map((hook) => hook.maxBid));
-  let usable = Array.from({ length: terrainSlotCount_ }, (_, index) => index);
+  let usable = permitted;
   for (const hook of active) {
     if (hook.statusId !== 'inferno_fire') continue;
     const paid = Math.max(0, Math.min(bid, hook.maxBid));

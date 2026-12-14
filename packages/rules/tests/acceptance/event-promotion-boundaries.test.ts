@@ -3,13 +3,13 @@ import { AUTOMATIC_EVENT_EFFECTS, createMatchSession, restoreMatchSession } from
 import { calculateCardPower } from '../../src/ability/interpreter';
 import { projectCurrentPlayerPowers, resolveBattlefield } from '../../src/core/combat-resolver';
 import { movePlayer } from '../../src/core/movement';
-import { finishOpening, humans, rejectAtomically } from './seven-roster-test-helpers';
+import { finishOpening, humans, rejectAtomically, referenceSevenMasters, referenceSevenServants } from './seven-roster-test-helpers';
 
 // L1: bounded real Session states, unmodified production event definitions.
 const resistanceId = 'event.waxing_moon_ritual.resistance';
 const barrier = 'event.waxing_moon_ritual.vengeful_spirit_barrier';
 function movementFixture(from = 'magic_workshop') {
-  const session = createMatchSession({ seed: 20260907, humanPlayerIds: humans });
+  const session = createMatchSession({ seed: 20260907, humanPlayerIds: humans, startingMasterIds: referenceSevenMasters, startingServantIds: referenceSevenServants });
   finishOpening(session);
   session.state.round.activePhase = 'action';
   session.state.round.prioritySeat = session.state.players[0]!.seat;

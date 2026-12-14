@@ -51,16 +51,19 @@ export function ArcaneBattleLog({
       {outcome ? (
         <section className='outcome-banner' aria-label='正式对局结果'>
           <strong>
-            {outcome.kind === 'winner' ? '圣杯战争胜者' : '圣杯溢出：全员失败'}
+            {outcome.kind === 'winner' ? '圣杯战争胜者' : outcome.kind === 'co_winners' ? '共同获胜' : '圣杯溢出：全员失败'}
           </strong>
           {outcome.kind === 'winner' ? (
             <p>
               {playersById.get(outcome.winnerPlayerId)?.name ??
                 outcome.winnerPlayerId}
             </p>
+          ) : outcome.kind === 'co_winners' ? (
+            <p>{outcome.winnerPlayerIds.map(id => playersById.get(id)?.name ?? id).join('、')}</p>
           ) : null}
           <p>
-            {outcome.reason === 'highest_vp'
+            {outcome.reason === 'iliya_heavens_cup' ? '天之杯：未淘汰玩家共同获胜' : outcome.reason === 'fou_shared_victory'
+              ? '复活吧，我的爱人：羁绑的玩家共同获胜' : outcome.reason === 'highest_vp'
               ? '第11回合最高战果'
               : outcome.reason === 'morgan_ideal'
                 ? '摩根以「止境」移除第七张宝具牌'

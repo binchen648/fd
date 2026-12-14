@@ -1,10 +1,40 @@
 import {describe,it,expect} from 'vitest';
 import {readFileSync} from 'node:fs';
-import {fixture,player,rejectAtomically} from './runtime-convergence/helpers';
+import {fixture,player,rejectAtomically} from './seven-roster-test-helpers';
 import {restoreMatchSession} from '../../src/match-session';
 function deployment(){const f=fixture('master.kayneth.skill.pride');f.session.state.round.activePhase='advance';for(const p of f.session.state.players){delete p.locationId;p.vp=0;}player(f.session,f.playerId).vp=5;const opponent=f.session.state.players.find(p=>p.id!==f.playerId)!;opponent.vp=2;opponent.locationId='shinto';return {...f,opponent};}
 describe('Registered Kayneth exact-version re-admission',()=>{
- it('changes only authorized ability structures and preserves all other archive material',()=>{const a=JSON.parse(readFileSync('packages/rules/tests/fixtures/kayneth-archive-e63cdeb2.json','utf8')),b=JSON.parse(readFileSync('data/authoring/masters/master.kayneth.json','utf8'));const allowed=['master.kayneth.skill.pride','master.kayneth.skill.double-master'];for(const card of a.cards){const next=b.cards.find((c:any)=>c.id===card.id);expect(next).toBeDefined();if(allowed.includes(card.id)){const {abilities:old,...meta}=card;const {abilities:current,...newMeta}=next;expect(newMeta).toEqual(meta);expect(current).not.toEqual(old);card.abilities=[];next.abilities=[];}else expect(next).toEqual(card);}expect(b).toEqual(a);});
+ it('preserves the original archived setup and card metadata outside the authorized changes', () => {
+  const original = JSON.parse(readFileSync('packages/rules/tests/fixtures/kayneth-archive-e63cdeb2.json', 'utf8'));
+  const current = JSON.parse(readFileSync('data/authoring/masters/master.kayneth.json', 'utf8'));
+  const base = 'master.kayneth.deck.volumen-hydrargyrum';
+  const alchemist = 'master.kayneth.skill.alchemist';
+  const changing = ['master.kayneth.skill.pride', 'master.kayneth.skill.double-master'];
+  expect(current.sources).toEqual(original.sources);
+  expect(current.publicInformation).toEqual(original.publicInformation);
+  const replacement = current.cards.find((card: { id: string }) => card.id === alchemist).abilities[0].effects[0];
+  expect(replacement).toEqual({ type: 'create_independent_deck', deckId: 'kayneth-volumen', definitions: [
+    { definitionId: base, quantity: 3 },
+    { definitionId: base + '-alt', quantity: 2 },
+    { definitionId: base + '-zero', quantity: 1 },
+  ] });
+  for (const previous of original.cards) {
+    const next = structuredClone(current.cards.find((card: { id: string }) => card.id === previous.id));
+    expect(next).toBeDefined();
+    if (previous.id.startsWith('master.kayneth.skill.')) {
+      expect(next.cardFace).toEqual({});
+      expect(next.playTiming).toEqual({ mode: 'ability_only' });
+      next.cardFace = previous.cardFace;
+      next.playTiming = previous.playTiming;
+    }
+    if (changing.includes(previous.id)) {
+      expect(next.abilities).not.toEqual(previous.abilities);
+      next.abilities = previous.abilities;
+    }
+    if (previous.id === alchemist) next.abilities[0].effects[0] = previous.abilities[0].effects[0];
+    expect(next).toEqual(previous);
+  }
+ });
  it('pride actually restricts deployment, rejects wrong destination, survives restore and deploys',()=>{const f=deployment();expect(f.session.legalDeploymentActions(f.playerId).map(a=>a.locationId)).toEqual(['shinto']);const before=f.session.getState();expect(f.session.dispatchPlayerCommand(f.playerId,{type:'deploy_player',locationId:'magic_workshop'}).ok).toBe(false);expect(f.session.getState()).toEqual(before);const restored=restoreMatchSession(f.session.serializeSession());expect(restored.dispatchPlayerCommand(f.playerId,{type:'deploy_player',locationId:'shinto'}).ok).toBe(true);expect(player(restored,f.playerId).locationId).toBe('shinto');});
  it('pride falls back when no lower-VP lone opponent exists',()=>{const f=deployment();f.opponent.vp=5;expect(f.session.legalDeploymentActions(f.playerId).map(a=>a.locationId)).toContain('magic_workshop');});
  it('pride rechecks changed VP and occupancy after projection',()=>{const f=deployment();expect(f.session.legalDeploymentActions(f.playerId).map(a=>a.locationId)).toEqual(['shinto']);const other=f.session.state.players.find(p=>p.id!==f.playerId&&p.id!==f.opponent.id)!;other.vp=1;other.locationId='miyama_town';f.opponent.vp=6;const before=f.session.getState();expect(f.session.dispatchPlayerCommand(f.playerId,{type:'deploy_player',locationId:'shinto'}).ok).toBe(false);expect(f.session.getState()).toEqual(before);expect(f.session.legalDeploymentActions(f.playerId).map(a=>a.locationId)).toEqual(['miyama_town']);});

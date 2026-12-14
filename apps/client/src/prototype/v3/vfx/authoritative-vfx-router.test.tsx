@@ -192,6 +192,43 @@ describe('FD F06-B Authoritative Event-Driven VFX Audit (B1–B7)', () => {
     expect(tracker.sync(['card-1:p1'])).toEqual([]);
   });
 
+  it('routes a fresh card-route receipt once and stays silent on reconnect', () => {
+    const summaryZh = '从牌库抽 2 张 → 暗置加入攻击';
+    const args = {
+      matchScope: 'route-feedback',
+      players: [makePlayer('p1')],
+      cardsById: new Map(),
+      viewerPlayerId: 'p2',
+      anchors: stubAnchors,
+      recentVisualEvents: [
+        { kind: 'skill_effect_feedback', eventId: 'route-4', seq: 4, actorPlayerId: 'p1', summaryZh,
+          attackCardRoutes: [{ deckPlayerId: 'p1', destinationPlayerId: 'p1', destination: 'attack_area', count: 2 }] },
+      ] as ProjectedVisualEvent[],
+    };
+    const live = routeProjectedVisualEvents({ ...args, lastSeq: 3 });
+    // No invented deck/attack origins when zones are absent: the text stays.
+    expect(live.events).toEqual([expect.objectContaining({ kind: 'skill_effect_feedback', summaryZh })]);
+    const visible = routeProjectedVisualEvents({ ...args, lastSeq: 3, anchors: {
+      ...stubAnchors, measureAttackRouteZone: (_player, zone) =>
+        zone === 'deck' ? RECT : { ...RECT, left: 300 },
+    } });
+    expect(visible.events).toEqual([
+      expect.objectContaining({ kind: 'skill_effect_feedback', summaryZh }),
+      expect.objectContaining({ kind: 'card_zone_route', label: '2 张' }),
+    ]);
+    const manager = new AnimationManager();
+    manager.updateSettings({ reduceMotion: true });
+    const flights: unknown[] = [];
+    const notices: unknown[] = [];
+    manager.onCardFlight(flight => flights.push(flight));
+    manager.onSkillEffectFeedback(notice => notices.push(notice));
+    new VfxDispatcher(manager, new MicroVfxController()).dispatchBatch(visible.events);
+    expect(flights).toEqual([]);
+    expect(notices).toEqual([expect.objectContaining({ summaryZh })]);
+    expect(routeProjectedVisualEvents({ ...args, lastSeq: live.nextLastSeq }).events).toEqual([]);
+    expect(routeProjectedVisualEvents({ ...args, lastSeq: null }).events).toEqual([]);
+  });
+
   it('B4 & B5: silent baseline on null lastSeq, deduplicates scoped events, and never sets movementCostLinked', () => {
     const p1 = makePlayer('p1', { mana: 4 });
     const rawEvents: ProjectedVisualEvent[] = [

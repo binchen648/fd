@@ -1,3 +1,4 @@
+import { referenceSevenMasters, referenceSevenServants } from '../acceptance/seven-roster-test-helpers';
 import { describe, expect, it } from 'vitest';
 import * as rules from '../../src/index';
 
@@ -79,7 +80,7 @@ function makeHsrS2Archive() {
 }
 
 function setup() {
-  const session = rules.createMatchSession({
+  const session = rules.createMatchSession({ startingMasterIds: referenceSevenMasters, startingServantIds: referenceSevenServants,
     restorePackKind: 'trusted_authoring_fixture',
     seed: 20261127,
     humanPlayerId: 'p1',

@@ -1,3 +1,5 @@
+import { referenceOpeningMasterIds } from '../test/reference-opening-masters';
+import { finishOpening } from '../../../../packages/rules/tests/acceptance/seven-roster-test-helpers';
 import { afterKiritsuguSetup, afterRoomKiritsuguSetup } from '../../../../packages/rules/src/__tests__/kiritsugu-fixture-opening';
 import {expect,it}from'vitest';
 import {createMatchRoom}from'@fd/rules/match-room';
@@ -17,7 +19,7 @@ it('projects revealed hand history and controlled attacks without changing owner
 });
 
 it('projects the actual reveal rules to all viewers and the bottom rules only to Olga', () => {
-  const room = createMatchRoom({ seed: 20260907, hostClientId: 'seat-1' });
+  const room = createMatchRoom({ seed: 20260907, hostClientId: 'seat-1', startingMasterIds: referenceOpeningMasterIds });
   for (let seat = 1; seat <= 7; seat++) {
     const id = `seat-${seat}`;
     if (seat > 1) room.joinRoom({ clientId: id, displayName: id });
@@ -208,7 +210,9 @@ it('uses the local session temporary face and excludes a closed continuation anc
 it('uses authoritative live hand publicity in local and remote adapters, then removes expired opponent cards (consumer fixture)',async()=>{
  const {createMatchSession}=await import('@fd/rules/match-session');
  const {projectSevenAuthoringSessionFixture}=await import('./seven-authoring-smoke-fixture');
- const session=afterKiritsuguSetup(createMatchSession({seed:20260907})),s=session.state,r=s.abilityRuntime!;
+ const session=createMatchSession({seed:20260907,startingMasterIds:referenceOpeningMasterIds});
+ finishOpening(session);
+ const s=session.state,r=s.abilityRuntime!;
  s.round.activePhase='advance';r.responseWindows=[];r.hostRequests=[];delete r.pendingDecision;
  const hand=s.cards.find(c=>c.ownerPlayerId==='p1'&&c.zone==='hand')!,source=s.cards.find(c=>c.ownerPlayerId==='p1'&&c.zone==='skill')!;
  // Controlled public-zone consumer state, not a registered production ability/admission.

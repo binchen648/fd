@@ -1,3 +1,4 @@
+import { akashaReconBonus, registerAkashaScoredVp } from '../ability/akasha-vessel-base';
 import { blocksBaseVpGain } from '../ability/andersen-story';
 import type { GameState, PlayerState, LocationId } from "../schema/game";
 import { hasActiveRuleModifier } from '../ability/interpreter';
@@ -87,22 +88,24 @@ function processReconVictory(state: GameState): GameState {
   );
 
   for (const player of reconPlayers) {
+    const reward = RECON_REWARD + akashaReconBonus(state,player.id);
     nextState = {
       ...nextState,
       players: nextState.players.map((p) =>
         p.id === player.id
-          ? { ...p, vp: p.vp + RECON_REWARD }
+          ? { ...p, vp: p.vp + reward }
           : p
       ),
       log: nextState.log.concat({
         type: "recon_victory_awarded",
-        message: `player:${player.id}:recon:vp:+${RECON_REWARD}`,
+        message: `player:${player.id}:recon:vp:+${reward}`,
         payload: {
           playerId: player.id,
-          reward: RECON_REWARD,
+          reward,
         },
       }),
     };
+    registerAkashaScoredVp(nextState,[{playerId:player.id,vpDelta:reward,reasons:[{source:"recon_vp",label:"recon.scout",value:reward}]}]);
   }
 
   return nextState;

@@ -1,3 +1,4 @@
+import { referenceSevenMasters } from '../acceptance/seven-roster-test-helpers';
 import { expect, it } from 'vitest';
 import { createMatchSession, restoreMatchSession } from '../../src/match-session';
 import { afterKiritsuguSetup } from '../../src/__tests__/kiritsugu-fixture-opening';
@@ -11,7 +12,7 @@ const cfg = { persistenceSecret: 'b4-bryn-test-only', persistenceScope: 'b4:bryn
 const seats = Array.from({ length: 7 }, (_, i) => 'p' + (i + 1));
 
 function setup() {
-  const m = afterKiritsuguSetup(createMatchSession({
+  const m = afterKiritsuguSetup(createMatchSession({ startingMasterIds: referenceSevenMasters,
     ...cfg,
     seed: 20261208,
     humanPlayerIds: seats,

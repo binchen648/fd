@@ -1,3 +1,4 @@
+import { referenceSevenMasters, referenceSevenServants } from '../acceptance/seven-roster-test-helpers';
 import { projectCurrentPlayerPowers } from '../../src/core/combat-resolver';
 import { cardManaCost } from '../../src/ability/interpreter';
 import { describe, expect, it } from 'vitest';
@@ -8,7 +9,7 @@ import { restoreTrustedAuthoringFixtureSession } from '../trusted-authoring-fixt
 
 const phaseAbility=(id:string,effects:Record<string,unknown>[])=>({id,kind:'phase_action',printedClause:`printed ${id}`,activation:{phase:'action',opens:'controller_action_window',requiresSourceState:'active'},conditions:[{type:'source_active'}],targets:[],effects,cost:[],creates:[],ruleModifiers:[],lifecycle:{},responseWindow:{},limit:{type:'per_round',uses:1,scope:'this_card'},visibility:{},execution:{mode:'automatic'}});
 function setup(face:Record<string,unknown>,abilities:ReturnType<typeof phaseAbility>[]=[], zone:unknown='attack_area'){
- const session=createMatchSession({seed:20260907});const s=session.state;const canonical=s.abilityRuntime!.pack;
+ const session=createMatchSession({seed:20260907,startingMasterIds:referenceSevenMasters,startingServantIds:referenceSevenServants});const s=session.state;const canonical=s.abilityRuntime!.pack;
  const copy=phaseAbility('copy',[{type:'copy_temporary_attack',target:'attack'}]);
  const raw={schemaVersion:'fd-card-authoring-v1',id:'fixture.copy-capability',name:'copy fixture',class:'Archer',cards:[
   {id:'fixture.copier',name:'copier',cardType:'servant_skill',cardFace:{basePower:0,cost:0,attributes:[]},playTiming:{phase:'action',window:'controller_play_card_window'},playRequirements:[],abilities:[{...copy,targets:[{id:'attack',type:'card_instance',scope:{zone,controller:'any',owner:'any'},constraints:[{type:'is_attack'},{type:'played_this_round'},{type:'not_source_card'}],count:{min:1,max:1}}]}]},

@@ -43,12 +43,12 @@ function addRuntimeCard(
   instanceId: string,
   definitionId: string,
   ownerPlayerId: string,
-  zone: 'field' | 'skill' | 'attack_area',
+  zone: 'field' | 'skill' | 'hand' | 'attack_area',
   active = true,
 ): void {
   state.cards.push({
     instanceId, definitionId, ownerPlayerId, controllerPlayerId: ownerPlayerId, zone,
-    visibility: zone === 'skill' ? { scope: 'owner_only', ownerPlayerId } : { scope: 'public' },
+    visibility: zone === 'skill' || zone === 'hand' ? { scope: 'owner_only', ownerPlayerId } : { scope: 'public' },
   });
   state.abilityRuntime!.cardState[instanceId] = {
     active, faceDown: false, playedRound: state.round.roundNumber,
@@ -154,39 +154,60 @@ describe('P3-FM03 exact ten-member Saber Magic Resistance authoring migration', 
     expect(rules.calculateCardPower(state, remoteMagic).value).toBe(5);
   });
 
-  it('runs newly migrated Altera Noble Bloom as two independent typed +1 VP responses', () => {
-    const pack = rules.loadAuthoringJson(readArchive('servant.altera'));
-    expect(pack.report).toEqual([]);
-    const state = createSeededGameState({ activeSeats: [1, 2] });
-    state.cards = [];
-    state.round.activePhase = 'battle';
-    state.players[0]!.servantCardId = 'servant.altera';
-    state.players[0]!.vp = 4;
-    rules.initializeAbilityRuntime(state, pack, { seed: 20260917 });
-    const source = 'fm03-altera-bloom-source';
-    addRuntimeCard(state, source, 'servant.altera.skill.sc-altera-3', 'p1', 'skill', false);
-    state.abilityRuntime!.noblePhantasmCostsThisRound.p1 = [{ cardId: 'fm03-np', cost: 4 }];
-
-    const ids = abilityIds('servant.altera.skill.sc-altera-3');
-    const event = {
-      id: 'fm03-altera-result', type: 'after_battle_result_determined' as const,
-      battlePhaseResolutionId: 'fm03-battle-phase:1', battleId: 'fm03-battle:shinto:1', resultId: 'fm03-altera-result',
-      battleParticipantIds: ['p1', 'p2'], battlefieldId: 'shinto',
-      battleResult: { winners: ['p1'], loserIds: ['p2'] },
-    };
-    rules.processAbilityEvent(state, event);
-    const response = (abilityId: string) => rules.getLegalActions(state, 'p1').find((action) =>
-      action.type === 'resolve_response' && action.abilityId === abilityId);
-
-    expect(response(ids.base)).toBeDefined();
-    expect(rules.dispatchAbilityCommand(state, 'p1', response(ids.base)!).ok).toBe(true);
-    expect(state.players[0]!.vp).toBe(5);
-    expect(response(ids.extra)).toBeDefined();
-    expect(rules.dispatchAbilityCommand(state, 'p1', response(ids.extra)!).ok).toBe(true);
-    expect(state.players[0]!.vp).toBe(6);
-    expect(state.abilityRuntime!.events).toEqual(expect.arrayContaining([
-      expect.objectContaining({ type: 'victory_points_adjusted', abilityId: ids.base, playerId: 'p1', delta: 1 }),
-      expect.objectContaining({ type: 'victory_points_adjusted', abilityId: ids.extra, playerId: 'p1', delta: 1 }),
-    ]));
-  });
+  it.each([[3, 1, 1], [4, 4, 2], [3, 4, 0]] as const)(
+    'settles the admitted Altera Noble Bloom once from actual same-battle NP payments (%s/%s -> %s VP)',
+    (ownCost, opponentCost, award) => {
+      // The historical split abilities above remain authoritative only for FM03 migration
+      // evidence. The reviewed production source has one optional choice, with the +1 extra
+      // inside it; validate that admitted recipe, not a fabricated cost array or terminal result.
+      const current = JSON.parse(readFileSync('data/generated/fd-playtest-v1.content-library.json', 'utf8'));
+      const pack = current.rules as ReturnType<typeof rules.loadAuthoringJson>;
+      const classCard = 'servant.altera.skill.sc-altera-3';
+      const ids = abilityIds(classCard);
+      expect(pack.cards[classCard]!.abilities.map(ability => ability.id)).toEqual([ids.base, ids.resistance]);
+      const state = createSeededGameState({ activeSeats: [1, 2, 3] });
+      state.cards = [];
+      state.eventPlacements = [];
+      state.currentSituationModifiers = [];
+      state.round.activePhase = 'action';
+      state.players[0]!.servantCardId = 'servant.altera';
+      for (const [i, p] of state.players.slice(0, 3).entries()) {
+        p.locationId = i === 2 ? 'miyama_town' : 'shinto';
+        p.mana = 12;
+        p.vp = 4;
+      }
+      rules.initializeAbilityRuntime(state, pack, { seed: 20260917 });
+      const source = 'fm03-altera-bloom-source';
+      addRuntimeCard(state, source, classCard, 'p1', 'skill', false);
+      for (const [i, cost] of [ownCost, opponentCost, 9].entries()) {
+        const id = 'fixture.fm03.np-' + i;
+        const player = 'p' + (i + 1);
+        state.abilityRuntime!.pack.cards[id] = {
+          ...pack.cards[classCard]!, id, name: id,
+          cardFace: { cost, basePower: 4, attributes: ['宝具'] }, playRequirements: [], abilities: [],
+        };
+        addRuntimeCard(state, id, id, player, 'hand', false);
+        state.round.prioritySeat = i + 1;
+        expect(rules.dispatchAbilityCommand(state, player, { type: 'play_card', cardInstanceId: id }).ok).toBe(true);
+        expect(state.players[i]!.mana).toBe(12 - cost);
+      }
+      state.round.activePhase = 'battle';
+      state.round.prioritySeat = 1;
+      const battle = rules.stepGameLoop(state).nextState;
+      const before = battle.players[0]!.vp;
+      const response = () => rules.getLegalActions(battle, 'p1').find(action =>
+        action.type === 'resolve_response' && action.abilityId === ids.base);
+      if (!award) {
+        expect(response()).toBeUndefined();
+        return;
+      }
+      const reply = response();
+      expect(reply).toBeDefined();
+      expect(rules.dispatchAbilityCommand(battle, 'p1', reply!).ok).toBe(true);
+      expect(battle.players[0]!.vp).toBe(before + award);
+      expect(response()).toBeUndefined();
+      expect(rules.dispatchAbilityCommand(battle, 'p1', reply!).ok).toBe(false);
+      expect(battle.players[0]!.vp).toBe(before + award);
+    },
+  );
 });

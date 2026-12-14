@@ -35,6 +35,12 @@ export function isRequiredAdditionalPlayMarker(ability: AuthoringAbility): boole
     Object.keys(effect).length === 1;
 }
 
+export function declaresRegularMasterAttack(card: Pick<AuthoringCard,'cardType'|'playTiming'> | undefined): boolean {
+  const timing=card?.playTiming;
+  return card?.cardType==='master_skill' && timing?.role==='regular_attack' &&
+    timing.phase==='action' && timing.window==='controller_play_card_window' && Object.keys(timing).length===3;
+}
+
 export function hasRequiredAdditionalPlayMarker(card: AuthoringCard | undefined): boolean {
   return !!card && card.abilities.some(isRequiredAdditionalPlayMarker);
 }

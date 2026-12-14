@@ -1,3 +1,4 @@
+import { referenceSevenMasters } from '../acceptance/seven-roster-test-helpers';
 import { afterKiritsuguSetup } from '../../src/__tests__/kiritsugu-fixture-opening';
 import { referenceSevenServants } from '../acceptance/seven-roster-test-helpers';
 import {describe,expect,it} from 'vitest';
@@ -14,7 +15,7 @@ const core='card.x-divine-core';
 const selectedPool=referenceSevenServants.map(id=>id==='servant.artoria-alt'?role:id);
 
 function productionSession(seed=20260904):MatchSession {
- const session=afterKiritsuguSetup(createMatchSession({seed,startingServantIds:selectedPool,humanPlayerIds:Array.from({length:7},(_,i)=>`p${i+1}`)}));
+ const session=afterKiritsuguSetup(createMatchSession({ startingMasterIds: referenceSevenMasters,seed,startingServantIds:selectedPool,humanPlayerIds:Array.from({length:7},(_,i)=>`p${i+1}`)}));
  for(let i=0;i<20;i++){
   const window=session.state.abilityRuntime!.responseWindows[0];
   if(!window)break;

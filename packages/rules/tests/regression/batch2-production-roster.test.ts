@@ -1,3 +1,4 @@
+import { referenceSevenMasters } from '../acceptance/seven-roster-test-helpers';
 import { afterKiritsuguSetup } from '../../src/__tests__/kiritsugu-fixture-opening';
 import {readFileSync} from 'node:fs';
 import {expect,it} from 'vitest';
@@ -11,7 +12,7 @@ it('all ten compile into a real seven-seat startup and restore with the exact th
  const rooms=[ids.slice(0,7),[...ids.slice(7),...ids.slice(0,4)]];
  const humans=Array.from({length:7},(_,i)=>'p'+(i+1));
  const run=(players:string[])=>{
-   const m=createMatchSession({seed:20261205,startingServantIds:players.map(id=>'servant.'+id),humanPlayerIds:humans});
+   const m=createMatchSession({seed:20261205,startingMasterIds:referenceSevenMasters,startingServantIds:players.map(id=>'servant.'+id),humanPlayerIds:humans});
    const before=new Map(m.state.cards.filter(c=>c.zone==='deck').map(c=>[c.instanceId,c.definitionId]));
    afterKiritsuguSetup(m);
    for(let i=0;i<12&&m.state.round.activePhase==='round_start';i++){

@@ -350,6 +350,12 @@
         "phase": "action",
         "window": "controller_play_card_window"
       },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
       "abilities": [
         {
           "id": "sc-bedivere-3.grip-the-sword",

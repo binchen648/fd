@@ -1,0 +1,208 @@
+import type { GameState } from '../schema/game';
+import type { AuthoringAbility, EffectContext, SafeEvent } from './types';
+
+const root = 'master.amakusa';
+const relation = 'amakusa.vassal';
+const init = 'amakusa.s1.initialize';
+const recruit = 'amakusa.s2.vassalize';
+const apply = 'amakusa.s2.resolve';
+const copy = 'amakusa.s1a.copy';
+const reward = 'amakusa.s3.reward';
+const entry = 'amakusa.s3.voluntary-entry';
+const borrow = 'amakusa.s3.borrow-mana';
+const pairType = 'amakusa_public_skill_copied';
+const usedType = 'amakusa_public_skill_used';
+const copyPrefix = 'amakusa-public-copy:';
+const member = 'amakusa.memberSeat';
+const ever = 'amakusa.everMember';
+const waiting = 'amakusa.pendingSeat';
+const due = 'amakusa.pendingRound';
+const leader = 'amakusa.leaderSeat';
+export const amakusaLinkedEffects = ['linked_role_initialize', 'linked_role_schedule_member', 'linked_role_apply_scheduled_members', 'linked_role_copy_revealed_member_servant_skill', 'linked_role_battle_reward', 'linked_role_pay_seal_on_voluntary_entry', 'linked_role_contribute_mana_on_payment'] as const;
+export const amakusaLinkedKeys = ['relationshipKey', 'leaderRoleKey', 'memberRoleKey', 'memberSelector', 'baseCommandSealCost', 'perActiveMemberCommandSealCost', 'activateAt', 'requireNeverMember', 'requireFewerSealsBeforeSpend', 'vpEach', 'requireDifferentBattlefields', 'entryCommandSealCost', 'entryOnlyBeforeClimax', 'manaContributionAmount','manaContributionMaxPerRound'];
+const cardByAbility: Record<string,string> = {[init]:root+'.skill.s1',[recruit]:root+'.skill.s2',[apply]:root+'.skill.s2',[copy]:root+'.skill.s1a',[reward]:root+'.skill.s3',[entry]:root+'.skill.s3',[borrow]:root+'.skill.s3'};
+const byAbility: Record<string,string> = {[init]:amakusaLinkedEffects[0],[recruit]:amakusaLinkedEffects[1],[apply]:amakusaLinkedEffects[2],[copy]:amakusaLinkedEffects[3],[reward]:amakusaLinkedEffects[4],[entry]:amakusaLinkedEffects[5],[borrow]:amakusaLinkedEffects[6]};
+const physicalTarget = {id:'member_revealed_servant_skill',type:'card_instance',scope:{zone:'skill',owner:'any',controller:'any'},count:{min:1,max:1},constraints:[]};
+const playerTarget = {id:'member', type:'player',count:{min:1,max:1},constraints:[]};
+const roleArgs = {relationshipKey:relation,leaderRoleKey:'red_team_leader',memberRoleKey:'vassal'};
+function eq(a:unknown,b:unknown):boolean {
+  if(Object.is(a,b))return true;
+  if(!a||!b||typeof a!=='object'||typeof b!=='object'||Array.isArray(a)!==Array.isArray(b))return false;
+  const x=a as Record<string,unknown>,y=b as Record<string,unknown>;
+  const keys=Object.keys(x);
+  return keys.length===Object.keys(y).length&&keys.every(key=>Object.prototype.hasOwnProperty.call(y,key)&&eq(x[key],y[key]));
+}
+export function isAmakusaLinkedEffect(type:unknown):boolean {
+  return typeof type==='string' && (amakusaLinkedEffects as readonly string[]).includes(type);
+}
+export function isAmakusaLinkedAbility(id:unknown):boolean {
+  return typeof id==='string'&&Object.prototype.hasOwnProperty.call(byAbility,id);
+}
+export function acceptsAmakusaLinkedShape(cardId:string,a:AuthoringAbility|undefined):boolean {
+  if(!a||cardByAbility[a.id]!==cardId||a.effects.length!==1||a.effects[0]?.type!==byAbility[a.id]||
+      a.conditions.length||a.cost.length||a.creates.length||a.ruleModifiers.length||
+      a.execution.mode!=='automatic'||a.execution.allowedOperations.length||
+      Object.keys(a.lifecycle).length||Object.keys(a.limit).length||Object.keys(a.visibility).length)return false;
+  const timing=a.id===init?{trigger:'game_start'}:a.id===apply?{trigger:'round_start'}:a.id===reward?{trigger:'after_battle_ended'}:(a.id===entry||a.id===borrow)?{}:{phase:'action',opens:'controller_action_window'};
+  const phase=a.id===copy||a.id===recruit;
+  return a.kind===(phase?'phase_action':(a.id===entry||a.id===borrow)?'passive':'forced_trigger')&&eq(a.activation,timing)&&
+    eq(a.targets,a.id===copy?[physicalTarget]:a.id===recruit?[playerTarget]:[])&&
+    eq(a.effects[0],a.id===init?{type:byAbility[a.id],...roleArgs,memberSelector:'next_seat'}:
+      a.id===recruit?{type:byAbility[a.id],...roleArgs,target:'member',baseCommandSealCost:1,perActiveMemberCommandSealCost:1,activateAt:'next_round_start',requireNeverMember:true,requireFewerSealsBeforeSpend:true}:
+      a.id===copy?{type:byAbility[a.id],relationshipKey:relation,target:physicalTarget.id}:
+      a.id===reward?{type:byAbility[a.id],...roleArgs,vpEach:1,requireDifferentBattlefields:true}:
+      a.id===entry?{type:byAbility[a.id],...roleArgs,entryCommandSealCost:1,entryOnlyBeforeClimax:true}:
+      a.id===borrow?{type:byAbility[a.id],...roleArgs,manaContributionAmount:1,manaContributionMaxPerRound:1,requireDifferentBattlefields:true}:{type:byAbility[a.id],...roleArgs});
+}
+function bag(s:GameState,id:string,create=false){
+  const r=s.abilityRuntime!;
+  return create?((r.structuredPlayerFlagsByPlayer??={})[id]??={}):r.structuredPlayerFlagsByPlayer?.[id]??{};
+}
+function activePlayers(s:GameState){return s.players.filter(p=>p.status==='active');}
+function memberIds(s:GameState,controller:string){
+  const p=activePlayers(s).find(x=>x.id===controller);
+  return !p||bag(s,p.id)[leader]!==p.seat?[]:activePlayers(s).filter(x=>bag(s,x.id)[member]===p.seat).map(x=>x.id);
+}
+function markMember(s:GameState,id:string,seat:number){const b=bag(s,id,true);b[member]=seat;b[ever]=1;}
+function source(s:GameState,ctx:EffectContext,a:AuthoringAbility){
+  const c=s.cards.find(x=>x.instanceId===ctx.sourceCardId);
+  const p=activePlayers(s).find(x=>x.id===ctx.controllerId);
+  return c&&p?.masterCardId===root&&c.ownerPlayerId===p.id&&c.controllerPlayerId===p.id&&c.zone==='skill'&&acceptsAmakusaLinkedShape(c.definitionId,a)?p:undefined;
+}
+function seals(p:GameState['players'][number]) {return Number((p as {commandSpells?:number}).commandSpells??3);}
+export function amakusaLinkedCandidates(s:GameState,ctx:EffectContext,a:AuthoringAbility,faceup:(id:string)=>boolean):string[]{
+  const p=source(s,ctx,a);
+  if(!p||bag(s,p.id)[leader]!==p.seat)return [];
+  const members=memberIds(s,p.id);
+  if(a.id===recruit) return seals(p)<1+members.length?[]:activePlayers(s).filter(x=>x.id!==p.id&&
+    !bag(s,x.id)[ever]&&!bag(s,x.id)[due]&&seals(x)<seals(p)).map(x=>x.id);
+  if(a.id!==copy)return [];
+  return s.cards.filter(c=>{
+    const def=s.abilityRuntime!.pack.cards[c.definitionId];
+    const owner=s.players.find(x=>x.id===c.ownerPlayerId);
+    return members.includes(c.ownerPlayerId)&&c.ownerPlayerId===c.controllerPlayerId&&c.zone==='skill'&&
+      def?.cardType==='servant_skill'&&'ownerId' in def&&def.ownerId===owner?.servantCardId&&faceup(c.instanceId);
+  }).map(c=>c.instanceId).sort();
+}
+export function canRunAmakusaLinked(s:GameState,ctx:EffectContext,a:AuthoringAbility,faceup:(id:string)=>boolean):boolean{
+  const p=source(s,ctx,a);
+  if(!p)return false;
+  if(a.id===init)return ctx.event?.type==='game_start'&&!bag(s,p.id)[leader];
+  if(a.id===reward)return amakusaRewardMembers(s,ctx,a).length>0;
+  if(a.id===apply)return ctx.event?.type==='round_start'&&ctx.event.id==='round-start:'+s.round.roundNumber&&
+    s.players.some(x=>bag(s,x.id)[waiting]===p.seat&&bag(s,x.id)[due]===s.round.roundNumber);
+  return amakusaLinkedCandidates(s,ctx,a,faceup).length>0;
+}
+export function runAmakusaLinked(s:GameState,ctx:EffectContext,a:AuthoringAbility,faceup:(id:string)=>boolean,spend:(amount:number)=>void):false|true|string{
+  const p=source(s,ctx,a);
+  if(!p||!canRunAmakusaLinked(s,ctx,a,faceup))return false;
+  if(a.id===init){
+    const players=activePlayers(s).sort((x,y)=>x.seat-y.seat);
+    const i=players.findIndex(x=>x.id===p.id);
+    bag(s,p.id,true)[leader]=p.seat;
+    if(players.length>1)markMember(s,players[(i+1)%players.length]!.id,p.seat);
+    return true;
+  }
+  if(a.id===apply){
+    for(const target of s.players){
+      const b=bag(s,target.id);
+      if(b[waiting]!==p.seat||(b[due]??Infinity)>s.round.roundNumber)continue;
+      if(target.status==='active'&&b[due]===s.round.roundNumber&&!b[ever])markMember(s,target.id,p.seat);
+      delete b[waiting];delete b[due];
+    }
+    return true;
+  }
+  const target=a.id===copy?physicalTarget.id:playerTarget.id;
+  const selected=ctx.selections[target];
+  if(selected?.length!==1||!amakusaLinkedCandidates(s,ctx,a,faceup).includes(selected[0]!))return false;
+  if(a.id===recruit){
+    const b=bag(s,selected[0]!,true);const price=1+memberIds(s,p.id).length;
+    b[waiting]=p.seat;b[due]=s.round.roundNumber+1;
+    spend(price);
+    return true;
+  }
+  const original=s.cards.find(c=>c.instanceId===selected[0])!;
+  const r=s.abilityRuntime!;
+  const id=copyPrefix+(++r.sequence);
+  s.cards.push({instanceId:id,definitionId:original.definitionId,ownerPlayerId:p.id,controllerPlayerId:p.id,zone:'skill',
+    visibility:{scope:'owner_only',ownerPlayerId:p.id},generatedBy:ctx.sourceCardId});
+  r.cardState[id]={active:false,faceDown:false,playedRound:s.round.roundNumber};
+  r.events.push({type:pairType,playerId:p.id,sourceCardId:ctx.sourceCardId,abilityId:copy,cardInstanceId:id,
+    visibility:p.id,details:{original:original.instanceId,owner:original.ownerPlayerId,round:String(s.round.roundNumber)}});
+  return id;
+}
+function pairs(s:GameState){return s.abilityRuntime!.events.filter(e=>e.type===pairType&&e.details?.round===String(s.round.roundNumber));}
+function used(s:GameState,id:string|undefined){return s.abilityRuntime!.events.some(e=>e.type===usedType&&e.sourceCardId===id&&e.details?.round===String(s.round.roundNumber));}
+function validPair(s:GameState,e:SafeEvent){
+  const physical=s.cards.find(c=>c.instanceId===e.cardInstanceId);
+  const original=s.cards.find(c=>c.instanceId===e.details?.original);
+  const provider=s.cards.find(c=>c.instanceId===e.sourceCardId);
+  const p=s.players.find(x=>x.id===e.playerId);
+  const def=original&&s.abilityRuntime!.pack.cards[original.definitionId];
+  return !!physical&&!!original&&!!provider&&!!p&&p.masterCardId===root&&e.abilityId===copy&&
+    physical.instanceId.startsWith(copyPrefix)&&physical.definitionId===original.definitionId&&
+    physical.generatedBy===provider.instanceId&&physical.ownerPlayerId===p.id&&physical.controllerPlayerId===p.id&&
+    provider.definitionId===root+'.skill.s1a'&&provider.ownerPlayerId===p.id&&provider.controllerPlayerId===p.id&&
+    original.ownerPlayerId===e.details?.owner&&def?.cardType==='servant_skill';
+}
+export function amakusaOriginalLocked(s:GameState,id:string,owner:string):boolean{
+  return s.round.activePhase!=='round_end'&&pairs(s).some(e=>e.details?.original===id&&e.details.owner===owner&&used(s,e.cardInstanceId));
+}
+export function commitAmakusaCopyUse(s:GameState,id:string,actor:string):boolean{
+  if(!id.startsWith(copyPrefix)||used(s,id))return true;
+  const pair=pairs(s).find(e=>e.cardInstanceId===id);
+  if(!pair||pair.playerId!==actor||!validPair(s,pair))return false;
+  const originalOwner=pair.details!.owner!;
+  const player=s.players.find(p=>p.id===actor)!;
+  const b=bag(s,originalOwner);
+  if(b[member]===player.seat)delete b[member];
+  s.abilityRuntime!.events.push({type:usedType,playerId:actor,sourceCardId:id,abilityId:copy,cardInstanceId:pair.details!.original!,
+    details:{round:String(s.round.roundNumber)}});
+  return true;
+}
+export function currentAmakusaCopies(s:GameState):string[]{return pairs(s).flatMap(e=>e.cardInstanceId?[e.cardInstanceId]:[]);}
+export function validAmakusaCopyProvenance(s:GameState):boolean{
+  const rows=pairs(s);
+  return rows.every(e=>validPair(s,e))&&new Set(rows.map(e=>e.cardInstanceId)).size===rows.length&&
+    s.cards.every(c=>!c.instanceId.startsWith(copyPrefix)||c.zone==='removed_from_game'||rows.some(e=>e.cardInstanceId===c.instanceId))&&
+    s.abilityRuntime!.events.every(e=>e.type!==usedType||e.details?.round!==String(s.round.roundNumber)||
+      rows.some(row=>row.cardInstanceId===e.sourceCardId&&row.details?.original===e.cardInstanceId&&row.playerId===e.playerId));
+}
+
+function rewardReceipt(s:GameState,leaderId:string,memberId:string):string {
+  return JSON.stringify(['amakusa-separate-victory',s.round.roundNumber,leaderId,memberId]);
+}
+export function amakusaRewardMembers(s:GameState,ctx:EffectContext,a:AuthoringAbility):string[] {
+  const p=source(s,ctx,a), r=s.abilityRuntime!, event=ctx.event, terminal=r.pendingBattleTerminalEvent;
+  const phaseId='battle-phase:'+s.round.roundNumber;
+  if(!p||a.id!==reward||event?.type!=='after_battle_ended'||event.id!==phaseId+':after_battle_ended'||
+     terminal?.id!==event.id||terminal.battlePhaseResolutionId!==phaseId||event.battlePhaseResolutionId!==phaseId)return [];
+  const wins=new Map<string,Set<string>>();
+  for(const id of terminal.resultIds??[]){
+    const result=r.trustedBattleResultSnapshots?.[id];
+    if(!result||result.resultId!==id||result.battlePhaseResolutionId!==phaseId||!r.processedEvents.includes(id))continue;
+    const scored=terminal.battleOutcomes?.find(outcome=>outcome.battlefieldId===result.battlefieldId &&
+      eq([...outcome.winnerPlayerIds].sort(),[...result.winners].sort()));
+    if(!scored)continue;
+    for(const id of result.winners){
+      if(!result.battleParticipantIds.includes(id)||!scored.participantPlayerIds?.includes(id))continue;
+      const fields=wins.get(id)??new Set<string>();fields.add(result.battlefieldId);wins.set(id,fields);
+    }
+  }
+  const leaderWins=wins.get(p.id);
+  if(!leaderWins?.size)return [];
+  return memberIds(s,p.id).filter(id=>!r.abilityUsage[rewardReceipt(s,p.id,id)]&&
+    [...(wins.get(id)??[])].some(field=>[...leaderWins].some(ownField=>ownField!==field)));
+}
+export function settleAmakusaReward(s:GameState,ctx:EffectContext,a:AuthoringAbility,award:(id:string)=>void):void {
+  const members=amakusaRewardMembers(s,ctx,a);
+  for(const memberId of members){
+    s.abilityRuntime!.abilityUsage[rewardReceipt(s,ctx.controllerId,memberId)]=1;
+    award(ctx.controllerId);
+    award(memberId);
+  }
+}
+
+export function isCurrentAmakusaVassal(s:GameState,leaderId:string,memberId:string):boolean {
+  return memberIds(s,leaderId).includes(memberId);
+}

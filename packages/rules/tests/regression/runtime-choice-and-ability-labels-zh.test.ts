@@ -1,3 +1,4 @@
+import { referenceSevenMasters } from '../acceptance/seven-roster-test-helpers';
 import { describe, expect, it } from 'vitest';
 import { createMatchSession } from '../../src/match-session';
 
@@ -5,6 +6,7 @@ describe('Choice option and response ability Chinese display labels', () => {
   it('projects authoring target.options[].label in Chinese (e.g. Enkidu double/lock) while keeping protocol IDs unchanged', () => {
     const session = createMatchSession({
       seed: 20261210,
+      startingMasterIds: referenceSevenMasters,
       humanPlayerId: 'p1',
       humanPlayerIds: ['p1', 'p2'],
       startingServantIds: ['servant.jeanne', 'servant.achilles', 'servant.enkidu', 'servant.billy', 'servant.hokusai', 'servant.ozymandias', 'servant.suzuka'],

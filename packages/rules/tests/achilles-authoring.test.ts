@@ -6,8 +6,7 @@ import { createSeededGameState } from '../src/tools/seeded-state';
 const archivePath = 'data/authoring/servants/servant.achilles.json';
 const skill = (n: number) => `servant.achilles.skill.sc-achilles-${n}`;
 function archive() { return JSON.parse(readFileSync(archivePath, 'utf8')); }
-function setup() {
-  const raw = archive();
+function setup(raw = archive()) {
   const s = createSeededGameState(); s.cards = []; s.round.activePhase = 'action';
   s.players[0]!.mana = 12; s.players[0]!.servantCardId = 'servant.achilles';
   rules.initializeAbilityRuntime(s, rules.loadAuthoringJson(raw), { seed: 42 });
@@ -37,13 +36,18 @@ describe('Achilles evidence-backed archive', () => {
     ]);
     expect(raw.sources.find((s: any) => s.id === 'overview_image').path).toBe(raw.sources.find((s: any) => s.id === 'chm_page').imageOrder[0]);
     expect(raw.cards.map((c: { id: string }) => c.id)).toEqual([skill(1), skill(2), skill(3)]);
-    expect(raw.cards.map((c: any) => c.cardFace.cost)).toEqual([0, 3, 6]);
-    expect(raw.cards.map((c: any) => c.cardFace.basePower)).toEqual([0, 2, 8]);
+    expect(raw.cards.map((c: any) => c.cardFace.cost)).toEqual([undefined, 3, 6]);
+    expect(raw.cards.map((c: any) => c.cardFace.basePower)).toEqual([undefined, 2, 8]);
     for (const c of raw.cards) {
       expect(c.printedText.length).toBeGreaterThan(30);
       expect(c.evidence.some((e: any) => e.type === 'original_card_image' && existsSync(e.path))).toBe(true);
-      expect(c.playTiming).toMatchObject({ phase: 'action', window: 'controller_play_card_window' });
-      expect(c.playRequirements).toContainEqual({ type: 'skill_zone_mana_at_least', value: 8 });
+      if (c.id === skill(1)) {
+        expect(c.playTiming).toEqual({ mode: 'ability_only' });
+        expect(c.playRequirements).toEqual([]);
+      } else {
+        expect(c.playTiming).toMatchObject({ phase: 'action', window: 'controller_play_card_window' });
+        expect(c.playRequirements).toContainEqual({ type: 'skill_zone_mana_at_least', value: 8 });
+      }
       expect(c.abilities.every((a: any) => c.printedText.includes(a.printedClause))).toBe(true);
       for (const a of c.abilities.filter((a: any) => a.kind === 'phase_action')) {
         expect(a.activation.requiresSourceState).toBe('active');
@@ -51,7 +55,7 @@ describe('Achilles evidence-backed archive', () => {
     }
   });
 
-  it('reports unsupported abilities for complex mechanics', () => {
+  it('compiles the exact reviewed Achilles abilities', () => {
     const raw = archive();
     const pack = rules.loadAuthoringJson(raw);
     // All abilities should now be supported
@@ -74,12 +78,15 @@ describe('Achilles evidence-backed archive', () => {
 });
 
 describe('Achilles adapter safety', () => {
-  it('does not offer or play unsupported cards through the formal session entrypoint', () => {
+  it('offers the supported Blue Sky attack but never plays Achilles Heel as an ordinary attack', () => {
     const s = setup();
     const c = add(s, skill(2), 'skill');
     const session = rules.createAbilitySession(s);
-    // Card should now be playable since all abilities are supported
     expect(session.view('p1').legalActions.some(a => a.type === 'play_card' && a.cardInstanceId === c)).toBe(true);
+    const heel = add(s, skill(1), 'skill');
+    expect(rules.getLegalActions(s, 'p1')).not.toContainEqual(expect.objectContaining({ type: 'play_card', cardInstanceId: heel }));
+    expect(play(s, heel).ok).toBe(false);
+    expect(s.cards.find(card => card.instanceId === heel)?.zone).toBe('skill');
   });
 
   it('fails closed for malformed authoring mechanics instead of marking them automatic', () => {
@@ -91,33 +98,31 @@ describe('Achilles adapter safety', () => {
     expect(pack.report.some(r => r.cardId === skill(2) && r.path.includes('count'))).toBe(true);
     // The ability should be marked as unsupported due to malformed mechanics
     expect(pack.cards[skill(2)]!.abilities[0]!.execution.mode).toBe('unsupported');
+    const s = setup(raw);
+    const malformed = add(s, skill(2), 'skill');
+    expect(rules.getLegalActions(s, 'p1')).not.toContainEqual(expect.objectContaining({ type: 'play_card', cardInstanceId: malformed }));
+    const before = structuredClone(s);
+    expect(play(s, malformed).ok).toBe(false);
+    expect(s).toEqual(before);
   });
 
-  it('keeps the supported servant-package reveal node executable when isolated from unsupported Achilles mechanics', () => {
+  it('reveals Achilles through the isolated reviewed loss trigger without playing the passive card', () => {
     const raw = archive();
-    raw.cards = [{
-      ...raw.cards[0],
-      verification: { implementationStatus: 'complete' },
-      abilities: [{
-        id: 'sc-achilles-probe.reveal',
-        kind: 'declaration_reveal',
-        printedClause: '阿喀琉斯之踵-被动：当你战败后，你【真名解放】。',
-        markers: ['真名解放'],
-        activation: { trigger: 'on_use_declared' },
-        effects: [
-          { type: 'reveal_information', scope: 'servant_package', subject: 'controller.servant' },
-        ],
-        execution: { mode: 'automatic' },
-      }],
-    }];
-    const s = createSeededGameState();
-    s.cards = [];
-    s.round.activePhase = 'action';
-    s.players[0]!.mana = 12;
-    s.players[0]!.servantCardId = 'servant.achilles';
-    rules.initializeAbilityRuntime(s, rules.loadAuthoringJson(raw), { seed: 42 });
-    const c = add(s as ReturnType<typeof setup>, skill(1), 'skill');
-    expect(play(s as ReturnType<typeof setup>, c).ok).toBe(true);
+    raw.cards = [{ ...raw.cards[0], abilities: [raw.cards[0].abilities.find((a: { id: string }) => a.id === 'sc-achilles-1.achilles-heel')] }];
+    const s = setup(raw);
+    const c = add(s, skill(1), 'skill');
+    s.round.activePhase = 'battle';
+    expect(s.abilityRuntime!.revealedServants).not.toContain('p1');
+    rules.processAbilityEvent(s, {
+      id: 'achilles-archive:loss:p1', type: 'after_controller_loses_battle', playerId: 'p1',
+      battlePhaseResolutionId: 'battle-phase:1', battleId: 'battle-phase:1:battle:miyama_town:1',
+      resultId: 'battle-phase:1:battle:miyama_town:1:result', battlefieldId: 'miyama_town',
+      battleParticipantIds: ['p1', 'p2'], battleResult: { winners: ['p2'], loserIds: ['p1'] },
+    });
+    expect(s.cards.find(card => card.instanceId === c)?.zone).toBe('skill');
+    expect(s.abilityRuntime!.events).toContainEqual(expect.objectContaining({
+      type: 'servant_package_revealed', playerId: 'p1', sourceCardId: c, abilityId: 'sc-achilles-1.achilles-heel',
+    }));
     expect(rules.projectAbilityState(s, 'p2').players[0]!.servantPackage?.name).toBe('阿喀琉斯');
   });
 });

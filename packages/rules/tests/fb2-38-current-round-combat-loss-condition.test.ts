@@ -165,6 +165,7 @@ describe('P3-FB2-38 current-round combat-loss absence condition', () => {
     (session as any).queuePostScoringBattleEvents(
       [currentBattle],
       [{ type: 'battle_scored', message: 'synthetic receipt', payload: { battlefieldId: 'miyama_town' } }],
+      new Map(),
     );
     const terminal = session.state.abilityRuntime!.pendingBattleTerminalEvent!;
     expect(terminal.battleIds).toEqual(['battle-phase:3:battle:miyama_town:2']);

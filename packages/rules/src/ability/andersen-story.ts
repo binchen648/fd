@@ -1,23 +1,13 @@
 import { crownSource } from './ishtar-claim';
 import { getEffectiveCardAttributes } from './card-instance-state';
 import type { GameState } from '../schema/game';
-import type { RuleNode } from './types';
 import { isActiveCardSource } from '../core/card-source-state';
+import { ANDERSEN_STORY, STORY_RESIDUAL, BASE_VP_RULE, BASIC_LUCK_RULE, isStoryModifier } from './andersen-story-contract';
 
-export const ANDERSEN_STORY = 'servant.andersen.skill.sc-andersen-2';
-export const STORY_RESIDUAL = 'sc-andersen-2.story-residual';
-export const BASE_VP_RULE = 'vp.gain_from_base';
-export const BASIC_LUCK_RULE = 'card.basic_special_luck';
+export { ANDERSEN_STORY, STORY_RESIDUAL, BASE_VP_RULE, BASIC_LUCK_RULE, isStoryModifier } from './andersen-story-contract';
+
 export const LUCK_IDS = ['basic.luck','card.luck','card.cardluck'];
 export const GRANTED_LUCK_TEXT = '战斗阶段：你无视【败北】效果。';
-
-export function isStoryModifier(mod: RuleNode): boolean {
-  const scope = mod.scope as RuleNode | undefined;
-  return ((mod.rule === BASE_VP_RULE && mod.operation === 'forbid') ||
-          (mod.rule === BASIC_LUCK_RULE && mod.operation === 'add')) &&
-    !!scope && Object.keys(scope).length === 1 && scope.subject === 'controller' &&
-    Object.keys(mod).every(key => ['rule','operation','scope'].includes(key));
-}
 
 function activeStoryRule(state: GameState, playerId: string, rule: string): boolean {
   const r = state.abilityRuntime;

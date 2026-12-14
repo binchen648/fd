@@ -48,7 +48,13 @@ describe('P3-E04-A111 current-main execution matrix', () => {
       'servant.saitou.skill.sc-saitou-1',
       'servant.ushiwakamaru.skill.sc-ushiwakamaru-3',
     ];
-    expect(matrix.missingGeneratedRegistryIds).toHaveLength(36);
+    // Approved local archive registration changes registry presence, not acceptance.
+    const expandedMasterRegistryIds = ["master.bazett.skill.s1b","master.caules.skill.s1a","master.fiore.skill.s2","master.fiore.skill.s3","master.fiore.skill.s4","master.peperoncino.skill.s1a","master.sieg.skill.s1","master.waver.skill.s1","master.zouken.skill.s5","master.sion.skill.s12"];
+    expect(matrix.missingGeneratedRegistryIds).toHaveLength(25);
+    for (const id of expandedMasterRegistryIds) {
+      expect(matrix.identities.find(row => row.canonicalIdentityId === id)?.generatedRegistryPresent, id).toBe(true);
+      expect(matrix.missingGeneratedRegistryIds).not.toContain(id);
+    }
     for (const id of batch5RegistryIds) {
       expect(matrix.missingGeneratedRegistryIds).not.toContain(id);
       expect(matrix.identities.find(entry => entry.canonicalIdentityId === id)?.generatedRegistryPresent).toBe(true);

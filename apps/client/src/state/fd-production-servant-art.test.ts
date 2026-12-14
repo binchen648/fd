@@ -13,6 +13,10 @@ describe('production servant art identity', () => {
   it('retains the printed-name-reviewed bytes for easily reversed card identities', () => {
     // Oracle: original CHM faces reviewed by printed name, not archive array order.
     const reviewedFaces: Record<string, string> = {
+      'servant.shakespeare.overview': '1c4450fca3635420e5ad2bea5d1b2bfe577baa88288cb6fdc58c4ee5a8cfc0ec',
+      'servant.shakespeare.skill.sc-shakespeare-1': '31d5244a00c830eb7af81e3ad62b76b1b5ae993e2f46aae69c6636411127c1b1',
+      'servant.shakespeare.skill.sc-shakespeare-2': '9799bc3ab39fe4c15f9e2d873cb79f638d5219fed51c6d5f3ae5f6b2d8afbff0',
+      'servant.shakespeare.skill.sc-shakespeare-3': 'a0c6d3d968b922a4e75314b2664a659689aa0ded8caebe8ff8e54d31cb39666d',
       'servant.melusine': '565dd7ce9bc405d5301493ac5a7e6fcec1de4051eaca16dfa08c99fe9d8f8cc3',
       'servant.melusine.skill.sc-melusine-2': '57d3056382860c137ce8e602eb2b2135ce421567a234423118de867b5402244f',
       'servant.melusine.skill.sc-melusine-3': '4f1bb56c9ce998611229d79e68c7ea6cbbcd244f1b26c2a90dede091d1d484ec',
@@ -79,7 +83,7 @@ describe('production servant art identity', () => {
       'servant.saitou.skill.sc-saitou-3': '9d33f6419885416ffadc242b98616e78c2872abcc7fef6bef816b4aed3e8141a',
     };
     for (const [definitionId, digest] of Object.entries(reviewedFaces)) {
-      const url = resolveCardImageUrl({ definitionId });
+      const url = resolveCardImageUrl({ definitionId, ...(definitionId.endsWith('.overview') ? { cardType: 'servant_overview' } : {}) });
       const bytes = readFileSync(resolve(__dirname, '../../public', '.' + url));
       expect(createHash('sha256').update(bytes).digest('hex'), definitionId).toBe(digest);
     }
@@ -105,7 +109,7 @@ describe('production servant art identity', () => {
   });
 
   it('binds every production servant and card to dedicated PNG art', () => {
-    expect(library.servants).toHaveLength(101);
+    expect(library.servants).toHaveLength(102);
     for (const servant of library.servants) {
       const portrait = resolveEntityImageUrl('servant', servant.id);
       expect(portrait, servant.id).toBe(`/assets/fd/real/production-servants/${servant.id}.png`);

@@ -1,4 +1,9 @@
-import { retainedTerrainValue } from '../ability/terrain-state';
+import { unclaimedBattlefieldTerrainBonus } from '../ability/unclaimed-terrain-upkeep-capability';
+import {indiaTownTerrain} from '../ability/peperoncino-era-cycle';
+import { persistentLocationTerrainAdvantage } from '../ability/persistent-location-terrain-capability';
+import { roundCurrentLocationTerrainBonus } from '../ability/round-skill-profile-capability';
+import { ALICE_TERRAIN, aliceAscensionSource, alicePhantom } from '../ability/alice-play-and-loss';
+import { retainedTerrainValue, ownedTerrainBase, phantomTerrainIndex } from '../ability/terrain-state';
 import { cardTextSuppressionSource, musashiEarthTerrain } from '../ability/interpreter';
 import type { GameState } from '../schema/game';
 import type { LocationId } from '../schema/location';
@@ -11,7 +16,7 @@ function liveTerrainEntry(state: GameState, entry: Record<string, unknown>): boo
   if (typeof entry.expiresAtRound === 'number' && state.round.roundNumber >= entry.expiresAtRound) return false;
   if (entry.sourceMustRemainActive !== true) return true;
   const source = state.cards.find(c => c.instanceId === entry.sourceCardId);
-  return !!source && ['field','attack_area'].includes(source.zone) && source.controllerPlayerId === entry.playerId &&
+  return !!source && (['field','attack_area'].includes(source.zone) || source.zone==='skill' && state.abilityRuntime?.pack.cards[source.definitionId]?.cardType==='master_skill') && source.controllerPlayerId === entry.playerId &&
     state.abilityRuntime?.cardState[source.instanceId]?.active === true && state.abilityRuntime.cardState[source.instanceId]?.faceDown !== true;
 }
 
@@ -114,9 +119,22 @@ export function terrainBonusAt(
     if (candidate.expiresAtRound !== undefined && state.round.roundNumber >= candidate.expiresAtRound) return sum;
     return sum + candidate.bonus;
   }, 0);
-  const baseBonuses=sumBonuses('base')+musashiEarthTerrain(state,playerId,battlefieldId);
+  const baseBonuses=indiaTownTerrain(state,playerId,battlefieldId)+roundCurrentLocationTerrainBonus(state,playerId,battlefieldId)+sumBonuses('base')+musashiEarthTerrain(state,playerId,battlefieldId)+unclaimedBattlefieldTerrainBonus(state,playerId,battlefieldId);
+  const permanent=persistentLocationTerrainAdvantage(state,playerId,battlefieldId);
+  if(permanent!==undefined)baseValue=permanent;
   if(retained!==undefined)baseValue=retained;
-  if (terrainSlotIndex === -1 && baseBonuses === 0 && retained===undefined) return undefined;
+  const body=state.players.find(p=>p.id===playerId)?.locationId;
+  const phantom=alicePhantom(state,playerId);
+  const phantomBase=(loc:LocationId)=>{
+    const index=phantomTerrainIndex(state,playerId,loc);
+    return index===undefined ? 0 : getLocationById(state.map,state.locationConfig,loc)?.terrainBonuses?.[index]??0;
+  };
+  const share=!!body&&!!phantom&&body!==phantom.location&&!!aliceAscensionSource(state,playerId,ALICE_TERRAIN);
+  const sharedBase=!share ? 0 : phantom.location===battlefieldId ? ownedTerrainBase(state,playerId,body) :
+    body===battlefieldId ? phantomBase(phantom.location) : 0;
+  const presenceBase=phantom?.location===battlefieldId ? phantomBase(battlefieldId) : 0;
+  if (terrainSlotIndex === -1 && baseBonuses === 0 && sharedBase===0 && presenceBase===0 && retained===undefined && permanent===undefined) return undefined;
+  if(typeof baseValue==='number')baseValue+=sharedBase+presenceBase;
   return typeof baseValue === 'number' ? (baseValue + baseBonuses) * terrainMultiplierForPlayer(state, playerId) + sumBonuses('final') : undefined;
 }
 
