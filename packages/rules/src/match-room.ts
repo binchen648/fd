@@ -1,5 +1,7 @@
 import {
   createMatchSession,
+  listPlayableStartingMasterIds,
+  listPlayableStartingServantIds,
   restoreMatchSession,
   validateStartingMasterIds,
   type MatchClientState,
@@ -15,9 +17,10 @@ import {
   rotateOpponentCloseToOnePersistenceScope,
 } from './ability/opponent-close-to-one-authority';
 
-export type RoomStatus = 'lobby' | 'running' | 'ended';
+export type RoomStatus = 'lobby' | 'draft' | 'running' | 'ended';
 export type RoomClientRole = 'host' | 'player' | 'spectator';
-export type SeatController = 'human' | 'ai';
+export type SeatController = 'human' | 'ai' | 'empty';
+export type DraftSeatStage = 'pick_master' | 'pick_servant' | 'locked';
 
 export interface RoomClient {
   id: string;
@@ -36,10 +39,52 @@ export interface RoomSeat {
   controller: SeatController;
   clientId?: string;
   displayName: string;
+  ready?: boolean;
+}
+
+export interface RoomDraftSeatPrivate {
+  seat: number;
+  playerId: string;
+  stage: DraftSeatStage;
+  masterChoices: string[];
+  servantChoices: string[];
+  lockedMasterId?: string;
+  lockedServantId?: string;
+}
+
+export interface RoomDraftSeatPublic {
+  seat: number;
+  playerId: string;
+  displayName: string;
+  controller: SeatController;
+  stage: DraftSeatStage;
+  lockedMasterId?: string;
+}
+
+export interface RoomDraftProjection {
+  masterChoiceCount: number;
+  servantChoiceCount: number;
+  deadlineAt: number;
+  lockedCount: number;
+  seats: RoomDraftSeatPublic[];
+  myDraft: RoomDraftSeatPrivate | null;
+}
+
+export interface RoomDirectoryEntry {
+  roomId: string;
+  roomName: string;
+  hostName: string;
+  status: RoomStatus;
+  humanCount: number;
+  occupiedCount: number;
+  readyCount: number;
+  maxSeats: number;
 }
 
 export interface MatchRoomConfig extends MatchSessionConfig {
   roomId?: string;
+  roomName?: string;
+  emptySeats?: boolean;
   hostClientId?: string;
   hostName?: string;
 }
@@ -52,23 +97,34 @@ export function resolveMatchRoomId(config: Pick<MatchRoomConfig, 'roomId' | 'see
 
 export interface MatchRoomProjection {
   roomId: string;
+  roomName?: string;
   status: RoomStatus;
   viewer: { clientId: string; role: RoomClientRole; playerId?: string; isHost: boolean };
   hostClientId: string;
   clients: RoomClient[];
   seats: RoomSeat[];
+  draft?: RoomDraftProjection | null;
   match: MatchClientState | null;
 }
 
 export interface MatchRoomSnapshot {
   version: 1;
   roomId: string;
+  roomName?: string;
   hostClientId: string;
   seed: number;
   status: RoomStatus;
   clients: PersistedRoomClient[];
   seats: RoomSeat[];
   startingMasterIds?: readonly string[];
+  startingServantIds?: readonly string[];
+  preserveRosterOrder?: boolean;
+  draft?: {
+    masterChoiceCount: number;
+    servantChoiceCount: number;
+    deadlineAt: number;
+    seats: RoomDraftSeatPrivate[];
+  };
   session?: MatchSessionSnapshot;
 }
 
@@ -77,28 +133,69 @@ function randomCredential(): string {
   return `reconnect-v2-${Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('')}`;
 }
 
-function defaultSeats(): RoomSeat[] {
+function defaultSeats(emptySeats = false, hostClientId?: string, hostName?: string): RoomSeat[] {
   return Array.from({ length: 7 }, (_, index) => {
     const seat = index + 1;
+    if (emptySeats) {
+      if (seat === 1 && hostClientId) {
+        return {
+          seat,
+          playerId: `p${seat}`,
+          controller: 'human',
+          clientId: hostClientId,
+          displayName: hostName ?? '房主',
+          ready: true,
+        };
+      }
+      return {
+        seat,
+        playerId: `p${seat}`,
+        controller: 'empty',
+        displayName: '空席',
+        ready: false,
+      };
+    }
     return {
       seat,
       playerId: `p${seat}`,
       controller: 'ai',
       displayName: `AI ${seat}`,
+      ready: true,
     };
   });
 }
 
+function seededShuffle<T>(items: readonly T[], seed: number): T[] {
+  const result = items.slice();
+  let state = (seed >>> 0) || 1;
+  for (let i = result.length - 1; i > 0; i--) {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+    const j = state % (i + 1);
+    const tmp = result[i]!;
+    result[i] = result[j]!;
+    result[j] = tmp;
+  }
+  return result;
+}
+
 export class MatchRoom {
   readonly roomId: string;
+  readonly roomName: string;
   readonly seed: number;
   hostClientId: string;
   status: RoomStatus = 'lobby';
   clients: RoomClient[];
   seats: RoomSeat[];
   session: MatchSession | undefined;
-  private readonly startingMasterIds: readonly string[] | undefined;
-  private readonly startingServantIds: readonly string[] | undefined;
+  private startingMasterIds: readonly string[] | undefined;
+  private startingServantIds: readonly string[] | undefined;
+  private preserveRosterOrder: boolean;
+  private draftState: {
+    masterChoiceCount: number;
+    servantChoiceCount: number;
+    deadlineAt: number;
+    seats: RoomDraftSeatPrivate[];
+  } | null = null;
   private readonly persistenceSecret: string;
   private readonly persistenceScope: string;
   private readonly restorePackKind: NonNullable<MatchSessionConfig['restorePackKind']>;
@@ -108,20 +205,27 @@ export class MatchRoom {
     this.roomId = resolveMatchRoomId(config);
     this.seed = config.seed ?? 20260904;
     if (config.startingMasterIds !== undefined) validateStartingMasterIds(config.startingMasterIds);
+    if (config.startingServantIds !== undefined) validateStartingServantIds(config.startingServantIds);
     this.startingMasterIds = config.startingMasterIds?.slice();
     this.startingServantIds = config.startingServantIds?.slice();
+    this.preserveRosterOrder = config.preserveRosterOrder === true;
     this.hostClientId = config.hostClientId ?? 'host';
+    const hostDisplayName = config.hostName ?? '房主';
+    this.roomName =
+      typeof config.roomName === 'string' && config.roomName.trim()
+        ? config.roomName.trim()
+        : `${hostDisplayName} 的七人圣杯战`;
     this.persistenceSecret = config.persistenceSecret ?? resolveOpponentCloseToOnePersistenceSecret();
     this.persistenceScope = config.persistenceScope ?? rotateOpponentCloseToOnePersistenceScope(this.roomId);
     this.restorePackKind = config.restorePackKind ?? 'production_executable';
     this.clients = [{
       id: this.hostClientId,
-      displayName: config.hostName ?? '房主',
+      displayName: hostDisplayName,
       role: 'host',
       connected: true,
     }];
     this.credentials.set(this.hostClientId, randomCredential());
-    this.seats = defaultSeats();
+    this.seats = defaultSeats(config.emptySeats === true, this.hostClientId, hostDisplayName);
   }
 
   joinRoom(input: { clientId: string; displayName: string; role?: RoomClientRole }): PersistedRoomClient {
@@ -183,17 +287,74 @@ export class MatchRoom {
     const seat = this.seats.find((candidate) => candidate.seat === seatNumber);
     if (!seat) throw new Error(`Unknown seat: ${seatNumber}`);
     if (seat.controller === 'human' && seat.clientId !== clientId) throw new Error('Seat is already occupied');
+    const usesEmptySeats = this.seats.some((s) => s.controller === 'empty');
     for (const candidate of this.seats) {
       if (candidate.clientId === clientId) {
-        candidate.controller = 'ai';
+        candidate.controller = usesEmptySeats ? 'empty' : 'ai';
         delete candidate.clientId;
-        candidate.displayName = `AI ${candidate.seat}`;
+        candidate.displayName = usesEmptySeats ? '空席' : `AI ${candidate.seat}`;
+        candidate.ready = !usesEmptySeats;
       }
     }
     seat.controller = 'human';
     seat.clientId = clientId;
     seat.displayName = client.displayName;
+    seat.ready = clientId === this.hostClientId;
     return seat;
+  }
+
+  leaveSeat(clientId: string): void {
+    if (this.status !== 'lobby') throw new Error('Seats can only be vacated in the lobby');
+    this.requireClient(clientId);
+    for (const candidate of this.seats) {
+      if (candidate.clientId === clientId) {
+        candidate.controller = 'empty';
+        delete candidate.clientId;
+        candidate.displayName = '空席';
+        candidate.ready = false;
+      }
+    }
+  }
+
+  setSeatReady(clientId: string, ready: boolean): RoomSeat {
+    if (this.status !== 'lobby') throw new Error('Ready state can only change in the lobby');
+    this.requireClient(clientId);
+    const seat = this.seats.find((candidate) => candidate.clientId === clientId);
+    if (!seat) throw new Error('Client must occupy a seat before setting ready state');
+    seat.ready = Boolean(ready);
+    return seat;
+  }
+
+  manageBotSeat(clientId: string, action: 'add' | 'remove' | 'fill_all', seatNumber?: number): void {
+    this.requireHost(clientId);
+    if (this.status !== 'lobby') throw new Error('Bot seats can only be changed in the lobby');
+    if (action === 'fill_all') {
+      for (const seat of this.seats) {
+        if (seat.controller === 'empty') {
+          seat.controller = 'ai';
+          delete seat.clientId;
+          seat.displayName = `AI 替身 ${seat.seat}`;
+          seat.ready = true;
+        }
+      }
+      return;
+    }
+    const seat = this.seats.find((candidate) => candidate.seat === seatNumber);
+    if (!seat) throw new Error(`Unknown seat: ${String(seatNumber)}`);
+    if (seat.controller === 'human') throw new Error('Cannot overwrite a human-occupied seat');
+    if (action === 'add') {
+      seat.controller = 'ai';
+      delete seat.clientId;
+      seat.displayName = `AI 替身 ${seat.seat}`;
+      seat.ready = true;
+    } else if (action === 'remove') {
+      seat.controller = 'empty';
+      delete seat.clientId;
+      seat.displayName = '空席';
+      seat.ready = false;
+    } else {
+      throw new Error(`Invalid bot action: ${String(action)}`);
+    }
   }
 
   assignAiToEmptySeats(): void {
@@ -202,12 +363,145 @@ export class MatchRoom {
       seat.controller = 'ai';
       delete seat.clientId;
       seat.displayName = `AI ${seat.seat}`;
+      seat.ready = true;
     }
   }
 
-  startMatch(clientId: string): MatchClientState {
+  startDraft(
+    clientId: string,
+    options: { masterChoiceCount?: number; servantChoiceCount?: number; durationMs?: number } = {},
+  ): void {
     this.requireHost(clientId);
-    if (this.status !== 'lobby') throw new Error('Match has already started');
+    if (this.status !== 'lobby') throw new Error('Draft can only be started from the lobby');
+    const unreadyHuman = this.seats.find((s) => s.controller === 'human' && s.ready === false);
+    if (unreadyHuman) {
+      throw new Error(`席位 P${unreadyHuman.seat}（${unreadyHuman.displayName}）尚未准备`);
+    }
+    const emptySeat = this.seats.find((s) => s.controller === 'empty');
+    if (emptySeat) {
+      throw new Error(`尚有空席（P${emptySeat.seat}），请等待玩家加入或添加 AI 替身补齐 7 席`);
+    }
+
+    const rawMasterCount = options.masterChoiceCount ?? 3;
+    const rawServantCount = options.servantChoiceCount ?? 3;
+    const rawDurationMs = options.durationMs ?? 90_000;
+    if (
+      typeof rawMasterCount !== 'number' || !Number.isFinite(rawMasterCount) ||
+      typeof rawServantCount !== 'number' || !Number.isFinite(rawServantCount) ||
+      typeof rawDurationMs !== 'number' || !Number.isFinite(rawDurationMs)
+    ) {
+      throw new Error('Invalid draft options: numeric values must be finite');
+    }
+
+    const masterChoiceCount = Math.max(1, Math.min(4, Math.floor(rawMasterCount)));
+    const servantChoiceCount = Math.max(3, Math.min(5, Math.floor(rawServantCount)));
+    const durationMs = Math.max(15_000, Math.min(300_000, Math.floor(rawDurationMs)));
+
+    const allMasters = seededShuffle(listPlayableStartingMasterIds(), this.seed ^ 0x517cc1b7);
+    const allServants = seededShuffle(listPlayableStartingServantIds(), this.seed ^ 0x9e3779b9);
+    if (allMasters.length < 7 * masterChoiceCount) {
+      throw new Error('Not enough playable masters for disjoint 7-seat draft');
+    }
+    if (allServants.length < 7 * servantChoiceCount) {
+      throw new Error('Not enough playable servants for disjoint 7-seat draft');
+    }
+
+    const draftSeats: RoomDraftSeatPrivate[] = this.seats.map((seat, idx) => {
+      const masterChoices = allMasters.slice(idx * masterChoiceCount, (idx + 1) * masterChoiceCount);
+      const servantChoices = allServants.slice(idx * servantChoiceCount, (idx + 1) * servantChoiceCount);
+      if (seat.controller === 'ai') {
+        return {
+          seat: seat.seat,
+          playerId: seat.playerId,
+          stage: 'locked',
+          masterChoices,
+          servantChoices,
+          lockedMasterId: masterChoices[0]!,
+          lockedServantId: servantChoices[0]!,
+        };
+      }
+      return {
+        seat: seat.seat,
+        playerId: seat.playerId,
+        stage: 'pick_master',
+        masterChoices,
+        servantChoices,
+      };
+    });
+
+    this.draftState = {
+      masterChoiceCount,
+      servantChoiceCount,
+      deadlineAt: Date.now() + durationMs,
+      seats: draftSeats,
+    };
+    this.status = 'draft';
+
+    // If all 7 seats are AI (e.g., spectator-only test), launch immediately
+    if (draftSeats.every((s) => s.stage === 'locked')) {
+      this.finalizeDraftAndStartMatch();
+    }
+  }
+
+  pickDraftMaster(clientId: string, masterId: string): void {
+    if (this.status !== 'draft' || !this.draftState) throw new Error('Room is not in draft phase');
+    this.requireClient(clientId);
+    const seat = this.seats.find((s) => s.clientId === clientId);
+    if (!seat) throw new Error('Client does not control a seat');
+    const draftSeat = this.draftState.seats.find((s) => s.seat === seat.seat);
+    if (!draftSeat) throw new Error('Missing draft seat state');
+    if (draftSeat.stage !== 'pick_master') throw new Error('Master is already locked for this seat');
+    if (!draftSeat.masterChoices.includes(masterId)) {
+      throw new Error('Selected master is not in your authorized candidate pool');
+    }
+    draftSeat.lockedMasterId = masterId;
+    draftSeat.stage = 'pick_servant';
+  }
+
+  pickDraftServant(clientId: string, servantId: string): void {
+    if (this.status !== 'draft' || !this.draftState) throw new Error('Room is not in draft phase');
+    this.requireClient(clientId);
+    const seat = this.seats.find((s) => s.clientId === clientId);
+    if (!seat) throw new Error('Client does not control a seat');
+    const draftSeat = this.draftState.seats.find((s) => s.seat === seat.seat);
+    if (!draftSeat) throw new Error('Missing draft seat state');
+    if (draftSeat.stage !== 'pick_servant' || !draftSeat.lockedMasterId) {
+      throw new Error('Must lock a master before selecting a servant');
+    }
+    if (!draftSeat.servantChoices.includes(servantId)) {
+      throw new Error('Selected servant is not in your authorized candidate pool');
+    }
+    draftSeat.lockedServantId = servantId;
+    draftSeat.stage = 'locked';
+
+    if (this.draftState.seats.every((s) => s.stage === 'locked')) {
+      this.finalizeDraftAndStartMatch();
+    }
+  }
+
+  autoLockExpiredDraft(now = Date.now()): boolean {
+    if (this.status !== 'draft' || !this.draftState) return false;
+    if (now < this.draftState.deadlineAt) return false;
+    for (const s of this.draftState.seats) {
+      if (!s.lockedMasterId) s.lockedMasterId = s.masterChoices[0]!;
+      if (!s.lockedServantId) s.lockedServantId = s.servantChoices[0]!;
+      s.stage = 'locked';
+    }
+    this.finalizeDraftAndStartMatch();
+    return true;
+  }
+
+  private finalizeDraftAndStartMatch(): void {
+    if (!this.draftState) return;
+    const ordered = this.draftState.seats.slice().sort((a, b) => a.seat - b.seat);
+    this.startingMasterIds = ordered.map((s) => s.lockedMasterId!);
+    this.startingServantIds = ordered.map((s) => s.lockedServantId!);
+    this.preserveRosterOrder = true;
+    this.draftState = null;
+    this.launchMatchSession();
+  }
+
+  private launchMatchSession(): MatchClientState {
     this.assignAiToEmptySeats();
     const humanPlayerIds = this.seats
       .filter((seat) => seat.controller === 'human')
@@ -217,6 +511,7 @@ export class MatchRoom {
       seed: this.seed,
       ...(this.startingMasterIds ? { startingMasterIds: this.startingMasterIds } : {}),
       ...(this.startingServantIds ? { startingServantIds: this.startingServantIds } : {}),
+      ...(this.preserveRosterOrder ? { preserveRosterOrder: true } : {}),
       humanPlayerId: primaryHuman,
       humanPlayerIds: humanPlayerIds.length ? humanPlayerIds : [primaryHuman],
       persistenceSecret: this.persistenceSecret,
@@ -225,6 +520,29 @@ export class MatchRoom {
     this.status = 'running';
     this.session.runUntilHumanInputOrStop();
     return this.session.projectToClientState(primaryHuman);
+  }
+
+  startMatch(clientId: string): MatchClientState {
+    this.requireHost(clientId);
+    if (this.status !== 'lobby') throw new Error('Match has already started');
+    return this.launchMatchSession();
+  }
+
+  getDirectoryEntry(): RoomDirectoryEntry {
+    const host = this.clients.find((c) => c.id === this.hostClientId);
+    const humanCount = this.seats.filter((s) => s.controller === 'human').length;
+    const occupiedCount = this.seats.filter((s) => s.controller !== 'empty').length;
+    const readyCount = this.seats.filter((s) => s.controller !== 'empty' && s.ready !== false).length;
+    return {
+      roomId: this.roomId,
+      roomName: this.roomName,
+      hostName: host?.displayName ?? '房主',
+      status: this.status,
+      humanCount,
+      occupiedCount,
+      readyCount,
+      maxSeats: this.seats.length,
+    };
   }
 
   reconnect(reconnectToken: string): RoomClient {
@@ -306,8 +624,34 @@ export class MatchRoom {
     const client = this.requireClient(clientId);
     const controlledSeat = this.seats.find((seat) => seat.clientId === clientId);
     const viewerId = controlledSeat?.playerId ?? `spectator:${clientId}`;
+    let draftProjection: RoomDraftProjection | null = null;
+    if (this.status === 'draft' && this.draftState) {
+      const publicSeats: RoomDraftSeatPublic[] = this.draftState.seats.map((ds) => {
+        const seatMeta = this.seats.find((s) => s.seat === ds.seat);
+        return {
+          seat: ds.seat,
+          playerId: ds.playerId,
+          displayName: seatMeta?.displayName ?? `P${ds.seat}`,
+          controller: seatMeta?.controller ?? 'ai',
+          stage: ds.stage,
+          ...(ds.lockedMasterId ? { lockedMasterId: ds.lockedMasterId } : {}),
+        };
+      });
+      const own = controlledSeat
+        ? this.draftState.seats.find((ds) => ds.seat === controlledSeat.seat) ?? null
+        : null;
+      draftProjection = {
+        masterChoiceCount: this.draftState.masterChoiceCount,
+        servantChoiceCount: this.draftState.servantChoiceCount,
+        deadlineAt: this.draftState.deadlineAt,
+        lockedCount: this.draftState.seats.filter((ds) => ds.stage === 'locked').length,
+        seats: publicSeats,
+        myDraft: own ? structuredClone(own) : null,
+      };
+    }
     return {
       roomId: this.roomId,
+      roomName: this.roomName,
       status: this.status,
       viewer: {
         clientId,
@@ -318,6 +662,7 @@ export class MatchRoom {
       hostClientId: this.hostClientId,
       clients: this.clients.map(({ id, displayName, role, connected }) => ({ id, displayName, role, connected })),
       seats: structuredClone(this.seats),
+      draft: draftProjection,
       match: this.session ? this.session.projectToClientState(viewerId) : null,
     };
   }
@@ -334,12 +679,16 @@ export class MatchRoom {
     return {
       version: 1,
       roomId: this.roomId,
+      roomName: this.roomName,
       hostClientId: this.hostClientId,
       seed: this.seed,
       status: this.status,
       clients: this.clients.map(client => ({ ...client, reconnectToken: this.getIssuedCredential(client.id) })),
       seats: structuredClone(this.seats),
       ...(this.startingMasterIds ? { startingMasterIds: this.startingMasterIds.slice() } : {}),
+      ...(this.startingServantIds ? { startingServantIds: this.startingServantIds.slice() } : {}),
+      ...(this.preserveRosterOrder ? { preserveRosterOrder: true } : {}),
+      ...(this.draftState ? { draft: structuredClone(this.draftState) } : {}),
       ...(this.session ? { session: this.session.serializeSession(copyReplaySnapshots) } : {}),
     };
   }
@@ -359,6 +708,81 @@ export function createMatchRoom(config?: MatchRoomConfig): MatchRoom {
   return new MatchRoom(config);
 }
 
+function validateStartingServantIds(ids: readonly string[]): void {
+  if (!Array.isArray(ids) || ids.length !== 7 || new Set(ids).size !== 7) {
+    throw new Error('Starting servant pool must contain exactly seven distinct registered servants');
+  }
+  const playable = new Set(listPlayableStartingServantIds());
+  for (const id of ids) {
+    if (typeof id !== 'string' || !playable.has(id)) {
+      throw new Error(`Starting servant pool contains an unavailable servant: ${String(id)}`);
+    }
+  }
+}
+
+function validateDraftSnapshot(status: RoomStatus, draft: MatchRoomSnapshot['draft']): void {
+  if (status !== 'draft') {
+    if (draft !== undefined) throw new Error('Unexpected draft state for non-draft room');
+    return;
+  }
+  if (!draft || typeof draft !== 'object') throw new Error('Missing draft state for room in draft status');
+  const { masterChoiceCount, servantChoiceCount, deadlineAt, seats } = draft;
+  if (
+    typeof masterChoiceCount !== 'number' || !Number.isInteger(masterChoiceCount) || masterChoiceCount < 1 || masterChoiceCount > 4 ||
+    typeof servantChoiceCount !== 'number' || !Number.isInteger(servantChoiceCount) || servantChoiceCount < 3 || servantChoiceCount > 5 ||
+    typeof deadlineAt !== 'number' || !Number.isFinite(deadlineAt) ||
+    !Array.isArray(seats) || seats.length !== 7
+  ) {
+    throw new Error('Malformed draft snapshot metadata or seat count');
+  }
+  const playableMasters = new Set(listPlayableStartingMasterIds());
+  const playableServants = new Set(listPlayableStartingServantIds());
+  const seenSeats = new Set<number>();
+  const seenMasters = new Set<string>();
+  const seenServants = new Set<string>();
+  for (const s of seats) {
+    if (
+      !s || typeof s !== 'object' ||
+      typeof s.seat !== 'number' || !Number.isInteger(s.seat) || s.seat < 1 || s.seat > 7 || seenSeats.has(s.seat) ||
+      s.playerId !== `p${s.seat}` ||
+      !['pick_master', 'pick_servant', 'locked'].includes(s.stage) ||
+      !Array.isArray(s.masterChoices) || s.masterChoices.length !== masterChoiceCount ||
+      !Array.isArray(s.servantChoices) || s.servantChoices.length !== servantChoiceCount
+    ) {
+      throw new Error('Malformed draft seat in snapshot');
+    }
+    seenSeats.add(s.seat);
+    for (const mid of s.masterChoices) {
+      if (typeof mid !== 'string' || !playableMasters.has(mid) || seenMasters.has(mid)) {
+        throw new Error('Invalid or duplicate master choice in draft snapshot');
+      }
+      seenMasters.add(mid);
+    }
+    for (const sid of s.servantChoices) {
+      if (typeof sid !== 'string' || !playableServants.has(sid) || seenServants.has(sid)) {
+        throw new Error('Invalid or duplicate servant choice in draft snapshot');
+      }
+      seenServants.add(sid);
+    }
+    if (s.stage === 'pick_master') {
+      if (s.lockedMasterId !== undefined || s.lockedServantId !== undefined) {
+        throw new Error('Unexpected locked character in pick_master stage');
+      }
+    } else if (s.stage === 'pick_servant') {
+      if (typeof s.lockedMasterId !== 'string' || !s.masterChoices.includes(s.lockedMasterId) || s.lockedServantId !== undefined) {
+        throw new Error('Invalid lock state in pick_servant stage');
+      }
+    } else {
+      if (
+        typeof s.lockedMasterId !== 'string' || !s.masterChoices.includes(s.lockedMasterId) ||
+        typeof s.lockedServantId !== 'string' || !s.servantChoices.includes(s.lockedServantId)
+      ) {
+        throw new Error('Invalid lock state in locked stage');
+      }
+    }
+  }
+}
+
 export function restoreMatchRoom(
   snapshot: MatchRoomSnapshot,
   persistence: Pick<MatchSessionConfig, 'persistenceSecret' | 'persistenceScope' | 'restorePackKind'> = {},
@@ -369,8 +793,11 @@ export function restoreMatchRoom(
   const persistenceScope = persistence.persistenceScope ?? resolveOpponentCloseToOnePersistenceScope(snapshot.roomId);
   const room = new MatchRoom({
     roomId: snapshot.roomId,
+    ...(snapshot.roomName ? { roomName: snapshot.roomName } : {}),
     seed: snapshot.seed,
     ...(snapshot.startingMasterIds !== undefined ? { startingMasterIds: snapshot.startingMasterIds } : {}),
+    ...(snapshot.startingServantIds !== undefined ? { startingServantIds: snapshot.startingServantIds } : {}),
+    ...(snapshot.preserveRosterOrder ? { preserveRosterOrder: true } : {}),
     hostClientId: snapshot.hostClientId,
     ...persistence,
     persistenceScope,
@@ -403,8 +830,32 @@ export function restoreMatchRoom(
       throw new Error('Restored master roster does not match the selected starting master pool');
     }
   }
+  validateDraftSnapshot(snapshot.status, snapshot.draft);
+  if (restoredSession && snapshot.startingServantIds !== undefined) {
+    const selectedServants = new Set(snapshot.startingServantIds);
+    const openingRecords = restoredSession.logs.filter(entry => entry.type === 'session_start');
+    const rows: unknown = openingRecords[0]?.payload?.pairings;
+    const seenServants = new Set<string>();
+    const validServants =
+      openingRecords.length === 1 &&
+      Array.isArray(rows) &&
+      rows.length === selectedServants.size &&
+      rows.every((row: unknown) => {
+        if (typeof row !== 'object' || row === null) return false;
+        const { servant } = row as { servant?: unknown };
+        if (typeof servant !== 'string' || !selectedServants.has(servant) || seenServants.has(servant)) return false;
+        seenServants.add(servant);
+        return true;
+      });
+    if (!validServants) {
+      throw new Error('Restored servant roster does not match the selected starting servant pool');
+    }
+  }
   room.status = snapshot.status;
   room.seats = structuredClone(snapshot.seats);
+  if (snapshot.draft) {
+    (room as unknown as { draftState: MatchRoomSnapshot['draft'] }).draftState = structuredClone(snapshot.draft);
+  }
   room.session = restoredSession;
   // Bulk restore deliberately defers execution until every room has validated.
   if (reconcileReplayTrust) {

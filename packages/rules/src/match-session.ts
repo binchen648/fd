@@ -185,6 +185,8 @@ export interface MatchSessionConfig {
   startingMasterIds?: readonly string[];
   /** Server-selected seven playable servants; omitted uses the release pool. */
   startingServantIds?: readonly string[];
+  /** When true, bind startingMasterIds[i] and startingServantIds[i] directly to seat i+1 without shuffling. */
+  preserveRosterOrder?: boolean;
   humanPlayerId?: string;
   humanPlayerIds?: string[];
   maxActionsPerPlayer?: number;
@@ -2312,6 +2314,14 @@ function hasCoherentReplayRestoreEnvelope(
   }
   return true;
 }
+export function listPlayableStartingMasterIds(): string[] {
+  return masterCharacters.map((c) => c.id);
+}
+
+export function listPlayableStartingServantIds(): string[] {
+  return playableServantPool.map((c) => c.id);
+}
+
 export function validateStartingMasterIds(ids: readonly string[]): void {
   if (!Array.isArray(ids) || ids.length !== 7 || new Set(ids).size !== 7) {
     throw new Error('Starting master pool must contain exactly seven distinct registered masters');
@@ -2900,7 +2910,11 @@ export class MatchSession {
     this.persistenceSecret = config.persistenceSecret ?? resolveOpponentCloseToOnePersistenceSecret();
     this.persistenceScope = config.persistenceScope ?? createOpponentCloseToOnePersistenceScope();
     this.restorePackKind = config.restorePackKind ?? 'production_executable';
-    const built = this.buildInitialState(config.startingServantIds, config.startingMasterIds);
+    const built = this.buildInitialState(
+      config.startingServantIds,
+      config.startingMasterIds,
+      config.preserveRosterOrder === true,
+    );
     this.state = built.state;
     this.pairings = built.pairings;
     this.rawCards = built.rawCards;
@@ -4227,9 +4241,21 @@ export class MatchSession {
     return true;
   }
 
-  private buildInitialState(startingServantIds?: readonly string[], startingMasterIds?: readonly string[]): { state: GameState; pairings: MatchSession['pairings']; rawCards: MatchSession['rawCards'] } {
-    const masters = shuffle(startingMasters(startingMasterIds), this.seed).slice(0, 7);
-    const servants = shuffle(startingServantIds ? startingServants(startingServantIds) : playableServantPool, this.seed ^ 0x9e3779b9);
+  private buildInitialState(
+    startingServantIds?: readonly string[],
+    startingMasterIds?: readonly string[],
+    preserveRosterOrder = false,
+  ): { state: GameState; pairings: MatchSession['pairings']; rawCards: MatchSession['rawCards'] } {
+    const resolvedMasters = startingMasters(startingMasterIds);
+    const masters =
+      preserveRosterOrder && startingMasterIds
+        ? resolvedMasters.slice(0, 7)
+        : shuffle(resolvedMasters, this.seed).slice(0, 7);
+    const resolvedServants = startingServantIds ? startingServants(startingServantIds) : playableServantPool;
+    const servants =
+      preserveRosterOrder && startingServantIds
+        ? resolvedServants.slice(0, 7)
+        : shuffle(resolvedServants, this.seed ^ 0x9e3779b9);
     const pairings = masters.map((master, index) => ({ playerId: `p${index + 1}`, seat: index + 1, master, servant: servants[index]! }));
     const pack = runtimeContent.rules;
     const rawCards = new Map<string, RuntimeRawCard>(Object.values(pack.cards).map((card) => [card.id, card] as const));

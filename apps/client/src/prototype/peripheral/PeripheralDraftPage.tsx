@@ -1,0 +1,458 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { RoomDraftProjection } from '@fd/rules/match-room';
+import { FdImage } from '../../components/FdImage';
+import { resolveCardImageUrl, resolveEntityImageUrl } from '../../state/fd-asset-registry';
+import type { CandidateCardSummary, RosterCandidateEntry } from '../v3/sandbox/roster-candidate-pool';
+
+export interface PeripheralDraftPageProps {
+  masters: readonly RosterCandidateEntry[];
+  servants: readonly RosterCandidateEntry[];
+  /** Authoritative MatchRoom draft projection (both local MatchRoom & remote WebSocket). */
+  draft: RoomDraftProjection;
+  reduceMotion: boolean;
+  animationSpeed: number;
+  onPickMaster: (masterId: string) => void;
+  onPickServant: (servantId: string) => void;
+  onBackToPrep: () => void;
+}
+
+function formatCardTypeLabel(card: CandidateCardSummary): string {
+  const t = card.cardType.toLowerCase();
+  if (t.includes('noble') || card.name.includes('宝具')) return '宝具';
+  if (t.includes('command_spell')) return '令咒';
+  if (t.includes('master_overview')) return '御主卡';
+  if (t.includes('servant_overview')) return '从者卡';
+  if (t.includes('master_skill')) return '御主技能';
+  if (t.includes('servant_skill')) return '从者技能';
+  return '专属卡牌';
+}
+
+function isOverviewCard(card: CandidateCardSummary): boolean {
+  return card.cardType.toLowerCase().includes('overview');
+}
+
+interface InspectModalState {
+  title: string;
+  subtitle: string;
+  imageUrl: string;
+  cost?: number | string;
+  power?: number | string;
+  rulesText: string;
+}
+
+/**
+ * Authoritative Two-Step Holy Grail Draft Screen:
+ * Strictly driven by `RoomDraftProjection` from `MatchRoom` (local or WebSocket server).
+ * Step 1: Draw Master (3 choose 1 from disjoint server-dealt pool)
+ * Step 2: Draw Servant (N choose 1 from disjoint server-dealt pool)
+ */
+export function PeripheralDraftPage({
+  masters,
+  servants,
+  draft,
+  reduceMotion,
+  animationSpeed,
+  onPickMaster,
+  onPickServant,
+  onBackToPrep,
+}: PeripheralDraftPageProps) {
+  const myDraft = draft.myDraft;
+  const step: 'master' | 'servant' = myDraft?.stage === 'pick_servant' ? 'servant' : 'master';
+
+  const masterById = useMemo(() => new Map(masters.map((m) => [m.id, m])), [masters]);
+  const servantById = useMemo(() => new Map(servants.map((s) => [s.id, s])), [servants]);
+
+  const masterChoices = useMemo(
+    () =>
+      (myDraft?.masterChoices ?? [])
+        .map((id) => masterById.get(id))
+        .filter((e): e is RosterCandidateEntry => Boolean(e)),
+    [myDraft?.masterChoices, masterById],
+  );
+
+  const servantChoices = useMemo(
+    () =>
+      (myDraft?.servantChoices ?? [])
+        .map((id) => servantById.get(id))
+        .filter((e): e is RosterCandidateEntry => Boolean(e)),
+    [myDraft?.servantChoices, servantById],
+  );
+
+  const lockedMaster = myDraft?.lockedMasterId ? masterById.get(myDraft.lockedMasterId) ?? null : null;
+
+  const [selectedMasterId, setSelectedMasterId] = useState<string>(() => masterChoices[0]?.id ?? '');
+  const [selectedServantId, setSelectedServantId] = useState<string>(() => servantChoices[0]?.id ?? '');
+  const [revealedCount, setRevealedCount] = useState<number>(reduceMotion ? 99 : 0);
+  const [inspectCard, setInspectCard] = useState<InspectModalState | null>(null);
+  const [remainingSec, setRemainingSec] = useState<number>(() =>
+    Math.max(0, Math.ceil((draft.deadlineAt - Date.now()) / 1000)),
+  );
+
+  const revealTimersRef = useRef<number[]>([]);
+
+  useEffect(() => {
+    if (masterChoices.length > 0 && !masterChoices.some((m) => m.id === selectedMasterId)) {
+      setSelectedMasterId(masterChoices[0]!.id);
+    }
+  }, [masterChoices, selectedMasterId]);
+
+  useEffect(() => {
+    if (servantChoices.length > 0 && !servantChoices.some((s) => s.id === selectedServantId)) {
+      setSelectedServantId(servantChoices[0]!.id);
+    }
+  }, [servantChoices, selectedServantId]);
+
+  useEffect(() => {
+    const tick = () => setRemainingSec(Math.max(0, Math.ceil((draft.deadlineAt - Date.now()) / 1000)));
+    tick();
+    const id = window.setInterval(tick, 500);
+    return () => window.clearInterval(id);
+  }, [draft.deadlineAt]);
+
+  const activeChoices = step === 'master' ? masterChoices : servantChoices;
+  const activeSelectedId = step === 'master' ? selectedMasterId : selectedServantId;
+  const focusedEntry = useMemo(
+    () => activeChoices.find((c) => c.id === activeSelectedId) ?? activeChoices[0] ?? null,
+    [activeChoices, activeSelectedId],
+  );
+
+  // Staggered card flip reveal choreography
+  useEffect(() => {
+    for (const tid of revealTimersRef.current) window.clearTimeout(tid);
+    revealTimersRef.current = [];
+
+    if (reduceMotion || animationSpeed === 0) {
+      setRevealedCount(activeChoices.length);
+      return;
+    }
+
+    setRevealedCount(0);
+    const scale = 1 / (animationSpeed || 1);
+    const timers: number[] = [];
+    activeChoices.forEach((_, idx) => {
+      const tid = window.setTimeout(() => {
+        setRevealedCount((prev) => Math.max(prev, idx + 1));
+      }, Math.round((200 + idx * 130) * scale));
+      timers.push(tid);
+    });
+    revealTimersRef.current = timers;
+
+    return () => {
+      for (const tid of timers) window.clearTimeout(tid);
+    };
+  }, [step, activeChoices.length, reduceMotion, animationSpeed]);
+
+  // Esc closes zoomed card inspector
+  useEffect(() => {
+    if (!inspectCard) return undefined;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setInspectCard(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [inspectCard]);
+
+  const detailCards = useMemo(() => {
+    if (!focusedEntry) return [];
+    const nonOverview = focusedEntry.cards.filter((c) => !isOverviewCard(c));
+    return nonOverview.length > 0 ? nonOverview : focusedEntry.cards;
+  }, [focusedEntry]);
+
+  return (
+    <main className="fd-draft-shell" aria-label={step === 'master' ? '抽取御主界面' : '抽取从者界面'}>
+      {/* Top Ritual Stepper Bar */}
+      <header className="fd-draft-header">
+        <div className="fd-draft-stepper" aria-label="选人流程步骤">
+          <span className={`fd-draft-step ${step === 'master' ? 'is-current' : 'is-done'}`}>
+            <span className="fd-draft-step__num">01</span>
+            <span>抽取御主（{draft.masterChoiceCount}选1）</span>
+          </span>
+          <span className="fd-draft-step__sep" aria-hidden="true">
+            ──
+          </span>
+          <span className={`fd-draft-step ${step === 'servant' ? 'is-current' : ''}`}>
+            <span className="fd-draft-step__num">02</span>
+            <span>抽取从者（{draft.servantChoiceCount}选1）</span>
+          </span>
+          <span className="fd-draft-step__sep" aria-hidden="true">
+            ──
+          </span>
+          <span className="fd-draft-step">
+            <span className="fd-draft-step__num">03</span>
+            <span>等待加载（已锁 {draft.lockedCount}/7）</span>
+          </span>
+        </div>
+
+        <div className="fd-draft-header__right">
+          <span className={`fd-peri-badge ${remainingSec <= 15 ? 'is-crimson' : 'is-cyan'}`} aria-label="选人剩余倒计时">
+            ⏱ 剩余 {remainingSec}s
+          </span>
+
+          {step === 'servant' && lockedMaster && (
+            <button
+              type="button"
+              className="fd-draft-locked-pill"
+              title="点击检视已契约御主卡面"
+              onClick={() =>
+                setInspectCard({
+                  title: lockedMaster.name,
+                  subtitle: '已契约御主 · MASTER',
+                  imageUrl: resolveEntityImageUrl('master', lockedMaster.id),
+                  rulesText:
+                    lockedMaster.cards
+                      .map((c) => `【${c.name}】${c.printedText}`)
+                      .filter(Boolean)
+                      .join('\n\n') || `御主：${lockedMaster.name}`,
+                })
+              }
+            >
+              <FdImage
+                src={resolveEntityImageUrl('master', lockedMaster.id)}
+                alt={lockedMaster.name}
+                className="fd-draft-locked-pill__thumb"
+              />
+              <span className="fd-draft-locked-pill__meta">
+                <span className="fd-draft-locked-pill__kicker">已选御主</span>
+                <strong>{lockedMaster.name}</strong>
+              </span>
+            </button>
+          )}
+
+          <button type="button" className="fd-peri-btn is-sm" onClick={onBackToPrep}>
+            返回大厅
+          </button>
+        </div>
+      </header>
+
+      {/* Main Split Stage: Left Fanned Deal + Right Full Card & Skill Inspector */}
+      <div className="fd-draft-body">
+        <section className="fd-draft-stage" aria-label="候选卡牌区">
+          <div className="fd-draft-stage__heading">
+            <span className="fd-peri-badge is-cyan">
+              {step === 'master'
+                ? `AUTHORITATIVE MASTER DRAFT · 互不重复专属候选池`
+                : `AUTHORITATIVE SERVANT DRAFT · 真名仅本人可见`}
+            </span>
+            <h1 className="fd-draft-stage__title">
+              {step === 'master' ? '择一御主 · 确立魔术师身份' : '呼唤英灵 · 择一从者缔结契约'}
+            </h1>
+            <p className="fd-draft-stage__sub">
+              {step === 'master'
+                ? '以下候选由服务端从 30 位真实御主池互斥派发；锁定后立即进入从者抽取阶段。'
+                : '以下候选由服务端从 102 位真实从者池互斥派发；其他玩家无法看到你的候选与所选从者。'}
+            </p>
+          </div>
+
+          <div
+            className={`fd-draft-fan is-count-${activeChoices.length}`}
+            role="radiogroup"
+            aria-label={step === 'master' ? '御主候选卡' : '从者候选卡'}
+          >
+            {activeChoices.map((entry, idx) => {
+              const isRevealed = idx < revealedCount;
+              const isSelected = focusedEntry?.id === entry.id;
+              const mid = (activeChoices.length - 1) / 2;
+              const offset = idx - mid;
+              const fanAngle = activeChoices.length <= 3 ? offset * 3.2 : offset * 2.4;
+              const fanDrop = Math.abs(offset) * (activeChoices.length <= 3 ? 10 : 7);
+
+              return (
+                <button
+                  key={`${step}-${entry.id}`}
+                  type="button"
+                  role="radio"
+                  aria-checked={isSelected}
+                  aria-label={`${entry.kind === 'master' ? '御主' : '从者'} ${entry.name}`}
+                  className={`fd-draft-card ${isRevealed ? 'is-revealed' : ''} ${isSelected ? 'is-selected' : ''}`}
+                  style={
+                    {
+                      '--fan-angle': `${fanAngle}deg`,
+                      '--fan-drop': `${fanDrop}px`,
+                      '--deal-delay': `${idx * 75}ms`,
+                    } as React.CSSProperties
+                  }
+                  onClick={() => {
+                    if (step === 'master') setSelectedMasterId(entry.id);
+                    else setSelectedServantId(entry.id);
+                  }}
+                >
+                  <div className="fd-draft-card__inner">
+                    <div className="fd-draft-card__back" aria-hidden="true">
+                      <div className="fd-draft-card__back-crest">✦</div>
+                      <span className="fd-draft-card__back-label">
+                        {step === 'master' ? 'MASTER' : 'SERVANT'}
+                      </span>
+                    </div>
+
+                    <div className="fd-draft-card__front">
+                      <div className="fd-draft-card__art-wrap">
+                        <FdImage
+                          src={resolveEntityImageUrl(entry.kind, entry.id)}
+                          alt={entry.name}
+                          className="fd-draft-card__art"
+                        />
+                      </div>
+                      <div className="fd-draft-card__caption">
+                        <span className="fd-draft-card__role">
+                          {entry.kind === 'master' ? '御主' : (entry.servantClass ?? 'SERVANT')}
+                        </span>
+                        <strong className="fd-draft-card__name">{entry.name}</strong>
+                      </div>
+                      {isSelected && <span className="fd-draft-card__seal">✦ 已选中</span>}
+                    </div>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="fd-draft-actions">
+            {step === 'master' ? (
+              <button
+                type="button"
+                className="fd-peri-btn is-primary"
+                disabled={!focusedEntry}
+                onClick={() => focusedEntry && onPickMaster(focusedEntry.id)}
+              >
+                ✦ 锁定御主「{focusedEntry?.name ?? ''}」· 抽取从者
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="fd-peri-btn is-primary"
+                disabled={!focusedEntry}
+                onClick={() => focusedEntry && onPickServant(focusedEntry.id)}
+              >
+                ✦ 确认从者「{focusedEntry?.name ?? ''}」· 进入加载大厅
+              </button>
+            )}
+          </div>
+        </section>
+
+        {/* Right Panel: Selected Character Full Details & Real Skill/NP Cards */}
+        <aside className="fd-peri-panel fd-draft-inspector" aria-label="候选角色技能详情">
+          {focusedEntry && (
+            <>
+              <div className="fd-draft-inspector__head">
+                <button
+                  type="button"
+                  className="fd-draft-inspector__portrait-btn"
+                  title="点击放大检视完整卡面"
+                  onClick={() =>
+                    setInspectCard({
+                      title: focusedEntry.name,
+                      subtitle:
+                        focusedEntry.kind === 'master'
+                          ? '御主总览卡 · MASTER'
+                          : `从者总览卡 · ${focusedEntry.servantClass ?? 'SERVANT'}`,
+                      imageUrl: resolveEntityImageUrl(focusedEntry.kind, focusedEntry.id),
+                      rulesText:
+                        focusedEntry.cards
+                          .filter(isOverviewCard)
+                          .map((c) => c.printedText)
+                          .filter(Boolean)
+                          .join('\n') ||
+                        `角色：${focusedEntry.name}（共 ${detailCards.length} 张专属技能/令咒/宝具卡）`,
+                    })
+                  }
+                >
+                  <FdImage
+                    src={resolveEntityImageUrl(focusedEntry.kind, focusedEntry.id)}
+                    alt={focusedEntry.name}
+                    className="fd-draft-inspector__portrait"
+                  />
+                  <span className="fd-draft-inspector__zoom-hint">放大</span>
+                </button>
+                <div className="fd-draft-inspector__meta">
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                    <span className="fd-peri-badge is-cyan">
+                      {focusedEntry.kind === 'master' ? '御主 · MASTER' : (focusedEntry.servantClass ?? 'SERVANT')}
+                    </span>
+                    <span className="fd-peri-badge">专属卡 {detailCards.length} 张</span>
+                  </div>
+                  <h2 className="fd-draft-inspector__name">{focusedEntry.name}</h2>
+                  <p className="fd-draft-inspector__tip">点击下方任意技能或宝具卡可展开高清完整卡面与规则全文。</p>
+                </div>
+              </div>
+
+              <div className="fd-draft-skill-list" role="list" aria-label="角色技能与宝具列表">
+                {detailCards.map((card) => (
+                  <button
+                    key={card.id}
+                    type="button"
+                    role="listitem"
+                    className="fd-draft-skill-item"
+                    onClick={() =>
+                      setInspectCard({
+                        title: card.name,
+                        subtitle: `${focusedEntry.name} · ${formatCardTypeLabel(card)}`,
+                        imageUrl: resolveCardImageUrl({ definitionId: card.id, cardType: card.cardType }),
+                        cost: card.cost,
+                        power: card.power,
+                        rulesText: card.printedText || '以正式卡面印文为准。',
+                      })
+                    }
+                  >
+                    <FdImage
+                      src={resolveCardImageUrl({ definitionId: card.id, cardType: card.cardType })}
+                      alt={card.name}
+                      className="fd-draft-skill-item__thumb"
+                    />
+                    <div className="fd-draft-skill-item__body">
+                      <div className="fd-draft-skill-item__top">
+                        <strong className="fd-draft-skill-item__name">{card.name}</strong>
+                        <span className="fd-draft-skill-item__tags">
+                          <span className="fd-peri-badge">{formatCardTypeLabel(card)}</span>
+                          {card.cost !== undefined && <span className="fd-peri-badge is-cyan">费 {card.cost}</span>}
+                          {card.power !== undefined && <span className="fd-peri-badge is-crimson">威 {card.power}</span>}
+                        </span>
+                      </div>
+                      <p className="fd-draft-skill-item__text">{card.printedText || '以正式卡面印文为准。'}</p>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+        </aside>
+      </div>
+
+      {/* Full-Resolution Card Inspector Modal */}
+      {inspectCard && (
+        <div
+          className="fd-peri-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`检视卡面：${inspectCard.title}`}
+          onClick={() => setInspectCard(null)}
+        >
+          <div className="fd-peri-modal fd-draft-zoom-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="fd-draft-zoom-modal__art-col">
+              <FdImage src={inspectCard.imageUrl} alt={inspectCard.title} className="fd-draft-zoom-modal__art" />
+            </div>
+            <div className="fd-draft-zoom-modal__info">
+              <span className="fd-peri-badge is-cyan">{inspectCard.subtitle}</span>
+              <h2 style={{ margin: 0, color: '#f5dfb0', fontSize: 22 }}>{inspectCard.title}</h2>
+              {(inspectCard.cost !== undefined || inspectCard.power !== undefined) && (
+                <div style={{ display: 'flex', gap: 8 }}>
+                  {inspectCard.cost !== undefined && (
+                    <span className="fd-peri-badge is-cyan">魔力消耗：{inspectCard.cost}</span>
+                  )}
+                  {inspectCard.power !== undefined && (
+                    <span className="fd-peri-badge is-crimson">基础威力：{inspectCard.power}</span>
+                  )}
+                </div>
+              )}
+              <div className="fd-draft-zoom-modal__rules">{inspectCard.rulesText}</div>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 'auto' }}>
+                <button type="button" className="fd-peri-btn is-sm is-primary" onClick={() => setInspectCard(null)}>
+                  关闭检视
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </main>
+  );
+}
