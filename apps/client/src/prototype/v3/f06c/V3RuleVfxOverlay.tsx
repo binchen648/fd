@@ -83,18 +83,30 @@ export function V3RuleVfxOverlay({
 }) {
   const [items, setItems] = useState<ActiveOverlayItem[]>([]);
   const timersRef = useRef<Set<number>>(new Set());
+  const seenPulseIdsRef = useRef<Set<string>>(new Set());
 
   // Flush immediately on reset / perspective switch / restore
   useEffect(() => {
     for (const tid of timersRef.current) window.clearTimeout(tid);
     timersRef.current.clear();
+    seenPulseIdsRef.current.clear();
     setItems([]);
   }, [resetNonce]);
 
   useEffect(() => {
     if (incomingPulses.length === 0) return;
 
-    const prepared: ActiveOverlayItem[] = incomingPulses.map((pulse) => ({
+    const freshPulses = incomingPulses.filter((pulse) => !seenPulseIdsRef.current.has(pulse.id));
+    if (freshPulses.length === 0) return;
+    for (const pulse of freshPulses) {
+      seenPulseIdsRef.current.add(pulse.id);
+    }
+    if (seenPulseIdsRef.current.size > 200) {
+      const keep = [...seenPulseIdsRef.current].slice(-120);
+      seenPulseIdsRef.current = new Set(keep);
+    }
+
+    const prepared: ActiveOverlayItem[] = freshPulses.map((pulse) => ({
       pulse,
       boxes: resolvePulseBoxes(pulse),
     }));

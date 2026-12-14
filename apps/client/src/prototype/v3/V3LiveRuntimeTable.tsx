@@ -79,6 +79,10 @@ import {
   V3Zone1OpponentResiduals,
   V3Zone3LocationResiduals,
 } from './f05b/V3ResidualZones';
+import {
+  computeBoardFlowDiff,
+  type BoardFlowSnapshot,
+} from './vfx/board-flow-vfx';
 
 const HOST_CLIENT_ID = 'host';
 const PLAYER_CLIENT_IDS = ['host', 'client-2', 'client-3', 'client-4', 'client-5', 'client-6', 'client-7'];
@@ -316,20 +320,7 @@ export function V3LiveRuntimeTable({
   const residualTrackerRef = useRef<ResidualTransitionTracker>(new ResidualTransitionTracker());
   const localUiEventSeqRef = useRef<number>(0);
   const prevAttackVisRef = useRef<AttackVisibilitySnapshot | null>(null);
-  const prevBoardFlowRef = useRef<{
-    viewerId: string;
-    selfHandIds: Set<string>;
-    selfStagedIds: Set<string>;
-    selfAttackIds: Set<string>;
-    selfDiscardCount: number;
-    selfDeckRemaining: number | undefined;
-    specialHandIds: Set<string>;
-    specialDeckRemaining: number | undefined;
-    oppHandCounts: Map<string, number>;
-    playerLocations: Map<string, string>;
-    situationCardId: string | undefined;
-    battleHistoryCount: number;
-  } | null>(null);
+  const prevBoardFlowRef = useRef<BoardFlowSnapshot | null>(null);
   const [revealingCardIds, setRevealingCardIds] = useState<ReadonlySet<string>>(() => new Set());
   const revealClearTimersRef = useRef<number[]>([]);
   const lastConsumedEventSeqRef = useRef<number | null>(null);
@@ -524,7 +515,7 @@ export function V3LiveRuntimeTable({
       exhaustedCardIds,
     });
     if (pulses.length > 0) {
-      setF06cPulses(pulses);
+      setF06cPulses((prev) => [...prev.slice(-16), ...pulses]);
     }
   }, [fixture, vm, projection.match?.matchId, projection.match?.recentVisualEvents, revision]);
 
@@ -558,7 +549,7 @@ export function V3LiveRuntimeTable({
       prevSnapshotRef.current = null;
       residualTrackerRef.current.reset();
       prevAttackVisRef.current = null;
-    prevBoardFlowRef.current = null;
+      prevBoardFlowRef.current = null;
       setRevealingCardIds(new Set());
       lastConsumedEventSeqRef.current = null;
       processedEventIdsRef.current.clear();
@@ -834,7 +825,7 @@ export function V3LiveRuntimeTable({
       prevSnapshotRef.current = null;
       residualTrackerRef.current.reset();
       prevAttackVisRef.current = null;
-    prevBoardFlowRef.current = null;
+      prevBoardFlowRef.current = null;
       setRevealingCardIds(new Set());
       lastConsumedEventSeqRef.current = null;
       processedEventIdsRef.current.clear();
@@ -1218,227 +1209,84 @@ export function V3LiveRuntimeTable({
     if (!fixture) return;
     const viewerId = projection.viewer.playerId ?? `spectator:${activeClientId}`;
     const selfHandIds = new Set(fixture.self.hand);
-    const selfStagedIds = new Set(fixture.self.stagedAttackArea ?? []);
-    const selfAttackIds = new Set(fixture.self.attackArea ?? []);
-    const selfDiscardCount = fixture.self.discard?.length ?? 0;
-    const selfDeckRemaining = fixture.self.deck?.remaining;
-    const specialHandIds = new Set(fixture.self.masterSpecialDeck?.handCardIds ?? []);
-    const specialDeckRemaining = fixture.self.masterSpecialDeck?.deckRemaining;
+    const selfHandDefinitionById = new Map<string, string>();
+    for (const cid of fixture.self.hand) {
+      const defId = vm?.cardsById.get(cid)?.definitionId;
+      if (defId) selfHandDefinitionById.set(cid, defId);
+    }
     const oppHandCounts = new Map<string, number>();
+    const oppDeckCounts = new Map<string, number>();
     const playerLocations = new Map<string, string>();
+    const playerNames = new Map<string, string>();
+    let selfLocation: string | undefined;
     for (const p of fixture.players) {
-      playerLocations.set(p.id, p.location);
-      if (!p.isSelf) {
-        const mp = projection.match?.view.players.find((entry) => entry.id === p.id);
-        if (mp) oppHandCounts.set(p.id, mp.handCount);
+      const mp = projection.match?.view.players.find((entry) => entry.id === p.id);
+      const canonicalLocation = mp?.locationId ?? p.location;
+      playerLocations.set(p.id, canonicalLocation);
+      playerNames.set(p.id, p.isSelf ? '你' : p.masterName);
+      if (p.isSelf) {
+        selfLocation = canonicalLocation;
+      } else if (mp) {
+        oppHandCounts.set(p.id, mp.handCount);
+        oppDeckCounts.set(p.id, mp.deckCount);
       }
     }
     const situationCardId = fixture.situation?.cardId;
-    const rawBattleHistory =
-      (projection.match as unknown as {
-        battleHistory?: Array<{ round?: number; battlefieldId?: string; winnerPlayerIds?: string[] }>;
-      } | undefined)?.battleHistory ?? [];
-    const battleHistoryCount = rawBattleHistory.length;
+    const battleBreakdowns = projection.match?.battleBreakdowns ?? [];
+    const nextSnapshot: BoardFlowSnapshot = {
+      viewerId,
+      round: projection.match?.round ?? 0,
+      selfHandIds,
+      selfHandDefinitionById,
+      selfStagedIds: new Set(fixture.self.stagedAttackArea ?? []),
+      selfAttackIds: new Set(fixture.self.attackArea ?? []),
+      selfDiscardIds: new Set(fixture.self.discard ?? []),
+      selfDeckRemaining: fixture.self.deck?.remaining,
+      specialHandIds: new Set(fixture.self.masterSpecialDeck?.handCardIds ?? []),
+      specialDeckRemaining: fixture.self.masterSpecialDeck?.deckRemaining,
+      specialDeckLabelZh: fixture.self.masterSpecialDeck?.labelZh ?? '专属牌堆',
+      specialDeckDefinitionIds: new Set(
+        (fixture.self.masterSpecialDeck?.staticEntries ?? []).map((entry) => entry.cardId),
+      ),
+      oppHandCounts,
+      oppDeckCounts,
+      playerLocations,
+      playerNames,
+      selfLocation,
+      situationCardId,
+      situationName: situationCardId ? vm?.cardsById.get(situationCardId)?.name : undefined,
+      battleBreakdownsCount: battleBreakdowns.length,
+    };
 
     const prev = prevBoardFlowRef.current;
-    prevBoardFlowRef.current = {
-      viewerId,
-      selfHandIds,
-      selfStagedIds,
-      selfAttackIds,
-      selfDiscardCount,
-      selfDeckRemaining,
-      specialHandIds,
-      specialDeckRemaining,
-      oppHandCounts,
-      playerLocations,
-      situationCardId,
-      battleHistoryCount,
-    };
+    prevBoardFlowRef.current = nextSnapshot;
 
     // Silent baseline on initial mount or viewer perspective switch — zero replay!
     if (!prev || prev.viewerId !== viewerId) return;
 
-    const events: UnifiedVfxEvent[] = [];
-    const extraPulses: F06CRuleVfxPulse[] = [];
-    const deckRect = measureElementRect('[data-self-attack-route-zone="deck"]');
-    const discardRect = measureElementRect('[data-self-attack-route-zone="discard"]');
-    const handAreaRect =
-      measureElementRect('[data-f05d-col="central"] .v3-f05d-hand-fan') ??
-      measureElementRect('[data-f05d-col="central"]');
-    const specialDeckRect = measureElementRect('[data-vfx-anchor="self:special-deck"]');
-
-    // 1. Deck Recycle / Shuffle (discard drops while deck remaining jumps up)
-    if (
-      prev.selfDeckRemaining !== undefined &&
-      selfDeckRemaining !== undefined &&
-      selfDeckRemaining > prev.selfDeckRemaining &&
-      selfDiscardCount < prev.selfDiscardCount &&
-      discardRect &&
-      deckRect
-    ) {
-      for (let i = 0; i < 3; i++) {
+    const { events, pulses } = computeBoardFlowDiff({
+      prev,
+      next: nextSnapshot,
+      battleBreakdowns,
+      rects: {
+        deckRect: measureElementRect('[data-self-attack-route-zone="deck"]'),
+        discardRect: measureElementRect('[data-self-attack-route-zone="discard"]'),
+        handAreaRect:
+          measureElementRect('[data-f05d-col="central"] .v3-f05d-hand-fan') ??
+          measureElementRect('[data-f05d-col="central"]'),
+        specialDeckRect: measureElementRect('[data-vfx-anchor="self:special-deck"]'),
+        measureCardRect: (cardId) => measureElementRect(`[data-card-id="${cardId}"]`),
+        measurePlayerSeatRect: (playerId) => measureElementRect(`[data-vfx-anchor="player:${playerId}"]`),
+        measureLocationRect: (locationId) => measureElementRect(`[data-vfx-anchor="location:${locationId}"]`),
+      },
+      nextSeq: () => {
         localUiEventSeqRef.current += 1;
-        events.push({
-          kind: 'deck_shuffle',
-          eventId: `shuffle-${localUiEventSeqRef.current}`,
-          fromRect: discardRect,
-          toRect: deckRect,
-          label: i === 0 ? '牌库洗切' : '',
-          delayMs: i * 55,
-        });
-      }
-    }
-
-    // 2. Self Regular Deck Replenishment / Draw (new hand cards not returned from staging/attack)
-    const drawnHandIds = [...selfHandIds].filter(
-      (cid) => !prev.selfHandIds.has(cid) && !prev.selfStagedIds.has(cid) && !prev.selfAttackIds.has(cid),
-    );
-    if (drawnHandIds.length > 0 && deckRect && handAreaRect) {
-      drawnHandIds.slice(0, 5).forEach((cid, idx) => {
-        const cardRect = measureElementRect(`[data-card-id="${cid}"]`) ?? {
-          left: handAreaRect.left + handAreaRect.width * 0.42 + idx * 18,
-          top: handAreaRect.top + 12,
-          width: 72,
-          height: 98,
-        };
-        localUiEventSeqRef.current += 1;
-        events.push({
-          kind: 'card_draw',
-          eventId: `draw-${cid}-${localUiEventSeqRef.current}`,
-          fromRect: deckRect,
-          toRect: cardRect,
-          isFaceDown: true,
-          label: drawnHandIds.length > 1 && idx === 0 ? `补牌 +${drawnHandIds.length}` : '补牌',
-          delayMs: idx * 75,
-        });
-      });
-    }
-
-    // 3. Master Special Deck Draw (Chaos beasts drawn into definition_side_hand or independentDeck draw)
-    const drawnSpecialIds = [...specialHandIds].filter((cid) => !prev.specialHandIds.has(cid));
-    const independentDeckDrew =
-      prev.specialDeckRemaining !== undefined &&
-      specialDeckRemaining !== undefined &&
-      specialDeckRemaining < prev.specialDeckRemaining &&
-      drawnSpecialIds.length === 0;
-    if ((drawnSpecialIds.length > 0 || independentDeckDrew) && specialDeckRect) {
-      const targetRect = handAreaRect ?? specialDeckRect;
-      const count = Math.max(1, drawnSpecialIds.length);
-      for (let idx = 0; idx < Math.min(3, count); idx++) {
-        localUiEventSeqRef.current += 1;
-        events.push({
-          kind: 'card_draw',
-          eventId: `special-draw-${localUiEventSeqRef.current}`,
-          fromRect: specialDeckRect,
-          toRect: {
-            left: targetRect.left + targetRect.width * 0.32 + idx * 16,
-            top: targetRect.top + 10,
-            width: 74,
-            height: 100,
-          },
-          isFaceDown: false,
-          special: true,
-          label: `${fixture.self.masterSpecialDeck?.labelZh ?? '专属牌堆'} +${count}`,
-          delayMs: idx * 80,
-        });
-      }
-    }
-
-    // 4. Opponent Draw (privacy-safe: mini face-down flight at opponent seat, zero card identity)
-    for (const [oppId, nextCount] of oppHandCounts) {
-      const prevCount = prev.oppHandCounts.get(oppId);
-      if (prevCount !== undefined && nextCount > prevCount) {
-        const delta = nextCount - prevCount;
-        const seatRect = measureElementRect(`[data-vfx-anchor="player:${oppId}"]`);
-        if (seatRect) {
-          localUiEventSeqRef.current += 1;
-          events.push({
-            kind: 'card_draw',
-            eventId: `opp-draw-${oppId}-${localUiEventSeqRef.current}`,
-            fromRect: { left: seatRect.left - 18, top: seatRect.top + 6, width: 42, height: 54 },
-            toRect: { left: seatRect.left + seatRect.width * 0.5, top: seatRect.top + 6, width: 42, height: 54 },
-            isFaceDown: true,
-            label: `补牌 +${delta}`,
-          });
-        }
-      }
-    }
-
-    // 5. Cleanup Sweep (self attack cards cleared into discard)
-    const clearedAttackIds = [...prev.selfAttackIds].filter(
-      (cid) => !selfAttackIds.has(cid) && !selfHandIds.has(cid) && selfDiscardCount > prev.selfDiscardCount,
-    );
-    if (clearedAttackIds.length > 0 && discardRect) {
-      const selfLoc = fixture.players.find((p) => p.isSelf)?.location;
-      const fromLocRect = selfLoc ? measureElementRect(`[data-vfx-anchor="location:${selfLoc}"]`) : null;
-      if (fromLocRect) {
-        localUiEventSeqRef.current += 1;
-        events.push({
-          kind: 'card_zone_route',
-          eventId: `cleanup-${localUiEventSeqRef.current}`,
-          fromRect: {
-            left: fromLocRect.left + fromLocRect.width * 0.4,
-            top: fromLocRect.top + fromLocRect.height * 0.4,
-            width: 64,
-            height: 86,
-          },
-          toRect: discardRect,
-          label: `清理 ${clearedAttackIds.length} 张`,
-        });
-      }
-    }
-
-    // 6. Cross-Location Movement Arc
-    for (const p of fixture.players) {
-      const prevLoc = prev.playerLocations.get(p.id);
-      if (prevLoc && p.location && prevLoc !== p.location) {
-        localUiEventSeqRef.current += 1;
-        extraPulses.push({
-          kind: 'location_move_arc',
-          level: 'L1',
-          defaultDurationMs: 360,
-          id: `move-${p.id}-${localUiEventSeqRef.current}`,
-          fromLocationId: prevLoc,
-          toLocationId: p.location,
-          actorName: p.isSelf ? '你' : p.masterName,
-        });
-      }
-    }
-
-    // 7. Situation Card Flip Reveal
-    if (situationCardId && prev.situationCardId !== situationCardId) {
-      localUiEventSeqRef.current += 1;
-      const sitName = vm?.cardsById.get(situationCardId)?.name;
-      extraPulses.push({
-        kind: 'situation_event_flip',
-        level: 'L1',
-        defaultDurationMs: 420,
-        id: `sit-flip-${situationCardId}-${localUiEventSeqRef.current}`,
-        anchorSelector: '.situation-effect-bar',
-        labelZh: sitName ? `局势揭示 · ${sitName}` : '局势牌翻开',
-      });
-    }
-
-    // 8. Battle Settlement Victory Crest
-    if (battleHistoryCount > prev.battleHistoryCount) {
-      const latestBattle = rawBattleHistory[battleHistoryCount - 1];
-      if (latestBattle && Array.isArray(latestBattle.winnerPlayerIds) && latestBattle.winnerPlayerIds.length > 0) {
-        localUiEventSeqRef.current += 1;
-        extraPulses.push({
-          kind: 'battle_victory_crown',
-          level: 'L2',
-          defaultDurationMs: 520,
-          id: `battle-win-${latestBattle.round ?? 0}-${latestBattle.battlefieldId ?? 'loc'}-${localUiEventSeqRef.current}`,
-          winnerPlayerIds: latestBattle.winnerPlayerIds,
-          ...(latestBattle.battlefieldId ? { locationId: latestBattle.battlefieldId } : {}),
-          labelZh: '战斗胜出',
-        });
-      }
-    }
+        return localUiEventSeqRef.current;
+      },
+    });
 
     if (events.length > 0) vfxDispatcher.dispatchBatch(events);
-    if (extraPulses.length > 0) setF06cPulses(extraPulses);
+    if (pulses.length > 0) setF06cPulses((prev) => [...prev.slice(-16), ...pulses]);
   }, [activeClientId, fixture, projection.match, projection.viewer.playerId, vm]);
 
   const blockingWindowInfo = useMemo(() => {

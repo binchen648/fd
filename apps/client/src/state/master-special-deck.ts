@@ -9,6 +9,14 @@ export interface MasterSpecialDeckStaticEntry {
   printedText: string;
 }
 
+export interface ProjectedSpecialDeckSummaryLike {
+  key: string;
+  labelZh: string;
+  deckCount: number;
+  handCount?: number;
+  discardCount?: number;
+}
+
 export interface MasterSpecialDeckView {
   key: string;
   labelZh: string;
@@ -56,11 +64,33 @@ export function buildMasterSpecialDeckView(input: {
     ownerPlayerId: string;
     zone: string;
   }>;
+  projectedSpecialDecks?: ReadonlyArray<ProjectedSpecialDeckSummaryLike>;
   exactSideDeckRemaining?: number;
   exactIndependentDeckRemaining?: number;
 }): MasterSpecialDeckView | undefined {
-  const { masterId, viewerId, visibleCards, exactSideDeckRemaining, exactIndependentDeckRemaining } = input;
+  const {
+    masterId,
+    viewerId,
+    visibleCards,
+    projectedSpecialDecks,
+    exactSideDeckRemaining,
+    exactIndependentDeckRemaining,
+  } = input;
   if (!viewerId) return undefined;
+
+  const findProjectedSummary = (kind: 'side' | 'independent'): ProjectedSpecialDeckSummaryLike | undefined => {
+    if (!projectedSpecialDecks || projectedSpecialDecks.length === 0) return undefined;
+    if (kind === 'side') {
+      return (
+        projectedSpecialDecks.find((s) => /side|beast|chaos/i.test(s.key)) ??
+        (projectedSpecialDecks.length === 1 ? projectedSpecialDecks[0] : undefined)
+      );
+    }
+    return (
+      projectedSpecialDecks.find((s) => /independent/i.test(s.key)) ??
+      (projectedSpecialDecks.length === 1 ? projectedSpecialDecks[0] : undefined)
+    );
+  };
 
   const handCardIds = visibleCards
     .filter((c) => c.ownerPlayerId === viewerId && c.zone === 'definition_side_hand')
@@ -71,6 +101,7 @@ export function buildMasterSpecialDeckView(input: {
 
   const isChaos = masterId === 'master.chaos';
   if (isChaos || handCardIds.length > 0 || discardCardIds.length > 0) {
+    const projected = findProjectedSummary('side');
     const visibleActiveBeasts = visibleCards.filter(
       (c) =>
         c.ownerPlayerId === viewerId &&
@@ -80,14 +111,16 @@ export function buildMasterSpecialDeckView(input: {
     ).length;
     const deckTotal = isChaos ? 15 : undefined;
     const deckRemaining =
-      exactSideDeckRemaining !== undefined
-        ? exactSideDeckRemaining
-        : deckTotal !== undefined
-          ? Math.max(0, deckTotal - visibleActiveBeasts)
-          : undefined;
+      projected !== undefined
+        ? projected.deckCount
+        : exactSideDeckRemaining !== undefined
+          ? exactSideDeckRemaining
+          : deckTotal !== undefined
+            ? Math.max(0, deckTotal - visibleActiveBeasts)
+            : undefined;
     return {
-      key: isChaos ? 'master.chaos.beasts' : `${masterId ?? 'master'}.side_deck`,
-      labelZh: isChaos ? '兽群牌堆' : '御主侧牌堆',
+      key: projected?.key ?? (isChaos ? 'master.chaos.beasts' : `${masterId ?? 'master'}.side_deck`),
+      labelZh: projected?.labelZh ?? (isChaos ? '兽群牌堆' : '御主侧牌堆'),
       handCardIds,
       discardCardIds,
       ...(deckRemaining !== undefined ? { deckRemaining } : {}),
@@ -98,6 +131,7 @@ export function buildMasterSpecialDeckView(input: {
   const masterRecord = masterId ? masterById.get(masterId) : undefined;
   const entries = masterRecord?.independentDeck?.entries ?? [];
   if (entries.length > 0) {
+    const projected = findProjectedSummary('independent');
     const staticEntries: MasterSpecialDeckStaticEntry[] = entries.map((entry) => {
       const card = cardById.get(entry.cardId);
       return {
@@ -109,14 +143,39 @@ export function buildMasterSpecialDeckView(input: {
       };
     });
     const deckTotal = staticEntries.reduce((sum, e) => sum + e.copies, 0);
+    const entryCardIds = new Set(staticEntries.map((e) => e.cardId));
+    const visibleDrawnOrSpent = visibleCards.filter(
+      (c) =>
+        c.ownerPlayerId === viewerId &&
+        typeof c.definitionId === 'string' &&
+        entryCardIds.has(c.definitionId) &&
+        c.zone !== 'independent_deck',
+    ).length;
+    const deckRemaining =
+      projected !== undefined
+        ? projected.deckCount
+        : exactIndependentDeckRemaining !== undefined
+          ? exactIndependentDeckRemaining
+          : Math.max(0, deckTotal - visibleDrawnOrSpent);
     return {
-      key: `${masterId}.independent_deck`,
-      labelZh: '御主独立牌堆',
+      key: projected?.key ?? `${masterId}.independent_deck`,
+      labelZh: projected?.labelZh ?? '御主独立牌堆',
       handCardIds: [],
       discardCardIds: [],
       deckTotal,
-      ...(exactIndependentDeckRemaining !== undefined ? { deckRemaining: exactIndependentDeckRemaining } : {}),
+      deckRemaining,
       staticEntries,
+    };
+  }
+
+  if (projectedSpecialDecks && projectedSpecialDecks.length > 0) {
+    const primary = projectedSpecialDecks[0]!;
+    return {
+      key: primary.key,
+      labelZh: primary.labelZh,
+      handCardIds: [],
+      discardCardIds: [],
+      deckRemaining: primary.deckCount,
     };
   }
 
