@@ -92,9 +92,10 @@ export type GameVisualEvent =
   | {
       id: string;
       type: 'CARD_FLIGHT';
-      kind: 'stage' | 'return' | 'confirm' | 'cancel_preview' | 'route';
+      kind: 'stage' | 'return' | 'confirm' | 'cancel_preview' | 'route' | 'draw' | 'special_draw' | 'shuffle';
       isFaceDown: boolean;
       label?: string;
+      delayMs?: number;
       fromRect: CardFlightRect;
       toRect: CardFlightRect;
     };
@@ -108,9 +109,10 @@ export interface CardFlightRect {
 
 export interface CardFlightVfxItem {
   id: string;
-  kind: 'stage' | 'return' | 'confirm' | 'cancel_preview' | 'route';
+  kind: 'stage' | 'return' | 'confirm' | 'cancel_preview' | 'route' | 'draw' | 'special_draw' | 'shuffle';
   isFaceDown: boolean;
   label?: string;
+  delayMs?: number;
   fromRect: CardFlightRect;
   toRect: CardFlightRect;
 }

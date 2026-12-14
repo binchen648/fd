@@ -109,6 +109,24 @@ export type UnifiedVfxEvent =
       cancelPreview?: boolean;
     }
   | {
+      kind: 'card_draw';
+      eventId: string;
+      fromRect: MicroVfxRect;
+      toRect: MicroVfxRect;
+      isFaceDown?: boolean;
+      special?: boolean;
+      label?: string;
+      delayMs?: number;
+    }
+  | {
+      kind: 'deck_shuffle';
+      eventId: string;
+      fromRect: MicroVfxRect;
+      toRect: MicroVfxRect;
+      label?: string;
+      delayMs?: number;
+    }
+  | {
       kind: 'true_name_reveal';
       eventId: string;
       playerId: string;
@@ -333,6 +351,30 @@ export class VfxDispatcher {
           kind: event.cancelPreview ? 'cancel_preview' : 'return',
           isFaceDown: event.isFaceDown,
           label: event.label,
+          fromRect: event.fromRect,
+          toRect: event.toRect,
+        });
+        return this.anim.isEnabled();
+
+      case 'card_draw':
+        this.anim.enqueueCardFlight({
+          id: event.eventId,
+          kind: event.special ? 'special_draw' : 'draw',
+          isFaceDown: event.isFaceDown ?? true,
+          label: event.label ?? (event.special ? '专属抽牌' : '补牌'),
+          ...(event.delayMs !== undefined ? { delayMs: event.delayMs } : {}),
+          fromRect: event.fromRect,
+          toRect: event.toRect,
+        });
+        return this.anim.isEnabled();
+
+      case 'deck_shuffle':
+        this.anim.enqueueCardFlight({
+          id: event.eventId,
+          kind: 'shuffle',
+          isFaceDown: true,
+          label: event.label ?? '洗牌',
+          ...(event.delayMs !== undefined ? { delayMs: event.delayMs } : {}),
           fromRect: event.fromRect,
           toRect: event.toRect,
         });

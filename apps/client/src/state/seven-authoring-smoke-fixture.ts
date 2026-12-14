@@ -1,4 +1,5 @@
 import {inspectableSituation,situationFixture} from './situation-projection';
+import { buildMasterSpecialDeckView } from './master-special-deck';
 import {
   type LegalAction,
 } from '@fd/rules/ability-client';
@@ -837,6 +838,20 @@ export function projectSevenAuthoringSessionFixture(session: MatchSession, viewe
       masterImageUrl: resolveEntityImageUrl('master', selfPairing.master.id),
       servantImageUrl: resolveEntityImageUrl('servant', selfPairing.servant.id),
       servantDeckGuideCardId,
+      ...(() => {
+        const specialDeck = buildMasterSpecialDeckView({
+          masterId: selfPairing.master.id,
+          viewerId,
+          visibleCards: visiblePhysicalCards,
+          exactSideDeckRemaining: state.cards.filter(
+            (c) => c.ownerPlayerId === viewerId && c.zone === 'definition_side_deck',
+          ).length,
+          exactIndependentDeckRemaining: state.cards.filter(
+            (c) => c.ownerPlayerId === viewerId && c.zone === 'independent_deck',
+          ).length,
+        });
+        return specialDeck ? { masterSpecialDeck: specialDeck } : {};
+      })(),
     },
     cards,
     publicCardIds,

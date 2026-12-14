@@ -280,6 +280,7 @@ export function V3LiveRuntimeTable({
   const traceTimerRef = useRef<number | null>(null);
   const [inspectedCard, setInspectedCard] = useState<InspectableCard | null>(null);
   const [deckModalOpen, setDeckModalOpen] = useState<boolean>(false);
+  const [specialDeckModalOpen, setSpecialDeckModalOpen] = useState<boolean>(false);
   const [masterSkillsModalOpen, setMasterSkillsModalOpen] = useState<boolean>(false);
   const [undoCount, setUndoCount] = useState<number>(0);
   const undoStackRef = useRef<Array<{ serialized: string; clientId: string }>>([]);
@@ -297,6 +298,20 @@ export function V3LiveRuntimeTable({
   const residualTrackerRef = useRef<ResidualTransitionTracker>(new ResidualTransitionTracker());
   const localUiEventSeqRef = useRef<number>(0);
   const prevAttackVisRef = useRef<AttackVisibilitySnapshot | null>(null);
+  const prevBoardFlowRef = useRef<{
+    viewerId: string;
+    selfHandIds: Set<string>;
+    selfStagedIds: Set<string>;
+    selfAttackIds: Set<string>;
+    selfDiscardCount: number;
+    selfDeckRemaining: number | undefined;
+    specialHandIds: Set<string>;
+    specialDeckRemaining: number | undefined;
+    oppHandCounts: Map<string, number>;
+    playerLocations: Map<string, string>;
+    situationCardId: string | undefined;
+    battleHistoryCount: number;
+  } | null>(null);
   const [revealingCardIds, setRevealingCardIds] = useState<ReadonlySet<string>>(() => new Set());
   const revealClearTimersRef = useRef<number[]>([]);
   const lastConsumedEventSeqRef = useRef<number | null>(null);
@@ -505,6 +520,7 @@ export function V3LiveRuntimeTable({
     prevSnapshotRef.current = null;
     residualTrackerRef.current.reset();
     prevAttackVisRef.current = null;
+    prevBoardFlowRef.current = null;
     setRevealingCardIds(new Set());
     lastVisualSeqRef.current = null;
     lastConsumedEventSeqRef.current = null;
@@ -521,6 +537,7 @@ export function V3LiveRuntimeTable({
       prevSnapshotRef.current = null;
       residualTrackerRef.current.reset();
       prevAttackVisRef.current = null;
+    prevBoardFlowRef.current = null;
       setRevealingCardIds(new Set());
       lastConsumedEventSeqRef.current = null;
       processedEventIdsRef.current.clear();
@@ -725,6 +742,7 @@ export function V3LiveRuntimeTable({
     prevSnapshotRef.current = null;
     residualTrackerRef.current.reset();
     prevAttackVisRef.current = null;
+    prevBoardFlowRef.current = null;
     setRevealingCardIds(new Set());
     lastConsumedEventSeqRef.current = null;
     lastVisualSeqRef.current = null;
@@ -769,6 +787,7 @@ export function V3LiveRuntimeTable({
       prevSnapshotRef.current = null;
       residualTrackerRef.current.reset();
       prevAttackVisRef.current = null;
+    prevBoardFlowRef.current = null;
       setRevealingCardIds(new Set());
       lastConsumedEventSeqRef.current = null;
       processedEventIdsRef.current.clear();
@@ -1146,6 +1165,234 @@ export function V3LiveRuntimeTable({
       window.removeEventListener('pointerup', onPointerUp);
     };
   });
+
+  // Observational silent-baseline diff tracker for Draw / Special Deck Draw / Shuffle / Move / Situation Flip / Battle Victory / Cleanup VFX
+  useEffect(() => {
+    if (!fixture) return;
+    const viewerId = projection.viewer.playerId ?? `spectator:${activeClientId}`;
+    const selfHandIds = new Set(fixture.self.hand);
+    const selfStagedIds = new Set(fixture.self.stagedAttackArea ?? []);
+    const selfAttackIds = new Set(fixture.self.attackArea ?? []);
+    const selfDiscardCount = fixture.self.discard?.length ?? 0;
+    const selfDeckRemaining = fixture.self.deck?.remaining;
+    const specialHandIds = new Set(fixture.self.masterSpecialDeck?.handCardIds ?? []);
+    const specialDeckRemaining = fixture.self.masterSpecialDeck?.deckRemaining;
+    const oppHandCounts = new Map<string, number>();
+    const playerLocations = new Map<string, string>();
+    for (const p of fixture.players) {
+      playerLocations.set(p.id, p.location);
+      if (!p.isSelf) {
+        const mp = projection.match?.view.players.find((entry) => entry.id === p.id);
+        if (mp) oppHandCounts.set(p.id, mp.handCount);
+      }
+    }
+    const situationCardId = fixture.situation?.cardId;
+    const rawBattleHistory =
+      (projection.match as unknown as {
+        battleHistory?: Array<{ round?: number; battlefieldId?: string; winnerPlayerIds?: string[] }>;
+      } | undefined)?.battleHistory ?? [];
+    const battleHistoryCount = rawBattleHistory.length;
+
+    const prev = prevBoardFlowRef.current;
+    prevBoardFlowRef.current = {
+      viewerId,
+      selfHandIds,
+      selfStagedIds,
+      selfAttackIds,
+      selfDiscardCount,
+      selfDeckRemaining,
+      specialHandIds,
+      specialDeckRemaining,
+      oppHandCounts,
+      playerLocations,
+      situationCardId,
+      battleHistoryCount,
+    };
+
+    // Silent baseline on initial mount or viewer perspective switch — zero replay!
+    if (!prev || prev.viewerId !== viewerId) return;
+
+    const events: UnifiedVfxEvent[] = [];
+    const extraPulses: F06CRuleVfxPulse[] = [];
+    const deckRect = measureElementRect('[data-self-attack-route-zone="deck"]');
+    const discardRect = measureElementRect('[data-self-attack-route-zone="discard"]');
+    const handAreaRect =
+      measureElementRect('[data-f05d-col="central"] .v3-f05d-hand-fan') ??
+      measureElementRect('[data-f05d-col="central"]');
+    const specialDeckRect = measureElementRect('[data-vfx-anchor="self:special-deck"]');
+
+    // 1. Deck Recycle / Shuffle (discard drops while deck remaining jumps up)
+    if (
+      prev.selfDeckRemaining !== undefined &&
+      selfDeckRemaining !== undefined &&
+      selfDeckRemaining > prev.selfDeckRemaining &&
+      selfDiscardCount < prev.selfDiscardCount &&
+      discardRect &&
+      deckRect
+    ) {
+      for (let i = 0; i < 3; i++) {
+        localUiEventSeqRef.current += 1;
+        events.push({
+          kind: 'deck_shuffle',
+          eventId: `shuffle-${localUiEventSeqRef.current}`,
+          fromRect: discardRect,
+          toRect: deckRect,
+          label: i === 0 ? '牌库洗切' : '',
+          delayMs: i * 55,
+        });
+      }
+    }
+
+    // 2. Self Regular Deck Replenishment / Draw (new hand cards not returned from staging/attack)
+    const drawnHandIds = [...selfHandIds].filter(
+      (cid) => !prev.selfHandIds.has(cid) && !prev.selfStagedIds.has(cid) && !prev.selfAttackIds.has(cid),
+    );
+    if (drawnHandIds.length > 0 && deckRect && handAreaRect) {
+      drawnHandIds.slice(0, 5).forEach((cid, idx) => {
+        const cardRect = measureElementRect(`[data-card-id="${cid}"]`) ?? {
+          left: handAreaRect.left + handAreaRect.width * 0.42 + idx * 18,
+          top: handAreaRect.top + 12,
+          width: 72,
+          height: 98,
+        };
+        localUiEventSeqRef.current += 1;
+        events.push({
+          kind: 'card_draw',
+          eventId: `draw-${cid}-${localUiEventSeqRef.current}`,
+          fromRect: deckRect,
+          toRect: cardRect,
+          isFaceDown: true,
+          label: drawnHandIds.length > 1 && idx === 0 ? `补牌 +${drawnHandIds.length}` : '补牌',
+          delayMs: idx * 75,
+        });
+      });
+    }
+
+    // 3. Master Special Deck Draw (Chaos beasts drawn into definition_side_hand or independentDeck draw)
+    const drawnSpecialIds = [...specialHandIds].filter((cid) => !prev.specialHandIds.has(cid));
+    const independentDeckDrew =
+      prev.specialDeckRemaining !== undefined &&
+      specialDeckRemaining !== undefined &&
+      specialDeckRemaining < prev.specialDeckRemaining &&
+      drawnSpecialIds.length === 0;
+    if ((drawnSpecialIds.length > 0 || independentDeckDrew) && specialDeckRect) {
+      const targetRect = handAreaRect ?? specialDeckRect;
+      const count = Math.max(1, drawnSpecialIds.length);
+      for (let idx = 0; idx < Math.min(3, count); idx++) {
+        localUiEventSeqRef.current += 1;
+        events.push({
+          kind: 'card_draw',
+          eventId: `special-draw-${localUiEventSeqRef.current}`,
+          fromRect: specialDeckRect,
+          toRect: {
+            left: targetRect.left + targetRect.width * 0.32 + idx * 16,
+            top: targetRect.top + 10,
+            width: 74,
+            height: 100,
+          },
+          isFaceDown: false,
+          special: true,
+          label: `${fixture.self.masterSpecialDeck?.labelZh ?? '专属牌堆'} +${count}`,
+          delayMs: idx * 80,
+        });
+      }
+    }
+
+    // 4. Opponent Draw (privacy-safe: mini face-down flight at opponent seat, zero card identity)
+    for (const [oppId, nextCount] of oppHandCounts) {
+      const prevCount = prev.oppHandCounts.get(oppId);
+      if (prevCount !== undefined && nextCount > prevCount) {
+        const delta = nextCount - prevCount;
+        const seatRect = measureElementRect(`[data-vfx-anchor="player:${oppId}"]`);
+        if (seatRect) {
+          localUiEventSeqRef.current += 1;
+          events.push({
+            kind: 'card_draw',
+            eventId: `opp-draw-${oppId}-${localUiEventSeqRef.current}`,
+            fromRect: { left: seatRect.left - 18, top: seatRect.top + 6, width: 42, height: 54 },
+            toRect: { left: seatRect.left + seatRect.width * 0.5, top: seatRect.top + 6, width: 42, height: 54 },
+            isFaceDown: true,
+            label: `补牌 +${delta}`,
+          });
+        }
+      }
+    }
+
+    // 5. Cleanup Sweep (self attack cards cleared into discard)
+    const clearedAttackIds = [...prev.selfAttackIds].filter(
+      (cid) => !selfAttackIds.has(cid) && !selfHandIds.has(cid) && selfDiscardCount > prev.selfDiscardCount,
+    );
+    if (clearedAttackIds.length > 0 && discardRect) {
+      const selfLoc = fixture.players.find((p) => p.isSelf)?.location;
+      const fromLocRect = selfLoc ? measureElementRect(`[data-vfx-anchor="location:${selfLoc}"]`) : null;
+      if (fromLocRect) {
+        localUiEventSeqRef.current += 1;
+        events.push({
+          kind: 'card_zone_route',
+          eventId: `cleanup-${localUiEventSeqRef.current}`,
+          fromRect: {
+            left: fromLocRect.left + fromLocRect.width * 0.4,
+            top: fromLocRect.top + fromLocRect.height * 0.4,
+            width: 64,
+            height: 86,
+          },
+          toRect: discardRect,
+          label: `清理 ${clearedAttackIds.length} 张`,
+        });
+      }
+    }
+
+    // 6. Cross-Location Movement Arc
+    for (const p of fixture.players) {
+      const prevLoc = prev.playerLocations.get(p.id);
+      if (prevLoc && p.location && prevLoc !== p.location) {
+        localUiEventSeqRef.current += 1;
+        extraPulses.push({
+          kind: 'location_move_arc',
+          level: 'L1',
+          defaultDurationMs: 360,
+          id: `move-${p.id}-${localUiEventSeqRef.current}`,
+          fromLocationId: prevLoc,
+          toLocationId: p.location,
+          actorName: p.isSelf ? '你' : p.masterName,
+        });
+      }
+    }
+
+    // 7. Situation Card Flip Reveal
+    if (situationCardId && prev.situationCardId !== situationCardId) {
+      localUiEventSeqRef.current += 1;
+      const sitName = vm?.cardsById.get(situationCardId)?.name;
+      extraPulses.push({
+        kind: 'situation_event_flip',
+        level: 'L1',
+        defaultDurationMs: 420,
+        id: `sit-flip-${situationCardId}-${localUiEventSeqRef.current}`,
+        anchorSelector: '.situation-effect-bar',
+        labelZh: sitName ? `局势揭示 · ${sitName}` : '局势牌翻开',
+      });
+    }
+
+    // 8. Battle Settlement Victory Crest
+    if (battleHistoryCount > prev.battleHistoryCount) {
+      const latestBattle = rawBattleHistory[battleHistoryCount - 1];
+      if (latestBattle && Array.isArray(latestBattle.winnerPlayerIds) && latestBattle.winnerPlayerIds.length > 0) {
+        localUiEventSeqRef.current += 1;
+        extraPulses.push({
+          kind: 'battle_victory_crown',
+          level: 'L2',
+          defaultDurationMs: 520,
+          id: `battle-win-${latestBattle.round ?? 0}-${latestBattle.battlefieldId ?? 'loc'}-${localUiEventSeqRef.current}`,
+          winnerPlayerIds: latestBattle.winnerPlayerIds,
+          ...(latestBattle.battlefieldId ? { locationId: latestBattle.battlefieldId } : {}),
+          labelZh: '战斗胜出',
+        });
+      }
+    }
+
+    if (events.length > 0) vfxDispatcher.dispatchBatch(events);
+    if (extraPulses.length > 0) setF06cPulses(extraPulses);
+  }, [activeClientId, fixture, projection.match, projection.viewer.playerId, vm]);
 
   const blockingWindowInfo = useMemo(() => {
     const rt = room.session?.state.abilityRuntime;
@@ -2447,8 +2694,10 @@ export function V3LiveRuntimeTable({
                 cardsById={vm.cardsById}
                 deckRemaining={fixture.self.deck?.remaining}
                 deckSize={fixture.self.deck?.size}
+                masterSpecialDeck={fixture.self.masterSpecialDeck}
                 onOpenMasterModal={() => setMasterSkillsModalOpen(true)}
                 onOpenDeckModal={() => setDeckModalOpen(true)}
+                onOpenSpecialDeckModal={() => setSpecialDeckModalOpen(true)}
                 onInspectCard={setInspectedCard}
               />
 
@@ -2709,6 +2958,197 @@ export function V3LiveRuntimeTable({
         playerLabelById={playerLabelById}
         locationLabelById={locationLabelById}
       />
+
+      {/* Master Special Deck Modal (e.g. Nrvnqsr Chaos Beast Side Deck, Kiritsugu/Kayneth Independent Deck) */}
+      {specialDeckModalOpen && fixture.self.masterSpecialDeck && (
+        <div
+          className="v3-inspector-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`${fixture.self.masterSpecialDeck.labelZh}详情`}
+          onClick={() => setSpecialDeckModalOpen(false)}
+        >
+          <div
+            className="v3-inspector-card"
+            style={{ maxWidth: 680, gridTemplateColumns: '1fr' }}
+            onClick={(event) => event.stopPropagation()}
+          >
+            <button
+              type="button"
+              className="v3-inspector-card__close"
+              aria-label="关闭御主专属牌堆"
+              onClick={() => setSpecialDeckModalOpen(false)}
+            >
+              ✕
+            </button>
+            <div className="v3-inspector-card__details" style={{ gap: 12 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+                <h3 style={{ margin: 0, color: '#f4d892' }}>
+                  ✦ {fixture.self.masterName} · {fixture.self.masterSpecialDeck.labelZh}
+                </h3>
+                <div style={{ display: 'flex', gap: 8, fontSize: 12, color: '#cbd5e1' }}>
+                  {fixture.self.masterSpecialDeck.deckRemaining !== undefined && (
+                    <span>
+                      牌库余量 {fixture.self.masterSpecialDeck.deckRemaining}
+                      {fixture.self.masterSpecialDeck.deckTotal !== undefined
+                        ? `/${fixture.self.masterSpecialDeck.deckTotal}`
+                        : ''}
+                    </span>
+                  )}
+                  <span>手牌 {fixture.self.masterSpecialDeck.handCardIds.length}</span>
+                  <span>弃牌 {fixture.self.masterSpecialDeck.discardCardIds.length}</span>
+                </div>
+              </div>
+
+              {fixture.self.masterSpecialDeck.handCardIds.length > 0 && (
+                <div>
+                  <div style={{ fontSize: 12, color: '#7dd3fc', marginBottom: 6, fontWeight: 700 }}>
+                    当前专属手牌（{fixture.self.masterSpecialDeck.handCardIds.length}）
+                  </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(170px, 1fr))', gap: 8 }}>
+                    {fixture.self.masterSpecialDeck.handCardIds.map((cid) => {
+                      const card = vm.cardsById.get(cid);
+                      if (!card) return null;
+                      const cardActions = !isSpectator
+                        ? vm.availableActions.filter((a) => a.sourceCardInstanceId === cid)
+                        : [];
+                      return (
+                        <div
+                          key={cid}
+                          style={{
+                            padding: 8,
+                            borderRadius: 6,
+                            background: 'rgba(10, 16, 30, 0.88)',
+                            border: '1px solid rgba(212, 175, 55, 0.35)',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: 6,
+                          }}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => setInspectedCard(card)}
+                            style={{
+                              display: 'flex',
+                              gap: 8,
+                              alignItems: 'center',
+                              background: 'transparent',
+                              border: 'none',
+                              padding: 0,
+                              color: '#fef3c7',
+                              cursor: 'pointer',
+                              textAlign: 'left',
+                            }}
+                          >
+                            {card.imageUrl && (
+                              <FdImage
+                                src={card.imageUrl}
+                                alt={card.name}
+                                style={{ width: 38, height: 52, objectFit: 'cover', borderRadius: 4, flexShrink: 0 }}
+                              />
+                            )}
+                            <div style={{ minWidth: 0 }}>
+                              <strong style={{ fontSize: 12.5, display: 'block' }}>{card.name}</strong>
+                              <span style={{ fontSize: 11, color: '#94a3b8' }}>点击检视卡面</span>
+                            </div>
+                          </button>
+                          {cardActions.length > 0 && (
+                            <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+                              {cardActions.map((act) => (
+                                <button
+                                  key={act.actionId}
+                                  type="button"
+                                  className="v3-f05d-pile-btn is-special-deck"
+                                  onClick={() => {
+                                    dispatchCommand(act);
+                                    setSpecialDeckModalOpen(false);
+                                  }}
+                                >
+                                  {act.label}
+                                </button>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {fixture.self.masterSpecialDeck.discardCardIds.length > 0 && (
+                <div>
+                  <div style={{ fontSize: 12, color: '#fca5a5', marginBottom: 6, fontWeight: 700 }}>
+                    专属弃牌堆（{fixture.self.masterSpecialDeck.discardCardIds.length}）
+                  </div>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                    {fixture.self.masterSpecialDeck.discardCardIds.map((cid) => {
+                      const card = vm.cardsById.get(cid);
+                      if (!card) return null;
+                      return (
+                        <button
+                          key={cid}
+                          type="button"
+                          className="v3-f05d-pile-btn"
+                          onClick={() => setInspectedCard(card)}
+                        >
+                          {card.name}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {fixture.self.masterSpecialDeck.staticEntries && fixture.self.masterSpecialDeck.staticEntries.length > 0 && (
+                <div>
+                  <div style={{ fontSize: 12, color: '#f4d892', marginBottom: 6, fontWeight: 700 }}>
+                    独立牌堆构成
+                  </div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    {fixture.self.masterSpecialDeck.staticEntries.map((entry) => (
+                      <div
+                        key={entry.cardId}
+                        style={{
+                          display: 'flex',
+                          gap: 10,
+                          alignItems: 'flex-start',
+                          padding: 8,
+                          borderRadius: 6,
+                          background: 'rgba(10, 16, 30, 0.85)',
+                          border: '1px solid rgba(212, 175, 55, 0.3)',
+                        }}
+                      >
+                        <FdImage
+                          src={entry.imageUrl}
+                          alt={entry.name}
+                          style={{ width: 46, height: 64, objectFit: 'cover', borderRadius: 4, flexShrink: 0 }}
+                        />
+                        <div style={{ minWidth: 0 }}>
+                          <strong style={{ color: '#fef3c7', fontSize: 13 }}>
+                            {entry.name} ×{entry.copies}
+                          </strong>
+                          <p style={{ margin: '4px 0 0', fontSize: 12, color: '#cbd5e1', lineHeight: 1.45 }}>
+                            {entry.printedText}
+                          </p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {fixture.self.masterSpecialDeck.handCardIds.length === 0 &&
+                fixture.self.masterSpecialDeck.discardCardIds.length === 0 &&
+                !fixture.self.masterSpecialDeck.staticEntries?.length && (
+                  <div style={{ fontSize: 12.5, color: '#94a3b8' }}>
+                    当前专属手牌与弃牌堆均为空；触发御主能力抽牌后，实体卡牌将自动展示在此处并支持直接操作。
+                  </div>
+                )}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Deck Composition Modal */}
       {deckModalOpen && fixture.self.deck && (

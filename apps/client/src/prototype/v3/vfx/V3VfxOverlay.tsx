@@ -228,12 +228,21 @@ export function V3VfxOverlay({
     });
 
     const offCardFlight = manager.onCardFlight((flight) => {
-      const ms = manager.duration(210);
+      const baseMs = flight.kind === 'draw' || flight.kind === 'special_draw' ? 280 : flight.kind === 'shuffle' ? 260 : 210;
+      const ms = manager.duration(baseMs);
       if (ms <= 0) return;
-      setCardFlights((prev) => [...prev.slice(-5), flight]);
-      schedule(() => {
-        setCardFlights((prev) => prev.filter((item) => item.id !== flight.id));
-      }, ms + 30);
+      const delayMs = flight.delayMs ? manager.duration(flight.delayMs) : 0;
+      const runFlight = () => {
+        setCardFlights((prev) => [...prev.slice(-9), flight]);
+        schedule(() => {
+          setCardFlights((prev) => prev.filter((item) => item.id !== flight.id));
+        }, ms + 40);
+      };
+      if (delayMs > 0) {
+        schedule(runFlight, delayMs);
+      } else {
+        runFlight();
+      }
     });
 
     const offFlush = manager.onFlush(() => {
@@ -279,10 +288,25 @@ export function V3VfxOverlay({
       data-reduced-motion={reducedMotion ? 'true' : 'false'}
       style={{ '--v3-vfx-speed-scale': String(speedScale) } as React.CSSProperties}
     >
-      {/* F05-01: Pure CSS/DOM Physical Card Flight (180–240ms, pointer-events: none) */}
+      {/* F05-01: Pure CSS/DOM Physical Card Flight (180–280ms, pointer-events: none) */}
       {cardFlights.map((flight) => {
         const dx = flight.toRect.left - flight.fromRect.left;
         const dy = flight.toRect.top - flight.fromRect.top;
+        const durationForFlight =
+          flight.kind === 'draw' || flight.kind === 'special_draw'
+            ? manager.duration(280)
+            : flight.kind === 'shuffle'
+              ? manager.duration(260)
+              : flightMs;
+        const tagText =
+          flight.kind === 'route' ||
+          flight.kind === 'draw' ||
+          flight.kind === 'special_draw' ||
+          flight.kind === 'shuffle'
+            ? (flight.label ?? (flight.kind === 'special_draw' ? '专属抽牌' : flight.kind === 'shuffle' ? '洗牌' : '补牌'))
+            : flight.isFaceDown
+              ? '暗置'
+              : (flight.label ?? '卡牌');
         return (
           <div
             key={flight.id}
@@ -291,17 +315,15 @@ export function V3VfxOverlay({
               {
                 left: `${flight.fromRect.left}px`,
                 top: `${flight.fromRect.top}px`,
-                width: `${Math.max(52, flight.fromRect.width)}px`,
-                height: `${Math.max(40, flight.fromRect.height)}px`,
+                width: `${Math.max(52, Math.min(96, flight.fromRect.width))}px`,
+                height: `${Math.max(40, Math.min(126, flight.fromRect.height))}px`,
                 '--v3-flight-dx': `${dx}px`,
                 '--v3-flight-dy': `${dy}px`,
-                '--v3-flight-ms': `${flightMs}ms`,
+                '--v3-flight-ms': `${durationForFlight}ms`,
               } as React.CSSProperties
             }
           >
-            <span className="v3-vfx-card-flight__tag">
-              {flight.kind === 'route' ? (flight.label ?? '卡牌') : flight.isFaceDown ? '暗置' : (flight.label ?? '卡牌')}
-            </span>
+            <span className="v3-vfx-card-flight__tag">{tagText}</span>
           </div>
         );
       })}

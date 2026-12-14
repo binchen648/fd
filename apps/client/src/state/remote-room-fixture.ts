@@ -3,6 +3,7 @@ import contentLibrary from '../../../../data/generated/fd-playtest-v1.content-li
 import type { MatchRoomProjection } from '@fd/rules/match-room';
 import { inspectableTemporaryAttack } from './temporary-attack-face';
 import { resolveBasicAttackFace, resolveCardImageUrl } from './fd-asset-registry';
+import { buildMasterSpecialDeckView } from './master-special-deck';
 import type { ClientAvailableAction, InspectableCard, PlaytestClientFixture } from './playtest-fixture-loader';
 
 type PublishedCardFace = {
@@ -46,6 +47,8 @@ function cardTypeLabel(zone: string): string {
   if (zone === 'field') return '场上牌';
   if (zone === 'attack_area') return '攻击区';
   if (zone === 'discard') return '弃牌';
+  if (zone === 'definition_side_hand') return '御主侧手牌';
+  if (zone === 'definition_side_discard') return '御主侧弃牌';
   return zone;
 }
 
@@ -243,6 +246,15 @@ export function projectRemoteRoomFixture(projection: MatchRoomProjection): Playt
       masterSkills: [],
       commandSpells: match.view.cards.filter((card) => card.ownerPlayerId === viewerId && card.zone === 'skill' && (card.definitionId ?? '').includes('command-spell')).map((card) => card.instanceId),
       ascensionSkills: [],
+      ...(() => {
+        const selfMasterId = match.view.players.find((player) => player.id === viewerId)?.masterCardId;
+        const specialDeck = buildMasterSpecialDeckView({
+          masterId: selfMasterId,
+          viewerId,
+          visibleCards: match.view.cards,
+        });
+        return specialDeck ? { masterSpecialDeck: specialDeck } : {};
+      })(),
     },
     cards,
     publicCardIds,

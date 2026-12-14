@@ -1,0 +1,144 @@
+import { describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { buildMasterSpecialDeckView } from '../../../state/master-special-deck';
+import { V3MasterCoreColumn } from '../f05d/V3MasterCoreColumn';
+import { V3RuleVfxOverlay } from './V3RuleVfxOverlay';
+import { VfxDispatcher } from '../vfx/VfxDispatcher';
+import { AnimationManager } from '../vfx/AnimationManager';
+import type { CardFlightVfxItem } from '../vfx/vfx-types';
+
+describe('Master Special Deck UI & Draw / Shuffle / Board-Flow VFX', () => {
+  it('projects Nrvnqsr Chaos beast side deck, Kiritsugu/Kayneth independent decks, and omits ordinary masters', () => {
+    const chaos = buildMasterSpecialDeckView({
+      masterId: 'master.chaos',
+      viewerId: 'p1',
+      visibleCards: [
+        { instanceId: 'chaos-1', definitionId: 'master.chaos.skill.s2', ownerPlayerId: 'p1', zone: 'definition_side_hand' },
+        { instanceId: 'chaos-2', definitionId: 'master.chaos.skill.s3', ownerPlayerId: 'p1', zone: 'definition_side_discard' },
+      ],
+      exactSideDeckRemaining: 13,
+    });
+    expect(chaos).toMatchObject({
+      key: 'master.chaos.beasts',
+      labelZh: '兽群牌堆',
+      handCardIds: ['chaos-1'],
+      discardCardIds: ['chaos-2'],
+      deckRemaining: 13,
+      deckTotal: 15,
+    });
+
+    const kiritsugu = buildMasterSpecialDeckView({
+      masterId: 'master.kiritsugu',
+      viewerId: 'p1',
+      visibleCards: [],
+      exactIndependentDeckRemaining: 1,
+    });
+    expect(kiritsugu?.labelZh).toBe('御主独立牌堆');
+    expect(kiritsugu?.deckTotal).toBe(1);
+    expect(kiritsugu?.staticEntries?.[0]?.cardId).toBe('master.kiritsugu.deck.origin-bullet');
+
+    const kayneth = buildMasterSpecialDeckView({
+      masterId: 'master.kayneth',
+      viewerId: 'p1',
+      visibleCards: [],
+    });
+    expect(kayneth?.labelZh).toBe('御主独立牌堆');
+    expect((kayneth?.staticEntries?.length ?? 0)).toBeGreaterThan(0);
+
+    const ordinary = buildMasterSpecialDeckView({
+      masterId: 'master.waver',
+      viewerId: 'p1',
+      visibleCards: [],
+    });
+    expect(ordinary).toBeUndefined();
+  });
+
+  it('renders Master Special Deck button in V3MasterCoreColumn and triggers modal callback', () => {
+    const onOpenSpecial = vi.fn();
+    render(
+      <V3MasterCoreColumn
+        masterName="尼禄·卡欧斯"
+        mana={4}
+        commandSpells={0}
+        vp={2}
+        discardCardIds={[]}
+        cardsById={new Map()}
+        deckRemaining={7}
+        deckSize={12}
+        masterSpecialDeck={{
+          key: 'master.chaos.beasts',
+          labelZh: '兽群牌堆',
+          handCardIds: ['b1', 'b2'],
+          discardCardIds: [],
+          deckRemaining: 13,
+          deckTotal: 15,
+        }}
+        onOpenMasterModal={() => {}}
+        onOpenDeckModal={() => {}}
+        onOpenSpecialDeckModal={onOpenSpecial}
+        onInspectCard={() => {}}
+      />,
+    );
+
+    const btn = screen.getByRole('button', { name: /查看兽群牌堆/ });
+    expect(btn.textContent).toContain('兽群牌堆');
+    expect(btn.textContent).toContain('手2');
+    expect(btn.textContent).toContain('牌13');
+    fireEvent.click(btn);
+    expect(onOpenSpecial).toHaveBeenCalledTimes(1);
+  });
+
+  it('routes card_draw, special_draw, and deck_shuffle into AnimationManager card flights with stagger delay', () => {
+    const anim = new AnimationManager();
+    const dispatcher = new VfxDispatcher(anim);
+    const flights: CardFlightVfxItem[] = [];
+    anim.onCardFlight((f) => flights.push(f));
+
+    const rect = { left: 10, top: 20, width: 60, height: 84 };
+    dispatcher.dispatch({
+      kind: 'card_draw',
+      eventId: 'draw-1',
+      fromRect: rect,
+      toRect: { left: 200, top: 20, width: 60, height: 84 },
+      delayMs: 75,
+    });
+    dispatcher.dispatch({
+      kind: 'card_draw',
+      eventId: 'special-draw-1',
+      fromRect: rect,
+      toRect: { left: 260, top: 20, width: 60, height: 84 },
+      special: true,
+      label: '兽群牌堆 +1',
+      delayMs: 80,
+    });
+    dispatcher.dispatch({
+      kind: 'deck_shuffle',
+      eventId: 'shuffle-1',
+      fromRect: rect,
+      toRect: { left: 80, top: 20, width: 60, height: 84 },
+    });
+
+    expect(flights).toHaveLength(3);
+    expect(flights[0]).toMatchObject({ kind: 'draw', delayMs: 75 });
+    expect(flights[1]).toMatchObject({ kind: 'special_draw', label: '兽群牌堆 +1', delayMs: 80 });
+    expect(flights[2]).toMatchObject({ kind: 'shuffle', label: '洗牌' });
+  });
+
+  it('renders situation_event_flip fallback banner cleanly in V3RuleVfxOverlay', () => {
+    render(
+      <V3RuleVfxOverlay
+        incomingPulses={[
+          {
+            kind: 'situation_event_flip',
+            level: 'L1',
+            defaultDurationMs: 420,
+            id: 'sit-1',
+            anchorSelector: '.non-existent',
+            labelZh: '局势揭示 · 完美的流动',
+          },
+        ]}
+      />,
+    );
+    expect(screen.getByText(/局势揭示 · 完美的流动/)).toBeTruthy();
+  });
+});

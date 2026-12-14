@@ -1,5 +1,6 @@
 import { FdImage } from '../../../components/FdImage';
 import type { InspectableCard } from '../../../state/playtest-fixture-loader';
+import type { MasterSpecialDeckView } from '../../../state/master-special-deck';
 import { V3OwnDiscard } from '../own-discard';
 import { CommandSealCrest } from '../V3SvgOrnaments';
 import { V3RollingNumber } from '../vfx/V3RollingNumber';
@@ -30,8 +31,10 @@ export function V3MasterCoreColumn({
   cardsById,
   deckRemaining,
   deckSize,
+  masterSpecialDeck,
   onOpenMasterModal,
   onOpenDeckModal,
+  onOpenSpecialDeckModal,
   onInspectCard,
 }: {
   masterName: string;
@@ -44,8 +47,10 @@ export function V3MasterCoreColumn({
   cardsById: ReadonlyMap<string, InspectableCard>;
   deckRemaining?: number;
   deckSize?: number;
+  masterSpecialDeck?: MasterSpecialDeckView;
   onOpenMasterModal: () => void;
   onOpenDeckModal: () => void;
+  onOpenSpecialDeckModal?: () => void;
   onInspectCard: (card: InspectableCard) => void;
 }) {
   const manaPct = Math.min(100, Math.max(0, (mana / maxMana) * 100));
@@ -144,6 +149,19 @@ export function V3MasterCoreColumn({
             aria-label={`查看牌库 ${deckRemaining ?? deckSize}/${deckSize}`}
           >
             牌库 {deckRemaining ?? deckSize}/{deckSize}
+          </button>
+        )}
+        {masterSpecialDeck && onOpenSpecialDeckModal && (
+          <button
+            type="button"
+            className="v3-f05d-pile-btn is-special-deck"
+            onClick={onOpenSpecialDeckModal}
+            data-vfx-anchor="self:special-deck"
+            aria-label={`查看${masterSpecialDeck.labelZh}（手牌 ${masterSpecialDeck.handCardIds.length}${masterSpecialDeck.deckRemaining !== undefined ? `，牌库 ${masterSpecialDeck.deckRemaining}` : ''}）`}
+          >
+            ✦ {masterSpecialDeck.labelZh}
+            {masterSpecialDeck.handCardIds.length > 0 ? ` 手${masterSpecialDeck.handCardIds.length}` : ''}
+            {masterSpecialDeck.deckRemaining !== undefined ? ` · 牌${masterSpecialDeck.deckRemaining}` : ''}
           </button>
         )}
       </div>
