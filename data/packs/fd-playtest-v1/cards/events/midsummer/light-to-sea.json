@@ -1,0 +1,23 @@
+{
+  "id": "event.midsummer.light_to_sea",
+  "name": "予海以光",
+  "cardType": "event",
+  "printedReward": 5,
+  "applicableLocations": [
+    "deep_mountain",
+    "new_capital"
+  ],
+  "relatedEventSetIds": [
+    "event-set.midsummer"
+  ],
+  "printedText": "此牌出场时，若【予星以梦】在场，由其选择一张已出场的事件牌文字效果作为此牌的效果。",
+  "capability": {
+    "status": "FULL"
+  },
+  "source": {
+    "htmPath": "chm-extract/盛夏.htm",
+    "imagePath": "chm-extract/图包/ScreenShot_2025-10-27_210257_352.png",
+    "imageIndex": 0,
+    "reviewedAgainstImage": true
+  }
+}

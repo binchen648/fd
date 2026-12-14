@@ -1,0 +1,74 @@
+{
+  "schemaVersion": "fd-card-authoring-v1",
+  "archiveType": "event_rule_definition_archive",
+  "id": "event.midsummer.like_a_bird.rules",
+  "name": "好似飞鸟",
+  "cards": [
+    {
+      "id": "event.midsummer.like_a_bird",
+      "name": "好似飞鸟",
+      "cardType": "event",
+      "printedText": "此战场于本回合被打出或加入的力量攻击获得+3威力。",
+      "source": {
+        "htmPath": "chm-extract/盛夏.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-10-27_210348_504.png",
+        "imageIndex": 8,
+        "reviewedAgainstImage": true
+      },
+      "cardFace": {
+        "printedReward": 2,
+        "applicableLocations": [
+          "miyama_town",
+          "shinto"
+        ],
+        "eventSetIds": [
+          "event-set.midsummer"
+        ]
+      },
+      "playTiming": {},
+      "playRequirements": [],
+      "abilities": [
+        {
+          "id": "event.midsummer.like_a_bird.actual-entry-power",
+          "kind": "passive",
+          "printedClause": "此战场于本回合被打出或加入的力量攻击获得+3威力。",
+          "activation": {
+            "eventController": "event_player",
+            "trigger": "while_active"
+          },
+          "conditions": [],
+          "targets": [],
+          "ruleModifiers": [
+            {
+              "id": "event.midsummer.like_a_bird.actual-entry-power.modifier",
+              "rule": "attack.currentPower",
+              "operation": "add",
+              "value": 3,
+              "scope": {
+                "subject": "controller",
+                "object": "attack_card",
+                "constraints": [
+                  {
+                    "attribute": "力量",
+                    "type": "has_attribute"
+                  },
+                  {
+                    "mode": "play_or_join",
+                    "type": "current_round_attack_entry"
+                  }
+                ]
+              }
+            }
+          ],
+          "lifecycle": {
+            "cleanup": "when_card_leaves_active_area",
+            "duration": "while_card_active"
+          },
+          "execution": {
+            "mode": "automatic"
+          }
+        }
+      ]
+    }
+  ]
+}

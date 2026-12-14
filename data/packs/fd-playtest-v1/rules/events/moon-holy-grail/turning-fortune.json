@@ -1,0 +1,1406 @@
+{
+  "schemaVersion": "fd-card-authoring-v1",
+  "archiveType": "event_rule_definition_archive",
+  "id": "event.moon_holy_grail.turning_fortune.rules",
+  "name": "时来运转事件规则",
+  "cards": [
+    {
+      "id": "event.moon_holy_grail.turning_fortune",
+      "name": "时来运转",
+      "cardType": "event",
+      "printedText": "此战场的玩家获得“行动阶段：抽一张牌，然后随机弃置一张牌。你与被弃置牌的非特殊属性具有相同属性的攻击获得+2威力直至你失去此效果。”",
+      "source": {
+        "htmPath": "chm-extract/月之圣杯.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-10-27_205429_930.png",
+        "imageIndex": 15,
+        "reviewedAgainstImage": true
+      },
+      "cardFace": {
+        "eventSetIds": [
+          "event-set.moon_holy_grail"
+        ],
+        "applicableLocations": [
+          "miyama_town",
+          "shinto"
+        ],
+        "printedReward": 2
+      },
+      "playTiming": {},
+      "playRequirements": [],
+      "abilities": [
+        {
+          "id": "event.moon_holy_grail.turning_fortune.draw-discard-matching-power",
+          "kind": "phase_action",
+          "printedClause": "此战场的玩家获得“行动阶段：抽一张牌，然后随机弃置一张牌。你与被弃置牌的非特殊属性具有相同属性的攻击获得+2威力直至你失去此效果。”",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window",
+            "trigger": "controller_action_window",
+            "eventController": "event_player"
+          },
+          "conditions": [],
+          "targets": [
+            {
+              "id": "current_hand_pool",
+              "type": "card_instance",
+              "selection": "all",
+              "scope": {
+                "zone": "hand",
+                "owner": "any",
+                "controller": "self"
+              },
+              "constraints": [],
+              "count": {
+                "min": 0,
+                "max": 9007199254740991
+              }
+            }
+          ],
+          "cost": [],
+          "effects": [
+            {
+              "type": "draw_cards",
+              "count": 1
+            },
+            {
+              "type": "move_card",
+              "random": "hand",
+              "count": 1,
+              "scope": {
+                "subject": "controller"
+              },
+              "to": {
+                "zone": "discard"
+              },
+              "bind": "discarded",
+              "target": "current_hand_pool"
+            },
+            {
+              "type": "branch",
+              "branches": [
+                {
+                  "if": {
+                    "type": "and",
+                    "conditions": [
+                      {
+                        "type": "binding_cards_lack_attribute",
+                        "binding": "discarded",
+                        "attributes": []
+                      },
+                      {
+                        "type": "gt",
+                        "left": {
+                          "op": "var",
+                          "var": "result.discarded.affectedCount"
+                        },
+                        "right": 0
+                      },
+                      {
+                        "type": "not",
+                        "condition": {
+                          "type": "binding_cards_lack_attribute",
+                          "binding": "discarded",
+                          "attributes": [
+                            "力量"
+                          ]
+                        }
+                      },
+                      {
+                        "type": "binding_cards_lack_attribute",
+                        "binding": "discarded",
+                        "attributes": [
+                          "敏捷",
+                          "迅捷"
+                        ]
+                      },
+                      {
+                        "type": "binding_cards_lack_attribute",
+                        "binding": "discarded",
+                        "attributes": [
+                          "魔术"
+                        ]
+                      },
+                      {
+                        "type": "binding_cards_lack_attribute",
+                        "binding": "discarded",
+                        "attributes": [
+                          "宝具"
+                        ]
+                      }
+                    ]
+                  },
+                  "then": [
+                    {
+                      "type": "create_modifier",
+                      "modifier": {
+                        "type": "power_bonus",
+                        "operation": "add",
+                        "amount": 2,
+                        "duration": "this_round",
+                        "scope": {
+                          "subject": "controller",
+                          "constraints": [
+                            {
+                              "type": "or",
+                              "conditions": [
+                                {
+                                  "type": "has_attribute",
+                                  "attribute": "力量"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "if": {
+                    "type": "and",
+                    "conditions": [
+                      {
+                        "type": "binding_cards_lack_attribute",
+                        "binding": "discarded",
+                        "attributes": []
+                      },
+                      {
+                        "type": "gt",
+                        "left": {
+                          "op": "var",
+                          "var": "result.discarded.affectedCount"
+                        },
+                        "right": 0
+                      },
+                      {
+                        "type": "binding_cards_lack_attribute",
+                        "binding": "discarded",
+                        "attributes": [
+                          "力量"
+                        ]
+                      },
+                      {
+                        "type": "not",
+                        "condition": {
+                          "type": "binding_cards_lack_attribute",
+                          "binding": "discarded",
+                          "attributes": [
+                            "敏捷",
+                            "迅捷"
+                          ]
+                        }
+                      },
+                      {
+                        "type": "binding_cards_lack_attribute",
+                        "binding": "discarded",
+                        "attributes": [
+                          "魔术"
+                        ]
+                      },
+                      {
+                        "type": "binding_cards_lack_attribute",
+                        "binding": "discarded",
+                        "attributes": [
+                          "宝具"
+                        ]
+                      }
+                    ]
+                  },
+                  "then": [
+                    {
+                      "type": "create_modifier",
+                      "modifier": {
+                        "type": "power_bonus",
+                        "operation": "add",
+                        "amount": 2,
+                        "duration": "this_round",
+                        "scope": {
+                          "subject": "controller",
+                          "constraints": [
+                            {
+                              "type": "or",
+                              "conditions": [
+                                {
+                                  "type": "has_attribute",
+                                  "attribute": "敏捷"
+                                },
+                                {
+                                  "type": "has_attribute",
+                                  "attribute": "迅捷"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "if": {
+                    "type": "and",
+                    "conditions": [
+                      {
+                        "type": "binding_cards_lack_attribute",
+                        "binding": "discarded",
+                        "attributes": []
+                      },
+                      {
+                        "type": "gt",
+                        "left": {
+                          "op": "var",
+                          "var": "result.discarded.affectedCount"
+                        },
+                        "right": 0
+                      },
+                      {
+                        "type": "not",
+                        "condition": {
+                          "type": "binding_cards_lack_attribute",
+                          "binding": "discarded",
+                          "attributes": [
+                            "力量"
+                          ]
+                        }
+                      },
+                      {
+                        "type": "not",
+                        "condition": {
+                          "type": "binding_cards_lack_attribute",
+                          "binding": "discarded",
+                          "attributes": [
+                            "敏捷",
+                            "迅捷"
+                          ]
+                        }
+                      },
+                      {
+                        "type": "binding_cards_lack_attribute",
+                        "binding": "discarded",
+                        "attributes": [
+                          "魔术"
+                        ]
+                      },
+                      {
+                        "type": "binding_cards_lack_attribute",
+                        "binding": "discarded",
+                        "attributes": [
+                          "宝具"
+                        ]
+                      }
+                    ]
+                  },
+                  "then": [
+                    {
+                      "type": "create_modifier",
+                      "modifier": {
+                        "type": "power_bonus",
+                        "operation": "add",
+                        "amount": 2,
+                        "duration": "this_round",
+                        "scope": {
+                          "subject": "controller",
+                          "constraints": [
+                            {
+                              "type": "or",
+                              "conditions": [
+                                {
+                                  "type": "has_attribute",
+                                  "attribute": "力量"
+                                },
+                                {
+                                  "type": "has_attribute",
+                                  "attribute": "敏捷"
+                                },
+                                {
+                                  "type": "has_attribute",
+                                  "attribute": "迅捷"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "if": {
+                    "type": "and",
+                    "conditions": [
+                      {
+                        "type": "binding_cards_lack_attribute",
+                        "binding": "discarded",
+                        "attributes": []
+                      },
+                      {
+                        "type": "gt",
+                        "left": {
+                          "op": "var",
+                          "var": "result.discarded.affectedCount"
+                        },
+                        "right": 0
+                      },
+                      {
+                        "type": "binding_cards_lack_attribute",
+                        "binding": "discarded",
+                        "attributes": [
+                          "力量"
+                        ]
+                      },
+                      {
+                        "type": "binding_cards_lack_attribute",
+                        "binding": "discarded",
+                        "attributes": [
+                          "敏捷",
+                          "迅捷"
+                        ]
+                      },
+                      {
+                        "type": "not",
+                        "condition": {
+                          "type": "binding_cards_lack_attribute",
+                          "binding": "discarded",
+                          "attributes": [
+                            "魔术"
+                          ]
+                        }
+                      },
+                      {
+                        "type": "binding_cards_lack_attribute",
+                        "binding": "discarded",
+                        "attributes": [
+                          "宝具"
+                        ]
+                      }
+                    ]
+                  },
+                  "then": [
+                    {
+                      "type": "create_modifier",
+                      "modifier": {
+                        "type": "power_bonus",
+                        "operation": "add",
+                        "amount": 2,
+                        "duration": "this_round",
+                        "scope": {
+                          "subject": "controller",
+                          "constraints": [
+                            {
+                              "type": "or",
+                              "conditions": [
+                                {
+                                  "type": "has_attribute",
+                                  "attribute": "魔术"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "if": {
+                    "type": "and",
+                    "conditions": [
+                      {
+                        "type": "binding_cards_lack_attribute",
+                        "binding": "discarded",
+                        "attributes": []
+                      },
+                      {
+                        "type": "gt",
+                        "left": {
+                          "op": "var",
+                          "var": "result.discarded.affectedCount"
+                        },
+                        "right": 0
+                      },
+                      {
+                        "type": "not",
+                        "condition": {
+                          "type": "binding_cards_lack_attribute",
+                          "binding": "discarded",
+                          "attributes": [
+                            "力量"
+                          ]
+                        }
+                      },
+                      {
+                        "type": "binding_cards_lack_attribute",
+                        "binding": "discarded",
+                        "attributes": [
+                          "敏捷",
+                          "迅捷"
+                        ]
+                      },
+                      {
+                        "type": "not",
+                        "condition": {
+                          "type": "binding_cards_lack_attribute",
+                          "binding": "discarded",
+                          "attributes": [
+                            "魔术"
+                          ]
+                        }
+                      },
+                      {
+                        "type": "binding_cards_lack_attribute",
+                        "binding": "discarded",
+                        "attributes": [
+                          "宝具"
+                        ]
+                      }
+                    ]
+                  },
+                  "then": [
+                    {
+                      "type": "create_modifier",
+                      "modifier": {
+                        "type": "power_bonus",
+                        "operation": "add",
+                        "amount": 2,
+                        "duration": "this_round",
+                        "scope": {
+                          "subject": "controller",
+                          "constraints": [
+                            {
+                              "type": "or",
+                              "conditions": [
+                                {
+                                  "type": "has_attribute",
+                                  "attribute": "力量"
+                                },
+                                {
+                                  "type": "has_attribute",
+                                  "attribute": "魔术"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "if": {
+                    "type": "and",
+                    "conditions": [
+                      {
+                        "type": "binding_cards_lack_attribute",
+                        "binding": "discarded",
+                        "attributes": []
+                      },
+                      {
+                        "type": "gt",
+                        "left": {
+                          "op": "var",
+                          "var": "result.discarded.affectedCount"
+                        },
+                        "right": 0
+                      },
+                      {
+                        "type": "binding_cards_lack_attribute",
+                        "binding": "discarded",
+                        "attributes": [
+                          "力量"
+                        ]
+                      },
+                      {
+                        "type": "not",
+                        "condition": {
+                          "type": "binding_cards_lack_attribute",
+                          "binding": "discarded",
+                          "attributes": [
+                            "敏捷",
+                            "迅捷"
+                          ]
+                        }
+                      },
+                      {
+                        "type": "not",
+                        "condition": {
+                          "type": "binding_cards_lack_attribute",
+                          "binding": "discarded",
+                          "attributes": [
+                            "魔术"
+                          ]
+                        }
+                      },
+                      {
+                        "type": "binding_cards_lack_attribute",
+                        "binding": "discarded",
+                        "attributes": [
+                          "宝具"
+                        ]
+                      }
+                    ]
+                  },
+                  "then": [
+                    {
+                      "type": "create_modifier",
+                      "modifier": {
+                        "type": "power_bonus",
+                        "operation": "add",
+                        "amount": 2,
+                        "duration": "this_round",
+                        "scope": {
+                          "subject": "controller",
+                          "constraints": [
+                            {
+                              "type": "or",
+                              "conditions": [
+                                {
+                                  "type": "has_attribute",
+                                  "attribute": "敏捷"
+                                },
+                                {
+                                  "type": "has_attribute",
+                                  "attribute": "迅捷"
+                                },
+                                {
+                                  "type": "has_attribute",
+                                  "attribute": "魔术"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "if": {
+                    "type": "and",
+                    "conditions": [
+                      {
+                        "type": "binding_cards_lack_attribute",
+                        "binding": "discarded",
+                        "attributes": []
+                      },
+                      {
+                        "type": "gt",
+                        "left": {
+                          "op": "var",
+                          "var": "result.discarded.affectedCount"
+                        },
+                        "right": 0
+                      },
+                      {
+                        "type": "not",
+                        "condition": {
+                          "type": "binding_cards_lack_attribute",
+                          "binding": "discarded",
+                          "attributes": [
+                            "力量"
+                          ]
+                        }
+                      },
+                      {
+                        "type": "not",
+                        "condition": {
+                          "type": "binding_cards_lack_attribute",
+                          "binding": "discarded",
+                          "attributes": [
+                            "敏捷",
+                            "迅捷"
+                          ]
+                        }
+                      },
+                      {
+                        "type": "not",
+                        "condition": {
+                          "type": "binding_cards_lack_attribute",
+                          "binding": "discarded",
+                          "attributes": [
+                            "魔术"
+                          ]
+                        }
+                      },
+                      {
+                        "type": "binding_cards_lack_attribute",
+                        "binding": "discarded",
+                        "attributes": [
+                          "宝具"
+                        ]
+                      }
+                    ]
+                  },
+                  "then": [
+                    {
+                      "type": "create_modifier",
+                      "modifier": {
+                        "type": "power_bonus",
+                        "operation": "add",
+                        "amount": 2,
+                        "duration": "this_round",
+                        "scope": {
+                          "subject": "controller",
+                          "constraints": [
+                            {
+                              "type": "or",
+                              "conditions": [
+                                {
+                                  "type": "has_attribute",
+                                  "attribute": "力量"
+                                },
+                                {
+                                  "type": "has_attribute",
+                                  "attribute": "敏捷"
+                                },
+                                {
+                                  "type": "has_attribute",
+                                  "attribute": "迅捷"
+                                },
+                                {
+                                  "type": "has_attribute",
+                                  "attribute": "魔术"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "if": {
+                    "type": "and",
+                    "conditions": [
+                      {
+                        "type": "binding_cards_lack_attribute",
+                        "binding": "discarded",
+                        "attributes": []
+                      },
+                      {
+                        "type": "gt",
+                        "left": {
+                          "op": "var",
+                          "var": "result.discarded.affectedCount"
+                        },
+                        "right": 0
+                      },
+                      {
+                        "type": "binding_cards_lack_attribute",
+                        "binding": "discarded",
+                        "attributes": [
+                          "力量"
+                        ]
+                      },
+                      {
+                        "type": "binding_cards_lack_attribute",
+                        "binding": "discarded",
+                        "attributes": [
+                          "敏捷",
+                          "迅捷"
+                        ]
+                      },
+                      {
+                        "type": "binding_cards_lack_attribute",
+                        "binding": "discarded",
+                        "attributes": [
+                          "魔术"
+                        ]
+                      },
+                      {
+                        "type": "not",
+                        "condition": {
+                          "type": "binding_cards_lack_attribute",
+                          "binding": "discarded",
+                          "attributes": [
+                            "宝具"
+                          ]
+                        }
+                      }
+                    ]
+                  },
+                  "then": [
+                    {
+                      "type": "create_modifier",
+                      "modifier": {
+                        "type": "power_bonus",
+                        "operation": "add",
+                        "amount": 2,
+                        "duration": "this_round",
+                        "scope": {
+                          "subject": "controller",
+                          "constraints": [
+                            {
+                              "type": "or",
+                              "conditions": [
+                                {
+                                  "type": "has_attribute",
+                                  "attribute": "宝具"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "if": {
+                    "type": "and",
+                    "conditions": [
+                      {
+                        "type": "binding_cards_lack_attribute",
+                        "binding": "discarded",
+                        "attributes": []
+                      },
+                      {
+                        "type": "gt",
+                        "left": {
+                          "op": "var",
+                          "var": "result.discarded.affectedCount"
+                        },
+                        "right": 0
+                      },
+                      {
+                        "type": "not",
+                        "condition": {
+                          "type": "binding_cards_lack_attribute",
+                          "binding": "discarded",
+                          "attributes": [
+                            "力量"
+                          ]
+                        }
+                      },
+                      {
+                        "type": "binding_cards_lack_attribute",
+                        "binding": "discarded",
+                        "attributes": [
+                          "敏捷",
+                          "迅捷"
+                        ]
+                      },
+                      {
+                        "type": "binding_cards_lack_attribute",
+                        "binding": "discarded",
+                        "attributes": [
+                          "魔术"
+                        ]
+                      },
+                      {
+                        "type": "not",
+                        "condition": {
+                          "type": "binding_cards_lack_attribute",
+                          "binding": "discarded",
+                          "attributes": [
+                            "宝具"
+                          ]
+                        }
+                      }
+                    ]
+                  },
+                  "then": [
+                    {
+                      "type": "create_modifier",
+                      "modifier": {
+                        "type": "power_bonus",
+                        "operation": "add",
+                        "amount": 2,
+                        "duration": "this_round",
+                        "scope": {
+                          "subject": "controller",
+                          "constraints": [
+                            {
+                              "type": "or",
+                              "conditions": [
+                                {
+                                  "type": "has_attribute",
+                                  "attribute": "力量"
+                                },
+                                {
+                                  "type": "has_attribute",
+                                  "attribute": "宝具"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "if": {
+                    "type": "and",
+                    "conditions": [
+                      {
+                        "type": "binding_cards_lack_attribute",
+                        "binding": "discarded",
+                        "attributes": []
+                      },
+                      {
+                        "type": "gt",
+                        "left": {
+                          "op": "var",
+                          "var": "result.discarded.affectedCount"
+                        },
+                        "right": 0
+                      },
+                      {
+                        "type": "binding_cards_lack_attribute",
+                        "binding": "discarded",
+                        "attributes": [
+                          "力量"
+                        ]
+                      },
+                      {
+                        "type": "not",
+                        "condition": {
+                          "type": "binding_cards_lack_attribute",
+                          "binding": "discarded",
+                          "attributes": [
+                            "敏捷",
+                            "迅捷"
+                          ]
+                        }
+                      },
+                      {
+                        "type": "binding_cards_lack_attribute",
+                        "binding": "discarded",
+                        "attributes": [
+                          "魔术"
+                        ]
+                      },
+                      {
+                        "type": "not",
+                        "condition": {
+                          "type": "binding_cards_lack_attribute",
+                          "binding": "discarded",
+                          "attributes": [
+                            "宝具"
+                          ]
+                        }
+                      }
+                    ]
+                  },
+                  "then": [
+                    {
+                      "type": "create_modifier",
+                      "modifier": {
+                        "type": "power_bonus",
+                        "operation": "add",
+                        "amount": 2,
+                        "duration": "this_round",
+                        "scope": {
+                          "subject": "controller",
+                          "constraints": [
+                            {
+                              "type": "or",
+                              "conditions": [
+                                {
+                                  "type": "has_attribute",
+                                  "attribute": "敏捷"
+                                },
+                                {
+                                  "type": "has_attribute",
+                                  "attribute": "迅捷"
+                                },
+                                {
+                                  "type": "has_attribute",
+                                  "attribute": "宝具"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "if": {
+                    "type": "and",
+                    "conditions": [
+                      {
+                        "type": "binding_cards_lack_attribute",
+                        "binding": "discarded",
+                        "attributes": []
+                      },
+                      {
+                        "type": "gt",
+                        "left": {
+                          "op": "var",
+                          "var": "result.discarded.affectedCount"
+                        },
+                        "right": 0
+                      },
+                      {
+                        "type": "not",
+                        "condition": {
+                          "type": "binding_cards_lack_attribute",
+                          "binding": "discarded",
+                          "attributes": [
+                            "力量"
+                          ]
+                        }
+                      },
+                      {
+                        "type": "not",
+                        "condition": {
+                          "type": "binding_cards_lack_attribute",
+                          "binding": "discarded",
+                          "attributes": [
+                            "敏捷",
+                            "迅捷"
+                          ]
+                        }
+                      },
+                      {
+                        "type": "binding_cards_lack_attribute",
+                        "binding": "discarded",
+                        "attributes": [
+                          "魔术"
+                        ]
+                      },
+                      {
+                        "type": "not",
+                        "condition": {
+                          "type": "binding_cards_lack_attribute",
+                          "binding": "discarded",
+                          "attributes": [
+                            "宝具"
+                          ]
+                        }
+                      }
+                    ]
+                  },
+                  "then": [
+                    {
+                      "type": "create_modifier",
+                      "modifier": {
+                        "type": "power_bonus",
+                        "operation": "add",
+                        "amount": 2,
+                        "duration": "this_round",
+                        "scope": {
+                          "subject": "controller",
+                          "constraints": [
+                            {
+                              "type": "or",
+                              "conditions": [
+                                {
+                                  "type": "has_attribute",
+                                  "attribute": "力量"
+                                },
+                                {
+                                  "type": "has_attribute",
+                                  "attribute": "敏捷"
+                                },
+                                {
+                                  "type": "has_attribute",
+                                  "attribute": "迅捷"
+                                },
+                                {
+                                  "type": "has_attribute",
+                                  "attribute": "宝具"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "if": {
+                    "type": "and",
+                    "conditions": [
+                      {
+                        "type": "binding_cards_lack_attribute",
+                        "binding": "discarded",
+                        "attributes": []
+                      },
+                      {
+                        "type": "gt",
+                        "left": {
+                          "op": "var",
+                          "var": "result.discarded.affectedCount"
+                        },
+                        "right": 0
+                      },
+                      {
+                        "type": "binding_cards_lack_attribute",
+                        "binding": "discarded",
+                        "attributes": [
+                          "力量"
+                        ]
+                      },
+                      {
+                        "type": "binding_cards_lack_attribute",
+                        "binding": "discarded",
+                        "attributes": [
+                          "敏捷",
+                          "迅捷"
+                        ]
+                      },
+                      {
+                        "type": "not",
+                        "condition": {
+                          "type": "binding_cards_lack_attribute",
+                          "binding": "discarded",
+                          "attributes": [
+                            "魔术"
+                          ]
+                        }
+                      },
+                      {
+                        "type": "not",
+                        "condition": {
+                          "type": "binding_cards_lack_attribute",
+                          "binding": "discarded",
+                          "attributes": [
+                            "宝具"
+                          ]
+                        }
+                      }
+                    ]
+                  },
+                  "then": [
+                    {
+                      "type": "create_modifier",
+                      "modifier": {
+                        "type": "power_bonus",
+                        "operation": "add",
+                        "amount": 2,
+                        "duration": "this_round",
+                        "scope": {
+                          "subject": "controller",
+                          "constraints": [
+                            {
+                              "type": "or",
+                              "conditions": [
+                                {
+                                  "type": "has_attribute",
+                                  "attribute": "魔术"
+                                },
+                                {
+                                  "type": "has_attribute",
+                                  "attribute": "宝具"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "if": {
+                    "type": "and",
+                    "conditions": [
+                      {
+                        "type": "binding_cards_lack_attribute",
+                        "binding": "discarded",
+                        "attributes": []
+                      },
+                      {
+                        "type": "gt",
+                        "left": {
+                          "op": "var",
+                          "var": "result.discarded.affectedCount"
+                        },
+                        "right": 0
+                      },
+                      {
+                        "type": "not",
+                        "condition": {
+                          "type": "binding_cards_lack_attribute",
+                          "binding": "discarded",
+                          "attributes": [
+                            "力量"
+                          ]
+                        }
+                      },
+                      {
+                        "type": "binding_cards_lack_attribute",
+                        "binding": "discarded",
+                        "attributes": [
+                          "敏捷",
+                          "迅捷"
+                        ]
+                      },
+                      {
+                        "type": "not",
+                        "condition": {
+                          "type": "binding_cards_lack_attribute",
+                          "binding": "discarded",
+                          "attributes": [
+                            "魔术"
+                          ]
+                        }
+                      },
+                      {
+                        "type": "not",
+                        "condition": {
+                          "type": "binding_cards_lack_attribute",
+                          "binding": "discarded",
+                          "attributes": [
+                            "宝具"
+                          ]
+                        }
+                      }
+                    ]
+                  },
+                  "then": [
+                    {
+                      "type": "create_modifier",
+                      "modifier": {
+                        "type": "power_bonus",
+                        "operation": "add",
+                        "amount": 2,
+                        "duration": "this_round",
+                        "scope": {
+                          "subject": "controller",
+                          "constraints": [
+                            {
+                              "type": "or",
+                              "conditions": [
+                                {
+                                  "type": "has_attribute",
+                                  "attribute": "力量"
+                                },
+                                {
+                                  "type": "has_attribute",
+                                  "attribute": "魔术"
+                                },
+                                {
+                                  "type": "has_attribute",
+                                  "attribute": "宝具"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "if": {
+                    "type": "and",
+                    "conditions": [
+                      {
+                        "type": "binding_cards_lack_attribute",
+                        "binding": "discarded",
+                        "attributes": []
+                      },
+                      {
+                        "type": "gt",
+                        "left": {
+                          "op": "var",
+                          "var": "result.discarded.affectedCount"
+                        },
+                        "right": 0
+                      },
+                      {
+                        "type": "binding_cards_lack_attribute",
+                        "binding": "discarded",
+                        "attributes": [
+                          "力量"
+                        ]
+                      },
+                      {
+                        "type": "not",
+                        "condition": {
+                          "type": "binding_cards_lack_attribute",
+                          "binding": "discarded",
+                          "attributes": [
+                            "敏捷",
+                            "迅捷"
+                          ]
+                        }
+                      },
+                      {
+                        "type": "not",
+                        "condition": {
+                          "type": "binding_cards_lack_attribute",
+                          "binding": "discarded",
+                          "attributes": [
+                            "魔术"
+                          ]
+                        }
+                      },
+                      {
+                        "type": "not",
+                        "condition": {
+                          "type": "binding_cards_lack_attribute",
+                          "binding": "discarded",
+                          "attributes": [
+                            "宝具"
+                          ]
+                        }
+                      }
+                    ]
+                  },
+                  "then": [
+                    {
+                      "type": "create_modifier",
+                      "modifier": {
+                        "type": "power_bonus",
+                        "operation": "add",
+                        "amount": 2,
+                        "duration": "this_round",
+                        "scope": {
+                          "subject": "controller",
+                          "constraints": [
+                            {
+                              "type": "or",
+                              "conditions": [
+                                {
+                                  "type": "has_attribute",
+                                  "attribute": "敏捷"
+                                },
+                                {
+                                  "type": "has_attribute",
+                                  "attribute": "迅捷"
+                                },
+                                {
+                                  "type": "has_attribute",
+                                  "attribute": "魔术"
+                                },
+                                {
+                                  "type": "has_attribute",
+                                  "attribute": "宝具"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "if": {
+                    "type": "and",
+                    "conditions": [
+                      {
+                        "type": "binding_cards_lack_attribute",
+                        "binding": "discarded",
+                        "attributes": []
+                      },
+                      {
+                        "type": "gt",
+                        "left": {
+                          "op": "var",
+                          "var": "result.discarded.affectedCount"
+                        },
+                        "right": 0
+                      },
+                      {
+                        "type": "not",
+                        "condition": {
+                          "type": "binding_cards_lack_attribute",
+                          "binding": "discarded",
+                          "attributes": [
+                            "力量"
+                          ]
+                        }
+                      },
+                      {
+                        "type": "not",
+                        "condition": {
+                          "type": "binding_cards_lack_attribute",
+                          "binding": "discarded",
+                          "attributes": [
+                            "敏捷",
+                            "迅捷"
+                          ]
+                        }
+                      },
+                      {
+                        "type": "not",
+                        "condition": {
+                          "type": "binding_cards_lack_attribute",
+                          "binding": "discarded",
+                          "attributes": [
+                            "魔术"
+                          ]
+                        }
+                      },
+                      {
+                        "type": "not",
+                        "condition": {
+                          "type": "binding_cards_lack_attribute",
+                          "binding": "discarded",
+                          "attributes": [
+                            "宝具"
+                          ]
+                        }
+                      }
+                    ]
+                  },
+                  "then": [
+                    {
+                      "type": "create_modifier",
+                      "modifier": {
+                        "type": "power_bonus",
+                        "operation": "add",
+                        "amount": 2,
+                        "duration": "this_round",
+                        "scope": {
+                          "subject": "controller",
+                          "constraints": [
+                            {
+                              "type": "or",
+                              "conditions": [
+                                {
+                                  "type": "has_attribute",
+                                  "attribute": "力量"
+                                },
+                                {
+                                  "type": "has_attribute",
+                                  "attribute": "敏捷"
+                                },
+                                {
+                                  "type": "has_attribute",
+                                  "attribute": "迅捷"
+                                },
+                                {
+                                  "type": "has_attribute",
+                                  "attribute": "魔术"
+                                },
+                                {
+                                  "type": "has_attribute",
+                                  "attribute": "宝具"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "limit": {
+            "type": "per_round",
+            "uses": 1,
+            "scope": "this_card"
+          },
+          "lifecycle": {
+            "duration": "while_card_active",
+            "cleanup": "when_card_leaves_active_area"
+          },
+          "execution": {
+            "mode": "automatic"
+          }
+        }
+      ]
+    }
+  ]
+}

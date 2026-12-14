@@ -1,0 +1,55 @@
+{
+  "schemaVersion": "fd-card-authoring-v1",
+  "archiveType": "event_rule_definition_archive",
+  "id": "event.witch_on_the_holy_night.winter_morning.rules",
+  "name": "冬日清晨",
+  "cards": [
+    {
+      "id": "event.witch_on_the_holy_night.winter_morning",
+      "name": "冬日清晨",
+      "cardType": "event",
+      "printedText": "行动阶段开始时，若此牌位于深山町或新都，位于此战场的玩家获得2点魔力。",
+      "source": {
+        "htmPath": "chm-extract/魔法使之夜.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-10-27_205915_440.png",
+        "imageIndex": 18,
+        "reviewedAgainstImage": true
+      },
+      "cardFace": {
+        "eventSetIds": [
+          "event-set.witch_on_the_holy_night"
+        ],
+        "printedReward": 2,
+        "applicableLocations": [
+          "miyama_town",
+          "shinto"
+        ]
+      },
+      "playTiming": {},
+      "playRequirements": [],
+      "abilities": [
+        {
+          "id": "event.witch_on_the_holy_night.winter_morning.grant-mana-on-action-opening",
+          "kind": "forced_trigger",
+          "printedClause": "行动阶段开始时，若此牌位于深山町或新都，位于此战场的玩家获得2点魔力。",
+          "activation": {
+            "phase": "action",
+            "eventController": "event_player",
+            "trigger": "phase_changed"
+          },
+          "conditions": [],
+          "targets": [],
+          "effects": [
+            {
+              "type": "adjust_mana",
+              "amount": 2
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        }
+      ]
+    }
+  ]
+}

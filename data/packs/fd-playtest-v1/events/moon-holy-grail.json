@@ -2,21 +2,41 @@
   "id": "event-set.moon_holy_grail",
   "name": "月之圣杯",
   "cardIds": [
-    "event.moon_holy_grail.merged_vortex",
+    "event.moon_holy_grail.last_laugh",
+    "event.moon_holy_grail.goddess_transformation",
+    "event.moon_holy_grail.goddess_transformation",
     "event.moon_holy_grail.close_quarters",
-    "event.moon_holy_grail.core_intrusion",
+    "event.moon_holy_grail.stand_firm",
+    "event.moon_holy_grail.showdown",
     "event.moon_holy_grail.superior_firepower",
-    "event.moon_holy_grail.cheat_device"
+    "event.moon_holy_grail.guerrilla_tactics",
+    "event.moon_holy_grail.cheat_device",
+    "event.moon_holy_grail.intimidation",
+    "event.moon_holy_grail.intimidation",
+    "event.moon_holy_grail.merged_vortex",
+    "event.moon_holy_grail.merged_vortex",
+    "event.moon_holy_grail.inspiration",
+    "event.moon_holy_grail.inspiration",
+    "event.moon_holy_grail.turning_fortune",
+    "event.moon_holy_grail.turning_fortune",
+    "event.moon_holy_grail.moonback_return",
+    "event.moon_holy_grail.core_intrusion",
+    "event.moon_holy_grail.unmatched"
   ],
   "capability": {
     "status": "PARTIAL",
-    "supportedDimensions": ["printed_reward", "battlefield_applicability", "effect_intent"],
-    "hostRulingReason": "Temporary copying and several event effect primitives are not yet resolved automatically."
+    "supportedDimensions": [
+      "source_identity",
+      "printed_text",
+      "deck_multiplicity",
+      "event_pool_registration"
+    ],
+    "hostRulingReason": "The 20-slot deck and automatic rules are registered; Core Intrusion retains a pending tied-winner adjudication."
   },
   "source": {
     "htmPath": "chm-extract/月之圣杯.htm",
-    "imagePath": "chm-extract/图包/ScreenShot_2025-10-27_205523_825.png",
-    "imageIndex": 11,
+    "imagePath": "chm-extract/图包/ScreenShot_2025-10-27_205418_786.png",
+    "imageIndex": 0,
     "reviewedAgainstImage": true
   }
 }

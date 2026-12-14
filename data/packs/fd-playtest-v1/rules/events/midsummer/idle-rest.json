@@ -1,0 +1,33 @@
+{
+  "schemaVersion": "fd-card-authoring-v1",
+  "archiveType": "event_rule_definition_archive",
+  "id": "event.midsummer.idle_rest.rules",
+  "name": "闲话休息",
+  "cards": [
+    {
+      "id": "event.midsummer.idle_rest",
+      "name": "闲话休息",
+      "cardType": "event",
+      "source": {
+        "htmPath": "chm-extract/盛夏.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-10-27_210337_409.png",
+        "imageIndex": 18,
+        "reviewedAgainstImage": true
+      },
+      "printedText": "玩家于此战场进行常规出牌可以均为暗置。\n位于此战场的玩家在发生战斗后，获得等同其于本回合打出的，且于战斗结束时仍保持暗置的暗置牌数+1的魔力。",
+      "cardFace": {
+        "printedReward": 2,
+        "eventSetIds": [
+          "event-set.midsummer"
+        ],
+        "applicableLocations": [
+          "miyama_town",
+          "shinto"
+        ]
+      },
+      "playTiming": {},
+      "playRequirements": [],
+      "abilities": []
+    }
+  ]
+}

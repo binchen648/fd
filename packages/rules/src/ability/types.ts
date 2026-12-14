@@ -840,7 +840,7 @@ export interface PlayCardAction { type: 'play_card'; cardInstanceId: string; fac
 export interface StageAttackCardAction { type: 'stage_attack_card'; cardInstanceId: string; faceDown?: boolean; declaredAttribute?: string }
 export interface ConfirmStagedAttackAction { type: 'confirm_staged_attack' }
 export interface CancelStagedAttackAction { type: 'cancel_staged_attack' }
-export interface ActivateAbilityAction { type: 'activate_ability'; cardInstanceId: string; abilityId: string; variableCosts?: { name: string; min: number; max: number }[] }
+export interface ActivateAbilityAction { type: 'activate_ability'; cardInstanceId: string; abilityId: string; variableCosts?: { name: string; min: number; max: number }[]; eventSource?: { locationId: string; name: string; attackInstanceId?: string } }
 export interface ChooseTargetAction { type: 'choose_target'; decisionId: string; candidates: string[]; min: number; max: number }
 export interface ResolveResponseAction { type: 'resolve_response'; windowId: string; cardInstanceId: string; abilityId: string }
 export interface DeclineWindowAction { type: 'decline_this_window'; windowId: string }
@@ -850,6 +850,8 @@ export interface DeployPlayerAction {
   terrainBid?: number;
   /** Highest bid the player may pay here (0 / absent when no hook applies). */
   maxTerrainBid?: number;
+  /** Additional mana charged by a current neutral event; recomputed on commit. */
+  entryManaCost?: number;
 }
 export interface NormalMoveAction { type: 'normal_move'; locationId: string; manaCost?: number }
 export interface UseRulerSealBindingAction { type:'use_ruler_seal_binding'; bindingId:string }

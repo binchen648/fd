@@ -5,9 +5,12 @@ import { WebSocket, WebSocketServer, type RawData } from 'ws';
 import { RoomStore } from './room-store';
 import {
   createMatchRoomHub,
+  DEFAULT_EVENT_POOL_ID,
+  listMatchEventPools,
   resolveMatchRoomId,
   type ClientRoomMessage,
   type CreateRoomHttpRequest,
+  type EventPoolsHttpResponse,
   type JoinRoomHttpRequest,
   type MatchRoomHub,
   type MatchRoom,
@@ -137,12 +140,17 @@ export function createMatchServer(input: { hub?: MatchRoomHub; stateFile?: strin
         sendJson(response, 200, { rooms: hub.listRooms() });
         return;
       }
+      if (request.method === 'GET' && requestUrl.pathname === '/event-pools') {
+        sendJson(response,200,{defaultEventPoolId:DEFAULT_EVENT_POOL_ID,eventPools:listMatchEventPools()} satisfies EventPoolsHttpResponse);
+        return;
+      }
       if (request.method === 'POST' && requestUrl.pathname === '/rooms') {
         const body = await readBody(request) as CreateRoomHttpRequest;
         assertStorage();
         const projection = hub.createRoom({
           roomId: resolveMatchRoomId(body),
           seed: body.seed ?? randomInt(1, 2 ** 32),
+          ...(body.eventPoolId !== undefined ? { eventPoolId: body.eventPoolId } : {}),
           ...(body.roomName ? { roomName: body.roomName } : {}),
           ...(body.emptySeats !== undefined ? { emptySeats: body.emptySeats } : {}),
           ...(body.hostClientId ? { hostClientId: body.hostClientId } : {}),
@@ -330,6 +338,10 @@ function handleClientMessage(hub: MatchRoomHub, roomId: string, clientId: string
   }
   if (message.type === 'client:manage_bot') {
     hub.manageBotSeat(roomId, clientId, message.action, message.seat);
+    return;
+  }
+  if (message.type === 'client:select_event_pool') {
+    hub.selectEventPool(roomId,clientId,message.eventPoolId);
     return;
   }
   if (message.type === 'client:start_draft') {

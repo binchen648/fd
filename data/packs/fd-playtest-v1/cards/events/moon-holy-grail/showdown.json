@@ -1,0 +1,26 @@
+{
+  "id": "event.moon_holy_grail.showdown",
+  "name": "一决雌雄",
+  "cardType": "event",
+  "printedReward": 3,
+  "applicableLocations": [
+    "deep_mountain",
+    "new_capital"
+  ],
+  "relatedEventSetIds": [
+    "event-set.moon_holy_grail"
+  ],
+  "printedText": "力量与魔术攻击于此战场获得+2威力。\n同时控制具有力量属性和另一张具有魔术属性攻击的玩家额外获得+4合计威力。",
+  "capability": {
+    "status": "FULL"
+  },
+  "source": {
+    "htmPath": "chm-extract/月之圣杯.htm",
+    "imagePath": "chm-extract/图包/ScreenShot_2025-10-27_205518_305.png",
+    "imageIndex": 5,
+    "reviewedAgainstImage": true
+  },
+  "timing": [
+    "battle"
+  ]
+}

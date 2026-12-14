@@ -1,0 +1,69 @@
+{
+  "schemaVersion": "fd-card-authoring-v1",
+  "archiveType": "event_rule_definition_archive",
+  "id": "event.moon_holy_grail.cheat_device.rules",
+  "name": "作弊器事件规则",
+  "cards": [
+    {
+      "id": "event.moon_holy_grail.cheat_device",
+      "name": "作弊器",
+      "cardType": "event",
+      "printedText": "局势牌不会禁止此战场宝具的使用。",
+      "source": {
+        "htmPath": "chm-extract/月之圣杯.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-10-27_205545_209.png",
+        "imageIndex": 8,
+        "reviewedAgainstImage": true
+      },
+      "cardFace": {
+        "eventSetIds": [
+          "event-set.moon_holy_grail"
+        ],
+        "applicableLocations": [
+          "miyama_town",
+          "shinto"
+        ],
+        "printedReward": 3
+      },
+      "playTiming": {},
+      "playRequirements": [],
+      "abilities": [
+        {
+          "id": "event.moon_holy_grail.cheat_device.noble-situation-ban-exception",
+          "kind": "passive",
+          "printedClause": "局势牌不会禁止此战场宝具的使用。",
+          "activation": {
+            "trigger": "while_active",
+            "eventController": "event_player"
+          },
+          "conditions": [],
+          "targets": [],
+          "ruleModifiers": [
+            {
+              "id": "event.moon_holy_grail.cheat_device.noble-situation-ban-exception.modifier",
+              "rule": "situation_play_forbid",
+              "operation": "ignore",
+              "scope": {
+                "subject": "controller",
+                "object": "attack_card",
+                "constraints": [
+                  {
+                    "type": "has_attribute",
+                    "attribute": "宝具"
+                  }
+                ]
+              }
+            }
+          ],
+          "lifecycle": {
+            "duration": "while_card_active",
+            "cleanup": "when_card_leaves_active_area"
+          },
+          "execution": {
+            "mode": "automatic"
+          }
+        }
+      ]
+    }
+  ]
+}

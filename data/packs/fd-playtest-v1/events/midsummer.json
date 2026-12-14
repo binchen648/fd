@@ -1,0 +1,35 @@
+{
+  "id": "event-set.midsummer",
+  "name": "盛夏",
+  "cardIds": [
+    "event.midsummer.light_to_sea",
+    "event.midsummer.ice_snow_warrior",
+    "event.midsummer.ice_thunder_fist",
+    "event.midsummer.cruise_date",
+    "event.midsummer.sea_flier",
+    "event.midsummer.seaside_corner_racer",
+    "event.midsummer.children_kingdom",
+    "event.midsummer.twin_tails",
+    "event.midsummer.like_a_bird",
+    "event.midsummer.happy_drive",
+    "event.midsummer.summer_enmatei",
+    "event.midsummer.pool_bar",
+    "event.midsummer.vast_ocean",
+    "event.midsummer.vast_ocean",
+    "event.midsummer.swift_writing",
+    "event.midsummer.my_favorite_saint",
+    "event.midsummer.round_table_beach",
+    "event.midsummer.angel_heart",
+    "event.midsummer.idle_rest",
+    "event.midsummer.idle_rest"
+  ],
+  "capability": {
+    "status": "FULL"
+  },
+  "source": {
+    "htmPath": "chm-extract/盛夏.htm",
+    "imagePath": "chm-extract/图包/ScreenShot_2025-10-27_210257_352.png",
+    "imageIndex": 0,
+    "reviewedAgainstImage": true
+  }
+}

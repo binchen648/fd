@@ -338,7 +338,7 @@ function planManaGrant(state: GameState, playerId: string, requestedAmount: numb
   const storageCap = runtime?.manaCaps[playerId] ?? 12;
   const blocked = !mordredRefund && (timedResourceSuppressed(state,'mana_gain',playerId) || runtime?.manaGainBlocked.includes(playerId) === true || isManaGainForbiddenByActiveSourceLocationAura(state, playerId) || isLocationResourceGainForbidden(state, playerId, 'mana'));
   const actual = blocked ? 0 : Math.min(cappedRequestAmount, Math.max(0, storageCap - before));
-  return { player, before, after:before + actual, effectiveRequest, cappedRequestAmount, storageOverflow:blocked ? 0 : cappedRequestAmount - actual, sourceCardId:options.sourceCardId };
+  return { player, before, after:before + actual, effectiveRequest, cappedRequestAmount, storageOverflow:blocked ? 0 : cappedRequestAmount - actual, sourceCardId:options.sourceCardId, source:options.source };
 }
 
 export function manaGrantHasEffect(state: GameState, playerId: string, amount: number): boolean {
@@ -385,6 +385,14 @@ function applyManaGrantPlan(state: GameState, playerId: string, requestedAmount:
     const ledger = runtime.manaGainedThisRound;
     if (ledger.round !== state.round.roundNumber) { ledger.round = state.round.roundNumber; ledger.byPlayer = {}; }
     ledger.byPlayer[playerId] = (ledger.byPlayer[playerId] ?? 0) + actualAmount;
+    const boardMana = plan.source === 'situation' || plan.source === 'event';
+    const packTracksBoardMana = boardMana && Object.values(runtime.pack.eventRules ?? {}).some(event=>
+      event.abilities.some(ability=>ability.ruleModifiers.some(modifier=>
+        (modifier.scope as {powerRule?:string}|undefined)?.powerRule==='board_mana_terrain_bonus')));
+    if (boardMana && packTracksBoardMana) runtime.events.push({
+      type:'board_mana_granted',roundNumber:state.round.roundNumber,playerId,visibility:playerId,resource:'mana',
+      delta:actualAmount,before,after,details:{source:plan.source},
+    });
     observeBeastManaGain(state,playerId,actualAmount,plan.sourceCardId);
   }
   if (runtime) applyStorageManaOverflowReactions(state,playerId,storageOverflow);

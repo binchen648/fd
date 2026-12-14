@@ -919,6 +919,11 @@ function eventCatalogFromContent(input: CompileInput, eventRules: Record<string,
       name: card.name,
       tags: [...new Set(tags)].sort(),
       eventSetIds: [...new Set(eventSetIds)].sort(),
+      // The typed rule replaces executable fragments, not the printed-text index
+      // used by neutral reveal consumers. Preserve the canonical print if present.
+      ...(withChallenge && result[card.id]?.mentionedAttackAttributes !== undefined
+        ? { mentionedAttackAttributes: result[card.id]!.mentionedAttackAttributes }
+        : {}),
       ...(Number.isFinite(face.printedReward) ? { printedReward: Number(face.printedReward) } : {}),
       ...(Array.isArray(face.applicableLocations) ? { applicableLocations: face.applicableLocations.filter((value): value is string => typeof value === 'string') } : {}),
     };

@@ -1,0 +1,193 @@
+{
+  "schemaVersion": "fd-card-authoring-v1",
+  "archiveType": "event_rule_definition_archive",
+  "id": "event.moon_holy_grail.close_quarters.rules",
+  "name": "短兵相接事件规则",
+  "cards": [
+    {
+      "id": "event.moon_holy_grail.close_quarters",
+      "name": "短兵相接",
+      "cardType": "event",
+      "printedText": "力量与敏捷攻击于此战场获得+2威力。\n同时控制具有力量属性和另一张具有敏捷属性攻击的玩家额外获得+4合计威力。",
+      "source": {
+        "htmPath": "chm-extract/月之圣杯.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-10-27_205435_568.png",
+        "imageIndex": 3,
+        "reviewedAgainstImage": true
+      },
+      "cardFace": {
+        "eventSetIds": [
+          "event-set.moon_holy_grail"
+        ],
+        "applicableLocations": [
+          "miyama_town",
+          "shinto"
+        ],
+        "printedReward": 3
+      },
+      "playTiming": {},
+      "playRequirements": [],
+      "abilities": [
+        {
+          "id": "event.moon_holy_grail.close_quarters.matching-attack-plus-two-once",
+          "kind": "passive",
+          "printedClause": "力量与敏捷攻击于此战场获得+2威力。",
+          "activation": {
+            "trigger": "while_active",
+            "eventController": "event_player"
+          },
+          "conditions": [],
+          "targets": [],
+          "ruleModifiers": [
+            {
+              "id": "event.moon_holy_grail.close_quarters.matching-attack-plus-two-once.modifier",
+              "rule": "attack.currentPower",
+              "operation": "add",
+              "value": 2,
+              "scope": {
+                "subject": "controller",
+                "object": "attack_card",
+                "constraints": [
+                  {
+                    "type": "or",
+                    "conditions": [
+                      {
+                        "type": "has_attribute",
+                        "attribute": "力量"
+                      },
+                      {
+                        "type": "has_attribute",
+                        "attribute": "敏捷"
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          ],
+          "lifecycle": {
+            "duration": "while_card_active",
+            "cleanup": "when_card_leaves_active_area"
+          },
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "event.moon_holy_grail.close_quarters.distinct-pair-total-plus-four",
+          "kind": "passive",
+          "printedClause": "同时控制具有力量属性和另一张具有敏捷属性攻击的玩家额外获得+4合计威力。",
+          "activation": {
+            "trigger": "while_active",
+            "eventController": "event_player"
+          },
+          "conditions": [
+            {
+              "type": "gt",
+              "left": {
+                "op": "count_cards",
+                "scope": "public_board",
+                "controller": "self",
+                "constraints": [
+                  {
+                    "type": "is_attack"
+                  },
+                  {
+                    "type": "card_active"
+                  },
+                  {
+                    "type": "in_zone",
+                    "zone": "attack_area"
+                  },
+                  {
+                    "type": "has_attribute",
+                    "attribute": "力量"
+                  }
+                ]
+              },
+              "right": 0
+            },
+            {
+              "type": "gt",
+              "left": {
+                "op": "count_cards",
+                "scope": "public_board",
+                "controller": "self",
+                "constraints": [
+                  {
+                    "type": "is_attack"
+                  },
+                  {
+                    "type": "card_active"
+                  },
+                  {
+                    "type": "in_zone",
+                    "zone": "attack_area"
+                  },
+                  {
+                    "type": "has_attribute",
+                    "attribute": "敏捷"
+                  }
+                ]
+              },
+              "right": 0
+            },
+            {
+              "type": "gt",
+              "left": {
+                "op": "count_cards",
+                "scope": "public_board",
+                "controller": "self",
+                "constraints": [
+                  {
+                    "type": "is_attack"
+                  },
+                  {
+                    "type": "card_active"
+                  },
+                  {
+                    "type": "in_zone",
+                    "zone": "attack_area"
+                  },
+                  {
+                    "type": "or",
+                    "conditions": [
+                      {
+                        "type": "has_attribute",
+                        "attribute": "力量"
+                      },
+                      {
+                        "type": "has_attribute",
+                        "attribute": "敏捷"
+                      }
+                    ]
+                  }
+                ]
+              },
+              "right": 1
+            }
+          ],
+          "targets": [],
+          "ruleModifiers": [
+            {
+              "id": "event.moon_holy_grail.close_quarters.distinct-pair-total-plus-four.modifier",
+              "rule": "battle.totalPower",
+              "operation": "add",
+              "value": 4,
+              "scope": {
+                "subject": "controller"
+              }
+            }
+          ],
+          "lifecycle": {
+            "duration": "while_card_active",
+            "cleanup": "when_card_leaves_active_area"
+          },
+          "execution": {
+            "mode": "automatic"
+          }
+        }
+      ]
+    }
+  ]
+}

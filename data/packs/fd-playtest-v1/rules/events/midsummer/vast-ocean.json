@@ -1,0 +1,33 @@
+{
+  "schemaVersion": "fd-card-authoring-v1",
+  "archiveType": "event_rule_definition_archive",
+  "id": "event.midsummer.vast_ocean.rules",
+  "name": "广阔海洋",
+  "cards": [
+    {
+      "id": "event.midsummer.vast_ocean",
+      "name": "广阔海洋",
+      "cardType": "event",
+      "printedText": "战果排名倒数第一者于此战场+4合计威力及作为唯一一名胜者获胜时获得的战果，倒数第二+3，倒数第三+2。",
+      "source": {
+        "htmPath": "chm-extract/盛夏.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-10-27_210343_353.png",
+        "imageIndex": 12,
+        "reviewedAgainstImage": true
+      },
+      "cardFace": {
+        "eventSetIds": [
+          "event-set.midsummer"
+        ],
+        "applicableLocations": [
+          "miyama_town",
+          "shinto"
+        ],
+        "printedReward": 2
+      },
+      "playTiming": {},
+      "playRequirements": [],
+      "abilities": []
+    }
+  ]
+}

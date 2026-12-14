@@ -1,5 +1,6 @@
 import type { GameState } from '../schema/game';
 import { recordFirstActivationRound } from './first-activation-value';
+import { recordAttackEntry } from './attack-entry-facts';
 
 /**
  * Finalize an independently validated logical-day stage join; the caller owns the
@@ -29,5 +30,6 @@ export function joinValidatedLogicalDayStage(
     throw new Error('Logical-day stage movement did not publish the joined card');
   state.abilityRuntime!.cardState[sourceId] = { ...prev, active: true, faceDown: false, playedRound, paidManaOnPlay: 0 };
   recordFirstActivationRound(state, sourceId);
+  recordAttackEntry(state,placed,'join');
   return true;
 }
