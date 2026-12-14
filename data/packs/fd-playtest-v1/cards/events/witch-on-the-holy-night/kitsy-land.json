@@ -1,0 +1,23 @@
+{
+  "id": "event.witch_on_the_holy_night.kitsy_land",
+  "name": "Kitsy Land",
+  "cardType": "event",
+  "printedReward": 2,
+  "applicableLocations": [
+    "deep_mountain",
+    "new_capital"
+  ],
+  "relatedEventSetIds": [
+    "event-set.witch_on_the_holy_night"
+  ],
+  "printedText": "魔力消耗为0的基础攻击于此战场禁止打出。\n玩家无法以移动进入或离开此地点。",
+  "capability": {
+    "status": "FULL"
+  },
+  "source": {
+    "htmPath": "chm-extract/魔法使之夜.htm",
+    "imagePath": "chm-extract/图包/ScreenShot_2025-10-27_205909_248.png",
+    "imageIndex": 16,
+    "reviewedAgainstImage": true
+  }
+}

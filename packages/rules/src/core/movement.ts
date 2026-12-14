@@ -6,6 +6,7 @@ import { workshopActive } from '../ability/taiga-stamps';
 import { commitAmakusaMana, quoteAmakusaMana, type AmakusaManaQuote } from '../ability/amakusa-mana-payment';
 import { debitAmakusaVoluntaryEntry, quoteAmakusaVoluntaryEntry } from '../ability/amakusa-voluntary-entry';
 import {groupLocation,groupedAt} from '../ability/moon-merge';
+import { neutralIntimidationEntryFee, planNeutralEventMovement, settleNeutralEventMovement } from '../ability/event-movement-effects';
 import { movementLockAt } from '../ability/movement-locks';
 import {releaseTerrain} from '../ability/terrain-state';
 import type { GameState } from "../schema/game";
@@ -40,6 +41,7 @@ export interface MovePlayerInput {
 export interface MovePlayerResult extends MovementResult {
   moved: boolean;
   manaSpent: number;
+  eventEntryManaSpent?: number;
   lastEntrySealSpent?: true;
   reason?:
     | "player_not_found"
@@ -127,15 +129,15 @@ export function movePlayer(state: GameState, input: MovePlayerInput, funding?:Am
 
   const entry=input.movementKind==='normal'?quoteAmakusaVoluntaryEntry(state,player.id,input.to,player.id):undefined;
   if(entry&&!entry.affordable)return failure(state,'insufficient_command_seals');
-  const manaSpent = input.movementKind === "normal"
-    ? calculateMovementCost(state, path)
-    : 0;
+  const ordinaryManaSpent=input.movementKind==="normal"?calculateMovementCost(state,path):0;
+  const eventEntryManaSpent=neutralIntimidationEntryFee(state,player.id,player.locationId,input.to);
+  const manaSpent=ordinaryManaSpent+eventEntryManaSpent;
 
-  const liveFunding=funding&&manaSpent>0&&input.movementKind==='normal'?quoteAmakusaMana(state,player.id):undefined;
+  const liveFunding=funding&&ordinaryManaSpent>0&&input.movementKind==='normal'?quoteAmakusaMana(state,player.id):undefined;
   const loan=liveFunding&&liveFunding.borrowerId===player.id&&liveFunding.leaderId===funding?.leaderId&&
     liveFunding.sourceId===funding.sourceId?liveFunding:undefined;
   const ownManaSpent=manaSpent-(loan?1:0);
-  if (input.movementKind === "normal" && player.mana < ownManaSpent) {
+  if (player.mana < ownManaSpent) {
     return failure(state, "insufficient_mana");
   }
 
@@ -156,6 +158,14 @@ export function movePlayer(state: GameState, input: MovePlayerInput, funding?:Am
     return failure(state, "destination_blocked");
   }
 
+  const eventMovement=planNeutralEventMovement(state,[{playerId:player.id,from:player.locationId,to:input.to}]);
+  // Quotes are pure. Any departure transfer or arrival snapshot is part of the returned movement transaction.
+  if(eventMovement.length){
+    const {abilityRuntime,...plain}=state;
+    const {pack,...runtime}=abilityRuntime!;
+    state={...structuredClone(plain),abilityRuntime:{...structuredClone(runtime),pack}};
+    settleNeutralEventMovement(state,eventMovement);
+  }
   const nextState: GameState = {
     ...state,
     ...((state as GameState & {modeState?:Record<string,unknown>}).modeState ? {modeState:structuredClone((state as GameState & {modeState?:Record<string,unknown>}).modeState)} : {}),
@@ -164,7 +174,7 @@ export function movePlayer(state: GameState, input: MovePlayerInput, funding?:Am
         ? {
             ...entry,
             locationId: input.to,
-            mana: input.movementKind === "normal" ? entry.mana - ownManaSpent : entry.mana,
+            mana: entry.mana - ownManaSpent,
           }
         : loan?.leaderId===entry.id ? {...entry} : entry,
     ),
@@ -197,6 +207,7 @@ export function movePlayer(state: GameState, input: MovePlayerInput, funding?:Am
     placedPlayerIds: [input.playerId],
     moved: true,
     manaSpent,
+    ...(eventEntryManaSpent?{eventEntryManaSpent}:{}),
   };
 }
 

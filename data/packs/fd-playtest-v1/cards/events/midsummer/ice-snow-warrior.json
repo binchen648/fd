@@ -1,0 +1,23 @@
+{
+  "id": "event.midsummer.ice_snow_warrior",
+  "name": "冰雪战士",
+  "cardType": "event",
+  "printedReward": 3,
+  "applicableLocations": [
+    "deep_mountain",
+    "new_capital"
+  ],
+  "relatedEventSetIds": [
+    "event-set.midsummer"
+  ],
+  "printedText": "力量攻击于此战场获得+2威力。若激活的局势牌不包含魔力为0的，改为+4威力。",
+  "capability": {
+    "status": "FULL"
+  },
+  "source": {
+    "htmPath": "chm-extract/盛夏.htm",
+    "imagePath": "chm-extract/图包/ScreenShot_2025-10-27_210326_312.png",
+    "imageIndex": 1,
+    "reviewedAgainstImage": true
+  }
+}

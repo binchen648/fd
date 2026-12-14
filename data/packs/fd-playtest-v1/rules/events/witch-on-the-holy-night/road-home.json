@@ -1,0 +1,63 @@
+{
+  "schemaVersion": "fd-card-authoring-v1",
+  "archiveType": "event_rule_definition_archive",
+  "id": "event.witch_on_the_holy_night.road_home.rules",
+  "name": "归家之路",
+  "cards": [
+    {
+      "id": "event.witch_on_the_holy_night.road_home",
+      "name": "归家之路",
+      "cardType": "event",
+      "printedText": "位于此战场的玩家计算战力时，无法将地利计入合计威力。",
+      "source": {
+        "htmPath": "chm-extract/魔法使之夜.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-10-27_205949_465.png",
+        "imageIndex": 7,
+        "reviewedAgainstImage": true
+      },
+      "cardFace": {
+        "eventSetIds": [
+          "event-set.witch_on_the_holy_night"
+        ],
+        "applicableLocations": [
+          "miyama_town",
+          "shinto"
+        ],
+        "printedReward": 3
+      },
+      "playTiming": {},
+      "playRequirements": [],
+      "abilities": [
+        {
+          "id": "event.witch_on_the_holy_night.road_home.omit-terrain-from-battle-total",
+          "kind": "passive",
+          "printedClause": "位于此战场的玩家计算战力时，无法将地利计入合计威力。",
+          "activation": {
+            "trigger": "while_active",
+            "eventController": "event_player"
+          },
+          "conditions": [],
+          "targets": [],
+          "ruleModifiers": [
+            {
+              "operation": "ignore",
+              "id": "event.witch_on_the_holy_night.road_home.omit-terrain-from-battle-total.modifier",
+              "rule": "battle.totalPower",
+              "scope": {
+                "powerRule": "terrain_bonus",
+                "subject": "controller"
+              }
+            }
+          ],
+          "lifecycle": {
+            "cleanup": "when_card_leaves_active_area",
+            "duration": "while_card_active"
+          },
+          "execution": {
+            "mode": "automatic"
+          }
+        }
+      ]
+    }
+  ]
+}

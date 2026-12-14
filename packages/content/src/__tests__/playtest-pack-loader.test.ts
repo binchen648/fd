@@ -224,10 +224,10 @@ describe('playtest pack loader', () => {
       loaded.manifest.servantFiles.length + (loaded.manifest.authoringServantFiles?.length ?? 0),
     );
     expect(loaded.masters).toHaveLength(30);
-    expect(loaded.eventSets).toHaveLength(1);
+    expect(loaded.eventSets).toHaveLength(4);
     expect(loaded.eventSets[0]!.cardIds).toHaveLength(20);
     expect(loaded.eventCards.filter(card => loaded.eventSets[0]!.cardIds.includes(card.id))).toHaveLength(18);
-    expect(loaded.eventCards).toHaveLength(26);
+    expect(loaded.eventCards).toHaveLength(70);
     expect(loaded.eventCards.filter(card => card.id.startsWith('event.civilization-ruins.')).map(card => card.id).sort()).toEqual([
       'event.civilization-ruins.city', 'event.civilization-ruins.harbor', 'event.civilization-ruins.temple',
     ]);

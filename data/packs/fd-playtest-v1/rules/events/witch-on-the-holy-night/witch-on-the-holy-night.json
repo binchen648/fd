@@ -1,0 +1,33 @@
+{
+  "schemaVersion": "fd-card-authoring-v1",
+  "archiveType": "event_rule_definition_archive",
+  "id": "event.witch_on_the_holy_night.witch_on_the_holy_night.rules",
+  "name": "魔法使之夜",
+  "cards": [
+    {
+      "id": "event.witch_on_the_holy_night.witch_on_the_holy_night",
+      "name": "魔法使之夜",
+      "cardType": "event",
+      "printedText": "战果排名倒数第一／二／三者于此战场获得+3／2／1点合计威力和3／2／1点基础地利，且战斗阶段开始时若此战场发生战斗，其获得3／2／1点魔力。",
+      "source": {
+        "htmPath": "chm-extract/魔法使之夜.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-10-27_205944_033.png",
+        "imageIndex": 1,
+        "reviewedAgainstImage": true
+      },
+      "cardFace": {
+        "printedReward": 4,
+        "eventSetIds": [
+          "event-set.witch_on_the_holy_night"
+        ],
+        "applicableLocations": [
+          "miyama_town",
+          "shinto"
+        ]
+      },
+      "playTiming": {},
+      "playRequirements": [],
+      "abilities": []
+    }
+  ]
+}

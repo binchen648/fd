@@ -1,0 +1,99 @@
+import type { GameState } from '../schema/game';
+import type { LocationId } from '../schema/location';
+import { activeExactEvents, POOL_BAR, SUMMER_ENMATEI } from './event-reward-routing';
+import { groupedAt } from './moon-merge';
+import { presentInExactField } from './alice-play-and-loss';
+import { akihaVictoryPointGain } from './akiha-red-vermilion';
+import { isLocationResourceGainForbidden, spendMana } from '../core/rule-overrides';
+
+const base='event.moon_holy_grail.';
+export const GUERRILLA_TACTICS=base+'guerrilla_tactics';
+export const MERGED_VORTEX=base+'merged_vortex';
+export const INTIMIDATION=base+'intimidation';
+export const GUERRILLA_STEAL=GUERRILLA_TACTICS+'.departure_steal';
+export const VORTEX_ENTRY_POWER=MERGED_VORTEX+'.entry_power';
+
+export function neutralEventVortexLocksExit(s:GameState,location:LocationId):boolean {
+  return activeExactEvents(s,location,MERGED_VORTEX).length>0;
+}
+
+export function neutralEventBansSpecialAttack(s:GameState,location:LocationId):boolean {
+  return [INTIMIDATION,POOL_BAR,SUMMER_ENMATEI].some(id=>activeExactEvents(s,location,id).length>0);
+}
+
+export function neutralIntimidationEntryFee(s:GameState,playerId:string,from:string|undefined,to:string|undefined):number {
+  if(!to||from===to||!s.abilityRuntime?.pack.eventRules?.[INTIMIDATION]||
+    (from&&groupedAt(s,from as LocationId,to as LocationId)))return 0;
+  const sources=activeExactEvents(s,to as LocationId,INTIMIDATION);
+  return sources.length?2*sources.length*realOpponents(s,to as LocationId,playerId).length:0;
+}
+
+export interface MovementLeg { playerId:string; from:string|undefined; to:string|undefined }
+type Transition =
+  | {kind:'steal';playerId:string;sourceId:string;victimIds:string[]}
+  | {kind:'power';playerId:string;sourceId:string;amount:number};
+
+function realOpponents(s:GameState,field:LocationId,actor:string):string[] {
+  const group=s.map.locations.filter(l=>groupedAt(s,l.id,field)).map(l=>l.id);
+  return s.players.filter(p=>p.id!==actor&&p.status==='active'&&
+    group.some(id=>presentInExactField(s,p.id,p.locationId,id))).map(p=>p.id);
+}
+
+/** Snapshot all legs against the same pre-movement positions, including simultaneous swaps. */
+export function planNeutralEventMovement(s:GameState,legs:readonly MovementLeg[]):Transition[] {
+  const r=s.abilityRuntime;
+  if(!r||r.preventEffects||(!r.pack.eventRules?.[GUERRILLA_TACTICS]&&!r.pack.eventRules?.[MERGED_VORTEX]))return [];
+  return legs.flatMap(({playerId,from,to}):Transition[]=>{
+    if(!from||!to||from===to||groupedAt(s,from as LocationId,to as LocationId)||
+      !s.players.some(p=>p.id===playerId&&p.status==='active'&&p.locationId===from))return [];
+    const leaving=activeExactEvents(s,from as LocationId,GUERRILLA_TACTICS);
+    const entering=activeExactEvents(s,to as LocationId,MERGED_VORTEX);
+    const victims=leaving.length?realOpponents(s,from as LocationId,playerId):[];
+    const amount=entering.length?realOpponents(s,to as LocationId,playerId).length:0;
+    return [...(victims.length?leaving.map(p=>({kind:'steal' as const,playerId,sourceId:p.ruleInstanceId!,victimIds:victims})):[]),
+      ...(amount?entering.map(p=>({kind:'power' as const,playerId,sourceId:p.ruleInstanceId!,amount})):[])];
+  });
+}
+
+/** Call only in a movement transaction after legality passes and before any location is changed. */
+export function settleNeutralEventMovement(s:GameState,rows:readonly Transition[]):void {
+  const r=s.abilityRuntime;
+  if(!r||!rows.length)return;
+  for(const row of rows){
+    if(row.kind==='power'){
+      if(r.roundTotalPowerAdjustments.round!==s.round.roundNumber)throw new Error('Neutral event movement power ledger is stale');
+      const by=r.roundTotalPowerAdjustments.byPlayer;
+      by[row.playerId]=(by[row.playerId]??0)+row.amount;
+      r.events.push({type:'neutral_event_move_power_added',playerId:row.playerId,sourceCardId:row.sourceId,abilityId:VORTEX_ENTRY_POWER,delta:row.amount});
+      continue;
+    }
+    const actor=s.players.find(p=>p.id===row.playerId);
+    if(!actor)continue;
+    for(const id of row.victimIds){
+      const victim=s.players.find(p=>p.id===id);
+      if(!victim||victim.vp<=0)continue;
+      const before=victim.vp;
+      victim.vp-=1;
+      r.events.push({type:'victory_points_adjusted',playerId:id,sourceCardId:row.sourceId,abilityId:GUERRILLA_STEAL,
+        resource:'victory_points',before,after:victim.vp,delta:-1});
+      if(isLocationResourceGainForbidden(s,actor.id,'vp'))continue;
+      const gained=akihaVictoryPointGain(s,actor.id,1), actorBefore=actor.vp;
+      actor.vp+=gained;
+      r.events.push({type:'victory_points_adjusted',playerId:actor.id,sourceCardId:row.sourceId,abilityId:GUERRILLA_STEAL,
+        resource:'victory_points',before:actorBefore,after:actor.vp,delta:gained,requestedDelta:1});
+    }
+  }
+}
+
+export function applyNeutralEventLegs(s:GameState,legs:readonly MovementLeg[]):boolean {
+  const fees=new Map<string,number>();
+  for(const leg of legs){
+    const fee=neutralIntimidationEntryFee(s,leg.playerId,leg.from,leg.to);
+    if(fee)fees.set(leg.playerId,(fees.get(leg.playerId)??0)+fee);
+  }
+  if([...fees].some(([id,fee])=>(s.players.find(p=>p.id===id)?.mana??-1)<fee))return false;
+  const rows=planNeutralEventMovement(s,legs);
+  for(const [id,fee] of fees)spendMana(s,id,fee);
+  settleNeutralEventMovement(s,rows);
+  return true;
+}

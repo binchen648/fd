@@ -1,4 +1,6 @@
 import contentLibrary from '../../../../data/generated/fd-playtest-v1.content-library.json';
+import { neutralEventVortexLocksExit } from './event-movement-effects';
+import type { LocationId } from '../schema/location';
 import type { GameState } from '../schema/game';
 import {indiaTownLocked} from './peperoncino-era-cycle';
 
@@ -46,7 +48,7 @@ export function movementLockAt(state: GameState, locationId: string | undefined,
   const mode = (state as GameState & { modeState?: { closedLocations?: unknown } }).modeState;
   // Situation deployment/entry bans do not prevent a player already there from leaving.
   let blocksEntry = Array.isArray(mode?.closedLocations) && mode.closedLocations.includes(locationId);
-  let blocksExit = indiaTownLocked(state,playerId,locationId);
+  let blocksExit = indiaTownLocked(state,playerId,locationId) || neutralEventVortexLocksExit(state,locationId as LocationId);
   for (const lock of movementLocks(state)) {
     if (lock.locationId !== locationId) continue;
     blocksEntry ||= lock.blocksEntry === true;

@@ -1,5 +1,9 @@
 import {
   createMatchSession,
+  DEFAULT_EVENT_POOL_ID,
+  listMatchEventPools,
+  validateMatchEventPoolId,
+  type MatchEventPoolSummary,
   listPlayableStartingMasterIds,
   listPlayableStartingServantIds,
   restoreMatchSession,
@@ -105,6 +109,8 @@ export interface MatchRoomProjection {
   seats: RoomSeat[];
   draft?: RoomDraftProjection | null;
   match: MatchClientState | null;
+  /** Always provided by new servers; optional for legacy client fixtures. */
+  eventPool?: {selectedId:string; editable:boolean; options:MatchEventPoolSummary[]};
 }
 
 export interface MatchRoomSnapshot {
@@ -113,6 +119,7 @@ export interface MatchRoomSnapshot {
   roomName?: string;
   hostClientId: string;
   seed: number;
+  eventPoolId?: string;
   status: RoomStatus;
   clients: PersistedRoomClient[];
   seats: RoomSeat[];
@@ -182,6 +189,7 @@ export class MatchRoom {
   readonly roomId: string;
   readonly roomName: string;
   readonly seed: number;
+  private selectedEventPoolId: string;
   hostClientId: string;
   status: RoomStatus = 'lobby';
   clients: RoomClient[];
@@ -204,6 +212,7 @@ export class MatchRoom {
   constructor(config: MatchRoomConfig = {}) {
     this.roomId = resolveMatchRoomId(config);
     this.seed = config.seed ?? 20260904;
+    this.selectedEventPoolId = validateMatchEventPoolId(config.eventPoolId === undefined ? DEFAULT_EVENT_POOL_ID : config.eventPoolId);
     if (config.startingMasterIds !== undefined) validateStartingMasterIds(config.startingMasterIds);
     if (config.startingServantIds !== undefined) validateStartingServantIds(config.startingServantIds);
     this.startingMasterIds = config.startingMasterIds?.slice();
@@ -443,6 +452,12 @@ export class MatchRoom {
     }
   }
 
+  selectEventPool(clientId: string, eventPoolId: unknown): void {
+    this.requireHost(clientId);
+    if (this.status !== 'lobby') throw new Error('Event pool is locked once the draft or match starts');
+    this.selectedEventPoolId = validateMatchEventPoolId(eventPoolId);
+  }
+
   pickDraftMaster(clientId: string, masterId: string): void {
     if (this.status !== 'draft' || !this.draftState) throw new Error('Room is not in draft phase');
     this.requireClient(clientId);
@@ -509,6 +524,7 @@ export class MatchRoom {
     const primaryHuman = humanPlayerIds[0] ?? 'p1';
     this.session = createMatchSession({
       seed: this.seed,
+      eventPoolId: this.selectedEventPoolId,
       ...(this.startingMasterIds ? { startingMasterIds: this.startingMasterIds } : {}),
       ...(this.startingServantIds ? { startingServantIds: this.startingServantIds } : {}),
       ...(this.preserveRosterOrder ? { preserveRosterOrder: true } : {}),
@@ -663,6 +679,7 @@ export class MatchRoom {
       clients: this.clients.map(({ id, displayName, role, connected }) => ({ id, displayName, role, connected })),
       seats: structuredClone(this.seats),
       draft: draftProjection,
+      eventPool: { selectedId: this.selectedEventPoolId, editable: this.status === 'lobby' && clientId === this.hostClientId, options: listMatchEventPools() },
       match: this.session ? this.session.projectToClientState(viewerId) : null,
     };
   }
@@ -682,6 +699,7 @@ export class MatchRoom {
       roomName: this.roomName,
       hostClientId: this.hostClientId,
       seed: this.seed,
+      ...(this.selectedEventPoolId !== DEFAULT_EVENT_POOL_ID ? {eventPoolId:this.selectedEventPoolId} : {}),
       status: this.status,
       clients: this.clients.map(client => ({ ...client, reconnectToken: this.getIssuedCredential(client.id) })),
       seats: structuredClone(this.seats),
@@ -795,6 +813,7 @@ export function restoreMatchRoom(
     roomId: snapshot.roomId,
     ...(snapshot.roomName ? { roomName: snapshot.roomName } : {}),
     seed: snapshot.seed,
+    ...(snapshot.eventPoolId !== undefined ? {eventPoolId:snapshot.eventPoolId} : {}),
     ...(snapshot.startingMasterIds !== undefined ? { startingMasterIds: snapshot.startingMasterIds } : {}),
     ...(snapshot.startingServantIds !== undefined ? { startingServantIds: snapshot.startingServantIds } : {}),
     ...(snapshot.preserveRosterOrder ? { preserveRosterOrder: true } : {}),
@@ -807,6 +826,9 @@ export function restoreMatchRoom(
   const restoredSession = snapshot.session
     ? restoreMatchSession(snapshot.session, persistenceContext, false, inputSource)
     : undefined;
+  if (restoredSession && restoredSession.eventPoolId !== (snapshot.eventPoolId ?? DEFAULT_EVENT_POOL_ID)) {
+    throw new Error('Restored event pool does not match the authenticated match selection');
+  }
   if (restoredSession && snapshot.startingMasterIds !== undefined) {
     const selected = new Set(snapshot.startingMasterIds);
     // Restore has already authenticated the current session logs. The opening

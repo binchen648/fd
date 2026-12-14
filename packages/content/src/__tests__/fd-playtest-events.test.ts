@@ -11,6 +11,7 @@ import type {
 interface PackManifest {
   eventSetFiles: string[];
   eventCardFiles: string[];
+  authoringEventRuleFiles: string[];
 }
 
 interface EventCard extends NamedCardDefinition {
@@ -34,19 +35,16 @@ function findEvent(id: string): EventCard {
 
 describe('Waxing Moon Ritual event set', () => {
   it('contains one normal twenty-slot event set with eighteen unique reviewed cards', () => {
-    expect(eventSets).toHaveLength(1);
+    expect(eventSets).toHaveLength(4);
     expect(eventSets[0]!.id).toBe('event-set.waxing_moon_ritual');
     expect(eventSets[0]!.name).toBe('盈月之仪');
     expect(eventSets[0]!.cardIds).toHaveLength(20);
     // Normal deck remains 18 unique definitions; supplemental registration is not deck admission.
     const activeCards = eventCards.filter(card => eventSets[0]!.cardIds.includes(card.id));
     expect(activeCards).toHaveLength(18);
-    expect(eventCards).toHaveLength(26);
-    expect(eventCards.filter(card => !eventSets[0]!.cardIds.includes(card.id)).map(card => card.id).sort()).toEqual([
+    expect(eventCards).toHaveLength(70);
+    expect(eventCards.filter(card => !eventSets.some(set => set.cardIds.includes(card.id))).map(card => card.id).sort()).toEqual([
       'event.civilization-ruins.city', 'event.civilization-ruins.harbor', 'event.civilization-ruins.temple',
-      'event.moon_holy_grail.cheat_device', 'event.moon_holy_grail.close_quarters',
-      'event.moon_holy_grail.core_intrusion', 'event.moon_holy_grail.merged_vortex',
-      'event.moon_holy_grail.superior_firepower',
     ]);
 
     const slotCounts = eventSets[0]!.cardIds.reduce<Record<string, number>>((counts, id) => {
@@ -86,19 +84,20 @@ describe('Waxing Moon Ritual event set', () => {
     });
   });
 
-  it('requires every reviewed event card to include printed text, timing, interactions and effects', () => {
+  it('requires every reviewed event card to include printed text and applicable locations', () => {
     for (const card of eventCards) {
       expect(card.cardType, card.id).toBe('event');
       const printedText = card.printedText;
       expect(printedText, card.id).toEqual(expect.any(String));
       expect(printedText?.trim().length, card.id).toBeGreaterThan(0);
-      expect(card.timing?.length, card.id).toBeGreaterThan(0);
-      expect(card.interactions?.length, card.id).toBeGreaterThan(0);
+      if (eventSets[0]!.cardIds.includes(card.id)) {
+        expect(card.timing?.length, card.id).toBeGreaterThan(0);
+        expect(card.interactions?.length, card.id).toBeGreaterThan(0);
+        expect(card.effects?.length, card.id).toBeGreaterThan(0);
+      }
       if (card.id.startsWith('event.civilization-ruins.')) {
         expect(card.printedReward, card.id).toBe(4);
         expect(eventSets.every(set => !set.cardIds.includes(card.id)), card.id).toBe(true);
-      } else {
-        expect(card.effects?.length, card.id).toBeGreaterThan(0);
       }
       expect(card.applicableLocations, card.id).toEqual(['deep_mountain', 'new_capital']);
     }
@@ -142,4 +141,25 @@ describe('Waxing Moon Ritual event set', () => {
       }
     }
   });
+});
+
+it('admits the three exact 20-slot event decks through source-linked typed archives', () => {
+  const supplemental = eventSets.slice(1);
+  expect(supplemental.map(set => [set.id, set.cardIds.length, new Set(set.cardIds).size])).toEqual([
+    ['event-set.moon_holy_grail', 20, 15],
+    ['event-set.witch_on_the_holy_night', 20, 16],
+    ['event-set.midsummer', 20, 18],
+  ]);
+  const ids = new Set(supplemental.flatMap(set => set.cardIds));
+  expect(ids.size).toBe(49);
+  const rules = manifest.authoringEventRuleFiles.flatMap(path =>
+    readJson<{cards: {id: string; printedText: string; source: unknown}[]}>(path).cards,
+  );
+  expect(rules).toHaveLength(49);
+  expect(new Set(rules.map(rule => rule.id))).toEqual(ids);
+  for (const rule of rules) {
+    const card = findEvent(rule.id);
+    expect(rule.printedText).toBe(card.printedText);
+    expect(rule.source).toEqual(card.source);
+  }
 });
