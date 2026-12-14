@@ -6,6 +6,7 @@ import {
   type MatchRoomConfig,
   type MatchRoomProjection,
   type MatchRoomSnapshot,
+  type RoomDirectoryEntry,
 } from './match-room';
 import type { AbilityCommand, DispatchResult } from './ability/types';
 import type { MatchSnapshotInputSource } from './match-session';
@@ -19,7 +20,20 @@ export interface MatchRoomHubSnapshot {
 export interface MatchRoomHubEvent {
   roomId: string;
   version: number;
-  type: 'room_created' | 'client_joined' | 'seat_selected' | 'match_started' | 'command_dispatched' | 'client_disconnected' | 'client_reconnected' | 'directive_consumed' | 'replay_restored' | 'room_restored';
+  type:
+    | 'room_created'
+    | 'client_joined'
+    | 'seat_selected'
+    | 'seat_updated'
+    | 'draft_started'
+    | 'draft_updated'
+    | 'match_started'
+    | 'command_dispatched'
+    | 'client_disconnected'
+    | 'client_reconnected'
+    | 'directive_consumed'
+    | 'replay_restored'
+    | 'room_restored';
 }
 
 export class MatchRoomHub {
@@ -45,6 +59,10 @@ export class MatchRoomHub {
     return this.rooms.has(roomId);
   }
 
+  listRooms(): RoomDirectoryEntry[] {
+    return [...this.rooms.values()].map((room) => room.getDirectoryEntry());
+  }
+
   joinRoom(roomId: string, input: Parameters<MatchRoom['joinRoom']>[0]): MatchRoomProjection {
     const room = this.getRoom(roomId);
     room.joinRoom(input);
@@ -57,6 +75,63 @@ export class MatchRoomHub {
     room.selectSeat(clientId, seatNumber);
     this.bump(roomId, 'seat_selected');
     return room.getProjection(clientId);
+  }
+
+  leaveSeat(roomId: string, clientId: string): MatchRoomProjection {
+    const room = this.getRoom(roomId);
+    room.leaveSeat(clientId);
+    this.bump(roomId, 'seat_updated');
+    return room.getProjection(clientId);
+  }
+
+  setSeatReady(roomId: string, clientId: string, ready: boolean): MatchRoomProjection {
+    const room = this.getRoom(roomId);
+    room.setSeatReady(clientId, ready);
+    this.bump(roomId, 'seat_updated');
+    return room.getProjection(clientId);
+  }
+
+  manageBotSeat(roomId: string, clientId: string, action: 'add' | 'remove' | 'fill_all', seatNumber?: number): MatchRoomProjection {
+    const room = this.getRoom(roomId);
+    room.manageBotSeat(clientId, action, seatNumber);
+    this.bump(roomId, 'seat_updated');
+    return room.getProjection(clientId);
+  }
+
+  startDraft(
+    roomId: string,
+    clientId: string,
+    options?: { masterChoiceCount?: number; servantChoiceCount?: number; durationMs?: number },
+  ): MatchRoomProjection {
+    const room = this.getRoom(roomId);
+    room.startDraft(clientId, options);
+    this.bump(roomId, room.status === 'running' ? 'match_started' : 'draft_started');
+    return room.getProjection(clientId);
+  }
+
+  pickDraftMaster(roomId: string, clientId: string, masterId: string): MatchRoomProjection {
+    const room = this.getRoom(roomId);
+    room.pickDraftMaster(clientId, masterId);
+    this.bump(roomId, 'draft_updated');
+    return room.getProjection(clientId);
+  }
+
+  pickDraftServant(roomId: string, clientId: string, servantId: string): MatchRoomProjection {
+    const room = this.getRoom(roomId);
+    room.pickDraftServant(clientId, servantId);
+    this.bump(roomId, room.status === 'running' ? 'match_started' : 'draft_updated');
+    return room.getProjection(clientId);
+  }
+
+  sweepExpiredDrafts(now = Date.now()): string[] {
+    const transitioned: string[] = [];
+    for (const [roomId, room] of this.rooms) {
+      if (room.autoLockExpiredDraft(now)) {
+        this.bump(roomId, 'match_started');
+        transitioned.push(roomId);
+      }
+    }
+    return transitioned;
   }
 
   startMatch(roomId: string, clientId: string): MatchRoomProjection {

@@ -1,17 +1,23 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { FdImage } from '../../components/FdImage';
-import { resolveCardImageUrl, resolveEntityImageUrl } from '../../state/fd-asset-registry';
-import { createRemoteRoom, joinRemoteRoom } from '../../state/match-room-client';
-import { V3LiveRuntimeTable } from '../v3/V3LiveRuntimeTable';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  loadCompiledCandidatePool,
-  validateSevenSeatRoster,
-  type RosterCandidateEntry,
-  type SeatRosterAssignment,
-} from '../v3/sandbox/roster-candidate-pool';
+  createMatchRoom,
+  type MatchRoom,
+  type MatchRoomProjection,
+  type RoomDirectoryEntry,
+} from '@fd/rules/match-room';
+import {
+  RemoteMatchRoomClient,
+  createRemoteRoom,
+  joinRemoteRoom,
+  listRemoteRooms,
+} from '../../state/match-room-client';
+import { V3LiveRuntimeTable } from '../v3/V3LiveRuntimeTable';
+import { loadCompiledCandidatePool } from '../v3/sandbox/roster-candidate-pool';
 import { PeripheralPhaserStage } from './PeripheralPhaserStage';
 import { PeripheralCodexPage } from './PeripheralCodexPage';
 import { PeripheralSettingsPage } from './PeripheralSettingsPage';
+import { PeripheralDraftPage } from './PeripheralDraftPage';
+import { PeripheralLoadingHallPage } from './PeripheralLoadingHallPage';
 import {
   loadPeripheralSettings,
   resolvePublicAssetUrl,
@@ -22,32 +28,32 @@ import {
 } from './peripheral-store';
 import './peripheral-ui.css';
 
-interface LocalRoomDescriptor {
-  roomId: string;
-  name: string;
-  mode: 'local_7p' | 'remote_7p';
-  mapName: string;
-  hostName: string;
-  status: 'preparing' | 'playing';
-  seats: SeatRosterAssignment[];
-  readySeats: number[];
+function toWsBaseUrl(httpUrl: string): string {
+  const trimmed = httpUrl.trim().replace(/\/$/, '');
+  if (trimmed.startsWith('https://')) return `wss://${trimmed.slice('https://'.length)}`;
+  if (trimmed.startsWith('http://')) return `ws://${trimmed.slice('http://'.length)}`;
+  return trimmed;
 }
 
-function createInitialLocalSeats(
-  masters: readonly RosterCandidateEntry[],
-  servants: readonly RosterCandidateEntry[],
-): SeatRosterAssignment[] {
-  return Array.from({ length: 7 }, (_, i) => ({
-    seat: i + 1,
-    masterId: masters[i]?.id ?? '',
-    servantId: servants[i]?.id ?? '',
-  }));
+function defaultServerBaseUrl(): string {
+  if (typeof window === 'undefined') return 'http://127.0.0.1:8787';
+  const params = new URLSearchParams(window.location.search);
+  return params.get('server') || 'http://127.0.0.1:8787';
+}
+
+function statusLabelZh(status: RoomDirectoryEntry['status']): string {
+  if (status === 'draft') return '抽卡选人中';
+  if (status === 'running') return '对局中';
+  if (status === 'ended') return '已结束';
+  return '等待加入';
 }
 
 /**
  * FD Peripheral UI (`?prototype=peripheral-ui`)
- * Complete P1–P8 Web Game Peripheral Shell powered by Phaser 4 Atmospheric Stage + React HUD.
- * Flows seamlessly into real 7-player `V3LiveRuntimeTable` without modifying Runtime/Rules.
+ * Powered by Phaser 4 Atmospheric Stage + Real Authoritative MatchRoom (both Live WebSocket & Local MatchRoom).
+ * Zero mocked pre-filled rooms: starts at 1/7 empty seats, supports real multiplayer join/seat/ready/bot-fill,
+ * server-dealt disjoint 2-step Draft (Master 3-choose-1 -> Servant N-choose-1), 7-seat privacy-safe Loading Hall,
+ * and transitions directly into real V3LiveRuntimeTable (WebSocket or Local AI-driven MatchSession).
  */
 export function FdPeripheralApp() {
   const compiled = useMemo(() => loadCompiledCandidatePool(), []);
@@ -57,35 +63,24 @@ export function FdPeripheralApp() {
   const [transitioning, setTransitioning] = useState(false);
   const [loadingLabel, setLoadingLabel] = useState<string | null>(null);
 
-  // Lobby & Room Prep State (Local 7P + real Remote Create/Join API)
-  const [lobbyMode, setLobbyMode] = useState<'local_7p' | 'remote_7p'>('local_7p');
-  const [remoteServerUrl, setRemoteServerUrl] = useState('http://127.0.0.1:8787');
+  // Lobby state
+  const [lobbyMode, setLobbyMode] = useState<'remote_7p' | 'local_7p'>('remote_7p');
+  const [remoteServerUrl, setRemoteServerUrl] = useState<string>(() => defaultServerBaseUrl());
+  const [serverReachable, setServerReachable] = useState<'checking' | 'online' | 'offline'>('checking');
+  const [remoteRooms, setRemoteRooms] = useState<RoomDirectoryEntry[]>([]);
   const [playerNickname, setPlayerNickname] = useState('御主一号');
+  const [customRoomName, setCustomRoomName] = useState('');
   const [joinRoomCode, setJoinRoomCode] = useState('');
   const [lobbyNotice, setLobbyNotice] = useState<string | null>(null);
+  const [servantChoiceCount, setServantChoiceCount] = useState<number>(3);
 
-  const [activeRoom, setActiveRoom] = useState<LocalRoomDescriptor>(() => ({
-    roomId: 'FD-LOCAL-01',
-    name: '冬木市 · 本地七人圣杯战',
-    mode: 'local_7p',
-    mapName: '冬木标准战区（魔术工房 / 深山町 / 新都 / 侦察）',
-    hostName: '御主一号',
-    status: 'preparing',
-    seats: createInitialLocalSeats(compiled.masters, compiled.servants),
-    readySeats: [1, 2, 3, 4, 5, 6, 7],
-  }));
-
-  // P4 Character Select State
-  const [editingSeat, setEditingSeat] = useState<number>(1);
-  const [pickerTab, setPickerTab] = useState<'master' | 'servant'>('servant');
-  const [pickerSearch, setPickerSearch] = useState('');
-  const [focusedEntryId, setFocusedEntryId] = useState<string>(
-    compiled.servants[0]?.id ?? compiled.masters[0]?.id ?? '',
-  );
-
-  // P5 Contract Ritual State
-  const [contractPhase, setContractPhase] = useState<'idle' | 'summoning' | 'linked' | 'complete'>('idle');
-  const contractTimersRef = useRef<number[]>([]);
+  // Active room engine: EITHER a real local MatchRoom OR a real RemoteMatchRoomClient WebSocket
+  const localRoomRef = useRef<MatchRoom | null>(null);
+  const remoteClientRef = useRef<RemoteMatchRoomClient | null>(null);
+  const mountedRef = useRef<boolean>(true);
+  const [activeMode, setActiveMode] = useState<'local_7p' | 'remote_7p' | null>(null);
+  const [projection, setProjection] = useState<MatchRoomProjection | null>(null);
+  const [enteredTable, setEnteredTable] = useState<boolean>(false);
 
   // P8 Global Error & Confirm Modals
   const [globalError, setGlobalError] = useState<PeripheralGlobalErrorKind>(null);
@@ -100,140 +95,316 @@ export function FdPeripheralApp() {
     savePeripheralSettings(settings);
   }, [settings]);
 
+  const disconnectCurrentRoom = useCallback(() => {
+    remoteClientRef.current?.close();
+    remoteClientRef.current = null;
+    localRoomRef.current = null;
+    setActiveMode(null);
+    setProjection(null);
+    setEnteredTable(false);
+  }, []);
+
   useEffect(() => {
+    mountedRef.current = true;
     return () => {
-      for (const tid of contractTimersRef.current) window.clearTimeout(tid);
-      contractTimersRef.current = [];
+      mountedRef.current = false;
+      remoteClientRef.current?.close();
     };
   }, []);
 
-  const navigate = (next: PeripheralRoute) => {
-    if (next === route) return;
-    setPreviousRoute(route);
-    if (settings.reduceMotion) {
-      setRoute(next);
-      return;
+  const navigate = useCallback(
+    (next: PeripheralRoute) => {
+      if (next === route) return;
+      setPreviousRoute(route);
+      if (settings.reduceMotion) {
+        setRoute(next);
+        return;
+      }
+      setTransitioning(true);
+      window.setTimeout(() => {
+        setRoute(next);
+        window.setTimeout(() => setTransitioning(false), 160);
+      }, 140);
+    },
+    [route, settings.reduceMotion],
+  );
+
+  // Fetch real public rooms from GET /rooms when viewing Lobby in remote mode
+  const refreshRemoteRooms = useCallback(async () => {
+    if (lobbyMode !== 'remote_7p') return;
+    try {
+      const rooms = await listRemoteRooms(remoteServerUrl);
+      if (!mountedRef.current) return;
+      setRemoteRooms(rooms);
+      setServerReachable('online');
+    } catch {
+      if (!mountedRef.current) return;
+      setRemoteRooms([]);
+      setServerReachable('offline');
     }
-    setTransitioning(true);
-    window.setTimeout(() => {
-      setRoute(next);
-      window.setTimeout(() => setTransitioning(false), 160);
-    }, 140);
-  };
+  }, [lobbyMode, remoteServerUrl]);
 
-  // Start P5 Contract Ritual choreography -> live V3LiveRuntimeTable
-  const startContractRitual = () => {
-    for (const tid of contractTimersRef.current) window.clearTimeout(tid);
-    contractTimersRef.current = [];
-    setContractPhase('summoning');
-    navigate('contract');
+  useEffect(() => {
+    if (route !== 'lobby' || lobbyMode !== 'remote_7p') return undefined;
+    void refreshRemoteRooms();
+    const timer = window.setInterval(() => {
+      void refreshRemoteRooms();
+    }, 3000);
+    return () => window.clearInterval(timer);
+  }, [route, lobbyMode, refreshRemoteRooms]);
 
-    const scale = settings.reduceMotion ? 0.25 : 1 / (settings.animationSpeed || 1);
-    const t1 = window.setTimeout(() => setContractPhase('linked'), Math.round(900 * scale));
-    const t2 = window.setTimeout(() => setContractPhase('complete'), Math.round(1900 * scale));
-    const t3 = window.setTimeout(() => {
-      setActiveRoom((r) => ({ ...r, status: 'playing' }));
-      setRoute('playing');
-    }, Math.round(3000 * scale));
-    contractTimersRef.current = [t1, t2, t3];
-  };
+  // Synchronize route with authoritative room status (lobby -> draft -> loading -> playing)
+  useEffect(() => {
+    if (!projection) return;
+    if (projection.status === 'lobby' && (route === 'draft' || route === 'loading' || route === 'playing')) {
+      setRoute('room_prep');
+    } else if (projection.status === 'draft') {
+      const myStage = projection.draft?.myDraft?.stage;
+      if (myStage === 'pick_master' || myStage === 'pick_servant') {
+        if (route !== 'draft') setRoute('draft');
+      } else {
+        if (route !== 'loading') setRoute('loading');
+      }
+    } else if (projection.status === 'running') {
+      if (enteredTable) {
+        if (route !== 'playing') setRoute('playing');
+      } else if (route !== 'loading' && route !== 'playing') {
+        setRoute('loading');
+      }
+    }
+  }, [projection, route, enteredTable]);
 
-  const skipContractToMatch = () => {
-    for (const tid of contractTimersRef.current) window.clearTimeout(tid);
-    contractTimersRef.current = [];
-    setContractPhase('complete');
-    setActiveRoom((r) => ({ ...r, status: 'playing' }));
-    setRoute('playing');
-  };
+  // Local room draft deadline sweep
+  useEffect(() => {
+    if (activeMode !== 'local_7p' || projection?.status !== 'draft') return undefined;
+    const id = window.setInterval(() => {
+      const room = localRoomRef.current;
+      if (!room) return;
+      if (room.autoLockExpiredDraft(Date.now())) {
+        setProjection(room.getProjection(room.hostClientId));
+      }
+    }, 500);
+    return () => window.clearInterval(id);
+  }, [activeMode, projection?.status]);
 
-  // Real Remote Create / Join handlers (honest error classification on failure)
+  const attachRemoteSocket = useCallback(
+    (roomId: string, clientId: string, reconnectToken: string, initialProjection: MatchRoomProjection) => {
+      remoteClientRef.current?.close();
+      const client = new RemoteMatchRoomClient({
+        httpBaseUrl: remoteServerUrl,
+        wsBaseUrl: toWsBaseUrl(remoteServerUrl),
+        roomId,
+        clientId,
+        reconnectToken,
+      });
+      client.subscribe((msg) => {
+        if (msg.type === 'server:projection') {
+          setProjection(msg.projection);
+        } else if (msg.type === 'server:error') {
+          setLobbyNotice(`服务端提示：${msg.message}`);
+        }
+      });
+      client.connect();
+      remoteClientRef.current = client;
+      localRoomRef.current = null;
+      setActiveMode('remote_7p');
+      setEnteredTable(false);
+      setProjection(initialProjection);
+    },
+    [remoteServerUrl],
+  );
+
+  // Create real room (either real remote POST /rooms or real local MatchRoom with emptySeats: true)
   const handleCreateRoom = async () => {
     setLobbyNotice(null);
+    const nick = playerNickname.trim() || '御主一号';
+    const roomName = customRoomName.trim() || `${nick} 的七人圣杯战`;
+
     if (lobbyMode === 'local_7p') {
-      const code = `FD-LOCAL-${String(Math.floor(10 + Math.random() * 89))}`;
-      setActiveRoom({
-        roomId: code,
-        name: `${playerNickname || '御主'} 的七人圣杯战`,
-        mode: 'local_7p',
-        mapName: '冬木标准战区',
-        hostName: playerNickname || '御主一号',
-        status: 'preparing',
-        seats: createInitialLocalSeats(compiled.masters, compiled.servants),
-        readySeats: [1, 2, 3, 4, 5, 6, 7],
+      disconnectCurrentRoom();
+      const seed = Math.floor(100000 + Math.random() * 899999);
+      const roomId = `FD-LOCAL-${String(seed).slice(-4)}`;
+      const room = createMatchRoom({
+        roomId,
+        roomName,
+        emptySeats: true,
+        seed,
+        hostClientId: 'local-host',
+        hostName: nick,
       });
+      localRoomRef.current = room;
+      setActiveMode('local_7p');
+      setEnteredTable(false);
+      setProjection(room.getProjection('local-host'));
       navigate('room_prep');
       return;
     }
 
-    setLoadingLabel('正在连接远端房间服务器并创建七人房间…');
+    setLoadingLabel('正在连接联机服务器并创建真实七人房间…');
     try {
+      const hostClientId = `host-${Math.random().toString(36).slice(2, 8)}`;
+      const roomId = `FD-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
       const res = await createRemoteRoom(remoteServerUrl, {
-        displayName: playerNickname || '房主',
-        startingServantIds: activeRoom.seats.map((s) => s.servantId).filter(Boolean),
-      } as never);
+        roomId,
+        roomName,
+        emptySeats: true,
+        hostClientId,
+        hostName: nick,
+      });
       setLoadingLabel(null);
-      setActiveRoom((prev) => ({
-        ...prev,
-        roomId: res.roomId,
-        mode: 'remote_7p',
-        hostName: playerNickname || '房主',
-      }));
-      setLobbyNotice(`远端房间已创建：${res.roomId}`);
+      attachRemoteSocket(res.roomId, res.clientId, res.reconnectToken, res.projection);
+      setLobbyNotice(`已创建联机房间 ${res.roomId}，可复制房间号邀请其他玩家加入。`);
       navigate('room_prep');
     } catch {
       setLoadingLabel(null);
+      setServerReachable('offline');
       setGlobalError('disconnected');
     }
   };
 
-  const handleJoinRemoteByCode = async () => {
-    const code = joinRoomCode.trim();
+  // Join an existing remote room by roomId (either clicked from directory or typed manually)
+  const handleJoinRoom = async (targetRoomId?: string) => {
+    const code = (targetRoomId ?? joinRoomCode).trim();
     if (!code) {
       setLobbyNotice('请输入房间号。');
       return;
     }
-    if (code.toUpperCase() === activeRoom.roomId.toUpperCase()) {
-      navigate('room_prep');
-      return;
-    }
     if (lobbyMode === 'local_7p') {
+      if (localRoomRef.current && localRoomRef.current.roomId.toUpperCase() === code.toUpperCase()) {
+        navigate('room_prep');
+        return;
+      }
       setGlobalError('room_not_found');
       return;
     }
-    setLoadingLabel(`正在加入远端房间 ${code}…`);
+
+    setLoadingLabel(`正在加入联机房间 ${code}…`);
     try {
-      await joinRemoteRoom(remoteServerUrl, code, {
-        clientId: `client-${Math.random().toString(36).slice(2, 8)}`,
-        displayName: playerNickname || '玩家',
+      const clientId = `player-${Math.random().toString(36).slice(2, 8)}`;
+      const res = await joinRemoteRoom(remoteServerUrl, code, {
+        clientId,
+        displayName: playerNickname.trim() || '御主玩家',
         role: 'player',
       });
       setLoadingLabel(null);
-      setActiveRoom((prev) => ({ ...prev, roomId: code, mode: 'remote_7p' }));
+      attachRemoteSocket(res.roomId, res.clientId, res.reconnectToken, res.projection);
+      setLobbyNotice(`已加入房间 ${res.roomId}，请点击空席落座并准备。`);
       navigate('room_prep');
     } catch (err) {
       setLoadingLabel(null);
       const msg = err instanceof Error ? err.message.toLowerCase() : '';
       if (msg.includes('full')) setGlobalError('room_full');
-      else if (msg.includes('not found') || msg.includes('404')) setGlobalError('room_not_found');
-      else setGlobalError('disconnected');
+      else if (msg.includes('unknown room') || msg.includes('not found') || msg.includes('404')) {
+        setGlobalError('room_not_found');
+      } else {
+        setGlobalError('disconnected');
+      }
     }
   };
 
-  const compiledIdSet = useMemo(
-    () => new Set([...compiled.masters.map((m) => m.id), ...compiled.servants.map((s) => s.id)]),
-    [compiled],
-  );
-  const rosterValidation = useMemo(
-    () => validateSevenSeatRoster(activeRoom.seats, compiledIdSet),
-    [activeRoom.seats, compiledIdSet],
+  // Unified room action helpers (work identically on Local MatchRoom & Remote WebSocket!)
+  const sendRoomAction = useCallback(
+    (action: {
+      type: 'select_seat' | 'leave_seat' | 'set_ready' | 'manage_bot' | 'start_draft' | 'pick_master' | 'pick_servant';
+      seat?: number;
+      ready?: boolean;
+      botAction?: 'add' | 'remove' | 'fill_all';
+      masterId?: string;
+      servantId?: string;
+      servantChoiceCount?: number;
+    }) => {
+      setLobbyNotice(null);
+      if (activeMode === 'remote_7p' && remoteClientRef.current) {
+        const rc = remoteClientRef.current;
+        if (action.type === 'select_seat' && action.seat) rc.send({ type: 'client:select_seat', seat: action.seat });
+        else if (action.type === 'leave_seat') rc.send({ type: 'client:leave_seat' });
+        else if (action.type === 'set_ready') rc.send({ type: 'client:set_ready', ready: Boolean(action.ready) });
+        else if (action.type === 'manage_bot' && action.botAction) {
+          rc.send({ type: 'client:manage_bot', action: action.botAction, ...(action.seat ? { seat: action.seat } : {}) });
+        } else if (action.type === 'start_draft') {
+          rc.send({
+            type: 'client:start_draft',
+            masterChoiceCount: 3,
+            servantChoiceCount: action.servantChoiceCount ?? servantChoiceCount,
+            durationMs: 90_000,
+          });
+        } else if (action.type === 'pick_master' && action.masterId) {
+          rc.send({ type: 'client:draft_pick_master', masterId: action.masterId });
+        } else if (action.type === 'pick_servant' && action.servantId) {
+          rc.send({ type: 'client:draft_pick_servant', servantId: action.servantId });
+        }
+        return;
+      }
+
+      const room = localRoomRef.current;
+      if (!room) return;
+      const cid = room.hostClientId;
+      try {
+        if (action.type === 'select_seat' && action.seat) room.selectSeat(cid, action.seat);
+        else if (action.type === 'leave_seat') room.leaveSeat(cid);
+        else if (action.type === 'set_ready') room.setSeatReady(cid, Boolean(action.ready));
+        else if (action.type === 'manage_bot' && action.botAction) {
+          room.manageBotSeat(cid, action.botAction, action.seat);
+        } else if (action.type === 'start_draft') {
+          room.startDraft(cid, {
+            masterChoiceCount: 3,
+            servantChoiceCount: action.servantChoiceCount ?? servantChoiceCount,
+            durationMs: 90_000,
+          });
+        } else if (action.type === 'pick_master' && action.masterId) {
+          room.pickDraftMaster(cid, action.masterId);
+        } else if (action.type === 'pick_servant' && action.servantId) {
+          room.pickDraftServant(cid, action.servantId);
+        }
+        setProjection(room.getProjection(cid));
+      } catch (err) {
+        setLobbyNotice(err instanceof Error ? err.message : '操作失败');
+      }
+    },
+    [activeMode, servantChoiceCount],
   );
 
-  const seat1 = activeRoom.seats[0];
-  const seat1Master = compiled.masters.find((m) => m.id === seat1?.masterId) ?? compiled.masters[0];
-  const seat1Servant = compiled.servants.find((s) => s.id === seat1?.servantId) ?? compiled.servants[0];
+  const handleEnterLiveMatch = useCallback(() => {
+    setEnteredTable(true);
+    setRoute('playing');
+  }, []);
 
-  // Enter live V3LiveRuntimeTable cleanly when playing!
-  if (route === 'playing') {
+  // Derive finalized roster for Loading Hall / Local V3LiveRuntimeTable once match is running
+  const finalizedSeats = useMemo(() => {
+    if (!projection?.match) return undefined;
+    const viewerPlayerId = projection.viewer.playerId;
+    const finalizedServantId = (playerId: string): string | undefined => {
+      const mp = projection.match?.view.players.find((p) => p.id === playerId);
+      if (mp?.servantPackage?.id) return mp.servantPackage.id;
+      const ownCard = projection.match?.view.cards.find(
+        (c) => c.ownerPlayerId === playerId && typeof c.definitionId === 'string' && c.definitionId.startsWith('servant.'),
+      );
+      if (!ownCard?.definitionId) return undefined;
+      const m = ownCard.definitionId.match(/^(servant\.[^.]+)/);
+      return m?.[1];
+    };
+    return projection.seats.map((seat) => {
+      const mp = projection.match?.view.players.find((p) => p.id === seat.playerId);
+      const isViewer = seat.playerId === viewerPlayerId;
+      return {
+        seat: seat.seat,
+        playerId: seat.playerId,
+        displayName: seat.displayName,
+        controller: seat.controller,
+        masterId: mp?.masterCardId,
+        ownServantId: isViewer ? finalizedServantId(seat.playerId) : undefined,
+      };
+    });
+  }, [projection]);
+
+  // Enter live V3LiveRuntimeTable when playing!
+  if (route === 'playing' && projection) {
+    const isRemote = activeMode === 'remote_7p' && Boolean(remoteClientRef.current);
+    const localSession = localRoomRef.current?.session;
+    const localMasterIds = localSession?.pairings.map((p) => p.master.id);
+    const localServantIds = localSession?.pairings.map((p) => p.servant.id);
+    const localHumanSeats = projection.seats.filter((s) => s.controller === 'human').map((s) => s.seat);
+
     return (
       <div style={{ position: 'relative', width: '100vw', height: '100vh' }}>
         <div
@@ -256,6 +427,7 @@ export function FdPeripheralApp() {
                 confirmLabel: '返回大厅',
                 onConfirm: () => {
                   setConfirmModal(null);
+                  disconnectCurrentRoom();
                   setRoute('lobby');
                 },
               })
@@ -264,10 +436,22 @@ export function FdPeripheralApp() {
             返回大厅
           </button>
         </div>
-        <V3LiveRuntimeTable
-          initialStartingServantIds={activeRoom.seats.map((s) => s.servantId)}
-          sandboxMode
-        />
+
+        {isRemote ? (
+          <V3LiveRuntimeTable
+            remoteClient={remoteClientRef.current}
+            remoteProjection={projection}
+            sandboxMode={false}
+          />
+        ) : (
+          <V3LiveRuntimeTable
+            initialStartingMasterIds={localMasterIds}
+            initialStartingServantIds={localServantIds}
+            humanSeatNumbers={localHumanSeats.length > 0 ? localHumanSeats : [1]}
+            sandboxMode
+          />
+        )}
+
         {confirmModal && (
           <div className="fd-peri-modal-backdrop" role="dialog" aria-modal="true">
             <div className="fd-peri-modal" style={{ width: 'min(420px, 90vw)' }}>
@@ -293,7 +477,11 @@ export function FdPeripheralApp() {
   }
 
   const fallbackBgUrl = resolvePublicAssetUrl(
-    route === 'menu' ? '/assets/fd/peripheral/main-menu-bg.jpg' : '/assets/fd/peripheral/lobby-hall-bg.jpg',
+    route === 'menu'
+      ? '/assets/fd/peripheral/main-menu-bg.jpg'
+      : route === 'draft' || route === 'loading'
+        ? '/assets/fd/peripheral/draft-terrace-bg.jpg'
+        : '/assets/fd/peripheral/lobby-hall-bg.jpg',
   );
 
   const renderSidebar = () => (
@@ -306,8 +494,8 @@ export function FdPeripheralApp() {
         <nav className="fd-peri-sidebar__nav">
           <button
             type="button"
-            className={`fd-peri-nav-item ${route === 'lobby' || route === 'room_prep' || route === 'character_select' ? 'is-active' : ''}`}
-            onClick={() => navigate('lobby')}
+            className={`fd-peri-nav-item ${route === 'lobby' || route === 'room_prep' ? 'is-active' : ''}`}
+            onClick={() => navigate(projection && projection.status === 'lobby' ? 'room_prep' : 'lobby')}
           >
             ⚔ 联机大厅
           </button>
@@ -327,31 +515,19 @@ export function FdPeripheralApp() {
           </button>
         </nav>
       </div>
-      <button
-        type="button"
-        className="fd-peri-nav-item"
-        onClick={() => navigate('menu')}
-      >
+      <button type="button" className="fd-peri-nav-item" onClick={() => navigate('menu')}>
         ↩ 返回主菜单
       </button>
     </aside>
   );
 
-  const pickerPool = pickerTab === 'master' ? compiled.masters : compiled.servants;
-  const filteredPickerPool = pickerPool.filter((entry) => {
-    const q = pickerSearch.trim().toLowerCase();
-    if (!q) return true;
-    return entry.name.toLowerCase().includes(q) || entry.id.toLowerCase().includes(q);
-  });
-  const focusedEntry =
-    pickerPool.find((e) => e.id === focusedEntryId) ?? filteredPickerPool[0] ?? pickerPool[0];
-  const currentSeatAssignment = activeRoom.seats.find((s) => s.seat === editingSeat);
-  const takenIdsByOtherSeats = new Set(
-    activeRoom.seats
-      .filter((s) => s.seat !== editingSeat)
-      .map((s) => (pickerTab === 'master' ? s.masterId : s.servantId))
-      .filter(Boolean),
-  );
+  const mySeat = projection?.seats.find((s) => s.clientId === projection.viewer.clientId);
+  const occupiedCount = projection ? projection.seats.filter((s) => s.controller !== 'empty').length : 0;
+  const emptyCount = projection ? projection.seats.filter((s) => s.controller === 'empty').length : 0;
+  const allHumansReady = projection
+    ? projection.seats.every((s) => s.controller !== 'human' || s.ready !== false)
+    : false;
+  const canStartDraft = Boolean(projection?.viewer.isHost && occupiedCount === 7 && allHumansReady);
 
   return (
     <div
@@ -364,7 +540,7 @@ export function FdPeripheralApp() {
         route={route}
         reduceMotion={settings.reduceMotion}
         animationSpeed={settings.animationSpeed}
-        contractPhase={contractPhase}
+        draftStep={projection?.draft?.myDraft?.stage === 'pick_servant' ? 'servant' : 'master'}
       />
       <div className="fd-peri-vignette" />
 
@@ -391,25 +567,13 @@ export function FdPeripheralApp() {
                 </div>
 
                 <nav className="fd-peri-menu-nav" aria-label="主菜单核心入口">
-                  <button
-                    type="button"
-                    className="fd-peri-btn is-primary"
-                    onClick={() => navigate('lobby')}
-                  >
+                  <button type="button" className="fd-peri-btn is-primary" onClick={() => navigate('lobby')}>
                     ⚔ 开始游戏
                   </button>
-                  <button
-                    type="button"
-                    className="fd-peri-btn"
-                    onClick={() => navigate('codex')}
-                  >
+                  <button type="button" className="fd-peri-btn" onClick={() => navigate('codex')}>
                     📖 查看图鉴
                   </button>
-                  <button
-                    type="button"
-                    className="fd-peri-btn"
-                    onClick={() => navigate('settings')}
-                  >
+                  <button type="button" className="fd-peri-btn" onClick={() => navigate('settings')}>
                     ⚙ 设置
                   </button>
                   <button
@@ -435,25 +599,35 @@ export function FdPeripheralApp() {
               </div>
             </main>
             <footer className="fd-peri-menu-footer">
-              <span>FD Build v1.0 · Phaser 4 + A-Track Runtime</span>
+              <span>FD Build v1.0 · {compiled.masters.length} 御主 / {compiled.servants.length} 从者 · Phaser 4 + A-Track Runtime</span>
               <span className="fd-peri-conn-pill">
                 <span className="fd-peri-conn-dot" />
-                本地真机引擎就绪 · 远端联机可连接
+                真实联机协议 + 本地 AI 替身已就绪
               </span>
             </footer>
           </>
         )}
 
-        {/* P2: Lobby */}
+        {/* P2: Real Lobby (Live GET /rooms directory + Local MatchRoom) */}
         {route === 'lobby' && (
           <div className="fd-peri-hall-layout">
             {renderSidebar()}
             <main className="fd-peri-main" aria-label="联机大厅">
               <div className="fd-peri-header">
-                <h1 className="fd-peri-title">✦ 房间大厅 ✦</h1>
+                <h1 className="fd-peri-title">✦ 圣杯战争 · 房间大厅 ✦</h1>
                 <span className="fd-peri-conn-pill">
-                  <span className={`fd-peri-conn-dot ${lobbyMode === 'remote_7p' ? 'is-warn' : ''}`} />
-                  {lobbyMode === 'local_7p' ? '本地七人真机模式' : `远端联机 (${remoteServerUrl})`}
+                  <span
+                    className={`fd-peri-conn-dot ${
+                      lobbyMode === 'remote_7p' && serverReachable === 'offline' ? 'is-warn' : ''
+                    }`}
+                  />
+                  {lobbyMode === 'local_7p'
+                    ? '本地单人 / 替身模式（真实 MatchRoom）'
+                    : serverReachable === 'online'
+                      ? `联机服务器在线 (${remoteServerUrl})`
+                      : serverReachable === 'checking'
+                        ? `正在检测联机服务器 (${remoteServerUrl})…`
+                        : `联机服务器离线 (${remoteServerUrl})`}
                 </span>
               </div>
 
@@ -463,10 +637,13 @@ export function FdPeripheralApp() {
                     className="fd-peri-select"
                     aria-label="对局模式"
                     value={lobbyMode}
-                    onChange={(e) => setLobbyMode(e.target.value as 'local_7p' | 'remote_7p')}
+                    onChange={(e) => {
+                      setLobbyMode(e.target.value as 'local_7p' | 'remote_7p');
+                      setLobbyNotice(null);
+                    }}
                   >
-                    <option value="local_7p">圣杯战争（本地七人真机）</option>
-                    <option value="remote_7p">圣杯战争（远端联机服务器）</option>
+                    <option value="remote_7p">多人联机服务器（真实 WebSocket）</option>
+                    <option value="local_7p">本地单人 + AI 替身（离线真机）</option>
                   </select>
                   <input
                     type="text"
@@ -475,7 +652,16 @@ export function FdPeripheralApp() {
                     value={playerNickname}
                     onChange={(e) => setPlayerNickname(e.target.value)}
                     placeholder="御主昵称"
-                    style={{ width: 130 }}
+                    style={{ width: 120 }}
+                  />
+                  <input
+                    type="text"
+                    className="fd-peri-input"
+                    aria-label="房间名称"
+                    value={customRoomName}
+                    onChange={(e) => setCustomRoomName(e.target.value)}
+                    placeholder="自定义房间名（可选）"
+                    style={{ width: 165 }}
                   />
                   {lobbyMode === 'remote_7p' && (
                     <input
@@ -484,7 +670,7 @@ export function FdPeripheralApp() {
                       aria-label="远端服务器地址"
                       value={remoteServerUrl}
                       onChange={(e) => setRemoteServerUrl(e.target.value)}
-                      style={{ width: 190 }}
+                      style={{ width: 175 }}
                     />
                   )}
                 </div>
@@ -496,12 +682,12 @@ export function FdPeripheralApp() {
                     placeholder="输入房间号加入…"
                     value={joinRoomCode}
                     onChange={(e) => setJoinRoomCode(e.target.value)}
-                    style={{ width: 150 }}
+                    style={{ width: 145 }}
                   />
-                  <button type="button" className="fd-peri-btn is-sm" onClick={handleJoinRemoteByCode}>
+                  <button type="button" className="fd-peri-btn is-sm" onClick={() => void handleJoinRoom()}>
                     加入房间
                   </button>
-                  <button type="button" className="fd-peri-btn is-sm is-primary" onClick={handleCreateRoom}>
+                  <button type="button" className="fd-peri-btn is-sm is-primary" onClick={() => void handleCreateRoom()}>
                     + 创建房间
                   </button>
                 </div>
@@ -510,61 +696,106 @@ export function FdPeripheralApp() {
               {lobbyNotice && <div className="fd-peri-notice">{lobbyNotice}</div>}
 
               <div className="fd-peri-panel" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                <table className="fd-peri-room-table" aria-label="可用房间列表">
-                  <thead>
-                    <tr>
-                      <th>房间名 / 房间号</th>
-                      <th>模式与地图</th>
-                      <th>房主</th>
-                      <th>人数</th>
-                      <th>状态</th>
-                      <th>操作</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr>
-                      <td>
-                        <strong>{activeRoom.name}</strong>
-                        <div style={{ fontSize: 11, color: '#94a3b8' }}>{activeRoom.roomId}</div>
-                      </td>
-                      <td>标准七人战 · 冬木战区</td>
-                      <td>{activeRoom.hostName}</td>
-                      <td>7 / 7</td>
-                      <td>
-                        <span className="fd-peri-badge is-cyan">
-                          {activeRoom.status === 'playing' ? '对局中' : '准备中'}
-                        </span>
-                      </td>
-                      <td>
-                        <button
-                          type="button"
-                          className="fd-peri-btn is-sm is-primary"
-                          onClick={() => navigate('room_prep')}
-                        >
-                          进入房间
-                        </button>
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
-                <div style={{ fontSize: 11.5, color: 'rgba(203, 213, 225, 0.72)' }}>
-                  注：远端服务器当前支持真实 <code>POST /rooms</code> 创建与 <code>POST /rooms/:id/join</code> 按房间号加入；公共房间目录 <code>GET /rooms</code> 尚待后端补充，不展示虚假在线房间。
+                <div className="fd-peri-toolbar">
+                  <strong style={{ color: '#f4d892' }}>
+                    {lobbyMode === 'remote_7p' ? '当前在线公开房间（实时 GET /rooms）' : '本地房间'}
+                  </strong>
+                  {lobbyMode === 'remote_7p' && (
+                    <button type="button" className="fd-peri-btn is-sm" onClick={() => void refreshRemoteRooms()}>
+                      ↻ 刷新房间列表
+                    </button>
+                  )}
                 </div>
+
+                {lobbyMode === 'remote_7p' ? (
+                  remoteRooms.length > 0 ? (
+                    <table className="fd-peri-room-table" aria-label="可用房间列表">
+                      <thead>
+                        <tr>
+                          <th>房间名 / 房间号</th>
+                          <th>房主</th>
+                          <th>已入座</th>
+                          <th>状态</th>
+                          <th>操作</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {remoteRooms.map((room) => (
+                          <tr key={room.roomId}>
+                            <td>
+                              <strong>{room.roomName}</strong>
+                              <div style={{ fontSize: 11, color: '#94a3b8' }}>{room.roomId}</div>
+                            </td>
+                            <td>{room.hostName}</td>
+                            <td>
+                              {room.occupiedCount} / {room.maxSeats}（真人 {room.humanCount}）
+                            </td>
+                            <td>
+                              <span className={`fd-peri-badge ${room.status === 'lobby' ? 'is-cyan' : ''}`}>
+                                {statusLabelZh(room.status)}
+                              </span>
+                            </td>
+                            <td>
+                              <button
+                                type="button"
+                                className="fd-peri-btn is-sm is-primary"
+                                disabled={room.status !== 'lobby'}
+                                onClick={() => void handleJoinRoom(room.roomId)}
+                              >
+                                {room.status === 'lobby' ? '加入房间' : '已开局'}
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  ) : (
+                    <div style={{ padding: '24px 12px', textAlign: 'center', color: '#cbd5e1', fontSize: 13 }}>
+                      {serverReachable === 'offline' ? (
+                        <>
+                          <div>当前无法连接到联机服务器（<code>{remoteServerUrl}</code>）。</div>
+                          <div style={{ marginTop: 8, fontSize: 12, color: '#94a3b8' }}>
+                            请先启动 <code>npm run dev --workspace @fd/server</code>，或切换为「本地单人 + AI 替身」立即体验完整真实流程。
+                          </div>
+                        </>
+                      ) : (
+                        <div>当前服务器上暂无公开房间，点击右上角「+ 创建房间」即可建立真实 1/7 房间！</div>
+                      )}
+                    </div>
+                  )
+                ) : (
+                  <div style={{ padding: '20px 12px', textAlign: 'center', color: '#cbd5e1', fontSize: 13 }}>
+                    {localRoomRef.current ? (
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <div style={{ textAlign: 'left' }}>
+                          <strong style={{ color: '#f5dfb0' }}>{localRoomRef.current.roomName}</strong>
+                          <div style={{ fontSize: 11.5, color: '#94a3b8' }}>{localRoomRef.current.roomId}</div>
+                        </div>
+                        <button type="button" className="fd-peri-btn is-sm is-primary" onClick={() => navigate('room_prep')}>
+                          回到房间
+                        </button>
+                      </div>
+                    ) : (
+                      <div>本地模式下点击「+ 创建房间」将建立一个初始 1/7 的真实 MatchRoom，可在房间内自由添加 AI 替身并开始抽卡。</div>
+                    )}
+                  </div>
+                )}
               </div>
             </main>
           </div>
         )}
 
-        {/* P3: Room Preparation (7 Seats) */}
-        {route === 'room_prep' && (
+        {/* P3: Real Room Preparation (Starts at 1/7, real empty seats, real join/ready/AI bot fill) */}
+        {route === 'room_prep' && projection && (
           <div className="fd-peri-hall-layout">
             {renderSidebar()}
             <main className="fd-peri-main" aria-label="房间准备界面">
               <div className="fd-peri-header">
                 <div>
-                  <h1 className="fd-peri-title">{activeRoom.name}</h1>
+                  <h1 className="fd-peri-title">{projection.roomName ?? projection.roomId}</h1>
                   <span style={{ fontSize: 12, color: '#cbd5e1' }}>
-                    房间号：{activeRoom.roomId} · 房主：{activeRoom.hostName} · {activeRoom.mapName}
+                    房间号：{projection.roomId} · 席位：{occupiedCount} / 7（空席 {emptyCount}）·{' '}
+                    {activeMode === 'remote_7p' ? '真实联机 WebSocket' : '本地真机 MatchRoom'}
                   </span>
                 </div>
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -572,22 +803,23 @@ export function FdPeripheralApp() {
                     type="button"
                     className="fd-peri-btn is-sm"
                     onClick={() => {
-                      navigator.clipboard?.writeText(activeRoom.roomId).catch(() => {});
-                      setLobbyNotice(`已复制邀请房间号：${activeRoom.roomId}`);
+                      navigator.clipboard?.writeText(projection.roomId).catch(() => {});
+                      setLobbyNotice(`已复制邀请房间号：${projection.roomId}`);
                     }}
                   >
-                    复制邀请码
+                    复制房间号
                   </button>
                   <button
                     type="button"
                     className="fd-peri-btn is-sm is-danger"
                     onClick={() =>
                       setConfirmModal({
-                        title: '退出当前房间',
-                        message: `确定退出房间 ${activeRoom.roomId} 并返回大厅吗？`,
-                        confirmLabel: '确认退出',
+                        title: '离开当前房间',
+                        message: `确定离开房间 ${projection.roomId} 并返回大厅吗？`,
+                        confirmLabel: '确认离开',
                         onConfirm: () => {
                           setConfirmModal(null);
+                          disconnectCurrentRoom();
                           navigate('lobby');
                         },
                       })
@@ -603,57 +835,137 @@ export function FdPeripheralApp() {
               <div className="fd-peri-panel" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
                 <div className="fd-peri-toolbar">
                   <strong style={{ color: '#f4d892' }}>
-                    七人圣杯战争席位（点击任意席位进入御主/从者选择）
+                    七人圣杯战争席位（点击空席落座；房主可添加/移除 AI 替身补齐 7 席）
                   </strong>
-                  <button
-                    type="button"
-                    className="fd-peri-btn is-sm"
-                    onClick={() =>
-                      setActiveRoom((prev) => ({
-                        ...prev,
-                        seats: createInitialLocalSeats(compiled.masters, compiled.servants),
-                        readySeats: [1, 2, 3, 4, 5, 6, 7],
-                      }))
-                    }
-                  >
-                    一键填入默认 7 席
-                  </button>
+                  <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                    {projection.viewer.isHost && (
+                      <>
+                        <div className="fd-draft-count-switch" role="group" aria-label="从者抽取张数">
+                          <span className="fd-draft-count-switch__label">从者抽牌</span>
+                          {[3, 4, 5].map((n) => (
+                            <button
+                              key={n}
+                              type="button"
+                              className={`fd-draft-count-btn ${servantChoiceCount === n ? 'is-active' : ''}`}
+                              onClick={() => setServantChoiceCount(n)}
+                            >
+                              {n}
+                            </button>
+                          ))}
+                        </div>
+                        {emptyCount > 0 && (
+                          <button
+                            type="button"
+                            className="fd-peri-btn is-sm"
+                            onClick={() => sendRoomAction({ type: 'manage_bot', botAction: 'fill_all' })}
+                          >
+                            + 一键填充 {emptyCount} 个 AI 替身
+                          </button>
+                        )}
+                      </>
+                    )}
+                    {mySeat && !projection.viewer.isHost && (
+                      <button
+                        type="button"
+                        className={`fd-peri-btn is-sm ${mySeat.ready ? '' : 'is-primary'}`}
+                        onClick={() => sendRoomAction({ type: 'set_ready', ready: !mySeat.ready })}
+                      >
+                        {mySeat.ready ? '取消准备' : '✦ 准备就绪'}
+                      </button>
+                    )}
+                  </div>
                 </div>
 
                 <div className="fd-peri-seats-grid" role="list" aria-label="七人房间席位">
-                  {activeRoom.seats.map((seat) => {
-                    const m = compiled.masters.find((x) => x.id === seat.masterId);
-                    const s = compiled.servants.find((x) => x.id === seat.servantId);
-                    const isReady = activeRoom.readySeats.includes(seat.seat);
+                  {projection.seats.map((seat) => {
+                    const isMine = seat.clientId === projection.viewer.clientId;
+                    const isEmpty = seat.controller === 'empty';
+                    const isAi = seat.controller === 'ai';
+                    const isHostSeat = seat.clientId === projection.hostClientId;
+                    const isReady = !isEmpty && seat.ready !== false;
+
                     return (
                       <div
                         key={seat.seat}
                         role="listitem"
-                        className={`fd-peri-seat-card ${isReady ? 'is-ready' : ''} ${editingSeat === seat.seat ? 'is-selected' : ''}`}
-                        onClick={() => {
-                          setEditingSeat(seat.seat);
-                          setFocusedEntryId(seat.servantId || compiled.servants[0]?.id || '');
-                          setPickerTab('servant');
-                          navigate('character_select');
+                        className={`fd-peri-seat-card ${isReady ? 'is-ready' : ''} ${isMine ? 'is-selected' : ''}`}
+                        style={{
+                          opacity: isEmpty ? 0.78 : 1,
+                          borderStyle: isEmpty ? 'dashed' : 'solid',
+                          cursor: 'default',
                         }}
                       >
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                          <strong>P{seat.seat} {seat.seat === 1 ? '（房主）' : ''}</strong>
-                          <span className={`fd-peri-badge ${isReady ? 'is-cyan' : ''}`}>
-                            {isReady ? '已准备' : '等待中'}
+                          <strong>
+                            P{seat.seat} {isHostSeat ? '（房主）' : isMine ? '（我）' : ''}
+                          </strong>
+                          <span className={`fd-peri-badge ${isEmpty ? '' : isReady ? 'is-cyan' : 'is-crimson'}`}>
+                            {isEmpty ? '空席' : isAi ? 'AI 替身' : isReady ? '已准备' : '未准备'}
                           </span>
                         </div>
-                        <div className="fd-peri-seat-thumbs">
-                          <div className="fd-peri-seat-thumb">
-                            {m ? <FdImage src={resolveEntityImageUrl('master', m.id)} alt={m.name} /> : '未选御主'}
-                          </div>
-                          <div className="fd-peri-seat-thumb">
-                            {s ? <FdImage src={resolveEntityImageUrl('servant', s.id)} alt={s.name} /> : '未选从者'}
-                          </div>
+
+                        <div
+                          style={{
+                            minHeight: 62,
+                            display: 'flex',
+                            flexDirection: 'column',
+                            justifyContent: 'center',
+                            gap: 4,
+                            fontSize: 12.5,
+                            color: isEmpty ? '#94a3b8' : '#f1f5f9',
+                          }}
+                        >
+                          <strong style={{ color: isEmpty ? '#64748b' : '#f5dfb0' }}>{seat.displayName}</strong>
+                          <span style={{ fontSize: 11, color: '#94a3b8' }}>
+                            {isEmpty
+                              ? '等待真人加入或 AI 补位'
+                              : isAi
+                                ? '开局后自动抽卡并由规则 AI 驱动'
+                                : '开局后进入独立抽御主 / 抽从者'}
+                          </span>
                         </div>
-                        <div style={{ fontSize: 11.5, color: '#e2e8f0' }}>
-                          <div>御主：{m?.name ?? '未选择'}</div>
-                          <div>从者：{s?.name ?? '未选择'}</div>
+
+                        <div style={{ display: 'flex', gap: 6, marginTop: 'auto' }}>
+                          {isEmpty && (
+                            <button
+                              type="button"
+                              className="fd-peri-btn is-sm"
+                              style={{ flex: 1, fontSize: 11 }}
+                              onClick={() => sendRoomAction({ type: 'select_seat', seat: seat.seat })}
+                            >
+                              入座
+                            </button>
+                          )}
+                          {isEmpty && projection.viewer.isHost && (
+                            <button
+                              type="button"
+                              className="fd-peri-btn is-sm"
+                              style={{ flex: 1, fontSize: 11 }}
+                              onClick={() => sendRoomAction({ type: 'manage_bot', botAction: 'add', seat: seat.seat })}
+                            >
+                              + AI
+                            </button>
+                          )}
+                          {isAi && projection.viewer.isHost && (
+                            <button
+                              type="button"
+                              className="fd-peri-btn is-sm is-danger"
+                              style={{ flex: 1, fontSize: 11 }}
+                              onClick={() => sendRoomAction({ type: 'manage_bot', botAction: 'remove', seat: seat.seat })}
+                            >
+                              移除 AI
+                            </button>
+                          )}
+                          {isMine && !isHostSeat && (
+                            <button
+                              type="button"
+                              className="fd-peri-btn is-sm"
+                              style={{ flex: 1, fontSize: 11 }}
+                              onClick={() => sendRoomAction({ type: 'leave_seat' })}
+                            >
+                              离座
+                            </button>
+                          )}
                         </div>
                       </div>
                     );
@@ -661,228 +973,68 @@ export function FdPeripheralApp() {
                 </div>
 
                 <div className="fd-peri-toolbar" style={{ paddingTop: 6 }}>
-                  <span style={{ fontSize: 12.5, color: rosterValidation.valid ? '#86efac' : '#fca5a5' }}>
-                    {rosterValidation.valid
-                      ? '✦ 七席御主与从者配置均已合法且无重复，可缔结主从契约开局。'
-                      : `配置未完成：${rosterValidation.errors[0]}`}
+                  <span style={{ fontSize: 12.5, color: canStartDraft ? '#86efac' : '#cbd5e1' }}>
+                    {occupiedCount < 7
+                      ? `当前 ${occupiedCount}/7 席已入座，还差 ${emptyCount} 席（可等真人加入或点「一键填充 AI 替身」）。`
+                      : !allHumansReady
+                        ? '仍有真人玩家尚未点击「准备就绪」。'
+                        : projection.viewer.isHost
+                          ? `✦ 七席全员就绪！点击开始后将由服务端派发互不重复的御主（3选1）与从者（${servantChoiceCount}选1）候选池。`
+                          : '✦ 七席已就绪，等待房主开启抽卡选人…'}
                   </span>
-                  <button
-                    type="button"
-                    className="fd-peri-btn is-primary"
-                    disabled={!rosterValidation.valid}
-                    onClick={startContractRitual}
-                  >
-                    ✦ 缔结契约并开始游戏
-                  </button>
-                </div>
-              </div>
-            </main>
-          </div>
-        )}
-
-        {/* P4: Master & Servant Selection */}
-        {route === 'character_select' && (
-          <div className="fd-peri-hall-layout">
-            {renderSidebar()}
-            <main className="fd-peri-main" aria-label="御主与从者选择">
-              <div className="fd-peri-header">
-                <div>
-                  <h1 className="fd-peri-title">P{editingSeat} 席位 · 御主与从者选择</h1>
-                  <span style={{ fontSize: 12, color: '#cbd5e1' }}>
-                    真实编译池：{compiled.masters.length} 名御主 / {compiled.servants.length} 名从者（所有技能与宝具均来自正式卡面）
-                  </span>
-                </div>
-                <button type="button" className="fd-peri-btn is-sm" onClick={() => navigate('room_prep')}>
-                  返回房间准备
-                </button>
-              </div>
-
-              <div className="fd-peri-select-grid">
-                {/* Left: Large Character Portrait + Real Skills */}
-                <section className="fd-peri-panel fd-peri-hero-showcase" aria-label="选中角色详情">
-                  {focusedEntry && (
-                    <>
-                      <div className="fd-peri-hero-art-box">
-                        <FdImage
-                          src={resolveEntityImageUrl(focusedEntry.kind, focusedEntry.id)}
-                          alt={focusedEntry.name}
-                        />
-                      </div>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <h2 style={{ margin: 0, fontSize: 20, color: '#f5dfb0' }}>{focusedEntry.name}</h2>
-                        <span className="fd-peri-badge is-cyan">
-                          {focusedEntry.kind === 'master' ? '御主' : (focusedEntry.servantClass ?? '从者')}
-                        </span>
-                      </div>
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: 6, overflowY: 'auto', maxHeight: 170 }}>
-                        {focusedEntry.cards.slice(0, 4).map((c) => (
-                          <div
-                            key={c.id}
-                            style={{
-                              display: 'flex',
-                              gap: 8,
-                              alignItems: 'center',
-                              padding: '6px 8px',
-                              borderRadius: 6,
-                              background: 'rgba(6,10,20,0.78)',
-                              border: '1px solid rgba(212,175,55,0.22)',
-                            }}
-                          >
-                            <FdImage
-                              src={resolveCardImageUrl({ definitionId: c.id, cardType: c.cardType })}
-                              alt={c.name}
-                              style={{ width: 34, height: 46, objectFit: 'cover', borderRadius: 3, flexShrink: 0 }}
-                            />
-                            <div style={{ minWidth: 0 }}>
-                              <strong style={{ fontSize: 12, color: '#fef3c7' }}>{c.name}</strong>
-                              <div
-                                style={{
-                                  fontSize: 11,
-                                  color: '#cbd5e1',
-                                  display: '-webkit-box',
-                                  WebkitLineClamp: 2,
-                                  WebkitBoxOrient: 'vertical',
-                                  overflow: 'hidden',
-                                }}
-                              >
-                                {c.printedText}
-                              </div>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                      <div style={{ display: 'flex', gap: 10, marginTop: 'auto' }}>
-                        <button
-                          type="button"
-                          className="fd-peri-btn is-sm is-primary"
-                          disabled={takenIdsByOtherSeats.has(focusedEntry.id)}
-                          onClick={() => {
-                            setActiveRoom((prev) => ({
-                              ...prev,
-                              seats: prev.seats.map((s) =>
-                                s.seat === editingSeat
-                                  ? pickerTab === 'master'
-                                    ? { ...s, masterId: focusedEntry.id }
-                                    : { ...s, servantId: focusedEntry.id }
-                                  : s,
-                              ),
-                            }));
-                            setLobbyNotice(`P${editingSeat} 已确认选择：${focusedEntry.name}`);
-                          }}
-                        >
-                          {takenIdsByOtherSeats.has(focusedEntry.id) ? '已被其他席位占用' : `确认选择 ${focusedEntry.name}`}
-                        </button>
-                      </div>
-                    </>
+                  {projection.viewer.isHost && (
+                    <button
+                      type="button"
+                      className="fd-peri-btn is-primary"
+                      disabled={!canStartDraft}
+                      onClick={() => sendRoomAction({ type: 'start_draft', servantChoiceCount })}
+                    >
+                      ✦ 开始抽卡选人（抽御主 → 抽从者）
+                    </button>
                   )}
-                </section>
-
-                {/* Right: Filter, Search & Roster Grid */}
-                <section className="fd-peri-panel" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                  <div className="fd-peri-toolbar">
-                    <div style={{ display: 'flex', gap: 8 }}>
-                      <button
-                        type="button"
-                        className={`fd-peri-btn is-sm ${pickerTab === 'master' ? 'is-primary' : ''}`}
-                        onClick={() => {
-                          setPickerTab('master');
-                          setFocusedEntryId(currentSeatAssignment?.masterId || compiled.masters[0]?.id || '');
-                        }}
-                      >
-                        御主 ({compiled.masters.length})
-                      </button>
-                      <button
-                        type="button"
-                        className={`fd-peri-btn is-sm ${pickerTab === 'servant' ? 'is-primary' : ''}`}
-                        onClick={() => {
-                          setPickerTab('servant');
-                          setFocusedEntryId(currentSeatAssignment?.servantId || compiled.servants[0]?.id || '');
-                        }}
-                      >
-                        从者 ({compiled.servants.length})
-                      </button>
-                    </div>
-                    <input
-                      type="search"
-                      className="fd-peri-input"
-                      aria-label="搜索御主或从者"
-                      placeholder="搜索名称…"
-                      value={pickerSearch}
-                      onChange={(e) => setPickerSearch(e.target.value)}
-                    />
-                  </div>
-
-                  <div className="fd-peri-roster-cards" role="list" aria-label="可选角色列表">
-                    {filteredPickerPool.map((entry) => {
-                      const isCurrent =
-                        (pickerTab === 'master'
-                          ? currentSeatAssignment?.masterId
-                          : currentSeatAssignment?.servantId) === entry.id;
-                      const isTaken = takenIdsByOtherSeats.has(entry.id);
-                      return (
-                        <button
-                          key={entry.id}
-                          type="button"
-                          role="listitem"
-                          className={`fd-peri-roster-tile ${focusedEntry?.id === entry.id || isCurrent ? 'is-active' : ''} ${isTaken ? 'is-taken' : ''}`}
-                          onClick={() => setFocusedEntryId(entry.id)}
-                        >
-                          <FdImage src={resolveEntityImageUrl(entry.kind, entry.id)} alt={entry.name} />
-                          <span className="fd-peri-roster-tile__name">{entry.name}</span>
-                          {isCurrent && <span className="fd-peri-badge is-cyan">已选</span>}
-                          {isTaken && <span className="fd-peri-badge is-crimson">占用</span>}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </section>
+                </div>
               </div>
             </main>
           </div>
         )}
 
-        {/* P5: Master-Servant Contract Ritual */}
-        {route === 'contract' && (
-          <main className="fd-peri-contract" aria-label="主从契约召唤演出">
-            <div style={{ textAlign: 'center' }}>
-              <span className="fd-peri-badge is-crimson">HOLY GRAIL WAR · SUMMONING RITUAL</span>
-              <h1 className="fd-peri-title" style={{ marginTop: 8 }}>
-                {contractPhase === 'complete'
-                  ? '✦ 契约成立 · 圣杯战争开幕 ✦'
-                  : contractPhase === 'linked'
-                    ? '令咒呼应 · 主从魔力回路连接中…'
-                    : '召唤阵显现 · 呼唤英灵降临…'}
-              </h1>
-            </div>
+        {/* P4-Draft: Authoritative Two-Step Draft */}
+        {route === 'draft' && projection?.draft && (
+          <PeripheralDraftPage
+            masters={compiled.masters}
+            servants={compiled.servants}
+            draft={projection.draft}
+            reduceMotion={settings.reduceMotion}
+            animationSpeed={settings.animationSpeed}
+            onPickMaster={(masterId) => sendRoomAction({ type: 'pick_master', masterId })}
+            onPickServant={(servantId) => sendRoomAction({ type: 'pick_servant', servantId })}
+            onBackToPrep={() => {
+              disconnectCurrentRoom();
+              navigate('lobby');
+            }}
+          />
+        )}
 
-            <div className="fd-peri-contract-pair">
-              <div className="fd-peri-contract-card">
-                {seat1Master && (
-                  <FdImage src={resolveEntityImageUrl('master', seat1Master.id)} alt={seat1Master.name} />
-                )}
-                <span className="fd-peri-badge">御主 · MASTER</span>
-                <strong style={{ fontSize: 18, color: '#f5dfb0' }}>{seat1Master?.name}</strong>
-              </div>
-
-              <div className="fd-peri-contract-seal" aria-hidden="true">
-                ✦
-              </div>
-
-              <div className="fd-peri-contract-card">
-                {seat1Servant && (
-                  <FdImage src={resolveEntityImageUrl('servant', seat1Servant.id)} alt={seat1Servant.name} />
-                )}
-                <span className="fd-peri-badge is-cyan">从者 · {seat1Servant?.servantClass ?? 'SERVANT'}</span>
-                <strong style={{ fontSize: 18, color: '#f5dfb0' }}>{seat1Servant?.name}</strong>
-              </div>
-            </div>
-
-            <div style={{ display: 'flex', gap: 12 }}>
-              <button type="button" className="fd-peri-btn is-sm" onClick={skipContractToMatch}>
-                跳过演出并立即进入牌桌
-              </button>
-            </div>
-          </main>
+        {/* P5: Authoritative 7-Seat Waiting & Loading Hall */}
+        {route === 'loading' && projection && (
+          <PeripheralLoadingHallPage
+            roomName={projection.roomName ?? projection.roomId}
+            roomId={projection.roomId}
+            mapName="冬木标准战区（魔术工房 / 深山町 / 新都 / 侦察）"
+            draft={projection.draft ?? null}
+            finalizedSeats={finalizedSeats}
+            masters={compiled.masters}
+            servants={compiled.servants}
+            viewerPlayerId={projection.viewer.playerId}
+            reduceMotion={settings.reduceMotion}
+            animationSpeed={settings.animationSpeed}
+            canEnterNow={projection.status === 'running'}
+            onEnterMatch={handleEnterLiveMatch}
+            onLeaveRoom={() => {
+              disconnectCurrentRoom();
+              navigate('lobby');
+            }}
+          />
         )}
 
         {/* P6: Card Codex */}
@@ -924,7 +1076,7 @@ export function FdPeripheralApp() {
           <div className="fd-peri-modal" style={{ width: 'min(440px, 90vw)' }}>
             <h2 style={{ margin: 0, color: '#fca5a5' }}>
               {globalError === 'disconnected'
-                ? '网络连接已断开'
+                ? '无法连接联机服务器'
                 : globalError === 'reconnecting'
                   ? '正在尝试重新连接…'
                   : globalError === 'room_full'
@@ -935,7 +1087,7 @@ export function FdPeripheralApp() {
             </h2>
             <p style={{ margin: 0, fontSize: 13.5, color: '#e2e8f0' }}>
               {globalError === 'disconnected'
-                ? `无法连接到远端房间服务器（${remoteServerUrl}）。你可以切换为「本地七人真机模式」离线开局，或稍后重试连接。`
+                ? `无法连接到远端服务器（${remoteServerUrl}）。你可以切回「本地单人 + AI 替身」离线开局，或启动本地联机服务后重试。`
                 : globalError === 'room_not_found'
                   ? '请核对房间号是否正确，或直接创建新的七人房间。'
                   : '请检查房间席位状态后继续操作。'}
@@ -949,7 +1101,7 @@ export function FdPeripheralApp() {
                   setGlobalError(null);
                 }}
               >
-                切回本地七人模式
+                切到本地单人 + AI 模式
               </button>
               <button type="button" className="fd-peri-btn is-sm is-primary" onClick={() => setGlobalError(null)}>
                 知道了

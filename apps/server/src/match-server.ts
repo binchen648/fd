@@ -132,12 +132,19 @@ export function createMatchServer(input: { hub?: MatchRoomHub; stateFile?: strin
         return;
       }
       assertStorage();
+      if (request.method === 'GET' && requestUrl.pathname === '/rooms') {
+        assertStorage();
+        sendJson(response, 200, { rooms: hub.listRooms() });
+        return;
+      }
       if (request.method === 'POST' && requestUrl.pathname === '/rooms') {
         const body = await readBody(request) as CreateRoomHttpRequest;
         assertStorage();
         const projection = hub.createRoom({
           roomId: resolveMatchRoomId(body),
           seed: body.seed ?? randomInt(1, 2 ** 32),
+          ...(body.roomName ? { roomName: body.roomName } : {}),
+          ...(body.emptySeats !== undefined ? { emptySeats: body.emptySeats } : {}),
           ...(body.hostClientId ? { hostClientId: body.hostClientId } : {}),
           ...(body.hostName ? { hostName: body.hostName } : {}),
         });
@@ -259,6 +266,23 @@ export function createMatchServer(input: { hub?: MatchRoomHub; stateFile?: strin
     });
   });
 
+  const draftSweepTimer = setInterval(() => {
+    if (storageFailed) return;
+    try {
+      assertStorage();
+      const transitioned = hub.sweepExpiredDrafts(Date.now());
+      if (transitioned.length > 0) {
+        persist();
+        for (const roomId of transitioned) {
+          broadcastRoom(roomId, 'draft_timeout_started');
+        }
+      }
+    } catch {
+      // Ignore transient sweep errors during shutdown/storage failure.
+    }
+  }, 1000);
+  draftSweepTimer.unref?.();
+
   return {
     hub,
     server,
@@ -272,6 +296,7 @@ export function createMatchServer(input: { hub?: MatchRoomHub; stateFile?: strin
       });
     },
     close() {
+      clearInterval(draftSweepTimer);
       return new Promise((resolve, reject) => {
         for (const socket of sockets) socket.socket.close();
         wss.close((wssError) => {
@@ -293,6 +318,34 @@ export function createMatchServer(input: { hub?: MatchRoomHub; stateFile?: strin
 function handleClientMessage(hub: MatchRoomHub, roomId: string, clientId: string, message: ClientRoomMessage): MatchRoomProjection | undefined {
   if (message.type === 'client:select_seat') {
     hub.selectSeat(roomId, clientId, message.seat);
+    return;
+  }
+  if (message.type === 'client:leave_seat') {
+    hub.leaveSeat(roomId, clientId);
+    return;
+  }
+  if (message.type === 'client:set_ready') {
+    hub.setSeatReady(roomId, clientId, message.ready);
+    return;
+  }
+  if (message.type === 'client:manage_bot') {
+    hub.manageBotSeat(roomId, clientId, message.action, message.seat);
+    return;
+  }
+  if (message.type === 'client:start_draft') {
+    hub.startDraft(roomId, clientId, {
+      ...(message.masterChoiceCount !== undefined ? { masterChoiceCount: message.masterChoiceCount } : {}),
+      ...(message.servantChoiceCount !== undefined ? { servantChoiceCount: message.servantChoiceCount } : {}),
+      ...(message.durationMs !== undefined ? { durationMs: message.durationMs } : {}),
+    });
+    return;
+  }
+  if (message.type === 'client:draft_pick_master') {
+    hub.pickDraftMaster(roomId, clientId, message.masterId);
+    return;
+  }
+  if (message.type === 'client:draft_pick_servant') {
+    hub.pickDraftServant(roomId, clientId, message.servantId);
     return;
   }
   if (message.type === 'client:start_match') {
