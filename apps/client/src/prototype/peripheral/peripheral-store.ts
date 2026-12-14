@@ -13,8 +13,9 @@ export type PeripheralRoute =
   | 'menu'
   | 'lobby'
   | 'room_prep'
+  | 'draft'
   | 'character_select'
-  | 'contract'
+  | 'loading'
   | 'playing'
   | 'codex'
   | 'settings';

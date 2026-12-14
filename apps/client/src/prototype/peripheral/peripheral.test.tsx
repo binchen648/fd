@@ -1,20 +1,25 @@
 import { describe, expect, it } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { FdPeripheralApp } from './FdPeripheralApp';
 import { loadRealCodexEntries } from './peripheral-store';
+import { loadCompiledCandidatePool } from '../v3/sandbox/roster-candidate-pool';
 import { vfxDispatcher } from '../v3/vfx/VfxDispatcher';
 
-describe('FD Peripheral UI (P1–P8) with Phaser 4 Stage', () => {
-  it('loads real compiled Masters, Servants, Skills, NPs, and Events for P6 Codex', () => {
+describe('FD Peripheral UI (P1–P8) with Real MatchRoom Lobby, Disjoint Draft & Loading Hall', () => {
+  it('loads 30 real compiled Masters and 100+ Servants from the latest content library', () => {
+    const pool = loadCompiledCandidatePool();
+    expect(pool.masters.length).toBeGreaterThanOrEqual(30);
+    expect(pool.servants.length).toBeGreaterThanOrEqual(100);
+
     const entries = loadRealCodexEntries();
-    expect(entries.length).toBeGreaterThan(100);
+    expect(entries.length).toBeGreaterThan(400);
     expect(entries.some((e) => e.category === 'master')).toBe(true);
     expect(entries.some((e) => e.category === 'servant')).toBe(true);
     expect(entries.some((e) => e.category === 'servant_skill')).toBe(true);
     expect(entries.some((e) => e.category === 'event')).toBe(true);
   });
 
-  it('navigates P1 Main Menu -> P2 Lobby -> P3 Room Prep (7 seats) -> P4 Select -> P5 Contract -> Live V3LiveRuntimeTable', async () => {
+  it('runs real 1/7 empty-seat room -> AI bot fill -> authoritative Draw Master (3选1) -> Draw Servant (4选1) -> 7-Seat Loading Hall (strict privacy) -> Live V3LiveRuntimeTable', async () => {
     window.localStorage.setItem(
       'fd.peripheral.settings.v1',
       JSON.stringify({
@@ -36,9 +41,10 @@ describe('FD Peripheral UI (P1–P8) with Phaser 4 Stage', () => {
     expect(screen.getByRole('button', { name: /设置/ })).toBeTruthy();
     expect(screen.getByRole('button', { name: /退出游戏/ })).toBeTruthy();
 
-    // P1 -> P2 Lobby
+    // P1 -> P2 Lobby -> switch to local real MatchRoom mode
     fireEvent.click(screen.getByRole('button', { name: /开始游戏/ }));
     expect(screen.getByLabelText('联机大厅')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('对局模式'), { target: { value: 'local_7p' } });
 
     // P8: Invalid room code triggers room_not_found modal
     fireEvent.change(screen.getByLabelText('输入房间号加入'), { target: { value: 'NON-EXISTENT-999' } });
@@ -46,22 +52,58 @@ describe('FD Peripheral UI (P1–P8) with Phaser 4 Stage', () => {
     expect(screen.getByText('房间不存在或已关闭')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: '知道了' }));
 
-    // P2 -> P3 Room Prep (7 seats)
-    fireEvent.click(screen.getByRole('button', { name: '进入房间' }));
+    // Create real 1/7 empty-seat MatchRoom
+    fireEvent.click(screen.getByRole('button', { name: '+ 创建房间' }));
     expect(screen.getByLabelText('房间准备界面')).toBeTruthy();
-    expect(screen.getAllByRole('listitem')).toHaveLength(7);
+    const prepSeats = within(screen.getByRole('list', { name: '七人房间席位' })).getAllByRole('listitem');
+    expect(prepSeats).toHaveLength(7);
+    // Starts with 6 empty seats; start draft button must be disabled until 7/7 occupied
+    expect(screen.getByRole('button', { name: /开始抽卡选人/ }).hasAttribute('disabled')).toBe(true);
 
-    // P3 -> P4 Character Select
-    fireEvent.click(screen.getAllByRole('listitem')[0]!);
-    expect(screen.getByLabelText('御主与从者选择')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: /御主 \(/ }));
-    fireEvent.click(screen.getByRole('button', { name: '返回房间准备' }));
+    // Choose 4-servant draw count & fill remaining 6 seats with AI bots
+    fireEvent.click(within(screen.getByRole('group', { name: '从者抽取张数' })).getByRole('button', { name: '4' }));
+    fireEvent.click(screen.getByRole('button', { name: /一键填充 6 个 AI 替身/ }));
+    expect(screen.getByRole('button', { name: /开始抽卡选人/ }).hasAttribute('disabled')).toBe(false);
 
-    // P3 -> P5 Contract -> Skip into real V3LiveRuntimeTable
-    fireEvent.click(screen.getByRole('button', { name: /缔结契约并开始游戏/ }));
-    expect(screen.getByLabelText('主从契约召唤演出')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: /跳过演出并立即进入牌桌/ }));
+    // Start authoritative Draft Step 1: Draw Master (3 choose 1)
+    fireEvent.click(screen.getByRole('button', { name: /开始抽卡选人/ }));
+    expect(screen.getByLabelText('抽取御主界面')).toBeTruthy();
+    const masterRadios = within(screen.getByRole('radiogroup', { name: '御主候选卡' })).getAllByRole('radio');
+    expect(masterRadios).toHaveLength(3);
+    fireEvent.click(masterRadios[1]!);
+    expect(masterRadios[1]!.getAttribute('aria-checked')).toBe('true');
 
+    // Lock Master -> Draft Step 2: Draw Servant (4 choose 1)
+    fireEvent.click(screen.getByRole('button', { name: /锁定御主.*抽取从者/ }));
+    expect(screen.getByLabelText('抽取从者界面')).toBeTruthy();
+    const fourServants = within(screen.getByRole('radiogroup', { name: '从者候选卡' })).getAllByRole('radio');
+    expect(fourServants).toHaveLength(4);
+    fireEvent.click(fourServants[0]!);
+
+    // Open full-resolution skill card inspector modal and close it
+    const skillItems = within(screen.getByRole('list', { name: '角色技能与宝具列表' })).getAllByRole('listitem');
+    expect(skillItems.length).toBeGreaterThan(0);
+    fireEvent.click(skillItems[0]!);
+    expect(screen.getByRole('button', { name: '关闭检视' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '关闭检视' }));
+
+    // Confirm Servant -> 7-Seat Loading Hall
+    fireEvent.click(screen.getByRole('button', { name: /确认从者.*进入加载大厅/ }));
+    expect(screen.getByLabelText('七人等待与加载大厅')).toBeTruthy();
+
+    const loadingSeats = within(screen.getByRole('list', { name: '七席对阵载入状态' })).getAllByRole('listitem');
+    expect(loadingSeats).toHaveLength(7);
+
+    // Strict True-Name Privacy check: P1 shows own Servant, P2..P7 MUST show "未知从者" / "真名隐藏"
+    expect(loadingSeats[0]!.getAttribute('aria-label')).toContain('本家');
+    expect(loadingSeats[0]!.getAttribute('aria-label')).not.toContain('真名隐藏');
+    for (let i = 1; i < 7; i++) {
+      expect(loadingSeats[i]!.getAttribute('aria-label')).toContain('从者真名隐藏');
+      expect(loadingSeats[i]!.textContent).toContain('未知从者');
+    }
+
+    // Enter live V3LiveRuntimeTable
+    fireEvent.click(screen.getByRole('button', { name: /立即进入战局/ }));
     await waitFor(() => {
       expect(screen.getByLabelText('FD Arcane Table 真实对局牌桌')).toBeTruthy();
     });

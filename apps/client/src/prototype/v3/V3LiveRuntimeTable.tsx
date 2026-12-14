@@ -2,8 +2,10 @@ import {SituationEffectBar} from '../../components/SituationEffectBar';
 import { PublicRulerSealGuide } from '../../components/PublicRulerSealGuide';
 import { FdImage } from '../../components/FdImage';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { createMatchRoom, restoreMatchRoom, type MatchRoom } from '@fd/rules/match-room';
+import { createMatchRoom, restoreMatchRoom, type MatchRoom, type MatchRoomProjection } from '@fd/rules/match-room';
 import { projectSevenAuthoringSessionFixture, deckEntryLabel } from '../../state/seven-authoring-smoke-fixture';
+import { projectRemoteRoomFixture } from '../../state/remote-room-fixture';
+import type { RemoteMatchRoomClient } from '../../state/match-room-client';
 import { deriveArcaneTableViewModel } from '../../state/arcane-table-adapter';
 import type {
   ClientAvailableAction,
@@ -177,19 +179,26 @@ function createLiveSevenPlayerRoom(
   seed = 20260905,
   startingServantIds?: readonly string[],
   startingMasterIds?: readonly string[],
+  humanSeatNumbers?: readonly number[],
 ): MatchRoom {
   const room = createMatchRoom({
     seed,
     hostClientId: HOST_CLIENT_ID,
     hostName: '房主',
     ...(startingServantIds && startingServantIds.length === 7 ? { startingServantIds } : {}),
-    ...(startingMasterIds ? { startingMasterIds } : {}),
+    ...(startingMasterIds && startingMasterIds.length === 7 ? { startingMasterIds } : {}),
+    ...(startingServantIds && startingServantIds.length === 7 && startingMasterIds && startingMasterIds.length === 7
+      ? { preserveRosterOrder: true }
+      : {}),
   });
+  const humanSet = humanSeatNumbers && humanSeatNumbers.length > 0 ? new Set(humanSeatNumbers) : null;
   PLAYER_CLIENT_IDS.forEach((clientId, index) => {
+    const seatNum = index + 1;
+    if (humanSet && !humanSet.has(seatNum)) return;
     if (clientId !== HOST_CLIENT_ID) {
-      room.joinRoom({ clientId, displayName: `玩家 ${index + 1}` });
+      room.joinRoom({ clientId, displayName: `玩家 ${seatNum}` });
     }
-    room.selectSeat(clientId, index + 1);
+    room.selectSeat(clientId, seatNum);
   });
   room.joinRoom({ clientId: WATCHER_CLIENT_ID, displayName: '观战者', role: 'spectator' });
   room.startMatch(HOST_CLIENT_ID);
@@ -199,6 +208,11 @@ function createLiveSevenPlayerRoom(
 export interface V3LiveRuntimeTableProps {
   initialStartingServantIds?: readonly string[];
   initialStartingMasterIds?: readonly string[];
+  /** Optional local human seat numbers (e.g. [1] means P2..P7 are AI-driven automatically). */
+  humanSeatNumbers?: readonly number[];
+  /** Live WebSocket room client & projection for real multiplayer matches. */
+  remoteClient?: RemoteMatchRoomClient | null;
+  remoteProjection?: MatchRoomProjection | null;
   sandboxMode?: boolean;
   onBackToRosterSetup?: () => void;
 }
@@ -214,11 +228,15 @@ const SANDBOX_SNAPSHOT_KEY = 'fd.roster-sandbox.match-snapshot.v1';
 export function V3LiveRuntimeTable({
   initialStartingServantIds,
   initialStartingMasterIds,
+  humanSeatNumbers,
+  remoteClient = null,
+  remoteProjection = null,
   sandboxMode = false,
   onBackToRosterSetup,
 }: V3LiveRuntimeTableProps = {}) {
+  const isRemoteMode = Boolean(remoteClient && remoteProjection);
   const [room, setRoom] = useState<MatchRoom>(() =>
-    createLiveSevenPlayerRoom(20260905, initialStartingServantIds, initialStartingMasterIds),
+    createLiveSevenPlayerRoom(20260905, initialStartingServantIds, initialStartingMasterIds, humanSeatNumbers),
   );
   const [activeClientId, setActiveClientId] = useState<string>(HOST_CLIENT_ID);
   const [autoFollowPriority, setAutoFollowPriority] = useState<boolean>(!sandboxMode);
@@ -326,13 +344,13 @@ export function V3LiveRuntimeTable({
   }, []);
 
   const projection = useMemo(
-    () => room.getProjection(activeClientId),
-    [activeClientId, revision, room],
+    () => (isRemoteMode && remoteProjection ? remoteProjection : room.getProjection(activeClientId)),
+    [activeClientId, isRemoteMode, remoteProjection, revision, room],
   );
 
-  // Follow authoritative priority player when enabled (unless viewing as spectator)
+  // Follow authoritative priority player when enabled (local multi-seat mode only)
   useEffect(() => {
-    if (!autoFollowPriority || activeClientId === WATCHER_CLIENT_ID) return;
+    if (isRemoteMode || !autoFollowPriority || activeClientId === WATCHER_CLIENT_ID) return;
     const priorityPlayerId = projection.match?.priorityPlayerId;
     if (!priorityPlayerId) return;
     const nextClient = projection.seats.find(
@@ -341,13 +359,16 @@ export function V3LiveRuntimeTable({
     if (nextClient && nextClient !== activeClientId) {
       setActiveClientId(nextClient);
     }
-  }, [activeClientId, autoFollowPriority, projection]);
+  }, [activeClientId, autoFollowPriority, isRemoteMode, projection]);
 
   const fixture = useMemo(() => {
+    if (isRemoteMode && remoteProjection) {
+      return projectRemoteRoomFixture(remoteProjection);
+    }
     if (!room.session) return null;
     const viewerId = projection.viewer.playerId ?? `spectator:${activeClientId}`;
     return projectSevenAuthoringSessionFixture(room.session, viewerId);
-  }, [activeClientId, projection.viewer.playerId, revision, room.session]);
+  }, [activeClientId, isRemoteMode, projection.viewer.playerId, remoteProjection, revision, room.session]);
 
   const vm = useMemo(() => {
     if (!fixture) return null;
@@ -355,9 +376,9 @@ export function V3LiveRuntimeTable({
       fixture,
       usingNonPriorityView: false,
       dismissedAbilityPrompts: {},
-      canAdjudicate: activeClientId === HOST_CLIENT_ID,
+      canAdjudicate: isRemoteMode ? Boolean(projection.viewer.isHost) : activeClientId === HOST_CLIENT_ID,
     });
-  }, [activeClientId, fixture]);
+  }, [activeClientId, fixture, isRemoteMode, projection.viewer.isHost]);
 
   const pushUndoSnapshot = () => {
     try {
@@ -569,6 +590,13 @@ export function V3LiveRuntimeTable({
       cmdType === 'confirm_staged_attack' ? measureElementRect('.v3-commit-tray') : null;
     const activeDecisionSourceId = projection.match?.view.pendingDecision?.sourceCardInstanceId;
 
+    if (isRemoteMode && remoteClient) {
+      const expectedRevision = projection.match?.view.revision ?? 0;
+      remoteClient.send({ type: 'client:dispatch_command', command: cmd, expectedRevision });
+      setSandboxNotice(null);
+      return;
+    }
+
     pushUndoSnapshot();
     const res = room.dispatchClientCommand(activeClientId, cmd);
     setRevision((v) => v + 1);
@@ -703,6 +731,12 @@ export function V3LiveRuntimeTable({
   };
 
   const handleEndTurn = () => {
+    if (isRemoteMode && remoteClient) {
+      const expectedRevision = projection.match?.view.revision ?? 0;
+      remoteClient.send({ type: 'client:end_turn', expectedRevision });
+      setSandboxNotice(null);
+      return;
+    }
     pushUndoSnapshot();
     const res = room.endClientTurn(activeClientId);
     if (!res.ok && res.rejection) {
@@ -714,6 +748,11 @@ export function V3LiveRuntimeTable({
   };
 
   const handleConsumeDirective = (directiveId: string) => {
+    if (isRemoteMode && remoteClient) {
+      remoteClient.send({ type: 'client:consume_directive', directiveId });
+      setSandboxNotice(null);
+      return;
+    }
     pushUndoSnapshot();
     room.consumeDirective(HOST_CLIENT_ID, directiveId);
     setSandboxNotice(null);
@@ -721,6 +760,7 @@ export function V3LiveRuntimeTable({
   };
 
   const handleResetLiveMatch = () => {
+    if (isRemoteMode) return;
     vfxDispatcher.resetForRestore();
     prevSnapshotRef.current = null;
     residualTrackerRef.current.reset();
@@ -734,7 +774,14 @@ export function V3LiveRuntimeTable({
     clearTransientInteractionState();
     undoStackRef.current = [];
     setUndoCount(0);
-    setRoom(createLiveSevenPlayerRoom(20260905, initialStartingServantIds, initialStartingMasterIds));
+    setRoom(
+      createLiveSevenPlayerRoom(
+        20260905,
+        initialStartingServantIds,
+        initialStartingMasterIds,
+        humanSeatNumbers,
+      ),
+    );
     setActiveClientId(HOST_CLIENT_ID);
     setSandboxNotice(null);
     setRevision((v) => v + 1);
@@ -1148,6 +1195,7 @@ export function V3LiveRuntimeTable({
   });
 
   const blockingWindowInfo = useMemo(() => {
+    if (isRemoteMode) return null;
     const rt = room.session?.state.abilityRuntime;
     if (!rt) return null;
     if (rt.pendingDecision) {
@@ -1172,11 +1220,13 @@ export function V3LiveRuntimeTable({
       };
     }
     return null;
-  }, [projection.seats, revision, room.session]);
+  }, [isRemoteMode, projection.seats, revision, room.session]);
 
   if (!fixture || !vm) return null;
 
-  const isSpectator = activeClientId === WATCHER_CLIENT_ID;
+  const isSpectator = isRemoteMode
+    ? projection.viewer.role === 'spectator'
+    : activeClientId === WATCHER_CLIENT_ID;
   const activePendingDecision = !isSpectator ? projection.match?.view.pendingDecision : undefined;
   const responseSourceCardId =
     activePendingDecision?.sourceCardInstanceId &&
@@ -1521,30 +1571,36 @@ export function V3LiveRuntimeTable({
     >
       {/* Top micro control strip: Live Runtime Client/Spectator Switcher */}
       <div className="v3-proto-switcher" role="toolbar" aria-label="F04 真实 Runtime 对局控制栏">
-        <span className="v3-proto-switcher__tag">LIVE A-TRACK RUNTIME</span>
-        <select
-          aria-label="切换视角客户端"
-          className="v3-proto-switcher__select"
-          value={activeClientId}
-          onChange={(e) => {
-            setAutoFollowPriority(false);
-            setActiveClientId(e.currentTarget.value);
-          }}
-        >
-          {PLAYER_CLIENT_IDS.map((cid, i) => (
-            <option key={cid} value={cid}>
-              P{i + 1}（{fixture.players[i]?.masterName ?? cid}）
-            </option>
-          ))}
-          <option value={WATCHER_CLIENT_ID}>观战视角</option>
-        </select>
-        <button
-          type="button"
-          className={`v3-proto-switcher__btn ${autoFollowPriority ? 'is-active' : ''}`}
-          onClick={() => setAutoFollowPriority((v) => !v)}
-        >
-          {autoFollowPriority ? '自动跟随优先权' : '手动视角'}
-        </button>
+        <span className="v3-proto-switcher__tag">
+          {isRemoteMode ? `LIVE WEBSOCKET · ${projection.roomId}` : 'LIVE A-TRACK RUNTIME'}
+        </span>
+        {!isRemoteMode && (
+          <>
+            <select
+              aria-label="切换视角客户端"
+              className="v3-proto-switcher__select"
+              value={activeClientId}
+              onChange={(e) => {
+                setAutoFollowPriority(false);
+                setActiveClientId(e.currentTarget.value);
+              }}
+            >
+              {PLAYER_CLIENT_IDS.map((cid, i) => (
+                <option key={cid} value={cid}>
+                  P{i + 1}（{fixture.players[i]?.masterName ?? cid}）
+                </option>
+              ))}
+              <option value={WATCHER_CLIENT_ID}>观战视角</option>
+            </select>
+            <button
+              type="button"
+              className={`v3-proto-switcher__btn ${autoFollowPriority ? 'is-active' : ''}`}
+              onClick={() => setAutoFollowPriority((v) => !v)}
+            >
+              {autoFollowPriority ? '自动跟随优先权' : '手动视角'}
+            </button>
+          </>
+        )}
         <select
           aria-label="特效倍速设置"
           className="v3-proto-switcher__select"
@@ -1617,22 +1673,26 @@ export function V3LiveRuntimeTable({
             )}
           </>
         )}
-        <button
-          type="button"
-          className="v3-proto-switcher__btn"
-          disabled={undoCount === 0}
-          onClick={handleUndoStep}
-          title="回退到上一次操作前的权威状态（最多保留最近 30 步）"
-        >
-          ↶ 回退上一步{undoCount > 0 ? ` (${undoCount})` : ''}
-        </button>
-        <button
-          type="button"
-          className="v3-proto-switcher__btn"
-          onClick={handleResetLiveMatch}
-        >
-          ↺ 重开真机对局
-        </button>
+        {!isRemoteMode && (
+          <>
+            <button
+              type="button"
+              className="v3-proto-switcher__btn"
+              disabled={undoCount === 0}
+              onClick={handleUndoStep}
+              title="回退到上一次操作前的权威状态（最多保留最近 30 步）"
+            >
+              ↶ 回退上一步{undoCount > 0 ? ` (${undoCount})` : ''}
+            </button>
+            <button
+              type="button"
+              className="v3-proto-switcher__btn"
+              onClick={handleResetLiveMatch}
+            >
+              ↺ 重开真机对局
+            </button>
+          </>
+        )}
       </div>
 
       {/* 1. Top Ritual Bar (All 7 Real Seats) */}
