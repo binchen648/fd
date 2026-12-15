@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import * as rules from '../../src/index';
+import { createPostOpeningSession, humans, referenceSevenMasters, referenceSevenServants } from '../acceptance/seven-roster-test-helpers';
 
 describe('A-TABLE-P1-ENHANCEMENTS: special ascensions, node effectOutcome, VFX targets, card transitions & initialDeckSize', () => {
-  it('1. Special ascension usage receipts: unlock/decline never fire; real Fou rescue fires once for owner only and never leaks to opponent/logs/return events', () => {
+  it('1. Special ascension usage receipts: synthetic receipt deduplication and viewer filtering', () => {
     const session = rules.createMatchSession({
       seed: 20261215,
       humanPlayerId: 'p1',
@@ -290,5 +291,57 @@ describe('A-TABLE-P1-ENHANCEMENTS: special ascensions, node effectOutcome, VFX t
 
     // Optional initialDeckSize stays constant despite drawing and adding cards
     expect(session.getPlayerView('p1').players.find((p) => p.id === 'p1')?.initialDeckSize).toBe(p1InitSize);
+  });
+});
+
+describe('Fou VFX through the real elimination choice',()=>{
+  it.each([true,false])('projects only an actual rescue, never unlock or decline (accept: %s)',accept=>{
+    const session=createPostOpeningSession({preserveRosterOrder:true,humanPlayerIds:humans,
+      startingMasterIds:['master.fou',...referenceSevenMasters.slice(1)],
+      startingServantIds:['servant.shakespeare',...referenceSevenServants.slice(1)]});
+    const state=session.state;
+    const owner=state.players[0]!, other=state.players[1]!, observer=state.players[2]!;
+    const shakespeare=state.cards.find(c=>c.ownerPlayerId===owner.id && c.definitionId==='servant.shakespeare.skill.sc-shakespeare-2')!;
+    expect(shakespeare).toBeDefined();
+    owner.mana=12; owner.locationId='miyama_town';
+    state.round.activePhase='action';state.round.prioritySeat=owner.seat;
+    state.eventPlacements=[]; state.currentSituationModifiers=[];
+    state.modeState={...state.modeState,closedLocations:[],cardPlayForbids:[],
+      actionTurns:{version:1,round:state.round.roundNumber,byPlayer:{[owner.id]:{movement:'skipped',regularPlay:'pending'}}}};
+    const unlock=session.dispatchPlayerAction(owner.id,{
+      type:'activate_ability',cardInstanceId:shakespeare.instanceId,abilityId:'sc-shakespeare-2.role-reversal',
+    });
+    expect(unlock.ok,JSON.stringify(unlock.rejection)).toBe(true);
+    const used=(viewer:string)=>(session.projectToClientState(viewer).recentVisualEvents??[]).filter(e=>e.kind==='master_ascension_used');
+    expect(used(owner.id)).toHaveLength(0);
+    const source=session.state.cards.find(c=>c.definitionId==='master.fou.skill.ascension' && c.ownerPlayerId===owner.id)!;
+    expect(source).toBeDefined();
+
+    // Bounded round-end setup; the resolver creates the canonical choice, and
+    // dispatchPlayerAction commits it via submitFouRescue/commitFouRescueChoice.
+    const late=session.state;
+    late.round.roundNumber=8;late.round.activePhase='round_end';
+    late.players.forEach((p,i)=>p.vp=[20,2,18,16,14,8,4][i]!);
+    (session as unknown as {finalizeStandardRoundEnd():void}).finalizeStandardRoundEnd();
+    const pick=session.getPlayerView(owner.id).pendingDecision!;
+    expect(pick.candidates).toContain(other.id);
+    expect(session.getPlayerView(observer.id).pendingDecision).toBeUndefined();
+    expect(used(owner.id)).toHaveLength(0);
+    const result=session.dispatchPlayerAction(owner.id,{
+      type:'choose_target',decisionId:pick.id,selectedIds:accept?[other.id]:[],
+    });
+    expect(result.ok,JSON.stringify(result.rejection)).toBe(true);
+
+    expect(used(owner.id)).toHaveLength(accept?1:0);
+    if(accept) expect(used(owner.id)[0]).toMatchObject({
+      actorPlayerId:owner.id,cardInstanceId:source.instanceId,abilityId:'fou.force-of-providence',
+    });
+    expect(session.state.players.find(p=>p.id===other.id)).toMatchObject(
+      accept?{status:'active',vp:20}:{status:'eliminated',vp:2});
+    expect(used(other.id)).toHaveLength(0);
+    expect(used(observer.id)).toHaveLength(0);
+    expect(used('spectator')).toHaveLength(0);
+    expect(result.events.some(e=>e.type==='master_ascension_used')).toBe(false);
+    expect(session.projectToClientState(observer.id).logs.some(l=>JSON.stringify(l).includes('master_ascension_used'))).toBe(false);
   });
 });
