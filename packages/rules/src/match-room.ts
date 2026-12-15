@@ -1,5 +1,7 @@
+import type { AiSeatConfig } from './ai/types';
 import {
   createMatchSession,
+  chooseAiStartingPair,
   DEFAULT_EVENT_POOL_ID,
   listMatchEventPools,
   validateMatchEventPoolId,
@@ -8,6 +10,7 @@ import {
   listPlayableStartingServantIds,
   restoreMatchSession,
   validateStartingMasterIds,
+  type AiStepResult,
   type MatchClientState,
   type MatchSession,
   type MatchSessionConfig,
@@ -44,6 +47,7 @@ export interface RoomSeat {
   clientId?: string;
   displayName: string;
   ready?: boolean;
+  aiConfig?: AiSeatConfig;
 }
 
 export interface RoomDraftSeatPrivate {
@@ -89,6 +93,7 @@ export interface MatchRoomConfig extends MatchSessionConfig {
   roomId?: string;
   roomName?: string;
   emptySeats?: boolean;
+  soloDefaultAiConfig?: AiSeatConfig;
   hostClientId?: string;
   hostName?: string;
 }
@@ -126,6 +131,9 @@ export interface MatchRoomSnapshot {
   startingMasterIds?: readonly string[];
   startingServantIds?: readonly string[];
   preserveRosterOrder?: boolean;
+  manualAiSteps?: boolean;
+  autoSkipAiHostDirectives?: boolean;
+  soloDefaultAiConfig?: AiSeatConfig;
   draft?: {
     masterChoiceCount: number;
     servantChoiceCount: number;
@@ -185,6 +193,14 @@ function seededShuffle<T>(items: readonly T[], seed: number): T[] {
   return result;
 }
 
+function validateRoomAiSeatConfig(value: unknown): AiSeatConfig {
+  if(!value || typeof value!=='object' || Array.isArray(value)) throw new Error('Invalid bot settings');
+  const {difficulty,archetype}=value as AiSeatConfig;
+  if(!['novice','standard','advanced'].includes(difficulty) ||
+      (archetype!==undefined && !['aggressive','builder','control','balanced'].includes(archetype))) throw new Error('Invalid bot settings');
+  return {difficulty,...(archetype ? {archetype} : {})};
+}
+
 export class MatchRoom {
   readonly roomId: string;
   readonly roomName: string;
@@ -198,6 +214,9 @@ export class MatchRoom {
   private startingMasterIds: readonly string[] | undefined;
   private startingServantIds: readonly string[] | undefined;
   private preserveRosterOrder: boolean;
+  readonly manualAiSteps: boolean;
+  private readonly soloDefaultAiConfig: AiSeatConfig | undefined;
+  private readonly initialAutoSkipAiHostDirectives: boolean;
   private draftState: {
     masterChoiceCount: number;
     servantChoiceCount: number;
@@ -218,6 +237,9 @@ export class MatchRoom {
     this.startingMasterIds = config.startingMasterIds?.slice();
     this.startingServantIds = config.startingServantIds?.slice();
     this.preserveRosterOrder = config.preserveRosterOrder === true;
+    this.manualAiSteps = config.manualAiSteps===true;
+    this.soloDefaultAiConfig = config.soloDefaultAiConfig ? validateRoomAiSeatConfig(config.soloDefaultAiConfig) : undefined;
+    this.initialAutoSkipAiHostDirectives=config.autoSkipAiHostDirectives===true;
     this.hostClientId = config.hostClientId ?? 'host';
     const hostDisplayName = config.hostName ?? '房主';
     this.roomName =
@@ -300,12 +322,14 @@ export class MatchRoom {
     for (const candidate of this.seats) {
       if (candidate.clientId === clientId) {
         candidate.controller = usesEmptySeats ? 'empty' : 'ai';
+        delete candidate.aiConfig;
         delete candidate.clientId;
         candidate.displayName = usesEmptySeats ? '空席' : `AI ${candidate.seat}`;
         candidate.ready = !usesEmptySeats;
       }
     }
     seat.controller = 'human';
+    delete seat.aiConfig;
     seat.clientId = clientId;
     seat.displayName = client.displayName;
     seat.ready = clientId === this.hostClientId;
@@ -318,6 +342,7 @@ export class MatchRoom {
     for (const candidate of this.seats) {
       if (candidate.clientId === clientId) {
         candidate.controller = 'empty';
+        delete candidate.aiConfig;
         delete candidate.clientId;
         candidate.displayName = '空席';
         candidate.ready = false;
@@ -337,6 +362,7 @@ export class MatchRoom {
   manageBotSeat(clientId: string, action: 'add' | 'remove' | 'fill_all', seatNumber?: number): void {
     this.requireHost(clientId);
     if (this.status !== 'lobby') throw new Error('Bot seats can only be changed in the lobby');
+    const defaultAiConfig = this.soloDefaultAiConfig ?? { difficulty: 'standard' } as const;
     if (action === 'fill_all') {
       for (const seat of this.seats) {
         if (seat.controller === 'empty') {
@@ -344,6 +370,7 @@ export class MatchRoom {
           delete seat.clientId;
           seat.displayName = `AI 替身 ${seat.seat}`;
           seat.ready = true;
+          seat.aiConfig = { ...defaultAiConfig };
         }
       }
       return;
@@ -356,14 +383,38 @@ export class MatchRoom {
       delete seat.clientId;
       seat.displayName = `AI 替身 ${seat.seat}`;
       seat.ready = true;
+      seat.aiConfig ??= { ...defaultAiConfig };
     } else if (action === 'remove') {
       seat.controller = 'empty';
+      delete seat.aiConfig;
       delete seat.clientId;
       seat.displayName = '空席';
       seat.ready = false;
     } else {
       throw new Error(`Invalid bot action: ${String(action)}`);
     }
+  }
+
+  setAiSeatConfig(clientId:string,seatNumber:number,config:unknown):void {
+    this.requireHost(clientId);
+    if(this.status!=='lobby')throw new Error('Bot settings are locked after the lobby');
+    const seat=this.seats.find(s=>s.seat===seatNumber && s.controller==='ai');
+    if(!seat)throw new Error('Bot settings require an AI seat');
+    seat.aiConfig=validateRoomAiSeatConfig(config);
+  }
+
+  stepSoloAi(clientId:string):AiStepResult {
+    this.requireHost(clientId);
+    if(!this.session || !this.manualAiSteps)throw new Error('This room does not use local AI stepping');
+    const result=this.session.stepAiOnce(true);
+    if(result.pauseReason==='match_complete')this.status='ended';
+    return result;
+  }
+
+  setSoloAiHostSkip(clientId:string,enabled:boolean):void {
+    this.requireHost(clientId);
+    if(!this.session || !this.manualAiSteps)throw new Error('This room does not use local AI stepping');
+    this.session.setAutoSkipAiHostDirectives(enabled);
   }
 
   assignAiToEmptySeats(): void {
@@ -373,6 +424,7 @@ export class MatchRoom {
       delete seat.clientId;
       seat.displayName = `AI ${seat.seat}`;
       seat.ready = true;
+      if(!seat.aiConfig && this.soloDefaultAiConfig) seat.aiConfig={...this.soloDefaultAiConfig};
     }
   }
 
@@ -419,14 +471,15 @@ export class MatchRoom {
       const masterChoices = allMasters.slice(idx * masterChoiceCount, (idx + 1) * masterChoiceCount);
       const servantChoices = allServants.slice(idx * servantChoiceCount, (idx + 1) * servantChoiceCount);
       if (seat.controller === 'ai') {
+        const pair=chooseAiStartingPair(masterChoices,servantChoices,seat.aiConfig??this.soloDefaultAiConfig??{difficulty:'standard'});
         return {
           seat: seat.seat,
           playerId: seat.playerId,
           stage: 'locked',
           masterChoices,
           servantChoices,
-          lockedMasterId: masterChoices[0]!,
-          lockedServantId: servantChoices[0]!,
+          lockedMasterId: pair?.masterId??masterChoices[0]!,
+          lockedServantId: pair?.servantId??servantChoices[0]!,
         };
       }
       return {
@@ -522,6 +575,7 @@ export class MatchRoom {
       .filter((seat) => seat.controller === 'human')
       .map((seat) => seat.playerId);
     const primaryHuman = humanPlayerIds[0] ?? 'p1';
+    const aiSeatConfigs=Object.fromEntries(this.seats.filter(s=>s.controller==='ai'&&s.playerId!==primaryHuman&&s.aiConfig).map(s=>[s.playerId,s.aiConfig!]));
     this.session = createMatchSession({
       seed: this.seed,
       eventPoolId: this.selectedEventPoolId,
@@ -530,11 +584,12 @@ export class MatchRoom {
       ...(this.preserveRosterOrder ? { preserveRosterOrder: true } : {}),
       humanPlayerId: primaryHuman,
       humanPlayerIds: humanPlayerIds.length ? humanPlayerIds : [primaryHuman],
+      ...(this.manualAiSteps || Object.keys(aiSeatConfigs).length ? {aiSeatConfigs,manualAiSteps:this.manualAiSteps,autoSkipAiHostDirectives:this.initialAutoSkipAiHostDirectives}:{}),
       persistenceSecret: this.persistenceSecret,
       persistenceScope: this.persistenceScope,
     });
     this.status = 'running';
-    this.session.runUntilHumanInputOrStop();
+    if(!this.manualAiSteps) this.session.runUntilHumanInputOrStop();
     return this.session.projectToClientState(primaryHuman);
   }
 
@@ -581,7 +636,7 @@ export class MatchRoom {
     if (!seat) throw new Error('Client does not control a seat');
     const result = this.session.dispatchPlayerCommand(seat.playerId, command);
     if (result.ok) {
-      this.session.runUntilHumanInputOrStop();
+      if(!this.manualAiSteps) this.session.runUntilHumanInputOrStop();
       if (this.session.stopReason === 'match_complete') this.status = 'ended';
     }
     return result;
@@ -595,7 +650,7 @@ export class MatchRoom {
     if (!seat) throw new Error('Client does not control a seat');
     const result = this.session.passPriority(seat.playerId);
     if (result.ok) {
-      this.session.runUntilHumanInputOrStop();
+      if(!this.manualAiSteps) this.session.runUntilHumanInputOrStop();
       if (this.session.stopReason === 'match_complete') this.status = 'ended';
     }
     return result;
@@ -606,7 +661,7 @@ export class MatchRoom {
     if (!this.session) throw new Error('Match has not started');
     const consumed = this.session.consumeDirective(directiveId);
     if (consumed) {
-      this.session.runUntilHumanInputOrStop();
+      if(!this.manualAiSteps) this.session.runUntilHumanInputOrStop();
       if (this.session.stopReason === 'match_complete') this.status = 'ended';
     }
     return consumed;
@@ -626,7 +681,7 @@ export class MatchRoom {
   /** Invoke only after authenticated replay or durable restore has validated. */
   resumeRestoredBoundary(): void {
     if (!this.session || !['round_end', 'round_start', 'cleanup'].includes(this.session.state.round.activePhase)) return;
-    this.session.runUntilHumanInputOrStop();
+    if(!this.manualAiSteps) this.session.runUntilHumanInputOrStop();
     this.status = this.session.stopReason === 'match_complete' ? 'ended' : 'running';
   }
 
@@ -706,6 +761,9 @@ export class MatchRoom {
       ...(this.startingMasterIds ? { startingMasterIds: this.startingMasterIds.slice() } : {}),
       ...(this.startingServantIds ? { startingServantIds: this.startingServantIds.slice() } : {}),
       ...(this.preserveRosterOrder ? { preserveRosterOrder: true } : {}),
+      ...(this.manualAiSteps ? {manualAiSteps:true}:{}),
+      ...(this.initialAutoSkipAiHostDirectives ? {autoSkipAiHostDirectives:true}:{}),
+      ...(this.soloDefaultAiConfig ? {soloDefaultAiConfig:{...this.soloDefaultAiConfig}}:{}),
       ...(this.draftState ? { draft: structuredClone(this.draftState) } : {}),
       ...(this.session ? { session: this.session.serializeSession(copyReplaySnapshots) } : {}),
     };
@@ -817,6 +875,9 @@ export function restoreMatchRoom(
     ...(snapshot.startingMasterIds !== undefined ? { startingMasterIds: snapshot.startingMasterIds } : {}),
     ...(snapshot.startingServantIds !== undefined ? { startingServantIds: snapshot.startingServantIds } : {}),
     ...(snapshot.preserveRosterOrder ? { preserveRosterOrder: true } : {}),
+    ...(snapshot.manualAiSteps ? {manualAiSteps:true}:{}),
+    ...(snapshot.autoSkipAiHostDirectives ? {autoSkipAiHostDirectives:true}:{}),
+    ...(snapshot.soloDefaultAiConfig ? {soloDefaultAiConfig:snapshot.soloDefaultAiConfig}:{}),
     hostClientId: snapshot.hostClientId,
     ...persistence,
     persistenceScope,
@@ -873,8 +934,13 @@ export function restoreMatchRoom(
       throw new Error('Restored servant roster does not match the selected starting servant pool');
     }
   }
+  if(restoredSession && restoredSession.manualAiSteps!==room.manualAiSteps)throw new Error('Restored AI stepping mode does not match signed session');
   room.status = snapshot.status;
   room.seats = structuredClone(snapshot.seats);
+  for(const seat of room.seats) if(seat.aiConfig){
+    if(seat.controller!=='ai')delete seat.aiConfig;
+    else seat.aiConfig=validateRoomAiSeatConfig(seat.aiConfig);
+  }
   if (snapshot.draft) {
     (room as unknown as { draftState: MatchRoomSnapshot['draft'] }).draftState = structuredClone(snapshot.draft);
   }

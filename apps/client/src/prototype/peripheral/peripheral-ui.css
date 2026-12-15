@@ -374,6 +374,29 @@
   border-color: #f4d892;
 }
 
+/* Each seat keeps its controls readable in narrow seven-seat grids. */
+.fd-peri-ai-settings {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  color: #cbd5e1;
+  font-size: 11px;
+}
+
+.fd-peri-ai-settings label {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 6px;
+}
+
+.fd-peri-ai-settings .fd-peri-select {
+  width: 100%;
+  min-width: 0;
+  padding: 4px;
+  font-size: inherit;
+}
+
 /* ---------- P2 Lobby Table & P3 Seven-Seat Grid ---------- */
 .fd-peri-room-table {
   width: 100%;

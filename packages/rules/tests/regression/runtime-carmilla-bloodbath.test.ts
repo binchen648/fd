@@ -9,8 +9,8 @@ const carmilla='servant.carmilla', blood=carmilla+'.skill.sc-carmilla-1', bath=b
 const hostile='fixture.carmilla-defeat', hostileAbility=hostile+'.strike';
 const secret='carmilla-independent-fixture-secret', scope='carmilla-independent-fixture-scope';
 const persist={persistenceSecret:secret,persistenceScope:scope,restorePackKind:'trusted_authoring_fixture' as const};
-function fixture(vp=3, mark=true, repeated=false, consumesVp=false, writer:'apply'|'drain'|'close'|'overflow'='apply') {
-  const room=createMatchSession({...persist,humanPlayerId:'p1',humanPlayerIds:['p1','p2']});
+function fixture(vp=3, mark=true, repeated=false, consumesVp=false, writer:'apply'|'drain'|'close'|'overflow'='apply', automate=false) {
+  const room=createMatchSession({...persist,humanPlayerId:automate?'p2':'p1',humanPlayerIds:automate?['p2']:['p1','p2'], ...(automate?{aiSeatConfigs:{p1:{difficulty:'standard' as const}}}:{})});
   const state=createSeededGameState({activeSeats:[1,2]});
   state.round.activePhase='battle';state.round.prioritySeat=2;
   state.players[0]!.servantCardId=carmilla;
@@ -175,4 +175,28 @@ it('offers a private Bloodbath for a real authored Tesla mana overflow without u
   expect(hasEffectDefeat(room.state,'p1')).toBe(false);
   room=restoreMatchSession(room.serializeSession(),persist);
   expect(response(room)).toBeUndefined();
+});
+
+
+it.each([0,4])('prices the 3-VP Bloodbath against an actual pre-scoring win (event prize %s)', eventVp=>{
+  const room=fixture(7,true,false,false,'apply',true);
+  const state=room.state;
+  state.currentSituationModifiers=[];
+  state.eventPlacements=eventVp?[{locationId:'miyama_town',eventCardId:'event.waxing_moon_ritual.yokosuka',
+    victoryPoints:eventVp,visibility:{scope:'public'}}]:[];
+  for (const instanceId of ['lead-a','lead-b']) {
+    state.cards.push({instanceId,definitionId:'fixture.bloodbath-matching',ownerPlayerId:'p1',controllerPlayerId:'p1',
+      zone:'attack_area',visibility:{scope:'public'}});
+    state.abilityRuntime!.cardState[instanceId]={active:true,faceDown:false,playedRound:1};
+  }
+  inflict(room);
+  const use=eventVp>0;
+  const step=room.stepAiOnce();
+  expect(step).toMatchObject({acted:true,playerId:'p1',actionType:use?'resolve_response':'decline_this_window',
+    summary:use?'response.bloodbath':'response.save'});
+  expect(room.state.players.find(p=>p.id==='p1')!.vp).toBe(use?4:7);
+  expect(hasEffectDefeat(room.state,'p1')).toBe(!use);
+  expect(room.state.cards.find(c=>c.instanceId==='blood')?.zone).toBe(use?'removed_from_game':'hand');
+  (room as unknown as {resolveBattlePhase():void}).resolveBattlePhase();
+  expect(room.battleHistory.find(b=>b.battlefieldId==='miyama_town')?.winnerPlayerIds).toEqual([use?'p1':'p2']);
 });

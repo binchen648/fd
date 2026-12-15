@@ -477,6 +477,10 @@ function handleClientMessage(hub: MatchRoomHub, roomId: string, clientId: string
     hub.selectEventPool(roomId,clientId,message.eventPoolId);
     return;
   }
+  if (message.type === 'client:set_ai_seat_config') {
+    hub.setAiSeatConfig(roomId,clientId,message.seat,message.aiConfig);
+    return;
+  }
   if (message.type === 'client:start_draft') {
     hub.startDraft(roomId, clientId, {
       ...(message.masterChoiceCount !== undefined ? { masterChoiceCount: message.masterChoiceCount } : {}),

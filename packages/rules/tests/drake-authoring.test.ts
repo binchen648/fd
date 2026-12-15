@@ -129,6 +129,22 @@ describe('Riding interpreter integration', () => {
 });
 
 describe('Golden Hind interpreter integration', () => {
+
+  it('does not offer Golden Hind when the last legal destination is closed', () => {
+    const s = setup(); const c = add(s, skill(2), 'skill'); play(s, c);
+    s.players[0]!.locationId = 'miyama_town';
+    s.eventPlacements = [{ locationId: 'miyama_town', eventCardId: 'event-a', victoryPoints: 2, visibility: { scope: 'public' } }];
+    rules.advanceAbilityPhase(s, 'battle');
+    s.modeState = {...s.modeState,closedLocations:['magic_workshop','shinto','recon','moon_holy_grail']};
+    const a = {type:'activate_ability' as const,cardInstanceId:c,abilityId:'sc-drake-2.reward-and-move'};
+    expect(rules.getLegalActions(s,'p1')).not.toContainEqual(a);
+    const before=JSON.stringify(s);
+    expect(rules.dispatchAbilityCommand(s,'p1',a).rejection?.code).toBe('no_legal_target');
+    expect(JSON.stringify(s)).toBe(before);
+    s.modeState.closedLocations=['magic_workshop','recon','moon_holy_grail'];
+    expect(rules.getLegalActions(s,'p1')).toContainEqual(a);
+  });
+
   it.each(['magic_workshop', 'recon'] as const)('never claims event VP at the non-battlefield %s', locationId => {
     const s = setup(); const c = add(s, skill(2), 'skill'); play(s, c);
     s.players[0]!.locationId = locationId;

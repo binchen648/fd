@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { AiArchetype, AiSeatConfig } from '@fd/rules/ai';
 import {
   createMatchRoom,
   type MatchRoom,
@@ -48,10 +49,13 @@ function statusLabelZh(status: RoomDirectoryEntry['status']): string {
   return '等待加入';
 }
 
+const AI_DIFFICULTIES = { novice: '新手', standard: '标准', advanced: '进阶' } satisfies Record<AiSeatConfig['difficulty'], string>;
+const AI_ARCHETYPES = { aggressive: '激进', builder: '发育', control: '控场', balanced: '均衡' } satisfies Record<AiArchetype, string>;
+
 /**
  * FD Peripheral UI (`?prototype=peripheral-ui`)
  * Powered by Phaser 4 Atmospheric Stage + Real Authoritative MatchRoom (both Live WebSocket & Local MatchRoom).
- * Zero mocked pre-filled rooms: starts at 1/7 empty seats, supports real multiplayer join/seat/ready/bot-fill,
+ * Network rooms start with the host; solo rooms add six AI. Both support seat/ready/bot management,
  * server-dealt disjoint 2-step Draft (Master 3-choose-1 -> Servant N-choose-1), 7-seat privacy-safe Loading Hall,
  * and transitions directly into real V3LiveRuntimeTable (WebSocket or Local AI-driven MatchSession).
  */
@@ -64,6 +68,7 @@ export function FdPeripheralApp() {
   const [loadingLabel, setLoadingLabel] = useState<string | null>(null);
 
   // Lobby state
+  const [soloAiDifficulty, setSoloAiDifficulty] = useState<'novice'|'standard'|'advanced'>('standard');
   const [lobbyMode, setLobbyMode] = useState<'remote_7p' | 'local_7p'>('remote_7p');
   const [remoteServerUrl, setRemoteServerUrl] = useState<string>(() => defaultServerBaseUrl());
   const [serverReachable, setServerReachable] = useState<'checking' | 'online' | 'offline'>('checking');
@@ -231,7 +236,10 @@ export function FdPeripheralApp() {
         seed,
         hostClientId: 'local-host',
         hostName: nick,
+        manualAiSteps: true,
+        soloDefaultAiConfig: {difficulty:soloAiDifficulty},
       });
+      room.manageBotSeat('local-host','fill_all');
       localRoomRef.current = room;
       setActiveMode('local_7p');
       setEnteredTable(false);
@@ -305,10 +313,11 @@ export function FdPeripheralApp() {
   // Unified room action helpers (work identically on Local MatchRoom & Remote WebSocket!)
   const sendRoomAction = useCallback(
     (action: {
-      type: 'select_seat' | 'leave_seat' | 'set_ready' | 'manage_bot' | 'start_draft' | 'pick_master' | 'pick_servant';
+      type: 'select_seat' | 'leave_seat' | 'set_ready' | 'manage_bot' | 'set_ai_config' | 'start_draft' | 'pick_master' | 'pick_servant';
       seat?: number;
       ready?: boolean;
       botAction?: 'add' | 'remove' | 'fill_all';
+      aiConfig?: AiSeatConfig;
       masterId?: string;
       servantId?: string;
       servantChoiceCount?: number;
@@ -321,6 +330,12 @@ export function FdPeripheralApp() {
         else if (action.type === 'set_ready') rc.send({ type: 'client:set_ready', ready: Boolean(action.ready) });
         else if (action.type === 'manage_bot' && action.botAction) {
           rc.send({ type: 'client:manage_bot', action: action.botAction, ...(action.seat ? { seat: action.seat } : {}) });
+        } else if (action.type === 'set_ai_config' && action.seat && action.aiConfig) {
+          if (!rc.connected) {
+            setLobbyNotice('正在重新连接，AI 设置未保存，请重试。');
+            return;
+          }
+          rc.send({ type: 'client:set_ai_seat_config', seat: action.seat, aiConfig: action.aiConfig });
         } else if (action.type === 'start_draft') {
           rc.send({
             type: 'client:start_draft',
@@ -345,6 +360,8 @@ export function FdPeripheralApp() {
         else if (action.type === 'set_ready') room.setSeatReady(cid, Boolean(action.ready));
         else if (action.type === 'manage_bot' && action.botAction) {
           room.manageBotSeat(cid, action.botAction, action.seat);
+        } else if (action.type === 'set_ai_config' && action.seat && action.aiConfig) {
+          room.setAiSeatConfig(cid, action.seat, action.aiConfig);
         } else if (action.type === 'start_draft') {
           room.startDraft(cid, {
             masterChoiceCount: 3,
@@ -400,10 +417,7 @@ export function FdPeripheralApp() {
   // Enter live V3LiveRuntimeTable when playing!
   if (route === 'playing' && projection) {
     const isRemote = activeMode === 'remote_7p' && Boolean(remoteClientRef.current);
-    const localSession = localRoomRef.current?.session;
-    const localMasterIds = localSession?.pairings.map((p) => p.master.id);
-    const localServantIds = localSession?.pairings.map((p) => p.servant.id);
-    const localHumanSeats = projection.seats.filter((s) => s.controller === 'human').map((s) => s.seat);
+    const soloRoom = localRoomRef.current;
 
     return (
       <div style={{ position: 'relative', width: '100vw', height: '100vh' }}>
@@ -444,12 +458,7 @@ export function FdPeripheralApp() {
             sandboxMode={false}
           />
         ) : (
-          <V3LiveRuntimeTable
-            initialStartingMasterIds={localMasterIds}
-            initialStartingServantIds={localServantIds}
-            humanSeatNumbers={localHumanSeats.length > 0 ? localHumanSeats : [1]}
-            sandboxMode
-          />
+          <V3LiveRuntimeTable soloRoom={soloRoom} />
         )}
 
         {confirmModal && (
@@ -645,6 +654,14 @@ export function FdPeripheralApp() {
                     <option value="remote_7p">多人联机服务器（真实 WebSocket）</option>
                     <option value="local_7p">本地单人 + AI 替身（离线真机）</option>
                   </select>
+                  {lobbyMode === 'local_7p' && (
+                    <select className="fd-peri-select" aria-label="AI 难度" value={soloAiDifficulty}
+                      onChange={e=>setSoloAiDifficulty(e.target.value as typeof soloAiDifficulty)}>
+                      <option value="novice">新手</option>
+                      <option value="standard">标准</option>
+                      <option value="advanced">进阶</option>
+                    </select>
+                  )}
                   <input
                     type="text"
                     className="fd-peri-input"
@@ -776,7 +793,7 @@ export function FdPeripheralApp() {
                         </button>
                       </div>
                     ) : (
-                      <div>本地模式下点击「+ 创建房间」将建立一个初始 1/7 的真实 MatchRoom，可在房间内自由添加 AI 替身并开始抽卡。</div>
+                      <div>本地建房会自动补满 6 个 AI 替身，可逐席调整难度和性格，或直接开始抽卡。</div>
                     )}
                   </div>
                 )}
@@ -785,7 +802,7 @@ export function FdPeripheralApp() {
           </div>
         )}
 
-        {/* P3: Real Room Preparation (Starts at 1/7, real empty seats, real join/ready/AI bot fill) */}
+        {/* P3: Real Room Preparation (remote starts at 1/7; local starts at 1 + 6 AI) */}
         {route === 'room_prep' && projection && (
           <div className="fd-peri-hall-layout">
             {renderSidebar()}
@@ -924,6 +941,58 @@ export function FdPeripheralApp() {
                                 : '开局后进入独立抽御主 / 抽从者'}
                           </span>
                         </div>
+
+                        {isAi && (projection.viewer.isHost && projection.status === 'lobby' ? (
+                          <div className="fd-peri-ai-settings">
+                            <label>
+                              难度
+                              <select
+                                className="fd-peri-select"
+                                aria-label={`P${seat.seat} AI 难度`}
+                                value={seat.aiConfig?.difficulty ?? ''}
+                                onChange={(e) => {
+                                  const difficulty = e.target.value as AiSeatConfig['difficulty'];
+                                  if (!difficulty) return;
+                                  sendRoomAction({ type: 'set_ai_config', seat: seat.seat, aiConfig: { ...seat.aiConfig, difficulty } });
+                                }}
+                              >
+                                {!seat.aiConfig && <option value="" disabled>旧版 AI</option>}
+                                {Object.entries(AI_DIFFICULTIES).map(([value, label]) => (
+                                  <option key={value} value={value}>{label}</option>
+                                ))}
+                              </select>
+                            </label>
+                            <label>
+                              性格
+                              <select
+                                className="fd-peri-select"
+                                aria-label={`P${seat.seat} AI 性格`}
+                                value={seat.aiConfig?.archetype ?? 'auto'}
+                                onChange={(e) => {
+                                  const archetype = e.target.value as AiArchetype | 'auto';
+                                  sendRoomAction({
+                                    type: 'set_ai_config', seat: seat.seat,
+                                    aiConfig: {
+                                      difficulty: seat.aiConfig?.difficulty ?? 'standard',
+                                      ...(archetype === 'auto' ? {} : { archetype }),
+                                    },
+                                  });
+                                }}
+                              >
+                                <option value="auto">自动（按职阶）</option>
+                                {Object.entries(AI_ARCHETYPES).map(([value, label]) => (
+                                  <option key={value} value={value}>{label}</option>
+                                ))}
+                              </select>
+                            </label>
+                          </div>
+                        ) : (
+                          <span className="fd-peri-ai-settings">
+                            {seat.aiConfig
+                              ? `${AI_DIFFICULTIES[seat.aiConfig.difficulty]} · ${seat.aiConfig.archetype ? AI_ARCHETYPES[seat.aiConfig.archetype] : '自动（按职阶）'}`
+                              : '旧版 AI'}
+                          </span>
+                        ))}
 
                         <div style={{ display: 'flex', gap: 6, marginTop: 'auto' }}>
                           {isEmpty && (

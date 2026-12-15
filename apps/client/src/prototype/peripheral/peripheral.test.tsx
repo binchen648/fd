@@ -19,7 +19,7 @@ describe('FD Peripheral UI (P1–P8) with Real MatchRoom Lobby, Disjoint Draft &
     expect(entries.some((e) => e.category === 'event')).toBe(true);
   });
 
-  it('runs real 1/7 empty-seat room -> AI bot fill -> authoritative Draw Master (3选1) -> Draw Servant (4选1) -> 7-Seat Loading Hall (strict privacy) -> Live V3LiveRuntimeTable', async () => {
+  it('starts a local 1+6 AI room and runs authoritative Draw Master (3选1) -> Draw Servant (4选1) -> 7-Seat Loading Hall (strict privacy) -> Live V3LiveRuntimeTable', async () => {
     window.localStorage.setItem(
       'fd.peripheral.settings.v1',
       JSON.stringify({
@@ -52,19 +52,23 @@ describe('FD Peripheral UI (P1–P8) with Real MatchRoom Lobby, Disjoint Draft &
     expect(screen.getByText('房间不存在或已关闭')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: '知道了' }));
 
-    // Create real 1/7 empty-seat MatchRoom
+    // Create one human seat and six AI seats.
     fireEvent.click(screen.getByRole('button', { name: '+ 创建房间' }));
     expect(screen.getByLabelText('房间准备界面')).toBeTruthy();
     const prepSeats = within(screen.getByRole('list', { name: '七人房间席位' })).getAllByRole('listitem');
     expect(prepSeats).toHaveLength(7);
-    // Starts with 6 empty seats; start draft button must be disabled until 7/7 occupied
-    expect(screen.getByRole('button', { name: /开始抽卡选人/ }).hasAttribute('disabled')).toBe(true);
+    // Solo rooms are immediately playable, but the host can still edit seats.
+    const startDraft = screen.getByRole('button', { name: /\u5f00\u59cb\u62bd\u5361\u9009\u4eba/ });
+    expect(startDraft.hasAttribute('disabled')).toBe(false);
+    expect(within(prepSeats[0]!).queryByText('AI \u66ff\u8eab')).toBeNull();
+    for (const seat of prepSeats.slice(1)) expect(within(seat).getByText('AI \u66ff\u8eab')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /\u4e00\u952e\u586b\u5145/ })).toBeNull();
 
-    // Choose 4-servant draw count & fill remaining 6 seats with AI bots
-    fireEvent.click(within(screen.getByRole('group', { name: '从者抽取张数' })).getByRole('button', { name: '4' }));
-    fireEvent.click(screen.getByRole('button', { name: /一键填充 6 个 AI 替身/ }));
-    expect(screen.getByRole('button', { name: /开始抽卡选人/ }).hasAttribute('disabled')).toBe(false);
-
+    fireEvent.click(within(prepSeats[1]!).getByRole('button', { name: '\u79fb\u9664 AI' }));
+    expect(startDraft.hasAttribute('disabled')).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: /\u4e00\u952e\u586b\u5145 1 \u4e2a AI \u66ff\u8eab/ }));
+    expect(startDraft.hasAttribute('disabled')).toBe(false);
+    fireEvent.click(within(screen.getByRole('group', { name: '\u4ece\u8005\u62bd\u53d6\u5f20\u6570' })).getByRole('button', { name: '4' }));
     // Start authoritative Draft Step 1: Draw Master (3 choose 1)
     fireEvent.click(screen.getByRole('button', { name: /开始抽卡选人/ }));
     expect(screen.getByLabelText('抽取御主界面')).toBeTruthy();
