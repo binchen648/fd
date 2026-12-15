@@ -58,10 +58,10 @@ function deepEqualJsonValue(a: unknown, b: unknown): boolean {
   return true;
 }
 
-function skipJsonString(raw: string, startQuote: number): number {
+function skipUtf8JsonString(buf: Buffer, startQuote: number): number {
   let i = startQuote + 1;
-  while (i < raw.length) {
-    const ch = raw.charCodeAt(i);
+  while (i < buf.length) {
+    const ch = buf[i]!;
     if (ch === 92 /* \ */) {
       i += 2;
       continue;
@@ -72,27 +72,30 @@ function skipJsonString(raw: string, startQuote: number): number {
   return -1;
 }
 
-function parseLargeRestoreBodyDedupingPacks(raw: string): unknown {
-  const marker = '"replaySnapshots":';
-  const markerIdx = raw.indexOf(marker);
-  if (markerIdx === -1 || raw.indexOf(marker, markerIdx + marker.length) !== -1) {
-    return JSON.parse(raw);
+const REPLAY_SNAPSHOTS_MARKER_BUF = Buffer.from('"replaySnapshots":', 'utf8');
+const REPLAY_SNAPSHOTS_SENTINEL = '__fd_replay_snapshots_sentinel__';
+const REPLAY_SNAPSHOTS_SENTINEL_BUF = Buffer.from(REPLAY_SNAPSHOTS_SENTINEL, 'utf8');
+
+function parseLargeRestoreBodyDedupingPacks(buf: Buffer): unknown {
+  const markerIdx = buf.indexOf(REPLAY_SNAPSHOTS_MARKER_BUF);
+  if (markerIdx === -1 || buf.indexOf(REPLAY_SNAPSHOTS_MARKER_BUF, markerIdx + REPLAY_SNAPSHOTS_MARKER_BUF.length) !== -1) {
+    return JSON.parse(buf.toString('utf8'));
   }
-  let pos = markerIdx + marker.length;
-  while (pos < raw.length && (raw.charCodeAt(pos) === 32 || raw.charCodeAt(pos) === 9 || raw.charCodeAt(pos) === 10 || raw.charCodeAt(pos) === 13)) pos++;
-  if (raw.charCodeAt(pos) !== 91 /* [ */) return JSON.parse(raw);
+  let pos = markerIdx + REPLAY_SNAPSHOTS_MARKER_BUF.length;
+  while (pos < buf.length && (buf[pos] === 32 || buf[pos] === 9 || buf[pos] === 10 || buf[pos] === 13)) pos++;
+  if (buf[pos] !== 91 /* [ */) return JSON.parse(buf.toString('utf8'));
   const arrayStart = pos;
   pos++;
   const elementRanges: Array<[number, number]> = [];
   let depth = 0;
   let elemStart = -1;
   let arrayEnd = -1;
-  while (pos < raw.length) {
-    const ch = raw.charCodeAt(pos);
+  while (pos < buf.length) {
+    const ch = buf[pos]!;
     if (ch === 34 /* " */) {
       if (elemStart === -1) elemStart = pos;
-      const next = skipJsonString(raw, pos);
-      if (next === -1) return JSON.parse(raw);
+      const next = skipUtf8JsonString(buf, pos);
+      if (next === -1) return JSON.parse(buf.toString('utf8'));
       pos = next;
       continue;
     }
@@ -104,13 +107,13 @@ function parseLargeRestoreBodyDedupingPacks(raw: string): unknown {
     }
     if (ch === 125 /* } */) {
       depth--;
-      if (depth < 0) return JSON.parse(raw);
+      if (depth < 0) return JSON.parse(buf.toString('utf8'));
       pos++;
       continue;
     }
     if (ch === 93 /* ] */) {
       if (depth === 0) {
-        if (elemStart === -1 && elementRanges.length > 0) return JSON.parse(raw);
+        if (elemStart === -1 && elementRanges.length > 0) return JSON.parse(buf.toString('utf8'));
         if (elemStart !== -1) elementRanges.push([elemStart, pos]);
         arrayEnd = pos;
         break;
@@ -120,7 +123,7 @@ function parseLargeRestoreBodyDedupingPacks(raw: string): unknown {
       continue;
     }
     if (ch === 44 /* , */ && depth === 0) {
-      if (elemStart === -1) return JSON.parse(raw);
+      if (elemStart === -1) return JSON.parse(buf.toString('utf8'));
       elementRanges.push([elemStart, pos]);
       elemStart = -1;
       pos++;
@@ -131,18 +134,23 @@ function parseLargeRestoreBodyDedupingPacks(raw: string): unknown {
     }
     pos++;
   }
-  if (arrayEnd === -1 || elementRanges.length < 2) return JSON.parse(raw);
-  const sentinel = '__fd_replay_snapshots_sentinel__';
-  if (raw.includes(sentinel)) return JSON.parse(raw);
-  const outer = JSON.parse(raw.slice(0, arrayStart) + JSON.stringify(sentinel) + raw.slice(arrayEnd + 1)) as {
+  if (arrayEnd === -1 || elementRanges.length < 2) return JSON.parse(buf.toString('utf8'));
+  if (buf.indexOf(REPLAY_SNAPSHOTS_SENTINEL_BUF) !== -1) return JSON.parse(buf.toString('utf8'));
+  const outer = JSON.parse(
+    buf.subarray(0, arrayStart).toString('utf8') +
+      JSON.stringify(REPLAY_SNAPSHOTS_SENTINEL) +
+      buf.subarray(arrayEnd + 1).toString('utf8'),
+  ) as {
     snapshot?: { session?: { replaySnapshots?: unknown } };
   };
-  if (outer?.snapshot?.session?.replaySnapshots !== sentinel) return JSON.parse(raw);
+  if (outer?.snapshot?.session?.replaySnapshots !== REPLAY_SNAPSHOTS_SENTINEL) {
+    return JSON.parse(buf.toString('utf8'));
+  }
   const target: unknown[] = [];
   outer.snapshot.session.replaySnapshots = target;
   let lastPack: unknown;
   for (const [start, end] of elementRanges) {
-    const item = JSON.parse(raw.slice(start, end)) as {
+    const item = JSON.parse(buf.subarray(start, end).toString('utf8')) as {
       state?: { abilityRuntime?: { pack?: unknown } };
     };
     const pack = item?.state?.abilityRuntime?.pack;
@@ -168,9 +176,9 @@ function readBody(request: IncomingMessage): Promise<unknown> {
         return;
       }
       try {
-        const raw = Buffer.concat(chunks).toString('utf8');
+        const buf = chunks.length === 1 ? chunks[0]! : Buffer.concat(chunks);
         chunks.length = 0;
-        resolve(raw.length > 1_000_000 ? parseLargeRestoreBodyDedupingPacks(raw) : JSON.parse(raw) as unknown);
+        resolve(buf.byteLength > 1_000_000 ? parseLargeRestoreBodyDedupingPacks(buf) : JSON.parse(buf.toString('utf8')) as unknown);
       } catch (error) {
         reject(error);
       }
