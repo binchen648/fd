@@ -130,7 +130,14 @@ describe('P3-TO-13 production interaction boundary', () => {
       type: 'dispatch_ok',
       payload: { command: { type: 'choose_target', privateSelection: 'redacted' } },
     });
-    expect(observerDispatchLog).toEqual(ownerDispatchLog);
+    expect(ownerDispatchLog?.payload?.events).toEqual([
+      expect.objectContaining({ type: 'mana_adjusted', playerId: 'p1', delta: -1, visibility: 'p1' }),
+    ]);
+    expect(observerDispatchLog).toEqual({
+      ...ownerDispatchLog,
+      payload: { ...ownerDispatchLog?.payload, events: [] },
+    });
+    expect(JSON.stringify(ownerDispatchLog)).not.toContain(lowCardId);
     expect(JSON.stringify(observerDispatchLog)).not.toContain(lowCardId);
     expect(JSON.stringify(owner.replay)).not.toContain(lowCardId);
     expect(JSON.stringify(observer.replay)).not.toContain(lowCardId);
