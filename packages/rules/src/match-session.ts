@@ -1732,6 +1732,12 @@ function isRestoreAbilityRuntimeReferences(
   return value.pendingDecision === undefined || playerIds.has((value.pendingDecision as Record<string, unknown>).controllerId as string);
 }
 
+function roundEventSchedule(situation: MatchSituationDefinition): Array<{ locationId: LocationId; visibility: 'public' | 'hidden' }> {
+  const miyama = { locationId: 'miyama_town', visibility: 'public' } as const;
+  const hiddenShinto = { locationId: 'shinto', visibility: 'hidden' } as const;
+  return [miyama, hiddenShinto, ...(situation.extraEvents ?? [])];
+}
+
 function isRestoreGameState(value: unknown, packKind: MatchSessionRestorePackKind = 'production_executable', packMemo?: RestorePackMemo): value is GameState {
   if (!isRestoreRecord(value) || typeof value.id !== 'string' || !Array.isArray(value.players) || value.players.length < 1 ||
       !value.players.every(isRestorePlayerState) || !isRestoreRecord(value.round) || !isRestoreMapDefinition(value.map) ||
@@ -2118,7 +2124,16 @@ function isRestoreGameState(value: unknown, packKind: MatchSessionRestorePackKin
     if (!isRestoreRecord(opening) || !isRestoreSafeInteger(opening.nextEvent) ||
         opening.nextEvent > 8 || restoredState.round.activePhase !== 'round_start') return false;
     if (opening.drawCursor === undefined) {
-      if (!reveal) return false;
+      if (!reveal) {
+        // Placement may already be public while its own reaction (e.g. Challenge)
+        // is waiting or has just settled. No Chaldeas replacement is needed here.
+        const situation = situationById.get(restoredState.currentSituationCardId ?? '');
+        const priorSlot = situation && roundEventSchedule(situation)[opening.nextEvent - 1];
+        if (priorSlot?.visibility !== 'public' || !restoredState.eventPlacements.some(placement =>
+          placement.locationId === priorSlot.locationId && placement.visibility.scope === 'public' &&
+          placement.publicRevealId?.startsWith('public-event-reveal:' + round.roundNumber + '-') &&
+          restoredState.abilityRuntime?.processedEvents.includes(placement.publicRevealId))) return false;
+      }
     } else if (!isRestoreSafeInteger(opening.drawCursor, 1) ||
         Number(opening.drawCursor) > restoredState.players.filter(player => player.status === 'active').length * 2 ||
         opening.nextEvent !== 0 || reveal ||
@@ -5457,12 +5472,6 @@ export class MatchSession {
     modeState.deploymentLimitOnly = situation.deploymentLimitOnly ?? {};
   }
 
-  private roundEventSchedule(situation: MatchSituationDefinition): Array<{ locationId: LocationId; visibility: 'public' | 'hidden' }> {
-    const miyama = { locationId: 'miyama_town', visibility: 'public' } as const;
-    const hiddenShinto = { locationId: 'shinto', visibility: 'hidden' } as const;
-    return [miyama, hiddenShinto, ...(situation.extraEvents ?? [])];
-  }
-
   private hasPendingInteraction(state: GameState): boolean {
     const runtime = state.abilityRuntime;
     return !!(runtime?.pendingDecision || runtime?.responseWindows.length || runtime?.hostRequests.length);
@@ -5876,7 +5885,7 @@ export class MatchSession {
     }
     if (targetState === this.state && this.completeIliyaHeavensCup()) return;
     if (this.hasPendingInteraction(targetState)) return;
-    const schedule = this.roundEventSchedule(situationById.get(targetState.currentSituationCardId!)!);
+    const schedule = roundEventSchedule(situationById.get(targetState.currentSituationCardId!)!);
     while (opening.nextEvent < schedule.length) {
       const event = schedule[opening.nextEvent++]!;
       if (hasCivilizationRuin(targetState,event.locationId)) continue;
