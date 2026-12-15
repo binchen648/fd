@@ -138,7 +138,7 @@ export function V3InlineBattlefieldDetail({
                     )}
                   </>
                 ) : (
-                  <span className="v3-f06a-muted">威力明细待结算投影</span>
+                  <span className="v3-f06a-muted">交锋后揭晓威力</span>
                 )}
               </div>
 

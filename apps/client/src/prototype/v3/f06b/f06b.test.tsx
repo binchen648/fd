@@ -102,7 +102,7 @@ describe('FD F06-B Card Flip, Reveal & Privacy Bridge', () => {
         vi.advanceTimersByTime(360);
       });
       expect(container.querySelector('[data-card-id="c-secret"]')?.getAttribute('data-f06b-phase')).toBe('idle');
-      expect(screen.getByText('威 9')).toBeTruthy();
+      expect(screen.getByLabelText('当前威力 9')).toHaveTextContent(/^9$/);
     } finally {
       vi.useRealTimers();
     }
@@ -127,5 +127,27 @@ describe('FD F06-B Card Flip, Reveal & Privacy Bridge', () => {
       <V3FlippableAttackCard cardId="c-own-fd" card={pubCard} justRevealed motion={false} onInspect={onInspect} />,
     );
     expect(container.querySelector('[data-card-id="c-own-fd"]')?.getAttribute('data-f06b-face')).toBe('front');
+  });
+
+  it.each([
+    [undefined, 5, '印刷威力 5', 'normal'],
+    [undefined, '10', '印刷威力 10', 'normal'],
+    [5, 5, '当前威力 5', 'normal'],
+    [12, 5, '当前威力 12', 'up'],
+    [0, 5, '当前威力 0', 'down'],
+    [3, undefined, '当前威力 3', 'normal'],
+  ] as const)('shows current %s over printed %s', (currentPower, power, label, tone) => {
+    const card = makeCard('c', '明牌', { currentPower, power });
+    render(<V3FlippableAttackCard cardId="c" card={card} motion={false} />);
+    const badge = screen.getByLabelText(label);
+    expect(badge.textContent).toBe(String(currentPower ?? power));
+    expect(badge).toHaveClass('is-' + tone);
+  });
+
+  it.each(['暗置', '仅本人', '公开'] as const)('omits hidden or absent power for %s', (visibility) => {
+    const values = visibility === '公开' ? { currentPower: undefined, power: undefined } : {};
+    const card = makeCard('c', '牌', { visibility, ...values });
+    const { container } = render(<V3FlippableAttackCard cardId="c" card={card} motion={false} />);
+    expect(container.querySelector('[aria-label*="威力"]')).toBeNull();
   });
 });

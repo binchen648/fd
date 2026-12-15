@@ -1,0 +1,295 @@
+// Run from repository root with node --import tsx e2e/table-effects-live.mjs <skill|np|response|decline|chain-response>
+import assert from 'node:assert/strict';
+import {mkdirSync,writeFileSync} from 'node:fs';
+const scenario=process.argv[2];
+assert(['skill','np','response','decline','chain-response'].includes(scenario));
+const out='artifacts/table-effects/'+scenario;
+mkdirSync(out,{recursive:true});
+import {createMatchServer} from '../apps/server/src/match-server.ts';
+import {initializeAbilityRuntime,processAbilityEvent} from '@fd/rules';
+import {createServer} from 'vite';
+import {chromium} from 'playwright';
+async function main(){
+const server=createMatchServer(), port=await server.listen(0);
+const id='duel';
+const chainResponse=scenario==='chain-response';
+const response=['response','decline'].includes(scenario);
+server.hub.createRoom({roomId:id,hostClientId:'host-interaction',seed:20260904,startingMasterIds:['master.kayneth','master.shinji','master.kiritsugu','master.maiya','master.gatou','master.irisviel','master.olga-marie'],startingServantIds:['servant.artoriac',response?'servant.artoria-alt':'servant.drake','servant.achilles',response?'servant.drake':'servant.artoria-alt','servant.ereshkigal','servant.tomoe','servant.kintoki']});
+const room=server.hub.getRoom(id);
+    room.joinRoom({ clientId: 'observer-interaction', displayName: 'Interaction Observer', role: 'player' });
+    room.selectSeat('host-interaction', 1);
+    room.selectSeat('observer-interaction', 2);
+    room.startMatch('host-interaction');
+    const session = room.session;
+    const state = session.state;
+
+for(let i=0;i<12&&state.round.activePhase==='round_start';i++){
+ const id=session.projectToClientState('p1').priorityPlayerId;
+ const acts=session.getPlayerView(id).legalActions,t=acts.find(a=>a.type==='choose_target');
+ const action=t?{type:'choose_target',decisionId:t.decisionId,selectedIds:t.candidates.slice(0,t.min)}:acts.find(a=>a.type==='decline_this_window');
+ if(!action||!session.dispatchPlayerAction(id,action).ok)throw Error('opening');
+}
+state.round.activePhase='action';state.round.prioritySeat=1;state.eventPlacements=[];state.currentSituationModifiers=[];
+state.modeState.cardPlayForbids=[];state.modeState.closedLocations=[];
+for(const [i,p] of state.players.entries())p.locationId=['miyama_town','miyama_town','magic_workshop','shinto','recon','magic_workshop','shinto'][i];
+// Bounded scene setup only. Browser commands below go through the real dispatch path.
+const actor=state.players.find(p=>p.servantCardId===(response?'servant.artoria-alt':'servant.drake'));state.round.prioritySeat=actor.seat;actor.mana=12;actor.locationId='miyama_town';
+function actions(){return session.getPlayerView(actor.id).legalActions}
+function send(a){if(!a)throw Error('missing action');const r=session.dispatchPlayerCommand(actor.id,a);if(!r.ok)throw Error(JSON.stringify(r.rejection))}
+const skip=actions().find(a=>a.type==='skip_normal_move');if(skip&&!chainResponse)send(skip);
+const np=scenario==='np';
+if(chainResponse){
+ const pack=state.abilityRuntime.pack;
+ actor.servantCardId='servant.okita-alt';
+ state.cards=[
+  {instanceId:'okita-chain-source',definitionId:'servant.okita-alt.skill.sc-okita-alt-1',ownerPlayerId:actor.id,controllerPlayerId:actor.id,zone:'attack_area',visibility:{scope:'public'}},
+  {instanceId:'okita-trigger-1',definitionId:'basic.strength.3',ownerPlayerId:actor.id,controllerPlayerId:actor.id,zone:'hand',visibility:{scope:'owner_only',ownerPlayerId:actor.id}},
+  {instanceId:'okita-trigger-2',definitionId:'basic.agility.2',ownerPlayerId:actor.id,controllerPlayerId:actor.id,zone:'hand',visibility:{scope:'owner_only',ownerPlayerId:actor.id}},
+ ];
+ delete state.abilityRuntime;
+ initializeAbilityRuntime(state,pack);
+ state.abilityRuntime.cardState['okita-chain-source']={active:true,faceDown:false,playedRound:1,paidManaOnPlay:2};
+ state.round={roundNumber:1,activePhase:'action',prioritySeat:actor.seat,startingSeat:actor.seat};
+ state.modeState={actionTurns:{version:1,round:1,byPlayer:{[actor.id]:{movement:'skipped',regularPlay:'pending'}}}};
+ for(const id of ['okita-trigger-1','okita-trigger-2'])send({type:'stage_attack_card',cardInstanceId:id});
+ send({type:'confirm_staged_attack'});
+}else if(response){
+ state.round.activePhase='battle';
+ state.abilityRuntime.noblePhantasmCostsThisRound[actor.id]=[{cardId:'p2-servant.artoria-alt.skill.sc-artoria-alt-1',cost:3}];
+ processAbilityEvent(state,{id:'duel-result',type:'after_battle_result_determined',battlePhaseResolutionId:'battle-phase:1',battleId:'battle-phase:1:battle:miyama_town:1',resultId:'duel-result',battleParticipantIds:['p1','p2'],battlefieldId:'miyama_town',battleResult:{winners:[actor.id],loserIds:['p1']}});
+}else{
+send(actions().find(a=>a.type==='stage_attack_card'&&a.cardInstanceId.endsWith(np?'sc-drake-2':'sc-drake-1')));
+send(actions().find(a=>a.type==='stage_attack_card'&&!a.faceDown&&session.state.cards.find(c=>c.instanceId===a.cardInstanceId)?.zone==='hand'));
+send({type:'confirm_staged_attack'});
+if(np){session.state.players[0].locationId='magic_workshop';session.state.round.activePhase='battle'; session.state.round.prioritySeat=2}
+}
+assert.equal(actor.id,'p2');
+const errors=[];
+const vite=await createServer({root:'apps/client',server:{port:Number(process.env.FD_TABLE_VITE_PORT??5276),strictPort:true,host:'127.0.0.1'},plugins:[{name:'duel',enforce:'pre',transform(code,path){
+if(path.endsWith('/src/main.tsx'))return `
+import React,{useEffect,useState} from 'react'
+import {createRoot} from 'react-dom/client'
+import {RemoteMatchRoomClient} from './state/match-room-client'
+import {V3LiveRuntimeTable} from './prototype/v3/V3LiveRuntimeTable'
+import './App'
+const client=new RemoteMatchRoomClient(window.connection)
+function Screen(){
+const [p,set]=useState(null)
+useEffect(()=>{const off=client.subscribe(m=>{if(m.type==='server:projection'){window.snap=m.projection;set(m.projection)} else if(m.type==='server:error')console.error(m.message)});client.connect();return off},[])
+return p?<V3LiveRuntimeTable remoteClient={client} remoteProjection={p}/>:null}
+createRoot(document.getElementById('root')).render(<Screen/>)`
+}}]});
+await vite.listen();
+const browser=await chromium.launch();
+try{
+const pages=await Promise.all(['observer-interaction','host-interaction'].map(async(clientId,i)=>{
+const p=await browser.newPage({viewport:{width:1600,height:900},recordVideo:{dir:out,size:{width:1600,height:900}}});
+p.on('pageerror',e=>errors.push(e.message));
+p.on('console',m=>{if(m.type()==='error'&&!m.text().includes('Failed to load'))console.log(m.text().slice(0,150))});
+await p.addInitScript(c=>window.connection=c,{wsBaseUrl:'ws://127.0.0.1:'+port,roomId:id,clientId,reconnectToken:room.getIssuedCredential(clientId)});
+p.on('websocket',ws=>ws.on('framereceived',frame=>{const msg=JSON.parse(String(frame.payload));if(msg.type==='server:error')errors.push(msg.message)}));
+await p.goto(vite.resolvedUrls.local[0],{waitUntil:'domcontentloaded'});
+await p.waitForSelector('.v3-table-root',{timeout:30000});
+return p}));
+
+const [a,b]=pages;
+const evidence=[];
+const chainRows=async p=>p.evaluate(()=>{
+  const match=window.snap.match;
+  const view=match.view;
+  const active=view.activeChain;
+  return {
+    chainId:active?.chainId??null,
+    resolving:active?.resolvingNodeId??null,
+    nodes:active?.nodes??[],
+    windows:match.interactionWindows?.map(w=>({id:w.id,chainId:w.chainId,nodeId:w.nodeId,parentNodeId:w.parentNodeId}))??[],
+    terminals:(match.recentVisualEvents??[]).filter(e=>e.kind==='chain_node_updated'),
+    latestSeq:match.latestVisualEventSeq??null,
+    rendered:[...document.querySelectorAll('[data-chain-node-id]')].map(n=>({
+      id:n.getAttribute('data-chain-node-id'),
+      parent:n.getAttribute('data-parent-node-id'),
+      status:n.getAttribute('data-chain-status'),
+      current:n.getAttribute('aria-current')==='step',
+    })),
+  };
+});
+const get=async p=>p.evaluate(()=>{const v=window.snap.match.view; const user=v.players.find(p=>p.id==='p2');return {
+  revision:v.revision,waiting:v.waitingLabel,targets:v.pendingDecision?.candidates,window:v.responseWindow?.kind,
+  vp:user.vp,location:user.locationId,attacks:v.cards.filter(c=>c.controllerPlayerId==='p2'&&c.zone==='attack_area').length
+}});
+const before=await get(a);
+console.log('recording-baseline',await a.evaluate(()=>performance.now()));
+async function capture(tag,revision){
+ await Promise.all(pages.map(p=>p.waitForFunction(r=>window.snap.match.view.revision>=r,revision,{timeout:6000})));
+ await a.waitForTimeout(tag==='done'?450:1050);
+ const [own,other]=await Promise.all(pages.map(get));
+ console.log(tag,own,other);
+ assert.equal(own.revision,revision);
+ assert.equal(other.revision,revision);
+ assert.equal(own.vp,other.vp);
+ assert.equal(own.location,other.location);
+ assert.equal(own.attacks,other.attacks);
+ assert(!other.targets && !other.window);
+ if(tag==='done'){
+   assert.equal(other.waiting,undefined);
+   await a.locator('[data-chain-outcome="'+(scenario==='decline'?'declined':'resolved')+'"]')
+     .first().waitFor({state:'attached',timeout:6000});
+ }
+ if(own.targets||own.window){
+   assert.equal(other.waiting,'等待响应结算');
+   assert.equal(await b.locator('.table-chain button').count(),0);
+   assert.equal(await b.locator('.v3-ability-candidates button').count(),0);
+   assert.equal(await a.locator('.table-chain.is-noble').count(),np?1:0);
+ }
+ if(own.targets||own.window)
+   assert.match(await b.locator('.table-chain .chain-step b').first().textContent(),/对手正在抉择/);
+ const viewerRows=await Promise.all(pages.map(chainRows));
+ const [mine,peer]=viewerRows;
+ evidence.push({tag,revision,mine,peer});
+ for(const p of pages)assert.equal(await p.getByText('待结算',{exact:true}).count(),0);
+ if(tag==='pending'){
+   assert.match(mine.chainId,/^chain:\d+$/);
+   assert.equal(peer.chainId,mine.chainId);
+   const step=mine.nodes.find(n=>n.nodeId===mine.resolving);
+   assert(step?.parentNodeId && step.kind==='decision');
+   const parent=mine.nodes.find(n=>n.nodeId===step.parentNodeId);
+   assert.equal(parent?.kind,'action');
+   assert(mine.nodes.indexOf(parent)<mine.nodes.indexOf(step));
+   assert.equal(peer.nodes.find(n=>n.nodeId===step.nodeId)?.parentNodeId,step.parentNodeId);
+   assert.equal(peer.nodes.find(n=>n.nodeId===step.nodeId)?.windowId,undefined);
+   assert(!peer.windows.some(w=>w.nodeId===step.nodeId));
+   assert(mine.rendered.some(n=>n.id===step.nodeId && n.parent===step.parentNodeId));
+   assert(mine.rendered.some(n=>n.id===mine.resolving && n.current));
+   assert(peer.rendered.some(n=>n.id===step.nodeId));
+   // Pending choices are previews only; the committed-hit cue may not render yet.
+   assert.equal(await a.locator('.chain-exact-hit').count(),0);
+   assert.equal(await b.locator('.chain-exact-hit').count(),0);
+   assert.equal(await b.locator('.v3-ability-candidates button').count(),0);
+   const candidates=await a.evaluate(()=>window.snap.match.view.pendingDecision?.candidates??[]);
+   for(const id of candidates){
+     assert(!await b.evaluate(id=>[...document.querySelectorAll('.table-chain *')].some(e=>
+       [...e.attributes].some(x=>x.value===id)),id),'Opposing chain leaks candidate value');
+   }
+ }
+ if(chainResponse && (tag==='start'||tag==='second-response')){
+   assert.match(mine.chainId,/^chain:\d+$/);
+   assert.equal(peer.chainId,mine.chainId);
+   const rows=mine.nodes.filter(n=>n.kind==='response');
+   assert.equal(rows.length,2);
+   assert(rows[0].parentNodeId && rows[0].parentNodeId===rows[1].parentNodeId);
+   const focused=rows[tag==='start'?0:1];
+   assert.equal(focused.nodeId,mine.resolving);
+   assert.equal(focused.sourceCardInstanceId,tag==='start'?'okita-trigger-1':'okita-trigger-2');
+   assert.equal(peer.nodes.find(n=>n.nodeId===focused.nodeId)?.windowId,undefined);
+   assert.equal(peer.nodes.find(n=>n.nodeId===focused.nodeId)?.abilityId,undefined);
+   assert.equal(peer.nodes.find(n=>n.nodeId===focused.nodeId)?.actorPlayerId,undefined);
+   assert(mine.rendered.some(n=>n.id===focused.nodeId && n.current));
+   assert(peer.rendered.some(n=>n.id===focused.nodeId));
+   if(tag==='second-response'){
+     const ownDecline=mine.terminals.find(n=>n.nodeId===rows[0].nodeId && n.resolutionStatus==='declined');
+     assert(ownDecline,'Responding seat must see its committed decline');
+     const decline=peer.terminals.find(n=>n.nodeId===rows[0].nodeId && n.resolutionStatus==='declined');
+     if(decline)assert.equal(decline.actorPlayerId,undefined,'Decline must not identify the private responder');
+   }
+ }
+ if(tag==='done'){
+   assert.equal(mine.chainId,null);
+   assert.equal(peer.chainId,null);
+   const pending=evidence.find(e=>e.tag==='pending');
+   const status=scenario==='decline'?'declined':'resolved';
+   const final=mine.terminals.filter(t=>t.resolutionStatus===status &&
+     (pending ? t.chainId===pending.mine.chainId : t.seq>(evidence[0].mine.latestSeq??0)));
+   assert(final.length>0,'Server must send terminal status after activeChain disappears');
+   if(pending){
+     const parent=pending.mine.nodes.find(n=>n.kind==='action');
+     assert(final.some(e=>e.nodeId===parent?.nodeId));
+     const privateDecision=pending.mine.nodes.find(n=>n.nodeId===pending.mine.resolving);
+     const peerPrivateTerminal=peer.terminals.find(e=>e.nodeId===privateDecision?.nodeId);
+     if(peerPrivateTerminal){
+       assert.equal(peerPrivateTerminal.effectOutcome,undefined);
+       assert.equal(peerPrivateTerminal.targetCardInstanceIds,undefined);
+       assert.equal(peerPrivateTerminal.affectedLocationIds,undefined);
+     }
+     // A public action may close through a private child; the peer must clear the
+     // wait without reconstructing a result that was not authorized for its view.
+     const peerParent=peer.terminals.find(e=>e.nodeId===parent?.nodeId);
+     if(peerParent)assert.equal(peerParent.resolutionStatus,'resolved');
+   }
+   if(np){
+     const movement=final.find(e=>e.effectOutcome==='applied' && e.abilityCategory==='noble_phantasm' &&
+       e.affectedLocationIds?.includes('miyama_town') && e.affectedLocationIds?.includes('shinto'));
+     assert(movement,'real Drake move must have source-bound origin and landing');
+     assert(await a.locator('.chain-exact-hit[data-hit-kind="location"]').count()>=1,
+       'authorized actor must see location VFX when the receipt arrives');
+     assert.equal(await b.locator('.chain-exact-hit[data-hit-kind="location"]').count(),0,
+       'peer must not receive a precise cue for a private chain terminal');
+   }
+   if(chainResponse){
+     const resolved=mine.terminals.find(e=>e.resolutionStatus==='resolved' && e.cardInstanceId==='okita-trigger-2');
+     assert.equal(resolved?.responseCardInstanceId,'okita-chain-source');
+     const peerResolution=peer.terminals.find(e=>e.nodeId===resolved.nodeId);
+     if(peerResolution?.responseCardInstanceId)assert.equal(peerResolution.responseCardInstanceId,'okita-chain-source');
+   }
+   const ids=mine.terminals.map(e=>e.eventId);
+   assert.equal(new Set(ids).size,ids.length);
+ }
+ await Promise.all(pages.map((p,i)=>p.screenshot({path:out+'/'+tag+i+'.png'})));
+ if((chainResponse && tag==='second-response') || (np && tag==='pending')){
+   await Promise.all(pages.map((p,i)=>p.locator('.table-chain').first().screenshot({path:out+'/chain-seat-'+i+'.png'})));
+ }
+ return own;
+}
+await capture('start',before.revision);
+if(response)assert.equal(await a.locator('.v3-ability-window__source').count(),0);
+await a.waitForTimeout(700);
+if(chainResponse){
+ await a.locator('.v3-ability-card__foot button').filter({hasText:'放弃响应'}).first().click({timeout:4000});
+ const second=await capture('second-response',before.revision+1);
+ assert(second.window);
+ await a.locator('.v3-ability-card__foot button').filter({hasText:'发动响应'}).first().click({timeout:4000});
+ await a.waitForFunction(r=>window.snap.match.view.revision>=r,before.revision+2,{timeout:6000});
+ const after=await get(a);
+ if(after.targets?.length){
+   await a.locator('.v3-ability-candidates button').first().click({timeout:3000});
+   await a.getByRole('button',{name:'确认选择',exact:true}).first().click({timeout:3000});
+ }
+}else if(response){
+ const label=scenario==='decline'?'放弃响应':'发动响应';
+ await a.locator('.v3-ability-card__foot button').filter({hasText:label}).first().click({timeout:4000});
+}else{
+ await a.locator('.v3-ability-card').filter({hasText:np?'黄金鹿与暴风夜':'骑乘'}).locator('.v3-ability-card__foot button').click({timeout:4000});
+ const pending=await capture('pending',before.revision+1);
+ assert(pending.targets?.length);
+ if(np)await a.locator('[data-location-id="shinto"] .v3-loc-card__zh').click({timeout:3000});
+ else await a.locator('.v3-ability-candidates button').first().click({timeout:3000});
+ await capture('choice',before.revision+1);
+ assert.equal(await a.locator('.v3-cand-chip.is-picked').count(),1);
+ await a.getByRole('button',{name:'确认选择',exact:true}).first().click({timeout:3000});
+}
+if(chainResponse) await a.waitForFunction(() => !window.snap.match.view.pendingDecision && !window.snap.match.view.responseWindow,{},{timeout:6000});
+const finalRevision=chainResponse?(await get(a)).revision:before.revision+(response?1:2);
+const done=await capture('done',finalRevision);
+assert(!done.targets&&!done.window);
+const journal = await a.locator('.table-guide').textContent();
+console.log('操作引导',journal);
+if(chainResponse)assert(journal.includes('放弃响应') && journal.includes('发动响应'));
+else assert(journal.includes(scenario==='decline'?'放弃响应':response?'发动响应':'提交选择'));
+assert(!(await b.locator('.table-guide').innerText()).includes('提交选择'));
+if(response)assert.equal(done.vp,before.vp+(scenario==='decline'?0:1));
+else if(np)assert.equal(done.location,'shinto');
+else if(!chainResponse)assert.equal(done.attacks,before.attacks+1);
+await a.waitForTimeout(1300);
+assert.deepEqual(errors,[]);
+writeFileSync(out+'/chain-observation.json',JSON.stringify(evidence.map(e=>({
+  tag:e.tag,revision:e.revision,seats:[e.mine,e.peer].map(row=>({
+    chainId:row.chainId,resolving:row.resolving,latestSeq:row.latestSeq,
+    nodes:row.nodes.map(n=>({id:n.nodeId,parent:n.parentNodeId,kind:n.kind,status:n.status})),
+    terminals:row.terminals.map(n=>({id:n.nodeId,parent:n.parentNodeId,status:n.resolutionStatus,seq:n.seq,
+      outcome:n.effectOutcome,category:n.abilityCategory,cards:n.targetCardInstanceIds?.length,locations:n.affectedLocationIds})),
+  })),
+})),null,2));
+console.log('verified',scenario);
+for(const [i,p] of pages.entries()){const video=p.video();await p.close();await video.saveAs(out+'/seat-'+i+'.webm');await video.delete()}
+}finally{await browser.close();await vite.close();await server.close()}
+}
+main().catch(e=>{console.error(e);process.exit(1)})

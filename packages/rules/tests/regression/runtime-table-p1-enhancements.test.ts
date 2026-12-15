@@ -117,7 +117,7 @@ describe('A-TABLE-P1-ENHANCEMENTS: special ascensions, node effectOutcome, VFX t
     // Case B: Immunity on one target BUT still +1 VP -> partial + resolved (NOT negated!)
     const resB = updateChain('p1', actCmd, [
       { type: 'ability_immunity_triggered', playerId: 'p2', sourceCardId: 'p1-c1', abilityId: 'test.ab' },
-      { type: 'vp_adjusted', playerId: 'p1', sourceCardId: 'p1-c1', abilityId: 'test.ab', delta: 1 },
+      { type: 'victory_points_adjusted', playerId: 'p1', sourceCardId: 'p1-c1', abilityId: 'test.ab', delta: 1 },
     ], snap)!;
     expect(resB.terminalNodes[0]).toMatchObject({ effectOutcome: 'partial', status: 'resolved' });
 
@@ -127,6 +127,16 @@ describe('A-TABLE-P1-ENHANCEMENTS: special ascensions, node effectOutcome, VFX t
       { type: 'mana_adjusted', playerId: 'p2', sourceCardId: 'p1-c1', abilityId: 'test.ab', delta: 0 },
     ], snap)!;
     expect(resC.terminalNodes[0]).toMatchObject({ effectOutcome: 'blocked', status: 'negated' });
+    const zero = updateChain('p1', actCmd, [
+      { type: 'ability_resolution_feedback', sourceCardId: 'p1-c1', abilityId: 'test.ab', details: { powerDelta: '0', costDelta: '0' } },
+      { type: 'card_moved', cardInstanceId: 'other-physical-target', sourceCardId: 'p1-c2', abilityId: 'test.ab' },
+    ], snap)!;
+    expect(zero.terminalNodes[0]).toMatchObject({ effectOutcome: 'no_change' });
+    expect(zero.terminalNodes[0]).not.toHaveProperty('targetCardInstanceIds');
+    const created = updateChain('p1', actCmd, [
+      { type: 'visual_card_transition_committed', playerId: 'p1', visibility: 'p1', cardInstanceId: 'created', sourceCardId: 'p1-c1', abilityId: 'test.ab', fromZone: 'outside_game', toZone: 'hand', details: { transitionKind:'generate' } },
+    ], snap)!;
+    expect(created.terminalNodes[0]).toMatchObject({ effectOutcome: 'applied' });
   });
 
   it('3. Precise VFX targets (P1): projects committed targetCardInstanceIds & abilityCategory with strict per-viewer redaction (never leaking candidates or private cards)', () => {
@@ -166,11 +176,11 @@ describe('A-TABLE-P1-ENHANCEMENTS: special ascensions, node effectOutcome, VFX t
     const d2 = session.getPlayerView('p1').pendingDecision!;
     expect(session.dispatchPlayerAction('p1', { type: 'choose_target', decisionId: d2.id, selectedIds: ['hok-s4'] }).ok).toBe(true);
 
-    // After commit: both P1 and P2 see public target 'hok-s2' in chain_node_updated targetCardInstanceIds
+    // A private decision subtree is owner-only, even if one selected card was already public.
     const p1NodeEvs = (session.projectToClientState('p1').recentVisualEvents ?? []).filter((e) => e.kind === 'chain_node_updated');
     const p2NodeEvs = (session.projectToClientState('p2').recentVisualEvents ?? []).filter((e) => e.kind === 'chain_node_updated');
     expect(p1NodeEvs.some((e) => e.targetCardInstanceIds?.includes('hok-s2'))).toBe(true);
-    expect(p2NodeEvs.some((e) => e.targetCardInstanceIds?.includes('hok-s2'))).toBe(true);
+    expect(p2NodeEvs.some((e) => e.targetCardInstanceIds?.includes('hok-s2'))).toBe(false);
 
     // Privacy check (F3): a private/owner_only card in targetCardInstanceIds MUST be stripped for P2 in both activeChain and chain_node_updated
     state.cards.push({

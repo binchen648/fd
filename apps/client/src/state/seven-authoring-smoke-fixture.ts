@@ -1,3 +1,4 @@
+import { attackIds, cardKeywords } from './table-projection';
 import {inspectableSituation,situationFixture} from './situation-projection';
 import { buildMasterSpecialDeckView } from './master-special-deck';
 import {
@@ -529,6 +530,7 @@ export function projectSevenAuthoringSessionFixture(session: MatchSession, viewe
           cardType: '升华技',
           imageUrl: resolveCardImageUrl({ definitionId: projectedCard.definitionId!, cardType: 'master_ascension' }),
         } : {}),
+        keywords: cardKeywords(cards[cards.length - 1]!.keywords, projectedCard.isNoblePhantasm, projectedCard.faceDown),
         requiredAdditionalPlay: Boolean(projectedCard.requiredAdditionalPlay),
         ...(cards[cards.length - 1]!.power !== undefined && projectedCard.currentPower !== undefined ? { currentPower: projectedCard.currentPower } : {}),
         ...(cards[cards.length - 1]!.cost !== undefined && projectedCard.currentManaCost !== undefined ? { currentManaCost: projectedCard.currentManaCost } : {}),
@@ -604,9 +606,7 @@ export function projectSevenAuthoringSessionFixture(session: MatchSession, viewe
           card.visibility.scope === 'public';
       })
       .map((card) => card.instanceId);
-    const attackAreaCardIds = visiblePhysicalCards
-      .filter((card) => card.controllerPlayerId === player.id && card.zone === 'attack_area')
-      .map((card) => card.instanceId);
+    const attackAreaCardIds = attackIds(currentView.cards, player.id);
     const projectedPlayer = currentView.players.find(candidate => candidate.id === player.id);
     const battlePowerBreakdown = currentView.battlePowerBreakdownsByPlayer?.[player.id];
     return {
@@ -806,7 +806,7 @@ export function projectSevenAuthoringSessionFixture(session: MatchSession, viewe
       hand: visiblePhysicalCards.filter((card) => card.ownerPlayerId === viewerId && card.zone === 'hand').map((card) => card.instanceId),
       stagedAttackArea: projected.view.stagedAttacks?.find((entry) => entry.playerId === viewerId)?.cards.map((card) => card.cardInstanceId) ?? [],
       stagedAttackEntries: projected.view.stagedAttacks?.find((entry) => entry.playerId === viewerId)?.cards.map((card) => ({ cardInstanceId: card.cardInstanceId, faceDown: Boolean(card.faceDown), ...(card.slotKind ? { slotKind: card.slotKind } : {}) })) ?? [],
-      attackArea: visiblePhysicalCards.filter((card) => card.controllerPlayerId === viewerId && card.zone === 'attack_area').map((card) => card.instanceId),
+      attackArea: attackIds(projected.view.cards, viewerId),
       discard: visiblePhysicalCards.filter((card) => card.ownerPlayerId === viewerId && card.zone === 'discard').map((card) => card.instanceId),
       skills: [
         ...visiblePhysicalCards.filter((card) => card.ownerPlayerId === viewerId && card.zone === 'skill' && rawCards.get(card.definitionId)?.cardType === 'servant_skill').map((card) => card.instanceId),
@@ -847,7 +847,9 @@ export function projectSevenAuthoringSessionFixture(session: MatchSession, viewe
       : undefined,
     ...(currentView.actionTurn ? { actionTurn: currentView.actionTurn } : {}),
     availableActions: currentView.legalActions.map((action, index) => mapLegalAction(action, index, currentPlayerId, rawCards, state)),
+    ...(projected.view.activeChain ? { activeChain: projected.view.activeChain } : {}),
     interactionWindows: projected.interactionWindows.map((window) => ({
+      ...(window.chainId ? { chainId: window.chainId, nodeId: window.nodeId, parentNodeId: window.parentNodeId } : {}),
       id: window.id,
       kind: window.kind,
       title: window.title,

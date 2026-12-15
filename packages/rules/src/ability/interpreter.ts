@@ -12466,6 +12466,14 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
         const lastEntrySeal = entry ? debitAmakusaVoluntaryEntry(s,entry) : false;
         settleNeutralEventLegs(s,[{playerId:mover.id,from,to:destination}]);
         mover.locationId = destination as LocationId;
+        if (from !== destination) {
+          const source = s.cards.find(c => c.instanceId === ctx.sourceCardId);
+          const sourcePublic = source?.visibility.scope === 'public' && r.cardState[source.instanceId]?.faceDown !== true &&
+            ['attack_area','field'].includes(source.zone);
+          r.events.push({ type: 'ability_player_moved', playerId: mover.id, sourceCardId: ctx.sourceCardId,
+            abilityId: ctx.abilityId, ...(sourcePublic ? {} : { visibility: ctx.controllerId }),
+            details: { locationId: destination, fromLocationId: from } });
+        }
         if(lastEntrySeal)processEvent(s,{id:nextId(s,'empty-seals-entry'),type:'after_controller_loses_all_command_seals',playerId:mover.id});
         recordMovementForAbilityRuntime(s, mover.id, from, destination);
         if(retained!==undefined)retainTerrainBase(s,mover.id,destination,retained);
@@ -12578,6 +12586,8 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
           fromZone: 'outside_game',
           toZone: zone,
           details: { transitionKind: 'generate' },
+          sourceCardId: ctx.sourceCardId,
+          abilityId: ctx.abilityId,
         });
         created.push(id);
       }
@@ -17305,7 +17315,7 @@ function drawCardsWithAutomaticRecycle(
     const top = s.cards.find((physical) => physical.ownerPlayerId === drawingPlayerId && physical.zone === 'deck');
     if (!top) return false;
     moveCard(s, top.instanceId, 'hand');
-    runtime(s).events.push({ type: 'visual_deck_draw_committed', playerId: drawingPlayerId, visibility: drawingPlayerId, cardInstanceId: top.instanceId });
+    runtime(s).events.push({ type: 'visual_deck_draw_committed', playerId: drawingPlayerId, visibility: drawingPlayerId, cardInstanceId: top.instanceId, sourceCardId: ctx.sourceCardId, abilityId: ctx.abilityId });
     onDraw?.(top.instanceId);
   }
   return false;
@@ -21795,10 +21805,9 @@ function projectResolutionChainForViewer(
     const isPrivateOther = Boolean(
       node.privateToActor &&
         node.actorPlayerId &&
-        node.actorPlayerId !== viewerId &&
-        (node.status === 'waiting' || node.status === 'declined'),
+        node.actorPlayerId !== viewerId,
     );
-    const sourceVisible = isCardVisibleInProjectedCards(viewCards, node.sourceCardInstanceId);
+    const sourceVisible = !isPrivateOther && isCardVisibleInProjectedCards(viewCards, node.sourceCardInstanceId);
     const responseVisible = !isPrivateOther && isCardVisibleInProjectedCards(viewCards, node.responseCardInstanceId);
     // B3: On a response node, abilityId/abilityCategory belong to the responding card (responseCardInstanceId),
     // so a public triggering source card must NEVER authorize revealing an invisible responding card's abilityId/abilityCategory.
@@ -21810,24 +21819,24 @@ function projectResolutionChainForViewer(
     const canSeeCategory = abilityAuthorized && node.abilityCategory !== undefined;
     // B3: windowId embeds ability identifiers and is only needed by the window's controller while waiting.
     const canSeeWindowId = Boolean(node.windowId && node.actorPlayerId === viewerId && node.status === 'waiting');
-    const visibleTargetCards = node.targetCardInstanceIds?.filter((id) =>
+    const visibleTargetCards = !isPrivateOther ? node.targetCardInstanceIds?.filter((id) =>
       isCardVisibleInProjectedCards(viewCards, id),
-    );
+    ) : undefined;
     return {
       nodeId: node.nodeId,
       ...(node.parentNodeId ? { parentNodeId: node.parentNodeId } : {}),
       kind: node.kind,
-      status: node.status,
-      ...(node.effectOutcome ? { effectOutcome: node.effectOutcome } : {}),
+      status: isPrivateOther ? 'waiting' : node.status,
+      ...(!isPrivateOther && node.effectOutcome ? { effectOutcome: node.effectOutcome } : {}),
       ...(!isPrivateOther && node.actorPlayerId ? { actorPlayerId: node.actorPlayerId } : {}),
       ...(sourceVisible && node.sourceCardInstanceId ? { sourceCardInstanceId: node.sourceCardInstanceId } : {}),
       ...(responseVisible && node.responseCardInstanceId ? { responseCardInstanceId: node.responseCardInstanceId } : {}),
       ...(canSeeAbility && node.abilityId ? { abilityId: node.abilityId } : {}),
       ...(canSeeCategory && node.abilityCategory ? { abilityCategory: node.abilityCategory } : {}),
       ...(visibleTargetCards?.length ? { targetCardInstanceIds: visibleTargetCards } : {}),
-      ...(node.affectedLocationIds?.length ? { affectedLocationIds: [...node.affectedLocationIds] } : {}),
+      ...(!isPrivateOther && node.affectedLocationIds?.length ? { affectedLocationIds: [...node.affectedLocationIds] } : {}),
       ...(canSeeWindowId && node.windowId ? { windowId: node.windowId } : {}),
-      ...(node.negatedByNodeId ? { negatedByNodeId: node.negatedByNodeId } : {}),
+      ...(!isPrivateOther && node.negatedByNodeId ? { negatedByNodeId: node.negatedByNodeId } : {}),
     };
   });
   const resolvingNode = chain.resolvingNodeId

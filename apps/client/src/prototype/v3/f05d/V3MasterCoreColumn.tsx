@@ -150,7 +150,7 @@ export function V3MasterCoreColumn({
             type="button"
             className="v3-f05d-pile-btn"
             onClick={onOpenDeckModal}
-            data-self-attack-route-zone="deck"
+            data-self-attack-route-zone="deck" style={{ '--pile-depth': Math.min(5, Math.ceil(Math.sqrt(deckRemaining ?? deckSize ?? 0))) } as React.CSSProperties}
             aria-label={`查看牌库 ${deckSize !== undefined && deckRemaining !== undefined ? deckRemaining + '/' + deckSize : deckRemaining ?? deckSize}`}
           >
             牌库 {deckSize !== undefined && deckRemaining !== undefined ? deckRemaining + '/' + deckSize : deckRemaining ?? deckSize}
@@ -161,7 +161,7 @@ export function V3MasterCoreColumn({
             type="button"
             className="v3-f05d-pile-btn is-special-deck"
             onClick={onOpenSpecialDeckModal}
-            data-vfx-anchor="self:special-deck"
+            data-vfx-anchor="self:special-deck" style={{ '--pile-depth': Math.min(5, Math.ceil(Math.sqrt(masterSpecialDeck.deckRemaining ?? 0))) } as React.CSSProperties}
             aria-label={`查看${masterSpecialDeck.labelZh}（手牌 ${masterSpecialDeck.handCardIds.length}${masterSpecialDeck.deckRemaining !== undefined ? `，牌库 ${masterSpecialDeck.deckRemaining}` : ''}）`}
           >
             ✦ {masterSpecialDeck.labelZh}

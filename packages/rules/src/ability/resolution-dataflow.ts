@@ -1801,7 +1801,8 @@ function drawCards(
     movedCardIds.push(top.instanceId);
     moveCardInstance(transaction, top.instanceId, 'hand');
     transaction.emittedEvents.push({ type: 'visual_deck_draw_committed', playerId: transaction.context.controllerId,
-      visibility: transaction.context.controllerId, cardInstanceId: top.instanceId });
+      visibility: transaction.context.controllerId, cardInstanceId: top.instanceId,
+      sourceCardId: transaction.context.sourceCardId, abilityId: transaction.context.abilityId });
   }
   const eventId = `${transaction.context.resolutionId}.${effect.id}.cards_drawn`;
   if (movedCardIds.length > 0) {

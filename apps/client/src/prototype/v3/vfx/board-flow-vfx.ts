@@ -1,3 +1,4 @@
+import type { ProjectedVisualEvent } from '@fd/rules/match-session';
 import type { BattleResultState } from '@fd/rules/schema/game';
 import type { F06CRuleVfxPulse } from '../f06c/f06c-rule-vfx';
 import type { MicroVfxRect } from './MicroVfxController';
@@ -47,6 +48,7 @@ export interface BoardFlowVisualEvent {
   cardInstanceId?: string;
   fromZone?: string;
   toZone?: string;
+  transitionKind?: ProjectedVisualEvent['transitionKind'];
 }
 
 export interface BoardFlowDiffResult {
@@ -75,12 +77,13 @@ export function computeBoardFlowDiff(input: {
 
   const transitions = new Map<string, BoardFlowVisualEvent>();
   const anonymousDraws = new Map<string, number>();
-  const countedDrawSeqs = new Set<number>();
+  const seenEvents = new Set<string>();
   for (const ev of input.visualEvents ?? []) {
     if (ev.seq <= (prev.latestVisualEventSeq ?? 0) || ev.seq > (next.latestVisualEventSeq ?? 0)) continue;
+    if (seenEvents.has(ev.eventId)) continue;
+    seenEvents.add(ev.eventId);
     if (ev.kind === 'cards_drawn' && ev.actorPlayerId && ev.actorPlayerId !== next.viewerId &&
-      !countedDrawSeqs.has(ev.seq) && Number.isSafeInteger(ev.count) && ev.count! > 0) {
-      countedDrawSeqs.add(ev.seq);
+      Number.isSafeInteger(ev.count) && ev.count! > 0) {
       anonymousDraws.set(ev.actorPlayerId, (anonymousDraws.get(ev.actorPlayerId) ?? 0) + ev.count!);
     }
     if (ev.kind !== 'card_zone_transition' || ev.actorPlayerId !== next.viewerId || !ev.cardInstanceId) continue;
@@ -106,24 +109,42 @@ export function computeBoardFlowDiff(input: {
     const source = transition?.toZone === zone ? transition.fromZone : undefined;
     const special = source === 'special_deck';
     const drawOrigin = special ? specialDeckRect : source === 'deck' ? deckRect : null;
-    if (drawOrigin && transition) {
+    if (drawOrigin && transition?.transitionKind === 'draw') {
       events.push({
         kind: 'card_draw', eventId: transition.eventId, fromRect: drawOrigin, toRect: target,
         isFaceDown: !special, special,
         label: special ? next.specialDeckLabelZh : '抽牌',
         delayMs: idx * 75,
       });
-    } else if (source === 'discard' && discardRect && transition) {
+    } else if (source === 'discard' && discardRect && transition?.transitionKind === 'transfer') {
       events.push({ kind: 'card_zone_route', eventId: transition.eventId,
         fromRect: discardRect, toRect: target, label: '弃牌回收' });
     } else {
       events.push({
         kind: 'card_zone_route', eventId: `gain-hand-${nextSeq()}`,
         fromRect: { ...target, top: Math.max(8, target.top - 36) },
-        toRect: target, label: '手牌增加',
+        toRect: target, label: transition?.transitionKind === 'generate' ? '新卡加入' : '手牌增加',
       });
     }
   });
+
+  // Exact destination and cause are separate facts. Neither implies a draw.
+  for (const transition of transitions.values()) {
+    const id=transition.cardInstanceId!;
+    const origin=transition.fromZone==='hand' && prev.selfHandIds.has(id) ? handAreaRect
+      : transition.fromZone==='discard' && prev.selfDiscardIds.has(id) ? discardRect
+      : transition.fromZone==='attack_area' && prev.selfAttackIds.has(id) && prev.selfLocation ? rects.measureLocationRect(prev.selfLocation)
+      : null;
+    if (transition.transitionKind==='return_to_deck' && transition.toZone==='deck' && origin && deckRect) {
+      events.push({ kind:'card_zone_route',eventId:transition.eventId,fromRect:origin,toRect:deckRect,label:'归还牌库' });
+    }
+    if (transition.transitionKind==='remove_from_game' && transition.toZone==='removed_from_game' && origin) {
+      events.push({ kind:'card_zone_route',eventId:transition.eventId,fromRect:origin,
+        toRect:{...origin,top:Math.max(6,origin.top-20)},label:'移出' });
+    }
+    // A retained residual stays on the board; never animate its departure or
+    // re-entry. The current residual presentation already marks that card.
+  }
 
   // Public draw receipts identify only a seat and count, never a card.
   for (const [oppId, nextHandCount] of next.oppHandCounts) {
@@ -155,7 +176,8 @@ export function computeBoardFlowDiff(input: {
   const clearedAttackIds = [...prev.selfAttackIds].filter((id) =>
     !next.selfAttackIds.has(id) && !next.selfHandIds.has(id) &&
     !prev.selfDiscardIds.has(id) && next.selfDiscardIds.has(id) &&
-    (!transitions.has(id) || transitions.get(id)?.toZone === 'discard'));
+    (!transitions.has(id) || (transitions.get(id)?.toZone === 'discard' &&
+      transitions.get(id)?.transitionKind !== 'residual_retain')));
   const fromLocRect = prev.selfLocation ? rects.measureLocationRect(prev.selfLocation) : null;
   if (clearedAttackIds.length && discardRect && fromLocRect) {
     events.push({

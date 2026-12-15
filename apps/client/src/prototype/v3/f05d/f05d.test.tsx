@@ -179,7 +179,7 @@ describe('FD F05-D Four-Column Bottom Player Workbench', () => {
     expect(screen.getByTestId('f05d-staging-summary')).toHaveTextContent('普通 0/2 · 追加 0');
     // Must NOT show 结束行动 when pending decision is active
     expect(screen.queryByRole('button', { name: '结束行动' })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: '处理待决选择' }));
+    fireEvent.click(screen.getByRole('button', { name: '作出选择' }));
     expect(onFocus).toHaveBeenCalledTimes(1);
 
     rerender(

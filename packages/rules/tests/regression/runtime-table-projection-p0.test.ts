@@ -188,7 +188,9 @@ describe('A-TABLE-PROJECTION-P0: attackOrder, isNoblePhantasm, response source, 
     expect(p2RespNode.nodeId).toBe(respNode.nodeId);
     expect(p2RespNode.parentNodeId).toBe(rootNode.nodeId);
     expect(p2RespNode.status).toBe('waiting');
-    expect(p2RespNode.sourceCardInstanceId).toBe('p1-play-1');
+    expect(p2RespNode.sourceCardInstanceId).toBeUndefined();
+    expect(p2RespNode.effectOutcome).toBeUndefined();
+    expect(p2RespNode.affectedLocationIds).toBeUndefined();
     expect(p2RespNode.windowId).toBeUndefined();
     expect(p2RespNode.actorPlayerId).toBeUndefined();
     expect(p2RespNode.abilityId).toBeUndefined();
@@ -208,21 +210,13 @@ describe('A-TABLE-PROJECTION-P0: attackOrder, isNoblePhantasm, response source, 
     const declinedEv = (p2AfterDecline.recentVisualEvents ?? []).find(
       (ev) => ev.kind === 'chain_node_updated' && ev.nodeId === respNode.nodeId,
     );
-    expect(declinedEv).toMatchObject({
-      kind: 'chain_node_updated',
-      chainId: chain1.chainId,
-      nodeId: respNode.nodeId,
-      parentNodeId: rootNode.nodeId,
-      resolutionStatus: 'declined',
-      cardInstanceId: 'p1-play-1',
-    });
-    // Privacy (F1): declining a private response window must NOT leak actorPlayerId to opponents
-    expect(declinedEv?.actorPlayerId).toBeUndefined();
+    // A private decline publishes no terminal payload to opponents.
+    expect(declinedEv).toBeUndefined();
     const p1DeclinedEv = (session.projectToClientState('p1').recentVisualEvents ?? []).find(
       (ev) => ev.kind === 'chain_node_updated' && ev.nodeId === respNode.nodeId,
     );
     expect(p1DeclinedEv?.actorPlayerId).toBe('p1');
-    const rootEv = (p2AfterDecline.recentVisualEvents ?? []).find(
+    const rootEv = (session.projectToClientState('p1').recentVisualEvents ?? []).find(
       (ev) => ev.kind === 'chain_node_updated' && ev.nodeId === rootNode.nodeId,
     );
     expect(rootEv?.resolutionStatus).toBe('resolved');
@@ -233,6 +227,15 @@ describe('A-TABLE-PROJECTION-P0: attackOrder, isNoblePhantasm, response source, 
     expect(nextRespWindow!.sourceCardInstanceId).toBe('p1-play-2');
     const nextResolve = nextRespWindow!.legalActions.find((a) => a.type === 'resolve_response');
     expect(nextResolve).toBeDefined();
+    const responder = state.cards.find(c=>c.instanceId==='okita-s1')!;
+    responder.visibility = {scope:'owner_only',ownerPlayerId:'p1'};
+    const invalidResponse = { type:'resolve_response' as const, windowId:session.getPlayerView('p1').responseWindow!.id, cardInstanceId:'okita-s1', abilityId:'private-invalid-response-ability' };
+    expect(session.dispatchPlayerAction('p1',invalidResponse).ok).toBe(false);
+    const rejected = session.projectToClientState('p2').logs.slice().reverse().find(e=>e.type==='dispatch_rejected');
+    expect(rejected?.payload?.command).toEqual({type:'resolve_response',privateSelection:'redacted'});
+    expect(JSON.stringify(rejected)).not.toContain(invalidResponse.cardInstanceId);
+    expect(JSON.stringify(rejected)).not.toContain(invalidResponse.abilityId);
+    state.cards.find(c=>c.instanceId==='okita-s1')!.visibility = {scope:'public'};
     const res2 = session.dispatchPlayerAction('p1', nextResolve!);
     expect(res2.ok, JSON.stringify(res2.rejection)).toBe(true);
     const pendingDec = session.getPlayerView('p1').pendingDecision;
@@ -246,11 +249,12 @@ describe('A-TABLE-PROJECTION-P0: attackOrder, isNoblePhantasm, response source, 
     }
     const p2Closed = session.projectToClientState('p2');
     expect(p2Closed.view.activeChain).toBeUndefined();
-    const resolvedRespEv = (p2Closed.recentVisualEvents ?? []).find(
+    const resolvedRespEv = (session.projectToClientState('p1').recentVisualEvents ?? []).find(
       (ev) => ev.kind === 'chain_node_updated' && ev.nodeId === nextRespWindow!.nodeId && ev.resolutionStatus === 'resolved',
     );
     expect(resolvedRespEv).toBeDefined();
     expect(resolvedRespEv!.chainId).toBe(chain1.chainId);
+    expect(p2Closed.recentVisualEvents?.some(e=>e.kind==='chain_node_updated' && e.nodeId===nextRespWindow!.nodeId)).toBe(false);
     expect(resolvedRespEv!.cardInstanceId).toBe('p1-play-2');
     expect(resolvedRespEv!.responseCardInstanceId).toBe('okita-s1');
     expect(resolvedRespEv!.cardInstanceId).not.toBe(resolvedRespEv!.responseCardInstanceId);

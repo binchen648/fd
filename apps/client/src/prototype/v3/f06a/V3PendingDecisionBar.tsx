@@ -38,10 +38,10 @@ export function V3PendingDecisionBar({
     >
       <div className="v3-f06a-decision-bar__left">
         <span className={`v3-f06a-pill ${model.isMandatory ? 'is-mandatory' : 'is-optional'}`}>
-          {model.isMandatory ? '强制结算' : '可选响应'}
+          {model.isMandatory ? '必须选择' : '可选响应'}
         </span>
         <span className="v3-f06a-decision-bar__actor">
-          {model.isSelfController ? '轮到你处理' : `等待 ${model.actorLabel} 处理中…`}
+          {model.isSelfController ? '轮到你了' : `等待 ${model.actorLabel} 处理中…`}
         </span>
         {model.sourceCard && (
           <button
@@ -52,7 +52,7 @@ export function V3PendingDecisionBar({
             来源：{model.sourceCard.name}
           </button>
         )}
-        <span className="v3-f06a-decision-bar__purpose">{model.title}</span>
+        <span className="v3-f06a-decision-bar__purpose">{model.title === '响应窗口' ? '是否响应？' : model.title}</span>
         {targetHint && <span className="v3-f06a-pill is-target">{targetHint}</span>}
         {model.unavailableReasonZh && (
           <span className="v3-f06a-decision-bar__err">{model.unavailableReasonZh}</span>
@@ -75,7 +75,7 @@ export function V3PendingDecisionBar({
             className="v3-f06a-btn is-primary"
             onClick={onFocusPanel}
           >
-            定位选择面板
+            查看可选项
           </button>
         )}
       </div>

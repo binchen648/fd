@@ -106,6 +106,15 @@ export function V3FlippableAttackCard({
     ? '本轮战场出牌：暗置卡'
     : `本轮战场出牌：${front!.name}${isOwnerFaceDown ? '（暗置·仅你可见）' : ''}`;
 
+  const printed = typeof card?.power === 'string' && /^-?\d+$/.test(card.power)
+    ? Number(card.power) : card?.power;
+  const power = vis === 'public' && shownFace === 'front'
+    ? front?.power ?? (typeof printed === 'number' ? printed : undefined)
+    : undefined;
+  const delta = power !== undefined && typeof printed === 'number' ? power - printed : 0;
+  const powerLabel = power === undefined ? undefined
+    : `${card?.currentPower !== undefined ? '当前' : '印刷'}威力 ${power}`;
+
   const classes = [
     'v3-mini-pub-card',
     'v3-f06b-attack-card',
@@ -148,8 +157,8 @@ export function V3FlippableAttackCard({
         e.stopPropagation();
         if (card && onInspect) onInspect(card);
       }}
-      title={ariaLabel}
-      aria-label={ariaLabel}
+      title={powerLabel ? `${ariaLabel} · ${powerLabel}` : ariaLabel}
+      aria-label={powerLabel ? `${ariaLabel} · ${powerLabel}` : ariaLabel}
     >
       <div className="v3-f06b-attack-card__inner">
         {shownFace === 'front' && front?.artUrl ? (
@@ -185,13 +194,12 @@ export function V3FlippableAttackCard({
             {settlementLabel}
           </span>
         )}
-        {vis === 'public' && shownFace === 'front' && card?.currentPower !== undefined && (
+        {power !== undefined && (
           <span
-            className="v3-card-pip is-power"
-            style={{ position: 'absolute', bottom: 2, left: 2 }}
-            aria-label={`当前威力 ${card.currentPower}`}
+            className={`v3-attack-power is-${delta > 0 ? 'up' : delta < 0 ? 'down' : 'normal'}`}
+            aria-label={powerLabel}
           >
-            威 {card.currentPower}
+            {power}
           </span>
         )}
       </div>

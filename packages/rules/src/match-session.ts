@@ -3157,6 +3157,8 @@ export class MatchSession {
     const beforeEventCount = this.state.abilityRuntime?.events.length ?? 0;
     const chainPreSnapshot = {
       beforeDecisionId: this.state.abilityRuntime?.pendingDecision?.id,
+      beforeDecisionSourceCardId: owningDecision?.context.sourceCardId,
+      beforeDecisionAbilityId: owningDecision?.context.abilityId,
       beforeResponseWindow: this.state.abilityRuntime?.responseWindows[0],
       beforeResponseIds: new Set((this.state.abilityRuntime?.responseWindows ?? []).map(w => w.id)),
       beforePublicCardIds: new Set(
@@ -3165,22 +3167,31 @@ export class MatchSession {
           .map(c => c.instanceId),
       ),
     };
+    const hiddenChainSource = 'cardInstanceId' in command && typeof command.cardInstanceId === 'string' && !chainPreSnapshot.beforePublicCardIds.has(command.cardInstanceId);
     const result = dispatchAbilityCommand(this.state, playerId, command);
     if (!result.ok) {
       if (!privateInteractionMutation) this.record('dispatch_rejected', `${playerId}:${command.type}`, {
-        command: ascensionCommand || command.type === 'choose_target' || command.type === 'stage_attack_card' || command.type === 'play_card'
+        command: hiddenChainSource || ascensionCommand || command.type === 'choose_target' || command.type === 'stage_attack_card' || command.type === 'play_card'
           ? { type: command.type, privateSelection: 'redacted' } : command,
-        rejection: result.rejection,
+        rejection: (hiddenChainSource || ascensionCommand) && result.rejection
+          ? { code: result.rejection.code, message: 'That private action is not available' }
+          : result.rejection,
       });
       return { ...result, view: this.projectSessionView(result.view) };
     }
     this.rejection = result.rejection;
-    const sharedCommand = ascensionCommand || privateInteractionMutation || this.state.abilityRuntime?.pendingDecision?.sharedAttackPayment || command.type === 'stage_attack_card'
+    const sharedCommand = hiddenChainSource || ascensionCommand || privateInteractionMutation || this.state.abilityRuntime?.pendingDecision?.sharedAttackPayment || command.type === 'stage_attack_card'
       ? { type: command.type, privateSelection: 'redacted' }
       : command as Record<string, unknown>;
     const committedEvents = result.ok ? (this.state.abilityRuntime?.events.slice(beforeEventCount) ?? []) : [];
     const newEvents = result.events.length ? this.withoutPrivateVisualReceipts(committedEvents) : [];
-    const sharedEvents = newEvents.filter(ev=>!isAscensionSource(ev.sourceCardId) && !isAscensionSource(ev.cardInstanceId));
+    const publicAtDispatch = (id: string | undefined) => Boolean(id && (chainPreSnapshot.beforePublicCardIds.has(id) ||
+      this.state.cards.some(card => card.instanceId === id && card.visibility.scope === 'public' && this.state.abilityRuntime?.cardState[id]?.faceDown !== true)));
+    const sharedEvents = newEvents.filter(ev=>!isAscensionSource(ev.sourceCardId) && !isAscensionSource(ev.cardInstanceId)).map(ev => {
+      const hiddenEventIdentity = Boolean((ev.sourceCardId && !publicAtDispatch(ev.sourceCardId)) ||
+        (ev.cardInstanceId && !publicAtDispatch(ev.cardInstanceId)));
+      return hiddenChainSource || privateInteractionMutation || hiddenEventIdentity ? { ...ev, visibility: ev.visibility ?? playerId } : ev;
+    });
     if (tezcatBeforeCommand && this.state.round.activePhase === 'preparation') {
       const nativeRestart = newEvents.some(ev => ev.type === 'round_restarted_from_preparation');
       if (tezcatBeforeCommand.committed) {
@@ -3200,7 +3211,7 @@ export class MatchSession {
     });
     let chainOutcome: ReturnType<MatchSession['updateResolutionChainAfterCommand']>;
     if (result.ok) {
-      chainOutcome = this.updateResolutionChainAfterCommand(playerId, command, newEvents, chainPreSnapshot);
+      chainOutcome = this.updateResolutionChainAfterCommand(playerId, command, committedEvents, chainPreSnapshot);
       this.currentVisualChainMeta = chainOutcome?.visualMeta;
       try {
         if (newEvents.length) this.captureAbilityVisualEvents(playerId, newEvents);
@@ -3219,7 +3230,6 @@ export class MatchSession {
       }
       if (chainOutcome) {
         for (const terminal of chainOutcome.terminalNodes) {
-          const redactActorForOthers = Boolean(terminal.privateToActor && terminal.status === 'declined');
           this.emitVisualEvent({
             kind: 'chain_node_updated',
             chainId: chainOutcome.chainId,
@@ -3237,8 +3247,7 @@ export class MatchSession {
             ...(terminal.affectedLocationIds?.length ? { affectedLocationIds: [...terminal.affectedLocationIds] } : {}),
             _nodeKind: terminal.kind,
             ...(chainOutcome.publicCardIds.size ? { _publicCardIds: [...chainOutcome.publicCardIds] } : {}),
-            ...(redactActorForOthers ? { _redactActorForOthers: true } : {}),
-            visibility: terminal.privateToActor && !redactActorForOthers ? 'owner_only' : 'public',
+            visibility: terminal.privateToActor ? 'owner_only' : 'public',
           } as Omit<ProjectedVisualEvent, 'eventId' | 'seq'>);
         }
       }
@@ -4029,6 +4038,8 @@ export class MatchSession {
     const isVisibleCard = (id?: string) => {
       if (!id) return false;
       if (_publicCardIds?.includes(id)) return true;
+      if (rest.kind === 'chain_node_updated') return rest.actorPlayerId === viewerId &&
+        viewCards.some(c => c.instanceId === id && c.definitionId !== undefined);
       if (viewCards.some(c => c.instanceId === id && c.definitionId !== undefined)) return true;
       const raw = this.state.cards.find(c => c.instanceId === id);
       if (
@@ -4083,6 +4094,8 @@ export class MatchSession {
     newEvents: readonly SafeEvent[],
     snapshot: {
       beforeDecisionId: string | undefined;
+      beforeDecisionSourceCardId?: string | undefined;
+      beforeDecisionAbilityId?: string | undefined;
       beforeResponseWindow: { id: string; event: AbilityEvent } | undefined;
       beforeResponseIds: Set<string>;
       beforePublicCardIds: Set<string>;
@@ -4142,7 +4155,7 @@ export class MatchSession {
       currentNode.actorPlayerId = playerId;
       currentNode.responseCardInstanceId = command.cardInstanceId;
       currentNode.abilityId = command.abilityId;
-      currentNode.privateToActor = false;
+      currentNode.privateToActor = !snapshot.beforePublicCardIds.has(command.cardInstanceId);
     } else if (command.type === 'decline_this_window') {
       const existing = chain.nodes.find(n => n.windowId === command.windowId);
       if (existing) {
@@ -4173,6 +4186,8 @@ export class MatchSession {
           status: 'waiting',
           actorPlayerId: playerId,
           decisionId: command.decisionId,
+          ...(snapshot.beforeDecisionSourceCardId ? { sourceCardInstanceId: snapshot.beforeDecisionSourceCardId } : {}),
+          ...(snapshot.beforeDecisionAbilityId ? { abilityId: snapshot.beforeDecisionAbilityId } : {}),
           privateToActor: true,
         };
         chain.nodes.push(currentNode);
@@ -4201,9 +4216,12 @@ export class MatchSession {
     const actingCardId = currentNode.responseCardInstanceId ?? currentNode.sourceCardInstanceId;
     const nodeEvents = newEvents.filter(ev => {
       if (!actingCardId && !currentNode.abilityId) return true;
-      if (ev.sourceCardId && actingCardId && ev.sourceCardId === actingCardId) return true;
-      if (ev.abilityId && currentNode.abilityId && ev.abilityId === currentNode.abilityId) return true;
-      return !ev.sourceCardId && !ev.abilityId;
+      const ability = ev.abilityId ?? ev.sourceAbilityId;
+      // An explicitly different physical source must never match via a reused ability ID.
+      if (ev.sourceCardId && actingCardId && ev.sourceCardId !== actingCardId) return false;
+      if (ability && currentNode.abilityId && ability !== currentNode.abilityId) return false;
+      if (ev.sourceCardId && ev.sourceCardId === actingCardId) return true;
+      return !actingCardId && Boolean(ability && ability === currentNode.abilityId);
     });
     const hasImmunityBlock = nodeEvents.some(ev =>
       ev.type === 'ability_immunity_triggered' ||
@@ -4235,10 +4253,25 @@ export class MatchSession {
       ) {
         return false;
       }
-      if (ev.type === 'mana_adjusted' || ev.type === 'vp_adjusted' || ev.type === 'command_seals_adjusted' || ev.type === 'chaos_scramble_win_reward') {
+      if (ev.type === 'mana_adjusted' || ev.type === 'vp_adjusted' || ev.type === 'victory_points_adjusted' || ev.type === 'command_seals_adjusted' || ev.type === 'chaos_scramble_win_reward') {
         if (typeof ev.delta !== 'number' || ev.delta === 0) return false;
         if (isCostPaymentManaEvent(ev)) return false;
         return true;
+      }
+      if (ev.type === 'ability_player_moved') return Boolean(ev.details?.locationId && ev.details.locationId !== ev.details?.fromLocationId);
+      if (ev.type === 'card_created') return Boolean(ev.cardInstanceId && (ev.movedCount ?? 1) > 0);
+      if (ev.type === 'cards_created' || ev.type === 'cards_drawn') return (ev.movedCount ?? 0) > 0;
+      if (ev.type === 'visual_deck_draw_committed' || ev.type === 'visual_side_deck_draw_committed' ||
+          ev.type === 'visual_discard_return_committed') return Boolean(ev.cardInstanceId);
+      if (ev.type === 'visual_card_transition_committed') {
+        return Boolean(ev.cardInstanceId && ev.fromZone !== ev.toZone &&
+          ['generate','return_to_deck','remove_from_game'].includes(ev.details?.transitionKind ?? ''));
+      }
+      if (ev.type === 'ability_resolution_feedback') {
+        return [ev.details?.costDelta, ev.details?.powerDelta, ev.details?.discardedCount].some(value => {
+          const number = Number(value);
+          return Number.isFinite(number) && number !== 0;
+        });
       }
       if (
         ev.type === 'card_moved' ||
@@ -4255,13 +4288,20 @@ export class MatchSession {
         ev.type === 'card_transformed' ||
         ev.type === 'token_added' ||
         ev.type === 'ongoing_installed' ||
-        ev.type === 'modifier_installed' ||
-        ev.type === 'ability_resolution_feedback'
+        ev.type === 'modifier_installed'
       ) {
         return true;
       }
       return false;
     };
+    const publiclyPlayedNow = (command.type === 'confirm_staged_attack' || command.type === 'play_card') &&
+      this.state.cards.some(c => c.instanceId === actingCardId && c.zone === 'attack_area' && c.visibility.scope === 'public' &&
+        r.cardState[c.instanceId]?.faceDown !== true);
+    if (actingCardId && !snapshot.beforePublicCardIds.has(actingCardId) && !publiclyPlayedNow) currentNode.privateToActor = true;
+    if (nodeEvents.some(ev => (ev.visibility || ev.type === 'card_created' || ev.type === 'cards_created') &&
+      (isNonZeroRealEffectEvent(ev) || ev.battlefieldId || ev.details?.locationId))) {
+      currentNode.privateToActor = true;
+    }
     const hasNonZeroEffect = nodeEvents.some(isNonZeroRealEffectEvent);
     const effectOutcome: ResolutionEffectOutcome = hasImmunityBlock
       ? (hasNonZeroEffect ? 'partial' : 'blocked')
@@ -4314,9 +4354,9 @@ export class MatchSession {
         targetCardSet.add(ev.details.removedCardId);
       }
       const loc = ev.battlefieldId ?? ev.details?.locationId;
-      if (typeof loc === 'string' && knownLocations.has(loc)) {
-        locationSet.add(loc as LocationId);
-      }
+      if (typeof loc === 'string' && knownLocations.has(loc)) locationSet.add(loc as LocationId);
+      const from = ev.type === 'ability_player_moved' ? ev.details?.fromLocationId : undefined;
+      if (typeof from === 'string' && knownLocations.has(from)) locationSet.add(from as LocationId);
     }
     if (targetCardSet.size) currentNode.targetCardInstanceIds = [...targetCardSet];
     if (locationSet.size) currentNode.affectedLocationIds = [...locationSet];
@@ -4391,13 +4431,15 @@ export class MatchSession {
           n => n.parentNodeId === ancestor.nodeId && n.kind === 'decision' && (n.status === 'waiting' || n.status === 'resolving'),
         );
         if (hasOpenChildDecision) break;
-        const mergedOutcome = mergeEffectOutcomes(ancestor.effectOutcome, rollingChild.effectOutcome);
+        if (rollingChild.privateToActor) ancestor.privateToActor = true;
+        const samePrivacyOwner = !rollingChild.privateToActor || rollingChild.actorPlayerId === ancestor.actorPlayerId;
+        const mergedOutcome = mergeEffectOutcomes(ancestor.effectOutcome, samePrivacyOwner ? rollingChild.effectOutcome : undefined);
         if (mergedOutcome) ancestor.effectOutcome = mergedOutcome;
         ancestor.status = ancestor.effectOutcome === 'blocked' ? 'negated' : 'resolved';
-        if (rollingChild.targetCardInstanceIds?.length) {
+        if (samePrivacyOwner && rollingChild.targetCardInstanceIds?.length) {
           ancestor.targetCardInstanceIds = [...new Set([...(ancestor.targetCardInstanceIds ?? []), ...rollingChild.targetCardInstanceIds])];
         }
-        if (rollingChild.affectedLocationIds?.length) {
+        if (samePrivacyOwner && rollingChild.affectedLocationIds?.length) {
           ancestor.affectedLocationIds = [...new Set([...(ancestor.affectedLocationIds ?? []), ...rollingChild.affectedLocationIds])];
         }
         terminalNodes.push(ancestor);

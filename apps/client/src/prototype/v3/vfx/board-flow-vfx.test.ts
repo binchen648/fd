@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BattleResultState } from '@fd/rules/schema/game';
-import { computeBoardFlowDiff, type BoardFlowRects, type BoardFlowSnapshot } from './board-flow-vfx';
+import { computeBoardFlowDiff, type BoardFlowRects, type BoardFlowSnapshot, type BoardFlowVisualEvent } from './board-flow-vfx';
 
 describe('board flow VFX', () => {
   it('fixes PR #749 review issues: battleBreakdowns victory crest, remote independent deck draw, and strict hand-source classification', () => {
@@ -90,8 +90,8 @@ describe('board flow VFX', () => {
       winnerPlayerIds: ['p1', 'p2'],
     });
 
-    const transition = (seq: number, cardInstanceId: string, fromZone: string, toZone = 'hand', actorPlayerId = 'p1') =>
-      ({ seq, eventId: `evt:${seq}`, kind: 'card_zone_transition', cardInstanceId, fromZone, toZone, actorPlayerId });
+    const transition = (seq: number, cardInstanceId: string, fromZone: string, toZone = 'hand', actorPlayerId = 'p1', transitionKind:BoardFlowVisualEvent['transitionKind'] = fromZone==='discard' ? 'transfer' : 'draw') =>
+      ({ seq, eventId: `evt:${seq}`, kind: 'card_zone_transition', cardInstanceId, fromZone, toZone, actorPlayerId, transitionKind });
     const mixed = computeBoardFlowDiff({
       prev: baseSnapshot({ latestVisualEventSeq: 3, selfDeckRemaining: 0, specialDeckRemaining: 2,
         selfDiscardIds: new Set(['recover', 'recyclable']) }),
@@ -101,10 +101,12 @@ describe('board flow VFX', () => {
         transition(3, 'stale', 'deck'), transition(4, 'regular', 'deck'),
         transition(5, 'special', 'special_deck'), transition(6, 'recover', 'discard'),
         transition(7, 'generate', 'deck', 'hand', 'p2'), transition(9, 'stale', 'deck'),
+        transition(8, 'generate', 'deck', 'hand', 'p1', 'generate'),
       ],
       battleBreakdowns: [], rects, nextSeq,
     });
     expect(mixed.events).toHaveLength(5);
+    expect(mixed.events).toContainEqual(expect.objectContaining({kind:'card_zone_route',label:'新卡加入'}));
     expect(mixed.events.filter((e) => e.kind === 'card_draw')).toEqual([
       expect.objectContaining({ eventId: 'evt:4', fromRect: rects.deckRect, special: false }),
       expect.objectContaining({ eventId: 'evt:5', fromRect: rects.specialDeckRect, special: true }),

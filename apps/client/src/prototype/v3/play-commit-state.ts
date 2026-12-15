@@ -397,7 +397,7 @@ export function derivePlayCommitSummary(
         label: meta.label,
       });
       if (meta.hasPendingEffect) {
-        pendingEffects.push(`${entry.card.name}：${meta.label}（待结算）`);
+        pendingEffects.push(`${entry.card.name}：${meta.label}（视战况而定）`);
       }
     }
 
@@ -440,17 +440,17 @@ export function derivePlayCommitSummary(
     knownModifierSum += knownDelta;
 
     const pendingNote = isDynamicPower
-      ? `威力 ${rawPower}（动态公式待结算）`
+      ? `威力 ${rawPower}（随战况变化）`
       : entry.abilityActivation === 'on' && meta?.hasPendingEffect
-        ? '含待结算效果'
+        ? '含条件效果'
         : kind === 'auto_trigger' && meta?.hasPendingEffect
-          ? '自动触发·待结算'
+          ? '自动触发'
           : undefined;
     if (isDynamicPower) {
-      pendingEffects.push(`${entry.card.name}：威力 ${rawPower}（动态公式待结算）`);
+      pendingEffects.push(`${entry.card.name}：威力 ${rawPower}（随战况变化）`);
     }
     if (entry.abilityActivation === 'on' && meta?.hasPendingEffect && meta) {
-      pendingEffects.push(`${entry.card.name}：${meta.label}（待结算）`);
+      pendingEffects.push(`${entry.card.name}：${meta.label}（视战况而定）`);
     }
 
     powerItems.push({
