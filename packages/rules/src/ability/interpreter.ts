@@ -171,8 +171,9 @@ import { clearTransientCardTransformState, getEffectiveCardAttributes, isStoredC
 import { isStoredModeGate } from './stored-mode-gate';
 import { applyTimedGlobalResourceSuppression, expireTimedGlobalResourceSuppression, isAcceptedTimedGlobalResourceSuppression, isTimedGlobalResourceSuppressionValidForRestore, timedResourceSuppressed, TIMED_GLOBAL_RESOURCE_SUPPRESSION, commandSpellPhaseOverride, grantMana, grantMordredBurstLossRefund, isLocationResourceGainForbidden, isClimaxRound, manaGrantHasEffect, notifyManaSpent, spendMana, ignoresSituationPlayForbid, installGameStartRuleOverride, installRulerSealMovementLock, isExactGameStartRuleOverrideEffect, movementLockedByPersistentRule, persistentExtraAttackAllowance, rulerSealMovementLocked, situationForbidsAttribute } from '../core/rule-overrides';
 import { boundCardInfo } from './binding-cards';
-import { cleanupStatuses, hasPlayerStatus, installStatus, statusesOf } from './status';
+import { cleanupStatuses, hasPlayerStatus, installStatus } from './status';
 import { movementLockAt } from './movement-locks';
+import { projectPlayerActiveEffects } from './player-active-effects';
 import {initializeEraCycle,prepareEraCycle,currentEraValue,qualifiesForExpansion,takeExpansion,currentIndiaCycle,publicIndiaId,printedIndiaSlotId,indiaAgeForRound,indiaEventDefinition,indiaAttribute,indiaOpponentImmune,INDIA_IMMUNITY_ABILITY,INDIA_JUDGMENT_ABILITY,INDIA_MILK_ABILITY,cycleDefinitions,INDIA_REMOVAL_ABILITY,INDIA_VOID_ABILITY,INDIA_FORCE_ABILITY,INDIA_REMOVAL_EFFECT,INDIA_FORCE_EFFECT,isIndiaEventMarker} from './peperoncino-era-cycle';
 import {isIndiaCycleInstall,isIndiaCycleRemoval,isIndiaForceExpansion} from './loader';
 
@@ -21600,130 +21601,50 @@ export function notifyAkihaBloodlustManaPaid(s: GameState, payer: string, amount
   revealAkihaThresholdSource(s,payer);
 }
 
-function projectPlayerTokens(s: GameState, playerId: PlayerId, viewerId: PlayerId): ProjectedToken[] | undefined {
-  const r = runtime(s);
-  const tokens: ProjectedToken[] = [];
-  const india=currentIndiaCycle(s);
-  if(india?.controllerId===playerId&&india.age>=1&&s.players.some(p=>p.id===playerId&&p.status==='active')){
+function projectPlayerTokens(s: GameState, playerId: PlayerId, viewerId?: PlayerId): ProjectedToken[] | undefined {
+  const tokens = [...(projectPlayerActiveEffects(
+    s,
+    playerId,
+    {
+      liveOngoing,
+      heldRulerSealCount: (state, pid) => heldRulerSeals(state, pid).length,
+      structuredCounterValue,
+      isProtectedFromOpponentEffects,
+      morganAvalonActive,
+      molayIsForeigner,
+      molayFridayActive,
+      inferTokenIconKey,
+    },
+    viewerId,
+  ) ?? [])];
+  const india = currentIndiaCycle(s);
+  if (india?.controllerId === playerId && india.age >= 1 && s.players.some(p => p.id === playerId && p.status === 'active') &&
+      !tokens.some(t => t.id === 'peperoncino.india.size')) {
     tokens.push({id:'peperoncino.india.size',labelZh:'\u5f02\u95fb\u5e26\u89c4\u6a21',stacks:india.size,
       tone:'neutral',visibility:'public',cleanup:'manual',
       summaryZh:'\u65f6\u4ee3 '+india.age+' | \u89c4\u6a21 '+india.size});
   }
   if (viewerId === playerId) {
     for (const injury of FUJINO_INJURIES) {
-      if (!fujinoPhysicalInjury(s,playerId,injury.id)) continue;
-      tokens.push({id:'fujino.injury.'+injury.id,labelZh:'\u521b\u4f24\u30fb'+injury.label,
+      const fid = 'fujino.injury.' + injury.id;
+      if (!fujinoPhysicalInjury(s,playerId,injury.id) || tokens.some(t => t.id === fid)) continue;
+      tokens.push({id:fid,labelZh:'\u521b\u4f24\u30fb'+injury.label,
         stacks:1,tone:'debuff',visibility:'owner_only',cleanup:'manual'});
     }
     const pain=fujinoPainCount(s,playerId) ?? 0;
-    if (pain > 0) tokens.push({id:'fujino.pain',labelZh:'\u75db\u89c9',stacks:pain,tone:'buff',
-      visibility:'owner_only',cleanup:'manual',summaryZh:'\u6280\u80fd\u9b54\u8017 -1'});
+    if (pain > 0 && !tokens.some(t => t.id === 'fujino.pain')) {
+      tokens.push({id:'fujino.pain',labelZh:'\u75db\u89c9',stacks:pain,tone:'buff',
+        visibility:'owner_only',cleanup:'manual',summaryZh:'\u6280\u80fd\u9b54\u8017 -1'});
+    }
   }
   const bloodlust = structuredCounterValue(s,playerId,AKIHA_BLOODLUST_TOKEN);
-  if (bloodlust > 0 && s.players.some(p => p.id === playerId && p.masterCardId === 'master.akiha')) {
+  if (bloodlust > 0 && s.players.some(p => p.id === playerId && p.masterCardId === 'master.akiha') &&
+      !tokens.some(t => t.id === AKIHA_BLOODLUST_TOKEN)) {
     tokens.push({id:AKIHA_BLOODLUST_TOKEN,labelZh:'杀戮冲动',stacks:bloodlust,tone:'buff',
       visibility:'public',cleanup:'permanent',iconKey:'power'});
   }
-  if (isAkihaRedVermilion(s,playerId))
+  if (isAkihaRedVermilion(s,playerId) && !tokens.some(t => t.id === 'akiha.red-vermilion')) {
     tokens.push({id:'akiha.red-vermilion',labelZh:'红赤朱',stacks:1,tone:'neutral',visibility:'public',cleanup:'permanent',iconKey:'power'});
-  const reaction = reactionCounterValue(s, playerId, 'xiangyu.reaction');
-  if (reaction > 0) {
-    tokens.push({
-      id: 'xiangyu.reaction',
-      labelZh: '反应',
-      stacks: reaction,
-      tone: 'buff',
-      visibility: 'public',
-      cleanup: 'permanent',
-      iconKey: 'reaction',
-    });
-  }
-  const tameshigiriPower = structuredCounterValue(s, playerId, 'muramasa_tameshigiri_power');
-  if (tameshigiriPower > 0) {
-    tokens.push({
-      id: 'muramasa.tameshigiri_power',
-      labelZh: '试斩蓄力',
-      stacks: tameshigiriPower,
-      tone: 'buff',
-      visibility: 'public',
-      cleanup: 'permanent',
-      iconKey: 'power',
-    });
-  }
-  const unspentSeals = heldRulerSeals(s,playerId).length;
-  if (unspentSeals > 0) {
-    tokens.push({
-      id: 'ruler.seal',
-      labelZh: '裁决者令咒',
-      stacks: unspentSeals,
-      tone: 'neutral',
-      visibility: 'public',
-      cleanup: 'permanent',
-      iconKey: 'ruler',
-    });
-  }
-  // Project active round-scoped total power adjustments (e.g. Boudica advance +5, Outer-God-Life +6, Command Spell +2)
-  let roundPowerBonus =
-    r.roundTotalPowerAdjustments?.round === s.round.roundNumber
-      ? (r.roundTotalPowerAdjustments.byPlayer[playerId] ?? 0)
-      : 0;
-  for (const o of liveOngoing(s)) {
-    for (const mod of o.ruleModifiers ?? []) {
-      const def = mod.definition as { rule?: string; operation?: string; value?: unknown; scope?: { subject?: string } } | undefined;
-      if (
-        mod.controllerId === playerId &&
-        def?.rule === 'battle.totalPower' &&
-        def?.operation === 'add' &&
-        typeof def?.value === 'number' &&
-        Number.isFinite(def.value) &&
-        (!def.scope || def.scope.subject === 'controller')
-      ) {
-        roundPowerBonus += def.value;
-      }
-    }
-  }
-  if (roundPowerBonus !== 0) {
-    const sign = roundPowerBonus > 0 ? `+${roundPowerBonus}` : `${roundPowerBonus}`;
-    tokens.push({
-      id: 'round.total_power_bonus',
-      labelZh: roundPowerBonus > 0 ? '合计威力+' : '合计威力-',
-      stacks: Math.abs(roundPowerBonus),
-      tone: roundPowerBonus > 0 ? 'buff' : 'debuff',
-      visibility: 'public',
-      cleanup: 'expire_at_round_end',
-      expiresAtRound: s.round.roundNumber,
-      summaryZh: `本回合合计威力 ${sign}`,
-      iconKey: 'power',
-    });
-  }
-  const seen = new Set<string>(tokens.map(t => t.id));
-  for (const st of statusesOf(s)) {
-    if ((st.targetPlayerId ?? st.sourceControllerId) !== playerId || seen.has(st.id) ||
-        (st.targetPlayerId !== undefined && !hasPlayerStatus(s, playerId, st.id))) continue;
-    seen.add(st.id);
-    tokens.push({
-      id: st.id,
-      labelZh: st.id === 'poisoned' ? '中毒' : st.id,
-      stacks: st.stacks,
-      tone: 'neutral',
-      visibility: 'public',
-      cleanup: st.expiresAtRound !== undefined ? 'expire_at_round_end' : 'while_source_active',
-      ...(st.expiresAtRound !== undefined ? { expiresAtRound: st.expiresAtRound } : {}),
-      iconKey: inferTokenIconKey(st.id, 'neutral'),
-    });
-  }
-  for (const key of r.playerStatusKeysByPlayer?.[playerId] ?? []) {
-    if (seen.has(key)) continue;
-    seen.add(key);
-    tokens.push({
-      id: key,
-      labelZh: key,
-      stacks: 1,
-      tone: 'neutral',
-      visibility: 'public',
-      cleanup: 'permanent',
-      iconKey: inferTokenIconKey(key, 'neutral'),
-    });
   }
   return tokens.length ? tokens : undefined;
 }
