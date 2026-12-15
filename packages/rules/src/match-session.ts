@@ -68,6 +68,7 @@ import {
   drainAliceOutcomeChoices,
   processAbilityEvent,
   projectAbilityState,
+  recordMasterAscensionUsage,
   resolveMandatoryCombatManaGrants,
   settleAvicebronGolemClose,
 } from './ability/interpreter';
@@ -104,13 +105,14 @@ import {
 } from './ability/battlefield-attack-offer-authority';
 import { ATALANTA_SERVANT, ATALANTA_BOAR, declaredStoredCardValueIds, MELT_ABSORB, MELT_ABSORB_CARD, ROBIN_BOW_CARD, ROBIN_BOW_POISON } from './ability/loader';
 import { firstActivationStoredValueId, hasFirstActivationRoundInitializer } from './ability/first-activation-value';
-import { clearTransientCardTransformState, isStoredCardValueId } from './ability/card-instance-state';
+import { clearTransientCardTransformState, getEffectiveCardAttributes, isStoredCardValueId } from './ability/card-instance-state';
 import { assertExecutableCardPack, type ExecutableCardPack } from './ability/executable-card-pack';
 import { isAcceptedLowerVpLoneBattlefieldDeploymentAbility } from './ability/deployment-destinations';
 import { flushBattleTerminalEvent, stageBattleTerminalEvent } from './ability/battle-terminal';
 import { deploymentSlots, stomachAllowsBattlefieldDeployment } from './ability/deployment-hooks';
 import { fujinoPhysicalInjury } from './ability/fujino-injury-draw';
 import type {
+  AbilityCategory,
   AbilityCommand,
   AbilityEvent,
   AbilityPlayerView,
@@ -119,6 +121,7 @@ import type {
   ExecutableCharacterDefinition,
   InternalResolutionNode,
   LegalAction,
+  ResolutionEffectOutcome,
   ResolutionNodeStatus,
   SafeEvent,
 } from './ability/types';
@@ -306,13 +309,18 @@ export interface ProjectedVisualEvent {
     | 'card_zone_transition'
     | 'cards_drawn'
     | 'chain_node_updated';
-  fromZone?: 'deck' | 'special_deck' | 'discard';
-  toZone?: 'hand' | 'special_hand';
+  fromZone?: 'deck' | 'special_deck' | 'discard' | 'hand' | 'skill' | 'attack_area' | 'field' | 'outside_game' | 'removed_from_game';
+  toZone?: 'hand' | 'special_hand' | 'deck' | 'special_deck' | 'discard' | 'skill' | 'attack_area' | 'field' | 'removed_from_game';
+  transitionKind?: 'draw' | 'generate' | 'transfer' | 'return_to_deck' | 'remove_from_game' | 'residual_retain';
   count?: number;
   chainId?: string;
   nodeId?: string;
   parentNodeId?: string;
   resolutionStatus?: ResolutionNodeStatus;
+  effectOutcome?: ResolutionEffectOutcome;
+  abilityCategory?: AbilityCategory;
+  targetCardInstanceIds?: string[];
+  affectedLocationIds?: LocationId[];
   negatedByNodeId?: string;
   responseCardInstanceId?: string;
   actorPlayerId?: string;
@@ -3043,6 +3051,15 @@ export class MatchSession {
     this.state = built.state;
     this.pairings = built.pairings;
     this.rawCards = built.rawCards;
+    if (this.state.abilityRuntime) {
+      const initialDecks: Record<string, number> = {};
+      for (const p of this.state.players) {
+        initialDecks[p.id] = this.state.cards.filter(
+          c => c.ownerPlayerId === p.id && (c.zone === 'deck' || c.zone === 'hand'),
+        ).length;
+      }
+      this.state.abilityRuntime.initialDeckSizeByPlayer = initialDecks;
+    }
     this.record('session_start', '7-player authoring match session started', {
       pairings: this.pairings.map((p) => ({ playerId: p.playerId, master: p.master.id, servant: p.servant.id })),
       ...(this.eventPoolId !== DEFAULT_EVENT_POOL_ID ? {eventPoolId:this.eventPoolId} : {}),
@@ -3209,11 +3226,15 @@ export class MatchSession {
             nodeId: terminal.nodeId,
             ...(terminal.parentNodeId ? { parentNodeId: terminal.parentNodeId } : {}),
             resolutionStatus: terminal.status,
+            ...(terminal.effectOutcome ? { effectOutcome: terminal.effectOutcome } : {}),
             ...(terminal.negatedByNodeId ? { negatedByNodeId: terminal.negatedByNodeId } : {}),
             ...(terminal.actorPlayerId ? { actorPlayerId: terminal.actorPlayerId } : {}),
             ...(terminal.sourceCardInstanceId ? { cardInstanceId: terminal.sourceCardInstanceId } : {}),
             ...(terminal.responseCardInstanceId ? { responseCardInstanceId: terminal.responseCardInstanceId } : {}),
             ...(terminal.abilityId ? { abilityId: terminal.abilityId } : {}),
+            ...(terminal.abilityCategory ? { abilityCategory: terminal.abilityCategory } : {}),
+            ...(terminal.targetCardInstanceIds?.length ? { targetCardInstanceIds: [...terminal.targetCardInstanceIds] } : {}),
+            ...(terminal.affectedLocationIds?.length ? { affectedLocationIds: [...terminal.affectedLocationIds] } : {}),
             _nodeKind: terminal.kind,
             ...(chainOutcome.publicCardIds.size ? { _publicCardIds: [...chainOutcome.publicCardIds] } : {}),
             ...(redactActorForOthers ? { _redactActorForOthers: true } : {}),
@@ -4040,10 +4061,18 @@ export class MatchSession {
     if (next.responseCardInstanceId !== undefined && !responseCardVisible) {
       delete next.responseCardInstanceId;
     }
-    if (next.kind === 'chain_node_updated' && next.abilityId !== undefined && !isActor) {
-      // B3: On response nodes, abilityId belongs to responseCardInstanceId, NOT the triggering cardInstanceId.
+    if (next.kind === 'chain_node_updated' && !isActor) {
+      // B3: On response nodes, abilityId & abilityCategory belong to responseCardInstanceId, NOT the triggering cardInstanceId.
       const abilityAuthorized = _nodeKind === 'response' ? responseCardVisible : cardVisible;
-      if (!abilityAuthorized) delete next.abilityId;
+      if (!abilityAuthorized) {
+        delete next.abilityId;
+        delete next.abilityCategory;
+      }
+    }
+    if (next.targetCardInstanceIds?.length) {
+      const visibleTargets = next.targetCardInstanceIds.filter(id => isVisibleCard(id));
+      if (visibleTargets.length) next.targetCardInstanceIds = visibleTargets;
+      else delete next.targetCardInstanceIds;
     }
     return next;
   }
@@ -4167,25 +4196,130 @@ export class MatchSession {
       chain.nodes.push(currentNode);
     }
 
-    // F1: Only mark the entire node 'negated' when immunity/defeat-ignore blocked the command
-    // with NO actual effect applied (so partial-immunity AoE commands stay 'resolved').
-    const hasImmunityBlock = newEvents.some(ev =>
+    // Item 2 (F1): Node-level effect outcome attribution — strictly distinguish
+    // 'blocked' | 'partial' | 'no_change' | 'applied' without treating payment, play, or delta===0 as applied effect.
+    const actingCardId = currentNode.responseCardInstanceId ?? currentNode.sourceCardInstanceId;
+    const nodeEvents = newEvents.filter(ev => {
+      if (!actingCardId && !currentNode.abilityId) return true;
+      if (ev.sourceCardId && actingCardId && ev.sourceCardId === actingCardId) return true;
+      if (ev.abilityId && currentNode.abilityId && ev.abilityId === currentNode.abilityId) return true;
+      return !ev.sourceCardId && !ev.abilityId;
+    });
+    const hasImmunityBlock = nodeEvents.some(ev =>
       ev.type === 'ability_immunity_triggered' ||
       ev.type === 'defeat_ignored' ||
       ev.type === 'immune_to_defeat_triggered',
     );
-    const hasAppliedEffect = newEvents.some(ev =>
-      ev.type === 'effect_resolved' ||
-      ev.type === 'mana_adjusted' ||
-      ev.type === 'vp_adjusted' ||
-      ev.type === 'card_moved' ||
-      ev.type === 'card_played' ||
-      ev.type === 'on_card_played' ||
-      ev.type === 'effect_defeat_applied' ||
-      ev.type === 'source_card_played' ||
-      ev.type === 'source_card_added_to_attack_area',
-    );
-    const wasNegated = hasImmunityBlock && !hasAppliedEffect;
+    const isCostPaymentManaEvent = (ev: SafeEvent) => {
+      if (ev.type !== 'mana_adjusted') return false;
+      if (ev.details?.reason === 'cost' || ev.details?.kind === 'cost') return true;
+      const isPlayOrActivate =
+        command.type === 'play_card' ||
+        command.type === 'confirm_staged_attack' ||
+        command.type === 'activate_ability';
+      if (isPlayOrActivate && ev.playerId === playerId && typeof ev.delta === 'number' && ev.delta < 0 && !ev.sourceCardId) {
+        return true;
+      }
+      return false;
+    };
+    const isNonZeroRealEffectEvent = (ev: SafeEvent) => {
+      if (
+        ev.type === 'card_played' ||
+        ev.type === 'on_card_played' ||
+        ev.type === 'source_card_played' ||
+        ev.type === 'ability_activated' ||
+        ev.type === 'effect_resolved' ||
+        ev.type === 'ability_immunity_triggered' ||
+        ev.type === 'defeat_ignored' ||
+        ev.type === 'immune_to_defeat_triggered'
+      ) {
+        return false;
+      }
+      if (ev.type === 'mana_adjusted' || ev.type === 'vp_adjusted' || ev.type === 'command_seals_adjusted' || ev.type === 'chaos_scramble_win_reward') {
+        if (typeof ev.delta !== 'number' || ev.delta === 0) return false;
+        if (isCostPaymentManaEvent(ev)) return false;
+        return true;
+      }
+      if (
+        ev.type === 'card_moved' ||
+        ev.type === 'effect_defeat_applied' ||
+        ev.type === 'card_temporarily_removed_and_replaced' ||
+        ev.type === 'servant_true_name_revealed' ||
+        ev.type === 'card_revealed_and_discarded' ||
+        ev.type === 'borrowed_attack_added' ||
+        ev.type === 'source_card_added_to_attack_area' ||
+        ev.type === 'residual_attribute_basic_added_to_attack' ||
+        ev.type === 'round_restarted_from_preparation' ||
+        ev.type === 'deck_shuffled' ||
+        ev.type === 'discard_pile_revealed' ||
+        ev.type === 'card_transformed' ||
+        ev.type === 'token_added' ||
+        ev.type === 'ongoing_installed' ||
+        ev.type === 'modifier_installed' ||
+        ev.type === 'ability_resolution_feedback'
+      ) {
+        return true;
+      }
+      return false;
+    };
+    const hasNonZeroEffect = nodeEvents.some(isNonZeroRealEffectEvent);
+    const effectOutcome: ResolutionEffectOutcome = hasImmunityBlock
+      ? (hasNonZeroEffect ? 'partial' : 'blocked')
+      : (hasNonZeroEffect ? 'applied' : 'no_change');
+    const wasNegated = effectOutcome === 'blocked';
+    if (command.type !== 'decline_this_window') {
+      currentNode.effectOutcome = effectOutcome;
+    }
+
+    // Item 3 (P1): Authoritative abilityCategory, committed targetCardInstanceIds (never candidates!), and affectedLocationIds.
+    if (actingCardId) {
+      const actingCard = this.state.cards.find(c => c.instanceId === actingCardId);
+      const actingDef = actingCard ? r.pack.cards[actingCard.definitionId] : undefined;
+      const actingAbility = currentNode.abilityId ? actingDef?.abilities.find(a => a.id === currentNode.abilityId) : undefined;
+      if (actingCardId.startsWith('master-ascension:')) {
+        currentNode.abilityCategory = 'master_ascension';
+      } else if (actingDef?.cardType === 'command_spell' || actingCard?.definitionId.includes('command-spell')) {
+        currentNode.abilityCategory = 'command_spell';
+      } else if (actingCard && getEffectiveCardAttributes(this.state, actingCard.instanceId).includes('宝具')) {
+        currentNode.abilityCategory = 'noble_phantasm';
+      } else if (actingAbility?.kind === 'passive') {
+        currentNode.abilityCategory = 'passive';
+      } else if (actingDef) {
+        currentNode.abilityCategory = 'skill';
+      }
+    }
+    const targetCardSet = new Set<string>(currentNode.targetCardInstanceIds ?? []);
+    const locationSet = new Set<LocationId>(currentNode.affectedLocationIds ?? []);
+    const knownLocations = new Set<string>(['magic_workshop', 'miyama_town', 'shinto', 'recon', 'moon_holy_grail']);
+    for (const ev of nodeEvents) {
+      if (
+        ev.cardInstanceId &&
+        ev.cardInstanceId !== currentNode.sourceCardInstanceId &&
+        ev.cardInstanceId !== currentNode.responseCardInstanceId &&
+        [
+          'card_moved',
+          'card_temporarily_removed_and_replaced',
+          'card_revealed_and_discarded',
+          'borrowed_attack_added',
+          'source_card_added_to_attack_area',
+          'residual_attribute_basic_added_to_attack',
+          'card_transformed',
+          'token_added',
+          'card_closed',
+        ].includes(ev.type)
+      ) {
+        targetCardSet.add(ev.cardInstanceId);
+      }
+      if (ev.details?.removedCardId && ev.details.removedCardId !== currentNode.sourceCardInstanceId) {
+        targetCardSet.add(ev.details.removedCardId);
+      }
+      const loc = ev.battlefieldId ?? ev.details?.locationId;
+      if (typeof loc === 'string' && knownLocations.has(loc)) {
+        locationSet.add(loc as LocationId);
+      }
+    }
+    if (targetCardSet.size) currentNode.targetCardInstanceIds = [...targetCardSet];
+    if (locationSet.size) currentNode.affectedLocationIds = [...locationSet];
 
     let openedChildDecision: InternalResolutionNode | undefined;
     if (r.pendingDecision && r.pendingDecision.id !== snapshot.beforeDecisionId) {
@@ -4233,14 +4367,23 @@ export class MatchSession {
       terminalNodes.push(currentNode);
     }
 
-    // B2: Walk up all resolving ancestors when a nested decision completes (not just the immediate parent).
+    // B2: Walk up all resolving ancestors when a nested decision completes (rolling child merge + consistent status/outcome).
+    const mergeEffectOutcomes = (
+      parentOutcome: ResolutionEffectOutcome | undefined,
+      childOutcome: ResolutionEffectOutcome | undefined,
+    ): ResolutionEffectOutcome | undefined => {
+      if (!childOutcome || childOutcome === 'no_change') return parentOutcome ?? childOutcome;
+      if (!parentOutcome || parentOutcome === 'no_change') return childOutcome;
+      if (parentOutcome === childOutcome) return parentOutcome;
+      return 'partial';
+    };
     if (
       currentNode.kind === 'decision' &&
       (currentNode.status === 'resolved' || currentNode.status === 'negated') &&
       !openedChildDecision
     ) {
+      let rollingChild: InternalResolutionNode = currentNode;
       let ancestorId = currentNode.parentNodeId;
-      let childStatus: ResolutionNodeStatus = currentNode.status;
       while (ancestorId) {
         const ancestor = chain.nodes.find(n => n.nodeId === ancestorId);
         if (!ancestor || ancestor.status !== 'resolving') break;
@@ -4248,9 +4391,17 @@ export class MatchSession {
           n => n.parentNodeId === ancestor.nodeId && n.kind === 'decision' && (n.status === 'waiting' || n.status === 'resolving'),
         );
         if (hasOpenChildDecision) break;
-        ancestor.status = childStatus === 'negated' ? 'negated' : 'resolved';
+        const mergedOutcome = mergeEffectOutcomes(ancestor.effectOutcome, rollingChild.effectOutcome);
+        if (mergedOutcome) ancestor.effectOutcome = mergedOutcome;
+        ancestor.status = ancestor.effectOutcome === 'blocked' ? 'negated' : 'resolved';
+        if (rollingChild.targetCardInstanceIds?.length) {
+          ancestor.targetCardInstanceIds = [...new Set([...(ancestor.targetCardInstanceIds ?? []), ...rollingChild.targetCardInstanceIds])];
+        }
+        if (rollingChild.affectedLocationIds?.length) {
+          ancestor.affectedLocationIds = [...new Set([...(ancestor.affectedLocationIds ?? []), ...rollingChild.affectedLocationIds])];
+        }
         terminalNodes.push(ancestor);
-        childStatus = ancestor.status;
+        rollingChild = ancestor;
         ancestorId = ancestor.parentNodeId;
       }
     }
@@ -4319,13 +4470,13 @@ export class MatchSession {
   private emitDeckDrawVisual(playerId: string, cardInstanceId: string): void {
     this.emitVisualEvent({ kind: 'cards_drawn', actorPlayerId: playerId, count: 1, visibility: 'public' });
     this.emitVisualEvent({ kind: 'card_zone_transition', actorPlayerId: playerId,
-      fromZone: 'deck', toZone: 'hand', cardInstanceId, visibility: 'owner_only' });
+      fromZone: 'deck', toZone: 'hand', transitionKind: 'draw', cardInstanceId, visibility: 'owner_only' });
   }
 
   private withoutPrivateVisualReceipts(events: SafeEvent[]): SafeEvent[] {
     return events.filter(e => e.type !== 'visual_deck_draw_committed' &&
       e.type !== 'visual_side_deck_draw_committed' && e.type !== 'visual_discard_return_committed' &&
-      e.type !== 'master_ascension_used');
+      e.type !== 'visual_card_transition_committed' && e.type !== 'master_ascension_used');
   }
 
   /** Publish only committed private receipts; never infer from view changes. */
@@ -4335,9 +4486,29 @@ export class MatchSession {
       this.cardMovementEventCursor = events.length;
       return;
     }
+    const validZones = new Set([
+      'deck', 'special_deck', 'discard', 'hand', 'special_hand',
+      'skill', 'attack_area', 'field', 'outside_game', 'removed_from_game',
+    ]);
     for (let index = this.cardMovementEventCursor; index < events.length; index++) {
       const ev = events[index]!;
-      if (!ev.playerId || ev.visibility !== ev.playerId) continue;
+      if (!ev.playerId) continue;
+      if (ev.type === 'visual_card_transition_committed' && ev.cardInstanceId) {
+        const fromZone = ev.fromZone && validZones.has(ev.fromZone) ? ev.fromZone as ProjectedVisualEvent['fromZone'] : undefined;
+        const toZone = ev.toZone && validZones.has(ev.toZone) ? ev.toZone as ProjectedVisualEvent['toZone'] : undefined;
+        const transitionKind = ev.details?.transitionKind as ProjectedVisualEvent['transitionKind'];
+        this.emitVisualEvent({
+          kind: 'card_zone_transition',
+          actorPlayerId: ev.playerId,
+          ...(fromZone ? { fromZone } : {}),
+          ...(toZone ? { toZone } : {}),
+          ...(transitionKind ? { transitionKind } : {}),
+          cardInstanceId: ev.cardInstanceId,
+          visibility: ev.visibility === 'public' ? 'public' : 'owner_only',
+        });
+        continue;
+      }
+      if (ev.visibility !== ev.playerId) continue;
       if (ev.type === 'master_ascension_used' && ev.sourceCardId) {
         this.emitVisualEvent({
           kind:'master_ascension_used',
@@ -4356,6 +4527,7 @@ export class MatchSession {
         if (side) this.emitVisualEvent({ kind: 'cards_drawn', actorPlayerId: ev.playerId, count: 1, visibility: 'public' });
         this.emitVisualEvent({ kind: 'card_zone_transition', actorPlayerId: ev.playerId,
           fromZone: side ? 'special_deck' : 'discard', toZone: side && ev.toZone !== 'hand' ? 'special_hand' : 'hand',
+          transitionKind: side ? 'draw' : 'transfer',
           cardInstanceId: ev.cardInstanceId, visibility: 'owner_only' });
       }
     }
@@ -4784,6 +4956,7 @@ export class MatchSession {
     // B1: Restore exact checkpoint visualEventSeq independently of logs.length (preserve v1 wire snapshot bytes).
     const savedVisualSeq = this.visualEventSeqByCheckpoint.get(checkpointId);
     if (savedVisualSeq !== undefined) {
+      this.cardMovementEventCursor = this.state.abilityRuntime?.events.length ?? 0;
       this.visualEventSeq = savedVisualSeq;
       this.visualEvents = [];
     } else {
@@ -5180,8 +5353,35 @@ export class MatchSession {
       const closedOrdinaryGolem = cardState?.active === false && cardState.faceDown === true &&
         (abilities.some(ability => isGolemCloseAbility(card.definitionId,ability)) ||
           (GOLEM_DEFS.includes(card.definitionId) && hasCrownComparison(this.state.abilityRuntime)));
-      if (shouldRemainActive && !closedOrdinaryGolem) continue;
-      if (emperorResidueActive(this.state,card)||returnBeastToDiscard(this.state,card)) continue;
+      if (shouldRemainActive && !closedOrdinaryGolem) {
+        if (card.zone === 'attack_area') {
+          this.emitVisualEvent({
+            kind: 'card_zone_transition',
+            actorPlayerId: card.controllerPlayerId ?? card.ownerPlayerId,
+            fromZone: 'attack_area',
+            toZone: 'attack_area',
+            transitionKind: 'residual_retain',
+            cardInstanceId: card.instanceId,
+            visibility: card.visibility.scope === 'public' && cardState?.faceDown !== true ? 'public' : 'owner_only',
+          });
+        }
+        continue;
+      }
+      if (emperorResidueActive(this.state,card)) {
+        if (card.zone === 'attack_area') {
+          this.emitVisualEvent({
+            kind: 'card_zone_transition',
+            actorPlayerId: card.controllerPlayerId ?? card.ownerPlayerId,
+            fromZone: 'attack_area',
+            toZone: 'attack_area',
+            transitionKind: 'residual_retain',
+            cardInstanceId: card.instanceId,
+            visibility: card.visibility.scope === 'public' && cardState?.faceDown !== true ? 'public' : 'owner_only',
+          });
+        }
+        continue;
+      }
+      if (returnBeastToDiscard(this.state,card)) continue;
       // Rule 11.6 consumes this exact once-per-game non-residual card even
       // if another effect already closed it back into its owner's skill zone.
       if (cardState && (cardState.removeAtRoundEnd === true || spentShadowRealm(card))) {
@@ -6266,6 +6466,16 @@ export class MatchSession {
 
   private completeIliyaHeavensCup(): boolean {
     if (this.standardOutcome()?.reason !== 'iliya_heavens_cup') return false;
+    const iliyaId = this.state.players.find(p => p.masterCardId === 'master.iliya' && p.status === 'active')?.id;
+    if (iliyaId) {
+      recordMasterAscensionUsage(
+        this.state,
+        `master-ascension:${iliyaId}:master.iliya.skill.ascension`,
+        iliyaId,
+        'iliya.third-magic.heavens-cup',
+      );
+      this.flushCardMovementVisuals(this.state);
+    }
     delete modeStateOf(this.state).roundOpening;
     this.stopReason = 'match_complete';
     this.ensureFinalScoring();

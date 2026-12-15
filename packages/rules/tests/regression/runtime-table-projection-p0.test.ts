@@ -194,15 +194,15 @@ describe('A-TABLE-PROJECTION-P0: attackOrder, isNoblePhantasm, response source, 
     expect(p2RespNode.abilityId).toBeUndefined();
     expect(p2Open.interactionWindows).toHaveLength(0);
 
-    // Save non-initial checkpoint right after confirm (B1: visualEventSeq === 2, logs.length > 2)
+    // Save non-initial checkpoint right after confirm (B1: visualEventSeq must restore to exact saved value, not logs.length)
     const cpAfterConfirm = session.getClientProjection('p1').replay.at(-1)!.id;
-    const seqAtCpAfterConfirm = session.getClientProjection('p1').latestVisualEventSeq;
-    expect(seqAtCpAfterConfirm).toBe(2);
+    const seqAtCpAfterConfirm = session.getClientProjection('p1').latestVisualEventSeq!;
+    expect(seqAtCpAfterConfirm).toBeGreaterThan(0);
 
     // Path 1: Decline first response window -> must emit 'declined' WITHOUT marking root action 'negated'
     const declineRes = session.dispatchPlayerAction('p1', { type: 'decline_this_window', windowId: respWindow.id });
     expect(declineRes.ok).toBe(true);
-    expect(session.getClientProjection('p1').latestVisualEventSeq).toBe(3);
+    expect(session.getClientProjection('p1').latestVisualEventSeq).toBe(seqAtCpAfterConfirm + 1);
 
     const p2AfterDecline = session.projectToClientState('p2');
     const declinedEv = (p2AfterDecline.recentVisualEvents ?? []).find(

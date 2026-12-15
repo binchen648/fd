@@ -648,6 +648,7 @@ export interface AbilityRuntime {
   ongoingEffects: OngoingEffect[]; lifecycleTransitions?: LifecycleTransition[]; responseWindows: ResponseWindow[]; pendingDecision?: PendingDecision;
   resolutionChain?: InternalResolutionChainState;
   resolutionChainSeq?: number;
+  initialDeckSizeByPlayer?: Record<PlayerId, number>;
   pendingDelayedActivations?: PendingDelayedActivation[];
   pendingSelectedBattleLoss?: Array<{ sourceCardId: string; controllerId: string; selectedPlayerId: string; round: number }>;
   /** Server-owned pre-scoring battle-local defeat requests staged by the exact Presence Concealment response. */
@@ -888,15 +889,32 @@ export type ResolutionNodeStatus =
   | 'cancelled'
   | 'declined';
 
+export type ResolutionEffectOutcome =
+  | 'blocked'
+  | 'partial'
+  | 'no_change'
+  | 'applied';
+
+export type AbilityCategory =
+  | 'skill'
+  | 'noble_phantasm'
+  | 'passive'
+  | 'command_spell'
+  | 'master_ascension';
+
 export interface InternalResolutionNode {
   nodeId: string;
   parentNodeId?: string;
   kind: 'action' | 'response' | 'decision';
   status: ResolutionNodeStatus;
+  effectOutcome?: ResolutionEffectOutcome;
   actorPlayerId?: PlayerId;
   sourceCardInstanceId?: string;
   responseCardInstanceId?: string;
   abilityId?: string;
+  abilityCategory?: AbilityCategory;
+  targetCardInstanceIds?: string[];
+  affectedLocationIds?: LocationId[];
   windowId?: string;
   decisionId?: string;
   negatedByNodeId?: string;
@@ -916,10 +934,14 @@ export interface ProjectedResolutionNode {
   parentNodeId?: string;
   kind: 'action' | 'response' | 'decision';
   status: ResolutionNodeStatus;
+  effectOutcome?: ResolutionEffectOutcome;
   actorPlayerId?: PlayerId;
   sourceCardInstanceId?: string;
   responseCardInstanceId?: string;
   abilityId?: string;
+  abilityCategory?: AbilityCategory;
+  targetCardInstanceIds?: string[];
+  affectedLocationIds?: LocationId[];
   windowId?: string;
   negatedByNodeId?: string;
 }
@@ -937,7 +959,7 @@ export interface AbilityPlayerView {
   extraPlayerPresences?: Array<{ playerId: PlayerId; locationId: LocationId; kind: 'alice_phantom' }>;
   revision: number; phase: PhaseName; round: number; legalActions: LegalAction[];
   actionTurn?: ActionTurnProgress;
-  players: { id: PlayerId; seat: number; mana: number; manaCap: number; vp: number; commandSpells?: number; effectDefeated?: boolean; locationId?: string; totalPower?: number; masterCardId: string; handCount: number; deckCount: number; servantPackage?: ServantPackage; tokens?: ProjectedToken[] }[];
+  players: { id: PlayerId; seat: number; mana: number; manaCap: number; vp: number; commandSpells?: number; effectDefeated?: boolean; locationId?: string; totalPower?: number; masterCardId: string; handCount: number; deckCount: number; initialDeckSize?: number; servantPackage?: ServantPackage; tokens?: ProjectedToken[] }[];
   cards: { instanceId: string; attackOrder?: number; isNoblePhantasm?: true; definitionId?: string; ownerPlayerId: PlayerId; controllerPlayerId?: PlayerId; zone: string; masterAscension?: { name: string; printedText: string }; publiclyVisible?: boolean; currentManaCost?: number | null; currentPower?: number; faceDown?: boolean; reversed?: boolean; declaredAttribute?: string; attributeOverrides?: string[]; boardLocationId?: string; effectiveName?: string; grantedRulesText?: string; temporaryAttack?: { name: string; cost?: number; basePower?: number; attributes: string[]; basic: boolean; printedText?: string }; requiredAdditionalPlay?: boolean; playLifecycle?: CardPlayLifecycleState; exhaustedReasonZh?: string; abilityUsageStates?: Array<{ abilityId: string; state: AbilityUsageLifecycleState }>; ownerKnownExposure?: 'none' | 'public_revealed' | 'rule_authorized_peek_notice'; tokens?: ProjectedToken[]; residual?: ProjectedResidualMeta; removedForCounterKey?: string }[];
   stagedAttacks?: { playerId: PlayerId; cards: Array<PlayCardAction & { slotKind?: 'ordinary' | 'additional' }> }[];
   abilityStates?: ProjectedAbilityState[];

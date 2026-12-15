@@ -8224,7 +8224,7 @@ function moveCard(s: GameState, id: string, zone: string): number {
   if (!['field', 'attack_area'].includes(zone) && runtime(s).logicalDayCounterArms)
     delete runtime(s).logicalDayCounterArms![id];
   if (!['hand', 'deck', 'discard', 'field', 'skill', 'attack_area', 'removed_from_game', 'looked_cards'].includes(zone)) reject('unsupported', 'Unmapped destination zone');
-  const c = card(s, id); const fromZone = c.zone; const moved = fromZone === zone ? 0 : 1; const enteredSkillZone = moved === 1 && zone === 'skill'; c.zone = zone;
+  const c = card(s, id); const fromZone = c.zone; const prevVisibility = c.visibility; const moved = fromZone === zone ? 0 : 1; const enteredSkillZone = moved === 1 && zone === 'skill'; c.zone = zone;
   c.visibility = zone === 'field' || zone === 'attack_area' || zone === 'removed_from_game' ? { scope: 'public' } : { scope: 'owner_only', ownerPlayerId: c.ownerPlayerId };
   if (!['field', 'attack_area'].includes(zone)) {
     if (runtime(s).cardState[id]) { runtime(s).cardState[id]!.active = false; delete runtime(s).cardState[id]!.boardLocationId; }
@@ -8248,6 +8248,39 @@ function moveCard(s: GameState, id: string, zone: string): number {
   }
   if (fromZone === 'discard' && zone === 'hand') {
     runtime(s).events.push({type:'visual_discard_return_committed',playerId:c.ownerPlayerId,visibility:c.ownerPlayerId,cardInstanceId:id});
+  } else if (moved && zone === 'deck' && fromZone !== 'deck') {
+    const privateMove = ['hand', 'skill', 'looked_cards', 'deck'].includes(fromZone) && prevVisibility.scope !== 'public';
+    runtime(s).events.push({
+      type: 'visual_card_transition_committed',
+      playerId: c.ownerPlayerId,
+      visibility: privateMove ? c.ownerPlayerId : 'public',
+      cardInstanceId: id,
+      fromZone,
+      toZone: 'deck',
+      details: { transitionKind: 'return_to_deck' },
+    });
+  } else if (moved && zone === 'removed_from_game' && fromZone !== 'removed_from_game') {
+    const privateMove = prevVisibility.scope !== 'public' && ['hand', 'skill', 'deck', 'looked_cards'].includes(fromZone);
+    runtime(s).events.push({
+      type: 'visual_card_transition_committed',
+      playerId: c.ownerPlayerId,
+      visibility: privateMove ? c.ownerPlayerId : 'public',
+      cardInstanceId: id,
+      fromZone,
+      toZone: 'removed_from_game',
+      details: { transitionKind: 'remove_from_game' },
+    });
+  } else if (moved && (zone === 'attack_area' || zone === 'field') && ['hand', 'skill', 'discard'].includes(fromZone)) {
+    const isPublicMove = c.visibility.scope === 'public' && runtime(s).cardState[id]?.faceDown !== true;
+    runtime(s).events.push({
+      type: 'visual_card_transition_committed',
+      playerId: c.controllerPlayerId ?? c.ownerPlayerId,
+      visibility: isPublicMove ? 'public' : (c.controllerPlayerId ?? c.ownerPlayerId),
+      cardInstanceId: id,
+      fromZone,
+      toZone: zone,
+      details: { transitionKind: 'transfer' },
+    });
   }
   if (enteredSkillZone) { recordFouSkillReturn(s,id,fromZone); emitSkillZoneEntry(s, id); }
 
@@ -12537,6 +12570,15 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
         const id = nextId(s, 'created');
         s.cards.push({ instanceId: id, definitionId: str(effect.cardId), ownerPlayerId: p.id, controllerPlayerId: p.id,
           zone, visibility: { scope: 'owner_only', ownerPlayerId: p.id }, generatedBy: ctx.sourceCardId });
+        r.events.push({
+          type: 'visual_card_transition_committed',
+          playerId: p.id,
+          visibility: p.id,
+          cardInstanceId: id,
+          fromZone: 'outside_game',
+          toZone: zone,
+          details: { transitionKind: 'generate' },
+        });
         created.push(id);
       }
       recordBinding(ctx, effect, created.length, [p.id], s, created);
@@ -17293,13 +17335,25 @@ function exactMasterAscensionDefinition(s: GameState, c: CardInstance): Authorin
   return def?.cardType === 'master_skill' && def.initialPlacement === 'outside_game' ? def : undefined;
 }
 
-function recordMasterAscensionUsage(s: GameState, instanceId: string, playerId: PlayerId, abilityId?: string) {
+export function recordMasterAscensionUsage(s: GameState, instanceId: string, playerId: PlayerId, abilityId?: string) {
   if (!instanceId.startsWith('master-ascension:')) return;
   const source = s.cards.find(c => c.instanceId === instanceId);
+  const r = runtime(s);
   if (!source || source.ownerPlayerId !== playerId || source.controllerPlayerId !== playerId ||
-      runtime(s).cardState[instanceId]?.faceDown || !exactMasterAscensionDefinition(s,source)) return;
-  runtime(s).events.push({ type:'master_ascension_used', playerId, visibility:playerId, sourceCardId:instanceId,
-    ...(abilityId ? {abilityId} : {}) });
+      r.cardState[instanceId]?.faceDown || !exactMasterAscensionDefinition(s,source)) return;
+  const dedupeKey = `${r.revision}:${playerId}:${instanceId}:${abilityId ?? ''}`;
+  const alreadyEmitted = r.events.some(
+    ev => ev.type === 'master_ascension_used' && ev.details?.dedupeKey === dedupeKey,
+  );
+  if (alreadyEmitted) return;
+  r.events.push({
+    type: 'master_ascension_used',
+    playerId,
+    visibility: playerId,
+    sourceCardId: instanceId,
+    ...(abilityId ? { abilityId } : {}),
+    details: { dedupeKey },
+  });
 }
 
 function recordPhysicalCardPlayCount(s: GameState, instanceId: string, faceDown: boolean): void {
@@ -19571,7 +19625,13 @@ function finishCommittedAbility(s: GameState, ctx: EffectContext, a: AuthoringAb
     if(value>0)installTargetedTotalPower(s,ctx,[ctx.controllerId],value);return;
   }
   executeEffects(s, ctx, [...a.effects, ...a.creates]);
-  if (!runtime(s).pendingDecision) recordMasterAscensionUsage(s,ctx.sourceCardId,ctx.controllerId,a.id);
+  if (
+    !runtime(s).pendingDecision &&
+    a.activation.trigger !== 'after_master_ascension_unlocked' &&
+    ctx.event?.type !== 'after_master_ascension_unlocked'
+  ) {
+    recordMasterAscensionUsage(s, ctx.sourceCardId, ctx.controllerId, a.id);
+  }
   if(a.id===SIEG_DRAGON_ABILITY&&!runtime(s).pendingDecision)revealSiegSynchronization(s,ctx.controllerId);
   if (!runtime(s).pendingDecision && isClosedTemporarySource(s, ctx.sourceCardId)) {
     dissolveTemporaryAttacks(s, { expireAtRoundEnd: false });
@@ -21740,24 +21800,32 @@ function projectResolutionChainForViewer(
     );
     const sourceVisible = isCardVisibleInProjectedCards(viewCards, node.sourceCardInstanceId);
     const responseVisible = !isPrivateOther && isCardVisibleInProjectedCards(viewCards, node.responseCardInstanceId);
-    // B3: On a response node, abilityId belongs to the responding card (responseCardInstanceId),
-    // so a public triggering source card must NEVER authorize revealing an invisible responding card's abilityId.
-    const canSeeAbility =
+    // B3: On a response node, abilityId/abilityCategory belong to the responding card (responseCardInstanceId),
+    // so a public triggering source card must NEVER authorize revealing an invisible responding card's abilityId/abilityCategory.
+    const abilityAuthorized =
       !isPrivateOther &&
-      node.abilityId !== undefined &&
       (node.actorPlayerId === viewerId ||
         (node.kind === 'response' ? responseVisible : sourceVisible));
+    const canSeeAbility = abilityAuthorized && node.abilityId !== undefined;
+    const canSeeCategory = abilityAuthorized && node.abilityCategory !== undefined;
     // B3: windowId embeds ability identifiers and is only needed by the window's controller while waiting.
     const canSeeWindowId = Boolean(node.windowId && node.actorPlayerId === viewerId && node.status === 'waiting');
+    const visibleTargetCards = node.targetCardInstanceIds?.filter((id) =>
+      isCardVisibleInProjectedCards(viewCards, id),
+    );
     return {
       nodeId: node.nodeId,
       ...(node.parentNodeId ? { parentNodeId: node.parentNodeId } : {}),
       kind: node.kind,
       status: node.status,
+      ...(node.effectOutcome ? { effectOutcome: node.effectOutcome } : {}),
       ...(!isPrivateOther && node.actorPlayerId ? { actorPlayerId: node.actorPlayerId } : {}),
       ...(sourceVisible && node.sourceCardInstanceId ? { sourceCardInstanceId: node.sourceCardInstanceId } : {}),
       ...(responseVisible && node.responseCardInstanceId ? { responseCardInstanceId: node.responseCardInstanceId } : {}),
       ...(canSeeAbility && node.abilityId ? { abilityId: node.abilityId } : {}),
+      ...(canSeeCategory && node.abilityCategory ? { abilityCategory: node.abilityCategory } : {}),
+      ...(visibleTargetCards?.length ? { targetCardInstanceIds: visibleTargetCards } : {}),
+      ...(node.affectedLocationIds?.length ? { affectedLocationIds: [...node.affectedLocationIds] } : {}),
       ...(canSeeWindowId && node.windowId ? { windowId: node.windowId } : {}),
       ...(node.negatedByNodeId ? { negatedByNodeId: node.negatedByNodeId } : {}),
     };
@@ -21880,6 +21948,7 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
         ...(hasEffectDefeat(s, p.id) ? { effectDefeated: true } : {}),
         ...(p.locationId ? { locationId: p.locationId } : {}), handCount: handCounts.get(p.id) ?? 0,
         deckCount: deckCounts.get(p.id) ?? 0,
+        ...(r.initialDeckSizeByPlayer?.[p.id] !== undefined ? { initialDeckSize: r.initialDeckSizeByPlayer[p.id] } : {}),
         ...(playerTokens ? { tokens: playerTokens } : {}),
         ...(revealedServantPackage ? { servantPackage: revealedServantPackage } : {}) };
     }), cards: [],
