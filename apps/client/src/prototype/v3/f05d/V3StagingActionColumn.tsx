@@ -125,9 +125,9 @@ export function V3StagingActionColumn({
             type="button"
             className="v3-f05d-primary-btn is-pending"
             onClick={() => onFocusPhasePanel?.()}
-            title="当前存在待处理选择或响应窗口，点击聚焦右侧阶段能力面板"
+            title="查看本次可选的行动"
           >
-            处理待决选择
+            作出选择
           </button>
         ) : decisionTitle === '选择部署地点' ? (
           <button

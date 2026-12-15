@@ -403,7 +403,7 @@ describe('F04 Ability System — Real A-Track Runtime & UI Integration (T01 ~ T1
       ),
     ).toBe(false);
 
-    // Panel shows passive-only explanation and zero activate buttons
+    // The passive leaves no manual controls in the phase panel.
     render(
       <V3PhaseAbilityPanel
         phaseLabel="行动阶段"
@@ -415,8 +415,8 @@ describe('F04 Ability System — Real A-Track Runtime & UI Integration (T01 ~ T1
         onInspectCard={() => {}}
       />,
     );
-    expect(screen.queryByRole('button', { name: '发动能力' })).toBeNull();
-    expect(screen.getByText(/纯被动能力由 Runtime 自动执行/)).toBeTruthy();
+    expect(screen.queryAllByRole('button')).toHaveLength(0);
+    expect(screen.getByText('暂无可发动的能力')).toBeTruthy();
   });
 
   it('T07 & T08: target selection window (choose_target) and variable mana payment (variableCosts) dispatch exact AbilityCommand payloads', () => {

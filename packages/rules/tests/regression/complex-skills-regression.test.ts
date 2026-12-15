@@ -471,6 +471,10 @@ describe('complex servant skill regressions', () => {
     expect(state.players[0]!.vp).toBe(2);
     expect(state.players[0]!.locationId).toBe('shinto');
     expect(state.eventDiscardPile?.map((event) => event.eventCardId)).toEqual(['event-a']);
+    expect(state.abilityRuntime!.events).toContainEqual(expect.objectContaining({
+      type: 'ability_player_moved', sourceCardId: goldenHind, abilityId: 'sc-drake-2.reward-and-move',
+      details:{ locationId:'shinto', fromLocationId:'miyama_town' },
+    }));
   });
 
   it('keeps Artoria Caster pilgrim cards in one unique response window with hidden choices for others', () => {
@@ -1177,6 +1181,9 @@ describe('complex master and session regressions', () => {
     expect(activate(state, alchemist, 'alchemist.draw-volumen').ok).toBe(true);
     const volumen = state.cards.find((card) => card.instanceId === top.instanceId)!;
     expect(volumen).toMatchObject({ zone: 'hand' });
+    expect(state.abilityRuntime!.events).toContainEqual({
+      type: 'visual_side_deck_draw_committed', playerId: 'p1', visibility: 'p1', cardInstanceId: top.instanceId, toZone: 'hand',
+    });
     expect(volumen.definitionId).toMatch(/^master\.kayneth\.deck\.volumen-hydrargyrum(?:-alt|-zero)?$/);
     expectDirective(state, 'draw_from_independent_deck', {
       controllerId: 'p1',

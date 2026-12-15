@@ -90,8 +90,19 @@ export function rejectAtomically(session: Session, id: string, command: AbilityC
   const before = structuredClone(session.state);
   const result = session.dispatchPlayerAction(id, command);
   expect(result.ok).toBe(false);
-  // Ability refusals return no emissions; Session protocol refusals may return
-  // the pre-existing event history. Neither form may append a new event.
-  expect(result.events.length === 0 || JSON.stringify(result.events) === JSON.stringify(before.abilityRuntime!.events)).toBe(true);
+  // Ability refusals can return no emissions. The Session deployment protocol
+  // can instead return prior history, without its internal VFX receipts.
+  if (result.events.length > 0) {
+    const internalVisualReceiptTypes = new Set([
+      'visual_deck_draw_committed',
+      'visual_side_deck_draw_committed',
+      'visual_discard_return_committed',
+      'visual_card_transition_committed',
+      'master_ascension_used',
+    ]);
+    expect(result.events).toEqual(
+      before.abilityRuntime!.events.filter(event => !internalVisualReceiptTypes.has(event.type)),
+    );
+  }
   expect(session.state).toEqual(before);
 }

@@ -1,3 +1,4 @@
+import { attackIds, cardKeywords } from './table-projection';
 import {inspectableSituation,situationFixture} from './situation-projection';
 import { buildMasterSpecialDeckView } from './master-special-deck';
 import {
@@ -249,27 +250,6 @@ function inspectableServantDeckGuide(
   };
 }
 
-function inspectableAscensionCard(
-  card: NonNullable<ExecutableCharacter['excludedCards']>[number],
-  instanceId: string,
-  ownerLabel: string,
-): InspectableCard {
-  return {
-    instanceId,
-    definitionId: card.id,
-    name: card.name,
-    cardType: '升华技',
-    cardRole: 'skill_effect',
-    ownerLabel,
-    visibility: '公开',
-    rulesSummaryZh: '升华技已从御主本体技能中分离；第一版实战测试中作为独立展示/裁定区投影。',
-    imageUrl: resolveCardImageUrl({ definitionId: card.id, cardType: 'master_ascension' }),
-    revealPolicy: '独立升华技区域',
-    masterSkillKind: 'ascension',
-    keywords: ['升华技'],
-  };
-}
-
 function inspectableEvent(
   eventCardId: string,
   instanceId: string,
@@ -501,11 +481,6 @@ export function projectSevenAuthoringSessionFixture(session: MatchSession, viewe
       cards.push(inspectableFromRaw(masterCard, publicSkillId, `${ownerLabel} · ${pairing.master.name}`, '公开'));
       publicCardIds.push(publicSkillId);
     }
-    for (const ascensionCard of pairing.master.excludedCards ?? []) {
-      const publicAscensionId = `public-${pairing.playerId}-${ascensionCard.id}`;
-      cards.push(inspectableAscensionCard(ascensionCard, publicAscensionId, `${ownerLabel} · ${pairing.master.name}`));
-      publicCardIds.push(publicAscensionId);
-    }
   }
 
   for (const cardState of visiblePhysicalCards) {
@@ -548,6 +523,14 @@ export function projectSevenAuthoringSessionFixture(session: MatchSession, viewe
     });
     if (projectedCard) {
       Object.assign(cards[cards.length - 1]!, {
+        ...(projectedCard.masterAscension ? {
+          name: projectedCard.masterAscension.name,
+          rulesSummaryZh: projectedCard.masterAscension.printedText,
+          masterSkillKind: 'ascension',
+          cardType: '升华技',
+          imageUrl: resolveCardImageUrl({ definitionId: projectedCard.definitionId!, cardType: 'master_ascension' }),
+        } : {}),
+        keywords: cardKeywords(cards[cards.length - 1]!.keywords, projectedCard.isNoblePhantasm, projectedCard.faceDown),
         requiredAdditionalPlay: Boolean(projectedCard.requiredAdditionalPlay),
         ...(cards[cards.length - 1]!.power !== undefined && projectedCard.currentPower !== undefined ? { currentPower: projectedCard.currentPower } : {}),
         ...(cards[cards.length - 1]!.cost !== undefined && projectedCard.currentManaCost !== undefined ? { currentManaCost: projectedCard.currentManaCost } : {}),
@@ -612,8 +595,7 @@ export function projectSevenAuthoringSessionFixture(session: MatchSession, viewe
       .map(executableCard)
       .filter((card) => card.cardType === 'master_skill' || card.cardType === 'command_spell')
       .map((card) => `public-${player.id}-${card.id}`);
-    const publicAscensionSkillIds = (pairing.master.excludedCards ?? [])
-      .map((card) => `public-${player.id}-${card.id}`);
+    const publicAscensionSkillIds = currentView.cards.filter(card => card.ownerPlayerId === player.id && card.masterAscension && card.publiclyVisible && !card.faceDown).map(card => card.instanceId);
     const publicRevealedCardIds = visiblePhysicalCards
       .filter(card => {
         if (card.zone === 'hand') {
@@ -624,9 +606,7 @@ export function projectSevenAuthoringSessionFixture(session: MatchSession, viewe
           card.visibility.scope === 'public';
       })
       .map((card) => card.instanceId);
-    const attackAreaCardIds = visiblePhysicalCards
-      .filter((card) => card.controllerPlayerId === player.id && card.zone === 'attack_area')
-      .map((card) => card.instanceId);
+    const attackAreaCardIds = attackIds(currentView.cards, player.id);
     const projectedPlayer = currentView.players.find(candidate => candidate.id === player.id);
     const battlePowerBreakdown = currentView.battlePowerBreakdownsByPlayer?.[player.id];
     return {
@@ -826,7 +806,7 @@ export function projectSevenAuthoringSessionFixture(session: MatchSession, viewe
       hand: visiblePhysicalCards.filter((card) => card.ownerPlayerId === viewerId && card.zone === 'hand').map((card) => card.instanceId),
       stagedAttackArea: projected.view.stagedAttacks?.find((entry) => entry.playerId === viewerId)?.cards.map((card) => card.cardInstanceId) ?? [],
       stagedAttackEntries: projected.view.stagedAttacks?.find((entry) => entry.playerId === viewerId)?.cards.map((card) => ({ cardInstanceId: card.cardInstanceId, faceDown: Boolean(card.faceDown), ...(card.slotKind ? { slotKind: card.slotKind } : {}) })) ?? [],
-      attackArea: visiblePhysicalCards.filter((card) => card.controllerPlayerId === viewerId && card.zone === 'attack_area').map((card) => card.instanceId),
+      attackArea: attackIds(projected.view.cards, viewerId),
       discard: visiblePhysicalCards.filter((card) => card.ownerPlayerId === viewerId && card.zone === 'discard').map((card) => card.instanceId),
       skills: [
         ...visiblePhysicalCards.filter((card) => card.ownerPlayerId === viewerId && card.zone === 'skill' && rawCards.get(card.definitionId)?.cardType === 'servant_skill').map((card) => card.instanceId),
@@ -834,7 +814,7 @@ export function projectSevenAuthoringSessionFixture(session: MatchSession, viewe
       ],
       masterSkills: visiblePhysicalCards.filter((card) => card.ownerPlayerId === viewerId && card.zone === 'skill' && rawCards.get(card.definitionId)?.cardType === 'master_skill').map((card) => card.instanceId),
       commandSpells: visiblePhysicalCards.filter((card) => card.ownerPlayerId === viewerId && card.zone === 'skill' && rawCards.get(card.definitionId)?.cardType === 'command_spell').map((card) => card.instanceId),
-      ascensionSkills: (selfPairing.master.excludedCards ?? []).map((card) => `public-${viewerId}-${card.id}`),
+      ascensionSkills: currentView.cards.filter(card => card.ownerPlayerId === viewerId && card.masterAscension && !card.faceDown).map(card => card.instanceId),
       masterImageUrl: resolveEntityImageUrl('master', selfPairing.master.id),
       servantImageUrl: resolveEntityImageUrl('servant', selfPairing.servant.id),
       servantDeckGuideCardId,
@@ -867,7 +847,9 @@ export function projectSevenAuthoringSessionFixture(session: MatchSession, viewe
       : undefined,
     ...(currentView.actionTurn ? { actionTurn: currentView.actionTurn } : {}),
     availableActions: currentView.legalActions.map((action, index) => mapLegalAction(action, index, currentPlayerId, rawCards, state)),
+    ...(projected.view.activeChain ? { activeChain: projected.view.activeChain } : {}),
     interactionWindows: projected.interactionWindows.map((window) => ({
+      ...(window.chainId ? { chainId: window.chainId, nodeId: window.nodeId, parentNodeId: window.parentNodeId } : {}),
       id: window.id,
       kind: window.kind,
       title: window.title,

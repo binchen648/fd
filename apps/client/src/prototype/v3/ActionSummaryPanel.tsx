@@ -175,7 +175,7 @@ export function ActionSummaryPanel({
               </strong>
               {powerPreview.pendingEffects.length > 0 && (
                 <span className="v3-power-preview__pending" title={powerPreview.pendingEffects.join('；')}>
-                  含待结算
+                  效果未定
                 </span>
               )}
             </div>

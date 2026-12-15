@@ -1,9 +1,10 @@
+import { attackIds, cardKeywords } from './table-projection';
+import { buildMasterSpecialDeckView } from './master-special-deck';
 import {inspectableSituation,situationFixture} from './situation-projection';
 import contentLibrary from '../../../../data/generated/fd-playtest-v1.content-library.json';
 import type { MatchRoomProjection } from '@fd/rules/match-room';
 import { inspectableTemporaryAttack } from './temporary-attack-face';
-import { resolveBasicAttackFace, resolveCardImageUrl } from './fd-asset-registry';
-import { buildMasterSpecialDeckView } from './master-special-deck';
+import { resolveBasicAttackFace, resolveCardImageUrl, resolveEntityImageUrl, withBaseAssetUrl } from './fd-asset-registry';
 import type { ClientAvailableAction, InspectableCard, PlaytestClientFixture } from './playtest-fixture-loader';
 
 type PublishedCardFace = {
@@ -44,6 +45,8 @@ const phaseOrder = ['round_start', 'preparation', 'advance', 'action', 'battle',
 function cardTypeLabel(zone: string): string {
   if (zone === 'hand') return '手牌';
   if (zone === 'skill') return '技能牌';
+  if (zone === 'definition_side_hand') return '御主侧手牌';
+  if (zone === 'definition_side_discard') return '御主侧弃牌';
   if (zone === 'field') return '场上牌';
   if (zone === 'attack_area') return '攻击区';
   if (zone === 'discard') return '弃牌';
@@ -55,32 +58,46 @@ function cardTypeLabel(zone: string): string {
 function inspectableFromProjection(card: NonNullable<MatchRoomProjection['match']>['view']['cards'][number], viewerId: string | undefined, hasMatchingCatalog: boolean): InspectableCard {
   const visible = !!card.definitionId && (card.ownerPlayerId === viewerId || !card.faceDown);
   const temporary = visible ? card.temporaryAttack : undefined;
-  const publicFace = visible && card.publiclyVisible && (temporary || card.zone === 'hand');
+  const ascension = visible && !card.faceDown && (card.ownerPlayerId === viewerId || card.publiclyVisible === true) ? card.masterAscension : undefined;
+  const publicFace = visible && card.publiclyVisible && (temporary || card.zone === 'hand' || card.zone === 'attack_area' || ascension);
   const privateCard = card.ownerPlayerId === viewerId && !publicFace;
   const basic = visible && !temporary ? resolveBasicAttackFace(card.definitionId!) : undefined;
   // A catalog entry can describe a definition the server already revealed. It
   // never discovers instances or supplies an identity for an opaque card.
   const published = visible && !temporary && !basic && hasMatchingCatalog
     ? publishedFaces.get(card.definitionId!) : undefined;
+  const namedBasic = visible && hasMatchingCatalog && ['basic.surveil','basic.luck','basic.preparation'].includes(card.definitionId!)
+    ? contentLibrary.rules.cards[card.definitionId as 'basic.surveil' | 'basic.luck' | 'basic.preparation'] : undefined;
   return {
     instanceId: card.instanceId,
     definitionId: visible ? card.definitionId! : card.instanceId,
-    name: visible ? card.effectiveName ?? basic?.name ?? published?.name ?? card.definitionId! : '暗置卡',
+    name: visible ? card.effectiveName ?? basic?.name ?? namedBasic?.name ?? published?.name ?? card.definitionId! : '暗置卡',
     ...(basic ? { imageUrl: basic.imageUrl, power: basic.power, cost: basic.cost, keywords: [basic.attribute] } : {}),
+    ...(namedBasic ? {
+      imageUrl: resolveCardImageUrl({definitionId:namedBasic.id,cardType:namedBasic.cardType}),
+      power:namedBasic.cardFace.basePower, cost:namedBasic.cardFace.cost,
+    } : {}),
     ...(published ? {
       imageUrl: resolveCardImageUrl({ definitionId: published.id, cardType: published.cardType }),
       ...(published.printedCost !== undefined ? { cost: published.printedCost } : {}),
       ...(published.printedValue !== undefined ? { power: published.printedValue } : {}),
-      ...(published.attributes?.length ? { keywords: published.attributes } : {}),
     } : {}),
-    cardType: cardTypeLabel(card.zone),
+    ...(visible && (published?.attributes?.length || card.isNoblePhantasm) ? {
+      keywords: cardKeywords(published?.attributes ?? (basic ? [basic.attribute] : []), card.isNoblePhantasm, card.faceDown),
+    } : {}),
+    ...(ascension ? {
+      name: ascension.name,
+      masterSkillKind: 'ascension',
+      imageUrl: resolveCardImageUrl({ definitionId: card.definitionId!, cardType: 'master_ascension' }),
+    } : {}),
+    cardType: ascension ? '升华技' : cardTypeLabel(card.zone),
     cardRole: card.zone === 'hand' || card.zone === 'field' || card.zone === 'attack_area' ? 'combat_card' : 'skill_effect',
     zone: card.zone,
     ...(card.boardLocationId ? { boardLocationId: card.boardLocationId } : {}),
     ownerLabel: card.ownerPlayerId === viewerId ? '你' : card.ownerPlayerId,
     visibility: privateCard ? '仅本人' : '公开',
     rulesSummaryZh: visible ? [
-      basic ? `基础攻击 · ${basic.attribute} · 基础威力 ${basic.power}` : published?.printedText,
+      (ascension && published?.printedText) || ascension?.printedText || (basic ? `基础攻击 · ${basic.attribute} · 基础威力 ${basic.power}` : published?.printedText),
       card.grantedRulesText,
     ].filter(Boolean).join('\n') || '此版本未提供卡牌说明。' : '暗置信息，仅后端持有。',
     revealPolicy: privateCard ? '仅本人可见' : '公开或暗置投影',
@@ -103,6 +120,7 @@ export function projectRemoteRoomFixture(projection: MatchRoomProjection): Playt
   if (!match) return null;
   const viewerId = projection.viewer.playerId;
   const hasMatchingCatalog = usesPublishedFaces(match);
+  const masterName = (id:string) => (hasMatchingCatalog && contentLibrary.masters.find(m=>m.id===id)?.name) || id;
   const cards = match.view.cards.map((card) => inspectableFromProjection(card, viewerId, hasMatchingCatalog));
   if (match.currentSituation) cards.push(inspectableSituation(match.currentSituation));
   const cardByInstance = new Map(cards.map(card => [card.instanceId, card]));
@@ -189,8 +207,10 @@ export function projectRemoteRoomFixture(projection: MatchRoomProjection): Playt
         id: player.id,
         seat: player.seat,
         name: player.id === viewerId ? '你' : seat?.displayName ?? `玩家 ${player.seat}`,
-        masterName: player.masterCardId,
-        servantName: player.servantPackage?.name ?? player.masterCardId,
+        masterName: masterName(player.masterCardId),
+        masterImageUrl: resolveEntityImageUrl('master',player.masterCardId),
+        ...(player.servantPackage ? {servantImageUrl:resolveEntityImageUrl('servant',player.servantPackage.id)} : {}),
+        servantName: player.servantPackage?.name ?? '真名未公开',
         location: player.locationId ? locationLabels[player.locationId] ?? player.locationId : '未部署',
         vp: player.vp,
         mana: player.mana,
@@ -200,8 +220,10 @@ export function projectRemoteRoomFixture(projection: MatchRoomProjection): Playt
         isSelf: player.id === viewerId,
         servantRevealed: Boolean(player.servantPackage),
         publicMasterCardId: undefined,
-        publicMasterSkillIds: [],
-        publicAscensionSkillIds: [],
+        publicMasterSkillIds: match.view.cards.filter(card => hasMatchingCatalog && card.ownerPlayerId === player.id &&
+          card.zone === 'skill' && card.publiclyVisible === true && !card.faceDown && !!card.definitionId && !card.masterAscension &&
+          ['master_skill','command_spell'].includes(publishedFaces.get(card.definitionId)?.cardType ?? '')).map(card => card.instanceId),
+        publicAscensionSkillIds: match.view.cards.filter(card => card.ownerPlayerId === player.id && card.masterAscension && card.publiclyVisible && !card.faceDown).map(card => card.instanceId),
         publicRevealedCardIds: match.view.cards.filter(card => {
           if (card.zone === 'skill') {
             // The face and a public intel receipt must identify the same
@@ -217,7 +239,7 @@ export function projectRemoteRoomFixture(projection: MatchRoomProjection): Playt
             ? card.ownerPlayerId === player.id && !!card.definitionId && card.publiclyVisible === true
             : (card.controllerPlayerId ?? card.ownerPlayerId) === player.id && ['field', 'attack_area'].includes(card.zone);
         }).map(card => card.instanceId),
-        attackAreaCardIds: match.view.cards.filter((card) => (card.controllerPlayerId ?? card.ownerPlayerId) === player.id && card.zone === 'attack_area').map((card) => card.instanceId),
+        attackAreaCardIds: attackIds(match.view.cards, player.id),
         ...(player.tokens !== undefined ? { tokens: player.tokens } : {}),
         ...(match.view.battlePowerBreakdownsByPlayer?.[player.id]
           ? { battlePowerBreakdown: match.view.battlePowerBreakdownsByPlayer[player.id] }
@@ -225,19 +247,21 @@ export function projectRemoteRoomFixture(projection: MatchRoomProjection): Playt
       };
     }),
     locations: [
-      { id: 'magic_workshop', name: '魔术工房', subtitle: '远程同步', occupants: occupants(playerLocations, 'magic_workshop'), mapArea: 'A2', capacityLabel: '1', workshopManaSlots: [2, 1, 1, 1], moveCostToNext: 1 },
-      { id: 'miyama_town', name: '深山町', subtitle: '远程同步', occupants: occupants(playerLocations, 'miyama_town'), mapArea: 'B2', terrainSlots: match.view.terrainSlots?.miyama_town?.bonuses ?? [3, 1], terrainOccupants: match.view.terrainSlots?.miyama_town?.occupants, contestVp: 2, moveCostToNext: 2 },
-      { id: 'recon', name: '侦察', subtitle: '远程同步', occupants: occupants(playerLocations, 'recon'), mapArea: 'G', capacityLabel: '1', reconVp: 2 },
-      { id: 'shinto', name: '新都', subtitle: '远程同步', occupants: occupants(playerLocations, 'shinto'), mapArea: 'B3', terrainSlots: match.view.terrainSlots?.shinto?.bonuses ?? [3, 1], terrainOccupants: match.view.terrainSlots?.shinto?.occupants, contestVp: 3, moveCostToNext: 2 },
+      { id: 'magic_workshop', imageUrl: withBaseAssetUrl('/assets/fd/locations/workshop.png'), name: '魔术工房', subtitle: '远程同步', occupants: occupants(playerLocations, 'magic_workshop'), mapArea: 'A2', capacityLabel: '1', workshopManaSlots: [2, 1, 1, 1], moveCostToNext: 1 },
+      { id: 'miyama_town', imageUrl: withBaseAssetUrl('/assets/fd/locations/miyama.png'), name: '深山町', subtitle: '远程同步', occupants: occupants(playerLocations, 'miyama_town'), mapArea: 'B2', terrainSlots: match.view.terrainSlots?.miyama_town?.bonuses ?? [3, 1], terrainOccupants: match.view.terrainSlots?.miyama_town?.occupants, contestVp: 2, moveCostToNext: 2 },
+      { id: 'recon', imageUrl: withBaseAssetUrl('/assets/fd/locations/recon.png'), name: '侦察', subtitle: '远程同步', occupants: occupants(playerLocations, 'recon'), mapArea: 'G', capacityLabel: '1', reconVp: 2 },
+      { id: 'shinto', imageUrl: withBaseAssetUrl('/assets/fd/locations/shinto.png'), name: '新都', subtitle: '远程同步', occupants: occupants(playerLocations, 'shinto'), mapArea: 'B3', terrainSlots: match.view.terrainSlots?.shinto?.bonuses ?? [3, 1], terrainOccupants: match.view.terrainSlots?.shinto?.occupants, contestVp: 3, moveCostToNext: 2 },
     ],
     self: {
-      masterName: match.view.players.find((player) => player.id === viewerId)?.masterCardId ?? '观战',
+      masterName: masterName(match.view.players.find((player) => player.id === viewerId)?.masterCardId ?? '观战'),
+      masterImageUrl: resolveEntityImageUrl('master',match.view.players.find(player=>player.id===viewerId)?.masterCardId ?? ''),
       servantName: match.view.players.find((player) => player.id === viewerId)?.servantPackage?.name ?? '远程房间',
       deck: (() => {
         const selfPlayer = match.view.players.find((player) => player.id === viewerId);
         return {
-          size: selfPlayer?.deckCount ?? 0,
-          ...(typeof selfPlayer?.deckCount === 'number' ? { remaining: selfPlayer.deckCount } : {}),
+          ...(typeof selfPlayer?.deckCount === 'number' && Number.isFinite(selfPlayer.deckCount) ? { remaining: selfPlayer.deckCount } : {}),
+          ...(typeof selfPlayer?.initialDeckSize === 'number' && Number.isSafeInteger(selfPlayer.initialDeckSize) && selfPlayer.initialDeckSize >= 0
+            ? { size:selfPlayer.initialDeckSize } : {}),
           attributeCounts: { strength: 0, agility: 0, magecraft: 0, special: 0 },
           entries: [],
         };
@@ -245,15 +269,16 @@ export function projectRemoteRoomFixture(projection: MatchRoomProjection): Playt
       hand: match.view.cards.filter((card) => card.ownerPlayerId === viewerId && card.zone === 'hand').map((card) => card.instanceId),
       stagedAttackArea: match.view.stagedAttacks?.find((entry) => entry.playerId === viewerId)?.cards.map((card) => card.cardInstanceId) ?? [],
       stagedAttackEntries: match.view.stagedAttacks?.find((entry) => entry.playerId === viewerId)?.cards.map((card) => ({ cardInstanceId: card.cardInstanceId, faceDown: Boolean(card.faceDown), ...(card.slotKind ? { slotKind: card.slotKind } : {}) })) ?? [],
-      attackArea: match.view.cards.filter((card) => (card.controllerPlayerId ?? card.ownerPlayerId) === viewerId && card.zone === 'attack_area').map((card) => card.instanceId),
+      attackArea: attackIds(match.view.cards, viewerId),
       discard: match.view.cards.filter((card) => card.ownerPlayerId === viewerId && card.zone === 'discard').map((card) => card.instanceId),
       skills: [
         ...match.view.cards.filter((card) => card.ownerPlayerId === viewerId && card.zone === 'skill' && !(card.definitionId ?? '').includes('command-spell')).map((card) => card.instanceId),
         ...derivedSelfSkillIds,
       ],
-      masterSkills: [],
+      masterSkills: match.view.cards.filter(card => hasMatchingCatalog && card.ownerPlayerId === viewerId && card.zone === 'skill' &&
+        !!card.definitionId && !card.masterAscension && publishedFaces.get(card.definitionId)?.cardType === 'master_skill').map(card => card.instanceId),
       commandSpells: match.view.cards.filter((card) => card.ownerPlayerId === viewerId && card.zone === 'skill' && (card.definitionId ?? '').includes('command-spell')).map((card) => card.instanceId),
-      ascensionSkills: [],
+      ascensionSkills: match.view.cards.filter(card => card.ownerPlayerId === viewerId && card.masterAscension && !card.faceDown).map(card => card.instanceId),
       ...(() => {
         const selfPlayer = match.view.players.find((player) => player.id === viewerId);
         const selfMasterId = selfPlayer?.masterCardId;
@@ -289,7 +314,9 @@ export function projectRemoteRoomFixture(projection: MatchRoomProjection): Playt
             : action.type === 'activate_ability' ? activationLabel(action.cardInstanceId, action.abilityId)
             : action.type === 'choose_target' ? '确认选择'
             : action.type === 'resolve_response' && action.abilityId === 'chaldeas.swap-before-resolve' ? '与牌堆底调换'
-              : action.type === 'decline_this_window' && match.pendingReveal ? '保留揭示牌' : action.type,
+              : action.type === 'decline_this_window' && match.pendingReveal ? '保留揭示牌'
+              : action.type === 'resolve_response' ? '发动响应'
+              : action.type === 'decline_this_window' ? '放弃响应' : action.type,
       sourceCardInstanceId: 'cardInstanceId' in action ? action.cardInstanceId : undefined,
       targetId: 'candidates' in action ? action.candidates[0] : undefined,
       targetCandidates: 'candidates' in action ? action.candidates : undefined,
@@ -299,7 +326,9 @@ export function projectRemoteRoomFixture(projection: MatchRoomProjection): Playt
         ? { type: 'choose_target', decisionId: action.decisionId, selectedIds: [] }
         : action,
     })),
+    ...(match.view.activeChain ? { activeChain: match.view.activeChain } : {}),
     interactionWindows: match.interactionWindows.map((window) => ({
+      ...(window.chainId ? { chainId: window.chainId, nodeId: window.nodeId, parentNodeId: window.parentNodeId } : {}),
       id: window.id,
       kind: window.kind,
       title: window.title,
@@ -311,7 +340,7 @@ export function projectRemoteRoomFixture(projection: MatchRoomProjection): Playt
       currentMana: window.currentMana,
       playBudget: match.view.pendingDecision?.id === window.id ? match.view.pendingDecision.playBudget : undefined,
       variableCosts: window.variableCosts,
-      candidates: window.candidates,
+      candidates: window.candidates?.map(c=>c.kind === 'location' ? {...c,label:locationLabels[c.id] ?? c.label} : c),
       ...(window.targetPurpose ? { targetPurpose: window.targetPurpose } : {}),
       actions: window.legalActions.map((action, index) => ({
         actionId: `${window.id}:${index}`,
@@ -326,7 +355,9 @@ export function projectRemoteRoomFixture(projection: MatchRoomProjection): Playt
             : action.type === 'activate_ability' ? activationLabel(action.cardInstanceId, action.abilityId)
               : action.type === 'choose_target' ? '确认选择'
               : action.type === 'resolve_response' && action.abilityId === 'chaldeas.swap-before-resolve' ? '与牌堆底调换'
-                : action.type === 'decline_this_window' && match.pendingReveal ? '保留揭示牌' : action.type,
+                : action.type === 'decline_this_window' && match.pendingReveal ? '保留揭示牌'
+              : action.type === 'resolve_response' ? '发动响应'
+              : action.type === 'decline_this_window' ? '放弃响应' : action.type,
         targetId: 'candidates' in action ? action.candidates[0] : undefined,
         targetCandidates: 'candidates' in action ? action.candidates : undefined,
         minTargets: 'min' in action ? action.min : undefined,

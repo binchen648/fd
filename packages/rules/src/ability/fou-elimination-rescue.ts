@@ -114,6 +114,15 @@ export function commitFouRescueChoice(state: GameState, actor: string, id: strin
     type:target ? ACCEPTED : DECLINED,playerId:actor,sourceCardId:source.instanceId,abilityId:FOU_RESCUE_ABILITY,
     details:{round:String(state.round.roundNumber),...(target ? {targetPlayerId:target} : {})},
   });
+  if (target) {
+    r.events.push({
+      type: 'master_ascension_used',
+      playerId: actor,
+      visibility: actor,
+      sourceCardId: source.instanceId,
+      abilityId: FOU_RESCUE_ABILITY,
+    });
+  }
   delete r.pendingDecision;
   r.revision++;
   return true;

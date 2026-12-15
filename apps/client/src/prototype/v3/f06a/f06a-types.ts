@@ -170,7 +170,7 @@ export function buildPendingDecisionModel(params: {
     return {
       windowId: 'pending-reveal',
       kind: 'pending_reveal',
-      title: `待结算揭示：${params.pendingRevealName}`,
+      title: `翻开：${params.pendingRevealName}`,
       actorPlayerId: actorId,
       actorLabel: params.playerLabelById.get(actorId) ?? (actorId || '当前优先权玩家'),
       isSelfController: !params.isSpectator && Boolean(params.viewerPlayerId && actorId === params.viewerPlayerId),

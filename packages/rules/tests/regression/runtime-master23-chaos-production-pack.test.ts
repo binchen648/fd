@@ -63,6 +63,29 @@ function clearOpening(m:MatchSession){
  throw new Error('Unresolved opening interaction');
 }
 
+it('publishes native Workshop deployment draws once and never exposes the Beast identity to opponents',()=>{
+ const m=new MatchSession({...auth,seed:220,startingMasterIds:masters,startingServantIds:servants,humanPlayerIds:seats});
+ clearOpening(m);
+ const p=m.state.players.find(q=>q.masterCardId===master)!;
+ const opponent=m.state.players.find(q=>q.id!==p.id)!.id;
+ spendMana(m.state,p.id,p.mana);
+ advanceAbilityPhase(m.state,'advance',m.state.round.roundNumber);
+ m.state.round.prioritySeat=p.seat;
+ const before=m.getClientProjection(p.id).latestVisualEventSeq ?? 0;
+ const result=m.dispatchPlayerAction(p.id,{type:'deploy_player',locationId:'magic_workshop'});
+ expect(result.ok,JSON.stringify(result.rejection)).toBe(true);
+ expect(result.events.some(e=>e.type==='visual_side_deck_draw_committed')).toBe(false);
+ const recent=(id:string)=>m.getClientProjection(id).recentVisualEvents!.filter(e=>e.seq>before);
+ const own=recent(p.id).filter(e=>e.kind==='card_zone_transition' && e.fromZone==='special_deck');
+ expect(own).toHaveLength(1);
+ expect(m.state.cards.find(c=>c.instanceId===own[0]!.cardInstanceId)?.zone).toBe('definition_side_hand');
+ expect(recent(opponent).filter(e=>e.kind==='cards_drawn')).toEqual([expect.objectContaining({actorPlayerId:p.id,count:1})]);
+ expect(recent(opponent).some(e=>e.cardInstanceId===own[0]!.cardInstanceId || e.fromZone==='special_deck')).toBe(false);
+ expect(m.getClientProjection(p.id).latestVisualEventSeq).toBe(m.getClientProjection(opponent).latestVisualEventSeq);
+ const restored=restoreMatchSession(m.serializeSession(),auth);
+ expect(restored.getClientProjection(p.id).recentVisualEvents?.some(e=>e.cardInstanceId===own[0]!.cardInstanceId)).toBe(false);
+});
+
 function enterBeastBattle(index:6|7,wrongOutcome=false,faceDown=false){
  let m=new MatchSession({...auth,seed:220,startingMasterIds:masters,startingServantIds:servants,humanPlayerIds:seats});
  clearOpening(m);
@@ -130,7 +153,13 @@ it.each([[6,false],[6,true],[7,false],[7,true]] as const)('Beast S%s keeps resul
  expect(signed.dispatchPlayerAction(foes[0]!,decline).ok).toBe(false);
  expect(signed.dispatchPlayerAction(id,{...command,windowId:w.id+'-forged'}).ok).toBe(false);
  expect(points()).toEqual(beforePoints);expect(count()).toBe(beforeCount);
+ const beforeVisual=signed.getClientProjection(id).latestVisualEventSeq ?? 0;
  expect(signed.dispatchPlayerAction(id,accept?command:decline).ok).toBe(true);
+ const transitions=(viewer:string)=>signed.getClientProjection(viewer).recentVisualEvents?.filter(e=>e.seq>beforeVisual && e.kind==='card_zone_transition') ?? [];
+ const sideDraws=transitions(id).filter(e=>e.fromZone==='special_deck');
+ expect(sideDraws).toHaveLength(accept&&index===6?2:0);
+ expect(sideDraws.every(e=>e.toZone==='special_hand' && signed.state.cards.some(c=>c.instanceId===e.cardInstanceId && c.zone==='definition_side_hand'))).toBe(true);
+ expect(transitions(foes[0]!)).toHaveLength(0);
  expect(signed.dispatchPlayerAction(id,command).ok).toBe(false);
  expect(count()).toBe(beforeCount+(accept&&index===6?2:0));
  if(!accept)expect(signed.state.abilityRuntime!.randomState).toBe(beforeRandom);

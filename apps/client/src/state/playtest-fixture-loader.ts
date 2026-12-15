@@ -1,5 +1,5 @@
-import type { MatchClientState } from '@fd/rules/match-session';
 import type { MasterSpecialDeckView } from './master-special-deck';
+import type { MatchClientState } from '@fd/rules/match-session';
 type StandardMatchOutcome = NonNullable<MatchClientState['outcome']>;
 type AbilityView = MatchClientState['view'];
 type AbilityViewCard = AbilityView['cards'][number];
@@ -34,7 +34,8 @@ export interface DeckEntryView {
 }
 
 export interface ServantDeckView {
-  size: number;
+  /** Authored starting deck size, if known; independent of the live pile count. */
+  size?: number;
   remaining?: number;
   handCount?: number;
   discardCount?: number;
@@ -105,6 +106,9 @@ export interface ClientAvailableAction {
 }
 
 export interface ClientInteractionWindow {
+  chainId?: string;
+  nodeId?: string;
+  parentNodeId?: string;
   id: string;
   kind: 'payment' | 'target' | 'response' | 'mode' | 'variable';
   title: string;
@@ -212,6 +216,7 @@ export interface PlaytestClientFixture {
     masterName: string;
     servantName: string;
     deck: ServantDeckView;
+    masterSpecialDeck?: MasterSpecialDeckView;
     hand: string[];
     stagedAttackArea?: string[];
     stagedAttackEntries?: Array<{ cardInstanceId: string; faceDown: boolean; slotKind?: 'ordinary' | 'additional' }>;
@@ -224,7 +229,6 @@ export interface PlaytestClientFixture {
     masterImageUrl?: string;
     servantImageUrl?: string;
     servantDeckGuideCardId?: string;
-    masterSpecialDeck?: MasterSpecialDeckView;
   };
   cards: InspectableCard[];
   publicCardIds: string[];
@@ -255,6 +259,7 @@ export interface PlaytestClientFixture {
   exposedIntelByPlayer?: Record<string, ProjectedExposedIntelCard[]>;
   battlePowerBreakdownsByPlayer?: MatchClientState['view']['battlePowerBreakdownsByPlayer'];
   derivedReferenceCards?: MatchClientState['view']['derivedReferenceCards'];
+  activeChain?: MatchClientState['view']['activeChain'];
   latestVisualEventSeq?: MatchClientState['latestVisualEventSeq'];
   recentVisualEvents?: MatchClientState['recentVisualEvents'];
 }

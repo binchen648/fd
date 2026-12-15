@@ -1,3 +1,4 @@
+import { TableAscensionSlot, TableAscensionVfx } from './TableAscension';
 import {SituationEffectBar} from '../../components/SituationEffectBar';
 import { PublicRulerSealGuide } from '../../components/PublicRulerSealGuide';
 import { FdImage } from '../../components/FdImage';
@@ -29,6 +30,11 @@ import {
   ResidualTransitionTracker,
   routeProjectedVisualEvents,
 } from './vfx/authoritative-vfx-router';
+import { ActionGuide, decisionHistory, effectHistory } from './ActionGuide';
+import { TableVisualStream, type Terminal } from './table-visual-stream';
+import { TableEffectCues } from './TableEffectCues';
+import { TableOutcomes, TableChain } from './TableChain';
+import { BattleCue, TablePower, TableSound } from './TableFeedback';
 import { V3RollingNumber } from './vfx/V3RollingNumber';
 import './v3-tokens.css';
 import './v3-table.css';
@@ -48,6 +54,7 @@ import { V3InlineBattlefieldDetail } from './f06a/V3InlineBattlefieldDetail';
 import { V3ActionLogTrace } from './f06a/V3ActionLogTrace';
 import './f06b/v3-f06b-flip.css';
 import {
+  classifyAttackCardVisibility,
   buildAttackVisibilitySnapshot,
   detectCardRevealFlips,
   type AttackVisibilitySnapshot,
@@ -323,9 +330,9 @@ export function V3LiveRuntimeTable({
   const prevBoardFlowRef = useRef<BoardFlowSnapshot | null>(null);
   const [revealingCardIds, setRevealingCardIds] = useState<ReadonlySet<string>>(() => new Set());
   const revealClearTimersRef = useRef<number[]>([]);
-  const lastConsumedEventSeqRef = useRef<number | null>(null);
-  const processedEventIdsRef = useRef<Set<string>>(new Set());
-  const lastVisualSeqRef = useRef<number | null>(null);
+  const visualStream = useRef(new TableVisualStream());
+  const frameRef = useRef<ReturnType<TableVisualStream['ingest']>>();
+  const [outcomes,setOutcomes] = useState<Terminal[]>([]);
 
   useEffect(() => {
     vfxDispatcher.setSpeed(vfxSpeed);
@@ -440,6 +447,36 @@ export function V3LiveRuntimeTable({
     return () => window.clearTimeout(timer);
   }, [settlementBadge]);
 
+  // One projection boundary for all effect consumers. Reset before computing any visual diffs.
+  const visualScope = JSON.stringify([projection.match?.matchId, projection.viewer.playerId, activeClientId]);
+  useEffect(() => {
+    const batch = visualStream.current.ingest(visualScope,fixture?.recentVisualEvents ?? [],fixture?.latestVisualEventSeq);
+    frameRef.current = batch;
+    if (batch.reset) {
+      vfxDispatcher.resetForRestore();
+      f06cTrackerRef.current.reset();
+      setF06cPulses([]);
+      setF06cResetNonce(n => n + 1);
+      prevSnapshotRef.current = null;
+      residualTrackerRef.current.reset();
+      prevAttackVisRef.current = null;
+      prevBoardFlowRef.current = null;
+      setRevealingCardIds(new Set());
+      setShieldNoticeBanner(null);
+      setDefeatNoticeBanner(null);
+      setVpNoticeBanner(null);
+      setOutcomes([]);
+      clearTransientInteractionState();
+    } else if (batch.terminals.length) {
+      setOutcomes(batch.terminals);
+    }
+  }, [fixture, visualScope, revision]);
+  useEffect(() => {
+    if (!outcomes.length) return;
+    const timer = window.setTimeout(() => setOutcomes([]),1100 / (vfxSpeed || 1));
+    return () => window.clearTimeout(timer);
+  }, [outcomes,vfxSpeed]);
+
   // VFX-08 (Action Log new entry sweep) & VFX-07 (Residual card enter ripple — single unified trigger across Zones 1/2/3)
   useEffect(() => {
     if (!vm || !fixture) return;
@@ -511,34 +548,13 @@ export function V3LiveRuntimeTable({
       matchScope: projection.match?.matchId ?? 'local-match',
       round: vm.round,
       phaseLabel: vm.phase,
-      recentVisualEvents: projection.match?.recentVisualEvents ?? [],
+      recentVisualEvents: frameRef.current?.fresh ?? [],
       exhaustedCardIds,
     });
     if (pulses.length > 0) {
       setF06cPulses((prev) => [...prev.slice(-16), ...pulses]);
     }
   }, [fixture, vm, projection.match?.matchId, projection.match?.recentVisualEvents, revision]);
-
-  // Silent reset of F06-C tracker when switching viewer or resetting/restoring room
-  useEffect(() => {
-    f06cTrackerRef.current.reset();
-    setF06cPulses([]);
-    setF06cResetNonce((n) => n + 1);
-  }, [activeClientId, room]);
-
-  // Silent recovery on perspective switch: flush VFX queue & reset cursors without replaying history
-  useEffect(() => {
-    vfxDispatcher.resetForRestore();
-    prevSnapshotRef.current = null;
-    residualTrackerRef.current.reset();
-    prevAttackVisRef.current = null;
-    prevBoardFlowRef.current = null;
-    setRevealingCardIds(new Set());
-    lastVisualSeqRef.current = null;
-    lastConsumedEventSeqRef.current = null;
-    processedEventIdsRef.current.clear();
-    clearTransientInteractionState();
-  }, [activeClientId]);
 
   const handleUndoStep = () => {
     const entry = undoStackRef.current.pop();
@@ -551,11 +567,9 @@ export function V3LiveRuntimeTable({
       prevAttackVisRef.current = null;
       prevBoardFlowRef.current = null;
       setRevealingCardIds(new Set());
-      lastConsumedEventSeqRef.current = null;
-      processedEventIdsRef.current.clear();
+      visualStream.current = new TableVisualStream();
       setShieldNoticeBanner(null);
       setDefeatNoticeBanner(null);
-      lastVisualSeqRef.current = null;
       clearTransientInteractionState();
       setRoom(restoreMatchRoom(JSON.parse(entry.serialized)));
       setActiveClientId(entry.clientId);
@@ -599,8 +613,14 @@ export function V3LiveRuntimeTable({
     const activeDecisionSourceId = projection.match?.view.pendingDecision?.sourceCardInstanceId;
 
     if (isRemoteMode && remoteClient) {
+      if (!remoteClient.connected) {
+        setSandboxNotice('连接恢复后请重新操作');
+        return;
+      }
+      const requestId = `table-${Date.now()}-${++localUiEventSeqRef.current}`;
+      lastRemoteAction.current = { requestId, cardId: stageCardId ?? action.sourceCardInstanceId ?? activeDecisionSourceId };
       const expectedRevision = projection.match?.view.revision ?? 0;
-      remoteClient.send({ type: 'client:dispatch_command', command: cmd, expectedRevision });
+      remoteClient.send({ type: 'client:dispatch_command', requestId, command: cmd, expectedRevision });
       setSandboxNotice(null);
       return;
     }
@@ -686,17 +706,18 @@ export function V3LiveRuntimeTable({
       // authoritative resource_delta / net mana diff displays regular mana change.
     } else if (cmdType === 'choose_target') {
       setSelectedTargetsByWindow({});
+      if (projection.match?.latestVisualEventSeq !== undefined) return;
       const declined = cmd.selectedIds.length === 0;
       emitSettlementBadge(declined ? '未发动' : '已发动', {
         cardId: activeDecisionSourceId ?? action.sourceCardInstanceId,
         seatPlayerId: projection.viewer.playerId,
       });
-    } else if (cmdType === 'decline_this_window') {
+    } else if (cmdType === 'decline_this_window' && projection.match?.latestVisualEventSeq === undefined) {
       emitSettlementBadge('未发动', {
         cardId: action.sourceCardInstanceId,
         seatPlayerId: projection.viewer.playerId,
       });
-    } else if (cmdType === 'resolve_response') {
+    } else if (cmdType === 'resolve_response' && projection.match?.latestVisualEventSeq === undefined) {
       emitSettlementBadge('已发动', {
         cardId: action.sourceCardInstanceId,
         seatPlayerId: projection.viewer.playerId,
@@ -708,7 +729,7 @@ export function V3LiveRuntimeTable({
         hasPendingDecision: Boolean(nextView?.pendingDecision),
         hasResponseWindow: Boolean(nextView?.responseWindow),
       });
-      if (lifecycle === 'activated') {
+      if (lifecycle === 'activated' && projection.match?.latestVisualEventSeq === undefined) {
         const skillRect =
           measureElementRect(`[data-vfx-anchor="card:${cmd.cardInstanceId}"]`) ??
           measureElementRect(`[data-card-id="${cmd.cardInstanceId}"]`) ??
@@ -775,9 +796,7 @@ export function V3LiveRuntimeTable({
     prevAttackVisRef.current = null;
     prevBoardFlowRef.current = null;
     setRevealingCardIds(new Set());
-    lastConsumedEventSeqRef.current = null;
-    lastVisualSeqRef.current = null;
-    processedEventIdsRef.current.clear();
+    visualStream.current = new TableVisualStream();
     setShieldNoticeBanner(null);
     setDefeatNoticeBanner(null);
     clearTransientInteractionState();
@@ -827,11 +846,9 @@ export function V3LiveRuntimeTable({
       prevAttackVisRef.current = null;
       prevBoardFlowRef.current = null;
       setRevealingCardIds(new Set());
-      lastConsumedEventSeqRef.current = null;
-      processedEventIdsRef.current.clear();
+      visualStream.current = new TableVisualStream();
       setShieldNoticeBanner(null);
       setDefeatNoticeBanner(null);
-      lastVisualSeqRef.current = null;
       clearTransientInteractionState();
       setRoom(restoreMatchRoom(JSON.parse(raw)));
       setSandboxNotice('已回档至本地快照');
@@ -841,43 +858,72 @@ export function V3LiveRuntimeTable({
     }
   };
 
+  const lastRemoteAction = useRef<{requestId:string; cardId?:string} | null>(null);
+  useEffect(() => remoteClient?.subscribe(message => {
+    const pending = lastRemoteAction.current;
+    if (!pending || message.type !== 'server:error' || message.requestId !== pending.requestId) return;
+    lastRemoteAction.current = null;
+    setSandboxNotice(message.message);
+    if (pending.cardId) setCardFeedback({cardId: pending.cardId, message:message.message});
+    emitSettlementBadge('不可用', {cardId:pending.cardId, reason:message.message});
+  }), [remoteClient]);
+
+  // Only render public or viewer-owned skill art from an acknowledged command.
+  const logCursor = useRef<{scope:string; id?:string}>();
+  useEffect(() => {
+    const match = projection.match;
+    if (!match || !vm) return;
+    const scope = JSON.stringify([match.matchId, projection.viewer.playerId]);
+    const before = logCursor.current;
+    logCursor.current = {scope, id: match.logs[match.logs.length - 1]?.id};
+    if (frameRef.current?.reset || before?.scope !== scope || !before.id) return;
+    const index = match.logs.findIndex(log => log.id === before.id);
+    if (index < 0) return;
+    for (const log of match.logs.slice(index + 1)) {
+      const cmd = log.payload?.command as {type?:string; cardInstanceId?:string} | undefined;
+      if (log.type !== 'dispatch_ok' || cmd?.type !== 'activate_ability' || !cmd.cardInstanceId) continue;
+      const card = vm.cardsById.get(cmd.cardInstanceId);
+      if (!card || classifyAttackCardVisibility(card) === 'hidden') continue;
+      const source = Array.from(document.querySelectorAll<HTMLElement>('[data-vfx-anchor]'))
+        .find(node => node.dataset.vfxAnchor === 'card:' + cmd.cardInstanceId);
+      if (source && !reduceMotion && vfxSpeed) {
+        source.animate?.([{transform:'none'}, {transform:'translateY(-5px) scale(1.06)',filter:'brightness(1.25)'}, {transform:'none'}],
+          {duration:620/vfxSpeed,easing:'ease-out'});
+      }
+      if (isRemoteMode && source && match.latestVisualEventSeq === undefined && !match.view.pendingDecision && !match.view.responseWindow) {
+        const rect = measureElementRect(`[data-vfx-anchor="card:${CSS.escape(cmd.cardInstanceId)}"]`);
+        if (rect) vfxDispatcher.dispatch({kind:'skill_activate', eventId:scope+log.id, targetRect:rect,cardId:cmd.cardInstanceId});
+      }
+    }
+  }, [projection,vm,isRemoteMode,reduceMotion,vfxSpeed]);
+
   // Authoritative snapshot + RFC-F05-VFX-EVENT monotonic cursor bridge (zero replay on load/reconnect)
   useEffect(() => {
     if (!fixture) return;
     const events: UnifiedVfxEvent[] = [];
     const nameById = new Map(fixture.players.map((p) => [p.id, p.isSelf ? '你' : p.masterName]));
 
-    // 1. Consume authoritative RFC-F05-VFX-EVENT stream with monotonic cursor & bounded deduplication
-    const latestSeq = fixture.latestVisualEventSeq ?? 0;
-    const stream = fixture.recentVisualEvents ?? [];
+    const stream = frameRef.current?.fresh ?? [];
     const vpHandledPlayers = new Set<string>();
-    if (lastConsumedEventSeqRef.current === null) {
-      // Initial load / reconnect / restore target: syncCursorOnly — never replay historical events
-      lastConsumedEventSeqRef.current = latestSeq;
-      for (const ev of stream) {
-        processedEventIdsRef.current.add(ev.eventId);
-      }
-    } else {
-      for (const ev of stream) {
-        if (ev.seq <= lastConsumedEventSeqRef.current || processedEventIdsRef.current.has(ev.eventId)) {
-          continue;
-        }
-        processedEventIdsRef.current.add(ev.eventId);
-        if (processedEventIdsRef.current.size > 256) {
-          const oldest = processedEventIdsRef.current.values().next().value;
-          if (oldest) processedEventIdsRef.current.delete(oldest);
-        }
-        if (ev.seq > lastConsumedEventSeqRef.current) {
-          lastConsumedEventSeqRef.current = ev.seq;
-        }
-        const actorName = ev.actorPlayerId ? nameById.get(ev.actorPlayerId) ?? ev.actorPlayerId : '玩家';
+    for (const ev of stream) {
+        const actorName = ev.actorPlayerId ? nameById.get(ev.actorPlayerId) ?? '玩家' : '玩家';
         const targetIds = ev.targetPlayerIds ?? (ev.actorPlayerId ? [ev.actorPlayerId] : []);
-        const targetNames = targetIds.map((id) => nameById.get(id) ?? id).join(' / ');
+        const targetNames = targetIds.map((id) => nameById.get(id) ?? '玩家').join(' / ');
+
+        if (ev.kind === 'card_played' && ev.actorPlayerId && (isRemoteMode || ev.actorPlayerId !== projection.viewer.playerId)) {
+          const fromRect = ev.actorPlayerId === projection.viewer.playerId
+            ? measureElementRect('.v3-hand-fan') : measureElementRect(`[data-vfx-anchor="player:${ev.actorPlayerId}"]`);
+          const toRect = measureElementRect(`[data-attack-route-zone="${ev.actorPlayerId}"]`) ??
+            (ev.locationId ? measureElementRect(`[data-location-id="${ev.locationId}"]`) : null);
+          if (fromRect && toRect) vfxDispatcher.dispatch({
+            kind: 'card_play_confirm', eventId: `play:${ev.eventId}`, fromRect, toRect, isFaceDown: true,
+          });
+        }
 
         if (ev.kind === 'vp_source_label' && ev.actorPlayerId && ev.delta) {
           vpHandledPlayers.add(ev.actorPlayerId);
           setVpNoticeBanner(
-            `${actorName} 战果 +${ev.delta} VP（${ev.vpSourceLabelZh ?? '权威结算'}）`,
+            `${actorName} 战果 +${ev.delta} VP（${ev.vpSourceLabelZh ?? '获得战果'}）`,
           );
           const anchorRect = measureElementRect(`[data-vfx-anchor="player:${ev.actorPlayerId}"]`);
           const currentVp = fixture.players.find((p) => p.id === ev.actorPlayerId)?.vp ?? ev.delta;
@@ -898,17 +944,8 @@ export function V3LiveRuntimeTable({
             ev.immunityKind === 'luck_ignore_defeat'
               ? '幸运 · 免疫败北'
               : '不受其他玩家能力影响';
-          setShieldNoticeBanner(`🛡 ${targetNames || actorName} 触发【${shieldLabel}】金色护盾防御`);
-          // Single unified causal link for immunity shield (no duplicate cyan skill_activate)
-          events.push({
-            kind: 'causal_link',
-            eventId: ev.eventId,
-            sourcePlayerId: ev.actorPlayerId,
-            scope: 'SINGLE',
-            targetPlayerIds: targetIds,
-            tone: 'BUFF',
-            label: shieldLabel,
-          });
+          setShieldNoticeBanner([targetNames || actorName, shieldLabel].join(' · '));
+          // The authoritative router emits the single causal link.
         } else if (ev.kind === 'effect_defeat_timing') {
           const prefix =
             ev.defeatTiming === 'immediate_in_phase'
@@ -921,18 +958,17 @@ export function V3LiveRuntimeTable({
           const dest = ev.returnZone === 'discard' ? '弃牌堆' : '技能区';
           setVpNoticeBanner(`↩ ${actorName} 临时移出返回${dest}：【${ev.cardName ?? ev.definitionId ?? '卡牌'}】`);
         }
-      }
     }
 
     // 2. Authoritative ProjectedVisualEvents (B2 / B3 / B4 / B6):
     //    Strictly drives command_spell_used (-N), ability_activated, true_name_revealed,
     //    immunity_shield, skill_effect_feedback, and resource_delta with scoped seq IDs.
     const matchScope = projection.match?.matchId ?? 'local-match';
-    const recentVisualEvents = projection.match?.recentVisualEvents ?? [];
+    const recentVisualEvents = stream;
     const routed = routeProjectedVisualEvents({
       matchScope,
       recentVisualEvents,
-      lastSeq: lastVisualSeqRef.current,
+      lastSeq: 0,
       players: fixture.players,
       cardsById: vm?.cardsById ?? new Map(),
       viewerPlayerId: projection.viewer.playerId,
@@ -958,7 +994,6 @@ export function V3LiveRuntimeTable({
             : measureElementRect(`[data-vfx-anchor="player:${pid}"]`),
       },
     });
-    lastVisualSeqRef.current = routed.nextLastSeq;
     events.push(...routed.events);
 
     // 3. Snapshot delta fallback ONLY for net MANA/VP changes and authoritative servantRevealed
@@ -1235,6 +1270,8 @@ export function V3LiveRuntimeTable({
     const battleBreakdowns = projection.match?.battleBreakdowns ?? [];
     const nextSnapshot: BoardFlowSnapshot = {
       viewerId,
+      matchId: projection.match?.matchId,
+      latestVisualEventSeq: fixture.latestVisualEventSeq,
       round: projection.match?.round ?? 0,
       selfHandIds,
       selfHandDefinitionById,
@@ -1268,6 +1305,7 @@ export function V3LiveRuntimeTable({
       prev,
       next: nextSnapshot,
       battleBreakdowns,
+      visualEvents: frameRef.current?.fresh,
       rects: {
         deckRect: measureElementRect('[data-self-attack-route-zone="deck"]'),
         discardRect: measureElementRect('[data-self-attack-route-zone="discard"]'),
@@ -1286,6 +1324,7 @@ export function V3LiveRuntimeTable({
     });
 
     if (events.length > 0) vfxDispatcher.dispatchBatch(events);
+    frameRef.current = undefined;
     if (pulses.length > 0) setF06cPulses((prev) => [...prev.slice(-16), ...pulses]);
   }, [activeClientId, fixture, projection.match, projection.viewer.playerId, vm]);
 
@@ -1323,11 +1362,8 @@ export function V3LiveRuntimeTable({
     ? projection.viewer.role === 'spectator'
     : activeClientId === WATCHER_CLIENT_ID;
   const activePendingDecision = !isSpectator ? projection.match?.view.pendingDecision : undefined;
-  const responseSourceCardId =
-    activePendingDecision?.sourceCardInstanceId &&
-    vm.cardsById.has(activePendingDecision.sourceCardInstanceId)
-      ? activePendingDecision.sourceCardInstanceId
-      : undefined;
+  const responseWindow = vm.interactionWindows.find(w => w.kind === 'response');
+  const responseSourceCardId = activePendingDecision?.sourceCardInstanceId ?? responseWindow?.sourceCardInstanceId;
   const legalDecisionTargetSet = new Set<string>(activePendingDecision?.candidates ?? []);
   const primaryTargetWindow = !isSpectator
     ? vm.interactionWindows.find((w) => w.actions.some((a) => a.backendCommand?.type === 'choose_target'))
@@ -1515,9 +1551,15 @@ export function V3LiveRuntimeTable({
     backendRejection: sandboxNotice ?? vm.backendRejection,
   });
 
-  const rawProjectedBattleHistory =
-    ((projection.match as unknown as { battleHistory?: Record<string, unknown>[] } | undefined)
-      ?.battleHistory ?? []);
+  // Pair from the newest end: the server sends only a bounded tail of scoring logs.
+  const scores = (projection.match?.logs ?? []).filter(log => log.type === 'battle_scored');
+  const rawProjectedBattleHistory = [...(projection.match?.battleBreakdowns ?? [])].reverse()
+    .flatMap(battle => {
+      const index = scores.map(log => log.payload?.battlefieldId).lastIndexOf(battle.battlefieldId);
+      if (index < 0) return [];
+      const [score] = scores.splice(index, 1);
+      return [{ ...battle, round: score!.round }];
+    }).reverse();
   const f06aBattleRecords = adaptBattleHistoryRecords({
     rawBattleHistory: rawProjectedBattleHistory,
     playerLabelById,
@@ -1650,6 +1692,22 @@ export function V3LiveRuntimeTable({
   );
   const showOutcomeBar = outcomeLogs.length > 0 && dismissedOutcomeRound !== vm.round;
 
+  const records = projection.match
+    ? decisionHistory(projection.match, projection.viewer.playerId, playerLabelById, vm.cardsById) : [];
+  const effects = effectHistory(projection.match?.recentVisualEvents ?? [], playerLabelById);
+  const priority = projection.match?.priorityPlayerId;
+  const guide = projection.match?.view.waitingLabel ? (projection.match.view.waitingLabel.includes('裁决') ? '等待主持人裁决' : '对手正在抉择') :
+    (isSpectator ? '观战中' :
+      primaryTargetWindow ? primaryTargetWindow.title + ((primaryTargetWindow.min ?? 0) > (selectedTargetsByWindow[primaryTargetWindow.id]?.length ?? 0)
+        ? ' · 请按提示完成选择' : ' · 请核对后确认') :
+      responseWindow ? '轮到你响应，请查看下方选项' :
+      confirmStagedAction ? '检查待出牌，确认后打出' :
+      skipMoveAction ? '选择移动地点，或跳过移动' :
+      priority && priority !== projection.viewer.playerId ? '等待 ' + (playerLabelById.get(priority) ?? '其他玩家') + ' 操作' :
+      emptyRegularPlayAction ? '没有可用攻击牌，可完成常规出牌' :
+      vm.availableActions.some(a=>a.backendCommand?.type === 'stage_attack_card') ? '选择攻击牌加入待出牌区' :
+      abilityCount ? '可查看本阶段能力' : '查看当前阶段与行动日志');
+
   const vfxSpeedScale = reduceMotion || vfxSpeed === 0 ? 0 : 1 / vfxSpeed;
 
   return (
@@ -1657,6 +1715,8 @@ export function V3LiveRuntimeTable({
       className="v3-table-root"
       style={{ '--fd-vfx-speed-scale': String(vfxSpeedScale) } as React.CSSProperties}
       aria-label="FD Arcane Table 真实对局牌桌"
+      data-log={rightCollapsed ? 'closed' : 'open'}
+      data-motion={vfxSpeedScale ? 'on' : 'off'}
       data-prototype-version="f04-live-runtime"
       data-round={vm.round}
       data-phase={vm.phase}
@@ -1664,10 +1724,13 @@ export function V3LiveRuntimeTable({
         if (modePopoverCardId) setModePopoverCardId(null);
       }}
     >
+      <BattleCue key={visualScope + ':' + f06cResetNonce}
+        battles={projection.match?.battleBreakdowns ?? []} speed={reduceMotion ? 0 : vfxSpeed}
+        players={playerLabelById} locations={locationLabelById} />
       {/* Top micro control strip: Live Runtime Client/Spectator Switcher */}
       <div className="v3-proto-switcher" role="toolbar" aria-label="F04 真实 Runtime 对局控制栏">
         <span className="v3-proto-switcher__tag">
-          {isRemoteMode ? `LIVE WEBSOCKET · ${projection.roomId}` : 'LIVE A-TRACK RUNTIME'}
+          {isRemoteMode ? `联机 · ${projection.roomId}` : '本地对局'}
         </span>
         {!isRemoteMode && (
           <>
@@ -1696,6 +1759,7 @@ export function V3LiveRuntimeTable({
             </button>
           </>
         )}
+        <TableSound phase={vm.phase} />
         <select
           aria-label="特效倍速设置"
           className="v3-proto-switcher__select"
@@ -1795,7 +1859,7 @@ export function V3LiveRuntimeTable({
         <div className="v3-top-left">
           <div className="v3-round-pennant">
             <span className="v3-round-pennant__label">R{vm.round}</span>
-            <span className="v3-round-pennant__phase">{vm.phase.slice(0, 4)}</span>
+            <span key={vm.phase} className="v3-round-pennant__phase">{vm.phase.slice(0, 4)}</span>
           </div>
           <PublicRulerSealGuide players={fixture.players} />
           {vm.situation && (
@@ -2041,6 +2105,17 @@ export function V3LiveRuntimeTable({
             )}
           </div>
         )}
+        <TableOutcomes outcomes={outcomes} cards={vm.cardsById} />
+        <TableEffectCues outcomes={outcomes} cards={vm.cardsById} speed={reduceMotion ? 0 : vfxSpeed} />
+        <TableChain key={`${projection.match?.matchId}:${projection.viewer.playerId}`}
+          chain={fixture.activeChain} cards={vm.cardsById}
+          records={records}
+          windowInfo={primaryTargetWindow ?? responseWindow}
+          source={responseSourceCardId ? vm.cardsById.get(responseSourceCardId) : f06aPendingModel?.sourceCard}
+          waiting={projection.match?.view.waitingLabel}
+          response={Boolean(projection.match?.view.responseWindow || responseWindow)}
+          selected={primaryTargetWindow ? selectedTargetsByWindow[primaryTargetWindow.id] ?? [] : []}
+          speed={reduceMotion ? 0 : vfxSpeed} inspect={setInspectedCard} />
         {f06aPendingModel && (
           <V3PendingDecisionBar
             model={f06aPendingModel}
@@ -2052,7 +2127,7 @@ export function V3LiveRuntimeTable({
             }}
           />
         )}
-        <div className="v3-ground-row">
+        <div className={`v3-ground-row ${rightCollapsed ? '' : 'has-open-log'}`}>
           {(() => {
             const canonicalOrder = ['magic_workshop', 'miyama_town', 'shinto', 'recon'];
             const orderedLocations = [...vm.locations].sort((a, b) => {
@@ -2067,6 +2142,8 @@ export function V3LiveRuntimeTable({
             const residents = loc.occupants
               .map((pid) => fixture.players.find((p) => p.id === pid))
               .filter((p): p is NonNullable<typeof p> => Boolean(p));
+            const lead = residents.length > 1 && residents.every(p => typeof p.totalPower === 'number')
+              ? Math.max(...residents.map(p => p.totalPower!)) : undefined;
             const isRecon = loc.id === 'recon';
             const isBfSelected = selectedBattlefieldId === loc.id;
             const isBfTraced = traceHighlight?.locationId === loc.id;
@@ -2084,11 +2161,18 @@ export function V3LiveRuntimeTable({
                   ]
                     .filter(Boolean)
                     .join(' ')}
+                  data-vfx-anchor={`location:${loc.id}`}
+                  data-choice={primaryTargetWindow?.candidates?.some(c=>c.kind === 'location' && c.id === loc.id)
+                    ? selectedTargetsByWindow[primaryTargetWindow.id]?.includes(loc.id) ? 'selected' : 'legal' : undefined}
                   data-location-id={loc.id}
                   data-f06a-selected={isBfSelected ? 'true' : 'false'}
                   aria-label={`真实地点 ${loc.name}`}
                   onClick={(e) => {
                     if ((e.target as HTMLElement).closest('button, a, input')) return;
+                    if (e.currentTarget.dataset.choice && primaryTargetWindow) {
+                      toggleDecisionCandidate(primaryTargetWindow.id,loc.id,primaryTargetWindow.max);
+                      return;
+                    }
                     setSelectedBattlefieldId((prev) => {
                       const next = prev === loc.id ? null : loc.id;
                       if (next) setRightCollapsed(false);
@@ -2344,34 +2428,59 @@ export function V3LiveRuntimeTable({
                     );
                   })()}
 
-                  <div className={`v3-residents-stage ${isRecon ? 'is-recon-left-stage' : ''}`}>
+                  <div data-density={residents.length <= 2 ? 'open' : residents.length <= 4 ? 'normal' : 'dense'} className={`v3-residents-stage ${isRecon ? 'is-recon-left-stage' : ''}`}>
                     {residents.length === 0 ? (
                       <div className="v3-loc-empty">{isRecon ? '0/1 空置' : '暂无御主驻留'}</div>
                     ) : (
                       residents.map((p) => {
                         const attackCardIds = p.attackAreaCardIds ?? [];
+                        const count = attackCardIds.length;
+                        const columns = count > 6 ? Math.ceil(count / 2) : count;
                         return (
-                          <div key={p.id} className={`v3-medallion-unit ${p.isSelf ? 'is-self' : ''}`}>
-                            <div className="v3-medallion-core">
+                          <div key={p.id}
+                            data-seat={p.seat}
+                            data-many={count > 6}
+                            data-lead={lead !== undefined && p.totalPower === lead && !settledSummary}
+                            data-priority={projection.match?.priorityPlayerId === p.id}
+                            className={`v3-medallion-unit ${p.isSelf ? 'is-self' : ''}`}>
+                            <button
+                              type="button"
+                              className="v3-medallion-core-btn"
+                              aria-label={`查看${p.isSelf ? '你' : p.masterName}的战场出牌（${count} 张）`}
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                setIntelSeatPlayerId(p.id);
+                              }}
+                            >
                               <div className="v3-medallion-ring">
                                 {p.masterImageUrl && (
                                   <FdImage src={p.masterImageUrl} alt={p.masterName} className="v3-medallion-avatar" />
                                 )}
                               </div>
                               <div className="v3-medallion-readout">
-                                <span className="v3-medallion-name">{p.isSelf ? '你' : p.masterName}</span>
+                                <span className="v3-medallion-name" title={p.masterName}>{p.isSelf ? '你' : p.masterName}</span>
                                 {p.totalPower !== undefined && (
-                                  <span className="v3-medallion-power">威 {p.totalPower}</span>
+                                  <TablePower key={projection.match?.matchId} value={p.totalPower}
+                                    modifier={breakdownsByPlayer[p.id]?.totalModifier}
+                                    detail={breakdownsByPlayer[p.id] && [
+                                      `基础 ${breakdownsByPlayer[p.id]!.basePower}`,
+                                      ...breakdownsByPlayer[p.id]!.modifiers.map(m => `${m.label} ${m.value >= 0 ? '+' : ''}${m.value}`),
+                                      `合计 ${p.totalPower}`,
+                                    ].join(' · ')} />
                                 )}
                               </div>
-                            </div>
-                            {attackCardIds.length > 0 && (
+                              {p.totalPower === undefined && count > 0 && <span className="v3-power-unknown" title="等待威力结算">威 —</span>}
+                              {count > 0 && <span className="v3-public-cards__more">{count} 张</span>}
+                            </button>
+                            {count > 0 && (
                               <div
                                 className="v3-public-cards"
+                                data-spread={count <= 3}
+                                style={{ width: `calc(${columns - 1} * var(--attack-step) + var(--attack-width))` }}
                                 data-attack-route-zone={p.id}
                                 aria-label={`${p.isSelf ? '你' : p.masterName} 本轮战场出牌`}
                               >
-                                {attackCardIds.slice(0, 3).map((cid) => {
+                                {attackCardIds.map((cid) => {
                                   const card = vm.cardsById.get(cid);
                                   const isResponseSource = responseSourceCardId === cid;
                                   const cardBadge = settlementBadge?.cardId === cid ? settlementBadge : null;
@@ -2382,7 +2491,7 @@ export function V3LiveRuntimeTable({
                                       card={card}
                                       isResponseSource={isResponseSource}
                                       justRevealed={revealingCardIds.has(cid)}
-                                      motion={!reduceMotion}
+                                      motion={vfxSpeedScale > 0}
                                       settlementLabel={cardBadge?.label}
                                       onInspect={(inspected) => setInspectedCard(inspected)}
                                     />
@@ -2450,6 +2559,7 @@ export function V3LiveRuntimeTable({
             </div>
 
             <div className="v3-right-tab-body">
+              <ActionGuide hint={guide} records={records} effects={effects} />
               {selectedBattlefieldModel && (
                 <V3InlineBattlefieldDetail
                   spotlight={selectedBattlefieldModel}
@@ -2603,6 +2713,12 @@ export function V3LiveRuntimeTable({
                 deckRemaining={fixture.self.deck?.remaining}
                 deckSize={fixture.self.deck?.size}
                 masterSpecialDeck={fixture.self.masterSpecialDeck}
+                ascensionSlot={!isSpectator && <TableAscensionSlot
+                  cards={(fixture.self.ascensionSkills ?? []).flatMap(id => {
+                    const card = vm.cardsById.get(id);
+                    return card?.masterSkillKind === 'ascension' ? [card] : [];
+                  })}
+                  actions={vm.availableActions} inspect={setInspectedCard} />}
                 onOpenMasterModal={() => setMasterSkillsModalOpen(true)}
                 onOpenDeckModal={() => setDeckModalOpen(true)}
                 onOpenSpecialDeckModal={() => setSpecialDeckModalOpen(true)}
@@ -3089,14 +3205,16 @@ export function V3LiveRuntimeTable({
                 </h3>
               </div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, fontSize: 12, color: '#cbd5e1' }}>
-                <span>总计 {fixture.self.deck.size} 张</span>
+                {fixture.self.deck.size !== undefined && <span>初始总计 {fixture.self.deck.size} 张</span>}
                 {fixture.self.deck.remaining !== undefined && (
                   <span>牌库余量 {fixture.self.deck.remaining}</span>
                 )}
-                <span>力量 {fixture.self.deck.attributeCounts.strength}</span>
-                <span>敏捷 {fixture.self.deck.attributeCounts.agility}</span>
-                <span>魔术 {fixture.self.deck.attributeCounts.magecraft}</span>
-                <span>特殊 {fixture.self.deck.attributeCounts.special}</span>
+                {fixture.self.deck.size !== undefined && <>
+                  <span>力量 {fixture.self.deck.attributeCounts.strength}</span>
+                  <span>敏捷 {fixture.self.deck.attributeCounts.agility}</span>
+                  <span>魔术 {fixture.self.deck.attributeCounts.magecraft}</span>
+                  <span>特殊 {fixture.self.deck.attributeCounts.special}</span>
+                </>}
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8 }}>
                 {(fixture.self.deck.currentEntries ?? fixture.self.deck.entries).map(
@@ -3200,9 +3318,7 @@ export function V3LiveRuntimeTable({
         const intelPlayer = fixture.players.find((p) => p.id === intelSeatPlayerId);
         if (!intelPlayer) return null;
         const attackSet = new Set(intelPlayer.attackAreaCardIds ?? []);
-        const attackCards = (intelPlayer.attackAreaCardIds ?? [])
-          .map((id) => vm.cardsById.get(id))
-          .filter((card): card is InspectableCard => Boolean(card));
+        const attackCards = intelPlayer.attackAreaCardIds ?? [];
         const otherPublicCards = (intelPlayer.publicRevealedCardIds ?? [])
           .filter((id) => !attackSet.has(id))
           .map((id) => vm.cardsById.get(id))
@@ -3210,6 +3326,10 @@ export function V3LiveRuntimeTable({
         const publicMasterSkills = (intelPlayer.publicMasterSkillIds ?? [])
           .map((id) => vm.cardsById.get(id))
           .filter((card): card is InspectableCard => Boolean(card));
+        const publicAscensions = (intelPlayer.publicAscensionSkillIds ?? []).flatMap(id => {
+          const card = vm.cardsById.get(id);
+          return card?.masterSkillKind === 'ascension' && card.visibility === '公开' ? [card] : [];
+        });
         const canSeeServantName = Boolean(intelPlayer.servantRevealed || intelPlayer.isSelf);
         return (
           <div
@@ -3235,7 +3355,7 @@ export function V3LiveRuntimeTable({
               <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
                 <div>
                   <div style={{ fontSize: 11, letterSpacing: '0.14em', color: '#d4af37' }}>
-                    SEAT {intelPlayer.seat} PUBLIC INTELLIGENCE · 当期已公开信息（与本轮战场出牌隔离）
+                    第 {intelPlayer.seat} 席 · 本轮出牌与公开情报
                   </div>
                   <h3 style={{ margin: '4px 0 0', color: '#fff8e7' }}>
                     {intelPlayer.masterName} · {canSeeServantName ? intelPlayer.servantName : '从者真名未公开'}
@@ -3249,20 +3369,30 @@ export function V3LiveRuntimeTable({
                   {attackCards.length === 0 ? (
                     <p style={{ margin: 0, fontSize: 12, color: '#94a3b8' }}>本轮尚未在攻击区打出卡牌。</p>
                   ) : (
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                      {attackCards.map((card) => (
-                        <button
-                          key={card.instanceId}
-                          type="button"
-                          className="v3-wb-btn is-secondary"
-                          onClick={() => {
-                            setIntelSeatPlayerId(null);
-                            setInspectedCard(card);
-                          }}
-                        >
-                          {card.name}（{card.visibility}）
-                        </button>
-                      ))}
+                    <div className="table-inspect-fan">
+                      {attackCards.map((id) => {
+                        const card = vm.cardsById.get(id);
+                        if (!card || classifyAttackCardVisibility(card) === 'hidden') {
+                          return <span key={id} className="table-inspect-back">{card || id.startsWith('hidden-field-') ? '暗置卡' : '牌面未提供'}</span>;
+                        }
+                        return (
+                          <button
+                            key={card.instanceId}
+                            type="button"
+                            className="table-inspect-card"
+                            onClick={() => {
+                              setIntelSeatPlayerId(null);
+                              setInspectedCard(card);
+                            }}
+                          >
+                            {card.imageUrl && <FdImage src={card.imageUrl} alt="" />}
+                            <strong>{card.name}</strong>
+                            {card.visibility === '公开' ? <V3CardPower card={card} /> : '仅本人'}
+                            {responseSourceCardId === id && <small>响应来源</small>}
+                            {settlementBadge?.cardId === id && <small>{settlementBadge.label}</small>}
+                          </button>
+                        );
+                      })}
                     </div>
                   )}
                 </div>
@@ -3291,6 +3421,16 @@ export function V3LiveRuntimeTable({
                     </div>
                   )}
                 </div>
+
+                {publicAscensions.length > 0 && (
+                  <div>
+                    <h4>公开升华技</h4>
+                    {publicAscensions.map(card => (
+                      <button key={card.instanceId} type="button" className="v3-wb-btn is-secondary"
+                        onClick={() => { setIntelSeatPlayerId(null); setInspectedCard(card); }}>{card.name}</button>
+                    ))}
+                  </div>
+                )}
 
                 {publicMasterSkills.length > 0 && (
                   <div>
@@ -3431,6 +3571,11 @@ export function V3LiveRuntimeTable({
       {/* Non-blocking VFX Layer (pointer-events: none; Phaser disabled for F05-C) */}
       <V3VfxOverlay />
       <V3MicroVfxOverlay />
+      <TableAscensionVfx
+        key={JSON.stringify([projection.match?.matchId, projection.viewer.playerId, activeClientId, f06cResetNonce])}
+        cardsById={vm.cardsById} events={fixture.recentVisualEvents ?? []}
+        latest={fixture.latestVisualEventSeq} speed={reduceMotion ? 0 : vfxSpeed}
+      />
       <V3RuleVfxOverlay
         incomingPulses={f06cPulses}
         speedScale={reduceMotion || vfxSpeed === 0 ? 0 : 1 / vfxSpeed}

@@ -169,7 +169,9 @@ export function drawBeasts(s:GameState,owner:string,amount:number):void{
     if(!pool.length){for(const c of cardsIn(s,owner,PRIVATE[2]!))resetInPool(s,c,PRIVATE[0]!);pool=cardsIn(s,owner,PRIVATE[0]!);}
     if(!pool.length)break;
     let x=r.randomState;x^=x<<13;x^=x>>>17;x^=x<<5;r.randomState=x>>>0;
-    resetInPool(s,pool[Math.floor(r.randomState/0x100000000*pool.length)]!,PRIVATE[1]!);drawn++;
+    const drawnCard=pool[Math.floor(r.randomState/0x100000000*pool.length)]!;
+    resetInPool(s,drawnCard,PRIVATE[1]!);drawn++;
+    r.events.push({type:'visual_side_deck_draw_committed',playerId:owner,visibility:owner,cardInstanceId:drawnCard.instanceId});
   }
   if(drawn)r.events.push({type:'definition_side_deck_drawn',playerId:owner,delta:drawn});
 }

@@ -385,3 +385,85 @@ it('shows an effective Luck name and granted rules without replacing the printed
  expect(viewed).toMatchObject({definitionId:'basic.preparation',name:'幸运',currentPower:2});
  expect(viewed.rulesSummaryZh).toContain('你无视【败北】效果');
 });
+
+
+it('uses a projected ascension grant, not archive IDs or opposing private faces',()=>{
+  const p=buildProjection();
+  const m=p.match!;
+  const own={instanceId:'selected-ascension',ownerPlayerId:'p1',definitionId:'master.test.skill.ascension',
+    zone:'skill',masterAscension:{name:'月之升华',printedText:'本局原文。'}};
+  const other={...own,instanceId:'other-ascension',ownerPlayerId:'p2',publiclyVisible:false};
+  m.view.players.push({...m.view.players[0]!,id:'p2',seat:2});
+  m.view.cards=[own,other];
+  const self=projectRemoteRoomFixture(p)!;
+  expect(self.self.ascensionSkills).toEqual([own.instanceId]);
+  expect(self.cards.find(c=>c.instanceId===own.instanceId)).toMatchObject({
+    name:'月之升华',rulesSummaryZh:'本局原文。',masterSkillKind:'ascension',visibility:'仅本人',
+  });
+  expect(self.players.find(x=>x.id==='p2')?.publicAscensionSkillIds).toEqual([]);
+  m.view.cards=[own,{...other,publiclyVisible:true}];
+  const revealed=projectRemoteRoomFixture(p)!;
+  expect(revealed.players.find(x=>x.id==='p2')?.publicAscensionSkillIds).toEqual([other.instanceId]);
+  expect(revealed.cards.find(c=>c.instanceId===other.instanceId)?.visibility).toBe('公开');
+});
+
+it('keeps relative attack order and anonymized IDs consistent across both adapters', async () => {
+  const { createMatchSession } = await import('@fd/rules/match-session');
+  const { projectSevenAuthoringSessionFixture } = await import('./seven-authoring-smoke-fixture');
+  const session = createMatchSession({ seed: 20260905, humanPlayerIds: ['p1','p2'] });
+  const cards = session.state.cards.filter(c => c.controllerPlayerId === 'p1' && ['hand','deck'].includes(c.zone)).slice(0,3);
+  cards.forEach((c,i) => {
+    c.zone = 'attack_area';
+    if (i !== 1) c.visibility = {scope:'public'};
+    session.state.abilityRuntime!.cardState[c.instanceId] = { active:i!==1, faceDown:i===1, playedRound:1, playedAtSequence:[98,42,undefined][i] };
+  });
+  const projection = buildProjection();
+  projection.viewer.playerId = 'p2';
+  projection.match = session.projectToClientState('p2');
+  // One missing sequence means the whole controller retains the projection order.
+  const expected = [cards[0]!.instanceId, expect.stringMatching(/^hidden-field-/), cards[2]!.instanceId];
+  for (const f of [projectRemoteRoomFixture(projection)!,projectSevenAuthoringSessionFixture(session,'p2')]) {
+    expect(f.players.find(p => p.id==='p1')!.attackAreaCardIds).toEqual(expected);
+  }
+});
+
+it('preserves partial attack order per controller and projects chain/window identities without hidden keywords',async()=>{
+  const projection = buildProjection();
+  const m = projection.match!;
+  m.view.players.push({...m.view.players[0]!,id:'p2',seat:2});
+  m.view.cards = [
+    {instanceId:'z',ownerPlayerId:'p1',zone:'attack_area',attackOrder:3,currentPower:0,definitionId:'basic.luck',isNoblePhantasm:true},
+    {instanceId:'q',ownerPlayerId:'p2',zone:'attack_area',attackOrder:2},
+    {instanceId:'x',ownerPlayerId:'p2',controllerPlayerId:'p1',zone:'attack_area',faceDown:true,isNoblePhantasm:true},
+    {instanceId:'a',ownerPlayerId:'p1',zone:'attack_area',attackOrder:1},
+    {instanceId:'b',ownerPlayerId:'p2',zone:'attack_area',attackOrder:1}
+  ];
+  m.view.activeChain={chainId:'c',nodes:[{nodeId:'n',kind:'decision',status:'waiting'}]};
+  m.latestVisualEventSeq=43;
+  m.interactionWindows=[{id:'w',kind:'target',title:'选择',controllerId:'p1',legalActions:[],chainId:'c',nodeId:'n',parentNodeId:'p'}];
+  const f = projectRemoteRoomFixture(projection)!;
+  expect(f.players.find(p=>p.id==='p1')?.attackAreaCardIds).toEqual(['z','x','a']);
+  expect(f.players.find(p=>p.id==='p2')?.attackAreaCardIds).toEqual(['b','q']);
+  expect(f.cards.find(c=>c.instanceId==='x')?.keywords).toBeUndefined();
+  expect(f.cards.find(c=>c.instanceId==='z')?.currentPower).toBe(0);
+  expect(f.cards.find(c=>c.instanceId==='a')?.currentPower).toBeUndefined();
+  expect(f.latestVisualEventSeq).toBe(43);
+  expect(f.activeChain).toEqual(m.view.activeChain);
+  expect(f.interactionWindows?.[0]).toMatchObject({chainId:'c',nodeId:'n',parentNodeId:'p'});
+  const {cardKeywords}=await import('./table-projection');
+  expect(cardKeywords(['敏捷','宝具','敏捷'],true)).toEqual(['敏捷','宝具']);
+  expect(cardKeywords(['宝具'],true,true)).toEqual([]);
+});
+
+
+it('separates authoritative starting deck size from the live count',()=>{
+  const p=buildProjection();
+  const own=p.match!.view.players[0]!;
+  own.deckCount=7;
+  expect(projectRemoteRoomFixture(p)!.self.deck).toMatchObject({remaining:7});
+  expect(projectRemoteRoomFixture(p)!.self.deck.size).toBeUndefined();
+  own.initialDeckSize=12;
+  expect(projectRemoteRoomFixture(p)!.self.deck).toMatchObject({size:12,remaining:7});
+  p.viewer.playerId=undefined;
+  expect(projectRemoteRoomFixture(p)!.self.deck.remaining).toBeUndefined();
+});

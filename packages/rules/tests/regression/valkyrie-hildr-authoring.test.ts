@@ -64,6 +64,9 @@ it.each([['removed_from_game','o'],['discard','t']])('chooses a legal card in %s
  const choice={type:'choose_target' as const,decisionId:restored.state.abilityRuntime!.pendingDecision!.id,selectedIds:[id]};
  const resolved=restored.dispatchPlayerAction('p1',choice);
  expect(resolved.ok,JSON.stringify(resolved.rejection)).toBe(true);
+ const ownReceipts=restored.getClientProjection('p1').recentVisualEvents?.filter(e=>e.kind==='card_zone_transition' && e.fromZone==='discard') ?? [];
+ expect(ownReceipts).toEqual(zone==='discard'?[expect.objectContaining({actorPlayerId:'p1',fromZone:'discard',toZone:'hand',cardInstanceId:id})]:[]);
+ expect(restored.getClientProjection('p2').recentVisualEvents?.some(e=>e.kind==='card_zone_transition' && e.fromZone==='discard')).toBe(false);
  expect(restored.state.cards.find(c=>c.instanceId===id)).toMatchObject({zone:'hand',ownerPlayerId:'p1',controllerPlayerId:'p1',visibility:{scope:'owner_only',ownerPlayerId:'p1'}});
  expect(restored.state.abilityRuntime!.cardState.h).toMatchObject({active:false,faceDown:true});
  expect(restored.state.cards.find(c=>c.instanceId==='h')!.zone).toBe('attack_area');

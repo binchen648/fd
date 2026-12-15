@@ -1,4 +1,4 @@
-﻿import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import {
   dispatchAbilityCommand,
@@ -137,6 +137,38 @@ describe('P3-FB2-06 fixed controller draw component and advance route', () => {
     expect(emitted).toContainEqual(expect.objectContaining({
       type: 'cards_drawn', playerId: player.id, sourceCardId: sourceId, abilityId,
     }));
+  });
+
+  it('classifies the native Waver draw as applied without publishing its source or hand identities', () => {
+    const session = createMatchSession({ seed: 20260916, humanPlayerIds: ['p1','p2','p3','p4','p5','p6','p7'],
+      startingMasterIds: ['master.waver','master.bazett','master.kayneth','master.shinji','master.kiritsugu','master.maiya','master.gatou'] });
+    const player = session.state.players.find(p => p.masterCardId === 'master.waver')!;
+    const opponent = session.state.players.find(p => p.id !== player.id)!;
+    player.mana = 6;
+    session.state.round.activePhase = 'advance';
+    session.state.round.prioritySeat = player.seat;
+    session.state.abilityRuntime!.hostRequests = [];
+    session.state.abilityRuntime!.responseWindows = [];
+    delete session.state.abilityRuntime!.pendingDecision;
+    const card = session.state.cards.find(c => c.ownerPlayerId === player.id && c.definitionId === 'master.waver.skill.s2')!;
+    const before = session.projectToClientState(player.id).latestVisualEventSeq ?? 0;
+    player.mana = 0;
+    const command = {type:'activate_ability' as const,cardInstanceId:card.instanceId,abilityId:'waver.strategic-deployment'};
+    expect(session.dispatchPlayerAction(player.id, command).ok).toBe(false);
+    const rejectionLog = session.projectToClientState(opponent.id).logs.slice().reverse().find(e=>e.type==='dispatch_rejected');
+    expect(rejectionLog?.payload?.command).toEqual({type:'activate_ability',privateSelection:'redacted'});
+    expect(JSON.stringify(rejectionLog)).not.toContain(card.instanceId);
+    expect(JSON.stringify(rejectionLog)).not.toContain(command.abilityId);
+    player.mana = 6;
+    const result = session.dispatchPlayerAction(player.id, command);
+    expect(result.ok, JSON.stringify(result.rejection)).toBe(true);
+    const fresh = (id:string) => session.projectToClientState(id).recentVisualEvents!.filter(e=>e.seq>before);
+    expect(fresh(player.id).find(e=>e.kind==='chain_node_updated')).toMatchObject({effectOutcome:'applied'});
+    const draws = fresh(player.id).filter(e=>e.kind==='card_zone_transition');
+    expect(draws).toHaveLength(2);
+    expect(fresh(opponent.id).filter(e=>e.kind==='cards_drawn')).toHaveLength(2);
+    expect(fresh(opponent.id).some(e=>e.kind==='chain_node_updated' || e.cardInstanceId === card.instanceId ||
+      draws.some(draw=>draw.cardInstanceId===e.cardInstanceId && e.cardInstanceId))).toBe(false);
   });
 
   it('hides and rejects the route on insufficient Mana without draw, usage, or event mutation', () => {

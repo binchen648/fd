@@ -82,7 +82,7 @@ describe('FD F06-A Rule Interaction, Battle Settlement & Effect Traceability', (
         onDecline={onDispatch}
       />,
     );
-    expect(screen.getByText('强制结算')).toBeTruthy();
+    expect(screen.getByText('必须选择')).toBeTruthy();
     expect(screen.getByText('目标 1 / 2')).toBeTruthy();
     expect(screen.queryByText('放弃本次能力')).toBeNull();
 

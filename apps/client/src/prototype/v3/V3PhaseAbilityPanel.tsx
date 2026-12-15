@@ -112,20 +112,19 @@ export function V3PhaseAbilityPanel({
     <div className="v3-ability-panel" aria-label="阶段能力与响应面板">
       <div className="v3-ability-panel__banner">
         <span className="v3-ability-panel__phase">当前阶段：{phaseLabel}</span>
-        <span className="v3-ability-panel__authority">权威投影驱动 · 不占双牌槽</span>
       </div>
 
       {backendRejection && (
         <div className="v3-ability-panel__error" role="alert">
-          服务端拒绝：{backendRejection}
+          无法行动：{backendRejection}
         </div>
       )}
 
       {/* Pending Reveal (e.g. Olga Marie Chaldeas swap-before-resolve) */}
       {pendingReveal && (
-        <div className="v3-ability-window is-reveal" aria-label="待结算揭示窗口">
+        <div className="v3-ability-window is-reveal" aria-label="揭牌选择">
           <div className="v3-ability-window__head">
-            <span>✦ 待结算揭示（{pendingReveal.kind === 'situation' ? '局势' : '事件'}）</span>
+            <span>✦ 翻开（{pendingReveal.kind === 'situation' ? '局势' : '事件'}）</span>
             <strong>{pendingReveal.name}</strong>
           </div>
           {pendingReveal.rulesText && (
@@ -151,8 +150,8 @@ export function V3PhaseAbilityPanel({
             aria-label={`交互窗口：${win.title}`}
           >
             <div className="v3-ability-window__head">
-              <span>{win.title}</span>
-              <span className="v3-ability-window__kind">{win.kind}</span>
+              <span>{win.title === '响应窗口' ? '是否响应？' : win.title}</span>
+              <span className="v3-ability-window__kind">{{target:'选目标',payment:'支付',response:'响应',mode:'选模式',variable:'选数值'}[win.kind]}</span>
             </div>
             {sourceCard && (
               <button
@@ -246,8 +245,7 @@ export function V3PhaseAbilityPanel({
       {/* Authoritative Legal Phase Abilities & Response Actions */}
       {abilityActions.length === 0 ? (
         <div className="v3-ability-empty">
-          当前时点无服务端开放的主动阶段能力。
-          <span>（纯被动能力由 Runtime 自动执行并在日志呈现，不显示手动按钮）</span>
+          暂无可发动的能力
         </div>
       ) : (
         <ul className="v3-ability-list">

@@ -29,7 +29,7 @@ export function V3OwnDiscard({cardIds,cardsById,onInspect}: {
     return ()=>window.removeEventListener('keydown',key);
   },[open]);
   return <>
-    <button ref={trigger} type="button" data-self-attack-route-zone="discard" className="v3-proto-switcher__btn" onClick={()=>setOpen(true)}>弃牌堆 {cardIds.length}</button>
+    <button ref={trigger} type="button" data-self-attack-route-zone="discard" style={{ '--pile-depth': Math.min(5, Math.ceil(Math.sqrt(cardIds.length))) } as React.CSSProperties} className="v3-proto-switcher__btn" onClick={()=>setOpen(true)}>弃牌堆 {cardIds.length}</button>
     {open&&createPortal(<div className="v3-inspector-backdrop" onClick={close}>
       <section ref={panel} className="v3-inspector-card" role="dialog" aria-modal="true" aria-label="本人弃牌堆"
         style={{display:'block',maxWidth:620,maxHeight:'80vh',overflowY:'auto',padding:20}} onClick={event=>event.stopPropagation()}>
