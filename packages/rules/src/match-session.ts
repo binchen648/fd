@@ -1,3 +1,7 @@
+import { recordAttackEntry } from './ability/attack-entry-facts';
+import { initializeEventRulePlacements } from './ability/event-rule';
+import { ANGEL_HEART, ANGEL_GRANT } from './ability/event-reward-routing';
+import { coreEventRetainedAt } from './ability/event-core-retention';
 import { shouldKeepTimedAttackAtCleanup } from './ability/timed-attack-retention';
 import { isAcceptedDefinitionDeclarationDeckAbility } from './ability/definition-declaration-deck-capability';
 import {classifyIndiaRoundCleanup,commitIndiaRoundCleanup,currentIndiaCycle,currentEraValue,indiaEventCatalogue,indiaEventDefinition,optedIndiaRestoreIds} from './ability/peperoncino-era-cycle';
@@ -131,6 +135,7 @@ import type { CompiledPlaytestContentLibrary } from '@fd/content';
 import { deriveBattleParticipantsFromState, resolveBattlefield, projectCurrentPlayerPowerBreakdowns } from './core/combat-resolver';
 import { applyBattleScoring, settleReconRewardsAtPowerSettlement } from './core/scoring-resolver';
 import { bindAkihaBattleVpRemainder } from './ability/akiha-red-vermilion';
+import { neutralIntimidationEntryFee } from './ability/event-movement-effects';
 import { canOccupyLocation, getEnabledLocations } from './core/map-engine';
 import { timedResourceSuppressed, canViewFaceDownEvents, canViewOpponentDiscard, grantMana, notifyManaSpent, rulerSealMovementLocked, spendMana } from './core/rule-overrides';
 import { createSeededGameState } from './tools/seeded-state';
@@ -181,10 +186,13 @@ export type MatchSnapshotInputSource = 'in_process' | 'parsed_http_json';
 
 export interface MatchSessionConfig {
   seed?: number;
+  eventPoolId?: string;
   /** Server-selected seven playable masters; omitted uses the release pool. */
   startingMasterIds?: readonly string[];
   /** Server-selected seven playable servants; omitted uses the release pool. */
   startingServantIds?: readonly string[];
+  /** When true, bind startingMasterIds[i] and startingServantIds[i] directly to seat i+1 without shuffling. */
+  preserveRosterOrder?: boolean;
   humanPlayerId?: string;
   humanPlayerIds?: string[];
   maxActionsPerPlayer?: number;
@@ -493,11 +501,12 @@ function verifyDeferredRuntimeStateSeal(
   persistenceSecret: string,
   persistenceScope: string,
   checkpointId?: string,
+  precomputedAuthorityDigest?: string,
 ): boolean {
   const expectedCheckpointId = checkpointId ?? null;
   if (!seal || seal.version !== 2 || seal.checkpointId !== expectedCheckpointId ||
       typeof seal.authorityDigest !== 'string' || typeof seal.mac !== 'string') return false;
-  const authorityDigest = sha256Hex(JSON.stringify(authorityPayload));
+  const authorityDigest = precomputedAuthorityDigest ?? sha256Hex(JSON.stringify(authorityPayload));
   return seal.authorityDigest === authorityDigest &&
     seal.mac === hmacSha256Hex(
       persistenceSecret,
@@ -1011,9 +1020,56 @@ function isRestoreServantPackage(value: unknown): boolean {
   return value.skillCards.every(validCard) && value.knownCardDefinitions.every(validCard);
 }
 
-interface RestorePackMemo { verifiedJson?: string }
+function deepEqualJsonValue(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) return true;
+  if (typeof a !== 'object' || a === null || typeof b !== 'object' || b === null) return false;
+  if (Array.isArray(a)) {
+    if (!Array.isArray(b) || a.length !== b.length) return false;
+    if (typeof (a as { toJSON?: unknown }).toJSON === 'function' || typeof (b as { toJSON?: unknown }).toJSON === 'function') return false;
+    for (let i = 0; i < a.length; i++) {
+      if (!deepEqualJsonValue(a[i], b[i])) return false;
+    }
+    return true;
+  }
+  if (Array.isArray(b)) return false;
+  const protoA = Object.getPrototypeOf(a);
+  const protoB = Object.getPrototypeOf(b);
+  if ((protoA !== Object.prototype && protoA !== null) || protoA !== protoB) return false;
+  const recA = a as Record<string, unknown>;
+  const recB = b as Record<string, unknown>;
+  if (typeof recA.toJSON === 'function' || typeof recB.toJSON === 'function') return false;
+  const keysA = Object.keys(recA);
+  const keysB = Object.keys(recB);
+  if (keysA.length !== keysB.length) return false;
+  for (let i = 0; i < keysA.length; i++) {
+    const key = keysA[i]!;
+    if (key !== keysB[i] || !deepEqualJsonValue(recA[key], recB[key])) return false;
+  }
+  return true;
+}
 
-/** Only called for an unmodified graph read directly by the HTTP JSON parser. */
+function serializeStateWithPackJson(state: GameState, pack: unknown, packJson: string): string {
+  const runtime = state.abilityRuntime!;
+  const runtimeJson = '{' + Object.entries(runtime).flatMap(([key, child]) => {
+    const encoded = child === pack ? packJson : JSON.stringify(child);
+    return encoded === undefined ? [] : [JSON.stringify(key) + ':' + encoded];
+  }).join(',') + '}';
+  return '{' + Object.entries(state).flatMap(([key, child]) => {
+    const encoded = child === runtime ? runtimeJson : JSON.stringify(child);
+    return encoded === undefined ? [] : [JSON.stringify(key) + ':' + encoded];
+  }).join(',') + '}';
+}
+
+function serializeObjectWithFragments(value: object, fragments: ReadonlyMap<unknown, string>): string {
+  return '{' + Object.entries(value).flatMap(([key, child]) => {
+    const encoded = fragments.get(child) ?? JSON.stringify(child);
+    return encoded === undefined ? [] : [JSON.stringify(key) + ':' + encoded];
+  }).join(',') + '}';
+}
+
+interface RestorePackMemo { verifiedPack?: unknown }
+
+/** Only called for the pinned pre-event-pool production pack compatibility check. */
 function exactParsedPackJson(value: unknown): string | undefined {
   if (!isRestoreRecord(value)) return undefined;
   let exact = true;
@@ -1034,11 +1090,17 @@ function isRestoreAbilityPack(value: unknown, packKind: MatchSessionRestorePackK
     // Production MatchSession snapshots always carry the canonical executable pack.
     // Restore input cannot downgrade this boundary by deleting discriminator or integrity fields.
     try {
-      const exactJson = packMemo ? exactParsedPackJson(value) : undefined;
-      if (exactJson !== undefined && exactJson === packMemo?.verifiedJson) return true;
-      assertExecutableCardPack(value, uncheckedContent);
+      if (packMemo?.verifiedPack !== undefined && deepEqualJsonValue(value, packMemo.verifiedPack)) return true;
+      // Exact pre-event-pool production pack shipped on dd8db6a6. Only the pinned
+      // bytes are admitted; state/log/replay signatures are still verified below.
+      const priorPack = isRestoreRecord(value) && value.definitionHash ===
+        'b5bc7f600b2903060ab037f9e9fb551c74a8b356b7e5884823b7f7889cf81478';
+      const priorJson = priorPack ? exactParsedPackJson(value) : undefined;
+      if (priorJson === undefined || sha256Hex(priorJson) !== '579e4cb6b0a2958282e85dbd9c7943bf2585e29ea15957cb07fa3e381141d770') {
+        assertExecutableCardPack(value, uncheckedContent);
+      }
       // Cache only the last fully verified pack, never a claimed identity or a failed verification.
-      if (packMemo && exactJson !== undefined) packMemo.verifiedJson = exactJson;
+      if (packMemo) packMemo.verifiedPack = value;
       return true;
     } catch {
       return false;
@@ -1515,9 +1577,17 @@ function isRestoreAbilityRuntimeReferences(
   }
   const bindingHistory = value.rulerSealBindingHistory as Record<string, unknown>;
   if (!restoreRecordKeysBelongTo(bindingHistory, playerIds) || !Object.values(bindingHistory).every((entry) => restoreRecordKeysBelongTo(entry, playerIds))) return false;
+  const restoreRulerBindingSource=(entry:Record<string,unknown>)=>{
+    if(entry.abilityId!==ANGEL_GRANT)
+      return restoreSourceHasAbility(pack,cardsByInstance,eventPlacements,entry.sourceCardId as string,entry.abilityId as string);
+    const src=cardsByInstance.get(entry.sourceCardId as string);
+    const eventRules=pack.eventRules as Record<string,unknown>|undefined;
+    // Deep interpreter validation checks the native use definition and signed battle grant witness.
+    return !!src && src.controllerPlayerId===entry.issuerPlayerId && !!eventRules?.[ANGEL_HEART];
+  };
   if (!(value.rulerSealBindings as Array<Record<string, unknown>>).every((entry) =>
       playerIds.has(entry.issuerPlayerId as string) && playerIds.has(entry.boundPlayerId as string) &&
-      restoreSourceHasAbility(pack, cardsByInstance, eventPlacements, entry.sourceCardId as string, entry.abilityId as string))) return false;
+      restoreRulerBindingSource(entry))) return false;
   if (!(value.pendingRulerSealRewards as Array<Record<string, unknown>>).every((entry) =>
       playerIds.has(entry.issuerPlayerId as string) && playerIds.has(entry.boundPlayerId as string) &&
       (restoreSourceHasAbility(pack, cardsByInstance, eventPlacements, entry.sourceCardId as string, entry.abilityId as string) ||
@@ -1525,7 +1595,7 @@ function isRestoreAbilityRuntimeReferences(
        // The semantic restore pass also verifies the actual use template and the grant lineage.
        (value.rulerSealBindings as Array<Record<string,unknown>>).some(b=>b.id===entry.sealId && b.spent===true &&
          b.spentRound===entry.round && b.sourceCardId===entry.sourceCardId && b.issuerPlayerId===entry.issuerPlayerId &&
-         b.boundPlayerId===entry.boundPlayerId && restoreSourceHasAbility(pack,cardsByInstance,eventPlacements,b.sourceCardId as string,b.abilityId as string))))) return false;
+         b.boundPlayerId===entry.boundPlayerId && restoreRulerBindingSource(b))))) return false;
   if (!(value.pendingSourceCardReturns as Array<Record<string, unknown>>).every((entry) =>
       playerIds.has(entry.recipientPlayerId as string) &&
       restoreSourceHasAbility(pack, cardsByInstance, eventPlacements, entry.sourceCardId as string, entry.abilityId as string))) return false;
@@ -1951,7 +2021,13 @@ function isRestoreGameState(value: unknown, packKind: MatchSessionRestorePackKin
   if (!value.effectStack.every((entry) => isRestoreEffectStackItem(entry, playerIds))) return false;
   const restoredState = value as unknown as GameState;
   if (!validSionMoonRestartForRestore(restoredState) || !validSionClassExTrainingForRestore(restoredState)) return false;
-  try { normalizeTerrainState(structuredClone(restoredState)); } catch { return false; }
+  try {
+    normalizeTerrainState({
+      map: restoredState.map,
+      players: restoredState.players,
+      modeState: value.modeState && typeof value.modeState === 'object' ? { ...(value.modeState as Record<string, unknown>) } : undefined,
+    } as unknown as GameState);
+  } catch { return false; }
   const actionTurns = (value.modeState as Record<string, unknown> | undefined)?.actionTurns;
   if (actionTurns !== undefined) {
     if (!isRestoreRecord(actionTurns) || actionTurns.version !== 1 || !isRestoreSafeInteger(actionTurns.round, 1) ||
@@ -2312,6 +2388,14 @@ function hasCoherentReplayRestoreEnvelope(
   }
   return true;
 }
+export function listPlayableStartingMasterIds(): string[] {
+  return masterCharacters.map((c) => c.id);
+}
+
+export function listPlayableStartingServantIds(): string[] {
+  return playableServantPool.map((c) => c.id);
+}
+
 export function validateStartingMasterIds(ids: readonly string[]): void {
   if (!Array.isArray(ids) || ids.length !== 7 || new Set(ids).size !== 7) {
     throw new Error('Starting master pool must contain exactly seven distinct registered masters');
@@ -2391,8 +2475,19 @@ function revealCardDetails(card: MatchSituationDefinition | RuntimeEventCard) {
     : [card.printedReward !== undefined ? `战果 ${card.printedReward}。` : '', card.printedText].filter(Boolean).join(' ');
   return { id: card.id, name: card.name, rulesText };
 }
-const eventDeckTemplate = ((contentLibrary as { eventSets?: Array<{ id: string; cardIds: string[] }> }).eventSets ?? [])
-  .find((set) => set.id === 'event-set.waxing_moon_ritual')?.cardIds ?? [];
+export const DEFAULT_EVENT_POOL_ID = 'event-set.waxing_moon_ritual';
+const eventPoolOrder = [DEFAULT_EVENT_POOL_ID, 'event-set.moon_holy_grail', 'event-set.witch_on_the_holy_night', 'event-set.midsummer'];
+const selectableEventPools = eventPoolOrder.flatMap(id => uncheckedContent.eventSets.filter(set => set.id === id));
+export interface MatchEventPoolSummary { id: string; name: string; cardCount: number }
+export function listMatchEventPools(): MatchEventPoolSummary[] {
+  return selectableEventPools.map(set => ({id:set.id, name:set.name, cardCount:set.cardIds.length}));
+}
+export function validateMatchEventPoolId(value: unknown): string {
+  if (typeof value !== 'string' || !selectableEventPools.some(set => set.id === value && set.cardIds.length > 0)) {
+    throw new Error('Unknown event pool');
+  }
+  return value;
+}
 
 function nextRandom(seed: number): () => number {
   let state = seed >>> 0 || 1;
@@ -2866,6 +2961,7 @@ function pendingMandatoryOpeningChoice(state: GameState) {
 
 export class MatchSession {
   readonly seed: number;
+  readonly eventPoolId: string;
   readonly humanPlayerId: string;
   readonly humanPlayerIds: string[];
   readonly maxActionsPerPlayer: number;
@@ -2894,17 +2990,25 @@ export class MatchSession {
   ) {
     this.replayCaptureEnabled = initializeReplay;
     this.seed = config.seed ?? 20260904;
+    this.eventPoolId = validateMatchEventPoolId(config.eventPoolId === undefined ? DEFAULT_EVENT_POOL_ID : config.eventPoolId);
     this.humanPlayerId = config.humanPlayerId ?? 'p1';
     this.humanPlayerIds = [...new Set(config.humanPlayerIds ?? [this.humanPlayerId])];
     this.maxActionsPerPlayer = config.maxActionsPerPlayer ?? 2;
     this.persistenceSecret = config.persistenceSecret ?? resolveOpponentCloseToOnePersistenceSecret();
     this.persistenceScope = config.persistenceScope ?? createOpponentCloseToOnePersistenceScope();
     this.restorePackKind = config.restorePackKind ?? 'production_executable';
-    const built = this.buildInitialState(config.startingServantIds, config.startingMasterIds);
+    const built = this.buildInitialState(
+      config.startingServantIds,
+      config.startingMasterIds,
+      config.preserveRosterOrder === true,
+    );
     this.state = built.state;
     this.pairings = built.pairings;
     this.rawCards = built.rawCards;
-    this.record('session_start', '7-player authoring match session started', { pairings: this.pairings.map((p) => ({ playerId: p.playerId, master: p.master.id, servant: p.servant.id })) });
+    this.record('session_start', '7-player authoring match session started', {
+      pairings: this.pairings.map((p) => ({ playerId: p.playerId, master: p.master.id, servant: p.servant.id })),
+      ...(this.eventPoolId !== DEFAULT_EVENT_POOL_ID ? {eventPoolId:this.eventPoolId} : {}),
+    });
     this.consumeAppliedDirectives();
     if (initializeReplay) this.checkpoint('game start');
     this.replayCaptureEnabled = true;
@@ -3099,14 +3203,17 @@ export class MatchSession {
     const candidates = replacementLocations.length
       ? filteredLocations.filter((location) => replacementLocations.includes(location.id))
       : filteredLocations;
-    return candidates.filter(location=>quoteAmakusaVoluntaryEntry(this.state,playerId,location.id,playerId)?.affordable!==false).flatMap((location) => {
+    return candidates.filter(location=>quoteAmakusaVoluntaryEntry(this.state,playerId,location.id,playerId)?.affordable!==false &&
+      player.mana>=neutralIntimidationEntryFee(this.state,playerId,player.locationId,location.id)).flatMap((location) => {
+      const entryManaCost=neutralIntimidationEntryFee(this.state,playerId,player.locationId,location.id);
+      const entryCost=entryManaCost?{entryManaCost}:{};
       const slotCount = terrainSlotCount(this.state, location.id);
-      if (!slotCount) return [{ type: 'deploy_player' as const, locationId: location.id }];
+      if (!slotCount) return [{ type: 'deploy_player' as const, locationId: location.id, ...entryCost }];
       const slots = deploymentSlots(this.state, playerId, location.id, slotCount, 0);
-      if (slots.maxBid === 0) return [{ type: 'deploy_player' as const, locationId: location.id }];
+      if (slots.maxBid === 0) return [{ type: 'deploy_player' as const, locationId: location.id, ...entryCost }];
       const maxBid = Math.min(slots.maxBid, player.vp);
       // Zero payment/no terrain remains legal battlefield entry; payment is a choice.
-      return Array.from({length:maxBid+1},(_,bid)=>({type:'deploy_player' as const,locationId:location.id,terrainBid:bid,maxTerrainBid:maxBid}));
+      return Array.from({length:maxBid+1},(_,bid)=>({type:'deploy_player' as const,locationId:location.id,terrainBid:bid,maxTerrainBid:maxBid,...entryCost}));
     });
   }
 
@@ -3378,7 +3485,10 @@ export class MatchSession {
     if(carmilla?.locked?.victimId===playerId)delete carmilla.locked;
     const entry=quoteAmakusaVoluntaryEntry(this.state,playerId,locationId,playerId);
     if(entry&&!entry.affordable)return rejection('insufficient_command_seals','Not enough command seals to enter this battlefield');
+    const entryManaCost=neutralIntimidationEntryFee(this.state,playerId,player.locationId,locationId);
+    if(player.mana<entryManaCost)return rejection('insufficient_mana','Not enough mana for the additional battlefield entry fee');
     const lastSeal=entry?debitAmakusaVoluntaryEntry(this.state,entry):false;
+    if(entryManaCost)spendMana(this.state,playerId,entryManaCost);
     const deploymentChangedLocation = player.locationId !== locationId;
     releaseTerrain(this.state,playerId);
     player.locationId = locationId;
@@ -3785,7 +3895,7 @@ export class MatchSession {
       ...(currentSituation ? { currentSituation } : {}),
       ...(reveal && revealedCard ? { pendingReveal: { kind: reveal.kind, ...revealCardDetails(revealedCard),
         ...(reveal.kind === 'event' ? { locationId: reveal.locationId } : {}) } } : {}),
-      logs: this.logs.slice(-80).map(entry => this.projectLogEntry(entry, playerId)),
+      logs: this.logs.slice(-80).map(entry => this.projectLogEntry(entry, playerId, hiddenEventIds)),
       latestVisualEventSeq: this.visualEventSeq,
       recentVisualEvents: this.visualEvents
         .filter(ev => ev.visibility !== 'owner_only' || ev.actorPlayerId === playerId)
@@ -3797,7 +3907,7 @@ export class MatchSession {
           publicScoredBattle(battle) as typeof battle & { militaryAdjustments?: unknown };
         return current;
       }),
-      finalRanking: this.standardOutcome() ? this.finalRanking() : [],
+      finalRanking: outcome ? this.finalRanking() : [],
       ...(outcome ? { outcome } : {}),
       ...(this.stopReason ? { stopReason: this.stopReason } : {}),
       ...(rejection ? { rejection } : {}),
@@ -4048,13 +4158,20 @@ export class MatchSession {
     this.visualEvents = [];
   }
 
-  private projectLogEntry(entry: MatchSessionLogEntry, viewerId: string): MatchSessionLogEntry {
-    const projected = structuredClone(entry);
-    const hiddenEventIds = canViewFaceDownEvents(this.state, viewerId) ? [] : this.state.eventPlacements
-      .filter(event => event.visibility.scope !== 'public').map(event => event.eventCardId);
-    for (const eventId of hiddenEventIds) projected.message = projected.message.split(eventId).join('hidden-event');
-    let payload = projected.payload;
-    if (!payload) return projected;
+  private projectLogEntry(
+    entry: MatchSessionLogEntry,
+    viewerId: string,
+    precomputedHiddenEventIds?: string[],
+  ): MatchSessionLogEntry {
+    const hiddenEventIds = precomputedHiddenEventIds ?? (canViewFaceDownEvents(this.state, viewerId) ? [] : this.state.eventPlacements
+      .filter(event => event.visibility.scope !== 'public').map(event => event.eventCardId));
+    let message = entry.message;
+    for (const eventId of hiddenEventIds) message = message.split(eventId).join('hidden-event');
+    if (!entry.payload) {
+      return { ...entry, message };
+    }
+    const projected: MatchSessionLogEntry = { ...entry, message, payload: structuredClone(entry.payload) };
+    let payload = projected.payload!;
     if (entry.type === 'battle_scored' || entry.type === 'elimination_batch_resolved') {
       payload = projectHistoricalScoringPayload(payload) as Record<string, unknown>;
     }
@@ -4086,11 +4203,14 @@ export class MatchSession {
     if (command?.type === 'choose_target' || command?.type === 'stage_attack_card' || command?.type === 'play_card' && command.faceDown === true) {
       payload.command = { type: command.type, privateSelection: 'redacted' };
     }
-    projected.payload = this.projectEventPayload(payload, hiddenEventIds) as Record<string, unknown>;
+    projected.payload = hiddenEventIds.length > 0
+      ? this.projectEventPayload(payload, hiddenEventIds) as Record<string, unknown>
+      : payload;
     return projected;
   }
 
   private projectEventPayload(value: unknown, hiddenIds: string[]): unknown {
+    if (hiddenIds.length === 0) return value;
     if (typeof value === 'string') return hiddenIds.reduce((text, id) => text.split(id).join('hidden-event'), value);
     if (Array.isArray(value)) return value.map(entry => this.projectEventPayload(entry, hiddenIds));
     if (!value || typeof value !== 'object') return value;
@@ -4227,9 +4347,21 @@ export class MatchSession {
     return true;
   }
 
-  private buildInitialState(startingServantIds?: readonly string[], startingMasterIds?: readonly string[]): { state: GameState; pairings: MatchSession['pairings']; rawCards: MatchSession['rawCards'] } {
-    const masters = shuffle(startingMasters(startingMasterIds), this.seed).slice(0, 7);
-    const servants = shuffle(startingServantIds ? startingServants(startingServantIds) : playableServantPool, this.seed ^ 0x9e3779b9);
+  private buildInitialState(
+    startingServantIds?: readonly string[],
+    startingMasterIds?: readonly string[],
+    preserveRosterOrder = false,
+  ): { state: GameState; pairings: MatchSession['pairings']; rawCards: MatchSession['rawCards'] } {
+    const resolvedMasters = startingMasters(startingMasterIds);
+    const masters =
+      preserveRosterOrder && startingMasterIds
+        ? resolvedMasters.slice(0, 7)
+        : shuffle(resolvedMasters, this.seed).slice(0, 7);
+    const resolvedServants = startingServantIds ? startingServants(startingServantIds) : playableServantPool;
+    const servants =
+      preserveRosterOrder && startingServantIds
+        ? resolvedServants.slice(0, 7)
+        : shuffle(resolvedServants, this.seed ^ 0x9e3779b9);
     const pairings = masters.map((master, index) => ({ playerId: `p${index + 1}`, seat: index + 1, master, servant: servants[index]! }));
     const pack = runtimeContent.rules;
     const rawCards = new Map<string, RuntimeRawCard>(Object.values(pack.cards).map((card) => [card.id, card] as const));
@@ -4240,7 +4372,7 @@ export class MatchSession {
     state.round = { roundNumber: 1, activePhase: 'preparation', prioritySeat: 1 };
     state.id = 'fd-semi-auto-7p';
     this.prepareSituationDeck(state);
-    state.eventDeck = shuffle(eventDeckTemplate, this.seed ^ 0x45564e54);
+    state.eventDeck = shuffle(selectableEventPools.find(set => set.id === this.eventPoolId)!.cardIds, this.seed ^ 0x45564e54);
     state.eventDiscardPile = [];
     for (const pairing of pairings) {
       const atalantaOpening: Record<string,string>|undefined = pairing.servant.id===ATALANTA_SERVANT ? {} : undefined;
@@ -4364,6 +4496,9 @@ export class MatchSession {
     if (victoryPoints !== undefined) Object.assign(placement, { victoryPoints });
     if (placementIndex === undefined) targetState.eventPlacements.push(placement);
     else targetState.eventPlacements[placementIndex] = placement;
+    if (targetState.abilityRuntime?.pack.eventRules?.[eventCardId]) {
+      initializeEventRulePlacements(targetState,targetState.abilityRuntime.pack);
+    }
     if (placementIndex === undefined) this.record('event_placed', `${locationId}:${eventCardId}`, { placement }, targetState);
     else this.record('event_revealed', 'shinto action start reveal', { locationId, count: 1, placement }, targetState);
     if (visibility==='public') {
@@ -4576,7 +4711,7 @@ export class MatchSession {
       const abilities = (Array.isArray(definition?.abilities) ? definition.abilities : []) as Array<{ kind?: string; lifecycle?: { duration?: string; rounds?: number; cleanup?: string } }>;
       const playedRound = this.state.abilityRuntime?.cardState[card.instanceId]?.playedRound;
       const cardState = this.state.abilityRuntime?.cardState[card.instanceId];
-      const shouldRemainActive = shouldKeepTimedAttackAtCleanup(this.state, card) ||
+      const shouldRemainActive = coreEventRetainedAt(this.state,card)!==undefined || shouldKeepTimedAttackAtCleanup(this.state, card) ||
         (cardState?.active === true && (cardState?.residualUntilBattleLoss === true ||
         bazettSwordPrivileges(this.state,card.instanceId).residual)) || abilities.some((ability) => {
         if (ability.kind !== 'residual') return false;
@@ -4827,7 +4962,10 @@ export class MatchSession {
           !stomachAllowsBattlefieldDeployment(targetState,playerId,locationId) ||
           !canOccupyLocation({map:targetState.map,config:targetState.locationConfig,locationId,movingPlayerId:playerId,
             occupyingPlayerIds:occupants,...(targetState.ruleOverrides?{ruleOverrides:targetState.ruleOverrides}:{})})) continue;
+      const entryManaCost=neutralIntimidationEntryFee(targetState,playerId,recipient.locationId,locationId);
+      if(recipient.mana<entryManaCost)continue;
       const slots=deploymentSlots(targetState,playerId,locationId,terrainSlotCount(targetState,locationId),0);
+      if(entryManaCost)spendMana(targetState,playerId,entryManaCost);
       releaseTerrain(targetState,playerId);
       recipient.locationId=locationId;
       targetState.abilityRuntime!.revision++;
@@ -5085,6 +5223,7 @@ export class MatchSession {
         };
         // Joining is not playing, but the face-up attack receives its current attributes.
         applyMorganAvalonAttackAttributes(next, id);
+        recordAttackEntry(next,c,'join');
       }
       rows.push({ playerId: owner.id, actualDebit: vpBefore - owner.vp, ids: [...row.deckTopInstanceIds] });
     }
@@ -5819,10 +5958,14 @@ export class MatchSession {
     });
   }
 
-  private sharedReplayPack(pack: ReplayPack, json = JSON.stringify(pack)): ReplayPack {
-    if (this.lastReplayPack?.json !== json) {
+  private sharedReplayPack(pack: ReplayPack, json?: string): ReplayPack {
+    if (json === undefined && this.lastReplayPack && deepEqualJsonValue(pack, this.lastReplayPack.pack)) {
+      return this.lastReplayPack.pack;
+    }
+    const resolvedJson = json ?? JSON.stringify(pack);
+    if (this.lastReplayPack?.json !== resolvedJson) {
       // This is a detached immutable history copy, never the live Runtime pack.
-      this.lastReplayPack = { json, pack: freezeReplayJson(JSON.parse(json) as ReplayPack) };
+      this.lastReplayPack = { json: resolvedJson, pack: freezeReplayJson(JSON.parse(resolvedJson) as ReplayPack) };
     }
     return this.lastReplayPack.pack;
   }
@@ -5853,13 +5996,20 @@ export class MatchSession {
     // bytes instead of cloning the entire graph and then serializing it again.
     // Keep the v1 wire shape and signed bytes intact. Only the in-memory pack
     // inside historical snapshots is shared, and only by exact serialized equality.
-    const stateJson = JSON.stringify(state);
     const livePack = state.abilityRuntime?.pack;
-    const stateSnapshot: GameState = this.restorePackKind === 'production_executable' && livePack
-      ? JSON.parse(JSON.stringify(withReplayPack(state, null))) as GameState
-      : JSON.parse(stateJson) as GameState;
-    if (stateSnapshot.abilityRuntime && livePack && this.restorePackKind === 'production_executable') {
-      stateSnapshot.abilityRuntime.pack = this.sharedReplayPack(livePack);
+    let stateJson: string;
+    let stateSnapshot: GameState;
+    if (this.restorePackKind === 'production_executable' && livePack && state.abilityRuntime) {
+      // Reuse the last immutable pack JSON when structurally identical, avoiding repeated 600 KB JSON.stringify.
+      const reuseLastPack = this.lastReplayPack !== undefined && deepEqualJsonValue(livePack, this.lastReplayPack.pack);
+      const packJson = reuseLastPack ? this.lastReplayPack!.json : JSON.stringify(livePack);
+      const compactStateJson = JSON.stringify(withReplayPack(state, null));
+      stateSnapshot = JSON.parse(compactStateJson) as GameState;
+      stateSnapshot.abilityRuntime!.pack = reuseLastPack ? this.lastReplayPack!.pack : this.sharedReplayPack(livePack, packJson);
+      stateJson = serializeStateWithPackJson(state, livePack, packJson);
+    } else {
+      stateJson = JSON.stringify(state);
+      stateSnapshot = JSON.parse(stateJson) as GameState;
     }
     const logsJson = JSON.stringify(this.logs);
     const battleHistoryJson = JSON.stringify(this.battleHistory);
@@ -5964,7 +6114,38 @@ export function restoreMatchSession(
   if (!restoreBattleCloseDrawPlayField(candidateState, snapshot.battleCloseDrawPlayServerAuthority,
     persistenceSecret, persistenceScope)) throw new Error('Invalid or missing battle close/draw/play persisted authority');
   const replayCheckpointIds = snapshot.replaySnapshots.map((entry) => entry.checkpointId);
-  const replayEntries = replayManifestEntries(snapshot.replaySnapshots);
+  let lastRestorePack: unknown;
+  let lastRestorePackJson: string | undefined;
+  const replayAuthorityDigests = new Array<string>(snapshot.replaySnapshots.length);
+  const replayEntries: OpponentCloseToOneReplayManifestEntry[] = snapshot.replaySnapshots.map((entry, index) => {
+    const pack = entry.state.abilityRuntime?.pack;
+    let stateJson: string;
+    if (pack !== undefined && entry.state.abilityRuntime) {
+      if (lastRestorePack !== undefined && lastRestorePackJson !== undefined && deepEqualJsonValue(pack, lastRestorePack)) {
+        stateJson = serializeStateWithPackJson(entry.state, pack, lastRestorePackJson);
+      } else {
+        const packJson = JSON.stringify(pack);
+        lastRestorePack = pack;
+        lastRestorePackJson = packJson;
+        stateJson = serializeStateWithPackJson(entry.state, pack, packJson);
+      }
+    } else {
+      stateJson = JSON.stringify(entry.state);
+    }
+    const logsJson = JSON.stringify(entry.logs);
+    const battleHistoryJson = JSON.stringify(entry.battleHistory);
+    const fragments = new Map<unknown, string>([
+      [entry.state, stateJson],
+      [entry.logs, logsJson],
+      [entry.battleHistory, battleHistoryJson],
+    ]);
+    const authorityPayload = replayDeferredAuthorityPayload(entry);
+    replayAuthorityDigests[index] = sha256Hex(serializeObjectWithFragments(authorityPayload as object, fragments));
+    return {
+      checkpointId: entry.checkpointId,
+      checkpointDigest: replayCheckpointDigest(entry, serializeObjectWithFragments(entry, fragments)),
+    };
+  });
   const suppliedReplayManifest = snapshot.opponentCloseToOneReplayManifest !== undefined;
   const omittedTrustedSensitiveReplay = hasOpponentCloseToOneOmittedTrustedReplayAuthority(persistenceScope, replayCheckpointIds);
   if (!suppliedReplayManifest && omittedTrustedSensitiveReplay &&
@@ -5996,12 +6177,13 @@ export function restoreMatchSession(
   )) {
     throw new Error('Invalid or missing deferred runtime state authority');
   }
-  if (!snapshot.replaySnapshots.every((entry) => verifyDeferredRuntimeStateSeal(
+  if (!snapshot.replaySnapshots.every((entry, index) => verifyDeferredRuntimeStateSeal(
     replayDeferredAuthorityPayload(entry),
     entry.deferredRuntimeStateSeal,
     persistenceSecret,
     persistenceScope,
     entry.checkpointId,
+    replayAuthorityDigests[index],
   ))) throw new Error('Invalid or missing replay deferred runtime state authority');
   if (snapshot.replaySnapshots.some(entry => !restoreBattlefieldAttackOfferField(entry.state,
     entry.battlefieldAttackOfferServerAuthority, persistenceSecret, persistenceScope, entry.checkpointId))) {
@@ -6011,8 +6193,12 @@ export function restoreMatchSession(
     entry.battleCloseDrawPlayServerAuthority, persistenceSecret, persistenceScope, entry.checkpointId))) {
     throw new Error('Invalid or missing replay battle close/draw/play persisted authority');
   }
+  // The opening selection is covered by the deferred runtime signature via logs.
+  const opening = snapshot.logs.find(entry => entry.type === 'session_start');
+  const chosenPool = opening?.payload?.eventPoolId;
+  const eventPoolId = validateMatchEventPoolId(chosenPool === undefined ? DEFAULT_EVENT_POOL_ID : chosenPool);
   const session = new MatchSession({
-    seed: snapshot.seed,
+    seed: snapshot.seed, eventPoolId,
     humanPlayerId: snapshot.humanPlayerId,
     humanPlayerIds: snapshot.humanPlayerIds ?? [snapshot.humanPlayerId],
     maxActionsPerPlayer: snapshot.maxActionsPerPlayer,

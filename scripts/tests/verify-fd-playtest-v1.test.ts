@@ -32,7 +32,7 @@ describe('FD playtest v1 end-to-end verifier', () => {
     expect(result.summary).toEqual({
       masters,
       servants,
-      events: 20,
+      events: 80,
       servantStartingDeckCards: servants * 12,
       seats: 7,
       blockingIssues: 0,

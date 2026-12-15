@@ -1,0 +1,65 @@
+{
+  "schemaVersion": "fd-card-authoring-v1",
+  "archiveType": "event_rule_definition_archive",
+  "id": "event.midsummer.sea_flier.rules",
+  "name": "海上飞行者",
+  "cards": [
+    {
+      "id": "event.midsummer.sea_flier",
+      "name": "海上飞行者",
+      "cardType": "event",
+      "printedText": "此战场地利位置提供的基础地利+3。",
+      "source": {
+        "htmPath": "chm-extract/盛夏.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-10-27_210354_559.png",
+        "imageIndex": 4,
+        "reviewedAgainstImage": true
+      },
+      "cardFace": {
+        "applicableLocations": [
+          "miyama_town",
+          "shinto"
+        ],
+        "eventSetIds": [
+          "event-set.midsummer"
+        ],
+        "printedReward": 3
+      },
+      "playTiming": {},
+      "playRequirements": [],
+      "abilities": [
+        {
+          "id": "event.midsummer.sea_flier.slot-layer",
+          "kind": "passive",
+          "printedClause": "此战场地利位置提供的基础地利+3",
+          "activation": {
+            "eventController": "event_player",
+            "trigger": "while_active"
+          },
+          "conditions": [],
+          "targets": [],
+          "ruleModifiers": [
+            {
+              "scope": {
+                "subject": "controller",
+                "powerRule": "terrain_bonus",
+                "layer": "base"
+              },
+              "operation": "add",
+              "id": "event.midsummer.sea_flier.slot-layer.modifier",
+              "value": 3,
+              "rule": "battle.totalPower"
+            }
+          ],
+          "lifecycle": {
+            "cleanup": "when_card_leaves_active_area",
+            "duration": "while_card_active"
+          },
+          "execution": {
+            "mode": "automatic"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "schemaVersion": "fd-card-authoring-v1",
+  "archiveType": "event_rule_definition_archive",
+  "id": "event.midsummer.summer_enmatei.rules",
+  "name": "夏日阎魔亭",
+  "cards": [
+    {
+      "id": "event.midsummer.summer_enmatei",
+      "name": "夏日阎魔亭",
+      "source": {
+        "htmPath": "chm-extract/盛夏.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-10-27_210314_000.png",
+        "imageIndex": 10,
+        "reviewedAgainstImage": true
+      },
+      "printedText": "特殊攻击于此战场禁止打出。\n位于此战场的玩家每有一张明置的原从者技能牌，获得2点合计威力。",
+      "cardType": "event",
+      "cardFace": {
+        "eventSetIds": [
+          "event-set.midsummer"
+        ],
+        "applicableLocations": [
+          "miyama_town",
+          "shinto"
+        ],
+        "printedReward": 2
+      },
+      "playTiming": {},
+      "playRequirements": [],
+      "abilities": []
+    }
+  ]
+}

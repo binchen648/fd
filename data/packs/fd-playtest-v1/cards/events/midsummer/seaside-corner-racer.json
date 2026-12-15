@@ -1,0 +1,23 @@
+{
+  "id": "event.midsummer.seaside_corner_racer",
+  "name": "海滨街角的驰骋",
+  "cardType": "event",
+  "printedReward": 3,
+  "applicableLocations": [
+    "deep_mountain",
+    "new_capital"
+  ],
+  "relatedEventSetIds": [
+    "event-set.midsummer"
+  ],
+  "printedText": "此战场的地利位置不提供地利。此战场不位于地利位置的玩家-3合计威力。",
+  "capability": {
+    "status": "FULL"
+  },
+  "source": {
+    "htmPath": "chm-extract/盛夏.htm",
+    "imagePath": "chm-extract/图包/ScreenShot_2025-10-27_210332_096.png",
+    "imageIndex": 5,
+    "reviewedAgainstImage": true
+  }
+}

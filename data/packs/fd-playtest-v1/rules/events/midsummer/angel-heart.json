@@ -1,0 +1,33 @@
+{
+  "schemaVersion": "fd-card-authoring-v1",
+  "archiveType": "event_rule_definition_archive",
+  "id": "event.midsummer.angel_heart.rules",
+  "name": "天使之心",
+  "cards": [
+    {
+      "id": "event.midsummer.angel_heart",
+      "name": "天使之心",
+      "cardType": "event",
+      "printedText": "此战场的胜者令一名此战场的战败者获得一枚【裁决者令咒】。只有该战败者能使用此【裁决者令咒】。",
+      "source": {
+        "htmPath": "chm-extract/盛夏.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-10-27_210303_128.png",
+        "imageIndex": 17,
+        "reviewedAgainstImage": true
+      },
+      "cardFace": {
+        "printedReward": 2,
+        "eventSetIds": [
+          "event-set.midsummer"
+        ],
+        "applicableLocations": [
+          "miyama_town",
+          "shinto"
+        ]
+      },
+      "playTiming": {},
+      "playRequirements": [],
+      "abilities": []
+    }
+  ]
+}

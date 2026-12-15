@@ -1,0 +1,64 @@
+{
+  "schemaVersion": "fd-card-authoring-v1",
+  "archiveType": "event_rule_definition_archive",
+  "id": "event.moon_holy_grail.goddess_transformation.rules",
+  "name": "女神变生",
+  "cards": [
+    {
+      "id": "event.moon_holy_grail.goddess_transformation",
+      "name": "女神变生",
+      "cardType": "event",
+      "printedText": "此战场的玩家每与战果第一名的玩家相差1点战果，便获得+1合计威力。",
+      "source": {
+        "htmPath": "chm-extract/月之圣杯.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-10-27_205413_425.png",
+        "imageIndex": 1,
+        "reviewedAgainstImage": true
+      },
+      "cardFace": {
+        "eventSetIds": [
+          "event-set.moon_holy_grail"
+        ],
+        "applicableLocations": [
+          "miyama_town",
+          "shinto"
+        ],
+        "printedReward": 4
+      },
+      "playTiming": {},
+      "playRequirements": [],
+      "abilities": [
+        {
+          "id": "event.moon_holy_grail.goddess_transformation.live-vp-gap",
+          "kind": "passive",
+          "printedClause": "此战场的玩家每与战果第一名的玩家相差1点战果，便获得+1合计威力。",
+          "activation": {
+            "eventController": "event_player",
+            "trigger": "while_active"
+          },
+          "conditions": [],
+          "targets": [],
+          "ruleModifiers": [
+            {
+              "id": "event.moon_holy_grail.goddess_transformation.live-vp-gap.modifier",
+              "value": 1,
+              "operation": "add",
+              "scope": {
+                "powerRule": "leader_vp_gap",
+                "subject": "controller"
+              },
+              "rule": "battle.totalPower"
+            }
+          ],
+          "lifecycle": {
+            "duration": "while_card_active",
+            "cleanup": "when_card_leaves_active_area"
+          },
+          "execution": {
+            "mode": "automatic"
+          }
+        }
+      ]
+    }
+  ]
+}

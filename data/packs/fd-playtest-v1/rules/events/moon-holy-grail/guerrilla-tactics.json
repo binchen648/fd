@@ -1,0 +1,33 @@
+{
+  "schemaVersion": "fd-card-authoring-v1",
+  "archiveType": "event_rule_definition_archive",
+  "id": "event.moon_holy_grail.guerrilla_tactics.rules",
+  "name": "游击战术",
+  "cards": [
+    {
+      "id": "event.moon_holy_grail.guerrilla_tactics",
+      "name": "游击战术",
+      "cardType": "event",
+      "printedText": "离开此战场的玩家在离开前偷取所有位于此战场的对手1点战果。",
+      "source": {
+        "htmPath": "chm-extract/月之圣杯.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-10-27_205453_641.png",
+        "imageIndex": 7,
+        "reviewedAgainstImage": true
+      },
+      "cardFace": {
+        "eventSetIds": [
+          "event-set.moon_holy_grail"
+        ],
+        "applicableLocations": [
+          "miyama_town",
+          "shinto"
+        ],
+        "printedReward": 3
+      },
+      "playTiming": {},
+      "playRequirements": [],
+      "abilities": []
+    }
+  ]
+}

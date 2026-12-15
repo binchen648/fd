@@ -1,3 +1,4 @@
+import { recordAttackEntry } from './attack-entry-facts';
 import { hasFounder } from './zouken-seal-substitution';
 import { isPaidBattleCoVictory } from './battle-co-victory';
 import { recordFirstActivationRound } from './first-activation-value';
@@ -1916,6 +1917,7 @@ function attachCardToPlayerAttack(
   if (!support) throw new ResolutionRuntimeError('missing_support_card', `Missing support card '${effect.cardId}'.`);
   support.zone = 'attack_area';
   support.controllerPlayerId = targetPlayerId;
+  recordAttackEntry(transaction.workingState,support,'join');
   support.visibility = { scope: 'public' };
   if (transaction.workingState.abilityRuntime) {
     transaction.workingState.abilityRuntime.cardState[support.instanceId] = {

@@ -2,10 +2,11 @@ import type {
   ClientRoomMessage,
   CreateRoomHttpRequest,
   JoinRoomHttpRequest,
+  RoomDirectoryHttpResponse,
   RoomHttpResponse,
   ServerRoomMessage,
 } from '@fd/rules/match-room-protocol';
-import type { MatchRoomProjection } from '@fd/rules/match-room';
+import type { MatchRoomProjection, RoomDirectoryEntry } from '@fd/rules/match-room';
 
 export interface RemoteRoomConnection {
   httpBaseUrl: string;
@@ -76,6 +77,13 @@ export class RemoteMatchRoomClient {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
   }
+}
+
+export async function listRemoteRooms(httpBaseUrl: string): Promise<RoomDirectoryEntry[]> {
+  const response = await fetch(`${httpBaseUrl}/rooms`, { method: 'GET' });
+  if (!response.ok) throw new Error(await response.text());
+  const data = (await response.json()) as RoomDirectoryHttpResponse;
+  return Array.isArray(data.rooms) ? data.rooms : [];
 }
 
 export async function createRemoteRoom(httpBaseUrl: string, request: CreateRoomHttpRequest): Promise<RoomHttpResponse> {

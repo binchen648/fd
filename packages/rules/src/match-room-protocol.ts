@@ -1,8 +1,16 @@
 import type { AbilityCommand } from './ability/types';
-import type { MatchRoomProjection, MatchRoomSnapshot } from './match-room';
+import type { MatchEventPoolSummary } from './match-session';
+import type { MatchRoomProjection, MatchRoomSnapshot, RoomDirectoryEntry } from './match-room';
 
 export type ClientRoomMessage =
   | { type: 'client:select_seat'; requestId?: string; seat: number }
+  | { type: 'client:leave_seat'; requestId?: string }
+  | { type: 'client:set_ready'; requestId?: string; ready: boolean }
+  | { type: 'client:manage_bot'; requestId?: string; action: 'add' | 'remove' | 'fill_all'; seat?: number }
+  | { type: 'client:select_event_pool'; requestId?: string; eventPoolId: string }
+  | { type: 'client:start_draft'; requestId?: string; masterChoiceCount?: number; servantChoiceCount?: number; durationMs?: number }
+  | { type: 'client:draft_pick_master'; requestId?: string; masterId: string }
+  | { type: 'client:draft_pick_servant'; requestId?: string; servantId: string }
   | { type: 'client:start_match'; requestId?: string }
   | { type: 'client:end_turn'; requestId?: string; expectedRevision: number }
   | { type: 'client:dispatch_command'; requestId?: string; command: AbilityCommand; expectedRevision: number }
@@ -17,9 +25,21 @@ export type ServerRoomMessage =
 
 export interface CreateRoomHttpRequest {
   roomId?: string;
+  roomName?: string;
+  emptySeats?: boolean;
   seed?: number;
+  eventPoolId?: string;
   hostClientId?: string;
   hostName?: string;
+}
+
+export interface EventPoolsHttpResponse {
+  defaultEventPoolId: string;
+  eventPools: MatchEventPoolSummary[];
+}
+
+export interface RoomDirectoryHttpResponse {
+  rooms: RoomDirectoryEntry[];
 }
 
 export interface JoinRoomHttpRequest {

@@ -6,7 +6,7 @@ export interface PeripheralPhaserStageProps {
   route: PeripheralRoute;
   reduceMotion: boolean;
   animationSpeed: number;
-  contractPhase?: 'idle' | 'summoning' | 'linked' | 'complete';
+  draftStep?: 'master' | 'servant';
 }
 
 /**
@@ -244,7 +244,7 @@ interface SharedStageState {
   route: PeripheralRoute;
   reduceMotion: boolean;
   speedMultiplier: number;
-  contractPhase: 'idle' | 'summoning' | 'linked' | 'complete';
+  draftStep: 'master' | 'servant';
 }
 
 interface HeroHandle {
@@ -266,22 +266,22 @@ export function PeripheralPhaserStage({
   route,
   reduceMotion,
   animationSpeed,
-  contractPhase = 'idle',
+  draftStep = 'master',
 }: PeripheralPhaserStageProps) {
   const hostRef = useRef<HTMLDivElement | null>(null);
   const shared = useRef<SharedStageState>({
     route,
     reduceMotion,
     speedMultiplier: animationSpeed,
-    contractPhase,
+    draftStep,
   });
 
   useEffect(() => {
     shared.current.route = route;
     shared.current.reduceMotion = reduceMotion;
     shared.current.speedMultiplier = animationSpeed === 0 ? 0 : animationSpeed;
-    shared.current.contractPhase = contractPhase;
-  }, [route, reduceMotion, animationSpeed, contractPhase]);
+    shared.current.draftStep = draftStep;
+  }, [route, reduceMotion, animationSpeed, draftStep]);
 
   useEffect(() => {
     const container = hostRef.current;
@@ -307,12 +307,12 @@ export function PeripheralPhaserStage({
       class FdPeripheralScene extends Phaser.Scene {
         private menuBg?: PhaserTypes.GameObjects.Image;
         private hallBg?: PhaserTypes.GameObjects.Image;
+        private draftBg?: PhaserTypes.GameObjects.Image;
         private grailBeamGlow?: PhaserTypes.GameObjects.Graphics;
         private heroes: HeroHandle[] = [];
         private circleWrapper?: PhaserTypes.GameObjects.Container;
         private circleOuter?: PhaserTypes.GameObjects.Graphics;
         private circleInner?: PhaserTypes.GameObjects.Graphics;
-        private contractFx?: PhaserTypes.GameObjects.Graphics;
         private motes: Array<{
           gfx: PhaserTypes.GameObjects.Arc;
           vx: number;
@@ -329,6 +329,7 @@ export function PeripheralPhaserStage({
         preload() {
           this.load.image('menu-bg', resolvePublicAssetUrl('/assets/fd/peripheral/main-menu-bg.jpg'));
           this.load.image('hall-bg', resolvePublicAssetUrl('/assets/fd/peripheral/lobby-hall-bg.jpg'));
+          this.load.image('draft-bg', resolvePublicAssetUrl('/assets/fd/peripheral/draft-terrace-bg.jpg'));
           this.load.image('hero-saber', resolvePublicAssetUrl('/assets/fd/peripheral/hero-saber.png'));
           this.load.image('hero-shirou', resolvePublicAssetUrl('/assets/fd/peripheral/hero-shirou.png'));
           this.load.image('hero-rin', resolvePublicAssetUrl('/assets/fd/peripheral/hero-rin.png'));
@@ -340,6 +341,7 @@ export function PeripheralPhaserStage({
 
           this.menuBg = this.add.image(width * 0.5, height * 0.5, 'menu-bg').setDepth(0);
           this.hallBg = this.add.image(width * 0.5, height * 0.5, 'hall-bg').setDepth(0).setAlpha(0);
+          this.draftBg = this.add.image(width * 0.5, height * 0.5, 'draft-bg').setDepth(0).setAlpha(0);
 
           // Distant Mt. Enzo Grail beam soft breathing glow (background depth 1, non-intrusive)
           this.grailBeamGlow = this.add.graphics().setDepth(1).setBlendMode(Phaser.BlendModes.ADD);
@@ -402,9 +404,6 @@ export function PeripheralPhaserStage({
             return handle;
           });
 
-          // Contract ritual dynamic overlay graphics
-          this.contractFx = this.add.graphics().setDepth(8);
-
           // Restrained warm-gold & faint-crimson ambient embers (20 slow specs, calm night atmosphere)
           for (let i = 0; i < 20; i++) {
             const color = i % 3 === 0 ? 0xf5d08a : i % 3 === 1 ? 0xfca5a5 : 0x93c5fd;
@@ -462,6 +461,7 @@ export function PeripheralPhaserStage({
           };
           fitCover(this.menuBg);
           fitCover(this.hallBg);
+          fitCover(this.draftBg);
 
           for (const handle of this.heroes) {
             const { spec } = handle;
@@ -492,27 +492,33 @@ export function PeripheralPhaserStage({
           this.elapsed += dt;
 
           const isMenu = cur.route === 'menu';
-          const isContract = cur.route === 'contract';
+          const isTerrace = cur.route === 'draft' || cur.route === 'loading';
+          const isHall = !isMenu && !isTerrace;
 
-          // Smooth crossfade between Fuyuki night sky and Cathedral hall (completely stationary)
+          // Smooth crossfade between Fuyuki night sky, Cathedral hall, and Moonlit Terrace (stationary)
           const lerpRate = cur.reduceMotion ? 1 : Math.min(1, rawDt * 4.5);
-          if (this.menuBg && this.hallBg) {
+          if (this.menuBg && this.hallBg && this.draftBg) {
             this.menuBg.alpha = Phaser.Math.Linear(this.menuBg.alpha, isMenu ? 1 : 0, lerpRate);
-            this.hallBg.alpha = Phaser.Math.Linear(this.hallBg.alpha, isMenu ? 0 : 1, lerpRate);
+            this.hallBg.alpha = Phaser.Math.Linear(this.hallBg.alpha, isHall ? 1 : 0, lerpRate);
+            this.draftBg.alpha = Phaser.Math.Linear(this.draftBg.alpha, isTerrace ? 1 : 0, lerpRate);
           }
 
           // Distant Mt. Enzo Grail beam calm atmospheric breathing glow (multi-step soft feather, zero hard edge)
           if (this.grailBeamGlow) {
             this.grailBeamGlow.clear();
-            if (isMenu && !staticMode && (this.menuBg?.alpha ?? 0) > 0.1) {
-              const pulse = 0.5 + 0.5 * Math.sin(this.elapsed * 1.15);
-              const gx = width * 0.799;
-              const gy = height * 0.42;
-              const baseA = (0.012 + pulse * 0.022) * (this.menuBg?.alpha ?? 1);
-              for (let step = 5; step >= 1; step--) {
-                const ratio = step / 5;
-                this.grailBeamGlow.fillStyle(0xf5d08a, baseA * (1.2 - ratio * 0.7));
-                this.grailBeamGlow.fillEllipse(gx, gy, width * 0.045 * ratio, height * 0.18 * ratio);
+            if ((isMenu || isTerrace) && !staticMode) {
+              const bgAlpha = isMenu ? (this.menuBg?.alpha ?? 0) : (this.draftBg?.alpha ?? 0);
+              if (bgAlpha > 0.1) {
+                const pulse = 0.5 + 0.5 * Math.sin(this.elapsed * 1.15);
+                const gx = isMenu ? width * 0.799 : width * 0.78;
+                const gy = isMenu ? height * 0.42 : height * 0.36;
+                const tint = isTerrace ? 0xf87171 : 0xf5d08a;
+                const baseA = (0.012 + pulse * 0.022) * bgAlpha;
+                for (let step = 5; step >= 1; step--) {
+                  const ratio = step / 5;
+                  this.grailBeamGlow.fillStyle(tint, baseA * (1.2 - ratio * 0.7));
+                  this.grailBeamGlow.fillEllipse(gx, gy, width * 0.045 * ratio, height * 0.18 * ratio);
+                }
               }
             }
           }
@@ -530,39 +536,19 @@ export function PeripheralPhaserStage({
             }
           }
 
-          // Cathedral floor magic circle rotation & contract expansion (non-menu routes only)
+          // Floor magic circle rotation (cathedral hall & moonlit terrace draft/loading)
           if (this.circleWrapper && this.circleOuter && this.circleInner) {
-            const circleTargetAlpha = isMenu ? 0 : isContract ? 0.95 : 0.62;
+            const circleTargetAlpha = isMenu ? 0 : isTerrace ? 0.56 : 0.62;
             this.circleWrapper.alpha = Phaser.Math.Linear(this.circleWrapper.alpha, circleTargetAlpha, lerpRate);
             if (!staticMode && circleTargetAlpha > 0) {
-              const rotMul = isContract ? 2.4 : 1;
-              this.circleOuter.rotation += dt * 0.16 * rotMul;
-              this.circleInner.rotation -= dt * 0.28 * rotMul;
+              const rotMul = cur.route === 'loading' ? 1.55 : cur.draftStep === 'servant' ? 1.25 : 1;
+              this.circleOuter.rotation += dt * 0.14 * rotMul;
+              this.circleInner.rotation -= dt * 0.24 * rotMul;
             }
-            const baseScale = Math.min(width / 1280, 1.35) * (isContract ? 1.18 : 1);
-            const cy = isContract ? height * 0.66 : height * 0.78;
-            this.circleWrapper.setPosition(width * 0.5, cy).setScale(baseScale, baseScale * 0.34);
-          }
-
-          // P5 Contract ritual luminous link beam & crimson flash
-          if (this.contractFx) {
-            this.contractFx.clear();
-            if (isContract && (cur.contractPhase === 'linked' || cur.contractPhase === 'complete')) {
-              const pulse = staticMode ? 0.8 : 0.6 + Math.sin(this.elapsed * 5) * 0.25;
-              const y = height * 0.44;
-              this.contractFx.lineStyle(3, 0xf4d892, pulse);
-              this.contractFx.beginPath();
-              this.contractFx.moveTo(width * 0.32, y);
-              this.contractFx.lineTo(width * 0.68, y);
-              this.contractFx.strokePath();
-              this.contractFx.lineStyle(8, 0xef4444, pulse * 0.35);
-              this.contractFx.beginPath();
-              this.contractFx.moveTo(width * 0.32, y);
-              this.contractFx.lineTo(width * 0.68, y);
-              this.contractFx.strokePath();
-              this.contractFx.fillStyle(0xfef3c7, pulse);
-              this.contractFx.fillCircle(width * 0.5, y, cur.contractPhase === 'complete' ? 14 : 9);
-            }
+            const baseScale = Math.min(width / 1280, 1.35) * (isTerrace ? 0.94 : 1);
+            const cx = isTerrace ? width * 0.36 : width * 0.5;
+            const cy = isTerrace ? height * 0.81 : height * 0.78;
+            this.circleWrapper.setPosition(cx, cy).setScale(baseScale, baseScale * 0.32);
           }
 
           // Calm wind-drifting embers / mana stardust (disabled in reduceMotion)
