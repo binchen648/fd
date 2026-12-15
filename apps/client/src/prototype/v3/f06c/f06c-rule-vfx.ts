@@ -59,6 +59,32 @@ export type F06CRuleVfxPulse =
       defaultDurationMs: number;
       id: string;
       cardInstanceId: string;
+    }
+  | {
+      kind: 'location_move_arc';
+      level: 'L1';
+      defaultDurationMs: number;
+      id: string;
+      fromLocationId: string;
+      toLocationId: string;
+      actorName: string;
+    }
+  | {
+      kind: 'situation_event_flip';
+      level: 'L1';
+      defaultDurationMs: number;
+      id: string;
+      anchorSelector: string;
+      labelZh: string;
+    }
+  | {
+      kind: 'battle_victory_crown';
+      level: 'L2';
+      defaultDurationMs: number;
+      id: string;
+      winnerPlayerIds: readonly string[];
+      locationId?: string;
+      labelZh: string;
     };
 
 const MAX_SEEN_IDS = 256;

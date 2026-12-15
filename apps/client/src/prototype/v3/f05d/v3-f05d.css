@@ -1519,3 +1519,15 @@
   max-height: 70vh;
   overflow-y: auto;
 }
+
+
+.v3-f05d-pile-btn.is-special-deck {
+  border-color: rgba(244, 216, 146, 0.62);
+  background: linear-gradient(135deg, rgba(127, 29, 29, 0.42), rgba(24, 18, 36, 0.88));
+  color: #fde68a;
+}
+
+.v3-f05d-pile-btn.is-special-deck:hover {
+  border-color: #fef08a;
+  background: linear-gradient(135deg, rgba(153, 27, 27, 0.56), rgba(36, 24, 48, 0.94));
+}

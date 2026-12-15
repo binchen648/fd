@@ -3,6 +3,7 @@ import contentLibrary from '../../../../data/generated/fd-playtest-v1.content-li
 import type { MatchRoomProjection } from '@fd/rules/match-room';
 import { inspectableTemporaryAttack } from './temporary-attack-face';
 import { resolveBasicAttackFace, resolveCardImageUrl } from './fd-asset-registry';
+import { buildMasterSpecialDeckView } from './master-special-deck';
 import type { ClientAvailableAction, InspectableCard, PlaytestClientFixture } from './playtest-fixture-loader';
 
 type PublishedCardFace = {
@@ -46,6 +47,8 @@ function cardTypeLabel(zone: string): string {
   if (zone === 'field') return '场上牌';
   if (zone === 'attack_area') return '攻击区';
   if (zone === 'discard') return '弃牌';
+  if (zone === 'definition_side_hand') return '御主侧手牌';
+  if (zone === 'definition_side_discard') return '御主侧弃牌';
   return zone;
 }
 
@@ -230,7 +233,15 @@ export function projectRemoteRoomFixture(projection: MatchRoomProjection): Playt
     self: {
       masterName: match.view.players.find((player) => player.id === viewerId)?.masterCardId ?? '观战',
       servantName: match.view.players.find((player) => player.id === viewerId)?.servantPackage?.name ?? '远程房间',
-      deck: { size: 0, attributeCounts: { strength: 0, agility: 0, magecraft: 0, special: 0 }, entries: [] },
+      deck: (() => {
+        const selfPlayer = match.view.players.find((player) => player.id === viewerId);
+        return {
+          size: selfPlayer?.deckCount ?? 0,
+          ...(typeof selfPlayer?.deckCount === 'number' ? { remaining: selfPlayer.deckCount } : {}),
+          attributeCounts: { strength: 0, agility: 0, magecraft: 0, special: 0 },
+          entries: [],
+        };
+      })(),
       hand: match.view.cards.filter((card) => card.ownerPlayerId === viewerId && card.zone === 'hand').map((card) => card.instanceId),
       stagedAttackArea: match.view.stagedAttacks?.find((entry) => entry.playerId === viewerId)?.cards.map((card) => card.cardInstanceId) ?? [],
       stagedAttackEntries: match.view.stagedAttacks?.find((entry) => entry.playerId === viewerId)?.cards.map((card) => ({ cardInstanceId: card.cardInstanceId, faceDown: Boolean(card.faceDown), ...(card.slotKind ? { slotKind: card.slotKind } : {}) })) ?? [],
@@ -243,6 +254,22 @@ export function projectRemoteRoomFixture(projection: MatchRoomProjection): Playt
       masterSkills: [],
       commandSpells: match.view.cards.filter((card) => card.ownerPlayerId === viewerId && card.zone === 'skill' && (card.definitionId ?? '').includes('command-spell')).map((card) => card.instanceId),
       ascensionSkills: [],
+      ...(() => {
+        const selfPlayer = match.view.players.find((player) => player.id === viewerId);
+        const selfMasterId = selfPlayer?.masterCardId;
+        const projectedSpecialDecks =
+          (match.view as { specialDecks?: import('./master-special-deck').ProjectedSpecialDeckSummaryLike[] })
+            .specialDecks ??
+          (selfPlayer as { specialDecks?: import('./master-special-deck').ProjectedSpecialDeckSummaryLike[] } | undefined)
+            ?.specialDecks;
+        const specialDeck = buildMasterSpecialDeckView({
+          masterId: selfMasterId,
+          viewerId,
+          visibleCards: match.view.cards,
+          projectedSpecialDecks,
+        });
+        return specialDeck ? { masterSpecialDeck: specialDeck } : {};
+      })(),
     },
     cards,
     publicCardIds,

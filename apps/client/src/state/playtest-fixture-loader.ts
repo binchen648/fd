@@ -1,4 +1,5 @@
 import type { MatchClientState } from '@fd/rules/match-session';
+import type { MasterSpecialDeckView } from './master-special-deck';
 type StandardMatchOutcome = NonNullable<MatchClientState['outcome']>;
 type AbilityView = MatchClientState['view'];
 type AbilityViewCard = AbilityView['cards'][number];
@@ -223,6 +224,7 @@ export interface PlaytestClientFixture {
     masterImageUrl?: string;
     servantImageUrl?: string;
     servantDeckGuideCardId?: string;
+    masterSpecialDeck?: MasterSpecialDeckView;
   };
   cards: InspectableCard[];
   publicCardIds: string[];

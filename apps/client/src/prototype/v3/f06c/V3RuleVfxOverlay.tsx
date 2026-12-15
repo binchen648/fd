@@ -45,6 +45,22 @@ function resolvePulseBoxes(pulse: F06CRuleVfxPulse): AnchoredBox[] {
       (pulse.actorPlayerId ? measureAnchor(`[data-vfx-anchor="player:${pulse.actorPlayerId}"]`) : null);
     return box ? [box] : [];
   }
+  if (pulse.kind === 'location_move_arc') {
+    const fromBox = measureAnchor(`[data-vfx-anchor="location:${pulse.fromLocationId}"]`);
+    const toBox = measureAnchor(`[data-vfx-anchor="location:${pulse.toLocationId}"]`);
+    return fromBox && toBox ? [fromBox, toBox] : toBox ? [toBox] : [];
+  }
+  if (pulse.kind === 'situation_event_flip') {
+    const box = measureAnchor(pulse.anchorSelector);
+    return box ? [box] : [];
+  }
+  if (pulse.kind === 'battle_victory_crown') {
+    const seatBoxes = pulse.winnerPlayerIds
+      .map((pid) => measureAnchor(`[data-vfx-anchor="player:${pid}"]`))
+      .filter((b): b is AnchoredBox => b !== null);
+    const locBox = pulse.locationId ? measureAnchor(`[data-vfx-anchor="location:${pulse.locationId}"]`) : null;
+    return locBox ? [...seatBoxes, locBox] : seatBoxes;
+  }
   return [];
 }
 
@@ -67,18 +83,30 @@ export function V3RuleVfxOverlay({
 }) {
   const [items, setItems] = useState<ActiveOverlayItem[]>([]);
   const timersRef = useRef<Set<number>>(new Set());
+  const seenPulseIdsRef = useRef<Set<string>>(new Set());
 
   // Flush immediately on reset / perspective switch / restore
   useEffect(() => {
     for (const tid of timersRef.current) window.clearTimeout(tid);
     timersRef.current.clear();
+    seenPulseIdsRef.current.clear();
     setItems([]);
   }, [resetNonce]);
 
   useEffect(() => {
     if (incomingPulses.length === 0) return;
 
-    const prepared: ActiveOverlayItem[] = incomingPulses.map((pulse) => ({
+    const freshPulses = incomingPulses.filter((pulse) => !seenPulseIdsRef.current.has(pulse.id));
+    if (freshPulses.length === 0) return;
+    for (const pulse of freshPulses) {
+      seenPulseIdsRef.current.add(pulse.id);
+    }
+    if (seenPulseIdsRef.current.size > 200) {
+      const keep = [...seenPulseIdsRef.current].slice(-120);
+      seenPulseIdsRef.current = new Set(keep);
+    }
+
+    const prepared: ActiveOverlayItem[] = freshPulses.map((pulse) => ({
       pulse,
       boxes: resolvePulseBoxes(pulse),
     }));
@@ -222,6 +250,74 @@ export function V3RuleVfxOverlay({
               }}
             >
               <span className="v3-f06c-exhausted-stamp__seal">已封印</span>
+            </div>
+          ));
+        }
+
+        if (pulse.kind === 'location_move_arc' && boxes.length >= 2) {
+          const from = boxes[0]!;
+          const to = boxes[1]!;
+          const x1 = from.left + from.width / 2;
+          const y1 = from.top + from.height / 2;
+          const x2 = to.left + to.width / 2;
+          const y2 = to.top + to.height / 2;
+          const cx = (x1 + x2) / 2;
+          const cy = Math.min(y1, y2) - 48;
+          return (
+            <div key={pulse.id} className="v3-f06c-move-arc-wrap" data-f06c-vfx="location_move_arc">
+              <svg className="v3-f06c-move-arc-svg" width="100%" height="100%">
+                <path
+                  d={`M ${x1} ${y1} Q ${cx} ${cy} ${x2} ${y2}`}
+                  fill="none"
+                  className="v3-f06c-move-arc-path"
+                />
+                <circle cx={x2} cy={y2} r={14} className="v3-f06c-move-arc-ripple" />
+              </svg>
+              <span
+                className="v3-f06c-move-arc-label"
+                style={{ left: `${cx}px`, top: `${Math.max(16, cy - 10)}px` }}
+              >
+                {pulse.actorName} 移动
+              </span>
+            </div>
+          );
+        }
+
+        if (pulse.kind === 'situation_event_flip') {
+          if (boxes.length === 0) {
+            return (
+              <div
+                key={pulse.id}
+                className="v3-f06c-phase-banner is-situation-flip"
+                data-f06c-vfx="situation_event_flip"
+              >
+                <span>✦ {pulse.labelZh}</span>
+              </div>
+            );
+          }
+          return boxes.map((box, idx) => (
+            <div
+              key={`${pulse.id}:${idx}`}
+              className="v3-f06c-situation-flip"
+              data-f06c-vfx="situation_event_flip"
+              style={{ left: box.left, top: box.top, width: box.width, height: box.height }}
+            >
+              <span className="v3-f06c-situation-flip__sheen" />
+              <span className="v3-f06c-seat-stamp__tag is-victory">✦ {pulse.labelZh}</span>
+            </div>
+          ));
+        }
+
+        if (pulse.kind === 'battle_victory_crown') {
+          return boxes.map((box, idx) => (
+            <div
+              key={`${pulse.id}:${idx}`}
+              className="v3-f06c-seat-stamp is-victory"
+              data-f06c-vfx="battle_victory_crown"
+              style={{ left: box.left, top: box.top, width: box.width, height: box.height }}
+            >
+              <span className="v3-f06c-victory-ring" />
+              <span className="v3-f06c-seat-stamp__tag is-victory">✦ {pulse.labelZh}</span>
             </div>
           ));
         }

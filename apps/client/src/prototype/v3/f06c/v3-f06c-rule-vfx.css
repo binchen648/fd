@@ -173,3 +173,111 @@
     animation: none !important;
   }
 }
+
+
+/* Cross-location Movement Arc */
+.v3-f06c-move-arc-wrap {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
+
+.v3-f06c-move-arc-svg {
+  position: fixed;
+  inset: 0;
+  overflow: visible;
+}
+
+.v3-f06c-move-arc-path {
+  stroke: #7dd3fc;
+  stroke-width: 2.6;
+  stroke-dasharray: 260;
+  stroke-dashoffset: 260;
+  filter: drop-shadow(0 0 6px rgba(56, 189, 248, 0.72));
+  animation: v3F06cArcDraw 340ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.v3-f06c-move-arc-ripple {
+  fill: none;
+  stroke: #f4d892;
+  stroke-width: 2;
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: v3F06cRipple 360ms ease-out 120ms forwards;
+}
+
+.v3-f06c-move-arc-label {
+  position: fixed;
+  transform: translate(-50%, -50%);
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #e0f2fe;
+  background: rgba(7, 15, 30, 0.88);
+  border: 1px solid rgba(56, 189, 248, 0.55);
+  white-space: nowrap;
+}
+
+@keyframes v3F06cArcDraw {
+  0% { stroke-dashoffset: 260; opacity: 0.95; }
+  75% { stroke-dashoffset: 0; opacity: 0.95; }
+  100% { stroke-dashoffset: 0; opacity: 0; }
+}
+
+@keyframes v3F06cRipple {
+  0% { opacity: 0.9; transform: scale(0.4); }
+  100% { opacity: 0; transform: scale(2.1); }
+}
+
+/* Situation / Event Card Reveal Flip Sheen */
+.v3-f06c-situation-flip {
+  position: fixed;
+  border-radius: 8px;
+  border: 1.5px solid rgba(244, 216, 146, 0.88);
+  box-shadow: 0 0 22px rgba(212, 175, 55, 0.45);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  animation: v3F06cFlipReveal 420ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.v3-f06c-situation-flip__sheen {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(115deg, transparent 25%, rgba(254, 243, 199, 0.48) 50%, transparent 75%);
+  animation: v3F06cSheenSlide 420ms ease-out forwards;
+}
+
+@keyframes v3F06cFlipReveal {
+  0% { opacity: 0; transform: scale(0.95); }
+  25% { opacity: 1; transform: scale(1.02); }
+  100% { opacity: 0; transform: scale(1); }
+}
+
+@keyframes v3F06cSheenSlide {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(120%); }
+}
+
+/* Battle Settlement Victory Crest */
+.v3-f06c-seat-stamp.is-victory {
+  border-color: rgba(244, 216, 146, 0.95);
+  box-shadow: 0 0 26px rgba(212, 175, 55, 0.55);
+}
+
+.v3-f06c-seat-stamp__tag.is-victory {
+  background: linear-gradient(135deg, rgba(244, 216, 146, 0.96), rgba(180, 130, 38, 0.96));
+  color: #090d16;
+  border-color: #fef3c7;
+}
+
+.v3-f06c-victory-ring {
+  position: absolute;
+  inset: -4px;
+  border-radius: inherit;
+  border: 2px solid rgba(254, 240, 138, 0.85);
+  animation: v3F06cRipple 520ms ease-out forwards;
+}
