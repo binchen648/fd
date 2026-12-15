@@ -5,9 +5,12 @@ import { WebSocket, WebSocketServer, type RawData } from 'ws';
 import { RoomStore } from './room-store';
 import {
   createMatchRoomHub,
+  DEFAULT_EVENT_POOL_ID,
+  listMatchEventPools,
   resolveMatchRoomId,
   type ClientRoomMessage,
   type CreateRoomHttpRequest,
+  type EventPoolsHttpResponse,
   type JoinRoomHttpRequest,
   type MatchRoomHub,
   type MatchRoom,
@@ -32,6 +35,137 @@ export interface MatchServerHandle {
   close(): Promise<void>;
 }
 
+function deepEqualJsonValue(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) return true;
+  if (typeof a !== 'object' || a === null || typeof b !== 'object' || b === null) return false;
+  if (Array.isArray(a)) {
+    if (!Array.isArray(b) || a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i++) {
+      if (!deepEqualJsonValue(a[i], b[i])) return false;
+    }
+    return true;
+  }
+  if (Array.isArray(b)) return false;
+  const recA = a as Record<string, unknown>;
+  const recB = b as Record<string, unknown>;
+  const keysA = Object.keys(recA);
+  const keysB = Object.keys(recB);
+  if (keysA.length !== keysB.length) return false;
+  for (let i = 0; i < keysA.length; i++) {
+    const key = keysA[i]!;
+    if (key !== keysB[i] || !deepEqualJsonValue(recA[key], recB[key])) return false;
+  }
+  return true;
+}
+
+function skipUtf8JsonString(buf: Buffer, startQuote: number): number {
+  let i = startQuote + 1;
+  while (i < buf.length) {
+    const ch = buf[i]!;
+    if (ch === 92 /* \ */) {
+      i += 2;
+      continue;
+    }
+    if (ch === 34 /* " */) return i + 1;
+    i++;
+  }
+  return -1;
+}
+
+const REPLAY_SNAPSHOTS_MARKER_BUF = Buffer.from('"replaySnapshots":', 'utf8');
+const REPLAY_SNAPSHOTS_SENTINEL = '__fd_replay_snapshots_sentinel__';
+const REPLAY_SNAPSHOTS_SENTINEL_BUF = Buffer.from(REPLAY_SNAPSHOTS_SENTINEL, 'utf8');
+
+function parseLargeRestoreBodyDedupingPacks(buf: Buffer): unknown {
+  const markerIdx = buf.indexOf(REPLAY_SNAPSHOTS_MARKER_BUF);
+  if (markerIdx === -1 || buf.indexOf(REPLAY_SNAPSHOTS_MARKER_BUF, markerIdx + REPLAY_SNAPSHOTS_MARKER_BUF.length) !== -1) {
+    return JSON.parse(buf.toString('utf8'));
+  }
+  let pos = markerIdx + REPLAY_SNAPSHOTS_MARKER_BUF.length;
+  while (pos < buf.length && (buf[pos] === 32 || buf[pos] === 9 || buf[pos] === 10 || buf[pos] === 13)) pos++;
+  if (buf[pos] !== 91 /* [ */) return JSON.parse(buf.toString('utf8'));
+  const arrayStart = pos;
+  pos++;
+  const elementRanges: Array<[number, number]> = [];
+  let depth = 0;
+  let elemStart = -1;
+  let arrayEnd = -1;
+  while (pos < buf.length) {
+    const ch = buf[pos]!;
+    if (ch === 34 /* " */) {
+      if (elemStart === -1) elemStart = pos;
+      const next = skipUtf8JsonString(buf, pos);
+      if (next === -1) return JSON.parse(buf.toString('utf8'));
+      pos = next;
+      continue;
+    }
+    if (ch === 123 /* { */ || ch === 91 /* [ */) {
+      if (elemStart === -1) elemStart = pos;
+      depth++;
+      pos++;
+      continue;
+    }
+    if (ch === 125 /* } */) {
+      depth--;
+      if (depth < 0) return JSON.parse(buf.toString('utf8'));
+      pos++;
+      continue;
+    }
+    if (ch === 93 /* ] */) {
+      if (depth === 0) {
+        if (elemStart === -1 && elementRanges.length > 0) return JSON.parse(buf.toString('utf8'));
+        if (elemStart !== -1) elementRanges.push([elemStart, pos]);
+        arrayEnd = pos;
+        break;
+      }
+      depth--;
+      pos++;
+      continue;
+    }
+    if (ch === 44 /* , */ && depth === 0) {
+      if (elemStart === -1) return JSON.parse(buf.toString('utf8'));
+      elementRanges.push([elemStart, pos]);
+      elemStart = -1;
+      pos++;
+      continue;
+    }
+    if (elemStart === -1 && ch !== 32 && ch !== 9 && ch !== 10 && ch !== 13) {
+      elemStart = pos;
+    }
+    pos++;
+  }
+  if (arrayEnd === -1 || elementRanges.length < 2) return JSON.parse(buf.toString('utf8'));
+  if (buf.indexOf(REPLAY_SNAPSHOTS_SENTINEL_BUF) !== -1) return JSON.parse(buf.toString('utf8'));
+  const outer = JSON.parse(
+    buf.subarray(0, arrayStart).toString('utf8') +
+      JSON.stringify(REPLAY_SNAPSHOTS_SENTINEL) +
+      buf.subarray(arrayEnd + 1).toString('utf8'),
+  ) as {
+    snapshot?: { session?: { replaySnapshots?: unknown } };
+  };
+  if (outer?.snapshot?.session?.replaySnapshots !== REPLAY_SNAPSHOTS_SENTINEL) {
+    return JSON.parse(buf.toString('utf8'));
+  }
+  const target: unknown[] = [];
+  outer.snapshot.session.replaySnapshots = target;
+  let lastPack: unknown;
+  for (const [start, end] of elementRanges) {
+    const item = JSON.parse(buf.subarray(start, end).toString('utf8')) as {
+      state?: { abilityRuntime?: { pack?: unknown } };
+    };
+    const pack = item?.state?.abilityRuntime?.pack;
+    if (pack && typeof pack === 'object' && !Array.isArray(pack)) {
+      if (lastPack !== undefined && deepEqualJsonValue(pack, lastPack)) {
+        item.state!.abilityRuntime!.pack = lastPack;
+      } else {
+        lastPack = pack;
+      }
+    }
+    target.push(item);
+  }
+  return outer;
+}
+
 function readBody(request: IncomingMessage): Promise<unknown> {
   return new Promise((resolve, reject) => {
     const chunks: Buffer[] = [];
@@ -42,7 +176,9 @@ function readBody(request: IncomingMessage): Promise<unknown> {
         return;
       }
       try {
-        resolve(JSON.parse(Buffer.concat(chunks).toString('utf8')) as unknown);
+        const buf = chunks.length === 1 ? chunks[0]! : Buffer.concat(chunks);
+        chunks.length = 0;
+        resolve(buf.byteLength > 1_000_000 ? parseLargeRestoreBodyDedupingPacks(buf) : JSON.parse(buf.toString('utf8')) as unknown);
       } catch (error) {
         reject(error);
       }
@@ -137,12 +273,17 @@ export function createMatchServer(input: { hub?: MatchRoomHub; stateFile?: strin
         sendJson(response, 200, { rooms: hub.listRooms() });
         return;
       }
+      if (request.method === 'GET' && requestUrl.pathname === '/event-pools') {
+        sendJson(response,200,{defaultEventPoolId:DEFAULT_EVENT_POOL_ID,eventPools:listMatchEventPools()} satisfies EventPoolsHttpResponse);
+        return;
+      }
       if (request.method === 'POST' && requestUrl.pathname === '/rooms') {
         const body = await readBody(request) as CreateRoomHttpRequest;
         assertStorage();
         const projection = hub.createRoom({
           roomId: resolveMatchRoomId(body),
           seed: body.seed ?? randomInt(1, 2 ** 32),
+          ...(body.eventPoolId !== undefined ? { eventPoolId: body.eventPoolId } : {}),
           ...(body.roomName ? { roomName: body.roomName } : {}),
           ...(body.emptySeats !== undefined ? { emptySeats: body.emptySeats } : {}),
           ...(body.hostClientId ? { hostClientId: body.hostClientId } : {}),
@@ -330,6 +471,10 @@ function handleClientMessage(hub: MatchRoomHub, roomId: string, clientId: string
   }
   if (message.type === 'client:manage_bot') {
     hub.manageBotSeat(roomId, clientId, message.action, message.seat);
+    return;
+  }
+  if (message.type === 'client:select_event_pool') {
+    hub.selectEventPool(roomId,clientId,message.eventPoolId);
     return;
   }
   if (message.type === 'client:start_draft') {

@@ -1,0 +1,132 @@
+{
+  "schemaVersion": "fd-card-authoring-v1",
+  "archiveType": "event_rule_definition_archive",
+  "id": "event.midsummer.swift_writing.rules",
+  "name": "奋笔疾书事件规则",
+  "cards": [
+    {
+      "id": "event.midsummer.swift_writing",
+      "name": "奋笔疾书",
+      "cardType": "event",
+      "printedText": "此战场的玩家获得“行动阶段：从手牌移除一张特殊基础牌，将游戏外的一张【远隔操作】加入手牌。”\n玩家无法以移动进入或离开此地点。",
+      "source": {
+        "htmPath": "chm-extract/盛夏.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-10-27_210416_737.png",
+        "imageIndex": 14,
+        "reviewedAgainstImage": true
+      },
+      "cardFace": {
+        "eventSetIds": [
+          "event-set.midsummer"
+        ],
+        "applicableLocations": [
+          "miyama_town",
+          "shinto"
+        ],
+        "printedReward": 2
+      },
+      "playTiming": {},
+      "playRequirements": [],
+      "abilities": [
+        {
+          "id": "event.midsummer.swift_writing.no-movement-enter-or-leave",
+          "kind": "passive",
+          "printedClause": "玩家无法以移动进入或离开此地点。",
+          "activation": {
+            "trigger": "while_active",
+            "eventController": "event_player"
+          },
+          "conditions": [],
+          "targets": [],
+          "ruleModifiers": [
+            {
+              "id": "event.midsummer.swift_writing.no-movement-enter-or-leave.modifier",
+              "rule": "enter_or_leave_current_battlefield",
+              "operation": "forbid",
+              "scope": {
+                "subject": "all_players"
+              }
+            }
+          ],
+          "lifecycle": {
+            "duration": "while_card_active",
+            "cleanup": "when_card_leaves_active_area"
+          },
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "event.midsummer.swift_writing.exchange-special-basic-for-preparation",
+          "kind": "phase_action",
+          "printedClause": "此战场的玩家获得“行动阶段：从手牌移除一张特殊基础牌，将游戏外的一张【远隔操作】加入手牌。”",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window",
+            "trigger": "controller_action_window",
+            "eventController": "event_player"
+          },
+          "conditions": [],
+          "targets": [
+            {
+              "id": "special_basic_hand",
+              "type": "card_instance",
+              "selection": "manual",
+              "visibility": "private_to_controller",
+              "scope": {
+                "zone": "hand",
+                "owner": "controller",
+                "controller": "self"
+              },
+              "count": {
+                "min": 1,
+                "max": 1
+              },
+              "constraints": [
+                {
+                  "type": "not",
+                  "condition": {
+                    "type": "not_card_type",
+                    "cardType": "basic_attack"
+                  }
+                },
+                {
+                  "type": "has_attribute",
+                  "attribute": "特殊"
+                }
+              ]
+            }
+          ],
+          "effects": [
+            {
+              "type": "move_card",
+              "target": "special_basic_hand",
+              "to": {
+                "zone": "removed_from_game"
+              }
+            }
+          ],
+          "creates": [
+            {
+              "type": "create_card",
+              "cardId": "basic.preparation",
+              "count": 1,
+              "to": {
+                "zone": "hand"
+              }
+            }
+          ],
+          "cost": [],
+          "limit": {
+            "type": "per_round",
+            "uses": 1,
+            "scope": "this_card"
+          },
+          "execution": {
+            "mode": "automatic"
+          }
+        }
+      ]
+    }
+  ]
+}

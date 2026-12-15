@@ -1,4 +1,11 @@
+import { effectiveCardDefinition } from './temporary-attacks';
+import { BLUE_MAGIC, BLUE_MAGIC_POWER, CORE_INTRUSION, CORE_POWER, isActiveExactEvent } from './event-reward-routing';
 import { civilizationRuin } from './altera-tear';
+import { groupedAt } from './moon-merge';
+import { dropWitchEventBoost, hasWitchEventBoost, witchPaidPowerSpec } from './witch-paid-event-power';
+import { hasCurrentRoundAttackEntry } from './attack-entry-facts';
+import { moonEventEffectLocation } from './moon-event-locality';
+import { situationById } from '../core/match-situations';
 import type { GameState, EventDiscardState, EventPlacementState } from '../schema/game';
 import type { LocationId } from '../schema/location';
 import { getEnabledLocations } from '../core/map-engine';
@@ -202,6 +209,18 @@ function removeResolvedSources(state: GameState, resolved: ResolvedEventCandidat
   for (const entry of descending('event_battlefield')) state.eventPlacements.splice(entry.index, 1);
 }
 
+export const TURNING_FORTUNE_EVENT = 'event.moon_holy_grail.turning_fortune';
+export const TURNING_FORTUNE_ACTION = TURNING_FORTUNE_EVENT + '.draw-discard-matching-power';
+export const fortuneUseKey = (id: string, playerId: string) => 'neutral-fortune-use:' + id + ':' + playerId;
+export const fortunePowerKey = (id: string, playerId: string) => 'neutral-fortune-power:' + id + ':' + playerId;
+const fortuneAttributes = [['力量'], ['敏捷','迅捷'], ['魔术'], ['宝具']] as const;
+export function fortuneAttributeMask(tags: readonly string[]): number {
+  return fortuneAttributes.reduce((mask, aliases, index) =>
+    aliases.some(tag => tags.includes(tag)) ? mask | (1 << index) : mask, 0);
+}
+
+export const neutralEntryReceiptPrefix = (instanceId: string) => 'neutral-first-entry:' + instanceId + ':';
+
 export function moveEventRuleCandidates(
   state: GameState,
   pack: AbilityDefinitionPack,
@@ -222,6 +241,9 @@ export function moveEventRuleCandidates(
   for (const [resolvedIndex, entry] of resolved.entries()) {
     const source = entry.candidate;
     const prior = entry.placement;
+    if (source.zone==='event_battlefield' && source.ruleInstanceId &&
+        (destination!=='event_battlefield'||source.locationId!==battlefieldLocations[resolvedIndex]||options.visibility==='hidden_until_trigger'))
+      dropWitchEventBoost(state,{placement:source.ruleInstanceId});
     const metadata = eventMetadata(pack, source.eventCardId);
     if (destination === 'event_deck') {
       state.eventDeck ??= [];
@@ -247,6 +269,18 @@ export function moveEventRuleCandidates(
       continue;
     }
     const ruleInstanceId = source.ruleInstanceId ?? (pack.eventRules?.[source.eventCardId] ? allocateRuleInstanceId(state) : undefined);
+    if (source.zone !== 'event_battlefield' && source.ruleInstanceId) {
+      const receipts = runtime(state).abilityUsage;
+      const prefix = neutralEntryReceiptPrefix(source.ruleInstanceId);
+      for (const key of Object.keys(receipts)) if (key.startsWith(prefix) || key.startsWith(fortuneUseKey(source.ruleInstanceId,'')) ||
+        key.startsWith(fortunePowerKey(source.ruleInstanceId,''))) delete receipts[key];
+    }
+    if (source.eventCardId===TURNING_FORTUNE_EVENT && source.ruleInstanceId && source.zone==='event_battlefield' &&
+        (source.locationId!==battlefieldLocations[resolvedIndex] || options.visibility==='hidden_until_trigger')) {
+      const receipts=runtime(state).abilityUsage;
+      const prefix=fortunePowerKey(source.ruleInstanceId,'');
+      for(const key of Object.keys(receipts)) if(key.startsWith(prefix)) delete receipts[key];
+    }
     const controllerId = options.ruleControllerPlayerId ?? source.ruleControllerPlayerId;
     state.eventPlacements.push({
       eventCardId: source.eventCardId,
@@ -283,6 +317,334 @@ export function moveEventRuleCandidate(
   options: MoveEventRuleOptions = {},
 ): EventRuleCandidate {
   return moveEventRuleCandidates(state, pack, [token], destination, options)[0]!;
+}
+
+
+/** Interpret only the supported continuous neutral power shapes on live physical attacks. */
+export function neutralEventPowerAdds(state: GameState, placement: EventPlacementState, playerId: string,
+  attacks: ReadonlyArray<{ instanceId: string; tags: readonly string[] }>, includeTotal: boolean, manaCost: (id:string)=>number,
+): Array<{ modifierId: string; amount: number; instanceId?: string }> {
+  const runtime = state.abilityRuntime;
+  if (!runtime || placement.visibility.scope !== 'public' || placement.battleModifiers?.length || !attacks.length) return [];
+  const definition = runtime.pack.eventRules?.[placement.eventCardId];
+  if (definition?.cardType !== 'event' || definition.mode !== 'automatic') return [];
+
+  const asNode = (value: unknown): Record<string, unknown> =>
+    value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
+  const exact = (value: Record<string, unknown>, ...keys: string[]) =>
+    Object.keys(value).length === keys.length && keys.every(key => Object.prototype.hasOwnProperty.call(value,key));
+  const canonical = (tag: string) => tag === '迅捷' ? '敏捷' : tag;
+  const matchesAttribute = (tags: readonly string[], value: unknown): boolean => {
+    const filter = asNode(value);
+    if (filter.type === 'has_attribute' && exact(filter, 'type','attribute') &&
+        typeof filter.attribute === 'string') return tags.some(tag => canonical(tag) === canonical(filter.attribute as string));
+    if (filter.type !== 'or' || !exact(filter,'type','conditions') ||
+        !Array.isArray(filter.conditions) || !filter.conditions.length) return false;
+    const attributes = filter.conditions.map(asNode);
+    return attributes.every(node => node.type === 'has_attribute' && exact(node,'type','attribute') &&
+      typeof node.attribute === 'string') && attributes.some(node => matchesAttribute(tags,node));
+  };
+  const passesAttackCount = (value: unknown): boolean => {
+    const condition = asNode(value), count = asNode(condition.left);
+    if (condition.type !== 'gt' || !exact(condition,'type','left','right') ||
+        (condition.right !== 0 && condition.right !== 1) ||
+        count.op !== 'count_cards' || count.scope !== 'public_board' || count.controller !== 'self' ||
+        !exact(count,'op','scope','controller','constraints') ||
+        !Array.isArray(count.constraints) || count.constraints.length !== 4) return false;
+    const [attack, active, zone, filter] = count.constraints.map(asNode);
+    return attack?.type === 'is_attack' && exact(attack,'type') &&
+      active?.type === 'card_active' && exact(active,'type') &&
+      zone?.type === 'in_zone' && zone.zone === 'attack_area' && exact(zone,'type','zone') &&
+      attacks.filter(card => matchesAttribute(card.tags,filter)).length > condition.right;
+  };
+
+  const printedMana = state.currentSituationCardId ? situationById.get(state.currentSituationCardId)?.mana : undefined;
+  const positiveSituation = typeof printedMana === 'number' && printedMana > 0;
+  const out = new Map<string,{ modifierId:string; amount:number; instanceId?:string }>();
+  const witchPaid=witchPaidPowerSpec(definition);
+  const core=definition.abilities.find(a=>a.id===CORE_INTRUSION+'.basic-attack-power-plus-two');
+  if(isActiveExactEvent(state,placement,CORE_INTRUSION)&&core?.kind==='passive'&&core.ruleModifiers[0]?.id===CORE_POWER&&
+      core.ruleModifiers[0]?.value===2) for(const attack of attacks){
+    if(effectiveCardDefinition(state,attack.instanceId)?.cardType==='basic_attack')
+      out.set(JSON.stringify([CORE_POWER,attack.instanceId]),{modifierId:CORE_POWER,amount:2,instanceId:attack.instanceId});
+  }
+  if(isActiveExactEvent(state,placement,BLUE_MAGIC)) for(const attack of attacks) {
+    if(manaCost(attack.instanceId)>=4) out.set(JSON.stringify([BLUE_MAGIC_POWER,attack.instanceId]),
+      {modifierId:BLUE_MAGIC_POWER,amount:2,instanceId:attack.instanceId});
+  }
+  if (placement.eventCardId === TURNING_FORTUNE_EVENT && placement.ruleInstanceId &&
+      definition.abilities.some(ability => ability.id === TURNING_FORTUNE_ACTION)) {
+    const id = placement.ruleInstanceId;
+    const mask = runtime.abilityUsage[fortunePowerKey(id,playerId)] ?? 0;
+    if (runtime.abilityUsage[fortuneUseKey(id,playerId)] === state.round.roundNumber && mask > 0 && mask <= 15) {
+      for (const attack of attacks) if (mask & fortuneAttributeMask(attack.tags)) {
+        const row = { modifierId:TURNING_FORTUNE_ACTION, amount:2, instanceId:attack.instanceId };
+        out.set(JSON.stringify([row.modifierId,row.instanceId]),row);
+      }
+    }
+  }
+  for (const ability of definition.abilities) {
+    if (ability.kind !== 'passive' || ability.execution.mode !== 'automatic' ||
+        ability.activation.trigger !== 'while_active' ||
+        ability.activation.eventController !== 'event_player' || Object.keys(ability.activation).length !== 2 ||
+        ability.targets.length || ability.cost.length || ability.effects.length || ability.creates.length ||
+        ability.bindings?.length || Object.keys(ability.limit).length ||
+        ability.lifecycle.duration !== 'while_card_active' || ability.lifecycle.cleanup !== 'when_card_leaves_active_area' ||
+        Object.keys(ability.lifecycle).length !== 2) continue;
+    const condition = asNode(ability.conditions[0]);
+    const revealedOnly = ability.conditions.length === 1 && condition.type === 'controller_servant_revealed' && exact(condition,'type');
+    const readsSituation = ability.conditions.length === 1 && condition.type === 'active_situation_printed_mana_positive' &&
+      (exact(condition,'type') || (exact(condition,'type','negated') && condition.negated === true));
+    const allowsAttributeRule = !ability.conditions.length ||
+      (readsSituation && (condition.negated === true ? !positiveSituation : positiveSituation));
+    for (const modifier of ability.ruleModifiers) {
+      const scope = asNode(modifier.scope);
+      if (modifier.operation !== 'add' || typeof modifier.id !== 'string' || !modifier.id ||
+          !Number.isSafeInteger(modifier.value) || scope.subject !== 'controller' ||
+          !exact(asNode(modifier),'id','rule','operation','value','scope')) continue;
+      const row = { modifierId:modifier.id,amount:Number(modifier.value) };
+      if (modifier.rule === 'attack.currentPower' && scope.object === 'attack_card') {
+        for (const attack of attacks) {
+          if (!ability.conditions.length && Array.isArray(scope.constraints) && scope.constraints.length === 2) {
+            const [attribute,entry]=scope.constraints.map(asNode);
+            const actual=state.cards.find(card=>card.instanceId===attack.instanceId);
+            if (!actual || actual.controllerPlayerId!==playerId || !attribute || !entry ||
+                entry.type!=='current_round_attack_entry' || !exact(entry,'type','mode') ||
+                !matchesAttribute(attack.tags,attribute)) continue;
+            const activation=entry.mode==='play_join_or_activate';
+            const supported = activation ? exact(scope,'subject','object','constraints','powerRule') &&
+              scope.powerRule==='card.manaCost' && modifier.value===0 :
+              entry.mode==='play_or_join' && exact(scope,'subject','object','constraints');
+            if (!supported || !hasCurrentRoundAttackEntry(state,actual,activation)) continue;
+            const amount=activation ? manaCost(attack.instanceId) : row.amount;
+            if (Number.isSafeInteger(amount) && amount!==0) out.set(JSON.stringify([modifier.id,attack.instanceId]),{...row,amount,instanceId:attack.instanceId});
+            continue;
+          }
+          if ((revealedOnly && exact(scope,'subject','object') && runtime.revealedServants.includes(playerId)) ||
+              (allowsAttributeRule && exact(scope,'subject','object','constraints') &&
+               Array.isArray(scope.constraints) && scope.constraints.length === 1 && matchesAttribute(attack.tags,scope.constraints[0]))) {
+            const paid=placement.ruleInstanceId && modifier.id===witchPaid?.modifierId &&
+              hasWitchEventBoost(state,placement.ruleInstanceId,playerId,attack.instanceId);
+            out.set(JSON.stringify([modifier.id,attack.instanceId]),{...row,amount:paid?3:row.amount,instanceId:attack.instanceId});
+          }
+        }
+      } else if (includeTotal && modifier.rule === 'battle.totalPower' && exact(scope,'subject') &&
+                 ability.conditions.length === 3 && ability.conditions.every(passesAttackCount)) {
+        out.set(modifier.id,row);
+      }
+    }
+  }
+  return [...out.values()];
+}
+
+/** Ignore the terrain contribution at this battle's final aggregation only. */
+export function neutralEventOmitsTerrainPower(state: GameState, placement: EventPlacementState): boolean {
+  if (placement.visibility.scope !== 'public') return false;
+  const definition = state.abilityRuntime?.pack.eventRules?.[placement.eventCardId];
+  return definition?.cardType === 'event' && definition.mode === 'automatic' && definition.abilities.some(ability => {
+    const [modifier] = ability.ruleModifiers;
+    const scope = modifier?.scope as Record<string,unknown> | undefined;
+    return ability.kind === 'passive' && ability.execution.mode === 'automatic' &&
+      ability.activation.trigger === 'while_active' && ability.activation.eventController === 'event_player' &&
+      Object.keys(ability.activation).length === 2 && !ability.conditions.length && !ability.targets.length &&
+      !ability.cost.length && !ability.effects.length && !ability.creates.length && !ability.bindings?.length &&
+      !Object.keys(ability.limit).length && ability.lifecycle.duration === 'while_card_active' &&
+      ability.lifecycle.cleanup === 'when_card_leaves_active_area' && Object.keys(ability.lifecycle).length === 2 &&
+      ability.ruleModifiers.length === 1 && modifier?.rule === 'battle.totalPower' && modifier.operation === 'ignore' &&
+      Object.keys(modifier).length === 4 && typeof modifier.id === 'string' &&
+      scope?.subject === 'controller' && scope.powerRule === 'terrain_bonus' && Object.keys(scope).length === 2;
+  });
+}
+
+function neutralStandaloneModifiers(state: GameState, placement: EventPlacementState) {
+  if (placement.visibility.scope !== 'public') return [];
+  const event = state.abilityRuntime?.pack.eventRules?.[placement.eventCardId];
+  if (event?.cardType !== 'event' || event.mode !== 'automatic') return [];
+  return event.abilities.flatMap(ability => {
+    if (ability.kind !== 'passive' || ability.execution.mode !== 'automatic' ||
+        ability.activation.trigger !== 'while_active' || ability.activation.eventController !== 'event_player' ||
+        Object.keys(ability.activation).length !== 2 || ability.conditions.length || ability.targets.length ||
+        ability.cost.length || ability.effects.length || ability.creates.length || ability.bindings?.length ||
+        Object.keys(ability.limit).length || ability.lifecycle.duration !== 'while_card_active' ||
+        ability.lifecycle.cleanup !== 'when_card_leaves_active_area' || Object.keys(ability.lifecycle).length !== 2 ||
+        ability.ruleModifiers.length !== 1) return [];
+    const modifier = ability.ruleModifiers[0]!;
+    return typeof modifier.id === 'string' ? [modifier] : [];
+  });
+}
+
+/** Live slot power only; this never changes printed data, assignment identity, or personal terrain. */
+export function neutralEventTerrainSlotAdjustment(state: GameState, location: LocationId): { addition: number; disabled: boolean } {
+  const closed = (state as GameState & {modeState?:{closedLocations?:LocationId[]}}).modeState?.closedLocations ?? [];
+  let addition = 0, disabled = false;
+  if (!state.eventPlacements.length || closed.includes(location)) return {addition,disabled};
+  for (const placement of state.eventPlacements) {
+    const origin = moonEventEffectLocation(state,placement.locationId);
+    if (closed.includes(origin) || !groupedAt(state,origin,location)) continue;
+    for (const modifier of neutralStandaloneModifiers(state,placement).filter(modifier=>modifier.rule==='battle.totalPower')) {
+      const scope = modifier.scope as Record<string,unknown> | undefined;
+      if (!scope || Object.keys(scope).length !== 3 || scope.subject !== 'controller' ||
+          scope.powerRule !== 'terrain_bonus' || scope.layer !== 'base') continue;
+      if (modifier.operation === 'ignore' && Object.keys(modifier).length === 4) disabled = true;
+      if (modifier.operation === 'add' && Object.keys(modifier).length === 5 && Number.isSafeInteger(modifier.value)) {
+        addition += Number(modifier.value);
+      }
+    }
+  }
+  return {addition,disabled};
+}
+
+export function neutralEventUnoccupiedTerrainTotalPower(state: GameState, placement: EventPlacementState):
+  Array<{modifierId:string;amount:number}> {
+  return neutralStandaloneModifiers(state,placement).filter(modifier=>modifier.rule==='battle.totalPower').flatMap(modifier=>{
+    const scope = modifier.scope as Record<string,unknown> | undefined;
+    const constraints = scope?.constraints;
+    if (modifier.operation !== 'add' || Object.keys(modifier).length !== 5 || !Number.isSafeInteger(modifier.value) ||
+        !scope || scope.subject !== 'controller' || Object.keys(scope).length !== 2 ||
+        !Array.isArray(constraints) || constraints.length !== 1 || constraints[0]?.type !== 'has_terrain' ||
+        constraints[0].value !== false || Object.keys(constraints[0]).length !== 2) return [];
+    return typeof modifier.id === 'string' ? [{modifierId:modifier.id,amount:Number(modifier.value)}] : [];
+  });
+}
+
+/** Base terrain from actual situation/event mana already received this round. */
+export function neutralEventBoardManaTerrain(state:GameState,location:LocationId,playerId:string):number {
+  const runtime=state.abilityRuntime;
+  if (!runtime || !state.eventPlacements.length) return 0;
+  const closed=(state as GameState & {modeState?:{closedLocations?:LocationId[]}}).modeState?.closedLocations ?? [];
+  if (closed.includes(location)) return 0;
+  let multiplier=0;
+  for (const placement of state.eventPlacements) {
+    const origin=moonEventEffectLocation(state,placement.locationId);
+    if (closed.includes(origin) || !groupedAt(state,origin,location)) continue;
+    for (const modifier of neutralStandaloneModifiers(state,placement).filter(modifier=>modifier.rule==='battle.totalPower')) {
+      const scope=modifier.scope as Record<string,unknown>|undefined;
+      if (modifier.operation==='add' && modifier.value===1 && Object.keys(modifier).length===5 &&
+          scope?.subject==='controller' && scope.powerRule==='board_mana_terrain_bonus' && Object.keys(scope).length===2) multiplier++;
+    }
+  }
+  if (!multiplier) return 0;
+  const mana=runtime.events.reduce((total,row)=>total+
+    (row.type==='board_mana_granted' && row.roundNumber===state.round.roundNumber && row.playerId===playerId &&
+     (row.details?.source==='situation' || row.details?.source==='event') &&
+     Number.isSafeInteger(row.delta) && Number(row.delta)>0 ? Number(row.delta) : 0),0);
+  return mana*multiplier;
+}
+
+/** Rules at the event base-power layer, independent of current-power additions. */
+export function neutralEventAttackBaseRules(state:GameState, location:LocationId):
+  Array<{id:string;op:'highest_printed_double'|'base_four_or_five_to_one'}> {
+  const closed=(state as GameState & {modeState?:{closedLocations?:LocationId[]}}).modeState?.closedLocations ?? [];
+  if (closed.includes(location)) return [];
+  return state.eventPlacements.flatMap(placement=>{
+    const origin=moonEventEffectLocation(state,placement.locationId);
+    if(closed.includes(origin)||!groupedAt(state,origin,location))return [];
+    return neutralStandaloneModifiers(state,placement).flatMap<{id:string;op:'highest_printed_double'|'base_four_or_five_to_one'}>(modifier=>{
+      const scope=modifier.scope as Record<string,unknown>|undefined;
+      const conditions=scope?.constraints;
+      if(modifier.rule!=='attack.basePower'||Object.keys(modifier).length!==5||typeof modifier.id!=='string'||
+         !scope||scope.subject!=='controller'||scope.object!=='attack_card'||Object.keys(scope).length!==3||
+         !Array.isArray(conditions)||conditions.length!==1||!conditions[0])return [];
+      const condition=conditions[0];
+      if(modifier.operation==='multiply'&&modifier.value===2&&condition.type==='highest_printed_attack_power_in_battlefield'&&
+         Object.keys(condition).length===1)return [{id:modifier.id,op:'highest_printed_double' as const}];
+      if(modifier.operation==='set'&&modifier.value===1&&condition.type==='base_attack_power_in'&&
+         Object.keys(condition).length===2&&Array.isArray(condition.value)&&condition.value.length===2&&
+         condition.value[0]===4&&condition.value[1]===5)return [{id:modifier.id,op:'base_four_or_five_to_one' as const}];
+      return [];
+    });
+  });
+}
+
+/** Existing hand/skill cost modifier payload, resolved only for its current field. */
+export function neutralEventManaCostAddition(state:GameState,loc:LocationId,zone:string):number {
+  if (zone!=='hand' && zone!=='skill') return 0;
+  const closed=(state as GameState & {modeState?:{closedLocations?:LocationId[]}}).modeState?.closedLocations ?? [];
+  if(closed.includes(loc))return 0;
+  let addition=0;
+  for(const placement of state.eventPlacements) {
+    const origin=moonEventEffectLocation(state,placement.locationId);
+    if(closed.includes(origin)||!groupedAt(state,origin,loc))continue;
+    for(const m of neutralStandaloneModifiers(state,placement)){
+      const scope=m.scope as Record<string,unknown>|undefined;
+      const zones=scope?.zone, filters=scope?.constraints;
+      if(m.rule!=='card.manaCost'||m.operation!=='add'||!Number.isSafeInteger(m.value)||Object.keys(m).length!==5||
+         !scope||scope.subject!=='controller'||scope.location!=='source_location'||Object.keys(scope).length!==4||
+         !Array.isArray(zones)||zones.length!==2||!zones.includes('hand')||!zones.includes('skill')||
+         !Array.isArray(filters)||filters.length!==1||filters[0]?.type!=='is_attack'||Object.keys(filters[0]).length!==1)continue;
+      addition+=Number(m.value);
+    }
+  }
+  return addition;
+}
+
+export function neutralEventNoActiveBasicPower(state:GameState,placement:EventPlacementState):
+  Array<{modifierId:string;amount:number}> {
+  if(placement.visibility.scope!=='public')return [];
+  const event=state.abilityRuntime?.pack.eventRules?.[placement.eventCardId];
+  if(event?.cardType!=='event'||event.mode!=='automatic')return [];
+  const rec=(v:unknown):Record<string,unknown>=>v&&typeof v==='object'&&!Array.isArray(v)?v as Record<string,unknown>:{};
+  return event.abilities.flatMap(a=>{
+    const [m]=a.ruleModifiers, scope=rec(m?.scope), comparison=rec(a.conditions[0]), count=rec(comparison.left);
+    const filters=Array.isArray(count.constraints)?count.constraints.map(rec):[];
+    const basic=rec(filters[0]?.condition);
+    if(a.kind!=='passive'||a.execution.mode!=='automatic'||a.activation.trigger!=='while_active'||
+       a.activation.eventController!=='event_player'||Object.keys(a.activation).length!==2||
+       a.targets.length||a.cost.length||a.effects.length||a.creates.length||a.bindings?.length||Object.keys(a.limit).length||
+       a.lifecycle.duration!=='while_card_active'||a.lifecycle.cleanup!=='when_card_leaves_active_area'||Object.keys(a.lifecycle).length!==2||
+       a.conditions.length!==1||comparison.type!=='lte'||comparison.right!==0||Object.keys(comparison).length!==3||
+       count.op!=='count_cards'||count.scope!=='public_board'||count.controller!=='self'||Object.keys(count).length!==4||
+       filters.length!==3||filters[0]?.type!=='not'||Object.keys(filters[0]).length!==2||
+       basic.type!=='not_card_type'||basic.cardType!=='basic_attack'||Object.keys(basic).length!==2||
+       filters[1]?.type!=='card_active'||Object.keys(filters[1]).length!==1||
+       filters[2]?.type!=='in_zone'||filters[2].zone!=='attack_area'||Object.keys(filters[2]).length!==2||
+       a.ruleModifiers.length!==1||!m||m.rule!=='battle.totalPower'||m.operation!=='add'||
+       !Number.isSafeInteger(m.value)||Object.keys(m).length!==5||typeof m.id!=='string'||
+       scope.subject!=='controller'||Object.keys(scope).length!==1)return [];
+    return [{modifierId:m.id,amount:Number(m.value)}];
+  });
+}
+
+export function neutralEventLocksMovement(state:GameState,placement:EventPlacementState):boolean {
+  return neutralStandaloneModifiers(state,placement).some(m=>{
+    const scope=m.scope as Record<string,unknown>|undefined;
+    return m.rule==='enter_or_leave_current_battlefield'&&m.operation==='forbid'&&Object.keys(m).length===4&&
+      scope?.subject==='all_players'&&Object.keys(scope).length===1;
+  });
+}
+export function neutralEventForbidsCostlessBasic(state:GameState,location:LocationId):boolean {
+  const closed=(state as GameState & {modeState?:{closedLocations?:LocationId[]}}).modeState?.closedLocations ?? [];
+  if(closed.includes(location))return false;
+  type Node = Record<string,unknown>;
+  const asNode=(v:unknown):Node=>v&&typeof v==='object'&&!Array.isArray(v)?v as Node:{};
+  return state.eventPlacements.some(placement=>{
+    const origin=moonEventEffectLocation(state,placement.locationId);
+    if(closed.includes(origin)||!groupedAt(state,origin,location))return false;
+    return neutralStandaloneModifiers(state,placement).some(m=>{
+      const scope=asNode(m.scope), constraints=Array.isArray(scope.constraints)?scope.constraints.map(asNode):[];
+      const basic=asNode(constraints[0]?.condition), paid=asNode(constraints[1]?.condition);
+      return m.rule==='play_card_attribute'&&m.operation==='forbid'&&Object.keys(m).length===4&&
+        scope.subject==='controller'&&scope.object==='attack_card'&&Object.keys(scope).length===3&&
+        constraints.length===2&&constraints.every(n=>n.type==='not'&&Object.keys(n).length===2)&&
+        basic.type==='not_card_type'&&basic.cardType==='basic_attack'&&Object.keys(basic).length===2&&
+        paid.type==='current_mana_cost_at_least'&&paid.value===1&&Object.keys(paid).length===2;
+    });
+  });
+}
+
+export function neutralEventVpLeaderGapPower(state:GameState,placement:EventPlacementState,playerId:string):
+  Array<{modifierId:string;amount:number}> {
+  const supported=neutralStandaloneModifiers(state,placement).filter(m=>{
+    const scope=m.scope as Record<string,unknown>|undefined;
+    return m.rule==='battle.totalPower'&&m.operation==='add'&&m.value===1&&Object.keys(m).length===5&&
+      scope?.subject==='controller'&&scope.powerRule==='leader_vp_gap'&&Object.keys(scope).length===2;
+  });
+  if(!supported.length)return [];
+  const player=state.players.find(p=>p.id===playerId&&p.status==='active');
+  if(!player)return [];
+  // The ranking population matches the rules' active-player victory ranking.
+  const amount=state.players.reduce((highest,p)=>p.status==='active'?Math.max(highest,p.vp):highest,player.vp)-player.vp;
+  return amount>0?supported.flatMap(m=>typeof m.id==='string'?[{modifierId:m.id,amount}]:[]):[];
 }
 
 export function eventRulePlacementByInstance(state: GameState, ruleInstanceId: string): EventPlacementState | undefined {

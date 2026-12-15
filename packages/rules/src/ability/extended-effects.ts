@@ -1,3 +1,4 @@
+import { recordAttackEntry } from './attack-entry-facts';
 import { shuffleOwnedDeckDeterministically } from './deterministic-deck-order';
 import {notifyManaAdjusted} from '../core/rule-overrides';
 import { alteraProtectsAttack } from './altera-tear';
@@ -272,6 +273,7 @@ export function resolveExtendedEffect(
       if (!support) break;
       support.zone = 'attack_area';
       support.controllerPlayerId = targetPlayerId;
+      recordAttackEntry(state,support,'join');
       support.visibility = { scope: 'public' };
       const runtime = (state as any).abilityRuntime;
       runtime.cardState[support.instanceId] = {

@@ -1,0 +1,73 @@
+{
+  "schemaVersion": "fd-card-authoring-v1",
+  "archiveType": "event_rule_definition_archive",
+  "id": "event.midsummer.children_kingdom.rules",
+  "name": "小孩子王国的冒险",
+  "cards": [
+    {
+      "id": "event.midsummer.children_kingdom",
+      "name": "小孩子王国的冒险",
+      "cardType": "event",
+      "printedText": "此战场基本威力4和5的攻击其基本威力减少至1。",
+      "source": {
+        "htmPath": "chm-extract/盛夏.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-10-27_210308_576.png",
+        "imageIndex": 6,
+        "reviewedAgainstImage": true
+      },
+      "cardFace": {
+        "printedReward": 3,
+        "applicableLocations": [
+          "miyama_town",
+          "shinto"
+        ],
+        "eventSetIds": [
+          "event-set.midsummer"
+        ]
+      },
+      "playTiming": {},
+      "playRequirements": [],
+      "abilities": [
+        {
+          "id": "event.midsummer.children_kingdom.native-base-layer",
+          "kind": "passive",
+          "printedClause": "此战场基本威力4和5的攻击其基本威力减少至1。",
+          "activation": {
+            "trigger": "while_active",
+            "eventController": "event_player"
+          },
+          "conditions": [],
+          "targets": [],
+          "ruleModifiers": [
+            {
+              "id": "event.midsummer.children_kingdom.native-base-layer.modifier",
+              "scope": {
+                "constraints": [
+                  {
+                    "type": "base_attack_power_in",
+                    "value": [
+                      4,
+                      5
+                    ]
+                  }
+                ],
+                "object": "attack_card",
+                "subject": "controller"
+              },
+              "operation": "set",
+              "value": 1,
+              "rule": "attack.basePower"
+            }
+          ],
+          "lifecycle": {
+            "duration": "while_card_active",
+            "cleanup": "when_card_leaves_active_area"
+          },
+          "execution": {
+            "mode": "automatic"
+          }
+        }
+      ]
+    }
+  ]
+}

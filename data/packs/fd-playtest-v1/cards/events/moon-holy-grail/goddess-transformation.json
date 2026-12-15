@@ -1,0 +1,23 @@
+{
+  "id": "event.moon_holy_grail.goddess_transformation",
+  "name": "女神变生",
+  "cardType": "event",
+  "printedReward": 4,
+  "applicableLocations": [
+    "deep_mountain",
+    "new_capital"
+  ],
+  "relatedEventSetIds": [
+    "event-set.moon_holy_grail"
+  ],
+  "printedText": "此战场的玩家每与战果第一名的玩家相差1点战果，便获得+1合计威力。",
+  "capability": {
+    "status": "FULL"
+  },
+  "source": {
+    "htmPath": "chm-extract/月之圣杯.htm",
+    "imagePath": "chm-extract/图包/ScreenShot_2025-10-27_205413_425.png",
+    "imageIndex": 1,
+    "reviewedAgainstImage": true
+  }
+}

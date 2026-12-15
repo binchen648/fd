@@ -1,0 +1,23 @@
+{
+  "id": "event.midsummer.summer_enmatei",
+  "name": "夏日阎魔亭",
+  "cardType": "event",
+  "printedReward": 2,
+  "applicableLocations": [
+    "deep_mountain",
+    "new_capital"
+  ],
+  "relatedEventSetIds": [
+    "event-set.midsummer"
+  ],
+  "printedText": "特殊攻击于此战场禁止打出。\n位于此战场的玩家每有一张明置的原从者技能牌，获得2点合计威力。",
+  "capability": {
+    "status": "FULL"
+  },
+  "source": {
+    "htmPath": "chm-extract/盛夏.htm",
+    "imagePath": "chm-extract/图包/ScreenShot_2025-10-27_210314_000.png",
+    "imageIndex": 10,
+    "reviewedAgainstImage": true
+  }
+}

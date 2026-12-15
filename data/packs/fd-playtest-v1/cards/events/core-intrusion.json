@@ -7,17 +7,28 @@
     "deep_mountain",
     "new_capital"
   ],
-  "timing": [
-    "battle",
-    "after_battle"
+  "relatedEventSetIds": [
+    "event-set.moon_holy_grail"
   ],
-  "interactions": [
-    {
-      "kind": "automatic",
-      "visibility": "public"
-    }
-  ],
-  "printedText": "基础攻击于此战场获得+2威力。此战场的胜者可以选择自己的一张基础攻击获得“残留”直至下次进行战斗。",
+  "printedText": "基础攻击于此战场获得+2威力。\n此战场的胜者可以选择自己的一张基础攻击获得“残留”直至下次进行战斗。",
+  "capability": {
+    "status": "PARTIAL",
+    "supportedDimensions": [
+      "source_identity",
+      "printed_text",
+      "printed_reward",
+      "deck_multiplicity",
+      "basic_attack_power",
+      "winner_residual_retention"
+    ],
+    "hostRulingReason": "Automatic attack power and winner retention are verified; how many tied winners may retain a Basic Attack remains unadjudicated."
+  },
+  "source": {
+    "htmPath": "chm-extract/月之圣杯.htm",
+    "imagePath": "chm-extract/图包/ScreenShot_2025-10-27_205447_609.png",
+    "imageIndex": 18,
+    "reviewedAgainstImage": true
+  },
   "effects": [
     {
       "type": "basic_attack_power_bonus",
@@ -32,14 +43,16 @@
       "duration": "until_next_battle"
     }
   ],
-  "capability": {
-    "status": "PARTIAL",
-    "supportedDimensions": [
-      "power_modifier",
-      "winner_target"
-    ],
-    "hostRulingReason": "Residual attack lifecycle and tied-winner handling are not yet connected to the rules engine."
-  },
+  "timing": [
+    "battle",
+    "after_battle"
+  ],
+  "interactions": [
+    {
+      "kind": "automatic",
+      "visibility": "public"
+    }
+  ],
   "ambiguities": [
     {
       "field": "effects.grant_residual_attack.recipient",
@@ -52,11 +65,5 @@
       },
       "requiresConfirmation": true
     }
-  ],
-  "source": {
-    "htmPath": "chm-extract/月之圣杯.htm",
-    "imagePath": "chm-extract/图包/ScreenShot_2025-10-27_205447_609.png",
-    "imageIndex": 18,
-    "reviewedAgainstImage": true
-  }
+  ]
 }

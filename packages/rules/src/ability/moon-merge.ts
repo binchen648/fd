@@ -12,3 +12,8 @@ export function groupLocation(s:GameState,location:LocationId):LocationId {
 export function groupedAt(s:GameState,location:LocationId|undefined,battlefield:LocationId):boolean {
  return !!location&&groupLocation(s,location)===groupLocation(s,battlefield);
 }
+
+export function groupedBattlefieldMembers(s:GameState,battlefield:LocationId):LocationId[]{
+ const merge=activeMoonMerge(s);
+ return merge && groupedAt(s,merge.other,battlefield) ? [merge.other,'moon_holy_grail'] : [battlefield];
+}
