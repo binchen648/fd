@@ -1,6 +1,11 @@
 import { ROUND_TABLE_BEACH, commonClassSkillDefinitionIds } from './round-table-beach';
 import { applyNeutralEventLegs, neutralIntimidationEntryFee, neutralEventBansSpecialAttack, neutralEventVortexLocksExit, type MovementLeg } from './event-movement-effects';
-import type { ResponseWindow } from './types';
+import type {
+  InternalResolutionChainState,
+  ProjectedResolutionChain,
+  ProjectedResolutionNode,
+  ResponseWindow,
+} from './types';
 import { neutralActionPhaseManaAmount, neutralFirstEntryManaAmount } from './loader';
 import { canRetainCoreBasic, coreEventRetainedAt, installCoreRetention, removeCoreRetention } from './event-core-retention';
 import { WITCH_RANK_EVENT, witchRankBattleManaGrants } from './event-witch-rank';
@@ -21710,6 +21715,60 @@ function projectCardResidualMeta(
   };
 }
 
+function isCardVisibleInProjectedCards(
+  viewCards: readonly AbilityPlayerView['cards'][number][],
+  cardInstanceId?: string,
+): boolean {
+  return Boolean(
+    cardInstanceId &&
+      viewCards.some((card) => card.instanceId === cardInstanceId && card.definitionId !== undefined),
+  );
+}
+
+function projectResolutionChainForViewer(
+  viewCards: readonly AbilityPlayerView['cards'][number][],
+  chain: InternalResolutionChainState | undefined,
+  viewerId: string,
+): ProjectedResolutionChain | undefined {
+  if (!chain || chain.closed || !chain.nodes.length) return undefined;
+  const projectedNodes: ProjectedResolutionNode[] = chain.nodes.map((node) => {
+    const isPrivateOther = Boolean(
+      node.privateToActor &&
+        node.actorPlayerId &&
+        node.actorPlayerId !== viewerId &&
+        (node.status === 'waiting' || node.status === 'declined'),
+    );
+    const sourceVisible = isCardVisibleInProjectedCards(viewCards, node.sourceCardInstanceId);
+    const responseVisible = !isPrivateOther && isCardVisibleInProjectedCards(viewCards, node.responseCardInstanceId);
+    const canSeeAbility =
+      !isPrivateOther &&
+      node.abilityId !== undefined &&
+      (node.actorPlayerId === viewerId || responseVisible || sourceVisible);
+    return {
+      nodeId: node.nodeId,
+      ...(node.parentNodeId ? { parentNodeId: node.parentNodeId } : {}),
+      kind: node.kind,
+      status: node.status,
+      ...(!isPrivateOther && node.actorPlayerId ? { actorPlayerId: node.actorPlayerId } : {}),
+      ...(sourceVisible && node.sourceCardInstanceId ? { sourceCardInstanceId: node.sourceCardInstanceId } : {}),
+      ...(responseVisible && node.responseCardInstanceId ? { responseCardInstanceId: node.responseCardInstanceId } : {}),
+      ...(canSeeAbility && node.abilityId ? { abilityId: node.abilityId } : {}),
+      ...(!isPrivateOther && node.windowId ? { windowId: node.windowId } : {}),
+      ...(node.negatedByNodeId ? { negatedByNodeId: node.negatedByNodeId } : {}),
+    };
+  });
+  const resolvingNode = chain.resolvingNodeId
+    ? projectedNodes.find((node) => node.nodeId === chain.resolvingNodeId)
+    : undefined;
+  const currentResolvingCardId = resolvingNode?.responseCardInstanceId ?? resolvingNode?.sourceCardInstanceId;
+  return {
+    chainId: chain.chainId,
+    ...(chain.resolvingNodeId ? { resolvingNodeId: chain.resolvingNodeId } : {}),
+    ...(currentResolvingCardId ? { currentResolvingCardId } : {}),
+    nodes: projectedNodes,
+  };
+}
+
 export function projectAbilityState(s: GameState, viewerId: string): AbilityPlayerView {
   const r = runtime(s); const ongoing = liveOngoing(s); const exists = s.players.some(p => p.id === viewerId);
   const staged = Object.entries(peekStagedAttacks(s))
@@ -21723,6 +21782,7 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
       })),
     }));
   const exposedIntel = projectExposedIntelForViewer(s, viewerId);
+  const attackGroups = new Map<string, { card: AbilityPlayerView['cards'][number]; sequence: number }[]>();
   const projectedAbilityStates: ProjectedAbilityState[] = [];
   const derivedReferenceCards: DerivedReferenceCardView[] = [];
   for (const p of s.players) {
@@ -21942,6 +22002,8 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
       controllerPlayerId: c.controllerPlayerId, zone: c.zone,
       ...(masterAscension ? { masterAscension } : {}),
       ...(!hidden ? { currentManaCost, publiclyVisible: isPublic } : {}),
+      ...(!hidden && (own || privatelyInspected || isPublic) && ['skill','hand','field','attack_area'].includes(c.zone)
+        && getEffectiveCardAttributes(s, c.instanceId).includes('宝具') ? { isNoblePhantasm: true as const } : {}),
       ...(!hidden && currentPower !== undefined ? { currentPower } : {}),
       ...(cardTokens?.length ? { tokens: cardTokens } : {}),
       ...(residualMeta ? { residual: residualMeta } : {}),
@@ -21977,8 +22039,20 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
       ...(!hidden && physicalState?.declaredAttribute !== undefined && (own || physicalState.declaredAttributeRevealed === true)
         ? { declaredAttribute: physicalState.declaredAttribute } : {}) });
 
+    if (c.zone === 'attack_area' && physicalState?.playedAtSequence !== undefined) {
+      const owner = c.controllerPlayerId ?? c.ownerPlayerId;
+      const group = attackGroups.get(owner) ?? [];
+      group.push({ card: view.cards[view.cards.length - 1]!, sequence: physicalState.playedAtSequence });
+      attackGroups.set(owner, group);
+    }
+  }
+  // Only reveal relative order within this player's visible attack area.
+  for (const group of attackGroups.values()) {
+    group.sort((a, b) => a.sequence - b.sequence).forEach(({ card }, i) => { card.attackOrder = i + 1; });
   }
   if (projectedAbilityStates.length) view.abilityStates = projectedAbilityStates;
+  const activeChain = projectResolutionChainForViewer(view.cards, r.resolutionChain, viewerId);
+  if (activeChain) view.activeChain = activeChain;
   if (d) {
     if (d.controllerId === viewerId) {
       const projectedCandidates = d.interaction?.kind==='ruler_seal_move_v1'
@@ -21989,6 +22063,9 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
       const sourceVisible = !d.context.curseGuardPlay?.dark && view.cards.some((card) =>
         card.instanceId === sourceCardInstanceId && card.definitionId !== undefined);
       const targetPurpose = inferPendingDecisionTargetPurpose(s, d);
+      const decisionNode = r.resolutionChain && !r.resolutionChain.closed
+        ? r.resolutionChain.nodes.find((node) => node.decisionId === d.id)
+        : undefined;
       view.pendingDecision = { id: d.id, candidates: [...projectedCandidates], min: d.min, max: d.max,
         targetPurpose,
         ...(playBudget ? { playBudget } : {}),
@@ -21996,12 +22073,33 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
         ...(d.interaction ? {
           template: d.interaction.template,
           createdRevision: d.interaction.createdRevision, visibility: d.interaction.visibility, cancelPolicy: d.interaction.cancelPolicy,
+        } : {}),
+        ...(decisionNode && r.resolutionChain ? {
+          chainId: r.resolutionChain.chainId,
+          nodeId: decisionNode.nodeId,
+          ...(decisionNode.parentNodeId ? { parentNodeId: decisionNode.parentNodeId } : {}),
         } : {}) };
     } else view.waitingLabel = '等待响应结算';
   } else if (r.responseWindows[0]) {
     const w = r.responseWindows[0];
-    if (w.controllerId === viewerId) view.responseWindow = { id: w.id, kind: w.kind, opens: w.opens };
-    else view.waitingLabel = '等待响应结算';
+    if (w.controllerId === viewerId) {
+      const triggerSourceId = w.event.sourceCardId;
+      const triggerSourceVisible = isCardVisibleInProjectedCards(view.cards, triggerSourceId);
+      const windowNode = r.resolutionChain && !r.resolutionChain.closed
+        ? r.resolutionChain.nodes.find((node) => node.windowId === w.id)
+        : undefined;
+      view.responseWindow = {
+        id: w.id,
+        kind: w.kind,
+        opens: w.opens,
+        ...(triggerSourceVisible && triggerSourceId ? { sourceCardInstanceId: triggerSourceId } : {}),
+        ...(windowNode && r.resolutionChain ? {
+          chainId: r.resolutionChain.chainId,
+          nodeId: windowNode.nodeId,
+          ...(windowNode.parentNodeId ? { parentNodeId: windowNode.parentNodeId } : {}),
+        } : {}),
+      };
+    } else view.waitingLabel = '等待响应结算';
   } else if (r.hostRequests.length) view.waitingLabel = '等待主持人裁决';
   else if (battleDrawnPhaseWindow(s)) {
     const window = battleDrawnPhaseWindow(s)!;

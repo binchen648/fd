@@ -117,7 +117,9 @@ import type {
   DispatchResult,
   ExecutableCardDefinition,
   ExecutableCharacterDefinition,
+  InternalResolutionNode,
   LegalAction,
+  ResolutionNodeStatus,
   SafeEvent,
 } from './ability/types';
 import {
@@ -251,6 +253,9 @@ export interface MatchInteractionWindow {
   createdRevision?: number;
   visibility?: 'owner_only';
   cancelPolicy?: 'forbidden';
+  chainId?: string;
+  nodeId?: string;
+  parentNodeId?: string;
 }
 
 export interface MatchZoneProjection {
@@ -299,10 +304,17 @@ export interface ProjectedVisualEvent {
     | 'skill_effect_feedback'
     | 'master_ascension_used'
     | 'card_zone_transition'
-    | 'cards_drawn';
+    | 'cards_drawn'
+    | 'chain_node_updated';
   fromZone?: 'deck' | 'special_deck' | 'discard';
   toZone?: 'hand' | 'special_hand';
   count?: number;
+  chainId?: string;
+  nodeId?: string;
+  parentNodeId?: string;
+  resolutionStatus?: ResolutionNodeStatus;
+  negatedByNodeId?: string;
+  responseCardInstanceId?: string;
   actorPlayerId?: string;
   targetPlayerIds?: string[];
   locationId?: LocationId;
@@ -2815,6 +2827,11 @@ function projectInteractionWindows(state: GameState, viewerId: string, view: Abi
         template: view.pendingDecision.template, createdRevision: view.pendingDecision.createdRevision,
         visibility: view.pendingDecision.visibility, cancelPolicy: view.pendingDecision.cancelPolicy,
       } : {}),
+      ...(view.pendingDecision.chainId ? {
+        chainId: view.pendingDecision.chainId,
+        ...(view.pendingDecision.nodeId ? { nodeId: view.pendingDecision.nodeId } : {}),
+        ...(view.pendingDecision.parentNodeId ? { parentNodeId: view.pendingDecision.parentNodeId } : {}),
+      } : {}),
     });
   }
   if (view.responseWindow) {
@@ -2837,7 +2854,13 @@ function projectInteractionWindows(state: GameState, viewerId: string, view: Abi
         : view.responseWindow.kind === 'choose_unique_trigger' ? '唯一触发选择'
           : view.responseWindow.kind === 'drawn_card_phase' ? '刚打出牌的能力' : '响应窗口',
       controllerId: viewerId,
+      ...(view.responseWindow.sourceCardInstanceId !== undefined ? { sourceCardInstanceId: view.responseWindow.sourceCardInstanceId } : {}),
       sourceLabel: view.responseWindow.opens,
+      ...(view.responseWindow.chainId ? {
+        chainId: view.responseWindow.chainId,
+        ...(view.responseWindow.nodeId ? { nodeId: view.responseWindow.nodeId } : {}),
+        ...(view.responseWindow.parentNodeId ? { parentNodeId: view.responseWindow.parentNodeId } : {}),
+      } : {}),
       ...(responseCandidates?.length ? { candidates: responseCandidates } : {}),
       legalActions: view.legalActions.filter((action) => action.type === 'resolve_response' || action.type === 'decline_this_window' ||
         view.responseWindow?.kind === 'drawn_card_phase' && action.type === 'activate_ability'),
@@ -2990,6 +3013,13 @@ export class MatchSession {
   private visualEvents: ProjectedVisualEvent[] = [];
   private visualEventSeq = 0;
   private cardMovementEventCursor = 0;
+  private currentVisualChainMeta: {
+    chainId: string;
+    nodeId: string;
+    parentNodeId?: string;
+    resolutionStatus?: ResolutionNodeStatus;
+    negatedByNodeId?: string;
+  } | undefined = undefined;
 
   constructor(
     config: MatchSessionConfig = {},
@@ -3107,6 +3137,16 @@ export class MatchSession {
     const ascensionCommand = ('cardInstanceId' in command && isAscensionSource(command.cardInstanceId)) ||
       (command.type === 'choose_target' && isAscensionSource(owningDecision?.context.sourceCardId));
     const beforeEventCount = this.state.abilityRuntime?.events.length ?? 0;
+    const chainPreSnapshot = {
+      beforeDecisionId: this.state.abilityRuntime?.pendingDecision?.id,
+      beforeResponseWindow: this.state.abilityRuntime?.responseWindows[0],
+      beforeResponseIds: new Set((this.state.abilityRuntime?.responseWindows ?? []).map(w => w.id)),
+      beforePublicCardIds: new Set(
+        this.state.cards
+          .filter(c => c.visibility.scope === 'public' && this.state.abilityRuntime?.cardState[c.instanceId]?.faceDown !== true)
+          .map(c => c.instanceId),
+      ),
+    };
     const result = dispatchAbilityCommand(this.state, playerId, command);
     if (!result.ok) {
       if (!privateInteractionMutation) this.record('dispatch_rejected', `${playerId}:${command.type}`, {
@@ -3140,17 +3180,44 @@ export class MatchSession {
       ...(sharedEvents.length ? { events: sharedEvents as unknown as Record<string, unknown>[] } : {}),
       rejection: result.rejection,
     });
+    let chainOutcome: ReturnType<MatchSession['updateResolutionChainAfterCommand']>;
     if (result.ok) {
-      if (newEvents.length) this.captureAbilityVisualEvents(playerId, newEvents);
-      if (!this.state.abilityRuntime?.pendingDecision?.sharedAttackPayment && (command.type === 'confirm_staged_attack' || command.type === 'play_card') &&
-          !newEvents.some(ev => ev.type === 'card_played' || ev.type === 'on_card_played')) {
-        const loc = this.state.players.find(p => p.id === playerId)?.locationId;
-        this.emitVisualEvent({
-          kind: 'card_played',
-          actorPlayerId: playerId,
-          ...(loc ? { locationId: loc } : {}),
-          visibility: 'public',
-        });
+      chainOutcome = this.updateResolutionChainAfterCommand(playerId, command, newEvents, chainPreSnapshot);
+      this.currentVisualChainMeta = chainOutcome?.visualMeta;
+      try {
+        if (newEvents.length) this.captureAbilityVisualEvents(playerId, newEvents);
+        if (!this.state.abilityRuntime?.pendingDecision?.sharedAttackPayment && (command.type === 'confirm_staged_attack' || command.type === 'play_card') &&
+            !newEvents.some(ev => ev.type === 'card_played' || ev.type === 'on_card_played')) {
+          const loc = this.state.players.find(p => p.id === playerId)?.locationId;
+          this.emitVisualEvent({
+            kind: 'card_played',
+            actorPlayerId: playerId,
+            ...(loc ? { locationId: loc } : {}),
+            visibility: 'public',
+          });
+        }
+      } finally {
+        this.currentVisualChainMeta = undefined;
+      }
+      if (chainOutcome) {
+        for (const terminal of chainOutcome.terminalNodes) {
+          const redactActorForOthers = Boolean(terminal.privateToActor && terminal.status === 'declined');
+          this.emitVisualEvent({
+            kind: 'chain_node_updated',
+            chainId: chainOutcome.chainId,
+            nodeId: terminal.nodeId,
+            ...(terminal.parentNodeId ? { parentNodeId: terminal.parentNodeId } : {}),
+            resolutionStatus: terminal.status,
+            ...(terminal.negatedByNodeId ? { negatedByNodeId: terminal.negatedByNodeId } : {}),
+            ...(terminal.actorPlayerId ? { actorPlayerId: terminal.actorPlayerId } : {}),
+            ...(terminal.sourceCardInstanceId ? { cardInstanceId: terminal.sourceCardInstanceId } : {}),
+            ...(terminal.responseCardInstanceId ? { responseCardInstanceId: terminal.responseCardInstanceId } : {}),
+            ...(terminal.abilityId ? { abilityId: terminal.abilityId } : {}),
+            ...(chainOutcome.publicCardIds.size ? { _publicCardIds: [...chainOutcome.publicCardIds] } : {}),
+            ...(redactActorForOthers ? { _redactActorForOthers: true } : {}),
+            visibility: terminal.privateToActor && !redactActorForOthers ? 'owner_only' : 'public',
+          } as Omit<ProjectedVisualEvent, 'eventId' | 'seq'>);
+        }
       }
     }
     this.consumeAppliedDirectives();
@@ -3166,7 +3233,7 @@ export class MatchSession {
     const tezcatOptIn = result.ok && command.type==='activate_ability' && command.abilityId===TEZCAT_S2_ABILITY_ID;
     if (tezcatOptIn) this.ensureTezcatS2OwnerBattleTurn();
     if (result.ok && !this.completeIliyaHeavensCup()) this.checkpoint(`${playerId}:${command.type}`);
-    return { ...result, events:this.withoutPrivateVisualReceipts(result.events), view: moonRestart || sionMoonRestartPlan(this.state) || resolvingReveal || openingDeckReplacement || respondingToEventChallenge || golemCloseChoice || tezcatOptIn ? this.projectAbilityView(playerId) : this.projectSessionView(result.view) };
+    return { ...result, events:this.withoutPrivateVisualReceipts(result.events), view: Boolean(chainOutcome) || moonRestart || sionMoonRestartPlan(this.state) || resolvingReveal || openingDeckReplacement || respondingToEventChallenge || golemCloseChoice || tezcatOptIn ? this.projectAbilityView(playerId) : this.projectSessionView(result.view) };
   }
 
   dispatchPlayerCommand(playerId: string, command: AbilityCommand): DispatchResult {
@@ -3912,7 +3979,7 @@ export class MatchSession {
       recentVisualEvents: this.visualEvents
         .filter(ev => ev.visibility !== 'owner_only' || ev.actorPlayerId === playerId)
         .slice(-40)
-        .map(({ visibility: _v, ...rest }) => rest),
+        .map(ev => this.projectVisualEventForViewer(ev, view.cards, playerId)),
       replay: recentReplay,
       battleBreakdowns: this.battleHistory.map(battle => {
         const { militaryAdjustments: _retired, ...current } =
@@ -3926,9 +3993,282 @@ export class MatchSession {
     };
   }
 
+  private projectVisualEventForViewer(
+    ev: ProjectedVisualEvent & { _publicCardIds?: string[]; _redactActorForOthers?: boolean },
+    viewCards: readonly AbilityPlayerView['cards'][number][],
+    viewerId: string,
+  ): ProjectedVisualEvent {
+    const { visibility: _v, _publicCardIds, _redactActorForOthers, ...rest } = ev;
+    const isVisibleCard = (id?: string) => {
+      if (!id) return false;
+      if (_publicCardIds?.includes(id)) return true;
+      if (viewCards.some(c => c.instanceId === id && c.definitionId !== undefined)) return true;
+      const raw = this.state.cards.find(c => c.instanceId === id);
+      if (
+        raw?.visibility.scope === 'public' &&
+        this.state.abilityRuntime?.cardState[id]?.faceDown !== true &&
+        !['hand', 'skill', 'looked_cards', 'deck'].includes(raw.zone)
+      ) {
+        return true;
+      }
+      return Boolean(
+        this.state.abilityRuntime?.cardExposureLedger?.some(
+          e => e.instanceId === id && e.scope === 'public',
+        ),
+      );
+    };
+    const cardVisible = isVisibleCard(rest.cardInstanceId);
+    const responseCardVisible = isVisibleCard(rest.responseCardInstanceId);
+    const next: ProjectedVisualEvent = { ...rest };
+    if (_redactActorForOthers && next.actorPlayerId !== viewerId) {
+      delete next.actorPlayerId;
+    }
+    if (next.cardInstanceId !== undefined && !cardVisible) {
+      delete next.cardInstanceId;
+      if (next.kind === 'chain_node_updated') {
+        delete next.definitionId;
+        delete next.cardName;
+      }
+    }
+    if (next.responseCardInstanceId !== undefined && !responseCardVisible) {
+      delete next.responseCardInstanceId;
+    }
+    if (
+      next.kind === 'chain_node_updated' &&
+      next.abilityId !== undefined &&
+      next.actorPlayerId !== viewerId &&
+      !cardVisible &&
+      !responseCardVisible
+    ) {
+      delete next.abilityId;
+    }
+    return next;
+  }
+
+  private updateResolutionChainAfterCommand(
+    playerId: string,
+    command: AbilityCommand,
+    newEvents: readonly SafeEvent[],
+    snapshot: {
+      beforeDecisionId: string | undefined;
+      beforeResponseWindow: { id: string; event: AbilityEvent } | undefined;
+      beforeResponseIds: Set<string>;
+      beforePublicCardIds: Set<string>;
+    },
+  ): {
+    chainId: string;
+    visualMeta: {
+      chainId: string;
+      nodeId: string;
+      parentNodeId?: string;
+      resolutionStatus?: ResolutionNodeStatus;
+      negatedByNodeId?: string;
+    };
+    terminalNodes: InternalResolutionNode[];
+    publicCardIds: Set<string>;
+  } | undefined {
+    const r = this.state.abilityRuntime;
+    if (!r) return undefined;
+    const trackedTypes = new Set([
+      'play_card',
+      'confirm_staged_attack',
+      'activate_ability',
+      'use_ruler_seal_binding',
+      'resolve_response',
+      'decline_this_window',
+      'choose_target',
+    ]);
+    if (!trackedTypes.has(command.type)) return undefined;
+
+    if (!r.resolutionChain || r.resolutionChain.closed) {
+      const seq = (r.resolutionChainSeq ?? 0) + 1;
+      r.resolutionChainSeq = seq;
+      r.resolutionChain = { chainId: `chain:${seq}`, nextNodeSeq: 0, nodes: [] };
+    }
+    const chain = r.resolutionChain;
+    const mintNodeId = () => `${chain.chainId}:n${++chain.nextNodeSeq}`;
+    const terminalNodes: InternalResolutionNode[] = [];
+    let currentNode: InternalResolutionNode;
+
+    if (command.type === 'resolve_response') {
+      const existing = chain.nodes.find(n => n.windowId === command.windowId);
+      if (existing) {
+        currentNode = existing;
+      } else {
+        const triggerSrc = snapshot.beforeResponseWindow?.event.sourceCardId;
+        currentNode = {
+          nodeId: mintNodeId(),
+          kind: 'response',
+          status: 'waiting',
+          actorPlayerId: playerId,
+          ...(triggerSrc ? { sourceCardInstanceId: triggerSrc } : {}),
+          windowId: command.windowId,
+        };
+        chain.nodes.push(currentNode);
+      }
+      currentNode.status = 'resolving';
+      currentNode.actorPlayerId = playerId;
+      currentNode.responseCardInstanceId = command.cardInstanceId;
+      currentNode.abilityId = command.abilityId;
+      currentNode.privateToActor = false;
+    } else if (command.type === 'decline_this_window') {
+      const existing = chain.nodes.find(n => n.windowId === command.windowId);
+      if (existing) {
+        currentNode = existing;
+      } else {
+        const triggerSrc = snapshot.beforeResponseWindow?.event.sourceCardId;
+        currentNode = {
+          nodeId: mintNodeId(),
+          kind: 'response',
+          status: 'waiting',
+          actorPlayerId: playerId,
+          ...(triggerSrc ? { sourceCardInstanceId: triggerSrc } : {}),
+          windowId: command.windowId,
+        };
+        chain.nodes.push(currentNode);
+      }
+      currentNode.status = 'declined';
+      currentNode.actorPlayerId = playerId;
+      currentNode.privateToActor = true;
+    } else if (command.type === 'choose_target') {
+      const existing = chain.nodes.find(n => n.decisionId === command.decisionId);
+      if (existing) {
+        currentNode = existing;
+      } else {
+        currentNode = {
+          nodeId: mintNodeId(),
+          kind: 'decision',
+          status: 'waiting',
+          actorPlayerId: playerId,
+          decisionId: command.decisionId,
+          privateToActor: true,
+        };
+        chain.nodes.push(currentNode);
+      }
+      currentNode.status = 'resolving';
+      currentNode.actorPlayerId = playerId;
+    } else {
+      const playedCardEvent = newEvents.find(ev => (ev.type === 'card_played' || ev.type === 'on_card_played') && ev.cardInstanceId);
+      const srcCardId =
+        ('cardInstanceId' in command && typeof command.cardInstanceId === 'string' ? command.cardInstanceId : undefined) ??
+        playedCardEvent?.cardInstanceId;
+      const abId = 'abilityId' in command && typeof command.abilityId === 'string' ? command.abilityId : undefined;
+      currentNode = {
+        nodeId: mintNodeId(),
+        kind: 'action',
+        status: 'resolving',
+        actorPlayerId: playerId,
+        ...(srcCardId ? { sourceCardInstanceId: srcCardId } : {}),
+        ...(abId ? { abilityId: abId } : {}),
+      };
+      chain.nodes.push(currentNode);
+    }
+
+    const wasNegated = newEvents.some(ev =>
+      ev.type === 'ability_immunity_triggered' ||
+      ev.type === 'defeat_ignored' ||
+      ev.type === 'immune_to_defeat_triggered',
+    );
+
+    let openedChildDecision: InternalResolutionNode | undefined;
+    if (r.pendingDecision && r.pendingDecision.id !== snapshot.beforeDecisionId) {
+      const decSrc = r.pendingDecision.interaction?.sourceCardInstanceId ?? r.pendingDecision.context.sourceCardId;
+      const decAb = r.pendingDecision.interaction?.abilityId ?? r.pendingDecision.context.abilityId;
+      openedChildDecision = {
+        nodeId: mintNodeId(),
+        parentNodeId: currentNode.nodeId,
+        kind: 'decision',
+        status: 'waiting',
+        actorPlayerId: r.pendingDecision.controllerId,
+        ...(decSrc ? { sourceCardInstanceId: decSrc } : {}),
+        ...(decAb ? { abilityId: decAb } : {}),
+        decisionId: r.pendingDecision.id,
+        privateToActor: true,
+      };
+      chain.nodes.push(openedChildDecision);
+    }
+
+    for (const w of r.responseWindows) {
+      if (snapshot.beforeResponseIds.has(w.id)) continue;
+      const triggerSrc = w.event.sourceCardId;
+      chain.nodes.push({
+        nodeId: mintNodeId(),
+        parentNodeId: currentNode.nodeId,
+        kind: 'response',
+        status: 'waiting',
+        actorPlayerId: w.controllerId,
+        ...(triggerSrc ? { sourceCardInstanceId: triggerSrc } : {}),
+        windowId: w.id,
+        privateToActor: true,
+      });
+    }
+
+    if (command.type === 'decline_this_window') {
+      currentNode.status = 'declined';
+      terminalNodes.push(currentNode);
+    } else if (openedChildDecision) {
+      currentNode.status = 'resolving';
+    } else if (wasNegated) {
+      currentNode.status = 'negated';
+      terminalNodes.push(currentNode);
+    } else {
+      currentNode.status = 'resolved';
+      terminalNodes.push(currentNode);
+    }
+
+    if (currentNode.kind === 'decision' && (currentNode.status === 'resolved' || currentNode.status === 'negated') && currentNode.parentNodeId) {
+      const parent = chain.nodes.find(n => n.nodeId === currentNode.parentNodeId);
+      if (parent && parent.status === 'resolving') {
+        parent.status = currentNode.status === 'negated' ? 'negated' : 'resolved';
+        terminalNodes.push(parent);
+      }
+    }
+
+    if (r.pendingDecision) {
+      const activeDecNode = chain.nodes.find(n => n.decisionId === r.pendingDecision!.id);
+      chain.resolvingNodeId = activeDecNode?.nodeId ?? currentNode.nodeId;
+      chain.closed = false;
+    } else if (r.responseWindows[0]) {
+      const activeWinNode = chain.nodes.find(n => n.windowId === r.responseWindows[0]!.id);
+      chain.resolvingNodeId = activeWinNode?.nodeId ?? currentNode.nodeId;
+      chain.closed = false;
+    } else {
+      delete chain.resolvingNodeId;
+      chain.closed = true;
+    }
+
+    const publicCardIds = new Set<string>(snapshot.beforePublicCardIds);
+    for (const c of this.state.cards) {
+      if (c.visibility.scope === 'public' && this.state.abilityRuntime?.cardState[c.instanceId]?.faceDown !== true) {
+        publicCardIds.add(c.instanceId);
+      }
+    }
+
+    return {
+      chainId: chain.chainId,
+      visualMeta: {
+        chainId: chain.chainId,
+        nodeId: currentNode.nodeId,
+        ...(currentNode.parentNodeId ? { parentNodeId: currentNode.parentNodeId } : {}),
+        resolutionStatus: currentNode.status,
+        ...(currentNode.negatedByNodeId ? { negatedByNodeId: currentNode.negatedByNodeId } : {}),
+      },
+      terminalNodes,
+      publicCardIds,
+    };
+  }
+
   private emitVisualEvent(event: Omit<ProjectedVisualEvent, 'eventId' | 'seq'>): void {
     const seq = ++this.visualEventSeq;
+    const chainMeta = this.currentVisualChainMeta;
     this.visualEvents.push({
+      ...(chainMeta ? {
+        chainId: chainMeta.chainId,
+        nodeId: chainMeta.nodeId,
+        ...(chainMeta.parentNodeId ? { parentNodeId: chainMeta.parentNodeId } : {}),
+        ...(chainMeta.resolutionStatus ? { resolutionStatus: chainMeta.resolutionStatus } : {}),
+        ...(chainMeta.negatedByNodeId ? { negatedByNodeId: chainMeta.negatedByNodeId } : {}),
+      } : {}),
       ...event,
       seq,
       eventId: `evt:${seq}:${event.kind}`,
