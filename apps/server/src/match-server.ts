@@ -32,6 +32,129 @@ export interface MatchServerHandle {
   close(): Promise<void>;
 }
 
+function deepEqualJsonValue(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) return true;
+  if (typeof a !== 'object' || a === null || typeof b !== 'object' || b === null) return false;
+  if (Array.isArray(a)) {
+    if (!Array.isArray(b) || a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i++) {
+      if (!deepEqualJsonValue(a[i], b[i])) return false;
+    }
+    return true;
+  }
+  if (Array.isArray(b)) return false;
+  const recA = a as Record<string, unknown>;
+  const recB = b as Record<string, unknown>;
+  const keysA = Object.keys(recA);
+  const keysB = Object.keys(recB);
+  if (keysA.length !== keysB.length) return false;
+  for (let i = 0; i < keysA.length; i++) {
+    const key = keysA[i]!;
+    if (key !== keysB[i] || !deepEqualJsonValue(recA[key], recB[key])) return false;
+  }
+  return true;
+}
+
+function skipJsonString(raw: string, startQuote: number): number {
+  let i = startQuote + 1;
+  while (i < raw.length) {
+    const ch = raw.charCodeAt(i);
+    if (ch === 92 /* \ */) {
+      i += 2;
+      continue;
+    }
+    if (ch === 34 /* " */) return i + 1;
+    i++;
+  }
+  return -1;
+}
+
+function parseLargeRestoreBodyDedupingPacks(raw: string): unknown {
+  const marker = '"replaySnapshots":';
+  const markerIdx = raw.indexOf(marker);
+  if (markerIdx === -1 || raw.indexOf(marker, markerIdx + marker.length) !== -1) {
+    return JSON.parse(raw);
+  }
+  let pos = markerIdx + marker.length;
+  while (pos < raw.length && (raw.charCodeAt(pos) === 32 || raw.charCodeAt(pos) === 9 || raw.charCodeAt(pos) === 10 || raw.charCodeAt(pos) === 13)) pos++;
+  if (raw.charCodeAt(pos) !== 91 /* [ */) return JSON.parse(raw);
+  const arrayStart = pos;
+  pos++;
+  const elementRanges: Array<[number, number]> = [];
+  let depth = 0;
+  let elemStart = -1;
+  let arrayEnd = -1;
+  while (pos < raw.length) {
+    const ch = raw.charCodeAt(pos);
+    if (ch === 34 /* " */) {
+      if (elemStart === -1) elemStart = pos;
+      const next = skipJsonString(raw, pos);
+      if (next === -1) return JSON.parse(raw);
+      pos = next;
+      continue;
+    }
+    if (ch === 123 /* { */ || ch === 91 /* [ */) {
+      if (elemStart === -1) elemStart = pos;
+      depth++;
+      pos++;
+      continue;
+    }
+    if (ch === 125 /* } */) {
+      depth--;
+      if (depth < 0) return JSON.parse(raw);
+      pos++;
+      continue;
+    }
+    if (ch === 93 /* ] */) {
+      if (depth === 0) {
+        if (elemStart === -1 && elementRanges.length > 0) return JSON.parse(raw);
+        if (elemStart !== -1) elementRanges.push([elemStart, pos]);
+        arrayEnd = pos;
+        break;
+      }
+      depth--;
+      pos++;
+      continue;
+    }
+    if (ch === 44 /* , */ && depth === 0) {
+      if (elemStart === -1) return JSON.parse(raw);
+      elementRanges.push([elemStart, pos]);
+      elemStart = -1;
+      pos++;
+      continue;
+    }
+    if (elemStart === -1 && ch !== 32 && ch !== 9 && ch !== 10 && ch !== 13) {
+      elemStart = pos;
+    }
+    pos++;
+  }
+  if (arrayEnd === -1 || elementRanges.length < 2) return JSON.parse(raw);
+  const sentinel = '__fd_replay_snapshots_sentinel__';
+  if (raw.includes(sentinel)) return JSON.parse(raw);
+  const outer = JSON.parse(raw.slice(0, arrayStart) + JSON.stringify(sentinel) + raw.slice(arrayEnd + 1)) as {
+    snapshot?: { session?: { replaySnapshots?: unknown } };
+  };
+  if (outer?.snapshot?.session?.replaySnapshots !== sentinel) return JSON.parse(raw);
+  const target: unknown[] = [];
+  outer.snapshot.session.replaySnapshots = target;
+  let lastPack: unknown;
+  for (const [start, end] of elementRanges) {
+    const item = JSON.parse(raw.slice(start, end)) as {
+      state?: { abilityRuntime?: { pack?: unknown } };
+    };
+    const pack = item?.state?.abilityRuntime?.pack;
+    if (pack && typeof pack === 'object' && !Array.isArray(pack)) {
+      if (lastPack !== undefined && deepEqualJsonValue(pack, lastPack)) {
+        item.state!.abilityRuntime!.pack = lastPack;
+      } else {
+        lastPack = pack;
+      }
+    }
+    target.push(item);
+  }
+  return outer;
+}
+
 function readBody(request: IncomingMessage): Promise<unknown> {
   return new Promise((resolve, reject) => {
     const chunks: Buffer[] = [];
@@ -42,7 +165,9 @@ function readBody(request: IncomingMessage): Promise<unknown> {
         return;
       }
       try {
-        resolve(JSON.parse(Buffer.concat(chunks).toString('utf8')) as unknown);
+        const raw = Buffer.concat(chunks).toString('utf8');
+        chunks.length = 0;
+        resolve(raw.length > 1_000_000 ? parseLargeRestoreBodyDedupingPacks(raw) : JSON.parse(raw) as unknown);
       } catch (error) {
         reject(error);
       }

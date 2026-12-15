@@ -495,11 +495,12 @@ function verifyDeferredRuntimeStateSeal(
   persistenceSecret: string,
   persistenceScope: string,
   checkpointId?: string,
+  precomputedAuthorityDigest?: string,
 ): boolean {
   const expectedCheckpointId = checkpointId ?? null;
   if (!seal || seal.version !== 2 || seal.checkpointId !== expectedCheckpointId ||
       typeof seal.authorityDigest !== 'string' || typeof seal.mac !== 'string') return false;
-  const authorityDigest = sha256Hex(JSON.stringify(authorityPayload));
+  const authorityDigest = precomputedAuthorityDigest ?? sha256Hex(JSON.stringify(authorityPayload));
   return seal.authorityDigest === authorityDigest &&
     seal.mac === hmacSha256Hex(
       persistenceSecret,
@@ -1013,34 +1014,64 @@ function isRestoreServantPackage(value: unknown): boolean {
   return value.skillCards.every(validCard) && value.knownCardDefinitions.every(validCard);
 }
 
-interface RestorePackMemo { verifiedJson?: string }
-
-/** Only called for an unmodified graph read directly by the HTTP JSON parser. */
-function exactParsedPackJson(value: unknown): string | undefined {
-  if (!isRestoreRecord(value)) return undefined;
-  let exact = true;
-  try {
-    const json = JSON.stringify(value, (_key, child: unknown) => {
-      // JSON.stringify merges -0 with 0 and non-finite values with null; do not reuse those cases.
-      if (typeof child === 'number' && (!Number.isFinite(child) || Object.is(child, -0))) exact = false;
-      return child;
-    });
-    return exact ? json : undefined;
-  } catch {
-    return undefined;
+function deepEqualJsonValue(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) return true;
+  if (typeof a !== 'object' || a === null || typeof b !== 'object' || b === null) return false;
+  if (Array.isArray(a)) {
+    if (!Array.isArray(b) || a.length !== b.length) return false;
+    if (typeof (a as { toJSON?: unknown }).toJSON === 'function' || typeof (b as { toJSON?: unknown }).toJSON === 'function') return false;
+    for (let i = 0; i < a.length; i++) {
+      if (!deepEqualJsonValue(a[i], b[i])) return false;
+    }
+    return true;
   }
+  if (Array.isArray(b)) return false;
+  const protoA = Object.getPrototypeOf(a);
+  const protoB = Object.getPrototypeOf(b);
+  if ((protoA !== Object.prototype && protoA !== null) || protoA !== protoB) return false;
+  const recA = a as Record<string, unknown>;
+  const recB = b as Record<string, unknown>;
+  if (typeof recA.toJSON === 'function' || typeof recB.toJSON === 'function') return false;
+  const keysA = Object.keys(recA);
+  const keysB = Object.keys(recB);
+  if (keysA.length !== keysB.length) return false;
+  for (let i = 0; i < keysA.length; i++) {
+    const key = keysA[i]!;
+    if (key !== keysB[i] || !deepEqualJsonValue(recA[key], recB[key])) return false;
+  }
+  return true;
 }
+
+function serializeStateWithPackJson(state: GameState, pack: unknown, packJson: string): string {
+  const runtime = state.abilityRuntime!;
+  const runtimeJson = '{' + Object.entries(runtime).flatMap(([key, child]) => {
+    const encoded = child === pack ? packJson : JSON.stringify(child);
+    return encoded === undefined ? [] : [JSON.stringify(key) + ':' + encoded];
+  }).join(',') + '}';
+  return '{' + Object.entries(state).flatMap(([key, child]) => {
+    const encoded = child === runtime ? runtimeJson : JSON.stringify(child);
+    return encoded === undefined ? [] : [JSON.stringify(key) + ':' + encoded];
+  }).join(',') + '}';
+}
+
+function serializeObjectWithFragments(value: object, fragments: ReadonlyMap<unknown, string>): string {
+  return '{' + Object.entries(value).flatMap(([key, child]) => {
+    const encoded = fragments.get(child) ?? JSON.stringify(child);
+    return encoded === undefined ? [] : [JSON.stringify(key) + ':' + encoded];
+  }).join(',') + '}';
+}
+
+interface RestorePackMemo { verifiedPack?: unknown }
 
 function isRestoreAbilityPack(value: unknown, packKind: MatchSessionRestorePackKind, packMemo?: RestorePackMemo): boolean {
   if (packKind === 'production_executable') {
     // Production MatchSession snapshots always carry the canonical executable pack.
     // Restore input cannot downgrade this boundary by deleting discriminator or integrity fields.
     try {
-      const exactJson = packMemo ? exactParsedPackJson(value) : undefined;
-      if (exactJson !== undefined && exactJson === packMemo?.verifiedJson) return true;
+      if (packMemo?.verifiedPack !== undefined && deepEqualJsonValue(value, packMemo.verifiedPack)) return true;
       assertExecutableCardPack(value, uncheckedContent);
       // Cache only the last fully verified pack, never a claimed identity or a failed verification.
-      if (packMemo && exactJson !== undefined) packMemo.verifiedJson = exactJson;
+      if (packMemo) packMemo.verifiedPack = value;
       return true;
     } catch {
       return false;
@@ -5861,10 +5892,14 @@ export class MatchSession {
     });
   }
 
-  private sharedReplayPack(pack: ReplayPack, json = JSON.stringify(pack)): ReplayPack {
-    if (this.lastReplayPack?.json !== json) {
+  private sharedReplayPack(pack: ReplayPack, json?: string): ReplayPack {
+    if (json === undefined && this.lastReplayPack && deepEqualJsonValue(pack, this.lastReplayPack.pack)) {
+      return this.lastReplayPack.pack;
+    }
+    const resolvedJson = json ?? JSON.stringify(pack);
+    if (this.lastReplayPack?.json !== resolvedJson) {
       // This is a detached immutable history copy, never the live Runtime pack.
-      this.lastReplayPack = { json, pack: freezeReplayJson(JSON.parse(json) as ReplayPack) };
+      this.lastReplayPack = { json: resolvedJson, pack: freezeReplayJson(JSON.parse(resolvedJson) as ReplayPack) };
     }
     return this.lastReplayPack.pack;
   }
@@ -5899,19 +5934,13 @@ export class MatchSession {
     let stateJson: string;
     let stateSnapshot: GameState;
     if (this.restorePackKind === 'production_executable' && livePack && state.abilityRuntime) {
-      // Serialize livePack once and share its exact JSON fragment across stateJson and sharedReplayPack.
-      const packJson = JSON.stringify(livePack);
+      // Reuse the last immutable pack JSON when structurally identical, avoiding repeated 600 KB JSON.stringify.
+      const reuseLastPack = this.lastReplayPack !== undefined && deepEqualJsonValue(livePack, this.lastReplayPack.pack);
+      const packJson = reuseLastPack ? this.lastReplayPack!.json : JSON.stringify(livePack);
       const compactStateJson = JSON.stringify(withReplayPack(state, null));
       stateSnapshot = JSON.parse(compactStateJson) as GameState;
-      stateSnapshot.abilityRuntime!.pack = this.sharedReplayPack(livePack, packJson);
-      const runtimeJson = '{' + Object.entries(state.abilityRuntime).flatMap(([key, child]) => {
-        const encoded = child === livePack ? packJson : JSON.stringify(child);
-        return encoded === undefined ? [] : [JSON.stringify(key) + ':' + encoded];
-      }).join(',') + '}';
-      stateJson = '{' + Object.entries(state).flatMap(([key, child]) => {
-        const encoded = child === state.abilityRuntime ? runtimeJson : JSON.stringify(child);
-        return encoded === undefined ? [] : [JSON.stringify(key) + ':' + encoded];
-      }).join(',') + '}';
+      stateSnapshot.abilityRuntime!.pack = reuseLastPack ? this.lastReplayPack!.pack : this.sharedReplayPack(livePack, packJson);
+      stateJson = serializeStateWithPackJson(state, livePack, packJson);
     } else {
       stateJson = JSON.stringify(state);
       stateSnapshot = JSON.parse(stateJson) as GameState;
@@ -6019,7 +6048,38 @@ export function restoreMatchSession(
   if (!restoreBattleCloseDrawPlayField(candidateState, snapshot.battleCloseDrawPlayServerAuthority,
     persistenceSecret, persistenceScope)) throw new Error('Invalid or missing battle close/draw/play persisted authority');
   const replayCheckpointIds = snapshot.replaySnapshots.map((entry) => entry.checkpointId);
-  const replayEntries = replayManifestEntries(snapshot.replaySnapshots);
+  let lastRestorePack: unknown;
+  let lastRestorePackJson: string | undefined;
+  const replayAuthorityDigests = new Array<string>(snapshot.replaySnapshots.length);
+  const replayEntries: OpponentCloseToOneReplayManifestEntry[] = snapshot.replaySnapshots.map((entry, index) => {
+    const pack = entry.state.abilityRuntime?.pack;
+    let stateJson: string;
+    if (pack !== undefined && entry.state.abilityRuntime) {
+      if (lastRestorePack !== undefined && lastRestorePackJson !== undefined && deepEqualJsonValue(pack, lastRestorePack)) {
+        stateJson = serializeStateWithPackJson(entry.state, pack, lastRestorePackJson);
+      } else {
+        const packJson = JSON.stringify(pack);
+        lastRestorePack = pack;
+        lastRestorePackJson = packJson;
+        stateJson = serializeStateWithPackJson(entry.state, pack, packJson);
+      }
+    } else {
+      stateJson = JSON.stringify(entry.state);
+    }
+    const logsJson = JSON.stringify(entry.logs);
+    const battleHistoryJson = JSON.stringify(entry.battleHistory);
+    const fragments = new Map<unknown, string>([
+      [entry.state, stateJson],
+      [entry.logs, logsJson],
+      [entry.battleHistory, battleHistoryJson],
+    ]);
+    const authorityPayload = replayDeferredAuthorityPayload(entry);
+    replayAuthorityDigests[index] = sha256Hex(serializeObjectWithFragments(authorityPayload as object, fragments));
+    return {
+      checkpointId: entry.checkpointId,
+      checkpointDigest: replayCheckpointDigest(entry, serializeObjectWithFragments(entry, fragments)),
+    };
+  });
   const suppliedReplayManifest = snapshot.opponentCloseToOneReplayManifest !== undefined;
   const omittedTrustedSensitiveReplay = hasOpponentCloseToOneOmittedTrustedReplayAuthority(persistenceScope, replayCheckpointIds);
   if (!suppliedReplayManifest && omittedTrustedSensitiveReplay &&
@@ -6051,12 +6111,13 @@ export function restoreMatchSession(
   )) {
     throw new Error('Invalid or missing deferred runtime state authority');
   }
-  if (!snapshot.replaySnapshots.every((entry) => verifyDeferredRuntimeStateSeal(
+  if (!snapshot.replaySnapshots.every((entry, index) => verifyDeferredRuntimeStateSeal(
     replayDeferredAuthorityPayload(entry),
     entry.deferredRuntimeStateSeal,
     persistenceSecret,
     persistenceScope,
     entry.checkpointId,
+    replayAuthorityDigests[index],
   ))) throw new Error('Invalid or missing replay deferred runtime state authority');
   if (snapshot.replaySnapshots.some(entry => !restoreBattlefieldAttackOfferField(entry.state,
     entry.battlefieldAttackOfferServerAuthority, persistenceSecret, persistenceScope, entry.checkpointId))) {
