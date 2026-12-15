@@ -2106,7 +2106,7 @@ export function V3LiveRuntimeTable({
           </div>
         )}
         <TableOutcomes outcomes={outcomes} cards={vm.cardsById} />
-        <TableEffectCues outcomes={outcomes} cards={vm.cardsById} speed={reduceMotion ? 0 : vfxSpeed} />
+        <TableEffectCues key={visualScope} outcomes={outcomes} cards={vm.cardsById} speed={reduceMotion ? 0 : vfxSpeed} />
         <TableChain key={`${projection.match?.matchId}:${projection.viewer.playerId}`}
           chain={fixture.activeChain} cards={vm.cardsById}
           records={records}

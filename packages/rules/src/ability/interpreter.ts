@@ -8208,7 +8208,7 @@ export function discardRevealedOkitaBattleWeakness(s:GameState,id:string,playerI
   const c=s.cards.find(x=>x.instanceId===id);
   if (c?.ownerPlayerId===playerId && c.controllerPlayerId===playerId && isOkitaWeaknessInHand(s,c)) moveCard(s,id,'discard');
 }
-function moveCard(s: GameState, id: string, zone: string): number {
+function moveCard(s: GameState, id: string, zone: string, origin?: { sourceCardId: string; abilityId: string }): number {
   const physical=card(s,id);
   if(physical.zone==='attack_area'&&zone!=='attack_area'){dropWitchEventBoost(s,{attack:id});removeCoreRetention(s,physical);}
   if (akashaTemporary(s,physical) && ['field','attack_area'].includes(physical.zone) && !['field','attack_area'].includes(zone))
@@ -8252,6 +8252,7 @@ function moveCard(s: GameState, id: string, zone: string): number {
     const privateMove = ['hand', 'skill', 'looked_cards', 'deck'].includes(fromZone) && prevVisibility.scope !== 'public';
     runtime(s).events.push({
       type: 'visual_card_transition_committed',
+      ...(origin ? { sourceCardId: origin.sourceCardId, abilityId: origin.abilityId } : {}),
       playerId: c.ownerPlayerId,
       visibility: privateMove ? c.ownerPlayerId : 'public',
       cardInstanceId: id,
@@ -8263,6 +8264,7 @@ function moveCard(s: GameState, id: string, zone: string): number {
     const privateMove = prevVisibility.scope !== 'public' && ['hand', 'skill', 'deck', 'looked_cards'].includes(fromZone);
     runtime(s).events.push({
       type: 'visual_card_transition_committed',
+      ...(origin ? { sourceCardId: origin.sourceCardId, abilityId: origin.abilityId } : {}),
       playerId: c.ownerPlayerId,
       visibility: privateMove ? c.ownerPlayerId : 'public',
       cardInstanceId: id,
@@ -8274,6 +8276,7 @@ function moveCard(s: GameState, id: string, zone: string): number {
     const isPublicMove = c.visibility.scope === 'public' && runtime(s).cardState[id]?.faceDown !== true;
     runtime(s).events.push({
       type: 'visual_card_transition_committed',
+      ...(origin ? { sourceCardId: origin.sourceCardId, abilityId: origin.abilityId } : {}),
       playerId: c.controllerPlayerId ?? c.ownerPlayerId,
       visibility: isPublicMove ? 'public' : (c.controllerPlayerId ?? c.ownerPlayerId),
       cardInstanceId: id,
@@ -11122,7 +11125,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
         const hideOpponentSkill = effect.face === 'face_down' && destination === 'skill' &&
           node(a.targets.find(t => t.id === effect.target)?.scope).controller === 'opponents_same_location';
         if (hideOpponentSkill && !isFaceUpOpponentSkillAtControllerLocation(s, ctx.controllerId, physical)) continue;
-        const actualMove = physical.zone === expectedDestination ? 0 : moveCard(s,id,destination);
+        const actualMove = physical.zone === expectedDestination ? 0 : moveCard(s,id,destination,ctx);
         moved += actualMove;
         if (actualMove && physical.zone==='attack_area') recordAttackEntry(s,physical,'join');
         if (sumPower && actualMove > 0 && physical.zone === 'discard') basePowerSum += basePower;
@@ -23268,7 +23271,7 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
           for (const instanceId of closeIds) {
             const closed = card(s, instanceId);
             r.events.push({ type: closeOne ? 'opponent_card_closed' : 'opponent_card_closed_to_one', playerId: meta.decisionPlayerId, controllerId: meta.initiatingControllerId,
-              sourceCardId: meta.sourceCardInstanceId, abilityId: meta.abilityId, cardInstanceId: instanceId, toZone: closed.zone });
+              sourceCardId: meta.sourceCardInstanceId, abilityId: meta.abilityId, cardInstanceId: instanceId, toZone: closed.zone, battlefieldId: meta.battlefieldId });
           }
           stageNextOpponentCloseToOneDecision(s);
           break;
