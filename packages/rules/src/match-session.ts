@@ -3013,6 +3013,7 @@ export class MatchSession {
   private visualEvents: ProjectedVisualEvent[] = [];
   private visualEventSeq = 0;
   private cardMovementEventCursor = 0;
+  private visualEventSeqByCheckpoint = new Map<string, number>();
   private currentVisualChainMeta: {
     chainId: string;
     nodeId: string;
@@ -3213,6 +3214,7 @@ export class MatchSession {
             ...(terminal.sourceCardInstanceId ? { cardInstanceId: terminal.sourceCardInstanceId } : {}),
             ...(terminal.responseCardInstanceId ? { responseCardInstanceId: terminal.responseCardInstanceId } : {}),
             ...(terminal.abilityId ? { abilityId: terminal.abilityId } : {}),
+            _nodeKind: terminal.kind,
             ...(chainOutcome.publicCardIds.size ? { _publicCardIds: [...chainOutcome.publicCardIds] } : {}),
             ...(redactActorForOthers ? { _redactActorForOthers: true } : {}),
             visibility: terminal.privateToActor && !redactActorForOthers ? 'owner_only' : 'public',
@@ -3994,11 +3996,15 @@ export class MatchSession {
   }
 
   private projectVisualEventForViewer(
-    ev: ProjectedVisualEvent & { _publicCardIds?: string[]; _redactActorForOthers?: boolean },
+    ev: ProjectedVisualEvent & {
+      _publicCardIds?: string[];
+      _redactActorForOthers?: boolean;
+      _nodeKind?: 'action' | 'response' | 'decision';
+    },
     viewCards: readonly AbilityPlayerView['cards'][number][],
     viewerId: string,
   ): ProjectedVisualEvent {
-    const { visibility: _v, _publicCardIds, _redactActorForOthers, ...rest } = ev;
+    const { visibility: _v, _publicCardIds, _redactActorForOthers, _nodeKind, ...rest } = ev;
     const isVisibleCard = (id?: string) => {
       if (!id) return false;
       if (_publicCardIds?.includes(id)) return true;
@@ -4020,7 +4026,8 @@ export class MatchSession {
     const cardVisible = isVisibleCard(rest.cardInstanceId);
     const responseCardVisible = isVisibleCard(rest.responseCardInstanceId);
     const next: ProjectedVisualEvent = { ...rest };
-    if (_redactActorForOthers && next.actorPlayerId !== viewerId) {
+    const isActor = next.actorPlayerId === viewerId;
+    if (_redactActorForOthers && !isActor) {
       delete next.actorPlayerId;
     }
     if (next.cardInstanceId !== undefined && !cardVisible) {
@@ -4033,14 +4040,10 @@ export class MatchSession {
     if (next.responseCardInstanceId !== undefined && !responseCardVisible) {
       delete next.responseCardInstanceId;
     }
-    if (
-      next.kind === 'chain_node_updated' &&
-      next.abilityId !== undefined &&
-      next.actorPlayerId !== viewerId &&
-      !cardVisible &&
-      !responseCardVisible
-    ) {
-      delete next.abilityId;
+    if (next.kind === 'chain_node_updated' && next.abilityId !== undefined && !isActor) {
+      // B3: On response nodes, abilityId belongs to responseCardInstanceId, NOT the triggering cardInstanceId.
+      const abilityAuthorized = _nodeKind === 'response' ? responseCardVisible : cardVisible;
+      if (!abilityAuthorized) delete next.abilityId;
     }
     return next;
   }
@@ -4164,11 +4167,25 @@ export class MatchSession {
       chain.nodes.push(currentNode);
     }
 
-    const wasNegated = newEvents.some(ev =>
+    // F1: Only mark the entire node 'negated' when immunity/defeat-ignore blocked the command
+    // with NO actual effect applied (so partial-immunity AoE commands stay 'resolved').
+    const hasImmunityBlock = newEvents.some(ev =>
       ev.type === 'ability_immunity_triggered' ||
       ev.type === 'defeat_ignored' ||
       ev.type === 'immune_to_defeat_triggered',
     );
+    const hasAppliedEffect = newEvents.some(ev =>
+      ev.type === 'effect_resolved' ||
+      ev.type === 'mana_adjusted' ||
+      ev.type === 'vp_adjusted' ||
+      ev.type === 'card_moved' ||
+      ev.type === 'card_played' ||
+      ev.type === 'on_card_played' ||
+      ev.type === 'effect_defeat_applied' ||
+      ev.type === 'source_card_played' ||
+      ev.type === 'source_card_added_to_attack_area',
+    );
+    const wasNegated = hasImmunityBlock && !hasAppliedEffect;
 
     let openedChildDecision: InternalResolutionNode | undefined;
     if (r.pendingDecision && r.pendingDecision.id !== snapshot.beforeDecisionId) {
@@ -4216,11 +4233,25 @@ export class MatchSession {
       terminalNodes.push(currentNode);
     }
 
-    if (currentNode.kind === 'decision' && (currentNode.status === 'resolved' || currentNode.status === 'negated') && currentNode.parentNodeId) {
-      const parent = chain.nodes.find(n => n.nodeId === currentNode.parentNodeId);
-      if (parent && parent.status === 'resolving') {
-        parent.status = currentNode.status === 'negated' ? 'negated' : 'resolved';
-        terminalNodes.push(parent);
+    // B2: Walk up all resolving ancestors when a nested decision completes (not just the immediate parent).
+    if (
+      currentNode.kind === 'decision' &&
+      (currentNode.status === 'resolved' || currentNode.status === 'negated') &&
+      !openedChildDecision
+    ) {
+      let ancestorId = currentNode.parentNodeId;
+      let childStatus: ResolutionNodeStatus = currentNode.status;
+      while (ancestorId) {
+        const ancestor = chain.nodes.find(n => n.nodeId === ancestorId);
+        if (!ancestor || ancestor.status !== 'resolving') break;
+        const hasOpenChildDecision = chain.nodes.some(
+          n => n.parentNodeId === ancestor.nodeId && n.kind === 'decision' && (n.status === 'waiting' || n.status === 'resolving'),
+        );
+        if (hasOpenChildDecision) break;
+        ancestor.status = childStatus === 'negated' ? 'negated' : 'resolved';
+        terminalNodes.push(ancestor);
+        childStatus = ancestor.status;
+        ancestorId = ancestor.parentNodeId;
       }
     }
 
@@ -4233,6 +4264,13 @@ export class MatchSession {
       chain.resolvingNodeId = activeWinNode?.nodeId ?? currentNode.nodeId;
       chain.closed = false;
     } else {
+      // Safety invariant (B2): when closing the chain, no node may remain in 'resolving'.
+      for (const node of chain.nodes) {
+        if (node.status === 'resolving') {
+          node.status = 'resolved';
+          terminalNodes.push(node);
+        }
+      }
       delete chain.resolvingNodeId;
       chain.closed = true;
     }
@@ -4743,7 +4781,14 @@ export class MatchSession {
     this.installRestoredState(candidateState);
     if (!actionTurnProgress(this.state, this.humanPlayerId)) initializeActionTurns(this.state);
     this.logs = candidateLogs;
-    this.resetVisualEventsFromLogs();
+    // B1: Restore exact checkpoint visualEventSeq independently of logs.length (preserve v1 wire snapshot bytes).
+    const savedVisualSeq = this.visualEventSeqByCheckpoint.get(checkpointId);
+    if (savedVisualSeq !== undefined) {
+      this.visualEventSeq = savedVisualSeq;
+      this.visualEvents = [];
+    } else {
+      this.resetVisualEventsFromLogs();
+    }
     this.battleHistory = candidateBattleHistory;
     this.consumedDirectiveCount = snapshot.consumedDirectiveCount;
     this.stopReason = snapshot.stopReason;
@@ -6402,6 +6447,7 @@ export class MatchSession {
       label,
     };
     this.replay.push(checkpoint);
+    this.visualEventSeqByCheckpoint.set(checkpoint.id, this.visualEventSeq);
     // Checkpoints persist JSON data. Build independent snapshots from those exact wire
     // bytes instead of cloning the entire graph and then serializing it again.
     // Keep the v1 wire shape and signed bytes intact. Only the in-memory pack

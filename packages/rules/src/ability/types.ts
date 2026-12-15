@@ -873,6 +873,13 @@ export type AbilityCommand = PlayCardAction | (ActivateAbilityAction & { variabl
   { type: 'pass'; windowId: string } | DeployPlayerAction | StageAttackCardAction | ConfirmStagedAttackAction | CancelStagedAttackAction |
   NormalMoveAction | SkipNormalMoveAction | CompleteEmptyRegularPlayAction | UseRulerSealBindingAction;
 
+/**
+ * Runtime node lifecycle statuses:
+ * - Actively produced today: 'waiting', 'resolving', 'resolved', 'declined', and 'negated'
+ *   (only when immunity blocks the entire node with no applied effect).
+ * - Reserved in the P0 contract for future counter-negation / mid-resolution abort paths:
+ *   'cancelled' (and ProjectedResolutionNode.negatedByNodeId, omitted when not traceable).
+ */
 export type ResolutionNodeStatus =
   | 'waiting'
   | 'resolving'

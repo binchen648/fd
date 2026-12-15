@@ -21740,10 +21740,15 @@ function projectResolutionChainForViewer(
     );
     const sourceVisible = isCardVisibleInProjectedCards(viewCards, node.sourceCardInstanceId);
     const responseVisible = !isPrivateOther && isCardVisibleInProjectedCards(viewCards, node.responseCardInstanceId);
+    // B3: On a response node, abilityId belongs to the responding card (responseCardInstanceId),
+    // so a public triggering source card must NEVER authorize revealing an invisible responding card's abilityId.
     const canSeeAbility =
       !isPrivateOther &&
       node.abilityId !== undefined &&
-      (node.actorPlayerId === viewerId || responseVisible || sourceVisible);
+      (node.actorPlayerId === viewerId ||
+        (node.kind === 'response' ? responseVisible : sourceVisible));
+    // B3: windowId embeds ability identifiers and is only needed by the window's controller while waiting.
+    const canSeeWindowId = Boolean(node.windowId && node.actorPlayerId === viewerId && node.status === 'waiting');
     return {
       nodeId: node.nodeId,
       ...(node.parentNodeId ? { parentNodeId: node.parentNodeId } : {}),
@@ -21753,7 +21758,7 @@ function projectResolutionChainForViewer(
       ...(sourceVisible && node.sourceCardInstanceId ? { sourceCardInstanceId: node.sourceCardInstanceId } : {}),
       ...(responseVisible && node.responseCardInstanceId ? { responseCardInstanceId: node.responseCardInstanceId } : {}),
       ...(canSeeAbility && node.abilityId ? { abilityId: node.abilityId } : {}),
-      ...(!isPrivateOther && node.windowId ? { windowId: node.windowId } : {}),
+      ...(canSeeWindowId && node.windowId ? { windowId: node.windowId } : {}),
       ...(node.negatedByNodeId ? { negatedByNodeId: node.negatedByNodeId } : {}),
     };
   });
