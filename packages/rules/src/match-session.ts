@@ -4451,7 +4451,7 @@ export class MatchSession {
     // Item 2 (F1): Node-level effect outcome attribution — strictly distinguish
     // 'blocked' | 'partial' | 'no_change' | 'applied' without treating payment, play, or delta===0 as applied effect.
     const actingCardId = currentNode.responseCardInstanceId ?? currentNode.sourceCardInstanceId;
-    const nodeEvents = newEvents.filter(ev => {
+    const matchingEvents = newEvents.filter(ev => {
       if (!actingCardId && !currentNode.abilityId) return true;
       const ability = ev.abilityId ?? ev.sourceAbilityId;
       // An explicitly different physical source must never match via a reused ability ID.
@@ -4460,6 +4460,8 @@ export class MatchSession {
       if (ev.sourceCardId && ev.sourceCardId === actingCardId) return true;
       return !actingCardId && Boolean(ability && ability === currentNode.abilityId);
     });
+    const nodeEvents = matchingEvents.filter(ev=>ev.visibility === undefined || ev.visibility === 'public' || ev.visibility === playerId);
+    const isCommittedClose = (ev: SafeEvent) => (ev.type === 'opponent_card_closed' || ev.type === 'opponent_card_closed_to_one') && Boolean(ev.cardInstanceId);
     const hasImmunityBlock = nodeEvents.some(ev =>
       ev.type === 'ability_immunity_triggered' ||
       ev.type === 'defeat_ignored' ||
@@ -4495,6 +4497,7 @@ export class MatchSession {
         if (isCostPaymentManaEvent(ev)) return false;
         return true;
       }
+      if (isCommittedClose(ev)) return true;
       if (ev.type === 'ability_player_moved') return Boolean(ev.details?.locationId && ev.details.locationId !== ev.details?.fromLocationId);
       if (ev.type === 'card_created') return Boolean(ev.cardInstanceId && (ev.movedCount ?? 1) > 0);
       if (ev.type === 'cards_created' || ev.type === 'cards_drawn') return (ev.movedCount ?? 0) > 0;
@@ -4535,11 +4538,19 @@ export class MatchSession {
       this.state.cards.some(c => c.instanceId === actingCardId && c.zone === 'attack_area' && c.visibility.scope === 'public' &&
         r.cardState[c.instanceId]?.faceDown !== true);
     if (actingCardId && !snapshot.beforePublicCardIds.has(actingCardId) && !publiclyPlayedNow) currentNode.privateToActor = true;
-    if (nodeEvents.some(ev => (ev.visibility || ev.type === 'card_created' || ev.type === 'cards_created') &&
-      (isNonZeroRealEffectEvent(ev) || ev.battlefieldId || ev.details?.locationId))) {
-      currentNode.privateToActor = true;
+    const privateEffect = matchingEvents.some(ev =>
+      (ev.visibility === undefined ? ev.type === 'card_created' || ev.type === 'cards_created' : ev.visibility !== 'public') &&
+      (isNonZeroRealEffectEvent(ev) || ev.battlefieldId || ev.details?.locationId));
+    if (privateEffect) currentNode.privateToActor = true;
+    const effects = nodeEvents.filter(isNonZeroRealEffectEvent);
+    const hasNonZeroEffect = effects.length > 0;
+    // A private keeper/close selection is never published. Its committed board
+    // result can be shared if the source and every closed card were already public.
+    if (command.type === 'choose_target' && !privateEffect && !hasImmunityBlock && actingCardId &&
+        snapshot.beforePublicCardIds.has(actingCardId) && hasNonZeroEffect &&
+        effects.every(ev=>isCommittedClose(ev) && snapshot.beforePublicCardIds.has(ev.cardInstanceId!))) {
+      currentNode.privateToActor = false;
     }
-    const hasNonZeroEffect = nodeEvents.some(isNonZeroRealEffectEvent);
     const effectOutcome: ResolutionEffectOutcome = hasImmunityBlock
       ? (hasNonZeroEffect ? 'partial' : 'blocked')
       : (hasNonZeroEffect ? 'applied' : 'no_change');
@@ -4573,7 +4584,7 @@ export class MatchSession {
         ev.cardInstanceId &&
         ev.cardInstanceId !== currentNode.sourceCardInstanceId &&
         ev.cardInstanceId !== currentNode.responseCardInstanceId &&
-        [
+        (isCommittedClose(ev) || ev.type === 'visual_card_transition_committed' && isNonZeroRealEffectEvent(ev) || [
           'card_moved',
           'card_temporarily_removed_and_replaced',
           'card_revealed_and_discarded',
@@ -4583,7 +4594,7 @@ export class MatchSession {
           'card_transformed',
           'token_added',
           'card_closed',
-        ].includes(ev.type)
+        ].includes(ev.type))
       ) {
         targetCardSet.add(ev.cardInstanceId);
       }
