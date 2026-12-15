@@ -125,6 +125,17 @@ it.each(['wins','loses','never played'] as const)('Gatou recovers exactly one se
   expect(result.ok, JSON.stringify(result.rejection)).toBe(true);
   const asc = state.cards.find(c => c.definitionId === ascensionDefinition)!;
   expect(asc).toMatchObject({zone:'skill',ownerPlayerId:owner.id});
+  const ownProjection = room.projectToClientState(owner.id);
+  expect(ownProjection.recentVisualEvents?.some(e=>e.kind==='master_ascension_used')).toBe(false);
+  const ownFace = ownProjection.view.cards.find(c=>c.instanceId===asc.instanceId);
+  expect(ownFace?.masterAscension).toEqual(expect.objectContaining({name:expect.any(String),printedText:expect.stringContaining('令咒')}));
+  expect(ownFace?.publiclyVisible).toBe(false);
+  for (const viewer of [opponent.id,'spectator:projection-test']) {
+    expect(room.projectToClientState(viewer).view.cards.some(c=>c.instanceId===asc.instanceId || c.definitionId===ascensionDefinition)).toBe(false);
+  }
+  expect(room.projectToClientState(owner.id).view.legalActions).toEqual(expect.arrayContaining([
+    expect.objectContaining({type:'stage_attack_card',cardInstanceId:asc.instanceId}),
+  ]));
   if (outcome !== 'never played') {
     // A basic already occupies the other attack slot, so the normal batch is explicitly complete.
     const basic = state.cards.find(c => c.ownerPlayerId === owner.id && c.zone === 'hand' && state.abilityRuntime!.pack.cards[c.definitionId]?.cardType === 'basic_attack')!;
@@ -134,7 +145,15 @@ it.each(['wins','loses','never played'] as const)('Gatou recovers exactly one se
     expect(stageAsc.ok,JSON.stringify(stageAsc.rejection)).toBe(true);
     const commit = room.dispatchPlayerAction(owner.id,{type:'confirm_staged_attack'});
     expect(commit.ok,JSON.stringify(commit.rejection)).toBe(true);
+    expect(commit.events.some(e=>e.type==='master_ascension_used')).toBe(false);
     expect(state.players.find(x=>x.id===owner.id)?.mana).toBe(8);
+    expect(room.projectToClientState(owner.id).recentVisualEvents?.filter(e=>e.kind==='master_ascension_used'))
+      .toEqual([expect.objectContaining({ cardInstanceId:asc.instanceId,actorPlayerId:owner.id })]);
+    const peerProjection = room.projectToClientState(opponent.id);
+    expect(peerProjection.recentVisualEvents?.some(e=>e.kind==='master_ascension_used')).toBe(false);
+    expect(room.projectToClientState('spectator:projection-test').recentVisualEvents?.some(e=>e.kind==='master_ascension_used')).toBe(false);
+    const publicAsc = peerProjection.view.cards.find(c=>c.instanceId===asc.instanceId);
+    expect(publicAsc).toMatchObject({zone:'attack_area',publiclyVisible:true,masterAscension:ownFace?.masterAscension});
   }
   if (outcome === 'loses') {
     const rival = state.cards.find(c=>c.ownerPlayerId===opponent.id && c.zone==='hand')!;
@@ -155,6 +174,7 @@ it.each(['wins','loses','never played'] as const)('Gatou recovers exactly one se
     const active = session.state.players.find(p=>p.seat===session.state.round.prioritySeat)!;
     const pass = d ? session.dispatchPlayerAction(d.controllerId,{type:'choose_target',decisionId:d.id,selectedIds:d.candidates.slice(0,d.min)}) :
       w ? session.dispatchPlayerAction(w.controllerId,{type:'decline_this_window',windowId:w.id}) : session.passPriority(active.id);
+    expect(pass.events.some(e=>e.type==='master_ascension_used')).toBe(false);
     if (!pass.ok && pass.rejection?.code==='battle_settling') break;
     expect(pass.ok,JSON.stringify(pass.rejection)).toBe(true);
   }

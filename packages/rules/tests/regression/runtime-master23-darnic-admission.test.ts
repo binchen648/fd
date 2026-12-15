@@ -53,10 +53,16 @@ it('fully compiles Darnic; grants, pays, plays and doubles from the actual selec
  const state=session.state;state.eventPlacements=[];state.currentSituationModifiers=[];const current=state.players.find(pl=>pl.id===p.id)!;current.locationId='miyama_town';current.mana=12;
  state.modeState={...state.modeState,cardPlayForbids:[],closedLocations:[],actionTurns:{version:1,round:state.round.roundNumber,byPlayer:{[p.id]:{movement:'skipped',regularPlay:'pending'}}},terrainAssignments:{miyama_town:[p.id,null]}};
  expect(session.dispatchPlayerAction(p.id,air).ok).toBe(false);
+ const viewer=session.state.players.find(pl=>pl.id!==p.id)!;
+ expect(JSON.stringify(session.projectToClientState(viewer.id).logs)).not.toContain(granted.instanceId);
+ expect(session.projectToClientState(p.id).recentVisualEvents?.some(e=>e.kind==='master_ascension_used')).toBe(false);
  const pay=session.dispatchPlayerAction(p.id,{type:'play_card',cardInstanceId:granted.instanceId});expect(pay.ok,JSON.stringify(pay.rejection)).toBe(true);
  expect(state.players.find(pl=>pl.id===p.id)!.mana).toBe(4);
  const {currentDeploymentBonus}=await import('../../src/core/terrain-advantage'); const before=currentDeploymentBonus(state,p.id);expect(before).toBeGreaterThan(0);
  const fire=session.dispatchPlayerAction(p.id,air);expect(fire.ok,JSON.stringify(fire.rejection)).toBe(true);expect(currentDeploymentBonus(state,p.id)).toBe(2*before);
+ const receipts=session.projectToClientState(p.id).recentVisualEvents?.filter(e=>e.kind==='master_ascension_used' && e.abilityId===air.abilityId);
+ expect(receipts).toEqual([expect.objectContaining({cardInstanceId:granted.instanceId,actorPlayerId:p.id})]);
+ expect(session.projectToClientState(viewer.id).recentVisualEvents?.some(e=>e.kind==='master_ascension_used')).toBe(false);
  const restored=rt.restoreMatchSession(session.serializeSession());expect(restored.dispatchPlayerAction(p.id,cmd).ok).toBe(false);
  expect(currentDeploymentBonus(restored.state,p.id)).toBe(2*before); expect(restored.state.cards.filter(c=>c.definitionId===asc)).toHaveLength(1);
 });

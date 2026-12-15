@@ -58,6 +58,31 @@ describe('MatchSession semi-auto runtime', () => {
     expect(projected.view.legalActions).not.toContainEqual({ type: 'deploy_player', locationId: 'magic_workshop' });
   });
 
+  it('projects authoritative recycled draws with owner identities and anonymous opponent counts only', () => {
+    const session = createMatchSession({ seed: 20260904, humanPlayerId: 'p1' });
+    session.runUntilHumanInputOrRoundEnd();
+    const before = session.projectToClientState('p1').latestVisualEventSeq ?? 0;
+    const cards = session.state.cards.filter(c => c.ownerPlayerId === 'p1' && ['hand', 'deck'].includes(c.zone));
+    const first = cards.find(c => c.zone === 'deck')!;
+    for (const card of cards) if (card !== first) card.zone = 'discard';
+    const controller = session as unknown as { drawToHandLimit(state: typeof session.state, playerId: string): boolean };
+    expect(controller.drawToHandLimit(session.state, 'p1')).toBe(false);
+    const events = (id: string) => session.projectToClientState(id).recentVisualEvents!.filter(e => e.seq > before);
+    const own = events('p1').filter(e => e.kind === 'card_zone_transition');
+    expect(own).toHaveLength(3);
+    expect(own[0]?.cardInstanceId).toBe(first.instanceId);
+    expect(own.every(e => e.fromZone === 'deck' && e.toZone === 'hand')).toBe(true);
+    expect(new Set(own.map(e => e.cardInstanceId))).toEqual(new Set(cards.filter(c => c.zone === 'hand').map(c => c.instanceId)));
+    const opponent = events('p2');
+    expect(opponent).toHaveLength(3);
+    for (const event of opponent) {
+      expect(Object.keys(event).sort()).toEqual(['actorPlayerId', 'count', 'eventId', 'kind', 'seq']);
+      expect(event).toMatchObject({ kind: 'cards_drawn', actorPlayerId: 'p1', count: 1 });
+    }
+    expect(events('p1').map(e => e.seq)).toEqual(Array.from({ length: 6 }, (_, i) => before + i + 1));
+    expect(session.projectToClientState('p2').latestVisualEventSeq).toBe(before + 6);
+  });
+
   it('only exposes deployment during the advance phase and awards magic workshop mana', () => {
     const session = createMatchSession({ seed: 20260904, humanPlayerId: 'p1', humanPlayerIds: ['p1', 'p2'] });
     expect(session.runUntilHumanInputOrRoundEnd()).toBe('human_input');

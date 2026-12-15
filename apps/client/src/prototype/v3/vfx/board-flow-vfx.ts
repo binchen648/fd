@@ -5,6 +5,8 @@ import type { UnifiedVfxEvent } from './VfxDispatcher';
 
 export interface BoardFlowSnapshot {
   viewerId: string;
+  matchId?: string;
+  latestVisualEventSeq?: number;
   round: number;
   selfHandIds: Set<string>;
   selfHandDefinitionById: Map<string, string>;
@@ -36,249 +38,132 @@ export interface BoardFlowRects {
   measureLocationRect: (locationId: string) => MicroVfxRect | null;
 }
 
+export interface BoardFlowVisualEvent {
+  eventId: string;
+  seq: number;
+  kind: string;
+  actorPlayerId?: string;
+  count?: number;
+  cardInstanceId?: string;
+  fromZone?: string;
+  toZone?: string;
+}
+
 export interface BoardFlowDiffResult {
   events: UnifiedVfxEvent[];
   pulses: F06CRuleVfxPulse[];
 }
 
-/**
- * Pure observational diff classifier for board-flow VFX.
- *
- * Source-integrity rules:
- * - Never attribute discard-to-hand recovery or unverified hand additions to regular deck draws.
- * - Prefer confirmed deck delta (`selfDeckRemaining` decrease or recycle) for `card_draw`.
- * - Use neutral `获得手牌` feedback when the origin of a new hand card cannot be verified.
- * - Read authoritative `MatchClientState.battleBreakdowns` (`BattleResultState[]`) for victory crests.
- */
+// Render origins only when a fresh, owner-scoped per-card event proves them.
 export function computeBoardFlowDiff(input: {
   prev: BoardFlowSnapshot;
   next: BoardFlowSnapshot;
   battleBreakdowns: ReadonlyArray<BattleResultState>;
   rects: BoardFlowRects;
+  visualEvents?: readonly BoardFlowVisualEvent[];
   nextSeq: () => number;
 }): BoardFlowDiffResult {
   const { prev, next, battleBreakdowns, rects, nextSeq } = input;
   const events: UnifiedVfxEvent[] = [];
   const pulses: F06CRuleVfxPulse[] = [];
 
-  if (prev.viewerId !== next.viewerId) {
+  if (prev.viewerId !== next.viewerId || prev.matchId !== next.matchId || (next.latestVisualEventSeq ?? 0) < (prev.latestVisualEventSeq ?? 0)) {
     return { events, pulses };
   }
 
   const { deckRect, discardRect, handAreaRect, specialDeckRect } = rects;
 
-  // 1. Deck Recycle / Shuffle (discard drops while deck remaining jumps up)
-  const didRecycle =
-    prev.selfDeckRemaining !== undefined &&
-    next.selfDeckRemaining !== undefined &&
-    next.selfDeckRemaining > prev.selfDeckRemaining &&
-    next.selfDiscardIds.size < prev.selfDiscardIds.size;
-
-  if (didRecycle && discardRect && deckRect) {
-    for (let i = 0; i < 3; i++) {
-      events.push({
-        kind: 'deck_shuffle',
-        eventId: `shuffle-${nextSeq()}`,
-        fromRect: discardRect,
-        toRect: deckRect,
-        label: i === 0 ? '牌库洗切' : '',
-        delayMs: i * 55,
-      });
+  const transitions = new Map<string, BoardFlowVisualEvent>();
+  const anonymousDraws = new Map<string, number>();
+  const countedDrawSeqs = new Set<number>();
+  for (const ev of input.visualEvents ?? []) {
+    if (ev.seq <= (prev.latestVisualEventSeq ?? 0) || ev.seq > (next.latestVisualEventSeq ?? 0)) continue;
+    if (ev.kind === 'cards_drawn' && ev.actorPlayerId && ev.actorPlayerId !== next.viewerId &&
+      !countedDrawSeqs.has(ev.seq) && Number.isSafeInteger(ev.count) && ev.count! > 0) {
+      countedDrawSeqs.add(ev.seq);
+      anonymousDraws.set(ev.actorPlayerId, (anonymousDraws.get(ev.actorPlayerId) ?? 0) + ev.count!);
     }
+    if (ev.kind !== 'card_zone_transition' || ev.actorPlayerId !== next.viewerId || !ev.cardInstanceId) continue;
+    const previous = transitions.get(ev.cardInstanceId);
+    if (!previous || ev.seq > previous.seq) transitions.set(ev.cardInstanceId, ev);
   }
 
-  // 2. Master Special Deck Draw (Chaos side hand or Kiritsugu/Kayneth independent deck)
-  const drawnSpecialIds = [...next.specialHandIds].filter((cid) => !prev.specialHandIds.has(cid));
-  const specialDeckDelta =
-    prev.specialDeckRemaining !== undefined && next.specialDeckRemaining !== undefined
-      ? prev.specialDeckRemaining - next.specialDeckRemaining
-      : 0;
-  const independentDeckDrew = specialDeckDelta > 0 && drawnSpecialIds.length === 0;
-  const specialDrawCount =
-    drawnSpecialIds.length > 0 ? drawnSpecialIds.length : independentDeckDrew ? specialDeckDelta : 0;
-
-  if (specialDrawCount > 0 && specialDeckRect) {
-    const targetRect = handAreaRect ?? specialDeckRect;
-    for (let idx = 0; idx < Math.min(3, specialDrawCount); idx++) {
+  const ownGains = [
+    ...[...next.selfHandIds].filter((id) =>
+      !prev.selfHandIds.has(id) && !prev.selfStagedIds.has(id) && !prev.selfAttackIds.has(id))
+      .map((id) => ({ id, zone: 'hand' })),
+    ...[...next.specialHandIds].filter((id) => !prev.specialHandIds.has(id))
+      .map((id) => ({ id, zone: 'special_hand' })),
+  ];
+  ownGains.forEach(({ id, zone }, idx) => {
+    if (idx >= 5) return;
+    const target = rects.measureCardRect(id) ?? (handAreaRect && {
+      left: handAreaRect.left + handAreaRect.width * 0.42 + idx * 18,
+      top: handAreaRect.top + 12, width: 72, height: 98,
+    });
+    if (!target) return;
+    const transition = transitions.get(id);
+    const source = transition?.toZone === zone ? transition.fromZone : undefined;
+    const special = source === 'special_deck';
+    const drawOrigin = special ? specialDeckRect : source === 'deck' ? deckRect : null;
+    if (drawOrigin && transition) {
       events.push({
-        kind: 'card_draw',
-        eventId: `special-draw-${nextSeq()}`,
-        fromRect: specialDeckRect,
-        toRect: {
-          left: targetRect.left + targetRect.width * 0.32 + idx * 16,
-          top: targetRect.top + 10,
-          width: 74,
-          height: 100,
-        },
-        isFaceDown: false,
-        special: true,
-        label: idx === 0 ? `${next.specialDeckLabelZh} +${specialDrawCount}` : '',
-        delayMs: idx * 80,
+        kind: 'card_draw', eventId: transition.eventId, fromRect: drawOrigin, toRect: target,
+        isFaceDown: !special, special,
+        label: special ? next.specialDeckLabelZh : '抽牌',
+        delayMs: idx * 75,
       });
-    }
-  }
-
-  // 3. Self Hand Additions — classify strictly by verified origin
-  const newHandIds = [...next.selfHandIds].filter(
-    (cid) => !prev.selfHandIds.has(cid) && !prev.selfStagedIds.has(cid) && !prev.selfAttackIds.has(cid),
-  );
-
-  if (newHandIds.length > 0 && handAreaRect) {
-    const fromDiscardIds: string[] = [];
-    const nonSpecialNonDiscardIds: string[] = [];
-    let skippedSpecialIndependentCount = independentDeckDrew ? specialDeckDelta : 0;
-
-    for (const cid of newHandIds) {
-      if (prev.selfDiscardIds.has(cid)) {
-        fromDiscardIds.push(cid);
-        continue;
-      }
-      const defId = next.selfHandDefinitionById.get(cid);
-      if (
-        skippedSpecialIndependentCount > 0 &&
-        defId &&
-        next.specialDeckDefinitionIds.has(defId)
-      ) {
-        skippedSpecialIndependentCount -= 1;
-        continue;
-      }
-      nonSpecialNonDiscardIds.push(cid);
-    }
-
-    // 3a. Discard-to-hand recovery (never mislabeled as deck draw)
-    if (fromDiscardIds.length > 0 && discardRect) {
-      fromDiscardIds.slice(0, 4).forEach((cid, idx) => {
-        const cardRect = rects.measureCardRect(cid) ?? {
-          left: handAreaRect.left + handAreaRect.width * 0.42 + idx * 18,
-          top: handAreaRect.top + 12,
-          width: 72,
-          height: 98,
-        };
-        events.push({
-          kind: 'card_zone_route',
-          eventId: `discard-recover-${cid}-${nextSeq()}`,
-          fromRect: discardRect,
-          toRect: cardRect,
-          label: fromDiscardIds.length > 1 && idx === 0 ? `回收手牌 +${fromDiscardIds.length}` : '回收手牌',
-        });
-      });
-    }
-
-    // 3b. Confirmed deck draws vs neutral unverified hand gains
-    const deckDelta =
-      prev.selfDeckRemaining !== undefined && next.selfDeckRemaining !== undefined
-        ? prev.selfDeckRemaining - next.selfDeckRemaining
-        : undefined;
-
-    let confirmedDrawIds: string[] = [];
-    let neutralGainIds: string[] = [];
-
-    if (didRecycle) {
-      confirmedDrawIds = nonSpecialNonDiscardIds;
-    } else if (deckDelta !== undefined && deckDelta > 0) {
-      confirmedDrawIds = nonSpecialNonDiscardIds.slice(0, deckDelta);
-      neutralGainIds = nonSpecialNonDiscardIds.slice(deckDelta);
+    } else if (source === 'discard' && discardRect && transition) {
+      events.push({ kind: 'card_zone_route', eventId: transition.eventId,
+        fromRect: discardRect, toRect: target, label: '弃牌回收' });
     } else {
-      neutralGainIds = nonSpecialNonDiscardIds;
-    }
-
-    if (confirmedDrawIds.length > 0 && deckRect) {
-      confirmedDrawIds.slice(0, 5).forEach((cid, idx) => {
-        const cardRect = rects.measureCardRect(cid) ?? {
-          left: handAreaRect.left + handAreaRect.width * 0.42 + idx * 18,
-          top: handAreaRect.top + 12,
-          width: 72,
-          height: 98,
-        };
-        events.push({
-          kind: 'card_draw',
-          eventId: `draw-${cid}-${nextSeq()}`,
-          fromRect: deckRect,
-          toRect: cardRect,
-          isFaceDown: true,
-          label: confirmedDrawIds.length > 1 && idx === 0 ? `补牌 +${confirmedDrawIds.length}` : '补牌',
-          delayMs: idx * 75,
-        });
+      events.push({
+        kind: 'card_zone_route', eventId: `gain-hand-${nextSeq()}`,
+        fromRect: { ...target, top: Math.max(8, target.top - 36) },
+        toRect: target, label: '手牌增加',
       });
     }
+  });
 
-    if (neutralGainIds.length > 0) {
-      neutralGainIds.slice(0, 4).forEach((cid, idx) => {
-        const cardRect = rects.measureCardRect(cid) ?? {
-          left: handAreaRect.left + handAreaRect.width * 0.45 + idx * 18,
-          top: handAreaRect.top + 12,
-          width: 72,
-          height: 98,
-        };
-        events.push({
-          kind: 'card_zone_route',
-          eventId: `gain-hand-${cid}-${nextSeq()}`,
-          fromRect: {
-            left: cardRect.left,
-            top: Math.max(8, cardRect.top - 36),
-            width: cardRect.width,
-            height: cardRect.height,
-          },
-          toRect: cardRect,
-          label: neutralGainIds.length > 1 && idx === 0 ? `获得手牌 +${neutralGainIds.length}` : '获得手牌',
-        });
-      });
-    }
-  }
-
-  // 4. Opponent Hand Gain (privacy-safe: confirm deck decrease for "补牌", else neutral "获得手牌")
+  // Public draw receipts identify only a seat and count, never a card.
   for (const [oppId, nextHandCount] of next.oppHandCounts) {
     const prevHandCount = prev.oppHandCounts.get(oppId);
     if (prevHandCount === undefined || nextHandCount <= prevHandCount) continue;
-    const delta = nextHandCount - prevHandCount;
     const seatRect = rects.measurePlayerSeatRect(oppId);
     if (!seatRect) continue;
-
-    const prevOppDeck = prev.oppDeckCounts.get(oppId);
-    const nextOppDeck = next.oppDeckCounts.get(oppId);
-    const oppConfirmedDeckDraw =
-      prevOppDeck !== undefined && nextOppDeck !== undefined && nextOppDeck !== prevOppDeck;
-
-    if (oppConfirmedDeckDraw) {
+    const netGain = nextHandCount - prevHandCount;
+    const confirmed = Math.min(netGain, anonymousDraws.get(oppId) ?? 0);
+    const target = { left: seatRect.left + seatRect.width * 0.5, top: seatRect.top + 6, width: 42, height: 54 };
+    if (confirmed > 0) {
       events.push({
-        kind: 'card_draw',
-        eventId: `opp-draw-${oppId}-${nextSeq()}`,
-        fromRect: { left: seatRect.left - 18, top: seatRect.top + 6, width: 42, height: 54 },
-        toRect: { left: seatRect.left + seatRect.width * 0.5, top: seatRect.top + 6, width: 42, height: 54 },
-        isFaceDown: true,
-        label: `补牌 +${delta}`,
+        kind: 'card_draw', eventId: `opp-draw-${oppId}-${nextSeq()}`,
+        fromRect: { ...target, left: seatRect.left - 18 }, toRect: target,
+        isFaceDown: true, label: `抽牌 +${confirmed}`,
       });
-    } else {
+    }
+    const unknown = netGain - confirmed;
+    if (unknown > 0) {
       events.push({
-        kind: 'card_zone_route',
-        eventId: `opp-gain-${oppId}-${nextSeq()}`,
-        fromRect: { left: seatRect.left + seatRect.width * 0.4, top: Math.max(4, seatRect.top - 12), width: 42, height: 54 },
-        toRect: { left: seatRect.left + seatRect.width * 0.5, top: seatRect.top + 6, width: 42, height: 54 },
-        label: `获得手牌 +${delta}`,
+        kind: 'card_zone_route', eventId: `opp-gain-${oppId}-${nextSeq()}`,
+        fromRect: { ...target, left: seatRect.left + seatRect.width * 0.4, top: Math.max(4, seatRect.top - 12) },
+        toRect: target, label: `手牌增加 +${unknown}`,
       });
     }
   }
 
-  // 5. Cleanup Sweep (self attack cards cleared into discard)
-  const clearedAttackIds = [...prev.selfAttackIds].filter(
-    (cid) => !next.selfAttackIds.has(cid) && !next.selfHandIds.has(cid) && next.selfDiscardIds.size > prev.selfDiscardIds.size,
-  );
-  if (clearedAttackIds.length > 0 && discardRect && next.selfLocation) {
-    const fromLocRect = rects.measureLocationRect(next.selfLocation);
-    if (fromLocRect) {
-      events.push({
-        kind: 'card_zone_route',
-        eventId: `cleanup-${nextSeq()}`,
-        fromRect: {
-          left: fromLocRect.left + fromLocRect.width * 0.4,
-          top: fromLocRect.top + fromLocRect.height * 0.4,
-          width: 64,
-          height: 86,
-        },
-        toRect: discardRect,
-        label: `清理 ${clearedAttackIds.length} 张`,
-      });
-    }
+  // Exact intersection proves that this attack card reached discard; discard counts do not.
+  const clearedAttackIds = [...prev.selfAttackIds].filter((id) =>
+    !next.selfAttackIds.has(id) && !next.selfHandIds.has(id) &&
+    !prev.selfDiscardIds.has(id) && next.selfDiscardIds.has(id) &&
+    (!transitions.has(id) || transitions.get(id)?.toZone === 'discard'));
+  const fromLocRect = prev.selfLocation ? rects.measureLocationRect(prev.selfLocation) : null;
+  if (clearedAttackIds.length && discardRect && fromLocRect) {
+    events.push({
+      kind: 'card_zone_route', eventId: `cleanup-${nextSeq()}`,
+      fromRect: { left: fromLocRect.left + fromLocRect.width * 0.4,
+        top: fromLocRect.top + fromLocRect.height * 0.4, width: 64, height: 86 },
+      toRect: discardRect, label: `弃置 ${clearedAttackIds.length} 张`,
+    });
   }
 
   // 6. Cross-Location Movement Arc

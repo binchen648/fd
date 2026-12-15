@@ -296,7 +296,13 @@ export interface ProjectedVisualEvent {
     | 'vp_source_label'
     | 'temporary_remove_started'
     | 'temporary_remove_returned'
-    | 'skill_effect_feedback';
+    | 'skill_effect_feedback'
+    | 'master_ascension_used'
+    | 'card_zone_transition'
+    | 'cards_drawn';
+  fromZone?: 'deck' | 'special_deck' | 'discard';
+  toZone?: 'hand' | 'special_hand';
+  count?: number;
   actorPlayerId?: string;
   targetPlayerIds?: string[];
   locationId?: LocationId;
@@ -2983,6 +2989,7 @@ export class MatchSession {
   private lastReplayPack?: { json: string; pack: ReplayPack };
   private visualEvents: ProjectedVisualEvent[] = [];
   private visualEventSeq = 0;
+  private cardMovementEventCursor = 0;
 
   constructor(
     config: MatchSessionConfig = {},
@@ -3096,21 +3103,26 @@ export class MatchSession {
       this.state.battleResults.find(battle => battle.battlefieldId === interruptedBattlefieldId);
     const golemCloseChoice = command.type==='choose_target' &&
       this.state.abilityRuntime?.pendingDecision?.context.abilityId===GOLEM_CLOSE;
+    const isAscensionSource = (id: unknown) => typeof id === 'string' && id.startsWith('master-ascension:');
+    const ascensionCommand = ('cardInstanceId' in command && isAscensionSource(command.cardInstanceId)) ||
+      (command.type === 'choose_target' && isAscensionSource(owningDecision?.context.sourceCardId));
     const beforeEventCount = this.state.abilityRuntime?.events.length ?? 0;
     const result = dispatchAbilityCommand(this.state, playerId, command);
     if (!result.ok) {
       if (!privateInteractionMutation) this.record('dispatch_rejected', `${playerId}:${command.type}`, {
-        command: command.type === 'choose_target' || command.type === 'stage_attack_card' || command.type === 'play_card'
+        command: ascensionCommand || command.type === 'choose_target' || command.type === 'stage_attack_card' || command.type === 'play_card'
           ? { type: command.type, privateSelection: 'redacted' } : command,
         rejection: result.rejection,
       });
       return { ...result, view: this.projectSessionView(result.view) };
     }
     this.rejection = result.rejection;
-    const sharedCommand = privateInteractionMutation || this.state.abilityRuntime?.pendingDecision?.sharedAttackPayment || command.type === 'stage_attack_card'
+    const sharedCommand = ascensionCommand || privateInteractionMutation || this.state.abilityRuntime?.pendingDecision?.sharedAttackPayment || command.type === 'stage_attack_card'
       ? { type: command.type, privateSelection: 'redacted' }
       : command as Record<string, unknown>;
-    const newEvents = result.events.length ? (this.state.abilityRuntime?.events.slice(beforeEventCount) ?? []) : [];
+    const committedEvents = result.ok ? (this.state.abilityRuntime?.events.slice(beforeEventCount) ?? []) : [];
+    const newEvents = result.events.length ? this.withoutPrivateVisualReceipts(committedEvents) : [];
+    const sharedEvents = newEvents.filter(ev=>!isAscensionSource(ev.sourceCardId) && !isAscensionSource(ev.cardInstanceId));
     if (tezcatBeforeCommand && this.state.round.activePhase === 'preparation') {
       const nativeRestart = newEvents.some(ev => ev.type === 'round_restarted_from_preparation');
       if (tezcatBeforeCommand.committed) {
@@ -3125,7 +3137,7 @@ export class MatchSession {
     }
     this.record(result.ok ? 'dispatch_ok' : 'dispatch_rejected', `${playerId}:${command.type}`, {
       command: sharedCommand,
-      ...(newEvents.length ? { events: newEvents as unknown as Record<string, unknown>[] } : {}),
+      ...(sharedEvents.length ? { events: sharedEvents as unknown as Record<string, unknown>[] } : {}),
       rejection: result.rejection,
     });
     if (result.ok) {
@@ -3154,7 +3166,7 @@ export class MatchSession {
     const tezcatOptIn = result.ok && command.type==='activate_ability' && command.abilityId===TEZCAT_S2_ABILITY_ID;
     if (tezcatOptIn) this.ensureTezcatS2OwnerBattleTurn();
     if (result.ok && !this.completeIliyaHeavensCup()) this.checkpoint(`${playerId}:${command.type}`);
-    return { ...result, view: moonRestart || sionMoonRestartPlan(this.state) || resolvingReveal || openingDeckReplacement || respondingToEventChallenge || golemCloseChoice || tezcatOptIn ? this.projectAbilityView(playerId) : this.projectSessionView(result.view) };
+    return { ...result, events:this.withoutPrivateVisualReceipts(result.events), view: moonRestart || sionMoonRestartPlan(this.state) || resolvingReveal || openingDeckReplacement || respondingToEventChallenge || golemCloseChoice || tezcatOptIn ? this.projectAbilityView(playerId) : this.projectSessionView(result.view) };
   }
 
   dispatchPlayerCommand(playerId: string, command: AbilityCommand): DispatchResult {
@@ -3452,7 +3464,7 @@ export class MatchSession {
       return {
         ok: false,
         view: view(),
-        events: redactCarmillaVampirismReceipts(this.state.abilityRuntime?.events ?? [],playerId),
+        events: this.withoutPrivateVisualReceipts(redactCarmillaVampirismReceipts(this.state.abilityRuntime?.events ?? [],playerId)),
         calculations: this.state.abilityRuntime?.calculations.find((entry) => entry.controllerId === playerId)?.lines ?? [],
         rejection: this.rejection,
       };
@@ -3520,7 +3532,7 @@ export class MatchSession {
     return {
       ok: true,
       view: view(),
-      events: redactCarmillaVampirismReceipts(this.state.abilityRuntime?.events ?? [],playerId),
+      events: this.withoutPrivateVisualReceipts(redactCarmillaVampirismReceipts(this.state.abilityRuntime?.events ?? [],playerId)),
       calculations: this.state.abilityRuntime?.calculations.find((entry) => entry.controllerId === playerId)?.lines ?? [],
     };
   }
@@ -3582,7 +3594,7 @@ export class MatchSession {
     return {
       ok: true,
       view: projectAbilityState(this.state, playerId),
-      events: redactCarmillaVampirismReceipts(this.state.abilityRuntime?.events ?? [],playerId),
+      events: this.withoutPrivateVisualReceipts(redactCarmillaVampirismReceipts(this.state.abilityRuntime?.events ?? [],playerId)),
       calculations: this.state.abilityRuntime?.calculations.find((entry) => entry.controllerId === playerId)?.lines ?? [],
     };
   }
@@ -3926,6 +3938,52 @@ export class MatchSession {
     }
   }
 
+  private emitDeckDrawVisual(playerId: string, cardInstanceId: string): void {
+    this.emitVisualEvent({ kind: 'cards_drawn', actorPlayerId: playerId, count: 1, visibility: 'public' });
+    this.emitVisualEvent({ kind: 'card_zone_transition', actorPlayerId: playerId,
+      fromZone: 'deck', toZone: 'hand', cardInstanceId, visibility: 'owner_only' });
+  }
+
+  private withoutPrivateVisualReceipts(events: SafeEvent[]): SafeEvent[] {
+    return events.filter(e => e.type !== 'visual_deck_draw_committed' &&
+      e.type !== 'visual_side_deck_draw_committed' && e.type !== 'visual_discard_return_committed' &&
+      e.type !== 'master_ascension_used');
+  }
+
+  /** Publish only committed private receipts; never infer from view changes. */
+  private flushCardMovementVisuals(state: GameState): void {
+    const events = state.abilityRuntime?.events ?? [];
+    if (events.length < this.cardMovementEventCursor) {
+      this.cardMovementEventCursor = events.length;
+      return;
+    }
+    for (let index = this.cardMovementEventCursor; index < events.length; index++) {
+      const ev = events[index]!;
+      if (!ev.playerId || ev.visibility !== ev.playerId) continue;
+      if (ev.type === 'master_ascension_used' && ev.sourceCardId) {
+        this.emitVisualEvent({
+          kind:'master_ascension_used',
+          actorPlayerId:ev.playerId,
+          cardInstanceId:ev.sourceCardId,
+          ...(ev.abilityId ? {abilityId:ev.abilityId} : {}),
+          visibility:'owner_only',
+        });
+        continue;
+      }
+      if (!ev.cardInstanceId) continue;
+      if (ev.type === 'visual_deck_draw_committed') {
+        this.emitDeckDrawVisual(ev.playerId, ev.cardInstanceId);
+      } else if (ev.type === 'visual_side_deck_draw_committed' || ev.type === 'visual_discard_return_committed') {
+        const side = ev.type === 'visual_side_deck_draw_committed';
+        if (side) this.emitVisualEvent({ kind: 'cards_drawn', actorPlayerId: ev.playerId, count: 1, visibility: 'public' });
+        this.emitVisualEvent({ kind: 'card_zone_transition', actorPlayerId: ev.playerId,
+          fromZone: side ? 'special_deck' : 'discard', toZone: side && ev.toZone !== 'hand' ? 'special_hand' : 'hand',
+          cardInstanceId: ev.cardInstanceId, visibility: 'owner_only' });
+      }
+    }
+    this.cardMovementEventCursor = events.length;
+  }
+
   private captureAbilityVisualEvents(actorPlayerId: string, events: readonly SafeEvent[]): void {
     const feedbackGroups = new Map<string, {
       actorPlayerId: string;
@@ -3963,6 +4021,11 @@ export class MatchSession {
     };
 
     for (const ev of events) {
+      const ascensionSource = [ev.sourceCardId,ev.cardInstanceId].find(id=>id?.startsWith('master-ascension:'));
+      if (ascensionSource && ['card_revealed_and_discarded','ability_resolution_feedback','ability_attack_route_feedback'].includes(ev.type)) {
+        const source = this.state.cards.find(c=>c.instanceId===ascensionSource);
+        if (source?.visibility.scope !== 'public' || this.state.abilityRuntime?.cardState[ascensionSource]?.faceDown) continue;
+      }
       const targetPlayer = ev.playerId ?? actorPlayerId;
       const locationId = this.state.players.find(p => p.id === targetPlayer)?.locationId;
       if (ev.type === 'card_revealed_and_discarded' && ev.cardInstanceId) {
@@ -4154,6 +4217,7 @@ export class MatchSession {
   }
 
   private resetVisualEventsFromLogs(): void {
+    this.cardMovementEventCursor = this.state.abilityRuntime?.events.length ?? 0;
     this.visualEventSeq = this.logs.length;
     this.visualEvents = [];
   }
@@ -4293,6 +4357,8 @@ export class MatchSession {
   /** Install executable metadata only after the caller has validated the saved state. */
   installRestoredState(state: GameState): void {
     this.state = state;
+    this.cardMovementEventCursor = state.abilityRuntime?.events.length ?? 0;
+    this.visualEvents = [];
     refreshSituationPowerScope(state);
     if (this.restorePackKind !== 'production_executable') return;
     const pack = state.abilityRuntime!.pack as ExecutableCardPack;
@@ -4813,11 +4879,11 @@ export class MatchSession {
     const handCount = targetState.cards.filter((card) => card.ownerPlayerId === playerId && card.zone === 'hand').length;
     const drawCount = Math.max(0, limit - handCount);
     if (!drawCount) return false;
-    const previousHandIds = new Set(targetState.cards.filter(card => card.ownerPlayerId === playerId && card.zone === 'hand').map(card => card.instanceId));
-    const recycle = drawOpeningCardsWithRecycleChoice(targetState, playerId, drawCount);
+    const drawnIds: string[] = [];
+    const recycle = drawOpeningCardsWithRecycleChoice(targetState, playerId, drawCount, id => drawnIds.push(id));
     if (recycle !== undefined) {
-      const drawn = targetState.cards.filter(card => card.ownerPlayerId === playerId && card.zone === 'hand' && !previousHandIds.has(card.instanceId));
-      if (drawn.length) this.record('cards_drawn', `${playerId}:draw to ${limit}`, { playerId, drawn: drawn.map(card => card.instanceId), handLimit: limit }, targetState);
+
+      if (drawnIds.length) this.record('cards_drawn', `${playerId}:draw to ${limit}`, { playerId, drawn: drawnIds, handLimit: limit }, targetState);
       return recycle;
     }
     const deck = targetState.cards.filter((card) => card.ownerPlayerId === playerId && card.zone === 'deck');
@@ -4841,6 +4907,7 @@ export class MatchSession {
     for (const card of drawn) {
       card.zone = 'hand';
       card.visibility = visibleScope('hand', playerId);
+      this.emitDeckDrawVisual(playerId, card.instanceId);
     }
     this.record('cards_drawn', `${playerId}:draw to ${limit}`, { playerId, drawn: drawn.map((card) => card.instanceId), handLimit: limit }, targetState);
     return false;
@@ -5858,7 +5925,7 @@ export class MatchSession {
     }
     this.checkpoint('round end: elimination response');
     return {ok:true,view:this.projectAbilityView(playerId),
-      events:this.state.abilityRuntime!.events.slice(eventStart).filter(e=>e.type !== 'fou_elimination_rescue_declined'),
+      events:this.withoutPrivateVisualReceipts(this.state.abilityRuntime!.events.slice(eventStart)).filter(e=>e.type !== 'fou_elimination_rescue_declined'),
       calculations:[]};
   }
 
@@ -5942,6 +6009,7 @@ export class MatchSession {
   }
 
   private pause(reason: MatchPauseReason): MatchPauseReason {
+    if (!tezcatS2Mode(this.state)) this.flushCardMovementVisuals(this.state);
     this.stopReason = reason;
     this.record('paused', reason);
     return reason;
@@ -5982,7 +6050,9 @@ export class MatchSession {
   }
 
   private checkpoint(label: string, state = this.state): void {
-    if (!this.replayCaptureEnabled || tezcatS2Mode(state)) return;
+    if (tezcatS2Mode(state)) return;
+    this.flushCardMovementVisuals(state);
+    if (!this.replayCaptureEnabled) return;
     const revision = state.abilityRuntime?.revision ?? 0;
     const checkpoint = {
       id: `checkpoint:${this.replay.length + 1}`,

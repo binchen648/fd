@@ -385,3 +385,24 @@ it('shows an effective Luck name and granted rules without replacing the printed
  expect(viewed).toMatchObject({definitionId:'basic.preparation',name:'幸运',currentPower:2});
  expect(viewed.rulesSummaryZh).toContain('你无视【败北】效果');
 });
+
+
+it('uses a projected ascension grant, not archive IDs or opposing private faces',()=>{
+  const p=buildProjection();
+  const m=p.match!;
+  const own={instanceId:'selected-ascension',ownerPlayerId:'p1',definitionId:'master.test.skill.ascension',
+    zone:'skill',masterAscension:{name:'月之升华',printedText:'本局原文。'}};
+  const other={...own,instanceId:'other-ascension',ownerPlayerId:'p2',publiclyVisible:false};
+  m.view.players.push({...m.view.players[0]!,id:'p2',seat:2});
+  m.view.cards=[own,other];
+  const self=projectRemoteRoomFixture(p)!;
+  expect(self.self.ascensionSkills).toEqual([own.instanceId]);
+  expect(self.cards.find(c=>c.instanceId===own.instanceId)).toMatchObject({
+    name:'月之升华',rulesSummaryZh:'本局原文。',masterSkillKind:'ascension',visibility:'仅本人',
+  });
+  expect(self.players.find(x=>x.id==='p2')?.publicAscensionSkillIds).toEqual([]);
+  m.view.cards=[own,{...other,publiclyVisible:true}];
+  const revealed=projectRemoteRoomFixture(p)!;
+  expect(revealed.players.find(x=>x.id==='p2')?.publicAscensionSkillIds).toEqual([other.instanceId]);
+  expect(revealed.cards.find(c=>c.instanceId===other.instanceId)?.visibility).toBe('公开');
+});

@@ -1,3 +1,4 @@
+import { TableAscensionSlot, TableAscensionVfx } from './TableAscension';
 import {SituationEffectBar} from '../../components/SituationEffectBar';
 import { PublicRulerSealGuide } from '../../components/PublicRulerSealGuide';
 import { FdImage } from '../../components/FdImage';
@@ -1235,6 +1236,8 @@ export function V3LiveRuntimeTable({
     const battleBreakdowns = projection.match?.battleBreakdowns ?? [];
     const nextSnapshot: BoardFlowSnapshot = {
       viewerId,
+      matchId: projection.match?.matchId,
+      latestVisualEventSeq: fixture.latestVisualEventSeq,
       round: projection.match?.round ?? 0,
       selfHandIds,
       selfHandDefinitionById,
@@ -1268,6 +1271,7 @@ export function V3LiveRuntimeTable({
       prev,
       next: nextSnapshot,
       battleBreakdowns,
+      visualEvents: fixture.recentVisualEvents,
       rects: {
         deckRect: measureElementRect('[data-self-attack-route-zone="deck"]'),
         discardRect: measureElementRect('[data-self-attack-route-zone="discard"]'),
@@ -2603,6 +2607,12 @@ export function V3LiveRuntimeTable({
                 deckRemaining={fixture.self.deck?.remaining}
                 deckSize={fixture.self.deck?.size}
                 masterSpecialDeck={fixture.self.masterSpecialDeck}
+                ascensionSlot={!isSpectator && <TableAscensionSlot
+                  cards={(fixture.self.ascensionSkills ?? []).flatMap(id => {
+                    const card = vm.cardsById.get(id);
+                    return card?.masterSkillKind === 'ascension' ? [card] : [];
+                  })}
+                  actions={vm.availableActions} inspect={setInspectedCard} />}
                 onOpenMasterModal={() => setMasterSkillsModalOpen(true)}
                 onOpenDeckModal={() => setDeckModalOpen(true)}
                 onOpenSpecialDeckModal={() => setSpecialDeckModalOpen(true)}
@@ -3089,14 +3099,16 @@ export function V3LiveRuntimeTable({
                 </h3>
               </div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, fontSize: 12, color: '#cbd5e1' }}>
-                <span>总计 {fixture.self.deck.size} 张</span>
+                {fixture.self.deck.size !== undefined && <span>初始总计 {fixture.self.deck.size} 张</span>}
                 {fixture.self.deck.remaining !== undefined && (
                   <span>牌库余量 {fixture.self.deck.remaining}</span>
                 )}
-                <span>力量 {fixture.self.deck.attributeCounts.strength}</span>
-                <span>敏捷 {fixture.self.deck.attributeCounts.agility}</span>
-                <span>魔术 {fixture.self.deck.attributeCounts.magecraft}</span>
-                <span>特殊 {fixture.self.deck.attributeCounts.special}</span>
+                {fixture.self.deck.size !== undefined && <>
+                  <span>力量 {fixture.self.deck.attributeCounts.strength}</span>
+                  <span>敏捷 {fixture.self.deck.attributeCounts.agility}</span>
+                  <span>魔术 {fixture.self.deck.attributeCounts.magecraft}</span>
+                  <span>特殊 {fixture.self.deck.attributeCounts.special}</span>
+                </>}
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8 }}>
                 {(fixture.self.deck.currentEntries ?? fixture.self.deck.entries).map(
@@ -3210,6 +3222,10 @@ export function V3LiveRuntimeTable({
         const publicMasterSkills = (intelPlayer.publicMasterSkillIds ?? [])
           .map((id) => vm.cardsById.get(id))
           .filter((card): card is InspectableCard => Boolean(card));
+        const publicAscensions = (intelPlayer.publicAscensionSkillIds ?? []).flatMap(id => {
+          const card = vm.cardsById.get(id);
+          return card?.masterSkillKind === 'ascension' && card.visibility === '公开' ? [card] : [];
+        });
         const canSeeServantName = Boolean(intelPlayer.servantRevealed || intelPlayer.isSelf);
         return (
           <div
@@ -3291,6 +3307,16 @@ export function V3LiveRuntimeTable({
                     </div>
                   )}
                 </div>
+
+                {publicAscensions.length > 0 && (
+                  <div>
+                    <h4>公开升华技</h4>
+                    {publicAscensions.map(card => (
+                      <button key={card.instanceId} type="button" className="v3-wb-btn is-secondary"
+                        onClick={() => { setIntelSeatPlayerId(null); setInspectedCard(card); }}>{card.name}</button>
+                    ))}
+                  </div>
+                )}
 
                 {publicMasterSkills.length > 0 && (
                   <div>
@@ -3431,6 +3457,11 @@ export function V3LiveRuntimeTable({
       {/* Non-blocking VFX Layer (pointer-events: none; Phaser disabled for F05-C) */}
       <V3VfxOverlay />
       <V3MicroVfxOverlay />
+      <TableAscensionVfx
+        key={JSON.stringify([projection.match?.matchId, projection.viewer.playerId, activeClientId, f06cResetNonce])}
+        cardsById={vm.cardsById} events={fixture.recentVisualEvents ?? []}
+        latest={fixture.latestVisualEventSeq} speed={reduceMotion ? 0 : vfxSpeed}
+      />
       <V3RuleVfxOverlay
         incomingPulses={f06cPulses}
         speedScale={reduceMotion || vfxSpeed === 0 ? 0 : 1 / vfxSpeed}

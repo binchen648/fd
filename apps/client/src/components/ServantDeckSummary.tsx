@@ -33,6 +33,12 @@ export function ServantDeckSummary({ servantName, deck }: ServantDeckSummaryProp
     typeof deck.removedCount === 'number' ? `移除 ${deck.removedCount}` : undefined,
   ].filter(Boolean);
 
+  if (deck.size === undefined) {
+    return deck.remaining !== undefined
+      ? <section className='deck-summary' aria-label={`${servantName} 牌库`}><p>牌库余量 {deck.remaining}</p></section>
+      : null;
+  }
+
   return (
     <section className='deck-summary' aria-label={`${servantName} 初始牌库`}>
       <div className='deck-summary__heading'>

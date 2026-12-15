@@ -34,7 +34,8 @@ export interface DeckEntryView {
 }
 
 export interface ServantDeckView {
-  size: number;
+  /** Authored starting deck size, if known; independent of the live pile count. */
+  size?: number;
   remaining?: number;
   handCount?: number;
   discardCount?: number;

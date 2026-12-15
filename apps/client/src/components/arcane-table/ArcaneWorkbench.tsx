@@ -50,7 +50,7 @@ export function ArcaneWorkbench({
     { label: '待确认', count: stagedAttackArea.length },
     { label: '攻击区', count: attackArea.length },
     { label: '手牌', count: handCards.length },
-    { label: '牌库', count: self.deck.remaining ?? self.deck.size },
+    ...((self.deck.remaining ?? self.deck.size) !== undefined ? [{ label: '牌库', count: self.deck.remaining ?? self.deck.size }] : []),
     { label: '弃牌', count: discard.length },
   ];
 

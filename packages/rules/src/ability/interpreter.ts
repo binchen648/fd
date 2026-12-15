@@ -8241,6 +8241,9 @@ function moveCard(s: GameState, id: string, zone: string): number {
   if(moved&&zone!=='skill'&&(c.definitionId===liPeak||c.definitionId===liBaji)){
     delete runtime(s).abilityUsage['li-peak:'+id+':'+c.controllerPlayerId];delete runtime(s).abilityUsage['li-peak-expires:'+id];delete runtime(s).abilityUsage['li-baji:'+id+':'+c.controllerPlayerId];
   }
+  if (fromZone === 'discard' && zone === 'hand') {
+    runtime(s).events.push({type:'visual_discard_return_committed',playerId:c.ownerPlayerId,visibility:c.ownerPlayerId,cardInstanceId:id});
+  }
   if (enteredSkillZone) { recordFouSkillReturn(s,id,fromZone); emitSkillZoneEntry(s, id); }
 
   return moved;
@@ -16984,13 +16987,13 @@ function acceptedRecycleProvider(s: GameState, controllerId: string): { sourceCa
   if (found.length > 1) reject('resolution_failed', 'Conflicting automatic recycle providers');
   return found[0];
 }
-export function drawOpeningCardsWithRecycleChoice(s: GameState, playerId: string, count: number): boolean | undefined {
+export function drawOpeningCardsWithRecycleChoice(s: GameState, playerId: string, count: number, onDraw?: (id: string) => void): boolean | undefined {
   const provider = acceptedRecycleProvider(s, playerId);
   const listener = provider ? undefined : fullRecycleListener(s,playerId);
   if (!provider && !listener) return undefined;
   const draw = provider ? context(s, provider.sourceCardId, provider.ability.id)
     : context(s,listener!.instanceId,definition(s,listener!.instanceId)!.abilities.find(isFullDiscardRecyclePowerAbility)!.id);
-  const suspended = drawCardsWithAutomaticRecycle(s, draw, count, []);
+  const suspended = drawCardsWithAutomaticRecycle(s, draw, count, [], onDraw);
   if (suspended) runtime(s).revision++;
   return suspended;
 }
@@ -17255,6 +17258,7 @@ function drawCardsWithAutomaticRecycle(
     const top = s.cards.find((physical) => physical.ownerPlayerId === drawingPlayerId && physical.zone === 'deck');
     if (!top) return false;
     moveCard(s, top.instanceId, 'hand');
+    runtime(s).events.push({ type: 'visual_deck_draw_committed', playerId: drawingPlayerId, visibility: drawingPlayerId, cardInstanceId: top.instanceId });
     onDraw?.(top.instanceId);
   }
   return false;
@@ -17277,7 +17281,27 @@ function stageDiscardBasicReplayCounterDecision(s: GameState, ctx: EffectContext
     },
   };
 }
+function exactMasterAscensionDefinition(s: GameState, c: CardInstance): AuthoringCard | undefined {
+  if (!c.generatedBy || c.instanceId !== 'master-ascension:' + c.ownerPlayerId + ':' + c.definitionId ||
+      c.definitionId !== s.players.find(p => p.id === c.ownerPlayerId)?.masterCardId + '.skill.ascension') return undefined;
+  const def = runtime(s).pack.cards[c.definitionId];
+  return def?.cardType === 'master_skill' && def.initialPlacement === 'outside_game' ? def : undefined;
+}
+
+function recordMasterAscensionUsage(s: GameState, instanceId: string, playerId: PlayerId, abilityId?: string) {
+  if (!instanceId.startsWith('master-ascension:')) return;
+  const source = s.cards.find(c => c.instanceId === instanceId);
+  if (!source || source.ownerPlayerId !== playerId || source.controllerPlayerId !== playerId ||
+      runtime(s).cardState[instanceId]?.faceDown || !exactMasterAscensionDefinition(s,source)) return;
+  runtime(s).events.push({ type:'master_ascension_used', playerId, visibility:playerId, sourceCardId:instanceId,
+    ...(abilityId ? {abilityId} : {}) });
+}
+
 function recordPhysicalCardPlayCount(s: GameState, instanceId: string, faceDown: boolean): void {
+  if (!faceDown && instanceId.startsWith('master-ascension:')) {
+    const played = card(s,instanceId);
+    if (played.zone === 'attack_area') recordMasterAscensionUsage(s,instanceId,played.controllerPlayerId);
+  }
   if (!faceDown) markRoundSkillUse(s, card(s, instanceId).controllerPlayerId, instanceId);
   if (!definition(s, instanceId)?.abilities.some(ability =>
     isAcceptedPhysicalCardReplayGrowthAbility(ability) || (!faceDown && isSourcePlayVpLossAbility(ability)))) return;
@@ -19542,6 +19566,7 @@ function finishCommittedAbility(s: GameState, ctx: EffectContext, a: AuthoringAb
     if(value>0)installTargetedTotalPower(s,ctx,[ctx.controllerId],value);return;
   }
   executeEffects(s, ctx, [...a.effects, ...a.creates]);
+  if (!runtime(s).pendingDecision) recordMasterAscensionUsage(s,ctx.sourceCardId,ctx.controllerId,a.id);
   if(a.id===SIEG_DRAGON_ABILITY&&!runtime(s).pendingDecision)revealSiegSynchronization(s,ctx.controllerId);
   if (!runtime(s).pendingDecision && isClosedTemporarySource(s, ctx.sourceCardId)) {
     dissolveTemporaryAttacks(s, { expireAtRoundEnd: false });
@@ -21879,6 +21904,12 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
     if (printedFace) {
       try { temporaryPower = printedCardPower(s, c.instanceId).value; } catch { /* Omit unavailable printed power. */ }
     }
+    // A private grant is visible only to its owner until the native rules reveal it.
+    // Identifying copies by name or by the optional legacy authoring flag would be incorrect.
+    const ascension = !hidden && !faceDown && (own || isPublic) ? exactMasterAscensionDefinition(s,c) : undefined;
+    const masterAscension = ascension?.cardType === 'master_skill' && ascension.initialPlacement === 'outside_game'
+      ? { name: ascension.name, printedText: ascension.abilities.map(a => a.printedClause).filter(Boolean).join('\n') }
+      : undefined;
     const cardAbilityStates = !hidden ? projectCardAbilityStates(s, viewerId, c) : [];
     if (cardAbilityStates.length) projectedAbilityStates.push(...cardAbilityStates);
     const usageStates = cardAbilityStates
@@ -21909,6 +21940,7 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
     view.cards.push({ instanceId: hidden ? `hidden-field-${s.cards.indexOf(c)}` : c.instanceId,
       ...(!hidden && (own || privatelyInspected || isPublic) ? { definitionId: c.definitionId } : {}), ownerPlayerId: c.ownerPlayerId,
       controllerPlayerId: c.controllerPlayerId, zone: c.zone,
+      ...(masterAscension ? { masterAscension } : {}),
       ...(!hidden ? { currentManaCost, publiclyVisible: isPublic } : {}),
       ...(!hidden && currentPower !== undefined ? { currentPower } : {}),
       ...(cardTokens?.length ? { tokens: cardTokens } : {}),
@@ -23518,7 +23550,9 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
       d.context.selections[str(d.target.id)] = selected; delete r.pendingDecision;
       const resumedAbility = abilityDefinition(s, d.context.sourceCardId, d.context.abilityId);
       if (isAcceptedDefinitionDeclarationDeckAbility(resumedAbility)) { executeAbility(s, d.context); break; }
-      executeEffects(s, d.context, d.remainingEffects); break;
+      executeEffects(s, d.context, d.remainingEffects);
+      if (selected.length && d.remainingEffects.length && !runtime(s).pendingDecision) recordMasterAscensionUsage(s,d.context.sourceCardId,d.context.controllerId,d.context.abilityId);
+      break;
     }
     case 'resolve_response': {
       const w = r.responseWindows[0];

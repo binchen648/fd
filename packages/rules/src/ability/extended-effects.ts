@@ -214,6 +214,8 @@ export function resolveExtendedEffect(
       if (top) {
         top.zone = 'hand';
         top.visibility = { scope: 'owner_only', ownerPlayerId: controllerId };
+        state.abilityRuntime?.events.push({ type: 'visual_side_deck_draw_committed', playerId: controllerId,
+          visibility: controllerId, cardInstanceId: top.instanceId, toZone: 'hand' });
       }
       pushMasterDirective(state, controllerId, effect, { ...directiveContext(context), deckId, moved: top ? 1 : 0 });
       break;
