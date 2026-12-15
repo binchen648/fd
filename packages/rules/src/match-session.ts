@@ -501,11 +501,12 @@ function verifyDeferredRuntimeStateSeal(
   persistenceSecret: string,
   persistenceScope: string,
   checkpointId?: string,
+  precomputedAuthorityDigest?: string,
 ): boolean {
   const expectedCheckpointId = checkpointId ?? null;
   if (!seal || seal.version !== 2 || seal.checkpointId !== expectedCheckpointId ||
       typeof seal.authorityDigest !== 'string' || typeof seal.mac !== 'string') return false;
-  const authorityDigest = sha256Hex(JSON.stringify(authorityPayload));
+  const authorityDigest = precomputedAuthorityDigest ?? sha256Hex(JSON.stringify(authorityPayload));
   return seal.authorityDigest === authorityDigest &&
     seal.mac === hmacSha256Hex(
       persistenceSecret,
@@ -1019,9 +1020,56 @@ function isRestoreServantPackage(value: unknown): boolean {
   return value.skillCards.every(validCard) && value.knownCardDefinitions.every(validCard);
 }
 
-interface RestorePackMemo { verifiedJson?: string }
+function deepEqualJsonValue(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) return true;
+  if (typeof a !== 'object' || a === null || typeof b !== 'object' || b === null) return false;
+  if (Array.isArray(a)) {
+    if (!Array.isArray(b) || a.length !== b.length) return false;
+    if (typeof (a as { toJSON?: unknown }).toJSON === 'function' || typeof (b as { toJSON?: unknown }).toJSON === 'function') return false;
+    for (let i = 0; i < a.length; i++) {
+      if (!deepEqualJsonValue(a[i], b[i])) return false;
+    }
+    return true;
+  }
+  if (Array.isArray(b)) return false;
+  const protoA = Object.getPrototypeOf(a);
+  const protoB = Object.getPrototypeOf(b);
+  if ((protoA !== Object.prototype && protoA !== null) || protoA !== protoB) return false;
+  const recA = a as Record<string, unknown>;
+  const recB = b as Record<string, unknown>;
+  if (typeof recA.toJSON === 'function' || typeof recB.toJSON === 'function') return false;
+  const keysA = Object.keys(recA);
+  const keysB = Object.keys(recB);
+  if (keysA.length !== keysB.length) return false;
+  for (let i = 0; i < keysA.length; i++) {
+    const key = keysA[i]!;
+    if (key !== keysB[i] || !deepEqualJsonValue(recA[key], recB[key])) return false;
+  }
+  return true;
+}
 
-/** Only called for an unmodified graph read directly by the HTTP JSON parser. */
+function serializeStateWithPackJson(state: GameState, pack: unknown, packJson: string): string {
+  const runtime = state.abilityRuntime!;
+  const runtimeJson = '{' + Object.entries(runtime).flatMap(([key, child]) => {
+    const encoded = child === pack ? packJson : JSON.stringify(child);
+    return encoded === undefined ? [] : [JSON.stringify(key) + ':' + encoded];
+  }).join(',') + '}';
+  return '{' + Object.entries(state).flatMap(([key, child]) => {
+    const encoded = child === runtime ? runtimeJson : JSON.stringify(child);
+    return encoded === undefined ? [] : [JSON.stringify(key) + ':' + encoded];
+  }).join(',') + '}';
+}
+
+function serializeObjectWithFragments(value: object, fragments: ReadonlyMap<unknown, string>): string {
+  return '{' + Object.entries(value).flatMap(([key, child]) => {
+    const encoded = fragments.get(child) ?? JSON.stringify(child);
+    return encoded === undefined ? [] : [JSON.stringify(key) + ':' + encoded];
+  }).join(',') + '}';
+}
+
+interface RestorePackMemo { verifiedPack?: unknown }
+
+/** Only called for the pinned pre-event-pool production pack compatibility check. */
 function exactParsedPackJson(value: unknown): string | undefined {
   if (!isRestoreRecord(value)) return undefined;
   let exact = true;
@@ -1042,18 +1090,17 @@ function isRestoreAbilityPack(value: unknown, packKind: MatchSessionRestorePackK
     // Production MatchSession snapshots always carry the canonical executable pack.
     // Restore input cannot downgrade this boundary by deleting discriminator or integrity fields.
     try {
-      const exactJson = packMemo ? exactParsedPackJson(value) : undefined;
-      if (exactJson !== undefined && exactJson === packMemo?.verifiedJson) return true;
+      if (packMemo?.verifiedPack !== undefined && deepEqualJsonValue(value, packMemo.verifiedPack)) return true;
       // Exact pre-event-pool production pack shipped on dd8db6a6. Only the pinned
       // bytes are admitted; state/log/replay signatures are still verified below.
       const priorPack = isRestoreRecord(value) && value.definitionHash ===
         'b5bc7f600b2903060ab037f9e9fb551c74a8b356b7e5884823b7f7889cf81478';
-      const priorJson = priorPack ? exactJson ?? exactParsedPackJson(value) : undefined;
+      const priorJson = priorPack ? exactParsedPackJson(value) : undefined;
       if (priorJson === undefined || sha256Hex(priorJson) !== '579e4cb6b0a2958282e85dbd9c7943bf2585e29ea15957cb07fa3e381141d770') {
         assertExecutableCardPack(value, uncheckedContent);
       }
       // Cache only the last fully verified pack, never a claimed identity or a failed verification.
-      if (packMemo && exactJson !== undefined) packMemo.verifiedJson = exactJson;
+      if (packMemo) packMemo.verifiedPack = value;
       return true;
     } catch {
       return false;
@@ -1974,7 +2021,13 @@ function isRestoreGameState(value: unknown, packKind: MatchSessionRestorePackKin
   if (!value.effectStack.every((entry) => isRestoreEffectStackItem(entry, playerIds))) return false;
   const restoredState = value as unknown as GameState;
   if (!validSionMoonRestartForRestore(restoredState) || !validSionClassExTrainingForRestore(restoredState)) return false;
-  try { normalizeTerrainState(structuredClone(restoredState)); } catch { return false; }
+  try {
+    normalizeTerrainState({
+      map: restoredState.map,
+      players: restoredState.players,
+      modeState: value.modeState && typeof value.modeState === 'object' ? { ...(value.modeState as Record<string, unknown>) } : undefined,
+    } as unknown as GameState);
+  } catch { return false; }
   const actionTurns = (value.modeState as Record<string, unknown> | undefined)?.actionTurns;
   if (actionTurns !== undefined) {
     if (!isRestoreRecord(actionTurns) || actionTurns.version !== 1 || !isRestoreSafeInteger(actionTurns.round, 1) ||
@@ -3842,7 +3895,7 @@ export class MatchSession {
       ...(currentSituation ? { currentSituation } : {}),
       ...(reveal && revealedCard ? { pendingReveal: { kind: reveal.kind, ...revealCardDetails(revealedCard),
         ...(reveal.kind === 'event' ? { locationId: reveal.locationId } : {}) } } : {}),
-      logs: this.logs.slice(-80).map(entry => this.projectLogEntry(entry, playerId)),
+      logs: this.logs.slice(-80).map(entry => this.projectLogEntry(entry, playerId, hiddenEventIds)),
       latestVisualEventSeq: this.visualEventSeq,
       recentVisualEvents: this.visualEvents
         .filter(ev => ev.visibility !== 'owner_only' || ev.actorPlayerId === playerId)
@@ -3854,7 +3907,7 @@ export class MatchSession {
           publicScoredBattle(battle) as typeof battle & { militaryAdjustments?: unknown };
         return current;
       }),
-      finalRanking: this.standardOutcome() ? this.finalRanking() : [],
+      finalRanking: outcome ? this.finalRanking() : [],
       ...(outcome ? { outcome } : {}),
       ...(this.stopReason ? { stopReason: this.stopReason } : {}),
       ...(rejection ? { rejection } : {}),
@@ -4105,13 +4158,20 @@ export class MatchSession {
     this.visualEvents = [];
   }
 
-  private projectLogEntry(entry: MatchSessionLogEntry, viewerId: string): MatchSessionLogEntry {
-    const projected = structuredClone(entry);
-    const hiddenEventIds = canViewFaceDownEvents(this.state, viewerId) ? [] : this.state.eventPlacements
-      .filter(event => event.visibility.scope !== 'public').map(event => event.eventCardId);
-    for (const eventId of hiddenEventIds) projected.message = projected.message.split(eventId).join('hidden-event');
-    let payload = projected.payload;
-    if (!payload) return projected;
+  private projectLogEntry(
+    entry: MatchSessionLogEntry,
+    viewerId: string,
+    precomputedHiddenEventIds?: string[],
+  ): MatchSessionLogEntry {
+    const hiddenEventIds = precomputedHiddenEventIds ?? (canViewFaceDownEvents(this.state, viewerId) ? [] : this.state.eventPlacements
+      .filter(event => event.visibility.scope !== 'public').map(event => event.eventCardId));
+    let message = entry.message;
+    for (const eventId of hiddenEventIds) message = message.split(eventId).join('hidden-event');
+    if (!entry.payload) {
+      return { ...entry, message };
+    }
+    const projected: MatchSessionLogEntry = { ...entry, message, payload: structuredClone(entry.payload) };
+    let payload = projected.payload!;
     if (entry.type === 'battle_scored' || entry.type === 'elimination_batch_resolved') {
       payload = projectHistoricalScoringPayload(payload) as Record<string, unknown>;
     }
@@ -4143,11 +4203,14 @@ export class MatchSession {
     if (command?.type === 'choose_target' || command?.type === 'stage_attack_card' || command?.type === 'play_card' && command.faceDown === true) {
       payload.command = { type: command.type, privateSelection: 'redacted' };
     }
-    projected.payload = this.projectEventPayload(payload, hiddenEventIds) as Record<string, unknown>;
+    projected.payload = hiddenEventIds.length > 0
+      ? this.projectEventPayload(payload, hiddenEventIds) as Record<string, unknown>
+      : payload;
     return projected;
   }
 
   private projectEventPayload(value: unknown, hiddenIds: string[]): unknown {
+    if (hiddenIds.length === 0) return value;
     if (typeof value === 'string') return hiddenIds.reduce((text, id) => text.split(id).join('hidden-event'), value);
     if (Array.isArray(value)) return value.map(entry => this.projectEventPayload(entry, hiddenIds));
     if (!value || typeof value !== 'object') return value;
@@ -5895,10 +5958,14 @@ export class MatchSession {
     });
   }
 
-  private sharedReplayPack(pack: ReplayPack, json = JSON.stringify(pack)): ReplayPack {
-    if (this.lastReplayPack?.json !== json) {
+  private sharedReplayPack(pack: ReplayPack, json?: string): ReplayPack {
+    if (json === undefined && this.lastReplayPack && deepEqualJsonValue(pack, this.lastReplayPack.pack)) {
+      return this.lastReplayPack.pack;
+    }
+    const resolvedJson = json ?? JSON.stringify(pack);
+    if (this.lastReplayPack?.json !== resolvedJson) {
       // This is a detached immutable history copy, never the live Runtime pack.
-      this.lastReplayPack = { json, pack: freezeReplayJson(JSON.parse(json) as ReplayPack) };
+      this.lastReplayPack = { json: resolvedJson, pack: freezeReplayJson(JSON.parse(resolvedJson) as ReplayPack) };
     }
     return this.lastReplayPack.pack;
   }
@@ -5929,13 +5996,20 @@ export class MatchSession {
     // bytes instead of cloning the entire graph and then serializing it again.
     // Keep the v1 wire shape and signed bytes intact. Only the in-memory pack
     // inside historical snapshots is shared, and only by exact serialized equality.
-    const stateJson = JSON.stringify(state);
     const livePack = state.abilityRuntime?.pack;
-    const stateSnapshot: GameState = this.restorePackKind === 'production_executable' && livePack
-      ? JSON.parse(JSON.stringify(withReplayPack(state, null))) as GameState
-      : JSON.parse(stateJson) as GameState;
-    if (stateSnapshot.abilityRuntime && livePack && this.restorePackKind === 'production_executable') {
-      stateSnapshot.abilityRuntime.pack = this.sharedReplayPack(livePack);
+    let stateJson: string;
+    let stateSnapshot: GameState;
+    if (this.restorePackKind === 'production_executable' && livePack && state.abilityRuntime) {
+      // Reuse the last immutable pack JSON when structurally identical, avoiding repeated 600 KB JSON.stringify.
+      const reuseLastPack = this.lastReplayPack !== undefined && deepEqualJsonValue(livePack, this.lastReplayPack.pack);
+      const packJson = reuseLastPack ? this.lastReplayPack!.json : JSON.stringify(livePack);
+      const compactStateJson = JSON.stringify(withReplayPack(state, null));
+      stateSnapshot = JSON.parse(compactStateJson) as GameState;
+      stateSnapshot.abilityRuntime!.pack = reuseLastPack ? this.lastReplayPack!.pack : this.sharedReplayPack(livePack, packJson);
+      stateJson = serializeStateWithPackJson(state, livePack, packJson);
+    } else {
+      stateJson = JSON.stringify(state);
+      stateSnapshot = JSON.parse(stateJson) as GameState;
     }
     const logsJson = JSON.stringify(this.logs);
     const battleHistoryJson = JSON.stringify(this.battleHistory);
@@ -6040,7 +6114,38 @@ export function restoreMatchSession(
   if (!restoreBattleCloseDrawPlayField(candidateState, snapshot.battleCloseDrawPlayServerAuthority,
     persistenceSecret, persistenceScope)) throw new Error('Invalid or missing battle close/draw/play persisted authority');
   const replayCheckpointIds = snapshot.replaySnapshots.map((entry) => entry.checkpointId);
-  const replayEntries = replayManifestEntries(snapshot.replaySnapshots);
+  let lastRestorePack: unknown;
+  let lastRestorePackJson: string | undefined;
+  const replayAuthorityDigests = new Array<string>(snapshot.replaySnapshots.length);
+  const replayEntries: OpponentCloseToOneReplayManifestEntry[] = snapshot.replaySnapshots.map((entry, index) => {
+    const pack = entry.state.abilityRuntime?.pack;
+    let stateJson: string;
+    if (pack !== undefined && entry.state.abilityRuntime) {
+      if (lastRestorePack !== undefined && lastRestorePackJson !== undefined && deepEqualJsonValue(pack, lastRestorePack)) {
+        stateJson = serializeStateWithPackJson(entry.state, pack, lastRestorePackJson);
+      } else {
+        const packJson = JSON.stringify(pack);
+        lastRestorePack = pack;
+        lastRestorePackJson = packJson;
+        stateJson = serializeStateWithPackJson(entry.state, pack, packJson);
+      }
+    } else {
+      stateJson = JSON.stringify(entry.state);
+    }
+    const logsJson = JSON.stringify(entry.logs);
+    const battleHistoryJson = JSON.stringify(entry.battleHistory);
+    const fragments = new Map<unknown, string>([
+      [entry.state, stateJson],
+      [entry.logs, logsJson],
+      [entry.battleHistory, battleHistoryJson],
+    ]);
+    const authorityPayload = replayDeferredAuthorityPayload(entry);
+    replayAuthorityDigests[index] = sha256Hex(serializeObjectWithFragments(authorityPayload as object, fragments));
+    return {
+      checkpointId: entry.checkpointId,
+      checkpointDigest: replayCheckpointDigest(entry, serializeObjectWithFragments(entry, fragments)),
+    };
+  });
   const suppliedReplayManifest = snapshot.opponentCloseToOneReplayManifest !== undefined;
   const omittedTrustedSensitiveReplay = hasOpponentCloseToOneOmittedTrustedReplayAuthority(persistenceScope, replayCheckpointIds);
   if (!suppliedReplayManifest && omittedTrustedSensitiveReplay &&
@@ -6072,12 +6177,13 @@ export function restoreMatchSession(
   )) {
     throw new Error('Invalid or missing deferred runtime state authority');
   }
-  if (!snapshot.replaySnapshots.every((entry) => verifyDeferredRuntimeStateSeal(
+  if (!snapshot.replaySnapshots.every((entry, index) => verifyDeferredRuntimeStateSeal(
     replayDeferredAuthorityPayload(entry),
     entry.deferredRuntimeStateSeal,
     persistenceSecret,
     persistenceScope,
     entry.checkpointId,
+    replayAuthorityDigests[index],
   ))) throw new Error('Invalid or missing replay deferred runtime state authority');
   if (snapshot.replaySnapshots.some(entry => !restoreBattlefieldAttackOfferField(entry.state,
     entry.battlefieldAttackOfferServerAuthority, persistenceSecret, persistenceScope, entry.checkpointId))) {

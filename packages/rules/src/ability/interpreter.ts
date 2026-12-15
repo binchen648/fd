@@ -1566,85 +1566,129 @@ function iliyaSmallGrailRewardReady(s: GameState, ctx: EffectContext): boolean {
   const rows = (runtime(s).attackPlayFacts ?? []).filter(f => f.round === s.round.roundNumber && f.playerId === ctx.controllerId);
   return rows.length > 0 && rows.every(f => f.faceDown === true);
 }
-function continuousManaCostAddition(s: GameState, target: CardInstance, baseCost: number, ignoreSmallGrail = false): number {
-  if (target.zone !== 'hand' && target.zone !== 'skill') return 0;
+function applyManaCostAuraModifier(
+  s: GameState,
+  target: CardInstance,
+  baseCost: number,
+  runningTotal: number,
+  ignoreSmallGrail: boolean,
+  sourceId: string,
+  controllerId: string,
+  abilityId: string,
+  modifier: RuleNode,
+): number {
+  if (modifier.rule !== 'card.manaCost') return 0;
   const targetId = target.instanceId;
   const payerId = target.controllerPlayerId;
   const r = runtime(s);
-  let total = hasActivatedOrtlindeMana(s, target) ? -2 : 0;
-  const applies = (sourceId: string, controllerId: string, abilityId: string, modifier: RuleNode): number => {
-    if (modifier.rule !== 'card.manaCost') return 0;
-    if (isAlteraDiscountModifier(modifier)) {
-      const actor=player(s,controllerId), origin=card(s,sourceId), loc=actor.locationId;
-      const named=namedServantForMeltCopy(s,origin,ALTERA);
-      const meltOrigin=named==='servant.meltryllis' ? node((s as GameState & {modeState?:Record<string,unknown>}).modeState?.meltOpeningOrigin) : undefined;
-      const namedSkill=meltOrigin ? meltOrigin.playerId===controllerId && node(meltOrigin.cards)[targetId]===target.definitionId &&
-        r.pack.cards[target.definitionId]?.cardType==='servant_skill' : ALTERA_SKILL_IDS.some(id=>id===target.definitionId);
-      if (phase(s)!=='action' || payerId!==controllerId || actor.servantCardId!==named || actor.status!=='active' ||
-          origin.ownerPlayerId!==controllerId || origin.controllerPlayerId!==controllerId || target.ownerPlayerId!==controllerId ||
-          !namedSkill || !['hand','skill','attack_area','field'].includes(origin.zone) ||
-          (['attack_area','field'].includes(origin.zone) && !active(s,sourceId)) ||
-          !loc || !isBattlefield(s,loc) || isClosedBattlefield(s,loc) ||
-          !definition(s,sourceId)?.abilities.some(a=>a.id===abilityId && isAlteraDiscountAbility(origin.definitionId,a))) return 0;
-      return -s.eventPlacements.reduce((max,e)=>e.locationId===loc && e.visibility.scope==='public'
-        ? Math.max(max,effectiveEventPlacementVp(e)) : max,0);
-    }
-    if (!validManaCostAuraModifier(modifier)) reject('invalid_cost', 'Invalid mana-cost aura');
-    const smallGrail = isIliyaSmallGrailCost(s, sourceId, controllerId, abilityId);
-    if ((abilityId === ILIYA_SMALL_GRAIL_COST && (!smallGrail || ignoreSmallGrail)) || (!smallGrail && !active(s, sourceId)) || player(s, controllerId).status !== 'active' || player(s, payerId).status !== 'active') return 0;
-    const scope = node(modifier.scope), sourceLocation = r.cardState[sourceId]?.boardLocationId ?? player(s, controllerId).locationId;
-    if (!sourceLocation || player(s, payerId).locationId !== sourceLocation || !Array.isArray(scope.zone) || !scope.zone.includes(target.zone) ||
-        isProtectedFromOpponentEffects(s, payerId, controllerId) || protectedOpponentCard(s,target,controllerId)) return 0;
-    const subject = str(scope.subject);
-    const allowedPlayers = subject === 'all_players' ? s.players.filter(candidate => candidate.status === 'active').map(candidate => candidate.id)
-      : ['controller', 'self'].includes(subject) ? [controllerId]
-      : subject === 'players_at_same_location' ? s.players.filter(candidate => candidate.status === 'active' && candidate.locationId === sourceLocation).map(candidate => candidate.id)
-      : subject === 'opponents_at_same_location' ? s.players.filter(candidate => candidate.status === 'active' && candidate.id !== controllerId && candidate.locationId === sourceLocation).map(candidate => candidate.id)
-      : subject === 'players_at_same_battlefield' ? s.players.filter(candidate => candidate.status === 'active' && sameBattlefield(s, candidate.locationId, sourceLocation)).map(candidate => candidate.id)
-      : subject === 'opponents_at_same_battlefield' ? s.players.filter(candidate => candidate.status === 'active' && candidate.id !== controllerId && sameBattlefield(s, candidate.locationId, sourceLocation)).map(candidate => candidate.id)
-      : [];
-    if (!allowedPlayers.includes(payerId)) return 0;
-    const ctx: EffectContext = { controllerId, sourceCardId: sourceId, abilityId, variables: {}, selections: {} };
-    const matches = (filter: RuleNode): boolean => {
-      if (filter.type === 'is_attack') return entersAttackArea(s, targetId) &&
-        (filter.face !== 'face_down' || runtime(s).cardState[targetId]?.faceDown === true);
-      if (filter.type === 'and') return nodes(filter.conditions).every(matches);
-      if (filter.type === 'or') return nodes(filter.conditions).some(matches);
-      if (filter.type === 'not') return !matches(node(filter.condition));
-      return constraint(s, ctx, target, filter);
-    };
-    if (!nodes(scope.constraints).every(matches) ||
-        !nodes(modifier.conditions).every(filter => condition(s, ctx, filter))) return 0;
-    const delta = Number(modifier.value);
-    if (modifier.max !== undefined && delta > 0) {
-      const running = baseCost + total;
-      return Math.min(delta, Math.max(0, Number(modifier.max) - running));
-    }
-    return delta;
+  if (isAlteraDiscountModifier(modifier)) {
+    const actor=player(s,controllerId), origin=card(s,sourceId), loc=actor.locationId;
+    const named=namedServantForMeltCopy(s,origin,ALTERA);
+    const meltOrigin=named==='servant.meltryllis' ? node((s as GameState & {modeState?:Record<string,unknown>}).modeState?.meltOpeningOrigin) : undefined;
+    const namedSkill=meltOrigin ? meltOrigin.playerId===controllerId && node(meltOrigin.cards)[targetId]===target.definitionId &&
+      r.pack.cards[target.definitionId]?.cardType==='servant_skill' : ALTERA_SKILL_IDS.some(id=>id===target.definitionId);
+    if (phase(s)!=='action' || payerId!==controllerId || actor.servantCardId!==named || actor.status!=='active' ||
+        origin.ownerPlayerId!==controllerId || origin.controllerPlayerId!==controllerId || target.ownerPlayerId!==controllerId ||
+        !namedSkill || !['hand','skill','attack_area','field'].includes(origin.zone) ||
+        (['attack_area','field'].includes(origin.zone) && !active(s,sourceId)) ||
+        !loc || !isBattlefield(s,loc) || isClosedBattlefield(s,loc) ||
+        !definition(s,sourceId)?.abilities.some(a=>a.id===abilityId && isAlteraDiscountAbility(origin.definitionId,a))) return 0;
+    return -s.eventPlacements.reduce((max,e)=>e.locationId===loc && e.visibility.scope==='public'
+      ? Math.max(max,effectiveEventPlacementVp(e)) : max,0);
+  }
+  if (!validManaCostAuraModifier(modifier)) reject('invalid_cost', 'Invalid mana-cost aura');
+  const smallGrail = isIliyaSmallGrailCost(s, sourceId, controllerId, abilityId);
+  if ((abilityId === ILIYA_SMALL_GRAIL_COST && (!smallGrail || ignoreSmallGrail)) || (!smallGrail && !active(s, sourceId)) || player(s, controllerId).status !== 'active' || player(s, payerId).status !== 'active') return 0;
+  const scope = node(modifier.scope), sourceLocation = r.cardState[sourceId]?.boardLocationId ?? player(s, controllerId).locationId;
+  if (!sourceLocation || player(s, payerId).locationId !== sourceLocation || !Array.isArray(scope.zone) || !scope.zone.includes(target.zone) ||
+      isProtectedFromOpponentEffects(s, payerId, controllerId) || protectedOpponentCard(s,target,controllerId)) return 0;
+  const subject = str(scope.subject);
+  let allowed = false;
+  if (subject === 'all_players') {
+    allowed = true;
+  } else if (subject === 'controller' || subject === 'self') {
+    allowed = payerId === controllerId;
+  } else if (subject === 'players_at_same_location') {
+    allowed = player(s, payerId).locationId === sourceLocation;
+  } else if (subject === 'opponents_at_same_location') {
+    allowed = payerId !== controllerId && player(s, payerId).locationId === sourceLocation;
+  } else if (subject === 'players_at_same_battlefield') {
+    allowed = sameBattlefield(s, player(s, payerId).locationId, sourceLocation);
+  } else if (subject === 'opponents_at_same_battlefield') {
+    allowed = payerId !== controllerId && sameBattlefield(s, player(s, payerId).locationId, sourceLocation);
+  }
+  if (!allowed) return 0;
+  const ctx: EffectContext = { controllerId, sourceCardId: sourceId, abilityId, variables: {}, selections: {} };
+  const matches = (filter: RuleNode): boolean => {
+    if (filter.type === 'is_attack') return entersAttackArea(s, targetId) &&
+      (filter.face !== 'face_down' || runtime(s).cardState[targetId]?.faceDown === true);
+    if (filter.type === 'and') return nodes(filter.conditions).every(matches);
+    if (filter.type === 'or') return nodes(filter.conditions).some(matches);
+    if (filter.type === 'not') return !matches(node(filter.condition));
+    return constraint(s, ctx, target, filter);
   };
-  for (const source of s.cards) {
+  if (!nodes(scope.constraints).every(matches) ||
+      !nodes(modifier.conditions).every(filter => condition(s, ctx, filter))) return 0;
+  const delta = Number(modifier.value);
+  if (modifier.max !== undefined && delta > 0) {
+    const running = baseCost + runningTotal;
+    return Math.min(delta, Math.max(0, Number(modifier.max) - running));
+  }
+  return delta;
+}
+
+function continuousManaCostAddition(s: GameState, target: CardInstance, baseCost: number, ignoreSmallGrail = false): number {
+  if (target.zone !== 'hand' && target.zone !== 'skill') return 0;
+  const r = runtime(s);
+  let total = hasActivatedOrtlindeMana(s, target) ? -2 : 0;
+  const cards = s.cards;
+  const packCards = r.pack.cards;
+  for (let i = 0; i < cards.length; i += 1) {
+    const source = cards[i]!;
     if (source.zone !== 'field' && source.zone !== 'attack_area' &&
         !(source.zone === 'skill' && source.definitionId === ILIYA_SMALL_GRAIL)) continue;
     // Replacement overlays add phase actions only. Static auras follow the
     // physical card's active state, even when no ongoing record was installed.
-    for (const ability of r.pack.cards[source.definitionId]?.abilities ?? []) {
-      if (ability.execution.mode !== 'automatic' || !readsStaticManaCostAura(ability) ||
-          !ability.ruleModifiers.some(modifier => modifier.rule === 'card.manaCost') ||
+    const abilities = packCards[source.definitionId]?.abilities;
+    if (!abilities || abilities.length === 0) continue;
+    for (let j = 0; j < abilities.length; j += 1) {
+      const ability = abilities[j]!;
+      if (ability.execution.mode !== 'automatic') continue;
+      const mods = ability.ruleModifiers;
+      if (!mods || mods.length === 0) continue;
+      let hasManaCostMod = false;
+      for (let k = 0; k < mods.length; k += 1) {
+        if (mods[k]!.rule === 'card.manaCost') { hasManaCostMod = true; break; }
+      }
+      if (!hasManaCostMod || !readsStaticManaCostAura(ability) ||
           (!active(s, source.instanceId) && !isIliyaSmallGrailCost(s, source.instanceId, source.controllerPlayerId, ability.id)) ||
           player(s, source.controllerPlayerId).status !== 'active' ||
           !ability.conditions.every(filter => condition(s, context(s, source.instanceId, ability.id), filter))) continue;
-      for (const modifier of ability.ruleModifiers) total += applies(source.instanceId, source.controllerPlayerId, ability.id, modifier as unknown as RuleNode);
+      for (let k = 0; k < mods.length; k += 1) {
+        total += applyManaCostAuraModifier(s, target, baseCost, total, ignoreSmallGrail, source.instanceId, source.controllerPlayerId, ability.id, mods[k] as unknown as RuleNode);
+      }
     }
   }
-  for (const ongoing of r.ongoingEffects) {
+  const ongoingList = r.ongoingEffects;
+  for (let i = 0; i < ongoingList.length; i += 1) {
+    const ongoing = ongoingList[i]!;
     if (ongoing.abilityId === ORTLINDE_ACTION) continue; // exact reader above jointly scopes cost and the 8-mana gate
-    if (!ongoing.ruleModifiers.some(modifier => modifier.definition.rule === 'card.manaCost') ||
+    const mods = ongoing.ruleModifiers;
+    if (!mods || mods.length === 0) continue;
+    let hasManaCostMod = false;
+    for (let k = 0; k < mods.length; k += 1) {
+      if (mods[k]!.definition.rule === 'card.manaCost') { hasManaCostMod = true; break; }
+    }
+    if (!hasManaCostMod ||
         (ongoing.starts === 'next_round' && s.round.roundNumber < ongoing.startRound + 1) ||
         (ongoing.expiresAtRound !== undefined && s.round.roundNumber >= ongoing.expiresAtRound) ||
         !sourceBoundOngoingIsLive(s, ongoing)) continue;
     const ability = definition(s, ongoing.sourceCardId)?.abilities.find(candidate => candidate.id === ongoing.abilityId);
     if (ability && readsStaticManaCostAura(ability)) continue;
-    for (const modifier of ongoing.ruleModifiers) total += applies(ongoing.sourceCardId, modifier.controllerId, ongoing.abilityId, modifier.definition);
+    for (let k = 0; k < mods.length; k += 1) {
+      const modifier = mods[k]!;
+      total += applyManaCostAuraModifier(s, target, baseCost, total, ignoreSmallGrail, ongoing.sourceCardId, modifier.controllerId, ongoing.abilityId, modifier.definition);
+    }
   }
   return total;
 }
@@ -2818,7 +2862,7 @@ export function settlePowerEchoHunts(s:GameState,powersByBattlefield:ReadonlyMap
 }
 export function capturePowerEchoes(s:GameState,battlefieldId:string,powers:Readonly<Record<string,number>>,defeated:readonly string[]):GameState {
   if (!powerEchoState(s)?.claims.some(c=>c.battlefieldId===battlefieldId)) return s;
-  s=structuredClone(s);
+  s=cloneGameStateSharingPack(s);
   const state=powerEchoState(s)!;
   for (const claim of state.claims.filter(c=>c.battlefieldId===battlefieldId)) {
     if (claim.round!==s.round.roundNumber || !Object.prototype.hasOwnProperty.call(powers,claim.controllerId) ||
@@ -3963,7 +4007,7 @@ function candidates(s: GameState, ctx: EffectContext, target: RuleNode): string[
   if (playSelectedEffect && ability && hasFixedResourceCosts(ability.cost) && fixedResourcePaymentState(s, ctx, ability) !== 'paid') {
     const costs = resolvedSealCosts(s,ctx.controllerId,ctx.sourceCardId,fixedResourceCosts(ability.cost, ctx.variables));
     if (!costs || !canPayFixedResourceCosts(s, ctx.controllerId, costs)) return [];
-    effectPlayState = structuredClone(s);
+    effectPlayState = cloneGameStateSharingPack(s);
     debitFixedResourceBalances(effectPlayState, ctx.controllerId, costs);
   }
   const restrictedSkillSwapEffect = ability?.effects.find(e => e.type === 'discard_restricted_draw_to_play_skill' && str(e.skillTarget) === str(target.id));
@@ -5341,7 +5385,7 @@ function skadiRuneLabels(s:GameState,ctx:EffectContext,pair:readonly string[]):s
   const labels:string[]=[];
   if(routes.includes('far-journey') && skadiJourneyLocations(s,ctx).length)labels.push('远行');
   if(routes.includes('hurricane')){
-    const preview=structuredClone(s);
+    const preview=cloneGameStateSharingPack(s);
     spendMana(preview,ctx.controllerId,SKADI_RUNE_ACTION_COST);
     if(skadiHurricaneCards(preview,ctx).length)labels.push('飓风');
   }
@@ -5977,7 +6021,7 @@ function canActivateWithAvailableValues(s: GameState, sourceId: string, a: Autho
       const top = s.cards.find(entry => entry.ownerPlayerId === controllerId && entry.controllerPlayerId === controllerId && entry.zone === 'deck');
       if (balance < 4 || !top) return false;
       try {
-        playBatch(structuredClone(s), controllerId, [{type: 'play_card', cardInstanceId: top.instanceId}], 'effect', false, false, ['deck']);
+        playBatch(cloneGameStateSharingPack(s), controllerId, [{type: 'play_card', cardInstanceId: top.instanceId}], 'effect', false, false, ['deck']);
       } catch { return false; }
     }
     if (isAcceptedReactionCounterPlayHandAbility(a) &&
@@ -6221,11 +6265,27 @@ function isPassiveRecycleSource(definition: AuthoringCard | undefined): boolean 
     definition.abilities.every(ability => isAcceptedAutomaticRecycleKeepGainCounterAbility(ability) ||
       isAcceptedSpendCounterIgnoreBattleLossAbility(ability));
 }
+const activationOnlyDefinitionsByPackCards = new WeakMap<object, ReadonlySet<string>>();
+
 function isActivationOnlyDefinition(s: GameState, definitionId: string): boolean {
-  return Object.values(runtime(s).pack.cards).some((source) =>
-    source.abilities.some((ability) =>
-      isActivateCardByIdTrigger(ability) &&
-      ability.effects.some((effect) => effect.type === 'activate_card_by_id' && effect.definitionId === definitionId)));
+  const packCards = runtime(s).pack.cards;
+  let set = activationOnlyDefinitionsByPackCards.get(packCards);
+  if (!set) {
+    const built = new Set<string>();
+    for (const source of Object.values(packCards)) {
+      for (const ability of source.abilities) {
+        if (!isActivateCardByIdTrigger(ability)) continue;
+        for (const effect of ability.effects) {
+          if (effect.type === 'activate_card_by_id' && typeof effect.definitionId === 'string') {
+            built.add(effect.definitionId);
+          }
+        }
+      }
+    }
+    activationOnlyDefinitionsByPackCards.set(packCards, built);
+    set = built;
+  }
+  return set.has(definitionId);
 }
 function allHandFaceUpForbiddenByEffect(s: GameState, playerId: string): boolean {
   const hand = s.cards.filter(c => c.controllerPlayerId === playerId && c.zone === 'hand' && entersAttackArea(s, c.instanceId));
@@ -6950,7 +7010,7 @@ function canPlayRevealedHandCard(s: GameState, ctx: EffectContext, entry: Reveal
   const ability = definition(s, ctx.sourceCardId)?.abilities.find(candidate => candidate.id === ctx.abilityId);
   if (!ability || card(s, ctx.sourceCardId).controllerPlayerId !== ctx.controllerId ||
       (ability.activation.requiresSourceState === 'active' && !active(s, ctx.sourceCardId)) || !convergenceSourceAvailable(s, ctx.sourceCardId, ability)) return false;
-  const preview = structuredClone(s);
+  const preview = cloneGameStateSharingPack(s);
   card(preview, entry.cardId).controllerPlayerId = ctx.controllerId;
   return playFailure(preview, ctx.controllerId, entry.cardId, false, true, true) === undefined;
 }
@@ -7583,7 +7643,7 @@ export function resolveMandatoryCombatManaGrants(s: GameState, playerId: string)
   if (!s.cards.some(source => source.controllerPlayerId === playerId &&
     definition(s, source.instanceId)?.abilities.some(ability =>
       isMandatoryCombatManaGrant(source.definitionId, ability)))) return true;
-  const copy=structuredClone(s);
+  const copy=cloneGameStateSharingPack(s);
   copyOpponentCloseToOneServerAuthority(s,copy);
   copyBattlefieldAttackOfferServerAuthority(s,copy);
   copyBattleCloseDrawPlayServerAuthority(s,copy);
@@ -13318,7 +13378,7 @@ function pendingPlayBudget(s: GameState, pending: PendingDecision, choices: stri
       if (first!.type === RECALL_ACTIVE_DEFINITION_AND_JOIN_SOURCE_EFFECT) costs[id] = cardManaCost(s, pending.context.sourceCardId);
       else if (first!.type === 'play_card_group') costs[id] = cardPlayManaCost(s, pending.context.sourceCardId) + cardPlayManaCost(s, id);
       else if (first!.type === 'play_revealed_card') {
-        const preview = structuredClone(s);
+        const preview = cloneGameStateSharingPack(s);
         card(preview, id).controllerPlayerId = pending.controllerId;
         costs[id] = cardPlayManaCost(preview, id);
       } else costs[id] = first!.face === 'face_down' ? 0 : Math.max(0, cardPlayManaCost(s, id) - fierceMarchDiscount(s, pending.context, first, id));
@@ -14105,7 +14165,7 @@ export function isCanonicalGenericPendingDecisionForRestore(s: GameState, decisi
   if(decision.target.id===durgaTarget){const q=modeState(s).durgaChoice as DurgaChoice;return validDurga(s,q)&&/^durga-keep-[1-9][0-9]*$/.test(decision.id)&&exactRestoreValue(durgaDecision(s,q,decision.id),decision);}
   if(decision.target.id===hassanVarTarget){
       if(!validHassanActions(s)||!/^hassan-paid-value-[1-9][0-9]*$/.test(decision.id)||decision.interaction || decision.remainingEffects.length) return false;
-      const probe=structuredClone(s);delete runtime(probe).pendingDecision;resumeHassanActions(probe);
+      const probe=cloneGameStateSharingPack(s);delete runtime(probe).pendingDecision;resumeHassanActions(probe);
       const expected=runtime(probe).pendingDecision;
       return !!expected && expected.target.id===hassanVarTarget && exactRestoreValue({...expected,id:decision.id},decision);
     }
@@ -18556,7 +18616,7 @@ function preflightFaceUpEffectPlaysAfterPreEffectMutations(
   limitType: string,
 ): void {
   if (!hasPotentialFaceUpEffectPlay([...a.effects, ...a.creates])) return;
-  const preview = structuredClone(s);
+  const preview = cloneGameStateSharingPack(s);
   const previewPlayer = player(preview, ctx.controllerId);
   previewPlayer.mana -= manaCost;
   if (fixedControllerManaCost && isAddToAttackRouteCandidate(a)) executeFixedControllerManaCost(preview, ctx, a);
@@ -18583,7 +18643,7 @@ export function executeAbility(s: GameState, ctx: EffectContext, livePhaseComman
     executeAbilityMutable(s, ctx, livePhaseCommand);
     return;
   }
-  const transactional = structuredClone(s);
+  const transactional = cloneGameStateSharingPack(s);
   const paymentTxn = bitenPaymentTransactions.get(s);
   if (paymentTxn) bitenPaymentTransactions.set(transactional,paymentTxn);
   copyBattlefieldAttackOfferServerAuthority(s, transactional);
@@ -20997,7 +21057,7 @@ export function processAbilityEvent(s: GameState, event: AbilityEvent): void {
   if (outcome && event.resultId && event.playerId && event.id === `${event.resultId}:${outcome}:${event.playerId}` &&
       !trustedBattleOutcome(s, event, event.playerId, outcome)) return;
   if (runtime(s).processedEvents.includes(event.id)) return;
-  const copy = structuredClone(s);
+  const copy = cloneGameStateSharingPack(s);
   copyBattlefieldAttackOfferServerAuthority(s, copy);
   copyBattleCloseDrawPlayServerAuthority(s, copy);
   processEvent(copy, event);
@@ -21013,7 +21073,7 @@ export function processAbilityEvent(s: GameState, event: AbilityEvent): void {
 }
 /** Trusted backend producer helper. Allocates event identity inside the same cloned transaction. */
 export function processAbilitySystemEvent(s: GameState, label: string, event: Omit<AbilityEvent, 'id'>): void {
-  const copy = structuredClone(s);
+  const copy = cloneGameStateSharingPack(s);
   copyBattlefieldAttackOfferServerAuthority(s, copy);
   copyBattleCloseDrawPlayServerAuthority(s, copy);
   const frame={ ...event, id:nextId(copy,label) } as AbilityEvent; processEvent(copy,frame); settleDefinitionResourceEvent(copy,frame); settleDefinitionResourceAuditEvents(copy,runtime(s).events.length);
@@ -21029,7 +21089,7 @@ export function processAbilitySystemEvent(s: GameState, label: string, event: Om
 export function completePlayerActionTurn(s: GameState, playerId: string): { ok: boolean; message?: string } {
   if (phase(s) !== 'action' || s.round.prioritySeat !== player(s, playerId).seat) return { ok: false, message: 'Not the current action turn' };
   if (runtime(s).playerActionEnds?.[playerId] === s.round.roundNumber) return { ok: true };
-  const copy = structuredClone(s), r = runtime(copy);
+  const copy = cloneGameStateSharingPack(s), r = runtime(copy);
   copyBattlefieldAttackOfferServerAuthority(s, copy);
   copyBattleCloseDrawPlayServerAuthority(s, copy);
   try {
@@ -21113,7 +21173,7 @@ export function advanceAbilityPhase(
   const r = runtime(s);
   if (r.pendingDecision || r.responseWindows.length || r.hostRequests.length || battleDrawnPhaseWindow(s) || sionMoonRestartPlan(s)) reject('pending_resolution', 'Resolve the current decision before advancing');
   if (!Number.isInteger(round) || round < s.round.roundNumber) reject('invalid_round', 'Round cannot move backwards');
-  const copy = structuredClone(s);
+  const copy = cloneGameStateSharingPack(s);
   copyBattlefieldAttackOfferServerAuthority(s, copy);
   copyBattleCloseDrawPlayServerAuthority(s, copy);
   if (next === 'round_end' || round > s.round.roundNumber) {
@@ -21751,6 +21811,15 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
     return ph&&s.cards.some(c=>c.instanceId===ph.source&&c.visibility.scope==='public')?
       [{playerId:p.id,locationId:ph.location,kind:'alice_phantom' as const}]:[];
   });
+  const handCounts = new Map<string, number>();
+  const deckCounts = new Map<string, number>();
+  let viewerAttackAreaOccupancy = 0;
+  for (const c of s.cards) {
+    if (c.zone === 'hand') handCounts.set(c.ownerPlayerId, (handCounts.get(c.ownerPlayerId) ?? 0) + 1);
+    else if (c.zone === 'deck') deckCounts.set(c.ownerPlayerId, (deckCounts.get(c.ownerPlayerId) ?? 0) + 1);
+    else if (exists && c.zone === 'attack_area' && c.controllerPlayerId === viewerId) viewerAttackAreaOccupancy++;
+  }
+  const revealedSet = new Set(r.revealedServants);
   const view: AbilityPlayerView = { revision: r.revision, phase: s.round.activePhase, round: s.round.roundNumber,
     ...(extraPlayerPresences.length ? {extraPlayerPresences}:{}),
     ...(exposedIntel ? { exposedIntelByPlayer: exposedIntel } : {}),
@@ -21759,59 +21828,71 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
     terrainSlots: Object.fromEntries(getEnabledLocations(s.map,s.locationConfig).filter(l=>l.terrainBonuses?.length).map(l=>[l.id,{bonuses:[...l.terrainBonuses!],occupants:terrainSlotsWithPhantoms(s,l.id)}])),
     ...(exists && regularTurn(s, viewerId) ? { actionTurn: regularTurn(s, viewerId)! } : {}),
     players: s.players.map(p => {
-      const character = r.pack.characters?.[p.servantCardId];
-      const knownCardIds = character ? [...character.cardIds] : [];
-      if (character && knownCardIds.some(cardId => r.pack.cards[cardId]?.abilities.some(isRulerSealBindingSemantic)) &&
-        !knownCardIds.some(cardId => r.pack.cards[cardId]?.abilities.some(isRulerSealUseSemantic))) {
-        const sealDef = findRulerSealUseCardDef(r.pack, p.servantCardId);
-        if (sealDef && !knownCardIds.includes(sealDef.id)) knownCardIds.push(sealDef.id);
+      let revealedServantPackage: AbilityPlayerView['players'][number]['servantPackage'];
+      if (revealedSet.has(p.id)) {
+        const character = r.pack.characters?.[p.servantCardId];
+        if (character && p.servantCardId === character.id) {
+          const knownCardIds = [...character.cardIds];
+          if (knownCardIds.some(cardId => r.pack.cards[cardId]?.abilities.some(isRulerSealBindingSemantic)) &&
+            !knownCardIds.some(cardId => r.pack.cards[cardId]?.abilities.some(isRulerSealUseSemantic))) {
+            const sealDef = findRulerSealUseCardDef(r.pack, p.servantCardId);
+            if (sealDef && !knownCardIds.includes(sealDef.id)) knownCardIds.push(sealDef.id);
+          }
+          const basePublicInfo = structuredClone(character.publicInformation);
+          revealedServantPackage = {
+            id: character.id,
+            name: character.name,
+            class: molayIsForeigner(s,p.id) ? 'Foreigner' : (morganAvalonActive(s,p.id) ? 'Berserker' : character.class ?? 'Servant'),
+            publicInformation: molayFridayActive(s,p.id) ? { ...basePublicInfo, gender: 'female' } : basePublicInfo,
+            skillCards: character.cardIds.filter(cardId => r.pack.cards[cardId]?.cardType === 'servant_skill').map(cardId => ({
+              id: cardId, name: r.pack.cards[cardId]!.name,
+              printedText: r.pack.cards[cardId]!.abilities.map(ability => ability.printedClause).filter(Boolean).join('\n'),
+              cardFace: structuredClone(r.pack.cards[cardId]!.cardFace),
+            })),
+            knownCardDefinitions: knownCardIds.map(cardId => ({
+              id: cardId, name: r.pack.cards[cardId]!.name,
+              printedText: r.pack.cards[cardId]!.abilities.map(ability => ability.printedClause).filter(Boolean).join('\n'),
+              cardFace: structuredClone(r.pack.cards[cardId]!.cardFace),
+            })),
+          };
+        } else if (!character && r.pack.servantPackage && p.servantCardId === r.pack.servantPackage.id) {
+          const cloned = structuredClone(r.pack.servantPackage);
+          revealedServantPackage = {
+            ...cloned,
+            ...(molayIsForeigner(s,p.id) ? { class: 'Foreigner' } : {}),
+            ...(molayFridayActive(s,p.id) ? { publicInformation: { ...cloned.publicInformation, gender: 'female' } } : {}),
+          };
+        }
       }
-      const servantPackage = character ? {
-        id: character.id,
-        name: character.name,
-        class: morganAvalonActive(s,p.id) ? 'Berserker' : character.class ?? 'Servant',
-        publicInformation: structuredClone(character.publicInformation),
-        skillCards: character.cardIds.filter(cardId => r.pack.cards[cardId]?.cardType === 'servant_skill').map(cardId => ({
-          id: cardId, name: r.pack.cards[cardId]!.name,
-          printedText: r.pack.cards[cardId]!.abilities.map(ability => ability.printedClause).filter(Boolean).join('\n'),
-          cardFace: r.pack.cards[cardId]!.cardFace,
-        })),
-        knownCardDefinitions: knownCardIds.map(cardId => ({
-          id: cardId, name: r.pack.cards[cardId]!.name,
-          printedText: r.pack.cards[cardId]!.abilities.map(ability => ability.printedClause).filter(Boolean).join('\n'),
-          cardFace: r.pack.cards[cardId]!.cardFace,
-        })),
-      } : r.pack.servantPackage;
       const playerTokens = projectPlayerTokens(s, p.id, viewerId);
       return { id: p.id, seat: p.seat, mana: p.mana, manaCap: r.manaCaps[p.id] ?? 12, vp: p.vp, commandSpells: Number((p as unknown as { commandSpells?: number }).commandSpells ?? 3), masterCardId: p.masterCardId,
         ...(hasEffectDefeat(s, p.id) ? { effectDefeated: true } : {}),
-        ...(p.locationId ? { locationId: p.locationId } : {}), handCount: s.cards.filter(c => c.ownerPlayerId === p.id && c.zone === 'hand').length,
-        deckCount: s.cards.filter(c => c.ownerPlayerId === p.id && c.zone === 'deck').length,
+        ...(p.locationId ? { locationId: p.locationId } : {}), handCount: handCounts.get(p.id) ?? 0,
+        deckCount: deckCounts.get(p.id) ?? 0,
         ...(playerTokens ? { tokens: playerTokens } : {}),
-        ...(r.revealedServants.includes(p.id) && servantPackage && p.servantCardId === servantPackage.id
-          ? { servantPackage: {...structuredClone(servantPackage),
-            ...(molayIsForeigner(s,p.id) ? {class:'Foreigner'} : {}),
-            ...(molayFridayActive(s,p.id) ? {publicInformation:{...servantPackage.publicInformation,gender:'female'}} : {})} } : {}) };
+        ...(revealedServantPackage ? { servantPackage: revealedServantPackage } : {}) };
     }), cards: [],
     ...(staged.length ? { stagedAttacks: staged } : {}),
     ...(exists ? { playSummary: {
       cardsPlayedThisRound: r.playCounters?.round === s.round.roundNumber ? r.playCounters.cardsPlayedByPlayer[viewerId] ?? 0 : 0,
       attacksDeclaredThisRound: attacksDeclaredThisRound(s, viewerId),
-      attackAreaOccupancy: s.cards.filter(c => c.controllerPlayerId === viewerId && c.zone === 'attack_area').length,
+      attackAreaOccupancy: viewerAttackAreaOccupancy,
       attackAllowance: attackPlayAllowance(s, viewerId),
     }, playDiagnostics: s.cards
       .filter(c => c.controllerPlayerId === viewerId && ['hand', 'skill'].includes(c.zone))
-      .flatMap(c => [false, true].map(faceDown => {
+      .flatMap(c => {
         const classification = cardPlayClassification(s, c.instanceId);
-        let reasonCode = playFailure(s, viewerId, c.instanceId, faceDown);
-        if (reasonCode === 'play_requirement') {
-          const def = definition(s, c.instanceId);
-          const reqs = def ? def.playRequirements.concat(nodes(def.cardFace.requirements)).filter(req => str(req.type)) : [];
-          const failed = reqs.find(req => !condition(s, context(s, c.instanceId, ''), req));
-          if (failed?.type === 'skill_zone_mana_at_least') reasonCode = 'skill_zone_mana_at_least';
-        }
-        return { cardInstanceId: c.instanceId, faceDown, ...classification, ...(reasonCode ? { reasonCode } : {}) };
-      })) } : {}) };
+        return [false, true].map(faceDown => {
+          let reasonCode = playFailure(s, viewerId, c.instanceId, faceDown);
+          if (reasonCode === 'play_requirement') {
+            const def = definition(s, c.instanceId);
+            const reqs = def ? def.playRequirements.concat(nodes(def.cardFace.requirements)).filter(req => str(req.type)) : [];
+            const failed = reqs.find(req => !condition(s, context(s, c.instanceId, ''), req));
+            if (failed?.type === 'skill_zone_mana_at_least') reasonCode = 'skill_zone_mana_at_least';
+          }
+          return { cardInstanceId: c.instanceId, faceDown, ...classification, ...(reasonCode ? { reasonCode } : {}) };
+        });
+      }) } : {}) };
   const d = hasPendingDecisionReadShape(r.pendingDecision) ? r.pendingDecision : undefined;
   const revealContext = d && !d.interaction ? d.context : undefined;
   const revealAbility = revealContext && definition(s, revealContext.sourceCardId)?.abilities.find(ability => ability.id === revealContext.abilityId);
@@ -24115,11 +24196,30 @@ function playBatch(s: GameState, playerId: string, choices: BabylonPlay[], quota
     processEvent(s, { id: nextId(s, 'play'), type: 'on_card_played', playerId, sourceCardId: c.cardInstanceId, playedCards });
   }
 }
+/**
+ * Clone mutable GameState for transactional execution or read-only preview
+ * without deep-cloning the read-only content Pack (`abilityRuntime.pack`).
+ * All mutable state and runtime fields are still freshly deep-cloned.
+ */
+function cloneGameStateSharingPack(s: GameState): GameState {
+  const rt = s.abilityRuntime;
+  if (!rt || !rt.pack) return structuredClone(s);
+  const pack = rt.pack;
+  (rt as { pack: unknown }).pack = null;
+  try {
+    const copy = structuredClone(s);
+    if (copy.abilityRuntime) copy.abilityRuntime.pack = pack;
+    return copy;
+  } finally {
+    rt.pack = pack;
+  }
+}
+
 /** Trusted server hook after the enclosing action validates its normal/effect play quota. Not an AbilityCommand. */
 export function playAbilityCardBatch(s: GameState, playerId: string, choices: Omit<PlayCardAction, 'type'>[]): void {
   const r = runtime(s);
   if (r.pendingDecision || r.responseWindows.length || r.hostRequests.length) reject('pending_resolution', 'Resolve current decision first');
-  const copy = structuredClone(s);
+  const copy = cloneGameStateSharingPack(s);
   copyBattlefieldAttackOfferServerAuthority(s, copy);
   copyBattleCloseDrawPlayServerAuthority(s, copy);
   playBatch(copy, playerId, choices.map(c => ({ ...c, type: 'play_card' })));
@@ -24195,7 +24295,7 @@ function validBitenPaymentDecision(s: GameState, d: PendingDecision): boolean {
       !x.receipts.every(r => !!r && typeof r.cardInstanceId === 'string' && Number.isSafeInteger(r.cost) && r.cost > 0 &&
         (r.payerId === null || typeof r.payerId === 'string')) ||
       (akiha?akihaManaSource(s,d.controllerId)?.instanceId:amakusa?quoteAmakusaMana(s,d.controllerId)?.sourceId:bitenManaSource(s,d.controllerId)?.instanceId) !== d.context.sourceCardId) return false;
-  const copy = structuredClone(s);
+  const copy = cloneGameStateSharingPack(s);
   copyOpponentCloseToOneServerAuthority(s, copy);
   copyBattlefieldAttackOfferServerAuthority(s, copy);
   copyBattleCloseDrawPlayServerAuthority(s, copy);
@@ -24215,7 +24315,7 @@ function validBitenPaymentDecision(s: GameState, d: PendingDecision): boolean {
 
 /** Transactional mutation of server state; only a safe DTO is returned, even on rejection. */
 export function dispatchAbilityCommand(s: GameState, playerId: string, command: AbilityCommand): DispatchResult {
-  const before = runtime(s).events.length; const beforeCalculations = runtime(s).calculations.length; const copy = structuredClone(s);
+  const before = runtime(s).events.length; const beforeCalculations = runtime(s).calculations.length; const copy = cloneGameStateSharingPack(s);
   copyOpponentCloseToOneServerAuthority(s, copy);
   copyBattlefieldAttackOfferServerAuthority(s, copy);
   copyBattleCloseDrawPlayServerAuthority(s, copy);
@@ -24336,7 +24436,7 @@ export function dispatchAbilityCommand(s: GameState, playerId: string, command: 
     // Project from a clone: projection helpers may lazily initialise derived mode state,
     // which must never leak into the caller's authoritative state.
 
-    return { ok: false, view: projectAbilityState(structuredClone(s), playerId), events: [], calculations: [], rejection: { code: error.code, message: error.message,
+    return { ok: false, view: projectAbilityState(cloneGameStateSharingPack(s), playerId), events: [], calculations: [], rejection: { code: error.code, message: error.message,
       ...(error.code === 'host_adjudicated' && blocked ? { allowedOperations: blocked.execution.allowedOperations } : {}) } };
   }
 }
