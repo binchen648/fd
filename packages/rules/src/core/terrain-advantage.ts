@@ -1,9 +1,11 @@
 import { unclaimedBattlefieldTerrainBonus } from '../ability/unclaimed-terrain-upkeep-capability';
+import { witchRankTerrain } from '../ability/event-witch-rank';
+import { neutralEventBoardManaTerrain } from '../ability/event-rule';
 import {indiaTownTerrain} from '../ability/peperoncino-era-cycle';
 import { persistentLocationTerrainAdvantage } from '../ability/persistent-location-terrain-capability';
 import { roundCurrentLocationTerrainBonus } from '../ability/round-skill-profile-capability';
 import { ALICE_TERRAIN, aliceAscensionSource, alicePhantom } from '../ability/alice-play-and-loss';
-import { retainedTerrainValue, ownedTerrainBase, phantomTerrainIndex } from '../ability/terrain-state';
+import { retainedTerrainValue, ownedTerrainBase, phantomTerrainIndex, terrainSlotValues } from '../ability/terrain-state';
 import { cardTextSuppressionSource, musashiEarthTerrain } from '../ability/interpreter';
 import type { GameState } from '../schema/game';
 import type { LocationId } from '../schema/location';
@@ -98,14 +100,15 @@ export function terrainBonusAt(
   const location = getLocationById(state.map, state.locationConfig, battlefieldId);
   if (!location?.terrainBonuses?.length || isTerrainSuppressedByAuthoredDuel(state, battlefieldId, playerId)) return undefined;
   const retained=retainedTerrainValue(state,playerId,battlefieldId);
-  let baseValue = terrainSlotIndex === -1 ? 0 : location.terrainBonuses[terrainSlotIndex];
+  const slotValues=terrainSlotValues(state,battlefieldId,location.terrainBonuses);
+  let baseValue = terrainSlotIndex === -1 ? 0 : slotValues[terrainSlotIndex];
   // Live terrain consumers pass the first owned slot. Use it as the anchor
   // for a confirmed two-slot occupation, preserving explicit single-slot reads.
   if (terrainSlotIndex >= 0 && assignedTerrainSlotIndex(state, battlefieldId, playerId) === terrainSlotIndex) {
     const assignments = modeState(state).terrainAssignments as Record<string, unknown> | undefined;
     const occupied = assignments?.[battlefieldId];
     if (Array.isArray(occupied)) {
-      const printed = location.terrainBonuses.filter((_, index) => occupied[index] === playerId);
+      const printed = slotValues.filter((_, index) => occupied[index] === playerId);
       if (printed.length === 2) baseValue = printed[0]! + printed[1]!;
     }
   }
@@ -119,7 +122,10 @@ export function terrainBonusAt(
     if (candidate.expiresAtRound !== undefined && state.round.roundNumber >= candidate.expiresAtRound) return sum;
     return sum + candidate.bonus;
   }, 0);
-  const baseBonuses=indiaTownTerrain(state,playerId,battlefieldId)+roundCurrentLocationTerrainBonus(state,playerId,battlefieldId)+sumBonuses('base')+musashiEarthTerrain(state,playerId,battlefieldId)+unclaimedBattlefieldTerrainBonus(state,playerId,battlefieldId);
+  const boardTerrain=neutralEventBoardManaTerrain(state,battlefieldId,playerId);
+  const eventBase=boardTerrain && (assignedTerrainSlotIndex(state,battlefieldId,playerId)!==undefined ||
+    phantomTerrainIndex(state,playerId,battlefieldId)!==undefined) ? boardTerrain : 0;
+  const baseBonuses=witchRankTerrain(state,battlefieldId,playerId)+eventBase+indiaTownTerrain(state,playerId,battlefieldId)+roundCurrentLocationTerrainBonus(state,playerId,battlefieldId)+sumBonuses('base')+musashiEarthTerrain(state,playerId,battlefieldId)+unclaimedBattlefieldTerrainBonus(state,playerId,battlefieldId);
   const permanent=persistentLocationTerrainAdvantage(state,playerId,battlefieldId);
   if(permanent!==undefined)baseValue=permanent;
   if(retained!==undefined)baseValue=retained;
@@ -127,7 +133,9 @@ export function terrainBonusAt(
   const phantom=alicePhantom(state,playerId);
   const phantomBase=(loc:LocationId)=>{
     const index=phantomTerrainIndex(state,playerId,loc);
-    return index===undefined ? 0 : getLocationById(state.map,state.locationConfig,loc)?.terrainBonuses?.[index]??0;
+    if(index===undefined)return 0;
+    const values=getLocationById(state.map,state.locationConfig,loc)?.terrainBonuses??[];
+    return terrainSlotValues(state,loc,values)[index]??0;
   };
   const share=!!body&&!!phantom&&body!==phantom.location&&!!aliceAscensionSource(state,playerId,ALICE_TERRAIN);
   const sharedBase=!share ? 0 : phantom.location===battlefieldId ? ownedTerrainBase(state,playerId,body) :

@@ -1,3 +1,7 @@
+import { recordAttackEntry } from './ability/attack-entry-facts';
+import { initializeEventRulePlacements } from './ability/event-rule';
+import { ANGEL_HEART, ANGEL_GRANT } from './ability/event-reward-routing';
+import { coreEventRetainedAt } from './ability/event-core-retention';
 import { shouldKeepTimedAttackAtCleanup } from './ability/timed-attack-retention';
 import { isAcceptedDefinitionDeclarationDeckAbility } from './ability/definition-declaration-deck-capability';
 import {classifyIndiaRoundCleanup,commitIndiaRoundCleanup,currentIndiaCycle,currentEraValue,indiaEventCatalogue,indiaEventDefinition,optedIndiaRestoreIds} from './ability/peperoncino-era-cycle';
@@ -131,6 +135,7 @@ import type { CompiledPlaytestContentLibrary } from '@fd/content';
 import { deriveBattleParticipantsFromState, resolveBattlefield, projectCurrentPlayerPowerBreakdowns } from './core/combat-resolver';
 import { applyBattleScoring, settleReconRewardsAtPowerSettlement } from './core/scoring-resolver';
 import { bindAkihaBattleVpRemainder } from './ability/akiha-red-vermilion';
+import { neutralIntimidationEntryFee } from './ability/event-movement-effects';
 import { canOccupyLocation, getEnabledLocations } from './core/map-engine';
 import { timedResourceSuppressed, canViewFaceDownEvents, canViewOpponentDiscard, grantMana, notifyManaSpent, rulerSealMovementLocked, spendMana } from './core/rule-overrides';
 import { createSeededGameState } from './tools/seeded-state';
@@ -181,6 +186,7 @@ export type MatchSnapshotInputSource = 'in_process' | 'parsed_http_json';
 
 export interface MatchSessionConfig {
   seed?: number;
+  eventPoolId?: string;
   /** Server-selected seven playable masters; omitted uses the release pool. */
   startingMasterIds?: readonly string[];
   /** Server-selected seven playable servants; omitted uses the release pool. */
@@ -1063,13 +1069,36 @@ function serializeObjectWithFragments(value: object, fragments: ReadonlyMap<unkn
 
 interface RestorePackMemo { verifiedPack?: unknown }
 
+/** Only called for the pinned pre-event-pool production pack compatibility check. */
+function exactParsedPackJson(value: unknown): string | undefined {
+  if (!isRestoreRecord(value)) return undefined;
+  let exact = true;
+  try {
+    const json = JSON.stringify(value, (_key, child: unknown) => {
+      // JSON.stringify merges -0 with 0 and non-finite values with null; do not reuse those cases.
+      if (typeof child === 'number' && (!Number.isFinite(child) || Object.is(child, -0))) exact = false;
+      return child;
+    });
+    return exact ? json : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 function isRestoreAbilityPack(value: unknown, packKind: MatchSessionRestorePackKind, packMemo?: RestorePackMemo): boolean {
   if (packKind === 'production_executable') {
     // Production MatchSession snapshots always carry the canonical executable pack.
     // Restore input cannot downgrade this boundary by deleting discriminator or integrity fields.
     try {
       if (packMemo?.verifiedPack !== undefined && deepEqualJsonValue(value, packMemo.verifiedPack)) return true;
-      assertExecutableCardPack(value, uncheckedContent);
+      // Exact pre-event-pool production pack shipped on dd8db6a6. Only the pinned
+      // bytes are admitted; state/log/replay signatures are still verified below.
+      const priorPack = isRestoreRecord(value) && value.definitionHash ===
+        'b5bc7f600b2903060ab037f9e9fb551c74a8b356b7e5884823b7f7889cf81478';
+      const priorJson = priorPack ? exactParsedPackJson(value) : undefined;
+      if (priorJson === undefined || sha256Hex(priorJson) !== '579e4cb6b0a2958282e85dbd9c7943bf2585e29ea15957cb07fa3e381141d770') {
+        assertExecutableCardPack(value, uncheckedContent);
+      }
       // Cache only the last fully verified pack, never a claimed identity or a failed verification.
       if (packMemo) packMemo.verifiedPack = value;
       return true;
@@ -1548,9 +1577,17 @@ function isRestoreAbilityRuntimeReferences(
   }
   const bindingHistory = value.rulerSealBindingHistory as Record<string, unknown>;
   if (!restoreRecordKeysBelongTo(bindingHistory, playerIds) || !Object.values(bindingHistory).every((entry) => restoreRecordKeysBelongTo(entry, playerIds))) return false;
+  const restoreRulerBindingSource=(entry:Record<string,unknown>)=>{
+    if(entry.abilityId!==ANGEL_GRANT)
+      return restoreSourceHasAbility(pack,cardsByInstance,eventPlacements,entry.sourceCardId as string,entry.abilityId as string);
+    const src=cardsByInstance.get(entry.sourceCardId as string);
+    const eventRules=pack.eventRules as Record<string,unknown>|undefined;
+    // Deep interpreter validation checks the native use definition and signed battle grant witness.
+    return !!src && src.controllerPlayerId===entry.issuerPlayerId && !!eventRules?.[ANGEL_HEART];
+  };
   if (!(value.rulerSealBindings as Array<Record<string, unknown>>).every((entry) =>
       playerIds.has(entry.issuerPlayerId as string) && playerIds.has(entry.boundPlayerId as string) &&
-      restoreSourceHasAbility(pack, cardsByInstance, eventPlacements, entry.sourceCardId as string, entry.abilityId as string))) return false;
+      restoreRulerBindingSource(entry))) return false;
   if (!(value.pendingRulerSealRewards as Array<Record<string, unknown>>).every((entry) =>
       playerIds.has(entry.issuerPlayerId as string) && playerIds.has(entry.boundPlayerId as string) &&
       (restoreSourceHasAbility(pack, cardsByInstance, eventPlacements, entry.sourceCardId as string, entry.abilityId as string) ||
@@ -1558,7 +1595,7 @@ function isRestoreAbilityRuntimeReferences(
        // The semantic restore pass also verifies the actual use template and the grant lineage.
        (value.rulerSealBindings as Array<Record<string,unknown>>).some(b=>b.id===entry.sealId && b.spent===true &&
          b.spentRound===entry.round && b.sourceCardId===entry.sourceCardId && b.issuerPlayerId===entry.issuerPlayerId &&
-         b.boundPlayerId===entry.boundPlayerId && restoreSourceHasAbility(pack,cardsByInstance,eventPlacements,b.sourceCardId as string,b.abilityId as string))))) return false;
+         b.boundPlayerId===entry.boundPlayerId && restoreRulerBindingSource(b))))) return false;
   if (!(value.pendingSourceCardReturns as Array<Record<string, unknown>>).every((entry) =>
       playerIds.has(entry.recipientPlayerId as string) &&
       restoreSourceHasAbility(pack, cardsByInstance, eventPlacements, entry.sourceCardId as string, entry.abilityId as string))) return false;
@@ -2438,8 +2475,19 @@ function revealCardDetails(card: MatchSituationDefinition | RuntimeEventCard) {
     : [card.printedReward !== undefined ? `战果 ${card.printedReward}。` : '', card.printedText].filter(Boolean).join(' ');
   return { id: card.id, name: card.name, rulesText };
 }
-const eventDeckTemplate = ((contentLibrary as { eventSets?: Array<{ id: string; cardIds: string[] }> }).eventSets ?? [])
-  .find((set) => set.id === 'event-set.waxing_moon_ritual')?.cardIds ?? [];
+export const DEFAULT_EVENT_POOL_ID = 'event-set.waxing_moon_ritual';
+const eventPoolOrder = [DEFAULT_EVENT_POOL_ID, 'event-set.moon_holy_grail', 'event-set.witch_on_the_holy_night', 'event-set.midsummer'];
+const selectableEventPools = eventPoolOrder.flatMap(id => uncheckedContent.eventSets.filter(set => set.id === id));
+export interface MatchEventPoolSummary { id: string; name: string; cardCount: number }
+export function listMatchEventPools(): MatchEventPoolSummary[] {
+  return selectableEventPools.map(set => ({id:set.id, name:set.name, cardCount:set.cardIds.length}));
+}
+export function validateMatchEventPoolId(value: unknown): string {
+  if (typeof value !== 'string' || !selectableEventPools.some(set => set.id === value && set.cardIds.length > 0)) {
+    throw new Error('Unknown event pool');
+  }
+  return value;
+}
 
 function nextRandom(seed: number): () => number {
   let state = seed >>> 0 || 1;
@@ -2913,6 +2961,7 @@ function pendingMandatoryOpeningChoice(state: GameState) {
 
 export class MatchSession {
   readonly seed: number;
+  readonly eventPoolId: string;
   readonly humanPlayerId: string;
   readonly humanPlayerIds: string[];
   readonly maxActionsPerPlayer: number;
@@ -2941,6 +2990,7 @@ export class MatchSession {
   ) {
     this.replayCaptureEnabled = initializeReplay;
     this.seed = config.seed ?? 20260904;
+    this.eventPoolId = validateMatchEventPoolId(config.eventPoolId === undefined ? DEFAULT_EVENT_POOL_ID : config.eventPoolId);
     this.humanPlayerId = config.humanPlayerId ?? 'p1';
     this.humanPlayerIds = [...new Set(config.humanPlayerIds ?? [this.humanPlayerId])];
     this.maxActionsPerPlayer = config.maxActionsPerPlayer ?? 2;
@@ -2955,7 +3005,10 @@ export class MatchSession {
     this.state = built.state;
     this.pairings = built.pairings;
     this.rawCards = built.rawCards;
-    this.record('session_start', '7-player authoring match session started', { pairings: this.pairings.map((p) => ({ playerId: p.playerId, master: p.master.id, servant: p.servant.id })) });
+    this.record('session_start', '7-player authoring match session started', {
+      pairings: this.pairings.map((p) => ({ playerId: p.playerId, master: p.master.id, servant: p.servant.id })),
+      ...(this.eventPoolId !== DEFAULT_EVENT_POOL_ID ? {eventPoolId:this.eventPoolId} : {}),
+    });
     this.consumeAppliedDirectives();
     if (initializeReplay) this.checkpoint('game start');
     this.replayCaptureEnabled = true;
@@ -3150,14 +3203,17 @@ export class MatchSession {
     const candidates = replacementLocations.length
       ? filteredLocations.filter((location) => replacementLocations.includes(location.id))
       : filteredLocations;
-    return candidates.filter(location=>quoteAmakusaVoluntaryEntry(this.state,playerId,location.id,playerId)?.affordable!==false).flatMap((location) => {
+    return candidates.filter(location=>quoteAmakusaVoluntaryEntry(this.state,playerId,location.id,playerId)?.affordable!==false &&
+      player.mana>=neutralIntimidationEntryFee(this.state,playerId,player.locationId,location.id)).flatMap((location) => {
+      const entryManaCost=neutralIntimidationEntryFee(this.state,playerId,player.locationId,location.id);
+      const entryCost=entryManaCost?{entryManaCost}:{};
       const slotCount = terrainSlotCount(this.state, location.id);
-      if (!slotCount) return [{ type: 'deploy_player' as const, locationId: location.id }];
+      if (!slotCount) return [{ type: 'deploy_player' as const, locationId: location.id, ...entryCost }];
       const slots = deploymentSlots(this.state, playerId, location.id, slotCount, 0);
-      if (slots.maxBid === 0) return [{ type: 'deploy_player' as const, locationId: location.id }];
+      if (slots.maxBid === 0) return [{ type: 'deploy_player' as const, locationId: location.id, ...entryCost }];
       const maxBid = Math.min(slots.maxBid, player.vp);
       // Zero payment/no terrain remains legal battlefield entry; payment is a choice.
-      return Array.from({length:maxBid+1},(_,bid)=>({type:'deploy_player' as const,locationId:location.id,terrainBid:bid,maxTerrainBid:maxBid}));
+      return Array.from({length:maxBid+1},(_,bid)=>({type:'deploy_player' as const,locationId:location.id,terrainBid:bid,maxTerrainBid:maxBid,...entryCost}));
     });
   }
 
@@ -3429,7 +3485,10 @@ export class MatchSession {
     if(carmilla?.locked?.victimId===playerId)delete carmilla.locked;
     const entry=quoteAmakusaVoluntaryEntry(this.state,playerId,locationId,playerId);
     if(entry&&!entry.affordable)return rejection('insufficient_command_seals','Not enough command seals to enter this battlefield');
+    const entryManaCost=neutralIntimidationEntryFee(this.state,playerId,player.locationId,locationId);
+    if(player.mana<entryManaCost)return rejection('insufficient_mana','Not enough mana for the additional battlefield entry fee');
     const lastSeal=entry?debitAmakusaVoluntaryEntry(this.state,entry):false;
+    if(entryManaCost)spendMana(this.state,playerId,entryManaCost);
     const deploymentChangedLocation = player.locationId !== locationId;
     releaseTerrain(this.state,playerId);
     player.locationId = locationId;
@@ -4313,7 +4372,7 @@ export class MatchSession {
     state.round = { roundNumber: 1, activePhase: 'preparation', prioritySeat: 1 };
     state.id = 'fd-semi-auto-7p';
     this.prepareSituationDeck(state);
-    state.eventDeck = shuffle(eventDeckTemplate, this.seed ^ 0x45564e54);
+    state.eventDeck = shuffle(selectableEventPools.find(set => set.id === this.eventPoolId)!.cardIds, this.seed ^ 0x45564e54);
     state.eventDiscardPile = [];
     for (const pairing of pairings) {
       const atalantaOpening: Record<string,string>|undefined = pairing.servant.id===ATALANTA_SERVANT ? {} : undefined;
@@ -4437,6 +4496,9 @@ export class MatchSession {
     if (victoryPoints !== undefined) Object.assign(placement, { victoryPoints });
     if (placementIndex === undefined) targetState.eventPlacements.push(placement);
     else targetState.eventPlacements[placementIndex] = placement;
+    if (targetState.abilityRuntime?.pack.eventRules?.[eventCardId]) {
+      initializeEventRulePlacements(targetState,targetState.abilityRuntime.pack);
+    }
     if (placementIndex === undefined) this.record('event_placed', `${locationId}:${eventCardId}`, { placement }, targetState);
     else this.record('event_revealed', 'shinto action start reveal', { locationId, count: 1, placement }, targetState);
     if (visibility==='public') {
@@ -4649,7 +4711,7 @@ export class MatchSession {
       const abilities = (Array.isArray(definition?.abilities) ? definition.abilities : []) as Array<{ kind?: string; lifecycle?: { duration?: string; rounds?: number; cleanup?: string } }>;
       const playedRound = this.state.abilityRuntime?.cardState[card.instanceId]?.playedRound;
       const cardState = this.state.abilityRuntime?.cardState[card.instanceId];
-      const shouldRemainActive = shouldKeepTimedAttackAtCleanup(this.state, card) ||
+      const shouldRemainActive = coreEventRetainedAt(this.state,card)!==undefined || shouldKeepTimedAttackAtCleanup(this.state, card) ||
         (cardState?.active === true && (cardState?.residualUntilBattleLoss === true ||
         bazettSwordPrivileges(this.state,card.instanceId).residual)) || abilities.some((ability) => {
         if (ability.kind !== 'residual') return false;
@@ -4900,7 +4962,10 @@ export class MatchSession {
           !stomachAllowsBattlefieldDeployment(targetState,playerId,locationId) ||
           !canOccupyLocation({map:targetState.map,config:targetState.locationConfig,locationId,movingPlayerId:playerId,
             occupyingPlayerIds:occupants,...(targetState.ruleOverrides?{ruleOverrides:targetState.ruleOverrides}:{})})) continue;
+      const entryManaCost=neutralIntimidationEntryFee(targetState,playerId,recipient.locationId,locationId);
+      if(recipient.mana<entryManaCost)continue;
       const slots=deploymentSlots(targetState,playerId,locationId,terrainSlotCount(targetState,locationId),0);
+      if(entryManaCost)spendMana(targetState,playerId,entryManaCost);
       releaseTerrain(targetState,playerId);
       recipient.locationId=locationId;
       targetState.abilityRuntime!.revision++;
@@ -5158,6 +5223,7 @@ export class MatchSession {
         };
         // Joining is not playing, but the face-up attack receives its current attributes.
         applyMorganAvalonAttackAttributes(next, id);
+        recordAttackEntry(next,c,'join');
       }
       rows.push({ playerId: owner.id, actualDebit: vpBefore - owner.vp, ids: [...row.deckTopInstanceIds] });
     }
@@ -6127,8 +6193,12 @@ export function restoreMatchSession(
     entry.battleCloseDrawPlayServerAuthority, persistenceSecret, persistenceScope, entry.checkpointId))) {
     throw new Error('Invalid or missing replay battle close/draw/play persisted authority');
   }
+  // The opening selection is covered by the deferred runtime signature via logs.
+  const opening = snapshot.logs.find(entry => entry.type === 'session_start');
+  const chosenPool = opening?.payload?.eventPoolId;
+  const eventPoolId = validateMatchEventPoolId(chosenPool === undefined ? DEFAULT_EVENT_POOL_ID : chosenPool);
   const session = new MatchSession({
-    seed: snapshot.seed,
+    seed: snapshot.seed, eventPoolId,
     humanPlayerId: snapshot.humanPlayerId,
     humanPlayerIds: snapshot.humanPlayerIds ?? [snapshot.humanPlayerId],
     maxActionsPerPlayer: snapshot.maxActionsPerPlayer,

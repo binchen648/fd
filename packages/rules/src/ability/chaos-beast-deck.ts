@@ -1,4 +1,5 @@
 import type { GameState } from '../schema/game';
+import { recordAttackEntry } from './attack-entry-facts';
 import type { CardInstance } from '../schema/card';
 import type { AuthoringAbility, EffectContext, PendingDecision, RuleNode } from './types';
 
@@ -285,6 +286,7 @@ export function commitBeastPlay(s:GameState,ctx:EffectContext,instanceId:string,
   if(payment.length!==n||new Set(payment).size!==n||payment.some(id=>id===instanceId||!hand.some(q=>q.instanceId===id)))return false;
   for(const q of hand)if(payment.includes(q.instanceId))resetInPool(s,q,PRIVATE[2]!);
   c.zone='attack_area';c.visibility={scope:'public'};
+  recordAttackEntry(s,c,'join');
   r.cardState[instanceId]={active:true,faceDown:false,playedRound:s.round.roundNumber,playedAtSequence:++r.sequence,paidManaOnPlay:0,revealedByFaceUpPlay:true};
   if(ctx.abilityId===BEAST_SCRAMBLE)consumeScramble(s,ctx);
   else r.abilityUsage[quotas(ctx.sourceCardId)]=s.round.roundNumber;

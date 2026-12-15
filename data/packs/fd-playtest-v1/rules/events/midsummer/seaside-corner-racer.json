@@ -1,0 +1,99 @@
+{
+  "schemaVersion": "fd-card-authoring-v1",
+  "archiveType": "event_rule_definition_archive",
+  "id": "event.midsummer.seaside_corner_racer.rules",
+  "name": "海滨街角的驰骋",
+  "cards": [
+    {
+      "id": "event.midsummer.seaside_corner_racer",
+      "name": "海滨街角的驰骋",
+      "cardType": "event",
+      "printedText": "此战场的地利位置不提供地利。此战场不位于地利位置的玩家-3合计威力。",
+      "source": {
+        "htmPath": "chm-extract/盛夏.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-10-27_210332_096.png",
+        "imageIndex": 5,
+        "reviewedAgainstImage": true
+      },
+      "cardFace": {
+        "applicableLocations": [
+          "miyama_town",
+          "shinto"
+        ],
+        "eventSetIds": [
+          "event-set.midsummer"
+        ],
+        "printedReward": 3
+      },
+      "playTiming": {},
+      "playRequirements": [],
+      "abilities": [
+        {
+          "id": "event.midsummer.seaside_corner_racer.slot-layer",
+          "kind": "passive",
+          "printedClause": "此战场的地利位置不提供地利",
+          "activation": {
+            "eventController": "event_player",
+            "trigger": "while_active"
+          },
+          "conditions": [],
+          "targets": [],
+          "ruleModifiers": [
+            {
+              "scope": {
+                "subject": "controller",
+                "powerRule": "terrain_bonus",
+                "layer": "base"
+              },
+              "operation": "ignore",
+              "id": "event.midsummer.seaside_corner_racer.slot-layer.modifier",
+              "rule": "battle.totalPower"
+            }
+          ],
+          "lifecycle": {
+            "cleanup": "when_card_leaves_active_area",
+            "duration": "while_card_active"
+          },
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "event.midsummer.seaside_corner_racer.no-slot-penalty",
+          "kind": "passive",
+          "printedClause": "此战场不位于地利位置的玩家-3合计威力",
+          "activation": {
+            "eventController": "event_player",
+            "trigger": "while_active"
+          },
+          "conditions": [],
+          "targets": [],
+          "ruleModifiers": [
+            {
+              "scope": {
+                "constraints": [
+                  {
+                    "type": "has_terrain",
+                    "value": false
+                  }
+                ],
+                "subject": "controller"
+              },
+              "operation": "add",
+              "id": "event.midsummer.seaside_corner_racer.no-slot-penalty.modifier",
+              "value": -3,
+              "rule": "battle.totalPower"
+            }
+          ],
+          "lifecycle": {
+            "cleanup": "when_card_leaves_active_area",
+            "duration": "while_card_active"
+          },
+          "execution": {
+            "mode": "automatic"
+          }
+        }
+      ]
+    }
+  ]
+}

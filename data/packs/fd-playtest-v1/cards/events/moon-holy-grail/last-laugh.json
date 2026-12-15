@@ -1,0 +1,23 @@
+{
+  "id": "event.moon_holy_grail.last_laugh",
+  "name": "笑到最后",
+  "cardType": "event",
+  "printedReward": 4,
+  "applicableLocations": [
+    "deep_mountain",
+    "new_capital"
+  ],
+  "relatedEventSetIds": [
+    "event-set.moon_holy_grail"
+  ],
+  "printedText": "高潮阶段时，此牌战果点数+2。\n此战场的胜者可以选择将此牌洗回事件牌堆或弃置此牌。",
+  "capability": {
+    "status": "FULL"
+  },
+  "source": {
+    "htmPath": "chm-extract/月之圣杯.htm",
+    "imagePath": "chm-extract/图包/ScreenShot_2025-10-27_205418_786.png",
+    "imageIndex": 0,
+    "reviewedAgainstImage": true
+  }
+}

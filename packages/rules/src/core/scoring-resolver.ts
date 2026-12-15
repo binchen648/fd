@@ -1,6 +1,7 @@
 import { akashaReconBonus, akashaReconRewardEffect, registerAkashaScoredVp } from '../ability/akasha-vessel-base';
 import { akihaVictoryPointGain, isAkihaRedVermilion } from '../ability/akiha-red-vermilion';
 import { blocksPredictedRecon } from './waver-scoring-state';
+import { SLEEP_EVENT_AWARD } from '../ability/event-reward-routing';
 import { blocksBaseVpGain } from '../ability/andersen-story';
 import type { GameState, PlayerScoringBreakdown } from "../schema/game";
 import type { ResolverResult } from "./resolver-contracts";
@@ -236,12 +237,12 @@ export function applyBattleScoring(
 
       for (const vpAdjustment of result.vpAdjustments ?? []) {
         if (vpAdjustment.playerId !== player.id || (blockBaseVp && vpAdjustment.delta > 0 &&
-          ((vpAdjustment.source === 'competition_vp' && vpAdjustment.label === result.battlefieldId + '.competition') ||
+          (vpAdjustment.label === SLEEP_EVENT_AWARD || (vpAdjustment.source === 'competition_vp' && vpAdjustment.label === result.battlefieldId + '.competition') ||
            (vpAdjustment.source === 'location_vp' && vpAdjustment.label === result.battlefieldId + '.location')))) {
           continue;
         }
 
-        const delta = inThisBattle(vpAdjustment.delta);
+        const delta = inThisBattle(vpAdjustment.delta * (vpAdjustment.label===SLEEP_EVENT_AWARD?battleWinVpMultiplier(state,player.id):1));
         vpDelta += delta;
         reasons.push({
           source: vpAdjustment.source,

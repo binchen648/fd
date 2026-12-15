@@ -25,6 +25,7 @@ export interface MatchRoomHubEvent {
     | 'client_joined'
     | 'seat_selected'
     | 'seat_updated'
+    | 'event_pool_selected'
     | 'draft_started'
     | 'draft_updated'
     | 'match_started'
@@ -107,6 +108,11 @@ export class MatchRoomHub {
     room.startDraft(clientId, options);
     this.bump(roomId, room.status === 'running' ? 'match_started' : 'draft_started');
     return room.getProjection(clientId);
+  }
+
+  selectEventPool(roomId: string, clientId: string, eventPoolId: unknown): void {
+    this.getRoom(roomId).selectEventPool(clientId, eventPoolId);
+    this.bump(roomId, 'event_pool_selected');
   }
 
   pickDraftMaster(roomId: string, clientId: string, masterId: string): MatchRoomProjection {

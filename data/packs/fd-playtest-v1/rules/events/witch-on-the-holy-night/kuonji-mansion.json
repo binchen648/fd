@@ -1,0 +1,120 @@
+{
+  "schemaVersion": "fd-card-authoring-v1",
+  "archiveType": "event_rule_definition_archive",
+  "id": "event.witch_on_the_holy_night.kuonji_mansion.rules",
+  "name": "久远寺邸",
+  "cards": [
+    {
+      "id": "event.witch_on_the_holy_night.kuonji_mansion",
+      "name": "久远寺邸",
+      "cardType": "event",
+      "printedText": "此牌入场后，玩家首次进入此牌所在的战场时，获得1点魔力。\n力量、敏捷、魔术、特殊攻击于此战场获得+1威力。",
+      "source": {
+        "htmPath": "chm-extract/魔法使之夜.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-10-27_205926_865.png",
+        "imageIndex": 12,
+        "reviewedAgainstImage": true
+      },
+      "cardFace": {
+        "eventSetIds": [
+          "event-set.witch_on_the_holy_night"
+        ],
+        "applicableLocations": [
+          "miyama_town",
+          "shinto"
+        ],
+        "printedReward": 2
+      },
+      "playTiming": {},
+      "playRequirements": [],
+      "abilities": [
+        {
+          "id": "event.witch_on_the_holy_night.kuonji_mansion.four-attribute-power-plus-one-once",
+          "kind": "passive",
+          "printedClause": "力量、敏捷、魔术、特殊攻击于此战场获得+1威力。",
+          "activation": {
+            "trigger": "while_active",
+            "eventController": "event_player"
+          },
+          "conditions": [],
+          "targets": [],
+          "ruleModifiers": [
+            {
+              "id": "event.witch_on_the_holy_night.kuonji_mansion.four-attribute-power-plus-one-once.modifier",
+              "rule": "attack.currentPower",
+              "operation": "add",
+              "value": 1,
+              "scope": {
+                "subject": "controller",
+                "object": "attack_card",
+                "constraints": [
+                  {
+                    "type": "or",
+                    "conditions": [
+                      {
+                        "type": "has_attribute",
+                        "attribute": "力量"
+                      },
+                      {
+                        "type": "has_attribute",
+                        "attribute": "敏捷"
+                      },
+                      {
+                        "type": "has_attribute",
+                        "attribute": "魔术"
+                      },
+                      {
+                        "type": "has_attribute",
+                        "attribute": "特殊"
+                      },
+                      {
+                        "type": "has_attribute",
+                        "attribute": "迅捷"
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          ],
+          "lifecycle": {
+            "duration": "while_card_active",
+            "cleanup": "when_card_leaves_active_area"
+          },
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "event.witch_on_the_holy_night.kuonji_mansion.first-entry-mana",
+          "kind": "forced_trigger",
+          "printedClause": "此牌入场后，玩家首次进入此牌所在的战场时，获得1点魔力。",
+          "activation": {
+            "eventController": "event_player",
+            "trigger": "after_controller_enters_location"
+          },
+          "conditions": [
+            {
+              "type": "event_location_is_source_event_battlefield"
+            }
+          ],
+          "targets": [],
+          "effects": [
+            {
+              "type": "adjust_mana",
+              "amount": 1
+            }
+          ],
+          "limit": {
+            "scope": "this_card",
+            "type": "per_game",
+            "uses": 1
+          },
+          "execution": {
+            "mode": "automatic"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "id": "event.moon_holy_grail.guerrilla_tactics",
+  "name": "游击战术",
+  "cardType": "event",
+  "printedReward": 3,
+  "applicableLocations": [
+    "deep_mountain",
+    "new_capital"
+  ],
+  "relatedEventSetIds": [
+    "event-set.moon_holy_grail"
+  ],
+  "printedText": "离开此战场的玩家在离开前偷取所有位于此战场的对手1点战果。",
+  "capability": {
+    "status": "FULL"
+  },
+  "source": {
+    "htmPath": "chm-extract/月之圣杯.htm",
+    "imagePath": "chm-extract/图包/ScreenShot_2025-10-27_205453_641.png",
+    "imageIndex": 7,
+    "reviewedAgainstImage": true
+  }
+}

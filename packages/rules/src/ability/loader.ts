@@ -1069,6 +1069,7 @@ OPPONENT_CARD_ZONE_PROTECTION,
   'share_attack_mana_cost', 'grant_ruler_seals', 'ruler_copy_steal_guard', 'use_ruler_seal', 'move_to_recon_gain_if_moved','unspent_combat_alternative','draw_into_facedown_attack','mark_colocated_opponents','arm_winner_ruler_seal','grant_winner_ruler_seal','armed_ruler_seal_winner_available','transfer_held_ruler_seals', 'eliminated_event_player_holds_ruler_seals', 'held_ruler_seals_at_least', 'least_ruler_binding_count', 'bound_by_controller_ruler_seal',
   // FB2-28 event-rule executable bridge
   'event_location_is_source_event_battlefield', 'combat_occurs_at_source_event_battlefield', 'move_source_event',
+  'active_situation_printed_mana_positive', 'current_round_attack_entry', 'highest_printed_attack_power_in_battlefield', 'base_attack_power_in',
   'event_has_tag', 'event_in_set', 'move_event_card',
   // FB2-31 event-player relation conditions
   'event_player_is_controller', 'event_player_is_opponent',
@@ -1151,6 +1152,39 @@ function validAttackPowerWardConstraint(value: unknown, depth = 0): boolean {
       filter.conditions.length>0 && filter.conditions.every(child=>validAttackPowerWardConstraint(child,depth+1));
     default: return false;
   }
+}
+
+/** Neutral automatic mana at the global action edge, not a controller turn trigger. */
+export function neutralActionPhaseManaAmount(value: unknown): number | undefined {
+  const ability = node(value), activation = node(ability.activation), response = node(ability.responseWindow);
+  const [effect] = nodes(ability.effects);
+  if (Object.keys(response).length && (Object.keys(response).length !== 2 ||
+      response.order !== 'turn_order' || response.passBehavior !== 'decline_this_window')) return undefined;
+  if (ability.kind !== 'forced_trigger' || node(ability.execution).mode !== 'automatic' ||
+      activation.trigger !== 'phase_changed' || activation.phase !== 'action' ||
+      activation.eventController !== 'event_player' || Object.keys(activation).length !== 3 ||
+      nodes(ability.effects).length !== 1 || effect?.type !== 'adjust_mana' ||
+      Object.keys(effect).length !== 2 || !Number.isSafeInteger(effect.amount) || Number(effect.amount) < 1 ||
+      ['conditions','targets','cost','creates','ruleModifiers','bindings'].some(key => nodes(ability[key]).length) ||
+      ['lifecycle','limit'].some(key => Object.keys(node(ability[key])).length)) return undefined;
+  return Number(effect.amount);
+}
+
+/** A neutral event rewards each actual entrant once during this placement. */
+export function neutralFirstEntryManaAmount(value: unknown): number | undefined {
+  const a = node(value), activation = node(a.activation), limit = node(a.limit), response = node(a.responseWindow);
+  const [effect] = nodes(a.effects), [condition] = nodes(a.conditions);
+  if (a.kind !== 'forced_trigger' || node(a.execution).mode !== 'automatic' ||
+      activation.trigger !== 'after_controller_enters_location' || activation.eventController !== 'event_player' ||
+      Object.keys(activation).length !== 2 || nodes(a.conditions).length !== 1 ||
+      condition?.type !== 'event_location_is_source_event_battlefield' || Object.keys(condition).length !== 1 ||
+      nodes(a.effects).length !== 1 || effect?.type !== 'adjust_mana' || Object.keys(effect).length !== 2 ||
+      !Number.isSafeInteger(effect.amount) || Number(effect.amount) < 1 ||
+      limit.type !== 'per_game' || limit.scope !== 'this_card' || limit.uses !== 1 || Object.keys(limit).length !== 3 ||
+      Object.keys(node(a.lifecycle)).length || (Object.keys(response).length &&
+        (Object.keys(response).length !== 2 || response.order !== 'turn_order' || response.passBehavior !== 'decline_this_window')) ||
+      ['targets','cost','creates','ruleModifiers','bindings'].some(key => nodes(a[key]).length)) return undefined;
+  return Number(effect.amount);
 }
 
 export const ruleModifierOperations = ['add', 'set', 'ignore', 'lock', 'exclude', 'forbid', 'negate', 'require'] as const;
@@ -2772,9 +2806,17 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
       const execution = node(a.execution); const mode = str(execution.mode || 'automatic');
       if (!['automatic', 'host_adjudicated', 'unsupported', 'text_unconfirmed'].includes(mode)) issue('execution.mode', 'Invalid execution mode', id);
       if (activation.trigger && !triggers.has(str(activation.trigger))) issue('activation.trigger', 'Unmapped trigger', id);
+      const situationReads = nodes(a.conditions).filter(c=>c.type==='active_situation_printed_mana_positive');
+      if (situationReads.length && (str(raw.cardType)!=='event' || a.kind!=='passive' || mode!=='automatic' ||
+          activation.trigger!=='while_active' || activation.eventController!=='event_player' ||
+          nodes(a.conditions).length!==1 || situationReads.some(c=>Object.keys(c).some(k=>!['type','negated'].includes(k)) ||
+            (c.negated!==undefined && c.negated!==true)))) {
+        issue('conditions', 'Printed situation mana is only supported by neutral continuous event bonuses', id);
+      }
       const kaynethCleanupEntry = cardId === 'master.kayneth.skill.ascension' && id === 'kayneth.ascension.retain-attacks' &&
         activation.trigger === 'phase_changed' && nodes(a.effects)[0]?.type === TIMED_RETENTION_EFFECT;
-      if (activation.trigger === 'phase_changed' && !kaynethCleanupEntry &&
+      const neutralActionMana = str(raw.cardType) === 'event' && neutralActionPhaseManaAmount(a) !== undefined;
+      if (activation.trigger === 'phase_changed' && !kaynethCleanupEntry && !neutralActionMana &&
           (cardId !== 'servant.molay.skill.sc-molay-2' || id !== 'sc-molay-2.preparation' ||
             activation.phase !== 'preparation' || activation.requiresSourceState !== 'active' ||
             nodes(a.effects)[0]?.type !== 'molay_friday_preparation')) {
@@ -2853,7 +2895,19 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
         else scan(a[field], field, id);
       }
       if (id===GOLEM_RETIME && !isGolemRetimeAbility(cardId,a)) issue('effects','Invalid Golem retiming declaration',id);
-      if (invalidTerrainLayer(a)) issue('effects', 'Unsupported terrain layer shape', id);
+      const neutralSlotModifiers=nodes(a.ruleModifiers);
+      const neutralSlotModifier=node(neutralSlotModifiers[0]), neutralSlotScope=node(neutralSlotModifier.scope);
+      const validNeutralSlotLayer = str(raw.cardType)==='event' && a.kind==='passive' && mode==='automatic' &&
+        activation.trigger==='while_active' && activation.eventController==='event_player' && Object.keys(activation).length===2 &&
+        !['effects','conditions','targets','cost','creates','bindings'].some(key=>nodes(a[key]).length) &&
+        !Object.keys(node(a.limit)).length && lifecycle.duration==='while_card_active' &&
+        lifecycle.cleanup==='when_card_leaves_active_area' && Object.keys(lifecycle).length===2 &&
+        neutralSlotModifiers.length===1 && neutralSlotModifier.rule==='battle.totalPower' &&
+        typeof neutralSlotModifier.id==='string' && neutralSlotScope.subject==='controller' &&
+        neutralSlotScope.powerRule==='terrain_bonus' && neutralSlotScope.layer==='base' && Object.keys(neutralSlotScope).length===3 &&
+        ((neutralSlotModifier.operation==='ignore' && Object.keys(neutralSlotModifier).length===4) ||
+         (neutralSlotModifier.operation==='add' && Number.isSafeInteger(neutralSlotModifier.value) && Object.keys(neutralSlotModifier).length===5));
+      if (invalidTerrainLayer(validNeutralSlotLayer ? {...a,ruleModifiers:[]} : a)) issue('effects', 'Unsupported terrain layer shape', id);
       if (invalidSourceBoundAggregate(a, permittedSourceBaseMultiplier) || (containsSourceBoundAggregate(a) && node(a.activation).requiresSourceState !== 'active')) issue('effects','Unsupported source-bound aggregate shape',id);
       permittedSourceBaseMultiplier = undefined;
       validateStoredNodes(a.effects, 'effects', 'effect', id);
@@ -3146,7 +3200,15 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
         if (m.rule === 'movement.forbid_edges' && !isAcceptedMovementForbidEdgesModifier(m)) {
           issue('ruleModifiers', 'Unsupported movement.forbid_edges modifier shape', id);
         }
-        const ruleSupported = (isSoloPlayRule(m) && soloPlay) || (isDefeatIgnoreRule(m) && defeatIgnore) || (ruleModifierRules as readonly string[]).includes(str(m.rule)) || ['attack.currentPower', 'card.currentPower', 'effect_prevention', 'battlefield', 'terrain_and_external_effects', 'use_skill_card', 'play_card_attribute', 'enter_or_leave_current_battlefield', 'terrain_and_external_effects_for_controller_and_opponents', 'terrain_and_external_servant_or_npc_effects', 'situation_restrictions', 'situation_play_forbid', 'skill_zone_mana_requirement', 'skill_zone_mana_at_least', 'netherworld_protection'].includes(str(m.rule)) ||
+        const baseScope = node(m.scope), [baseFilter] = nodes(baseScope.constraints);
+        const isNeutralEventBase = str(raw.cardType)==='event' && a.kind==='passive' && mode==='automatic' &&
+          activation.trigger==='while_active' && activation.eventController==='event_player' &&
+          m.rule==='attack.basePower' && baseScope.subject==='controller' && baseScope.object==='attack_card' &&
+          Object.keys(baseScope).length===3 && nodes(baseScope.constraints).length===1 &&
+          ((m.operation==='multiply' && m.value===2 && baseFilter?.type==='highest_printed_attack_power_in_battlefield' && Object.keys(baseFilter).length===1) ||
+           (m.operation==='set' && m.value===1 && baseFilter?.type==='base_attack_power_in' && Object.keys(baseFilter).length===2 &&
+             Array.isArray(baseFilter.value) && baseFilter.value.length===2 && baseFilter.value[0]===4 && baseFilter.value[1]===5));
+        const ruleSupported = isNeutralEventBase || (isSoloPlayRule(m) && soloPlay) || (isDefeatIgnoreRule(m) && defeatIgnore) || (ruleModifierRules as readonly string[]).includes(str(m.rule)) || ['attack.currentPower', 'card.currentPower', 'effect_prevention', 'battlefield', 'terrain_and_external_effects', 'use_skill_card', 'play_card_attribute', 'enter_or_leave_current_battlefield', 'terrain_and_external_effects_for_controller_and_opponents', 'terrain_and_external_servant_or_npc_effects', 'situation_restrictions', 'situation_play_forbid', 'skill_zone_mana_requirement', 'skill_zone_mana_at_least', 'netherworld_protection'].includes(str(m.rule)) ||
           (acceptedRewardModifier && m.rule === 'combat_reward_distribution') ||
           (acceptedPaidCostModifier && m.rule === 'combat_power') ||
           (acceptedDeploymentModifier && m.rule === 'deployment_destinations') ||
@@ -3154,7 +3216,7 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
           ((acceptedCardCloseForbid || alteraProtection) && m.rule === 'card_close') ||
           (acceptedFaceUpPlayLimit && m.rule === 'face_up_cards_per_round') ||
           (acceptedCardPlayPhase && m.rule === 'card.playPhase');
-        if (!operationSupported || (!ruleSupported && !isSameLocationAbilityImmunity(m) && m.rule!==ARTHUR_REVEAL_FORBID && m.rule!==SABER_HIDDEN_COST && m.rule!==ROBIN_BOW_HIDDEN_COST)) issue('ruleModifiers', 'Unmapped rule or operation', id);
+        if ((!operationSupported && !isNeutralEventBase) || (!ruleSupported && !isSameLocationAbilityImmunity(m) && m.rule!==ARTHUR_REVEAL_FORBID && m.rule!==SABER_HIDDEN_COST && m.rule!==ROBIN_BOW_HIDDEN_COST)) issue('ruleModifiers', 'Unmapped rule or operation', id);
         if (m.rule === 'skill_use' && acceptedSkillUseForbid === undefined) issue('ruleModifiers', 'Unsupported skill-use forbid selector shape', id);
         if (m.rule === 'card_close' && !acceptedCardCloseForbid && !alteraProtection) issue('ruleModifiers', 'Unsupported card-close forbid selector shape', id);
         if (m.rule === 'face_up_cards_per_round' && !acceptedFaceUpPlayLimit) issue('ruleModifiers', 'Unsupported face-up cards-per-round selector shape', id);
@@ -3194,7 +3256,29 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
           (m.rule === 'card.manaCost' && m.operation === 'add' && node(a.activation).trigger === 'while_active' && ['passive', 'residual'].includes(str(a.kind)));
         if (m.rule !== 'effect_prevention' && !ruleIsPlayException && !ruleIsStaticException && !ruleIsLifecycleFree && !acceptedRewardModifier && !lifecycle.duration && !node(m.lifecycle).duration) issue('ruleModifiers.lifecycle', 'Modifier requires lifecycle', id);
         if (!acceptedPaidCostModifier) scan(m.value, 'ruleModifiers.value', id);
-        scan(node(m.scope).constraints, 'ruleModifiers.scope.constraints', id);
+        const contract = nodes(node(m.scope).constraints).filter(c=>c.type==='current_round_attack_entry');
+        if(contract.length && (str(raw.cardType)!=='event' || a.kind!=='passive' || mode!=='automatic' ||
+            activation.trigger!=='while_active' || activation.eventController!=='event_player' ||
+            m.rule!=='attack.currentPower' || m.operation!=='add' || contract.length!==1 ||
+            Object.keys(contract[0]!).length!==2 || !['play_or_join','play_join_or_activate'].includes(str(contract[0]!.mode)) ||
+            nodes(node(m.scope).constraints).length!==2 ||
+            nodes(node(m.scope).constraints).filter(c=>c.type==='has_attribute' && Object.keys(c).length===2 && typeof c.attribute==='string').length!==1 ||
+            node(m.scope).subject!=='controller' || node(m.scope).object!=='attack_card' ||
+            (contract[0]!.mode==='play_or_join' ? !Number.isSafeInteger(m.value) || Object.keys(node(m.scope)).length!==3 :
+              m.value!==0 || node(m.scope).powerRule!=='card.manaCost' || Object.keys(node(m.scope)).length!==4))) {
+          issue('ruleModifiers.scope.constraints','Invalid neutral event actual entry rule',id);
+        }
+        const [basicOnly,freeOnly] = nodes(node(m.scope).constraints);
+        const basicCheck=node(basicOnly?.condition), costCheck=node(freeOnly?.condition);
+        const acceptedNeutralZeroBasic = str(raw.cardType)==='event' && a.kind==='passive' && mode==='automatic' &&
+          activation.trigger==='while_active' && activation.eventController==='event_player' &&
+          m.rule==='play_card_attribute' && m.operation==='forbid' && Object.keys(m).length===4 &&
+          node(m.scope).subject==='controller' && node(m.scope).object==='attack_card' && Object.keys(node(m.scope)).length===3 &&
+          nodes(node(m.scope).constraints).length===2 && basicOnly?.type==='not' && Object.keys(basicOnly).length===2 &&
+          freeOnly?.type==='not' && Object.keys(freeOnly).length===2 &&
+          basicCheck.type==='not_card_type' && basicCheck.cardType==='basic_attack' && Object.keys(basicCheck).length===2 &&
+          costCheck.type==='current_mana_cost_at_least' && costCheck.value===1 && Object.keys(costCheck).length===2;
+        if(!acceptedNeutralZeroBasic) scan(node(m.scope).constraints, 'ruleModifiers.scope.constraints', id);
         if (node(m.scope).object && !['source_card', 'this_card', 'attack_card', 'this_effect', 'engaged_opponents_same_battlefield', 'opponents_at_same_battlefield', 'all_players'].includes(str(node(m.scope).object))) issue('ruleModifiers.scope.object', 'Unmapped modifier scope', id);
         if (node(m.scope).controller && !['self', 'controller', 'engaged_opponents_same_battlefield', 'opponents_at_same_battlefield'].includes(str(node(m.scope).controller))) issue('ruleModifiers.scope.controller', 'Unmapped modifier controller', id);
         if (m.lifecycle && a.lifecycle && JSON.stringify(m.lifecycle) !== JSON.stringify(a.lifecycle) &&

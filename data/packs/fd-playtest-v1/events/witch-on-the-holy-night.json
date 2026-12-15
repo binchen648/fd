@@ -1,0 +1,35 @@
+{
+  "id": "event-set.witch_on_the_holy_night",
+  "name": "魔法使之夜",
+  "cardIds": [
+    "event.witch_on_the_holy_night.sleep_not_laugh",
+    "event.witch_on_the_holy_night.witch_on_the_holy_night",
+    "event.witch_on_the_holy_night.witch_on_the_holy_night",
+    "event.witch_on_the_holy_night.phantasmal_species",
+    "event.witch_on_the_holy_night.surprise",
+    "event.witch_on_the_holy_night.robin",
+    "event.witch_on_the_holy_night.clock_tower",
+    "event.witch_on_the_holy_night.road_home",
+    "event.witch_on_the_holy_night.howl_at_moon",
+    "event.witch_on_the_holy_night.seam_rip",
+    "event.witch_on_the_holy_night.side_kick",
+    "event.witch_on_the_holy_night.magic_bullet",
+    "event.witch_on_the_holy_night.kuonji_mansion",
+    "event.witch_on_the_holy_night.blue_magic",
+    "event.witch_on_the_holy_night.nightfall",
+    "event.witch_on_the_holy_night.nightfall",
+    "event.witch_on_the_holy_night.kitsy_land",
+    "event.witch_on_the_holy_night.kitsy_land",
+    "event.witch_on_the_holy_night.winter_morning",
+    "event.witch_on_the_holy_night.winter_morning"
+  ],
+  "capability": {
+    "status": "FULL"
+  },
+  "source": {
+    "htmPath": "chm-extract/魔法使之夜.htm",
+    "imagePath": "chm-extract/图包/ScreenShot_2025-10-27_205932_713.png",
+    "imageIndex": 0,
+    "reviewedAgainstImage": true
+  }
+}
