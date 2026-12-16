@@ -112,14 +112,6 @@ export function V3StagingActionColumn({
       <div className="v3-f05d-staging-cta">
         {isSpectator ? (
           <span className="v3-f05d-cta-status">观战模式</span>
-        ) : confirmStagedAction ? (
-          <button
-            type="button"
-            className="v3-f05d-primary-btn is-confirm"
-            onClick={() => onDispatch(confirmStagedAction)}
-          >
-            确认出牌
-          </button>
         ) : hasPendingDecisionOrResponse ? (
           <button
             type="button"
@@ -128,6 +120,14 @@ export function V3StagingActionColumn({
             title="查看本次可选的行动"
           >
             作出选择
+          </button>
+        ) : confirmStagedAction ? (
+          <button
+            type="button"
+            className="v3-f05d-primary-btn is-confirm"
+            onClick={() => onDispatch(confirmStagedAction)}
+          >
+            确认出牌
           </button>
         ) : decisionTitle === '选择部署地点' ? (
           <button

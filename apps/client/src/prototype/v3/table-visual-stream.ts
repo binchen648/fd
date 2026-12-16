@@ -44,3 +44,16 @@ export class TableVisualStream {
     return { fresh, reset, terminals: fresh.filter(isTerminal) };
   }
 }
+
+export interface TerminalReceipt {
+  scope: string;
+  events: readonly Terminal[];
+}
+
+const NO_TERMINALS: readonly Terminal[] = [];
+/** Prevent even a one-frame render of the previous view or rolled-back receipt. */
+export function visibleTerminals(receipt: TerminalReceipt | null, scope: string, latest?: number) {
+  if (!receipt || receipt.scope !== scope) return NO_TERMINALS;
+  if (latest !== undefined && receipt.events.some(event => event.seq > latest)) return NO_TERMINALS;
+  return receipt.events;
+}

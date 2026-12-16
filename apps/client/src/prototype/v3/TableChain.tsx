@@ -1,10 +1,16 @@
+import { targetChoiceLabel } from './target-choice-display';
 import { confirmedEffect, visibleEffectFace } from './TableEffectCues';
 import { useEffect, useRef, useState } from 'react';
 import type { PlaytestClientFixture } from '../../state/playtest-fixture-loader';
 import { FdImage } from '../../components/FdImage';
 import type { InspectableCard, ClientInteractionWindow } from '../../state/playtest-fixture-loader';
 
-export function TableChain({ windowInfo, source, waiting, selected, speed, inspect, response, records=[], chain, cards }: {
+// A private wait never identifies a controller, even when the priority seat is known.
+export function tableWaitLabel(waiting?: string) {
+  return waiting === '等待主持人裁决' ? waiting : waiting ? '对手正在抉择' : undefined;
+}
+
+export function TableChain({ windowInfo, source, waiting, selected, speed, inspect, response, records=[], chain, cards, decisionRibbon = false }: {
   chain?: PlaytestClientFixture['activeChain'];
   cards?: ReadonlyMap<string, InspectableCard>;
   records?: string[];
@@ -15,9 +21,9 @@ export function TableChain({ windowInfo, source, waiting, selected, speed, inspe
   speed: number;
   inspect: (card:InspectableCard)=>void;
   response: boolean;
+  decisionRibbon?: boolean;
 }) {
-  const visibleCard = (value?: InspectableCard) => value && value.visibility !== '暗置'
-    && value.name !== '暗置卡' && value.name !== value.definitionId && value.name !== value.instanceId ? value : undefined;
+  const visibleCard = visibleEffectFace;
   const face = (id?: string) => id ? visibleCard(cards?.get(id)) : undefined;
   const nodes = chain?.nodes ?? [];
   const focused = nodes.find(n => n.nodeId === chain?.resolvingNodeId);
@@ -28,35 +34,12 @@ export function TableChain({ windowInfo, source, waiting, selected, speed, inspe
     const item = currentRef.current;
     if (item?.parentElement) item.parentElement.scrollLeft = item.offsetLeft - (item.parentElement.clientWidth - item.clientWidth) / 2;
   }, [chain?.resolvingNodeId, nodes.length]);
-  const target = windowInfo?.candidates?.filter(c=>selected.includes(c.id)).map(c=>c.label).join('、');
+  const target = windowInfo?.candidates?.flatMap((c,i)=>selected.includes(c.id) ? [targetChoiceLabel(c,i)] : []).join('、');
   const id = chain?.chainId || waiting || windowInfo?.id || (response ? 'response' : '');
-  const label = waiting ? (waiting.includes('裁决') ? '等待主持人裁决' : '对手正在抉择') : response ? '等待你响应' : target ? '确认选择' : windowInfo?.title ?? '行动中';
-  const kind = waiting?.includes('裁决') ? '裁决' : waiting || response ? '响应' : '选择';
+  const label = tableWaitLabel(waiting) ?? (response ? '等待你响应' : target ? '确认选择' : windowInfo?.title ?? '行动中');
+  const kind = waiting === '等待主持人裁决' ? '裁决' : waiting ? '等待' : response ? '响应' : '选择';
   const title = card?.name ?? (waiting ? '静候' : response ? '应对' : '抉择');
   const previous = useRef('');
-  const origin = useRef<HTMLDivElement>(null);
-  const destination = windowInfo?.candidates?.find(c=>selected.includes(c.id));
-  useEffect(()=>{
-    if (!destination || waiting || !speed || !origin.current || !window.matchMedia ||
-        window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const attr = destination.kind === 'location' ? 'data-location-id' : destination.kind === 'player' ? 'data-vfx-anchor' : 'data-card-id';
-    const key = destination.kind === 'player' ? 'player:' + destination.id : destination.id;
-    const node = Array.from(document.querySelectorAll<HTMLElement>('[' + attr + ']')).find(el=>el.getAttribute(attr)===key);
-    if (!node) return;
-    const start = origin.current.getBoundingClientRect();
-    const end = node.getBoundingClientRect();
-    const x = start.left + start.width / 2, y = start.bottom;
-    const dx = end.left + end.width / 2 - x, dy = end.top + end.height / 2 - y;
-    const line = document.createElement('span');
-    line.className='chain-route';
-    Object.assign(line.style,{left:x+'px',top:y+'px',width:Math.hypot(dx,dy)+'px',rotate:Math.atan2(dy,dx)+'rad'});
-    document.body.append(line);
-    const anim=line.animate?.([{transform:'scaleX(0)',opacity:0},{transform:'scaleX(1)',opacity:1,offset:.55},{transform:'scaleX(1)',opacity:0}],
-      {duration:750/speed,easing:'ease-out'});
-    if(anim) anim.onfinish=()=>line.remove(); else line.remove();
-    const pulse = node.animate?.([{boxShadow:'0 0 0 0 #a5eeff00'}, {boxShadow:'0 0 0 2px #a5eeff,0 0 16px #62d0ee88'}, {boxShadow:'0 0 0 5px #a5eeff00'}], {delay:340/speed,duration:420/speed});
-    return ()=>{pulse?.cancel();anim?.cancel();line.remove()};
-  },[destination?.id,destination?.kind,waiting,speed]);
   const [finished,setFinished] = useState('');
   useEffect(() => {
     const ended = previous.current;
@@ -70,15 +53,20 @@ export function TableChain({ windowInfo, source, waiting, selected, speed, inspe
     return () => window.clearTimeout(timer);
   }, [id, kind, speed]);
   if (!id) return finished && speed ? <div className="chain-vanish" role="status"><span className="chain-sr">{finished}窗口已关闭</span></div> : null;
+  // The decision ribbon owns current instructions when mounted. A real chain
+  // still shows its steps; no second generic decision strip sits above it.
+  if (decisionRibbon && !nodes.length) return null;
   const noble = card?.keywords?.includes('宝具') || card?.cardType.includes('宝具');
-  return <section key={id} className={`table-chain ${noble ? 'is-noble' : ''}`} role="status" aria-label={kind + '进度'}>
+  return <section key={id} className={`table-chain ${noble ? 'is-noble' : ''} ${decisionRibbon ? 'is-companion' : ''}`} role="status" aria-label={kind + '进度'}>
     {card?.imageUrl && <button type="button" onClick={()=>inspect(card)} aria-label={`查看来源牌 ${title}`}>
       <FdImage src={card.imageUrl} alt=""/>
     </button>}
     <div className="chain-name"><small>{noble ? '宝 具' : card ? '技 能' : '对 局'}</small><strong>{title}</strong></div>
     <span className="chain-link" />
-    <div className="chain-step" ref={origin}><b>{label}</b>{!waiting && target && <span>{target}</span>}</div>
-    <span className="chain-link" />
+    {!decisionRibbon && <>
+      <div className="chain-step"><b>{label}</b>{!waiting && target && <span>{target}</span>}</div>
+      <span className="chain-link" />
+    </>}
     {records.length > 0 && <details className="chain-recent">
       <summary>本轮近期操作</summary>
       <ol>{records.map((r,i)=><li key={i}>{r}</li>)}</ol>
@@ -104,28 +92,41 @@ export function TableChain({ windowInfo, source, waiting, selected, speed, inspe
 
 // Terminal events can outlive the chain. They never imply that a whole ability
 // was blocked, nor that declining an optional response defeated the source.
-export function TableOutcomes({outcomes, cards}: {
+export function TableOutcomes({outcomes, cards, players, locations}: {
   outcomes: readonly import('./table-visual-stream').Terminal[];
   cards: ReadonlyMap<string, InspectableCard>;
+  players?: ReadonlyMap<string, string>;
+  locations?: ReadonlyMap<string, string>;
 }) {
   if (!outcomes.length) return null;
-  // Do not treat a declined sibling or a partial result as a whole-chain block.
-  const action = outcomes.filter(event=>event.resolutionStatus !== 'declined');
-  const primary = action.find(event=>event.responseCardInstanceId && confirmedEffect(event)==='applied')
-    ?? action.find(event=>!event.parentNodeId)
-    ?? action.find(event=>event.responseCardInstanceId)
-    ?? action[0];
-  const face = primary ? visibleEffectFace(cards.get((primary.responseCardInstanceId ?? primary.cardInstanceId) ?? '')) : undefined;
-  const publicFace = face?.visibility === '公开' ? face : undefined;
+  const action = outcomes.filter(event => event.resolutionStatus !== 'declined');
+  const root = action.find(event => !event.parentNodeId);
+  // Surface the whole action's partial/blocked receipt before an applied
+  // sibling. A root with no authoritative effect is not evidence of a hit.
+  const primary = root && ['blocked', 'partial'].includes(confirmedEffect(root) ?? '') ? root
+    : action.find(event => event.responseCardInstanceId && confirmedEffect(event) === 'applied')
+      ?? root ?? action.find(event => event.responseCardInstanceId) ?? action[0];
   const outcome = primary && confirmedEffect(primary);
-  const cancelled = primary?.resolutionStatus === 'cancelled';
-  const title = outcome === 'blocked' ? '抵抗' : outcome === 'partial' ? '部分抵抗'
-    : cancelled ? '中止' : outcome === 'applied' ? publicFace?.name : undefined;
-  const noble = outcome === 'applied' && !!publicFace &&
-    (primary?.abilityCategory === 'noble_phantasm' || publicFace.keywords?.includes('宝具'));
-  return <aside role="status" className={'chain-outcomes' + (noble ? ' is-noble' : '')} key={outcomes[0].eventId}>
+  const face = primary ? visibleEffectFace(cards.get((primary.responseCardInstanceId ?? primary.cardInstanceId) ?? '')) : undefined;
+  const actor = primary?.actorPlayerId ? players?.get(primary.actorPlayerId) : undefined;
+  const target = outcome && outcome !== 'no_change' ? Array.from(new Set([
+    ...(primary?.targetCardInstanceIds ?? []).map(id => visibleEffectFace(cards.get(id))?.name),
+    ...(primary?.affectedLocationIds ?? []).map(id => locations?.get(id)),
+  ].filter((name): name is string => Boolean(name)))) : [];
+  const heading = outcome === 'blocked' ? '抵抗' : outcome === 'partial' ? '部分抵抗'
+    : outcome === 'applied' ? '效果生效' : primary?.resolutionStatus === 'cancelled' ? '行动中止'
+      : outcome === 'no_change' ? '未产生变化' : primary ? '本次处理完毕' : '本次未响应';
+  const category = face ? primary?.abilityCategory : undefined;
+  const noble = outcome === 'applied' && face?.visibility === '公开' &&
+    (category === 'noble_phantasm' || face.keywords?.includes('宝具'));
+  return <aside role="status" aria-label="行动结果" className={'chain-outcomes' + (noble ? ' is-noble' : '')}
+    data-outcome-tone={outcome ?? 'neutral'} key={outcomes[0].eventId}>
     {outcomes.map(event => <span key={event.eventId} data-chain-outcome={event.resolutionStatus} data-chain-effect={confirmedEffect(event)} />)}
-    {noble && publicFace?.imageUrl && <FdImage src={publicFace.imageUrl} alt="" />}
-    {title ? <strong>{title}</strong> : <i aria-hidden="true" className="chain-afterglow" />}
+    {noble && face?.imageUrl && <FdImage src={face.imageUrl} alt="" />}
+    <div className="chain-receipt">
+      <strong>{heading}</strong>
+      {(actor || face) && <span>{[actor, face?.name].filter(Boolean).join(' · ')}</span>}
+      {!!target.length && <span className="chain-receipt__hit">{outcome === 'blocked' ? '抵抗对象：' : outcome === 'partial' || (primary?.affectedLocationIds?.length ?? 0) > 1 ? '涉及：' : '落点：'}{target.join('、')}</span>}
+    </div>
   </aside>;
 }

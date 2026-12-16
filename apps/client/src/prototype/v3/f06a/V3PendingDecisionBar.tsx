@@ -1,4 +1,4 @@
-import type { ClientAvailableAction, InspectableCard } from '../../../state/playtest-fixture-loader';
+import type { InspectableCard } from '../../../state/playtest-fixture-loader';
 import type { F06APendingDecisionModel } from './f06a-types';
 
 /**
@@ -11,12 +11,12 @@ export function V3PendingDecisionBar({
   model,
   onInspectCard,
   onFocusPanel,
-  onDecline,
+  showSource = true,
 }: {
   model: F06APendingDecisionModel | null;
   onInspectCard: (card: InspectableCard) => void;
   onFocusPanel: () => void;
-  onDecline: (action: ClientAvailableAction) => void;
+  showSource?: boolean;
 }) {
   if (!model) return null;
 
@@ -38,12 +38,12 @@ export function V3PendingDecisionBar({
     >
       <div className="v3-f06a-decision-bar__left">
         <span className={`v3-f06a-pill ${model.isMandatory ? 'is-mandatory' : 'is-optional'}`}>
-          {model.isMandatory ? '必须选择' : '可选响应'}
+          {!model.isSelfController ? '请稍候' : model.isMandatory ? '必须选择' : model.kind === 'response' ? '可选响应' : '可放弃'}
         </span>
         <span className="v3-f06a-decision-bar__actor">
           {model.isSelfController ? '轮到你了' : `等待 ${model.actorLabel} 处理中…`}
         </span>
-        {model.sourceCard && (
+        {showSource && model.sourceCard && (
           <button
             type="button"
             className="v3-f06a-source-link"
@@ -53,6 +53,7 @@ export function V3PendingDecisionBar({
           </button>
         )}
         <span className="v3-f06a-decision-bar__purpose">{model.title === '响应窗口' ? '是否响应？' : model.title}</span>
+        {model.isSelfController && model.minSelections === 0 && <span className="v3-f06a-pill is-target">也可空选</span>}
         {targetHint && <span className="v3-f06a-pill is-target">{targetHint}</span>}
         {model.unavailableReasonZh && (
           <span className="v3-f06a-decision-bar__err">{model.unavailableReasonZh}</span>
@@ -60,15 +61,6 @@ export function V3PendingDecisionBar({
       </div>
 
       <div className="v3-f06a-decision-bar__actions">
-        {model.isSelfController && model.declineAction && (
-          <button
-            type="button"
-            className="v3-f06a-btn is-ghost"
-            onClick={() => onDecline(model.declineAction!)}
-          >
-            放弃本次能力
-          </button>
-        )}
         {model.isSelfController && (
           <button
             type="button"

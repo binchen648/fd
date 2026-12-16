@@ -268,6 +268,7 @@ export function V3Zone3LocationResiduals({
   availableActions,
   onInspect,
   onExecuteAction,
+  registerTacticControl,
   maxVisible = 2,
 }: {
   locationId: string;
@@ -276,6 +277,7 @@ export function V3Zone3LocationResiduals({
   availableActions?: readonly ClientAvailableAction[];
   onInspect: (card: InspectableCard) => void;
   onExecuteAction?: (action: ClientAvailableAction) => void;
+  registerTacticControl?: (action: ClientAvailableAction, button: HTMLButtonElement | null) => void;
   maxVisible?: number;
 }) {
   const [overflowOpen, setOverflowOpen] = useState(false);
@@ -315,6 +317,7 @@ export function V3Zone3LocationResiduals({
                 <button
                   type="button"
                   className="v3-f05b-residual-act-btn is-compact"
+                    ref={node => registerTacticControl?.(legalActions[0]!, node)}
                   onClick={() => onExecuteAction(legalActions[0]!)}
                   title={legalActions[0]!.label}
                 >
@@ -377,11 +380,13 @@ export function V3GlobalResidualStrip({
   availableActions,
   onInspect,
   onExecuteAction,
+  registerTacticControl,
 }: {
   cards: readonly InspectableCard[];
   availableActions: readonly ClientAvailableAction[];
   onInspect: (card: InspectableCard) => void;
   onExecuteAction?: (action: ClientAvailableAction) => void;
+  registerTacticControl?: (action: ClientAvailableAction, button: HTMLButtonElement | null) => void;
 }) {
   if (cards.length === 0) return null;
   return (
@@ -405,6 +410,7 @@ export function V3GlobalResidualStrip({
               <button
                 type="button"
                 className="v3-f05b-residual-act-btn is-compact"
+                    ref={node => registerTacticControl?.(legalActions[0]!, node)}
                 onClick={() => onExecuteAction(legalActions[0]!)}
               >
                 ✦ {legalActions[0]!.abilityLabel ?? legalActions[0]!.label}

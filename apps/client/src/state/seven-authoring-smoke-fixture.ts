@@ -846,7 +846,7 @@ export function projectSevenAuthoringSessionFixture(session: MatchSession, viewe
         }
       : undefined,
     ...(currentView.actionTurn ? { actionTurn: currentView.actionTurn } : {}),
-    availableActions: currentView.legalActions.map((action, index) => mapLegalAction(action, index, currentPlayerId, rawCards, state)),
+    availableActions: currentView.legalActions.map((action, index) => mapLegalAction(action, index, viewerId, rawCards, state)),
     ...(projected.view.activeChain ? { activeChain: projected.view.activeChain } : {}),
     interactionWindows: projected.interactionWindows.map((window) => ({
       ...(window.chainId ? { chainId: window.chainId, nodeId: window.nodeId, parentNodeId: window.parentNodeId } : {}),

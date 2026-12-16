@@ -1,14 +1,15 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { InspectableCard } from '../../state/playtest-fixture-loader';
+import { isHiddenSecretCard } from './f05d/f05d-card-meta';
 import type { Terminal } from './table-visual-stream';
 
-export const visibleEffectFace = (card?:InspectableCard) => card && card.visibility !== '暗置' &&
+export const visibleEffectFace = (card?:InspectableCard) => card && !isHiddenSecretCard(card) &&
   card.name !== '暗置卡' && card.name !== card.definitionId && card.name !== card.instanceId ? card : undefined;
 
 export function confirmedEffect(event: Terminal) {
   if (event.resolutionStatus === 'cancelled' || event.resolutionStatus === 'declined') return undefined;
   if (event.effectOutcome === 'blocked') return event.resolutionStatus === 'negated' ? 'blocked' : undefined;
-  return event.effectOutcome;
+  return event.resolutionStatus === 'resolved' ? event.effectOutcome : undefined;
 }
 
 export function exactEffectHits(outcomes: readonly Terminal[], cards: ReadonlyMap<string,InspectableCard>,
@@ -67,7 +68,10 @@ export function TableEffectCues({outcomes,cards,speed}: {
     for (const [id,rect] of previous.current) if (!publicRects.has(id)) departed.current.set(id,{rect,until:now+1200});
     const targets = exactEffectHits(outcomes,cards,departed.current).flatMap(hit=>{
       const attr = hit.kind === 'card' ? 'data-card-id' : 'data-location-id';
-      const el = [...table.querySelectorAll('['+attr+']')].find(n=>n.getAttribute(attr)===hit.id&&visible(n));
+      const mayResolveMountedFace = hit.kind !== 'card' || visibleEffectFace(cards.get(hit.id));
+      const el = mayResolveMountedFace
+        ? [...table.querySelectorAll('['+attr+']')].find(n=>n.getAttribute(attr)===hit.id&&visible(n))
+        : undefined;
       const rect = el ? el.getBoundingClientRect() : hit.kind === 'card' ? departed.current.get(hit.id)?.rect : undefined;
       return rect ? [{...hit,rect}] : [];
     });

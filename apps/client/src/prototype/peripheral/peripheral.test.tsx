@@ -1,11 +1,41 @@
-import { describe, expect, it } from 'vitest';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { FdPeripheralApp } from './FdPeripheralApp';
 import { loadRealCodexEntries } from './peripheral-store';
 import { loadCompiledCandidatePool } from '../v3/sandbox/roster-candidate-pool';
 import { vfxDispatcher } from '../v3/vfx/VfxDispatcher';
 
 describe('FD Peripheral UI (P1–P8) with Real MatchRoom Lobby, Disjoint Draft & Loading Hall', () => {
+  it('tracks OS reduced motion on the menu and lobby without overwriting the manual choice', () => {
+    const key = 'fd.peripheral.settings.v1';
+    const before = localStorage.getItem(key);
+    const query = Object.assign(new EventTarget(), { matches: true });
+    vi.stubGlobal('matchMedia', (media: string) =>
+      media === '(prefers-reduced-motion: reduce)' ? query : { matches: false });
+    localStorage.setItem(key, JSON.stringify({ reduceMotion: false }));
+    try {
+      const { container, unmount } = render(<FdPeripheralApp />);
+      const shell = container.querySelector('[data-peripheral-ui]');
+      expect(shell).toHaveAttribute('data-motion', 'off');
+      fireEvent.click(screen.getByRole('button', { name: /开始游戏/ }));
+      // No animated route delay; the new screen must be present synchronously.
+      expect(screen.getByLabelText('联机大厅')).toBeVisible();
+      expect(container.querySelector('.fd-peri-transition')).not.toHaveClass('is-active');
+      expect(JSON.parse(localStorage.getItem(key)!).reduceMotion).toBe(false);
+      act(() => {
+        query.matches = false;
+        query.dispatchEvent(new Event('change'));
+      });
+      expect(shell).toHaveAttribute('data-motion', 'on');
+      expect(JSON.parse(localStorage.getItem(key)!).reduceMotion).toBe(false);
+      unmount();
+    } finally {
+      vi.unstubAllGlobals();
+      if (before === null) localStorage.removeItem(key);
+      else localStorage.setItem(key, before);
+    }
+  });
+
   it('loads 30 real compiled Masters and 100+ Servants from the latest content library', () => {
     const pool = loadCompiledCandidatePool();
     expect(pool.masters.length).toBeGreaterThanOrEqual(30);
@@ -44,6 +74,10 @@ describe('FD Peripheral UI (P1–P8) with Real MatchRoom Lobby, Disjoint Draft &
     // P1 -> P2 Lobby -> switch to local real MatchRoom mode
     fireEvent.click(screen.getByRole('button', { name: /开始游戏/ }));
     expect(screen.getByLabelText('联机大厅')).toBeTruthy();
+    const network = screen.getByText('连接设置 · 多人联机');
+    expect(network.closest('details')?.open).toBe(false);
+    fireEvent.click(network);
+    expect(screen.getByLabelText('远端服务器地址')).toBeVisible();
     fireEvent.change(screen.getByLabelText('对局模式'), { target: { value: 'local_7p' } });
 
     // P8: Invalid room code triggers room_not_found modal
@@ -55,6 +89,10 @@ describe('FD Peripheral UI (P1–P8) with Real MatchRoom Lobby, Disjoint Draft &
     // Create one human seat and six AI seats.
     fireEvent.click(screen.getByRole('button', { name: '+ 创建房间' }));
     expect(screen.getByLabelText('房间准备界面')).toBeTruthy();
+    expect(screen.getByText('你是房主')).toBeInTheDocument();
+    expect(screen.getByText(/七席集结 · 7\/7 已入座/)).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: /月之圣杯/ }));
+    expect(screen.getByText('已选 · 月之圣杯')).toBeInTheDocument();
     const prepSeats = within(screen.getByRole('list', { name: '七人房间席位' })).getAllByRole('listitem');
     expect(prepSeats).toHaveLength(7);
     // Solo rooms are immediately playable, but the host can still edit seats.
@@ -66,6 +104,7 @@ describe('FD Peripheral UI (P1–P8) with Real MatchRoom Lobby, Disjoint Draft &
 
     fireEvent.click(within(prepSeats[1]!).getByRole('button', { name: '\u79fb\u9664 AI' }));
     expect(startDraft.hasAttribute('disabled')).toBe(true);
+    expect(screen.getByText(/还差 1 席/)).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: /\u4e00\u952e\u586b\u5145 1 \u4e2a AI \u66ff\u8eab/ }));
     expect(startDraft.hasAttribute('disabled')).toBe(false);
     fireEvent.click(within(screen.getByRole('group', { name: '\u4ece\u8005\u62bd\u53d6\u5f20\u6570' })).getByRole('button', { name: '4' }));
@@ -74,6 +113,10 @@ describe('FD Peripheral UI (P1–P8) with Real MatchRoom Lobby, Disjoint Draft &
     expect(screen.getByLabelText('抽取御主界面')).toBeTruthy();
     const masterRadios = within(screen.getByRole('radiogroup', { name: '御主候选卡' })).getAllByRole('radio');
     expect(masterRadios).toHaveLength(3);
+    expect(masterRadios[0]).toHaveFocus();
+    fireEvent.keyDown(masterRadios[0]!, { key: 'ArrowLeft' });
+    expect(masterRadios[2]).toHaveFocus();
+    expect(masterRadios[2]).toHaveAttribute('aria-checked', 'true');
     fireEvent.click(masterRadios[1]!);
     expect(masterRadios[1]!.getAttribute('aria-checked')).toBe('true');
 
@@ -87,6 +130,11 @@ describe('FD Peripheral UI (P1–P8) with Real MatchRoom Lobby, Disjoint Draft &
     // Open full-resolution skill card inspector modal and close it
     const skillItems = within(screen.getByRole('list', { name: '角色技能与宝具列表' })).getAllByRole('listitem');
     expect(skillItems.length).toBeGreaterThan(0);
+    skillItems[0]!.focus();
+    fireEvent.click(skillItems[0]!);
+    expect(screen.getByRole('button', { name: '关闭检视' })).toHaveFocus();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(skillItems[0]).toHaveFocus();
     fireEvent.click(skillItems[0]!);
     expect(screen.getByRole('button', { name: '关闭检视' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: '关闭检视' }));
@@ -97,6 +145,7 @@ describe('FD Peripheral UI (P1–P8) with Real MatchRoom Lobby, Disjoint Draft &
 
     const loadingSeats = within(screen.getByRole('list', { name: '七席对阵载入状态' })).getAllByRole('listitem');
     expect(loadingSeats).toHaveLength(7);
+    expect(screen.getByRole('progressbar', { name: '已锁定席位' })).toHaveAttribute('aria-valuenow', '7');
 
     // Strict True-Name Privacy check: P1 shows own Servant, P2..P7 MUST show "未知从者" / "真名隐藏"
     expect(loadingSeats[0]!.getAttribute('aria-label')).toContain('本家');

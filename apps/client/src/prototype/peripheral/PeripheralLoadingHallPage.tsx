@@ -59,7 +59,6 @@ export function PeripheralLoadingHallPage({
   const [remainingSec, setRemainingSec] = useState<number>(() =>
     draft ? Math.max(0, Math.ceil((draft.deadlineAt - Date.now()) / 1000)) : 0,
   );
-  const [enterProgress, setEnterProgress] = useState<number>(canEnterNow ? (reduceMotion ? 100 : 35) : 0);
 
   useEffect(() => {
     if (!draft) return undefined;
@@ -70,20 +69,9 @@ export function PeripheralLoadingHallPage({
   }, [draft]);
 
   useEffect(() => {
-    if (!canEnterNow) return undefined;
-    if (reduceMotion || animationSpeed === 0) {
-      setEnterProgress(100);
-      return undefined;
-    }
-    const scale = 1 / (animationSpeed || 1);
-    const t1 = window.setTimeout(() => setEnterProgress(72), Math.round(350 * scale));
-    const t2 = window.setTimeout(() => setEnterProgress(100), Math.round(850 * scale));
-    const t3 = window.setTimeout(() => onEnterMatch(), Math.round(1450 * scale));
-    return () => {
-      window.clearTimeout(t1);
-      window.clearTimeout(t2);
-      window.clearTimeout(t3);
-    };
+    if (!canEnterNow || reduceMotion || animationSpeed === 0) return;
+    const timer = window.setTimeout(onEnterMatch, Math.round(1450 / animationSpeed));
+    return () => window.clearTimeout(timer);
   }, [canEnterNow, reduceMotion, animationSpeed, onEnterMatch]);
 
   const rows = draft
@@ -105,13 +93,13 @@ export function PeripheralLoadingHallPage({
       }));
 
   const lockedCount = rows.filter((r) => r.stage === 'locked').length;
-  const pct = canEnterNow ? enterProgress : Math.round((lockedCount / 7) * 85);
+  const pct = Math.round((lockedCount / 7) * 100);
 
   return (
     <main className="fd-loading-hall" aria-label="七人等待与加载大厅">
       <header className="fd-loading-hall__header">
         <div>
-          <span className="fd-peri-badge is-crimson">HOLY GRAIL WAR · 7-SEAT LOADING HALL</span>
+          <span className="fd-peri-badge is-crimson">第三幕 · 七席集结</span>
           <h1 className="fd-peri-title" style={{ marginTop: 6 }}>
             {roomName}
           </h1>
@@ -154,7 +142,7 @@ export function PeripheralLoadingHallPage({
             >
               <div className="fd-loading-seat__top">
                 <strong className="fd-loading-seat__title">
-                  P{seat.seat} · {seat.displayName}
+                  P{seat.seat} · {seat.displayName}{isViewer ? '（我）' : ''}
                 </strong>
                 <span className={`fd-peri-badge ${isLocked ? 'is-cyan' : ''}`}>
                   {stageLabelZh(seat.stage)}
@@ -215,25 +203,25 @@ export function PeripheralLoadingHallPage({
       {/* Bottom Grail War Progress Bar */}
       <footer className="fd-loading-footer">
         <div className="fd-loading-progress-meta">
-          <span className="fd-loading-progress-text">
+          <span className="fd-loading-progress-text" role="status">
             {canEnterNow
-              ? '✦ 七席集结完毕 · 正在展开冬木战区与权威牌桌…'
-              : `✦ 正在等待其他御主完成抽卡（当前 ${lockedCount}/7 已锁定）…`}
+              ? '七席已集结，冬木战区已开启'
+              : `等待其余 ${7 - lockedCount} 席完成契约`}
           </span>
-          <strong className="fd-loading-progress-pct">{pct}%</strong>
+          <strong className="fd-loading-progress-pct">{lockedCount} / 7 席</strong>
         </div>
         <div
           className="fd-loading-progress-track"
           role="progressbar"
-          aria-valuenow={pct}
+          aria-valuenow={lockedCount}
           aria-valuemin={0}
-          aria-valuemax={100}
-          aria-label="对局载入进度"
+          aria-valuemax={7}
+          aria-label="已锁定席位"
         >
           <div className="fd-loading-progress-fill" style={{ width: `${pct}%` }} />
         </div>
         <div className="fd-loading-privacy-note">
-          权威隐私保护：服务端在选人与载入阶段绝不下发对手从者真名与候选池；对手从者仅在牌桌真名解放或公开情报后揭示。
+          选人期间，只有你能看到自己的从者真名。
         </div>
       </footer>
     </main>

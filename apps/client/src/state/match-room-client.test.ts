@@ -16,12 +16,16 @@ afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
 it('reconnects without replay and waits for a fresh authenticated projection before sending', () => {
   const client = new RemoteMatchRoomClient(connection); client.connect();
   const first = FakeSocket.sockets[0]!; first.open(); first.project();
+  expect(client.connectionGeneration).toBe(1);
+  first.project(); expect(client.connectionGeneration).toBe(1);
   client.send({ type: 'client:end_turn', expectedRevision: 1 }); expect(first.sent).toHaveLength(1);
   first.close(1006); expect(client.connected).toBe(false);
   vi.advanceTimersByTime(500); expect(FakeSocket.sockets).toHaveLength(2);
   const second = FakeSocket.sockets[1]!; second.open();
   client.send({ type: 'client:end_turn', expectedRevision: 1 }); expect(second.sent).toEqual([]);
+  expect(client.connectionGeneration).toBe(1);
   second.project(); expect(client.connected).toBe(true);
+  expect(client.connectionGeneration).toBe(2);
   first.close(1006); expect(client.connected).toBe(true);
   client.send({ type: 'client:end_turn', expectedRevision: 2 }); expect(second.sent).toHaveLength(1);
   client.close(); vi.advanceTimersByTime(60000); expect(FakeSocket.sockets).toHaveLength(2);

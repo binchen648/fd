@@ -37,7 +37,7 @@ export function V3FlippableAttackCard({
   justRevealed?: boolean;
   isRejected?: boolean;
   motion?: boolean;
-  settlementLabel?: '已发动' | '未发动' | '不可用';
+  settlementLabel?: '已发动' | '未发动' | '已提交' | '已放弃' | '不可用';
   onInspect?: (card: InspectableCard) => void;
 }) {
   const prefersReduced = usePrefersReducedMotion();
@@ -184,9 +184,9 @@ export function V3FlippableAttackCard({
         {settlementLabel && (
           <span
             className={`v3-card-settlement-pill is-${
-              settlementLabel === '已发动'
+              settlementLabel === '已发动' || settlementLabel === '已提交'
                 ? 'ok'
-                : settlementLabel === '未发动'
+                : settlementLabel === '未发动' || settlementLabel === '已放弃'
                   ? 'muted'
                   : 'err'
             }`}

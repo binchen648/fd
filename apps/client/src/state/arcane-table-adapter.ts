@@ -90,6 +90,7 @@ export interface ArcaneTableViewModel {
     effects?: NonNullable<PlaytestClientFixture['situation']>['effects'];
   };
   availableActions: ClientAvailableAction[];
+  playDiagnostics?: PlaytestClientFixture['playDiagnostics'];
   dockActions: ClientAvailableAction[];
   abilityPromptActions: ClientAvailableAction[];
   interactionWindows: ClientInteractionWindow[];
@@ -193,7 +194,7 @@ export function deriveArcaneTableViewModel({
           id: firstCmd.decisionId,
           kind: 'target',
           title: '选择目标',
-          controllerId: activeServerView.priorityPlayerId,
+          controllerId: firstAction.ownerPlayerId,
           min: firstAction.minTargets ?? 1,
           max: firstAction.maxTargets ?? 1,
           candidates: (firstAction.targetCandidates ?? []).map(labelCandidate),
@@ -362,6 +363,7 @@ export function deriveArcaneTableViewModel({
     },
     situation,
     availableActions: activeServerView.availableActions,
+    playDiagnostics: usingNonPriorityView ? undefined : fixture.playDiagnostics,
     dockActions,
     abilityPromptActions,
     interactionWindows,

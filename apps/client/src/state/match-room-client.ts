@@ -21,6 +21,11 @@ export type RemoteRoomListener = (message: ServerRoomMessage) => void;
 export class RemoteMatchRoomClient {
   projection: MatchRoomProjection | null = null;
   connected = false;
+  private authenticatedGeneration = 0;
+
+  // A reconnect can deliver the same revision when the old request was lost.
+  // Advance exactly once, only when the new socket has a trusted projection.
+  get connectionGeneration() { return this.authenticatedGeneration; }
   private socket: WebSocket | null = null;
   private listeners = new Set<RemoteRoomListener>();
   private retryTimer: ReturnType<typeof setTimeout> | undefined;
@@ -49,6 +54,7 @@ export class RemoteMatchRoomClient {
       if (this.socket !== socket || this.stopped) return;
       const message = JSON.parse(String(event.data)) as ServerRoomMessage;
       if (message.type === 'server:projection') {
+        if (!this.connected) this.authenticatedGeneration++;
         this.projection = message.projection;
         this.connected = true;
         this.retryAttempt = 0;

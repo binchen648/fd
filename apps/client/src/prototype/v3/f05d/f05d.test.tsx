@@ -1,3 +1,4 @@
+import type { ProjectedPlayDiagnostic } from './f05d-card-actions';
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { computeDynamicHandLayout } from './V3DynamicHandFan';
@@ -354,10 +355,15 @@ describe('FD F05-D Four-Column Bottom Player Workbench', () => {
     expect(crowded1280.cardHeight).toBe(120);
     expect(crowded1280.overlapPx).toBeGreaterThan(0);
 
-    // 12 hand cards at 1280x720 (~470px): degrades to Tier 4 scroll while preserving >= 36px clickable strip
+    // 12 hand cards at 1280x720 (~470px): degrades to Tier 4 scroll while preserving >= 46px clickable strip
     const hand12 = computeDynamicHandLayout(470, 12, 98);
-    expect(hand12.cardWidth - hand12.overlapPx).toBeGreaterThanOrEqual(36);
+    expect(hand12.cardWidth - hand12.overlapPx).toBeGreaterThanOrEqual(46);
     expect(hand12.isScrollDegraded).toBe(true);
+    for (const count of [10, 11, 12, 25]) {
+      const { cardWidth, overlapPx, isScrollDegraded } = computeDynamicHandLayout(610, count, 112);
+      expect(cardWidth - overlapPx).toBeGreaterThanOrEqual(46);
+      if (!isScrollDegraded) expect(cardWidth + (count - 1) * (cardWidth - overlapPx)).toBeLessThanOrEqual(610);
+    }
   });
 
   it('F05-D.1 D1-01/02: opens anchored multi-action menu for 2+ distinct abilityIds + simultaneous play, and live-revalidates on Runtime update', () => {
@@ -418,6 +424,17 @@ describe('FD F05-D Four-Column Bottom Player Workbench', () => {
     expect(screen.getByRole('menuitem', { name: /前哨抽牌洗回/ })).toBeInTheDocument();
     expect(screen.getByRole('menuitem', { name: /原初之卢恩组合/ })).toBeInTheDocument();
     expect(screen.getByRole('menuitem', { name: /检视完整卡面/ })).toBeInTheDocument();
+
+    expect(screen.getByRole('menuitem', { name: /明置加入攻击区/ })).toHaveFocus();
+    fireEvent.keyDown(document.activeElement!, {key:'ArrowDown'});
+    expect(screen.getByRole('menuitem', { name: /前哨抽牌洗回/ })).toHaveFocus();
+    fireEvent.keyDown(document.activeElement!, {key:'End'});
+    expect(screen.getByRole('menuitem', { name: /检视完整卡面/ })).toHaveFocus();
+    fireEvent.keyDown(document.activeElement!, {key:'Escape'});
+    const opener = screen.getByRole('button', { name: /操作\(3\)/ });
+    expect(opener).toHaveFocus();
+    expect(onDispatch).not.toHaveBeenCalled();
+    fireEvent.click(opener);
 
     // Live revalidation: when Runtime removes actAb1, menu updates immediately without stale entry
     rerender(
@@ -552,4 +569,69 @@ it('reveals the exact Fujino token print only inside the existing private status
 
   rerender(<V3PlayerStatusRail rawTokens={[{ ...token, visibility: 'public' }]} ownerPlayerId="p1" />);
   expect(screen.queryByRole('img', { name: token.labelZh })).not.toBeInTheDocument();
+});
+
+it('shows only projected ordinary-play restrictions without blocking a legal other face or independent ability', () => {
+  const skill = makeCard('diagnostic-skill', '测试技能', { playKind: 'attack' });
+  const hidden = makeCard('hidden-diagnostic', '不该透露', { visibility: '暗置', playKind: 'attack' });
+  const standing = makeCard('standing', '常驻能力', { playKind: 'ability_only' });
+  const actions: ClientAvailableAction[] = [
+    { actionId: 'face', ownerPlayerId: 'p1', kind: 'play_card', label: '暗置暂存',
+      backendCommand: { type: 'stage_attack_card', cardInstanceId: skill.instanceId, faceDown: true } },
+    { actionId: 'act', ownerPlayerId: 'p1', kind: 'play_card', label: '独立发动',
+      backendCommand: { type: 'activate_ability', cardInstanceId: skill.instanceId, abilityId: 'phase-skill' } },
+  ];
+  const diagnostics: ProjectedPlayDiagnostic[] = [
+    { cardInstanceId: skill.instanceId, faceDown: false, playKind: 'attack', destinationZone: 'attack_area', reasonCode: 'skill_zone_mana_at_least' },
+    { cardInstanceId: skill.instanceId, faceDown: true, playKind: 'attack', destinationZone: 'attack_area', reasonCode: 'illegal_face_down' },
+    { cardInstanceId: hidden.instanceId, faceDown: false, playKind: 'attack', destinationZone: 'attack_area', reasonCode: 'insufficient_mana' },
+    { cardInstanceId: standing.instanceId, faceDown: false, playKind: 'ability_only', destinationZone: 'field', reasonCode: 'activation_only' },
+  ];
+  const grid = (spectator = false, rows = diagnostics, legal = actions) =>
+    <V3UnifiedSkillGrid servantSkills={[skill, hidden, standing]} masterSkills={[]} masterAttackCards={[]}
+      availableActions={legal} projectedPlayDiagnostics={rows} isSpectator={spectator} onDispatch={vi.fn()} onInspectCard={vi.fn()} />;
+  const { container, rerender } = render(grid());
+  const name = () => screen.getByRole('button', { name: '真实技能 测试技能' });
+  expect(name()).toHaveAccessibleDescription('通常明置打出（攻击区）：尚未达到技能区的出牌魔力门槛');
+  expect(container.querySelector('[data-f05d-skill-card="diagnostic-skill"]')).toHaveAttribute('data-f05d-action-count', '2');
+  expect(screen.getByRole('button', { name: '真实技能 常驻能力' })).not.toHaveAttribute('aria-description');
+  expect(screen.getByRole('button', { name: '暗置卡牌' })).not.toHaveAttribute('aria-description');
+  fireEvent.focus(name());
+  expect(screen.getByText(/当前有 2 项合法操作/)).toHaveTextContent('通常明置打出（攻击区）');
+  expect(document.body.innerHTML).not.toContain('skill_zone_mana_at_least');
+
+  rerender(grid(true));
+  expect(document.body.textContent).not.toContain('尚未达到技能区的出牌魔力门槛');
+  expect(name()).not.toHaveAttribute('aria-description');
+  rerender(grid(false, [{
+    cardInstanceId: skill.instanceId, faceDown: false, playKind: 'support', destinationZone: 'field',
+    reasonCode: 'future_reason_v999',
+  }], []));
+  expect(name()).toHaveAccessibleDescription('通常明置打出（场上）：当前不可用');
+  expect(document.body.innerHTML).not.toContain('future_reason_v999');
+  rerender(grid(false, [], []));
+  expect(name()).not.toHaveAttribute('aria-description');
+});
+
+
+it('describes a phase-owned skill in the tactical page without adding a duplicate skill button', () => {
+  const variable = makeCard('variable-payment-skill', '可变支付', { effectTiming: '行动阶段' });
+  const hidden = makeCard('hidden-tactic', '不公开', { visibility: '暗置' });
+  const props = {
+    servantSkills: [variable, hidden], masterSkills: [], masterAttackCards: [], availableActions: [],
+    tacticalActivationCardIds: new Set([variable.instanceId, hidden.instanceId]),
+    onDispatch: vi.fn(), onInspectCard: vi.fn(),
+  };
+  const { container, rerender } = render(<V3UnifiedSkillGrid {...props} isSpectator={false} />);
+  const name = screen.getByRole('button', { name: '真实技能 可变支付' });
+  expect(name).toHaveAccessibleDescription('可在战术页发动');
+  expect(screen.getByRole('button', { name: '暗置卡牌' })).not.toHaveAttribute('aria-description');
+  expect(container.querySelector('[data-f05d-skill-card="variable-payment-skill"]')).toHaveAttribute('data-f05d-action-count', '0');
+  expect(container.querySelector('[data-table-submit]')).toBeNull();
+  fireEvent.focus(name);
+  expect(screen.getByText('状态：可在战术页发动')).toBeInTheDocument();
+  expect(screen.queryByText(/进入对应阶段后可选择发动/)).not.toBeInTheDocument();
+  rerender(<V3UnifiedSkillGrid {...props} isSpectator />);
+  expect(name).not.toHaveAttribute('aria-description');
+  expect(screen.queryByText(/可在战术页发动/)).not.toBeInTheDocument();
 });

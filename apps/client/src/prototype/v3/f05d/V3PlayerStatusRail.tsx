@@ -1,10 +1,10 @@
 import { resolveProjectedTokenImageUrl } from '../../../state/fd-asset-registry';
 import { useEffect, useRef, useState } from 'react';
 import {
+  filterPublicTokens,
   normalizeProjectedTokens,
-  type ProjectedPlayerToken,
 } from '../f05b/f05b-types';
-import { TokenGlyph } from '../f05b/V3TokenSystem';
+import { TokenGlyph, tokenStatusText } from '../f05b/V3TokenSystem';
 import { vfxDispatcher } from '../vfx/VfxDispatcher';
 
 /**
@@ -14,15 +14,20 @@ import { vfxDispatcher } from '../vfx/VfxDispatcher';
  * - Never wraps onto 2 lines or compresses the hand area below; overflows via horizontal scroll + `+N` popover.
  * - Supports both hover tooltip and click-to-inspect popover; triggers micro-VFX on stack changes.
  */
-export function V3PlayerStatusRail({
-  rawTokens,
-  ownerPlayerId,
-  maxVisible = 6,
-}: {
+interface StatusRailProps {
   rawTokens: unknown;
   ownerPlayerId?: string;
+  publicOnly?: boolean;
   maxVisible?: number;
-}) {
+}
+
+export function V3PlayerStatusRail(props: StatusRailProps) {
+  // Scope inspection and stack-change animations to this viewer's current seat.
+  const scope = (props.publicOnly ? 'public:' : 'self:') + props.ownerPlayerId;
+  return <StatusRail key={scope} {...props} />;
+}
+
+function StatusRail({ rawTokens, ownerPlayerId, publicOnly, maxVisible = 6 }: StatusRailProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const prevStacksRef = useRef<Map<string, number>>(new Map());
   const initializedRef = useRef(false);
@@ -30,7 +35,10 @@ export function V3PlayerStatusRail({
   const [inspectedTokenId, setInspectedTokenId] = useState<string | null>(null);
   const [overflowOpen, setOverflowOpen] = useState(false);
 
-  const tokens = normalizeProjectedTokens(rawTokens) ?? [];
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const normalized = normalizeProjectedTokens(rawTokens);
+  const projected = publicOnly ? filterPublicTokens(normalized) : normalized;
+  const tokens = projected ?? [];
   const signature = `${ownerPlayerId ?? 'self'}::${tokens.map((tk) => `${tk.id}:${tk.stacks}`).join('|')}`;
 
   useEffect(() => {
@@ -74,23 +82,27 @@ export function V3PlayerStatusRail({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [signature]);
 
+  function closeInspection() {
+    setInspectedTokenId(null);
+    setOverflowOpen(false);
+    triggerRef.current?.focus({ preventScroll: true });
+  }
+
+  const visible = tokens.slice(0, maxVisible);
+  const hiddenCount = Math.max(0, tokens.length - visible.length);
+  const inspectedToken = visible.find(tk => tk.id === inspectedTokenId);
   useEffect(() => {
+    if (inspectedTokenId && !inspectedToken) setInspectedTokenId(null);
+    if (overflowOpen && !hiddenCount) setOverflowOpen(false);
     if (!inspectedTokenId && !overflowOpen) return undefined;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        setInspectedTokenId(null);
-        setOverflowOpen(false);
+        closeInspection();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [inspectedTokenId, overflowOpen]);
-
-  const visible = tokens.slice(0, maxVisible);
-  const hiddenCount = Math.max(0, tokens.length - visible.length);
-  const inspectedToken: ProjectedPlayerToken | undefined = inspectedTokenId
-    ? tokens.find((tk) => tk.id === inspectedTokenId)
-    : undefined;
+  }, [inspectedTokenId, inspectedToken, overflowOpen, hiddenCount]);
   const inspectedTokenImage = inspectedToken && resolveProjectedTokenImageUrl(inspectedToken.id);
 
   return (
@@ -98,28 +110,24 @@ export function V3PlayerStatusRail({
       ref={containerRef}
       className={`v3-f05d-status-rail ${tokens.length === 0 ? 'is-empty' : 'is-populated'}`}
       role="region"
-      aria-label="本家状态与标记轨"
+      aria-label={publicOnly ? '公开状态与标记' : '本家状态与标记轨'}
       data-f05d-status-rail="true"
-      data-token-count={tokens.length}
+      data-token-count={projected?.length}
+      data-token-state={projected === undefined ? 'unprojected' : tokens.length ? 'populated' : 'empty'}
       data-token-owner-bar={ownerPlayerId}
     >
       {tokens.length === 0 ? (
         <div className="v3-f05d-status-rail__empty">
-          <span className="v3-f05d-status-rail__empty-text">无常驻状态</span>
+          {projected !== undefined && (
+            <span className="v3-f05d-status-rail__empty-text">{publicOnly ? '无公开状态' : '无常驻状态'}</span>
+          )}
           <div className="v3-f05d-status-rail__hairline" aria-hidden="true" />
         </div>
       ) : (
         <>
           <div className="v3-f05d-status-rail__track">
             {visible.map((tk) => {
-              const toneLabel = tk.tone === 'buff' ? '增益' : tk.tone === 'debuff' ? '减益' : '计数';
-              const tooltip = [
-                `${tk.labelZh}（${toneLabel} ×${tk.stacks}）`,
-                tk.summaryZh ?? null,
-                tk.expiresAtRound !== undefined ? `第 ${tk.expiresAtRound} 回合结束到期` : null,
-              ]
-                .filter(Boolean)
-                .join(' · ');
+              const tooltip = [tk.labelZh + ' ×' + tk.stacks, tokenStatusText(tk), tk.summaryZh].filter(Boolean).join(' · ');
               const isSelected = inspectedTokenId === tk.id;
               return (
                 <button
@@ -139,7 +147,8 @@ export function V3PlayerStatusRail({
                   title={tooltip}
                   aria-label={`${tk.labelZh} ${tk.stacks} 层`}
                   aria-expanded={isSelected}
-                  onClick={() => {
+                  onClick={(event) => {
+                    triggerRef.current = event.currentTarget;
                     setOverflowOpen(false);
                     setInspectedTokenId((curr) => (curr === tk.id ? null : tk.id));
                   }}
@@ -159,7 +168,8 @@ export function V3PlayerStatusRail({
                 className="v3-f05d-rail-more-btn"
                 aria-expanded={overflowOpen}
                 aria-label={`展开其余 ${hiddenCount} 枚状态标记`}
-                onClick={() => {
+                onClick={(event) => {
+                  triggerRef.current = event.currentTarget;
                   setInspectedTokenId(null);
                   setOverflowOpen((v) => !v);
                 }}
@@ -180,7 +190,7 @@ export function V3PlayerStatusRail({
                 <button
                   type="button"
                   className="v3-f05d-rail-popover__close"
-                  onClick={() => setInspectedTokenId(null)}
+                  onClick={closeInspection}
                   aria-label="关闭状态详情"
                 >
                   ✕
@@ -189,31 +199,27 @@ export function V3PlayerStatusRail({
               {inspectedTokenImage && inspectedToken.visibility === 'owner_only' && (
                 <img src={inspectedTokenImage} alt={inspectedToken.labelZh} width={136} />
               )}
-              <p className="v3-f05d-rail-popover__desc">
-                {inspectedToken.summaryZh ?? `受【${inspectedToken.labelZh}】效果影响`}
-              </p>
-              {inspectedToken.expiresAtRound !== undefined && (
-                <span className="v3-f05d-rail-popover__meta">
-                  持续至第 {inspectedToken.expiresAtRound} 回合结束
-                </span>
+              <span className="v3-f05d-rail-popover__meta">{tokenStatusText(inspectedToken)}</span>
+              {inspectedToken.summaryZh && (
+                <p className="v3-f05d-rail-popover__desc">{inspectedToken.summaryZh}</p>
               )}
             </div>
           )}
 
-          {overflowOpen && (
-            <div className="v3-f05d-rail-popover is-overflow" role="dialog" aria-label="全部本家状态标记">
+          {overflowOpen && hiddenCount > 0 && (
+            <div className="v3-f05d-rail-popover is-overflow" role="dialog" aria-label={publicOnly ? '全部公开状态标记' : '全部本家状态标记'}>
               <div className="v3-f05d-rail-popover__head">
                 <strong>全部状态标记（{tokens.length}）</strong>
                 <button
                   type="button"
                   className="v3-f05d-rail-popover__close"
-                  onClick={() => setOverflowOpen(false)}
+                  onClick={closeInspection}
                   aria-label="关闭全部状态列表"
                 >
                   ✕
                 </button>
               </div>
-              <div className="v3-f05d-rail-popover__list">
+              <div className="v3-f05d-rail-popover__list" tabIndex={0} aria-label="状态列表">
                 {tokens.map((tk) => (
                   <div key={tk.id} className={`v3-f05d-rail-popover__row is-${tk.tone}`}>
                     <span className="v3-f05d-rail-popover__row-head">
@@ -221,6 +227,7 @@ export function V3PlayerStatusRail({
                       <strong>{tk.labelZh}</strong>
                       <span>×{tk.stacks}</span>
                     </span>
+                    <span className="v3-f05d-rail-popover__meta">{tokenStatusText(tk)}</span>
                     {tk.summaryZh && <span className="v3-f05d-rail-popover__row-desc">{tk.summaryZh}</span>}
                   </div>
                 ))}
