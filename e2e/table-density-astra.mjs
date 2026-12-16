@@ -124,11 +124,17 @@ try {
     if (n) await p.reload({waitUntil:'domcontentloaded'});
     const fan = p.locator('.v3-public-cards').first();
     await (n ? fan : p.locator('.v3-ground-row')).waitFor({timeout:22000});
+    // The console now rests collapsed. Exercise the open layout by the same
+    // control a player uses, and measure only after that state is visible.
+    const consoleState = state => p.locator('.v3-right-log[data-console-state="' + state + '"]');
+    await consoleState('S0').waitFor({timeout:3000});
+    await p.locator('.v3-right-log__expand-btn').click({timeout:3000});
     for (const [width,height] of sizes) {
       await p.setViewportSize({width,height});
       await p.mouse.move(1,1);
       await p.waitForTimeout(350);
       for (const panel of ['open','closed']) {
+        await consoleState(panel === 'open' ? 'S1' : 'S0').waitFor({timeout:3000});
         const result = await p.evaluate(measure, { n,panel });
         report.cases.push(result);
         if (!n || n === 4) await p.screenshot({path:out + (n ? 'stress-' : 'table-') + width + '-' + panel + '.png'});
