@@ -88,11 +88,18 @@ This file tracks wording gaps that materially affect engine behavior. Each entry
 - Decision: a player normally may start regular movement only from Magic Workshop, at most once per action turn, choosing and paying for the final destination in one operation. A non-Workshop location becomes a legal regular-movement origin only when location or effect text explicitly says the player there is not engaged; merely having no opponent present is insufficient.
 - Reason: this prevents chained regular moves and preserves explicit card/location exceptions.
 
-### A-013: Mandatory play with a short hand
+### A-013: Mandatory play with a short hand (partially superseded)
 
-- Status: `decided`
-- Decision: regular play is mandatory while any legal attack is available. With one or two cards in hand, every hand card must be included; other legal sources fill the batch toward two. If all legal sources together contain fewer than two attacks, play all of them. Passing is legal only when no attack can legally be played, unless a specific effect changes the requirement.
-- Reason: card effects can reduce a hand below two, but that shortage does not create a voluntary pass or permission to retain remaining hand cards.
+- Status: `decided`; the hand-first, skill-refill and all-source pass requirements are superseded by [A-014](#a-014-regular-play-card-sources-and-short-hands) as of 2026-12-16. The old wording below is retained for context, not as an implementation instruction.
+- Historical decision: regular play is mandatory while any legal attack is available. With one or two cards in hand, every hand card must be included; other legal sources fill the batch toward two. If all legal sources together contain fewer than two attacks, play all of them. Passing is legal only when no attack can legally be played, unless a specific effect changes the requirement.
+- Historical reason: card effects can reduce a hand below two, but that shortage does not create a voluntary pass or permission to retain remaining hand cards.
+
+### A-014: Regular-play card sources and short hands
+
+- Status: `decided` (2026-12-16, project owner).
+- Decision: a normal two-card regular play may consist of two hand attacks, one hand attack and one legal skill attack, or two legal skill attacks. Choosing a skill attack does not force any hand attack into that batch, even with only one or two cards in hand. The usual 8-mana skill-zone threshold and simultaneous payment of the entire face-up batch still apply.
+- If no skill attack is selected or can legally be played, use as many legal hand attacks as can be included up to the regular quota: play one if only one can legally be played, or pass if none can legally be played. Skill attacks are never mandatory just to fill the regular quota. Explicit effects and the face-up/face-down rules still apply.
+- Basis: project owner's 2026-12-16 clarification; canonical wording is [FD-Game-Rules-Final.md §9.4–9.5](../rules/FD-Game-Rules-Final.md#94-常规出牌). The original 墨水修订1版 rulebook's regular-play section also lists both sources.
 
 ## 2026-12-01 owner rulings and unresolved archive
 

@@ -47,24 +47,28 @@ function ordinaryPower(ctx: Context, budget: number, afterGain: boolean): number
     if (d.reasonCode && (!afterGain ||
         (d.reasonCode !== 'insufficient_mana' &&
          !(d.reasonCode === 'skill_zone_mana_at_least' && self.mana < 8 && budget >= 8)))) return [];
-    const offer = view.legalActions.find(a=>(a.type==='stage_attack_card'||a.type==='play_card') &&
-      a.cardInstanceId===d.cardInstanceId && Boolean(a.faceDown)===d.faceDown && !a.declaredAttribute &&
+    const offers = view.legalActions.filter(a => (a.type === 'stage_attack_card' || a.type === 'play_card') &&
+      a.cardInstanceId === d.cardInstanceId && Boolean(a.faceDown) === d.faceDown && !a.declaredAttribute &&
       (!('slotKind' in a) || a.slotKind !== 'additional') &&
-      Object.keys(a).every(k=>['type','cardInstanceId','faceDown','slotKind'].includes(k)));
-    if (!afterGain && !offer) return [];
+      Object.keys(a).every(k => ['type','cardInstanceId','faceDown','slotKind'].includes(k)));
+    if (!afterGain && !offers.length) return [];
     if (!d.faceDown && (typeof card.currentPower !== 'number' || !Number.isFinite(card.currentPower))) return [];
     return [{ id:card.instanceId, hand:card.zone==='hand', dark:d.faceDown, cost,
-      power:d.faceDown?0:projectedAttackPower(ctx,card,self.locationId), single:offer?.type==='play_card' }];
+      power:d.faceDown?0:projectedAttackPower(ctx,card,self.locationId),
+      single:offers.some(a => a.type === 'play_card'), stage:offers.some(a => a.type === 'stage_attack_card') }];
   });
-  const hand = new Set(picks.filter(p=>p.hand).map(p=>p.id));
-  const mandatory = self.handCount <= 2 ? hand : new Set<string>();
+  const hand = new Set(picks.filter(p => p.hand).map(p => p.id));
   let best = -Infinity;
   for (const a of picks) {
     if (a.dark) continue;
-    if ((a.single || afterGain) && [...mandatory].every(id=>id===a.id)) best=Math.max(best,a.power);
+    // Current one-card batches require a Runtime offer. A hypothetical
+    // top-up may also leave only one playable hand attack, or none.
+    if (a.single || (afterGain && (hand.size === 0 || hand.size === 1 && a.hand)))
+      best = Math.max(best, a.power);
+    if (!afterGain && !a.stage) continue;
     for (const b of picks) {
-      if (a.id===b.id || a.cost+b.cost>budget || [...mandatory].some(id=>id!==a.id&&id!==b.id)) continue;
-      best=Math.max(best,a.power+b.power);
+      if (a.id === b.id || a.cost + b.cost > budget || (!afterGain && !b.stage)) continue;
+      best = Math.max(best, a.power + b.power);
     }
   }
   return Number.isFinite(best) ? best : picks.length === 0 ? 0 : undefined;

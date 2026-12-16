@@ -306,7 +306,7 @@ export function projectRemoteRoomFixture(projection: MatchRoomProjection): Playt
       ownerPlayerId: viewerId ?? '',
       label: action.type === 'deploy_player' ? `部署至 ${locationLabels[action.locationId] ?? action.locationId}${action.terrainBid !== undefined ? ` · ${action.terrainBid} 战果` : ''}` : action.type === 'normal_move' ? `常规移动至 ${locationLabels[action.locationId] ?? action.locationId} · ${action.manaCost} 魔力`
         : action.type === 'skip_normal_move' ? '不进行常规移动'
-        : action.type === 'complete_empty_regular_play' ? '无合法攻击牌 · 完成常规出牌'
+        : action.type === 'complete_empty_regular_play' ? '不出牌 · 完成常规出牌'
         : action.type === 'stage_attack_card' ? action.faceDown ? '加入待确认盖放' : '加入待确认攻击'
         : action.type === 'confirm_staged_attack' ? '确认打出攻击区'
           : action.type === 'cancel_staged_attack' ? '取消待确认攻击'

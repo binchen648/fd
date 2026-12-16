@@ -24,8 +24,13 @@ export function resolveCardStageActions(
       unique.set(commandKey(action), action);
   }
   const choices = [...unique.values()];
-  const faceUp = choices.find(action => !isFaceDownAction(action));
-  const faceDown = choices.find(isFaceDownAction);
+  const chooseForFace = (faceDown: boolean) => {
+    const options = choices.filter(action => isFaceDownAction(action) === faceDown);
+    // Shortcut gestures stage first; the explicit menu still offers direct play.
+    return options.find(({ backendCommand }) => backendCommand?.type === 'stage_attack_card') ?? options[0];
+  };
+  const faceUp = chooseForFace(false);
+  const faceDown = chooseForFace(true);
   return {
     choices,
     faceUp,

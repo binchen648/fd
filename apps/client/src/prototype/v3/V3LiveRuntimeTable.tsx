@@ -1825,7 +1825,7 @@ export function V3LiveRuntimeTable({
       confirmStagedAction ? '检查待出牌，确认后打出' :
       skipMoveAction ? '选择移动地点，或跳过移动' :
       priority && priority !== projection.viewer.playerId ? '等待 ' + (playerLabelById.get(priority) ?? '其他玩家') + ' 操作' :
-      emptyRegularPlayAction ? '没有可用攻击牌，可完成常规出牌' :
+      emptyRegularPlayAction ? '如果不出牌，可直接完成常规出牌' :
       vm.availableActions.some(a=>a.backendCommand?.type === 'stage_attack_card') ? '选择攻击牌加入待出牌区' :
       abilityCount ? '可查看本阶段能力' : '查看当前阶段与行动日志');
 
