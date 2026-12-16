@@ -19,6 +19,7 @@ const room=server.hub.getRoom(id);
     room.joinRoom({ clientId: 'observer-interaction', displayName: 'Interaction Observer', role: 'player' });
     room.selectSeat('host-interaction', 1);
     room.selectSeat('observer-interaction', 2);
+    room.selectEventPool('host-interaction', 'event-set.midsummer');
     room.startMatch('host-interaction');
     const session = room.session;
     const state = session.state;
@@ -76,7 +77,7 @@ const client=new RemoteMatchRoomClient(window.connection)
 function Screen(){
 const [p,set]=useState(null)
 useEffect(()=>{const off=client.subscribe(m=>{if(m.type==='server:projection'){window.snap=m.projection;set(m.projection)} else if(m.type==='server:error')console.error(m.message)});client.connect();return off},[])
-return p?<V3LiveRuntimeTable remoteClient={client} remoteProjection={p}/>:null}
+return p?<V3LiveRuntimeTable initialEventPoolId="event-set.midsummer" remoteClient={client} remoteProjection={p}/>:null}
 createRoot(document.getElementById('root')).render(<Screen/>)`
 }}]});
 await vite.listen();
@@ -97,6 +98,18 @@ p.on('websocket',ws=>{
 });
 await p.goto(vite.resolvedUrls.local[0],{waitUntil:'domcontentloaded'});
 await p.waitForSelector('.v3-table-root',{timeout:30000});
+await p.evaluate(()=>{
+  window.renderedChainOutcomes=[];
+  new MutationObserver(records=>{
+    for(const record of records) for(const node of record.addedNodes){
+      if(!(node instanceof HTMLElement))continue;
+      const markers=[...(node.matches('[data-chain-outcome]')?[node]:[]),...node.querySelectorAll('[data-chain-outcome]')];
+      for(const marker of markers)window.renderedChainOutcomes.push({
+        status:marker.dataset.chainOutcome,revision:window.snap.match.view.revision,
+      });
+    }
+  }).observe(document.querySelector('.v3-table-root'),{childList:true,subtree:true});
+});
 return p}));
 
 const [a,b]=pages;
@@ -139,8 +152,11 @@ async function capture(tag,revision){
  assert(!other.targets && !other.window);
  if(tag==='done'){
    assert.equal(other.waiting,undefined);
-   await a.locator('[data-chain-outcome="'+(scenario==='decline'?'declined':'resolved')+'"]')
-     .first().waitFor({state:'attached',timeout:6000});
+   // Read the receipt when it was actually rendered: the approximately one-second
+   // cue can expire before slow browser screenshot work finishes.
+   await a.waitForFunction(({status,revision})=>window.renderedChainOutcomes.some(
+     event=>event.status===status&&event.revision===revision),
+   {status:scenario==='decline'?'declined':'resolved',revision},{timeout:6000});
  }
  if(own.targets||own.window){
    assert.equal(other.waiting,'等待响应结算');
@@ -250,16 +266,15 @@ await capture('start',before.revision);
 if(response)assert.equal(await a.locator('.v3-ability-window__source').count(),0);
 await a.waitForTimeout(700);
 // Count across the whole table, never silently pick the first duplicate.
-async function submitOnce(type, cardId) {
- const selector='button[data-table-submit="'+type+'"]'+(cardId?'[data-table-submit-card="'+cardId+'"]':'');
- const control=a.locator(selector);
- if(cardId && await control.count()===0){
-   const menu=a.locator('[data-f05d-skill-card="'+cardId+'"] [data-f05d-menu-trigger="true"]');
-   if(await menu.count()===1)await menu.click({timeout:4000});
- }
- await control.first().waitFor({state:'visible',timeout:4000});
- assert.equal(await control.count(),1,'unique actor submit: '+selector);
- assert.equal(await b.locator(selector).count(),0,'no peer submit: '+selector);
+async function submitOnce(type, cardId, visibleSourceName) {
+ const selector='button[data-table-submit="'+type+'"]';
+ const controlFor=page=>visibleSourceName
+   ? page.locator(selector).and(page.getByRole('button',{name:visibleSourceName}))
+   : page.locator(selector);
+ const control=controlFor(a);
+ await control.waitFor({state:'visible',timeout:4000});
+ assert.equal(await control.count(),1,'unique actor submit: '+type);
+ assert.equal(await controlFor(b).count(),0,'no peer submit: '+type);
  const revision=(await get(a)).revision;
  const actorCount=submitted[0].length;
  const peerCount=submitted[1].length;
@@ -286,7 +301,16 @@ if(chainResponse){
 }else{
  const cardId='p2-servant.drake.skill.'+(np?'sc-drake-2':'sc-drake-1');
  assert(actions().some(action=>action.type==='activate_ability'&&action.cardInstanceId===cardId),'seeded activation must be legal');
- await submitOnce('activate_ability',cardId);
+ const source=state.cards.find(card=>card.instanceId===cardId);
+ const visibleSourceName=state.abilityRuntime.pack.cards[source?.definitionId]?.name;
+ assert(visibleSourceName,'the actor can use the existing visible card label');
+ // Ordinary abilities start collapsed. Only the player opens this panel; private
+ // data attributes are not a test API. The recorder below still proves the card id.
+ const launch=a.locator('[data-console-state="S0"] .v3-right-log__expand-btn');
+ await launch.click();
+ await a.locator('[data-console-state="S1"]').waitFor();
+ assert.equal(submitted[0].length,0,'opening the console never submits an action');
+ await submitOnce('activate_ability',cardId,visibleSourceName);
  const pending=await capture('pending',before.revision+1);
  assert(pending.targets?.length);
  if(np)await a.locator('[data-location-id="shinto"] .v3-loc-card__zh').click({timeout:3000});
@@ -299,11 +323,22 @@ if(chainResponse) await a.waitForFunction(() => !window.snap.match.view.pendingD
 const finalRevision=chainResponse?(await get(a)).revision:before.revision+(response?1:2);
 const done=await capture('done',finalRevision);
 assert(!done.targets&&!done.window);
+// A completed interaction restores each viewer's own resting layout. Inspect
+// the guide deliberately instead of relying on the old always-open side panel.
+const beforeGuideCheck=submitted.map(list=>list.length);
+const actorExpand=a.locator('.v3-right-log__expand-btn');
+if(await actorExpand.count()) await actorExpand.click();
+await a.locator('[data-console-state="S1"]').waitFor();
 const journal = await a.locator('.table-guide').textContent();
 console.log('操作引导',journal);
 if(chainResponse)assert(journal.includes('放弃响应') && journal.includes('发动响应'));
 else assert(journal.includes(scenario==='decline'?'放弃响应':response?'发动响应':'提交选择'));
+const peerExpand=b.locator('[data-console-state="S0"] .v3-right-log__expand-btn');
+assert.equal(await peerExpand.count(),1,'peer was not auto-opened by the actor settlement');
+await peerExpand.click();
+await b.locator('[data-console-state="S1"]').waitFor();
 assert(!(await b.locator('.table-guide').innerText()).includes('提交选择'));
+assert.deepEqual(submitted.map(list=>list.length),beforeGuideCheck,'opening guides must not send commands');
 if(response)assert.equal(done.vp,before.vp+(scenario==='decline'?0:1));
 else if(np)assert.equal(done.location,'shinto');
 else if(!chainResponse)assert.equal(done.attacks,before.attacks+1);

@@ -22,13 +22,13 @@ it.each([0, 3, 4, 7, 12])('preserves %i attack cards in projection order', (coun
   scenario.count = count;
   const { container } = render(<V3LiveRuntimeTable sandboxMode />);
   const seat = container.querySelector<HTMLElement>('.v3-medallion-unit')!;
-  const cards = seat.querySelectorAll('.v3-public-cards [data-card-id]');
+  const cards = seat.querySelectorAll('.v3-public-cards [data-f06b-face]');
   expect(Array.from(cards, c => c.getAttribute('data-card-id'))).toEqual(
-    Array.from({ length: count }, (_, i) => 'fan-' + i),
+    Array.from({ length: count }, (_, i) => i === 3 ? null : 'fan-' + i),
   );
   if (count > 3) {
     expect(cards[3]).toHaveAttribute('data-f06b-face', 'back');
-    expect(cards[3].outerHTML).not.toContain('测试牌3');
+    expect(cards[3].outerHTML).not.toMatch(/测试牌3|fan-3/);
     fireEvent.click(within(seat).getByRole('button', { name: /查看.*战场出牌/ }));
     expect(container.textContent).not.toContain('测试牌3');
     expect(container.textContent).toContain('本轮战场出牌（' + count + ' 张）');

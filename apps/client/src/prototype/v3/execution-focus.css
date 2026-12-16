@@ -1,0 +1,82 @@
+.v3-ability-window[data-execution-window] {
+  background: linear-gradient(135deg, rgba(27,53,77,.96), rgba(14,20,36,.98) 74%);
+  border-color: #77cfec99;
+  box-shadow: inset 2px 0 #89dbf5;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.v3-ability-window[data-execution-window] .v3-ability-window__head {
+  gap: 8px;
+  font-size: 12px;
+  align-items: baseline;
+}
+.v3-ability-window[data-execution-window] .v3-ability-window__kind {
+  flex: none;
+  font-size: 11px;
+}
+.v3-execution-progress, .v3-other-actions summary {
+  font-size: 12px;
+  color: #b7eaff;
+  font-variant-numeric: tabular-nums;
+}
+.v3-ability-window[data-execution-window] .v3-ability-candidates {
+  max-height: min(25vh, 190px);
+  overflow: auto;
+  padding: 3px;
+}
+.v3-ability-window[data-execution-window] .v3-cand-chip {
+  max-width: 100%;
+  min-height: 30px;
+  font-size: 12px;
+  text-align: start;
+  border-color: #78b5c677;
+  color: #e2f4fa;
+}
+.v3-ability-window[data-execution-window] .v3-cand-chip.is-picked {
+  color: #ffe9ab;
+  border-color: #f3ca74;
+  background: #62451c99;
+}
+.v3-execution-choice { display: flex; gap: 5px; flex: 1 1 auto; flex-wrap: wrap; min-width: 0; }
+.v3-execution-choice .v3-wb-btn { flex: 1; white-space: normal; min-height: 32px; }
+.v3-other-actions summary { padding: 7px 2px; cursor: pointer; }
+.v3-ability-window[data-execution-window] :focus-visible, .v3-other-actions summary:focus-visible {
+  outline: 2px solid #ffda87;
+  outline-offset: 1px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .v3-ability-window[data-execution-window] .is-response-source-pulse { animation: none; }
+}
+
+.v3-opp-capsule__avatar-wrap .table-choice-number.is-seat,
+.v3-f06b-attack-card .table-choice-number.is-attack {
+  position: absolute;
+  z-index: 3;
+  right: 1px;
+  bottom: 1px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid #95dbee;
+  background: #15364e;
+  color: #dff7ff;
+}
+.v3-opp-capsule__avatar-wrap .table-choice-number.is-seat {
+  cursor: pointer;
+  width: 21px;
+  height: 21px;
+  font-size: 12px;
+}
+.v3-opp-capsule__avatar-wrap:has(.is-seat),
+.v3-f06b-attack-card[data-choice="legal"] {
+  outline: 1px solid #93ddec;
+}
+.v3-opp-capsule__avatar-wrap:has(.is-seat[aria-pressed="true"]),
+.v3-f06b-attack-card[data-choice="selected"] {
+  outline: 2px solid #efca7b;
+}
+.v3-opp-capsule__avatar-wrap .is-seat[aria-pressed="true"],
+.v3-f06b-attack-card[data-choice="selected"] .is-attack {
+  border-color: #ffe0a2;
+  background: #5b4018;
+  color: #ffedc4;
+}

@@ -22,7 +22,7 @@ const input = { viewer:'p1', windows:[], skillCards:new Set(['skill','secret-car
 const derive = (actions: ClientAvailableAction[], viewer = input.viewer) => buildTactics(
   routeTableActions({...input, viewer, actions}), cards, new Set(['seal']), new Set(['master']));
 
-describe('战术页 · Runtime 已归属的入口索引', () => {
+describe('操作栏 · Runtime 已归属的入口索引', () => {
   it('keeps distinct skills; excludes standard actions, payment mirrors, peer and spectator actions', () => {
     const a = activate('skill','a');
     const b = activate('skill','b');
@@ -74,4 +74,67 @@ describe('战术页 · Runtime 已归属的入口索引', () => {
     const rows = derive([activate('library','draw'),activate('digest','harvest')]);
     expect(rows.map(row => [row.cardId,row.source])).toEqual([['library','special'],['digest','residual']]);
   });
+});
+
+describe('操作条目 · 仅使用当前视角的能力信息', () => {
+  function panel(actions: ClientAvailableAction[], faces: Map<string, InspectableCard> = cards) {
+    const tactics = buildTactics(routeTableActions({ ...input, actions }), faces, new Set(['seal']), new Set());
+    const send = vi.fn();
+    const locate = vi.fn();
+    const rendered = render(<V3PhaseAbilityPanel phaseLabel="行动阶段" tactics={tactics}
+      availableActions={tactics.filter(t=>t.source==='phase').map(t=>t.action)} interactionWindows={[]}
+      cardsById={faces} cardZoneLabelById={new Map()} onDispatchAction={send} onInspectCard={vi.fn()} onLocateTactic={locate} />);
+    return { ...rendered, send, locate, tactics };
+  }
+
+  it('keeps the authorized remote clause separate, does not infer an activation price from the play price', () => {
+    const action = { ...activate('skill', 'reward'), label: '发动「追踪」：获得 1 战果。', minTargets: 0, maxTargets: 2 };
+    const faces = new Map(cards).set('skill', card('skill', {
+      name: '追踪', cost: 13, currentManaCost: 9, rulesSummaryZh: '本卡的另一条能力描述',
+    }));
+    const { container, send, locate, tactics } = panel([action,{...action,actionId:'duplicate'}], faces);
+    expect(tactics).toHaveLength(1);
+    const button = screen.getByRole('button', { name: '前往技能区：追踪' });
+    expect(button).toHaveAccessibleDescription('获得 1 战果。；目标 0～2');
+    expect(button).toHaveTextContent('获得 1 战果。');
+    expect(container.textContent).not.toMatch(/13|9|另一条|免费|支付/);
+    fireEvent.click(button);
+    expect(locate).toHaveBeenCalledTimes(1);
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('preserves a zero selection, updates the variable preview and submits once through the original editor', () => {
+    const action: ClientAvailableAction = {
+      ...activate('seal','choose'), label:'发动「令咒」：提升战力。', abilityLabel:'行动阶段：提升战力。',
+      backendCommand:{type:'activate_ability',cardInstanceId:'seal',abilityId:'choose',variableCosts:[{name:'X',min:0,max:3}]},
+    };
+    const {send} = panel([action], new Map(cards).set('seal',card('seal',{ name:'令咒', cardType:'令咒', currentManaCost:0 })));
+    expect(screen.getByText('行动阶段：提升战力。')).toBeInTheDocument();
+    expect(screen.getByText('本次选择 0')).toBeInTheDocument();
+    const input = screen.getByRole('spinbutton');
+    expect(input).toHaveAttribute('min','0');
+    expect(input).toHaveAttribute('max','3');
+    fireEvent.change(input,{ target:{value:'2'} });
+    expect(screen.getByText('本次选择 2')).toBeInTheDocument();
+    expect(send).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button',{name:'令咒'}));
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send.mock.calls[0]![0].backendCommand.variables).toEqual({X:2});
+  });
+
+  it.each([{visibility:'背面暗置'},{visibility:'公开',definitionId:'hidden-event'},{visibility:'公开',name:'暗置卡'}])(
+    'never exposes concealed labels, source ids, image URLs, effect text or descriptions (%o)', overrides => {
+      const hidden = card('secret-card-id', {
+        name:'保密源', imageUrl:'/secret-art.png', rulesSummaryZh:'保密效果', ...overrides,
+      });
+      const action = { ...activate('secret-card-id','secret-ability'), label:'发动「保密源」：保密效果',
+        abilityLabel:'保密条款', sourceCardName:'保密源', minTargets:7, maxTargets:8 };
+      const { container, send } = panel([action], new Map(cards).set('secret-card-id',hidden));
+      expect(container.innerHTML).not.toMatch(/secret-|保密|目标 7|发动「/);
+      const button = screen.getByRole('button',{name:'暗置牌的可用行动'});
+      expect(button).not.toHaveAttribute('aria-description');
+      fireEvent.click(button);
+      expect(send).toHaveBeenCalledTimes(1);
+      expect(send).toHaveBeenCalledWith(action);
+    });
 });

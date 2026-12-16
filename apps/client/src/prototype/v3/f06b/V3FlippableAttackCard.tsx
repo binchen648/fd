@@ -25,6 +25,8 @@ export function V3FlippableAttackCard({
   cardId,
   card,
   isResponseSource = false,
+  choiceIndex = -1,
+  choiceSelected = false,
   justRevealed = false,
   isRejected = false,
   motion = true,
@@ -34,6 +36,8 @@ export function V3FlippableAttackCard({
   cardId: string;
   card: InspectableCard | undefined;
   isResponseSource?: boolean;
+  choiceIndex?: number;
+  choiceSelected?: boolean;
   justRevealed?: boolean;
   isRejected?: boolean;
   motion?: boolean;
@@ -115,12 +119,16 @@ export function V3FlippableAttackCard({
   const powerLabel = power === undefined ? undefined
     : `${card?.currentPower !== undefined ? '当前' : '印刷'}威力 ${power}`;
 
+  const choice = choiceIndex >= 0 && (
+    <span className="table-choice-number is-attack" aria-hidden="true">{choiceIndex + 1}</span>
+  );
+  const choiceState = choiceIndex < 0 ? undefined : choiceSelected ? 'selected' : 'legal';
   const classes = [
     'v3-mini-pub-card',
     'v3-f06b-attack-card',
     vis !== 'public' ? 'is-face-down' : 'is-face-up',
     isOwnerFaceDown ? 'is-owner-peek' : '',
-    isResponseSource ? 'is-response-source-pulse' : '',
+    isResponseSource && !isHiddenFaceDown ? 'is-response-source-pulse' : '',
     isRejected ? 'v3-f06b-rejected' : '',
     phase !== 'idle' ? `is-fx-${phase}` : '',
   ]
@@ -128,16 +136,17 @@ export function V3FlippableAttackCard({
     .join(' ');
 
   // Privacy: hidden opponent cards render as non-inspectable static card back (no private DOM/ARIA)
-  if (isHiddenFaceDown && shownFace === 'back') {
+  if (isHiddenFaceDown) {
     return (
       <div
         className={classes}
-        data-card-id={cardId}
         data-f06b-face="back"
         data-f06b-phase={phase}
+        data-choice={choiceState}
         title="本轮战场出牌：暗置卡"
         aria-label="本轮战场出牌：暗置卡"
       >
+        {choice}
         <div className="v3-f06b-attack-card__inner">
           <TarotCardBackSvg compact />
           <span className="v3-mini-pub-card__tag">暗</span>
@@ -152,6 +161,7 @@ export function V3FlippableAttackCard({
       data-card-id={cardId}
       data-f06b-face={shownFace}
       data-f06b-phase={phase}
+      data-choice={choiceState}
       className={classes}
       onClick={(e) => {
         e.stopPropagation();
@@ -160,6 +170,7 @@ export function V3FlippableAttackCard({
       title={powerLabel ? `${ariaLabel} · ${powerLabel}` : ariaLabel}
       aria-label={powerLabel ? `${ariaLabel} · ${powerLabel}` : ariaLabel}
     >
+      {choice}
       <div className="v3-f06b-attack-card__inner">
         {shownFace === 'front' && front?.artUrl ? (
           <FdImage src={front.artUrl} alt={front.name} className="v3-mini-pub-card__art" />

@@ -1,6 +1,6 @@
-import { targetChoiceLabel } from './target-choice-display';
-import { TacticLink, tacticGroups, type TacticEntry } from './TableTactics';
-import { isHiddenSecretCard } from './f05d/f05d-card-meta';
+import './execution-focus.css';
+import { interactionFace, interactionTitle, targetChoiceLabel } from './target-choice-display';
+import { TacticDetails, TacticLink, tacticGroups, type TacticEntry } from './TableTactics';
 import { commandKey, submitAttrs } from './table-action-owners';
 import { FdImage } from '../../components/FdImage';
 import { useState } from 'react';
@@ -26,6 +26,9 @@ export interface V3PhaseAbilityPanelProps {
   swapBottom?: { id: string; name: string; rulesText?: string };
   backendRejection?: string;
   isSpectator?: boolean;
+  viewerPlayerId?: string;
+  executionFocus?: boolean;
+  isSubmitting?: boolean;
   tactics?: readonly TacticEntry[];
   onLocateTactic?: (entry: TacticEntry) => void;
   responseSourceCardId?: string;
@@ -51,6 +54,9 @@ export function V3PhaseAbilityPanel({
   swapBottom,
   backendRejection,
   isSpectator = false,
+  viewerPlayerId,
+  executionFocus = false,
+  isSubmitting = false,
   tactics,
   onLocateTactic,
   responseSourceCardId,
@@ -67,12 +73,14 @@ export function V3PhaseAbilityPanel({
   >({});
   const selectedTargetsByWindow = controlledTargets ?? internalSelectedTargets;
 
-  const abilityActions = isSpectator
-    ? []
-    : availableActions.filter((action) => {
-        const type = action.backendCommand?.type;
-        return type === 'use_ruler_seal_binding' || type === 'activate_ability' || type === 'resolve_response' || type === 'decline_this_window';
-      });
+  const windows = isSpectator ? [] : interactionWindows.filter(win =>
+    !viewerPlayerId || win.controllerId === viewerPlayerId);
+  const owns = (action: ClientAvailableAction) =>
+    !isSpectator && (!viewerPlayerId || action.ownerPlayerId === viewerPlayerId);
+  const abilityActions = availableActions.filter(owns).filter((action) => {
+    const type = action.backendCommand?.type;
+    return type === 'use_ruler_seal_binding' || type === 'activate_ability' || type === 'resolve_response' || type === 'decline_this_window';
+  });
 
   const toggleCandidate = (windowId: string, candidateId: string, max = 1) => {
     if (onToggleCandidate) {
@@ -131,6 +139,7 @@ export function V3PhaseAbilityPanel({
               </span>
               <input
                 type="number"
+                disabled={isSubmitting}
                 min={vc.min}
                 max={vc.max}
                 value={val}
@@ -152,22 +161,22 @@ export function V3PhaseAbilityPanel({
     );
   };
 
-  const renderAbility = (action: ClientAvailableAction, tacticLabel?: string) => {
+  const renderAbility = (action: ClientAvailableAction, tacticEntry?: TacticEntry) => {
+    const tacticLabel = tacticEntry?.label;
     const compact = Boolean(tactics);
-    const id = action.sourceCardInstanceId ?? (action.backendCommand?.type === 'activate_ability'
-      ? action.backendCommand.cardInstanceId : undefined);
-    const projectedCard = id ? cardsById.get(id) : undefined;
-    const secret = projectedCard && isHiddenSecretCard(projectedCard);
-    const sourceCard = secret ? undefined : projectedCard;
-    const zoneLabel = action.sourceCardInstanceId
-      ? cardZoneLabelById.get(action.sourceCardInstanceId) ?? sourceCard?.cardType ?? '来源卡'
+    const cmd = action.backendCommand;
+    const id = cmd && 'cardInstanceId' in cmd ? cmd.cardInstanceId : action.sourceCardInstanceId;
+    const sourceCard = id && (!action.sourceCardInstanceId || id === action.sourceCardInstanceId)
+      ? interactionFace(cardsById.get(id), action.ownerPlayerId) : undefined;
+    const secret = Boolean(id && !sourceCard);
+    const zoneLabel = secret ? '暗置' : id
+      ? cardZoneLabelById.get(id) ?? sourceCard?.cardType ?? '来源卡'
       : '系统响应';
     const isDecline = action.backendCommand?.type === 'decline_this_window';
-    const isUnactivatedZone =
-      zoneLabel.includes('手牌') || zoneLabel.includes('技能');
 
     const cardTitle = secret ? '暗置牌的可用行动' : sourceCard?.name ?? action.sourceCardName ?? action.label;
-    const detail = secret ? tacticLabel ?? '暗置牌的可用行动' : tacticLabel ?? action.abilityLabel ?? action.label;
+    const detail = secret ? (tacticLabel?.match(/^暗置牌的可用行动(?: · 选项 \d+)?$/)?.[0] ?? '暗置牌的可用行动')
+      : tacticLabel ?? action.abilityLabel ?? action.label;
     const compactVerb = isDecline ? '放弃'
       : action.backendCommand?.type === 'resolve_response' ? '响应'
         : action.backendCommand?.type === 'use_ruler_seal_binding' ? '选择' : '发动';
@@ -188,14 +197,12 @@ export function V3PhaseAbilityPanel({
           <div className="v3-ability-card__meta">
             <div className="v3-ability-card__badges">
               <span className="v3-ability-zone-tag">{zoneLabel}</span>
-              {!isDecline && isUnactivatedZone && (
-                <span className="v3-ability-passive-phase-tag">无需激活 · 独立发动</span>
-              )}
             </div>
             <strong className="v3-ability-card__name">
               {cardTitle}
             </strong>
             {detail !== cardTitle && <span className="v3-ability-card__label">{detail}</span>}
+            {!secret && compact && tacticEntry && <TacticDetails entry={tacticEntry} variables={varInputsByAction[commandKey(action)]} />}
           </div>
         </div>
 
@@ -209,8 +216,9 @@ export function V3PhaseAbilityPanel({
           <button
             type="button"
             className={`v3-wb-btn ${isDecline ? 'is-secondary' : 'is-primary'}`}
-            {...submitAttrs(action, Boolean(secret) || projectedCard?.visibility === '仅本人')}
-              aria-label={compact ? detail : undefined}
+            {...submitAttrs(action, !sourceCard || sourceCard.visibility !== '公开')}
+            aria-label={compact ? detail : undefined}
+            disabled={isSubmitting}
             onClick={() => dispatchActivateWithVariables(action)}
           >
             {compact ? compactVerb : secret ? '发动' : isDecline ? action.label : `✦ ${action.label}`}
@@ -220,20 +228,44 @@ export function V3PhaseAbilityPanel({
     );
   };
 
+  const otherActions = !isSpectator && (tactics && onLocateTactic ? (
+    tactics.length ? (
+      <div className="table-tactics">
+        {tacticGroups.map(([group, title]) => {
+          const entries = tactics.filter(entry => owns(entry.action) && entry.group === group);
+          if (!entries.length) return null;
+          return (
+            <section key={group} className="table-tactic-group" data-tactic-group={group} tabIndex={-1} aria-label={title}>
+              <h3>{title} <span>{entries.length}</span></h3>
+              <ul>
+                {entries.map(entry => entry.source === 'phase'
+                  ? renderAbility(entry.action, entry)
+                  : <li key={entry.key}><TacticLink entry={entry} onLocate={onLocateTactic} /></li>)}
+              </ul>
+            </section>
+          );
+        })}
+      </div>
+     ) : !interactionWindows.length && <div className="v3-ability-empty">暂无可发动的能力</div>
+  ) : (
+    abilityActions.length ? <ul className="v3-ability-list">{abilityActions.map(action => renderAbility(action))}</ul>
+      : !interactionWindows.length && <div className="v3-ability-empty">暂无可发动的能力</div>
+  ));
+
   return (
     <div className="v3-ability-panel" aria-label="阶段能力与响应面板">
       <div className="v3-ability-panel__banner">
         <span className="v3-ability-panel__phase">当前阶段：{phaseLabel}</span>
       </div>
 
-      {backendRejection && (
+      {!isSpectator && backendRejection && (
         <div className="v3-ability-panel__error" role="alert">
           无法行动：{backendRejection}
         </div>
       )}
 
       {/* Pending Reveal (e.g. Olga Marie Chaldeas swap-before-resolve) */}
-      {pendingReveal && (
+      {!isSpectator && pendingReveal && (
         <div className="v3-ability-window is-reveal" aria-label="揭牌选择">
           <div className="v3-ability-window__head">
             <span>✦ 翻开（{pendingReveal.kind === 'situation' ? '局势' : '事件'}）</span>
@@ -252,25 +284,34 @@ export function V3PhaseAbilityPanel({
       )}
 
       {/* Authoritative Server Interaction Windows (target / payment / response / mode / variable) */}
-      {!isSpectator && interactionWindows.map((win) => {
+      {windows.map((win) => {
         const selectedIds = selectedTargetsByWindow[win.id] ?? [];
         const sourceId = win.sourceCardInstanceId ?? responseSourceCardId;
-        const sourceCard = sourceId ? cardsById.get(sourceId) : undefined;
-        const canSelect = win.actions.some(a => a.backendCommand?.type === 'choose_target');
+        const sourceCard = sourceId ? interactionFace(cardsById.get(sourceId), win.controllerId) : undefined;
+        const actions = win.actions.filter(a => owns(a) && a.ownerPlayerId === win.controllerId);
+        const choose = actions.find(a => a.backendCommand?.type === 'choose_target');
+        const canSelect = Boolean(choose);
+        const labels = win.candidates?.map((candidate, i) => targetChoiceLabel(candidate, i, cardsById, win.controllerId)) ?? [];
+        const title = interactionTitle({ ...win, sourceCardInstanceId: sourceId }, cardsById, win.controllerId);
+        const min = win.min ?? choose?.minTargets;
+        const max = win.max ?? choose?.maxTargets;
+        const bounds = min !== undefined && max !== undefined && min !== max ? min + '–' + max : max ?? min;
+        const responses = actions.filter(a => a.backendCommand?.type === 'resolve_response');
         return (
           <div
             key={win.id}
             className={`v3-ability-window is-${win.kind}`}
-            aria-label={`交互窗口：${win.title}`}
+            data-execution-window={win.kind}
+            aria-busy={isSubmitting}
+            aria-label={`交互窗口：${title}`}
           >
             <div className="v3-ability-window__head">
-              <span>{win.title === '响应窗口' ? '是否响应？' : win.title}</span>
+              <span>{title === '响应窗口' ? '是否响应？' : title}</span>
               <span className="v3-ability-window__kind">{{target:'选目标',payment:'支付',response:'响应',mode:'选模式',variable:'选数值'}[win.kind]}</span>
             </div>
-            {sourceCard && sourceCard.visibility !== '暗置' && (
+            {sourceCard && (
               <button
                 type="button"
-                data-card-id={sourceCard.instanceId}
                 className="v3-ability-window__source is-response-source-pulse"
                 onClick={() => onInspectCard(sourceCard)}
                 title={`来源牌：${sourceCard.name}`}
@@ -282,18 +323,25 @@ export function V3PhaseAbilityPanel({
               </button>
             )}
 
+            <div className="v3-execution-progress" role="status">
+              {isSubmitting ? '已提交，等待确认…' : canSelect
+                ? '已选 ' + selectedIds.length + (bounds !== undefined ? ' / ' + bounds : '')
+                : responses.length ? '可响应 · ' + responses.length + ' 项' : null}
+              {!isSubmitting && win.currentMana !== undefined && <span>　当前魔力 {win.currentMana}</span>}
+            </div>
             {canSelect && win.candidates && win.candidates.length > 0 && (
               <div className="v3-ability-candidates">
                 {win.candidates.map((cand, index) => {
                   const picked = selectedIds.includes(cand.id);
-                  const label = targetChoiceLabel(cand, index);
-                  const repeated = win.candidates?.some((other, i) => i !== index && targetChoiceLabel(other, i) === label);
+                  const label = labels[index]!;
+                  const repeated = labels.some((other, i) => i !== index && other === label);
                   return (
                     <button
                       key={cand.id}
                       type="button"
                       className={`v3-cand-chip ${picked ? 'is-picked' : ''}`}
-                      onClick={() => toggleCandidate(win.id, cand.id, win.max ?? 1)}
+                      disabled={isSubmitting || (!picked && max !== undefined && max !== 1 && selectedIds.length >= max)}
+                      onClick={() => toggleCandidate(win.id, cand.id, max ?? 1)}
                       aria-label={repeated ? label + '（选项 ' + (index + 1) + '）' : label}
                       aria-pressed={picked}
                     >
@@ -305,28 +353,36 @@ export function V3PhaseAbilityPanel({
             )}
 
             <div className="v3-ability-window__actions">
-              {win.actions.map((act) => {
+              {actions.map((act) => {
                 const isChooseTarget = act.backendCommand?.type === 'choose_target';
                 const minTargets = win.min ?? act.minTargets ?? 1;
                 const maxTargets = win.max ?? act.maxTargets ?? Infinity;
                 const disabled = isChooseTarget && (selectedIds.length < minTargets || selectedIds.length > maxTargets ||
                   selectedIds.some(id => !win.candidates?.some(c => c.id === id)));
                 const cmd = act.backendCommand;
-                const actingCard = cmd && 'cardInstanceId' in cmd ? cardsById.get(cmd.cardInstanceId) : undefined;
-                const protectSource = Boolean(actingCard && (isHiddenSecretCard(actingCard) || actingCard.visibility === '仅本人'));
+                const actingId = cmd && 'cardInstanceId' in cmd ? cmd.cardInstanceId : act.sourceCardInstanceId;
+                const actingCard = actingId && (!act.sourceCardInstanceId || actingId === act.sourceCardInstanceId)
+                  ? interactionFace(cardsById.get(actingId), win.controllerId) : undefined;
+                const concealed = Boolean(actingId && !actingCard);
+                const protectSource = !actingCard || actingCard.visibility !== '公开';
                 const responseIndex = cmd?.type === 'resolve_response'
                   ? win.candidates?.findIndex(c => c.id === cmd.cardInstanceId + ':' + cmd.abilityId) ?? -1
                   : -1;
-                const responseCandidate = responseIndex >= 0 ? win.candidates?.[responseIndex] : undefined;
-                const responseLabel = responseCandidate ? targetChoiceLabel(responseCandidate, responseIndex) : undefined;
+                const responseLabel = labels[responseIndex];
+                const ordinal = responses.indexOf(act) + 1;
+                const hidden = concealed || Boolean(sourceId && !sourceCard && !actingId);
+                const label = isChooseTarget && minTargets === 0 && !selectedIds.length ? '确认空选'
+                  : hidden ? (isChooseTarget ? '确认选择' : cmd?.type === 'decline_this_window' ? '放弃响应'
+                    : ordinal ? '响应 · 选项 ' + ordinal : '发动')
+                  : responseLabel ? act.label + ' · ' + responseLabel : act.label;
                 return (
-                  <div key={commandKey(act)} style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                    {variableEditor(act)}
+                  <div key={commandKey(act)} className="v3-execution-choice">
+                    {variableEditor(act, hidden)}
                     <button
                       type="button"
                       {...submitAttrs(act, protectSource)}
                       className={cmd?.type === 'decline_this_window' ? 'v3-wb-btn is-secondary' : 'v3-wb-btn is-primary'}
-                      disabled={disabled}
+                      disabled={disabled || isSubmitting}
                       onClick={() => {
                         if (isChooseTarget && act.backendCommand?.type === 'choose_target') {
                           onDispatchAction({
@@ -341,8 +397,8 @@ export function V3PhaseAbilityPanel({
                         }
                       }}
                     >
-                      {isChooseTarget && minTargets === 0 && !selectedIds.length ? '确认空选'
-                        : responseLabel ? act.label + ' · ' + responseLabel : act.label}
+                      {ordinal > 0 && <span className="table-choice-number" aria-hidden="true">{ordinal}</span>}
+                      {label}
                     </button>
                   </div>
                 );
@@ -352,29 +408,12 @@ export function V3PhaseAbilityPanel({
         );
       })}
 
-      {tactics && onLocateTactic ? (
-        tactics.length ? (
-          <div className="table-tactics">
-            {tacticGroups.map(([group, title]) => {
-              const entries = tactics.filter(entry => entry.group === group);
-              if (!entries.length) return null;
-              return (
-                <section key={group} className="table-tactic-group" data-tactic-group={group} tabIndex={-1} aria-label={title}>
-                  <h3>{title} <span>{entries.length}</span></h3>
-                  <ul>
-                    {entries.map(entry => entry.source === 'phase'
-                      ? renderAbility(entry.action, entry.label)
-                      : <li key={entry.key}><TacticLink entry={entry} onLocate={onLocateTactic} /></li>)}
-                  </ul>
-                </section>
-              );
-            })}
-          </div>
-         ) : !isSpectator && !interactionWindows.length && <div className="v3-ability-empty">暂无可发动的能力</div>
-      ) : (
-        abilityActions.length ? <ul className="v3-ability-list">{abilityActions.map(action => renderAbility(action))}</ul>
-          : !interactionWindows.length && <div className="v3-ability-empty">暂无可发动的能力</div>
-      )}
+      {executionFocus && windows.length && (tactics?.length ?? abilityActions.length) > 0 ? (
+        <details className="v3-other-actions" key={windows[0]!.id}>
+          <summary>其他可用操作</summary>
+          {otherActions}
+        </details>
+      ) : otherActions}
     </div>
   );
 }

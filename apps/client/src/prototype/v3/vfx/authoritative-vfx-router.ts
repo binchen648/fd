@@ -1,3 +1,4 @@
+import { feedbackFace, interactionFace } from '../target-choice-display';
 /**
  * FD Phase F06-B — Authoritative Event-Driven VFX Router (B1–B6)
  *
@@ -166,8 +167,8 @@ export function routeProjectedVisualEvents(params: {
 
     if (ev.kind === 'ability_activated') {
       // Privacy guard: only locate card anchor if the card is visible to the current viewer
-      const card = ev.cardInstanceId ? cardsById.get(ev.cardInstanceId) : undefined;
-      const isPublicCard = Boolean(card && card.visibility !== '暗置');
+      const card = ev.cardInstanceId ? interactionFace(cardsById.get(ev.cardInstanceId), viewerPlayerId) : undefined;
+      const isPublicCard = Boolean(card && card.instanceId === ev.cardInstanceId);
       const sourceRect =
         (isPublicCard && ev.cardInstanceId ? anchors.measureCard(ev.cardInstanceId) : null) ??
         (ev.actorPlayerId ? anchors.measurePlayer(ev.actorPlayerId) : null);
@@ -227,19 +228,20 @@ export function routeProjectedVisualEvents(params: {
     }
 
     if (ev.kind === 'skill_effect_feedback') {
+      const face = feedbackFace(ev, cardsById, viewerPlayerId);
       const actor = ev.actorPlayerId ? playersById.get(ev.actorPlayerId) : undefined;
       events.push({
         kind: 'skill_effect_feedback',
         eventId: scopedId,
         playerId: ev.actorPlayerId,
         playerName: actor?.masterName,
-        cardName: ev.cardName,
+        cardName: ev.cardName ? face?.name : undefined,
         revealedDiscardCards: ev.revealedDiscardCards,
         costDelta: ev.costDelta,
         newCost: ev.newCost,
         powerDelta: ev.powerDelta,
         matched: ev.matched,
-        summaryZh: ev.summaryZh,
+        summaryZh: face ? ev.summaryZh : undefined,
       });
       // A short card-back cue only when both actual zones are rendered. Never synthesize a hand entry.
       const cardBackAt = (rect: MicroVfxRect): MicroVfxRect => ({
