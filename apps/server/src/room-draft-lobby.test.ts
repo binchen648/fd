@@ -133,6 +133,20 @@ describe('Real Multiplayer Lobby, Empty Seats, Disjoint Draft & Exact Roster Bin
       (m) => m.type === 'server:projection' && m.projection.seats.every((s) => s.controller !== 'empty'),
     );
     expect(filled.type).toBe('server:projection');
+    if (filled.type !== 'server:projection') throw new Error('Expected lobby projection');
+    expect(filled.projection.seats.slice(2).map(seat => seat.aiConfig)).toEqual(
+      Array.from({ length: 5 }, () => ({ difficulty: 'standard' })),
+    );
+
+    const aiConfig = { difficulty: 'advanced', archetype: 'control' };
+    p2Ws.socket.send(JSON.stringify({ type: 'client:set_ai_seat_config', seat: 3, aiConfig }));
+    await p2Ws.next(m => m.type === 'server:error');
+    hostWs.socket.send(JSON.stringify({ type: 'client:set_ai_seat_config', seat: 3, aiConfig }));
+    const edited = await p2Ws.next(m => m.type === 'server:projection' &&
+      m.projection.seats[2]?.aiConfig?.difficulty === 'advanced');
+    if (edited.type !== 'server:projection') throw new Error('Expected edited lobby projection');
+    expect(edited.projection.seats[2]?.aiConfig).toEqual(aiConfig);
+    expect(edited.projection.seats[3]?.aiConfig).toEqual({ difficulty: 'standard' });
 
     // 5. Host starts authoritative disjoint Draft (Master 3-choose-1, Servant 4-choose-1)
     hostWs.socket.send(JSON.stringify({ type: 'client:start_draft', masterChoiceCount: 3, servantChoiceCount: 4 }));

@@ -192,6 +192,7 @@ import { ANDERSEN_SCOUT, SELECTED_BATTLE_LOSS, isAndersenScout,
 import { jaguarForestPowerModifier, GILLES_SEA_CARD, GILLES_SEA_ANCHOR, GILLES_SEA_LOSS, GILLES_SEA_CHOICE, isGillesSeaAbility, GILLES_WATER_PLAY, GILLES_WATER_TARGET, GILLES_WATER_COLORS, isGillesWaterPlay, BRADAMANTE_RING_CLOSE, BRADAMANTE_RING_TARGET, isBradamanteRingClose, isScoredEventCount, isScoredEventCountVpAbility } from './loader';
 import { SABER_EXCALIBUR, SABER_ARM_WIN, SABER_DECLARE_WIN, isSaberExcaliburVictoryRoute, ROBIN_BOW_CARD, ROBIN_BOW_POISON, ROBIN_BOW_EFFECT, isRobinPoisonBow, isRobinBowHiddenCost, MORDRED_HELM_PLAY, MORDRED_HELM_EFFECT, MORDRED_NP, isMordredHelmPlay, MORDRED_LOSS_REFUND, MORDRED_REFUND_EFFECT, isMordredLossRefund, BOUDICA_OATH_LOSS, isBoudicaOathLoss, BOUDICA_OATH_ADVANCE, BOUDICA_OATH_ARM, isBoudicaOathAdvance, ENKIDU_CHAINS_CARD, ENKIDU_CHAINS_ABILITY, ENKIDU_CHAINS_EFFECT, isEnkiduChains, SABER_WIND, isSaberWindHiddenCost, isExactWindKingStrengthRoute, SHUTEN_PAYOUT, SHUTEN_PLACE, SHUTEN_RETURN, SHUTEN_DELIRIUM, isShutenDelirium, isShutenBanquetAbility, SHUTEN_DECK_EFFECT, SHUTEN_SOURCE, isShutenDeckFraction, NERO_ORDER, NERO_ORDER_SOURCE, isNeroPreparationOrder, ARTHUR_EXCALIBUR, ARTHUR_GROWTH, ARTHUR_SKILLS, isArthurExcaliburGrowth, ENCOUNTER_DISCARD_POWER_EFFECT, ENCOUNTERED_OPPONENT_SELECTOR, isAcceptedEncounterDiscardPowerAbility, isNeroPrimordialFire, isAcceptedLocationManaTrigger, isAcceptedMovementForbidEdgesModifier, isAcceptedRoundActiveAttackPaidCostCombatPowerAbility, isAcceptedUsedPhaseAbilityConstraint, isBattleOpponentCountReward, isPostScoringAttackComparisonPenalty, STRONGER_MATCHING_ATTACK_WIN_CONDITION, isMovedThisRoundChoiceOptionGate, isManaThresholdChoiceOptionGate, declaredStoredCardValueIds, node, nodes, str, isAcceptedTerrainLayer, isAcceptedControllerSkillManaException, isAcceptedSourceBoundAggregate, isAcceptedSourceCardModifier, validManaCostAuraModifier } from './loader';
 import { hostOperations } from './types';
+import type { AiRulerSealFacts, AiRulerSealOffer } from '../ai/types';
 import { isCardZoneCoreDirectActionRouteCandidate, isCardZoneCoreDirectActionSemantic } from './card-zone-result-binding';
 export { isCardZoneCoreDirectActionRouteCandidate, isCardZoneCoreDirectActionSemantic } from './card-zone-result-binding';
 import { isGameStartSkillProvisioningCandidate, isGameStartSkillProvisioningSemantic } from './game-start-skill-provisioning';
@@ -199,7 +200,7 @@ import { isSetupCreateToSkillCandidate, isSetupCreateToSkillSemantic } from './s
 import { declaresRegularMasterAttack, hasRequiredAdditionalPlayMarker, isRequiredAdditionalPlayMarker } from './required-additional-play';
 import {
   BISHAMONTEN_SEAL_CARD, BISHAMONTEN_SEAL_GRANT, BISHAMONTEN_SEAL_TARGET, SION_RULER_GRANT, isBishamontenSealGrant, isBishamontenSealUse,
-  eligibleLeastBoundPlayerIds, isLeastBoundSelection, isRulerSealBindingCandidate, isRulerSealBindingSemantic,
+  eligibleLeastBoundPlayerIds, isLeastBoundSelection, isRulerSealBindingCandidate, isRulerSealBindingSemantic, legalRulerSealBindingPairs,
   isRulerSealUseCandidate, isRulerSealUseSemantic, unspentRulerSealBindings,
 } from './ruler-seal';
 import { currentDeploymentBonus } from '../core/terrain-advantage';
@@ -5232,6 +5233,10 @@ function activationContractFailure(s:GameState,sourceId:string,a:AuthoringAbilit
  const fieldFailure=a.id===GILLES_SEA_ANCHOR && isGillesSeaAbility(definition(s,sourceId)?.id??'',a) ? undefined : battlefieldPlacementFailure(s,ctx,a); if(fieldFailure)return {code:'invalid_source',message:fieldFailure};
  for (const cost of a.cost.filter(c => c.type === 'transfer_vp_to_owner')) if (!exactVpTransferPlan(s,ctx,cost)) return {code:'invalid_cost',message:'Exact VP cost requires a valid unique recipient and sufficient balance'};
  if(!convergenceSourceAvailable(s,sourceId,a))return {code:'invalid_source',message:'Ability source is not in its current owner skill zone'};
+ // Golden Hind's mandatory move follows its reward branch. Checking only the
+ // first effect advertises an impossible activation when the map has no destination.
+ if(a.id==='sc-drake-2.reward-and-move' && !hasMandatoryTargetAvailability(s,ctx,a))
+   return {code:'no_legal_target',message:'No legal target remains'};
  const first=a.effects[0],ref=first?.type==='move_player'?str(first.to):str(first?.target)||str(first?.targetRef);
  const firstTarget=a.targets.find(t=>t.id===ref);
  if(firstTarget&&Number(node(firstTarget.count).min??firstTarget.count??1)>0&&!candidates(s,ctx,firstTarget).length)return {code:'illegal_action',message:'The required initial target is unavailable'};
@@ -14600,6 +14605,59 @@ function directSealOffer(s:GameState,id:string,actor:string){
   candidates:options,min:1,max:arrow?2:1,context:{controllerId:actor,sourceCardId:b.sourceCardId,abilityId:a.id,directRulerSealId:id,
     variables:{},selections:{bound_player:[b.boundPlayerId]}},remainingEffects:[]};
 }
+/** Internal seat-only quote of a native Ruler menu. No card from another hand is consulted or projected. */
+export function projectAiRulerSealFacts(s: GameState, actor: string, view: AbilityPlayerView): AiRulerSealFacts | undefined {
+  if(!view.pendingDecision && !view.legalActions.some(a=>a.type==='use_ruler_seal_binding')) return;
+  const describe = (id:string): AiRulerSealOffer|undefined => {
+    const open=directSealOffer(s,id,actor), spec=directSealSpec(s,id,actor);
+    if (!open || !spec) return;
+    const {b,a}=spec, target=b.boundPlayerId;
+    const moveAddsCard=!!rulerSealMoveOverride(s,actor);
+    const arrowDestination=!moveAddsCard&&hasGoldenArrow(s,actor) ? arrowMoveDestination(s,actor,target) : undefined;
+    const moveDestinations=!open.candidates.includes('move') || moveAddsCard ? [] :
+      arrowDestination ? [arrowDestination] : rulerSealMoveOptions(s,target,a);
+    const actorGetsPower=open.candidates.includes(SEAL_POWER_OPTION)&&rulerPowerRecipients(s,b)[0]===actor;
+    return {bindingId:id,targetPlayerId:target,options:open.candidates,moveDestinations,moveAddsCard,
+      canStillMove:actionTurnProgress(s,target)?.movement==='pending' &&
+        !movementLockedByPersistentRule(s,target) && !rulerSealMovementLocked(s,target),
+      ...(actorGetsPower ? {powerRecipientId:actor} : {}),max:open.max};
+  };
+  const offers:AiRulerSealOffer[]=[];
+  const alternateUse:Array<{cardInstanceId:string;abilityId:string}>=[];
+  for (const action of view.legalActions) {
+    if(action.type==='use_ruler_seal_binding'){
+      const quote=describe(action.bindingId);
+      if(quote)offers.push(quote);
+    } else if(action.type==='activate_ability'){
+      const a=restoredAbility(s,action.cardInstanceId,action.abilityId);
+      if(a && isRulerSealUseSemantic(a)) alternateUse.push({cardInstanceId:action.cardInstanceId,abilityId:action.abilityId});
+    }
+  }
+  let pending:AiRulerSealFacts['pending'];
+  const d=runtime(s).pendingDecision;
+  const match=d && d.controllerId===actor && view.pendingDecision?.id===d.id;
+  if(match && d){
+    const decisionId=d.id;
+    if(d.target.id==='direct_ruler_seal_option' && d.context.directRulerSealId){
+      const quote=describe(d.context.directRulerSealId);
+      if(quote)pending={kind:'options',decisionId,offer:quote};
+    } else if(d.interaction?.kind==='ruler_seal_move_v1' && d.interaction.issuerPlayerId===actor){
+      pending={kind:'destination',decisionId,targetPlayerId:d.interaction.boundPlayerId};
+    } else if(d.interaction?.kind==='ruler_seal_free_play_v1' && d.interaction.boundPlayerId===actor){
+      pending={kind:'free-play',decisionId,issuerPlayerId:d.interaction.issuerPlayerId};
+    } else if(d.target.id==='bound_players'){
+      const a=restoredAbility(s,d.context.sourceCardId,d.context.abilityId);
+      if(a && isRulerSealBindingSemantic(a))pending={kind:'grant-pair',decisionId,pairs:legalRulerSealBindingPairs(s,actor)};
+    } else if(d.target.id==='seal_recipient' && d.context.abilityId===BISHAMONTEN_SEAL_GRANT){
+      pending={kind:'reverse-grant',decisionId};
+    } else if(d.target.id==='sion_temporary_seal_recipient' && d.context.abilityId===SION_RULER_GRANT){
+      pending={kind:'temporary-grant',decisionId};
+    }
+  }
+  return offers.length || alternateUse.length || pending
+    ? {offers,alternateUse,...(pending?{pending}:{})} : undefined;
+}
+
 function validDirectSealOffer(s:GameState,d:PendingDecision):boolean{
  const id=d.context.directRulerSealId;
  if(!id)return false;
@@ -22191,6 +22249,44 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
     const window = battleDrawnPhaseWindow(s)!;
     if (window.playerId === viewerId) view.responseWindow = { id: window.id, kind: 'drawn_card_phase', opens: 'battle_drawn_card_phase' };
     else view.waitingLabel = '等待响应结算';
+  }
+  const powerResponse = r.responseWindows[0];
+  if (exists && ((view.phase === 'action' && view.actionTurn?.regularPlay === 'pending' &&
+      view.actionTurn.movement !== 'pending') ||
+      (powerResponse?.controllerId === viewerId && powerResponse.event.type === 'after_battle_power_calculated'))) {
+    const candidateIds = new Set(view.cards.filter(card =>
+      card.controllerPlayerId === viewerId && card.definitionId && !card.faceDown &&
+      ['hand', 'skill', 'attack_area', 'field'].includes(card.zone)).map(card => card.instanceId));
+    const sourceCardIds = s.cards.filter(card => candidateIds.has(card.instanceId) &&
+      (!['attack_area', 'field'].includes(card.zone) || active(s, card.instanceId)) &&
+      !cardTextSuppressionSource(s,card.instanceId) &&
+      definition(s,card.instanceId)?.abilities.some(a =>
+        isPresenceConcealmentAssassinationSemantic(a) && !abilityLimitReached(s,card.instanceId,a)))
+      .map(card => card.instanceId);
+    const window = powerResponse;
+    const responseAction = window?.controllerId === viewerId && view.legalActions.find(
+      (a): a is Extract<LegalAction, {type:'resolve_response'}> => a.type === 'resolve_response' && a.windowId === window.id &&
+        definition(s,a.cardInstanceId)?.abilities.some(ability =>
+          ability.id === a.abilityId && isPresenceConcealmentAssassinationSemantic(ability)) === true);
+    if (sourceCardIds.length || responseAction) {
+      const publicSources = new Set(view.cards.filter(c => c.publiclyVisible && !c.faceDown && c.definitionId)
+        .map(c => c.instanceId));
+      const roundImmunity = new Set(r.events.filter(event =>
+        !event.visibility && event.playerId && event.sourceCardId && publicSources.has(event.sourceCardId) &&
+        event.details?.round === String(view.round) && r.effectDefeatImmunityRoundByPlayer?.[event.playerId] === view.round &&
+        ['paid_effect_defeat_immunity','battle_loss_effects_ignored_this_round','carmilla_bloodbath_paid'].includes(event.type))
+        .map(event => event.playerId));
+      const snapshot = responseAction && window ? trustedBattlePowerSnapshot(window.event) : undefined;
+      view.presenceConcealment = {
+        playerId: viewerId, sourceCardIds,
+        knownImmunePlayerIds: view.players.filter(p => roundImmunity.has(p.id) ||
+          !matchingActiveRuleModifiers(s,p.id,'immune_to_defeat','add',{requireActivation:true,sourceIds:publicSources}).next().done)
+          .map(p => p.id),
+        ...(responseAction && snapshot && snapshot.participantIds.every(id =>
+          view.players.some(p => p.id === id && p.locationId === window?.event.battlefieldId)) ? { response: { windowId: responseAction.windowId, abilityId: responseAction.abilityId,
+          cardInstanceId: responseAction.cardInstanceId, powers: snapshot.powers } } : {}),
+      };
+    }
   }
   return view;
 }

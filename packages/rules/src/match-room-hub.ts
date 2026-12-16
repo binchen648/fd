@@ -99,6 +99,11 @@ export class MatchRoomHub {
     return room.getProjection(clientId);
   }
 
+  setAiSeatConfig(roomId:string,clientId:string,seat:number,aiConfig:unknown):void {
+    this.getRoom(roomId).setAiSeatConfig(clientId,seat,aiConfig);
+    this.bump(roomId,'seat_updated');
+  }
+
   startDraft(
     roomId: string,
     clientId: string,

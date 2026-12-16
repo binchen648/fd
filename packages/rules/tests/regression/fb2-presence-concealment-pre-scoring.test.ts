@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import * as rules from '../../src/index';
 import { MatchSession } from '../../src/match-session';
+import { createAiPublicMemory, HeuristicPolicy } from '../../src/ai';
 import type { AuthoringAbility } from '../../src/ability/types';
 import type { GameState } from '../../src/schema/game';
 import { createSeededGameState } from '../../src/tools/seeded-state';
@@ -213,6 +214,48 @@ describe('P3-FB2-12 Presence Concealment pre-scoring response', () => {
     expect(pending.abilityRuntime!.pendingPresenceConcealmentDefeats![0]!.targetPlayerIds).toEqual(['p2']);
     const settled = battle(pending, [5, 10, 5]);
     expect(settled.battleResults[0]!.winnerPlayerIds).toEqual(['p1', 'p3']);
+  });
+
+  it.each([false,true])('has the real AI read a private legal response and settle the shared reward (Luck: %s)', (protectedLeader) => {
+    const state = setup();
+    if (protectedLeader) {
+      state.cards.push({
+        instanceId: 'p2-public-luck', definitionId: 'basic.luck', ownerPlayerId: 'p2', controllerPlayerId: 'p2',
+        zone: 'attack_area', visibility: { scope: 'public' },
+      });
+      state.abilityRuntime!.cardState['p2-public-luck'] = { active:true, faceDown:false, playedRound:state.round.roundNumber };
+    }
+    const pending = battle(state,[5,13,5]);
+    const session = new MatchSession({ humanPlayerId:'p1', humanPlayerIds:['p1','p2','p3'] });
+    session.state = pending;
+    const matchView = session.getClientProjection('p1');
+    const view = matchView.view;
+    expect(view.presenceConcealment?.response?.powers).toEqual({p1:5,p2:13,p3:5});
+    expect(session.getClientProjection('p3').view.presenceConcealment).toBeUndefined();
+    expect(view.presenceConcealment?.knownImmunePlayerIds).toEqual(protectedLeader ? ['p2'] : []);
+    const {command} = new HeuristicPolicy().decide({
+      playerId:'p1', seat:1, seed:1, view, matchView, config:{difficulty:'standard'},
+      memory:createAiPublicMemory(matchView),
+    });
+    expect(command.type).toBe(protectedLeader ? 'decline_this_window' : 'resolve_response');
+    if (command.type !== 'resolve_response' && command.type !== 'decline_this_window') throw new Error('Expected legal response');
+    expect(rules.dispatchAbilityCommand(pending,'p1',command).ok).toBe(true);
+    const settled = battle(pending,[5,13,5]);
+    const result = settled.battleResults[0]!;
+    expect(result.winnerPlayerIds).toEqual(protectedLeader ? ['p2'] : ['p1','p3']);
+    if (!protectedLeader) {
+      expect(result.presenceConcealmentDefeatedPlayerIds).toEqual(['p2']);
+      const scored = rules.applyBattleScoring(settled).nextState;
+      for (const index of [0,2]) {
+        const playerId = settled.players[index]!.id;
+        const awarded = result.vpReward + (result.vpAdjustments ?? []).filter(row => row.playerId === playerId)
+          .reduce((sum,row) => sum + row.delta,0);
+        expect(scored.players[index]!.vp - settled.players[index]!.vp).toBe(awarded);
+        expect(awarded).toBe(2);
+      }
+      expect(scored.players[1]!.vp).toBe(settled.players[1]!.vp);
+      expect(scored.players[1]!.status).toBe('active');
+    }
   });
 
   it('feeds the recomputed winner into the existing scoring resolver instead of a second scoring path', () => {

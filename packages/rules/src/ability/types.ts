@@ -980,6 +980,13 @@ export interface AbilityPlayerView {
     chainId?: string; nodeId?: string; parentNodeId?: string;
   };
   activeChain?: ProjectedResolutionChain;
+  /** Own Concealment sources and already-public immunity; never opponent hand or hidden source facts. */
+  presenceConcealment?: {
+    playerId: PlayerId;
+    sourceCardIds: string[];
+    knownImmunePlayerIds: PlayerId[];
+    response?: { windowId: string; abilityId: string; cardInstanceId: string; powers: Record<PlayerId, number> };
+  };
   waitingLabel?: string;
   /** Owner-only diagnostics. Clients must not use these reasons as rule authority. */
   playDiagnostics?: {

@@ -7,6 +7,7 @@
     ".": "./src/index.ts",
     "./client": "./src/client.ts",
     "./ability-client": "./src/ability/client.ts",
+    "./ai": "./src/ai/index.ts",
     "./ability-interpreter": "./src/ability/interpreter.ts",
     "./ability-loader": "./src/ability/loader.ts",
     "./ability-resolution-dataflow": "./src/ability/resolution-dataflow.ts",

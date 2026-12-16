@@ -225,6 +225,7 @@ export interface V3LiveRuntimeTableProps {
   remoteClient?: RemoteMatchRoomClient | null;
   remoteProjection?: MatchRoomProjection | null;
   sandboxMode?: boolean;
+  soloRoom?: MatchRoom | null;
   onBackToRosterSetup?: () => void;
 }
 
@@ -243,14 +244,18 @@ export function V3LiveRuntimeTable({
   remoteClient = null,
   remoteProjection = null,
   sandboxMode = false,
+  soloRoom = null,
   onBackToRosterSetup,
 }: V3LiveRuntimeTableProps = {}) {
   const isRemoteMode = Boolean(remoteClient && remoteProjection);
+  const isSoloMode = Boolean(soloRoom);
   const [room, setRoom] = useState<MatchRoom>(() =>
-    createLiveSevenPlayerRoom(20260905, initialStartingServantIds, initialStartingMasterIds, humanSeatNumbers),
+    soloRoom ?? createLiveSevenPlayerRoom(20260905, initialStartingServantIds, initialStartingMasterIds, humanSeatNumbers),
   );
-  const [activeClientId, setActiveClientId] = useState<string>(HOST_CLIENT_ID);
-  const [autoFollowPriority, setAutoFollowPriority] = useState<boolean>(!sandboxMode);
+  const [activeClientId, setActiveClientId] = useState<string>(()=>soloRoom?.hostClientId ?? HOST_CLIENT_ID);
+  const [soloAiSpeed,setSoloAiSpeed]=useState<1|2|0>(1);
+  const [soloAiSummary,setSoloAiSummary]=useState<string | null>(null);
+  const [autoFollowPriority, setAutoFollowPriority] = useState<boolean>(!sandboxMode && !isSoloMode);
   const [sandboxNotice, setSandboxNotice] = useState<string | null>(null);
   const [revision, setRevision] = useState<number>(0);
   const [rightTab, setRightTab] = useState<'abilities' | 'log'>('abilities');
@@ -361,6 +366,26 @@ export function V3LiveRuntimeTable({
     [activeClientId, isRemoteMode, remoteProjection, revision, room],
   );
 
+  useEffect(()=>{
+    if(!isSoloMode || room.status!=='running')return;
+    const delay=soloAiSpeed===1 ? 700 : soloAiSpeed===2 ? 250 : 0;
+    const timer=window.setTimeout(()=>{
+      const step=room.stepSoloAi(room.hostClientId);
+      if(step.acted){
+        if(step.playerId){
+          const labels:Record<string,string>={deploy_player:'部署',normal_move:'移动',skip_normal_move:'留在原地',play_card:'出牌',stage_attack_card:'准备出牌',confirm_staged_attack:'确认出牌',activate_ability:'发动能力',choose_target:'选择目标',resolve_response:'应对',decline_this_window:'放弃应对',pass_turn:'结束行动'};
+          setSoloAiSummary('AI '+step.playerId.toUpperCase()+' · '+(labels[step.actionType??'']??'完成操作'));
+        }
+        setRevision(v=>v+1);
+      }else if(step.pauseReason==='match_complete'){
+        setRevision(v=>v+1);
+      }else if(step.pauseReason==='backend_rejection'||step.pauseReason==='no_legal_action'){
+        setSoloAiSummary('AI 已暂停：当前操作无法继续');
+      }
+    },delay);
+    return ()=>window.clearTimeout(timer);
+  },[isSoloMode,room,revision,soloAiSpeed]);
+
   // Follow authoritative priority player when enabled (local multi-seat mode only)
   useEffect(() => {
     if (isRemoteMode || !autoFollowPriority || activeClientId === WATCHER_CLIENT_ID) return;
@@ -389,11 +414,12 @@ export function V3LiveRuntimeTable({
       fixture,
       usingNonPriorityView: false,
       dismissedAbilityPrompts: {},
-      canAdjudicate: isRemoteMode ? Boolean(projection.viewer.isHost) : activeClientId === HOST_CLIENT_ID,
+      canAdjudicate: projection.viewer.isHost,
     });
-  }, [activeClientId, fixture, isRemoteMode, projection.viewer.isHost]);
+  }, [fixture, projection.viewer.isHost]);
 
   const pushUndoSnapshot = () => {
+    if (isSoloMode) return;
     try {
       const serialized = JSON.stringify(room.serializeRoom());
       undoStackRef.current = [
@@ -783,7 +809,7 @@ export function V3LiveRuntimeTable({
       return;
     }
     pushUndoSnapshot();
-    room.consumeDirective(HOST_CLIENT_ID, directiveId);
+    room.consumeDirective(room.hostClientId, directiveId);
     setSandboxNotice(null);
     setRevision((v) => v + 1);
   };
@@ -1329,7 +1355,7 @@ export function V3LiveRuntimeTable({
   }, [activeClientId, fixture, projection.match, projection.viewer.playerId, vm]);
 
   const blockingWindowInfo = useMemo(() => {
-    if (isRemoteMode) return null;
+    if (isRemoteMode || isSoloMode) return null;
     const rt = room.session?.state.abilityRuntime;
     if (!rt) return null;
     if (rt.pendingDecision) {
@@ -1354,7 +1380,7 @@ export function V3LiveRuntimeTable({
       };
     }
     return null;
-  }, [isRemoteMode, projection.seats, revision, room.session]);
+  }, [isRemoteMode, isSoloMode, projection.seats, revision, room.session]);
 
   if (!fixture || !vm) return null;
 
@@ -1732,7 +1758,7 @@ export function V3LiveRuntimeTable({
         <span className="v3-proto-switcher__tag">
           {isRemoteMode ? `联机 · ${projection.roomId}` : '本地对局'}
         </span>
-        {!isRemoteMode && (
+        {!isRemoteMode && !isSoloMode && (
           <>
             <select
               aria-label="切换视角客户端"
@@ -1760,6 +1786,18 @@ export function V3LiveRuntimeTable({
           </>
         )}
         <TableSound phase={vm.phase} />
+        {isSoloMode && (
+          <>
+            <select aria-label="AI 行动速度" className="v3-proto-switcher__select" value={soloAiSpeed}
+              onChange={e=>setSoloAiSpeed(Number(e.target.value) as 1|2|0)}>
+              <option value={1}>1x</option><option value={2}>2x</option><option value={0}>跳到我的回合</option>
+            </select>
+            <label><input type="checkbox" checked={room.session?.getAutoSkipAiHostDirectives()??false}
+              onChange={e=>{room.setSoloAiHostSkip(room.hostClientId,e.target.checked);setRevision(v=>v+1);}} /> 自动跳过 AI 裁定</label>
+            {soloAiSummary && <span role="status" aria-live={soloAiSpeed===0?'off':'polite'}>{soloAiSummary}</span>}
+            {sandboxNotice && <span role="alert">{sandboxNotice}</span>}
+          </>
+        )}
         <select
           aria-label="特效倍速设置"
           className="v3-proto-switcher__select"
@@ -1832,7 +1870,7 @@ export function V3LiveRuntimeTable({
             )}
           </>
         )}
-        {!isRemoteMode && (
+        {!isRemoteMode && !isSoloMode && (
           <>
             <button
               type="button"
