@@ -7080,18 +7080,16 @@ function requiredPlayClosures(s: GameState, playerId: string, choices: readonly 
 /** Find a complete legal simultaneous batch without executing triggers or paying any costs. */
 function regularAttackPlanContext(s: GameState, playerId: string) {
   const groups = regularAttackOptions(s, playerId);
-  const hand = s.cards.filter(c => c.controllerPlayerId === playerId && c.zone === 'hand' && entersAttackArea(s, c.instanceId) && !isExemptFromAttackPlayLimit(s, c.instanceId));
-  const mandatory = hand.length <= 2 ? hand.filter(c => groups.some(group => group[0]!.cardInstanceId === c.instanceId)).map(c => c.instanceId) : [];
+  const handGroups = groups.filter(group => card(s, group[0]!.cardInstanceId).zone === 'hand');
   const mana = player(s, playerId).mana;
   const battlefield = isBattlefield(s, player(s, playerId).locationId);
   const requireFaceUp = battlefield && !allHandFaceUpForbiddenByEffect(s, playerId) && !idleRestAllDarkAllowed(s,playerId);
   const allowance = Math.max(0, attackPlayAllowance(s, playerId) - attacksDeclaredThisRound(s, playerId));
-  const hasHandAttack = hand.length > 0;
-  return { groups, mandatory, hasHandAttack, mana, requireFaceUp, allowance, optional: optionalRoundPlays(s, playerId) };
+  return { groups, handGroups, mana, requireFaceUp, allowance, optional: optionalRoundPlays(s, playerId) };
 }
 function regularAttackPlan(s: GameState, playerId: string, required: PlayCardAction[] = [], exact = false,
   planContext = regularAttackPlanContext(s, playerId)): PlayCardAction[] | undefined {
-  const { groups, mandatory, hasHandAttack, mana, requireFaceUp, allowance, optional } = planContext;
+  const { groups, handGroups, mana, requireFaceUp, allowance, optional } = planContext;
   const requireFaceDown = effectiveLocationRestrictionRequiresFaceDownStandardAttack(s,playerId);
   const idleAllowsAllDark=idleRestAllDarkAllowed(s,playerId);
   const ordinaryRequired = required.filter(choice => !isExemptFromAttackPlayLimit(s, choice.cardInstanceId));
@@ -7108,19 +7106,17 @@ function regularAttackPlan(s: GameState, playerId: string, required: PlayCardAct
   } catch {
     return undefined;
   }
-  const find = (target: number, fixed: PlayCardAction[], additionalCost = 0, budget = mana, skipMandatory = false): PlayCardAction[] | undefined => {
-    const singlePayerBudget=budget;
-    budget+=availableManaPaymentCredit(s,playerId);
+  const find = (target: number, fixed: PlayCardAction[], additionalCost = 0, sources = groups): PlayCardAction[] | undefined => {
+    const budget = mana + availableManaPaymentCredit(s, playerId);
     const fixedIds = new Set(fixed.map(choice => choice.cardInstanceId));
-    const remaining = groups.filter(group => !fixedIds.has(group[0]!.cardInstanceId));
+    const remaining = sources.filter(group => !fixedIds.has(group[0]!.cardInstanceId));
     const visit = (index: number, picked: PlayCardAction[], cost: number): PlayCardAction[] | undefined => {
       if (cost > budget || picked.length > target || picked.length + remaining.length - index < target) return undefined;
       if (picked.length === target) {
-        if (!skipMandatory && mandatory.some(id => !picked.some(choice => choice.cardInstanceId === id))) return undefined;
         const batch = [...picked, ...required.filter(choice => isExemptFromAttackPlayLimit(s, choice.cardInstanceId))];
         if (!cardsCanPlayInAuthoredBatch(s, batch.map(choice => choice.cardInstanceId)) || !sasakiAppendBatchAllowed(s, playerId, batch)) return undefined;
         if (shareEnabled) {
-          if (!bitenCanAffordBatch(s,playerId,batch,singlePayerBudget)) return undefined;
+          if (!bitenCanAffordBatch(s,playerId,batch,mana)) return undefined;
         } else if (additionalCost !== 0 || batch.length !== picked.length) {
           const adjustments = jointAttackAdjustments(s, batch);
           if (cost + [...adjustments.values()].reduce((sum, adjustment) => sum + adjustment.mana, 0) > budget) return undefined;
@@ -7141,40 +7137,41 @@ function regularAttackPlan(s: GameState, playerId: string, required: PlayCardAct
         const found = visit(index + 1, [...picked, choice], cost + costOf(choice));
         if (found) return found;
       }
-      return mandatory.includes(group[0]!.cardInstanceId) ? undefined : visit(index + 1, picked, cost);
+      return visit(index + 1, picked, cost);
     };
     return visit(0, fixed, fixed.reduce((sum, choice) => sum + costOf(choice), additionalCost));
   };
   if (allowance >= 1 && required.length === 1 && ordinaryRequired.length === 1 &&
       (definition(s, required[0]!.cardInstanceId)?.playRequirements ?? []).some(req => req.type === 'sole_play_this_round')) {
-    return find(1, ordinaryRequired, extraCost, mana, true);
+    return find(1, ordinaryRequired, extraCost);
   }
+  // §9.4: the quota counts attacks, not particular hand cards. Declining
+  // skill plays only requires the largest legal hand-only batch. Test both
+  // pools with the same payment, face, and simultaneous-play restrictions.
   const baselineAllowance = Math.max(0, allowance - optional);
-  for (let target = Math.min(baselineAllowance, groups.length); target >= 0; target--) {
-    // Determine the required batch without the optional cards, then allow explicitly selected extras.
-    if (!find(target, [])) continue;
-    const selectedCount = ordinaryRequired.length;
-    const minRequiredTarget = hasHandAttack ? target : 0;
-    if (selectedCount > target + optional || (exact && selectedCount < minRequiredTarget)) return undefined;
-    const minSize = Math.max(selectedCount, minRequiredTarget);
-    const maxSize = exact ? minSize : Math.max(minSize, target);
-    let found: PlayCardAction[] | undefined;
-    for (let size = minSize; size <= maxSize; size++) {
-      found = find(size, ordinaryRequired, extraCost);
-      if (found) break;
+  const maximum = (sources: PlayCardAction[][]) => {
+    for (let size = Math.min(baselineAllowance, sources.length); size > 0; size--) {
+      if (find(size, [], 0, sources)) return size;
     }
+    return 0;
+  };
+  const handTarget = maximum(handGroups);
+  const target = handTarget === baselineAllowance ? handTarget : maximum(groups);
+  const selected = ordinaryRequired.length;
+  if (selected > target + optional) return undefined;
+  const usesSkill = ordinaryRequired.some(choice => card(s, choice.cardInstanceId).zone === 'skill');
+  const minimum = usesSkill && handTarget > 0 ? target : handTarget;
+  if (exact && selected < minimum) return undefined;
+
+  // A staged hand card may be valid only with a skill (e.g. a dark card
+  // needing a face-up partner). Never use that partner for a short hand-only batch.
+  const minSize = Math.max(selected, minimum);
+  const maxSize = exact ? minSize : Math.max(minSize, target);
+  for (let size = minSize; size <= maxSize; size++) {
+    const sources = !usesSkill && size < target ? handGroups : groups;
+    const found = find(size, ordinaryRequired, extraCost, sources);
     if (found && required.every(choice => !isRequiredAdditionalPlayCard(s, choice.cardInstanceId) ||
       !playFailure(s, playerId, choice.cardInstanceId, !!choice.faceDown, true, true, false, found.length > 0))) return found;
-    return undefined;
-  }
-  // User cost exception: only an otherwise legal but unaffordable mandatory hand batch may be reduced.
-  // Re-run the same maximum-batch search without mandatory inclusion; zero-cost face-down options remain legal.
-  if (mandatory.length) {
-    for (let target = Math.min(allowance, groups.length); target > 0; target--) {
-      if (find(target, [], 0, Infinity)) {
-        return regularAttackPlan(s, playerId, required, exact, { ...planContext, mandatory: [] });
-      }
-    }
   }
   return undefined;
 }
