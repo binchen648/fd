@@ -13,11 +13,13 @@ export function V3Zone2CollapsiblePanel({
   availableActions,
   onInspect,
   onExecuteAction,
+  registerTacticControl,
 }: {
   cards: readonly InspectableCard[];
   availableActions: readonly ClientAvailableAction[];
   onInspect: (card: InspectableCard) => void;
   onExecuteAction?: (action: ClientAvailableAction) => void;
+  registerTacticControl?: (action: ClientAvailableAction, button: HTMLButtonElement | null) => void;
 }) {
   if (cards.length === 0) {
     return (
@@ -82,6 +84,7 @@ export function V3Zone2CollapsiblePanel({
                       key={act.actionId}
                       type="button"
                       className="v3-f05d-zone2-act-btn"
+                    ref={node => registerTacticControl?.(act, node)}
                       onClick={() => onExecuteAction(act)}
                     >
                       {act.abilityLabel ?? act.label}

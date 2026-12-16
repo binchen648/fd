@@ -1,3 +1,4 @@
+import { scrollBehaviorFor } from '../TableAccess';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 export interface HandLayoutMetrics {
@@ -8,14 +9,14 @@ export interface HandLayoutMetrics {
   isScrollDegraded: boolean;
 }
 
-const MIN_RELIABLE_CLICK_STEP_PX = 36;
+const MIN_RELIABLE_CLICK_STEP_PX = 46;
 
 /**
  * D1-04: Four-tier width-driven dynamic hand layout calculator:
  *   1. Spacious: 10px gap, 0 overlap.
  *   2. Tight: shrinks gap smoothly down to 2px.
- *   3. Dynamic overlap: negative margin-left down to >= 36px reliable clickable strip per card.
- *   4. Extreme crowding degradation: locks step at 36px and enables local horizontal scroll + step arrows
+ *   3. Dynamic overlap: negative margin-left down to >= 46px reliable clickable strip per card.
+ *   4. Extreme crowding degradation: locks step at 46px and enables local horizontal scroll + step arrows
  *      so zero cards are ever clipped or unclickable.
  */
 export function computeDynamicHandLayout(
@@ -39,9 +40,9 @@ export function computeDynamicHandLayout(
   }
 
   const neededStep = (usable - baseCardWidth) / (cardCount - 1);
-  const minStep = cardCount >= 11 ? MIN_RELIABLE_CLICK_STEP_PX : 46;
+  const minStep = MIN_RELIABLE_CLICK_STEP_PX;
   if (neededStep >= minStep) {
-    const overlapPx = Math.floor(baseCardWidth - neededStep);
+    const overlapPx = Math.ceil(baseCardWidth - neededStep);
     return { cardWidth: baseCardWidth, overlapPx, gapPx: 0, isScrollDegraded: false };
   }
 
@@ -55,7 +56,7 @@ export function computeDynamicHandLayout(
  */
 export function V3DynamicHandFan({
   cardCount,
-  baseCardWidth = 98,
+  baseCardWidth,
   children,
 }: {
   cardCount: number;
@@ -65,6 +66,7 @@ export function V3DynamicHandFan({
   const hostRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const [width, setWidth] = useState<number>(640);
+  const [tokenWidth, setTokenWidth] = useState(98);
 
   useEffect(() => {
     const el = hostRef.current;
@@ -72,6 +74,8 @@ export function V3DynamicHandFan({
     const update = () => {
       const w = el.clientWidth;
       if (w > 0) setWidth(w);
+      const token = Number.parseFloat(getComputedStyle(el).getPropertyValue('--v3-hand-w'));
+      if (token > 0) setTokenWidth(token);
     };
     update();
 
@@ -84,13 +88,13 @@ export function V3DynamicHandFan({
     return () => window.removeEventListener('resize', update);
   }, []);
 
-  const metrics = computeDynamicHandLayout(width, cardCount, baseCardWidth);
+  const metrics = computeDynamicHandLayout(width, cardCount, baseCardWidth ?? tokenWidth);
 
   const stepScroll = (delta: number) => {
     const el = scrollRef.current;
     if (!el) return;
     if (typeof el.scrollBy === 'function') {
-      el.scrollBy({ left: delta, behavior: 'smooth' });
+      el.scrollBy({ left: delta, behavior: scrollBehaviorFor(el) });
     } else {
       el.scrollLeft += delta;
     }

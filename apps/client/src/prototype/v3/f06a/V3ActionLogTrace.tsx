@@ -1,3 +1,4 @@
+import { journalLabels, phaseTitle, type JournalCategory } from './battle-journal';
 import { useMemo, useState } from 'react';
 import type { InspectableCard } from '../../../state/playtest-fixture-loader';
 import type {
@@ -18,6 +19,7 @@ import { V3InlineSettlementCard } from './V3InlineSettlementCard';
 export function V3ActionLogTrace({
   logs,
   passiveLogs,
+  recentEffects = [],
   battleRecords,
   roundSummaries,
   freshLogIds,
@@ -25,6 +27,7 @@ export function V3ActionLogTrace({
   onTraceLocate,
 }: {
   logs: readonly F06ATraceableLogEntry[];
+  recentEffects?: readonly F06ATraceableLogEntry[];
   passiveLogs: readonly F06ATraceableLogEntry[];
   battleRecords: readonly F06ABattleSettlementRecord[];
   roundSummaries: readonly F06ARoundSummaryRecord[];
@@ -59,6 +62,59 @@ export function V3ActionLogTrace({
         : logs.filter((l) => l.round === roundFilter);
     return [...list].reverse();
   }, [logs, roundFilter]);
+
+  const [category, setCategory] = useState<JournalCategory | 'all'>('all');
+  const accepts = (entry: F06ATraceableLogEntry) => category === 'all' || category === entry.category;
+  const recent = roundFilter === 'all' ? recentEffects.filter(accepts) : [];
+  const history = filteredLogs.filter(accepts);
+  const passives = passiveLogs.filter(entry => (roundFilter === 'all' || entry.round === roundFilter) && accepts(entry));
+  const showBattles = category === 'all' || category === 'battle';
+
+  const row = (entry: F06ATraceableLogEntry) => {
+    const phase = phaseTitle(entry.phase);
+    const places = entry.locations ?? (entry.locationLabel && entry.locationId
+      ? [{id:entry.locationId,label:entry.locationLabel}] : []);
+    const hasLinks = entry.sourceCard || entry.affectedCards?.length || places.length || entry.targets?.length;
+    return (
+      <li key={entry.id}
+        className={`v3-log-item v3-f06a-log-item ${freshLogIds.has(entry.id) ? 'fd-vfx-log-new' : ''}`}
+        data-log-fresh={freshLogIds.has(entry.id) ? 'true' : 'false'}
+        data-category={entry.category}
+        data-f06a-log-id={entry.id}>
+        <div className="v3-log-item__body">
+          <div className="v3-f06a-log-meta">
+            {entry.round !== undefined && <span className="v3-f06a-log-round">R{entry.round}</span>}
+            {phase && <span>{phase}</span>}
+            {entry.actorLabel && entry.actorPlayerId && (
+              <button type="button" className="v3-log-item__actor"
+                aria-label={'定位：' + entry.actorLabel}
+                onClick={() => onTraceLocate({playerId:entry.actorPlayerId})}>{entry.actorLabel}</button>
+            )}
+            {entry.deltaSummary && <span className="v3-f06a-log-delta">{entry.deltaSummary}</span>}
+          </div>
+          <p className="v3-log-item__summary">{entry.message}</p>
+          {hasLinks ? (
+            <div className="v3-f06a-log-chips">
+              {entry.sourceCard && <button type="button" className="v3-f06a-trace-chip is-card"
+                onClick={() => onInspectCard(entry.sourceCard!)}>来源：{entry.sourceCard.name}</button>}
+              {entry.affectedCards?.map(card => (
+                <button key={card.instanceId} type="button" className="v3-f06a-trace-chip is-card"
+                  onClick={() => onInspectCard(card)}>涉及：{card.name}</button>
+              ))}
+              {entry.targets?.map(target => (
+                <button key={target.id} type="button" className="v3-f06a-trace-chip"
+                  onClick={() => onTraceLocate({playerId:target.id})}>对象：{target.label}</button>
+              ))}
+              {places.map(place => (
+                <button key={place.id} type="button" className="v3-f06a-trace-chip is-loc"
+                  onClick={() => onTraceLocate({locationId:place.id})}>地点：{place.label}</button>
+              ))}
+            </div>
+          ) : null}
+        </div>
+      </li>
+    );
+  };
 
   return (
     <div className="v3-f06a-log-root" aria-label="实时对局行动与被动日志">
@@ -99,6 +155,20 @@ export function V3ActionLogTrace({
         )}
       </div>
 
+      <div className="v3-journal-filter">
+        <span>{roundFilter === 'all' ? '近期战报' : '本回合记录'} · {history.length} 条</span>
+        <select aria-label="按内容筛选战报" value={category}
+          onChange={event => setCategory(event.target.value as JournalCategory | 'all')}>
+          <option value="all">全部内容</option>
+          {Object.entries(journalLabels).map(([key,label]) => <option key={key} value={key}>{label}</option>)}
+        </select>
+      </div>
+      {recent.length > 0 && (
+        <details className="v3-journal-recent">
+          <summary>近期效果 · {recent.length}</summary>
+          <ol className="v3-right-log__list" aria-label="近期效果记录">{recent.map(row)}</ol>
+        </details>
+      )}
       {summaryOpen && activeSummary && (
         <section
           className="v3-f06a-round-summary"
@@ -137,7 +207,7 @@ export function V3ActionLogTrace({
       )}
 
       {/* A3: Authoritative Battle Settlement Records (Expandable inline) */}
-      {filteredBattles.length > 0 && (
+      {showBattles && filteredBattles.length > 0 && (
         <div className="v3-f06a-settle-group" aria-label="已结算战斗记录">
           {filteredBattles.map((rec) => (
             <V3InlineSettlementCard
@@ -151,10 +221,10 @@ export function V3ActionLogTrace({
       )}
 
       {/* Passive trigger strip */}
-      {passiveLogs.length > 0 && (
+      {passives.length > 0 && (
         <div className="v3-passive-strip" aria-label="权威被动触发记录">
-          <span className="v3-passive-strip__title">⚡ Runtime 自动被动触发</span>
-          {passiveLogs.slice(-3).map((entry) => (
+          <span className="v3-passive-strip__title">被动触发</span>
+          {passives.slice(-3).map((entry) => (
             <div key={entry.id} className="v3-passive-strip__item">
               {entry.message}
             </div>
@@ -162,72 +232,9 @@ export function V3ActionLogTrace({
         </div>
       )}
 
-      {/* A5: Structured Traceable Action Log */}
-      <ol className="v3-right-log__list">
-        {filteredLogs.map((entry) => {
-          const isTraceable = Boolean(
-            entry.sourceCard || entry.locationId || entry.actorPlayerId || entry.targetPlayerIds?.length,
-          );
-          return (
-            <li
-              key={entry.id}
-              className={`v3-log-item v3-f06a-log-item ${freshLogIds.has(entry.id) ? 'fd-vfx-log-new' : ''} ${isTraceable ? 'is-traceable' : ''}`}
-              data-log-fresh={freshLogIds.has(entry.id) ? 'true' : 'false'}
-              data-f06a-log-id={entry.id}
-              onClick={() => {
-                if (entry.locationId) {
-                  onTraceLocate({ locationId: entry.locationId });
-                } else if (entry.targetPlayerIds?.[0]) {
-                  onTraceLocate({ playerId: entry.targetPlayerIds[0] });
-                } else if (entry.actorPlayerId) {
-                  onTraceLocate({ playerId: entry.actorPlayerId });
-                }
-              }}
-            >
-              <div className="v3-log-item__body">
-                <div className="v3-f06a-log-meta">
-                  {entry.round !== undefined && (
-                    <span className="v3-f06a-log-round">R{entry.round}</span>
-                  )}
-                  <span className="v3-log-item__actor">{entry.actorLabel ?? entry.type}</span>
-                  {entry.deltaSummary && (
-                    <span className="v3-f06a-log-delta">{entry.deltaSummary}</span>
-                  )}
-                </div>
-                <p className="v3-log-item__summary">{entry.message}</p>
-                {(entry.sourceCard || entry.locationLabel) && (
-                  <div className="v3-f06a-log-chips">
-                    {entry.sourceCard && (
-                      <button
-                        type="button"
-                        className="v3-f06a-trace-chip is-card"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onInspectCard(entry.sourceCard!);
-                        }}
-                      >
-                        来源：{entry.sourceCard.name}
-                      </button>
-                    )}
-                    {entry.locationLabel && entry.locationId && (
-                      <button
-                        type="button"
-                        className="v3-f06a-trace-chip is-loc"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onTraceLocate({ locationId: entry.locationId });
-                        }}
-                      >
-                        地点：{entry.locationLabel}
-                      </button>
-                    )}
-                  </div>
-                )}
-              </div>
-            </li>
-          );
-        })}
-      </ol>
+      {history.length > 0 ? (
+        <ol className="v3-right-log__list" aria-label="近期行动记录">{history.map(row)}</ol>
+      ) : <p className="v3-f06a-muted">当前筛选下没有行动记录。</p>}
     </div>
   );
 }

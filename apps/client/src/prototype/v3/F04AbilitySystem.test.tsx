@@ -1,5 +1,9 @@
+import { RemoteMatchRoomClient, type RemoteRoomListener } from '../../state/match-room-client';
+import { projectSevenAuthoringSessionFixture } from '../../state/seven-authoring-smoke-fixture';
+import { resolveDropChoices } from './live-attack-workspace';
+import { routeTableActions } from './table-action-owners';
 import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { createMatchRoom } from '@fd/rules/match-room';
 import {
   advanceAbilityPhase,
@@ -732,4 +736,396 @@ describe('F04 Ability System — Real A-Track Runtime & UI Integration (T01 ~ T1
     expect(res.ok).toBe(true);
     expect(state.players.find((p) => p.id === 'p2')!.mana).toBe(p2Before + 1);
   });
+});
+
+
+describe('P0-A · one submission owner per projected command', () => {
+  const base = {
+    viewer: 'p1', skillCards: new Set(['skill']), specialCards: new Set(['beast']),
+    residualCards: new Set(['stay']), windows: [], actions: [],
+  };
+  const action = (cmd: NonNullable<ClientAvailableAction['backendCommand']>, label = '发动'): ClientAvailableAction =>
+    ({ actionId: 'same-adapter-index', ownerPlayerId: 'p1', label, kind: 'respond', backendCommand: cmd });
+  const activate = (cardInstanceId: string, abilityId: string) =>
+    action({ type: 'activate_ability', cardInstanceId, abilityId });
+  const spell = action({ type: 'resolve_response', windowId: 'w1', cardInstanceId: 'skill', abilityId: 'reply' }, '响应');
+  const decline = action({ type: 'decline_this_window', windowId: 'w1' }, '放弃响应');
+  const response: ClientInteractionWindow = {
+    kind: 'response', id: 'w1', title: '响应窗口', controllerId: 'p1',
+    actions: [{ ...spell, actionId: 'w1:0' }, { ...decline, actionId: 'w1:1' }],
+    candidates: [{ id: 'skill:reply', label: '还击', kind: 'option' }],
+  };
+  const renderPanel = (r: ReturnType<typeof routeTableActions>, send = vi.fn()) =>
+    render(<V3PhaseAbilityPanel phaseLabel="行动阶段" availableActions={r.phase} interactionWindows={r.windows}
+      cardsById={new Map()} cardZoneLabelById={new Map()} onDispatchAction={send} onInspectCard={vi.fn()} />);
+
+  it('routes the response and decline once, never to a peer, spectator, or obsolete window', () => {
+    const input = { ...base, windows: [response], actions: [spell, decline], responseId: 'w1' };
+    const owners = routeTableActions(input);
+    expect(owners.phase).toEqual([]);
+    expect(owners.skills).toEqual([]);
+    const send = vi.fn();
+    const { container } = renderPanel(owners, send);
+    expect(container.querySelectorAll('[data-table-submit]')).toHaveLength(2);
+    expect(container.querySelectorAll('.v3-cand-chip')).toHaveLength(0);
+    fireEvent.click(screen.getByRole('button', { name: '响应 · 还击' }));
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send.mock.calls[0]![0].backendCommand).toEqual(spell.backendCommand);
+    for (const override of [{ viewer: undefined }, { viewer: 'p2' }, { responseId: 'w2' },
+      { windows: [{ ...response, controllerId: 'p2' }] }]) {
+      expect(Object.values(routeTableActions({ ...input, ...override })).flat()).toHaveLength(0);
+    }
+  });
+
+  it('keeps distinct faces, bids, bindings, ability routes, cards outside the skill zone, and repeat instances', () => {
+    const stage = (faceDown: boolean) => action({ type: 'stage_attack_card', cardInstanceId: 'skill', faceDown });
+    const bid = (terrainBid: number) => action({ type: 'deploy_player', locationId: 'shinto', terrainBid });
+    const bind = (bindingId: string) => action({ type: 'use_ruler_seal_binding', bindingId });
+    const input = { ...base, actions: [stage(true), stage(false), { ...stage(false), actionId: 'copy' },
+      bid(1), bid(2), bind('a'), bind('b'), activate('skill', 'a'), activate('skill', 'b'),
+      activate('attack', 'a'), activate('beast', 'b'), activate('stay', 'c')] };
+    const r = routeTableActions(input);
+    expect(r.skills).toHaveLength(4);
+    expect(r.standard).toEqual([bid(1), bid(2)]);
+    expect(r.phase).toEqual([bind('a'), bind('b'), activate('attack', 'a')]);
+    expect(r.special).toHaveLength(1);
+    expect(r.residual).toHaveLength(1);
+  });
+
+  it('keeps every variable editor and other legal routes when payment is an optional mirror', () => {
+    const variable = (abilityId: string) => action({ type: 'activate_ability', cardInstanceId: 'skill',
+      abilityId, variableCosts: [{ name: 'X', min: 0, max: 4 }] }, abilityId);
+    const payment: ClientInteractionWindow = { id: 'pay', kind: 'payment', title: '支付', controllerId: 'p1',
+      actions: [{ ...variable('首项'), actionId: 'pay:0' }] };
+    const r = routeTableActions({ ...base, windows: [payment], actions: [
+      variable('首项'), variable('次项'), activate('skill', 'free'), action({ type: 'skip_normal_move' })] });
+    expect(r.windows).toHaveLength(0);
+    expect(r.standard).toHaveLength(1);
+    expect(r.skills).toEqual([activate('skill', 'free')]);
+    const send = vi.fn();
+    renderPanel(r, send);
+    const fields = screen.getAllByRole('spinbutton');
+    expect(fields).toHaveLength(2);
+    fireEvent.change(fields[1]!, { target: { value: '3' } });
+    expect(fields[0]).toHaveValue(0);
+    fireEvent.click(screen.getByRole('button', { name: /次项/ }));
+    expect(send.mock.calls[0]![0].backendCommand).toMatchObject({ abilityId: '次项', variables: { X: 3 } });
+  });
+
+  it('submits an explicit empty selection once, never an inferred decline', () => {
+    const choose = action({ type: 'choose_target', decisionId: 'd', selectedIds: [] }, '确认选择');
+    const target: ClientInteractionWindow = { id: 'd', title: '选牌', kind: 'target', controllerId: 'p1',
+      min: 0, max: 1, actions: [choose], candidates: [{ id: 'c', label: '攻击牌', kind: 'card' }] };
+    const r = routeTableActions({ ...base, decisionId: 'd', windows: [target], actions: [
+      action({ type: 'choose_target', decisionId: 'd', selectedIds: ['c'] })] });
+    const send = vi.fn();
+    const { container } = renderPanel(r, send);
+    expect(container.querySelectorAll('[data-table-submit]')).toHaveLength(1);
+    expect(screen.queryByText('不发动')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '确认空选' }));
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send.mock.calls[0]![0].backendCommand).toEqual(choose.backendCommand);
+  });
+});
+
+
+describe('P0-A · live table guard and face selection', () => {
+  function roomAndView() {
+    const room = createMatchRoom({ seed: 20260905, hostClientId: 'host', hostName: '房主' });
+    room.selectSeat('host', 1);
+    room.manageBotSeat('host', 'fill_all');
+    room.startMatch('host');
+    const view = structuredClone(room.getProjection('host'));
+    const match = view.match!;
+    match.priorityPlayerId = view.viewer.playerId!;
+    match.phase = 'preparation';
+    match.interactionWindows = [];
+    match.directives = [];
+    match.view.legalActions = [];
+    delete match.view.waitingLabel;
+    delete match.view.pendingDecision;
+    delete match.view.responseWindow;
+    delete match.pendingReveal;
+    return { room, view, match };
+  }
+
+  function renderRemote(view: ReturnType<typeof roomAndView>['view']) {
+    const client = new RemoteMatchRoomClient({ clientId: 'host', reconnectToken: '', roomId: view.roomId,
+      httpBaseUrl: '', wsBaseUrl: '' });
+    client.connected = true;
+    client.projection = view;
+    const send = vi.spyOn(client, 'send').mockImplementation(() => {});
+    let receive!: RemoteRoomListener;
+    vi.spyOn(client, 'subscribe').mockImplementation(listener => { receive = listener; return () => {}; });
+    const table = render(<V3LiveRuntimeTable remoteProjection={view} remoteClient={client} />);
+    const project = (next: typeof view) => {
+      client.projection = next;
+      act(() => receive({ type: 'server:projection', roomId: next.roomId, version: 2, projection: next }));
+      table.rerender(<V3LiveRuntimeTable remoteProjection={next} remoteClient={client} />);
+    };
+    const reject = (requestId: string) => act(() => receive({
+      type: 'server:error', requestId, roomId: view.roomId, code: 'command_failed', message: '牌桌已更新',
+    }));
+    return { ...table, client, send, project, reject };
+  }
+
+  it('keeps actor-owned actions on a non-priority local view and rejects the wrong owner', () => {
+    const { room, match } = roomAndView();
+    const session = room.session!;
+    match.priorityPlayerId = 'p2';
+    match.view.legalActions = [{ type: 'activate_ability', cardInstanceId: 'c', abilityId: 'off-priority' }];
+    vi.spyOn(session, 'projectToClientState').mockReturnValue(match);
+    const fixture = projectSevenAuthoringSessionFixture(session, 'p1');
+    expect(fixture.match.priorityPlayerId).toBe('p2');
+    expect(fixture.availableActions[0]?.ownerPlayerId).toBe('p1');
+    const input = { viewer: 'p1', actions: fixture.availableActions, windows: [],
+      skillCards: new Set<string>(), specialCards: new Set<string>(), residualCards: new Set<string>() };
+    expect(routeTableActions(input).phase).toHaveLength(1);
+    expect(routeTableActions({ ...input, viewer: 'p2' }).phase).toHaveLength(0);
+  });
+
+  it('keeps keyboard focus in the hand menu and inspector, restores the card and never plays it', () => {
+    const { view } = roomAndView();
+    const { container, send } = renderRemote(view);
+    const hand = container.querySelector<HTMLButtonElement>('.v3-hand-card')!;
+    hand.focus();
+    fireEvent.click(hand);
+    const inspect = screen.getByRole('menuitem', {name:'检视卡牌'});
+    expect(inspect).toHaveFocus();
+    fireEvent.keyDown(inspect, {key:'Escape'});
+    expect(hand).toHaveFocus();
+    fireEvent.click(hand);
+    fireEvent.click(screen.getByRole('menuitem', {name:'检视卡牌'}));
+    const close = screen.getByRole('button', {name:'关闭卡牌检视'});
+    const rules = screen.getByRole('region', {name:'卡牌说明'});
+    expect(close).toHaveFocus();
+    fireEvent.keyDown(close, {key:'Tab', shiftKey:true});
+    expect(rules).toHaveFocus();
+    fireEvent.keyDown(rules, {key:'Tab'});
+    expect(close).toHaveFocus();
+    fireEvent.keyDown(close, {key:'Escape'});
+    expect(hand).toHaveFocus();
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('honours OS motion changes independently of manual preference and leaves the guide readable', () => {
+    const change = new EventTarget();
+    let reduce = true;
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      get matches() { return query.includes('prefers-reduced-motion') && reduce; },
+      addEventListener: change.addEventListener.bind(change),
+      removeEventListener: change.removeEventListener.bind(change),
+    }));
+    try {
+      const {view} = roomAndView();
+      view.match!.view.waitingLabel = '等待其他玩家';
+      const {container, unmount} = renderRemote(view);
+      const root = container.querySelector('.v3-table-root')!;
+      expect(root).toHaveAttribute('data-motion','off');
+      expect(container.querySelector('.table-guide strong[role=status]')).toHaveTextContent('对手正在抉择');
+      act(() => { reduce = false; change.dispatchEvent(new Event('change')); });
+      expect(root).toHaveAttribute('data-motion','on');
+      const toggle = screen.getByRole('button', {name:'减少动态'});
+      fireEvent.click(toggle);
+      expect(toggle).toHaveAttribute('aria-pressed','true');
+      expect(root).toHaveAttribute('data-motion','off');
+      fireEvent.click(toggle);
+      unmount();
+    } finally { vi.unstubAllGlobals(); }
+  });
+
+  it('presents one button per face, never guesses a declaration, and expires the old popover on revision', () => {
+    const { view, match } = roomAndView();
+    const cardInstanceId = match.view.cards.find(c => c.zone === 'hand' && c.ownerPlayerId === view.viewer.playerId)!.instanceId;
+    match.view.legalActions = [{ type: 'stage_attack_card', cardInstanceId },
+      { type: 'stage_attack_card', cardInstanceId, faceDown: true }];
+    const { container, send, project } = renderRemote(view);
+    const card = () => container.querySelector<HTMLElement>('.v3-hand-card[data-card-id="' + cardInstanceId + '"]')!;
+    fireEvent.click(card());
+    for (const face of ['up', 'down']) {
+      expect(container.querySelectorAll('[data-table-submit="stage_attack_card"][data-table-face="' + face + '"]')).toHaveLength(1);
+    }
+    expect(container.querySelector('.v3-drop-mode-pill')).toBeNull();
+    expect(send).not.toHaveBeenCalled();
+    const next = structuredClone(view);
+    next.match!.view.revision++;
+    next.match!.view.legalActions = ['agility', 'strength'].map(declaredAttribute =>
+      ({ type: 'stage_attack_card' as const, cardInstanceId, declaredAttribute }));
+    project(next);
+    expect(container.querySelector('.v3-card-mode-popover')).toBeNull();
+    fireEvent.click(card());
+    expect(send).not.toHaveBeenCalled();
+    const choices: ClientAvailableAction[] = next.match!.view.legalActions.map((cmd, i) => ({
+      actionId: String(i), ownerPlayerId: 'p1', kind: 'play_card', label: '', backendCommand: cmd as ClientAvailableAction['backendCommand'],
+    }));
+    expect(resolveDropChoices(choices, cardInstanceId, 'face_up')).toHaveLength(2);
+    expect(resolveDropChoices(choices, cardInstanceId, 'face_down')).toHaveLength(0);
+    fireEvent.click(screen.getByRole('menuitem', { name: '明置暂存 · 力量' }));
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send).toHaveBeenCalledWith(expect.objectContaining({ type: 'client:dispatch_command',
+      expectedRevision: next.match!.view.revision, command: next.match!.view.legalActions[1] }));
+    fireEvent.click(container.querySelector('.v3-f05d-primary-btn.is-end')!);
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it('carries real owner-only play diagnostics onto the live table and never guesses missing reasons', () => {
+    const { room, view, match } = roomAndView();
+    const actor = view.viewer.playerId!;
+    const ownerView = room.session!.projectToClientState(actor).view;
+    const handIds = new Set(ownerView.cards.filter(card => card.zone === 'hand' && card.controllerPlayerId === actor).map(card => card.instanceId));
+    const observed = ownerView.playDiagnostics?.find(d => handIds.has(d.cardInstanceId) &&
+      d.playKind === 'attack' && !d.faceDown && d.reasonCode === 'illegal_timing');
+    expect(observed).toBeDefined();
+    const id = observed!.cardInstanceId;
+    const ownRows = ownerView.playDiagnostics!.filter(d => d.cardInstanceId === id);
+    expect(room.session!.projectToClientState('p2').view.playDiagnostics?.some(d => d.cardInstanceId === id)).toBe(false);
+    expect(room.session!.projectToClientState('spectator:read').view.playDiagnostics).toBeUndefined();
+
+    const local = projectSevenAuthoringSessionFixture(room.session!, actor);
+    expect(local.playDiagnostics?.filter(d => d.cardInstanceId === id)).toEqual(ownRows);
+    const { container, project, send } = renderRemote(view);
+    const card = () => container.querySelector<HTMLButtonElement>('.v3-hand-card[data-card-id="' + id + '"]')!;
+    expect(match.view.playDiagnostics?.filter(d => d.cardInstanceId === id)).toEqual(ownRows);
+    expect(card()).toHaveAccessibleDescription(/通常明置打出（攻击区）：当前时机不能打出/);
+    fireEvent.click(card());
+    const popover = container.querySelector('.v3-card-mode-popover');
+    expect(popover).toHaveTextContent('通常明置打出（攻击区）：当前时机不能打出');
+    expect(popover).toHaveTextContent('通常暗置打出（攻击区）');
+    expect(send).not.toHaveBeenCalled();
+    const legacy = structuredClone(view);
+    legacy.match!.view.revision++;
+    legacy.match!.phase = 'action';
+    legacy.match!.view.players.find(player => player.id === actor)!.mana = 0;
+    delete legacy.match!.view.playDiagnostics;
+    project(legacy);
+    expect(card()).not.toHaveAttribute('aria-description');
+    fireEvent.click(card());
+    expect(container.querySelector('.v3-card-mode-popover')).toHaveTextContent('检视卡牌');
+    expect(container.querySelector('.v3-card-mode-popover')).not.toHaveTextContent(/8 魔力|魔力不足|当前时机不能打出/);
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('unlocks a lost request only on a fresh connection projection without replaying the action', () => {
+    const { view } = roomAndView();
+    const { container, client, send, project, reject } = renderRemote(view);
+    const end = () => fireEvent.click(container.querySelector('.v3-f05d-primary-btn.is-end')!);
+    end();
+    project(structuredClone(view));
+    end();
+    expect(send).toHaveBeenCalledTimes(1);
+    const oldRequestId = send.mock.calls[0]![0].requestId!;
+    vi.spyOn(client, 'connectionGeneration', 'get').mockReturnValue(1);
+    project(structuredClone(view));
+    expect(send).toHaveBeenCalledTimes(1);
+    end();
+    reject(oldRequestId);
+    end();
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(send.mock.calls[1]![0].requestId).not.toBe(oldRequestId);
+  });
+
+  it('ignores same-revision broadcasts and stale errors, unlocks on a matching rejection or directive change', () => {
+    const { view, match } = roomAndView();
+    const { container, send, project, reject } = renderRemote(view);
+    const end = () => fireEvent.click(container.querySelector('.v3-f05d-primary-btn.is-end')!);
+    end();
+    project(structuredClone(view));
+    reject('unrelated');
+    end();
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send.mock.calls[0]![0]).toMatchObject({type: 'client:end_turn', expectedRevision: match.view.revision});
+    const requestId = send.mock.calls[0]![0].requestId!;
+    reject(requestId);
+    expect(screen.getByRole('alert')).toHaveTextContent('无法行动：牌桌已更新');
+    const tactic = screen.getByRole('tab', {name:'战术（阶段能力）'});
+    fireEvent.keyDown(tactic, {key:'ArrowRight'});
+    const logs = screen.getByRole('tab', {name:/行动与被动日志/});
+    expect(logs).toHaveFocus();
+    expect(logs).toHaveAttribute('aria-selected','true');
+    expect(screen.getByRole('alert')).toHaveTextContent('无法行动：牌桌已更新');
+    fireEvent.keyDown(logs, {key:'Home'});
+    expect(tactic).toHaveFocus();
+    fireEvent.click(screen.getByRole('button', {name:'收起右侧面板'}));
+    expect(screen.getByRole('alert')).toHaveTextContent('无法行动：牌桌已更新');
+    fireEvent.click(container.querySelector('.v3-right-log__expand-btn')!);
+    expect(send).toHaveBeenCalledTimes(1);
+    end();
+    reject(requestId);
+    end();
+    expect(send).toHaveBeenCalledTimes(2);
+    const next = structuredClone(view);
+    next.match!.view.revision++;
+    next.match!.view.waitingLabel = '等待主持人裁决';
+    next.match!.directives = [{ id: 'd', label: '裁决', kind: 'host_adjudicated', status: 'pending' }];
+    project(next);
+    expect(container.querySelector('.table-guide')!.textContent).toContain('等待主持人裁决');
+    const directive = screen.getByRole('button', { name: '确认指令' });
+    fireEvent.click(directive);
+    project(structuredClone(next));
+    fireEvent.click(screen.getByRole('button', { name: '确认指令' }));
+    expect(send).toHaveBeenCalledTimes(3);
+    expect(send.mock.calls[2]![0]).toMatchObject({ type: 'client:consume_directive', directiveId: 'd', requestId: expect.any(String) });
+    expect(send.mock.calls[2]![0]).not.toHaveProperty('expectedRevision');
+    const after = structuredClone(next);
+    after.match!.directives[0]!.id = 'd2'; // same visible label, different directive
+    project(after);
+    fireEvent.click(screen.getByRole('button', { name: '确认指令' }));
+    expect(send.mock.calls[3]![0]).toMatchObject({ type: 'client:consume_directive', directiveId: 'd2' });
+    const clear = structuredClone(after);
+    clear.match!.directives = [];
+    delete clear.match!.view.waitingLabel;
+    project(clear);
+    end();
+    expect(send).toHaveBeenCalledTimes(5);
+  });
+});
+
+it('keeps projected off-board and opaque options selectable under the single confirm owner', () => {
+  const send=vi.fn();
+  const choose: ClientAvailableAction={ownerPlayerId:'p1',kind:'respond',actionId:'d:confirm',label:'确认选择',
+    backendCommand:{type:'choose_target',decisionId:'d',selectedIds:[]}};
+  const win: ClientInteractionWindow={id:'d',controllerId:'p1',kind:'target',title:'选择一项',min:1,max:1,
+    candidates:[
+      {id:'miyama_town',kind:'location',label:'深山町'},
+      {id:'off-board-projected',kind:'card',label:'弃牌堆中的已知牌'},
+      {id:'opaque-authorized-option',kind:'option',label:'opaque-authorized-option'},
+      {id:'opaque-fallback',kind:'option',label:'   '},
+      {id:'other-a',kind:'option',label:'相同显示'},
+      {id:'other-b',kind:'option',label:'相同显示'},
+    ],actions:[choose]};
+  const {container}=render(<V3PhaseAbilityPanel phaseLabel="行动阶段" availableActions={[]} interactionWindows={[win]}
+    cardsById={new Map()} cardZoneLabelById={new Map()} onDispatchAction={send} onInspectCard={vi.fn()} />);
+  expect(container.querySelectorAll('.v3-ability-candidates button')).toHaveLength(win.candidates!.length);
+  expect(container.innerHTML).not.toMatch(/off-board-projected|opaque-authorized-option/);
+  const submit=screen.getByRole('button',{name:'确认选择'});
+  expect(submit).toBeDisabled();
+  fireEvent.click(screen.getByRole('button',{name:'弃牌堆中的已知牌'}));
+  expect(screen.getByRole('button',{name:'选项 4'})).toBeInTheDocument();
+  expect(screen.getByRole('button',{name:'相同显示（选项 5）'})).toBeInTheDocument();
+  expect(screen.getByRole('button',{name:'相同显示（选项 6）'})).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button',{name:'选项 3'}));
+  expect(send).not.toHaveBeenCalled();
+  expect(container.querySelectorAll('[data-table-submit="choose_target"]')).toHaveLength(1);
+  fireEvent.click(submit);
+  expect(send).toHaveBeenCalledTimes(1);
+  expect(send.mock.calls[0]![0].backendCommand.selectedIds).toEqual(['opaque-authorized-option']);
+});
+
+
+it('reports a saved and restored local table as status, not as a game action rejection', () => {
+  const key = 'fd.roster-sandbox.match-snapshot.v1';
+  const previous = window.localStorage.getItem(key);
+  try {
+    render(<V3LiveRuntimeTable sandboxMode />);
+    fireEvent.click(screen.getByRole('button', { name: '保存快照' }));
+    expect(window.localStorage.getItem(key)).toBeTruthy();
+    expect(screen.getByText('已保存本地对局快照')).toHaveAttribute('role', 'status');
+    expect(screen.queryByText(/无法行动：已保存本地对局快照/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '回档快照' }));
+    expect(screen.getByText('已回档至本地快照')).toHaveAttribute('role', 'status');
+    expect(screen.queryByText(/无法行动：已回档至本地快照/)).not.toBeInTheDocument();
+  } finally {
+    if (previous === null) window.localStorage.removeItem(key);
+    else window.localStorage.setItem(key, previous);
+  }
 });

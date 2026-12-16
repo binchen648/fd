@@ -82,12 +82,19 @@ createRoot(document.getElementById('root')).render(<Screen/>)`
 await vite.listen();
 const browser=await chromium.launch();
 try{
+const submitted=[[],[]];
 const pages=await Promise.all(['observer-interaction','host-interaction'].map(async(clientId,i)=>{
 const p=await browser.newPage({viewport:{width:1600,height:900},recordVideo:{dir:out,size:{width:1600,height:900}}});
 p.on('pageerror',e=>errors.push(e.message));
 p.on('console',m=>{if(m.type()==='error'&&!m.text().includes('Failed to load'))console.log(m.text().slice(0,150))});
 await p.addInitScript(c=>window.connection=c,{wsBaseUrl:'ws://127.0.0.1:'+port,roomId:id,clientId,reconnectToken:room.getIssuedCredential(clientId)});
-p.on('websocket',ws=>ws.on('framereceived',frame=>{const msg=JSON.parse(String(frame.payload));if(msg.type==='server:error')errors.push(msg.message)}));
+p.on('websocket',ws=>{
+  ws.on('framereceived',frame=>{const msg=JSON.parse(String(frame.payload));if(msg.type==='server:error')errors.push(msg.message)});
+  ws.on('framesent',frame=>{
+    const msg=JSON.parse(String(frame.payload));
+    if(msg.type==='client:dispatch_command')submitted[i].push(msg);
+  });
+});
 await p.goto(vite.resolvedUrls.local[0],{waitUntil:'domcontentloaded'});
 await p.waitForSelector('.v3-table-root',{timeout:30000});
 return p}));
@@ -242,29 +249,51 @@ async function capture(tag,revision){
 await capture('start',before.revision);
 if(response)assert.equal(await a.locator('.v3-ability-window__source').count(),0);
 await a.waitForTimeout(700);
+// Count across the whole table, never silently pick the first duplicate.
+async function submitOnce(type, cardId) {
+ const selector='button[data-table-submit="'+type+'"]'+(cardId?'[data-table-submit-card="'+cardId+'"]':'');
+ const control=a.locator(selector);
+ if(cardId && await control.count()===0){
+   const menu=a.locator('[data-f05d-skill-card="'+cardId+'"] [data-f05d-menu-trigger="true"]');
+   if(await menu.count()===1)await menu.click({timeout:4000});
+ }
+ await control.first().waitFor({state:'visible',timeout:4000});
+ assert.equal(await control.count(),1,'unique actor submit: '+selector);
+ assert.equal(await b.locator(selector).count(),0,'no peer submit: '+selector);
+ const revision=(await get(a)).revision;
+ const actorCount=submitted[0].length;
+ const peerCount=submitted[1].length;
+ await control.click({timeout:4000});
+ await Promise.all(pages.map(p=>p.waitForFunction(r=>window.snap.match.view.revision>=r,revision+1,{timeout:6000})));
+ assert.equal((await get(a)).revision,revision+1,'one accepted runtime revision: '+type);
+ assert.equal(submitted[0].length,actorCount+1,'one command was sent: '+type);
+ assert.equal(submitted[0][actorCount].command.type,type);
+ if(cardId)assert.equal(submitted[0][actorCount].command.cardInstanceId,cardId);
+ assert.equal(submitted[1].length,peerCount,'peer did not submit');
+}
 if(chainResponse){
- await a.locator('.v3-ability-card__foot button').filter({hasText:'放弃响应'}).first().click({timeout:4000});
+ await submitOnce('decline_this_window');
  const second=await capture('second-response',before.revision+1);
  assert(second.window);
- await a.locator('.v3-ability-card__foot button').filter({hasText:'发动响应'}).first().click({timeout:4000});
- await a.waitForFunction(r=>window.snap.match.view.revision>=r,before.revision+2,{timeout:6000});
+ await submitOnce('resolve_response');
  const after=await get(a);
  if(after.targets?.length){
    await a.locator('.v3-ability-candidates button').first().click({timeout:3000});
-   await a.getByRole('button',{name:'确认选择',exact:true}).first().click({timeout:3000});
+   await submitOnce('choose_target');
  }
 }else if(response){
- const label=scenario==='decline'?'放弃响应':'发动响应';
- await a.locator('.v3-ability-card__foot button').filter({hasText:label}).first().click({timeout:4000});
+ await submitOnce(scenario==='decline'?'decline_this_window':'resolve_response');
 }else{
- await a.locator('.v3-ability-card').filter({hasText:np?'黄金鹿与暴风夜':'骑乘'}).locator('.v3-ability-card__foot button').click({timeout:4000});
+ const cardId='p2-servant.drake.skill.'+(np?'sc-drake-2':'sc-drake-1');
+ assert(actions().some(action=>action.type==='activate_ability'&&action.cardInstanceId===cardId),'seeded activation must be legal');
+ await submitOnce('activate_ability',cardId);
  const pending=await capture('pending',before.revision+1);
  assert(pending.targets?.length);
  if(np)await a.locator('[data-location-id="shinto"] .v3-loc-card__zh').click({timeout:3000});
  else await a.locator('.v3-ability-candidates button').first().click({timeout:3000});
  await capture('choice',before.revision+1);
  assert.equal(await a.locator('.v3-cand-chip.is-picked').count(),1);
- await a.getByRole('button',{name:'确认选择',exact:true}).first().click({timeout:3000});
+ await submitOnce('choose_target');
 }
 if(chainResponse) await a.waitForFunction(() => !window.snap.match.view.pendingDecision && !window.snap.match.view.responseWindow,{},{timeout:6000});
 const finalRevision=chainResponse?(await get(a)).revision:before.revision+(response?1:2);

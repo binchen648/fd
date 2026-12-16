@@ -608,7 +608,6 @@ export function F06AFixtureShowcase() {
             model={pendingModel}
             onInspectCard={(card) => setInspectedCard(card)}
             onFocusPanel={() => setLastActionNote('已聚焦当前待决面板')}
-            onDecline={(act) => setLastActionNote(`已派发权威命令：${act.label}`)}
           />
 
           <div

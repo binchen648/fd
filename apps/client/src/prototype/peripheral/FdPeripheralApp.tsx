@@ -1,3 +1,4 @@
+import { canOfferEventPool, EventPoolPicker } from './EventPoolPicker';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { AiArchetype, AiSeatConfig } from '@fd/rules/ai';
 import {
@@ -14,6 +15,7 @@ import {
 } from '../../state/match-room-client';
 import { V3LiveRuntimeTable } from '../v3/V3LiveRuntimeTable';
 import { loadCompiledCandidatePool } from '../v3/sandbox/roster-candidate-pool';
+import { useSystemReducedMotion } from '../v3/TableAccess';
 import { PeripheralPhaserStage } from './PeripheralPhaserStage';
 import { PeripheralCodexPage } from './PeripheralCodexPage';
 import { PeripheralSettingsPage } from './PeripheralSettingsPage';
@@ -62,6 +64,8 @@ const AI_ARCHETYPES = { aggressive: '激进', builder: '发育', control: '控�
 export function FdPeripheralApp() {
   const compiled = useMemo(() => loadCompiledCandidatePool(), []);
   const [settings, setSettings] = useState<PeripheralSettings>(() => loadPeripheralSettings());
+  const systemReduceMotion = useSystemReducedMotion();
+  const reduceMotion = systemReduceMotion || settings.reduceMotion;
   const [route, setRoute] = useState<PeripheralRoute>('menu');
   const [previousRoute, setPreviousRoute] = useState<PeripheralRoute>('menu');
   const [transitioning, setTransitioning] = useState(false);
@@ -87,6 +91,42 @@ export function FdPeripheralApp() {
   const [projection, setProjection] = useState<MatchRoomProjection | null>(null);
   const [enteredTable, setEnteredTable] = useState<boolean>(false);
 
+  // A pending selection is display-only. The projection alone selects a pool.
+  const pendingPool = useRef<{ id: string; requestId: string; generation: number } | null>(null);
+  const poolRequestSequence = useRef(0);
+  const [pendingPoolId, setPendingPoolId] = useState<string>();
+  const [poolError, setPoolError] = useState<string>();
+  const clearPoolRequest = useCallback((error?: string) => {
+    pendingPool.current = null;
+    setPendingPoolId(undefined);
+    setPoolError(error);
+  }, []);
+
+  useEffect(() => {
+    if (!pendingPoolId) return;
+    const timer = window.setTimeout(() => {
+      clearPoolRequest('房间未确认此次选择，请检查连接后重试。');
+    }, 6000);
+    return () => window.clearTimeout(timer);
+  }, [pendingPoolId, clearPoolRequest]);
+
+  // A broadcast for a different seat is not confirmation of our pick.
+  const draftRequest = useRef<{ requestId: string; stage: 'pick_master' | 'pick_servant'; generation: number } | null>(null);
+  const draftSequence = useRef(0);
+  const [pendingPick, setPendingPick] = useState<string>();
+  const clearPick = useCallback((message: string | null = null) => {
+    draftRequest.current = null;
+    setPendingPick(undefined);
+    setLobbyNotice(message);
+  }, []);
+  useEffect(() => {
+    if (!pendingPick) return;
+    const timer = window.setTimeout(() => {
+      if (draftRequest.current?.requestId === pendingPick) clearPick('还没收到锁定结果，请确认连接后重试。');
+    }, 6000);
+    return () => window.clearTimeout(timer);
+  }, [pendingPick, clearPick]);
+
   // P8 Global Error & Confirm Modals
   const [globalError, setGlobalError] = useState<PeripheralGlobalErrorKind>(null);
   const [confirmModal, setConfirmModal] = useState<{
@@ -107,7 +147,9 @@ export function FdPeripheralApp() {
     setActiveMode(null);
     setProjection(null);
     setEnteredTable(false);
-  }, []);
+    clearPick();
+    clearPoolRequest();
+  }, [clearPick, clearPoolRequest]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -121,7 +163,7 @@ export function FdPeripheralApp() {
     (next: PeripheralRoute) => {
       if (next === route) return;
       setPreviousRoute(route);
-      if (settings.reduceMotion) {
+      if (reduceMotion) {
         setRoute(next);
         return;
       }
@@ -131,19 +173,26 @@ export function FdPeripheralApp() {
         window.setTimeout(() => setTransitioning(false), 160);
       }, 140);
     },
-    [route, settings.reduceMotion],
+    [route, reduceMotion],
   );
 
+  // Slow requests can span several polling intervals. Only already-applied
+  // responses or a change in endpoint/route should invalidate an older one.
+  const roomListSequence = useRef(0);
+  const roomListApplied = useRef(0);
   // Fetch real public rooms from GET /rooms when viewing Lobby in remote mode
   const refreshRemoteRooms = useCallback(async () => {
     if (lobbyMode !== 'remote_7p') return;
+    const sequence = ++roomListSequence.current;
     try {
       const rooms = await listRemoteRooms(remoteServerUrl);
-      if (!mountedRef.current) return;
+      if (!mountedRef.current || sequence <= roomListApplied.current) return;
+      roomListApplied.current = sequence;
       setRemoteRooms(rooms);
       setServerReachable('online');
     } catch {
-      if (!mountedRef.current) return;
+      if (!mountedRef.current || sequence <= roomListApplied.current) return;
+      roomListApplied.current = sequence;
       setRemoteRooms([]);
       setServerReachable('offline');
     }
@@ -151,11 +200,16 @@ export function FdPeripheralApp() {
 
   useEffect(() => {
     if (route !== 'lobby' || lobbyMode !== 'remote_7p') return undefined;
+    setRemoteRooms([]);
+    setServerReachable('checking');
     void refreshRemoteRooms();
     const timer = window.setInterval(() => {
       void refreshRemoteRooms();
     }, 3000);
-    return () => window.clearInterval(timer);
+    return () => {
+      roomListApplied.current = roomListSequence.current;
+      window.clearInterval(timer);
+    };
   }, [route, lobbyMode, refreshRemoteRooms]);
 
   // Synchronize route with authoritative room status (lobby -> draft -> loading -> playing)
@@ -166,7 +220,10 @@ export function FdPeripheralApp() {
     } else if (projection.status === 'draft') {
       const myStage = projection.draft?.myDraft?.stage;
       if (myStage === 'pick_master' || myStage === 'pick_servant') {
-        if (route !== 'draft') setRoute('draft');
+        if (route !== 'draft') {
+          setLobbyNotice(null);
+          setRoute('draft');
+        }
       } else {
         if (route !== 'loading') setRoute('loading');
       }
@@ -202,21 +259,44 @@ export function FdPeripheralApp() {
         clientId,
         reconnectToken,
       });
+      clearPoolRequest();
+      clearPick();
       client.subscribe((msg) => {
+        if (remoteClientRef.current !== client) return;
+        const pending = pendingPool.current;
         if (msg.type === 'server:projection') {
+          if (msg.projection.roomId !== roomId || msg.projection.viewer.clientId !== clientId) return;
+          const pick = draftRequest.current;
+          if (pick && msg.projection.draft?.myDraft?.stage !== pick.stage) clearPick();
+          else if (pick && client.connectionGeneration !== pick.generation) clearPick('已重新连接，请重新确认选择。');
           setProjection(msg.projection);
+          if (pending) {
+            const next = msg.projection.eventPool;
+            if (next?.selectedId === pending.id) clearPoolRequest();
+            else if (msg.projection.status !== 'lobby' || !next?.editable) {
+              clearPoolRequest('房间设置已锁定，未应用此次选择。');
+            } else if (client.connectionGeneration !== pending.generation) {
+              clearPoolRequest('重新连接后未确认此次选择，请重试。');
+            }
+          }
         } else if (msg.type === 'server:error') {
-          setLobbyNotice(`服务端提示：${msg.message}`);
+          if (msg.requestId?.startsWith('draft-pick-')) {
+            if (msg.requestId === draftRequest.current?.requestId) clearPick('未能锁定，请重新选择。');
+          } else if (pending && msg.requestId === pending.requestId) {
+            clearPoolRequest('房间未接受此次选择，请重试。');
+          } else if (!msg.requestId?.startsWith('event-pool-')) {
+            setLobbyNotice(`服务端提示：${msg.message}`);
+          }
         }
       });
-      client.connect();
       remoteClientRef.current = client;
+      client.connect();
       localRoomRef.current = null;
       setActiveMode('remote_7p');
       setEnteredTable(false);
       setProjection(initialProjection);
     },
-    [remoteServerUrl],
+    [remoteServerUrl, clearPoolRequest, clearPick],
   );
 
   // Create real room (either real remote POST /rooms or real local MatchRoom with emptySeats: true)
@@ -248,7 +328,7 @@ export function FdPeripheralApp() {
       return;
     }
 
-    setLoadingLabel('正在连接联机服务器并创建真实七人房间…');
+    setLoadingLabel('正在创建房间…');
     try {
       const hostClientId = `host-${Math.random().toString(36).slice(2, 8)}`;
       const roomId = `FD-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
@@ -261,7 +341,7 @@ export function FdPeripheralApp() {
       });
       setLoadingLabel(null);
       attachRemoteSocket(res.roomId, res.clientId, res.reconnectToken, res.projection);
-      setLobbyNotice(`已创建联机房间 ${res.roomId}，可复制房间号邀请其他玩家加入。`);
+      setLobbyNotice(null);
       navigate('room_prep');
     } catch {
       setLoadingLabel(null);
@@ -296,7 +376,7 @@ export function FdPeripheralApp() {
       });
       setLoadingLabel(null);
       attachRemoteSocket(res.roomId, res.clientId, res.reconnectToken, res.projection);
-      setLobbyNotice(`已加入房间 ${res.roomId}，请点击空席落座并准备。`);
+      setLobbyNotice(null);
       navigate('room_prep');
     } catch (err) {
       setLoadingLabel(null);
@@ -322,9 +402,14 @@ export function FdPeripheralApp() {
       servantId?: string;
       servantChoiceCount?: number;
     }) => {
+      if (action.type === 'start_draft' && pendingPool.current) return;
       setLobbyNotice(null);
       if (activeMode === 'remote_7p' && remoteClientRef.current) {
         const rc = remoteClientRef.current;
+        if (!rc.connected) {
+          setLobbyNotice('尚未连接到房间，请稍后重试。');
+          return;
+        }
         if (action.type === 'select_seat' && action.seat) rc.send({ type: 'client:select_seat', seat: action.seat });
         else if (action.type === 'leave_seat') rc.send({ type: 'client:leave_seat' });
         else if (action.type === 'set_ready') rc.send({ type: 'client:set_ready', ready: Boolean(action.ready) });
@@ -343,10 +428,16 @@ export function FdPeripheralApp() {
             servantChoiceCount: action.servantChoiceCount ?? servantChoiceCount,
             durationMs: 90_000,
           });
-        } else if (action.type === 'pick_master' && action.masterId) {
-          rc.send({ type: 'client:draft_pick_master', masterId: action.masterId });
-        } else if (action.type === 'pick_servant' && action.servantId) {
-          rc.send({ type: 'client:draft_pick_servant', servantId: action.servantId });
+        } else if (action.type === 'pick_master' || action.type === 'pick_servant') {
+          if (draftRequest.current || rc.projection?.draft?.myDraft?.stage !== action.type) return;
+          const requestId = 'draft-pick-' + (++draftSequence.current);
+          draftRequest.current = { requestId, stage: action.type, generation: rc.connectionGeneration };
+          setPendingPick(requestId);
+          if (action.type === 'pick_master' && action.masterId) {
+            rc.send({ type: 'client:draft_pick_master', requestId, masterId: action.masterId });
+          } else if (action.type === 'pick_servant' && action.servantId) {
+            rc.send({ type: 'client:draft_pick_servant', requestId, servantId: action.servantId });
+          } else clearPick('请选择一张候选卡。');
         }
         return;
       }
@@ -378,8 +469,36 @@ export function FdPeripheralApp() {
         setLobbyNotice(err instanceof Error ? err.message : '操作失败');
       }
     },
-    [activeMode, servantChoiceCount],
+    [activeMode, servantChoiceCount, clearPick],
   );
+
+  const selectEventPool = (id: string) => {
+    if (!projection?.viewer.isHost || projection.status !== 'lobby' || !projection.eventPool?.editable ||
+        pendingPool.current || !canOfferEventPool(projection.eventPool, id) ||
+        projection.eventPool.selectedId === id) return;
+    setPoolError(undefined);
+    if (activeMode === 'remote_7p') {
+      const client = remoteClientRef.current;
+      if (!client?.connected) {
+        setPoolError('房间连接尚未就绪，请稍后重试。');
+        return;
+      }
+      const requestId = 'event-pool-' + (++poolRequestSequence.current);
+      pendingPool.current = { id, requestId, generation: client.connectionGeneration };
+      setPendingPoolId(id);
+      client.send({ type: 'client:select_event_pool', requestId, eventPoolId: id });
+      return;
+    }
+
+    const room = localRoomRef.current;
+    if (!room) return;
+    try {
+      room.selectEventPool(room.hostClientId, id);
+      setProjection(room.getProjection(room.hostClientId));
+    } catch {
+      setPoolError('房间未接受此次选择，请重试。');
+    }
+  };
 
   const handleEnterLiveMatch = useCallback(() => {
     setEnteredTable(true);
@@ -533,21 +652,24 @@ export function FdPeripheralApp() {
   const mySeat = projection?.seats.find((s) => s.clientId === projection.viewer.clientId);
   const occupiedCount = projection ? projection.seats.filter((s) => s.controller !== 'empty').length : 0;
   const emptyCount = projection ? projection.seats.filter((s) => s.controller === 'empty').length : 0;
+  const unreadySeats = projection?.seats.filter((s) => s.controller === 'human' && s.ready === false)
+    .map((s) => 'P' + s.seat).join('、');
   const allHumansReady = projection
     ? projection.seats.every((s) => s.controller !== 'human' || s.ready !== false)
     : false;
-  const canStartDraft = Boolean(projection?.viewer.isHost && occupiedCount === 7 && allHumansReady);
+  const canStartDraft = Boolean(projection?.status === 'lobby' && projection.viewer.isHost && occupiedCount === 7 && allHumansReady && !pendingPoolId);
 
   return (
     <div
       className={`fd-peri-shell ${settings.highContrastText ? 'is-high-contrast' : ''}`}
       data-peripheral-ui="true"
       data-peripheral-route={route}
+      data-motion={reduceMotion ? 'off' : 'on'}
     >
       <div className="fd-peri-fallback-bg" style={{ backgroundImage: `url("${fallbackBgUrl}")` }} />
       <PeripheralPhaserStage
         route={route}
-        reduceMotion={settings.reduceMotion}
+        reduceMotion={reduceMotion}
         animationSpeed={settings.animationSpeed}
         draftStep={projection?.draft?.myDraft?.stage === 'pick_servant' ? 'servant' : 'master'}
       />
@@ -623,99 +745,82 @@ export function FdPeripheralApp() {
             {renderSidebar()}
             <main className="fd-peri-main" aria-label="联机大厅">
               <div className="fd-peri-header">
-                <h1 className="fd-peri-title">✦ 圣杯战争 · 房间大厅 ✦</h1>
-                <span className="fd-peri-conn-pill">
-                  <span
-                    className={`fd-peri-conn-dot ${
-                      lobbyMode === 'remote_7p' && serverReachable === 'offline' ? 'is-warn' : ''
-                    }`}
-                  />
-                  {lobbyMode === 'local_7p'
-                    ? '本地单人 / 替身模式（真实 MatchRoom）'
-                    : serverReachable === 'online'
-                      ? `联机服务器在线 (${remoteServerUrl})`
-                      : serverReachable === 'checking'
-                        ? `正在检测联机服务器 (${remoteServerUrl})…`
-                        : `联机服务器离线 (${remoteServerUrl})`}
+                <h1 className="fd-peri-title">圣杯战争 · 房间大厅</h1>
+                <span className="fd-peri-conn-pill" role="status">
+                  <span className={`fd-peri-conn-dot ${lobbyMode === 'remote_7p' && serverReachable !== 'online' ? 'is-warn' : ''}`} />
+                  {lobbyMode === 'local_7p' ? '本地单人 · 无需联网'
+                    : serverReachable === 'online' ? '多人联机 · 已连接'
+                    : serverReachable === 'checking' ? '多人联机 · 连接中' : '多人联机 · 连接中断'}
                 </span>
               </div>
 
-              <div className="fd-peri-panel fd-peri-toolbar">
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
-                  <select
-                    className="fd-peri-select"
-                    aria-label="对局模式"
-                    value={lobbyMode}
-                    onChange={(e) => {
-                      setLobbyMode(e.target.value as 'local_7p' | 'remote_7p');
-                      setLobbyNotice(null);
-                    }}
-                  >
-                    <option value="remote_7p">多人联机服务器（真实 WebSocket）</option>
-                    <option value="local_7p">本地单人 + AI 替身（离线真机）</option>
-                  </select>
-                  {lobbyMode === 'local_7p' && (
-                    <select className="fd-peri-select" aria-label="AI 难度" value={soloAiDifficulty}
-                      onChange={e=>setSoloAiDifficulty(e.target.value as typeof soloAiDifficulty)}>
-                      <option value="novice">新手</option>
-                      <option value="standard">标准</option>
-                      <option value="advanced">进阶</option>
-                    </select>
-                  )}
-                  <input
-                    type="text"
-                    className="fd-peri-input"
-                    aria-label="玩家昵称"
-                    value={playerNickname}
-                    onChange={(e) => setPlayerNickname(e.target.value)}
-                    placeholder="御主昵称"
-                    style={{ width: 120 }}
-                  />
-                  <input
-                    type="text"
-                    className="fd-peri-input"
-                    aria-label="房间名称"
-                    value={customRoomName}
-                    onChange={(e) => setCustomRoomName(e.target.value)}
-                    placeholder="自定义房间名（可选）"
-                    style={{ width: 165 }}
-                  />
-                  {lobbyMode === 'remote_7p' && (
-                    <input
-                      type="text"
-                      className="fd-peri-input"
-                      aria-label="远端服务器地址"
-                      value={remoteServerUrl}
-                      onChange={(e) => setRemoteServerUrl(e.target.value)}
-                      style={{ width: 175 }}
-                    />
-                  )}
+              <section className="fd-peri-panel fd-lobby-entry" aria-label="进入房间">
+                <div className="fd-lobby-identity">
+                  <label>
+                    御主昵称
+                    <input className="fd-peri-input" aria-label="玩家昵称" value={playerNickname}
+                      onChange={(e) => setPlayerNickname(e.target.value)} placeholder="御主昵称" />
+                  </label>
+                  <details className="fd-lobby-network">
+                    <summary>连接设置 · {lobbyMode === 'local_7p' ? '本地单人' : '多人联机'}</summary>
+                    <div>
+                      <select className="fd-peri-select" aria-label="对局模式" value={lobbyMode}
+                        onChange={(e) => {
+                          setLobbyMode(e.target.value as 'local_7p' | 'remote_7p');
+                          setLobbyNotice(null);
+                        }}>
+                        <option value="remote_7p">多人联机</option>
+                        <option value="local_7p">本地单人 + AI 替身</option>
+                      </select>
+                      {lobbyMode === 'local_7p' && (
+                        <label>
+                          AI 难度
+                          <select className="fd-peri-select" aria-label="AI 难度" value={soloAiDifficulty}
+                            onChange={(e) => setSoloAiDifficulty(e.target.value as AiSeatConfig['difficulty'])}>
+                            {Object.entries(AI_DIFFICULTIES).map(([value, label]) => (
+                              <option key={value} value={value}>{label}</option>
+                            ))}
+                          </select>
+                        </label>
+                      )}
+                      {lobbyMode === 'remote_7p' && (
+                        <label>
+                          服务器
+                          <input className="fd-peri-input" aria-label="远端服务器地址" value={remoteServerUrl}
+                            onChange={(e) => setRemoteServerUrl(e.target.value)} />
+                        </label>
+                      )}
+                    </div>
+                  </details>
                 </div>
-                <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-                  <input
-                    type="text"
-                    className="fd-peri-input"
-                    aria-label="输入房间号加入"
-                    placeholder="输入房间号加入…"
-                    value={joinRoomCode}
-                    onChange={(e) => setJoinRoomCode(e.target.value)}
-                    style={{ width: 145 }}
-                  />
-                  <button type="button" className="fd-peri-btn is-sm" onClick={() => void handleJoinRoom()}>
-                    加入房间
-                  </button>
-                  <button type="button" className="fd-peri-btn is-sm is-primary" onClick={() => void handleCreateRoom()}>
-                    + 创建房间
-                  </button>
+                <div className="fd-lobby-routes">
+                  <form onSubmit={(e) => { e.preventDefault(); void handleCreateRoom(); }}>
+                    <h2>发起召集</h2>
+                    <p>{lobbyMode === 'remote_7p' ? '邀请好友入座，空席可以用 AI 补齐。' : '本地自动补满 6 名 AI，可在房间里逐席调整。'}</p>
+                    <div>
+                      <input className="fd-peri-input" aria-label="房间名称" value={customRoomName}
+                        onChange={(e) => setCustomRoomName(e.target.value)} placeholder="房间名称（可选）" />
+                      <button type="submit" className="fd-peri-btn is-primary" disabled={Boolean(loadingLabel)}>+ 创建房间</button>
+                    </div>
+                  </form>
+                  <form onSubmit={(e) => { e.preventDefault(); void handleJoinRoom(); }}>
+                    <h2>{lobbyMode === 'remote_7p' ? '应邀入席' : '返回本地房间'}</h2>
+                    <p>{lobbyMode === 'remote_7p' ? '输入好友发来的房间号，或从下方选择公开房间。' : '只可返回本次创建的本地房间，联机请切换连接设置。'}</p>
+                    <div>
+                      <input className="fd-peri-input" aria-label="输入房间号加入" placeholder="输入房间号"
+                        value={joinRoomCode} onChange={(e) => setJoinRoomCode(e.target.value)} />
+                      <button type="submit" className="fd-peri-btn" disabled={Boolean(loadingLabel)}>加入房间</button>
+                    </div>
+                  </form>
                 </div>
-              </div>
+              </section>
 
-              {lobbyNotice && <div className="fd-peri-notice">{lobbyNotice}</div>}
+              {lobbyNotice && <div className="fd-peri-notice" role="status">{lobbyNotice}</div>}
 
               <div className="fd-peri-panel" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                 <div className="fd-peri-toolbar">
                   <strong style={{ color: '#f4d892' }}>
-                    {lobbyMode === 'remote_7p' ? '当前在线公开房间（实时 GET /rooms）' : '本地房间'}
+                    {lobbyMode === 'remote_7p' ? '公开房间' : '本地房间'}
                   </strong>
                   {lobbyMode === 'remote_7p' && (
                     <button type="button" className="fd-peri-btn is-sm" onClick={() => void refreshRemoteRooms()}>
@@ -770,13 +875,13 @@ export function FdPeripheralApp() {
                     <div style={{ padding: '24px 12px', textAlign: 'center', color: '#cbd5e1', fontSize: 13 }}>
                       {serverReachable === 'offline' ? (
                         <>
-                          <div>当前无法连接到联机服务器（<code>{remoteServerUrl}</code>）。</div>
+                          <div>暂时无法连接到联机服务器。</div>
                           <div style={{ marginTop: 8, fontSize: 12, color: '#94a3b8' }}>
-                            请先启动 <code>npm run dev --workspace @fd/server</code>，或切换为「本地单人 + AI 替身」立即体验完整真实流程。
+                            请检查连接设置后刷新，或切换到本地单人模式。
                           </div>
                         </>
                       ) : (
-                        <div>当前服务器上暂无公开房间，点击右上角「+ 创建房间」即可建立真实 1/7 房间！</div>
+                        <div>{serverReachable === 'checking' ? '正在查找公开房间…' : '还没有公开房间。创建一间，邀请好友加入吧。'}</div>
                       )}
                     </div>
                   )
@@ -810,18 +915,26 @@ export function FdPeripheralApp() {
               <div className="fd-peri-header">
                 <div>
                   <h1 className="fd-peri-title">{projection.roomName ?? projection.roomId}</h1>
-                  <span style={{ fontSize: 12, color: '#cbd5e1' }}>
-                    房间号：{projection.roomId} · 席位：{occupiedCount} / 7（空席 {emptyCount}）·{' '}
-                    {activeMode === 'remote_7p' ? '真实联机 WebSocket' : '本地真机 MatchRoom'}
-                  </span>
+                  <div className="fd-prep-meta">
+                    <span>房间号：<b>{projection.roomId}</b></span>
+                    <span>{activeMode === 'remote_7p' ? '多人联机' : '本地单人'}</span>
+                    <span>{projection.viewer.isHost ? '你是房主' : projection.viewer.role === 'spectator' ? '旁观' : mySeat ? '你的席位 · P' + mySeat.seat : '尚未入座'}</span>
+                  </div>
                 </div>
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                   <button
                     type="button"
                     className="fd-peri-btn is-sm"
-                    onClick={() => {
-                      navigator.clipboard?.writeText(projection.roomId).catch(() => {});
-                      setLobbyNotice(`已复制邀请房间号：${projection.roomId}`);
+                    onClick={async () => {
+                      const current = remoteClientRef.current ?? localRoomRef.current;
+                      try {
+                        await navigator.clipboard.writeText(projection.roomId);
+                        if (current === (remoteClientRef.current ?? localRoomRef.current) &&
+                            (remoteClientRef.current?.projection ?? localRoomRef.current)?.status === 'lobby') setLobbyNotice('已复制房间号。');
+                      } catch {
+                        if (current === (remoteClientRef.current ?? localRoomRef.current) &&
+                            (remoteClientRef.current?.projection ?? localRoomRef.current)?.status === 'lobby') setLobbyNotice('未能复制，请选中上方房间号手动复制。');
+                      }
                     }}
                   >
                     复制房间号
@@ -847,12 +960,21 @@ export function FdPeripheralApp() {
                 </div>
               </div>
 
-              {lobbyNotice && <div className="fd-peri-notice">{lobbyNotice}</div>}
+              {lobbyNotice && <div className="fd-peri-notice" role="status">{lobbyNotice}</div>}
 
-              <div className="fd-peri-panel" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+              <EventPoolPicker
+                pool={projection.eventPool}
+                canEdit={projection.status === 'lobby' && projection.viewer.isHost && projection.eventPool?.editable === true}
+                pendingId={pendingPoolId}
+                error={poolError}
+                onSelect={selectEventPool}
+              />
+
+              <div className="fd-peri-panel fd-prep-panel">
                 <div className="fd-peri-toolbar">
                   <strong style={{ color: '#f4d892' }}>
-                    七人圣杯战争席位（点击空席落座；房主可添加/移除 AI 替身补齐 7 席）
+                    七席集结 · {occupiedCount}/7 已入座
+                    <span className="fd-prep-breakdown">空席 {emptyCount} · {unreadySeats ? unreadySeats + ' 未准备' : '已入座玩家均已准备'}</span>
                   </strong>
                   <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
                     {projection.viewer.isHost && (
@@ -864,6 +986,7 @@ export function FdPeripheralApp() {
                               key={n}
                               type="button"
                               className={`fd-draft-count-btn ${servantChoiceCount === n ? 'is-active' : ''}`}
+                              aria-pressed={servantChoiceCount === n}
                               onClick={() => setServantChoiceCount(n)}
                             >
                               {n}
@@ -893,7 +1016,7 @@ export function FdPeripheralApp() {
                   </div>
                 </div>
 
-                <div className="fd-peri-seats-grid" role="list" aria-label="七人房间席位">
+                <div className="fd-peri-seats-grid fd-prep-lineup" role="list" aria-label="七人房间席位">
                   {projection.seats.map((seat) => {
                     const isMine = seat.clientId === projection.viewer.clientId;
                     const isEmpty = seat.controller === 'empty';
@@ -914,7 +1037,7 @@ export function FdPeripheralApp() {
                       >
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                           <strong>
-                            P{seat.seat} {isHostSeat ? '（房主）' : isMine ? '（我）' : ''}
+                            P{seat.seat} {isHostSeat ? '房主' : isMine ? '我' : ''}
                           </strong>
                           <span className={`fd-peri-badge ${isEmpty ? '' : isReady ? 'is-cyan' : 'is-crimson'}`}>
                             {isEmpty ? '空席' : isAi ? 'AI 替身' : isReady ? '已准备' : '未准备'}
@@ -923,7 +1046,7 @@ export function FdPeripheralApp() {
 
                         <div
                           style={{
-                            minHeight: 62,
+                            minHeight: 48,
                             display: 'flex',
                             flexDirection: 'column',
                             justifyContent: 'center',
@@ -932,13 +1055,9 @@ export function FdPeripheralApp() {
                             color: isEmpty ? '#94a3b8' : '#f1f5f9',
                           }}
                         >
-                          <strong style={{ color: isEmpty ? '#64748b' : '#f5dfb0' }}>{seat.displayName}</strong>
+                          <strong style={{ color: isEmpty ? '#bac8db' : '#f5dfb0' }}>{isEmpty ? '等待入座' : seat.displayName}</strong>
                           <span style={{ fontSize: 11, color: '#94a3b8' }}>
-                            {isEmpty
-                              ? '等待真人加入或 AI 补位'
-                              : isAi
-                                ? '开局后自动抽卡并由规则 AI 驱动'
-                                : '开局后进入独立抽御主 / 抽从者'}
+                            {isMine ? '我的席位' : isAi ? '自动选人' : isEmpty ? '' : '真人玩家'}
                           </span>
                         </div>
 
@@ -995,14 +1114,14 @@ export function FdPeripheralApp() {
                         ))}
 
                         <div style={{ display: 'flex', gap: 6, marginTop: 'auto' }}>
-                          {isEmpty && (
+                          {isEmpty && projection.viewer.role !== 'spectator' && (
                             <button
                               type="button"
                               className="fd-peri-btn is-sm"
                               style={{ flex: 1, fontSize: 11 }}
                               onClick={() => sendRoomAction({ type: 'select_seat', seat: seat.seat })}
                             >
-                              入座
+                              {mySeat ? '换座' : '入座'}
                             </button>
                           )}
                           {isEmpty && projection.viewer.isHost && (
@@ -1042,14 +1161,18 @@ export function FdPeripheralApp() {
                 </div>
 
                 <div className="fd-peri-toolbar" style={{ paddingTop: 6 }}>
-                  <span style={{ fontSize: 12.5, color: canStartDraft ? '#86efac' : '#cbd5e1' }}>
-                    {occupiedCount < 7
-                      ? `当前 ${occupiedCount}/7 席已入座，还差 ${emptyCount} 席（可等真人加入或点「一键填充 AI 替身」）。`
-                      : !allHumansReady
-                        ? '仍有真人玩家尚未点击「准备就绪」。'
-                        : projection.viewer.isHost
-                          ? `✦ 七席全员就绪！点击开始后将由服务端派发互不重复的御主（3选1）与从者（${servantChoiceCount}选1）候选池。`
-                          : '✦ 七席已就绪，等待房主开启抽卡选人…'}
+                  <span className="fd-prep-caption" role="status">
+                    {pendingPoolId ? '事件牌池确认后即可继续。'
+                      : projection.viewer.role === 'spectator' ? '你正在旁观本场对局。'
+                      : !mySeat && !projection.viewer.isHost ? (emptyCount ? '选择空席入座，再点击准备就绪。' : '暂无空席，请等待房主调整。')
+                      : mySeat?.ready === false && !projection.viewer.isHost ? '你已入座，请点击「准备就绪」。'
+                      : occupiedCount < 7 ? (projection.viewer.isHost
+                        ? `还差 ${emptyCount} 席，可等待好友或用 AI 补齐。`
+                        : `你已准备，等待其余 ${emptyCount} 席入座。`)
+                      : !allHumansReady ? `等待 ${unreadySeats} 准备。`
+                      : projection.viewer.isHost
+                        ? `七席就绪 · 御主 3 选 1，随后从者 ${servantChoiceCount} 选 1。`
+                        : '七席就绪，等待房主开始选人。'}
                   </span>
                   {projection.viewer.isHost && (
                     <button
@@ -1073,7 +1196,9 @@ export function FdPeripheralApp() {
             masters={compiled.masters}
             servants={compiled.servants}
             draft={projection.draft}
-            reduceMotion={settings.reduceMotion}
+            pending={Boolean(pendingPick)}
+            notice={lobbyNotice}
+            reduceMotion={reduceMotion}
             animationSpeed={settings.animationSpeed}
             onPickMaster={(masterId) => sendRoomAction({ type: 'pick_master', masterId })}
             onPickServant={(servantId) => sendRoomAction({ type: 'pick_servant', servantId })}
@@ -1095,6 +1220,7 @@ export function FdPeripheralApp() {
             masters={compiled.masters}
             servants={compiled.servants}
             viewerPlayerId={projection.viewer.playerId}
+            // This legacy prop controls auto-entry, not visual motion. Keep its manual override.
             reduceMotion={settings.reduceMotion}
             animationSpeed={settings.animationSpeed}
             canEnterNow={projection.status === 'running'}
@@ -1128,7 +1254,7 @@ export function FdPeripheralApp() {
       </div>
 
       {/* P8: Page Transition Curtain */}
-      <div className={`fd-peri-transition ${transitioning ? 'is-active' : ''}`} aria-hidden="true" />
+      <div className={`fd-peri-transition ${transitioning && !reduceMotion ? 'is-active' : ''}`} aria-hidden="true" />
 
       {/* P8: Global Loading Overlay */}
       {loadingLabel && (

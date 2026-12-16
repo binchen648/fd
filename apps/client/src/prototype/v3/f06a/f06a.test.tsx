@@ -78,8 +78,7 @@ describe('FD F06-A Rule Interaction, Battle Settlement & Effect Traceability', (
       <V3PendingDecisionBar
         model={mandatoryModel}
         onInspectCard={vi.fn()}
-        onFocusPanel={vi.fn()}
-        onDecline={onDispatch}
+        onFocusPanel={onDispatch}
       />,
     );
     expect(screen.getByText('必须选择')).toBeTruthy();
@@ -92,7 +91,7 @@ describe('FD F06-A Rule Interaction, Battle Settlement & Effect Traceability', (
       label: '放弃本次能力',
       kind: 'pass',
       ownerPlayerId: 'p1',
-      backendCommand: { type: 'decline_this_window' } as never,
+      backendCommand: { type: 'decline_this_window', windowId: 'win-opt' },
     };
     const optionalModel = buildPendingDecisionModel({
       interactionWindows: [{ ...mandatoryWindow, id: 'win-opt', actions: [declineAction] }],
@@ -111,13 +110,12 @@ describe('FD F06-A Rule Interaction, Battle Settlement & Effect Traceability', (
       <V3PendingDecisionBar
         model={optionalModel}
         onInspectCard={vi.fn()}
-        onFocusPanel={vi.fn()}
-        onDecline={onDispatch}
+        onFocusPanel={onDispatch}
       />,
     );
-    const declineBtn = screen.getByRole('button', { name: '放弃本次能力' });
-    fireEvent.click(declineBtn);
-    expect(onDispatch).toHaveBeenCalledWith(declineAction);
+    expect(screen.queryByRole('button', { name: '放弃本次能力' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '查看可选项' }));
+    expect(onDispatch).toHaveBeenCalledTimes(1);
 
     // Waiting for another player's response: hides decline button even if actions exist
     const waitingModel = buildPendingDecisionModel({
@@ -131,6 +129,22 @@ describe('FD F06-A Rule Interaction, Battle Settlement & Effect Traceability', (
     });
     expect(waitingModel!.isSelfController).toBe(false);
     expect(waitingModel!.declineAction).toBeUndefined();
+  });
+
+  it('never treats an optional variable cost as a gate or borrows a different window’s decline', () => {
+    const variable: ClientAvailableAction = { actionId: 'a', kind: 'play_card', ownerPlayerId: 'p1', label: '支付',
+      backendCommand: { type: 'activate_ability', cardInstanceId: 'c', abilityId: 'a',
+        variableCosts: [{ name: 'X', min: 0, max: 4 }] } };
+    const payment: ClientInteractionWindow = { kind: 'payment', id: 'pay', title: '支付', controllerId: 'p1', actions: [variable] };
+    const props = { viewerPlayerId: 'p1', priorityPlayerId: 'p1', isSpectator: false, selectedTargetsByWindow: {},
+      cardsById: new Map(), playerLabelById: new Map(), interactionWindows: [payment], availableActions: [variable] };
+    expect(buildPendingDecisionModel(props)).toBeNull();
+    expect(buildPendingDecisionModel({ ...props, pendingRevealName: '揭牌' })?.isSelfController).toBe(false);
+    const model = buildPendingDecisionModel({ ...props,
+      interactionWindows: [payment, { id: 'w', kind: 'response', controllerId: 'p1', actions: [], title: '响应' }],
+      availableActions: [{ ...variable, backendCommand: { type: 'decline_this_window', windowId: 'other' } }] });
+    expect(model?.windowId).toBe('w');
+    expect(model?.declineAction).toBeUndefined();
   });
 
   it('A2 & A3: separates highest-power ineligible, dual Event+Contest VP, effect-defeated (non-eliminated), and missing breakdown notice', () => {
@@ -387,4 +401,13 @@ describe('FD F06-A Rule Interaction, Battle Settlement & Effect Traceability', (
     fireEvent.click(screen.getByRole('button', { name: '收起选中战场详情' }));
     expect(onClear).toHaveBeenCalledTimes(1);
   });
+});
+
+it('keeps confirming an empty choice separate from declining a response', () => {
+  render(<V3PendingDecisionBar model={{ windowId:'w',kind:'target',title:'选择目标',actorPlayerId:'p1',actorLabel:'你',
+    isSelfController:true,isMandatory:true,minSelections:0,maxSelections:2,selectedCount:0,candidateCount:2 }}
+    onInspectCard={vi.fn()} onFocusPanel={vi.fn()} />);
+  expect(screen.getByText('必须选择')).toBeTruthy();
+  expect(screen.getByText('也可空选')).toBeTruthy();
+  expect(screen.queryByText('可选响应')).toBeNull();
 });

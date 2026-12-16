@@ -1,3 +1,7 @@
+import { menuKey, tabKey, TableDialog, useSystemReducedMotion } from './TableAccess';
+import { describeOrdinaryPlayRestrictions } from './f05d/f05d-card-actions';
+import { commandKey, playChoiceLabel, routeTableActions, submitAttrs } from './table-action-owners';
+import { buildTactics, type TacticEntry, type TacticGroup } from './TableTactics';
 import { TableAscensionSlot, TableAscensionVfx } from './TableAscension';
 import {SituationEffectBar} from '../../components/SituationEffectBar';
 import { PublicRulerSealGuide } from '../../components/PublicRulerSealGuide';
@@ -14,7 +18,7 @@ import type {
 } from '../../state/playtest-fixture-loader';
 import { V3PhaseAbilityPanel } from './V3PhaseAbilityPanel';
 import {
-  resolveCardStageActions,
+  isFaceDownAction, resolveCardStageActions, resolveDropChoices,
 } from './live-attack-workspace';
 import { MovementCostDiamond, CommandSealCrest, TarotCardBackSvg } from './V3SvgOrnaments';
 import type { AnimationSpeed, CardFlightRect } from './vfx/vfx-types';
@@ -31,9 +35,9 @@ import {
   routeProjectedVisualEvents,
 } from './vfx/authoritative-vfx-router';
 import { ActionGuide, decisionHistory, effectHistory } from './ActionGuide';
-import { TableVisualStream, type Terminal } from './table-visual-stream';
+import { TableVisualStream, visibleTerminals, type TerminalReceipt } from './table-visual-stream';
 import { TableEffectCues } from './TableEffectCues';
-import { TableOutcomes, TableChain } from './TableChain';
+import { TableOutcomes, TableChain, tableWaitLabel } from './TableChain';
 import { BattleCue, TablePower, TableSound } from './TableFeedback';
 import { V3RollingNumber } from './vfx/V3RollingNumber';
 import './v3-tokens.css';
@@ -51,8 +55,10 @@ import {
 } from './f06a/f06a-types';
 import { V3PendingDecisionBar } from './f06a/V3PendingDecisionBar';
 import { V3InlineBattlefieldDetail } from './f06a/V3InlineBattlefieldDetail';
+import { recentJournalEffects } from './f06a/battle-journal';
 import { V3ActionLogTrace } from './f06a/V3ActionLogTrace';
 import './f06b/v3-f06b-flip.css';
+import './table-stage.css';
 import {
   classifyAttackCardVisibility,
   buildAttackVisibilitySnapshot,
@@ -91,6 +97,14 @@ import {
   type BoardFlowSnapshot,
 } from './vfx/board-flow-vfx';
 
+// Host directives may be consumed without incrementing the ability revision.
+// A same-revision broadcast by another client is not an acknowledgement.
+function projectedInteractionScope({ roomId, viewer, status, match }: MatchRoomProjection, generation?: number) {
+  return JSON.stringify([generation, roomId, viewer.clientId, viewer.playerId, viewer.role, viewer.isHost,
+    status, match?.matchId, match?.view.revision, match?.view.pendingDecision?.id,
+    match?.view.responseWindow?.id, match?.directives.filter(d => d.status === 'pending').map(d => [d.id, d.label])]);
+}
+
 const HOST_CLIENT_ID = 'host';
 const PLAYER_CLIENT_IDS = ['host', 'client-2', 'client-3', 'client-4', 'client-5', 'client-6', 'client-7'];
 const WATCHER_CLIENT_ID = 'watcher';
@@ -117,14 +131,6 @@ export function V3CardInspector({
 }) {
   const card = cardId ? cardsById.get(cardId) : undefined;
   useEffect(() => { if (cardId && !card) onClose(); }, [cardId, card, onClose]);
-  useEffect(() => {
-    if (!card) return undefined;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [card, onClose]);
   if (!card) return null;
   const hidden = isHiddenSecretCard(card);
   const portraitOnly = !hidden && isPortraitOnlyAsset(card);
@@ -137,13 +143,7 @@ export function V3CardInspector({
   const safeName = hidden ? '暗置卡牌' : card.name;
   const safeRules = hidden ? '此牌当前为暗置未公开状态，公开前不展示卡面与规则内容。' : card.rulesSummaryZh;
   return (
-    <div
-      className="v3-inspector-backdrop"
-      role="dialog"
-      aria-modal="true"
-      aria-label={`检视卡牌：${safeName}`}
-      onClick={onClose}
-    >
+    <TableDialog label={`检视卡牌：${safeName}`} close={onClose}>
       <div className="v3-inspector-card" onClick={(event) => event.stopPropagation()}>
         <button
           type="button"
@@ -160,7 +160,7 @@ export function V3CardInspector({
             <TarotCardBackSvg />
           )}
         </div>
-        <div className="v3-inspector-card__details v3-f05d-inspector-scroll">
+        <div className="v3-inspector-card__details v3-f05d-inspector-scroll" role="region" aria-label="卡牌说明" tabIndex={0}>
           <div className="v3-inspector-card__kicker">
             <span>{hidden ? '未公开' : card.cardType}</span>
             <span>{card.visibility}</span>
@@ -182,7 +182,7 @@ export function V3CardInspector({
           )}
         </div>
       </div>
-    </div>
+    </TableDialog>
   );
 }
 
@@ -191,11 +191,13 @@ function createLiveSevenPlayerRoom(
   startingServantIds?: readonly string[],
   startingMasterIds?: readonly string[],
   humanSeatNumbers?: readonly number[],
+  eventPoolId?: string,
 ): MatchRoom {
   const room = createMatchRoom({
     seed,
     hostClientId: HOST_CLIENT_ID,
     hostName: '房主',
+    ...(eventPoolId !== undefined ? { eventPoolId } : {}),
     ...(startingServantIds && startingServantIds.length === 7 ? { startingServantIds } : {}),
     ...(startingMasterIds && startingMasterIds.length === 7 ? { startingMasterIds } : {}),
     ...(startingServantIds && startingServantIds.length === 7 && startingMasterIds && startingMasterIds.length === 7
@@ -219,6 +221,8 @@ function createLiveSevenPlayerRoom(
 export interface V3LiveRuntimeTableProps {
   initialStartingServantIds?: readonly string[];
   initialStartingMasterIds?: readonly string[];
+  /** Optional sandbox pool. Solo reuses its locked room; remote matches use their live projection. */
+  initialEventPoolId?: string;
   /** Optional local human seat numbers (e.g. [1] means P2..P7 are AI-driven automatically). */
   humanSeatNumbers?: readonly number[];
   /** Live WebSocket room client & projection for real multiplayer matches. */
@@ -240,6 +244,7 @@ const SANDBOX_SNAPSHOT_KEY = 'fd.roster-sandbox.match-snapshot.v1';
 export function V3LiveRuntimeTable({
   initialStartingServantIds,
   initialStartingMasterIds,
+  initialEventPoolId,
   humanSeatNumbers,
   remoteClient = null,
   remoteProjection = null,
@@ -250,16 +255,48 @@ export function V3LiveRuntimeTable({
   const isRemoteMode = Boolean(remoteClient && remoteProjection);
   const isSoloMode = Boolean(soloRoom);
   const [room, setRoom] = useState<MatchRoom>(() =>
-    soloRoom ?? createLiveSevenPlayerRoom(20260905, initialStartingServantIds, initialStartingMasterIds, humanSeatNumbers),
+    soloRoom ?? createLiveSevenPlayerRoom(20260905, initialStartingServantIds, initialStartingMasterIds, humanSeatNumbers, initialEventPoolId),
   );
   const [activeClientId, setActiveClientId] = useState<string>(()=>soloRoom?.hostClientId ?? HOST_CLIENT_ID);
   const [soloAiSpeed,setSoloAiSpeed]=useState<1|2|0>(1);
   const [soloAiSummary,setSoloAiSummary]=useState<string | null>(null);
   const [autoFollowPriority, setAutoFollowPriority] = useState<boolean>(!sandboxMode && !isSoloMode);
-  const [sandboxNotice, setSandboxNotice] = useState<string | null>(null);
+  const [tableNotice, setTableNotice] = useState<{ kind: 'local' | 'command_rejection'; message: string } | null>(null);
+  const commandRejection = tableNotice?.kind === 'command_rejection' ? tableNotice.message : undefined;
+  const setCommandRejection = (message: string | null) =>
+    setTableNotice(message === null ? null : { kind: 'command_rejection', message });
   const [revision, setRevision] = useState<number>(0);
+  const tabPanelId = React.useId();
   const [rightTab, setRightTab] = useState<'abilities' | 'log'>('abilities');
   const [rightCollapsed, setRightCollapsed] = useState<boolean>(false);
+  const [tacticFocus, setTacticFocus] = useState<{ scope: string; cardId: string; key: string }>();
+  const tacticControls = useRef(new Map<string, HTMLButtonElement>());
+  const registerTacticControl = (action: ClientAvailableAction, control: HTMLButtonElement | null) => {
+    const key = commandKey(action);
+    if (control) tacticControls.current.set(key, control);
+    else tacticControls.current.delete(key);
+  };
+  const rightPanel = useRef<HTMLElement>(null);
+  // The activating button can disappear when the layout changes. Focus the new
+  // control after React has committed, never a stale control from the previous tab.
+  const focusPanelControl = (selector: string) => {
+    requestAnimationFrame(() => {
+      const panel = rightPanel.current;
+      const body = panel?.querySelector('.v3-right-tab-body');
+      if (body) body.scrollTop = 0;
+      panel?.querySelector<HTMLElement>(selector)?.focus({ preventScroll: true });
+    });
+  };
+  const openDecision = () => {
+    setRightTab('abilities');
+    setRightCollapsed(false);
+    focusPanelControl('.v3-right-tab-body');
+  };
+  const handMenu = useRef<HTMLDivElement>(null);
+  const closeHandMenu = () => {
+    handMenu.current?.parentElement?.querySelector<HTMLButtonElement>('.v3-hand-card')?.focus({preventScroll: true});
+    setModePopoverCardId(null);
+  };
   const [modePopoverCardId, setModePopoverCardId] = useState<string | null>(null);
   const [pickedCard, setPickedCard] = useState<{
     cardId: string;
@@ -279,7 +316,7 @@ export function V3LiveRuntimeTable({
   } | null>(null);
   const [settlementBadge, setSettlementBadge] = useState<{
     id: string;
-    label: '已发动' | '未发动' | '不可用';
+    label: '已提交' | '已放弃' | '不可用';
     reason?: string;
     cardId?: string;
     seatPlayerId?: string;
@@ -319,9 +356,11 @@ export function V3LiveRuntimeTable({
   const [undoCount, setUndoCount] = useState<number>(0);
   const undoStackRef = useRef<Array<{ serialized: string; clientId: string }>>([]);
   const [vfxSpeed, setVfxSpeed] = useState<AnimationSpeed>(() => vfxDispatcher.getSettings().speed);
-  const [reduceMotion, setReduceMotion] = useState<boolean>(
+  const [manualReduceMotion, setReduceMotion] = useState<boolean>(
     () => vfxDispatcher.getSettings().reduceMotion,
   );
+  const systemReduceMotion = useSystemReducedMotion();
+  const reduceMotion = systemReduceMotion || manualReduceMotion;
   const [freshLogIds, setFreshLogIds] = useState<ReadonlySet<string>>(() => new Set());
   const f06cTrackerRef = useRef<F06CRuleVfxTracker>(new F06CRuleVfxTracker());
   const [f06cPulses, setF06cPulses] = useState<readonly F06CRuleVfxPulse[]>([]);
@@ -337,15 +376,15 @@ export function V3LiveRuntimeTable({
   const revealClearTimersRef = useRef<number[]>([]);
   const visualStream = useRef(new TableVisualStream());
   const frameRef = useRef<ReturnType<TableVisualStream['ingest']>>();
-  const [outcomes,setOutcomes] = useState<Terminal[]>([]);
+  const [receipt, setReceipt] = useState<TerminalReceipt | null>(null);
 
   useEffect(() => {
     vfxDispatcher.setSpeed(vfxSpeed);
   }, [vfxSpeed]);
 
   useEffect(() => {
-    vfxDispatcher.setReducedMotion(reduceMotion);
-  }, [reduceMotion]);
+    vfxDispatcher.setReducedMotion(manualReduceMotion);
+  }, [manualReduceMotion]);
 
   useEffect(() => {
     const unsub = microVfxController.subscribe((snap) => setFreshLogIds(snap.freshLogIds));
@@ -454,7 +493,7 @@ export function V3LiveRuntimeTable({
   };
 
   const emitSettlementBadge = (
-    label: '已发动' | '未发动' | '不可用',
+    label: '已提交' | '已放弃' | '不可用',
     opts: { reason?: string; cardId?: string; seatPlayerId?: string } = {},
   ) => {
     const id = `res-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
@@ -474,7 +513,22 @@ export function V3LiveRuntimeTable({
   }, [settlementBadge]);
 
   // One projection boundary for all effect consumers. Reset before computing any visual diffs.
-  const visualScope = JSON.stringify([projection.match?.matchId, projection.viewer.playerId, activeClientId]);
+  const visualScope = JSON.stringify([projection.roomId, projection.match?.matchId, projection.viewer.playerId,
+    projection.viewer.role, activeClientId, remoteClient?.connectionGeneration]);
+  // Never carry a private inspection or a command error across seats.
+  const viewerScope = JSON.stringify([projection.roomId, projection.match?.matchId,
+    projection.viewer.playerId, projection.viewer.role, activeClientId]);
+  React.useLayoutEffect(() => {
+    setTableNotice(null);
+    setCardFeedback(null);
+    setSettlementBadge(null);
+    setInspectedCard(null);
+    setIntelSeatPlayerId(null);
+    setSpecialDeckModalOpen(false);
+    setDeckModalOpen(false);
+    setMasterSkillsModalOpen(false);
+  }, [viewerScope]);
+  const outcomes = visibleTerminals(receipt, visualScope, fixture?.latestVisualEventSeq);
   useEffect(() => {
     const batch = visualStream.current.ingest(visualScope,fixture?.recentVisualEvents ?? [],fixture?.latestVisualEventSeq);
     frameRef.current = batch;
@@ -491,17 +545,17 @@ export function V3LiveRuntimeTable({
       setShieldNoticeBanner(null);
       setDefeatNoticeBanner(null);
       setVpNoticeBanner(null);
-      setOutcomes([]);
+      setReceipt(null);
       clearTransientInteractionState();
     } else if (batch.terminals.length) {
-      setOutcomes(batch.terminals);
+      setReceipt({ scope: visualScope, events: batch.terminals });
     }
   }, [fixture, visualScope, revision]);
   useEffect(() => {
     if (!outcomes.length) return;
-    const timer = window.setTimeout(() => setOutcomes([]),1100 / (vfxSpeed || 1));
+    const timer = window.setTimeout(() => setReceipt(null), 1800);
     return () => window.clearTimeout(timer);
-  }, [outcomes,vfxSpeed]);
+  }, [outcomes]);
 
   // VFX-08 (Action Log new entry sweep) & VFX-07 (Residual card enter ripple — single unified trigger across Zones 1/2/3)
   useEffect(() => {
@@ -599,11 +653,39 @@ export function V3LiveRuntimeTable({
       clearTransientInteractionState();
       setRoom(restoreMatchRoom(JSON.parse(entry.serialized)));
       setActiveClientId(entry.clientId);
-      setSandboxNotice('已回退至上一步');
+      setTableNotice({ kind: 'local', message: '已回退至上一步' });
       setRevision((v) => v + 1);
     } catch {
-      setSandboxNotice('回退失败');
+      setTableNotice({ kind: 'local', message: '回退失败' });
     }
+  };
+
+  const interactionScope = projectedInteractionScope(projection, remoteClient?.connectionGeneration);
+  const liveScope = useRef(interactionScope);
+  const lastRemoteAction = useRef<{requestId:string; scope:string; cardId?:string} | null>(null);
+  React.useLayoutEffect(() => {
+    liveScope.current = interactionScope;
+    lastRemoteAction.current = null;
+    setSelectedTargetsByWindow({});
+    setModePopoverCardId(null);
+    setPickedCard(null);
+    pointerDownRef.current = null;
+  }, [interactionScope, remoteClient]);
+
+  const canSubmit = () => projection.status === 'running' && projection.viewer.role !== 'spectator' &&
+    liveScope.current === interactionScope && Boolean(projection.match);
+
+  const beginRemoteSubmission = (cardId?: string) => {
+    if (!remoteClient?.connected) {
+      setCommandRejection('连接恢复后请重新操作');
+      return;
+    }
+    if (!canSubmit() || lastRemoteAction.current ||
+        (remoteClient.projection && projectedInteractionScope(remoteClient.projection, remoteClient.connectionGeneration) !== interactionScope)) return;
+    const requestId = 'table-' + Date.now() + '-' + ++localUiEventSeqRef.current;
+    lastRemoteAction.current = { requestId, scope: interactionScope, cardId };
+    setCommandRejection(null);
+    return requestId;
   };
 
   const dispatchCommand = (
@@ -611,7 +693,7 @@ export function V3LiveRuntimeTable({
     flightOverride?: { fromRect?: CardFlightRect | null; toRect?: CardFlightRect | null },
   ) => {
     if (!action.backendCommand || !projection.viewer.playerId) return;
-    if (activeClientId === WATCHER_CLIENT_ID) return;
+    if (!canSubmit() || projection.viewer.playerId !== action.ownerPlayerId) return;
     const cmd = action.backendCommand;
     const cmdType = cmd.type;
 
@@ -639,15 +721,11 @@ export function V3LiveRuntimeTable({
     const activeDecisionSourceId = projection.match?.view.pendingDecision?.sourceCardInstanceId;
 
     if (isRemoteMode && remoteClient) {
-      if (!remoteClient.connected) {
-        setSandboxNotice('连接恢复后请重新操作');
-        return;
-      }
-      const requestId = `table-${Date.now()}-${++localUiEventSeqRef.current}`;
-      lastRemoteAction.current = { requestId, cardId: stageCardId ?? action.sourceCardInstanceId ?? activeDecisionSourceId };
+      const requestId = beginRemoteSubmission(stageCardId ?? action.sourceCardInstanceId ?? activeDecisionSourceId);
+      if (!requestId) return;
       const expectedRevision = projection.match?.view.revision ?? 0;
       remoteClient.send({ type: 'client:dispatch_command', requestId, command: cmd, expectedRevision });
-      setSandboxNotice(null);
+      setCommandRejection(null);
       return;
     }
 
@@ -657,7 +735,7 @@ export function V3LiveRuntimeTable({
 
     if (!res.ok) {
       const reason = res.rejection?.message ?? '当前状态不可执行该操作';
-      setSandboxNotice(reason);
+      setCommandRejection(reason);
       if (stageCardId) {
         setCardFeedback({ cardId: stageCardId, message: reason });
       }
@@ -669,7 +747,7 @@ export function V3LiveRuntimeTable({
       return;
     }
 
-    setSandboxNotice(null);
+    setCommandRejection(null);
     setCardFeedback(null);
 
     if (cmdType === 'stage_attack_card' && stageFromRect && stageToRect) {
@@ -733,18 +811,17 @@ export function V3LiveRuntimeTable({
     } else if (cmdType === 'choose_target') {
       setSelectedTargetsByWindow({});
       if (projection.match?.latestVisualEventSeq !== undefined) return;
-      const declined = cmd.selectedIds.length === 0;
-      emitSettlementBadge(declined ? '未发动' : '已发动', {
+      emitSettlementBadge('已提交', {
         cardId: activeDecisionSourceId ?? action.sourceCardInstanceId,
         seatPlayerId: projection.viewer.playerId,
       });
     } else if (cmdType === 'decline_this_window' && projection.match?.latestVisualEventSeq === undefined) {
-      emitSettlementBadge('未发动', {
+      emitSettlementBadge('已放弃', {
         cardId: action.sourceCardInstanceId,
         seatPlayerId: projection.viewer.playerId,
       });
     } else if (cmdType === 'resolve_response' && projection.match?.latestVisualEventSeq === undefined) {
-      emitSettlementBadge('已发动', {
+      emitSettlementBadge('已提交', {
         cardId: action.sourceCardInstanceId,
         seatPlayerId: projection.viewer.playerId,
       });
@@ -777,7 +854,7 @@ export function V3LiveRuntimeTable({
             tone: 'cyan_gold',
           });
         }
-        emitSettlementBadge('已发动', {
+        emitSettlementBadge('已提交', {
           cardId: cmd.cardInstanceId,
           seatPlayerId: projection.viewer.playerId,
         });
@@ -786,31 +863,40 @@ export function V3LiveRuntimeTable({
   };
 
   const handleEndTurn = () => {
+    if (!canSubmit() || !projection.viewer.playerId || projection.viewer.playerId !== projection.match?.priorityPlayerId ||
+      projection.match.view.pendingDecision || projection.match.view.responseWindow || projection.match.view.waitingLabel ||
+      vm?.endTurnDisabled) return;
     if (isRemoteMode && remoteClient) {
+      const requestId = beginRemoteSubmission();
+      if (!requestId) return;
       const expectedRevision = projection.match?.view.revision ?? 0;
-      remoteClient.send({ type: 'client:end_turn', expectedRevision });
-      setSandboxNotice(null);
+      remoteClient.send({ type: 'client:end_turn', requestId, expectedRevision });
+      setCommandRejection(null);
       return;
     }
     pushUndoSnapshot();
     const res = room.endClientTurn(activeClientId);
     if (!res.ok && res.rejection) {
-      setSandboxNotice(`无法结束：${res.rejection.message}`);
+      setCommandRejection(`无法结束：${res.rejection.message}`);
     } else {
-      setSandboxNotice(null);
+      setCommandRejection(null);
     }
     setRevision((v) => v + 1);
   };
 
   const handleConsumeDirective = (directiveId: string) => {
+    if (!canSubmit() || !projection.viewer.isHost ||
+      !projection.match?.directives.some(d => d.id === directiveId && d.status === 'pending')) return;
     if (isRemoteMode && remoteClient) {
-      remoteClient.send({ type: 'client:consume_directive', directiveId });
-      setSandboxNotice(null);
+      const requestId = beginRemoteSubmission();
+      if (!requestId) return;
+      remoteClient.send({ type: 'client:consume_directive', requestId, directiveId });
+      setCommandRejection(null);
       return;
     }
     pushUndoSnapshot();
     room.consumeDirective(room.hostClientId, directiveId);
-    setSandboxNotice(null);
+    setCommandRejection(null);
     setRevision((v) => v + 1);
   };
 
@@ -834,10 +920,11 @@ export function V3LiveRuntimeTable({
         initialStartingServantIds,
         initialStartingMasterIds,
         humanSeatNumbers,
+        room.session?.eventPoolId ?? initialEventPoolId,
       ),
     );
     setActiveClientId(HOST_CLIENT_ID);
-    setSandboxNotice(null);
+    setCommandRejection(null);
     setRevision((v) => v + 1);
   };
 
@@ -848,21 +935,21 @@ export function V3LiveRuntimeTable({
     if (!p) return;
     pushUndoSnapshot();
     p.mana = Math.max(0, Math.min(12, targetMana));
-    setSandboxNotice(`已将当前席位魔力调整为 ${p.mana}`);
+    setTableNotice({ kind: 'local', message: '已将当前席位魔力调整为 ' + p.mana });
     setRevision((v) => v + 1);
   };
 
   const handleSandboxSaveSnapshot = () => {
     if (typeof window === 'undefined') return;
     window.localStorage.setItem(SANDBOX_SNAPSHOT_KEY, JSON.stringify(room.serializeRoom()));
-    setSandboxNotice('已保存本地对局快照');
+    setTableNotice({ kind: 'local', message: '已保存本地对局快照' });
   };
 
   const handleSandboxRestoreSnapshot = () => {
     if (typeof window === 'undefined') return;
     const raw = window.localStorage.getItem(SANDBOX_SNAPSHOT_KEY);
     if (!raw) {
-      setSandboxNotice('当前浏览器尚无已保存的快照');
+      setTableNotice({ kind: 'local', message: '当前浏览器尚无已保存的快照' });
       return;
     }
     try {
@@ -877,19 +964,20 @@ export function V3LiveRuntimeTable({
       setDefeatNoticeBanner(null);
       clearTransientInteractionState();
       setRoom(restoreMatchRoom(JSON.parse(raw)));
-      setSandboxNotice('已回档至本地快照');
+      setTableNotice({ kind: 'local', message: '已回档至本地快照' });
       setRevision((v) => v + 1);
     } catch {
-      setSandboxNotice('快照回档失败，请重新保存');
+      setTableNotice({ kind: 'local', message: '快照回档失败，请重新保存' });
     }
   };
 
-  const lastRemoteAction = useRef<{requestId:string; cardId?:string} | null>(null);
   useEffect(() => remoteClient?.subscribe(message => {
     const pending = lastRemoteAction.current;
-    if (!pending || message.type !== 'server:error' || message.requestId !== pending.requestId) return;
+    if (!pending || pending.scope !== liveScope.current || message.type === 'server:room_event' ||
+        message.requestId !== pending.requestId) return;
     lastRemoteAction.current = null;
-    setSandboxNotice(message.message);
+    if (message.type !== 'server:error') return;
+    setCommandRejection(message.message);
     if (pending.cardId) setCardFeedback({cardId: pending.cardId, message:message.message});
     emitSettlementBadge('不可用', {cardId:pending.cardId, reason:message.message});
   }), [remoteClient]);
@@ -1140,6 +1228,10 @@ export function V3LiveRuntimeTable({
     }
   }, [fixture, vm]);
 
+  React.useLayoutEffect(() => {
+    if (modePopoverCardId) handMenu.current?.querySelector<HTMLButtonElement>('[role="menuitem"]')?.focus({preventScroll:true});
+  }, [modePopoverCardId]);
+
   // Clear per-card mode popover on authoritative state/client change or Escape
   useEffect(() => {
     setModePopoverCardId(null);
@@ -1238,8 +1330,12 @@ export function V3LiveRuntimeTable({
       setPickedCard(null);
 
       if (hit && vm) {
-        const { faceUp, faceDown } = resolveCardStageActions(vm.availableActions, start.cardId);
-        const chosenAction = hit.mode === 'face_down' ? (faceDown ?? faceUp) : (faceUp ?? faceDown);
+        const choices = resolveDropChoices(owners.standard, start.cardId, hit.mode);
+        if (choices.length > 1) {
+          setModePopoverCardId(start.cardId);
+          return;
+        }
+        const chosenAction = choices[0];
         if (chosenAction) {
           dispatchCommand(chosenAction, { fromRect: currentRect, toRect: hit.rect });
           return;
@@ -1387,13 +1483,30 @@ export function V3LiveRuntimeTable({
   const isSpectator = isRemoteMode
     ? projection.viewer.role === 'spectator'
     : activeClientId === WATCHER_CLIENT_ID;
-  const activePendingDecision = !isSpectator ? projection.match?.view.pendingDecision : undefined;
-  const responseWindow = vm.interactionWindows.find(w => w.kind === 'response');
+  const selfPlayer = fixture.players.find((p) => p.isSelf) ?? fixture.players[0]!;
+  const partitionedResiduals = partitionResidualCards(fixture.cards, selfPlayer.id);
+  const viewer = !isSpectator && projection.status === 'running' ? projection.viewer.playerId : undefined;
+  const skillCards = new Set([...fixture.self.skills, ...(fixture.self.masterSkills ?? [])].filter(id => {
+    const card = vm.cardsById.get(id);
+    return card && card.cardType !== '衍生说明' && !isCardExhaustedForMatch(card);
+  }));
+  if (selfPlayer.publicMasterCardId && vm.cardsById.has(selfPlayer.publicMasterCardId))
+    skillCards.add(selfPlayer.publicMasterCardId);
+  const owners = routeTableActions({
+    viewer, actions: vm.availableActions, windows: vm.interactionWindows,
+    hiddenSources: new Set(Array.from(vm.cardsById.values()).filter(isHiddenSecretCard).map(c => c.instanceId)),
+    decisionId: projection.match?.view.pendingDecision?.id, responseId: projection.match?.view.responseWindow?.id,
+    skillCards,
+    residualCards: new Set([...partitionedResiduals.zone2Self, ...partitionedResiduals.globalResiduals,
+      ...fixture.locations.flatMap(loc => partitionedResiduals.zone3ByLocationId.get(loc.id)?.slice(0, 2) ?? [])
+    ].map(card => card.instanceId)),
+    specialCards: new Set(fixture.self.masterSpecialDeck?.handCardIds.filter(id => vm.cardsById.has(id))),
+  });
+  const responseWindow = owners.windows.find(w => w.kind === 'response');
+  const primaryTargetWindow = owners.windows.find(w => w.actions.some(a => a.backendCommand?.type === 'choose_target'));
+  const activePendingDecision = primaryTargetWindow ? projection.match?.view.pendingDecision : undefined;
   const responseSourceCardId = activePendingDecision?.sourceCardInstanceId ?? responseWindow?.sourceCardInstanceId;
   const legalDecisionTargetSet = new Set<string>(activePendingDecision?.candidates ?? []);
-  const primaryTargetWindow = !isSpectator
-    ? vm.interactionWindows.find((w) => w.actions.some((a) => a.backendCommand?.type === 'choose_target'))
-    : undefined;
 
   const toggleDecisionCandidate = (windowId: string, candidateId: string, max = 1) => {
     setSelectedTargetsByWindow((prev) => {
@@ -1407,7 +1520,6 @@ export function V3LiveRuntimeTable({
     });
   };
 
-  const selfPlayer = fixture.players.find((p) => p.isSelf) ?? fixture.players[0]!;
   const stagedIds = fixture.self.stagedAttackArea ?? [];
   const stagedCards = stagedIds.map(id => vm.cardsById.get(id)).filter((card): card is InspectableCard => !!card);
   const slotKindById = new Map((fixture.self.stagedAttackEntries ?? []).map((e) => [e.cardInstanceId, e.slotKind]));
@@ -1429,21 +1541,51 @@ export function V3LiveRuntimeTable({
   for (const id of fixture.self.masterSkills ?? []) cardZoneLabelById.set(id, '御主·常驻');
   for (const id of fixture.self.commandSpells ?? []) cardZoneLabelById.set(id, '令咒·常驻');
 
-  const abilityCount = vm.availableActions.filter((a) => {
-    const t = a.backendCommand?.type;
-    return t === 'activate_ability' || t === 'resolve_response' || t === 'decline_this_window';
-  }).length;
+  const locationLabelById = new Map(fixture.locations.map((loc) => [loc.id, loc.name]));
+  const tactics = buildTactics(owners, vm.cardsById, new Set(fixture.self.commandSpells), new Set([
+    ...(fixture.self.masterSkills ?? []), ...(fixture.self.ascensionSkills ?? []),
+    ...(selfPlayer.publicMasterCardId ? [selfPlayer.publicMasterCardId] : []),
+  ]), locationLabelById);
+  const abilityCount = tactics.length;
+  const showTacticGroup = (group: TacticGroup) => {
+    setRightTab('abilities');
+    setRightCollapsed(false);
+    const scope = interactionScope;
+    requestAnimationFrame(() => {
+      if (liveScope.current !== scope) return;
+      const panel = rightPanel.current;
+      const target = panel?.querySelector<HTMLElement>('[data-tactic-group="' + group + '"]') ??
+        panel?.querySelector<HTMLElement>('.v3-right-tab-body');
+      target?.focus({ preventScroll: true });
+      target?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
+    });
+  };
+  const locateTactic = (entry: TacticEntry) => {
+    const cardId = entry.cardId;
+    if (!cardId || liveScope.current !== interactionScope || !tactics.some(t => t.key === entry.key)) return;
+    if (entry.source === 'skills') {
+      setTacticFocus({ scope: interactionScope, cardId, key: entry.key });
+      return;
+    }
+    if (entry.source === 'special') setSpecialDeckModalOpen(true);
+    requestAnimationFrame(() => {
+      if (liveScope.current !== interactionScope) return;
+      const button = tacticControls.current.get(entry.key);
+      button?.focus({ preventScroll: true });
+      button?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
+    });
+  };
 
-  const confirmStagedAction = vm.availableActions.find(
+  const confirmStagedAction = owners.standard.find(
     (a) => a.backendCommand?.type === 'confirm_staged_attack',
   );
-  const cancelStagedAction = vm.availableActions.find(
+  const cancelStagedAction = owners.standard.find(
     (a) => a.backendCommand?.type === 'cancel_staged_attack',
   );
-  const skipMoveAction = vm.availableActions.find(
+  const skipMoveAction = owners.standard.find(
     (a) => a.backendCommand?.type === 'skip_normal_move',
   );
-  const emptyRegularPlayAction = vm.availableActions.find(
+  const emptyRegularPlayAction = owners.standard.find(
     (a) => a.backendCommand?.type === 'complete_empty_regular_play',
   );
 
@@ -1484,35 +1626,10 @@ export function V3LiveRuntimeTable({
       );
       return;
     }
-    const { faceUp, faceDown, hasDualMode } = resolveCardStageActions(
-      vm.availableActions,
-      card.instanceId,
-    );
-    if (hasDualMode) {
-      const nextOpen = modePopoverCardId !== card.instanceId;
-      setModePopoverCardId(nextOpen ? card.instanceId : null);
-      if (nextOpen) {
-        const rect = measureElementRect(`[data-card-id="${card.instanceId}"]`) ?? {
-          left: 0,
-          top: 0,
-          width: 88,
-          height: 120,
-        };
-        setPickedCard({
-          cardId: card.instanceId,
-          cardName: card.name,
-          canFaceUp: Boolean(faceUp),
-          canFaceDown: Boolean(faceDown),
-          isAdditional: Boolean(card.requiredAdditionalPlay),
-          originRect: rect,
-          pointerX: rect.left + rect.width / 2,
-          pointerY: rect.top + rect.height / 2,
-          isDragging: false,
-          hoveredDropMode: null,
-        });
-      } else {
-        setPickedCard(null);
-      }
+    const { choices, faceUp, faceDown } = resolveCardStageActions(owners.standard, card.instanceId);
+    if (choices.length > 1) {
+      setPickedCard(null);
+      setModePopoverCardId(prev => prev === card.instanceId ? null : card.instanceId);
       return;
     }
     setModePopoverCardId(null);
@@ -1522,20 +1639,6 @@ export function V3LiveRuntimeTable({
     } else if (faceDown) {
       dispatchCommand(faceDown);
     } else {
-      const inActionPhase = projection.match?.phase === 'action';
-      const isSkill = fixture.self.skills.includes(card.instanceId);
-      if (inActionPhase && isSkill && selfPlayer.mana < 8) {
-        const msg = `当前不可常规打出。技能区出牌通常需 8 魔力（当前 ${selfPlayer.mana}）；加入攻击不受此门槛。`;
-        setCardFeedback({ cardId: card.instanceId, message: msg });
-        emitSettlementBadge('不可用', { reason: msg, cardId: card.instanceId, seatPlayerId: selfPlayer.id });
-        return;
-      }
-      if (inActionPhase && typeof card.cost === 'number' && card.cost > selfPlayer.mana) {
-        const msg = `魔力不足：需要 ${card.cost} 魔力（当前 ${selfPlayer.mana}）`;
-        setCardFeedback({ cardId: card.instanceId, message: msg });
-        emitSettlementBadge('不可用', { reason: msg, cardId: card.instanceId, seatPlayerId: selfPlayer.id });
-        return;
-      }
       setModePopoverCardId((prev) => (prev === card.instanceId ? null : card.instanceId));
     }
   };
@@ -1547,34 +1650,31 @@ export function V3LiveRuntimeTable({
   };
 
   const locationActionsForId = (locId: string) =>
-    vm.availableActions.filter(
+    owners.standard.filter(
       (a) =>
         (a.backendCommand?.type === 'deploy_player' || a.backendCommand?.type === 'normal_move') &&
         a.backendCommand.locationId === locId,
     );
 
   // Authoritative F05-B derived maps (zero local rule inference)
-  const partitionedResiduals = partitionResidualCards(fixture.cards, selfPlayer.id);
   const playerLabelById = new Map(
     fixture.players.map((pl) => [pl.id, pl.isSelf ? `${pl.masterName}（你）` : `P${pl.seat} ${pl.masterName}`]),
   );
-  const locationLabelById = new Map(fixture.locations.map((loc) => [loc.id, loc.name]));
   const isCardTokenTargetMode = isCardTokenTargetWindow(primaryTargetWindow);
   const breakdownsByPlayer = fixture.battlePowerBreakdownsByPlayer ?? {};
 
   // F06-A: Strictly viewer-projected pending decision, battlefield detail, settlement & trace logs
   const playersById = new Map(fixture.players.map((pl) => [pl.id, pl]));
   const f06aPendingModel = buildPendingDecisionModel({
-    interactionWindows: vm.interactionWindows,
-    availableActions: vm.availableActions,
+    interactionWindows: owners.windows,
+    availableActions: owners.phase,
     cardsById: vm.cardsById,
     playerLabelById,
     viewerPlayerId: projection.viewer.playerId,
-    priorityPlayerId: projection.match?.priorityPlayerId,
     isSpectator,
     selectedTargetsByWindow,
-    pendingRevealName: vm.pendingReveal?.name,
-    backendRejection: sandboxNotice ?? vm.backendRejection,
+    pendingRevealName: viewer ? vm.pendingReveal?.name : undefined,
+    // The panel or the compact toolbar owns the rejection announcement.
   });
 
   // Pair from the newest end: the server sends only a bounded tail of scoring logs.
@@ -1599,13 +1699,7 @@ export function V3LiveRuntimeTable({
     playerLabelById,
     locationLabelById,
   });
-  const f06aPassiveLogs = f06aTraceableLogs.filter(
-    (entry) =>
-      entry.type.includes('passive') ||
-      entry.type.includes('trigger') ||
-      entry.message.includes('被动') ||
-      entry.message.includes('自动'),
-  );
+  const f06aPassiveLogs = f06aTraceableLogs.filter(entry => entry.type === 'passive_triggered');
   const f06aRoundSummaries = buildRoundSummaries({
     currentRound: vm.round,
     battles: f06aBattleRecords,
@@ -1722,11 +1816,12 @@ export function V3LiveRuntimeTable({
     ? decisionHistory(projection.match, projection.viewer.playerId, playerLabelById, vm.cardsById) : [];
   const effects = effectHistory(projection.match?.recentVisualEvents ?? [], playerLabelById);
   const priority = projection.match?.priorityPlayerId;
-  const guide = projection.match?.view.waitingLabel ? (projection.match.view.waitingLabel.includes('裁决') ? '等待主持人裁决' : '对手正在抉择') :
-    (isSpectator ? '观战中' :
+  const statusHint = projection.status === 'ended' || fixture.outcome ? '对局结束' :
+    isSpectator ? '观战中' : tableWaitLabel(projection.match?.view.waitingLabel);
+  const guide = statusHint ?? (
       primaryTargetWindow ? primaryTargetWindow.title + ((primaryTargetWindow.min ?? 0) > (selectedTargetsByWindow[primaryTargetWindow.id]?.length ?? 0)
         ? ' · 请按提示完成选择' : ' · 请核对后确认') :
-      responseWindow ? '轮到你响应，请查看下方选项' :
+      responseWindow ? '轮到你响应，请查看可选项' :
       confirmStagedAction ? '检查待出牌，确认后打出' :
       skipMoveAction ? '选择移动地点，或跳过移动' :
       priority && priority !== projection.viewer.playerId ? '等待 ' + (playerLabelById.get(priority) ?? '其他玩家') + ' 操作' :
@@ -1735,6 +1830,22 @@ export function V3LiveRuntimeTable({
       abilityCount ? '可查看本阶段能力' : '查看当前阶段与行动日志');
 
   const vfxSpeedScale = reduceMotion || vfxSpeed === 0 ? 0 : 1 / vfxSpeed;
+  // A local choice leads the reading and Tab order. History and location
+  // inspection remain available below it without remounting the choice editor.
+  const decisionFirst = rightTab === 'abilities' && f06aPendingModel?.isSelfController;
+  const rejection = commandRejection ?? vm.backendRejection;
+  const panelContext = (
+    <>
+      <ActionGuide hint={guide} records={rightTab === 'abilities' ? records : []} effects={rightTab === 'abilities' ? effects : []} />
+      {selectedBattlefieldModel && (
+        <V3InlineBattlefieldDetail
+          spotlight={selectedBattlefieldModel}
+          onClearSelection={() => setSelectedBattlefieldId(null)}
+          onInspectCard={(card) => setInspectedCard(card)}
+        />
+      )}
+    </>
+  );
 
   return (
     <div
@@ -1755,6 +1866,9 @@ export function V3LiveRuntimeTable({
         players={playerLabelById} locations={locationLabelById} />
       {/* Top micro control strip: Live Runtime Client/Spectator Switcher */}
       <div className="v3-proto-switcher" role="toolbar" aria-label="F04 真实 Runtime 对局控制栏">
+        {rejection && (rightCollapsed || rightTab !== 'abilities') && (
+          <span className="table-rejection" role="alert" title={rejection}>无法行动：{rejection}</span>
+        )}
         <span className="v3-proto-switcher__tag">
           {isRemoteMode ? `联机 · ${projection.roomId}` : '本地对局'}
         </span>
@@ -1779,6 +1893,7 @@ export function V3LiveRuntimeTable({
             <button
               type="button"
               className={`v3-proto-switcher__btn ${autoFollowPriority ? 'is-active' : ''}`}
+              aria-pressed={autoFollowPriority}
               onClick={() => setAutoFollowPriority((v) => !v)}
             >
               {autoFollowPriority ? '自动跟随优先权' : '手动视角'}
@@ -1795,7 +1910,6 @@ export function V3LiveRuntimeTable({
             <label><input type="checkbox" checked={room.session?.getAutoSkipAiHostDirectives()??false}
               onChange={e=>{room.setSoloAiHostSkip(room.hostClientId,e.target.checked);setRevision(v=>v+1);}} /> 自动跳过 AI 裁定</label>
             {soloAiSummary && <span role="status" aria-live={soloAiSpeed===0?'off':'polite'}>{soloAiSummary}</span>}
-            {sandboxNotice && <span role="alert">{sandboxNotice}</span>}
           </>
         )}
         <select
@@ -1816,8 +1930,11 @@ export function V3LiveRuntimeTable({
         <button
           type="button"
           className={`v3-proto-switcher__btn ${reduceMotion ? 'is-active' : ''}`}
+          aria-pressed={reduceMotion}
+          disabled={systemReduceMotion}
+          title={systemReduceMotion ? '系统已开启减少动态' : undefined}
           onClick={() => {
-            const next = !reduceMotion;
+            const next = !manualReduceMotion;
             setReduceMotion(next);
             vfxDispatcher.setReducedMotion(next);
           }}
@@ -1863,11 +1980,6 @@ export function V3LiveRuntimeTable({
             >
               回档快照
             </button>
-            {sandboxNotice && (
-              <span style={{ fontSize: 11, color: '#fde68a', padding: '0 4px' }}>
-                {sandboxNotice}
-              </span>
-            )}
           </>
         )}
         {!isRemoteMode && !isSoloMode && (
@@ -1889,6 +2001,11 @@ export function V3LiveRuntimeTable({
               ↺ 重开真机对局
             </button>
           </>
+        )}
+        {tableNotice?.kind === 'local' && (
+          <span role="status" style={{ fontSize: 11, color: '#fde68a', padding: '0 4px' }}>
+            {tableNotice.message}
+          </span>
         )}
       </div>
 
@@ -1951,8 +2068,8 @@ export function V3LiveRuntimeTable({
                 </div>
                 <div className="v3-opp-capsule__stats">
                   <div className="v3-opp-capsule__row-top">
-                    <span className="v3-opp-capsule__name">{p.isSelf ? '你' : p.masterName}</span>
-                    {power !== null ? (
+                    <span className="v3-opp-capsule__name" title={p.masterName}>{p.isSelf ? '你 · ' : ''}{p.masterName}</span>
+                    {power !== null && (
                       <span
                         className="v3-opp-capsule__power"
                         title={bd ? `行动基础 ${bd.basePower} / 战斗修正 ${bd.totalModifier >= 0 ? `+${bd.totalModifier}` : bd.totalModifier} / 最终 ${bd.effectivePower}` : undefined}
@@ -1964,15 +2081,13 @@ export function V3LiveRuntimeTable({
                           </small>
                         )}
                       </span>
-                    ) : (
-                      <span className="v3-opp-capsule__vp">🏆<V3RollingNumber value={p.vp} /></span>
                     )}
                   </div>
                   <div className="v3-opp-capsule__mana-row">
-                    <span className="v3-opp-capsule__vp-inline">🏆<V3RollingNumber value={p.vp} /></span>
-                    <span className="v3-opp-capsule__mana-num">✦<V3RollingNumber value={p.mana} /></span>
+                    <span className="v3-opp-capsule__vp-inline" title="战果">VP <V3RollingNumber value={p.vp} /></span>
+                    <span className="v3-opp-capsule__mana-num" title="魔力">✦ <V3RollingNumber value={p.mana} /></span>
                   </div>
-                  <div className="v3-opp-capsule__seals">
+                  <div className="v3-opp-capsule__seals" title={`令咒 ${p.commandSpells}`}>
                     {Array.from({ length: 3 }, (_, idx) => (
                       <CommandSealCrest key={idx} index={idx} active={idx < p.commandSpells} size={12} />
                     ))}
@@ -2052,7 +2167,7 @@ export function V3LiveRuntimeTable({
                         )}
                         {intelCount > 0 && (
                           <span className="v3-opp-capsule__tarot-badge" aria-label={`情报 ${intelCount}`}>
-                            情报 {intelCount}
+                            {intelCount}
                           </span>
                         )}
                       </button>
@@ -2083,7 +2198,8 @@ export function V3LiveRuntimeTable({
         {vm.situation && <SituationEffectBar card={vm.situation.card} effects={vm.situation.effects} onInspect={setInspectedCard}/>}
         <V3GlobalResidualStrip
           cards={partitionedResiduals.globalResiduals}
-          availableActions={vm.availableActions}
+          availableActions={owners.residual}
+          registerTacticControl={registerTacticControl}
           onInspect={(rc) => setInspectedCard(rc)}
           onExecuteAction={(action) => dispatchCommand(action)}
         />
@@ -2143,26 +2259,24 @@ export function V3LiveRuntimeTable({
             )}
           </div>
         )}
-        <TableOutcomes outcomes={outcomes} cards={vm.cardsById} />
+        <TableOutcomes outcomes={outcomes} cards={vm.cardsById} players={playerLabelById} locations={locationLabelById} />
         <TableEffectCues key={visualScope} outcomes={outcomes} cards={vm.cardsById} speed={reduceMotion ? 0 : vfxSpeed} />
         <TableChain key={`${projection.match?.matchId}:${projection.viewer.playerId}`}
           chain={fixture.activeChain} cards={vm.cardsById}
           records={records}
           windowInfo={primaryTargetWindow ?? responseWindow}
           source={responseSourceCardId ? vm.cardsById.get(responseSourceCardId) : f06aPendingModel?.sourceCard}
-          waiting={projection.match?.view.waitingLabel}
-          response={Boolean(projection.match?.view.responseWindow || responseWindow)}
+          waiting={projection.status === 'ended' ? undefined : projection.match?.view.waitingLabel}
+          response={Boolean(responseWindow)}
+          decisionRibbon={Boolean(f06aPendingModel)}
           selected={primaryTargetWindow ? selectedTargetsByWindow[primaryTargetWindow.id] ?? [] : []}
           speed={reduceMotion ? 0 : vfxSpeed} inspect={setInspectedCard} />
         {f06aPendingModel && (
           <V3PendingDecisionBar
             model={f06aPendingModel}
+            showSource={!fixture.activeChain?.nodes.length}
             onInspectCard={(card) => setInspectedCard(card)}
-            onDecline={dispatchCommand}
-            onFocusPanel={() => {
-              setRightTab('abilities');
-              setRightCollapsed(false);
-            }}
+            onFocusPanel={openDecision}
           />
         )}
         <div className={`v3-ground-row ${rightCollapsed ? '' : 'has-open-log'}`}>
@@ -2186,6 +2300,17 @@ export function V3LiveRuntimeTable({
             const isBfSelected = selectedBattlefieldId === loc.id;
             const isBfTraced = traceHighlight?.locationId === loc.id;
             const settledSummary = settledSummaryByLocId.get(loc.id);
+            const optionIndex = primaryTargetWindow?.candidates?.findIndex(c => c.kind === 'location' && c.id === loc.id) ?? -1;
+            const selectable = optionIndex >= 0;
+            const selected = primaryTargetWindow && selectedTargetsByWindow[primaryTargetWindow.id]?.includes(loc.id);
+            const activateLocation = () => {
+              if (selectable && primaryTargetWindow) {
+                toggleDecisionCandidate(primaryTargetWindow.id, loc.id, primaryTargetWindow.max);
+                return;
+              }
+              setSelectedBattlefieldId(isBfSelected ? null : loc.id);
+              if (!isBfSelected) setRightCollapsed(false);
+            };
 
             return (
               <React.Fragment key={loc.id}>
@@ -2200,22 +2325,13 @@ export function V3LiveRuntimeTable({
                     .filter(Boolean)
                     .join(' ')}
                   data-vfx-anchor={`location:${loc.id}`}
-                  data-choice={primaryTargetWindow?.candidates?.some(c=>c.kind === 'location' && c.id === loc.id)
-                    ? selectedTargetsByWindow[primaryTargetWindow.id]?.includes(loc.id) ? 'selected' : 'legal' : undefined}
+                  data-choice={selectable ? selected ? 'selected' : 'legal' : undefined}
                   data-location-id={loc.id}
                   data-f06a-selected={isBfSelected ? 'true' : 'false'}
                   aria-label={`真实地点 ${loc.name}`}
                   onClick={(e) => {
                     if ((e.target as HTMLElement).closest('button, a, input')) return;
-                    if (e.currentTarget.dataset.choice && primaryTargetWindow) {
-                      toggleDecisionCandidate(primaryTargetWindow.id,loc.id,primaryTargetWindow.max);
-                      return;
-                    }
-                    setSelectedBattlefieldId((prev) => {
-                      const next = prev === loc.id ? null : loc.id;
-                      if (next) setRightCollapsed(false);
-                      return next;
-                    });
+                    activateLocation();
                   }}
                 >
                   {loc.imageUrl && (
@@ -2265,7 +2381,14 @@ export function V3LiveRuntimeTable({
                   <div className={`v3-loc-card__header ${isRecon ? 'is-recon-left' : ''}`}>
                     <div className="v3-loc-card__title-block">
                       <span className="v3-loc-card__en">{loc.mapArea ?? loc.id}</span>
-                      <h2 className="v3-loc-card__zh">{loc.name}</h2>
+                      <h2 className="v3-loc-card__zh">
+                        <button type="button" className="v3-loc-title-button" onClick={activateLocation}
+                          aria-label={selectable ? `选择目标地点：${loc.name}` : `查看地点详情：${loc.name}`}
+                          aria-pressed={selectable ? Boolean(selected) : isBfSelected}>
+                          {selectable && <span className="table-choice-number" aria-hidden="true">{optionIndex + 1}</span>}
+                          {loc.name}
+                        </button>
+                      </h2>
                     </div>
                     <div className="v3-loc-card__meta">
                       {settledSummary && (
@@ -2457,7 +2580,8 @@ export function V3LiveRuntimeTable({
                           locationId={loc.id}
                           locationName={loc.name}
                           cards={zone3Residuals}
-                          availableActions={vm.availableActions}
+                          availableActions={owners.residual}
+                          registerTacticControl={registerTacticControl}
                           onInspect={(rc) => setInspectedCard(rc)}
                           onExecuteAction={(action) => dispatchCommand(action)}
                           maxVisible={2}
@@ -2466,7 +2590,7 @@ export function V3LiveRuntimeTable({
                     );
                   })()}
 
-                  <div data-density={residents.length <= 2 ? 'open' : residents.length <= 4 ? 'normal' : 'dense'} className={`v3-residents-stage ${isRecon ? 'is-recon-left-stage' : ''}`}>
+                  <div data-density={residents.length <= 2 ? 'open' : residents.length <= 4 && !residents.some(p => (p.attackAreaCardIds?.length ?? 0) > 6) ? 'normal' : 'dense'} className={`v3-residents-stage ${isRecon ? 'is-recon-left-stage' : ''}`}>
                     {residents.length === 0 ? (
                       <div className="v3-loc-empty">{isRecon ? '0/1 空置' : '暂无御主驻留'}</div>
                     ) : (
@@ -2556,30 +2680,41 @@ export function V3LiveRuntimeTable({
       </main>
 
       {/* 3. Right Tabbed Overlay: PhaseAbilityPanel + Authoritative Log & PassiveEffectPresentation */}
-      <aside className={`v3-right-log ${rightCollapsed ? 'is-collapsed' : ''}`} aria-label="阶段能力与行动日志右侧面板">
+      <aside ref={rightPanel} className={`v3-right-log ${rightCollapsed ? 'is-collapsed' : ''}`} aria-label="阶段能力与行动日志右侧面板">
         {rightCollapsed ? (
           <button
             type="button"
             className="v3-right-log__expand-btn"
-            onClick={() => setRightCollapsed(false)}
+            onClick={() => {
+              setRightTab('abilities');
+              setRightCollapsed(false);
+              focusPanelControl('.v3-right-tab.is-active');
+            }}
           >
-            ◂ 能力({abilityCount}) / 日志
+            <span aria-hidden="true">◂</span> 战术
+            {f06aPendingModel?.isSelfController ? ' · 轮到你选择' : !isSpectator && <span aria-live="polite"> · {abilityCount} 项可用</span>}
           </button>
         ) : (
           <>
-            <div className="v3-right-tabs" role="tablist">
+            <div className="v3-right-tabs" role="tablist" aria-label="牌桌侧栏"
+              onKeyDown={tabKey}>
               <button
                 type="button"
                 role="tab"
+                id={tabPanelId + '-abilities'} aria-controls={tabPanelId}
+                tabIndex={rightTab === 'abilities' ? 0 : -1}
                 aria-selected={rightTab === 'abilities'}
+                aria-label="战术（阶段能力）"
                 className={`v3-right-tab ${rightTab === 'abilities' ? 'is-active' : ''}`}
                 onClick={() => setRightTab('abilities')}
               >
-                阶段能力 ({abilityCount})
+                战术{!isSpectator && abilityCount > 0 ? ` · ${abilityCount}` : ''}
               </button>
               <button
                 type="button"
                 role="tab"
+                id={tabPanelId + '-log'} aria-controls={tabPanelId}
+                tabIndex={rightTab === 'log' ? 0 : -1}
                 aria-selected={rightTab === 'log'}
                 className={`v3-right-tab ${rightTab === 'log' ? 'is-active' : ''}`}
                 onClick={() => setRightTab('log')}
@@ -2589,22 +2724,20 @@ export function V3LiveRuntimeTable({
               <button
                 type="button"
                 className="v3-right-log__toggle"
-                onClick={() => setRightCollapsed(true)}
+                onClick={() => {
+                  setRightCollapsed(true);
+                  focusPanelControl('.v3-right-log__expand-btn');
+                }}
                 aria-label="收起右侧面板"
               >
                 ▸
               </button>
             </div>
 
-            <div className="v3-right-tab-body">
-              <ActionGuide hint={guide} records={records} effects={effects} />
-              {selectedBattlefieldModel && (
-                <V3InlineBattlefieldDetail
-                  spotlight={selectedBattlefieldModel}
-                  onClearSelection={() => setSelectedBattlefieldId(null)}
-                  onInspectCard={(card) => setInspectedCard(card)}
-                />
-              )}
+            <div className="v3-right-tab-body" role="tabpanel" id={tabPanelId} tabIndex={-1}
+              aria-label={rightTab === 'abilities' ? '战术' : '行动与被动日志'}
+              key={decisionFirst ? f06aPendingModel.windowId : rightTab}>
+              {!decisionFirst && panelContext}
               {rightTab === 'abilities' ? (
                 <>
                   {blockingWindowInfo &&
@@ -2642,9 +2775,9 @@ export function V3LiveRuntimeTable({
                         )}
                       </div>
                     )}
-                  {settlementBadge && (
+                  {settlementBadge && settlementBadge.label !== '不可用' && (
                     <div
-                      className={`v3-settlement-banner is-${settlementBadge.label === '已发动' ? 'ok' : settlementBadge.label === '未发动' ? 'muted' : 'err'}`}
+                      className={`v3-settlement-banner is-${settlementBadge.label === '已提交' ? 'ok' : settlementBadge.label === '已放弃' ? 'muted' : 'err'}`}
                       role="status"
                       aria-live="polite"
                     >
@@ -2652,7 +2785,7 @@ export function V3LiveRuntimeTable({
                       {settlementBadge.reason ? <span> · {settlementBadge.reason}</span> : null}
                     </div>
                   )}
-                  {(fixture.directives ?? []).filter((d) => d.status === 'pending').length > 0 && (
+                  {projection.viewer.isHost && !isSpectator && (fixture.directives ?? []).filter((d) => d.status === 'pending').length > 0 && (
                     <div
                       aria-label="待确认主持人指令"
                       style={{
@@ -2691,13 +2824,16 @@ export function V3LiveRuntimeTable({
                   )}
                   <V3PhaseAbilityPanel
                     phaseLabel={vm.phase}
-                    availableActions={vm.availableActions}
-                    interactionWindows={vm.interactionWindows}
+                    key={interactionScope}
+                    availableActions={owners.phase}
+                    tactics={isSpectator ? [] : tactics}
+                    onLocateTactic={locateTactic}
+                    interactionWindows={owners.windows}
                     cardsById={vm.cardsById}
                     cardZoneLabelById={cardZoneLabelById}
                     pendingReveal={vm.pendingReveal}
                     swapBottom={vm.swapBottom}
-                    backendRejection={sandboxNotice ?? vm.backendRejection}
+                    backendRejection={rejection}
                     isSpectator={isSpectator}
                     responseSourceCardId={responseSourceCardId}
                     selectedTargetsByWindow={selectedTargetsByWindow}
@@ -2705,11 +2841,15 @@ export function V3LiveRuntimeTable({
                     onDispatchAction={dispatchCommand}
                     onInspectCard={(card) => setInspectedCard(card)}
                   />
+                  {decisionFirst && panelContext}
                 </>
               ) : (
                 <V3ActionLogTrace
                   logs={f06aTraceableLogs}
                   passiveLogs={f06aPassiveLogs}
+                  recentEffects={recentJournalEffects(fixture.recentVisualEvents ?? [], {
+                    cardsById: vm.cardsById, playerLabelById, locationLabelById,
+                  })}
                   battleRecords={f06aBattleRecords}
                   roundSummaries={f06aRoundSummaries}
                   freshLogIds={freshLogIds}
@@ -2732,10 +2872,7 @@ export function V3LiveRuntimeTable({
           const resolvedMasterSkills = (fixture.self.masterSkills ?? [])
             .map((cid) => vm.cardsById.get(cid))
             .filter((c): c is InspectableCard => c !== undefined);
-          const hasPendingDecisionOrResponse = Boolean(
-            projection.match?.view.pendingDecision ||
-              projection.match?.view.responseWindow,
-          );
+          const hasPendingDecisionOrResponse = owners.windows.length > 0;
           const ordinaryStagedCount = Math.max(0, stagedCards.length - additionalCount);
 
           return (
@@ -2758,6 +2895,9 @@ export function V3LiveRuntimeTable({
                   })}
                   actions={vm.availableActions} inspect={setInspectedCard} />}
                 onOpenMasterModal={() => setMasterSkillsModalOpen(true)}
+                sealTactics={tactics.filter(t => t.group === 'seal').length}
+                masterTactics={tactics.filter(t => t.group === 'master').length}
+                onOpenTacticGroup={showTacticGroup}
                 onOpenDeckModal={() => setDeckModalOpen(true)}
                 onOpenSpecialDeckModal={() => setSpecialDeckModalOpen(true)}
                 onInspectCard={setInspectedCard}
@@ -2769,7 +2909,7 @@ export function V3LiveRuntimeTable({
                 ordinaryCount={ordinaryStagedCount}
                 additionalCount={additionalCount}
                 dropTargetState={
-                  pickedCard
+                  pickedCard?.isDragging && !modePopoverCardId
                     ? {
                         canFaceUp: pickedCard.canFaceUp,
                         canFaceDown: pickedCard.canFaceDown,
@@ -2780,11 +2920,8 @@ export function V3LiveRuntimeTable({
                 }
                 onSlotDropClick={(mode) => {
                   if (!pickedCard) return;
-                  const { faceUp, faceDown } = resolveCardStageActions(
-                    vm.availableActions,
-                    pickedCard.cardId,
-                  );
-                  const chosen = mode === 'face_down' ? (faceDown ?? faceUp) : (faceUp ?? faceDown);
+                  const choices = resolveDropChoices(owners.standard, pickedCard.cardId, mode);
+                  const chosen = choices.length === 1 ? choices[0] : undefined;
                   const fromRect = pickedCard.originRect;
                   setPickedCard(null);
                   setModePopoverCardId(null);
@@ -2798,18 +2935,17 @@ export function V3LiveRuntimeTable({
                 emptyRegularPlayAction={emptyRegularPlayAction}
                 cancelStagedAction={cancelStagedAction}
                 confirmStagedAction={confirmStagedAction}
-                endTurnDisabled={vm.endTurnDisabled}
-                endDecisionLabel={vm.endDecisionLabel}
+                endTurnDisabled={vm.endTurnDisabled || !viewer || priority !== viewer ||
+                  Boolean(projection.match?.view.waitingLabel)}
+                endDecisionLabel={statusHint ?? vm.endDecisionLabel}
                 onDispatch={dispatchCommand}
                 onEndTurn={handleEndTurn}
-                onFocusPhasePanel={() => {
-                  setRightCollapsed(false);
-                  setRightTab('abilities');
-                }}
+                onFocusPhasePanel={openDecision}
               />
 
               <div className="v3-f05d-col v3-f05d-central-col" data-f05d-col="central">
                 <V3PlayerStatusRail
+                  publicOnly={isSpectator || projection.viewer.playerId !== selfPlayer.id}
                   rawTokens={selfPlayer.tokens}
                   ownerPlayerId={selfPlayer.id}
                   maxVisible={6}
@@ -2821,14 +2957,18 @@ export function V3LiveRuntimeTable({
                       handIds.map((cid, index) => {
                         const card = vm.cardsById.get(cid);
                         if (!card) return null;
-                        const { faceUp, faceDown, hasDualMode } = resolveCardStageActions(
-                          vm.availableActions,
+                        const { choices, faceUp, faceDown, hasDualMode } = resolveCardStageActions(
+                          owners.standard,
                           cid,
                         );
                         const canStage = !isSpectator && Boolean(faceUp || faceDown);
+                        const playRestrictions = viewer && !isHiddenSecretCard(card)
+                          ? describeOrdinaryPlayRestrictions(cid, vm.playDiagnostics ?? [], choices)
+                          : [];
                         const popoverOpen = !isSpectator && modePopoverCardId === cid;
                         const isPickedGhost = pickedCard?.cardId === cid;
                         const isLegalTarget = legalDecisionTargetSet.has(cid);
+                        const optionIndex = primaryTargetWindow?.candidates?.findIndex(c => c.kind === 'card' && c.id === cid) ?? -1;
                         const isTargetSelected =
                           primaryTargetWindow !== undefined &&
                           (selectedTargetsByWindow[primaryTargetWindow.id] ?? []).includes(cid);
@@ -2851,12 +2991,14 @@ export function V3LiveRuntimeTable({
                             onClick={(e) => e.stopPropagation()}
                           >
                             {hasError && (
-                              <div className="v3-card-inline-reason" role="alert">
+                              <div className="v3-card-inline-reason">
                                 {cardFeedback.message}
                               </div>
                             )}
                             {popoverOpen && (
                               <div
+                                ref={handMenu}
+                                onKeyDown={event => menuKey(event, closeHandMenu)}
                                 className="v3-card-mode-popover"
                                 role="menu"
                                 aria-label={`操作 ${card.name}`}
@@ -2866,48 +3008,37 @@ export function V3LiveRuntimeTable({
                                   role="menuitem"
                                   className="v3-card-mode-popover__btn is-inspect"
                                   onClick={() => {
-                                    setModePopoverCardId(null);
+                                    closeHandMenu();
                                     setPickedCard(null);
                                     setInspectedCard(card);
                                   }}
                                 >
                                   检视卡牌
                                 </button>
-                                {faceUp && (
+                                {playRestrictions.map(reason => <small key={reason}>{reason}</small>)}
+                                {choices.map(choice => (
                                   <button
+                                    key={commandKey(choice)}
                                     type="button"
                                     role="menuitem"
-                                    className="v3-card-mode-popover__btn is-face-up"
+                                    {...submitAttrs(choice)}
+                                    className={'v3-card-mode-popover__btn ' + (isFaceDownAction(choice) ? 'is-face-down' : 'is-face-up')}
                                     onClick={() => {
-                                      setModePopoverCardId(null);
+                                      closeHandMenu();
                                       setPickedCard(null);
-                                      const latest = resolveCardStageActions(vm.availableActions, cid);
-                                      if (latest.faceUp) dispatchCommand(latest.faceUp);
+                                      dispatchCommand(choice);
                                     }}
                                   >
-                                    {hasDualMode ? '明置打出' : '加入攻击区'}
+                                    {playChoiceLabel(choice)}
                                   </button>
-                                )}
-                                {faceDown && (
-                                  <button
-                                    type="button"
-                                    role="menuitem"
-                                    className="v3-card-mode-popover__btn is-face-down"
-                                    onClick={() => {
-                                      setModePopoverCardId(null);
-                                      setPickedCard(null);
-                                      const latest = resolveCardStageActions(vm.availableActions, cid);
-                                      if (latest.faceDown) dispatchCommand(latest.faceDown);
-                                    }}
-                                  >
-                                    暗置盖放
-                                  </button>
-                                )}
+                                ))}
                               </div>
                             )}
                             <button
                               type="button"
                               data-card-id={cid}
+                              title={playRestrictions.join('\n') || undefined}
+                              aria-description={playRestrictions.join('；') || undefined}
                               className={[
                                 'v3-hand-card fd-vfx-card-hover',
                                 canStage || isLegalTarget ? '' : 'is-unplayable',
@@ -2925,17 +3056,21 @@ export function V3LiveRuntimeTable({
                               onPointerDown={(e) =>
                                 beginCardPointerDown(e, card, Boolean(faceUp), Boolean(faceDown))
                               }
+                              {...submitAttrs(!isLegalTarget && !pickedCard && choices.length === 1 ? choices[0] : undefined)}
                               onClick={() => handleCardSingleClick(card)}
                               onDoubleClick={() => handleCardDoubleClick(card)}
                               aria-label={`真实手牌 ${card.name}${isSelfExposed ? '（已曝光）' : ''}`}
-                              aria-haspopup="menu"
-                              aria-expanded={popoverOpen}
+                              aria-haspopup={!isSpectator && !isLegalTarget && (choices.length > 1 || !canStage) ? 'menu' : undefined}
+                              aria-expanded={!isSpectator && !isLegalTarget && (choices.length > 1 || !canStage) ? popoverOpen : undefined}
                               aria-pressed={isLegalTarget ? isTargetSelected : undefined}
                             >
                               {card.imageUrl && (
                                 <FdImage src={card.imageUrl} alt={card.name} className="v3-hand-card__art" />
                               )}
-                              <div className="v3-hand-card__scrim" />
+                                <div className="v3-hand-card__scrim" />
+                                {isLegalTarget && optionIndex >= 0 && (
+                                  <span className="table-choice-number is-hand" aria-hidden="true">{optionIndex + 1}</span>
+                                )}
                               <div className="v3-hand-card__top">
                                 {resolveAuthoritativeCardManaCost(card) !== undefined && (
                                   <span className="v3-card-pip is-cost">费 {resolveAuthoritativeCardManaCost(card)}</span>
@@ -2963,7 +3098,8 @@ export function V3LiveRuntimeTable({
 
                   <V3Zone2CollapsiblePanel
                     cards={partitionedResiduals.zone2Self}
-                    availableActions={vm.availableActions}
+                    availableActions={owners.residual}
+                    registerTacticControl={registerTacticControl}
                     onInspect={(rc) => setInspectedCard(rc)}
                     onExecuteAction={(action) => dispatchCommand(action)}
                   />
@@ -2971,6 +3107,7 @@ export function V3LiveRuntimeTable({
               </div>
 
               <V3UnifiedSkillGrid
+                key={interactionScope}
                 servantCard={Array.from(vm.cardsById.values()).find(
                   (c) => c.cardType === '从者牌库说明' && c.instanceId.startsWith(`self-${selfPlayer.id}-`),
                 )}
@@ -2986,7 +3123,13 @@ export function V3LiveRuntimeTable({
                 servantSkills={physicalSkillCards}
                 masterSkills={resolvedMasterSkills}
                 masterAttackCards={masterAttackCards}
-                availableActions={vm.availableActions}
+                availableActions={owners.skills}
+                projectedPlayDiagnostics={viewer ? vm.playDiagnostics : undefined}
+                tacticalActivationCardIds={new Set(tactics.flatMap(t =>
+                  t.source === 'phase' && t.card && t.action.backendCommand?.type === 'activate_ability'
+                    ? [t.card.instanceId] : []))}
+                tacticLabels={new Map(tactics.flatMap(t => t.action.backendCommand?.type === 'activate_ability' && t.action.backendCommand.eventSource ? [[t.key, t.label]] : []))}
+                tacticFocus={tacticFocus?.scope === interactionScope ? tacticFocus : undefined}
                 selfMana={selfPlayer.mana}
                 inActionPhase={projection.match?.phase === 'action'}
                 isSpectator={isSpectator}
@@ -3012,24 +3155,9 @@ export function V3LiveRuntimeTable({
         })()}
       </footer>
 
-      {/* Card Inspector Portal */}
-      <V3CardInspector
-        cardId={inspectedCard?.instanceId}
-        cardsById={vm.cardsById}
-        onClose={() => setInspectedCard(null)}
-        playerLabelById={playerLabelById}
-        locationLabelById={locationLabelById}
-      />
-
       {/* Master Special Deck Modal (e.g. Nrvnqsr Chaos Beast Side Deck, Kiritsugu/Kayneth Independent Deck) */}
       {specialDeckModalOpen && fixture.self.masterSpecialDeck && (
-        <div
-          className="v3-inspector-backdrop"
-          role="dialog"
-          aria-modal="true"
-          aria-label={`${fixture.self.masterSpecialDeck.labelZh}详情`}
-          onClick={() => setSpecialDeckModalOpen(false)}
-        >
+        <TableDialog label={`${fixture.self.masterSpecialDeck.labelZh}详情`} close={() => setSpecialDeckModalOpen(false)}>
           <div
             className="v3-inspector-card"
             style={{ maxWidth: 680, gridTemplateColumns: '1fr' }}
@@ -3072,7 +3200,7 @@ export function V3LiveRuntimeTable({
                       const card = vm.cardsById.get(cid);
                       if (!card) return null;
                       const cardActions = !isSpectator
-                        ? vm.availableActions.filter((a) => a.sourceCardInstanceId === cid)
+                        ? owners.special.filter((a) => a.sourceCardInstanceId === cid)
                         : [];
                       return (
                         <div
@@ -3119,6 +3247,8 @@ export function V3LiveRuntimeTable({
                               {cardActions.map((act) => (
                                 <button
                                   key={act.actionId}
+                                  {...submitAttrs(act, card.visibility === '仅本人' || isHiddenSecretCard(card))}
+                                  ref={node => registerTacticControl(act, node)}
                                   type="button"
                                   className="v3-f05d-pile-btn is-special-deck"
                                   onClick={() => {
@@ -3209,18 +3339,12 @@ export function V3LiveRuntimeTable({
                 )}
             </div>
           </div>
-        </div>
+        </TableDialog>
       )}
 
       {/* Deck Composition Modal */}
       {deckModalOpen && fixture.self.deck && (
-        <div
-          className="v3-inspector-backdrop"
-          role="dialog"
-          aria-modal="true"
-          aria-label="牌库构成详情"
-          onClick={() => setDeckModalOpen(false)}
-        >
+        <TableDialog label="牌库构成详情" close={() => setDeckModalOpen(false)}>
           <div
             className="v3-inspector-card"
             style={{ maxWidth: 560, gridTemplateColumns: '1fr', padding: 20 }}
@@ -3228,6 +3352,7 @@ export function V3LiveRuntimeTable({
           >
             <button
               type="button"
+              aria-label="关闭牌库构成"
               className="v3-inspector-card__close"
               onClick={() => setDeckModalOpen(false)}
             >
@@ -3281,18 +3406,12 @@ export function V3LiveRuntimeTable({
               </div>
             </div>
           </div>
-        </div>
+        </TableDialog>
       )}
 
       {/* Master Skills & Command Spells Modal */}
       {masterSkillsModalOpen && (
-        <div
-          className="v3-inspector-backdrop"
-          role="dialog"
-          aria-modal="true"
-          aria-label="御主能力与令咒详情"
-          onClick={() => setMasterSkillsModalOpen(false)}
-        >
+        <TableDialog label="御主能力与令咒详情" close={() => setMasterSkillsModalOpen(false)}>
           <div
             className="v3-inspector-card"
             style={{ maxWidth: 620, gridTemplateColumns: '1fr', padding: 20, maxHeight: '82vh', overflow: 'auto' }}
@@ -3300,6 +3419,7 @@ export function V3LiveRuntimeTable({
           >
             <button
               type="button"
+              aria-label="关闭御主能力与令咒"
               className="v3-inspector-card__close"
               onClick={() => setMasterSkillsModalOpen(false)}
             >
@@ -3348,7 +3468,7 @@ export function V3LiveRuntimeTable({
               )}
             </div>
           </div>
-        </div>
+        </TableDialog>
       )}
 
       {/* Top Tarot Seat Public Intelligence Modal (F05-A1: current public info only) */}
@@ -3370,13 +3490,7 @@ export function V3LiveRuntimeTable({
         });
         const canSeeServantName = Boolean(intelPlayer.servantRevealed || intelPlayer.isSelf);
         return (
-          <div
-            className="v3-inspector-backdrop"
-            role="dialog"
-            aria-modal="true"
-            aria-label="当期公开情报档案"
-            onClick={() => setIntelSeatPlayerId(null)}
-          >
+          <TableDialog label="当期公开情报档案" close={() => setIntelSeatPlayerId(null)}>
             <div
               className="v3-inspector-card"
               style={{ maxWidth: 620, gridTemplateColumns: '1fr', padding: 20, maxHeight: '82vh', overflow: 'auto' }}
@@ -3584,9 +3698,18 @@ export function V3LiveRuntimeTable({
                 })()}
               </div>
             </div>
-          </div>
+          </TableDialog>
         );
       })()}
+
+      {/* Card Inspector Portal */}
+      <V3CardInspector
+        cardId={inspectedCard?.instanceId}
+        cardsById={vm.cardsById}
+        onClose={() => setInspectedCard(null)}
+        playerLabelById={playerLabelById}
+        locationLabelById={locationLabelById}
+      />
 
       {/* F05-01: Non-blocking Drag Preview (pointer-events: none, local viewer only) */}
       {pickedCard?.isDragging && (

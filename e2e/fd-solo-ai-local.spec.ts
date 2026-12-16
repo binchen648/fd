@@ -39,7 +39,6 @@ async function instrumentHandoff(page: import('@playwright/test').Page) {
     let entrySession: unknown;
     MatchRoom.prototype.startDraft=function(client:string,...args:unknown[]) {
       lobbyRoom=this;
-      this.selectEventPool(client,'event-set.midsummer');
       return startDraft.call(this,client,...args);
     };
     MatchRoom.prototype.stepSoloAi=function(client:string) {
@@ -93,10 +92,13 @@ test('local solo lobby drafts once, reuses its room and reaches an isolated huma
  await page.goto('/?prototype=peripheral-ui');
  await instrumentHandoff(page);
  await page.getByLabel('主菜单核心入口').getByRole('button').first().click();
+ await page.getByText('连接设置 · 多人联机').click();
  await page.getByLabel('对局模式').selectOption('local_7p');
  await page.getByLabel('AI 难度').selectOption('advanced');
  await page.getByRole('button',{name:/创建房间/}).click();
  await expect(page.getByLabel('房间准备界面')).toBeVisible();
+ await page.getByRole('button',{name:/盛夏/}).click();
+ await expect(page.getByText('已选 · 盛夏')).toBeVisible();
  const p2Difficulty=page.getByLabel('P2 AI 难度');
  const p2Archetype=page.getByLabel('P2 AI 性格');
  await expect(p2Difficulty).toHaveValue('advanced');

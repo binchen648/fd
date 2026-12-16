@@ -172,6 +172,24 @@ function useEscClose(open: boolean, onClose: () => void) {
   }, [open, onClose]);
 }
 
+const TOKEN_TONES = { buff: '增益', debuff: '减益', neutral: '计数' };
+const TOKEN_CLEANUP = {
+  expire_at_round_end: '回合结束时清除',
+  while_source_active: '来源持续期间有效',
+  manual: '手动移除',
+  permanent: '永久持续',
+};
+
+/** Projected facts only: a concrete expiry overrides a generic permanent label. */
+export function tokenStatusText({ tone, cleanup, expiresAtRound }: ProjectedPlayerToken) {
+  const policy = TOKEN_CLEANUP[cleanup];
+  const kind = TOKEN_TONES[tone];
+  if (expiresAtRound === undefined) return kind + ' · ' + policy;
+  const round = '第 ' + expiresAtRound + ' 回合';
+  if (cleanup === 'expire_at_round_end') return kind + ' · ' + round + '结束时清除';
+  return kind + ' · ' + round + '到期' + (cleanup === 'permanent' ? '' : ' · ' + policy);
+}
+
 function TokenChip({
   token,
   ownerPlayerId,
@@ -187,7 +205,7 @@ function TokenChip({
   const tooltip = [
     token.labelZh,
     `层数 ${token.stacks}`,
-    token.expiresAtRound !== undefined ? `第 ${token.expiresAtRound} 回合结束到期` : null,
+    tokenStatusText(token),
     token.summaryZh ?? null,
   ]
     .filter(Boolean)
@@ -283,6 +301,7 @@ export function V3SelfStatusTokenBar({
                     {tokens.map((tk) => (
                       <div key={tk.id} className="v3-f05b-popover__token-row">
                         <TokenChip token={tk} />
+                        <span className="v3-f05b-popover__summary">{tokenStatusText(tk)}</span>
                         {tk.summaryZh && <span className="v3-f05b-popover__summary">{tk.summaryZh}</span>}
                       </div>
                     ))}
@@ -366,6 +385,7 @@ export function V3SeatPublicTokenStrip({
                 {publicTokens.map((tk) => (
                   <div key={tk.id} className="v3-f05b-popover__token-row">
                     <TokenChip token={tk} />
+                    <span className="v3-f05b-popover__summary">{tokenStatusText(tk)}</span>
                     {tk.summaryZh && <span className="v3-f05b-popover__summary">{tk.summaryZh}</span>}
                   </div>
                 ))}

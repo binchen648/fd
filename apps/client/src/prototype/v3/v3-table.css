@@ -3484,9 +3484,9 @@
 }
 
 .v3-card-pip.is-dual {
-  background: rgba(99, 102, 241, 0.78);
-  color: #eef2ff;
-  border: 1px solid rgba(165, 180, 252, 0.7);
+  background: var(--v3-bg-nebula);
+  color: var(--v3-text-primary);
+  border: 1px solid var(--v3-mana-glow);
 }
 
 .v3-commit-slot__mode {

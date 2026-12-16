@@ -1,3 +1,7 @@
+import { targetChoiceLabel } from './target-choice-display';
+import { TacticLink, tacticGroups, type TacticEntry } from './TableTactics';
+import { isHiddenSecretCard } from './f05d/f05d-card-meta';
+import { commandKey, submitAttrs } from './table-action-owners';
 import { FdImage } from '../../components/FdImage';
 import { useState } from 'react';
 import type {
@@ -22,6 +26,8 @@ export interface V3PhaseAbilityPanelProps {
   swapBottom?: { id: string; name: string; rulesText?: string };
   backendRejection?: string;
   isSpectator?: boolean;
+  tactics?: readonly TacticEntry[];
+  onLocateTactic?: (entry: TacticEntry) => void;
   responseSourceCardId?: string;
   selectedTargetsByWindow?: Record<string, string[]>;
   onToggleCandidate?: (windowId: string, candidateId: string, max?: number) => void;
@@ -45,6 +51,8 @@ export function V3PhaseAbilityPanel({
   swapBottom,
   backendRejection,
   isSpectator = false,
+  tactics,
+  onLocateTactic,
   responseSourceCardId,
   selectedTargetsByWindow: controlledTargets,
   onToggleCandidate,
@@ -92,7 +100,7 @@ export function V3PhaseAbilityPanel({
       onDispatchAction(action);
       return;
     }
-    const inputs = varInputsByAction[action.actionId] ?? {};
+    const inputs = varInputsByAction[commandKey(action)] ?? {};
     const variables = Object.fromEntries(
       varCosts.map((vc) => {
         const raw = inputs[vc.name] ?? vc.min;
@@ -106,6 +114,110 @@ export function V3PhaseAbilityPanel({
         variables,
       },
     });
+  };
+
+  const variableEditor = (action: ClientAvailableAction, protect = false) => {
+    const cmd = action.backendCommand;
+    if (cmd?.type !== 'activate_ability' || !cmd.variableCosts?.length) return null;
+    const varCosts = cmd.variableCosts;
+    return (
+      <div className="v3-ability-vars">
+        {varCosts.map((vc, index) => {
+          const val = varInputsByAction[commandKey(action)]?.[vc.name] ?? vc.min;
+          return (
+            <label key={vc.name} className="v3-ability-var-field">
+              <span>
+                支付变量 {protect ? index + 1 : vc.name}（{vc.min}～{vc.max}）
+              </span>
+              <input
+                type="number"
+                min={vc.min}
+                max={vc.max}
+                value={val}
+                onChange={(e) => {
+                  const nextVal = Number(e.currentTarget.value);
+                  setVarInputsByAction((prev) => ({
+                    ...prev,
+                    [commandKey(action)]: {
+                      ...(prev[commandKey(action)] ?? {}),
+                      [vc.name]: Number.isFinite(nextVal) ? nextVal : vc.min,
+                    },
+                  }));
+                }}
+              />
+            </label>
+          );
+        })}
+      </div>
+    );
+  };
+
+  const renderAbility = (action: ClientAvailableAction, tacticLabel?: string) => {
+    const compact = Boolean(tactics);
+    const id = action.sourceCardInstanceId ?? (action.backendCommand?.type === 'activate_ability'
+      ? action.backendCommand.cardInstanceId : undefined);
+    const projectedCard = id ? cardsById.get(id) : undefined;
+    const secret = projectedCard && isHiddenSecretCard(projectedCard);
+    const sourceCard = secret ? undefined : projectedCard;
+    const zoneLabel = action.sourceCardInstanceId
+      ? cardZoneLabelById.get(action.sourceCardInstanceId) ?? sourceCard?.cardType ?? '来源卡'
+      : '系统响应';
+    const isDecline = action.backendCommand?.type === 'decline_this_window';
+    const isUnactivatedZone =
+      zoneLabel.includes('手牌') || zoneLabel.includes('技能');
+
+    const cardTitle = secret ? '暗置牌的可用行动' : sourceCard?.name ?? action.sourceCardName ?? action.label;
+    const detail = secret ? tacticLabel ?? '暗置牌的可用行动' : tacticLabel ?? action.abilityLabel ?? action.label;
+    const compactVerb = isDecline ? '放弃'
+      : action.backendCommand?.type === 'resolve_response' ? '响应'
+        : action.backendCommand?.type === 'use_ruler_seal_binding' ? '选择' : '发动';
+
+    return (
+      <li key={commandKey(action)} className="v3-ability-card">
+        <div className="v3-ability-card__top">
+          {sourceCard?.imageUrl && (
+            <button
+              type="button"
+              className="v3-ability-card__thumb"
+              onClick={() => onInspectCard(sourceCard)}
+              title={`检视来源卡：${sourceCard.name}`}
+            >
+              {sourceCard.imageUrl ? <FdImage src={sourceCard.imageUrl} alt="" /> : <span aria-hidden="true">✦</span>}
+            </button>
+          )}
+          <div className="v3-ability-card__meta">
+            <div className="v3-ability-card__badges">
+              <span className="v3-ability-zone-tag">{zoneLabel}</span>
+              {!isDecline && isUnactivatedZone && (
+                <span className="v3-ability-passive-phase-tag">无需激活 · 独立发动</span>
+              )}
+            </div>
+            <strong className="v3-ability-card__name">
+              {cardTitle}
+            </strong>
+            {detail !== cardTitle && <span className="v3-ability-card__label">{detail}</span>}
+          </div>
+        </div>
+
+        {!compact && sourceCard?.rulesSummaryZh && !isDecline && (
+          <p className="v3-ability-card__rules">{sourceCard.rulesSummaryZh}</p>
+        )}
+
+        {variableEditor(action, secret)}
+
+        <div className="v3-ability-card__foot">
+          <button
+            type="button"
+            className={`v3-wb-btn ${isDecline ? 'is-secondary' : 'is-primary'}`}
+            {...submitAttrs(action, Boolean(secret) || projectedCard?.visibility === '仅本人')}
+              aria-label={compact ? detail : undefined}
+            onClick={() => dispatchActivateWithVariables(action)}
+          >
+            {compact ? compactVerb : secret ? '发动' : isDecline ? action.label : `✦ ${action.label}`}
+          </button>
+        </div>
+      </li>
+    );
   };
 
   return (
@@ -142,7 +254,9 @@ export function V3PhaseAbilityPanel({
       {/* Authoritative Server Interaction Windows (target / payment / response / mode / variable) */}
       {!isSpectator && interactionWindows.map((win) => {
         const selectedIds = selectedTargetsByWindow[win.id] ?? [];
-        const sourceCard = responseSourceCardId ? cardsById.get(responseSourceCardId) : undefined;
+        const sourceId = win.sourceCardInstanceId ?? responseSourceCardId;
+        const sourceCard = sourceId ? cardsById.get(sourceId) : undefined;
+        const canSelect = win.actions.some(a => a.backendCommand?.type === 'choose_target');
         return (
           <div
             key={win.id}
@@ -153,7 +267,7 @@ export function V3PhaseAbilityPanel({
               <span>{win.title === '响应窗口' ? '是否响应？' : win.title}</span>
               <span className="v3-ability-window__kind">{{target:'选目标',payment:'支付',response:'响应',mode:'选模式',variable:'选数值'}[win.kind]}</span>
             </div>
-            {sourceCard && (
+            {sourceCard && sourceCard.visibility !== '暗置' && (
               <button
                 type="button"
                 data-card-id={sourceCard.instanceId}
@@ -168,19 +282,22 @@ export function V3PhaseAbilityPanel({
               </button>
             )}
 
-            {win.candidates && win.candidates.length > 0 && (
+            {canSelect && win.candidates && win.candidates.length > 0 && (
               <div className="v3-ability-candidates">
-                {win.candidates.map((cand) => {
+                {win.candidates.map((cand, index) => {
                   const picked = selectedIds.includes(cand.id);
+                  const label = targetChoiceLabel(cand, index);
+                  const repeated = win.candidates?.some((other, i) => i !== index && targetChoiceLabel(other, i) === label);
                   return (
                     <button
                       key={cand.id}
                       type="button"
                       className={`v3-cand-chip ${picked ? 'is-picked' : ''}`}
                       onClick={() => toggleCandidate(win.id, cand.id, win.max ?? 1)}
+                      aria-label={repeated ? label + '（选项 ' + (index + 1) + '）' : label}
                       aria-pressed={picked}
                     >
-                      {cand.label}
+                      <span className="table-choice-number" aria-hidden="true">{index + 1}</span>{label}
                     </button>
                   );
                 })}
@@ -191,13 +308,24 @@ export function V3PhaseAbilityPanel({
               {win.actions.map((act) => {
                 const isChooseTarget = act.backendCommand?.type === 'choose_target';
                 const minTargets = win.min ?? act.minTargets ?? 1;
-                const canDecline = isChooseTarget && minTargets === 0;
-                const disabled = isChooseTarget && selectedIds.length < minTargets;
+                const maxTargets = win.max ?? act.maxTargets ?? Infinity;
+                const disabled = isChooseTarget && (selectedIds.length < minTargets || selectedIds.length > maxTargets ||
+                  selectedIds.some(id => !win.candidates?.some(c => c.id === id)));
+                const cmd = act.backendCommand;
+                const actingCard = cmd && 'cardInstanceId' in cmd ? cardsById.get(cmd.cardInstanceId) : undefined;
+                const protectSource = Boolean(actingCard && (isHiddenSecretCard(actingCard) || actingCard.visibility === '仅本人'));
+                const responseIndex = cmd?.type === 'resolve_response'
+                  ? win.candidates?.findIndex(c => c.id === cmd.cardInstanceId + ':' + cmd.abilityId) ?? -1
+                  : -1;
+                const responseCandidate = responseIndex >= 0 ? win.candidates?.[responseIndex] : undefined;
+                const responseLabel = responseCandidate ? targetChoiceLabel(responseCandidate, responseIndex) : undefined;
                 return (
-                  <div key={act.actionId} style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                  <div key={commandKey(act)} style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                    {variableEditor(act)}
                     <button
                       type="button"
-                      className="v3-wb-btn is-primary"
+                      {...submitAttrs(act, protectSource)}
+                      className={cmd?.type === 'decline_this_window' ? 'v3-wb-btn is-secondary' : 'v3-wb-btn is-primary'}
                       disabled={disabled}
                       onClick={() => {
                         if (isChooseTarget && act.backendCommand?.type === 'choose_target') {
@@ -213,27 +341,9 @@ export function V3PhaseAbilityPanel({
                         }
                       }}
                     >
-                      {act.label}
+                      {isChooseTarget && minTargets === 0 && !selectedIds.length ? '确认空选'
+                        : responseLabel ? act.label + ' · ' + responseLabel : act.label}
                     </button>
-                    {canDecline && act.backendCommand?.type === 'choose_target' && (
-                      <button
-                        type="button"
-                        className="v3-wb-btn is-secondary"
-                        onClick={() => {
-                          if (act.backendCommand?.type !== 'choose_target') return;
-                          onDispatchAction({
-                            ...act,
-                            label: '不发动',
-                            backendCommand: {
-                              ...act.backendCommand,
-                              selectedIds: [],
-                            },
-                          });
-                        }}
-                      >
-                        不发动
-                      </button>
-                    )}
                   </div>
                 );
               })}
@@ -242,105 +352,28 @@ export function V3PhaseAbilityPanel({
         );
       })}
 
-      {/* Authoritative Legal Phase Abilities & Response Actions */}
-      {abilityActions.length === 0 ? (
-        <div className="v3-ability-empty">
-          暂无可发动的能力
-        </div>
+      {tactics && onLocateTactic ? (
+        tactics.length ? (
+          <div className="table-tactics">
+            {tacticGroups.map(([group, title]) => {
+              const entries = tactics.filter(entry => entry.group === group);
+              if (!entries.length) return null;
+              return (
+                <section key={group} className="table-tactic-group" data-tactic-group={group} tabIndex={-1} aria-label={title}>
+                  <h3>{title} <span>{entries.length}</span></h3>
+                  <ul>
+                    {entries.map(entry => entry.source === 'phase'
+                      ? renderAbility(entry.action, entry.label)
+                      : <li key={entry.key}><TacticLink entry={entry} onLocate={onLocateTactic} /></li>)}
+                  </ul>
+                </section>
+              );
+            })}
+          </div>
+         ) : !isSpectator && !interactionWindows.length && <div className="v3-ability-empty">暂无可发动的能力</div>
       ) : (
-        <ul className="v3-ability-list">
-          {abilityActions.map((action) => {
-            const sourceCard = action.sourceCardInstanceId
-              ? cardsById.get(action.sourceCardInstanceId)
-              : undefined;
-            const zoneLabel = action.sourceCardInstanceId
-              ? cardZoneLabelById.get(action.sourceCardInstanceId) ?? sourceCard?.cardType ?? '来源卡'
-              : '系统响应';
-            const varCosts =
-              action.backendCommand?.type === 'activate_ability'
-                ? action.backendCommand.variableCosts ?? []
-                : [];
-            const isDecline = action.backendCommand?.type === 'decline_this_window';
-            const isUnactivatedZone =
-              zoneLabel.includes('手牌') || zoneLabel.includes('技能');
-
-            return (
-              <li key={action.actionId} className="v3-ability-card">
-                <div className="v3-ability-card__top">
-                  {sourceCard?.imageUrl && (
-                    <button
-                      type="button"
-                      className="v3-ability-card__thumb"
-                      onClick={() => onInspectCard(sourceCard)}
-                      title={`检视来源卡：${sourceCard.name}`}
-                    >
-                      <FdImage src={sourceCard.imageUrl} alt={sourceCard.name} />
-                    </button>
-                  )}
-                  <div className="v3-ability-card__meta">
-                    <div className="v3-ability-card__badges">
-                      <span className="v3-ability-zone-tag">{zoneLabel}</span>
-                      {!isDecline && isUnactivatedZone && (
-                        <span className="v3-ability-passive-phase-tag">无需激活 · 独立发动</span>
-                      )}
-                    </div>
-                    <strong className="v3-ability-card__name">
-                      {sourceCard?.name ?? action.sourceCardName ?? action.label}
-                    </strong>
-                    <span className="v3-ability-card__label">
-                      {action.abilityLabel ?? action.label}
-                    </span>
-                  </div>
-                </div>
-
-                {sourceCard?.rulesSummaryZh && !isDecline && (
-                  <p className="v3-ability-card__rules">{sourceCard.rulesSummaryZh}</p>
-                )}
-
-                {varCosts.length > 0 && (
-                  <div className="v3-ability-vars">
-                    {varCosts.map((vc) => {
-                      const val = varInputsByAction[action.actionId]?.[vc.name] ?? vc.min;
-                      return (
-                        <label key={vc.name} className="v3-ability-var-field">
-                          <span>
-                            支付变量 {vc.name}（{vc.min}～{vc.max}）
-                          </span>
-                          <input
-                            type="number"
-                            min={vc.min}
-                            max={vc.max}
-                            value={val}
-                            onChange={(e) => {
-                              const nextVal = Number(e.currentTarget.value);
-                              setVarInputsByAction((prev) => ({
-                                ...prev,
-                                [action.actionId]: {
-                                  ...(prev[action.actionId] ?? {}),
-                                  [vc.name]: Number.isFinite(nextVal) ? nextVal : vc.min,
-                                },
-                              }));
-                            }}
-                          />
-                        </label>
-                      );
-                    })}
-                  </div>
-                )}
-
-                <div className="v3-ability-card__foot">
-                  <button
-                    type="button"
-                    className={`v3-wb-btn ${isDecline ? 'is-secondary' : 'is-primary'}`}
-                    onClick={() => dispatchActivateWithVariables(action)}
-                  >
-                    {isDecline ? action.label : `✦ ${action.label}`}
-                  </button>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
+        abilityActions.length ? <ul className="v3-ability-list">{abilityActions.map(action => renderAbility(action))}</ul>
+          : !interactionWindows.length && <div className="v3-ability-empty">暂无可发动的能力</div>
       )}
     </div>
   );

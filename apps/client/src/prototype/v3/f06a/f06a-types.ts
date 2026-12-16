@@ -1,3 +1,6 @@
+import { describeLog, knownRefs, publicFace, type JournalCategory } from './battle-journal';
+import { isHiddenSecretCard } from '../f05d/f05d-card-meta';
+import { paymentMirror } from '../table-action-owners';
 import type {
   ClientAvailableAction,
   ClientInteractionWindow,
@@ -118,6 +121,10 @@ export interface F06ARoundSummaryRecord {
 }
 
 export interface F06ATraceableLogEntry {
+  category?: JournalCategory;
+  targets?: readonly {id:string;label:string}[];
+  locations?: readonly {id:string;label:string}[];
+  affectedCards?: readonly InspectableCard[];
   id: string;
   round?: number;
   phase?: string;
@@ -162,18 +169,17 @@ export function buildPendingDecisionModel(params: {
   pendingRevealName?: string;
   backendRejection?: string;
 }): F06APendingDecisionModel | null {
-  const win = params.interactionWindows[0];
+  const win = params.interactionWindows.find(w => !paymentMirror(w));
   if (!win && !params.pendingRevealName) return null;
 
   if (!win && params.pendingRevealName) {
-    const actorId = params.priorityPlayerId ?? '';
     return {
       windowId: 'pending-reveal',
       kind: 'pending_reveal',
       title: `翻开：${params.pendingRevealName}`,
-      actorPlayerId: actorId,
-      actorLabel: params.playerLabelById.get(actorId) ?? (actorId || '当前优先权玩家'),
-      isSelfController: !params.isSpectator && Boolean(params.viewerPlayerId && actorId === params.viewerPlayerId),
+      actorPlayerId: '',
+      actorLabel: '其他玩家',
+      isSelfController: false,
       isMandatory: false,
       selectedCount: 0,
       candidateCount: 0,
@@ -187,7 +193,7 @@ export function buildPendingDecisionModel(params: {
     Boolean(params.viewerPlayerId && win.controllerId === params.viewerPlayerId);
   const declineAction = isSelfController
     ? [...win.actions, ...params.availableActions].find(
-        (a) => a.backendCommand?.type === 'decline_this_window',
+        (a) => a.ownerPlayerId === params.viewerPlayerId && a.backendCommand?.type === 'decline_this_window' && a.backendCommand.windowId === win.id,
       )
     : undefined;
   const sourceCard = win.sourceCardInstanceId
@@ -200,11 +206,11 @@ export function buildPendingDecisionModel(params: {
     kind: win.kind,
     title: win.title,
     actorPlayerId: win.controllerId,
-    actorLabel: params.playerLabelById.get(win.controllerId) ?? win.controllerId,
+    actorLabel: params.playerLabelById.get(win.controllerId) ?? '其他玩家',
     isSelfController,
     isMandatory: !declineAction,
     sourceCardId: win.sourceCardInstanceId,
-    sourceCard: sourceCard && sourceCard.visibility !== '暗置' ? sourceCard : undefined,
+    sourceCard: sourceCard && isSelfController && !isHiddenSecretCard(sourceCard) ? sourceCard : undefined,
     minSelections: win.min,
     maxSelections: win.max,
     selectedCount,
@@ -337,64 +343,52 @@ export function adaptTraceableLogs(params: {
   return params.rawLogs.map((entry) => {
     const full = entry as Partial<MatchSessionLogEntry>;
     const payload = (full.payload ?? {}) as Record<string, unknown>;
-    const actorPlayerId =
-      typeof full.playerId === 'string'
-        ? full.playerId
-        : typeof payload.playerId === 'string'
-          ? payload.playerId
-          : typeof payload.actorPlayerId === 'string'
-            ? payload.actorPlayerId
-            : undefined;
-
-    const rawCardId =
-      typeof payload.cardInstanceId === 'string'
-        ? payload.cardInstanceId
-        : typeof payload.sourceCardInstanceId === 'string'
-          ? payload.sourceCardInstanceId
-          : undefined;
-    const candidateCard = rawCardId ? params.cardsById.get(rawCardId) : undefined;
-    // Privacy guard: never expose hidden/secret card references via log tracing
-    const safeCard =
-      candidateCard && candidateCard.visibility !== '暗置' && candidateCard.definitionId !== 'hidden-event'
-        ? candidateCard
-        : undefined;
-
-    const locationId =
-      typeof payload.locationId === 'string'
-        ? payload.locationId
-        : typeof payload.battlefieldId === 'string'
-          ? payload.battlefieldId
-          : undefined;
-
-    const targetPlayerIds = Array.isArray(payload.targetPlayerIds)
-      ? payload.targetPlayerIds.filter((v): v is string => typeof v === 'string')
-      : typeof payload.targetPlayerId === 'string'
-        ? [payload.targetPlayerId]
-        : undefined;
-
-    const deltaSummary =
-      typeof payload.vpDelta === 'number' && payload.vpDelta !== 0
-        ? `VP ${payload.vpDelta > 0 ? `+${payload.vpDelta}` : payload.vpDelta}`
-        : typeof payload.powerDelta === 'number' && payload.powerDelta !== 0
-          ? `威力 ${payload.powerDelta > 0 ? `+${payload.powerDelta}` : payload.powerDelta}`
-          : typeof payload.manaDelta === 'number' && payload.manaDelta !== 0
-            ? `魔力 ${payload.manaDelta > 0 ? `+${payload.manaDelta}` : payload.manaDelta}`
-            : undefined;
+    const inner = payload.command;
+    const command = inner && typeof inner === 'object' ? inner as Record<string,unknown> : undefined;
+    const cmd = typeof command?.type === 'string' ? command.type : undefined;
+    const confidential = entry.type === 'dispatch_rejected' || entry.type === 'ai_decision' ||
+      Boolean(payload.privateSelection || command?.privateSelection || payload.faceDown || command?.faceDown) ||
+      (payload.visibility !== undefined && payload.visibility !== 'public') ||
+      cmd === 'stage_attack_card' || cmd === 'choose_target' || entry.type === 'play_hidden';
+    const confirmed = entry.type === 'dispatch_ok' && !confidential;
+    const actor = confidential ? undefined : knownRefs(
+      [full.playerId ?? payload.actorPlayerId ?? payload.playerId], params.playerLabelById,
+    )[0];
+    // A submitted command is not evidence that any nominated target was hit.
+    const sourceId = confirmed && (cmd === 'play_card' || cmd === 'activate_ability')
+      ? command?.cardInstanceId : payload.sourceCardInstanceId ?? payload.sourceCardId ??
+        (['play_public','ability_activated','passive_triggered'].includes(entry.type) ? payload.cardInstanceId : undefined);
+    const safeCard = confidential ? undefined : publicFace(params, sourceId);
+    const placement = payload.placement as {locationId?: unknown} | undefined;
+    const location = confidential ? undefined : knownRefs([
+      payload.locationId ?? payload.battlefieldId ?? (entry.type === 'event_placed' ? placement?.locationId : undefined),
+    ], params.locationLabelById)[0];
+    const targets = confidential || confirmed ? [] : knownRefs(
+      Array.isArray(payload.targetPlayerIds) ? payload.targetPlayerIds : [payload.targetPlayerId],
+      params.playerLabelById,
+    );
+    const deltas = [
+      ['VP', payload.vpDelta], ['威力', payload.powerDelta],
+      ['魔力', entry.type === 'workshop_deployment_mana_awarded' ? payload.appliedManaReward : payload.manaDelta],
+    ] as const;
+    const deltaSummary = confidential || confirmed ? undefined : deltas.flatMap(([label, n]) =>
+      typeof n === 'number' && Number.isFinite(n) && n !== 0 ? [label + ' ' + (n > 0 ? '+' : '') + n] : [],
+    ).join(' · ') || undefined;
 
     return {
       id: entry.id,
       round: typeof full.round === 'number' ? full.round : undefined,
       phase: typeof full.phase === 'string' ? full.phase : undefined,
       type: entry.type,
-      message: entry.message,
-      actorPlayerId,
-      actorLabel: actorPlayerId ? (params.playerLabelById.get(actorPlayerId) ?? actorPlayerId) : undefined,
+      ...describeLog(entry.type, payload, confidential ? undefined : cmd),
+      actorPlayerId: actor?.id,
+      actorLabel: actor?.label,
       sourceCardId: safeCard?.instanceId,
       sourceCard: safeCard,
-      abilityLabel: typeof payload.abilityId === 'string' ? payload.abilityId : undefined,
-      locationId,
-      locationLabel: locationId ? resolveLocationLabel(locationId, params.locationLabelById) : undefined,
-      targetPlayerIds,
+      locationId: location?.id,
+      locationLabel: location?.label,
+      targets,
+      targetPlayerIds: targets.map(t => t.id),
       battleResultId: typeof payload.resultId === 'string' ? payload.resultId : undefined,
       deltaSummary,
     };

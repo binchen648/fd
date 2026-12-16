@@ -9,6 +9,8 @@ export interface PeripheralDraftPageProps {
   servants: readonly RosterCandidateEntry[];
   /** Authoritative MatchRoom draft projection (both local MatchRoom & remote WebSocket). */
   draft: RoomDraftProjection;
+  pending?: boolean;
+  notice?: string | null;
   reduceMotion: boolean;
   animationSpeed: number;
   onPickMaster: (masterId: string) => void;
@@ -50,6 +52,8 @@ export function PeripheralDraftPage({
   masters,
   servants,
   draft,
+  pending = false,
+  notice,
   reduceMotion,
   animationSpeed,
   onPickMaster,
@@ -142,14 +146,38 @@ export function PeripheralDraftPage({
     };
   }, [step, activeChoices.length, reduceMotion, animationSpeed]);
 
-  // Esc closes zoomed card inspector
+  const selectedCard = useRef<HTMLButtonElement>(null);
+  const closeInspect = useRef<HTMLButtonElement>(null);
+  const rulesRegion = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    setInspectCard(null);
+    selectedCard.current?.focus({ preventScroll: true });
+  }, [step]);
+
+  // Restore the same card on close; do not tab through to confirmation behind the modal.
   useEffect(() => {
     if (!inspectCard) return undefined;
+    const opener = document.activeElement;
+    closeInspect.current?.focus();
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setInspectCard(null);
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setInspectCard(null);
+      }
+      if (e.key !== 'Tab') return;
+      const first = rulesRegion.current;
+      const last = closeInspect.current;
+      const focused = document.activeElement;
+      if (e.shiftKey ? focused !== last : focused !== first) {
+        e.preventDefault();
+        (e.shiftKey ? last : first)?.focus();
+      }
     };
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      if (opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true });
+    };
   }, [inspectCard]);
 
   const detailCards = useMemo(() => {
@@ -163,14 +191,14 @@ export function PeripheralDraftPage({
       {/* Top Ritual Stepper Bar */}
       <header className="fd-draft-header">
         <div className="fd-draft-stepper" aria-label="选人流程步骤">
-          <span className={`fd-draft-step ${step === 'master' ? 'is-current' : 'is-done'}`}>
+          <span aria-current={step === 'master' ? 'step' : undefined} className={`fd-draft-step ${step === 'master' ? 'is-current' : 'is-done'}`}>
             <span className="fd-draft-step__num">01</span>
             <span>抽取御主（{draft.masterChoiceCount}选1）</span>
           </span>
           <span className="fd-draft-step__sep" aria-hidden="true">
             ──
           </span>
-          <span className={`fd-draft-step ${step === 'servant' ? 'is-current' : ''}`}>
+          <span aria-current={step === 'servant' ? 'step' : undefined} className={`fd-draft-step ${step === 'servant' ? 'is-current' : ''}`}>
             <span className="fd-draft-step__num">02</span>
             <span>抽取从者（{draft.servantChoiceCount}选1）</span>
           </span>
@@ -179,13 +207,13 @@ export function PeripheralDraftPage({
           </span>
           <span className="fd-draft-step">
             <span className="fd-draft-step__num">03</span>
-            <span>等待加载（已锁 {draft.lockedCount}/7）</span>
+            <span>七席集结（{draft.lockedCount}/7）</span>
           </span>
         </div>
 
         <div className="fd-draft-header__right">
           <span className={`fd-peri-badge ${remainingSec <= 15 ? 'is-crimson' : 'is-cyan'}`} aria-label="选人剩余倒计时">
-            ⏱ 剩余 {remainingSec}s
+            {remainingSec > 0 ? `剩余 ${remainingSec} 秒 · 超时自动锁定` : '时间到 · 等待房间确认'}
           </span>
 
           {step === 'servant' && lockedMaster && (
@@ -230,16 +258,16 @@ export function PeripheralDraftPage({
           <div className="fd-draft-stage__heading">
             <span className="fd-peri-badge is-cyan">
               {step === 'master'
-                ? `AUTHORITATIVE MASTER DRAFT · 互不重复专属候选池`
-                : `AUTHORITATIVE SERVANT DRAFT · 真名仅本人可见`}
+                ? '御主候选 · 仅自己可见'
+                : '从者候选 · 真名保密'}
             </span>
             <h1 className="fd-draft-stage__title">
               {step === 'master' ? '择一御主 · 确立魔术师身份' : '呼唤英灵 · 择一从者缔结契约'}
             </h1>
             <p className="fd-draft-stage__sub">
               {step === 'master'
-                ? '以下候选由服务端从 30 位真实御主池互斥派发；锁定后立即进入从者抽取阶段。'
-                : '以下候选由服务端从 102 位真实从者池互斥派发；其他玩家无法看到你的候选与所选从者。'}
+                ? '点选卡牌查看能力。锁定后不能更换御主。'
+                : '点选卡牌查看技能与宝具。确认后等待其他御主。'}
             </p>
           </div>
 
@@ -261,7 +289,20 @@ export function PeripheralDraftPage({
                   key={`${step}-${entry.id}`}
                   type="button"
                   role="radio"
+                  ref={isSelected ? selectedCard : undefined}
                   aria-checked={isSelected}
+                  tabIndex={isSelected ? 0 : -1}
+                  aria-disabled={pending}
+                  onKeyDown={(event) => {
+                    const direction = ['ArrowLeft', 'ArrowUp'].includes(event.key) ? -1
+                      : ['ArrowRight', 'ArrowDown'].includes(event.key) ? 1 : 0;
+                    if (!direction || pending) return;
+                    event.preventDefault();
+                    const next = (idx + direction + activeChoices.length) % activeChoices.length;
+                    const button = event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="radio"]')[next];
+                    button?.focus();
+                    button?.click();
+                  }}
                   aria-label={`${entry.kind === 'master' ? '御主' : '从者'} ${entry.name}`}
                   className={`fd-draft-card ${isRevealed ? 'is-revealed' : ''} ${isSelected ? 'is-selected' : ''}`}
                   style={
@@ -272,6 +313,7 @@ export function PeripheralDraftPage({
                     } as React.CSSProperties
                   }
                   onClick={() => {
+                    if (pending) return;
                     if (step === 'master') setSelectedMasterId(entry.id);
                     else setSelectedServantId(entry.id);
                   }}
@@ -307,11 +349,12 @@ export function PeripheralDraftPage({
           </div>
 
           <div className="fd-draft-actions">
+            {pending ? <span role="status">正在确认契约…</span> : notice && <span role="alert">{notice}</span>}
             {step === 'master' ? (
               <button
                 type="button"
                 className="fd-peri-btn is-primary"
-                disabled={!focusedEntry}
+                disabled={!focusedEntry || pending}
                 onClick={() => focusedEntry && onPickMaster(focusedEntry.id)}
               >
                 ✦ 锁定御主「{focusedEntry?.name ?? ''}」· 抽取从者
@@ -320,7 +363,7 @@ export function PeripheralDraftPage({
               <button
                 type="button"
                 className="fd-peri-btn is-primary"
-                disabled={!focusedEntry}
+                disabled={!focusedEntry || pending}
                 onClick={() => focusedEntry && onPickServant(focusedEntry.id)}
               >
                 ✦ 确认从者「{focusedEntry?.name ?? ''}」· 进入加载大厅
@@ -371,7 +414,7 @@ export function PeripheralDraftPage({
                     <span className="fd-peri-badge">专属卡 {detailCards.length} 张</span>
                   </div>
                   <h2 className="fd-draft-inspector__name">{focusedEntry.name}</h2>
-                  <p className="fd-draft-inspector__tip">点击下方任意技能或宝具卡可展开高清完整卡面与规则全文。</p>
+                  <p className="fd-draft-inspector__tip">点击下方卡牌查看完整卡面与规则。</p>
                 </div>
               </div>
 
@@ -443,9 +486,11 @@ export function PeripheralDraftPage({
                   )}
                 </div>
               )}
-              <div className="fd-draft-zoom-modal__rules">{inspectCard.rulesText}</div>
+              <div ref={rulesRegion} className="fd-draft-zoom-modal__rules" role="region" aria-label="卡牌印文" tabIndex={0}>
+                {inspectCard.rulesText}
+              </div>
               <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 'auto' }}>
-                <button type="button" className="fd-peri-btn is-sm is-primary" onClick={() => setInspectCard(null)}>
+                <button ref={closeInspect} type="button" className="fd-peri-btn is-sm is-primary" onClick={() => setInspectCard(null)}>
                   关闭检视
                 </button>
               </div>

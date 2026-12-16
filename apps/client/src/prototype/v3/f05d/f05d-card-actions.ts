@@ -1,4 +1,5 @@
-import type { ClientAvailableAction, InspectableCard } from '../../../state/playtest-fixture-loader';
+import { commandKey, playChoiceLabel } from '../table-action-owners';
+import type { ClientAvailableAction, InspectableCard, PlaytestClientFixture } from '../../../state/playtest-fixture-loader';
 
 export type F05DCardActionCategory =
   | 'stage_face_up'
@@ -18,6 +19,49 @@ export interface F05DResolvedCardAction {
   abilityId?: string;
   action?: ClientAvailableAction;
   isPrimaryTone: boolean;
+}
+
+export type ProjectedPlayDiagnostic = NonNullable<PlaytestClientFixture['playDiagnostics']>[number];
+
+const ordinaryPlayReason = new Map([
+  ['illegal_timing', '当前时机不能打出'],
+  ['illegal_face_down', '此牌当前不能盖放'],
+  ['play_forbidden', '当前规则禁止打出'],
+  ['play_requirement', '尚未满足出牌条件'],
+  ['skill_zone_mana_at_least', '尚未达到技能区的出牌魔力门槛'],
+  ['insufficient_mana', '魔力不足'],
+  ['insufficient_command_seals', '令咒不足'],
+  ['face_up_card_play_limit_reached', '明置出牌次数已达上限'],
+  ['attack_play_limit_reached', '攻击牌出牌次数已达上限'],
+  ['card_limit_reached', '这张牌的使用次数已达上限'],
+  ['append_only', '需要走追加打出的流程'],
+  ['restricted_to_drawn_cards', '当前只能打出指定的抽牌'],
+  ['defeated_cannot_play', '当前因败北不能出牌'],
+  ['sole_play_this_round_active', '本回合已有仅可单独打出的牌'],
+]);
+
+// The projection answers ordinary play (not whatever ability also uses this card).
+// A legal same-face command always wins over a preview failure. Never interpret
+// an absent diagnostic or a missing reason as permission, or publish raw codes.
+export function describeOrdinaryPlayRestrictions(
+  cardId: string,
+  diagnostics: readonly ProjectedPlayDiagnostic[],
+  actions: readonly ClientAvailableAction[],
+): string[] {
+  const descriptions = new Set<string>();
+  for (const entry of diagnostics) {
+    if (entry.cardInstanceId !== cardId || entry.playKind === 'ability_only' ||
+        !entry.reasonCode || entry.reasonCode === 'activation_only') continue;
+    const faceHasAction = actions.some(({ backendCommand: cmd }) =>
+      (cmd?.type === 'play_card' || cmd?.type === 'stage_attack_card') &&
+      cmd.cardInstanceId === cardId && Boolean(cmd.faceDown) === entry.faceDown);
+    if (faceHasAction) continue;
+    const face = entry.faceDown ? '暗置' : '明置';
+    const destination = entry.destinationZone === 'attack_area' ? '攻击区' : '场上';
+    descriptions.add('通常' + face + '打出（' + destination + '）：' +
+      (ordinaryPlayReason.get(entry.reasonCode) ?? '当前不可用'));
+  }
+  return [...descriptions];
 }
 
 export interface F05DPlayDiagnostic {
@@ -155,6 +199,12 @@ export function resolveCardLegalActions(
       if (!matchesSource) continue;
 
       const resolved = classifySingleAction(card, act);
+      if (act.backendCommand) resolved.key = commandKey(act);
+      if (act.backendCommand?.type === 'play_card' ||
+          (act.backendCommand?.type === 'stage_attack_card' && act.backendCommand.declaredAttribute)) {
+        resolved.label = playChoiceLabel(act);
+        resolved.shortLabel = resolved.label;
+      }
       if (seenKeys.has(resolved.key)) continue;
       seenKeys.add(resolved.key);
       actions.push(resolved);

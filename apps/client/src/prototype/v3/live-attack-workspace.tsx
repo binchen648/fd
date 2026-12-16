@@ -1,7 +1,9 @@
+import { commandKey } from './table-action-owners';
 import { FdImage } from '../../components/FdImage';
 import type { ClientAvailableAction, InspectableCard } from '../../state/playtest-fixture-loader';
 
 export interface CardStageActions {
+  choices: ClientAvailableAction[];
   faceUp?: ClientAvailableAction;
   faceDown?: ClientAvailableAction;
   hasDualMode: boolean;
@@ -15,26 +17,34 @@ export function resolveCardStageActions(
   actions: ReadonlyArray<ClientAvailableAction>,
   cardInstanceId: string,
 ): CardStageActions {
-  const matching = actions.filter(
-    (action) =>
-      (action.backendCommand?.type === 'stage_attack_card' || action.backendCommand?.type === 'play_card') &&
-      action.sourceCardInstanceId === cardInstanceId,
-  );
-  const faceUp = matching.find(
-    (action) =>
-      (action.backendCommand?.type === 'stage_attack_card' || action.backendCommand?.type === 'play_card') &&
-      !action.backendCommand.faceDown,
-  );
-  const faceDown = matching.find(
-    (action) =>
-      (action.backendCommand?.type === 'stage_attack_card' || action.backendCommand?.type === 'play_card') &&
-      Boolean(action.backendCommand.faceDown),
-  );
+  const unique = new Map<string, ClientAvailableAction>();
+  for (const action of actions) {
+    const cmd = action.backendCommand;
+    if ((cmd?.type === 'stage_attack_card' || cmd?.type === 'play_card') && cmd.cardInstanceId === cardInstanceId)
+      unique.set(commandKey(action), action);
+  }
+  const choices = [...unique.values()];
+  const faceUp = choices.find(action => !isFaceDownAction(action));
+  const faceDown = choices.find(isFaceDownAction);
   return {
+    choices,
     faceUp,
     faceDown,
     hasDualMode: Boolean(faceUp && faceDown),
   };
+}
+
+export function isFaceDownAction(action: ClientAvailableAction) {
+  const cmd = action.backendCommand;
+  return Boolean((cmd?.type === 'stage_attack_card' || cmd?.type === 'play_card') && cmd.faceDown);
+}
+
+// A drop only supplies a face. Never silently choose a declared attribute
+// or treat a direct play as a request to stage (or vice versa).
+export function resolveDropChoices(actions: readonly ClientAvailableAction[], cardId: string, mode: 'face_up' | 'face_down') {
+  const choices = resolveCardStageActions(actions, cardId).choices.filter(a => isFaceDownAction(a) === (mode === 'face_down'));
+  const stage = choices.filter(a => a.backendCommand?.type === 'stage_attack_card');
+  return stage.length ? stage : choices;
 }
 
 export function V3MasterAttackCards({ cards, actions, onDispatch, onInspect }: {

@@ -50,3 +50,18 @@ it('displays real sibling responses in creation order with distinct trigger and 
   expect(container.textContent).toContain('对手正在抉择');
   expect(container.textContent).not.toMatch(/secret|unknown|反击|黄金鹿|结算/);
 });
+
+it('leaves the pending prompt to the decision ribbon and does not animate an unsubmitted target', () => {
+  const trail={chainId:'test-chain',resolvingNodeId:'step',nodes:[{
+    nodeId:'step',kind:'action' as const,status:'resolving' as const,sourceCardInstanceId:'c'
+  }]};
+  const windowInfo={id:'w',kind:'target' as const,title:'请选一处地点',controllerId:'p1',actions:[],
+    candidates:[{ id:'shinto',kind:'location' as const,label:'新都' }]};
+  const {container,rerender}=render(<TableChain {...props} selected={['shinto']} speed={1}
+    cards={new Map([['c',card]])} windowInfo={windowInfo} chain={trail} decisionRibbon/>);
+  expect(container.querySelector('[aria-current=step]')).toBeTruthy();
+  expect(screen.queryByText('确认选择')).toBeNull();
+  expect(document.querySelector('.chain-route')).toBeNull();
+  rerender(<TableChain {...props} response decisionRibbon/>);
+  expect(screen.queryByText('等待你响应')).toBeNull();
+});

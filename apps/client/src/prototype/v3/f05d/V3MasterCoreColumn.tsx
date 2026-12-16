@@ -34,6 +34,9 @@ export function V3MasterCoreColumn({
   masterSpecialDeck,
   ascensionSlot,
   onOpenMasterModal,
+  sealTactics = 0,
+  masterTactics = 0,
+  onOpenTacticGroup,
   onOpenDeckModal,
   onOpenSpecialDeckModal,
   onInspectCard,
@@ -51,6 +54,9 @@ export function V3MasterCoreColumn({
   masterSpecialDeck?: MasterSpecialDeckView;
   ascensionSlot?: React.ReactNode;
   onOpenMasterModal: () => void;
+  sealTactics?: number;
+  masterTactics?: number;
+  onOpenTacticGroup?: (group: 'seal' | 'master') => void;
   onOpenDeckModal: () => void;
   onOpenSpecialDeckModal?: () => void;
   onInspectCard: (card: InspectableCard) => void;
@@ -88,6 +94,10 @@ export function V3MasterCoreColumn({
           <span className="v3-f05d-master-name" title={masterName}>
             {masterName}
           </span>
+          {masterTactics > 0 && onOpenTacticGroup && (
+            <button type="button" className="table-master-signal" onClick={() => onOpenTacticGroup('master')}
+              aria-label={`查看 ${masterTactics} 项御主可用能力`} title="御主可用能力">✦</button>
+          )}
           <div className="v3-master-marks">
           <span className="v3-f05d-vp-pill" aria-label={`战果 ${vp} VP`}>
             <VpCrestSvg />
@@ -118,7 +128,10 @@ export function V3MasterCoreColumn({
         aria-label={`令咒（剩余 ${commandSpells}/3）`}
         data-vfx-anchor="command-seals"
       >
-        <span className="v3-f05d-seals-label">令咒</span>
+        {sealTactics > 0 && onOpenTacticGroup
+          ? <button type="button" className="v3-f05d-seals-label table-seal-signal"
+              aria-label={`查看 ${sealTactics} 项令咒可用能力`} onClick={() => onOpenTacticGroup('seal')}>令咒 · {sealTactics}</button>
+          : <span className="v3-f05d-seals-label">令咒</span>}
         <div className="v3-f05d-seals-list">
           {Array.from({ length: 3 }, (_, idx) => {
             const active = idx < commandSpells;
@@ -129,8 +142,8 @@ export function V3MasterCoreColumn({
                 className={`v3-f05d-seal-btn ${active ? 'is-active' : 'is-spent'}`}
                 data-vfx-anchor={`command-spell:${idx}`}
                 onClick={onOpenMasterModal}
-                title={active ? `令咒 ${idx + 1}（可用 · 点击打开令咒操作）` : `令咒 ${idx + 1}（已消耗）`}
-                aria-label={`令咒 ${idx + 1}${active ? '可用' : '已消耗'}`}
+                title={active ? `令咒 ${idx + 1}（未消耗，查看印文）` : `令咒 ${idx + 1}（已消耗）`}
+                aria-label={`令咒 ${idx + 1}${active ? '未消耗' : '已消耗'}`}
               >
                 <CommandSealCrest index={idx} active={active} size={18} />
               </button>

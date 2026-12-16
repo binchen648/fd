@@ -750,3 +750,42 @@
   background: rgba(42, 33, 18, 0.75);
   color: #f4d892;
 }
+
+/* Journal: filters stay inside the same scrollable rail as the table choices. */
+.v3-f06a-log-root .v3-journal-filter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+  color: #b2c4d6;
+  font-size: 12px;
+}
+.v3-journal-filter select {
+  border: 1px solid #525c70;
+  border-radius: 4px;
+  padding: 4px;
+  font: inherit;
+  background: #101a2a;
+  color: #f0dfbf;
+}
+.v3-journal-recent {
+  border-block: 1px solid #8d795555;
+  color: #e8cd9b;
+  font-size: 12px;
+}
+.v3-journal-recent summary { cursor: pointer; padding: 6px 2px; }
+.v3-f06a-log-root .v3-right-log__list { padding: 0; flex: none; overflow: visible; }
+.v3-f06a-log-root .v3-log-item__body { min-width: 0; overflow-wrap: anywhere; }
+.v3-f06a-log-root .v3-f06a-log-meta { color: #a7bbd3; font-size: 11px; }
+.v3-f06a-log-root .v3-log-item__actor {
+  background: none; border: 0; cursor: pointer; padding: 2px; font-size: 12px;
+}
+.v3-f06a-log-root .v3-f06a-trace-chip {
+  font-size: 11px; height: auto; min-height: 24px; max-width: 100%; white-space: normal;
+  overflow-wrap: anywhere;
+}
+.v3-f06a-log-root .v3-log-item__summary { font-size: 12px; line-height: 1.55; color: #dbe6f4; }
+.v3-f06a-log-root [data-category="exception"] { border-inline-start: 2px solid #d6a477; }
+.v3-f06a-log-root [data-category="resource"] { border-inline-start: 2px solid #699baf; }
+.v3-f06a-log-root button:hover { text-decoration: underline; }

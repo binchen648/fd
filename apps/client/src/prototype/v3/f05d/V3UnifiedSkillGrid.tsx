@@ -1,9 +1,13 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { menuKey, tabKey, scrollBehaviorFor } from '../TableAccess';
+import { submitAttrs } from '../table-action-owners';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { FdImage } from '../../../components/FdImage';
 import type { ClientAvailableAction, InspectableCard } from '../../../state/playtest-fixture-loader';
 import {
+  describeOrdinaryPlayRestrictions,
   resolveCardLegalActions,
+  type ProjectedPlayDiagnostic,
   type F05DPlayDiagnostic,
   type F05DResolvedCardAction,
 } from './f05d-card-actions';
@@ -23,6 +27,7 @@ interface UnifiedSkillEntry {
   card: InspectableCard;
   group: 'servant' | 'master';
   meta: F05DSkillDisplayMeta;
+  actionNotes: string[];
 }
 
 export interface SkillFanLayoutMetrics {
@@ -34,6 +39,7 @@ export interface SkillFanLayoutMetrics {
   isScrollDegraded: boolean;
 }
 
+const EMPTY_PLAY_DIAGNOSTICS: readonly ProjectedPlayDiagnostic[] = [];
 const HOVER_ENTER_DELAY_MS = 200;
 const MIN_SKILL_CLICK_STEP_PX = 36;
 
@@ -81,6 +87,7 @@ function shortIdentityName(name: string): string {
 interface OpenActionMenuAnchor {
   /** Card instanceId or 'master-pill' for the Master identity pill menu. */
   targetKey: string;
+  focusKey?: string;
   anchorRect: { left: number; top: number; right: number; bottom: number };
 }
 
@@ -102,10 +109,14 @@ export function V3UnifiedSkillGrid({
   isSpectator,
   onInspectCard,
   onDispatch,
+  tacticFocus,
+  tacticLabels,
   legalDecisionTargetSet,
   selectedTargetIds,
   onToggleTarget,
   playDiagnosticsByCardId,
+  projectedPlayDiagnostics = EMPTY_PLAY_DIAGNOSTICS,
+  tacticalActivationCardIds,
 }: {
   servantCard?: InspectableCard;
   masterCard?: InspectableCard;
@@ -123,17 +134,30 @@ export function V3UnifiedSkillGrid({
   isSpectator: boolean;
   onInspectCard: (card: InspectableCard) => void;
   onDispatch: (action: ClientAvailableAction) => void;
+  tacticLabels?: ReadonlyMap<string, string>;
+  tacticFocus?: { cardId: string; key: string };
   legalDecisionTargetSet?: ReadonlySet<string>;
   selectedTargetIds?: readonly string[];
   onToggleTarget?: (cardId: string) => void;
   /** Optional authoritative diagnostics from Runtime (PR #725 compatible when present). */
   playDiagnosticsByCardId?: ReadonlyMap<string, F05DPlayDiagnostic>;
+  projectedPlayDiagnostics?: readonly ProjectedPlayDiagnostic[];
+  tacticalActivationCardIds?: ReadonlySet<string>;
 }) {
   const [filter, setFilter] = useState<SkillFilterTab>('all');
   const [hoverPreview, setHoverPreview] = useState<HoverCardPreviewState | null>(null);
   const [openMenu, setOpenMenu] = useState<OpenActionMenuAnchor | null>(null);
   const hoverTimerRef = useRef<number | null>(null);
   const isHoverOpenRef = useRef(false);
+  const masterButton = useRef<HTMLButtonElement>(null);
+  const menuRoot = useRef<HTMLDivElement>(null);
+  const menuReturn = useRef<HTMLElement | null>(null);
+  const restoreMenu = () => {
+    setOpenMenu(null);
+    menuReturn.current?.focus({ preventScroll: true });
+  };
+  const menuButton = useRef<HTMLButtonElement | null>(null);
+  const latestRequest = useRef<typeof tacticFocus>(undefined);
   const fanHostRef = useRef<HTMLDivElement | null>(null);
   const fanScrollRef = useRef<HTMLDivElement | null>(null);
   const [fanWidth, setFanWidth] = useState<number>(480);
@@ -157,7 +181,10 @@ export function V3UnifiedSkillGrid({
   useEffect(() => {
     if (!openMenu) return undefined;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpenMenu(null);
+      if (e.key === 'Escape') {
+        setOpenMenu(null);
+        menuReturn.current?.focus({ preventScroll: true });
+      }
     };
     const onPointerDown = (e: PointerEvent) => {
       const target = e.target as HTMLElement | null;
@@ -297,7 +324,18 @@ export function V3UnifiedSkillGrid({
         isTargetSelected: Boolean(selectedTargetIds?.includes(cid)),
         diagnostic: playDiagnosticsByCardId?.get(cid) ?? null,
       });
-      list.push({ card, group, meta });
+      const visible = !isSpectator && !isHiddenSecretCard(card);
+      const playRestrictions = visible && !meta.isExhausted
+        ? describeOrdinaryPlayRestrictions(cid, projectedPlayDiagnostics, availableActions) : [];
+      const tacticHint = visible && tacticalActivationCardIds?.has(cid) ? '可在战术页发动' : undefined;
+      const actionNotes = [...(tacticHint ? [tacticHint] : []), ...playRestrictions];
+      // A phase-owned action is only described here, never added to the grid's
+      // action set or to its action count.
+      const status = tacticHint && !meta.hasLegalAction ? tacticHint
+        : [meta.availabilityStatusZh, tacticHint].filter(Boolean).join('；');
+      list.push({ card, group, actionNotes, meta: actionNotes.length
+        ? { ...meta, availabilityStatusZh: [status, ...playRestrictions].join('；') }
+        : meta });
     };
     for (const card of servantSkills) pushEntry(card, 'servant');
     for (const card of masterAttackCards) pushEntry(card, 'master');
@@ -310,6 +348,8 @@ export function V3UnifiedSkillGrid({
     masterAttackCards,
     masterSkills,
     playDiagnosticsByCardId,
+    projectedPlayDiagnostics,
+    tacticalActivationCardIds,
     selectedTargetIds,
     servantSkills,
   ]);
@@ -317,17 +357,12 @@ export function V3UnifiedSkillGrid({
   // Master pill native legal actions (associated without fabricating fake standalone cards)
   const masterPillNativeActions = useMemo<F05DResolvedCardAction[]>(() => {
     const list: F05DResolvedCardAction[] = [];
-    if (resolvedMasterRoleCard) {
+    if (resolvedMasterRoleCard && !entries.some(entry => entry.card.instanceId === resolvedMasterRoleCard.instanceId)) {
       const mainRes = resolveCardLegalActions(resolvedMasterRoleCard, availableActions, {
         isSpectator,
         isExhausted: false,
       });
       list.push(...mainRes.actions);
-    }
-    for (const entry of entries) {
-      if (entry.card.masterSkillKind === 'native' && entry.meta.actionSet.executableCount > 0) {
-        list.push(...entry.meta.actionSet.actions);
-      }
     }
     return list;
   }, [availableActions, entries, isSpectator, resolvedMasterRoleCard]);
@@ -346,11 +381,17 @@ export function V3UnifiedSkillGrid({
     return entries.filter((e) => e.group === filter);
   }, [entries, filter]);
 
+  // Never reuse previously hovered permission text after a fresh projection.
+  const currentHoverEntry = visibleEntries.find(entry => entry.card.instanceId === hoverPreview?.card.instanceId);
+  const liveHoverPreview = hoverPreview && (currentHoverEntry
+    ? { ...hoverPreview, card: currentHoverEntry.card, meta: currentHoverEntry.meta }
+    : hoverPreview.roleTitle ? hoverPreview : null);
+
   const fanMetrics = computeSkillFanLayout(fanWidth, visibleEntries.length, compactViewport);
   const isOverlapping = fanMetrics.overlapPx > 0;
 
   const executeResolvedAction = (card: InspectableCard, resolved: F05DResolvedCardAction) => {
-    setOpenMenu(null);
+    if (openMenu) restoreMenu();
     clearHoverPreview();
     if (resolved.category === 'select_target' && onToggleTarget) {
       onToggleTarget(card.instanceId);
@@ -365,7 +406,7 @@ export function V3UnifiedSkillGrid({
     const el = fanScrollRef.current;
     if (!el) return;
     if (typeof el.scrollBy === 'function') {
-      el.scrollBy({ left: delta, behavior: 'smooth' });
+      el.scrollBy({ left: delta, behavior: scrollBehaviorFor(el) });
     } else {
       el.scrollLeft += delta;
     }
@@ -399,6 +440,35 @@ export function V3UnifiedSkillGrid({
     }
   }, [activeMenuData, openMenu]);
 
+  useLayoutEffect(() => {
+    if (!tacticFocus || latestRequest.current === tacticFocus) return;
+    const { cardId } = tacticFocus;
+    const source = Array.from(fanHostRef.current?.querySelectorAll<HTMLElement>('[data-f05d-skill-card]') ?? [])
+      .find(card => card.dataset.f05dSkillCard === cardId);
+    const master = !source && masterPillNativeActions.length && resolvedMasterRoleCard?.instanceId === cardId
+      ? masterButton.current : null;
+    if (!source && !master && filter !== 'all') {
+      setFilter('all');
+      return;
+    }
+    latestRequest.current = tacticFocus;
+    clearHoverPreview();
+    const trigger = master ?? source?.querySelector<HTMLButtonElement>('.v3-f05d-skill-act-btn');
+    if (!trigger) return;
+    trigger.scrollIntoView?.({ block: 'nearest', inline: 'center', behavior: 'instant' });
+    trigger.focus({ preventScroll: true });
+    if (trigger.dataset.f05dMenuTrigger) {
+      menuReturn.current = trigger;
+      const {left, right, top, bottom} = trigger.getBoundingClientRect();
+      setOpenMenu({ targetKey: master ? 'master-pill' : cardId, focusKey: tacticFocus.key, anchorRect: {left, right, top, bottom} });
+    }
+  }, [tacticFocus, filter, masterPillNativeActions.length, resolvedMasterRoleCard]);
+
+  useLayoutEffect(() => {
+    if (!openMenu) return;
+    (menuButton.current ?? menuRoot.current?.querySelector<HTMLButtonElement>('button[role^="menuitem"]:enabled'))?.focus();
+  }, [openMenu]);
+
   return (
     <section
       className="v3-f05d-col v3-f05d-skills-col v3-wb-skills"
@@ -407,10 +477,11 @@ export function V3UnifiedSkillGrid({
     >
       {/* Merged Single-Row 28-30px Topbar: Left Segmented Tabs + Right Minimal Identity Pills */}
       <div className="v3-f05d-skills-topbar" data-f05d-skills-topbar="true">
-        <div className="v3-f05d-skills-tabs" role="tablist" aria-label="技能分类过滤">
+        <div className="v3-f05d-skills-tabs" role="tablist" aria-label="技能分类过滤" onKeyDown={tabKey}>
           <button
             type="button"
             role="tab"
+            tabIndex={filter === 'all' ? 0 : -1}
             aria-selected={filter === 'all'}
             className={`v3-f05d-skill-tab ${filter === 'all' ? 'is-active' : ''}`}
             onClick={() => setFilter('all')}
@@ -420,6 +491,7 @@ export function V3UnifiedSkillGrid({
           <button
             type="button"
             role="tab"
+            tabIndex={filter === 'servant' ? 0 : -1}
             aria-selected={filter === 'servant'}
             className={`v3-f05d-skill-tab ${filter === 'servant' ? 'is-active' : ''}`}
             onClick={() => setFilter('servant')}
@@ -429,6 +501,7 @@ export function V3UnifiedSkillGrid({
           <button
             type="button"
             role="tab"
+            tabIndex={filter === 'master' ? 0 : -1}
             aria-selected={filter === 'master'}
             className={`v3-f05d-skill-tab ${filter === 'master' ? 'is-active' : ''}`}
             onClick={() => setFilter('master')}
@@ -467,7 +540,10 @@ export function V3UnifiedSkillGrid({
               <button
                 type="button"
                 className={`v3-f05d-id-pill is-master ${masterPillNativeActions.length > 0 ? 'is-actionable' : ''}`}
+                ref={masterButton}
                 data-f05d-role-card="master"
+                aria-haspopup={masterPillNativeActions.length ? 'menu' : undefined}
+                aria-expanded={masterPillNativeActions.length ? openMenu?.targetKey === 'master-pill' : undefined}
                 data-f05d-menu-trigger={masterPillNativeActions.length > 0 ? 'true' : undefined}
                 data-vfx-anchor="master-card"
                 title={`御主·${resolvedMasterRoleCard.name}`}
@@ -484,6 +560,7 @@ export function V3UnifiedSkillGrid({
                   clearHoverPreview();
                   if (masterPillNativeActions.length > 0) {
                     const rect = e.currentTarget.getBoundingClientRect();
+                    menuReturn.current = e.currentTarget;
                     setOpenMenu((prev) =>
                       prev?.targetKey === 'master-pill'
                         ? null
@@ -543,7 +620,7 @@ export function V3UnifiedSkillGrid({
             className={`v3-f05d-skill-fan__track ${fanMetrics.isScrollDegraded ? 'is-scrollable' : ''}`}
             style={{ gap: `${fanMetrics.gapPx}px` }}
           >
-            {visibleEntries.map(({ card, group, meta }, index) => {
+            {visibleEntries.map(({ card, group, meta, actionNotes }, index) => {
               const cid = card.instanceId;
               const hidden = isHiddenSecretCard(card);
               const { actionSet } = meta;
@@ -647,7 +724,8 @@ export function V3UnifiedSkillGrid({
                         setOpenMenu(null);
                         onInspectCard(card);
                       }}
-                      title={hidden ? '暗置卡牌' : `点击检视 ${card.name}`}
+                      title={hidden ? '暗置卡牌' : actionNotes.length ? actionNotes.join('\n') : '点击检视 ' + card.name}
+                      aria-description={actionNotes.join('；') || undefined}
                       aria-label={hidden ? '暗置卡牌' : `真实技能 ${card.name}`}
                     >
                       {hidden ? '暗置卡牌' : card.name}
@@ -658,6 +736,8 @@ export function V3UnifiedSkillGrid({
                         {actionSet.isSingleAction ? (
                           <button
                             type="button"
+                            aria-pressed={actionSet.actions[0]!.category === 'select_target' ? isTargetSelected : undefined}
+                            {...submitAttrs(actionSet.actions[0]!.action)}
                             className={`v3-f05d-skill-act-btn ${actionSet.actions[0]!.isPrimaryTone ? 'is-primary' : 'is-activate'}`}
                             onClick={(e) => {
                               e.stopPropagation();
@@ -677,6 +757,7 @@ export function V3UnifiedSkillGrid({
                               e.stopPropagation();
                               clearHoverPreview();
                               const rect = e.currentTarget.getBoundingClientRect();
+                              menuReturn.current = e.currentTarget;
                               setOpenMenu((prev) =>
                                 prev?.targetKey === cid
                                   ? null
@@ -733,11 +814,13 @@ export function V3UnifiedSkillGrid({
             );
             return (
               <div
+                ref={menuRoot}
+                onKeyDown={event => menuKey(event, restoreMenu)}
                 className="v3-f05d-action-menu"
                 role="menu"
                 aria-label={`${activeMenuData.title} 可用操作`}
                 data-f05d-action-menu="true"
-                style={{ left: `${Math.round(left)}px`, bottom: `${Math.round(bottom)}px`, width: `${menuW}px` }}
+                style={{ left: `${Math.round(left)}px`, bottom: `${Math.round(bottom)}px`, width: `${menuW}px`, maxHeight: Math.max(96, window.innerHeight - bottom - margin) }}
               >
                 <div className="v3-f05d-action-menu__head">
                   <span className="v3-f05d-action-menu__title">{activeMenuData.title}</span>
@@ -745,7 +828,7 @@ export function V3UnifiedSkillGrid({
                     type="button"
                     className="v3-f05d-action-menu__close"
                     aria-label="关闭操作菜单"
-                    onClick={() => setOpenMenu(null)}
+                    onClick={restoreMenu}
                   >
                     ✕
                   </button>
@@ -754,14 +837,17 @@ export function V3UnifiedSkillGrid({
                   {activeMenuData.actions.map((resolved) => (
                     <button
                       key={resolved.key}
+                      ref={resolved.key === openMenu.focusKey ? menuButton : undefined}
                       type="button"
-                      role="menuitem"
+                      role={resolved.category === 'select_target' ? 'menuitemcheckbox' : 'menuitem'}
+                      aria-checked={resolved.category === 'select_target' ? Boolean(selectedTargetIds?.includes(activeMenuData.card.instanceId)) : undefined}
                       className={`v3-f05d-action-menu__item ${resolved.isPrimaryTone ? 'is-primary' : 'is-ability'}`}
+                      {...submitAttrs(resolved.action)}
                       data-f05d-action-category={resolved.category}
                       data-f05d-ability-id={resolved.abilityId ?? ''}
                       onClick={() => executeResolvedAction(activeMenuData.card, resolved)}
                     >
-                      <span className="v3-f05d-action-menu__item-label">{resolved.label}</span>
+                      <span className="v3-f05d-action-menu__item-label">{tacticLabels?.get(resolved.key) ?? resolved.label}</span>
                       <span className="v3-f05d-action-menu__item-tag">{resolved.shortLabel}</span>
                     </button>
                   ))}
@@ -776,7 +862,7 @@ export function V3UnifiedSkillGrid({
                     className="v3-f05d-action-menu__item is-inspect"
                     onClick={() => {
                       const targetCard = activeMenuData.card;
-                      setOpenMenu(null);
+                      restoreMenu();
                       onInspectCard(targetCard);
                     }}
                   >
@@ -790,7 +876,7 @@ export function V3UnifiedSkillGrid({
           document.body,
         )}
 
-      <V3HoverCardPreview preview={hoverPreview} />
+      <V3HoverCardPreview preview={liveHoverPreview} />
     </section>
   );
 }
