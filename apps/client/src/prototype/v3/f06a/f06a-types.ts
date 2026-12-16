@@ -1,5 +1,6 @@
 import { describeLog, knownRefs, publicFace, type JournalCategory } from './battle-journal';
 import { isHiddenSecretCard } from '../f05d/f05d-card-meta';
+import { interactionFace, interactionTitle } from '../target-choice-display';
 import { paymentMirror } from '../table-action-owners';
 import type {
   ClientAvailableAction,
@@ -169,7 +170,8 @@ export function buildPendingDecisionModel(params: {
   pendingRevealName?: string;
   backendRejection?: string;
 }): F06APendingDecisionModel | null {
-  const win = params.interactionWindows.find(w => !paymentMirror(w));
+  const decisions = params.interactionWindows.filter(w => !paymentMirror(w));
+  const win = decisions.find(w => w.controllerId === params.viewerPlayerId) ?? decisions[0];
   if (!win && !params.pendingRevealName) return null;
 
   if (!win && params.pendingRevealName) {
@@ -197,26 +199,26 @@ export function buildPendingDecisionModel(params: {
       )
     : undefined;
   const sourceCard = win.sourceCardInstanceId
-    ? params.cardsById.get(win.sourceCardInstanceId)
+    ? interactionFace(params.cardsById.get(win.sourceCardInstanceId), params.viewerPlayerId)
     : undefined;
   const selectedCount = (params.selectedTargetsByWindow[win.id] ?? []).length;
 
   return {
     windowId: win.id,
     kind: win.kind,
-    title: win.title,
+    title: isSelfController ? interactionTitle(win, params.cardsById, params.viewerPlayerId) : '',
     actorPlayerId: win.controllerId,
     actorLabel: params.playerLabelById.get(win.controllerId) ?? '其他玩家',
     isSelfController,
     isMandatory: !declineAction,
-    sourceCardId: win.sourceCardInstanceId,
-    sourceCard: sourceCard && isSelfController && !isHiddenSecretCard(sourceCard) ? sourceCard : undefined,
-    minSelections: win.min,
-    maxSelections: win.max,
-    selectedCount,
-    candidateCount: win.candidates?.length ?? 0,
+    sourceCardId: isSelfController ? sourceCard?.instanceId : undefined,
+    sourceCard: isSelfController ? sourceCard : undefined,
+    minSelections: isSelfController ? win.min : undefined,
+    maxSelections: isSelfController ? win.max : undefined,
+    selectedCount: isSelfController ? selectedCount : 0,
+    candidateCount: isSelfController ? (win.candidates?.length ?? 0) : 0,
     declineAction,
-    unavailableReasonZh: params.backendRejection,
+    unavailableReasonZh: isSelfController ? params.backendRejection : undefined,
   };
 }
 
@@ -295,7 +297,7 @@ export function adaptBattleHistoryRecords(params: {
 
       const publicCards = (player?.attackAreaCardIds ?? [])
         .map((cid) => params.cardsById.get(cid))
-        .filter((c): c is InspectableCard => Boolean(c && c.visibility !== '暗置'));
+        .filter((c): c is InspectableCard => Boolean(c && c.visibility === '公开' && !isHiddenSecretCard(c)));
 
       const statusTags: string[] = [];
       if (isSuppressed) statusTags.push('败北效果免疫');

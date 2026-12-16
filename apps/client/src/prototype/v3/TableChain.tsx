@@ -1,4 +1,4 @@
-import { targetChoiceLabel } from './target-choice-display';
+import { interactionTitle, targetChoiceLabel } from './target-choice-display';
 import { confirmedEffect, visibleEffectFace } from './TableEffectCues';
 import { useEffect, useRef, useState } from 'react';
 import type { PlaytestClientFixture } from '../../state/playtest-fixture-loader';
@@ -10,7 +10,8 @@ export function tableWaitLabel(waiting?: string) {
   return waiting === '等待主持人裁决' ? waiting : waiting ? '对手正在抉择' : undefined;
 }
 
-export function TableChain({ windowInfo, source, waiting, selected, speed, inspect, response, records=[], chain, cards, decisionRibbon = false }: {
+export function TableChain({ windowInfo, source, waiting, selected, speed, inspect, response, records=[], chain, cards, viewerPlayerId, decisionRibbon = false }: {
+  viewerPlayerId?: string;
   chain?: PlaytestClientFixture['activeChain'];
   cards?: ReadonlyMap<string, InspectableCard>;
   records?: string[];
@@ -23,7 +24,7 @@ export function TableChain({ windowInfo, source, waiting, selected, speed, inspe
   response: boolean;
   decisionRibbon?: boolean;
 }) {
-  const visibleCard = visibleEffectFace;
+  const visibleCard = (card?: InspectableCard) => visibleEffectFace(card, viewerPlayerId);
   const face = (id?: string) => id ? visibleCard(cards?.get(id)) : undefined;
   const nodes = chain?.nodes ?? [];
   const focused = nodes.find(n => n.nodeId === chain?.resolvingNodeId);
@@ -34,9 +35,9 @@ export function TableChain({ windowInfo, source, waiting, selected, speed, inspe
     const item = currentRef.current;
     if (item?.parentElement) item.parentElement.scrollLeft = item.offsetLeft - (item.parentElement.clientWidth - item.clientWidth) / 2;
   }, [chain?.resolvingNodeId, nodes.length]);
-  const target = windowInfo?.candidates?.flatMap((c,i)=>selected.includes(c.id) ? [targetChoiceLabel(c,i)] : []).join('、');
+  const target = windowInfo?.candidates?.flatMap((c,i)=>selected.includes(c.id) ? [targetChoiceLabel(c,i,cards,viewerPlayerId)] : []).join('、');
   const id = chain?.chainId || waiting || windowInfo?.id || (response ? 'response' : '');
-  const label = tableWaitLabel(waiting) ?? (response ? '等待你响应' : target ? '确认选择' : windowInfo?.title ?? '行动中');
+  const label = tableWaitLabel(waiting) ?? (response ? '等待你响应' : target ? '确认选择' : windowInfo ? interactionTitle(windowInfo, cards, viewerPlayerId) : '行动中');
   const kind = waiting === '等待主持人裁决' ? '裁决' : waiting ? '等待' : response ? '响应' : '选择';
   const title = card?.name ?? (waiting ? '静候' : response ? '应对' : '抉择');
   const previous = useRef('');
@@ -92,7 +93,8 @@ export function TableChain({ windowInfo, source, waiting, selected, speed, inspe
 
 // Terminal events can outlive the chain. They never imply that a whole ability
 // was blocked, nor that declining an optional response defeated the source.
-export function TableOutcomes({outcomes, cards, players, locations}: {
+export function TableOutcomes({outcomes, cards, players, locations, viewerPlayerId}: {
+  viewerPlayerId?: string;
   outcomes: readonly import('./table-visual-stream').Terminal[];
   cards: ReadonlyMap<string, InspectableCard>;
   players?: ReadonlyMap<string, string>;
@@ -107,10 +109,11 @@ export function TableOutcomes({outcomes, cards, players, locations}: {
     : action.find(event => event.responseCardInstanceId && confirmedEffect(event) === 'applied')
       ?? root ?? action.find(event => event.responseCardInstanceId) ?? action[0];
   const outcome = primary && confirmedEffect(primary);
-  const face = primary ? visibleEffectFace(cards.get((primary.responseCardInstanceId ?? primary.cardInstanceId) ?? '')) : undefined;
+  const face = primary ? visibleEffectFace(cards.get((primary.responseCardInstanceId ?? primary.cardInstanceId) ?? ''),viewerPlayerId) : undefined;
   const actor = primary?.actorPlayerId ? players?.get(primary.actorPlayerId) : undefined;
   const target = outcome && outcome !== 'no_change' ? Array.from(new Set([
-    ...(primary?.targetCardInstanceIds ?? []).map(id => visibleEffectFace(cards.get(id))?.name),
+    ...(primary?.targetCardInstanceIds ?? []).map(id => visibleEffectFace(cards.get(id),viewerPlayerId)?.name),
+    ...(primary?.targetPlayerIds ?? []).map(id => players?.get(id)),
     ...(primary?.affectedLocationIds ?? []).map(id => locations?.get(id)),
   ].filter((name): name is string => Boolean(name)))) : [];
   const heading = outcome === 'blocked' ? '抵抗' : outcome === 'partial' ? '部分抵抗'

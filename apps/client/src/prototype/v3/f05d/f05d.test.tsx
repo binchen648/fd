@@ -572,7 +572,7 @@ it('reveals the exact Fujino token print only inside the existing private status
 });
 
 it('shows only projected ordinary-play restrictions without blocking a legal other face or independent ability', () => {
-  const skill = makeCard('diagnostic-skill', '测试技能', { playKind: 'attack' });
+  const skill = makeCard('diagnostic-skill', '测试技能', { visibility: '公开', playKind: 'attack' });
   const hidden = makeCard('hidden-diagnostic', '不该透露', { visibility: '暗置', playKind: 'attack' });
   const standing = makeCard('standing', '常驻能力', { playKind: 'ability_only' });
   const actions: ClientAvailableAction[] = [
@@ -615,7 +615,7 @@ it('shows only projected ordinary-play restrictions without blocking a legal oth
 
 
 it('describes a phase-owned skill in the tactical page without adding a duplicate skill button', () => {
-  const variable = makeCard('variable-payment-skill', '可变支付', { effectTiming: '行动阶段' });
+  const variable = makeCard('variable-payment-skill', '可变支付', { visibility: '公开', effectTiming: '行动阶段' });
   const hidden = makeCard('hidden-tactic', '不公开', { visibility: '暗置' });
   const props = {
     servantSkills: [variable, hidden], masterSkills: [], masterAttackCards: [], availableActions: [],
@@ -624,14 +624,57 @@ it('describes a phase-owned skill in the tactical page without adding a duplicat
   };
   const { container, rerender } = render(<V3UnifiedSkillGrid {...props} isSpectator={false} />);
   const name = screen.getByRole('button', { name: '真实技能 可变支付' });
-  expect(name).toHaveAccessibleDescription('可在战术页发动');
+  expect(name).toHaveAccessibleDescription('可在操作栏发动');
   expect(screen.getByRole('button', { name: '暗置卡牌' })).not.toHaveAttribute('aria-description');
   expect(container.querySelector('[data-f05d-skill-card="variable-payment-skill"]')).toHaveAttribute('data-f05d-action-count', '0');
   expect(container.querySelector('[data-table-submit]')).toBeNull();
   fireEvent.focus(name);
-  expect(screen.getByText('状态：可在战术页发动')).toBeInTheDocument();
+  expect(screen.getByText('状态：可在操作栏发动')).toBeInTheDocument();
   expect(screen.queryByText(/进入对应阶段后可选择发动/)).not.toBeInTheDocument();
   rerender(<V3UnifiedSkillGrid {...props} isSpectator />);
   expect(name).not.toHaveAttribute('aria-description');
-  expect(screen.queryByText(/可在战术页发动/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/可在操作栏发动/)).not.toBeInTheDocument();
+});
+
+describe('技能区来源权限', () => {
+  it('strips hidden skill IDs, title, image, VFX and sealed metadata from DOM, tooltip and inspector', () => {
+    const onInspectCard = vi.fn();
+    const hidden = makeCard('private-skill-id', '保密技能', { visibility:'背面暗置', imageUrl:'/private-art.png',
+      exhaustedReasonZh:'保密封印', abilityUsageStates:[{abilityId:'private-ability',state:'exhausted_for_match'}] });
+    render(<V3UnifiedSkillGrid servantCard={hidden} masterCard={hidden} servantName="保密别名" masterName="保密御主"
+      servantSkills={[hidden]} masterSkills={[]} masterAttackCards={[]} availableActions={[]} isSpectator={false}
+      onDispatch={vi.fn()} onInspectCard={onInspectCard} />);
+    const name = screen.getByRole('button',{name:'暗置卡牌'});
+    fireEvent.focus(name);
+    fireEvent.click(name);
+    expect(onInspectCard).not.toHaveBeenCalled();
+    expect(document.body.innerHTML).not.toMatch(/private-|保密|sealed-badge|已封印/);
+  });
+
+  it('retains legal target actions in an anonymous menu, without exposing details to the DOM or portal', () => {
+    const onToggleTarget = vi.fn();
+    const hidden = makeCard('private-skill-id','保密技能',{visibility:'暗置'});
+    const a: ClientAvailableAction = { actionId:'private-action',ownerPlayerId:'p1',label:'保密操作',kind:'play_card',
+      backendCommand:{type:'stage_attack_card',cardInstanceId:hidden.instanceId,faceDown:true} };
+    render(<V3UnifiedSkillGrid servantSkills={[hidden]} masterSkills={[]} masterAttackCards={[]}
+      legalDecisionTargetSet={new Set([hidden.instanceId])} onToggleTarget={onToggleTarget}
+      availableActions={[a]} isSpectator={false} onDispatch={vi.fn()} onInspectCard={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button',{ name:/操作\(2\)/ }));
+    expect(screen.getByRole('menu',{name:'暗置卡牌 可用操作'})).toBeInTheDocument();
+    expect(document.body.innerHTML).not.toMatch(/private-|保密|data-table-submit-card|data-f05d-ability-id|检视完整卡面/);
+    fireEvent.click(screen.getByRole('menuitemcheckbox',{name:/选为目标/}));
+    expect(onToggleTarget).toHaveBeenCalledTimes(1);
+    expect(onToggleTarget).toHaveBeenCalledWith(hidden.instanceId);
+  });
+
+  it('drops private previews immediately on spectator switch even if the same card object remains', () => {
+    const face = makeCard('private-card-id','保密名称',{imageUrl:'/private-art.png'});
+    const props = {servantCard:face,servantSkills:[face],masterSkills:[],masterAttackCards:[],availableActions:[],
+      onInspectCard:vi.fn(),onDispatch:vi.fn()};
+    const {rerender} = render(<V3UnifiedSkillGrid {...props} isSpectator={false} />);
+    fireEvent.focus(screen.getByRole('button',{name:'检视从者主卡 保密名称'}));
+    expect(screen.getByRole('tooltip')).toHaveTextContent('保密名称');
+    rerender(<V3UnifiedSkillGrid {...props} isSpectator />);
+    expect(document.body.innerHTML).not.toMatch(/private-|保密/);
+  });
 });

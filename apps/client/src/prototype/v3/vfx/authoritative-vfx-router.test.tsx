@@ -197,11 +197,11 @@ describe('FD F06-B Authoritative Event-Driven VFX Audit (B1–B7)', () => {
     const args = {
       matchScope: 'route-feedback',
       players: [makePlayer('p1')],
-      cardsById: new Map(),
+      cardsById: new Map([['public-source',makeCard('public-source')]]),
       viewerPlayerId: 'p2',
       anchors: stubAnchors,
       recentVisualEvents: [
-        { kind: 'skill_effect_feedback', eventId: 'route-4', seq: 4, actorPlayerId: 'p1', summaryZh,
+        { kind: 'skill_effect_feedback', eventId: 'route-4', cardInstanceId: 'public-source', seq: 4, actorPlayerId: 'p1', summaryZh,
           attackCardRoutes: [{ deckPlayerId: 'p1', destinationPlayerId: 'p1', destination: 'attack_area', count: 2 }] },
       ] as ProjectedVisualEvent[],
     };

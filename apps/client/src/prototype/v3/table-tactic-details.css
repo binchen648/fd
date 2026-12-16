@@ -1,0 +1,23 @@
+.table-tactic-details {
+  display: grid;
+  gap: 3px;
+  margin-top: 3px;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.45;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.table-tactic-effect {
+  color: var(--v3-text-secondary);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+.table-tactic-link:is(:hover, :focus-visible) .table-tactic-effect,
+.v3-ability-card:is(:hover, :focus-within) .table-tactic-effect {
+  -webkit-line-clamp: unset;
+}
+.table-tactic-facts { color: #9ee0eb; font-variant-numeric: tabular-nums }

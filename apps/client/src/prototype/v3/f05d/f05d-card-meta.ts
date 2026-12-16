@@ -49,6 +49,7 @@ export function isCardExhaustedForMatch(card: InspectableCard): boolean {
 export function isHiddenSecretCard(card: InspectableCard): boolean {
   return (
     card.definitionId === 'hidden-event' ||
+    card.name === '暗置卡' ||
     card.visibility === '暗置' ||
     card.visibility === '背面暗置'
   );

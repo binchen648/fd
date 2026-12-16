@@ -20,6 +20,7 @@ export function isTerminal(event: Event): event is Terminal {
 export class TableVisualStream {
   private scope?: string;
   private seq = 0;
+  private revision?: number;
   private seen = new Set<string>();
   private remember(key: string) {
     if (this.seen.has(key)) return false;
@@ -27,10 +28,12 @@ export class TableVisualStream {
     if (this.seen.size > 384) this.seen.delete(this.seen.values().next().value!);
     return true;
   }
-  ingest(scope: string, snapshot: readonly Event[], latest?: number) {
+  ingest(scope: string, snapshot: readonly Event[], latest?: number, revision?: number) {
     const ordered = orderedVisuals(snapshot);
     const seq = latest ?? ordered[ordered.length-1]?.seq ?? 0;
-    const reset = this.scope !== scope || seq < this.seq;
+    const reset = this.scope !== scope || seq < this.seq ||
+      (revision !== undefined && this.revision !== undefined && revision < this.revision);
+    this.revision = revision;
     if (reset) this.seen.clear();
     const fresh = ordered.filter(event => {
       if (event.seq > seq || !this.remember('event:' + event.eventId)) return false;
