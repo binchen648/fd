@@ -1,6 +1,6 @@
 import contentLibrary from '../../../../../data/generated/fd-playtest-v1.content-library.json';
 import { fdRealAssetManifest } from '../../state/fd-asset-manifest';
-import { resolveBasicAttackFace } from '../../state/fd-asset-registry';
+import { resolvePrintedAttackFace } from '../../state/fd-asset-registry';
 import type {
   V3LocationView,
   V3ProjectedCard,
@@ -72,7 +72,7 @@ function basicCard(
     faceDown?: boolean;
   } = {},
 ): V3ProjectedCard {
-  const face = resolveBasicAttackFace(definitionId);
+  const face = resolvePrintedAttackFace(definitionId);
   const faceDown = Boolean(opts.faceDown);
   const isOpponentHidden = faceDown && ownerPlayerId !== VIEWER_ID;
   if (isOpponentHidden) {
@@ -101,7 +101,7 @@ function basicCard(
     cost: face?.cost ?? 0,
     power: face?.power,
     attribute: face?.attribute,
-    rulesSummaryZh: face ? `基础攻击 · ${face.attribute}属性 · 基本威力 ${face.power}` : '基础攻击牌。',
+    rulesSummaryZh: face ? `${face.isBasic ? '基础攻击' : '攻击牌'} · ${face.attribute}属性 · 基本威力 ${face.power}` : '基础攻击牌。',
     dataSource: 'PROTOTYPE_FIXTURE',
   };
 }

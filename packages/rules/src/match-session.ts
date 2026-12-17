@@ -34,6 +34,8 @@ import { isAcceptedSourceLocationBasicPowerAbility, SOURCE_LOCATION_BASE_POWER_A
 import { isAcceptedBattlePaidCostRefundAbility } from './ability/revealed-card-mechanics';
 import { isAcceptedSelfManaOverflowPowerCloseAbility } from './ability/mana-transaction-capability';
 import { isAcceptedSpendCounterIgnoreBattleLossAbility, isAcceptedPhysicalCardReplayGrowthAbility, isAcceptedDiscardBasicReplayCounterAbility, sourceReplayCostStep } from './ability/deck-recycle-replay-growth-capability';
+import { matchesCarmillaPresenceAttackPayment } from './ability/carmilla-native-bloodbath';
+import { committedPresencePowerRows } from './core/combat-resolver';
 import { projectHistoricalScoringPayload } from './core/scoring-resolver';
 import { dueRoundPlayBonuses } from './ability/round-play-bonus';
 import { dissolveTemporaryAttacks, validTemporaryAttackState, validRoundHandVisibilityState } from './ability/temporary-attacks';
@@ -1139,7 +1141,18 @@ function serializeObjectWithFragments(value: object, fragments: ReadonlyMap<unkn
 
 interface RestorePackMemo { verifiedPack?: unknown }
 
-/** Only called for the pinned pre-event-pool production pack compatibility check. */
+// Pair the authored identity with the exact serialized rules from each published pack.
+// This admits the pack shape only; current state, replay, and room checks still authenticate the snapshot.
+const historicalProductionRulesJsonHashes: ReadonlyMap<string, string> = new Map([
+  // dd8db6a6: before selectable event pools.
+  ['b5bc7f600b2903060ab037f9e9fb551c74a8b356b7e5884823b7f7889cf81478',
+    '579e4cb6b0a2958282e85dbd9c7943bf2585e29ea15957cb07fa3e381141d770'],
+  // a50c6d43 through cf5bfac3: identical 30-master production executable pack.
+  ['0a9ba8c8d5a4eca8cf8456c4fcbe01016110bf9aa2e4c5690f82cfe935990d5c',
+    '0f3599e0399390ec7b0bb1c4fc7fbbdf516b10a4e046d7c7672b6426c5da768a'],
+]);
+
+/** Only called for exact historical production pack verification. */
 function exactParsedPackJson(value: unknown): string | undefined {
   if (!isRestoreRecord(value)) return undefined;
   let exact = true;
@@ -1161,13 +1174,13 @@ function isRestoreAbilityPack(value: unknown, packKind: MatchSessionRestorePackK
     // Restore input cannot downgrade this boundary by deleting discriminator or integrity fields.
     try {
       if (packMemo?.verifiedPack !== undefined && deepEqualJsonValue(value, packMemo.verifiedPack)) return true;
-      // Exact pre-event-pool production pack shipped on dd8db6a6. Only the pinned
-      // bytes are admitted; state/log/replay signatures are still verified below.
-      const priorPack = isRestoreRecord(value) && value.definitionHash ===
-        'b5bc7f600b2903060ab037f9e9fb551c74a8b356b7e5884823b7f7889cf81478';
-      const priorJson = priorPack ? exactParsedPackJson(value) : undefined;
-      if (priorJson === undefined || sha256Hex(priorJson) !== '579e4cb6b0a2958282e85dbd9c7943bf2585e29ea15957cb07fa3e381141d770') {
+      const historicalJsonHash = isRestoreRecord(value) && typeof value.definitionHash === 'string'
+        ? historicalProductionRulesJsonHashes.get(value.definitionHash) : undefined;
+      if (historicalJsonHash === undefined) {
         assertExecutableCardPack(value, uncheckedContent);
+      } else {
+        const historicalJson = exactParsedPackJson(value);
+        if (historicalJson === undefined || sha256Hex(historicalJson) !== historicalJsonHash) return false;
       }
       // Cache only the last fully verified pack, never a claimed identity or a failed verification.
       if (packMemo) packMemo.verifiedPack = value;
@@ -1837,6 +1850,12 @@ function isRestoreGameState(value: unknown, packKind: MatchSessionRestorePackKin
   if (new Set(bloodbathWindows.map(window=>window.id)).size!==bloodbathWindows.length ||
       new Set(bloodbathWindows.map(window=>window.controllerId)).size!==bloodbathWindows.length ||
       !bloodbathWindows.every(window=>validCarmillaBloodbathWindow(bloodbathRestoreState,window))) return false;
+  const presenceFacts=bloodbathRestoreState.abilityRuntime?.pendingPresenceConcealmentDefeats ?? [];
+  for (const fact of presenceFacts.filter(f=>f.bloodbathPowerChange!==undefined)) {
+    const powers=committedPresencePowerRows(bloodbathRestoreState,fact.battlefieldId as LocationId);
+    if (!powers || !matchesCarmillaPresenceAttackPayment(bloodbathRestoreState,
+      presenceFacts.filter(f=>f.resultId===fact.resultId&&f.battlefieldId===fact.battlefieldId),powers)) return false;
+  }
   if (!validRoundHandVisibilityState(value as unknown as GameState) || !validReactionArmState(value as unknown as GameState)) return false;
   const restrictedPlays = (value as unknown as GameState).abilityRuntime?.restrictedActionTurnPlayByPlayer;
   if (restrictedPlays !== undefined) {

@@ -429,6 +429,8 @@ export interface PendingDecision {
 export interface PendingPresenceConcealmentDefeat {
   controllerId: PlayerId; sourceCardId: string; abilityId: string; triggerEventId: string;
   resultId: string; battlefieldId: string; participantIds: PlayerId[]; participantPowers: Record<PlayerId, number>; targetPlayerIds: PlayerId[];
+  /** Private continuation, produced only by the exact native payment. Never retargets this frozen fact. */
+  bloodbathPowerChange?: { windowId: string; playerId: PlayerId; cardInstanceId: string; powers: Array<[PlayerId,number]> };
 }
 export interface PendingPreBattleDefeat {
   round: number; battlefieldId: string; controllerId: PlayerId; sourceCardId: string; abilityId: string; targetPlayerIds: PlayerId[];

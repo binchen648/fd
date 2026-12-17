@@ -4,7 +4,7 @@ import {inspectableSituation,situationFixture} from './situation-projection';
 import contentLibrary from '../../../../data/generated/fd-playtest-v1.content-library.json';
 import type { MatchRoomProjection } from '@fd/rules/match-room';
 import { inspectableTemporaryAttack } from './temporary-attack-face';
-import { resolveBasicAttackFace, resolveCardImageUrl, resolveEntityImageUrl, withBaseAssetUrl } from './fd-asset-registry';
+import { resolvePrintedAttackFace, resolveCardImageUrl, resolveEntityImageUrl, withBaseAssetUrl } from './fd-asset-registry';
 import type { ClientAvailableAction, InspectableCard, PlaytestClientFixture } from './playtest-fixture-loader';
 
 type PublishedCardFace = {
@@ -20,6 +20,27 @@ function usesPublishedFaces(match: RemoteMatch): boolean {
   return match.contentPack?.id === contentLibrary.pack.id &&
     match.contentPack.version === contentLibrary.pack.version &&
     match.contentPack.definitionHash === contentLibrary.rules.definitionHash;
+}
+
+// Runtime's exact, registered production identities from before the shared
+// Basic classification. All numeric faces resolved below were Basic in these
+// two packs. This table is for display only; offers come from the room.
+const legacyNumericAttackPackHashes = new Set([
+  'b5bc7f600b2903060ab037f9e9fb551c74a8b356b7e5884823b7f7889cf81478',
+  '0a9ba8c8d5a4eca8cf8456c4fcbe01016110bf9aa2e4c5690f82cfe935990d5c',
+]);
+type NumericAttackCatalog = 'current' | 'legacy' | 'unknown';
+function numericAttackCatalog(match: RemoteMatch, hasMatchingCatalog: boolean): NumericAttackCatalog {
+  const identity = match.contentPack;
+  if (identity?.id === 'fd-playtest-v1' && identity.version === 1 &&
+      legacyNumericAttackPackHashes.has(identity.definitionHash)) return 'legacy';
+  return hasMatchingCatalog ? 'current' : 'unknown';
+}
+
+function numericAttackSummary(face: NonNullable<ReturnType<typeof resolvePrintedAttackFace>>, catalog: NumericAttackCatalog): string {
+  const category = catalog === 'legacy' && !face.isBasic ? '基础攻击（本房旧规则）'
+    : catalog !== 'unknown' && face.isBasic ? '基础攻击' : '攻击牌';
+  return `${category} · ${face.attribute} · 基础威力 ${face.power}`;
 }
 
 const locationLabels: Record<string, string> = {
@@ -55,19 +76,19 @@ function cardTypeLabel(zone: string): string {
   return zone;
 }
 
-function inspectableFromProjection(card: NonNullable<MatchRoomProjection['match']>['view']['cards'][number], viewerId: string | undefined, hasMatchingCatalog: boolean): InspectableCard {
+function inspectableFromProjection(card: NonNullable<MatchRoomProjection['match']>['view']['cards'][number], viewerId: string | undefined, hasMatchingCatalog: boolean, attackCatalog: NumericAttackCatalog): InspectableCard {
   const visible = !!card.definitionId && (card.ownerPlayerId === viewerId || !card.faceDown);
   const temporary = visible ? card.temporaryAttack : undefined;
   const ascension = visible && !card.faceDown && (card.ownerPlayerId === viewerId || card.publiclyVisible === true) ? card.masterAscension : undefined;
   const publicFace = visible && card.publiclyVisible && (temporary || card.zone === 'hand' || card.zone === 'attack_area' || ascension);
   const privateCard = card.ownerPlayerId === viewerId && !publicFace;
-  const basic = visible && !temporary ? resolveBasicAttackFace(card.definitionId!) : undefined;
+  const basic = visible && !temporary ? resolvePrintedAttackFace(card.definitionId!) : undefined;
   // A catalog entry can describe a definition the server already revealed. It
   // never discovers instances or supplies an identity for an opaque card.
   const published = visible && !temporary && !basic && hasMatchingCatalog
     ? publishedFaces.get(card.definitionId!) : undefined;
-  const namedBasic = visible && hasMatchingCatalog && ['basic.surveil','basic.luck','basic.preparation'].includes(card.definitionId!)
-    ? contentLibrary.rules.cards[card.definitionId as 'basic.surveil' | 'basic.luck' | 'basic.preparation'] : undefined;
+  const namedBasic = visible && hasMatchingCatalog && ['basic.surveil','basic.luck','basic.preparation','card.luck'].includes(card.definitionId!)
+    ? contentLibrary.rules.cards[card.definitionId as 'basic.surveil' | 'basic.luck' | 'basic.preparation' | 'card.luck'] : undefined;
   return {
     instanceId: card.instanceId,
     definitionId: visible ? card.definitionId! : card.instanceId,
@@ -97,7 +118,7 @@ function inspectableFromProjection(card: NonNullable<MatchRoomProjection['match'
     ownerLabel: card.ownerPlayerId === viewerId ? '你' : card.ownerPlayerId,
     visibility: privateCard ? '仅本人' : '公开',
     rulesSummaryZh: visible ? [
-      (ascension && published?.printedText) || ascension?.printedText || (basic ? `基础攻击 · ${basic.attribute} · 基础威力 ${basic.power}` : published?.printedText),
+      (ascension && published?.printedText) || ascension?.printedText || (basic ? numericAttackSummary(basic, attackCatalog) : published?.printedText),
       card.grantedRulesText,
     ].filter(Boolean).join('\n') || '此版本未提供卡牌说明。' : '暗置信息，仅后端持有。',
     revealPolicy: privateCard ? '仅本人可见' : '公开或暗置投影',
@@ -120,8 +141,9 @@ export function projectRemoteRoomFixture(projection: MatchRoomProjection): Playt
   if (!match) return null;
   const viewerId = projection.viewer.playerId;
   const hasMatchingCatalog = usesPublishedFaces(match);
+  const attackCatalog = numericAttackCatalog(match, hasMatchingCatalog);
   const masterName = (id:string) => (hasMatchingCatalog && contentLibrary.masters.find(m=>m.id===id)?.name) || id;
-  const cards = match.view.cards.map((card) => inspectableFromProjection(card, viewerId, hasMatchingCatalog));
+  const cards = match.view.cards.map((card) => inspectableFromProjection(card, viewerId, hasMatchingCatalog, attackCatalog));
   if (match.currentSituation) cards.push(inspectableSituation(match.currentSituation));
   const cardByInstance = new Map(cards.map(card => [card.instanceId, card]));
   const rulesById: Readonly<Record<string, { abilities: { id: string; printedClause?: string }[] } | undefined>>
@@ -172,7 +194,7 @@ export function projectRemoteRoomFixture(projection: MatchRoomProjection): Playt
         Object.entries(match.view.exposedIntelByPlayer).map(([playerId, entries]) => [
           playerId,
           entries.map((entry) => {
-            const basic = resolveBasicAttackFace(entry.definitionId);
+            const basic = resolvePrintedAttackFace(entry.definitionId);
             return {
               ...entry,
               ...(basic
@@ -181,7 +203,7 @@ export function projectRemoteRoomFixture(projection: MatchRoomProjection): Playt
                     imageUrl: basic.imageUrl,
                     cost: basic.cost,
                     power: basic.power,
-                    rulesSummaryZh: `基础攻击 · ${basic.attribute} · 基础威力 ${basic.power}`,
+                    rulesSummaryZh: numericAttackSummary(basic, attackCatalog),
                   }
                 : {}),
             };

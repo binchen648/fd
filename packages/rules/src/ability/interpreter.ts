@@ -1,3 +1,5 @@
+import { beginCarmillaPresenceAttackPayment, rememberCarmillaPresenceAttackPayment, matchesFrozenPresencePower } from './carmilla-native-bloodbath';
+import { committedPresencePowerRows } from '../core/combat-resolver';
 import { ROUND_TABLE_BEACH, commonClassSkillDefinitionIds } from './round-table-beach';
 import { applyNeutralEventLegs, neutralIntimidationEntryFee, neutralEventBansSpecialAttack, neutralEventVortexLocksExit, type MovementLeg } from './event-movement-effects';
 import type {
@@ -5,6 +7,7 @@ import type {
   ProjectedResolutionChain,
   ProjectedResolutionNode,
   ResponseWindow,
+  SafeEvent,
 } from './types';
 import { neutralActionPhaseManaAmount, neutralFirstEntryManaAmount } from './loader';
 import { canRetainCoreBasic, coreEventRetainedAt, installCoreRetention, removeCoreRetention } from './event-core-retention';
@@ -23862,18 +23865,27 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
       if (command.abilityId === CARMILLA_BLOODBATH) {
         const battlefieldId=w.event.battlefieldId;
         if (!battlefieldId || !validCarmillaBloodbathWindow(s,w)) reject('illegal_response', 'Bloodbath is no longer available');
+        const attackPayment=beginCarmillaPresenceAttackPayment(s,w);
+        const field=battlefieldId as LocationId;
+        const beforePayment=attackPayment && committedPresencePowerRows(s,field);
+        if (attackPayment && (!beforePayment || !matchesFrozenPresencePower(attackPayment,beforePayment)))
+          reject('illegal_response','Bloodbath battle power snapshot is no longer current');
         const p=player(s,playerId), before=p.vp;
         p.vp-=CARMILLA_BLOODBATH_COST;
         recordCardExposure(s,command.cardInstanceId,'public',[],true);
         moveCard(s,command.cardInstanceId,'removed_from_game');
         const current=runtime(s);
         (current.effectDefeatImmunityRoundByPlayer ??= {})[playerId]=s.round.roundNumber;
-        current.events.push({type:'carmilla_bloodbath_paid',playerId,sourceCardId:command.cardInstanceId,
+        const paid:SafeEvent={type:'carmilla_bloodbath_paid',playerId,sourceCardId:command.cardInstanceId,
           abilityId:CARMILLA_BLOODBATH,triggerEventId:w.event.id,battlefieldId,
           resource:'victory_points',delta:-CARMILLA_BLOODBATH_COST,before,after:p.vp,
           ...(w.event.resultId ? {resultId:w.event.resultId} : {}),
           details:{round:String(s.round.roundNumber),ordinal:String(w.event.lossOrdinal),
-            ...(w.event.resultId ? {producerId:w.event.sourceCardId} : {})}});
+            ...(w.event.resultId ? {producerId:w.event.sourceCardId} : {})}};
+        current.events.push(paid);
+        const afterPayment=beforePayment && committedPresencePowerRows(s,field);
+        if (attackPayment && beforePayment && afterPayment)
+          rememberCarmillaPresenceAttackPayment(s,attackPayment,beforePayment,afterPayment,paid);
       } else if (command.abilityId === ALBION_STARFALL_ABILITY) {
         const ctx = context(s, command.cardInstanceId, command.abilityId, w.event);
         const options = starfallDestinations(s, ctx);

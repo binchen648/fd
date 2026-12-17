@@ -19,7 +19,7 @@ import type {
   ServantDeckView,
 } from './playtest-fixture-loader';
 import { inspectableTemporaryAttack } from './temporary-attack-face';
-import { resolveCardImageUrl, resolveEntityImageUrl, withBaseAssetUrl } from './fd-asset-registry';
+import { resolveCardImageUrl, resolveEntityImageUrl, resolvePrintedAttackFace, withBaseAssetUrl } from './fd-asset-registry';
 import { classifyCardPlay } from '@fd/rules/ability-interpreter';
 
 type ExecutableCard = {
@@ -317,14 +317,16 @@ function buildStartingServantDeckView(character: ExecutableCharacter): ServantDe
   for (const definitionId of definitionIds) {
     const card = executableCard(definitionId);
     const isNamedBasic = namedBasicAttackIds.has(card.id);
-    const isSpecialDeckCard = card.cardType === 'servant_deck_card' || card.cardType === 'master_deck_card';
-    const attribute = isSpecialDeckCard ? 'special' : normalizeDeckAttribute(card.cardFace?.attributes?.[0]);
+    const isNamedDeckCard = card.cardType === 'servant_deck_card' || card.cardType === 'master_deck_card';
+    // Keep bespoke named cards in their existing deck bucket; only the printed numeric attack catalog has changed.
+    const showPrintedNumericFace = isNamedDeckCard && resolvePrintedAttackFace(definitionId)?.isBasic === false;
+    const attribute = isNamedDeckCard && !showPrintedNumericFace ? 'special' : normalizeDeckAttribute(card.cardFace?.attributes?.[0]);
     if (!attribute) throw new Error(`Executable deck card ${definitionId} has no supported attack attribute`);
     addDeckEntry(grouped, attributeCounts, {
-      entryType: isNamedBasic || isSpecialDeckCard ? 'named' : 'basic',
+      entryType: isNamedBasic || isNamedDeckCard ? 'named' : 'basic',
       attribute,
-      printedValue: isNamedBasic || isSpecialDeckCard ? undefined : formatPrintedScalar(card.cardFace?.basePower),
-      cardId: isNamedBasic || isSpecialDeckCard ? definitionId : undefined,
+      printedValue: isNamedBasic || (isNamedDeckCard && !showPrintedNumericFace) ? undefined : formatPrintedScalar(card.cardFace?.basePower),
+      cardId: isNamedBasic || isNamedDeckCard ? definitionId : undefined,
       copies: 1,
     });
   }
@@ -349,16 +351,17 @@ function buildServantDeckView(
   for (const card of deckCards) {
     const raw = rawCards.get(card.definitionId);
     const isNamedBasic = namedBasicAttackIds.has(card.definitionId);
-    const isSpecialDeckCard = raw?.cardType === 'servant_deck_card' || raw?.cardType === 'master_deck_card';
+    const isNamedDeckCard = raw?.cardType === 'servant_deck_card' || raw?.cardType === 'master_deck_card';
     const cardAttributes = Array.isArray(raw?.cardFace?.attributes) ? raw.cardFace.attributes : [];
-    const attribute = isSpecialDeckCard ? 'special' : normalizeDeckAttribute(cardAttributes[0]);
+    const showPrintedNumericFace = isNamedDeckCard && resolvePrintedAttackFace(card.definitionId)?.isBasic === false;
+    const attribute = isNamedDeckCard && !showPrintedNumericFace ? 'special' : normalizeDeckAttribute(cardAttributes[0]);
     if (!attribute) continue;
     const printedValue = formatPrintedScalar(raw?.cardFace?.basePower);
     addDeckEntry(grouped, attributeCounts, {
-      entryType: isNamedBasic || isSpecialDeckCard ? 'named' : 'basic',
+      entryType: isNamedBasic || isNamedDeckCard ? 'named' : 'basic',
       attribute,
-      printedValue: isNamedBasic || isSpecialDeckCard ? undefined : printedValue,
-      cardId: isNamedBasic || isSpecialDeckCard ? card.definitionId : undefined,
+      printedValue: isNamedBasic || (isNamedDeckCard && !showPrintedNumericFace) ? undefined : printedValue,
+      cardId: isNamedBasic || isNamedDeckCard ? card.definitionId : undefined,
       copies: 1,
     });
   }

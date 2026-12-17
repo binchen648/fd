@@ -18,6 +18,7 @@ import { capturePowerEchoes, isSuppressedSealPowerContribution } from '../abilit
 import { effectiveCardDefinition } from '../ability/temporary-attacks';
 import { isUninitializedCardValue } from '../ability/interpreter';
 import { effectDefeatedPlayerIds, immuneToEffectDefeat } from '../ability/effect-defeat';
+import { matchesCarmillaPresenceAttackPayment, matchesFrozenPresencePower } from '../ability/carmilla-native-bloodbath';
 import starterPack from "../data/cards/starter-pack.json";
 import type {
   BattleModifierBreakdown,
@@ -1022,6 +1023,24 @@ export function deriveGroupedBattleParticipantsFromState(
   }));
 }
 
+function rankBattlePower(state:GameState,battlefieldId:CombatResolutionInput['battlefieldId'],
+  participants:CombatParticipantInput[],weakness:Record<string,string[]>) {
+  return participants.map(p=>applyWeaknessTotal(buildParticipantBreakdown(state,battlefieldId,p),weakness))
+    .sort((left,right)=>right.effectivePower-left.effectivePower);
+}
+
+/** Side-effect-free view of the same ranking after a real battle-power event already ran. */
+export function committedPresencePowerRows(state:GameState,battlefieldId:CombatResolutionInput['battlefieldId']) {
+  const round=state.round.roundNumber, ledger=state.abilityRuntime?.processedEvents;
+  if (state.round.activePhase!=='battle' || groupLocation(state,battlefieldId)!==battlefieldId ||
+      !ledger?.includes('battle-power:'+round+':'+battlefieldId) ||
+      ledger.includes('battle:'+round+':'+battlefieldId)) return;
+  const participants=deriveGroupedBattleParticipantsFromState(state,battlefieldId);
+  const weakness=prepareOkitaWeakness(state,{battlefieldId},participants);
+  return rankBattlePower(state,battlefieldId,participants,weakness.byPlayer)
+    .map(({playerId,effectivePower}):[string,number]=>[playerId,effectivePower]);
+}
+
 export function resolveBattlefield(
   state: GameState,
   input: CombatResolutionInput,
@@ -1183,9 +1202,7 @@ export function resolveBattlefield(
     finishOkitaWeakness(nextState,input.battlefieldId,weakness.byPlayer);
     return { nextState, appliedLogEntries: [`return_silence:${input.battlefieldId}`] };
   }
-  const ranked = [...participants]
-    .map((participant) => applyWeaknessTotal(buildParticipantBreakdown(state,input.battlefieldId,participant),weakness.byPlayer))
-    .sort((left, right) => right.effectivePower - left.effectivePower);
+  const ranked = rankBattlePower(state,input.battlefieldId,participants,weakness.byPlayer);
   const resultId = `battle-result:${state.round.roundNumber}:${input.battlefieldId}`;
   const powerEventId = `battle-power:${state.round.roundNumber}:${input.battlefieldId}`;
   let settlementState = state;
@@ -1222,18 +1239,17 @@ export function resolveBattlefield(
     };
   }
 
-  const currentParticipantIds = ranked.map((participant) => participant.playerId);
-  const currentParticipantPowers = Object.fromEntries(ranked.map((participant) => [participant.playerId, participant.effectivePower]));
+  const currentPowerRows = ranked.map(({playerId,effectivePower}):[string,number]=>[playerId,effectivePower]);
+  const currentParticipantPowers = Object.fromEntries(currentPowerRows);
   if (input.preparePowerFor) { input.preparePowerFor(currentParticipantPowers); return {nextState:{...settlementState,eventPlacements:nextPlacements},appliedLogEntries:[]}; }
   const allPendingPresence = settlementState.abilityRuntime?.pendingPresenceConcealmentDefeats ?? [];
   const matchingPendingPresence = allPendingPresence.filter((entry) =>
     entry.resultId === resultId && entry.battlefieldId === input.battlefieldId);
-  for (const entry of matchingPendingPresence) {
-    if (entry.participantIds.length !== currentParticipantIds.length ||
-      entry.participantIds.some((playerId, index) => currentParticipantIds[index] !== playerId) ||
-      currentParticipantIds.some((playerId) => entry.participantPowers[playerId] !== currentParticipantPowers[playerId])) {
-      throw new Error('Presence Concealment frozen battle Power snapshot changed before settlement');
-    }
+  const hasBloodbathChange=matchingPendingPresence.some(entry=>entry.bloodbathPowerChange!==undefined);
+  if (hasBloodbathChange
+      ? !!input.participants || !matchesCarmillaPresenceAttackPayment(settlementState,matchingPendingPresence,currentPowerRows)
+      : !matchingPendingPresence.every(entry=>matchesFrozenPresencePower(entry,currentPowerRows))) {
+    throw new Error('Presence Concealment frozen battle Power snapshot changed before settlement');
   }
   const presenceTargets = [...new Set(matchingPendingPresence.flatMap((entry) => entry.targetPlayerIds))];
   const ignoredPresenceTargets = presenceTargets.filter((playerId) =>

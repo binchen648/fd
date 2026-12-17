@@ -57,17 +57,22 @@
   },
   "deck": [
     {
+      "cardId": "card.cardb2",
+      "count": 1,
+      "source": "deckSummaryFromOverview_2026-09-06"
+    },
+    {
       "cardId": "card.cardb3",
       "count": 1,
       "source": "deckSummaryFromOverview_2026-09-06"
     },
     {
       "cardId": "card.cardb4",
-      "count": 1,
+      "count": 2,
       "source": "deckSummaryFromOverview_2026-09-06"
     },
     {
-      "cardId": "card.cardb5",
+      "cardId": "card.cardq1",
       "count": 2,
       "source": "deckSummaryFromOverview_2026-09-06"
     },
@@ -78,11 +83,6 @@
     },
     {
       "cardId": "card.cardq3",
-      "count": 2,
-      "source": "deckSummaryFromOverview_2026-09-06"
-    },
-    {
-      "cardId": "card.cardq4",
       "count": 1,
       "source": "deckSummaryFromOverview_2026-09-06"
     },
