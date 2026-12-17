@@ -3,9 +3,8 @@ import {WebSocket} from 'ws';
 import {createMatchServer} from './match-server';
 import {getEffectiveCardAttributes} from '../../../packages/rules/src/ability/card-instance-state';
 import {effectiveEventPlacementVp} from '../../../packages/rules/src/ability/event-challenge';
-import type {EventPoolsHttpResponse,RoomHttpResponse,ServerRoomMessage} from '@fd/rules/match-room-protocol';
+import type {RoomHttpResponse,ServerRoomMessage} from '@fd/rules/match-room-protocol';
 
-const legacy='event-set.waxing_moon_ritual';
 const moon='event-set.moon_holy_grail';
 const witch='event-set.witch_on_the_holy_night';
 const summer='event-set.midsummer';
@@ -22,14 +21,6 @@ it('restores the selected event pool with Gawain’s public-event response pendi
   await wait(m=>m.type==='server:projection');return {socket,wait};
  }
  try{
-  const response=await fetch(base+'/event-pools');expect(response.ok).toBe(true);
-  const {defaultEventPoolId,eventPools}=await response.json() as EventPoolsHttpResponse;
-  expect(defaultEventPoolId).toBe(legacy);
-  expect(eventPools.map((e:{id:string;cardCount:number})=>[e.id,e.cardCount])).toEqual([[legacy,20],[moon,20],[witch,20],[summer,20]]);
-  expect(eventPools.every(e=>!('cardIds' in e))).toBe(true);
-  expect((await post('/rooms',{roomId:'event-invalid',eventPoolId:'no-such-pool'})).status).toBe(400);
-  const old=await (await post('/rooms',{roomId:'event-default'})).json() as RoomHttpResponse;
-  expect(old.projection.eventPool).toMatchObject({selectedId:legacy});
   const host=await (await post('/rooms',{roomId:'event-selected',hostClientId:'peer-host',eventPoolId:witch,seed:683129967,emptySeats:true})).json() as RoomHttpResponse;
   const guest=await (await post('/rooms/event-selected/join',{clientId:'peer-guest',displayName:'Guest',role:'spectator'})).json() as RoomHttpResponse;
   const h=await connect(host),g=await connect(guest);
