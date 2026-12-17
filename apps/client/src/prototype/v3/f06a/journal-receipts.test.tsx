@@ -1,0 +1,187 @@
+import {render} from '@testing-library/react';
+import {expect,it} from 'vitest';
+import type {MatchClientState, MatchSessionLogEntry} from '@fd/rules/match-session';
+import type {InspectableCard} from '../../../state/playtest-fixture-loader';
+import {adaptTraceableLogs,buildRoundSummaries} from './f06a-types';
+import {retainJournal} from './useJournalHistory';
+import {JournalTicker} from './JournalTicker';
+import {journalSpeech,journalTurn} from './journal-receipts';
+import {readBeats} from '../phase-beats';
+import {recentJournalEffects} from './battle-journal';
+
+const face=(id:string,name:string,visibility='公开'):InspectableCard=>({
+  instanceId:id,definitionId:'def:'+id,name,visibility,cardType:'技能',ownerLabel:'甲',rulesSummaryZh:'效果',
+});
+const cards=[face('s','黄金鹿与暴风夜'),face('a','力量攻击 5'),face('hidden','暗牌秘密','仅本人')];
+const ctx={cardsById:new Map(cards.map(c=>[c.instanceId,c])),
+  playerLabelById:new Map([['p1','甲'],['p2','乙']]),locationLabelById:new Map([['recon','侦察'],['shinto','新都']])};
+const entry=(id:string,type:string,payload:Record<string,unknown>):MatchSessionLogEntry=>({
+  id,type,round:1,phase:'battle',message:'secret',payload,
+});
+const action=entry('1','dispatch_ok',{command:{type:'confirm_staged_attack'},tableJournal:[
+  {kind:'play',actor:'p1',source:'s'},{kind:'hidden',actor:'p1',source:'hidden',cards:['hidden']},
+]});
+const power=entry('2','dispatch_ok',{command:{type:'choose_target',selectedIds:['hidden']},tableJournal:[
+  {kind:'resolution',actor:'p1',source:'s',players:['p2'],cards:['a','hidden'],locations:['shinto'],
+    outcome:'partial',nodes:['chain:1:n1'],deltas:[{player:'p2',amount:1}]},
+  {kind:'response',actor:'p2',source:'a',outcome:'blocked'},
+]});
+const read=(...rawLogs:MatchSessionLogEntry[])=>adaptTraceableLogs({...ctx,rawLogs});
+const match=(logs:MatchSessionLogEntry[],revision:number)=>({logs,phase:'battle',priorityPlayerId:'p1',view:{revision}} as MatchClientState);
+it('names public cards, actors, actual effects and targets in order without leaking private names or reusing the same terminal',()=>{
+  const rows=read(action,action,power);
+  expect(rows).toHaveLength(4);
+  const text=journalSpeech(rows);
+  expect(text).toContain('甲 打出《黄金鹿与暴风夜》 → 甲 暗置打出一张牌');
+  expect(text).toContain('涉及 乙、新都、《力量攻击 5》 · 部分效果被抵抗 · 乙 技能战果 +1');
+  expect(text).toContain('乙 响应《力量攻击 5》 · 效果被抵抗');
+  expect(text).not.toMatch(/secret|hidden|暗牌秘密|p1|chain:1/);
+  expect(recentJournalEffects([{kind:'chain_node_updated',eventId:'e',seq:1,chainId:'chain:1',nodeId:'chain:1:n1',
+    resolutionStatus:'resolved',effectOutcome:'partial'}],ctx,new Set(rows.flatMap(r=>r.settledNodes??[])))).toEqual([]);
+});
+it('separates battle outcome, paid victory, location and recon from unrelated skill points and rolled totals',()=>{
+  const logs=read(entry('a','battle_resolved',{battlefieldId:'shinto',winnerPlayerIds:['p1']}),
+    entry('b','battle_scored',{battlefieldId:'shinto',winAwards:[{playerId:'p1',amount:1}],scoringBreakdown:[
+      {playerId:'p1',vpDelta:99,reasons:[{source:'competition_vp',label:'shinto.competition',value:3},
+        {source:'skill',label:'secret',value:95}]}]}),
+    entry('c','recon_reward_scored',{playerId:'p2',vpDelta:3,reasons:[
+      {source:'recon_vp',label:'recon.scout',value:2},{source:'recon_vp',label:'secret',value:1}]}));
+  expect(logs.map(r=>r.message)).toEqual(['新都 · 甲 获胜','新都 · 胜利与地点战果 +4 战果（胜利 +1、竞争 +3）','侦察 · 基础侦察 +2 战果']);
+  expect(buildRoundSummaries({logs,currentRound:1,battles:[]})[0].vpChanges.map(r=>r.delta)).toEqual([4,2]);
+});
+it('does not replay history; shows live priority, public source, and committed notices on a new log cursor only',()=>{
+  const before=match([action],1),after=match([action,power],2);
+  expect(journalTurn(before,ctx)).toBe('战斗 · 甲 正在决定是否发动能力');
+  before.phase='action'; expect(journalTurn(before,ctx)).toBe('行动 · 甲 正在选择行动');
+  before.view.activeChain={chainId:'c',resolvingNodeId:'n',nodes:[{nodeId:'n',kind:'response',status:'waiting',actorPlayerId:'p2',
+    sourceCardInstanceId:'s',responseCardInstanceId:'hidden'}]};
+  expect(journalTurn(before,ctx)).toBe('行动 · 乙正在决定是否响应');
+  const screen=render(<JournalTicker match={before} rows={read(action)}/>);
+  expect(screen.container.textContent).toBe('');
+  screen.rerender(<JournalTicker match={after} rows={read(action,power)}/>);
+  expect(screen.container.textContent).toContain('部分效果被抵抗');
+  expect(screen.container.innerHTML).not.toMatch(/暗置打出|暗牌秘密|secret|selectedIds|chain:1/);
+  screen.rerender(<JournalTicker match={before} rows={read(action)}/>);
+  expect(screen.container.textContent).toBe('');
+});
+
+it('keeps signed actual mana receipts and ignores unknown resource labels',()=>{
+  const log=entry('mana','dispatch_ok',{tableJournal:[
+    {kind:'passive',actor:'p1',source:'s',players:['p2'],outcome:'no_change',deltas:[
+      {player:'p2',amount:2,resource:'mana'},{player:'p2',amount:17,resource:'private'}]},
+  ]});
+  expect(journalSpeech(read(log))).toContain('乙 魔力 +2');
+  expect(journalSpeech(read(log))).not.toMatch(/17|未记录到效果变化/);
+});
+it('shows public event name and credited pool, not hidden event identities',()=>{
+  const placement={eventCardId:'def:public',locationId:'shinto',visibility:{scope:'public'}};
+  const match={round:1,currentEventPlacements:[
+    {key:'event',visibility:'public',locationId:'shinto',definitionId:'def:public',name:'归家之路',poolVp:3},
+  ]} as MatchClientState;
+  const rows=adaptTraceableLogs({...ctx,match,rawLogs:[
+    entry('e','event_revealed',{placement}),
+    entry('h','event_placed',{placement:{...placement,visibility:{scope:'owner'}}}),
+  ]});
+  expect(rows.map(row=>row.message)).toEqual(['新都 · 事件翻开 《归家之路》 · 奖池 3 战果']);
+});
+
+it('keeps public commitments but hides routine cleanup and zero draws',()=>{
+  const rows=read(entry('bid','deployment_bid_paid',{playerId:'p1',locationId:'shinto',bid:2}),
+    entry('burial','nitocris_event_buried',{playerId:'p2',printedVp:4,ownVpReduction:1}),
+    entry('empty','cards_drawn',{playerId:'p1',drawCount:0}),
+    entry('cleanup','attack_area_card_discarded',{}));
+  expect(rows.map(r=>r.message)).toEqual(['新都 · 部署竞价支付 2 战果','埋葬事件 · 印刷战果 4 · 自身战果减少 1']);
+});
+
+it('retains projected plays across a sliding raw window, removes stale inspection and resets on scope/restore/gap',()=>{
+ const start={...match([action,power],1),round:1};
+ const history=retainJournal(undefined,'a',start,ctx);
+ const ops=Array.from({length:79},(_,i)=>entry('op'+i,'priority_changed',{}));
+ const next={...match([power,...ops],2),round:2};
+ const dark={...ctx,cardsById:new Map()};
+ const held=retainJournal(history,'a',next,dark);
+ expect(held.rows.map(row=>row.message)).toEqual(history.rows.map(row=>row.message));
+ expect(held.rows.some(r=>r.sourceCard || r.affectedCards?.length)).toBe(false);
+ expect(buildRoundSummaries({logs:held.rows,currentRound:2,battles:[]}).map(r=>r.round)).toEqual([2,1]);
+ for (const [scope,logs] of [['b',ops],['a',[...ops,entry('restore','replay_restored',{})]],['a',[ops[0]]]] as const)
+   expect(retainJournal(held,scope,{...next,logs:[...logs]},ctx).rows).toHaveLength(0);
+});
+
+it('pins historical event value, records only the confirmed public event activation, and never expands dark copies',()=>{
+  const open={eventCardId:'day',locationId:'shinto',victoryPoints:3,visibility:{scope:'public'}};
+  const snapshot={round:1,currentEventPlacements:[{key:'k',locationId:'shinto',visibility:'public',definitionId:'day',name:'入夜',poolVp:6}]} as MatchClientState;
+  const rawLogs=[entry('E','event_placed',{placement:open,publicEventName:'入夜'}),
+    entry('D','event_placed',{placement:{...open,visibility:{scope:'hidden_until_trigger'}}}),
+    entry('A','dispatch_ok',{tableJournal:[{kind:'event_activation',actor:'p2',eventName:'时来运转',locations:['shinto']}]})];
+  for (const round of [1,2]) {
+    const rows=adaptTraceableLogs({...ctx,rawLogs,match:{...snapshot,round}});
+    expect(rows.map(r=>r.message)).toEqual(['新都 · 事件揭晓 《入夜》 · 奖池 3 战果','发动事件《时来运转》 · 新都']);
+  }
+});
+it('announces only confirmed public visual terminals in sequence without replaying a shared log anchor',()=>{
+  const ev={kind:'chain_node_updated' as const,seq:2,eventId:'e',chainId:'c',nodeId:'n',actorPlayerId:'p1',
+    cardInstanceId:'s',effectOutcome:'applied' as const,resolutionStatus:'resolved' as const,publicAbilityNumber:2,targetPlayerIds:['p2']};
+  const recent=recentJournalEffects([{...ev,nodeId:'hidden',eventId:'h',seq:3,visibility:'owner_only'},ev],ctx);
+  expect(recent.filter(r=>r.visualSpeech)).toHaveLength(1);
+  const before={...match([action],1),latestVisualEventSeq:1};
+  const after={...before,latestVisualEventSeq:3};
+  const props={players:ctx.playerLabelById,locations:ctx.locationLabelById,rows:read(action)};
+  const page=render(<JournalTicker match={before} {...props}/>);
+  page.rerender(<JournalTicker match={after} recentEffects={recent} {...props}/>);
+  expect(page.container.textContent).toContain('甲 · 《黄金鹿与暴风夜》（第2项） · 效果生效 · 涉及 乙');
+  page.unmount();
+});
+it('captures later settlement once without re-announcing the entire situation',()=>{
+ const s={id:'s',name:'转机',rulesText:'',manaRecovery:0,effects:[{id:'e',sourceId:'s',kind:'event' as const,
+   label:'新都明置事件 +1',detail:'',status:'pending' as const}]};
+ const before={...match([action],1),round:1,currentSituation:s};
+ const after={...before,currentSituation:{...s,effects:[{...s.effects[0],status:'resolved' as const}]}};
+ const a=retainJournal(undefined,'a',before,ctx),b=retainJournal(a,'a',after,ctx);
+ expect(retainJournal(b,'a',after,ctx).rows.filter(row=>row.type==='situation_resolved').map(row=>row.message))
+   .toEqual(['局势结算 · 《转机》 · 新都明置事件 +1']);
+ const props={players:ctx.playerLabelById,locations:ctx.locationLabelById,rows:read(action)};
+ const page=render(<JournalTicker match={before} {...props}/>);
+ page.rerender(<JournalTicker match={after} {...props}/>);
+ expect(page.container.textContent).toContain('局势结算 · 转机 · 新都明置事件 +1');
+ page.unmount();
+});
+
+it('shares battle power, co-winners and signed award components without treating the listed subtotal as all game VP',()=>{
+ const field={battlefieldId:'shinto'};
+ const resolved=entry('b','battle_resolved',{...field,winnerPlayerIds:['p1','p2'],
+   participantBreakdowns:[{playerId:'p1',basePower:10,totalModifier:-2,effectivePower:8},{playerId:'p2',effectivePower:8}]});
+ const scored=entry('s','battle_scored',{...field,winAwards:[{playerId:'p1',amount:2}],
+   specialAwards:[{playerId:'p1',reasons:[
+     {source:'battle_vp',label:'event.witch_on_the_holy_night.sleep_not_laugh.individual_event_vp',value:3},
+     {source:'battle_vp',label:'event.midsummer.vast_ocean.sole_winner_bonus',value:2},
+     {source:'battle_vp',label:'nitocris.egyptian_magic',value:-4},
+     {source:'battle_vp',label:'other_unattributed',value:99},
+     {source:'skill',label:'nitocris.egyptian_magic',value:-333},
+   ]}]});
+ const recon=entry('r','recon_reward_scored',{playerId:'p2',vpDelta:88,reasons:[
+   {source:'recon_vp',label:'recon.scout',value:2},{source:'recon_vp',label:'akasha.s3.recon',value:1},
+ ]});
+ const rows=read(resolved,scored,recon);
+ const beats=readBeats(match([resolved,scored,recon],1),[resolved,scored,recon],{players:ctx.playerLabelById,locations:ctx.locationLabelById});
+ expect(beats.map(b=>b.kind)).toEqual(['power','winner','award','award']);
+ expect(beats[0].text).toBe('甲 10 -2 → 8　/　乙 8');
+ expect(beats[1].text).toBe('甲、乙 共同获胜');
+ expect(rows[0].message).toContain(beats[0].text);
+ expect(rows[1].message).toContain(beats[1].text);
+ expect(beats[2].text).toBe('甲 +3 战果（胜利 +2、事件个体加分 +3、广阔海洋独胜加分 +2、埋葬事件扣分 -4）');
+ expect(beats[3].text).toBe('乙 +3 战果（侦察 +2、神职特权 +1）');
+ expect(rows[2].message).toContain(beats[2].text.slice(2));
+ expect(rows[3].message).toContain(beats[3].text.slice(2));
+ expect(rows.slice(2).map(row=>row.award)).toEqual([3,3]);
+});
+
+it('does not confuse committed power/defeat with mana or elimination on the public desk',()=>{
+ const rows=read(entry('power-defeat','dispatch_ok',{tableJournal:[
+   {kind:'passive',actor:'p1',source:'s',deltas:[{player:'p1',resource:'power',amount:5}]},
+   {kind:'resolution',actor:'p1',source:'a',players:['p2'],locations:['shinto'],defeatedPlayers:['p2','private']},
+ ]}));
+ const speech=journalSpeech(rows);
+ expect(speech).toContain('甲 合计威力 +5');
+ expect(speech).toContain('乙 受到效果败北');
+ expect(speech).not.toMatch(/魔力|淘汰|private/);
+});

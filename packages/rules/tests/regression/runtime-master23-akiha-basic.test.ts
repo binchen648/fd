@@ -1,3 +1,4 @@
+import { seedPaidRulerPlay } from '../acceptance/ruler-paid-play-fixture';
 import shakespeareFixture from './legacy-master-ascension-shakespeare.fixture.json';
 import { afterEach, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -265,6 +266,7 @@ it('transforms the original identity at the real round-end boundary, loses held 
   s.round.prioritySeat=morgan.seat;
   for(const player of s.players) player.locationId='magic_workshop';
   owner().locationId=other.locationId='shinto';
+  seedPaidRulerPlay(s, morgan.id, 'servant.morgan.skill.sc-morgan-3');
   const option=session.getPlayerView(morgan.id).legalActions.find(a=>a.type==='activate_ability'&&a.abilityId==='sc-morgan-3.ruler-binding')!;
   expect(option).toBeDefined();
   const grant=session.dispatchPlayerAction(morgan.id,option);expect(grant.ok,JSON.stringify(grant.rejection)).toBe(true);

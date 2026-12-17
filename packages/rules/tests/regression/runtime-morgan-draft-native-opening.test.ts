@@ -1,6 +1,7 @@
 import { afterKiritsuguSetup } from '../../src/__tests__/kiritsugu-fixture-opening';
 import { it } from 'vitest';
-import { advanceAbilityPhase } from '../../src/ability/interpreter.ts';
+import { seedPaidRulerPlay } from '../acceptance/ruler-paid-play-fixture';
+import { advanceAbilityPhase, initializeActionTurns } from '../../src/ability/interpreter.ts';
 import assert from 'node:assert/strict';
 import { createMatchSession, restoreMatchSession } from '../../src/match-session.ts';
 import { morganIdealNativeSource } from '../../src/ability/morgan-ideal-removals.ts';
@@ -58,9 +59,29 @@ const restored=restoreMatchSession(room.serializeSession(),auth);
 assert.equal(restored.state.players.find(x=>x.id===owner.id)!.commandSpells,ordinary-1);
 assert(restored.state.abilityRuntime!.cardExposureLedger?.some(x=>x.instanceId===physical(MORGAN_AVALON)!.instanceId&&x.scope==='public'));
 assert(!restored.getPlayerView('spectator:dev').players.find(p=>p.id===owner.id)?.servantPackage);
-// The latter half intentionally starts from a deterministic action-phase checkpoint.
+// The latter half intentionally starts from deterministic action-phase checkpoints.
+// The grant now requires a real play in each one of those rounds.
+function playRuler(session: typeof room) {
+  const s = session.state;
+  const p = s.players.find(p=>p.id===owner.id)!;
+  const source = s.cards.find(c=>c.ownerPlayerId===p.id&&c.definitionId==='servant.morgan.skill.sc-morgan-3')!;
+  source.zone='skill';
+  p.mana=12;
+  const basic = s.cards.find(c=>c.ownerPlayerId===p.id&&['hand','deck'].includes(c.zone)&&s.abilityRuntime!.pack.cards[c.definitionId]?.cardType==='basic_attack')!;
+  basic.zone='hand';basic.visibility={scope:'owner_only',ownerPlayerId:p.id};
+  initializeActionTurns(s);
+  const send = (command: Parameters<typeof room.dispatchPlayerAction>[1]) => {
+    const result=session.dispatchPlayerAction(p.id,command);
+    assert(result.ok,JSON.stringify(result.rejection));
+  };
+  send({type:'skip_normal_move'});
+  for(const card of [source,basic])send({type:'stage_attack_card',cardInstanceId:card.instanceId,faceDown:false});
+  send({type:'confirm_staged_attack'});
+  assert.equal(s.abilityRuntime!.cardState[source.instanceId]?.paidManaOnPlay,1);
+}
 advanceAbilityPhase(restored.state, 'action', restored.state.round.roundNumber);
 restored.state.round.prioritySeat = owner.seat;
+playRuler(restored);
 const ruling = restored.getPlayerView(owner.id).legalActions.find(a => a.type === 'activate_ability' && a.abilityId === 'sc-morgan-3.ruler-binding');
 assert(ruling);
 const opened=restored.dispatchPlayerAction(owner.id,ruling);
@@ -81,6 +102,7 @@ const selectedAlready=new Set(selected);
 for(let n=0;n<2;n++){
   advanceAbilityPhase(latest.state,'action',latest.state.round.roundNumber+1);
   latest.state.round.prioritySeat=owner.seat;
+  playRuler(latest);
   const act=latest.getPlayerView(owner.id).legalActions.find(x=>x.type==='activate_ability'&&x.abilityId==='sc-morgan-3.ruler-binding');
   assert(act);
   const open=latest.dispatchPlayerAction(owner.id,act);
@@ -108,6 +130,7 @@ assert.equal(allBindings.length,6);
 assert.equal(new Set(allBindings.map(b=>b.boundPlayerId)).size,6);
 advanceAbilityPhase(latest.state,'action',latest.state.round.roundNumber+1);
 latest.state.round.prioritySeat=owner.seat;
+seedPaidRulerPlay(latest.state,owner.id,'servant.morgan.skill.sc-morgan-3');
 assert.equal(latest.getPlayerView(owner.id).legalActions.some(x=>x.type==='activate_ability'&&x.abilityId==='sc-morgan-3.ruler-binding'),false);
 assert.equal(latest.dispatchPlayerAction(owner.id,ruling).ok,false);
 console.log('PASS real seven-seat Morgan setup, ordinary seal, signed S3 least-bound rotation, three uses, and rejected fourth use');

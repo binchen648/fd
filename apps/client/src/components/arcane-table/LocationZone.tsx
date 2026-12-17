@@ -111,7 +111,7 @@ export function LocationZone({
             <span className='location-node__vp'>F 竞争战果 {location.contestVp}</span>
           ) : null}
           {location.reconVp !== undefined ? (
-            <span className='location-node__vp'>G 侦察 +{location.reconVp} VP</span>
+            <span className='location-node__vp'>G 侦察 +{location.reconVp} 战果</span>
           ) : null}
           {location.moveCostToNext !== undefined ? (
             <span className='location-node__route'>

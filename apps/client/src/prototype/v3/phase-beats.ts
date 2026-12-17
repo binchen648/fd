@@ -1,0 +1,97 @@
+import {resolveCardImageUrl} from '../../state/fd-asset-registry';
+import type {MatchClientState,MatchSessionLogEntry as Receipt} from '@fd/rules/match-session';
+import type {F06ATraceableLogEntry as Row} from './f06a/f06a-types';
+import {journalAwardRows,journalBattle,journalSpeech,publicBoardEvent,situationEffects} from './f06a/journal-receipts';
+
+export interface Labels {
+  players:ReadonlyMap<string,string>;
+  locations:ReadonlyMap<string,string>;
+}
+export interface Beat {
+  id:string;
+  kind:'deploy'|'action'|'situation'|'effects'|'event'|'flip'|'phase'|'power'|'winner'|'award';
+  title:string;
+  text:string;
+  place?:string;
+  player?:string;
+  art?:string;
+  ms:number;
+}
+export function readBeats(match:MatchClientState, logs:readonly Receipt[], labels:Labels, rows:readonly Row[]=[]):Beat[] {
+  const beats:Beat[]=[];
+  // A single projection commits all results before all awards. Group only a
+  // contiguous, same-round settlement batch, never across an intervening action.
+  const ordered:Receipt[]=[];
+  for(let i=0;i<logs.length;){
+    const first=logs[i];
+    if(first.type!=='battle_resolved'){ordered.push(first);i++;continue}
+    const results:Receipt[]=[], awards:Receipt[]=[];
+    while(logs[i]?.round===first.round&&logs[i].type==='battle_resolved')results.push(logs[i++]);
+    while(logs[i]?.round===first.round&&logs[i].type==='battle_scored')awards.push(logs[i++]);
+    for(const result of results){
+      ordered.push(result);
+      const field=result.payload?.battlefieldId;
+      const idx=awards.findIndex(a=>a.payload?.battlefieldId===field);
+      if(typeof field==='string'&&idx>=0)ordered.push(...awards.splice(idx,1));
+    }
+    ordered.push(...awards);
+  }
+  for (const log of ordered) {
+    const p=log.payload??{};
+    const loc=typeof p.locationId==='string' ? labels.locations.get(p.locationId) : undefined;
+    const who=typeof p.playerId==='string' ? labels.players.get(p.playerId) : undefined;
+    const add=(kind:Beat['kind'],title:string,text:string,ms:number,extra:Partial<Beat>={})=>{
+      beats.push({id:log.id+':'+kind,kind,title,text,ms,...extra});
+    };
+    if(log.type==='player_deployed' && loc && who){
+      add('deploy','部署',who+' 进驻 '+loc,900,{place:String(p.locationId),player:String(p.playerId)});
+    }
+    if(log.type==='dispatch_ok'||log.type==='deployment_bid_paid'||log.type==='nitocris_event_buried'){
+      // The journal has already checked authority, source privacy and recipients.
+      const committed=rows.filter(r=>r.receiptId===log.id&&!r.privateOnly);
+      for(const row of committed) add('action',row.type==='player_moved'?'移动':row.type==='deployment_bid_paid'?'竞价':row.type.startsWith('play_')?'出牌':row.type==='ability_resolution'?'结算':'能力',
+        journalSpeech([row]),1150,{id:row.id+':action',player:row.actorPlayerId});
+    }
+    if(log.type==='phase_started' && log.phase==='battle')
+      add('phase','行动阶段结束','进入战斗阶段 · 依次决定是否发动能力',1200);
+    if(log.type==='battle_decisions_completed'&&log.phase==='battle')
+      add('phase','战斗阶段结束','本轮战斗行动已完成 · 准备结算战力',1200);
+    if(log.type==='battle_resolved'){
+      const battle=journalBattle(log,labels);
+      if(!battle)continue;
+      const {place,winners}=battle;
+      if(battle.powers)add('power',place.label+' · 战力对比',battle.powers,1500,{place:place.id});
+      if(battle.winning)add('winner',place.label+' · 胜者',battle.winning,1100,
+        {place:place.id,player:winners.length===1?winners[0].id:undefined});
+    }
+    if(log.type==='battle_scored'||log.type==='recon_reward_scored'){
+      const rows=journalAwardRows(log,labels);
+      const first=rows[0];
+      if(first) add('award',first.place.label+' · '+(rows.some(r=>r.heading==='已列战果合计')?'已列战果合计':first.heading),
+        rows.map(r=>r.who.label+' '+r.text).join('　/　'),1450,{place:first.place.id});
+    }
+    if(log.round!==match.round)continue;
+    if(log.type==='situation_applied'){
+      const s=match.currentSituation;
+      if(!s||log.message!==s.id||p.name!==s.name)continue;
+      add('situation','第 '+log.round+' 回合 · 局势揭晓','《'+s.name+'》',1250,{
+        art:resolveCardImageUrl({definitionId:s.id,cardType:'situation'}),
+      });
+      const effects=situationEffects(s);
+      const description=[...new Set([s.rulesText?.trim(),effects.join(' · ')].filter(Boolean))].join(' ｜ '); if(description)add('effects','局势效果 · '+s.name,description,1500);
+    }
+    if(log.type==='event_placed'||log.type==='event_revealed'){
+      const event=publicBoardEvent(log,match);
+      if(!event?.text)continue;
+      const flip=log.type==='event_revealed';
+      const name=labels.locations.get(event.place);
+      if(!name)continue;
+      const heading=flip ? (event.place==='shinto' && log.phase==='action'?'暗置事件翻开':'事件翻开') : event.extra??'事件揭晓';
+      const text=event.text+(event.face?.rulesText?.trim()?' ｜ '+event.face.rulesText.trim():'');
+      add(flip?'flip':'event',name+' · '+heading,text,1400,{
+        place:event.place,art:event.face ? resolveCardImageUrl({definitionId:event.face.definitionId,cardType:'event'}) : undefined,
+      });
+    }
+  }
+  return beats;
+}

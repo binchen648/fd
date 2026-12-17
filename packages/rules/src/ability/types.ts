@@ -473,6 +473,8 @@ export interface SafeEvent {
   before?: number;
   after?: number;
   requestedDelta?: number;
+  /** Signed round-power proof, separate from the resource balance. */
+  roundPower?: {before:number;after:number};
   qualifyingPlayerIds?: PlayerId[];
   battlePhaseResolutionId?: string;
   battleId?: string;
@@ -956,6 +958,8 @@ export interface ProjectedResolutionChain {
 }
 
 export interface AbilityPlayerView {
+  /** Derived in MatchSession, never persisted or accepted from the client. */
+  boardLocations?: import('../projection/board-locations').ProjectedBoardLocations;
   lastHandReveal?: { round: number; controllerId: PlayerId; cards: RevealedHandCard[] };
   terrainSlots?: Record<string,{bonuses:number[];occupants:Array<string|null>}>;
   extraPlayerPresences?: Array<{ playerId: PlayerId; locationId: LocationId; kind: 'alice_phantom' }>;

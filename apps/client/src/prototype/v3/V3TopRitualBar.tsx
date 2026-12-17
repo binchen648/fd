@@ -99,7 +99,7 @@ function SeatCapsule({
         </div>
 
         {/* Row 2: Resources (VP + Mana) */}
-        <div className="v3-opp-capsule__mana-row" title={`战果 ${seat.vp} VP · 魔力 ${seat.mana}/${seat.maxMana}`}>
+        <div className="v3-opp-capsule__mana-row" title={`战果 ${seat.vp} · 魔力 ${seat.mana}/${seat.maxMana}`}>
           <span className="v3-opp-capsule__vp-inline">🏆{seat.vp}</span>
           <div className="v3-opp-capsule__pips">
             {Array.from({ length: visiblePips }, (_, idx) => (

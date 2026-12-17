@@ -1,3 +1,6 @@
+import { presentInExactField } from './alice-play-and-loss';
+import { getEnabledLocations } from '../core/map-engine';
+import type { LocationId } from '../schema/location';
 import type { GameState } from '../schema/game';
 import type { AuthoringAbility, EffectContext, PendingDecision, PlayerId, RuleNode, SafeEvent } from './types';
 
@@ -164,8 +167,12 @@ function parseBinding(state:GameState, value:unknown):{controllerId:string;round
 }
 function activeEngagedOpponentIds(state: GameState, controllerId: PlayerId): PlayerId[] {
   const controller = state.players.find((entry) => entry.id === controllerId && entry.status === 'active');
-  if (!controller?.locationId || !state.map.locations.find((entry) => entry.id === controller.locationId)?.tags.includes('battlefield')) return [];
-  return state.players.filter((entry) => entry.status === 'active' && entry.id !== controllerId && entry.locationId === controller.locationId).map((entry) => entry.id);
+  const field=controller?.locationId;
+  const closed=(state as GameState & {modeState?:{closedLocations?:LocationId[]}}).modeState?.closedLocations;
+  if (!field || closed?.includes(field) ||
+      !getEnabledLocations(state.map,state.locationConfig).some(entry=>entry.id===field && entry.tags.includes('battlefield'))) return [];
+  return state.players.filter(entry=>entry.status==='active' && entry.id!==controllerId &&
+    presentInExactField(state,entry.id,entry.locationId,field)).map(entry=>entry.id);
 }
 function choiceId(playerId: string, penalty: number): string { return `${playerId}::penalty:${penalty}`; }
 function parseChoice(value: string): { playerId: string; penalty: number } | undefined {
@@ -246,10 +253,12 @@ export function resolveBoundOpponentDecision(state: GameState, decision: Pending
   const total=runtime(state).roundTotalPowerAdjustments;
   if(!total || total.round!==meta.round)return false;
   const existing=previous?.round===meta.round ? previous.penalty : 0;
-  total.byPlayer[selected.playerId]=(total.byPlayer[selected.playerId]??0)+existing-selected.penalty;
+  const before=total.byPlayer[selected.playerId]??0, after=before+existing-selected.penalty;
+  total.byPlayer[selected.playerId]=after;
   bag[key]=encodeBinding(state,meta.controllerId,meta.round,selected.penalty);
   runtime(state).events.push({ type: 'bound_opponent_round_rule_applied', playerId: selected.playerId, controllerId: meta.controllerId,
-    sourceCardId: meta.sourceCardInstanceId, abilityId: meta.abilityId, details:{round:String(meta.round)}, delta: -selected.penalty });
+    sourceCardId: meta.sourceCardInstanceId, abilityId: meta.abilityId, visibility:meta.controllerId,
+    details:{round:String(meta.round)}, delta:after-before, before, after });
   delete runtime(state).pendingDecision;
   return true;
 }

@@ -1,3 +1,4 @@
+import { seedPaidRulerPlay } from '../acceptance/ruler-paid-play-fixture';
 import { expect, it } from 'vitest';
 import { createPostOpeningSession, humans } from '../acceptance/seven-roster-test-helpers';
 import { advanceAbilityPhase } from '../../src/ability/interpreter';
@@ -34,6 +35,7 @@ function setup(bots=[1]){
     expect(r.ok,JSON.stringify(r.rejection)).toBe(true);
   };
   const openGrant=()=>{
+    seedPaidRulerPlay(state, me.id, 'servant.morgan.skill.sc-morgan-3');
     const action=s.getPlayerView(me.id).legalActions.find(o=>o.type==='activate_ability'&&o.abilityId===grant)!;
     expect(action).toBeDefined();
     send(action as AbilityCommand);

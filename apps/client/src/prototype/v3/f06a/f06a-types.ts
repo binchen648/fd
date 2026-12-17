@@ -1,3 +1,4 @@
+import { journalRows, situationEffects, publicBoardEvent } from './journal-receipts';
 import { describeLog, knownRefs, publicFace, type JournalCategory } from './battle-journal';
 import { isHiddenSecretCard } from '../f05d/f05d-card-meta';
 import { interactionFace, interactionTitle } from '../target-choice-display';
@@ -8,7 +9,7 @@ import type {
   InspectableCard,
   PlaytestClientFixture,
 } from '../../../state/playtest-fixture-loader';
-import type { MatchSessionLogEntry } from '@fd/rules/match-session';
+import type { MatchClientState, MatchSessionLogEntry } from '@fd/rules/match-session';
 
 /* ============================================================================
  * F06-A Authoritative Frontend View Models
@@ -122,6 +123,12 @@ export interface F06ARoundSummaryRecord {
 }
 
 export interface F06ATraceableLogEntry {
+  receiptId?: string;
+  privateOnly?: boolean;
+  visualSeq?: number;
+  visualSpeech?: string;
+  settledNodes?: readonly string[];
+  award?: number;
   category?: JournalCategory;
   targets?: readonly {id:string;label:string}[];
   locations?: readonly {id:string;label:string}[];
@@ -299,6 +306,11 @@ export function adaptBattleHistoryRecords(params: {
         .map((cid) => params.cardsById.get(cid))
         .filter((c): c is InspectableCard => Boolean(c && c.visibility === '公开' && !isHiddenSecretCard(c)));
 
+      const paid = raw.publicAwards instanceof Map ? raw.publicAwards.get(pid) : undefined;
+      const vpSources:F06AVpSourceItem[]=[];
+      if (paid?.win) vpSources.push({kind:'other',label:'胜利',value:paid.win});
+      if (paid?.place) vpSources.push({kind:'contest',label:'地点',value:paid.place});
+      for (const part of paid?.special??[]) vpSources.push({kind:'other',...part});
       const statusTags: string[] = [];
       if (isSuppressed) statusTags.push('败北效果免疫');
       if (isExcluded) statusTags.push('规则失去胜出资格');
@@ -316,8 +328,8 @@ export function adaptBattleHistoryRecords(params: {
         ineligibleReasonZh: isExcluded ? '受规则/效果影响失去本场胜出资格' : undefined,
         outcomeKind,
         statusTags,
-        vpGained: 0,
-        vpSources: [],
+        vpGained: vpSources.reduce((sum,r)=>sum+r.value,0),
+        vpSources,
       };
     });
 
@@ -336,53 +348,83 @@ export function adaptBattleHistoryRecords(params: {
  * A5: Adapts structured MatchSession logs into privacy-safe traceable log entries.
  * NEVER guesses targets or hidden identities from natural-language message strings.
  */
+const visibleMatchFacts = new Set([
+  'round_start', 'round_restarted', 'round_end', 'phase_started',
+  'player_deployed', 'player_moved', 'workshop_deployment_mana_awarded',
+  'event_placed', 'event_revealed', 'situation_applied',
+  'play_public', 'play_hidden', 'ability_activated', 'passive_triggered', 'ability_negated',
+  'cards_drawn', 'attached_card_returned',
+  'temporary_remove_returned', 'recon_vp', 'location_vp', 'effect_vp',
+  'battle_decisions_completed', 'standard_round_end_resolved', 'elimination_batch_resolved', 'final_scoring',
+]);
+
 export function adaptTraceableLogs(params: {
   rawLogs: ReadonlyArray<MatchSessionLogEntry | { id: string; type: string; message: string }>;
+  match?: Pick<MatchClientState,'round'|'currentEventPlacements'|'currentSituation'>;
   cardsById: ReadonlyMap<string, InspectableCard>;
   playerLabelById: ReadonlyMap<string, string>;
   locationLabelById: ReadonlyMap<string, string>;
 }): F06ATraceableLogEntry[] {
-  return params.rawLogs.map((entry) => {
+  const seen = new Set<string>();
+  return params.rawLogs.flatMap((entry): F06ATraceableLogEntry[] => {
+    if (seen.has(entry.id)) return [];
+    seen.add(entry.id);
+    if ('round' in entry) {
+      const rows=journalRows(entry,params);
+      if (rows.length) return rows;
+      if (entry.type==='event_placed' || entry.type==='event_revealed') {
+        const event=publicBoardEvent(entry,params.match);
+        if (!event) return [];
+        const loc=params.locationLabelById.get(event.place);
+        if (!loc) return [];
+        return [{id:entry.id,receiptId:entry.id,round:entry.round,phase:entry.phase,type:entry.type,
+          category:'action',message:loc+' · '+(entry.type==='event_revealed'?'事件翻开':event.extra??'事件揭晓')+
+            (event.text?' '+event.text:''),locationId:event.place,locationLabel:loc}];
+      }
+    }
+    // Submission, internal decisions and unknown engine rows are not match facts.
+    if (!visibleMatchFacts.has(entry.type)) return [];
     const full = entry as Partial<MatchSessionLogEntry>;
     const payload = (full.payload ?? {}) as Record<string, unknown>;
-    const inner = payload.command;
-    const command = inner && typeof inner === 'object' ? inner as Record<string,unknown> : undefined;
-    const cmd = typeof command?.type === 'string' ? command.type : undefined;
-    const confidential = entry.type === 'dispatch_rejected' || entry.type === 'ai_decision' ||
-      Boolean(payload.privateSelection || command?.privateSelection || payload.faceDown || command?.faceDown) ||
-      (payload.visibility !== undefined && payload.visibility !== 'public') ||
-      cmd === 'stage_attack_card' || cmd === 'choose_target' || entry.type === 'play_hidden';
-    const confirmed = entry.type === 'dispatch_ok' && !confidential;
-    const actor = confidential ? undefined : knownRefs(
+    if (entry.type==='cards_drawn') {
+      const count=Array.isArray(payload.drawn) ? payload.drawn.length : payload.drawCount;
+      if (!Number.isSafeInteger(count) || Number(count)<=0) return [];
+    }
+    const confidential = Boolean(payload.privateSelection || payload.faceDown) ||
+      (payload.visibility !== undefined && payload.visibility !== 'public');
+    if (confidential && entry.type !== 'play_hidden') return [];
+    const situation=params.match?.currentSituation;
+    const effects=entry.type==='situation_applied' && situation && full.round===params.match?.round &&
+      full.message===situation.id && payload.name===situation.name ? situationEffects(situation) : [];
+    const actor = knownRefs(
       [full.playerId ?? payload.actorPlayerId ?? payload.playerId], params.playerLabelById,
     )[0];
-    // A submitted command is not evidence that any nominated target was hit.
-    const sourceId = confirmed && (cmd === 'play_card' || cmd === 'activate_ability')
-      ? command?.cardInstanceId : payload.sourceCardInstanceId ?? payload.sourceCardId ??
-        (['play_public','ability_activated','passive_triggered'].includes(entry.type) ? payload.cardInstanceId : undefined);
-    const safeCard = confidential ? undefined : publicFace(params, sourceId);
-    const placement = payload.placement as {locationId?: unknown} | undefined;
-    const location = confidential ? undefined : knownRefs([
-      payload.locationId ?? payload.battlefieldId ?? (entry.type === 'event_placed' ? placement?.locationId : undefined),
-    ], params.locationLabelById)[0];
-    const targets = confidential || confirmed ? [] : knownRefs(
+    const sourceId = payload.sourceCardInstanceId ?? payload.sourceCardId ??
+      (['play_public','ability_activated','passive_triggered'].includes(entry.type) ? payload.cardInstanceId : undefined);
+    const safeCard = entry.type === 'play_hidden' ? undefined : publicFace(params, sourceId);
+    const placement = payload.placement as {locationId?: unknown; visibility?: {scope?: unknown}} | undefined;
+    if (entry.type === 'event_revealed' && placement?.visibility?.scope !== 'public') return [];
+    const location = knownRefs([payload.locationId ?? payload.battlefieldId ?? placement?.locationId], params.locationLabelById)[0];
+    const targets = entry.type === 'play_hidden' ? [] : knownRefs(
       Array.isArray(payload.targetPlayerIds) ? payload.targetPlayerIds : [payload.targetPlayerId],
       params.playerLabelById,
     );
     const deltas = [
-      ['VP', payload.vpDelta], ['威力', payload.powerDelta],
+      ['战果', payload.vpDelta], ['威力', payload.powerDelta],
       ['魔力', entry.type === 'workshop_deployment_mana_awarded' ? payload.appliedManaReward : payload.manaDelta],
     ] as const;
-    const deltaSummary = confidential || confirmed ? undefined : deltas.flatMap(([label, n]) =>
+    const deltaSummary = entry.type === 'play_hidden' ? undefined : deltas.flatMap(([label, n]) =>
       typeof n === 'number' && Number.isFinite(n) && n !== 0 ? [label + ' ' + (n > 0 ? '+' : '') + n] : [],
     ).join(' · ') || undefined;
 
-    return {
+    return [{
       id: entry.id,
       round: typeof full.round === 'number' ? full.round : undefined,
       phase: typeof full.phase === 'string' ? full.phase : undefined,
       type: entry.type,
-      ...describeLog(entry.type, payload, confidential ? undefined : cmd),
+      ...describeLog(entry.type, payload),
+      ...(entry.type==='situation_applied' && typeof payload.name==='string' && payload.name
+        ? {message:['局势生效 · 《'+payload.name+'》',...effects].join(' · ')} : {}),
       actorPlayerId: actor?.id,
       actorLabel: actor?.label,
       sourceCardId: safeCard?.instanceId,
@@ -393,7 +435,7 @@ export function adaptTraceableLogs(params: {
       targetPlayerIds: targets.map(t => t.id),
       battleResultId: typeof payload.resultId === 'string' ? payload.resultId : undefined,
       deltaSummary,
-    };
+    }];
   });
 }
 
@@ -418,14 +460,23 @@ export function buildRoundSummaries(params: {
       const roundBattles = params.battles.filter((b) => b.round === round);
       const roundLogs = params.logs.filter((l) => l.round === round);
       const vpMap = new Map<string, { displayName: string; delta: number; sources: string[] }>();
+      const paidActors = new Set(roundLogs.filter(l=>l.award!==undefined).map(l=>l.actorPlayerId));
       for (const b of roundBattles) {
         for (const p of b.participants) {
-          if (p.vpGained === 0) continue;
+          if (p.vpGained === 0 || paidActors.has(p.playerId)) continue;
           const prev = vpMap.get(p.playerId) ?? { displayName: p.displayName, delta: 0, sources: [] };
           prev.delta += p.vpGained;
           for (const s of p.vpSources) prev.sources.push(`${s.label} ${s.value >= 0 ? `+${s.value}` : s.value}`);
           vpMap.set(p.playerId, prev);
         }
+      }
+      // A paid receipt supersedes synthetic totals; never add the two together.
+      for (const row of roundLogs) {
+        if (row.award===undefined || !row.actorPlayerId || !row.actorLabel) continue;
+        const old=vpMap.get(row.actorPlayerId) ?? {displayName:row.actorLabel,delta:0,sources:[]};
+        old.delta+=row.award;
+        old.sources.push(row.message);
+        vpMap.set(row.actorPlayerId,old);
       }
       const keyAbilityLogs = roundLogs
         .filter((l) => l.type.includes('ability') || l.type.includes('passive') || l.type.includes('battle'))

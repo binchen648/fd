@@ -256,6 +256,47 @@ export function createMatchServer(input: { hub?: MatchRoomHub; stateFile?: strin
     }
   };
 
+  // The timer itself is the generation token. No client-supplied step or actor
+  // projection; every committed transition goes through persistence and the
+  // same per-viewer redaction as any other authoritative command.
+  const beats = new Map<string, ReturnType<typeof setTimeout>>();
+  let closing = false;
+  function cancelBeat(roomId: string) {
+    clearTimeout(beats.get(roomId));
+    beats.delete(roomId);
+  }
+  function canAdvance(room: MatchRoom) {
+    if (closing || storageFailed || room.status !== 'running' || !room.manualAiSteps ||
+        !room.session || room.session.humanPlayerIds.length !== 1 ||
+        !hub.hasRoom(room.roomId) || hub.getRoom(room.roomId) !== room) return false;
+    const human = room.seats.find(seat => seat.controller === 'human' && seat.playerId === room.session!.humanPlayerId);
+    return !!human && room.seats.filter(seat => seat.controller === 'ai' && seat.aiConfig).length === 6 &&
+      [...sockets].some(c => c.room === room && c.clientId === human.clientId && c.socket.readyState === WebSocket.OPEN);
+  }
+  function schedule(room: MatchRoom, delay = 280) {
+    const {roomId} = room;
+    if (!canAdvance(room) || beats.has(roomId)) return;
+    const timer = setTimeout(() => {
+      if (beats.get(roomId) !== timer) return;
+      beats.delete(roomId);
+      if (!canAdvance(room)) return;
+      try {
+        const result = hub.stepServerSolo(roomId);
+        if (!result.acted && result.pauseReason !== 'match_complete') return;
+        persist();
+        broadcastRoom(roomId, 'command_dispatched');
+        const play = result.actionType === 'confirm_staged_attack' || result.actionType === 'play_card';
+        schedule(room, play ? 1300 : 280);
+      } catch {
+        // No automatic retry after a persistence, transport or simulation fault.
+        for (const c of sockets) if (c.room === room) c.socket.close(1011, 'Room advancement unavailable');
+      }
+    }, delay);
+    beats.set(roomId, timer);
+    timer.unref();
+  }
+  for (const entry of hub.listRooms()) hub.getRoom(entry.roomId).enableSoloPacingOnLaunch();
+
   const server = createServer(async (request, response) => {
     try {
       if (request.method === 'OPTIONS') {
@@ -290,6 +331,7 @@ export function createMatchServer(input: { hub?: MatchRoomHub; stateFile?: strin
           ...(body.hostName ? { hostName: body.hostName } : {}),
         });
         persist();
+        hub.getRoom(projection.roomId).enableSoloPacingOnLaunch();
         sendJson(response, 201, roomResponse(hub, projection));
         return;
       }
@@ -316,6 +358,8 @@ export function createMatchServer(input: { hub?: MatchRoomHub; stateFile?: strin
         const projection = hub.restoreRoom(roomPath.roomId, body.snapshot, 'parsed_http_json');
         persist();
         sendJson(response, 200, roomResponse(hub, projection));
+        cancelBeat(roomPath.roomId);
+        hub.getRoom(roomPath.roomId).enableSoloPacingOnLaunch();
         broadcastRoom(roomPath.roomId, 'room_restored');
         return;
       }
@@ -370,6 +414,8 @@ export function createMatchServer(input: { hub?: MatchRoomHub; stateFile?: strin
       projection: hub.project(roomId, clientId),
     });
 
+    const humanSocket = () => room.seats.some(seat => seat.controller === 'human' && seat.clientId === clientId);
+    if (humanSocket()) schedule(room);
     socket.on('message', (raw) => {
       const message = parseSocketMessage(raw);
       if (!message) {
@@ -383,6 +429,9 @@ export function createMatchServer(input: { hub?: MatchRoomHub; stateFile?: strin
         const actorProjection = handleClientMessage(hub, roomId, clientId, message);
         persist();
         broadcastRoom(roomId, message.type, actorProjection);
+        if (message.type === 'client:restore_replay') cancelBeat(roomId);
+        if (['client:start_draft','client:draft_pick_servant','client:start_match','client:end_turn',
+             'client:dispatch_command','client:consume_directive','client:restore_replay'].includes(message.type)) schedule(room);
       } catch (error) {
         sendSocket(socket, {
           type: 'server:error',
@@ -399,6 +448,7 @@ export function createMatchServer(input: { hub?: MatchRoomHub; stateFile?: strin
       if ([...sockets].some((candidate) => candidate.roomId === roomId && candidate.clientId === clientId)) return;
       try {
         if (hub.getRoom(roomId) !== room) return;
+        if (humanSocket()) cancelBeat(roomId);
         hub.disconnect(roomId, clientId);
         broadcastRoom(roomId, 'client_disconnected');
       } catch {
@@ -416,6 +466,7 @@ export function createMatchServer(input: { hub?: MatchRoomHub; stateFile?: strin
         persist();
         for (const roomId of transitioned) {
           broadcastRoom(roomId, 'draft_timeout_started');
+          schedule(hub.getRoom(roomId));
         }
       }
     } catch {
@@ -437,6 +488,8 @@ export function createMatchServer(input: { hub?: MatchRoomHub; stateFile?: strin
       });
     },
     close() {
+      closing = true;
+      for (const roomId of beats.keys()) cancelBeat(roomId);
       clearInterval(draftSweepTimer);
       return new Promise((resolve, reject) => {
         for (const socket of sockets) socket.socket.close();
@@ -517,7 +570,9 @@ function handleClientMessage(hub: MatchRoomHub, roomId: string, clientId: string
   }
   if (message.type === 'client:restore_replay') {
     hub.restoreReplay(roomId, clientId, message.checkpointId);
+    return;
   }
+  if (message.type !== 'client:request_projection') throw new Error('Unsupported room command');
 }
 
 function parseSocketMessage(raw: RawData): ClientRoomMessage | undefined {

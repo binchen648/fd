@@ -285,7 +285,7 @@ describe('FD F06-A Rule Interaction, Battle Settlement & Effect Traceability', (
     expect(adapted[0]!.sourceCard).toBeUndefined();
     expect(adapted[0]!.sourceCardId).toBeUndefined();
     expect(adapted[1]!.sourceCard?.name).toBe('力量攻击 5');
-    expect(adapted[1]!.deltaSummary).toBe('VP +2');
+    expect(adapted[1]!.deltaSummary).toBe('战果 +2');
   });
 
   it('A3 adapter & A4 round summaries preserve authoritative battleHistory without re-computing winners', () => {

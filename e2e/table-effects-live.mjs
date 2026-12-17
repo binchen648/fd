@@ -5,6 +5,7 @@ const scenario=process.argv[2];
 assert(['skill','np','response','decline','chain-response'].includes(scenario));
 const out='artifacts/table-effects/'+scenario;
 mkdirSync(out,{recursive:true});
+import {assignDeploymentTerrain} from '../packages/rules/src/ability/terrain-state.ts';
 import {createMatchServer} from '../apps/server/src/match-server.ts';
 import {initializeAbilityRuntime,processAbilityEvent} from '@fd/rules';
 import {createServer} from 'vite';
@@ -65,6 +66,14 @@ send({type:'confirm_staged_attack'});
 if(np){session.state.players[0].locationId='magic_workshop';session.state.round.activePhase='battle'; session.state.round.prioritySeat=2}
 }
 assert.equal(actor.id,'p2');
+if(np){
+ // The optional fifth field is explicitly enabled in this bounded scene.
+ state.locationConfig.enabledLocationIds.push('moon_holy_grail');
+ // Both terrain slots already occupied. The arriving player does not inherit a bonus.
+ const holders=session.state.players.filter(p=>p.locationId==='shinto');
+ assert.equal(holders.length,2);
+ for(const [i,p] of holders.entries())assert.equal(assignDeploymentTerrain(session.state,p.id,'shinto',[0,1]),i);
+}
 const errors=[];
 const vite=await createServer({root:'apps/client',server:{port:Number(process.env.FD_TABLE_VITE_PORT??5276),strictPort:true,host:'127.0.0.1'},plugins:[{name:'duel',enforce:'pre',transform(code,path){
 if(path.endsWith('/src/main.tsx'))return `
@@ -85,7 +94,8 @@ const browser=await chromium.launch();
 try{
 const submitted=[[],[]];
 const pages=await Promise.all(['observer-interaction','host-interaction'].map(async(clientId,i)=>{
-const p=await browser.newPage({viewport:{width:1600,height:900},recordVideo:{dir:out,size:{width:1600,height:900}}});
+const p=await browser.newPage({viewport:{width:1600,height:900},
+  ...(process.env.FD_TABLE_VIDEO === '1' ? {recordVideo:{dir:out,size:{width:1600,height:900}}} : {})});
 p.on('pageerror',e=>errors.push(e.message));
 p.on('console',m=>{if(m.type()==='error'&&!m.text().includes('Failed to load'))console.log(m.text().slice(0,150))});
 await p.addInitScript(c=>window.connection=c,{wsBaseUrl:'ws://127.0.0.1:'+port,roomId:id,clientId,reconnectToken:room.getIssuedCredential(clientId)});
@@ -343,6 +353,23 @@ if(response)assert.equal(done.vp,before.vp+(scenario==='decline'?0:1));
 else if(np)assert.equal(done.location,'shinto');
 else if(!chainResponse)assert.equal(done.attacks,before.attacks+1);
 await a.waitForTimeout(1300);
+if(np){
+ for(const page of [a,b]){
+   const place=page.locator('[data-location-id="shinto"]');
+   const moon=page.locator('[data-location-id="moon_holy_grail"]');
+   assert.deepEqual(await moon.locator('.slot-token > span').allTextContents(),['地利 +4','地利 +2','地利 +1']);
+   assert.equal(await page.locator('.v3-ground-row > .v3-loc-card').count(),4);
+   assert.equal(await place.locator('.slot-token').count(),2);
+   assert.equal(await place.locator('.slot-token[data-filled="true"]').count(),2);
+   assert.equal(await place.locator('.slot-token[data-seat-link="p2"]').count(),0);
+   await place.locator('.slot-caption').click();
+   assert.match(await page.locator('.board-note').innerText(),/通常将地利计入合计威力/);
+   await page.screenshot({path:out+'/board-moon-'+(page===a?'actor':'peer')+'.png'});
+   await page.keyboard.press('Escape');
+   assert.equal(await page.locator('.board-note').count(),0);
+ }
+ assert.deepEqual(submitted.map(list=>list.length),beforeGuideCheck);
+}
 assert.deepEqual(errors,[]);
 writeFileSync(out+'/chain-observation.json',JSON.stringify(evidence.map(e=>({
   tag:e.tag,revision:e.revision,seats:[e.mine,e.peer].map(row=>({
@@ -353,7 +380,7 @@ writeFileSync(out+'/chain-observation.json',JSON.stringify(evidence.map(e=>({
   })),
 })),null,2));
 console.log('verified',scenario);
-for(const [i,p] of pages.entries()){const video=p.video();await p.close();await video.saveAs(out+'/seat-'+i+'.webm');await video.delete()}
+for(const [i,p] of pages.entries()){const video=p.video();await p.close();if(video){await video.saveAs(out+'/seat-'+i+'.webm');await video.delete()}}
 }finally{await browser.close();await vite.close();await server.close()}
 }
 main().catch(e=>{console.error(e);process.exit(1)})

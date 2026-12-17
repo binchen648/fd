@@ -3,8 +3,8 @@ import { hasFounder } from './zouken-seal-substitution';
 import { isPaidBattleCoVictory } from './battle-co-victory';
 import { recordFirstActivationRound } from './first-activation-value';
 import {releaseTerrain} from './terrain-state';
-import { selectorPlayerIds } from './interpreter';
-import { hasTemporaryServantConcealment } from './owner-self-mechanics';
+import { recordCardExposure, selectorPlayerIds } from './interpreter';
+import { hasTemporaryServantConcealment, publishTrueNameSkillSlots, isOwnedNativeSkillSlot } from './owner-self-mechanics';
 import type { GameState, PlayerState } from '../schema/game';
 import type { LocationId } from '../schema/location';
 import { isActiveCardSource } from '../core/card-source-state';
@@ -1726,13 +1726,30 @@ export function isArthurRevealForbid(ability: AuthoringAbility, definitionId: st
     m.rule===ARTHUR_REVEAL_FORBID && m.operation==='forbid' && !!scope && typeof scope==='object' &&
     exactKeys(scope,['subject']) && (scope as {subject?:unknown}).subject==='source_card_owner';
 }
-export function isArthurServantRevealForbidden(state: GameState, playerId: string): boolean {
+function arthurRevealForbiddingSource(state:GameState, playerId:string) {
   const r=state.abilityRuntime;
-  if (!r || !state.players.some(p=>p.id===playerId && p.servantCardId==='servant.arthur')) return false;
+  if (!r || !state.players.some(p=>p.id===playerId && p.status==='active' && p.servantCardId==='servant.arthur')) return;
   const source=r.pack.cards[ARTHUR_WIND_KING];
-  return !!source?.abilities.some(a=>isArthurRevealForbid(a,source.id)) && state.cards.some(c=>
-    c.ownerPlayerId===playerId && c.definitionId===ARTHUR_WIND_KING && c.visibility.scope==='public' &&
-    r.cardState[c.instanceId]?.faceDown===false && isActiveCardSource(state,c.instanceId));
+  if (!source?.abilities.some(a=>isArthurRevealForbid(a,source.id))) return;
+  return state.cards.find(c=>c.ownerPlayerId===playerId && c.definitionId===ARTHUR_WIND_KING &&
+    (isOwnedNativeSkillSlot(state,c) || c.visibility.scope==='public' && r.cardState[c.instanceId]?.faceDown===false &&
+      isActiveCardSource(state,c.instanceId)));
+}
+export function isArthurServantRevealForbidden(state:GameState, playerId:string):boolean {
+  return Boolean(arthurRevealForbiddingSource(state,playerId));
+}
+export function commitArthurServantRevealBlock(state:GameState,playerId:string):boolean {
+  const source=arthurRevealForbiddingSource(state,playerId);
+  if (!source) return false;
+  // Read-only UI/projection queries do not announce the hidden skill. Only a
+  // real reveal attempt reaching this gate discloses its suppressing card.
+  const r=state.abilityRuntime!;
+  if (source.visibility.scope!=='public' && !r.cardExposureLedger?.some(e=>e.instanceId===source.instanceId&&e.scope==='public')) {
+    source.visibility={scope:'public'};
+    recordCardExposure(state,source.instanceId,'public',[],true);
+    r.events.push({type:'source_card_revealed',playerId,sourceCardId:source.instanceId,abilityId:'sc-arthur-2.hidden-name'});
+  }
+  return true;
 }
 function revealServantPackage(
   transaction: AbilityResolutionTransaction,
@@ -1748,7 +1765,7 @@ function revealServantPackage(
   if (!abilityRuntime) throw new ResolutionRuntimeError('missing_ability_runtime', 'Ability runtime is missing.');
   if (abilityRuntime.revealedServants.includes(transaction.context.controllerId) ||
       hasTemporaryServantConcealment(transaction.workingState, transaction.context.controllerId) ||
-      isArthurServantRevealForbidden(transaction.workingState, transaction.context.controllerId)) {
+      commitArthurServantRevealBlock(transaction.workingState, transaction.context.controllerId)) {
     return {
       effectId: effect.id,
       effectType: 'reveal_servant_package',
@@ -1759,6 +1776,7 @@ function revealServantPackage(
     };
   }
   abilityRuntime.revealedServants.push(transaction.context.controllerId);
+  publishTrueNameSkillSlots(transaction.workingState,transaction.context.controllerId);
   const eventId = `${transaction.context.resolutionId}.${effect.id}.servant_package_revealed`;
   transaction.emittedEvents.push({
     type: 'servant_package_revealed',

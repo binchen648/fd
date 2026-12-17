@@ -1,6 +1,8 @@
+import { committedEffectDefeat, committedResourceEffect, committedRoundPowerEffect } from './projection/committed-resource-effect';
+import { isPrivateTableFieldChoice, ownerTableJournal, publicTableJournal } from './projection/table-journal';
 import { recordAttackEntry } from './ability/attack-entry-facts';
 import { initializeEventRulePlacements, neutralEventAttackBaseRules } from './ability/event-rule';
-import { activeExactEvents, ANGEL_HEART, ANGEL_GRANT, isActiveExactEvent } from './ability/event-reward-routing';
+import { activeExactEvents, ANGEL_HEART, ANGEL_GRANT, isActiveExactEvent, SLEEP_EVENT_AWARD, VAST_OCEAN } from './ability/event-reward-routing';
 import { coreEventRetainedAt } from './ability/event-core-retention';
 import { isActiveCardSource } from './core/card-source-state';
 import { createAiPublicMemory, HeuristicPolicy, type AiOwnCardFact, type AiPolicy, type AiSeatConfig } from './ai/index';
@@ -18,14 +20,15 @@ import { debitAmakusaVoluntaryEntry, quoteAmakusaVoluntaryEntry } from './abilit
 import { sionMashStartingReplacement } from './ability/sion-mash-replacement';
 import { isFaceDownRemovedCard } from './schema/card';
 import {currentMoonLocality,expireLocalizedMoonEvent} from './ability/moon-event-locality';
-import { activeMoonMerge } from './ability/moon-merge';
+import { activeMoonMerge, groupLocation } from './ability/moon-merge';
+import { alicePhantom } from './ability/alice-play-and-loss';
 import { civilizationRuin, civilizationRuins, hasCivilizationRuin } from './ability/altera-tear';
 import { announceEventPlacementReveal, offerUnresolvedJinAtSettlement } from './ability/interpreter';
-import { EVENT_PLACEMENT_REVEALED } from './ability/event-challenge';
+import { effectiveEventPlacementVp, EVENT_PLACEMENT_REVEALED } from './ability/event-challenge';
 import { powerEchoHuntBattlefields, settlePowerEchoHunts } from './ability/interpreter';
 import { ECHO_HUNT_CHOICE, ECHO_COLLECTION_CHOICE, powerEchoState } from './ability/power-echoes';
 import { CROWN_DEF, CROWN_CLOSE, isCrownBattleAbility, GOLEM_DEFS, GOLEM_CLOSE, isGolemCloseAbility } from './ability/loader';
-import {returnBattleLoserSkillsOnElimination, validAngraVergState, validBattleLoserSetAsideSkills} from './ability/interpreter';
+import {rememberAmorEliminationSource, returnBattleLoserSkillsOnElimination, validAngraVergState, validBattleLoserSetAsideSkills} from './ability/interpreter';
 import { MORGAN_AVALON_PAYMENT, validateMorganAvalonHistory } from './ability/morgan-avalon-advance';
 import { deferMorganJoinedNoblePhantasm, morganJoinedTezcatAttackIds, readMorganIdealOutcome, validateMorganIdealRemovalHistory } from './ability/morgan-ideal-removals';
 import { NITO_MAGIC_ABILITY, NITO_MAGIC_CHOICE, makeNitocrisBurialOffer, nitocrisBurialPending, nitocrisMode, NITO_RESTORE_TARGET } from './ability/nitocris-egyptian-magic';
@@ -139,7 +142,7 @@ import {
 import { CARMILLA_DEPLOYMENT_ABILITY, CARMILLA_DEPLOYMENT_DECLINE, CARMILLA_DEPLOYMENT_OPTION,
   CARMILLA_DEPLOYMENT_SOURCE, hasCarmillaVampirismReceipt, isCarmillaDeploymentSource, redactCarmillaVampirismReceipts,
 } from './ability/carmilla-deployment-choice';
-import type { GameState, PhaseName } from './schema/game';
+import type { GameState, PhaseName, ScoringReasonBreakdown } from './schema/game';
 import { recordFouSkillReturn } from './ability/permanent-skill-tuning-capability';
 import { commitFouRescueChoice, fouRescuedPlayerId, fouSharedWinners, isFouRescueDecision,
   settleFouRescue, stageFouRescue } from './ability/fou-elimination-rescue';
@@ -151,6 +154,7 @@ import { neutralIntimidationEntryFee } from './ability/event-movement-effects';
 import { canOccupyLocation, getEnabledLocations } from './core/map-engine';
 import { timedResourceSuppressed, canViewFaceDownEvents, canViewOpponentDiscard, grantMana, notifyManaSpent, rulerSealMovementLocked, spendMana } from './core/rule-overrides';
 import { createSeededGameState } from './tools/seeded-state';
+import { projectBoardLocations } from './projection/board-locations';
 
 import contentLibrary from '../../../data/generated/fd-playtest-v1.content-library.json';
 
@@ -353,6 +357,8 @@ export interface ProjectedVisualEvent {
   resolutionStatus?: ResolutionNodeStatus;
   effectOutcome?: ResolutionEffectOutcome;
   abilityCategory?: AbilityCategory;
+  /** Positive only for public resolution sources with a known printed ability. */
+  publicAbilityNumber?: number;
   targetCardInstanceIds?: string[];
   affectedLocationIds?: LocationId[];
   negatedByNodeId?: string;
@@ -417,7 +423,14 @@ export interface PublicRoundRouteFacts {
   }>>;
 }
 
+/** Live physical placements, not effect destinations or the reveal log. */
+export type CurrentEventPlacementView =
+  | { key: string; locationId: LocationId; visibility: 'hidden' }
+  | { key: string; locationId: LocationId; visibility: 'public'; definitionId: string;
+      name: string; rulesText?: string; poolVp?: number };
+
 export interface MatchClientState {
+  currentEventPlacements?: CurrentEventPlacementView[];
   matchId: string;
   contentPack: { id: string; version: number; definitionHash: string };
   humanPlayerId: string;
@@ -808,6 +821,8 @@ function isRestoreSafeEvent(value: unknown): boolean {
   if (value.resource !== undefined && !['mana','command_seals','victory_points'].includes(String(value.resource))) return false;
   if (value.rewardBranch !== undefined && value.rewardBranch !== 'mana' && value.rewardBranch !== 'victory_points') return false;
   for (const key of ['delta','before','after','requestedDelta'] as const) if (value[key] !== undefined && !isRestoreFiniteNumber(value[key])) return false;
+  if (value.roundPower!==undefined &&
+      (!isRestoreRecord(value.roundPower) || !isRestoreSafeInteger(value.roundPower.before) || !isRestoreSafeInteger(value.roundPower.after))) return false;
   for (const key of ['revision','movedCount'] as const) if (value[key] !== undefined && !isRestoreSafeInteger(value[key])) return false;
   if (value.qualifyingPlayerIds !== undefined && !isRestoreStringArray(value.qualifyingPlayerIds)) return false;
   if (value.revealedCards !== undefined && (!Array.isArray(value.revealedCards) || !value.revealedCards.every(entry =>
@@ -1413,6 +1428,8 @@ function isRestoreEventPlacement(value: unknown, locationIds: Set<string>, playe
   return true;
 }
 
+type ReadOnlyBattleReasons = ReadonlyMap<string, readonly ScoringReasonBreakdown[]>;
+
 function publicScoredBattle(battle: GameState['battleResults'][number]): GameState['battleResults'][number] {
   const { battleEventPrintedVp: _privateEventValues, ...publicBattle } = battle;
   return publicBattle;
@@ -1746,10 +1763,10 @@ function isRestoreAbilityRuntimeReferences(
   return value.pendingDecision === undefined || playerIds.has((value.pendingDecision as Record<string, unknown>).controllerId as string);
 }
 
-function roundEventSchedule(situation: MatchSituationDefinition): Array<{ locationId: LocationId; visibility: 'public' | 'hidden' }> {
+function roundEventSchedule(situation: MatchSituationDefinition): Array<{ locationId: LocationId; visibility: 'public' | 'hidden'; extraSituationId?: string }> {
   const miyama = { locationId: 'miyama_town', visibility: 'public' } as const;
   const hiddenShinto = { locationId: 'shinto', visibility: 'hidden' } as const;
-  return [miyama, hiddenShinto, ...(situation.extraEvents ?? [])];
+  return [miyama, hiddenShinto, ...(situation.extraEvents ?? []).map(slot=>({...slot,extraSituationId:situation.id}))];
 }
 
 function isRestoreGameState(value: unknown, packKind: MatchSessionRestorePackKind = 'production_executable', packMemo?: RestorePackMemo): value is GameState {
@@ -3241,7 +3258,8 @@ export class MatchSession {
     if (command.type === 'deploy_player') return this.dispatchDeployPlayer(playerId, command.locationId as LocationId, command.terrainBid);
     const openingDeckReplacement = pendingMandatoryOpeningChoice(this.state);
     const owningDecision = this.state.abilityRuntime?.pendingDecision;
-    const privateInteractionMutation = command.type === 'choose_target' &&
+    const privateFieldSelection = command.type === 'choose_target' && isPrivateTableFieldChoice(owningDecision);
+    const privateInteractionMutation = privateFieldSelection || command.type === 'choose_target' &&
       (openingDeckReplacement !== undefined || owningDecision?.interaction?.visibility === 'owner_only' || owningDecision?.target.id === NITO_RESTORE_TARGET ||
        (owningDecision?.target.visibility === 'private_to_controller' &&
          owningDecision.remainingEffects.some(effect => effect.type === 'bind_private_round_player')) ||
@@ -3261,6 +3279,10 @@ export class MatchSession {
       (command.type === 'choose_target' && isAscensionSource(owningDecision?.context.sourceCardId));
     const beforeEventCount = this.state.abilityRuntime?.events.length ?? 0;
     const chainPreSnapshot = {
+      publicEventDefinition: command.type==='activate_ability' ? this.state.eventPlacements.find(e=>
+        e.visibility.scope==='public' && e.ruleInstanceId===command.cardInstanceId)?.eventCardId : undefined,
+      attacks: this.state.abilityRuntime?.attackPlayFacts?.length ?? 0,
+      sequence: this.state.abilityRuntime?.sequence ?? 0,
       beforeDecisionId: this.state.abilityRuntime?.pendingDecision?.id,
       beforeDecisionSourceCardId: owningDecision?.context.sourceCardId,
       beforeDecisionAbilityId: owningDecision?.context.abilityId,
@@ -3292,7 +3314,7 @@ export class MatchSession {
     const newEvents = result.events.length ? this.withoutPrivateVisualReceipts(committedEvents) : [];
     const publicAtDispatch = (id: string | undefined) => Boolean(id && (chainPreSnapshot.beforePublicCardIds.has(id) ||
       this.state.cards.some(card => card.instanceId === id && card.visibility.scope === 'public' && this.state.abilityRuntime?.cardState[id]?.faceDown !== true)));
-    const sharedEvents = newEvents.filter(ev=>!isAscensionSource(ev.sourceCardId) && !isAscensionSource(ev.cardInstanceId)).map(ev => {
+    const sharedEvents = privateFieldSelection ? [] : newEvents.filter(ev=>!isAscensionSource(ev.sourceCardId) && !isAscensionSource(ev.cardInstanceId)).map(ev => {
       const hiddenEventIdentity = Boolean((ev.sourceCardId && !publicAtDispatch(ev.sourceCardId)) ||
         (ev.cardInstanceId && !publicAtDispatch(ev.cardInstanceId)));
       return hiddenChainSource || privateInteractionMutation || hiddenEventIdentity ? { ...ev, visibility: ev.visibility ?? playerId } : ev;
@@ -3309,17 +3331,25 @@ export class MatchSession {
       }
       if (nativeRestart) this.record('round_restarted', `round ${this.state.round.roundNumber} restarted from preparation`);
     }
-    this.record(result.ok ? 'dispatch_ok' : 'dispatch_rejected', `${playerId}:${command.type}`, {
+    const committedLog: Record<string, unknown> = {
       command: sharedCommand,
       ...(sharedEvents.length ? { events: sharedEvents as unknown as Record<string, unknown>[] } : {}),
       rejection: result.rejection,
-    });
+    };
+    this.record('dispatch_ok', `${playerId}:${command.type}`, committedLog);
     let chainOutcome: ReturnType<MatchSession['updateResolutionChainAfterCommand']>;
     if (result.ok) {
       chainOutcome = this.updateResolutionChainAfterCommand(playerId, command, committedEvents, chainPreSnapshot);
+      const journal = privateFieldSelection ? [] : publicTableJournal(this.state, playerId, command, committedEvents, chainPreSnapshot,
+        chainOutcome?.terminalNodes ?? [], !!(ascensionCommand || privateInteractionMutation || hiddenChainSource));
+      if (journal.length) committedLog.tableJournal = journal;
+      const privateFieldContext=privateFieldSelection&&owningDecision?.controllerId===playerId ? owningDecision.context : undefined;
+      const privateJournal = ownerTableJournal(this.state,playerId,committedEvents,privateFieldContext &&
+        {source:privateFieldContext.sourceCardId,ability:privateFieldContext.abilityId});
+      if (privateJournal.length) committedLog.ownerTableJournal={viewerId:playerId,facts:privateJournal};
       this.currentVisualChainMeta = chainOutcome?.visualMeta;
       try {
-        if (newEvents.length) this.captureAbilityVisualEvents(playerId, newEvents);
+        if (!privateFieldSelection && newEvents.length) this.captureAbilityVisualEvents(playerId, newEvents);
         if (!this.state.abilityRuntime?.pendingDecision?.sharedAttackPayment && (command.type === 'confirm_staged_attack' || command.type === 'play_card') &&
             !newEvents.some(ev => ev.type === 'card_played' || ev.type === 'on_card_played')) {
           const loc = this.state.players.find(p => p.id === playerId)?.locationId;
@@ -3352,7 +3382,7 @@ export class MatchSession {
             ...(terminal.affectedLocationIds?.length ? { affectedLocationIds: [...terminal.affectedLocationIds] } : {}),
             _nodeKind: terminal.kind,
             ...(chainOutcome.publicCardIds.size ? { _publicCardIds: [...chainOutcome.publicCardIds] } : {}),
-            visibility: terminal.privateToActor ? 'owner_only' : 'public',
+            visibility: privateFieldSelection || terminal.privateToActor ? 'owner_only' : 'public',
           } as Omit<ProjectedVisualEvent, 'eventId' | 'seq'>);
         }
       }
@@ -3822,7 +3852,7 @@ export class MatchSession {
       const willOfferCarmilla=action.type==='deploy_player' &&
         !carmillaDeploymentAuthority(this.state)?.handled.includes(playerId) &&
         this.carmillaDeploymentIssuer(playerId);
-      this.record('ai_decision', `${playerId}:${action.type}`, willOfferCarmilla ? {type:action.type} : action as unknown as Record<string, unknown>);
+      this.record('ai_decision', `${playerId}:${action.type}`, willOfferCarmilla || (action.type === 'choose_target' && isPrivateTableFieldChoice(this.state.abilityRuntime?.pendingDecision)) ? {type:action.type} : action as unknown as Record<string, unknown>);
       const result = this.dispatchPlayerAction(playerId, legalActionToCommand(action));
       if (!result.ok) return this.pause('backend_rejection');
       const windowPause = this.autoResolveNonInteractiveWindows();
@@ -3850,7 +3880,7 @@ export class MatchSession {
       if (this.isHumanPlayer(owner.id)) return 'human_input';
       const action = chooseAiAction(getLegalActions(this.state, owner.id));
       if (!action) return 'no_legal_action';
-      this.record('ai_decision', `${owner.id}:${action.type}`, action as unknown as Record<string, unknown>);
+      this.record('ai_decision', `${owner.id}:${action.type}`, action.type === 'choose_target' && isPrivateTableFieldChoice(this.state.abilityRuntime?.pendingDecision) ? {type:action.type} : action as unknown as Record<string, unknown>);
       const result = this.dispatchPlayerAction(owner.id, legalActionToCommand(action));
       if (!result.ok) return 'backend_rejection';
     }
@@ -4285,6 +4315,18 @@ export class MatchSession {
     // Build windows from the native view before Session-specific action filtering.
     // Keep their DTO graph independent from the view returned to the client.
     const view = this.projectAbilityView(playerId, nativeView);
+    // A completely blocked deployment still needs explanations. Never derive its owner
+    // from a visible player, the human fallback, or the presence of any legal action.
+    const restartPlan = sionMoonRestartPlan(this.state);
+    const ownsDeployment = (restartPlan
+      ? this.state.round.activePhase === 'battle' && restartPlan.ordered[restartPlan.cursor] === playerId
+      : this.state.round.activePhase === 'advance' && this.priorityPlayer()?.id === playerId &&
+        this.state.players.some(p => p.id === playerId && p.status === 'active' && !p.locationId)) &&
+      !this.pendingInteractionOwnerId() && !this.pendingHostDirectives().length &&
+      !this.standardOutcome() && !matchReveal(this.state) && !pendingMandatoryOpeningChoice(this.state) &&
+      !rulerSealMovementLocked(this.state, playerId);
+    view.boardLocations = projectBoardLocations(this.state, view, playerId, this.logs,
+      workshopDeploymentManaSlots, workshopSlotForDeployment, ownsDeployment);
     const tezcat = tezcatS2Mode(this.state);
     const carmillaPending=carmillaDeploymentAuthority(this.state)?.pending;
     const nitocris=nitocrisBurialPending(this.state);
@@ -4354,12 +4396,13 @@ export class MatchSession {
         ...this.publicEventNotices(),
       ],
       zones: this.projectZones(playerId),
+      currentEventPlacements: this.projectCurrentEventPlacements(playerId),
       ...((view.phase === 'action' && !!view.legalActions.length) || view.legalActions.some(action => ['deploy_player','normal_move','skip_normal_move'].includes(action.type))
         ? { publicRouteFacts: this.projectPublicRoundRoutes() } : {}),
       ...(currentSituation ? { currentSituation } : {}),
       ...(reveal && revealedCard ? { pendingReveal: { kind: reveal.kind, ...revealCardDetails(revealedCard),
         ...(reveal.kind === 'event' ? { locationId: reveal.locationId } : {}) } } : {}),
-      logs: this.logs.slice(-80).map(entry => this.projectLogEntry(entry, playerId, hiddenEventIds)),
+      logs: this.recentTableLogs(playerId).map(entry => this.projectLogEntry(entry, playerId, hiddenEventIds)),
       latestVisualEventSeq: this.visualEventSeq,
       recentVisualEvents: this.visualEvents
         .filter(ev => ev.visibility !== 'owner_only' || ev.actorPlayerId === playerId)
@@ -4432,6 +4475,12 @@ export class MatchSession {
         delete next.abilityId;
         delete next.abilityCategory;
       }
+    }
+    if (next.kind==='chain_node_updated' && _v==='public' && next.abilityId && _nodeKind!=='decision') {
+      const source=_nodeKind==='response' ? next.responseCardInstanceId : next.cardInstanceId;
+      const card=source && _publicCardIds?.includes(source) ? this.state.cards.find(c=>c.instanceId===source) : undefined;
+      const index=card ? this.state.abilityRuntime?.pack.cards[card.definitionId]?.abilities.findIndex(a=>a.id===next.abilityId) : undefined;
+      if (index!==undefined && index>=0) next.publicAbilityNumber=index+1;
     }
     if (next.targetCardInstanceIds?.length) {
       const visibleTargets = next.targetCardInstanceIds.filter(id => isVisibleCard(id));
@@ -4583,18 +4632,6 @@ export class MatchSession {
       ev.type === 'defeat_ignored' ||
       ev.type === 'immune_to_defeat_triggered',
     );
-    const isCostPaymentManaEvent = (ev: SafeEvent) => {
-      if (ev.type !== 'mana_adjusted') return false;
-      if (ev.details?.reason === 'cost' || ev.details?.kind === 'cost') return true;
-      const isPlayOrActivate =
-        command.type === 'play_card' ||
-        command.type === 'confirm_staged_attack' ||
-        command.type === 'activate_ability';
-      if (isPlayOrActivate && ev.playerId === playerId && typeof ev.delta === 'number' && ev.delta < 0 && !ev.sourceCardId) {
-        return true;
-      }
-      return false;
-    };
     const isNonZeroRealEffectEvent = (ev: SafeEvent) => {
       if (
         ev.type === 'card_played' ||
@@ -4608,11 +4645,9 @@ export class MatchSession {
       ) {
         return false;
       }
-      if (ev.type === 'mana_adjusted' || ev.type === 'vp_adjusted' || ev.type === 'victory_points_adjusted' || ev.type === 'command_seals_adjusted' || ev.type === 'chaos_scramble_win_reward') {
-        if (typeof ev.delta !== 'number' || ev.delta === 0) return false;
-        if (isCostPaymentManaEvent(ev)) return false;
-        return true;
-      }
+      if ((committedResourceEffect(ev) || committedRoundPowerEffect(ev) || committedEffectDefeat(this.state,ev) ||
+          ev.type==='amor_surrender_power_zeroed' && ev.abilityId==='sc-amor-3.total-surrender' && ev.playerId && ev.battlefieldId) &&
+          (!currentNode.abilityId || (ev.abilityId ?? ev.sourceAbilityId)===currentNode.abilityId)) return true;
       if (isCommittedClose(ev)) return true;
       if (ev.type === 'ability_player_moved') return Boolean(ev.details?.locationId && ev.details.locationId !== ev.details?.fromLocationId);
       if (ev.type === 'card_created') return Boolean(ev.cardInstanceId && (ev.movedCount ?? 1) > 0);
@@ -5178,6 +5213,37 @@ export class MatchSession {
     this.visualEvents = [];
   }
 
+  private recentTableLogs(viewerId:string):MatchSessionLogEntry[] {
+    const lastRaw=this.logs.slice(-80);
+    const reset=(entry:MatchSessionLogEntry)=>entry.type==='replay_restored'||entry.type==='round_restarted';
+    if (lastRaw.some(reset)) return lastRaw;
+    // A reconnect still gets its last 80 diagnostics, plus a bounded near-term history of
+    // actual table receipts. Authorization is rechecked by projectLogEntry for every row.
+    const backfill:MatchSessionLogEntry[]=[];
+    const minRound=this.state.round.roundNumber-2;
+    const tableKinds=new Set(['battle_resolved','battle_scored','recon_reward_scored','event_placed','event_revealed',
+      'situation_applied','player_deployed','deployment_bid_paid','nitocris_event_buried']);
+    const first=Math.max(0,this.logs.length-lastRaw.length-4096);
+    for (let i=this.logs.length-lastRaw.length-1;i>=first&&backfill.length<120;i--) {
+      const entry=this.logs[i]!;
+      if (entry.round<minRound || reset(entry)) break;
+      const ownerHistory=entry.payload?.ownerTableJournal as {viewerId?:unknown;facts?:unknown}|undefined;
+      if (entry.type==='dispatch_ok' && (
+          Array.isArray(entry.payload?.tableJournal)&&entry.payload.tableJournal.length>0 ||
+          ownerHistory?.viewerId===viewerId&&Array.isArray(ownerHistory.facts)&&ownerHistory.facts.length>0
+        )) {
+        // Never bring back historical raw command arguments or private event payloads.
+        backfill.push({...entry,payload:{tableJournal:entry.payload?.tableJournal,ownerTableJournal:ownerHistory}});
+        continue;
+      }
+      if (!tableKinds.has(entry.type)) continue;
+      if ((entry.type==='event_placed'||entry.type==='event_revealed') &&
+          (entry.payload?.placement as {visibility?:{scope?:unknown}}|undefined)?.visibility?.scope!=='public') continue;
+      backfill.push(entry);
+    }
+    return backfill.reverse().concat(lastRaw);
+  }
+
   private projectLogEntry(
     entry: MatchSessionLogEntry,
     viewerId: string,
@@ -5192,6 +5258,11 @@ export class MatchSession {
     }
     const projected: MatchSessionLogEntry = { ...entry, message, payload: structuredClone(entry.payload) };
     let payload = projected.payload!;
+    const ownerHistory=payload.ownerTableJournal as {viewerId?:unknown;facts?:unknown}|undefined;
+    delete payload.ownerTableJournal;
+    if (ownerHistory?.viewerId===viewerId && Array.isArray(ownerHistory.facts)) {
+      payload.tableJournal=[...(Array.isArray(payload.tableJournal)?payload.tableJournal:[]),...ownerHistory.facts];
+    }
     if (entry.type === 'battle_scored' || entry.type === 'elimination_batch_resolved') {
       payload = projectHistoricalScoringPayload(payload) as Record<string, unknown>;
     }
@@ -5214,7 +5285,9 @@ export class MatchSession {
             ? pairing : { playerId: pairing.playerId, master: pairing.master });
       }
     }
-    if (Array.isArray(payload.events)) payload.events = payload.events.filter((event: Record<string, unknown>) => typeof event.visibility !== 'string' || event.visibility === viewerId);
+    if (Array.isArray(payload.events)) payload.events = payload.events.filter((event: Record<string, unknown>) =>
+      event.type!=='ruler_seal_transferred' && event.type!=='bound_opponent_round_rule_applied' &&
+      (typeof event.visibility !== 'string' || event.visibility === viewerId));
     if (entry.type === 'ai_decision' && payload.type === 'choose_target') {
       projected.payload = { type: 'choose_target', privateSelection: 'redacted' };
       return projected;
@@ -5226,6 +5299,23 @@ export class MatchSession {
     projected.payload = hiddenEventIds.length > 0
       ? this.projectEventPayload(payload, hiddenEventIds) as Record<string, unknown>
       : payload;
+    // Only the original receipt proves a public reveal, even if another copy is hidden.
+    // Export the public title/location/value only. Never unmask a redacted id or any modifiers.
+    if (entry.type==='event_revealed' || entry.type==='event_placed') {
+      const placement=entry.payload.placement as {eventCardId?:unknown;locationId?:unknown;victoryPoints?:unknown;visibility?:{scope?:unknown}}|undefined;
+      const definition=placement?.eventCardId;
+      if (placement?.visibility?.scope==='public' && typeof definition==='string') {
+        const name=this.state.abilityRuntime?.pack.eventCatalog?.[definition]?.name ?? eventCardById.get(definition)?.name;
+        if (name && name!==definition && typeof placement.locationId==='string') {
+          projected.payload.publicEventName=name;
+          if (hiddenEventIds.includes(definition)) projected.payload.publicPlacement={
+            locationId:placement.locationId, victoryPoints:placement.victoryPoints, visibility:{scope:'public'},
+          };
+        }
+        const extra=projected.payload.extraSituationId;
+        if (typeof extra==='string') projected.payload.publicExtraName=situationById.get(extra)?.name;
+      }
+    }
     return projected;
   }
 
@@ -5512,7 +5602,7 @@ export class MatchSession {
   }
 
   private recordEventPlacement(targetState: GameState, eventCardId: string, locationId: LocationId,
-    visibility: 'public' | 'hidden', placementIndex?: number): void {
+    visibility: 'public' | 'hidden', placementIndex?: number, extraSituationId?: string): void {
     const placement = {
       locationId,
       eventCardId,
@@ -5529,7 +5619,8 @@ export class MatchSession {
     if (targetState.abilityRuntime?.pack.eventRules?.[eventCardId]) {
       initializeEventRulePlacements(targetState,targetState.abilityRuntime.pack);
     }
-    if (placementIndex === undefined) this.record('event_placed', `${locationId}:${eventCardId}`, { placement }, targetState);
+    if (placementIndex === undefined) this.record('event_placed', `${locationId}:${eventCardId}`, { placement,
+      ...(visibility==='public' && extraSituationId ? {extraSituationId} : {}) }, targetState);
     else this.record('event_revealed', 'shinto action start reveal', { locationId, count: 1, placement }, targetState);
     if (visibility==='public') {
       announceEventPlacementReveal(targetState, placementIndex ?? targetState.eventPlacements.length-1);
@@ -5802,6 +5893,7 @@ export class MatchSession {
       const closesToSkill = definition?.cardType === 'servant_skill' || definition?.cardType === 'master_skill';
       const wasActive = this.state.abilityRuntime?.cardState[card.instanceId]?.active === true;
       const previousControllerId = card.controllerPlayerId;
+      if (closesToSkill && card.definitionId==='servant.amor.skill.sc-amor-3') rememberAmorEliminationSource(this.state,card.instanceId);
       card.zone = closesToSkill ? 'skill' : 'discard';
       card.controllerPlayerId = card.ownerPlayerId;
       card.visibility = closesToSkill ? { scope: 'public' } : visibleScope('discard', card.ownerPlayerId);
@@ -5980,7 +6072,9 @@ export class MatchSession {
         this.applySituation(targetState, situation);
         this.applySituationModeState(targetState, situation);
       } else if (pending?.kind === 'event') {
-        this.recordEventPlacement(targetState, pending.chosenId, pending.locationId, 'public');
+        const prior = roundEventSchedule(situationById.get(targetState.currentSituationCardId!)!)[opening.nextEvent-1];
+        this.recordEventPlacement(targetState, pending.chosenId, pending.locationId, 'public', undefined,
+          prior?.locationId===pending.locationId ? prior.extraSituationId : undefined);
       }
       delete modeStateOf(targetState).matchReveal;
     }
@@ -5997,7 +6091,7 @@ export class MatchSession {
       const original = this.drawEventCard(targetState);
       if (!original) continue;
       if (this.openMatchReveal(targetState, original, { kind: 'event', locationId: event.locationId })) return;
-      this.recordEventPlacement(targetState, original, event.locationId, 'public');
+      this.recordEventPlacement(targetState, original, event.locationId, 'public', undefined, event.extraSituationId);
       if (this.hasPendingInteraction(targetState)) return;
     }
     while (!this.hasPendingInteraction(targetState)) {
@@ -6524,6 +6618,56 @@ export class MatchSession {
     return {ok:true,view:this.projectAbilityView(playerId),events:[resultEvent],calculations:[]};
   }
 
+  /** Scoring reasons already include suppression, splitting and per-battle rounding.
+   * Never publish entire rows: a player's reasons can span other fields and private skills.
+   * Only forward the fresh tail, so the signed Session log id remains the replay cursor. */
+  private recordBoardAwards(entries: GameState['log'],
+    specialByField?: ReadonlyMap<string,ReadOnlyBattleReasons>): void {
+    for (const { type, payload } of entries) {
+      if (!payload || (type !== 'recon_reward_scored' && type !== 'battle_scored')) continue;
+      const recon = type === 'recon_reward_scored';
+      const place = recon ? 'recon' : payload.battlefieldId;
+      const rows = recon ? [payload] : payload.scoringBreakdown;
+      if (typeof place !== 'string' || !Array.isArray(rows)) continue;
+      const scoringBreakdown = rows.flatMap(row => {
+        if (typeof row?.playerId !== 'string' || !Array.isArray(row.reasons)) return [];
+        const reasons: { source: string; label: string; value: number }[] = [];
+        let vpDelta = 0;
+        for (const reason of row.reasons) {
+          if (!Number.isSafeInteger(reason?.value) || reason.value <= 0) continue;
+          const { source, label, value } = reason;
+          const matches = recon
+            ? source === 'recon_vp' && (label === 'recon.scout' || label === 'akasha.s3.recon')
+            : (source === 'competition_vp' && label === place + '.competition') ||
+              (source === 'location_vp' && label === place + '.location');
+          if (!matches) continue;
+          reasons.push({ source, label, value });
+          vpDelta += value;
+        }
+        return reasons.length ? [{ playerId: row.playerId, vpDelta, reasons }] : [];
+      });
+      if (recon) {
+        for (const row of scoringBreakdown) this.record(type, place, row);
+      } else {
+        // Keep the history/round join even for battles paying no location award.
+        // Win points are not a location award. The scorer's rows may span several
+        // battles, so a matching place AND reason type are both required.
+        const winAwards = rows.flatMap(row => {
+          if (typeof row?.playerId !== 'string' || !Array.isArray(row.reasons) ||
+              !Array.isArray(payload.winnerPlayerIds) || !payload.winnerPlayerIds.includes(row.playerId)) return [];
+          return row.reasons.flatMap((r: { source?: string; label?: string; value?: number }) =>
+            r?.source === 'battle_vp' && r.label === place + '.vp' && Number.isSafeInteger(r.value) && r.value! > 0
+              ? [{playerId:row.playerId, amount:r.value}] : []);
+        });
+        const specialAwards=[...(specialByField?.get(place)??[])].flatMap(([playerId,reasons])=>
+          reasons.length ? [{playerId,reasons}] : []);
+        this.record(type, place, { battlefieldId: place, scoringBreakdown, ...(winAwards.length ? { winAwards } : {}),
+          ...(specialAwards.length ? {specialAwards} : {}) });
+      }
+    }
+  }
+
+
   private resolveBattlePhase(): void {
     if(nitocrisBurialPending(this.state))return;
     if (this.state.round.activePhase !== 'battle') {
@@ -6549,7 +6693,9 @@ export class MatchSession {
     }
     if (alreadyScored) { this.finishBattleRound(); return; }
 
+    const reconLogStart = this.state.log.length;
     settleReconRewardsAtPowerSettlement(this.state);
+    this.recordBoardAwards(this.state.log.slice(reconLogStart));
     const resolvedBattles: GameState['battleResults'] = structuredClone(this.state.battleResults);
     const battlefields = getEnabledLocations(this.state.map, this.state.locationConfig)
       .filter((location) => !((modeStateOf(this.state).closedLocations as string[] | undefined) ?? []).includes(location.id))
@@ -6581,6 +6727,28 @@ export class MatchSession {
     }
     const priorityField=hasPowerEchoHunts?tezcatS2Mode(this.state)?.committed?.battlefieldId:undefined;
     const executionOrder=priorityField?[...battlefields.filter(b=>b.id===priorityField),...battlefields.filter(b=>b.id!==priorityField)]:battlefields;
+    // A later battlefield can assign defeat to the same player. Finish both
+    // power-response windows before publishing either winner. Do not replay
+    // an already settled field on restore or touch unrelated battlefields.
+    const sharedFields = new Set<LocationId>();
+    for (const player of this.state.players) {
+      const phantom = alicePhantom(this.state, player.id);
+      if (!phantom || !player.locationId) continue;
+      const body = groupLocation(this.state, player.locationId);
+      const copy = groupLocation(this.state, phantom.location);
+      if (body === copy || ![body, copy].every(id => executionOrder.some(b => b.id === id))) continue;
+      sharedFields.add(body); sharedFields.add(copy);
+    }
+    for (const { id } of executionOrder) {
+      if (!sharedFields.has(id) || resolvedBattles.some(b => b.battlefieldId === id)) continue;
+      if (this.state.abilityRuntime?.processedEvents.includes('battle-power:' + this.state.round.roundNumber + ':' + id)) continue;
+      if (!this.joinTezcatS2AtSettlement(id)) return;
+      const next = resolveBattlefield(this.state, { battlefieldId: id, revealHiddenEvents: true, preparePowerFor: () => {} });
+      Object.assign(this.state, next.nextState);
+      this.autoResolveNonInteractiveWindows();
+      if (this.state.round.activePhase !== 'battle' || this.state.abilityRuntime?.pendingDecision ||
+          this.state.abilityRuntime?.responseWindows.length || this.state.abilityRuntime?.hostRequests.length) return;
+    }
     for (const battlefield of executionOrder) {
       if (this.state.abilityRuntime?.pendingDecision || this.state.abilityRuntime?.responseWindows.length) break;
       if (resolvedBattles.some(battle => battle.battlefieldId === battlefield.id)) continue;
@@ -6665,12 +6833,26 @@ export class MatchSession {
       }
       const scoringLogStart = this.state.log.length;
       const akihaRemainders = new Map<number, Map<string, 0 | 1>>();
+      const specialByField = new Map<string,Map<string,ScoringReasonBreakdown[]>>();
       Object.assign(this.state, applyBattleScoring(this.state, (index, playerId, remainder) => {
         let byPlayer = akihaRemainders.get(index);
         if (!byPlayer) akihaRemainders.set(index, byPlayer = new Map());
         byPlayer.set(playerId, remainder);
+      }, (index, playerId, reason) => {
+        // Observe the already-multiplied/rounded signed delta at its owning
+        // battlefield. A global vpDelta cannot identify same-named adjustments.
+        const field=this.state.battleResults[index]?.battlefieldId;
+        if (!field || reason.source!=='battle_vp' || !Number.isSafeInteger(reason.value) ||
+            !(reason.value>0 && (reason.label===SLEEP_EVENT_AWARD || reason.label===VAST_OCEAN+'.sole_winner_bonus') ||
+              reason.value<0 && reason.label==='nitocris.egyptian_magic')) return;
+        const byPlayer=specialByField.get(field)??new Map<string,ScoringReasonBreakdown[]>();
+        specialByField.set(field,byPlayer);
+        const reasons=byPlayer.get(playerId)??[];
+        reasons.push(reason);
+        byPlayer.set(playerId,reasons);
       }).nextState);
       const freshScoringLogs = this.state.log.slice(scoringLogStart);
+      this.recordBoardAwards(freshScoringLogs,specialByField);
       this.queuePostScoringBattleEvents(resolvedBattles, freshScoringLogs, akihaRemainders);
       this.flushPostScoringBattleEvents();
       if (this.standardOutcome()) return;
@@ -6837,6 +7019,34 @@ export class MatchSession {
       payload: entry as unknown as Record<string, unknown>,
     }));
     return [...applied, ...host].filter((entry) => entry.status === 'pending' || entry.id.startsWith('directive:'));
+  }
+
+  private projectCurrentEventPlacements(viewerId: string): CurrentEventPlacementView[] {
+    const state = this.state;
+    const enabled = new Set(getEnabledLocations(state.map, state.locationConfig).map(row => row.id));
+    const placeKnown = canViewFaceDownEvents(state, viewerId);
+    const copies = new Map<string,number>();
+    const next = (key: string) => {
+      const value = (copies.get(key) ?? 0) + 1;
+      copies.set(key,value);
+      return key + ':' + value;
+    };
+    return state.eventPlacements.flatMap((placement): CurrentEventPlacementView[] => {
+      if (!enabled.has(placement.locationId)) return [];
+      const locationId = placement.locationId;
+      if (placement.visibility.scope !== 'public') {
+        // Even viewers with an explicit private peek permission receive only
+        // the anonymous back in the ordinary board projection.
+        return placeKnown ? [{key:next('hidden-event:'+state.round.roundNumber+':'+locationId),locationId,visibility:'hidden'}] : [];
+      }
+      const definitionId = placement.eventCardId;
+      const face = eventCardById.get(definitionId);
+      const name = state.abilityRuntime?.pack.eventCatalog?.[definitionId]?.name ?? face?.name ?? definitionId;
+      const publicKey = placement.publicRevealId ?? next('visible-event:'+state.round.roundNumber+':'+locationId+':'+definitionId);
+      return [{key:publicKey,locationId,visibility:'public',definitionId,name,
+        ...(face?.printedText ? {rulesText:face.printedText} : {}),
+        ...(Number.isSafeInteger(placement.victoryPoints) ? {poolVp:effectiveEventPlacementVp(placement)} : {})}];
+    });
   }
 
   private publicEventNotices(): MatchDirectiveView[] {

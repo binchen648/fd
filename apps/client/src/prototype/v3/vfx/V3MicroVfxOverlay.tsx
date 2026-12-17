@@ -339,7 +339,7 @@ export function V3MicroVfxOverlay({
         if (item.kind === 'delta_float') {
           const sign = item.delta > 0 ? `+${item.delta}` : `${item.delta}`;
           const resourceLabel =
-            item.resource === 'POWER' ? '战力' : item.resource === 'MANA' ? '魔力' : 'VP';
+            item.resource === 'POWER' ? '战力' : item.resource === 'MANA' ? '魔力' : '战果';
           return (
             <div
               key={item.id}

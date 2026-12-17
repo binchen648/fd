@@ -417,10 +417,16 @@ describe('match websocket server', () => {
     host.socket.send(JSON.stringify({ type: 'client:dispatch_command', expectedRevision: room.session!.state.abilityRuntime!.revision,
       command: { type: 'activate_ability', cardInstanceId: goldenEaterSourceInstanceId, abilityId: 'sc-kintoki-3.golden-eater' } }));
     const pending = await host.next(message => message.type === 'server:projection' && !!message.projection.match?.interactionWindows.length);
-    const publicPending = await spectator.next(message => message.type === 'server:projection');
+    if (pending.type !== 'server:projection' || !pending.projection.match) throw new Error('Expected owner pending projection');
+    // SocketInbox may still hold the connect-frame received by its live waiter.
+    // Compare the exact same committed version, not the next arbitrary projection.
+    expect(room.manualAiSteps).toBe(false);
+    const publicPending = await spectator.next(message => message.type === 'server:projection' &&
+      message.version === pending.version &&
+      message.projection.match?.view.revision === pending.projection.match!.view.revision);
     expect(JSON.stringify(publicPending)).not.toContain(hostToken);
     expect(JSON.stringify(publicPending)).not.toContain('reconnectToken');
-    if (publicPending.type !== 'server:projection' || pending.type !== 'server:projection') throw new Error('Expected projections');
+    if (publicPending.type !== 'server:projection') throw new Error('Expected spectator pending projection');
     // Compare the wire DTO (undefined fields are omitted) with fresh, independently scoped views.
     expect(pending.projection).toEqual(JSON.parse(JSON.stringify(serverHandle.hub.project(room.roomId, 'host'))));
     expect(publicPending.projection).toEqual(JSON.parse(JSON.stringify(serverHandle.hub.project(room.roomId, 'guest'))));

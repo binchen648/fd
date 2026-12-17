@@ -56,7 +56,7 @@ export function PlayerSeatCard({
           </small>
         </span>
         <span className='seat-card__stats'>
-          <b>{player.vp} VP</b>
+          <b>{player.vp} 战果</b>
           <small>
             ◇{player.mana} · 令{player.commandSpells}
           </small>

@@ -60,14 +60,21 @@ export function V3ActionLogTrace({
       roundFilter === 'all'
         ? logs
         : logs.filter((l) => l.round === roundFilter);
-    return [...list].reverse();
+    // Show the newest receipt first, but never reverse a batch of physical plays.
+    const groups: F06ATraceableLogEntry[][] = [];
+    for (const row of list) {
+      const last=groups[groups.length-1];
+      if (row.receiptId && last?.[0]?.receiptId===row.receiptId) last.push(row);
+      else groups.push([row]);
+    }
+    return groups.reverse().flat();
   }, [logs, roundFilter]);
 
   const [category, setCategory] = useState<JournalCategory | 'all'>('all');
   const accepts = (entry: F06ATraceableLogEntry) => category === 'all' || category === entry.category;
   const recent = roundFilter === 'all' ? recentEffects.filter(accepts) : [];
   const history = filteredLogs.filter(accepts);
-  const passives = passiveLogs.filter(entry => (roundFilter === 'all' || entry.round === roundFilter) && accepts(entry));
+  const passives = passiveLogs.filter(entry => !entry.receiptId && (roundFilter === 'all' || entry.round === roundFilter) && accepts(entry));
   const showBattles = category === 'all' || category === 'battle';
 
   const row = (entry: F06ATraceableLogEntry) => {
@@ -185,14 +192,14 @@ export function V3ActionLogTrace({
                 <div key={vc.playerId} className="v3-f06a-round-summary__row">
                   <span>{vc.displayName}</span>
                   <strong className={vc.delta >= 0 ? 'is-pos' : 'is-neg'}>
-                    {vc.delta >= 0 ? `+${vc.delta}` : vc.delta} VP
+                    {vc.delta >= 0 ? `+${vc.delta}` : vc.delta} 战果
                   </strong>
                   {vc.sources.length > 0 && <small>{vc.sources.join(' · ')}</small>}
                 </div>
               ))}
             </div>
           ) : (
-            <div className="v3-f06a-muted">本回合暂无已结算 VP 变动记录。</div>
+            <div className="v3-f06a-muted">本回合暂无已结算战果变动记录。</div>
           )}
           {activeSummary.eliminations.length > 0 && (
             <div className="v3-f06a-round-summary__elim">

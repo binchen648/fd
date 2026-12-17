@@ -1,3 +1,4 @@
+import { seedPaidRulerPlay } from '../acceptance/ruler-paid-play-fixture';
 import { afterKiritsuguSetup } from '../../src/__tests__/kiritsugu-fixture-opening';
 import { expect, it } from 'vitest';
 import { advanceAbilityPhase, initializeActionTurns } from '../../src/ability/interpreter';
@@ -45,6 +46,7 @@ it.each(['accept','decline'] as const)('Morgan can use her own issued Ruler seal
     Number(s.abilityRuntime!.pack.cards[c.definitionId]?.cardFace.cost)>0)!;
   expect(attack).toBeDefined();
   attack.zone='hand';attack.visibility={scope:'owner_only',ownerPlayerId:target.id};
+  seedPaidRulerPlay(s, morgan.id, 'servant.morgan.skill.sc-morgan-3');
   open(morgan.id,'sc-morgan-3.ruler-binding');
   choose(morgan.id,[target.id,other.id]);
   const useCard=s.cards.find(c=>c.controllerPlayerId===morgan.id&&s.abilityRuntime!.pack.cards[c.definitionId]?.abilities.some(isRulerSealUseSemantic))!;
@@ -127,6 +129,7 @@ it('spends exactly two Morgan-issued seals for independent movement and lock eff
   if(!preLock||preLock.type!=='normal_move')throw new Error('No normal route in checkpoint');
   s.round.prioritySeat=player('morgan').seat;
   const ordinary=player('morgan').commandSpells;
+  seedPaidRulerPlay(s, m, 'servant.morgan.skill.sc-morgan-3');
   open(m,'sc-morgan-3.ruler-binding');
   select(m,[a,b]);
   const useCard=s.cards.find(c=>c.controllerPlayerId===m&&s.abilityRuntime!.pack.cards[c.definitionId]?.abilities.some(isRulerSealUseSemantic))!;

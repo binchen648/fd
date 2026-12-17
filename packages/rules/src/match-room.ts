@@ -1,4 +1,5 @@
 import type { AiSeatConfig } from './ai/types';
+import contentLibrary from '../../../data/generated/fd-playtest-v1.content-library.json';
 import {
   createMatchSession,
   chooseAiStartingPair,
@@ -70,6 +71,8 @@ export interface RoomDraftSeatPublic {
 }
 
 export interface RoomDraftProjection {
+  /** Catalogue compatibility only, never unlocks a card. Omitted on older rooms and after master lock. */
+  masterCatalogueHash?: string;
   masterChoiceCount: number;
   servantChoiceCount: number;
   deadlineAt: number;
@@ -214,7 +217,12 @@ export class MatchRoom {
   private startingMasterIds: readonly string[] | undefined;
   private startingServantIds: readonly string[] | undefined;
   private preserveRosterOrder: boolean;
-  readonly manualAiSteps: boolean;
+  private readonly requestedManualSteps: boolean;
+  private serverSoloPacing = false;
+  get manualAiSteps(): boolean { return this.session?.manualAiSteps ?? this.requestedManualSteps; }
+
+  /** Server integration only; an existing signed session keeps its original mode. */
+  enableSoloPacingOnLaunch(): void { this.serverSoloPacing = true; }
   private readonly soloDefaultAiConfig: AiSeatConfig | undefined;
   private readonly initialAutoSkipAiHostDirectives: boolean;
   private draftState: {
@@ -237,7 +245,7 @@ export class MatchRoom {
     this.startingMasterIds = config.startingMasterIds?.slice();
     this.startingServantIds = config.startingServantIds?.slice();
     this.preserveRosterOrder = config.preserveRosterOrder === true;
-    this.manualAiSteps = config.manualAiSteps===true;
+    this.requestedManualSteps = config.manualAiSteps===true;
     this.soloDefaultAiConfig = config.soloDefaultAiConfig ? validateRoomAiSeatConfig(config.soloDefaultAiConfig) : undefined;
     this.initialAutoSkipAiHostDirectives=config.autoSkipAiHostDirectives===true;
     this.hostClientId = config.hostClientId ?? 'host';
@@ -576,6 +584,10 @@ export class MatchRoom {
       .map((seat) => seat.playerId);
     const primaryHuman = humanPlayerIds[0] ?? 'p1';
     const aiSeatConfigs=Object.fromEntries(this.seats.filter(s=>s.controller==='ai'&&s.playerId!==primaryHuman&&s.aiConfig).map(s=>[s.playerId,s.aiConfig!]));
+    // Only the one-human, six configured bots path already using HeuristicPolicy.
+    // Do not silently replace the legacy unconfigured bot policy or pace multiplayer.
+    const manualAiSteps = this.requestedManualSteps || (this.serverSoloPacing &&
+      humanPlayerIds.length === 1 && Object.keys(aiSeatConfigs).length === 6);
     this.session = createMatchSession({
       seed: this.seed,
       eventPoolId: this.selectedEventPoolId,
@@ -584,7 +596,7 @@ export class MatchRoom {
       ...(this.preserveRosterOrder ? { preserveRosterOrder: true } : {}),
       humanPlayerId: primaryHuman,
       humanPlayerIds: humanPlayerIds.length ? humanPlayerIds : [primaryHuman],
-      ...(this.manualAiSteps || Object.keys(aiSeatConfigs).length ? {aiSeatConfigs,manualAiSteps:this.manualAiSteps,autoSkipAiHostDirectives:this.initialAutoSkipAiHostDirectives}:{}),
+      ...(manualAiSteps || Object.keys(aiSeatConfigs).length ? {aiSeatConfigs,manualAiSteps,autoSkipAiHostDirectives:this.initialAutoSkipAiHostDirectives}:{}),
       persistenceSecret: this.persistenceSecret,
       persistenceScope: this.persistenceScope,
     });
@@ -712,6 +724,7 @@ export class MatchRoom {
         ? this.draftState.seats.find((ds) => ds.seat === controlledSeat.seat) ?? null
         : null;
       draftProjection = {
+        ...(own?.stage === 'pick_master' ? { masterCatalogueHash: contentLibrary.rules.definitionHash } : {}),
         masterChoiceCount: this.draftState.masterChoiceCount,
         servantChoiceCount: this.draftState.servantChoiceCount,
         deadlineAt: this.draftState.deadlineAt,

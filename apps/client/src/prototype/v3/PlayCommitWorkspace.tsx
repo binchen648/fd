@@ -124,7 +124,7 @@ export function PlayCommitWorkspace({
             </div>
 
             <div className="v3-master-hud__meta-pills">
-              <span>🏆 {selfSeat.vp} VP</span>
+              <span>🏆 {selfSeat.vp} 战果</span>
               <span>牌库 {selfSeat.deckCount}</span>
               <span>弃牌 {selfSeat.discardCount}</span>
             </div>

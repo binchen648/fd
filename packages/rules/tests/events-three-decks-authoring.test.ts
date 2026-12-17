@@ -152,6 +152,10 @@ it('resumes Turning Fortune after a signed Suzuka recycle and preserves independ
  const action=getLegalActions(s,actor.id).find(a=>a.type==='activate_ability' && a.abilityId===TURNING_FORTUNE_ACTION)!;
  expect(action).toMatchObject({eventSource:{locationId:'shinto',name:'时来运转'}});
  expect(game.dispatchPlayerAction(actor.id,action).rejection).toBeUndefined();
+ expect(game.projectToClientState('spectator:journal').logs.flatMap(log=>
+   Array.isArray(log.payload?.tableJournal) ? log.payload.tableJournal : [])).toContainEqual({
+   kind:'event_activation',actor:actor.id,eventName:'时来运转',locations:['shinto'],
+ });
  expect(s.abilityRuntime!.pendingDecision?.interaction?.kind).toBe('automatic_recycle_keep_v1');
  expect(getLegalActions(s,second.id)).toEqual([]);
  const saved=restore(game.serializeSession(),{...auth,persistenceScope:auth.persistenceScope+'-control'});
@@ -311,6 +315,14 @@ it('Sleep rewards only the two earliest actual winners, each at full value, with
   const comp=(r.vpAdjustments??[]).find(x=>x.source==='competition_vp'&&x.playerId===recipient)?.delta??0;
   expect(scored.players.find(p=>p.id===recipient)?.vp).toBe(10+2+comp+(['p5','p7'].includes(recipient)?printed:0));
  }
+ finish(loaded);
+ for (const viewer of ['p1','p5','spectator:journal']) {
+   const projected=loaded.projectToClientState(viewer).logs.filter(r=>r.type==='battle_scored');
+   const award=projected.find(r=>r.payload?.battlefieldId==='shinto');
+   expect(award?.payload?.specialAwards).toEqual(['p5','p7'].map(playerId=>({playerId,
+     reasons:[{source:'battle_vp',label:SLEEP_EVENT_AWARD,value:printed}]})));
+   expect(projected.filter(r=>r.payload?.battlefieldId!=='shinto').some(r=>r.payload?.specialAwards)).toBe(false);
+ }
  const lone=awardFixture(SLEEP_NOT_LAUGH,['p2']).state;
  expect(resolveBattlefield(lone,{battlefieldId:'shinto'}).nextState.battleResults.at(-1)?.vpAdjustments?.filter(row=>row.label===SLEEP_EVENT_AWARD))
    .toMatchObject([{playerId:'p2',delta:printed}]);
@@ -344,6 +356,17 @@ it('Vast Ocean uses active global competition ranking and also grants the bonus 
  source.visibility={scope:'hidden_until_trigger'};
  tied=resolveBattlefield(s,{battlefieldId:'shinto'}).nextState.battleResults.at(-1)!;
  expect(tied.participantBreakdowns.flatMap(row=>row.modifiers).some(row=>row.label===OCEAN_POWER_MARKER)).toBe(false);
+ source.visibility={scope:'public'};
+ s.players.find(p=>p.id==='p2')!.locationId='magic_workshop';
+ Object.assign(s.players.find(p=>p.id==='p7')!,{status:'active',vp:9});
+ finish(game);
+ for (const viewer of ['p1','p2','spectator:journal']) {
+   const logs=game.projectToClientState(viewer).logs.filter(r=>r.type==='battle_scored');
+   expect(logs.find(r=>r.payload?.battlefieldId==='shinto')?.payload?.specialAwards).toEqual([
+     {playerId:'p1',reasons:[{source:'battle_vp',label,value:4}]},
+   ]);
+   expect(logs.filter(r=>r.payload?.battlefieldId!=='shinto').some(r=>r.payload?.specialAwards)).toBe(false);
+ }
 },RUNTIME_TIMEOUT_MS);
 
 it('Blue Magic measures current costs and offers true winners a private persistent cap reward',()=>{

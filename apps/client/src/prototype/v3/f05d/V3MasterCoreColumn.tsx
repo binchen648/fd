@@ -99,10 +99,10 @@ export function V3MasterCoreColumn({
               aria-label={`查看 ${masterTactics} 项御主可用能力`} title="御主可用能力">✦</button>
           )}
           <div className="v3-master-marks">
-          <span className="v3-f05d-vp-pill" aria-label={`战果 ${vp} VP`}>
+          <span className="v3-f05d-vp-pill" aria-label={`战果 ${vp}`}>
             <VpCrestSvg />
             <V3RollingNumber value={vp} />
-            <small>VP</small>
+            <small>战果</small>
           </span>
           {ascensionSlot}
           </div>

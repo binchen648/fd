@@ -624,7 +624,7 @@ describe('MatchTable', () => {
     render(<MatchTable />);
 
     expect(screen.getByLabelText('中央地图')).toBeInTheDocument();
-    expect(screen.getByLabelText('侦察')).toHaveTextContent('G 侦察 +2 VP');
+    expect(screen.getByLabelText('侦察')).toHaveTextContent('G 侦察 +2 战果');
     expect(screen.getAllByRole('button', { name: /查看玩家 \d+：/ })).toHaveLength(7);
     expect(screen.queryByText('B.B.')).not.toBeInTheDocument();
     expect(screen.queryByText('查尔斯·巴贝奇')).not.toBeInTheDocument();
@@ -823,7 +823,7 @@ describe('MatchTable', () => {
     expect(within(screen.getByLabelText('深山町')).getByRole('button', { name: '查看玩家 2' })).toBeInTheDocument();
     expect(screen.getByLabelText('深山町')).toHaveTextContent('F 竞争战果 2');
     expect(screen.getByLabelText('新都')).toHaveTextContent('F 竞争战果 3');
-    expect(screen.getByLabelText('侦察')).toHaveTextContent('G 侦察 +2 VP');
+    expect(screen.getByLabelText('侦察')).toHaveTextContent('G 侦察 +2 战果');
     expect(screen.getByLabelText('深山町')).toHaveTextContent('深山町明置事件');
     expect(screen.getByLabelText('新都事件牌')).toHaveTextContent('新都暗置事件');
     expect(screen.getByLabelText('新都事件牌')).toHaveTextContent('新都追加事件');
@@ -932,7 +932,7 @@ describe('MatchTable', () => {
     expect(screen.getByLabelText('事件牌库区域详情')).toHaveTextContent('当前没有可检视卡牌');
     expect(screen.getByLabelText('日志与回放')).toHaveTextContent('dispatch_ok');
     expect(screen.getByLabelText('最终排名')).toHaveTextContent('#1');
-    expect(screen.getByLabelText('最终排名')).toHaveTextContent('7 VP');
+    expect(screen.getByLabelText('最终排名')).toHaveTextContent('7 战果');
     expect(screen.getByLabelText('最终排名')).not.toHaveTextContent('军功');
     expect(screen.getByRole('alert')).toHaveTextContent('illegal_target');
 

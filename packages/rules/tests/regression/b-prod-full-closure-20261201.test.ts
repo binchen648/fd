@@ -1,3 +1,4 @@
+import { seedPaidRulerPlay } from '../acceptance/ruler-paid-play-fixture';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { compileLoadedPlaytestPack, loadPlaytestContentPack } from '../../../content/src/index';
@@ -193,8 +194,7 @@ describe('B-line full production closure on 4d97cf08 + 27fb3f95 + 1cc034d8', () 
       abilityId: 'sc-oberon-3.ruler-binding',
     }).ok).toBe(false);
 
-    obe3.zone = 'attack_area';
-    state.abilityRuntime!.cardState[obe3.instanceId] = { active: true, faceDown: false, playedRound: 2 };
+    seedPaidRulerPlay(state, obePlayer.id, 'servant.oberon.skill.sc-oberon-3');
     const rulerAct = session.dispatchPlayerAction(obePlayer.id, {
       type: 'activate_ability',
       cardInstanceId: obe3.instanceId,

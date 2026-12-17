@@ -3,7 +3,7 @@ import { akihaVictoryPointGain, isAkihaRedVermilion } from '../ability/akiha-red
 import { blocksPredictedRecon } from './waver-scoring-state';
 import { SLEEP_EVENT_AWARD } from '../ability/event-reward-routing';
 import { blocksBaseVpGain } from '../ability/andersen-story';
-import type { GameState, PlayerScoringBreakdown } from "../schema/game";
+import type { GameState, PlayerScoringBreakdown, ScoringReasonBreakdown } from "../schema/game";
 import type { ResolverResult } from "./resolver-contracts";
 
 
@@ -202,6 +202,7 @@ function battleWinVpMultiplier(state: GameState, playerId: string): number {
 export function applyBattleScoring(
   state: GameState,
   captureAkihaRemainder?: (battleIndex: number, playerId: string, remainder: 0 | 1) => void,
+  captureBattleReason?: (battleIndex:number, playerId:string, reason:ScoringReasonBreakdown) => void,
 ): ResolverResult {
   const scoringBreakdown: PlayerScoringBreakdown[] = [];
 
@@ -244,11 +245,9 @@ export function applyBattleScoring(
 
         const delta = inThisBattle(vpAdjustment.delta * (vpAdjustment.label===SLEEP_EVENT_AWARD?battleWinVpMultiplier(state,player.id):1));
         vpDelta += delta;
-        reasons.push({
-          source: vpAdjustment.source,
-          value: delta,
-          label: vpAdjustment.label,
-        });
+        const reason={source:vpAdjustment.source,value:delta,label:vpAdjustment.label};
+        reasons.push(reason);
+        captureBattleReason?.(battleIndex,player.id,reason);
         nextPlayer = {
           ...nextPlayer,
           vp: nextPlayer.vp + delta,
