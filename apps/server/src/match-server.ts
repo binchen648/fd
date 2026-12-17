@@ -6,7 +6,9 @@ import { RoomStore } from './room-store';
 import {
   createMatchRoomHub,
   DEFAULT_EVENT_POOL_ID,
+  LEGACY_IMPLICIT_EVENT_POOL_ID,
   listMatchEventPools,
+  validateFormalMatchEventPoolId,
   resolveMatchRoomId,
   type ClientRoomMessage,
   type CreateRoomHttpRequest,
@@ -324,7 +326,7 @@ export function createMatchServer(input: { hub?: MatchRoomHub; stateFile?: strin
         const projection = hub.createRoom({
           roomId: resolveMatchRoomId(body),
           seed: body.seed ?? randomInt(1, 2 ** 32),
-          ...(body.eventPoolId !== undefined ? { eventPoolId: body.eventPoolId } : {}),
+          ...(body.eventPoolId !== undefined ? { eventPoolId: validateFormalMatchEventPoolId(body.eventPoolId) } : {}),
           ...(body.roomName ? { roomName: body.roomName } : {}),
           ...(body.emptySeats !== undefined ? { emptySeats: body.emptySeats } : {}),
           ...(body.hostClientId ? { hostClientId: body.hostClientId } : {}),
@@ -353,6 +355,12 @@ export function createMatchServer(input: { hub?: MatchRoomHub; stateFile?: strin
         if (body.clientId !== room.hostClientId || body.snapshot?.hostClientId !== body.clientId
           || body.snapshot.clients.find(client => client.id === body.clientId)?.reconnectToken !== body.reconnectToken) {
           throw new Error('Authenticated host and matching snapshot credentials required');
+        }
+        // An unsigned lobby/draft restore can't introduce a legacy pool into a formal room.
+        // Existing legacy rooms and authenticated match sessions keep their historical choice.
+        if (!body.snapshot.session && room.eventPoolId !== LEGACY_IMPLICIT_EVENT_POOL_ID) {
+          validateFormalMatchEventPoolId(body.snapshot.eventPoolId === undefined
+            ? LEGACY_IMPLICIT_EVENT_POOL_ID : body.snapshot.eventPoolId);
         }
         // readBody returns this untouched graph directly from JSON.parse.
         const projection = hub.restoreRoom(roomPath.roomId, body.snapshot, 'parsed_http_json');

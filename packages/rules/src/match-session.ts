@@ -2611,18 +2611,29 @@ function revealCardDetails(card: MatchSituationDefinition | RuntimeEventCard) {
     : [card.printedReward !== undefined ? `战果 ${card.printedReward}。` : '', card.printedText].filter(Boolean).join(' ');
   return { id: card.id, name: card.name, rulesText };
 }
-export const DEFAULT_EVENT_POOL_ID = 'event-set.waxing_moon_ritual';
-const eventPoolOrder = [DEFAULT_EVENT_POOL_ID, 'event-set.moon_holy_grail', 'event-set.witch_on_the_holy_night', 'event-set.midsummer'];
-const selectableEventPools = eventPoolOrder.flatMap(id => uncheckedContent.eventSets.filter(set => set.id === id));
+// V1 room snapshots and signed session openings used omission for Waxing Moon Ritual.
+export const LEGACY_IMPLICIT_EVENT_POOL_ID = 'event-set.waxing_moon_ritual';
+export const DEFAULT_EVENT_POOL_ID = 'event-set.moon_holy_grail';
+const formalEventPoolIds = [DEFAULT_EVENT_POOL_ID, 'event-set.witch_on_the_holy_night', 'event-set.midsummer'];
+const registeredEventPools = [LEGACY_IMPLICIT_EVENT_POOL_ID, ...formalEventPoolIds]
+  .flatMap(id => uncheckedContent.eventSets.filter(set => set.id === id));
 export interface MatchEventPoolSummary { id: string; name: string; cardCount: number }
 export function listMatchEventPools(): MatchEventPoolSummary[] {
-  return selectableEventPools.map(set => ({id:set.id, name:set.name, cardCount:set.cardIds.length}));
+  return registeredEventPools
+    .filter(set => formalEventPoolIds.includes(set.id) && set.cardIds.length > 0)
+    .map(set => ({id:set.id, name:set.name, cardCount:set.cardIds.length}));
 }
 export function validateMatchEventPoolId(value: unknown): string {
-  if (typeof value !== 'string' || !selectableEventPools.some(set => set.id === value && set.cardIds.length > 0)) {
+  if (typeof value !== 'string' || !registeredEventPools.some(set => set.id === value && set.cardIds.length > 0)) {
     throw new Error('Unknown event pool');
   }
   return value;
+}
+
+export function validateFormalMatchEventPoolId(value: unknown): string {
+  const id = validateMatchEventPoolId(value);
+  if (!formalEventPoolIds.includes(id)) throw new Error('Event pool is not available for new rooms');
+  return id;
 }
 
 function nextRandom(seed: number): () => number {
@@ -3152,7 +3163,8 @@ export class MatchSession {
   ) {
     this.replayCaptureEnabled = initializeReplay;
     this.seed = config.seed ?? 20260904;
-    this.eventPoolId = validateMatchEventPoolId(config.eventPoolId === undefined ? DEFAULT_EVENT_POOL_ID : config.eventPoolId);
+    // Direct Session callers include historical fixtures; formal rooms always pass their selection.
+    this.eventPoolId = validateMatchEventPoolId(config.eventPoolId === undefined ? LEGACY_IMPLICIT_EVENT_POOL_ID : config.eventPoolId);
     this.humanPlayerId = config.humanPlayerId ?? 'p1';
     this.humanPlayerIds = [...new Set(config.humanPlayerIds ?? [this.humanPlayerId])];
     this.maxActionsPerPlayer = config.maxActionsPerPlayer ?? 2;
@@ -3183,7 +3195,7 @@ export class MatchSession {
     }
     this.record('session_start', '7-player authoring match session started', {
       pairings: this.pairings.map((p) => ({ playerId: p.playerId, master: p.master.id, servant: p.servant.id })),
-      ...(this.eventPoolId !== DEFAULT_EVENT_POOL_ID ? {eventPoolId:this.eventPoolId} : {}),
+      ...(this.eventPoolId !== LEGACY_IMPLICIT_EVENT_POOL_ID ? {eventPoolId:this.eventPoolId} : {}),
       ...(this.aiPolicy ? {soloAiSeatConfigs:structuredClone(this.aiSeatConfigs),soloAiSkipHost:this.autoSkipAiHostDirectives,soloAiManual:this.manualAiSteps} : {}),
     });
     this.consumeAppliedDirectives();
@@ -5492,7 +5504,7 @@ export class MatchSession {
     state.round = { roundNumber: 1, activePhase: 'preparation', prioritySeat: 1 };
     state.id = 'fd-semi-auto-7p';
     this.prepareSituationDeck(state);
-    state.eventDeck = shuffle(selectableEventPools.find(set => set.id === this.eventPoolId)!.cardIds, this.seed ^ 0x45564e54);
+    state.eventDeck = shuffle(registeredEventPools.find(set => set.id === this.eventPoolId)!.cardIds, this.seed ^ 0x45564e54);
     state.eventDiscardPile = [];
     for (const pairing of pairings) {
       const atalantaOpening: Record<string,string>|undefined = pairing.servant.id===ATALANTA_SERVANT ? {} : undefined;
@@ -7507,7 +7519,7 @@ export function restoreMatchSession(
   // Pool and AI settings come from the same signed opening log.
   const opening=snapshot.logs.find(entry=>entry.type==='session_start')?.payload;
   const chosenPool=opening?.eventPoolId;
-  const eventPoolId=validateMatchEventPoolId(chosenPool === undefined ? DEFAULT_EVENT_POOL_ID : chosenPool);
+  const eventPoolId=validateMatchEventPoolId(chosenPool === undefined ? LEGACY_IMPLICIT_EVENT_POOL_ID : chosenPool);
   const soloAiSeatConfigs=opening?.soloAiSeatConfigs;
   const latestAiToggle=[...snapshot.logs].reverse().find(entry=>entry.type==='solo_ai_host_skip_changed')?.payload?.enabled;
   const session = new MatchSession({
