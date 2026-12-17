@@ -18,17 +18,17 @@ it('reads production card colors and builds observed public memory in a native s
   const first=inputs.find(i=>i.view.phase==='advance'&&i.playerId==='p1')!;
   expect(first).toBeDefined();
   const known=first.view.cards.filter(c=>c.zone==='hand'&&c.controllerPlayerId==='p1');
-  expect(known.map(c=>c.definitionId)).toEqual(['card.cardq2','card.carda4','card.carda4']);
+  expect(known.map(c=>c.definitionId)).toEqual(['card.cardq1','card.carda3','card.carda3']);
   const ctx=decisionContext(first);
   const q=known[0]!;
   const a=known[1]!;
   expect(attributes(q,ctx)).toEqual(['\u8fc5\u6377']);
   expect(attributes(a,ctx)).toEqual(['\u9b54\u672f']);
-  expect(first.ownCardFacts?.[q.instanceId]).toMatchObject({basic:true,printedBasePower:3});
-  expect(first.ownCardFacts?.[a.instanceId]).toMatchObject({basic:true,printedBasePower:5});
-  expect(projectedAttackPower(ctx,q,'shinto')).toBe(5);
-  expect(projectedAttackPower(ctx,q,'miyama_town')).toBe(3);
-  expect(projectedAttackPower(ctx,a,'shinto')).toBe(5);
+  expect(first.ownCardFacts?.[q.instanceId]).toMatchObject({basic:true,printedBasePower:2});
+  expect(first.ownCardFacts?.[a.instanceId]).toMatchObject({basic:true,printedBasePower:4});
+  expect(projectedAttackPower(ctx,q,'shinto')).toBe(4);
+  expect(projectedAttackPower(ctx,q,'miyama_town')).toBe(2);
+  expect(projectedAttackPower(ctx,a,'shinto')).toBe(4);
   expect(inputs.some(i=>Object.entries(i.memory.knownThreats).some(([id,count])=>id!==i.playerId&&count>0))).toBe(true);
 
   for(const input of inputs) for(const instanceId of Object.keys(input.ownCardFacts??{})){

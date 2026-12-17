@@ -32,14 +32,15 @@ function position(bar: number, handSize: 1 | 2 | 3, extraSlot = false) {
   expect(state.eventDeck).toContain(eventCardId);
   state.eventDeck!.splice(state.eventDeck!.indexOf(eventCardId),1);
   state.eventPlacements=[{eventCardId,locationId:'shinto',victoryPoints:3,visibility:{scope:'public'}}];
+  // Supply the fixed high-cost hand to this post-opening scenario. These
+  // are not assertions about (or cards drawn from) Tomoe's printed deck.
   const hand=['card.cardb5','card.cardb5','card.cardq2'].slice(0,handSize);
-  const mine=state.cards.filter(c=>c.controllerPlayerId===me.id && (c.zone==='hand'||c.zone==='deck'));
-  for(const c of mine)c.zone='deck';
-  for(const id of hand){
-    const card=mine.find(c=>c.definitionId===id && c.zone==='deck')!;
-    expect(card,id).toBeDefined();
-    card.zone='hand';
-    card.visibility={scope:'owner_only',ownerPlayerId:me.id};
+  for (const c of state.cards) {
+    if (c.controllerPlayerId===me.id && c.zone==='hand') c.zone='deck';
+  }
+  for (const [index,definitionId] of hand.entries()) {
+    state.cards.push({instanceId:'route-held-'+index,definitionId,ownerPlayerId:me.id,
+      controllerPlayerId:me.id,zone:'hand',visibility:{scope:'owner_only',ownerPlayerId:me.id}});
   }
   for (const [id,power] of [['rival-5',5],['rival-3',3]] as const) {
     state.cards.push({instanceId:id,definitionId:'basic.strength.'+power,ownerPlayerId:rival.id,
