@@ -1,3 +1,4 @@
+import {commitObservedAbilityVictoryPoints} from './definition-resource-binding-capability';
 import type { GameState } from '../schema/game';
 import type {
   AuthoringAbility,
@@ -492,42 +493,21 @@ export function settleRoundSkillProfileEvent(state: GameState, event: {
           state, controller.id, profile.stateKey, profile.profileKey, profile.enhancedCardInstanceId);
         if (!provider) continue;
         if (participants.has(controller.id) && participants.has(targetId) && winners.has(controller.id) && losers.has(targetId)) {
-          const before = controller.vp;
-          controller.vp += 2;
-          profile.determinationRewarded = true;
-          runtime(state).events.push({
-            type: 'round_profile_determination_rewarded',
-            playerId: controller.id,
-            sourceCardId: provider.sourceCardId,
-            abilityId: provider.abilityId,
-            qualifyingPlayerIds: [controller.id, targetId],
-            resource: 'victory_points',
-            delta: 2,
-            before,
-            after: controller.vp,
-            roundNumber: state.round.roundNumber,
-            revision: runtime(state).revision,
-          });
+          profile.determinationRewarded=true;
+          commitObservedAbilityVictoryPoints(state,{eventType:'round_profile_determination_rewarded',
+            playerId:controller.id,after:controller.vp+2,controllerId:controller.id,sourceCardId:provider.sourceCardId,
+            abilityId:provider.abilityId,qualifyingPlayerIds:[controller.id,targetId],roundNumber:state.round.roundNumber,
+            revision:runtime(state).revision});
         }
       }
 
       for (const profile of profiles.filter((entry) => entry.ascensionLossPending === true)) {
         if (!participants.has(controller.id) || !losers.has(controller.id)) continue;
-        const before = controller.vp;
-        controller.vp = Math.max(0, controller.vp - 2);
-        profile.ascensionLossPending = false;
-        runtime(state).events.push({
-          type: 'round_profile_ascension_loss_penalty',
-          playerId: controller.id,
-          sourceCardId: profile.providerSourceCardId,
-          abilityId: profile.providerAbilityId,
-          resource: 'victory_points',
-          delta: controller.vp - before,
-          before,
-          after: controller.vp,
-          roundNumber: state.round.roundNumber,
-          revision: runtime(state).revision,
-        });
+        profile.ascensionLossPending=false;
+        commitObservedAbilityVictoryPoints(state,{eventType:'round_profile_ascension_loss_penalty',
+          playerId:controller.id,after:Math.max(0,controller.vp-2),controllerId:controller.id,
+          sourceCardId:profile.providerSourceCardId,abilityId:profile.providerAbilityId,emitZero:true,
+          roundNumber:state.round.roundNumber,revision:runtime(state).revision});
       }
     }
 

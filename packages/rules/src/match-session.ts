@@ -149,6 +149,7 @@ import { commitFouRescueChoice, fouRescuedPlayerId, fouSharedWinners, isFouRescu
 import type { CompiledPlaytestContentLibrary } from '@fd/content';
 import { deriveBattleParticipantsFromState, resolveBattlefield, projectCurrentPlayerPowerBreakdowns } from './core/combat-resolver';
 import { applyBattleScoring, settleReconRewardsAtPowerSettlement } from './core/scoring-resolver';
+import { commitVictoryPoints } from './core/victory-point-transaction';
 import { bindAkihaBattleVpRemainder } from './ability/akiha-red-vermilion';
 import { neutralIntimidationEntryFee } from './ability/event-movement-effects';
 import { canOccupyLocation, getEnabledLocations } from './core/map-engine';
@@ -3752,8 +3753,9 @@ export class MatchSession {
     releaseTerrain(this.state,playerId);
     player.locationId = locationId;
     if (paidBid > 0) {
-      player.vp = Math.max(0, player.vp - paidBid);
-      this.record('deployment_bid_paid', `${playerId}:paid ${paidBid} VP at ${locationId}`, { playerId, locationId, bid: paidBid });
+      const bid = commitVictoryPoints(this.state, {playerId, after: Math.max(0, player.vp - paidBid),
+        semantic: 'cost', controllerId: playerId, details: {reason: 'deployment_bid', locationId}});
+      this.record('deployment_bid_paid', `${playerId}:paid ${-bid.delta} VP at ${locationId}`, { playerId, locationId, bid: -bid.delta });
     }
     this.rejection = undefined;
     this.state.abilityRuntime!.revision++;
@@ -4929,7 +4931,8 @@ export class MatchSession {
   private withoutPrivateVisualReceipts(events: SafeEvent[]): SafeEvent[] {
     return events.filter(e => e.type !== 'visual_deck_draw_committed' &&
       e.type !== 'visual_side_deck_draw_committed' && e.type !== 'visual_discard_return_committed' &&
-      e.type !== 'visual_card_transition_committed' && e.type !== 'master_ascension_used');
+      e.type !== 'visual_card_transition_committed' && e.type !== 'master_ascension_used' &&
+      !(e.type === 'victory_points_committed' && e.visibility !== undefined && e.visibility !== 'public'));
   }
 
   /** Publish only committed private receipts; never infer from view changes. */
@@ -5256,13 +5259,44 @@ export class MatchSession {
     return backfill.reverse().concat(lastRaw);
   }
 
+  private historicalEventBack(value: unknown): Record<string, unknown> {
+    const locationId = isRestoreRecord(value) ? value.locationId : undefined;
+    return { ...(typeof locationId === 'string' ? { locationId } : {}), hidden: true,
+      visibility: { scope: 'hidden_until_trigger' } };
+  }
+
   private projectLogEntry(
     entry: MatchSessionLogEntry,
     viewerId: string,
     precomputedHiddenEventIds?: string[],
   ): MatchSessionLogEntry {
-    const hiddenEventIds = precomputedHiddenEventIds ?? (canViewFaceDownEvents(this.state, viewerId) ? [] : this.state.eventPlacements
-      .filter(event => event.visibility.scope !== 'public').map(event => event.eventCardId));
+    if (entry.type === 'event_drawn') {
+      // Drawing from a hidden deck is not a public reveal; the placement has its own receipt.
+      const remaining = entry.payload?.remaining;
+      return { ...entry, message: 'event drawn', payload: typeof remaining === 'number' ? { remaining } : {} };
+    }
+    let historicalHiddenIds: string[] | undefined;
+    if (entry.type === 'event_placed' || entry.type === 'event_revealed') {
+      const placement = entry.payload?.placement;
+      if (!isRestoreRecord(placement) || !isRestoreRecord(placement.visibility) || placement.visibility.scope !== 'public') {
+        // A later reveal/swap and today's private peek permission cannot publish the old receipt.
+        const back = this.historicalEventBack(placement);
+        return { ...entry, message: typeof back.locationId === 'string' ? back.locationId + ':hidden-event' : 'hidden-event',
+          payload: { placement: back } };
+      }
+      const sameDefinitionWasHidden = entry.payload?.historicalSameDefinitionHidden;
+      if (typeof sameDefinitionWasHidden === 'boolean' && typeof placement.eventCardId === 'string') {
+        historicalHiddenIds = sameDefinitionWasHidden ? [placement.eventCardId] : [];
+      }
+    } else if (entry.type === 'round_start' && Array.isArray(entry.payload?.events)) {
+      historicalHiddenIds = entry.payload.events.flatMap((event: unknown) =>
+        isRestoreRecord(event) && typeof event.eventCardId === 'string' &&
+        (!isRestoreRecord(event.visibility) || event.visibility.scope !== 'public') ? [event.eventCardId] : []);
+    }
+    // Pre-capture public rows keep their conservative legacy projection.
+    const hiddenEventIds = historicalHiddenIds ?? precomputedHiddenEventIds ??
+      (canViewFaceDownEvents(this.state, viewerId) ? [] : this.state.eventPlacements
+        .filter(event => event.visibility.scope !== 'public').map(event => event.eventCardId));
     let message = entry.message;
     for (const eventId of hiddenEventIds) message = message.split(eventId).join('hidden-event');
     if (!entry.payload) {
@@ -5270,6 +5304,7 @@ export class MatchSession {
     }
     const projected: MatchSessionLogEntry = { ...entry, message, payload: structuredClone(entry.payload) };
     let payload = projected.payload!;
+    delete payload.historicalSameDefinitionHidden;
     const ownerHistory=payload.ownerTableJournal as {viewerId?:unknown;facts?:unknown}|undefined;
     delete payload.ownerTableJournal;
     if (ownerHistory?.viewerId===viewerId && Array.isArray(ownerHistory.facts)) {
@@ -5297,9 +5332,17 @@ export class MatchSession {
             ? pairing : { playerId: pairing.playerId, master: pairing.master });
       }
     }
-    if (Array.isArray(payload.events)) payload.events = payload.events.filter((event: Record<string, unknown>) =>
-      event.type!=='ruler_seal_transferred' && event.type!=='bound_opponent_round_rule_applied' &&
-      (typeof event.visibility !== 'string' || event.visibility === viewerId));
+    if (Array.isArray(payload.events)) {
+      if (entry.type === 'round_start') {
+        payload.events = payload.events.map((event: unknown) =>
+          isRestoreRecord(event) && isRestoreRecord(event.visibility) && event.visibility.scope === 'public'
+            ? event : this.historicalEventBack(event));
+      } else {
+        payload.events = payload.events.filter((event: Record<string, unknown>) =>
+          event.type!=='ruler_seal_transferred' && event.type!=='bound_opponent_round_rule_applied' &&
+          (typeof event.visibility !== 'string' || event.visibility === viewerId));
+      }
+    }
     if (entry.type === 'ai_decision' && payload.type === 'choose_target') {
       projected.payload = { type: 'choose_target', privateSelection: 'redacted' };
       return projected;
@@ -5631,9 +5674,15 @@ export class MatchSession {
     if (targetState.abilityRuntime?.pack.eventRules?.[eventCardId]) {
       initializeEventRulePlacements(targetState,targetState.abilityRuntime.pack);
     }
-    if (placementIndex === undefined) this.record('event_placed', `${locationId}:${eventCardId}`, { placement,
-      ...(visibility==='public' && extraSituationId ? {extraSituationId} : {}) }, targetState);
-    else this.record('event_revealed', 'shinto action start reveal', { locationId, count: 1, placement }, targetState);
+    // Match history must not alias the mutable battlefield/visibility record.
+    const recordedPlacement = structuredClone(placement);
+    const historicalSameDefinitionHidden = visibility === 'public' && targetState.eventPlacements.some(other =>
+      other !== placement && other.eventCardId === eventCardId && other.visibility.scope !== 'public');
+    if (placementIndex === undefined) this.record('event_placed', `${locationId}:${eventCardId}`, { placement: recordedPlacement,
+      historicalSameDefinitionHidden, ...(visibility==='public' && extraSituationId ? {extraSituationId} : {}) }, targetState);
+    else this.record('event_revealed', 'shinto action start reveal', {
+      locationId, count: 1, placement: recordedPlacement, historicalSameDefinitionHidden,
+    }, targetState);
     if (visibility==='public') {
       announceEventPlacementReveal(targetState, placementIndex ?? targetState.eventPlacements.length-1);
 
@@ -6139,7 +6188,7 @@ export class MatchSession {
     delete finishedOpeningMode.preparationUpkeepRound;
     this.refreshEventForbids(targetState);
     advanceAbilityPhase(targetState, 'preparation', round, settleUpkeep ? 'settle' : undefined);
-    this.record('round_start', `round ${round} started`, { situation: targetState.currentSituationCardId, events: targetState.eventPlacements, closedLocations: modeStateOf(targetState).closedLocations }, targetState);
+    this.record('round_start', `round ${round} started`, { situation: targetState.currentSituationCardId, events: structuredClone(targetState.eventPlacements), closedLocations: modeStateOf(targetState).closedLocations }, targetState);
     this.checkpoint(`round ${round} start`, targetState);
   }
 
@@ -6365,8 +6414,9 @@ export class MatchSession {
       const expected = drawPile.slice(0, debit);
       if (expected.length !== row.deckTopInstanceIds.length ||
           expected.some((c, index) => c.instanceId !== row.deckTopInstanceIds[index])) return false;
-      const vpBefore = owner.vp;
-      owner.vp -= debit;
+      const vpDebit = commitVictoryPoints(next, {playerId: owner.id, after: owner.vp - debit, semantic: 'cost',
+        visibility: owner.id, sourceCardId: battle.sourceCardInstanceId, abilityId: TEZCAT_S2_ABILITY_ID,
+        battlefieldId: battle.battlefieldId, details: {reason: 'tezcat_stake'}});
       for (const id of row.deckTopInstanceIds) {
         const c = next.cards.find(x => x.instanceId === id);
         if (!c || c.zone !== 'deck' || c.ownerPlayerId !== owner.id || !runtime.pack.cards[c.definitionId]) return false;
@@ -6383,7 +6433,7 @@ export class MatchSession {
         applyMorganAvalonAttackAttributes(next, id);
         recordAttackEntry(next,c,'join');
       }
-      rows.push({ playerId: owner.id, actualDebit: vpBefore - owner.vp, ids: [...row.deckTopInstanceIds] });
+      rows.push({ playerId: owner.id, actualDebit: vpDebit.before - vpDebit.after, ids: [...row.deckTopInstanceIds] });
     }
     runtime.revision++;
     tezcatS2PutMode(next, { committed: { round: next.round.roundNumber, battlefieldId: battle.battlefieldId as LocationId, rows,
@@ -6565,7 +6615,9 @@ export class MatchSession {
       const player = next.players.find(p => p.id === row.playerId);
       if (!player || !Number.isSafeInteger(row.actualDebit) || row.actualDebit < 0) return blocked();
       const won = winner === row.playerId;
-      if (won) player.vp += row.actualDebit;
+      if (won) commitVictoryPoints(next, {playerId: player.id, after: player.vp + row.actualDebit, semantic: 'refund',
+        visibility: player.id, battlefieldId: battle.battlefieldId, details: {reason: 'tezcat_stake_refund'},
+        ...(committed.sourceCardInstanceId ? {sourceCardId: committed.sourceCardInstanceId, abilityId: TEZCAT_S2_ABILITY_ID} : {})});
       for (const id of row.ids) {
         const card = next.cards.find(c => c.instanceId === id);
         if (!card || card.zone !== 'attack_area' || card.controllerPlayerId !== row.playerId || card.ownerPlayerId !== row.playerId)

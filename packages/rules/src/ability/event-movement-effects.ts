@@ -1,3 +1,4 @@
+import {commitVictoryPoints} from '../core/victory-point-transaction';
 import type { GameState } from '../schema/game';
 import type { LocationId } from '../schema/location';
 import { activeExactEvents, POOL_BAR, SUMMER_ENMATEI } from './event-reward-routing';
@@ -72,15 +73,11 @@ export function settleNeutralEventMovement(s:GameState,rows:readonly Transition[
     for(const id of row.victimIds){
       const victim=s.players.find(p=>p.id===id);
       if(!victim||victim.vp<=0)continue;
-      const before=victim.vp;
-      victim.vp-=1;
-      r.events.push({type:'victory_points_adjusted',playerId:id,sourceCardId:row.sourceId,abilityId:GUERRILLA_STEAL,
-        resource:'victory_points',before,after:victim.vp,delta:-1});
+      const origin={eventType:'victory_points_adjusted',sourceCardId:row.sourceId,abilityId:GUERRILLA_STEAL,controllerId:actor.id};
+      commitVictoryPoints(s,{...origin,playerId:id,after:victim.vp-1,semantic:'rule'});
       if(isLocationResourceGainForbidden(s,actor.id,'vp'))continue;
-      const gained=akihaVictoryPointGain(s,actor.id,1), actorBefore=actor.vp;
-      actor.vp+=gained;
-      r.events.push({type:'victory_points_adjusted',playerId:actor.id,sourceCardId:row.sourceId,abilityId:GUERRILLA_STEAL,
-        resource:'victory_points',before:actorBefore,after:actor.vp,delta:gained,requestedDelta:1});
+      const gained=akihaVictoryPointGain(s,actor.id,1);
+      commitVictoryPoints(s,{...origin,playerId:actor.id,after:actor.vp+gained,semantic:'rule',requestedDelta:1,emitZero:true});
     }
   }
 }

@@ -1,3 +1,4 @@
+import { commitObservedAbilityVictoryPoints } from './definition-resource-binding-capability';
 import { recordAttackEntry } from './attack-entry-facts';
 import { hasFounder } from './zouken-seal-substitution';
 import { isPaidBattleCoVictory } from './battle-co-victory';
@@ -2109,17 +2110,20 @@ function adjustVictoryPoints(
   const before = player.vp;
   const effectiveAmount = amount > 0 && isLocationResourceGainForbidden(transaction.workingState, player.id, 'vp') ? 0 :
     (transaction.context.hooks.adjustVictoryPointAward?.(transaction.workingState, player.id, amount) ?? amount);
-  player.vp = Math.max(0, before + effectiveAmount);
-  transaction.context.hooks.observeVictoryPoints?.(transaction.workingState);
-  const actualAmount = player.vp - before;
   const eventId = `${transaction.context.resolutionId}.${effect.id}.vp_adjusted`;
-  transaction.emittedEvents.push(resourceEvent(transaction, eventId, 'victory_points_adjusted', player.id, 'victory_points', actualAmount, before, player.vp));
+  const {after,delta:actualAmount}=commitObservedAbilityVictoryPoints(transaction.workingState,{
+    playerId:player.id,after:Math.max(0,before+effectiveAmount),emitZero:true,
+    sourceCardId:transaction.context.sourceCardId,abilityId:transaction.context.abilityId,
+    sourceAbilityId:transaction.context.abilityId,controllerId:transaction.context.controllerId,resultId:eventId,
+    revision:transaction.workingState.abilityRuntime?.revision??0,
+  },transaction.emittedEvents);
+  transaction.context.hooks.observeVictoryPoints?.(transaction.workingState);
   return {
     effectId: effect.id,
     effectType: 'adjust_victory_points',
     status: actualAmount === 0 ? 'no_op' : 'applied',
     affectedEntities: actualAmount === 0 ? [] : [{ kind: 'player', id: player.id }],
-    payload: { playerId: player.id, before, after: player.vp, amount: actualAmount },
+    payload: { playerId: player.id, before, after, amount: actualAmount },
     emittedEventIds: [eventId],
   };
 }

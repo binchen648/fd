@@ -16,14 +16,20 @@ export function committedResourceEffect(event:SafeEvent) {
   const implicit=Object.prototype.hasOwnProperty.call(legacyKind,event.type) ? legacyKind[event.type] : undefined;
   const resource=event.resource??implicit;
   if (!event.playerId || !resource || (implicit && event.resource && implicit!==event.resource) ||
-      costEvents.has(event.type) || event.details?.reason==='cost' || event.details?.kind==='cost') return;
+      costEvents.has(event.type) || event.details?.reason==='cost' || event.details?.kind==='cost' ||
+      event.details?.vpSemantic==='cost') return;
   const {before,after,delta}=event;
   if (typeof before!=='number' || typeof after!=='number' || typeof delta!=='number' ||
       !Number.isSafeInteger(before) || !Number.isSafeInteger(after) || !Number.isSafeInteger(delta) ||
       delta===0 || after-before!==delta) return;
   // Generic anonymous debits are also emitted when charging a command.
   if (delta<0 && (event.type==='mana_adjusted'||event.type==='command_seals_adjusted') && !event.sourceCardId) return;
-  return {player:event.playerId,resource,amount:delta};
+  let amount=delta;
+  if (resource==='victory_points'&&delta>0&&event.details?.vpSemantic==='ability'&&event.details.vpVisibleDelta!==undefined) {
+    amount=Number(event.details.vpVisibleDelta);
+    if (!Number.isSafeInteger(amount)||amount<1||amount>delta) return;
+  }
+  return {player:event.playerId,resource,amount};
 }
 
 export function committedRoundPowerEffect(event:SafeEvent) {

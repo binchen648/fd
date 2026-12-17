@@ -1,3 +1,4 @@
+import {commitVictoryPoints} from '../core/victory-point-transaction';
 import { recordAttackEntry } from './attack-entry-facts';
 import { shuffleOwnedDeckDeterministically } from './deterministic-deck-order';
 import {notifyManaAdjusted} from '../core/rule-overrides';
@@ -316,8 +317,9 @@ export function resolveExtendedEffect(
       const payer = state.players.find(candidate => candidate.id === controllerId);
       if (!payer) break;
       const paid = Math.min(amount, payer.vp);
-      payer.vp -= paid;
-      owner.vp += paid;
+      const origin={controllerId,...(source?{sourceCardId:source.instanceId}:{}),abilityId:abilityId(context)};
+      commitVictoryPoints(state,{...origin,playerId:payer.id,after:payer.vp-paid,semantic:'cost'});
+      commitVictoryPoints(state,{...origin,playerId:owner.id,after:owner.vp+paid,semantic:'transfer'});
       modeState(state).vpTransfers = [
         ...((modeState(state).vpTransfers as Array<Record<string, unknown>> | undefined) ?? []),
         { fromPlayerId: controllerId, toPlayerId: owner.id, amount: paid, sourceCardId: source?.instanceId, abilityId: abilityId(context) },

@@ -1,3 +1,4 @@
+import {commitVictoryPoints,setVictoryPoints} from './victory-point-transaction';
 import { akashaReconBonus, akashaReconRewardEffect, registerAkashaScoredVp } from '../ability/akasha-vessel-base';
 import { akihaVictoryPointGain, isAkihaRedVermilion } from '../ability/akiha-red-vermilion';
 import { blocksPredictedRecon } from './waver-scoring-state';
@@ -96,14 +97,12 @@ export function applyOccupiedLocationRewards(state: GameState): ResolverResult {
       return player;
     }
 
-    const nextPlayer = {
-      ...player,
-      vp: player.vp + vpDelta,
-    };
+    const nextPlayer={...player};
+    const fact=setVictoryPoints(nextPlayer,player.vp+vpDelta);
 
     scoringBreakdown.push({
       playerId: player.id,
-      vpDelta,
+      vpDelta:fact.delta,
       eliminated: false,
       reasons,
     });
@@ -157,16 +156,13 @@ export function settleReconRewardsAtPowerSettlement(state: GameState): void {
     if(p.status!=='active' || p.locationId!=='recon' || blocksBaseVpGain(state,p.id) || blocksPredictedRecon(state,p.id))continue;
     const base=akihaVictoryPointGain(state,p.id,2);
     const reasons:PlayerScoringBreakdown['reasons']=[{source:'recon_vp',label:'recon.scout',value:base}];
-    const before=p.vp;
-    p.vp+=base;
-    r.events.push({type:'recon_reward_scored',playerId:p.id,resource:'victory_points',before,after:p.vp,delta:base,triggerEventId:receipt});
+    const {before}=commitVictoryPoints(state,{eventType:'recon_reward_scored',playerId:p.id,after:p.vp+base,
+      semantic:'score',triggerEventId:receipt,emitZero:true});
     const effect=akashaReconRewardEffect(state,p.id);
     if(effect) {
-      const beforeBonus=p.vp;
-      p.vp+=effect.amount;
       reasons.push({source:'recon_vp',label:effect.abilityId,value:effect.amount});
-      r.events.push({type:'recon_reward_bonus_scored',playerId:p.id,resource:'victory_points',
-        sourceCardId:effect.sourceCardId,abilityId:effect.abilityId,before:beforeBonus,after:p.vp,delta:effect.amount,triggerEventId:receipt});
+      commitVictoryPoints(state,{eventType:'recon_reward_bonus_scored',playerId:p.id,after:p.vp+effect.amount,semantic:'score',
+        sourceCardId:effect.sourceCardId,abilityId:effect.abilityId,controllerId:p.id,triggerEventId:receipt,emitZero:true});
     }
     const row={playerId:p.id,vpDelta:p.vp-before,eliminated:false,reasons};
     rows.push(row);
@@ -224,16 +220,14 @@ export function applyBattleScoring(
       const winnerPlayerIds = result.winnerPlayerIds ?? (result.winnerPlayerId ? [result.winnerPlayerId] : []);
       if (!blockBaseVp && winnerPlayerIds.includes(player.id)) {
         const reward = inThisBattle(result.vpReward * battleWinVpMultiplier(state, player.id));
-        vpDelta += reward;
+        nextPlayer={...nextPlayer};
+        const {delta:paid}=setVictoryPoints(nextPlayer,nextPlayer.vp+reward);
+        vpDelta+=paid;
         reasons.push({
           source: "battle_vp",
-          value: reward,
+          value: paid,
           label: `${result.battlefieldId}.vp`,
         });
-        nextPlayer = {
-          ...nextPlayer,
-          vp: nextPlayer.vp + reward,
-        };
       }
 
       for (const vpAdjustment of result.vpAdjustments ?? []) {
@@ -244,14 +238,12 @@ export function applyBattleScoring(
         }
 
         const delta = inThisBattle(vpAdjustment.delta * (vpAdjustment.label===SLEEP_EVENT_AWARD?battleWinVpMultiplier(state,player.id):1));
-        vpDelta += delta;
-        const reason={source:vpAdjustment.source,value:delta,label:vpAdjustment.label};
+        nextPlayer={...nextPlayer};
+        const {delta:paid}=setVictoryPoints(nextPlayer,nextPlayer.vp+delta);
+        vpDelta+=paid;
+        const reason={source:vpAdjustment.source,value:paid,label:vpAdjustment.label};
         reasons.push(reason);
         captureBattleReason?.(battleIndex,player.id,reason);
-        nextPlayer = {
-          ...nextPlayer,
-          vp: nextPlayer.vp + delta,
-        };
       }
       if (captureAkihaRemainder && isAkihaRedVermilion(state,player.id)) {
         captureAkihaRemainder(battleIndex, player.id, positiveGain % 2 === 0 ? 0 : 1);
