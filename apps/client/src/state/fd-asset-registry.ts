@@ -1,4 +1,4 @@
-import { printedLegacyBasicAttackFace } from '@fd/rules/client';
+import { isPrintedBasicAttackId, printedLegacyBasicAttackFace } from '@fd/rules/client';
 import { fdRealAssetManifest } from './fd-asset-manifest';
 import productionServantArt from './fd-production-servant-art.json';
 
@@ -108,7 +108,8 @@ const printedMasterSkillOwners: Record<string, keyof typeof fdRealAssetManifest.
 
 const basicAttackLabels = { strength: '力量', agility: '敏捷', magecraft: '魔术' } as const;
 
-export function resolveBasicAttackFace(definitionId: string) {
+export function resolvePrintedAttackFace(definitionId: string) {
+  const isBasic = isPrintedBasicAttackId(definitionId);
   const legacy = printedLegacyBasicAttackFace(definitionId);
   if (legacy) {
     // The existing face files use printed power, while the legacy ID suffix is a card index.
@@ -116,6 +117,7 @@ export function resolveBasicAttackFace(definitionId: string) {
       && (legacy.basePower !== 9 || legacy.family === 'strength');
     return {
       name: legacy.name,
+      isBasic,
       attribute: legacy.attribute,
       power: legacy.basePower,
       cost: legacy.cost,
@@ -131,6 +133,7 @@ export function resolveBasicAttackFace(definitionId: string) {
   const power = Number(match[2]);
   return {
     name: `${attribute}攻击${power}`,
+    isBasic,
     attribute,
     power,
     cost: power === 5 ? 1 : 0,
@@ -138,10 +141,14 @@ export function resolveBasicAttackFace(definitionId: string) {
   };
 }
 
+/** Compatibility name for older art callers; the face may be a non-Basic attack. */
+export const resolveBasicAttackFace = resolvePrintedAttackFace;
+
 const cardArt: Record<string, string> = {
   'basic.preparation': '/assets/fd/real/basic-attacks/basic-preparation.png',
   'basic.surveil': '/assets/fd/real/basic-attacks/basic-surveil.png',
   'basic.luck': '/assets/fd/real/basic-attacks/basic-luck.png',
+  'card.luck': '/assets/fd/real/basic-attacks/basic-luck.png',
   'basic.special.2': '/assets/fd/cards/basic-special-2.svg',
   'event.waxing_moon_ritual.bloody_sunset': '/assets/fd/placeholders/event.svg',
   'event.waxing_moon_ritual.dark_current': '/assets/fd/placeholders/event.svg',
@@ -217,7 +224,7 @@ export function resolveEntityImageUrl(kind: EntityKind, id: string): string {
 }
 
 export function resolveCardImageUrl(input: { definitionId: string; cardType?: string }): string {
-  const basic = resolveBasicAttackFace(input.definitionId);
+  const basic = resolvePrintedAttackFace(input.definitionId);
   if (basic) return withBaseAssetUrl(basic.imageUrl);
   if (productionCardArt[input.definitionId]) return withBaseAssetUrl(productionCardArt[input.definitionId]);
   const realAsset = fdRealAssetManifest.cards[input.definitionId as keyof typeof fdRealAssetManifest.cards];

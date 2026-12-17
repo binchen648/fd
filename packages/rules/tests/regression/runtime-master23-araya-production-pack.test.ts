@@ -56,7 +56,7 @@ function terminal(session:ReturnType<typeof createMatchSession>){
   s.round.activePhase='battle'; s.eventPlacements=[];s.currentSituationModifiers=[];s.battleResults=[];
   (session as unknown as {resolveBattlePhase:()=>void}).resolveBattlePhase();
 }
-function addBasic(s:GameState,owner:string,zone:'attack_area'|'hand',id:string,faceDown=false,active=zone==='attack_area',cost=3){
+function addBasic(s:GameState,owner:string,zone:'attack_area'|'hand',id:string,faceDown=false,active=zone==='attack_area',cost=1){
   const def=Object.values(s.abilityRuntime!.pack.cards).find(c=>c.cardType==='basic_attack'&&c.cardFace.cost===cost)!;
   expect(def).toBeDefined();
   s.cards.push({instanceId:id,definitionId:def.id,ownerPlayerId:owner,controllerPlayerId:owner,zone,
@@ -102,6 +102,12 @@ it('uses the real battle terminal: private same-owner active face-up basic, sign
   addBasic(s,pid,'attack_area','araya-test-hidden',true,true);
   addBasic(s,opponent.id,'attack_area','araya-test-other');
   const selected=s.cards.find(c=>c.instanceId==='araya-test-valid')!;
+  expect(s.abilityRuntime!.pack.cards[selected.definitionId]?.cardFace.cost).toBe(1);
+  expect(s.abilityRuntime!.cardState[selected.instanceId]?.paidManaOnPlay).toBe(0);
+  const high=s.abilityRuntime!.pack.cards['card.cardb5']!;
+  expect(high).toMatchObject({cardType:'servant_deck_card',playKind:'attack',cardFace:{cost:3,basePower:7}});
+  s.cards.push({ ...selected, instanceId:'araya-test-nonbasic', definitionId:high.id });
+  s.abilityRuntime!.cardState['araya-test-nonbasic']={ ...s.abilityRuntime!.cardState[selected.instanceId]! };
   s.players.find(p=>p.id===pid)!.mana=1;
   terminal(session);
   const pending=s.abilityRuntime!.pendingDecision!;
@@ -114,7 +120,7 @@ it('uses the real battle terminal: private same-owner active face-up basic, sign
   const out=restored.dispatchPlayerAction(pid,{...command,selectedIds:[...command.selectedIds]});
   expect(out.ok,JSON.stringify(out.rejection)).toBe(true);
   expect(restored.state.cards.find(c=>c.instanceId===selected.instanceId)?.zone).toBe('deck');
-  expect(restored.state.players.find(p=>p.id===pid)!.mana-mana).toBe(6);
+  expect(restored.state.players.find(p=>p.id===pid)!.mana-mana).toBe(2);
   expect(restored.dispatchPlayerAction(pid,{...command,selectedIds:[...command.selectedIds]}).ok).toBe(false);
 });
 it('activates real ascension, then blocks same-location movement and all-face-up standard play only while source is live',()=>{

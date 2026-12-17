@@ -28,3 +28,12 @@ export function printedLegacyBasicAttackFace(definitionId: string) {
   const [family, attribute] = families[face.attribute];
   return {...face, family, attribute};
 }
+
+/** Gameplay classification only; the face lookup above also supplies printed non-Basic attacks. */
+export function isPrintedBasicAttackId(definitionId: string): boolean {
+  const id=definitionId.toLowerCase();
+  if (['basic.preparation','basic.surveil','basic.luck','card.luck'].includes(id)) return true;
+  if (/^basic\.(strength|agility|magecraft)\.[2-5]$/.test(id)) return true;
+  const face=printedLegacyBasicAttackFace(id);
+  return !!face && face.basePower >= 2 && face.basePower <= 5;
+}

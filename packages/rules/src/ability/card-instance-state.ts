@@ -3,6 +3,7 @@ import { retainedAttackAttributes, retainedSionTerritoryValues } from './interpr
 import { conditionalRevealedSourceAttributes } from './revealed-card-mechanics';
 import { isActiveCardSource } from '../core/card-source-state';
 import { effectiveCardDefinition } from './temporary-attacks';
+import { logicalDayCounterSourceLive } from './logical-day-cycle';
 import type { GameState } from '../schema/game';
 
 /** Current physical-card attributes after instance-scoped transforms. Printed definitions remain immutable. */
@@ -51,6 +52,13 @@ export function getEffectiveCardAttributes(state: GameState, cardInstanceId: str
 
 /** Reverse/attribute transforms are physical-card state and expire whenever that card leaves board zones. */
 export function clearTransientCardTransformState(state: GameState, cardInstanceId: string): void {
+  // Direct zone/close writers call this after moving the physical card. Retire only an
+  // invalid arm for that card; leave a still-active (including residual) counter and its history alone.
+  const counterArms = state.abilityRuntime?.logicalDayCounterArms;
+  const counterArm = counterArms?.[cardInstanceId];
+  if (counterArms && counterArm && !logicalDayCounterSourceLive(state, counterArm)) {
+    delete counterArms[cardInstanceId];
+  }
   const cardState = state.abilityRuntime?.cardState[cardInstanceId];
   if (!cardState) return;
   delete cardState.reversed;

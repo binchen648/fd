@@ -131,20 +131,26 @@ describe('A-F04-ADVANCE-FACEDOWN (RFC-F04-05 + RFC-F04-06)', () => {
     expect(stageFd.rejection?.code).toBe('illegal_face_down');
 
     // Ordinary basic_attacks played faceDown (2-card regular batch at non-battlefield) enter attack_area inactive/faceDown and emit no on_card_played/on_use_declared
-    const basicHands = state.cards.filter(c =>
+    const basics = state.cards.filter(c =>
       c.controllerPlayerId === 'p1' &&
-      c.zone === 'hand' &&
+      (c.zone === 'hand' || c.zone === 'deck') &&
       state.abilityRuntime?.pack.cards[c.definitionId]?.cardType === 'basic_attack',
     );
-    expect(basicHands.length).toBeGreaterThanOrEqual(2);
+    // Set up two actual Basic Attacks; the opening hand under this seed can include a non-Basic attack.
+    const basicHands = basics.slice(0, 2);
+    expect(basicHands).toHaveLength(2);
+    for (const card of basicHands) {
+      card.zone = 'hand';
+      card.visibility = { scope: 'owner_only', ownerPlayerId: 'p1' };
+    }
     const eventsBefore = state.abilityRuntime!.events.length;
-    for (const card of basicHands.slice(0, 2)) {
+    for (const card of basicHands) {
       const stageBasic = session.dispatchPlayerAction('p1', { type: 'stage_attack_card', cardInstanceId: card.instanceId, faceDown: true });
       expect(stageBasic.ok, JSON.stringify(stageBasic.rejection)).toBe(true);
     }
     const confirmBasic = session.dispatchPlayerAction('p1', { type: 'confirm_staged_attack' });
     expect(confirmBasic.ok, JSON.stringify(confirmBasic.rejection)).toBe(true);
-    for (const card of basicHands.slice(0, 2)) {
+    for (const card of basicHands) {
       expect(state.abilityRuntime!.cardState[card.instanceId]?.faceDown).toBe(true);
       expect(state.abilityRuntime!.cardState[card.instanceId]?.active).toBe(false);
     }

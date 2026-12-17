@@ -16,4 +16,4 @@ export type {
   ResponseWindowView,
 } from '@fd/game-contracts';
 
-export { printedLegacyBasicAttackFace } from './ability/printed-legacy-basic-attacks';
+export { isPrintedBasicAttackId, printedLegacyBasicAttackFace } from './ability/printed-legacy-basic-attacks';

@@ -3,7 +3,7 @@ import { lowerWorkshopBattery } from './definition-variant-battery-capability';
 import { isTriggeredSkillCopyOnAscension } from './fujino-ascension-copy';
 import { isBeastAttackDefinition } from './chaos-beast-deck';
 import { eventRevealAttributes, EVENT_CHALLENGE } from './event-challenge';
-import { printedLegacyBasicAttackFace, printedLegacyBasicFaces } from './printed-legacy-basic-attacks';
+import { isPrintedBasicAttackId, printedLegacyBasicAttackFace, printedLegacyBasicFaces } from './printed-legacy-basic-attacks';
 import { OUTER_GOD_LIFE_CATEGORY } from './outer-god-life';
 import { isActualLossPowerCandidate, lowerActualLossPower } from './actual-loss-power';
 import type {
@@ -434,7 +434,7 @@ function specialBasicDefinitions(dictionary: BasicAttackDictionary): AuthoringCa
 
 function basicAttackDefinitions(dictionary: BasicAttackDictionary): AuthoringCard[] {
   const ordinary = Object.values(basicAttributes).flatMap((attribute) => [1, 2, 3, 4, 5].map((power): AuthoringCard => ({
-    id: `basic.${attribute.id}.${power}`, name: `${attribute.label}攻击${power}`, cardType: 'basic_attack',
+    id: `basic.${attribute.id}.${power}`, name: `${attribute.label}攻击${power}`, cardType: power === 1 ? 'servant_deck_card' : 'basic_attack',
     cardFace: { typeLabel: attribute.label, attributes: [attribute.label], cost: 0, basePower: power },
     playTiming: { phase: 'action', window: 'controller_play_card_window' }, playRequirements: [], abilities: [], mode: 'automatic',
   })));
@@ -444,7 +444,7 @@ function basicAttackDefinitions(dictionary: BasicAttackDictionary): AuthoringCar
     const face = printedLegacyBasicAttackFace(id)!;
     const label = face.attribute;
     return {
-      id, name: face.name, cardType: 'basic_attack',
+      id, name: face.name, cardType: isPrintedBasicAttackId(id) ? 'basic_attack' : 'servant_deck_card',
       cardFace: { typeLabel: label, attributes: [label], cost: face.cost, basePower: face.basePower },
       playTiming: { phase: 'action', window: 'controller_play_card_window' },
       playRequirements: [], abilities: [], mode: 'automatic',

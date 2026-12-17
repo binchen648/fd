@@ -1,6 +1,6 @@
 import { recordAttackEntry } from './ability/attack-entry-facts';
-import { initializeEventRulePlacements } from './ability/event-rule';
-import { ANGEL_HEART, ANGEL_GRANT } from './ability/event-reward-routing';
+import { initializeEventRulePlacements, neutralEventAttackBaseRules } from './ability/event-rule';
+import { activeExactEvents, ANGEL_HEART, ANGEL_GRANT, isActiveExactEvent } from './ability/event-reward-routing';
 import { coreEventRetainedAt } from './ability/event-core-retention';
 import { isActiveCardSource } from './core/card-source-state';
 import { createAiPublicMemory, HeuristicPolicy, type AiOwnCardFact, type AiPolicy, type AiSeatConfig } from './ai/index';
@@ -17,7 +17,8 @@ import { AMAKUSA_MANA_ABILITY, AMAKUSA_MANA_CANCEL, AMAKUSA_MANA_SELF, commitAma
 import { debitAmakusaVoluntaryEntry, quoteAmakusaVoluntaryEntry } from './ability/amakusa-voluntary-entry';
 import { sionMashStartingReplacement } from './ability/sion-mash-replacement';
 import { isFaceDownRemovedCard } from './schema/card';
-import {expireLocalizedMoonEvent} from './ability/moon-event-locality';
+import {currentMoonLocality,expireLocalizedMoonEvent} from './ability/moon-event-locality';
+import { activeMoonMerge } from './ability/moon-merge';
 import { civilizationRuin, civilizationRuins, hasCivilizationRuin } from './ability/altera-tear';
 import { announceEventPlacementReveal, offerUnresolvedJinAtSettlement } from './ability/interpreter';
 import { EVENT_PLACEMENT_REVEALED } from './ability/event-challenge';
@@ -34,6 +35,8 @@ import { isAcceptedSourceLocationBasicPowerAbility, SOURCE_LOCATION_BASE_POWER_A
 import { isAcceptedBattlePaidCostRefundAbility } from './ability/revealed-card-mechanics';
 import { isAcceptedSelfManaOverflowPowerCloseAbility } from './ability/mana-transaction-capability';
 import { isAcceptedSpendCounterIgnoreBattleLossAbility, isAcceptedPhysicalCardReplayGrowthAbility, isAcceptedDiscardBasicReplayCounterAbility, sourceReplayCostStep } from './ability/deck-recycle-replay-growth-capability';
+import { matchesCarmillaPresenceAttackPayment } from './ability/carmilla-native-bloodbath';
+import { committedPresencePowerRows } from './core/combat-resolver';
 import { projectHistoricalScoringPayload } from './core/scoring-resolver';
 import { dueRoundPlayBonuses } from './ability/round-play-bonus';
 import { dissolveTemporaryAttacks, validTemporaryAttackState, validRoundHandVisibilityState } from './ability/temporary-attacks';
@@ -45,7 +48,7 @@ import { movementLocks } from './ability/movement-locks';
 import {assignDeploymentTerrain,normalizeTerrainState,releaseTerrain} from './ability/terrain-state';
 import { resolveStandardRoundEnd, type StandardMatchOutcome } from './core/elimination-resolver';
 import {
-  advanceAbilityPhase, settleAdvanceEndLocationDiscards,
+  advanceAbilityPhase, calculateCardPower, settleAdvanceEndLocationDiscards,
   readSaberExcaliburVictory,
   takeDueVladDeployment,
   validVladDeploymentsForRestore,
@@ -1139,7 +1142,18 @@ function serializeObjectWithFragments(value: object, fragments: ReadonlyMap<unkn
 
 interface RestorePackMemo { verifiedPack?: unknown }
 
-/** Only called for the pinned pre-event-pool production pack compatibility check. */
+// Pair the authored identity with the exact serialized rules from each published pack.
+// This admits the pack shape only; current state, replay, and room checks still authenticate the snapshot.
+const historicalProductionRulesJsonHashes: ReadonlyMap<string, string> = new Map([
+  // dd8db6a6: before selectable event pools.
+  ['b5bc7f600b2903060ab037f9e9fb551c74a8b356b7e5884823b7f7889cf81478',
+    '579e4cb6b0a2958282e85dbd9c7943bf2585e29ea15957cb07fa3e381141d770'],
+  // a50c6d43 through cf5bfac3: identical 30-master production executable pack.
+  ['0a9ba8c8d5a4eca8cf8456c4fcbe01016110bf9aa2e4c5690f82cfe935990d5c',
+    '0f3599e0399390ec7b0bb1c4fc7fbbdf516b10a4e046d7c7672b6426c5da768a'],
+]);
+
+/** Only called for exact historical production pack verification. */
 function exactParsedPackJson(value: unknown): string | undefined {
   if (!isRestoreRecord(value)) return undefined;
   let exact = true;
@@ -1161,13 +1175,13 @@ function isRestoreAbilityPack(value: unknown, packKind: MatchSessionRestorePackK
     // Restore input cannot downgrade this boundary by deleting discriminator or integrity fields.
     try {
       if (packMemo?.verifiedPack !== undefined && deepEqualJsonValue(value, packMemo.verifiedPack)) return true;
-      // Exact pre-event-pool production pack shipped on dd8db6a6. Only the pinned
-      // bytes are admitted; state/log/replay signatures are still verified below.
-      const priorPack = isRestoreRecord(value) && value.definitionHash ===
-        'b5bc7f600b2903060ab037f9e9fb551c74a8b356b7e5884823b7f7889cf81478';
-      const priorJson = priorPack ? exactParsedPackJson(value) : undefined;
-      if (priorJson === undefined || sha256Hex(priorJson) !== '579e4cb6b0a2958282e85dbd9c7943bf2585e29ea15957cb07fa3e381141d770') {
+      const historicalJsonHash = isRestoreRecord(value) && typeof value.definitionHash === 'string'
+        ? historicalProductionRulesJsonHashes.get(value.definitionHash) : undefined;
+      if (historicalJsonHash === undefined) {
         assertExecutableCardPack(value, uncheckedContent);
+      } else {
+        const historicalJson = exactParsedPackJson(value);
+        if (historicalJson === undefined || sha256Hex(historicalJson) !== historicalJsonHash) return false;
       }
       // Cache only the last fully verified pack, never a claimed identity or a failed verification.
       if (packMemo) packMemo.verifiedPack = value;
@@ -1837,6 +1851,12 @@ function isRestoreGameState(value: unknown, packKind: MatchSessionRestorePackKin
   if (new Set(bloodbathWindows.map(window=>window.id)).size!==bloodbathWindows.length ||
       new Set(bloodbathWindows.map(window=>window.controllerId)).size!==bloodbathWindows.length ||
       !bloodbathWindows.every(window=>validCarmillaBloodbathWindow(bloodbathRestoreState,window))) return false;
+  const presenceFacts=bloodbathRestoreState.abilityRuntime?.pendingPresenceConcealmentDefeats ?? [];
+  for (const fact of presenceFacts.filter(f=>f.bloodbathPowerChange!==undefined)) {
+    const powers=committedPresencePowerRows(bloodbathRestoreState,fact.battlefieldId as LocationId);
+    if (!powers || !matchesCarmillaPresenceAttackPayment(bloodbathRestoreState,
+      presenceFacts.filter(f=>f.resultId===fact.resultId&&f.battlefieldId===fact.battlefieldId),powers)) return false;
+  }
   if (!validRoundHandVisibilityState(value as unknown as GameState) || !validReactionArmState(value as unknown as GameState)) return false;
   const restrictedPlays = (value as unknown as GameState).abilityRuntime?.restrictedActionTurnPlayByPlayer;
   if (restrictedPlays !== undefined) {
@@ -3893,6 +3913,83 @@ export class MatchSession {
     return cards;
   }
 
+  /** Recover only public, current-round placement receipts, even after the UI's
+   * rolling log scrolls. Live state vetoes stale receipts; it cannot supply one. */
+  private projectAiPublicDrive(match: MatchClientState, playerId: string): string | undefined {
+    if (activeMoonMerge(this.state) || currentMoonLocality(this.state) || match.phase !== 'action' || match.priorityPlayerId !== playerId ||
+        match.currentSituation?.id !== 'situation.calm_before_storm' ||
+        !match.view.cards.some(c => c.ownerPlayerId === playerId && c.definitionId === 'servant.okita.skill.sc-okita-2')) return;
+    const drive = 'event.midsummer.happy_drive', racer = 'event.midsummer.seaside_corner_racer';
+    const zone = match.zones.find(z => z.id === 'event_placements');
+    if (zone?.count !== 2 || zone.cardIds.length !== 2 ||
+        !zone.cardIds.includes(drive) || !zone.cardIds.includes(racer)) return;
+    const receipts = new Map<string, { locationId: string; instance: string }>();
+    for (let i = this.logs.length - 1, left = 320; i >= 0; i--) {
+      const entry = this.logs[i]!;
+      if (entry.round !== match.round) break;
+      if (--left < 0 || entry.id !== 'log:' + (i + 1)) return;
+      if (entry.type !== 'event_placed' && entry.type !== 'event_revealed') continue;
+      const publicPlacement = this.projectLogEntry(entry,playerId).payload?.placement as
+        { eventCardId?: string; ruleInstanceId?: string; locationId?: string; visibility?: { scope?: string } } | undefined;
+      if (publicPlacement?.visibility?.scope !== 'public') continue;
+      const { eventCardId:id, ruleInstanceId:instance, locationId } = publicPlacement;
+      if ((id !== drive && id !== racer) || receipts.has(id) ||
+          typeof instance !== 'string' || !instance || (locationId !== 'miyama_town' && locationId !== 'shinto')) return;
+      receipts.set(id, { locationId, instance });
+    }
+    const here = receipts.get(drive), other = receipts.get(racer);
+    if (!here || !other || here.locationId === other.locationId || here.instance === other.instance ||
+        this.state.eventPlacements.length !== 2) return;
+    for (const [id,receipt] of receipts) {
+      const current = this.state.eventPlacements.filter(p => p.visibility.scope === 'public' &&
+          p.ruleInstanceId === receipt.instance && p.locationId === receipt.locationId &&
+          isActiveExactEvent(this.state,p,id));
+      if (current.length !== 1 || activeExactEvents(this.state,current[0]!.locationId,id)[0] !== current[0]) return;
+    }
+    return here.locationId;
+  }
+
+  // An old round-start notice may be outside the current 80-entry viewer view.
+  // Use only a re-projected *public* announcement and verify the same live entity.
+  private projectAiPublicHowl(match: MatchClientState, playerId: string) {
+    const {view}=match;
+    const loc=view.players.find(p=>p.id===playerId)?.locationId;
+    const key='event.witch_on_the_holy_night.howl_at_moon';
+    if ((loc!=='miyama_town'&&loc!=='shinto') || !match.publicRouteFacts?.locations[loc] ||
+        match.publicRouteFacts.locations[loc]?.eventVpIncomplete || view.phase!=='action' ||
+        view.actionTurn?.regularPlay!=='pending' || view.actionTurn.movement==='pending' ||
+        view.pendingDecision || view.responseWindow ||
+        !view.cards.some(c=>c.ownerPlayerId===playerId && c.controllerPlayerId===playerId &&
+          c.zone==='skill' && c.definitionId==='servant.gil.skill.sc-gil-np') ||
+        !match.zones.some(z=>z.id==='event_placements'&&z.cardIds.includes(key))) return;
+    let announced: string | undefined;
+    for (let i=this.logs.length-1;i>=0;i--){
+      const row=this.logs[i]!;
+      if (row.round<view.round) break;
+      if (i<this.logs.length-320 || row.round!==view.round || row.id!=='log:'+(i+1)) return;
+      if (row.type!=='event_placed'&&row.type!=='event_revealed') continue;
+      const p=this.projectLogEntry(row,playerId).payload?.placement as Partial<GameState['eventPlacements'][number]>|undefined;
+      if (p?.eventCardId!==key || p.visibility?.scope!=='public') continue;
+      if (announced || !p.ruleInstanceId || p.locationId!==loc ||
+          (row.type==='event_placed'&&row.message!==loc+':'+key) ||
+          (row.type==='event_revealed'&&row.payload?.locationId!==loc)) return;
+      announced=p.ruleInstanceId;
+    }
+    if (!announced) return;
+    const live=this.state.eventPlacements.filter(p=>p.visibility.scope==='public'&&p.eventCardId===key);
+    const p=live[0];
+    if (live.length!==1 || !p || p.ruleInstanceId!==announced || p.locationId!==loc ||
+        p.ruleControllerPlayerId || !isActiveExactEvent(this.state,p,key)) return;
+    const rules=neutralEventAttackBaseRules(this.state,loc);
+    const rule=rules[0];
+    if (rules.length!==1 || rule?.op!=='highest_printed_double' || rule.id!==key+'.native-base-layer.modifier') return;
+    const doubled=view.cards.filter(c=>c.zone==='attack_area'&&c.publiclyVisible&&!c.faceDown&&!c.temporaryAttack&&
+      view.players.some(q=>q.locationId===loc&&q.id===c.controllerPlayerId)&&isActiveCardSource(this.state,c.instanceId)&&
+      calculateCardPower(this.state,c.instanceId,0,loc).lines.some(line=>line.label===rule.id))
+      .map(c=>c.instanceId);
+    if(doubled.length) return {locationId:loc,doubled};
+  }
+
   private executeProjectedAiDecision(playerId:string, allowHuman=false): AiStepResult {
     const player=this.state.players.find(p=>p.id===playerId && p.status==='active');
     if(!player)return {acted:false,pauseReason:'no_legal_action'};
@@ -3918,13 +4015,17 @@ export class MatchSession {
       ? orderedRoundPlayers(this.state) : [];
     const orderIndex=order.findIndex(p=>p.id===playerId);
     const laterActionPlayerIds=orderIndex<0 ? undefined : order.slice(orderIndex+1).map(p=>p.id);
+    const publicDriveLocation = laterActionPlayerIds?.length === 0 ? this.projectAiPublicDrive(matchView,playerId) : undefined;
+    const publicHowl=laterActionPlayerIds?.length===0?this.projectAiPublicHowl(matchView,playerId):undefined;
     let decision: ReturnType<AiPolicy['decide']>;
     try { decision=policy.decide({playerId,seat:player.seat,seed:this.seed,view,matchView,
       // The UI transport strips visibility. Build the aggregate before redaction;
       // the policy gets only per-seat counts of public plays, not raw events.
       memory:createAiPublicMemory({recentVisualEvents:this.visualEvents}),ownCardFacts:this.projectAiOwnCardFacts(view,playerId),
       config:this.getAiSeatConfig(playerId),optionalActionsRemaining,
+      ...(publicDriveLocation ? {publicDriveLocation} : {}),
       ...(laterActionPlayerIds ? {laterActionPlayerIds} : {}),
+      ...(publicHowl ? {publicHowl} : {}),
       ...(phase==='advance' && view.legalActions.some(a=>a.type==='deploy_player' && a.locationId==='magic_workshop')
         ? {workshopTerritorySources:this.countAiWorkshopTerritorySources(view,playerId)} : {}),
       ...(settledResponseWindowId ? { settledResponseWindowId } : {}),...(rulerSeals?{rulerSeals}:{})}); }

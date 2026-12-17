@@ -145,18 +145,18 @@ describe('MatchSession semi-auto runtime', () => {
       .sort();
 
     expect(ids).toEqual([
+      'card.cardb1',
+      'card.cardb3',
+      'card.cardq1',
+      'card.cardq2',
       'card.cardq2',
       'card.cardq3',
-      'card.cardq3',
-      'card.cardq4',
-      'basic.luck',
-      'card.carda2',
+      'card.carda1',
+      'card.carda3',
       'card.carda4',
-      'card.carda5',
+      'basic.luck',
       'basic.preparation',
       'basic.preparation',
-      'card.cardb2',
-      'card.cardb4',
     ].sort());
   });
 

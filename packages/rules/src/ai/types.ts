@@ -80,6 +80,10 @@ export interface AiDecisionInput {
   readonly optionalActionsRemaining?: number;
   /** Public active seat order after this actor in the normal action phase. */
   readonly laterActionPlayerIds?: readonly string[];
+  /** Verified public placement, not a private location or a card instance. */
+  readonly publicDriveLocation?: string;
+  /** Active, announced same-field Howl and only already-visible affected attacks. */
+  readonly publicHowl?: {readonly locationId:string;readonly doubled:readonly string[]};
   /** The matched own response is open, but its current battlefield already settled. */
   readonly settledResponseWindowId?: string;
   /** Native menus only, for the deciding seat; never contains another seat's card choices. */

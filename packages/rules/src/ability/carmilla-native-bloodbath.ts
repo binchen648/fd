@@ -1,5 +1,5 @@
 import type { GameState } from '../schema/game';
-import type { AuthoringAbility, EffectContext, ResponseWindow, SafeEvent } from './types';
+import type { AuthoringAbility, EffectContext, PendingPresenceConcealmentDefeat, ResponseWindow, SafeEvent } from './types';
 import { hasEffectDefeat, immuneToEffectDefeat } from './effect-defeat';
 import { isActiveCardSource } from '../core/card-source-state';
 import { hostOperations } from './types';
@@ -50,7 +50,9 @@ function factFor(s:GameState, actor:string, ordinal:number) {
   return fact;
 }
 
+const CORDAY_NATIVE_SOURCE = 'servant.corday.skill.sc-corday-1';
 const PRESENCE_PRODUCERS = new Map([
+  [CORDAY_NATIVE_SOURCE,'sc-corday-1.presence-concealment'],
   ['servant.hassan.skill.sc-hassan-1','sc-hassan-1.presence-concealment'],
   ['servant.stheno.skill.sc-stheno-1','sc-stheno-1.presence-concealment'],
 ]);
@@ -59,6 +61,9 @@ function nativePresenceProducer(s:GameState, producerId:string) {
   const source=s.cards.find(card=>card.instanceId===producerId);
   const abilityId=source && PRESENCE_PRODUCERS.get(source.definitionId);
   if (!source || !abilityId || source.generatedBy!==undefined || s.abilityRuntime?.cardState[producerId]?.temporaryAttack) return;
+  // The new producer qualifies only as the controlled, originally dealt physical skill.
+  if (source.definitionId===CORDAY_NATIVE_SOURCE && (source.controllerPlayerId!==source.ownerPlayerId ||
+      source.instanceId!==source.ownerPlayerId+'-'+CORDAY_NATIVE_SOURCE)) return;
   return s.abilityRuntime?.pack.cards[source.definitionId]?.abilities.some(a=>a.id===abilityId &&
     a.kind==='optional_trigger' && a.activation.trigger==='after_battle_power_calculated' &&
     a.effects.length===1 && a.effects[0]?.type==='defeat_highest_power_opponents') ? {abilityId,source} : undefined;
@@ -145,6 +150,63 @@ function canonicalBloodbathPayment(s:GameState,event:SafeEvent,actor:string,roun
   if (!Number.isSafeInteger(ordinal) || ordinal<1 || details.ordinal!==String(ordinal) || source?.zone!=='removed_from_game' ||
       source.visibility.scope!=='public' || event.triggerEventId!==responseId(round,ordinal,source.instanceId,event.resultId!==undefined)) return;
   return {details,ordinal,source};
+}
+
+type PowerRows = ReadonlyArray<readonly [string,number]>;
+
+export function matchesFrozenPresencePower(fact: PendingPresenceConcealmentDefeat, rows: PowerRows): boolean {
+  return fact.participantIds.length === rows.length &&
+    rows.every(([id,power],i)=>fact.participantIds[i]===id && fact.participantPowers[id]===power);
+}
+
+/** Capture the authorized source before removal, not a reconstructed public payment log. */
+export function beginCarmillaPresenceAttackPayment(s:GameState,w:ResponseWindow) {
+  const {resultId,lossOrdinal,battlefieldId}=w.event;
+  const source=s.cards.find(c=>c.instanceId===w.choices[0]?.cardInstanceId);
+  if (!resultId || !lossOrdinal || !battlefieldId || !source || source.zone!=='attack_area' ||
+      source.instanceId!==w.controllerId+'-'+BLOODSUCK || source.visibility.scope!=='public' ||
+      s.abilityRuntime?.cardState[source.instanceId]?.faceDown!==false ||
+      !isActiveCardSource(s,source.instanceId)) return;
+  const fact=presenceFactFor(s,w.controllerId,lossOrdinal,resultId);
+  return fact?.battlefieldId===battlefieldId && !fact.bloodbathPowerChange ? fact : undefined;
+}
+
+function samePresenceMembers(fact:PendingPresenceConcealmentDefeat, rows:PowerRows): boolean {
+  return rows.length===fact.participantIds.length &&
+    new Set(rows.map(([id])=>id)).size===rows.length &&
+    rows.every(([id,power])=>fact.participantIds.includes(id) && Number.isFinite(power));
+}
+
+export function rememberCarmillaPresenceAttackPayment(s:GameState,fact:PendingPresenceConcealmentDefeat,
+  before:PowerRows,after:PowerRows,payment:SafeEvent): void {
+  const payer=payment.playerId, sourceId=payment.sourceCardId, windowId=payment.triggerEventId;
+  if (!payer || sourceId!==payer+'-'+BLOODSUCK || !windowId || fact.bloodbathPowerChange ||
+      !matchesFrozenPresencePower(fact,before) || matchesFrozenPresencePower(fact,after) || !samePresenceMembers(fact,after) ||
+      presenceFactFor(s,payer,Number(payment.details?.ordinal),fact.resultId)!==fact ||
+      !validCarmillaBloodbathReceipt(s,payment,payer,s.round.roundNumber)) return;
+  fact.bloodbathPowerChange={windowId,playerId:payer,cardInstanceId:sourceId,powers:after.map(([id,power])=>[id,power])};
+}
+
+/**
+ * A payment can change settlement power, never the frozen eligibility or
+ * targets. The pending fact is covered by the session/checkpoint signature.
+ */
+export function matchesCarmillaPresenceAttackPayment(s:GameState,facts:PendingPresenceConcealmentDefeat[],rows:PowerRows): boolean {
+  const adjusted=facts.filter(f=>f.bloodbathPowerChange!==undefined);
+  if (adjusted.length!==1) return false;
+  const fact=adjusted[0]!, proof=fact.bloodbathPowerChange;
+  if (!proof || Object.keys(proof).length!==4 || typeof proof.playerId!=='string' ||
+      proof.cardInstanceId!==proof.playerId+'-'+BLOODSUCK || typeof proof.windowId!=='string' ||
+      !Array.isArray(proof.powers) || !proof.powers.every(row=>Array.isArray(row)&&row.length===2) ||
+      !samePresenceMembers(fact,proof.powers) || matchesFrozenPresencePower(fact,proof.powers) ||
+      proof.powers.length!==rows.length || !proof.powers.every(([id,power],i)=>rows[i]?.[0]===id&&rows[i]?.[1]===power) ||
+      !facts.every(base=>matchesFrozenPresencePower(base,fact.participantIds.map(id=>[id,fact.participantPowers[id]!])))) return false;
+  const round=s.round.roundNumber;
+  const record=s.abilityRuntime?.events.filter(e=>e.type==='carmilla_bloodbath_paid'&&e.triggerEventId===proof.windowId) ?? [];
+  return record.length===1 && record[0]!.sourceCardId===proof.cardInstanceId &&
+    presenceFactFor(s,proof.playerId,Number(record[0]!.details?.ordinal),fact.resultId)===fact &&
+    s.abilityRuntime?.effectDefeatImmunityRoundByPlayer?.[proof.playerId]===round &&
+    validCarmillaBloodbathReceipt(s,record[0]!,proof.playerId,round);
 }
 
 export function validCarmillaBloodbathReceipt(s:GameState,event:SafeEvent,actor:string,round:number): boolean {

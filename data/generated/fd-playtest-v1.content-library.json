@@ -912,6 +912,12 @@
           {
             "entryType": "basic",
             "attribute": "strength",
+            "printedValue": 1,
+            "copies": 1
+          },
+          {
+            "entryType": "basic",
+            "attribute": "strength",
             "printedValue": 2,
             "copies": 1
           },
@@ -929,8 +935,8 @@
           },
           {
             "entryType": "basic",
-            "attribute": "strength",
-            "printedValue": 5,
+            "attribute": "agility",
+            "printedValue": 1,
             "copies": 1
           },
           {
@@ -943,18 +949,12 @@
             "entryType": "basic",
             "attribute": "agility",
             "printedValue": 3,
-            "copies": 1
-          },
-          {
-            "entryType": "basic",
-            "attribute": "agility",
-            "printedValue": 4,
             "copies": 2
           },
           {
             "entryType": "basic",
             "attribute": "agility",
-            "printedValue": 5,
+            "printedValue": 4,
             "copies": 1
           },
           {
@@ -1659,6 +1659,12 @@
           {
             "entryType": "basic",
             "attribute": "strength",
+            "printedValue": 1,
+            "copies": 1
+          },
+          {
+            "entryType": "basic",
+            "attribute": "strength",
             "printedValue": 2,
             "copies": 1
           },
@@ -1672,30 +1678,24 @@
             "entryType": "basic",
             "attribute": "strength",
             "printedValue": 4,
-            "copies": 1
-          },
-          {
-            "entryType": "basic",
-            "attribute": "strength",
-            "printedValue": 5,
             "copies": 3
           },
           {
             "entryType": "basic",
             "attribute": "agility",
-            "printedValue": 2,
+            "printedValue": 1,
             "copies": 1
           },
           {
             "entryType": "basic",
             "attribute": "magecraft",
-            "printedValue": 2,
+            "printedValue": 1,
             "copies": 2
           },
           {
             "entryType": "basic",
             "attribute": "magecraft",
-            "printedValue": 3,
+            "printedValue": 2,
             "copies": 1
           },
           {
@@ -1748,20 +1748,26 @@
           {
             "entryType": "basic",
             "attribute": "agility",
-            "printedValue": 2,
+            "printedValue": 1,
             "copies": 2
           },
           {
             "entryType": "basic",
             "attribute": "agility",
-            "printedValue": 3,
+            "printedValue": 2,
+            "copies": 1
+          },
+          {
+            "entryType": "basic",
+            "attribute": "magecraft",
+            "printedValue": 1,
             "copies": 1
           },
           {
             "entryType": "basic",
             "attribute": "magecraft",
             "printedValue": 2,
-            "copies": 1
+            "copies": 2
           },
           {
             "entryType": "basic",
@@ -1773,12 +1779,6 @@
             "entryType": "basic",
             "attribute": "magecraft",
             "printedValue": 4,
-            "copies": 2
-          },
-          {
-            "entryType": "basic",
-            "attribute": "magecraft",
-            "printedValue": 5,
             "copies": 1
           },
           {
@@ -3463,37 +3463,37 @@
           {
             "entryType": "basic",
             "attribute": "strength",
-            "printedValue": 2,
+            "printedValue": 1,
             "copies": 1
           },
           {
             "entryType": "basic",
             "attribute": "strength",
-            "printedValue": 3,
+            "printedValue": 2,
             "copies": 2
+          },
+          {
+            "entryType": "basic",
+            "attribute": "agility",
+            "printedValue": 1,
+            "copies": 1
           },
           {
             "entryType": "basic",
             "attribute": "agility",
             "printedValue": 2,
-            "copies": 1
-          },
-          {
-            "entryType": "basic",
-            "attribute": "agility",
-            "printedValue": 3,
             "copies": 2
           },
           {
             "entryType": "basic",
             "attribute": "agility",
-            "printedValue": 4,
+            "printedValue": 3,
             "copies": 1
           },
           {
             "entryType": "basic",
             "attribute": "agility",
-            "printedValue": 5,
+            "printedValue": 4,
             "copies": 1
           },
           {
@@ -3825,49 +3825,49 @@
           {
             "entryType": "basic",
             "attribute": "strength",
-            "printedValue": 2,
+            "printedValue": 1,
             "copies": 1
           },
           {
             "entryType": "basic",
             "attribute": "strength",
-            "printedValue": 4,
+            "printedValue": 3,
+            "copies": 1
+          },
+          {
+            "entryType": "basic",
+            "attribute": "agility",
+            "printedValue": 1,
             "copies": 1
           },
           {
             "entryType": "basic",
             "attribute": "agility",
             "printedValue": 2,
-            "copies": 1
-          },
-          {
-            "entryType": "basic",
-            "attribute": "agility",
-            "printedValue": 3,
             "copies": 2
           },
           {
             "entryType": "basic",
             "attribute": "agility",
+            "printedValue": 3,
+            "copies": 1
+          },
+          {
+            "entryType": "basic",
+            "attribute": "magecraft",
+            "printedValue": 1,
+            "copies": 1
+          },
+          {
+            "entryType": "basic",
+            "attribute": "magecraft",
+            "printedValue": 3,
+            "copies": 1
+          },
+          {
+            "entryType": "basic",
+            "attribute": "magecraft",
             "printedValue": 4,
-            "copies": 1
-          },
-          {
-            "entryType": "basic",
-            "attribute": "magecraft",
-            "printedValue": 2,
-            "copies": 1
-          },
-          {
-            "entryType": "basic",
-            "attribute": "magecraft",
-            "printedValue": 4,
-            "copies": 1
-          },
-          {
-            "entryType": "basic",
-            "attribute": "magecraft",
-            "printedValue": 5,
             "copies": 1
           },
           {
@@ -9289,6 +9289,12 @@
           {
             "entryType": "basic",
             "attribute": "strength",
+            "printedValue": 2,
+            "copies": 1
+          },
+          {
+            "entryType": "basic",
+            "attribute": "strength",
             "printedValue": 3,
             "copies": 1
           },
@@ -9296,12 +9302,12 @@
             "entryType": "basic",
             "attribute": "strength",
             "printedValue": 4,
-            "copies": 1
+            "copies": 2
           },
           {
             "entryType": "basic",
-            "attribute": "strength",
-            "printedValue": 5,
+            "attribute": "agility",
+            "printedValue": 1,
             "copies": 2
           },
           {
@@ -9314,12 +9320,6 @@
             "entryType": "basic",
             "attribute": "agility",
             "printedValue": 3,
-            "copies": 2
-          },
-          {
-            "entryType": "basic",
-            "attribute": "agility",
-            "printedValue": 4,
             "copies": 1
           },
           {
@@ -88730,7 +88730,7 @@
       "basic.strength.1": {
         "id": "basic.strength.1",
         "name": "力量攻击1",
-        "cardType": "basic_attack",
+        "cardType": "servant_deck_card",
         "cardFace": {
           "typeLabel": "力量",
           "attributes": [
@@ -88840,7 +88840,7 @@
       "basic.agility.1": {
         "id": "basic.agility.1",
         "name": "敏捷攻击1",
-        "cardType": "basic_attack",
+        "cardType": "servant_deck_card",
         "cardFace": {
           "typeLabel": "敏捷",
           "attributes": [
@@ -88950,7 +88950,7 @@
       "basic.magecraft.1": {
         "id": "basic.magecraft.1",
         "name": "魔术攻击1",
-        "cardType": "basic_attack",
+        "cardType": "servant_deck_card",
         "cardFace": {
           "typeLabel": "魔术",
           "attributes": [
@@ -89148,7 +89148,7 @@
       "card.carda5": {
         "id": "card.carda5",
         "name": "魔术攻击7",
-        "cardType": "basic_attack",
+        "cardType": "servant_deck_card",
         "cardFace": {
           "typeLabel": "魔术",
           "attributes": [
@@ -89258,7 +89258,7 @@
       "card.cardb5": {
         "id": "card.cardb5",
         "name": "力量攻击7",
-        "cardType": "basic_attack",
+        "cardType": "servant_deck_card",
         "cardFace": {
           "typeLabel": "力量",
           "attributes": [
@@ -89280,7 +89280,7 @@
       "card.cardb6": {
         "id": "card.cardb6",
         "name": "力量攻击9",
-        "cardType": "basic_attack",
+        "cardType": "servant_deck_card",
         "cardFace": {
           "typeLabel": "力量",
           "attributes": [
@@ -89390,7 +89390,7 @@
       "card.cardq5": {
         "id": "card.cardq5",
         "name": "敏捷攻击7",
-        "cardType": "basic_attack",
+        "cardType": "servant_deck_card",
         "cardFace": {
           "typeLabel": "迅捷",
           "attributes": [
@@ -102130,85 +102130,85 @@
     },
     "decks": {
       "servant.artoriac": [
+        "card.cardq1",
+        "card.cardq1",
         "card.cardq2",
-        "card.cardq2",
-        "card.cardq3",
+        "card.carda1",
+        "card.carda2",
         "card.carda2",
         "card.carda3",
         "card.carda3",
         "card.carda4",
-        "card.carda4",
-        "card.carda5",
         "servant.artoriac.skill.sc-artoriac-4",
         "servant.artoriac.skill.sc-artoriac-5",
         "servant.artoriac.skill.sc-artoriac-6"
       ],
       "servant.drake": [
+        "card.cardb1",
         "card.cardb2",
-        "card.cardb3",
-        "card.cardb3",
+        "card.cardb2",
+        "card.cardq1",
+        "card.cardq2",
         "card.cardq2",
         "card.cardq3",
-        "card.cardq3",
         "card.cardq4",
-        "card.cardq5",
         "basic.luck",
         "basic.surveil",
         "basic.surveil",
         "basic.surveil"
       ],
       "servant.achilles": [
+        "card.cardb1",
         "card.cardb2",
         "card.cardb3",
         "card.cardb4",
-        "card.cardb5",
+        "card.cardq1",
         "card.cardq2",
         "card.cardq3",
+        "card.cardq3",
         "card.cardq4",
-        "card.cardq4",
-        "card.cardq5",
         "basic.luck",
         "basic.surveil",
         "basic.surveil"
       ],
       "servant.artoria-alt": [
+        "card.cardb1",
         "card.cardb2",
         "card.cardb3",
         "card.cardb4",
-        "card.cardb5",
-        "card.cardb5",
-        "card.cardb5",
-        "card.cardq2",
+        "card.cardb4",
+        "card.cardb4",
+        "card.cardq1",
+        "card.carda1",
+        "card.carda1",
         "card.carda2",
-        "card.carda2",
-        "card.carda3",
         "basic.luck",
         "basic.surveil"
       ],
       "servant.ereshkigal": [
-        "card.cardb2",
-        "card.cardb4",
+        "card.cardb1",
+        "card.cardb3",
+        "card.cardq1",
+        "card.cardq2",
         "card.cardq2",
         "card.cardq3",
-        "card.cardq3",
-        "card.cardq4",
-        "card.carda2",
+        "card.carda1",
+        "card.carda3",
         "card.carda4",
-        "card.carda5",
         "basic.luck",
         "basic.preparation",
         "basic.preparation"
       ],
       "servant.tomoe": [
+        "card.cardb2",
         "card.cardb3",
         "card.cardb4",
-        "card.cardb5",
-        "card.cardb5",
+        "card.cardb4",
+        "card.cardq1",
+        "card.cardq1",
         "card.cardq2",
         "card.cardq2",
         "card.cardq3",
-        "card.cardq3",
-        "card.cardq4",
         "basic.luck",
         "basic.surveil",
         "basic.preparation"
@@ -103588,11 +103588,11 @@
       "master.alice": "master.alice.command-spell",
       "master.sion": "master.sion.command-spell"
     },
-    "definitionHash": "0a9ba8c8d5a4eca8cf8456c4fcbe01016110bf9aa2e4c5690f82cfe935990d5c",
+    "definitionHash": "1197478e7b95efc1ef8274098fc4e04c22e199c893c8855ff211fb5998fa3c47",
     "contentIdentity": {
       "packId": "fd-playtest-v1",
       "version": 1,
-      "definitionHash": "0a9ba8c8d5a4eca8cf8456c4fcbe01016110bf9aa2e4c5690f82cfe935990d5c"
+      "definitionHash": "1197478e7b95efc1ef8274098fc4e04c22e199c893c8855ff211fb5998fa3c47"
     },
     "sourceMap": {
       "master.kayneth.skill.double-master": {

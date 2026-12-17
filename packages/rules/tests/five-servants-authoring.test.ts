@@ -155,14 +155,14 @@ describe('five servant authoring archives', () => {
   it('keeps Ereshkigal deck aligned with the reviewed overview card', () => {
     const raw = archive('data/authoring/servants/servant.ereshkigal.json');
     expect(raw.deck.map((entry: any) => [entry.cardId, entry.count ?? 1])).toEqual([
-      ['card.cardb2', 1],
-      ['card.cardb4', 1],
-      ['card.cardq2', 1],
-      ['card.cardq3', 2],
-      ['card.cardq4', 1],
-      ['card.carda2', 1],
+      ['card.cardb1', 1],
+      ['card.cardb3', 1],
+      ['card.cardq1', 1],
+      ['card.cardq2', 2],
+      ['card.cardq3', 1],
+      ['card.carda1', 1],
+      ['card.carda3', 1],
       ['card.carda4', 1],
-      ['card.carda5', 1],
       ['card.cardluck', 1],
       ['card.cardpreparation', 2],
     ]);
