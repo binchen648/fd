@@ -15,7 +15,6 @@ html:has(.v3-table-root[data-log]) {
   --table-tools: 30px;
   --table-rail: var(--v3-log-w);
   --table-gutter: var(--v3-row-gap);
-  /* Keep the right rail reserved when the decision console auto-opens or closes. */
   grid-template-columns: minmax(0, 1fr) var(--table-rail);
   column-gap: var(--table-gutter);
   background:
@@ -23,6 +22,7 @@ html:has(.v3-table-root[data-log]) {
     linear-gradient(#080d17, #0e1524 60%, #070b12);
   font-variant-numeric: tabular-nums;
 }
+.v3-table-root[data-log="closed"] { --table-rail: 0px; --table-gutter: 0px }
 .v3-table-root[data-log] .v3-top-bar,
 .v3-table-root[data-log] .v3-bottom-dock { grid-column: 1 / -1 }
 .v3-table-root[data-log] .v3-top-bar {
@@ -38,16 +38,19 @@ html:has(.v3-table-root[data-log]) {
   gap: var(--v3-row-gap);
 }
 .v3-table-root[data-log] .v3-stage-status {
-  /* Dynamic broadcasts and interaction strips share a bounded area, not the map height. */
-  flex: 0 0 clamp(112px, 15dvh, 146px);
+  /* An idle message area must not reserve a strip above the battlefield. */
+  flex: 0 0 auto;
   min-height: 0;
-  display: grid;
-  grid-template-rows: 44px minmax(0, 1fr);
+  display: flex;
+  flex-direction: column;
   gap: 4px;
 }
+.v3-table-root[data-log] .v3-stage-status:not(:has(> :not(:empty))),
+.v3-table-root[data-log] .v3-stage-status > :empty { display: none }
 /* Keep the situation tooltip outside the scrollport so it can open over the stage. */
 .v3-table-root[data-log] .v3-stage-messages {
   min-height: 0;
+  max-height: clamp(64px, 10dvh, 102px);
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-gutter: stable;
