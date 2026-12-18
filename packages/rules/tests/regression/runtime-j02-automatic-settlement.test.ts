@@ -293,3 +293,26 @@ it('publishes Barghest’s native action-opening draw without leaking the two dr
   const watcher=JSON.stringify(facts(session,'spectator:j02'));
   for(const card of after) expect(watcher).not.toContain(card.instanceId);
 });
+
+it('backfills only the projected workshop fact after the legacy log leaves the recent window', () => {
+  const { session, state, fixture } = setup();
+  const player = state.players[0]!;
+  player.mana = 11;
+  player.locationId = 'magic_workshop';
+  fixture.applyDeploymentLocationReward(player.id, 'magic_workshop', 0);
+  const legacy = session.logs.findLast(row => row.type === 'workshop_deployment_mana_awarded')!;
+  const expected = facts(session, 'spectator:j02').find(row => row.id === legacy.id + ':auto:0');
+  expect(expected).toMatchObject({ change: { kind:'resource', resource:'mana', delta:1 } });
+  for (let i = 0; i < 80; i++) {
+    session.logs.push({ id:'log:'+(session.logs.length+1), round:legacy.round, phase:legacy.phase,
+      type:'paused', message:'human_input' });
+  }
+  const restored = restoreMatchSession(session.serializeSession());
+  expect(restored.logs.find(row => row.id === legacy.id)).toEqual(legacy);
+  for (const viewer of [player.id, state.players[1]!.id, 'spectator:j02']) {
+    expect(restored.projectToClientState(viewer).logs.find(row => row.id === legacy.id)).toEqual({
+      id:legacy.id, round:legacy.round, phase:legacy.phase, type:'automatic_settlement', message:'deployment',
+      payload:{automaticFacts:[expected]},
+    });
+  }
+});

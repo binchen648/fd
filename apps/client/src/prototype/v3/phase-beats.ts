@@ -95,7 +95,8 @@ export function readBeats(match:MatchClientState, logs:readonly Receipt[], label
           art:resolveCardImageUrl({definitionId:s.id,cardType:'situation'}),
         });
         const effects=s.effects.filter(e=>e.sourceId===s.id&&e.status!=='pending'&&e.kind!=='resource').map(e=>e.label);
-        if(effects.length)add('effects','局势规则 · '+s.name,effects.join(' · '),1500);
+        const description=s.rulesText?.trim() || effects.join(' · ');
+        if(description)add('effects','局势规则 · '+s.name,description,1500);
       }
       for(const row of automaticByReceipt.get(log.id) ?? []){
         add('action','自动结算',journalSpeech([row]),1150,{id:row.id+':automatic',player:row.actorPlayerId});

@@ -5324,7 +5324,7 @@ export class MatchSession {
     const minRound=this.state.round.roundNumber-2;
     const tableKinds=new Set(['battle_resolved','battle_scored','recon_reward_scored','event_placed','event_revealed',
       'situation_applied','player_deployed','deployment_bid_paid','nitocris_event_buried','reaction_counter_changed',
-      'automatic_settlement','workshop_deployment_mana_awarded','cards_drawn','round_cards_discarded','standard_round_end_resolved']);
+      'automatic_settlement','cards_drawn','round_cards_discarded','standard_round_end_resolved']);
     const first=Math.max(0,this.logs.length-lastRaw.length-4096);
     for (let i=this.logs.length-lastRaw.length-1;i>=first&&backfill.length<120;i--) {
       const entry=this.logs[i]!;
@@ -5336,6 +5336,16 @@ export class MatchSession {
         )) {
         // Never bring back historical raw command arguments or private event payloads.
         backfill.push({...entry,payload:{tableJournal:entry.payload && this.sharedTableJournal(entry.payload),ownerTableJournal:ownerHistory}});
+        continue;
+      }
+      if (entry.type==='workshop_deployment_mana_awarded') {
+        // Keep the legacy log for signed restore and occupancy; backfill only the public receipt.
+        const facts=projectAutomaticFacts(entry.payload?.automaticReceipts,viewerId,entry.id)
+          ?.filter(fact=>fact.audience==='public');
+        if (facts?.length) {
+          const {id,round,phase}=entry;
+          backfill.push({id,round,phase,type:'automatic_settlement',message:'deployment',payload:{automaticFacts:facts}});
+        }
         continue;
       }
       if (!tableKinds.has(entry.type)) continue;
