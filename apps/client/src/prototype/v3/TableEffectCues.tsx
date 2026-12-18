@@ -68,7 +68,7 @@ export function TableEffectCues({outcomes,cards,speed,viewerPlayerId}: {
     const now=performance.now();
     for (const [id,position] of departed.current) if (position.until < now || publicRects.has(id)) departed.current.delete(id);
     for (const [id,rect] of previous.current) if (!publicRects.has(id)) departed.current.set(id,{rect,until:now+1200});
-    const targets = exactEffectHits(outcomes,cards,departed.current,viewerPlayerId).flatMap(hit=>{
+    const measureHits = () => exactEffectHits(outcomes,cards,departed.current,viewerPlayerId).flatMap(hit=>{
       const attr = hit.kind === 'card' ? 'data-card-id' : hit.kind === 'player' ? 'data-vfx-anchor' : 'data-location-id';
       const value = hit.kind === 'player' ? 'player:' + hit.id : hit.id;
       const mayResolveMountedFace = hit.kind !== 'card' || visibleEffectFace(cards.get(hit.id), viewerPlayerId);
@@ -79,12 +79,17 @@ export function TableEffectCues({outcomes,cards,speed,viewerPlayerId}: {
       return rect ? [{...hit,rect}] : [];
     });
     previous.current = publicRects;
-    setHits(targets);
-    // Do not leave a highlight floating over the wrong card after a layout or scroll change.
-    const clear = ()=>{previous.current.clear();departed.current.clear();setHits([]);};
-    window.addEventListener('resize',clear);
-    window.addEventListener('scroll',clear,true);
-    return ()=>{window.removeEventListener('resize',clear);window.removeEventListener('scroll',clear,true);};
+    setHits(measureHits());
+    const refreshAnchors = () => {
+      // Cached positions of departed cards are not valid after geometry changes.
+      // Mounted anchors can be measured again without cancelling the live receipt.
+      previous.current.clear();
+      departed.current.clear();
+      if (outcomes.length) setHits(measureHits());
+    };
+    window.addEventListener('resize',refreshAnchors);
+    window.addEventListener('scroll',refreshAnchors,true);
+    return ()=>{window.removeEventListener('resize',refreshAnchors);window.removeEventListener('scroll',refreshAnchors,true);};
   },[outcomes,cards,speed,viewerPlayerId]);
   return <div className="chain-exact-cues" aria-hidden="true">{hits.map(({key,kind,tone,outcome,rect})=>
     <i key={outcomes[0]?.eventId+key} className="chain-exact-hit" data-hit-kind={kind} data-hit-tone={tone} data-hit-outcome={outcome}
