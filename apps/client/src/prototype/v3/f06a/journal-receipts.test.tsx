@@ -369,3 +369,12 @@ it('keeps the journal view generation for ordinary appends, not for replay or vi
   const other=retainJournal(restored,'room:viewer-b',{...match([action,power,restart],12),round:1},ctx);
   expect(other.generation).toBeGreaterThan(restored.generation);
 });
+it('renders the committed public source after its face leaves view, keeping each affected balance ordered once',()=>{
+  const log=entry('receipt:gate','dispatch_ok',{tableJournal:[{kind:'resolution',actor:'p1',source:'gone',
+    publicSourceName:'Gate of Skye',players:['p2','p1'],outcome:'applied',deltas:[
+      {player:'p2',resource:'mana',amount:-3},{player:'p1',resource:'mana',amount:3}]}]});
+  const rows=read(log,log);
+  expect(rows).toHaveLength(1);
+  expect(rows[0]!.message).toMatch(/Gate of Skye.*-3.*\+3/);
+  expect(rows[0]!.sourceCard).toBeUndefined();
+});

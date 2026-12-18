@@ -179,7 +179,10 @@ export function journalRows(log: MatchSessionLogEntry, ctx: JournalContext): Row
       }
       const sourceCard = publicFace(ctx,f.source);
       const played = kind === 'play';
-      const name = sourceCard ? '《'+sourceCard.name+'》' : played ? '一张牌' : '能力';
+      // Historical text is immutable; inspection still requires a currently public face.
+      const frozenName=typeof f.publicSourceName==='string' && f.publicSourceName.length<=128 &&
+        !/[\u0000-\u001f\u007f-\u009f]/.test(f.publicSourceName) ? f.publicSourceName : undefined;
+      const name = frozenName ? '\u300a'+frozenName+'\u300b' : sourceCard ? '《'+sourceCard.name+'》' : played ? '一张牌' : '能力';
       const number = sourceCard && Number.isSafeInteger(f.abilityNumber) && Number(f.abilityNumber)>0
         ? '（第'+f.abilityNumber+'项）' : '';
       const result = typeof f.outcome==='string' ? outcome.get(f.outcome) : undefined;

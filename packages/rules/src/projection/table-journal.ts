@@ -18,6 +18,7 @@ type AbilityJournalFact = {
   actor: string;
   source?: string;
   eventName?: string;
+  publicSourceName?: string;
   abilityNumber?: number;
   outcome?: InternalResolutionNode['effectOutcome'];
   players?: string[];
@@ -155,7 +156,12 @@ export function publicTableJournal(
   // Private choices don't identify their subject. Only the committed visible close
   // (never the kept card, other candidates or the chooser's command) can be shared.
   const isClose = (e:SafeEvent) => e.type === 'opponent_card_closed' || e.type === 'opponent_card_closed_to_one';
+  const attributed=(e:SafeEvent)=>e.type==='affected_mana_committed'&&e.visibility==='public'&&!!e.details?.receiptId&&
+    !!e.sourceCardId&&publicNow(e.sourceCardId)&&physical(e.sourceCardId)?.controllerPlayerId===e.controllerId&&!!committedResourceEffect(e);
+  const revealed=(source:string,ability:string)=>events.some(e=>e.type==='source_card_revealed'&&e.sourceCardId===source&&
+    e.abilityId===ability&&(e.visibility===undefined||e.visibility==='public'));
   const publicConsequence=(e:SafeEvent)=>{
+    if (attributed(e)) return true;
     if (isClose(e)) return Boolean(e.cardInstanceId && previous.beforePublicCardIds.has(e.cardInstanceId));
     // A public independent reaction is observable without disclosing the
     // command or a privately managed action that happened to trigger it.
@@ -178,6 +184,7 @@ export function publicTableJournal(
   function add(source: string, ability: string, kind: AbilityJournalFact['kind'], by: string, terminalKey?: string) {
     const c = physical(source);
     if (!c || !publicNow(source) || !(previous.beforePublicCardIds.has(source) ||
+      (events.some(e=>e.sourceCardId===source&&e.abilityId===ability&&attributed(e)) && revealed(source,ability)) ||
       facts.some(f => f.kind === 'play' && f.source === source))) return;
     const def = runtime!.pack.cards[c.definitionId];
     const n = def?.abilities.findIndex(a=>a.id === ability) ?? -1;
@@ -234,7 +241,9 @@ export function publicTableJournal(
       if (node.affectedLocationIds) row.locations = node.affectedLocationIds.slice();
     }
   }
+  const seenAffected=new Set<string>();
   for (const e of publicEvents) {
+    if (e.type==='affected_mana_committed'&&!attributed(e)) continue;
     if (!e.sourceCardId || !e.abilityId ||
         (e.abilityId==='zouken.ascension.drain-seals' && e.details?.sealSemantic==='forced_removal')) continue;
     const c = physical(e.sourceCardId);
@@ -261,6 +270,13 @@ export function publicTableJournal(
     const row = add(c.instanceId,a.id,kind,e.controllerId ?? c.controllerPlayerId);
     if (!row) continue;
     row.players = [...new Set([...(row.players ?? []),e.playerId])];
+    if (attributed(e)) {
+      const id=e.details!.receiptId!;
+      if(seenAffected.has(id))continue;
+      seenAffected.add(id);
+      row.publicSourceName=runtime.pack.cards[c.definitionId]!.name;
+      row.outcome='applied';
+    }
     if (resource) (row.deltas ??= []).push({player:resource.player,amount:resource.amount,
       ...(resource.resource==='victory_points' ? {} : {resource:resource.resource})});
     // The receipt proves a card already public when it was closed, even if it has since returned to a private skill zone.

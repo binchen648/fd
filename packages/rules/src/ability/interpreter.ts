@@ -12574,6 +12574,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
         if (isProtectedFromOpponentEffects(s, opp.id, p.id)) continue;
         const before = Math.max(0, opp.mana);
         opp.mana = 0;
+        recordAffectedMana(s,ctx,opp.id,before,opp.mana);
         const lost = before;
         if (lost < threshold && !immuneToEffectDefeat(s, opp.id, battlefieldId)) {
           defeatedIds.push(opp.id);
@@ -19490,6 +19491,15 @@ function applyZoukenS4(s:GameState,ctx:EffectContext,a:AuthoringAbility):boolean
  }
  return true;
 }
+// These public effects expose committed balances, never their private decision arguments.
+function recordAffectedMana(s:GameState,ctx:EffectContext,id:string,before:number,after:number):void {
+  if(before===after)return;
+  const r=runtime(s), source=card(s,ctx.sourceCardId);
+  if(source.visibility.scope!=='public'||r.cardState[source.instanceId]?.faceDown)return;
+  r.events.push({type:'affected_mana_committed',visibility:'public',sourceCardId:ctx.sourceCardId,abilityId:ctx.abilityId,
+    controllerId:ctx.controllerId,playerId:id,resource:'mana',before,after,delta:after-before,
+    details:{receiptId:'mana:'+s.round.roundNumber+':'+r.revision+':'+r.events.length}});
+}
 function revealPositionCapabilitySource(s:GameState,ctx:EffectContext):void {
   const source=card(s,ctx.sourceCardId); if(skillCurrentlyFaceUp(s,source))return;
   source.visibility={scope:'public'};
@@ -23350,7 +23360,11 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
         if(asc)publishZoukenAscension(s,asc);
         revealPositionCapabilitySource(s,d.context);
         const victim=player(s,selected[0]!), amount=Math.min(3,victim.mana);
-        victim.mana-=amount;grantMana(s,d.controllerId,amount,{source:'generic'});
+        const before=victim.mana;
+        victim.mana-=amount;
+        recordAffectedMana(s,d.context,victim.id,before,victim.mana);
+        const grant=grantMana(s,d.controllerId,amount,{source:'generic'});
+        recordAffectedMana(s,d.context,d.controllerId,grant.before,grant.after);
         r.usedAbilities[key]=s.round.roundNumber;
         delete r.usedAbilities[zoukenSiphonArmedKey(d.context)];
         delete r.pendingDecision;break;
