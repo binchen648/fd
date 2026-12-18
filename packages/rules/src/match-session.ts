@@ -1,5 +1,7 @@
 import { committedEffectDefeat, committedResourceEffect, committedRoundPowerEffect } from './projection/committed-resource-effect';
+import { committedPublicVolunteerSkillClose } from './projection/committed-card-close';
 import { isPrivateTableFieldChoice, ownerTableJournal, publicTableJournal } from './projection/table-journal';
+import { committedTableObservation, type CommittedTableObservation } from './projection/committed-table-observations';
 import { recordAttackEntry } from './ability/attack-entry-facts';
 import { initializeEventRulePlacements, neutralEventAttackBaseRules } from './ability/event-rule';
 import { activeExactEvents, ANGEL_HEART, ANGEL_GRANT, isActiveExactEvent, SLEEP_EVENT_AWARD, VAST_OCEAN } from './ability/event-reward-routing';
@@ -334,6 +336,8 @@ export interface ProjectedVisualEvent {
     | 'ability_activated'
     | 'resource_delta'
     | 'true_name_revealed'
+    | 'ruler_seal_spent'
+    | 'reaction_counter_changed'
     | 'command_spell_used'
     | 'events_unsealed'
     | 'moon_cell_changed'
@@ -3376,6 +3380,21 @@ export class MatchSession {
       } finally {
         this.currentVisualChainMeta = undefined;
       }
+      // Keep volunteer settlement private, but show its independently public close when the chain is private.
+      for (const event of committedEvents) {
+        const close = committedPublicVolunteerSkillClose(event, chainPreSnapshot.beforePublicCardIds);
+        if (!close || chainOutcome?.terminalNodes.some(node =>
+          !node.privateToActor && node.effectOutcome === 'applied' &&
+          node.sourceCardInstanceId === close.sourceCardId && node.abilityId === close.abilityId &&
+          node.targetCardInstanceIds?.includes(close.cardInstanceId))) continue;
+        this.emitVisualEvent({
+          kind: 'skill_effect_feedback', actorPlayerId: close.controllerId, targetPlayerIds: [close.playerId],
+          cardInstanceId: close.sourceCardId, abilityId: close.abilityId, targetCardInstanceIds: [close.cardInstanceId],
+          ...(close.battlefieldId ? {locationId: close.battlefieldId as LocationId} : {}),
+          summaryZh: close.cardName ? '关闭「' + close.cardName + '」' : '关闭公开技能牌',
+          effectOutcome: 'applied', visibility: 'public', _publicCardIds: [close.sourceCardId, close.cardInstanceId],
+        } as Omit<ProjectedVisualEvent, 'eventId' | 'seq'>);
+      }
       if (chainOutcome) {
         for (const terminal of chainOutcome.terminalNodes) {
           this.emitVisualEvent({
@@ -3829,8 +3848,10 @@ export class MatchSession {
       return rejection('incomplete_action_turn', 'Complete movement or skip, then the regular attack batch before ending this action turn');
     }
     if (this.state.round.activePhase === 'action') {
+      const eventStart=this.state.abilityRuntime?.events.length ?? 0;
       const completed = completePlayerActionTurn(this.state, playerId);
       if (!completed.ok) return rejection('action_end_failed', completed.message ?? 'Cannot settle action end');
+      this.publishCommittedReactionCounterEvents(this.state.abilityRuntime?.events.slice(eventStart) ?? []);
     }
     if (this.state.round.activePhase === 'battle' && !resolveMandatoryCombatManaGrants(this.state,playerId)) {
       return rejection('mandatory_combat_action_failed','Cannot settle mandatory combat grant');
@@ -4291,7 +4312,9 @@ export class MatchSession {
       const priority = this.priorityPlayer();
       const turn = priority && actionTurnProgress(this.state, priority.id);
       if (turn && (turn.movement === 'pending' || turn.regularPlay !== 'complete')) return;
+      const eventStart=this.state.abilityRuntime?.events.length ?? 0;
       if (priority && !completePlayerActionTurn(this.state, priority.id).ok) return;
+      this.publishCommittedReactionCounterEvents(this.state.abilityRuntime?.events.slice(eventStart) ?? []);
       if (this.state.abilityRuntime?.pendingDecision || this.state.abilityRuntime?.responseWindows.length) return;
     }
     if (interactivePhases.includes(this.state.round.activePhase)) {
@@ -4680,9 +4703,8 @@ export class MatchSession {
       }
       if (
         ev.type === 'card_moved' ||
-        ev.type === 'effect_defeat_applied' ||
         ev.type === 'card_temporarily_removed_and_replaced' ||
-        ev.type === 'servant_true_name_revealed' ||
+        committedTableObservation(this.state,ev)?.kind === 'true_name_revealed' ||
         ev.type === 'card_revealed_and_discarded' ||
         ev.type === 'borrowed_attack_added' ||
         ev.type === 'source_card_added_to_attack_area' ||
@@ -4990,6 +5012,25 @@ export class MatchSession {
     this.cardMovementEventCursor = events.length;
   }
 
+  private emitCommittedTableObservation(observation:CommittedTableObservation):void {
+    const locationId=this.state.players.find(p=>p.id===observation.actor)?.locationId;
+    this.emitVisualEvent({kind:observation.kind,actorPlayerId:observation.actor,
+      targetPlayerIds:observation.kind==='ruler_seal_spent'?observation.players:[observation.actor],
+      ...(observation.kind==='reaction_counter_changed'?{delta:observation.deltas[0].amount}:{}),
+      ...(locationId?{locationId}:{}),visibility:'public'});
+  }
+
+  // Only the named J05 counter is bridged on automatic action/battle end.
+  // Other automatic settlements remain on their existing paths (J02).
+  private publishCommittedReactionCounterEvents(events:readonly SafeEvent[]):void {
+    for (const event of events) {
+      const observation=committedTableObservation(this.state,event);
+      if (observation?.kind!=='reaction_counter_changed') continue;
+      this.record(observation.kind,observation.actor,{tableJournal:[observation]});
+      this.emitCommittedTableObservation(observation);
+    }
+  }
+
   private captureAbilityVisualEvents(actorPlayerId: string, events: readonly SafeEvent[]): void {
     const feedbackGroups = new Map<string, {
       actorPlayerId: string;
@@ -5027,6 +5068,11 @@ export class MatchSession {
     };
 
     for (const ev of events) {
+      const observation=committedTableObservation(this.state,ev);
+      if (observation) {
+        this.emitCommittedTableObservation(observation);
+        continue;
+      }
       const ascensionSource = [ev.sourceCardId,ev.cardInstanceId].find(id=>id?.startsWith('master-ascension:'));
       if (ascensionSource && ['card_revealed_and_discarded','ability_resolution_feedback','ability_attack_route_feedback'].includes(ev.type)) {
         const source = this.state.cards.find(c=>c.instanceId===ascensionSource);
@@ -5034,6 +5080,7 @@ export class MatchSession {
       }
       const targetPlayer = ev.playerId ?? actorPlayerId;
       const locationId = this.state.players.find(p => p.id === targetPlayer)?.locationId;
+      const defeat = committedEffectDefeat(this.state, ev);
       if (ev.type === 'card_revealed_and_discarded' && ev.cardInstanceId) {
         const group = ensureFeedbackGroup(ev, targetPlayer, locationId);
         const card = this.state.cards.find(c => c.instanceId === ev.cardInstanceId);
@@ -5131,14 +5178,6 @@ export class MatchSession {
             visibility: 'public',
           });
         }
-      } else if (ev.type === 'servant_true_name_revealed') {
-        this.emitVisualEvent({
-          kind: 'true_name_revealed',
-          actorPlayerId: targetPlayer,
-          targetPlayerIds: [targetPlayer],
-          ...(locationId ? { locationId } : {}),
-          visibility: 'public',
-        });
       } else if (ev.type === 'command_seals_adjusted') {
         this.emitVisualEvent({
           kind: 'command_spell_used',
@@ -5147,12 +5186,12 @@ export class MatchSession {
           ...(locationId ? { locationId } : {}),
           visibility: 'public',
         });
-      } else if (ev.type === 'effect_defeat_applied') {
+      } else if (defeat && ev.controllerId && (ev.visibility === undefined || ev.visibility === 'public')) {
         this.emitVisualEvent({
           kind: 'effect_defeat_timing',
-          actorPlayerId,
-          targetPlayerIds: [targetPlayer],
-          ...(locationId ? { locationId } : {}),
+          actorPlayerId: ev.controllerId,
+          targetPlayerIds: [defeat.player],
+          locationId: defeat.location as LocationId,
           defeatTiming: this.state.round.activePhase === 'battle' ? 'post_battle_settlement' : 'immediate_in_phase',
           visibility: 'public',
         });
@@ -5237,7 +5276,7 @@ export class MatchSession {
     const backfill:MatchSessionLogEntry[]=[];
     const minRound=this.state.round.roundNumber-2;
     const tableKinds=new Set(['battle_resolved','battle_scored','recon_reward_scored','event_placed','event_revealed',
-      'situation_applied','player_deployed','deployment_bid_paid','nitocris_event_buried']);
+      'situation_applied','player_deployed','deployment_bid_paid','nitocris_event_buried','reaction_counter_changed']);
     const first=Math.max(0,this.logs.length-lastRaw.length-4096);
     for (let i=this.logs.length-lastRaw.length-1;i>=first&&backfill.length<120;i--) {
       const entry=this.logs[i]!;
@@ -5248,7 +5287,7 @@ export class MatchSession {
           ownerHistory?.viewerId===viewerId&&Array.isArray(ownerHistory.facts)&&ownerHistory.facts.length>0
         )) {
         // Never bring back historical raw command arguments or private event payloads.
-        backfill.push({...entry,payload:{tableJournal:entry.payload?.tableJournal,ownerTableJournal:ownerHistory}});
+        backfill.push({...entry,payload:{tableJournal:entry.payload && this.sharedTableJournal(entry.payload),ownerTableJournal:ownerHistory}});
         continue;
       }
       if (!tableKinds.has(entry.type)) continue;
@@ -5263,6 +5302,20 @@ export class MatchSession {
     const locationId = isRestoreRecord(value) ? value.locationId : undefined;
     return { ...(typeof locationId === 'string' ? { locationId } : {}), hidden: true,
       visibility: { scope: 'hidden_until_trigger' } };
+  }
+
+
+  // Old accepted private choices could carry a public play with its physical ID.
+  // Preserve the play itself without retaining the choice-to-card link on restore.
+  private sharedTableJournal(payload: Record<string, unknown>): unknown {
+    const command=payload.command as Record<string,unknown>|undefined;
+    const facts=payload.tableJournal;
+    if (command?.type!=='choose_target' || command.privateSelection!=='redacted' || !Array.isArray(facts)) return facts;
+    return facts.map(fact=>{
+      if (!fact || typeof fact!=='object' || fact.kind!=='play' || !('source' in fact)) return fact;
+      const {source:_privatePlaySource,...publicPlay}=fact;
+      return publicPlay;
+    });
   }
 
   private projectLogEntry(
@@ -5305,6 +5358,7 @@ export class MatchSession {
     const projected: MatchSessionLogEntry = { ...entry, message, payload: structuredClone(entry.payload) };
     let payload = projected.payload!;
     delete payload.historicalSameDefinitionHidden;
+    if (entry.type==='dispatch_ok' && Array.isArray(payload.tableJournal)) payload.tableJournal=this.sharedTableJournal(payload);
     const ownerHistory=payload.ownerTableJournal as {viewerId?:unknown;facts?:unknown}|undefined;
     delete payload.ownerTableJournal;
     if (ownerHistory?.viewerId===viewerId && Array.isArray(ownerHistory.facts)) {
@@ -6350,8 +6404,10 @@ export class MatchSession {
       this.autoResolveNonInteractiveWindows();
     }
     if (!drainAliceOutcomeChoices(this.state)) return;
+    const eventStart=this.state.abilityRuntime?.events.length ?? 0;
     const terminal = flushBattleTerminalEvent(this.state);
     if (terminal) {
+      this.publishCommittedReactionCounterEvents(this.state.abilityRuntime?.events.slice(eventStart) ?? []);
       this.record('battle_terminal_event_dispatched', terminal.id, {
         battlePhaseResolutionId: terminal.battlePhaseResolutionId,
         battleIds: terminal.battleIds,

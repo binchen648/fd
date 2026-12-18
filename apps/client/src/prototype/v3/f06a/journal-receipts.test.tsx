@@ -185,3 +185,26 @@ it('does not confuse committed power/defeat with mana or elimination on the publ
  expect(speech).toContain('乙 受到效果败北');
  expect(speech).not.toMatch(/魔力|淘汰|private/);
 });
+
+it('renders committed true-name, Ruler spend and Xiang Yu reaction without guessing ordinary balances',()=>{
+  const rows=read(entry('2a2-reveal','dispatch_ok',{tableJournal:[{kind:'true_name_revealed',actor:'p1'}]}),
+    entry('2a2-lock','dispatch_ok',{tableJournal:[{kind:'ruler_seal_spent',actor:'p1',players:['p2'],bindingId:'private-binding'}]}),
+    entry('2a2-reaction','reaction_counter_changed',{tableJournal:[
+      {kind:'reaction_counter_changed',actor:'p2',deltas:[{player:'p2',resource:'reaction',amount:1}]},
+      {kind:'reaction_counter_changed',actor:'p2',deltas:[{player:'p2',resource:'reaction',amount:-3}]},
+      {kind:'reaction_counter_changed',actor:'p2',deltas:[{player:'p1',resource:'reaction',amount:3}]},
+    ]}));
+  expect(rows.map(r=>r.message)).toEqual(['真名解放','耗用 1 枚裁决者令咒 · 涉及 乙','【反应】 +1','【反应】 -3']);
+  expect(rows[1]?.targets).toEqual([{id:'p2',label:'乙'}]);
+  expect(JSON.stringify(rows)).not.toContain('private-binding');
+});
+
+it('names a committed public closure after the closed card leaves the public card catalog',()=>{
+  const [row]=read(entry('closed','dispatch_ok',{tableJournal:[{
+    kind:'resolution',actor:'p1',source:'s',players:['p2'],cards:['left-table'],
+    closedCards:[{instanceId:'left-table',cardName:'公开技能'},{instanceId:'not-closed',cardName:'未选暗牌'}],
+  }]}));
+  expect(row?.message).toContain('关闭《公开技能》');
+  expect(row?.message).not.toContain('未选暗牌');
+  expect(row?.affectedCards).toEqual([]);
+});

@@ -110,3 +110,18 @@ it('typed declaration publishes native skill slots but not copies or a controlle
   }
   expect(session.projectToClientState('p2').view.cards.some(c=>c.instanceId===dark.instanceId)).toBe(false);
 });
+
+it('J05 uses the committed true-name reveal once in both public journal and visuals', () => {
+  const {session}=setup();
+  playRelease(session);
+  for (const viewer of players) {
+    const projection=session.projectToClientState(viewer);
+    const facts=projection.logs.flatMap(log => log.payload?.tableJournal as Record<string,unknown>[] ?? []);
+    expect(facts.filter(f => f.kind==='true_name_revealed')).toEqual([
+      {kind:'true_name_revealed',actor:'p1'},
+    ]);
+    expect(projection.recentVisualEvents.filter(e=>e.kind==='true_name_revealed')).toMatchObject([
+      {kind:'true_name_revealed',actorPlayerId:'p1',targetPlayerIds:['p1']},
+    ]);
+  }
+});

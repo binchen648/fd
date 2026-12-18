@@ -137,3 +137,27 @@ it.each([6,10])('free-play recipient keeps the decision private and only spends 
   expect(state.cards.find(x=>x.instanceId==='private-ruler-hand')?.zone).toBe(rivalPower===6?'attack_area':'hand');
   expect(p(a.id).mana).toBe(8);
 });
+it('J05 publishes the committed direct Ruler lock once without exposing the binding or private menu',()=>{
+  const {s,state,me,a,b,p,issue,send,bindings}=setup();
+  p(a.id).locationId=p(b.id).locationId='magic_workshop';
+  issue([a.id,b.id]);
+  const paid=bindings().find(x=>x.boundPlayerId===a.id)!;
+  const ordinary=me.commandSeals;
+  send({type:'use_ruler_seal_binding',bindingId:paid.id});
+  const choice=s.getPlayerView(me.id).pendingDecision!;
+  expect(choice.candidates).toContain('lock_movement');
+  send({type:'choose_target',decisionId:choice.id,selectedIds:['lock_movement']});
+  expect(rulerSealMovementLocked(state,a.id)).toBe(true);
+  expect(bindings().find(x=>x.id===paid.id)?.spent).toBe(true);
+  expect(state.players.find(x=>x.id===me.id)?.commandSeals).toBe(ordinary);
+  expect(state.abilityRuntime!.events.filter(x=>x.type==='ruler_seal_spent'&&x.playerId===a.id)).toHaveLength(1);
+  for(const viewer of [me.id,a.id,'spectator:j05']){
+    const projection=s.projectToClientState(viewer);
+    const rows=projection.logs.flatMap(log => log.payload?.tableJournal as Record<string,unknown>[] ?? [])
+      .filter(f=>f.kind==='ruler_seal_spent');
+    expect(rows).toEqual([{kind:'ruler_seal_spent',actor:me.id,players:[a.id]}]);
+    expect(projection.recentVisualEvents.filter(e=>String(e.kind)==='ruler_seal_spent')).toMatchObject([
+      {kind:'ruler_seal_spent',actorPlayerId:me.id,targetPlayerIds:[a.id]},
+    ]);
+  }
+});

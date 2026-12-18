@@ -182,3 +182,30 @@ describe('A-B9-FIXES reproduction (B9-02, B9-05, B9-06, B9-07)', () => {
     expect(canStageS2, `legalActions after swap: ${JSON.stringify(legalAfter)}`).toBe(true);
   });
 });
+
+it('J05 exposes the actual Xiang Yu end-turn Reaction collection in journal and visuals', () => {
+  const session=afterKiritsuguSetup(rules.createMatchSession({
+    seed:20261201,startingServantIds:testPool,humanPlayerId:'p1',humanPlayerIds:['p1','p2'],
+  }));
+  const state=session.state;
+  const owner=state.players.find(p=>p.servantCardId==='servant.xiangyu')!;
+  const rival=state.players.find(p=>p.id!==owner.id)!;
+  owner.locationId='miyama_town';rival.locationId='shinto';owner.mana=10;
+  const source=state.cards.find(c=>c.controllerPlayerId===owner.id&&c.definitionId==='servant.xiangyu.skill.sc-xiangyu-1')!;
+  enterActionPhase(session,owner.id);
+  expect(session.dispatchPlayerAction(owner.id,{type:'activate_ability',cardInstanceId:source.instanceId,abilityId:'sc-xiangyu-1.arm-matrix'}).ok).toBe(true);
+  state.round.prioritySeat=rival.seat;
+  state.modeState={actionTurns:{version:1,round:1,byPlayer:{[rival.id]:{movement:'moved',regularPlay:'complete'}}}};
+  rules.processAbilityEvent(state,{id:'j05-collect-entry',type:'after_controller_enters_location',playerId:rival.id,locationId:'miyama_town',locationChanged:true});
+  expect(session.passPriority(rival.id).ok).toBe(true);
+  expect(state.abilityRuntime!.events.filter(e=>e.type==='reaction_counter_gained')).toMatchObject([
+    {playerId:owner.id,before:0,after:1,delta:1},
+  ]);
+  const projection=session.projectToClientState('spectator:j05');
+  const rows=projection.logs.flatMap(l=>l.payload?.tableJournal as Record<string,unknown>[]??[])
+    .filter(f=>f.kind==='reaction_counter_changed');
+  expect(rows).toEqual([{kind:'reaction_counter_changed',actor:owner.id,deltas:[{player:owner.id,resource:'reaction',amount:1}]}]);
+  expect(projection.recentVisualEvents.filter(e=>String(e.kind)==='reaction_counter_changed')).toMatchObject([
+    {kind:'reaction_counter_changed',actorPlayerId:owner.id,targetPlayerIds:[owner.id],delta:1},
+  ]);
+});

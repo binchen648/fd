@@ -268,6 +268,15 @@ it('offers a voluntary combat grant at capped mana if a real overflow reaction c
  expect(projected.logs.flatMap(r=>Array.isArray(r.payload?.tableJournal) ? r.payload.tableJournal : [])
    .find(r=>r.source==='grant-with-overflow')).not.toHaveProperty('deltas');
  expect(session.state.players[1]!.mana).toBe(12);
+ const defeatReceipts=projected.logs.flatMap(r=>Array.isArray(r.payload?.tableJournal) ? r.payload.tableJournal : [])
+   .filter(r=>r.source==='overflow-defeat' && r.defeatedPlayers?.includes('p2'));
+ expect(defeatReceipts).toEqual([expect.objectContaining({
+   source:'overflow-defeat',actor:'p1',defeatedPlayers:['p2'],locations:['miyama_town'],
+ })]);
+ expect(projected.recentVisualEvents?.filter(e=>e.kind==='effect_defeat_timing')).toEqual([expect.objectContaining({
+   actorPlayerId:'p1',targetPlayerIds:defeatReceipts[0].defeatedPlayers,locationId:defeatReceipts[0].locations[0],
+   defeatTiming:'post_battle_settlement',
+ })]);
 });
 
 it('retains the debit and storage cap but suppresses Tesla reactions when effects are prevented', () => {

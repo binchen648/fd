@@ -95,7 +95,7 @@ import { firstActivationStoredValueId, hasFirstActivationRoundInitializer, recor
 import { containsReactionCounterPrivilegedNode, isAcceptedReactionCounterCapabilityAbility, isAcceptedReactionCounterPlayHandAbility,
   armReactionCounter, isAcceptedMovedSourceDoubleAbility, isAcceptedReactionCounterArmAbility,
   isAcceptedReactionCounterGainAbility, isAcceptedReactionCounterHalveAbility, isAcceptedReactionCounterMoveAbility,
-  isAcceptedReactionCounterPlayTopAbility, reactionCounterValue, setReactionCounterValue, settleReactionCounterEvent, notifyReactionCounterCommandSealUse } from './reaction-counter-capability';
+  isAcceptedReactionCounterPlayTopAbility, reactionCounterValue, setReactionCounterValue, commitReactionCounterChange, settleReactionCounterEvent, notifyReactionCounterCommandSealUse } from './reaction-counter-capability';
 import { isManaGainForbiddenByActiveSourceLocationAura, isAcceptedSourceLocationBasicPowerAbility, isAcceptedSourceLocationManaGainForbidAbility,
   sourceLocationBasicAttackBasePowerMultiplier, SOURCE_LOCATION_BASE_POWER_ATTRIBUTES, type SourceLocationBasePowerAttribute } from './source-location-castle';
 import { isAcceptedBattlePaidCostRefundAbility, grantedBasicDoubleRemoveAbility, isEventBattleOpponentAttackConstraint, isGainManaEqualSelectedPaidCostEffect, isGrantedBasicDoubleRemoveEffect, isSourceRevealedCondition, physicalCardWasRevealed } from './revealed-card-mechanics';
@@ -5955,9 +5955,9 @@ function executeReactionCounterCapability(s: GameState, ctx: EffectContext, a: A
     return;
   }
   if (isAcceptedReactionCounterHalveAbility(a)) {
-    const current = reactionCounterValue(s, ctx.controllerId, key); const lost = Math.ceil(current / 2);
-    setReactionCounterValue(s, ctx.controllerId, key, current - lost);
-    runtime(s).events.push({ type: 'reaction_counter_halved_after_battle', playerId: ctx.controllerId, sourceCardId: ctx.sourceCardId, abilityId: ctx.abilityId, before: current, after: current - lost, delta: -lost });
+    const current = reactionCounterValue(s, ctx.controllerId, key);
+    commitReactionCounterChange(s,ctx.controllerId,key,Math.floor(current/2),
+      {type:'reaction_counter_halved_after_battle',sourceCardId:ctx.sourceCardId,abilityId:ctx.abilityId});
     return;
   }
   if (isAcceptedReactionCounterGainAbility(a)) {
@@ -12094,8 +12094,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       if (totalCost === 0 || eligibleHelpers.length === 0) {
         if (p.mana < totalCost) reject('insufficient_mana', 'Insufficient mana to close selected skill card');
         if (totalCost > 0) spendMana(s, p.id, totalCost);
-        closeOwnAttack(s, targetCard.controllerPlayerId, targetId);
-        r.events.push({ type: 'skill_closed_with_volunteer_mana', playerId: p.id, sourceCardId: ctx.sourceCardId, abilityId: ctx.abilityId, cardInstanceId: targetId });
+        commitVolunteerFundedSkillClose(s, targetCard, p.id, ctx.sourceCardId, ctx.abilityId);
         break;
       }
       r.pendingVolunteerMana = {
@@ -14972,7 +14971,9 @@ function settleRulerSealUse(s: GameState, ctx: EffectContext, a: AuthoringAbilit
     recordCardExposure(s,innate.instanceId,'public',[],true);
   }
   recordActualSealUse(s, ctx.controllerId, boundPlayerId);
-  r.events.push({ type: 'ruler_seal_spent', playerId: boundPlayerId, controllerId: ctx.controllerId, sourceCardId: ctx.sourceCardId, abilityId: ctx.abilityId });
+  r.events.push({ type: 'ruler_seal_spent', playerId: boundPlayerId, controllerId: ctx.controllerId,
+    sourceCardId: ctx.sourceCardId, abilityId: ctx.abilityId,
+    ...(binding.spent ? {details:{settlement:'committed_binding'}} : {}) });
 }
 
 function settlePendingRulerSealRewards(s: GameState, event: AbilityEvent): void {
@@ -17835,6 +17836,25 @@ function stageNextColorTokenChoice(s: GameState, ctx: EffectContext): void {
   };
 }
 
+/** Payment is private; only the actually committed close of a public skill is a board fact. */
+function commitVolunteerFundedSkillClose(
+  s: GameState, target: CardInstance, controllerId: string, sourceCardId: string, abilityId: string,
+): void {
+  const affectedPlayerId = target.controllerPlayerId;
+  const fromZone = target.zone;
+  const battlefieldId = player(s, controllerId).locationId;
+  const printedName = target.visibility.scope === 'public' && !runtime(s).cardState[target.instanceId]?.faceDown
+    ? runtime(s).pack.cards[target.definitionId]?.name?.trim() : undefined;
+  closeOwnAttack(s, affectedPlayerId, target.instanceId);
+  const closed = card(s, target.instanceId);
+  if (active(s, closed.instanceId)) return; // Protection can leave the attack active.
+  runtime(s).events.push({
+    type: 'opponent_card_closed', playerId: affectedPlayerId, controllerId, sourceCardId, abilityId,
+    cardInstanceId: closed.instanceId, fromZone, toZone: closed.zone, ...(battlefieldId ? { battlefieldId } : {}),
+    details: { closeKind: 'volunteer_funded_skill', ...(printedName ? { publicClosedCardName: printedName } : {}) },
+  });
+}
+
 function publiclyCloseableSkillAtSourceField(s:GameState,target:CardInstance,controllerId:string):boolean {
   const field=player(s,controllerId).locationId;
   const opponent=player(s,target.controllerPlayerId);
@@ -17973,15 +17993,7 @@ function stageNextVolunteerManaChoice(s: GameState, ctx: EffectContext, fundingC
         controllerId:controller.id,sourceCardId:tx.sourceCardId,abilityId:tx.abilityId});
     }
   }
-  closeOwnAttack(s, targetCard.controllerPlayerId, targetCard.instanceId);
-  r.events.push({
-    type: 'skill_closed_with_volunteer_mana',
-    playerId: controller.id,
-    sourceCardId: tx.sourceCardId,
-    abilityId: tx.abilityId,
-    cardInstanceId: targetCard.instanceId,
-    movedCount: validPledges.length,
-  });
+  commitVolunteerFundedSkillClose(s, targetCard, controller.id, tx.sourceCardId, tx.abilityId);
   delete r.pendingVolunteerMana;
 }
 

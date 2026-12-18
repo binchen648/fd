@@ -1,5 +1,7 @@
 import { committedEffectDefeat, committedResourceEffect, committedRoundPowerEffect } from './committed-resource-effect';
+import { committedPublicVolunteerSkillClose } from './committed-card-close';
 import type { GameState } from '../schema/game';
+import { committedTableObservation, type CommittedTableObservation } from './committed-table-observations';
 import type { AbilityCommand, InternalResolutionNode, SafeEvent } from '../ability/types';
 
 // These legacy Runtime locations are private even in saves without visibility.
@@ -11,7 +13,7 @@ export function isPrivateTableFieldChoice(decision?: {target:Record<string,unkno
     (interaction?.visibility === 'owner_only' || target.visibility === 'private_to_controller' || target.visibility === 'owner_only'));
 }
 
-type Fact = {
+type AbilityJournalFact = {
   kind: 'event_activation' | 'move' | 'play' | 'hidden' | 'activation' | 'response' | 'trigger' | 'passive' | 'resolution';
   actor: string;
   source?: string;
@@ -20,6 +22,7 @@ type Fact = {
   outcome?: InternalResolutionNode['effectOutcome'];
   players?: string[];
   cards?: string[];
+  closedCards?: { instanceId: string; cardName: string }[];
   locations?: string[];
   defeatedPlayers?: string[];
   zeroedPlayers?: string[];
@@ -28,6 +31,7 @@ type Fact = {
   deltas?: { player: string; amount: number; resource?: 'mana' | 'command_seals' | 'power' }[];
   nodes?: string[];
 };
+type Fact = AbilityJournalFact | CommittedTableObservation;
 
 function committedAmorTransfers(state:GameState,events:readonly SafeEvent[],actor:string) {
   const results=new Map<string,{source:string;recipient:string;count:number}>();
@@ -57,7 +61,7 @@ export function ownerTableJournal(state:GameState,actor:string,events:readonly S
   const result:Fact[]=committedAmorTransfers(state,events,actor).map(({recipient,count})=>(
     {kind:'resolution',actor,players:[recipient],rulerTransferCount:count,privateAbility:'amor_love'}
   ));
-  const teslaMana:NonNullable<Fact['deltas']>=[];
+  const teslaMana:NonNullable<AbilityJournalFact['deltas']>=[];
   if (privateField && ['sc-tesla-3.on-play-grant','sc-tesla-3.combat-grant'].includes(privateField.ability) &&
       state.players.some(p=>p.id===actor&&p.masterCardId==='master.alice'&&p.servantCardId==='servant.tesla') &&
       state.cards.some(c=>c.instanceId===privateField.source&&c.controllerPlayerId===actor&&
@@ -93,7 +97,7 @@ export function publicTableJournal(
 ): Fact[] {
   const runtime = state.abilityRuntime;
   if (!runtime) return [];
-  const facts: Fact[] = [];
+  const facts: Fact[] = events.flatMap(event=>committedTableObservation(state,event)??[]);
   const physical = (id: string) => state.cards.find(c => c.instanceId === id);
   const publicNow = (id: string, playedAscension=false) => {
     const c = physical(id);
@@ -109,7 +113,11 @@ export function publicTableJournal(
   for (const p of plays) {
     if (p.round !== state.round.roundNumber) continue;
     if (p.faceDown) facts.push({kind:'hidden', actor:p.playerId});
-    else if (publicNow(p.instanceId,true) && physical(p.instanceId)?.definitionId === p.definitionId) facts.push({kind:'play', actor:p.playerId, source:p.instanceId});
+    else if (publicNow(p.instanceId,true) && physical(p.instanceId)?.definitionId === p.definitionId) facts.push({
+      kind:'play', actor:p.playerId,
+      // Keep the public play without linking a private choice to its physical card.
+      ...(privateCommand && command.type==='choose_target' ? {} : {source:p.instanceId}),
+    });
   }
   // Only a genuine play, not a card put into the attack area by an effect.
   if (command.type === 'play_card' && !command.faceDown && !plays.some(p=>p.instanceId === command.cardInstanceId)
@@ -148,10 +156,10 @@ export function publicTableJournal(
   if (privateCommand && !events.some(publicConsequence)) return facts;
   const publicEvents = events.filter(e => (e.visibility === undefined || e.visibility === 'public') &&
     (!privateCommand || publicConsequence(e)));
-  const observed = new Map<string,Fact>();
+  const observed = new Map<string,AbilityJournalFact>();
   const multipleTerminals = new Set<string>();
   const keyed=(source:string,ability:string)=>JSON.stringify([source,ability]);
-  function add(source: string, ability: string, kind: Fact['kind'], by: string, terminalKey?: string) {
+  function add(source: string, ability: string, kind: AbilityJournalFact['kind'], by: string, terminalKey?: string) {
     const c = physical(source);
     if (!c || !publicNow(source) || !(previous.beforePublicCardIds.has(source) ||
       facts.some(f => f.kind === 'play' && f.source === source))) return;
@@ -161,7 +169,7 @@ export function publicTableJournal(
     const key = terminalKey===undefined ? keyed(source,ability) : JSON.stringify([source,ability,terminalKey]);
     const existing = observed.get(key);
     if (existing) return existing;
-    const fact: Fact = { kind, actor:by, source, ...(def.abilities.length > 1 ? {abilityNumber:n+1} : {}) };
+    const fact: AbilityJournalFact = { kind, actor:by, source, ...(def.abilities.length > 1 ? {abilityNumber:n+1} : {}) };
     observed.set(key,fact);
     facts.push(fact);
     return fact;
@@ -232,13 +240,19 @@ export function publicTableJournal(
     // This event does not carry a matching terminal node ID. Never pin an
     // aggregate numeric effect onto one of several proven distinct activations.
     if (multipleTerminals.has(keyed(c.instanceId,a.id))) continue;
-    const kind:Fact['kind']=a.kind==='passive' || a.kind==='residual' ? 'passive' : a.kind==='forced_trigger' ? 'trigger' : 'resolution';
+    const kind:AbilityJournalFact['kind']=a.kind==='passive' || a.kind==='residual' ? 'passive' : a.kind==='forced_trigger' ? 'trigger' : 'resolution';
     const row = add(c.instanceId,a.id,kind,e.controllerId ?? c.controllerPlayerId);
     if (!row) continue;
     row.players = [...new Set([...(row.players ?? []),e.playerId])];
     if (resource) (row.deltas ??= []).push({player:resource.player,amount:resource.amount,
       ...(resource.resource==='victory_points' ? {} : {resource:resource.resource})});
-    if (closed && e.cardInstanceId && publicNow(e.cardInstanceId)) row.cards = [...new Set([...(row.cards ?? []),e.cardInstanceId])];
+    // The receipt proves a card already public when it was closed, even if it has since returned to a private skill zone.
+    if (closed && e.cardInstanceId) row.cards = [...new Set([...(row.cards ?? []),e.cardInstanceId])];
+    const volunteerClose = committedPublicVolunteerSkillClose(e, previous.beforePublicCardIds);
+    if (volunteerClose && !row.outcome) row.outcome = 'applied';
+    if (volunteerClose?.cardName && !row.closedCards?.some(card => card.instanceId === volunteerClose.cardInstanceId)) {
+      (row.closedCards ??= []).push({instanceId: volunteerClose.cardInstanceId, cardName: volunteerClose.cardName});
+    }
     if (power) (row.deltas ??= []).push(power);
     if (defeat) row.defeatedPlayers=[...new Set([...(row.defeatedPlayers??[]),defeat.player])];
     if (zeroed) row.zeroedPlayers=[...new Set([...(row.zeroedPlayers??[]),e.playerId])];

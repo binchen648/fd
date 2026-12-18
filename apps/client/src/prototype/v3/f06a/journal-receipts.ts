@@ -33,16 +33,35 @@ export function journalRows(log: MatchSessionLogEntry, ctx: JournalContext): Row
     if (!Number.isSafeInteger(printedVp)||!Number.isSafeInteger(ownVpReduction)||Number(printedVp)<0||Number(ownVpReduction)<0) return [];
     return [{...row,category:'ability',message:'埋葬事件 · 印刷战果 '+printedVp+' · 自身战果减少 '+ownVpReduction}];
   }
-  if (log.type === 'dispatch_ok') {
+  if (log.type === 'dispatch_ok' || log.type === 'reaction_counter_changed') {
     return list(payload.tableJournal).flatMap((item,index): Row[] => {
       if (!item || typeof item !== 'object') return [];
       const f = item as Record<string,unknown>;
       const kind = typeof f.kind === 'string' ? f.kind : '';
       const verb = kinds.get(kind);
       const actor = players([f.actor])[0];
-      if (!verb || !actor) return [];
+      if (!actor || (log.type==='reaction_counter_changed' && kind!=='reaction_counter_changed')) return [];
       const id = log.id+':fact:'+index;
       const identity = {...base,id,actorLabel:actor.label,actorPlayerId:actor.id};
+
+      if (kind==='true_name_revealed') {
+        return [{...identity,type:'ability_true_name_revealed',category:'ability',message:'真名解放'}];
+      }
+      if (kind==='ruler_seal_spent') {
+        const targets=players(list(f.players));
+        if (targets.length!==1) return [];
+        return [{...identity,type:'ability_ruler_seal_spent',category:'ability',targets,
+          message:'耗用 1 枚裁决者令咒 · 涉及 '+targets[0]!.label}];
+      }
+      if (kind==='reaction_counter_changed') {
+        const changes=list(f.deltas);
+        if (changes.length!==1 || !changes[0] || typeof changes[0]!=='object') return [];
+        const {player,resource,amount:delta}=changes[0] as Record<string,unknown>;
+        if (player!==actor.id || resource!=='reaction' || typeof delta!=='number' || !Number.isSafeInteger(delta) || delta===0) return [];
+        return [{...identity,type:'passive_reaction_counter_changed',category:'ability',
+          message:'【反应】 '+amount(delta)}];
+      }
+      if (!verb) return [];
       if (kind === 'hidden') return [{...identity,type:'play_hidden',category:'action',message:verb}];
       if (kind==='event_activation') {
         const place=places(list(f.locations))[0];
@@ -95,6 +114,20 @@ export function journalRows(log: MatchSessionLogEntry, ctx: JournalContext): Row
         const label = resource === 'mana' ? '魔力' : resource==='command_seals' ? '令咒' : resource==='power' ? '合计威力' : resource === undefined ? '技能战果' : undefined;
         return who && label && typeof n==='number' && Number.isSafeInteger(n) && n!==0 ? [who.label+' '+label+' '+amount(n)] : [];
       });
+
+      if (kind==='resolution') {
+        const closedIds=new Set(list(f.cards));
+        const named=new Set<string>();
+        for (const value of list(f.closedCards)) {
+          if (!value || typeof value!=='object') continue;
+          const {instanceId,cardName}=value as Record<string,unknown>;
+          if (typeof instanceId!=='string' || !closedIds.has(instanceId) || named.has(instanceId) ||
+              typeof cardName!=='string' || !cardName || cardName.length>128 || /[\u0000-\u001f\u007f-\u009f]/.test(cardName)) continue;
+          named.add(instanceId);
+          lines.push('关闭《'+cardName+'》');
+        }
+      }
+
       const defeated = players(list(f.defeatedPlayers)).map(p=>p.label);
       if (defeated.length) lines.push(defeated.join('、')+' 受到效果败北');
       const zeroed=players(list(f.zeroedPlayers)).map(p=>p.label);
