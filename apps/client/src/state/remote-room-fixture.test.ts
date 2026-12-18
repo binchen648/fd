@@ -782,3 +782,27 @@ it('projects only the viewing owner’s unordered current deck composition and k
   delete legacy.match!.ownDeckComposition;
   expect(projectRemoteRoomFixture(legacy)!.self.deck!.currentSize).toBeUndefined();
 });
+
+it('renders both authoritative Remote Operation choices as distinct phase-clause buttons', () => {
+  const projection = buildProjection();
+  const room = createMatchRoom({ seed: 8832, hostClientId: 'remote-operation-catalog' });
+  room.selectSeat('remote-operation-catalog', 1);
+  room.startMatch('remote-operation-catalog');
+  projection.match!.contentPack = room.getProjection('remote-operation-catalog').match!.contentPack;
+  const view = projection.match!.view;
+  view.cards = [{ instanceId: 'remote-op', definitionId: 'basic.preparation', ownerPlayerId: 'p1',
+    controllerPlayerId: 'p1', zone: 'attack_area', publiclyVisible: true }];
+  const clauses = [
+    ['basic.preparation.ranged-operation', /\u5730\u5229\u6548\u679c\u7ffb\u500d/],
+    ['basic.preparation.win-bonus', /\u82e5\u4f60\u8d62\u5f97\u6218\u6597.*2\u70b9\u6218\u679c/],
+  ] as const;
+  for (const [abilityId, clause] of clauses) {
+    const action = { type: 'activate_ability', cardInstanceId: 'remote-op', abilityId } as const;
+    view.legalActions = [action];
+    const fixture = projectRemoteRoomFixture(projection)!;
+    expect(fixture.availableActions).toHaveLength(1);
+    expect(fixture.availableActions[0]).toMatchObject({ label: expect.stringMatching(clause), backendCommand: action });
+  }
+  view.legalActions = [];
+  expect(projectRemoteRoomFixture(projection)!.availableActions).toEqual([]);
+});

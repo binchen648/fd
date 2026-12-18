@@ -7192,7 +7192,7 @@ export class MatchSession {
         // battlefield. A global vpDelta cannot identify same-named adjustments.
         const field=this.state.battleResults[index]?.battlefieldId;
         if (!field || reason.source!=='battle_vp' || !Number.isSafeInteger(reason.value) ||
-            !(reason.value>0 && (reason.label===SLEEP_EVENT_AWARD || reason.label===VAST_OCEAN+'.sole_winner_bonus') ||
+            !(reason.value>0 && (reason.label===SLEEP_EVENT_AWARD || reason.label===VAST_OCEAN+'.sole_winner_bonus' || reason.label==='basic.preparation.win_bonus') ||
               reason.value<0 && reason.label==='nitocris.egyptian_magic')) return;
         const byPlayer=specialByField.get(field)??new Map<string,ScoringReasonBreakdown[]>();
         specialByField.set(field,byPlayer);
@@ -7205,7 +7205,7 @@ export class MatchSession {
         // The public reasons have a pre-existing disclosure contract. An arbitrary
         // private rule label must not be promoted to a public source ID.
         const safeLabel=reason.label===field+'.vp'||reason.label===field+'.competition'||reason.label===field+'.location'||
-          reason.label===SLEEP_EVENT_AWARD||reason.label===VAST_OCEAN+'.sole_winner_bonus'||reason.label==='nitocris.egyptian_magic';
+          reason.label===SLEEP_EVENT_AWARD||reason.label===VAST_OCEAN+'.sole_winner_bonus'||reason.label==='nitocris.egyptian_magic'||reason.label==='basic.preparation.win_bonus';
         const fact=automaticResource('scoring',{kind:'score',id:safeLabel?reason.label:field+'.adjustment'},playerId,
           'vp',before,after);
         if (fact) {

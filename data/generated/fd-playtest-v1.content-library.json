@@ -89429,23 +89429,60 @@
         "abilities": [
           {
             "id": "basic.preparation.ranged-operation",
-            "kind": "passive",
-            "printedClause": "远隔操作-战斗阶段：此战场你的地利效果翻倍；若你赢得此战场的战斗，额外获得2战果。",
+            "kind": "phase_action",
+            "printedClause": "行动阶段：地利效果翻倍。",
             "activation": {
-              "trigger": "while_active"
+              "phase": "action",
+              "opens": "controller_action_window",
+              "requiresSourceState": "active"
             },
-            "conditions": [],
+            "conditions": [
+              {
+                "type": "source_card_in_zone",
+                "zone": "attack_area"
+              }
+            ],
+            "targets": [],
+            "effects": [
+              {
+                "type": "terrain_multiplier",
+                "value": 2
+              }
+            ],
+            "ruleModifiers": [],
+            "cost": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {},
+            "limit": {
+              "type": "per_round",
+              "uses": 1,
+              "scope": "definition"
+            },
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": []
+            }
+          },
+          {
+            "id": "basic.preparation.win-bonus",
+            "kind": "phase_action",
+            "printedClause": "战斗阶段：若你赢得战斗，获得2点战果。",
+            "activation": {
+              "phase": "combat",
+              "opens": "controller_combat_action_window",
+              "requiresSourceState": "active"
+            },
+            "conditions": [
+              {
+                "type": "source_card_in_zone",
+                "zone": "attack_area"
+              }
+            ],
             "targets": [],
             "effects": [],
             "ruleModifiers": [
-              {
-                "operation": "set",
-                "rule": "terrain.multiplier",
-                "scope": {
-                  "subject": "controller"
-                },
-                "value": 2
-              },
               {
                 "operation": "add",
                 "rule": "battle.winVpBonus",
@@ -89457,9 +89494,15 @@
             ],
             "cost": [],
             "creates": [],
-            "lifecycle": {},
+            "lifecycle": {
+              "duration": "this_round"
+            },
             "responseWindow": {},
-            "limit": {},
+            "limit": {
+              "type": "per_round",
+              "uses": 1,
+              "scope": "definition"
+            },
             "visibility": {},
             "execution": {
               "mode": "automatic",
@@ -103588,11 +103631,11 @@
       "master.alice": "master.alice.command-spell",
       "master.sion": "master.sion.command-spell"
     },
-    "definitionHash": "1197478e7b95efc1ef8274098fc4e04c22e199c893c8855ff211fb5998fa3c47",
+    "definitionHash": "e7f4b26ea0b3ee10ddb51020ef62ca2c8f2c9fc46dc8359a738d4b377e62da5b",
     "contentIdentity": {
       "packId": "fd-playtest-v1",
       "version": 1,
-      "definitionHash": "1197478e7b95efc1ef8274098fc4e04c22e199c893c8855ff211fb5998fa3c47"
+      "definitionHash": "e7f4b26ea0b3ee10ddb51020ef62ca2c8f2c9fc46dc8359a738d4b377e62da5b"
     },
     "sourceMap": {
       "master.kayneth.skill.double-master": {

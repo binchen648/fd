@@ -176,6 +176,16 @@ it('shares battle power, co-winners and signed award components without treating
  expect(rows.slice(2).map(row=>row.award)).toEqual([3,3]);
 });
 
+it('names the committed Remote Operation victory bonus in both the battle journal and the award beat',()=>{
+ const scored=entry('remote-bonus','battle_scored',{battlefieldId:'shinto',winAwards:[{playerId:'p1',amount:2}],
+   specialAwards:[{playerId:'p1',reasons:[{source:'battle_vp',label:'basic.preparation.win_bonus',value:2}]}]});
+ const [row]=read(scored);
+ const [beat]=readBeats(match([scored],1),[scored],{players:ctx.playerLabelById,locations:ctx.locationLabelById});
+ expect(row?.award).toBe(4);
+ expect(row?.message).toContain('远隔操作 +2');
+ expect(beat?.text).toContain('远隔操作 +2');
+});
+
 it('does not confuse committed power/defeat with mana or elimination on the public desk',()=>{
  const rows=read(entry('power-defeat','dispatch_ok',{tableJournal:[
    {kind:'passive',actor:'p1',source:'s',deltas:[{player:'p1',resource:'power',amount:5}]},
