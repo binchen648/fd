@@ -8872,10 +8872,12 @@ function settleStarfallDebt(s: GameState, e: AbilityEvent): void {
     if (c.definitionId !== ALBION_STARFALL || !Number.isSafeInteger(count) || count < 1 ||
       !nativeStarfall(s, c.instanceId, c.ownerPlayerId, false)) continue;
     delete r.abilityUsage[debt];
-    const p = player(s, c.ownerPlayerId), lost = Math.min(8 * count, p.mana);
-    p.mana -= lost;
-    r.events.push({ type: 'albion_starfall_mana_lost_after_battle_phase', playerId: p.id, sourceCardId: c.instanceId,
-      abilityId: ALBION_STARFALL_ABILITY, delta: -lost });
+    const p = player(s, c.ownerPlayerId), before = p.mana, requestedDelta = -8 * count;
+    p.mana = Math.max(0, before + requestedDelta);
+    notifyManaAdjusted(s,p.id,before,p.mana,{
+      eventType: 'albion_starfall_mana_lost_after_battle_phase', controllerId:p.id, sourceCardId:c.instanceId,
+      abilityId:ALBION_STARFALL_ABILITY,requestedDelta,
+    });
   }
 }
 
