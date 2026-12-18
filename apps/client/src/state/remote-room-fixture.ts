@@ -85,6 +85,7 @@ function inspectableFromProjection(card: NonNullable<MatchRoomProjection['match'
   const ascension = visible && !card.faceDown && (card.ownerPlayerId === viewerId || card.publiclyVisible === true) ? card.masterAscension : undefined;
   const publicFace = visible && card.publiclyVisible === true && !card.faceDown;
   const privateCard = card.ownerPlayerId === viewerId && !publicFace;
+  const grantedPeek = visible && !publicFace && !privateCard;
   const basic = visible && !temporary ? resolvePrintedAttackFace(card.definitionId!) : undefined;
   // A catalog entry can describe a definition the server already revealed. It
   // never discovers instances or supplies an identity for an opaque card.
@@ -119,12 +120,12 @@ function inspectableFromProjection(card: NonNullable<MatchRoomProjection['match'
     zone: card.zone,
     ...(card.boardLocationId ? { boardLocationId: card.boardLocationId } : {}),
     ownerLabel: card.ownerPlayerId === viewerId ? '你' : card.ownerPlayerId,
-    visibility: privateCard ? '仅本人' : '公开',
+    visibility: privateCard ? '仅本人' : grantedPeek ? '获准查看' : visible ? '公开' : '暗置',
     rulesSummaryZh: visible ? [
       (ascension && published?.printedText) || ascension?.printedText || (basic ? numericAttackSummary(basic, attackCatalog) : published?.printedText),
       card.grantedRulesText,
     ].filter(Boolean).join('\n') || '此版本未提供卡牌说明。' : '暗置信息，仅后端持有。',
-    revealPolicy: privateCard ? '仅本人可见' : '公开或暗置投影',
+    revealPolicy: privateCard ? '仅本人可见' : grantedPeek ? '仅获授权的玩家可见' : '公开或暗置投影',
     ...(card.currentManaCost !== undefined ? { currentManaCost: card.currentManaCost } : {}),
     ...(card.currentPower !== undefined ? { currentPower: card.currentPower } : {}),
     ...(card.requiredAdditionalPlay !== undefined ? { requiredAdditionalPlay: card.requiredAdditionalPlay } : {}),
@@ -233,7 +234,7 @@ export function projectRemoteRoomFixture(projection: MatchRoomProjection): Playt
     return description ? `${title}：${description}` : title;
   };
   const publicCardIds = cards
-    .filter((card) => card.visibility !== '仅本人')
+    .filter((card) => card.visibility !== '仅本人' && card.visibility !== '获准查看')
     .map((card) => card.instanceId);
   const playerLocations = new Map(match.view.players.map((player) => [player.id, player.locationId]));
   const derivedSelfSkillIds: string[] = [];
@@ -328,6 +329,7 @@ export function projectRemoteRoomFixture(projection: MatchRoomProjection): Playt
               !card.faceDown && !!card.definitionId && !card.masterAscension &&
               (!hasMatchingCatalog || knownKind(card.definitionId) === 'servant_skill');
           }
+          if (cardByInstance.get(card.instanceId)?.visibility === '获准查看') return false;
           return card.zone === 'hand'
             ? card.ownerPlayerId === player.id && !!card.definitionId && card.publiclyVisible === true
             : (card.controllerPlayerId ?? card.ownerPlayerId) === player.id && ['field', 'attack_area'].includes(card.zone);

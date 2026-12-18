@@ -138,8 +138,27 @@ export function routeProjectedVisualEvents(params: {
   }
 
   const playersById = new Map(players.map((p) => [p.id, p]));
-  const fresh = recentVisualEvents.filter((ev) => ev.seq > lastSeq);
+  const fresh = recentVisualEvents.filter((ev) => ev.seq > lastSeq).sort((a, b) => a.seq - b.seq);
   const events: UnifiedVfxEvent[] = [];
+
+  // The projection holds the final balance, not the balance after each receipt.
+  // Walk the fresh receipts backwards, independently per player and resource.
+  const balances = new Map<string, number>();
+  const resourceSteps = new Map<ProjectedVisualEvent, { prevValue: number; nextValue: number }>();
+  for (let i = fresh.length - 1; i >= 0; i--) {
+    const ev = fresh[i]!;
+    if (ev.kind !== 'resource_delta' || !ev.actorPlayerId || !ev.resource ||
+        typeof ev.delta !== 'number' || !Number.isFinite(ev.delta) || ev.delta === 0) continue;
+    const actor = playersById.get(ev.actorPlayerId);
+    if (!actor) continue;
+    const key = `${ev.actorPlayerId}:${ev.resource}`;
+    const nextValue = balances.get(key) ??
+      (ev.resource === 'MANA' ? actor.mana : ev.resource === 'VP' ? actor.vp : actor.totalPower);
+    if (nextValue === undefined) continue;
+    const prevValue = nextValue - ev.delta;
+    balances.set(key, prevValue);
+    resourceSteps.set(ev, { prevValue, nextValue });
+  }
 
   // B3: Aggregate multi-seal command_spell_used events per actor in the same batch into
   // ONE brief, restrained crimson feedback showing actual consumed count `-N`.
@@ -266,25 +285,17 @@ export function routeProjectedVisualEvents(params: {
       continue;
     }
 
-    if (ev.kind === 'resource_delta' && ev.actorPlayerId && ev.resource && typeof ev.delta === 'number' && ev.delta !== 0) {
-      const actor = playersById.get(ev.actorPlayerId);
+    const resourceStep = resourceSteps.get(ev);
+    if (resourceStep && ev.actorPlayerId && ev.resource) {
       const targetRect = anchors.measurePlayer(ev.actorPlayerId);
-      if (actor && targetRect) {
-        const nextValue =
-          ev.resource === 'MANA'
-            ? actor.mana
-            : ev.resource === 'VP'
-              ? actor.vp
-              : (actor.totalPower ?? ev.delta);
-        const prevValue = nextValue - ev.delta;
+      if (targetRect) {
         coveredResourceKeys.add(`${ev.actorPlayerId}:${ev.resource}`);
         events.push({
           kind: 'resource_delta',
           eventId: scopedId,
           playerId: ev.actorPlayerId,
           resource: ev.resource,
-          prevValue,
-          nextValue,
+          ...resourceStep,
           targetRect,
           movementCostLinked: false,
         });

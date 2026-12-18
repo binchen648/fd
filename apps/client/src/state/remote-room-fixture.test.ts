@@ -703,3 +703,22 @@ it('separates authoritative starting deck size from the live count',()=>{
   p.viewer.playerId=undefined;
   expect(projectRemoteRoomFixture(p)!.self.deck.remaining).toBeUndefined();
 });
+
+it('keeps an authorized non-owner peek out of the public card index', () => {
+  const projection = buildProjection();
+  projection.match!.view.cards = [
+    { instanceId: 'peek', definitionId: 'basic.luck', ownerPlayerId: 'p2', zone: 'hand', publiclyVisible: false },
+    { instanceId: 'opaque', ownerPlayerId: 'p2', zone: 'hand', faceDown: true },
+    { instanceId: 'shown', definitionId: 'basic.luck', ownerPlayerId: 'p2', zone: 'hand', publiclyVisible: true },
+  ];
+  const fixture = projectRemoteRoomFixture(projection)!;
+  expect(fixture.cards.find(card => card.instanceId === 'peek')).toMatchObject({
+    definitionId: 'basic.luck', visibility: '获准查看',
+  });
+  expect(fixture.publicCardIds).not.toContain('peek');
+  expect(fixture.cards.find(card => card.instanceId === 'opaque')).toMatchObject({
+    definitionId: 'opaque', name: '暗置卡',
+  });
+  expect(fixture.cards.find(card => card.instanceId === 'shown')?.visibility).toBe('公开');
+  expect(fixture.publicCardIds).toContain('shown');
+});
