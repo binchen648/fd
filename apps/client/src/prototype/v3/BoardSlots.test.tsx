@@ -76,3 +76,17 @@ it('uses real moon terrain and only a supplied viewer quote',()=>{
  rerender(<BoardSlots id="moon_holy_grail" name="月之圣杯" residents={[]} board={board}/>);
  expect(screen.queryByText('魔力不足')).toBeNull();
 });
+
+it('shows both Alice tokens but marks the unused terrain slot without implying a second contribution', () => {
+  const player = {id:'p1',seat:1,name:'爱丽丝',isSelf:true,masterName:'爱丽丝',servantName:'童谣',location:'新都',mana:1,vp:0,commandSpells:0};
+  const {container} = render(<BoardSlots id="shinto" name="新都" residents={[player]} board={{closed:false,effects:[],terrain:[
+    {slotIndex:0,printed:3,occupantId:'p1',phantom:true,baseDisabled:false,omitPower:false,adjustedBase:3,contribution:3},
+    {slotIndex:1,printed:1,occupantId:'p1',phantom:false,baseDisabled:false,omitPower:false,adjustedBase:1,supersededBySlotIndex:0},
+  ]}}/>);
+  const slots = container.querySelectorAll<HTMLButtonElement>('button[data-seat-link="p1"]');
+  expect(slots).toHaveLength(2);
+  expect(slots[0]).toHaveTextContent('地利 +3');
+  expect(slots[1]).toHaveTextContent('地利不叠加');
+  expect(slots[1]).toHaveAttribute('data-muted','true');
+  expect(slots[1]?.title).toContain('本场只计第 1 位的地利');
+});

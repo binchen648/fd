@@ -95,10 +95,11 @@ export function BoardSlots({id,name,residents,terrain,board,deployments,move,dep
     const owner=shop?(award?.status==='awarded'?award.playerId:undefined):scout?residents[0]?.id:live?live.occupantId:terrain?.occupants[i];
     const player=residents.find(p=>p.id===owner);
     const actual=award?.status==='awarded'?award.appliedManaReward:live?.contribution;
-    const unavailable=live?.baseDisabled||live?.omitPower;
+    const otherSlot = live?.supersededBySlotIndex;
+    const unavailable=live?.baseDisabled||live?.omitPower||otherSlot!==undefined;
     const state=player?player.masterName+(live?.phantom?' · 幻影':''):owner?'已占据':shop?(unknown?'':'空位'):scout||owner===null?'空位':'待确认';
-    const reward=shop?'+'+value:scout?'战果 +'+value:unavailable?'地利 '+signed(value):'地利 '+signed(actual??live?.adjustedBase??value);
-    const note=[award?.status==='awarded'?'实得 '+actual+' 魔力':live?.includedAtSlotIndex!==undefined?'合并计入第 '+(live.includedAtSlotIndex+1)+' 位':
+    const reward=shop?'+'+value:scout?'战果 +'+value:otherSlot!==undefined?'地利不叠加':unavailable?'地利 '+signed(value):'地利 '+signed(actual??live?.adjustedBase??value);
+    const note=[award?.status==='awarded'?'实得 '+actual+' 魔力':otherSlot!==undefined?'本场只计第 '+(otherSlot+1)+' 位的地利':live?.includedAtSlotIndex!==undefined?'合并计入第 '+(live.includedAtSlotIndex+1)+' 位':
       actual!==undefined?(actual===0?'当前未计入':'实际计入 '+signed(actual)):'',
     live?.baseDisabled?'基础地利停用':'', live?.omitPower?'结算不计地利':''].filter(Boolean).join(' · ');
     return {value,owner,player,actual,state,reward,note,unavailable};
