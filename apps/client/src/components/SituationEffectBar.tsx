@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import type { SituationEffectView } from '@fd/rules/match-session';
 import type { InspectableCard } from '../state/playtest-fixture-loader';
 import { resolveCardImageUrl } from '../state/fd-asset-registry';
@@ -70,6 +70,7 @@ function compareEffects(a: SituationEffectView, b: SituationEffectView): number 
 type DetailTarget = { source: string; effectId: string };
 
 export interface SituationEffectBarProps {
+  broadcast?: ReactNode;
   card: InspectableCard;
   effects?: SituationEffectView[];
   onInspect: (card: InspectableCard) => void;
@@ -80,7 +81,7 @@ export interface SituationEffectBarProps {
  * Consumes `CurrentSituationView.effects` without inferring rules or issuing game commands.
  * Clicking any effect or the source chip opens the original situation card inspector.
  */
-export function SituationEffectBar({ card, effects, onInspect }: SituationEffectBarProps) {
+export function SituationEffectBar({ card, effects, onInspect, broadcast }: SituationEffectBarProps) {
   const [hovered, setHovered] = useState<DetailTarget | null>(null);
   const [focused, setFocused] = useState<DetailTarget | null>(null);
   const tooltipId = useId();
@@ -157,6 +158,7 @@ export function SituationEffectBar({ card, effects, onInspect }: SituationEffect
           );
         })}
       </ul>
+      {broadcast}
 
       {activeEffect && (
         <div
