@@ -9637,7 +9637,21 @@ function cleanupOngoing(s: GameState): void {
       continue;
     }
     const closesThisRound = o.cleanup === 'close_at_round_end' && o.duration === 'this_round' && o.startRound === s.round.roundNumber && s.round.activePhase === 'round_end' && !roundEndDispatchInProgress.has(s) && !r.pendingDecision && !r.responseWindows.length && !r.hostRequests.length;
-    if (o.expiresAtRound !== undefined && (s.round.roundNumber >= o.expiresAtRound || closesThisRound) && o.cleanup && active(s, o.sourceCardId)) {
+    if (o.expiresAtRound === undefined || (s.round.roundNumber < o.expiresAtRound && !closesThisRound)) continue;
+    // Modifier expiry is not permission to move its physical source card.
+    const explicitSourceCleanup = o.cleanup === 'close_at_round_end' || o.cleanup === 'discard_at_round_end' || o.cleanup === 'remove_from_game';
+    // Older pinned packs encode an authored finite residual under the same expiry label as ordinary modifiers.
+    // Check the source ability, not just the label or duration of the installed effect.
+    const timedResidual = o.cleanup === 'expire_after_duration' && o.duration === 'round_count'
+      ? definition(s, o.sourceCardId)?.abilities.find(a => a.id === o.abilityId)
+      : undefined;
+    const rounds = timedResidual?.lifecycle.rounds;
+    const authoredSourceExpiry = timedResidual?.kind === 'residual' &&
+      timedResidual.lifecycle.duration === 'round_count' && timedResidual.lifecycle.cleanup === o.cleanup &&
+      typeof rounds === 'number' && Number.isSafeInteger(rounds) && rounds > 0 &&
+      o.starts === (timedResidual.lifecycle.starts === 'next_round' ? 'next_round' : 'immediate') &&
+      o.expiresAtRound === o.startRound + (o.starts === 'next_round' ? 1 : 0) + rounds;
+    if ((explicitSourceCleanup || authoredSourceExpiry) && active(s, o.sourceCardId)) {
       if (o.cleanup === 'close_at_round_end' && definition(s,o.sourceCardId)?.cardType === 'master_skill') {
         closeOwnAttack(s,card(s,o.sourceCardId).controllerPlayerId,o.sourceCardId,true);
         continue;
