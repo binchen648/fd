@@ -16,7 +16,7 @@ import { canRetainCoreBasic, coreEventRetainedAt, installCoreRetention, removeCo
 import { WITCH_RANK_EVENT, witchRankBattleManaGrants } from './event-witch-rank';
 import { SUPERIOR_FIREPOWER, SUPERIOR_COPY, superiorFirepowerTargetIds, createSuperiorFirepowerCopy } from './superior-firepower';
 import { ANGEL_HEART, ANGEL_GRANT, IDLE_REST, IDLE_REST_MANA, CORE_INTRUSION, CORE_RETAIN, LAST_LAUGH, LAST_REWARD, LAST_SHUFFLE, LAST_DISCARD, BLUE_MAGIC, BLUE_MAGIC_REWARD, activeExactEvents } from './event-reward-routing';
-import { WITCH_EVENT_UPGRADE, witchEventUseKey, witchPaidPowerSpec, dropWitchEventBoost, commitWitchEventBoost, pruneWitchEventBoosts } from './witch-paid-event-power';
+import { WITCH_EVENT_UPGRADE, witchEventUseKey, witchPaidPowerSpec, isWitchLegacyPowerMirror, dropWitchEventBoost, commitWitchEventBoost, pruneWitchEventBoosts } from './witch-paid-event-power';
 import { ATTACK_ENTRY_RECEIPT_PREFIX, recordAttackEntry } from './attack-entry-facts';
 import { settleTerrainUpkeep } from './unclaimed-terrain-upkeep-capability';
 import { acceptsTimedRetentionAbility, hasTimedAttackRetention, installTimedAttackRetention, timedAttackRetentionCandidates, TIMED_RETENTION_EFFECT, TIMED_RETENTION_TARGET, IRISVIEL_MAGIC_ATTACK_EFFECT, KAYNETH_RETAIN_ATTACK } from './timed-attack-retention';
@@ -8125,7 +8125,7 @@ function localNeutralActionSource(s:GameState,sourceId:string,actor:string) {
 
 function witchEventUpgradeCandidates(s:GameState,sourceId:string,actor:string):string[] {
   const placement=localNeutralActionSource(s,sourceId,actor);
-  if(!placement || player(s,actor).mana<1 || placement.battleModifiers?.length) return [];
+  if(!placement || player(s,actor).mana<1 || (placement.battleModifiers?.length && !isWitchLegacyPowerMirror(s,placement))) return [];
   const rt=runtime(s), spec=witchPaidPowerSpec(rt.pack.eventRules?.[placement.eventCardId]);
   if(!spec) return [];
   const field=moonEventEffectLocation(s,placement.locationId);

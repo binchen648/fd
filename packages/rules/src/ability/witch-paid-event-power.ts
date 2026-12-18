@@ -1,4 +1,4 @@
-import type { GameState } from '../schema/game';
+import type { EventPlacementState, GameState } from '../schema/game';
 import type { AuthoringCard } from './types';
 
 const attributes: Readonly<Record<string,string>> = {
@@ -34,6 +34,20 @@ export function witchPaidPowerSpec(definition:AuthoringCard|undefined) {
   return {attribute,modifierId,matches:(tags:readonly string[])=>tags.some(tag=>canonical(tag)===attribute)};
 }
 
+/** A native placement can carry the old catalogue mirror of this exact compiled modifier.
+ * Keep that persisted row intact and choose one authority only at the live readers.
+ */
+export function isWitchLegacyPowerMirror(state: GameState, placement: EventPlacementState): boolean {
+  if (placement.visibility.scope !== 'public' || !placement.ruleInstanceId ||
+      placement.battleModifiers?.length !== 1) return false;
+  const spec = witchPaidPowerSpec(state.abilityRuntime?.pack.eventRules?.[placement.eventCardId]);
+  const row = placement.battleModifiers[0];
+  if (!spec || !row) return false;
+  const keys = ['sourceId', 'targetTag', 'value', 'condition'];
+  return Object.keys(row).length === keys.length && keys.every(key => Object.prototype.hasOwnProperty.call(row,key)) &&
+    row.sourceId === placement.eventCardId && row.targetTag === spec.attribute &&
+    row.value === 1 && row.condition === 'has_attribute';
+}
 export const witchEventUseKey=(source:string,attack:string)=>'neutral-witch-use:'+JSON.stringify([source,attack]);
 const boostPrefix='neutral-witch-boost:';
 const boostKey=(s:GameState,source:string,controller:string,attack:string)=>
