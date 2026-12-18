@@ -10,6 +10,7 @@ import { effectiveEventPlacementVp } from '../ability/event-challenge';
 import { LAST_LAUGH, POOL_BAR, SUMMER_ENMATEI, ORIGINAL_SERVANT_FACE_POWER, isActiveExactEvent, OCEAN_POWER_MARKER, oceanRankPower, oceanSoleWinnerAward, sleepEventAwards } from '../ability/event-reward-routing';
 import { witchRankPower, WITCH_RANK_POWER } from '../ability/event-witch-rank';
 import { neutralEventPowerAdds, neutralEventOmitsTerrainPower, neutralEventUnoccupiedTerrainTotalPower, neutralEventAttackBaseRules, neutralEventNoActiveBasicPower, neutralEventVpLeaderGapPower } from '../ability/event-rule';
+import { isNativeEventPowerMirror } from '../ability/witch-paid-event-power';
 import { originalServantSkillFacePower, announceEventPlacementReveal, enterAlteraOrbitalStrike, captureChosenAttackPower, settleHalfPowerDefeats } from '../ability/interpreter';
 import { BATTLE_CO_VICTORY_RULE, isPaidBattleCoVictory } from '../ability/battle-co-victory';
 import { protectedOpposingBattlefieldEvent } from '../ability/opponent-card-zone-protection';
@@ -207,7 +208,9 @@ function getEventBreakdowns(
       modifiers.push(...getRuleBreakdowns('event',[{sourceId:placement.eventCardId,targetTag:ruin.attribute,
         value:4,condition:'has_attribute'}],{...participant,attackCards},shielded));
     } else {
-      modifiers.push(...getRuleBreakdowns("event", placement.battleModifiers, participant, shielded));
+      if (!isNativeEventPowerMirror(state, placement)) {
+        modifiers.push(...getRuleBreakdowns("event", placement.battleModifiers, participant, shielded));
+      }
       if (includeTotalModifiers && placement.visibility.scope === 'public') {
         const rows = neutralEventUnoccupiedTerrainTotalPower(state,placement);
         const noBasic = neutralEventNoActiveBasicPower(state,placement);

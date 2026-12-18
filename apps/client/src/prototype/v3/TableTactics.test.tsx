@@ -87,6 +87,66 @@ describe('操作条目 · 仅使用当前视角的能力信息', () => {
     return { ...rendered, send, locate, tactics };
   }
 
+  it('shows two public Magic Bullet event actions without exposing any concealed attack or paying on render', () => {
+    const source='virtual-magic-bullet';
+    const ability='neutral-event.pay-one-to-triple-own-attack-addend';
+    const faces=new Map(cards).set('attack-1',card('attack-1',{name:'魔术攻击甲'}))
+      .set('attack-2',card('attack-2',{name:'魔术攻击乙'}));
+    const forAttack=(attackInstanceId:string):ClientAvailableAction=>({
+      ...activate(source,ability), label:'发动事件能力',
+      backendCommand:{type:'activate_ability',cardInstanceId:source,abilityId:ability,
+        eventSource:{locationId:'shinto',name:'魔弹',attackInstanceId}},
+    });
+    const first=forAttack('attack-1'),second=forAttack('attack-2');
+    const {send,tactics}=panel([first,second],faces);
+    expect(send).not.toHaveBeenCalled();
+    const a=screen.getByRole('button',{name:/魔弹.*魔术攻击甲/});
+    const b=screen.getByRole('button',{name:/魔弹.*魔术攻击乙/});
+    fireEvent.click(a);
+    fireEvent.click(b);
+    expect(send.mock.calls.map(([action])=>action.backendCommand)).toEqual([first.backendCommand,second.backendCommand]);
+    const obscured=buildTactics(routeTableActions({...input,actions:[forAttack('secret-card-id')]}),faces,new Set(),new Set());
+    expect(obscured[0]?.label).toContain('魔弹');
+    expect(obscured[0]?.label).not.toMatch(/私密牌面|secret-card-id/);
+    expect(tactics.every(row=>row.source==='phase')).toBe(true);
+  });
+  it('labels all seven eligible public event actions and forwards the authoritative command unchanged', () => {
+    const cases = [
+      ['优势火力学说',true],['魔弹',true],['破绽',true],['侧踢',true],
+      ['时来运转',false],['奋笔疾书',false],['我推的圣女',false],
+    ] as const;
+    const faces=new Map(cards).set('attack-1',card('attack-1',{name:'可见攻击'}));
+    const actions=cases.map(([name,hasTarget],i):ClientAvailableAction=>({
+      ...activate('virtual-event-'+i,'event-ability-'+i),
+      backendCommand:{type:'activate_ability',cardInstanceId:'virtual-event-'+i,abilityId:'event-ability-'+i,
+        eventSource:{locationId:'shinto',name,...(hasTarget?{attackInstanceId:'attack-1'}:{})}},
+    }));
+    const {send,container}=panel(actions,faces);
+    expect(send).not.toHaveBeenCalled();
+    cases.forEach(([name,hasTarget])=>{
+      const button=screen.getByRole('button',{name:new RegExp(hasTarget?name+'.*可见攻击':name)});
+      expect(button).not.toHaveAttribute('data-table-submit-card');
+      fireEvent.click(button);
+    });
+    expect(send.mock.calls.map(([action])=>action.backendCommand)).toEqual(actions.map(a=>a.backendCommand));
+    expect(container.innerHTML).not.toMatch(/virtual-event-|event-ability-|暗置牌的可用行动/);
+  });
+
+  it('keeps a post-battle claim in the authorized selection window, not in the optional event list', () => {
+    const action:ClientAvailableAction={...activate('physical-reward','reward'),label:'领取战后奖励',
+      backendCommand:{type:'choose_target',decisionId:'settlement-1',selectedIds:[]}};
+    const win={id:'settlement-1',kind:'target' as const,title:'战后奖励',controllerId:'p1',actions:[action]};
+    const own=routeTableActions({...input,actions:[action],decisionId:win.id,windows:[win]});
+    const other=routeTableActions({...input,viewer:'p2',actions:[action],decisionId:win.id,windows:[win]});
+    for(const route of [own,other]) expect(buildTactics(route,cards,new Set(['seal']),new Set())).toEqual([]);
+    expect(own.windows[0]?.actions).toEqual([action]);
+    expect(other.windows).toEqual([]);
+    const seal=activate('seal','令咒');
+    const row=derive([seal])[0];
+    expect(row).toMatchObject({group:'seal',action:seal});
+    expect(row?.label).not.toContain('发动事件');
+  });
+
   it('keeps the authorized remote clause separate, does not infer an activation price from the play price', () => {
     const action = { ...activate('skill', 'reward'), label: '发动「追踪」：获得 1 战果。', minTargets: 0, maxTargets: 2 };
     const faces = new Map(cards).set('skill', card('skill', {
