@@ -340,6 +340,7 @@ export interface ProjectedVisualEvent {
     | 'resource_delta'
     | 'true_name_revealed'
     | 'true_name_hidden'
+    | 'waver_investigation_topdeck'
     | 'cards_exchanged'
     | 'ruler_seal_spent'
     | 'reaction_counter_changed'
@@ -3381,9 +3382,34 @@ export class MatchSession {
       const privateJournal = ownerTableJournal(this.state,playerId,committedEvents,privateFieldContext &&
         {source:privateFieldContext.sourceCardId,ability:privateFieldContext.abilityId});
       if (privateJournal.length) committedLog.ownerTableJournal={viewerId:playerId,facts:privateJournal};
+      const affectedJournal = committedEvents.flatMap<{viewerId:string;fact:Record<string,unknown>}>(event => {
+        if (!event.playerId || !event.controllerId || event.visibility!==event.playerId ||
+            !['opponent_skill_turned_face_down','opponent_category_banned'].includes(event.type)) return [];
+        const source=this.state.cards.find(c=>c.instanceId===event.sourceCardId && c.visibility.scope==='public' &&
+          this.state.abilityRuntime?.cardState[c.instanceId]?.faceDown!==true);
+        const sourceName=source && this.state.abilityRuntime?.pack.cards[source.definitionId]?.name;
+        const common={kind:'resolution',actor:event.controllerId,players:[event.playerId],
+          ...(sourceName ? {publicSourceName:sourceName}:{}),
+        };
+        if (event.type==='opponent_category_banned') {
+          const {category, expiresAtRound}=event.details??{};
+          if (!category || !['seal','np','copy'].includes(category) || !Number.isSafeInteger(Number(expiresAtRound))) return [];
+          return [{viewerId:event.playerId,fact:{...common,privateAbility:'opponent_category_banned',
+            bannedCategory:category,expiresAtRound:Number(expiresAtRound)}}];
+        }
+        const target=this.state.cards.find(c=>c.instanceId===event.cardInstanceId && c.ownerPlayerId===event.playerId);
+        if (!target) return [];
+        const targetName=this.state.abilityRuntime?.pack.cards[target.definitionId]?.name;
+        return [{viewerId:event.playerId,fact:{...common,privateAbility:'skill_turned_face_down',cards:[target.instanceId],
+          ...(targetName ? {affectedCardName:targetName}:{}),
+        }}];
+      });
+      if (affectedJournal.length) committedLog.affectedTableJournal=affectedJournal;
       this.currentVisualChainMeta = chainOutcome?.visualMeta;
       try {
         if (!privateFieldSelection && newEvents.length) this.captureAbilityVisualEvents(playerId, newEvents);
+        // Private dispatches can suppress raw events; use only the same sanitized journal fact.
+        for (const fact of journal) if (fact.kind==='waver_investigation_topdeck') this.emitCommittedTableObservation(fact);
         if (!this.state.abilityRuntime?.pendingDecision?.sharedAttackPayment && (command.type === 'confirm_staged_attack' || command.type === 'play_card') &&
             !newEvents.some(ev => ev.type === 'card_played' || ev.type === 'on_card_played')) {
           const loc = this.state.players.find(p => p.id === playerId)?.locationId;
@@ -5038,10 +5064,16 @@ export class MatchSession {
     return events.filter(e => e.type !== 'visual_deck_draw_committed' &&
       e.type !== 'visual_side_deck_draw_committed' && e.type !== 'visual_discard_return_committed' &&
       e.type !== 'visual_card_transition_committed' && e.type !== 'master_ascension_used' &&
+      e.type !== 'opponent_skill_turned_face_down' && e.type !== 'opponent_category_banned' &&
       !(e.type === 'victory_points_committed' && e.visibility !== undefined && e.visibility !== 'public'));
   }
 
   /** Publish only committed private receipts; never infer from view changes. */
+  private affectedJournalForViewer(rows:unknown, viewerId:string): Record<string,unknown>[] {
+    return Array.isArray(rows) ? rows.flatMap(row =>
+      row && row.viewerId===viewerId && ['skill_turned_face_down','opponent_category_banned'].includes(row.fact?.privateAbility) ? [row.fact]:[]) : [];
+  }
+
   private flushCardMovementVisuals(state: GameState): void {
     const events = state.abilityRuntime?.events ?? [];
     if (events.length < this.cardMovementEventCursor) {
@@ -5112,7 +5144,7 @@ export class MatchSession {
     const locationId=this.state.players.find(p=>p.id===observation.actor)?.locationId;
     this.emitVisualEvent({kind:observation.kind,actorPlayerId:observation.actor,
       targetPlayerIds:'players' in observation?observation.players:[observation.actor],
-      ...(observation.kind==='cards_exchanged'?{count:observation.count}:{}),
+      ...('count' in observation?{count:observation.count}:{}),
       ...(observation.kind==='reaction_counter_changed'?{delta:observation.deltas[0].amount}:{}),
       ...(locationId?{locationId}:{}),visibility:'public'});
   }
@@ -5183,7 +5215,7 @@ export class MatchSession {
     for (const ev of events) {
       const observation=committedTableObservation(this.state,ev);
       if (observation) {
-        this.emitCommittedTableObservation(observation);
+        if (observation.kind!=='waver_investigation_topdeck') this.emitCommittedTableObservation(observation);
         continue;
       }
       const ascensionSource = [ev.sourceCardId,ev.cardInstanceId].find(id=>id?.startsWith('master-ascension:'));
@@ -5399,10 +5431,11 @@ export class MatchSession {
       const ownerHistory=entry.payload?.ownerTableJournal as {viewerId?:unknown;facts?:unknown}|undefined;
       if (entry.type==='dispatch_ok' && (
           Array.isArray(entry.payload?.tableJournal)&&entry.payload.tableJournal.length>0 ||
-          ownerHistory?.viewerId===viewerId&&Array.isArray(ownerHistory.facts)&&ownerHistory.facts.length>0
+          ownerHistory?.viewerId===viewerId&&Array.isArray(ownerHistory.facts)&&ownerHistory.facts.length>0 ||
+          this.affectedJournalForViewer(entry.payload?.affectedTableJournal,viewerId).length>0
         )) {
         // Never bring back historical raw command arguments or private event payloads.
-        backfill.push({...entry,payload:{tableJournal:entry.payload && this.sharedTableJournal(entry.payload),ownerTableJournal:ownerHistory}});
+        backfill.push({...entry,payload:{tableJournal:entry.payload && this.sharedTableJournal(entry.payload),ownerTableJournal:ownerHistory,affectedTableJournal:entry.payload?.affectedTableJournal}});
         continue;
       }
       if (entry.type==='workshop_deployment_mana_awarded') {
@@ -5508,6 +5541,9 @@ export class MatchSession {
     if (entry.type==='dispatch_ok' && Array.isArray(payload.tableJournal)) payload.tableJournal=this.sharedTableJournal(payload);
     const ownerHistory=payload.ownerTableJournal as {viewerId?:unknown;facts?:unknown}|undefined;
     delete payload.ownerTableJournal;
+    const affectedHistory=this.affectedJournalForViewer(payload.affectedTableJournal,viewerId);
+    delete payload.affectedTableJournal;
+    if(affectedHistory.length) payload.tableJournal=[...(Array.isArray(payload.tableJournal)?payload.tableJournal:[]),...affectedHistory];
     if (ownerHistory?.viewerId===viewerId && Array.isArray(ownerHistory.facts)) {
       payload.tableJournal=[...(Array.isArray(payload.tableJournal)?payload.tableJournal:[]),...ownerHistory.facts];
     }

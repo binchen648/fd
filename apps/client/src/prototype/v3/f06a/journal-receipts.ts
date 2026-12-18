@@ -121,6 +121,12 @@ export function journalRows(log: MatchSessionLogEntry, ctx: JournalContext): Row
       if (kind==='true_name_hidden') {
         return [{...identity,type:'ability_true_name_hidden',category:'ability',message:'隐藏真名'}];
       }
+      if (kind==='waver_investigation_topdeck') {
+        const targets=players(list(f.players));
+        if(f.count!==1 || targets.length!==1) return [];
+        return [{...identity,type:'ability_waver_investigation_topdeck',category:'ability',targets,
+          message:'韦伯发动《调查》，将'+targets[0]!.label+'的 1 张手牌放回其牌库顶'}];
+      }
       if (kind==='cards_exchanged') {
         const targets=players(list(f.players));
         if (f.count!==1 || targets.length!==2 || targets[0]?.id!==actor.id || targets[1]?.id===actor.id) return [];
@@ -153,6 +159,17 @@ export function journalRows(log: MatchSessionLogEntry, ctx: JournalContext): Row
         return place ? [{...identity,type:'player_moved',category:'action',locations:[place],message:'移动至 '+place.label}] : [];
       }
       const privateWho=players(list(f.players))[0];
+      if (f.privateAbility==='opponent_category_banned') {
+        const category=f.bannedCategory==='seal' ? '令咒' : f.bannedCategory==='np' ? '宝具' : f.bannedCategory==='copy' ? '复制牌' : undefined;
+        const sourceLabel=typeof f.publicSourceName==='string' ? '《'+f.publicSourceName+'》' : '技能';
+        return privateWho && category ? [{...identity,privateOnly:true,type:'ability_resolution',category:'ability',
+          targets:[privateWho],message:sourceLabel+'限制你本回合使用'+category}] : [];
+      }
+      if (f.privateAbility==='skill_turned_face_down') {
+        const sourceLabel=typeof f.publicSourceName==='string' ? '《'+f.publicSourceName+'》' : '技能';
+        return privateWho ? [{...identity,privateOnly:true,type:'ability_resolution',category:'ability',
+          targets:[privateWho],message:sourceLabel+'使你的'+(typeof f.affectedCardName==='string' ? '《'+f.affectedCardName+'》' : '技能牌')+'暗置（牌面仅自己可见）'}] : [];
+      }
       if (f.privateAbility==='caren_cloth') {
         const change=list(f.deltas).find((d): d is {player:string;amount:number;resource:'power'} =>
           !!d&&typeof d==='object'&&'player' in d&&d.player===privateWho?.id&&'resource' in d&&d.resource==='power'&&

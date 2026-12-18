@@ -121,6 +121,7 @@ function inspectableFromProjection(card: NonNullable<MatchRoomProjection['match'
     cardRole: !seal && (card.zone === 'hand' || card.zone === 'field' || card.zone === 'attack_area') ? 'combat_card' : 'skill_effect',
     zone: card.zone,
     ...(card.boardLocationId ? { boardLocationId: card.boardLocationId } : {}),
+    ...(visible && privateCard && card.faceDown && card.zone === 'skill' ? { ownFaceDownSkill: true as const } : {}),
     ownerLabel: card.ownerPlayerId === viewerId ? '你' : card.ownerPlayerId,
     visibility: privateCard ? '仅本人' : grantedPeek ? '获准查看' : visible ? '公开' : '暗置',
     rulesSummaryZh: visible ? [

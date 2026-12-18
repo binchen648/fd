@@ -378,3 +378,25 @@ it('renders the committed public source after its face leaves view, keeping each
   expect(rows[0]!.message).toMatch(/Gate of Skye.*-3.*\+3/);
   expect(rows[0]!.sourceCard).toBeUndefined();
 });
+
+it('names Waver Investigation and its actual target without naming any private card',()=>{
+  const rows=read(entry('waver','dispatch_ok',{tableJournal:[{kind:'waver_investigation_topdeck',actor:'p1',players:['p2'],count:1}]}));
+  const row=rows.find(r=>r.type==='ability_waver_investigation_topdeck');
+  expect(row).toMatchObject({actorPlayerId:'p1',category:'ability',targets:[{id:'p2'}]});
+  expect(journalSpeech(rows)).toContain('甲 韦伯发动《调查》，将乙的 1 张手牌放回其牌库顶');
+  expect(row?.message).toContain('调查');
+  expect(row?.message).toContain('1 张手牌');
+  expect(row?.affectedCards??[]).toEqual([]);
+});
+
+it('renders owner-only darkening and category bans in the journal, never in table speech', () => {
+  const rows = read(entry('private-effects','dispatch_ok',{tableJournal:[
+    {kind:'resolution',actor:'p1',players:['p2'],privateAbility:'skill_turned_face_down',publicSourceName:'Olcott',affectedCardName:'Private Face'},
+    {kind:'resolution',actor:'p1',players:['p2'],privateAbility:'opponent_category_banned',publicSourceName:'Benkei',bannedCategory:'seal',expiresAtRound:4},
+  ]}));
+  expect(rows).toHaveLength(2);
+  expect(rows[0]?.message).toMatch(/Olcott.*Private Face/);
+  expect(rows[1]?.message).toContain('Benkei');
+  expect(rows.every(row=>row.privateOnly)).toBe(true);
+  expect(journalSpeech(rows)).toBe('');
+});

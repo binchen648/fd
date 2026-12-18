@@ -2828,6 +2828,12 @@ function settleSkillCopyOrStance(s:GameState,d:PendingDecision,selected:string[]
     expiresAtRound:s.round.roundNumber+1,cleanup:'expire_after_duration',publicZones:[],sourceMustRemainActive:false,
     ruleModifiers:[{sourceCardId:ctx.sourceCardId,controllerId:ctx.controllerId,
       definition:{rule:USE_CATEGORY_RULE,operation:'forbid',value:category}}]});
+  for (const player of s.players) {
+    if (player.status!=='active' || player.id===ctx.controllerId || isProtectedFromOpponentEffects(s,player.id,ctx.controllerId)) continue;
+    r.events.push({type:'opponent_category_banned',playerId:player.id,visibility:player.id,
+      controllerId:ctx.controllerId,sourceCardId:ctx.sourceCardId,abilityId:USE_STANCE,
+      details:{category,expiresAtRound:String(s.round.roundNumber+1)}});
+  }
 }
 
 function skillCopyRestoreValid(s:GameState):boolean {
@@ -11522,7 +11528,13 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
         if (effect.deactivate === true || effect.face === 'face_down') {
           const state = runtime(s).cardState[id];
           if (state) { state.active = false; state.faceDown = true; delete state.values; }
-          if (hideOpponentSkill) physical.visibility = {scope:'owner_only',ownerPlayerId:physical.ownerPlayerId};
+          if (hideOpponentSkill) {
+            physical.visibility = {scope:'owner_only',ownerPlayerId:physical.ownerPlayerId};
+            if (state && wasFaceDown !== true) runtime(s).events.push({
+              type:'opponent_skill_turned_face_down', playerId:physical.ownerPlayerId, visibility:physical.ownerPlayerId,
+              controllerId:ctx.controllerId, sourceCardId:ctx.sourceCardId, abilityId:a.id, cardInstanceId:id,
+            });
+          }
         }
         const after = runtime(s).cardState[id];
         if (actualMove || wasActive !== after?.active || wasFaceDown !== after?.faceDown ||
@@ -24388,6 +24400,8 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
               const first=s.cards.findIndex(c=>c.ownerPlayerId===selectedCard.ownerPlayerId && c.zone==='deck');
               const index=s.cards.indexOf(selectedCard);
               if(index!==first) {s.cards.splice(index,1);s.cards.splice(first,0,selectedCard);}
+              if(a.id==='waver.investigation') r.events.push({type:'waver_investigation_topdeck',visibility:'public',
+                playerId:d.controllerId,qualifyingPlayerIds:[selectedPlayer.id],movedCount:1});
               r.usedAbilities[`hand-topdeck:${d.controllerId}:${a.id}`]=s.round.roundNumber+1;
               break;
             }
