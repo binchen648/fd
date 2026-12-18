@@ -5292,6 +5292,13 @@ function rulerBindingPlayFailure(s: GameState, sourceId: string, a: AuthoringAbi
 
 /** Shared denial contract; both action projection and dispatch use the latest state. */
 function activationContractFailure(s:GameState,sourceId:string,a:AuthoringAbility,event?:AbilityEvent):{code:string;message:string}|undefined {
+ if (a.id === 'sc-billy-3.quick-draw' && definition(s, sourceId)?.id === 'servant.billy.skill.sc-billy-3') {
+   const cost = a.cost[0];
+   const ctx = context(s, sourceId, a.id, event);
+   const amount = a.cost.length === 1 && cost?.type === 'pay_mana' ? abilityManaCost(s, ctx, cost) : NaN;
+   if (!Number.isSafeInteger(amount) || amount < 0 || amount > player(s, ctx.controllerId).mana)
+     return {code:'insufficient_mana',message:'Cannot pay the current Quick Draw cost'};
+ }
  const rulerFailure = rulerBindingPlayFailure(s,sourceId,a);
  if (rulerFailure) return rulerFailure;
  if (isPrivateHandTopDeckInteraction(a) && !handTopDeckAvailable(s, sourceId, a)) return {code:'invalid_source',message:'Investigation is unavailable'};
@@ -10002,7 +10009,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
     if (!isHildrRecallAbility(a) || !zone || !id || selected?.length !== 1 || r.preventEffects) reject('illegal_target', 'No legal Commander recall is selected');
     if (effect.type === 'close_source_card') {
       if (!hildrRecallOptions(s, ctx.controllerId, ctx.sourceCardId, zone).includes(id)) reject('illegal_target', 'Hildr or its selected Commander is no longer eligible');
-      closeOwnAttack(s, ctx.controllerId, ctx.sourceCardId);
+      closeOwnAttack(s, ctx.controllerId, ctx.sourceCardId, false, HILDR_RECALL_ABILITY);
       ctx.sourceCloseApplied = true;
       return;
     }
@@ -15423,7 +15430,7 @@ function settleMordredHelmPlay(s:GameState,ctx:EffectContext,targetId:string,bur
 }
 
 /** Canonical self-close consumer: an owner's required close is not opponent prevention. */
-function closeOwnAttack(s: GameState, controllerId:string, instanceId:string, ruleCleanup=false):void {
+function closeOwnAttack(s: GameState, controllerId:string, instanceId:string, ruleCleanup=false, abilityId?:string):void {
  if (!ruleCleanup && alteraProtectsAttack(s,instanceId)) return;
  const target=card(s,instanceId),d=definition(s,instanceId),r=runtime(s),state=r.cardState[instanceId];
  if(target.controllerPlayerId!==controllerId||!['attack_area','field'].includes(target.zone)||!d||!state?.active||state.faceDown)reject('illegal_target','Required own attack is no longer active');
@@ -15435,7 +15442,7 @@ function closeOwnAttack(s: GameState, controllerId:string, instanceId:string, ru
  if(spentDeliriumResidual || (residualAttackInstance(s,instanceId)&&limiter&&(r.abilityUsage[`play:${instanceId}:${limiter.key}`]??0)>=limiter.uses)){target.zone='removed_from_game';target.visibility={scope:'public'};state.faceDown=false;}
  else if(['servant_skill','master_skill'].includes(d.cardType)){target.controllerPlayerId=target.ownerPlayerId;state.faceDown=false;moveCard(s,instanceId,'skill');}
  else {state.faceDown=true;target.visibility={scope:'owner_only',ownerPlayerId:target.ownerPlayerId};}
- runtime(s).events.push({type:'attack_closed',playerId:controllerId,sourceCardId:instanceId});
+ runtime(s).events.push({type:'attack_closed',playerId:controllerId,sourceCardId:instanceId,...(abilityId?{abilityId}:{})});
  emitSourceCardClosed(s, controllerId, instanceId);
 }
 function leaveIshtarBoard(s:GameState,event:AbilityEvent):void {

@@ -1,5 +1,5 @@
 import { committedEffectDefeat, committedResourceEffect, committedRoundPowerEffect } from './committed-resource-effect';
-import { committedPublicVolunteerSkillClose } from './committed-card-close';
+import { committedPublicP05SelfClose, committedPublicVolunteerSkillClose } from './committed-card-close';
 import type { GameState } from '../schema/game';
 import { committedTableObservation, type CommittedTableObservation } from './committed-table-observations';
 import type { AbilityCommand, InternalResolutionNode, SafeEvent } from '../ability/types';
@@ -98,6 +98,12 @@ export function publicTableJournal(
   const runtime = state.abilityRuntime;
   if (!runtime) return [];
   const facts: Fact[] = events.flatMap(event=>committedTableObservation(state,event)??[]);
+  for (const event of events) {
+    const close = committedPublicP05SelfClose(state,event,previous.beforePublicCardIds);
+    if (!close) continue;
+    facts.push({kind:'resolution',actor:close.controllerId,source:close.sourceCardId,players:[close.playerId],
+      cards:[close.cardInstanceId],closedCards:[{instanceId:close.cardInstanceId,cardName:close.cardName}],outcome:'applied'});
+  }
   const physical = (id: string) => state.cards.find(c => c.instanceId === id);
   const publicNow = (id: string, playedAscension=false) => {
     const c = physical(id);

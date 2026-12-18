@@ -1,7 +1,7 @@
 import { committedEffectDefeat, committedResourceEffect, committedRoundPowerEffect } from './projection/committed-resource-effect';
 import { automaticAbilityReceipts, automaticReceipt, automaticResource, projectAutomaticFacts,
   type AutomaticReceipt, type AutomaticStage } from './projection/automatic-settlement';
-import { committedPublicVolunteerSkillClose } from './projection/committed-card-close';
+import { committedPublicP05SelfClose, committedPublicVolunteerSkillClose } from './projection/committed-card-close';
 import { isPrivateTableFieldChoice, ownerTableJournal, publicTableJournal } from './projection/table-journal';
 import { committedTableObservation, type CommittedTableObservation } from './projection/committed-table-observations';
 import { recordAttackEntry } from './ability/attack-entry-facts';
@@ -3385,8 +3385,9 @@ export class MatchSession {
       }
       // Keep volunteer settlement private, but show its independently public close when the chain is private.
       for (const event of committedEvents) {
-        const close = committedPublicVolunteerSkillClose(event, chainPreSnapshot.beforePublicCardIds);
-        if (!close || chainOutcome?.terminalNodes.some(node =>
+        const selfClose = committedPublicP05SelfClose(this.state,event,chainPreSnapshot.beforePublicCardIds);
+        const close = selfClose ?? committedPublicVolunteerSkillClose(event, chainPreSnapshot.beforePublicCardIds);
+        if (!close || !selfClose && chainOutcome?.terminalNodes.some(node =>
           !node.privateToActor && node.effectOutcome === 'applied' &&
           node.sourceCardInstanceId === close.sourceCardId && node.abilityId === close.abilityId &&
           node.targetCardInstanceIds?.includes(close.cardInstanceId))) continue;
@@ -4683,7 +4684,8 @@ export class MatchSession {
       return !actingCardId && Boolean(ability && ability === currentNode.abilityId);
     });
     const nodeEvents = matchingEvents.filter(ev=>ev.visibility === undefined || ev.visibility === 'public' || ev.visibility === playerId);
-    const isCommittedClose = (ev: SafeEvent) => (ev.type === 'opponent_card_closed' || ev.type === 'opponent_card_closed_to_one') && Boolean(ev.cardInstanceId);
+    const isCommittedClose = (ev: SafeEvent) => ((ev.type === 'opponent_card_closed' || ev.type === 'opponent_card_closed_to_one') && Boolean(ev.cardInstanceId)) ||
+      !!committedPublicP05SelfClose(this.state,ev,snapshot.beforePublicCardIds);
     const hasImmunityBlock = nodeEvents.some(ev =>
       ev.type === 'ability_immunity_triggered' ||
       ev.type === 'defeat_ignored' ||
