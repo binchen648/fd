@@ -256,3 +256,13 @@ it('replaces only named legacy receipts and announces actual automatic defeat an
     expect(text).toContain('威力 +2');
   }
 });
+
+
+it('records an actor-only authoritative hidden true-name fact without exposing an identity', () => {
+  const rows = read(entry('p04-conceal', 'dispatch_ok', { tableJournal: [{ kind: 'true_name_hidden', actor: 'p1' }] }))
+    .filter(row => row.type === 'ability_true_name_hidden');
+  expect(rows).toHaveLength(1);
+  expect(rows[0]).toMatchObject({
+    type: 'ability_true_name_hidden', category: 'ability', actorPlayerId: 'p1', message: '隐藏真名',
+  });
+});

@@ -10409,11 +10409,15 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       concealServantForRound(s, p.id);
       r.events.push({ type: 'servant_true_name_temporarily_hidden', playerId: p.id, sourceCardId: ctx.sourceCardId, abilityId: a.id });
       break;
-    case 'hide_servant_true_name':
+    case 'hide_servant_true_name': {
+      const wasRevealed = r.revealedServants.includes(p.id);
       r.revealedServants = r.revealedServants.filter(id => id !== p.id);
       clearTemporaryServantConcealmentPrior(s, p.id);
-      r.events.push({ type: 'servant_true_name_hidden', playerId: p.id, sourceCardId: ctx.sourceCardId, abilityId: a.id });
+      r.events.push({ type: 'servant_true_name_hidden', playerId: p.id, sourceCardId: ctx.sourceCardId, abilityId: a.id,
+        ...(wasRevealed ? {details:{transition:'revealed_to_hidden'}} : {}),
+      });
       break;
+    }
     case 'activate_source_skill_and_gain_first_activation_round_vp': {
       if (!hasFirstActivationRoundInitializer(definition(s, ctx.sourceCardId))) reject('unsupported', 'Source has no native first activation initializer');
       const source = card(s, ctx.sourceCardId);

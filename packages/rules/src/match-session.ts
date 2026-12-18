@@ -338,6 +338,7 @@ export interface ProjectedVisualEvent {
     | 'ability_activated'
     | 'resource_delta'
     | 'true_name_revealed'
+    | 'true_name_hidden'
     | 'ruler_seal_spent'
     | 'reaction_counter_changed'
     | 'command_spell_used'
@@ -4720,10 +4721,11 @@ export class MatchSession {
           return Number.isFinite(number) && number !== 0;
         });
       }
+      const observation=committedTableObservation(this.state,ev);
       if (
         ev.type === 'card_moved' ||
         ev.type === 'card_temporarily_removed_and_replaced' ||
-        committedTableObservation(this.state,ev)?.kind === 'true_name_revealed' ||
+        observation?.kind === 'true_name_revealed' || observation?.kind === 'true_name_hidden' ||
         ev.type === 'card_revealed_and_discarded' ||
         ev.type === 'borrowed_attack_added' ||
         ev.type === 'source_card_added_to_attack_area' ||
@@ -7279,7 +7281,7 @@ export class MatchSession {
       { id: 'situation_discard', label: '局势弃牌/烧毁',
         cardIds: (s.situationDiscardPile ?? []).filter(id => !s.burnedSituationCardIds?.includes(id)),
         count: s.situationDiscardPile?.length ?? 0, status: s.situationDiscardPile?.length ? 'enabled' : 'empty' },
-      zone(s, 'generated_cards', '生成牌', (card) => card.zone === 'generated' || card.zone === 'looked_cards'),
+      zone(s, 'generated_cards', '生成牌', (card) => card.zone === 'generated' || (card.zone === 'looked_cards' && card.ownerPlayerId === playerId)),
       { ...zone(s, 'independent_deck', '独立牌堆', (card) => card.ownerPlayerId === playerId && card.zone === 'independent_deck'), cardIds: [] },
       { id: 'unowned_servant_pool', label: '无主从者池', cardIds: [], count: 0, status: 'host_adjudicated' },
       { id: 'host_directive_queue', label: 'host/directive 队列', cardIds: [], count: this.pendingHostDirectives().length, status: this.pendingHostDirectives().length ? 'host_adjudicated' : 'empty' },

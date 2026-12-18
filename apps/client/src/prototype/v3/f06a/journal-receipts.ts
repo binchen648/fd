@@ -105,6 +105,9 @@ export function journalRows(log: MatchSessionLogEntry, ctx: JournalContext): Row
       if (kind==='true_name_revealed') {
         return [{...identity,type:'ability_true_name_revealed',category:'ability',message:'真名解放'}];
       }
+      if (kind==='true_name_hidden') {
+        return [{...identity,type:'ability_true_name_hidden',category:'ability',message:'隐藏真名'}];
+      }
       if (kind==='ruler_seal_spent') {
         const targets=players(list(f.players));
         if (targets.length!==1) return [];
