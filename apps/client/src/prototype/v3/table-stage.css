@@ -1,6 +1,15 @@
 /* Live table only. One grid owns the battlefield and decision rail: even a
    newly mounted strip (chain, broadcast, residual) cannot run under the rail. */
+html:has(.v3-table-root[data-log]) {
+  /* Body portals animate outside the table. Do not give them the page scrollport. */
+  overflow: hidden;
+  overscroll-behavior: none;
+}
 .v3-table-root[data-log] {
+  width: 100%;
+  height: 100dvh;
+  /* Unlike hidden, clip is not a programmatic scroll container on focus. */
+  overflow: clip;
   --table-stroke: #93adc733;
   --table-dim: #abb8ce;
   --table-tools: 30px;
@@ -31,8 +40,36 @@
 /* Fixed hit markers must not create a flex row between the HUD and the map. */
 .v3-battlefield-stage > .chain-exact-cues { display: contents }
 /* Only tighten the idle board. Decision ribbons and the Moon row keep their spacing. */
-.v3-table-root[data-log] .v3-battlefield-stage:has(> .situation-effect-bar + .chain-exact-cues + .v3-ground-row) {
+.v3-table-root[data-log] .v3-battlefield-stage:has(> .v3-stage-status .situation-effect-bar):not(:has(> .v3-stage-status .v3-stage-messages > *, > .v3-live-moon-row)) {
   row-gap: 6px;
+}
+.v3-table-root[data-log] .v3-stage-status {
+  /* An idle message area must not reserve a strip above the battlefield. */
+  flex: 0 0 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.v3-table-root[data-log] .v3-stage-status:not(:has(> :not(:empty))),
+.v3-table-root[data-log] .v3-stage-status > :empty { display: none }
+/* Keep the situation tooltip outside the scrollport so it can open over the stage. */
+.v3-table-root[data-log] .v3-stage-messages {
+  min-height: 0;
+  max-height: clamp(64px, 10dvh, 102px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  display: flex;
+  flex-direction: column;
+  gap: var(--v3-row-gap);
+}
+.v3-table-root[data-log] .v3-stage-messages > * { flex-shrink: 0 }
+.v3-table-root[data-log] .v3-live-moon-row {
+  flex: 0 0 clamp(94px, 13dvh, 138px);
+  max-height: none;
+  scrollbar-gutter: stable;
 }
 .v3-table-root[data-log] :is(.v3-ground-row, .v3-f06a-decision-bar, .table-chain) { margin-right: 0 }
 .v3-table-root[data-log] .v3-right-log:not(.is-collapsed) {
@@ -290,6 +327,7 @@
 .v3-table-root[data-log] .v3-right-tab-body {
   overflow: auto;
   overscroll-behavior: contain;
+  scrollbar-gutter: stable;
   scrollbar-width: thin;
   scrollbar-color: #7786a3 transparent;
   overflow-wrap: anywhere;

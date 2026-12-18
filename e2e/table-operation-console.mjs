@@ -1,4 +1,4 @@
-// Reproduce: node --import tsx e2e/table-operation-console.mjs [target|payment|variable|response|chain|all]
+// Reproduce: node --import tsx e2e/table-operation-console.mjs [target|payment|variable|response|chain|layout|layout-play|all]
 // The scene setup runs before mounting the production table; user-facing commands use real WebSockets.
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -11,7 +11,7 @@ import { advanceAbilityPhase, initializeActionTurns } from '@fd/rules/ability-in
 
 const requested = process.argv[2] ?? 'all';
 const scenarios = ['target', 'payment', 'variable', 'response', 'chain'];
-assert(['all', ...scenarios].includes(requested));
+assert(['all', 'layout', 'layout-play', ...scenarios].includes(requested));
 const out = resolve(process.env.FD_CONSOLE_EVIDENCE ?? 'artifacts/table-operation-console');
 mkdirSync(out, { recursive: true });
 const server = createMatchServer();
@@ -48,7 +48,10 @@ try {
   await vite.listen();
   browser = await chromium.launch();
   for (const scenario of (requested === 'all' ? scenarios : [requested])) {
-    const result = await exercise(scenario);
+    const result = scenario === 'layout' ? [
+      await exercise(scenario, [1280, 720]), await exercise(scenario, [1440, 900]), await exercise(scenario, [1920, 1080]),
+      await exercise('layout-play', [1280, 720]),
+    ] : await exercise(scenario, scenario === 'layout-play' ? [1280, 720] : undefined);
     evidence[scenario] = result;
     writeFileSync(resolve(out, 'evidence.json'), JSON.stringify(evidence, null, 2));
     console.log(JSON.stringify({ [scenario]: result }));
@@ -59,8 +62,8 @@ try {
   await server.close();
 }
 
-function setup(scenario) {
-  const roomId = 'console-' + scenario;
+function setup(scenario, size) {
+  const roomId = 'console-' + scenario + (size ? '-' + size.join('x') : '');
   const host = 'demo-observer-seat', actorClient = 'demo-actor', watcher = 'demo-spectator';
   const servants = [
     scenario === 'variable' ? 'servant.drake' : 'servant.artoriac',
@@ -79,7 +82,7 @@ function setup(scenario) {
   room.joinRoom({ clientId: watcher, displayName: '观战测试席', role: 'spectator' });
   room.selectSeat(host, 1);
   room.selectSeat(actorClient, 2);
-  room.selectEventPool(host, scenario === 'target' ? 'event-set.witch_on_the_holy_night' : 'event-set.midsummer');
+  room.selectEventPool(host, ['target', 'layout', 'layout-play'].includes(scenario) ? 'event-set.witch_on_the_holy_night' : 'event-set.midsummer');
   room.startMatch(host);
   const session = room.session;
   const state = session.state;
@@ -167,6 +170,11 @@ function setup(scenario) {
   } else {
     const skip = legal().find(a => a.type === 'skip_normal_move');
     if (skip) dispatch(skip);
+    if (scenario === 'layout-play') {
+      const handCount = state.cards.filter(c => c.ownerPlayerId === actor.id && c.zone === 'hand').length;
+      for (const card of state.cards.filter(c => c.ownerPlayerId === actor.id && c.zone === 'deck').slice(0, 12 - handCount)) card.zone = 'hand';
+      return { roomId, room, clients: [actorClient, host, watcher], actor, action, privateIds };
+    }
     dispatch(legal().find(a => a.type === 'stage_attack_card' && a.cardInstanceId.endsWith('sc-drake-2')));
     dispatch(legal().find(a => a.type === 'stage_attack_card' && !a.faceDown
       && state.cards.find(c => c.instanceId === a.cardInstanceId)?.zone === 'hand'));
@@ -180,8 +188,8 @@ function setup(scenario) {
   return { roomId, room, clients: [actorClient, host, watcher], actor, action, privateIds };
 }
 
-async function exercise(scenario) {
-  const { roomId, room, clients, actor, action, privateIds } = setup(scenario);
+async function exercise(scenario, size) {
+  const { roomId, room, clients, actor, action, privateIds } = setup(scenario, size);
   const pages = [];
   const commands = [], errors = [];
   const paused = [];
@@ -258,6 +266,93 @@ async function exercise(scenario) {
     }
     const collapse = () => owner.getByRole('button', { name: '收起右侧面板' });
     const logTab = () => owner.getByRole('tab', { name: /(?:行动与被动日志|日志|战报)/ });
+    if (scenario === 'layout' || scenario === 'layout-play') {
+      const [width, height] = size;
+      await owner.setViewportSize({ width, height });
+      await owner.mouse.move(1, 1);
+      await owner.evaluate(() => document.fonts.ready);
+      await inState(owner, 'S0');
+      await owner.evaluate(() => {
+        const selectors = ['.v3-table-root', '.v3-top-bar', '.v3-ground-row', '.v3-ground-row .v3-loc-card', '.v3-bottom-dock', '.v3-f05d-hand-area'];
+        const root = document.querySelector('.v3-table-root');
+        const page = document.scrollingElement;
+        const geometry = () => selectors.map(s => {
+          const { x, y, width, height } = document.querySelector(s).getBoundingClientRect();
+          return { x, y, width, height };
+        });
+        const baseline = geometry();
+        const max = Object.fromEntries(selectors.map(s => [s, 0]));
+        const states = new Set();
+        const overflow = { document: 0, tableScroll: 0 };
+        const sample = () => {
+          states.add(root.querySelector('[data-console-state]').dataset.consoleState);
+          geometry().forEach((r, i) => {
+            max[selectors[i]] = Math.max(max[selectors[i]], ...Object.keys(r).map(k => Math.abs(r[k] - baseline[i][k])));
+          });
+          overflow.document = Math.max(overflow.document, page.scrollWidth - page.clientWidth, page.scrollHeight - page.clientHeight, Math.abs(window.scrollX), Math.abs(window.scrollY));
+          overflow.tableScroll = Math.max(overflow.tableScroll, Math.abs(root.scrollLeft), Math.abs(root.scrollTop));
+        };
+        let request;
+        const tick = () => { sample(); request = requestAnimationFrame(tick); };
+        tick();
+        window.finishLayoutSample = () => {
+          cancelAnimationFrame(request);
+          sample();
+          return { max, overflow, states: [...states] };
+        };
+      });
+      if (scenario === 'layout-play') {
+        const track = owner.locator('.v3-f05d-hand-track.is-scrollable');
+        assert.equal(await track.locator('button.v3-hand-card').count(), 12);
+        const handMenuTrigger = track.locator('button.v3-hand-card[aria-haspopup="menu"]:not(.is-unplayable)').last();
+        await handMenuTrigger.click();
+        const menu = owner.getByRole('menu');
+        await menu.waitFor();
+        assert(await menu.evaluate(el => !el.closest('.v3-f05d-hand-track')), 'the scrollable hand must not clip its action popup');
+        const option = menu.locator('[data-table-submit="stage_attack_card"]').first();
+        const firstRevision = await rev();
+        await option.click();
+        await waitRev(firstRevision);
+        assert.equal(commands.at(-1).type, 'stage_attack_card');
+        assert.equal(await owner.locator('.v3-hand-card').count(), 11);
+        const match = await authority(owner);
+        const next = match.view.legalActions.find(a => a.type === 'stage_attack_card' && !a.faceDown &&
+          match.view.cards.some(c => c.instanceId === a.cardInstanceId && c.zone === 'hand'));
+        assert(next, 'second attack must be offered by Runtime');
+        const secondRevision = await rev();
+        await externalCommand(next);
+        await waitRev(secondRevision);
+        assert((await authority(owner)).view.legalActions.some(a => a.type === 'confirm_staged_attack'));
+        const committedRevision = await rev();
+        await owner.locator('.v3-f05d-primary-btn.is-confirm').click();
+        await waitRev(committedRevision);
+        assert.equal(commands.at(-1).type, 'confirm_staged_attack');
+        await owner.waitForTimeout(650);
+        const measured = await owner.evaluate(() => window.finishLayoutSample());
+        assert(Object.values(measured.max).every(delta => delta <= 1)
+          && Object.values(measured.overflow).every(delta => delta <= 1),
+          'hand changed table bounds: ' + JSON.stringify(measured));
+        assert.deepEqual(errors, []);
+        return { viewport: size, handMenu: true, commands: commands.map(command => command.type), ...measured };
+      }
+      const before = await rev();
+      await externalCommand(action);
+      await waitRev(before);
+      await inState(owner, 'S2');
+      assert((await authority(owner)).view.pendingDecision?.candidates.includes('shinto'));
+      await owner.locator('[data-location-id="shinto"] .v3-loc-card__zh').click();
+      await submit('choose_target');
+      await inState(owner, 'S3');
+      await inState(owner, 'S0');
+      const measured = await owner.evaluate(() => window.finishLayoutSample());
+      assert.deepEqual(measured.states, ['S0', 'S2', 'S3'], 'sample idle, decision, and receipt frames');
+      assert(Object.values(measured.max).every(delta => delta <= 1)
+        && Object.values(measured.overflow).every(delta => delta <= 1),
+        width + 'x' + height + ' unexpected table movement: ' + JSON.stringify(measured));
+      assert.equal((await authority(owner)).view.players.find(p => p.id === actor.id).locationId, 'shinto');
+      assert.deepEqual(errors, []);
+      return { viewport: size, ...measured };
+    }
     if (scenario === 'target') {
       await inState(owner, 'S0');
       assert.match(await panel(owner).innerText(), /操作\s*·\s*[1-9]\d* 项可用/);

@@ -91,20 +91,22 @@ export function assignedTerrainSlotIndex(state: GameState, battlefieldId: Locati
   return index>=0 && index<count ? index : undefined;
 }
 
-export function terrainBonusAt(
+export function terrainContributionAt(
   state: GameState,
   battlefieldId: LocationId,
   playerId: string,
   terrainSlotIndex: number,
-): number | undefined {
+): { value: number; slotIndex: number } | undefined {
   const location = getLocationById(state.map, state.locationConfig, battlefieldId);
   if (!location?.terrainBonuses?.length || isTerrainSuppressedByAuthoredDuel(state, battlefieldId, playerId)) return undefined;
   const retained=retainedTerrainValue(state,playerId,battlefieldId);
   const slotValues=terrainSlotValues(state,battlefieldId,location.terrainBonuses);
   let baseValue = terrainSlotIndex === -1 ? 0 : slotValues[terrainSlotIndex];
+  let contributingSlotIndex = terrainSlotIndex;
   // Live terrain consumers pass the first owned slot. Use it as the anchor
   // for a confirmed two-slot occupation, preserving explicit single-slot reads.
-  if (terrainSlotIndex >= 0 && assignedTerrainSlotIndex(state, battlefieldId, playerId) === terrainSlotIndex) {
+  const assigned = assignedTerrainSlotIndex(state, battlefieldId, playerId);
+  if (terrainSlotIndex >= 0 && assigned === terrainSlotIndex) {
     const assignments = modeState(state).terrainAssignments as Record<string, unknown> | undefined;
     const occupied = assignments?.[battlefieldId];
     if (Array.isArray(occupied)) {
@@ -122,15 +124,26 @@ export function terrainBonusAt(
     if (candidate.expiresAtRound !== undefined && state.round.roundNumber >= candidate.expiresAtRound) return sum;
     return sum + candidate.bonus;
   }, 0);
+  const phantom = alicePhantom(state, playerId);
+  const phantomIndexHere = phantom?.location === battlefieldId ? phantomTerrainIndex(state, playerId, battlefieldId) : undefined;
+  const sharesLocalSlots = terrainSlotIndex >= 0 && assigned === terrainSlotIndex && phantomIndexHere !== undefined;
+  // Alice is one player, even with two occupied tokens in this field. Apply
+  // the stronger effective occupied base once (body wins ties). Body-only
+  // multi-slot mechanics are unchanged, as are all higher-priority base overrides.
+  if (sharesLocalSlots && (slotValues[phantomIndexHere] ?? 0) > (baseValue ?? 0)) {
+    baseValue = slotValues[phantomIndexHere];
+    contributingSlotIndex = phantomIndexHere;
+  }
   const boardTerrain=neutralEventBoardManaTerrain(state,battlefieldId,playerId);
-  const eventBase=boardTerrain && (assignedTerrainSlotIndex(state,battlefieldId,playerId)!==undefined ||
-    phantomTerrainIndex(state,playerId,battlefieldId)!==undefined) ? boardTerrain : 0;
+  const eventBase=boardTerrain && (assigned!==undefined || phantomIndexHere!==undefined) ? boardTerrain : 0;
   const baseBonuses=witchRankTerrain(state,battlefieldId,playerId)+eventBase+indiaTownTerrain(state,playerId,battlefieldId)+roundCurrentLocationTerrainBonus(state,playerId,battlefieldId)+sumBonuses('base')+musashiEarthTerrain(state,playerId,battlefieldId)+unclaimedBattlefieldTerrainBonus(state,playerId,battlefieldId);
   const permanent=persistentLocationTerrainAdvantage(state,playerId,battlefieldId);
-  if(permanent!==undefined)baseValue=permanent;
-  if(retained!==undefined)baseValue=retained;
+  const overridingBase = retained ?? permanent;
+  if (overridingBase !== undefined) {
+    baseValue = overridingBase;
+    contributingSlotIndex = terrainSlotIndex;
+  }
   const body=state.players.find(p=>p.id===playerId)?.locationId;
-  const phantom=alicePhantom(state,playerId);
   const phantomBase=(loc:LocationId)=>{
     const index=phantomTerrainIndex(state,playerId,loc);
     if(index===undefined)return 0;
@@ -140,10 +153,19 @@ export function terrainBonusAt(
   const share=!!body&&!!phantom&&body!==phantom.location&&!!aliceAscensionSource(state,playerId,ALICE_TERRAIN);
   const sharedBase=!share ? 0 : phantom.location===battlefieldId ? ownedTerrainBase(state,playerId,body) :
     body===battlefieldId ? phantomBase(phantom.location) : 0;
-  const presenceBase=phantom?.location===battlefieldId ? phantomBase(battlefieldId) : 0;
+  const presenceBase = !sharesLocalSlots && phantomIndexHere !== undefined ? slotValues[phantomIndexHere] ?? 0 : 0;
   if (terrainSlotIndex === -1 && baseBonuses === 0 && sharedBase===0 && presenceBase===0 && retained===undefined && permanent===undefined) return undefined;
   if(typeof baseValue==='number')baseValue+=sharedBase+presenceBase;
-  return typeof baseValue === 'number' ? (baseValue + baseBonuses) * terrainMultiplierForPlayer(state, playerId) + sumBonuses('final') : undefined;
+  return typeof baseValue === 'number'
+    ? { value: (baseValue + baseBonuses) * terrainMultiplierForPlayer(state, playerId) + sumBonuses('final'),
+        slotIndex: contributingSlotIndex }
+    : undefined;
+}
+
+export function terrainBonusAt(
+  state: GameState, battlefieldId: LocationId, playerId: string, terrainSlotIndex: number,
+): number | undefined {
+  return terrainContributionAt(state, battlefieldId, playerId, terrainSlotIndex)?.value;
 }
 
 export function currentDeploymentBonus(state: GameState, playerId: string): number {

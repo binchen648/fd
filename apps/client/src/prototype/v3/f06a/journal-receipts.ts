@@ -23,6 +23,11 @@ export function replacedAutomaticReceipts(logs:readonly {type:string;payload?:Re
   return replaced;
 }
 
+// This is the regular opening draw, not an additional draw granted by a card.
+export function isOpeningHandRefill(log: {type:string;phase?:string;payload?:Record<string,unknown>}) {
+  return log.type==='cards_drawn' && log.phase==='round_start' && log.payload?.handLimit===3;
+}
+
 /** Automatic settlements carry only the viewer-authorized projection of committed facts. */
 export function automaticJournalRows(log: MatchSessionLogEntry, ctx: JournalContext): Row[] {
   const ids = new Set<string>();
@@ -45,7 +50,8 @@ export function automaticJournalRows(log: MatchSessionLogEntry, ctx: JournalCont
       const label = resource === 'mana' ? '魔力' : resource === 'vp' ? '战果' : resource === 'command_seals' ? '令咒' : resource === 'power' ? '威力' : undefined;
       if (label && typeof before === 'number' && typeof after === 'number' && typeof delta === 'number' &&
           [before,after,delta].every(Number.isSafeInteger) && delta !== 0 && after-before === delta) {
-        row = {...identity,type:'automatic_resource',category:'resource',message:title+label+' '+amount(delta)};
+        const silent = source.kind==='situation' && resource==='mana' && delta>0;
+        row = {...identity,type:'automatic_resource',category:'resource',message:title+label+' '+amount(delta),silent};
       }
     } else if (change.kind === 'deployment') {
       const place = knownRefs([change.to], ctx.locationLabelById)[0];
@@ -60,7 +66,8 @@ export function automaticJournalRows(log: MatchSessionLogEntry, ctx: JournalCont
     } else if (change.kind === 'draw' || change.kind === 'cleanup') {
       const n = change.count;
       if (typeof n === 'number' && Number.isSafeInteger(n) && n > 0) {
-        row = {...identity,type:'automatic_'+change.kind,category:'action',message:title+
+        const silent = change.kind==='draw' && source.kind==='rule' && source.id==='preparation.draw' && isOpeningHandRefill(log);
+        row = {...identity,type:'automatic_'+change.kind,category:'action',silent,message:title+
           (change.kind === 'draw' ? '抽取 ' : '清理 ')+n+' 张牌'};
       }
     } else if (change.kind === 'defeat') {
@@ -357,13 +364,13 @@ export function publicBoardEvent(log:MatchSessionLogEntry, match?:Pick<MatchClie
 }
 
 type Situation = MatchClientState['currentSituation'];
-export function situationEffects(s:Situation) {
-  return s?.effects.filter(e=>e.sourceId===s.id && e.status!=='pending').map(e=>e.label) ?? [];
+export function situationEffects(s:Situation, forAnnouncement=false) {
+  return s?.effects.filter(e=>e.sourceId===s.id && e.status!=='pending' && (!forAnnouncement || e.kind!=='resource')).map(e=>e.label) ?? [];
 }
-export function settledSituation(before:Situation,after:Situation) {
+export function settledSituation(before:Situation,after:Situation,forAnnouncement=false) {
   if (!before || before.id!==after?.id) return [];
   const pending=new Set(before.effects.filter(e=>e.sourceId===before.id && e.status==='pending').map(e=>e.id));
-  return after.effects.filter(e=>e.sourceId===after.id && e.status==='resolved' && pending.has(e.id)).map(e=>e.label);
+  return after.effects.filter(e=>e.sourceId===after.id && e.status==='resolved' && pending.has(e.id) && (!forAnnouncement || e.kind!=='resource')).map(e=>e.label);
 }
 
 export function journalTurn(match: MatchClientState, ctx: JournalContext): string | undefined {
@@ -389,5 +396,5 @@ export function journalTurn(match: MatchClientState, ctx: JournalContext): strin
 }
 
 export function journalSpeech(rows: readonly Row[]) {
-  return rows.filter(r=>r.receiptId&&!r.privateOnly).map(r=>[r.actorLabel,r.message].filter(Boolean).join(' ')).join(' → ');
+  return rows.filter(r=>r.receiptId&&!r.privateOnly&&!r.silent).map(r=>[r.actorLabel,r.message].filter(Boolean).join(' ')).join(' → ');
 }
