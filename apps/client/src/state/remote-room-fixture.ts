@@ -85,6 +85,7 @@ function inspectableFromProjection(card: NonNullable<MatchRoomProjection['match'
   const ascension = visible && !card.faceDown && (card.ownerPlayerId === viewerId || card.publiclyVisible === true) ? card.masterAscension : undefined;
   const publicFace = visible && card.publiclyVisible === true && !card.faceDown;
   const privateCard = card.ownerPlayerId === viewerId && !publicFace;
+  const grantedPeek = visible && !publicFace && !privateCard;
   const basic = visible && !temporary ? resolvePrintedAttackFace(card.definitionId!) : undefined;
   // A catalog entry can describe a definition the server already revealed. It
   // never discovers instances or supplies an identity for an opaque card.
@@ -119,12 +120,12 @@ function inspectableFromProjection(card: NonNullable<MatchRoomProjection['match'
     zone: card.zone,
     ...(card.boardLocationId ? { boardLocationId: card.boardLocationId } : {}),
     ownerLabel: card.ownerPlayerId === viewerId ? '你' : card.ownerPlayerId,
-    visibility: privateCard ? '仅本人' : '公开',
+    visibility: privateCard ? '仅本人' : grantedPeek ? '获准查看' : visible ? '公开' : '暗置',
     rulesSummaryZh: visible ? [
       (ascension && published?.printedText) || ascension?.printedText || (basic ? numericAttackSummary(basic, attackCatalog) : published?.printedText),
       card.grantedRulesText,
     ].filter(Boolean).join('\n') || '此版本未提供卡牌说明。' : '暗置信息，仅后端持有。',
-    revealPolicy: privateCard ? '仅本人可见' : '公开或暗置投影',
+    revealPolicy: privateCard ? '仅本人可见' : grantedPeek ? '仅获授权的玩家可见' : '公开或暗置投影',
     ...(card.currentManaCost !== undefined ? { currentManaCost: card.currentManaCost } : {}),
     ...(card.currentPower !== undefined ? { currentPower: card.currentPower } : {}),
     ...(card.requiredAdditionalPlay !== undefined ? { requiredAdditionalPlay: card.requiredAdditionalPlay } : {}),
@@ -137,6 +138,32 @@ function inspectableFromProjection(card: NonNullable<MatchRoomProjection['match'
     ...(card.removedForCounterKey ? { removedForCounterKey: card.removedForCounterKey } : {}),
     ...(temporary ? inspectableTemporaryAttack(temporary) : {}),
   };
+}
+
+/** A viewer-specific discard grant is not a public card publication. Keep this
+ * outside the generic card map so journal and other card zones cannot acquire it. */
+export function projectOpponentDiscardInspection(projection: Pick<MatchRoomProjection, 'viewer' | 'match' | 'seats'>) {
+  const { match, viewer } = projection;
+  if (!match || viewer.role === 'spectator' || !viewer.playerId) return;
+  const grant = match.zones?.find(zone => zone.id === 'opponent_discard');
+  if (!grant || (grant.status !== 'enabled' && grant.status !== 'empty')) return;
+
+  const allowed = new Set(grant.cardIds);
+  const hasMatchingCatalog = usesPublishedFaces(match);
+  const attackCatalog = numericAttackCatalog(match, hasMatchingCatalog);
+  const groups = new Map<string, { ownerId: string; label: string; cards: Pick<InspectableCard, 'instanceId' | 'name' | 'imageUrl'>[] }>();
+  for (const card of match.view.cards) {
+    if (!allowed.delete(card.instanceId) || card.zone !== 'discard' || !card.ownerPlayerId ||
+        card.ownerPlayerId === viewer.playerId || !card.definitionId || card.faceDown) continue;
+    const { instanceId, name, imageUrl } = inspectableFromProjection(card, viewer.playerId, hasMatchingCatalog, attackCatalog);
+    const seat = projection.seats.find(candidate => candidate.playerId === card.ownerPlayerId);
+    const group = groups.get(card.ownerPlayerId) ?? {
+      ownerId: card.ownerPlayerId, label: seat ? `玩家 ${seat.seat}` : '对手', cards: [],
+    };
+    group.cards.push({ instanceId, name, ...(imageUrl ? { imageUrl } : {}) });
+    groups.set(group.ownerId, group);
+  }
+  return { groups: [...groups.values()] };
 }
 
 export function projectRemoteRoomFixture(projection: MatchRoomProjection): PlaytestClientFixture | null {
@@ -207,7 +234,7 @@ export function projectRemoteRoomFixture(projection: MatchRoomProjection): Playt
     return description ? `${title}：${description}` : title;
   };
   const publicCardIds = cards
-    .filter((card) => card.visibility !== '仅本人')
+    .filter((card) => card.visibility !== '仅本人' && card.visibility !== '获准查看')
     .map((card) => card.instanceId);
   const playerLocations = new Map(match.view.players.map((player) => [player.id, player.locationId]));
   const derivedSelfSkillIds: string[] = [];
@@ -302,6 +329,7 @@ export function projectRemoteRoomFixture(projection: MatchRoomProjection): Playt
               !card.faceDown && !!card.definitionId && !card.masterAscension &&
               (!hasMatchingCatalog || knownKind(card.definitionId) === 'servant_skill');
           }
+          if (cardByInstance.get(card.instanceId)?.visibility === '获准查看') return false;
           return card.zone === 'hand'
             ? card.ownerPlayerId === player.id && !!card.definitionId && card.publiclyVisible === true
             : (card.controllerPlayerId ?? card.ownerPlayerId) === player.id && ['field', 'attack_area'].includes(card.zone);

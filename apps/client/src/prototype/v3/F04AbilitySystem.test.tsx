@@ -1020,6 +1020,32 @@ describe('P0-A · live table guard and face selection', () => {
     expect(routeTableActions({ ...input, viewer: 'p2' }).phase).toHaveLength(0);
   });
 
+  it('opens the twelfth hand card menu outside the scroll track and restores focus', () => {
+    const { view, match } = roomAndView();
+    const template = match.view.cards.find(card => card.zone === 'hand' && card.ownerPlayerId === view.viewer.playerId)!;
+    match.view.cards = match.view.cards.filter(card => card.zone !== 'hand' || card.ownerPlayerId !== view.viewer.playerId);
+    match.view.cards.push(...Array.from({ length: 12 }, (_, i) => ({ ...template, instanceId: `scroll-hand-${i}` })));
+    const width = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(400);
+    try {
+      const { container, send } = renderRemote(view);
+      const track = container.querySelector('.v3-f05d-hand-track.is-scrollable')!;
+      const hands = track.querySelectorAll<HTMLButtonElement>('.v3-hand-card');
+      expect(hands).toHaveLength(12);
+      const last = hands[11]!;
+      fireEvent.click(last);
+      const menu = screen.getByRole('menu');
+      expect(track).not.toContainElement(menu);
+      const inspect = screen.getByRole('menuitem', { name: '检视卡牌' });
+      expect(inspect).toHaveFocus();
+      fireEvent.keyDown(inspect, { key: 'Escape' });
+      expect(menu).not.toBeInTheDocument();
+      expect(last).toHaveFocus();
+      expect(send).not.toHaveBeenCalled();
+    } finally {
+      width.mockRestore();
+    }
+  });
+
   it('keeps keyboard focus in the hand menu and inspector, restores the card and never plays it', () => {
     const { view } = roomAndView();
     const { container, send } = renderRemote(view);

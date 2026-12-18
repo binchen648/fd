@@ -427,6 +427,7 @@ export function projectSevenAuthoringSessionFixture(session: MatchSession, viewe
   const currentView = projected.view;
   const cards: InspectableCard[] = [];
   const projectedCards = new Map(currentView.cards.map(card => [card.instanceId, card]));
+  const projectedPlayers = new Map(currentView.players.map(player => [player.id, player]));
   const visiblePhysicalCards = state.cards.filter(card => {
     const def = state.abilityRuntime?.pack.cards[card.definitionId];
     if (reservedAscensionIdentity(card.definitionId, card.instanceId) ||
@@ -464,7 +465,7 @@ export function projectSevenAuthoringSessionFixture(session: MatchSession, viewe
     const pairing = pairings.find((candidate) => candidate.playerId === cardState.ownerPlayerId);
     const ownerLabel = cardState.ownerPlayerId === viewerId
       ? `你 · ${pairing?.servant.name ?? pairing?.master.name ?? cardState.ownerPlayerId}`
-      : `玩家 ${pairing?.seat ?? '?'} · ${pairing?.servant.name ?? pairing?.master.name ?? cardState.ownerPlayerId}`;
+      : `玩家 ${pairing?.seat ?? '?'} · ${projectedPlayers.get(cardState.ownerPlayerId)?.servantPackage?.name ?? pairing?.master.name ?? cardState.ownerPlayerId}`;
     const publicNow = ['hand','skill'].includes(cardState.zone)
       ? !!projectedCard?.definitionId && projectedCard.publiclyVisible === true && !projectedCard.faceDown
       : cardState.visibility.scope === 'public';

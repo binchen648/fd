@@ -164,12 +164,6 @@
 .v3-table-root[data-log] .v3-f05d-hand-track.is-scrollable .v3-hand-card-wrap {
   transform: none;
 }
-.v3-table-root[data-log] .v3-f05d-hand-track.is-scrollable .v3-card-mode-popover {
-  position: fixed;
-  bottom: calc(var(--v3-bottom-h) + var(--v3-pad-y));
-  max-height: 42vh;
-  overflow: auto;
-}
 .v3-table-root[data-log] .v3-loc-card.is-legal-target {
   border: 1px solid #d7b676;
   box-shadow: inset 0 0 0 1px #e8c78a36, 0 0 14px #e7b96824;

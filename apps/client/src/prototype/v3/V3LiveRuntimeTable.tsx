@@ -11,6 +11,7 @@ import {SituationEffectBar} from '../../components/SituationEffectBar';
 import { PublicRulerSealGuide } from '../../components/PublicRulerSealGuide';
 import { FdImage } from '../../components/FdImage';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useSoloPlayback } from './useSoloPlayback';
 import { createMatchRoom, restoreMatchRoom, type MatchRoom, type MatchRoomProjection } from '@fd/rules/match-room';
 import { projectSevenAuthoringSessionFixture, deckEntryLabel } from '../../state/seven-authoring-smoke-fixture';
@@ -40,6 +41,7 @@ import {
   routeProjectedVisualEvents,
 } from './vfx/authoritative-vfx-router';
 import { ActionGuide, effectHistory } from './ActionGuide';
+import { V3OpponentDiscard } from './opponent-discard';
 import { FEEDBACK_MS, isConsoleFeedback, useOperationPanel } from './useOperationPanel';
 import { interactionFace, interactionTitle } from './target-choice-display';
 import { TableVisualStream, visibleTerminals, type TerminalReceipt } from './table-visual-stream';
@@ -225,6 +227,71 @@ function createLiveSevenPlayerRoom(
   return room;
 }
 
+// The overflow-x hand track is a clipping ancestor even for a fixed menu in
+// the transformed table. Portal only the scroll-degraded variant.
+function HandCardMenu({ anchor, floating, label, close, dismiss, children }: {
+  anchor: React.RefObject<HTMLDivElement>;
+  floating: boolean;
+  label: string;
+  close: () => void;
+  dismiss: React.Dispatch<React.SetStateAction<string | null>>;
+  children: React.ReactNode;
+}) {
+  const menu = useRef<HTMLDivElement>(null);
+  // The wrapper ref is attached after its children's layout effects.
+  // Keep the portal hidden until both nodes can be measured and focused.
+  useEffect(() => {
+    const popup = menu.current;
+    if (!popup) return;
+    const focusFirst = () => popup.querySelector<HTMLButtonElement>('[role="menuitem"]')?.focus({ preventScroll: true });
+    if (!floating) {
+      focusFirst();
+      return;
+    }
+    const card = anchor.current;
+    const track = card?.parentElement;
+    if (!card || !track) return;
+    const place = () => {
+      const cardRect = card.getBoundingClientRect();
+      const trackRect = track.getBoundingClientRect();
+      const left = Math.max(cardRect.left, trackRect.left);
+      const right = Math.min(cardRect.right, trackRect.right);
+      if (trackRect.width > 0 && right <= left) {
+        dismiss(null);
+        return;
+      }
+      const edge = 8;
+      const width = popup.offsetWidth;
+      const height = popup.offsetHeight;
+      const gutter = 6;
+      const above = cardRect.top - height - gutter;
+      const top = above >= edge ? above : cardRect.bottom + gutter;
+      popup.style.left = `${Math.max(edge, Math.min((left + right - width) / 2, window.innerWidth - width - edge))}px`;
+      popup.style.top = `${Math.max(edge, Math.min(top, window.innerHeight - height - edge))}px`;
+    };
+    place();
+    popup.style.visibility = 'visible';
+    focusFirst();
+    track.addEventListener('scroll', place, { passive: true });
+    window.addEventListener('resize', place);
+    const resize = typeof ResizeObserver === 'function' ? new ResizeObserver(place) : undefined;
+    resize?.observe(track);
+    resize?.observe(popup);
+    return () => {
+      track.removeEventListener('scroll', place);
+      window.removeEventListener('resize', place);
+      resize?.disconnect();
+    };
+  }, [anchor, dismiss, floating]);
+
+  const content = <div ref={menu} onKeyDown={event => menuKey(event, close)}
+    className={`v3-card-mode-popover${floating ? ' v3-card-mode-popover--floating' : ''}`}
+    role="menu" aria-label={label}>
+    {children}
+  </div>;
+  return floating ? createPortal(content, document.body) : content;
+}
+
 export interface V3LiveRuntimeTableProps {
   initialStartingServantIds?: readonly string[];
   initialStartingMasterIds?: readonly string[];
@@ -300,9 +367,9 @@ export function V3LiveRuntimeTable({
     setRightTab('abilities');
     focusPanelControl('.v3-right-tab-body');
   };
-  const handMenu = useRef<HTMLDivElement>(null);
+  const handMenuAnchor = useRef<HTMLDivElement>(null);
   const closeHandMenu = () => {
-    handMenu.current?.parentElement?.querySelector<HTMLButtonElement>('.v3-hand-card')?.focus({preventScroll: true});
+    handMenuAnchor.current?.querySelector<HTMLButtonElement>('.v3-hand-card')?.focus({preventScroll: true});
     setModePopoverCardId(null);
   };
   const [modePopoverCardId, setModePopoverCardId] = useState<string | null>(null);
@@ -1295,10 +1362,6 @@ export function V3LiveRuntimeTable({
       return () => window.clearTimeout(timer);
     }
   }, [fixture, vm]);
-
-  React.useLayoutEffect(() => {
-    if (modePopoverCardId) handMenu.current?.querySelector<HTMLButtonElement>('[role="menuitem"]')?.focus({preventScroll:true});
-  }, [modePopoverCardId]);
 
   // Clear per-card mode popover on authoritative state/client change or Escape
   useEffect(() => {
@@ -2910,6 +2973,7 @@ export function V3LiveRuntimeTable({
                 commandSpells={selfPlayer.commandSpells}
                 vp={selfPlayer.vp}
                 discardCardIds={fixture.self.discard ?? []}
+                opponentDiscard={<V3OpponentDiscard projection={projection} scope={panelScope} />}
                 cardsById={vm.cardsById}
                 deckRemaining={fixture.self.deck?.remaining}
                 deckSize={fixture.self.deck?.size}
@@ -3010,6 +3074,7 @@ export function V3LiveRuntimeTable({
                         return (
                           <div
                             key={cid}
+                            ref={popoverOpen ? handMenuAnchor : undefined}
                             className={`v3-hand-card-wrap ${popoverOpen ? 'has-popover-open' : ''}`}
                             style={{
                               width: `${metrics.cardWidth}px`,
@@ -3024,12 +3089,8 @@ export function V3LiveRuntimeTable({
                               </div>
                             )}
                             {popoverOpen && (
-                              <div
-                                ref={handMenu}
-                                onKeyDown={event => menuKey(event, closeHandMenu)}
-                                className="v3-card-mode-popover"
-                                role="menu"
-                                aria-label={`操作 ${safeName}`}
+                              <HandCardMenu anchor={handMenuAnchor} floating={metrics.isScrollDegraded}
+                                close={closeHandMenu} dismiss={setModePopoverCardId} label={`操作 ${safeName}`}
                               >
                                 <button
                                   type="button"
@@ -3060,7 +3121,7 @@ export function V3LiveRuntimeTable({
                                     {playChoiceLabel(choice)}
                                   </button>
                                 ))}
-                              </div>
+                              </HandCardMenu>
                             )}
                             <button
                               type="button"

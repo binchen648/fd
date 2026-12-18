@@ -634,8 +634,8 @@
   z-index: var(--v3-z-hand-active, 35) !important;
 }
 
-/* Gently nudge right-hand sibling cards when hovering an overlapped hand card */
-.v3-f05d-hand-area:not([data-f05d-hand-overlap="0"]) .v3-f05d-hand-track .v3-hand-card-wrap:hover ~ .v3-hand-card-wrap {
+/* Keep scroll-mode card positions stable while anchoring the floating menu. */
+.v3-f05d-hand-area:not([data-f05d-hand-overlap="0"]) .v3-f05d-hand-track:not(.is-scrollable) .v3-hand-card-wrap:hover ~ .v3-hand-card-wrap {
   transform: translateX(14px);
 }
 

@@ -1022,3 +1022,26 @@ it('refreshes an open temporary attack inspection and closes it on server remova
  rerender(<MatchTable fixture={{...updated,cards:updated.cards.filter(card=>card.instanceId!==id),self:{...updated.self,attackArea:[]}}}/>);
  expect(screen.queryByRole('dialog',{name})).not.toBeInTheDocument();
 });
+
+it('uses projected true-name permission for a public physical card owner label', () => {
+  const session = createSevenAuthoringMatchSession();
+  const card = session.state.cards.find(c => c.ownerPlayerId === 'p2' && c.zone === 'hand')!;
+  const trueName = session.pairings.find(p => p.playerId === 'p2')!.servant.name;
+  card.zone = 'attack_area';
+  card.visibility = { scope: 'public' };
+  const label = (viewer: string) =>
+    projectSevenAuthoringSessionFixture(session, viewer).cards.find(c => c.instanceId === card.instanceId)!.ownerLabel;
+  expect(session.projectToClientState('p1').view.players.find(p => p.id === 'p2')?.servantPackage).toBeUndefined();
+  expect(label('p1')).not.toContain(trueName);
+  expect(label('p2')).toContain(trueName);
+
+  const revealed = session.projectToClientState('p1');
+  const projectedPlayer = revealed.view.players.find(p => p.id === 'p2')!;
+  const stub = vi.spyOn(session, 'projectToClientState').mockReturnValue(revealed);
+  try {
+    projectedPlayer.servantPackage = { name: trueName } as NonNullable<typeof projectedPlayer.servantPackage>;
+    expect(label('p1')).toContain(trueName);
+  } finally {
+    stub.mockRestore();
+  }
+});
