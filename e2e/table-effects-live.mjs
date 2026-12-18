@@ -341,13 +341,15 @@ if(await actorExpand.count()) await actorExpand.click();
 await a.locator('[data-console-state="S1"]').waitFor();
 const journal = await a.locator('.table-guide').textContent();
 console.log('操作引导',journal);
-if(chainResponse)assert(journal.includes('放弃响应') && journal.includes('发动响应'));
-else assert(journal.includes(scenario==='decline'?'放弃响应':response?'发动响应':'提交选择'));
+// Commands and decisions are verified by transport/chain assertions above, not UI debug labels.
+const operationOnly = /本轮操作|提交选择|发动响应|放弃响应/;
+assert.doesNotMatch(journal,operationOnly,'actor guide only presents gameplay feedback');
+if(scenario==='skill') assert.match(journal,/魔力\s*[−-]\d+/,'show the actually applied mana effect');
 const peerExpand=b.locator('[data-console-state="S0"] .v3-right-log__expand-btn');
 assert.equal(await peerExpand.count(),1,'peer was not auto-opened by the actor settlement');
 await peerExpand.click();
 await b.locator('[data-console-state="S1"]').waitFor();
-assert(!(await b.locator('.table-guide').innerText()).includes('提交选择'));
+assert.doesNotMatch(await b.locator('.table-guide').innerText(),operationOnly,'peer guide does not show operation labels');
 assert.deepEqual(submitted.map(list=>list.length),beforeGuideCheck,'opening guides must not send commands');
 if(response)assert.equal(done.vp,before.vp+(scenario==='decline'?0:1));
 else if(np)assert.equal(done.location,'shinto');
