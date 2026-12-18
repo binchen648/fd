@@ -1373,6 +1373,19 @@ export function resolveBattlefield(
     nextState.abilityRuntime.pendingPresenceConcealmentDefeats = allPendingPresence.filter((entry) =>
       !consumed.has(`${entry.triggerEventId}:${entry.sourceCardId}:${entry.abilityId}`));
   }
+  for (const playerId of battleResult?.presenceConcealmentDefeatedPlayerIds ?? []) {
+    const effect=matchingPendingPresence.find(entry=>entry.targetPlayerIds.includes(playerId));
+    const source=effect && nextState.cards.find(c=>c.instanceId===effect.sourceCardId);
+    const runtime=nextState.abilityRuntime;
+    if (!effect || !source || !runtime) continue;
+    const publicSource=source.visibility.scope==='public' && runtime.cardState[source.instanceId]?.faceDown!==true;
+    // Only an actual result is attributed. Session publishes after any
+    // continuation that could still abandon the battlefield result.
+    runtime.events.push({type:'presence_concealment_defeat_committed',resultId,
+      roundNumber:nextState.round.roundNumber,battlefieldId:input.battlefieldId,
+      playerId,controllerId:effect.controllerId,sourceCardId:effect.sourceCardId,abilityId:effect.abilityId,
+      visibility:publicSource?'public':effect.controllerId});
+  }
   for (const playerId of defeatedPresenceTargets) {
     nextState.log.push({
       type: 'presence_concealment_defeat_applied',

@@ -4126,10 +4126,27 @@ const BATCH3_BLOOM = {
 function batch3BloomSource(abilityId:string) {
   return Object.prototype.hasOwnProperty.call(BATCH3_BLOOM,abilityId) ? BATCH3_BLOOM[abilityId as keyof typeof BATCH3_BLOOM] : undefined;
 }
+function nativeP07BloomSource(s: GameState, ctx: EffectContext): readonly [string,string] | undefined {
+  const binding =
+    ctx.abilityId==='sc-saber-1.noble-bloom' || ctx.abilityId==='sc-saber-1.noble-bloom-extra-vp' ?
+      ['servant.saber','servant.saber.skill.sc-saber-1'] as const :
+    ctx.abilityId==='sc-artoria-alt-3.noble-bloom' || ctx.abilityId==='sc-artoria-alt-3.noble-bloom-extra-vp' ?
+      ['servant.artoria-alt','servant.artoria-alt.skill.sc-artoria-alt-3'] as const : undefined;
+  if (!binding) return;
+  const source=card(s,ctx.sourceCardId);
+  if (source.definitionId!==binding[1] || source.ownerPlayerId!==ctx.controllerId ||
+      source.controllerPlayerId!==ctx.controllerId) return;
+  // Real native cards use the trusted battle proof; detached legacy fixtures
+  // still exercise the cost-ledger semantic in isolation.
+  const native = source.instanceId===ctx.controllerId+'-'+source.definitionId && !source.generatedBy ||
+    !!source.generatedBy && /^servant-replace-skill-[1-9][0-9]*$/.test(source.instanceId) &&
+    runtime(s).events.some(e=>e.type==='servant_replaced' && e.playerId===ctx.controllerId && e.sourceCardId===source.generatedBy);
+  return native && player(s,ctx.controllerId).servantCardId===binding[0] ? binding : undefined;
+}
 function batch3BattleHighestPaidNp(s: GameState, ctx: EffectContext): number | undefined {
   const event = ctx.event, r = runtime(s), round = s.round.roundNumber;
   const source = card(s,ctx.sourceCardId);
-  const binding=batch3BloomSource(ctx.abilityId);
+  const binding=batch3BloomSource(ctx.abilityId) ?? nativeP07BloomSource(s,ctx);
   if (!binding || source.definitionId !== binding[1] ||
       source.ownerPlayerId !== ctx.controllerId || source.controllerPlayerId !== ctx.controllerId ||
       player(s,ctx.controllerId).servantCardId !== namedServantForMeltCopy(s,source,binding[0]) ||
@@ -4673,12 +4690,12 @@ function condition(s: GameState, ctx: EffectContext, c: RuleNode): boolean {
     case 'selected_count_at_least': return (ctx.selections[str(c.targetRef)] ?? []).length >= Number(c.value ?? 1);
     case 'choice_is': return (ctx.selections[str(c.choiceId)] ?? []).includes(str(c.value));
     case 'controller_played_highest_cost_noble_phantasm_in_battle_this_round': {
-      if (batch3BloomSource(ctx.abilityId)) return batch3BattleHighestPaidNp(s,ctx) !== undefined;
+      if (batch3BloomSource(ctx.abilityId) || nativeP07BloomSource(s,ctx)) return batch3BattleHighestPaidNp(s,ctx) !== undefined;
       const costs = runtime(s).noblePhantasmCostsThisRound[ctx.controllerId] ?? [];
       return costs.length > 0 && costs.some(entry => entry.cost === Math.max(...costs.map(entry => entry.cost)));
     }
     case 'highest_cost_noble_phantasm_cost_at_least': {
-      if (batch3BloomSource(ctx.abilityId)) return (batch3BattleHighestPaidNp(s,ctx) ?? -1) >= Number(c.value ?? 0);
+      if (batch3BloomSource(ctx.abilityId) || nativeP07BloomSource(s,ctx)) return (batch3BattleHighestPaidNp(s,ctx) ?? -1) >= Number(c.value ?? 0);
       const costs = runtime(s).noblePhantasmCostsThisRound[ctx.controllerId] ?? [];
       return costs.length > 0 && Math.max(...costs.map(entry => entry.cost)) >= Number(c.value ?? 0);
     }

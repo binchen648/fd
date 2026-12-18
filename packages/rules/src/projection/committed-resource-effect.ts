@@ -45,8 +45,14 @@ export function committedRoundPowerEffect(event:SafeEvent) {
 }
 
 export function committedEffectDefeat(state:GameState,event:SafeEvent) {
- if ((event.type!=='player_defeated_by_mana_overflow' && event.type!=='effect_defeat_applied') || !event.playerId || !event.controllerId ||
-     !event.sourceCardId || !event.abilityId || !event.battlefieldId) return;
+ if (!event.playerId || !event.controllerId || !event.sourceCardId || !event.abilityId || !event.battlefieldId) return;
+ if (event.type==='presence_concealment_defeat_committed') {
+   const {playerId,battlefieldId,roundNumber}=event;
+   if (roundNumber!==state.round.roundNumber || event.resultId!==`battle-result:${roundNumber}:${battlefieldId}` ||
+       !state.battleResults.some(b=>b.battlefieldId===battlefieldId && b.presenceConcealmentDefeatedPlayerIds?.includes(playerId))) return;
+   return {player:playerId,location:battlefieldId};
+ }
+ if (event.type!=='player_defeated_by_mana_overflow' && event.type!=='effect_defeat_applied') return;
  const fact=state.abilityRuntime?.effectDefeats?.find(row=>row.round===state.round.roundNumber &&
    row.battlefieldId===event.battlefieldId && row.controllerId===event.controllerId && row.sourceCardId===event.sourceCardId &&
    row.abilityId===event.abilityId && row.targetPlayerIds.includes(event.playerId!));

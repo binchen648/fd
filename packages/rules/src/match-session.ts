@@ -6931,6 +6931,19 @@ export class MatchSession {
   }
 
 
+  private recordCommittedBattle(battle:GameState['battleResults'][number]):void {
+    this.record('battle_resolved',battle.battlefieldId,publicScoredBattle(battle) as unknown as Record<string,unknown>);
+    if (!battle.presenceConcealmentDefeatedPlayerIds?.length) return;
+    const resultId=`battle-result:${this.state.round.roundNumber}:${battle.battlefieldId}`;
+    const events=this.state.abilityRuntime?.events.filter(e=>
+      e.type==='presence_concealment_defeat_committed' && e.resultId===resultId) ?? [];
+    const receipts=automaticAbilityReceipts(this.state,'battle',events);
+    if (receipts.length) this.record('automatic_settlement','battle',{automaticReceipts:receipts});
+    for (const event of events) {
+      if (event.controllerId && event.visibility==='public') this.captureAbilityVisualEvents(event.controllerId,[event]);
+    }
+  }
+
   private resolveBattlePhase(): void {
     if(nitocrisBurialPending(this.state))return;
     if (this.state.round.activePhase !== 'battle') {
@@ -6951,7 +6964,7 @@ export class MatchSession {
         if (!this.settleTezcatS2Cards(completed)) return;
         // A provisional result remains native-only while pre-loss continuations
         // are pending. Publication happens once, after the paid ledger closes.
-        this.record('battle_resolved', completed.battlefieldId, publicScoredBattle(completed) as unknown as Record<string, unknown>);
+        this.recordCommittedBattle(completed);
       }
     }
     if (alreadyScored) { this.finishBattleRound(); return; }
@@ -7078,7 +7091,7 @@ export class MatchSession {
           }
         }
         resolvedBattles.push(structuredClone(battle));
-        this.record('battle_resolved', battlefield.id, publicScoredBattle(battle) as unknown as Record<string, unknown>);
+        this.recordCommittedBattle(battle);
       } else if (tezcatS2Mode(this.state)?.committed) {
         if (this.state.abilityRuntime?.pendingDecision || this.state.abilityRuntime?.responseWindows.length ||
             this.state.abilityRuntime?.hostRequests.length) {
