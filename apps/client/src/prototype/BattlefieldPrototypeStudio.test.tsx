@@ -74,6 +74,6 @@ describe('BattlefieldPrototypeStudio', () => {
 
     await user.click(screen.getByRole('button', { name: '败北≠淘汰' }));
     expect(screen.getAllByText(/本回合败北·仍参战/).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/VP 淘汰（只读观战）/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/战果淘汰（只读观战）/).length).toBeGreaterThan(0);
   });
 });
