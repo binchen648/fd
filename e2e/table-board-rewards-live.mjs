@@ -121,6 +121,45 @@ try {
     assert.deepEqual(f.receipts,after[0].receipts);
   }
   for(const page of pages)assert.equal(await page.evaluate(()=>window.activeAwardBadges()),2);
+  // A real battle and a simultaneous response prompt share the board.
+  const strip = '.v3-broadcast-strip';
+  for (const page of pages) {
+    await page.waitForSelector(strip);
+    const text = await page.locator(strip).innerText();
+    assert.match(text,/战果 \+4/);
+    assert.match(text,/新都战斗结算完成/);
+    assert.doesNotMatch(text,/shinto|standard-end/);
+    for (const width of [1280, 1920]) {
+      await page.setViewportSize({width,height:width===1280?720:1080});
+      await flush(page);
+      const safe = await page.evaluate(selector=>{
+        const beat = document.querySelector('.fd-beat:not([data-table-beat="event"],[data-table-beat="flip"],[data-table-beat="situation"])');
+        if (beat) {
+          const banner = beat.getBoundingClientRect();
+          const tools = document.querySelector('.v3-proto-switcher').getBoundingClientRect();
+          const seats = document.querySelector('.v3-opponent-strip').getBoundingClientRect();
+          if (banner.right > tools.left || banner.bottom > seats.top) return false;
+        }
+        const chips = [...document.querySelectorAll(selector+' .v3-broadcast-pill')];
+        const boxes = chips.map(chip=>chip.getBoundingClientRect());
+        if (boxes.length < 2 || boxes.some(r=>r.left<0 || r.right>innerWidth || !r.width)) return false;
+        return [...document.querySelectorAll('.v3-ground-row,.table-chain,.v3-f06a-decision-bar,.situation-effect-bar__list,.v3-right-log:not(.is-collapsed)')]
+          .every(el=>{
+            const r=el.getBoundingClientRect();
+            return boxes.every(box=>box.bottom<=r.top || r.bottom<=box.top || box.right<=r.left || r.right<=box.left);
+          });
+      },strip);
+      assert.ok(safe,'broadcast must leave controls, map and event list clear');
+    }
+    await page.setViewportSize({width:1600,height:900});
+  }
+  const board = () => host.locator('.v3-ground-row').boundingBox();
+  const beforeClose = await board();
+  await host.getByRole('button',{name:'关闭战果提示'}).click();
+  await host.getByRole('button',{name:'关闭结算播报'}).click();
+  assert.equal(await host.locator(strip).count(),0);
+  assert.deepEqual(await board(),beforeClose);
+  await peer.waitForSelector(strip,{state:'detached',timeout:8000});
   const snapshot=room.serializeRoom();
   runtime.hub.restoreRoom(roomId,snapshot);
   // The pages use the actual authentication and projection path against the restored room.
@@ -156,6 +195,16 @@ try {
     assert.deepEqual(f.flights.map(flight=>flight.amount),[2,3]);assert.deepEqual(f.errors,[]);
   }
   assert.deepEqual(pageErrors,[]);
+  if (process.env.FD_BROADCAST_SHOTS === '1') {
+    // Resume the award flights paused by this test before capturing the live HUD.
+    for (const page of pages) await page.evaluate(()=>{
+      for(const a of document.getAnimations()) if(a.playState==='paused' && a.effect?.target?.parentElement===document.body) a.play();
+    });
+    await host.waitForTimeout(2100);
+    for (const [i,page] of pages.entries()) {
+      await page.screenshot({path:'artifacts/broadcast-seat-'+(i+1)+'.png',clip:{x:0,y:0,width:1600,height:440}});
+    }
+  }
   console.log('PASS: two seats, anchored +2/+3 only; signed restore/reconnect cancels pending flights; initial load and checkpoint rollback never replay historical flights; fresh branch once');
 } finally {
   await browser?.close();

@@ -3666,51 +3666,55 @@ button.v3-opp-capsule__tarot:hover {
 }
 
 .v3-broadcast-strip {
-  position: relative;
-  z-index: 8;
   display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 8px;
-  padding: 0 12px 6px;
-}
-
-.v3-broadcast-pill {
-  display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 4px 10px;
-  border-radius: 999px;
-  font-size: 11px;
-  font-weight: 700;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+  gap: 6px;
+  margin-inline-start: auto;
+  max-width: 52%;
+  height: 26px;
+  min-width: 0;
+  flex: 0 0 auto;
+  position: relative;
+  z-index: 1;
 }
-
-.v3-broadcast-pill.is-vp {
-  background: rgba(120, 53, 15, 0.9);
-  border: 1px solid rgba(251, 191, 36, 0.78);
-  color: #fef3c7;
+.v3-broadcast-pill {
+  --accent: #aadfff;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 6px;
+  padding: 0 2px 0 8px;
+  height: 28px;
+  color: var(--accent);
+  border: 1px solid color-mix(in srgb, var(--accent) 52%, #111827);
+  border-radius: 5px;
+  background: linear-gradient(105deg,color-mix(in srgb, var(--accent) 17%, #101729),#0b1321 80%);
+  box-shadow: inset 0 1px #ffffff20, 0 3px 8px #0007;
+  font: 600 12px/1.3 system-ui,sans-serif;
+  font-variant-numeric: tabular-nums;
 }
-
-.v3-broadcast-pill.is-settlement {
-  background: rgba(15, 23, 42, 0.92);
-  border: 1px solid rgba(96, 165, 250, 0.68);
-  color: #dbeafe;
-}
-
+.v3-broadcast-pill.is-vp { --accent: #ffda8b }
+.v3-broadcast-pill.is-shield { --accent: #84eadf }
+.v3-broadcast-pill.is-defeat { --accent: #ffa3af }
+.v3-broadcast-pill svg { flex: none; filter: drop-shadow(0 0 4px currentColor) }
+.v3-broadcast-pill span { overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
 .v3-broadcast-close {
-  border: none;
-  background: transparent;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  font: 18px/1 system-ui;
   color: inherit;
+  background: transparent;
+  border: none;
   cursor: pointer;
-  font-size: 11px;
-  padding: 0 2px;
-  opacity: 0.75;
 }
-
-.v3-broadcast-close:hover {
-  opacity: 1;
+.v3-broadcast-close:is(:hover,:focus-visible) { background:#ffffff18; outline:1px solid currentColor }
+@media (prefers-reduced-motion:no-preference) {
+  [data-motion="on"] .v3-broadcast-pill { animation: broadcast-arrive .28s ease-out; transition:opacity .28s }
+  [data-motion="on"] .v3-broadcast-pill[data-leaving="true"] { opacity:0 }
 }
+@keyframes broadcast-arrive { from { opacity:0; transform:translateX(10px) } }
 
 /* ===== F05-A2 / F05-B / F05-C: Tokens, Residuals, Sealed Skills, Shields & Power Deltas ===== */
 .v3-power-delta {
@@ -3931,18 +3935,6 @@ button.v3-opp-capsule__tarot:hover {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.v3-broadcast-pill.is-shield {
-  background: linear-gradient(90deg, rgba(120, 53, 15, 0.94), rgba(161, 98, 7, 0.92));
-  border: 1px solid rgba(253, 224, 71, 0.9);
-  color: #fef9c3;
-}
-
-.v3-broadcast-pill.is-defeat {
-  background: rgba(88, 28, 135, 0.92);
-  border: 1px solid rgba(244, 114, 182, 0.78);
-  color: #fce7f3;
 }
 
 /* F05-01 & F05-A: Pickup Ghost, Legal Drop, A/B Corner Badge, Cyan-Gold Additional Slot, Tarot Sweep & In-Place Seal */

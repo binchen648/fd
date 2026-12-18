@@ -37,6 +37,12 @@ html:has(.v3-table-root[data-log]) {
   min-width: 0;
   gap: var(--v3-row-gap);
 }
+/* Fixed hit markers must not create a flex row between the HUD and the map. */
+.v3-battlefield-stage > .chain-exact-cues { display: contents }
+/* Only tighten the idle board. Decision ribbons and the Moon row keep their spacing. */
+.v3-table-root[data-log] .v3-battlefield-stage:has(> .v3-stage-status .situation-effect-bar):not(:has(> .v3-stage-status .v3-stage-messages > *, > .v3-live-moon-row)) {
+  row-gap: 6px;
+}
 .v3-table-root[data-log] .v3-stage-status {
   /* An idle message area must not reserve a strip above the battlefield. */
   flex: 0 0 auto;
