@@ -2344,90 +2344,96 @@ export function V3LiveRuntimeTable({
 
       {/* 2. Center 4-Location Real Board (Deploy / Move Directly on Map!) */}
       <main className="v3-battlefield-stage" aria-label="真实对局中央战场">
-        {vm.situation && !isHiddenSecretCard(vm.situation.card) && <SituationEffectBar card={vm.situation.card} effects={vm.situation.effects} onInspect={setInspectedCard}/>}
-        <V3GlobalResidualStrip
-          cards={partitionedResiduals.globalResiduals}
-          availableActions={owners.residual}
-          registerTacticControl={registerTacticControl}
-          onInspect={(rc) => setInspectedCard(rc)}
-          onExecuteAction={(action) => dispatchCommand(action)}
-        />
-        {(vpNoticeBanner || shieldNoticeBanner || defeatNoticeBanner || showOutcomeBar) && (
-          <div className="v3-broadcast-strip" aria-label="战果、护盾与结算播报条">
-            {shieldNoticeBanner && (
-              <div className="v3-broadcast-pill is-shield">
-                <span>{shieldNoticeBanner}</span>
-                <button
-                  type="button"
-                  className="v3-broadcast-close"
-                  onClick={() => setShieldNoticeBanner(null)}
-                  aria-label="关闭护盾提示"
-                >
-                  ✕
-                </button>
-              </div>
-            )}
-            {defeatNoticeBanner && (
-              <div className="v3-broadcast-pill is-defeat">
-                <span>{defeatNoticeBanner}</span>
-                <button
-                  type="button"
-                  className="v3-broadcast-close"
-                  onClick={() => setDefeatNoticeBanner(null)}
-                  aria-label="关闭败北提示"
-                >
-                  ✕
-                </button>
-              </div>
-            )}
-            {vpNoticeBanner && (
-              <div className="v3-broadcast-pill is-vp">
-                <span>🏆 {vpNoticeBanner}</span>
-                <button
-                  type="button"
-                  className="v3-broadcast-close"
-                  onClick={() => setVpNoticeBanner(null)}
-                  aria-label="关闭战果提示"
-                >
-                  ✕
-                </button>
-              </div>
-            )}
-            {showOutcomeBar && (
-              <div className="v3-broadcast-pill is-settlement">
-                <span>⚔ {outcomeLogs.slice(-2).map((l) => l.message).join(' ｜ ')}</span>
-                <button
-                  type="button"
-                  className="v3-broadcast-close"
-                  onClick={() => setDismissedOutcomeRound(vm.round)}
-                  aria-label="收起本回合战果播报"
-                >
-                  ✕
-                </button>
-              </div>
-            )}
+        <div className="v3-stage-status">
+          <div>
+            {vm.situation && !isHiddenSecretCard(vm.situation.card) && <SituationEffectBar card={vm.situation.card} effects={vm.situation.effects} onInspect={setInspectedCard}/>}
           </div>
-        )}
-        <TableOutcomes viewerPlayerId={viewer} outcomes={outcomes} cards={vm.cardsById} players={playerLabelById} locations={locationLabelById} />
-        <TableEffectCues viewerPlayerId={viewer} key={'effect-cues:' + panelScope} outcomes={outcomes} cards={vm.cardsById} speed={reduceMotion ? 0 : vfxSpeed} />
-        <TableChain viewerPlayerId={viewer} key={'resolution-chain:' + panelScope}
-          chain={fixture.activeChain} cards={vm.cardsById}
-          records={[]}
-          windowInfo={primaryTargetWindow ?? responseWindow}
-          source={responseSourceCardId ? vm.cardsById.get(responseSourceCardId) : f06aPendingModel?.sourceCard}
-          waiting={projection.status === 'ended' ? undefined : projection.match?.view.waitingLabel}
-          response={Boolean(responseWindow)}
-          decisionRibbon={Boolean(f06aPendingModel)}
-          selected={primaryTargetWindow ? selectedTargetsByWindow[primaryTargetWindow.id] ?? [] : []}
-          speed={reduceMotion ? 0 : vfxSpeed} inspect={setInspectedCard} />
-        {f06aPendingModel && (
-          <V3PendingDecisionBar
-            model={f06aPendingModel}
-            showSource={!fixture.activeChain?.nodes.length}
-            onInspectCard={(card) => setInspectedCard(card)}
-            onFocusPanel={openDecision}
-          />
-        )}
+          <div className="v3-stage-messages">
+            {f06aPendingModel && (
+              <V3PendingDecisionBar
+                model={f06aPendingModel}
+                showSource={!fixture.activeChain?.nodes.length}
+                onInspectCard={(card) => setInspectedCard(card)}
+                onFocusPanel={openDecision}
+              />
+            )}
+            <V3GlobalResidualStrip
+              cards={partitionedResiduals.globalResiduals}
+              availableActions={owners.residual}
+              registerTacticControl={registerTacticControl}
+              onInspect={(rc) => setInspectedCard(rc)}
+              onExecuteAction={(action) => dispatchCommand(action)}
+            />
+            {(vpNoticeBanner || shieldNoticeBanner || defeatNoticeBanner || showOutcomeBar) && (
+              <div className="v3-broadcast-strip" aria-label="战果、护盾与结算播报条">
+                {shieldNoticeBanner && (
+                  <div className="v3-broadcast-pill is-shield">
+                    <span>{shieldNoticeBanner}</span>
+                    <button
+                      type="button"
+                      className="v3-broadcast-close"
+                      onClick={() => setShieldNoticeBanner(null)}
+                      aria-label="关闭护盾提示"
+                    >
+                      ✕
+                    </button>
+                  </div>
+                )}
+                {defeatNoticeBanner && (
+                  <div className="v3-broadcast-pill is-defeat">
+                    <span>{defeatNoticeBanner}</span>
+                    <button
+                      type="button"
+                      className="v3-broadcast-close"
+                      onClick={() => setDefeatNoticeBanner(null)}
+                      aria-label="关闭败北提示"
+                    >
+                      ✕
+                    </button>
+                  </div>
+                )}
+                {vpNoticeBanner && (
+                  <div className="v3-broadcast-pill is-vp">
+                    <span>🏆 {vpNoticeBanner}</span>
+                    <button
+                      type="button"
+                      className="v3-broadcast-close"
+                      onClick={() => setVpNoticeBanner(null)}
+                      aria-label="关闭战果提示"
+                    >
+                      ✕
+                    </button>
+                  </div>
+                )}
+                {showOutcomeBar && (
+                  <div className="v3-broadcast-pill is-settlement">
+                    <span>⚔ {outcomeLogs.slice(-2).map((l) => l.message).join(' ｜ ')}</span>
+                    <button
+                      type="button"
+                      className="v3-broadcast-close"
+                      onClick={() => setDismissedOutcomeRound(vm.round)}
+                      aria-label="收起本回合战果播报"
+                    >
+                      ✕
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+            <TableOutcomes viewerPlayerId={viewer} outcomes={outcomes} cards={vm.cardsById} players={playerLabelById} locations={locationLabelById} />
+            <TableEffectCues viewerPlayerId={viewer} key={'effect-cues:' + panelScope} outcomes={outcomes} cards={vm.cardsById} speed={reduceMotion ? 0 : vfxSpeed} />
+            <TableChain viewerPlayerId={viewer} key={'resolution-chain:' + panelScope}
+              chain={fixture.activeChain} cards={vm.cardsById}
+              records={[]}
+              windowInfo={primaryTargetWindow ?? responseWindow}
+              source={responseSourceCardId ? vm.cardsById.get(responseSourceCardId) : f06aPendingModel?.sourceCard}
+              waiting={projection.status === 'ended' ? undefined : projection.match?.view.waitingLabel}
+              response={Boolean(responseWindow)}
+              decisionRibbon={Boolean(f06aPendingModel)}
+              selected={primaryTargetWindow ? selectedTargetsByWindow[primaryTargetWindow.id] ?? [] : []}
+              speed={reduceMotion ? 0 : vfxSpeed} inspect={setInspectedCard} />
+          </div>
+        </div>
         {(() => {
             const canonicalOrder = ['magic_workshop', 'miyama_town', 'shinto', 'recon'];
             const orderedLocations = [...vm.locations].sort((a, b) => {
