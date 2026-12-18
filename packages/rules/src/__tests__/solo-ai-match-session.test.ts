@@ -1,5 +1,6 @@
 import {createMatchRoom,restoreMatchRoom} from '../match-room';
-import {expect,it} from 'vitest';
+import {HeuristicPolicy} from '../ai/index';
+import {expect,it,vi} from 'vitest';
 import {createMatchSession,restoreMatchSession,type MatchSession} from '../match-session';
 
 const config={
@@ -135,4 +136,72 @@ it('starts managed remote bots on the heuristic policy with independent seat set
  expect(room.session?.getAiSeatConfig('p3')).toEqual({difficulty:'novice'});
  expect(room.session?.getAiSeatConfig('p4')).toEqual({difficulty:'standard'});
  expect(()=>room.setAiSeatConfig('host',2,{difficulty:'novice'})).toThrow(/locked/);
+});
+
+function astolfoBattle() {
+ const session=createMatchSession({...config,manualAiSteps:true,humanPlayerId:'p1',humanPlayerIds:['p1'],
+  aiSeatConfigs:{p2:{difficulty:'standard'}},
+  startingMasterIds:config.startingMasterIds.map((id,i)=>i===1?'master.amakusa':id),
+  startingServantIds:config.startingServantIds.map((id,i)=>i===1?'servant.astolfo':id)});
+ arrangeAdvance(session);
+ const s=session.state;
+ Object.assign(s.round,{roundNumber:2,activePhase:'battle',prioritySeat:2});
+ for(const p of s.players)p.locationId='miyama_town';
+ s.players[1]!.mana=6;
+ const source=s.cards.find(c=>c.definitionId==='servant.astolfo.skill.sc-astolfo-3')!;
+ Object.assign(source,{zone:'attack_area',visibility:{scope:'public'}});
+ s.abilityRuntime!.cardState[source.instanceId]={active:true,faceDown:false,playedRound:2,revealedByFaceUpPlay:true};
+ return {session,s,source};
+}
+
+it('R2 Amakusa closes Casseur de Logistille and passes battle priority without an unplayed flute',()=>{
+ const {session,s,source}=astolfoBattle();
+ for(const actionType of ['activate_ability','choose_target','choose_target']){
+  expect(session.stepAiOnce(true)).toMatchObject({acted:true,playerId:'p2',actionType});
+ }
+ expect(s.players[1]!.mana).toBe(3);
+ expect(s.abilityRuntime!.cardState[source.instanceId]?.active).toBe(false);
+ expect(s.abilityRuntime!.pendingDecision).toBeUndefined();
+ expect(session.projectToClientState('p2').view.legalActions).not.toContainEqual(expect.objectContaining({abilityId:'panic-flute-close-to-one'}));
+ expect(session.stepAiOnce(true)).toMatchObject({acted:true,actionType:'pass_turn'});
+ expect(s.round.prioritySeat).toBe(3);
+ for(let i=0;i<12 && s.round.activePhase==='battle';i++)expect(session.stepAiOnce(true).acted).toBe(true);
+ expect(s.round.activePhase).toBe('round_end');
+});
+
+it.each(['throw','empty','reject'])('AI recovers from %s during a mandatory target choice',fault=>{
+ const {session,s}=astolfoBattle();
+ expect(session.stepAiOnce(true).actionType).toBe('activate_ability');
+ const id=s.abilityRuntime!.pendingDecision!.id;
+ const warn=vi.spyOn(console,'warn').mockImplementation(()=>{});
+ const spy=vi.spyOn(HeuristicPolicy.prototype,'decide').mockImplementationOnce(()=>{
+  if(fault==='throw')throw new Error('policy');
+  if(fault==='empty')return undefined as never;
+  return {command:{type:'choose_target',decisionId:id,selectedIds:['invalid']},reasonCode:'target.select'};
+ });
+ try {
+  expect(session.stepAiOnce(true)).toMatchObject({acted:true,playerId:'p2',actionType:'choose_target'});
+  expect(warn).toHaveBeenCalled();
+  expect(s.abilityRuntime!.pendingDecision?.id).not.toBe(id);
+  expect(session.stepAiOnce(true).acted).toBe(true);
+  expect(s.players[1]!.mana).toBe(3);
+ } finally {spy.mockRestore();warn.mockRestore();}
+});
+
+it('tries another projected payment when the first fallback is refused',()=>{
+ const {session,s}=astolfoBattle();
+ expect(session.stepAiOnce(true).actionType).toBe('activate_ability');
+ expect(session.stepAiOnce(true).actionType).toBe('choose_target');
+ const decision=s.abilityRuntime!.pendingDecision!;
+ expect(decision.candidates).toEqual(['pay_alone','ask_volunteers']);
+ const dispatch=session.dispatchPlayerAction.bind(session);
+ const refuse=vi.spyOn(session,'dispatchPlayerAction').mockImplementationOnce(playerId=>
+  dispatch(playerId,{type:'choose_target',decisionId:decision.id,selectedIds:['invalid']}));
+ const policy=vi.spyOn(HeuristicPolicy.prototype,'decide').mockImplementationOnce(()=>{throw new Error('policy');});
+ const warn=vi.spyOn(console,'warn').mockImplementation(()=>{});
+ try {
+  expect(session.stepAiOnce(true)).toMatchObject({acted:true,playerId:'p2',actionType:'choose_target'});
+  expect(refuse).toHaveBeenLastCalledWith('p2',expect.objectContaining({selectedIds:['ask_volunteers']}));
+  expect(s.abilityRuntime!.pendingDecision?.id).not.toBe(decision.id);
+ } finally {warn.mockRestore();policy.mockRestore();refuse.mockRestore();}
 });

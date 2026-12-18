@@ -4091,7 +4091,10 @@ export class MatchSession {
       ? view.responseWindow?.id : undefined;
     const optionalType=(type:string)=>type==='activate_ability'||type==='use_ruler_seal_binding'||type==='play_card';
     const mandatory=!!view.pendingDecision||!!view.responseWindow||view.actionTurn?.movement==='pending'||view.actionTurn?.regularPlay==='pending'||view.legalActions.some(a=>a.type==='deploy_player');
-    if(this.pendingInteractionOwnerId()===playerId && view.legalActions.length===0)return {acted:false,playerId,pauseReason:'no_legal_action'};
+    if(this.pendingInteractionOwnerId()===playerId && view.legalActions.length===0){
+      console.warn('[AI] pending interaction has no legal action',{playerId,phase:view.phase,round:view.round});
+      return {acted:false,playerId,pauseReason:'no_legal_action'};
+    }
     const round=this.state.round.roundNumber,phase=this.state.round.activePhase;
     const used=mandatory?0:this.logs.filter(e=>e.round===round&&e.phase===phase&&e.type==='ai_decision'&&e.payload?.playerId===playerId&&e.payload?.optional===true).length;
     const optionalActionsRemaining=Math.max(0,this.maxActionsPerPlayer-used);
@@ -4104,7 +4107,9 @@ export class MatchSession {
     const laterActionPlayerIds=orderIndex<0 ? undefined : order.slice(orderIndex+1).map(p=>p.id);
     const publicDriveLocation = laterActionPlayerIds?.length === 0 ? this.projectAiPublicDrive(matchView,playerId) : undefined;
     const publicHowl=laterActionPlayerIds?.length===0?this.projectAiPublicHowl(matchView,playerId):undefined;
-    let decision: ReturnType<AiPolicy['decide']>;
+    type Decision = ReturnType<AiPolicy['decide']>;
+    let decision: Decision | undefined;
+    let failure = 'empty_action';
     try { decision=policy.decide({playerId,seat:player.seat,seed:this.seed,view,matchView,
       // The UI transport strips visibility. Build the aggregate before redaction;
       // the policy gets only per-seat counts of public plays, not raw events.
@@ -4116,10 +4121,50 @@ export class MatchSession {
       ...(phase==='advance' && view.legalActions.some(a=>a.type==='deploy_player' && a.locationId==='magic_workshop')
         ? {workshopTerritorySources:this.countAiWorkshopTerritorySources(view,playerId)} : {}),
       ...(settledResponseWindowId ? { settledResponseWindowId } : {}),...(rulerSeals?{rulerSeals}:{})}); }
-    catch { return {acted:false,playerId,pauseReason:'no_legal_action'}; }
+    catch { failure = 'policy_exception'; }
+    const submit = (command: Decision['command']) => command.type === 'pass_turn'
+      ? this.passPriority(playerId) : this.dispatchPlayerAction(playerId, command);
+    const result = decision?.command?.type ? submit(decision.command) : undefined;
+    if (!result?.ok || !decision) {
+      // Reproject after rejection. Never trust policy-mutated offers or bypass window validation.
+      const fresh = this.projectToClientState(playerId).view;
+      console.warn('[AI] using fallback', {playerId, round, phase, reason:result?.rejection?.code ?? failure,
+        action:decision?.command?.type, window:fresh.pendingDecision?'decision':fresh.responseWindow?'response':'priority'});
+      const defaults: Decision['command'][] = [];
+      if (!mandatory && !this.pendingInteractionOwnerId()) defaults.push({type:'pass_turn'});
+      const preferred = ['decline_this_window','skip_normal_move','confirm_staged_attack','complete_empty_regular_play'];
+      const rank = (type:string) => preferred.includes(type) ? preferred.indexOf(type) : preferred.length;
+      for (const offer of [...fresh.legalActions].sort((a,b)=>rank(a.type)-rank(b.type))) {
+        if (!mandatory && !optionalActionsRemaining && optionalType(offer.type)) continue;
+        if (offer.type === 'choose_target') {
+          // Cheapest group first for budgeted decisions. Try every single target,
+          // keeping multi-select retries linear instead of enumerating a power set.
+          const budget = fresh.pendingDecision?.playBudget;
+          const ids = [...new Set(offer.candidates)];
+          const cost = (id:string) => budget ? budget.costs[id] ?? Infinity : 0;
+          if (budget) ids.sort((a,b)=>cost(a)-cost(b));
+          const addSelection = (selectedIds:string[]) => defaults.push({
+            type:'choose_target',decisionId:offer.decisionId,selectedIds,
+          });
+          if (offer.min === 0) addSelection([]);
+          const size = Math.max(1,offer.min);
+          for (let i=0; size<=offer.max && i+size<=ids.length; i++) {
+            const selected = ids.slice(i,i+size);
+            if (budget && selected.reduce((total,id)=>total+cost(id),0)>budget.mana) break;
+            addSelection(selected);
+          }
+        } else if (offer.type === 'activate_ability' && offer.variableCosts?.length) {
+          defaults.push({...offer,variables:Object.fromEntries(offer.variableCosts.map(c=>[c.name,c.min]))});
+        } else defaults.push(offer);
+      }
+      const accepted = defaults.find(candidate=>submit(candidate).ok);
+      if (!accepted) {
+        console.warn('[AI] no accepted fallback',{playerId,round,phase,count:defaults.length});
+        return {acted:false,playerId,pauseReason:'backend_rejection'};
+      }
+      decision = {command:accepted,reasonCode:'ai.fallback'};
+    }
     const command=decision.command;
-    const result=command.type==='pass_turn' ? this.passPriority(playerId) : this.dispatchPlayerAction(playerId,command);
-    if(!result.ok)return {acted:false,playerId,actionType:command.type,pauseReason:'backend_rejection'};
     // Record only an action kind, never private hand/targets or arbitrary policy diagnostics.
     this.record('ai_decision', playerId+':'+command.type,{playerId,type:command.type,optional:!mandatory&&optionalType(command.type)});
     return {acted:true,playerId,actionType:command.type,summary:decision.reasonCode,

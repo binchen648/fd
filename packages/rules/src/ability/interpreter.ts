@@ -7894,6 +7894,13 @@ export function getLegalActions(s: GameState, playerId: string): LegalAction[] {
       const interaction = classifyAbilityInteraction(a);
       if (interaction.kind !== 'phase_activation' || effectiveActivationPhase(s, c.instanceId, a) !== phase(s) ||
           (s.round.prioritySeat !== p.seat && !approvedAdvanceGroup(a)) || !canActivate(s, c.instanceId, a)) continue;
+      // Match stageOpponentCloseToOne before offering an unplayed source to the client or AI.
+      if (isAcceptedOpponentCloseToOneAbility(a, 'compiled')) {
+        const sourceState = runtime(s).cardState[c.instanceId];
+        if (!isValidOpponentCloseToOneSourceCardState(sourceState) || sourceState.faceDown ||
+            c.ownerPlayerId !== playerId || c.controllerPlayerId !== playerId ||
+            p.status !== 'active' || !isBattlefield(s, p.locationId)) continue;
+      }
       const costs = a.cost.filter(x => node(x.amount).var && (x.type === 'pay_mana' ||
         (x.type === 'pay_victory_points' && fixedResourceCosts([x]) !== undefined))).map(x => {
         const amount=node(x.amount);
