@@ -1,3 +1,4 @@
+import { pushDoNativeLog } from '../do-incremental-capture';
 import {commitVictoryPoints} from '../core/victory-point-transaction';
 import { recordAttackEntry } from './attack-entry-facts';
 import { shuffleOwnedDeckDeterministically } from './deterministic-deck-order';
@@ -435,19 +436,19 @@ export function resolveExtendedEffect(
           controller.servantCardId = unused;
           (controller as any).commandSpells = 3;
           store.unownedServantPool = ((store.unownedServantPool as string[] | undefined) ?? []).filter(id => id !== unused);
-          state.log.push({ type: 'identity_replaced', message: `player:${controllerId}:servant->${unused}`, payload: { playerId: controllerId, role: 'servant', newCardId: unused } });
+          pushDoNativeLog(state.log, { type: 'identity_replaced', message: `player:${controllerId}:servant->${unused}`, payload: { playerId: controllerId, role: 'servant', newCardId: unused } });
         } else {
-          state.log.push({ type: 'replacement_missing_servant_pool', message: `player:${controllerId}:false_attendant_book`, payload: { playerId: controllerId } });
+          pushDoNativeLog(state.log, { type: 'replacement_missing_servant_pool', message: `player:${controllerId}:false_attendant_book`, payload: { playerId: controllerId } });
         }
       } else if ((state as any).abilityRuntime?.pack?.cards?.[sakuraMasterId]) {
         controller.masterCardId = sakuraMasterId;
         controller.mana = Number((state as any).abilityRuntime.pack.cards[sakuraMasterId].cardFace?.initialMana ?? 4);
         (controller as any).commandSpells = 2;
-        state.log.push({ type: 'identity_replaced', message: `player:${controllerId}:master->${sakuraMasterId}`, payload: { playerId: controllerId, role: 'master', newCardId: sakuraMasterId, preserveVictoryPoints: true } });
+        pushDoNativeLog(state.log, { type: 'identity_replaced', message: `player:${controllerId}:master->${sakuraMasterId}`, payload: { playerId: controllerId, role: 'master', newCardId: sakuraMasterId, preserveVictoryPoints: true } });
       } else {
         (controller as any).commandSpells = 2;
         controller.mana = 4;
-        state.log.push({ type: 'replacement_missing_master_asset', message: `player:${controllerId}:master->${sakuraMasterId}`, payload: { playerId: controllerId, requestedMasterId: sakuraMasterId, preserveVictoryPoints: true } });
+        pushDoNativeLog(state.log, { type: 'replacement_missing_master_asset', message: `player:${controllerId}:master->${sakuraMasterId}`, payload: { playerId: controllerId, requestedMasterId: sakuraMasterId, preserveVictoryPoints: true } });
       }
       const provenance = { controllerId, sourceCardId: sourceCardId(context), abilityId: abilityId(context) };
       const sealsAfter = Number((controller as { commandSpells?: number }).commandSpells ?? 3);

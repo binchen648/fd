@@ -1,3 +1,4 @@
+import { doHasProcessedEvent, appendProcessedKey } from '../do-incremental-capture';
 import type { GameState } from '../schema/game';
 import type { AuthoringAbility, EffectContext, PendingPresenceConcealmentDefeat, ResponseWindow, SafeEvent } from './types';
 import { hasEffectDefeat, immuneToEffectDefeat } from './effect-defeat';
@@ -74,7 +75,7 @@ function presenceFactFor(s:GameState, actor:string, ordinal:number, resultId:str
   const r=s.abilityRuntime, pending=r?.pendingPresenceConcealmentDefeats?.[ordinal-1];
   if (!pending || pending.resultId!==resultId || pending.resultId!=='battle-result:'+s.round.roundNumber+':'+pending.battlefieldId ||
       pending.triggerEventId!=='battle-power:'+s.round.roundNumber+':'+pending.battlefieldId ||
-      !r?.processedEvents.includes(pending.triggerEventId) || !pending.targetPlayerIds.includes(actor)) return;
+      !doHasProcessedEvent(r?.processedEvents, pending.triggerEventId) || !pending.targetPlayerIds.includes(actor)) return;
   const producer=nativePresenceProducer(s,pending.sourceCardId);
   return producer?.abilityId===pending.abilityId && producer.source.controllerPlayerId===pending.controllerId ? pending : undefined;
 }
@@ -109,12 +110,12 @@ export function rememberCarmillaPresenceWitness(s:GameState,w:ResponseWindow): v
   const ledger=s.abilityRuntime?.processedEvents;
   if (!fact || !resultId || !ordinal || !sourceId || !ledger) return;
   const key=presenceWitnessKey(s.round.roundNumber,fact.battlefieldId,resultId,ordinal,w.controllerId,sourceId,fact.sourceCardId,fact.abilityId);
-  if (!ledger.includes(key)) ledger.push(key);
+  if (!doHasProcessedEvent(ledger, key)) appendProcessedKey(ledger, key);
 }
 
 function hasPresenceWitness(s:GameState, field:string, result:string, ordinal:number, actor:string, sourceId:string, producerId:string): boolean {
   const producer=nativePresenceProducer(s,producerId);
-  return !!producer && s.abilityRuntime?.processedEvents.includes(
+  return !!producer && doHasProcessedEvent(s.abilityRuntime?.processedEvents,
     presenceWitnessKey(s.round.roundNumber,field,result,ordinal,actor,sourceId,producerId,producer.abilityId))===true;
 }
 
@@ -225,8 +226,8 @@ export function validCarmillaBloodbathReceipt(s:GameState,event:SafeEvent,actor:
   if (pending) return pending.sourceCardId===producerId && pending.battlefieldId===battlefieldId;
   // Scoring clears battleResults. Pair the stable sealed source witness with the resolver's chronological durable log.
   const runtime=s.abilityRuntime;
-  if (!runtime?.processedEvents.includes('battle-power:'+round+':'+battlefieldId) ||
-      !runtime.processedEvents.includes('battle:'+round+':'+battlefieldId)) return false;
+  if (!runtime || !doHasProcessedEvent(runtime.processedEvents, 'battle-power:'+round+':'+battlefieldId) ||
+      !doHasProcessedEvent(runtime.processedEvents, 'battle:'+round+':'+battlefieldId)) return false;
   let foundIgnored=false;
   for (let index=s.log.length-1; index>=0; index--) {
     const log=s.log[index]!;
@@ -273,7 +274,7 @@ export function captureCarmillaNurseryRestartHistory(s:GameState,ctx:EffectConte
   if (!r || !field || ctx.abilityId!==NURSERY_RESTART || !exactNurseryRestartSource(s,ctx.controllerId,ctx.sourceCardId) ||
       s.round.activePhase!=='battle' || !isActiveCardSource(s,ctx.sourceCardId) || e.type!=='before_controller_loses_battle' ||
       e.playerId!==ctx.controllerId || e.id!=='before-lose:'+round+':'+field+':'+ctx.controllerId ||
-      !r.processedEvents.includes(e.id) || !r.processedEvents.includes('battle:'+round+':'+field) ||
+      !doHasProcessedEvent(r.processedEvents, e.id) || !doHasProcessedEvent(r.processedEvents, 'battle:'+round+':'+field) ||
       !s.battleResults.some(result=>result.battlefieldId===field && result.participantBreakdowns?.some(p=>p.playerId===ctx.controllerId) &&
         !(result.winnerPlayerIds??[result.winnerPlayerId]).includes(ctx.controllerId))) return;
   const receipts=r.events.flatMap((payment,paidIndex)=>payment.playerId &&
@@ -291,7 +292,7 @@ export function attachCarmillaNurseryRestartHistory(s:GameState,ctx:EffectContex
   for (const {payment,paidIndex} of history.receipts) {
     if (paidIndex>=restartIndex || !payment.playerId || r.effectDefeatImmunityRoundByPlayer?.[payment.playerId]===history.round) continue;
     const key=nurseryHistoryKey(history.round,ctx.controllerId,ctx.sourceCardId,history.field,restartIndex,payment,paidIndex);
-    if (!r.processedEvents.includes(key)) r.processedEvents.push(key);
+    if (!doHasProcessedEvent(r.processedEvents, key)) appendProcessedKey(r.processedEvents, key);
   }
 }
 
@@ -306,7 +307,7 @@ export function isHistoricalCarmillaNurseryPayment(s:GameState,payment:SafeEvent
         !restart.sourceCardId || !exactNurseryRestartSource(s,restart.playerId,restart.sourceCardId)) continue;
     for (const field of s.map.locations) {
       if (!field.tags.includes('battlefield')) continue;
-      if (r.processedEvents.includes(nurseryHistoryKey(round,restart.playerId,restart.sourceCardId,field.id,i,payment,paidIndex))) return true;
+      if (doHasProcessedEvent(r.processedEvents, nurseryHistoryKey(round,restart.playerId,restart.sourceCardId,field.id,i,payment,paidIndex))) return true;
     }
   }
   return false;

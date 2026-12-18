@@ -1,0 +1,30 @@
+{
+  "schemaVersion": "fd-planner-writer-reservation-same-owner-addendum-v1",
+  "addendumId": "CF-DO-LOCAL-MVP-INTERPRETER-TRANSFER",
+  "status": "ACTIVE",
+  "authority": "Project owner explicitly approved Interpreter DO-only limited takeover on 2026-12-18 20:50:52 UTC+08:00, response '授权 Interpreter 的 DO 专用限定接管'.",
+  "ownerTask": "CF-DO-LOCAL-MVP",
+  "ownerRole": "Product A Runtime",
+  "ownerChanged": false,
+  "originalBinding": {
+    "reservationId": "A-RUNTIME-MAINLINE-ALIGN-20261128",
+    "taskId": "A-RUNTIME-MAINLINE-ALIGN-20261128",
+    "branch": "codex/a-runtime-mainline-align-20261128",
+    "absoluteWorktree": "D:/fd-validation/a-runtime-mainline-align-20261128",
+    "worktreeState": "NOT_AVAILABLE_AT_VERIFICATION",
+    "disposition": "Prior reservation remains intact outside this explicitly limited opt-in seam."
+  },
+  "newBinding": {
+    "reservationId": "CF-DO-LOCAL-MVP",
+    "branch": "feat/cf-do-local-mvp",
+    "absoluteWorktree": "C:/Users/chenshang/.codex/worktrees/fd-cf-do-local-mvp",
+    "requiredBase": "56c0f9d67c005715268b0aeac3f65f5f5ec7b125",
+    "sourceCommit": "ec8d98fa052717205b8249ef8b1381eb2a430c0b"
+  },
+  "literalPaths": [
+    "packages/rules/src/ability/interpreter.ts"
+  ],
+  "scopeRule": "Only local DO opt-in runtime event copy-on-write and necessary indices. No truncation of evidence, rule/card behavior changes, legacy Node signing/rollback/trust changes, older worktree changes, main/remote changes, or deployment.",
+  "acceptanceGranted": false,
+  "productionWriteAuthorized": false
+}

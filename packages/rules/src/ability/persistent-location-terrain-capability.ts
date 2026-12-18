@@ -1,3 +1,4 @@
+import { doHasProcessedEvent } from '../do-incremental-capture';
 import { getLocationById } from '../core/map-engine';
 import type { GameState } from '../schema/game';
 import type { AuthoringAbility, EffectContext, PersistentLocationTerrainState, RuleNode } from './types';
@@ -57,7 +58,7 @@ export function canExecutePersistentLocationTerrainEffect(state: GameState, ctx:
   const event=ctx.event;
   return isAcceptedPersistentLocationTerrainAbility(ability)&&liveProviderValid(state,ctx.controllerId,ctx.sourceCardId,ctx.abilityId)&&
     event?.type==='after_player_deployed_to_battlefield'&&event.playerId===ctx.controllerId&&typeof event.locationId==='string'&&
-    runtime(state).processedEvents.includes(event.id)&&
+    doHasProcessedEvent(runtime(state).processedEvents, event.id)&&
     assignedTerrainSlot(state,ctx.controllerId,event.locationId);
 }
 export function resolvePersistentLocationTerrainEffect(state: GameState, ctx: EffectContext, ability: AuthoringAbility): boolean {
@@ -78,7 +79,7 @@ export function isPersistentLocationTerrainRuntimeProvenanceValidForRestore(stat
       for(const [locationId,entry] of Object.entries(locationMap)){
         if(!locations.has(locationId)||!entry||entry.playerId!==playerId||entry.locationId!==locationId||!providerDefinitionValid(state,playerId,entry.sourceCardId,entry.abilityId))return false;
         if(!Number.isSafeInteger(entry.value)||entry.value<1||entry.value>5||!Array.isArray(entry.triggerEventIds)||entry.triggerEventIds.length!==entry.value||new Set(entry.triggerEventIds).size!==entry.triggerEventIds.length)return false;
-        if(entry.triggerEventIds.some((id)=>typeof id!=='string'||!r.processedEvents.includes(id)))return false;
+        if(entry.triggerEventIds.some((id)=>typeof id!=='string'||!doHasProcessedEvent(r.processedEvents, id)))return false;
       }
     }
     return true;

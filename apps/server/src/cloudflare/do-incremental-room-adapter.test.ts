@@ -1,0 +1,361 @@
+import { DatabaseSync } from 'node:sqlite';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createMatchRoom } from '@fd/rules/match-room';
+import { MatchSession } from '@fd/rules/match-session';
+import { createAiPublicMemory, HeuristicPolicy } from '@fd/rules/ai';
+import { createOpponentCloseToOnePersistenceSecret, persistOpponentCloseToOneServerAuthority, revokeOpponentCloseToOnePersistenceTrust } from '../../../../packages/rules/src/ability/opponent-close-to-one-authority';
+import { DoIncrementalRoomAdapter } from './do-incremental-room-adapter';
+import { compactCheckpointFrame, DoArchiveReader, expandCheckpointFrame } from './do-execution-seal';
+import { AuthenticatedCodec, sha256 } from './codec';
+import { DurableRoomStore } from './durable-room-store';
+import { sqliteStorage } from './sqlite-test-storage';
+
+type RoomView = ReturnType<ReturnType<typeof createMatchRoom>['getProjection']>;
+type Command = Parameters<MatchSession['dispatchPlayerCommand']>[1];
+function chooseFullMatchDecision(views: RoomView[]): { projection: RoomView; command?: Command } {
+  const match=views[0]!.match!;
+  if (match.directives.some(d=>d.status==='pending')) throw new Error('Unexpected host directive in native probe');
+  const projection=views.find(p=>p.match?.view.legalActions.some(a=>['choose_target','decline_this_window','resolve_response'].includes(a.type)))
+    ?? views.find(p=>p.viewer.playerId===match.priorityPlayerId)!;
+  const {phase,view:{legalActions}}=projection.match!;
+  const seat=Number(projection.viewer.playerId!.slice(1));
+  const choice=legalActions.find(a=>a.type==='choose_target');
+  if(choice) return {projection,command:{type:'choose_target',decisionId:choice.decisionId,selectedIds:choice.candidates.slice(0,choice.min)}};
+  const action=legalActions.find(a=>a.type==='decline_this_window')
+    ?? (phase==='advance' ? (legalActions.find(a=>a.type==='deploy_player'&&a.locationId===(seat<=2?'magic_workshop':seat%2?'miyama_town':'shinto'))??legalActions.find(a=>a.type==='deploy_player'))
+      : phase==='action' ? (legalActions.find(a=>a.type==='normal_move'&&a.locationId==='recon')??legalActions.find(a=>a.type==='skip_normal_move')??
+        legalActions.find(a=>a.type==='confirm_staged_attack')??legalActions.find(a=>a.type==='complete_empty_regular_play')??
+        legalActions.find(a=>a.type==='stage_attack_card'&&!a.faceDown)??legalActions.find(a=>a.type==='stage_attack_card'))
+        : undefined);
+  return {projection,...(action?{command:action as Command}:{})};
+}
+const dbs: DatabaseSync[] = [];
+afterEach(() => {
+  vi.restoreAllMocks();
+  for (const db of dbs.splice(0)) db.close();
+});
+
+function loadRoom() {
+  const host = 'only-human', generation = 'generation-one', roomId = 'native-do-probe';
+  const persistenceSecret = createOpponentCloseToOnePersistenceSecret();
+  const config = {
+    roomId, hostClientId: host, seed: 20260907, manualAiSteps: true, emptySeats: true,
+    autoSkipAiHostDirectives: true, soloDefaultAiConfig: { difficulty: 'standard' as const }, persistenceSecret,
+    startingMasterIds: ['master.kayneth','master.waver','master.irisviel','master.kiritsugu','master.olga-marie','master.maiya','master.gatou'],
+    startingServantIds: ['servant.artoriac','servant.drake','servant.artoria-alt','servant.achilles','servant.tomoe','servant.kintoki','servant.ereshkigal'],
+  };
+  const room = createMatchRoom(config);
+  room.manageBotSeat(host,'fill_all');
+  const watcher = room.joinRoom({ clientId: 'observer', displayName: 'Observer', role: 'spectator' });
+  room.startMatch(host);
+  const db = new DatabaseSync(':memory:'); dbs.push(db);
+  const storage = sqliteStorage(db), key = new Uint8Array(32).fill(17);
+  const store = new DurableRoomStore(storage, key, roomId);
+  return { room, host, config, generation, watcher, db, store, key, storage };
+}
+
+describe('private local incremental runtime adapter', () => {
+  it('compacts exact checkpoint bytes and rejects false length or digest before restore', () => {
+    const frame = { checkpoint: { id: 'checkpoint:8', label: '回合结算' }, state: { cards: Array.from({ length: 150 }, (_,i) => ({ id: i, marks: ['paid','public'] })) } };
+    const encoded = compactCheckpointFrame(frame);
+    expect(encoded.data.length).toBeLessThan(encoded.expandedBytes);
+    expect(JSON.stringify(expandCheckpointFrame(encoded))).toBe(JSON.stringify(frame));
+    expect(() => expandCheckpointFrame({ ...encoded, expandedBytes: encoded.expandedBytes - 1 })).toThrow();
+    expect(() => expandCheckpointFrame({ ...encoded, digest: '0'.repeat(64) })).toThrow(/checkpoint bytes/);
+  });
+  it('executes native AI and human steps, preserves rollback/retries and current viewer after reopen', () => {
+    const build = vi.spyOn(MatchSession.prototype as unknown as { buildInitialState: () => unknown }, 'buildInitialState');
+    const { room, host, config, generation, watcher, db, store, key, storage } = loadRoom();
+    const forbidLegacy = vi.spyOn(MatchSession.prototype, 'serializeSession').mockImplementation(() => {
+      throw new Error('DO must not serialize legacy Session');
+    });
+    const adapter = DoIncrementalRoomAdapter.initialize(room, store, generation);
+    const initial = store.load()!;
+    const before = room.session!;
+    const auth = { clientId: host, reconnectToken: room.getIssuedCredential(host) };
+    const actorId = room.getProjection(host).viewer.playerId!;
+    const originalView = room.getProjection(host);
+    const revision = () => room.session!.state.abilityRuntime!.revision;
+    expect(() => adapter.submit({ ...auth, generation: 'stale', expectedRevision: revision(), requestId: 'old-g', action: { kind: 'end_turn' } })).toThrow(/generation/);
+    expect(() => adapter.submit({ ...auth, reconnectToken: watcher.reconnectToken, generation, expectedRevision: revision(), requestId: 'wrong-token', action: { kind: 'end_turn' } })).toThrow(/token/);
+    expect(() => adapter.submit({ ...auth, generation, expectedRevision: revision() - 1, requestId: 'old-r', action: { kind: 'end_turn' } })).toThrow(/revision/);
+
+    const policy = new HeuristicPolicy();
+    let ai = 0, human = 0, failedCommit = false, largeTransition = false;
+    for (let i = 0; i < 130 && room.session!.state.round.roundNumber < 2; i++) {
+      const outcome = adapter.stepAi({ generation, expectedRevision: revision(), requestId: 'ai-' + i });
+      if (outcome) { ai++; if (outcome.result.logicalRecords > 32) largeTransition = true; continue; }
+      const m = adapter.project(generation, host, auth.reconnectToken).match!;
+      const move = policy.decide({ playerId: actorId, seat: 1, seed: config.seed, config: { difficulty: 'standard' },
+        matchView: m, view: m.view, memory: createAiPublicMemory(m) }).command;
+      const request = { ...auth, generation, expectedRevision: revision(), requestId: 'human-' + i,
+        action: move.type === 'pass_turn' ? { kind: 'end_turn' as const } : { kind: 'command' as const, command: move } };
+      if (!failedCommit) {
+        const durable = store.load()!;
+        const live = room.session!;
+        const view = room.getProjection(host);
+        db.exec("CREATE TRIGGER reject_hot BEFORE UPDATE OF data ON fd_room_rows WHEN NEW.id = 'hot' BEGIN SELECT RAISE(ABORT,'test rollback'); END");
+        expect(() => adapter.submit(request)).toThrow(/test rollback/);
+        expect(store.load()).toEqual(durable);
+        expect(room.session).toBe(live);
+        expect(room.getProjection(host)).toEqual(view);
+        db.exec('DROP TRIGGER reject_hot');
+        failedCommit = true;
+      }
+      const committed = adapter.submit(request);
+      expect(committed.result.historyRows).toBeLessThanOrEqual(32);
+      expect(adapter.submit(request)).toEqual({ ...committed, duplicate: true });
+      human++;
+    }
+    expect(ai).toBeGreaterThan(35);
+    expect(human).toBeGreaterThan(4);
+    expect(failedCommit).toBe(true);
+    expect(room.session).not.toBe(before);
+    expect(store.head()!.sequence).toBeGreaterThan(initial.head.sequence);
+    expect(originalView.match?.round).toBe(1);
+    expect(Object.isFrozen(room.session!.logs[0])).toBe(true);
+    expect(Object.isFrozen(room.session!.logs[0]!.payload)).toBe(true);
+    // R1-to-R2 phase path was reached. Logical records can outnumber physical rows.
+    expect(room.session!.state.round.roundNumber).toBe(2);
+    console.info(JSON.stringify({ kind:'do-phase-probe', ai, human, largeTransition, archiveLogs:room.session!.logs.length, runtimeEvents:room.session!.state.abilityRuntime!.events.length, hotBytes:store.metrics().hotBytes }));
+    const viewerBefore = room.getProjection(watcher.id);
+    const hostBefore = room.getProjection(host);
+    const restoredRoom = createMatchRoom(config);
+    const reopened = DoIncrementalRoomAdapter.open(restoredRoom, new DurableRoomStore(storage, key, config.roomId), generation, new DoArchiveReader(storage, key, config.roomId));
+    expect(reopened.project(generation, watcher.id, watcher.reconnectToken)).toEqual(viewerBefore);
+    expect(reopened.project(generation, host, auth.reconnectToken)).toEqual(hostBefore);
+    expect(restoredRoom.session!.state.abilityRuntime!.events).toEqual(room.session!.state.abilityRuntime!.events);
+    expect(restoredRoom.session!.state.abilityRuntime!.processedEvents).toEqual(room.session!.state.abilityRuntime!.processedEvents);
+    expect(restoredRoom.session!.state.log).toEqual(room.session!.state.log);
+    expect(forbidLegacy).not.toHaveBeenCalled();
+    expect(build).toHaveBeenCalledTimes(1);
+    const expectedOptional = new Map<string, number>();
+    for (const line of room.session!.logs) {
+      if (line.type !== 'ai_decision' || line.payload?.optional !== true || typeof line.payload.playerId !== 'string') continue;
+      const key = JSON.stringify([line.round, line.phase, line.payload.playerId]);
+      expectedOptional.set(key, (expectedOptional.get(key) ?? 0) + 1);
+    }
+    expect(expectedOptional.size).toBeGreaterThan(0);
+    const optionalIndex = (live: MatchSession) => (live as unknown as { doOptionalAi: Map<string,number> }).doOptionalAi;
+    expect(optionalIndex(room.session!)).toEqual(expectedOptional);
+    expect(optionalIndex(restoredRoom.session!)).toEqual(expectedOptional);
+  }, 45_000);
+
+  it('quarantines a post-transaction head mismatch without publishing or acknowledging', () => {
+    const { room, host, config, generation, watcher, store, key, storage } = loadRoom();
+    const rt = room.session!.state.abilityRuntime!;
+    const state = room.session!.state;
+    state.round.activePhase = 'action'; state.round.prioritySeat = 1;
+    rt.hostRequests = []; rt.responseWindows = [];
+    delete rt.pendingDecision;
+    state.eventPlacements = []; state.currentSituationModifiers = [];
+    for (const player of state.players) { player.locationId = 'miyama_town'; player.mana = 12; }
+    const adapter = DoIncrementalRoomAdapter.initialize(room, store, generation);
+    const prior = room.session!;
+    const head = store.head()!;
+    const rawHead = store.head.bind(store);
+    const override = vi.spyOn(store, 'head').mockImplementation(() => {
+      const current = rawHead();
+      return current && current.sequence > head.sequence ? { ...current, tip: 'd'.repeat(64) } : current;
+    });
+    const legal = room.session!.getPlayerView('p1').legalActions.find(a => a.type === 'skip_normal_move')!;
+    expect(legal).toBeDefined();
+    const request = { generation, clientId: host, reconnectToken: room.getIssuedCredential(host),
+      requestId: 'recover-after-commit', expectedRevision: rt.revision, action: { kind: 'command' as const, command: legal } };
+    expect(() => adapter.submit(request)).toThrow(/disagrees with authenticated/);
+    override.mockRestore();
+    expect(room.session).toBe(prior);
+    expect(store.head()!.sequence).toBeGreaterThan(head.sequence);
+    expect(() => adapter.project(generation, watcher.id, watcher.reconnectToken)).toThrow(/authenticated cold recovery/);
+    expect(() => adapter.submit(request)).toThrow(/authenticated cold recovery/);
+    const fresh = createMatchRoom(config);
+    const recovered = DoIncrementalRoomAdapter.open(fresh, store, generation, new DoArchiveReader(storage, key, config.roomId));
+    expect(recovered.submit(request).duplicate).toBe(true);
+  });
+
+  it('keeps every native record of a seven-seat phase settlement in one durable transaction', () => {
+    const { config, store, generation } = loadRoom();
+    const ids = Array.from({length:7},(_,i) => 'seat-' + (i + 1));
+    const room = createMatchRoom({ ...config, hostClientId: ids[0]! });
+    for (const [i,id] of ids.entries()) {
+      if (i) room.joinRoom({ clientId:id, displayName:id, role:'player' });
+      room.selectSeat(id, i + 1);
+    }
+    room.startMatch(ids[0]!);
+    const service=DoIncrementalRoomAdapter.initialize(room,store,generation);
+    let witnessed=0;
+    for (let i=0;i<150 && !witnessed;i++) {
+      const version=room.session!.state.abilityRuntime!.revision;
+      const initialSequence=store.head()!.sequence;
+      const initial={ logs:room.session!.logs.length, replay:room.session!.replay.length,
+        events:room.session!.state.abilityRuntime!.events.length, battles:room.session!.battleHistory.length };
+      let applied=service.stepAi({generation,requestId:'scheduler-'+i,expectedRevision:version});
+      if(!applied) {
+        const {projection,command}=chooseFullMatchDecision(ids.map(id=>room.getProjection(id)));
+        const id=projection.viewer.clientId;
+        applied=service.submit({generation,clientId:id,reconnectToken:room.getIssuedCredential(id),
+          requestId:'seat-'+i,expectedRevision:version,action:command?{kind:'command',command}:{kind:'end_turn'}});
+      }
+      if(applied.result.logicalRecords<=32)continue;
+      witnessed=applied.result.logicalRecords;
+      expect(applied.sequence-initialSequence).toBe(applied.result.historyRows);
+      expect(applied.result.historyRows).toBeLessThanOrEqual(32);
+      const committed=store.page<{kind:string;append?:{logs:unknown[];replay:unknown[];runtimeEvents:unknown[];battles:unknown[]}}>(
+        initialSequence+1,applied.result.historyRows);
+      const deltas=committed.entries.flatMap(row=>row.payload.append?[row.payload.append]:[]);
+      expect(deltas.flatMap(row=>row.logs)).toEqual(room.session!.logs.slice(initial.logs));
+      expect(deltas.flatMap(row=>row.replay)).toEqual(room.session!.replay.slice(initial.replay));
+      expect(deltas.flatMap(row=>row.battles)).toEqual(room.session!.battleHistory.slice(initial.battles));
+      expect(deltas.flatMap(row=>row.runtimeEvents)).toEqual(room.session!.state.abilityRuntime!.events.slice(initial.events));
+      console.info(JSON.stringify({kind:'do-native-overflow-probe',logical:witnessed,physical:applied.result.historyRows,sequence:applied.sequence}));
+    }
+    expect(witnessed).toBeGreaterThan(32);
+  }, 35_000);
+
+  it('uses one native move without cloning or serializing its growing committed event ledgers', () => {
+    for (const padding of [64, 3072]) {
+      const {room,host,store,generation}=loadRoom();
+      const session=room.session!, state=session.state, rt=state.abilityRuntime!;
+      state.round.activePhase='action'; state.round.prioritySeat=1;
+      rt.hostRequests=[]; rt.responseWindows=[];
+      delete rt.pendingDecision;
+      state.eventPlacements=[]; state.currentSituationModifiers=[];
+      for(const player of state.players) { player.locationId='miyama_town'; player.mana=12; }
+      for(let i=0;i<padding;i++){
+        rt.events.push({type:'fd_do_probe_padding',delta:i});
+        rt.processedEvents.push('fd-do-probe-' + i);
+      }
+      const owner=room.getProjection(host).viewer.playerId!;
+      const adapter=DoIncrementalRoomAdapter.initialize(room,store,generation);
+      const rule=room.session!.state.abilityRuntime!;
+      const prefixCount=rule.events.length, marker=rule.events[prefixCount-1], beforeHot=store.metrics().hotBytes;
+      const legal=room.session!.getPlayerView(owner).legalActions.find(a=>a.type==='skip_normal_move');
+      expect(legal).toBeDefined();
+      const clone=globalThis.structuredClone, stringify=JSON.stringify;
+      const touchesLedger=(value:unknown) => {
+        if (!value || typeof value !== 'object') return false;
+        const runtime=(value as {abilityRuntime?:{events?:unknown[];processedEvents?:unknown[]}}).abilityRuntime;
+        return (runtime?.events?.length??0)>=padding || (runtime?.processedEvents?.length??0)>=padding ||
+          (Array.isArray(value) && value.length>=padding &&
+            (value[padding-1]?.type==='fd_do_probe_padding' || value[padding-1]==='fd-do-probe-'+(padding-1)));
+      };
+      const cloneProbe=vi.spyOn(globalThis,'structuredClone').mockImplementation((value,opts) => {
+        if(touchesLedger(value)) throw new Error('DO cloned lifetime event evidence');
+        return clone(value,opts);
+      });
+      const jsonProbe=vi.spyOn(JSON,'stringify').mockImplementation((value,...rest) => {
+        if(touchesLedger(value)) throw new Error('DO encoded lifetime event evidence');
+        return (stringify as (...args:unknown[])=>string)(value,...rest);
+      });
+      try {
+        const applied=adapter.submit({generation,clientId:host,reconnectToken:room.getIssuedCredential(host),
+          requestId:'one-native-move',expectedRevision:rule.revision,action:{kind:'command',command:legal!}});
+        expect(applied.result.historyRows).toBeLessThanOrEqual(32);
+      } finally { cloneProbe.mockRestore(); jsonProbe.mockRestore(); }
+      const after=room.session!.state.abilityRuntime!;
+      expect(after.events[prefixCount-1]).toBe(marker);
+      expect(after.processedEvents).toContain('fd-do-probe-'+(padding-1));
+      const packed=store.load<{ value: { hot: { session: { state: { abilityRuntime: { events: unknown[]; processedEvents: unknown[] } } } } } }>()!;
+      expect(packed.hot.value.hot.session.state.abilityRuntime.events).toHaveLength(0);
+      expect(packed.hot.value.hot.session.state.abilityRuntime.processedEvents).toHaveLength(0);
+      console.info(JSON.stringify({kind:'do-ledger-guard',padding,beforeHot,afterHot:store.metrics().hotBytes,addedEvents:after.events.length-prefixCount}));
+    }
+  });
+
+  function exerciseNativePending(hotProbeOnly: boolean) {
+    const { host, config, generation, watcher, db, store, key, storage } = loadRoom();
+    // Replace the roster only in this fixture, before creating a production Session.
+    const real = createMatchRoom({ ...config, preserveRosterOrder: true, startingServantIds: ['servant.astolfo', ...config.startingServantIds.slice(1)] });
+    real.manageBotSeat(host, 'fill_all');
+    const reader = real.joinRoom({ clientId: watcher.id, displayName: 'Observer', role: 'spectator' });
+    real.startMatch(host);
+    const s = real.session!;
+    // Use the genuine Astolfo action while keeping the initial history bounded.
+    // It only exercises Phase 1 authority/sealing, not all combat setup UX.
+    const state = s.state, playerId = real.getProjection(host).viewer.playerId!;
+    const source = state.cards.find(card => card.definitionId === 'servant.astolfo.skill.sc-astolfo-1')!;
+    expect(source).toBeDefined();
+    expect(source.ownerPlayerId).toBe(playerId);
+    const target = state.players.find(player => player.id !== playerId)!;
+    state.round.activePhase = 'battle';
+    state.round.prioritySeat = state.players.find(player => player.id === playerId)!.seat;
+    state.abilityRuntime!.hostRequests = []; state.abilityRuntime!.responseWindows = [];
+    delete state.abilityRuntime!.pendingDecision;
+    state.eventPlacements = []; state.currentSituationModifiers = [];
+    for (const p of state.players) { p.mana = 12; p.locationId = [playerId,target.id].includes(p.id) ? 'miyama_town' : 'magic_workshop'; }
+    for (const card of [source, ...state.cards.filter(c => c.ownerPlayerId === target.id && c.zone === 'deck').slice(0, 2)]) {
+      card.zone='attack_area'; card.visibility={scope:'public'};
+      state.abilityRuntime!.cardState[card.instanceId]={active:true,faceDown:false,playedRound:1};
+    }
+    const adapter = DoIncrementalRoomAdapter.initialize(real, store, generation);
+    const request = { generation, clientId: host, reconnectToken: real.getIssuedCredential(host),
+      requestId: 'native-astolfo', expectedRevision: state.abilityRuntime!.revision,
+      action: { kind:'command' as const, command: { type:'activate_ability' as const, cardInstanceId:source.instanceId, abilityId:'panic-flute-close-to-one' } },
+    };
+    const liveBefore = real.session!;
+    const storedBefore = store.load();
+    db.exec("CREATE TRIGGER reject_pending BEFORE UPDATE OF data ON fd_room_rows WHEN NEW.id = 'hot' BEGIN SELECT RAISE(ABORT,'pending rollback'); END");
+    expect(() => adapter.submit(request)).toThrow(/pending rollback/);
+    db.exec('DROP TRIGGER reject_pending');
+    expect(real.session).toBe(liveBefore);
+    expect(real.session!.getPlayerView(target.id).pendingDecision).toBeUndefined();
+    expect(store.load()).toEqual(storedBefore);
+    const stringify = JSON.stringify;
+    const sensitiveEncodes: { bytes: number; ms: number; events: number; processed: number }[] = [];
+    const spy = vi.spyOn(JSON,'stringify').mockImplementation((value,...rest) => {
+      const start = performance.now();
+      const text = (stringify as (...args: unknown[]) => string)(value,...rest);
+      const r = (value as { abilityRuntime?: { pack?: unknown; events: unknown[]; processedEvents: unknown[] } } | null)?.abilityRuntime;
+      if (r?.pack) sensitiveEncodes.push({bytes:Buffer.byteLength(text),ms:performance.now()-start,
+        events:r.events.length,processed:r.processedEvents.length});
+      return text;
+    });
+    let receipt: ReturnType<DoIncrementalRoomAdapter['submit']>;
+    try {
+      receipt = adapter.submit(request);
+      if (!hotProbeOnly) {
+        // Baseline control: the unchanged native signing implementation still
+        // signs full state with an actual pending transaction. This is outside
+        // DO execution; the separate DO regression forbids the same encoding.
+        sensitiveEncodes.length = 0;
+        const current = store.load<{ value: { hot: { session: { scope: string } } } }>()!;
+        const legacy = persistOpponentCloseToOneServerAuthority(real.session!.state,
+          config.persistenceSecret, current.hot.value.hot.session.scope, 'checkpoint:control');
+        expect(legacy).toBeDefined();
+      }
+    } finally { spy.mockRestore(); }
+    console.info(JSON.stringify({kind:'do-native-sensitive-state-signing',hotProbeOnly,sensitiveEncodes,
+      maxAdvanceMs:store.metrics().maxAdvanceMs,historyRows:receipt.result.historyRows}));
+    if (hotProbeOnly) {
+      expect(sensitiveEncodes).toHaveLength(0);
+      return;
+    }
+    expect(sensitiveEncodes).not.toHaveLength(0);
+    expect(receipt.result.revision).toBeGreaterThan(state.abilityRuntime!.revision);
+    const pending = real.session!.getPlayerView(target.id).pendingDecision;
+    expect(pending).toBeDefined();
+    expect(adapter.project(generation, reader.id, reader.reconnectToken).match?.view.pendingDecision).toBeUndefined();
+    const before = store.load<{ value: { hot: { session: { scope: string; closeFacts?: unknown } } } }>()!;
+    const storedSession = before.hot.value.hot.session;
+    expect(storedSession.closeFacts).toBeDefined();
+    revokeOpponentCloseToOnePersistenceTrust(storedSession.scope);
+    const fresh = createMatchRoom(config);
+    const reopened = DoIncrementalRoomAdapter.open(fresh, new DurableRoomStore(storage, key, config.roomId), generation, new DoArchiveReader(storage, key, config.roomId));
+    expect(fresh.session!.getPlayerView(target.id).pendingDecision).toEqual(pending);
+    expect(reopened.project(generation, reader.id, reader.reconnectToken).match?.view.pendingDecision).toBeUndefined();
+    // A valid ciphertext/header digest does not substitute for the DO authority MAC.
+    const codec = new AuthenticatedCodec(key, config.roomId);
+    const altered = structuredClone(before.hot);
+    delete altered.value.hot.session.closeFacts;
+    db.prepare("UPDATE fd_room_rows SET data = ? WHERE id = 'hot'").run(codec.seal('hot', altered));
+    db.prepare("UPDATE fd_room_rows SET data = ? WHERE id = 'head'").run(codec.seal('head', {
+      ...before.head, hotDigest: sha256(JSON.stringify(altered)),
+    }));
+    const rejected = createMatchRoom(config);
+    expect(() => DoIncrementalRoomAdapter.open(rejected, store, generation, new DoArchiveReader(storage, key, config.roomId))).toThrow(/execution seal/);
+    expect(rejected.session).toBeUndefined();
+  }
+
+  it('rehydrates a real native FB2-49 pending choice without relying on the prior process trust map', () => exerciseNativePending(false), 25_000);
+  it('does not sign or serialize the native full GameState on the FB2-49 DO hot path', () => exerciseNativePending(true), 25_000);
+});

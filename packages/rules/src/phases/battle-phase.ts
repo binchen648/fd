@@ -1,3 +1,4 @@
+import { appendDoNativeLog } from '../do-incremental-capture';
 import {setVictoryPoints} from '../core/victory-point-transaction';
 import { akashaReconBonus, registerAkashaScoredVp } from '../ability/akasha-vessel-base';
 import { blocksBaseVpGain } from '../ability/andersen-story';
@@ -72,7 +73,7 @@ function performCombatPowerSettlement(state: GameState): GameState {
   // 记录战力结算完成
   nextState = {
     ...nextState,
-    log: nextState.log.concat({
+    log: appendDoNativeLog(nextState.log, {
       type: "battle_phase_power_settlement_completed",
       message: "battle_phase:settlement:complete",
     }),
@@ -103,7 +104,7 @@ function processReconVictory(state: GameState): GameState {
           ? applyLegacyBattleAward(p,reward)
           : p
       ),
-      log: nextState.log.concat({
+      log: appendDoNativeLog(nextState.log, {
         type: "recon_victory_awarded",
         message: `player:${player.id}:recon:vp:+${reward}`,
         payload: {
@@ -279,7 +280,7 @@ function settleBattleAtLocation(
           ? applyLegacyBattleAward(p,rewardPerWinner)
           : p
       ),
-      log: nextState.log.concat({
+      log: appendDoNativeLog(nextState.log, {
         type: "battle_victory_awarded",
         message: `player:${winner.playerId}:location:${location}:vp:+${rewardPerWinner}`,
         payload: {
@@ -374,7 +375,7 @@ export function applyDefeatStatus(state: GameState, playerId: string): GameState
   if (immuneToDefeatStatus(state, playerId)) {
     return {
       ...state,
-      log: state.log.concat({ type: "defeat_status_immune", message: `player:${playerId}:immune_to_defeat`, payload: { playerId } }),
+      log: appendDoNativeLog(state.log, { type: "defeat_status_immune", message: `player:${playerId}:immune_to_defeat`, payload: { playerId } }),
     };
   }
   return {
@@ -387,7 +388,7 @@ export function applyDefeatStatus(state: GameState, playerId: string): GameState
           }
         : p
     ),
-    log: state.log.concat({
+    log: appendDoNativeLog(state.log, {
       type: "defeat_status_applied",
       message: `player:${playerId}:defeated`,
       payload: {
@@ -413,7 +414,7 @@ export function removeDefeatStatus(state: GameState, playerId: string): GameStat
           }
         : p
     ),
-    log: state.log.concat({
+    log: appendDoNativeLog(state.log, {
       type: "defeat_status_removed",
       message: `player:${playerId}:defeat_removed`,
       payload: {

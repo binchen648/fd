@@ -89,6 +89,10 @@ import {
 } from './ability/interpreter';
 import {
   createOpponentCloseToOnePersistenceScope,
+  copyOpponentCloseToOneServerAuthority,
+  exportDoCloseToOneFacts, validateDoCloseToOneFacts, installDoCloseToOneFacts,
+  isOpponentCloseToOnePersistenceScope,
+  revokeOpponentCloseToOnePersistenceTrust,
   hasOpponentCloseToOneOmittedTrustedReplayAuthority,
   hasOpponentCloseToOneTrustedReplayAuthority,
   rememberOpponentCloseToOneTrustedReplayLineage,
@@ -108,14 +112,19 @@ import {
   type OpponentCloseToOneServerAuthoritySeal,
 } from './ability/opponent-close-to-one-authority';
 import { hmacSha256Hex, sha256Hex } from './ability/portable-sha256';
+import { captureDoProcessedUpdate, cloneDoExecutionState, commitDoExecutionLedger, doHasProcessedEvent, hasDoStageHistory, installDoProcessedArchive, ownedDoArchiveRows, processedKeyCount, recoverDoProcessedArchive, stageAppendOnly, useDoProcessedCandidate, type DoProcessedUpdate } from './do-incremental-capture';
 import {
   isBattleCloseDrawPlayServerAuthorityConsistent,
+  copyBattleCloseDrawPlayServerAuthority,
+  exportDoBattleCloseDrawPlayFacts, validateDoBattleCloseDrawPlayFacts, installDoBattleCloseDrawPlayFacts,
   persistBattleCloseDrawPlayServerAuthority,
   restoreBattleCloseDrawPlayServerAuthority,
   type BattleCloseDrawPlayServerAuthoritySeal,
 } from './ability/battle-close-draw-play-authority';
 import {
   isBattlefieldAttackOfferServerAuthorityConsistent, persistBattlefieldAttackOfferServerAuthority,
+  copyBattlefieldAttackOfferServerAuthority,
+  exportDoBattlefieldAttackOfferFacts, validateDoBattlefieldAttackOfferFacts, installDoBattlefieldAttackOfferFacts,
   restoreBattlefieldAttackOfferServerAuthority, type BattlefieldAttackOfferServerAuthoritySeal,
 } from './ability/battlefield-attack-offer-authority';
 import { ATALANTA_SERVANT, ATALANTA_BOAR, declaredStoredCardValueIds, MELT_ABSORB, MELT_ABSORB_CARD, ROBIN_BOW_CARD, ROBIN_BOW_POISON } from './ability/loader';
@@ -228,6 +237,70 @@ export interface MatchSessionConfig {
   persistenceScope?: string;
   /** Server-owned restore context. Production defaults to canonical executable-pack validation; tests may bind an authoring fixture explicitly. Never serialized. */
   restorePackKind?: MatchSessionRestorePackKind;
+}
+
+/** Server-only DO hot DTO. The rule state stays complete, but archive logs and
+ * replay snapshots live exclusively in authenticated append records. */
+export interface DoIncrementalHotBoundary {
+  format: 'fd-do-native-hot-v2';
+  config: Pick<MatchSessionConfig, 'seed' | 'eventPoolId' | 'humanPlayerId' | 'humanPlayerIds'
+    | 'maxActionsPerPlayer' | 'aiSeatConfigs' | 'autoSkipAiHostDirectives' | 'manualAiSteps'>;
+  state: GameState;
+  scope: string;
+  checkpointId: string;
+  logCount: number;
+  replayCount: number;
+  battleCount: number;
+  runtimeEventCount: number;
+  nativeLogCount: number;
+  processedEventCount: number;
+  consumedDirectiveCount: number;
+  visualEvents: ProjectedVisualEvent[];
+  visualEventSeq: number;
+  cardMovementEventCursor: number;
+  seenFingerprints: [string, number][];
+  stopReason?: MatchPauseReason;
+  rejection?: DispatchResult['rejection'];
+  closeFacts?: ReturnType<typeof exportDoCloseToOneFacts>;
+  offerFacts?: ReturnType<typeof exportDoBattlefieldAttackOfferFacts>;
+  drawFacts?: ReturnType<typeof exportDoBattleCloseDrawPlayFacts>;
+  mac: string;
+}
+export interface DoIncrementalHistory {
+  logs: MatchSessionLogEntry[];
+  replay: MatchClientState['replay'];
+  battles: GameState['battleResults'];
+  runtimeEvents: NonNullable<GameState['abilityRuntime']>['events'];
+  nativeLogs: GameState['log'];
+  processedUpdates: DoProcessedUpdate[];
+}
+export interface DoIncrementalFrame {
+  checkpoint: MatchClientState['replay'][number];
+  hot: DoIncrementalHotBoundary;
+}
+type DoSessionArchiveProof = {
+  context: {
+    roomId: string; generation: string; packId: string; revision: number;
+    parent: { sequence: number; tip: string }; head: { sequence: number; tip: string };
+    ledger: Record<keyof DoIncrementalHistory, { count: number; root: string }>;
+  };
+  mac: string;
+};
+
+function verifyDoSessionArchiveProof(hot: DoIncrementalHotBoundary, pack: unknown,
+  archive: DoIncrementalHistory, secret: string, proof: DoSessionArchiveProof): boolean {
+  const context = proof?.context;
+  if (!secret || !context || context.revision !== hot.state?.abilityRuntime?.revision ||
+      proof.mac !== hmacSha256Hex(secret, JSON.stringify(['fd-do/native-archive/v1', context, hot.mac])) ||
+      context.packId !== sha256Hex(JSON.stringify(pack))) return false;
+  // This executes only on cold reconstruction, independently of the store reader.
+  for (const stream of ['logs', 'replay', 'battles', 'runtimeEvents', 'nativeLogs', 'processedUpdates'] as const) {
+    if (context.ledger[stream]?.count !== archive[stream].length) return false;
+    let root = '0'.repeat(64), count = 0;
+    for (const record of archive[stream]) root = sha256Hex(JSON.stringify(['fd-do/ordered-stream/v1', stream, ++count, root, record]));
+    if (root !== context.ledger[stream].root) return false;
+  }
+  return true;
 }
 
 export type MatchPauseReason =
@@ -3130,6 +3203,23 @@ function pendingMandatoryOpeningChoice(state: GameState) {
     ? decision : undefined;
 }
 
+// Non-exported capability. Only the DO fork or the authenticated cold
+// reconstruction in this module can bypass new-game execution.
+const DO_PREPARED_STATE = Symbol('fd-do/prepared-state');
+
+type DoOptionalAiCounts = Map<string, number>;
+const optionalAiCountKey = (round: number, phase: string, playerId: string) => JSON.stringify([round, phase, playerId]);
+function trackDoOptionalAi(counts: DoOptionalAiCounts, entry: MatchSessionLogEntry): void {
+  if (entry.type !== 'ai_decision' || entry.payload?.optional !== true || typeof entry.payload.playerId !== 'string') return;
+  const key = optionalAiCountKey(entry.round, entry.phase, entry.payload.playerId);
+  counts.set(key, (counts.get(key) ?? 0) + 1);
+}
+function readDoOptionalAiArchive(logs: readonly MatchSessionLogEntry[]): DoOptionalAiCounts {
+  const out = new Map<string, number>();
+  for (const row of logs) trackDoOptionalAi(out, row);
+  return out;
+}
+
 export class MatchSession {
   readonly seed: number;
   readonly eventPoolId: string;
@@ -3151,11 +3241,15 @@ export class MatchSession {
   replay: MatchClientState['replay'] = [];
   replaySnapshots: MatchReplayStateSnapshot[] = [];
   battleHistory: GameState['battleResults'] = [];
+  private doPreviouslyLost?: Set<string>;
+  private doOptionalAi?: DoOptionalAiCounts;
   stopReason: MatchPauseReason | undefined;
   rejection: DispatchResult['rejection'] | undefined;
   private consumedDirectiveCount = 0;
   private seenFingerprints = new Map<string, number>();
   private replayCaptureEnabled = true;
+  private doIncremental = false;
+  private doFrames: DoIncrementalFrame[] | undefined;
   private lastReplayPack?: { json: string; pack: ReplayPack };
   private visualEvents: ProjectedVisualEvent[] = [];
   private visualEventSeq = 0;
@@ -3172,6 +3266,7 @@ export class MatchSession {
   constructor(
     config: MatchSessionConfig = {},
     initializeReplay = true,
+    prepared?: { [DO_PREPARED_STATE]: GameState },
   ) {
     this.replayCaptureEnabled = initializeReplay;
     this.seed = config.seed ?? 20260904;
@@ -3188,6 +3283,15 @@ export class MatchSession {
     this.autoSkipAiHostDirectives=config.autoSkipAiHostDirectives===true;
     this.manualAiSteps=config.manualAiSteps===true;
     this.aiPolicy=config.aiPolicy ?? (config.aiSeatConfigs || this.autoSkipAiHostDirectives ? new HeuristicPolicy() : undefined);
+    const preparedState = prepared?.[DO_PREPARED_STATE];
+    if (preparedState) {
+      this.state = preparedState;
+      this.pairings = [];
+      this.rawCards = new Map();
+      this.installRestoredState(preparedState);
+      this.replayCaptureEnabled = true;
+      return;
+    }
     const built = this.buildInitialState(
       config.startingServantIds,
       config.startingMasterIds,
@@ -3214,6 +3318,187 @@ export class MatchSession {
     if (initializeReplay) this.checkpoint('game start');
     this.replayCaptureEnabled = true;
   }
+
+  /**
+   * Fork one authoritative native action. No legacy serialization, checkpoint
+   * manifest scan, state registration, or mutation of the committed room here.
+   * Ordinary engine state (including rule provenance events) remains detached;
+   * the historical log/replay arrays are shared as read-only prefixes.
+   */
+  stageDoIncremental() {
+    if (this.restorePackKind !== 'production_executable' || this.currentVisualChainMeta || tezcatS2Mode(this.state) ||
+        (this.aiPolicy && !(this.aiPolicy instanceof HeuristicPolicy))) throw new Error('Unsupported durable Session configuration');
+    const pack = this.state.abilityRuntime?.pack;
+    if (!pack) throw new Error('Missing durable executable pack');
+    const detached = cloneDoExecutionState(this.state, true)!;
+    useDoProcessedCandidate(detached.abilityRuntime!);
+    const candidate = new MatchSession({
+      ...this.doConfig(),
+      persistenceSecret: this.persistenceSecret,
+      persistenceScope: createOpponentCloseToOnePersistenceScope(),
+    }, false, { [DO_PREPARED_STATE]: detached });
+    copyOpponentCloseToOneServerAuthority(this.state, detached);
+    // A native transaction may advance/retire trust. Its staged copy owns a
+    // new scope, never the committed scope, including on a rejected mutation.
+    synchronizeOpponentCloseToOneCurrentTrust(detached, candidate.persistenceScope);
+    copyBattlefieldAttackOfferServerAuthority(this.state, detached);
+    copyBattleCloseDrawPlayServerAuthority(this.state, detached);
+    const logs = stageAppendOnly(this.doIncremental ? this.logs : ownedDoArchiveRows(this.logs));
+    const replay = stageAppendOnly(this.doIncremental ? this.replay : ownedDoArchiveRows(this.replay));
+    candidate.logs = logs.view;
+    candidate.replay = replay.view;
+    const battles = stageAppendOnly(this.doIncremental ? this.battleHistory : ownedDoArchiveRows(this.battleHistory));
+    candidate.battleHistory = battles.view;
+    candidate.doPreviouslyLost = new Set(this.doPreviouslyLost ?? this.battleHistory.flatMap(battle => this.battleLoserIds(battle)));
+    candidate.doOptionalAi = this.doOptionalAi
+      ? new Map(this.doOptionalAi) : readDoOptionalAiArchive(this.logs);
+    candidate.consumedDirectiveCount = this.consumedDirectiveCount;
+    candidate.stopReason = this.stopReason;
+    candidate.rejection = this.rejection ? structuredClone(this.rejection) : undefined;
+    candidate.seenFingerprints = new Map(this.seenFingerprints);
+    candidate.visualEvents = structuredClone(this.visualEvents);
+    candidate.visualEventSeq = this.visualEventSeq;
+    candidate.cardMovementEventCursor = this.cardMovementEventCursor;
+    candidate.doIncremental = true;
+    const frames: DoIncrementalFrame[] = [];
+    candidate.doFrames = frames;
+    let completed = false;
+    return {
+      candidate, pack, frames,
+      snapshot: () => {
+        if (completed) throw new Error('Durable candidate is resolved');
+        const sourceEvents = this.state.abilityRuntime?.events.length ?? 0;
+        const nativeLogCount = this.state.log.length;
+        if (!hasDoStageHistory(candidate.state) || tezcatS2Mode(candidate.state) || candidate.battleHistory.length < this.battleHistory.length ||
+            candidate.state.abilityRuntime!.events.length < sourceEvents || candidate.state.log.length < nativeLogCount) {
+          throw new Error('Unsupported durable execution boundary');
+        }
+        return {
+          hot: candidate.createDoHot('checkpoint:' + (candidate.replay.length + 1)),
+          append: {
+            logs: logs.suffix.slice(), replay: replay.suffix.slice(),
+            battles: battles.suffix.slice(),
+            nativeLogs: candidate.state.log.slice(nativeLogCount),
+            runtimeEvents: candidate.state.abilityRuntime!.events.slice(sourceEvents),
+            processedUpdates: captureDoProcessedUpdate(this.state.abilityRuntime!.processedEvents, candidate.state.abilityRuntime!.processedEvents),
+          } satisfies DoIncrementalHistory,
+        };
+      },
+      publish: () => {
+        if (completed) throw new Error('Durable candidate is resolved');
+        completed = true;
+        candidate.logs = logs.publish();
+        candidate.replay = replay.publish();
+        candidate.battleHistory = battles.publish();
+        candidate.doFrames = undefined;
+        commitDoExecutionLedger(candidate.state);
+        if (this.doIncremental) revokeOpponentCloseToOnePersistenceTrust(this.persistenceScope);
+        return candidate;
+      },
+      discard: () => {
+        if (completed) return;
+        completed = true;
+        revokeOpponentCloseToOnePersistenceTrust(candidate.persistenceScope);
+      },
+    };
+  }
+
+  private doConfig(): DoIncrementalHotBoundary['config'] {
+    return {
+      seed: this.seed, eventPoolId: this.eventPoolId, humanPlayerId: this.humanPlayerId,
+      humanPlayerIds: this.humanPlayerIds.slice(), maxActionsPerPlayer: this.maxActionsPerPlayer,
+      ...(this.aiPolicy ? { aiSeatConfigs: structuredClone(this.aiSeatConfigs) } : {}),
+      autoSkipAiHostDirectives: this.autoSkipAiHostDirectives, manualAiSteps: this.manualAiSteps,
+    };
+  }
+
+  private createDoHot(checkpointId: string, state = this.state): DoIncrementalHotBoundary {
+    const closeFacts = exportDoCloseToOneFacts(state);
+    const offerFacts = exportDoBattlefieldAttackOfferFacts(state);
+    const drawFacts = exportDoBattleCloseDrawPlayFacts(state);
+    // The interpreter still needs the complete native event provenance at run
+    // time. Cold recovery reads the authenticated event stream once; hot
+    // snapshots and frames include its cursor, not the historical array.
+    const thinState = withReplayPack(state, null);
+    thinState.log = [];
+    thinState.abilityRuntime!.events = [];
+    thinState.abilityRuntime!.processedEvents = [];
+    const data: Omit<DoIncrementalHotBoundary, 'mac'> = {
+      format: 'fd-do-native-hot-v2', config: this.doConfig(), state: structuredClone(thinState),
+      scope: this.persistenceScope, checkpointId, logCount: this.logs.length, replayCount: this.replay.length,
+      battleCount: this.battleHistory.length, runtimeEventCount: state.abilityRuntime!.events.length, nativeLogCount: state.log.length,
+      processedEventCount: processedKeyCount(state.abilityRuntime!.processedEvents),
+      consumedDirectiveCount: this.consumedDirectiveCount,
+      visualEvents: structuredClone(this.visualEvents), visualEventSeq: this.visualEventSeq,
+      cardMovementEventCursor: this.cardMovementEventCursor, seenFingerprints: [...this.seenFingerprints],
+      ...(this.stopReason ? { stopReason: this.stopReason } : {}),
+      ...(this.rejection ? { rejection: structuredClone(this.rejection) } : {}),
+      ...(closeFacts ? { closeFacts } : {}), ...(offerFacts ? { offerFacts } : {}), ...(drawFacts ? { drawFacts } : {}),
+    };
+    return { ...data, mac: hmacSha256Hex(this.persistenceSecret, JSON.stringify(['fd-do/native-hot/v2', data])) };
+  }
+
+  /**
+   * Only consume AFTER authenticated DurableRoomStore head, ordered archive,
+   * and dedicated DO execution seal validation. The second, local proof also
+   * authenticates the exact reconstructed native archive before installation.
+   * No client or legacy import may bootstrap this private generation.
+   */
+  static openDoBoundary(
+    hot: DoIncrementalHotBoundary,
+    pack: unknown,
+    archive: DoIncrementalHistory,
+    persistenceSecret: string,
+    proof: DoSessionArchiveProof,
+  ): MatchSession {
+    const { mac, ...unsigned } = hot;
+    if (hot.format !== 'fd-do-native-hot-v2' || !isOpponentCloseToOnePersistenceScope(hot.scope)
+      || mac !== hmacSha256Hex(persistenceSecret, JSON.stringify(['fd-do/native-hot/v2', unsigned]))
+      || !verifyDoSessionArchiveProof(hot, pack, archive, persistenceSecret, proof)
+      || !hot.state?.abilityRuntime || hot.state.abilityRuntime.pack !== null
+      || archive.logs.length !== hot.logCount || archive.replay.length !== hot.replayCount
+      || archive.battles.length !== hot.battleCount || hot.state.abilityRuntime.events.length !== 0
+      || archive.runtimeEvents.length !== hot.runtimeEventCount || hot.state.abilityRuntime.processedEvents.length !== 0
+      || archive.nativeLogs.length !== hot.nativeLogCount || hot.state.log.length !== 0) {
+      throw new Error('Invalid durable Session boundary');
+    }
+    const processedLedger = recoverDoProcessedArchive(archive.processedUpdates);
+    const processedEvents = processedLedger.read().materializeForColdValidation();
+    if (processedEvents.length !== hot.processedEventCount) throw new Error('Invalid durable processed event cursor');
+    const state = structuredClone(hot.state);
+    state.abilityRuntime!.pack = pack as ReplayPack;
+    state.abilityRuntime!.events = archive.runtimeEvents;
+    state.log = archive.nativeLogs;
+    state.abilityRuntime!.processedEvents = processedEvents;
+    if (!isRestoreGameState(state, 'production_executable') ||
+      !isRestoreDeferredBattleProvenance(state, archive.battles, archive.logs)) throw new Error('Invalid durable execution state');
+    // Verify all families before installing any on a fresh, private state.
+    // Do not import old legacy seals, replay authority or an old scope.
+    if (!validateDoCloseToOneFacts(state, hot.closeFacts)
+      || !validateDoBattlefieldAttackOfferFacts(state, hot.offerFacts)
+      || !validateDoBattleCloseDrawPlayFacts(state, hot.drawFacts)) throw new Error('Invalid durable pending authority');
+    const session = new MatchSession({ ...hot.config, persistenceSecret }, false, { [DO_PREPARED_STATE]: state });
+    installDoCloseToOneFacts(state, hot.closeFacts);
+    installDoBattlefieldAttackOfferFacts(state, hot.offerFacts);
+    installDoBattleCloseDrawPlayFacts(state, hot.drawFacts);
+    session.logs = ownedDoArchiveRows(archive.logs);
+    session.replay = ownedDoArchiveRows(archive.replay);
+    session.battleHistory = ownedDoArchiveRows(archive.battles);
+    session.doPreviouslyLost = new Set(archive.battles.flatMap(battle => session.battleLoserIds(battle)));
+    session.doOptionalAi = readDoOptionalAiArchive(archive.logs);
+    session.consumedDirectiveCount = hot.consumedDirectiveCount;
+    session.stopReason = hot.stopReason;
+    session.rejection = hot.rejection;
+    session.visualEvents = hot.visualEvents;
+    session.visualEventSeq = hot.visualEventSeq;
+    session.cardMovementEventCursor = hot.cardMovementEventCursor;
+    session.seenFingerprints = new Map(hot.seenFingerprints);
+    session.doIncremental = true;
+    installDoProcessedArchive(session.state.abilityRuntime!, processedLedger);
+    commitDoExecutionLedger(session.state);
+    return session;
+  }
+
 
   getPlayerView(playerId = this.humanPlayerId): AbilityPlayerView {
     return this.projectAbilityView(playerId);
@@ -3616,7 +3901,7 @@ export class MatchSession {
   private battleScoringBarrierReached(): boolean {
     const terminalId = `battle-phase:${this.state.round.roundNumber}:after_battle_ended`;
     return this.state.abilityRuntime?.pendingBattleTerminalEvent?.id === terminalId ||
-      this.state.abilityRuntime?.processedEvents.includes(terminalId) === true ||
+      doHasProcessedEvent(this.state.abilityRuntime?.processedEvents, terminalId) ||
       this.logs.some(entry => entry.round === this.state.round.roundNumber && entry.type === 'battle_post_scoring_barrier_open');
   }
 
@@ -4096,7 +4381,9 @@ export class MatchSession {
       return {acted:false,playerId,pauseReason:'no_legal_action'};
     }
     const round=this.state.round.roundNumber,phase=this.state.round.activePhase;
-    const used=mandatory?0:this.logs.filter(e=>e.round===round&&e.phase===phase&&e.type==='ai_decision'&&e.payload?.playerId===playerId&&e.payload?.optional===true).length;
+    const used=mandatory?0:this.doOptionalAi
+      ? this.doOptionalAi.get(optionalAiCountKey(round,phase,playerId)) ?? 0
+      : this.logs.filter(e=>e.round===round&&e.phase===phase&&e.type==='ai_decision'&&e.payload?.playerId===playerId&&e.payload?.optional===true).length;
     const optionalActionsRemaining=Math.max(0,this.maxActionsPerPlayer-used);
     if(!mandatory && optionalActionsRemaining===0)view.legalActions=view.legalActions.filter(a=>!optionalType(a.type));
     const rulerSeals=projectAiRulerSealFacts(this.state,playerId,view);
@@ -6461,13 +6748,14 @@ export class MatchSession {
       throw new Error('Post-scoring battle barrier requires every resolved battlefield scoring receipt');
     }
 
-    const historyBeforePhase = structuredClone(this.battleHistory);
+    const historyCountBeforePhase = this.battleHistory.length;
+    const historyBeforePhase = this.doPreviouslyLost ? undefined : structuredClone(this.battleHistory);
     const pending = runtime.pendingPostBattleEvents ??= [];
     const resultIds: string[] = [];
     const battleIds: string[] = [];
     const battleParticipantIds: string[] = [];
     for (const [index, battle] of battles.entries()) {
-      const battleOrdinal = historyBeforePhase.length + index + 1;
+      const battleOrdinal = historyCountBeforePhase + index + 1;
       const battleId = `${battlePhaseResolutionId}:battle:${battle.battlefieldId}:${battleOrdinal}`;
       const resultId = `${battleId}:result`;
       battleIds.push(battleId);
@@ -6493,15 +6781,15 @@ export class MatchSession {
         locationId: battle.battlefieldId,
         battleResult: { winners: [...battle.winnerPlayerIds], loserIds },
       };
-      if (!runtime.processedEvents.includes(resultId) && !pending.some((event) => event.id === resultId)) {
+      if (!doHasProcessedEvent(runtime.processedEvents, resultId) && !pending.some((event) => event.id === resultId)) {
         pending.push(resultEvent);
       }
 
       for (const playerId of loserIds) {
-        const priorLosses = historyBeforePhase
+        const lostBefore = this.doPreviouslyLost?.has(playerId) ?? historyBeforePhase!
           .concat(battles.slice(0, index))
-          .filter((priorBattle) => this.battleLoserIds(priorBattle).includes(playerId)).length;
-        if (priorLosses !== 0) continue;
+          .some((priorBattle) => this.battleLoserIds(priorBattle).includes(playerId));
+        if (lostBefore) continue;
         const firstLossEvent: AbilityEvent = {
           id: `${resultId}:first-loss:${playerId}`,
           type: 'after_controller_first_loses_battle',
@@ -6514,11 +6802,12 @@ export class MatchSession {
           locationId: battle.battlefieldId,
           lossOrdinal: 1,
         };
-        if (!runtime.processedEvents.includes(firstLossEvent.id) && !pending.some((event) => event.id === firstLossEvent.id)) {
+        if (!doHasProcessedEvent(runtime.processedEvents, firstLossEvent.id) && !pending.some((event) => event.id === firstLossEvent.id)) {
           pending.push(firstLossEvent);
         }
       }
       this.battleHistory.push(structuredClone(battle));
+      for (const playerId of loserIds) this.doPreviouslyLost?.add(playerId);
     }
 
     if (battles.length > 0) {
@@ -6649,7 +6938,7 @@ export class MatchSession {
 
   private commitTezcatS2Rows(battle: TezcatS2TrustedBattle, settled: readonly TezcatS2ResolutionPlanRow[],
                              recoveryCheckpointId?: string): boolean {
-    const next = structuredClone(this.state);
+    const next = (this.doIncremental ? cloneDoExecutionState(this.state, true) : undefined) ?? structuredClone(this.state);
     const runtime = next.abilityRuntime!;
     const rows: TezcatS2CommittedRow[] = [];
     for (const row of settled) {
@@ -6855,7 +7144,7 @@ export class MatchSession {
     };
     if (committed.round !== this.state.round.roundNumber || committed.battlefieldId !== battle.battlefieldId)
       return blocked();
-    const next = structuredClone(this.state);
+    const next = (this.doIncremental ? cloneDoExecutionState(this.state, true) : undefined) ?? structuredClone(this.state);
     const runtime = next.abilityRuntime!;
     const winner = battle.winnerPlayerIds.length === 1 ? battle.winnerPlayerIds[0] : undefined;
     for (const row of committed.rows) {
@@ -6904,7 +7193,7 @@ export class MatchSession {
        !Array.isArray(command.selectedIds)||command.selectedIds.length!==1)return this.rejectNitocrisBurial(playerId);
     const row=fresh.rows.find(r=>r.id===command.selectedIds[0]);
     if(!row)return this.rejectNitocrisBurial(playerId);
-    const tx=structuredClone(this.state);
+    const tx=(this.doIncremental ? cloneDoExecutionState(this.state, true) : undefined) ?? structuredClone(this.state);
     const battle=tx.battleResults.find(b=>b.battlefieldId===fresh.battlefieldId)!;
     const [placement]=tx.eventPlacements.splice(row.index,1);
     if(!placement)return this.rejectNitocrisBurial(playerId);
@@ -7081,7 +7370,7 @@ export class MatchSession {
     }
     for (const { id } of executionOrder) {
       if (!sharedFields.has(id) || resolvedBattles.some(b => b.battlefieldId === id)) continue;
-      if (this.state.abilityRuntime?.processedEvents.includes('battle-power:' + this.state.round.roundNumber + ':' + id)) continue;
+      if (doHasProcessedEvent(this.state.abilityRuntime?.processedEvents, 'battle-power:' + this.state.round.roundNumber + ':' + id)) continue;
       if (!this.joinTezcatS2AtSettlement(id)) return;
       const next = resolveBattlefield(this.state, { battlefieldId: id, revealHiddenEvents: true, preparePowerFor: () => {} });
       Object.assign(this.state, next.nextState);
@@ -7509,7 +7798,7 @@ export class MatchSession {
     const reject = (code:string): DispatchResult => ({ok:false,view:this.projectAbilityView(playerId),
       rejection:{code,message:'That private elimination rescue choice is unavailable'},events:[],calculations:[]});
     if (command?.type !== 'choose_target') return reject('illegal_decision');
-    const next = structuredClone(this.state);
+    const next = (this.doIncremental ? cloneDoExecutionState(this.state, true) : undefined) ?? structuredClone(this.state);
     if (!commitFouRescueChoice(next,playerId,command.decisionId,command.selectedIds)) return reject('illegal_target');
     const prior = this.state, logStart = this.logs.length, eventStart = prior.abilityRuntime!.events.length;
     this.state = next;
@@ -7627,14 +7916,16 @@ export class MatchSession {
   }
 
   private record(type: string, message: string, payload?: Record<string, unknown>, state = this.state): void {
-    this.logs.push({
+    const entry: MatchSessionLogEntry = {
       id: `log:${this.logs.length + 1}`,
       round: state?.round.roundNumber ?? 1,
       phase: state?.round.activePhase ?? 'action',
       type,
       message,
       ...(payload ? { payload } : {}),
-    });
+    };
+    this.logs.push(entry);
+    if (this.doOptionalAi) trackDoOptionalAi(this.doOptionalAi, entry);
   }
 
   private sharedReplayPack(pack: ReplayPack, json?: string): ReplayPack {
@@ -7673,6 +7964,11 @@ export class MatchSession {
       label,
     };
     this.replay.push(checkpoint);
+    if (this.doIncremental) {
+      if (!this.doFrames) throw new Error('Durable checkpoint requires an isolated candidate');
+      this.doFrames.push({ checkpoint, hot: this.createDoHot(checkpoint.id, state) });
+      return;
+    }
     this.visualEventSeqByCheckpoint.set(checkpoint.id, this.visualEventSeq);
     // Checkpoints persist JSON data. Build independent snapshots from those exact wire
     // bytes instead of cloning the entire graph and then serializing it again.

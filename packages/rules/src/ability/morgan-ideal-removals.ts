@@ -1,3 +1,4 @@
+import { processedKeysWithPrefix, appendProcessedKey, doHasProcessedEvent } from '../do-incremental-capture';
 import { morganAvalonQualifyingAttack, morganAvalonWasPaid } from './morgan-avalon-advance';
 import { getEffectiveCardAttributes } from './card-instance-state';
 import { isTezcatS2SessionSource, TEZCAT_S2_SOURCE_ID } from './tezcat-secret-battle-plan';
@@ -56,7 +57,7 @@ function readResidualPlay(key: string): ResidualPlay | undefined {
 }
 
 function residualPlayKeys(s: GameState) {
-  return (s.abilityRuntime?.processedEvents ?? []).filter(key => key.startsWith(residualPlayPrefix));
+  return processedKeysWithPrefix(s.abilityRuntime?.processedEvents,residualPlayPrefix);
 }
 
 /** Server-owned, emitted only after the engine commits an actual physical attack play. */
@@ -75,7 +76,7 @@ export function recordMorganResidualPhysicalPlay(s: GameState, actorId: string, 
       fact.faceDown !== Boolean(state.faceDown)) return;
   const row: ResidualPlay = [id, c.definitionId, actorId, s.round.roundNumber, prior.length + 1, fact.faceDown];
   // Processed-event keys are private; never duplicate a dark foreign play into outward-facing SafeEvents.
-  r.processedEvents.push(residualPlayPrefix + JSON.stringify(row));
+  appendProcessedKey(r.processedEvents, residualPlayPrefix + JSON.stringify(row));
 }
 
 // Private witness from Tezcat's committed deck ledger, not an attack-play fact.
@@ -92,7 +93,7 @@ function readJoinedAttack(key: string): JoinedAttack | undefined {
   } catch { /* invalid saved witness */ }
 }
 function joinedAttackKeys(s: GameState) {
-  return (s.abilityRuntime?.processedEvents ?? []).filter(key => key.startsWith(joinedPrefix));
+  return processedKeysWithPrefix(s.abilityRuntime?.processedEvents,joinedPrefix);
 }
 function validJoinedAttack(s: GameState, row: JoinedAttack): boolean {
   const [round, battlefield, owner, id, definitionId, sourceId] = row;
@@ -127,7 +128,7 @@ export function deferMorganJoinedNoblePhantasm(
   const row: JoinedAttack = [s.round.roundNumber, battlefield, playerId, cardId, instance.definitionId, tezcatSourceId];
   if (!validJoinedAttack(s, row)) return false;
   const key = joinedPrefix + JSON.stringify(row);
-  if (!r.processedEvents.includes(key)) r.processedEvents.push(key);
+  if (!doHasProcessedEvent(r.processedEvents, key)) appendProcessedKey(r.processedEvents, key);
   return true;
 }
 export function morganJoinedTezcatAttackIds(s: GameState, battlefield: string): JoinedAttack[] {
@@ -185,8 +186,8 @@ function witness(event: SafeEvent): string {
 export function writeMorganIdealRemoval(s: GameState, event: SafeEvent): void {
   const r = s.abilityRuntime!;
   const key = witness(event);
-  if (r.processedEvents.includes(key)) return;
-  r.processedEvents.push(key);
+  if (doHasProcessedEvent(r.processedEvents, key)) return;
+  appendProcessedKey(r.processedEvents, key);
   r.events.push(event);
 }
 
@@ -200,10 +201,10 @@ function validReceipt(s: GameState, event: SafeEvent): boolean {
   const trustedJoin = event.details?.basis === 'tezcat_join' && joined && card &&
     joined[0] === round && joined[1] === event.battlefieldId && joined[2] === event.playerId &&
     joined[3] === card.instanceId && validJoinedAttack(s, joined) &&
-    s.abilityRuntime?.processedEvents.includes(originKey!);
+    doHasProcessedEvent(s.abilityRuntime?.processedEvents, originKey!);
   const residual = event.details?.basis === 'residual' && origin && card &&
     origin[0] === card.instanceId && origin[1] === card.definitionId && origin[2] === event.playerId &&
-    origin[3] < round && !origin[5] && s.abilityRuntime?.processedEvents.includes(originKey!);
+    origin[3] < round && !origin[5] && doHasProcessedEvent(s.abilityRuntime?.processedEvents, originKey!);
   return Boolean(source && event.sourceCardId === source.instanceId && event.abilityId === MORGAN_IDEAL_MARKER &&
     card && card.definitionId === event.details?.definitionId &&
     (trustedJoin || residual && isPrintedNP(s, card.definitionId) ||
@@ -217,7 +218,7 @@ function validReceipt(s: GameState, event: SafeEvent): boolean {
 export function validateMorganIdealRemovalHistory(s: GameState): boolean {
   const r = s.abilityRuntime;
   const events = (r?.events ?? []).filter(e => e.type === MORGAN_IDEAL_RECEIPT);
-  const receipts = (r?.processedEvents ?? []).filter(e => e.startsWith('morgan-ideal-removed:'));
+  const receipts = processedKeysWithPrefix(r?.processedEvents,'morgan-ideal-removed:');
   const joins = joinedAttackKeys(s);
   if (new Set(joins).size !== joins.length || joins.some(key => {
     const row = readJoinedAttack(key);

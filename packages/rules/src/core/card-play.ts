@@ -1,3 +1,4 @@
+import { appendDoNativeLog } from '../do-incremental-capture';
 import { observeReducedManaSpend } from './rule-overrides';
 import starterPack from "../data/cards/starter-pack.json";
 import type { GameState } from "../schema/game";
@@ -91,7 +92,7 @@ export function playServantCardPair(
         ? { ...entry, mana: entry.mana - totalCost }
         : entry,
     ),
-    log: nextState.log.concat(
+    log: appendDoNativeLog(nextState.log,
       {
         type: "mana_spent",
         message: `player:${input.playerId}:mana-${totalCost}`,
@@ -147,7 +148,7 @@ export function playServantCard(
           }
         : c,
     ),
-    log: state.log.concat({
+    log: appendDoNativeLog(state.log, {
       type: "card_played",
       message: `player:${playerId}:played:${cardInstanceId}`,
       payload: { targetLocationId },
@@ -182,7 +183,7 @@ export function drawCard(
     cards: state.cards.map((c) =>
       drawnIds.includes(c.instanceId) ? { ...c, zone: "hand" as const } : c,
     ),
-    log: state.log.concat({
+    log: appendDoNativeLog(state.log, {
       type: "draw",
       message: `player:${playerId}:drew:${count}`,
     }),

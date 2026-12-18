@@ -7,6 +7,7 @@ import { protectsFromSkillUse, type SkillUseProtection } from '../ability/skill-
 import { isManaGainForbiddenByActiveSourceLocationAura } from '../ability/source-location-castle';
 import { applyStorageManaOverflowReactions, collectSameLocationManaSpendRewards, hasStorageManaOverflowReaction } from '../ability/mana-transaction-capability';
 import type { GameState, PhaseName } from '../schema/game';
+import { cloneDoExecutionRuntime } from '../do-incremental-capture';
 import type { AuthoringAbility, RuleNode } from '../ability/types';
 
 export type GameStartRuleOverrideName =
@@ -430,7 +431,7 @@ export function observeReducedManaSpend(state: GameState, playerId: string, amou
   if (amount === 0 || !state.abilityRuntime) return state;
   const { pack, ...runtime } = state.abilityRuntime;
   const result = {...state, players:state.players.map(player => ({...player})),
-    abilityRuntime:{...structuredClone(runtime),pack}};
+    abilityRuntime:cloneDoExecutionRuntime(state.abilityRuntime) ?? {...structuredClone(runtime),pack}};
   notifyManaSpent(result,playerId,amount,paymentLocationId);
   return result;
 }

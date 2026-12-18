@@ -1,0 +1,31 @@
+{
+  "schemaVersion": "fd-planner-writer-reservation-same-owner-addendum-v1",
+  "addendumId": "CF-DO-LOCAL-MVP-SESSION-TRANSFER",
+  "status": "ACTIVE",
+  "authority": "Project owner explicitly approved limited local-branch takeover on 2026-12-18 20:38:45 UTC+08:00, response '授权本地分支的限定接管'.",
+  "ownerTask": "CF-DO-LOCAL-MVP",
+  "ownerRole": "Product A Runtime",
+  "ownerChanged": false,
+  "originalBinding": {
+    "reservationId": "A-RUNTIME-MAINLINE-ALIGN-20261128",
+    "taskId": "A-RUNTIME-MAINLINE-ALIGN-20261128",
+    "branch": "codex/a-runtime-mainline-align-20261128",
+    "absoluteWorktree": "D:/fd-validation/a-runtime-mainline-align-20261128",
+    "worktreeState": "NOT_AVAILABLE_AT_VERIFICATION",
+    "disposition": "Prior reservation remains intact outside the limited path and task scope."
+  },
+  "newBinding": {
+    "reservationId": "CF-DO-LOCAL-MVP",
+    "branch": "feat/cf-do-local-mvp",
+    "absoluteWorktree": "C:/Users/chenshang/.codex/worktrees/fd-cf-do-local-mvp",
+    "requiredBase": "56c0f9d67c005715268b0aeac3f65f5f5ec7b125",
+    "sourceCommit": "ec8d98fa052717205b8249ef8b1381eb2a430c0b",
+    "importedStoreCommit": "bbfe420645665af52abbe17978fe06ddcd77d86b"
+  },
+  "literalPaths": [
+    "packages/rules/src/match-session.ts"
+  ],
+  "scopeRule": "Local DO opt-in incremental MatchSession interface only. Preserve existing Node save signing, rollback, verification and trust code; no modification of the old worktree, old reservation entries, approved storage module, main or remote branches. No public deployment.",
+  "acceptanceGranted": false,
+  "productionWriteAuthorized": false
+}

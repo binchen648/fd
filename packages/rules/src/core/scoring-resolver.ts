@@ -1,3 +1,5 @@
+import { appendDoNativeLog, pushDoNativeLog } from '../do-incremental-capture';
+import { doHasProcessedEvent, appendProcessedKey } from '../do-incremental-capture';
 import {commitVictoryPoints,setVictoryPoints} from './victory-point-transaction';
 import { akashaReconBonus, akashaReconRewardEffect, registerAkashaScoredVp } from '../ability/akasha-vessel-base';
 import { akihaVictoryPointGain, isAkihaRedVermilion } from '../ability/akiha-red-vermilion';
@@ -44,7 +46,7 @@ export function applyEliminationAndThresholdLog(state: GameState): ResolverResul
     nextState: {
       ...state,
       scoringBreakdown: state.scoringBreakdown ?? [],
-      log: state.log.concat({
+      log: appendDoNativeLog(state.log, {
         type: "scoring_checkpoint",
         message: `active_players:${activePlayers}`,
         payload: {
@@ -121,7 +123,7 @@ export function applyOccupiedLocationRewards(state: GameState): ResolverResult {
       ...state,
       players: nextPlayers,
       scoringBreakdown,
-      log: state.log.concat(
+      log: appendDoNativeLog(state.log,
         scoringBreakdown.map((entry) => ({
           type: "location_reward_scored",
           message: `location_reward:${entry.playerId}`,
@@ -149,8 +151,8 @@ export function settleReconRewardsAtPowerSettlement(state: GameState): void {
   const r=state.abilityRuntime, round=state.round.roundNumber;
   if(!r || state.round.activePhase!=='battle')return;
   const receipt='recon-settlement:'+round;
-  if(r.processedEvents.includes(receipt))return;
-  r.processedEvents.push(receipt);
+  if(doHasProcessedEvent(r.processedEvents, receipt))return;
+  appendProcessedKey(r.processedEvents, receipt);
   const rows:PlayerScoringBreakdown[]=[];
   for(const p of state.players) {
     if(p.status!=='active' || p.locationId!=='recon' || blocksBaseVpGain(state,p.id) || blocksPredictedRecon(state,p.id))continue;
@@ -166,7 +168,7 @@ export function settleReconRewardsAtPowerSettlement(state: GameState): void {
     }
     const row={playerId:p.id,vpDelta:p.vp-before,eliminated:false,reasons};
     rows.push(row);
-    state.log.push({type:'recon_reward_scored',message:'recon_reward:'+p.id,payload:row});
+    pushDoNativeLog(state.log, {type:'recon_reward_scored',message:'recon_reward:'+p.id,payload:row});
   }
   registerAkashaScoredVp(state,rows);
 }
@@ -287,7 +289,7 @@ export function applyBattleScoring(
     players: nextPlayers,
     battleResults: [],
     scoringBreakdown: scoringBreakdown,
-    log: state.log.concat(scoredBattleLogs),
+    log: appendDoNativeLog(state.log, scoredBattleLogs),
   };
 
   registerAkashaScoredVp(scoredState,scoringBreakdown);

@@ -1,4 +1,5 @@
 ﻿import type { GameState } from '../schema/game';
+import { isAcceptedSameBattlefieldTurnOrderAttackAbility } from './joint-battlefield-attack-capability';
 import { hmacSha256Hex, sha256Hex } from './portable-sha256';
 import type { BattlefieldAttackOfferSettlement, PendingBattlefieldAttackOfferTransaction } from './types';
 
@@ -188,4 +189,88 @@ export function isBattlefieldAttackOfferServerAuthorityConsistent(state: GameSta
     ...settlements.map((entry) => entry.transactionId),
   ]);
   return records.every((record) => sensitiveIds.has(record.transactionId));
+}
+
+/** Private DO facts; they do not use any legacy signing or persistence key. */
+export type DoBattlefieldAttackOfferFacts = BattlefieldAttackOfferServerAuthoritySnapshot;
+
+export function exportDoBattlefieldAttackOfferFacts(state: GameState): DoBattlefieldAttackOfferFacts | undefined {
+  const facts = scopedAuthority(state);
+  return facts.transactions.length > 0 ? facts : undefined;
+}
+
+export function validateDoBattlefieldAttackOfferFacts(state: GameState, input: unknown): input is DoBattlefieldAttackOfferFacts | undefined {
+  const r = state.abilityRuntime;
+  const decision = r?.pendingDecision;
+  const ownWindow = decision?.interaction?.kind === 'battlefield_attack_offer_choice_v1';
+  if (input === undefined) return !hasSensitiveState(state) && !ownWindow;
+  if (!r || !isAuthority(input) || input.transactions.length === 0) return false;
+  const pending = r.pendingBattlefieldAttackOfferTransaction;
+  const settlements = r.battlefieldAttackOfferSettlements ?? [];
+  if (ownWindow && !pending) return false;
+  const byId = new Map(input.transactions.map(record => [record.transactionId, record]));
+  if (byId.size !== settlements.length + (pending ? 1 : 0) ||
+      new Set(settlements.map(settlement => settlement.transactionId)).size !== settlements.length ||
+      (pending && settlements.some(settlement => settlement.transactionId === pending.transactionId))) return false;
+  if (pending) {
+    const record = byId.get(pending.transactionId);
+    if (!record || !txMatchesAuthority(pending, record)) return false;
+  }
+  for (const settlement of settlements) {
+    const record = byId.get(settlement.transactionId);
+    if (!record || settlement.playedPlayerIds.length === 0 || !settlementMatchesAuthority(settlement, record)) return false;
+  }
+  const round = state.round.roundNumber;
+  const players = new Map(state.players.map(player => [player.id, player]));
+  const cards = new Map(state.cards.map(card => [card.instanceId, card]));
+  const start = state.round.startingSeat ?? 1;
+  const order = [...state.players].sort((a, b) =>
+    Number(a.seat < start) - Number(b.seat < start) || a.seat - b.seat);
+  const seatOrder = new Map(order.map((player, index) => [player.id, index]));
+  const committedAttacks = new Set((r.attackPlayFacts ?? []).filter(play => play.round === round).map(play =>
+    JSON.stringify([play.playerId, play.instanceId, play.faceDown])));
+  for (const record of input.transactions) {
+    const source = cards.get(record.sourceCardId);
+    const ability = source && r.pack.cards[source.definitionId]?.abilities.find(row => row.id === record.abilityId);
+    const stratagem = source?.definitionId === 'servant.kotarou.skill.sc-kotarou-3' &&
+      ability?.id === 'sc-kotarou-3.offer-stratagem' && ability.kind === 'phase_action' &&
+      ability.activation.phase === 'action' && ability.activation.opens === 'controller_action_window' &&
+      ability.activation.requiresSourceState === 'active' && ability.effects.length === 1 &&
+      ability.effects[0]?.type === 'kotarou_offer_stratagem';
+    if (record.round !== round || !players.has(record.controllerId) || source?.ownerPlayerId !== record.controllerId ||
+        !ability || (!isAcceptedSameBattlefieldTurnOrderAttackAbility(ability) && (!stratagem || record.completed)) ||
+        !state.map.locations.some(row => row.id === record.battlefieldId) ||
+        !record.orderPlayerIds.includes(record.controllerId)) return false;
+    let previousSeat = -Infinity;
+    if (!record.orderPlayerIds.every(id => {
+      const seat = seatOrder.get(id);
+      if (seat === undefined || seat <= previousSeat) return false;
+      previousSeat = seat; return true;
+    })) return false;
+    let previousIndex = -1;
+    if (!record.participations.every(row => {
+      const index = record.orderPlayerIds.indexOf(row.playerId);
+      if (index <= previousIndex || index >= record.nextIndex ||
+          !committedAttacks.has(JSON.stringify([row.playerId, row.cardInstanceId, stratagem]))) return false;
+      previousIndex = index; return true;
+    })) return false;
+  }
+  if (ownWindow) {
+    const meta = decision!.interaction!;
+    if (meta.kind !== 'battlefield_attack_offer_choice_v1' || !pending ||
+        decision!.controllerId !== pending.orderPlayerIds[pending.nextIndex] ||
+        decision!.controllerId !== meta.decisionPlayerId || decision!.context.controllerId !== pending.controllerId ||
+        decision!.context.sourceCardId !== pending.sourceCardId || decision!.context.abilityId !== pending.abilityId ||
+        meta.round !== round || meta.initiatingControllerId !== pending.controllerId || meta.battlefieldId !== pending.battlefieldId ||
+        meta.sourceCardInstanceId !== pending.sourceCardId || meta.abilityId !== pending.abilityId ||
+        meta.createdRevision !== r.revision || meta.continuationRef !== decision!.id + ':continuation' ||
+        !sameStrings(meta.candidateIds, decision!.candidates)) return false;
+  }
+  return true;
+}
+
+/** Install the validated private snapshot only into the freshly reconstructed DO state. */
+export function installDoBattlefieldAttackOfferFacts(state: GameState, facts: DoBattlefieldAttackOfferFacts | undefined): void {
+  if (facts) authorityByState.set(state, cloneAuthority(facts));
+  else authorityByState.delete(state);
 }

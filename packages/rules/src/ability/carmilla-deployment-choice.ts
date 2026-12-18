@@ -1,3 +1,4 @@
+import { doHasProcessedEvent } from '../do-incremental-capture';
 import type { GameState } from '../schema/game';
 import type { AuthoringCard, SafeEvent } from './types';
 
@@ -50,7 +51,7 @@ export function hasCarmillaVampirismReceipt(s:GameState, issuerId:string, victim
         typeof e.before!=='number' || typeof e.after!=='number' || !Number.isSafeInteger(e.before) ||
         !Number.isSafeInteger(e.after) || e.after<0 || e.before-e.after!==e.delta ||
         e.battlePhaseResolutionId!==phase || !e.resultId || !e.battleId || !e.battlefieldId ||
-        e.triggerEventId!==e.resultId || !r.processedEvents.includes(e.resultId)) return false;
+        e.triggerEventId!==e.resultId || !doHasProcessedEvent(r.processedEvents, e.resultId)) return false;
     const result = r.trustedBattleResultSnapshots?.[e.resultId];
     const source = s.cards.find(c=>c.instanceId===e.sourceCardId);
     return source?.definitionId===VAMPIRISM_SOURCE && source.ownerPlayerId===issuerId &&

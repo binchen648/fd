@@ -1,3 +1,4 @@
+import { doHasProcessedEvent } from '../do-incremental-capture';
 import type { GameState } from '../schema/game';
 import { recordAttackEntry } from './attack-entry-facts';
 import type { CardInstance } from '../schema/card';
@@ -299,7 +300,7 @@ export function commitBeastPlay(s:GameState,ctx:EffectContext,instanceId:string,
 export function openEmperorSeal(s:GameState,ctx:EffectContext):void {
   const r=s.abilityRuntime,e=ctx.event,c=activeBeastSource(s,ctx);
   if(!r||!c||c.definitionId!==EMPEROR_ID||e?.type!=='on_card_played'||e.sourceCardId!==c.instanceId||e.playerId!==ctx.controllerId||
-      !r.processedEvents.includes(e.id)||!r.attackPlayFacts?.some(p=>p.round===s.round.roundNumber&&p.instanceId===c.instanceId&&p.playerId===ctx.controllerId&&!p.faceDown))return;
+      !doHasProcessedEvent(r.processedEvents, e.id)||!r.attackPlayFacts?.some(p=>p.round===s.round.roundNumber&&p.instanceId===c.instanceId&&p.playerId===ctx.controllerId&&!p.faceDown))return;
   const pid=ctx.controllerId,scramble=s.cards.find(q=>q.definitionId===CHAOS+'.skill.s17'&&q.ownerPlayerId===pid&&q.controllerPlayerId===pid&&q.zone==='skill');
   const sealId=sealInstance(pid),old=s.cards.find(q=>q.instanceId===sealId);
   if(!scramble||r.abilityUsage[scrambleUsed({...ctx,sourceCardId:scramble.instanceId})]===1||old?.zone==='skill'||
@@ -432,7 +433,7 @@ export function startBeastWatchPreparation(s:GameState,makeId:()=>string):void{
 function nextBeastBattleLossSource(s:GameState,ctx:EffectContext):CardInstance|undefined{
   const r=s.abilityRuntime!,e=ctx.event,c=activeBeastSource(s,ctx);
   if(!c||e?.type!=='after_controller_loses_battle'||!e.resultId||e.id!==e.resultId+':lose:'+ctx.controllerId||
-     e.playerId!==ctx.controllerId||!r.processedEvents.includes(e.id))return;
+     e.playerId!==ctx.controllerId||!doHasProcessedEvent(r.processedEvents, e.id))return;
   const f=r.trustedBattleResultSnapshots?.[e.resultId];
   if(!f||f.battlePhaseResolutionId!=='battle-phase:'+s.round.roundNumber||e.battlePhaseResolutionId!==f.battlePhaseResolutionId||
      e.battleId!==f.battleId||e.battlefieldId!==f.battlefieldId||
@@ -453,7 +454,7 @@ export function settleBeastBattleLoss(s:GameState,ctx:EffectContext):void{
 export function settleBeast999(s:GameState,ctx:EffectContext):void{
   const r=s.abilityRuntime,e=ctx.event,c=activeBeastSource(s,ctx);
   if(!r||!c||e?.type!=='on_card_played'||e.sourceCardId!==c.instanceId||e.playerId!==ctx.controllerId||
-     !r.processedEvents.includes(e.id)||
+     !doHasProcessedEvent(r.processedEvents, e.id)||
      !r.attackPlayFacts?.some(p=>p.round===s.round.roundNumber&&p.instanceId===c.instanceId&&p.playerId===ctx.controllerId&&!p.faceDown))return;
   const key=beastUse('beast999',c.instanceId);
   if(r.abilityUsage[key]===s.round.roundNumber)return;

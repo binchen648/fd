@@ -1,3 +1,5 @@
+import { appendDoNativeLog, pushDoNativeLog } from '../do-incremental-capture';
+import { cloneDoExecutionState, doHasProcessedEvent, appendProcessedKey } from '../do-incremental-capture';
 import { situationById } from './match-situations';
 import { tigerCount, workshopActive } from '../ability/taiga-stamps';
 import { roundSkillProfileSuppressed } from '../ability/round-skill-profile-capability';
@@ -1002,10 +1004,10 @@ function prepareOkitaWeakness(
   if (saved?.round===state.round.roundNumber && saved.battlefieldId===input.battlefieldId) {
     return {state,byPlayer:Object.fromEntries(Object.entries(saved.byPlayer).filter(([id])=>actual.has(id)))};
   }
-  if (state.abilityRuntime?.processedEvents.includes('battle-power:'+state.round.roundNumber+':'+input.battlefieldId)) return {state,byPlayer:{}};
+  if (doHasProcessedEvent(state.abilityRuntime?.processedEvents, 'battle-power:'+state.round.roundNumber+':'+input.battlefieldId)) return {state,byPlayer:{}};
   const byPlayer=Object.fromEntries([...actual].map(id=>[id,okitaWeaknessHandIds(state,id)] as const).filter(([,ids])=>ids.length));
   if (!Object.keys(byPlayer).length) return {state,byPlayer};
-  const next=structuredClone(state) as WeaknessBattleCarrier;
+  const next=(cloneDoExecutionState(state) ?? structuredClone(state)) as WeaknessBattleCarrier;
   next.modeState??={};
   next.modeState.okitaWeaknessBattle={round:next.round.roundNumber,battlefieldId:input.battlefieldId,byPlayer};
   for(const [id,cards] of Object.entries(byPlayer)) for(const cardId of cards) revealOkitaBattleWeakness(next,cardId,id,input.battlefieldId);
@@ -1036,7 +1038,7 @@ function offerBattleLossWaivers(state: GameState, result: GameState['battleResul
   for (const id of losers) {
     if (suppressed.has(id) || powers[id] !== highest) continue;
     const eventId = battleLossWaiverEventId(state.round.roundNumber, result.battlefieldId, id);
-    if (!state.abilityRuntime!.processedEvents.includes(eventId)) {
+    if (!doHasProcessedEvent(state.abilityRuntime!.processedEvents, eventId)) {
       if (!state.cards.some(card => card.controllerPlayerId === id && card.ownerPlayerId === id &&
           card.zone === 'attack_area' && r.cardState[card.instanceId]?.active === true &&
           r.cardState[card.instanceId]?.faceDown === false &&
@@ -1077,8 +1079,8 @@ function rankBattlePower(state:GameState,battlefieldId:CombatResolutionInput['ba
 export function committedPresencePowerRows(state:GameState,battlefieldId:CombatResolutionInput['battlefieldId']) {
   const round=state.round.roundNumber, ledger=state.abilityRuntime?.processedEvents;
   if (state.round.activePhase!=='battle' || groupLocation(state,battlefieldId)!==battlefieldId ||
-      !ledger?.includes('battle-power:'+round+':'+battlefieldId) ||
-      ledger.includes('battle:'+round+':'+battlefieldId)) return;
+      !ledger || !doHasProcessedEvent(ledger, 'battle-power:'+round+':'+battlefieldId) ||
+      doHasProcessedEvent(ledger, 'battle:'+round+':'+battlefieldId)) return;
   const participants=deriveGroupedBattleParticipantsFromState(state,battlefieldId);
   const weakness=prepareOkitaWeakness(state,{battlefieldId},participants);
   return rankBattlePower(state,battlefieldId,participants,weakness.byPlayer)
@@ -1091,7 +1093,7 @@ export function resolveBattlefield(
 ): ResolverResult {
   if (groupLocation(state,input.battlefieldId)!==input.battlefieldId) return {nextState:state,appliedLogEntries:[]};
   const abilityEventId = `battle:${state.round.roundNumber}:${input.battlefieldId}`;
-  if (state.abilityRuntime?.processedEvents.includes(abilityEventId)) return { nextState: state, appliedLogEntries: [] };
+  if (doHasProcessedEvent(state.abilityRuntime?.processedEvents, abilityEventId)) return { nextState: state, appliedLogEntries: [] };
   if (
     input.battlefieldId === "moon_holy_grail" &&
     state.map.locations.some((location) => location.id === "moon_holy_grail") &&
@@ -1105,7 +1107,7 @@ export function resolveBattlefield(
     return {
       nextState: {
         ...state,
-        log: state.log.concat(skippedLogEntry),
+        log: appendDoNativeLog(state.log, skippedLogEntry),
       },
       appliedLogEntries: ["battlefield_skipped:moon_holy_grail"],
     };
@@ -1201,7 +1203,7 @@ export function resolveBattlefield(
       ...state,
       eventPlacements: nextPlacements,
       battleResults: state.battleResults.concat(battleResult),
-      log: state.log.concat({
+      log: appendDoNativeLog(state.log, {
         type: "battle_resolved",
         message: `return_silence:${input.battlefieldId}`,
         payload: { winnerPlayerIds, tied, winnerPlayerId: battleResult.winnerPlayerId, loserIds, sourceCardId },
@@ -1209,14 +1211,14 @@ export function resolveBattlefield(
     };
     consumePreBattleDefeats(nextState, input.battlefieldId);
     for (const playerId of defeatedPreBattleTargets) {
-      nextState.log.push({
+      pushDoNativeLog(nextState.log, {
         type: 'prebattle_defeat_applied',
         message: `${input.battlefieldId}:${playerId}`,
         payload: { playerId, battlefieldId: input.battlefieldId, roundNumber: state.round.roundNumber },
       });
     }
     for (const playerId of ignoredPreBattleTargets) {
-      nextState.log.push({
+      pushDoNativeLog(nextState.log, {
         type: 'prebattle_defeat_ignored',
         message: `${input.battlefieldId}:${playerId}`,
         payload: { playerId, battlefieldId: input.battlefieldId, roundNumber: state.round.roundNumber, sourceCardDefinitionId: 'basic.luck' },
@@ -1236,8 +1238,8 @@ export function resolveBattlefield(
       nextState.ruleOverrides.mustDeployToBattlefieldPlayerIds = nextState.ruleOverrides.mustDeployToBattlefieldPlayerIds
         .filter((id) => id !== returnSilenceController);
     }
-    if (nextState.abilityRuntime && !nextState.abilityRuntime.processedEvents.includes(abilityEventId)) {
-      nextState.abilityRuntime.processedEvents.push(abilityEventId);
+    if (nextState.abilityRuntime && !doHasProcessedEvent(nextState.abilityRuntime.processedEvents, abilityEventId)) {
+      appendProcessedKey(nextState.abilityRuntime.processedEvents, abilityEventId);
     }
     finishOkitaWeakness(nextState,input.battlefieldId,weakness.byPlayer);
     return { nextState, appliedLogEntries: [`return_silence:${input.battlefieldId}`] };
@@ -1247,8 +1249,8 @@ export function resolveBattlefield(
   const powerEventId = `battle-power:${state.round.roundNumber}:${input.battlefieldId}`;
   let settlementState = state;
 
-  if (settlementState.abilityRuntime && !settlementState.abilityRuntime.processedEvents.includes(powerEventId)) {
-    const eventState = structuredClone(settlementState);
+  if (settlementState.abilityRuntime && !doHasProcessedEvent(settlementState.abilityRuntime.processedEvents, powerEventId)) {
+    const eventState = cloneDoExecutionState(settlementState) ?? structuredClone(settlementState);
     eventState.eventPlacements = nextPlacements;
     if((eventState as GameState & {modeState?:Record<string,unknown>}).modeState?.izouSwords){
       const values=new Map<string,number>();
@@ -1346,7 +1348,7 @@ export function resolveBattlefield(
       ...settlementState,
       eventPlacements: nextPlacements,
       battleResults: nextBattleResults,
-      log: settlementState.log.concat(logEntry),
+      log: appendDoNativeLog(settlementState.log, logEntry),
   };
   if (battleResult && nextState.abilityRuntime && !input.participants &&
       nextState.cards.some(c => c.definitionId === 'servant.chiron.skill.sc-chiron-2')) {
@@ -1382,14 +1384,14 @@ export function resolveBattlefield(
       visibility:publicSource?'public':effect.controllerId});
   }
   for (const playerId of defeatedPresenceTargets) {
-    nextState.log.push({
+    pushDoNativeLog(nextState.log, {
       type: 'presence_concealment_defeat_applied',
       message: `${input.battlefieldId}:${playerId}`,
       payload: { playerId, battlefieldId: input.battlefieldId, resultId },
     });
   }
   for (const playerId of ignoredPresenceTargets) {
-    nextState.log.push({
+    pushDoNativeLog(nextState.log, {
       type: 'presence_concealment_defeat_ignored',
       message: `${input.battlefieldId}:${playerId}`,
       payload: { playerId, battlefieldId: input.battlefieldId, resultId, sourceCardDefinitionId: 'basic.luck' },
@@ -1397,14 +1399,14 @@ export function resolveBattlefield(
   }
   consumePreBattleDefeats(nextState, input.battlefieldId);
   for (const playerId of defeatedPreBattleTargets) {
-    nextState.log.push({
+    pushDoNativeLog(nextState.log, {
       type: 'prebattle_defeat_applied',
       message: `${input.battlefieldId}:${playerId}`,
       payload: { playerId, battlefieldId: input.battlefieldId, roundNumber: settlementState.round.roundNumber },
     });
   }
   for (const playerId of ignoredPreBattleTargets) {
-    nextState.log.push({
+    pushDoNativeLog(nextState.log, {
       type: 'prebattle_defeat_ignored',
       message: `${input.battlefieldId}:${playerId}`,
       payload: { playerId, battlefieldId: input.battlefieldId, roundNumber: settlementState.round.roundNumber, sourceCardDefinitionId: 'basic.luck' },
@@ -1413,8 +1415,8 @@ export function resolveBattlefield(
   if (battleResult) finishOkitaWeakness(nextState,input.battlefieldId,weakness.byPlayer);
   if (settlementState.abilityRuntime && battleResult) {
     const runtime = nextState.abilityRuntime;
-    if (runtime && !runtime.processedEvents.includes(abilityEventId)) {
-      runtime.processedEvents.push(abilityEventId);
+    if (runtime && !doHasProcessedEvent(runtime.processedEvents, abilityEventId)) {
+      appendProcessedKey(runtime.processedEvents, abilityEventId);
     }
 
   }
