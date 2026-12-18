@@ -1212,6 +1212,25 @@
   background: rgba(14, 23, 44, 0.92);
 }
 
+.fd-draft-ascension {
+  flex: none;
+  align-items: center;
+  background: linear-gradient(115deg, #302044, #12192e);
+  border-color: #9f82c8;
+  color: #e4d5fa;
+  font-size: 12px;
+}
+
+.fd-draft-ascension .fd-draft-skill-item__thumb {
+  width: 34px;
+  height: 48px;
+}
+
+.fd-draft-ascension:focus-visible {
+  outline: 2px solid #f4d892;
+  outline-offset: 2px;
+}
+
 .fd-draft-skill-item__thumb {
   width: 48px;
   height: 68px;

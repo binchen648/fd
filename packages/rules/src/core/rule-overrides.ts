@@ -341,6 +341,12 @@ function planManaGrant(state: GameState, playerId: string, requestedAmount: numb
   return { player, before, after:before + actual, effectiveRequest, cappedRequestAmount, storageOverflow:blocked ? 0 : cappedRequestAmount - actual, sourceCardId:options.sourceCardId, source:options.source };
 }
 
+/** Pure preview: do not grant resources, generate receipts, or fire reactions. */
+export function previewDeploymentMana(state: GameState, playerId: string, amount: number): number {
+  const plan = planManaGrant(state, playerId, amount, { source: 'deployment' });
+  return plan.after - plan.before;
+}
+
 export function manaGrantHasEffect(state: GameState, playerId: string, amount: number): boolean {
   const plan=planManaGrant(state, playerId, amount, {source:'generic'});
   return plan.after !== plan.before || plan.storageOverflow > 0 && hasStorageManaOverflowReaction(state,playerId);
@@ -414,7 +420,7 @@ export function notifyManaSpent(state: GameState, playerId: string, amount: numb
     runtime.events.push({
       type:'same_location_mana_spend_reward', playerId:reward.controllerId, sourceCardId:reward.sourceCardId,
       abilityId:reward.abilityId, resource:'mana', requestedDelta:reward.amount,
-      delta:result.actualAmount, before:result.before, after:result.after,
+      delta:result.actualAmount, before:result.before, after:result.after, details:{locationId:reward.locationId},
     });
   }
 }

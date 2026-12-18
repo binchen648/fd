@@ -38,11 +38,12 @@ import { isScoredEventCountVpAbility, isAcceptedRoundActiveAttackPaidCostCombatP
 import { roundTotalPowerAdjustment } from '../ability/outer-god-life';
 import { clearTransientCardTransformState, getEffectiveCardAttributes } from '../ability/card-instance-state';
 import { isClimaxRound, logicalDayForPlayer } from './rule-overrides';
-import { presentInExactField } from '../ability/alice-play-and-loss';
+import { alicePhantom, presentInExactField } from '../ability/alice-play-and-loss';
 import {currentIndiaCycle,currentEraValue,indiaEventDefinition,indiaOpponentImmune,indiaAttribute} from '../ability/peperoncino-era-cycle';
 import { assignedTerrainSlotIndex, terrainBonusAt } from './terrain-advantage';
 import { phantomTerrainIndex } from '../ability/terrain-state';
 import { isStatusActive } from '../ability/status';
+import { isOwnedNativeSkillSlot } from '../ability/owner-self-mechanics';
 import { node, nodes, BRADAMANTE_SHIELD_CARD, isBradamanteShieldEnvironment, bradamanteShieldCommitKey } from '../ability/loader';
 
 export interface CombatParticipantInput {
@@ -337,6 +338,47 @@ function cannotWinBattleThisRound(state: GameState, playerId: string): boolean {
  * A3：战斗结算结果（战败）不可被任何卡牌豁免；Luck 免疫的是被赋予【败北】状态，
  * 此读点只保护被赋予的败北事实（战前/气息遮断等），不改变正常输赢和军绩。
  */
+// Keep the original pending fact (including its real source field) only until
+// both affected presences have settled. Never manufacture a second activation.
+function consumePreBattleDefeats(s: GameState, field: CombatResolutionInput['battlefieldId']): void {
+  const r = s.abilityRuntime;
+  if (!r?.pendingPreBattleDefeats?.length) return;
+  const completed = new Set(s.battleResults.map(b => b.battlefieldId));
+  completed.add(field);
+  r.pendingPreBattleDefeats = r.pendingPreBattleDefeats.filter(e => {
+    if (e.round !== s.round.roundNumber || !completed.has(e.battlefieldId as CombatResolutionInput['battlefieldId'])) return true;
+    return e.targetPlayerIds.some(id => {
+      const p = s.players.find(x => x.id === id), ph = alicePhantom(s,id);
+      if (!p?.locationId || !ph) return false;
+      const fields = [groupLocation(s,p.locationId), groupLocation(s,ph.location)];
+      return fields.some(f => f === e.battlefieldId) && fields.some(f => !completed.has(f) &&
+        (s.map.locations.find(loc => loc.id === f)?.tags.includes('battlefield') || workshopActive(s,f)));
+    });
+  });
+}
+
+function sharedAliceDefeats(s: GameState, field: CombatResolutionInput['battlefieldId']): string[] {
+  const runtime = s.abilityRuntime;
+  if (!runtime) return [];
+  return s.players.flatMap(p => {
+    const ph = alicePhantom(s, p.id);
+    if (!ph || !p.locationId) return [];
+    const fields = [groupLocation(s, p.locationId), groupLocation(s, ph.location)];
+    const other = fields.find(id => id !== field);
+    if (!other || !fields.includes(field) || immuneToEffectDefeat(s, p.id, other)) return [];
+    // The source consumes its own frozen record. A committed prior result
+    // can witness concealment, but never infer defeat from ordinary losses.
+    const pending = runtime.pendingPresenceConcealmentDefeats?.some(e =>
+      e.battlefieldId === other && e.resultId === 'battle-result:' + s.round.roundNumber + ':' + other &&
+      e.targetPlayerIds.includes(p.id));
+    const settled = s.battleResults.some(b => b.battlefieldId === other &&
+      b.presenceConcealmentDefeatedPlayerIds?.includes(p.id));
+    const pre = runtime.pendingPreBattleDefeats?.some(e => e.round === s.round.roundNumber &&
+      e.battlefieldId === other && e.targetPlayerIds.includes(p.id));
+    return pending || settled || pre ? [p.id] : [];
+  });
+}
+
 function ignoresBattleLossEffects(state: GameState, playerId: string, battlefieldId: CombatResolutionInput["battlefieldId"]): boolean {
   return immuneToEffectDefeat(state, playerId, battlefieldId);
 }
@@ -443,7 +485,7 @@ function bradamanteShieldedAttackIds(state: GameState, battlefieldId: CombatReso
   const attributes = new Set<string>();
   for (const source of state.cards) {
     const controller = source.controllerPlayerId;
-    if (source.definitionId !== BRADAMANTE_SHIELD_CARD || !available(source) ||
+    if (source.definitionId !== BRADAMANTE_SHIELD_CARD || !(available(source)||isOwnedNativeSkillSlot(state,source)) ||
         rt.abilityUsage[bradamanteShieldCommitKey(source.instanceId,controller)] !== state.round.roundNumber ||
         controller === participant.playerId || !localPlayers.has(controller) ||
         isProtectedFromOpponentEffects(state,participant.playerId,controller)) continue;
@@ -695,6 +737,13 @@ export function projectCurrentPlayerPowerBreakdowns(
     }
   }
   return breakdowns;
+}
+
+/** Read current totals for a particular battlefield, including a phantom present there.
+ * This is the same pre-settlement total used by table power projections; no event runs here. */
+export function projectAbilityFieldPower(state:GameState,battlefieldId:CombatResolutionInput['battlefieldId'],targetIds:readonly string[]) {
+  return new Map(deriveGroupedBattleParticipantsFromState(state,battlefieldId).filter(p=>targetIds.includes(p.playerId))
+    .map(p=>[p.playerId,buildParticipantBreakdown(state,battlefieldId,p).effectivePower] as const));
 }
 
 /** Current public power only; never runs battle events, scoring, or winner determination. */
@@ -1120,6 +1169,7 @@ export function resolveBattlefield(
     const preBattleTargets = [...new Set([
       ...matchingPendingPreBattle.flatMap((entry) => entry.targetPlayerIds),
       ...effectDefeatedPlayerIds(state, input.battlefieldId),
+      ...sharedAliceDefeats(state, input.battlefieldId),
     ])]
       .filter((playerId) => participantIds.has(playerId));
     const ignoredPreBattleTargets = preBattleTargets.filter((playerId) =>
@@ -1162,12 +1212,7 @@ export function resolveBattlefield(
         payload: { winnerPlayerIds, tied, winnerPlayerId: battleResult.winnerPlayerId, loserIds, sourceCardId },
       }),
     };
-    if (nextState.abilityRuntime && matchingPendingPreBattle.length) {
-      const consumed = new Set(matchingPendingPreBattle.map((entry) =>
-        `${entry.round}:${entry.battlefieldId}:${entry.controllerId}:${entry.sourceCardId}:${entry.abilityId}`));
-      nextState.abilityRuntime.pendingPreBattleDefeats = allPendingPreBattle.filter((entry) =>
-        !consumed.has(`${entry.round}:${entry.battlefieldId}:${entry.controllerId}:${entry.sourceCardId}:${entry.abilityId}`));
-    }
+    consumePreBattleDefeats(nextState, input.battlefieldId);
     for (const playerId of defeatedPreBattleTargets) {
       nextState.log.push({
         type: 'prebattle_defeat_applied',
@@ -1263,6 +1308,7 @@ export function resolveBattlefield(
   const preBattleTargets = [...new Set([
       ...matchingPendingPreBattle.flatMap((entry) => entry.targetPlayerIds),
       ...effectDefeatedPlayerIds(settlementState, input.battlefieldId),
+      ...sharedAliceDefeats(settlementState, input.battlefieldId),
     ])]
     .filter((playerId) => participantIds.has(playerId));
   const ignoredPreBattleTargets = preBattleTargets.filter((playerId) =>
@@ -1341,12 +1387,7 @@ export function resolveBattlefield(
       payload: { playerId, battlefieldId: input.battlefieldId, resultId, sourceCardDefinitionId: 'basic.luck' },
     });
   }
-  if (nextState.abilityRuntime && matchingPendingPreBattle.length) {
-    const consumed = new Set(matchingPendingPreBattle.map((entry) =>
-      `${entry.round}:${entry.battlefieldId}:${entry.controllerId}:${entry.sourceCardId}:${entry.abilityId}`));
-    nextState.abilityRuntime.pendingPreBattleDefeats = allPendingPreBattle.filter((entry) =>
-      !consumed.has(`${entry.round}:${entry.battlefieldId}:${entry.controllerId}:${entry.sourceCardId}:${entry.abilityId}`));
-  }
+  consumePreBattleDefeats(nextState, input.battlefieldId);
   for (const playerId of defeatedPreBattleTargets) {
     nextState.log.push({
       type: 'prebattle_defeat_applied',

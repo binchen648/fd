@@ -53,6 +53,7 @@ describe('A-ACCEPT-06 complete seven-player integration baseline', () => {
       } else if (response) command = response as AbilityCommand;
       else if (activeAction?.type === 'activate_ability') command = {
         type: 'activate_ability', cardInstanceId: activeAction.cardInstanceId, abilityId: activeAction.abilityId,
+        ...(activeAction.eventSource ? { eventSource: activeAction.eventSource } : {}),
         ...(activeAction.variableCosts?.length ? { variables: Object.fromEntries(activeAction.variableCosts.map(v => [v.name, Math.min(v.max, Math.max(v.min, 1))])) } : {}),
       };
       else if (first.phase === 'advance' && isShinji) command = actions.find(a => a.type === 'deploy_player' && a.locationId === 'magic_workshop') as AbilityCommand | undefined ?? command;

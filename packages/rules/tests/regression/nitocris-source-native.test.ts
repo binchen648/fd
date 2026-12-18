@@ -98,6 +98,12 @@ it('arms Egyptian Magic in Action and replaces exactly one sole-winner event VP 
  const settled=after.dispatchPlayerAction('p1',choice);expect(settled.ok,JSON.stringify(settled.rejection)).toBe(true);
  expect(after.state.players[0]!.vp).toBe(6); // 3 unburied event VP + 3 competition VP, chosen 1 replaced
  expect(after.state.players[0]!.mana).toBe(5);
+ for (const viewer of ['p1','p2','spectator:journal']) {
+   const log=after.projectToClientState(viewer).logs.find(r=>r.type==='battle_scored'&&r.payload?.battlefieldId==='shinto');
+   expect(log?.payload).toMatchObject({specialAwards:[{playerId:'p1',
+     reasons:[{source:'battle_vp',label:'nitocris.egyptian_magic',value:-1}]}]});
+   expect(JSON.stringify(log?.payload)).not.toContain(selected.candidates[0]);
+ }
  const end=restore(after);
  const mode=(end.state as typeof s & {modeState:{nitocrisBuriedEvents?:unknown[]}}).modeState;
  expect(mode.nitocrisBuriedEvents).toEqual([expect.objectContaining({controllerId:'p1',sourceId:'s1',printedVp:1,

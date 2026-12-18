@@ -121,7 +121,7 @@ export function V3InlineSettlementCard({
                       威 {p.effectivePower !== undefined ? p.effectivePower : '—'}
                     </span>
                     <span className={`v3-f06a-vp-chip ${p.vpGained > 0 ? 'is-pos' : ''}`}>
-                      {p.vpGained > 0 ? `+${p.vpGained} VP` : `${p.vpGained} VP`}
+                      {p.vpGained > 0 ? `+${p.vpGained} 战果` : `${p.vpGained} 战果`}
                     </span>
                     <button
                       type="button"

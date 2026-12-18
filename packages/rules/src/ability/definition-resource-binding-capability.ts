@@ -1,3 +1,7 @@
+import { commitVictoryPoints,type VictoryPointCommit } from '../core/victory-point-transaction';
+import { presentInExactField } from './alice-play-and-loss';
+import { getEnabledLocations } from '../core/map-engine';
+import type { LocationId } from '../schema/location';
 import type { GameState } from '../schema/game';
 import type { AuthoringAbility, EffectContext, PendingDecision, PlayerId, RuleNode, SafeEvent } from './types';
 
@@ -164,8 +168,12 @@ function parseBinding(state:GameState, value:unknown):{controllerId:string;round
 }
 function activeEngagedOpponentIds(state: GameState, controllerId: PlayerId): PlayerId[] {
   const controller = state.players.find((entry) => entry.id === controllerId && entry.status === 'active');
-  if (!controller?.locationId || !state.map.locations.find((entry) => entry.id === controller.locationId)?.tags.includes('battlefield')) return [];
-  return state.players.filter((entry) => entry.status === 'active' && entry.id !== controllerId && entry.locationId === controller.locationId).map((entry) => entry.id);
+  const field=controller?.locationId;
+  const closed=(state as GameState & {modeState?:{closedLocations?:LocationId[]}}).modeState?.closedLocations;
+  if (!field || closed?.includes(field) ||
+      !getEnabledLocations(state.map,state.locationConfig).some(entry=>entry.id===field && entry.tags.includes('battlefield'))) return [];
+  return state.players.filter(entry=>entry.status==='active' && entry.id!==controllerId &&
+    presentInExactField(state,entry.id,entry.locationId,field)).map(entry=>entry.id);
 }
 function choiceId(playerId: string, penalty: number): string { return `${playerId}::penalty:${penalty}`; }
 function parseChoice(value: string): { playerId: string; penalty: number } | undefined {
@@ -202,9 +210,8 @@ export function resolveDefinitionResourceBindingEffect(state: GameState, ctx: Ef
   if (winnerRewardAbility(ability)) {
     for (const playerId of new Set(ctx.event!.battleResult!.winners.filter((id) => id !== ctx.controllerId))) {
       const target = state.players.find((entry) => entry.id === playerId && entry.status === 'active'); if (!target) continue;
-      const before = target.vp; target.vp += 3;
-      runtime(state).events.push({ type: 'victory_points_adjusted', playerId, controllerId: ctx.controllerId, sourceCardId: ctx.sourceCardId,
-        abilityId: ctx.abilityId, resource: 'victory_points', delta: 3, before, after: target.vp });
+      commitObservedAbilityVictoryPoints(state,{playerId,after:target.vp+3,controllerId:ctx.controllerId,
+        sourceCardId:ctx.sourceCardId,abilityId:ctx.abilityId});
     }
     return true;
   }
@@ -246,10 +253,12 @@ export function resolveBoundOpponentDecision(state: GameState, decision: Pending
   const total=runtime(state).roundTotalPowerAdjustments;
   if(!total || total.round!==meta.round)return false;
   const existing=previous?.round===meta.round ? previous.penalty : 0;
-  total.byPlayer[selected.playerId]=(total.byPlayer[selected.playerId]??0)+existing-selected.penalty;
+  const before=total.byPlayer[selected.playerId]??0, after=before+existing-selected.penalty;
+  total.byPlayer[selected.playerId]=after;
   bag[key]=encodeBinding(state,meta.controllerId,meta.round,selected.penalty);
   runtime(state).events.push({ type: 'bound_opponent_round_rule_applied', playerId: selected.playerId, controllerId: meta.controllerId,
-    sourceCardId: meta.sourceCardInstanceId, abilityId: meta.abilityId, details:{round:String(meta.round)}, delta: -selected.penalty });
+    sourceCardId: meta.sourceCardInstanceId, abilityId: meta.abilityId, visibility:meta.controllerId,
+    details:{round:String(meta.round)}, delta:after-before, before, after });
   delete runtime(state).pendingDecision;
   return true;
 }
@@ -262,7 +271,7 @@ function qualifyingVpSource(state: GameState, event: SafeEvent): boolean {
   const owner = state.players.find((entry) => entry.id === source.controllerPlayerId); return def.cardType === 'master_skill' && !!owner &&
     def.id === `${owner.masterCardId}.skill.ascension`;
 }
-function settleManaCrossingEvent(state: GameState, event: SafeEvent): void {
+function settleManaCrossingEvent(state:GameState,event:SafeEvent,sink:SafeEvent[]=runtime(state).events):void {
   if (!event.playerId || event.resource !== 'mana' || !Number.isSafeInteger(event.before) || !Number.isSafeInteger(event.after) ||
       !Number.isSafeInteger(event.delta) || Number(event.before) < 0 || Number(event.after) < 0 || Number(event.delta) >= 0 ||
       Number(event.after) - Number(event.before) !== Number(event.delta) || Number(event.before) <= 1 || Number(event.after) > 1) return;
@@ -272,11 +281,12 @@ function settleManaCrossingEvent(state: GameState, event: SafeEvent): void {
   for (const provider of providers(state, manaCrossingAbility).filter((entry) => entry.controllerId === event.playerId)) {
     const key = crossingFlag(provider.sourceCardId, provider.ability.id); const bag = flagBag(state, provider.controllerId); if (bag[key] === 1) continue;
     bag[key] = 1; if (!removeOwnedDefinition(state, provider.controllerId, String(provider.ability.effects[0]!.definitionId))) throw new Error('DEFINITION_SKILL_REMOVAL_FAILED');
-    runtime(state).events.push({ type: 'definition_skill_removed_on_first_mana_crossing', playerId: provider.controllerId,
-      sourceCardId: provider.sourceCardId, abilityId: provider.ability.id, resource: 'mana', before, after });
+    sink.push({type:'definition_skill_removed_on_first_mana_crossing',playerId:provider.controllerId,
+      sourceCardId:provider.sourceCardId,abilityId:provider.ability.id,resource:'mana',before,after,
+      ...(event.visibility?{visibility:event.visibility}:{})});
   }
 }
-function settleVpConversionEvent(state: GameState, event: SafeEvent): void {
+function settleVpConversionEvent(state: GameState,event:SafeEvent,sink:SafeEvent[]=runtime(state).events):void {
   if (!event.playerId || event.resource !== 'victory_points' || !Number.isSafeInteger(event.before) || !Number.isSafeInteger(event.after) ||
       !Number.isSafeInteger(event.delta) || Number(event.before) < 0 || Number(event.after) < 0 || Number(event.delta) <= 0 ||
       Number(event.after) - Number(event.before) !== Number(event.delta) || !qualifyingVpSource(state, event)) return;
@@ -286,24 +296,42 @@ function settleVpConversionEvent(state: GameState, event: SafeEvent): void {
     if (provider.controllerId === recipient.id) continue; const controller = state.players.find((entry) => entry.id === provider.controllerId && entry.status === 'active');
     if (!controller || controller.locationId !== recipient.locationId) continue;
     const gain = Number(event.delta); const corrected = Math.floor(gain / 2); const prevented = gain - corrected; if (prevented <= 0) continue;
-    recipient.vp = Math.max(0, recipient.vp - prevented);
-    const manaBefore = controller.mana; const manaLost = Math.min(manaBefore, prevented); controller.mana -= manaLost;
-    const vpBefore = controller.vp; controller.vp += manaLost;
-    runtime(state).events.push({ type: 'victory_points_adjusted', playerId: recipient.id, controllerId: provider.controllerId,
-      sourceCardId: provider.sourceCardId, abilityId: provider.ability.id, resource: 'victory_points', delta: -prevented, before: recipient.vp + prevented, after: recipient.vp });
-    if (manaLost > 0) runtime(state).events.push({ type: 'mana_adjusted', playerId: controller.id, controllerId: controller.id,
-      sourceCardId: provider.sourceCardId, abilityId: provider.ability.id, resource: 'mana', delta: -manaLost, before: manaBefore, after: controller.mana });
-    if (manaLost > 0) runtime(state).events.push({ type: 'victory_points_adjusted', playerId: controller.id, controllerId: controller.id,
-      sourceCardId: provider.sourceCardId, abilityId: provider.ability.id, resource: 'victory_points', delta: manaLost, before: vpBefore, after: controller.vp });
+    const origin={controllerId:provider.controllerId,sourceCardId:provider.sourceCardId,abilityId:provider.ability.id,
+      visibility:provider.controllerId};
+    commitVictoryPoints(state,{...origin,playerId:recipient.id,after:Math.max(0,recipient.vp-prevented),
+      semantic:'correction',eventType:'victory_points_adjusted'},sink);
+    const manaBefore=controller.mana, manaLost=Math.min(manaBefore,prevented); controller.mana-=manaLost;
+    if (manaLost>0) {
+      const payment:SafeEvent={...origin,type:'mana_adjusted',playerId:controller.id,resource:'mana',
+        delta:-manaLost,before:manaBefore,after:controller.mana};
+      sink.push(payment);
+      commitVictoryPoints(state,{...origin,playerId:controller.id,after:controller.vp+manaLost,
+        semantic:'correction',eventType:'victory_points_adjusted'},sink);
+      // The triggering conversion completes, then the retired media is unavailable to the next VP commit.
+      settleManaCrossingEvent(state,payment,sink);
+    }
   }
 }
+/** Observe card-attributed VP at its write, before a later gain obscures the witness. */
+export function commitObservedAbilityVictoryPoints(state:GameState,
+  input:Omit<VictoryPointCommit,'semantic'>,sink=state.abilityRuntime?.events) {
+  const proof=commitVictoryPoints(state,{...input,semantic:'ability',details:{...input.details,vpReaction:'settled'}},sink);
+  if (proof.event&&proof.delta>0&&state.abilityRuntime) {
+    settleVpConversionEvent(state,proof.event,sink);
+    const visible=state.players.find(p=>p.id===input.playerId)!.vp-proof.before;
+    if (visible!==proof.delta) proof.event.details!.vpVisibleDelta=String(visible);
+  }
+  return proof;
+}
+
 export function settleDefinitionResourceEvent(state: GameState, event: SafeEvent): void {
   // The crossing rule is cause-independent. Consume any authoritative typed mana
   // transaction with coherent before/after/delta provenance instead of narrowing
   // observation to two event names. Existing resource producers use several
   // specialized event types (for example lose-all-mana and post-play mana loss).
   if (event.resource === 'mana') settleManaCrossingEvent(state, event);
-  if (event.type === 'victory_points_adjusted') settleVpConversionEvent(state, event);
+  if (event.type==='victory_points_adjusted' && (!event.details?.vpSemantic||event.details.vpSemantic==='ability') &&
+      event.details?.vpReaction!=='settled') settleVpConversionEvent(state,event);
 }
 export function settleDefinitionResourceAuditEvents(state: GameState, startIndex: number): void {
   const events = runtime(state).events; let index = Math.max(0, startIndex); let guard = 0;

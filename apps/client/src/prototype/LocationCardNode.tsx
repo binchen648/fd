@@ -50,7 +50,7 @@ function eventToInspectableCard(event: PrototypeEventItem): PrototypeCardItem {
   return {
     id: event.id,
     name: event.name,
-    cardType: `战场事件牌 · +${event.rewardVp} VP`,
+    cardType: `战场事件牌 · +${event.rewardVp} 战果`,
     attribute: '特殊',
     timing: '战斗结算 / 事件',
     keywords: ['事件牌', `战果 +${event.rewardVp}`],
@@ -142,10 +142,10 @@ export function LocationCardNode({
           </span>
           <span className='bp-loc__cap'>{location.capacityLabel}</span>
           {location.contestVp !== undefined ? (
-            <span className='bp-loc__vp'>竞争 +{location.contestVp} VP</span>
+            <span className='bp-loc__vp'>竞争 +{location.contestVp} 战果</span>
           ) : null}
           {location.reconVp !== undefined ? (
-            <span className='bp-loc__vp'>侦查 +{location.reconVp} VP</span>
+            <span className='bp-loc__vp'>侦查 +{location.reconVp} 战果</span>
           ) : null}
           {onRemoveLocation && location.isMockExtension ? (
             <button
@@ -207,7 +207,7 @@ export function LocationCardNode({
                   <FdImage src={ev.imageUrl} alt='' />
                   <span>
                     <strong>{ev.name}</strong>
-                    <small>+{ev.rewardVp} VP</small>
+                    <small>+{ev.rewardVp} 战果</small>
                   </span>
                 </button>
               ))}

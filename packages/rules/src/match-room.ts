@@ -1,9 +1,12 @@
 import type { AiSeatConfig } from './ai/types';
+import contentLibrary from '../../../data/generated/fd-playtest-v1.content-library.json';
 import {
   createMatchSession,
   chooseAiStartingPair,
   DEFAULT_EVENT_POOL_ID,
+  LEGACY_IMPLICIT_EVENT_POOL_ID,
   listMatchEventPools,
+  validateFormalMatchEventPoolId,
   validateMatchEventPoolId,
   type MatchEventPoolSummary,
   listPlayableStartingMasterIds,
@@ -70,6 +73,8 @@ export interface RoomDraftSeatPublic {
 }
 
 export interface RoomDraftProjection {
+  /** Catalogue compatibility only, never unlocks a card. Omitted on older rooms and after master lock. */
+  masterCatalogueHash?: string;
   masterChoiceCount: number;
   servantChoiceCount: number;
   deadlineAt: number;
@@ -206,6 +211,7 @@ export class MatchRoom {
   readonly roomName: string;
   readonly seed: number;
   private selectedEventPoolId: string;
+  get eventPoolId(): string { return this.selectedEventPoolId; }
   hostClientId: string;
   status: RoomStatus = 'lobby';
   clients: RoomClient[];
@@ -214,7 +220,12 @@ export class MatchRoom {
   private startingMasterIds: readonly string[] | undefined;
   private startingServantIds: readonly string[] | undefined;
   private preserveRosterOrder: boolean;
-  readonly manualAiSteps: boolean;
+  private readonly requestedManualSteps: boolean;
+  private serverSoloPacing = false;
+  get manualAiSteps(): boolean { return this.session?.manualAiSteps ?? this.requestedManualSteps; }
+
+  /** Server integration only; an existing signed session keeps its original mode. */
+  enableSoloPacingOnLaunch(): void { this.serverSoloPacing = true; }
   private readonly soloDefaultAiConfig: AiSeatConfig | undefined;
   private readonly initialAutoSkipAiHostDirectives: boolean;
   private draftState: {
@@ -237,7 +248,7 @@ export class MatchRoom {
     this.startingMasterIds = config.startingMasterIds?.slice();
     this.startingServantIds = config.startingServantIds?.slice();
     this.preserveRosterOrder = config.preserveRosterOrder === true;
-    this.manualAiSteps = config.manualAiSteps===true;
+    this.requestedManualSteps = config.manualAiSteps===true;
     this.soloDefaultAiConfig = config.soloDefaultAiConfig ? validateRoomAiSeatConfig(config.soloDefaultAiConfig) : undefined;
     this.initialAutoSkipAiHostDirectives=config.autoSkipAiHostDirectives===true;
     this.hostClientId = config.hostClientId ?? 'host';
@@ -508,7 +519,7 @@ export class MatchRoom {
   selectEventPool(clientId: string, eventPoolId: unknown): void {
     this.requireHost(clientId);
     if (this.status !== 'lobby') throw new Error('Event pool is locked once the draft or match starts');
-    this.selectedEventPoolId = validateMatchEventPoolId(eventPoolId);
+    this.selectedEventPoolId = validateFormalMatchEventPoolId(eventPoolId);
   }
 
   pickDraftMaster(clientId: string, masterId: string): void {
@@ -576,6 +587,10 @@ export class MatchRoom {
       .map((seat) => seat.playerId);
     const primaryHuman = humanPlayerIds[0] ?? 'p1';
     const aiSeatConfigs=Object.fromEntries(this.seats.filter(s=>s.controller==='ai'&&s.playerId!==primaryHuman&&s.aiConfig).map(s=>[s.playerId,s.aiConfig!]));
+    // Only the one-human, six configured bots path already using HeuristicPolicy.
+    // Do not silently replace the legacy unconfigured bot policy or pace multiplayer.
+    const manualAiSteps = this.requestedManualSteps || (this.serverSoloPacing &&
+      humanPlayerIds.length === 1 && Object.keys(aiSeatConfigs).length === 6);
     this.session = createMatchSession({
       seed: this.seed,
       eventPoolId: this.selectedEventPoolId,
@@ -584,7 +599,7 @@ export class MatchRoom {
       ...(this.preserveRosterOrder ? { preserveRosterOrder: true } : {}),
       humanPlayerId: primaryHuman,
       humanPlayerIds: humanPlayerIds.length ? humanPlayerIds : [primaryHuman],
-      ...(this.manualAiSteps || Object.keys(aiSeatConfigs).length ? {aiSeatConfigs,manualAiSteps:this.manualAiSteps,autoSkipAiHostDirectives:this.initialAutoSkipAiHostDirectives}:{}),
+      ...(manualAiSteps || Object.keys(aiSeatConfigs).length ? {aiSeatConfigs,manualAiSteps,autoSkipAiHostDirectives:this.initialAutoSkipAiHostDirectives}:{}),
       persistenceSecret: this.persistenceSecret,
       persistenceScope: this.persistenceScope,
     });
@@ -712,6 +727,7 @@ export class MatchRoom {
         ? this.draftState.seats.find((ds) => ds.seat === controlledSeat.seat) ?? null
         : null;
       draftProjection = {
+        ...(own?.stage === 'pick_master' ? { masterCatalogueHash: contentLibrary.rules.definitionHash } : {}),
         masterChoiceCount: this.draftState.masterChoiceCount,
         servantChoiceCount: this.draftState.servantChoiceCount,
         deadlineAt: this.draftState.deadlineAt,
@@ -754,7 +770,7 @@ export class MatchRoom {
       roomName: this.roomName,
       hostClientId: this.hostClientId,
       seed: this.seed,
-      ...(this.selectedEventPoolId !== DEFAULT_EVENT_POOL_ID ? {eventPoolId:this.selectedEventPoolId} : {}),
+      ...(this.selectedEventPoolId !== LEGACY_IMPLICIT_EVENT_POOL_ID ? {eventPoolId:this.selectedEventPoolId} : {}),
       status: this.status,
       clients: this.clients.map(client => ({ ...client, reconnectToken: this.getIssuedCredential(client.id) })),
       seats: structuredClone(this.seats),
@@ -867,11 +883,12 @@ export function restoreMatchRoom(
 ): MatchRoom {
   if (snapshot.version !== 1) throw new Error(`Unsupported MatchRoom snapshot version: ${snapshot.version}`);
   const persistenceScope = persistence.persistenceScope ?? resolveOpponentCloseToOnePersistenceScope(snapshot.roomId);
+  const eventPoolId = snapshot.eventPoolId === undefined ? LEGACY_IMPLICIT_EVENT_POOL_ID : snapshot.eventPoolId;
   const room = new MatchRoom({
     roomId: snapshot.roomId,
     ...(snapshot.roomName ? { roomName: snapshot.roomName } : {}),
     seed: snapshot.seed,
-    ...(snapshot.eventPoolId !== undefined ? {eventPoolId:snapshot.eventPoolId} : {}),
+    eventPoolId,
     ...(snapshot.startingMasterIds !== undefined ? { startingMasterIds: snapshot.startingMasterIds } : {}),
     ...(snapshot.startingServantIds !== undefined ? { startingServantIds: snapshot.startingServantIds } : {}),
     ...(snapshot.preserveRosterOrder ? { preserveRosterOrder: true } : {}),
@@ -887,7 +904,7 @@ export function restoreMatchRoom(
   const restoredSession = snapshot.session
     ? restoreMatchSession(snapshot.session, persistenceContext, false, inputSource)
     : undefined;
-  if (restoredSession && restoredSession.eventPoolId !== (snapshot.eventPoolId ?? DEFAULT_EVENT_POOL_ID)) {
+  if (restoredSession && restoredSession.eventPoolId !== eventPoolId) {
     throw new Error('Restored event pool does not match the authenticated match selection');
   }
   if (restoredSession && snapshot.startingMasterIds !== undefined) {

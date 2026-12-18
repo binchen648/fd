@@ -1,3 +1,4 @@
+import {commitVictoryPoints} from '../core/victory-point-transaction';
 import { recordAttackEntry } from './attack-entry-facts';
 import { shuffleOwnedDeckDeterministically } from './deterministic-deck-order';
 import {notifyManaAdjusted} from '../core/rule-overrides';
@@ -316,8 +317,9 @@ export function resolveExtendedEffect(
       const payer = state.players.find(candidate => candidate.id === controllerId);
       if (!payer) break;
       const paid = Math.min(amount, payer.vp);
-      payer.vp -= paid;
-      owner.vp += paid;
+      const origin={controllerId,...(source?{sourceCardId:source.instanceId}:{}),abilityId:abilityId(context)};
+      commitVictoryPoints(state,{...origin,playerId:payer.id,after:payer.vp-paid,semantic:'cost'});
+      commitVictoryPoints(state,{...origin,playerId:owner.id,after:owner.vp+paid,semantic:'transfer'});
       modeState(state).vpTransfers = [
         ...((modeState(state).vpTransfers as Array<Record<string, unknown>> | undefined) ?? []),
         { fromPlayerId: controllerId, toPlayerId: owner.id, amount: paid, sourceCardId: source?.instanceId, abilityId: abilityId(context) },
@@ -415,6 +417,8 @@ export function resolveExtendedEffect(
       store.falseAttendantBookResolved = { ...(store.falseAttendantBookResolved ?? {}), [controllerId]: true };
       const controller = state.players.find(candidate => candidate.id === controllerId);
       if (!controller) break;
+      const manaBefore = controller.mana;
+      const sealsBefore = Number((controller as { commandSpells?: number }).commandSpells ?? 3);
       const sakuraMasterId = str(effect.sakuraMasterId) || 'master.sakura';
       const sakuraInPlay = state.players.some(candidate => candidate.masterCardId === sakuraMasterId);
       if (sakuraInPlay) {
@@ -445,6 +449,13 @@ export function resolveExtendedEffect(
         controller.mana = 4;
         state.log.push({ type: 'replacement_missing_master_asset', message: `player:${controllerId}:master->${sakuraMasterId}`, payload: { playerId: controllerId, requestedMasterId: sakuraMasterId, preserveVictoryPoints: true } });
       }
+      const provenance = { controllerId, sourceCardId: sourceCardId(context), abilityId: abilityId(context) };
+      const sealsAfter = Number((controller as { commandSpells?: number }).commandSpells ?? 3);
+      notifyManaAdjusted(state, controllerId, manaBefore, controller.mana, provenance);
+      if (sealsAfter !== sealsBefore) state.abilityRuntime?.events.push({
+        type: 'command_seals_adjusted', playerId: controllerId, resource: 'command_seals',
+        ...provenance, before: sealsBefore, after: sealsAfter, delta: sealsAfter - sealsBefore,
+      });
       break;
     }
     case 'terrain_multiplier': {

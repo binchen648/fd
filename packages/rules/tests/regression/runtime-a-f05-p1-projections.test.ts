@@ -1,3 +1,4 @@
+import { seedPaidRulerPlay } from '../acceptance/ruler-paid-play-fixture';
 import { afterKiritsuguSetup } from '../../src/__tests__/kiritsugu-fixture-opening';
 import { describe, expect, it } from 'vitest';
 import * as rules from '../../src/index';
@@ -218,7 +219,7 @@ describe('A-F05-P1-PROJECTIONS: RFC-F05-TOKEN, RFC-F05-RESIDUAL, Battle totalPow
     ];
     delete state.abilityRuntime;
     rules.initializeAbilityRuntime(state, basePack);
-    state.abilityRuntime!.cardState['obe-s3'] = { active: true, faceDown: false, playedRound: 1, paidManaOnPlay: 0 };
+    seedPaidRulerPlay(state, 'p1', 'servant.oberon.skill.sc-oberon-3');
     state.round = { roundNumber: 1, activePhase: 'action', prioritySeat: 1, startingSeat: 1 };
     state.modeState = { actionTurns: { version: 1, round: 1, byPlayer: { p1: { movement: 'skipped', regularPlay: 'pending' } } } };
 
@@ -267,7 +268,7 @@ describe('A-F05-P1-PROJECTIONS: RFC-F05-TOKEN, RFC-F05-RESIDUAL, Battle totalPow
     ];
     delete state.abilityRuntime;
     rules.initializeAbilityRuntime(state, basePack);
-    state.abilityRuntime!.cardState['jeanne-s1'] = { active: false, faceDown: false, playedRound: 1, paidManaOnPlay: 0 };
+    seedPaidRulerPlay(state, 'p1', 'servant.jeanne.skill.sc-jeanne-1');
     state.round = { roundNumber: 1, activePhase: 'action', prioritySeat: 1, startingSeat: 1 };
     state.modeState = { actionTurns: { version: 1, round: 1, byPlayer: { p1: { movement: 'skipped', regularPlay: 'pending' } } } };
 

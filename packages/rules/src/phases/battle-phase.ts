@@ -1,7 +1,14 @@
+import {setVictoryPoints} from '../core/victory-point-transaction';
 import { akashaReconBonus, registerAkashaScoredVp } from '../ability/akasha-vessel-base';
 import { blocksBaseVpGain } from '../ability/andersen-story';
 import type { GameState, PlayerState, LocationId } from "../schema/game";
 import { hasActiveRuleModifier } from '../ability/interpreter';
+
+function applyLegacyBattleAward(p:PlayerState,award:number):PlayerState {
+  const after={...p};
+  setVictoryPoints(after,p.vp+award);
+  return after;
+}
 
 export interface BattlePhaseResult {
   winnerId: string;
@@ -93,7 +100,7 @@ function processReconVictory(state: GameState): GameState {
       ...nextState,
       players: nextState.players.map((p) =>
         p.id === player.id
-          ? { ...p, vp: p.vp + reward }
+          ? applyLegacyBattleAward(p,reward)
           : p
       ),
       log: nextState.log.concat({
@@ -269,7 +276,7 @@ function settleBattleAtLocation(
       ...nextState,
       players: nextState.players.map((p) =>
         p.id === winner.playerId
-          ? { ...p, vp: p.vp + rewardPerWinner }
+          ? applyLegacyBattleAward(p,rewardPerWinner)
           : p
       ),
       log: nextState.log.concat({

@@ -28,7 +28,7 @@ const ROLE_LABELS: Record<ParticipantRoleStatus, string> = {
   participant: '参战中',
   defeated_in_round: '本回合【败北】（禁打新牌·仍参战）',
   victor: '战场胜者',
-  eliminated_spectator: 'VP 淘汰（只读观战）',
+  eliminated_spectator: '战果淘汰（只读观战）',
 };
 
 export function BattlefieldPrototypeStudio() {
@@ -249,7 +249,7 @@ export function BattlefieldPrototypeStudio() {
           <small>{occ.servantName}</small>
         </strong>
         <div className='bp-opp-chip__stats'>
-          <b>{occ.vp} VP</b>
+          <b>{occ.vp} 战果</b>
           <span>◇{occ.mana}</span>
           <span>令{occ.commandSpells}</span>
           {occ.totalPower !== undefined ? <em>威{occ.totalPower}</em> : null}

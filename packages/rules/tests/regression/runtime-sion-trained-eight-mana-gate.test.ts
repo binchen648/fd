@@ -73,3 +73,52 @@ it.each(routes)('Sion + %s cannot normally play trained %s below eight', (servan
   expect(s.cards.find(c => c.instanceId === originalId)?.zone).toBe('attack_area');
 }, 20_000);
 
+
+it('removes the original privately trained Assassin EX on a real loss from skill, never from outside game',()=>{
+ for(const trained of [false,true]){
+   const session=roomFor('servant.carmilla'),s=session.state;
+   const send=(id:string,c:Parameters<typeof session.dispatchPlayerAction>[1])=>{
+     const res=session.dispatchPlayerAction(id,c);expect(res.ok,JSON.stringify(res.rejection)).toBe(true);
+   };
+   for(let i=0;i<50;i++){
+     const {pendingDecision:d,responseWindows:[w]}=s.abilityRuntime!;
+     if(d)send(d.controllerId,{type:'choose_target',decisionId:d.id,selectedIds:d.candidates.slice(0,d.min)});
+     else if(w)send(w.controllerId,{type:'decline_this_window',windowId:w.id});
+     else break;
+   }
+   const owner=s.players.find(p=>p.masterCardId==='master.sion')!,r=s.abilityRuntime!;
+   const school=s.cards.find(c=>c.ownerPlayerId===owner.id&&c.definitionId==='master.sion.skill.s3')!;
+   const core=s.cards.find(c=>c.ownerPlayerId===owner.id&&c.definitionId==='master.sion.skill.s1')!;
+   const targetId=r.cardState[school.instanceId]!.trainingCover!.coveredInstanceId;
+   Object.assign(s.round,{roundNumber:3,activePhase:'preparation',prioritySeat:owner.seat,startingSeat:owner.seat});
+   if(trained){
+     r.cardState[school.instanceId]!.sionCafeteriaExperience=2;
+     send(owner.id,{type:'activate_ability',cardInstanceId:core.instanceId,abilityId:'sion.s1.train-class-ex'});
+     const physical=s.cards.find(c=>c.instanceId===targetId)!;
+     expect(physical).toMatchObject({definitionId:'master.sion.skill.s10',zone:'skill'});
+     const visible=()=>session.projectToClientState('spectator:sion-loss').view.cards.find(c=>c.instanceId===targetId)?.definitionId;
+     expect(visible()).not.toBe('master.sion.skill.s10');
+     rules.processAbilityEvent(s,{id:'forged-ex-loss',type:'after_controller_loses_battle',playerId:owner.id});
+     expect(physical.zone).toBe('skill');
+   }
+   s.round.activePhase='battle';s.eventPlacements=[];s.currentSituationModifiers=[];
+   s.round.prioritySeat=owner.seat;
+   expect(rules.getLegalActions(s,owner.id).some(a=>a.type==='activate_ability'&&a.abilityId==='sion.s10.execution')).toBe(false);
+   s.modeState={...s.modeState,closedLocations:[],cardPlayForbids:[]};
+   const rival=s.players.find(p=>p.id!==owner.id)!;
+   for(const p of s.players){p.locationId=p.id===owner.id||p.id===rival.id?'shinto':'magic_workshop';p.vp=20;}
+   for(const n of [1,2,3]){
+     const proof='sion-test-rival-attack-'+n;
+     s.cards.push({instanceId:proof,definitionId:'basic.strength.5',ownerPlayerId:rival.id,controllerPlayerId:rival.id,visibility:{scope:'public'},zone:'attack_area'});
+     s.abilityRuntime!.cardState[proof]={active:true,faceDown:false,playedRound:s.round.roundNumber};
+   }
+   (session as unknown as {resolveBattlePhase():void}).resolveBattlePhase();
+   const battle=session.battleHistory.find(b=>b.battlefieldId==='shinto');
+   expect(battle?.winnerPlayerIds,JSON.stringify(battle?.participantBreakdowns)).toEqual([rival.id]);
+   const removed=s.cards.find(c=>c.instanceId===targetId)!;
+   expect(removed.zone).toBe(trained?'removed_from_game':'skill');
+   const receipts=s.abilityRuntime!.events.filter(e=>e.sourceCardId===targetId&&e.abilityId==='sion.s10.concealment-loss'&&e.type==='source_card_revealed');
+   expect(receipts).toHaveLength(trained?1:0);
+   if(trained)expect(session.projectToClientState('spectator:sion-loss').view.cards.find(c=>c.instanceId===targetId)?.definitionId).toBe('master.sion.skill.s10');
+ }
+},20_000);

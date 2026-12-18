@@ -273,6 +273,20 @@
   gap: 3px;
 }
 
+.v3-opp-capsule__avatar-inspect {
+  display: block; padding: 0; border: 0; margin: 0; background: none; line-height: 0;
+  border-radius: 50%; cursor: pointer;
+}
+.v3-opp-capsule__avatar-inspect:hover,
+.v3-opp-capsule__avatar-inspect:focus-visible { outline: 1px solid #ffda87; outline-offset: 2px; }
+
+.v3-opp-capsule__name.is-inspectable {
+  appearance: none; background: none; border: 0; padding: 0;
+  cursor: pointer; text-align: left; min-width: 0;
+}
+.v3-opp-capsule__name.is-inspectable:hover { text-decoration: underline; }
+.v3-opp-capsule__name.is-inspectable:focus-visible { outline: 1px solid currentColor; outline-offset: 2px; }
+
 .v3-opp-capsule__name {
   font-size: 11px;
   font-weight: 700;
@@ -847,33 +861,37 @@
 .v3-event-banner {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 3px 6px 3px 4px;
+  gap: 8px;
+  padding: 4px 7px 4px 5px;
   border-radius: 6px;
-  background: rgba(10, 14, 26, 0.84);
-  border: 1px solid rgba(201, 164, 92, 0.48);
+  background: linear-gradient(110deg, rgba(45, 35, 23, 0.96), rgba(10, 14, 26, 0.95));
+  border: 1px solid rgba(233, 190, 99, 0.76);
   cursor: pointer;
   text-align: left;
   min-width: 0;
 }
 
-.v3-event-banner:hover {
+.v3-event-banner:hover,
+.v3-event-banner:focus-visible {
   border-color: var(--v3-gold-bright);
 }
 
 .v3-event-banner__thumb {
-  width: 24px;
-  height: 30px;
+  display: grid;
+  place-items: center;
+  width: clamp(28px, 2.5vw, 38px);
+  height: clamp(38px, 3.5vw, 52px);
   border-radius: 3px;
   overflow: hidden;
   flex-shrink: 0;
   border: 1px solid rgba(201, 164, 92, 0.4);
 }
 
-.v3-event-banner__thumb img {
+.v3-event-banner__thumb img,
+.v3-event-banner__thumb svg {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
 }
 
 .v3-event-banner__info {
@@ -883,7 +901,7 @@
 }
 
 .v3-event-banner__name {
-  font-size: 11px;
+  font-size: clamp(11px, 0.9vw, 14px);
   font-weight: 700;
   color: var(--v3-text-primary);
   white-space: nowrap;
@@ -954,7 +972,7 @@
   border-color: #ffe49c;
 }
 
-.v3-medallion-core-btn {
+:is(.v3-medallion-core, .v3-medallion-core-btn:not(.v3-medallion-ring)) {
   min-width: calc(var(--v3-medallion-size) + 8px);
   display: flex;
   flex-direction: column;
@@ -1052,7 +1070,7 @@
 }
 
 /* Unified PublicCardDisplay Mini Stack */
-.v3-medallion-core-btn .v3-medallion-readout {
+:is(.v3-medallion-core, .v3-medallion-core-btn:not(.v3-medallion-ring)) .v3-medallion-readout {
   flex-wrap: wrap;
   justify-content: center;
   white-space: normal;
@@ -4482,7 +4500,7 @@ button.v3-opp-capsule__tarot:hover {
 .v3-residents-stage[data-density="dense"] .v3-medallion-unit {
   flex:1 1 185px; justify-content:space-between; max-width:100%;
 }
-.v3-residents-stage[data-density="dense"] .v3-medallion-core-btn {
+.v3-residents-stage[data-density="dense"] :is(.v3-medallion-core, .v3-medallion-core-btn:not(.v3-medallion-ring)) {
   display:grid; grid-template-columns:auto minmax(0,1fr); gap:1px 5px; align-items:center;
   min-width:78px; max-width:106px; flex:1;
 }
@@ -4497,7 +4515,7 @@ button.v3-opp-capsule__tarot:hover {
 .v3-residents-stage[data-density="dense"] .v3-medallion-unit[data-many="true"] .v3-public-cards { --attack-step:17px }
 @container (max-width:260px) {
   .v3-residents-stage[data-density="dense"] .v3-medallion-unit { --v3-medallion-size:25px }
-  .v3-residents-stage[data-density="dense"] .v3-medallion-core-btn { max-width:85px }
+  .v3-residents-stage[data-density="dense"] :is(.v3-medallion-core, .v3-medallion-core-btn:not(.v3-medallion-ring)) { max-width:85px }
 }
 @container (min-width:320px) {
   .v3-residents-stage[data-density="normal"] .v3-medallion-unit:not([data-many="true"]) { flex:0 1 calc(50% - 5px) }
@@ -4510,7 +4528,7 @@ button.v3-opp-capsule__tarot:hover {
     --v3-medallion-size:22px; --v3-mini-card-h:13px; --v3-mini-card-w:14px;
     padding:1px 4px; gap:3px;
   }
-  .v3-residents-stage[data-density="dense"] .v3-medallion-core-btn { position:relative; gap:0 5px }
+  .v3-residents-stage[data-density="dense"] :is(.v3-medallion-core, .v3-medallion-core-btn:not(.v3-medallion-ring)) { position:relative; gap:0 5px }
   .v3-residents-stage[data-density="dense"] .v3-power-unknown { grid-column:2 }
   .v3-residents-stage[data-density="dense"] .v3-public-cards__more {
     position:absolute; grid-column:auto; left:0; bottom:-3px; min-width:30px; background:#111521ee;

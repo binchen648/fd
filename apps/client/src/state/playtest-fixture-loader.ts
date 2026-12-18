@@ -223,6 +223,8 @@ export interface PlaytestClientFixture {
     attackArea?: string[];
     discard?: string[];
     skills: string[];
+    /** Unclassified by the client pack; Runtime legal actions remain available. */
+    unclassifiedSkills?: string[];
     masterSkills?: string[];
     commandSpells?: string[];
     ascensionSkills?: string[];

@@ -1,6 +1,10 @@
 import { isPrintedBasicAttackId, printedLegacyBasicAttackFace } from '@fd/rules/client';
 import { fdRealAssetManifest } from './fd-asset-manifest';
 import productionServantArt from './fd-production-servant-art.json';
+import eventOriginalArt from './fd-event-original-art.json';
+
+const originalEventFaces: Readonly<Record<string, string>> = eventOriginalArt;
+export const MOON_CELL_BACKGROUND_URL = '/assets/fd/locations/moon-cell-back.png';
 
 const productionPortraits: Readonly<Record<string, string>> = productionServantArt.entities;
 const productionCardArt: Readonly<Record<string, string>> = productionServantArt.cards;
@@ -239,6 +243,9 @@ export function resolveCardImageUrl(input: { definitionId: string; cardType?: st
   if (input.cardType === 'servant_overview' && approvedAuthoringServantIdSet.has(input.definitionId)) {
     return resolveEntityImageUrl('servant', input.definitionId);
   }
+
+  const originalEventFace = originalEventFaces[input.definitionId];
+  if (originalEventFace) return withBaseAssetUrl(originalEventFace);
 
   const mapped = cardArt[input.definitionId];
   if (mapped) return withBaseAssetUrl(mapped);

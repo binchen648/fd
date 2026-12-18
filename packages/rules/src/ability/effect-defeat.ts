@@ -36,13 +36,11 @@ export function hasEffectDefeat(state: GameState, playerId: string): boolean {
 export function effectDefeatedPlayerIds(state: GameState, battlefieldId: string): string[] {
   return state.players
     .filter(player => {
-      const ph=alicePhantom(state,player.id),field=battlefieldId as LocationId;
-      if(!ph||groupedAt(state,player.locationId,ph.location))
-        return groupedAt(state,player.locationId,field)&&hasEffectDefeat(state,player.id);
-      if(!groupedAt(state,player.locationId,field)&&!groupedAt(state,ph.location,field))return false;
-      return (state.abilityRuntime?.effectDefeats??[]).some(fact=>fact.round===state.round.roundNumber&&
-        fact.battlefieldId===battlefieldId&&fact.targetPlayerIds.includes(player.id))&&
-        !immuneToEffectDefeat(state,player.id,battlefieldId);
+      // A rule-assigned defeat belongs to the player, unlike a local power loss.
+      const field = battlefieldId as LocationId;
+      return (groupedAt(state, player.locationId, field) ||
+        groupedAt(state, alicePhantom(state, player.id)?.location, field)) &&
+        hasEffectDefeat(state, player.id);
     })
     .map(player => player.id);
 }

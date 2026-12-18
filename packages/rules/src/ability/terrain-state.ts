@@ -88,8 +88,8 @@ export function releaseTerrain(s: GameState, playerId: string): boolean {
   for (const entry of changes) if (entry.had) assignments[entry.id] = entry.slots;
   return changes.some(entry => entry.had);
 }
-/** Ordinary deployment only: a future NP cannot use this to bypass its separate ruling. */
-export function assignDeploymentTerrain(s: GameState, playerId: string, locationId: string, allowed: number[]): number | undefined {
+/** Pure slot selection shared with the deployment preview. */
+export function preferredDeploymentTerrainIndex(s: GameState, playerId: string, locationId: string, allowed: number[]): number | undefined {
   const slots = occupiedTerrainSlots(s, locationId);
   const values = s.map.locations.find(l => l.id === locationId)?.terrainBonuses ?? [];
   const existing = slots.indexOf(playerId);
@@ -97,6 +97,14 @@ export function assignDeploymentTerrain(s: GameState, playerId: string, location
   const unavailable=terrainSlotsWithPhantoms(s,locationId);
   const index = allowed.filter(i => Number.isInteger(i) && i >= 0 && i < slots.length && unavailable[i] === null)
     .sort((a, b) => values[b]! - values[a]! || a - b)[0];
+  return index;
+}
+/** Ordinary deployment only: a future NP cannot use this to bypass its separate ruling. */
+export function assignDeploymentTerrain(s: GameState, playerId: string, locationId: string, allowed: number[]): number | undefined {
+  const slots = occupiedTerrainSlots(s, locationId);
+  const existing = slots.indexOf(playerId);
+  if (existing >= 0) return existing;
+  const index = preferredDeploymentTerrainIndex(s, playerId, locationId, allowed);
   if (index === undefined) return undefined;
   slots[index] = playerId;
   normalizeTerrainState(s);

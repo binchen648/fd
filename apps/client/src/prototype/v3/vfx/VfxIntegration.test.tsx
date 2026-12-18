@@ -166,7 +166,7 @@ describe('F05-C.1 Unified VFX Integration (C1-01 .. C1-05)', () => {
     const texts = floats.map((el) => el.textContent?.trim() ?? '');
     expect(texts.some((t) => t.includes('魔力 -3'))).toBe(true);
     expect(texts.some((t) => t.includes('魔力 +2'))).toBe(true);
-    expect(texts.some((t) => t.includes('VP +2'))).toBe(true);
+    expect(texts.some((t) => t.includes('战果 +2'))).toBe(true);
   });
 
   it('3. Marks movement mana diamond ONLY when movementCostLinked is true on mana loss', () => {

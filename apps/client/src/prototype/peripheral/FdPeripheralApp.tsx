@@ -212,6 +212,16 @@ export function FdPeripheralApp() {
     };
   }, [route, lobbyMode, refreshRemoteRooms]);
 
+  // A live draft transition is the only authority for playing the very first
+  // reveal. Joining an existing table or reconnecting is always a quiet baseline.
+  const draftScope = useRef<string>();
+  const dealScope = JSON.stringify([projection?.roomId,projection?.viewer.clientId,remoteClientRef.current?.connectionGeneration]);
+  useEffect(()=>{
+    if(projection?.status==='draft') draftScope.current=dealScope;
+    else if(projection?.status!=='running') draftScope.current=undefined;
+  },[projection?.status,dealScope]);
+  const freshDeal=!!projection&&draftScope.current===dealScope;
+
   // Synchronize route with authoritative room status (lobby -> draft -> loading -> playing)
   useEffect(() => {
     if (!projection) return;
@@ -537,47 +547,28 @@ export function FdPeripheralApp() {
   if (route === 'playing' && projection) {
     const isRemote = activeMode === 'remote_7p' && Boolean(remoteClientRef.current);
     const soloRoom = localRoomRef.current;
+    const returnToLobby = () => setConfirmModal({
+      title: '返回联机大厅',
+      message: '确定离开当前对局并返回外围联机大厅吗？',
+      confirmLabel: '返回大厅',
+      onConfirm: () => {
+        setConfirmModal(null);
+        disconnectCurrentRoom();
+        setRoute('lobby');
+      },
+    });
 
     return (
       <div style={{ position: 'relative', width: '100vw', height: '100vh' }}>
-        <div
-          style={{
-            position: 'fixed',
-            top: 4,
-            right: 12,
-            zIndex: 120,
-            display: 'flex',
-            gap: 6,
-          }}
-        >
-          <button
-            type="button"
-            className="fd-peri-btn is-sm"
-            onClick={() =>
-              setConfirmModal({
-                title: '返回联机大厅',
-                message: '确定离开当前对局并返回外围联机大厅吗？',
-                confirmLabel: '返回大厅',
-                onConfirm: () => {
-                  setConfirmModal(null);
-                  disconnectCurrentRoom();
-                  setRoute('lobby');
-                },
-              })
-            }
-          >
-            返回大厅
-          </button>
-        </div>
-
         {isRemote ? (
           <V3LiveRuntimeTable
             remoteClient={remoteClientRef.current}
-            remoteProjection={projection}
+            remoteProjection={projection} freshDeal={freshDeal}
             sandboxMode={false}
+            onBackToLobby={returnToLobby}
           />
         ) : (
-          <V3LiveRuntimeTable soloRoom={soloRoom} />
+          <V3LiveRuntimeTable soloRoom={soloRoom} freshDeal={freshDeal} onBackToLobby={returnToLobby} />
         )}
 
         {confirmModal && (

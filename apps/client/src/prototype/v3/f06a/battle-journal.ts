@@ -43,7 +43,7 @@ const actionNames = new Map(Object.entries({
 }));
 const records = new Map(Object.entries({
   session_start:'对局开始', round_start:'回合开始', round_end:'回合结束', round_restarted:'重新开始本回合',
-  phase_started:'阶段开始', player_deployed:'完成部署', deployment_location_chosen:'选定部署地点',
+  phase_started:'阶段开始', player_deployed:'完成部署', player_moved:'完成移动', deployment_location_chosen:'选定部署地点',
   deployment_bid_paid:'支付竞价', player_passed:'结束行动', ai_passed:'结束行动', human_auto_passed:'无可用行动',
   priority_changed:'行动权交接', paused:'等待下一步', ai_decision:'人机选择行动', replay_restored:'恢复对局',
   event_deck_recycled:'洗回事件牌', event_deck_empty:'事件牌库已空', event_drawn:'抽取事件牌',
@@ -82,7 +82,7 @@ export function describeLog(type: string, payload: Record<string, unknown>, comm
 }
 
 // This stream has no round or session log cursor. Never join it to a command by order.
-export function recentJournalEffects(events: readonly ProjectedVisualEvent[], ctx: JournalContext): F06ATraceableLogEntry[] {
+export function recentJournalEffects(events: readonly ProjectedVisualEvent[], ctx: JournalContext, covered: ReadonlySet<string> = new Set()): F06ATraceableLogEntry[] {
   const seen = new Set<string>();
   const rows: F06ATraceableLogEntry[] = [];
   const ordered = orderedVisuals(events).reverse();
@@ -116,6 +116,7 @@ export function recentJournalEffects(events: readonly ProjectedVisualEvent[], ct
   }
   for (const ev of ordered) {
     let message: string;
+    let abilityNumber: number|undefined;
     let category: JournalCategory;
     let sourceCard: InspectableCard | undefined;
     let affectedCards: InspectableCard[] = [];
@@ -123,19 +124,35 @@ export function recentJournalEffects(events: readonly ProjectedVisualEvent[], ct
     let targets: Ref[] = [];
     if (isTerminal(ev)) {
       const key = keyOf(ev.chainId!,ev.nodeId!);
-      if (seen.has(key) || grouped.has(key)) continue;
+      if (ev.resolutionStatus==='declined' || covered.has(ev.nodeId!) || seen.has(key) || grouped.has(key)) continue;
       seen.add(key);
       const outcome = confirmedEffect(ev);
-      message = ev.resolutionStatus === 'cancelled' ? '行动中止' : ev.resolutionStatus === 'declined' ? '本次未响应'
+      message = ev.resolutionStatus === 'cancelled' ? '行动中止'
         : outcome === 'blocked' ? '效果被抵抗' : outcome === 'partial' ? '部分效果被抵抗'
         : outcome === 'applied' ? '效果生效' : outcome === 'no_change' ? '未产生变化' : '处理完毕';
       category = ev.resolutionStatus !== 'resolved' || outcome === 'partial' ? 'exception' : 'ability';
-      if (ev.resolutionStatus !== 'declined') sourceCard = publicFace(ctx, ev.responseCardInstanceId ?? ev.cardInstanceId);
+      sourceCard = publicFace(ctx, ev.responseCardInstanceId ?? ev.cardInstanceId);
+      if (ev.visibility!=='owner_only' && sourceCard && outcome && outcome!=='no_change' &&
+          Number.isSafeInteger(ev.publicAbilityNumber) && Number(ev.publicAbilityNumber)>0) abilityNumber=ev.publicAbilityNumber;
       if (outcome && outcome !== 'no_change') {
         affectedCards = [...new Set(ev.targetCardInstanceIds ?? [])].flatMap(id => publicFace(ctx,id) ?? []);
         locations = knownRefs(ev.affectedLocationIds ?? [],ctx.locationLabelById);
         targets = knownRefs(ev.targetPlayerIds ?? [],ctx.playerLabelById);
       }
+    } else if (ev.kind==='skill_effect_feedback' && ev.visibility!=='owner_only' && ev.attackCardRoutes?.length) {
+      sourceCard=publicFace(ctx,ev.cardInstanceId);
+      if (!sourceCard) continue;
+      const routes=ev.attackCardRoutes.flatMap(route=>{
+        const deck=ctx.playerLabelById.get(route.deckPlayerId);
+        const recipient=ctx.playerLabelById.get(route.destinationPlayerId);
+        if (!deck || !recipient || !Number.isSafeInteger(route.count) || route.count<=0) return [];
+        const dest=route.destination==='attack_area' ? '攻击区' : route.destination==='discard' ? '弃牌堆' : undefined;
+        return dest ? [deck+' 牌库 '+route.count+' 张 → '+recipient+' '+dest] : [];
+      });
+      if (!routes.length) continue;
+      category='ability';
+      message=routes.join(' · ');
+      locations=knownRefs([ev.locationId],ctx.locationLabelById);
     } else if (ev.kind === 'resource_delta' && ev.resource && typeof ev.delta === 'number' && Number.isFinite(ev.delta) && ev.delta !== 0) {
       const label = ({MANA:'魔力', VP:'战果', POWER:'威力'})[ev.resource];
       if (!label) continue;
@@ -145,7 +162,11 @@ export function recentJournalEffects(events: readonly ProjectedVisualEvent[], ct
       targets = knownRefs(ev.targetPlayerIds ?? [],ctx.playerLabelById).filter(t => t.id !== ev.actorPlayerId);
     } else continue;
     const actor = knownRefs([ev.actorPlayerId],ctx.playerLabelById)[0];
-    rows.push({id:'recent:' + ev.seq, type:ev.kind, category, message, actorPlayerId:actor?.id, actorLabel:actor?.label,
+    const involved=[...targets,...locations].map(ref=>ref.label).concat(affectedCards.map(c=>'《'+c.name+'》'));
+    const visualSpeech=sourceCard && actor && (abilityNumber || ev.kind==='skill_effect_feedback')
+      ? [abilityNumber ? actor.label+' · 《'+sourceCard.name+'》（第'+abilityNumber+'项）' : '《'+sourceCard.name+'》',
+          message,involved.length ? '涉及 '+involved.join('、') : ''].filter(Boolean).join(' · ') : undefined;
+    rows.push({id:'recent:' + ev.seq, visualSeq:ev.seq, visualSpeech, type:ev.kind, category, message, actorPlayerId:actor?.id, actorLabel:actor?.label,
       sourceCard, affectedCards, locations, targets});
   }
   return rows;

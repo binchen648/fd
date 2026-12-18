@@ -1,0 +1,379 @@
+import type { MatchClientState, MatchSessionLogEntry } from '@fd/rules/match-session';
+import { locationAwards } from '../BoardSlots';
+import { knownRefs, publicFace, type JournalContext } from './battle-journal';
+import type { F06ATraceableLogEntry as Row } from './f06a-types';
+
+const outcome = new Map([
+  ['applied','效果生效'], ['blocked','效果被抵抗'], ['partial','部分效果被抵抗'], ['no_change','未记录到效果变化'],
+]);
+const kinds = new Map([
+  ['event_activation','发动事件'], ['move','移动'], ['play','打出'], ['hidden','暗置打出一张牌'], ['response','响应'], ['activation','发动'],
+  ['resolution','结算'], ['trigger','触发'], ['passive','触发被动'],
+]);
+function amount(n: number) { return (n > 0 ? '+' : '') + n; }
+const list = (value: unknown): unknown[] => Array.isArray(value) ? value : [];
+
+/** Only explicitly superseded, viewer-visible legacy receipts are replaced. */
+export function replacedAutomaticReceipts(logs:readonly {type:string;payload?:Record<string,unknown>}[]): Set<string> {
+  const replaced = new Set<string>();
+  for (const log of logs) {
+    if (log.type!=='automatic_settlement' || !Array.isArray(log.payload?.automaticFacts)) continue;
+    for (const value of list(log.payload.replacesLogIds)) if (typeof value === 'string' && value) replaced.add(value);
+  }
+  return replaced;
+}
+
+/** Automatic settlements carry only the viewer-authorized projection of committed facts. */
+export function automaticJournalRows(log: MatchSessionLogEntry, ctx: JournalContext): Row[] {
+  const ids = new Set<string>();
+  return list(log.payload?.automaticFacts).flatMap((item): Row[] => {
+    if (!item || typeof item !== 'object') return [];
+    const f = item as Record<string, unknown>;
+    if (typeof f.id !== 'string' || !f.id || ids.has(f.id) ||
+        (f.audience !== 'public' && f.audience !== 'owner')) return [];
+    const actor = f.playerId==='board' ? {id:'board',label:'场上'} : knownRefs([f.playerId], ctx.playerLabelById)[0];
+    if (!actor || !f.change || typeof f.change !== 'object' || !f.source || typeof f.source !== 'object') return [];
+    const source = f.source as Record<string, unknown>;
+    const change = f.change as Record<string, unknown>;
+    const title = typeof source.name === 'string' && source.name && source.name.length <= 128 &&
+      !/[\u0000-\u001f\u007f-\u009f]/.test(source.name) ? '《'+source.name+'》 · ' : '';
+    const identity = {id:'automatic:'+f.id,receiptId:log.id,round:log.round,phase:log.phase,
+      actorLabel:actor.label,actorPlayerId:actor.id,privateOnly:f.audience === 'owner'};
+    let row: Row | undefined;
+    if (change.kind === 'resource') {
+      const {before,after,delta,resource} = change;
+      const label = resource === 'mana' ? '魔力' : resource === 'vp' ? '战果' : resource === 'command_seals' ? '令咒' : resource === 'power' ? '威力' : undefined;
+      if (label && typeof before === 'number' && typeof after === 'number' && typeof delta === 'number' &&
+          [before,after,delta].every(Number.isSafeInteger) && delta !== 0 && after-before === delta) {
+        row = {...identity,type:'automatic_resource',category:'resource',message:title+label+' '+amount(delta)};
+      }
+    } else if (change.kind === 'deployment') {
+      const place = knownRefs([change.to], ctx.locationLabelById)[0];
+      if (place) row = {...identity,type:'automatic_deployment',category:'action',message:'进驻 '+place.label,locations:[place],
+        locationId:place.id,locationLabel:place.label};
+    } else if (change.kind === 'draw' || change.kind === 'cleanup') {
+      const n = change.count;
+      if (typeof n === 'number' && Number.isSafeInteger(n) && n > 0) {
+        row = {...identity,type:'automatic_'+change.kind,category:'action',message:title+
+          (change.kind === 'draw' ? '抽取 ' : '清理 ')+n+' 张牌'};
+      }
+    } else if (change.kind === 'defeat') {
+      const place = knownRefs([change.locationId], ctx.locationLabelById)[0];
+      if (place) row = {...identity,type:'automatic_defeat',category:'battle',message:title+place.label+' · 受到效果败北',
+        locations:[place],locationId:place.id,locationLabel:place.label};
+    } else if (change.kind === 'elimination' && change.before === 'active' && change.after === 'eliminated') {
+      row = {...identity,type:'automatic_elimination',category:'battle',message:title+'淘汰'};
+    }
+    if (!row) return [];
+    ids.add(f.id);
+    return [row];
+  });
+}
+
+
+// Read only purpose-built receipts. Neither raw messages nor command arguments
+// are evidence of a committed play, target, winner, or paid reward.
+export function journalRows(log: MatchSessionLogEntry, ctx: JournalContext): Row[] {
+  const base = {round:log.round, phase:log.phase, receiptId:log.id};
+  const payload = log.payload ?? {};
+  const players = (ids: unknown[]) => knownRefs(ids,ctx.playerLabelById);
+  const places = (ids: unknown[]) => knownRefs(ids,ctx.locationLabelById);
+  if (log.type === 'deployment_bid_paid' || log.type === 'nitocris_event_buried') {
+    const actor=players([payload.playerId])[0];
+    if (!actor) return [];
+    const row={...base,id:log.id,type:log.type,actorPlayerId:actor.id,actorLabel:actor.label};
+    const {bid,printedVp,ownVpReduction}=payload;
+    if (log.type==='deployment_bid_paid') {
+      const place=places([payload.locationId])[0];
+      return place && Number.isSafeInteger(bid) && Number(bid)>0 ? [{...row,locations:[place],category:'resource',
+        message:place.label+' · 部署竞价支付 '+bid+' 战果'}] : [];
+    }
+    if (!Number.isSafeInteger(printedVp)||!Number.isSafeInteger(ownVpReduction)||Number(printedVp)<0||Number(ownVpReduction)<0) return [];
+    return [{...row,category:'ability',message:'埋葬事件 · 印刷战果 '+printedVp+' · 自身战果减少 '+ownVpReduction}];
+  }
+  if (log.type === 'dispatch_ok' || log.type === 'reaction_counter_changed') {
+    return list(payload.tableJournal).flatMap((item,index): Row[] => {
+      if (!item || typeof item !== 'object') return [];
+      const f = item as Record<string,unknown>;
+      const kind = typeof f.kind === 'string' ? f.kind : '';
+      const verb = kinds.get(kind);
+      const actor = players([f.actor])[0];
+      if (!actor || (log.type==='reaction_counter_changed' && kind!=='reaction_counter_changed')) return [];
+      const id = log.id+':fact:'+index;
+      const identity = {...base,id,actorLabel:actor.label,actorPlayerId:actor.id};
+
+      if (kind==='true_name_revealed') {
+        return [{...identity,type:'ability_true_name_revealed',category:'ability',message:'真名解放'}];
+      }
+      if (kind==='ruler_seal_spent') {
+        const targets=players(list(f.players));
+        if (targets.length!==1) return [];
+        return [{...identity,type:'ability_ruler_seal_spent',category:'ability',targets,
+          message:'耗用 1 枚裁决者令咒 · 涉及 '+targets[0]!.label}];
+      }
+      if (kind==='reaction_counter_changed') {
+        const changes=list(f.deltas);
+        if (changes.length!==1 || !changes[0] || typeof changes[0]!=='object') return [];
+        const {player,resource,amount:delta}=changes[0] as Record<string,unknown>;
+        if (player!==actor.id || resource!=='reaction' || typeof delta!=='number' || !Number.isSafeInteger(delta) || delta===0) return [];
+        return [{...identity,type:'passive_reaction_counter_changed',category:'ability',
+          message:'【反应】 '+amount(delta)}];
+      }
+      if (!verb) return [];
+      if (kind === 'hidden') return [{...identity,type:'play_hidden',category:'action',message:verb}];
+      if (kind==='event_activation') {
+        const place=places(list(f.locations))[0];
+        if (!place || typeof f.eventName!=='string' || !f.eventName) return [];
+        return [{...identity,type:'ability_event',category:'ability',locations:[place],
+          message:'发动事件《'+f.eventName+'》 · '+place.label}];
+      }
+      if (kind==='move') {
+        const place=places(list(f.locations))[0];
+        return place ? [{...identity,type:'player_moved',category:'action',locations:[place],message:'移动至 '+place.label}] : [];
+      }
+      const privateWho=players(list(f.players))[0];
+      if (f.privateAbility==='caren_cloth') {
+        const change=list(f.deltas).find((d): d is {player:string;amount:number;resource:'power'} =>
+          !!d&&typeof d==='object'&&'player' in d&&d.player===privateWho?.id&&'resource' in d&&d.resource==='power'&&
+          'amount' in d&&typeof d.amount==='number'&&Number.isSafeInteger(d.amount)&&d.amount!==0);
+        return privateWho&&change ? [{...identity,privateOnly:true,type:'ability_resolution',category:'ability',
+          targets:[privateWho],message:'《抹大拉的圣骸布》私密结算 · '+privateWho.label+' 合计威力 '+amount(change.amount)}] : [];
+      }
+      if (f.privateAbility==='amor_love') {
+        const count=f.rulerTransferCount;
+        return privateWho&&typeof count==='number'&&Number.isSafeInteger(count)&&count>0 ?
+          [{...identity,privateOnly:true,type:'ability_resolution',category:'ability',targets:[privateWho],
+            message:'主之爱私密结算 · '+privateWho.label+'获得 '+count+' 枚裁决者令咒'}] : [];
+      }
+      if (f.privateAbility==='alice_tesla_mana') {
+        const changes=list(f.deltas).flatMap(d=>{
+          if (!d||typeof d!=='object') return [];
+          const w=d as Record<string,unknown>, player=players([w.player])[0];
+          return player&&w.resource==='mana'&&typeof w.amount==='number'&&[1,2].includes(w.amount)
+            ? [{player,amount:w.amount}] : [];
+        });
+        return changes.length ? [{...identity,privateOnly:true,type:'ability_resolution',category:'ability',
+          targets:changes.map(c=>c.player),message:'《人类神话·雷电降临》私密结算 · '+
+            changes.map(c=>c.player.label+' 魔力 '+amount(c.amount)).join('、')}] : [];
+      }
+      const sourceCard = publicFace(ctx,f.source);
+      const played = kind === 'play';
+      const name = sourceCard ? '《'+sourceCard.name+'》' : played ? '一张牌' : '能力';
+      const number = sourceCard && Number.isSafeInteger(f.abilityNumber) && Number(f.abilityNumber)>0
+        ? '（第'+f.abilityNumber+'项）' : '';
+      const result = typeof f.outcome==='string' ? outcome.get(f.outcome) : undefined;
+      const targets = players(list(f.players));
+      const affectedCards = [...new Set(list(f.cards))].flatMap(id=>publicFace(ctx,id) ?? []);
+      const locations = places(list(f.locations));
+      const lines = list(f.deltas).flatMap(d=>{
+        if (!d || typeof d !== 'object') return [];
+        const {player,amount:n,resource}=d as Record<string,unknown>;
+        const who = players([player])[0];
+        const label = resource === 'mana' ? '魔力' : resource==='command_seals' ? '令咒' : resource==='power' ? '合计威力' : resource === undefined ? '技能战果' : undefined;
+        return who && label && typeof n==='number' && Number.isSafeInteger(n) && n!==0 ? [who.label+' '+label+' '+amount(n)] : [];
+      });
+
+      if (kind==='resolution') {
+        const closedIds=new Set(list(f.cards));
+        const named=new Set<string>();
+        for (const value of list(f.closedCards)) {
+          if (!value || typeof value!=='object') continue;
+          const {instanceId,cardName}=value as Record<string,unknown>;
+          if (typeof instanceId!=='string' || !closedIds.has(instanceId) || named.has(instanceId) ||
+              typeof cardName!=='string' || !cardName || cardName.length>128 || /[\u0000-\u001f\u007f-\u009f]/.test(cardName)) continue;
+          named.add(instanceId);
+          lines.push('关闭《'+cardName+'》');
+        }
+      }
+
+      const defeated = players(list(f.defeatedPlayers)).map(p=>p.label);
+      if (defeated.length) lines.push(defeated.join('、')+' 受到效果败北');
+      const zeroed=players(list(f.zeroedPlayers)).map(p=>p.label);
+      if (zeroed.length) lines.push('全然降服 · '+zeroed.join('、')+' 合计威力降至 0');
+      const transfers=f.rulerTransferCount;
+      if (typeof transfers==='number'&&Number.isSafeInteger(transfers)&&transfers>0)
+        lines.push('主之爱 · 已转移 '+transfers+' 枚裁决者令咒');
+      const details = [...targets,...locations].map(x=>x.label).concat(affectedCards.map(c=>'《'+c.name+'》'));
+      const message = [verb+name+number, details.length ? '涉及 '+details.join('、') : '', f.outcome==='no_change' && lines.length ? '' : result,...lines].filter(Boolean).join(' · ');
+      return [{...identity, message, sourceCard, targets, locations, affectedCards,
+        settledNodes:list(f.nodes).filter((v):v is string=>typeof v==='string'),
+        type:played ? 'play_public' : kind==='passive' || kind==='trigger' ? 'passive_triggered' : 'ability_'+kind,
+        category:played ? 'action' : f.outcome==='blocked' || f.outcome==='partial' ? 'exception' : 'ability'}];
+    });
+  }
+  if (log.type === 'battle_resolved') {
+    const battle=journalBattle(log,{players:ctx.playerLabelById,locations:ctx.locationLabelById});
+    if (!battle) return [];
+    return [
+      ...(battle.powers ? [{...base,id:log.id+':power',type:'battle_power',category:'battle' as const,locations:[battle.place],
+        message:battle.place.label+' · 战力对比 · '+battle.powers}] : []),
+      ...(battle.winning ? [{...base,id:log.id,type:log.type,category:'battle' as const,targets:battle.winners,locations:[battle.place],
+        message:battle.place.label+' · '+battle.winning}] : []),
+    ];
+  }
+  if (log.type!=='battle_scored' && log.type!=='recon_reward_scored') return [];
+  return journalAwardRows(log,{players:ctx.playerLabelById,locations:ctx.locationLabelById}).map((row,index)=>({
+    ...base,id:log.id+':award:'+index,type:log.type,category:'battle',actorLabel:row.who.label,actorPlayerId:row.who.id,
+    message:row.place.label+' · '+row.heading+' '+row.text,locations:[row.place],award:row.amount,
+  }));
+}
+
+// Only disjoint public reason groups, never a global or nominal VP delta.
+type SpecialAward={label:string;value:number};
+export type JournalAward={win:number;place:number;special:SpecialAward[]};
+export function journalAwards(log:MatchSessionLogEntry) {
+  const payload = log.payload ?? {};
+  const recon=log.type==='recon_reward_scored';
+  const paid = new Map<string,JournalAward>();
+  const add = (player: unknown, key: 'win'|'place', n: unknown) => {
+    if (typeof player!=='string' || typeof n!=='number' || !Number.isSafeInteger(n) || n<=0) return;
+    const row = paid.get(player) ?? {win:0,place:0,special:[]};
+    row[key]+=n;
+    paid.set(player,row);
+  };
+  for (const award of locationAwards(log)) add(award.id,'place',award.amount);
+  if (!recon && log.type==='battle_scored') for (const win of list(payload.winAwards)) {
+    if (!win || typeof win !== 'object') continue;
+    const entry = win as Record<string, unknown>;
+    add(entry.playerId,'win',entry.amount);
+  }
+  const specialLabels=new Map([
+    ['event.witch_on_the_holy_night.sleep_not_laugh.individual_event_vp','事件个体加分'],
+    ['event.midsummer.vast_ocean.sole_winner_bonus','广阔海洋独胜加分'],
+    ['nitocris.egyptian_magic','埋葬事件扣分'],
+  ]);
+  function specials(raw:unknown, isRecon:boolean) {
+    if (typeof raw!=='object' || !raw) return;
+    const {playerId,reasons}=raw as Record<string,unknown>;
+    if (typeof playerId!=='string') return;
+    for(const entry of list(reasons)) {
+      if (typeof entry!=='object' || !entry) continue;
+      const {source,label,value}=entry as Record<string,unknown>;
+      if (source!==(isRecon?'recon_vp':'battle_vp') || typeof label!=='string' ||
+          typeof value!=='number' || !Number.isSafeInteger(value) || (label==='nitocris.egyptian_magic' ? value>=0 : value<=0)) continue;
+      const name=isRecon ? label==='akasha.s3.recon' ? '神职特权' : undefined : specialLabels.get(label);
+      if (!name) continue;
+      const row=paid.get(playerId)??{win:0,place:0,special:[]};
+      row.special.push({label:name,value});
+      paid.set(playerId,row);
+    }
+  }
+  if (recon) specials(payload,true);
+  else if (log.type==='battle_scored') for(const raw of list(payload.specialAwards)) specials(raw,false);
+  return paid;
+}
+
+function journalAwardTitle(recon:boolean, paid:JournalAward) {
+  return paid.special.length ? '已列战果合计' : recon ? '基础侦察' : '胜利与地点战果';
+}
+
+function journalAwardText(log:MatchSessionLogEntry, id:string, paid:JournalAward) {
+  const total=paid.win+paid.place+paid.special.reduce((sum,r)=>sum+r.value,0);
+  const details=journalAwardDetails(log,id,paid);
+  return amount(total)+' 战果'+(details.length && (log.type!=='recon_reward_scored' || paid.special.length) ? '（'+details.join('、')+'）' : '');
+}
+
+export function journalAwardDetails(log:MatchSessionLogEntry, id:string, paid:JournalAward) {
+  const place=log.payload?.battlefieldId;
+  const special=paid.special.map(r=>r.label+' '+amount(r.value));
+  const parts=paid.win ? ['胜利 +'+paid.win] : [];
+  if (log.type==='recon_reward_scored') {
+    if (paid.place) parts.push('侦察 +'+paid.place);
+    return [...parts,...special];
+  }
+  if (!paid.place || typeof place!=='string' || !Array.isArray(log.payload?.scoringBreakdown)) return [...parts,...special];
+  const reasons=log.payload.scoringBreakdown.filter(r=>r?.playerId===id&&Array.isArray(r.reasons)).flatMap(r=>r.reasons);
+  for (const [key,title] of [['competition','竞争'],['location','地点']]) {
+    const n=reasons.reduce((sum,r)=>r?.source===key+'_vp'&&r.label===place+'.'+key&&Number.isSafeInteger(r.value)&&r.value>0?sum+r.value:sum,0);
+    if (n) parts.push(title+' +'+n);
+  }
+  return [...parts,...special];
+}
+
+export function journalBattle(log:MatchSessionLogEntry,labels:{players:JournalContext['playerLabelById'];locations:JournalContext['locationLabelById']}) {
+  const p=log.payload??{};
+  const place=knownRefs([p.battlefieldId],labels.locations)[0];
+  if (log.type!=='battle_resolved' || !place || place.id==='recon') return;
+  const rawWinners=list(p.winnerPlayerIds);
+  const winners=knownRefs(rawWinners,labels.players);
+  const winning=winners.length && winners.length===rawWinners.length ? winners.map(w=>w.label).join('、')+
+    (winners.length>1?' 共同获胜':' 获胜') : undefined;
+  const powers=(Array.isArray(p.participantBreakdowns)?p.participantBreakdowns:[]).flatMap(part=>{
+    const actor=labels.players.get(part?.playerId);
+    if(!actor||!Number.isFinite(part.effectivePower))return [];
+    const parts=Number.isFinite(part.basePower)&&Number.isFinite(part.totalModifier)&&part.totalModifier!==0
+      ? part.basePower+(part.totalModifier>0?' +':' ')+part.totalModifier+' → ' : '';
+    return [actor+' '+parts+part.effectivePower];
+  });
+  return {place,winners,winning,powers:powers.join('　/　')};
+}
+
+export function journalAwardRows(log:MatchSessionLogEntry, labels:{players:JournalContext['playerLabelById'];locations:JournalContext['locationLabelById']}) {
+  const place=knownRefs([log.type==='recon_reward_scored'?'recon':log.payload?.battlefieldId],labels.locations)[0];
+  if (!place || (place.id==='recon')!==(log.type==='recon_reward_scored')) return [];
+  return [...journalAwards(log)].flatMap(([id,parts])=>{
+    const who=knownRefs([id],labels.players)[0];
+    if (!who) return [];
+    return [{who,place,heading:journalAwardTitle(place.id==='recon',parts),text:journalAwardText(log,id,parts),
+      amount:parts.win+parts.place+parts.special.reduce((sum,r)=>sum+r.value,0)}];
+  });
+}
+
+export function publicBoardEvent(log:MatchSessionLogEntry, match?:Pick<MatchClientState,'round'|'currentEventPlacements'|'currentSituation'>) {
+  if (log.type!=='event_placed' && log.type!=='event_revealed') return;
+  const p=log.payload??{};
+  const placement=(p.publicPlacement??p.placement) as {eventCardId?:unknown; locationId?:unknown; victoryPoints?:unknown; visibility?:{scope?:unknown}}|undefined;
+  if (placement?.visibility?.scope!=='public' || typeof placement.locationId!=='string' ||
+      (typeof placement.eventCardId!=='string' && typeof p.publicEventName!=='string')) return;
+  const place=placement.locationId;
+  const definition=placement.eventCardId;
+  const source=match?.currentSituation;
+  const bonus=typeof p.publicExtraName==='string' ? p.publicExtraName :
+    source && log.round===match?.round && source.id===p.extraSituationId ? source.name : undefined;
+  const extra=bonus ? '《'+bonus+'》增翻' : undefined;
+  const faces=(log.round===match?.round ? match?.currentEventPlacements??[] : []).filter(face=>face.visibility==='public' &&
+    face.locationId===place && face.definitionId===definition);
+  const face=faces[0];
+  const visible=face?.visibility==='public' ? face : undefined;
+  const name=typeof p.publicEventName==='string' ? p.publicEventName : visible?.name;
+  if (!name || name===definition) return {place};
+  const vp=placement.victoryPoints ?? (faces.every(f=>f.visibility==='public'&&f.poolVp===visible?.poolVp) ? visible?.poolVp : undefined);
+  const reward=typeof vp==='number' && Number.isSafeInteger(vp) && vp>=0 ? ' · 奖池 '+vp+' 战果' : '';
+  return {place,face:visible,text:'《'+name+'》'+reward,extra};
+}
+
+type Situation = MatchClientState['currentSituation'];
+export function situationEffects(s:Situation) {
+  return s?.effects.filter(e=>e.sourceId===s.id && e.status!=='pending').map(e=>e.label) ?? [];
+}
+export function settledSituation(before:Situation,after:Situation) {
+  if (!before || before.id!==after?.id) return [];
+  const pending=new Set(before.effects.filter(e=>e.sourceId===before.id && e.status==='pending').map(e=>e.id));
+  return after.effects.filter(e=>e.sourceId===after.id && e.status==='resolved' && pending.has(e.id)).map(e=>e.label);
+}
+
+export function journalTurn(match: MatchClientState, ctx: JournalContext): string | undefined {
+  if (match.outcome || !['action','battle'].includes(match.phase)) return;
+  const chain = match.view.activeChain;
+  const node = chain?.nodes.find(n=>n.nodeId===chain.resolvingNodeId);
+  const phase = match.phase==='battle' ? '战斗' : '行动';
+  if (node && (node.status==='waiting' || node.status==='resolving')) {
+    const actor = node.actorPlayerId && ctx.playerLabelById.get(node.actorPlayerId);
+    const face = publicFace(ctx,node.kind==='response' ? node.responseCardInstanceId : node.sourceCardInstanceId);
+    const action = node.status==='waiting' ? node.kind==='response' ? '正在决定是否响应' : '正在选择' : '正在结算';
+    return phase+' · '+(actor ?? '')+action+(face ? '《'+face.name+'》' : '');
+  }
+  const window=match.interactionWindows?.find(w=>w.kind==='response' || w.kind==='target' || w.kind==='mode');
+  if (window) {
+    const player=ctx.playerLabelById.get(window.controllerId);
+    const face=window.kind==='response' ? undefined : publicFace(ctx,window.sourceCardInstanceId);
+    if (player) return phase+' · '+player+(window.kind==='response' ? '正在决定是否响应' : '正在选择')+(face ? '《'+face.name+'》' : '');
+  }
+  if (match.view.waitingLabel || match.pendingReveal) return;
+  const label = ctx.playerLabelById.get(match.priorityPlayerId);
+  return label ? phase+' · '+label+(match.phase==='battle' ? ' 正在决定是否发动能力' : ' 正在选择行动') : undefined;
+}
+
+export function journalSpeech(rows: readonly Row[]) {
+  return rows.filter(r=>r.receiptId&&!r.privateOnly).map(r=>[r.actorLabel,r.message].filter(Boolean).join(' ')).join(' → ');
+}

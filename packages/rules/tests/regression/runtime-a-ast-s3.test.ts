@@ -214,3 +214,78 @@ describe('A-AST-S3-01: Astolfo S3 Casseur de Logistille (close same-location ski
     expect(state.players[1]!.mana).toBe(3);
   });
 });
+
+
+describe('J03: committed Astolfo S3 close receipts', () => {
+  it.each([
+    { path: 'no volunteers available', mana: [5, 0, 0], payments: [] },
+    { path: 'two volunteer payments', mana: [2, 3, 3], payments: ['p2', 'p3'] },
+  ] as const)('records only the public card actually closed: $path', ({ mana, payments }) => {
+    const { session, state } = setup(mana[0], mana[1], mana[2]);
+    const room = rules.createMatchRoom({ roomId: 'j03-close', hostClientId: 'j03-host', eventPoolId: session.eventPoolId });
+    room.session = session;
+    room.status = 'running';
+    room.joinRoom({ clientId: 'j03-spectator', displayName: 'Spectator', role: 'spectator' });
+    const hiddenUnchosen = 'j03-unselected-hidden-skill';
+    const visibleUnchosen = 'j03-unselected-public-skill';
+    const chosen = 'c-p2-skill';
+    const source = 'c-ast-s3';
+    for (const [instanceId, faceDown] of [[hiddenUnchosen, true], [visibleUnchosen, false]] as const) {
+      state.cards.push({
+        instanceId, definitionId: 'fixture.opp.skill.cost4',
+        ownerPlayerId: 'p2', controllerPlayerId: 'p2', zone: 'attack_area',
+        visibility: faceDown ? { scope: 'owner_only', ownerPlayerId: 'p2' } : { scope: 'public' },
+      });
+      state.abilityRuntime!.cardState[instanceId] = { active: true, faceDown, playedRound: 1 };
+    }
+    const journal = () => session.projectToClientState('p4').logs.flatMap(log =>
+      Array.isArray(log.payload?.tableJournal) ? log.payload.tableJournal : []);
+    const actualClose = () => journal().filter(row => row.kind === 'resolution' && row.source === source && row.cards?.includes(chosen));
+
+    expect(session.dispatchPlayerAction('p1', { type: 'activate_ability', cardInstanceId: source, abilityId: astS3AbilityId }).ok).toBe(true);
+    const target = state.abilityRuntime!.pendingDecision!;
+    expect(target.candidates).toContain(chosen);
+    expect(target.candidates).toContain(visibleUnchosen);
+    expect(target.candidates).not.toContain(hiddenUnchosen);
+    expect(actualClose()).toHaveLength(0);
+    expect(session.dispatchPlayerAction('p1', { type: 'choose_target', decisionId: target.id, selectedIds: [chosen] }).ok).toBe(true);
+    const privateDecisionIds: string[] = [];
+    for (const helper of payments) {
+      expect(actualClose()).toHaveLength(0);
+      const decision = state.abilityRuntime!.pendingDecision!;
+      expect(decision.controllerId).toBe(helper);
+      privateDecisionIds.push(decision.id);
+      expect(session.dispatchPlayerAction(helper, { type: 'choose_target', decisionId: decision.id, selectedIds: ['pay_1'] }).ok).toBe(true);
+    }
+    expect(state.abilityRuntime!.cardState[chosen]?.active).toBe(false);
+    expect(state.abilityRuntime!.cardState[visibleUnchosen]?.active).toBe(true);
+    expect(state.abilityRuntime!.cardState[hiddenUnchosen]?.active).toBe(true);
+    expect(actualClose()).toEqual([expect.objectContaining({
+      actor: 'p1', cards: [chosen],
+    })]);
+
+    // A parent/child chain may carry the same outcome, but settlement has a single board fact.
+    expect(state.abilityRuntime!.events.filter(event => event.type === 'opponent_card_closed' &&
+      event.sourceCardId === source && event.cardInstanceId === chosen)).toHaveLength(1);
+    for (const projected of [session.projectToClientState('p4'), room.getProjection('j03-spectator').match!]) {
+      const shared = JSON.stringify([projected.logs, projected.recentVisualEvents]);
+      for (const secret of [hiddenUnchosen, visibleUnchosen, ...privateDecisionIds, 'pay_1', 'selectedIds', 'candidates']) {
+        expect(shared).not.toContain(secret);
+      }
+      const matchingVisual = projected.recentVisualEvents.filter(event =>
+        (event.kind === 'chain_node_updated' && event.publicAbilityNumber !== undefined || event.kind === 'skill_effect_feedback') &&
+        event.effectOutcome === 'applied' && event.targetCardInstanceIds?.includes(chosen));
+      expect(matchingVisual, JSON.stringify(matchingVisual)).toHaveLength(1);
+      expect(matchingVisual[0]?.targetCardInstanceIds).toEqual([chosen]);
+      if (payments.length) {
+        expect(matchingVisual[0]).not.toHaveProperty('chainId');
+        expect(matchingVisual[0]).not.toHaveProperty('nodeId');
+      }
+
+      const rows = projected.logs.flatMap(log => Array.isArray(log.payload?.tableJournal) ? log.payload.tableJournal : []);
+      expect(rows).toContainEqual(expect.objectContaining({
+        actor: 'p1', source, cards: [chosen], closedCards: [{ instanceId: chosen, cardName: '对手4费技能' }],
+      }));
+    }
+  });
+});

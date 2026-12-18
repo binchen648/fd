@@ -4,8 +4,8 @@ import type { ProjectedVisualEvent } from '@fd/rules/match-session';
 import type { ClientAvailableAction, InspectableCard } from '../../state/playtest-fixture-loader';
 import './table-ascension.css';
 
-type Status = 'locked' | 'unlocked' | 'ready' | 'used';
-const labels: Record<Status, string> = { locked:'未解锁', unlocked:'已解锁', ready:'可发动', used:'已使用' };
+type Status = 'unlocked' | 'ready' | 'used';
+const labels: Record<Status, string> = { unlocked:'已解锁', ready:'可发动', used:'已使用' };
 
 function usageKeys(card: InspectableCard) {
   const hits = (card.abilityUsageStates ?? []).filter(a => a.state === 'used_this_round' || a.state === 'exhausted_for_match')
@@ -29,11 +29,9 @@ export function TableAscensionSlot({cards, actions, inspect}: {
   actions: readonly ClientAvailableAction[];
   inspect: (card: InspectableCard) => void;
 }) {
-  const visible = cards.filter(card => !isHiddenSecretCard(card));
+  const visible = cards.filter(card => card.masterSkillKind === 'ascension' && !isHiddenSecretCard(card));
+  if (!visible.length) return null;
   return <div className="table-ascension-slot" aria-label="御主升华">
-    {!visible.length && <span className="table-ascension-token" data-ascension-status="locked">
-      <i aria-hidden="true">◇</i> 升华 <small>{labels.locked}</small>
-    </span>}
     {visible.map(card => {
       const status = ascensionStatus(card, actions);
       return <button className="table-ascension-token" key={card.instanceId} type="button" data-ascension-status={status}

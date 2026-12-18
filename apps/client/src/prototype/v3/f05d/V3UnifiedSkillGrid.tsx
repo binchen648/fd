@@ -41,7 +41,7 @@ export type SkillFilterTab = 'all' | 'servant' | 'master';
 
 interface UnifiedSkillEntry {
   card: InspectableCard;
-  group: 'servant' | 'master';
+  group: 'servant' | 'master' | 'unclassified';
   meta: F05DSkillDisplayMeta;
   actionNotes: string[];
 }
@@ -120,6 +120,7 @@ export function V3UnifiedSkillGrid({
   masterImageUrl,
   servantSkills,
   masterSkills,
+  unclassifiedSkills,
   masterAttackCards,
   availableActions,
   isSpectator,
@@ -142,6 +143,7 @@ export function V3UnifiedSkillGrid({
   masterImageUrl?: string;
   servantSkills: readonly InspectableCard[];
   masterSkills: readonly InspectableCard[];
+  unclassifiedSkills?: readonly InspectableCard[];
   masterAttackCards: readonly InspectableCard[];
   availableActions: readonly ClientAvailableAction[];
   /** Kept optional for backward compatibility with callers; NOT used for frontend rule inference. */
@@ -331,7 +333,8 @@ export function V3UnifiedSkillGrid({
   const entries = useMemo<UnifiedSkillEntry[]>(() => {
     const seen = new Set<string>();
     const list: UnifiedSkillEntry[] = [];
-    const pushEntry = (card: InspectableCard, group: 'servant' | 'master') => {
+    const masterIds = new Set([...masterSkills, ...masterAttackCards].map(card => card.instanceId));
+    const pushEntry = (card: InspectableCard, group: UnifiedSkillEntry['group']) => {
       if (seen.has(card.instanceId)) return;
       seen.add(card.instanceId);
       const cid = card.instanceId;
@@ -355,9 +358,10 @@ export function V3UnifiedSkillGrid({
         ? { ...meta, availabilityStatusZh: [status, ...playRestrictions].join('；') }
         : meta });
     };
-    for (const card of servantSkills) pushEntry(card, 'servant');
+    for (const card of servantSkills) if (!masterIds.has(card.instanceId)) pushEntry(card, 'servant');
     for (const card of masterAttackCards) pushEntry(card, 'master');
     for (const card of masterSkills) pushEntry(card, 'master');
+    for (const card of unclassifiedSkills ?? []) pushEntry(card, 'unclassified');
     return list;
   }, [
     availableActions,
@@ -370,6 +374,7 @@ export function V3UnifiedSkillGrid({
     tacticalActivationCardIds,
     selectedTargetIds,
     servantSkills,
+    unclassifiedSkills,
   ]);
 
   // Master pill native legal actions (associated without fabricating fake standalone cards)

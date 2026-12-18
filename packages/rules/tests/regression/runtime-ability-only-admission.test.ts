@@ -118,3 +118,25 @@ describe('explicit ability-only source admission',()=>{
   expect(()=>restoreMatchSession(tampered)).toThrow();
  });
 });
+
+it('J05 projects the committed Xiang Yu battle-end Reaction decay without exposing the skill instance',()=>{
+ const {session,state,source,actor}=setup('servant.xiangyu.skill.sc-xiangyu-1');
+ state.cards=[source];
+ state.round.activePhase='battle';
+ setReactionCounterValue(state,actor.id,'xiangyu.reaction',5);
+ const n=state.abilityRuntime!.events.length;
+ (session as unknown as {resolveBattlePhase():void}).resolveBattlePhase();
+ const ended=state.abilityRuntime!.events.slice(n);
+ expect(reactionCounterValue(state,actor.id,'xiangyu.reaction')).toBe(2);
+ expect(ended.filter(e=>e.type==='reaction_counter_halved_after_battle')).toMatchObject([
+   {playerId:actor.id,before:5,after:2,delta:-3},
+ ]);
+
+ const projection=session.projectToClientState('spectator:j05');
+ const rows=projection.logs.flatMap(l=>l.payload?.tableJournal as Record<string,unknown>[]??[])
+   .filter(f=>f.kind==='reaction_counter_changed');
+ expect(rows).toEqual([{kind:'reaction_counter_changed',actor:actor.id,deltas:[{player:actor.id,resource:'reaction',amount:-3}]}]);
+ expect(projection.recentVisualEvents.filter(e=>String(e.kind)==='reaction_counter_changed')).toMatchObject([
+   {kind:'reaction_counter_changed',actorPlayerId:actor.id,targetPlayerIds:[actor.id],delta:-3},
+ ]);
+});
