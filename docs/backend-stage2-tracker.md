@@ -67,3 +67,86 @@
 - 18 项失败中，已登记的 CHM 资产缺失是金时 1、御主 1、从者 2，其余 14 项均为 2A-3 展示／投影回归。干净 `7008dd28` 对照：局势 13/13、工房 9/9。
 - 最小修复：公开局势播放恢复完整规则原文，实际到账仍只读权威回执；工房旧记录保留给内部历史、占位推导和签档。旧记录滚出最近窗口后，公开历史只回填经投影的公开权威回执，保留同一凭证 ID，不带旧载荷。新增签档后三端回填回归（先红后绿），既有断言不变。
 - 修复后：局势 13/13、工房 9/9、J02 13/13，共 35/35（17.856 秒）；前端 phase-beats 9/9、journal-receipts 17/17，共 26/26（5.817 秒）。tsc 退出 0（3.233 秒），快测 135/135（40.599 秒），分层 488/488（23 快、462 慢、3 资产，无遗漏或重叠，3.049 秒）。黄金 `20260906,20260916,20260919`，3 个进程，3/3 完赛且门禁通过、0 违例（84.907 秒墙钟）。按约仅以定向复跑关闭 14 条回归，未重跑 `test:full`；不将前次全量写作全绿。
+## 2C 批 01：同场／幻影／移动部署／地利
+
+- 工作分支从 `4da4ee77` 切出。核对阶段 1 矩阵原始 CSV 的 822 行：主批 01 共 69 行，其中 68 张的定义可追溯到正式角色卡组；两仪式《死・紧握》是已编译支持定义，御主未获正式初始池准入，未计入 68。全域 65 个 P01 标记中有 8 个主批 01、另 13 个交叉字段显式包含 01；卡莲 S2、韦伯《事件簿》等显式点名条目只审其同地点切面，不扩大到主批其他效果。
+- 静态核验按四种语义区分：实体同地点、合并战场、已冻结参战者、本人选择的作用地点。“查到 handler／套件”不等同于四象限逐卡全过。代表性未闭合：共用移动模板已有成功/锁定/撤销凭证，但每个角色版本的真局与签档覆盖不齐；混合成因与跨地点复合能力不能用通用夹具自动转绿。
+- 已红转绿的 8 张：安哥拉曼纽 S3、德雷克 S2（幻影不是空场，另验真正空场）；梅尔特莉莉丝 S1（吸收资格复用已有的分组战场对手选择）；卡莲 S2（同地点对手含幻影，VP 减半/转换各一次）；尤瑞艾莉 S3（公开展示的同地点候选含幻影，私选仍隔离）；韦伯《埃尔梅罗二世事件簿》（经支付和阶段边界，按实际同地点只弃一次）；爱迪生 S2（工房触发的实得及实扣魔力补权威回执，满蓝/抑制不伪造，关牌后的来源仍按现有权限）；列奥尼达 S3《殿军的矜持》（本回合已移动进入的对手离开后仍满足方阵；真实移动记录与部署分开，签档后不泄露内部移动证据）。
+- 保留原状：已定与未定 R01–R07 不在本小批另行改动；酒吞 S1 只遇幻影时费用/收益的具体地点，荒耶/机龙娘对分居幻影到底限制或移动哪个棋子，尤瑞艾莉 S2 源及付费者双地点费用范围，海伦娜 S3 持续禁暗置、安娜斯塔西娅 S2 被动与交战双路径，无足够原印/覆盖则列待核。前述四象限未闭合者不记作已通过。未找到需清理的字面 `BLOCKED_RUNTIME` / `NOT_VERIFIED`；不把内容展示状态 `HOST_ADJUDICATED` 擅改成运行结论。
+
+- 首轮 62 个定向文件，413/413，通过后停止刚启动的旧候选种子队列。最终加入方阵后，`tsc` 退出 0（9.195 秒），13 个受影响文件 97/97（48.532 秒），`test:fast` 136/136（42.996 秒）；分层 493/493（23 快、467 慢、3 资产，0 遗漏/重叠）。5 个新增定向文件按现有动态分层规则归慢，无需改分层脚本。既有断言无差异，J01 文件仅扩展导入并追加测试。
+- 三进程黄金 `20260906,20260916,20260919` 与新种子 `76184603,30350361,50894722`，6/6 完整完赛、6/6 过门禁、0 违例、0 基建错误，墙钟 179.700 秒。未运行 `test:full`。本轮已签收 8 张缺陷转绿与 68 张静态盘点；未签整批四象限全绿，不将种子覆盖视为逐卡全绿。
+
+<details>
+<summary>主批 01 正式池 68 张：按矩阵原顺序列出名称和运行定义</summary>
+
+- 驰骋天际星之枪尖 · 阿喀琉斯 (`servant.achilles.skill.sc-achilles-3`)
+- 米切尔·罗亚·巴尔丹姆杨 · 阿卡夏之蛇 (`master.akasha.skill.s3`)
+- 破却宣言 · 阿斯托尔福 (`servant.astolfo.skill.sc-astolfo-3`)
+- 一碰就倒！ · 阿斯托尔福 (`servant.astolfo.skill.sc-astolfo-2`)
+- 战斗续行（Lancer Class） · 埃列什基伽勒 (`servant.ereshkigal.skill.sc-ereshkigal-1`)
+- 幻影爱丽丝 · 爱丽丝 (`master.alice.skill.s2`)
+- 女王城堡 · 爱丽丝 (`master.alice.skill.ascension`)
+- 赛博幽灵 · 爱丽丝 (`master.alice.skill.s1`)
+- 左齿啮咬&右齿啮咬 · 安格拉·曼纽 (`servant.angra.skill.sc-angra-3`)
+- 魔性束缚 · 巴格斯特 (`servant.barghest.skill.sc-barghest-1`)
+- 鬼种之魔 · 巴御前 (`servant.tomoe.skill.sc-tomoe-2`)
+- 真言·圣观世音菩萨 · 巴御前 (`servant.tomoe.skill.sc-tomoe-3`)
+- 无可逃脱死亡钩爪 · 豹人 (`servant.jaguarman.skill.sc-jaguarman-3`)
+- 战斗续行 · 豹人 (`servant.jaguarman.skill.sc-jaguarman-1`)
+- 战斗续行 · 布拉达曼特 (`servant.bradamante.skill.sc-bradamante-1`)
+- 战斗续行 · 布伦希尔德 (`servant.brynhildr.skill.sc-brynhildr-1`)
+- 老相识 · 达尼克·普雷斯通 (`master.darnic.skill.ascension`)
+- 领地 · 达尼克·普雷斯通 (`master.darnic.skill.s1`)
+- 可敬的狙击手 · 丹·布拉克莫尔 (`master.dan.skill.s1`)
+- 荣誉 · 丹·布拉克莫尔 (`master.dan.skill.s1a`)
+- 战斗续行 · 迪卢木多·奥迪那 (`servant.diarmuid.skill.sc-diarmuid-3`)
+- 战斗续行 · 恩齐都 (`servant.enkidu.skill.sc-enkidu-3`)
+- 神经机械学 · 菲奥蕾·弗尔维吉 (`master.fiore.skill.s5`)
+- 瘫痪 · 菲奥蕾·弗尔维吉 (`master.fiore.skill.s2`)
+- 护国鬼将 · 弗拉德三世 (`servant.vlad.skill.sc-vlad-1`)
+- 战斗续行 · 弗拉德三世 (`servant.vlad.skill.sc-vlad-3`)
+- 暴风雨的航海家 · 弗朗西斯·德雷克 (`servant.drake.skill.sc-drake-3`)
+- 黄金鹿与暴风夜 · 弗朗西斯·德雷克 (`servant.drake.skill.sc-drake-2`)
+- 二天一流·双华 · 宫本武藏 (`card.x-musashi-twin-flowers`)
+- 静谧之舞 · 哈桑·萨巴赫(静谧) (`servant.hassanser.skill.sc-hassanser-3`)
+- 妄想毒身 · 哈桑·萨巴赫(静谧) (`servant.hassanser.skill.sc-hassanser-2`)
+- 矛盾螺旋 · 荒耶宗莲 (`master.araya.skill.ascension`)
+- 三重结界 · 荒耶宗莲 (`master.araya.skill.s1`)
+- 火箭飞拳 · 机械伊丽亲 (`servant.mechaeli.skill.sc-mechaeli-1`)
+- 巴比伦之门 · 吉尔伽美什 (`servant.gil.skill.sc-gil-2`)
+- 持爱却枯，无恋也 · 伽摩 (`servant.kama.skill.sc-kama-1`)
+- 五百年的执着 · 间桐脏砚 (`master.zouken.skill.s4`)
+- 援护射击 · 久宇舞弥 (`master.maiya.deck.support-shot`)
+- 放荡之宴 · 酒吞童子 (`servant.shuten.skill.sc-shuten-1`)
+- 抹大拉的圣骸布 · 卡莲·奥尔黛西亚 (`master.caren.skill.s3`)
+- 巴格达电池 · 考列斯·千界树 (`master.caules-yggdmillennia.skill.s2`)
+- 绞首刑之雷 · 考列斯·千界树 (`master.caules-yggdmillennia.skill.s3`)
+- 倨傲 · 肯尼斯·阿其波卢德 (`master.kayneth.skill.pride`)
+- 战斗续行 · 库·丘林 (`servant.cu.skill.sc-cu-2`)
+- 无貌之王 · 罗宾汉 (`servant.robin.skill.sc-robin-2`)
+- 梅尔特病毒 · 梅尔特莉莉丝 (`servant.meltryllis.skill.sc-meltryllis-1`)
+- 骑英之缰绳 · 美杜莎 (`servant.medusa.skill.sc-medusa-np`)
+- 石化之魔眼 · 美杜莎 (`servant.medusa.skill.sc-medusa-2`)
+- 人类神话·雷电降临 · 尼古拉·特斯拉 (`servant.tesla.skill.sc-tesla-3`)
+- 巨鲨 · 尼禄·卡欧斯 (`master.chaos.skill.s8`)
+- 恐惧 · 尼禄·卡欧斯 (`master.chaos.skill.s9`)
+- 猎手 · 尼禄·卡欧斯 (`master.chaos.skill.s2`)
+- 破浪 · 尼禄·卡欧斯 (`master.chaos.skill.s12`)
+- 哨兵 · 尼禄·卡欧斯 (`master.chaos.skill.s10`)
+- 原始 · 尼禄·卡欧斯 (`master.chaos.skill.s15`)
+- 冥府神的伟业 · 尼托克丽丝 (`servant.nitocris.skill.sc-nitocris-1`)
+- 歪曲之魔眼 · 浅上藤乃 (`master.fujino.skill.s3`)
+- 死亡满溢的魔境之门 · 斯卡哈 (`servant.scathach.skill.sc-scathach-3`)
+- 身体论 · 斯堪的纳维亚·佩佩隆奇诺 (`master.peperoncino.skill.s1b`)
+- 第一太阳纪 · 泰兹卡特里波卡 (`servant.tezcat.skill.sc-tezcat-3`)
+- 战斗续行 · 堂吉诃德 (`servant.donquixote.skill.sc-donquixote-3`)
+- 大量生产 · 托马斯·爱迪生 (`servant.edison.skill.sc-edison-2`)
+- 天鹅礼装 · 瓦尔基里 (`servant.valkyrie.skill.sc-valkyrie-2`)
+- 战斗续行 · 武藏坊弁庆 (`servant.benkei.skill.sc-benkei-1`)
+- 女神的神核（Divine Core） · 尤瑞艾莉 (`card.x-divine-core`)
+- 战斗续行 · 长尾景虎 (`servant.kagetora.skill.sc-kagetora-3`)
+- 战斗续行 · 紫苑·艾尔特纳姆 (`master.sion.skill.new-chaldea.battle-continuation`)
+- 阵地作成 EX · 紫苑·艾尔特纳姆 (`master.sion.skill.s9`)
+
+</details>

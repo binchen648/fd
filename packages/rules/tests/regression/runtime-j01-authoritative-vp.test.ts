@@ -4,7 +4,7 @@ import type { AbilityCommand } from '../../src/ability/types';
 import { getLegalActions } from '../../src/ability/interpreter';
 import { commitObservedAbilityVictoryPoints,settleDefinitionResourceAuditEvents } from '../../src/ability/definition-resource-binding-capability';
 import { committedResourceEffect } from '../../src/projection/committed-resource-effect';
-import { MatchSession } from '../../src/match-session';
+import { MatchSession, restoreMatchSession } from '../../src/match-session';
 
 function setup(roles:string[],secondMaster='master.bazett') {
   const extras=Object.entries(pack.rules.decks).filter(([id,d])=>d.length===12&&!roles.includes(id))
@@ -109,4 +109,33 @@ it('J01: crossing 2 to 1 mana retires Caren media before the next committed gain
   expect(r.events.filter(e=>e.type==='definition_skill_removed_on_first_mana_crossing')).toHaveLength(1);
   expect(s.cards.find(c=>c.ownerPlayerId==='p2'&&c.definitionId==='master.caren.skill.s2')?.zone).toBe('removed_from_game');
   expect([score(m,'p1').vp,score(m,'p2').vp,score(m,'p2').mana]).toEqual([11,9,1]);
+});
+
+it('2C P01: Caren counts an exact-location Alice phantom as one opponent for actual servant VP',()=>{
+  const m=setup(['servant.hassan','servant.medusa','servant.leonidas'],'master.caren');
+  const s=m.state, alice=score(m,'p1'), caren=score(m,'p2');
+  caren.locationId='shinto';
+  Object.assign(s.round,{roundNumber:2,activePhase:'advance',prioritySeat:alice.seat});
+  const phantomSource=s.cards.find(c=>c.ownerPlayerId===alice.id && c.definitionId==='master.alice.skill.s1')!;
+  send(m,alice.id,{type:'activate_ability',cardInstanceId:phantomSource.instanceId,abilityId:'alice.s1.deploy'});
+  const pending=s.abilityRuntime!.pendingDecision!;
+  expect(pending.candidates).toContain('shinto');
+  send(m,alice.id,{type:'choose_target',decisionId:pending.id,selectedIds:['shinto']});
+  expect(alice.locationId).toBe('miyama_town');
+  expect(m.getClientProjection(caren.id).view.extraPlayerPresences).toContainEqual({
+    playerId:alice.id,locationId:'shinto',kind:'alice_phantom',
+  });
+  const source=play(m,alice.id,'servant.hassan.skill.sc-hassan-2',1);
+  expect([score(m,alice.id).vp,score(m,caren.id).vp,score(m,caren.id).mana]).toEqual([9,9,11]);
+  expect(journal(m)).toContainEqual(expect.objectContaining({source,deltas:[{player:alice.id,amount:1}]}));
+  const media=s.cards.find(c=>c.ownerPlayerId===caren.id && c.definitionId==='master.caren.skill.s2')!;
+  const restored=restoreMatchSession(m.serializeSession());
+  for (const candidate of [m,restored]) {
+    expect([score(candidate,alice.id).vp,score(candidate,caren.id).vp,score(candidate,caren.id).mana]).toEqual([9,9,11]);
+    expect(candidate.state.abilityRuntime!.events.filter(e=>e.sourceCardId===media.instanceId && e.type==='victory_points_adjusted')
+      .map(e=>[e.playerId,e.delta])).toEqual([[alice.id,-1],[caren.id,1]]);
+    for (const viewer of [alice.id,'p3','spectator:2c']) {
+      expect(JSON.stringify(candidate.projectToClientState(viewer).logs)).not.toContain(media.instanceId);
+    }
+  }
 });

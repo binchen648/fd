@@ -294,7 +294,7 @@ function settleVpConversionEvent(state: GameState,event:SafeEvent,sink:SafeEvent
   if (recipient.vp !== Number(event.after)) return;
   for (const provider of providers(state, vpConversionAbility)) {
     if (provider.controllerId === recipient.id) continue; const controller = state.players.find((entry) => entry.id === provider.controllerId && entry.status === 'active');
-    if (!controller || controller.locationId !== recipient.locationId) continue;
+    if (!controller?.locationId || !presentInExactField(state,recipient.id,recipient.locationId,controller.locationId)) continue;
     const gain = Number(event.delta); const corrected = Math.floor(gain / 2); const prevented = gain - corrected; if (prevented <= 0) continue;
     const origin={controllerId:provider.controllerId,sourceCardId:provider.sourceCardId,abilityId:provider.ability.id,
       visibility:provider.controllerId};

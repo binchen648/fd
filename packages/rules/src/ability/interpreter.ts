@@ -1063,8 +1063,8 @@ export function selectorPlayerIds(s: GameState, ctx: EffectContext, selector: st
       return s.players.filter(candidate => candidate.status === 'active' && candidate.id !== controller.id &&
         eligible.has(candidate.id)).map(candidate => candidate.id);
     }
-    case 'players_at_same_location': return s.players.filter(candidate => candidate.status === 'active' &&
-      candidate.locationId === controller.locationId).map(candidate => candidate.id);
+    case 'players_at_same_location': return origin ? s.players.filter(candidate => candidate.status === 'active' &&
+      presentInExactField(s,candidate.id,candidate.locationId,origin)).map(candidate => candidate.id) : [];
     case 'higher_power_tied_battle_opponents': {
       const event = ctx.event;
       const snapshot = event?.type === 'after_battle_power_calculated' ? trustedBattlePowerSnapshot(event) : undefined;
@@ -1457,7 +1457,15 @@ function evaluateFormulaWithCopyPowerDefault(input: unknown, s: GameState, contr
       }
       if (name === 'controller.players_moved_in_this_round') {
         const locationId = player(s, controllerId).locationId;
-        return runtime(s).playersMovedThisRound.filter((entry) => entry.playerId !== controllerId && entry.locationId === locationId).length;
+        const latest = runtime(s).playersMovedThisRound.filter(entry => entry.playerId !== controllerId && entry.locationId === locationId);
+        if (locationId && s.cards.some(entry => entry.instanceId === sourceCardId &&
+            entry.definitionId === 'servant.leonidas.skill.sc-leonidas-3')) {
+          // Phalanx needs any committed ingress this round, even if the opponent then left.
+          const entrants = currentRoundMovementLogs(s, true).filter(entry => entry.playerId !== controllerId &&
+            entry.to === locationId && s.players.some(candidate => candidate.id === entry.playerId));
+          return new Set([...latest, ...entrants].map(entry => entry.playerId)).size;
+        }
+        return latest.length;
       }
       const result = Object.prototype.hasOwnProperty.call(variables, name) ? variables[name] : undefined;
       if (typeof result !== 'number' || !Number.isFinite(result)) reject('invalid_variable', `Missing or invalid variable: ${name}`);
@@ -2671,8 +2679,7 @@ function activeMeltAbsorbSource(s: GameState, sourceId: string, a: AuthoringAbil
   return !!source && isMeltAbsorb(a, source.definitionId) && source.ownerPlayerId === source.controllerPlayerId &&
     player(s, source.controllerPlayerId).servantCardId === 'servant.meltryllis' && source.zone === 'attack_area' &&
     phase(s) === 'combat' && !isClosedBattlefield(s, player(s, source.controllerPlayerId).locationId) &&
-    s.players.some(p => p.id !== source.controllerPlayerId && p.status === 'active' &&
-      sameBattlefield(s, p.locationId, player(s, source.controllerPlayerId).locationId)) &&
+    Boolean(selectorPlayerIds(s, context(s, sourceId, a.id), 'engaged_opponents_same_battlefield')?.length) &&
     active(s, sourceId) && runtime(s).cardState[sourceId]?.faceDown === false;
 }
 function armSkillInfection(s: GameState, ctx: EffectContext, reversedAtDeclaration: boolean): void {
@@ -4464,9 +4471,14 @@ function condition(s: GameState, ctx: EffectContext, c: RuleNode): boolean {
     case 'event_location_is': return !!ctx.event && str(ctx.event.locationId) === str(c.locationId);
     case 'controller_at_battlefield_with_exactly_one_opponent':
       return selectorPlayerIds(s,ctx,'opponents_at_same_battlefield')?.length===1;
-    case 'controller_alone_at_battlefield': return isBattlefield(s, p.locationId) &&
-      !s.players.some(other => other.id !== p.id && other.status === 'active' && sameBattlefield(s, other.locationId, p.locationId)) &&
-      !s.ruleOverrides?.engagedPlayerIds?.includes(p.id);
+    case 'controller_alone_at_battlefield': {
+      if (!isBattlefield(s, p.locationId) || s.ruleOverrides?.engagedPlayerIds?.includes(p.id)) return false;
+      if (ctx.abilityId === 'sc-angra-3.fangs' || ctx.abilityId === 'sc-drake-2.reward-and-move') {
+        return selectorPlayerIds(s, ctx, 'opponents_at_same_battlefield')?.length === 0;
+      }
+      return !s.players.some(other => other.id !== p.id && other.status === 'active' &&
+        sameBattlefield(s, other.locationId, p.locationId));
+    }
     case 'played_with_basic_attack': return ctx.event?.playedCards?.some(c => c.instanceId !== ctx.sourceCardId &&
       c.controllerId === ctx.controllerId && c.cardType === 'basic_attack' && !c.faceDown) ?? false;
     case 'event_played_card_has_attribute': return ctx.event?.playedCards?.some((played) => {
@@ -9889,10 +9901,12 @@ export function settleAdvanceEndLocationDiscards(s:GameState):void {
     if (typeof controllerId!=='string' || typeof sourceCardId!=='string' || typeof abilityId!=='string' || !Array.isArray(e.protectedIds)) continue;
     const protectedIds=new Set(e.protectedIds);
     const p=s.players.find(p=>p.id===controllerId && p.status==='active');
-    if (!p?.locationId || e.round!==s.round.roundNumber || key!==JSON.stringify([e.round,controllerId,sourceCardId,abilityId])) continue;
+    const field=p?.locationId;
+    if (!field || e.round!==s.round.roundNumber || key!==JSON.stringify([e.round,controllerId,sourceCardId,abilityId])) continue;
     const card=s.cards.find(c=>c.instanceId===sourceCardId);
     if (!card || !definition(s,sourceCardId)?.abilities.some(a=>a.id===abilityId && isAdvanceEndLocationDiscard(a))) continue;
-    const eligible=s.players.filter(t=>t.status==='active' && t.locationId===p.locationId && !protectedIds.has(t.id) && !isProtectedFromOpponentEffects(s,t.id,controllerId)).map(t=>t.id);
+    const eligible=s.players.filter(t=>t.status==='active' && presentInExactField(s,t.id,t.locationId,field) &&
+      !protectedIds.has(t.id) && !isProtectedFromOpponentEffects(s,t.id,controllerId)).map(t=>t.id);
     resolveExtendedEffect(s,controllerId,{type:'opponents_random_discard',count:2},{sourceCardId,abilityId,discardOpponentIds:eligible});
   }
 }
@@ -11578,9 +11592,15 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
           event?.type !== 'after_player_deployed_to_location' || !entrant || entrant.id === p.id ||
           event.locationId !== 'magic_workshop' || entrant.locationId !== event.locationId ||
           event.id !== `deploy-location:${s.round.roundNumber}:${entrant.id}`) break;
-      if (!isProtectedFromOpponentEffects(s, entrant.id, p.id)) grantMana(s, entrant.id, 1, { source:'generic' });
+      const provenance={controllerId:p.id,sourceCardId:source.instanceId,abilityId:a.id};
+      if (!isProtectedFromOpponentEffects(s, entrant.id, p.id)) {
+        const gain=grantMana(s, entrant.id, 1, { source:'generic' });
+        if (gain.actualAmount) notifyManaAdjusted(s,entrant.id,gain.before,gain.after,{...provenance,requestedDelta:1});
+      }
       if (!isLocationResourceGainForbidden(s,p.id,'vp')) commitEffectVictoryPoints(s,ctx,p.id,p.vp+akihaScopedAbilityVp(s,ctx.event,p.id,2));
+      const before=p.mana;
       p.mana = Math.max(0, p.mana - 3);
+      if (p.mana!==before) notifyManaAdjusted(s,p.id,before,p.mana,{...provenance,requestedDelta:-3});
       closeEdisonBelowTwoMana(s);
       break;
     }
@@ -16664,7 +16684,7 @@ export function isBattleEndMobilePlayersRewardSemantic(a: AuthoringAbility): boo
   return Object.keys(effect).every((key) => ['type', 'directive', 'id', 'printedClause'].includes(key));
 }
 
-function currentRoundMovementLogs(s: GameState): Array<{ playerId: string; to: string }> {
+function currentRoundMovementLogs(s: GameState, requireRealMove = false): Array<{ playerId: string; to: string }> {
   let boundary = 0;
   for (let index = s.log.length - 1; index >= 0; index -= 1) {
     const entry = s.log[index]!;
@@ -16679,6 +16699,9 @@ function currentRoundMovementLogs(s: GameState): Array<{ playerId: string; to: s
     const payload = entry.payload ?? {};
     const payloadRound = typeof payload.roundNumber === 'number' ? payload.roundNumber : undefined;
     if (payloadRound !== undefined && payloadRound !== s.round.roundNumber) continue;
+    if (requireRealMove && ((payloadRound === undefined && boundary === 0) ||
+        (payload.movementKind !== 'normal' && payload.movementKind !== 'effect') ||
+        typeof payload.from !== 'string' || !payload.from || payload.from === payload.to)) continue;
     const playerId = typeof payload.playerId === 'string' ? payload.playerId : '';
     const to = typeof payload.to === 'string' ? payload.to : '';
     if (playerId && to) results.push({ playerId, to });
