@@ -10,6 +10,19 @@ export function authoritativeFacts(entries){
  return arr(entries).flatMap(log=>arr(log.payload?.automaticReceipts).map(({ownerId,...fact},i)=>({...fact,ownerId,id:log.id+':auto:'+i})));
 }
 const projectedFacts=p=>logs(p).flatMap(l=>arr(l.payload?.automaticFacts));
+
+/** Only the identity this exact public visual was authorized to carry at emission. */
+export function authorizedHistoricalVisualPaths(view,emissions){
+ const allowed=new Map(), byId=new Map(arr(emissions).map(row=>[row.eventId,row]));
+ for(const [index,row] of arr(view?.match?.recentVisualEvents).entries()){
+  const e=byId.get(row.eventId), id=row.cardInstanceId;
+  if(typeof id==='string'&&e?.visibility==='public'&&e.seq===row.seq&&e.kind===row.kind&&
+    e.cardInstanceId===id&&arr(e._publicCardIds).includes(id)) {
+   allowed.set('$.match.recentVisualEvents['+index+'].cardInstanceId',id);
+  }
+ }
+ return allowed;
+}
 function scanForbidden(root,forbidden,onHit,allowedHistoricalPaths=new Map()){
  const byFirst=new Map(), seen=new Set();
  let active=0;
@@ -135,8 +148,20 @@ export function createInvariantValidator(seed){
    const next=physical.get(c.instanceId);
    if(c.zone!=='attack_area'||next?.zone!=='skill')continue;
    coverage.close++;
-   if(!facts.some(f=>f.source?.id===c.instanceId&&f.change?.kind==='cleanup')&&
-      !events.some(e=>e.cardInstanceId===c.instanceId&&(/clos/.test(e.type)||e.type==='card_moved'&&e.toZone==='skill')))
+   const controller=c.controllerPlayerId??c.ownerPlayerId;
+   const verified=events.some(e=>{
+    if(!controller||e.playerId!==controller)return false;
+    if(e.type==='attack_closed'||e.type==='source_card_closed')return e.sourceCardId===c.instanceId;
+    // move_source_card is an explicit owned-source return, not a generic card transfer.
+    if(e.type==='source_card_moved')return c.ownerPlayerId===controller&&next.ownerPlayerId===controller&&
+      next.controllerPlayerId===controller&&e.sourceCardId===c.instanceId&&e.cardInstanceId===c.instanceId&&
+      e.fromZone===c.zone&&e.toZone===next.zone&&e.movedCount===1&&
+      typeof e.abilityId==='string'&&e.abilityId.length>0&&typeof e.resultId==='string'&&e.resultId.length>0;
+    if(!['opponent_card_closed','opponent_card_closed_to_one','battle_opponent_attack_closed_with_refund_draw'].includes(e.type))return false;
+    return e.cardInstanceId===c.instanceId&&(e.fromZone===undefined||e.fromZone===c.zone)&&
+      (e.toZone===undefined||e.toZone===next.zone);
+   });
+   if(!facts.some(f=>f.source?.id===c.instanceId&&f.change?.kind==='cleanup')&&!verified)
     note('close_without_authority',context,{playerId:c.ownerPlayerId});
   }
   for(const defeat of arr(after?.abilityRuntime?.effectDefeats)){

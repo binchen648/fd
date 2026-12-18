@@ -196,6 +196,23 @@ describe('A-ROUND-02 standard product round transitions', () => {
     finishOpening(hub.getRoom(room.roomId).session!);
     expect(hub.getRoom(room.roomId).getProjection('host').match).toMatchObject({round:2,phase:'preparation',priorityPlayerId:'p2'});
   });
+  it('does not append a duplicate pause or slide established history when restoring an already paused opening', () => {
+    const room=createMatchRoom({roomId:'durable-open-paused',hostClientId:'host',seed:20260906});
+    room.selectSeat('host',1);
+    room.startMatch('host');
+    const s=room.session!; finishOpening(s);
+    Object.assign(s.state.round,{roundNumber:4,activePhase:'round_start',prioritySeat:1,startingSeat:1});
+    s.state.abilityRuntime!.responseWindows.push({id:'restore-pause-choice',kind:'response',opens:'round_start',controllerId:'p1',
+      choices:[],event:{id:'restore-pause-trigger',type:'phase_changed'},passBehavior:'decline_this_window',order:'turn_order'});
+    expect(s.runUntilHumanInputOrStop()).toBe('human_input');
+    const before=room.getProjection('host').match!.logs;
+    const signed=room.serializeRoom();
+    const restored=restoreMatchRoom(signed,room.getPersistenceContext());
+    expect(restored.session!.state).toEqual(signed.session!.state);
+    expect(restored.session!.stopReason).toBe('human_input');
+    expect(restored.getProjection('host').match!.logs).toEqual(before);
+    expect(restored.session!.logs).toEqual(signed.session!.logs);
+  });
   it('room existing end-turn command crosses the boundary to the next human seat', () => {
     const room=createMatchRoom({hostClientId:'host',seed:20260904});
     room.selectSeat('host',7); room.startMatch('host');

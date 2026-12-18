@@ -1,5 +1,5 @@
 import { describe,expect,it } from 'vitest';
-import { authoritativeFacts,createInvariantValidator } from '../testing/invariant-validator.mjs';
+import { authoritativeFacts,authorizedHistoricalVisualPaths,createInvariantValidator } from '../testing/invariant-validator.mjs';
 const context={round:2,step:4};
 const state=(mana:number)=>({players:[{id:'p1',mana,vp:4,status:'active'}],cards:[]});
 const change={kind:'resource',resource:'mana',before:3,after:4,delta:1};
@@ -67,4 +67,26 @@ it('authorizes only the exact historical intel field and reads committed core mo
       allowedHistoricalPaths:new Map([[path,'dark-id']])}]});
   expect(v.summary().counts).toEqual({unauthorized_raw_payload:1});
   expect(v.summary().issues[0]?.detail.path).toBe('$.match.logs[0].message');
+});
+
+it('allows only exact historical visual receipt identity and never a later dark action or log',()=>{
+ const old={kind:'card_zone_transition',eventId:'evt:25',seq:25,cardInstanceId:'history-public-id'};
+ const later={...old,eventId:'evt:36',seq:36};
+ const projection={match:{recentVisualEvents:[old,later],logs:[{id:'log:20',payload:{selected:'history-public-id'}}]}};
+ const allowed=authorizedHistoricalVisualPaths(projection,[
+   {...old,visibility:'public',_publicCardIds:[old.cardInstanceId]},
+   {...later,visibility:'public'}, // Present on wire but not authorized at emission.
+ ]);
+ expect([...allowed]).toEqual([['$.match.recentVisualEvents[0].cardInstanceId',old.cardInstanceId]]);
+ const v=createInvariantValidator(997);
+ v.step({context,before:state(3),after:state(3),rawViews:[{
+  viewerId:'p2',projection,allowedHistoricalPaths:allowed,
+  forbidden:[
+   {value:old.cardInstanceId,kind:'dark',paths:['$.match.recentVisualEvents']},
+   {value:old.cardInstanceId,kind:'private_choice',paths:['$.match.logs']},
+  ],
+ }]});
+ expect(v.summary().issues.map(x=>x.detail.path)).toEqual([
+  '$.match.recentVisualEvents[1].cardInstanceId','$.match.logs[0].payload.selected',
+ ]);
 });

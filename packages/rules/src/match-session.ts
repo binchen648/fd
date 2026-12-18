@@ -4485,6 +4485,11 @@ export class MatchSession {
     const isVisibleCard = (id?: string) => {
       if (!id) return false;
       if (_publicCardIds?.includes(id)) return true;
+      if (rest.kind === 'card_zone_transition' && _publicCardIds !== undefined) {
+        // An empty list is an explicit denial: later exposure must not unmask this old move.
+        return rest.actorPlayerId === viewerId &&
+          (_v === 'owner_only' || viewCards.some(c => c.instanceId === id && c.definitionId !== undefined));
+      }
       if (rest.kind === 'chain_node_updated') return rest.actorPlayerId === viewerId &&
         viewCards.some(c => c.instanceId === id && c.definitionId !== undefined);
       if (viewCards.some(c => c.instanceId === id && c.definitionId !== undefined)) return true;
@@ -4989,6 +4994,17 @@ export class MatchSession {
         const fromZone = ev.fromZone && validZones.has(ev.fromZone) ? ev.fromZone as ProjectedVisualEvent['fromZone'] : undefined;
         const toZone = ev.toZone && validZones.has(ev.toZone) ? ev.toZone as ProjectedVisualEvent['toZone'] : undefined;
         const transitionKind = ev.details?.transitionKind as ProjectedVisualEvent['transitionKind'];
+        // A move receipt can precede the final face-down flag or return to a hidden zone.
+        // Freeze permission in this particular visual; never retroactively link a dark
+        // move to lifetime public exposure. Prior exposure is only proof of identity
+        // for an independently public, non-dark transition at this boundary.
+        const instanceId=ev.cardInstanceId;
+        const card=state.cards.find(c=>c.instanceId===instanceId);
+        const dark=state.abilityRuntime?.cardState[instanceId]?.faceDown===true;
+        const publicTransition=ev.visibility==='public'&&!dark;
+        const identityKnown=card?.visibility.scope==='public'&&
+          !['hand','skill','looked_cards','deck'].includes(card.zone) ||
+          state.abilityRuntime?.cardExposureLedger?.some(e=>e.instanceId===instanceId&&e.scope==='public');
         this.emitVisualEvent({
           kind: 'card_zone_transition',
           actorPlayerId: ev.playerId,
@@ -4996,8 +5012,9 @@ export class MatchSession {
           ...(toZone ? { toZone } : {}),
           ...(transitionKind ? { transitionKind } : {}),
           cardInstanceId: ev.cardInstanceId,
-          visibility: ev.visibility === 'public' ? 'public' : 'owner_only',
-        });
+          _publicCardIds: publicTransition&&identityKnown ? [instanceId] : [],
+          visibility: publicTransition ? 'public' : 'owner_only',
+        } as Omit<ProjectedVisualEvent, 'eventId' | 'seq'>);
         continue;
       }
       if (ev.visibility !== ev.playerId) continue;
@@ -7513,8 +7530,14 @@ export class MatchSession {
 
   private pause(reason: MatchPauseReason): MatchPauseReason {
     if (!tezcatS2Mode(this.state)) this.flushCardMovementVisuals(this.state);
+    const last = this.logs.at(-1);
+    // Authenticated restore may recheck an already-paused boundary without
+    // advancing it. Keep the existing pause and the bounded history window.
+    const unchangedHumanPause = reason === 'human_input' &&
+      last?.type === 'paused' && last.message === reason &&
+      last.round === this.state.round.roundNumber && last.phase === this.state.round.activePhase;
     this.stopReason = reason;
-    this.record('paused', reason);
+    if (!unchangedHumanPause) this.record('paused', reason);
     return reason;
   }
 

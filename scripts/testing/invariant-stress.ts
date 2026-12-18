@@ -8,7 +8,7 @@ import type { AbilityCommand, LegalAction } from '../../packages/rules/src/abili
 import type { GameState } from '../../packages/rules/src/schema/game';
 import type { MatchRoomProjection } from '../../packages/rules/src/match-room';
 import { referenceSevenServants, referenceSevenMasters } from '../../packages/rules/tests/acceptance/seven-roster-test-helpers';
-import { authoritativeFacts, createInvariantValidator } from './invariant-validator.mjs';
+import { authoritativeFacts, authorizedHistoricalVisualPaths, createInvariantValidator } from './invariant-validator.mjs';
 
 const seat=(id:string)=>'seat-'+id.slice(1);
 const players=Array.from({length:7},(_,i)=>'p'+(i+1));
@@ -18,6 +18,7 @@ const count=Number(process.env.FD_INVARIANT_COUNT);
 const maxSteps=Number(process.env.FD_INVARIANT_STEPS);
 const report=process.env.FD_INVARIANT_BATCH_REPORT;
 type View=MatchRoomProjection;
+const visualEmissions=(session:unknown)=>(session as {visualEvents?:unknown[]}).visualEvents??[];
 type Forbidden={value:string;kind:string;paths?:string[]};
 type Context={step:number;round:number;phase:string;actor?:string;command?:string;abilityId?:string;revision?:number;logId?:string;selectionCount?:number};
 
@@ -52,10 +53,10 @@ function authorizedCard(state:GameState,id:string,v:GameState['cards'][number],v
 }
 function viewChecks(view:View,state:GameState,
  history:Map<string,{value:string;kind:string;owner?:string}[]>,
- outstanding?:{owner:string;values:Forbidden[]}) {
+ outstanding?:{owner:string;values:Forbidden[]}, emissions:unknown[] = []) {
  const viewerId=view.viewer.playerId??'spectator:'+view.viewer.clientId;
  const forbidden:Forbidden[]=[];
- const allowedHistoricalPaths=new Map<string,string>();
+ const allowedHistoricalPaths=authorizedHistoricalVisualPaths(view,emissions);
  const unprovedHistoricalRows:string[]=[];
  for(const card of state.cards) {
   const faceDown=state.abilityRuntime?.cardState[card.instanceId]?.faceDown===true;
@@ -179,7 +180,7 @@ async function runGame(seed:number) {
    }
   }
   const startup=[project('p1'),project('p2'),project(spectator)];
-  validator.step({context:live,rawViews:startup.map(v=>viewChecks(v,pre.state,history)),facts:authoritativeFacts(pre.logs)});
+  validator.step({context:live,rawViews:startup.map(v=>viewChecks(v,pre.state,history,undefined,visualEmissions(pre))),facts:authoritativeFacts(pre.logs)});
   for(;steps<maxSteps;steps++){
    if(steps%8===0)await setImmediate();
    if(Date.now()-started>165_000){fault('match_wall_budget');break;}
@@ -218,7 +219,7 @@ async function runGame(seed:number) {
    ]);
    const views=[ret.projection,project(opponent),project(spectator)];
    validator.step({context:live,before,after:simpleState(next.state),events:next.state.abilityRuntime!.events.slice(eventStart),
-     coreLogs:next.state.log.slice(coreStart),facts:authoritativeFacts(logs),rawViews:views.map(v=>viewChecks(v,next.state,history,outstanding)),
+     coreLogs:next.state.log.slice(coreStart),facts:authoritativeFacts(logs),rawViews:views.map(v=>viewChecks(v,next.state,history,outstanding,visualEmissions(next))),
      cancelled:!ret.result.ok||command?.type==='cancel_staged_attack'});
    if(!ret.result.ok) {
     fault('offered_command_rejected',{code:ret.result.rejection?.code,reason:ret.result.rejection?.message});
@@ -233,7 +234,7 @@ async function runGame(seed:number) {
    }
    if(next.state.abilityRuntime!.revision===revision&&++stuck>=12){fault('no_progress',{attempts:stuck});break;}
    if(!restores&&next.state.round.roundNumber>=restoreRound&&steps%7===seed%7){
-    const readViews=()=>[project(actor),project(opponent),project(spectator)].map(v=>viewChecks(v,room.session!.state,history));
+    const readViews=()=>[project(actor),project(opponent),project(spectator)].map(v=>viewChecks(v,room.session!.state,history,undefined,visualEmissions(room.session)));
     const rawBefore=readViews(), stateHash=digest(next.state), logHash=digest(next.logs), snapshot=room.serializeRoom(false);
     hub.restoreRoom(roomId,snapshot);
     room=hub.getRoom(roomId);

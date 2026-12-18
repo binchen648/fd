@@ -182,7 +182,7 @@ import { checkExtendedCondition, resolveExtendedEffect } from './extended-effect
 import { hasBattleLoserSkillSetAside, isBattleLoserSkillSetAside } from './loader';
 import { clearTransientCardTransformState, getEffectiveCardAttributes, isStoredCardValueId } from './card-instance-state';
 import { isStoredModeGate } from './stored-mode-gate';
-import { applyTimedGlobalResourceSuppression, expireTimedGlobalResourceSuppression, isAcceptedTimedGlobalResourceSuppression, isTimedGlobalResourceSuppressionValidForRestore, timedResourceSuppressed, TIMED_GLOBAL_RESOURCE_SUPPRESSION, commandSpellPhaseOverride, grantMana, grantMordredBurstLossRefund, isLocationResourceGainForbidden, isClimaxRound, manaGrantHasEffect, notifyManaSpent, spendMana, ignoresSituationPlayForbid, installGameStartRuleOverride, installRulerSealMovementLock, isExactGameStartRuleOverrideEffect, movementLockedByPersistentRule, persistentExtraAttackAllowance, rulerSealMovementLocked, situationForbidsAttribute } from '../core/rule-overrides';
+import { applyTimedGlobalResourceSuppression, expireTimedGlobalResourceSuppression, isAcceptedTimedGlobalResourceSuppression, isTimedGlobalResourceSuppressionValidForRestore, timedResourceSuppressed, TIMED_GLOBAL_RESOURCE_SUPPRESSION, commandSpellPhaseOverride, grantMana, grantMordredBurstLossRefund, isLocationResourceGainForbidden, isClimaxRound, manaGrantHasEffect, notifyManaAdjusted, notifyManaSpent, spendMana, ignoresSituationPlayForbid, installGameStartRuleOverride, installRulerSealMovementLock, isExactGameStartRuleOverrideEffect, movementLockedByPersistentRule, persistentExtraAttackAllowance, rulerSealMovementLocked, situationForbidsAttribute } from '../core/rule-overrides';
 import { boundCardInfo } from './binding-cards';
 import { cleanupStatuses, hasPlayerStatus, installStatus } from './status';
 import { movementLockAt } from './movement-locks';
@@ -11439,16 +11439,17 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       const targets = recipients.length ? recipients.map(id => player(s, id)) : (referencedPlayerIds(s, ctx, effect).length ? [] : [p]);
       let applied = 0;
       for (const target of targets) {
+        const before = target.mana;
         if (amount > 0 && !r.manaGainBlocked.includes(target.id)) {
-          const before = target.mana;
           grantMana(s, target.id, amount, { source: ctx.eventSource ? 'event' : 'generic' });
-          const next = target.mana;
-          if (next !== before) applied += 1;
         } else if (amount < 0) {
-          const next = Math.max(0, target.mana + amount);
-          if (next !== target.mana) applied += 1;
-          target.mana = next;
+          target.mana = Math.max(0, before + amount);
         }
+        if (target.mana === before) continue;
+        applied += 1;
+        notifyManaAdjusted(s, target.id, before, target.mana, {
+          controllerId: ctx.controllerId, sourceCardId: ctx.sourceCardId, abilityId: a.id, requestedDelta: amount,
+        });
       }
       recordBinding(ctx, effect, applied, targets.map(target => target.id));
       break;

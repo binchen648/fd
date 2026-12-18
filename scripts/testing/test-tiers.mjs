@@ -9,6 +9,7 @@ const cli = fileURLToPath(new URL('../../node_modules/vitest/vitest.mjs', import
 const fast = [
   'scripts/tests/test-tiers-performance.test.ts',
   'scripts/tests/invariant-validator.test.ts',
+  'scripts/tests/invariant-runner.test.ts',
   'packages/rules/tests/core/phase-machine.test.ts',
   'packages/rules/tests/core/card-source-state.test.ts',
   'packages/rules/tests/core/game-loop-action-play.test.ts',

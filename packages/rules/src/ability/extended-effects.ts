@@ -417,6 +417,8 @@ export function resolveExtendedEffect(
       store.falseAttendantBookResolved = { ...(store.falseAttendantBookResolved ?? {}), [controllerId]: true };
       const controller = state.players.find(candidate => candidate.id === controllerId);
       if (!controller) break;
+      const manaBefore = controller.mana;
+      const sealsBefore = Number((controller as { commandSpells?: number }).commandSpells ?? 3);
       const sakuraMasterId = str(effect.sakuraMasterId) || 'master.sakura';
       const sakuraInPlay = state.players.some(candidate => candidate.masterCardId === sakuraMasterId);
       if (sakuraInPlay) {
@@ -447,6 +449,13 @@ export function resolveExtendedEffect(
         controller.mana = 4;
         state.log.push({ type: 'replacement_missing_master_asset', message: `player:${controllerId}:master->${sakuraMasterId}`, payload: { playerId: controllerId, requestedMasterId: sakuraMasterId, preserveVictoryPoints: true } });
       }
+      const provenance = { controllerId, sourceCardId: sourceCardId(context), abilityId: abilityId(context) };
+      const sealsAfter = Number((controller as { commandSpells?: number }).commandSpells ?? 3);
+      notifyManaAdjusted(state, controllerId, manaBefore, controller.mana, provenance);
+      if (sealsAfter !== sealsBefore) state.abilityRuntime?.events.push({
+        type: 'command_seals_adjusted', playerId: controllerId, resource: 'command_seals',
+        ...provenance, before: sealsBefore, after: sealsAfter, delta: sealsAfter - sealsBefore,
+      });
       break;
     }
     case 'terrain_multiplier': {
