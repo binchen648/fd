@@ -10,7 +10,7 @@ import { TableAscensionSlot, TableAscensionVfx } from './TableAscension';
 import {SituationEffectBar} from '../../components/SituationEffectBar';
 import { PublicRulerSealGuide } from '../../components/PublicRulerSealGuide';
 import { FdImage } from '../../components/FdImage';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useSoloPlayback } from './useSoloPlayback';
 import { createMatchRoom, restoreMatchRoom, type MatchRoom, type MatchRoomProjection } from '@fd/rules/match-room';
@@ -424,6 +424,20 @@ export function V3LiveRuntimeTable({
     playerId?: string;
   } | null>(null);
   const traceTimerRef = useRef<number | null>(null);
+  const handleTraceLocate = useCallback((target: { locationId?: string; playerId?: string }) => {
+    setTraceHighlight(target);
+    if (target.locationId) {
+      setSelectedBattlefieldId(target.locationId);
+      setRightCollapsed(false);
+    }
+    if (traceTimerRef.current !== null) {
+      window.clearTimeout(traceTimerRef.current);
+    }
+    traceTimerRef.current = window.setTimeout(() => {
+      setTraceHighlight(null);
+      traceTimerRef.current = null;
+    }, 1450);
+  }, []);
   const [inspectedCard, setInspectedCard] = useState<InspectableCard | null>(null);
   const [deckModalOpen, setDeckModalOpen] = useState<boolean>(false);
   const [specialDeckModalOpen, setSpecialDeckModalOpen] = useState<boolean>(false);
@@ -1609,12 +1623,21 @@ export function V3LiveRuntimeTable({
     return null;
   }, [isRemoteMode, isSoloMode, projection.seats, revision, room.session]);
 
-  const locationLabelById = new Map(fixture?.locations.map((loc) => [loc.id, loc.name]));
-  const playerLabelById = new Map(
+  const locationLabelById = useMemo(() => new Map(fixture?.locations.map((loc) => [loc.id, loc.name])), [fixture]);
+  const playerLabelById = useMemo(() => new Map(
     fixture?.players.map((pl) => [pl.id, pl.isSelf ? `${pl.masterName}（你）` : `P${pl.seat} ${pl.masterName}`]),
-  );
-  const journalHistory = useJournalHistory(visualScope, projection.match ?? undefined,
-    vm && fixture ? {cardsById:vm.cardsById,playerLabelById,locationLabelById} : undefined);
+  ), [fixture]);
+  const journalContext = useMemo(() => vm && fixture
+    ? { cardsById: vm.cardsById, playerLabelById, locationLabelById } : undefined,
+  [vm, fixture, playerLabelById, locationLabelById]);
+  const journalHistory = useJournalHistory(visualScope, projection.match ?? undefined, journalContext);
+  const f06aTraceableLogs = useMemo(() => journalHistory?.rows ?? (vm && journalContext
+    ? adaptTraceableLogs({ rawLogs: vm.logs, ...journalContext }) : []), [journalHistory, vm, journalContext]);
+  const f06aPassiveLogs = useMemo(() => f06aTraceableLogs.filter(entry => entry.type === 'passive_triggered'), [f06aTraceableLogs]);
+  const recentEffects = useMemo(() => journalContext
+    ? recentJournalEffects(fixture?.recentVisualEvents ?? [], journalContext,
+      new Set(f06aTraceableLogs.flatMap(row => row.settledNodes ?? [])))
+    : [], [fixture, journalContext, f06aTraceableLogs]);
   if (!fixture || !vm || !routed) return null;
   const { selfPlayer, partitionedResiduals, owners } = routed;
   const responseWindow = owners.windows.find(w => w.kind === 'response');
@@ -1810,17 +1833,6 @@ export function V3LiveRuntimeTable({
     cardsById: vm.cardsById,
     playersById,
   });
-  const f06aTraceableLogs = journalHistory ?? adaptTraceableLogs({
-    rawLogs: projection.match?.logs ?? vm.logs,
-    match: projection.match ?? undefined,
-    cardsById: vm.cardsById,
-    playerLabelById,
-    locationLabelById,
-  });
-  const recentEffects=recentJournalEffects(fixture.recentVisualEvents ?? [], {
-    cardsById: vm.cardsById, playerLabelById, locationLabelById,
-  },new Set(f06aTraceableLogs.flatMap(r=>r.settledNodes ?? [])));
-  const f06aPassiveLogs = f06aTraceableLogs.filter(entry => entry.type === 'passive_triggered');
   const f06aRoundSummaries = buildRoundSummaries({
     currentRound: vm.round,
     battles: f06aBattleRecords,
@@ -1838,21 +1850,6 @@ export function V3LiveRuntimeTable({
       winners.length > 0 ? `R${rec.round} · 胜：${winners.join('、')}` : `R${rec.round} · 已结算`,
     );
   }
-
-  const handleTraceLocate = (target: { locationId?: string; playerId?: string }) => {
-    setTraceHighlight(target);
-    if (target.locationId) {
-      setSelectedBattlefieldId(target.locationId);
-      setRightCollapsed(false);
-    }
-    if (traceTimerRef.current !== null) {
-      window.clearTimeout(traceTimerRef.current);
-    }
-    traceTimerRef.current = window.setTimeout(() => {
-      setTraceHighlight(null);
-      traceTimerRef.current = null;
-    }, 1450);
-  };
 
   const selectedBattlefieldModel: F06ACombatSpotlightModel | null = (() => {
     if (!selectedBattlefieldId) return null;
@@ -2938,13 +2935,14 @@ export function V3LiveRuntimeTable({
                 </>
               ) : (
                 <V3ActionLogTrace
+                  key={JSON.stringify([visualScope, journalHistory?.generation])}
                   logs={f06aTraceableLogs}
                   passiveLogs={f06aPassiveLogs}
                   recentEffects={recentEffects}
                   battleRecords={f06aBattleRecords}
                   roundSummaries={f06aRoundSummaries}
                   freshLogIds={freshLogIds}
-                  onInspectCard={(card) => setInspectedCard(card)}
+                  onInspectCard={setInspectedCard}
                   onTraceLocate={handleTraceLocate}
                 />
               )}

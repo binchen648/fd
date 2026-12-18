@@ -1,9 +1,10 @@
-import {render} from '@testing-library/react';
+import {fireEvent,render,within} from '@testing-library/react';
 import {expect,it} from 'vitest';
 import type {MatchClientState, MatchSessionLogEntry} from '@fd/rules/match-session';
 import type {InspectableCard} from '../../../state/playtest-fixture-loader';
 import {adaptTraceableLogs,buildRoundSummaries} from './f06a-types';
 import {retainJournal} from './useJournalHistory';
+import {V3ActionLogTrace} from './V3ActionLogTrace';
 import {JournalTicker} from './JournalTicker';
 import {journalSpeech,journalTurn} from './journal-receipts';
 import {readBeats} from '../phase-beats';
@@ -311,4 +312,60 @@ it('keeps round-start refills to three quiet but still announces extra and abili
   expect(speech).toContain('《额外抽牌》 · 抽取 1 张牌');
   expect(readBeats(match(logs,2),logs,{players:ctx.playerLabelById,locations:ctx.locationLabelById},rows)
     .map(beat=>beat.id)).toEqual(['automatic:extra:draw:automatic','automatic:ability:draw:automatic']);
+});
+
+it('mounts at most the newest 80 action rows until the viewer expands authorized earlier records',()=>{
+  const logs = Array.from({length:167},(_,i)=>({
+    id:`row:${i+1}`, message:`行动 ${i+1}`, type:'public', round:i<100?1:2, category:'action' as const,
+  }));
+  const ui=render(<V3ActionLogTrace logs={logs}
+    passiveLogs={[]} recentEffects={[{id:'fresh-effect', message:'新效果', type:'public', category:'action'}]}
+    battleRecords={[]} roundSummaries={[]} freshLogIds={new Set()}
+    onInspectCard={()=>{}} onTraceLocate={()=>{}}/>);
+  const rows=()=>within(ui.getByLabelText('近期行动记录')).getAllByRole('listitem');
+  expect(rows()).toHaveLength(80);
+  expect(rows()[0]?.textContent).toContain('行动 167');
+  expect(rows()[79]?.textContent).toContain('行动 88');
+  expect(ui.queryByText('新效果')).toBeNull();
+  fireEvent.click(ui.getByText(/近期效果 ·/));
+  expect(ui.getByText('新效果')).toBeTruthy();
+  expect(rows()).toHaveLength(79);
+  fireEvent.click(ui.getByRole('button',{name:/展开更早记录/}));
+  expect(rows()).toHaveLength(159);
+  fireEvent.click(ui.getByRole('button',{name:/展开更早记录/}));
+  expect(rows()).toHaveLength(167);
+  expect(rows()[166]?.textContent).toContain('行动 1');
+  fireEvent.click(ui.getByRole('button',{name:/收起更早记录/}));
+  expect(rows()).toHaveLength(79);
+  fireEvent.change(ui.getByLabelText('按内容筛选战报'),{target:{value:'battle'}});
+  expect(ui.queryByRole('button',{name:/展开更早记录/})).toBeNull();
+});
+
+it('does not render an unchanged trace row again when a different receipt is appended',()=>{
+  let reads=0;
+  const held={
+    id:'unchanged',type:'public',
+    get message(){reads++; return '历史行动';},
+  };
+  const props={passiveLogs:[],battleRecords:[],roundSummaries:[],
+    onInspectCard:()=>{},onTraceLocate:()=>{}};
+  const ui=render(<V3ActionLogTrace {...props} logs={[held]} freshLogIds={new Set()}/>);
+  expect(ui.getByText('历史行动')).toBeTruthy();
+  reads=0;
+  ui.rerender(<V3ActionLogTrace {...props} logs={[held,{id:'new',type:'public',message:'新行动'}]}
+     freshLogIds={new Set(['new'])}/>);
+  expect(ui.getByText('新行动')).toBeTruthy();
+  expect(reads).toBe(0);
+});
+
+it('keeps the journal view generation for ordinary appends, not for replay or viewer changes',()=>{
+  const first=retainJournal(undefined,'room:viewer-a',{...match([action],10),round:1},ctx);
+  const next=retainJournal(first,'room:viewer-a',{...match([action,power],11),round:1},ctx);
+  expect(next.generation).toBe(first.generation);
+  expect(next.rows[0]).toBe(first.rows[0]);
+  const restart=entry('restore','replay_restored',{});
+  const restored=retainJournal(next,'room:viewer-a',{...match([action,power,restart],12),round:1},ctx);
+  expect(restored.generation).toBeGreaterThan(next.generation);
+  const other=retainJournal(restored,'room:viewer-b',{...match([action,power,restart],12),round:1},ctx);
+  expect(other.generation).toBeGreaterThan(restored.generation);
 });
