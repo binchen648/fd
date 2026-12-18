@@ -339,6 +339,7 @@ export interface ProjectedVisualEvent {
     | 'resource_delta'
     | 'true_name_revealed'
     | 'true_name_hidden'
+    | 'cards_exchanged'
     | 'ruler_seal_spent'
     | 'reaction_counter_changed'
     | 'command_spell_used'
@@ -5050,7 +5051,8 @@ export class MatchSession {
   private emitCommittedTableObservation(observation:CommittedTableObservation):void {
     const locationId=this.state.players.find(p=>p.id===observation.actor)?.locationId;
     this.emitVisualEvent({kind:observation.kind,actorPlayerId:observation.actor,
-      targetPlayerIds:observation.kind==='ruler_seal_spent'?observation.players:[observation.actor],
+      targetPlayerIds:'players' in observation?observation.players:[observation.actor],
+      ...(observation.kind==='cards_exchanged'?{count:observation.count}:{}),
       ...(observation.kind==='reaction_counter_changed'?{delta:observation.deltas[0].amount}:{}),
       ...(locationId?{locationId}:{}),visibility:'public'});
   }

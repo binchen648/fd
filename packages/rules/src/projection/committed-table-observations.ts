@@ -4,6 +4,7 @@ import type { GameState } from '../schema/game';
 export type CommittedTableObservation =
   | { kind:'true_name_revealed' | 'true_name_hidden'; actor:string }
   | { kind:'ruler_seal_spent'; actor:string; players:[string] }
+  | { kind:'cards_exchanged'; actor:string; players:[string,string]; count:1 }
   | { kind:'reaction_counter_changed'; actor:string; deltas:[{player:string;resource:'reaction';amount:number}] };
 
 // Read only committed consequences. Never copy a selection, source instance,
@@ -17,6 +18,12 @@ export function committedTableObservation(state:GameState,event:SafeEvent):Commi
   }
   if (event.type==='servant_true_name_hidden' && event.details?.transition==='revealed_to_hidden') {
     return {kind:'true_name_hidden',actor:player};
+  }
+  if (event.type==='chiron_cards_exchanged' && event.movedCount===1) {
+    const participants=event.qualifyingPlayerIds;
+    if (participants?.length===2 && participants[0]===player && participants[1]!==player &&
+        state.players.some(p=>p.id===participants[1]))
+      return {kind:'cards_exchanged', actor:player, players:[player,participants[1]!], count:1};
   }
   if (event.type==='ruler_seal_spent' && event.details?.settlement==='committed_binding') {
     const issuer=event.controllerId;

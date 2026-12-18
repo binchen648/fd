@@ -108,6 +108,11 @@ export function journalRows(log: MatchSessionLogEntry, ctx: JournalContext): Row
       if (kind==='true_name_hidden') {
         return [{...identity,type:'ability_true_name_hidden',category:'ability',message:'隐藏真名'}];
       }
+      if (kind==='cards_exchanged') {
+        const targets=players(list(f.players));
+        if (f.count!==1 || targets.length!==2 || targets[0]?.id!==actor.id || targets[1]?.id===actor.id) return [];
+        return [{...identity,type:'ability_cards_exchanged',category:'ability',targets:[targets[1]!],message:'交换 1 张牌'}];
+      }
       if (kind==='ruler_seal_spent') {
         const targets=players(list(f.players));
         if (targets.length!==1) return [];

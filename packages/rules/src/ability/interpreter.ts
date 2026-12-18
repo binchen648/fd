@@ -183,7 +183,7 @@ import { checkExtendedCondition, resolveExtendedEffect } from './extended-effect
 import { hasBattleLoserSkillSetAside, isBattleLoserSkillSetAside } from './loader';
 import { clearTransientCardTransformState, getEffectiveCardAttributes, isStoredCardValueId } from './card-instance-state';
 import { isStoredModeGate } from './stored-mode-gate';
-import { applyTimedGlobalResourceSuppression, expireTimedGlobalResourceSuppression, isAcceptedTimedGlobalResourceSuppression, isTimedGlobalResourceSuppressionValidForRestore, timedResourceSuppressed, TIMED_GLOBAL_RESOURCE_SUPPRESSION, commandSpellPhaseOverride, grantMana, grantMordredBurstLossRefund, isLocationResourceGainForbidden, isClimaxRound, manaGrantHasEffect, notifyManaAdjusted, notifyManaSpent, spendMana, ignoresSituationPlayForbid, installGameStartRuleOverride, installRulerSealMovementLock, isExactGameStartRuleOverrideEffect, movementLockedByPersistentRule, persistentExtraAttackAllowance, rulerSealMovementLocked, situationForbidsAttribute } from '../core/rule-overrides';
+import { applyTimedGlobalResourceSuppression, expireTimedGlobalResourceSuppression, isAcceptedTimedGlobalResourceSuppression, isTimedGlobalResourceSuppressionValidForRestore, timedResourceSuppressed, TIMED_GLOBAL_RESOURCE_SUPPRESSION, canViewOpponentDiscard, commandSpellPhaseOverride, grantMana, grantMordredBurstLossRefund, isLocationResourceGainForbidden, isClimaxRound, manaGrantHasEffect, notifyManaAdjusted, notifyManaSpent, spendMana, ignoresSituationPlayForbid, installGameStartRuleOverride, installRulerSealMovementLock, isExactGameStartRuleOverrideEffect, movementLockedByPersistentRule, persistentExtraAttackAllowance, rulerSealMovementLocked, situationForbidsAttribute } from '../core/rule-overrides';
 import { boundCardInfo } from './binding-cards';
 import { cleanupStatuses, hasPlayerStatus, installStatus } from './status';
 import { movementLockAt } from './movement-locks';
@@ -998,7 +998,13 @@ function constraint(s: GameState, ctx: EffectContext, candidate: CardInstance, c
     case 'controlled_by_battle_participant':
       return !!chironBattleCandidate(s,ctx,candidate,c.value === 'opponent');
     case 'played_this_round': return runtime(s).cardState[candidate.instanceId]?.playedRound === s.round.roundNumber;
-    case 'not_card_type': return !!d && d.cardType !== c.cardType;
+    case 'not_card_type':
+      // King's Sword excludes both kinds of skill in the non-skill branch.
+      // Its separate face-down attack branch is intentionally unchanged.
+      return !!d && d.cardType !== c.cardType &&
+        !(ctx.abilityId === 'sc-artoriac-1.return-current-round-attack' &&
+          definition(s,ctx.sourceCardId)?.id === 'servant.artoriac.skill.sc-artoriac-1' &&
+          c.cardType === 'servant_skill' && d.cardType === 'master_skill');
     case 'effect_playable_face_up':
       return candidate.ownerPlayerId === ctx.controllerId &&
         !playFailure(s, ctx.controllerId, candidate.instanceId, false, true, true, true, false, true);
@@ -11641,6 +11647,9 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
         physical.visibility = {scope:'owner_only',ownerPlayerId:recipient};
       }
       recordCardExposure(s,ctx.sourceCardId,'public',[],true);
+      // The public fact is the exchange, not which physical cards moved.
+      r.events.push({type:'chiron_cards_exchanged', playerId:secondRecipient,
+        qualifyingPlayerIds:[secondRecipient,firstRecipient], movedCount:1, visibility:'public'});
       break;
     }
     case EVENT_CHALLENGE: {
@@ -22407,6 +22416,7 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
     revealSource && revealAbility && crownBattleSource(s,revealSource,revealAbility) &&
     trustedBattleOutcome(s,d.context.event,viewerId,'win')?.battlePhaseResolutionId === `battle-phase:${s.round.roundNumber}`
     ? candidates(s,d.context,d.target).filter(id => d.candidates.includes(id)) : []);
+  const mayInspectOpponentDiscard = canViewOpponentDiscard(s,viewerId);
   for (const c of s.cards) {
     if (c.zone === 'independent_deck' || (isBeastDeckZone(c.zone) && (c.ownerPlayerId!==viewerId || c.zone==='definition_side_deck'))) continue;
     if ((c.zone === 'deck' && !crownDeckCandidates.has(c.instanceId)) || isFaceDownRemovedCard(c) || isClosedTemporarySource(s, c.instanceId)) continue;
@@ -22427,7 +22437,8 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
     const isPublic = aetherRevealed || handRevealed || shownSkillInZone || trueNamePublic || publishedWitherSource || publishedBitenSource || currentRevealIds.has(c.instanceId) || !privateZone &&
       (c.visibility.scope === 'public' || ongoing.some(o => o.controllerId === c.ownerPlayerId && o.publicZones.includes(c.zone)));
     const own = c.ownerPlayerId === viewerId;
-    const privatelyInspected = (privatelyInspectedCardIds.has(c.instanceId) && c.zone === 'hand') || sameLocationSkillChoices.has(c.instanceId);
+    const privatelyInspected = (privatelyInspectedCardIds.has(c.instanceId) && c.zone === 'hand') ||
+      sameLocationSkillChoices.has(c.instanceId) || (mayInspectOpponentDiscard && !own && c.zone === 'discard');
     if (!own && !privatelyInspected && !isPublic && !['field', 'attack_area'].includes(c.zone)) continue;
     const physicalState = runtime(s).cardState[c.instanceId];
     const faceDown = !aetherRevealed && !handRevealed && physicalState?.faceDown;

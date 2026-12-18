@@ -266,3 +266,12 @@ it('records an actor-only authoritative hidden true-name fact without exposing a
     type: 'ability_true_name_hidden', category: 'ability', actorPlayerId: 'p1', message: '隐藏真名',
   });
 });
+
+
+it('reports the committed one-card exchange without naming either card', () => {
+  const rows = read(entry('p06-exchange','dispatch_ok',{tableJournal:[{kind:'cards_exchanged',actor:'p1',players:['p1','p2'],count:1}]}))
+    .filter(row => row.type === 'ability_cards_exchanged');
+  expect(rows).toHaveLength(1);
+  expect(rows[0]).toMatchObject({ actorPlayerId:'p1', message:'交换 1 张牌' });
+  expect(rows[0]?.affectedCards ?? []).toEqual([]);
+});
