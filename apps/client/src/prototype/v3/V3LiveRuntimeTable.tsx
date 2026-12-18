@@ -40,6 +40,7 @@ import {
   routeProjectedVisualEvents,
 } from './vfx/authoritative-vfx-router';
 import { ActionGuide, effectHistory } from './ActionGuide';
+import { V3OpponentDiscard } from './opponent-discard';
 import { FEEDBACK_MS, isConsoleFeedback, useOperationPanel } from './useOperationPanel';
 import { interactionFace, interactionTitle } from './target-choice-display';
 import { TableVisualStream, visibleTerminals, type TerminalReceipt } from './table-visual-stream';
@@ -2910,6 +2911,7 @@ export function V3LiveRuntimeTable({
                 commandSpells={selfPlayer.commandSpells}
                 vp={selfPlayer.vp}
                 discardCardIds={fixture.self.discard ?? []}
+                opponentDiscard={<V3OpponentDiscard projection={projection} scope={panelScope} />}
                 cardsById={vm.cardsById}
                 deckRemaining={fixture.self.deck?.remaining}
                 deckSize={fixture.self.deck?.size}

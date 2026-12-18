@@ -139,6 +139,32 @@ function inspectableFromProjection(card: NonNullable<MatchRoomProjection['match'
   };
 }
 
+/** A viewer-specific discard grant is not a public card publication. Keep this
+ * outside the generic card map so journal and other card zones cannot acquire it. */
+export function projectOpponentDiscardInspection(projection: Pick<MatchRoomProjection, 'viewer' | 'match' | 'seats'>) {
+  const { match, viewer } = projection;
+  if (!match || viewer.role === 'spectator' || !viewer.playerId) return;
+  const grant = match.zones?.find(zone => zone.id === 'opponent_discard');
+  if (!grant || (grant.status !== 'enabled' && grant.status !== 'empty')) return;
+
+  const allowed = new Set(grant.cardIds);
+  const hasMatchingCatalog = usesPublishedFaces(match);
+  const attackCatalog = numericAttackCatalog(match, hasMatchingCatalog);
+  const groups = new Map<string, { ownerId: string; label: string; cards: Pick<InspectableCard, 'instanceId' | 'name' | 'imageUrl'>[] }>();
+  for (const card of match.view.cards) {
+    if (!allowed.delete(card.instanceId) || card.zone !== 'discard' || !card.ownerPlayerId ||
+        card.ownerPlayerId === viewer.playerId || !card.definitionId || card.faceDown) continue;
+    const { instanceId, name, imageUrl } = inspectableFromProjection(card, viewer.playerId, hasMatchingCatalog, attackCatalog);
+    const seat = projection.seats.find(candidate => candidate.playerId === card.ownerPlayerId);
+    const group = groups.get(card.ownerPlayerId) ?? {
+      ownerId: card.ownerPlayerId, label: seat ? `玩家 ${seat.seat}` : '对手', cards: [],
+    };
+    group.cards.push({ instanceId, name, ...(imageUrl ? { imageUrl } : {}) });
+    groups.set(group.ownerId, group);
+  }
+  return { groups: [...groups.values()] };
+}
+
 export function projectRemoteRoomFixture(projection: MatchRoomProjection): PlaytestClientFixture | null {
   const match = projection.match;
   if (!match) return null;
