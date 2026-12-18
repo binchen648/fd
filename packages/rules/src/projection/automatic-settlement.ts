@@ -79,8 +79,13 @@ export function automaticAbilityReceipts(state:GameState, stage:AutomaticStage,
     const isDraw=event.type==='visual_deck_draw_committed' && Boolean(event.cardInstanceId);
     if (!effect && !power && !defeat && !isDraw) continue;
     const card=state.cards.find(c=>c.instanceId===event.sourceCardId);
-    const cardPublic=card?.visibility.scope==='public' &&
-      state.abilityRuntime?.cardState[card.instanceId]?.faceDown!==true;
+    const publiclyCommittedAdventure = card?.definitionId==='servant.donquixote.skill.sc-donquixote-2' &&
+      event.abilityId==='sc-donquixote-2.adventure' && effect?.resource==='victory_points' &&
+      event.details?.sourceExposure==='public_scored_event_count' &&
+      state.abilityRuntime?.cardExposureLedger?.some(entry=>entry.instanceId===card.instanceId &&
+        entry.definitionId===card.definitionId && entry.scope==='public');
+    const cardPublic=(card?.visibility.scope==='public' || publiclyCommittedAdventure===true) &&
+      state.abilityRuntime?.cardState[event.sourceCardId]?.faceDown!==true;
     const eventPublic=event.visibility===undefined || event.visibility==='public';
     const ownerId=eventPublic ? (!cardPublic ? card?.ownerPlayerId : undefined) : event.visibility;
     // A missing or hidden source is never inferred public from phase, target or current balance.

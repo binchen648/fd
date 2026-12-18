@@ -11534,8 +11534,14 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
         const current = Number((target as unknown as { commandSpells?: number }).commandSpells ?? 3);
         const next = Math.max(0, current + amount);
         (target as unknown as { commandSpells: number }).commandSpells = next;
-        if (target.id === p.id && next < current && effect.directive === 'spend_command_spell' &&
-            isCommandSpellCard(s, ctx.sourceCardId)) {
+        const actualUse = target.id === p.id && next < current && effect.directive === 'spend_command_spell' &&
+          isCommandSpellCard(s, ctx.sourceCardId);
+        const publicRemoval = a.id==='zouken.ascension.drain-seals' &&
+          definition(s,ctx.sourceCardId)?.id==='master.zouken.skill.ascension' && target.id!==p.id && next<current;
+        if (actualUse || publicRemoval) r.events.push({type:'command_seals_adjusted',playerId:target.id,
+          controllerId:p.id,sourceCardId:ctx.sourceCardId,abilityId:a.id,resource:'command_seals',
+          before:current,after:next,delta:next-current,details:{sealSemantic:actualUse?'actual_ordinary_use':'forced_removal'}});
+        if (actualUse) {
           recordActualSealUse(s, target.id);
           closeEmperorAfterActualUse(s,target.id,ctx.sourceCardId);
           notifyReactionCounterCommandSealUse(s, target.id);
@@ -18784,7 +18790,15 @@ function executeEffects(s: GameState, ctx: EffectContext, effects: RuleNode[]): 
     const before = player(s,ctx.controllerId).vp;
     if (!Number.isSafeInteger(before+amount) || Math.max(0,before+amount) === before || (amount > 0 && isLocationResourceGainForbidden(s,ctx.controllerId,'vp'))) return;
     recordCardExposure(s,source.instanceId,'public',[],true);
+    const eventStart=runtime(s).events.length;
     resolveEffect(s,ctx,{...effects[0],amount});
+    // This effect explicitly publishes its own source at settlement. Preserve
+    // that permission on the exact nonzero receipt; do not expose the hand slot.
+    for (const event of runtime(s).events.slice(eventStart)) {
+      if (event.type==='victory_points_adjusted' && event.sourceCardId===source.instanceId &&
+          event.abilityId===a.id && event.triggerEventId===ctx.event?.id && event.delta)
+        event.details={...event.details,sourceExposure:'public_scored_event_count'};
+    }
     return;
   }
   if (isOptionalWinPointsReward(a)) {

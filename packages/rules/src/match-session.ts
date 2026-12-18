@@ -5231,7 +5231,8 @@ export class MatchSession {
             visibility: 'public',
           });
         }
-      } else if (ev.type === 'command_seals_adjusted') {
+      } else if (ev.type==='command_seals_adjusted' && ev.details?.sealSemantic==='actual_ordinary_use' &&
+          committedResourceEffect(ev)?.resource==='command_seals' && (ev.delta ?? 0)<0) {
         this.emitVisualEvent({
           kind: 'command_spell_used',
           actorPlayerId: targetPlayer,
