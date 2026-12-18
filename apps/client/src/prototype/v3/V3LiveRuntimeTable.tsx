@@ -307,6 +307,7 @@ export interface V3LiveRuntimeTableProps {
   freshDeal?: boolean;
   onBackToRosterSetup?: () => void;
   onBackToLobby?: () => void;
+  onDissolveRoom?: () => void;
 }
 
 const SANDBOX_SNAPSHOT_KEY = 'fd.roster-sandbox.match-snapshot.v1';
@@ -329,6 +330,7 @@ export function V3LiveRuntimeTable({
   freshDeal = false,
   onBackToRosterSetup,
   onBackToLobby,
+  onDissolveRoom,
 }: V3LiveRuntimeTableProps = {}) {
   const isRemoteMode = Boolean(remoteClient && remoteProjection);
   const isSoloMode = Boolean(soloRoom);
@@ -2063,6 +2065,7 @@ export function V3LiveRuntimeTable({
           {reduceMotion ? '已减少动态' : '减少动态'}
         </button>
         {onBackToLobby && <button type="button" className="v3-proto-switcher__btn" onClick={onBackToLobby}>返回大厅</button>}
+        {onDissolveRoom && <button type="button" className="v3-proto-switcher__btn" onClick={onDissolveRoom}>解散房间</button>}
         {sandboxMode && (
           <>
             {onBackToRosterSetup && (

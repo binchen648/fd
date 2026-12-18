@@ -7,7 +7,7 @@ import { ARCHIVE_ROOT, DO_COLD_BYTES_LIMIT, DO_COLD_FRAME_WORK_LIMIT, DO_COLD_RO
 import type { DurableRoomStore } from './durable-room-store';
 
 type AbilityCommand = Parameters<MatchSession['dispatchPlayerCommand']>[1];
-type NativeAction = { kind: 'command'; command: AbilityCommand } | { kind: 'end_turn' };
+type NativeAction = { kind: 'command'; command: AbilityCommand } | { kind: 'end_turn' } | { kind: 'consume_directive'; directiveId: string; expectedSequence: number };
 type DoAction = NativeAction | { kind: 'step_ai' };
 type HumanRequest = { generation: string; clientId: string; reconnectToken: string; requestId: string; expectedRevision: number; action: NativeAction };
 type SchedulerRequest = { generation: string; requestId: string; expectedRevision: number };
@@ -171,10 +171,12 @@ export class DoIncrementalRoomAdapter {
   submit(request: HumanRequest): Committed {
     this.authenticate(request.generation, request.clientId, request.reconnectToken);
     const player = this.room.seats.find(seat => seat.clientId === request.clientId && seat.controller === 'human');
-    if (!player) throw new Error('Client does not control a human seat');
+    if (request.action.kind === 'consume_directive') {
+      if (request.clientId !== this.room.hostClientId) throw new Error('Host permission required');
+    } else if (!player) throw new Error('Client does not control a human seat');
     if (!this.room.clients.some(client => client.id === request.clientId && client.connected)) throw new Error('Client is disconnected');
     const actor = sha256(JSON.stringify(['human', this.generation, request.clientId]));
-    const out = this.advance(actor, request.requestId, request.expectedRevision, request.action, player.playerId);
+    const out = this.advance(actor, request.requestId, request.expectedRevision, request.action, player?.playerId);
     if (!out) throw new Error('Native command made no durable advancement');
     return out;
   }
@@ -235,6 +237,14 @@ export class DoIncrementalRoomAdapter {
       dbHead.tip !== this.head.tip) {
       throw new Error('Stale durable revision or sequence');
     }
+    if (action.kind === 'consume_directive') {
+      // host:N indexes may shift without advancing the gameplay revision.
+      if (action.expectedSequence !== this.head.sequence) throw new Error('Stale host directive sequence');
+      const pending=this.room.getProjection(this.room.hostClientId).match?.directives;
+      if (!pending?.some(d=>d.id===action.directiveId && d.status==='pending' && d.kind==='host_adjudicated')) {
+        throw new Error('Host directive is not pending');
+      }
+    }
     const start = performance.now();
     const staged = committed.stageDoIncremental();
     try {
@@ -242,6 +252,8 @@ export class DoIncrementalRoomAdapter {
       if (action.kind === 'step_ai') {
         const ai = runtime.stepAiOnce(true);
         if (!ai.acted && ai.pauseReason !== 'match_complete') { staged.discard(); return undefined; }
+      } else if (action.kind === 'consume_directive') {
+        if (!runtime.consumeDirective(action.directiveId)) throw new Error('Native host directive rejected');
       } else {
         if (!playerId) throw new Error('Missing authenticated acting seat');
         const change = action.kind === 'command' ? runtime.dispatchPlayerCommand(playerId, action.command) : runtime.passPriority(playerId);

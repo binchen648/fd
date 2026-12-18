@@ -195,3 +195,75 @@ describe('FD Peripheral UI (P1–P8) with Real MatchRoom Lobby, Disjoint Draft &
     expect(vfxDispatcher.getSettings().speed).toBe(1.5);
   });
 });
+
+describe('remote room closure', () => {
+  it.each(['host', 'guest'] as const)('returns the %s to the lobby only when the current room is closed', async role => {
+    class Socket extends EventTarget {
+      static current: Socket;
+      readonly url: string;
+      readyState=1;
+      sent: Array<{type:string; requestId?:string}>=[];
+      constructor(url: string) { super(); this.url=url; Socket.current=this; }
+      send(data:string) { this.sent.push(JSON.parse(data)); }
+      close() { this.readyState=3; this.dispatchEvent(new Event('close')); }
+      deliver(message: unknown) { this.dispatchEvent(new MessageEvent('message',{data:JSON.stringify(message)})); }
+    }
+    const roomId='FD-CLOSED';
+    const key='fd.peripheral.settings.v1';
+    const before=localStorage.getItem(key);
+    localStorage.setItem(key,JSON.stringify({reduceMotion:true}));
+    vi.stubGlobal('WebSocket',Socket);
+    const { createMatchRoom }=await import('@fd/rules/match-room');
+    let view: ReturnType<ReturnType<typeof createMatchRoom>['getProjection']>;
+    const fetchRoom=vi.fn(async (_url:string, init?:RequestInit)=> {
+      if (init?.method!=='POST') return {ok:true,json:async()=>({rooms:[]})};
+      const body=JSON.parse(String(init.body));
+      const room=createMatchRoom({roomId,emptySeats:true,hostClientId:role==='host'?body.hostClientId:'owner'});
+      if (role==='guest') {
+        room.joinRoom({clientId:body.clientId,displayName:'Guest'});
+        room.selectSeat(body.clientId,2);
+      }
+      const clientId=role==='host'?body.hostClientId:body.clientId;
+      view=room.getProjection(clientId);
+      return {ok:true,json:async()=>({roomId,clientId,reconnectToken:'test-only',projection:view})};
+    });
+    vi.stubGlobal('fetch',fetchRoom);
+    const ui=render(<FdPeripheralApp />);
+    try {
+      fireEvent.click(screen.getByRole('button',{name:/开始游戏/}));
+      if (role==='host') fireEvent.click(screen.getByRole('button',{name:/创建房间/}));
+      else {
+        fireEvent.change(screen.getByLabelText('输入房间号加入'),{target:{value:roomId}});
+        fireEvent.click(screen.getByRole('button',{name:'加入房间'}));
+      }
+      await screen.findByLabelText('房间准备界面');
+      const socket=Socket.current;
+      expect(socket.url).toContain(window.location.origin.replace(/^http/,'ws')+'/rooms/FD-CLOSED?');
+      act(()=>socket.deliver({type:'server:projection',roomId,version:1,projection:view}));
+      if (role==='host') {
+        fireEvent.click(screen.getByRole('button',{name:'解散房间'}));
+        expect(socket.sent).toEqual([]);
+        fireEvent.click(screen.getByRole('button',{name:'取消'}));
+        fireEvent.click(screen.getByRole('button',{name:'解散房间'}));
+        fireEvent.click(screen.getByRole('button',{name:'确认解散'}));
+        expect(socket.sent).toEqual([{type:'client:dissolve_room',requestId:expect.stringMatching(/^dissolve-/)}]);
+        expect(screen.getByText('等待服务器确认解散。')).toBeVisible();
+      } else {
+        expect(screen.queryByRole('button',{name:'解散房间'})).toBeNull();
+        fireEvent.click(screen.getByRole('button',{name:'离座'}));
+        expect(socket.sent).toEqual([{type:'client:leave_seat'}]);
+      }
+      expect(screen.getByLabelText('房间准备界面')).toBeVisible();
+      act(()=>socket.deliver({ type:'server:room_event',roomId:'SOME-OTHER-ROOM',event:'ROOM_CLOSED',version:2 }));
+      expect(screen.getByLabelText('房间准备界面')).toBeVisible();
+      act(()=>socket.deliver({ type:'server:room_event',roomId,event:'ROOM_CLOSED',version:3 }));
+      expect(await screen.findByLabelText('联机大厅')).toBeVisible();
+      expect(screen.getByText('房间已关闭，已返回大厅。')).toBeVisible();
+      expect(socket.readyState).toBe(3);
+    } finally {
+      ui.unmount();
+      vi.unstubAllGlobals();
+      if(before===null) localStorage.removeItem(key); else localStorage.setItem(key,before);
+    }
+  });
+});

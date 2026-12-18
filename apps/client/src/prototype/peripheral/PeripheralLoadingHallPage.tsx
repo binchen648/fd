@@ -27,6 +27,8 @@ export interface PeripheralLoadingHallPageProps {
   canEnterNow: boolean;
   onEnterMatch: () => void;
   onLeaveRoom: () => void;
+  onDissolveRoom?: () => void;
+  dissolveNotice?: string | null;
 }
 
 function stageLabelZh(stage: 'pick_master' | 'pick_servant' | 'locked'): string {
@@ -55,6 +57,8 @@ export function PeripheralLoadingHallPage({
   canEnterNow,
   onEnterMatch,
   onLeaveRoom,
+  onDissolveRoom,
+  dissolveNotice,
 }: PeripheralLoadingHallPageProps) {
   const [remainingSec, setRemainingSec] = useState<number>(() =>
     draft ? Math.max(0, Math.ceil((draft.deadlineAt - Date.now()) / 1000)) : 0,
@@ -109,6 +113,7 @@ export function PeripheralLoadingHallPage({
           </div>
         </div>
         <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+          {onDissolveRoom && <button type="button" className="fd-peri-btn is-sm is-danger" onClick={onDissolveRoom}>解散房间</button>}
           <button type="button" className="fd-peri-btn is-sm" onClick={onLeaveRoom}>
             返回大厅
           </button>
@@ -119,6 +124,7 @@ export function PeripheralLoadingHallPage({
           )}
         </div>
       </header>
+      {dissolveNotice && <div className="fd-peri-notice" role="status">{dissolveNotice}</div>}
 
       {/* 7-Seat Lineup: Viewer shows own Master + Servant; Opponents show public Master + strictly face-down Servant */}
       <section className="fd-loading-seats" role="list" aria-label="七席对阵载入状态">

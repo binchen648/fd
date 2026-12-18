@@ -359,3 +359,38 @@ describe('private local incremental runtime adapter', () => {
   it('rehydrates a real native FB2-49 pending choice without relying on the prior process trust map', () => exerciseNativePending(false), 25_000);
   it('does not sign or serialize the native full GameState on the FB2-49 DO hot path', () => exerciseNativePending(true), 25_000);
 });
+
+  it('consumes a version-bound pending host directive exactly once and rejects shifted slots, viewers and failed commits', () => {
+    const {room,host,generation,watcher,config,key,store,storage,db}=loadRoom();
+    const rt=room.session!.state.abilityRuntime!;
+    rt.hostRequests=[
+      {controllerId:'p1',sourceCardId:'s1',abilityId:'a',allowedOperations:[]},
+      {controllerId:'p1',sourceCardId:'s2',abilityId:'b',allowedOperations:[]},
+    ];
+    const adapter=DoIncrementalRoomAdapter.initialize(room,store,generation);
+    const inspect=()=>room.getProjection(host).match!.directives.filter(d=>d.status==='pending');
+    const before=inspect();
+    expect(before.map(d=>d.id)).toEqual(['host:1','host:2']);
+    const first={generation,clientId:host,reconnectToken:room.getIssuedCredential(host),expectedRevision:rt.revision,requestId:'consume-a',
+      action:{kind:'consume_directive' as const,directiveId:'host:1',expectedSequence:store.head()!.sequence}};
+    expect(()=>adapter.submit({...first,clientId:watcher.id,reconnectToken:watcher.reconnectToken})).toThrow(/host permission/i);
+    expect(()=>adapter.submit({...first,requestId:'bad-id',action:{...first.action,directiveId:'host:99'}})).toThrow(/pending/i);
+    const previous=room.session, head=store.head();
+    db.exec("CREATE TRIGGER reject_directive BEFORE UPDATE OF data ON fd_room_rows WHEN NEW.id = 'hot' BEGIN SELECT RAISE(ABORT,'directive write rejected'); END");
+    expect(()=>adapter.submit(first)).toThrow(/directive write rejected/);
+    expect(room.session).toBe(previous); expect(store.head()).toEqual(head); expect(inspect()).toEqual(before);
+    db.exec('DROP TRIGGER reject_directive');
+    const done=adapter.submit(first);
+    expect(inspect().map(d=>[d.id,d.label])).toEqual([['host:1',before[1]!.label]]);
+    expect(adapter.submit(first)).toEqual({...done,duplicate:true});
+    expect(()=>adapter.submit({...first,requestId:'different-stale-click'})).toThrow(/sequence|stale/i);
+    const cold=createMatchRoom(config);
+    const reopened=DoIncrementalRoomAdapter.open(cold,new DurableRoomStore(storage,key,config.roomId),generation,new DoArchiveReader(storage,key,config.roomId));
+    expect(reopened.submit(first).duplicate).toBe(true);
+    expect(cold.session!.state.abilityRuntime!.hostRequests.map(d=>d.sourceCardId)).toEqual(['s2']);
+    const second={...first,requestId:'consume-b',expectedRevision:cold.session!.state.abilityRuntime!.revision,
+      action:{...first.action,expectedSequence:store.head()!.sequence}};
+    expect(reopened.submit(second).duplicate).toBe(false);
+    expect(cold.session!.state.abilityRuntime!.hostRequests).toEqual([]);
+    expect(cold.session!.logs.filter(l=>l.type==='directive_consumed')).toHaveLength(2);
+  });

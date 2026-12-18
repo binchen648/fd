@@ -16,6 +16,21 @@ export interface RemoteRoomConnection {
   reconnectToken: string;
 }
 
+const NON_BROWSER_SERVER = 'http://127.0.0.1:8787';
+
+export function resolveMatchServerBaseUrl(
+  location: Pick<Location, 'search' | 'origin'> | null = typeof window === 'undefined' ? null : window.location,
+  configured = import.meta.env?.VITE_MATCH_SERVER_URL as string | undefined,
+): string {
+  const explicit = location ? new URLSearchParams(location.search).get('server')?.trim() : undefined;
+  const sameOrigin = location?.origin === 'null' ? undefined : location?.origin;
+  return (explicit || configured?.trim() || sameOrigin || NON_BROWSER_SERVER).replace(/\/+$/, '');
+}
+
+export function toMatchSocketBaseUrl(httpBaseUrl: string): string {
+  return httpBaseUrl.trim().replace(/\/+$/, '').replace(/^https:/i, 'wss:').replace(/^http:/i, 'ws:');
+}
+
 export type RemoteRoomListener = (message: ServerRoomMessage) => void;
 
 export class RemoteMatchRoomClient {
@@ -53,6 +68,11 @@ export class RemoteMatchRoomClient {
     socket.addEventListener('message', (event) => {
       if (this.socket !== socket || this.stopped) return;
       const message = JSON.parse(String(event.data)) as ServerRoomMessage;
+      if (message.type === 'server:room_event' && message.event === 'ROOM_CLOSED') {
+        if (message.roomId !== this.connection.roomId) return;
+        this.projection = null;
+        this.close();
+      }
       if (message.type === 'server:projection') {
         if (!this.connected) this.authenticatedGeneration++;
         this.projection = message.projection;
