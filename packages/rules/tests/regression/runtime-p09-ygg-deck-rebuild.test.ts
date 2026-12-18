@@ -26,6 +26,9 @@ it('records a native exact-deck rebuild once without disclosing the fresh cards'
   expect(m.state.abilityRuntime!.pendingExactDeckRebuilds).toHaveLength(1);
   for(const viewer of viewers) expect(facts(m,viewer)).toEqual([]);
   m=restoreMatchSession(m.serializeSession(),auth);
+  const oldPublic=m.state.cards.find(c=>c.ownerPlayerId==='p1'&&c.zone==='hand')!;
+  expect(oldPublic).toBeDefined();
+  oldPublic.zone='discard'; oldPublic.visibility={scope:'public'};
   const oldPrivate=m.state.cards.filter(c=>c.ownerPlayerId==='p1'&&['hand','deck'].includes(c.zone)&&c.visibility.scope!=='public').map(c=>c.instanceId);
   m.state.round.activePhase='round_end';
   m.runUntilHumanInputOrStop();
@@ -46,6 +49,11 @@ it('records a native exact-deck rebuild once without disclosing the fresh cards'
     if(actual[0]) expect(['preparation','cleanup']).toContain(actual[0].stage);
     expect(facts(resumed,viewer)).toEqual(actual);
     for(const id of oldPrivate) expect(JSON.stringify(actual)).not.toContain(id);
+    for(const live of [m,resumed]) {
+      const raw=JSON.stringify(live.projectToClientState(viewer));
+      expect.soft(raw,viewer).toContain(oldPublic.instanceId);
+      for(const id of oldPrivate) expect.soft(raw.includes(id),viewer+':'+id).toBe(viewer==='p1');
+    }
     for(const c of fresh) {
       expect(JSON.stringify(actual)).not.toContain(c.instanceId);
       expect(JSON.stringify(actual)).not.toContain(c.definitionId);

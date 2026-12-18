@@ -32,7 +32,7 @@ function hasActiveBasicCardAtBattlefield(
     card.controllerPlayerId === playerId &&
     state.abilityRuntime?.pack.cards[card.definitionId]?.abilities.some((ability) =>
       ability.ruleModifiers.some((modifier) => modifier.rule === rule)) &&
-    card.zone === 'attack_area' && !cardTextSuppressionSource(state,card.instanceId) &&
+    card.zone === 'attack_area' && !cardTextSuppressionSource(state,card.instanceId,battlefieldId) &&
     state.players.some((player) => player.id === playerId && player.locationId === battlefieldId) &&
     state.abilityRuntime?.cardState[card.instanceId]?.active === true &&
     state.abilityRuntime.cardState[card.instanceId]?.faceDown !== true);

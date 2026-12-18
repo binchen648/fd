@@ -6325,6 +6325,9 @@ export class MatchSession {
     const schedule = roundEventSchedule(situationById.get(targetState.currentSituationCardId!)!);
     while (opening.nextEvent < schedule.length) {
       const event = schedule[opening.nextEvent++]!;
+      // Preserve the signed opening cursor's slot indices while skipping this draw.
+      if (event.locationId === 'shinto' && event.visibility === 'hidden' && !event.extraSituationId &&
+          (targetState.currentSituationCardId === 'situation.gate_of_hell' || targetState.currentSituationCardId === 'situation.heavens_cup')) continue;
       if (hasCivilizationRuin(targetState,event.locationId)) continue;
       if (event.visibility === 'hidden') {
         this.placeEvent(targetState, event.locationId, 'hidden');
@@ -7562,7 +7565,7 @@ export class MatchSession {
 
   private pause(reason: MatchPauseReason): MatchPauseReason {
     if (!tezcatS2Mode(this.state)) this.flushCardMovementVisuals(this.state);
-    const last = this.logs.at(-1);
+    const last = this.logs[this.logs.length - 1];
     // Authenticated restore may recheck an already-paused boundary without
     // advancing it. Keep the existing pause and the bounded history window.
     const unchangedHumanPause = reason === 'human_input' &&

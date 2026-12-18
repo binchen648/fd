@@ -1,6 +1,8 @@
 import type { GameState } from '../schema/game';
 import type { AuthoringAbility, RuleNode } from './types';
 import { persistentLocationTerrainAdvantage } from './persistent-location-terrain-capability';
+import { presentInExactField } from './alice-play-and-loss';
+import type { LocationId } from '../schema/location';
 
 export const EFFECTIVE_LOCATION_SAME_LOCATION_RESTRICTIONS_EFFECT = 'effective_location_same_location_restrictions' as const;
 
@@ -61,16 +63,25 @@ export function isPlayerAtEffectiveLocationKind(state: GameState, playerId: stri
   if(kind!=='workshop')return false;
   return effectiveLocationRestrictionAuthority(state,playerId)?.effectiveLocationKind==='workshop';
 }
-function controllingRestrictionAtSameLocation(state: GameState, opponentId: string): boolean {
-  const opponent=state.players.find((entry)=>entry.id===opponentId&&entry.status==='active'); if(!opponent?.locationId||!state.abilityRuntime)return false;
-  return state.players.some((controller)=>controller.status==='active'&&controller.id!==opponentId&&controller.locationId===opponent.locationId&&
-    effectiveLocationRestrictionAuthority(state,controller.id)?.actualLocationId===opponent.locationId);
+function opposingRestrictionLocations(state:GameState, opponentId:string):LocationId[] {
+  if(!state.abilityRuntime || !state.players.some(p=>p.id===opponentId&&p.status==='active'))return [];
+  return state.players.flatMap(controller=>{
+    if(controller.id===opponentId || !controller.locationId)return [];
+    const authority=effectiveLocationRestrictionAuthority(state,controller.id);
+    return authority?.actualLocationId===controller.locationId?[controller.locationId]:[];
+  });
 }
-export function effectiveLocationRestrictionBlocksMovement(state: GameState, playerId: string): boolean {
-  return controllingRestrictionAtSameLocation(state,playerId);
+
+// An exit is a movement of one figure, not a restriction on every presence of its player.
+export function effectiveLocationRestrictionBlocksMovement(state: GameState, playerId: string, from?:LocationId): boolean {
+  const origin=from??state.players.find(p=>p.id===playerId)?.locationId;
+  return !!origin&&opposingRestrictionLocations(state,playerId).includes(origin);
 }
+
+// The ordinary attack batch belongs to the player, even when both figures are present.
 export function effectiveLocationRestrictionRequiresFaceDownStandardAttack(state: GameState, playerId: string): boolean {
-  return controllingRestrictionAtSameLocation(state,playerId);
+  const body=state.players.find(p=>p.id===playerId)?.locationId;
+  return opposingRestrictionLocations(state,playerId).some(field=>presentInExactField(state,playerId,body,field));
 }
 export function isEffectiveLocationRestrictionRuntimeProvenanceValidForRestore(state: GameState): boolean {
   try{

@@ -332,8 +332,11 @@ export function applyDueExactDeckRebuilds(state: GameState, round: number): void
   for (const entry of due) {
     const player = state.players.find((candidate) => candidate.id === entry.controllerId); if (!player) throw new Error('EXACT_DECK_REBUILD_PLAYER_MISSING');
     for (const physical of state.cards.filter((card) => card.ownerPlayerId === entry.controllerId && ['hand','deck','discard'].includes(card.zone))) {
-      physical.zone = 'removed_from_game'; physical.visibility = { scope: 'public' };
-      const cardState = r.cardState[physical.instanceId]; if (cardState) { cardState.active = false; cardState.faceDown = false; }
+      const cardState = r.cardState[physical.instanceId];
+      const wasPublic = physical.visibility.scope === 'public' && cardState?.faceDown !== true;
+      physical.zone = 'removed_from_game';
+      physical.visibility = wasPublic ? { scope: 'public' } : { scope: 'owner_only', ownerPlayerId: physical.ownerPlayerId };
+      if (cardState) { cardState.active = false; cardState.faceDown = false; }
     }
     entry.definitionIds.forEach((definitionId, index) => {
       if (!r.pack.cards[definitionId]) throw new Error('EXACT_DECK_REBUILD_DEFINITION_MISSING');

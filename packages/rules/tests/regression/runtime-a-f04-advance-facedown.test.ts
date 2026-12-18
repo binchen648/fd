@@ -37,20 +37,15 @@ describe('A-F04-ADVANCE-FACEDOWN (RFC-F04-05 + RFC-F04-06)', () => {
     expect(state.round.prioritySeat).toBe(state.players.find(p => p.id === maiyaId)!.seat);
   });
 
-  it('RFC-F04-05: Maiya military advance ability is blocked before deploy, unlocked & keeps priority window right after deploying to magic_workshop, and blocked after deploying to battlefield', () => {
+  it('RFC-F04-05 / owner AF04-03: Maiya military is eligible before deployment and keeps its priority window at magic_workshop', () => {
     const { session, state, maiyaId } = setupAdvanceSessionWithMaiya();
     const militaryCard = state.cards.find(c => c.controllerPlayerId === maiyaId && c.definitionId === 'master.maiya.skill.military');
     expect(militaryCard).toBeDefined();
 
-    // Before deployment: not(controller_at_battlefield) must be FALSE when not yet on the board
+    // Owner AF04-03: undeployed satisfies the explicitly negative battlefield prerequisite.
+    // The independent R04 test executes this pre-deployment route; keep this fixture for post-deployment priority.
     const beforeLegal = rules.getLegalActions(state, maiyaId);
-    expect(beforeLegal.some(a => a.type === 'activate_ability' && a.cardInstanceId === militaryCard!.instanceId)).toBe(false);
-    const beforeAct = session.dispatchPlayerAction(maiyaId, {
-      type: 'activate_ability',
-      cardInstanceId: militaryCard!.instanceId,
-      abilityId: 'military.attach-support-shot',
-    });
-    expect(beforeAct.ok).toBe(false);
+    expect(beforeLegal.some(a => a.type === 'activate_ability' && a.cardInstanceId === militaryCard!.instanceId)).toBe(true);
 
     // Deploy to non-battlefield (magic_workshop): priority MUST remain on maiyaId because post-deploy advance action is now legal!
     const deploy = session.dispatchPlayerAction(maiyaId, { type: 'deploy_player', locationId: 'magic_workshop' });

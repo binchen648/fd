@@ -492,7 +492,7 @@ function bradamanteShieldedAttackIds(state: GameState, battlefieldId: CombatReso
     for (const basic of state.cards) {
       if (basic.controllerPlayerId === controller && available(basic) &&
           effectiveCardDefinition(state,basic.instanceId)?.cardType === 'basic_attack') {
-        for (const attribute of getEffectiveCardAttributes(state,basic.instanceId)) attributes.add(attribute);
+        for (const attribute of getEffectiveCardAttributes(state,basic.instanceId,battlefieldId)) attributes.add(attribute);
       }
     }
   }
@@ -502,7 +502,7 @@ function bradamanteShieldedAttackIds(state: GameState, battlefieldId: CombatReso
     const physical = state.cards.find(c => c.instanceId === attack.instanceId);
     if (physical && physical.controllerPlayerId === participant.playerId && available(physical) &&
         classifyCardPlay(effectiveCardDefinition(state,physical.instanceId)).playKind === 'attack' &&
-        getEffectiveCardAttributes(state,physical.instanceId).some(attribute => attributes.has(attribute))) ids.add(physical.instanceId);
+        getEffectiveCardAttributes(state,physical.instanceId,battlefieldId).some(attribute => attributes.has(attribute))) ids.add(physical.instanceId);
   }
   return ids.size ? ids : undefined;
 }
@@ -668,7 +668,7 @@ export function deriveBattleParticipantsFromState(
             e.details?.round===String(state.round.roundNumber) && e.details?.locationId===battlefieldId);
         if (state.abilityRuntime!.cardState[card.instanceId]?.faceDown ||
             (!orbital && classifyCardPlay(effectiveCardDefinition(state, card.instanceId)).playKind !== 'attack')) return sum + calculateCardPower(state,card.instanceId).value;
-        const tags = getEffectiveCardAttributes(state,card.instanceId);
+        const tags = getEffectiveCardAttributes(state,card.instanceId,battlefieldId);
         const physical = {playerId:player.id,totalPower:0,attackCards:[{instanceId:card.instanceId,tags}]};
         // These per-card environmental terms are also itemized by the aggregate breakdown.
         // Subtract their plain value here so it is counted once, after sharing the card layer.

@@ -91,7 +91,8 @@ describe('all13 real situation openings: resources and event placement',()=>{
   for(const city of ['miyama_town','shinto']){
    expect(placements.filter(p=>p.locationId===city&&p.visibility.scope==='public')).toHaveLength((city==='miyama_town'?1:0)+(extras[city]??0));
   }
-  expect(placements.filter(p=>p.locationId==='shinto'&&p.visibility.scope!=='public')).toHaveLength(1);
+  const skipsShintoBase = contract.id==='situation.gate_of_hell' || contract.id==='situation.heavens_cup';
+  expect(placements.filter(p=>p.locationId==='shinto'&&p.visibility.scope!=='public')).toHaveLength(skipsShintoBase?0:1);
  });
 });
 
