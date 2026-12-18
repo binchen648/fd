@@ -2,6 +2,7 @@ import { expect, it } from 'vitest';
 import { advanceAbilityPhase } from '../../src/ability/interpreter';
 import type { AbilityCommand } from '../../src/ability/types';
 import { MatchSession, restoreMatchSession } from '../../src/match-session';
+import { createMatchRoom, restoreMatchRoom } from '../../src/match-room';
 
 const waver='waver.investigation';
 const seats=['p1','p2','p3','p4','p5','p6','p7'];
@@ -104,12 +105,21 @@ it('P03 Waver Investigation: cross-location private choice, decline without cool
   expect(available()).toBe(true);
 });
 
-it('Olcott gives only the affected skill owner a private face-down receipt', () => {
-  const room=new MatchSession({
-    seed:17,preserveRosterOrder:true,humanPlayerIds:seats,
+function openOlcottPayment() {
+  const host='seat-1';
+  const table=createMatchRoom({roomId:'olcott-resume',hostClientId:host,manualAiSteps:true,
+    seed:17,preserveRosterOrder:true,
     startingMasterIds:['master.waver','master.alice','master.kayneth','master.shinji','master.kiritsugu','master.maiya','master.gatou'],
     startingServantIds:['servant.helena','servant.diarmuid','servant.anastasia','servant.jaguarman','servant.angra','servant.enkidu','servant.gil'],
   });
+  for(let seat=1;seat<=7;seat++) {
+    const clientId='seat-'+seat;
+    if(seat!==1) table.joinRoom({clientId,displayName:clientId});
+    table.selectSeat(clientId,seat);
+  }
+  table.joinRoom({clientId:'watcher',displayName:'Watcher',role:'spectator'});
+  table.startMatch(host);
+  const room=table.session!;
   for(let n=0;n<24;n++) {
     const {pendingDecision:d,responseWindows:[w]}=room.state.abilityRuntime!;
     if(!d&&!w)break;
@@ -126,6 +136,11 @@ it('Olcott gives only the affected skill owner a private face-down receipt', () 
   const payment=state.cards.find(c=>c.ownerPlayerId==='p1' && c.definitionId==='card.cardb2')!;
   payment.zone='hand';
   apply(room,'p1',{type:'activate_ability',cardInstanceId:source.instanceId,abilityId:'sc-helena-1.olcott'});
+  return {table,room,target,payment,state};
+}
+
+it('Olcott gives only the affected skill owner a private face-down receipt', () => {
+  const {room,target,payment,state}=openOlcottPayment();
   for(const id of [payment.instanceId,target.instanceId]) {
     const d=state.abilityRuntime!.pendingDecision!;
     expect(d.candidates).toContain(id);
@@ -137,5 +152,61 @@ it('Olcott gives only the affected skill owner a private face-down receipt', () 
     const facts=all.logs.flatMap(l=>(l.payload?.tableJournal??[]) as Record<string,unknown>[]).filter(f=>f.privateAbility==='skill_turned_face_down');
     expect(facts,viewer).toEqual(viewer==='p2'?[expect.objectContaining({actor:'p1',players:['p2'],cards:[target.instanceId]})]:[]);
     if(viewer!=='p2') expect(JSON.stringify(all)).not.toContain(target.instanceId);
+  }
+});
+
+it('keeps Olcott receipt identity, order and audience through pending and settled restore', () => {
+  const {table,room,target,payment}=openOlcottPayment();
+  const pay=room.getPlayerView('p1').pendingDecision!;
+  apply(room,'p1',{type:'choose_target',decisionId:pay.id,selectedIds:[payment.instanceId]});
+  const choice=room.getPlayerView('p1').pendingDecision!;
+  expect(choice.candidates).toContain(target.instanceId);
+  const resumedTable=restoreMatchRoom(table.serializeRoom(),table.getPersistenceContext());
+  const resumed=resumedTable.session!;
+  const viewers=['p1','p2','p3','spectator:dark'];
+  const raw=(branch:MatchSession,viewer:string)=>JSON.stringify(branch.projectToClientState(viewer));
+  for(const branch of [room,resumed]) {
+    expect(branch.getPlayerView('p1').pendingDecision?.id).toBe(choice.id);
+    for(const viewer of viewers.slice(1)) {
+      expect(raw(branch,viewer)).not.toContain(choice.id);
+      if(viewer!=='p2') expect(raw(branch,viewer)).not.toContain(target.instanceId);
+    }
+  }
+
+  const command:AbilityCommand={type:'choose_target',decisionId:choice.id,selectedIds:[target.instanceId]};
+  for(const branch of [room,resumed]) apply(branch,'p1',command);
+  const restoredTable=restoreMatchRoom(resumedTable.serializeRoom(),resumedTable.getPersistenceContext());
+  const reconnected=restoredTable.session!;
+  const receipts=(branch:MatchSession,viewer:string)=>branch.projectToClientState(viewer).logs
+    .flatMap(log=>((log.payload?.tableJournal??[]) as Record<string,unknown>[])
+      .map((fact,index)=>({id:log.id,index,fact})))
+    .filter(row=>row.fact.privateAbility==='skill_turned_face_down');
+  for(const [clientId,viewer] of [['seat-1','p1'],['seat-2','p2'],['seat-3','p3'],['watcher','spectator:dark']] as const) {
+    restoredTable.disconnect(clientId);
+    const credential=restoredTable.getIssuedCredential(clientId);
+    restoredTable.authenticateClient(clientId,credential);
+    expect(restoredTable.reconnect(credential).id).toBe(clientId);
+    const projection=restoredTable.getProjection(clientId);
+    const facts=projection.match!.logs.flatMap(log=>((log.payload?.tableJournal??[]) as Record<string,unknown>[])
+      .map((fact,index)=>({id:log.id,index,fact}))).filter(row=>row.fact.privateAbility==='skill_turned_face_down');
+    expect(facts).toEqual(receipts(room,viewer));
+    if(viewer!=='p2') expect(JSON.stringify(projection)).not.toContain(target.instanceId);
+    expect(JSON.stringify(projection)).not.toContain(choice.id);
+  }
+  const expected=receipts(room,'p2');
+  expect(expected).toHaveLength(1);
+  expect(expected[0]!.fact).toMatchObject({actor:'p1',players:['p2'],cards:[target.instanceId]});
+  for(const branch of [room,resumed,reconnected]) {
+    expect(branch.getPlayerView('p2').cards.find(c=>c.instanceId===target.instanceId))
+      .toMatchObject({faceDown:true,definitionId:target.definitionId});
+    expect(branch.getPlayerView('p1').pendingDecision).toBeUndefined();
+    expect(receipts(branch,'p2')).toEqual(expected);
+    expect(branch.dispatchPlayerAction('p1',command).ok).toBe(false);
+    expect(receipts(branch,'p2')).toEqual(expected);
+    for(const viewer of viewers.filter(id=>id!=='p2')) {
+      expect(receipts(branch,viewer)).toHaveLength(0);
+      expect(raw(branch,viewer)).not.toContain(target.instanceId);
+      expect(raw(branch,viewer)).not.toContain(choice.id);
+    }
   }
 });
