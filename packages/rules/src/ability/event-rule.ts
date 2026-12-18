@@ -2,7 +2,7 @@ import { effectiveCardDefinition } from './temporary-attacks';
 import { BLUE_MAGIC, BLUE_MAGIC_POWER, CORE_INTRUSION, CORE_POWER, isActiveExactEvent } from './event-reward-routing';
 import { civilizationRuin } from './altera-tear';
 import { groupedAt } from './moon-merge';
-import { dropWitchEventBoost, hasWitchEventBoost, isWitchLegacyPowerMirror, witchPaidPowerSpec } from './witch-paid-event-power';
+import { dropWitchEventBoost, hasWitchEventBoost, isNativeEventPowerMirror, witchPaidPowerSpec } from './witch-paid-event-power';
 import { hasCurrentRoundAttackEntry } from './attack-entry-facts';
 import { moonEventEffectLocation } from './moon-event-locality';
 import { situationById } from '../core/match-situations';
@@ -326,7 +326,7 @@ export function neutralEventPowerAdds(state: GameState, placement: EventPlacemen
 ): Array<{ modifierId: string; amount: number; instanceId?: string }> {
   const runtime = state.abilityRuntime;
   if (!runtime || placement.visibility.scope !== 'public' || !attacks.length ||
-      (placement.battleModifiers?.length && !isWitchLegacyPowerMirror(state, placement))) return [];
+      (placement.battleModifiers?.length && !isNativeEventPowerMirror(state, placement))) return [];
   const definition = runtime.pack.eventRules?.[placement.eventCardId];
   if (definition?.cardType !== 'event' || definition.mode !== 'automatic') return [];
 

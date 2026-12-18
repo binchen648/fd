@@ -48,6 +48,46 @@ export function isWitchLegacyPowerMirror(state: GameState, placement: EventPlace
     row.sourceId === placement.eventCardId && row.targetTag === spec.attribute &&
     row.value === 1 && row.condition === 'has_attribute';
 }
+const KUONJI_MANSION = 'event.witch_on_the_holy_night.kuonji_mansion';
+const KUONJI_POWER = KUONJI_MANSION + '.four-attribute-power-plus-one-once';
+const kuonjiPrintedTags = new Set(['力量', '敏捷', '魔术', '特殊']);
+const kuonjiCompiledTags = new Set([...kuonjiPrintedTags, '迅捷']);
+
+function exactTagSet(values: readonly unknown[], expected: ReadonlySet<string>): boolean {
+  return values.length === expected.size && new Set(values).size === expected.size &&
+    values.every(value => typeof value === 'string' && expected.has(value));
+}
+
+/** Choose the compiled power rule only when the persisted catalogue rows are exact mirrors. */
+export function isNativeEventPowerMirror(state: GameState, placement: EventPlacementState): boolean {
+  if (placement.eventCardId !== KUONJI_MANSION) return isWitchLegacyPowerMirror(state, placement);
+  if (placement.visibility.scope !== 'public' || !placement.ruleInstanceId) return false;
+  const rows = placement.battleModifiers;
+  if (!rows || !exactTagSet(rows.map(row => row.targetTag), kuonjiPrintedTags) ||
+      !rows.every(row => Object.keys(row).length === 4 &&
+        row.sourceId === KUONJI_MANSION && row.value === 1 && row.condition === 'has_attribute')) return false;
+
+  const definition = state.abilityRuntime?.pack.eventRules?.[KUONJI_MANSION];
+  const passive = definition?.abilities.find(ability => ability.id === KUONJI_POWER);
+  const modifier = passive?.ruleModifiers[0];
+  const scope = modifier?.scope as {subject?: unknown; object?: unknown; constraints?: unknown[]} | undefined;
+  const clause = scope?.constraints?.[0] as {type?: unknown; conditions?: Array<{type?: unknown; attribute?: unknown}>} | undefined;
+  return definition?.id === KUONJI_MANSION && definition.cardType === 'event' && definition.mode === 'automatic' &&
+    passive?.kind === 'passive' && passive.execution.mode === 'automatic' &&
+    passive.activation.trigger === 'while_active' && passive.activation.eventController === 'event_player' &&
+    Object.keys(passive.activation).length === 2 && !passive.conditions.length && !passive.targets.length &&
+    !passive.cost.length && !passive.effects.length && !passive.creates.length && !passive.bindings?.length &&
+    !Object.keys(passive.limit).length && passive.lifecycle.duration === 'while_card_active' &&
+    passive.lifecycle.cleanup === 'when_card_leaves_active_area' && Object.keys(passive.lifecycle).length === 2 &&
+    passive.ruleModifiers.length === 1 && modifier?.id === KUONJI_POWER + '.modifier' &&
+    modifier.rule === 'attack.currentPower' && modifier.operation === 'add' && modifier.value === 1 &&
+    Object.keys(modifier).length === 5 && scope?.subject === 'controller' && scope.object === 'attack_card' &&
+    Object.keys(scope).length === 3 && Array.isArray(scope.constraints) && scope.constraints.length === 1 &&
+    clause?.type === 'or' && Object.keys(clause).length === 2 && Array.isArray(clause.conditions) &&
+    clause.conditions.every(node => node?.type === 'has_attribute' && Object.keys(node).length === 2) &&
+    exactTagSet(clause.conditions.map(node => node.attribute), kuonjiCompiledTags);
+}
+
 export const witchEventUseKey=(source:string,attack:string)=>'neutral-witch-use:'+JSON.stringify([source,attack]);
 const boostPrefix='neutral-witch-boost:';
 const boostKey=(s:GameState,source:string,controller:string,attack:string)=>
