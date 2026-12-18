@@ -5388,8 +5388,23 @@ function rulerBindingPlayFailure(s: GameState, sourceId: string, a: AuthoringAbi
 }
 
 
+const BILLY_CLOSE_FOR_AGILITY = 'servant.billy.skill.sc-billy-1.close-skills-and-activate-hidden-agility';
+function activeListedCloseCards(s: GameState, controllerId: string, ids: readonly unknown[]): CardInstance[] {
+  const wanted = new Set(ids.map(String)), states = runtime(s).cardState;
+  return s.cards.filter(c => c.controllerPlayerId === controllerId && wanted.has(c.definitionId) &&
+    ['attack_area', 'field'].includes(c.zone) && states[c.instanceId]?.active === true && !states[c.instanceId]?.faceDown);
+}
+
 /** Shared denial contract; both action projection and dispatch use the latest state. */
 function activationContractFailure(s:GameState,sourceId:string,a:AuthoringAbility,event?:AbilityEvent):{code:string;message:string}|undefined {
+ if (a.id === BILLY_CLOSE_FOR_AGILITY) {
+   const close = a.effects[0];
+   if (close?.type !== 'close_cards' || close.selection !== 'all' || !Array.isArray(close.cardIds) ||
+       !activeListedCloseCards(s, card(s, sourceId).controllerPlayerId, close.cardIds)
+         .some(c => !isCardCloseForbidden(s, c.instanceId))) {
+     return {code:'invalid_cost',message:'坏音霹雳需要关闭至少一张场上已生效的比利小子技能牌'};
+   }
+ }
  if (a.id === 'sc-billy-3.quick-draw' && definition(s, sourceId)?.id === 'servant.billy.skill.sc-billy-3') {
    const cost = a.cost[0];
    const ctx = context(s, sourceId, a.id, event);
@@ -13019,19 +13034,16 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
         break;
       }
       if (effect.selection === 'all' && Array.isArray(effect.cardIds) && effect.cardIds.length > 0) {
-        const wanted = new Set(effect.cardIds.map(String));
-        const matching = s.cards.filter(c =>
-          c.controllerPlayerId === ctx.controllerId &&
-          wanted.has(c.definitionId) &&
-          ['attack_area', 'field'].includes(c.zone) &&
-          runtime(s).cardState[c.instanceId]?.active === true &&
-          !runtime(s).cardState[c.instanceId]?.faceDown);
+        const matching = activeListedCloseCards(s, ctx.controllerId, effect.cardIds);
         let closed = 0;
         for (const candidate of matching) {
           if (isCardCloseForbidden(s, candidate.instanceId)) continue;
           closeOwnAttack(s, candidate.controllerPlayerId, candidate.instanceId);
           closed++;
         }
+        // The mode may have been selected after the last eligible card left play.
+        if (a.id === BILLY_CLOSE_FOR_AGILITY && closed === 0)
+          reject('invalid_cost', '坏音霹雳没有实际关闭比利小子的技能牌');
         if (str(effect.resultVar)) ctx.variables[str(effect.resultVar)] = closed;
         recordBinding(ctx, effect, closed);
         break;
