@@ -1,6 +1,8 @@
+import type { MatchRoomProjection } from '../../src/match-room';
+import { chooseFullMatchDecision } from '../../../../e2e/support/full-seven-player-driver';
 import { expect } from 'vitest';
 import { createMatchSession } from '../../src/match-session';
-import type { AbilityCommand } from '../../src/ability/types';
+import type { AbilityCommand, LegalAction } from '../../src/ability/types';
 
 // Historical fixtures assert specific master/servant combinations for their seeds.
 export const referenceSevenMasters = [
@@ -105,4 +107,22 @@ export function rejectAtomically(session: Session, id: string, command: AbilityC
     );
   }
   expect(session.state).toEqual(before);
+}
+
+export const isInteraction = (action: LegalAction) =>
+  action.type === 'choose_target' || action.type === 'decline_this_window' || action.type === 'resolve_response';
+
+// Keep seat order and the driver's interaction-before-priority policy.
+export function routeSevenSeatDecision(session: Session, first: MatchRoomProjection,
+  project: (clientId: string) => MatchRoomProjection, previous?: MatchRoomProjection) {
+  const seats = [...first.seats].sort((a, b) => a.seat - b.seat);
+  const selected = seats.find(seat => {
+    const cached = seat.clientId === first.viewer.clientId ? first
+      : seat.clientId === previous?.viewer.clientId ? previous : undefined;
+    return cached ? cached.match!.view.legalActions.some(isInteraction)
+      : session.hasProjectedInteraction(seat.playerId);
+  }) ?? seats.find(seat => seat.playerId === first.match!.priorityPlayerId);
+  if (!selected?.clientId) throw new Error('No projected decision owner');
+  const owner = selected.clientId === first.viewer.clientId ? first : project(selected.clientId);
+  return chooseFullMatchDecision(owner === first ? [first] : [first, owner]);
 }

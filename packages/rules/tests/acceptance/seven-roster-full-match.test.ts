@@ -1,9 +1,9 @@
-import { referenceSevenMasters, referenceSevenServants } from './seven-roster-test-helpers';
+import { isInteraction, routeSevenSeatDecision, referenceSevenMasters, referenceSevenServants } from './seven-roster-test-helpers';
 import { describe, expect, it } from 'vitest';
 import { createMatchRoomHub } from '../../src/match-room-hub';
 import { chooseFullMatchDecision } from '../../../../e2e/support/full-seven-player-driver';
 import type { MatchRoomProjection } from '../../src/match-room';
-import type { AbilityCommand, LegalAction } from '../../src/ability/types';
+import type { AbilityCommand } from '../../src/ability/types';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { setImmediate } from 'node:timers/promises';
@@ -24,8 +24,6 @@ describe('A-ACCEPT-06 complete seven-player integration baseline', () => {
     const abilityIds = new Set<string>();
     let restores = 0;
     let previous: MatchRoomProjection | undefined;
-    const isInteraction = (action: LegalAction) =>
-      action.type === 'choose_target' || action.type === 'decline_this_window' || action.type === 'resolve_response';
     for (let step = 0; step < 1600; step++) {
       // Yield between commands so Vitest can acknowledge worker RPC updates.
       await setImmediate();
@@ -35,22 +33,9 @@ describe('A-ACCEPT-06 complete seven-player integration baseline', () => {
       const first = firstProjection.match!;
       if (first.outcome) break;
       expect(first.directives.filter(d => d.status === 'pending'), JSON.stringify(issued.slice(-5))).toEqual([]);
-      // Route in the original seat order using the same per-viewer legal actions
-      // as the full room projection, without building history and visual DTOs
-      // for unselected viewers. The policy still reads only full owner views.
-      const session = hub.getRoom(roomId).session!;
-      const seats = [...firstProjection.seats].sort((a, b) => a.seat - b.seat);
-      const selected = seats.find(seat => {
-        const view = seat.clientId === 'seat-1' ? first.view
-          : previous && previous.viewer.clientId === seat.clientId ? previous.match!.view
-          : session.getPlayerView(seat.playerId);
-        return view.legalActions.some(isInteraction);
-      }) ?? seats.find(seat => seat.playerId === first.priorityPlayerId);
-      const selectedProjection = project(selected!.clientId!);
-      let { projection, command } = chooseFullMatchDecision(
-        selectedProjection === firstProjection ? [firstProjection] : [firstProjection, selectedProjection],
-      );
+      let { projection, command } = routeSevenSeatDecision(hub.getRoom(roomId).session!, firstProjection, project, previous);
       if (step === 0 || (restores === 0 && projection.match!.view.legalActions.some(isInteraction))) {
+        const seats = [...firstProjection.seats].sort((a, b) => a.seat - b.seat);
         const reference = chooseFullMatchDecision(seats.map(seat => project(seat.clientId!)));
         expect(projection.viewer.clientId).toBe(reference.projection.viewer.clientId);
         expect(command).toEqual(reference.command);
