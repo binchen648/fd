@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "reservationId": "CF-DO-ONLINE",
+  "taskId": "CF-DO-ONLINE",
+  "owner": "A",
+  "branch": "feat/cf-do-online",
+  "worktree": "C:\\Users\\chenshang\\.codex\\worktrees\\cf-do-online\\fd",
+  "baseCommit": "6dbf110c205700c1ed44998e507e4c51a49d4f6d",
+  "reservedFiles": [
+    "apps/server/src/cloudflare/**",
+    "docs/agents/manifests/tasks/CF-DO-ONLINE.json",
+    "docs/agents/manifests/reservations/CF-DO-ONLINE.json",
+    "docs/reports/CF-DO-ONLINE.md"
+  ],
+  "reservationStatus": "RELEASED",
+  "createdAt": "2026-12-18T15:09:38.9281565+08:00"
+}

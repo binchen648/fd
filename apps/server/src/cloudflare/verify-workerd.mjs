@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict';
+const url = process.argv[2] ?? 'http://127.0.0.1:18997';
+const response = await fetch(url + '/' + crypto.randomUUID());
+const text = await response.text();
+assert.equal(response.status, 200, text);
+const value = JSON.parse(text);
+assert(value.rollbackVerified && value.pageVerified);
+assert.equal(value.restoredRevision, 1);
+assert.equal(value.failed.requests, 3);
+console.log(JSON.stringify(value));

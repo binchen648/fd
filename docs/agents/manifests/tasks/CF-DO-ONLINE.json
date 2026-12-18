@@ -1,0 +1,62 @@
+{
+  "taskId": "CF-DO-ONLINE",
+  "owner": "A",
+  "baseCommit": "6dbf110c205700c1ed44998e507e4c51a49d4f6d",
+  "branch": "feat/cf-do-online",
+  "worktree": "C:\\Users\\chenshang\\.codex\\worktrees\\cf-do-online\\fd",
+  "frozenContractCommit": null,
+  "reservedFiles": [
+    "apps/server/src/cloudflare/**",
+    "docs/agents/manifests/tasks/CF-DO-ONLINE.json",
+    "docs/agents/manifests/reservations/CF-DO-ONLINE.json",
+    "docs/reports/CF-DO-ONLINE.md"
+  ],
+  "allowedScope": "User narrowed to independent persistence module only; match-session.ts reservation remains with its existing owner",
+  "forbiddenScope": [
+    "card handlers",
+    "existing test expectations",
+    "cloud deployment",
+    "paid resources"
+  ],
+  "acceptanceCriteria": [
+    "authenticated codec and prefix deltas",
+    "atomic SQLite commits and rollback",
+    "actor-scoped idempotency",
+    "head binds pack and hot state",
+    "bounded authenticated server history pages",
+    "persisted committed-write counters",
+    "Vitest and real local workerd SQLite validation"
+  ],
+  "requiredTests": [
+    "new Vitest",
+    "workerd integration",
+    "test:fast",
+    "tsc --noEmit"
+  ],
+  "gate": "B+C",
+  "status": "COMPLETE_INDEPENDENT_MODULE_ONLY",
+  "dependencies": [
+    "Runtime integration, microbatching, receipts impact and two-roster full match deferred by user scope"
+  ],
+  "value": "Enable authoritative multiplayer rooms independent of host browser",
+  "normativeContext": [
+    "AGENTS.md",
+    "READ-FIRST §0 §1 §2 A",
+    "P2-04 §1 §2 §4",
+    "NORMATIVE-CONTEXT-MANIFEST.md",
+    "fd-development Runtime protocol"
+  ],
+  "missing": [
+    "fdkb absent in main",
+    "reservation schema absent in main"
+  ],
+  "review": "PASS_WITH_FIXES; independent storage module only; all reported blockers fixed",
+  "evidence": {
+    "workerd": "HTTP200;13/14/15 committed physical row accounting",
+    "moduleTypecheck": 0,
+    "unit": "13 passed",
+    "rootTypecheck": 0,
+    "fast": "135 passed",
+    "receiptValidator": "MISSING; record is DECLARED, not Validator VERIFIED"
+  }
+}
