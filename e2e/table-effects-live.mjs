@@ -7,7 +7,7 @@ const out='artifacts/table-effects/'+scenario;
 mkdirSync(out,{recursive:true});
 import {assignDeploymentTerrain} from '../packages/rules/src/ability/terrain-state.ts';
 import {createMatchServer} from '../apps/server/src/match-server.ts';
-import {initializeAbilityRuntime,processAbilityEvent} from '@fd/rules';
+import {advanceAbilityPhase,initializeAbilityRuntime} from '@fd/rules';
 import {createServer} from 'vite';
 import {chromium} from 'playwright';
 async function main(){
@@ -56,9 +56,19 @@ if(chainResponse){
  for(const id of ['okita-trigger-1','okita-trigger-2'])send({type:'stage_attack_card',cardInstanceId:id});
  send({type:'confirm_staged_attack'});
 }else if(response){
- state.round.activePhase='battle';
- state.abilityRuntime.noblePhantasmCostsThisRound[actor.id]=[{cardId:'p2-servant.artoria-alt.skill.sc-artoria-alt-1',cost:3}];
- processAbilityEvent(state,{id:'duel-result',type:'after_battle_result_determined',battlePhaseResolutionId:'battle-phase:1',battleId:'battle-phase:1:battle:miyama_town:1',resultId:'duel-result',battleParticipantIds:['p1','p2'],battlefieldId:'miyama_town',battleResult:{winners:[actor.id],loserIds:['p1']}});
+ // P07 checks the real paid attack and frozen participants of this battlefield.
+ // Do not seed a round-wide cost array or fabricate the result event.
+ const npId=actor.id+'-servant.artoria-alt.skill.sc-artoria-alt-1';
+ send(actions().find(a=>a.type==='stage_attack_card'&&a.cardInstanceId===npId&&!a.faceDown));
+ send(actions().find(a=>a.type==='stage_attack_card'&&a.faceDown&&
+   session.state.cards.some(c=>c.instanceId===a.cardInstanceId&&c.zone==='hand')));
+ send({type:'confirm_staged_attack'});
+ const paid=session.state.abilityRuntime.cardState[npId]?.paidManaOnPlay;
+ assert(Number.isSafeInteger(paid)&&paid>=0&&paid<4,'the fixture must earn exactly the base Noble Bloom point');
+ advanceAbilityPhase(session.state,'battle',session.state.round.roundNumber);
+ session.resolveBattlePhase();
+ assert(actions().some(a=>a.type==='resolve_response'&&a.abilityId==='sc-artoria-alt-3.noble-bloom'),
+   'a native paid NP and battlefield result must open the actor’s Noble Bloom response');
 }else{
 send(actions().find(a=>a.type==='stage_attack_card'&&a.cardInstanceId.endsWith(np?'sc-drake-2':'sc-drake-1')));
 send(actions().find(a=>a.type==='stage_attack_card'&&!a.faceDown&&session.state.cards.find(c=>c.instanceId===a.cardInstanceId)?.zone==='hand'));
@@ -290,12 +300,18 @@ async function submitOnce(type, cardId, visibleSourceName) {
  const peerCount=submitted[1].length;
  await control.click({timeout:4000});
  await Promise.all(pages.map(p=>p.waitForFunction(r=>window.snap.match.view.revision>=r,revision+1,{timeout:6000})));
- assert.equal((await get(a)).revision,revision+1,'one accepted runtime revision: '+type);
+ const settledRevision=(await get(a)).revision;
+ // A genuine battle response can also advance engine-managed phase steps before
+ // the next projection. The WebSocket assertions below still require one command.
+ if(!response)assert.equal(settledRevision,revision+1,'one accepted runtime revision: '+type);
+ else assert(settledRevision>revision,'response advances the authoritative projection');
  assert.equal(submitted[0].length,actorCount+1,'one command was sent: '+type);
  assert.equal(submitted[0][actorCount].command.type,type);
  if(cardId)assert.equal(submitted[0][actorCount].command.cardInstanceId,cardId);
  assert.equal(submitted[1].length,peerCount,'peer did not submit');
+ return settledRevision;
 }
+let settledResponseRevision;
 if(chainResponse){
  await submitOnce('decline_this_window');
  const second=await capture('second-response',before.revision+1);
@@ -307,7 +323,7 @@ if(chainResponse){
    await submitOnce('choose_target');
  }
 }else if(response){
- await submitOnce(scenario==='decline'?'decline_this_window':'resolve_response');
+ settledResponseRevision=await submitOnce(scenario==='decline'?'decline_this_window':'resolve_response');
 }else{
  const cardId='p2-servant.drake.skill.'+(np?'sc-drake-2':'sc-drake-1');
  assert(actions().some(action=>action.type==='activate_ability'&&action.cardInstanceId===cardId),'seeded activation must be legal');
@@ -330,7 +346,7 @@ if(chainResponse){
  await submitOnce('choose_target');
 }
 if(chainResponse) await a.waitForFunction(() => !window.snap.match.view.pendingDecision && !window.snap.match.view.responseWindow,{},{timeout:6000});
-const finalRevision=chainResponse?(await get(a)).revision:before.revision+(response?1:2);
+const finalRevision=chainResponse?(await get(a)).revision:response?settledResponseRevision:before.revision+2;
 const done=await capture('done',finalRevision);
 assert(!done.targets&&!done.window);
 // A completed interaction restores each viewer's own resting layout. Inspect
@@ -341,13 +357,15 @@ if(await actorExpand.count()) await actorExpand.click();
 await a.locator('[data-console-state="S1"]').waitFor();
 const journal = await a.locator('.table-guide').textContent();
 console.log('操作引导',journal);
-if(chainResponse)assert(journal.includes('放弃响应') && journal.includes('发动响应'));
-else assert(journal.includes(scenario==='decline'?'放弃响应':response?'发动响应':'提交选择'));
+// Commands and decisions are verified by transport/chain assertions above, not UI debug labels.
+const operationOnly = /本轮操作|提交选择|发动响应|放弃响应/;
+assert.doesNotMatch(journal,operationOnly,'actor guide only presents gameplay feedback');
+if(scenario==='skill') assert.match(journal,/魔力\s*[−-]\d+/,'show the actually applied mana effect');
 const peerExpand=b.locator('[data-console-state="S0"] .v3-right-log__expand-btn');
 assert.equal(await peerExpand.count(),1,'peer was not auto-opened by the actor settlement');
 await peerExpand.click();
 await b.locator('[data-console-state="S1"]').waitFor();
-assert(!(await b.locator('.table-guide').innerText()).includes('提交选择'));
+assert.doesNotMatch(await b.locator('.table-guide').innerText(),operationOnly,'peer guide does not show operation labels');
 assert.deepEqual(submitted.map(list=>list.length),beforeGuideCheck,'opening guides must not send commands');
 if(response)assert.equal(done.vp,before.vp+(scenario==='decline'?0:1));
 else if(np)assert.equal(done.location,'shinto');
