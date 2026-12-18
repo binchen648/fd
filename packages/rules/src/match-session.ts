@@ -1,7 +1,7 @@
 import { committedEffectDefeat, committedResourceEffect, committedRoundPowerEffect } from './projection/committed-resource-effect';
-import { automaticAbilityReceipts, automaticReceipt, automaticResource, projectAutomaticFacts,
+import { automaticAbilityReceipts, automaticEventReceipts, automaticReceipt, automaticResource, projectAutomaticFacts,
   type AutomaticReceipt, type AutomaticStage } from './projection/automatic-settlement';
-import { committedPublicVolunteerSkillClose } from './projection/committed-card-close';
+import { committedPublicP05SelfClose, committedPublicVolunteerSkillClose } from './projection/committed-card-close';
 import { isPrivateTableFieldChoice, ownerTableJournal, publicTableJournal } from './projection/table-journal';
 import { committedTableObservation, type CommittedTableObservation } from './projection/committed-table-observations';
 import { recordAttackEntry } from './ability/attack-entry-facts';
@@ -338,6 +338,8 @@ export interface ProjectedVisualEvent {
     | 'ability_activated'
     | 'resource_delta'
     | 'true_name_revealed'
+    | 'true_name_hidden'
+    | 'cards_exchanged'
     | 'ruler_seal_spent'
     | 'reaction_counter_changed'
     | 'command_spell_used'
@@ -3362,6 +3364,8 @@ export class MatchSession {
       const journal = privateFieldSelection ? [] : publicTableJournal(this.state, playerId, command, committedEvents, chainPreSnapshot,
         chainOutcome?.terminalNodes ?? [], !!(ascensionCommand || privateInteractionMutation || hiddenChainSource));
       if (journal.length) committedLog.tableJournal = journal;
+      const boardReceipts=automaticEventReceipts(this.state,this.state.round.activePhase==='battle'?'battle':'action',committedEvents);
+      if (boardReceipts.length) committedLog.automaticReceipts=boardReceipts;
       const privateFieldContext=privateFieldSelection&&owningDecision?.controllerId===playerId ? owningDecision.context : undefined;
       const privateJournal = ownerTableJournal(this.state,playerId,committedEvents,privateFieldContext &&
         {source:privateFieldContext.sourceCardId,ability:privateFieldContext.abilityId});
@@ -3384,8 +3388,9 @@ export class MatchSession {
       }
       // Keep volunteer settlement private, but show its independently public close when the chain is private.
       for (const event of committedEvents) {
-        const close = committedPublicVolunteerSkillClose(event, chainPreSnapshot.beforePublicCardIds);
-        if (!close || chainOutcome?.terminalNodes.some(node =>
+        const selfClose = committedPublicP05SelfClose(this.state,event,chainPreSnapshot.beforePublicCardIds);
+        const close = selfClose ?? committedPublicVolunteerSkillClose(event, chainPreSnapshot.beforePublicCardIds);
+        if (!close || !selfClose && chainOutcome?.terminalNodes.some(node =>
           !node.privateToActor && node.effectOutcome === 'applied' &&
           node.sourceCardInstanceId === close.sourceCardId && node.abilityId === close.abilityId &&
           node.targetCardInstanceIds?.includes(close.cardInstanceId))) continue;
@@ -4682,7 +4687,8 @@ export class MatchSession {
       return !actingCardId && Boolean(ability && ability === currentNode.abilityId);
     });
     const nodeEvents = matchingEvents.filter(ev=>ev.visibility === undefined || ev.visibility === 'public' || ev.visibility === playerId);
-    const isCommittedClose = (ev: SafeEvent) => (ev.type === 'opponent_card_closed' || ev.type === 'opponent_card_closed_to_one') && Boolean(ev.cardInstanceId);
+    const isCommittedClose = (ev: SafeEvent) => ((ev.type === 'opponent_card_closed' || ev.type === 'opponent_card_closed_to_one') && Boolean(ev.cardInstanceId)) ||
+      !!committedPublicP05SelfClose(this.state,ev,snapshot.beforePublicCardIds);
     const hasImmunityBlock = nodeEvents.some(ev =>
       ev.type === 'ability_immunity_triggered' ||
       ev.type === 'defeat_ignored' ||
@@ -4720,10 +4726,11 @@ export class MatchSession {
           return Number.isFinite(number) && number !== 0;
         });
       }
+      const observation=committedTableObservation(this.state,ev);
       if (
         ev.type === 'card_moved' ||
         ev.type === 'card_temporarily_removed_and_replaced' ||
-        committedTableObservation(this.state,ev)?.kind === 'true_name_revealed' ||
+        observation?.kind === 'true_name_revealed' || observation?.kind === 'true_name_hidden' ||
         ev.type === 'card_revealed_and_discarded' ||
         ev.type === 'borrowed_attack_added' ||
         ev.type === 'source_card_added_to_attack_area' ||
@@ -5046,7 +5053,8 @@ export class MatchSession {
   private emitCommittedTableObservation(observation:CommittedTableObservation):void {
     const locationId=this.state.players.find(p=>p.id===observation.actor)?.locationId;
     this.emitVisualEvent({kind:observation.kind,actorPlayerId:observation.actor,
-      targetPlayerIds:observation.kind==='ruler_seal_spent'?observation.players:[observation.actor],
+      targetPlayerIds:'players' in observation?observation.players:[observation.actor],
+      ...(observation.kind==='cards_exchanged'?{count:observation.count}:{}),
       ...(observation.kind==='reaction_counter_changed'?{delta:observation.deltas[0].amount}:{}),
       ...(locationId?{locationId}:{}),visibility:'public'});
   }
@@ -5225,7 +5233,8 @@ export class MatchSession {
             visibility: 'public',
           });
         }
-      } else if (ev.type === 'command_seals_adjusted') {
+      } else if (ev.type==='command_seals_adjusted' && ev.details?.sealSemantic==='actual_ordinary_use' &&
+          committedResourceEffect(ev)?.resource==='command_seals' && (ev.delta ?? 0)<0) {
         this.emitVisualEvent({
           kind: 'command_spell_used',
           actorPlayerId: targetPlayer,
@@ -6316,6 +6325,9 @@ export class MatchSession {
     const schedule = roundEventSchedule(situationById.get(targetState.currentSituationCardId!)!);
     while (opening.nextEvent < schedule.length) {
       const event = schedule[opening.nextEvent++]!;
+      // Preserve the signed opening cursor's slot indices while skipping this draw.
+      if (event.locationId === 'shinto' && event.visibility === 'hidden' && !event.extraSituationId &&
+          (targetState.currentSituationCardId === 'situation.gate_of_hell' || targetState.currentSituationCardId === 'situation.heavens_cup')) continue;
       if (hasCivilizationRuin(targetState,event.locationId)) continue;
       if (event.visibility === 'hidden') {
         this.placeEvent(targetState, event.locationId, 'hidden');
@@ -6925,6 +6937,19 @@ export class MatchSession {
   }
 
 
+  private recordCommittedBattle(battle:GameState['battleResults'][number]):void {
+    this.record('battle_resolved',battle.battlefieldId,publicScoredBattle(battle) as unknown as Record<string,unknown>);
+    if (!battle.presenceConcealmentDefeatedPlayerIds?.length) return;
+    const resultId=`battle-result:${this.state.round.roundNumber}:${battle.battlefieldId}`;
+    const events=this.state.abilityRuntime?.events.filter(e=>
+      e.type==='presence_concealment_defeat_committed' && e.resultId===resultId) ?? [];
+    const receipts=automaticAbilityReceipts(this.state,'battle',events);
+    if (receipts.length) this.record('automatic_settlement','battle',{automaticReceipts:receipts});
+    for (const event of events) {
+      if (event.controllerId && event.visibility==='public') this.captureAbilityVisualEvents(event.controllerId,[event]);
+    }
+  }
+
   private resolveBattlePhase(): void {
     if(nitocrisBurialPending(this.state))return;
     if (this.state.round.activePhase !== 'battle') {
@@ -6945,7 +6970,7 @@ export class MatchSession {
         if (!this.settleTezcatS2Cards(completed)) return;
         // A provisional result remains native-only while pre-loss continuations
         // are pending. Publication happens once, after the paid ledger closes.
-        this.record('battle_resolved', completed.battlefieldId, publicScoredBattle(completed) as unknown as Record<string, unknown>);
+        this.recordCommittedBattle(completed);
       }
     }
     if (alreadyScored) { this.finishBattleRound(); return; }
@@ -7072,7 +7097,7 @@ export class MatchSession {
           }
         }
         resolvedBattles.push(structuredClone(battle));
-        this.record('battle_resolved', battlefield.id, publicScoredBattle(battle) as unknown as Record<string, unknown>);
+        this.recordCommittedBattle(battle);
       } else if (tezcatS2Mode(this.state)?.committed) {
         if (this.state.abilityRuntime?.pendingDecision || this.state.abilityRuntime?.responseWindows.length ||
             this.state.abilityRuntime?.hostRequests.length) {
@@ -7279,7 +7304,7 @@ export class MatchSession {
       { id: 'situation_discard', label: '局势弃牌/烧毁',
         cardIds: (s.situationDiscardPile ?? []).filter(id => !s.burnedSituationCardIds?.includes(id)),
         count: s.situationDiscardPile?.length ?? 0, status: s.situationDiscardPile?.length ? 'enabled' : 'empty' },
-      zone(s, 'generated_cards', '生成牌', (card) => card.zone === 'generated' || card.zone === 'looked_cards'),
+      zone(s, 'generated_cards', '生成牌', (card) => card.zone === 'generated' || (card.zone === 'looked_cards' && card.ownerPlayerId === playerId)),
       { ...zone(s, 'independent_deck', '独立牌堆', (card) => card.ownerPlayerId === playerId && card.zone === 'independent_deck'), cardIds: [] },
       { id: 'unowned_servant_pool', label: '无主从者池', cardIds: [], count: 0, status: 'host_adjudicated' },
       { id: 'host_directive_queue', label: 'host/directive 队列', cardIds: [], count: this.pendingHostDirectives().length, status: this.pendingHostDirectives().length ? 'host_adjudicated' : 'empty' },

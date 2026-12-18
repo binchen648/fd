@@ -78,3 +78,28 @@ it.each(clauses.flatMap(row=>[false,true].map(accept=>[...row,accept] as const))
  else expect(again.state.abilityRuntime!.battleLoserSetAsideSkills?.length??0).toBe(accept?1:0);
  if(!accept)expect(again.state.abilityRuntime!.randomState).toEqual(rng);
 });
+
+it.each([false, true])('keeps the actual pre-removal audience for a randomly sealed skill (public=%s)', wasPublic => {
+ const {room,owner,opponent}=ready('servant.diarmuid','sc-diarmuid-1');
+ const source=room.state.cards.find(c=>c.ownerPlayerId===owner&&c.definitionId.endsWith('sc-diarmuid-1'))!;
+ const skills=room.state.cards.filter(c=>c.ownerPlayerId===opponent&&c.zone==='skill'&&room.state.abilityRuntime!.pack.cards[c.definitionId]?.cardType==='servant_skill');
+ expect(skills.length).toBeGreaterThan(0);
+ for(const c of skills){
+   c.visibility=wasPublic ? {scope:'public'} : {scope:'owner_only',ownerPlayerId:opponent};
+   const cs=room.state.abilityRuntime!.cardState[c.instanceId];
+   if(cs) cs.faceDown=!wasPublic;
+ }
+ const response=room.getPlayerView(owner).legalActions.find(a=>a.type==='resolve_response'&&a.cardInstanceId===source.instanceId&&a.abilityId==='sc-diarmuid-1.set-aside');
+ if(response?.type!=='resolve_response') throw new Error('Missing optional response');
+ const resumed=restoreMatchSession(room.serializeSession(),auth);
+ send(resumed,owner,response);
+ const target=resumed.state.abilityRuntime!.battleLoserSetAsideSkills?.[0]?.targetCardId;
+ expect(target).toBeDefined();
+ if(!target) return;
+ expect(resumed.state.cards.find(c=>c.instanceId===target)).toMatchObject({ownerPlayerId:opponent,zone:'removed_from_game'});
+ const again=restoreMatchSession(resumed.serializeSession(),auth);
+ for(const live of [resumed,again]) for(const viewer of [owner,opponent,'spectator:diarmuid']){
+   const raw=JSON.stringify(live.projectToClientState(viewer));
+   expect.soft(raw.includes(target),viewer).toBe(wasPublic||viewer===opponent);
+ }
+});

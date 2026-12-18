@@ -7,6 +7,7 @@ import {
 } from '../core/rule-overrides';
 import type { GameState } from '../schema/game';
 type LocationId = Parameters<typeof getLocationById>[2];
+import { presentInExactField } from './alice-play-and-loss';
 import { brynBond } from './brynhildr-bond';
 import { immuneToEffectDefeat } from './effect-defeat';
 import { hasLiveFaceUpCardsPerRoundLimit } from './face-up-cards-per-round';
@@ -27,6 +28,7 @@ export interface PlayerActiveEffectHooks {
   morganAvalonActive: (s: GameState, playerId: PlayerId) => boolean;
   molayIsForeigner: (s: GameState, playerId: PlayerId) => boolean;
   molayFridayActive: (s: GameState, playerId: PlayerId) => boolean;
+  sasakiSilenceApplies: (s: GameState, playerId: PlayerId) => boolean;
   inferTokenIconKey: (id: string, tone: ProjectedToken['tone']) => TokenIconKey;
 }
 
@@ -81,8 +83,6 @@ const WHEEL_NAMES_ZH: Record<'earth' | 'wind' | 'water' | 'fire' | 'void', strin
   fire: '火',
   void: '空',
 };
-
-const SASAKI_SILENCE_ABILITY = 'sc-sasaki-2.same-battlefield-silence';
 
 function node(value: unknown): RuleNode {
   return value && typeof value === 'object' && !Array.isArray(value) ? (value as RuleNode) : {};
@@ -325,7 +325,9 @@ export function projectPlayerActiveEffects(
       const scope = node(modifier.scope);
       const sourceLoc = r.cardState[sourceId]?.boardLocationId ?? controller.locationId;
       const subject = str(scope.subject);
-      if (!matchesScopeSubject(s, subject, controllerId, sourceLoc, playerId, targetLoc)) return;
+      const banquet = sourceDefId === 'servant.shuten.skill.sc-shuten-1' && subject === 'opponents_at_same_location';
+      if (banquet ? controllerId === playerId || !sourceLoc || !presentInExactField(s,playerId,targetLoc,sourceLoc as LocationId)
+        : !matchesScopeSubject(s, subject, controllerId, sourceLoc, playerId, targetLoc)) return;
       if (controllerId !== playerId && hooks.isProtectedFromOpponentEffects(s, playerId, controllerId)) return;
       const desc = describeManaCostAura(sourceDefId, delta, scope);
       push({
@@ -547,24 +549,7 @@ export function projectPlayerActiveEffects(
     }
 
     // A7. Sasaki 《二之太刀》: same-battlefield opponent action/combat ability silence
-    const sasakiSilenced = r.ongoingEffects.some((receipt) => {
-      if (
-        receipt.abilityId !== SASAKI_SILENCE_ABILITY ||
-        receipt.controllerId === playerId ||
-        receipt.duration !== 'this_round' ||
-        receipt.startRound !== currentRound ||
-        receipt.expiresAtRound !== currentRound + 1
-      ) {
-        return false;
-      }
-      const owner = s.players.find((p) => p.id === receipt.controllerId);
-      return Boolean(
-        owner?.status === 'active' &&
-          sameBattlefieldLoc(s, owner.locationId, targetLoc) &&
-          !hooks.isProtectedFromOpponentEffects(s, playerId, owner.id),
-      );
-    });
-    if (sasakiSilenced) {
+    if (hooks.sasakiSilenceApplies(s, playerId)) {
       push({
         id: 'aura.sasaki.silence',
         labelZh: '禁行动/战斗能力',
@@ -633,7 +618,11 @@ export function projectPlayerActiveEffects(
       if (controllerId !== playerId && hooks.isProtectedFromOpponentEffects(s, playerId, controllerId)) return;
       const scope = node(m.scope);
       const subject = str(scope.subject || scope.object);
-      if (subject && !matchesScopeSubject(s, subject, controllerId, controller.locationId, playerId, targetLoc)) return;
+      const selector = m.rule === 'skill_use' ? classifyAcceptedSkillUseForbidModifier(m) : undefined;
+      if (selector === 'same_location_opponent_facedown_skill') {
+        if (controllerId === playerId || !controller.locationId ||
+            !presentInExactField(s, playerId, targetLoc, controller.locationId)) return;
+      } else if (subject && !matchesScopeSubject(s, subject, controllerId, controller.locationId, playerId, targetLoc)) return;
       if (m.rule === 'use_skill_card') {
         push({
           id: 'aura.forbid_skill_card',
@@ -662,7 +651,6 @@ export function projectPlayerActiveEffects(
           });
         }
       } else if (m.rule === 'skill_use') {
-        const selector = classifyAcceptedSkillUseForbidModifier(m);
         if (selector === 'same_location_true_name_off_attack') {
           push({
             id: 'aura.forbid_true_name_release',

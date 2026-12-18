@@ -2259,7 +2259,12 @@ function adjustCommandSeals(
   }
   player.commandSpells = after;
   const eventId = `${transaction.context.resolutionId}.${effect.id}.command_seals_adjusted`;
-  transaction.emittedEvents.push(resourceEvent(transaction, eventId, 'command_seals_adjusted', player.id, 'command_seals', amount, before, after));
+  const event=resourceEvent(transaction,eventId,'command_seals_adjusted',player.id,'command_seals',amount,before,after);
+  const source=transaction.workingState.cards.find(c=>c.instanceId===transaction.context.sourceCardId);
+  if (amount<0 && effect.directive==='spend_command_spell' && player.id===transaction.context.controllerId &&
+      source && transaction.workingState.abilityRuntime?.pack.cards[source.definitionId]?.cardType==='command_spell')
+    event.details={sealSemantic:'actual_ordinary_use'};
+  transaction.emittedEvents.push(event);
   return {
     effectId: effect.id,
     effectType: 'adjust_command_seals',

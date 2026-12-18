@@ -522,13 +522,13 @@ describe('MatchSession semi-auto runtime', () => {
 
     controller.startRound(10);
     expect(session.state.eventPlacements.filter((event) => event.locationId === 'miyama_town')).toHaveLength(2);
-    expect(session.state.eventPlacements.filter((event) => event.locationId === 'shinto').map(event => event.visibility.scope)).toEqual(['hidden_until_trigger']);
+    expect(session.state.eventPlacements.filter((event) => event.locationId === 'shinto')).toHaveLength(0);
     expect((session.state as unknown as { modeState?: { deploymentLimitOnly?: Record<string, number> } }).modeState?.deploymentLimitOnly?.magic_workshop).toBe(1);
     expect((session.state as unknown as { modeState?: { closedLocations?: string[] } }).modeState?.closedLocations).toEqual(['shinto', 'recon']);
 
     controller.startRound(11);
     expect(session.state.eventPlacements.filter((event) => event.locationId === 'miyama_town')).toHaveLength(3);
-    expect(session.state.eventPlacements.filter((event) => event.locationId === 'shinto').map(event => event.visibility.scope)).toEqual(['hidden_until_trigger']);
+    expect(session.state.eventPlacements.filter((event) => event.locationId === 'shinto')).toHaveLength(0);
     expect((session.state as unknown as { modeState?: { closedLocations?: string[] } }).modeState?.closedLocations).toEqual(['shinto', 'recon']);
   });
 

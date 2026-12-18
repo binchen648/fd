@@ -1,5 +1,5 @@
 import { committedEffectDefeat, committedResourceEffect, committedRoundPowerEffect } from './committed-resource-effect';
-import { committedPublicVolunteerSkillClose } from './committed-card-close';
+import { committedPublicP05SelfClose, committedPublicVolunteerSkillClose } from './committed-card-close';
 import type { GameState } from '../schema/game';
 import { committedTableObservation, type CommittedTableObservation } from './committed-table-observations';
 import type { AbilityCommand, InternalResolutionNode, SafeEvent } from '../ability/types';
@@ -98,6 +98,22 @@ export function publicTableJournal(
   const runtime = state.abilityRuntime;
   if (!runtime) return [];
   const facts: Fact[] = events.flatMap(event=>committedTableObservation(state,event)??[]);
+  for (const event of events) {
+    if (event.type!=='command_seals_adjusted' || event.details?.sealSemantic!=='forced_removal' ||
+        event.abilityId!=='zouken.ascension.drain-seals' || event.controllerId!==actor ||
+        !event.playerId || event.playerId===actor ||
+        (event.visibility!==undefined && event.visibility!=='public')) continue;
+    const effect=committedResourceEffect(event);
+    if (effect?.resource==='command_seals' && effect.amount<0)
+      facts.push({kind:'resolution',actor,players:[effect.player],outcome:'applied',
+        deltas:[{player:effect.player,resource:'command_seals',amount:effect.amount}]});
+  }
+  for (const event of events) {
+    const close = committedPublicP05SelfClose(state,event,previous.beforePublicCardIds);
+    if (!close) continue;
+    facts.push({kind:'resolution',actor:close.controllerId,source:close.sourceCardId,players:[close.playerId],
+      cards:[close.cardInstanceId],closedCards:[{instanceId:close.cardInstanceId,cardName:close.cardName}],outcome:'applied'});
+  }
   const physical = (id: string) => state.cards.find(c => c.instanceId === id);
   const publicNow = (id: string, playedAscension=false) => {
     const c = physical(id);
@@ -219,7 +235,8 @@ export function publicTableJournal(
     }
   }
   for (const e of publicEvents) {
-    if (!e.sourceCardId || !e.abilityId) continue;
+    if (!e.sourceCardId || !e.abilityId ||
+        (e.abilityId==='zouken.ascension.drain-seals' && e.details?.sealSemantic==='forced_removal')) continue;
     const c = physical(e.sourceCardId);
     if (!c) continue;
     const a = runtime.pack.cards[c.definitionId]?.abilities.find(a=>a.id === e.abilityId);

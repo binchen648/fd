@@ -256,3 +256,35 @@ it('replaces only named legacy receipts and announces actual automatic defeat an
     expect(text).toContain('威力 +2');
   }
 });
+
+
+it('records an actor-only authoritative hidden true-name fact without exposing an identity', () => {
+  const rows = read(entry('p04-conceal', 'dispatch_ok', { tableJournal: [{ kind: 'true_name_hidden', actor: 'p1' }] }))
+    .filter(row => row.type === 'ability_true_name_hidden');
+  expect(rows).toHaveLength(1);
+  expect(rows[0]).toMatchObject({
+    type: 'ability_true_name_hidden', category: 'ability', actorPlayerId: 'p1', message: '隐藏真名',
+  });
+});
+
+
+it('reports the committed one-card exchange without naming either card', () => {
+  const rows = read(entry('p06-exchange','dispatch_ok',{tableJournal:[{kind:'cards_exchanged',actor:'p1',players:['p1','p2'],count:1}]}))
+    .filter(row => row.type === 'ability_cards_exchanged');
+  expect(rows).toHaveLength(1);
+  expect(rows[0]).toMatchObject({ actorPlayerId:'p1', message:'交换 1 张牌' });
+  expect(rows[0]?.affectedCards ?? []).toEqual([]);
+});
+
+it('announces only the committed deck rebuild count and named identity, not underlying card IDs', () => {
+  const rows=read(entry('p09','automatic_settlement',{automaticFacts:[
+    {id:'deck',stage:'preparation',source:{kind:'rule',id:'exact_deck_rebuild'},playerId:'p1',audience:'public',
+      change:{kind:'deck_rebuild',count:12,cards:['private-card']}},
+    {id:'identity',stage:'cleanup',source:{kind:'ability',id:'p2-akiha'},playerId:'p2',audience:'public',
+      change:{kind:'identity',identity:'red_vermilion'}},
+    {id:'empty',stage:'preparation',source:{kind:'rule',id:'exact_deck_rebuild'},playerId:'p1',audience:'public',
+      change:{kind:'deck_rebuild',count:0}},
+  ]}));
+  expect(rows.map(r=>r.message)).toEqual(['重建牌库：12 张牌','转为红赤朱']);
+  expect(journalSpeech(rows)).not.toContain('private-card');
+});

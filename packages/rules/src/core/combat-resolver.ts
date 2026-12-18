@@ -492,7 +492,7 @@ function bradamanteShieldedAttackIds(state: GameState, battlefieldId: CombatReso
     for (const basic of state.cards) {
       if (basic.controllerPlayerId === controller && available(basic) &&
           effectiveCardDefinition(state,basic.instanceId)?.cardType === 'basic_attack') {
-        for (const attribute of getEffectiveCardAttributes(state,basic.instanceId)) attributes.add(attribute);
+        for (const attribute of getEffectiveCardAttributes(state,basic.instanceId,battlefieldId)) attributes.add(attribute);
       }
     }
   }
@@ -502,7 +502,7 @@ function bradamanteShieldedAttackIds(state: GameState, battlefieldId: CombatReso
     const physical = state.cards.find(c => c.instanceId === attack.instanceId);
     if (physical && physical.controllerPlayerId === participant.playerId && available(physical) &&
         classifyCardPlay(effectiveCardDefinition(state,physical.instanceId)).playKind === 'attack' &&
-        getEffectiveCardAttributes(state,physical.instanceId).some(attribute => attributes.has(attribute))) ids.add(physical.instanceId);
+        getEffectiveCardAttributes(state,physical.instanceId,battlefieldId).some(attribute => attributes.has(attribute))) ids.add(physical.instanceId);
   }
   return ids.size ? ids : undefined;
 }
@@ -668,7 +668,7 @@ export function deriveBattleParticipantsFromState(
             e.details?.round===String(state.round.roundNumber) && e.details?.locationId===battlefieldId);
         if (state.abilityRuntime!.cardState[card.instanceId]?.faceDown ||
             (!orbital && classifyCardPlay(effectiveCardDefinition(state, card.instanceId)).playKind !== 'attack')) return sum + calculateCardPower(state,card.instanceId).value;
-        const tags = getEffectiveCardAttributes(state,card.instanceId);
+        const tags = getEffectiveCardAttributes(state,card.instanceId,battlefieldId);
         const physical = {playerId:player.id,totalPower:0,attackCards:[{instanceId:card.instanceId,tags}]};
         // These per-card environmental terms are also itemized by the aggregate breakdown.
         // Subtract their plain value here so it is counted once, after sharing the card layer.
@@ -1372,6 +1372,19 @@ export function resolveBattlefield(
       `${entry.triggerEventId}:${entry.sourceCardId}:${entry.abilityId}`));
     nextState.abilityRuntime.pendingPresenceConcealmentDefeats = allPendingPresence.filter((entry) =>
       !consumed.has(`${entry.triggerEventId}:${entry.sourceCardId}:${entry.abilityId}`));
+  }
+  for (const playerId of battleResult?.presenceConcealmentDefeatedPlayerIds ?? []) {
+    const effect=matchingPendingPresence.find(entry=>entry.targetPlayerIds.includes(playerId));
+    const source=effect && nextState.cards.find(c=>c.instanceId===effect.sourceCardId);
+    const runtime=nextState.abilityRuntime;
+    if (!effect || !source || !runtime) continue;
+    const publicSource=source.visibility.scope==='public' && runtime.cardState[source.instanceId]?.faceDown!==true;
+    // Only an actual result is attributed. Session publishes after any
+    // continuation that could still abandon the battlefield result.
+    runtime.events.push({type:'presence_concealment_defeat_committed',resultId,
+      roundNumber:nextState.round.roundNumber,battlefieldId:input.battlefieldId,
+      playerId,controllerId:effect.controllerId,sourceCardId:effect.sourceCardId,abilityId:effect.abilityId,
+      visibility:publicSource?'public':effect.controllerId});
   }
   for (const playerId of defeatedPresenceTargets) {
     nextState.log.push({

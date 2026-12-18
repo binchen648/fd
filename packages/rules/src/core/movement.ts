@@ -187,6 +187,7 @@ export function movePlayer(state: GameState, input: MovePlayerInput, funding?:Am
         to: input.to,
         movementKind: input.movementKind,
         manaSpent,
+        roundNumber: state.round.roundNumber,
       },
     }),
   };

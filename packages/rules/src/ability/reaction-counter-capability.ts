@@ -198,7 +198,10 @@ export function commitReactionCounterChange(state:GameState,playerId:PlayerId,ke
 }
 export function settleReactionCounterEvent(state: GameState, event: AbilityEvent): void {
   const actor = event.playerId;
-  if (!actor || actionPlayerId(state) !== actor) return;
+  if (!actor) return;
+  const ownAction = actionPlayerId(state) === actor;
+  const externalMove = !ownAction && event.type === 'after_controller_enters_location' && event.locationChanged === true;
+  if (!ownAction && !externalMove) return;
   for (const arm of liveOpponentArms(state, actor)) {
     if (event.type === 'after_controller_action_turn_ended') {
       const amount = arm.pending[actor] ?? 0;
@@ -217,9 +220,19 @@ export function settleReactionCounterEvent(state: GameState, event: AbilityEvent
     } else if (event.type === 'after_controller_enters_location' && !arm.moved.includes(actor)) {
       const controller = state.players.find(player => player.id === arm.controllerId);
       const location = state.map.locations.find(entry => entry.id === event.locationId);
-      if (location?.tags.includes('battlefield') && controller?.locationId === location.id) {
+      const movedPlayer = state.players.find(player => player.id === actor && player.status === 'active');
+      if (event.locationChanged !== false && location?.tags.includes('battlefield') &&
+          controller?.locationId === location.id && (ownAction || movedPlayer?.locationId === location.id)) {
         arm.moved.push(actor);
-        creditPending(arm, actor);
+        if (ownAction) creditPending(arm, actor);
+        else {
+          // No action-end window belongs to this forced move; never leave a stale pending credit.
+          commitReactionCounterChange(state, arm.controllerId, arm.counterKey,
+            reactionCounterValue(state, arm.controllerId, arm.counterKey) + 1, {
+              type: 'reaction_counter_gained', sourceCardId: arm.sourceCardId, abilityId: arm.abilityId,
+              details: {actor, round: String(state.round.roundNumber)},
+            });
+        }
       }
     }
   }

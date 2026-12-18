@@ -5,9 +5,10 @@ import { isActiveCardSource } from '../core/card-source-state';
 import { effectiveCardDefinition } from './temporary-attacks';
 import { logicalDayCounterSourceLive } from './logical-day-cycle';
 import type { GameState } from '../schema/game';
+import type { LocationId } from '../schema/location';
 
 /** Current physical-card attributes after instance-scoped transforms. Printed definitions remain immutable. */
-export function getEffectiveCardAttributes(state: GameState, cardInstanceId: string): string[] {
+export function getEffectiveCardAttributes(state: GameState, cardInstanceId: string, battleLocation?: LocationId): string[] {
   const card = state.cards.find((candidate) => candidate.instanceId === cardInstanceId);
   if (!card) return [];
   const runtime = state.abilityRuntime;
@@ -47,7 +48,7 @@ export function getEffectiveCardAttributes(state: GameState, cardInstanceId: str
     : [];
   const effective=[...base,...gained,...passiveGranted,...borrowedAttributes,...conditionalRevealedSourceAttributes(state, cardInstanceId)];
   const transformed=brynMultiplier(state,card)===2 ? [...effective.filter(a=>a!=='迅捷'),'力量'] : effective;
-  return retainedAttackAttributes(state,card,[...new Set(transformed)]);
+  return retainedAttackAttributes(state,card,[...new Set(transformed)],battleLocation);
 }
 
 /** Reverse/attribute transforms are physical-card state and expire whenever that card leaves board zones. */

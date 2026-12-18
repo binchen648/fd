@@ -457,7 +457,8 @@ export function notifyManaAdjusted(
   playerId: string,
   before: number,
   after: number,
-  provenance: { controllerId?: string; sourceCardId?: string; abilityId?: string; requestedDelta?: number } = {},
+  provenance: { controllerId?: string; sourceCardId?: string; abilityId?: string; requestedDelta?: number;
+    eventType?: 'albion_starfall_mana_lost_after_battle_phase' } = {},
 ): void {
   if (!Number.isSafeInteger(before) || before < 0 || !Number.isSafeInteger(after) || after < 0) {
     throw new Error('Mana adjustment bounds must be nonnegative safe integers.');
@@ -468,7 +469,7 @@ export function notifyManaAdjusted(
   if (delta === 0 || !state.abilityRuntime) return;
   const eventStart = state.abilityRuntime.events.length;
   state.abilityRuntime.events.push({
-    type: 'mana_adjusted', playerId, resource: 'mana',
+    type: provenance.eventType ?? 'mana_adjusted', playerId, resource: 'mana',
     requestedDelta: provenance.requestedDelta ?? delta, delta, before, after,
     ...(provenance.controllerId ? { controllerId: provenance.controllerId } : {}),
     ...(provenance.sourceCardId ? { sourceCardId: provenance.sourceCardId } : {}),

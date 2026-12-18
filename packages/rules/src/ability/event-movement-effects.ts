@@ -64,8 +64,10 @@ export function settleNeutralEventMovement(s:GameState,rows:readonly Transition[
     if(row.kind==='power'){
       if(r.roundTotalPowerAdjustments.round!==s.round.roundNumber)throw new Error('Neutral event movement power ledger is stale');
       const by=r.roundTotalPowerAdjustments.byPlayer;
-      by[row.playerId]=(by[row.playerId]??0)+row.amount;
-      r.events.push({type:'neutral_event_move_power_added',playerId:row.playerId,sourceCardId:row.sourceId,abilityId:VORTEX_ENTRY_POWER,delta:row.amount});
+      const before=by[row.playerId]??0, after=before+row.amount;
+      by[row.playerId]=after;
+      r.events.push({type:'neutral_event_move_power_added',playerId:row.playerId,sourceCardId:row.sourceId,abilityId:VORTEX_ENTRY_POWER,
+        delta:after-before,roundPower:{before,after}});
       continue;
     }
     const actor=s.players.find(p=>p.id===row.playerId);

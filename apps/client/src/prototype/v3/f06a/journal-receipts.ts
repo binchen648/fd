@@ -51,6 +51,12 @@ export function automaticJournalRows(log: MatchSessionLogEntry, ctx: JournalCont
       const place = knownRefs([change.to], ctx.locationLabelById)[0];
       if (place) row = {...identity,type:'automatic_deployment',category:'action',message:'进驻 '+place.label,locations:[place],
         locationId:place.id,locationLabel:place.label};
+    } else if (change.kind==='deck_rebuild') {
+      const n=change.count;
+      if (typeof n==='number' && Number.isSafeInteger(n) && n>0)
+        row={...identity,type:'automatic_deck_rebuild',category:'action',message:'重建牌库：'+n+' 张牌'};
+    } else if (change.kind==='identity' && change.identity==='red_vermilion') {
+      row={...identity,type:'automatic_identity',category:'ability',message:'转为红赤朱'};
     } else if (change.kind === 'draw' || change.kind === 'cleanup') {
       const n = change.count;
       if (typeof n === 'number' && Number.isSafeInteger(n) && n > 0) {
@@ -104,6 +110,14 @@ export function journalRows(log: MatchSessionLogEntry, ctx: JournalContext): Row
 
       if (kind==='true_name_revealed') {
         return [{...identity,type:'ability_true_name_revealed',category:'ability',message:'真名解放'}];
+      }
+      if (kind==='true_name_hidden') {
+        return [{...identity,type:'ability_true_name_hidden',category:'ability',message:'隐藏真名'}];
+      }
+      if (kind==='cards_exchanged') {
+        const targets=players(list(f.players));
+        if (f.count!==1 || targets.length!==2 || targets[0]?.id!==actor.id || targets[1]?.id===actor.id) return [];
+        return [{...identity,type:'ability_cards_exchanged',category:'ability',targets:[targets[1]!],message:'交换 1 张牌'}];
       }
       if (kind==='ruler_seal_spent') {
         const targets=players(list(f.players));
