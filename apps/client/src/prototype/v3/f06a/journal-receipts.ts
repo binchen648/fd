@@ -121,6 +121,16 @@ export function journalRows(log: MatchSessionLogEntry, ctx: JournalContext): Row
       if (kind==='true_name_hidden') {
         return [{...identity,type:'ability_true_name_hidden',category:'ability',message:'隐藏真名'}];
       }
+      if (kind==='blue_magic_reward') {
+        const {eventName,capBefore,capAfter,manaGained}=f;
+        if (typeof eventName!=='string' || !eventName || typeof capBefore!=='number' ||
+            typeof capAfter!=='number' || typeof manaGained!=='number' ||
+            ![capBefore,capAfter,manaGained].every(Number.isSafeInteger) ||
+            capBefore<=0 || capAfter<=capBefore || manaGained<0) return [];
+        return [{...identity,type:'ability_blue_magic_reward',category:'ability',
+          message:'《'+eventName+'》 · 魔力上限 '+amount(capAfter-capBefore)+
+            (manaGained>0 ? ' · 回蓝 '+amount(manaGained) : '')}];
+      }
       if (kind==='cards_exchanged') {
         const targets=players(list(f.players));
         if (f.count!==1 || targets.length!==2 || targets[0]?.id!==actor.id || targets[1]?.id===actor.id) return [];

@@ -890,6 +890,32 @@ describe('P0-A · live table guard and face selection', () => {
     return { ...table, client, send, project, reject };
   }
 
+  it('shows projected mana capacity in the live HUD without inferring it from mana gains', () => {
+    const { view, match } = roomAndView();
+    const self = match.view.players.find(player => player.id === view.viewer.playerId)!;
+    self.mana = 8;
+    self.manaCap = 12;
+    const table = renderRemote(view);
+    const mana = () => table.container.querySelector('.v3-f05d-mana-val');
+    expect(mana()).toHaveTextContent(/8\s*\/\s*12/);
+
+    const next = structuredClone(view);
+    next.match!.view.revision++;
+    next.match!.view.players.find(player => player.id === view.viewer.playerId)!.manaCap = 16;
+    table.project(next);
+    expect(mana()).toHaveTextContent(/8\s*\/\s*16/);
+    expect(table.container.querySelector('.v3-f05d-mana-bar .v3-mana-bar__fill')).toHaveStyle({ width: '50%' });
+
+    table.unmount();
+    const rejoined = renderRemote(next);
+    expect(rejoined.container.querySelector('.v3-f05d-mana-val')).toHaveTextContent(/8\s*\/\s*16/);
+    rejoined.unmount();
+
+    const legacy = structuredClone(view);
+    delete (legacy.match!.view.players.find(player => player.id === view.viewer.playerId)! as { manaCap?: number }).manaCap;
+    expect(renderRemote(legacy).container.querySelector('.v3-f05d-mana-val')).toHaveTextContent(/8\s*\/\s*12/);
+  });
+
   function choose(view: ReturnType<typeof roomAndView>['view'], id: string, kind: 'target' | 'mode' | 'variable' | 'payment' = 'target') {
     const next = structuredClone(view);
     const match = next.match!;

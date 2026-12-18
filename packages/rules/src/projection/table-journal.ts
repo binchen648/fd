@@ -1,5 +1,6 @@
 import { committedEffectDefeat, committedResourceEffect, committedRoundPowerEffect } from './committed-resource-effect';
 import { committedPublicP05SelfClose, committedPublicVolunteerSkillClose } from './committed-card-close';
+import { BLUE_MAGIC, BLUE_MAGIC_REWARD } from '../ability/event-reward-routing';
 import type { GameState } from '../schema/game';
 import { committedTableObservation, type CommittedTableObservation } from './committed-table-observations';
 import type { AbilityCommand, InternalResolutionNode, SafeEvent } from '../ability/types';
@@ -31,7 +32,9 @@ type AbilityJournalFact = {
   deltas?: { player: string; amount: number; resource?: 'mana' | 'command_seals' | 'power' }[];
   nodes?: string[];
 };
-type Fact = AbilityJournalFact | CommittedTableObservation;
+type BlueMagicRewardFact = { kind:'blue_magic_reward'; actor:string; eventName:string;
+  capBefore:number; capAfter:number; manaGained:number };
+type Fact = AbilityJournalFact | CommittedTableObservation | BlueMagicRewardFact;
 
 function committedAmorTransfers(state:GameState,events:readonly SafeEvent[],actor:string) {
   const results=new Map<string,{source:string;recipient:string;count:number}>();
@@ -98,6 +101,20 @@ export function publicTableJournal(
   const runtime = state.abilityRuntime;
   if (!runtime) return [];
   const facts: Fact[] = events.flatMap(event=>committedTableObservation(state,event)??[]);
+  if (command.type==='resolve_response' && command.abilityId===BLUE_MAGIC_REWARD) {
+    const eventName=runtime.pack.eventRules?.[BLUE_MAGIC]?.name;
+    const accepted=events.find(e=>e.type==='blue_magic_reward_committed' && e.abilityId===BLUE_MAGIC_REWARD &&
+      e.visibility==='public' && e.playerId===actor);
+    if (eventName && accepted) {
+      const {before:capBefore,after:capAfter,delta}=accepted;
+      const manaGained=Number(accepted.details?.manaGained);
+      if (typeof capBefore==='number' && typeof capAfter==='number' &&
+          [capBefore,capAfter,manaGained].every(Number.isSafeInteger) &&
+          capBefore>0 && capAfter>capBefore && capAfter-capBefore===delta && manaGained>=0) {
+        facts.push({kind:'blue_magic_reward',actor,eventName,capBefore,capAfter,manaGained});
+      }
+    }
+  }
   for (const event of events) {
     if (event.type!=='command_seals_adjusted' || event.details?.sealSemantic!=='forced_removal' ||
         event.abilityId!=='zouken.ascension.drain-seals' || event.controllerId!==actor ||

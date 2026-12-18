@@ -24440,10 +24440,15 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
       }
       if(command.abilityId===BLUE_MAGIC_REWARD){
         if(!blueMagicWindowValid(s,w,true)) reject('illegal_response','Blue Magic is no longer available');
+        const before=r.manaCaps[playerId]??12;
         const next=plannedManaStorageCap(s,playerId,BLUE_MAGIC_CAP)!;
         r.manaCaps[playerId]=next;
         r.responseWindows.shift();
-        grantMana(s,playerId,4,{source:'event',sourceCardId:command.cardInstanceId});
+        const gain=grantMana(s,playerId,4,{source:'event',sourceCardId:command.cardInstanceId});
+        if(next>before) r.events.push({
+          type:'blue_magic_reward_committed',visibility:'public',playerId,abilityId:BLUE_MAGIC_REWARD,
+          before,after:next,delta:next-before,details:{manaGained:String(gain.actualAmount)},
+        });
         break;
       }
       const copyUse=captureCopyableSkillUse(s,playerId,command.cardInstanceId);

@@ -74,6 +74,25 @@ it('keeps signed actual mana receipts and ignores unknown resource labels',()=>{
   expect(journalSpeech(read(log))).toContain('乙 魔力 +2');
   expect(journalSpeech(read(log))).not.toMatch(/17|未记录到效果变化/);
 });
+it('broadcasts actual Blue Magic capacity separately from the credited mana, once',()=>{
+  const receipt=(id:string,manaGained:number)=>entry(id,'dispatch_ok',{tableJournal:[
+    {kind:'blue_magic_reward',actor:'p1',eventName:'青色的魔法',capBefore:12,capAfter:16,manaGained},
+  ]});
+  const success=receipt('blue-claimed',4);
+  const expected='甲 《青色的魔法》 · 魔力上限 +4 · 回蓝 +4';
+  const rows=read(success,success);
+  expect(rows).toHaveLength(1);
+  expect(journalSpeech(rows)).toBe(expected);
+  expect(readBeats(match([success],2),[success],{players:ctx.playerLabelById,locations:ctx.locationLabelById},rows).map(b=>b.text))
+    .toEqual([expected]);
+  const screen=render(<JournalTicker match={match([action],1)} rows={read(action)}/>);
+  screen.rerender(<JournalTicker match={match([action,success],2)} rows={read(action,success)}/>);
+  expect(screen.container.textContent).toContain(expected);
+  screen.unmount();
+  expect(render(<JournalTicker match={match([success],2)} rows={rows}/>).container.textContent).toBe('');
+  expect(journalSpeech(read(receipt('blue-mana-blocked',0)))).toBe('甲 《青色的魔法》 · 魔力上限 +4');
+});
+
 it('shows public event name and credited pool, not hidden event identities',()=>{
   const placement={eventCardId:'def:public',locationId:'shinto',visibility:{scope:'public'}};
   const match={round:1,currentEventPlacements:[

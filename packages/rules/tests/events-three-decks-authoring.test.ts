@@ -427,6 +427,47 @@ it('Blue Magic measures current costs and offers true winners a private persiste
  expect(decline.state.players.find(p=>p.id===actor)?.mana).toBe(12);
 },RUNTIME_TIMEOUT_MS);
 
+it('commits one public Blue Magic capacity receipt with actual mana gain only',()=>{
+ const game=awardFixture(BLUE_MAGIC,['p1']),actor='p1';
+ game.state.players.find(p=>p.id===actor)!.mana=12;
+ for(let i=0;i<17;i++){
+   const d=game.state.abilityRuntime!.pendingDecision,w=game.state.abilityRuntime!.responseWindows[0];
+   if(w?.opens===BLUE_MAGIC_REWARD) break;
+   const result=d?game.dispatchPlayerAction(d.controllerId,{type:'choose_target',decisionId:d.id,selectedIds:d.candidates.slice(0,d.min)}):
+    w?game.dispatchPlayerAction(w.controllerId,{type:'decline_this_window',windowId:w.id}):
+    game.passPriority(game.projectToClientState(actor).priorityPlayerId);
+   expect(result.rejection).toBeUndefined();
+ }
+ const scope={...auth,persistenceScope:auth.persistenceScope+'-control'};
+ const frozen=game.serializeSession();
+ const receipts=(view:MatchSession,viewer:string)=>view.projectToClientState(viewer).logs.flatMap(log=>
+   Array.isArray(log.payload?.tableJournal) ? log.payload.tableJournal : []).filter(f=>f.kind==='blue_magic_reward');
+ expect(receipts(game,'p2')).toEqual([]);
+ const decline=restore(frozen,scope);
+ const declineWindow=decline.state.abilityRuntime!.responseWindows[0]!;
+ expect(decline.dispatchPlayerAction(actor,{type:'decline_this_window',windowId:declineWindow.id}).ok).toBe(true);
+ expect(receipts(decline,'p2')).toEqual([]);
+
+ for(const suppressed of [false,true]){
+   const accept=restore(frozen,scope);
+   if(suppressed)accept.state.abilityRuntime!.manaGainBlocked.push(actor);
+   const claim=getLegalActions(accept.state,actor).find(a=>a.type==='resolve_response'&&a.abilityId===BLUE_MAGIC_REWARD)!;
+   expect(claim).toBeDefined();
+   expect(accept.dispatchPlayerAction('p2',claim).ok).toBe(false);
+   expect(receipts(accept,'p2')).toEqual([]);
+   expect(accept.dispatchPlayerAction(actor,claim).ok).toBe(true);
+   expect(accept.dispatchPlayerAction(actor,claim).ok).toBe(false);
+   const resumed=restore(accept.serializeSession(),scope);
+   const expected=[{kind:'blue_magic_reward',actor,eventName:'青色的魔法',
+     capBefore:12,capAfter:16,manaGained:suppressed?0:4}];
+   for(const session of [accept,resumed]) for(const viewer of [actor,'p2','spectator:journal']){
+     expect(session.projectToClientState(viewer).view.players.find(p=>p.id===actor))
+       .toMatchObject({manaCap:16,mana:suppressed?12:16});
+     expect(receipts(session,viewer)).toEqual(expected);
+   }
+ }
+},RUNTIME_TIMEOUT_MS);
+
 function movementEvent(game:MatchSession,eventId:string,location:'shinto'|'miyama_town',visibility:'public'|'hidden_until_trigger'='public') {
  const s=game.state,pack=s.abilityRuntime!.pack;
  s.eventDeck.unshift(eventId);

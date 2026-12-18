@@ -494,6 +494,11 @@ export function V3LiveRuntimeTable({
     [activeClientId, isRemoteMode, remoteProjection, revision, room],
   );
 
+  // Display the server's public cap, independently of the current mana and effect log.
+  const manaCaps = useMemo(() => new Map(projection.match?.view.players
+    .filter(({ manaCap }) => Number.isSafeInteger(manaCap) && manaCap > 0)
+    .map(({ id, manaCap }) => [id, manaCap])), [projection.match?.view.players]);
+
   const soloCue = useSoloPlayback(isSoloMode && !isRemoteMode ? room : null, projection, revision, setRevision, soloAiSpeed);
 
   // Follow authoritative priority player when enabled (local multi-seat mode only)
@@ -2162,6 +2167,7 @@ export function V3LiveRuntimeTable({
         <div className="v3-opponent-strip is-seven-seats" role="list" aria-label="七人御主席位">
           {vm.seats.map((seatVm) => {
             const p = seatVm.player;
+            const manaCap = manaCaps.get(p.id);
             const seatChoice = primaryTargetWindow?.candidates?.findIndex(c => c.kind === 'player' && c.id === p.id) ?? -1;
             const candidateMaster = p.publicMasterCardId ? vm.cardsById.get(p.publicMasterCardId) : undefined;
             const publicMaster = candidateMaster?.cardRole === 'public_state' &&
@@ -2229,7 +2235,7 @@ export function V3LiveRuntimeTable({
                   </div>
                   <div className="v3-opp-capsule__mana-row">
                     <span className="v3-opp-capsule__vp-inline" title="战果">战果 <V3RollingNumber value={p.vp} /></span>
-                    <span className="v3-opp-capsule__mana-num" title="魔力">✦ <V3RollingNumber value={p.mana} /></span>
+                    <span className="v3-opp-capsule__mana-num" title={manaCap === undefined ? '魔力' : `魔力 ${p.mana} / ${manaCap}`}>✦ <V3RollingNumber value={p.mana} /></span>
                   </div>
                   <div className="v3-opp-capsule__seals" title={`令咒 ${p.commandSpells}`}>
                     {Array.from({ length: 3 }, (_, idx) => (
@@ -2974,6 +2980,7 @@ export function V3LiveRuntimeTable({
                 masterName={selfPlayer.masterName}
                 masterImageUrl={selfPlayer.masterImageUrl}
                 mana={selfPlayer.mana}
+                maxMana={manaCaps.get(selfPlayer.id)}
                 commandSpells={selfPlayer.commandSpells}
                 vp={selfPlayer.vp}
                 discardCardIds={fixture.self.discard ?? []}
