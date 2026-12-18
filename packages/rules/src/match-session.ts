@@ -7540,7 +7540,7 @@ export class MatchSession {
 
   private pause(reason: MatchPauseReason): MatchPauseReason {
     if (!tezcatS2Mode(this.state)) this.flushCardMovementVisuals(this.state);
-    const last = this.logs.at(-1);
+    const last = this.logs[this.logs.length - 1];
     // Authenticated restore may recheck an already-paused boundary without
     // advancing it. Keep the existing pause and the bounded history window.
     const unchangedHumanPause = reason === 'human_input' &&
