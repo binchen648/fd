@@ -38,7 +38,7 @@ export function readBeats(match:MatchClientState, logs:readonly Receipt[], label
   }
   const automaticByReceipt=new Map<string,Row[]>();
   for (const row of rows) {
-    if (!row.receiptId || row.privateOnly || !row.type.startsWith('automatic_')) continue;
+    if (!row.receiptId || row.privateOnly || row.silent || !row.type.startsWith('automatic_')) continue;
     const group=automaticByReceipt.get(row.receiptId) ?? [];
     group.push(row);
     automaticByReceipt.set(row.receiptId,group);
@@ -66,7 +66,7 @@ export function readBeats(match:MatchClientState, logs:readonly Receipt[], label
     }
     if(log.type==='dispatch_ok'||log.type==='deployment_bid_paid'||log.type==='nitocris_event_buried'){
       // The journal has already checked authority, source privacy and recipients.
-      const committed=rows.filter(r=>r.receiptId===log.id&&!r.privateOnly);
+      const committed=rows.filter(r=>r.receiptId===log.id&&!r.privateOnly&&!r.silent);
       for(const row of committed) add('action',row.type==='player_moved'?'移动':row.type==='deployment_bid_paid'?'竞价':row.type.startsWith('play_')?'出牌':row.type==='ability_resolution'?'结算':'能力',
         journalSpeech([row]),1150,{id:row.id+':action',player:row.actorPlayerId});
     }
@@ -110,7 +110,7 @@ export function readBeats(match:MatchClientState, logs:readonly Receipt[], label
       add('situation','第 '+log.round+' 回合 · 局势揭晓','《'+s.name+'》',1250,{
         art:resolveCardImageUrl({definitionId:s.id,cardType:'situation'}),
       });
-      const effects=situationEffects(s);
+      const effects=situationEffects(s,true);
       const description=[...new Set([s.rulesText?.trim(),effects.join(' · ')].filter(Boolean))].join(' ｜ '); if(description)add('effects','局势效果 · '+s.name,description,1500);
     }
     if(log.type==='event_placed'||log.type==='event_revealed'){

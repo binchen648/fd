@@ -1,4 +1,4 @@
-import { automaticJournalRows, replacedAutomaticReceipts, journalRows, situationEffects, publicBoardEvent } from './journal-receipts';
+import {isOpeningHandRefill, automaticJournalRows, replacedAutomaticReceipts, journalRows, situationEffects, publicBoardEvent } from './journal-receipts';
 import { describeLog, knownRefs, publicFace, type JournalCategory } from './battle-journal';
 import { isHiddenSecretCard } from '../f05d/f05d-card-meta';
 import { interactionFace, interactionTitle } from '../target-choice-display';
@@ -125,6 +125,8 @@ export interface F06ARoundSummaryRecord {
 export interface F06ATraceableLogEntry {
   receiptId?: string;
   privateOnly?: boolean;
+  /** Remains in history and authoritative data, but does not enter the ticker. */
+  silent?: boolean;
   visualSeq?: number;
   visualSpeech?: string;
   settledNodes?: readonly string[];
@@ -437,6 +439,7 @@ export function adaptTraceableLogs(params: {
       phase: typeof full.phase === 'string' ? full.phase : undefined,
       type: entry.type,
       ...describeLog(entry.type, payload),
+      ...(isOpeningHandRefill({type:entry.type,phase:full.phase,payload}) ? {silent:true} : {}),
       ...(entry.type==='situation_applied' && typeof payload.name==='string' && payload.name
         ? {message:['局势生效 · 《'+payload.name+'》',...effects].join(' · ')} : {}),
       actorPlayerId: actor?.id,

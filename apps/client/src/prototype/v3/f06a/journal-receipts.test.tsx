@@ -209,7 +209,7 @@ it('names a committed public closure after the closed card leaves the public car
   expect(row?.affectedCards).toEqual([]);
 });
 
-it('announces only committed automatic mana and never its printed or blocked value',()=>{
+it('keeps committed situation mana in history without announcing it',()=>{
   const fact=(id:string,playerId:string,before:number,after:number,delta:number,audience='public')=>({
     id,stage:'situation',source:{kind:'situation',id:'s1',name:'魔力回流'},playerId,audience,
     change:{kind:'resource',resource:'mana',before,after,delta},
@@ -220,10 +220,10 @@ it('announces only committed automatic mana and never its printed or blocked val
   ]});
   const rows=read(log);
   expect(rows.map(r=>r.message)).toEqual(['局势生效 · 《魔力回流》','《魔力回流》 · 魔力 +1','《魔力回流》 · 魔力 +2']);
-  expect(journalSpeech(rows)).toContain('甲 《魔力回流》 · 魔力 +1');
+  expect(journalSpeech(rows)).toBe('');
   expect(journalSpeech(rows)).not.toMatch(/\+2|\+5|99/);
   const beats=readBeats(match([log],1),[log],{players:ctx.playerLabelById,locations:ctx.locationLabelById},rows);
-  expect(beats.map(b=>b.text)).toEqual(['甲 《魔力回流》 · 魔力 +1']);
+  expect(beats.map(b=>b.text)).toEqual([]);
 });
 
 it('uses one canonical settlement row and beat when a deployment receipt also has a legacy bid value',()=>{
@@ -287,4 +287,28 @@ it('announces only the committed deck rebuild count and named identity, not unde
   ]}));
   expect(rows.map(r=>r.message)).toEqual(['重建牌库：12 张牌','转为红赤朱']);
   expect(journalSpeech(rows)).not.toContain('private-card');
+});
+
+it('keeps round-start refills to three quiet but still announces extra and ability draws', () => {
+  const prepare = (id: string, round: number, handLimit: number) => ({
+    ...entry(id,'cards_drawn',{playerId:'p1',handLimit,automaticFacts:[
+      {id:id+':draw',stage:'preparation',source:{kind:'rule',id:'preparation.draw'},playerId:'p1',audience:'public',
+        change:{kind:'draw',count:2}},
+    ] }), round, phase:'round_start' as const,
+  });
+  const start=prepare('opening',1,3);
+  const next=prepare('later',2,3);
+  const bonus=prepare('extra',2,5);
+  const skill={...entry('skill-draw','automatic_settlement',{automaticFacts:[
+    {id:'ability:draw',stage:'action',source:{kind:'ability',id:'skill.source',name:'额外抽牌'},playerId:'p2',audience:'public',
+      change:{kind:'draw',count:1}},
+  ]}),round:2};
+  const logs=[start,next,bonus,skill];
+  const rows=read(...logs);
+  expect(rows.filter(r=>r.type==='automatic_draw')).toHaveLength(4);
+  const speech=journalSpeech(rows);
+  expect(speech.split('抽取 2 张牌')).toHaveLength(2);
+  expect(speech).toContain('《额外抽牌》 · 抽取 1 张牌');
+  expect(readBeats(match(logs,2),logs,{players:ctx.playerLabelById,locations:ctx.locationLabelById},rows)
+    .map(beat=>beat.id)).toEqual(['automatic:extra:draw:automatic','automatic:ability:draw:automatic']);
 });
