@@ -8,6 +8,8 @@ export const CARMILLA_DEPLOYMENT_DECLINE = CARMILLA_DEPLOYMENT_OPTION + 'decline
 const VAMPIRISM_SOURCE = 'servant.carmilla.skill.sc-carmilla-1';
 const VAMPIRISM_ABILITY = VAMPIRISM_SOURCE + '.vampirism';
 const VAMPIRISM_RECEIPT = 'carmilla_vampirism_mana_transferred';
+export const CARMILLA_VAMPIRISM_MANA_FACT = 'carmilla_vampirism_mana_adjusted';
+export const CARMILLA_VAMPIRISM_CROSSING = 'carmilla_vampirism_mana_crossing';
 const DEPLOYMENT_PRINT = '被动：当一名被你上回合以【吸血】偷取过魔力的玩家即将于前哨阶段进行部署时，若可能，你可以花费2点魔力为其选定部署的位置。';
 
 /** Session-owned exact print marker; separate from the combat clause and not card admission. */
@@ -60,5 +62,9 @@ export function hasCarmillaVampirismReceipt(s:GameState, issuerId:string, victim
 
 /** MatchSession deploy/pass responses also use this filter because they return retained historical events. */
 export function redactCarmillaVampirismReceipts(events:readonly SafeEvent[], viewer:string):SafeEvent[] {
-  return events.filter(e=>e.type!==VAMPIRISM_RECEIPT || e.visibility===viewer);
+  return events.filter(e=>{
+    const privateFact=e.type===VAMPIRISM_RECEIPT || e.type===CARMILLA_VAMPIRISM_MANA_FACT ||
+      e.type==='definition_skill_removed_on_first_mana_crossing' && e.details?.reason===CARMILLA_VAMPIRISM_CROSSING;
+    return !privateFact || e.visibility===viewer;
+  });
 }

@@ -175,3 +175,49 @@ it.each([[6,true,false],[7,true,false],[6,false,true],[7,false,true]] as const)(
  const id=index===6?'chaos.s6.giant':'chaos.s7.sacrifice';
  expect(m.state.abilityRuntime!.responseWindows.some(w=>w.choices.some(c=>c.abilityId===id))).toBe(false);
 });
+
+it.each([[5,1],[11,1],[12,1],[5,0]] as const)(
+ 'Devour reports only applied mana from %i after selecting %i private Beasts', (before,count)=>{
+  const session=new MatchSession({...auth,seed:220,startingMasterIds:masters,startingServantIds:servants,humanPlayerIds:seats});
+  clearOpening(session);
+  const owner=()=>session.state.players.find(q=>q.masterCardId===master)!;
+  const id=owner().id,foe=session.state.players.find(p=>p.id!==id)!.id;
+  const own=(index:number)=>session.state.cards.find(c=>c.ownerPlayerId===id&&c.definitionId===master+'.skill.s'+index)!;
+  for(let i=0;i<3;i++){spendMana(session.state,id,owner().mana);grantMana(session.state,id,12,{source:'generic'});}
+  advanceAbilityPhase(session.state,'advance',session.state.round.roundNumber);
+  session.state.round.prioritySeat=owner().seat;
+  expect(own(3).zone).toBe('definition_side_hand');
+  expect(session.dispatchPlayerAction(id,{type:'activate_ability',cardInstanceId:own(1).instanceId,abilityId:'chaos.s1.play-beast'}).ok).toBe(true);
+  const first=session.state.abilityRuntime!.pendingDecision!;
+  const source=own(3).instanceId;
+  expect(session.dispatchPlayerAction(id,{type:'choose_target',decisionId:first.id,selectedIds:[source]}).ok).toBe(true);
+  expect(own(3)).toMatchObject({zone:'attack_area',visibility:{scope:'public'}});
+  advanceAbilityPhase(session.state,'action',session.state.round.roundNumber);
+  session.state.round.prioritySeat=owner().seat;
+  owner().mana=before;
+  const abilityId='chaos.s3.devour';
+  expect(session.dispatchPlayerAction(id,{type:'activate_ability',cardInstanceId:source,abilityId}).ok).toBe(true);
+  const pending=session.state.abilityRuntime!.pendingDecision!;
+  expect(pending.target.id).toBe('chaos-beast-devour');
+  const selected=pending.candidates.slice(0,count);
+  expect(selected).toHaveLength(count);
+  const restored=restoreMatchSession(session.serializeSession(),auth);
+  const choose={type:'choose_target' as const,decisionId:pending.id,selectedIds:selected};
+  expect(restored.dispatchPlayerAction(foe,choose).ok).toBe(false);
+  expect(restored.dispatchPlayerAction(id,choose).ok).toBe(true);
+  const after=Math.min(12,before+2*count),delta=after-before;
+  expect(restored.state.players.find(q=>q.id===id)!.mana).toBe(after);
+  const read=()=>restored.state.abilityRuntime!.events.filter(e=>e.type==='mana_adjusted'&&e.sourceCardId===source&&e.abilityId===abilityId);
+  const expected=delta?[expect.objectContaining({controllerId:id,playerId:id,resource:'mana',before,after,delta,requestedDelta:2*count})]:[];
+  expect(read()).toEqual(expected);
+  for(const viewer of [foe,'spectator:devour-stage2c']){
+    const logs=restored.projectToClientState(viewer).logs;
+    const choice=logs.findLast(row=>row.type==='dispatch_ok'&&(row.payload?.command as {type?:string}|undefined)?.type==='choose_target');
+    expect(choice?.payload?.command).toEqual({type:'choose_target',privateSelection:'redacted'});
+    const journal=Array.isArray(choice?.payload?.tableJournal)?choice.payload.tableJournal:[];
+    expect(journal.flatMap(row=>Array.isArray(row.deltas)?row.deltas:[])).toEqual(delta?[{player:id,resource:'mana',amount:delta}]:[]);
+    for(const card of selected)expect(JSON.stringify(choice)).not.toContain(card);
+  }
+  expect(restored.dispatchPlayerAction(id,choose).ok).toBe(false);
+  expect(read()).toEqual(expected);
+});

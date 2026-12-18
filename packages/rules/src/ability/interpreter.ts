@@ -84,6 +84,7 @@ import { NITO_MAGIC_ABILITY, NITO_MAGIC_CARD, exactNitocrisMagic, NITO_FESTIVAL_
 import { NITOCRIS_SKY_ABILITY, NITOCRIS_SKY_CARD, isExactNitocrisSkyAbility } from './nitocris-sky-immunity';
 import { attachCarmillaNurseryRestartHistory, captureCarmillaNurseryRestartHistory, CARMILLA_BLOODBATH, CARMILLA_BLOODBATH_COST, buildCarmillaBloodbathWindow, isCarmillaBloodbathWindow, rememberCarmillaPresenceWitness, validCarmillaBloodbathWindow } from './carmilla-native-bloodbath';
 import { CARMILLA_VAMPIRISM, CARMILLA_WINNER, isCarmillaVampirism, vampirismReceiptKey, vampirismTransferAmount, vampirismTrustedWinners } from './carmilla-vampirism';
+import { CARMILLA_VAMPIRISM_MANA_FACT } from './carmilla-deployment-choice';
 import { canUseCommanderResidue, commanderResidueUsedKey, hasCommanderResidue, isCommanderResidueId } from './commander-combat-residue';
 import { ORTLINDE_ACTION, hasActivatedOrtlindeMana, isOrtlindeManaAbility, isOrtlindeManaSource } from './ortlinde-action-mana';
 import { THRUD, THRUD_CLOSE_IDS, THRUD_TERMINAL, isThrudTerminalAbility } from './thrud-terminal-close';
@@ -11564,7 +11565,11 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
           !candidates(s, {...ctx, selections}, target).includes(selected[0]!)) {
         reject('illegal_target', 'Refund attack no longer matches the battle and paid play');
       }
-      grantMana(s, p.id, r.cardState[selected[0]!]!.paidManaOnPlay!, {source: 'generic'});
+      const paidMana=r.cardState[selected[0]!]!.paidManaOnPlay!;
+      const grant=grantMana(s,p.id,paidMana,{source:'generic'});
+      if (grant.actualAmount) notifyManaAdjusted(s,p.id,grant.before,grant.after,{
+        controllerId:p.id,sourceCardId:ctx.sourceCardId,abilityId:a.id,requestedDelta:paidMana,
+      });
       break;
     }
     case 'edison_galvanic_battery': {
@@ -11576,7 +11581,10 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
         active(s, attack.instanceId) && !r.cardState[attack.instanceId]?.faceDown && isAttack(definition(s, attack.instanceId)) &&
         cardManaCost(s, attack.instanceId) >= 1).length;
       if (!count) break;
-      grantMana(s, p.id, count, { source: 'generic' });
+      const gain = grantMana(s, p.id, count, { source: 'generic' });
+      if (gain.actualAmount) notifyManaAdjusted(s,p.id,gain.before,gain.after,{
+        controllerId:ctx.controllerId,sourceCardId:source.instanceId,abilityId:a.id,requestedDelta:count,
+      });
       const modifier = { id: 'battle_total_power', operation: 'add', rule: 'battle.totalPower', scope: { subject: 'controller' }, value: count * 2 };
       r.ongoingEffects.push({id:nextId(s,'edison-battery'),sourceCardId:source.instanceId,abilityId:a.id,controllerId:p.id,
         starts:'immediate',duration:'this_round',startRound:s.round.roundNumber,expiresAtRound:s.round.roundNumber+1,
@@ -11838,7 +11846,11 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       const selected=selections.length===1?selections[0]:undefined;
       const gain=selected?originStillnessPrintedManaGain(s,ctx,a,selected):undefined;
       if(selected===undefined||gain===undefined)reject('invalid_target','Active basic attack no longer eligible');
-      moveCard(s,selected,'deck'); shuffle(s,p.id); grantMana(s,p.id,gain,{source:'generic'});
+      moveCard(s,selected,'deck'); shuffle(s,p.id);
+      const grant=grantMana(s,p.id,gain,{source:'generic'});
+      if (grant.actualAmount) notifyManaAdjusted(s,p.id,grant.before,grant.after,{
+        controllerId:p.id,sourceCardId:ctx.sourceCardId,abilityId:a.id,requestedDelta:gain,
+      });
       break;
     }
     case 'reveal_source_card': {
@@ -18429,6 +18441,14 @@ function executeEffects(s: GameState, ctx: EffectContext, effects: RuleNode[]): 
     if (gained.actualAmount !== amount || gained.overflowAmount !== 0)
       reject('resolution_failed', 'Transfer quote changed');
     donor.mana -= amount; // theft is not a voluntary mana spend
+    const audit={type:CARMILLA_VAMPIRISM_MANA_FACT,controllerId:ctx.controllerId,
+      sourceCardId:ctx.sourceCardId,abilityId:a.id,resource:'mana' as const,visibility:ctx.controllerId,
+      triggerEventId:event.id};
+    runtime(s).events.push(
+      {...audit,playerId:ctx.controllerId,before:gained.before,after:gained.after,delta:gained.actualAmount},
+      {...audit,playerId:target,before:donorBefore,after:donor.mana,delta:donor.mana-donorBefore}
+    );
+    // Keep the positive next-round deployment voucher; it is not a signed balance delta.
     runtime(s).abilityUsage[vampirismReceiptKey(s, ctx.sourceCardId, ctx.controllerId)] = 1;
     runtime(s).events.push({
       type:'carmilla_vampirism_mana_transferred', playerId:target, controllerId:ctx.controllerId,
@@ -23044,8 +23064,13 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
         }
         if(d.target.id===BEAST_DEVOUR_TARGET||d.target.id===BEAST_WATCH_TARGET){
           commitBeastDiscard(s,d,selected);delete r.pendingDecision;
-          if(d.target.id===BEAST_DEVOUR_TARGET&&selected.length)
-            grantMana(s,playerId,2*selected.length,{source:'generic',sourceCardId:d.context.sourceCardId});
+          if(d.target.id===BEAST_DEVOUR_TARGET&&selected.length){
+            const {sourceCardId,abilityId}=d.context,requestedDelta=2*selected.length;
+            const gain=grantMana(s,playerId,requestedDelta,{source:'generic',sourceCardId});
+            if(gain.actualAmount) notifyManaAdjusted(s,playerId,gain.before,gain.after,{
+              controllerId:playerId,sourceCardId,abilityId,requestedDelta,
+            });
+          }
           if(d.target.id===BEAST_WATCH_TARGET)startBeastWatchPreparation(s,()=>nextId(s,'chaos-beast-watch'));
           break;
         }

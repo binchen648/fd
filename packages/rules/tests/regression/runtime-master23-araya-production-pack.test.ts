@@ -196,3 +196,41 @@ it('does not reveal the recycle ability or open a selection when nothing is elig
   expect(s.abilityRuntime!.pendingDecision?.context.abilityId).not.toBe('araya.s1a.origin-stillness');
   expect(s.cards.find(c=>c.instanceId===source.instanceId)?.visibility.scope).not.toBe('public');
 });
+
+it.each([[11,1],[12,0]] as const)('records only actual mana from the private Origin Stillness recycle at %s mana', (startingMana, applied) => {
+  const {session,s,pid}=fixture();
+  s.players.find(p=>p.id===pid)!.locationId='miyama_town';
+  const opponent=s.players.find(p=>p.id!==pid)!;
+  opponent.locationId='miyama_town';
+  const selected=addBasic(s,pid,'attack_area','araya-receipt-selected');
+  const hidden=addBasic(s,pid,'attack_area','araya-receipt-hidden',true);
+  s.players.find(p=>p.id===pid)!.mana=startingMana;
+  terminal(session);
+  const pending=s.abilityRuntime!.pendingDecision!;
+  expect(pending.context.abilityId).toBe('araya.s1a.origin-stillness');
+  expect(pending.candidates).toEqual([selected]);
+  const saved=restoreMatchSession(session.serializeSession(),auth);
+  const before=saved.state.players.find(p=>p.id===pid)!.mana;
+  expect(before).toBe(startingMana);
+  const eventIndex=saved.state.abilityRuntime!.events.length;
+  const command={type:'choose_target' as const,decisionId:pending.id,selectedIds:[selected]};
+  const result=saved.dispatchPlayerAction(pid,command);
+  expect(result.ok,JSON.stringify(result.rejection)).toBe(true);
+  expect(saved.state.cards.find(c=>c.instanceId===selected)?.zone).toBe('deck');
+  expect(saved.state.players.find(p=>p.id===pid)!.mana).toBe(before+applied);
+  const history=(match:typeof saved,viewer:string)=>match.projectToClientState(viewer).logs
+    .filter(row=>row.type==='dispatch_ok'&&row.message===pid+':choose_target').at(-1);
+  for (const viewer of [opponent.id,'spectator']) {
+    const projected=history(saved,viewer);
+    expect(projected).toBeDefined();
+    expect(JSON.stringify(projected)).not.toContain(selected);
+    expect(JSON.stringify(saved.projectToClientState(viewer))).not.toContain(hidden);
+  }
+  const current=saved.state.abilityRuntime!.events.slice(eventIndex)
+    .filter(e=>e.resource==='mana'&&e.sourceCardId===pending.context.sourceCardId&&e.abilityId===pending.context.abilityId);
+  expect(current).toHaveLength(applied?1:0);
+  if (applied) expect(current[0]).toMatchObject({playerId:pid,controllerId:pid,before,after:before+applied,delta:applied,requestedDelta:2});
+  const replay=restoreMatchSession(saved.serializeSession(),auth);
+  expect(replay.state.abilityRuntime!.events).toEqual(saved.state.abilityRuntime!.events);
+  expect(history(replay,opponent.id)).toEqual(history(saved,opponent.id));
+});

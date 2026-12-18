@@ -1,5 +1,6 @@
 import { commitVictoryPoints,type VictoryPointCommit } from '../core/victory-point-transaction';
 import { presentInExactField } from './alice-play-and-loss';
+import { CARMILLA_VAMPIRISM_CROSSING, CARMILLA_VAMPIRISM_MANA_FACT } from './carmilla-deployment-choice';
 import { getEnabledLocations } from '../core/map-engine';
 import type { LocationId } from '../schema/location';
 import type { GameState } from '../schema/game';
@@ -281,9 +282,13 @@ function settleManaCrossingEvent(state:GameState,event:SafeEvent,sink:SafeEvent[
   for (const provider of providers(state, manaCrossingAbility).filter((entry) => entry.controllerId === event.playerId)) {
     const key = crossingFlag(provider.sourceCardId, provider.ability.id); const bag = flagBag(state, provider.controllerId); if (bag[key] === 1) continue;
     bag[key] = 1; if (!removeOwnedDefinition(state, provider.controllerId, String(provider.ability.effects[0]!.definitionId))) throw new Error('DEFINITION_SKILL_REMOVAL_FAILED');
+    // The private theft stays with Carmilla; its consequence for the donor's
+    // own hidden skill belongs to the donor, not to the thief.
+    const receiptAudience=event.type===CARMILLA_VAMPIRISM_MANA_FACT
+      ? {visibility:provider.controllerId,details:{reason:CARMILLA_VAMPIRISM_CROSSING}}
+      : event.visibility ? {visibility:event.visibility} : {};
     sink.push({type:'definition_skill_removed_on_first_mana_crossing',playerId:provider.controllerId,
-      sourceCardId:provider.sourceCardId,abilityId:provider.ability.id,resource:'mana',before,after,
-      ...(event.visibility?{visibility:event.visibility}:{})});
+      sourceCardId:provider.sourceCardId,abilityId:provider.ability.id,resource:'mana',before,after,...receiptAudience});
   }
 }
 function settleVpConversionEvent(state: GameState,event:SafeEvent,sink:SafeEvent[]=runtime(state).events):void {
