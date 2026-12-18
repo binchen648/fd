@@ -3471,6 +3471,20 @@
   z-index: 80;
 }
 
+.v3-card-mode-popover--floating {
+  position: fixed;
+  box-sizing: border-box;
+  bottom: auto;
+  transform: none;
+  width: max-content;
+  visibility: hidden;
+  max-height: 42vh;
+  max-width: calc(100vw - 16px);
+  overflow: auto;
+  color: var(--v3-text-primary);
+  z-index: 100;
+}
+
 .v3-card-mode-popover__btn {
   border: 1px solid rgba(201, 164, 92, 0.42);
   border-radius: 5px;
