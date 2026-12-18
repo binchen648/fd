@@ -21,3 +21,27 @@
 }
 @keyframes fd-beat-in {from{opacity:0;transform:translateY(5px)}}
 @keyframes fd-beat-turn {from{opacity:0;transform:perspective(340px) rotateY(-82deg) scale(.85)}}
+
+/* Text-only battle receipts share the top rail with the controls.
+   JournalTicker renders through a body portal, outside the table grid. */
+body:has(> .fd-beat:not([data-table-beat="event"],[data-table-beat="flip"],[data-table-beat="situation"])) .v3-table-root[data-log] .v3-proto-switcher {
+  left: calc(44vw + 8px);
+}
+.fd-beat:not([data-table-beat="event"],[data-table-beat="flip"],[data-table-beat="situation"]) {
+  inset: 2px auto auto 1vw;
+  transform: none;
+  box-sizing: border-box;
+  width: 43vw;
+  height: 26px;
+  padding: 0 3px 0 9px;
+  gap: 8px;
+  font-size: 12px;
+  white-space: nowrap;
+  justify-content: space-between;
+  border-color: #b89b5c88;
+  box-shadow: inset 0 1px #fff1, 0 2px 8px #0005;
+
+  & .fd-beat-content > div { display: flex; gap: 10px; min-width: 0 }
+  & .fd-beat-content > div > div { overflow: hidden; text-overflow: ellipsis }
+  & button { padding: 2px 6px; font-size: 11px; flex: none }
+}
