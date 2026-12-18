@@ -340,6 +340,7 @@ export interface ProjectedVisualEvent {
     | 'resource_delta'
     | 'true_name_revealed'
     | 'true_name_hidden'
+    | 'waver_investigation_topdeck'
     | 'cards_exchanged'
     | 'ruler_seal_spent'
     | 'reaction_counter_changed'
@@ -3384,6 +3385,8 @@ export class MatchSession {
       this.currentVisualChainMeta = chainOutcome?.visualMeta;
       try {
         if (!privateFieldSelection && newEvents.length) this.captureAbilityVisualEvents(playerId, newEvents);
+        // Private dispatches can suppress raw events; use only the same sanitized journal fact.
+        for (const fact of journal) if (fact.kind==='waver_investigation_topdeck') this.emitCommittedTableObservation(fact);
         if (!this.state.abilityRuntime?.pendingDecision?.sharedAttackPayment && (command.type === 'confirm_staged_attack' || command.type === 'play_card') &&
             !newEvents.some(ev => ev.type === 'card_played' || ev.type === 'on_card_played')) {
           const loc = this.state.players.find(p => p.id === playerId)?.locationId;
@@ -5112,7 +5115,7 @@ export class MatchSession {
     const locationId=this.state.players.find(p=>p.id===observation.actor)?.locationId;
     this.emitVisualEvent({kind:observation.kind,actorPlayerId:observation.actor,
       targetPlayerIds:'players' in observation?observation.players:[observation.actor],
-      ...(observation.kind==='cards_exchanged'?{count:observation.count}:{}),
+      ...('count' in observation?{count:observation.count}:{}),
       ...(observation.kind==='reaction_counter_changed'?{delta:observation.deltas[0].amount}:{}),
       ...(locationId?{locationId}:{}),visibility:'public'});
   }
@@ -5183,7 +5186,7 @@ export class MatchSession {
     for (const ev of events) {
       const observation=committedTableObservation(this.state,ev);
       if (observation) {
-        this.emitCommittedTableObservation(observation);
+        if (observation.kind!=='waver_investigation_topdeck') this.emitCommittedTableObservation(observation);
         continue;
       }
       const ascensionSource = [ev.sourceCardId,ev.cardInstanceId].find(id=>id?.startsWith('master-ascension:'));

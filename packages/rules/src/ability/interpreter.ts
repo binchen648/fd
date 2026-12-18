@@ -24360,6 +24360,8 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
               const first=s.cards.findIndex(c=>c.ownerPlayerId===selectedCard.ownerPlayerId && c.zone==='deck');
               const index=s.cards.indexOf(selectedCard);
               if(index!==first) {s.cards.splice(index,1);s.cards.splice(first,0,selectedCard);}
+              if(a.id==='waver.investigation') r.events.push({type:'waver_investigation_topdeck',visibility:'public',
+                playerId:d.controllerId,qualifyingPlayerIds:[selectedPlayer.id],movedCount:1});
               r.usedAbilities[`hand-topdeck:${d.controllerId}:${a.id}`]=s.round.roundNumber+1;
               break;
             }

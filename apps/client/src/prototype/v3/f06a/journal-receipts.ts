@@ -121,6 +121,12 @@ export function journalRows(log: MatchSessionLogEntry, ctx: JournalContext): Row
       if (kind==='true_name_hidden') {
         return [{...identity,type:'ability_true_name_hidden',category:'ability',message:'隐藏真名'}];
       }
+      if (kind==='waver_investigation_topdeck') {
+        const targets=players(list(f.players));
+        if(f.count!==1 || targets.length!==1) return [];
+        return [{...identity,type:'ability_waver_investigation_topdeck',category:'ability',targets,
+          message:'韦伯发动《调查》，将'+targets[0]!.label+'的 1 张手牌放回其牌库顶'}];
+      }
       if (kind==='cards_exchanged') {
         const targets=players(list(f.players));
         if (f.count!==1 || targets.length!==2 || targets[0]?.id!==actor.id || targets[1]?.id===actor.id) return [];

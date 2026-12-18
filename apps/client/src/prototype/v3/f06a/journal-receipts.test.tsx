@@ -369,3 +369,13 @@ it('keeps the journal view generation for ordinary appends, not for replay or vi
   const other=retainJournal(restored,'room:viewer-b',{...match([action,power,restart],12),round:1},ctx);
   expect(other.generation).toBeGreaterThan(restored.generation);
 });
+
+it('names Waver Investigation and its actual target without naming any private card',()=>{
+  const rows=read(entry('waver','dispatch_ok',{tableJournal:[{kind:'waver_investigation_topdeck',actor:'p1',players:['p2'],count:1}]}));
+  const row=rows.find(r=>r.type==='ability_waver_investigation_topdeck');
+  expect(row).toMatchObject({actorPlayerId:'p1',category:'ability',targets:[{id:'p2'}]});
+  expect(journalSpeech(rows)).toContain('甲 韦伯发动《调查》，将乙的 1 张手牌放回其牌库顶');
+  expect(row?.message).toContain('调查');
+  expect(row?.message).toContain('1 张手牌');
+  expect(row?.affectedCards??[]).toEqual([]);
+});

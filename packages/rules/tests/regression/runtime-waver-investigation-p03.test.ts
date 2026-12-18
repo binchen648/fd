@@ -48,11 +48,28 @@ it('P03 Waver Investigation: cross-location private choice, decline without cool
     expect(choice.max).toBe(1);
     return choice;
   };
+  function assertPublicEffect(expected:number, room=match) {
+    for(const viewer of ['p1','p2','p3','spectator:p03']) {
+      const projection=room.projectToClientState(viewer);
+      const facts=projection.logs.flatMap(l=>(l.payload?.tableJournal??[]) as Record<string, unknown>[]).filter(f=>f.kind==='waver_investigation_topdeck');
+      expect(facts,viewer).toEqual(expected?[{kind:'waver_investigation_topdeck',actor:'p1',players:['p2'],count:1}]:[]);
+      const visuals=projection.recentVisualEvents.filter(v=>String(v.kind)==='waver_investigation_topdeck');
+      // Live visuals are intentionally not replayed on restore; the journal is durable.
+      expect(visuals,viewer).toHaveLength(room===match?expected:0);
+      if(expected && room===match){
+        expect(visuals[0]).toMatchObject({actorPlayerId:'p1',targetPlayerIds:['p2'],count:1});
+        expect(visuals[0]).not.toHaveProperty('cardInstanceId');
+        expect(visuals[0]).not.toHaveProperty('targetCardInstanceIds');
+        for(const hidden of [chosenId,chosen.id,match.state.cards.find(c=>c.instanceId===chosenId)!.definitionId]) expect(JSON.stringify([visuals,facts])).not.toContain(hidden);
+      }
+    }
+  }
   stage(match,1);
   const declined=open();
   apply(match,'p1',{type:'choose_target',decisionId:declined.id,selectedIds:[]});
   expect(match.state.abilityRuntime!.usedAbilities['hand-topdeck:p1:'+waver]).toBeUndefined();
 
+  assertPublicEffect(0);
   stage(match,2);
   const chosen=open();
   const chosenId=chosen.candidates[0]!;
@@ -78,6 +95,8 @@ it('P03 Waver Investigation: cross-location private choice, decline without cool
   expect(match.state.abilityRuntime!.usedAbilities['hand-topdeck:p1:'+waver]).toBe(3);
   expect(match.dispatchPlayerAction('p1',{type:'choose_target',decisionId:chosen.id,selectedIds:[chosenId]}).ok).toBe(false);
 
+  assertPublicEffect(1);
+  assertPublicEffect(1,restoreMatchSession(match.serializeSession()));
   stage(match,3);
   expect(available()).toBe(false);
   expect(match.dispatchPlayerAction('p1',command).ok).toBe(false);
