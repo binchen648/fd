@@ -1,3 +1,4 @@
+import { BroadcastStrip, settlementText } from './BroadcastStrip';
 import { useJournalHistory } from './f06a/useJournalHistory';
 import { JournalTicker } from './f06a/JournalTicker';
 import { journalAwards, journalTurn } from './f06a/journal-receipts';
@@ -417,7 +418,7 @@ export function V3LiveRuntimeTable({
   const [vpNoticeBanner, setVpNoticeBanner] = useState<string | null>(null);
   const [shieldNoticeBanner, setShieldNoticeBanner] = useState<string | null>(null);
   const [defeatNoticeBanner, setDefeatNoticeBanner] = useState<string | null>(null);
-  const [dismissedOutcomeRound, setDismissedOutcomeRound] = useState<number | null>(null);
+  const [settlement, setSettlement] = useState<string | null>(null);
   const [selectedBattlefieldId, setSelectedBattlefieldId] = useState<string | null>(null);
   const [traceHighlight, setTraceHighlight] = useState<{
     locationId?: string;
@@ -1114,11 +1115,15 @@ export function V3LiveRuntimeTable({
     if (frameRef.current?.reset || before?.scope !== scope || !before.id || revision < before.revision || last?.type==='replay_restored') {
       for (const fx of awardFlights.current) fx.cancel();
       awardFlights.current.clear();
+      setSettlement(null);
       return;
     }
     const index = match.logs.findIndex(log => log.id === before.id);
     if (index < 0) return;
-    for (const log of match.logs.slice(index + 1)) {
+    const freshLogs = match.logs.slice(index + 1);
+    const notice = settlementText(freshLogs, new Map(vm.locations.map(({location}) => [location.id, location.name])));
+    if (notice) setSettlement(notice);
+    for (const log of freshLogs) {
       if(!reduceMotion && vfxSpeed>0) for(const award of locationAwards(log)){
         const place = Array.from(document.querySelectorAll<HTMLElement>('.v3-loc-card')).find(el=>el.dataset.locationId===award.place);
         const target = Array.from(document.querySelectorAll<HTMLElement>('.v3-opp-capsule')).find(el=>el.dataset.vfxAnchor==='player:'+award.id);
@@ -1153,6 +1158,7 @@ export function V3LiveRuntimeTable({
     const nameById = new Map(fixture.players.map((p) => [p.id, p.isSelf ? '你' : p.masterName]));
 
     const stream = frameRef.current?.fresh ?? [];
+    const gains: string[] = [];
     const vpHandledPlayers = new Set<string>();
     for (const ev of stream) {
         const actorName = ev.actorPlayerId ? nameById.get(ev.actorPlayerId) ?? '玩家' : '玩家';
@@ -1171,8 +1177,8 @@ export function V3LiveRuntimeTable({
 
         if (ev.kind === 'vp_source_label' && ev.actorPlayerId && ev.delta) {
           vpHandledPlayers.add(ev.actorPlayerId);
-          setVpNoticeBanner(
-            `${actorName} 战果 +${ev.delta} 战果（${ev.vpSourceLabelZh ?? '获得战果'}）`,
+          gains.push(
+            `${actorName} 战果 ${ev.delta > 0 ? '+' : ''}${ev.delta}（${ev.vpSourceLabelZh ?? '获得战果'}）`,
           );
           const anchorRect = measureElementRect(`[data-vfx-anchor="player:${ev.actorPlayerId}"]`);
           const currentVp = fixture.players.find((p) => p.id === ev.actorPlayerId)?.vp ?? ev.delta;
@@ -1202,10 +1208,10 @@ export function V3LiveRuntimeTable({
               : '⚔ 战斗结算后效果败北';
           setDefeatNoticeBanner(`${prefix}：${targetNames || actorName}`);
         } else if (ev.kind === 'temporary_remove_started') {
-          setVpNoticeBanner(`⏳ ${actorName} 临时移出【${ev.cardName ?? ev.definitionId ?? '卡牌'}】`);
+          setVpNoticeBanner(`⏳ ${actorName} 临时移出【${ev.cardName ?? '卡牌'}】`);
         } else if (ev.kind === 'temporary_remove_returned') {
           const dest = ev.returnZone === 'discard' ? '弃牌堆' : '技能区';
-          setVpNoticeBanner(`↩ ${actorName} 临时移出返回${dest}：【${ev.cardName ?? ev.definitionId ?? '卡牌'}】`);
+          setVpNoticeBanner(`↩ ${actorName} 临时移出返回${dest}：【${ev.cardName ?? '卡牌'}】`);
         }
     }
 
@@ -1295,7 +1301,7 @@ export function V3LiveRuntimeTable({
           });
         }
         if (p.vp > old.vp) {
-          setVpNoticeBanner((prevBanner) => prevBanner ?? `${p.isSelf ? '你' : p.masterName} 战果 +${p.vp - old.vp}（当前 ${p.vp} 战果）`);
+          gains.push(`${p.isSelf ? '你' : p.masterName} 战果 +${p.vp - old.vp}（共 ${p.vp}）`);
         }
       }
       if (revealed && !old.revealed && !routed.coveredTrueNamePlayerIds.has(p.id) && p.servantName) {
@@ -1311,6 +1317,7 @@ export function V3LiveRuntimeTable({
       }
     }
 
+    if (gains.length) setVpNoticeBanner(gains.join(' · '));
     prevSnapshotRef.current = nextMap;
 
     if (events.length > 0) {
@@ -1919,19 +1926,14 @@ export function V3LiveRuntimeTable({
     };
   })();
 
-  // Authoritative VP / battle settlement / shield / defeat broadcast logs (non-blocking)
-  const outcomeLogs = vm.logs.filter(
-    (entry) =>
-      entry.type === 'battle_resolved' ||
-      entry.type === 'standard_round_end_resolved' ||
-      entry.type === 'final_scoring' && entry.message.startsWith('天之杯：') ||
-      entry.type === 'recon_vp' ||
-      entry.type === 'location_vp' ||
-      entry.type === 'effect_vp' ||
-      entry.message.includes('胜出') ||
-      entry.message.includes('战果'),
-  );
-  const showOutcomeBar = outcomeLogs.length > 0 && dismissedOutcomeRound !== vm.round;
+  const situation = vm.situation && !isHiddenSecretCard(vm.situation.card) && vm.situation.effects?.length
+    ? vm.situation : null;
+  const broadcast = (vpNoticeBanner || shieldNoticeBanner || defeatNoticeBanner || settlement) && <BroadcastStrip
+    vp={vpNoticeBanner} clearVp={setVpNoticeBanner}
+    shield={shieldNoticeBanner} clearShield={setShieldNoticeBanner}
+    defeat={defeatNoticeBanner} clearDefeat={setDefeatNoticeBanner}
+    settlement={settlement} clearSettlement={setSettlement}
+  />;
 
   const effects = effectHistory(projection.match?.recentVisualEvents ?? [], playerLabelById, vm.cardsById, viewer);
   const priority = projection.match?.priorityPlayerId;
@@ -1985,6 +1987,7 @@ export function V3LiveRuntimeTable({
       <BoardTravel key={panelScope+fixture.match.round} scale={vfxSpeedScale} revision={projection.match?.view.revision}/>
       {/* Top micro control strip: Live Runtime Client/Spectator Switcher */}
       <div className="v3-proto-switcher" role="toolbar" aria-label="F04 真实 Runtime 对局控制栏">
+        {!situation && broadcast}
         {rejection && (rightCollapsed || rightTab !== 'abilities') && (
           <span className="table-rejection" role="alert" title={rejection}>无法行动：{rejection}</span>
         )}
@@ -2344,7 +2347,8 @@ export function V3LiveRuntimeTable({
 
       {/* 2. Center 4-Location Real Board (Deploy / Move Directly on Map!) */}
       <main className="v3-battlefield-stage" aria-label="真实对局中央战场">
-        {vm.situation && !isHiddenSecretCard(vm.situation.card) && <SituationEffectBar card={vm.situation.card} effects={vm.situation.effects} onInspect={setInspectedCard}/>}
+        {situation && <SituationEffectBar card={situation.card} effects={situation.effects}
+          onInspect={setInspectedCard} broadcast={broadcast}/>}
         <V3GlobalResidualStrip
           cards={partitionedResiduals.globalResiduals}
           availableActions={owners.residual}
@@ -2352,62 +2356,6 @@ export function V3LiveRuntimeTable({
           onInspect={(rc) => setInspectedCard(rc)}
           onExecuteAction={(action) => dispatchCommand(action)}
         />
-        {(vpNoticeBanner || shieldNoticeBanner || defeatNoticeBanner || showOutcomeBar) && (
-          <div className="v3-broadcast-strip" aria-label="战果、护盾与结算播报条">
-            {shieldNoticeBanner && (
-              <div className="v3-broadcast-pill is-shield">
-                <span>{shieldNoticeBanner}</span>
-                <button
-                  type="button"
-                  className="v3-broadcast-close"
-                  onClick={() => setShieldNoticeBanner(null)}
-                  aria-label="关闭护盾提示"
-                >
-                  ✕
-                </button>
-              </div>
-            )}
-            {defeatNoticeBanner && (
-              <div className="v3-broadcast-pill is-defeat">
-                <span>{defeatNoticeBanner}</span>
-                <button
-                  type="button"
-                  className="v3-broadcast-close"
-                  onClick={() => setDefeatNoticeBanner(null)}
-                  aria-label="关闭败北提示"
-                >
-                  ✕
-                </button>
-              </div>
-            )}
-            {vpNoticeBanner && (
-              <div className="v3-broadcast-pill is-vp">
-                <span>🏆 {vpNoticeBanner}</span>
-                <button
-                  type="button"
-                  className="v3-broadcast-close"
-                  onClick={() => setVpNoticeBanner(null)}
-                  aria-label="关闭战果提示"
-                >
-                  ✕
-                </button>
-              </div>
-            )}
-            {showOutcomeBar && (
-              <div className="v3-broadcast-pill is-settlement">
-                <span>⚔ {outcomeLogs.slice(-2).map((l) => l.message).join(' ｜ ')}</span>
-                <button
-                  type="button"
-                  className="v3-broadcast-close"
-                  onClick={() => setDismissedOutcomeRound(vm.round)}
-                  aria-label="收起本回合战果播报"
-                >
-                  ✕
-                </button>
-              </div>
-            )}
-          </div>
-        )}
         <TableOutcomes viewerPlayerId={viewer} outcomes={outcomes} cards={vm.cardsById} players={playerLabelById} locations={locationLabelById} />
         <TableEffectCues viewerPlayerId={viewer} key={'effect-cues:' + panelScope} outcomes={outcomes} cards={vm.cardsById} speed={reduceMotion ? 0 : vfxSpeed} />
         <TableChain viewerPlayerId={viewer} key={'resolution-chain:' + panelScope}
