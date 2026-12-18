@@ -1,0 +1,106 @@
+import type { SafeEvent } from '../ability/types';
+import type { GameState } from '../schema/game';
+import { committedEffectDefeat, committedResourceEffect, committedRoundPowerEffect } from './committed-resource-effect';
+
+export type AutomaticStage = 'situation' | 'deployment' | 'preparation' | 'battle' | 'scoring' | 'cleanup' | 'elimination' | 'action';
+export type AutomaticResource = 'mana' | 'vp' | 'command_seals' | 'power';
+export type AutomaticChange =
+  | { kind:'resource'; resource:AutomaticResource; before:number; after:number; delta:number }
+  | { kind:'draw'|'cleanup'; count:number }
+  | { kind:'deployment'; to:string; from?:string }
+  | { kind:'elimination'; before:string; after:string }
+  | { kind:'defeat'; locationId:string };
+export type AutomaticSource = {kind:string; id:string; name?:string; abilityId?:string};
+export type AutomaticReceipt = {
+  stage:AutomaticStage; source:AutomaticSource; playerId:string; change:AutomaticChange;
+  audience:'public'|'owner'; ownerId?:string;
+};
+export type AutomaticFact = Omit<AutomaticReceipt,'ownerId'> & {id:string};
+
+export function automaticReceipt(stage:AutomaticStage, source:AutomaticSource, playerId:string,
+  change:AutomaticChange, ownerId?:string):AutomaticReceipt {
+  return {stage,source,playerId,change,audience:ownerId?'owner':'public',...(ownerId?{ownerId}:{})};
+}
+
+export function automaticResource(stage:AutomaticStage, source:AutomaticSource, playerId:string,
+  resource:AutomaticResource, before:number, after:number, ownerId?:string):AutomaticReceipt | undefined {
+  const delta=after-before;
+  if (!Number.isSafeInteger(before)||!Number.isSafeInteger(after)||!Number.isSafeInteger(delta)||delta===0) return;
+  return automaticReceipt(stage,source,playerId,{kind:'resource',resource,before,after,delta},ownerId);
+}
+
+export function projectAutomaticFacts(entries:unknown, viewerId:string, receiptId:string):AutomaticFact[]|undefined {
+  if (!Array.isArray(entries)) return undefined;
+  return entries.flatMap((entry:AutomaticReceipt,index) => {
+    if (!entry || (entry.audience!=='public' && (entry.audience!=='owner' || entry.ownerId!==viewerId))) return [];
+    // Copy only the contract fields, including on restored logs. Never forward opaque
+    // runtime payload, binding metadata, selection IDs, or private zone inventories.
+    if (!entry.source || !entry.change || typeof entry.playerId!=='string' ||
+        typeof entry.source.kind!=='string' || typeof entry.source.id!=='string') return [];
+    const {kind,id,name,abilityId}=entry.source;
+    const source={kind,id,...(typeof name==='string'?{name}:{}),...(typeof abilityId==='string'?{abilityId}:{})};
+    const c=entry.change;
+    let change:AutomaticChange;
+    switch(c.kind) {
+      case 'resource':
+        if (!['mana','vp','power','command_seals'].includes(c.resource) || !Number.isSafeInteger(c.before) ||
+            !Number.isSafeInteger(c.after) || !Number.isSafeInteger(c.delta) || !c.delta || c.after-c.before!==c.delta) return [];
+        change={kind:c.kind,resource:c.resource,before:c.before,after:c.after,delta:c.delta}; break;
+      case 'draw':
+      case 'cleanup':
+        if (!Number.isSafeInteger(c.count) || c.count<=0) return [];
+        change={kind:c.kind,count:c.count}; break;
+      case 'deployment':
+        if (typeof c.to!=='string' || c.from===c.to) return [];
+        change={kind:c.kind,to:c.to,...(typeof c.from==='string'?{from:c.from}:{})}; break;
+      case 'elimination':
+        if (c.before!=='active'||c.after!=='eliminated') return [];
+        change={kind:c.kind,before:c.before,after:c.after}; break;
+      case 'defeat':
+        if (typeof c.locationId!=='string') return [];
+        change={kind:c.kind,locationId:c.locationId}; break;
+      default: return [];
+    }
+    return [{id:receiptId+':auto:'+index,stage:entry.stage,source,playerId:entry.playerId,audience:entry.audience,change}];
+  });
+}
+
+export function automaticAbilityReceipts(state:GameState, stage:AutomaticStage,
+  events:readonly SafeEvent[]):AutomaticReceipt[] {
+  const receipts:AutomaticReceipt[]=[];
+  for (const event of events) {
+    // Unattributed generic balance and terrain ledgers are internal. Direct board transactions
+    // and their anonymous bookkeeping are published once, at the specific mutation boundary.
+    if (!event.sourceCardId || !event.abilityId || !event.playerId ||
+        event.type==='board_mana_granted' || event.type==='nitocris_event_buried') continue;
+    const effect=committedResourceEffect(event);
+    const power=committedRoundPowerEffect(event);
+    const defeat=committedEffectDefeat(state,event);
+    const isDraw=event.type==='visual_deck_draw_committed' && Boolean(event.cardInstanceId);
+    if (!effect && !power && !defeat && !isDraw) continue;
+    const card=state.cards.find(c=>c.instanceId===event.sourceCardId);
+    const cardPublic=card?.visibility.scope==='public' &&
+      state.abilityRuntime?.cardState[card.instanceId]?.faceDown!==true;
+    const eventPublic=event.visibility===undefined || event.visibility==='public';
+    const ownerId=eventPublic ? (!cardPublic ? card?.ownerPlayerId : undefined) : event.visibility;
+    // A missing or hidden source is never inferred public from phase, target or current balance.
+    if ((!eventPublic || !cardPublic) && !ownerId) continue;
+    const source:AutomaticSource={kind:'ability',id:event.sourceCardId,abilityId:event.abilityId};
+    if (isDraw) receipts.push(automaticReceipt(stage,source,event.playerId,{kind:'draw',count:1},ownerId));
+    if (effect && effect.amount===event.delta) {
+      const resource=effect.resource==='victory_points'?'vp':effect.resource;
+      const fact=automaticResource(stage,source,event.playerId,resource,event.before!,event.after!,ownerId);
+      if (fact) receipts.push(fact);
+    }
+    if (power) {
+      const before=event.roundPower?.before??event.before;
+      if (typeof before==='number') {
+        const fact=automaticResource(stage,source,event.playerId,'power',before,before+power.amount,ownerId);
+        if (fact) receipts.push(fact);
+      }
+    }
+    if (defeat) receipts.push(automaticReceipt(stage,source,event.playerId,
+      {kind:'defeat',locationId:defeat.location},ownerId));
+  }
+  return receipts;
+}

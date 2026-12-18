@@ -1,7 +1,7 @@
 import {resolveCardImageUrl} from '../../state/fd-asset-registry';
 import type {MatchClientState,MatchSessionLogEntry as Receipt} from '@fd/rules/match-session';
 import type {F06ATraceableLogEntry as Row} from './f06a/f06a-types';
-import {journalAwardRows,journalBattle,journalSpeech,publicBoardEvent,situationEffects} from './f06a/journal-receipts';
+import {journalAwardRows,journalBattle,journalSpeech,publicBoardEvent,replacedAutomaticReceipts,situationEffects} from './f06a/journal-receipts';
 
 export interface Labels {
   players:ReadonlyMap<string,string>;
@@ -36,13 +36,31 @@ export function readBeats(match:MatchClientState, logs:readonly Receipt[], label
     }
     ordered.push(...awards);
   }
+  const automaticByReceipt=new Map<string,Row[]>();
+  for (const row of rows) {
+    if (!row.receiptId || row.privateOnly || !row.type.startsWith('automatic_')) continue;
+    const group=automaticByReceipt.get(row.receiptId) ?? [];
+    group.push(row);
+    automaticByReceipt.set(row.receiptId,group);
+  }
+  const replaced=replacedAutomaticReceipts(logs);
   for (const log of ordered) {
+    if(log.type!=='automatic_settlement' && replaced.has(log.id))continue;
     const p=log.payload??{};
     const loc=typeof p.locationId==='string' ? labels.locations.get(p.locationId) : undefined;
     const who=typeof p.playerId==='string' ? labels.players.get(p.playerId) : undefined;
     const add=(kind:Beat['kind'],title:string,text:string,ms:number,extra:Partial<Beat>={})=>{
       beats.push({id:log.id+':'+kind,kind,title,text,ms,...extra});
     };
+    const hasAutomatic=Array.isArray(p.automaticFacts);
+    if(hasAutomatic && log.type!=='situation_applied'){
+      for(const row of automaticByReceipt.get(log.id) ?? []){
+        add(row.type==='automatic_deployment'?'deploy':'action','自动结算',journalSpeech([row]),1150,{
+          id:row.id+':automatic',player:row.actorPlayerId,place:row.locationId,
+        });
+      }
+      continue;
+    }
     if(log.type==='player_deployed' && loc && who){
       add('deploy','部署',who+' 进驻 '+loc,900,{place:String(p.locationId),player:String(p.playerId)});
     }
@@ -69,6 +87,20 @@ export function readBeats(match:MatchClientState, logs:readonly Receipt[], label
       const first=rows[0];
       if(first) add('award',first.place.label+' · '+(rows.some(r=>r.heading==='已列战果合计')?'已列战果合计':first.heading),
         rows.map(r=>r.who.label+' '+r.text).join('　/　'),1450,{place:first.place.id});
+    }
+    if(log.type==='situation_applied' && hasAutomatic){
+      const s=match.currentSituation;
+      if(log.round===match.round && s && log.message===s.id && p.name===s.name){
+        add('situation','第 '+log.round+' 回合 · 局势揭晓','《'+s.name+'》',1250,{
+          art:resolveCardImageUrl({definitionId:s.id,cardType:'situation'}),
+        });
+        const effects=s.effects.filter(e=>e.sourceId===s.id&&e.status!=='pending'&&e.kind!=='resource').map(e=>e.label);
+        if(effects.length)add('effects','局势规则 · '+s.name,effects.join(' · '),1500);
+      }
+      for(const row of automaticByReceipt.get(log.id) ?? []){
+        add('action','自动结算',journalSpeech([row]),1150,{id:row.id+':automatic',player:row.actorPlayerId});
+      }
+      continue;
     }
     if(log.round!==match.round)continue;
     if(log.type==='situation_applied'){

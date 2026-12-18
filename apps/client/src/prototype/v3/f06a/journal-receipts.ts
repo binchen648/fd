@@ -13,6 +13,64 @@ const kinds = new Map([
 function amount(n: number) { return (n > 0 ? '+' : '') + n; }
 const list = (value: unknown): unknown[] => Array.isArray(value) ? value : [];
 
+/** Only explicitly superseded, viewer-visible legacy receipts are replaced. */
+export function replacedAutomaticReceipts(logs:readonly {type:string;payload?:Record<string,unknown>}[]): Set<string> {
+  const replaced = new Set<string>();
+  for (const log of logs) {
+    if (log.type!=='automatic_settlement' || !Array.isArray(log.payload?.automaticFacts)) continue;
+    for (const value of list(log.payload.replacesLogIds)) if (typeof value === 'string' && value) replaced.add(value);
+  }
+  return replaced;
+}
+
+/** Automatic settlements carry only the viewer-authorized projection of committed facts. */
+export function automaticJournalRows(log: MatchSessionLogEntry, ctx: JournalContext): Row[] {
+  const ids = new Set<string>();
+  return list(log.payload?.automaticFacts).flatMap((item): Row[] => {
+    if (!item || typeof item !== 'object') return [];
+    const f = item as Record<string, unknown>;
+    if (typeof f.id !== 'string' || !f.id || ids.has(f.id) ||
+        (f.audience !== 'public' && f.audience !== 'owner')) return [];
+    const actor = f.playerId==='board' ? {id:'board',label:'场上'} : knownRefs([f.playerId], ctx.playerLabelById)[0];
+    if (!actor || !f.change || typeof f.change !== 'object' || !f.source || typeof f.source !== 'object') return [];
+    const source = f.source as Record<string, unknown>;
+    const change = f.change as Record<string, unknown>;
+    const title = typeof source.name === 'string' && source.name && source.name.length <= 128 &&
+      !/[\u0000-\u001f\u007f-\u009f]/.test(source.name) ? '《'+source.name+'》 · ' : '';
+    const identity = {id:'automatic:'+f.id,receiptId:log.id,round:log.round,phase:log.phase,
+      actorLabel:actor.label,actorPlayerId:actor.id,privateOnly:f.audience === 'owner'};
+    let row: Row | undefined;
+    if (change.kind === 'resource') {
+      const {before,after,delta,resource} = change;
+      const label = resource === 'mana' ? '魔力' : resource === 'vp' ? '战果' : resource === 'command_seals' ? '令咒' : resource === 'power' ? '威力' : undefined;
+      if (label && typeof before === 'number' && typeof after === 'number' && typeof delta === 'number' &&
+          [before,after,delta].every(Number.isSafeInteger) && delta !== 0 && after-before === delta) {
+        row = {...identity,type:'automatic_resource',category:'resource',message:title+label+' '+amount(delta)};
+      }
+    } else if (change.kind === 'deployment') {
+      const place = knownRefs([change.to], ctx.locationLabelById)[0];
+      if (place) row = {...identity,type:'automatic_deployment',category:'action',message:'进驻 '+place.label,locations:[place],
+        locationId:place.id,locationLabel:place.label};
+    } else if (change.kind === 'draw' || change.kind === 'cleanup') {
+      const n = change.count;
+      if (typeof n === 'number' && Number.isSafeInteger(n) && n > 0) {
+        row = {...identity,type:'automatic_'+change.kind,category:'action',message:title+
+          (change.kind === 'draw' ? '抽取 ' : '清理 ')+n+' 张牌'};
+      }
+    } else if (change.kind === 'defeat') {
+      const place = knownRefs([change.locationId], ctx.locationLabelById)[0];
+      if (place) row = {...identity,type:'automatic_defeat',category:'battle',message:title+place.label+' · 受到效果败北',
+        locations:[place],locationId:place.id,locationLabel:place.label};
+    } else if (change.kind === 'elimination' && change.before === 'active' && change.after === 'eliminated') {
+      row = {...identity,type:'automatic_elimination',category:'battle',message:title+'淘汰'};
+    }
+    if (!row) return [];
+    ids.add(f.id);
+    return [row];
+  });
+}
+
+
 // Read only purpose-built receipts. Neither raw messages nor command arguments
 // are evidence of a committed play, target, winner, or paid reward.
 export function journalRows(log: MatchSessionLogEntry, ctx: JournalContext): Row[] {

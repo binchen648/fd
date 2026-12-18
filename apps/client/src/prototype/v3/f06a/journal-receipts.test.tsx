@@ -208,3 +208,51 @@ it('names a committed public closure after the closed card leaves the public car
   expect(row?.message).not.toContain('未选暗牌');
   expect(row?.affectedCards).toEqual([]);
 });
+
+it('announces only committed automatic mana and never its printed or blocked value',()=>{
+  const fact=(id:string,playerId:string,before:number,after:number,delta:number,audience='public')=>({
+    id,stage:'situation',source:{kind:'situation',id:'s1',name:'魔力回流'},playerId,audience,
+    change:{kind:'resource',resource:'mana',before,after,delta},
+  });
+  const log=entry('s','situation_applied',{name:'魔力回流',mana:5,automaticFacts:[
+    fact('s:1','p1',11,12,1),fact('s:2','p2',12,12,0),fact('s:bad','p2',12,12,99),
+    fact('s:private','p1',2,4,2,'owner'),
+  ]});
+  const rows=read(log);
+  expect(rows.map(r=>r.message)).toEqual(['局势生效 · 《魔力回流》','《魔力回流》 · 魔力 +1','《魔力回流》 · 魔力 +2']);
+  expect(journalSpeech(rows)).toContain('甲 《魔力回流》 · 魔力 +1');
+  expect(journalSpeech(rows)).not.toMatch(/\+2|\+5|99/);
+  const beats=readBeats(match([log],1),[log],{players:ctx.playerLabelById,locations:ctx.locationLabelById},rows);
+  expect(beats.map(b=>b.text)).toEqual(['甲 《魔力回流》 · 魔力 +1']);
+});
+
+it('uses one canonical settlement row and beat when a deployment receipt also has a legacy bid value',()=>{
+  const log=entry('d','deployment_bid_paid',{playerId:'p1',locationId:'shinto',bid:7,automaticFacts:[{
+    id:'deploy:bid:p1',stage:'deployment',source:{kind:'location',id:'shinto',name:'新都地利竞价'},playerId:'p1',audience:'public',
+    change:{kind:'resource',resource:'vp',before:10,after:8,delta:-2},
+  }]});
+  const rows=read(log);
+  expect(rows.map(r=>r.message)).toEqual(['《新都地利竞价》 · 战果 -2']);
+  const beats=readBeats(match([log],1),[log],{players:ctx.playerLabelById,locations:ctx.locationLabelById},rows);
+  expect(beats.map(b=>b.text)).toEqual(['甲 《新都地利竞价》 · 战果 -2']);
+});
+
+it('replaces only named legacy receipts and announces actual automatic defeat and power',()=>{
+  const old=entry('old','deployment_bid_paid',{playerId:'p1',locationId:'shinto',bid:7});
+  const keep=entry('keep','deployment_bid_paid',{playerId:'p1',locationId:'shinto',bid:3});
+  const automatic=entry('automatic','automatic_settlement',{replacesLogIds:['old'],automaticFacts:[
+    {id:'a:defeat',stage:'battle',source:{kind:'ability',id:'s1',name:'雷电'},playerId:'p2',audience:'public',
+      change:{kind:'defeat',locationId:'shinto'}},
+    {id:'a:power',stage:'battle',source:{kind:'ability',id:'s1',name:'雷电'},playerId:'p2',audience:'public',
+      change:{kind:'resource',resource:'power',before:3,after:5,delta:2}},
+  ]});
+  const rows=read(old,keep,automatic);
+  const beats=readBeats(match([old,keep,automatic],1),[old,keep,automatic],{players:ctx.playerLabelById,locations:ctx.locationLabelById},rows);
+  for(const text of [journalSpeech(rows),beats.map(b=>b.text).join(' · ')]){
+    expect(text).not.toContain('7 战果');
+    expect(text).toContain('3 战果');
+    expect(text).toContain('新都');
+    expect(text).toContain('败北');
+    expect(text).toContain('威力 +2');
+  }
+});

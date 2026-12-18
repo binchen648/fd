@@ -1,4 +1,4 @@
-import { journalRows, situationEffects, publicBoardEvent } from './journal-receipts';
+import { automaticJournalRows, replacedAutomaticReceipts, journalRows, situationEffects, publicBoardEvent } from './journal-receipts';
 import { describeLog, knownRefs, publicFace, type JournalCategory } from './battle-journal';
 import { isHiddenSecretCard } from '../f05d/f05d-card-meta';
 import { interactionFace, interactionTitle } from '../target-choice-display';
@@ -366,10 +366,24 @@ export function adaptTraceableLogs(params: {
   locationLabelById: ReadonlyMap<string, string>;
 }): F06ATraceableLogEntry[] {
   const seen = new Set<string>();
+  const replaced = replacedAutomaticReceipts(params.rawLogs.filter((entry):entry is MatchSessionLogEntry=>'round' in entry));
   return params.rawLogs.flatMap((entry): F06ATraceableLogEntry[] => {
+    if (entry.type!=='automatic_settlement' && replaced.has(entry.id)) return [];
     if (seen.has(entry.id)) return [];
     seen.add(entry.id);
     if ('round' in entry) {
+      const auto=automaticJournalRows(entry,params).filter(row=>{
+        if (seen.has(row.id)) return false;
+        seen.add(row.id);
+        return true;
+      });
+      if (Array.isArray(entry.payload?.automaticFacts)) {
+        if (entry.type==='situation_applied' && typeof entry.payload.name==='string' && entry.payload.name.length>0) {
+          return [{id:entry.id,round:entry.round,phase:entry.phase,type:entry.type,category:'action',
+            message:'局势生效 · 《'+entry.payload.name+'》'},...auto];
+        }
+        return auto;
+      }
       const rows=journalRows(entry,params);
       if (rows.length) return rows;
       if (entry.type==='event_placed' || entry.type==='event_revealed') {

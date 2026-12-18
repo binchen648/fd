@@ -1,4 +1,6 @@
 import { committedEffectDefeat, committedResourceEffect, committedRoundPowerEffect } from './projection/committed-resource-effect';
+import { automaticAbilityReceipts, automaticReceipt, automaticResource, projectAutomaticFacts,
+  type AutomaticReceipt, type AutomaticStage } from './projection/automatic-settlement';
 import { committedPublicVolunteerSkillClose } from './projection/committed-card-close';
 import { isPrivateTableFieldChoice, ownerTableJournal, publicTableJournal } from './projection/table-journal';
 import { committedTableObservation, type CommittedTableObservation } from './projection/committed-table-observations';
@@ -3766,19 +3768,30 @@ export class MatchSession {
     if(entry&&!entry.affordable)return rejection('insufficient_command_seals','Not enough command seals to enter this battlefield');
     const entryManaCost=neutralIntimidationEntryFee(this.state,playerId,player.locationId,locationId);
     if(player.mana<entryManaCost)return rejection('insufficient_mana','Not enough mana for the additional battlefield entry fee');
+    const eventStart=this.state.abilityRuntime?.events.length ?? 0;
+    const from=player.locationId, manaBefore=player.mana;
+    const seals=()=>Number((player as {commandSpells?:number}).commandSpells??3), sealsBefore=seals();
+    const deploymentFacts: (AutomaticReceipt|undefined)[]=[];
     const lastSeal=entry?debitAmakusaVoluntaryEntry(this.state,entry):false;
     if(entryManaCost)spendMana(this.state,playerId,entryManaCost);
+    deploymentFacts.push(automaticResource('deployment',{kind:'location',id:locationId},playerId,'mana',manaBefore,player.mana),
+      entry ? automaticResource('deployment',{kind:'ability',id:entry.sourceId,abilityId:'amakusa.s3.voluntary-entry'},
+        playerId,'command_seals',sealsBefore,seals()) : undefined);
     const deploymentChangedLocation = player.locationId !== locationId;
     releaseTerrain(this.state,playerId);
     player.locationId = locationId;
     if (paidBid > 0) {
       const bid = commitVictoryPoints(this.state, {playerId, after: Math.max(0, player.vp - paidBid),
         semantic: 'cost', controllerId: playerId, details: {reason: 'deployment_bid', locationId}});
-      this.record('deployment_bid_paid', `${playerId}:paid ${-bid.delta} VP at ${locationId}`, { playerId, locationId, bid: -bid.delta });
+      this.record('deployment_bid_paid', `${playerId}:paid ${-bid.delta} VP at ${locationId}`, { playerId, locationId, bid: -bid.delta,
+        automaticReceipts:[automaticResource('deployment',{kind:'bid',id:locationId},playerId,'vp',bid.before,bid.after)].filter(Boolean) });
     }
     this.rejection = undefined;
     this.state.abilityRuntime!.revision++;
-    this.record('player_deployed', `${playerId}:deployed to ${locationId}`, { playerId, locationId });
+    if (deploymentChangedLocation) deploymentFacts.push(automaticReceipt('deployment',{kind:'location',id:locationId},playerId,
+      {kind:'deployment',to:locationId,...(from?{from}:{})}));
+    this.record('player_deployed', `${playerId}:deployed to ${locationId}`, { playerId, locationId,
+      automaticReceipts:deploymentFacts.filter(Boolean) });
     if(lastSeal) processAbilityEvent(this.state,{id:'empty-seals-deploy:'+this.state.round.roundNumber+':'+playerId,type:'after_controller_loses_all_command_seals',playerId});
     this.applyDeploymentLocationReward(playerId, locationId, workshopSlot);
     const deployedLocation = getEnabledLocations(this.state.map, this.state.locationConfig).find((location) => location.id === locationId);
@@ -3788,6 +3801,7 @@ export class MatchSession {
       this.assignTerrainOnDeployment(playerId, locationId, slots.usableSlotIndexes);
       processAbilityEvent(this.state, { id: `${eventScope}deploy:${this.state.round.roundNumber}:${playerId}`, type: 'after_player_deployed_to_battlefield', playerId, locationId });
     }
+    this.publishAutomaticEvents(this.state,'deployment',eventStart);
     this.consumeAppliedDirectives();
     if (restart) {
       const current=sionMoonRestartPlan(this.state);
@@ -3851,7 +3865,7 @@ export class MatchSession {
       const eventStart=this.state.abilityRuntime?.events.length ?? 0;
       const completed = completePlayerActionTurn(this.state, playerId);
       if (!completed.ok) return rejection('action_end_failed', completed.message ?? 'Cannot settle action end');
-      this.publishCommittedReactionCounterEvents(this.state.abilityRuntime?.events.slice(eventStart) ?? []);
+      this.publishAutomaticEvents(this.state,'action',eventStart);
     }
     if (this.state.round.activePhase === 'battle' && !resolveMandatoryCombatManaGrants(this.state,playerId)) {
       return rejection('mandatory_combat_action_failed','Cannot settle mandatory combat grant');
@@ -4314,7 +4328,7 @@ export class MatchSession {
       if (turn && (turn.movement === 'pending' || turn.regularPlay !== 'complete')) return;
       const eventStart=this.state.abilityRuntime?.events.length ?? 0;
       if (priority && !completePlayerActionTurn(this.state, priority.id).ok) return;
-      this.publishCommittedReactionCounterEvents(this.state.abilityRuntime?.events.slice(eventStart) ?? []);
+      this.publishAutomaticEvents(this.state,'action',eventStart);
       if (this.state.abilityRuntime?.pendingDecision || this.state.abilityRuntime?.responseWindows.length) return;
     }
     if (interactivePhases.includes(this.state.round.activePhase)) {
@@ -4322,12 +4336,12 @@ export class MatchSession {
       if (this.state.round.activePhase === 'preparation') {
         this.state.round.activePhase = 'advance';
         this.state.round.prioritySeat = this.roundSeatOrder()[0]!.seat;
-        advanceAbilityPhase(this.state, 'advance', this.state.round.roundNumber);
+        this.resolveAutomatic(this.state,'preparation',()=>advanceAbilityPhase(this.state, 'advance', this.state.round.roundNumber));
         this.record('phase_started', `round ${this.state.round.roundNumber} advance phase`);
         return;
       }
       if (this.state.round.activePhase === 'advance') {
-        settleAdvanceEndLocationDiscards(this.state);
+        this.resolveAutomatic(this.state,'deployment',()=>settleAdvanceEndLocationDiscards(this.state));
         this.state.round.activePhase = 'action';
         this.state.round.prioritySeat = this.roundSeatOrder()[0]!.seat;
         this.finishActionReveal();
@@ -4335,7 +4349,7 @@ export class MatchSession {
       }
       if (this.state.round.activePhase === 'action') {
         this.state.round.prioritySeat = this.roundSeatOrder()[0]!.seat;
-        advanceAbilityPhase(this.state, 'battle', this.state.round.roundNumber);
+        this.resolveAutomatic(this.state,'battle',()=>advanceAbilityPhase(this.state, 'battle', this.state.round.roundNumber));
         this.record('phase_started', `round ${this.state.round.roundNumber} battle phase`);
         return;
       }
@@ -5022,6 +5036,22 @@ export class MatchSession {
 
   // Only the named J05 counter is bridged on automatic action/battle end.
   // Other automatic settlements remain on their existing paths (J02).
+  private resolveAutomatic<T>(state:GameState,stage:AutomaticStage,settle:()=>T):T {
+    const eventStart=state.abilityRuntime?.events.length ?? 0;
+    const result=settle();
+    this.publishAutomaticEvents(state,stage,eventStart);
+    return result;
+  }
+
+  private publishAutomaticEvents(state:GameState,stage:AutomaticStage,eventStart:number):void {
+    const events=state.abilityRuntime?.events;
+    if (!events || events.length<=eventStart) return;
+    const tail=events.slice(eventStart);
+    const facts=automaticAbilityReceipts(state,stage,tail);
+    if (facts.length) this.record('automatic_settlement',stage,{automaticReceipts:facts},state);
+    if (state===this.state && (stage==='action' || stage==='battle')) this.publishCommittedReactionCounterEvents(tail);
+  }
+
   private publishCommittedReactionCounterEvents(events:readonly SafeEvent[]):void {
     for (const event of events) {
       const observation=committedTableObservation(this.state,event);
@@ -5276,7 +5306,8 @@ export class MatchSession {
     const backfill:MatchSessionLogEntry[]=[];
     const minRound=this.state.round.roundNumber-2;
     const tableKinds=new Set(['battle_resolved','battle_scored','recon_reward_scored','event_placed','event_revealed',
-      'situation_applied','player_deployed','deployment_bid_paid','nitocris_event_buried','reaction_counter_changed']);
+      'situation_applied','player_deployed','deployment_bid_paid','nitocris_event_buried','reaction_counter_changed',
+      'automatic_settlement','workshop_deployment_mana_awarded','cards_drawn','round_cards_discarded','standard_round_end_resolved']);
     const first=Math.max(0,this.logs.length-lastRaw.length-4096);
     for (let i=this.logs.length-lastRaw.length-1;i>=first&&backfill.length<120;i--) {
       const entry=this.logs[i]!;
@@ -5357,7 +5388,29 @@ export class MatchSession {
     }
     const projected: MatchSessionLogEntry = { ...entry, message, payload: structuredClone(entry.payload) };
     let payload = projected.payload!;
+    const automaticFacts=projectAutomaticFacts(payload.automaticReceipts,viewerId,entry.id);
+    delete payload.automaticReceipts;
     delete payload.historicalSameDefinitionHidden;
+    if (['attached_card_returned','attack_area_skill_closed','attack_area_card_discarded','attack_area_card_removed',
+      'spent_skill_removed_at_round_end','temporary_remove_returned'].includes(entry.type)) {
+      const mayView=payload.cleanupWasPublic===true || viewerId===(payload.cleanupOwnerId??payload.ownerPlayerId);
+      if (!mayView) {
+        projected.message=entry.type;
+        payload={};
+      } else {
+        if (entry.type==='attached_card_returned' && viewerId!==payload.cleanupOwnerId) delete payload.attachment;
+        delete payload.cleanupWasPublic;
+        delete payload.cleanupOwnerId;
+      }
+    }
+    if (entry.type==='player_deployed') delete payload.sourceCardId;
+    if (entry.type==='nitocris_event_buried') projected.message='Egyptian Magic burial';
+    if (entry.type==='round_cards_discarded') {
+      payload.eventDiscardedCount=Array.isArray(payload.eventDiscarded)?payload.eventDiscarded.length:0;
+      payload.eventReturnedCount=Array.isArray(payload.eventReturned)?payload.eventReturned.length:0;
+      delete payload.eventDiscarded;
+      delete payload.eventReturned;
+    }
     if (entry.type==='dispatch_ok' && Array.isArray(payload.tableJournal)) payload.tableJournal=this.sharedTableJournal(payload);
     const ownerHistory=payload.ownerTableJournal as {viewerId?:unknown;facts?:unknown}|undefined;
     delete payload.ownerTableJournal;
@@ -5405,6 +5458,7 @@ export class MatchSession {
     if (command?.type === 'choose_target' || command?.type === 'stage_attack_card' || command?.type === 'play_card' && command.faceDown === true) {
       payload.command = { type: command.type, privateSelection: 'redacted' };
     }
+    if (automaticFacts) payload.automaticFacts=automaticFacts;
     projected.payload = hiddenEventIds.length > 0
       ? this.projectEventPayload(payload, hiddenEventIds) as Record<string, unknown>
       : payload;
@@ -5747,19 +5801,26 @@ export class MatchSession {
     targetState.currentSituationCardId = resolvedSituation.id;
     delete targetState.currentSituationModifiers;
     if (resolvedSituation.battleModifiers) targetState.currentSituationModifiers = resolvedSituation.battleModifiers;
+    const receipts:AutomaticReceipt[]=[];
+    const eventStart=targetState.abilityRuntime?.events.length ?? 0;
     for (const player of targetState.players) {
       if (player.status === 'active') {
         const defeatCount = targetState.abilityRuntime?.effectDefeats?.length ?? 0;
-        grantMana(targetState, player.id, resolvedSituation.mana, {
+        const grant=grantMana(targetState, player.id, resolvedSituation.mana, {
           source: 'situation',
           isClimaxSituation: Boolean(resolvedSituation.isClimax),
         });
+        const fact=automaticResource('situation',{kind:'situation',id:resolvedSituation.id,name:resolvedSituation.name},
+          player.id,'mana',grant.before,grant.after);
+        if (fact) receipts.push(fact);
         offerCarmillaBloodbathFromManaOverflow(targetState, defeatCount);
       }
     }
+    this.publishAutomaticEvents(targetState,'situation',eventStart);
     this.record('situation_applied', resolvedSituation.id, {
       name: resolvedSituation.name,
-      mana: resolvedSituation.mana,
+      mana: resolvedSituation.mana, // Printed reference only; actual movement is in automaticReceipts.
+      automaticReceipts: receipts,
       isClimax: Boolean(resolvedSituation.isClimax),
       remaining: ordinarySituationDeck(targetState).length,
     }, targetState);
@@ -5821,11 +5882,11 @@ export class MatchSession {
       if (this.hasPendingInteraction(state)) { modeStateOf(state).challengeOpeningResume=true; return; }
     }
     this.refreshEventForbids(state);
-    advanceAbilityPhase(state, 'action', state.round.roundNumber);
+    this.resolveAutomatic(state,'action',()=>advanceAbilityPhase(state, 'action', state.round.roundNumber));
     this.record('phase_started', `round ${state.round.roundNumber} action phase`);
     const firstActionPlayer = this.priorityPlayer();
     if (firstActionPlayer) {
-      processAbilityEvent(state, { id: `action-turn-start:${state.round.roundNumber}:${firstActionPlayer.id}`, type: 'on_controller_action_turn_start', playerId: firstActionPlayer.id });
+      this.resolveAutomatic(state,'action',()=>processAbilityEvent(state, { id: `action-turn-start:${state.round.roundNumber}:${firstActionPlayer.id}`, type: 'on_controller_action_turn_start', playerId: firstActionPlayer.id }));
     }
   }
 
@@ -5865,7 +5926,13 @@ export class MatchSession {
     this.state.eventDiscardPile = [...(this.state.eventDiscardPile ?? []), ...discarding];
     if(india && indiaCleanup)commitIndiaRoundCleanup(india,this.state.round.roundNumber,indiaCleanup.removed,indiaCleanup.actualDiscard);
     this.state.eventDeck = [...(this.state.eventDeck ?? []), ...returning];
+    const cleanedEvents=this.state.eventPlacements.filter(p=>!civilizationRuin(p.eventCardId));
+    const cleanup:AutomaticReceipt[]=cleanedEvents.length ? [automaticReceipt('cleanup',{kind:'rule',id:'round_end.event_cleanup'},'board',
+      {kind:'cleanup',count:cleanedEvents.length})] : [];
+    if (this.state.currentSituationCardId) cleanup.push(automaticReceipt('cleanup',
+      {kind:'situation',id:this.state.currentSituationCardId},'board',{kind:'cleanup',count:1}));
     this.record('round_cards_discarded', 'situation and event cards cleaned up', {
+      automaticReceipts:cleanup,
       situation: this.state.currentSituationCardId,
       eventDiscarded: discarding.map((event) => event.eventCardId),
       eventReturned: returning,
@@ -5896,6 +5963,7 @@ export class MatchSession {
         continue;
       }
       const previousZone = card.zone;
+      const publicBefore=card.visibility.scope==='public' && this.state.abilityRuntime?.cardState[card.instanceId]?.faceDown!==true;
       card.zone = 'skill';
       card.controllerPlayerId = sourceOwnerId || card.ownerPlayerId;
       card.visibility = visibleScope('skill', card.ownerPlayerId);
@@ -5905,7 +5973,9 @@ export class MatchSession {
       }
       clearTransientCardTransformState(this.state, card.instanceId);
       recordFouSkillReturn(this.state,card.instanceId,previousZone);
-      this.record('attached_card_returned', `${card.instanceId}:skill`, { attachment });
+      this.record('attached_card_returned', `${card.instanceId}:skill`, { attachment, cleanupOwnerId:card.ownerPlayerId, cleanupWasPublic:publicBefore,
+        automaticReceipts:previousZone!==card.zone?[automaticReceipt('cleanup',{kind:'card',id:card.instanceId},card.ownerPlayerId,
+          {kind:'cleanup',count:1},publicBefore?undefined:card.ownerPlayerId)]:[] });
     }
     modeStateOf(this.state).supportShotAttachments = remaining;
   }
@@ -5987,7 +6057,14 @@ export class MatchSession {
         }
         continue;
       }
-      if (returnBeastToDiscard(this.state,card)) continue;
+      const cleanupWasPublic=card.visibility.scope==='public' && cardState?.faceDown!==true;
+      const cleanupOwnerId=card.ownerPlayerId;
+      const cleanupReceipt=automaticReceipt('cleanup',{kind:'card',id:card.instanceId},cleanupOwnerId,
+        {kind:'cleanup',count:1},cleanupWasPublic?undefined:cleanupOwnerId);
+      if (returnBeastToDiscard(this.state,card)) {
+        this.record('automatic_settlement','cleanup',{automaticReceipts:[cleanupReceipt]});
+        continue;
+      }
       // Rule 11.6 consumes this exact once-per-game non-residual card even
       // if another effect already closed it back into its owner's skill zone.
       if (cardState && (cardState.removeAtRoundEnd === true || spentShadowRealm(card))) {
@@ -6002,6 +6079,7 @@ export class MatchSession {
           cardInstanceId: card.instanceId,
           definitionId: card.definitionId,
           ownerPlayerId: card.ownerPlayerId,
+          cleanupWasPublic, cleanupOwnerId, automaticReceipts:[cleanupReceipt],
         });
         continue;
       }
@@ -6022,20 +6100,22 @@ export class MatchSession {
         cardInstanceId: card.instanceId,
         definitionId: card.definitionId,
         ownerPlayerId: card.ownerPlayerId,
+        cleanupWasPublic, cleanupOwnerId, automaticReceipts:[cleanupReceipt],
       });
       if (closesToSkill && wasActive &&
           abilities.some((ability) => (ability as { activation?: { trigger?: string } }).activation?.trigger === 'on_source_card_closed')) {
-        processAbilityEvent(this.state, {
+        this.resolveAutomatic(this.state,'cleanup',()=>processAbilityEvent(this.state, {
           id: `source-closed:${this.state.round.roundNumber}:${card.instanceId}`,
           type: 'on_source_card_closed',
           playerId: previousControllerId,
           sourceCardId: card.instanceId,
-        });
+        }));
       }
     }
     for (const card of this.state.cards.filter((candidate) => candidate.zone === 'removed_from_game')) {
       const tempRemoved = this.state.abilityRuntime?.cardState[card.instanceId]?.temporaryRemovedUntilRoundEnd;
       if (!tempRemoved || tempRemoved.round !== this.state.round.roundNumber) continue;
+      const wasPublic=card.visibility.scope==='public' && this.state.abilityRuntime?.cardState[card.instanceId]?.faceDown!==true;
       card.zone = tempRemoved.returnZone;
       card.controllerPlayerId = card.ownerPlayerId;
       card.visibility = tempRemoved.returnZone === 'skill' ? { scope: 'public' } : visibleScope('discard', card.ownerPlayerId);
@@ -6052,6 +6132,9 @@ export class MatchSession {
         cardName: returnedName,
         ownerPlayerId: card.ownerPlayerId,
         returnZone: tempRemoved.returnZone,
+        cleanupWasPublic:wasPublic, cleanupOwnerId:card.ownerPlayerId,
+        automaticReceipts:[automaticReceipt('cleanup',{kind:'card',id:card.instanceId},card.ownerPlayerId,
+          {kind:'cleanup',count:1},wasPublic?undefined:card.ownerPlayerId)],
       });
       this.emitVisualEvent({
         kind: 'temporary_remove_returned',
@@ -6061,7 +6144,7 @@ export class MatchSession {
         definitionId: card.definitionId,
         cardName: returnedName,
         returnZone: tempRemoved.returnZone,
-        visibility: 'public',
+        visibility: wasPublic ? 'public' : 'owner_only',
       });
     }
   }
@@ -6075,7 +6158,7 @@ export class MatchSession {
     const recycle = drawOpeningCardsWithRecycleChoice(targetState, playerId, drawCount, id => drawnIds.push(id));
     if (recycle !== undefined) {
 
-      if (drawnIds.length) this.record('cards_drawn', `${playerId}:draw to ${limit}`, { playerId, drawn: drawnIds, handLimit: limit }, targetState);
+      if (drawnIds.length) this.recordOpeningDraw(targetState,playerId,drawnIds,limit);
       return recycle;
     }
     const deck = targetState.cards.filter((card) => card.ownerPlayerId === playerId && card.zone === 'deck');
@@ -6101,8 +6184,14 @@ export class MatchSession {
       card.visibility = visibleScope('hand', playerId);
       this.emitDeckDrawVisual(playerId, card.instanceId);
     }
-    this.record('cards_drawn', `${playerId}:draw to ${limit}`, { playerId, drawn: drawn.map((card) => card.instanceId), handLimit: limit }, targetState);
+    this.recordOpeningDraw(targetState,playerId,drawn.map(card=>card.instanceId),limit);
     return false;
+  }
+
+  private recordOpeningDraw(state:GameState,playerId:string,drawn:readonly string[],limit:number):void {
+    this.record('cards_drawn', `${playerId}:draw to ${limit}`, {playerId,drawn,handLimit:limit,
+      automaticReceipts:drawn.length ? [automaticReceipt('preparation',{kind:'rule',id:'preparation.draw'},playerId,
+        {kind:'draw',count:drawn.length})] : []},state);
   }
 
   private applyDeploymentLocationReward(playerId: string, locationId: LocationId, slotIndex?: number): void {
@@ -6124,6 +6213,8 @@ export class MatchSession {
       requestedManaReward: result.requestedAmount,
       appliedManaReward: result.actualAmount,
       overflowManaReward: result.overflowAmount,
+      automaticReceipts:[automaticResource('deployment',{kind:'location',id:locationId},playerId,
+        'mana',result.before,result.after)].filter(Boolean),
     });
   }
 
@@ -6137,7 +6228,7 @@ export class MatchSession {
     if (round > targetState.round.roundNumber && targetState.abilityRuntime) {
       targetState.round.startingSeat = startingSeat;
       targetState.round.prioritySeat = startingSeat;
-      advanceAbilityPhase(targetState, 'round_start', round, 'defer');
+      this.resolveAutomatic(targetState,'preparation',()=>advanceAbilityPhase(targetState, 'round_start', round, 'defer'));
       // Old opening saves have no marker: their upkeep already ran at round_start.
       modeStateOf(targetState).preparationUpkeepRound = round;
       if (this.hasPendingInteraction(targetState)) return;
@@ -6226,14 +6317,20 @@ export class MatchSession {
       const entryManaCost=neutralIntimidationEntryFee(targetState,playerId,recipient.locationId,locationId);
       if(recipient.mana<entryManaCost)continue;
       const slots=deploymentSlots(targetState,playerId,locationId,terrainSlotCount(targetState,locationId),0);
+      const eventStart=targetState.abilityRuntime?.events.length ?? 0;
+      const before=recipient.mana;
       if(entryManaCost)spendMana(targetState,playerId,entryManaCost);
       releaseTerrain(targetState,playerId);
       recipient.locationId=locationId;
       targetState.abilityRuntime!.revision++;
-      this.record('player_deployed',playerId+':deferred-deployment',{playerId,locationId,sourceCardId:sourceId},targetState);
+      this.record('player_deployed',playerId+':deferred-deployment',{playerId,locationId,sourceCardId:sourceId,
+        automaticReceipts:[automaticReceipt('deployment',{kind:'ability',id:sourceId},playerId,{kind:'deployment',to:locationId},playerId),
+          automaticReceipt('deployment',{kind:'rule',id:'deferred_deployment'},playerId,{kind:'deployment',to:locationId}),
+          automaticResource('deployment',{kind:'location',id:locationId},playerId,'mana',before,recipient.mana)].filter(Boolean)},targetState);
       processAbilityEvent(targetState,{id:'vlad-deploy-location:'+round+':'+sourceId,type:'after_player_deployed_to_location',playerId,locationId,locationChanged:true});
       assignDeploymentTerrain(targetState,playerId,locationId,slots.usableSlotIndexes);
       processAbilityEvent(targetState,{id:'vlad-deploy:'+round+':'+sourceId,type:'after_player_deployed_to_battlefield',playerId,locationId});
+      this.publishAutomaticEvents(targetState,'deployment',eventStart);
     }
     if (this.hasPendingInteraction(targetState)) return;
     const finishedOpeningMode = modeStateOf(targetState);
@@ -6241,7 +6338,7 @@ export class MatchSession {
     delete finishedOpeningMode.roundOpening;
     delete finishedOpeningMode.preparationUpkeepRound;
     this.refreshEventForbids(targetState);
-    advanceAbilityPhase(targetState, 'preparation', round, settleUpkeep ? 'settle' : undefined);
+    this.resolveAutomatic(targetState,'preparation',()=>advanceAbilityPhase(targetState, 'preparation', round, settleUpkeep ? 'settle' : undefined));
     this.record('round_start', `round ${round} started`, { situation: targetState.currentSituationCardId, events: structuredClone(targetState.eventPlacements), closedLocations: modeStateOf(targetState).closedLocations }, targetState);
     this.checkpoint(`round ${round} start`, targetState);
   }
@@ -6366,21 +6463,26 @@ export class MatchSession {
       if (runtime.pendingDecision || runtime.responseWindows.length || runtime.hostRequests.length) return;
       const event = structuredClone(runtime.pendingPostBattleEvents![0]!);
       if (event.locationId === undefined && event.battlefieldId !== undefined) event.locationId = event.battlefieldId;
-      processAbilityEvent(this.state, event);
+      this.resolveAutomatic(this.state,'battle',()=>processAbilityEvent(this.state, event));
       if (event.type === 'after_battle_result_determined' && event.battlefieldId) {
+        const removed:AutomaticReceipt[]=[];
         // If an earlier effect prevented Morgan from removing the card, Tezcat
         // still removes an exact, still-present contribution. Never remove it twice.
         for (const [, , owner, id] of morganJoinedTezcatAttackIds(this.state, event.battlefieldId)) {
           const c = this.state.cards.find(card => card.instanceId === id);
           if (c?.zone !== 'attack_area' || c.controllerPlayerId !== owner || c.ownerPlayerId !== owner) continue;
+          const wasPublic=c.visibility.scope==='public' && this.state.abilityRuntime?.cardState[id]?.faceDown!==true;
           c.zone = 'removed_from_game';
           c.visibility = { scope: 'public' };
+          removed.push(automaticReceipt('battle',{kind:'rule',id:'joined_attack.cleanup'},owner,
+            {kind:'cleanup',count:1},wasPublic?undefined:owner));
           clearTransientCardTransformState(this.state, id);
           const cardState = this.state.abilityRuntime!.cardState[id]!;
           const permanentPowerBonus = cardState.permanentPowerBonus;
           this.state.abilityRuntime!.cardState[id] = { active: false, faceDown: false, playedRound: 0,
             ...(permanentPowerBonus === undefined ? {} : { permanentPowerBonus }) };
         }
+        if (removed.length) this.record('automatic_settlement','battle',{automaticReceipts:removed});
       }
       this.state.abilityRuntime!.pendingPostBattleEvents!.shift();
       this.record(
@@ -6407,7 +6509,7 @@ export class MatchSession {
     const eventStart=this.state.abilityRuntime?.events.length ?? 0;
     const terminal = flushBattleTerminalEvent(this.state);
     if (terminal) {
-      this.publishCommittedReactionCounterEvents(this.state.abilityRuntime?.events.slice(eventStart) ?? []);
+      this.publishAutomaticEvents(this.state,'battle',eventStart);
       this.record('battle_terminal_event_dispatched', terminal.id, {
         battlePhaseResolutionId: terminal.battlePhaseResolutionId,
         battleIds: terminal.battleIds,
@@ -6732,7 +6834,10 @@ export class MatchSession {
       details:{eventCardId:row.cardId,physicalId:row.id,printedVp:String(row.vp),ownVpReduction:String(row.ownVpReduction)}};
     tx.abilityRuntime!.events.push(resultEvent);
     this.state=tx;
-    this.record('nitocris_event_buried',fresh.id,{eventCardId:row.cardId,printedVp:row.vp,ownVpReduction:row.ownVpReduction,playerId});
+    const source={kind:'ability',id:NITO_MAGIC_ABILITY,name:'埃及魔术'};
+    this.record('nitocris_event_buried',fresh.id,{eventCardId:row.cardId,printedVp:row.vp,ownVpReduction:row.ownVpReduction,playerId,
+      automaticReceipts:[automaticReceipt('battle',source,playerId,{kind:'cleanup',count:1}),
+        automaticResource('battle',source,playerId,'mana',mana.before,mana.after)].filter(Boolean)});
     this.resolveBattlePhase();
     this.checkpoint('Egyptian Magic burial');
     return {ok:true,view:this.projectAbilityView(playerId),events:[resultEvent],calculations:[]};
@@ -6742,7 +6847,8 @@ export class MatchSession {
    * Never publish entire rows: a player's reasons can span other fields and private skills.
    * Only forward the fresh tail, so the signed Session log id remains the replay cursor. */
   private recordBoardAwards(entries: GameState['log'],
-    specialByField?: ReadonlyMap<string,ReadOnlyBattleReasons>): void {
+    specialByField?: ReadonlyMap<string,ReadOnlyBattleReasons>,
+    committedByField?:ReadonlyMap<string,readonly AutomaticReceipt[]>): void {
     for (const { type, payload } of entries) {
       if (!payload || (type !== 'recon_reward_scored' && type !== 'battle_scored')) continue;
       const recon = type === 'recon_reward_scored';
@@ -6766,6 +6872,7 @@ export class MatchSession {
         }
         return reasons.length ? [{ playerId: row.playerId, vpDelta, reasons }] : [];
       });
+      const logStart=this.logs.length;
       if (recon) {
         for (const row of scoringBreakdown) this.record(type, place, row);
       } else {
@@ -6784,6 +6891,9 @@ export class MatchSession {
         this.record(type, place, { battlefieldId: place, scoringBreakdown, ...(winAwards.length ? { winAwards } : {}),
           ...(specialAwards.length ? {specialAwards} : {}) });
       }
+      const facts=committedByField?.get(place)?.filter(f=>!recon||payload.playerId===f.playerId);
+      if (facts?.length) this.record('automatic_settlement','scoring',{automaticReceipts:facts,
+        replacesLogIds:this.logs.slice(logStart).map(log=>log.id)});
     }
   }
 
@@ -6791,7 +6901,7 @@ export class MatchSession {
   private resolveBattlePhase(): void {
     if(nitocrisBurialPending(this.state))return;
     if (this.state.round.activePhase !== 'battle') {
-      advanceAbilityPhase(this.state, 'battle', this.state.round.roundNumber);
+      this.resolveAutomatic(this.state,'battle',()=>advanceAbilityPhase(this.state, 'battle', this.state.round.roundNumber));
     }
     const alreadyScored = this.battleScoringBarrierReached();
     this.flushPostScoringBattleEvents();
@@ -6814,8 +6924,16 @@ export class MatchSession {
     if (alreadyScored) { this.finishBattleRound(); return; }
 
     const reconLogStart = this.state.log.length;
+    const reconEventStart=this.state.abilityRuntime?.events.length ?? 0;
     settleReconRewardsAtPowerSettlement(this.state);
-    this.recordBoardAwards(this.state.log.slice(reconLogStart));
+    const reconFacts=(this.state.abilityRuntime?.events.slice(reconEventStart)??[]).flatMap(event=>{
+      if (!event.playerId || (event.type!=='recon_reward_scored' && event.type!=='recon_reward_bonus_scored') ||
+          event.resource!=='victory_points' || typeof event.before!=='number' || typeof event.after!=='number') return [];
+      const fact=automaticResource('scoring',{kind:'score',id:event.abilityId??'recon.scout'},event.playerId,
+        'vp',event.before,event.after);
+      return fact?[fact]:[];
+    });
+    this.recordBoardAwards(this.state.log.slice(reconLogStart),undefined,new Map([['recon',reconFacts]]));
     const resolvedBattles: GameState['battleResults'] = structuredClone(this.state.battleResults);
     const battlefields = getEnabledLocations(this.state.map, this.state.locationConfig)
       .filter((location) => !((modeStateOf(this.state).closedLocations as string[] | undefined) ?? []).includes(location.id))
@@ -6954,6 +7072,7 @@ export class MatchSession {
       const scoringLogStart = this.state.log.length;
       const akihaRemainders = new Map<number, Map<string, 0 | 1>>();
       const specialByField = new Map<string,Map<string,ScoringReasonBreakdown[]>>();
+      const committedByField=new Map<string,AutomaticReceipt[]>();
       Object.assign(this.state, applyBattleScoring(this.state, (index, playerId, remainder) => {
         let byPlayer = akihaRemainders.get(index);
         if (!byPlayer) akihaRemainders.set(index, byPlayer = new Map());
@@ -6970,9 +7089,23 @@ export class MatchSession {
         const reasons=byPlayer.get(playerId)??[];
         reasons.push(reason);
         byPlayer.set(playerId,reasons);
+      },(index,playerId,reason,before,after)=>{
+        const field=this.state.battleResults[index]?.battlefieldId;
+        if (!field) return;
+        // The public reasons have a pre-existing disclosure contract. An arbitrary
+        // private rule label must not be promoted to a public source ID.
+        const safeLabel=reason.label===field+'.vp'||reason.label===field+'.competition'||reason.label===field+'.location'||
+          reason.label===SLEEP_EVENT_AWARD||reason.label===VAST_OCEAN+'.sole_winner_bonus'||reason.label==='nitocris.egyptian_magic';
+        const fact=automaticResource('scoring',{kind:'score',id:safeLabel?reason.label:field+'.adjustment'},playerId,
+          'vp',before,after);
+        if (fact) {
+          const items=committedByField.get(field)??[];
+          items.push(fact);
+          committedByField.set(field,items);
+        }
       }).nextState);
       const freshScoringLogs = this.state.log.slice(scoringLogStart);
-      this.recordBoardAwards(freshScoringLogs,specialByField);
+      this.recordBoardAwards(freshScoringLogs,specialByField,committedByField);
       this.queuePostScoringBattleEvents(resolvedBattles, freshScoringLogs, akihaRemainders);
       this.flushPostScoringBattleEvents();
       if (this.standardOutcome()) return;
@@ -6986,16 +7119,18 @@ export class MatchSession {
     if (this.state.round.activePhase === 'battle' && this.state.abilityRuntime?.battleTerminalRefundEventId) {
       for (const p of orderedRoundPlayers(this.state,true)) if (!settleAvicebronGolemClose(this.state,p.id,true)) return;
     }
-    if (this.state.round.activePhase !== 'cleanup') advanceAbilityPhase(this.state, 'cleanup', this.state.round.roundNumber);
+    if (this.state.round.activePhase !== 'cleanup') this.resolveAutomatic(this.state,'cleanup',()=>advanceAbilityPhase(this.state, 'cleanup', this.state.round.roundNumber));
     const runtime = this.state.abilityRuntime;
     if (runtime?.pendingDecision || runtime?.responseWindows.length || runtime?.hostRequests.length) return;
+    const eventStart=this.state.abilityRuntime?.events.length ?? 0;
     expireLocalizedMoonEvent(this.state);
+    this.publishAutomaticEvents(this.state,'cleanup',eventStart);
     if (runtime) delete runtime.battleBasicCardFacts;
     const indiaRecon=this.state.players.some(p=>p.id===currentIndiaCycle(this.state)?.controllerId&&p.status==='active'&&p.locationId==='recon');
     for (const player of this.state.players) delete player.locationId;
     modeStateOf(this.state).terrainAssignments = {};
     this.discardRoundSituationAndEvents(indiaRecon);
-    advanceAbilityPhase(this.state, 'round_end', this.state.round.roundNumber);
+    this.resolveAutomatic(this.state,'cleanup',()=>advanceAbilityPhase(this.state, 'round_end', this.state.round.roundNumber));
     this.record('round_end', `round ${this.state.round.roundNumber} ended`);
     this.finalizeStandardRoundEnd();
     this.checkpoint(`round ${this.state.round.roundNumber} end`);
@@ -7043,7 +7178,7 @@ export class MatchSession {
     const labels: Partial<Record<LocationId, string>> = { miyama_town: '深山町', shinto: '新都', magic_workshop: '魔术工房', recon: '侦察' };
     const add = (key: string, label: string, detail: string, kind: SituationEffectView['kind'], status: SituationEffectView['status']) =>
       effects.push({ id: situation.id + ':' + key, sourceId: situation.id, label, detail, kind, status });
-    if (situation.mana > 0) add('mana', `恢复魔力 +${situation.mana}`,
+    if (situation.mana > 0) add('mana', `牌面回蓝 +${situation.mana}`,
       `回合开始时所有在场玩家获得 ${situation.mana} 点魔力；实际获得量按个人上限和能力结算。`, 'resource', 'resolved');
     for (const rule of situation.battleModifiers ?? []) {
       const total = rule.condition === 'has_repeated_attribute' && rule.targetTag === 'same_attribute';
@@ -7308,7 +7443,14 @@ export class MatchSession {
     const rescuedPlayerId = fouRescuedPlayerId(this.state,result.eliminatedPlayerIds);
     const eliminatedPlayerIds = rescuedPlayerId
       ? result.eliminatedPlayerIds.filter(id=>id!==rescuedPlayerId) : result.eliminatedPlayerIds;
-    for (const player of this.state.players) if (eliminatedPlayerIds.includes(player.id)) player.status = 'eliminated';
+    const eventStart=runtime?.events.length ?? 0;
+    const eliminated:AutomaticReceipt[]=[];
+    for (const player of this.state.players) if (eliminatedPlayerIds.includes(player.id) && player.status!=='eliminated') {
+      const before=player.status;
+      player.status = 'eliminated';
+      eliminated.push(automaticReceipt('elimination',{kind:'rule',id:'round_end.elimination'},player.id,
+        {kind:'elimination',before,after:player.status}));
+    }
     returnBattleLoserSkillsOnElimination(this.state,eliminatedPlayerIds);
     for (const eliminatedId of eliminatedPlayerIds) {
       processAbilityEvent(this.state, {
@@ -7323,7 +7465,8 @@ export class MatchSession {
       });
     }
     if (rescuedPlayerId) settleFouRescue(this.state,result.eliminatedPlayerIds);
-    this.record('standard_round_end_resolved', `standard-end:${round}`, {...result,eliminatedPlayerIds});
+    this.publishAutomaticEvents(this.state,'elimination',eventStart);
+    this.record('standard_round_end_resolved', `standard-end:${round}`, {...result,eliminatedPlayerIds,automaticReceipts:eliminated});
     if (runtime) runtime.revision++;
     if (result.outcome) this.ensureFinalScoring();
   }
@@ -7363,7 +7506,7 @@ export class MatchSession {
     this.state.round.prioritySeat = next.seat;
     this.record('priority_changed', `priority seat ${next.seat}`);
     if (this.state.round.activePhase === 'action') {
-      processAbilityEvent(this.state, { id: `action-turn-start:${this.state.round.roundNumber}:${next.id}`, type: 'on_controller_action_turn_start', playerId: next.id });
+      this.resolveAutomatic(this.state,'action',()=>processAbilityEvent(this.state, { id: `action-turn-start:${this.state.round.roundNumber}:${next.id}`, type: 'on_controller_action_turn_start', playerId: next.id }));
     }
     return true;
   }

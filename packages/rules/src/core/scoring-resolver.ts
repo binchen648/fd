@@ -199,6 +199,7 @@ export function applyBattleScoring(
   state: GameState,
   captureAkihaRemainder?: (battleIndex: number, playerId: string, remainder: 0 | 1) => void,
   captureBattleReason?: (battleIndex:number, playerId:string, reason:ScoringReasonBreakdown) => void,
+  captureCommittedVp?: (battleIndex:number, playerId:string, reason:ScoringReasonBreakdown, before:number, after:number) => void,
 ): ResolverResult {
   const scoringBreakdown: PlayerScoringBreakdown[] = [];
 
@@ -221,13 +222,11 @@ export function applyBattleScoring(
       if (!blockBaseVp && winnerPlayerIds.includes(player.id)) {
         const reward = inThisBattle(result.vpReward * battleWinVpMultiplier(state, player.id));
         nextPlayer={...nextPlayer};
-        const {delta:paid}=setVictoryPoints(nextPlayer,nextPlayer.vp+reward);
+        const {delta:paid,before,after}=setVictoryPoints(nextPlayer,nextPlayer.vp+reward);
         vpDelta+=paid;
-        reasons.push({
-          source: "battle_vp",
-          value: paid,
-          label: `${result.battlefieldId}.vp`,
-        });
+        const reason={source:'battle_vp' as const,value:paid,label:`${result.battlefieldId}.vp`};
+        reasons.push(reason);
+        captureCommittedVp?.(battleIndex,player.id,reason,before,after);
       }
 
       for (const vpAdjustment of result.vpAdjustments ?? []) {
@@ -239,11 +238,12 @@ export function applyBattleScoring(
 
         const delta = inThisBattle(vpAdjustment.delta * (vpAdjustment.label===SLEEP_EVENT_AWARD?battleWinVpMultiplier(state,player.id):1));
         nextPlayer={...nextPlayer};
-        const {delta:paid}=setVictoryPoints(nextPlayer,nextPlayer.vp+delta);
+        const {delta:paid,before,after}=setVictoryPoints(nextPlayer,nextPlayer.vp+delta);
         vpDelta+=paid;
         const reason={source:vpAdjustment.source,value:paid,label:vpAdjustment.label};
         reasons.push(reason);
         captureBattleReason?.(battleIndex,player.id,reason);
+        captureCommittedVp?.(battleIndex,player.id,reason,before,after);
       }
       if (captureAkihaRemainder && isAkihaRedVermilion(state,player.id)) {
         captureAkihaRemainder(battleIndex, player.id, positiveGain % 2 === 0 ? 0 : 1);
