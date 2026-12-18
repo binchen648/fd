@@ -300,12 +300,18 @@ async function submitOnce(type, cardId, visibleSourceName) {
  const peerCount=submitted[1].length;
  await control.click({timeout:4000});
  await Promise.all(pages.map(p=>p.waitForFunction(r=>window.snap.match.view.revision>=r,revision+1,{timeout:6000})));
- assert.equal((await get(a)).revision,revision+1,'one accepted runtime revision: '+type);
+ const settledRevision=(await get(a)).revision;
+ // A genuine battle response can also advance engine-managed phase steps before
+ // the next projection. The WebSocket assertions below still require one command.
+ if(!response)assert.equal(settledRevision,revision+1,'one accepted runtime revision: '+type);
+ else assert(settledRevision>revision,'response advances the authoritative projection');
  assert.equal(submitted[0].length,actorCount+1,'one command was sent: '+type);
  assert.equal(submitted[0][actorCount].command.type,type);
  if(cardId)assert.equal(submitted[0][actorCount].command.cardInstanceId,cardId);
  assert.equal(submitted[1].length,peerCount,'peer did not submit');
+ return settledRevision;
 }
+let settledResponseRevision;
 if(chainResponse){
  await submitOnce('decline_this_window');
  const second=await capture('second-response',before.revision+1);
@@ -317,7 +323,7 @@ if(chainResponse){
    await submitOnce('choose_target');
  }
 }else if(response){
- await submitOnce(scenario==='decline'?'decline_this_window':'resolve_response');
+ settledResponseRevision=await submitOnce(scenario==='decline'?'decline_this_window':'resolve_response');
 }else{
  const cardId='p2-servant.drake.skill.'+(np?'sc-drake-2':'sc-drake-1');
  assert(actions().some(action=>action.type==='activate_ability'&&action.cardInstanceId===cardId),'seeded activation must be legal');
@@ -340,7 +346,7 @@ if(chainResponse){
  await submitOnce('choose_target');
 }
 if(chainResponse) await a.waitForFunction(() => !window.snap.match.view.pendingDecision && !window.snap.match.view.responseWindow,{},{timeout:6000});
-const finalRevision=chainResponse?(await get(a)).revision:before.revision+(response?1:2);
+const finalRevision=chainResponse?(await get(a)).revision:response?settledResponseRevision:before.revision+2;
 const done=await capture('done',finalRevision);
 assert(!done.targets&&!done.window);
 // A completed interaction restores each viewer's own resting layout. Inspect
