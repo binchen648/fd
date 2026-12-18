@@ -24,7 +24,7 @@ type TerrainSlot = {
   slotIndex: number; printed: number; occupantId: string | null; phantom: boolean;
   baseDisabled: boolean; omitPower: boolean; adjustedBase: number;
   /** A multi-slot total is attributed once to its first slot, not split by guesswork. */
-  contribution?: number; includedAtSlotIndex?: number;
+  contribution?: number; includedAtSlotIndex?: number; supersededBySlotIndex?: number;
 };
 type PublicEffect = {
   sourceId: string;
@@ -91,13 +91,25 @@ function projectTerrain(s: GameState, view: AbilityPlayerView, id: LocationId, e
     const row: TerrainSlot = { slotIndex, printed, occupantId, phantom, baseDisabled: disabled, omitPower,
       adjustedBase: disabled ? 0 : printed + addition };
     // Reuse exactly the already-published breakdown. No private power calculations in advance.
-    if (!occupantId || phantom) return row;
+    if (!occupantId) return row;
     const power = view.battlePowerBreakdownsByPlayer?.[occupantId];
     if (!power) return row;
+    const modifierForSlot = (index: number) => power.modifiers.find(m => m.source === 'location' &&
+      m.label === id + '.terrain_' + (index + 1));
+    const phantomIndex = terrain.occupants.findIndex((owner, index) => owner === occupantId && actual[index] === null);
+    if (phantomIndex >= 0 && actual.includes(occupantId)) {
+      const contributingIndex = terrain.occupants.findIndex((owner, index) => owner === occupantId && !!modifierForSlot(index));
+      if (contributingIndex >= 0) {
+        if (slotIndex === contributingIndex) row.contribution = modifierForSlot(slotIndex)!.value;
+        else if (slotIndex === phantomIndex || contributingIndex === phantomIndex) row.supersededBySlotIndex = contributingIndex;
+        else row.includedAtSlotIndex = contributingIndex;
+        return row;
+      }
+    }
+    if (phantom) return row;
     const anchor = actual.indexOf(occupantId);
     if (anchor !== slotIndex) row.includedAtSlotIndex = anchor;
-    else row.contribution = power.modifiers.find(m => m.source === 'location' &&
-      m.label === id + '.terrain_' + (slotIndex + 1))?.value ?? 0;
+    else row.contribution = modifierForSlot(slotIndex)?.value ?? 0;
     return row;
   });
 }

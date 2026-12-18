@@ -30,6 +30,7 @@ export interface DeckEntryView {
   attribute: 'strength' | 'agility' | 'magecraft' | 'special';
   printedValue?: number | string;
   cardId?: string;
+  label?: string;
   copies: number;
 }
 
@@ -37,6 +38,8 @@ export interface ServantDeckView {
   /** Authored starting deck size, if known; independent of the live pile count. */
   size?: number;
   remaining?: number;
+  /** Live unordered deck inventory, if the viewer has the full summary. */
+  currentSize?: number;
   handCount?: number;
   discardCount?: number;
   removedCount?: number;

@@ -40,7 +40,7 @@ import { clearTransientCardTransformState, getEffectiveCardAttributes } from '..
 import { isClimaxRound, logicalDayForPlayer } from './rule-overrides';
 import { alicePhantom, presentInExactField } from '../ability/alice-play-and-loss';
 import {currentIndiaCycle,currentEraValue,indiaEventDefinition,indiaOpponentImmune,indiaAttribute} from '../ability/peperoncino-era-cycle';
-import { assignedTerrainSlotIndex, terrainBonusAt } from './terrain-advantage';
+import { assignedTerrainSlotIndex, terrainContributionAt } from './terrain-advantage';
 import { phantomTerrainIndex } from '../ability/terrain-state';
 import { isStatusActive } from '../ability/status';
 import { isOwnedNativeSkillSlot } from '../ability/owner-self-mechanics';
@@ -311,19 +311,14 @@ function getTerrainBreakdowns(
       state.eventPlacements.some(placement => !closed.includes(placement.locationId) &&
         groupedAt(state,moonEventEffectLocation(state,placement.locationId),battlefieldId) &&
         neutralEventOmitsTerrainPower(state,placement))) return [];
-  if (participant.terrainSlotIndex === undefined) {
-    const bonus = terrainBonusAt(state, battlefieldId, participant.playerId, -1);
-    return bonus === undefined ? [] : [{ source: 'location',
-      label: `${battlefieldId}.base_terrain_bonus`, value: bonus,
-      payload: { kind: 'modifier', sourceType: 'location', sourceId: `${battlefieldId}.base_terrain_bonus`, targetTag: 'terrain' } }];
+  const contribution = terrainContributionAt(state, battlefieldId, participant.playerId, participant.terrainSlotIndex ?? -1);
+  if (!contribution) return [];
+  if (contribution.slotIndex === -1) {
+    const sourceId = battlefieldId + '.base_terrain_bonus';
+    return [{ source: 'location', label: sourceId, value: contribution.value,
+      payload: { kind: 'modifier', sourceType: 'location', sourceId, targetTag: 'terrain' } }];
   }
-  const value = terrainBonusAt(state, battlefieldId, participant.playerId, participant.terrainSlotIndex);
-  if (value === undefined) {
-
-    return [];
-  }
-
-  return [createTerrainBreakdown(battlefieldId, participant.terrainSlotIndex, value)];
+  return [createTerrainBreakdown(battlefieldId, contribution.slotIndex, contribution.value)];
 }
 
 function modeState(state: GameState): Record<string, unknown> {

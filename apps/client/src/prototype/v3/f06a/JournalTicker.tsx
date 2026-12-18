@@ -29,7 +29,7 @@ export function JournalTicker({match,rows,recentEffects=[],turn,players,location
     if(reset || fresh.some(log=>log.type==='replay_restored'||log.type==='round_restarted')){
       setQueue([]); setBatch([]); return;
     }
-    const resolved=prev?.round===match.round ? settledSituation(prev?.situation,match.currentSituation) : [];
+    const resolved=prev?.round===match.round ? settledSituation(prev?.situation,match.currentSituation,true) : [];
     // Visual events have their own cursor and no round. Never attach by timing
     // to an arbitrary command or count a resource delta as a second ability.
     const visual=recentEffects.filter(r=>r.visualSpeech && r.visualSeq!==undefined &&

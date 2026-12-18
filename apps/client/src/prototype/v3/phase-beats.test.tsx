@@ -92,7 +92,8 @@ it('plays actual power, result and credited rewards without treating pool or a s
 });
 it('reveals a situation and applies its public effects; labels only explicitly attributed bonus placements',()=>{
  const s={id:'situation.turning_point',name:'转机',rulesText:'',manaRecovery:2,effects:[{id:'a',sourceId:'situation.turning_point',
-   label:'恢复魔力 +2',detail:'本回合',status:'resolved' as const,kind:'resource' as const}]};
+   label:'恢复魔力 +2',detail:'本回合',status:'resolved' as const,kind:'resource' as const},
+   {id:'b',sourceId:'situation.turning_point',label:'新都明置事件 +1',detail:'本回合',status:'resolved' as const,kind:'event' as const}]};
  const m={...snap([bas],2),currentSituation:s,currentEventPlacements:[{key:'ev1',visibility:'public' as const,
    locationId:'miyama_town' as const,definitionId:'e1',name:'入夜'}]};
  const placement={locationId:'miyama_town' as const,eventCardId:'e1',visibility:{scope:'public'}};
@@ -100,6 +101,7 @@ it('reveals a situation and applies its public effects; labels only explicitly a
    log(4,'event_placed',{placement,extraSituationId:s.id})];
  const beats=readBeats(m,facts,ctx);
  expect(beats.map(b=>b.kind)).toEqual(['situation','effects','event','event']);
+ expect(beats[1].text).toBe('新都明置事件 +1');
  expect(beats[2].title).not.toContain('转机');expect(beats[3].title).toContain('转机');
 });
 it('pairs two fields with actual credit only within a contiguous settlement batch',()=>{

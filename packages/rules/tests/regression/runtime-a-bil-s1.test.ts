@@ -352,4 +352,18 @@ describe('A-BIL-S1-01: close Billy skills + activate up to 2 (0 mana) or all (3 
     });
     expect(dup.ok).toBe(false);
   });
+
+  it('rejects a stale paid mode when every Billy skill has left play before payment', () => {
+    const {session,state}=setup(5,3);
+    expect(session.dispatchPlayerAction('p1',{type:'activate_ability',cardInstanceId:'bil-s1',abilityId}).ok).toBe(true);
+    const decisionId=state.abilityRuntime!.pendingDecision!.id;
+    for (const id of ['bil-s1','bil-s2']) {
+      state.cards.find(c=>c.instanceId===id)!.zone='skill';
+      state.abilityRuntime!.cardState[id]!.active=false;
+    }
+    const result=session.dispatchPlayerAction('p1',{type:'choose_target',decisionId,selectedIds:['pay_3_all']});
+    expect(result.ok).toBe(false);
+    expect(state.players[0]!.mana).toBe(5);
+    expect(state.abilityRuntime!.cardState['hidden-agi-1']).toMatchObject({active:false,faceDown:true});
+  });
 });

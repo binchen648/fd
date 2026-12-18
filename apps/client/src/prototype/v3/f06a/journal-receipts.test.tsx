@@ -1,9 +1,10 @@
-import {render} from '@testing-library/react';
+import {fireEvent,render,within} from '@testing-library/react';
 import {expect,it} from 'vitest';
 import type {MatchClientState, MatchSessionLogEntry} from '@fd/rules/match-session';
 import type {InspectableCard} from '../../../state/playtest-fixture-loader';
 import {adaptTraceableLogs,buildRoundSummaries} from './f06a-types';
 import {retainJournal} from './useJournalHistory';
+import {V3ActionLogTrace} from './V3ActionLogTrace';
 import {JournalTicker} from './JournalTicker';
 import {journalSpeech,journalTurn} from './journal-receipts';
 import {readBeats} from '../phase-beats';
@@ -209,7 +210,7 @@ it('names a committed public closure after the closed card leaves the public car
   expect(row?.affectedCards).toEqual([]);
 });
 
-it('announces only committed automatic mana and never its printed or blocked value',()=>{
+it('keeps committed situation mana in history without announcing it',()=>{
   const fact=(id:string,playerId:string,before:number,after:number,delta:number,audience='public')=>({
     id,stage:'situation',source:{kind:'situation',id:'s1',name:'魔力回流'},playerId,audience,
     change:{kind:'resource',resource:'mana',before,after,delta},
@@ -220,10 +221,10 @@ it('announces only committed automatic mana and never its printed or blocked val
   ]});
   const rows=read(log);
   expect(rows.map(r=>r.message)).toEqual(['局势生效 · 《魔力回流》','《魔力回流》 · 魔力 +1','《魔力回流》 · 魔力 +2']);
-  expect(journalSpeech(rows)).toContain('甲 《魔力回流》 · 魔力 +1');
+  expect(journalSpeech(rows)).toBe('');
   expect(journalSpeech(rows)).not.toMatch(/\+2|\+5|99/);
   const beats=readBeats(match([log],1),[log],{players:ctx.playerLabelById,locations:ctx.locationLabelById},rows);
-  expect(beats.map(b=>b.text)).toEqual(['甲 《魔力回流》 · 魔力 +1']);
+  expect(beats.map(b=>b.text)).toEqual([]);
 });
 
 it('uses one canonical settlement row and beat when a deployment receipt also has a legacy bid value',()=>{
@@ -287,4 +288,84 @@ it('announces only the committed deck rebuild count and named identity, not unde
   ]}));
   expect(rows.map(r=>r.message)).toEqual(['重建牌库：12 张牌','转为红赤朱']);
   expect(journalSpeech(rows)).not.toContain('private-card');
+});
+
+it('keeps round-start refills to three quiet but still announces extra and ability draws', () => {
+  const prepare = (id: string, round: number, handLimit: number) => ({
+    ...entry(id,'cards_drawn',{playerId:'p1',handLimit,automaticFacts:[
+      {id:id+':draw',stage:'preparation',source:{kind:'rule',id:'preparation.draw'},playerId:'p1',audience:'public',
+        change:{kind:'draw',count:2}},
+    ] }), round, phase:'round_start' as const,
+  });
+  const start=prepare('opening',1,3);
+  const next=prepare('later',2,3);
+  const bonus=prepare('extra',2,5);
+  const skill={...entry('skill-draw','automatic_settlement',{automaticFacts:[
+    {id:'ability:draw',stage:'action',source:{kind:'ability',id:'skill.source',name:'额外抽牌'},playerId:'p2',audience:'public',
+      change:{kind:'draw',count:1}},
+  ]}),round:2};
+  const logs=[start,next,bonus,skill];
+  const rows=read(...logs);
+  expect(rows.filter(r=>r.type==='automatic_draw')).toHaveLength(4);
+  const speech=journalSpeech(rows);
+  expect(speech.split('抽取 2 张牌')).toHaveLength(2);
+  expect(speech).toContain('《额外抽牌》 · 抽取 1 张牌');
+  expect(readBeats(match(logs,2),logs,{players:ctx.playerLabelById,locations:ctx.locationLabelById},rows)
+    .map(beat=>beat.id)).toEqual(['automatic:extra:draw:automatic','automatic:ability:draw:automatic']);
+});
+
+it('mounts at most the newest 80 action rows until the viewer expands authorized earlier records',()=>{
+  const logs = Array.from({length:167},(_,i)=>({
+    id:`row:${i+1}`, message:`行动 ${i+1}`, type:'public', round:i<100?1:2, category:'action' as const,
+  }));
+  const ui=render(<V3ActionLogTrace logs={logs}
+    passiveLogs={[]} recentEffects={[{id:'fresh-effect', message:'新效果', type:'public', category:'action'}]}
+    battleRecords={[]} roundSummaries={[]} freshLogIds={new Set()}
+    onInspectCard={()=>{}} onTraceLocate={()=>{}}/>);
+  const rows=()=>within(ui.getByLabelText('近期行动记录')).getAllByRole('listitem');
+  expect(rows()).toHaveLength(80);
+  expect(rows()[0]?.textContent).toContain('行动 167');
+  expect(rows()[79]?.textContent).toContain('行动 88');
+  expect(ui.queryByText('新效果')).toBeNull();
+  fireEvent.click(ui.getByText(/近期效果 ·/));
+  expect(ui.getByText('新效果')).toBeTruthy();
+  expect(rows()).toHaveLength(79);
+  fireEvent.click(ui.getByRole('button',{name:/展开更早记录/}));
+  expect(rows()).toHaveLength(159);
+  fireEvent.click(ui.getByRole('button',{name:/展开更早记录/}));
+  expect(rows()).toHaveLength(167);
+  expect(rows()[166]?.textContent).toContain('行动 1');
+  fireEvent.click(ui.getByRole('button',{name:/收起更早记录/}));
+  expect(rows()).toHaveLength(79);
+  fireEvent.change(ui.getByLabelText('按内容筛选战报'),{target:{value:'battle'}});
+  expect(ui.queryByRole('button',{name:/展开更早记录/})).toBeNull();
+});
+
+it('does not render an unchanged trace row again when a different receipt is appended',()=>{
+  let reads=0;
+  const held={
+    id:'unchanged',type:'public',
+    get message(){reads++; return '历史行动';},
+  };
+  const props={passiveLogs:[],battleRecords:[],roundSummaries:[],
+    onInspectCard:()=>{},onTraceLocate:()=>{}};
+  const ui=render(<V3ActionLogTrace {...props} logs={[held]} freshLogIds={new Set()}/>);
+  expect(ui.getByText('历史行动')).toBeTruthy();
+  reads=0;
+  ui.rerender(<V3ActionLogTrace {...props} logs={[held,{id:'new',type:'public',message:'新行动'}]}
+     freshLogIds={new Set(['new'])}/>);
+  expect(ui.getByText('新行动')).toBeTruthy();
+  expect(reads).toBe(0);
+});
+
+it('keeps the journal view generation for ordinary appends, not for replay or viewer changes',()=>{
+  const first=retainJournal(undefined,'room:viewer-a',{...match([action],10),round:1},ctx);
+  const next=retainJournal(first,'room:viewer-a',{...match([action,power],11),round:1},ctx);
+  expect(next.generation).toBe(first.generation);
+  expect(next.rows[0]).toBe(first.rows[0]);
+  const restart=entry('restore','replay_restored',{});
+  const restored=retainJournal(next,'room:viewer-a',{...match([action,power,restart],12),round:1},ctx);
+  expect(restored.generation).toBeGreaterThan(next.generation);
+  const other=retainJournal(restored,'room:viewer-b',{...match([action,power,restart],12),round:1},ctx);
+  expect(other.generation).toBeGreaterThan(restored.generation);
 });

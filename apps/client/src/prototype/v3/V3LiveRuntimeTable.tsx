@@ -10,7 +10,7 @@ import { TableAscensionSlot, TableAscensionVfx } from './TableAscension';
 import {SituationEffectBar} from '../../components/SituationEffectBar';
 import { PublicRulerSealGuide } from '../../components/PublicRulerSealGuide';
 import { FdImage } from '../../components/FdImage';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useSoloPlayback } from './useSoloPlayback';
 import { createMatchRoom, restoreMatchRoom, type MatchRoom, type MatchRoomProjection } from '@fd/rules/match-room';
@@ -424,6 +424,20 @@ export function V3LiveRuntimeTable({
     playerId?: string;
   } | null>(null);
   const traceTimerRef = useRef<number | null>(null);
+  const handleTraceLocate = useCallback((target: { locationId?: string; playerId?: string }) => {
+    setTraceHighlight(target);
+    if (target.locationId) {
+      setSelectedBattlefieldId(target.locationId);
+      setRightCollapsed(false);
+    }
+    if (traceTimerRef.current !== null) {
+      window.clearTimeout(traceTimerRef.current);
+    }
+    traceTimerRef.current = window.setTimeout(() => {
+      setTraceHighlight(null);
+      traceTimerRef.current = null;
+    }, 1450);
+  }, []);
   const [inspectedCard, setInspectedCard] = useState<InspectableCard | null>(null);
   const [deckModalOpen, setDeckModalOpen] = useState<boolean>(false);
   const [specialDeckModalOpen, setSpecialDeckModalOpen] = useState<boolean>(false);
@@ -1609,12 +1623,21 @@ export function V3LiveRuntimeTable({
     return null;
   }, [isRemoteMode, isSoloMode, projection.seats, revision, room.session]);
 
-  const locationLabelById = new Map(fixture?.locations.map((loc) => [loc.id, loc.name]));
-  const playerLabelById = new Map(
+  const locationLabelById = useMemo(() => new Map(fixture?.locations.map((loc) => [loc.id, loc.name])), [fixture]);
+  const playerLabelById = useMemo(() => new Map(
     fixture?.players.map((pl) => [pl.id, pl.isSelf ? `${pl.masterName}（你）` : `P${pl.seat} ${pl.masterName}`]),
-  );
-  const journalHistory = useJournalHistory(visualScope, projection.match ?? undefined,
-    vm && fixture ? {cardsById:vm.cardsById,playerLabelById,locationLabelById} : undefined);
+  ), [fixture]);
+  const journalContext = useMemo(() => vm && fixture
+    ? { cardsById: vm.cardsById, playerLabelById, locationLabelById } : undefined,
+  [vm, fixture, playerLabelById, locationLabelById]);
+  const journalHistory = useJournalHistory(visualScope, projection.match ?? undefined, journalContext);
+  const f06aTraceableLogs = useMemo(() => journalHistory?.rows ?? (vm && journalContext
+    ? adaptTraceableLogs({ rawLogs: vm.logs, ...journalContext }) : []), [journalHistory, vm, journalContext]);
+  const f06aPassiveLogs = useMemo(() => f06aTraceableLogs.filter(entry => entry.type === 'passive_triggered'), [f06aTraceableLogs]);
+  const recentEffects = useMemo(() => journalContext
+    ? recentJournalEffects(fixture?.recentVisualEvents ?? [], journalContext,
+      new Set(f06aTraceableLogs.flatMap(row => row.settledNodes ?? [])))
+    : [], [fixture, journalContext, f06aTraceableLogs]);
   if (!fixture || !vm || !routed) return null;
   const { selfPlayer, partitionedResiduals, owners } = routed;
   const responseWindow = owners.windows.find(w => w.kind === 'response');
@@ -1810,17 +1833,6 @@ export function V3LiveRuntimeTable({
     cardsById: vm.cardsById,
     playersById,
   });
-  const f06aTraceableLogs = journalHistory ?? adaptTraceableLogs({
-    rawLogs: projection.match?.logs ?? vm.logs,
-    match: projection.match ?? undefined,
-    cardsById: vm.cardsById,
-    playerLabelById,
-    locationLabelById,
-  });
-  const recentEffects=recentJournalEffects(fixture.recentVisualEvents ?? [], {
-    cardsById: vm.cardsById, playerLabelById, locationLabelById,
-  },new Set(f06aTraceableLogs.flatMap(r=>r.settledNodes ?? [])));
-  const f06aPassiveLogs = f06aTraceableLogs.filter(entry => entry.type === 'passive_triggered');
   const f06aRoundSummaries = buildRoundSummaries({
     currentRound: vm.round,
     battles: f06aBattleRecords,
@@ -1838,21 +1850,6 @@ export function V3LiveRuntimeTable({
       winners.length > 0 ? `R${rec.round} · 胜：${winners.join('、')}` : `R${rec.round} · 已结算`,
     );
   }
-
-  const handleTraceLocate = (target: { locationId?: string; playerId?: string }) => {
-    setTraceHighlight(target);
-    if (target.locationId) {
-      setSelectedBattlefieldId(target.locationId);
-      setRightCollapsed(false);
-    }
-    if (traceTimerRef.current !== null) {
-      window.clearTimeout(traceTimerRef.current);
-    }
-    traceTimerRef.current = window.setTimeout(() => {
-      setTraceHighlight(null);
-      traceTimerRef.current = null;
-    }, 1450);
-  };
 
   const selectedBattlefieldModel: F06ACombatSpotlightModel | null = (() => {
     if (!selectedBattlefieldId) return null;
@@ -2344,90 +2341,96 @@ export function V3LiveRuntimeTable({
 
       {/* 2. Center 4-Location Real Board (Deploy / Move Directly on Map!) */}
       <main className="v3-battlefield-stage" aria-label="真实对局中央战场">
-        {vm.situation && !isHiddenSecretCard(vm.situation.card) && <SituationEffectBar card={vm.situation.card} effects={vm.situation.effects} onInspect={setInspectedCard}/>}
-        <V3GlobalResidualStrip
-          cards={partitionedResiduals.globalResiduals}
-          availableActions={owners.residual}
-          registerTacticControl={registerTacticControl}
-          onInspect={(rc) => setInspectedCard(rc)}
-          onExecuteAction={(action) => dispatchCommand(action)}
-        />
-        {(vpNoticeBanner || shieldNoticeBanner || defeatNoticeBanner || showOutcomeBar) && (
-          <div className="v3-broadcast-strip" aria-label="战果、护盾与结算播报条">
-            {shieldNoticeBanner && (
-              <div className="v3-broadcast-pill is-shield">
-                <span>{shieldNoticeBanner}</span>
-                <button
-                  type="button"
-                  className="v3-broadcast-close"
-                  onClick={() => setShieldNoticeBanner(null)}
-                  aria-label="关闭护盾提示"
-                >
-                  ✕
-                </button>
-              </div>
-            )}
-            {defeatNoticeBanner && (
-              <div className="v3-broadcast-pill is-defeat">
-                <span>{defeatNoticeBanner}</span>
-                <button
-                  type="button"
-                  className="v3-broadcast-close"
-                  onClick={() => setDefeatNoticeBanner(null)}
-                  aria-label="关闭败北提示"
-                >
-                  ✕
-                </button>
-              </div>
-            )}
-            {vpNoticeBanner && (
-              <div className="v3-broadcast-pill is-vp">
-                <span>🏆 {vpNoticeBanner}</span>
-                <button
-                  type="button"
-                  className="v3-broadcast-close"
-                  onClick={() => setVpNoticeBanner(null)}
-                  aria-label="关闭战果提示"
-                >
-                  ✕
-                </button>
-              </div>
-            )}
-            {showOutcomeBar && (
-              <div className="v3-broadcast-pill is-settlement">
-                <span>⚔ {outcomeLogs.slice(-2).map((l) => l.message).join(' ｜ ')}</span>
-                <button
-                  type="button"
-                  className="v3-broadcast-close"
-                  onClick={() => setDismissedOutcomeRound(vm.round)}
-                  aria-label="收起本回合战果播报"
-                >
-                  ✕
-                </button>
-              </div>
-            )}
+        <div className="v3-stage-status">
+          <div>
+            {vm.situation && !isHiddenSecretCard(vm.situation.card) && <SituationEffectBar card={vm.situation.card} effects={vm.situation.effects} onInspect={setInspectedCard}/>}
           </div>
-        )}
-        <TableOutcomes viewerPlayerId={viewer} outcomes={outcomes} cards={vm.cardsById} players={playerLabelById} locations={locationLabelById} />
-        <TableEffectCues viewerPlayerId={viewer} key={'effect-cues:' + panelScope} outcomes={outcomes} cards={vm.cardsById} speed={reduceMotion ? 0 : vfxSpeed} />
-        <TableChain viewerPlayerId={viewer} key={'resolution-chain:' + panelScope}
-          chain={fixture.activeChain} cards={vm.cardsById}
-          records={[]}
-          windowInfo={primaryTargetWindow ?? responseWindow}
-          source={responseSourceCardId ? vm.cardsById.get(responseSourceCardId) : f06aPendingModel?.sourceCard}
-          waiting={projection.status === 'ended' ? undefined : projection.match?.view.waitingLabel}
-          response={Boolean(responseWindow)}
-          decisionRibbon={Boolean(f06aPendingModel)}
-          selected={primaryTargetWindow ? selectedTargetsByWindow[primaryTargetWindow.id] ?? [] : []}
-          speed={reduceMotion ? 0 : vfxSpeed} inspect={setInspectedCard} />
-        {f06aPendingModel && (
-          <V3PendingDecisionBar
-            model={f06aPendingModel}
-            showSource={!fixture.activeChain?.nodes.length}
-            onInspectCard={(card) => setInspectedCard(card)}
-            onFocusPanel={openDecision}
-          />
-        )}
+          <div className="v3-stage-messages">
+            {f06aPendingModel && (
+              <V3PendingDecisionBar
+                model={f06aPendingModel}
+                showSource={!fixture.activeChain?.nodes.length}
+                onInspectCard={(card) => setInspectedCard(card)}
+                onFocusPanel={openDecision}
+              />
+            )}
+            <V3GlobalResidualStrip
+              cards={partitionedResiduals.globalResiduals}
+              availableActions={owners.residual}
+              registerTacticControl={registerTacticControl}
+              onInspect={(rc) => setInspectedCard(rc)}
+              onExecuteAction={(action) => dispatchCommand(action)}
+            />
+            {(vpNoticeBanner || shieldNoticeBanner || defeatNoticeBanner || showOutcomeBar) && (
+              <div className="v3-broadcast-strip" aria-label="战果、护盾与结算播报条">
+                {shieldNoticeBanner && (
+                  <div className="v3-broadcast-pill is-shield">
+                    <span>{shieldNoticeBanner}</span>
+                    <button
+                      type="button"
+                      className="v3-broadcast-close"
+                      onClick={() => setShieldNoticeBanner(null)}
+                      aria-label="关闭护盾提示"
+                    >
+                      ✕
+                    </button>
+                  </div>
+                )}
+                {defeatNoticeBanner && (
+                  <div className="v3-broadcast-pill is-defeat">
+                    <span>{defeatNoticeBanner}</span>
+                    <button
+                      type="button"
+                      className="v3-broadcast-close"
+                      onClick={() => setDefeatNoticeBanner(null)}
+                      aria-label="关闭败北提示"
+                    >
+                      ✕
+                    </button>
+                  </div>
+                )}
+                {vpNoticeBanner && (
+                  <div className="v3-broadcast-pill is-vp">
+                    <span>🏆 {vpNoticeBanner}</span>
+                    <button
+                      type="button"
+                      className="v3-broadcast-close"
+                      onClick={() => setVpNoticeBanner(null)}
+                      aria-label="关闭战果提示"
+                    >
+                      ✕
+                    </button>
+                  </div>
+                )}
+                {showOutcomeBar && (
+                  <div className="v3-broadcast-pill is-settlement">
+                    <span>⚔ {outcomeLogs.slice(-2).map((l) => l.message).join(' ｜ ')}</span>
+                    <button
+                      type="button"
+                      className="v3-broadcast-close"
+                      onClick={() => setDismissedOutcomeRound(vm.round)}
+                      aria-label="收起本回合战果播报"
+                    >
+                      ✕
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+            <TableOutcomes viewerPlayerId={viewer} outcomes={outcomes} cards={vm.cardsById} players={playerLabelById} locations={locationLabelById} />
+            <TableEffectCues viewerPlayerId={viewer} key={'effect-cues:' + panelScope} outcomes={outcomes} cards={vm.cardsById} speed={reduceMotion ? 0 : vfxSpeed} />
+            <TableChain viewerPlayerId={viewer} key={'resolution-chain:' + panelScope}
+              chain={fixture.activeChain} cards={vm.cardsById}
+              records={[]}
+              windowInfo={primaryTargetWindow ?? responseWindow}
+              source={responseSourceCardId ? vm.cardsById.get(responseSourceCardId) : f06aPendingModel?.sourceCard}
+              waiting={projection.status === 'ended' ? undefined : projection.match?.view.waitingLabel}
+              response={Boolean(responseWindow)}
+              decisionRibbon={Boolean(f06aPendingModel)}
+              selected={primaryTargetWindow ? selectedTargetsByWindow[primaryTargetWindow.id] ?? [] : []}
+              speed={reduceMotion ? 0 : vfxSpeed} inspect={setInspectedCard} />
+          </div>
+        </div>
         {(() => {
             const canonicalOrder = ['magic_workshop', 'miyama_town', 'shinto', 'recon'];
             const orderedLocations = [...vm.locations].sort((a, b) => {
@@ -2932,13 +2935,14 @@ export function V3LiveRuntimeTable({
                 </>
               ) : (
                 <V3ActionLogTrace
+                  key={JSON.stringify([visualScope, journalHistory?.generation])}
                   logs={f06aTraceableLogs}
                   passiveLogs={f06aPassiveLogs}
                   recentEffects={recentEffects}
                   battleRecords={f06aBattleRecords}
                   roundSummaries={f06aRoundSummaries}
                   freshLogIds={freshLogIds}
-                  onInspectCard={(card) => setInspectedCard(card)}
+                  onInspectCard={setInspectedCard}
                   onTraceLocate={handleTraceLocate}
                 />
               )}
@@ -3466,7 +3470,8 @@ export function V3LiveRuntimeTable({
                 {fixture.self.deck.remaining !== undefined && (
                   <span>牌库余量 {fixture.self.deck.remaining}</span>
                 )}
-                {fixture.self.deck.size !== undefined && <>
+                {fixture.self.deck.currentSize !== undefined && <span>当前构成 {fixture.self.deck.currentSize} 张</span>}
+                {(fixture.self.deck.currentEntries !== undefined || fixture.self.deck.entries.length > 0) && <>
                   <span>力量 {fixture.self.deck.attributeCounts.strength}</span>
                   <span>敏捷 {fixture.self.deck.attributeCounts.agility}</span>
                   <span>魔术 {fixture.self.deck.attributeCounts.magecraft}</span>
@@ -3474,12 +3479,14 @@ export function V3LiveRuntimeTable({
                 </>}
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8 }}>
+                {fixture.self.deck.currentEntries === undefined && fixture.self.deck.entries.length === 0 &&
+                  <span>当前牌组构成未提供。</span>}
                 {(fixture.self.deck.currentEntries ?? fixture.self.deck.entries).map(
                   (entry, idx) => {
                     const label = deckEntryLabel(entry);
                     return (
                       <div
-                        key={`${entry.cardId ?? entry.attribute}-${entry.printedValue ?? idx}`}
+                        key={`${entry.cardId ?? entry.label ?? entry.attribute}-${entry.printedValue ?? idx}`}
                         style={{
                           display: 'flex',
                           justifyContent: 'space-between',
