@@ -51,6 +51,12 @@ export function automaticJournalRows(log: MatchSessionLogEntry, ctx: JournalCont
       const place = knownRefs([change.to], ctx.locationLabelById)[0];
       if (place) row = {...identity,type:'automatic_deployment',category:'action',message:'进驻 '+place.label,locations:[place],
         locationId:place.id,locationLabel:place.label};
+    } else if (change.kind==='deck_rebuild') {
+      const n=change.count;
+      if (typeof n==='number' && Number.isSafeInteger(n) && n>0)
+        row={...identity,type:'automatic_deck_rebuild',category:'action',message:'重建牌库：'+n+' 张牌'};
+    } else if (change.kind==='identity' && change.identity==='red_vermilion') {
+      row={...identity,type:'automatic_identity',category:'ability',message:'转为红赤朱'};
     } else if (change.kind === 'draw' || change.kind === 'cleanup') {
       const n = change.count;
       if (typeof n === 'number' && Number.isSafeInteger(n) && n > 0) {

@@ -209,9 +209,19 @@ export function resolveAkashaVessel(s: GameState,id: string,onRemove: (instanceI
   const p=owned(s,id),r=s.abilityRuntime;
   if(!p||!r||!akashaVesselDue(s,id))return;
   const bag=flagBag(s,id),previous=bag[HOLDER];
-  const points=Number(bag[SCORED])+r.events.slice(Number(bag[AUDIT])).reduce((sum,e)=>
-    e.playerId===id && (e.type==='victory_points_adjusted' || e.type==='vp_adjusted') && nonNegative(e.delta)
-       ? sum+e.delta : sum,0);
+  const points=Number(bag[SCORED])+r.events.slice(Number(bag[AUDIT])).reduce((sum,e)=>{
+    if (e.playerId!==id || !nonNegative(e.delta)) return sum;
+    if (e.type==='victory_points_adjusted' || e.type==='vp_adjusted') return sum+e.delta;
+    // The ordinary victory seal is a real gain not included in base scoring.
+    // Read its typed proof, not a raw command or a net balance difference.
+    if (e.type==='command_spell_victory_reward' && e.resource==='victory_points' && e.controllerId===id &&
+        e.abilityId==='command-spell.power-victory' && e.details?.vpSemantic==='ability' &&
+        typeof e.before==='number' && typeof e.after==='number' && e.after-e.before===e.delta) {
+      const retained=e.details.vpVisibleDelta===undefined ? e.delta : Number(e.details.vpVisibleDelta);
+      if (nonNegative(retained) && retained<=e.delta) return sum+retained;
+    }
+    return sum;
+  },0);
   const adjusted=previous===1?points*2:previous===2?Math.ceil(points/2):points;
   const current=adjusted<=5?1:adjusted<=10?2:3;
   if(current===previous){

@@ -6,7 +6,8 @@ export type AutomaticStage = 'situation' | 'deployment' | 'preparation' | 'battl
 export type AutomaticResource = 'mana' | 'vp' | 'command_seals' | 'power';
 export type AutomaticChange =
   | { kind:'resource'; resource:AutomaticResource; before:number; after:number; delta:number }
-  | { kind:'draw'|'cleanup'; count:number }
+  | { kind:'draw'|'cleanup'|'deck_rebuild'; count:number }
+  | { kind:'identity'; identity:'red_vermilion' }
   | { kind:'deployment'; to:string; from?:string }
   | { kind:'elimination'; before:string; after:string }
   | { kind:'defeat'; locationId:string };
@@ -46,8 +47,12 @@ export function projectAutomaticFacts(entries:unknown, viewerId:string, receiptI
         if (!['mana','vp','power','command_seals'].includes(c.resource) || !Number.isSafeInteger(c.before) ||
             !Number.isSafeInteger(c.after) || !Number.isSafeInteger(c.delta) || !c.delta || c.after-c.before!==c.delta) return [];
         change={kind:c.kind,resource:c.resource,before:c.before,after:c.after,delta:c.delta}; break;
+      case 'identity':
+        if (c.identity!=='red_vermilion') return [];
+        change={kind:'identity',identity:c.identity}; break;
       case 'draw':
       case 'cleanup':
+      case 'deck_rebuild':
         if (!Number.isSafeInteger(c.count) || c.count<=0) return [];
         change={kind:c.kind,count:c.count}; break;
       case 'deployment':
@@ -73,6 +78,25 @@ export function automaticAbilityReceipts(state:GameState, stage:AutomaticStage,
     // and their anonymous bookkeeping are published once, at the specific mutation boundary.
     if (!event.sourceCardId || !event.abilityId || !event.playerId ||
         event.type==='board_mana_granted' || event.type==='nitocris_event_buried') continue;
+    if (event.type==='exact_deck_rebuilt' && stage==='preparation' &&
+        event.abilityId==='caules-yggdmillennia.ascension.rebuild-deck' && event.movedCount===12 &&
+        (event.visibility===undefined || event.visibility==='public') &&
+        state.players.some(p=>p.id===event.playerId && p.masterCardId==='master.caules-yggdmillennia') &&
+        state.cards.some(c=>c.instanceId===event.sourceCardId && c.ownerPlayerId===event.playerId &&
+          c.definitionId==='master.caules-yggdmillennia.skill.ascension')) {
+      // The actor and count are observable independently of the private deck.
+      receipts.push(automaticReceipt(stage,{kind:'rule',id:'exact_deck_rebuild'},event.playerId,{kind:'deck_rebuild',count:12}));
+      continue;
+    }
+    if (event.type==='akiha_red_vermilion_transformed' && stage==='cleanup' && event.abilityId==='akiha.s2.transform' &&
+        (event.visibility===undefined || event.visibility==='public') &&
+        state.cards.some(c=>c.instanceId===event.sourceCardId && c.ownerPlayerId===event.playerId &&
+          c.definitionId==='master.akiha.skill.s2' && c.visibility.scope==='public' &&
+          state.abilityRuntime?.cardState[c.instanceId]?.faceDown!==true)) {
+      receipts.push(automaticReceipt(stage,{kind:'ability',id:event.sourceCardId,abilityId:event.abilityId},
+        event.playerId,{kind:'identity',identity:'red_vermilion'}));
+      continue;
+    }
     const effect=committedResourceEffect(event);
     const power=committedRoundPowerEffect(event);
     const defeat=committedEffectDefeat(state,event);
