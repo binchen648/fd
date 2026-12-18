@@ -70,9 +70,37 @@ export function projectAutomaticFacts(entries:unknown, viewerId:string, receiptI
   });
 }
 
+const EVENT_RESOURCE_PRODUCERS = {
+  'event.moon_holy_grail.merged_vortex.entry_power': ['event.moon_holy_grail.merged_vortex','neutral_event_move_power_added','power'],
+  'event.midsummer.idle_rest.still_dark_play_mana': ['event.midsummer.idle_rest','mana_adjusted','mana'],
+} as const;
+
+/** Same public event receipt for committed command and automatic boundaries. */
+export function automaticEventReceipts(state:GameState,stage:AutomaticStage,events:readonly SafeEvent[]):AutomaticReceipt[] {
+  const receipts:AutomaticReceipt[]=[];
+  for (const event of events) {
+    const {abilityId,sourceCardId,playerId}=event;
+    if (!abilityId || !sourceCardId || !playerId ||
+        (event.visibility!==undefined && event.visibility!=='public') ||
+        !Object.prototype.hasOwnProperty.call(EVENT_RESOURCE_PRODUCERS,abilityId)) continue;
+    const [definitionId,type,resource]=EVENT_RESOURCE_PRODUCERS[abilityId as keyof typeof EVENT_RESOURCE_PRODUCERS];
+    const rule=state.abilityRuntime?.pack.eventRules?.[definitionId];
+    if (event.type!==type || rule?.mode!=='automatic' || rule.cardType!=='event' ||
+        !state.eventPlacements.some(p=>p.ruleInstanceId===sourceCardId && p.eventCardId===definitionId &&
+          p.visibility.scope==='public')) continue;
+    const proof=resource==='power' ? event.roundPower : event;
+    if (!proof || typeof proof.before!=='number' || typeof proof.after!=='number' ||
+        proof.after<=proof.before || proof.after-proof.before!==event.delta ||
+        (resource==='mana' && event.resource!=='mana')) continue;
+    const receipt=automaticResource(stage,{kind:'event',id:sourceCardId,name:rule.name,abilityId},
+      playerId,resource,proof.before,proof.after);
+    if (receipt) receipts.push(receipt);
+  }
+  return receipts;
+}
 export function automaticAbilityReceipts(state:GameState, stage:AutomaticStage,
   events:readonly SafeEvent[]):AutomaticReceipt[] {
-  const receipts:AutomaticReceipt[]=[];
+  const receipts=automaticEventReceipts(state,stage,events);
   for (const event of events) {
     // Unattributed generic balance and terrain ledgers are internal. Direct board transactions
     // and their anonymous bookkeeping are published once, at the specific mutation boundary.

@@ -15,7 +15,7 @@ import { neutralActionPhaseManaAmount, neutralFirstEntryManaAmount } from './loa
 import { canRetainCoreBasic, coreEventRetainedAt, installCoreRetention, removeCoreRetention } from './event-core-retention';
 import { WITCH_RANK_EVENT, witchRankBattleManaGrants } from './event-witch-rank';
 import { SUPERIOR_FIREPOWER, SUPERIOR_COPY, superiorFirepowerTargetIds, createSuperiorFirepowerCopy } from './superior-firepower';
-import { ANGEL_HEART, ANGEL_GRANT, IDLE_REST, CORE_INTRUSION, CORE_RETAIN, LAST_LAUGH, LAST_REWARD, LAST_SHUFFLE, LAST_DISCARD, BLUE_MAGIC, BLUE_MAGIC_REWARD, activeExactEvents } from './event-reward-routing';
+import { ANGEL_HEART, ANGEL_GRANT, IDLE_REST, IDLE_REST_MANA, CORE_INTRUSION, CORE_RETAIN, LAST_LAUGH, LAST_REWARD, LAST_SHUFFLE, LAST_DISCARD, BLUE_MAGIC, BLUE_MAGIC_REWARD, activeExactEvents } from './event-reward-routing';
 import { WITCH_EVENT_UPGRADE, witchEventUseKey, witchPaidPowerSpec, dropWitchEventBoost, commitWitchEventBoost, pruneWitchEventBoosts } from './witch-paid-event-power';
 import { ATTACK_ENTRY_RECEIPT_PREFIX, recordAttackEntry } from './attack-entry-facts';
 import { settleTerrainUpkeep } from './unclaimed-terrain-upkeep-capability';
@@ -20614,8 +20614,11 @@ function settleIdleRestBattleMana(s:GameState,e:AbilityEvent):void {
         s.cards.some(c=>c.instanceId===f.instanceId&&c.definitionId===f.definitionId&&c.zone==='attack_area'&&
           c.controllerPlayerId===id&&r.cardState[c.instanceId]?.faceDown===true)).map(f=>f.instanceId)).size;
       r.abilityUsage[key]=s.round.roundNumber;
-      grantMana(s,id,count+1,{source:'event',sourceCardId:placement.ruleInstanceId!});
+      const gain=grantMana(s,id,count+1,{source:'event',sourceCardId:placement.ruleInstanceId!});
       // Only the payout is public; no selected card identities are emitted.
+      if (gain.actualAmount) notifyManaAdjusted(s,id,gain.before,gain.after,{
+        sourceCardId:placement.ruleInstanceId!,abilityId:IDLE_REST_MANA,requestedDelta:count+1,
+      });
     }
   }
 }

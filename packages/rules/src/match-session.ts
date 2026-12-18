@@ -1,5 +1,5 @@
 import { committedEffectDefeat, committedResourceEffect, committedRoundPowerEffect } from './projection/committed-resource-effect';
-import { automaticAbilityReceipts, automaticReceipt, automaticResource, projectAutomaticFacts,
+import { automaticAbilityReceipts, automaticEventReceipts, automaticReceipt, automaticResource, projectAutomaticFacts,
   type AutomaticReceipt, type AutomaticStage } from './projection/automatic-settlement';
 import { committedPublicP05SelfClose, committedPublicVolunteerSkillClose } from './projection/committed-card-close';
 import { isPrivateTableFieldChoice, ownerTableJournal, publicTableJournal } from './projection/table-journal';
@@ -3364,6 +3364,8 @@ export class MatchSession {
       const journal = privateFieldSelection ? [] : publicTableJournal(this.state, playerId, command, committedEvents, chainPreSnapshot,
         chainOutcome?.terminalNodes ?? [], !!(ascensionCommand || privateInteractionMutation || hiddenChainSource));
       if (journal.length) committedLog.tableJournal = journal;
+      const boardReceipts=automaticEventReceipts(this.state,this.state.round.activePhase==='battle'?'battle':'action',committedEvents);
+      if (boardReceipts.length) committedLog.automaticReceipts=boardReceipts;
       const privateFieldContext=privateFieldSelection&&owningDecision?.controllerId===playerId ? owningDecision.context : undefined;
       const privateJournal = ownerTableJournal(this.state,playerId,committedEvents,privateFieldContext &&
         {source:privateFieldContext.sourceCardId,ability:privateFieldContext.abilityId});
