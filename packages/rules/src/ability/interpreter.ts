@@ -7879,12 +7879,14 @@ export function getLegalActions(s: GameState, playerId: string): LegalAction[] {
       const interaction = classifyAbilityInteraction(a);
       if (interaction.kind !== 'phase_activation' || effectiveActivationPhase(s, c.instanceId, a) !== phase(s) ||
           (s.round.prioritySeat !== p.seat && !approvedAdvanceGroup(a)) || !canActivate(s, c.instanceId, a)) continue;
-      const costs = a.cost.filter(x => x.type === 'pay_mana' && node(x.amount).var).map(x => {
+      const costs = a.cost.filter(x => node(x.amount).var && (x.type === 'pay_mana' ||
+        (x.type === 'pay_victory_points' && fixedResourceCosts([x]) !== undefined))).map(x => {
         const amount=node(x.amount);
         const printedMordredMax = c.definitionId==='servant.mordred.skill.sc-mordred-2' &&
           a.id==='servant.mordred.skill.sc-mordred-2.mana-burst' && amount.var==='X' &&
           nodes(amount.constraints).some(c=>c.type==='integer' && c.min===0 && c.max===10);
-        return {name:str(amount.var),min:0,max:printedMordredMax ? Math.min(p.mana,10) : p.mana};
+        const balance = x.type === 'pay_victory_points' ? p.vp : p.mana;
+        return {name:str(amount.var),min:0,max:printedMordredMax ? Math.min(balance,10) : Math.max(0,balance)};
       });
       result.push({ type: 'activate_ability', cardInstanceId: c.instanceId, abilityId: a.id, ...(costs.length ? { variableCosts: costs } : {}) });
     }

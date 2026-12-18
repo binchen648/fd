@@ -822,6 +822,17 @@ describe('P0-A · one submission owner per projected command', () => {
     expect(send.mock.calls[0]![0].backendCommand).toMatchObject({ abilityId: '次项', variables: { X: 3 } });
   });
 
+  it('submits an explicit X=0 when Caules has no VP to spend', () => {
+    const charge = action({ type: 'activate_ability', cardInstanceId: 'skill',
+      abilityId: 'caules.s2.recharge', variableCosts: [{ name: 'X', min: 0, max: 0 }] }, '充电');
+    const send = vi.fn();
+    renderPanel(routeTableActions({ ...base, actions: [charge] }), send);
+    expect(screen.getByRole('spinbutton')).toHaveValue(0);
+    fireEvent.click(screen.getByRole('button', { name: /充电/ }));
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send.mock.calls[0]![0].backendCommand).toMatchObject({ abilityId: 'caules.s2.recharge', variables: { X: 0 } });
+  });
+
   it('submits an explicit empty selection once, never an inferred decline', () => {
     const choose = action({ type: 'choose_target', decisionId: 'd', selectedIds: [] }, '确认选择');
     const target: ClientInteractionWindow = { id: 'd', title: '选牌', kind: 'target', controllerId: 'p1',
