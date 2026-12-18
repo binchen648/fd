@@ -1,19 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import { createMatchSession } from '../../src/match-session';
 import { afterKiritsuguSetup } from '../../src/__tests__/kiritsugu-fixture-opening';
-import { projectAbilityState } from '../../src/ability/interpreter';
+import { initializeActionTurns, projectAbilityState } from '../../src/ability/interpreter';
+import { activate, active, finishOpening } from '../acceptance/seven-roster-test-helpers';
 import { applyTimedGlobalResourceSuppression, installRulerSealMovementLock } from '../../src/core/rule-overrides';
 import { installStatus } from '../../src/ability/status';
 import { USE_CATEGORY_RULE, USE_STANCE } from '../../src/ability/skill-copy-stance';
 
 const SEATS = ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7'];
 
-function makeSession(startingServantIds: string[]) {
+function makeSession(startingServantIds: string[], playOpening = false) {
   const m = afterKiritsuguSetup(createMatchSession({
     seed: 20261213,
     humanPlayerIds: SEATS,
     startingServantIds,
   }));
+  if (playOpening) finishOpening(m);
   const s = m.state;
   s.round = { roundNumber: 2, activePhase: 'action', prioritySeat: 1, startingSeat: 1 };
   for (const p of s.players) {
@@ -123,10 +125,10 @@ describe('P0 player-active-effects Buff/Debuff bar projections', () => {
   });
 
   it('A-class: Sitonai global suppression, Benkei category ban, and Sasaki silence project exact Chinese debuffs', () => {
-    const { s } = makeSession([
+    const { m, s } = makeSession([
       'servant.sitonai', 'servant.benkei', 'servant.sasaki', 'servant.saber',
       'servant.gil', 'servant.jeanne', 'servant.cu',
-    ]);
+    ], true);
     const benkei = s.players.find((p) => p.servantCardId === 'servant.benkei')!;
     const sasaki = s.players.find((p) => p.servantCardId === 'servant.sasaki')!;
     const victim = s.players.find((p) => p.servantCardId === 'servant.saber')!;
@@ -156,20 +158,13 @@ describe('P0 player-active-effects Buff/Debuff bar projections', () => {
     });
 
     const sasakiCard = s.cards.find((c) => c.controllerPlayerId === sasaki.id && c.definitionId === 'servant.sasaki.skill.sc-sasaki-2')!;
-    s.abilityRuntime!.ongoingEffects.push({
-      id: 'sasaki-silence',
-      sourceCardId: sasakiCard.instanceId,
-      abilityId: 'sc-sasaki-2.same-battlefield-silence',
-      controllerId: sasaki.id,
-      starts: 'immediate',
-      duration: 'this_round',
-      startRound: 2,
-      expiresAtRound: 3,
-      cleanup: 'expire_after_duration',
-      publicZones: [],
-      sourceMustRemainActive: false,
-      ruleModifiers: [],
-    });
+    // Exercise the same validated declaration as a real turn, rather than
+    // giving an inactive skill a synthetic ongoing-effect receipt.
+    s.round.prioritySeat = sasaki.seat;
+    initializeActionTurns(s);
+    expect(tokensOf(s, victim.id).some((t) => t.id === 'aura.sasaki.silence')).toBe(false);
+    active(m, sasakiCard.instanceId);
+    activate(m, sasaki.id, sasakiCard.instanceId, 'sc-sasaki-2.same-battlefield-silence');
 
     const victimTokens = tokensOf(s, victim.id);
     expect(victimTokens).toContainEqual(expect.objectContaining({ id: 'aura.sitonai.forbid_draw', labelZh: '禁止抽牌', tone: 'debuff' }));

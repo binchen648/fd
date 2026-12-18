@@ -1,7 +1,8 @@
-import { referenceSevenMasters, referenceSevenServants } from './seven-roster-test-helpers';
+import { isInteraction, routeSevenSeatDecision, referenceSevenMasters, referenceSevenServants } from './seven-roster-test-helpers';
 import { describe, expect, it } from 'vitest';
 import { createMatchRoomHub } from '../../src/match-room-hub';
 import { chooseFullMatchDecision } from '../../../../e2e/support/full-seven-player-driver';
+import type { MatchRoomProjection } from '../../src/match-room';
 import type { AbilityCommand } from '../../src/ability/types';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -22,14 +23,23 @@ describe('A-ACCEPT-06 complete seven-player integration baseline', () => {
     const issued: Array<{ round: number; phase: string; playerId: string; command?: AbilityCommand }> = [];
     const abilityIds = new Set<string>();
     let restores = 0;
+    let previous: MatchRoomProjection | undefined;
     for (let step = 0; step < 1600; step++) {
       // Yield between commands so Vitest can acknowledge worker RPC updates.
       await setImmediate();
-      const projections = Array.from({ length: 7 }, (_, i) => hub.project(roomId, `seat-${i + 1}`));
-      const first = projections[0]!.match!;
+      const project = (clientId: string) => previous?.viewer.clientId === clientId
+        ? previous : hub.project(roomId, clientId);
+      const firstProjection = project('seat-1');
+      const first = firstProjection.match!;
       if (first.outcome) break;
       expect(first.directives.filter(d => d.status === 'pending'), JSON.stringify(issued.slice(-5))).toEqual([]);
-      let { projection, command } = chooseFullMatchDecision(projections);
+      let { projection, command } = routeSevenSeatDecision(hub.getRoom(roomId).session!, firstProjection, project, previous);
+      if (step === 0 || (restores === 0 && projection.match!.view.legalActions.some(isInteraction))) {
+        const seats = [...firstProjection.seats].sort((a, b) => a.seat - b.seat);
+        const reference = chooseFullMatchDecision(seats.map(seat => project(seat.clientId!)));
+        expect(projection.viewer.clientId).toBe(reference.projection.viewer.clientId);
+        expect(command).toEqual(reference.command);
+      }
       const actions = projection.match!.view.legalActions;
       const decision = actions.find(a => a.type === 'choose_target');
       const response = actions.find(a => a.type === 'resolve_response');
@@ -73,11 +83,13 @@ describe('A-ACCEPT-06 complete seven-player integration baseline', () => {
         commands: issued,
       }, null, 2));
       expect(result.result.ok, JSON.stringify({ ...entry, rejection: result.result.rejection, previous: issued.slice(-4) })).toBe(true);
+      previous = result.projection;
       if (command && 'abilityId' in command) abilityIds.add(command.abilityId);
       if (command?.type === 'choose_target' && restores === 0) {
         const room = hub.getRoom(roomId);
         const snapshot = room.serializeRoom();
         hub.restoreRoom(roomId, snapshot);
+        previous = undefined;
         restores++;
       }
     }

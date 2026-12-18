@@ -3219,6 +3219,14 @@ export class MatchSession {
     return this.projectAbilityView(playerId);
   }
 
+  /** Only the pending owner can respond, except during simultaneous Tezcat choices.
+   * Confirm eligibility through the same filtered view used by the room. */
+  hasProjectedInteraction(playerId: string): boolean {
+    if (!tezcatS2Mode(this.state)?.collection && this.pendingInteractionOwnerId() !== playerId) return false;
+    return this.getPlayerView(playerId).legalActions.some(action =>
+      action.type === 'choose_target' || action.type === 'decline_this_window' || action.type === 'resolve_response');
+  }
+
   getState(): GameState {
     return structuredClone(this.state);
   }
