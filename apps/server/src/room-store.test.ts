@@ -1,13 +1,15 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import type { RoomHttpResponse } from '@fd/rules';
+import { createMatchRoomHub, type RoomHttpResponse } from '@fd/rules';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { request as httpRequest } from 'node:http';
 import { createCipheriv, randomBytes } from 'node:crypto';
+import { gzipSync } from 'node:zlib';
 import { WebSocket } from 'ws';
 import { createMatchServer, type MatchServerHandle } from './match-server';
 import { RoomStore } from './room-store';
+import { decodeStoredRooms, encodeStoredRooms, type StoredRooms } from './room-store-codec';
 
 const directories: string[] = [];
 const servers: MatchServerHandle[] = [];
@@ -248,4 +250,81 @@ it('does not acknowledge failed saves and blocks later mutations until restart f
   const recovered = start(file); await recovered.listen();
   expect(recovered.hub.project('restart', 'host').clients.map(c => c.id)).toEqual(['host']);
   expect(recovered.hub.getRoom('restart').getIssuedCredential('host')).toBe(host.reconnectToken);
+});
+
+
+it('round-trips exact signed bytes and only references unchanged same-room replay packs', () => {
+  const hub = createMatchRoomHub();
+  for (const roomId of ['pack-a', 'pack-b']) {
+    hub.createRoom({ roomId, hostClientId: 'pack-host', seed: roomId === 'pack-a' ? 20260904 : 20260907 });
+    hub.selectSeat(roomId, 'pack-host', 1);
+    hub.startMatch(roomId, 'pack-host');
+  }
+  const snapshot = hub.serialize(false);
+  const stored: StoredRooms = { version: 1, snapshot, contexts: snapshot.rooms.map(room =>
+    [room.roomId, hub.getRoom(room.roomId).getPersistenceContext()]) };
+  const before = JSON.stringify(stored);
+  const compact = encodeStoredRooms(stored);
+  const wire = JSON.parse(compact);
+  expect(wire.version).toBe(2);
+  expect(wire.replayPackRefs.map((entry: [string, number[]]) => entry[0])).toEqual(['pack-a', 'pack-b']);
+  expect(JSON.stringify(decodeStoredRooms(compact))).toBe(before);
+  expect(JSON.stringify(stored)).toBe(before);
+  expect(compact.length).toBeLessThan(before.length);
+  expect(JSON.stringify(decodeStoredRooms(before))).toBe(before);
+  wire.replayPackRefs[0][1].push(wire.replayPackRefs[0][1][0]);
+  expect(() => decodeStoredRooms(JSON.stringify(wire))).toThrow('Invalid durable replay pack index');
+
+  // A prior hot-swapped pack is retained by value instead of borrowing the
+  // current pack. The codec does not decide if that state is legal on restore.
+  const altered = structuredClone(stored);
+  const runtime = altered.snapshot.rooms[0]!.session!.replaySnapshots[0]!.state.abilityRuntime!;
+  runtime.pack = { ...runtime.pack, cards: Object.fromEntries(Object.entries(runtime.pack.cards).slice(1)) };
+  const encoded = encodeStoredRooms(altered);
+  const rehydrated = decodeStoredRooms(encoded);
+  expect(rehydrated.snapshot.rooms[0]!.session!.replaySnapshots[0]!.state.abilityRuntime!.pack.cards).toEqual(runtime.pack.cards);
+  expect(JSON.stringify(rehydrated)).toBe(JSON.stringify(altered));
+});
+
+it('reads pre-optimization compressed storage with full signed replay history', async () => {
+  const file = stateFile();
+  const server = start(file);
+  await server.listen();
+  const { hub } = server;
+  const roomId = 'restart';
+  hub.createRoom({ roomId, hostClientId: 'host', seed: 20260907 });
+  hub.selectSeat(roomId, 'host', 1);
+  hub.startMatch(roomId, 'host');
+  const room = hub.getRoom(roomId);
+  const credential = room.getIssuedCredential('host');
+  const before = hub.serialize(false);
+  const contexts = [[roomId, room.getPersistenceContext()]];
+  const iv = randomBytes(12);
+  const cipher = createCipheriv('aes-256-gcm', readFileSync(file + '.key'), iv);
+  cipher.setAAD(Buffer.from('fd-room-store-v2'));
+  const data = Buffer.concat([cipher.update(gzipSync(JSON.stringify({ version: 1, snapshot: before, contexts }), { level: 1 })), cipher.final()]);
+  writeFileSync(file, JSON.stringify({ version: 2, iv: iv.toString('base64'), tag: cipher.getAuthTag().toString('base64'), data: data.toString('base64') }));
+  await server.close(); servers.splice(servers.indexOf(server), 1);
+  const recovered = start(file);
+  await recovered.listen();
+  const nextRoom = recovered.hub.getRoom(roomId);
+  expect(nextRoom.getIssuedCredential('host')).toBe(credential);
+  expect(nextRoom.session!.replay).toEqual(room.session!.replay);
+  expect(nextRoom.session!.replaySnapshots).toEqual(room.session!.replaySnapshots);
+});
+it('sends sync only to its viewer without rewriting the durable state', async () => {
+  const file = stateFile(); const server = start(file); const port = await server.listen();
+  const host = await post(port, '/rooms', { roomId: 'restart', hostClientId: 'host' });
+  const guest = await post(port, '/rooms/restart/join', { clientId: 'watch', displayName: 'Watch', role: 'spectator' });
+  const h = await connect(port, host.clientId, host.reconnectToken);
+  const w = await connect(port, guest.clientId, guest.reconnectToken);
+  const peer = vi.fn(); h.ws.on('message', peer);
+  const save = vi.spyOn(RoomStore.prototype, 'save');
+  try {
+    w.ws.send(JSON.stringify({ type: 'client:request_projection', requestId: 'sync' }));
+    const result = await w.next(msg => msg.type === 'server:projection' && msg.requestId === 'sync');
+    expect(result.projection.viewer.clientId).toBe('watch');
+    expect(save).not.toHaveBeenCalled();
+    expect(peer).not.toHaveBeenCalled();
+  } finally { save.mockRestore(); h.ws.close(); w.ws.close(); }
 });
