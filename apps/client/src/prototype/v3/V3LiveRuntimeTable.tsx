@@ -3466,7 +3466,8 @@ export function V3LiveRuntimeTable({
                 {fixture.self.deck.remaining !== undefined && (
                   <span>牌库余量 {fixture.self.deck.remaining}</span>
                 )}
-                {fixture.self.deck.size !== undefined && <>
+                {fixture.self.deck.currentSize !== undefined && <span>当前构成 {fixture.self.deck.currentSize} 张</span>}
+                {(fixture.self.deck.currentEntries !== undefined || fixture.self.deck.entries.length > 0) && <>
                   <span>力量 {fixture.self.deck.attributeCounts.strength}</span>
                   <span>敏捷 {fixture.self.deck.attributeCounts.agility}</span>
                   <span>魔术 {fixture.self.deck.attributeCounts.magecraft}</span>
@@ -3474,12 +3475,14 @@ export function V3LiveRuntimeTable({
                 </>}
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8 }}>
+                {fixture.self.deck.currentEntries === undefined && fixture.self.deck.entries.length === 0 &&
+                  <span>当前牌组构成未提供。</span>}
                 {(fixture.self.deck.currentEntries ?? fixture.self.deck.entries).map(
                   (entry, idx) => {
                     const label = deckEntryLabel(entry);
                     return (
                       <div
-                        key={`${entry.cardId ?? entry.attribute}-${entry.printedValue ?? idx}`}
+                        key={`${entry.cardId ?? entry.label ?? entry.attribute}-${entry.printedValue ?? idx}`}
                         style={{
                           display: 'flex',
                           justifyContent: 'space-between',

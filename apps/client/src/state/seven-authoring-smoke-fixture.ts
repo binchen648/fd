@@ -1,3 +1,4 @@
+import { publicMasterRules } from './public-master-rules';
 import { attackIds, cardKeywords } from './table-projection';
 import { projectCurrentBoardEvents } from './current-event-placements';
 import { canShowGrantedAscension, reservedAscensionIdentity } from './ascension-access';
@@ -192,8 +193,10 @@ function inspectableFromRaw(
     visibility,
     rulesSummaryZh: [printedText || '规则说明待录入。', ...targetNotes].join('\n'),
     imageUrl: resolveCardImageUrl({ definitionId: compiledCard.id, cardType: compiledCard.cardType }),
-    cost: formatPrintedScalar(compiledCard.cardFace?.cost),
-    power: formatPrintedScalar(compiledCard.cardFace?.basePower, displayCard && 'printedValueExpression' in displayCard ? displayCard.printedValueExpression : undefined),
+    ...(compiledCard.cardType !== 'command_spell' ? {
+      cost: formatPrintedScalar(compiledCard.cardFace?.cost),
+      power: formatPrintedScalar(compiledCard.cardFace?.basePower, displayCard && 'printedValueExpression' in displayCard ? displayCard.printedValueExpression : undefined),
+    } : {}),
     effectTiming: compiledCard.playTiming?.phase ? phaseLabels[compiledCard.playTiming.phase] ?? compiledCard.playTiming.phase : undefined,
     revealPolicy: visibility === '公开' ? '公开' : '仅本人可见',
     keywords: compiledCard.cardFace?.attributes,
@@ -214,7 +217,9 @@ function inspectableMainCard(
     cardRole: 'public_state',
     ownerLabel,
     visibility: '公开',
-    rulesSummaryZh: `${archive.name} 的主卡公开信息。技能牌由后端可执行内容包生成并投影。`,
+    rulesSummaryZh: cardType === '御主主卡'
+      ? publicMasterRules(archive.cardIds.map(id=>executableCard(id)), `${archive.name} 的主卡公开信息。`)
+      : `${archive.name} 的主卡公开信息。技能牌由后端可执行内容包生成并投影。`,
     imageUrl: resolveCardImageUrl({ definitionId: archive.id, cardType: cardType.includes('御主') ? 'master_overview' : 'servant_overview' }),
     revealPolicy: '始终公开',
   };
@@ -334,9 +339,9 @@ function buildServantDeckView(
 }
 
 export function deckEntryLabel(entry: ServantDeckView['entries'][number]): string {
-  return entry.cardId
+  return entry.label ?? (entry.cardId
     ? executableRules.cards[entry.cardId]?.name ?? entry.cardId
-    : `${attributeLabels[entry.attribute] ?? entry.attribute}攻击 ${entry.printedValue ?? ''}`.trim();
+    : `${attributeLabels[entry.attribute] ?? entry.attribute}攻击 ${entry.printedValue ?? ''}`.trim());
 }
 
 function actionLabel(action: LegalAction, rawCards?: MatchSession['rawCards'], state?: RulesGameState): string {
@@ -621,7 +626,8 @@ export function projectSevenAuthoringSessionFixture(session: MatchSession, viewe
   const selfPairing = pairings.find((pairing) => pairing.playerId === viewerId) ?? pairings[0]!;
   const selfDeckView = buildStartingServantDeckView(selfPairing.servant);
   const currentDeckView = buildServantDeckView(state, rawCards, viewerId);
-  selfDeckView.size = currentDeckView.size;
+  selfDeckView.size = currentView.players.find(p=>p.id===viewerId)?.initialDeckSize ?? selfDeckView.size;
+  selfDeckView.currentSize = currentDeckView.size;
   selfDeckView.entries = currentDeckView.entries;
   selfDeckView.attributeCounts = currentDeckView.attributeCounts;
   selfDeckView.remaining = state.cards.filter((card) => card.ownerPlayerId === viewerId && card.zone === 'deck').length;

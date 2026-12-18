@@ -1,6 +1,7 @@
 import { committedEffectDefeat, committedResourceEffect, committedRoundPowerEffect } from './projection/committed-resource-effect';
 import { automaticAbilityReceipts, automaticEventReceipts, automaticReceipt, automaticResource, projectAutomaticFacts,
   type AutomaticReceipt, type AutomaticStage } from './projection/automatic-settlement';
+import { projectOwnerDeckComposition, type OwnerDeckComposition } from './projection/owner-deck-composition';
 import { committedPublicP05SelfClose, committedPublicVolunteerSkillClose } from './projection/committed-card-close';
 import { isPrivateTableFieldChoice, ownerTableJournal, publicTableJournal } from './projection/table-journal';
 import { committedTableObservation, type CommittedTableObservation } from './projection/committed-table-observations';
@@ -439,6 +440,8 @@ export type CurrentEventPlacementView =
       name: string; rulesText?: string; poolVp?: number };
 
 export interface MatchClientState {
+  /** Anonymous counts for the viewing player's own deck, never for other seats. */
+  ownDeckComposition?: OwnerDeckComposition;
   currentEventPlacements?: CurrentEventPlacementView[];
   matchId: string;
   contentPack: { id: string; version: number; definitionHash: string };
@@ -4432,6 +4435,7 @@ export class MatchSession {
       : this.rejection;
     const identity = this.restorePackKind === 'production_executable' ? this.state.abilityRuntime?.pack.contentIdentity : undefined;
     const currentSituation = this.projectCurrentSituation();
+    const ownDeckComposition = projectOwnerDeckComposition(this.state, playerId);
     return {
       matchId: this.state.id,
       contentPack: {
@@ -4452,6 +4456,7 @@ export class MatchSession {
         ...this.publicEventNotices(),
       ],
       zones: this.projectZones(playerId),
+      ...(ownDeckComposition ? { ownDeckComposition } : {}),
       currentEventPlacements: this.projectCurrentEventPlacements(playerId),
       ...((view.phase === 'action' && !!view.legalActions.length) || view.legalActions.some(action => ['deploy_player','normal_move','skip_normal_move'].includes(action.type))
         ? { publicRouteFacts: this.projectPublicRoundRoutes() } : {}),

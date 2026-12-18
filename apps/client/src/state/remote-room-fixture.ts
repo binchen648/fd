@@ -1,3 +1,4 @@
+import { publicMasterRules } from './public-master-rules';
 import { attackIds, cardKeywords } from './table-projection';
 import { projectCurrentBoardEvents } from './current-event-placements';
 import { canShowGrantedAscension, reservedAscensionIdentity } from './ascension-access';
@@ -82,6 +83,7 @@ function cardTypeLabel(zone: string): string {
 function inspectableFromProjection(card: NonNullable<MatchRoomProjection['match']>['view']['cards'][number], viewerId: string | undefined, hasMatchingCatalog: boolean, attackCatalog: NumericAttackCatalog): InspectableCard {
   const visible = !!card.definitionId && (card.ownerPlayerId === viewerId || !card.faceDown);
   const temporary = visible ? card.temporaryAttack : undefined;
+  const seal = visible && !card.faceDown ? card.commandSpell : undefined;
   const ascension = visible && !card.faceDown && (card.ownerPlayerId === viewerId || card.publiclyVisible === true) ? card.masterAscension : undefined;
   const publicFace = visible && card.publiclyVisible === true && !card.faceDown;
   const privateCard = card.ownerPlayerId === viewerId && !publicFace;
@@ -96,13 +98,13 @@ function inspectableFromProjection(card: NonNullable<MatchRoomProjection['match'
   return {
     instanceId: card.instanceId,
     definitionId: visible ? card.definitionId! : card.instanceId,
-    name: visible ? card.effectiveName ?? basic?.name ?? namedBasic?.name ?? published?.name ?? card.definitionId! : '暗置卡',
+    name: visible ? seal?.name ?? card.effectiveName ?? basic?.name ?? namedBasic?.name ?? published?.name ?? card.definitionId! : '暗置卡',
     ...(basic ? { imageUrl: basic.imageUrl, power: basic.power, cost: basic.cost, keywords: [basic.attribute] } : {}),
     ...(namedBasic ? {
       imageUrl: resolveCardImageUrl({definitionId:namedBasic.id,cardType:namedBasic.cardType}),
       power:namedBasic.cardFace.basePower, cost:namedBasic.cardFace.cost,
     } : {}),
-    ...(published ? {
+    ...(published && !seal ? {
       imageUrl: resolveCardImageUrl({ definitionId: published.id, cardType: published.cardType }),
       ...(published.printedCost !== undefined ? { cost: published.printedCost } : {}),
       ...(published.printedValue !== undefined ? { power: published.printedValue } : {}),
@@ -115,19 +117,19 @@ function inspectableFromProjection(card: NonNullable<MatchRoomProjection['match'
       masterSkillKind: 'ascension',
       imageUrl: resolveCardImageUrl({ definitionId: card.definitionId!, cardType: 'master_ascension' }),
     } : {}),
-    cardType: ascension ? '升华技' : cardTypeLabel(card.zone),
-    cardRole: card.zone === 'hand' || card.zone === 'field' || card.zone === 'attack_area' ? 'combat_card' : 'skill_effect',
+    cardType: seal ? '令咒' : ascension ? '升华技' : cardTypeLabel(card.zone),
+    cardRole: !seal && (card.zone === 'hand' || card.zone === 'field' || card.zone === 'attack_area') ? 'combat_card' : 'skill_effect',
     zone: card.zone,
     ...(card.boardLocationId ? { boardLocationId: card.boardLocationId } : {}),
     ownerLabel: card.ownerPlayerId === viewerId ? '你' : card.ownerPlayerId,
     visibility: privateCard ? '仅本人' : grantedPeek ? '获准查看' : visible ? '公开' : '暗置',
     rulesSummaryZh: visible ? [
-      (ascension && published?.printedText) || ascension?.printedText || (basic ? numericAttackSummary(basic, attackCatalog) : published?.printedText),
+      seal?.rulesText || (ascension && published?.printedText) || ascension?.printedText || (basic ? numericAttackSummary(basic, attackCatalog) : published?.printedText),
       card.grantedRulesText,
     ].filter(Boolean).join('\n') || '此版本未提供卡牌说明。' : '暗置信息，仅后端持有。',
     revealPolicy: privateCard ? '仅本人可见' : grantedPeek ? '仅获授权的玩家可见' : '公开或暗置投影',
-    ...(card.currentManaCost !== undefined ? { currentManaCost: card.currentManaCost } : {}),
-    ...(card.currentPower !== undefined ? { currentPower: card.currentPower } : {}),
+    ...(!seal && card.currentManaCost !== undefined ? { currentManaCost: card.currentManaCost } : {}),
+    ...(!seal && card.currentPower !== undefined ? { currentPower: card.currentPower } : {}),
     ...(card.requiredAdditionalPlay !== undefined ? { requiredAdditionalPlay: card.requiredAdditionalPlay } : {}),
     ...(card.playLifecycle ? { playLifecycle: card.playLifecycle } : {}),
     ...(card.exhaustedReasonZh ? { exhaustedReasonZh: card.exhaustedReasonZh } : {}),
@@ -186,10 +188,11 @@ export function projectRemoteRoomFixture(projection: MatchRoomProjection): Playt
     !card.masterAscension && !card.temporaryAttack) : [];
   const knownKind = (definitionId: string | undefined) =>
     hasMatchingCatalog && definitionId ? ruleFaces[definitionId]?.cardType ?? publishedFaces.get(definitionId)?.cardType : undefined;
+  const visibleKind = (card: typeof ownSkillCards[number]) => card.commandSpell ? 'command_spell' : knownKind(card.definitionId);
   const skillIdsOf = (cardType: string) => ownSkillCards
-    .filter(card => knownKind(card.definitionId) === cardType).map(card => card.instanceId);
+    .filter(card => visibleKind(card) === cardType).map(card => card.instanceId);
   const unknownSkillIds = ownSkillCards.filter(card => !['servant_skill','master_skill','command_spell']
-    .includes(knownKind(card.definitionId) ?? '')).map(card => card.instanceId);
+    .includes(visibleKind(card) ?? '')).map(card => card.instanceId);
   const actionAllowed = (action: RemoteMatch['view']['legalActions'][number]) =>
     !('cardInstanceId' in action && typeof action.cardInstanceId === 'string' && (withheld.has(action.cardInstanceId) ||
       (reservedAscensionIdentity(undefined, action.cardInstanceId) &&
@@ -203,18 +206,15 @@ export function projectRemoteRoomFixture(projection: MatchRoomProjection): Playt
     const master = hasMatchingCatalog ? contentLibrary.masters.find(m => m.id === player.masterCardId) : undefined;
     const instanceId = 'public-' + player.id + '-master';
     const label = master?.name ?? player.masterCardId;
-    // The printed overview's combined text can include a still locked ascension.
-    // Build the match's public profile from the trusted base-skill titles only.
-    const titles = (master?.skillCardIds ?? []).flatMap(id => {
+    const publicSkills = (master?.skillCardIds ?? []).flatMap(id => {
       const face = ruleFaces[id];
-      return face?.cardType === 'master_skill' && face.initialPlacement !== 'outside_game' && !reservedAscensionIdentity(id)
-        ? [face.name] : [];
+      return face ? [{...face, id, printedText:publishedFaces.get(id)?.printedText}] : [];
     });
     publicMasterIds.set(player.id,instanceId);
     cards.push({
       instanceId,definitionId:player.masterCardId,name:label,cardType:'御主主卡',cardRole:'public_state',
       ownerLabel:player.id===viewerId?'你':'玩家 '+player.seat,visibility:'公开',revealPolicy:'始终公开',
-      rulesSummaryZh:titles.length?'公开御主技能：'+titles.join('、'):label+'的公开御主资料。',
+      rulesSummaryZh:publicMasterRules(publicSkills,label+'的公开御主资料。'),
       ...(master?{imageUrl:resolveEntityImageUrl('master',master.id)}:{}),
     });
   }
@@ -361,12 +361,14 @@ export function projectRemoteRoomFixture(projection: MatchRoomProjection): Playt
       servantName: match.view.players.find((player) => player.id === viewerId)?.servantPackage?.name ?? '远程房间',
       deck: (() => {
         const selfPlayer = match.view.players.find((player) => player.id === viewerId);
+        const ownDeck = viewerId && match.ownDeckComposition?.playerId === viewerId ? match.ownDeckComposition : undefined;
         return {
           ...(typeof selfPlayer?.deckCount === 'number' && Number.isFinite(selfPlayer.deckCount) ? { remaining: selfPlayer.deckCount } : {}),
           ...(typeof selfPlayer?.initialDeckSize === 'number' && Number.isSafeInteger(selfPlayer.initialDeckSize) && selfPlayer.initialDeckSize >= 0
             ? { size:selfPlayer.initialDeckSize } : {}),
-          attributeCounts: { strength: 0, agility: 0, magecraft: 0, special: 0 },
+          attributeCounts: ownDeck?.attributeCounts ?? { strength: 0, agility: 0, magecraft: 0, special: 0 },
           entries: [],
+          ...(ownDeck ? { currentSize: ownDeck.currentSize, currentEntries: ownDeck.entries } : {}),
         };
       })(),
       hand: match.view.cards.filter((card) => card.ownerPlayerId === viewerId && card.zone === 'hand').map((card) => card.instanceId),

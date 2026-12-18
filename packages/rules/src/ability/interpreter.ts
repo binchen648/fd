@@ -22693,10 +22693,14 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
         .map(t => ({ ...t, iconKey: t.iconKey ?? inferTokenIconKey(t.id, t.tone) }))
       : undefined;
     const residualMeta = !hidden ? projectCardResidualMeta(s, c) : undefined;
+    const seal = !hidden && (own || isPublic) ? r.pack.cards[c.definitionId] : undefined;
+    const commandSpell = seal?.cardType === 'command_spell'
+      ? { name: seal.name, rulesText: seal.abilities.map(a => a.printedClause).filter(Boolean).join('\n') } : undefined;
     view.cards.push({ instanceId: hidden ? `hidden-field-${s.cards.indexOf(c)}` : c.instanceId,
       ...(!hidden && (own || privatelyInspected || isPublic) ? { definitionId: c.definitionId } : {}), ownerPlayerId: c.ownerPlayerId,
       controllerPlayerId: c.controllerPlayerId, zone: c.zone,
       ...(masterAscension ? { masterAscension } : {}),
+      ...(commandSpell ? { commandSpell } : {}),
       ...(!hidden ? { currentManaCost, publiclyVisible: isPublic } : {}),
       ...(!hidden && (own || privatelyInspected || isPublic) && ['skill','hand','field','attack_area'].includes(c.zone)
         && getEffectiveCardAttributes(s, c.instanceId).includes('宝具') ? { isNoblePhantasm: true as const } : {}),

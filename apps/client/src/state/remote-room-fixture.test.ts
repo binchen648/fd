@@ -1,8 +1,9 @@
+import { referenceSevenMasters } from '../../../../packages/rules/tests/acceptance/seven-roster-test-helpers';
 import { referenceOpeningMasterIds } from '../test/reference-opening-masters';
 import { finishOpening } from '../../../../packages/rules/tests/acceptance/seven-roster-test-helpers';
 import { afterKiritsuguSetup, afterRoomKiritsuguSetup } from '../../../../packages/rules/src/__tests__/kiritsugu-fixture-opening';
 import {expect,it}from'vitest';
-import {createMatchRoom}from'@fd/rules/match-room';
+import {createMatchRoom,restoreMatchRoom}from'@fd/rules/match-room';
 import {projectRemoteRoomFixture}from'./remote-room-fixture';
 
 it('projects revealed hand history and controlled attacks without changing ownership', () => {
@@ -721,4 +722,63 @@ it('keeps an authorized non-owner peek out of the public card index', () => {
   });
   expect(fixture.cards.find(card => card.instanceId === 'shown')?.visibility).toBe('公开');
   expect(fixture.publicCardIds).toContain('shown');
+});
+
+function playtestFollowupRoom() {
+  const room=createMatchRoom({seed:20260904,hostClientId:'seat-1',startingMasterIds:referenceSevenMasters});
+  for(let seat=1;seat<=7;seat++){
+    const clientId='seat-'+seat;
+    if(seat>1)room.joinRoom({clientId,displayName:clientId});
+    room.selectSeat(clientId,seat);
+  }
+  room.joinRoom({clientId:'watch',displayName:'观战',role:'spectator'});
+  room.startMatch('seat-1');
+  return room;
+}
+
+it('shows public master rules and the real runtime fallback command seal without combat placeholders', () => {
+  const room=playtestFollowupRoom();
+  const observer=room.getProjection('watch');
+  const kayneth=observer.match!.view.players.find(p=>p.masterCardId==='master.kayneth')!;
+  const playerId=kayneth.id;
+  const ownerClientId=observer.seats.find(seat=>seat.playerId===playerId)!.clientId!;
+  for(const id of [ownerClientId,'watch']){
+    const fixture=projectRemoteRoomFixture(room.getProjection(id))!;
+    const main=fixture.cards.find(c=>c.instanceId==='public-'+playerId+'-master')!;
+    expect(main.rulesSummaryZh).toContain('你拥有的魔力少于8点也可以使用技能牌');
+    expect(main.rulesSummaryZh).toContain('洗成一副独立的牌库');
+  }
+  const owner=projectRemoteRoomFixture(room.getProjection(ownerClientId))!;
+  const seal=owner.cards.find(c=>c.definitionId==='master.kayneth.command-spell')!;
+  expect(seal).toMatchObject({name:'令咒',cardType:'令咒',rulesSummaryZh:expect.stringContaining('获得4点魔力')});
+  expect(seal.power).toBeUndefined();
+  expect(seal.currentPower).toBeUndefined();
+  expect(seal.currentManaCost).toBeUndefined();
+});
+
+it('projects only the viewing owner’s unordered current deck composition and keeps unknown distinct from zero', () => {
+  const room=playtestFollowupRoom();
+  const own=room.getProjection('seat-1');
+  const pid=own.viewer.playerId!;
+  const original=own.match!.ownDeckComposition!;
+  expect(original).toBeDefined();
+  expect(original.entries.length).toBeGreaterThan(0);
+  expect(original.entries.reduce((sum,e)=>sum+e.copies,0)).toBe(original.currentSize);
+  const ownIds=room.session!.state.cards.filter(c=>c.ownerPlayerId===pid&&c.zone==='deck').map(c=>c.instanceId);
+  const serialized=JSON.stringify(original);
+  for(const id of ownIds) expect(serialized).not.toContain(id);
+  expect(room.getProjection('watch').match!.ownDeckComposition).toBeUndefined();
+  expect(room.getProjection('seat-2').match!.ownDeckComposition?.playerId).not.toBe(pid);
+  expect(projectRemoteRoomFixture(own)!.self.deck!.currentEntries).toEqual(original.entries);
+  const restored=restoreMatchRoom(room.serializeRoom(false));
+  expect(restored.getProjection('seat-1').match!.ownDeckComposition).toEqual(original);
+  expect(restored.getProjection('watch').match!.ownDeckComposition).toBeUndefined();
+  room.session!.state.cards.reverse();
+  expect(room.getProjection('seat-1').match!.ownDeckComposition).toEqual(original);
+  const card=room.session!.state.cards.find(c=>ownIds.includes(c.instanceId))!;
+  card.zone='removed_from_game';
+  expect(room.getProjection('seat-1').match!.ownDeckComposition!.currentSize).toBe(original.currentSize-1);
+  const legacy=structuredClone(own);
+  delete legacy.match!.ownDeckComposition;
+  expect(projectRemoteRoomFixture(legacy)!.self.deck!.currentSize).toBeUndefined();
 });
