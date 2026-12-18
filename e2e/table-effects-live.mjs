@@ -7,7 +7,7 @@ const out='artifacts/table-effects/'+scenario;
 mkdirSync(out,{recursive:true});
 import {assignDeploymentTerrain} from '../packages/rules/src/ability/terrain-state.ts';
 import {createMatchServer} from '../apps/server/src/match-server.ts';
-import {initializeAbilityRuntime,processAbilityEvent} from '@fd/rules';
+import {advanceAbilityPhase,initializeAbilityRuntime} from '@fd/rules';
 import {createServer} from 'vite';
 import {chromium} from 'playwright';
 async function main(){
@@ -56,9 +56,19 @@ if(chainResponse){
  for(const id of ['okita-trigger-1','okita-trigger-2'])send({type:'stage_attack_card',cardInstanceId:id});
  send({type:'confirm_staged_attack'});
 }else if(response){
- state.round.activePhase='battle';
- state.abilityRuntime.noblePhantasmCostsThisRound[actor.id]=[{cardId:'p2-servant.artoria-alt.skill.sc-artoria-alt-1',cost:3}];
- processAbilityEvent(state,{id:'duel-result',type:'after_battle_result_determined',battlePhaseResolutionId:'battle-phase:1',battleId:'battle-phase:1:battle:miyama_town:1',resultId:'duel-result',battleParticipantIds:['p1','p2'],battlefieldId:'miyama_town',battleResult:{winners:[actor.id],loserIds:['p1']}});
+ // P07 checks the real paid attack and frozen participants of this battlefield.
+ // Do not seed a round-wide cost array or fabricate the result event.
+ const npId=actor.id+'-servant.artoria-alt.skill.sc-artoria-alt-1';
+ send(actions().find(a=>a.type==='stage_attack_card'&&a.cardInstanceId===npId&&!a.faceDown));
+ send(actions().find(a=>a.type==='stage_attack_card'&&a.faceDown&&
+   session.state.cards.some(c=>c.instanceId===a.cardInstanceId&&c.zone==='hand')));
+ send({type:'confirm_staged_attack'});
+ const paid=session.state.abilityRuntime.cardState[npId]?.paidManaOnPlay;
+ assert(Number.isSafeInteger(paid)&&paid>=0&&paid<4,'the fixture must earn exactly the base Noble Bloom point');
+ advanceAbilityPhase(session.state,'battle',session.state.round.roundNumber);
+ session.resolveBattlePhase();
+ assert(actions().some(a=>a.type==='resolve_response'&&a.abilityId==='sc-artoria-alt-3.noble-bloom'),
+   'a native paid NP and battlefield result must open the actor’s Noble Bloom response');
 }else{
 send(actions().find(a=>a.type==='stage_attack_card'&&a.cardInstanceId.endsWith(np?'sc-drake-2':'sc-drake-1')));
 send(actions().find(a=>a.type==='stage_attack_card'&&!a.faceDown&&session.state.cards.find(c=>c.instanceId===a.cardInstanceId)?.zone==='hand'));
