@@ -168,13 +168,14 @@ export function V3PhaseAbilityPanel({
     const id = cmd && 'cardInstanceId' in cmd ? cmd.cardInstanceId : action.sourceCardInstanceId;
     const sourceCard = id && (!action.sourceCardInstanceId || id === action.sourceCardInstanceId)
       ? interactionFace(cardsById.get(id), action.ownerPlayerId) : undefined;
-    const secret = Boolean(id && !sourceCard);
-    const zoneLabel = secret ? '暗置' : id
+    const event = tacticEntry && cmd?.type === 'activate_ability' ? cmd.eventSource : undefined;
+    const secret = Boolean(id && !sourceCard && !event);
+    const zoneLabel = secret ? '暗置' : event ? '战场事件' : id
       ? cardZoneLabelById.get(id) ?? sourceCard?.cardType ?? '来源卡'
       : '系统响应';
     const isDecline = action.backendCommand?.type === 'decline_this_window';
 
-    const cardTitle = secret ? '暗置牌的可用行动' : sourceCard?.name ?? action.sourceCardName ?? action.label;
+    const cardTitle = secret ? '暗置牌的可用行动' : event?.name ?? sourceCard?.name ?? action.sourceCardName ?? action.label;
     const detail = secret ? (tacticLabel?.match(/^暗置牌的可用行动(?: · 选项 \d+)?$/)?.[0] ?? '暗置牌的可用行动')
       : tacticLabel ?? action.abilityLabel ?? action.label;
     const compactVerb = isDecline ? '放弃'

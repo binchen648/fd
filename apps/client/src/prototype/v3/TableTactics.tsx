@@ -36,12 +36,12 @@ export function buildTactics(
       const cardId = 'cardInstanceId' in cmd ? cmd.cardInstanceId : action.sourceCardInstanceId;
       const card = cardId && (!action.sourceCardInstanceId || action.sourceCardInstanceId === cardId)
         ? interactionFace(cards.get(cardId), action.ownerPlayerId) : undefined;
-      const hidden = Boolean(cardId && !card);
+      const event = cmd.type === 'activate_ability' ? cmd.eventSource : undefined;
+      const hidden = Boolean(cardId && !card && !event);
       const group = cmd.type === 'use_ruler_seal_binding' || (cardId && sealIds.has(cardId)) || card?.cardType === '令咒'
         ? 'seal' : cardId && (masterIds.has(cardId) || card?.masterSkillKind) ? 'master' : 'card';
-      const event = cmd.type === 'activate_ability' ? cmd.eventSource : undefined;
       const attack = event?.attackInstanceId ? interactionFace(cards.get(event.attackInstanceId), action.ownerPlayerId) : undefined;
-      const context = !hidden && event ? [event.name, locations?.get(event.locationId),
+      const context = event ? [event.name, locations?.get(event.locationId),
         attack?.name].filter(Boolean) : [];
       // The adapters already format the authorized ability clause, not the
       // whole card. Split only the known heading for typography; never parse
@@ -49,7 +49,9 @@ export function buildTactics(
       const heading = card && '发动「' + card.name + '」';
       const hasClause = heading && action.label.startsWith(heading + '：');
       const effect = hasClause ? action.abilityLabel?.trim() || action.label.slice(heading.length + 1).trim() : undefined;
-      const title = effect ? card?.name : action.abilityLabel ?? action.label;
+      // Event action sources are virtual, not hidden physical cards. Do not use
+      // the generic action label (which can contain the virtual source/ability ID).
+      const title = event && !card ? '发动事件' : effect ? card?.name : action.abilityLabel ?? action.label;
       return [{ key: commandKey(action), group, source, cardId, card, action, effect,
         label: hidden ? '暗置牌的可用行动' : [title, ...context].join(' · ') }];
     }),
