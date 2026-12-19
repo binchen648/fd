@@ -225,3 +225,34 @@ describe('Master Special Deck UI & Draw / Shuffle / Board-Flow VFX', () => {
   });
 
 });
+
+describe('authorized semantic decision text', () => {
+  const card = { instanceId:'source',definitionId:'test.source',name:'来源牌',cardType:'技能牌',ownerLabel:'1号位',visibility:'仅本人',rulesSummaryZh:'' };
+  const cards=new Map([['source',card]]);
+  const label=(abilityId:string,id:string,viewer='p1',show=true)=>targetChoiceLabel({kind:'option',id,label:id},2,show?cards:new Map(),viewer,{id:'w',controllerId:'p1',sourceCardInstanceId:'source',abilityId});
+  it.each([
+    ['sc-okita-alt-1.alter-ego-transform','魔术','魔术'],
+    ['sc-lishuwen-2.release-jin','reveal-remove','展示并移除劲'],
+    ['sc-lishuwen-2.release-jin','-2','合计威力 −2'],
+    ['sc-izou-2.leave','defeat','令离开的对手败北'],
+    ['sc-gilles-np.anchor','place','放置在所在战场'],
+    ['sc-kagetora-2.after-move','暗置','暗置打出'],
+    ['celenike.ascension.pain-stake','discard_all','弃置全部手牌'],
+    ['sc-skadi-3.castle-power','特殊','特殊'],
+    ['servant.hokusai.skill.sc-hokusai-2.color-tokens','done','结束放置'],
+  ])('%s / %s labels the stated effect rather than its position', (ability,id,expected)=>{
+    expect(label(ability,id)).toBe(expected);
+    expect(label(ability,id,'p2')).toBe('选项 3');
+    expect(label(ability,id,'p1',false)).toBe('选项 3');
+  });
+});
+
+it('labels the actual Hassan variable value and public seat, not a currency or arbitrary player id',()=>{
+ const face={instanceId:'s',definitionId:'d',name:'来源',cardType:'技能',ownerLabel:'1号位',visibility:'仅本人',rulesSummaryZh:''};
+ const w={id:'hassan-paid-value-12',controllerId:'p1',sourceCardInstanceId:'s',abilityId:'borrowed',publicSeats:{remoteSeat:4}};
+ const read=(id:string,win=w)=>targetChoiceLabel({kind:'option',id,label:id},0,new Map([['s',face]]),'p1',win);
+ expect(read('0')).toBe('设定 X 为 0');
+ expect(read('3')).toBe('设定 X 为 3');
+ expect(read('3',{...w,id:'unrelated'})).toBe('选项 1');
+ expect(read('remoteSeat::penalty:2',{...w,id:'bind',abilityId:'caren.s3.bind-opponent'})).toBe('4号位：自己的回合不能移动，合计威力 −2');
+});

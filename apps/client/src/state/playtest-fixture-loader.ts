@@ -111,6 +111,9 @@ export interface ClientAvailableAction {
 }
 
 export interface ClientInteractionWindow {
+  /** Provided only alongside a visible source by the viewer projection. */
+  abilityId?: string;
+  publicSeats?: Readonly<Record<string,number>>;
   chainId?: string;
   nodeId?: string;
   parentNodeId?: string;

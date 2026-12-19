@@ -1,5 +1,5 @@
 import './execution-focus.css';
-import { interactionFace, interactionTitle, targetChoiceLabel } from './target-choice-display';
+import { authorizedChoiceAbility, interactionFace, interactionTitle, targetChoiceLabel } from './target-choice-display';
 import { TacticDetails, TacticLink, tacticGroups, type TacticEntry } from './TableTactics';
 import { commandKey, submitAttrs } from './table-action-owners';
 import { FdImage } from '../../components/FdImage';
@@ -9,6 +9,31 @@ import type {
   ClientInteractionWindow,
   InspectableCard,
 } from '../../state/playtest-fixture-loader';
+
+type ShroudChoice = { id:string; seat:number; penalty:number };
+function ShroudChoices({choices,busy,onConfirm}: {
+  choices: readonly ShroudChoice[]; busy:boolean; onConfirm:(id:string)=>void;
+}) {
+  const [seat,setSeat]=useState<number>();
+  const [selected,setSelected]=useState<string>();
+  return <>
+    <p>{seat===undefined ? '选择一名交战对手。' : seat+'号位：选择减威幅度。'} 该对手在自己的行动回合不能移动。</p>
+    <div className="v3-ability-candidates" aria-label={seat===undefined?'选择对手':'选择减威幅度'}>
+      {seat===undefined ? [...new Set(choices.map(choice=>choice.seat))].map(value=>
+        <button key={value} type="button" className="v3-cand-chip" disabled={busy} onClick={()=>setSeat(value)}>{value}号位</button>
+      ) : choices.filter(choice=>choice.seat===seat).map(choice=>
+        <button key={choice.id} type="button" className={'v3-cand-chip'+(selected===choice.id?' is-picked':'')}
+          aria-pressed={selected===choice.id} disabled={busy} onClick={()=>setSelected(choice.id)}>合计威力 −{choice.penalty}</button>
+      )}
+    </div>
+    {seat!==undefined && <div className="v3-ability-window__actions">
+      <button type="button" className="v3-wb-btn is-secondary" disabled={busy}
+        onClick={()=>{setSeat(undefined);setSelected(undefined);}}>返回选择对手</button>
+      <button type="button" className="v3-wb-btn is-primary" disabled={!selected || busy}
+        onClick={()=>{if (selected && choices.some(c=>c.id===selected && c.seat===seat)) onConfirm(selected);}}>确认选择</button>
+    </div>}
+  </>;
+}
 
 export interface V3PhaseAbilityPanelProps {
   phaseLabel: string;
@@ -28,6 +53,7 @@ export interface V3PhaseAbilityPanelProps {
   isSpectator?: boolean;
   viewerPlayerId?: string;
   executionFocus?: boolean;
+  choiceResetKey?: string;
   isSubmitting?: boolean;
   tactics?: readonly TacticEntry[];
   onLocateTactic?: (entry: TacticEntry) => void;
@@ -56,6 +82,7 @@ export function V3PhaseAbilityPanel({
   isSpectator = false,
   viewerPlayerId,
   executionFocus = false,
+  choiceResetKey,
   isSubmitting = false,
   tactics,
   onLocateTactic,
@@ -124,7 +151,7 @@ export function V3PhaseAbilityPanel({
     });
   };
 
-  const variableEditor = (action: ClientAvailableAction, protect = false) => {
+  const variableEditor = (action: ClientAvailableAction) => {
     const cmd = action.backendCommand;
     if (cmd?.type !== 'activate_ability' || !cmd.variableCosts?.length) return null;
     const varCosts = cmd.variableCosts;
@@ -135,7 +162,7 @@ export function V3PhaseAbilityPanel({
           return (
             <label key={vc.name} className="v3-ability-var-field">
               <span>
-                支付变量 {protect ? index + 1 : vc.name}（{vc.min}～{vc.max}）
+                设定 {varCosts.length === 1 ? 'X 值' : '第 ' + (index + 1) + ' 个数值'}（{vc.min}～{vc.max}）
               </span>
               <input
                 type="number"
@@ -211,7 +238,7 @@ export function V3PhaseAbilityPanel({
           <p className="v3-ability-card__rules">{sourceCard.rulesSummaryZh}</p>
         )}
 
-        {variableEditor(action, secret)}
+        {variableEditor(action)}
 
         <div className="v3-ability-card__foot">
           <button
@@ -292,7 +319,19 @@ export function V3PhaseAbilityPanel({
         const actions = win.actions.filter(a => owns(a) && a.ownerPlayerId === win.controllerId);
         const choose = actions.find(a => a.backendCommand?.type === 'choose_target');
         const canSelect = Boolean(choose);
-        const labels = win.candidates?.map((candidate, i) => targetChoiceLabel(candidate, i, cardsById, win.controllerId, win)) ?? [];
+        const authorizedAbility=authorizedChoiceAbility(win,cardsById,viewerPlayerId);
+        const alterEgo = authorizedAbility?.endsWith('.alter-ego-transform');
+        const shroudChoices = authorizedAbility==='caren.s3.bind-opponent' && choose
+          ? (win.candidates ?? []).flatMap((candidate):ShroudChoice[]=>{
+              const match=candidate.kind==='option' && /^(.+)::penalty:([1-5])$/.exec(candidate.id);
+              const seat=match && win.publicSeats && Object.prototype.hasOwnProperty.call(win.publicSeats,match[1]!)
+                ? win.publicSeats[match[1]!] : undefined;
+              return match && seat!==undefined && Number.isSafeInteger(seat)
+                ? [{id:candidate.id,seat,penalty:Number(match[2])}] : [];
+            }) : [];
+        const shroud=shroudChoices.length>0 && shroudChoices.length===win.candidates?.length;
+        const hassan=Boolean(authorizedAbility && /^hassan-paid-value-[1-9][0-9]*$/.test(win.id));
+        const labels = win.candidates?.map((candidate, i) => targetChoiceLabel(candidate, i, cardsById, viewerPlayerId, win)) ?? [];
         const title = interactionTitle({ ...win, sourceCardInstanceId: sourceId }, cardsById, win.controllerId);
         const min = win.min ?? choose?.minTargets;
         const max = win.max ?? choose?.maxTargets;
@@ -307,7 +346,7 @@ export function V3PhaseAbilityPanel({
             aria-label={`交互窗口：${title}`}
           >
             <div className="v3-ability-window__head">
-              <span>{title === '响应窗口' ? '是否响应？' : title}</span>
+              <span>{shroud ? '抹大拉的圣骸布：选择对手和减威幅度' : hassan ? '设定 X 值' : title}</span>
               <span className="v3-ability-window__kind">{{target:'选目标',payment:'支付',response:'响应',mode:'选模式',variable:'选数值'}[win.kind]}</span>
             </div>
             {sourceCard && (
@@ -330,7 +369,17 @@ export function V3PhaseAbilityPanel({
                 : responses.length ? '可响应 · ' + responses.length + ' 项' : null}
               {!isSubmitting && win.currentMana !== undefined && <span>　当前魔力 {win.currentMana}</span>}
             </div>
-            {canSelect && win.candidates && win.candidates.length > 0 && (
+            {alterEgo && canSelect && <p>选择最终属性，可多选。勾选的保留或获得；未勾选的移除。<br/>
+              力量、迅捷、魔术中最终保留：{selectedIds.filter(id => ['力量','迅捷','魔术'].includes(id)).join('、') || '无'}
+            </p>}
+            {hassan && sourceCard && <p>费用请见来源牌说明。</p>}
+            {shroud && <ShroudChoices key={JSON.stringify([choiceResetKey,shroudChoices])} choices={shroudChoices} busy={isSubmitting}
+              onConfirm={id=>{
+                if (choose?.backendCommand?.type === 'choose_target') {
+                  onDispatchAction({...choose,backendCommand:{...choose.backendCommand,selectedIds:[id]}});
+                }
+              }} />}
+            {!shroud && canSelect && win.candidates && win.candidates.length > 0 && (
               <div className="v3-ability-candidates">
                 {win.candidates.map((cand, index) => {
                   const picked = selectedIds.includes(cand.id);
@@ -354,7 +403,7 @@ export function V3PhaseAbilityPanel({
             )}
 
             <div className="v3-ability-window__actions">
-              {actions.map((act) => {
+              {actions.filter(act=>!shroud || act!==choose).map((act) => {
                 const isChooseTarget = act.backendCommand?.type === 'choose_target';
                 const minTargets = win.min ?? act.minTargets ?? 1;
                 const maxTargets = win.max ?? act.maxTargets ?? Infinity;
@@ -372,13 +421,14 @@ export function V3PhaseAbilityPanel({
                 const responseLabel = labels[responseIndex];
                 const ordinal = responses.indexOf(act) + 1;
                 const hidden = concealed || Boolean(sourceId && !sourceCard && !actingId);
-                const label = isChooseTarget && minTargets === 0 && !selectedIds.length ? '确认空选'
+                const label = isChooseTarget && alterEgo ? (selectedIds.length ? '确认属性组合' : '确认移除三项属性')
+                  : isChooseTarget && minTargets === 0 && !selectedIds.length ? '确认空选'
                   : hidden ? (isChooseTarget ? '确认选择' : cmd?.type === 'decline_this_window' ? '放弃响应'
                     : ordinal ? '响应 · 选项 ' + ordinal : '发动')
                   : responseLabel ? act.label + ' · ' + responseLabel : act.label;
                 return (
                   <div key={commandKey(act)} className="v3-execution-choice">
-                    {variableEditor(act, hidden)}
+                    {variableEditor(act)}
                     <button
                       type="button"
                       {...submitAttrs(act, protectSource)}

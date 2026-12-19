@@ -443,6 +443,9 @@ export function projectRemoteRoomFixture(projection: MatchRoomProjection): Playt
       title: window.title,
       controllerId: window.controllerId,
       sourceCardInstanceId: window.sourceCardInstanceId,
+      ...(window.sourceCardInstanceId && window.abilityId ? { abilityId:window.abilityId } : {}),
+      ...(window.abilityId === 'caren.s3.bind-opponent' && window.controllerId === viewerId
+        ? { publicSeats:Object.fromEntries(match.view.players.map(p=>[p.id,p.seat])) } : {}),
       sourceLabel: window.sourceLabel,
       min: window.min,
       max: window.max,

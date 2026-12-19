@@ -1324,3 +1324,42 @@ it('reports a saved and restored local table as status, not as a game action rej
     else window.localStorage.setItem(key, previous);
   }
 });
+
+it('confirms the final Alter Ego attributes (including none), never cancels on empty',()=>{
+  const choose:ClientAvailableAction={ownerPlayerId:'p1',kind:'respond',actionId:'confirm',label:'确认选择',backendCommand:{type:'choose_target',decisionId:'attr',selectedIds:[]}};
+  const win:ClientInteractionWindow={id:'attr',kind:'target',controllerId:'p1',title:'选择目标',sourceCardInstanceId:'source',abilityId:'sc-okita-alt-1.alter-ego-transform',
+    min:0,max:3,candidates:['魔术','迅捷','力量'].map(id=>({id,label:id,kind:'option'})),actions:[choose]};
+  const send=vi.fn();
+  render(<V3PhaseAbilityPanel phaseLabel="行动阶段" interactionWindows={[win]} availableActions={[]} viewerPlayerId="p1" cardZoneLabelById={new Map()}
+    cardsById={new Map([['source',{instanceId:'source',definitionId:'test.source',name:'来源',cardType:'技能',ownerLabel:'1号位',visibility:'仅本人',rulesSummaryZh:''}]])}
+    onInspectCard={vi.fn()} onDispatchAction={send}/>);
+  fireEvent.click(screen.getByRole('button',{name:'确认移除三项属性'}));
+  expect(send.mock.calls[0]?.[0].backendCommand).toEqual({type:'choose_target',decisionId:'attr',selectedIds:[]});
+  fireEvent.click(screen.getByRole('button',{name:'力量'})); fireEvent.click(screen.getByRole('button',{name:'魔术'}));
+  expect(screen.getByText(/力量、迅捷、魔术中最终保留：力量、魔术/)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button',{name:'确认属性组合'}));
+  expect(send.mock.calls[1]?.[0].backendCommand.selectedIds).toEqual(['力量','魔术']);
+});
+
+it('selects the opponent then their offered Shroud penalty without sending early',()=>{
+  const send=vi.fn();
+  const win:ClientInteractionWindow={id:'shroud',controllerId:'p1',kind:'target',title:'选择目标',sourceCardInstanceId:'s',abilityId:'caren.s3.bind-opponent',
+    publicSeats:{b:2,c:3},min:1,max:1,candidates:['b::penalty:1','b::penalty:5','c::penalty:3'].map(id=>({id,label:id,kind:'option'})),
+    actions:[{ownerPlayerId:'p1',kind:'respond',actionId:'confirm',label:'确认选择',backendCommand:{type:'choose_target',decisionId:'shroud',selectedIds:[]}}]};
+  const panel=(choiceResetKey:string)=><V3PhaseAbilityPanel choiceResetKey={choiceResetKey} phaseLabel="行动阶段" availableActions={[]} interactionWindows={[win]} viewerPlayerId="p1"
+    cardsById={new Map([['s',{instanceId:'s',definitionId:'d',name:'抹大拉的圣骸布',cardType:'技能',ownerLabel:'1号位',visibility:'仅本人',rulesSummaryZh:''}]])}
+    cardZoneLabelById={new Map()} onInspectCard={vi.fn()} onDispatchAction={send}/>;
+  const {rerender}=render(panel("connection-1"));
+  fireEvent.click(screen.getByRole('button',{name:'2号位'}));
+  expect(send).not.toHaveBeenCalled();
+  expect(screen.queryByRole('button',{name:'合计威力 −3'})).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button',{name:'返回选择对手'}));
+  fireEvent.click(screen.getByRole('button',{name:'3号位'}));
+  fireEvent.click(screen.getByRole('button',{name:'合计威力 −3'}));
+  expect(send).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button',{name:'确认选择'}));
+  expect(send.mock.calls[0]?.[0].backendCommand.selectedIds).toEqual(['c::penalty:3']);
+  rerender(panel('connection-2'));
+  expect(screen.getByRole('button',{name:'3号位'})).toBeInTheDocument();
+  expect(screen.queryByRole('button',{name:'确认选择'})).not.toBeInTheDocument();
+});

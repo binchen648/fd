@@ -198,3 +198,9 @@ describe('操作条目 · 仅使用当前视角的能力信息', () => {
       expect(send).toHaveBeenCalledWith(action);
     });
 });
+
+it('uses authorized distinct effects instead of numbering the same visible card',()=>{
+  const a={...activate('skill','hidden-key-a'),label:'发动「skill」：获得战果',abilityLabel:'获得战果'};
+  const b={...activate('skill','hidden-key-b'),label:'发动「skill」：恢复魔力',abilityLabel:'恢复魔力'};
+  expect(derive([b,a]).map(item=>item.label)).toEqual(['skill · 恢复魔力','skill · 获得战果']);
+});
