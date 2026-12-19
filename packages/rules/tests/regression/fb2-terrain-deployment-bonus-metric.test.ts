@@ -47,13 +47,13 @@ function terrainState(): GameState {
   rules.initializeAbilityRuntime(state, rules.loadAuthoringJson(raw), { seed: 20260918 });
   (state as unknown as {
     modeState: {
-      terrainAssignments: Record<string, string[]>;
+      terrainAssignments: Record<string, (string | null)[]>;
       terrainMultipliers: Array<{ playerId: string; multiplier: number }>;
     };
   }).modeState = {
     terrainAssignments: {
       miyama_town: ['p1'],
-      shinto: ['unused-slot', 'p2'],
+      shinto: [null, 'p2'],
     },
     terrainMultipliers: [],
   };
@@ -93,6 +93,12 @@ function addPreparation(state: GameState, playerId = 'p1') {
     faceDown: false,
     playedRound: state.round.roundNumber,
   };
+  state.round.activePhase = 'action';
+  state.round.prioritySeat = state.players.find(p => p.id === playerId)!.seat;
+  const declaration = rules.dispatchAbilityCommand(state, playerId, {
+    type: 'activate_ability', cardInstanceId: instanceId, abilityId: 'basic.preparation.ranged-operation',
+  });
+  expect(declaration.ok, JSON.stringify(declaration)).toBe(true);
 }
 
 function addTerrainSuppression(state: GameState, controllerId = 'p2', battlefieldId = 'miyama_town') {
