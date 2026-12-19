@@ -290,6 +290,7 @@ export function journalAwards(log:MatchSessionLogEntry) {
     add(entry.playerId,'win',entry.amount);
   }
   const specialLabels=new Map([
+    ['basic.preparation.win_bonus','远隔操作'],
     ['event.witch_on_the_holy_night.sleep_not_laugh.individual_event_vp','事件个体加分'],
     ['event.midsummer.vast_ocean.sole_winner_bonus','广阔海洋独胜加分'],
     ['nitocris.egyptian_magic','埋葬事件扣分'],
