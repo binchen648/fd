@@ -3230,7 +3230,8 @@ export function V3LiveRuntimeTable({
               </div>
 
               <V3UnifiedSkillGrid
-                key={interactionScope}
+                key={panelScope}
+                interactionScope={interactionScope}
                 servantCard={Array.from(vm.cardsById.values()).find(
                   (c) => c.cardType === '从者牌库说明' && c.instanceId.startsWith(`self-${selfPlayer.id}-`),
                 )}
