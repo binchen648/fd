@@ -873,3 +873,40 @@ it.each([
   expect(cards.find(card => card.instanceId === 'revealed')?.rulesSummaryZh).toBe(printed);
   expect(cards.find(card => card.instanceId === 'opaque')).toMatchObject({name:'暗置卡', rulesSummaryZh:'暗置信息，仅后端持有。'});
 });
+
+it.each([
+  ['master.ciel.skill.s1a', '埋葬机关的修女'],
+  ['master.ciel.skill.s2', '火葬式典'],
+  ['master.shiki-ryougi.skill.s1a', '欠损'],
+  ['master.shiki-ryougi.skill.s3', '死・紧握'],
+  ['master.shirou-emiya.skill.s2', '投影'],
+  ['card.derived.master.shirou-emiya.ganjiang-moye', '干将·莫邪'],
+])('shows rule-only support face %s only from an authorized matching projection', (definitionId, name) => {
+  const room = createMatchRoom({seed: 8832, hostClientId: 'support-catalog'});
+  room.selectSeat('support-catalog', 1);
+  room.startMatch('support-catalog');
+  const projection = buildProjection();
+  const match = projection.match!;
+  match.contentPack = room.getProjection('support-catalog').match!.contentPack;
+  const entity = {instanceId:'support', ownerPlayerId:'p1', controllerPlayerId:'p1', zone:'skill' as const};
+  match.view.cards = [{...entity, definitionId, faceDown:true}];
+  const face = () => projectRemoteRoomFixture(projection)!.cards.find(c => c.instanceId === entity.instanceId);
+  expect(face()).toMatchObject({name, visibility:'仅本人'});
+  expect(face()?.rulesSummaryZh).not.toMatch(/未提供|暗置信息/);
+  match.view.cards = [{...entity, definitionId, publiclyVisible:true}];
+  expect(face()).toMatchObject({name, visibility:'公开'});
+  match.view.cards = [{...entity, ownerPlayerId:'p2', controllerPlayerId:'p2', faceDown:true}];
+  expect(face()).toMatchObject({name:'暗置卡', rulesSummaryZh:'暗置信息，仅后端持有。'});
+  match.view.cards = [{...entity, definitionId, publiclyVisible:true}];
+  const watcher = structuredClone(projection);
+  watcher.viewer = {clientId:'spectator',role:'spectator',isHost:false};
+  watcher.match!.view.cards = [{...entity, faceDown:true}];
+  expect(projectRemoteRoomFixture(watcher)!.cards.find(c => c.instanceId === entity.instanceId))
+    .toMatchObject({name:'暗置卡', rulesSummaryZh:'暗置信息，仅后端持有。'});
+  match.view.cards = [{...entity, definitionId, publiclyVisible:true,
+    temporaryAttack:{name:'临时攻击', cost:0, basePower:0, attributes:['魔术'], basic:false, printedText:'临时牌专用说明。'}}];
+  expect(face()).toMatchObject({name:'临时攻击', rulesSummaryZh:'临时牌专用说明。'});
+  match.view.cards = [{...entity, definitionId, publiclyVisible:true}];
+  match.contentPack = {...match.contentPack, definitionHash:'different-catalog'};
+  expect(face()?.rulesSummaryZh).toBe('此版本未提供卡牌说明。');
+});

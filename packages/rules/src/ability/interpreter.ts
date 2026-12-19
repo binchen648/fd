@@ -4807,6 +4807,8 @@ function condition(s: GameState, ctx: EffectContext, c: RuleNode): boolean {
         return reject('unsupported', 'Unsupported event-location relation condition shape');
       }
       if (isOpponentBattlefieldEntryCondition(c)) return !!ctx.event && opponentEnteredControllerBattlefield(s, ctx.controllerId, ctx.event);
+      if (ctx.abilityId === 'sc-ozymandias-2.on-opponent-entry' &&
+          ctx.event?.type === 'after_controller_enters_location') return sameBattlefield(s, p.locationId, ctx.event.locationId);
       return eventLocationEqualsController(s, ctx.controllerId, ctx.event);
     }
     case 'player_flag_number_not_current_round': {
@@ -11679,7 +11681,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       const entrant = s.players.find(candidate => candidate.id === event?.playerId);
       if (event?.type !== 'after_controller_enters_location' || event.locationChanged !== true ||
           !entrant || entrant.id === p.id || entrant.status !== 'active' || entrant.locationId !== event.locationId ||
-          p.locationId !== event.locationId || !isBattlefield(s, p.locationId) ||
+          !sameBattlefield(s, p.locationId, event.locationId) ||
           isProtectedFromOpponentEffects(s, entrant.id, p.id)) break;
       const before = entrant.mana;
       entrant.mana = Math.max(0, before - 2);
@@ -11696,7 +11698,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
         aliceSphinxLoss(a) ? aliceAvailableFields(s,p.id).find(id=>groupLocation(s,id)===loss.battlefieldId) : undefined;
       const field=splitField || p.locationId;
       for (const recipient of s.players) {
-        if (recipient.status !== 'active' || (splitField ? !presentInExactField(s,recipient.id,recipient.locationId,field) : recipient.locationId!==field) ||
+        if (recipient.status !== 'active' || (splitField ? !presentInExactField(s,recipient.id,recipient.locationId,field) : !groupedAt(s, recipient.locationId, field)) ||
             isProtectedFromOpponentEffects(s, recipient.id, p.id) || r.manaGainBlocked.includes(recipient.id)) continue;
         const grant = grantMana(s, recipient.id, 3, { source: 'generic' });
         r.events.push({ type: 'same_location_mana_granted_before_close', playerId: recipient.id, sourceCardId: ctx.sourceCardId,
@@ -12034,7 +12036,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
     case 'mark_colocated_opponents': {
       if(a.id!=='sc-hassanhf-1.track' || phase(s)!=='action' || !active(s,ctx.sourceCardId)) reject('illegal_action','Tracking requires the active skill');
       if(p.locationId)for(const other of s.players){
-        if(other.id!==p.id && other.status==='active' && other.locationId===p.locationId && !isProtectedFromEffectContext(s,ctx,other.id))
+        if(other.id!==p.id && other.status==='active' && groupedAt(s, other.locationId, p.locationId) && !isProtectedFromEffectContext(s,ctx,other.id))
           r.abilityUsage[hassanTrackKey(ctx.sourceCardId,p.id,other.id)]=1;
       }return;
     }
@@ -12760,6 +12762,17 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       const battlefieldId = p.locationId;
       if (!battlefieldId || !isBattlefield(s, battlefieldId)) break;
       const attr = str(effect.attribute);
+      // Formal Luck is a name, not an attack attribute. Retain the old custom
+      // basic-card encoding only when it also carries the intrinsic immunity.
+      const matches = (c: GameState['cards'][number]) => {
+        if (attr !== '幸运') return getEffectiveCardAttributes(s, c.instanceId).includes(attr);
+        if (LUCK_IDS.includes(c.definitionId)) return true;
+        const legacy = definition(s, c.instanceId);
+        return legacy?.cardType === 'basic_attack' &&
+          Array.isArray(legacy.cardFace.attributes) && legacy.cardFace.attributes.includes(attr) &&
+          legacy.abilities.some(row => row.ruleModifiers.some(modifier =>
+            modifier.rule === 'immune_to_defeat' && modifier.operation === 'add'));
+      };
       const defeatedIds: string[] = [];
       for (const targetPlayer of s.players) {
         if (targetPlayer.status !== 'active' || !sameBattlefield(s, battlefieldId, targetPlayer.locationId)) continue;
@@ -12769,7 +12782,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
           c.zone === 'attack_area' &&
           active(s, c.instanceId) &&
           !r.cardState[c.instanceId]?.faceDown &&
-          getEffectiveCardAttributes(s, c.instanceId).includes(attr));
+          matches(c));
         if (matchingCards.length === 0) continue;
         for (const mc of matchingCards) {
           if (!isCardCloseForbidden(s, mc.instanceId, p.id)) {
