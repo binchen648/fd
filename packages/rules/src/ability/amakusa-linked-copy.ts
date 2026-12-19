@@ -207,3 +207,12 @@ export function settleAmakusaReward(s:GameState,ctx:EffectContext,a:AuthoringAbi
 export function isCurrentAmakusaVassal(s:GameState,leaderId:string,memberId:string):boolean {
   return memberIds(s,leaderId).includes(memberId);
 }
+
+/** Present only the current public identity, never the stored role history or copy choice. */
+export function currentAmakusaRole(s: GameState, playerId: string): 'leader' | 'vassal' | undefined {
+  if (!s.abilityRuntime) return undefined;
+  const leaders = activePlayers(s).filter(p => p.masterCardId === root && bag(s,p.id)[leader] === p.seat);
+  if (leaders.some(p => p.id === playerId)) return 'leader';
+  if (leaders.some(p => isCurrentAmakusaVassal(s,p.id,playerId))) return 'vassal';
+  return undefined;
+}

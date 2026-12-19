@@ -8,9 +8,9 @@ const auth = { persistenceSecret: 'fd-amakusa-production-acceptance', persistenc
 
 it('uses the real production master pool, allocates Amakusa and leaves Bazett intact in the same signed seven-seat game', () => {
   expect(Object.values(content.rules.characters).filter(e => e.kind === 'master' && e.id === owner)).toHaveLength(1);
-  const masters = [owner,bazett,'master.kayneth','master.shinji','master.kiritsugu','master.maiya','master.gatou'];
+  const masters = ['master.alice',bazett,'master.kayneth','master.shinji','master.kiritsugu','master.maiya',owner];
   const servants = Object.entries(content.rules.decks).filter(([, deck]) => deck.length === 12).slice(0,7).map(([id])=>id);
-  const session = createMatchSession({...auth,seed:72,startingMasterIds:masters,startingServantIds:servants,
+  const session = createMatchSession({...auth,seed:72,preserveRosterOrder:true,startingMasterIds:masters,startingServantIds:servants,
     humanPlayerIds:['p1','p2','p3','p4','p5','p6','p7']});
   for(let i=0;i<24;i++){
     const rt=session.state.abilityRuntime!,d=rt.pendingDecision,w=rt.responseWindows[0];
@@ -35,8 +35,28 @@ it('uses the real production master pool, allocates Amakusa and leaves Bazett in
       'command-spell.free-move','command-spell.gain-mana','command-spell.power-victory',
     ]);
   }
+  function checkRoles(projectedSession: typeof session) {
+    for (const viewer of ['p1','p7','p2','spectator:observer']) {
+      const view=projectedSession.getPlayerView(viewer);
+      const roleTokens=(id:string)=>view.players.find(p=>p.id===id)?.tokens?.filter(t=>t.id.startsWith('amakusa.role.'));
+      expect(roleTokens('p7')).toEqual([expect.objectContaining({id:'amakusa.role.leader',labelZh:'红队领袖',visibility:'public'})]);
+      expect(roleTokens('p1')).toEqual([expect.objectContaining({id:'amakusa.role.vassal',labelZh:'神仆',visibility:'public'})]);
+      expect(roleTokens('p2') ?? []).toEqual([]);
+      for (const id of ['p1','p7']) {
+        const raw = JSON.stringify(roleTokens(id));
+        for (const internal of ['memberSeat','leaderSeat','everMember','pendingSeat','servant.','sourceCardId']) {
+          expect(raw).not.toContain(internal);
+        }
+      }
+    }
+  }
   check(session.state);
+  expect(session.state.players.find(p=>p.masterCardId===owner)?.id).toBe('p7');
+  expect(session.state.players.find(p=>p.masterCardId==='master.alice')?.id).toBe('p1');
+  checkRoles(session);
   const saved=session.serializeSession();
   expect(saved.deferredRuntimeStateSeal?.mac).toEqual(expect.any(String));
-  check(restoreMatchSession(saved,auth).state);
+  const restored=restoreMatchSession(saved,auth);
+  check(restored.state);
+  checkRoles(restored);
 });
