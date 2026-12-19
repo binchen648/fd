@@ -99,6 +99,13 @@ function setup(options: {
       playedRound: state.round.roundNumber,
     };
   }
+  if (options.remoteOperation) {
+    state.round.prioritySeat = state.players[0]!.seat;
+    const declaration = rules.dispatchAbilityCommand(state, 'p1', {
+      type: 'activate_ability', cardInstanceId: 'remote-operation', abilityId: 'basic.preparation.win-bonus',
+    });
+    expect(declaration.ok, JSON.stringify(declaration)).toBe(true);
+  }
   return state;
 }
 
