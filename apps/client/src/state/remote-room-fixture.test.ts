@@ -782,3 +782,16 @@ it('projects only the viewing owner’s unordered current deck composition and k
   delete legacy.match!.ownDeckComposition;
   expect(projectRemoteRoomFixture(legacy)!.self.deck!.currentSize).toBeUndefined();
 });
+
+it('derives the face-down skill stamp only for the card owner who still receives its face', () => {
+  const projection = buildProjection();
+  projection.match!.view.cards = [
+    { instanceId: 'own-dark', definitionId: 'basic.luck', ownerPlayerId: 'p1', controllerPlayerId: 'p1', zone: 'skill', faceDown: true },
+    { instanceId: 'own-private', definitionId: 'basic.luck', ownerPlayerId: 'p1', controllerPlayerId: 'p1', zone: 'skill' },
+    { instanceId: 'other-dark', ownerPlayerId: 'p2', controllerPlayerId: 'p2', zone: 'skill', faceDown: true },
+  ];
+  const cards = projectRemoteRoomFixture(projection)!.cards;
+  expect(cards.find(c => c.instanceId === 'own-dark')).toMatchObject({ definitionId: 'basic.luck', ownFaceDownSkill: true });
+  expect(cards.find(c => c.instanceId === 'own-private')?.ownFaceDownSkill).toBeUndefined();
+  expect(cards.find(c => c.instanceId === 'other-dark')?.ownFaceDownSkill).toBeUndefined();
+});

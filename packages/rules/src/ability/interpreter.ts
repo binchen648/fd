@@ -2828,6 +2828,12 @@ function settleSkillCopyOrStance(s:GameState,d:PendingDecision,selected:string[]
     expiresAtRound:s.round.roundNumber+1,cleanup:'expire_after_duration',publicZones:[],sourceMustRemainActive:false,
     ruleModifiers:[{sourceCardId:ctx.sourceCardId,controllerId:ctx.controllerId,
       definition:{rule:USE_CATEGORY_RULE,operation:'forbid',value:category}}]});
+  for (const player of s.players) {
+    if (player.status!=='active' || player.id===ctx.controllerId || isProtectedFromOpponentEffects(s,player.id,ctx.controllerId)) continue;
+    r.events.push({type:'opponent_category_banned',playerId:player.id,visibility:player.id,
+      controllerId:ctx.controllerId,sourceCardId:ctx.sourceCardId,abilityId:USE_STANCE,
+      details:{category,expiresAtRound:String(s.round.roundNumber+1)}});
+  }
 }
 
 function skillCopyRestoreValid(s:GameState):boolean {
@@ -11522,7 +11528,13 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
         if (effect.deactivate === true || effect.face === 'face_down') {
           const state = runtime(s).cardState[id];
           if (state) { state.active = false; state.faceDown = true; delete state.values; }
-          if (hideOpponentSkill) physical.visibility = {scope:'owner_only',ownerPlayerId:physical.ownerPlayerId};
+          if (hideOpponentSkill) {
+            physical.visibility = {scope:'owner_only',ownerPlayerId:physical.ownerPlayerId};
+            if (state && wasFaceDown !== true) runtime(s).events.push({
+              type:'opponent_skill_turned_face_down', playerId:physical.ownerPlayerId, visibility:physical.ownerPlayerId,
+              controllerId:ctx.controllerId, sourceCardId:ctx.sourceCardId, abilityId:a.id, cardInstanceId:id,
+            });
+          }
         }
         const after = runtime(s).cardState[id];
         if (actualMove || wasActive !== after?.active || wasFaceDown !== after?.faceDown ||
@@ -12574,6 +12586,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
         if (isProtectedFromOpponentEffects(s, opp.id, p.id)) continue;
         const before = Math.max(0, opp.mana);
         opp.mana = 0;
+        recordAffectedMana(s,ctx,opp.id,before,opp.mana);
         const lost = before;
         if (lost < threshold && !immuneToEffectDefeat(s, opp.id, battlefieldId)) {
           defeatedIds.push(opp.id);
@@ -19490,6 +19503,15 @@ function applyZoukenS4(s:GameState,ctx:EffectContext,a:AuthoringAbility):boolean
  }
  return true;
 }
+// These public effects expose committed balances, never their private decision arguments.
+function recordAffectedMana(s:GameState,ctx:EffectContext,id:string,before:number,after:number):void {
+  if(before===after)return;
+  const r=runtime(s), source=card(s,ctx.sourceCardId);
+  if(source.visibility.scope!=='public'||r.cardState[source.instanceId]?.faceDown)return;
+  r.events.push({type:'affected_mana_committed',visibility:'public',sourceCardId:ctx.sourceCardId,abilityId:ctx.abilityId,
+    controllerId:ctx.controllerId,playerId:id,resource:'mana',before,after,delta:after-before,
+    details:{receiptId:'mana:'+s.round.roundNumber+':'+r.revision+':'+r.events.length}});
+}
 function revealPositionCapabilitySource(s:GameState,ctx:EffectContext):void {
   const source=card(s,ctx.sourceCardId); if(skillCurrentlyFaceUp(s,source))return;
   source.visibility={scope:'public'};
@@ -23350,7 +23372,11 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
         if(asc)publishZoukenAscension(s,asc);
         revealPositionCapabilitySource(s,d.context);
         const victim=player(s,selected[0]!), amount=Math.min(3,victim.mana);
-        victim.mana-=amount;grantMana(s,d.controllerId,amount,{source:'generic'});
+        const before=victim.mana;
+        victim.mana-=amount;
+        recordAffectedMana(s,d.context,victim.id,before,victim.mana);
+        const grant=grantMana(s,d.controllerId,amount,{source:'generic'});
+        recordAffectedMana(s,d.context,d.controllerId,grant.before,grant.after);
         r.usedAbilities[key]=s.round.roundNumber;
         delete r.usedAbilities[zoukenSiphonArmedKey(d.context)];
         delete r.pendingDecision;break;
@@ -24374,6 +24400,8 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
               const first=s.cards.findIndex(c=>c.ownerPlayerId===selectedCard.ownerPlayerId && c.zone==='deck');
               const index=s.cards.indexOf(selectedCard);
               if(index!==first) {s.cards.splice(index,1);s.cards.splice(first,0,selectedCard);}
+              if(a.id==='waver.investigation') r.events.push({type:'waver_investigation_topdeck',visibility:'public',
+                playerId:d.controllerId,qualifyingPlayerIds:[selectedPlayer.id],movedCount:1});
               r.usedAbilities[`hand-topdeck:${d.controllerId}:${a.id}`]=s.round.roundNumber+1;
               break;
             }

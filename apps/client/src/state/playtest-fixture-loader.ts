@@ -54,6 +54,7 @@ export interface ServantDeckView {
 }
 
 export interface InspectableCard {
+  ownFaceDownSkill?: true;
   instanceId: string;
   definitionId: string;
   name: string;

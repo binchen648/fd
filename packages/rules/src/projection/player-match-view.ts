@@ -72,13 +72,13 @@ function privateCards(state: GameState, playerId: string, zone: string): CardIns
   return state.cards.filter((card) => card.ownerPlayerId === playerId && card.zone === zone);
 }
 
-function publicPlayer(state: GameState, player: PlayerState): PublicPlayerView {
+function publicPlayer(state: GameState, player: PlayerState, viewerId?: string): PublicPlayerView {
   return {
     id: player.id,
     seat: player.seat,
     status: player.status,
     masterCardId: player.masterCardId,
-    servantCardId: player.servantCardId,
+    servantCardId: viewerId === player.id || state.abilityRuntime?.revealedServants.includes(player.id) ? player.servantCardId : '',
     ...(player.locationId ? { locationId: player.locationId } : {}),
     vp: player.vp,
     mana: player.mana,
@@ -88,7 +88,7 @@ function publicPlayer(state: GameState, player: PlayerState): PublicPlayerView {
 }
 
 function selfPlayer(state: GameState, player: PlayerState): SelfPlayerView {
-  const projected = publicPlayer(state, player);
+  const projected = publicPlayer(state, player, player.id);
   return {
     ...projected,
     hand: privateCards(state, player.id, 'hand').map(visibleCard),
@@ -174,7 +174,7 @@ export function projectPlayerMatchView(
       prioritySeat: state.round.prioritySeat,
     },
     self: viewingPlayer ? selfPlayer(state, viewingPlayer) : null,
-    players: state.players.map((player) => publicPlayer(state, player)),
+    players: state.players.map((player) => publicPlayer(state, player, viewingPlayer?.id)),
     publicCards: state.cards
       .filter((card) => card.visibility.scope === 'public')
       .map(visibleCard),
