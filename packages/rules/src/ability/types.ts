@@ -426,9 +426,12 @@ export interface SharedAttackPaymentContinuation {
   command: AbilityCommand;
   previousDecision?: PendingDecision;
   receipts: SharedAttackPaymentReceipt[];
+  /** Only present for a server-authored entry continuation, when the chooser can differ from the command actor. */
+  amakusaEntryActorId?: PlayerId;
 }
 export interface PendingDecision {
   sharedAttackPayment?: SharedAttackPaymentContinuation;
+  amakusaDeploymentEntry?: { locationId:string; round:number; terrainBid?:number };
   skillUseGuard?: PendingSkillUseProtection;
   id: string; controllerId: PlayerId; target: RuleNode; candidates: string[];
   min: number; max: number; context: EffectContext; remainingEffects: RuleNode[];

@@ -101,6 +101,13 @@ export function publicTableJournal(
   if (!runtime) return [];
   const facts: Fact[] = events.flatMap(event=>committedTableObservation(state,event)??[]);
   for (const event of events) {
+    const to=event.details?.locationId, from=event.details?.fromLocationId;
+    // The paid-entry command may be private; its settled location is public.
+    if (event.type==='amakusa_entry_moved' && event.visibility==='public' && from && to && from!==to &&
+        event.playerId && state.players.some(p=>p.id===event.playerId))
+      facts.push({kind:'move',actor:event.playerId,locations:[to]});
+  }
+  for (const event of events) {
     if (event.type!=='command_seals_adjusted' || event.details?.sealSemantic!=='forced_removal' ||
         event.abilityId!=='zouken.ascension.drain-seals' || event.controllerId!==actor ||
         !event.playerId || event.playerId===actor ||

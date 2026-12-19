@@ -41,7 +41,7 @@ import { competitionEntryReceipt, DAN_ASCENSION, DAN_SEED, DAN_PLAY, DAN_PICK, D
 import { beginLogicalDayBoundary, isLogicalDayInitializationAbility, isLogicalDayBoundaryAbility, initializeLogicalDayCycle, liveLogicalDayCycle, requestLogicalDayBoundary, settleLogicalDayAdvances, isLogicalDayJoinAbility, logicalDayJoinAvailable, logicalDayConditionMatches, isLogicalDayCounterAbility, logicalDayCounterSourceLive, isBazettDayVictoryReward, isBazettRestartAbility, logicalDayResetPlan, isLogicalDayAwakenAbility, logicalDayAwakenCycle, isLogicalDayAwakeSettlementAbility, isBazettClimaxPenalty, bazettSwordPrivileges, type LogicalDayCounterArm } from './logical-day-cycle';
 import { joinValidatedLogicalDayStage } from './logical-day-stage-join';
 import { AMAKUSA_MANA_ABILITY, AMAKUSA_MANA_CANCEL, AMAKUSA_MANA_SELF, AMAKUSA_MANA_TARGET, AmakusaManaPrompt, commitAmakusaMana, quoteAmakusaMana, type AmakusaManaQuote } from './amakusa-mana-payment';
-import { debitAmakusaVoluntaryEntry, quoteAmakusaVoluntaryEntry } from './amakusa-voluntary-entry';
+import { AMAKUSA_ENTRY_TARGET, AMAKUSA_ENTRY_PAY, AMAKUSA_ENTRY_DECLINE, AmakusaEntryPrompt, amakusaDeploymentEntryDecision, amakusaEntryDecision, debitAmakusaVoluntaryEntry, quoteAmakusaVoluntaryEntry, type AmakusaVoluntaryEntryQuote } from './amakusa-voluntary-entry';
 import {grantedAttackDefinition,UNSEALED_ENGAGED_OPPONENTS} from './named-optional-attack-capability';
 import {
   boundOpponentDecisionLiveValid, canExecuteDefinitionResourceBindingEffect, cleanupDefinitionResourceBindingRoundState,
@@ -6809,6 +6809,28 @@ const BITEN_PAY_SELF = '自行支付', BITEN_PAY_CANCEL = '取消出牌';
 type ShareReceipt = NonNullable<PendingDecision['sharedAttackPayment']>['receipts'][number];
 type ShareTransaction = { actor: string; receipts: ShareReceipt[]; cursor: number };
 const bitenPaymentTransactions = new WeakMap<GameState, ShareTransaction>();
+
+function confirmAmakusaEntry(s: GameState, quote: AmakusaVoluntaryEntryQuote, destination: string): boolean {
+  if (!quote.affordable) return false;
+  const txn = bitenPaymentTransactions.get(s);
+  // Automatic resolution outside a supported command must not open an unauthenticated prompt.
+  if (!txn) return false;
+  const subject = 'amakusa-entry:' + JSON.stringify([quote.playerId,quote.leaderId,quote.sourceId,
+    player(s,quote.playerId).locationId ?? null,destination,s.round.roundNumber]);
+  const receipt = txn.receipts[txn.cursor];
+  if (!receipt) throw new AmakusaEntryPrompt(quote,subject);
+  if (receipt.cardInstanceId !== subject || receipt.cost !== 1 ||
+      (receipt.payerId !== null && receipt.payerId !== quote.playerId)) {
+    reject('illegal_target','Battlefield entry choice is no longer current');
+  }
+  txn.cursor++;
+  return receipt.payerId === quote.playerId;
+}
+function recordCommittedAmakusaEntry(s: GameState, playerId: string, from:string|undefined, to:string): void {
+  if (!from || from===to || player(s,playerId).locationId!==to) return;
+  // Consequence only: never attach a private command, chooser, source card or original target.
+  runtime(s).events.push({type:'amakusa_entry_moved',playerId,visibility:'public',details:{fromLocationId:from,locationId:to}});
+}
 const amakusaManaSubjectPrefix='amakusa-mana:';
 const AKIHA_MANA_TARGET = 'akiha-mana-payment';
 const AKIHA_MANA_SELF = 'akiha-pay-own-mana';
@@ -7824,7 +7846,7 @@ export function getLegalActions(s: GameState, playerId: string): LegalAction[] {
   if (pending) {
     if (pending.controllerId !== playerId || !hasPendingDecisionReadShape(pending)) return [];
     if (unpaidPendingRulerGrant(s,pending)) return [{type:'choose_target',decisionId:pending.id,candidates:[],min:0,max:0}];
-    const projectedCandidates = summerExchanges[pending.context.abilityId] ? (validSummerExchangeDecision(s,pending)?pending.candidates:[]) : pending.interaction?.kind==='ruler_seal_move_v1' ? rulerSealPendingMoveCandidates(s,pending) : isBeastDecision(pending) ? (expectedChaosBeastDecision(s,pending)?.candidates??[]) : pending.target.id==='direct_ruler_seal_option' ? (directSealOffer(s,pending.context.directRulerSealId??'',playerId)?.candidates??[]) : pending.context.abilityId===SKADI_HURRICANE ? skadiHurricaneDecisionOptions(s,pending) : pending.context.abilityId===CARMILLA_TORTURE ? carmillaDarkSlots(s,pending.context) : pending.target.id === MOLAY_CLOSE_TARGET ? molayCloseOptions(s,pending.context) : pending.target.id === RYOUMA_EXTRA_PLAY ? ryoumaExtraPlayOptions(s,pending.context) : pending.target.id === RYOUMA_DRAGON_DISCARD ? ryoumaDiscardOptions(s, playerId) : isNurseryGriefDecision(pending) ? nurseryGriefPendingOptions(s, pending) : [slotRewardTarget,castlePick,slayerChoice,jinChoose,jinResolve,jinAmount].includes(str(pending.target.id)) || pending.target.id===durgaTarget || pending.target.id===hassanVarTarget || pending.interaction || pending.sharedAttackPayment || pending.skillUseGuard || isIshtarChoice(pending) || pending.target.id===BRYN_TARGET || pending.target.id===ECHO_COLLECTION_CHOICE || pending.target.id===ECHO_HUNT_CHOICE ? pending.candidates : candidates(s, pending.context, pending.target);
+    const projectedCandidates = summerExchanges[pending.context.abilityId] ? (validSummerExchangeDecision(s,pending)?pending.candidates:[]) : pending.interaction?.kind==='ruler_seal_move_v1' ? rulerSealPendingMoveCandidates(s,pending) : isBeastDecision(pending) ? (expectedChaosBeastDecision(s,pending)?.candidates??[]) : pending.target.id==='direct_ruler_seal_option' ? (directSealOffer(s,pending.context.directRulerSealId??'',playerId)?.candidates??[]) : pending.context.abilityId===SKADI_HURRICANE ? skadiHurricaneDecisionOptions(s,pending) : pending.context.abilityId===CARMILLA_TORTURE ? carmillaDarkSlots(s,pending.context) : pending.target.id === MOLAY_CLOSE_TARGET ? molayCloseOptions(s,pending.context) : pending.target.id === RYOUMA_EXTRA_PLAY ? ryoumaExtraPlayOptions(s,pending.context) : pending.target.id === RYOUMA_DRAGON_DISCARD ? ryoumaDiscardOptions(s, playerId) : isNurseryGriefDecision(pending) ? nurseryGriefPendingOptions(s, pending) : [slotRewardTarget,castlePick,slayerChoice,jinChoose,jinResolve,jinAmount].includes(str(pending.target.id)) || pending.target.id===durgaTarget || pending.target.id===hassanVarTarget || pending.interaction || pending.sharedAttackPayment || pending.amakusaDeploymentEntry || pending.skillUseGuard || isIshtarChoice(pending) || pending.target.id===BRYN_TARGET || pending.target.id===ECHO_COLLECTION_CHOICE || pending.target.id===ECHO_HUNT_CHOICE ? pending.candidates : candidates(s, pending.context, pending.target);
     return pending.controllerId === playerId
       ? [{ type: 'choose_target', decisionId: pending.id, candidates: [...projectedCandidates], min: pending.min, max: pending.max }]
       : [];
@@ -12971,6 +12993,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       const movers = requestedMovers.length ? moverIds.map(id => player(s, id)) : [p];
       const toRef = str(effect.to);
       const destination = ctx.selections[toRef]?.[0] ?? (toRef ? literalLocationId(s, toRef) : undefined);
+      const movedIds: string[] = [];
       for (const mover of movers) {
         if (!destination) break;
         const from = mover.locationId;
@@ -12981,12 +13004,18 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
         }
         const preEntry = preEntryEngagedPlayerIds(s, from, destination);
         const retained=effect.retainOriginalTerrain===true&&from&&from!==destination?ownedTerrainBase(s,mover.id,from):undefined;
-        const entry = mover.id===ctx.controllerId&&isVoluntaryAbilityUse(a)
-          ? quoteAmakusaVoluntaryEntry(s,mover.id,destination,ctx.controllerId) : undefined;
+        const ownVoluntary = mover.id===ctx.controllerId && isVoluntaryAbilityUse(a);
+        const consentApplies = !rocket && movers.length === 1 && (ownVoluntary || mover.id !== ctx.controllerId) &&
+          bitenPaymentTransactions.has(s);
+        const entry = consentApplies || ownVoluntary
+          ? quoteAmakusaVoluntaryEntry(s,mover.id,destination,mover.id) : undefined;
+        if (entry && consentApplies && !confirmAmakusaEntry(s,entry,destination)) continue;
         if(entry&&!entry.affordable)reject('insufficient_command_seals','Not enough command seals to enter this battlefield');
         const lastEntrySeal = entry ? debitAmakusaVoluntaryEntry(s,entry) : false;
+        movedIds.push(mover.id);
         settleNeutralEventLegs(s,[{playerId:mover.id,from,to:destination}]);
         mover.locationId = destination as LocationId;
+        if (entry && consentApplies) recordCommittedAmakusaEntry(s,mover.id,from,destination);
         if (from !== destination) {
           const source = s.cards.find(c => c.instanceId === ctx.sourceCardId);
           const sourcePublic = source?.visibility.scope === 'public' && r.cardState[source.instanceId]?.faceDown !== true &&
@@ -13001,7 +13030,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
         processEvent(s, { id: nextId(s, 'enter-location'), type: 'after_controller_enters_location', playerId: mover.id, locationId: destination, locationChanged: from !== destination, preEntryEngagedPlayerIds: preEntry });
 
       }
-      recordBinding(ctx, effect, destination && movers.length ? movers.length : 0, movers.map(mover => mover.id));
+      recordBinding(ctx, effect, movedIds.length, movedIds);
       break;
     }
     case 'shuffle_matching_discard_into_deck': {
@@ -14761,7 +14790,14 @@ export function isCanonicalGenericPendingDecisionForRestore(s: GameState, decisi
       decision.context.abilityId===SKILL_COPY || decision.context.abilityId===USE_STANCE)
     return validSkillCopyOrStanceDecision(s,decision);
   if (decision.skillUseGuard || decision.target.id === CURSE_GUARD_TARGET) return validCurseGuardDecision(s,decision);
-  if (decision.sharedAttackPayment || [BITEN_PAYMENT_TARGET,AMAKUSA_MANA_TARGET,AKIHA_MANA_TARGET].includes(str(decision.target.id))) return validBitenPaymentDecision(s,decision);
+  if (decision.amakusaDeploymentEntry) {
+    const x=decision.amakusaDeploymentEntry;
+    if (x.round!==s.round.roundNumber ||
+        (x.terrainBid!==undefined && (!Number.isSafeInteger(x.terrainBid) || x.terrainBid<0))) return false;
+    const recreated=amakusaDeploymentEntryDecision(s,decision.controllerId,x.locationId,x.terrainBid);
+    return !!recreated && exactRestoreValue(decision,recreated);
+  }
+  if (decision.sharedAttackPayment || [BITEN_PAYMENT_TARGET,AMAKUSA_MANA_TARGET,AKIHA_MANA_TARGET,AMAKUSA_ENTRY_TARGET].includes(str(decision.target.id))) return validBitenPaymentDecision(s,decision);
   if (decision.context.abilityId===BITEN_AFTER_MOVE || [BITEN_MOVE_ATTACK,BITEN_MOVE_FACE].includes(str(decision.target.id)))
     return validBitenMovementDecision(s,decision);
   if (decision.context.abilityId===GOLEM_CLOSE || decision.target.id===GOLEM_TARGET) return validGolemCloseDecision(s,decision);
@@ -17585,9 +17621,16 @@ function executeResolutionEffects(s: GameState, ctx: EffectContext, effects: Rul
           const entry=playerId===ctx.controllerId&&isVoluntaryAbilityUse(movementAbility)
             ? quoteAmakusaVoluntaryEntry(state,playerId,toLocationId,ctx.controllerId):undefined;
           if(entry&&!entry.affordable)reject('insufficient_command_seals','Not enough command seals to enter this battlefield');
+          const txn=bitenPaymentTransactions.get(s);
+          if(entry && txn){
+            bitenPaymentTransactions.set(state,txn);
+            if(!confirmAmakusaEntry(state,entry,toLocationId))
+              return {fromLocationId,toLocationId:fromLocationId,movedCount:0,emittedEventIds:[]};
+          }
           const lastEntrySeal=entry?debitAmakusaVoluntaryEntry(state,entry):false;
           settleNeutralEventLegs(state,[{playerId,from:fromLocationId,to:toLocationId}]);
           movingPlayer.locationId = toLocationId as LocationId;
+          if(entry && txn) recordCommittedAmakusaEntry(state,playerId,fromLocationId,toLocationId);
           if(lastEntrySeal)processEvent(state,{id:nextId(state,'empty-seals-entry'),type:'after_controller_loses_all_command_seals',playerId});
           recordMovementForAbilityRuntime(state, playerId, fromLocationId, toLocationId);
           const enterEventId = nextId(state, 'enter-location');
@@ -22951,7 +22994,7 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
       const projectedCandidates = unpaidRuler ? [] : isBeastDecision(d)
         ? (beastChoice?.type === 'choose_target' ? beastChoice.candidates : [])
         : d.interaction?.kind==='ruler_seal_move_v1'
-        ? rulerSealPendingMoveCandidates(s,d) : d.context.abilityId===SKADI_HURRICANE ? skadiHurricaneDecisionOptions(s,d) : d.context.abilityId===CARMILLA_TORTURE ? carmillaDarkSlots(s,d.context) : d.target.id === MOLAY_CLOSE_TARGET ? molayCloseOptions(s,d.context) : d.target.id === RYOUMA_EXTRA_PLAY ? ryoumaExtraPlayOptions(s,d.context) : d.target.id === RYOUMA_DRAGON_DISCARD ? ryoumaDiscardOptions(s, viewerId) : isNurseryGriefDecision(d) ? nurseryGriefPendingOptions(s, d) : d.interaction || d.sharedAttackPayment || d.skillUseGuard || isIshtarChoice(d) || d.target.id===BRYN_TARGET || d.target.id===COPY_CHOICE || d.target.id===STANCE_CHOICE || d.target.id===ECHO_COLLECTION_CHOICE || d.target.id===ECHO_HUNT_CHOICE ? d.candidates : candidates(s, d.context, d.target).filter(id => d.candidates.includes(id));
+        ? rulerSealPendingMoveCandidates(s,d) : d.context.abilityId===SKADI_HURRICANE ? skadiHurricaneDecisionOptions(s,d) : d.context.abilityId===CARMILLA_TORTURE ? carmillaDarkSlots(s,d.context) : d.target.id === MOLAY_CLOSE_TARGET ? molayCloseOptions(s,d.context) : d.target.id === RYOUMA_EXTRA_PLAY ? ryoumaExtraPlayOptions(s,d.context) : d.target.id === RYOUMA_DRAGON_DISCARD ? ryoumaDiscardOptions(s, viewerId) : isNurseryGriefDecision(d) ? nurseryGriefPendingOptions(s, d) : d.interaction || d.sharedAttackPayment || d.amakusaDeploymentEntry || d.skillUseGuard || isIshtarChoice(d) || d.target.id===BRYN_TARGET || d.target.id===COPY_CHOICE || d.target.id===STANCE_CHOICE || d.target.id===ECHO_COLLECTION_CHOICE || d.target.id===ECHO_HUNT_CHOICE ? d.candidates : candidates(s, d.context, d.target).filter(id => d.candidates.includes(id));
       const playBudget = pendingPlayBudget(s, d, projectedCandidates);
       const sourceCardInstanceId = d.interaction?.sourceCardInstanceId ?? d.context.sourceCardId;
       // An opaque battlefield slot is not a visible source identity.
@@ -23055,6 +23098,8 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
       }
       const turn = regularTurn(s, playerId)!;
       if (command.type === 'normal_move') {
+        const entry = quoteAmakusaVoluntaryEntry(s,playerId,command.locationId,playerId);
+        if (entry && !confirmAmakusaEntry(s,entry,command.locationId)) break;
         const moved = normalMovementResult(s, playerId, command.locationId, true);
         if (!moved?.moved) reject('illegal_movement', 'The movement destination is not legal');
         const from = player(s, playerId).locationId;
@@ -23062,6 +23107,7 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
         const moveSourceId = 'revealedMovementSourceId' in moved ? moved.revealedMovementSourceId : undefined;
         if (typeof moveSourceId === 'string') publishZoukenAscension(moved.nextState, card(moved.nextState, moveSourceId));
         Object.assign(s, moved.nextState);
+        if(entry)recordCommittedAmakusaEntry(s,playerId,from,command.locationId);
         if(moved.lastEntrySealSpent)processEvent(s,{id:nextId(s,'empty-seals-entry'),type:'after_controller_loses_all_command_seals',playerId});
         writeActionTurn(s, playerId, { ...turn, movement: 'moved' });
         recordMovementForAbilityRuntime(s, playerId, from, command.locationId, true);
@@ -25293,7 +25339,14 @@ function paymentBaseDecision(s: GameState, continuation: ShareContinuation): voi
   } else delete r.pendingDecision;
 }
 
-function makeBitenPaymentDecision(s: GameState, actor: string, continuation: ShareContinuation, prompt: BitenPaymentPrompt|AmakusaManaPrompt|AkihaManaPrompt): PendingDecision {
+function makeBitenPaymentDecision(s: GameState, actor: string, continuation: ShareContinuation, prompt: BitenPaymentPrompt|AmakusaManaPrompt|AkihaManaPrompt|AmakusaEntryPrompt): PendingDecision {
+  if (prompt instanceof AmakusaEntryPrompt) {
+    const offer=amakusaEntryDecision(s,prompt.quote,String(continuation.receipts.length));
+    offer.target.cardInstanceId=prompt.subject;
+    offer.target.cost=1;
+    offer.sharedAttackPayment={...structuredClone(continuation),amakusaEntryActorId:actor};
+    return offer;
+  }
   if (prompt instanceof AkihaManaPrompt) {
     const options=[...prompt.payers,AKIHA_MANA_SELF,AKIHA_MANA_CANCEL];
     const name=prompt.playCardId ? definition(s,prompt.playCardId)?.name : undefined;
@@ -25327,28 +25380,31 @@ function validBitenPaymentDecision(s: GameState, d: PendingDecision): boolean {
   const x = d.sharedAttackPayment;
   const amakusa=d.target.id===AMAKUSA_MANA_TARGET;
   const akiha=d.target.id===AKIHA_MANA_TARGET;
-  if (!x || ![BITEN_PAYMENT_TARGET,AMAKUSA_MANA_TARGET,AKIHA_MANA_TARGET].includes(str(d.target.id)) || d.interaction || !shareCommand(x.command) ||
+  const entry=d.target.id===AMAKUSA_ENTRY_TARGET;
+  if (!x || ![BITEN_PAYMENT_TARGET,AMAKUSA_MANA_TARGET,AKIHA_MANA_TARGET,AMAKUSA_ENTRY_TARGET].includes(str(d.target.id)) || d.interaction || !shareCommand(x.command) ||
+      (entry && !x.amakusaEntryActorId) || (x.amakusaEntryActorId!==undefined && !s.players.some(p=>p.id===x.amakusaEntryActorId && p.status==='active')) ||
       x.previousDecision?.sharedAttackPayment || x.previousDecision?.target?.id === BITEN_PAYMENT_TARGET ||
       (x.command.type === 'choose_target' ? x.previousDecision?.id !== x.command.decisionId : x.previousDecision !== undefined) ||
       !Array.isArray(x.receipts) || x.receipts.length > 16 ||
       !x.receipts.every(r => !!r && typeof r.cardInstanceId === 'string' && Number.isSafeInteger(r.cost) && r.cost > 0 &&
         (r.payerId === null || typeof r.payerId === 'string')) ||
-      (akiha?akihaManaSource(s,d.controllerId)?.instanceId:amakusa?quoteAmakusaMana(s,d.controllerId)?.sourceId:bitenManaSource(s,d.controllerId)?.instanceId) !== d.context.sourceCardId) return false;
+      (!entry && (akiha?akihaManaSource(s,d.controllerId)?.instanceId:amakusa?quoteAmakusaMana(s,d.controllerId)?.sourceId:bitenManaSource(s,d.controllerId)?.instanceId) !== d.context.sourceCardId)) return false;
   const copy = cloneGameStateSharingPack(s);
   copyOpponentCloseToOneServerAuthority(s, copy);
   copyBattlefieldAttackOfferServerAuthority(s, copy);
   copyBattleCloseDrawPlayServerAuthority(s, copy);
-  const txn = {actor:d.controllerId, receipts:x.receipts, cursor:0};
+  const txn = {actor:x.amakusaEntryActorId ?? d.controllerId, receipts:x.receipts, cursor:0};
   try {
     paymentBaseDecision(copy,x);
     const priorDecision = runtime(copy).pendingDecision;
     if (priorDecision && !isCanonicalGenericPendingDecisionForRestore(copy,priorDecision)) return false;
     bitenPaymentTransactions.set(copy,txn);
-    dispatch(copy,d.controllerId,x.command);
+    dispatch(copy,txn.actor,x.command);
     return false;
   } catch(error) {
-    if (!(error instanceof BitenPaymentPrompt) && !(error instanceof AmakusaManaPrompt) && !(error instanceof AkihaManaPrompt) || txn.cursor !== x.receipts.length) return false;
-    return exactRestoreValue(d,makeBitenPaymentDecision(s,d.controllerId,x,error));
+    if (!(error instanceof BitenPaymentPrompt) && !(error instanceof AmakusaManaPrompt) && !(error instanceof AkihaManaPrompt) &&
+        !(error instanceof AmakusaEntryPrompt) || txn.cursor !== x.receipts.length) return false;
+    return exactRestoreValue(d,makeBitenPaymentDecision(s,txn.actor,x,error));
   }
 }
 
@@ -25367,24 +25423,30 @@ export function dispatchAbilityCommand(s: GameState, playerId: string, command: 
     const pending = runtime(copy).pendingDecision;
     const share = pending?.sharedAttackPayment;
     let nextCommand: AbilityCommand | undefined = command;
+    let commandActor=playerId;
     if (share && pending) {
       if (playerId !== pending.controllerId || command?.type !== 'choose_target' || command.decisionId !== pending.id ||
           !Array.isArray(command.selectedIds) || command.selectedIds.length !== 1 ||
           !pending.candidates.includes(command.selectedIds[0]!)) reject('illegal_decision','Attack payment choice is not available');
       const picked = command.selectedIds[0]!;
       paymentBaseDecision(copy,share);
-      if ([BITEN_PAY_CANCEL,AMAKUSA_MANA_CANCEL,AKIHA_MANA_CANCEL].includes(picked)) nextCommand = undefined;
+      const entryChoice=pending.target.id===AMAKUSA_ENTRY_TARGET;
+      commandActor=share.amakusaEntryActorId ?? playerId;
+      if ([BITEN_PAY_CANCEL,AMAKUSA_MANA_CANCEL,AKIHA_MANA_CANCEL].includes(picked) ||
+          (entryChoice && picked===AMAKUSA_ENTRY_DECLINE && share.command.type==='normal_move')) nextCommand = undefined;
       else {
         if (share.receipts.length >= 16) reject('invalid_count','Too many shared attack payments in one action');
         continuation = {...share,receipts:[...share.receipts,{cardInstanceId:str(pending.target.cardInstanceId),
-          cost:Number(pending.target.cost),payerId:[BITEN_PAY_SELF,AMAKUSA_MANA_SELF,AKIHA_MANA_SELF].includes(picked)?null:picked}]};
+          cost:Number(pending.target.cost),payerId:entryChoice?(picked===AMAKUSA_ENTRY_PAY?playerId:null):
+          [BITEN_PAY_SELF,AMAKUSA_MANA_SELF,AKIHA_MANA_SELF].includes(picked)?null:picked}]};
         nextCommand = share.command;
       }
-    } else if (shareCommand(command) && (bitenManaSource(copy,playerId)||availableManaPaymentCredit(copy,playerId)>0)) {
+    } else if (shareCommand(command) && (bitenManaSource(copy,playerId)||availableManaPaymentCredit(copy,playerId)>0 ||
+        copy.players.some(p=>p.status==='active' && p.masterCardId==='master.amakusa'))) {
       continuation = {command:structuredClone(command), ...(pending ? {previousDecision:structuredClone(pending)} : {}), receipts:[]};
     }
     if (continuation) {
-      txn = {actor:playerId,receipts:continuation.receipts,cursor:0};
+      txn = {actor:commandActor,receipts:continuation.receipts,cursor:0};
       bitenPaymentTransactions.set(copy,txn);
     }
     if (resumesRoundEnd) roundEndDispatchInProgress.add(copy);
@@ -25393,7 +25455,7 @@ export function dispatchAbilityCommand(s: GameState, playerId: string, command: 
         const decisionBefore = runtime(copy).pendingDecision;
         const modeBefore = (copy as GameState & {modeState?: Record<string, unknown>}).modeState;
         const manual = modeBefore?.pendingManualSkillUse as {decisionId: string; round: number} | undefined;
-        dispatch(copy, playerId, nextCommand);
+        dispatch(copy, commandActor, nextCommand);
         const d = runtime(copy).pendingDecision;
         const round = copy.round.roundNumber;
         // Keep uncommitted intent private, outside the signed pending-decision DTO.
@@ -25403,19 +25465,19 @@ export function dispatchAbilityCommand(s: GameState, playerId: string, command: 
         };
         const commit = (cardId: string, abilityId: string) => {
           if (abilityId===SUPERIOR_COPY || abilityId===ANGEL_GRANT || abilityId===CORE_RETAIN || abilityId===LAST_SHUFFLE || abilityId===LAST_DISCARD || abilityId===BLUE_MAGIC_REWARD || abilityId===TURNING_FORTUNE_ACTION || abilityId===WITCH_EVENT_UPGRADE || summerExchanges[abilityId]) return;
-          markRoundSkillUse(copy, playerId, cardId);
-          noteCastleAction(copy, s, playerId, cardId, abilityId);
+          markRoundSkillUse(copy, commandActor, cardId);
+          noteCastleAction(copy, s, commandActor, cardId, abilityId);
         };
         const action = nextCommand;
         if (action.type === 'activate_ability' || action.type === 'resolve_response') {
-          if (d && d.controllerId === playerId && d.context.sourceCardId === action.cardInstanceId && d.context.abilityId === action.abilityId)
+          if (d && d.controllerId === commandActor && d.context.sourceCardId === action.cardInstanceId && d.context.abilityId === action.abilityId)
             remember(d);
           else commit(action.cardInstanceId, action.abilityId);
         } else if (action.type === 'choose_target' && decisionBefore && manual &&
-                   decisionBefore.controllerId === playerId && manual.decisionId === decisionBefore.id && manual.round === round) {
+                   decisionBefore.controllerId === commandActor && manual.decisionId === decisionBefore.id && manual.round === round) {
           delete modeState(copy).pendingManualSkillUse;
           const { sourceCardId, abilityId } = decisionBefore.context;
-          if (d && d.controllerId === playerId && d.context.sourceCardId === sourceCardId && d.context.abilityId === abilityId)
+          if (d && d.controllerId === commandActor && d.context.sourceCardId === sourceCardId && d.context.abilityId === abilityId)
             remember(d);
           else if (action.selectedIds.length && !action.selectedIds.some(id => [BITEN_PAY_CANCEL, 'decline', 'cancel', 'skip'].includes(id)))
             commit(sourceCardId, abilityId);
@@ -25463,11 +25525,11 @@ export function dispatchAbilityCommand(s: GameState, playerId: string, command: 
       events: runtime(s).events.slice(before).filter(e => !e.visibility || e.visibility === playerId).map(({ visibility: _, ...e }) => e),
       calculations: runtime(s).calculations.slice(beforeCalculations).filter(c => c.controllerId === playerId).flatMap(c => c.lines) };
   } catch (error) {
-    if ((error instanceof BitenPaymentPrompt||error instanceof AmakusaManaPrompt||error instanceof AkihaManaPrompt) && continuation && txn && txn.cursor === txn.receipts.length) {
+    if ((error instanceof BitenPaymentPrompt||error instanceof AmakusaManaPrompt||error instanceof AkihaManaPrompt||error instanceof AmakusaEntryPrompt) && continuation && txn && txn.cursor === txn.receipts.length) {
       // The transaction copy may already include effect costs and reveals. Commit none of it while asking.
       const authoritative = runtime(s);
       authoritative.revision++;
-      authoritative.pendingDecision = makeBitenPaymentDecision(s,playerId,continuation,error);
+      authoritative.pendingDecision = makeBitenPaymentDecision(s,txn.actor,continuation,error);
       return {ok:true,view:projectAbilityState(s,playerId),events:[],calculations:[]};
     }
     if (!(error instanceof RuleRejection)) throw error;

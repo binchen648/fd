@@ -23,7 +23,7 @@ import { workshopActive } from './ability/taiga-stamps';
 import { situationById, climaxSituations, nonClimaxSituations, type MatchSituationDefinition } from './core/match-situations';
 import { bazettSwordPrivileges, validLogicalDayCycleState } from './ability/logical-day-cycle';
 import { AMAKUSA_MANA_ABILITY, AMAKUSA_MANA_CANCEL, AMAKUSA_MANA_SELF, commitAmakusaMana, quoteAmakusaMana } from './ability/amakusa-mana-payment';
-import { debitAmakusaVoluntaryEntry, quoteAmakusaVoluntaryEntry } from './ability/amakusa-voluntary-entry';
+import { AMAKUSA_ENTRY_TARGET, AMAKUSA_ENTRY_PAY, AMAKUSA_ENTRY_DECLINE, amakusaDeploymentEntryDecision, debitAmakusaVoluntaryEntry, quoteAmakusaVoluntaryEntry } from './ability/amakusa-voluntary-entry';
 import { sionMashStartingReplacement } from './ability/sion-mash-replacement';
 import { isFaceDownRemovedCard } from './schema/card';
 import {currentMoonLocality,expireLocalizedMoonEvent} from './ability/moon-event-locality';
@@ -3011,6 +3011,7 @@ function projectInteractionWindows(state: GameState, viewerId: string, view: Abi
     const isEchoCollection=ownSkillChoice && lawOrder?.target.id===ECHO_COLLECTION_CHOICE;
     const isCopyChoice=ownSkillChoice && lawOrder?.target.id==='copy-opponent-skill-discard';
     const isStanceChoice=ownSkillChoice && lawOrder?.target.id==='opponent-use-category';
+    const isAmakusaEntryChoice=ownSkillChoice && lawOrder?.target.id===AMAKUSA_ENTRY_TARGET;
     const isBitenPayment = lawOrder?.id === view.pendingDecision.id && lawOrder.controllerId === viewerId &&
       lawOrder.sharedAttackPayment !== undefined;
     const options = ownSkillChoice && Array.isArray(lawOrder?.target.options) ? lawOrder.target.options : [];
@@ -3018,7 +3019,7 @@ function projectInteractionWindows(state: GameState, viewerId: string, view: Abi
     windows.push({
       id: view.pendingDecision.id,
       kind: 'target',
-      title: isEchoHunt ? '妖精吸血：选择分身' : isEchoCollection ? '妖精的精美收藏：选择对手' : isCopyChoice && typeof lawOrder?.target.label==='string' ? lawOrder.target.label : isStanceChoice ? '仁王立姿：选择本回合禁用项' : isBitenPayment ? '毗天八相车悬之阵：选择如何支付攻击魔力' : isGilBabylon ? '巴比伦之门：选择属性与魔力消耗' : isIskandar ? (lawOrder?.target.id==='iskandar-discard-event'?'神威车轮：选择要弃置的事件':'神威车轮：选择要明置的事件') : isHijikataOrder ? '同时违反法度：选择先结算哪一条' : isMorganPayment ? '来自止境：选择支付一枚令咒' : isNitocrisRestore ? '选择要放回战场的事件牌' : isCurseGuard ?
+      title: isAmakusaEntryChoice ? '神仆：是否支付令咒进入天草所在战场？' : isEchoHunt ? '妖精吸血：选择分身' : isEchoCollection ? '妖精的精美收藏：选择对手' : isCopyChoice && typeof lawOrder?.target.label==='string' ? lawOrder.target.label : isStanceChoice ? '仁王立姿：选择本回合禁用项' : isBitenPayment ? '毗天八相车悬之阵：选择如何支付攻击魔力' : isGilBabylon ? '巴比伦之门：选择属性与魔力消耗' : isIskandar ? (lawOrder?.target.id==='iskandar-discard-event'?'神威车轮：选择要弃置的事件':'神威车轮：选择要明置的事件') : isHijikataOrder ? '同时违反法度：选择先结算哪一条' : isMorganPayment ? '来自止境：选择支付一枚令咒' : isNitocrisRestore ? '选择要放回战场的事件牌' : isCurseGuard ?
         (lawOrder.skillUseGuard?.stage === 'offer' ? '诅咒守卫：是否发动' : '诅咒守卫：是否支付 2 点魔力') : '选择目标',
       controllerId: viewerId,
       min: view.pendingDecision.min,
@@ -3571,6 +3572,28 @@ export class MatchSession {
         this.state.players.some(p=>p.status==='active' && p.locationId==='moon_holy_grail' && !this.nativeDeploymentActions(p.id,true).length))
       return {ok:false,view:this.projectAbilityView(playerId),events:[],calculations:[],
         rejection:{code:'no_legal_target',message:'A Moon Cancer redeployment has no legal destination'}};
+    const entryPending=this.state.abilityRuntime?.pendingDecision;
+    if (entryPending?.amakusaDeploymentEntry) {
+      if (command.type!=='choose_target' || playerId!==entryPending.controllerId ||
+          command.decisionId!==entryPending.id || !Array.isArray(command.selectedIds) || command.selectedIds.length!==1 ||
+          ![AMAKUSA_ENTRY_PAY,AMAKUSA_ENTRY_DECLINE].includes(command.selectedIds[0]!)) {
+        return {ok:false,view:this.projectAbilityView(playerId),events:[],calculations:[],
+          rejection:{code:'illegal_decision',message:'Battlefield entry choice is not available'}};
+      }
+      const {locationId,terrainBid,round}=entryPending.amakusaDeploymentEntry;
+      delete this.state.abilityRuntime!.pendingDecision;
+      const entry=quoteAmakusaVoluntaryEntry(this.state,playerId,locationId,playerId);
+      if(command.selectedIds[0]===AMAKUSA_ENTRY_PAY && round===this.state.round.roundNumber &&
+          entry?.affordable && entry.sourceId===entryPending.context.sourceCardId) {
+        const result=this.dispatchDeployPlayer(playerId,locationId as LocationId,terrainBid,true);
+        if(result.ok)return result;
+        this.state.abilityRuntime!.pendingDecision=entryPending;
+        return {...result,view:this.projectAbilityView(playerId)};
+      }
+      this.rejection=undefined;
+      this.state.abilityRuntime!.revision++;
+      return {ok:true,view:this.projectAbilityView(playerId),events:[],calculations:[]};
+    }
     if (moonRestart && !this.hasPendingInteraction(this.state)) {
       if (command.type === 'deploy_player') return this.dispatchDeployPlayer(playerId,command.locationId as LocationId,command.terrainBid);
       return {ok:false,view:this.projectAbilityView(playerId),events:[],calculations:[],
@@ -4055,7 +4078,7 @@ export class MatchSession {
     return {ok:true,view:this.projectAbilityView(playerId),events:[],calculations:[]};
   }
 
-  private dispatchDeployPlayer(playerId: string, locationId: LocationId, terrainBid?: number): DispatchResult {
+  private dispatchDeployPlayer(playerId: string, locationId: LocationId, terrainBid?: number, confirmedEntry=false): DispatchResult {
     const view = () => this.projectAbilityView(playerId);
     const rejection = (code: string, message: string): DispatchResult => {
       this.rejection = { code, message };
@@ -4098,6 +4121,12 @@ export class MatchSession {
     if(entry&&!entry.affordable)return rejection('insufficient_command_seals','Not enough command seals to enter this battlefield');
     const entryManaCost=neutralIntimidationEntryFee(this.state,playerId,player.locationId,locationId);
     if(player.mana<entryManaCost)return rejection('insufficient_mana','Not enough mana for the additional battlefield entry fee');
+    if(entry && !confirmedEntry){
+      this.rejection=undefined;
+      this.state.abilityRuntime!.revision++;
+      this.state.abilityRuntime!.pendingDecision=amakusaDeploymentEntryDecision(this.state,playerId,locationId,terrainBid)!;
+      return {ok:true,view:view(),events:[],calculations:[]};
+    }
     const eventStart=this.state.abilityRuntime?.events.length ?? 0;
     const from=player.locationId, manaBefore=player.mana;
     const seals=()=>Number((player as {commandSpells?:number}).commandSpells??3), sealsBefore=seals();
