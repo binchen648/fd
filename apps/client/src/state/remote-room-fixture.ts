@@ -93,12 +93,19 @@ function inspectableFromProjection(card: NonNullable<MatchRoomProjection['match'
   // never discovers instances or supplies an identity for an opaque card.
   const published = visible && !temporary && !basic && hasMatchingCatalog
     ? publishedFaces.get(card.definitionId!) : undefined;
+  // A matching rule-only support definition can describe an already authorized
+  // entity, but cannot publish a face or replace an actual temporary attack.
+  const supportFace = visible && !temporary && !published && hasMatchingCatalog
+    ? (contentLibrary.rules.cards as Readonly<Record<string, {
+        id: string; name: string; cardType: string; abilities: readonly { printedClause?: string }[];
+      } | undefined>>)[card.definitionId!] : undefined;
+  const support = supportFace?.id === card.definitionId && supportFace?.cardType === 'master_skill' ? supportFace : undefined;
   const namedBasic = visible && hasMatchingCatalog && ['basic.surveil','basic.luck','basic.preparation','card.luck'].includes(card.definitionId!)
     ? contentLibrary.rules.cards[card.definitionId as 'basic.surveil' | 'basic.luck' | 'basic.preparation' | 'card.luck'] : undefined;
   return {
     instanceId: card.instanceId,
     definitionId: visible ? card.definitionId! : card.instanceId,
-    name: visible ? seal?.name ?? card.effectiveName ?? basic?.name ?? namedBasic?.name ?? published?.name ?? card.definitionId! : '暗置卡',
+    name: visible ? seal?.name ?? card.effectiveName ?? basic?.name ?? namedBasic?.name ?? published?.name ?? support?.name ?? card.definitionId! : '暗置卡',
     ...(basic ? { imageUrl: basic.imageUrl, power: basic.power, cost: basic.cost, keywords: [basic.attribute] } : {}),
     ...(namedBasic ? {
       imageUrl: resolveCardImageUrl({definitionId:namedBasic.id,cardType:namedBasic.cardType}),
@@ -127,6 +134,7 @@ function inspectableFromProjection(card: NonNullable<MatchRoomProjection['match'
     rulesSummaryZh: visible ? [
       seal?.rulesText || (ascension && published?.printedText) || ascension?.printedText || (basic ? numericAttackSummary(basic, attackCatalog) : published?.printedText) ||
         (namedBasic && !temporary ? [...new Set(namedBasic.abilities.map(ability => ability.printedClause).filter(Boolean))].join('\n') : undefined),
+      support?.abilities.map(ability => ability.printedClause?.trim()).filter(Boolean).filter((clause, index, clauses) => clauses.indexOf(clause) === index).join('\n'),
       card.grantedRulesText,
     ].filter(Boolean).join('\n') || '此版本未提供卡牌说明。' : '暗置信息，仅后端持有。',
     revealPolicy: privateCard ? '仅本人可见' : grantedPeek ? '仅获授权的玩家可见' : '公开或暗置投影',

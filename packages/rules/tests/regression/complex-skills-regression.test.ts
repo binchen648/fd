@@ -1626,3 +1626,42 @@ describe('complex master and session regressions', () => {
     expect(projection.replay.length).toBeGreaterThanOrEqual(3);
   }, 15_000);
 });
+
+
+describe('Castoria Pilgrim Summon formal content', () => {
+  function prepare(locationId: string) {
+    const library = JSON.parse(readFileSync('data/generated/fd-playtest-v1.content-library.json', 'utf8'));
+    const state = createSeededGameState();
+    state.cards = [];
+    state.round.activePhase = 'action';
+    state.round.prioritySeat = 1;
+    Object.assign(state.players[0]!, { mana: 12, locationId, servantCardId: 'servant.artoriac' });
+    rules.initializeAbilityRuntime(state, library.rules, { seed: 42 });
+    const summon = add(state, 'servant.artoriac.skill.sc-artoriac-4');
+    expect(play(state, summon).ok).toBe(true);
+    return { state, summon, abilityId: 'sc-artoriac-4.recon-gain-vp-and-move' };
+  }
+
+  it('moves from Miyama along a legal arrow without gaining victory points', () => {
+    const { state, summon, abilityId } = prepare('miyama_town');
+    expect(rules.getLegalActions(state, 'p1')).toContainEqual(expect.objectContaining({ type: 'activate_ability', abilityId }));
+    expect(activate(state, summon, abilityId).ok).toBe(true);
+    const decision = rules.projectAbilityState(state, 'p1').pendingDecision!;
+    expect(decision.candidates).toContain('shinto');
+    expect(decision.candidates).not.toContain('miyama_town');
+    expect(rules.dispatchAbilityCommand(state, 'p1', { type: 'choose_target', decisionId: decision.id, selectedIds: ['shinto'] }).ok).toBe(true);
+    expect(state.players[0]!.locationId).toBe('shinto');
+    expect(state.players[0]!.vp).toBe(0);
+    expect(rules.dispatchAbilityCommand(state, 'p1', { type: 'choose_target', decisionId: decision.id, selectedIds: ['shinto'] }).ok).toBe(false);
+  });
+
+  it('grants two victory points from Recon even when choosing no movement', () => {
+    const { state, summon, abilityId } = prepare('recon');
+    expect(activate(state, summon, abilityId).ok).toBe(true);
+    const decision = rules.projectAbilityState(state, 'p1').pendingDecision!;
+    expect(decision.candidates).toEqual([]);
+    expect(rules.dispatchAbilityCommand(state, 'p1', { type: 'choose_target', decisionId: decision.id, selectedIds: [] }).ok).toBe(true);
+    expect(state.players[0]!.locationId).toBe('recon');
+    expect(state.players[0]!.vp).toBe(2);
+  });
+});

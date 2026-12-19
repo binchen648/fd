@@ -3096,14 +3096,18 @@ function orderedCardPowerModifiers(s: GameState, source: CardInstance, battleMod
           !selectorPlayerIds(s,context(s,src.instanceId,''),'engaged_opponents_same_battlefield')?.includes(owner)) continue;
         const mine=activeBasicDefinitions(s,src.controllerPlayerId,attr),theirs=activeBasicDefinitions(s,owner,attr);
         if(!mine.size||[...theirs].some(id=>mine.has(id)))continue;
-        modifiers.push({sourceCardId:src.instanceId,controllerId:src.controllerPlayerId,definition:{id:'unmatched-basic-'+attr,rule:'attack.currentPower',operation:'set',value:0,scope:{object:'attack_card',controller:'engaged_opponents_same_battlefield'}}});
+        const modifier: OngoingEffect['ruleModifiers'][number] = {sourceCardId:src.instanceId,controllerId:src.controllerPlayerId,definition:{id:'unmatched-basic-'+attr,rule:'attack.currentPower',operation:'set',value:0,scope:{object:'attack_card',controller:'engaged_opponents_same_battlefield'}}};
+        modifiers.push(modifier);
+        battleModifiers.add(modifier);
       }
     }
   }
   if(source.zone==='attack_area'&&active(s,source.instanceId)&&!r.cardState[source.instanceId]?.faceDown&&isAttack(definition(s,source.instanceId))){
     for(const src of s.cards.filter(c=>c.definitionId===durgaId))for(const cap of [9,0]){
       if(r.abilityUsage['durga:'+src.instanceId+':'+src.controllerPlayerId+':'+source.instanceId+':'+cap]!==s.round.roundNumber)continue;
-      modifiers.push({sourceCardId:src.instanceId,controllerId:src.controllerPlayerId,definition:{id:'durga-cap-'+cap,rule:'attack.currentPower',operation:'cap',value:cap,scope:{object:'attack_card',subject:'explicit_ids',playerIds:[owner]}}});
+      const modifier: OngoingEffect['ruleModifiers'][number] = {sourceCardId:src.instanceId,controllerId:src.controllerPlayerId,definition:{id:'durga-cap-'+cap,rule:'attack.currentPower',operation:'cap',value:cap,scope:{object:'attack_card',subject:'explicit_ids',playerIds:[owner]}}};
+      modifiers.push(modifier);
+      battleModifiers.add(modifier);
     }
   }
   return modifiers.sort((a, b) =>
@@ -4807,6 +4811,8 @@ function condition(s: GameState, ctx: EffectContext, c: RuleNode): boolean {
         return reject('unsupported', 'Unsupported event-location relation condition shape');
       }
       if (isOpponentBattlefieldEntryCondition(c)) return !!ctx.event && opponentEnteredControllerBattlefield(s, ctx.controllerId, ctx.event);
+      if (ctx.abilityId === 'sc-ozymandias-2.on-opponent-entry' &&
+          ctx.event?.type === 'after_controller_enters_location') return sameBattlefield(s, p.locationId, ctx.event.locationId);
       return eventLocationEqualsController(s, ctx.controllerId, ctx.event);
     }
     case 'player_flag_number_not_current_round': {
@@ -11679,7 +11685,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       const entrant = s.players.find(candidate => candidate.id === event?.playerId);
       if (event?.type !== 'after_controller_enters_location' || event.locationChanged !== true ||
           !entrant || entrant.id === p.id || entrant.status !== 'active' || entrant.locationId !== event.locationId ||
-          p.locationId !== event.locationId || !isBattlefield(s, p.locationId) ||
+          !sameBattlefield(s, p.locationId, event.locationId) ||
           isProtectedFromOpponentEffects(s, entrant.id, p.id)) break;
       const before = entrant.mana;
       entrant.mana = Math.max(0, before - 2);
@@ -11696,7 +11702,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
         aliceSphinxLoss(a) ? aliceAvailableFields(s,p.id).find(id=>groupLocation(s,id)===loss.battlefieldId) : undefined;
       const field=splitField || p.locationId;
       for (const recipient of s.players) {
-        if (recipient.status !== 'active' || (splitField ? !presentInExactField(s,recipient.id,recipient.locationId,field) : recipient.locationId!==field) ||
+        if (recipient.status !== 'active' || (splitField ? !presentInExactField(s,recipient.id,recipient.locationId,field) : !groupedAt(s, recipient.locationId, field)) ||
             isProtectedFromOpponentEffects(s, recipient.id, p.id) || r.manaGainBlocked.includes(recipient.id)) continue;
         const grant = grantMana(s, recipient.id, 3, { source: 'generic' });
         r.events.push({ type: 'same_location_mana_granted_before_close', playerId: recipient.id, sourceCardId: ctx.sourceCardId,
@@ -12034,7 +12040,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
     case 'mark_colocated_opponents': {
       if(a.id!=='sc-hassanhf-1.track' || phase(s)!=='action' || !active(s,ctx.sourceCardId)) reject('illegal_action','Tracking requires the active skill');
       if(p.locationId)for(const other of s.players){
-        if(other.id!==p.id && other.status==='active' && other.locationId===p.locationId && !isProtectedFromEffectContext(s,ctx,other.id))
+        if(other.id!==p.id && other.status==='active' && groupedAt(s, other.locationId, p.locationId) && !isProtectedFromEffectContext(s,ctx,other.id))
           r.abilityUsage[hassanTrackKey(ctx.sourceCardId,p.id,other.id)]=1;
       }return;
     }
@@ -12760,6 +12766,17 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       const battlefieldId = p.locationId;
       if (!battlefieldId || !isBattlefield(s, battlefieldId)) break;
       const attr = str(effect.attribute);
+      // Formal Luck is a name, not an attack attribute. Retain the old custom
+      // basic-card encoding only when it also carries the intrinsic immunity.
+      const matches = (c: GameState['cards'][number]) => {
+        if (attr !== '幸运') return getEffectiveCardAttributes(s, c.instanceId).includes(attr);
+        if (LUCK_IDS.includes(c.definitionId)) return true;
+        const legacy = definition(s, c.instanceId);
+        return legacy?.cardType === 'basic_attack' &&
+          Array.isArray(legacy.cardFace.attributes) && legacy.cardFace.attributes.includes(attr) &&
+          legacy.abilities.some(row => row.ruleModifiers.some(modifier =>
+            modifier.rule === 'immune_to_defeat' && modifier.operation === 'add'));
+      };
       const defeatedIds: string[] = [];
       for (const targetPlayer of s.players) {
         if (targetPlayer.status !== 'active' || !sameBattlefield(s, battlefieldId, targetPlayer.locationId)) continue;
@@ -12769,7 +12786,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
           c.zone === 'attack_area' &&
           active(s, c.instanceId) &&
           !r.cardState[c.instanceId]?.faceDown &&
-          getEffectiveCardAttributes(s, c.instanceId).includes(attr));
+          matches(c));
         if (matchingCards.length === 0) continue;
         for (const mc of matchingCards) {
           if (!isCardCloseForbidden(s, mc.instanceId, p.id)) {
@@ -15613,7 +15630,26 @@ function residualAttackInstance(s: GameState, instanceId: string): boolean {
   return coreEventRetainedAt(s,card(s,instanceId))!==undefined || hasTimedAttackRetention(s,card(s,instanceId)) || hasCommanderResidue(s, card(s, instanceId)) || cardState?.residualUntilBattleLoss === true || (cardState?.residual ?? isResidualAttackCardDefinition(definition(s, instanceId)));
 }
 
+/** The Mystic Eyes declaration is not a defeat until its battlefield resolves. */
+export function withoutInvalidPendingMysticEyes(s: GameState, closedSourceId?: string): GameState {
+  const r = s.abilityRuntime;
+  const ledger = r?.pendingPreBattleDefeats;
+  if (!r || !ledger?.length) return s;
+  const filtered = ledger.filter(entry => {
+    const source = s.cards.find(candidate => candidate.instanceId === entry.sourceCardId);
+    if (source?.definitionId !== 'servant.medusa.skill.sc-medusa-2' ||
+        entry.abilityId !== 'mystic-eyes-petrification' ||
+        entry.round !== s.round.roundNumber ||
+        s.battleResults.some(result => result.battlefieldId === entry.battlefieldId)) return true;
+    const flags = r.cardState[source.instanceId];
+    return closedSourceId !== source.instanceId && flags?.active === true && !flags.faceDown &&
+      source.controllerPlayerId === entry.controllerId && ['attack_area', 'field'].includes(source.zone);
+  });
+  return filtered.length === ledger.length ? s : { ...s, abilityRuntime: { ...r, pendingPreBattleDefeats: filtered } };
+}
 function emitSourceCardClosed(s: GameState, controllerId: string, instanceId: string): void {
+  const next = withoutInvalidPendingMysticEyes(s, instanceId);
+  if (next !== s && next.abilityRuntime?.pendingPreBattleDefeats) runtime(s).pendingPreBattleDefeats = next.abilityRuntime.pendingPreBattleDefeats;
   dropWitchEventBoost(s,{attack:instanceId});
   removeCoreRetention(s,card(s,instanceId));
   if (runtime(s).logicalDayCounterArms) delete runtime(s).logicalDayCounterArms![instanceId];
@@ -23222,6 +23258,15 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
       if (!d || d.controllerId !== playerId || d.id !== command.decisionId) reject('illegal_decision', 'Decision is not available');
       if (!hasPendingDecisionReadShape(d)) reject('resolution_failed', 'Corrupt pending decision metadata');
       if (isFouRescueDecision(d)) reject('illegal_decision','Elimination rescue is settled by the match session');
+      if (d.context.abilityId === 'sc-valkyrie-2.forward-action' || d.context.abilityId === 'sc-valkyrie-2.forward-combat') {
+        const source = restoredPhysicalSource(s, d.context.sourceCardId);
+        if (!source || (source.definitionId === 'servant.valkyrie.skill.sc-valkyrie-2' &&
+            (source.controllerPlayerId !== d.controllerId || !active(s, source.instanceId)))) {
+          // The active dress no longer grants this uncommitted move.
+          delete r.pendingDecision;
+          break;
+        }
+      }
       const selected = command.selectedIds;
       const unpaidRuler = unpaidPendingRulerGrant(s,d);
       if (unpaidRuler) {

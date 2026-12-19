@@ -818,12 +818,7 @@
             "opens": "controller_action_window",
             "requiresSourceState": "active"
           },
-          "conditions": [
-            {
-              "type": "controller_at_location_kind",
-              "locationKind": "侦察"
-            }
-          ],
+          "conditions": [],
           "targets": [
             {
               "id": "destination",
@@ -848,9 +843,22 @@
           ],
           "effects": [
             {
-              "type": "adjust_victory_points",
-              "player": "controller",
-              "amount": 2
+              "type": "branch",
+              "branches": [
+                {
+                  "if": {
+                    "type": "controller_at_location_kind",
+                    "locationKind": "侦察"
+                  },
+                  "then": [
+                    {
+                      "type": "adjust_victory_points",
+                      "player": "controller",
+                      "amount": 2
+                    }
+                  ]
+                }
+              ]
             },
             {
               "type": "move_player",

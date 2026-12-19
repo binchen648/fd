@@ -1,9 +1,10 @@
 import { expect, it } from 'vitest';
-import { advanceAbilityPhase, cardManaCost, getLegalActions } from '../../src/ability/interpreter';
+import { advanceAbilityPhase, cardManaCost, getLegalActions, resolveEffect } from '../../src/ability/interpreter';
 import { projectCurrentPlayerPowers } from '../../src/core/combat-resolver';
 import { createPostOpeningSession, dispatch, humans, referenceSevenServants } from '../acceptance/seven-roster-test-helpers';
 
 const definition = 'servant.edison.skill.sc-edison-1';
+// 伽伐尼电池: committed effects are not revoked when the source closes.
 const ability = 'sc-edison-1.galvanic-battery';
 
 it.each([{ mana:11, blocked:false },{ mana:12, blocked:false },{ mana:6, blocked:true }])(
@@ -54,6 +55,18 @@ it.each([{ mana:11, blocked:false },{ mana:12, blocked:false },{ mana:6, blocked
       const appliedAmounts=facts.filter(row=>row.source===source.instanceId)
         .flatMap(row=>row.deltas??[]).filter(row=>row.player===actor!.id&&row.resource==='mana').map(row=>row.amount);
       expect(appliedAmounts).toEqual(applied?[applied]:[]);
+    }
+
+    if (mana === 11 && !blocked) {
+      const sourcePower = settled.abilityRuntime!.pack.cards[definition]!.cardFace.basePower;
+      expect(sourcePower).toBe(1);
+      resolveEffect(settled, {
+        controllerId: actor!.id, sourceCardId: source.instanceId, abilityId: ability, variables: {}, selections: {},
+      }, { type: 'close_cards', selection: 'all', cardIds: [definition] });
+      expect(settled.abilityRuntime!.cardState[source.instanceId]?.active).toBe(false);
+      expect(settled.cards.find(c => c.instanceId === source.instanceId)?.zone).toBe('skill');
+      expect(settled.players.find(p => p.id === actor!.id)?.mana).toBe(after);
+      expect(projectCurrentPlayerPowers(settled, [actor!.id])[actor!.id]).toBe(power + count * 2 - 1);
     }
   },
 );
