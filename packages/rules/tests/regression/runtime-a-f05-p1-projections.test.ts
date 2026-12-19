@@ -245,11 +245,18 @@ describe('A-F05-P1-PROJECTIONS: RFC-F05-TOKEN, RFC-F05-RESIDUAL, Battle totalPow
   it('Non-Oberon Ruler (Jeanne): projects ruler-seal derivedReferenceCards and spawns usable ruler-seal entry', () => {
     const session = afterKiritsuguSetup(rules.createMatchSession({
       seed: 20261202,
+      preserveRosterOrder: true,
       humanPlayerId: 'p1',
       humanPlayerIds: ['p1', 'p2', 'p3'],
-      startingServantIds: ['servant.jeanne', 'servant.achilles', 'servant.ibaraki', 'servant.billy', 'servant.hokusai', 'servant.ozymandias', 'servant.suzuka'],
+      startingServantIds: ['servant.jeanne', 'servant.oberon', 'servant.ibaraki', 'servant.billy', 'servant.hokusai', 'servant.ozymandias', 'servant.suzuka'],
       restorePackKind: 'production_executable',
     }));
+    expect(session.state.players.slice(0, 2).map(p => p.servantCardId)).toEqual(['servant.jeanne', 'servant.oberon']);
+    const original = rules.restoreMatchSession(session.serializeSession());
+    for (const viewer of ['p1', 'spectator:ruler-reference']) {
+      expect(JSON.stringify(original.projectToClientState(viewer))).not.toContain('servant.oberon');
+    }
+    expect(original.getPlayerView('p1').derivedReferenceCards?.map(r => r.definitionId)).toContain('rule.ruler-seal');
     const state = session.state;
     const basePack = state.abilityRuntime!.pack;
 
@@ -258,7 +265,17 @@ describe('A-F05-P1-PROJECTIONS: RFC-F05-TOKEN, RFC-F05-RESIDUAL, Battle totalPow
     delete state.abilityRuntime;
     rules.initializeAbilityRuntime(state, basePack);
     const refs = session.getPlayerView('p1').derivedReferenceCards ?? [];
-    expect(refs.map(r => r.definitionId)).toContain('servant.oberon.skill.sc-oberon-4');
+    for (const viewer of ['p1', 'spectator:ruler-reference']) {
+      expect(JSON.stringify(session.projectToClientState(viewer))).not.toContain('servant.oberon');
+    }
+    expect(refs.map(r => r.definitionId)).toContain('rule.ruler-seal');
+    expect(session.getPlayerView('p2').derivedReferenceCards?.some(r => r.ownerPlayerId === 'p1') ?? false).toBe(false);
+    state.abilityRuntime!.revealedServants.push('p1');
+    for (const viewer of ['p2', 'spectator:ruler-reference']) {
+      const revealed = session.getPlayerView(viewer).players.find(p => p.id === 'p1')?.servantPackage;
+      expect(revealed?.knownCardDefinitions.map(c => c.id)).toContain('rule.ruler-seal');
+      expect(revealed?.knownCardDefinitions.some(c => c.id.startsWith('servant.oberon'))).toBe(false);
+    }
 
     state.players[0]!.servantCardId = 'servant.jeanne';
     state.players[0]!.mana = 12;
@@ -281,6 +298,9 @@ describe('A-F05-P1-PROJECTIONS: RFC-F05-TOKEN, RFC-F05-RESIDUAL, Battle totalPow
     const sealCard = state.cards.find(c => c.ownerPlayerId === 'p1' && c.definitionId === 'servant.oberon.skill.sc-oberon-4');
     expect(sealCard?.zone).toBe('skill');
     const view = session.getPlayerView('p1');
+    expect(view.cards.find(c => c.instanceId === sealCard!.instanceId)?.definitionId).toBe('rule.ruler-seal');
+    expect(view.derivedReferenceCards?.find(r => r.definitionId === 'rule.ruler-seal')?.name).toBe('裁决者令咒');
+    expect(JSON.stringify(view)).not.toContain('servant.oberon');
     expect(view.legalActions).toContainEqual({
       type: 'activate_ability',
       cardInstanceId: sealCard!.instanceId,

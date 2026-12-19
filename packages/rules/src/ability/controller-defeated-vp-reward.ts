@@ -1,3 +1,4 @@
+import { doHasProcessedEvent } from '../do-incremental-capture';
 import type { GameState } from '../schema/game';
 import { getEnabledLocations } from '../core/map-engine';
 import { hostOperations, type AbilityEvent, type AuthoringAbility, type PlayerId, type RuleNode } from './types';
@@ -131,7 +132,7 @@ export function trustedControllerDefeatedFacts(
       typeof battleId !== 'string' || typeof resultId !== 'string' || resultId !== `${battleId}:result` ||
       event.id !== `${resultId}:defeat:${controllerId}`) return undefined;
   // A defeated fact is derived only while/after its exact trusted root result is already inside the server event transaction.
-  if (!state.abilityRuntime?.processedEvents.includes(resultId)) return undefined;
+  if (!state.abilityRuntime || !doHasProcessedEvent(state.abilityRuntime.processedEvents, resultId)) return undefined;
   const frozenRoot = state.abilityRuntime.trustedBattleResultSnapshots?.[resultId];
   if (!frozenRoot) return undefined;
 

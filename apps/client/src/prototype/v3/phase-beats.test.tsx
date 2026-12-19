@@ -3,6 +3,7 @@ import {afterEach,expect,it,vi} from 'vitest';
 import type {MatchClientState,MatchSessionLogEntry} from '@fd/rules/match-session';
 import {JournalTicker} from './f06a/JournalTicker';
 import {readBeats} from './phase-beats';
+import {automaticJournalRows} from './f06a/journal-receipts';
 
 const players=new Map([['p1','甲'],['p2','乙']]);
 const locations=new Map([['recon','侦察'],['shinto','新都'],['miyama_town','深山町']]);
@@ -27,7 +28,7 @@ it('queues a burst in order, keeps reduced-motion text, respects speed and skip 
   expect(beat()?.getAttribute('data-static')).toBe('true');
   expect(document.querySelectorAll('[aria-live=polite]')).toHaveLength(1);
   screen.rerender(show({...next},2));
-  act(()=>vi.advanceTimersByTime(700));
+  act(()=>vi.advanceTimersByTime(1500));
   expect(beat()?.textContent).toContain('乙');
   fireEvent.click(screen.getByRole('button',{name:'跳过结算演出'}));
   screen.rerender(show({...next}));
@@ -111,4 +112,85 @@ it('pairs two fields with actual credit only within a contiguous settlement batc
  expect(readBeats(snap(logs,2),logs,ctx).map(b=>b.place+':'+b.kind)).toEqual(['miyama_town:power','miyama_town:winner','miyama_town:award','shinto:power','shinto:winner','shinto:award']);
  const separated=[logs[0],logs[1],a,logs[2]];
  expect(readBeats(snap(separated,3),separated,ctx).map(b=>b.kind)).toEqual(['power','winner','power','winner','deploy','award']);
+});
+
+it('默认三秒，AI 可只跳本次发动，不丢战果、胜者或其余队列',()=>{
+ vi.useFakeTimers();
+ const activate=log(2,'dispatch_ok',{});
+ const award=log(3,'battle_scored',{battlefieldId:'shinto',winAwards:[{playerId:'p1',amount:2}]});
+ const result=log(4,'battle_resolved',{battlefieldId:'shinto',winnerPlayerIds:['p1','p2']});
+ const rows=[{id:'act',receiptId:activate.id,type:'ability_activation',category:'ability' as const,actorPlayerId:'p2',actorLabel:'乙',message:'发动《星光》'}];
+ const ticker=(m:MatchClientState)=><JournalTicker {...ctx} aiPlayers={['p2']} rows={rows} match={m}/>;
+ const ui=render(ticker(snap([bas],1))); ui.rerender(ticker(snap([bas,activate,award,result],2)));
+ expect(beat()?.textContent).toContain('发动《星光》');
+ act(()=>vi.advanceTimersByTime(2999));
+ expect(beat()?.textContent).toContain('发动《星光》');
+ fireEvent.click(ui.getByRole('button',{name:'跳过本次 AI 效果演出'}));
+ expect(beat()?.textContent).toContain('+2 战果');
+ expect(ui.queryByRole('button',{name:'跳过本次 AI 效果演出'})).toBeNull();
+ act(()=>vi.advanceTimersByTime(3000));
+ expect(beat()?.textContent).toContain('甲、乙 共同获胜');
+});
+
+it('权威计分替代旧战果后仍只演出一次实际到账，不用旧积分补算',()=>{
+  const old=log(2,'battle_scored',{battlefieldId:'shinto',winAwards:[{playerId:'p1',amount:9}]});
+  const paid=log(3,'automatic_settlement',{replacesLogIds:[old.id],automaticFacts:[{
+    id:'payment',stage:'scoring',audience:'public',playerId:'p1',source:{kind:'score',id:'shinto.vp'},
+    change:{kind:'resource',resource:'vp',before:4,after:6,delta:2}}]});
+  const rows=automaticJournalRows(paid,{cardsById:new Map(),playerLabelById:players,locationLabelById:locations});
+  const beats=readBeats(snap([old,paid],2),[old,paid],ctx,rows);
+  expect(beats.map(b=>b.kind)).toEqual(['award']);expect(beats[0]?.text).toContain('甲 战果 +2');
+});
+
+it('AI 公开事件发动可跳，真人发动不能走同一个快捷入口',()=>{
+  const action=log(2,'dispatch_ok',{}), next=snap([bas,action],2);
+  const row={id:'event',receiptId:action.id,type:'ability_event',actorPlayerId:'p1',message:'发动事件《魔弹》'};
+  for(const ai of [true,false]){
+    const ticker=(m:MatchClientState)=><JournalTicker {...ctx} aiPlayers={ai?['p1']:[]} rows={[row]} match={m}/>;
+    const ui=render(ticker(snap([bas],1)));ui.rerender(ticker(next));
+    expect(!!ui.queryByRole('button',{name:'跳过本次 AI 效果演出'})).toBe(ai);
+    if(!ai) expect(beat()?.querySelector('button')).toBeNull();
+    ui.unmount();
+  }
+});
+
+it('自动计分按显式替代关联战场，逐人净到账，不串场也不引用旧金额',()=>{
+  const winner=log(2,'battle_resolved',{battlefieldId:'shinto',winnerPlayerIds:['p1']});
+  const old=log(3,'battle_scored',{battlefieldId:'shinto',winAwards:[{playerId:'p1',amount:99}]});
+  const other=log(4,'battle_scored',{battlefieldId:'miyama_town',winAwards:[{playerId:'p2',amount:9}]});
+  const scoring=(id:string,playerId:string,before:number,after:number)=>({
+    id,stage:'scoring',audience:'public',playerId,source:{kind:'score',id:'scoring.vp'},
+    change:{kind:'resource',resource:'vp',before,after,delta:after-before},
+  });
+  const paid=log(5,'automatic_settlement',{replacesLogIds:[old.id],automaticFacts:[
+    scoring('award','p1',4,8),scoring('adjustment','p1',8,7),scoring('other','p2',3,5),
+  ]});
+  const rows=automaticJournalRows(paid,{cardsById:new Map(),playerLabelById:players,locationLabelById:locations});
+  const all=[bas,winner,old,other,paid];
+  const beats=readBeats(snap(all,2),[winner,old,other,paid],ctx,rows);
+  expect(beats.filter(b=>b.kind==='award' && b.place==='shinto')).toEqual([
+    expect.objectContaining({title:'新都 · 战果结算',text:'甲 战果 +3　/　乙 战果 +2'}),
+  ]);
+  expect(beats.map(b=>b.text).join()).not.toContain('+99');
+  expect(readBeats(snap(all,2),[paid],ctx,rows)[0]?.place).toBe('shinto');
+});
+
+it('合并跨投影到达的一连串 AI 发动，只需跳一次并保留战果和胜者',()=>{
+  vi.useFakeTimers();
+  const activations=Array.from({length:20},(_,i)=>log(2+i,'dispatch_ok',{}));
+  const award=log(22,'battle_scored',{battlefieldId:'shinto',winAwards:[{playerId:'p1',amount:2}]});
+  const winner=log(23,'battle_resolved',{battlefieldId:'shinto',winnerPlayerIds:['p1']});
+  const rows=activations.map((log,i)=>({type:'ability_event',id:'cue'+i,receiptId:log.id,
+    actorPlayerId:'p2',actorLabel:'乙',presentationOnly:true,message:'发动《事件'+(i+1)+'》'}));
+  const ticker=(match:MatchClientState)=><JournalTicker {...ctx} match={match} rows={rows} aiPlayers={['p2']}/>;
+  const ui=render(ticker(snap([bas],1)));
+  ui.rerender(ticker(snap([bas,...activations.slice(0,8)],2)));
+  act(()=>vi.advanceTimersByTime(1000));
+  ui.rerender(ticker(snap([bas,...activations,award,winner],3)));
+  expect(beat()?.textContent).toContain('20 次');
+  expect(beat()?.textContent).toContain('事件20');
+  fireEvent.click(ui.getByRole('button',{name:'跳过本次 AI 效果演出'}));
+  expect(beat()?.textContent).toContain('+2 战果');
+  act(()=>vi.advanceTimersByTime(3000));
+  expect(beat()?.textContent).toContain('甲 获胜');
 });

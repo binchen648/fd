@@ -16,6 +16,7 @@ export interface PeripheralDraftPageProps {
   onPickMaster: (masterId: string) => void;
   onPickServant: (servantId: string) => void;
   onBackToPrep: () => void;
+  onDissolveRoom?: () => void;
 }
 
 function formatCardTypeLabel(card: CandidateCardSummary): string {
@@ -65,6 +66,7 @@ export function PeripheralDraftPage({
   onPickMaster,
   onPickServant,
   onBackToPrep,
+  onDissolveRoom,
 }: PeripheralDraftPageProps) {
   const myDraft = draft.myDraft;
   const step: 'master' | 'servant' = myDraft?.stage === 'pick_servant' ? 'servant' : 'master';
@@ -255,6 +257,7 @@ export function PeripheralDraftPage({
             </button>
           )}
 
+          {onDissolveRoom && <button type="button" className="fd-peri-btn is-sm is-danger" onClick={onDissolveRoom}>解散房间</button>}
           <button type="button" className="fd-peri-btn is-sm" onClick={onBackToPrep}>
             返回大厅
           </button>

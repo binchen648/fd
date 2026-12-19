@@ -130,7 +130,10 @@ function inspectableFromProjection(card: NonNullable<MatchRoomProjection['match'
     ].filter(Boolean).join('\n') || '此版本未提供卡牌说明。' : '暗置信息，仅后端持有。',
     revealPolicy: privateCard ? '仅本人可见' : grantedPeek ? '仅获授权的玩家可见' : '公开或暗置投影',
     ...(!seal && card.currentManaCost !== undefined ? { currentManaCost: card.currentManaCost } : {}),
-    ...(!seal && card.currentPower !== undefined ? { currentPower: card.currentPower } : {}),
+    ...(visible && !seal && card.currentPower !== undefined ? {
+      currentPower: card.currentPower,
+      ...(card.powerBreakdown?.length ? { powerBreakdown: card.powerBreakdown } : {}),
+    } : {}),
     ...(card.requiredAdditionalPlay !== undefined ? { requiredAdditionalPlay: card.requiredAdditionalPlay } : {}),
     ...(card.playLifecycle ? { playLifecycle: card.playLifecycle } : {}),
     ...(card.exhaustedReasonZh ? { exhaustedReasonZh: card.exhaustedReasonZh } : {}),

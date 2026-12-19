@@ -1,3 +1,4 @@
+import { modifierLabel } from '../effect-labels';
 import {isOpeningHandRefill, automaticJournalRows, replacedAutomaticReceipts, journalRows, situationEffects, publicBoardEvent } from './journal-receipts';
 import { describeLog, knownRefs, publicFace, type JournalCategory } from './battle-journal';
 import { isHiddenSecretCard } from '../f05d/f05d-card-meta';
@@ -45,6 +46,8 @@ export interface F06ACombatParticipant {
   publicAttackCards: readonly InspectableCard[];
   hiddenCardCount: number;
   terrainBonus?: number;
+  abilityModifier?: number;
+  otherModifier?: number;
   basePower?: number;
   totalModifier?: number;
   effectivePower?: number;
@@ -84,6 +87,7 @@ export interface F06ABattleSettlementParticipant {
   /** Undefined when Runtime does not project itemized breakdown (UI shows explicit notice, never fabricates). */
   basePower?: number;
   terrainBonus?: number;
+  totalModifier?: number;
   abilityModifier?: number;
   otherModifier?: number;
   effectivePower?: number;
@@ -129,6 +133,8 @@ export interface F06ATraceableLogEntry {
   silent?: boolean;
   visualSeq?: number;
   visualSpeech?: string;
+  /** An action opening cue, not a committed effect or required input. */
+  presentationOnly?: boolean;
   settledNodes?: readonly string[];
   award?: number;
   category?: JournalCategory;
@@ -148,6 +154,7 @@ export interface F06ATraceableLogEntry {
   locationId?: string;
   locationLabel?: string;
   targetPlayerIds?: readonly string[];
+  participantIds?: readonly string[];
   battleResultId?: string;
   deltaSummary?: string;
 }
@@ -293,12 +300,8 @@ export function adaptBattleHistoryRecords(params: {
         ? (entry.modifiers as Array<Record<string, unknown>>)
             .filter((m) => typeof m.value === 'number')
             .map((m) => ({
-              label:
-                typeof m.label === 'string'
-                  ? m.label
-                  : typeof m.source === 'string'
-                    ? m.source
-                    : '修正',
+              label: modifierLabel(typeof m.label === 'string' ? m.label : '',
+                typeof m.source === 'string' ? m.source : undefined),
               value: m.value as number,
               sourceCardId: typeof m.sourceCardId === 'string' ? m.sourceCardId : undefined,
             }))
@@ -323,7 +326,11 @@ export function adaptBattleHistoryRecords(params: {
         publicCards,
         hiddenCardCount: 0,
         basePower: typeof entry.basePower === 'number' ? entry.basePower : undefined,
-        abilityModifier: typeof entry.totalModifier === 'number' ? entry.totalModifier : undefined,
+        // Aggregate includes terrain and events. Keep category slots empty unless explicitly projected.
+        terrainBonus: typeof entry.terrainBonus === 'number' ? entry.terrainBonus : undefined,
+        abilityModifier: typeof entry.abilityModifier === 'number' ? entry.abilityModifier : undefined,
+        otherModifier: typeof entry.otherModifier === 'number' ? entry.otherModifier : undefined,
+        totalModifier: typeof entry.totalModifier === 'number' ? entry.totalModifier : undefined,
         effectivePower: typeof entry.effectivePower === 'number' ? entry.effectivePower : undefined,
         modifiers,
         eligibleToWin: !isExcluded && !isDefeated,

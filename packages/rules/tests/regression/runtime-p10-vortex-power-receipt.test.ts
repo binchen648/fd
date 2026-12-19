@@ -40,3 +40,28 @@ it.each(['public-occupied','public-empty','hidden-occupied'] as const)('reports 
     if(variant==='hidden-occupied'&&viewer!=='p1') expect(JSON.stringify(projection.logs)).not.toContain(MERGED_VORTEX);
   }
 });
+
+it('binds an applied public event buff to its face and battlefield, without retaining a hidden event link on restore', async () => {
+  const {restoreMatchSession}=await import('../../src/match-session');
+  const auth={persistenceSecret:'test-event-attribution-only',persistenceScope:'event-attribution'};
+  for (const hidden of [false,true]) {
+    const m=createPostOpeningSession({...auth,seed:20260907,humanPlayerIds:humans});
+    const s=m.state;advanceAbilityPhase(s,'action');s.round.prioritySeat=1;s.eventPlacements=[];s.currentSituationModifiers=[];
+    for (const p of s.players) {p.locationId=p.id==='p1'?'miyama_town':p.id==='p2'?'shinto':'magic_workshop';p.mana=12;}
+    const pack=s.abilityRuntime!.pack;s.eventDeck.unshift(MERGED_VORTEX);
+    const entry=listEventRuleCandidates(s,pack,['event_deck']).find(e=>e.eventCardId===MERGED_VORTEX)!;
+    moveEventRuleCandidates(s,pack,[entry.token],'event_battlefield',{locationId:'shinto',visibility:hidden?'hidden_until_trigger':'public'});
+    dispatch(m,'p1',{type:'normal_move',locationId:'shinto'});
+    const read=(subject:typeof m,viewer:string)=>subject.projectToClientState(viewer).logs.flatMap(l=>
+      Array.isArray(l.payload?.automaticFacts)?l.payload.automaticFacts:[]).filter(f=>f.source?.abilityId===VORTEX_ENTRY_POWER);
+    const restored=restoreMatchSession(m.serializeSession(),auth);
+    for(const viewer of ['p1','p2','spectator:contract']) {
+      const rows=read(m,viewer);
+      expect(rows).toHaveLength(hidden?0:1);
+      if(!hidden) expect(rows[0]).toMatchObject({affectedPlayerIds:['p1'],
+        eventSource:{definitionId:MERGED_VORTEX,battlefieldId:'shinto'},source:{name:pack.eventRules![MERGED_VORTEX]!.name},
+        change:{kind:'resource',resource:'power',before:0,after:1,delta:1}});
+      expect(read(restored,viewer)).toEqual(rows);
+    }
+  }
+});

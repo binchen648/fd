@@ -96,7 +96,7 @@ export function V3InlineBattlefieldDetail({
                   <div className="v3-f06a-combatant-names">
                     <strong>{p.displayName}</strong>
                     <div className="v3-f06a-status-row">
-                      {p.isNpc && <span className="v3-f06a-pill is-neutral">NPC</span>}
+                      {p.isNpc && <span className="v3-f06a-pill is-neutral">非玩家角色</span>}
                       {p.effectDefeated && (
                         <span
                           className="v3-f06a-pill is-defeat"
@@ -130,12 +130,8 @@ export function V3InlineBattlefieldDetail({
                 {p.basePower !== undefined ? (
                   <>
                     <span>基础 {p.basePower}</span>
-                    {p.terrainBonus !== undefined && <span>地利 +{p.terrainBonus}</span>}
-                    {p.totalModifier !== undefined && p.totalModifier !== 0 && (
-                      <span className={p.totalModifier > 0 ? 'is-pos' : 'is-neg'}>
-                        修正 {p.totalModifier > 0 ? `+${p.totalModifier}` : p.totalModifier}
-                      </span>
-                    )}
+                    {([['地利',p.terrainBonus],['能力',p.abilityModifier],['其他',p.otherModifier],['总修正',p.totalModifier]] as const)
+                      .map(([label,value]) => <span key={label}>{label} {value === undefined ? '—' : value > 0 ? `+${value}` : value}</span>)}
                   </>
                 ) : (
                   <span className="v3-f06a-muted">交锋后揭晓威力</span>
@@ -143,19 +139,20 @@ export function V3InlineBattlefieldDetail({
               </div>
 
               <div className="v3-f06a-attack-strip" aria-label={`${p.displayName} 本回合攻击区`}>
-                {p.publicAttackCards.map((c) => (
-                  <button
-                    key={c.instanceId}
-                    type="button"
-                    className="v3-f06a-card-pill"
-                    onClick={() => onInspectCard(c)}
-                  >
-                    <span>{c.name}</span>
-                    {c.power !== undefined && c.power !== '' && (
-                      <small>威 {c.currentPower ?? c.power}</small>
-                    )}
-                  </button>
-                ))}
+                {p.publicAttackCards.map((c) => {
+                  const power = c.currentPower ?? c.power;
+                  return (
+                    <button
+                      key={c.instanceId}
+                      type="button"
+                      className="v3-f06a-card-pill"
+                      onClick={() => onInspectCard(c)}
+                    >
+                      <span>{c.name}</span>
+                      {power != null && power !== '' && <small>威 {power}</small>}
+                    </button>
+                  );
+                })}
                 {p.hiddenCardCount > 0 && (
                   <span className="v3-f06a-hidden-pill">暗置牌背 ×{p.hiddenCardCount}</span>
                 )}

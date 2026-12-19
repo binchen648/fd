@@ -49,7 +49,7 @@ try {
   browser = await chromium.launch();
   for (const scenario of (requested === 'all' ? scenarios : [requested])) {
     const result = scenario === 'layout' ? [
-      await exercise(scenario, [1280, 720]), await exercise(scenario, [1440, 900]), await exercise(scenario, [1920, 1080]),
+      await exercise(scenario, [1280, 720]), await exercise(scenario, [1600, 900]), await exercise(scenario, [1440, 900]), await exercise(scenario, [1920, 1080]),
       await exercise('layout-play', [1280, 720]),
     ] : await exercise(scenario, scenario === 'layout-play' ? [1280, 720] : undefined);
     evidence[scenario] = result;
@@ -194,6 +194,7 @@ async function exercise(scenario, size) {
   const commands = [], errors = [];
   const paused = [];
   let holdTarget = scenario === 'target';
+  let holdOrdinary = scenario === 'layout-play' ? 'stage_attack_card' : undefined;
   try {
     for (const [i, clientId] of clients.entries()) {
       const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: scenario === 'variable' ? 'reduce' : 'no-preference' });
@@ -206,7 +207,9 @@ async function exercise(scenario, size) {
           socket.onMessage(frame => {
             const m = JSON.parse(String(frame));
             if (m.type === 'client:dispatch_command') commands.push(m.command);
-            if (holdTarget && m.type === 'client:dispatch_command' && m.command.type === 'choose_target') {
+            if (holdOrdinary && m.type === 'client:dispatch_command' && m.command.type === holdOrdinary) {
+              paused.push(() => docker.send(frame));
+            } else if (holdTarget && m.type === 'client:dispatch_command' && m.command.type === 'choose_target') {
               paused.push((reject = false) => docker.send(reject
                 ? JSON.stringify({ ...m, command: { ...m.command, selectedIds: ['not-offered-test-choice'] } })
                 : frame));
@@ -312,6 +315,13 @@ async function exercise(scenario, size) {
         const option = menu.locator('[data-table-submit="stage_attack_card"]').first();
         const firstRevision = await rev();
         await option.click();
+
+        for (let i = 0; paused.length === 0 && i < 100; i++) await owner.waitForTimeout(20);
+
+        assert.equal(await rev(), firstRevision, 'pending command must not move cards before acknowledgment');
+        assert.equal(await owner.locator('.v3-hand-card').count(), 12);
+        assert.equal(paused.length, 1);
+        holdOrdinary = undefined; paused.shift()();
         await waitRev(firstRevision);
         assert.equal(commands.at(-1).type, 'stage_attack_card');
         assert.equal(await owner.locator('.v3-hand-card').count(), 11);
@@ -324,8 +334,20 @@ async function exercise(scenario, size) {
         await waitRev(secondRevision);
         assert((await authority(owner)).view.legalActions.some(a => a.type === 'confirm_staged_attack'));
         const committedRevision = await rev();
+        holdOrdinary = 'confirm_staged_attack';
         await owner.locator('.v3-f05d-primary-btn.is-confirm').click();
+        for (let i = 0; paused.length === 0 && i < 100; i++) await owner.waitForTimeout(20);
+        assert.equal(await rev(), committedRevision);
+        assert.equal(paused.length, 1);
+        holdOrdinary = undefined; paused.shift()();
         await waitRev(committedRevision);
+        const receipt = owner.locator('.v3-stage-receipts [data-table-beat]').first();
+        await receipt.waitFor();
+        const centered = await receipt.evaluate(el => {
+          const board=el.closest('main').getBoundingClientRect(), cue=el.getBoundingClientRect();
+          return Math.abs(board.x+board.width/2-cue.x-cue.width/2)<=1;
+        });
+        assert(centered, 'receipt anchors to battlefield center, not viewport controls');
         assert.equal(commands.at(-1).type, 'confirm_staged_attack');
         await owner.waitForTimeout(650);
         const measured = await owner.evaluate(() => window.finishLayoutSample());

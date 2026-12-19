@@ -123,3 +123,34 @@ it('applies modifiers once after selecting the base, and retains an existing per
   Object.assign(mode, { retainedTerrain: { p1: { round: state.round.roundNumber, locationId: 'miyama_town', value: 2 } } });
   expect(currentDeploymentBonus(state, 'p1')).toBe((2 + 2) * 2 + 1);
 }, 15000);
+
+it('merged Moon Cup uses the higher resolved Alice candidate once, not the primary or higher printed terrain', () => {
+  const { session, state, source } = table('moon_holy_grail', [2, 1]);
+  expect(session.dispatchPlayerCommand('p1', { type: 'deploy_player', locationId: 'miyama_town' }).ok).toBe(true);
+  state.round.prioritySeat = 1;
+  activate(session, 'p1', source.instanceId, 'alice.s1.deploy');
+  choose(session, 'p1', ['moon_holy_grail']);
+  Object.assign((state as typeof state & {modeState: Record<string,unknown>}).modeState, { moonMerge: { round: state.round.roundNumber, other: 'miyama_town', source: 'event' },
+    terrainBonuses: [{ playerId: 'p1', locationId: 'moon_holy_grail', layer: 'final', bonus: 4 }] });
+  state.round.activePhase = 'battle';
+  for (const field of ['miyama_town', 'moon_holy_grail'] as const)
+    expect(projectAbilityFieldPower(state, field, ['p1']).get('p1')).toBe(6);
+  for (const viewer of ['p1', 'p2', 'spectator:test']) {
+    const view = session.projectToClientState(viewer).view;
+    expect(view.battlePowerBreakdownsByPlayer?.p1?.effectivePower).toBe(6);
+    expect(view.boardLocations?.moon_holy_grail?.terrain?.[0]).toMatchObject({ phantom:true, contribution:6 });
+    expect(view.boardLocations?.miyama_town?.terrain?.[0]?.contribution ?? 0).toBe(0);
+  }
+  (session as unknown as { resolveBattlePhase(): void }).resolveBattlePhase();
+  const results = session.battleHistory.filter(row => row.winnerPlayerIds.includes('p1'));
+  expect(results).toHaveLength(1);
+  expect(results[0]?.participantBreakdowns.find(row => row.playerId === 'p1')?.effectivePower).toBe(6);
+}, 15000);
+
+it('counts Alice once with both tokens on the secondary physical field in a merged battle', () => {
+  const { state } = occupy('moon_holy_grail', true);
+  Object.assign((state as typeof state & {modeState:Record<string,unknown>}).modeState, {
+    moonMerge:{round:state.round.roundNumber,other:'miyama_town',source:'event'},
+  });
+  expect([...projectAbilityFieldPower(state, 'miyama_town', ['p1'])]).toEqual([['p1',4]]);
+});

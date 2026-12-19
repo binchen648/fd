@@ -1,3 +1,4 @@
+import { effectText } from '../effect-labels';
 import type {
   ClientAvailableAction,
   ClientInteractionWindow,
@@ -133,13 +134,13 @@ function parseSingleToken(raw: unknown): ProjectedPlayerToken | null {
 
   return {
     id: raw.id,
-    labelZh: raw.labelZh,
+    labelZh: effectText(raw.labelZh, raw.tone === 'buff' ? '增益' : raw.tone === 'debuff' ? '减益' : '状态'),
     stacks: Math.floor(raw.stacks),
     tone: raw.tone as TokenTone,
     visibility: raw.visibility as TokenVisibility,
     cleanup: raw.cleanup as TokenCleanup,
     ...(expiresAtRound !== undefined ? { expiresAtRound } : {}),
-    ...(summaryZh !== undefined ? { summaryZh } : {}),
+    ...(summaryZh !== undefined ? { summaryZh: effectText(summaryZh, '暂无效果说明') } : {}),
     ...(iconKey !== undefined ? { iconKey } : {}),
   };
 }

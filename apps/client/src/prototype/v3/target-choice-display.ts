@@ -12,15 +12,36 @@ export function interactionFace(card?: InspectableCard, viewer?: string) {
   return viewer && (card.visibility === '仅本人' || card.visibility === 'owner_only') ? card : undefined;
 }
 
+function isContestSealWindow(win: Pick<ClientInteractionWindow,'id'|'controllerId'>|undefined, viewer?:string) {
+  return !!viewer && win?.controllerId===viewer && /^chaos-beast-scramble-[1-9][0-9]*$/.test(win.id);
+}
+
 export function interactionTitle(win: ClientInteractionWindow, cards?: Cards, viewer?: string) {
   if (viewer && win.controllerId !== viewer) return '等待其他玩家';
   if (win.sourceCardInstanceId && !interactionFace(cards?.get(win.sourceCardInstanceId), viewer)) {
     return { target: '选择目标', response: '响应窗口', mode: '选择模式', payment: '确认支付', variable: '选择数值' }[win.kind];
   }
-  return win.title;
+  return isContestSealWindow(win,viewer) ? '争夺令咒：选择一项效果' : win.title;
 }
 
-export function targetChoiceLabel(candidate: Candidate, index: number, cards?: Cards, viewer?: string) {
+const CONTEST_MOVES: Readonly<Record<string,string>> = {
+  magic_workshop:'魔术工房', miyama_town:'深山町', shinto:'新都', recon:'侦察',
+  moon_holy_grail:'月之圣杯',
+};
+
+export function targetChoiceLabel(candidate: Candidate, index: number, cards?: Cards, viewer?: string,
+  win?: Pick<ClientInteractionWindow,'id'|'controllerId'>) {
+  // Only label options already offered in this player's authorized window.
+  if(candidate.kind==='option' && isContestSealWindow(win,viewer)){
+    if(candidate.id==='mana')return '获得 2 魔力，并抽 1 张兽';
+    if(candidate.id==='victory')return '本回合获胜后 +2 战果';
+    if(candidate.id==='beast')return '额外打出一张兽';
+    if(candidate.id.startsWith('move:')){
+      const destination=candidate.id.slice(5);
+      const location=Object.prototype.hasOwnProperty.call(CONTEST_MOVES,destination) ? CONTEST_MOVES[destination] : undefined;
+      return location ? '移至'+location : '移动至相邻地点';
+    }
+  }
   const card = cards?.get(candidate.id);
   // A hidden card may still be a legal target. Keep the ordinal and the
   // authoritative payload, but never the label, ID, image or private metadata.

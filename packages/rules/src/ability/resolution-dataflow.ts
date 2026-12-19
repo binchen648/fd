@@ -7,6 +7,7 @@ import {releaseTerrain} from './terrain-state';
 import { recordCardExposure, selectorPlayerIds } from './interpreter';
 import { hasTemporaryServantConcealment, publishTrueNameSkillSlots, isOwnedNativeSkillSlot } from './owner-self-mechanics';
 import type { GameState, PlayerState } from '../schema/game';
+import { cloneDoExecutionState } from '../do-incremental-capture';
 import type { LocationId } from '../schema/location';
 import { isActiveCardSource } from '../core/card-source-state';
 import { getEnabledLocations } from '../core/map-engine';
@@ -812,7 +813,7 @@ export function validateResolutionDataFlow(effects: ResolutionEffectNode[]): voi
 
 export function executeResolution(input: ExecuteResolutionInput): ExecuteResolutionOutput {
   validateResolutionDataFlow(input.effects);
-  const workingState = structuredClone(input.state);
+  const workingState = cloneDoExecutionState(input.state) ?? structuredClone(input.state);
   const transaction: AbilityResolutionTransaction = {
     baseState: input.state,
     workingState,

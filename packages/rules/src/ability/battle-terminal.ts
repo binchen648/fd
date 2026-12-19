@@ -1,3 +1,4 @@
+import { doHasProcessedEvent } from '../do-incremental-capture';
 import type { GameState } from '../schema/game';
 import type { AbilityEvent, PlayerId } from './types';
 import { processAbilityEvent } from './interpreter';
@@ -37,7 +38,7 @@ export function stageBattleTerminalEvent(state: GameState, seed: BattleTerminalS
   const runtime = state.abilityRuntime;
   if (!runtime) return undefined;
   const event = buildBattleTerminalEvent(seed);
-  if (runtime.processedEvents.includes(event.id)) {
+  if (doHasProcessedEvent(runtime.processedEvents, event.id)) {
     if (runtime.pendingBattleTerminalEvent?.id === event.id) delete runtime.pendingBattleTerminalEvent;
     return undefined;
   }
@@ -56,6 +57,6 @@ export function flushBattleTerminalEvent(state: GameState): AbilityEvent | undef
     return undefined;
   }
   processAbilityEvent(state, structuredClone(event));
-  if (state.abilityRuntime?.processedEvents.includes(event.id)) delete state.abilityRuntime.pendingBattleTerminalEvent;
+  if (state.abilityRuntime && doHasProcessedEvent(state.abilityRuntime.processedEvents, event.id)) delete state.abilityRuntime.pendingBattleTerminalEvent;
   return event;
 }

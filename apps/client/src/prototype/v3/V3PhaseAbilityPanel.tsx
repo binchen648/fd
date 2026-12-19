@@ -292,7 +292,7 @@ export function V3PhaseAbilityPanel({
         const actions = win.actions.filter(a => owns(a) && a.ownerPlayerId === win.controllerId);
         const choose = actions.find(a => a.backendCommand?.type === 'choose_target');
         const canSelect = Boolean(choose);
-        const labels = win.candidates?.map((candidate, i) => targetChoiceLabel(candidate, i, cardsById, win.controllerId)) ?? [];
+        const labels = win.candidates?.map((candidate, i) => targetChoiceLabel(candidate, i, cardsById, win.controllerId, win)) ?? [];
         const title = interactionTitle({ ...win, sourceCardInstanceId: sourceId }, cardsById, win.controllerId);
         const min = win.min ?? choose?.minTargets;
         const max = win.max ?? choose?.maxTargets;

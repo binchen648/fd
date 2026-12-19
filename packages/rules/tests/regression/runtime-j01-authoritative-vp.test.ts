@@ -139,3 +139,19 @@ it('2C P01: Caren counts an exact-location Alice phantom as one opponent for act
     }
   }
 });
+
+it('freezes a public resource effect source face at dispatch, independently of later zone changes',()=>{
+  const m=setup(['servant.ozymandias','servant.hassanser','servant.leonidas']);
+  const source=play(m,'p2','servant.hassanser.skill.sc-hassanser-2',2);
+  lead(m,'p2','action');send(m,'p2',{type:'activate_ability',cardInstanceId:source,abilityId:'sc-hassanser-2.poison-gas'});
+  const card=m.state.cards.find(c=>c.instanceId===source)!;
+  const face=m.state.abilityRuntime!.pack.cards[card.definitionId]!.name;
+  const rows=(session:MatchSession,who:string)=>session.projectToClientState(who).logs.flatMap(l=>
+    Array.isArray(l.payload?.tableJournal)?l.payload.tableJournal:[]).filter(f=>f.source===source&&f.deltas?.length);
+  const before=rows(m,'p1');
+  expect(before).toContainEqual(expect.objectContaining({actor:'p2',sourceOwnerPlayerId:'p2',publicSourceName:face,
+    players:['p1'],deltas:[{player:'p1',amount:-1}]}));
+  card.zone='skill';card.visibility={scope:'owner_only',ownerPlayerId:'p2'};
+  const restored=restoreMatchSession(m.serializeSession());
+  for (const viewer of ['p1','p2','spectator:contract']) expect(rows(restored,viewer)).toEqual(before);
+});

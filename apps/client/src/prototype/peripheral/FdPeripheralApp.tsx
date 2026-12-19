@@ -12,6 +12,8 @@ import {
   createRemoteRoom,
   joinRemoteRoom,
   listRemoteRooms,
+  resolveMatchServerBaseUrl,
+  toMatchSocketBaseUrl,
 } from '../../state/match-room-client';
 import { V3LiveRuntimeTable } from '../v3/V3LiveRuntimeTable';
 import { loadCompiledCandidatePool } from '../v3/sandbox/roster-candidate-pool';
@@ -31,19 +33,6 @@ import {
 } from './peripheral-store';
 import './peripheral-ui.css';
 
-function toWsBaseUrl(httpUrl: string): string {
-  const trimmed = httpUrl.trim().replace(/\/$/, '');
-  if (trimmed.startsWith('https://')) return `wss://${trimmed.slice('https://'.length)}`;
-  if (trimmed.startsWith('http://')) return `ws://${trimmed.slice('http://'.length)}`;
-  return trimmed;
-}
-
-function defaultServerBaseUrl(): string {
-  if (typeof window === 'undefined') return 'http://127.0.0.1:8787';
-  const params = new URLSearchParams(window.location.search);
-  return params.get('server') || 'http://127.0.0.1:8787';
-}
-
 function statusLabelZh(status: RoomDirectoryEntry['status']): string {
   if (status === 'draft') return '抽卡选人中';
   if (status === 'running') return '对局中';
@@ -61,26 +50,31 @@ const AI_ARCHETYPES = { aggressive: '激进', builder: '发育', control: '控�
  * server-dealt disjoint 2-step Draft (Master 3-choose-1 -> Servant N-choose-1), 7-seat privacy-safe Loading Hall,
  * and transitions directly into real V3LiveRuntimeTable (WebSocket or Local AI-driven MatchSession).
  */
-export function FdPeripheralApp() {
+export function FdPeripheralApp({ closedRoomNotice }: { closedRoomNotice?: string } = {}) {
   const compiled = useMemo(() => loadCompiledCandidatePool(), []);
   const [settings, setSettings] = useState<PeripheralSettings>(() => loadPeripheralSettings());
   const systemReduceMotion = useSystemReducedMotion();
   const reduceMotion = systemReduceMotion || settings.reduceMotion;
-  const [route, setRoute] = useState<PeripheralRoute>('menu');
+  const [route, setRoute] = useState<PeripheralRoute>(closedRoomNotice ? 'lobby' : 'menu');
   const [previousRoute, setPreviousRoute] = useState<PeripheralRoute>('menu');
   const [transitioning, setTransitioning] = useState(false);
+  const routeTimer = useRef<number | undefined>();
+  const routeFadeTimer = useRef<number | undefined>();
   const [loadingLabel, setLoadingLabel] = useState<string | null>(null);
 
   // Lobby state
   const [soloAiDifficulty, setSoloAiDifficulty] = useState<'novice'|'standard'|'advanced'>('standard');
   const [lobbyMode, setLobbyMode] = useState<'remote_7p' | 'local_7p'>('remote_7p');
-  const [remoteServerUrl, setRemoteServerUrl] = useState<string>(() => defaultServerBaseUrl());
+  const [remoteServerUrl, setRemoteServerUrl] = useState(resolveMatchServerBaseUrl);
   const [serverReachable, setServerReachable] = useState<'checking' | 'online' | 'offline'>('checking');
   const [remoteRooms, setRemoteRooms] = useState<RoomDirectoryEntry[]>([]);
   const [playerNickname, setPlayerNickname] = useState('御主一号');
   const [customRoomName, setCustomRoomName] = useState('');
   const [joinRoomCode, setJoinRoomCode] = useState('');
-  const [lobbyNotice, setLobbyNotice] = useState<string | null>(null);
+  const [lobbyNotice, setLobbyNotice] = useState<string | null>(closedRoomNotice ?? null);
+  const [dissolveNotice, setDissolveNotice] = useState<string | null>(null);
+  const dissolveSequence = useRef(0);
+  const dissolveRequestId = useRef<string>();
   const [servantChoiceCount, setServantChoiceCount] = useState<number>(3);
 
   // Active room engine: EITHER a real local MatchRoom OR a real RemoteMatchRoomClient WebSocket
@@ -147,6 +141,8 @@ export function FdPeripheralApp() {
     setActiveMode(null);
     setProjection(null);
     setEnteredTable(false);
+    dissolveRequestId.current = undefined;
+    setDissolveNotice(null);
     clearPick();
     clearPoolRequest();
   }, [clearPick, clearPoolRequest]);
@@ -155,6 +151,8 @@ export function FdPeripheralApp() {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
+      window.clearTimeout(routeTimer.current);
+      window.clearTimeout(routeFadeTimer.current);
       remoteClientRef.current?.close();
     };
   }, []);
@@ -168,9 +166,11 @@ export function FdPeripheralApp() {
         return;
       }
       setTransitioning(true);
-      window.setTimeout(() => {
+      window.clearTimeout(routeTimer.current);
+      window.clearTimeout(routeFadeTimer.current);
+      routeTimer.current = window.setTimeout(() => {
         setRoute(next);
-        window.setTimeout(() => setTransitioning(false), 160);
+        routeFadeTimer.current = window.setTimeout(() => setTransitioning(false), 160);
       }, 140);
     },
     [route, reduceMotion],
@@ -264,7 +264,7 @@ export function FdPeripheralApp() {
       remoteClientRef.current?.close();
       const client = new RemoteMatchRoomClient({
         httpBaseUrl: remoteServerUrl,
-        wsBaseUrl: toWsBaseUrl(remoteServerUrl),
+        wsBaseUrl: toMatchSocketBaseUrl(remoteServerUrl),
         roomId,
         clientId,
         reconnectToken,
@@ -273,6 +273,17 @@ export function FdPeripheralApp() {
       clearPick();
       client.subscribe((msg) => {
         if (remoteClientRef.current !== client) return;
+        if (msg.type === 'server:room_event' && msg.event === 'ROOM_CLOSED' && msg.roomId === roomId) {
+          window.clearTimeout(routeTimer.current);
+          window.clearTimeout(routeFadeTimer.current);
+          disconnectCurrentRoom();
+          setConfirmModal(null);
+          setLoadingLabel(null);
+          setTransitioning(false);
+          setLobbyNotice('房间已关闭，已返回大厅。');
+          setRoute('lobby');
+          return;
+        }
         const pending = pendingPool.current;
         if (msg.type === 'server:projection') {
           if (msg.projection.roomId !== roomId || msg.projection.viewer.clientId !== clientId) return;
@@ -290,7 +301,10 @@ export function FdPeripheralApp() {
             }
           }
         } else if (msg.type === 'server:error') {
-          if (msg.requestId?.startsWith('draft-pick-')) {
+          if (msg.requestId && msg.requestId === dissolveRequestId.current) {
+            dissolveRequestId.current = undefined;
+            setDissolveNotice('房间未能解散，请确认连接后重试。');
+          } else if (msg.requestId?.startsWith('draft-pick-')) {
             if (msg.requestId === draftRequest.current?.requestId) clearPick('未能锁定，请重新选择。');
           } else if (pending && msg.requestId === pending.requestId) {
             clearPoolRequest('房间未接受此次选择，请重试。');
@@ -306,7 +320,7 @@ export function FdPeripheralApp() {
       setEnteredTable(false);
       setProjection(initialProjection);
     },
-    [remoteServerUrl, clearPoolRequest, clearPick],
+    [remoteServerUrl, clearPoolRequest, clearPick, disconnectCurrentRoom],
   );
 
   // Create real room (either real remote POST /rooms or real local MatchRoom with emptySeats: true)
@@ -543,6 +557,29 @@ export function FdPeripheralApp() {
     });
   }, [projection]);
 
+  // Dissolving is a deliberate room-wide command, unlike leaving a seat or this view.
+  const promptDissolveRoom = projection?.viewer.isHost && activeMode === 'remote_7p' ? () => {
+    const client = remoteClientRef.current;
+    const roomId = projection.roomId;
+    setConfirmModal({
+      title: '解散房间',
+      message: `确认解散房间 ${roomId}？所有玩家及观战者都会返回大厅。`,
+      confirmLabel: '确认解散',
+      onConfirm: () => {
+        setConfirmModal(null);
+        if (!client || client !== remoteClientRef.current || !client.connected ||
+            client.projection?.roomId !== roomId || !client.projection.viewer.isHost) {
+          setDissolveNotice('未连接到当前房间，无法解散。');
+          return;
+        }
+        const requestId = `dissolve-${client.connectionGeneration}-${++dissolveSequence.current}`;
+        dissolveRequestId.current = requestId;
+        client.send({ type: 'client:dissolve_room', requestId });
+        setDissolveNotice('等待服务器确认解散。');
+      },
+    });
+  } : undefined;
+
   // Enter live V3LiveRuntimeTable when playing!
   if (route === 'playing' && projection) {
     const isRemote = activeMode === 'remote_7p' && Boolean(remoteClientRef.current);
@@ -566,11 +603,17 @@ export function FdPeripheralApp() {
             remoteProjection={projection} freshDeal={freshDeal}
             sandboxMode={false}
             onBackToLobby={returnToLobby}
+            onDissolveRoom={promptDissolveRoom}
           />
         ) : (
           <V3LiveRuntimeTable soloRoom={soloRoom} freshDeal={freshDeal} onBackToLobby={returnToLobby} />
         )}
 
+        {dissolveNotice && (
+          <div className="fd-peri-notice" role="status" style={{ position: 'absolute', top: 48, right: 16 }}>
+            {dissolveNotice}
+          </div>
+        )}
         {confirmModal && (
           <div className="fd-peri-modal-backdrop" role="dialog" aria-modal="true">
             <div className="fd-peri-modal" style={{ width: 'min(420px, 90vw)' }}>
@@ -948,10 +991,17 @@ export function FdPeripheralApp() {
                   >
                     退出房间
                   </button>
+                  {promptDissolveRoom && (
+                    <button type="button" className="fd-peri-btn is-sm is-danger" onClick={promptDissolveRoom}>
+                      解散房间
+                    </button>
+                  )}
                 </div>
               </div>
 
-              {lobbyNotice && <div className="fd-peri-notice" role="status">{lobbyNotice}</div>}
+              {(dissolveNotice ?? lobbyNotice) && (
+                <div className="fd-peri-notice" role="status">{dissolveNotice ?? lobbyNotice}</div>
+              )}
 
               <EventPoolPicker
                 pool={projection.eventPool}
@@ -1188,7 +1238,8 @@ export function FdPeripheralApp() {
             servants={compiled.servants}
             draft={projection.draft}
             pending={Boolean(pendingPick)}
-            notice={lobbyNotice}
+            notice={dissolveNotice ?? lobbyNotice}
+            onDissolveRoom={promptDissolveRoom}
             reduceMotion={reduceMotion}
             animationSpeed={settings.animationSpeed}
             onPickMaster={(masterId) => sendRoomAction({ type: 'pick_master', masterId })}
@@ -1216,6 +1267,8 @@ export function FdPeripheralApp() {
             animationSpeed={settings.animationSpeed}
             canEnterNow={projection.status === 'running'}
             onEnterMatch={handleEnterLiveMatch}
+            onDissolveRoom={promptDissolveRoom}
+            dissolveNotice={dissolveNotice}
             onLeaveRoom={() => {
               disconnectCurrentRoom();
               navigate('lobby');

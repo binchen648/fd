@@ -1,3 +1,4 @@
+import { modifierLabel } from '../effect-labels';
 import { useState } from 'react';
 import type { InspectableCard } from '../../../state/playtest-fixture-loader';
 import type { F06ABattleSettlementRecord } from './f06a-types';
@@ -71,6 +72,8 @@ export function V3InlineSettlementCard({
             const hasBreakdown =
               p.basePower !== undefined ||
               p.terrainBonus !== undefined ||
+              p.totalModifier !== undefined ||
+              p.otherModifier !== undefined ||
               p.abilityModifier !== undefined ||
               (p.modifiers && p.modifiers.length > 0);
             const outcomeLabel =
@@ -92,7 +95,7 @@ export function V3InlineSettlementCard({
                 <div className="v3-f06a-settle-row__top">
                   <div className="v3-f06a-settle-ident">
                     <strong>{p.displayName}</strong>
-                    {p.isNpc && <span className="v3-f06a-pill is-neutral">NPC</span>}
+                    {p.isNpc && <span className="v3-f06a-pill is-neutral">非玩家角色</span>}
                     <span
                       className={`v3-f06a-pill ${
                         p.outcomeKind === 'winner'
@@ -173,7 +176,7 @@ export function V3InlineSettlementCard({
                           </div>
                           <div>
                             <span>地利</span>
-                            <strong>{p.terrainBonus !== undefined ? `+${p.terrainBonus}` : '—'}</strong>
+                            <strong>{p.terrainBonus !== undefined ? `${p.terrainBonus >= 0 ? '+' : ''}${p.terrainBonus}` : '—'}</strong>
                           </div>
                           <div>
                             <span>能力</span>
@@ -200,11 +203,14 @@ export function V3InlineSettlementCard({
                             <strong>{p.effectivePower ?? '—'}</strong>
                           </div>
                         </div>
+                        {p.totalModifier !== undefined && (
+                          <div>修正合计 {p.totalModifier >= 0 ? '+' : ''}{p.totalModifier}</div>
+                        )}
                         {p.modifiers && p.modifiers.length > 0 && (
                           <ul className="v3-f06a-mod-list">
                             {p.modifiers.map((m, idx) => (
                               <li key={`${m.label}-${idx}`}>
-                                <span>{m.label}</span>
+                                <span>{modifierLabel(m.label)}</span>
                                 <strong className={m.value >= 0 ? 'is-pos' : 'is-neg'}>
                                   {m.value >= 0 ? `+${m.value}` : m.value}
                                 </strong>
@@ -215,7 +221,7 @@ export function V3InlineSettlementCard({
                       </>
                     ) : (
                       <div className="v3-f06a-missing-notice">
-                        威力组成明细暂未由 Runtime 提供（仅展示权威最终合计，不补造数值）。
+                        暂无威力组成明细，仅显示已结算的合计威力。
                       </div>
                     )}
                     {p.ineligibleReasonZh && (

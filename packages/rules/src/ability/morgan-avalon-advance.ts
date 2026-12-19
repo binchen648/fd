@@ -1,3 +1,4 @@
+import { processedKeysWithPrefix, doHasProcessedEvent, appendProcessedKey } from '../do-incremental-capture';
 import type {GameState} from '../schema/game';
 import type {AuthoringAbility, RuleNode, RulerSealBinding, SafeEvent} from './types';
 import {hostOperations} from './types';
@@ -42,7 +43,7 @@ function validReceipt(s:GameState,e:SafeEvent):boolean {
   const source=e.playerId && authenticSource(s,e.playerId), round=Number(e.details?.round);
   if (!source || e.sourceCardId!==source.instanceId || e.abilityId!==MORGAN_AVALON_ABILITY ||
       e.delta!==-1 || !Number.isSafeInteger(round) || round<1 || round>s.round.roundNumber ||
-      String(round)!==e.details?.round || !s.abilityRuntime?.processedEvents.includes(stamp(e))) return false;
+      String(round)!==e.details?.round || !s.abilityRuntime || !doHasProcessedEvent(s.abilityRuntime.processedEvents, stamp(e))) return false;
   if(e.resource==='command_seals') return Number.isSafeInteger(e.before) && (e.before??0)>0 &&
     e.after===e.before!-1 && Object.keys(e.details).length===1;
   if(e.resource!==undefined || e.before!==undefined || e.after!==undefined || Object.keys(e.details).length!==3 ||
@@ -55,7 +56,7 @@ function validReceipt(s:GameState,e:SafeEvent):boolean {
 
 export function validateMorganAvalonHistory(s:GameState):boolean {
   const r=s.abilityRuntime, receipts=(r?.events??[]).filter(e=>e.type===RECEIPT);
-  const witness=(r?.processedEvents??[]).filter(k=>k.startsWith('morgan-avalon-seal:'));
+  const witness=processedKeysWithPrefix(r?.processedEvents,'morgan-avalon-seal:');
   return new Set(receipts.map(e=>JSON.stringify([e.playerId,e.details?.round]))).size===receipts.length &&
     witness.length===receipts.length && new Set(witness).size===witness.length && receipts.every(e=>validReceipt(s,e)) &&
     new Set(receipts.flatMap(e=>e.details?.rulerSealId?[e.details.rulerSealId]:[])).size===
@@ -103,7 +104,7 @@ export function recordMorganAvalonPayment(s:GameState,actor:string,sourceId:stri
   const e:SafeEvent={type:RECEIPT,playerId:actor,sourceCardId:sourceId,abilityId:MORGAN_AVALON_ABILITY,delta:-1,
     ...(typeof payment==='number'?{resource:'command_seals' as const,before:payment,after:payment-1,details}:
       {details:{...details,rulerSealId:payment.id,boundPlayerId:payment.boundPlayerId}})};
-  r.processedEvents.push(stamp(e));
+  appendProcessedKey(r.processedEvents, stamp(e));
   r.events.push(e);
 }
 

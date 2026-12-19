@@ -179,6 +179,22 @@ it('renders authoritative temporary faces remotely without inferring template co
  expect(projectRemoteRoomFixture(projection)!.cards.filter(card=>card.cardType!=='御主主卡')).toHaveLength(0);
 });
 
+it('passes through the authorized power trace and a real 0 for a temporary attack with no printed stat', () => {
+ const projection=buildProjection();
+ const powerBreakdown=[{stage:'base' as const,labelZh:'基本威力',before:2,after:2},
+  {stage:'battle' as const,labelZh:'战斗阶段修正',before:2,after:0}];
+ projection.match!.view.cards=[
+  {instanceId:'visible-current',definitionId:'basic.strength',ownerPlayerId:'p1',zone:'attack_area',publiclyVisible:true,
+   currentPower:0,powerBreakdown,temporaryAttack:{name:'临时攻击',attributes:['力量'],basic:false}},
+  {instanceId:'opaque-face',ownerPlayerId:'p2',zone:'attack_area',faceDown:true},
+ ];
+ const cards=projectRemoteRoomFixture(projection)!.cards;
+ expect(cards.find(c=>c.instanceId==='visible-current')).toMatchObject({currentPower:0,powerBreakdown});
+ expect(cards.find(c=>c.instanceId==='visible-current')?.power).toBeUndefined();
+ expect(cards.find(c=>c.instanceId==='opaque-face')).not.toHaveProperty('currentPower');
+ expect(cards.find(c=>c.instanceId==='opaque-face')).not.toHaveProperty('powerBreakdown');
+});
+
 it('uses the local session temporary face and excludes a closed continuation anchor', async () => {
  const {createMatchSession} = await import('@fd/rules/match-session');
  const {projectSevenAuthoringSessionFixture} = await import('./seven-authoring-smoke-fixture');
@@ -207,6 +223,25 @@ it('uses the local session temporary face and excludes a closed continuation anc
  expect(closed.self.skills).not.toContain(id);
 });
 
+
+it('uses the calculated local temporary-attack value and rows, not only its face', async () => {
+ const {createMatchSession} = await import('@fd/rules/match-session');
+ const {projectSevenAuthoringSessionFixture} = await import('./seven-authoring-smoke-fixture');
+ const session=afterKiritsuguSetup(createMatchSession({seed:20260907}));
+ const state=session.state,runtime=state.abilityRuntime!;
+ const source=state.cards.find(c=>c.ownerPlayerId==='p1')!;
+ const template=Object.values(runtime.pack.cards).find(c=>c.cardType==='basic_attack' && !c.abilities.length)!;
+ const instanceId='temporary-attack-999';
+ state.cards.push({instanceId,definitionId:template.id,ownerPlayerId:'p1',controllerPlayerId:'p1',zone:'attack_area',
+  visibility:{scope:'public'},generatedBy:source.instanceId});
+ runtime.cardState[instanceId]={active:true,faceDown:false,playedRound:state.round.roundNumber,
+  temporaryAttack:{version:1,sourceCardId:source.instanceId,sourceDefinitionId:source.definitionId,creatorPlayerId:'p1',
+   abilityId:'client-projection-fixture',createdRound:state.round.roundNumber,basePower:8,attributes:['魔术'],basic:false}};
+ const authority=session.getPlayerView('p2').cards.find(c=>c.instanceId===instanceId)!;
+ expect(authority.currentPower).toBe(8);expect(authority.powerBreakdown).toBeDefined();
+ const card=projectSevenAuthoringSessionFixture(session,'p2').cards.find(c=>c.instanceId===instanceId)!;
+ expect(card).toMatchObject({currentPower:authority.currentPower,powerBreakdown:authority.powerBreakdown});
+});
 
 it('uses authoritative live hand publicity in local and remote adapters, then removes expired opponent cards (consumer fixture)',async()=>{
  const {createMatchSession}=await import('@fd/rules/match-session');

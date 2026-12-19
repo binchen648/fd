@@ -789,3 +789,10 @@
 .v3-f06a-log-root [data-category="exception"] { border-inline-start: 2px solid #d6a477; }
 .v3-f06a-log-root [data-category="resource"] { border-inline-start: 2px solid #699baf; }
 .v3-f06a-log-root button:hover { text-decoration: underline; }
+
+.v3-journal-scope { display:flex; flex:none; padding:2px; gap:3px; background:#090f1c; border:1px solid #91aec433; border-radius:6px }
+.v3-journal-scope button { flex:1; padding:5px; font:600 12px system-ui; background:none; color:#c6d4e4; border:1px solid transparent; border-radius:4px; cursor:pointer }
+.v3-journal-scope button[aria-pressed=true] { background:#22364a; color:#ffe2a3; border-color:#d4af3766 }
+.v3-journal-scope button:focus-visible { outline:2px solid #91deff }
+.v3-f06a-log-root [data-related] { border-inline-start:2px solid #efc878; background:linear-gradient(100deg,#efc87817,transparent) }
+.v3-journal-self { color:#ffdc96; font-weight:600 }

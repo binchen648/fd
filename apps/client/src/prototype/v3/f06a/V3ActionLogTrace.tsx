@@ -16,9 +16,16 @@ type TraceHandlers = {
 const JOURNAL_PAGE_SIZE = 80;
 const NO_EFFECTS: readonly F06ATraceableLogEntry[] = [];
 
-const TraceRow = memo(function TraceRow({ entry, fresh, onInspectCard, onTraceLocate }: TraceHandlers & {
+function relatesTo(entry: F06ATraceableLogEntry, viewer?: string): boolean {
+  return !!viewer && (entry.actorPlayerId === viewer || entry.privateOnly === true ||
+    entry.targets?.some(target => target.id === viewer) === true ||
+    entry.targetPlayerIds?.includes(viewer) === true || entry.participantIds?.includes(viewer) === true);
+}
+
+const TraceRow = memo(function TraceRow({ entry, fresh, related, onInspectCard, onTraceLocate }: TraceHandlers & {
   entry: F06ATraceableLogEntry;
   fresh: boolean;
+  related: boolean;
 }) {
   const phase = phaseTitle(entry.phase);
   const places = entry.locations ?? (entry.locationLabel && entry.locationId
@@ -28,11 +35,13 @@ const TraceRow = memo(function TraceRow({ entry, fresh, onInspectCard, onTraceLo
     <li
       className={`v3-log-item v3-f06a-log-item ${fresh ? 'fd-vfx-log-new' : ''}`}
       data-log-fresh={fresh ? 'true' : 'false'}
+      data-related={related || undefined}
       data-category={entry.category}
       data-f06a-log-id={entry.id}>
       <div className="v3-log-item__body">
         <div className="v3-f06a-log-meta">
           {entry.round !== undefined && <span className="v3-f06a-log-round">R{entry.round}</span>}
+          {related && <span className="v3-journal-self">与我有关</span>}
           {phase && <span>{phase}</span>}
           {entry.actorLabel && entry.actorPlayerId && (
             <button type="button" className="v3-log-item__actor"
@@ -75,6 +84,7 @@ const TraceRow = memo(function TraceRow({ entry, fresh, onInspectCard, onTraceLo
  */
 export const V3ActionLogTrace = memo(function V3ActionLogTrace({
   logs,
+  viewerPlayerId,
   passiveLogs,
   recentEffects = NO_EFFECTS,
   battleRecords,
@@ -83,6 +93,7 @@ export const V3ActionLogTrace = memo(function V3ActionLogTrace({
   onInspectCard,
   onTraceLocate,
 }: {
+  viewerPlayerId?: string;
   logs: readonly F06ATraceableLogEntry[];
   recentEffects?: readonly F06ATraceableLogEntry[];
   passiveLogs: readonly F06ATraceableLogEntry[];
@@ -105,10 +116,15 @@ export const V3ActionLogTrace = memo(function V3ActionLogTrace({
     return roundSummaries[0] ?? null;
   }, [roundFilter, roundSummaries]);
 
+  const [mine, setMine] = useState(false);
+  const mineOnly = mine && !!viewerPlayerId;
   const filteredBattles = useMemo(() => {
-    if (roundFilter === 'all') return [...battleRecords].reverse();
-    return battleRecords.filter((b) => b.round === roundFilter).reverse();
-  }, [battleRecords, roundFilter]);
+    const records = mineOnly
+      ? battleRecords.filter(b => b.participants.some(p => p.playerId === viewerPlayerId))
+      : battleRecords;
+    if (roundFilter === 'all') return [...records].reverse();
+    return records.filter((b) => b.round === roundFilter).reverse();
+  }, [battleRecords, roundFilter, mineOnly, viewerPlayerId]);
 
   const filteredLogs = useMemo(() => {
     const list =
@@ -126,7 +142,8 @@ export const V3ActionLogTrace = memo(function V3ActionLogTrace({
   }, [logs, roundFilter]);
 
   const [category, setCategory] = useState<JournalCategory | 'all'>('all');
-  const accepts = (entry: F06ATraceableLogEntry) => category === 'all' || category === entry.category;
+  const accepts = (entry: F06ATraceableLogEntry) =>
+    (category === 'all' || category === entry.category) && (!mineOnly || relatesTo(entry, viewerPlayerId));
   const recent = roundFilter === 'all' ? recentEffects.filter(accepts) : [];
   const history = filteredLogs.filter(accepts);
   const passives = passiveLogs.filter(entry => !entry.receiptId && (roundFilter === 'all' || entry.round === roundFilter) && accepts(entry));
@@ -139,7 +156,7 @@ export const V3ActionLogTrace = memo(function V3ActionLogTrace({
   const shownTotal = shownHistory.length + shownRecent.length;
   const total = history.length + (recentOpen ? recent.length : 0);
   const row = (entry: F06ATraceableLogEntry) => (
-    <TraceRow key={entry.id} entry={entry} fresh={freshLogIds.has(entry.id)}
+    <TraceRow key={entry.id} entry={entry} related={relatesTo(entry, viewerPlayerId)} fresh={freshLogIds.has(entry.id)}
       onInspectCard={onInspectCard} onTraceLocate={onTraceLocate} />
   );
   const selectRound = (round: number | 'all') => {
@@ -174,7 +191,7 @@ export const V3ActionLogTrace = memo(function V3ActionLogTrace({
             </button>
           ))}
         </div>
-        {activeSummary && (
+        {!mineOnly && activeSummary && (
           <button
             type="button"
             className="v3-f06a-summary-toggle"
@@ -186,6 +203,16 @@ export const V3ActionLogTrace = memo(function V3ActionLogTrace({
         )}
       </div>
 
+      {viewerPlayerId && (
+        <div role="group" aria-label="按关联筛选战报" className="v3-journal-scope">
+          {[false,true].map(self => (
+            <button type="button" key={String(self)} aria-pressed={mineOnly === self}
+              onClick={() => { setMine(self); setPageLimit(JOURNAL_PAGE_SIZE); }}>
+              {self ? '与我有关' : '全部'}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="v3-journal-filter">
         <span>{roundFilter === 'all' ? '近期战报' : '本回合记录'} · 显示 {shownTotal}/{total} 条</span>
         <select aria-label="按内容筛选战报" value={category}
@@ -206,7 +233,7 @@ export const V3ActionLogTrace = memo(function V3ActionLogTrace({
           {recentOpen && <ol className="v3-right-log__list" aria-label="近期效果记录">{shownRecent.map(row)}</ol>}
         </details>
       )}
-      {summaryOpen && activeSummary && (
+      {!mineOnly && summaryOpen && activeSummary && (
         <section
           className="v3-f06a-round-summary"
           aria-label={`第 ${activeSummary.round} 回合总结`}
@@ -262,7 +289,7 @@ export const V3ActionLogTrace = memo(function V3ActionLogTrace({
         <div className="v3-passive-strip" aria-label="权威被动触发记录">
           <span className="v3-passive-strip__title">被动触发</span>
           {passives.slice(-3).map((entry) => (
-            <div key={entry.id} className="v3-passive-strip__item">
+            <div key={entry.id} className="v3-passive-strip__item" data-related={relatesTo(entry,viewerPlayerId) || undefined}>
               {entry.message}
             </div>
           ))}

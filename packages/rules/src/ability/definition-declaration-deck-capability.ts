@@ -1,3 +1,4 @@
+import { doHasProcessedEvent } from '../do-incremental-capture';
 import type { GameState } from '../schema/game';
 import { grantMana } from '../core/rule-overrides';
 import { getEffectiveCardAttributes } from './card-instance-state';
@@ -233,7 +234,7 @@ export function canExecuteDefinitionDeclarationDeckEffect(state: GameState, ctx:
     const player = state.players.find(entry => entry.id === ctx.controllerId);
     if (player?.status !== 'active' ||
         state.round.activePhase !== 'advance' || !ctx.event?.locationId || ctx.event.locationId !== player.locationId ||
-        !runtime(state).processedEvents.includes(ctx.event.id)) return false;
+        !doHasProcessedEvent(runtime(state).processedEvents, ctx.event.id)) return false;
   }
   const effect = ability.effects[0]!;
   if (isSetOwnedDefinitionSkillActiveEffect(effect)) {
