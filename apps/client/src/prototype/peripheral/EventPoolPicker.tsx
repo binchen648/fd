@@ -64,8 +64,7 @@ export function EventPoolPicker({pool, canEdit, pendingId, error, onSelect}: {
                   <strong>{option.name}</strong>
                   <span>牌库 {option.cardCount} 张</span>
                 </span>
-                {chosen && <span className="fd-peri-event-pool__stamp" aria-hidden="true">已选</span>}
-                {pending && <span className="fd-peri-event-pool__stamp is-syncing" aria-hidden="true">同步中</span>}
+                <span className="fd-peri-event-pool__stamp" data-state={pending ? 'pending' : chosen ? 'selected' : 'idle'} aria-hidden="true">{pending ? '同步中' : '已选'}</span>
               </>
             );
             return (
@@ -82,7 +81,7 @@ export function EventPoolPicker({pool, canEdit, pendingId, error, onSelect}: {
           })}
         </ul>
       )}
-      {pendingId && <p className="fd-peri-event-pool__sync" role="status">等待房间确认…</p>}
+      <p className="fd-peri-event-pool__sync" role="status">{pendingId ? '等待房间确认…' : null}</p>
       {error && <p className="fd-peri-event-pool__error" role="alert">{error}</p>}
     </section>
   );
