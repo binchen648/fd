@@ -441,6 +441,20 @@
       "playRequirements": [],
       "abilities": [
         {
+          "id": "card.x-avenger.printed-lifetime",
+          "kind": "residual",
+          "printedClause": "残留",
+          "activation": {
+            "trigger": "on_card_played",
+            "opens": "immediate"
+          },
+          "effects": [],
+          "lifecycle": {
+            "duration": "while_card_active",
+            "cleanup": "when_card_leaves_active_area"
+          }
+        },
+        {
           "id": "avenger.other-attacks-power-plus-1",
           "printedClause": "战斗阶段：你的其余攻击威力+1。",
           "kind": "passive",

@@ -43,6 +43,20 @@
       ],
       "abilities": [
         {
+          "id": "servant.muramasa.skill.sc-muramasa-3.printed-lifetime",
+          "kind": "residual",
+          "printedClause": "残留",
+          "activation": {
+            "trigger": "on_card_played",
+            "opens": "immediate"
+          },
+          "effects": [],
+          "lifecycle": {
+            "duration": "while_card_active",
+            "cleanup": "when_card_leaves_active_area"
+          }
+        },
+        {
           "id": "sc-muramasa-3.alter-ego-transform",
           "kind": "optional_trigger",
           "printedClause": "残留：当你将一张牌放置入场时，你可以关闭【他人格】以使其获得其反转效果。若其不含有反转效果，你可以任意令其在打出后获得或失去力量/迅捷/魔术属性来达成任意组合。",
