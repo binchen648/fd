@@ -1,6 +1,9 @@
+import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { createMatchRoom, restoreMatchRoom, type MatchRoom } from '../../src/match-room';
 import { canViewFaceDownEvents } from '../../src/core/rule-overrides';
+import { indiaEventCatalogue } from '../../src/ability/peperoncino-era-cycle';
+import { createMatchSession } from '../../src/match-session';
 import { afterRoomKiritsuguSetup } from '../../src/__tests__/kiritsugu-fixture-opening';
 import { referenceSevenMasters } from '../acceptance/seven-roster-test-helpers';
 
@@ -153,4 +156,50 @@ it('preserves the real public reveal without changing the earlier dark placement
     expect(JSON.stringify(view.logs.find(entry => entry.id === originalLog.id))).not.toContain(original);
     expect(view.currentEventPlacements.filter(placement => placement.definitionId === original)).toHaveLength(1);
   }
+});
+
+it('projects the authoritative printed clauses for every expansion event copy only after public reveal', () => {
+  const archive = JSON.parse(readFileSync('data/authoring/masters/master.peperoncino.playtest.json', 'utf8')) as {
+    cards: { id: string; printedText: string }[];
+  };
+  const source = archive.cards.find(card => card.id === 'master.peperoncino.skill.s4')!;
+  const descriptors = new Map(source.printedText.split('\n').map(line => {
+    const match = /^【([^】]+)】战果(?:\d+|X)，数量(\d+)：(.+)$/u.exec(line);
+    if (!match) throw new Error('Missing expansion card print evidence: ' + line);
+    return [match[1]!, { copies: Number(match[2]), clause: match[3]! }] as const;
+  }));
+  const catalogue = indiaEventCatalogue();
+  expect(catalogue).toHaveLength([...descriptors.values()].reduce((n, card) => n + card.copies, 0));
+  for (const [name, { copies }] of descriptors) {
+    expect(catalogue.filter(card => card.name === name)).toHaveLength(copies);
+  }
+  const session = createMatchSession({ seed: 20261219, humanPlayerIds: ['p1', 'p2'] });
+  session.state.eventPlacements = catalogue.map(card => ({
+    eventCardId: card.id, locationId: 'miyama_town', visibility: { scope: 'hidden_until_trigger' },
+    victoryPoints: card.printedReward ?? 4,
+  }));
+  const viewers = ['p1', 'p2', 'spectator:expansion-text'];
+  for (const viewer of viewers) {
+    const concealed = session.projectToClientState(viewer).currentEventPlacements ?? [];
+    expect(concealed.every(row => row.visibility === 'hidden')).toBe(true);
+    for (const card of catalogue) {
+      expect(JSON.stringify(concealed)).not.toContain(card.id);
+      expect(JSON.stringify(concealed)).not.toContain(descriptors.get(card.name)!.clause);
+    }
+  }
+  const original = structuredClone(session.state.eventPlacements);
+  for (const placement of session.state.eventPlacements) placement.visibility = { scope: 'public' };
+  for (const viewer of viewers) {
+    const placements = session.projectToClientState(viewer).currentEventPlacements ?? [];
+    expect(placements.filter(row => row.visibility === 'public')).toHaveLength(catalogue.length);
+    for (const card of catalogue) {
+      expect(placements).toContainEqual(expect.objectContaining({
+        visibility: 'public', definitionId: card.id, name: card.name,
+        rulesText: descriptors.get(card.name)!.clause,
+        poolVp: card.printedReward ?? 4,
+      }));
+    }
+  }
+  expect(session.state.eventPlacements.map(({ eventCardId, locationId, victoryPoints }) => ({ eventCardId, locationId, victoryPoints })))
+    .toEqual(original.map(({ eventCardId, locationId, victoryPoints }) => ({ eventCardId, locationId, victoryPoints })));
 });
