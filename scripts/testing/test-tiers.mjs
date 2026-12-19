@@ -75,8 +75,13 @@ function verifySelection(tier, found, full) {
 }
 
 const [mode, ...extra] = process.argv.slice(2);
-if (extra.length || !['fast', 'slow', 'assets', 'check'].includes(mode)) {
-  console.error('Usage: node scripts/testing/test-tiers.mjs <fast|slow|assets|check>');
+if (!extra.length && mode === 'asset-paths') {
+  console.log(assets.join('\n'));
+} else if (!extra.length && mode === 'affected') {
+  const { runAffected } = await import('./test-affected.mjs');
+  runAffected({ root, cli, fast, assets, collect });
+} else if (extra.length || !['fast', 'slow', 'assets', 'check'].includes(mode)) {
+  console.error('Usage: node scripts/testing/test-tiers.mjs <fast|slow|assets|check|affected|asset-paths>');
   process.exitCode = 2;
 } else if (mode === 'check') {
   const full = collect([]);

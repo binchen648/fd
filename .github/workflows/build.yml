@@ -9,49 +9,21 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: build-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
-    
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: '20'
-          cache: 'npm'
-      
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Build workspace packages
-        run: npm run typecheck
-      
+      - uses: ./.github/actions/prepare-ci
       - name: Build client
-        run: npm run build
-        working-directory: apps/client
-      
-      - name: Install Chromium for Pages smoke
-        run: npx playwright install --with-deps chromium
-
-      - name: Verify production assets under the Pages subpath
-        run: node scripts/smoke-fd-pages-release.mjs
-
-      - name: Verify live table feedback in Chromium
-        timeout-minutes: 12
-        run: |
-          for scenario in skill np response decline chain-response; do
-            node --import tsx e2e/table-effects-live.mjs "$scenario"
-          done
-          node --import tsx e2e/table-close-feedback.mjs
-          node --import tsx e2e/table-close-feedback.mjs fou-rescue
-          node --import tsx e2e/table-p1-ascension.mjs
-          node --import tsx e2e/table-p1-deck.mjs
-          node --import tsx e2e/table-density-astra.mjs
-
-      - name: Upload build artifacts
-        uses: actions/upload-artifact@v4
+        run: npm run build --workspace @fd/client
+      - uses: actions/upload-artifact@v4
         with:
           name: client-build
           path: apps/client/dist
+          if-no-files-found: error

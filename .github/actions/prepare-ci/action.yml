@@ -1,0 +1,22 @@
+name: Prepare FD workspace
+description: Install locked dependencies and build TypeScript references
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v4
+      with:
+        node-version: '20'
+        cache: npm
+    - run: npm ci --prefer-offline --no-audit --no-fund
+      shell: bash
+    # Restore outputs and incremental metadata together. Always run tsc.
+    - uses: actions/cache@v4
+      with:
+        path: |
+          packages/*/dist
+          packages/*/tsconfig.tsbuildinfo
+          apps/server/dist
+          apps/server/tsconfig.tsbuildinfo
+        key: fd-ts-v1-${{ runner.os }}-node20-${{ hashFiles('package-lock.json', '**/tsconfig*.json', 'packages/*/src/**', 'apps/server/src/**', 'data/**/*.json', '!**/node_modules/**', '!**/dist/**') }}
+    - run: npx tsc -b --pretty false
+      shell: bash
