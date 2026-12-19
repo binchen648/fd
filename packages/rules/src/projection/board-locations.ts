@@ -109,7 +109,11 @@ function projectTerrain(s: GameState, view: AbilityPlayerView, id: LocationId, e
         return row;
       }
     }
-    if (phantom) return row;
+    if (phantom) {
+      const published = modifierForSlot(slotIndex);
+      if (published) row.contribution = published.value;
+      return row;
+    }
     const anchor = actual.indexOf(occupantId);
     if (anchor !== slotIndex) row.includedAtSlotIndex = anchor;
     else row.contribution = modifierForSlot(slotIndex)?.value ?? 0;

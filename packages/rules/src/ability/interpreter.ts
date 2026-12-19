@@ -10094,11 +10094,11 @@ function canMoveEncounteredOpponent(s: GameState, controllerId: string, target: 
 
 
 /** Invoked only by the real battlefield resolver, after final powers and before scoring. */
-export function captureChosenAttackPower(s:GameState,battlefield:LocationId,values:ReadonlyMap<string,number>):void{
+export function captureChosenAttackPower(s:GameState,participants:ReadonlySet<string>,values:ReadonlyMap<string,number>):void{
   if(!s.abilityRuntime||!modeState(s).izouSwords)return;
   for(const [id,q] of Object.entries(modeState(s).izouSwords as Record<string,{actor:string;last:string;round:number;target?:string;next?:number}>)){
     const src=s.cards.find(c=>c.instanceId===id&&c.controllerPlayerId===q.actor&&c.definitionId==='servant.izou.skill.sc-izou-1'&&c.zone==='attack_area'&&active(s,id));
-    if(!src||q.round!==s.round.roundNumber||!q.target||player(s,q.actor).locationId!==battlefield)continue;
+    if(!src||q.round!==s.round.roundNumber||!q.target||!participants.has(q.actor))continue;
     const n=values.get(q.target);if(typeof n==='number'&&Number.isFinite(n))q.next=n;
     delete q.target;
   }
@@ -10108,8 +10108,8 @@ export function settleHalfPowerDefeats(s:GameState,battlefield:LocationId,powers
   for(const src of s.cards){
     const actor=src.controllerPlayerId,ability='sc-lishuwen-3.spear';
     if(src.definitionId!=='servant.lishuwen.skill.sc-lishuwen-3'||src.zone!=='attack_area'||!active(s,src.instanceId)||runtime(s).cardState[src.instanceId]?.faceDown||
-      player(s,actor).locationId!==battlefield||!Number.isFinite(powers[actor])||runtime(s).abilityUsage['spear:'+src.instanceId+':'+actor]!==s.round.roundNumber)continue;
-    const ctx=context(s,src.instanceId,ability),targets=Object.keys(powers).filter(id=>id!==actor&&player(s,id).locationId===battlefield&&Math.ceil(powers[id]!/2)===powers[actor]&&
+      !Number.isFinite(powers[actor])||runtime(s).abilityUsage['spear:'+src.instanceId+':'+actor]!==s.round.roundNumber)continue;
+    const ctx=context(s,src.instanceId,ability),targets=Object.keys(powers).filter(id=>id!==actor&&Math.ceil(powers[id]!/2)===powers[actor]&&
       !immuneToEffectDefeat(s,id,battlefield)&&!isProtectedFromEffectContext(s,ctx,id));
     recordDirectEffectDefeat(s,ctx,battlefield,targets);
   }

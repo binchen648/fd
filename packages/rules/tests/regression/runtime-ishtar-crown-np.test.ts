@@ -1,3 +1,4 @@
+import { resolveBattlefield } from '../../src/core/combat-resolver';
 import { referenceSevenMasters } from '../acceptance/seven-roster-test-helpers';
 import { expect, it } from 'vitest';
 import { createMatchSession, restoreMatchSession } from '../../src/match-session';
@@ -161,4 +162,41 @@ it('Ishtar S1 executes the paid Special card real Action effect during combat', 
   choose([destination], copy);
   expect(copy.state.players.find(q => q.id === id)?.locationId).toBe(destination);
   expect(immuneToEffectDefeat(copy.state, id, destination)).toBe(true);
+});
+
+
+it('absent Ishtar cannot borrow an origin field attack bonus to overtake the real winner', () => {
+  const { m, s, p, opponent, cards, act, choose, add, settle } = setup();
+  const np=cards[1]!.instanceId;
+  add('companion','card.cardb4',p.id,'hand');
+  act({type:'skip_normal_move'});
+  for(const cardInstanceId of [np,'companion'])act({type:'stage_attack_card',cardInstanceId});
+  act({type:'confirm_staged_attack'});
+  const own=api.calculateCardPower(s,np).value+api.calculateCardPower(s,'companion').value;
+  add('rival','card.cardb4',opponent.id,'attack_area',own-5);
+  s.eventPlacements=[{locationId:'shinto',eventCardId:'event.fgo.mirror',visibility:{scope:'public'},
+    battleModifiers:[{sourceId:'event.fgo.mirror',targetTag:'力量',condition:'has_attribute',value:9}]}];
+  api.advanceAbilityPhase(s,'battle');s.round.prioritySeat=p.seat;
+  act({type:'activate_ability',cardInstanceId:np,abilityId:claim});
+  const ss=m;choose(['miyama_town'],ss);settle(ss);
+  const result=Object.values(ss.state.abilityRuntime!.trustedBattleResultSnapshots??{}).find(r=>r.battlefieldId==='miyama_town');
+  expect(result?.winners).toEqual([opponent.id]);
+});
+
+it.each(['izou','lishuwen'] as const)('settles %s from the actual merged battle participants, including the secondary battlefield',kind=>{
+  const {s,p,opponent,runner,add}=setup();
+  s.round.activePhase='battle';
+  for(const q of s.players)q.locationId='magic_workshop';
+  p.locationId='moon_holy_grail';opponent.locationId='shinto';runner.locationId='moon_holy_grail';
+  const mode={moonMerge:{round:3,other:'shinto',source:'test-moon'},izouSwords:{blade:{actor:p.id,last:'rival',round:3,target:'rival',next:undefined as number|undefined}}};
+  s.modeState=mode;
+  const sword=kind==='izou'?'servant.izou.skill.sc-izou-1':'servant.lishuwen.skill.sc-lishuwen-3';
+  add('blade',sword,p.id,'attack_area');
+  s.abilityRuntime!.abilityUsage['spear:blade:'+p.id]=3;
+  add('rival','card.cardb4',runner.id,'attack_area');
+  const participants=[{playerId:p.id,totalPower:5,attackCards:[]},{playerId:runner.id,totalPower:10,
+    attackCards:[{instanceId:'rival',tags:[],power:10}]},{playerId:opponent.id,totalPower:10,attackCards:[]}];
+  const out=resolveBattlefield(s,{battlefieldId:'shinto',participants,preparePowerFor:()=>{}}).nextState;
+  if(kind==='izou')expect((out.modeState as typeof mode).izouSwords.blade.next).toBe(10);
+  else expect(out.abilityRuntime!.effectDefeats?.find(f=>f.sourceCardId==='blade')?.targetPlayerIds?.sort()).toEqual([runner.id,opponent.id].sort());
 });

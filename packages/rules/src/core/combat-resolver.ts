@@ -60,6 +60,8 @@ export interface CombatParticipantInput {
   attackCards?: Array<{ instanceId: string; tags: string[]; power?: number }>;
   externalSkillEffects?: ExternalSkillEffect[];
   terrainSlotIndex?: number;
+  /** Physical terrain of the retained Alice token in this one battle, not another participant. */
+  aliceTerrainField?: CombatResolutionInput['battlefieldId'];
 }
 
 export interface CombatResolutionInput {
@@ -327,14 +329,15 @@ function getTerrainBreakdowns(
       state.eventPlacements.some(placement => !closed.includes(placement.locationId) &&
         groupedAt(state,moonEventEffectLocation(state,placement.locationId),battlefieldId) &&
         neutralEventOmitsTerrainPower(state,placement))) return [];
-  const contribution = terrainContributionAt(state, battlefieldId, participant.playerId, participant.terrainSlotIndex ?? -1);
+  const terrainField = participant.aliceTerrainField ?? battlefieldId;
+  const contribution = terrainContributionAt(state, terrainField, participant.playerId, participant.terrainSlotIndex ?? -1, !!participant.aliceTerrainField);
   if (!contribution) return [];
   if (contribution.slotIndex === -1) {
-    const sourceId = battlefieldId + '.base_terrain_bonus';
+    const sourceId = terrainField + '.base_terrain_bonus';
     return [{ source: 'location', label: sourceId, value: contribution.value,
       payload: { kind: 'modifier', sourceType: 'location', sourceId, targetTag: 'terrain' } }];
   }
-  return [createTerrainBreakdown(battlefieldId, contribution.slotIndex, contribution.value)];
+  return [createTerrainBreakdown(terrainField, contribution.slotIndex, contribution.value)];
 }
 
 function modeState(state: GameState): Record<string, unknown> {
@@ -739,9 +742,13 @@ export function projectCurrentPlayerPowerBreakdowns(
   for (const player of state.players) {
     if (!playerIds.includes(player.id) || !player.locationId) continue;
     try {
-      const [participant] = deriveBattleParticipantsFromState(state, player.locationId, [player.id]);
+      const phantom = alicePhantom(state, player.id);
+      const duplicate = phantom && groupedAt(state, phantom.location, player.locationId);
+      const field = duplicate ? groupLocation(state, player.locationId) : player.locationId;
+      const [participant] = duplicate ? deriveGroupedBattleParticipantsFromState(state, field, [player.id]) :
+        deriveBattleParticipantsFromState(state, field, [player.id]);
       if (participant) {
-        const b = buildParticipantBreakdown(state, player.locationId, participant);
+        const b = buildParticipantBreakdown(state, field, participant);
         breakdowns[player.id] = {
           basePower: b.basePower,
           ...modifierSubtotals(b.modifiers),
@@ -762,7 +769,7 @@ export function projectCurrentPlayerPowerBreakdowns(
  * This is the same pre-settlement total used by table power projections; no event runs here. */
 export function projectAbilityFieldPower(state:GameState,battlefieldId:CombatResolutionInput['battlefieldId'],targetIds:readonly string[]) {
   return new Map(deriveGroupedBattleParticipantsFromState(state,battlefieldId).filter(p=>targetIds.includes(p.playerId))
-    .map(p=>[p.playerId,buildParticipantBreakdown(state,battlefieldId,p).effectivePower] as const));
+    .map(p=>[p.playerId,buildParticipantBreakdown(state,groupLocation(state,battlefieldId),p).effectivePower] as const));
 }
 
 /** Current public power only; never runs battle events, scoring, or winner determination. */
@@ -942,8 +949,9 @@ function buildBattleResultFromRanked(
       if (!owner||c.round!==state.round.roundNumber||c.target!==battlefieldId||
           cannotWinBattleThisRound(state,id)||state.abilityRuntime?.cardState[c.sourceId]?.active!==true||
           ishtarClaimSource(state,id,c.sourceId)?.zone!=='attack_area') return [];
-      // Compute the absent claimant's total with her origin context, without adding her to the on-board encounter.
-      const sourceView={...state,players:state.players.map(p=>p.id===id?{...p,locationId:c.origin}:p)};
+      // Retain her own cards and the situation, not the field events of a place she left.
+      const sourceView={...state,eventPlacements:state.eventPlacements.filter(e=>
+        !groupedAt(state,moonEventEffectLocation(state,e.locationId),c.origin)),players:state.players.map(p=>p.id===id?{...p,locationId:c.origin}:p)};
       const [participant]=deriveBattleParticipantsFromState(sourceView,c.origin,[id]);
       if (!participant) return [];
       const breakdown=buildParticipantBreakdown(sourceView,c.origin,participant);
@@ -1081,14 +1089,28 @@ function offerBattleLossWaivers(state: GameState, result: GameState['battleResul
 }
 
 export function deriveGroupedBattleParticipantsFromState(
-  state: GameState, battlefieldId: CombatResolutionInput["battlefieldId"],
+  state: GameState, battlefieldId: CombatResolutionInput["battlefieldId"], requestedPlayerIds?: readonly string[],
 ): CombatParticipantInput[] {
-  const members=groupedBattlefieldMembers(state,battlefieldId);
-  // A seat with two bodies contributes its primary body and its original terrain only once.
-  return members.flatMap(field=>deriveBattleParticipantsFromState(state,field).flatMap(row=>{
-    const primary=state.players.find(p=>p.id===row.playerId)?.locationId;
-    return !primary || !members.includes(primary) || primary===field ? [row] : [];
-  }));
+  const battle = groupLocation(state,battlefieldId);
+  const members = groupedBattlefieldMembers(state,battle);
+  const rows = members.flatMap(field => deriveBattleParticipantsFromState(state,field,requestedPlayerIds).map(row => ({field,row})));
+  return rows.flatMap(({field,row}) => {
+    const primary = state.players.find(p => p.id === row.playerId)?.locationId;
+    const phantom = alicePhantom(state,row.playerId);
+    if (!primary || !phantom || !members.includes(primary) || !members.includes(phantom.location)) return [row];
+    if (field !== primary) return [];
+    // One opponent roster and one reward; each candidate retains its authored, physical-position inputs.
+    const phantomRow = rows.find(entry => entry.field === phantom.location && entry.row.playerId === row.playerId)?.row;
+    if (!phantomRow) return [row];
+    const candidate = (base: CombatParticipantInput, location: CombatResolutionInput['battlefieldId'],
+      slot: number | undefined): CombatParticipantInput => {
+      const { terrainSlotIndex: _previousSlot, ...rest } = base;
+      return { ...rest, aliceTerrainField: location, ...(slot === undefined ? {} : { terrainSlotIndex: slot }) };
+    };
+    const body = candidate(row, primary, assignedTerrainSlotIndex(state,primary,row.playerId));
+    const other = candidate(phantomRow, phantom.location, phantomTerrainIndex(state,row.playerId,phantom.location));
+    return [buildParticipantBreakdown(state,battle,other).effectivePower > buildParticipantBreakdown(state,battle,body).effectivePower ? other : body];
+  });
 }
 
 function rankBattlePower(state:GameState,battlefieldId:CombatResolutionInput['battlefieldId'],
@@ -1276,8 +1298,8 @@ export function resolveBattlefield(
     eventState.eventPlacements = nextPlacements;
     if((eventState as GameState & {modeState?:Record<string,unknown>}).modeState?.izouSwords){
       const values=new Map<string,number>();
-      for(const p of deriveBattleParticipantsFromState(eventState,input.battlefieldId))for(const c of p.attackCards??[])if(typeof c.power==='number')values.set(c.instanceId,c.power);
-      captureChosenAttackPower(eventState,input.battlefieldId,values);
+      for(const p of participants)for(const c of p.attackCards??[])if(typeof c.power==='number')values.set(c.instanceId,c.power);
+      captureChosenAttackPower(eventState,new Set(ranked.map(row=>row.playerId)),values);
     }
     settleHalfPowerDefeats(eventState,input.battlefieldId,Object.fromEntries(ranked.map(p=>[p.playerId,p.effectivePower])));
     processAbilityEvent(eventState, {

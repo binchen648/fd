@@ -96,6 +96,7 @@ export function terrainContributionAt(
   battlefieldId: LocationId,
   playerId: string,
   terrainSlotIndex: number,
+  singleAliceToken = false,
 ): { value: number; slotIndex: number } | undefined {
   const location = getLocationById(state.map, state.locationConfig, battlefieldId);
   if (!location?.terrainBonuses?.length || isTerrainSuppressedByAuthoredDuel(state, battlefieldId, playerId)) return undefined;
@@ -126,7 +127,7 @@ export function terrainContributionAt(
   }, 0);
   const phantom = alicePhantom(state, playerId);
   const phantomIndexHere = phantom?.location === battlefieldId ? phantomTerrainIndex(state, playerId, battlefieldId) : undefined;
-  const sharesLocalSlots = terrainSlotIndex >= 0 && assigned === terrainSlotIndex && phantomIndexHere !== undefined;
+  const sharesLocalSlots = !singleAliceToken && terrainSlotIndex >= 0 && assigned === terrainSlotIndex && phantomIndexHere !== undefined;
   // Alice is one player, even with two occupied tokens in this field. Apply
   // the stronger effective occupied base once (body wins ties). Body-only
   // multi-slot mechanics are unchanged, as are all higher-priority base overrides.
@@ -150,10 +151,10 @@ export function terrainContributionAt(
     const values=getLocationById(state.map,state.locationConfig,loc)?.terrainBonuses??[];
     return terrainSlotValues(state,loc,values)[index]??0;
   };
-  const share=!!body&&!!phantom&&body!==phantom.location&&!!aliceAscensionSource(state,playerId,ALICE_TERRAIN);
+  const share=!singleAliceToken&&!!body&&!!phantom&&body!==phantom.location&&!!aliceAscensionSource(state,playerId,ALICE_TERRAIN);
   const sharedBase=!share ? 0 : phantom.location===battlefieldId ? ownedTerrainBase(state,playerId,body) :
     body===battlefieldId ? phantomBase(phantom.location) : 0;
-  const presenceBase = !sharesLocalSlots && phantomIndexHere !== undefined ? slotValues[phantomIndexHere] ?? 0 : 0;
+  const presenceBase = !singleAliceToken && !sharesLocalSlots && phantomIndexHere !== undefined ? slotValues[phantomIndexHere] ?? 0 : 0;
   if (terrainSlotIndex === -1 && baseBonuses === 0 && sharedBase===0 && presenceBase===0 && retained===undefined && permanent===undefined) return undefined;
   if(typeof baseValue==='number')baseValue+=sharedBase+presenceBase;
   return typeof baseValue === 'number'
