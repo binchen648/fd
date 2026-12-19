@@ -1,3 +1,4 @@
+import { sourceAssetPath } from '../../content/src/__tests__/source-assets';
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import * as rules from '../src/index';
@@ -40,7 +41,7 @@ describe('Achilles evidence-backed archive', () => {
     expect(raw.cards.map((c: any) => c.cardFace.basePower)).toEqual([undefined, 2, 8]);
     for (const c of raw.cards) {
       expect(c.printedText.length).toBeGreaterThan(30);
-      expect(c.evidence.some((e: any) => e.type === 'original_card_image' && existsSync(e.path))).toBe(true);
+      expect(c.evidence.some((e: any) => e.type === 'original_card_image' && existsSync(sourceAssetPath(e.path)))).toBe(true);
       if (c.id === skill(1)) {
         expect(c.playTiming).toEqual({ mode: 'ability_only' });
         expect(c.playRequirements).toEqual([]);

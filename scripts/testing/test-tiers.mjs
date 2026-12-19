@@ -1,6 +1,7 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { relative } from 'node:path';
+import { relative, resolve } from 'node:path';
+import { readFileSync } from 'node:fs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const cli = fileURLToPath(new URL('../../node_modules/vitest/vitest.mjs', import.meta.url));
@@ -34,7 +35,14 @@ const fast = [
 // These suites actually read a separately supplied CHM extraction. Do not classify
 // fixture-only metadata, synthetic paths or generated-pack checks as asset requirements.
 const assets = [
+  'packages/rules/tests/achilles-authoring.test.ts',
+  'packages/rules/tests/artoria-alter-authoring.test.ts',
+  'packages/rules/tests/bae-authoring.test.ts',
+  'packages/rules/tests/drake-authoring.test.ts',
+  'packages/rules/tests/ereshkigal-authoring.test.ts',
+  'packages/rules/tests/five-servants-authoring.test.ts',
   'packages/rules/tests/kintoki-authoring.test.ts',
+  'packages/rules/tests/seven-masters-authoring.test.ts',
   'packages/content/src/__tests__/fd-playtest-masters.test.ts',
   'packages/content/src/__tests__/fd-playtest-servants.test.ts',
 ];
@@ -85,6 +93,12 @@ if (!extra.length && mode === 'asset-paths') {
   process.exitCode = 2;
 } else if (mode === 'check') {
   const full = collect([]);
+  // The shared reader is the contract for suites that need the external bundle.
+  for (const path of full.values()) {
+    if (!path.startsWith('packages/')) continue;
+    const importsReader = /from ['"][^'"]*\/source-assets['"]/.test(readFileSync(resolve(root, path), 'utf8'));
+    if (importsReader !== assets.includes(path)) throw new Error('External asset tier mismatch: ' + path);
+  }
   const union = new Set();
   for (const tier of ['fast', 'slow', 'assets']) {
     const found = collect(options[tier]);

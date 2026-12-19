@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       asset_run_id:
-        description: Optional run ID with a chm-extract artifact (contents of chm-extract/)
+        description: Optional run ID containing fd-source-assets (see scripts/testing/source-assets.md)
         type: string
         required: false
   pull_request:
@@ -61,18 +61,19 @@ jobs:
           if ! gh run download "$prior_run" --repo "$GITHUB_REPOSITORY" --name "$prior_artifact" --dir artifacts/test-performance; then
             echo "::warning::Previous timing artifact could not be downloaded; no comparable history claimed."
           fi
-      - name: Restore external CHM source files
+      - name: Restore external authoring evidence bundle
         if: startsWith(matrix.suite, 'root-') && inputs.asset_run_id
         uses: actions/download-artifact@v4
         with:
-          name: chm-extract
-          path: chm-extract
+          name: fd-source-assets
+          path: ${{ runner.temp }}/fd-source-assets
           run-id: ${{ inputs.asset_run_id }}
           github-token: ${{ github.token }}
       - name: Root regression including long matches
         if: startsWith(matrix.suite, 'root-')
         env:
           SUITE: ${{ matrix.suite }}
+          FD_SOURCE_ASSET_ROOT: ${{ runner.temp }}/fd-source-assets
           ASSET_RUN: ${{ inputs.asset_run_id }}
         run: |
           args=(--maxWorkers=1 --shard="${SUITE#root-}/2")
@@ -81,6 +82,11 @@ jobs:
             asset_paths=$(node scripts/testing/test-tiers.mjs asset-paths)
             mapfile -t assets <<< "$asset_paths"
             for file in "${assets[@]}"; do args+=(--exclude "$file"); done
+          else
+            test -d "$FD_SOURCE_ASSET_ROOT/chm-extract/图包" && test -f "$FD_SOURCE_ASSET_ROOT/workspaces/fate-domination-ui-redesign/src/content/generated/legacy-content.json" || {
+              echo "::error::Incomplete fd-source-assets bundle; see scripts/testing/source-assets.md"
+              exit 1
+            }
           fi
           npm run test:full -- "${args[@]}"
       - name: Client tests

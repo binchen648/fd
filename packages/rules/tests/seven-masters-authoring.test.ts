@@ -1,3 +1,4 @@
+import { sourceAssetPath } from '../../content/src/__tests__/source-assets';
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import * as rules from '../src/index';
@@ -69,7 +70,7 @@ function archive(path: string) {
 describe('seven master authoring archives', () => {
   it.each(cases)('loads $name with its declared ascension admission status', spec => {
     expect(existsSync(spec.archivePath), `${spec.archivePath} must exist`).toBe(true);
-    expect(existsSync(spec.htmPath), `${spec.htmPath} must exist`).toBe(true);
+    expect(existsSync(sourceAssetPath(spec.htmPath)), `${spec.htmPath} must exist`).toBe(true);
     const raw = archive(spec.archivePath);
     expect(raw.id).toBe(spec.id);
     expect(raw.name).toBe(spec.name);
@@ -88,7 +89,7 @@ describe('seven master authoring archives', () => {
       expect(card.abilities.length).toBeGreaterThan(0);
       expect(card.abilities.every((ability: any) => card.printedText.includes(ability.printedClause))).toBe(true);
       expect(card.abilities.every((ability: any) => ability.execution?.mode === 'automatic')).toBe(true);
-      expect(card.evidence.every((e: any) => !e.path || existsSync(e.path))).toBe(true);
+      expect(card.evidence.every((e: any) => !e.path || existsSync(sourceAssetPath(e.path)))).toBe(true);
     }
 
     const pack = rules.loadAuthoringJson(raw);
