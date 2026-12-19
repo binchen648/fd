@@ -111,18 +111,18 @@ export function JournalTicker({match,rows,recentEffects=[],turn,players,location
     nodes.forEach(el=>el.classList.add('fd-beat-lit'));
     return ()=>nodes.forEach(el=>el.classList.remove('fd-beat-lit'));
   },[head,speed,reduceMotion]);
-  const text=head ? head.title+' · '+head.text : (!players||!speed) ?
+  const text=head ? [head.title,head.text].filter(Boolean).join(' · ') : (!players||!speed) ?
     journalSpeech(rows.filter(row=>row.receiptId && batch.includes(row.receiptId))) : '';
   const status=<span role="status" aria-live="polite" aria-atomic="true" aria-label="行动与结算播报"
       style={{minWidth:0,maxWidth:'27vw',overflow:'hidden',whiteSpace:'nowrap',textOverflow:'ellipsis',fontSize:12,color:'#f5e4ba'}}
       title={[stagedTurn,text].filter(Boolean).join(' ｜ ')}>
       {stagedTurn}<span className={players&&speed?'fd-beat-reader':undefined}>{text}</span>
     </span>;
-  const cue=head&&speed>0&&<aside data-table-beat={head.kind} data-static={!!reduceMotion}
+  const cue=head&&speed>0&&(text||head.art)&&<aside data-table-beat={head.kind} data-static={!!reduceMotion}
       className="fd-beat" aria-label="结算演出">
       <div key={head.id} className="fd-beat-content" aria-hidden="true">
         {head.art&&<img src={head.art} alt=""/>}
-        <div><strong>{head.title}</strong><div>{head.text}</div></div>
+        <div>{head.title&&<strong>{head.title}</strong>}{head.text&&<div>{head.text}</div>}</div>
       </div>
       <button type="button" onClick={skip} aria-label="跳过结算演出">跳过{queue.length>1?' · '+queue.length:''}</button>
     </aside>;

@@ -94,7 +94,7 @@ export function composePresentation(beats: readonly Beat[], effects: readonly Pr
       if(effect.notice || !sameSource.text)sameSource.text=text;
       continue;
     }
-    const standaloneBeat:PresentationBeat={kind:'action',id:'fx:'+id,title:'对局演出',text,ms:1500,
+    const standaloneBeat:PresentationBeat={kind:'action',id:'fx:'+id,title:'',text,ms:1500,
       player:playerOf(effect),effects:[effect]};
     if(visual)standaloneBySource.set(visual.eventId,standaloneBeat);
     standalone.push(standaloneBeat);

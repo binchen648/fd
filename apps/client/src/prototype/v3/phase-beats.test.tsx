@@ -289,3 +289,24 @@ it('binds the location flight to the new receipt, excluding stale, private and u
   ui.rerender(view(snap([bas,old,paid],2)));
   expect(play).toHaveBeenCalledWith([], [{receiptId:paid.id,reward:{place:'shinto',id:'p1',amount:3}}], expect.anything());
 });
+
+it('plays unlabeled effects without a placeholder banner and keeps the next receipt skippable',()=>{
+  vi.useFakeTimers();
+  const play=vi.fn(), stop=vi.fn();
+  const before=snap([bas],1), after=snap([bas],2);
+  const view=(match:MatchClientState)=><JournalTicker {...ctx} rows={[]} match={match} onPlay={play} onStop={stop}
+    frame={{match,effects:match===after?[
+      {event:{kind:'moon_cell_state',eventId:'unlabeled',active:true,side:'FRONT'}},
+      {event:{kind:'resource_delta',eventId:'mana',resource:'MANA',playerId:'p1',prevValue:3,nextValue:4,targetRect:{left:0,top:0,width:10,height:10}}},
+    ]:[]}}/>;
+  const ui=render(view(before));
+  ui.rerender(view(after));
+  expect(play.mock.calls[0]?.[0][0]).toMatchObject({eventId:'unlabeled'});
+  expect(beat()).toBeNull();
+  act(()=>vi.advanceTimersByTime(1500));
+  expect(beat()?.textContent).toContain('魔力 +1');
+  expect(beat()?.textContent).not.toContain('对局演出');
+  fireEvent.click(ui.getByRole('button',{name:'跳过结算演出'}));
+  expect(stop).toHaveBeenCalled();
+  expect(beat()).toBeNull();
+});
