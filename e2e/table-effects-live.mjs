@@ -120,9 +120,20 @@ await p.goto(vite.resolvedUrls.local[0],{waitUntil:'domcontentloaded'});
 await p.waitForSelector('.v3-table-root',{timeout:30000});
 await p.evaluate(()=>{
   window.renderedChainOutcomes=[];
+  window.renderedLocationCues=[];
+  const locationCue='.chain-exact-hit[data-hit-kind="location"]';
   new MutationObserver(records=>{
     for(const record of records) for(const node of record.addedNodes){
       if(!(node instanceof HTMLElement))continue;
+      for(const cue of [...(node.matches(locationCue)?[node]:[]),...node.querySelectorAll(locationCue)]){
+        const rect=cue.getBoundingClientRect();
+        const place=[...document.querySelectorAll('.v3-loc-card[data-location-id]')].find(el=>{
+          const anchor=el.getBoundingClientRect();
+          return ['left','top','width','height'].every(key=>Math.abs(anchor[key]-rect[key])<2);
+        });
+        window.renderedLocationCues.push({revision:window.snap.match.view.revision,
+          locationId:place?.dataset.locationId,narration:document.querySelector('.fd-beat')?.textContent});
+      }
       const markers=[...(node.matches('[data-chain-outcome]')?[node]:[]),...node.querySelectorAll('[data-chain-outcome]')];
       for(const marker of markers)window.renderedChainOutcomes.push({
         status:marker.dataset.chainOutcome,revision:window.snap.match.view.revision,
@@ -262,8 +273,13 @@ async function capture(tag,revision){
      const movement=final.find(e=>e.effectOutcome==='applied' && e.abilityCategory==='noble_phantasm' &&
        e.affectedLocationIds?.includes('miyama_town') && e.affectedLocationIds?.includes('shinto'));
      assert(movement,'real Drake move must have source-bound origin and landing');
-     assert(await a.locator('.chain-exact-hit[data-hit-kind="location"]').count()>=1,
-       'authorized actor must see location VFX when the receipt arrives');
+     // Raw receipt authority is checked above. The visual play follows the
+     // narration queue, not receipt arrival; observe the exact location pair.
+     await a.waitForFunction(({revision,locations})=>{
+       const seen=new Set(window.renderedLocationCues.filter(cue=>cue.revision===revision &&
+         cue.narration?.includes('效果结算')).map(cue=>cue.locationId));
+       return locations.every(id=>seen.has(id));
+     },{revision,locations:['miyama_town','shinto']},{timeout:8000});
      assert.equal(await b.locator('.chain-exact-hit[data-hit-kind="location"]').count(),0,
        'peer must not receive a precise cue for a private chain terminal');
    }
@@ -372,6 +388,8 @@ else if(np)assert.equal(done.location,'shinto');
 else if(!chainResponse)assert.equal(done.attacks,before.attacks+1);
 await a.waitForTimeout(1300);
 if(np){
+ assert.deepEqual(await b.evaluate(()=>window.renderedLocationCues),[],
+   'peer must never render a precise location cue for the private chain terminal');
  for(const page of [a,b]){
    const place=page.locator('[data-location-id="shinto"]');
    const moon=page.locator('[data-location-id="moon_holy_grail"]');

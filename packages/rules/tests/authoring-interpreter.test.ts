@@ -182,7 +182,15 @@ describe('Artoria Caster authoring vertical slice', () => {
     expect(rules.dispatchAbilityCommand(s, 'p1', { type: 'choose_target', decisionId: d.id, selectedIds: ['shinto'] }).ok).toBe(false);
     expect(rules.dispatchAbilityCommand(s, 'p1', { type: 'choose_target', decisionId: d.id, selectedIds: ['miyama_town'] }).ok).toBe(true);
     expect(s.players[0]!.locationId).toBe('miyama_town');
-    rules.advanceAbilityPhase(s, 'action', 2); expect(ability(s, c)).toBeUndefined();
+    rules.advanceAbilityPhase(s, 'action', 2);
+    s.map.locations.find(l => l.id === 'miyama_town')!.movementLinks = ['recon'];
+    const vp = s.players[0]!.vp;
+    expect(activate(s, c).ok).toBe(true);
+    const next = rules.projectAbilityState(s, 'p1').pendingDecision!;
+    expect(next.candidates).toEqual(['recon', 'magic_workshop']);
+    expect(rules.dispatchAbilityCommand(s, 'p1', { type: 'choose_target', decisionId: next.id, selectedIds: ['shinto'] }).ok).toBe(false);
+    expect(rules.dispatchAbilityCommand(s, 'p1', { type: 'choose_target', decisionId: next.id, selectedIds: ['recon'] }).ok).toBe(true);
+    expect(s.players[0]!).toMatchObject({ locationId: 'recon', vp });
   });
   it.each([10, 11, 12])('15. respite gains mana until cap, otherwise VP (mana %s)', mana => {
     const s = setup(); const c = add(s, 4); s.players[0]!.mana = mana; play(s, c); activate(s, c);

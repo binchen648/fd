@@ -72,7 +72,13 @@ describe('full Treasury runtime business package',()=>{
   const eventId=session.state.eventDeck!.shift()!;session.state.eventPlacements=[{eventCardId:eventId,locationId:'shinto',visibility:{scope:'public'},battleModifiers:[{sourceId:'test.event',targetTag:'力量',value:2,condition:'has_attribute'}]}] as any;
   session.state.currentSituationModifiers=[{sourceId:'test.situation',targetTag:'力量',value:1,condition:'has_attribute'}];battle(session);expect(activate(session,combat).ok).toBe(true);
   // Source(3+3)*2 + other(1+3); environment applies once to each physical attack.
-  expect(power(session)).toBe(16);expect(calculateCardPower(session.state,'other').value).toBe(1);
+  expect(power(session)).toBe(16);
+  expect(calculateCardPower(session.state,'other',0).value).toBe(1);
+  const steps: import('../../src/ability/types').CardPowerStep[]=[];
+  expect(calculateCardPower(session.state,'other',undefined,undefined,[],steps).value).toBe(4);
+  expect(steps.map(({stage,before,after})=>[stage,before,after])).toEqual([
+    ['base',1,1],['situation',1,2],['event',2,4],
+  ]);
  });
  it('applies ordinary power doubling after another friendly card adds current attack power',()=>{
   const session=setup();battle(session);expect(activate(session,combat).ok).toBe(true);

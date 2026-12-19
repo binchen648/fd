@@ -61,7 +61,7 @@ function setup(ownerId: string, cardId: string, ownerType: 'servant' | 'master',
       active: true, faceDown: false, playedRound: state.round.roundNumber,
     };
   }
-  return { state, sourceId, targetId, abilityId: pack.cards[cardId]!.abilities[0]!.id };
+  return { state, sourceId, targetId, abilityId: pack.cards[cardId]!.abilities.find(a => a.kind === 'optional_trigger')!.id };
 }
 
 function playEvent(state: GameState, targetId: string, eventId = 'fm07-play') {
@@ -128,8 +128,15 @@ describe('P3-FM07 exact ten-member Alter Ego transform migration', () => {
       const selected = card(ownerId, cardId, ownerType);
       const expectedSha = cardId === 'master.sion.skill.s12' ? SION_SHA : REGULAR_SHA;
       expect(sha(selected.printedText)).toBe(expectedSha);
-      expect(selected.abilities).toHaveLength(1);
-      expect(selected.abilities[0].printedClause).toBe(selected.printedText);
+      const transform = selected.abilities.filter((a: {kind: string}) => a.kind === 'optional_trigger');
+      expect(transform).toHaveLength(1);
+      expect(transform[0].printedClause).toBe(selected.printedText);
+      const lifetime = selected.abilities.filter((a: {kind: string}) => a.kind !== 'optional_trigger');
+      expect(lifetime).toEqual(cardId === 'servant.muramasa.skill.sc-muramasa-3' ? [{
+        id: cardId + '.printed-lifetime', kind: 'residual', printedClause: '残留',
+        activation: { trigger: 'on_card_played', opens: 'immediate' }, effects: [],
+        lifecycle: { duration: 'while_card_active', cleanup: 'when_card_leaves_active_area' },
+      }] : []);
       expect(selected.playRequirements).toEqual([{ type: 'skill_zone_mana_at_least', value: 8 }]);
       expect(selected.phase3Evidence).toMatchObject({
         f1Commit: F1_COMMIT,
@@ -146,7 +153,7 @@ describe('P3-FM07 exact ten-member Alter Ego transform migration', () => {
     for (const [ownerId, cardId, ownerType] of members) {
       const pack = rules.loadAuthoringJson(readArchive(ownerId, ownerType));
       expect(pack.report).toEqual([]);
-      const ability = pack.cards[cardId]!.abilities[0]!;
+      const ability = pack.cards[cardId]!.abilities.find(a => a.kind === 'optional_trigger')!;
       expect(rules.isAlterEgoTransformSemantic(ability)).toBe(true);
       expect(rules.classifyAlterEgoTransformVariant(ability)).toBe(cardId === 'master.sion.skill.s12' ? 'ex' : 'regular');
       expect(ability.targets).toEqual([]);
