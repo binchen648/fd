@@ -1,3 +1,4 @@
+import { genericRulerSealInspection } from './ruler-seal-inspection';
 import { publicMasterRules } from './public-master-rules';
 import { attackIds, cardKeywords } from './table-projection';
 import { projectCurrentBoardEvents } from './current-event-placements';
@@ -496,6 +497,8 @@ export function projectSevenAuthoringSessionFixture(session: MatchSession, viewe
       });
     }
     const inspectable = cards[cards.length - 1]!;
+    const genericSeal = genericRulerSealInspection(projectedCard,viewerId);
+    if (genericSeal) Object.assign(inspectable,genericSeal);
     if (projectedCard?.definitionId && projectedCard.currentPower !== undefined &&
         (face || inspectable.power !== undefined || projectedCard.powerBreakdown?.length ||
           runtimeDefinition && classifyCardPlay(runtimeDefinition).playKind === 'attack')) {
