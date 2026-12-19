@@ -77,7 +77,7 @@ export interface RoomDraftProjection {
   masterCatalogueHash?: string;
   masterChoiceCount: number;
   servantChoiceCount: number;
-  deadlineAt: number;
+  deadlineAt: number | null;
   lockedCount: number;
   seats: RoomDraftSeatPublic[];
   myDraft: RoomDraftSeatPrivate | null;
@@ -142,7 +142,7 @@ export interface MatchRoomSnapshot {
   draft?: {
     masterChoiceCount: number;
     servantChoiceCount: number;
-    deadlineAt: number;
+    deadlineAt: number | null;
     seats: RoomDraftSeatPrivate[];
   };
   session?: MatchSessionSnapshot;
@@ -231,7 +231,7 @@ export class MatchRoom {
   private draftState: {
     masterChoiceCount: number;
     servantChoiceCount: number;
-    deadlineAt: number;
+    deadlineAt: number | null;
     seats: RoomDraftSeatPrivate[];
   } | null = null;
   private readonly persistenceSecret: string;
@@ -456,7 +456,7 @@ export class MatchRoom {
 
     const rawMasterCount = options.masterChoiceCount ?? 3;
     const rawServantCount = options.servantChoiceCount ?? 3;
-    const rawDurationMs = options.durationMs ?? 90_000;
+    const rawDurationMs = options.durationMs ?? 120_000;
     if (
       typeof rawMasterCount !== 'number' || !Number.isFinite(rawMasterCount) ||
       typeof rawServantCount !== 'number' || !Number.isFinite(rawServantCount) ||
@@ -467,7 +467,7 @@ export class MatchRoom {
 
     const masterChoiceCount = Math.max(1, Math.min(4, Math.floor(rawMasterCount)));
     const servantChoiceCount = Math.max(3, Math.min(5, Math.floor(rawServantCount)));
-    const durationMs = Math.max(15_000, Math.min(300_000, Math.floor(rawDurationMs)));
+    const timed = this.seats.filter(seat => seat.controller === 'human').length >= 2;
 
     const allMasters = seededShuffle(listPlayableStartingMasterIds(), this.seed ^ 0x517cc1b7);
     const allServants = seededShuffle(listPlayableStartingServantIds(), this.seed ^ 0x9e3779b9);
@@ -505,7 +505,7 @@ export class MatchRoom {
     this.draftState = {
       masterChoiceCount,
       servantChoiceCount,
-      deadlineAt: Date.now() + durationMs,
+      deadlineAt: timed ? Date.now() + 120_000 : null,
       seats: draftSeats,
     };
     this.status = 'draft';
@@ -560,7 +560,7 @@ export class MatchRoom {
 
   autoLockExpiredDraft(now = Date.now()): boolean {
     if (this.status !== 'draft' || !this.draftState) return false;
-    if (now < this.draftState.deadlineAt) return false;
+    if (this.draftState.deadlineAt === null || now < this.draftState.deadlineAt) return false;
     for (const s of this.draftState.seats) {
       if (!s.lockedMasterId) s.lockedMasterId = s.masterChoices[0]!;
       if (!s.lockedServantId) s.lockedServantId = s.servantChoices[0]!;
@@ -822,7 +822,7 @@ function validateDraftSnapshot(status: RoomStatus, draft: MatchRoomSnapshot['dra
   if (
     typeof masterChoiceCount !== 'number' || !Number.isInteger(masterChoiceCount) || masterChoiceCount < 1 || masterChoiceCount > 4 ||
     typeof servantChoiceCount !== 'number' || !Number.isInteger(servantChoiceCount) || servantChoiceCount < 3 || servantChoiceCount > 5 ||
-    typeof deadlineAt !== 'number' || !Number.isFinite(deadlineAt) ||
+    (deadlineAt !== null && (typeof deadlineAt !== 'number' || !Number.isFinite(deadlineAt))) ||
     !Array.isArray(seats) || seats.length !== 7
   ) {
     throw new Error('Malformed draft snapshot metadata or seat count');

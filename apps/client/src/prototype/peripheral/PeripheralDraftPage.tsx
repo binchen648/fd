@@ -97,7 +97,7 @@ export function PeripheralDraftPage({
   const [revealedCount, setRevealedCount] = useState<number>(reduceMotion ? 99 : 0);
   const [inspectCard, setInspectCard] = useState<InspectModalState | null>(null);
   const [remainingSec, setRemainingSec] = useState<number>(() =>
-    Math.max(0, Math.ceil((draft.deadlineAt - Date.now()) / 1000)),
+    draft.deadlineAt === null ? 0 : Math.max(0, Math.ceil((draft.deadlineAt - Date.now()) / 1000)),
   );
 
   const revealTimersRef = useRef<number[]>([]);
@@ -115,7 +115,9 @@ export function PeripheralDraftPage({
   }, [servantChoices, selectedServantId]);
 
   useEffect(() => {
-    const tick = () => setRemainingSec(Math.max(0, Math.ceil((draft.deadlineAt - Date.now()) / 1000)));
+    const deadline = draft.deadlineAt;
+    if (deadline === null) return;
+    const tick = () => setRemainingSec(Math.max(0, Math.ceil((deadline - Date.now()) / 1000)));
     tick();
     const id = window.setInterval(tick, 500);
     return () => window.clearInterval(id);
@@ -223,9 +225,9 @@ export function PeripheralDraftPage({
         </div>
 
         <div className="fd-draft-header__right">
-          <span className={`fd-peri-badge ${remainingSec <= 15 ? 'is-crimson' : 'is-cyan'}`} aria-label="选人剩余倒计时">
+          {draft.deadlineAt === null ? <span className="fd-peri-badge is-cyan">选人不限时</span> : <span className={`fd-peri-badge ${remainingSec <= 15 ? 'is-crimson' : 'is-cyan'}`} aria-label="选人剩余倒计时">
             {remainingSec > 0 ? `剩余 ${remainingSec} 秒 · 超时自动锁定` : '时间到 · 等待房间确认'}
-          </span>
+          </span>}
 
           {step === 'servant' && lockedMaster && (
             <button

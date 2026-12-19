@@ -248,7 +248,7 @@ export function FdPeripheralApp({ closedRoomNotice }: { closedRoomNotice?: strin
 
   // Local room draft deadline sweep
   useEffect(() => {
-    if (activeMode !== 'local_7p' || projection?.status !== 'draft') return undefined;
+    if (activeMode !== 'local_7p' || projection?.status !== 'draft' || typeof projection.draft?.deadlineAt !== 'number') return undefined;
     const id = window.setInterval(() => {
       const room = localRoomRef.current;
       if (!room) return;
@@ -257,7 +257,7 @@ export function FdPeripheralApp({ closedRoomNotice }: { closedRoomNotice?: strin
       }
     }, 500);
     return () => window.clearInterval(id);
-  }, [activeMode, projection?.status]);
+  }, [activeMode, projection?.status, projection?.draft?.deadlineAt]);
 
   const attachRemoteSocket = useCallback(
     (roomId: string, clientId: string, reconnectToken: string, initialProjection: MatchRoomProjection) => {
@@ -450,7 +450,6 @@ export function FdPeripheralApp({ closedRoomNotice }: { closedRoomNotice?: strin
             type: 'client:start_draft',
             masterChoiceCount: 3,
             servantChoiceCount: action.servantChoiceCount ?? servantChoiceCount,
-            durationMs: 90_000,
           });
         } else if (action.type === 'pick_master' || action.type === 'pick_servant') {
           if (draftRequest.current || rc.projection?.draft?.myDraft?.stage !== action.type) return;
@@ -481,7 +480,6 @@ export function FdPeripheralApp({ closedRoomNotice }: { closedRoomNotice?: strin
           room.startDraft(cid, {
             masterChoiceCount: 3,
             servantChoiceCount: action.servantChoiceCount ?? servantChoiceCount,
-            durationMs: 90_000,
           });
         } else if (action.type === 'pick_master' && action.masterId) {
           room.pickDraftMaster(cid, action.masterId);

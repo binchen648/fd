@@ -272,7 +272,7 @@ export class FdMvpRoom {
     const deadlines = [c.humanActivity+IDLE_MS, ...(recoveryAt !== undefined ? [recoveryAt] : []),
       ...(c.hostExpires === null ? [] : [c.hostExpires]),
       ...(state.room.status === 'ended' ? [(c.endedAt ?? c.lastCommitAt)+END_LIFETIME_MS] : []),
-      ...(state.room.status === 'draft' && c.lobby.draft ? [c.lobby.draft.deadlineAt] : []),
+      ...(state.room.status === 'draft' && typeof c.lobby.draft?.deadlineAt === 'number' ? [c.lobby.draft.deadlineAt] : []),
       ...(c.aiAt !== null && state.room.status === 'running' ? [c.aiAt] : []),
     ];
     await this.ctx.storage.setAlarm(Math.max(Date.now()+1,Math.min(...deadlines)));
@@ -543,7 +543,7 @@ export class FdMvpRoom {
       if(control.closed || this.expired(state,now)){
         await this.retire(state);return;
       }
-      if(state.room.status==='draft' && control.lobby.draft && now>=control.lobby.draft.deadlineAt) {
+      if(state.room.status==='draft' && typeof control.lobby.draft?.deadlineAt === 'number' && now>=control.lobby.draft.deadlineAt) {
         await this.preMatch(state,candidate=>{candidate.autoLockExpiredDraft(now);},control.humanActivity);
         this.broadcast(state,'draft_expired');return;
       }

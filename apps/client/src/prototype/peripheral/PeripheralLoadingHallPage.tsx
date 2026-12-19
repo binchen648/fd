@@ -61,12 +61,13 @@ export function PeripheralLoadingHallPage({
   dissolveNotice,
 }: PeripheralLoadingHallPageProps) {
   const [remainingSec, setRemainingSec] = useState<number>(() =>
-    draft ? Math.max(0, Math.ceil((draft.deadlineAt - Date.now()) / 1000)) : 0,
+    typeof draft?.deadlineAt === 'number' ? Math.max(0, Math.ceil((draft.deadlineAt - Date.now()) / 1000)) : 0,
   );
 
   useEffect(() => {
-    if (!draft) return undefined;
-    const tick = () => setRemainingSec(Math.max(0, Math.ceil((draft.deadlineAt - Date.now()) / 1000)));
+    const deadline = draft?.deadlineAt;
+    if (typeof deadline !== 'number') return undefined;
+    const tick = () => setRemainingSec(Math.max(0, Math.ceil((deadline - Date.now()) / 1000)));
     tick();
     const id = window.setInterval(tick, 500);
     return () => window.clearInterval(id);
@@ -109,7 +110,7 @@ export function PeripheralLoadingHallPage({
           </h1>
           <div className="fd-loading-hall__sub">
             房间号：{roomId} · {mapName} · 已锁定 {lockedCount} / 7 席
-            {!canEnterNow && draft ? ` · 剩余 ${remainingSec}s（超时自动锁定）` : ''}
+            {!canEnterNow && typeof draft?.deadlineAt === 'number' ? ` · 剩余 ${remainingSec}s（超时自动锁定）` : ''}
           </div>
         </div>
         <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
