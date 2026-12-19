@@ -656,8 +656,12 @@ function sasakiSilenceDenies(s: GameState, controllerId: string, sourceId: strin
   // Count use of the seal, not spending a seal as another card's payment; an
   // explicit phase label identifies a phase ability, not its incidental event timing.
   const interaction = classifyAbilityInteraction(ability);
-  const isRestrictedPhase = interaction.kind === 'phase_activation' &&
-    (interaction.phase === 'action' || interaction.phase === 'combat');
+  // Optional combat abilities open later than ordinary activations. The action
+  // phase on on_card_played responses describes timing only (e.g. Residual).
+  const combatResponse = interaction.kind === 'response_window' && interaction.phase === 'combat' &&
+    (interaction.trigger === 'after_battle_power_calculated' || interaction.trigger === 'after_battle_result_determined');
+  const isRestrictedPhase = combatResponse || (interaction.kind === 'phase_activation' &&
+    (interaction.phase === 'action' || interaction.phase === 'combat'));
   return (isRestrictedPhase || isCommandSpellCard(s, sourceId)) && sasakiSilenceApplies(s, controllerId);
 }
 
