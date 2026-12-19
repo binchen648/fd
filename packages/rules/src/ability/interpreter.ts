@@ -214,6 +214,7 @@ import {
   BISHAMONTEN_SEAL_CARD, BISHAMONTEN_SEAL_GRANT, BISHAMONTEN_SEAL_TARGET, SION_RULER_GRANT, isBishamontenSealGrant, isBishamontenSealUse,
   eligibleLeastBoundPlayerIds, isLeastBoundSelection, isRulerSealBindingCandidate, isRulerSealBindingSemantic, legalRulerSealBindingPairs,
   isRulerSealUseCandidate, isRulerSealUseSemantic, unspentRulerSealBindings,
+  GENERIC_RULER_SEAL, GENERIC_RULER_SEAL_ID, LEGACY_RULER_SEAL_PROXY_ID,
 } from './ruler-seal';
 import { currentDeploymentBonus } from '../core/terrain-advantage';
 import { planHigherPowerExchange } from './higher-power-exchange';
@@ -473,6 +474,7 @@ function enkiduStackCandidates(s:GameState, sourceId:string, a:AuthoringAbility|
 function definition(s: GameState, id: string, knownPhysical?: CardInstance): AuthoringCard | undefined {
   const physical = knownPhysical ?? s.cards.find(candidate => candidate.instanceId === id);
   if (physical) {
+    if (neutralRulerSealProjection(s, physical)) return GENERIC_RULER_SEAL;
     const base = runtime(s).cardState[id]?.temporaryAttack || isSkillCopyId(id)
       ? effectiveCardDefinition(s, id)
       : runtime(s).pack.cards[physical.definitionId];
@@ -14898,11 +14900,19 @@ function rulerFreePlayCandidates(s: GameState, boundPlayerId: string): string[] 
     !playFailure(s, boundPlayerId, candidate.instanceId, false, true, true, true, false, true)).map((candidate) => candidate.instanceId);
 }
 
-function findRulerSealUseCardDef(pack: AbilityRuntime['pack'], issuerServant?: string): ExecutableCardDefinition | undefined {
-  const cards = Object.values(pack.cards) as ExecutableCardDefinition[];
-  return cards.find(def =>
-    def.id !== BISHAMONTEN_SEAL_CARD && def.abilities.some(isRulerSealUseSemantic) && (!def.ownerId || (issuerServant !== undefined && def.ownerId === issuerServant)))
-    ?? cards.find(def => def.id !== BISHAMONTEN_SEAL_CARD && def.abilities.some(isRulerSealUseSemantic));
+function findRulerSealUseCardDef(pack: AbilityRuntime['pack'], issuerServant: string): AuthoringCard {
+  for (const cardId of pack.characters?.[issuerServant]?.cardIds ?? []) {
+    const def = pack.cards[cardId];
+    if (cardId !== BISHAMONTEN_SEAL_CARD && def?.abilities.some(isRulerSealUseSemantic)) return def;
+  }
+  return GENERIC_RULER_SEAL;
+}
+
+/** The pre-existing proxy can appear in authenticated old state. Only its public
+ * definition is normalized; archived cards and action keys are never rewritten. */
+function neutralRulerSealProjection(s: GameState, card: CardInstance): boolean {
+  return card.definitionId === LEGACY_RULER_SEAL_PROXY_ID && /^ruler-seal-card-\d+$/.test(card.instanceId)
+    && s.players.find(p => p.id === card.ownerPlayerId)?.servantCardId !== 'servant.oberon';
 }
 
 function ensureRulerSealUseCardForIssuer(s: GameState, issuerPlayerId: PlayerId): void {
@@ -14910,15 +14920,19 @@ function ensureRulerSealUseCardForIssuer(s: GameState, issuerPlayerId: PlayerId)
   const alreadyPresent = s.cards.some(c =>
     c.controllerPlayerId === issuerPlayerId && c.definitionId !== BISHAMONTEN_SEAL_CARD &&
     c.zone !== 'removed_from_game' &&
-    !!r.pack.cards[c.definitionId]?.abilities.some(isRulerSealUseSemantic));
+    !!definition(s,c.instanceId,c)?.abilities.some(isRulerSealUseSemantic));
   if (alreadyPresent) return;
   const issuerServant = player(s, issuerPlayerId).servantCardId;
   const sealDef = findRulerSealUseCardDef(r.pack, issuerServant);
-  if (!sealDef) return;
+  // Immutable signed snapshots require physical IDs in their archived pack.
+  // Persist the single known ABI key, never choose another servant's card.
+  // Rules and authorized output both resolve this generated proxy as generic.
+  const archiveId = sealDef === GENERIC_RULER_SEAL ? LEGACY_RULER_SEAL_PROXY_ID : sealDef.id;
+  if (!r.pack.cards[archiveId]?.abilities.some(isRulerSealUseSemantic)) return;
   const instanceId = nextId(s, 'ruler-seal-card');
   s.cards.push({
     instanceId,
-    definitionId: sealDef.id,
+    definitionId: archiveId,
     ownerPlayerId: issuerPlayerId,
     controllerPlayerId: issuerPlayerId,
     zone: 'skill',
@@ -20915,7 +20929,7 @@ function grantAngelBinding(s:GameState,w:ResponseWindow,bound:string):void {
   const r=runtime(s),issuer=w.controllerId;
   ensureRulerSealUseCardForIssuer(s,issuer);
   const physical=s.cards.find(c=>c.controllerPlayerId===issuer&&c.zone!=='removed_from_game'&&
-    c.definitionId!==BISHAMONTEN_SEAL_CARD&&r.pack.cards[c.definitionId]?.abilities.some(isRulerSealUseSemantic));
+    c.definitionId!==BISHAMONTEN_SEAL_CARD&&definition(s,c.instanceId,c)?.abilities.some(isRulerSealUseSemantic));
   if(!physical)reject('invalid_source','No native Ruler seal capability is available');
   const id=nextId(s,'ruler-seal');
   r.rulerSealBindings.push({id,issuerPlayerId:issuer,boundPlayerId:bound,sourceCardId:physical.instanceId,
@@ -22600,18 +22614,19 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
     if (p.id !== viewerId && !r.revealedServants.includes(p.id)) continue;
     const character = r.pack.characters?.[p.servantCardId];
     if (!character) continue;
-    const presentDefs = new Set(s.cards.filter(c => c.ownerPlayerId === p.id).map(c => c.definitionId));
+    const ownedCards = s.cards.filter(c => c.ownerPlayerId === p.id);
+    const presentDefs = new Set(ownedCards.map(c => c.definitionId));
     const candidateCardIds = [...character.cardIds];
     const hasRulerBinding = candidateCardIds.some(cardId => r.pack.cards[cardId]?.abilities.some(isRulerSealBindingSemantic));
-    const hasRulerUseInDefs = [...candidateCardIds, ...presentDefs].some(cardId =>
+    const hasOwnRulerDefinition = candidateCardIds.some(cardId =>
       cardId !== BISHAMONTEN_SEAL_CARD && r.pack.cards[cardId]?.abilities.some(isRulerSealUseSemantic));
-    if (hasRulerBinding && !hasRulerUseInDefs) {
-      const sealDef = findRulerSealUseCardDef(r.pack, p.servantCardId);
-      if (sealDef && !candidateCardIds.includes(sealDef.id)) candidateCardIds.push(sealDef.id);
-    }
+    // The built-in definition is not in the content pack. Include its metadata
+    // even once a skill-zone instance exists so the client never borrows its face.
+    if (ownedCards.some(c => neutralRulerSealProjection(s, c)) ||
+        (hasRulerBinding && !hasOwnRulerDefinition)) candidateCardIds.push(GENERIC_RULER_SEAL_ID);
     for (const cardId of candidateCardIds) {
-      if (presentDefs.has(cardId)) continue;
-      const def = r.pack.cards[cardId];
+      if (presentDefs.has(cardId) && cardId !== GENERIC_RULER_SEAL_ID) continue;
+      const def = cardId === GENERIC_RULER_SEAL_ID ? GENERIC_RULER_SEAL : r.pack.cards[cardId];
       if (!def) continue;
       derivedReferenceCards.push({
         ownerPlayerId: p.id,
@@ -22655,7 +22670,7 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
           if (knownCardIds.some(cardId => r.pack.cards[cardId]?.abilities.some(isRulerSealBindingSemantic)) &&
             !knownCardIds.some(cardId => r.pack.cards[cardId]?.abilities.some(isRulerSealUseSemantic))) {
             const sealDef = findRulerSealUseCardDef(r.pack, p.servantCardId);
-            if (sealDef && !knownCardIds.includes(sealDef.id)) knownCardIds.push(sealDef.id);
+            if (!knownCardIds.includes(sealDef.id)) knownCardIds.push(sealDef.id);
           }
           const basePublicInfo = structuredClone(character.publicInformation);
           revealedServantPackage = {
@@ -22668,11 +22683,12 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
               printedText: r.pack.cards[cardId]!.abilities.map(ability => ability.printedClause).filter(Boolean).join('\n'),
               cardFace: structuredClone(r.pack.cards[cardId]!.cardFace),
             })),
-            knownCardDefinitions: knownCardIds.map(cardId => ({
-              id: cardId, name: r.pack.cards[cardId]!.name,
-              printedText: r.pack.cards[cardId]!.abilities.map(ability => ability.printedClause).filter(Boolean).join('\n'),
-              cardFace: structuredClone(r.pack.cards[cardId]!.cardFace),
-            })),
+            knownCardDefinitions: knownCardIds.map(cardId => {
+              const def = cardId === GENERIC_RULER_SEAL_ID ? GENERIC_RULER_SEAL : r.pack.cards[cardId]!;
+              return { id: cardId, name: def.name,
+                printedText: def.abilities.map(ability => ability.printedClause).filter(Boolean).join('\n'),
+                cardFace: structuredClone(def.cardFace) };
+            }),
           };
         } else if (!character && r.pack.servantPackage && p.servantCardId === r.pack.servantPackage.id) {
           const cloned = structuredClone(r.pack.servantPackage);
@@ -22830,7 +22846,7 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
     const commandSpell = seal?.cardType === 'command_spell'
       ? { name: seal.name, rulesText: seal.abilities.map(a => a.printedClause).filter(Boolean).join('\n') } : undefined;
     view.cards.push({ instanceId: hidden ? `hidden-field-${s.cards.indexOf(c)}` : c.instanceId,
-      ...(!hidden && (own || privatelyInspected || isPublic) ? { definitionId: c.definitionId } : {}), ownerPlayerId: c.ownerPlayerId,
+      ...(!hidden && (own || privatelyInspected || isPublic) ? { definitionId: neutralRulerSealProjection(s, c) ? GENERIC_RULER_SEAL_ID : c.definitionId } : {}), ownerPlayerId: c.ownerPlayerId,
       controllerPlayerId: c.controllerPlayerId, zone: c.zone,
       ...(masterAscension ? { masterAscension } : {}),
       ...(commandSpell ? { commandSpell } : {}),

@@ -1,5 +1,5 @@
 ﻿import type { GameState } from '../schema/game';
-import type { AuthoringAbility, PlayerId, RuleNode, RulerSealBinding } from './types';
+import type { AuthoringAbility, ExecutableCardDefinition, PlayerId, RuleNode, RulerSealBinding } from './types';
 
 function node(value: unknown): RuleNode { return value && typeof value === 'object' && !Array.isArray(value) ? value as RuleNode : {}; }
 function nodes(value: unknown): RuleNode[] { return Array.isArray(value) ? value.filter((entry): entry is RuleNode => !!entry && typeof entry === 'object' && !Array.isArray(entry)) : []; }
@@ -35,6 +35,40 @@ export const SION_RULER_GRANT = 'sion.s14.ruler';
 export const BISHAMONTEN_SEAL_GRANT = 'sc-kagetora-1.grant-ruler-seal';
 export const BISHAMONTEN_SEAL_TARGET = 'battle_loser_without_source_ruler_seal';
 export const BISHAMONTEN_SEAL_CARD = 'servant.kagetora.extra.ruler-seal';
+
+export const GENERIC_RULER_SEAL_ID = 'rule.ruler-seal';
+export const LEGACY_RULER_SEAL_PROXY_ID = 'servant.oberon.skill.sc-oberon-4';
+
+// This is a runtime rule helper, not an authored card or a deck entry. Keep the
+// command ability key stable for signed pending choices and older clients.
+export const GENERIC_RULER_SEAL: ExecutableCardDefinition = {
+  id: GENERIC_RULER_SEAL_ID,
+  name: '裁决者令咒',
+  cardType: 'servant_deck_card',
+  cardFace: { typeLabel: '被动', attributes: [] },
+  playTiming: { mode: 'ability_only' }, playRequirements: [],
+  mode: 'automatic', playKind: 'ability_only', destinationZone: 'field',
+  abilities: [{
+    id: 'sc-oberon-4.ruler-seal-use',
+    kind: 'phase_action',
+    printedClause: '行动阶段：选择一项裁决者令咒效果：移动至【深山町】或【新都】；本回合内无法移动；或免费打出一张手牌，若被束缚者获胜则你获得2点战果。',
+    activation: { phase: 'action', opens: 'controller_action_window' },
+    conditions: [],
+    targets: [
+      { id: 'ruler_seal_option', type: 'choice', count: { min: 1, max: 1 },
+        options: [{ id: 'move' }, { id: 'lock_movement' }, { id: 'free_play_reward' }] },
+      { id: 'bound_player', type: 'player', count: { min: 1, max: 1 },
+        constraints: [{ type: 'bound_by_controller_ruler_seal' }] },
+    ],
+    cost: [],
+    effects: [{ type: 'use_ruler_seal', target: 'bound_player', option: 'ruler_seal_option',
+      moveDestinations: ['miyama_town', 'shinto'], rewardVp: 2 }],
+    creates: [], ruleModifiers: [], lifecycle: {}, limit: {}, visibility: {},
+    responseWindow: { order: 'turn_order', passBehavior: 'decline_this_window' },
+    execution: { mode: 'automatic', allowedOperations: [] },
+  }],
+};
+
 
 export function isBishamontenSealGrant(cardId: string, a: AuthoringAbility): boolean {
   if (cardId !== 'servant.kagetora.skill.sc-kagetora-1' || a.id !== BISHAMONTEN_SEAL_GRANT ||
