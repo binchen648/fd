@@ -157,7 +157,14 @@ describe('B-line full production closure on 4d97cf08 + 27fb3f95 + 1cc034d8', () 
     expect(session.dispatchPlayerAction(obePlayer.id, { type: 'stage_attack_card', cardInstanceId: obe2.instanceId }).ok).toBe(true);
     expect(session.dispatchPlayerAction(obePlayer.id, { type: 'stage_attack_card', cardInstanceId: obeBasic.instanceId }).ok).toBe(true);
     expect(session.dispatchPlayerAction(obePlayer.id, { type: 'confirm_staged_attack' }).ok).toBe(true);
-    expect(calculateCardPower(state, obe2.instanceId).value).toBe(2);
+    // Quote intrinsic X separately from this seed's live situation and public event.
+    expect(calculateCardPower(state, obe2.instanceId, 0).value).toBe(2);
+    const steps: import('../../src/ability/types').CardPowerStep[] = [];
+    expect(calculateCardPower(state, obe2.instanceId, undefined, undefined, [], steps).value).toBe(4);
+    expect(steps.map(({ stage, before, after }) => [stage, before, after])).toEqual([
+      ['base', 2, 2], ['situation', 2, 3], ['event', 3, 4],
+    ]);
+    expect(steps[2]?.eventSource?.definitionId).toBe('event.waxing_moon_ritual.edo');
 
     // 2. B9-04: Euryale divine-core.remote must NOT double terrain until declared in action phase
     const eurPlayer = state.players.find(p => p.servantCardId === 'servant.euryale')!;
