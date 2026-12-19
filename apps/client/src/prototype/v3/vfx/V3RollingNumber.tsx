@@ -1,6 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { animationManager, type AnimationManager } from './AnimationManager';
 
+import type {PresentedResourceCues} from '../presentation-queue';
+
+/** Live balances are immediately correct. Only the ticker may start their feedback,
+ * never roll backwards to replay an older balance while commands read the new one. */
+export function V3PresentedResourceNumber({value,cue}:{value:number;cue?:PresentedResourceCues['MANA']}) {
+  return <span key={cue?.id??'live'} className={'fd-vfx-rolling-num fd-live-resource'+(cue?' is-rolling-'+cue.trend:'')}
+    data-authoritative-value={value}>{value}</span>;
+}
+
 /**
  * VFX-05: Lightweight in-place numeric rolling display.
  * - Purely visual interpolation toward Runtime's authoritative value.

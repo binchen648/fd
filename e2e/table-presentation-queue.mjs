@@ -81,9 +81,14 @@ try {
       const turn = status();
       const live = window.fixtureProjection?.match?.priorityPlayerId;
       const highlight = document.querySelector('.v3-opp-capsule.is-priority')?.getAttribute('data-vfx-anchor')?.split(':')[1];
-      const key = JSON.stringify([text, vfx, turn, live, highlight]);
+      const meter = document.querySelector('.v3-f05d-mana-val .fd-vfx-rolling-num');
+      const glyph = meter?.classList.contains('is-rolling-up') ?? false;
+      const glyphValue = meter?.textContent;
+      const content = document.querySelector('.v3-stage-presentation .fd-beat-content');
+      const readableOpacity = content ? Number(getComputedStyle(content).opacity) : null;
+      const key = JSON.stringify([text, vfx, turn, live, highlight, glyph, glyphValue]);
       if (key !== last) {
-        window.fixtureFrames.push({ at: Math.round(performance.now()), text, vfx, turn, live, highlight });
+        window.fixtureFrames.push({ at: Math.round(performance.now()), text, vfx, turn, live, highlight, glyph, glyphValue, readableOpacity });
         last = key;
       }
       requestAnimationFrame(frame);
@@ -151,13 +156,18 @@ try {
   const play = frames.find(x => /打出/.test(x.text));
   const mana = frames.find(x => /魔力.*[+＋]\s*4|回魔/.test(x.text) && /[+＋]\s*4/.test(x.vfx));
   const next = frames.find(x => x.live === 'p2' && /P2/.test(x.turn));
+  const manaGlyph = frames.find(x => x.glyph);
+  assert.ok(manaGlyph, '本人魔力栏应有本拍反馈');
+  console.log(JSON.stringify({glyphAt:manaGlyph.at,beatAt:mana.at,leadMs:mana.at-manaGlyph.at,firstTextOpacity:mana.readableOpacity}));
+  assert.equal(mana.readableOpacity, 1, '首帧反馈可见时，对应文字不能仍透明');
+  assert.equal(manaGlyph.at, mana.at, `本人魔力字形与回魔浮字/播报不在同一帧：glyph=${manaGlyph.at}, beat=${mana.at}, diff=${manaGlyph.at - mana.at}ms`);
   assert(play.at <= mana.at && mana.at <= next.at);
   assert.equal(mana.live, 'p2', 'real priority already changed; presentation must not block the game');
   assert.equal(mana.highlight, 'p1', 'hold only the visual actor during presentation');
   assert.equal(next.highlight, 'p2', 'visual actor catches up when the queue drains');
   assert.equal(pageErrors.length, 0, pageErrors.join('\n'));
   await page.screenshot({ path: out + '/final-1920x1080.png' });
-  const evidence = { viewport: [1920, 1080], proof, play, mana, next, pageErrors };
+  const evidence = { viewport: [1920, 1080], proof, play, mana, manaGlyph, next, pageErrors };
   await writeFile(out + '/verification.json', JSON.stringify(evidence, null, 2));
   console.log(JSON.stringify(evidence));
 } finally {

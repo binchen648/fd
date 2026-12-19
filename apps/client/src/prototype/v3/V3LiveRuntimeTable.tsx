@@ -4,7 +4,7 @@ import { modifierLabel } from './effect-labels';
 import { BroadcastStrip, settlementText } from './BroadcastStrip';
 import { useJournalHistory } from './f06a/useJournalHistory';
 import { JournalTicker } from './f06a/JournalTicker';
-import type {PresentationEffect, PresentationFrame} from './presentation-queue';
+import {presentedResourceCues, type PresentationEffect, type PresentationFrame} from './presentation-queue';
 import { journalAwards, journalTurn } from './f06a/journal-receipts';
 import {BoardSlots,linkSeat,BoardTravel,rewardFlight,locationAwards,describeDeployment,type BoardPlaces} from './BoardSlots';
 import { menuKey, tabKey, TableDialog, useSystemReducedMotion } from './TableAccess';
@@ -53,7 +53,7 @@ import { TableVisualStream, visibleTerminals, isTerminal, type TerminalReceipt }
 import { TableEffectCues, confirmedEffect } from './TableEffectCues';
 import { TableOutcomes, TableChain, tableWaitLabel } from './TableChain';
 import { TablePower, TableSound } from './TableFeedback';
-import { V3RollingNumber } from './vfx/V3RollingNumber';
+import { V3PresentedResourceNumber } from './vfx/V3RollingNumber';
 import './v3-tokens.css';
 import './v3-table.css';
 import './f05b/v3-f05b.css';
@@ -670,6 +670,7 @@ export function V3LiveRuntimeTable({
     setTraceHighlight(null);
   }, [panelScope]);
   const [playedCues,setPlayedCues]=useState<{scope:string; effects:readonly PresentationEffect[]}>();
+  const playedEffects=playedCues?.scope===visualScope ? playedCues.effects : [];
   const playedSources=playedCues?.scope===visualScope ? playedCues.effects.flatMap(e=>e.source?[e.source]:[]) : [];
   const outcomes = visibleTerminals(receipt, visualScope, fixture?.latestVisualEventSeq);
   useEffect(() => {
@@ -2273,8 +2274,8 @@ export function V3LiveRuntimeTable({
                     )}
                   </div>
                   <div className="v3-opp-capsule__mana-row">
-                    <span className="v3-opp-capsule__vp-inline" title="战果">战果 <V3RollingNumber value={p.vp} /></span>
-                    <span className="v3-opp-capsule__mana-num" title="魔力">✦ <V3RollingNumber value={p.mana} /></span>
+                    <span className="v3-opp-capsule__vp-inline" title="战果">战果 <V3PresentedResourceNumber value={p.vp} cue={presentedResourceCues(playedEffects,p.id).VP} /></span>
+                    <span className="v3-opp-capsule__mana-num" title="魔力">✦ <V3PresentedResourceNumber value={p.mana} cue={presentedResourceCues(playedEffects,p.id).MANA} /></span>
                   </div>
                   <div className="v3-opp-capsule__seals" title={`令咒 ${p.commandSpells}`}>
                     {Array.from({ length: 3 }, (_, idx) => (
@@ -3002,6 +3003,7 @@ export function V3LiveRuntimeTable({
                 masterName={selfPlayer.masterName}
                 masterImageUrl={selfPlayer.masterImageUrl}
                 mana={selfPlayer.mana}
+                presentedResources={presentedResourceCues(playedEffects,selfPlayer.id)}
                 commandSpells={selfPlayer.commandSpells}
                 {...(projection.match?.view.contestSeals ? { contestSeals:projection.match.view.contestSeals } : {})}
                 vp={selfPlayer.vp}

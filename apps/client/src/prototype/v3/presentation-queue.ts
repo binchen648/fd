@@ -12,6 +12,20 @@ export interface PresentationEffect {
   receiptId?: string;
   notice?: {slot:'vp'|'shield'|'defeat';text:string};
 }
+export type PresentedResourceCues = Partial<Record<'MANA'|'VP', {id:string; trend:'up'|'down'|'mixed'}>>;
+
+/** Decoration for this beat only. Account balances and command eligibility still read the latest projection. */
+export function presentedResourceCues(effects:readonly PresentationEffect[], playerId:string):PresentedResourceCues {
+  const cues:PresentedResourceCues={};
+  for(const {event} of effects){
+    if(event?.kind!=='resource_delta'||event.playerId!==playerId||event.resource==='POWER'||event.prevValue===event.nextValue)continue;
+    const trend=event.nextValue>event.prevValue?'up':'down';
+    const prior=cues[event.resource];
+    cues[event.resource]={id:prior?prior.id+'|'+event.eventId:event.eventId,
+      trend:prior&&prior.trend!==trend?'mixed':trend};
+  }
+  return cues;
+}
 export interface PresentationFrame {
   match: MatchClientState;
   effects: readonly PresentationEffect[];

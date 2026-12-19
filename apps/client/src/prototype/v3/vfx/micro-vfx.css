@@ -350,6 +350,17 @@
   color: #ffb4ba;
 }
 
+/* Live HUD balances never animate on a snapshot. Beat cues alone pulse their glyphs;
+   final color returns to the ordinary HUD even when this was the last beat. */
+.fd-live-resource.is-rolling-up { --fd-beat-ink:var(--fd-vfx-cyan-bright); }
+.fd-live-resource.is-rolling-down { --fd-beat-ink:#ffb4ba; }
+.fd-live-resource.is-rolling-mixed { --fd-beat-ink:#f5e4ba; }
+.fd-live-resource:is(.is-rolling-up,.is-rolling-down,.is-rolling-mixed) {
+  color:inherit; transition:none; animation:fd-resource-cue 360ms ease-out;
+}
+@keyframes fd-resource-cue { from {color:var(--fd-beat-ink);text-shadow:0 0 .4em currentColor} to {color:inherit;text-shadow:none} }
+.v3-mana-bar[data-live-balance] :is(.v3-mana-bar__fill,.v3-mana-bar__trail) { transition:none; }
+
 .fd-vfx-delta-float.is-pos {
   color: var(--fd-vfx-cyan-bright);
   border-color: rgba(101, 215, 220, 0.72);
