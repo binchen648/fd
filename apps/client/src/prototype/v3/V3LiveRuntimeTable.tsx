@@ -2639,9 +2639,11 @@ export function V3LiveRuntimeTable({
                     deploy={offer?.type==='deploy_player'} {...(quote?{quote}:{})} sourceNames={sources}/>
                   {projection.match?.view.extraPlayerPresences?.filter(p => p.locationId === loc.id).map(p => {
                     const owner = playersById.get(p.playerId);
+                    const power = board?.phantomPowerByPlayerId?.[p.playerId];
                     return <span className="v3-alice-phantom-badge" key={p.playerId}
-                      aria-label={owner ? 'P' + owner.seat + ' '+ '\u5e7b\u5f71\u7231\u4e3d\u4e1d' : '\u5e7b\u5f71\u7231\u4e3d\u4e1d'}>
+                      aria-label={[(owner ? 'P' + owner.seat + ' ' : '') + '幻影爱丽丝', power === undefined ? undefined : '合计威力 ' + power].filter(Boolean).join(' · ')}>
                       {owner ? 'P' + owner.seat + ' ' : ''}{'\u5e7b\u5f71\u7231\u4e3d\u4e1d'}
+                      {power !== undefined && <strong> · 合计威力 {power}</strong>}
                     </span>;
                   })}
 

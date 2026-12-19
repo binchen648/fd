@@ -890,6 +890,24 @@ describe('P0-A · live table guard and face selection', () => {
     return { ...table, client, send, project, reject };
   }
 
+  it('renders the phantom field total, not terrain or the owner total, on the live remote tabletop', () => {
+    const {view,match}=roomAndView();
+    const me=view.viewer.playerId!;
+    match.view.players.find(p=>p.id===me)!.locationId='miyama_town';
+    match.view.players.find(p=>p.id===me)!.totalPower=17;
+    match.view.extraPlayerPresences=[{kind:'alice_phantom',playerId:me,locationId:'shinto'}];
+    const board=match.view.boardLocations!.shinto!;
+    board.phantomPowerByPlayerId={[me]:0};
+    const {container,project}=renderRemote(view);
+    const badge=()=>container.querySelector('.v3-alice-phantom-badge')!;
+    expect(badge()).toHaveTextContent('合计威力 0');
+    expect(badge()).not.toHaveTextContent('17');
+    const next=structuredClone(view);
+    delete next.match!.view.boardLocations!.shinto!.phantomPowerByPlayerId;
+    project(next);
+    expect(badge()).not.toHaveTextContent('合计威力');
+  });
+
   function choose(view: ReturnType<typeof roomAndView>['view'], id: string, kind: 'target' | 'mode' | 'variable' | 'payment' = 'target') {
     const next = structuredClone(view);
     const match = next.match!;

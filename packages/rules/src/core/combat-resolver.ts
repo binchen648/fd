@@ -768,7 +768,7 @@ export function projectCurrentPlayerPowerBreakdowns(
 /** Read current totals for a particular battlefield, including a phantom present there.
  * This is the same pre-settlement total used by table power projections; no event runs here. */
 export function projectAbilityFieldPower(state:GameState,battlefieldId:CombatResolutionInput['battlefieldId'],targetIds:readonly string[]) {
-  return new Map(deriveGroupedBattleParticipantsFromState(state,battlefieldId).filter(p=>targetIds.includes(p.playerId))
+  return new Map(deriveGroupedBattleParticipantsFromState(state,battlefieldId,targetIds)
     .map(p=>[p.playerId,buildParticipantBreakdown(state,groupLocation(state,battlefieldId),p).effectivePower] as const));
 }
 
