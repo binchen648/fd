@@ -49955,6 +49955,7 @@
         "name": "试斩",
         "cardType": "servant_skill",
         "cardFace": {
+          "hasReversalEffect": true,
           "typeLabel": "力量",
           "attributes": [
             "力量"
@@ -83273,6 +83274,7 @@
         "name": "弁财天五弦琵琶",
         "cardType": "servant_skill",
         "cardFace": {
+          "hasReversalEffect": true,
           "typeLabel": "宝具",
           "attributes": [
             "迅捷",
@@ -83474,6 +83476,7 @@
         "name": "梅尔特病毒",
         "cardType": "servant_skill",
         "cardFace": {
+          "hasReversalEffect": true,
           "attributes": [
             "魔术"
           ],
@@ -83705,6 +83708,7 @@
         "name": "绝剑·无穹三段",
         "cardType": "servant_skill",
         "cardFace": {
+          "hasReversalEffect": true,
           "typeLabel": "宝具",
           "attributes": [
             "力量",
@@ -87023,6 +87027,7 @@
         "name": "受虐体质",
         "cardType": "servant_skill",
         "cardFace": {
+          "hasReversalEffect": true,
           "typeLabel": "力量",
           "attributes": [
             "力量"
@@ -87128,6 +87133,7 @@
         "name": "杜尔迦之甲",
         "cardType": "servant_skill",
         "cardFace": {
+          "hasReversalEffect": true,
           "typeLabel": "宝具",
           "attributes": [
             "力量",
@@ -103588,11 +103594,11 @@
       "master.alice": "master.alice.command-spell",
       "master.sion": "master.sion.command-spell"
     },
-    "definitionHash": "1197478e7b95efc1ef8274098fc4e04c22e199c893c8855ff211fb5998fa3c47",
+    "definitionHash": "4f2fa7a6240ec53a51abcf27521d8013463606f4e4f45551c371f3e09e23bc67",
     "contentIdentity": {
       "packId": "fd-playtest-v1",
       "version": 1,
-      "definitionHash": "1197478e7b95efc1ef8274098fc4e04c22e199c893c8855ff211fb5998fa3c47"
+      "definitionHash": "4f2fa7a6240ec53a51abcf27521d8013463606f4e4f45551c371f3e09e23bc67"
     },
     "sourceMap": {
       "master.kayneth.skill.double-master": {

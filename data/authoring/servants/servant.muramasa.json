@@ -140,6 +140,7 @@
       },
       "printedText": "【真名解放】\n战斗阶段：将至多3张手牌移除游戏，此牌获得移除牌基本威力之和的威力。\n反转/行动阶段：抽4张牌，弃3张牌。",
       "cardFace": {
+        "hasReversalEffect": true,
         "typeLabel": "力量",
         "attributes": [
           "力量"
