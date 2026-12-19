@@ -6,6 +6,7 @@ import type { MatchRoomProjection, MatchRoomSnapshot, RoomDirectoryEntry } from 
 export type ClientRoomMessage =
   | { type: 'client:select_seat'; requestId?: string; seat: number }
   | { type: 'client:leave_seat'; requestId?: string }
+  | { type: 'client:dissolve_room'; requestId?: string }
   | { type: 'client:set_ready'; requestId?: string; ready: boolean }
   | { type: 'client:manage_bot'; requestId?: string; action: 'add' | 'remove' | 'fill_all'; seat?: number }
   | { type: 'client:select_event_pool'; requestId?: string; eventPoolId: string }

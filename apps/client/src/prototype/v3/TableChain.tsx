@@ -35,7 +35,7 @@ export function TableChain({ windowInfo, source, waiting, selected, speed, inspe
     const item = currentRef.current;
     if (item?.parentElement) item.parentElement.scrollLeft = item.offsetLeft - (item.parentElement.clientWidth - item.clientWidth) / 2;
   }, [chain?.resolvingNodeId, nodes.length]);
-  const target = windowInfo?.candidates?.flatMap((c,i)=>selected.includes(c.id) ? [targetChoiceLabel(c,i,cards,viewerPlayerId)] : []).join('、');
+  const target = windowInfo?.candidates?.flatMap((c,i)=>selected.includes(c.id) ? [targetChoiceLabel(c,i,cards,viewerPlayerId,windowInfo)] : []).join('、');
   const id = chain?.chainId || waiting || windowInfo?.id || (response ? 'response' : '');
   const label = tableWaitLabel(waiting) ?? (response ? '等待你响应' : target ? '确认选择' : windowInfo ? interactionTitle(windowInfo, cards, viewerPlayerId) : '行动中');
   const kind = waiting === '等待主持人裁决' ? '裁决' : waiting ? '等待' : response ? '响应' : '选择';

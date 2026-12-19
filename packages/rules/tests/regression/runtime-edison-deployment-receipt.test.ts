@@ -63,3 +63,31 @@ it.each([
     if(restored) expect(rows(restored,viewer)).toEqual(initial);
   }
 });
+
+it('freezes automatic source face and owner/controller only for authorized recipients across signed restore', () => {
+  const m=createPostOpeningSession({...auth,seed:23122,humanPlayerIds:humans,preserveRosterOrder:true,
+    startingServantIds:['servant.edison',...referenceSevenServants.slice(1)]});
+  const s=m.state;for(const p of s.players)p.locationId='shinto';
+  s.eventPlacements=[];s.currentSituationModifiers=[];advanceAbilityPhase(s,'action',2);s.round.prioritySeat=1;s.players[0]!.mana=8;
+  const card=s.cards.find(c=>c.ownerPlayerId==='p1'&&c.definitionId===definition)!;
+  dispatch(m,'p1',{type:'skip_normal_move'});dispatch(m,'p1',{type:'stage_attack_card',cardInstanceId:card.instanceId});
+  const next=getLegalActions(s,'p1').find(a=>a.type==='stage_attack_card'&&a.cardInstanceId!==card.instanceId)!.cardInstanceId!;
+  dispatch(m,'p1',{type:'stage_attack_card',cardInstanceId:next});dispatch(m,'p1',{type:'confirm_staged_attack'});
+  const live=m.state;live.round.activePhase='advance';live.round.prioritySeat=2;delete live.players[1]!.locationId;
+  live.players[0]!.mana=4;live.players[1]!.mana=2;
+  dispatch(m,'p2',{type:'deploy_player',locationId:'magic_workshop'});
+  const read=(subject:MatchSession,viewer:string)=>subject.projectToClientState(viewer).logs.flatMap(l=>
+      Array.isArray(l.payload?.automaticFacts)?l.payload.automaticFacts:[]).filter(f=>f.source?.abilityId===ability&&f.change?.resource==='mana');
+  const restored=restoreMatchSession(m.serializeSession(),auth);
+  for(const viewer of ['p1','p2','spectator:contract']){
+    const facts=read(m,viewer);
+    if(viewer!=='p1')expect(facts).toEqual([]);
+    else {
+      expect(facts.map(f=>f.affectedPlayerIds)).toEqual([['p2'],['p1']]);
+      for(const f of facts)expect(f).toMatchObject({sourceCardName:s.abilityRuntime!.pack.cards[definition]!.name,
+        sourceOwnerPlayerId:'p1',sourceControllerPlayerId:'p1'});
+      expect(facts.map(f=>f.change.after-f.change.before)).toEqual([1,-3]);
+    }
+    expect(read(restored,viewer)).toEqual(facts);
+  }
+});

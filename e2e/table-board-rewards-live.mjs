@@ -105,6 +105,25 @@ try {
   const facts=page=>page.evaluate(()=>({flights:window.flights,errors:window.testErrors,revision:window.snap.match.view.revision,
     vp:window.snap.match.view.players.slice(0,2).map(p=>p.vp),
     receipts:window.snap.match.logs.filter(e=>e.type==='battle_scored'||e.type==='recon_reward_scored')}));
+  // The peer inspects a public play without losing the seat archive or its opener.
+  const seat = peer.locator('.v3-opp-capsule__tarot').first();
+  await seat.click({timeout:4000});
+  const archive = peer.getByRole('dialog',{name:'当期公开情报档案'});
+  const play = archive.locator('.table-inspect-card').first();
+  for (const back of ['click','Escape']) {
+    await play.click({timeout:3000});
+    const button = peer.getByRole('button',{name:'返回公开情报'});
+    await button.waitFor({timeout:2000});
+    assert.ok(await button.evaluate(el=>el===document.activeElement));
+    if (process.env.FD_INTEL_SHOTS && back==='click') await peer.screenshot({path:'artifacts/intel-detail.png'});
+    if (back==='click') await button.click();
+    else await peer.keyboard.press('Escape');
+    await archive.waitFor({timeout:2000});
+    assert.ok(await play.evaluate(el=>el===document.activeElement));
+    if (process.env.FD_INTEL_SHOTS && back==='click') await peer.screenshot({path:'artifacts/intel-return.png'});
+  }
+  await archive.getByRole('button',{name:'关闭情报档案'}).click();
+  assert.ok(await seat.evaluate(el=>el===document.activeElement));
   const initial=await Promise.all(pages.map(facts));
   for(const f of initial){assert.deepEqual(f.vp,[0,0]);assert.deepEqual(f.flights,[]);assert.deepEqual(f.receipts,[]);}
   assert.equal(await host.evaluate(()=>window.snap.match.priorityPlayerId),'p1');
@@ -160,6 +179,18 @@ try {
   assert.equal(await host.locator(strip).count(),0);
   assert.deepEqual(await board(),beforeClose);
   await peer.waitForSelector(strip,{state:'detached',timeout:8000});
+  const expand = peer.locator('.v3-right-log__expand-btn');
+  if (await expand.isVisible()) await expand.click();
+  await peer.getByRole('tab',{name:/行动与被动日志/}).click({timeout:2500});
+  const scope = peer.getByRole('group',{name:'按关联筛选战报'});
+  const entries = peer.locator('[data-f06a-log-id]');
+  const total = await entries.count();
+  await scope.getByRole('button',{name:'与我有关'}).click();
+  assert.ok(await entries.count() > 0 && await entries.count() < total);
+  assert.equal(await peer.locator('[data-f06a-log-id]:not([data-related])').count(),0);
+  if (process.env.FD_INTEL_SHOTS) await peer.screenshot({path:'artifacts/intel-log.png'});
+  await scope.getByRole('button',{name:'全部'}).click();
+  assert.equal(await entries.count(),total);
   const snapshot=room.serializeRoom();
   runtime.hub.restoreRoom(roomId,snapshot);
   // The pages use the actual authentication and projection path against the restored room.

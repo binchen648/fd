@@ -63,5 +63,5 @@ export function useOperationPanel(
   function setRightCollapsed(collapse: boolean) {
     if (!executing) setResting(collapse ? undefined : rightTab);
   }
-  return { state, executing, rightCollapsed, rightTab, setRightTab, setRightCollapsed };
+  return { state, executing, rightCollapsed, docked: !!resting, rightTab, setRightTab, setRightCollapsed };
 }

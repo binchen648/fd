@@ -400,3 +400,11 @@ it('renders owner-only darkening and category bans in the journal, never in tabl
   expect(rows.every(row=>row.privateOnly)).toBe(true);
   expect(journalSpeech(rows)).toBe('');
 });
+
+it('保留公开来源归属与不同收付人；旧档缺失的来源不猜',()=>{
+ const auto=entry('auto','automatic_settlement',{automaticFacts:[{id:'fact1',audience:'public',playerId:'p2',affectedPlayerIds:['p2'],source:{kind:'ability'},sourceCardName:'黄金鹿',sourceOwnerPlayerId:'p1',sourceControllerPlayerId:'p1',change:{kind:'resource',resource:'mana',before:4,after:2,delta:-2}}]});
+ const cmd=entry('cmd','dispatch_ok',{tableJournal:[{kind:'resolution',actor:'p2',publicSourceName:'黄金鹿',sourceOwnerPlayerId:'p1',players:['p1','p2'],deltas:[{player:'p1',resource:'mana',amount:2},{player:'p2',resource:'mana',amount:-2}]}]});
+ const [aa]=read(auto),[cc]=read(cmd);
+ expect(aa.message).toContain('甲的《黄金鹿》');expect(aa.message).toContain('魔力 -2');expect(aa.actorLabel).toBe('乙');
+ expect(cc.message).toContain('甲的《黄金鹿》');expect(cc.message).toContain('甲 魔力 +2');expect(cc.message).toContain('乙 魔力 -2');
+});

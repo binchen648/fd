@@ -316,3 +316,16 @@ it('backfills only the projected workshop fact after the legacy log leaves the r
     });
   }
 });
+
+it('never labels a face from a sealed removed zone, even on an owner-only resource receipt',async()=>{
+  const {automaticAbilityReceipts,projectAutomaticFacts}=await import('../../src/projection/automatic-settlement');
+  const {state}=setup(), card=state.cards.find(c=>!!state.abilityRuntime?.pack.cards[c.definitionId]?.abilities.length)!;
+  const ability=state.abilityRuntime!.pack.cards[card.definitionId]!.abilities[0]!.id;
+  card.zone='removed_from_game';card.visibility={scope:'hidden_until_trigger'};
+  const receipts=automaticAbilityReceipts(state,'cleanup',[{type:'mana_adjusted',sourceCardId:card.instanceId,abilityId:ability,
+    playerId:card.ownerPlayerId,visibility:card.ownerPlayerId,resource:'mana',before:1,after:2,delta:1}]);
+  const rows=projectAutomaticFacts(receipts,card.ownerPlayerId,'proof')!;
+  expect(rows).toHaveLength(1);
+  expect(rows[0]).not.toHaveProperty('sourceCardName');
+  expect(projectAutomaticFacts(receipts,'spectator:contract','proof')).toEqual([]);
+});

@@ -1,3 +1,4 @@
+import { appendDoNativeLog } from '../do-incremental-capture';
 import type { GameState, PlayerState } from "../schema/game";
 import { grantMana } from "../core/rule-overrides";
 
@@ -42,7 +43,7 @@ export function executePreparationPhase(
   // 步骤5: 记录日志
   nextState = {
     ...nextState,
-    log: nextState.log.concat({
+    log: appendDoNativeLog(nextState.log, {
       type: "preparation_phase_completed",
       message: "preparation_phase:complete",
     }),
@@ -97,7 +98,7 @@ function drawCardsForPlayer(state: GameState, playerId: string): GameState {
   // 这里仅记录事件，具体逻辑由卡牌系统处理
   return {
     ...state,
-    log: state.log.concat({
+    log: appendDoNativeLog(state.log, {
       type: "cards_drawn",
       message: `player:${playerId}:draw:${cardsToDrawCount}`,
       payload: {
@@ -132,7 +133,7 @@ function activateSituationCardAndAwardMana(state: GameState): GameState {
 
   return {
     ...nextState,
-    log: nextState.log.concat({
+    log: appendDoNativeLog(nextState.log, {
       type: "situation_activated",
       message: `situation:${state.currentSituationCardId}:mana:${situationManaReward}`,
       payload: {
@@ -157,7 +158,7 @@ function placeEventCards(state: GameState): GameState {
   
   return {
     ...state,
-    log: state.log.concat({
+    log: appendDoNativeLog(state.log, {
       type: "event_cards_placed",
       message: "event_cards:placed",
       payload: {

@@ -1,3 +1,4 @@
+import { appendDoNativeLog } from '../do-incremental-capture';
 import type { EffectStackItem, IdentityReplacementPayload } from "../schema/effect";
 import type { GameState } from "../schema/game";
 
@@ -65,7 +66,7 @@ function applyIdentityReplacement(
     ...state,
     players,
     cards,
-    log: state.log.concat({
+    log: appendDoNativeLog(state.log, {
       type: "identity_replaced",
       message: `player:${payload.targetPlayerId}:${role}->${payload.newCardId}`,
       payload: {

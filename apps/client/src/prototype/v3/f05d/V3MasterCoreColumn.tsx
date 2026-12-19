@@ -26,6 +26,7 @@ export function V3MasterCoreColumn({
   mana,
   maxMana = 12,
   commandSpells,
+  contestSeals,
   vp,
   discardCardIds,
   opponentDiscard,
@@ -47,6 +48,7 @@ export function V3MasterCoreColumn({
   mana: number;
   maxMana?: number;
   commandSpells: number;
+  contestSeals?: { remaining: number; max: number };
   vp: number;
   discardCardIds: readonly string[];
   opponentDiscard?: React.ReactNode;
@@ -153,6 +155,11 @@ export function V3MasterCoreColumn({
           })}
         </div>
       </div>
+
+      {contestSeals && <div className="v3-f05d-seals-block" role="group"
+        aria-label={`争夺令咒（剩余 ${contestSeals.remaining}/${contestSeals.max}）`}>
+        <span className="v3-f05d-seals-label">争夺令咒 {contestSeals.remaining}/{contestSeals.max}</span>
+      </div>}
 
       <div className="v3-f05d-master-piles">
         <V3OwnDiscard

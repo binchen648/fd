@@ -1,0 +1,30 @@
+name = "fate-domination"
+main = "apps/server/src/cloudflare/do-mvp-worker.ts"
+compatibility_date = "2026-06-01"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = true
+
+[assets]
+directory = "./apps/client/dist"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+run_worker_first = ["/rooms", "/rooms/*", "/event-pools", "/api", "/api/*", "/health", "/internal/*"]
+
+[[durable_objects.bindings]]
+name = "FD_MVP_ROOMS"
+class_name = "FdMvpRoom"
+
+[[durable_objects.bindings]]
+name = "FD_MVP_DIRECTORY"
+class_name = "FdMvpDirectory"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["FdMvpRoom", "FdMvpDirectory"]
+
+[alias]
+"@fd/rules/match-room" = "./packages/rules/src/match-room.ts"
+"@fd/rules/match-session" = "./packages/rules/src/match-session.ts"
+"@fd/content" = "./packages/content/dist/index.js"
+"@fd/content/rules" = "./packages/content/dist/rules-api.js"
+"@fd/game-contracts" = "./packages/game-contracts/dist/index.js"

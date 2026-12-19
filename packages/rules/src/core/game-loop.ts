@@ -1,3 +1,5 @@
+import { appendDoNativeLog, pushDoNativeLog } from '../do-incremental-capture';
+import { doHasProcessedEvent } from '../do-incremental-capture';
 import { workshopActive } from '../ability/taiga-stamps';
 import { hasCivilizationRuin } from '../ability/altera-tear';
 import { preEntryEngagedPlayerIds } from '../ability/event-location-equals-controller';
@@ -261,7 +263,7 @@ function runRoundStartSystems(
     nextState = {
       ...nextState,
       eventPlacements: nextState.eventPlacements.concat(placements),
-      log: nextState.log.concat(
+      log: appendDoNativeLog(nextState.log,
         placements.map((placement) => ({
           type: "event_placed",
           message: `event:${placement.eventCardId}@${placement.locationId}`,
@@ -300,7 +302,7 @@ function queuePostScoringBattleResultEvents(
     const loserIds = battleResultLoserIds(result);
     const participants = result.participantBreakdowns.map((participant) => participant.playerId);
     battleParticipantIds.push(...participants);
-    if (!runtime.processedEvents.includes(resultId) && !pending.some((event) => event.id === resultId)) {
+    if (!doHasProcessedEvent(runtime.processedEvents, resultId) && !pending.some((event) => event.id === resultId)) {
       pending.push({
         id: resultId,
         type: 'after_battle_result_determined',
@@ -317,7 +319,7 @@ function queuePostScoringBattleResultEvents(
   }
 
   if (results.length > 0) {
-    state.log.push({
+    pushDoNativeLog(state.log, {
       type: 'battle_post_scoring_barrier_open',
       message: battlePhaseResolutionId,
       payload: {
@@ -352,7 +354,7 @@ function flushPostScoringBattleResultEvents(state: GameState): GameState {
     if (event.locationId === undefined && event.battlefieldId !== undefined) event.locationId = event.battlefieldId;
     processAbilityEvent(state, event);
     state.abilityRuntime!.pendingPostBattleEvents!.shift();
-    state.log.push({
+    pushDoNativeLog(state.log, {
       type: 'battle_result_event_dispatched',
       message: event.id,
       payload: {
@@ -365,7 +367,7 @@ function flushPostScoringBattleResultEvents(state: GameState): GameState {
   }
   const terminal = flushBattleTerminalEvent(state);
   if (terminal) {
-    state.log.push({
+    pushDoNativeLog(state.log, {
       type: 'battle_terminal_event_dispatched',
       message: terminal.id,
       payload: {
@@ -401,7 +403,7 @@ function runBattlePhase(state: GameState): GameState {
   });
 
   const resolvedState = contestedBattlefields.reduce((nextState, location) => {
-    if (hasPendingAbilityResolution(nextState) || nextState.abilityRuntime?.processedEvents.includes(`battle:${nextState.round.roundNumber}:${location.id}`)) return nextState;
+    if (hasPendingAbilityResolution(nextState) || doHasProcessedEvent(nextState.abilityRuntime?.processedEvents, `battle:${nextState.round.roundNumber}:${location.id}`)) return nextState;
     const applicableBattleEffects = nextState.effectStack.filter((item) => {
       if (item.effect.timing !== "battle") {
         return false;
@@ -468,7 +470,7 @@ export function stepGameLoop(
       roundNumber,
       activePhase: transition.to,
     },
-    log: state.log.concat({
+    log: appendDoNativeLog(state.log, {
       type: "phase_transition",
       message: `${transition.from} -> ${transition.to}`,
     }),
@@ -507,7 +509,7 @@ export function stepGameLoop(
         roundNumber,
         activePhase: transition.to,
       },
-      log: nextState.log.concat({
+      log: appendDoNativeLog(nextState.log, {
         type: "phase_transition",
         message: `${transition.from} -> ${transition.to}`,
       }),
@@ -527,7 +529,7 @@ export function stepGameLoop(
         roundNumber,
         activePhase: transition.to,
       },
-      log: nextState.log.concat({
+      log: appendDoNativeLog(nextState.log, {
         type: "phase_transition",
         message: `${transition.from} -> ${transition.to}`,
       }),
@@ -547,7 +549,7 @@ export function stepGameLoop(
         roundNumber,
         activePhase: transition.to,
       },
-      log: nextState.log.concat({
+      log: appendDoNativeLog(nextState.log, {
         type: "phase_transition",
         message: `${transition.from} -> ${transition.to}`,
       }),
@@ -563,7 +565,7 @@ export function stepGameLoop(
         roundNumber,
         activePhase: transition.to,
       },
-      log: nextState.log.concat({
+      log: appendDoNativeLog(nextState.log, {
         type: "phase_transition",
         message: `${transition.from} -> ${transition.to}`,
       }),

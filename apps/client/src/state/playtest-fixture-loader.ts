@@ -68,8 +68,9 @@ export interface InspectableCard {
   /** Authoritative mana cost computed by Runtime (takes precedence over printed cost when present). */
   currentManaCost?: number | null;
   power?: number | string;
-  /** Current value computed by Runtime for an active formula card; printed power stays separate. */
+  /** Current value and ordered explanation from Runtime; printed power stays separate. */
   currentPower?: number;
+  powerBreakdown?: AbilityViewCard['powerBreakdown'];
   effectTiming?: string;
   revealPolicy?: string;
   masterSkillKind?: 'native' | 'ascension';

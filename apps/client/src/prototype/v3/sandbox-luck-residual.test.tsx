@@ -1,9 +1,57 @@
 import {describe,expect,it,vi} from 'vitest';
 import {render,screen} from '@testing-library/react';
 import {calculateCardPower,processAbilityEvent} from '@fd/rules/ability-interpreter';
+import {restoreMatchSession} from '@fd/rules/match-session';
+import type {InspectableCard} from '../../state/playtest-fixture-loader';
+import {V3InlineBattlefieldDetail} from './f06a/V3InlineBattlefieldDetail';
 import {projectSevenAuthoringSessionFixture,deckEntryLabel} from '../../state/seven-authoring-smoke-fixture';
 import {V3CardPower,V3CardInspector} from './V3LiveRuntimeTable';
-import {fixture,dispatch} from '../../../../../packages/rules/tests/acceptance/seven-roster-test-helpers';
+import {createPostOpeningSession,fixture,dispatch,humans} from '../../../../../packages/rules/tests/acceptance/seven-roster-test-helpers';
+
+it('shows Runtime Chinese power rows from live and restored projections without regaining a hidden face', () => {
+ const auth={persistenceSecret:'v3-power-inspector',persistenceScope:'v3-power-inspector'};
+ const session=createPostOpeningSession({...auth,seed:20260907,humanPlayerIds:humans});
+ const s=session.state,rt=s.abilityRuntime!;
+ const attack=s.cards.find(c=>{
+  const attributes=rt.pack.cards[c.definitionId]?.cardFace.attributes;
+  return c.ownerPlayerId==='p1' && c.zone==='hand' && Array.isArray(attributes) && attributes.includes('魔术');
+ })!;
+ attack.zone='attack_area';attack.visibility={scope:'public'};
+ rt.cardState[attack.instanceId]={active:true,faceDown:false,playedRound:s.round.roundNumber};
+ s.players[0]!.locationId='miyama_town';s.currentSituationCardId='situation.perfect_flow';
+ s.currentSituationModifiers=[{sourceId:'situation.perfect_flow',targetTag:'魔术',condition:'has_attribute',value:2}];
+ s.eventPlacements=[];
+ const authority=session.getPlayerView('p2').cards.find(c=>c.instanceId===attack.instanceId)!;
+ expect(authority.powerBreakdown?.some(step=>step.labelZh.includes('完美的流动'))).toBe(true);
+ const recovered=restoreMatchSession(JSON.parse(JSON.stringify(session.serializeSession())),auth);
+ const cards=(current:typeof session,id:string)=>
+  new Map(projectSevenAuthoringSessionFixture(current,id).cards.map(c=>[c.instanceId,c]));
+ const renderCard=(current:typeof session,id:string)=>
+  <V3CardInspector cardId={attack.instanceId} cardsById={cards(current,id)} onClose={vi.fn()} />;
+ const ui=render(renderCard(session,'p2'));
+ expect(screen.getByLabelText('当前威力 '+authority.currentPower)).toBeInTheDocument();
+ expect(screen.getByRole('list',{name:'威力拆解'})).toHaveTextContent('完美的流动');
+ ui.rerender(renderCard(recovered,'p2'));
+ expect(screen.getByLabelText('当前威力 '+authority.currentPower)).toBeInTheDocument();
+ expect(screen.getByRole('list',{name:'威力拆解'})).toHaveTextContent('完美的流动');
+ const restored=recovered.state;
+ restored.cards.find(c=>c.instanceId===attack.instanceId)!.visibility={scope:'owner_only',ownerPlayerId:'p1'};
+ restored.abilityRuntime!.cardState[attack.instanceId]!.faceDown=true;
+ for (const viewer of ['p2','spectator:power-inspector']) {
+  ui.rerender(renderCard(recovered,viewer));
+  expect(screen.queryByRole('list',{name:'威力拆解'})).not.toBeInTheDocument();
+  expect(screen.queryByLabelText(/当前威力/)).not.toBeInTheDocument();
+ }
+});
+
+it('shows authoritative zero on the battlefield card even with no printed stat', () => {
+ const card:InspectableCard={instanceId:'current-attack',definitionId:'current-attack',name:'临时攻击',
+  cardType:'攻击区',cardRole:'combat_card',ownerLabel:'你',visibility:'公开',rulesSummaryZh:'',currentPower:0};
+ render(<V3InlineBattlefieldDetail spotlight={{locationId:'miyama_town',locationName:'深山町',round:1,phaseLabel:'战斗',
+  events:[],participants:[{playerId:'p1',displayName:'我方',publicAttackCards:[card],hiddenCardCount:0,effectDefeated:false,residualCards:[]}]}}
+  onClearSelection={vi.fn()} onInspectCard={vi.fn()}/>);
+ expect(screen.getByRole('button',{name:'临时攻击 威 0'})).toBeInTheDocument();
+});
 
 function exchanged(){
  const f=fixture('servant.artoriac.skill.sc-artoriac-4'),s=f.session.state;

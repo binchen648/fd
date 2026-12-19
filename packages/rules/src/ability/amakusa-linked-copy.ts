@@ -1,3 +1,4 @@
+import { doEventsOfType, doHasProcessedEvent } from '../do-incremental-capture';
 import type { GameState } from '../schema/game';
 import type { AuthoringAbility, EffectContext, SafeEvent } from './types';
 
@@ -131,8 +132,8 @@ export function runAmakusaLinked(s:GameState,ctx:EffectContext,a:AuthoringAbilit
     visibility:p.id,details:{original:original.instanceId,owner:original.ownerPlayerId,round:String(s.round.roundNumber)}});
   return id;
 }
-function pairs(s:GameState){return s.abilityRuntime!.events.filter(e=>e.type===pairType&&e.details?.round===String(s.round.roundNumber));}
-function used(s:GameState,id:string|undefined){return s.abilityRuntime!.events.some(e=>e.type===usedType&&e.sourceCardId===id&&e.details?.round===String(s.round.roundNumber));}
+function pairs(s:GameState){return doEventsOfType(s.abilityRuntime!.events,pairType).filter(e=>e.type===pairType&&e.details?.round===String(s.round.roundNumber));}
+function used(s:GameState,id:string|undefined){return doEventsOfType(s.abilityRuntime!.events,usedType).some(e=>e.type===usedType&&e.sourceCardId===id&&e.details?.round===String(s.round.roundNumber));}
 function validPair(s:GameState,e:SafeEvent){
   const physical=s.cards.find(c=>c.instanceId===e.cardInstanceId);
   const original=s.cards.find(c=>c.instanceId===e.details?.original);
@@ -180,7 +181,7 @@ export function amakusaRewardMembers(s:GameState,ctx:EffectContext,a:AuthoringAb
   const wins=new Map<string,Set<string>>();
   for(const id of terminal.resultIds??[]){
     const result=r.trustedBattleResultSnapshots?.[id];
-    if(!result||result.resultId!==id||result.battlePhaseResolutionId!==phaseId||!r.processedEvents.includes(id))continue;
+    if(!result||result.resultId!==id||result.battlePhaseResolutionId!==phaseId||!doHasProcessedEvent(r.processedEvents, id))continue;
     const scored=terminal.battleOutcomes?.find(outcome=>outcome.battlefieldId===result.battlefieldId &&
       eq([...outcome.winnerPlayerIds].sort(),[...result.winners].sort()));
     if(!scored)continue;

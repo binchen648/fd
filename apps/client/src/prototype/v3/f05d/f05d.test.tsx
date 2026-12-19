@@ -678,3 +678,15 @@ describe('技能区来源权限', () => {
     expect(document.body.innerHTML).not.toMatch(/private-|保密/);
   });
 });
+
+it('事件 Buff 栏从现行公开牌位及实际数值行读取来源，不把旧回执或暗牌挂到本轮',()=>{
+ const source={definitionId:'event.demo',placementLocationId:'shinto',battlefieldId:'shinto',publicRevealId:'face-1',name:'魔弹'};
+ const card={instanceId:'attack1',definitionId:'basic.a',ownerPlayerId:'p1',controllerPlayerId:'p1',zone:'attack_area',publiclyVisible:true,powerBreakdown:[{stage:'event',labelZh:'事件：《魔弹》',eventSource:source,before:6,after:9}]};
+ const fields={players:[{id:'p1',locationId:'shinto'}],cards:[card],boardLocations:{shinto:{closed:false,effects:[],eventSources:[source]}}};
+ const rail=(view:unknown)=><V3PlayerStatusRail rawTokens={[]} ownerPlayerId="p1" eventView={view as never} locationLabels={new Map([['shinto','新都']])}/>;
+ const ui=render(rail(fields));const badge=screen.getByText('《魔弹》');fireEvent.click(badge);
+ expect(screen.getByRole('region',{name:'本家状态与标记轨'})).toHaveTextContent('新都');
+ expect(screen.getByRole('region',{name:'本家状态与标记轨'})).toHaveTextContent('6 → 9');
+ ui.rerender(rail({...fields,cards:[{...card,faceDown:true}]}));expect(screen.queryByText('《魔弹》')).toBeNull();
+ ui.rerender(rail({...fields,boardLocations:{shinto:{closed:false,effects:[],eventSources:[{...source,publicRevealId:'next-face'}]}}}));expect(screen.queryByText('《魔弹》')).toBeNull();
+});

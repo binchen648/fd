@@ -22,7 +22,7 @@ html:has(.v3-table-root[data-log]) {
     linear-gradient(#080d17, #0e1524 60%, #070b12);
   font-variant-numeric: tabular-nums;
 }
-.v3-table-root[data-log="closed"] { --table-rail: 0px; --table-gutter: 0px }
+.v3-table-root[data-log-docked="false"] { --table-rail: 0px; --table-gutter: 0px }
 .v3-table-root[data-log] .v3-top-bar,
 .v3-table-root[data-log] .v3-bottom-dock { grid-column: 1 / -1 }
 .v3-table-root[data-log] .v3-top-bar {
@@ -39,33 +39,40 @@ html:has(.v3-table-root[data-log]) {
 }
 /* Fixed hit markers must not create a flex row between the HUD and the map. */
 .v3-battlefield-stage > .chain-exact-cues { display: contents }
-/* Only tighten the idle board. Decision ribbons and the Moon row keep their spacing. */
-.v3-table-root[data-log] .v3-battlefield-stage:has(> .v3-stage-status .situation-effect-bar):not(:has(> .v3-stage-status .v3-stage-messages > *, > .v3-live-moon-row)) {
-  row-gap: 6px;
-}
-.v3-table-root[data-log] .v3-stage-status {
-  /* An idle message area must not reserve a strip above the battlefield. */
-  flex: 0 0 auto;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-.v3-table-root[data-log] .v3-stage-status:not(:has(> :not(:empty))),
+.v3-table-root[data-log] .v3-stage-status { display: contents }
 .v3-table-root[data-log] .v3-stage-status > :empty { display: none }
-/* Keep the situation tooltip outside the scrollport so it can open over the stage. */
+/* Dynamic prompts and receipts cannot shrink the battlefield. The public
+   situation strip remains in flow; the transient controls overlay the map. */
 .v3-table-root[data-log] .v3-stage-messages {
-  min-height: 0;
-  max-height: clamp(64px, 10dvh, 102px);
-  overflow-y: auto;
+  position: absolute;
+  z-index: calc(var(--v3-z-action-log) + 1);
+  bottom: 6px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(92%, 720px);
+  max-height: 42%;
+  overflow: auto;
   overscroll-behavior: contain;
-  scrollbar-gutter: stable;
   scrollbar-width: thin;
   display: flex;
   flex-direction: column;
-  gap: var(--v3-row-gap);
+  gap: 4px;
+  pointer-events: none;
 }
 .v3-table-root[data-log] .v3-stage-messages > * { flex-shrink: 0 }
+.v3-table-root[data-log] .v3-stage-messages :is(button, a, summary, [tabindex]) { pointer-events: auto }
+.v3-stage-receipts {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: 0 0 27px;
+  min-width: 0;
+  color: #eeddb7;
+}
+.v3-stage-receipts:has(> .fd-beat) > [role="status"] {
+  position: absolute;
+  clip-path: inset(50%);
+}
 .v3-table-root[data-log] .v3-live-moon-row {
   flex: 0 0 clamp(94px, 13dvh, 138px);
   max-height: none;
@@ -83,6 +90,15 @@ html:has(.v3-table-root[data-log]) {
   border-color: var(--table-stroke);
   box-shadow: inset 0 1px #e5ecff16, 0 7px 18px #04081266;
   border-radius: 6px;
+}
+/* A player-opened log stays docked, but auto-opening a fresh decision
+   must not resize the map. The actionable copy is in the temporary panel. */
+.v3-table-root[data-log-docked="false"] .v3-right-log:not(.is-collapsed) {
+  position: absolute;
+  grid-area: 2 / 1;
+  inset: auto 0 0 auto;
+  width: var(--v3-log-w);
+  height: min(74%, 480px);
 }
 .v3-table-root[data-log] .v3-right-log.is-collapsed {
   position: absolute;

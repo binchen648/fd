@@ -1,3 +1,5 @@
+import { appendDoNativeLog } from '../do-incremental-capture';
+import { cloneDoExecutionState } from '../do-incremental-capture';
 import type { GameState } from "../schema/game";
 import type { EffectStackItem, TimingWindow } from "../schema/effect";
 
@@ -27,7 +29,7 @@ export function resolveEffectsForWindow(
     nextState: {
       ...nextState,
       effectStack: remainingStack,
-      log: nextState.log.concat(
+      log: appendDoNativeLog(nextState.log,
         appliedLogEntries.map((entry) => ({
           type: "effect_resolved",
           message: entry,
@@ -59,7 +61,7 @@ function applyGainManaEffect(state: GameState, item: EffectStackItem): GameState
     return state;
   }
 
-  const nextState = structuredClone(state);
+  const nextState = cloneDoExecutionState(state) ?? structuredClone(state);
   const result = amount > 0
     ? grantMana(nextState, item.controllerPlayerId, amount, { source: 'generic' })
     : (() => {
@@ -72,7 +74,7 @@ function applyGainManaEffect(state: GameState, item: EffectStackItem): GameState
 
   return {
     ...nextState,
-    log: nextState.log.concat({
+    log: appendDoNativeLog(nextState.log, {
       type: "mana_gained",
       message: `player:${item.controllerPlayerId}:mana+${result.actualAmount}`,
       payload: {
@@ -107,7 +109,7 @@ function applyGrantCombatModifierEffect(state: GameState, item: EffectStackItem)
   return {
     ...state,
     battleSkillEffects,
-    log: state.log.concat({
+    log: appendDoNativeLog(state.log, {
       type: "combat_modifier_granted",
       message: `player:${modifier.targetPlayerId}:combat_modifier:${modifier.skillId}`,
       payload: {

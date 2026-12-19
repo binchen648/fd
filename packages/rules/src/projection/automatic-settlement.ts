@@ -1,4 +1,5 @@
 import type { SafeEvent } from '../ability/types';
+import { publicEventSource, type PublicEventSource } from './public-event-source';
 import type { GameState } from '../schema/game';
 import { committedEffectDefeat, committedResourceEffect, committedRoundPowerEffect } from './committed-resource-effect';
 
@@ -15,8 +16,11 @@ export type AutomaticSource = {kind:string; id:string; name?:string; abilityId?:
 export type AutomaticReceipt = {
   stage:AutomaticStage; source:AutomaticSource; playerId:string; change:AutomaticChange;
   audience:'public'|'owner'; ownerId?:string;
+  /** Captured at settlement; never reconstruct an old face from the live board. */
+  sourceCardName?:string; sourceOwnerPlayerId?:string; sourceControllerPlayerId?:string;
+  eventSource?:PublicEventSource;
 };
-export type AutomaticFact = Omit<AutomaticReceipt,'ownerId'> & {id:string};
+export type AutomaticFact = Omit<AutomaticReceipt,'ownerId'> & {id:string;affectedPlayerIds:string[]};
 
 export function automaticReceipt(stage:AutomaticStage, source:AutomaticSource, playerId:string,
   change:AutomaticChange, ownerId?:string):AutomaticReceipt {
@@ -66,7 +70,16 @@ export function projectAutomaticFacts(entries:unknown, viewerId:string, receiptI
         change={kind:c.kind,locationId:c.locationId}; break;
       default: return [];
     }
-    return [{id:receiptId+':auto:'+index,stage:entry.stage,source,playerId:entry.playerId,audience:entry.audience,change}];
+    return [{id:receiptId+':auto:'+index,stage:entry.stage,source,playerId:entry.playerId,audience:entry.audience,change,
+      affectedPlayerIds:entry.playerId==='board'?[]:[entry.playerId],
+      ...(kind==='ability' && typeof entry.sourceCardName==='string' && typeof entry.sourceOwnerPlayerId==='string' &&
+        typeof entry.sourceControllerPlayerId==='string' ? {sourceCardName:entry.sourceCardName,
+          sourceOwnerPlayerId:entry.sourceOwnerPlayerId,sourceControllerPlayerId:entry.sourceControllerPlayerId} : {}),
+      ...(kind==='event' && typeof entry.eventSource?.definitionId==='string' && typeof entry.eventSource.battlefieldId==='string' &&
+        typeof entry.eventSource.placementLocationId==='string' ? {eventSource:{definitionId:entry.eventSource.definitionId,
+          battlefieldId:entry.eventSource.battlefieldId,placementLocationId:entry.eventSource.placementLocationId,
+          ...(typeof entry.eventSource.name==='string'?{name:entry.eventSource.name}:{}),
+          ...(typeof entry.eventSource.publicRevealId==='string'?{publicRevealId:entry.eventSource.publicRevealId}:{})}} : {})}];
   });
 }
 
@@ -85,16 +98,17 @@ export function automaticEventReceipts(state:GameState,stage:AutomaticStage,even
         !Object.prototype.hasOwnProperty.call(EVENT_RESOURCE_PRODUCERS,abilityId)) continue;
     const [definitionId,type,resource]=EVENT_RESOURCE_PRODUCERS[abilityId as keyof typeof EVENT_RESOURCE_PRODUCERS];
     const rule=state.abilityRuntime?.pack.eventRules?.[definitionId];
-    if (event.type!==type || rule?.mode!=='automatic' || rule.cardType!=='event' ||
-        !state.eventPlacements.some(p=>p.ruleInstanceId===sourceCardId && p.eventCardId===definitionId &&
-          p.visibility.scope==='public')) continue;
+    const placement=state.eventPlacements.find(p=>p.ruleInstanceId===sourceCardId && p.eventCardId===definitionId &&
+      p.visibility.scope==='public');
+    if (event.type!==type || rule?.mode!=='automatic' || rule.cardType!=='event' || !placement) continue;
     const proof=resource==='power' ? event.roundPower : event;
     if (!proof || typeof proof.before!=='number' || typeof proof.after!=='number' ||
         proof.after<=proof.before || proof.after-proof.before!==event.delta ||
         (resource==='mana' && event.resource!=='mana')) continue;
     const receipt=automaticResource(stage,{kind:'event',id:sourceCardId,name:rule.name,abilityId},
       playerId,resource,proof.before,proof.after);
-    if (receipt) receipts.push(receipt);
+    const eventSource=publicEventSource(state,placement);
+    if (receipt && eventSource) receipts.push({...receipt,eventSource});
   }
   return receipts;
 }
@@ -158,6 +172,19 @@ export function automaticAbilityReceipts(state:GameState, stage:AutomaticStage,
     }
     if (defeat) receipts.push(automaticReceipt(stage,source,event.playerId,
       {kind:'defeat',locationId:defeat.location},ownerId));
+  }
+  for (const fact of receipts) {
+    if (fact.source.kind!=='ability') continue;
+    const card=state.cards.find(c=>c.instanceId===fact.source.id);
+    // Even the owner does not get the identities of individual deck cards or sealed removals.
+    // Avoid exposing a temporary copy's underlying definition instead of its visible face.
+    if (!card || !['skill','hand','field','attack_area','discard'].includes(card.zone) ||
+        state.abilityRuntime?.cardState[card.instanceId]?.temporaryAttack) continue;
+    const visibleFace=card.zone!=='hand' && card.visibility.scope==='public' &&
+      state.abilityRuntime?.cardState[card.instanceId]?.faceDown!==true;
+    if (!visibleFace && (fact.audience!=='owner' || fact.ownerId!==card.ownerPlayerId)) continue;
+    const name=state.abilityRuntime?.pack.cards[card.definitionId]?.name;
+    if (name) Object.assign(fact,{sourceCardName:name,sourceOwnerPlayerId:card.ownerPlayerId,sourceControllerPlayerId:card.controllerPlayerId});
   }
   return receipts;
 }

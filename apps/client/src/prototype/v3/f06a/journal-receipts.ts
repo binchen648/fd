@@ -40,10 +40,16 @@ export function automaticJournalRows(log: MatchSessionLogEntry, ctx: JournalCont
     if (!actor || !f.change || typeof f.change !== 'object' || !f.source || typeof f.source !== 'object') return [];
     const source = f.source as Record<string, unknown>;
     const change = f.change as Record<string, unknown>;
-    const title = typeof source.name === 'string' && source.name && source.name.length <= 128 &&
-      !/[\u0000-\u001f\u007f-\u009f]/.test(source.name) ? '《'+source.name+'》 · ' : '';
+    const projectedEvent = source.kind==='event' && f.eventSource && typeof f.eventSource==='object'
+      ? f.eventSource as Record<string,unknown> : undefined;
+    const projectedName = f.sourceCardName ?? projectedEvent?.name ?? source.name;
+    const owner = knownRefs([f.sourceOwnerPlayerId],ctx.playerLabelById)[0];
+    const sourceTitle = typeof projectedName==='string' && projectedName && projectedName.length<=128 &&
+      !/[\u0000-\u001f\u007f-\u009f]/.test(projectedName) ? (owner ? owner.label+'的' : '')+'《'+projectedName+'》' : '';
+    const title = sourceTitle ? sourceTitle+' · ' : '';
     const identity = {id:'automatic:'+f.id,receiptId:log.id,round:log.round,phase:log.phase,
-      actorLabel:actor.label,actorPlayerId:actor.id,privateOnly:f.audience === 'owner'};
+      actorLabel:actor.label,actorPlayerId:actor.id,privateOnly:f.audience === 'owner',
+      participantIds:knownRefs([...(title?[f.sourceOwnerPlayerId]:[]),...list(f.affectedPlayerIds)],ctx.playerLabelById).map(p=>p.id)};
     let row: Row | undefined;
     if (change.kind === 'resource') {
       const {before,after,delta,resource} = change;
@@ -51,7 +57,8 @@ export function automaticJournalRows(log: MatchSessionLogEntry, ctx: JournalCont
       if (label && typeof before === 'number' && typeof after === 'number' && typeof delta === 'number' &&
           [before,after,delta].every(Number.isSafeInteger) && delta !== 0 && after-before === delta) {
         const silent = source.kind==='situation' && resource==='mana' && delta>0;
-        row = {...identity,type:'automatic_resource',category:'resource',message:title+label+' '+amount(delta),silent};
+        row = {...identity,type:'automatic_resource',category:'resource',message:title+label+' '+amount(delta),silent,
+          ...(f.stage==='scoring' && source.kind==='score' && resource==='vp' ? {award:delta,abilityLabel:sourceTitle||undefined} : {})};
       }
     } else if (change.kind === 'deployment') {
       const place = knownRefs([change.to], ctx.locationLabelById)[0];
@@ -151,7 +158,7 @@ export function journalRows(log: MatchSessionLogEntry, ctx: JournalContext): Row
       if (kind==='event_activation') {
         const place=places(list(f.locations))[0];
         if (!place || typeof f.eventName!=='string' || !f.eventName) return [];
-        return [{...identity,type:'ability_event',category:'ability',locations:[place],
+        return [{...identity,type:'ability_event',category:'ability',locations:[place],presentationOnly:true,
           message:'发动事件《'+f.eventName+'》 · '+place.label}];
       }
       if (kind==='move') {
@@ -199,7 +206,8 @@ export function journalRows(log: MatchSessionLogEntry, ctx: JournalContext): Row
       // Historical text is immutable; inspection still requires a currently public face.
       const frozenName=typeof f.publicSourceName==='string' && f.publicSourceName.length<=128 &&
         !/[\u0000-\u001f\u007f-\u009f]/.test(f.publicSourceName) ? f.publicSourceName : undefined;
-      const name = frozenName ? '\u300a'+frozenName+'\u300b' : sourceCard ? '《'+sourceCard.name+'》' : played ? '一张牌' : '能力';
+      const owner=players([f.sourceOwnerPlayerId])[0];
+      const name = (owner && (frozenName||sourceCard) ? owner.label+'的' : '') + (frozenName ? '\u300a'+frozenName+'\u300b' : sourceCard ? '《'+sourceCard.name+'》' : played ? '一张牌' : '能力');
       const number = sourceCard && Number.isSafeInteger(f.abilityNumber) && Number(f.abilityNumber)>0
         ? '（第'+f.abilityNumber+'项）' : '';
       const result = typeof f.outcome==='string' ? outcome.get(f.outcome) : undefined;
@@ -210,7 +218,7 @@ export function journalRows(log: MatchSessionLogEntry, ctx: JournalContext): Row
         if (!d || typeof d !== 'object') return [];
         const {player,amount:n,resource}=d as Record<string,unknown>;
         const who = players([player])[0];
-        const label = resource === 'mana' ? '魔力' : resource==='command_seals' ? '令咒' : resource==='power' ? '合计威力' : resource === undefined ? '技能战果' : undefined;
+        const label = resource === 'mana' ? '魔力' : resource==='command_seals' ? '令咒' : resource==='power' ? '合计威力' : resource==='vp' ? '战果' : resource === undefined ? '技能战果' : undefined;
         return who && label && typeof n==='number' && Number.isSafeInteger(n) && n!==0 ? [who.label+' '+label+' '+amount(n)] : [];
       });
 
@@ -237,6 +245,8 @@ export function journalRows(log: MatchSessionLogEntry, ctx: JournalContext): Row
       const details = [...targets,...locations].map(x=>x.label).concat(affectedCards.map(c=>'《'+c.name+'》'));
       const message = [verb+name+number, details.length ? '涉及 '+details.join('、') : '', f.outcome==='no_change' && lines.length ? '' : result,...lines].filter(Boolean).join(' · ');
       return [{...identity, message, sourceCard, targets, locations, affectedCards,
+        presentationOnly:kind==='activation' && !f.outcome && !lines.length && !targets.length && !affectedCards.length,
+        participantIds:players([...(owner&&(frozenName||sourceCard)?[owner.id]:[]),...list(f.affectedPlayerIds)]).map(p=>p.id),
         settledNodes:list(f.nodes).filter((v):v is string=>typeof v==='string'),
         type:played ? 'play_public' : kind==='passive' || kind==='trigger' ? 'passive_triggered' : 'ability_'+kind,
         category:played ? 'action' : f.outcome==='blocked' || f.outcome==='partial' ? 'exception' : 'ability'}];
@@ -245,10 +255,11 @@ export function journalRows(log: MatchSessionLogEntry, ctx: JournalContext): Row
   if (log.type === 'battle_resolved') {
     const battle=journalBattle(log,{players:ctx.playerLabelById,locations:ctx.locationLabelById});
     if (!battle) return [];
+    const {participantIds} = battle;
     return [
-      ...(battle.powers ? [{...base,id:log.id+':power',type:'battle_power',category:'battle' as const,locations:[battle.place],
+      ...(battle.powers ? [{...base,participantIds,id:log.id+':power',type:'battle_power',category:'battle' as const,locations:[battle.place],
         message:battle.place.label+' · 战力对比 · '+battle.powers}] : []),
-      ...(battle.winning ? [{...base,id:log.id,type:log.type,category:'battle' as const,targets:battle.winners,locations:[battle.place],
+      ...(battle.winning ? [{...base,participantIds,id:log.id,type:log.type,category:'battle' as const,targets:battle.winners,locations:[battle.place],
         message:battle.place.label+' · '+battle.winning}] : []),
     ];
   }
@@ -339,14 +350,16 @@ export function journalBattle(log:MatchSessionLogEntry,labels:{players:JournalCo
   const winners=knownRefs(rawWinners,labels.players);
   const winning=winners.length && winners.length===rawWinners.length ? winners.map(w=>w.label).join('、')+
     (winners.length>1?' 共同获胜':' 获胜') : undefined;
+  const participantIds: string[] = [];
   const powers=(Array.isArray(p.participantBreakdowns)?p.participantBreakdowns:[]).flatMap(part=>{
     const actor=labels.players.get(part?.playerId);
     if(!actor||!Number.isFinite(part.effectivePower))return [];
+    participantIds.push(part.playerId);
     const parts=Number.isFinite(part.basePower)&&Number.isFinite(part.totalModifier)&&part.totalModifier!==0
       ? part.basePower+(part.totalModifier>0?' +':' ')+part.totalModifier+' → ' : '';
     return [actor+' '+parts+part.effectivePower];
   });
-  return {place,winners,winning,powers:powers.join('　/　')};
+  return {place,winners,winning,participantIds,powers:powers.join('　/　')};
 }
 
 export function journalAwardRows(log:MatchSessionLogEntry, labels:{players:JournalContext['playerLabelById'];locations:JournalContext['locationLabelById']}) {

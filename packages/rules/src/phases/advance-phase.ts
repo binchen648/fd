@@ -1,3 +1,4 @@
+import { appendDoNativeLog } from '../do-incremental-capture';
 import type { GameState, PlayerState, LocationId } from "../schema/game";
 import { grantMana } from "../core/rule-overrides";
 
@@ -33,7 +34,7 @@ export function executeAdvancePhase(state: GameState): GameState {
   // 记录阶段完成
   nextState = {
     ...nextState,
-    log: nextState.log.concat({
+    log: appendDoNativeLog(nextState.log, {
       type: "advance_phase_completed",
       message: "advance_phase:complete",
     }),
@@ -99,7 +100,7 @@ function awardManaForWorkshopDeployment(
 
   const nextState = structuredClone(state);
   const result = grantMana(nextState, playerId, manaReward, { source: 'deployment' });
-  nextState.log = state.log.concat({
+  nextState.log = appendDoNativeLog(state.log, {
     type: "workshop_deployment_mana_awarded",
     message: `player:${playerId}:workshop:mana:+${result.actualAmount}`,
     payload: {
@@ -153,7 +154,7 @@ function recordTerrainBonusForBattlefieldDeployment(
   if (terrainBonus > 0) {
     nextState = {
       ...nextState,
-      log: nextState.log.concat({
+      log: appendDoNativeLog(nextState.log, {
         type: "battlefield_terrain_deployment_recorded",
         message: `player:${playerId}:location:${locationId}:terrain:+${terrainBonus}`,
         payload: {
@@ -236,7 +237,7 @@ export function recordPlayerDeploymentInfo(
 ): GameState {
   return {
     ...state,
-    log: state.log.concat({
+    log: appendDoNativeLog(state.log, {
       type: "player_deployment_recorded",
       message: `player:${playerId}:deployed:to:${locationId}`,
       payload: {

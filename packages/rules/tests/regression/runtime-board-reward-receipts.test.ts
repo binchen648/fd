@@ -118,3 +118,25 @@ it('routes a real victory from combat through the scoring barrier to the project
     playerId: 'p1', vpDelta: 3, reasons: [{ source: 'competition_vp', label: 'shinto.competition', value: 3 }],
   }]);
 });
+
+it('keeps the published winner set distinct from the recipients and net amounts of score receipts after restore',()=>{
+  const m=setup(), s=m.state;
+  for(const p of s.players.slice(0,2)) p.locationId='shinto';
+  settle(m);
+  const read=(subject:Session,viewer:string)=>{
+    const projection=subject.projectToClientState(viewer);
+    const won=projection.battleBreakdowns.find(b=>b.battlefieldId==='shinto')!;
+    const receipt=projection.logs.find(l=>l.type==='battle_resolved'&&l.payload?.battlefieldId==='shinto')!;
+    const payouts=projection.logs.flatMap(l=>Array.isArray(l.payload?.automaticFacts)?l.payload.automaticFacts:[])
+      .filter(f=>f.stage==='scoring'&&f.change.resource==='vp');
+    return {winnerPlayerIds:won.winnerPlayerIds,reportedWinners:receipt.payload?.winnerPlayerIds,
+      payouts:payouts.map(f=>({affected:f.affectedPlayerIds,before:f.change.before,after:f.change.after,delta:f.change.delta}))};
+  };
+  const first=read(m,'p1');
+  expect(first.winnerPlayerIds).toEqual(['p1','p2']);
+  expect(first.reportedWinners).toEqual(first.winnerPlayerIds);
+  expect(first.payouts.length).toBeGreaterThan(0);
+  for(const row of first.payouts){expect(row.affected).toHaveLength(1);expect(row.after-row.before).toBe(row.delta);}
+  const restored=restoreMatchSession(m.serializeSession(),auth);
+  for(const subject of [m,restored])for(const viewer of ['p1','p2','spectator:contract'])expect(read(subject,viewer)).toEqual(first);
+});

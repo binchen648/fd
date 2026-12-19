@@ -19,6 +19,7 @@ type AbilityJournalFact = {
   source?: string;
   eventName?: string;
   publicSourceName?: string;
+  sourceOwnerPlayerId?: string;
   abilityNumber?: number;
   outcome?: InternalResolutionNode['effectOutcome'];
   players?: string[];
@@ -274,11 +275,17 @@ export function publicTableJournal(
       const id=e.details!.receiptId!;
       if(seenAffected.has(id))continue;
       seenAffected.add(id);
-      row.publicSourceName=runtime.pack.cards[c.definitionId]!.name;
       row.outcome='applied';
     }
-    if (resource) (row.deltas ??= []).push({player:resource.player,amount:resource.amount,
-      ...(resource.resource==='victory_points' ? {} : {resource:resource.resource})});
+    if (resource) {
+      // add() required an authorized, publicly visible source at this exact dispatch.
+      if (['attack_area','field','skill','discard'].includes(c.zone) && !runtime.cardState[c.instanceId]?.temporaryAttack) {
+        row.publicSourceName=runtime.pack.cards[c.definitionId]!.name;
+        row.sourceOwnerPlayerId=c.ownerPlayerId;
+      }
+      (row.deltas ??= []).push({player:resource.player,amount:resource.amount,
+        ...(resource.resource==='victory_points' ? {} : {resource:resource.resource})});
+    }
     // The receipt proves a card already public when it was closed, even if it has since returned to a private skill zone.
     if (closed && e.cardInstanceId) row.cards = [...new Set([...(row.cards ?? []),e.cardInstanceId])];
     const volunteerClose = committedPublicVolunteerSkillClose(e, previous.beforePublicCardIds);

@@ -495,8 +495,15 @@ export function projectSevenAuthoringSessionFixture(session: MatchSession, viewe
         ...(projectedCard?.boardLocationId ? { boardLocationId: projectedCard.boardLocationId } : {}),
       });
     }
+    const inspectable = cards[cards.length - 1]!;
+    if (projectedCard?.definitionId && projectedCard.currentPower !== undefined &&
+        (face || inspectable.power !== undefined || projectedCard.powerBreakdown?.length ||
+          runtimeDefinition && classifyCardPlay(runtimeDefinition).playKind === 'attack')) {
+      inspectable.currentPower = projectedCard.currentPower;
+      if (projectedCard.powerBreakdown?.length) inspectable.powerBreakdown = projectedCard.powerBreakdown;
+    }
     if (!face) {
-    if (runtimeDefinition) Object.assign(cards[cards.length - 1]!, {
+    if (runtimeDefinition) Object.assign(inspectable, {
       playKind: classifyCardPlay(runtimeDefinition).playKind,
     });
     if (projectedCard) {
@@ -510,7 +517,6 @@ export function projectSevenAuthoringSessionFixture(session: MatchSession, viewe
         } : {}),
         keywords: cardKeywords(cards[cards.length - 1]!.keywords, projectedCard.isNoblePhantasm, projectedCard.faceDown),
         requiredAdditionalPlay: Boolean(projectedCard.requiredAdditionalPlay),
-        ...(cards[cards.length - 1]!.power !== undefined && projectedCard.currentPower !== undefined ? { currentPower: projectedCard.currentPower } : {}),
         ...(cards[cards.length - 1]!.cost !== undefined && projectedCard.currentManaCost !== undefined ? { currentManaCost: projectedCard.currentManaCost } : {}),
         ...(cards[cards.length - 1]!.cost !== undefined && projectedCard.currentManaCost !== undefined && projectedCard.currentManaCost !== null ? { cost: projectedCard.currentManaCost } : {}),
         ...(projectedCard.playLifecycle ? { playLifecycle: projectedCard.playLifecycle } : {}),

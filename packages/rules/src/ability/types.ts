@@ -2,7 +2,8 @@ import type { PendingSkillUseProtection, SkillUseIdentity, SkillUseProtection } 
 import type { TemporaryAttack } from './temporary-attacks';
 import type { EffectDefeat } from './effect-defeat';
 import type { LocationId } from '../schema/location';
-import type { PhaseName } from '../schema/game';
+import type { PhaseName, BattlePowerSubtotals } from '../schema/game';
+import type { PublicEventSource } from '../projection/public-event-source';
 
 
 export type PlayerId = string;
@@ -12,6 +13,11 @@ export type Formula = number | { op: 'const'; value: number } | { var: string } 
   { op: 'add' | 'multiply' | 'min' | 'gt' | 'lte'; args: Formula[] } |
   { op: 'count_cards'; zone: string; owner: 'controller'; constraints: RuleNode[] } |
   { op: 'count_cards'; scope: 'scored_battle_events'; minPrintedVp?: number; maxPrintedVp?: number };
+export interface CardPowerStep {
+  stage: 'base' | 'situation' | 'event' | 'player_card' | 'battle';
+  labelZh: string; before: number; after: number;
+  eventSource?: PublicEventSource;
+}
 export interface CalculationLine { label: string; value: number }
 export type ExecutionMode = 'automatic' | 'host_adjudicated' | 'unsupported' | 'text_unconfirmed';
 export const hostOperations = ['adjust-mana', 'adjust-victory-points', 'move-card', 'create-status', 'skip-ability'] as const;
@@ -145,6 +151,8 @@ export interface ResponseWindow {
 }
 export interface RuleModifier { sourceCardId: string; controllerId: PlayerId; definition: RuleNode }
 export interface OngoingEffect {
+  /** Set on live current-power installs; absent on old signed rooms. */
+  installedPhase?: PhaseName;
   skillUseProtection?: SkillUseProtection;
   id: string; sourceCardId: string; abilityId: string; controllerId: PlayerId;
   starts: 'immediate' | 'next_round'; duration: string; startRound: number; expiresAtRound?: number;
@@ -829,7 +837,7 @@ export interface ProjectedResidualMeta {
   cleanupPolicy: 'remain_active' | 'expire_after_duration' | 'close_at_round_end' | 'discard_at_round_end' | 'manual';
   hasActivePhaseAbility: boolean;
 }
-export interface BattlePowerBreakdownProjection {
+export interface BattlePowerBreakdownProjection extends BattlePowerSubtotals {
   basePower: number;
   totalModifier: number;
   effectivePower: number;
@@ -965,8 +973,10 @@ export interface AbilityPlayerView {
   extraPlayerPresences?: Array<{ playerId: PlayerId; locationId: LocationId; kind: 'alice_phantom' }>;
   revision: number; phase: PhaseName; round: number; legalActions: LegalAction[];
   actionTurn?: ActionTurnProgress;
+  /** Owner-only reserve; separate from ordinary command spells. */
+  contestSeals?: { remaining: number; max: number };
   players: { id: PlayerId; seat: number; mana: number; manaCap: number; vp: number; commandSpells?: number; effectDefeated?: boolean; locationId?: string; totalPower?: number; masterCardId: string; handCount: number; deckCount: number; initialDeckSize?: number; servantPackage?: ServantPackage; tokens?: ProjectedToken[] }[];
-  cards: { instanceId: string; attackOrder?: number; isNoblePhantasm?: true; definitionId?: string; ownerPlayerId: PlayerId; controllerPlayerId?: PlayerId; zone: string; masterAscension?: { name: string; printedText: string }; publiclyVisible?: boolean; currentManaCost?: number | null; currentPower?: number; faceDown?: boolean; reversed?: boolean; declaredAttribute?: string; attributeOverrides?: string[]; boardLocationId?: string; commandSpell?: { name: string; rulesText: string }; effectiveName?: string; grantedRulesText?: string; temporaryAttack?: { name: string; cost?: number; basePower?: number; attributes: string[]; basic: boolean; printedText?: string }; requiredAdditionalPlay?: boolean; playLifecycle?: CardPlayLifecycleState; exhaustedReasonZh?: string; abilityUsageStates?: Array<{ abilityId: string; state: AbilityUsageLifecycleState }>; ownerKnownExposure?: 'none' | 'public_revealed' | 'rule_authorized_peek_notice'; tokens?: ProjectedToken[]; residual?: ProjectedResidualMeta; removedForCounterKey?: string }[];
+  cards: { instanceId: string; attackOrder?: number; isNoblePhantasm?: true; definitionId?: string; ownerPlayerId: PlayerId; controllerPlayerId?: PlayerId; zone: string; masterAscension?: { name: string; printedText: string }; publiclyVisible?: boolean; currentManaCost?: number | null; currentPower?: number; powerBreakdown?: CardPowerStep[]; faceDown?: boolean; reversed?: boolean; declaredAttribute?: string; attributeOverrides?: string[]; boardLocationId?: string; commandSpell?: { name: string; rulesText: string }; effectiveName?: string; grantedRulesText?: string; temporaryAttack?: { name: string; cost?: number; basePower?: number; attributes: string[]; basic: boolean; printedText?: string }; requiredAdditionalPlay?: boolean; playLifecycle?: CardPlayLifecycleState; exhaustedReasonZh?: string; abilityUsageStates?: Array<{ abilityId: string; state: AbilityUsageLifecycleState }>; ownerKnownExposure?: 'none' | 'public_revealed' | 'rule_authorized_peek_notice'; tokens?: ProjectedToken[]; residual?: ProjectedResidualMeta; removedForCounterKey?: string }[];
   stagedAttacks?: { playerId: PlayerId; cards: Array<PlayCardAction & { slotKind?: 'ordinary' | 'additional' }> }[];
   abilityStates?: ProjectedAbilityState[];
   exposedIntelByPlayer?: Record<PlayerId, ProjectedExposedCardEntry[]>;

@@ -180,3 +180,22 @@ it('exposes only viewer movement quotes and restrictions during the actual movem
   expect(m.dispatchPlayerCommand('p1',{type:'skip_normal_move'}).ok).toBe(true);
   expect(view(m).shinto?.move).toBeUndefined();
 });
+
+it('links a public board effect to the actual event face and effective battlefield, never a private placement',()=>{
+  const m=table();const id='event.midsummer.sea_flier', hiddenId='event.moon_holy_grail.intimidation';
+  const s=m.state;const pack=s.abilityRuntime!.pack;
+  s.locationConfig.enabledLocationIds.push('moon_holy_grail');
+  Object.assign((s as any).modeState,{closedLocations:['moon_holy_grail'],
+    moonEventLocality:{round:s.round.roundNumber,actor:'p1',locationId:'miyama_town',source:'private-token'}});
+  const source={...event(id),locationId:'moon_holy_grail' as const};
+  s.eventPlacements=[source,{...event(hiddenId),ruleInstanceId:'hidden-contract',visibility:{scope:'owner_only',ownerPlayerId:'p2'}}];
+  for(const viewer of ['p1','p2','spectator:contract']){
+    const board=view(m,viewer);
+    expect(board.miyama_town?.effects).toContainEqual({sourceId:id,kind:'terrain_add',value:3});
+    expect(board.miyama_town).toMatchObject({eventSources:[{definitionId:id,name:pack.eventRules![id]!.name,
+      placementLocationId:'moon_holy_grail',battlefieldId:'miyama_town'}]});
+    expect(board.moon_holy_grail).not.toHaveProperty('eventSources');
+    expect(JSON.stringify(board)).not.toContain(hiddenId);
+    expect(JSON.stringify(board)).not.toContain('private-token');
+  }
+});

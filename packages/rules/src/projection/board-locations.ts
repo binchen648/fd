@@ -1,3 +1,4 @@
+import { publicEventSource, type PublicEventSource } from './public-event-source';
 import type { GameState } from '../schema/game';
 import type { LocationId, LocationDefinition } from '../schema/location';
 import type { AbilityPlayerView, DeployPlayerAction } from '../ability/types';
@@ -44,6 +45,8 @@ interface BoardLocation {
   printedVp?: NonNullable<LocationDefinition['vpRewardRules']>;
   /** Public contributions only, not an award or a promise of final VP. */
   effects: PublicEffect[];
+  /** Public event sources for the field; link effects by sourceId, not by card name. */
+  eventSources?: PublicEventSource[];
   eventVpIncomplete?: true;
   /** Only present in this viewer's own decision window. Never construct a command from these. */
   deploy?: { options: DeploymentOption[]; reason?: 'closed' | 'no_slot' | 'restricted' |
@@ -157,11 +160,16 @@ export function projectBoardLocations(s: GameState, view: AbilityPlayerView, vie
   const mode = (s as GameState & { modeState?: { closedLocations?: LocationId[];
     deploymentLimitOnly?: Partial<Record<LocationId, number>> } }).modeState;
   const closed = mode?.closedLocations ?? [];
+  const sources = s.eventPlacements.flatMap(placement=>publicEventSource(s,placement)??[]);
   const incomplete = s.eventPlacements.some(p => p.visibility.scope !== 'public');
   for (const location of getEnabledLocations(s.map, s.locationConfig)) {
     const id = location.id;
     const effects = publicEffects(s, id, closed);
     const row: BoardLocation = { closed: closed.includes(id), effects };
+    if (!row.closed) {
+      const applicable=sources.filter(source=>groupedAt(s,source.battlefieldId,id) && !closed.includes(source.battlefieldId));
+      if (applicable.length) row.eventSources=applicable;
+    }
     result[id] = row;
     const limit = mode?.deploymentLimitOnly?.[id];
     if (limit !== undefined) row.deploymentLimit = limit;

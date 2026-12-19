@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
+import { targetChoiceLabel } from '../target-choice-display';
 import { buildMasterSpecialDeckView } from '../../../state/master-special-deck';
 import { V3MasterCoreColumn } from '../f05d/V3MasterCoreColumn';
 import { V3RuleVfxOverlay } from './V3RuleVfxOverlay';
@@ -8,6 +9,25 @@ import { AnimationManager } from '../vfx/AnimationManager';
 import type { CardFlightVfxItem } from '../vfx/vfx-types';
 
 describe('Master Special Deck UI & Draw / Shuffle / Board-Flow VFX', () => {
+  it('labels offered Contest Seal effects by their semantic ID, not their positions', () => {
+    const window = { id: 'chaos-beast-scramble-12', controllerId: 'p1' };
+    const label = (id: string, index: number) =>
+      targetChoiceLabel({ id, label: id, kind: 'option' }, index, new Map(), 'p1', window);
+    expect(label('mana', 2)).toBe('获得 2 魔力，并抽 1 张兽');
+    expect(label('victory', 1)).toBe('本回合获胜后 +2 战果');
+    expect(label('beast', 0)).toBe('额外打出一张兽');
+    expect(label('move:shinto', 3)).toBe('移至新都');
+    expect(targetChoiceLabel({ id:'mana',label:'mana',kind:'option' }, 0, new Map(), 'p2', window)).toBe('选项 1');
+  });
+
+  it('keeps Contest Seals separate from zero ordinary seals', () => {
+    render(<V3MasterCoreColumn masterName="尼禄·卡欧斯" mana={5} commandSpells={0}
+      contestSeals={{remaining:2,max:3}} vp={0} cardsById={new Map()} discardCardIds={[]}
+      onOpenMasterModal={vi.fn()} onOpenDeckModal={vi.fn()} onInspectCard={vi.fn()}/>);
+    expect(screen.getByRole('group', { name: '令咒（剩余 0/3）' })).toBeTruthy();
+    expect(screen.getByRole('group', { name: '争夺令咒（剩余 2/3）' }).textContent).toContain('争夺令咒 2/3');
+  });
+
   it('projects Nrvnqsr Chaos beast side deck, Kiritsugu/Kayneth independent decks, and omits ordinary masters', () => {
     const chaos = buildMasterSpecialDeckView({
       masterId: 'master.chaos',

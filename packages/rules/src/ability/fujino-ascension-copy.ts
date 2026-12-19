@@ -1,3 +1,4 @@
+import { doHasProcessedEvent } from '../do-incremental-capture';
 import type { GameState } from '../schema/game';
 import type { AuthoringAbility, EffectContext, ExecutableCardDefinition } from './types';
 import { isSetupCreateToSkillSemantic, isSetupCreateToSkillTargetDefinition } from './setup-create-to-skill';
@@ -11,7 +12,7 @@ export function copySkillFromPublicAscensionGrant(s: GameState, ctx: EffectConte
   if (!isTriggeredSkillCopyOnAscension(a) || !s.abilityRuntime || ctx.abilityId !== a.id) return false;
   const r=s.abilityRuntime, ev=ctx.event, actor=s.players.find(p=>p.id===ctx.controllerId);
   if (!actor || ev?.type!=='after_master_ascension_unlocked' || ev.playerId!==actor.id || ev.sourceCardId!==ctx.sourceCardId ||
-      !/^master-ascension-unlocked-[1-9][0-9]*$/.test(ev.id) || !r.processedEvents.includes(ev.id)) return false;
+      !/^master-ascension-unlocked-[1-9][0-9]*$/.test(ev.id) || !doHasProcessedEvent(r.processedEvents, ev.id)) return false;
   const source=s.cards.find(c=>c.instanceId===ctx.sourceCardId), targetId=a.effects[0]!.cardId;
   if (typeof targetId!=='string' || !source || source.ownerPlayerId!==actor.id ||source.controllerPlayerId!==actor.id ||
       source.zone!=='skill' || source.visibility.scope!=='public' || r.cardState[source.instanceId]?.faceDown!==false ||

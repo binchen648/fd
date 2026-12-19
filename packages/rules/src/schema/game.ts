@@ -100,7 +100,13 @@ export interface ExternalSkillEffect {
   combatModifiers?: CombatModifierRule[];
 }
 
-export interface BattleParticipantBreakdown {
+/** Optional on legacy signed results; real zero is distinct from missing evidence. */
+export interface BattlePowerSubtotals {
+  terrainBonus?: number;
+  abilityModifier?: number;
+  otherModifier?: number;
+}
+export interface BattleParticipantBreakdown extends BattlePowerSubtotals {
   playerId: string;
   basePower: number;
   totalModifier: number;

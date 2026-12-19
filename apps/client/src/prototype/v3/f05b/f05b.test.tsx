@@ -415,7 +415,7 @@ describe('F05-B 8.2 & 8.4 — U-02 Tokens, Card-Attached Tokens, Target Guard & 
       ],
     };
     render(<V3CardTokenCornerBadge card={publicCard} isOwnerOrSelf={true} />);
-    const badge = screen.getByTitle('权威费用以 currentManaCost 为准');
+    const badge = screen.getByTitle('权威费用以当前魔力消耗为准');
     expect(badge.textContent).toContain('减费');
     expect(badge.textContent).toContain('×2');
   });
