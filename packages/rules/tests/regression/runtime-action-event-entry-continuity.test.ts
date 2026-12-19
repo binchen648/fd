@@ -153,3 +153,38 @@ describe('formal action events keep their authority through signed restore', () 
     expect(rewards()).toHaveLength(1);
   });
 });
+
+import { addPhaseSeal } from './phase-gate-fixture';
+
+it('shared gate rechecks a summer exchange before spending and allows cancellation', () => {
+  const { session, ruleId } = setupEvent(SWIFT);
+  addCard(session, privateId, 'basic.luck', 'hand');
+  const command = onlyOwnerOffer(session, SWIFT + '.exchange-special-basic-for-preparation', ruleId);
+  expect(session.dispatchPlayerAction(PLAYER, command).ok).toBe(true);
+  const decisionId = session.getPlayerView(PLAYER).pendingDecision!.id;
+  addPhaseSeal(session.state, PLAYER);
+  const before = structuredClone(session.state);
+  const choice = { type: 'choose_target' as const, decisionId, selectedIds: [privateId] };
+  expect(session.dispatchPlayerAction(PLAYER, choice).ok).toBe(false);
+  expect(session.state).toEqual(before);
+  expect(session.dispatchPlayerAction(PLAYER, { ...choice, selectedIds: [] }).ok).toBe(true);
+  expect(offers(session, PLAYER, command.abilityId)).toEqual([]);
+  expect(session.dispatchPlayerAction(PLAYER, command).ok).toBe(false);
+});
+
+it.each([
+  [SUPERIOR, SUPERIOR_COPY],
+  [FORTUNE, TURNING_FORTUNE_ACTION],
+  [SAINT, SAINT + '.exchange-special-basic-for-luck'],
+  [SWIFT, SWIFT + '.exchange-special-basic-for-preparation'],
+])('shared gate removes the %s offer and blocks direct submission', (event, ability) => {
+  const { session, ruleId } = setupEvent(event);
+  addCard(session, privateId, event === SAINT ? 'basic.preparation' : 'basic.luck', 'hand');
+  addCard(session, targetId, 'basic.magecraft.3', 'attack_area');
+  const command = onlyOwnerOffer(session, ability, ruleId);
+  addPhaseSeal(session.state, PLAYER);
+  const before = structuredClone(session.state);
+  expect(offers(session, PLAYER, ability)).toEqual([]);
+  expect(session.dispatchPlayerAction(PLAYER, command).ok).toBe(false);
+  expect(session.state).toEqual(before);
+});

@@ -76,3 +76,34 @@ it.each([true, false])('Chiron only records one completed exchange with both pla
     for (const id of ids) expect(JSON.stringify(actual)).not.toContain(id);
   }
 });
+
+import { addPhaseSeal } from './phase-gate-fixture';
+
+it('shared gate rejects a stale exchange without moving cards', () => {
+  const m = createPostOpeningSession({ seed: 20260907, humanPlayerIds: humans, preserveRosterOrder: true,
+    startingServantIds: [role, ...referenceSevenServants.slice(1)], ...auth });
+  const s = m.state;
+  expect(s.players[0]?.servantCardId).toBe(role);
+  Object.assign(s.round, { activePhase: 'battle', prioritySeat: 1 });
+  s.eventPlacements = [];
+  s.currentSituationModifiers = [];
+  for (const p of s.players) { p.locationId = ['p1','p2'].includes(p.id) ? 'shinto' : 'magic_workshop'; p.vp = 20; }
+  const source = s.cards.find(c => c.ownerPlayerId === 'p1' && c.definitionId === sourceDef)!;
+  // Battle-ready checkpoint: two physical basic attacks, same printed power and attribute.
+  const ids = ['p1', 'p2'].map(p => {
+    const physical = s.cards.find(c => c.ownerPlayerId === p && c.zone === 'hand' &&
+      s.abilityRuntime!.pack.cards[c.definitionId]?.cardType === 'basic_attack')!;
+    physical.definitionId = 'basic.strength.5';
+    active(m, physical.instanceId);
+    return physical.instanceId;
+  });
+  (m as unknown as { resolveBattlePhase(): void }).resolveBattlePhase();
+  const actions = m.getPlayerView('p1').legalActions;
+  const response = actions.find(a => a.type === 'resolve_response' && a.cardInstanceId === source.instanceId && a.abilityId.endsWith('.strength'));
+  expect(response).toBeDefined();
+  addPhaseSeal(s, 'p1');
+  const before = structuredClone(s);
+  expect(m.dispatchPlayerAction('p1', response!).ok).toBe(false);
+  expect(m.state).toEqual(before);
+  expect(m.getPlayerView('p1').legalActions).not.toContainEqual(response);
+});

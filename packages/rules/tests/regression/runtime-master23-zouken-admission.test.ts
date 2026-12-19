@@ -226,3 +226,19 @@ it('projects Siphon debit and credit in order once with its revealed source, nev
     expect(JSON.stringify(rows)).not.toContain(d.id);
   }
 });
+
+import { addPhaseSeal } from './phase-gate-fixture';
+
+it('shared gate removes the early-return Siphon response after sealing', () => {
+  const { room, id } = createRoom();
+  action(room, id, 'skipped');
+  const [victim] = arrangeBattle(room, id, true);
+  own(room, id).mana = 6;
+  own(room, victim!).mana = 7;
+  resolveNativeBattles(room);
+  const response = siphon(room, id)!;
+  expect(response).toBeDefined();
+  addPhaseSeal(room.state, id);
+  expect(siphon(room, id)).toBeUndefined();
+  expect(room.dispatchPlayerAction(id, response).ok).toBe(false);
+});

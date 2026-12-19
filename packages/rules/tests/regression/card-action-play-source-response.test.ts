@@ -193,3 +193,17 @@ describe('CARD_ACTION_SEMANTICS_MINIMAL_PLAY_SOURCE_CARD_WITH_COST_RESPONSE', ()
     expect(isPlaySourceCardWithCostResponse(creates)).toBe(false);
   });
 });
+
+import { addPhaseSeal } from './phase-gate-fixture';
+
+it('shared gate rejects a stale Volumen play without charging mana', () => {
+  const session = createMatchSession({ startingMasterIds: referenceSevenMasters, seed: 20260909, humanPlayerIds: ['p1','p2','p3','p4','p5','p6','p7'] });
+  const { playerId, volumen } = prepareVolumenResponse(session);
+  const action = responseAction(session, playerId, volumen)!;
+  expect(action).toBeDefined();
+  addPhaseSeal(session.state, playerId);
+  const before = structuredClone(session.state);
+  expect(session.dispatchPlayerAction(playerId, action).ok).toBe(false);
+  expect(session.state).toEqual(before);
+  expect(responseAction(session, playerId, volumen)).toBeUndefined();
+});
