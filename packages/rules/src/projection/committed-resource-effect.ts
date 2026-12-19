@@ -13,6 +13,8 @@ const costEvents=new Set([
   'akiha_mana_contributed','amakusa_mana_contributed','carmilla_bloodbath_paid',
 ]);
 export function committedResourceEffect(event:SafeEvent) {
+  // The terminal audit repeats the applied balance delta; the resource ledger already emitted it.
+  if (event.type==='battle_end_mobile_players_reward_settled') return;
   const implicit=Object.prototype.hasOwnProperty.call(legacyKind,event.type) ? legacyKind[event.type] : undefined;
   const resource=event.resource??implicit;
   if (!event.playerId || !resource || (implicit && event.resource && implicit!==event.resource) ||
