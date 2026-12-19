@@ -1,3 +1,5 @@
+import { resolveGrailCeremony } from './grail/grail-victory';
+import { V3GrailReplayButton, V3GrailVictoryOverlay } from './grail/V3GrailVictoryOverlay';
 import { modifierLabel } from './effect-labels';
 import { BroadcastStrip, settlementText } from './BroadcastStrip';
 import { useJournalHistory } from './f06a/useJournalHistory';
@@ -1664,6 +1666,32 @@ export function V3LiveRuntimeTable({
     ? recentJournalEffects(fixture?.recentVisualEvents ?? [], journalContext,
       new Set(f06aTraceableLogs.flatMap(row => row.settledNodes ?? [])))
     : [], [fixture, journalContext, f06aTraceableLogs]);
+  const ceremony = useMemo(() => fixture?.outcome ? resolveGrailCeremony({
+    outcome: fixture.outcome,
+    finalRanking: fixture.finalRanking,
+    viewerId: projection.viewer.playerId,
+    seats: fixture.players,
+  }) : null, [fixture, projection.viewer.playerId]);
+  const [grailStage, setGrailStage] = useState<'waiting' | 'open' | 'closed'>();
+  const ended = !!ceremony;
+  useEffect(() => {
+    if (!ended) setGrailStage(undefined);
+  }, [ended]);
+  useEffect(() => {
+    if (!ended || grailStage !== 'waiting') return;
+    const flights = [...awardFlights.current];
+    if (!flights.length || reduceMotion || !vfxSpeed) {
+      setGrailStage('open');
+      return;
+    }
+    // A cancelled flight settles too. Do not reopen after a reset or perspective change.
+    let active = true;
+    const open = () => { if (active) setGrailStage('open'); };
+    const timeout = window.setTimeout(open, 1200 / vfxSpeed);
+    void Promise.allSettled(flights.map(flight => flight.finished)).then(open);
+    return () => { active = false; window.clearTimeout(timeout); };
+  }, [ended, grailStage, panelScope, reduceMotion, vfxSpeed]);
+
   if (!fixture || !vm || !routed) return null;
   const { selfPlayer, partitionedResiduals, owners } = routed;
   const responseWindow = owners.windows.find(w => w.kind === 'response');
@@ -2364,6 +2392,7 @@ export function V3LiveRuntimeTable({
             aiPlayers={projection.seats.filter(seat=>seat.controller==='ai').flatMap(seat=>seat.playerId?[seat.playerId]:[])}
             opening={freshDeal && initialScope.current===visualScope && !isSpectator && f06cResetNonce===0}
             speed={vfxSpeed} reduceMotion={reduceMotion} inline statusTarget={turnStatusTarget}
+            onFinalPresentation={mode => setGrailStage(mode === 'play' ? 'waiting' : 'closed')}
             onPriorityPresented={id=>setPresentedPriority(prev=>prev?.scope===visualScope && prev.id===id ? prev : {scope:visualScope,id})}
             onPlay={(events,effects)=>{
               vfxDispatcher.dispatchBatch(events);
@@ -3798,6 +3827,14 @@ export function V3LiveRuntimeTable({
           </TableDialog>
         );
       })()}
+
+      {ceremony && grailStage === 'open' && (
+        <V3GrailVictoryOverlay ceremony={ceremony} reduceMotion={reduceMotion} speed={vfxSpeed}
+          onClose={() => setGrailStage('closed')} />
+      )}
+      {ceremony && grailStage === 'closed' && (
+        <V3GrailReplayButton ceremony={ceremony} onOpen={() => setGrailStage('open')} />
+      )}
 
       {/* Card Inspector Portal */}
       <V3CardInspector

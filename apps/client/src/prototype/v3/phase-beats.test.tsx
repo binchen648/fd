@@ -3,7 +3,7 @@ import {afterEach,expect,it,vi} from 'vitest';
 import type {MatchClientState,MatchSessionLogEntry} from '@fd/rules/match-session';
 import {JournalTicker} from './f06a/JournalTicker';
 import {readBeats} from './phase-beats';
-import {automaticJournalRows} from './f06a/journal-receipts';
+import {automaticJournalRows, automaticLocationAwards} from './f06a/journal-receipts';
 import type {PresentationFrame} from './presentation-queue';
 
 const players=new Map([['p1','甲'],['p2','乙']]);
@@ -265,4 +265,27 @@ it('does not collapse actual ability and resource receipts when an ordinary back
     act(()=>vi.advanceTimersByTime(1500));
   }
   expect(beat()).toBeNull();
+});
+
+it('binds the location flight to the new receipt, excluding stale, private and unrelated amounts', () => {
+  const old = log(2, 'battle_scored', {battlefieldId:'shinto', scoringBreakdown:[
+    {playerId:'p1',reasons:[{source:'competition_vp',label:'shinto.competition',value:99}]},
+  ]});
+  const payment = (id:string, source:string, delta:number, audience='public') => ({
+    id, stage:'scoring', audience, playerId:'p1', source:{kind:'score',id:source},
+    change:{kind:'resource',resource:'vp',before:0,after:delta,delta},
+  });
+  const paid = log(3,'automatic_settlement',{replacesLogIds:[old.id],automaticFacts:[
+    payment('win','shinto.vp',1), payment('public','shinto.competition',3),
+    payment('public','shinto.competition',3), payment('private','shinto.location',5,'owner'),
+    payment('wrong','miyama_town.competition',4),
+  ]});
+  const rows=automaticJournalRows(paid,{cardsById:new Map(),playerLabelById:players,locationLabelById:locations});
+  expect(automaticLocationAwards(paid,'shinto',rows)).toEqual([{place:'shinto',id:'p1',amount:3}]);
+  expect(automaticLocationAwards(paid,'shinto',[])).toEqual([]);
+  const play=vi.fn();
+  const view=(match:MatchClientState)=><JournalTicker {...ctx} rows={rows} match={match} onPlay={play}/>;
+  const ui=render(view(snap([bas],1)));
+  ui.rerender(view(snap([bas,old,paid],2)));
+  expect(play).toHaveBeenCalledWith([], [{receiptId:paid.id,reward:{place:'shinto',id:'p1',amount:3}}], expect.anything());
 });

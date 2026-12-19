@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {createPortal} from 'react-dom';
 import type { MatchClientState } from '@fd/rules/match-session';
 import type { F06ATraceableLogEntry as Row } from './f06a-types';
-import { journalSpeech, settledSituation } from './journal-receipts';
+import { automaticLocationAwards, journalSpeech, settledSituation } from './journal-receipts';
 import {readBeats,type Labels} from '../phase-beats';
 import {appendPresentation,composePresentation,type PresentationBeat,type PresentationEffect,type PresentationFrame} from '../presentation-queue';
 import type {UnifiedVfxEvent} from '../vfx/VfxDispatcher';
@@ -12,17 +12,19 @@ type Props = {match:MatchClientState;recentEffects?:readonly Row[];rows:readonly
   speed?:number; reduceMotion?:boolean; opening?:boolean; inline?:boolean; statusTarget?:HTMLElement|null;
   frame?:PresentationFrame|null; aiPlayers?:readonly string[];
   onPlay?:(events:readonly UnifiedVfxEvent[],effects:readonly PresentationEffect[],beat:PresentationBeat)=>void;
+  onFinalPresentation?:(mode:'play'|'replay')=>void;
   onStop?:()=>void; onPriorityPresented?:(id:MatchClientState['priorityPlayerId'])=>void} & Partial<Labels>;
 
 // Only this journal announces the receipts. The visual copy never takes focus,
 // delays a command, sends an acknowledgement or advances the rules.
-export function JournalTicker({match,rows,recentEffects=[],turn,players,locations,speed=1,reduceMotion,opening,inline,statusTarget,frame,aiPlayers=[],onPlay,onStop,onPriorityPresented}:Props) {
+export function JournalTicker({match,rows,recentEffects=[],turn,players,locations,speed=1,reduceMotion,opening,inline,statusTarget,frame,aiPlayers=[],onPlay,onStop,onPriorityPresented,onFinalPresentation}:Props) {
   const cursor=useRef<{id?:string;revision:number;seq?:number;round:number;situation:MatchClientState['currentSituation']}>();
   const [queue,setQueue]=useState<PresentationBeat[]>([]);
   const [stagedTurn,setStagedTurn]=useState(turn);
-  const handlers=useRef({onPlay,onStop,onPriorityPresented});
-  handlers.current={onPlay,onStop,onPriorityPresented};
+  const handlers=useRef({onPlay,onStop,onPriorityPresented,onFinalPresentation});
+  handlers.current={onPlay,onStop,onPriorityPresented,onFinalPresentation};
   const presentTurn=()=>{setStagedTurn(turn); handlers.current.onPriorityPresented?.(match.priorityPlayerId);};
+  const pendingFinal=useRef(false);
   const previousMatch=useRef<MatchClientState>();
   const [batch,setBatch]=useState<string[]>([]);
   const head=queue[0];
@@ -32,7 +34,9 @@ export function JournalTicker({match,rows,recentEffects=[],turn,players,location
     // Live mode processes each projection only once, after its visual frame is ready.
     if(frame!==undefined && frame?.match!==match)return;
     if(previousMatch.current===match)return;
+    const justEnded=previousMatch.current && !previousMatch.current.outcome && !!match.outcome;
     previousMatch.current=match;
+    if(!match.outcome)pendingFinal.current=false;
     const prev=cursor.current;
     const logs=match.logs;
     const seq=match.latestVisualEventSeq;
@@ -43,8 +47,11 @@ export function JournalTicker({match,rows,recentEffects=[],turn,players,location
       (seq!==undefined && prev.seq!==undefined && seq<prev.seq) : !opening || match.round!==1 ||
       !logs.some(log=>log.type==='session_start') || !['round_start','preparation','advance'].includes(match.phase);
     if(reset || fresh.some(log=>log.type==='replay_restored'||log.type==='round_restarted')){
+      pendingFinal.current=false;
+      if(match.outcome)handlers.current.onFinalPresentation?.('replay');
       setQueue([]); setBatch([]); presentTurn(); handlers.current.onStop?.(); return;
     }
+    if(justEnded)pendingFinal.current=true;
     const resolved=prev?.round===match.round ? settledSituation(prev?.situation,match.currentSituation,true) : [];
     // Visual events have their own cursor and no round. Never attach by timing
     // to an arbitrary command or count a resource delta as a second ability.
@@ -59,7 +66,13 @@ export function JournalTicker({match,rows,recentEffects=[],turn,players,location
       title:'局势结算 · '+match.currentSituation.name,text:resolved.join(' · '),ms:1500});
     for(const row of visual) next.push({kind:'action',id:row.id,title:'能力结算',text:row.visualSpeech!,
       player:row.actorPlayerId,place:row.locations?.[0]?.id,visualSeq:row.visualSeq,ms:1150});
-    const beats=composePresentation(next,frame?.effects??[],{players,locations});
+    const payments = next.flatMap(beat => {
+      if (beat.kind !== 'award' || !beat.place) return [];
+      const receipt = fresh.find(log => log.id === beat.receiptId);
+      return receipt ? automaticLocationAwards(receipt, beat.place, rows)
+        .map(reward => ({ receiptId: receipt.id, reward })) : [];
+    });
+    const beats=composePresentation(next,[...(frame?.effects??[]), ...payments],{players,locations});
     if(beats.length){
       enqueuedThisPaint.current=true;
       setQueue(q=>appendPresentation(q,beats,aiPlayers));
@@ -70,7 +83,14 @@ export function JournalTicker({match,rows,recentEffects=[],turn,players,location
     if(!reduceMotion && speed>0)handlers.current.onPlay?.(head.effects.flatMap(e=>e.event?[e.event]:[]),head.effects,head);
   },[head?.id]);
   useLayoutEffect(()=>{
-    if(!head && !enqueuedThisPaint.current && (frame===undefined || frame?.match===match))presentTurn();
+    if(!head && !enqueuedThisPaint.current && (frame===undefined || frame?.match===match)){
+      presentTurn();
+      // The final projection can enqueue more beats in this same paint.
+      if(pendingFinal.current){
+        pendingFinal.current=false;
+        handlers.current.onFinalPresentation?.('play');
+      }
+    }
     enqueuedThisPaint.current=false;
   },[head,turn,frame,match]);
   const skip=()=>{

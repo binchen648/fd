@@ -28,6 +28,27 @@ export function isOpeningHandRefill(log: {type:string;phase?:string;payload?:Rec
   return log.type==='cards_drawn' && log.phase==='round_start' && log.payload?.handLimit===3;
 }
 
+// Bind flights to the public, validated score rows of the replacement receipt.
+// A win bonus (e.g. shinto.vp) is separate from the location payment.
+export function automaticLocationAwards(log: MatchSessionLogEntry, place: string, rows: readonly Row[]) {
+  if (log.type !== 'automatic_settlement') return [];
+  const sources = place === 'recon' ? ['recon.scout'] : [place + '.competition', place + '.location'];
+  const totals = new Map<string, number>();
+  const seen = new Set<string>();
+  for (const item of list(log.payload?.automaticFacts)) {
+    if (!item || typeof item !== 'object') continue;
+    const fact = item as Record<string, unknown>;
+    if (typeof fact.id !== 'string' || seen.has(fact.id) || fact.audience !== 'public') continue;
+    seen.add(fact.id);
+    const source = fact.source as Record<string, unknown> | undefined;
+    if (source?.kind !== 'score' || typeof source.id !== 'string' || !sources.includes(source.id)) continue;
+    const row = rows.find(r => r.receiptId === log.id && r.id === 'automatic:' + fact.id);
+    if (!row || row.privateOnly || !row.award || row.award < 0 || !row.actorPlayerId || row.actorPlayerId !== fact.playerId) continue;
+    totals.set(row.actorPlayerId, (totals.get(row.actorPlayerId) ?? 0) + row.award);
+  }
+  return [...totals].map(([id, amount]) => ({ place, id, amount }));
+}
+
 /** Automatic settlements carry only the viewer-authorized projection of committed facts. */
 export function automaticJournalRows(log: MatchSessionLogEntry, ctx: JournalContext): Row[] {
   const ids = new Set<string>();
