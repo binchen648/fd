@@ -2,6 +2,7 @@ import { modifierLabel } from './effect-labels';
 import { BroadcastStrip, settlementText } from './BroadcastStrip';
 import { useJournalHistory } from './f06a/useJournalHistory';
 import { JournalTicker } from './f06a/JournalTicker';
+import type {PresentationEffect, PresentationFrame} from './presentation-queue';
 import { journalAwards, journalTurn } from './f06a/journal-receipts';
 import {BoardSlots,linkSeat,BoardTravel,rewardFlight,locationAwards,describeDeployment,type BoardPlaces} from './BoardSlots';
 import { menuKey, tabKey, TableDialog, useSystemReducedMotion } from './TableAccess';
@@ -46,8 +47,8 @@ import { ActionGuide, effectHistory } from './ActionGuide';
 import { V3OpponentDiscard } from './opponent-discard';
 import { FEEDBACK_MS, isConsoleFeedback, useOperationPanel } from './useOperationPanel';
 import { interactionFace, interactionTitle } from './target-choice-display';
-import { TableVisualStream, visibleTerminals, type TerminalReceipt } from './table-visual-stream';
-import { TableEffectCues } from './TableEffectCues';
+import { TableVisualStream, visibleTerminals, isTerminal, type TerminalReceipt } from './table-visual-stream';
+import { TableEffectCues, confirmedEffect } from './TableEffectCues';
 import { TableOutcomes, TableChain, tableWaitLabel } from './TableChain';
 import { TablePower, TableSound } from './TableFeedback';
 import { V3RollingNumber } from './vfx/V3RollingNumber';
@@ -481,6 +482,10 @@ export function V3LiveRuntimeTable({
   const revealClearTimersRef = useRef<number[]>([]);
   const visualStream = useRef(new TableVisualStream());
   const frameRef = useRef<ReturnType<TableVisualStream['ingest']>>();
+  const queuedPresentation = useRef<PresentationEffect[]>([]);
+  const [presentationFrame,setPresentationFrame]=useState<PresentationFrame|null>(null);
+  const [turnStatusTarget,setTurnStatusTarget]=useState<HTMLSpanElement|null>(null);
+  const [presentedPriority,setPresentedPriority]=useState<{scope:string; id?:string|null}>();
   const [receipt, setReceipt] = useState<(TerminalReceipt & { feedback: boolean }) | null>(null);
 
   useEffect(() => {
@@ -662,11 +667,14 @@ export function V3LiveRuntimeTable({
     setSelectedBattlefieldId(null);
     setTraceHighlight(null);
   }, [panelScope]);
+  const [playedCues,setPlayedCues]=useState<{scope:string; effects:readonly PresentationEffect[]}>();
+  const playedSources=playedCues?.scope===visualScope ? playedCues.effects.flatMap(e=>e.source?[e.source]:[]) : [];
   const outcomes = visibleTerminals(receipt, visualScope, fixture?.latestVisualEventSeq);
   useEffect(() => {
     const batch = visualStream.current.ingest(visualScope, fixture?.recentVisualEvents ?? [],
       fixture?.latestVisualEventSeq, projection.match?.view.revision);
     frameRef.current = batch;
+    queuedPresentation.current=[];
     if (batch.reset) {
       vfxDispatcher.resetForRestore();
       f06cTrackerRef.current.reset();
@@ -927,7 +935,7 @@ export function V3LiveRuntimeTable({
           });
         });
       }
-    } else if (cmdType === 'confirm_staged_attack' && confirmFromRect) {
+    } else if (cmdType === 'confirm_staged_attack' && confirmFromRect && projection.match?.latestVisualEventSeq === undefined) {
       const selfLoc = fixture?.players.find((p) => p.isSelf)?.location;
       const locRect =
         (selfLoc ? measureElementRect(`[data-location-id="${selfLoc}"]`) : null) ??
@@ -1153,29 +1161,17 @@ export function V3LiveRuntimeTable({
     const notice = settlementText(freshLogs, new Map(vm.locations.map(({location}) => [location.id, location.name])));
     if (notice) setSettlement(notice);
     for (const log of freshLogs) {
-      if(!reduceMotion && vfxSpeed>0) for(const award of locationAwards(log)){
-        const place = Array.from(document.querySelectorAll<HTMLElement>('.v3-loc-card')).find(el=>el.dataset.locationId===award.place);
-        const target = Array.from(document.querySelectorAll<HTMLElement>('.v3-opp-capsule')).find(el=>el.dataset.vfxAnchor==='player:'+award.id);
-        const fx = place && target ? rewardFlight(place,target,award.amount,1/vfxSpeed) : undefined;
-        if (fx) {
-          awardFlights.current.add(fx);
-          fx.addEventListener('finish', () => awardFlights.current.delete(fx), {once:true});
-          fx.addEventListener('cancel', () => awardFlights.current.delete(fx), {once:true});
-        }
-      }
+      for(const award of locationAwards(log))queuedPresentation.current.push({receiptId:log.id,reward:award});
       const cmd = log.payload?.command as {type?:string; cardInstanceId?:string} | undefined;
       if (log.type !== 'dispatch_ok' || cmd?.type !== 'activate_ability' || !cmd.cardInstanceId) continue;
       const card = vm.cardsById.get(cmd.cardInstanceId);
       if (!card || isHiddenSecretCard(card) || classifyAttackCardVisibility(card) === 'hidden') continue;
       const source = Array.from(document.querySelectorAll<HTMLElement>('[data-vfx-anchor]'))
         .find(node => node.dataset.vfxAnchor === 'card:' + cmd.cardInstanceId);
-      if (source && !reduceMotion && vfxSpeed) {
-        source.animate?.([{transform:'none'}, {transform:'translateY(-5px) scale(1.06)',filter:'brightness(1.25)'}, {transform:'none'}],
-          {duration:620/vfxSpeed,easing:'ease-out'});
-      }
       if (isRemoteMode && source && match.latestVisualEventSeq === undefined && !match.view.pendingDecision && !match.view.responseWindow) {
         const rect = measureElementRect(`[data-vfx-anchor="card:${CSS.escape(cmd.cardInstanceId)}"]`);
-        if (rect) vfxDispatcher.dispatch({kind:'skill_activate', eventId:scope+log.id, targetRect:rect,cardId:cmd.cardInstanceId});
+        if (rect) queuedPresentation.current.push({receiptId:log.id,event:{kind:'skill_activate',
+          eventId:scope+log.id,targetRect:rect,cardId:cmd.cardInstanceId}});
       }
     }
   }, [projection,vm,isRemoteMode,reduceMotion,vfxSpeed,visualScope]);
@@ -1187,28 +1183,34 @@ export function V3LiveRuntimeTable({
     const nameById = new Map(fixture.players.map((p) => [p.id, p.isSelf ? '你' : p.masterName]));
 
     const stream = frameRef.current?.fresh ?? [];
-    const gains: string[] = [];
     const vpHandledPlayers = new Set<string>();
     for (const ev of stream) {
         const actorName = ev.actorPlayerId ? nameById.get(ev.actorPlayerId) ?? '玩家' : '玩家';
         const targetIds = ev.targetPlayerIds ?? (ev.actorPlayerId ? [ev.actorPlayerId] : []);
         const targetNames = targetIds.map((id) => nameById.get(id) ?? '玩家').join(' / ');
 
-        if (ev.kind === 'card_played' && ev.actorPlayerId && (isRemoteMode || ev.actorPlayerId !== projection.viewer.playerId)) {
+        if (ev.kind === 'card_played' && ev.actorPlayerId) {
           const fromRect = ev.actorPlayerId === projection.viewer.playerId
             ? measureElementRect('.v3-hand-fan') : measureElementRect(`[data-vfx-anchor="player:${ev.actorPlayerId}"]`);
           const toRect = measureElementRect(`[data-attack-route-zone="${ev.actorPlayerId}"]`) ??
             (ev.locationId ? measureElementRect(`[data-location-id="${ev.locationId}"]`) : null);
-          if (fromRect && toRect) vfxDispatcher.dispatch({
-            kind: 'card_play_confirm', eventId: `play:${ev.eventId}`, fromRect, toRect, isFaceDown: true,
-          });
+          if (fromRect && toRect) queuedPresentation.current.push({source:ev,event:{
+            kind: 'card_play_confirm', eventId: 'play:'+ev.eventId, fromRect, toRect,
+            isFaceDown: !ev.cardName || ev.visibility==='owner_only',
+            label: ev.visibility==='owner_only' ? undefined : ev.cardName,
+          }});
+        }
+
+        if (isTerminal(ev) && confirmedEffect(ev) && confirmedEffect(ev) !== 'no_change' ||
+            ev.kind === 'master_ascension_used') {
+          queuedPresentation.current.push({source:ev});
         }
 
         if (ev.kind === 'vp_source_label' && ev.actorPlayerId && ev.delta) {
           vpHandledPlayers.add(ev.actorPlayerId);
-          gains.push(
-            `${actorName} 战果 ${ev.delta > 0 ? '+' : ''}${ev.delta}（${ev.vpSourceLabelZh ?? '获得战果'}）`,
-          );
+          queuedPresentation.current.push({source:ev,notice:{slot:'vp',
+            text:`${actorName} 战果 ${ev.delta > 0 ? '+' : ''}${ev.delta}（${ev.vpSourceLabelZh ?? '获得战果'}）`},
+          });
           const anchorRect = measureElementRect(`[data-vfx-anchor="player:${ev.actorPlayerId}"]`);
           const currentVp = fixture.players.find((p) => p.id === ev.actorPlayerId)?.vp ?? ev.delta;
           if (anchorRect) {
@@ -1228,19 +1230,19 @@ export function V3LiveRuntimeTable({
             ev.immunityKind === 'luck_ignore_defeat'
               ? '幸运 · 免疫败北'
               : '不受其他玩家能力影响';
-          setShieldNoticeBanner([targetNames || actorName, shieldLabel].join(' · '));
+          queuedPresentation.current.push({source:ev,notice:{slot:'shield',text:[targetNames || actorName, shieldLabel].join(' · ')}});
           // The authoritative router emits the single causal link.
         } else if (ev.kind === 'effect_defeat_timing') {
           const prefix =
             ev.defeatTiming === 'immediate_in_phase'
               ? '⚡ 阶段中即时败北（已锁定出牌）'
               : '⚔ 战斗结算后效果败北';
-          setDefeatNoticeBanner(`${prefix}：${targetNames || actorName}`);
+          queuedPresentation.current.push({source:ev,notice:{slot:'defeat',text:`${prefix}：${targetNames || actorName}`}});
         } else if (ev.kind === 'temporary_remove_started') {
-          setVpNoticeBanner(`⏳ ${actorName} 临时移出【${ev.cardName ?? '卡牌'}】`);
+          queuedPresentation.current.push({source:ev,notice:{slot:'vp',text:`⏳ ${actorName} 临时移出【${ev.cardName ?? '卡牌'}】`}});
         } else if (ev.kind === 'temporary_remove_returned') {
           const dest = ev.returnZone === 'discard' ? '弃牌堆' : '技能区';
-          setVpNoticeBanner(`↩ ${actorName} 临时移出返回${dest}：【${ev.cardName ?? '卡牌'}】`);
+          queuedPresentation.current.push({source:ev,notice:{slot:'vp',text:`↩ ${actorName} 临时移出返回${dest}：【${ev.cardName ?? '卡牌'}】`}});
         }
     }
 
@@ -1329,9 +1331,7 @@ export function V3LiveRuntimeTable({
             movementCostLinked: false,
           });
         }
-        if (p.vp > old.vp) {
-          gains.push(`${p.isSelf ? '你' : p.masterName} 战果 +${p.vp - old.vp}（共 ${p.vp}）`);
-        }
+
       }
       if (revealed && !old.revealed && !routed.coveredTrueNamePlayerIds.has(p.id) && p.servantName) {
         events.push({
@@ -1346,11 +1346,15 @@ export function V3LiveRuntimeTable({
       }
     }
 
-    if (gains.length) setVpNoticeBanner(gains.join(' · '));
     prevSnapshotRef.current = nextMap;
 
-    if (events.length > 0) {
-      vfxDispatcher.dispatchBatch(events);
+    const prefix=matchScope+':seq:';
+    const bySeq=new Map(stream.map(ev=>[ev.seq,ev] as const));
+    for(const event of events){
+      const id=event.eventId;
+      const source=id.startsWith(prefix) ? bySeq.get(Number(id.slice(prefix.length).split(':',1)[0])) :
+        stream.find(candidate=>candidate.eventId===id);
+      queuedPresentation.current.push({event,source});
     }
   }, [fixture, projection.match?.matchId, projection.match?.recentVisualEvents, projection.viewer.playerId, revision, vm]);
 
@@ -1584,7 +1588,10 @@ export function V3LiveRuntimeTable({
     prevBoardFlowRef.current = nextSnapshot;
 
     // Silent baseline on initial mount or viewer perspective switch — zero replay!
-    if (!prev || prev.viewerId !== viewerId) return;
+    if (!prev || prev.viewerId !== viewerId) {
+      if(projection.match)setPresentationFrame({match:projection.match,effects:queuedPresentation.current});
+      return;
+    }
 
     const { events, pulses } = computeBoardFlowDiff({
       prev,
@@ -1608,9 +1615,10 @@ export function V3LiveRuntimeTable({
       },
     });
 
-    if (events.length > 0) vfxDispatcher.dispatchBatch(events);
+    if(projection.match)setPresentationFrame({match:projection.match,effects:[
+      ...queuedPresentation.current,...events.map(event=>({event})),...pulses.map(pulse=>({pulse})),
+    ]});
     frameRef.current = undefined;
-    if (pulses.length > 0) setF06cPulses((prev) => [...prev.slice(-16), ...pulses]);
   }, [activeClientId, fixture, projection.match, projection.viewer.playerId, vm]);
 
   const blockingWindowInfo = useMemo(() => {
@@ -1940,6 +1948,7 @@ export function V3LiveRuntimeTable({
 
   const effects = effectHistory(projection.match?.recentVisualEvents ?? [], playerLabelById, vm.cardsById, viewer);
   const priority = projection.match?.priorityPlayerId;
+  const shownPriority = presentedPriority?.scope===visualScope ? presentedPriority.id : priority;
   const turnHint = projection.status !== 'ended' && projection.match
     ? journalTurn(projection.match,{cardsById:vm.cardsById,playerLabelById,locationLabelById}) : undefined;
   const statusHint = projection.status === 'ended' || fixture.outcome ? '对局结束' :
@@ -2026,6 +2035,7 @@ export function V3LiveRuntimeTable({
             </button>
           </>
         )}
+        <span ref={setTurnStatusTarget} />
         <TableSound phase={vm.phase} />
         {isSoloMode && (
           <>
@@ -2187,7 +2197,7 @@ export function V3LiveRuntimeTable({
                 className={[
                   'v3-opp-capsule',
                   p.isSelf ? 'is-self-seat' : '',
-                  seatVm.isPriority ? 'is-priority' : '',
+                  shownPriority===p.id ? 'is-priority' : '',
                   p.effectDefeated ? 'is-defeated' : '',
                   traceHighlight?.playerId === p.id ? 'is-f06a-trace-highlight' : '',
                 ]
@@ -2249,7 +2259,7 @@ export function V3LiveRuntimeTable({
                     )}
                     {soloCue?.confirmed === p.id
                       ? <span className="v3-opp-capsule__self-pill">已出牌</span>
-                      : seatVm.isPriority && !p.effectDefeated && <span className="v3-opp-capsule__self-pill">行动中</span>}
+                      : shownPriority===p.id && !p.effectDefeated && <span className="v3-opp-capsule__self-pill">行动中</span>}
                   </div>
                   {((p.tokens && p.tokens.length > 0) || zone1Residuals.length > 0) && (
                     <div className="v3-f05b-seat-extras">
@@ -2348,13 +2358,42 @@ export function V3LiveRuntimeTable({
 
       {/* 2. Center 4-Location Real Board (Deploy / Move Directly on Map!) */}
       <main className="v3-battlefield-stage" aria-label="真实对局中央战场">
-        <div className="v3-stage-receipts">
-        {projection.match && <JournalTicker key={visualScope} match={projection.match} inline
-          aiPlayers={projection.seats.flatMap(s=>s.controller==='ai' && s.playerId ? [s.playerId] : [])}
-          rows={f06aTraceableLogs} recentEffects={recentEffects} turn={turnHint || '当前对局进度'} players={playerLabelById} locations={locationLabelById}
-          opening={freshDeal && initialScope.current===visualScope && !isSpectator && f06cResetNonce===0}
-          speed={vfxSpeed} reduceMotion={reduceMotion} />}
-        </div>
+        {projection.match && <div className="v3-stage-presentation">
+          <JournalTicker key={visualScope} match={projection.match} frame={presentationFrame}
+            rows={f06aTraceableLogs} recentEffects={recentEffects} turn={turnHint || '当前对局进度'} players={playerLabelById} locations={locationLabelById}
+            aiPlayers={projection.seats.filter(seat=>seat.controller==='ai').flatMap(seat=>seat.playerId?[seat.playerId]:[])}
+            opening={freshDeal && initialScope.current===visualScope && !isSpectator && f06cResetNonce===0}
+            speed={vfxSpeed} reduceMotion={reduceMotion} inline statusTarget={turnStatusTarget}
+            onPriorityPresented={id=>setPresentedPriority(prev=>prev?.scope===visualScope && prev.id===id ? prev : {scope:visualScope,id})}
+            onPlay={(events,effects)=>{
+              vfxDispatcher.dispatchBatch(events);
+              setPlayedCues({scope:visualScope,effects});
+              const notice=(slot:'vp'|'shield'|'defeat')=>effects.flatMap(e=>e.notice?.slot===slot?[e.notice.text]:[]).join(' · ') || null;
+              setVpNoticeBanner(notice('vp'));
+              setShieldNoticeBanner(notice('shield'));
+              setDefeatNoticeBanner(notice('defeat'));
+              const pulses=effects.flatMap(e=>e.pulse?[e.pulse]:[]);
+              if(pulses.length)setF06cPulses(prev=>[...prev.slice(-16),...pulses]);
+              for(const {reward} of effects){
+                if(!reward)continue;
+                const place=Array.from(document.querySelectorAll<HTMLElement>('.v3-loc-card')).find(el=>el.dataset.locationId===reward.place);
+                const target=Array.from(document.querySelectorAll<HTMLElement>('.v3-opp-capsule')).find(el=>el.dataset.vfxAnchor==='player:'+reward.id);
+                const fx=place&&target?rewardFlight(place,target,reward.amount,1/vfxSpeed):undefined;
+                if(!fx)continue;
+                awardFlights.current.add(fx);
+                fx.addEventListener('finish',()=>awardFlights.current.delete(fx),{once:true});
+                fx.addEventListener('cancel',()=>awardFlights.current.delete(fx),{once:true});
+              }
+            }}
+            onStop={()=>{
+              vfxDispatcher.flushAll();
+              setPlayedCues(undefined);
+              setVpNoticeBanner(null); setShieldNoticeBanner(null); setDefeatNoticeBanner(null);
+              setF06cPulses([]);
+              for(const fx of awardFlights.current)fx.cancel();
+              awardFlights.current.clear();
+            }}/>
+        </div>}
         <div className="v3-stage-status">
           <div>
             {situation && <SituationEffectBar card={situation.card} effects={situation.effects} onInspect={setInspectedCard} broadcast={broadcast}/>}
@@ -2388,7 +2427,7 @@ export function V3LiveRuntimeTable({
               speed={reduceMotion ? 0 : vfxSpeed} inspect={setInspectedCard} />
           </div>
         </div>
-        <TableEffectCues viewerPlayerId={viewer} key={'effect-cues:' + panelScope} outcomes={outcomes} cards={vm.cardsById} speed={reduceMotion ? 0 : vfxSpeed} />
+        <TableEffectCues viewerPlayerId={viewer} key={'effect-cues:' + panelScope} outcomes={playedSources.filter(isTerminal)} cards={vm.cardsById} speed={reduceMotion ? 0 : vfxSpeed} />
         {(() => {
             const canonicalOrder = ['magic_workshop', 'miyama_town', 'shinto', 'recon'];
             const orderedLocations = [...vm.locations].sort((a, b) => {
@@ -2636,7 +2675,7 @@ export function V3LiveRuntimeTable({
                             data-seat={p.seat}
                             data-many={count > 6}
                             data-lead={lead !== undefined && p.totalPower === lead && !settledSummary}
-                            data-priority={projection.match?.priorityPlayerId === p.id}
+                            data-priority={shownPriority === p.id}
                             data-seat-link={p.id}
                             onMouseEnter={e=>linkSeat(e.currentTarget,p.id,true)}
                             onMouseLeave={e=>linkSeat(e.currentTarget,p.id,false)}
@@ -3792,8 +3831,7 @@ export function V3LiveRuntimeTable({
       <V3MicroVfxOverlay />
       <TableAscensionVfx
         key={JSON.stringify([projection.match?.matchId, projection.viewer.playerId, activeClientId, f06cResetNonce])}
-        cardsById={vm.cardsById} events={fixture.recentVisualEvents ?? []}
-        latest={fixture.latestVisualEventSeq} speed={reduceMotion ? 0 : vfxSpeed}
+        cardsById={vm.cardsById} playedEvent={playedSources.find(e=>e.kind==='master_ascension_used')} speed={reduceMotion ? 0 : vfxSpeed}
       />
       <V3RuleVfxOverlay
         incomingPulses={f06cPulses}

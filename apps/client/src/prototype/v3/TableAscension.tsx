@@ -63,9 +63,10 @@ export class AscensionEffectsCursor {
   }
 }
 
-export function TableAscensionVfx({cardsById, events, latest, speed}: {
+export function TableAscensionVfx({cardsById, events, latest, playedEvent, speed}: {
   cardsById: ReadonlyMap<string, InspectableCard>;
-  events: readonly ProjectedVisualEvent[];
+  events?: readonly ProjectedVisualEvent[];
+  playedEvent?: ProjectedVisualEvent;
   latest?: number;
   speed: number;
 }) {
@@ -74,10 +75,15 @@ export function TableAscensionVfx({cardsById, events, latest, speed}: {
   const serial = useRef(0);
   useEffect(() => {
     const visible = [...cardsById.values()].filter(card => card.masterSkillKind === 'ascension' && !isHiddenSecretCard(card));
+    if (events===undefined) {
+      const card = playedEvent && visible.find(c=>c.instanceId===playedEvent.cardInstanceId);
+      setPulse(speed && card ? {cardId:card.instanceId,serial:++serial.current} : undefined);
+      return;
+    }
     const {card,reset} = tracker.current.ingest(visible,events,latest);
     if (reset || !speed) setPulse(undefined);
     else if (card) setPulse({cardId:card.instanceId,serial:++serial.current});
-  }, [cardsById,events,latest,speed]);
+  }, [cardsById,events,latest,playedEvent,speed]);
   useEffect(() => {
     if (!pulse || !speed) return;
     const timer = window.setTimeout(() => setPulse(undefined),660/speed);
