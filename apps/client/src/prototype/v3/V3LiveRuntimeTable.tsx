@@ -2396,7 +2396,7 @@ export function V3LiveRuntimeTable({
             onFinalPresentation={mode => setGrailStage(mode === 'play' ? 'waiting' : 'closed')}
             onPriorityPresented={id=>setPresentedPriority(prev=>prev?.scope===visualScope && prev.id===id ? prev : {scope:visualScope,id})}
             onPlay={(events,effects)=>{
-              vfxDispatcher.dispatchBatch(events);
+              vfxDispatcher.dispatchBatch(events, 1.3);
               setPlayedCues({scope:visualScope,effects});
               const notice=(slot:'vp'|'shield'|'defeat')=>effects.flatMap(e=>e.notice?.slot===slot?[e.notice.text]:[]).join(' · ') || null;
               setVpNoticeBanner(notice('vp'));

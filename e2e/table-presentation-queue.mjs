@@ -86,9 +86,13 @@ try {
       const glyphValue = meter?.textContent;
       const content = document.querySelector('.v3-stage-presentation .fd-beat-content');
       const readableOpacity = content ? Number(getComputedStyle(content).opacity) : null;
-      const key = JSON.stringify([text, vfx, turn, live, highlight, glyph, glyphValue]);
+      const comet = document.querySelector('[data-vfx-kind="comet"] animateMotion');
+      const flightMs = comet ? parseFloat(comet.getAttribute('dur')) : null;
+      const float = document.querySelector('[data-vfx-kind="delta_float"]');
+      const floatMs = float ? parseFloat(getComputedStyle(float).animationDuration) * 1000 : null;
+      const key = JSON.stringify([text, vfx, turn, live, highlight, glyph, glyphValue, flightMs, floatMs]);
       if (key !== last) {
-        window.fixtureFrames.push({ at: Math.round(performance.now()), text, vfx, turn, live, highlight, glyph, glyphValue, readableOpacity });
+        window.fixtureFrames.push({ at: Math.round(performance.now()), text, vfx, turn, live, highlight, glyph, glyphValue, readableOpacity, flightMs, floatMs });
         last = key;
       }
       requestAnimationFrame(frame);
@@ -161,6 +165,9 @@ try {
   console.log(JSON.stringify({glyphAt:manaGlyph.at,beatAt:mana.at,leadMs:mana.at-manaGlyph.at,firstTextOpacity:mana.readableOpacity}));
   assert.equal(mana.readableOpacity, 1, '首帧反馈可见时，对应文字不能仍透明');
   assert.equal(manaGlyph.at, mana.at, `本人魔力字形与回魔浮字/播报不在同一帧：glyph=${manaGlyph.at}, beat=${mana.at}, diff=${manaGlyph.at - mana.at}ms`);
+  const flight=frames.find(x=>x.flightMs!==null);
+  if(flight) assert(flight.flightMs>=435, '出牌飞行动效太短: '+flight.flightMs+'ms');
+  assert(mana.floatMs>=490, '资源浮字动效太短: '+mana.floatMs+'ms');
   assert(play.at <= mana.at && mana.at <= next.at);
   assert.equal(mana.live, 'p2', 'real priority already changed; presentation must not block the game');
   assert.equal(mana.highlight, 'p1', 'hold only the visual actor during presentation');
