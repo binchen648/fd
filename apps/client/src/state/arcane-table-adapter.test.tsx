@@ -4,6 +4,35 @@ import { deriveArcaneTableViewModel } from './arcane-table-adapter';
 import { loadPlaytestClientFixture, type PlaytestClientFixture } from './playtest-fixture-loader';
 
 describe('arcane-table-adapter', () => {
+  it('shortens only the three Moonback dual seal button labels without changing their commands', () => {
+    const base = loadPlaytestClientFixture();
+    const entries = [
+      ['command-spell.moonback-pair:command-spell.gain-mana+command-spell.power-victory', '加战和回魔'],
+      ['command-spell.moonback-pair:command-spell.power-victory+command-spell.free-move', '加战和移动'],
+      ['command-spell.moonback-pair:command-spell.gain-mana+command-spell.free-move', '回魔和移动'],
+      ['command-spell.gain-mana', '原按钮'],
+    ] as const;
+    const actions: PlaytestClientFixture['availableActions'] = entries.map(([abilityId], i) => ({
+      actionId: 'seal-action:' + i,
+      kind: 'respond',
+      ownerPlayerId: base.match.priorityPlayerId,
+      label: '原按钮',
+      abilityLabel: '原按钮',
+      backendCommand: { type: 'activate_ability', cardInstanceId: 'seal', abilityId },
+    }));
+    const model = deriveArcaneTableViewModel({
+      fixture: { ...base, availableActions: actions },
+      usingNonPriorityView: false,
+      dismissedAbilityPrompts: {},
+      canAdjudicate: false,
+    });
+    expect(model.availableActions.map(a => a.label)).toEqual(entries.map(([, label]) => label));
+    expect(model.availableActions.map(a => a.abilityLabel)).toEqual(entries.map(([, label]) => label));
+    expect(model.availableActions.map(a => a.backendCommand)).toEqual(actions.map(a => a.backendCommand));
+    expect(model.availableActions[3]).toBe(actions[3]);
+    expect(actions.every(a => a.label === '原按钮')).toBe(true);
+  });
+
   it('distinguishes unprovided totalPower from an explicit zero totalPower', () => {
     const base = loadPlaytestClientFixture();
     const withZeroAndUnprovided: PlaytestClientFixture = {
