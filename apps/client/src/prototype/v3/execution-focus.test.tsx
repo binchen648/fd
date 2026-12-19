@@ -173,3 +173,15 @@ it.each([undefined, hidden.instanceId, 'absent'])('keeps numeric feedback but om
   expect(JSON.stringify(routed.events)).not.toMatch(privateValues);
   expect(effectHistory([event],new Map([['p1','甲']]),props.cardsById,'p1')).toEqual(['甲 · 威力 +2']);
 });
+
+it('shows the projected public event response and routes the exact seat command without a card face',()=>{
+ const cmd={type:'resolve_response' as const,windowId:'ev',cardInstanceId:'p2',abilityId:'event.midsummer.angel_heart.bind_defeated_player'};
+ const reply:ClientAvailableAction={...choose,actionId:'r',backendCommand:cmd};
+ const candidate={id:cmd.cardInstanceId+':'+cmd.abilityId,kind:'option' as const,label:'向 2 号玩家发放裁决者令咒',publicEventResponse:true as const};
+ const win:ClientInteractionWindow={id:'ev',kind:'response',controllerId:'p1',title:'《天使之心》：选择败者',actions:[reply],candidates:[candidate]};
+ const send=vi.fn();
+ const {container}=render(<V3PhaseAbilityPanel {...props} interactionWindows={[win]} responseSourceCardId="event-source" onDispatchAction={send}/>);
+ expect(container).toHaveTextContent('《天使之心》：选择败者');
+ fireEvent.click(screen.getByRole('button',{name:candidate.label}));
+ expect(send).toHaveBeenCalledWith(reply);
+});

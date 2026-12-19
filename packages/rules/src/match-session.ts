@@ -8,6 +8,7 @@ import { isPrivateTableFieldChoice, ownerTableJournal, publicTableJournal } from
 import { committedTableObservation, type CommittedTableObservation } from './projection/committed-table-observations';
 import { recordAttackEntry } from './ability/attack-entry-facts';
 import { initializeEventRulePlacements, neutralEventAttackBaseRules } from './ability/event-rule';
+import { projectPublicEventResponse } from './projection/public-event-response';
 import { activeExactEvents, ANGEL_HEART, ANGEL_GRANT, isActiveExactEvent, SLEEP_EVENT_AWARD, VAST_OCEAN } from './ability/event-reward-routing';
 import { coreEventRetainedAt } from './ability/event-core-retention';
 import { isActiveCardSource } from './core/card-source-state';
@@ -3053,7 +3054,8 @@ function projectInteractionWindows(state: GameState, viewerId: string, view: Abi
   }
   if (view.responseWindow) {
     const runtimeWindow = state.abilityRuntime?.responseWindows.find((candidate) => candidate.id === view.responseWindow?.id);
-    const responseCandidates = runtimeWindow?.choices.map((choice) => {
+    const eventResponse = projectPublicEventResponse(state, view, viewerId, runtimeWindow);
+    const responseCandidates = eventResponse?.candidates ?? runtimeWindow?.choices.map((choice) => {
       const card = state.cards.find((candidate) => candidate.instanceId === choice.cardInstanceId);
       const cardDef = card?.definitionId ? state.abilityRuntime?.pack.cards[card.definitionId] : undefined;
       return {
@@ -3066,10 +3068,10 @@ function projectInteractionWindows(state: GameState, viewerId: string, view: Abi
     windows.push({
       id: view.responseWindow.id,
       kind: 'response',
-      title: runtimeWindow?.event.type === CARMILLA_BLOODBATH_WINDOW ? '\u6d74\u8840\u91cd\u751f\uff08\u82b1\u8d39 3 \u6218\u679c\uff09'
+      title: eventResponse?.title ?? (runtimeWindow?.event.type === CARMILLA_BLOODBATH_WINDOW ? '\u6d74\u8840\u91cd\u751f\uff08\u82b1\u8d39 3 \u6218\u679c\uff09'
         : runtimeWindow?.event.type === CHALDEAS_REVEAL ? '迦勒底亚斯：调换或保留揭示牌'
         : view.responseWindow.kind === 'choose_unique_trigger' ? '唯一触发选择'
-          : view.responseWindow.kind === 'drawn_card_phase' ? '刚打出牌的能力' : '响应窗口',
+          : view.responseWindow.kind === 'drawn_card_phase' ? '刚打出牌的能力' : '响应窗口'),
       controllerId: viewerId,
       ...(view.responseWindow.sourceCardInstanceId !== undefined ? { sourceCardInstanceId: view.responseWindow.sourceCardInstanceId } : {}),
       sourceLabel: view.responseWindow.opens,

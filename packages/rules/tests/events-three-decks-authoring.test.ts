@@ -843,3 +843,28 @@ it('Round Table Beach waives only the actual non-residual common class-skill pla
  expect(saved.state.abilityRuntime!.cardState[skill.instanceId]?.paidManaOnPlay).toBe(0);
  expect(saved.state.abilityRuntime!.cardState[ordinary.instanceId]?.paidManaOnPlay).toBe(ordinaryPrice);
 },RUNTIME_TIMEOUT_MS);
+
+it.each([
+ [ANGEL_HEART,ANGEL_GRANT,'天使之心','向 2 号玩家发放裁决者令咒'],
+ [CORE_INTRUSION,CORE_RETAIN,'核心骇入','获得残留'],
+ [LAST_LAUGH,LAST_REWARD,'笑到最后','洗回事件牌库'],
+ [BLUE_MAGIC,BLUE_MAGIC_REWARD,'青色的魔法','魔力上限 +4'],
+])('projects actionable public event response for %s only to its controller', (id,opens,name,text)=>{
+ const game=awardFixture(id,['p1','p2']),s=game.state;
+ const card=s.cards.find(c=>c.ownerPlayerId==='p1'&&s.abilityRuntime!.pack.cards[c.definitionId]?.cardType==='basic_attack')!;
+ card.zone='attack_area';card.visibility={scope:'public'};
+ s.abilityRuntime!.cardState[card.instanceId]={active:true,faceDown:false,playedRound:s.round.roundNumber,playedAtSequence:89,boardLocationId:'shinto'};
+ const w=awaitBattleOffer(game,'p1',opens);
+ const window=(viewer:string)=>game.projectToClientState(viewer).interactionWindows.find(x=>x.id===w.id);
+ expect(window('p1')?.title).toContain('《'+name+'》');
+ expect(window('p1')?.candidates).toContainEqual(expect.objectContaining({publicEventResponse:true,label:expect.stringContaining(text)}));
+ for(const viewer of ['p2','spectator:audit'])expect(window(viewer)).toBeUndefined();
+ const loaded=restore(game.serializeSession(),{...auth,persistenceScope:auth.persistenceScope+'-control'});
+ expect(loaded.projectToClientState('p1').interactionWindows.find(x=>x.id===w.id)).toEqual(window('p1'));
+ if(id===LAST_LAUGH)expect(window('p1')?.candidates?.map(x=>x.label)).toEqual(['洗回事件牌库','弃置此事件牌']);
+ const source=s.eventPlacements.find(p=>p.eventCardId===id)!;
+ source.visibility={scope:'hidden_until_trigger'};
+ s.eventPlacements.push({...source,locationId:'miyama_town',visibility:{scope:'public'},ruleInstanceId:'other-instance'});
+ expect(window('p1')?.title).not.toContain(name);
+ expect(window('p1')?.candidates?.some(c=>'publicEventResponse' in c)).not.toBe(true);
+},RUNTIME_TIMEOUT_MS);
