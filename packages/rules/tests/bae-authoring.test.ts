@@ -1,3 +1,4 @@
+import { sourceAssetPath } from '../../content/src/__tests__/source-assets';
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import * as rules from '../src/index';
@@ -30,7 +31,7 @@ describe('Tomoe evidence-backed archive', () => {
       .toEqual([3, 2, 4]);
     for (const c of raw.cards) {
       expect(c.printedText.length).toBeGreaterThan(30);
-      expect(c.evidence.some((e: any) => e.type === 'original_card_image' && existsSync(e.path))).toBe(true);
+      expect(c.evidence.some((e: any) => e.type === 'original_card_image' && existsSync(sourceAssetPath(e.path)))).toBe(true);
       expect(c.evidence.some((e: any) => e.type === 'chm_association' && e.path.endsWith('/巴御前.htm'))).toBe(true);
       expect(c.evidence.every((e: any) => !e.path.includes('巴御前(Saber).htm'))).toBe(true);
       expect(c.playTiming).toMatchObject({ phase: 'action', window: 'controller_play_card_window' });

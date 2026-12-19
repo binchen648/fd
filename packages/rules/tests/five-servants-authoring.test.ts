@@ -1,3 +1,4 @@
+import { sourceAssetPath } from '../../content/src/__tests__/source-assets';
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import * as rules from '../src/index';
@@ -112,7 +113,7 @@ function archive(path: string) {
 }
 
 function htmlImageNames(path: string): string[] {
-  return [...readFileSync(path, 'utf8').matchAll(/ScreenShot_[^"<>]+?\.png/g)].map(m => m[0]);
+  return [...readFileSync(sourceAssetPath(path), 'utf8').matchAll(/ScreenShot_[^"<>]+?\.png/g)].map(m => m[0]);
 }
 
 describe('five servant authoring archives', () => {
@@ -129,7 +130,7 @@ describe('five servant authoring archives', () => {
     expect(raw.cards.every((c: any) => c.cardType === 'servant_skill')).toBe(true);
     for (const [index, card] of raw.cards.entries()) {
       expect(card.owner).toMatchObject({ type: 'servant', id: spec.id });
-      expect(card.evidence.some((e: any) => e.type === 'original_card_image' && e.imageIndex === spec.cardImageIndexes[index] && existsSync(e.path))).toBe(true);
+      expect(card.evidence.some((e: any) => e.type === 'original_card_image' && e.imageIndex === spec.cardImageIndexes[index] && existsSync(sourceAssetPath(e.path)))).toBe(true);
       expect(card.abilities.length).toBeGreaterThan(0);
       expect(card.abilities.every((a: any) => card.printedText.includes(a.printedClause))).toBe(true);
     }

@@ -1,3 +1,4 @@
+import { sourceAssetPath } from '../../content/src/__tests__/source-assets';
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import * as rules from '../src/index';
@@ -43,7 +44,7 @@ describe('Ereshkigal evidence-backed archive', () => {
     ]);
     for (const c of raw.cards) {
       expect(c.printedText.length).toBeGreaterThan(10);
-      expect(c.evidence.some((e: any) => e.type === 'original_card_image' && existsSync(e.path))).toBe(true);
+      expect(c.evidence.some((e: any) => e.type === 'original_card_image' && existsSync(sourceAssetPath(e.path)))).toBe(true);
       expect(c.playTiming).toMatchObject({ phase: 'action', window: 'controller_play_card_window' });
       expect(c.playRequirements).toContainEqual({ type: 'controller_mana_at_least', value: 8 });
       expect(c.abilities.every((a: any) => c.printedText.includes(a.printedClause))).toBe(true);

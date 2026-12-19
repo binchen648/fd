@@ -1,3 +1,4 @@
+import { sourceAssetPath } from './source-assets';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -72,12 +73,12 @@ describe('fd-playtest-v1 servant content', () => {
     // Keep the legacy seven's original evidence and the served PNGs as separate checks.
     for (const card of cards) {
       expect(card.source.htmPath).toMatch(/^chm-extract\//);
-      expect(existsSync(resolve(card.source.htmPath)), card.id).toBe(true);
+      expect(existsSync(sourceAssetPath(card.source.htmPath)), card.id).toBe(true);
       expect(card.source.imagePath).toMatch(/^(?:chm-extract\/|apps\/client\/public\/assets\/fd\/real\/production-servants\/|batch3-evidence\/[a-z-]+\/).+\.png$/i);
       expect(card.source.reviewedAgainstImage, card.id).toBe(true);
       if (legacySeven.some(id => card.id.startsWith(id + '.'))) {
         expect(card.source.imagePath).toMatch(/^chm-extract\/图包\//);
-        expect(existsSync(resolve(card.source.imagePath)), card.id).toBe(true);
+        expect(existsSync(sourceAssetPath(card.source.imagePath)), card.id).toBe(true);
       }
       const served = art.cards[card.id] ?? (card.cardType === 'servant_overview'
         ? art.entities[card.id.replace(/\.overview$/, '')] : undefined);
@@ -105,7 +106,7 @@ describe('fd-playtest-v1 servant content', () => {
     expect(pack.cards.find(card => card.id === 'servant.euryale.skill.sc-euryale-3')?.source).toMatchObject({
       imagePath: 'chm-extract/图包/ScreenShot_2025-11-01_160409_161.png', imageIndex: 2,
     });
-    expect(digest(source!.imagePath)).toBe(expectedHash);
+    expect(digest(sourceAssetPath(source!.imagePath))).toBe(expectedHash);
     expect(art.cards[id]).toBe('/assets/fd/real/production-servants/' + id + '.png');
     expect(digest('apps/client/public' + art.cards[id])).toBe(expectedHash);
   });

@@ -1,3 +1,4 @@
+import { sourceAssetPath } from '../../content/src/__tests__/source-assets';
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import * as rules from '../src/index';
@@ -38,8 +39,8 @@ describe('Artoria Alter evidence-backed archive', () => {
     expect(raw.cards.map((c: { id: string }) => c.id)).toEqual([skill(1), skill(2), skill(3)]);
     for (const c of raw.cards) {
       expect(c.printedText.length).toBeGreaterThan(30);
-      expect(c.evidence.some((e: any) => e.type === 'original_card_image' && existsSync(e.path))).toBe(true);
-      expect(c.evidence.some((e: any) => e.type === 'chm_association' && e.path.endsWith('阿尔托莉雅·潘德拉贡[Alter.htm') && existsSync(e.path))).toBe(true);
+      expect(c.evidence.some((e: any) => e.type === 'original_card_image' && existsSync(sourceAssetPath(e.path)))).toBe(true);
+      expect(c.evidence.some((e: any) => e.type === 'chm_association' && e.path.endsWith('阿尔托莉雅·潘德拉贡[Alter.htm') && existsSync(sourceAssetPath(e.path)))).toBe(true);
       expect(c.playTiming).toMatchObject({ phase: 'action', window: 'controller_play_card_window' });
       if (c.cardFace.cost > 0) {
         expect(c.playRequirements).toContainEqual({ type: 'skill_zone_mana_at_least', value: 8 });
