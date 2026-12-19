@@ -144,7 +144,7 @@ it('Ishtar S1 Crown recognizes own Special cards, closes selected one, and plays
   act({ type: 'activate_ability', cardInstanceId: cr, abilityId: exchange }, ss, false);
 });
 
-it('Ishtar S1 executes the paid Special card real Action effect during combat', () => {
+it.each([false, true])('Ishtar S1 executes the paid Special card real Action effect during combat (sealed after restore: %s)', sealed => {
   const { s, p, cards, save, act, choose, add } = setup();
   const id = p.id;
   const cr = cards[0]!.instanceId;
@@ -158,7 +158,9 @@ it('Ishtar S1 executes the paid Special card real Action effect during combat', 
   choose(['dash']);
   expect(s.abilityRuntime!.pendingDecision?.context.abilityId).toBe('basic.surveil.battle-dash');
   const copy = save();
+  if (sealed) addPhaseSeal(copy.state, id);
   const destination = copy.getPlayerView(id).pendingDecision!.candidates[0]!;
+  expect(destination).toBeDefined();
   choose([destination], copy);
   expect(copy.state.players.find(q => q.id === id)?.locationId).toBe(destination);
   expect(immuneToEffectDefeat(copy.state, id, destination)).toBe(true);
@@ -199,4 +201,25 @@ it.each(['izou','lishuwen'] as const)('settles %s from the actual merged battle 
   const out=resolveBattlefield(s,{battlefieldId:'shinto',participants,preparePowerFor:()=>{}}).nextState;
   if(kind==='izou')expect((out.modeState as typeof mode).izouSwords.blade.next).toBe(10);
   else expect(out.abilityRuntime!.effectDefeats?.find(f=>f.sourceCardId==='blade')?.targetPlayerIds?.sort()).toEqual([runner.id,opponent.id].sort());
+});
+
+import { addPhaseSeal } from './phase-gate-fixture';
+
+it('shared gate blocks an unpaid Crown choice but preserves cancellation', () => {
+  const { m, s, p, cards, add, act } = setup();
+  add('to-close', 'basic.luck', p.id, 'attack_area');
+  add('pay-luck', 'basic.preparation', p.id, 'hand');
+  api.advanceAbilityPhase(s, 'battle');
+  s.round.prioritySeat = p.seat;
+  const command = { type: 'activate_ability' as const, cardInstanceId: cards[0]!.instanceId, abilityId: exchange };
+  act(command);
+  const decisionId = m.getPlayerView(p.id).pendingDecision!.id;
+  addPhaseSeal(m.state, p.id);
+  const before = structuredClone(m.state);
+  const choice = { type: 'choose_target' as const, decisionId, selectedIds: ['to-close'] };
+  expect(m.dispatchPlayerAction(p.id, choice).ok).toBe(false);
+  expect(m.state).toEqual(before);
+  expect(m.getPlayerView(p.id).pendingDecision!.candidates).toEqual([]);
+  expect(m.dispatchPlayerAction(p.id, { ...choice, selectedIds: [] }).ok).toBe(true);
+  expect(m.dispatchPlayerAction(p.id, command).ok).toBe(false);
 });

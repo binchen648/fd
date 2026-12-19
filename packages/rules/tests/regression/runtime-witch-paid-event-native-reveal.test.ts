@@ -145,3 +145,17 @@ describe('native Witch event placement and paid power share one additive authori
       expect(power(session)).toBe(base + expectedLegacyAdd);
     });
 });
+
+import { addPhaseSeal } from './phase-gate-fixture';
+
+it.each([['magic_bullet','magecraft'], ['seam_rip','strength'], ['side_kick','agility']])(
+  'shared gate prevents stale %s upgrades without spending mana', (slug, prefix) => {
+    const { session } = nativeFixture(slug, prefix);
+    const command = offered(session)[0]!;
+    expect(command).toBeDefined();
+    addPhaseSeal(session.state, 'p1');
+    const before = structuredClone(session.state);
+    expect(offered(session)).toEqual([]);
+    expect(session.dispatchPlayerAction('p1', command).ok).toBe(false);
+    expect(session.state).toEqual(before);
+  });

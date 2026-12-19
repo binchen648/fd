@@ -652,17 +652,40 @@ function sasakiSilenceApplies(s: GameState, controllerId: string): boolean {
   });
 }
 
+// These native response contracts predate activation.phase. Keep their original
+// trigger and signed pack shape; only supply the phase of the player's choice.
+const combatResponseIds = new Set([
+  'volumen.extra-play', 'zouken.pseudo-vampire.battle-end', 'bazett.s1c.win-vp', 'bazett.s5.win-vp',
+  'chaos.s6.giant', 'chaos.s7.sacrifice', 'fujino.s1a.injury-choice', 'sion.s7.independent-battle',
+  'sc-artoriac-6.gain-vp-if-not-sole-winner', 'goddess-smile-win-reward',
+  'servant.carmilla.skill.sc-carmilla-3.steal-weaker-loser', 'sc-scathach-2.death-omen-victory',
+  'sc-cu-3.gouging-soaring-spear', 'sc-diarmuid-1.set-aside', 'sc-danzou-2.tactical-reconstruction',
+  'sc-mechaeli-2.uncontested-win',
+  ...['strength','quick','agility','magic','special','np'].map(x => 'sc-chiron-2.exchange.' + x),
+]);
+
+function phaseActivationDenied(s: GameState, actor: string, phase: string | undefined): boolean {
+  return (phase === 'action' || phase === 'combat') && sasakiSilenceApplies(s, actor);
+}
+
 function sasakiSilenceDenies(s: GameState, controllerId: string, sourceId: string, ability: AuthoringAbility): boolean {
-  // Count use of the seal, not spending a seal as another card's payment; an
-  // explicit phase label identifies a phase ability, not its incidental event timing.
   const interaction = classifyAbilityInteraction(ability);
-  // Optional combat abilities open later than ordinary activations. The action
-  // phase on on_card_played responses describes timing only (e.g. Residual).
-  const combatResponse = interaction.kind === 'response_window' && interaction.phase === 'combat' &&
-    (interaction.trigger === 'after_battle_power_calculated' || interaction.trigger === 'after_battle_result_determined');
-  const isRestrictedPhase = combatResponse || (interaction.kind === 'phase_activation' &&
-    (interaction.phase === 'action' || interaction.phase === 'combat'));
-  return (isRestrictedPhase || isCommandSpellCard(s, sourceId)) && sasakiSilenceApplies(s, controllerId);
+  // On-play responses use action as timing only. Paying a seal as a cost isn't using it.
+  const activation = interaction.kind === 'phase_activation' ||
+    (interaction.kind === 'response_window' && interaction.trigger !== 'on_card_played');
+  return phaseActivationDenied(s, controllerId, isCommandSpellCard(s, sourceId) ? 'action' :
+    activation ? interaction.phase : undefined);
+}
+
+// Keep live eligibility out of structural restore validation. Only unpaid
+// activation choices may become cancel-only; paid follow-ups retain their targets.
+function sealedActivationChoice(s: GameState, d: PendingDecision): boolean {
+  if (isIshtarChoice(d) || d.target.id === FUJINO_INJURY_ACTIVATION ||
+      (d.target.id === aliceOutcomeTarget.id && d.min === 0))
+    return phaseActivationDenied(s, d.controllerId, 'combat');
+  if (d.target.id === 'direct_ruler_seal_option' || summerExchanges[d.context.abilityId])
+    return phaseActivationDenied(s, d.controllerId, 'action');
+  return false;
 }
 
 function isPlayableSasakiTripleBlade(s: GameState, playerId: string, sourceId: string): boolean {
@@ -776,7 +799,8 @@ function phaseClassification(abilityPhase: string): Pick<AbilityInteractionClass
 export function classifyAbilityInteraction(a: AuthoringAbility): AbilityInteractionClassification {
   const activation = node(a.activation);
   const response = node(a.responseWindow);
-  const abilityPhase = str(activation.phase);
+  const abilityPhase = str(activation.phase) ||
+    ((a.kind === 'optional_trigger' || a.kind === 'response') && combatResponseIds.has(a.id) ? 'combat' : '');
   const opens = str(activation.opens);
   const trigger = str(activation.trigger);
   const executionMode = str(a.execution?.mode || 'automatic');
@@ -6007,6 +6031,7 @@ function canActivate(s: GameState, sourceId: string, a: AuthoringAbility, event?
        !event||!doHasProcessedEvent(runtime(s).processedEvents, event.id)) return false;
   }
   if(a.id===zoukenSiphonId)return a.kind==='optional_trigger'&&
+    !sasakiSilenceDenies(s,card(s,sourceId).controllerPlayerId,sourceId,a)&&
     a.effects.length===1&&a.effects[0]?.type==='record_master_directive'&&
     a.effects[0].directive==='zouken_pseudo_vampire_battle_end_siphon'&&
     canOfferZoukenSiphon(s,context(s,sourceId,a.id,event));
@@ -7849,7 +7874,7 @@ export function getLegalActions(s: GameState, playerId: string): LegalAction[] {
   const pending = r.pendingDecision;
   if (pending) {
     if (pending.controllerId !== playerId || !hasPendingDecisionReadShape(pending)) return [];
-    if (unpaidPendingRulerGrant(s,pending)) return [{type:'choose_target',decisionId:pending.id,candidates:[],min:0,max:0}];
+    if (sealedActivationChoice(s,pending) || unpaidPendingRulerGrant(s,pending)) return [{type:'choose_target',decisionId:pending.id,candidates:[],min:0,max:0}];
     const projectedCandidates = summerExchanges[pending.context.abilityId] ? (validSummerExchangeDecision(s,pending)?pending.candidates:[]) : pending.interaction?.kind==='ruler_seal_move_v1' ? rulerSealPendingMoveCandidates(s,pending) : isBeastDecision(pending) ? (expectedChaosBeastDecision(s,pending)?.candidates??[]) : pending.target.id==='direct_ruler_seal_option' ? (directSealOffer(s,pending.context.directRulerSealId??'',playerId)?.candidates??[]) : pending.context.abilityId===SKADI_HURRICANE ? skadiHurricaneDecisionOptions(s,pending) : pending.context.abilityId===CARMILLA_TORTURE ? carmillaDarkSlots(s,pending.context) : pending.target.id === MOLAY_CLOSE_TARGET ? molayCloseOptions(s,pending.context) : pending.target.id === RYOUMA_EXTRA_PLAY ? ryoumaExtraPlayOptions(s,pending.context) : pending.target.id === RYOUMA_DRAGON_DISCARD ? ryoumaDiscardOptions(s, playerId) : isNurseryGriefDecision(pending) ? nurseryGriefPendingOptions(s, pending) : [slotRewardTarget,castlePick,slayerChoice,jinChoose,jinResolve,jinAmount].includes(str(pending.target.id)) || pending.target.id===durgaTarget || pending.target.id===hassanVarTarget || pending.interaction || pending.sharedAttackPayment || pending.amakusaDeploymentEntry || pending.skillUseGuard || isIshtarChoice(pending) || pending.target.id===BRYN_TARGET || pending.target.id===ECHO_COLLECTION_CHOICE || pending.target.id===ECHO_HUNT_CHOICE ? pending.candidates : candidates(s, pending.context, pending.target);
     return pending.controllerId === playerId
       ? [{ type: 'choose_target', decisionId: pending.id, candidates: [...projectedCandidates], min: pending.min, max: pending.max }]
@@ -7900,17 +7925,18 @@ export function getLegalActions(s: GameState, playerId: string): LegalAction[] {
   }
   const result: LegalAction[] = [];
   const crown=crownSource(s,playerId), claim=ishtarClaim(s,playerId);
-  if (crown && ishtarChoice(s,context(s,crown.instanceId,CROWN_PLAY),'ishtar-choice-1'))
+  if (crown && !phaseActivationDenied(s,playerId,'combat') && ishtarChoice(s,context(s,crown.instanceId,CROWN_PLAY),'ishtar-choice-1'))
     result.push({type:'activate_ability',cardInstanceId:crown.instanceId,abilityId:CROWN_PLAY});
-  if (claim && ishtarChoice(s,context(s,claim.sourceId,ISHTAR_CLAIM),'ishtar-choice-1'))
+  if (claim && !phaseActivationDenied(s,playerId,'combat') && ishtarChoice(s,context(s,claim.sourceId,ISHTAR_CLAIM),'ishtar-choice-1'))
     result.push({type:'activate_ability',cardInstanceId:claim.sourceId,abilityId:ISHTAR_CLAIM});
   if (claim) return result;
-  for(const b of r.rulerSealBindings) if(directSealOffer(s,b.id,playerId)) result.push({type:'use_ruler_seal_binding',bindingId:b.id});
+  const actionSealed = phaseActivationDenied(s,playerId,'action');
+  if (!actionSealed) for(const b of r.rulerSealBindings) if(directSealOffer(s,b.id,playerId)) result.push({type:'use_ruler_seal_binding',bindingId:b.id});
   const bondSource = brynSource(s,playerId,BRYN_BOND);
   if (bondSource && brynCandidates(s,playerId).length) result.push({type:'activate_ability',cardInstanceId:bondSource.instanceId,abilityId:BRYN_BOND});
   const staged = peekStagedAttacks(s)[playerId] ?? [];
   const turn = regularTurn(s, playerId);
-  if (!staged.length && phase(s)==='action' && s.round.prioritySeat===p.seat) {
+  if (!actionSealed && !staged.length && phase(s)==='action' && s.round.prioritySeat===p.seat) {
     for (const placement of s.eventPlacements) {
       const id=placement.ruleInstanceId;
       const source=r.pack.eventRules?.[placement.eventCardId];
@@ -9416,6 +9442,10 @@ export function drainAliceOutcomeChoices(s:GameState):boolean {
     if(r.pendingDecision||r.responseWindows.length||r.hostRequests.length||r.pendingPostBattleEvents?.length)return false;
     const row=peekAliceOutcomeChoices(s)![0]!;
     const a=restoredAbility(s,row.source,row.ability);
+    if ((aliceOptionalBloom(a) || aliceOptionalCu(a)) && phaseActivationDenied(s,row.actor,'combat')) {
+      finishAliceOutcome(s,row);
+      continue;
+    }
     if(row.events.length===2||aliceOptionalBloom(a)||aliceOptionalCu(a)){
       const d=aliceOutcomeDecision(s,nextId(s,'alice-outcome-field'));
       if(!d)reject('invalid_event','Unable to recover Alice outcome choices');
@@ -15242,7 +15272,7 @@ export function projectAiRulerSealFacts(s: GameState, actor: string, view: Abili
   const match=d && d.controllerId===actor && view.pendingDecision?.id===d.id;
   if(match && d){
     const decisionId=d.id;
-    if(d.target.id==='direct_ruler_seal_option' && d.context.directRulerSealId){
+    if(d.target.id==='direct_ruler_seal_option' && d.context.directRulerSealId && !sealedActivationChoice(s,d)){
       const quote=describe(d.context.directRulerSealId);
       if(quote)pending={kind:'options',decisionId,offer:quote};
     } else if(d.interaction?.kind==='ruler_seal_move_v1' && d.interaction.issuerPlayerId===actor){
@@ -19473,6 +19503,8 @@ function preflightFaceUpEffectPlaysAfterPreEffectMutations(
 }
 export function executeAbility(s: GameState, ctx: EffectContext, livePhaseCommand = false, liveResponseCommand = false): void {
   const a = abilityDefinition(s, ctx.sourceCardId, ctx.abilityId);
+  if (liveResponseCommand && sasakiSilenceDenies(s, ctx.controllerId, ctx.sourceCardId, a))
+    reject('ability_forbidden_by_sasaki', 'The response is sealed');
   if (a.kind==='optional_trigger' && (a.id===BEAST_GIANT || a.id===BEAST_SACRIFICE) && !liveResponseCommand)
     reject('illegal_response','This Beast battle effect requires its owner to accept the response');
   if (!hasPotentialFaceUpEffectPlay([...a.effects, ...a.creates]) && !hasFixedResourceCosts(a.cost) && !containsBattleWitherPrivilegedNode(a) && !containsManaStorageCapEffect(a) && !a.targets.some(target => target.selector === 'battle_result_losers')) {
@@ -22990,7 +23022,7 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
   if (activeChain) view.activeChain = activeChain;
   if (d) {
     if (d.controllerId === viewerId) {
-      const unpaidRuler = unpaidPendingRulerGrant(s,d);
+      const unpaidRuler = sealedActivationChoice(s,d) || unpaidPendingRulerGrant(s,d);
       // Beast choices use their own validation, not ordinary card-instance targeting.
       const beastChoice = isBeastDecision(d) ? view.legalActions.find(
         action => action.type === 'choose_target' && action.decisionId === d.id,
@@ -23318,6 +23350,15 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
         }
       }
       const selected = command.selectedIds;
+      if (sealedActivationChoice(s,d)) {
+        if (!Array.isArray(selected) || selected.length)
+          reject('ability_forbidden_by_sasaki','The phase activation is sealed');
+        if (d.target.id === 'direct_ruler_seal_option') {
+          if (!validDirectSealOffer(s,d)) reject('illegal_target','Invalid direct seal choice');
+          delete r.pendingDecision;
+          break;
+        }
+      }
       const unpaidRuler = unpaidPendingRulerGrant(s,d);
       if (unpaidRuler) {
         if (selected.length) reject('invalid_source','This unplayed Ruler grant can only be cancelled');

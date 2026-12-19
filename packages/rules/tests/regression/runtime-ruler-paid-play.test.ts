@@ -186,3 +186,28 @@ it('ordinary reveal cannot make a zero-cost dark play into a face-up Ruler play'
   expect(session.dispatchPlayerAction('p1',grant).ok).toBe(false);
   expect(r.rulerSealBindings).toHaveLength(0);
 });
+
+import { addPhaseSeal } from './phase-gate-fixture';
+
+it('shared gate blocks a direct seal before spending the binding', () => {
+  const {session,source,a}=setup(rulerCards[4]);
+  stagePair(session,source.instanceId);
+  expect(session.dispatchPlayerAction('p1',{type:'activate_ability',cardInstanceId:source.instanceId,abilityId:a.id}).ok).toBe(true);
+  const pending=session.getPlayerView('p1').pendingDecision!;
+  expect(session.dispatchPlayerAction('p1',{type:'choose_target',decisionId:pending.id,selectedIds:['p2','p3']}).ok).toBe(true);
+  const state=session.state;
+  state.cards.find(c=>c.instanceId===source.instanceId)!.zone='skill';
+  state.players[0]!.mana=0;
+  const seal = state.abilityRuntime!.rulerSealBindings[0]!;
+  const act = {type:'use_ruler_seal_binding' as const,bindingId:seal.id};
+  expect(session.getPlayerView('p1').legalActions).toContainEqual(act);
+  expect(session.dispatchPlayerAction('p1',act).ok).toBe(true);
+  addPhaseSeal(session.state, 'p1');
+  const before = structuredClone(session.state);
+  const choice = { type: 'choose_target' as const, decisionId: session.getPlayerView('p1').pendingDecision!.id, selectedIds: ['lock_movement'] };
+  expect(session.dispatchPlayerAction('p1', choice).ok).toBe(false);
+  expect(session.state).toEqual(before);
+  expect(session.dispatchPlayerAction('p1', { ...choice, selectedIds: [] }).ok).toBe(true);
+  expect(session.getPlayerView('p1').legalActions).not.toContainEqual(act);
+  expect(session.dispatchPlayerAction('p1', act).ok).toBe(false);
+});
