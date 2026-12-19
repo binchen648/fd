@@ -401,15 +401,22 @@ function specialBasicDefinitions(dictionary: BasicAttackDictionary): AuthoringCa
       throw new Error(`Missing strict basic attack dictionary entry: ${id}`);
     }
     const abilities: AuthoringAbility[] = id === 'basic.preparation' ? [{
-      // 远隔操作：卡面只声明规则名，结算侧（combat-resolver）读规则名，不再按卡 id 判定。
-      id: 'basic.preparation.ranged-operation', kind: 'passive',
-      printedClause: '远隔操作-战斗阶段：此战场你的地利效果翻倍；若你赢得此战场的战斗，额外获得2战果。',
-      activation: { trigger: 'while_active' }, conditions: [], targets: [], effects: [],
-      ruleModifiers: [
-        { operation: 'set', rule: 'terrain.multiplier', scope: { subject: 'controller' }, value: 2 },
-        { operation: 'add', rule: 'battle.winVpBonus', scope: { subject: 'controller' }, value: 2 },
-      ],
-      cost: [], creates: [], lifecycle: {}, responseWindow: {}, limit: {}, visibility: {},
+      id: 'basic.preparation.ranged-operation', kind: 'phase_action',
+      printedClause: '行动阶段：地利效果翻倍。',
+      activation: { phase: 'action', opens: 'controller_action_window', requiresSourceState: 'active' },
+      conditions: [{ type: 'source_card_in_zone', zone: 'attack_area' }], targets: [],
+      effects: [{ type: 'terrain_multiplier', value: 2 }],
+      ruleModifiers: [], cost: [], creates: [], lifecycle: {}, responseWindow: {},
+      limit: { type: 'per_round', uses: 1, scope: 'definition' }, visibility: {},
+      execution: { mode: 'automatic', allowedOperations: [] },
+    }, {
+      id: 'basic.preparation.win-bonus', kind: 'phase_action',
+      printedClause: '战斗阶段：若你赢得战斗，获得2点战果。',
+      activation: { phase: 'combat', opens: 'controller_combat_action_window', requiresSourceState: 'active' },
+      conditions: [{ type: 'source_card_in_zone', zone: 'attack_area' }], targets: [], effects: [],
+      ruleModifiers: [{ operation: 'add', rule: 'battle.winVpBonus', scope: { subject: 'controller' }, value: 2 }],
+      cost: [], creates: [], lifecycle: { duration: 'this_round' }, responseWindow: {},
+      limit: { type: 'per_round', uses: 1, scope: 'definition' }, visibility: {},
       execution: { mode: 'automatic', allowedOperations: [] },
     }] : id === 'basic.surveil' ? [{
       id: 'basic.surveil.battle-dash', kind: 'phase_action', printedClause: '行动阶段：无视交战状态，沿箭头移动至下一地点。',

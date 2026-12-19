@@ -3,9 +3,16 @@ import type { AbilityEvent,AuthoringAbility,RuleNode } from './types';
 import type { LocationId } from '../schema/location';
 import { getEnabledLocations } from '../core/map-engine';
 
+// Public face text from master.peperoncino.skill.s4 in the authoring archive.
+// Keep the print (including X) separate from the event's current reward/effect.
 export const cycleDefinitions = {
- lotus:{copies:2,vp:1}, hunting:{copies:2,vp:1}, survey:{copies:2,vp:1},
- rock:{copies:1,vp:0}, town:{copies:1,vp:'X'}, plain:{copies:1,vp:'X'}, milk:{copies:1,vp:2},
+ lotus:{copies:2,vp:1,printedText:"若此事件牌未因扩张出场，抽取另一张事件牌放置于此战场。本回合从手牌打出的力量攻击于此战场获得威力+X（效果打出的无效）。"},
+ hunting:{copies:2,vp:1,printedText:"若此事件牌未因扩张出场，抽取另一张事件牌放置于此战场。本回合从手牌打出的迅捷攻击于此战场获得威力+X（效果打出的无效）。"},
+ survey:{copies:2,vp:1,printedText:"若此事件牌未因扩张出场，抽取另一张事件牌放置于此战场。本回合从手牌打出的魔术攻击于此战场获得威力+X（效果打出的无效）。"},
+ rock:{copies:1,vp:0,printedText:"当此牌因扩张出场时，改为将此牌与你所在地点的一张事件牌一起移除游戏。在任何【时代】更改前，你可以令因【神之空岩】被移除的事件牌战果翻倍并替换【时代轮回】中的一张事件牌。"},
+ town:{copies:1,vp:'X',printedText:"若佩佩隆奇诺部署于此，其获得地利+X。他不能从此地点离开。"},
+ plain:{copies:1,vp:'X',printedText:"若佩佩隆奇诺赢得另一处战场的胜利或回合结束时位于侦查，此牌进入弃牌堆，而不会被移除游戏。"},
+ milk:{copies:1,vp:2,printedText:"行动阶段结束时，此战场所有未使用宝具的玩家【败北】。"},
 } as const;
 export type IndiaKind=keyof typeof cycleDefinitions;
 type RockEvent={eventCardId:string;printedVp:number;round:number};
@@ -85,7 +92,7 @@ export function indiaEventDefinition(eventCardId:string) {
  const m=/^event\.india\.([a-z]+)\.([1-2])$/.exec(eventCardId);
  if(!m||!Object.prototype.hasOwnProperty.call(cycleDefinitions,m[1]!))return;
  const kind=m[1] as IndiaKind,copy=Number(m[2]),def=cycleDefinitions[kind];
- return copy<=def.copies ? {kind,id:eventCardId,name:indiaNames[kind],...(typeof def.vp==='number'?{printedReward:def.vp}: {})}:undefined;
+ return copy<=def.copies ? {kind,id:eventCardId,name:indiaNames[kind],printedText:def.printedText,...(typeof def.vp==='number'?{printedReward:def.vp}: {})}:undefined;
 }
 export function indiaEventCatalogue(){
  return initializeEraCycle('catalogue').cards.map(c=>indiaEventDefinition(publicIndiaId(c))!);

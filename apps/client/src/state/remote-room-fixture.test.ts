@@ -830,3 +830,46 @@ it('derives the face-down skill stamp only for the card owner who still receives
   expect(cards.find(c => c.instanceId === 'own-private')?.ownFaceDownSkill).toBeUndefined();
   expect(cards.find(c => c.instanceId === 'other-dark')?.ownFaceDownSkill).toBeUndefined();
 });
+
+it('renders both authoritative Remote Operation choices as distinct phase-clause buttons', () => {
+  const projection = buildProjection();
+  const room = createMatchRoom({ seed: 8832, hostClientId: 'remote-operation-catalog' });
+  room.selectSeat('remote-operation-catalog', 1);
+  room.startMatch('remote-operation-catalog');
+  projection.match!.contentPack = room.getProjection('remote-operation-catalog').match!.contentPack;
+  const view = projection.match!.view;
+  view.cards = [{ instanceId: 'remote-op', definitionId: 'basic.preparation', ownerPlayerId: 'p1',
+    controllerPlayerId: 'p1', zone: 'attack_area', publiclyVisible: true }];
+  const clauses = [
+    ['basic.preparation.ranged-operation', /\u5730\u5229\u6548\u679c\u7ffb\u500d/],
+    ['basic.preparation.win-bonus', /\u82e5\u4f60\u8d62\u5f97\u6218\u6597.*2\u70b9\u6218\u679c/],
+  ] as const;
+  for (const [abilityId, clause] of clauses) {
+    const action = { type: 'activate_ability', cardInstanceId: 'remote-op', abilityId } as const;
+    view.legalActions = [action];
+    const fixture = projectRemoteRoomFixture(projection)!;
+    expect(fixture.availableActions).toHaveLength(1);
+    expect(fixture.availableActions[0]).toMatchObject({ label: expect.stringMatching(clause), backendCommand: action });
+  }
+  view.legalActions = [];
+  expect(projectRemoteRoomFixture(projection)!.availableActions).toEqual([]);
+});
+
+it.each([
+  ['basic.preparation', '行动阶段：地利效果翻倍。\n战斗阶段：若你赢得战斗，获得2点战果。'],
+  ['basic.luck', '战斗阶段：无视本次败北效果。'],
+  ['basic.surveil', '行动阶段：无视交战状态，沿箭头移动至下一地点。'],
+])('shows the authorized printed phase clauses for %s but never identifies an opaque face', (definitionId, printed) => {
+  const projection = buildProjection();
+  const room = createMatchRoom({seed: 8832, hostClientId: 'catalog-reader'});
+  room.selectSeat('catalog-reader', 1);
+  room.startMatch('catalog-reader');
+  projection.match!.contentPack = room.getProjection('catalog-reader').match!.contentPack;
+  projection.match!.view.cards = [
+    {instanceId:'revealed', definitionId, publiclyVisible:true, ownerPlayerId:'p1', controllerPlayerId:'p1', zone:'attack_area'},
+    {instanceId:'opaque', faceDown:true, ownerPlayerId:'p2', controllerPlayerId:'p2', zone:'skill'},
+  ];
+  const cards = projectRemoteRoomFixture(projection)!.cards;
+  expect(cards.find(card => card.instanceId === 'revealed')?.rulesSummaryZh).toBe(printed);
+  expect(cards.find(card => card.instanceId === 'opaque')).toMatchObject({name:'暗置卡', rulesSummaryZh:'暗置信息，仅后端持有。'});
+});
