@@ -18,6 +18,12 @@ export interface Beat {
   winnerPlayers?:string[];
   activation?:boolean;
   mergeable?:boolean;
+  ms:number;
+  receiptId?:string;
+  sourceCardId?:string;
+  sourceCardIds?:readonly string[];
+  visualSeq?:number;
+  nodes?:readonly string[];
   mergedCount?:number;
 }
 export function readBeats(match:MatchClientState, logs:readonly Receipt[], labels:Labels, rows:readonly Row[]=[]):Beat[] {
@@ -71,7 +77,7 @@ export function readBeats(match:MatchClientState, logs:readonly Receipt[], label
     const loc=typeof p.locationId==='string' ? labels.locations.get(p.locationId) : undefined;
     const who=typeof p.playerId==='string' ? labels.players.get(p.playerId) : undefined;
     const add=(kind:Beat['kind'],title:string,text:string,extra:Partial<Beat>={})=>{
-      beats.push({id:log.id+':'+kind,kind,title,text,...extra});
+      beats.push({ms:kind==='deploy'?900:1500,receiptId:log.id,id:log.id+':'+kind,kind,title,text,...extra});
     };
     const hasAutomatic=Array.isArray(p.automaticFacts);
     if(hasAutomatic && log.type!=='situation_applied'){
@@ -104,7 +110,7 @@ export function readBeats(match:MatchClientState, logs:readonly Receipt[], label
       // The journal has already checked authority, source privacy and recipients.
       const committed=rows.filter(r=>r.receiptId===log.id&&!r.privateOnly&&!r.silent);
       for(const row of committed) add('action',row.type==='player_moved'?'移动':row.type==='deployment_bid_paid'?'竞价':row.type.startsWith('play_')?'出牌':row.type==='ability_resolution'?'结算':'能力',
-        journalSpeech([row]),{id:row.id+':action',player:row.actorPlayerId,activation:['ability_activation','ability_event','passive_triggered'].includes(row.type),mergeable:row.presentationOnly});
+        journalSpeech([row]),{id:row.id+':action',player:row.actorPlayerId,activation:['ability_activation','ability_event','passive_triggered'].includes(row.type),mergeable:row.presentationOnly || ['play_public','play_hidden'].includes(row.type),sourceCardId:row.sourceCardId??row.sourceCard?.instanceId,nodes:row.settledNodes});
     }
     if(log.type==='phase_started' && log.phase==='battle')
       add('phase','行动阶段结束','进入战斗阶段 · 依次决定是否发动能力');

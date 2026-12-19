@@ -22,22 +22,46 @@
 @keyframes fd-beat-in {from{opacity:0;transform:translateY(5px)}}
 @keyframes fd-beat-turn {from{opacity:0;transform:perspective(340px) rotateY(-82deg) scale(.85)}}
 
-/* Anchor live receipts to the battlefield, independent of the viewport and log rail. */
-.v3-stage-receipts > .fd-beat {
+/* The live stage is already positioned. Keep the overlay out of its flex
+   flow so a receipt cannot move the map, controls, or hand. */
+.v3-battlefield-stage > .v3-stage-presentation {
   position: absolute;
-  inset: 0 auto auto 50%;
-  z-index: calc(var(--v3-z-action-log) + 2);
-  max-width: min(90%, 720px);
-  width: max-content;
+  inset: clamp(4px, 1.1vh, 12px) 0 auto;
+  z-index: calc(var(--v3-z-action-log, 25) + 2);
+  display: grid;
+  justify-items: center;
+  pointer-events: none;
 }
-.v3-stage-receipts > .fd-beat:not([data-table-beat="event"],[data-table-beat="flip"],[data-table-beat="situation"]) {
+
+.v3-stage-presentation > .fd-beat {
+  position: relative;
+  inset: auto;
+  transform: none;
+  width: max-content;
+  max-width: min(calc(100% - 24px), 48rem);
+  min-height: 46px;
   box-sizing: border-box;
-  height: 27px;
-  padding: 0 4px 0 9px;
-  gap: 8px;
-  font-size: 12px;
-  white-space: nowrap;
-  & .fd-beat-content > div { display: flex; gap: 10px; min-width: 0 }
-  & .fd-beat-content > div > div { overflow: hidden; text-overflow: ellipsis }
-  & button { padding: 2px 6px; font-size: 11px; flex: none }
+  gap: 12px;
+  padding: 7px 12px 7px 16px;
+  font-size: clamp(15px, 1.05vw, 20px);
+}
+
+.v3-stage-presentation > .fd-beat .fd-beat-content {
+  max-width: 100%;
+}
+
+.v3-stage-presentation > .fd-beat .fd-beat-content > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+  min-width: 0;
+}
+
+.v3-stage-presentation > .fd-beat button {
+  flex: none;
+  min-height: 34px;
+  min-width: 52px;
+  padding-inline: 10px;
+  font-size: 14px;
 }
