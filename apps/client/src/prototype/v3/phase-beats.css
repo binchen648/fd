@@ -47,6 +47,8 @@
 }
 
 .v3-stage-presentation > .fd-beat .fd-beat-content {
+  /* Live text is legible on the same first frame as its effect. Card art keeps its own transition. */
+  animation: none;
   max-width: 100%;
 }
 

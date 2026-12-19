@@ -134,7 +134,9 @@ export function V3UnifiedSkillGrid({
   playDiagnosticsByCardId,
   projectedPlayDiagnostics = EMPTY_PLAY_DIAGNOSTICS,
   tacticalActivationCardIds,
+  interactionScope,
 }: {
+  interactionScope?: string;
   servantCard?: InspectableCard;
   masterCard?: InspectableCard;
   servantName?: string;
@@ -194,6 +196,19 @@ export function V3UnifiedSkillGrid({
       }
     };
   }, []);
+
+  // A new projection invalidates commands/previews, not the measured card fan.
+  useLayoutEffect(() => {
+    setOpenMenu(null);
+    setHoverPreview(null);
+    isHoverOpenRef.current = false;
+    menuReturn.current = null;
+    latestRequest.current = undefined;
+    if (hoverTimerRef.current !== null) {
+      window.clearTimeout(hoverTimerRef.current);
+      hoverTimerRef.current = null;
+    }
+  }, [interactionScope]);
 
   // Close anchored action menu or preview on Escape / outside pointerdown
   useEffect(() => {

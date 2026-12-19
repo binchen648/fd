@@ -16,8 +16,15 @@ function isContestSealWindow(win: Pick<ClientInteractionWindow,'id'|'controllerI
   return !!viewer && win?.controllerId===viewer && /^chaos-beast-scramble-[1-9][0-9]*$/.test(win.id);
 }
 
+// Only candidates from the server's exact, public event-placement projection carry this marker.
+export function isControllerPublicEventResponse(win: ClientInteractionWindow, viewer?: string) {
+  return win.kind === 'response' && !!viewer && viewer === win.controllerId && !!win.candidates?.length &&
+    win.candidates.every(c => c.kind === 'option' && 'publicEventResponse' in c && c.publicEventResponse === true);
+}
+
 export function interactionTitle(win: ClientInteractionWindow, cards?: Cards, viewer?: string) {
   if (viewer && win.controllerId !== viewer) return '等待其他玩家';
+  if (isControllerPublicEventResponse(win, viewer)) return win.title;
   if (win.sourceCardInstanceId && !interactionFace(cards?.get(win.sourceCardInstanceId), viewer)) {
     return { target: '选择目标', response: '响应窗口', mode: '选择模式', payment: '确认支付', variable: '选择数值' }[win.kind];
   }

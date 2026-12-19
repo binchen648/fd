@@ -29,6 +29,15 @@ export function JournalTicker({match,rows,recentEffects=[],turn,players,location
   const [batch,setBatch]=useState<string[]>([]);
   const head=queue[0];
   const headId=head?.id;
+  const [outcomeBeat,setOutcomeBeat]=useState<PresentationBeat>();
+  const placement=head?.effects.filter(e=>e.event?.kind==='card_play_confirm')??[];
+  const finish=head?.effects.filter(e=>e.event?.kind!=='card_play_confirm')??[];
+  const split=!!head&&head.kind==='action'&&head.title==='出牌'&&!reduceMotion&&speed>0&&
+    placement.length>0&&finish.some(e=>e.event?.kind==='resource_delta'||e.event?.kind==='skill_activate'||e.notice);
+  const placing=split&&outcomeBeat!==head;
+  const placedLabels=placing?placement.flatMap(({event})=>
+    event?.kind==='card_play_confirm'&&!event.isFaceDown&&event.label?['《'+event.label+'》']:[]):[];
+  const narration=placing?(placedLabels.length?placedLabels.join(' · '):'完成出牌'):head?.text;
   const enqueuedThisPaint=useRef(false);
   useLayoutEffect(()=>{
     // Live mode processes each projection only once, after its visual frame is ready.
@@ -79,8 +88,16 @@ export function JournalTicker({match,rows,recentEffects=[],turn,players,location
     }
   },[match,frame]);
   useLayoutEffect(()=>{
-    if(!head)return;
-    if(!reduceMotion && speed>0)handlers.current.onPlay?.(head.effects.flatMap(e=>e.event?[e.event]:[]),head.effects,head);
+    if(!head||reduceMotion||speed<=0)return;
+    const play=(effects:readonly PresentationEffect[]) =>
+      handlers.current.onPlay?.(effects.flatMap(e=>e.event?[e.event]:[]),effects,head);
+    if(!split){play(head.effects);return;}
+    play(placement);
+    const timer=window.setTimeout(()=>{
+      setOutcomeBeat(head);
+      play(finish);
+    },600/speed);
+    return ()=>window.clearTimeout(timer);
   },[head?.id]);
   useLayoutEffect(()=>{
     if(!head && !enqueuedThisPaint.current && (frame===undefined || frame?.match===match)){
@@ -111,18 +128,18 @@ export function JournalTicker({match,rows,recentEffects=[],turn,players,location
     nodes.forEach(el=>el.classList.add('fd-beat-lit'));
     return ()=>nodes.forEach(el=>el.classList.remove('fd-beat-lit'));
   },[head,speed,reduceMotion]);
-  const text=head ? head.title+' · '+head.text : (!players||!speed) ?
+  const text=head ? [head.title,narration].filter(Boolean).join(' · ') : (!players||!speed) ?
     journalSpeech(rows.filter(row=>row.receiptId && batch.includes(row.receiptId))) : '';
   const status=<span role="status" aria-live="polite" aria-atomic="true" aria-label="行动与结算播报"
       style={{minWidth:0,maxWidth:'27vw',overflow:'hidden',whiteSpace:'nowrap',textOverflow:'ellipsis',fontSize:12,color:'#f5e4ba'}}
       title={[stagedTurn,text].filter(Boolean).join(' ｜ ')}>
       {stagedTurn}<span className={players&&speed?'fd-beat-reader':undefined}>{text}</span>
     </span>;
-  const cue=head&&speed>0&&<aside data-table-beat={head.kind} data-static={!!reduceMotion}
+  const cue=head&&speed>0&&(text||head.art)&&<aside data-table-beat={head.kind} data-static={!!reduceMotion}
       className="fd-beat" aria-label="结算演出">
       <div key={head.id} className="fd-beat-content" aria-hidden="true">
         {head.art&&<img src={head.art} alt=""/>}
-        <div><strong>{head.title}</strong><div>{head.text}</div></div>
+        <div>{head.title&&<strong>{head.title}</strong>}{narration&&<div>{narration}</div>}</div>
       </div>
       <button type="button" onClick={skip} aria-label="跳过结算演出">跳过{queue.length>1?' · '+queue.length:''}</button>
     </aside>;

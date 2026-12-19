@@ -12,6 +12,7 @@ import { neutralEventLocksMovement, neutralEventOmitsTerrainPower, neutralEventT
 import { movementLocks } from '../ability/movement-locks';
 import { normalMovementDenial } from '../ability/interpreter';
 import { groupedAt } from '../ability/moon-merge';
+import { projectAbilityFieldPower } from '../core/combat-resolver';
 import { moonEventEffectLocation } from '../ability/moon-event-locality';
 import { effectiveEventPlacementVp } from '../ability/event-challenge';
 import { activeExactEvents, LAST_LAUGH, isActiveExactEvent } from '../ability/event-reward-routing';
@@ -42,6 +43,8 @@ interface BoardLocation {
   deploymentLimit?: number;
   workshop?: { printed: number[]; residents: WorkshopResident[] };
   terrain?: TerrainSlot[];
+  /** Separate-field total only. A shared battlefield has a single total on the body. */
+  phantomPowerByPlayerId?: Record<string, number>;
   printedVp?: NonNullable<LocationDefinition['vpRewardRules']>;
   /** Public contributions only, not an award or a promise of final VP. */
   effects: PublicEffect[];
@@ -173,6 +176,15 @@ export function projectBoardLocations(s: GameState, view: AbilityPlayerView, vie
     if (!row.closed) {
       const applicable=sources.filter(source=>groupedAt(s,source.battlefieldId,id) && !closed.includes(source.battlefieldId));
       if (applicable.length) row.eventSources=applicable;
+    }
+    // Both the presence and its owner's live power must already be visible to this viewer.
+    const presences = view.extraPlayerPresences?.filter(p => p.locationId === id &&
+      view.battlePowerBreakdownsByPlayer?.[p.playerId] &&
+      !!view.players.find(owner => owner.id === p.playerId)?.locationId &&
+      !groupedAt(s, s.players.find(owner => owner.id === p.playerId)?.locationId, id));
+    if (presences?.length) {
+      const totals = projectAbilityFieldPower(s, id, presences.map(p => p.playerId));
+      if (totals.size) row.phantomPowerByPlayerId = Object.fromEntries(totals);
     }
     result[id] = row;
     const limit = mode?.deploymentLimitOnly?.[id];

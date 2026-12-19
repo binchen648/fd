@@ -1,3 +1,4 @@
+import { genericRulerSealInspection } from './ruler-seal-inspection';
 import { publicMasterRules } from './public-master-rules';
 import { attackIds, cardKeywords } from './table-projection';
 import { projectCurrentBoardEvents } from './current-event-placements';
@@ -152,6 +153,7 @@ function inspectableFromProjection(card: NonNullable<MatchRoomProjection['match'
     ...(card.residual ? { residual: card.residual } : {}),
     ...(card.removedForCounterKey ? { removedForCounterKey: card.removedForCounterKey } : {}),
     ...(temporary ? inspectableTemporaryAttack(temporary) : {}),
+    ...genericRulerSealInspection(card,viewerId),
   };
 }
 

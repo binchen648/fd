@@ -8,6 +8,7 @@ import {
 import type { GameState } from '../schema/game';
 type LocationId = Parameters<typeof getLocationById>[2];
 import { presentInExactField } from './alice-play-and-loss';
+import { currentAmakusaRole } from './amakusa-linked-copy';
 import { brynBond } from './brynhildr-bond';
 import { immuneToEffectDefeat } from './effect-defeat';
 import { hasLiveFaceUpCardsPerRoundLimit } from './face-up-cards-per-round';
@@ -220,6 +221,16 @@ export function projectPlayerActiveEffects(
     seen.add(token.id);
     tokens.push(token);
   };
+
+  const amakusaRole = currentAmakusaRole(s,playerId);
+  if (amakusaRole) push({
+    id: 'amakusa.role.' + amakusaRole,
+    labelZh: amakusaRole === 'leader' ? '红队领袖' : '神仆',
+    stacks: 1,
+    tone: 'neutral',
+    visibility: 'public',
+    cleanup: 'manual',
+  });
 
   const ongoing = hooks.liveOngoing(s);
   const currentRound = s.round.roundNumber;

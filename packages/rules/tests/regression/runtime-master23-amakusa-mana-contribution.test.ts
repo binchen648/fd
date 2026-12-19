@@ -64,6 +64,11 @@ async function fixture(responseFixture=false){
 }
 
 const payId='amakusa-borrow-mana-payment';
+function acceptEntry(session:Awaited<ReturnType<typeof fixture>>['session'],memberId:string){
+  const offer=session.state.abilityRuntime!.pendingDecision!;
+  expect(offer.target.id).toBe('amakusa-entry-confirm');
+  expect(session.dispatchPlayerAction(memberId,{type:'choose_target',decisionId:offer.id,selectedIds:['amakusa-entry-pay']}).ok).toBe(true);
+}
 const paid=(s:Awaited<ReturnType<typeof fixture>>['s'])=>s.abilityRuntime!.events.filter(e=>e.type==='amakusa_mana_contributed');
 function balance(s:Awaited<ReturnType<typeof fixture>>['s'],id:string){return s.players.find(p=>p.id===id)!.mana;}
 
@@ -72,8 +77,10 @@ it('offers a private movement payment, restores it signed, and debits the leader
   get(member.id).mana=1;get(leader.id).mana=3;setSeals(2);
   const offered=session.dispatchPlayerAction(member.id,{type:'normal_move',locationId:'shinto'});
   expect(offered.ok,JSON.stringify(offered.rejection)).toBe(true);
+  acceptEntry(session,member.id);
   const pending=s.abilityRuntime!.pendingDecision!;
   expect(pending.target.id).toBe(payId);
+  expect(get(member.id)).toMatchObject({locationId:'miyama_town',commandSpells:2});
   expect(balance(s,member.id)).toBe(1);expect(balance(s,leader.id)).toBe(3);expect(paid(s)).toHaveLength(0);
   const saved=session.serializeSession();expect(saved.deferredRuntimeStateSeal?.mac).toEqual(expect.any(String));
   const restored=rt.restoreMatchSession(saved,auth);
@@ -92,19 +99,23 @@ it('offers a private movement payment, restores it signed, and debits the leader
 });
 
 it('refusing or cancelling a move does not spend or consume the round allowance',async()=>{
-  const {session,s,member,leader,get}=await fixture();
-  get(member.id).mana=4;get(leader.id).mana=3;
+  const {session,s,member,leader,get,setSeals}=await fixture();
+  get(member.id).mana=4;get(leader.id).mana=3;setSeals(2);
   const move={type:'normal_move' as const,locationId:'shinto'};
   expect(session.dispatchPlayerAction(member.id,move).ok).toBe(true);
+  acceptEntry(session,member.id);
   const p=s.abilityRuntime!.pendingDecision!;
   const cmd={type:'choose_target' as const,decisionId:p.id,selectedIds:['amakusa-cancel-payment']};
   expect(session.dispatchPlayerAction(member.id,cmd).ok).toBe(true);
   expect(get(member.id).locationId).toBe('miyama_town');expect(paid(s)).toHaveLength(0);
+  expect(get(member.id)).toMatchObject({commandSpells:2});
   expect(session.dispatchPlayerAction(member.id,move).ok).toBe(true);
+  acceptEntry(session,member.id);
   const next=s.abilityRuntime!.pendingDecision!;
   expect(session.dispatchPlayerAction(member.id,{type:'choose_target',decisionId:next.id,selectedIds:['amakusa-pay-own-mana']}).ok).toBe(true);
   expect(balance(s,leader.id)).toBe(3);
   expect(balance(s,member.id)).toBe(2);expect(paid(s)).toHaveLength(0);
+  expect(get(member.id)).toMatchObject({locationId:'shinto',commandSpells:1});
 });
 
 it('charges exactly one point across a real attack batch and does not offer a second loan in that round',async()=>{

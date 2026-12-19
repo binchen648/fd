@@ -890,6 +890,24 @@ describe('P0-A · live table guard and face selection', () => {
     return { ...table, client, send, project, reject };
   }
 
+  it('renders the phantom field total, not terrain or the owner total, on the live remote tabletop', () => {
+    const {view,match}=roomAndView();
+    const me=view.viewer.playerId!;
+    match.view.players.find(p=>p.id===me)!.locationId='miyama_town';
+    match.view.players.find(p=>p.id===me)!.totalPower=17;
+    match.view.extraPlayerPresences=[{kind:'alice_phantom',playerId:me,locationId:'shinto'}];
+    const board=match.view.boardLocations!.shinto!;
+    board.phantomPowerByPlayerId={[me]:0};
+    const {container,project}=renderRemote(view);
+    const badge=()=>container.querySelector('.v3-alice-phantom-badge')!;
+    expect(badge()).toHaveTextContent('合计威力 0');
+    expect(badge()).not.toHaveTextContent('17');
+    const next=structuredClone(view);
+    delete next.match!.view.boardLocations!.shinto!.phantomPowerByPlayerId;
+    project(next);
+    expect(badge()).not.toHaveTextContent('合计威力');
+  });
+
   function choose(view: ReturnType<typeof roomAndView>['view'], id: string, kind: 'target' | 'mode' | 'variable' | 'payment' = 'target') {
     const next = structuredClone(view);
     const match = next.match!;
@@ -905,6 +923,39 @@ describe('P0-A · live table guard and face selection', () => {
     }];
     return next;
   }
+
+  it('retains the skill fan across revisions while invalidating its old action menu, and remounts on viewer change', () => {
+    const { view, match } = roomAndView();
+    const id = match.view.cards.find(c => c.zone === 'skill' && c.ownerPlayerId === view.viewer.playerId)!.instanceId;
+    match.view.legalActions = [
+      { type: 'stage_attack_card', cardInstanceId: id },
+      { type: 'stage_attack_card', cardInstanceId: id, faceDown: true },
+    ];
+    const { container, project, send, client } = renderRemote(view);
+    const fan = () => container.querySelector('[data-f05d-skill-grid]')!;
+    const card = () => container.querySelector(`[data-f05d-skill-card="${id}"]`)!;
+    const firstFan = fan(), firstCard = card();
+    expect(firstCard).toBeInTheDocument();
+    fireEvent.click(firstCard.querySelector('[data-f05d-menu-trigger]')!);
+    const oldMenu = screen.getByRole('menu');
+    const staleButton = oldMenu.querySelector('button')!;
+    const next = structuredClone(view);
+    next.match!.view.revision++;
+    project(next);
+    expect(fan() === firstFan).toBe(true);
+    expect(card() === firstCard).toBe(true);
+    expect(oldMenu).not.toBeInTheDocument();
+    fireEvent.click(staleButton);
+    expect(send).not.toHaveBeenCalled();
+    vi.spyOn(client, 'connectionGeneration', 'get').mockReturnValue(10);
+    project(structuredClone(next));
+    expect(fan() === firstFan).toBe(false);
+    const afterReconnect = fan();
+    const other = structuredClone(next);
+    other.viewer.clientId = 'other-client';
+    project(other);
+    expect(fan() === afterReconnect).toBe(false);
+  });
 
   it('interrupts the log once for a chain of owned decisions, guards pending submission and restores the log after feedback', () => {
     vi.useFakeTimers();

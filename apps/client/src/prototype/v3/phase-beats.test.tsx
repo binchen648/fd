@@ -251,6 +251,38 @@ it('coalesces ordinary AI/action backlog, while leaving each committed winner vi
 });
 
 
+it('lands confirmed play before its result within one beat, and skips an unplayed result',()=>{
+  vi.useFakeTimers();
+  const before=snap([bas],1);
+  const action=log(2,'dispatch_ok',{},'action');
+  const after=snap([bas,action],2);
+  const next=snap([bas,action,log(3,'dispatch_ok',{},'action')],3);
+  const play=vi.fn(), stop=vi.fn();
+  const r={left:0,top:0,width:10,height:10};
+  const view=(match:MatchClientState)=><JournalTicker {...ctx} rows={match===before?[]:[
+    {id:'play',receiptId:match===next?'log:3':action.id,type:'play_public',message:'打出攻击',actorPlayerId:'p2'},
+    {id:'mana',receiptId:match===next?'log:3':action.id,type:'resource',message:'魔力 +4',actorPlayerId:'p2'},
+  ]} match={match} onPlay={play} onStop={stop} frame={{match,effects:match===before?[]:[
+    {receiptId:match===next?'log:3':action.id,event:{kind:'card_play_confirm',eventId:'flight',fromRect:r,toRect:r,isFaceDown:false}},
+    {receiptId:match===next?'log:3':action.id,event:{kind:'resource_delta',eventId:'result',resource:'MANA',playerId:'p2',prevValue:3,nextValue:7,targetRect:r}},
+  ]}}/>;
+  const ui=render(view(before)); ui.rerender(view(after));
+  expect(play.mock.calls[0]?.[0].map((event:{eventId:string})=>event.eventId)).toEqual(['flight']);
+  expect(beat()?.textContent).not.toContain('魔力 +4');
+  act(()=>vi.advanceTimersByTime(599));
+  expect(play).toHaveBeenCalledTimes(1);
+  act(()=>vi.advanceTimersByTime(1));
+  expect(play.mock.calls[1]?.[0].map((event:{eventId:string})=>event.eventId)).toEqual(['result']);
+  expect(beat()?.textContent).toContain('魔力 +4');
+  act(()=>vi.advanceTimersByTime(900));
+  expect(beat()).toBeNull();
+  ui.rerender(view(next));
+  fireEvent.click(ui.getByRole('button',{name:'跳过结算演出'}));
+  act(()=>vi.advanceTimersByTime(1500));
+  expect(stop).toHaveBeenCalled();
+  expect(play).toHaveBeenCalledTimes(3);
+});
+
 it('does not collapse actual ability and resource receipts when an ordinary backlog is full',()=>{
   vi.useFakeTimers();
   const before=snap([bas],1);
@@ -288,4 +320,25 @@ it('binds the location flight to the new receipt, excluding stale, private and u
   const ui=render(view(snap([bas],1)));
   ui.rerender(view(snap([bas,old,paid],2)));
   expect(play).toHaveBeenCalledWith([], [{receiptId:paid.id,reward:{place:'shinto',id:'p1',amount:3}}], expect.anything());
+});
+
+it('plays unlabeled effects without a placeholder banner and keeps the next receipt skippable',()=>{
+  vi.useFakeTimers();
+  const play=vi.fn(), stop=vi.fn();
+  const before=snap([bas],1), after=snap([bas],2);
+  const view=(match:MatchClientState)=><JournalTicker {...ctx} rows={[]} match={match} onPlay={play} onStop={stop}
+    frame={{match,effects:match===after?[
+      {event:{kind:'moon_cell_state',eventId:'unlabeled',active:true,side:'FRONT'}},
+      {event:{kind:'resource_delta',eventId:'mana',resource:'MANA',playerId:'p1',prevValue:3,nextValue:4,targetRect:{left:0,top:0,width:10,height:10}}},
+    ]:[]}}/>;
+  const ui=render(view(before));
+  ui.rerender(view(after));
+  expect(play.mock.calls[0]?.[0][0]).toMatchObject({eventId:'unlabeled'});
+  expect(beat()).toBeNull();
+  act(()=>vi.advanceTimersByTime(1500));
+  expect(beat()?.textContent).toContain('魔力 +1');
+  expect(beat()?.textContent).not.toContain('对局演出');
+  fireEvent.click(ui.getByRole('button',{name:'跳过结算演出'}));
+  expect(stop).toHaveBeenCalled();
+  expect(beat()).toBeNull();
 });

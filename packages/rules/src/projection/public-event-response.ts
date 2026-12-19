@@ -1,0 +1,43 @@
+import type { AbilityPlayerView, ResponseWindow } from '../ability/types';
+import type { GameState } from '../schema/game';
+import type { LocationId } from '../schema/location';
+import { activeExactEvents, ANGEL_GRANT, ANGEL_HEART, CORE_INTRUSION, CORE_RETAIN, LAST_LAUGH, LAST_REWARD, LAST_SHUFFLE, LAST_DISCARD, BLUE_MAGIC, BLUE_MAGIC_REWARD } from '../ability/event-reward-routing';
+import { publicEventSource } from './public-event-source';
+
+const windows = new Map([
+  [ANGEL_GRANT, [ANGEL_HEART, '选择获得裁决者令咒的败者']],
+  [CORE_RETAIN, [CORE_INTRUSION, '选择获得残留的基础攻击']],
+  [LAST_REWARD, [LAST_LAUGH, '选择事件牌去向']],
+  [BLUE_MAGIC_REWARD, [BLUE_MAGIC, '战斗胜利奖励']],
+] as const);
+
+export function projectPublicEventResponse(s:GameState, view:AbilityPlayerView, viewer:string, w?:ResponseWindow) {
+  if (!w || w.controllerId!==viewer || w.kind!=='response' || view.responseWindow?.id!==w.id || !w.event.battlefieldId) return;
+  const spec=windows.get(w.opens);
+  if (!spec) return;
+  const source=w.opens===BLUE_MAGIC_REWARD ? w.choices[0]?.cardInstanceId : w.event.sourceCardId;
+  const p=activeExactEvents(s,w.event.battlefieldId as LocationId,spec[0]).find(p=>p.ruleInstanceId===source);
+  const name=p && publicEventSource(s,p)?.name;
+  if (!name) return;
+  const candidates=view.legalActions.flatMap(a=>{
+    if (a.type!=='resolve_response' || a.windowId!==w.id ||
+        !w.choices.some(c=>c.controllerId===viewer && c.abilityId===a.abilityId && c.cardInstanceId===a.cardInstanceId)) return [];
+    let label:string|undefined;
+    if(w.opens===ANGEL_GRANT && a.abilityId===ANGEL_GRANT){
+      const seat=view.players.find(p=>p.id===a.cardInstanceId)?.seat;
+      if(seat!==undefined)label='向 '+seat+' 号玩家发放裁决者令咒';
+    } else if(w.opens===CORE_RETAIN && a.abilityId===CORE_RETAIN){
+      const c=view.cards.find(c=>c.instanceId===a.cardInstanceId && (c.controllerPlayerId??c.ownerPlayerId)===viewer && c.zone==='attack_area' && !c.faceDown);
+      const face=c?.definitionId && s.abilityRuntime?.pack.cards[c.definitionId];
+      if(face && face.cardType==='basic_attack')label='令《'+(c?.effectiveName??face.name)+'》获得残留';
+    } else if(w.opens===LAST_REWARD && a.cardInstanceId===source){
+      if(a.abilityId===LAST_SHUFFLE)label='洗回事件牌库';
+      if(a.abilityId===LAST_DISCARD)label='弃置此事件牌';
+    } else if(w.opens===BLUE_MAGIC_REWARD && a.abilityId===BLUE_MAGIC_REWARD && a.cardInstanceId===source){
+      label='魔力上限 +4，恢复 4 魔力';
+    }
+    return label?[{id:a.cardInstanceId+':'+a.abilityId,kind:'option' as const,label,publicEventResponse:true as const}]:[];
+  });
+  if(!candidates.length)return;
+  return {title:'《'+name+'》：'+spec[1],candidates};
+}

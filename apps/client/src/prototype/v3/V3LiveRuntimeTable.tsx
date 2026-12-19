@@ -4,7 +4,7 @@ import { modifierLabel } from './effect-labels';
 import { BroadcastStrip, settlementText } from './BroadcastStrip';
 import { useJournalHistory } from './f06a/useJournalHistory';
 import { JournalTicker } from './f06a/JournalTicker';
-import type {PresentationEffect, PresentationFrame} from './presentation-queue';
+import {presentedResourceCues, type PresentationEffect, type PresentationFrame} from './presentation-queue';
 import { journalAwards, journalTurn } from './f06a/journal-receipts';
 import {BoardSlots,linkSeat,BoardTravel,rewardFlight,locationAwards,describeDeployment,type BoardPlaces} from './BoardSlots';
 import { menuKey, tabKey, TableDialog, useSystemReducedMotion } from './TableAccess';
@@ -53,7 +53,7 @@ import { TableVisualStream, visibleTerminals, isTerminal, type TerminalReceipt }
 import { TableEffectCues, confirmedEffect } from './TableEffectCues';
 import { TableOutcomes, TableChain, tableWaitLabel } from './TableChain';
 import { TablePower, TableSound } from './TableFeedback';
-import { V3RollingNumber } from './vfx/V3RollingNumber';
+import { V3PresentedResourceNumber } from './vfx/V3RollingNumber';
 import './v3-tokens.css';
 import './v3-table.css';
 import './f05b/v3-f05b.css';
@@ -670,6 +670,7 @@ export function V3LiveRuntimeTable({
     setTraceHighlight(null);
   }, [panelScope]);
   const [playedCues,setPlayedCues]=useState<{scope:string; effects:readonly PresentationEffect[]}>();
+  const playedEffects=playedCues?.scope===visualScope ? playedCues.effects : [];
   const playedSources=playedCues?.scope===visualScope ? playedCues.effects.flatMap(e=>e.source?[e.source]:[]) : [];
   const outcomes = visibleTerminals(receipt, visualScope, fixture?.latestVisualEventSeq);
   useEffect(() => {
@@ -2273,8 +2274,8 @@ export function V3LiveRuntimeTable({
                     )}
                   </div>
                   <div className="v3-opp-capsule__mana-row">
-                    <span className="v3-opp-capsule__vp-inline" title="战果">战果 <V3RollingNumber value={p.vp} /></span>
-                    <span className="v3-opp-capsule__mana-num" title="魔力">✦ <V3RollingNumber value={p.mana} /></span>
+                    <span className="v3-opp-capsule__vp-inline" title="战果">战果 <V3PresentedResourceNumber value={p.vp} cue={presentedResourceCues(playedEffects,p.id).VP} /></span>
+                    <span className="v3-opp-capsule__mana-num" title="魔力">✦ <V3PresentedResourceNumber value={p.mana} cue={presentedResourceCues(playedEffects,p.id).MANA} /></span>
                   </div>
                   <div className="v3-opp-capsule__seals" title={`令咒 ${p.commandSpells}`}>
                     {Array.from({ length: 3 }, (_, idx) => (
@@ -2395,7 +2396,7 @@ export function V3LiveRuntimeTable({
             onFinalPresentation={mode => setGrailStage(mode === 'play' ? 'waiting' : 'closed')}
             onPriorityPresented={id=>setPresentedPriority(prev=>prev?.scope===visualScope && prev.id===id ? prev : {scope:visualScope,id})}
             onPlay={(events,effects)=>{
-              vfxDispatcher.dispatchBatch(events);
+              vfxDispatcher.dispatchBatch(events, 1.3);
               setPlayedCues({scope:visualScope,effects});
               const notice=(slot:'vp'|'shield'|'defeat')=>effects.flatMap(e=>e.notice?.slot===slot?[e.notice.text]:[]).join(' · ') || null;
               setVpNoticeBanner(notice('vp'));
@@ -2638,9 +2639,11 @@ export function V3LiveRuntimeTable({
                     deploy={offer?.type==='deploy_player'} {...(quote?{quote}:{})} sourceNames={sources}/>
                   {projection.match?.view.extraPlayerPresences?.filter(p => p.locationId === loc.id).map(p => {
                     const owner = playersById.get(p.playerId);
+                    const power = board?.phantomPowerByPlayerId?.[p.playerId];
                     return <span className="v3-alice-phantom-badge" key={p.playerId}
-                      aria-label={owner ? 'P' + owner.seat + ' '+ '\u5e7b\u5f71\u7231\u4e3d\u4e1d' : '\u5e7b\u5f71\u7231\u4e3d\u4e1d'}>
+                      aria-label={[(owner ? 'P' + owner.seat + ' ' : '') + '幻影爱丽丝', power === undefined ? undefined : '合计威力 ' + power].filter(Boolean).join(' · ')}>
                       {owner ? 'P' + owner.seat + ' ' : ''}{'\u5e7b\u5f71\u7231\u4e3d\u4e1d'}
+                      {power !== undefined && <strong> · 合计威力 {power}</strong>}
                     </span>;
                   })}
 
@@ -3002,6 +3005,7 @@ export function V3LiveRuntimeTable({
                 masterName={selfPlayer.masterName}
                 masterImageUrl={selfPlayer.masterImageUrl}
                 mana={selfPlayer.mana}
+                presentedResources={presentedResourceCues(playedEffects,selfPlayer.id)}
                 commandSpells={selfPlayer.commandSpells}
                 {...(projection.match?.view.contestSeals ? { contestSeals:projection.match.view.contestSeals } : {})}
                 vp={selfPlayer.vp}
@@ -3230,7 +3234,8 @@ export function V3LiveRuntimeTable({
               </div>
 
               <V3UnifiedSkillGrid
-                key={interactionScope}
+                key={panelScope}
+                interactionScope={interactionScope}
                 servantCard={Array.from(vm.cardsById.values()).find(
                   (c) => c.cardType === '从者牌库说明' && c.instanceId.startsWith(`self-${selfPlayer.id}-`),
                 )}

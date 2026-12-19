@@ -10146,7 +10146,7 @@
       "relatedEventSetIds": [
         "event-set.midsummer"
       ],
-      "printedText": "此战场的胜者令一名此战场的战败者获得一枚【裁决者令咒】。只有该战败者能使用此【裁决者令咒】。",
+      "printedText": "此战场的胜者令一名此战场的战败者获得一枚【裁决者令咒】。只有该胜者能使用此【裁决者令咒】。",
       "capability": {
         "status": "FULL"
       },
@@ -103820,11 +103820,11 @@
       "master.alice": "master.alice.command-spell",
       "master.sion": "master.sion.command-spell"
     },
-    "definitionHash": "d5a04af7a4e657f2e281539eb7bfbdaa25acd498429a71d8e6c394a0372d636f",
+    "definitionHash": "931dcdba3a475de39860e7597dd23bcaf67fdc7fbb49714acb067cae8fd74c0f",
     "contentIdentity": {
       "packId": "fd-playtest-v1",
       "version": 1,
-      "definitionHash": "d5a04af7a4e657f2e281539eb7bfbdaa25acd498429a71d8e6c394a0372d636f"
+      "definitionHash": "931dcdba3a475de39860e7597dd23bcaf67fdc7fbb49714acb067cae8fd74c0f"
     },
     "sourceMap": {
       "master.kayneth.skill.double-master": {

@@ -83,6 +83,8 @@ describe('房间准备：事件牌池', () => {
     start.mockRestore();
     if (!(lobby instanceof MatchRoom)) throw new Error('Expected the real solo lobby room');
     expect(await screen.findByLabelText('抽取御主界面')).toBeInTheDocument();
+    expect(screen.getByText('选人不限时')).toBeInTheDocument();
+    expect(screen.queryByLabelText('选人剩余倒计时')).toBeNull();
     expect(screen.queryByRole('region',{name:'事件牌池'})).toBeNull();
     fireEvent.click(within(screen.getByRole('radiogroup',{name:'御主候选卡'})).getAllByRole('radio')[0]!);
     fireEvent.click(screen.getByRole('button',{name:/锁定御主.*抽取从者/}));

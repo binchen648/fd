@@ -1,14 +1,16 @@
 import { expect, it } from 'vitest';
 import type { AlicePhantom } from '../../src/ability/alice-play-and-loss';
+import { playAbilityCardBatch } from '../../src/ability/interpreter';
 import { projectAbilityFieldPower } from '../../src/core/combat-resolver';
 import { currentDeploymentBonus } from '../../src/core/terrain-advantage';
 import { restoreMatchSession } from '../../src/match-session';
 import type { LocationId } from '../../src/schema/location';
-import { activate, choose, createPostOpeningSession, humans, referenceSevenMasters } from '../acceptance/seven-roster-test-helpers';
+import { activate, choose, createPostOpeningSession, humans, referenceSevenMasters, referenceSevenServants } from '../acceptance/seven-roster-test-helpers';
 
-function table(place: LocationId, alternate?: number[]) {
+function table(place: LocationId, alternate?: number[], rival?: string) {
   const session = createPostOpeningSession({ seed: 20260904, humanPlayerIds: humans,
     startingMasterIds: ['master.alice', ...referenceSevenMasters.slice(1)], preserveRosterOrder: true,
+    ...(rival ? { startingServantIds: [referenceSevenServants[0],rival,...referenceSevenServants.slice(2)] } : {}),
     persistenceSecret: 'same-terrain-proof-only', persistenceScope: 'alice-terrain-test',
   });
   const { state } = session;
@@ -153,4 +155,88 @@ it('counts Alice once with both tokens on the secondary physical field in a merg
     moonMerge:{round:state.round.roundNumber,other:'miyama_town',source:'event'},
   });
   expect([...projectAbilityFieldPower(state, 'miyama_town', ['p1'])]).toEqual([['p1',4]]);
+});
+
+it('publishes only the separate phantom field total after regular play; preserves zero and signed recovery', () => {
+  const { session, state, source, mode } = table('shinto', [0, 0]);
+  expect(session.dispatchPlayerCommand('p1', { type: 'deploy_player', locationId: 'miyama_town' }).ok).toBe(true);
+  state.round.prioritySeat = 1;
+  activate(session, 'p1', source.instanceId, 'alice.s1.deploy');
+  choose(session, 'p1', ['shinto']);
+  state.round.activePhase = 'action';
+  const viewers = ['p1','p2','spectator:test'];
+  const totals = (m: typeof session, id: string) => {
+    const v = m.projectToClientState(id).view;
+    return [v.players.find(p => p.id === 'p1')?.totalPower, v.boardLocations?.shinto?.phantomPowerByPlayerId];
+  };
+  for (const id of viewers) expect(totals(session,id)).toEqual([undefined,undefined]);
+  Object.assign((state as typeof state & {modeState:typeof mode}).modeState,{actionTurns:{version:1,round:state.round.roundNumber,byPlayer:{p1:{movement:'skipped',regularPlay:'complete'}}}});
+  for (const id of viewers) expect(totals(session,id)).toEqual([3,{p1:0}]);
+  const attack = state.cards.find(c => c.ownerPlayerId === 'p1' && c.definitionId === 'card.carda1')!;
+  attack.zone = 'attack_area'; attack.visibility = {scope:'public'};
+  state.abilityRuntime!.cardState[attack.instanceId] = {active:true,faceDown:false,playedRound:state.round.roundNumber};
+  state.round.activePhase = 'battle';
+  const restored = restoreMatchSession(session.serializeSession(), {
+    persistenceSecret:'same-terrain-proof-only', persistenceScope:'alice-terrain-test',
+  });
+  for (const id of viewers) {
+    expect(totals(session,id)).toEqual([5,{p1:2}]);
+    expect(totals(restored,id)).toEqual(totals(session,id));
+  }
+  // Losing permission to see the presence also removes the derived field.
+  state.cards.find(c=>c.instanceId===source.instanceId)!.visibility = {scope:'owner_only',ownerPlayerId:'p1'};
+  for (const id of ['p2','spectator:test']) {
+    const v = session.projectToClientState(id).view;
+    expect(v.extraPlayerPresences).toBeUndefined();
+    expect(v.boardLocations?.shinto?.phantomPowerByPlayerId).toBeUndefined();
+  }
+},15000);
+
+it('only publishes one complete total when both presences share a physical or merged battlefield', () => {
+  const {session,state,mode}=occupy('miyama_town',true);
+  for(const id of ['p1','p2','spectator:test']){
+    const v=session.projectToClientState(id).view;
+    expect(v.players.find(p=>p.id==='p1')?.totalPower).toBe(3);
+    expect(v.boardLocations?.miyama_town?.phantomPowerByPlayerId).toBeUndefined();
+  }
+  state.locationConfig.enabledLocationIds.push('moon_holy_grail');
+  const liveMode=(state as typeof state & {modeState:typeof mode}).modeState;
+  liveMode.alicePhantoms.p1!.location='moon_holy_grail';
+  Object.assign(liveMode,{moonMerge:{round:state.round.roundNumber,other:'miyama_town',source:'event'},
+    terrainBonuses:[{playerId:'p1',locationId:'moon_holy_grail',layer:'final',bonus:4}]});
+  for(const id of ['p1','p2','spectator:test']){
+    const v=session.projectToClientState(id).view;
+    expect(v.players.find(p=>p.id==='p1')?.totalPower).toBe(projectAbilityFieldPower(state,'miyama_town',['p1']).get('p1'));
+    expect(v.boardLocations?.moon_holy_grail?.phantomPowerByPlayerId).toBeUndefined();
+  }
+});
+
+it('does not evaluate a different player awaiting a stored X when reading the phantom field total', () => {
+  const {session,state,source}=table('shinto',undefined,'servant.tristan');
+  expect(session.dispatchPlayerCommand('p1',{type:'deploy_player',locationId:'miyama_town'}).ok).toBe(true);
+  state.round.prioritySeat=1;
+  activate(session,'p1',source.instanceId,'alice.s1.deploy');
+  choose(session,'p1',['shinto']);
+  state.round.activePhase='action';
+  state.players[1]!.locationId='shinto';
+  state.round.prioritySeat=state.players[1]!.seat;
+  Object.assign((state as typeof state & {modeState:Record<string,unknown>}).modeState,
+    {actionTurns:{version:1,round:state.round.roundNumber,byPlayer:{p1:{movement:'skipped',regularPlay:'complete'}}}});
+  const other=state.cards.find(c=>c.ownerPlayerId==='p2' && c.zone==='hand')!;
+  other.zone='discard'; other.visibility={scope:'public'};
+  const tristan=state.cards.find(c=>c.ownerPlayerId==='p2' && c.definitionId==='servant.tristan.skill.sc-tristan-2')!;
+  expect(tristan.zone).toBe('skill');
+  expect(session.dispatchPlayerAction('p2',{type:'skip_normal_move'}).ok).toBe(true);
+  const supplement=session.getPlayerView('p2').legalActions.find(a=>a.type==='stage_attack_card' && a.faceDown===true && a.cardInstanceId!==tristan.instanceId);
+  if(!supplement || supplement.type!=='stage_attack_card')throw new Error('missing formal face-down supplement');
+  playAbilityCardBatch(state,'p2',[{cardInstanceId:tristan.instanceId,faceDown:false},
+    {cardInstanceId:supplement.cardInstanceId,faceDown:true}]);
+  expect(state.abilityRuntime!.pendingDecision?.controllerId).toBe('p2');
+  // Tristan's native pending on-play choice owns X. No other viewer or Alice total may force evaluation.
+  expect(()=>projectAbilityFieldPower(state,'shinto',['p2'])).toThrow('Stored card value is unavailable');
+  for(const id of ['p1','p2','spectator:test']){
+    const v=session.projectToClientState(id).view;
+    expect(v.players.find(p=>p.id==='p2')?.totalPower).toBeUndefined();
+    expect(v.boardLocations?.shinto?.phantomPowerByPlayerId).toEqual({p1:3});
+  }
 });

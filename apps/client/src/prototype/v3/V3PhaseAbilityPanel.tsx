@@ -1,5 +1,5 @@
 import './execution-focus.css';
-import { authorizedChoiceAbility, interactionFace, interactionTitle, targetChoiceLabel } from './target-choice-display';
+import { authorizedChoiceAbility, interactionFace, interactionTitle, isControllerPublicEventResponse, targetChoiceLabel } from './target-choice-display';
 import { TacticDetails, TacticLink, tacticGroups, type TacticEntry } from './TableTactics';
 import { commandKey, submitAttrs } from './table-action-owners';
 import { FdImage } from '../../components/FdImage';
@@ -314,7 +314,8 @@ export function V3PhaseAbilityPanel({
       {/* Authoritative Server Interaction Windows (target / payment / response / mode / variable) */}
       {windows.map((win) => {
         const selectedIds = selectedTargetsByWindow[win.id] ?? [];
-        const sourceId = win.sourceCardInstanceId ?? responseSourceCardId;
+        const isPublicEvent = isControllerPublicEventResponse(win, viewerPlayerId);
+        const sourceId = isPublicEvent ? undefined : win.sourceCardInstanceId ?? responseSourceCardId;
         const sourceCard = sourceId ? interactionFace(cardsById.get(sourceId), win.controllerId) : undefined;
         const actions = win.actions.filter(a => owns(a) && a.ownerPlayerId === win.controllerId);
         const choose = actions.find(a => a.backendCommand?.type === 'choose_target');
@@ -421,7 +422,8 @@ export function V3PhaseAbilityPanel({
                 const responseLabel = labels[responseIndex];
                 const ordinal = responses.indexOf(act) + 1;
                 const hidden = concealed || Boolean(sourceId && !sourceCard && !actingId);
-                const label = isChooseTarget && alterEgo ? (selectedIds.length ? '确认属性组合' : '确认移除三项属性')
+                const label = isPublicEvent && responseIndex >= 0 && responseLabel ? responseLabel
+                  : isChooseTarget && alterEgo ? (selectedIds.length ? '确认属性组合' : '确认移除三项属性')
                   : isChooseTarget && minTargets === 0 && !selectedIds.length ? '确认空选'
                   : hidden ? (isChooseTarget ? '确认选择' : cmd?.type === 'decline_this_window' ? '放弃响应'
                     : ordinal ? '响应 · 选项 ' + ordinal : '发动')

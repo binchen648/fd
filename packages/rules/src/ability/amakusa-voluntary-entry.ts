@@ -2,6 +2,30 @@ import type { GameState } from '../schema/game';
 import { getEnabledLocations } from '../core/map-engine';
 import { isClimaxRound } from '../core/rule-overrides';
 import { acceptsAmakusaLinkedShape, isCurrentAmakusaVassal } from './amakusa-linked-copy';
+import type { PendingDecision } from './types';
+export const AMAKUSA_ENTRY_TARGET='amakusa-entry-confirm';
+export const AMAKUSA_ENTRY_PAY='amakusa-entry-pay';
+export const AMAKUSA_ENTRY_DECLINE='amakusa-entry-decline';
+export class AmakusaEntryPrompt extends Error {
+  constructor(readonly quote: AmakusaVoluntaryEntryQuote, readonly subject:string) {
+    super('Choose whether to pay one ordinary command seal to enter Amakusa’s battlefield');
+  }
+}
+
+export function amakusaEntryDecision(s:GameState, quote:AmakusaVoluntaryEntryQuote, suffix:string):PendingDecision {
+  return {id:'amakusa-entry-'+s.abilityRuntime!.revision+'-'+suffix,controllerId:quote.playerId,
+    target:{id:AMAKUSA_ENTRY_TARGET,type:'choice',count:{min:1,max:1},
+      options:[{id:AMAKUSA_ENTRY_PAY,label:'支付 1 枚普通令咒进入'},{id:AMAKUSA_ENTRY_DECLINE,label:'不进入，留在原地'}]},
+    candidates:[AMAKUSA_ENTRY_PAY,AMAKUSA_ENTRY_DECLINE],min:1,max:1,
+    context:{controllerId:quote.leaderId,sourceCardId:quote.sourceId,abilityId:entry,variables:{},selections:{}},remainingEffects:[]};
+}
+
+export function amakusaDeploymentEntryDecision(s:GameState,moverId:string,to:string,terrainBid?:number):PendingDecision|undefined {
+  const quote=quoteAmakusaVoluntaryEntry(s,moverId,to,moverId);
+  if(!quote?.affordable)return undefined;
+  return {...amakusaEntryDecision(s,quote,'deployment'),amakusaDeploymentEntry:{locationId:to,round:s.round.roundNumber,
+    ...(terrainBid!==undefined?{terrainBid}:{})}};
+}
 
 const root='master.amakusa', entry='amakusa.s3.voluntary-entry';
 function seals(p:GameState['players'][number]) {return Number((p as {commandSpells?:number}).commandSpells??3);}
