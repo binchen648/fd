@@ -2907,6 +2907,7 @@ export function V3LiveRuntimeTable({
                     </div>
                   )}
                   <V3PhaseAbilityPanel
+                    choiceResetKey={JSON.stringify([interactionScope,panelScope])}
                     viewerPlayerId={viewer}
                     executionFocus={executing}
                     isSubmitting={isSubmitting}

@@ -234,6 +234,7 @@
       "cardType": "servant_skill",
       "printedText": "【真名解放】\n你拥有的魔力少于8点也可使用此牌。\n行动阶段：将两张你弃牌堆中的基础攻击洗回牌库。\n炼狱－反转/行动阶段：将你弃牌堆的所有牌移除游戏，若你以此法移除了2张及以上的牌，此牌+8威力。",
       "cardFace": {
+        "hasReversalEffect": true,
         "typeLabel": "宝具",
         "attributes": [
           "力量",

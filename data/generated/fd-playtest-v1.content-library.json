@@ -48701,6 +48701,41 @@
         ],
         "abilities": [
           {
+            "id": "servant.hassan.skill.sc-hassan-2.printed-lifetime",
+            "kind": "residual",
+            "printedClause": "残留",
+            "activation": {
+              "trigger": "on_card_played",
+              "opens": "immediate"
+            },
+            "conditions": [],
+            "targets": [],
+            "effects": [],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {
+              "duration": "while_card_active",
+              "cleanup": "when_card_leaves_active_area"
+            },
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": [
+                "adjust-mana",
+                "adjust-victory-points",
+                "move-card",
+                "create-status",
+                "skip-ability"
+              ]
+            }
+          },
+          {
             "id": "servant.hassan.skill.sc-hassan-2.on-play-hide-and-vp",
             "kind": "forced_trigger",
             "printedClause": "打出时：隐藏真名并获得2点战果。",
@@ -49903,6 +49938,41 @@
         ],
         "abilities": [
           {
+            "id": "servant.muramasa.skill.sc-muramasa-3.printed-lifetime",
+            "kind": "residual",
+            "printedClause": "残留",
+            "activation": {
+              "trigger": "on_card_played",
+              "opens": "immediate"
+            },
+            "conditions": [],
+            "targets": [],
+            "effects": [],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {
+              "duration": "while_card_active",
+              "cleanup": "when_card_leaves_active_area"
+            },
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": [
+                "adjust-mana",
+                "adjust-victory-points",
+                "move-card",
+                "create-status",
+                "skip-ability"
+              ]
+            }
+          },
+          {
             "id": "sc-muramasa-3.alter-ego-transform",
             "kind": "optional_trigger",
             "printedClause": "残留：当你将一张牌放置入场时，你可以关闭【他人格】以使其获得其反转效果。若其不含有反转效果，你可以任意令其在打出后获得或失去力量/迅捷/魔术属性来达成任意组合。",
@@ -49955,6 +50025,7 @@
         "name": "试斩",
         "cardType": "servant_skill",
         "cardFace": {
+          "hasReversalEffect": true,
           "typeLabel": "力量",
           "attributes": [
             "力量"
@@ -50634,6 +50705,41 @@
         },
         "playRequirements": [],
         "abilities": [
+          {
+            "id": "card.x-avenger.printed-lifetime",
+            "kind": "residual",
+            "printedClause": "残留",
+            "activation": {
+              "trigger": "on_card_played",
+              "opens": "immediate"
+            },
+            "conditions": [],
+            "targets": [],
+            "effects": [],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {
+              "duration": "while_card_active",
+              "cleanup": "when_card_leaves_active_area"
+            },
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": [
+                "adjust-mana",
+                "adjust-victory-points",
+                "move-card",
+                "create-status",
+                "skip-ability"
+              ]
+            }
+          },
           {
             "id": "avenger.other-attacks-power-plus-1",
             "kind": "passive",
@@ -58068,6 +58174,41 @@
           }
         ],
         "abilities": [
+          {
+            "id": "servant.nursery.skill.sc-nursery-1.printed-lifetime",
+            "kind": "residual",
+            "printedClause": "残留",
+            "activation": {
+              "trigger": "on_card_played",
+              "opens": "immediate"
+            },
+            "conditions": [],
+            "targets": [],
+            "effects": [],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {
+              "duration": "while_card_active",
+              "cleanup": "when_card_leaves_active_area"
+            },
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": [
+                "adjust-mana",
+                "adjust-victory-points",
+                "move-card",
+                "create-status",
+                "skip-ability"
+              ]
+            }
+          },
           {
             "id": "servant.nursery.skill.sc-nursery-1.true-name-release",
             "kind": "declaration_reveal",
@@ -66064,6 +66205,41 @@
           }
         ],
         "abilities": [
+          {
+            "id": "servant.sitonai.skill.sc-sitonai-3.printed-lifetime",
+            "kind": "residual",
+            "printedClause": "残留",
+            "activation": {
+              "trigger": "on_card_played",
+              "opens": "immediate"
+            },
+            "conditions": [],
+            "targets": [],
+            "effects": [],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {
+              "duration": "while_card_active",
+              "cleanup": "when_card_leaves_active_area"
+            },
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": [
+                "adjust-mana",
+                "adjust-victory-points",
+                "move-card",
+                "create-status",
+                "skip-ability"
+              ]
+            }
+          },
           {
             "id": "sc-sitonai-3.alter-ego-transform",
             "kind": "optional_trigger",
@@ -83273,6 +83449,7 @@
         "name": "弁财天五弦琵琶",
         "cardType": "servant_skill",
         "cardFace": {
+          "hasReversalEffect": true,
           "typeLabel": "宝具",
           "attributes": [
             "迅捷",
@@ -83474,6 +83651,7 @@
         "name": "梅尔特病毒",
         "cardType": "servant_skill",
         "cardFace": {
+          "hasReversalEffect": true,
           "attributes": [
             "魔术"
           ],
@@ -83705,6 +83883,7 @@
         "name": "绝剑·无穹三段",
         "cardType": "servant_skill",
         "cardFace": {
+          "hasReversalEffect": true,
           "typeLabel": "宝具",
           "attributes": [
             "力量",
@@ -87023,6 +87202,7 @@
         "name": "受虐体质",
         "cardType": "servant_skill",
         "cardFace": {
+          "hasReversalEffect": true,
           "typeLabel": "力量",
           "attributes": [
             "力量"
@@ -87128,6 +87308,7 @@
         "name": "杜尔迦之甲",
         "cardType": "servant_skill",
         "cardFace": {
+          "hasReversalEffect": true,
           "typeLabel": "宝具",
           "attributes": [
             "力量",
@@ -103588,11 +103769,11 @@
       "master.alice": "master.alice.command-spell",
       "master.sion": "master.sion.command-spell"
     },
-    "definitionHash": "1197478e7b95efc1ef8274098fc4e04c22e199c893c8855ff211fb5998fa3c47",
+    "definitionHash": "507ebf67d93ffbe1cb51d8cd400c6536226b4480442454f5f7f3bbee240e2ba8",
     "contentIdentity": {
       "packId": "fd-playtest-v1",
       "version": 1,
-      "definitionHash": "1197478e7b95efc1ef8274098fc4e04c22e199c893c8855ff211fb5998fa3c47"
+      "definitionHash": "507ebf67d93ffbe1cb51d8cd400c6536226b4480442454f5f7f3bbee240e2ba8"
     },
     "sourceMap": {
       "master.kayneth.skill.double-master": {
@@ -107615,19 +107796,26 @@
         "cardIndex": 1,
         "path": "archives[44].cards[1]"
       },
-      "servant.hassan.skill.sc-hassan-2#servant.hassan.skill.sc-hassan-2.on-play-hide-and-vp": {
+      "servant.hassan.skill.sc-hassan-2#servant.hassan.skill.sc-hassan-2.printed-lifetime": {
         "archiveId": "servant.hassan",
         "archiveIndex": 44,
         "cardIndex": 1,
         "abilityIndex": 0,
         "path": "archives[44].cards[1].abilities[0]"
       },
-      "servant.hassan.skill.sc-hassan-2#servant.hassan.skill.sc-hassan-2.engaged-opponent-eliminated-power": {
+      "servant.hassan.skill.sc-hassan-2#servant.hassan.skill.sc-hassan-2.on-play-hide-and-vp": {
         "archiveId": "servant.hassan",
         "archiveIndex": 44,
         "cardIndex": 1,
         "abilityIndex": 1,
         "path": "archives[44].cards[1].abilities[1]"
+      },
+      "servant.hassan.skill.sc-hassan-2#servant.hassan.skill.sc-hassan-2.engaged-opponent-eliminated-power": {
+        "archiveId": "servant.hassan",
+        "archiveIndex": 44,
+        "cardIndex": 1,
+        "abilityIndex": 2,
+        "path": "archives[44].cards[1].abilities[2]"
       },
       "servant.hassan.skill.sc-hassan-np": {
         "archiveId": "servant.hassan",
@@ -107795,12 +107983,19 @@
         "cardIndex": 0,
         "path": "archives[47].cards[0]"
       },
-      "servant.muramasa.skill.sc-muramasa-3#sc-muramasa-3.alter-ego-transform": {
+      "servant.muramasa.skill.sc-muramasa-3#servant.muramasa.skill.sc-muramasa-3.printed-lifetime": {
         "archiveId": "servant.muramasa",
         "archiveIndex": 47,
         "cardIndex": 0,
         "abilityIndex": 0,
         "path": "archives[47].cards[0].abilities[0]"
+      },
+      "servant.muramasa.skill.sc-muramasa-3#sc-muramasa-3.alter-ego-transform": {
+        "archiveId": "servant.muramasa",
+        "archiveIndex": 47,
+        "cardIndex": 0,
+        "abilityIndex": 1,
+        "path": "archives[47].cards[0].abilities[1]"
       },
       "servant.muramasa.skill.sc-muramasa-2": {
         "archiveId": "servant.muramasa",
@@ -107914,19 +108109,26 @@
         "cardIndex": 4,
         "path": "archives[48].cards[4]"
       },
-      "card.x-avenger#avenger.other-attacks-power-plus-1": {
+      "card.x-avenger#card.x-avenger.printed-lifetime": {
         "archiveId": "servant.oberon",
         "archiveIndex": 48,
         "cardIndex": 4,
         "abilityIndex": 0,
         "path": "archives[48].cards[4].abilities[0]"
       },
-      "card.x-avenger#avenger.silent-hellfire-residual": {
+      "card.x-avenger#avenger.other-attacks-power-plus-1": {
         "archiveId": "servant.oberon",
         "archiveIndex": 48,
         "cardIndex": 4,
         "abilityIndex": 1,
         "path": "archives[48].cards[4].abilities[1]"
+      },
+      "card.x-avenger#avenger.silent-hellfire-residual": {
+        "archiveId": "servant.oberon",
+        "archiveIndex": 48,
+        "cardIndex": 4,
+        "abilityIndex": 2,
+        "path": "archives[48].cards[4].abilities[2]"
       },
       "servant.ozymandias.skill.sc-ozymandias-2": {
         "archiveId": "servant.ozymandias",
@@ -109221,26 +109423,33 @@
         "cardIndex": 1,
         "path": "archives[68].cards[1]"
       },
-      "servant.nursery.skill.sc-nursery-1#servant.nursery.skill.sc-nursery-1.true-name-release": {
+      "servant.nursery.skill.sc-nursery-1#servant.nursery.skill.sc-nursery-1.printed-lifetime": {
         "archiveId": "servant.nursery",
         "archiveIndex": 68,
         "cardIndex": 1,
         "abilityIndex": 0,
         "path": "archives[68].cards[1].abilities[0]"
       },
-      "servant.nursery.skill.sc-nursery-1#servant.nursery.skill.sc-nursery-1.restart-round-on-defeat": {
+      "servant.nursery.skill.sc-nursery-1#servant.nursery.skill.sc-nursery-1.true-name-release": {
         "archiveId": "servant.nursery",
         "archiveIndex": 68,
         "cardIndex": 1,
         "abilityIndex": 1,
         "path": "archives[68].cards[1].abilities[1]"
       },
-      "servant.nursery.skill.sc-nursery-1#servant.nursery.skill.sc-nursery-1.eternal-core": {
+      "servant.nursery.skill.sc-nursery-1#servant.nursery.skill.sc-nursery-1.restart-round-on-defeat": {
         "archiveId": "servant.nursery",
         "archiveIndex": 68,
         "cardIndex": 1,
         "abilityIndex": 2,
         "path": "archives[68].cards[1].abilities[2]"
+      },
+      "servant.nursery.skill.sc-nursery-1#servant.nursery.skill.sc-nursery-1.eternal-core": {
+        "archiveId": "servant.nursery",
+        "archiveIndex": 68,
+        "cardIndex": 1,
+        "abilityIndex": 3,
+        "path": "archives[68].cards[1].abilities[3]"
       },
       "servant.nursery.skill.sc-nursery-3": {
         "archiveId": "servant.nursery",
@@ -110225,12 +110434,19 @@
         "cardIndex": 2,
         "path": "archives[83].cards[2]"
       },
-      "servant.sitonai.skill.sc-sitonai-3#sc-sitonai-3.alter-ego-transform": {
+      "servant.sitonai.skill.sc-sitonai-3#servant.sitonai.skill.sc-sitonai-3.printed-lifetime": {
         "archiveId": "servant.sitonai",
         "archiveIndex": 83,
         "cardIndex": 2,
         "abilityIndex": 0,
         "path": "archives[83].cards[2].abilities[0]"
+      },
+      "servant.sitonai.skill.sc-sitonai-3#sc-sitonai-3.alter-ego-transform": {
+        "archiveId": "servant.sitonai",
+        "archiveIndex": 83,
+        "cardIndex": 2,
+        "abilityIndex": 1,
+        "path": "archives[83].cards[2].abilities[1]"
       },
       "servant.arthur.skill.sc-arthur-3": {
         "archiveId": "servant.arthur",

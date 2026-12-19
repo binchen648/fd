@@ -58,6 +58,12 @@ export function buildTactics(
   );
   const totals = new Map<string, number>();
   const seen = new Map<string, number>();
+  const effectCounts = new Map<string, number>();
+  for (const entry of entries) {
+    if (!entry.card || !entry.effect) continue;
+    const k = JSON.stringify([entry.group,entry.label,entry.effect]);
+    effectCounts.set(k,(effectCounts.get(k) ?? 0)+1);
+  }
   for (const {group, label} of entries) {
     const key = group + ':' + label;
     totals.set(key, (totals.get(key) ?? 0) + 1);
@@ -65,6 +71,9 @@ export function buildTactics(
   return entries.map(entry => {
     const key = entry.group + ':' + entry.label;
     if ((totals.get(key) ?? 0) <= 1) return entry;
+    if (entry.card && entry.effect && effectCounts.get(JSON.stringify([entry.group,entry.label,entry.effect])) === 1) {
+      return {...entry,label:entry.label+' · '+entry.effect};
+    }
     const ordinal = (seen.get(key) ?? 0) + 1;
     seen.set(key, ordinal);
     return { ...entry, label: entry.label + ' · 选项 ' + ordinal };

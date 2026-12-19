@@ -29,8 +29,43 @@ const CONTEST_MOVES: Readonly<Record<string,string>> = {
   moon_holy_grail:'月之圣杯',
 };
 
+type WindowSource = Pick<ClientInteractionWindow,'id'|'controllerId'|'abilityId'|'sourceCardInstanceId'|'publicSeats'>;
+export function authorizedChoiceAbility(win?: WindowSource, cards?: Cards, viewer?:string) {
+  if (!viewer || !win?.sourceCardInstanceId || win.controllerId !== viewer) return undefined;
+  const face=interactionFace(cards?.get(win.sourceCardInstanceId),viewer);
+  return face?.instanceId===win.sourceCardInstanceId ? win.abilityId : undefined;
+}
+const BASE_ATTRIBUTES = ['力量','迅捷','魔术'];
+const LABELS: Readonly<Record<string,Readonly<Record<string,string>>>> = {
+  'sc-lishuwen-2.release-jin': {discard:'弃置劲', 'reveal-remove':'展示并移除劲'},
+  'sc-izou-2.leave': {defeat:'令离开的对手败北',decline:'不令其败北'},
+  'sc-gilles-np.anchor': {place:'放置在所在战场',close:'关闭此牌'},
+  'sc-kagetora-2.after-move': {'明置':'明置打出','暗置':'暗置打出'},
+  'celenike.ascension.pain-stake': {pay_mana:'支付2点魔力',discard_all:'弃置全部手牌'},
+  'sc-melusine-2.peri-dancer': {normal:'打出至多2张基础攻击',moved:'抽1张牌，再打出至多3张基础攻击'},
+};
+function semanticOption(ability:string|undefined,id:string,seats?:WindowSource['publicSeats']) {
+  if (!ability) return;
+  if (Object.prototype.hasOwnProperty.call(LABELS,ability) && Object.prototype.hasOwnProperty.call(LABELS[ability]!,id)) return LABELS[ability]![id];
+  if (ability==='sc-lishuwen-2.release-jin' && /^-?(0|[1-9][0-9]*)$/.test(id)) {
+    if (id==='0') return '不改变合计威力';
+    return '合计威力 ' + (id.startsWith('-') ? '−'+id.slice(1) : '+'+id);
+  }
+  if (ability.endsWith('.alter-ego-transform') && BASE_ATTRIBUTES.includes(id)) return id;
+  if (ability==='sc-skadi-3.castle-power' && [...BASE_ATTRIBUTES,'特殊'].includes(id)) return id;
+  if (ability==='sc-emiya-alt-2.recycle-discard' && [...BASE_ATTRIBUTES,'特殊','宝具'].includes(id)) return id;
+  if (ability==='servant.hokusai.skill.sc-hokusai-2.color-tokens') {
+    if ([...BASE_ATTRIBUTES,'特殊','宝具'].includes(id)) return id;
+    if (id==='done') return '结束放置';
+  }
+  if (ability==='caren.s3.bind-opponent') {
+    const match=/^(.+)::penalty:([1-5])$/.exec(id);
+    const seat = match && seats && Object.prototype.hasOwnProperty.call(seats,match[1]!) ? seats[match[1]!] : undefined;
+    if (match && Number.isSafeInteger(seat)) return seat+'号位：自己的回合不能移动，合计威力 −'+match[2];
+  }
+}
 export function targetChoiceLabel(candidate: Candidate, index: number, cards?: Cards, viewer?: string,
-  win?: Pick<ClientInteractionWindow,'id'|'controllerId'>) {
+  win?: WindowSource) {
   // Only label options already offered in this player's authorized window.
   if(candidate.kind==='option' && isContestSealWindow(win,viewer)){
     if(candidate.id==='mana')return '获得 2 魔力，并抽 1 张兽';
@@ -53,6 +88,13 @@ export function targetChoiceLabel(candidate: Candidate, index: number, cards?: C
       face.name !== face.definitionId && face.name.trim() ? face.name : '暗置牌 ' + (index + 1);
   }
   if (card && !face) return '暗置牌 ' + (index + 1);
+  if (candidate.kind==='option') {
+    const ability=authorizedChoiceAbility(win,cards,viewer);
+    if (ability && /^hassan-paid-value-[1-9][0-9]*$/.test(win!.id) && /^(0|[1-9][0-9]*)$/.test(candidate.id))
+      return '设定 X 为 '+candidate.id;
+    const specific=semanticOption(ability,candidate.id,win?.publicSeats);
+    if (specific) return specific;
+  }
   const label = candidate.label?.trim();
   return !label || label === candidate.id ? '选项 ' + (index + 1) : label;
 }

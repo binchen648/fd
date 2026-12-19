@@ -162,6 +162,7 @@
       "cardType": "servant_skill",
       "printedText": "【真名解放】\n每回合仅限使用【弁财天五弦琵琶】上的一项能力。\n战斗阶段：将与你交战的所有对手的力量属性牌威力减至3点。\n反转/行动阶段：从手牌中打出最多三张牌。",
       "cardFace": {
+        "hasReversalEffect": true,
         "typeLabel": "宝具",
         "attributes": [
           "迅捷",
@@ -345,6 +346,7 @@
       },
       "printedText": "吸收－战斗阶段：与你交战的所有对手在其下个回合开始时随机【感染】一张技能区的牌直至回合结束。他们不能使用被【感染】的牌。\n反转：下个回合，将所有被【感染】的牌的临时复制加入你的技能区。当它们提到一个名字时，视为被提到的是你。",
       "cardFace": {
+        "hasReversalEffect": true,
         "attributes": [
           "魔术"
         ],
