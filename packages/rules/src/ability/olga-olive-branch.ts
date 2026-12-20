@@ -102,7 +102,33 @@ export function settleOlgaRoundEightReplacement(state: GameState, registry: Situ
      deck.slice(-3).some((id,index)=>id!==normalClimaxIds[index])) return;
   const player=state.players.find(p=>p.status==='active'&&p.masterCardId===OLGA_MASTER);
   const source=player&&oliveBranchSource(state,player.id);
-  if(!player||!source) return;
+  const runtime=state.abilityRuntime;
+  const sealId=ALIEN_GOD_MASTER+'.command-spell';
+  const seal=runtime?.pack.cards[sealId];
+  if(!player||!source||!runtime||seal?.cardType!=='command_spell'||!('ownerId' in seal)||seal.ownerId!==ALIEN_GOD_MASTER)return;
+  const newSealInstanceId=player.id+'-'+sealId;
+  const existingSeal=state.cards.find(card=>card.instanceId===newSealInstanceId);
+  if(existingSeal&&(existingSeal.definitionId!==sealId||existingSeal.ownerPlayerId!==player.id||
+    existingSeal.controllerPlayerId!==player.id||existingSeal.zone!=='skill'))return;
+  const retired=new Set<string>();
+  for(const card of state.cards){
+    if(card.ownerPlayerId!==player.id)continue;
+    const definition=runtime.pack.cards[card.definitionId];
+    if(!definition||!('ownerId' in definition)||definition.ownerId!==OLGA_MASTER||
+      (definition.cardType!=='master_skill'&&definition.cardType!=='command_spell'))continue;
+    retired.add(card.instanceId);
+    card.zone='removed_from_game';
+    const cardRuntime=runtime.cardState[card.instanceId];
+    if(cardRuntime){cardRuntime.active=false;delete cardRuntime.boardLocationId;}
+  }
+  runtime.ongoingEffects=runtime.ongoingEffects.filter(effect=>!retired.has(effect.sourceCardId));
+  if(runtime.transformedReturnSilenceSourceCardIds)
+    runtime.transformedReturnSilenceSourceCardIds=runtime.transformedReturnSilenceSourceCardIds.filter(id=>!retired.has(id));
+  if(!existingSeal){
+    state.cards.push({instanceId:newSealInstanceId,definitionId:sealId,ownerPlayerId:player.id,controllerPlayerId:player.id,
+      zone:'skill',visibility:{scope:'owner_only',ownerPlayerId:player.id}});
+    runtime.cardState[newSealInstanceId]={active:false,faceDown:false,playedRound:0};
+  }
   // The same authoritative action gives the new identity and all three expansions.
   // No game-start event is emitted and no apostle or additional skill is granted.
   player.masterCardId=ALIEN_GOD_MASTER;
