@@ -2099,6 +2099,7 @@ function physicalTrainingCover(s:GameState,targetId:string):CardInstance|undefin
 }
 const SION_GYM_CARD = 'master.sion.skill.s4';
 const SION_GYM_TRAIN = 'sion.s1.train-gym';
+const sionExperiencePairs = (experience: number): number => Math.floor(experience / 2);
 const SION_GYM_POWER = 'sion.s4.gym';
 const SION_GYM_EXPERIENCE = 'sion.s4.gym-experience';
 
@@ -2216,7 +2217,7 @@ function gymPendingSpec(s: GameState, ctx: EffectContext, a: AuthoringAbility, e
   const plan = origin && sionGymTraining(s, origin);
   if (!plan || a.id !== SION_GYM_TRAIN || ctx.event || Object.keys(ctx.variables).length || effects.length !== 1 ||
       effects[0]?.type !== 'sion_gym_train' || !exactRestoreValue(effects,a.effects) || plan.xp < 2) return undefined;
-  const pairs = Math.floor(plan.xp / 2), prefix = gymChoicePrefix(s, ctx, pairs);
+  const pairs = sionExperiencePairs(plan.xp), prefix = gymChoicePrefix(s, ctx, pairs);
   if (!prefix || prefix.length === pairs) return undefined;
   const choices = gymChoices(s);
   const target = {...a.targets[0]!,id:SION_GYM_TARGET+'_'+(prefix.length+1),options:nodes(a.targets[0]?.options).filter(o=>choices.includes(str(o.id)))};
@@ -2318,8 +2319,8 @@ function beginSionMoonRestart(s:GameState,ctx:EffectContext):void {
   advanceSionMoonRestart(s);
 }
 
-function sionMoonTraining(s: GameState, origin: CardInstance) {
-  if (phase(s) !== 'preparation' || origin.definitionId !== 'master.sion.skill.s1' || origin.zone !== 'skill' ||
+function sionMoonTraining(s: GameState, origin: CardInstance, preview = false) {
+  if ((!preview && phase(s) !== 'preparation') || origin.definitionId !== 'master.sion.skill.s1' || origin.zone !== 'skill' ||
       origin.ownerPlayerId !== origin.controllerPlayerId) return undefined;
   const r = runtime(s), owner = player(s, origin.controllerPlayerId);
   const servant = r.pack.characters?.[owner.servantCardId], ex = r.pack.cards[SION_MOON_EX];
@@ -2331,7 +2332,7 @@ function sionMoonTraining(s: GameState, origin: CardInstance) {
     if (school.definitionId !== SION_CAFETERIA_CARD || school.generatedBy !== origin.instanceId) continue;
     const state = r.cardState[school.instanceId], link = state?.trainingCover;
     if (!link || physicalTrainingCover(s,link.coveredInstanceId)?.instanceId !== school.instanceId ||
-        !Number.isSafeInteger(state.sionCafeteriaExperience) || (state.sionCafeteriaExperience??0) < 2) continue;
+        (!preview && (!Number.isSafeInteger(state.sionCafeteriaExperience) || (state.sionCafeteriaExperience??0) < 2))) continue;
     const covered = s.cards.find(c=>c.instanceId===link.coveredInstanceId);
     if (covered) return {school,state,covered};
   }
@@ -2382,11 +2383,11 @@ function isSionOrdinaryEx(id:string):boolean {
     id===SION_FOREIGNER_EX || id===SION_SABER_EX || id===SION_BERSERKER_EX || id===SION_LANCER_EX || id===SION_ARCHER_EX || id===SION_RIDER_EX || id===SION_ASSASSIN_EX;
 }
 
-function sionClassExTraining(s:GameState, origin:CardInstance) {
+function sionClassExTraining(s:GameState, origin:CardInstance, preview=false) {
   const r=runtime(s), owner=player(s,origin.controllerPlayerId);
   const route=sionOrdinaryClassEx(s,owner.servantCardId);
   const ex=route && r.pack.cards[route.id];
-  if (phase(s)!=='preparation' || origin.definitionId!=='master.sion.skill.s1' || origin.zone!=='skill' ||
+  if ((!preview && phase(s)!=='preparation') || origin.definitionId!=='master.sion.skill.s1' || origin.zone!=='skill' ||
       origin.ownerPlayerId!==owner.id || owner.status!=='active' || owner.masterCardId!=='master.sion' ||
       !route ||
       ex?.cardType!=='master_skill' || !('ownerId' in ex) || ex.ownerId!=='master.sion' ||
@@ -2395,8 +2396,8 @@ function sionClassExTraining(s:GameState, origin:CardInstance) {
   for (const school of s.cards) {
     if (school.definitionId!==SION_CAFETERIA_CARD || school.generatedBy!==origin.instanceId) continue;
     const state=r.cardState[school.instanceId], link=state?.trainingCover;
-    if (!link || link.trainedOriginalDefinitionId || (state.sionCafeteriaExperience??0)<2 ||
-        !Number.isSafeInteger(state.sionCafeteriaExperience) ||
+    if (!link || link.trainedOriginalDefinitionId || (!preview && ((state.sionCafeteriaExperience??0)<2 ||
+        !Number.isSafeInteger(state.sionCafeteriaExperience))) ||
         physicalTrainingCover(s,link.coveredInstanceId)?.instanceId!==school.instanceId) continue;
     const covered=s.cards.find(c=>c.instanceId===link.coveredInstanceId);
     const original=covered && r.pack.cards[covered.definitionId];
@@ -2580,7 +2581,8 @@ export function cardTextSuppressionSource(s: GameState, targetId: string, battle
   const affected = s.players.find(p => p.id === target.controllerPlayerId && p.status === 'active');
   if (!affected?.locationId) return undefined;
   for (const source of s.cards) {
-    if (source.controllerPlayerId === affected.id || !['hand','skill','field','attack_area'].includes(source.zone)) continue;
+    if (source.controllerPlayerId === affected.id || !['hand','skill','field','attack_area'].includes(source.zone) ||
+        (source.zone==='skill' && physicalTrainingCover(s,source.instanceId))) continue;
     const def = s.abilityRuntime.pack.cards[source.definitionId];
     if (!def) continue;
     const sourceState = s.abilityRuntime.cardState[source.instanceId];
@@ -10515,7 +10517,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
     case 'sion_gym_train': {
       const origin = card(s, ctx.sourceCardId);
       const plan = sionGymTraining(s, origin);
-      const pairs = Math.floor((plan?.xp ?? 0) / 2), choices = gymChoicePrefix(s, ctx, pairs);
+      const pairs = sionExperiencePairs(plan?.xp ?? 0), choices = gymChoicePrefix(s, ctx, pairs);
       if (a.id !== SION_GYM_TRAIN || !plan || !pairs || !choices || choices.length !== pairs) reject('invalid_source','Gym training requires all earned selections');
       const gym = plan.gym;
       const wasPublic = gym.visibility.scope === 'public' && !plan.state.faceDown;
@@ -10711,7 +10713,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       const school = sionLibraryForTraining(s, card(s, ctx.sourceCardId));
       const covered = school && sionLibraryCover(s, school);
       if (a.id !== SION_LIBRARY_TRAIN || phase(s) !== 'preparation' || !school || !covered) reject('invalid_source', 'Library training is unavailable');
-      const reduction = Math.floor((r.cardState[school.instanceId]?.sionLibraryExperience ?? 0) / 2);
+      const reduction = sionExperiencePairs(r.cardState[school.instanceId]?.sionLibraryExperience ?? 0);
       school.visibility = { scope: 'public' };
       recordCardExposure(s, school.instanceId, 'public', [], true);
       moveCard(s, school.instanceId, 'removed_from_game');
@@ -23137,19 +23139,37 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
       attackGroups.set(owner, group);
     }
   }
-  // Pair only already-visible physical slots. A publicly revealed school does not reveal its hidden original.
-  const visibleCards = new Map(view.cards.filter(c=>c.definitionId!==undefined).map(c=>[c.instanceId,c]));
+  // Only the owner sees training progress and slot pairing; revealing a school never reveals that metadata.
+  const visibleCards = new Map(view.cards.filter(c=>c.ownerPlayerId===viewerId && c.definitionId!==undefined).map(c=>[c.instanceId,c]));
   for (const school of visibleCards.values()) {
     if (school.zone!=='skill' || !school.definitionId || !SION_TRAINING_CARDS.includes(school.definitionId)) continue;
     const physical = r.cardState[school.instanceId];
     const link = physical?.trainingCover;
     if (!link || !physical) continue;
     const covered = visibleCards.get(link.coveredInstanceId);
-    if (!covered || (school.ownerPlayerId!==viewerId && (!school.publiclyVisible || !covered.publiclyVisible)) ||
-        physicalTrainingCover(s,covered.instanceId)?.instanceId!==school.instanceId) continue;
-    const experience = school.definitionId===SION_LIBRARY_CARD ? physical.sionLibraryExperience :
-      school.definitionId===SION_CAFETERIA_CARD ? physical.sionCafeteriaExperience : physical.sionGymExperience;
-    school.trainingCover = { coveredInstanceId:covered.instanceId,experience:experience??0 };
+    if (!covered || physicalTrainingCover(s,covered.instanceId)?.instanceId!==school.instanceId) continue;
+    const isLibrary=school.definitionId===SION_LIBRARY_CARD, isCafeteria=school.definitionId===SION_CAFETERIA_CARD;
+    const experience=(isLibrary ? physical.sionLibraryExperience :
+      isCafeteria ? physical.sionCafeteriaExperience : physical.sionGymExperience)??0;
+    const origin=s.cards.find(c=>c.instanceId===link.sourceInstanceId);
+    const moon=isCafeteria && origin ? sionMoonTraining(s,origin,true) : undefined;
+    const classEx=isCafeteria && origin && !moon ? sionClassExTraining(s,origin,true) : undefined;
+    const trainingRewardCount=isCafeteria ? Number(experience>=2 && !!(moon || classEx)) : sionExperiencePairs(experience);
+    const nextRewardAt=isCafeteria ? (!trainingRewardCount && (moon || classEx) ? 2 : undefined) : 2*(trainingRewardCount+1);
+    const preparationAbilityId=view.legalActions.find(a=>a.type==='activate_ability' && a.cardInstanceId===link.sourceInstanceId &&
+      (isLibrary ? a.abilityId===SION_LIBRARY_TRAIN : isCafeteria ?
+        [SION_MOON_TRAIN,SION_CLASS_EX_TRAIN,'sion.s1.release-cafeteria'].includes(a.abilityId) :
+        [SION_GYM_TRAIN,'sion.s1.release-gym'].includes(a.abilityId)));
+    const trainingSummary=isLibrary ? (trainingRewardCount ?
+      '原技能永久减少 '+trainingRewardCount+' 点魔力消耗。' : '移除后解封原技能；累计 2 点经验可减少 1 点魔力消耗。') :
+      isCafeteria ? (moon ? '累计 2 点经验可获得月之癌 EX，保留原技能。' : classEx ?
+        '累计 2 点经验可将原技能替换为暗置的「'+classEx.ex.name+'」。' :
+        '当前没有可获得的职阶 EX；0 或 1 点经验时可移除食堂解封原技能。') :
+      (trainingRewardCount ? '选择 '+trainingRewardCount+' 次：原技能永久 +1 威力，或获得一张威力 5 的力量／敏捷攻击。' :
+        '移除后解封原技能；累计 2 点经验可选一项训练奖励。');
+    school.trainingCover={coveredInstanceId:covered.instanceId,experience,trainingRewardCount,trainingSummary,
+      ...(nextRewardAt===undefined ? {} : {nextRewardAt}),
+      ...(preparationAbilityId?.type==='activate_ability' ? {preparationAbilityId:preparationAbilityId.abilityId} : {})};
   }
   // Only reveal relative order within this player's visible attack area.
   for (const group of attackGroups.values()) {

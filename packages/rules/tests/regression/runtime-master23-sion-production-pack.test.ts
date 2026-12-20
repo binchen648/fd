@@ -108,6 +108,11 @@ it.each([[2,1],[3,1],[4,2]])('uses each complete pair of Library and Gym experie
  expect(activate('sion.s1.train-gym').ok).toBe(false);
  Object.assign(room.state.round,{activePhase:'preparation',prioritySeat:p.seat});
  expect(room.getPlayerView(pid).cards.filter(c=>c.trainingCover).map(c=>c.trainingCover!.experience).sort()).toEqual([0,xp,xp]);
+ const projected=room.getPlayerView(pid).cards;
+ expect(projected.find(c=>c.instanceId===library.instanceId)?.trainingCover).toMatchObject({
+   trainingRewardCount:count,nextRewardAt:2*(count+1),preparationAbilityId:'sion.s1.train-library'});
+ expect(projected.find(c=>c.instanceId===gym.instanceId)?.trainingCover).toMatchObject({
+   trainingRewardCount:count,nextRewardAt:2*(count+1),preparationAbilityId:'sion.s1.train-gym'});
  expect(activate('sion.s1.train-library').ok).toBe(true);
  expect(room.state.abilityRuntime!.cardState[library.instanceId]!.permanentTrainingCostReduction).toBe(count);
  expect(activate('sion.s1.train-gym').ok).toBe(true);

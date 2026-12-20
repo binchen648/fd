@@ -1,3 +1,4 @@
+import { cardTextSuppressionSource } from '../../src/ability/interpreter';
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import * as rules from '../../src/index';
@@ -121,4 +122,52 @@ it('removes the original privately trained Assassin EX on a real loss from skill
    expect(receipts).toHaveLength(trained?1:0);
    if(trained)expect(session.projectToClientState('spectator:sion-loss').view.cards.find(c=>c.instanceId===targetId)?.definitionId).toBe('master.sion.skill.s10');
  }
+},20_000);
+
+it('Anastasia’s covered S2 text cannot mute an opponent’s active Luck even with S1 in play',()=>{
+ const room=roomFor('servant.anastasia'),s=room.state;
+ const owner=s.players.find(p=>p.masterCardId==='master.sion')!, rival=s.players.find(p=>p.id!==owner.id)!;
+ const companion=s.cards.find(c=>c.definitionId==='servant.anastasia.skill.sc-anastasia-1'&&c.ownerPlayerId===owner.id)!;
+ const source=s.cards.find(c=>c.definitionId==='servant.anastasia.skill.sc-anastasia-2'&&c.ownerPlayerId===owner.id)!;
+ const core=s.cards.find(c=>c.definitionId==='master.sion.skill.s1'&&c.ownerPlayerId===owner.id)!;
+ const command=(id:string,c:Parameters<typeof room.dispatchPlayerCommand>[1])=>{
+  const res=room.dispatchPlayerCommand(id,c); expect(res.ok,JSON.stringify(res.rejection)).toBe(true);
+ };
+ for(let i=0;i<50;i++){
+  const {pendingDecision:d,responseWindows:[w]}=s.abilityRuntime!;
+  if(d){
+   const selectedIds=d.context.abilityId==='sion.s1.training'&&d.target.id==='original_1' ? [companion.instanceId] : d.candidates.slice(0,d.min);
+   command(d.controllerId,{type:'choose_target',decisionId:d.id,selectedIds});
+  } else if(w)command(w.controllerId,{type:'decline_this_window',windowId:w.id});
+  else break;
+ }
+ const covered=s.cards.find(c=>s.abilityRuntime!.cardState[c.instanceId]?.trainingCover?.coveredInstanceId===source.instanceId)!;
+ expect(covered.zone).toBe('skill');
+ Object.assign(s.round,{roundNumber:2,activePhase:'preparation',prioritySeat:owner.seat,startingSeat:owner.seat});
+ command(owner.id,{type:'activate_ability',cardInstanceId:core.instanceId,abilityId:'sion.s1.train-library'});
+ Object.assign(s.round,{activePhase:'action',prioritySeat:owner.seat});
+ s.currentSituationModifiers=[];
+ s.eventPlacements=[];
+ for(const p of s.players){p.locationId='shinto';p.mana=12;}
+ rules.initializeActionTurns(s);
+ const hand=s.cards.find(c=>c.ownerPlayerId===owner.id && c.zone==='hand' && s.abilityRuntime!.pack.cards[c.definitionId]?.cardType==='basic_attack')!;
+ command(owner.id,{type:'skip_normal_move'});
+ command(owner.id,{type:'stage_attack_card',cardInstanceId:companion.instanceId,faceDown:false});
+ command(owner.id,{type:'stage_attack_card',cardInstanceId:hand.instanceId,faceDown:true});
+ command(owner.id,{type:'confirm_staged_attack'});
+ expect(s.cards.find(c=>c.instanceId===companion.instanceId)?.zone).toBe('attack_area');
+ expect(s.abilityRuntime!.cardState[companion.instanceId]?.active).toBe(true);
+ expect(s.cards.find(c=>c.instanceId===source.instanceId)?.zone).toBe('skill');
+ // Restored combat checkpoint: the opponent has played the real basic Luck card face up.
+ const luck={instanceId:'formal-luck-combat-fixture', definitionId:'basic.luck', ownerPlayerId:rival.id, controllerPlayerId:rival.id, zone:'attack_area', visibility:{scope:'public'}} as const;
+ expect(s.abilityRuntime!.pack.cards[luck.definitionId]?.cardType).toBe('basic_attack');
+ s.cards.push(luck);
+ s.abilityRuntime!.cardState[luck.instanceId]={active:true,faceDown:false,playedRound:s.round.roundNumber,boardLocationId:'shinto'};
+ Object.assign(s.round,{activePhase:'battle',prioritySeat:rival.seat});
+ expect(cardTextSuppressionSource(s,luck.instanceId,'shinto')).toBeUndefined();
+ Object.assign(s.round,{activePhase:'preparation',prioritySeat:owner.seat});
+ command(owner.id,{type:'activate_ability',cardInstanceId:core.instanceId,abilityId:
+   covered.definitionId==='master.sion.skill.s3' ? 'sion.s1.release-cafeteria' : 'sion.s1.release-gym'});
+ Object.assign(s.round,{activePhase:'battle',prioritySeat:rival.seat});
+ expect(cardTextSuppressionSource(s,luck.instanceId,'shinto')?.card.instanceId).toBe(source.instanceId);
 },20_000);
