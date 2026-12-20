@@ -1,4 +1,6 @@
-export function MovementCostDiamond({ cost, highlighted = false }: { cost: number; highlighted?: boolean }) {
+import { memo } from 'react';
+
+export const MovementCostDiamond = memo(function MovementCostDiamond({ cost, highlighted = false }: { cost: number; highlighted?: boolean }) {
   return (
     <div
       className={`v3-move-diamond ${highlighted ? 'is-highlighted' : ''}`}
@@ -47,9 +49,9 @@ export function MovementCostDiamond({ cost, highlighted = false }: { cost: numbe
       <span className="v3-move-diamond__cost">{cost}</span>
     </div>
   );
-}
+});
 
-export function CommandSealCrest({
+export const CommandSealCrest = memo(function CommandSealCrest({
   active,
   size = 24,
   index,
@@ -83,9 +85,9 @@ export function CommandSealCrest({
       />
     </svg>
   );
-}
+});
 
-export function TarotCardBackSvg({ compact = false }: { compact?: boolean }) {
+export const TarotCardBackSvg = memo(function TarotCardBackSvg({ compact = false }: { compact?: boolean }) {
   return (
     <svg
       viewBox="0 0 64 96"
@@ -108,13 +110,13 @@ export function TarotCardBackSvg({ compact = false }: { compact?: boolean }) {
       <circle cx="32" cy="81" r="2" fill="#C9A45C" />
     </svg>
   );
-}
+});
 
-export function ManaCrystalPip({ filled }: { filled: boolean }) {
+export const ManaCrystalPip = memo(function ManaCrystalPip({ filled }: { filled: boolean }) {
   return (
     <span
       className={`v3-mana-pip ${filled ? 'is-filled' : 'is-empty'}`}
       aria-hidden="true"
     />
   );
-}
+});

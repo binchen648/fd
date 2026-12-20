@@ -1,3 +1,4 @@
+import { seedPaidRulerPlay } from '../acceptance/ruler-paid-play-fixture';
 import { referenceSevenMasters } from '../acceptance/seven-roster-test-helpers';
 import { afterKiritsuguSetup } from '../../src/__tests__/kiritsugu-fixture-opening';
 import { expect, it, vi } from 'vitest';
@@ -164,8 +165,11 @@ it.each([true,false])('the joined card can be the seventh actual removal (Morgan
     }
     initializeActionTurns(s);
     if(round===1){
+      const ruler = seedPaidRulerPlay(s, p.id, 'servant.morgan.skill.sc-morgan-3');
       activate(p.id,'sc-morgan-3.ruler-binding');
       pick(p.id,room.getPlayerView(p.id).pendingDecision!.candidates.slice(0,2));
+      // Battle fixture fixes the exact removal/attacks separately, after issuing the seal.
+      s.cards.find(c => c.instanceId === ruler.instanceId)!.zone = 'skill';
     }
     if(round<4)stage(p.id,normal.slice((round-1)*2,round*2).map(c=>c.instanceId));
     else{

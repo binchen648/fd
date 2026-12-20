@@ -1,5 +1,5 @@
 import type { GameState } from '../schema/game';
-import type { AbilityEvent, AuthoringAbility, PlayerId, RuleNode } from './types';
+import type { AbilityEvent, AuthoringAbility, PlayerId, RuleNode, SafeEvent } from './types';
 
 export const ARM_OPPONENT_ACTION_REACTION_COUNTER_EFFECT = 'arm_opponent_action_reaction_counter' as const;
 export const HALVE_REACTION_COUNTER_AFTER_BATTLE_EFFECT = 'halve_reaction_counter_after_battle' as const;
@@ -185,24 +185,33 @@ export function notifyReactionCounterCommandSealUse(state: GameState, actor: Pla
   if (actionPlayerId(state) !== actor) return;
   for (const arm of liveOpponentArms(state, actor)) creditPending(arm, actor);
 }
+/** Record from the actual counter after the mutation, not from the requested delta. */
+export function commitReactionCounterChange(state:GameState,playerId:PlayerId,key:string,after:number,
+  receipt:Pick<SafeEvent,'sourceCardId'|'abilityId'|'details'> &
+    {type:'reaction_counter_gained'|'reaction_counter_halved_after_battle'}):void {
+  const before=reactionCounterValue(state,playerId,key);
+  setReactionCounterValue(state,playerId,key,after);
+  const observed=reactionCounterValue(state,playerId,key);
+  if (before===observed) return;
+  state.abilityRuntime?.events.push({...receipt,playerId,before,after:observed,delta:observed-before,
+    details:{...receipt.details,counterKey:key}});
+}
 export function settleReactionCounterEvent(state: GameState, event: AbilityEvent): void {
   const actor = event.playerId;
-  if (!actor || actionPlayerId(state) !== actor) return;
+  if (!actor) return;
+  const ownAction = actionPlayerId(state) === actor;
+  const externalMove = !ownAction && event.type === 'after_controller_enters_location' && event.locationChanged === true;
+  if (!ownAction && !externalMove) return;
   for (const arm of liveOpponentArms(state, actor)) {
     if (event.type === 'after_controller_action_turn_ended') {
       const amount = arm.pending[actor] ?? 0;
       delete arm.pending[actor];
       if (amount > 0) {
-        setReactionCounterValue(state, arm.controllerId, arm.counterKey,
-          reactionCounterValue(state, arm.controllerId, arm.counterKey) + amount);
-        state.abilityRuntime?.events.push({
-          type: 'reaction_counter_gained',
-          playerId: arm.controllerId,
-          sourceCardId: arm.sourceCardId,
-          abilityId: arm.abilityId,
-          delta: amount,
-          details: { actor, round: String(state.round.roundNumber) },
-        });
+        commitReactionCounterChange(state,arm.controllerId,arm.counterKey,
+          reactionCounterValue(state,arm.controllerId,arm.counterKey)+amount,{
+            type:'reaction_counter_gained',sourceCardId:arm.sourceCardId,abilityId:arm.abilityId,
+            details:{actor,round:String(state.round.roundNumber)},
+          });
       }
     } else if (event.type === 'on_card_played') {
       const source = state.cards.find(card => card.instanceId === event.sourceCardId && card.controllerPlayerId === actor);
@@ -211,9 +220,19 @@ export function settleReactionCounterEvent(state: GameState, event: AbilityEvent
     } else if (event.type === 'after_controller_enters_location' && !arm.moved.includes(actor)) {
       const controller = state.players.find(player => player.id === arm.controllerId);
       const location = state.map.locations.find(entry => entry.id === event.locationId);
-      if (location?.tags.includes('battlefield') && controller?.locationId === location.id) {
+      const movedPlayer = state.players.find(player => player.id === actor && player.status === 'active');
+      if (event.locationChanged !== false && location?.tags.includes('battlefield') &&
+          controller?.locationId === location.id && (ownAction || movedPlayer?.locationId === location.id)) {
         arm.moved.push(actor);
-        creditPending(arm, actor);
+        if (ownAction) creditPending(arm, actor);
+        else {
+          // No action-end window belongs to this forced move; never leave a stale pending credit.
+          commitReactionCounterChange(state, arm.controllerId, arm.counterKey,
+            reactionCounterValue(state, arm.controllerId, arm.counterKey) + 1, {
+              type: 'reaction_counter_gained', sourceCardId: arm.sourceCardId, abilityId: arm.abilityId,
+              details: {actor, round: String(state.round.roundNumber)},
+            });
+        }
       }
     }
   }

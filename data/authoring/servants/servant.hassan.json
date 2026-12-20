@@ -178,6 +178,20 @@
       ],
       "abilities": [
         {
+          "id": "servant.hassan.skill.sc-hassan-2.printed-lifetime",
+          "kind": "residual",
+          "printedClause": "残留",
+          "activation": {
+            "trigger": "on_card_played",
+            "opens": "immediate"
+          },
+          "effects": [],
+          "lifecycle": {
+            "duration": "while_card_active",
+            "cleanup": "when_card_leaves_active_area"
+          }
+        },
+        {
           "id": "servant.hassan.skill.sc-hassan-2.on-play-hide-and-vp",
           "kind": "forced_trigger",
           "printedClause": "打出时：隐藏真名并获得2点战果。",

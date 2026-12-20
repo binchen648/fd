@@ -1,4 +1,5 @@
 import type { GameState } from '../schema/game';
+import { isAcceptedOpponentCloseToOneAbility, selectsAttackToClose } from './opponent-close-to-one';
 import { hmacSha256Hex, sha256Hex } from './portable-sha256';
 import type { PendingOpponentCloseToOne } from './types';
 
@@ -749,4 +750,94 @@ export function synchronizeOpponentCloseToOneCurrentTrust(state: GameState, pers
   if (!record) return;
   record.persistenceScope = persistenceScope;
   rememberTrustedTransaction(persistenceScope, record.transactionId);
+}
+
+/** Private DO facts. The enclosing authenticated DO commit binds these to the state and stream roots. */
+export interface DoCloseToOneFacts {
+  round: number;
+  transactionId: string;
+  authority: OpponentCloseToOneServerAuthoritySnapshot;
+}
+
+export function exportDoCloseToOneFacts(state: GameState): DoCloseToOneFacts | undefined {
+  const record = authorityByState.get(state);
+  return record ? { round: state.round.roundNumber, transactionId: record.transactionId, authority: cloneAuthority(record.authority) } : undefined;
+}
+
+/** Pure cold-restore check. Nothing here reads or changes legacy/browser trust. */
+export function validateDoCloseToOneFacts(state: GameState, input: unknown): input is DoCloseToOneFacts | undefined {
+  const r = state.abilityRuntime;
+  if (input === undefined) return !hasSerializedLiveOpponentCloseToOneTransaction(state);
+  if (!r || !isPlainRecord(input) || !exactKeys(input, ['round', 'transactionId', 'authority']) ||
+      input.round !== state.round.roundNumber || !Number.isSafeInteger(input.round) || Number(input.round) < 1 ||
+      typeof input.transactionId !== 'string' || !/^fb2-49-transaction:[0-9a-f]{64}$/.test(input.transactionId) ||
+      !isExactAuthoritySnapshot(input.authority)) return false;
+
+  const { entries, nextIndex } = input.authority;
+  const queue = r.pendingOpponentCloseToOne;
+  const decision = r.pendingDecision;
+  const meta = decision?.interaction;
+  if (!Array.isArray(queue) || queue.length !== entries.length - nextIndex || !queue.every(isExactAuthorityEntry) ||
+      !decision || meta?.kind !== 'opponent_close_non_residual_to_one_v1') return false;
+  const first = entries[nextIndex]!;
+  const players = new Map(state.players.map(player => [player.id, player]));
+  const cards = new Map(state.cards.map(card => [card.instanceId, card]));
+  const source = cards.get(first.sourceCardId);
+  const initiator = players.get(first.initiatingControllerId);
+  const ability = source && r.pack.cards[source.definitionId]?.abilities.find(row => row.id === first.abilityId);
+  const sourceState = r.cardState[first.sourceCardId];
+  if (!source || !initiator || initiator.status !== 'active' || initiator.locationId !== first.battlefieldId ||
+      !state.map.locations.some(row => row.id === first.battlefieldId) ||
+      source.ownerPlayerId !== initiator.id || source.controllerPlayerId !== initiator.id ||
+      !ability || !isAcceptedOpponentCloseToOneAbility(ability, 'compiled') || !sourceState ||
+      sourceState.faceDown !== false || !Number.isSafeInteger(sourceState.playedRound)) return false;
+  const closeOne = selectsAttackToClose(ability);
+  if (closeOne && (entries.length !== 1 || sourceState.active !== true)) return false;
+
+  const equal = (left: readonly string[], right: readonly string[]) =>
+    left.length === right.length && left.every((value, index) => value === right[index]);
+  const sameOwners = (left: unknown, right: Record<string, string>, ids: string[]) =>
+    isExactOwnerMap(left, ids) && ids.every(id => left[id] === right[id]);
+  let lastSeat = -1;
+  for (let index = 0; index < entries.length; index++) {
+    const frozen = entries[index]!;
+    const owner = players.get(frozen.decisionPlayerId);
+    if (!owner || owner.seat <= lastSeat || frozen.qualifyingCardIds.length < (closeOne ? 1 : 2) ||
+        !Object.values(frozen.qualifyingCardOwners).every(id => players.has(id))) return false;
+    lastSeat = owner.seat;
+    if (index < nextIndex) continue; // Closed prefix cards can have legitimately changed zone.
+    const current = queue[index - nextIndex]!;
+    if (current.initiatingControllerId !== frozen.initiatingControllerId || current.decisionPlayerId !== frozen.decisionPlayerId ||
+        current.sourceCardId !== frozen.sourceCardId || current.abilityId !== frozen.abilityId || current.battlefieldId !== frozen.battlefieldId ||
+        !equal(current.qualifyingCardIds, frozen.qualifyingCardIds) || !equal(current.remainingDecisionPlayerIds, frozen.remainingDecisionPlayerIds) ||
+        !sameOwners(current.qualifyingCardOwners, frozen.qualifyingCardOwners, frozen.qualifyingCardIds) ||
+        owner.status !== 'active' || owner.locationId !== frozen.battlefieldId ||
+        !frozen.qualifyingCardIds.every(id => {
+          const card = cards.get(id);
+          const live = r.cardState[id];
+          return !!card && card.ownerPlayerId === frozen.qualifyingCardOwners[id] && card.controllerPlayerId === owner.id &&
+            card.zone === 'attack_area' && live?.active === true && live.faceDown === false;
+        })) return false;
+  }
+  const expectedTarget = closeOne ? 'frozen_non_residual_attack_to_close' : 'frozen_non_residual_attack_to_keep';
+  const count = decision.target.count as { min?: number; max?: number } | undefined;
+  return decision.controllerId === first.decisionPlayerId && decision.context.controllerId === first.initiatingControllerId &&
+    decision.context.sourceCardId === first.sourceCardId && decision.context.abilityId === first.abilityId &&
+    decision.target.id === expectedTarget && decision.target.type === 'card_instance' && count?.min === 1 && count.max === 1 &&
+    decision.min === 1 && decision.max === 1 && decision.remainingEffects.length === 0 &&
+    meta.initiatingControllerId === first.initiatingControllerId && meta.decisionPlayerId === first.decisionPlayerId &&
+    meta.sourceCardInstanceId === first.sourceCardId && meta.abilityId === first.abilityId && meta.battlefieldId === first.battlefieldId &&
+    meta.template === 'target' && meta.visibility === 'owner_only' && meta.cancelPolicy === 'forbidden' &&
+    meta.createdRevision === r.revision && meta.continuationRef === decision.id + ':continuation' &&
+    meta.constraints.kind === 'target' && meta.constraints.targetKind === 'card' && meta.constraints.min === 1 &&
+    meta.constraints.max === 1 && meta.constraints.distinct === true &&
+    equal(decision.candidates, first.qualifyingCardIds) && equal(meta.qualifyingCardIds, first.qualifyingCardIds) &&
+    equal(meta.remainingDecisionPlayerIds, first.remainingDecisionPlayerIds) &&
+    sameOwners(meta.qualifyingCardOwners, first.qualifyingCardOwners, first.qualifyingCardIds);
+}
+
+/** Install only after the enclosing commit and every family passed cold validation, on its fresh state. */
+export function installDoCloseToOneFacts(state: GameState, facts: DoCloseToOneFacts | undefined): void {
+  if (facts) authorityByState.set(state, { authority: cloneAuthority(facts.authority), transactionId: facts.transactionId });
+  else authorityByState.delete(state);
 }

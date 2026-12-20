@@ -1,3 +1,4 @@
+import { presentInExactField } from './alice-play-and-loss';
 import type { GameState } from '../schema/game';
 import { getEnabledLocations } from '../core/map-engine';
 import { isActiveCardSource } from '../core/card-source-state';
@@ -69,18 +70,19 @@ export function isAcceptedStaticFaceUpCardsPerRoundAbility(
 export function hasLiveFaceUpCardsPerRoundLimit(state: GameState, playerId: string): boolean {
   const runtime = state.abilityRuntime;
   const target = state.players.find((candidate) => candidate.id === playerId && candidate.status === 'active');
-  if (!runtime || !target?.locationId) return false;
-  const battlefield = getEnabledLocations(state.map, state.locationConfig)
-    .find((location) => location.id === target.locationId && location.tags.includes('battlefield'));
-  if (!battlefield) return false;
+  if (!runtime || !target) return false;
+  // Either presence can be affected, but the round counter belongs to one player.
+  const fields = getEnabledLocations(state.map, state.locationConfig)
+    .filter(location => location.tags.includes('battlefield') &&
+      presentInExactField(state, playerId, target.locationId, location.id));
+  if (!fields.length) return false;
 
   return state.cards.some((source) => {
     const definition = runtime.pack.cards[source.definitionId];
     if (!definition?.abilities.some(ability=>isAcceptedStaticFaceUpCardsPerRoundAbility(ability,'compiled'))) return false;
     if (!isActiveCardSource(state, source.instanceId)) return false;
     const sourceController = state.players.find((candidate) => candidate.id === source.controllerPlayerId && candidate.status === 'active');
-    if (!sourceController || sourceController.locationId !== target.locationId) return false;
-    return true;
+    return fields.some(field => field.id === sourceController?.locationId);
   });
 }
 

@@ -34,77 +34,77 @@ function expectAssetExists(url: string): void {
 
 const expectedServantDeckEntries: Record<string, string[]> = {
   'servant.achilles': [
+    'basic:strength:2:1',
     'basic:strength:3:1',
     'basic:strength:4:1',
     'basic:strength:5:1',
-    'basic:strength:7:1',
+    'basic:agility:2:1',
     'basic:agility:3:1',
-    'basic:agility:4:1',
-    'basic:agility:5:2',
-    'basic:agility:7:1',
+    'basic:agility:4:2',
+    'basic:agility:5:1',
     'named:basic.luck:1',
     'named:basic.surveil:2',
   ],
   'servant.artoria-alt': [
+    'basic:strength:2:1',
     'basic:strength:3:1',
     'basic:strength:4:1',
-    'basic:strength:5:1',
-    'basic:strength:7:3',
-    'basic:agility:3:1',
-    'basic:magecraft:3:2',
-    'basic:magecraft:4:1',
+    'basic:strength:5:3',
+    'basic:agility:2:1',
+    'basic:magecraft:2:2',
+    'basic:magecraft:3:1',
     'named:basic.luck:1',
     'named:basic.surveil:1',
   ],
   'servant.artoriac': [
-    'basic:agility:3:2',
-    'basic:agility:4:1',
-    'basic:magecraft:3:1',
+    'basic:agility:2:2',
+    'basic:agility:3:1',
+    'basic:magecraft:2:1',
+    'basic:magecraft:3:2',
     'basic:magecraft:4:2',
-    'basic:magecraft:5:2',
-    'basic:magecraft:7:1',
+    'basic:magecraft:5:1',
     'named:servant.artoriac.skill.sc-artoriac-4:1',
     'named:servant.artoriac.skill.sc-artoriac-5:1',
     'named:servant.artoriac.skill.sc-artoriac-6:1',
   ],
   'servant.drake': [
-    'basic:strength:3:1',
-    'basic:strength:4:2',
-    'basic:agility:3:1',
-    'basic:agility:4:2',
+    'basic:strength:2:1',
+    'basic:strength:3:2',
+    'basic:agility:2:1',
+    'basic:agility:3:2',
+    'basic:agility:4:1',
     'basic:agility:5:1',
-    'basic:agility:7:1',
     'named:basic.luck:1',
     'named:basic.surveil:3',
   ],
   'servant.ereshkigal': [
-    'basic:strength:3:1',
-    'basic:strength:5:1',
-    'basic:agility:3:1',
-    'basic:agility:4:2',
-    'basic:agility:5:1',
-    'basic:magecraft:3:1',
+    'basic:strength:2:1',
+    'basic:strength:4:1',
+    'basic:agility:2:1',
+    'basic:agility:3:2',
+    'basic:agility:4:1',
+    'basic:magecraft:2:1',
+    'basic:magecraft:4:1',
     'basic:magecraft:5:1',
-    'basic:magecraft:7:1',
     'named:basic.luck:1',
     'named:basic.preparation:2',
   ],
   'servant.kintoki': [
     'basic:strength:3:1',
     'basic:strength:4:1',
-    'basic:strength:7:4',
+    'named:card.cardb5:strength:7:4',
     'basic:agility:3:2',
     'basic:agility:5:1',
-    'basic:agility:7:1',
+    'named:card.cardq5:agility:7:1',
     'named:basic.luck:2',
   ],
   'servant.tomoe': [
+    'basic:strength:3:1',
     'basic:strength:4:1',
-    'basic:strength:5:1',
-    'basic:strength:7:2',
+    'basic:strength:5:2',
+    'basic:agility:2:2',
     'basic:agility:3:2',
-    'basic:agility:4:2',
-    'basic:agility:5:1',
+    'basic:agility:4:1',
     'named:basic.luck:1',
     'named:basic.surveil:1',
     'named:basic.preparation:1',
@@ -113,7 +113,7 @@ const expectedServantDeckEntries: Record<string, string[]> = {
 
 function deckEntryKey(entry: { entryType: string; attribute: string; printedValue?: number | string; cardId?: string; copies: number }): string {
   return entry.entryType === 'named'
-    ? `named:${entry.cardId}:${entry.copies}`
+    ? `named:${entry.cardId}:${entry.printedValue === undefined ? '' : `${entry.attribute}:${entry.printedValue}:`}${entry.copies}`
     : `basic:${entry.attribute}:${entry.printedValue}:${entry.copies}`;
 }
 
@@ -269,6 +269,9 @@ describe('FD asset registry', () => {
     });
     expectAssetExists(servantDeckGuide!.imageUrl!);
 
+    expect(resolveCardImageUrl({ definitionId: 'card.luck', cardType: 'basic_attack' })).toBe(
+      resolveCardImageUrl({ definitionId: 'basic.luck', cardType: 'basic_attack' }),
+    );
     for (const id of ['basic.preparation', 'basic.surveil', 'basic.luck']) {
       expectAssetExists(resolveCardImageUrl({ definitionId: id, cardType: 'basic_attack' }));
     }
@@ -288,6 +291,27 @@ describe('FD asset registry', () => {
 
       expect(fixture.self.deck.entries.map(deckEntryKey).sort(), pairing.servant.id).toEqual([...expectedServantDeckEntries[pairing.servant.id]!].sort());
       expect(servantDeckGuide?.rulesSummaryZh, pairing.servant.id).toContain('初始牌库构成');
+    }
+  });
+
+  it('does not reclassify existing named commander, golem or dual-attribute deck summaries', () => {
+    const preserved = [
+      ['servant.valkyrie', { 'card.x-commanderortlinde': 1, 'card.x-commanderhildr': 1, 'card.x-commanderthrud': 1 }],
+      ['servant.avicebron', { 'servant.avicebron.skill.sc-avicebron-4': 2, 'servant.avicebron.skill.sc-avicebron-5': 3 }],
+      ['servant.musashi', { 'card.x-musashi-twin-flowers': 2 }],
+    ] as const;
+    const preservedIds = new Set<string>(preserved.map(([id]) => id));
+    const others = approvedAuthoringServantIds.filter((id) => !preservedIds.has(id)).slice(0, 4);
+    const session = createMatchSession({ eventPoolId: 'event-set.midsummer', seed: 405, preserveRosterOrder: true,
+      startingServantIds: [...preserved.map(([id]) => id), ...others] });
+    for (const [servantId, named] of preserved) {
+      const pairing = session.pairings.find((item) => item.servant.id === servantId)!;
+      const fixture = projectSevenAuthoringSessionFixture(session, pairing.playerId);
+      for (const [cardId, copies] of Object.entries(named)) {
+        const entry = fixture.self.deck.entries.find((item) => item.cardId === cardId);
+        expect(entry, cardId).toMatchObject({ entryType: 'named', attribute: 'special', copies });
+        expect(entry?.printedValue, cardId).toBeUndefined();
+      }
     }
   });
 

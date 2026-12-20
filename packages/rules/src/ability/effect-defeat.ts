@@ -24,25 +24,24 @@ export interface EffectDefeat {
 export function immuneToEffectDefeat(state: GameState, playerId: string, battlefieldId: string): boolean {
   return !!state.abilityRuntime && state.players.some(player => player.id === playerId && (groupedAt(state, player.locationId, battlefieldId as LocationId)||groupedAt(state,alicePhantom(state,playerId)?.location,battlefieldId as LocationId))) &&
     (state.abilityRuntime.effectDefeatImmunityRoundByPlayer?.[playerId] === state.round.roundNumber ||
-      hasActiveRuleModifier(state, playerId, 'immune_to_defeat', 'add', { requireActivation: true }));
+      hasActiveRuleModifier(state, playerId, 'immune_to_defeat', 'add', { requireActivation: true, battleLocation:battlefieldId as LocationId }));
 }
 
 export function hasEffectDefeat(state: GameState, playerId: string): boolean {
   return (state.abilityRuntime?.effectDefeats ?? []).some(fact =>
     fact.round === state.round.roundNumber && fact.targetPlayerIds.includes(playerId) &&
-    !immuneToEffectDefeat(state, playerId, state.players.find(player => player.id === playerId)?.locationId ?? fact.battlefieldId));
+    !immuneToEffectDefeat(state, playerId, alicePhantom(state,playerId) ? fact.battlefieldId :
+      state.players.find(player => player.id === playerId)?.locationId ?? fact.battlefieldId));
 }
 
 export function effectDefeatedPlayerIds(state: GameState, battlefieldId: string): string[] {
   return state.players
     .filter(player => {
-      const ph=alicePhantom(state,player.id),field=battlefieldId as LocationId;
-      if(!ph||groupedAt(state,player.locationId,ph.location))
-        return groupedAt(state,player.locationId,field)&&hasEffectDefeat(state,player.id);
-      if(!groupedAt(state,player.locationId,field)&&!groupedAt(state,ph.location,field))return false;
-      return (state.abilityRuntime?.effectDefeats??[]).some(fact=>fact.round===state.round.roundNumber&&
-        fact.battlefieldId===battlefieldId&&fact.targetPlayerIds.includes(player.id))&&
-        !immuneToEffectDefeat(state,player.id,battlefieldId);
+      // A rule-assigned defeat belongs to the player, unlike a local power loss.
+      const field = battlefieldId as LocationId;
+      return (groupedAt(state, player.locationId, field) ||
+        groupedAt(state, alicePhantom(state, player.id)?.location, field)) &&
+        hasEffectDefeat(state, player.id);
     })
     .map(player => player.id);
 }

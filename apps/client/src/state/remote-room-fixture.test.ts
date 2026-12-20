@@ -1,8 +1,9 @@
+import { referenceSevenMasters } from '../../../../packages/rules/tests/acceptance/seven-roster-test-helpers';
 import { referenceOpeningMasterIds } from '../test/reference-opening-masters';
 import { finishOpening } from '../../../../packages/rules/tests/acceptance/seven-roster-test-helpers';
 import { afterKiritsuguSetup, afterRoomKiritsuguSetup } from '../../../../packages/rules/src/__tests__/kiritsugu-fixture-opening';
 import {expect,it}from'vitest';
-import {createMatchRoom}from'@fd/rules/match-room';
+import {createMatchRoom,restoreMatchRoom}from'@fd/rules/match-room';
 import {projectRemoteRoomFixture}from'./remote-room-fixture';
 
 it('projects revealed hand history and controlled attacks without changing ownership', () => {
@@ -175,7 +176,23 @@ it('renders authoritative temporary faces remotely without inferring template co
  projection.match!.view.cards[0]!.faceDown = true;
  expect(projectRemoteRoomFixture(projection)!.cards[0]!.name).toBe('暗置卡');
  projection.match!.view.cards = [];
- expect(projectRemoteRoomFixture(projection)!.cards).toHaveLength(0);
+ expect(projectRemoteRoomFixture(projection)!.cards.filter(card=>card.cardType!=='御主主卡')).toHaveLength(0);
+});
+
+it('passes through the authorized power trace and a real 0 for a temporary attack with no printed stat', () => {
+ const projection=buildProjection();
+ const powerBreakdown=[{stage:'base' as const,labelZh:'基本威力',before:2,after:2},
+  {stage:'battle' as const,labelZh:'战斗阶段修正',before:2,after:0}];
+ projection.match!.view.cards=[
+  {instanceId:'visible-current',definitionId:'basic.strength',ownerPlayerId:'p1',zone:'attack_area',publiclyVisible:true,
+   currentPower:0,powerBreakdown,temporaryAttack:{name:'临时攻击',attributes:['力量'],basic:false}},
+  {instanceId:'opaque-face',ownerPlayerId:'p2',zone:'attack_area',faceDown:true},
+ ];
+ const cards=projectRemoteRoomFixture(projection)!.cards;
+ expect(cards.find(c=>c.instanceId==='visible-current')).toMatchObject({currentPower:0,powerBreakdown});
+ expect(cards.find(c=>c.instanceId==='visible-current')?.power).toBeUndefined();
+ expect(cards.find(c=>c.instanceId==='opaque-face')).not.toHaveProperty('currentPower');
+ expect(cards.find(c=>c.instanceId==='opaque-face')).not.toHaveProperty('powerBreakdown');
 });
 
 it('uses the local session temporary face and excludes a closed continuation anchor', async () => {
@@ -206,6 +223,25 @@ it('uses the local session temporary face and excludes a closed continuation anc
  expect(closed.self.skills).not.toContain(id);
 });
 
+
+it('uses the calculated local temporary-attack value and rows, not only its face', async () => {
+ const {createMatchSession} = await import('@fd/rules/match-session');
+ const {projectSevenAuthoringSessionFixture} = await import('./seven-authoring-smoke-fixture');
+ const session=afterKiritsuguSetup(createMatchSession({seed:20260907}));
+ const state=session.state,runtime=state.abilityRuntime!;
+ const source=state.cards.find(c=>c.ownerPlayerId==='p1')!;
+ const template=Object.values(runtime.pack.cards).find(c=>c.cardType==='basic_attack' && !c.abilities.length)!;
+ const instanceId='temporary-attack-999';
+ state.cards.push({instanceId,definitionId:template.id,ownerPlayerId:'p1',controllerPlayerId:'p1',zone:'attack_area',
+  visibility:{scope:'public'},generatedBy:source.instanceId});
+ runtime.cardState[instanceId]={active:true,faceDown:false,playedRound:state.round.roundNumber,
+  temporaryAttack:{version:1,sourceCardId:source.instanceId,sourceDefinitionId:source.definitionId,creatorPlayerId:'p1',
+   abilityId:'client-projection-fixture',createdRound:state.round.roundNumber,basePower:8,attributes:['魔术'],basic:false}};
+ const authority=session.getPlayerView('p2').cards.find(c=>c.instanceId===instanceId)!;
+ expect(authority.currentPower).toBe(8);expect(authority.powerBreakdown).toBeDefined();
+ const card=projectSevenAuthoringSessionFixture(session,'p2').cards.find(c=>c.instanceId===instanceId)!;
+ expect(card).toMatchObject({currentPower:authority.currentPower,powerBreakdown:authority.powerBreakdown});
+});
 
 it('uses authoritative live hand publicity in local and remote adapters, then removes expired opponent cards (consumer fixture)',async()=>{
  const {createMatchSession}=await import('@fd/rules/match-session');
@@ -407,6 +443,242 @@ it('uses a projected ascension grant, not archive IDs or opposing private faces'
   expect(revealed.cards.find(c=>c.instanceId===other.instanceId)?.visibility).toBe('公开');
 });
 
+it('classifies Alice/Amor into exclusive lanes and only exposes authorized ascension grants', async()=>{
+  const { createMatchSession } = await import('@fd/rules/match-session');
+  const { projectSevenAuthoringSessionFixture } = await import('./seven-authoring-smoke-fixture');
+  const session = createMatchSession({
+    preserveRosterOrder:true, seed:72, humanPlayerIds:['p1','p2'],
+    startingMasterIds:['master.alice','master.kayneth','master.shinji','master.kiritsugu','master.maiya','master.gatou','master.olga-marie'],
+    startingServantIds:['servant.amor','servant.artoriac','servant.drake','servant.achilles','servant.artoria-alt','servant.ereshkigal','servant.tomoe'],
+  });
+  const p1=session.state.players.find(p=>p.masterCardId==='master.alice')!;
+  expect(p1.servantCardId).toBe('servant.amor');
+  const p2=session.state.players.find(p=>p.id!==p1.id)!;
+  const buy=(id:string)=> {
+    const p=buildProjection();
+    p.viewer.playerId=id;
+    p.match=JSON.parse(JSON.stringify(session.projectToClientState(id)));
+    if(id.startsWith('spectator:')) p.viewer.role='spectator';
+    return p;
+  };
+  const f=(id:string)=>projectRemoteRoomFixture(buy(id))!;
+  const local=(id:string)=>projectSevenAuthoringSessionFixture(session,id);
+  const names = (fixture:ReturnType<typeof f>,ids:readonly string[]) => ids.map(i=>fixture.cards.find(c=>c.instanceId===i)?.name);
+  const definitionId='master.alice.skill.ascension', instanceId='master-ascension:'+p1.id+':'+definitionId;
+  for (const fixture of [f(p1.id), local(p1.id)]) {
+    const physical = fixture.self.skills.filter(id=>fixture.cards.find(c=>c.instanceId===id)?.cardType!=='衍生说明');
+    expect(names(fixture,physical)).toEqual(['裁决者','黄金之箭','无偿无限普遍之爱']);
+    expect(names(fixture,fixture.self.masterSkills!)).toEqual(['赛博幽灵','幻影爱丽丝']);
+    expect(fixture.self.ascensionSkills).toEqual([]);
+    expect(JSON.stringify(fixture.cards)).not.toContain('女王城堡');
+  }
+  expect(JSON.stringify(local(p2.id).cards)).not.toContain('女王城堡');
+  for (const profile of [f(p1.id),f(p2.id),f('spectator:watch')]) {
+    const profileId=profile.players.find(p=>p.id===p1.id)?.publicMasterCardId;
+    const master=profile.cards.find(c=>c.instanceId===profileId)!;
+    expect(master).toMatchObject({name:'爱丽丝',definitionId:'master.alice',visibility:'公开'});
+    expect(master.rulesSummaryZh).toContain('赛博幽灵');
+    expect(JSON.stringify(master)).not.toMatch(/阿摩耳|女王城堡/);
+  }
+  const p=buy(p1.id);
+  p.match!.contentPack.definitionHash='different-proof';
+  const source=p.match!.view.cards.find(c=>c.definitionId==='master.alice.skill.s1')!;
+  p.match!.view.legalActions=[{type:'activate_ability',cardInstanceId:source.instanceId,abilityId:'alice.s1.deploy'}];
+  const unmatched=projectRemoteRoomFixture(p)!;
+  expect(unmatched.self.skills.filter(id=>unmatched.cards.find(c=>c.instanceId===id)?.cardType!=='衍生说明')).toEqual([]);
+  expect(unmatched.self.masterSkills).toEqual([]);
+  expect(unmatched.self.unclassifiedSkills).toContain(source.instanceId);
+  expect(unmatched.availableActions[0]?.backendCommand).toEqual(p.match!.view.legalActions[0]);
+
+  const privateGrant = {instanceId,definitionId,ownerPlayerId:p1.id,controllerPlayerId:p1.id,
+    generatedBy:source.instanceId,zone:'skill' as const,visibility:{scope:'owner_only' as const,ownerPlayerId:p1.id}};
+  session.state.cards.push(privateGrant);
+  for (const mine of [f(p1.id),local(p1.id)]) {
+    expect(mine.self.ascensionSkills).toEqual([instanceId]);
+    expect(mine.self.masterSkills).not.toContain(instanceId);
+    expect(mine.cards.find(c=>c.instanceId===instanceId)).toMatchObject({name:'女王城堡',masterSkillKind:'ascension'});
+  }
+  const stale=buy(p2.id);
+  stale.match!.view.cards.push({instanceId,definitionId,ownerPlayerId:p1.id,zone:'skill',
+    masterAscension:{name:'女王城堡',printedText:'不应出现在对手适配后的资源中。'},publiclyVisible:false});
+  const staleAdaption=projectRemoteRoomFixture(stale)!;
+  for (const observer of [f(p2.id),f('spectator:watch'),local(p2.id),staleAdaption]) {
+    expect(observer.cards.some(c=>c.definitionId===definitionId||c.imageUrl?.includes('女王城堡'))).toBe(false);
+    expect(observer.players.find(x=>x.id===p1.id)?.publicAscensionSkillIds).toEqual([]);
+  }
+  session.state.cards[session.state.cards.length-1]!.visibility={scope:'public'};
+  expect(f('spectator:watch').players.find(x=>x.id===p1.id)?.publicAscensionSkillIds).toEqual([instanceId]);
+});
+
+it('keeps every formal starting master/servant and the Albion replacement in exactly one skill lane', async()=>{
+  const {createMatchSession}=await import('@fd/rules/match-session');
+  const {projectSevenAuthoringSessionFixture}=await import('./seven-authoring-smoke-fixture');
+  const {default:catalog}=await import('../../../../data/generated/fd-playtest-v1.content-library.json');
+  const masters=catalog.masters.map(row=>row.id);
+  const roster=catalog.servants.map(row=>row.id);
+  const characters=catalog.rules.characters as Record<string,{publicInformation?:Record<string,unknown>}>;
+  const replacements=roster.filter(id=>characters[id]?.publicInformation?.initialRoster==='replacement_only');
+  const servants=roster.filter(id=>!replacements.includes(id) && (catalog.rules.decks as Record<string, readonly string[]>)[id]?.length===12);
+  expect(masters.length).toBeGreaterThanOrEqual(30);
+  expect(servants.length).toBeGreaterThanOrEqual(100);
+  expect(replacements).toHaveLength(1);
+  const playerIds=['p1','p2','p3','p4','p5','p6','p7'];
+  const coveredMasterIds=new Set<string>(), coveredServantIds=new Set<string>();
+  const signedTypes=['servant_skill','master_skill','command_spell'];
+  const identify=(a:readonly string[]|undefined, fixture: NonNullable<ReturnType<typeof projectRemoteRoomFixture>>) =>
+    (a??[]).filter(id=>fixture.cards.find(c=>c.instanceId===id)?.cardType!=='衍生说明').sort();
+
+  function compare(session:ReturnType<typeof createMatchSession>, pid:string){
+    const projection=buildProjection();
+    projection.viewer.playerId=pid;
+    const snapshot=session.projectToClientState(pid);
+    projection.match=JSON.parse(JSON.stringify(snapshot));
+    const ownedProjected=snapshot.view.cards.filter(card=>card.ownerPlayerId===pid&&card.zone==='skill'&&!card.temporaryAttack);
+    const classified=ownedProjected.filter(card=>!card.masterAscension&&!!card.definitionId).map(card=>({
+      id:card.instanceId, kind:session.state.abilityRuntime!.pack.cards[card.definitionId!]?.cardType,
+    }));
+    const expected=(type:string)=>classified.filter(card=>card.kind===type).map(card=>card.id).sort();
+    const one=session.state.players.find(row=>row.id===pid)!;
+    // Identifies the exact production pairing in a regression failure.
+    const caseName=one.masterCardId+' / '+one.servantCardId;
+    for(const [engine,fixture] of [
+      ['remote',projectRemoteRoomFixture(projection)!],
+      ['local',projectSevenAuthoringSessionFixture(session,pid)],
+    ] as const){
+      const byId=new Map(fixture.cards.map(c=>[c.instanceId,c]));
+      const servantIds=identify(fixture.self.skills,fixture);
+      const masterIds=identify(fixture.self.masterSkills,fixture);
+      const sealIds=identify(fixture.self.commandSpells,fixture);
+      const unknownIds=identify(fixture.self.unclassifiedSkills,fixture);
+      const ascensionIds=identify(fixture.self.ascensionSkills,fixture);
+      expect(servantIds,engine+' servant '+caseName).toEqual(expected('servant_skill'));
+      expect(masterIds,engine+' master '+caseName).toEqual(expected('master_skill'));
+      expect(sealIds,engine+' seal '+caseName).toEqual(expected('command_spell'));
+      expect(ascensionIds,engine+' no initial unlocked ascension '+caseName).toEqual([]);
+      const all=[...servantIds,...masterIds,...sealIds,...unknownIds,...ascensionIds];
+      expect(new Set(all).size,engine+' no repeated physical IDs '+caseName).toBe(all.length);
+      for(const id of all) expect(byId.has(id),engine+' missing face '+caseName).toBe(true);
+      expect([...servantIds,...masterIds,...sealIds].sort(),engine+' total classified '+caseName)
+        .toEqual(classified.filter(c=>signedTypes.includes(c.kind??'')).map(c=>c.id).sort());
+      if(engine==='remote') expect(all.sort(),engine+' total display without references '+caseName)
+        .toEqual(classified.map(c=>c.id).sort());
+      expect(fixture.cards.some(card=>/^master\..*\.skill\.ascension$/.test(card.definitionId)),
+        engine+' locked ascension leakage '+caseName).toBe(false);
+    }
+    coveredMasterIds.add(one.masterCardId);coveredServantIds.add(one.servantCardId);
+  }
+
+  for(let offset=0;offset<servants.length;offset+=7){
+    const mastersAt=playerIds.map((_,i)=>masters[(offset+i)%masters.length]!);
+    const servantsAt=playerIds.map((_,i)=>servants[(offset+i)%servants.length]!);
+    const session=createMatchSession({
+      seed:72+offset,preserveRosterOrder:true,humanPlayerIds:playerIds,
+      startingMasterIds:mastersAt,startingServantIds:servantsAt,
+    });
+    for(const [i,id] of playerIds.entries()) if(offset+i<servants.length) compare(session,id);
+    if(offset===0){
+      // Replacement-only Albion is not a starting draft candidate. Supply its real
+      // production skill instances as a bounded document/projection test, not an
+      // assertion that the replacement creation rule was exercised.
+      const id=playerIds[0]!;
+      const seat=session.state.players.find(p=>p.id===id)!;
+      const variant=replacements[0]!;
+      const replacementShape=session.state.abilityRuntime!.pack.characters?.[variant];
+      expect(replacementShape).toBeDefined();
+      const previous=seat.servantCardId;
+      seat.servantCardId=variant;
+      session.state.cards=session.state.cards.filter(card=>card.ownerPlayerId!==id||card.zone!=='skill'||
+        !card.definitionId.startsWith(previous+'.'));
+      const defs=replacementShape!.cardIds.flatMap(defId=>{
+        const face=session.state.abilityRuntime!.pack.cards[defId];
+        return face?.cardType==='servant_skill' && face.initialPlacement!=='outside_game' ? [defId] : [];
+      });
+      for(const defId of defs) session.state.cards.push({
+        instanceId:'matrix-replacement:'+defId,definitionId:defId,zone:'skill',
+        ownerPlayerId:id,controllerPlayerId:id,visibility:{scope:'owner_only',ownerPlayerId:id},
+      });
+      compare(session,id);
+    }
+  }
+  expect([...coveredMasterIds].sort()).toEqual([...masters].sort());
+  expect([...coveredServantIds].sort()).toEqual([...roster].sort());
+}, 180_000);
+
+it('consumes faces published by Runtime independently of the current true-name portrait', async()=>{
+  const {createMatchSession}=await import('@fd/rules/match-session');
+  const {projectSevenAuthoringSessionFixture}=await import('./seven-authoring-smoke-fixture');
+  const game=createMatchSession({preserveRosterOrder:true,seed:554,humanPlayerIds:['p1','p2'],
+    startingServantIds:['servant.amor','servant.artoriac','servant.drake','servant.achilles','servant.artoria-alt','servant.ereshkigal','servant.tomoe']});
+  const ids=['servant.amor.skill.sc-amor-1','servant.amor.skill.sc-amor-2','servant.amor.skill.sc-amor-3'];
+  const baseSkills=game.state.cards.filter(c=>c.ownerPlayerId==='p1'&&ids.includes(c.definitionId));
+  expect(baseSkills).toHaveLength(3);
+  const snapshot=game.projectToClientState('p2');
+  const projection=buildProjection();
+  projection.viewer.playerId='p2';
+  projection.match=snapshot;
+  const publicFaces=()=>projectRemoteRoomFixture(projection)!;
+  expect(publicFaces().players.find(p=>p.id==='p1')?.publicRevealedCardIds).toEqual([]);
+  // Isolate frontend authority consumption. This is the exact backend card
+  // contract, not an assertion that true-name rules ran in this test.
+  for(const skill of baseSkills) snapshot.view.cards.push({
+    ownerPlayerId:skill.ownerPlayerId,controllerPlayerId:skill.controllerPlayerId,
+    instanceId:skill.instanceId,definitionId:skill.definitionId,zone:'skill',publiclyVisible:true,
+  });
+  const seen=publicFaces().players.find(p=>p.id==='p1')!;
+  expect(seen.servantRevealed).toBe(false);
+  expect(seen.publicRevealedCardIds).toEqual(baseSkills.map(c=>c.instanceId));
+  const publicMastered=publicFaces().cards.filter(c=>seen.publicRevealedCardIds?.includes(c.instanceId));
+  expect(publicMastered.every(card=>card.visibility==='公开')).toBe(true);
+  expect(publicMastered.map(card=>card.name).sort()).toEqual(['裁决者','黄金之箭','无偿无限普遍之爱'].sort());
+
+  const studio=await import('vitest');
+  const override=studio.vi.spyOn(game,'projectToClientState').mockReturnValue(snapshot);
+  const local=projectSevenAuthoringSessionFixture(game,'p2');
+  expect(local.players.find(p=>p.id==='p1')?.publicRevealedCardIds).toEqual(baseSkills.map(c=>c.instanceId));
+  expect(local.cards.filter(c=>baseSkills.some(skill=>skill.instanceId===c.instanceId)).every(c=>c.visibility==='公开')).toBe(true);
+  override.mockRestore();
+
+  const visible=snapshot.view.cards.filter(c=>baseSkills.some(b=>b.instanceId===c.instanceId));
+  visible[0]!.publiclyVisible=false;
+  visible[1]!.faceDown=true;
+  delete visible[2]!.definitionId;
+  expect(publicFaces().players.find(p=>p.id==='p1')?.publicRevealedCardIds).toEqual([]);
+});
+
+it('uses the live physical placements for both battlefield rows and Moon; absent authorization exposes no back', async()=>{
+  const {createMatchSession}=await import('@fd/rules/match-session');
+  const {projectSevenAuthoringSessionFixture}=await import('./seven-authoring-smoke-fixture');
+  const game=createMatchSession({seed:117,humanPlayerIds:['p1','p2']});
+  const s=game.state;
+  s.locationConfig.enabledLocationIds.push('moon_holy_grail');
+  const make=(locationId:typeof s.eventPlacements[number]['locationId'],eventCardId:string)=>({
+    locationId,eventCardId,victoryPoints:3,visibility:{scope:'public' as const},
+  });
+  const hiddenId='event.midsummer.pool_bar';
+  const rows=[
+    make('miyama_town','event.midsummer.sea_flier'),
+    make('shinto','event.witch_on_the_holy_night.road_home'),
+    make('moon_holy_grail','event.moon_holy_grail.core_intrusion'),
+  ];
+  s.eventPlacements=[...rows,{...make('shinto',hiddenId),visibility:{scope:'hidden_until_trigger'}}];
+  const opaque=game.projectToClientState('p2').currentEventPlacements!;
+  expect(opaque.map(row=>row.locationId)).toEqual(rows.map(row=>row.locationId));
+  expect(JSON.stringify(opaque)).not.toContain(hiddenId);
+  s.ruleOverrides={...s.ruleOverrides,viewFaceDownEventsPlayerIds:['p1']};
+  const faces=game.projectToClientState('p1').currentEventPlacements!;
+  expect(faces[faces.length-1]).toEqual({visibility:'hidden',key:expect.stringMatching(/^hidden-event:/),locationId:'shinto'});
+  expect(JSON.stringify(faces)).not.toContain(hiddenId);
+  const p=buildProjection();p.match=game.projectToClientState('p1');
+  for(const f of [projectRemoteRoomFixture(p)!,projectSevenAuthoringSessionFixture(game,'p1')]){
+    expect(f.locations.some(place=>place.id==='moon_holy_grail')).toBe(true);
+    expect(f.battleEvents?.map(event=>[event.locationId,f.cards.find(c=>c.instanceId===event.cardId)?.definitionId]))
+      .toEqual([...rows.map(row=>[row.locationId,row.eventCardId]),['shinto','hidden-event']]);
+    expect(f.cards.find(card=>card.definitionId==='hidden-event')).toMatchObject({name:'暗置事件',visibility:'暗置'});
+  }
+  delete p.match.currentEventPlacements;
+  expect(projectRemoteRoomFixture(p)!.battleEvents).toEqual([]);
+});
+
 it('keeps relative attack order and anonymized IDs consistent across both adapters', async () => {
   const { createMatchSession } = await import('@fd/rules/match-session');
   const { projectSevenAuthoringSessionFixture } = await import('./seven-authoring-smoke-fixture');
@@ -466,4 +738,285 @@ it('separates authoritative starting deck size from the live count',()=>{
   expect(projectRemoteRoomFixture(p)!.self.deck).toMatchObject({size:12,remaining:7});
   p.viewer.playerId=undefined;
   expect(projectRemoteRoomFixture(p)!.self.deck.remaining).toBeUndefined();
+});
+
+it('keeps an authorized non-owner peek out of the public card index', () => {
+  const projection = buildProjection();
+  projection.match!.view.cards = [
+    { instanceId: 'peek', definitionId: 'basic.luck', ownerPlayerId: 'p2', zone: 'hand', publiclyVisible: false },
+    { instanceId: 'opaque', ownerPlayerId: 'p2', zone: 'hand', faceDown: true },
+    { instanceId: 'shown', definitionId: 'basic.luck', ownerPlayerId: 'p2', zone: 'hand', publiclyVisible: true },
+  ];
+  const fixture = projectRemoteRoomFixture(projection)!;
+  expect(fixture.cards.find(card => card.instanceId === 'peek')).toMatchObject({
+    definitionId: 'basic.luck', visibility: '获准查看',
+  });
+  expect(fixture.publicCardIds).not.toContain('peek');
+  expect(fixture.cards.find(card => card.instanceId === 'opaque')).toMatchObject({
+    definitionId: 'opaque', name: '暗置卡',
+  });
+  expect(fixture.cards.find(card => card.instanceId === 'shown')?.visibility).toBe('公开');
+  expect(fixture.publicCardIds).toContain('shown');
+});
+
+function playtestFollowupRoom() {
+  const room=createMatchRoom({seed:20260904,hostClientId:'seat-1',startingMasterIds:referenceSevenMasters});
+  for(let seat=1;seat<=7;seat++){
+    const clientId='seat-'+seat;
+    if(seat>1)room.joinRoom({clientId,displayName:clientId});
+    room.selectSeat(clientId,seat);
+  }
+  room.joinRoom({clientId:'watch',displayName:'观战',role:'spectator'});
+  room.startMatch('seat-1');
+  return room;
+}
+
+it('shows public master rules and the real runtime fallback command seal without combat placeholders', () => {
+  const room=playtestFollowupRoom();
+  const observer=room.getProjection('watch');
+  const kayneth=observer.match!.view.players.find(p=>p.masterCardId==='master.kayneth')!;
+  const playerId=kayneth.id;
+  const ownerClientId=observer.seats.find(seat=>seat.playerId===playerId)!.clientId!;
+  for(const id of [ownerClientId,'watch']){
+    const fixture=projectRemoteRoomFixture(room.getProjection(id))!;
+    const main=fixture.cards.find(c=>c.instanceId==='public-'+playerId+'-master')!;
+    expect(main.rulesSummaryZh).toContain('你拥有的魔力少于8点也可以使用技能牌');
+    expect(main.rulesSummaryZh).toContain('洗成一副独立的牌库');
+  }
+  const owner=projectRemoteRoomFixture(room.getProjection(ownerClientId))!;
+  const seal=owner.cards.find(c=>c.definitionId==='master.kayneth.command-spell')!;
+  expect(seal).toMatchObject({name:'令咒',cardType:'令咒',rulesSummaryZh:expect.stringContaining('获得4点魔力')});
+  expect(seal.power).toBeUndefined();
+  expect(seal.currentPower).toBeUndefined();
+  expect(seal.currentManaCost).toBeUndefined();
+});
+
+it('projects only the viewing owner’s unordered current deck composition and keeps unknown distinct from zero', () => {
+  const room=playtestFollowupRoom();
+  const own=room.getProjection('seat-1');
+  const pid=own.viewer.playerId!;
+  const original=own.match!.ownDeckComposition!;
+  expect(original).toBeDefined();
+  expect(original.entries.length).toBeGreaterThan(0);
+  expect(original.entries.reduce((sum,e)=>sum+e.copies,0)).toBe(original.currentSize);
+  const ownIds=room.session!.state.cards.filter(c=>c.ownerPlayerId===pid&&c.zone==='deck').map(c=>c.instanceId);
+  const serialized=JSON.stringify(original);
+  for(const id of ownIds) expect(serialized).not.toContain(id);
+  expect(room.getProjection('watch').match!.ownDeckComposition).toBeUndefined();
+  expect(room.getProjection('seat-2').match!.ownDeckComposition?.playerId).not.toBe(pid);
+  expect(projectRemoteRoomFixture(own)!.self.deck!.currentEntries).toEqual(original.entries);
+  const restored=restoreMatchRoom(room.serializeRoom(false));
+  expect(restored.getProjection('seat-1').match!.ownDeckComposition).toEqual(original);
+  expect(restored.getProjection('watch').match!.ownDeckComposition).toBeUndefined();
+  room.session!.state.cards.reverse();
+  expect(room.getProjection('seat-1').match!.ownDeckComposition).toEqual(original);
+  const card=room.session!.state.cards.find(c=>ownIds.includes(c.instanceId))!;
+  card.zone='removed_from_game';
+  expect(room.getProjection('seat-1').match!.ownDeckComposition!.currentSize).toBe(original.currentSize-1);
+  const legacy=structuredClone(own);
+  delete legacy.match!.ownDeckComposition;
+  expect(projectRemoteRoomFixture(legacy)!.self.deck!.currentSize).toBeUndefined();
+});
+
+it('derives the face-down skill stamp only for the card owner who still receives its face', () => {
+  const projection = buildProjection();
+  projection.match!.view.cards = [
+    { instanceId: 'own-dark', definitionId: 'basic.luck', ownerPlayerId: 'p1', controllerPlayerId: 'p1', zone: 'skill', faceDown: true },
+    { instanceId: 'own-private', definitionId: 'basic.luck', ownerPlayerId: 'p1', controllerPlayerId: 'p1', zone: 'skill' },
+    { instanceId: 'other-dark', ownerPlayerId: 'p2', controllerPlayerId: 'p2', zone: 'skill', faceDown: true },
+  ];
+  const cards = projectRemoteRoomFixture(projection)!.cards;
+  expect(cards.find(c => c.instanceId === 'own-dark')).toMatchObject({ definitionId: 'basic.luck', ownFaceDownSkill: true });
+  expect(cards.find(c => c.instanceId === 'own-private')?.ownFaceDownSkill).toBeUndefined();
+  expect(cards.find(c => c.instanceId === 'other-dark')?.ownFaceDownSkill).toBeUndefined();
+});
+
+it('renders both authoritative Remote Operation choices as distinct phase-clause buttons', () => {
+  const projection = buildProjection();
+  const room = createMatchRoom({ seed: 8832, hostClientId: 'remote-operation-catalog' });
+  room.selectSeat('remote-operation-catalog', 1);
+  room.startMatch('remote-operation-catalog');
+  projection.match!.contentPack = room.getProjection('remote-operation-catalog').match!.contentPack;
+  const view = projection.match!.view;
+  view.cards = [{ instanceId: 'remote-op', definitionId: 'basic.preparation', ownerPlayerId: 'p1',
+    controllerPlayerId: 'p1', zone: 'attack_area', publiclyVisible: true }];
+  const clauses = [
+    ['basic.preparation.ranged-operation', /\u5730\u5229\u6548\u679c\u7ffb\u500d/],
+    ['basic.preparation.win-bonus', /\u82e5\u4f60\u8d62\u5f97\u6218\u6597.*2\u70b9\u6218\u679c/],
+  ] as const;
+  for (const [abilityId, clause] of clauses) {
+    const action = { type: 'activate_ability', cardInstanceId: 'remote-op', abilityId } as const;
+    view.legalActions = [action];
+    const fixture = projectRemoteRoomFixture(projection)!;
+    expect(fixture.availableActions).toHaveLength(1);
+    expect(fixture.availableActions[0]).toMatchObject({ label: expect.stringMatching(clause), backendCommand: action });
+  }
+  view.legalActions = [];
+  expect(projectRemoteRoomFixture(projection)!.availableActions).toEqual([]);
+});
+
+it.each([
+  ['basic.preparation', '行动阶段：地利效果翻倍。\n战斗阶段：若你赢得战斗，获得2点战果。'],
+  ['basic.luck', '战斗阶段：无视本次败北效果。'],
+  ['basic.surveil', '行动阶段：无视交战状态，沿箭头移动至下一地点。'],
+])('shows the authorized printed phase clauses for %s but never identifies an opaque face', (definitionId, printed) => {
+  const projection = buildProjection();
+  const room = createMatchRoom({seed: 8832, hostClientId: 'catalog-reader'});
+  room.selectSeat('catalog-reader', 1);
+  room.startMatch('catalog-reader');
+  projection.match!.contentPack = room.getProjection('catalog-reader').match!.contentPack;
+  projection.match!.view.cards = [
+    {instanceId:'revealed', definitionId, publiclyVisible:true, ownerPlayerId:'p1', controllerPlayerId:'p1', zone:'attack_area'},
+    {instanceId:'opaque', faceDown:true, ownerPlayerId:'p2', controllerPlayerId:'p2', zone:'skill'},
+  ];
+  const cards = projectRemoteRoomFixture(projection)!.cards;
+  expect(cards.find(card => card.instanceId === 'revealed')?.rulesSummaryZh).toBe(printed);
+  expect(cards.find(card => card.instanceId === 'opaque')).toMatchObject({name:'暗置卡', rulesSummaryZh:'暗置信息，仅后端持有。'});
+});
+
+it.each([
+  ['master.ciel.skill.s1a', '埋葬机关的修女'],
+  ['master.ciel.skill.s2', '火葬式典'],
+  ['master.shiki-ryougi.skill.s1a', '欠损'],
+  ['master.shiki-ryougi.skill.s3', '死・紧握'],
+  ['master.shirou-emiya.skill.s2', '投影'],
+  ['card.derived.master.shirou-emiya.ganjiang-moye', '干将·莫邪'],
+])('shows rule-only support face %s only from an authorized matching projection', (definitionId, name) => {
+  const room = createMatchRoom({seed: 8832, hostClientId: 'support-catalog'});
+  room.selectSeat('support-catalog', 1);
+  room.startMatch('support-catalog');
+  const projection = buildProjection();
+  const match = projection.match!;
+  match.contentPack = room.getProjection('support-catalog').match!.contentPack;
+  const entity = {instanceId:'support', ownerPlayerId:'p1', controllerPlayerId:'p1', zone:'skill' as const};
+  match.view.cards = [{...entity, definitionId, faceDown:true}];
+  const face = () => projectRemoteRoomFixture(projection)!.cards.find(c => c.instanceId === entity.instanceId);
+  expect(face()).toMatchObject({name, visibility:'仅本人'});
+  expect(face()?.rulesSummaryZh).not.toMatch(/未提供|暗置信息/);
+  match.view.cards = [{...entity, definitionId, publiclyVisible:true}];
+  expect(face()).toMatchObject({name, visibility:'公开'});
+  match.view.cards = [{...entity, ownerPlayerId:'p2', controllerPlayerId:'p2', faceDown:true}];
+  expect(face()).toMatchObject({name:'暗置卡', rulesSummaryZh:'暗置信息，仅后端持有。'});
+  match.view.cards = [{...entity, definitionId, publiclyVisible:true}];
+  const watcher = structuredClone(projection);
+  watcher.viewer = {clientId:'spectator',role:'spectator',isHost:false};
+  watcher.match!.view.cards = [{...entity, faceDown:true}];
+  expect(projectRemoteRoomFixture(watcher)!.cards.find(c => c.instanceId === entity.instanceId))
+    .toMatchObject({name:'暗置卡', rulesSummaryZh:'暗置信息，仅后端持有。'});
+  match.view.cards = [{...entity, definitionId, publiclyVisible:true,
+    temporaryAttack:{name:'临时攻击', cost:0, basePower:0, attributes:['魔术'], basic:false, printedText:'临时牌专用说明。'}}];
+  expect(face()).toMatchObject({name:'临时攻击', rulesSummaryZh:'临时牌专用说明。'});
+  match.view.cards = [{...entity, definitionId, publiclyVisible:true}];
+  match.contentPack = {...match.contentPack, definitionHash:'different-catalog'};
+  expect(face()?.rulesSummaryZh).toBe('此版本未提供卡牌说明。');
+});
+
+it('adapts the authorized Sion training cover and names only the current owner window',()=>{
+ const projection=buildProjection();
+ const catalog=createMatchRoom({seed:8832,hostClientId:'opening-preview-catalog'});
+ catalog.selectSeat('opening-preview-catalog',1);
+ catalog.startMatch('opening-preview-catalog');
+ projection.match!.contentPack=catalog.getProjection('opening-preview-catalog').match!.contentPack;
+ const cover={instanceId:'school',definitionId:'master.sion.skill.s2',ownerPlayerId:'p1',zone:'skill',
+   trainingCover:{coveredInstanceId:'covered',experience:0,trainingRewardCount:0,trainingSummary:'当前无可兑现训练收益'}};
+ projection.match!.view.cards=[cover];
+ const pending={id:'opening-training',candidates:['covered'],min:1,max:1,trainingCoverName:'迦勒底·图书馆'};
+ projection.match!.view.pendingDecision=pending;
+ projection.match!.interactionWindows=[
+   {id:pending.id,kind:'target',title:'选择目标',controllerId:'p1',legalActions:[]},
+   {id:'stale-training',kind:'target',title:'选择目标',controllerId:'p1',legalActions:[]},
+ ];
+ const project=()=>projectRemoteRoomFixture(projection)!;
+ expect(project().cards.find(c=>c.instanceId==='school')?.trainingCover).toEqual(cover.trainingCover);
+ expect(project().interactionWindows?.map(w=>w.title)).toEqual(['实战训练：选择迦勒底·图书馆要覆盖的从者技能','选择目标']);
+ expect(project().interactionWindows?.map(w=>w.openingTrainingPreview?.name)).toEqual(['迦勒底·图书馆',undefined]);
+ const identity=projection.match!.contentPack;
+ projection.match!.contentPack={...identity!,definitionHash:'old-content-hash'};
+ expect(project().interactionWindows?.every(w=>!w.openingTrainingPreview)).toBe(true);
+ projection.match!.contentPack=identity;
+ projection.viewer={...projection.viewer,playerId:'p2'};
+ expect(project().interactionWindows?.every(w=>!w.openingTrainingPreview)).toBe(true);
+ expect(project().interactionWindows?.map(w=>w.title)).toEqual(['选择目标','选择目标']);
+ projection.match!.view.cards=[{...cover,definitionId:undefined,faceDown:true}];
+ expect(JSON.stringify(project())).not.toContain('"coveredInstanceId":"covered"');
+});
+
+it('uses actual formal Sion opening names and covered skill identities in both V3 adapters',async()=>{
+ const {createMatchSession,restoreMatchSession}=await import('@fd/rules/match-session');
+ const {projectSevenAuthoringSessionFixture}=await import('./seven-authoring-smoke-fixture');
+ const masters=['master.sion','master.alice','master.akiha','master.shinji','master.kiritsugu','master.maiya','master.gatou'];
+ const auth={persistenceSecret:'sion-opening-fixture',persistenceScope:'sion-opening-fixture'};
+ let session=createMatchSession({seed:17,startingMasterIds:masters,humanPlayerIds:masters.map((_,i)=>'p'+(i+1)),...auth});
+ const owner=session.state.players.find(p=>p.masterCardId==='master.sion')!;
+ const fromRemote=()=>projectRemoteRoomFixture({...buildProjection(),viewer:{clientId:'sion',role:'player',playerId:owner.id,isHost:false},
+   seats:session.state.players.map(p=>({seat:p.seat,playerId:p.id,controller:'human' as const,displayName:p.id,connected:true,ready:true})),
+   match:session.projectToClientState(owner.id)})!;
+ const views=()=>[fromRemote(),projectSevenAuthoringSessionFixture(session,owner.id)];
+ let named=0;
+ for(let i=0;i<50;i++){
+   const {pendingDecision:d,responseWindows:[w]}=session.state.abilityRuntime!;
+   if(!d&&!w)break;
+   if(d?.context.abilityId==='sion.s1.training'){
+     const expected=['迦勒底·图书馆','迦勒底·食堂','迦勒底·体育馆'][named];
+     const verify=()=>{
+       for(const mode of views()){
+         const window=mode.interactionWindows?.find(x=>x.id===d.id);
+         expect(window?.title).toContain(expected);
+         expect(window?.openingTrainingPreview?.name).toBe(expected);
+         expect(window?.openingTrainingPreview?.rulesZh).toContain('训练');
+         expect(window?.openingTrainingPreview?.imageUrl).toContain(['01.png','02.png','03.png'][named]);
+         expect(mode.cards.some(c=>c.name===expected && c.visibility==='仅本人')).toBe(false);
+       }
+     };
+     verify();
+     session=restoreMatchSession(session.serializeSession(),auth);
+     verify();
+     named++;
+   }
+   const response=d?session.dispatchPlayerAction(d.controllerId,{type:'choose_target',decisionId:d.id,selectedIds:d.candidates.slice(-d.min)}):
+     session.dispatchPlayerAction(w!.controllerId,{type:'decline_this_window',windowId:w!.id});
+   expect(response.rejection).toBeUndefined();
+ }
+ expect(named).toBe(3);
+ for(const mode of views()){
+   const schools=mode.cards.filter(c=>c.trainingCover);
+   expect(schools).toHaveLength(3);
+   expect(schools.map(c=>c.trainingCover?.experience)).toEqual([0,0,0]);
+   for(const school of schools){
+     expect(school.cost).toBeUndefined();
+     expect(school.currentManaCost).toBeUndefined();
+     const original=mode.cards.find(c=>c.instanceId===school.trainingCover?.coveredInstanceId);
+     expect(original).toBeDefined();
+     expect(school.rulesSummaryZh).toContain('覆盖原技能：'+original?.name);
+   }
+ }
+
+ const {sionExperienceCues}=await import('./sion-training-display');
+ const {adaptTraceableLogs}=await import('../prototype/v3/f06a/f06a-types');
+ const s=session.state;
+ const rival=s.players.find(p=>p.id!==owner.id)!;
+ const school=s.cards.find(c=>c.ownerPlayerId===owner.id&&c.definitionId==='master.sion.skill.s3')!;
+ for(const p of s.players){p.locationId='miyama_town';p.mana=8;}
+ s.players.find(p=>p.id===owner.id)!.locationId=rival.locationId='shinto';
+ Object.assign(s.round,{activePhase:'battle',prioritySeat:owner.seat,startingSeat:owner.seat});
+ const oldIds=new Set(session.projectToClientState(owner.id).logs.map(l=>l.id));
+ expect(session.dispatchPlayerAction(owner.id,{type:'activate_ability',cardInstanceId:school.instanceId,abilityId:'sion.s3.cafeteria'}).ok).toBe(true);
+ const fresh=session.projectToClientState(owner.id).logs.filter(l=>!oldIds.has(l.id));
+ expect(sionExperienceCues(fresh,owner.id).get(school.instanceId)).toEqual(expect.objectContaining({delta:1}));
+ expect(sionExperienceCues(session.projectToClientState(rival.id).logs,rival.id).size).toBe(0);
+ const shown=fromRemote();
+ expect(shown.cards.find(c=>c.instanceId===school.instanceId)?.trainingCover?.experience).toBe(1);
+ const journal=adaptTraceableLogs({rawLogs:fresh,cardsById:new Map(shown.cards.map(c=>[c.instanceId,c])),
+   playerLabelById:new Map(s.players.map(p=>[p.id,p.masterCardId])),locationLabelById:new Map()});
+ expect(journal.some(row=>row.message==='《迦勒底·食堂》获得 1 点经验，当前共 1 点'&&row.privateOnly)).toBe(true);
+},20_000);
+
+it('hides legacy printed and live fees for exactly the three Sion schools without mutating the source face', async () => {
+  const {withSionTrainingDetails}=await import('./sion-training-display');
+  const IDs=['master.sion.skill.s1','master.sion.skill.s2','master.sion.skill.s3','master.sion.skill.s4'];
+  const legacy=IDs.map(definitionId=>({definitionId,instanceId:definitionId,name:definitionId,cost:2,currentManaCost:2,
+    ownerLabel:'p1',visibility:'owner',cardType:'skill',rulesSummaryZh:'',revealPolicy:''}));
+  const projected=withSionTrainingDetails(legacy);
+  expect(projected.map(c=>[c.cost,c.currentManaCost])).toEqual([[2,2],[undefined,undefined],[undefined,undefined],[undefined,undefined]]);
+  expect(legacy.every(c=>c.cost===2 && c.currentManaCost===2)).toBe(true);
 });

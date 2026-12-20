@@ -293,6 +293,32 @@ describe('DR-P01 authoritative action turn', () => {
     expect(session.getPlayerView('p1').actionTurn).toEqual({ movement: 'skipped', regularPlay: 'complete' });
   });
 
+  it('plays Dash while engaged, pays only its printed cost and moves exactly one step along an arrow', () => {
+    const s = actionSession();
+    const actor = s.state.players[0]!;
+    actor.locationId = s.state.players[1]!.locationId = 'miyama_town';
+    expect(actor.servantCardId).not.toBe('servant.drake');
+    const dash = s.state.cards.find(c => c.ownerPlayerId === actor.id && c.definitionId === 'basic.surveil')!;
+    const luck = s.state.cards.find(c => c.ownerPlayerId === actor.id && c.definitionId === 'basic.luck')!;
+    for (const c of [dash, luck]) { c.zone = 'hand'; c.visibility = { scope: 'owner_only', ownerPlayerId: actor.id }; }
+    expect(s.getPlayerView(actor.id).legalActions.some(a => a.type === 'normal_move')).toBe(false);
+    expect(command(s, { type: 'skip_normal_move' }).ok).toBe(true);
+    for (const c of [dash, luck]) expect(command(s, { type: 'stage_attack_card', cardInstanceId: c.instanceId }).ok).toBe(true);
+    expect(command(s, { type: 'confirm_staged_attack' }).ok).toBe(true);
+    const now = () => s.state.players.find(p => p.id === actor.id)!;
+    expect(now().mana).toBe(9);
+    const activation = s.getPlayerView(actor.id).legalActions.find(a => a.type === 'activate_ability' && a.cardInstanceId === dash.instanceId && a.abilityId === 'basic.surveil.battle-dash');
+    expect(activation).toBeDefined();
+    expect(command(s, activation).ok).toBe(true);
+    const target = s.getPlayerView(actor.id).legalActions.find(a => a.type === 'choose_target');
+    if (target?.type !== 'choose_target') throw Error('Dash did not open its movement window');
+    expect(target.candidates).toEqual(['shinto']);
+    for (const id of ['recon', 'magic_workshop']) rejectAtomically(s, { type: 'choose_target', decisionId: target.decisionId, selectedIds: [id] });
+    expect(command(s, { type: 'choose_target', decisionId: target.decisionId, selectedIds: ['shinto'] }).ok).toBe(true);
+    expect(now().locationId).toBe('shinto');
+    expect(now().mana).toBe(9);
+    expect(s.getPlayerView(actor.id).legalActions).not.toContainEqual(activation);
+  });
   it('keeps effect movement and Time Alter effect play separate from both ordinary action quotas', () => {
     const session = actionSession();
     session.state.players[0]!.locationId = 'miyama_town';

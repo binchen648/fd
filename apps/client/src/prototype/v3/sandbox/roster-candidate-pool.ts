@@ -32,6 +32,8 @@ type RawRuleCard = {
   name: string;
   cardType: string;
   printedText?: string;
+  initialPlacement?: string;
+  ownerId?: string;
   cardFace?: { cost?: unknown; basePower?: unknown };
   abilities?: Array<{ printedClause?: string }>;
 };
@@ -52,6 +54,37 @@ function readScalar(v: unknown): number | string | undefined {
     if (typeof expr === 'number' || typeof expr === 'string') return expr;
   }
   return undefined;
+}
+
+function summarizeCompiledCard(c: RawRuleCard): CandidateCardSummary {
+  const clauses = (c.abilities ?? [])
+    .map((a) => a.printedClause)
+    .filter((s): s is string => Boolean(s))
+    .join('\n');
+  return {
+    id: c.id,
+    name: c.name,
+    cardType: c.cardType,
+    cost: readScalar(c.cardFace?.cost),
+    power: readScalar(c.cardFace?.basePower),
+    printedText: clauses || c.printedText || '',
+  };
+}
+
+// Draft inspection only. This is not an in-match card instance or a grant.
+export function compiledDraftAscension(master: RosterCandidateEntry, catalogueHash?: string) {
+  const rules = contentLibrary.rules;
+  if (master.kind !== 'master' || master.source !== 'compiled_runtime' ||
+      !catalogueHash || catalogueHash !== rules.definitionHash) return;
+  const id = master.id + '.skill.ascension';
+  const character = (rules.characters as Record<string, RawRuleCharacter>)[master.id];
+  const card = (rules.cards as Record<string, RawRuleCard>)[id];
+  if (character?.kind !== 'master' || !character.cardIds?.includes(id) ||
+      card?.id !== id || card.ownerId !== master.id ||
+      card.cardType !== 'master_skill' || card.initialPlacement !== 'outside_game') return;
+  if (master.cards.some(c => c.id === id && c.cardType === card.cardType && c.name === card.name)) {
+    return summarizeCompiledCard(card);
+  }
 }
 
 export function loadCompiledCandidatePool(): {
@@ -83,20 +116,7 @@ export function loadCompiledCandidatePool(): {
     const cards: CandidateCardSummary[] = (ch.cardIds ?? [])
       .map((cid) => rules.cards[cid])
       .filter((c): c is RawRuleCard => Boolean(c))
-      .map((c) => {
-        const clauses = (c.abilities ?? [])
-          .map((a) => a.printedClause)
-          .filter((s): s is string => Boolean(s))
-          .join('\n');
-        return {
-          id: c.id,
-          name: c.name,
-          cardType: c.cardType,
-          cost: readScalar(c.cardFace?.cost),
-          power: readScalar(c.cardFace?.basePower),
-          printedText: clauses || c.printedText || '',
-        };
-      });
+      .map(summarizeCompiledCard);
 
     const entry: RosterCandidateEntry = {
       id: ch.id,

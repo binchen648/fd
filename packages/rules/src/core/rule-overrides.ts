@@ -7,6 +7,7 @@ import { protectsFromSkillUse, type SkillUseProtection } from '../ability/skill-
 import { isManaGainForbiddenByActiveSourceLocationAura } from '../ability/source-location-castle';
 import { applyStorageManaOverflowReactions, collectSameLocationManaSpendRewards, hasStorageManaOverflowReaction } from '../ability/mana-transaction-capability';
 import type { GameState, PhaseName } from '../schema/game';
+import { cloneDoExecutionRuntime } from '../do-incremental-capture';
 import type { AuthoringAbility, RuleNode } from '../ability/types';
 
 export type GameStartRuleOverrideName =
@@ -341,6 +342,12 @@ function planManaGrant(state: GameState, playerId: string, requestedAmount: numb
   return { player, before, after:before + actual, effectiveRequest, cappedRequestAmount, storageOverflow:blocked ? 0 : cappedRequestAmount - actual, sourceCardId:options.sourceCardId, source:options.source };
 }
 
+/** Pure preview: do not grant resources, generate receipts, or fire reactions. */
+export function previewDeploymentMana(state: GameState, playerId: string, amount: number): number {
+  const plan = planManaGrant(state, playerId, amount, { source: 'deployment' });
+  return plan.after - plan.before;
+}
+
 export function manaGrantHasEffect(state: GameState, playerId: string, amount: number): boolean {
   const plan=planManaGrant(state, playerId, amount, {source:'generic'});
   return plan.after !== plan.before || plan.storageOverflow > 0 && hasStorageManaOverflowReaction(state,playerId);
@@ -414,7 +421,7 @@ export function notifyManaSpent(state: GameState, playerId: string, amount: numb
     runtime.events.push({
       type:'same_location_mana_spend_reward', playerId:reward.controllerId, sourceCardId:reward.sourceCardId,
       abilityId:reward.abilityId, resource:'mana', requestedDelta:reward.amount,
-      delta:result.actualAmount, before:result.before, after:result.after,
+      delta:result.actualAmount, before:result.before, after:result.after, details:{locationId:reward.locationId},
     });
   }
 }
@@ -424,7 +431,7 @@ export function observeReducedManaSpend(state: GameState, playerId: string, amou
   if (amount === 0 || !state.abilityRuntime) return state;
   const { pack, ...runtime } = state.abilityRuntime;
   const result = {...state, players:state.players.map(player => ({...player})),
-    abilityRuntime:{...structuredClone(runtime),pack}};
+    abilityRuntime:cloneDoExecutionRuntime(state.abilityRuntime) ?? {...structuredClone(runtime),pack}};
   notifyManaSpent(result,playerId,amount,paymentLocationId);
   return result;
 }
@@ -451,7 +458,8 @@ export function notifyManaAdjusted(
   playerId: string,
   before: number,
   after: number,
-  provenance: { controllerId?: string; sourceCardId?: string; abilityId?: string; requestedDelta?: number } = {},
+  provenance: { controllerId?: string; sourceCardId?: string; abilityId?: string; requestedDelta?: number;
+    eventType?: 'albion_starfall_mana_lost_after_battle_phase' } = {},
 ): void {
   if (!Number.isSafeInteger(before) || before < 0 || !Number.isSafeInteger(after) || after < 0) {
     throw new Error('Mana adjustment bounds must be nonnegative safe integers.');
@@ -462,7 +470,7 @@ export function notifyManaAdjusted(
   if (delta === 0 || !state.abilityRuntime) return;
   const eventStart = state.abilityRuntime.events.length;
   state.abilityRuntime.events.push({
-    type: 'mana_adjusted', playerId, resource: 'mana',
+    type: provenance.eventType ?? 'mana_adjusted', playerId, resource: 'mana',
     requestedDelta: provenance.requestedDelta ?? delta, delta, before, after,
     ...(provenance.controllerId ? { controllerId: provenance.controllerId } : {}),
     ...(provenance.sourceCardId ? { sourceCardId: provenance.sourceCardId } : {}),

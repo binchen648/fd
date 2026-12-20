@@ -1,3 +1,4 @@
+import { appendDoNativeLog } from '../do-incremental-capture';
 import type { CombatModifierRule } from "../schema/effect";
 import type { GameState } from "../schema/game";
 
@@ -38,7 +39,7 @@ export function applySituationAtRoundStart(
       ...nextState,
       currentSituationCardId: card.cardId,
       ...(card.battleModifiers ? { currentSituationModifiers: card.battleModifiers } : {}),
-      log: nextState.log.concat({
+      log: appendDoNativeLog(nextState.log, {
         type: "situation_applied",
         message: `situation:${card.cardId}`,
       }),

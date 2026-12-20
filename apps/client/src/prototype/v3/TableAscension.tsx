@@ -1,10 +1,11 @@
+import { isHiddenSecretCard } from './f05d/f05d-card-meta';
 import { useEffect, useRef, useState } from 'react';
 import type { ProjectedVisualEvent } from '@fd/rules/match-session';
 import type { ClientAvailableAction, InspectableCard } from '../../state/playtest-fixture-loader';
 import './table-ascension.css';
 
-type Status = 'locked' | 'unlocked' | 'ready' | 'used';
-const labels: Record<Status, string> = { locked:'未解锁', unlocked:'已解锁', ready:'可发动', used:'已使用' };
+type Status = 'unlocked' | 'ready' | 'used';
+const labels: Record<Status, string> = { unlocked:'已解锁', ready:'可发动', used:'已使用' };
 
 function usageKeys(card: InspectableCard) {
   const hits = (card.abilityUsageStates ?? []).filter(a => a.state === 'used_this_round' || a.state === 'exhausted_for_match')
@@ -28,11 +29,10 @@ export function TableAscensionSlot({cards, actions, inspect}: {
   actions: readonly ClientAvailableAction[];
   inspect: (card: InspectableCard) => void;
 }) {
+  const visible = cards.filter(card => card.masterSkillKind === 'ascension' && !isHiddenSecretCard(card));
+  if (!visible.length) return null;
   return <div className="table-ascension-slot" aria-label="御主升华">
-    {!cards.length && <span className="table-ascension-token" data-ascension-status="locked">
-      <i aria-hidden="true">◇</i> 升华 <small>{labels.locked}</small>
-    </span>}
-    {cards.map(card => {
+    {visible.map(card => {
       const status = ascensionStatus(card, actions);
       return <button className="table-ascension-token" key={card.instanceId} type="button" data-ascension-status={status}
         aria-label={'查看升华技 '+card.name+'，'+labels[status]} title={card.name+' · '+labels[status]} onClick={() => inspect(card)}>
@@ -63,28 +63,35 @@ export class AscensionEffectsCursor {
   }
 }
 
-export function TableAscensionVfx({cardsById, events, latest, speed}: {
+export function TableAscensionVfx({cardsById, events, latest, playedEvent, speed}: {
   cardsById: ReadonlyMap<string, InspectableCard>;
-  events: readonly ProjectedVisualEvent[];
+  events?: readonly ProjectedVisualEvent[];
+  playedEvent?: ProjectedVisualEvent;
   latest?: number;
   speed: number;
 }) {
   const tracker = useRef(new AscensionEffectsCursor());
-  const [pulse,setPulse] = useState<{ title:string; serial:number }>();
+  const [pulse,setPulse] = useState<{ cardId:string; serial:number }>();
   const serial = useRef(0);
   useEffect(() => {
-    const visible = [...cardsById.values()].filter(card => card.masterSkillKind === 'ascension' && card.visibility !== '暗置');
+    const visible = [...cardsById.values()].filter(card => card.masterSkillKind === 'ascension' && !isHiddenSecretCard(card));
+    if (events===undefined) {
+      const card = playedEvent && visible.find(c=>c.instanceId===playedEvent.cardInstanceId);
+      setPulse(speed && card ? {cardId:card.instanceId,serial:++serial.current} : undefined);
+      return;
+    }
     const {card,reset} = tracker.current.ingest(visible,events,latest);
     if (reset || !speed) setPulse(undefined);
-    else if (card) setPulse({title:card.name,serial:++serial.current});
-  }, [cardsById,events,latest,speed]);
+    else if (card) setPulse({cardId:card.instanceId,serial:++serial.current});
+  }, [cardsById,events,latest,playedEvent,speed]);
   useEffect(() => {
     if (!pulse || !speed) return;
     const timer = window.setTimeout(() => setPulse(undefined),660/speed);
     return () => window.clearTimeout(timer);
   }, [pulse,speed]);
-  if (!speed || !pulse) return null;
+  const face = pulse && cardsById.get(pulse.cardId);
+  if (!speed || !pulse || !face || isHiddenSecretCard(face)) return null;
   return <div className="table-ascension-vfx" key={pulse.serial} data-vfx="ascension" aria-hidden="true">
-    <i /> <span>升华</span> <b>{pulse.title}</b>
+    <i /> <span>升华</span> <b>{face.name}</b>
   </div>;
 }

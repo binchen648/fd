@@ -110,10 +110,10 @@ export function V3LocationPortraitCard({
             </button>
           )}
           {location.contestVp !== undefined && (
-            <span className="v3-loc-badge is-vp">竞争 +{location.contestVp} VP</span>
+            <span className="v3-loc-badge is-vp">竞争 +{location.contestVp} 战果</span>
           )}
           {location.reconVp !== undefined && (
-            <span className="v3-loc-badge is-vp">侦查 +{location.reconVp} VP</span>
+            <span className="v3-loc-badge is-vp">侦查 +{location.reconVp} 战果</span>
           )}
           {location.capacityMax !== null && (
             <span className="v3-loc-badge is-cap">
@@ -165,7 +165,7 @@ export function V3LocationPortraitCard({
                 <span className="v3-event-banner__name">
                   {ev.faceDown ? '暗置事件' : ev.card.name}
                 </span>
-                <span className="v3-event-banner__vp">+{ev.vpReward} VP</span>
+                <span className="v3-event-banner__vp">+{ev.vpReward} 战果</span>
               </div>
             </button>
           ))}

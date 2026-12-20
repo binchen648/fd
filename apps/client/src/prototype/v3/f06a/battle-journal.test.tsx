@@ -33,17 +33,20 @@ function show(rawLogs:ReturnType<typeof entry>[],events:ProjectedVisualEvent[] =
 }
 
 describe('bounded battle journal',()=>{
-  it('inspects only public cards, separates submission from effects and never parses raw messages',()=>{
+  it('hides UI operation rows and unknown engine keys while keeping committed public gameplay',()=>{
     const page=show([
       entry('dispatch_ok',{command:{type:'activate_ability',cardInstanceId:'source'},targetPlayerId:'p2'}),
       entry('dispatch_ok',{command:{type:'choose_target',privateSelection:'redacted',cardInstanceId:'other'},playerId:'p1'},'2'),
       entry('dispatch_rejected',{command:{type:'play_card',cardInstanceId:'other'},locationId:'shinto'},'3'),
       entry('unknown_key',{actorPlayerId:'unknown-seat',locationId:'unknown-place',sourceCardInstanceId:'own'},'4'),
-      entry('play_public',{cardInstanceId:'hidden'},'5'),
+      entry('play_hidden',{cardInstanceId:'hidden',playerId:'p1'},'5'),
+      entry('dispatch_ok',{command:{type:'confirm_staged_attack'},tableJournal:[{kind:'play',actor:'p1',source:'source'}]},'6'),
+      entry('priority_changed',{playerId:'p2'},'7'),
+      entry('battle_post_scoring_barrier_open',{},'8'),
     ]);
-    expect(page.container.textContent).not.toMatch(/unknown|unsafe|暗面秘密|私人手牌|流水|一席|二席|新都|效果生效|提交选择/);
-    expect(screen.getByText('提交发动请求')).toBeTruthy();
-    expect(screen.getByText('操作未获准')).toBeTruthy();
+    expect(page.container.textContent).not.toMatch(/unknown|unsafe|暗面秘密|私人手牌|流水|二席|新都|提交选择|提交发动请求|操作未获准|对局进展|行动权交接|进入战后处理/);
+    expect(screen.getByText('打出《月光》')).toBeTruthy();
+    expect(screen.getByText('暗置出牌')).toBeTruthy();
     fireEvent.click(screen.getByRole('button',{name:'来源：月光'}));
     expect(page.onInspectCard).toHaveBeenCalledWith(cards[0]);
   });

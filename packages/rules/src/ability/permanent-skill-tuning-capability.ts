@@ -1,3 +1,4 @@
+import { doEventsOfType, doHasProcessedEvent } from '../do-incremental-capture';
 import { actualSealUsedThisRound } from './actual-seal-use';
 import type { GameState } from '../schema/game';
 import type { KnownEffectResult } from './resolution-dataflow';
@@ -152,7 +153,7 @@ export function fouReturnedSkill(state: GameState, instanceId: string, playerId:
 }
 export function canRunFouTuning(state: GameState, sourceId: string, playerId: string, event?: AbilityEvent): boolean {
   return state.round.activePhase === 'round_end' && event?.type === 'round_end' &&
-    !!state.abilityRuntime?.processedEvents.includes(event.id) && provider(state, playerId)?.instanceId === sourceId &&
+    !!doHasProcessedEvent(state.abilityRuntime?.processedEvents, event.id) && provider(state, playerId)?.instanceId === sourceId &&
     controllerSpentCommandSealThisRound(state, playerId) &&
     !state.abilityRuntime!.events.some(e => e.type === TUNE && e.sourceCardId === sourceId &&
       e.details?.round === String(state.round.roundNumber)) &&
@@ -169,7 +170,7 @@ export function applyFouTuning(state: GameState, ctx: EffectContext, ability: Au
 export function fouTuningCount(state: GameState, instanceId: string): number {
   const r = state.abilityRuntime;
   if (!r?.pack.cards[PROVIDER]) return 0;
-  return r.events.filter(e => e.type === TUNE && e.cardInstanceId === instanceId).length;
+  return doEventsOfType(r.events, TUNE).filter(e => e.type === TUNE && e.cardInstanceId === instanceId).length;
 }
 export function fouTuningCost(state: GameState, id: string, cost: number, printed: number): number {
   const marks = fouTuningCount(state,id);

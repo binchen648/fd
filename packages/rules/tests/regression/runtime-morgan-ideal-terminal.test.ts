@@ -97,7 +97,14 @@ function win(session: ReturnType<typeof fixture>, round: number) {
   const terrain = currentDeploymentBonus(s, 'p1');
   expect(session.passPriority('p1').ok).toBe(true);
   expect(session.passPriority('p2').ok).toBe(true);
-  const reason = session.runUntilHumanInputOrRoundEnd();
+  let reason = session.runUntilHumanInputOrRoundEnd();
+  if (round === 7) {
+    const reply = session.getPlayerView('p1').legalActions.find(action =>
+      action.type === 'resolve_response' && action.abilityId === 'exorcism-uncontested-win');
+    expect(reply).toBeDefined();
+    expect(session.dispatchPlayerAction('p1', reply!).ok).toBe(true);
+    reason = session.runUntilHumanInputOrRoundEnd();
+  }
   expect(session.battleHistory.filter(b => b.battlefieldId === 'miyama_town').at(-1)?.winnerPlayerIds).toEqual(['p1']);
   if (round === 7) {
     expect(terrain).toBeGreaterThan(0);

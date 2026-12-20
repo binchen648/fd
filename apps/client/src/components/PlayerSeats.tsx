@@ -83,7 +83,7 @@ export default function PlayerSeats({
 
               <div style={styles.stats}>
                 <div style={styles.stat}>
-                  <span style={styles.statLabel}>VP</span>
+                  <span style={styles.statLabel}>战果</span>
                   <span style={styles.statValue}>{player.vp}</span>
                 </div>
                 <div style={styles.stat}>

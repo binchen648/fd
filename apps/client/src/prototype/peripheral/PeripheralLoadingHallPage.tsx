@@ -27,6 +27,8 @@ export interface PeripheralLoadingHallPageProps {
   canEnterNow: boolean;
   onEnterMatch: () => void;
   onLeaveRoom: () => void;
+  onDissolveRoom?: () => void;
+  dissolveNotice?: string | null;
 }
 
 function stageLabelZh(stage: 'pick_master' | 'pick_servant' | 'locked'): string {
@@ -55,14 +57,17 @@ export function PeripheralLoadingHallPage({
   canEnterNow,
   onEnterMatch,
   onLeaveRoom,
+  onDissolveRoom,
+  dissolveNotice,
 }: PeripheralLoadingHallPageProps) {
   const [remainingSec, setRemainingSec] = useState<number>(() =>
-    draft ? Math.max(0, Math.ceil((draft.deadlineAt - Date.now()) / 1000)) : 0,
+    typeof draft?.deadlineAt === 'number' ? Math.max(0, Math.ceil((draft.deadlineAt - Date.now()) / 1000)) : 0,
   );
 
   useEffect(() => {
-    if (!draft) return undefined;
-    const tick = () => setRemainingSec(Math.max(0, Math.ceil((draft.deadlineAt - Date.now()) / 1000)));
+    const deadline = draft?.deadlineAt;
+    if (typeof deadline !== 'number') return undefined;
+    const tick = () => setRemainingSec(Math.max(0, Math.ceil((deadline - Date.now()) / 1000)));
     tick();
     const id = window.setInterval(tick, 500);
     return () => window.clearInterval(id);
@@ -105,10 +110,11 @@ export function PeripheralLoadingHallPage({
           </h1>
           <div className="fd-loading-hall__sub">
             房间号：{roomId} · {mapName} · 已锁定 {lockedCount} / 7 席
-            {!canEnterNow && draft ? ` · 剩余 ${remainingSec}s（超时自动锁定）` : ''}
+            {!canEnterNow && typeof draft?.deadlineAt === 'number' ? ` · 剩余 ${remainingSec}s（超时自动锁定）` : ''}
           </div>
         </div>
         <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+          {onDissolveRoom && <button type="button" className="fd-peri-btn is-sm is-danger" onClick={onDissolveRoom}>解散房间</button>}
           <button type="button" className="fd-peri-btn is-sm" onClick={onLeaveRoom}>
             返回大厅
           </button>
@@ -119,6 +125,7 @@ export function PeripheralLoadingHallPage({
           )}
         </div>
       </header>
+      {dissolveNotice && <div className="fd-peri-notice" role="status">{dissolveNotice}</div>}
 
       {/* 7-Seat Lineup: Viewer shows own Master + Servant; Opponents show public Master + strictly face-down Servant */}
       <section className="fd-loading-seats" role="list" aria-label="七席对阵载入状态">

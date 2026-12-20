@@ -1,3 +1,4 @@
+import { isConsoleFeedback } from './useOperationPanel';
 import { expect, it } from 'vitest';
 import type { ProjectedVisualEvent } from '@fd/rules/match-session';
 import { TableVisualStream } from './table-visual-stream';
@@ -40,4 +41,22 @@ it('requires terminal evidence and never assumes a decision closing succeeded', 
   stream.ingest('a',[]);
   expect(stream.ingest('a',[event(4),{...event(5,'chain_node_updated'),resolutionStatus:'waiting'}]).terminals).toEqual([]);
   expect(stream.ingest('a',[{...event(6,'chain_node_updated'),resolutionStatus:'declined'}]).terminals[0]?.resolutionStatus).toBe('declined');
+});
+
+it('baselines a restored earlier revision even if its visual cursor increased', () => {
+  const stream = new TableVisualStream();
+  stream.ingest('room', [], 10, 8);
+  expect(stream.ingest('room', [event(14)], 14, 6)).toEqual({ reset: true, fresh: [], terminals: [] });
+  expect(stream.ingest('room', [event(14), event(15)], 15, 7).fresh).toEqual([event(15)]);
+});
+
+it('uses authoritative effects or formal results, never a pending activation or a declined window', () => {
+  expect(isConsoleFeedback(event(1, 'ability_activated'))).toBe(false);
+  expect(isConsoleFeedback(event(0))).toBe(false);
+  expect(isConsoleFeedback(event(2, 'skill_effect_feedback'))).toBe(true);
+  const result = event(3, 'chain_node_updated');
+  for (const resolutionStatus of ['waiting', 'declined', 'cancelled'] as const)
+    expect(isConsoleFeedback({ ...result, resolutionStatus })).toBe(false);
+  expect(isConsoleFeedback(result)).toBe(true);
+  expect(isConsoleFeedback({ ...result, resolutionStatus: 'negated' })).toBe(true);
 });

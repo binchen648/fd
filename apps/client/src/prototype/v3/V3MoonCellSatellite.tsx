@@ -95,7 +95,7 @@ export function V3MoonCellSatellite({
               <div className="v3-moon-event-card__scrim" />
               <span className="v3-moon-event-card__kicker">EVENT CARD</span>
               <span className="v3-moon-event-card__name">{ev.card.name}</span>
-              <span className="v3-moon-event-card__vp">+{ev.vpReward} VP</span>
+              <span className="v3-moon-event-card__vp">+{ev.vpReward} 战果</span>
             </button>
           ))}
         </div>
@@ -144,7 +144,7 @@ export function V3MoonCellSatellite({
 
         <div className="v3-moon-satellite__right">
           {location.contestVp !== undefined && (
-            <span className="v3-moon-vp-chip">竞争 +{location.contestVp} VP</span>
+            <span className="v3-moon-vp-chip">竞争 +{location.contestVp} 战果</span>
           )}
           <div className="v3-moon-tarot-ornament">
             <TarotCardBackSvg compact />

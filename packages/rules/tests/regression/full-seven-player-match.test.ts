@@ -1,12 +1,26 @@
 import { afterKiritsuguSetup } from '../../src/__tests__/kiritsugu-fixture-opening';
-import {describe,expect,it}from'vitest';
+import {describe,expect,it,vi}from'vitest';
 import {setImmediate}from'node:timers/promises';
 import {createMatchSession}from'../../src/match-session';
-import {finishOpening, referenceSevenServants } from '../acceptance/seven-roster-test-helpers';
+import type { MatchRoomProjection } from '../../src/match-room';
+import {routeSevenSeatDecision, humans, referenceSevenMasters, isInteraction, finishOpening, referenceSevenServants } from '../acceptance/seven-roster-test-helpers';
 import {createMatchRoomHub}from'../../src/match-room-hub';
 import {chooseFullMatchDecision}from'../../../../e2e/support/full-seven-player-driver';
 
 describe('A-MATCH-03 preparation supplies',()=>{
+ it('routes opening interactions without projecting unrelated seats or mutating the session',()=>{
+  const session=createMatchSession({startingServantIds:referenceSevenServants,seed:20260907,startingMasterIds:referenceSevenMasters,humanPlayerIds:humans});
+  const before=JSON.stringify(session.state);
+  const expected=humans.map(id=>session.getPlayerView(id).legalActions.some(isInteraction));
+  expect(expected).toContain(true);
+  const views=vi.spyOn(session,'getPlayerView');
+  expect(humans.map(id=>session.hasProjectedInteraction(id))).toEqual(expected);
+  expect(views.mock.calls.length).toBeLessThan(humans.length);
+  views.mockRestore();
+  expect(JSON.stringify(session.state)).toBe(before);
+  const idle=createMatchSession({startingServantIds:referenceSevenServants,seed:20260904,humanPlayerIds:humans});
+  expect(humans.map(id=>idle.hasProjectedInteraction(id))).toEqual(humans.map(()=>false));
+ });
  it('draws hand supply before situation mana and event placement',()=>{
   const session=afterKiritsuguSetup(createMatchSession({startingServantIds: referenceSevenServants, seed:20260904}));
   const firstDraw=session.logs.findIndex(l=>l.type==='cards_drawn');
@@ -49,10 +63,14 @@ for(const seed of [20260904,20260905])it(`plays a real seven-human room from rou
  for(let seat=1;seat<=7;seat++){const id=`seat-${seat}`;if(seat>1)hub.joinRoom(roomId,{clientId:id,displayName:id,role:'player'});hub.selectSeat(roomId,id,seat);}
  hub.startMatch(roomId,'seat-1');let room=hub.getRoom(roomId);let restored=false,checkedStale=false,moves=0,commands=0;const checkedRounds=new Set<number>();
  expect(room.seats.every(s=>s.controller==='human')).toBe(true);
+ let previous: MatchRoomProjection | undefined;
+ const checkedPhases = new Set<string>();
  for(;commands<1200;commands++) {
   // Let worker IPC and timeout timers progress between synchronous game steps.
   await setImmediate();
-  const projections=Array.from({length:7},(_,i)=>hub.project(roomId,`seat-${i+1}`));const match=projections[0]!.match!;
+  const project = (id: string) => previous?.viewer.clientId === id ? previous : hub.project(roomId, id);
+  const first = project('seat-1');
+  const match = first.match!;
   if(match.outcome)break;
   expect(['state_loop','backend_rejection','no_legal_action','host_directive']).not.toContain(match.stopReason);
   if(match.phase==='preparation'&&!checkedRounds.has(match.round)){
@@ -65,9 +83,18 @@ for(const seed of [20260904,20260905])it(`plays a real seven-human room from rou
    const lastDraw=current.findLastIndex(l=>l.type==='cards_drawn');const situation=current.findIndex(l=>l.type==='situation_applied');
    if(lastDraw>=0)expect(lastDraw).toBeLessThan(situation);
   }
-  const {projection,command}=chooseFullMatchDecision(projections);const client=projection.viewer.clientId,revision=projection.match!.view.revision;
+  const {projection,command}=routeSevenSeatDecision(room.session!,first,project,previous);
+  const phaseKey = match.round + '/' + match.phase;
+  if (!checkedPhases.has(phaseKey) || !previous) {
+   checkedPhases.add(phaseKey);
+   const reference = chooseFullMatchDecision(Array.from({length:7},(_,i)=>hub.project(roomId,`seat-${i+1}`)));
+   expect(projection.viewer.clientId).toBe(reference.projection.viewer.clientId);
+   expect(command).toEqual(reference.command);
+  }
+  const client=projection.viewer.clientId,revision=projection.match!.view.revision;
   const result=command?hub.dispatchCommand(roomId,client,command,revision):hub.endTurn(roomId,client,revision);
   expect(result.result.ok,JSON.stringify({round:match.round,phase:match.phase,command,rejection:result.result.rejection})).toBe(true);
+  previous=result.projection;
   if(command?.type==='normal_move')moves++;
   if(!checkedStale&&command?.type==='stage_attack_card'){
    checkedStale=true;const before=JSON.stringify(room.session!.state);const logCount=room.session!.logs.length,version=hub.version(roomId);
@@ -76,7 +103,7 @@ for(const seed of [20260904,20260905])it(`plays a real seven-human room from rou
   }
   if(!restored&&match.round===4&&command?.type==='stage_attack_card'){
    restored=true;const before=JSON.stringify(room.session!.state);const snapshot=room.serializeRoom();
-   hub.restoreRoom(roomId,snapshot);room=hub.getRoom(roomId);
+   hub.restoreRoom(roomId,snapshot);previous=undefined;room=hub.getRoom(roomId);
    expect(JSON.stringify(room.session!.state)).toBe(before);
    for(const id of ['seat-1','seat-4']){hub.disconnect(roomId,id);expect(hub.reconnect(roomId,room.getIssuedCredential(id)).viewer.clientId).toBe(id);}
   }

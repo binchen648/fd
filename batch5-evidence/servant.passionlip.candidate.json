@@ -161,6 +161,7 @@
       },
       "printedText": "战斗阶段：你的战斗中每有一张由对手控制的，威力高于你最高威力攻击的攻击，你获得1点战果。\n反转：并令你下回合+3合计威力。",
       "cardFace": {
+        "hasReversalEffect": true,
         "typeLabel": "力量",
         "attributes": [
           "力量"
@@ -268,6 +269,7 @@
       },
       "printedText": "战斗阶段：将你所在战斗中的所有攻击威力减少至9。\n反转/战斗阶段：【真名解放】\n每名玩家选择一张他的攻击牌，将你的战斗中的所有未被选择的攻击威力减少至0。",
       "cardFace": {
+        "hasReversalEffect": true,
         "typeLabel": "宝具",
         "attributes": [
           "力量",

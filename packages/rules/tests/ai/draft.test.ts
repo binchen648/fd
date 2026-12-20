@@ -17,10 +17,15 @@ it('evaluates fit rather than a fixed master tier: Drake wants access, Kintoki a
   });
 });
 
-function draft() {
+function draft(multiplayer = false) {
   const room=createMatchRoom({roomId:'fd-ai-pair-draft-test',seed:73,emptySeats:true,hostClientId:'host',manualAiSteps:true});
+  if (multiplayer) {
+    room.joinRoom({clientId:'guest',displayName:'Guest'});
+    room.selectSeat('guest',2);
+    room.setSeatReady('guest',true);
+  }
   room.manageBotSeat('host','fill_all');
-  room.setAiSeatConfig('host',2,{difficulty:'novice'});
+  if (!multiplayer) room.setAiSeatConfig('host',2,{difficulty:'novice'});
   room.setAiSeatConfig('host',3,{difficulty:'advanced',archetype:'builder'});
   room.startDraft('host');
   return room;
@@ -59,10 +64,28 @@ it('autopicks only from the dealt seat, preserves draft privacy, and restores th
 });
 
 it('does not use bots\' draft strategy for a human seat at the deadline',()=>{
-  const room=draft();
+  const room=draft(true);
   const my=room.getProjection('host').draft!;
   const chosen=my.myDraft!.masterChoices[1]!;
   room.pickDraftMaster('host',chosen);
-  expect(room.autoLockExpiredDraft(my.deadlineAt)).toBe(true);
+  expect(room.autoLockExpiredDraft(my.deadlineAt!)).toBe(true);
   expect(room.session?.pairings[0]).toMatchObject({master:{id:chosen},servant:{id:my.myDraft!.servantChoices[0]}});
+});
+
+it('keeps the single human untimed across restore and never auto-locks the draft',()=>{
+  const room=draft();
+  expect(room.getProjection('host').draft!.deadlineAt).toBeNull();
+  const restored=restoreMatchRoom(room.serializeRoom(), room.getPersistenceContext());
+  expect(restored.getProjection('host').draft!.deadlineAt).toBeNull();
+  expect(restored.autoLockExpiredDraft(Date.now()+360_000)).toBe(false);
+});
+
+it('gives multiple humans one existing shared 120-second draft window',()=>{
+  const now=Date.now();
+  const room=draft(true);
+  const until=room.getProjection('host').draft!.deadlineAt!;
+  expect(until-now).toBeGreaterThanOrEqual(120_000);
+  expect(until-Date.now()).toBeLessThanOrEqual(120_000);
+  expect(room.autoLockExpiredDraft(until-1)).toBe(false);
+  expect(room.autoLockExpiredDraft(until)).toBe(true);
 });

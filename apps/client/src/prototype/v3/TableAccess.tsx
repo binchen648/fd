@@ -71,8 +71,11 @@ export function TableDialog({ label, close, children }: {
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const trigger = document.activeElement;
+    const parent = trigger?.closest<HTMLElement>('.v3-inspector-backdrop');
+    if (parent) parent.inert = true;
     ref.current?.querySelector<HTMLElement>('.v3-inspector-card__close')?.focus({ preventScroll: true });
     return () => {
+      if (parent) parent.inert = false;
       if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus({ preventScroll: true });
     };
   }, []);

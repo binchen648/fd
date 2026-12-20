@@ -1,3 +1,4 @@
+import {commitVictoryPoints} from '../core/victory-point-transaction';
 import type { GameState } from '../schema/game';
 import { getEnabledLocations } from '../core/map-engine';
 import { isActiveAbilitySource } from '../core/card-source-state';
@@ -71,9 +72,8 @@ export function settleTerrainUpkeep(s: GameState, eventId: string, targetId: str
   for (const source of sources) {
     if (protectedFrom(targetId, source.controllerId) || !hasCurrentTerrain()) continue;
     if (target.vp >= 2) {
-      const before = target.vp; target.vp -= 2;
-      s.abilityRuntime!.events.push({ type: 'ability_cost_paid', playerId: targetId, ...source, resource: 'victory_points',
-        before, after: target.vp, delta: -2, details: { paymentKey: `terrain-upkeep:${eventId}:${source.sourceCardId}` } });
+      commitVictoryPoints(s,{...source,eventType:'ability_cost_paid',playerId:targetId,after:target.vp-2,semantic:'cost',
+        details:{paymentKey:`terrain-upkeep:${eventId}:${source.sourceCardId}`}});
     } else {
       if(occupiedTerrainSlots(s,locationId).includes(targetId))releaseTerrain(s,targetId);
       if(Array.isArray(mode?.terrainBonuses))mode.terrainBonuses=mode.terrainBonuses.filter(e=>!isDeploymentTerrain(e));

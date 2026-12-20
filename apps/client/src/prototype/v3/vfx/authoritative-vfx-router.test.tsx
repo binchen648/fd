@@ -197,11 +197,11 @@ describe('FD F06-B Authoritative Event-Driven VFX Audit (B1–B7)', () => {
     const args = {
       matchScope: 'route-feedback',
       players: [makePlayer('p1')],
-      cardsById: new Map(),
+      cardsById: new Map([['public-source',makeCard('public-source')]]),
       viewerPlayerId: 'p2',
       anchors: stubAnchors,
       recentVisualEvents: [
-        { kind: 'skill_effect_feedback', eventId: 'route-4', seq: 4, actorPlayerId: 'p1', summaryZh,
+        { kind: 'skill_effect_feedback', eventId: 'route-4', cardInstanceId: 'public-source', seq: 4, actorPlayerId: 'p1', summaryZh,
           attackCardRoutes: [{ deckPlayerId: 'p1', destinationPlayerId: 'p1', destination: 'attack_area', count: 2 }] },
       ] as ProjectedVisualEvent[],
     };
@@ -279,4 +279,20 @@ describe('FD F06-B Authoritative Event-Driven VFX Audit (B1–B7)', () => {
     expect(root).not.toBeNull();
     expect(root!.style.getPropertyValue('--fd-vfx-speed-scale')).toBeTruthy();
   });
+});
+
+it('chains actual resource deltas per player and resource within one projection', () => {
+  const delta = (seq: number, actorPlayerId: string, resource: 'MANA' | 'VP', amount: number): ProjectedVisualEvent =>
+    ({ seq, actorPlayerId, kind: 'resource_delta', resource, delta: amount, eventId: String(seq) });
+  const batch = routeProjectedVisualEvents({
+    matchScope: 'batch',
+    recentVisualEvents: [delta(10, 'p1', 'MANA', 3), delta(11, 'p1', 'MANA', -2),
+      delta(12, 'p1', 'VP', 2), delta(13, 'p2', 'MANA', 1), delta(14, 'p1', 'MANA', 1)],
+    lastSeq: 10,
+    players: [makePlayer('p1', { mana: 5, vp: 4 }), makePlayer('p2', { mana: 8 })],
+    cardsById: new Map(),
+    anchors: stubAnchors,
+  });
+  expect(batch.events.map(e => e.kind === 'resource_delta' && [e.playerId, e.resource, e.prevValue, e.nextValue]))
+    .toEqual([['p1', 'MANA', 6, 4], ['p1', 'VP', 2, 4], ['p2', 'MANA', 7, 8], ['p1', 'MANA', 4, 5]]);
 });

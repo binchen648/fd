@@ -10,7 +10,7 @@
   "relatedEventSetIds": [
     "event-set.midsummer"
   ],
-  "printedText": "此战场的胜者令一名此战场的战败者获得一枚【裁决者令咒】。只有该战败者能使用此【裁决者令咒】。",
+  "printedText": "此战场的胜者令一名此战场的战败者获得一枚【裁决者令咒】。只有该胜者能使用此【裁决者令咒】。",
   "capability": {
     "status": "FULL"
   },

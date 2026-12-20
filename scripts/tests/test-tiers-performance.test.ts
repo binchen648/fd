@@ -1,9 +1,24 @@
 import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { sourceAssetPath } from '../../packages/content/src/__tests__/source-assets';
 import { describe, expect, it } from 'vitest';
 import config from '../../vitest.config';
 import { cliExcludes, describeTiming, FULL_MATCH_TIMEOUT_MS, RUNTIME_TIMEOUT_MS, runtimeTestFiles } from '../testing/test-policy';
 
 describe('bounded test tier policy', () => {
+  it('rebases archived and relative CHM references to the same supplied root, not the historical drive', () => {
+    const root = resolve('unused-original-source-fixture');
+    const relative = 'chm-extract/图包/ScreenShot_A.png';
+    expect(sourceAssetPath(relative, root)).toBe(resolve(root, relative));
+    expect(sourceAssetPath('D:/fd/' + relative, root)).toBe(resolve(root, relative));
+    const legacy = 'workspaces/fate-domination-ui-redesign/src/content/generated/legacy-content.json';
+    expect(sourceAssetPath('D:/fd/' + legacy, root)).toBe(resolve(root, legacy));
+  });
+
+  it.each(['D:/elsewhere/secret', '/tmp/other', 'chm-extract/../outside', 'apps/client/public/fake.png'])(
+    'rejects unrelated paths instead of reading outside the bundle: %s', reference => {
+      expect(() => sourceAssetPath(reference)).toThrow('Unexpected external evidence path');
+    });
   it('preserves both CLI exclude syntaxes in every tier and does not invent exclusions', () => {
     expect(cliExcludes(['run','--exclude','legacy/*.test.ts','--exclude=other/*.test.ts','--maxWorkers','2']))
       .toEqual(['legacy/*.test.ts','other/*.test.ts']);

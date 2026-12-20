@@ -172,6 +172,13 @@ it('Benkei S2 seals only the chosen category for opponents including remote seat
   expect(saved.getPlayerView(p.id).pendingDecision?.candidates).toEqual(['seal', 'np', 'copy']);
   choose(['not-a-category'], p, saved, false);
   choose(['seal'], p, saved);
+  for (const viewer of [p.id,other.id,remote.id,'spectator:stance']) {
+    const logs=saved.projectToClientState(viewer).logs;
+    const bans=logs.flatMap(row=>(row.payload?.tableJournal??[]) as Record<string,unknown>[]).filter(f=>f.privateAbility==='opponent_category_banned');
+    expect(bans,viewer).toEqual([other.id,remote.id].includes(viewer) ? [
+      expect.objectContaining({actor:p.id,players:[viewer],bannedCategory:'seal',expiresAtRound:4}),
+    ] : []);
+  }
   const sealFor = (who: typeof p) => {
     const physical = saved.state.cards.find(c => c.controllerPlayerId === who.id && saved.state.abilityRuntime!.pack.cards[c.definitionId]?.cardType === 'command_spell')!;
     const a = saved.state.abilityRuntime!.pack.cards[physical.definitionId]!.abilities.find(ab => ab.id === 'command-spell.power-victory')!;

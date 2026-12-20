@@ -607,8 +607,12 @@ it('Kitsy Land forbids entering and leaving by movement, but allows deployment a
  expect(moves()).not.toContain('shinto');
  player.locationId='shinto';
  expect(session.dispatchPlayerAction(actor,{type:'skip_normal_move'}).ok).toBe(true);
- const free=state.cards.find(c=>c.controllerPlayerId===actor&&c.zone==='hand'&&pack.cards[c.definitionId]?.cardType==='basic_attack')!;
+ // Pick a physical paid Basic Attack from the actual deck, rather than relying on opening hand order.
+ const free=state.cards.find(c=>c.controllerPlayerId===actor&&['hand','deck','discard'].includes(c.zone)&&
+   pack.cards[c.definitionId]?.cardType==='basic_attack'&&pack.cards[c.definitionId]!.cardFace.cost===1)!;
  expect(free).toBeDefined();
+ free.zone='hand';
+ free.visibility={scope:'owner_only',ownerPlayerId:actor};
  const paidInitially=cardManaCost(state,free.instanceId);
  expect(paidInitially).toBeGreaterThan(0);
  expect(paidInitially).toBeLessThanOrEqual(2);

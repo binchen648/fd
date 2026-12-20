@@ -1,3 +1,4 @@
+import { resolveBattlefield } from '../../src/core/combat-resolver';
 import { referenceSevenMasters } from '../acceptance/seven-roster-test-helpers';
 import { expect, it } from 'vitest';
 import { createMatchSession, restoreMatchSession } from '../../src/match-session';
@@ -122,6 +123,7 @@ it('Ishtar S1 Crown recognizes own Special cards, closes selected one, and plays
   add('pay-luck', 'basic.preparation', id, 'hand');
   api.advanceAbilityPhase(s, 'battle');
   s.round.prioritySeat = p.seat;
+  act({ type: 'activate_ability', cardInstanceId: 'to-close', abilityId: 'basic.luck.immune-to-defeat' });
   expect(immuneToEffectDefeat(s, id, 'shinto')).toBe(true);
   act({ type: 'activate_ability', cardInstanceId: cr, abilityId: exchange });
   expect(s.abilityRuntime!.pendingDecision!.candidates).toEqual(['to-close']);
@@ -137,13 +139,14 @@ it('Ishtar S1 Crown recognizes own Special cards, closes selected one, and plays
   choose(['pay-luck'], ss);
   expect(me().mana).toBe(mana - cost);
   expect(ss.state.abilityRuntime!.cardState['to-close']?.active).toBe(false);
+  expect(immuneToEffectDefeat(ss.state, id, 'shinto')).toBe(false);
   expect(ss.state.abilityRuntime!.cardState['remote-luck']?.active).toBe(true);
   expect(ss.state.abilityRuntime!.cardState['pay-luck']?.active).toBe(true);
   expect(ss.state.abilityRuntime!.revealedServants).toContain(id);
   act({ type: 'activate_ability', cardInstanceId: cr, abilityId: exchange }, ss, false);
 });
 
-it('Ishtar S1 executes the paid Special card real Action effect during combat', () => {
+it.each([false, true])('Ishtar S1 executes the paid Special card real Action effect during combat (sealed after restore: %s)', sealed => {
   const { s, p, cards, save, act, choose, add } = setup();
   const id = p.id;
   const cr = cards[0]!.instanceId;
@@ -157,8 +160,72 @@ it('Ishtar S1 executes the paid Special card real Action effect during combat', 
   choose(['dash']);
   expect(s.abilityRuntime!.pendingDecision?.context.abilityId).toBe('basic.surveil.battle-dash');
   const copy = save();
+  if (sealed) addPhaseSeal(copy.state, id);
   const destination = copy.getPlayerView(id).pendingDecision!.candidates[0]!;
+  expect(destination).toBeDefined();
   choose([destination], copy);
   expect(copy.state.players.find(q => q.id === id)?.locationId).toBe(destination);
-  expect(immuneToEffectDefeat(copy.state, id, destination)).toBe(true);
+  expect(immuneToEffectDefeat(copy.state, id, destination)).toBe(false);
+  if (!sealed) {
+    act({ type: 'activate_ability', cardInstanceId: 'dash', abilityId: 'basic.luck.immune-to-defeat' }, copy);
+    expect(immuneToEffectDefeat(copy.state, id, destination)).toBe(true);
+  }
+});
+
+
+it('absent Ishtar cannot borrow an origin field attack bonus to overtake the real winner', () => {
+  const { m, s, p, opponent, cards, act, choose, add, settle } = setup();
+  const np=cards[1]!.instanceId;
+  add('companion','card.cardb4',p.id,'hand');
+  act({type:'skip_normal_move'});
+  for(const cardInstanceId of [np,'companion'])act({type:'stage_attack_card',cardInstanceId});
+  act({type:'confirm_staged_attack'});
+  const own=api.calculateCardPower(s,np).value+api.calculateCardPower(s,'companion').value;
+  add('rival','card.cardb4',opponent.id,'attack_area',own-5);
+  s.eventPlacements=[{locationId:'shinto',eventCardId:'event.fgo.mirror',visibility:{scope:'public'},
+    battleModifiers:[{sourceId:'event.fgo.mirror',targetTag:'力量',condition:'has_attribute',value:9}]}];
+  api.advanceAbilityPhase(s,'battle');s.round.prioritySeat=p.seat;
+  act({type:'activate_ability',cardInstanceId:np,abilityId:claim});
+  const ss=m;choose(['miyama_town'],ss);settle(ss);
+  const result=Object.values(ss.state.abilityRuntime!.trustedBattleResultSnapshots??{}).find(r=>r.battlefieldId==='miyama_town');
+  expect(result?.winners).toEqual([opponent.id]);
+});
+
+it.each(['izou','lishuwen'] as const)('settles %s from the actual merged battle participants, including the secondary battlefield',kind=>{
+  const {s,p,opponent,runner,add}=setup();
+  s.round.activePhase='battle';
+  for(const q of s.players)q.locationId='magic_workshop';
+  p.locationId='moon_holy_grail';opponent.locationId='shinto';runner.locationId='moon_holy_grail';
+  const mode={moonMerge:{round:3,other:'shinto',source:'test-moon'},izouSwords:{blade:{actor:p.id,last:'rival',round:3,target:'rival',next:undefined as number|undefined}}};
+  s.modeState=mode;
+  const sword=kind==='izou'?'servant.izou.skill.sc-izou-1':'servant.lishuwen.skill.sc-lishuwen-3';
+  add('blade',sword,p.id,'attack_area');
+  s.abilityRuntime!.abilityUsage['spear:blade:'+p.id]=3;
+  add('rival','card.cardb4',runner.id,'attack_area');
+  const participants=[{playerId:p.id,totalPower:5,attackCards:[]},{playerId:runner.id,totalPower:10,
+    attackCards:[{instanceId:'rival',tags:[],power:10}]},{playerId:opponent.id,totalPower:10,attackCards:[]}];
+  const out=resolveBattlefield(s,{battlefieldId:'shinto',participants,preparePowerFor:()=>{}}).nextState;
+  if(kind==='izou')expect((out.modeState as typeof mode).izouSwords.blade.next).toBe(10);
+  else expect(out.abilityRuntime!.effectDefeats?.find(f=>f.sourceCardId==='blade')?.targetPlayerIds?.sort()).toEqual([runner.id,opponent.id].sort());
+});
+
+import { addPhaseSeal } from './phase-gate-fixture';
+
+it('shared gate blocks an unpaid Crown choice but preserves cancellation', () => {
+  const { m, s, p, cards, add, act } = setup();
+  add('to-close', 'basic.luck', p.id, 'attack_area');
+  add('pay-luck', 'basic.preparation', p.id, 'hand');
+  api.advanceAbilityPhase(s, 'battle');
+  s.round.prioritySeat = p.seat;
+  const command = { type: 'activate_ability' as const, cardInstanceId: cards[0]!.instanceId, abilityId: exchange };
+  act(command);
+  const decisionId = m.getPlayerView(p.id).pendingDecision!.id;
+  addPhaseSeal(m.state, p.id);
+  const before = structuredClone(m.state);
+  const choice = { type: 'choose_target' as const, decisionId, selectedIds: ['to-close'] };
+  expect(m.dispatchPlayerAction(p.id, choice).ok).toBe(false);
+  expect(m.state).toEqual(before);
+  expect(m.getPlayerView(p.id).pendingDecision!.candidates).toEqual([]);
+  expect(m.dispatchPlayerAction(p.id, { ...choice, selectedIds: [] }).ok).toBe(true);
+  expect(m.dispatchPlayerAction(p.id, command).ok).toBe(false);
 });

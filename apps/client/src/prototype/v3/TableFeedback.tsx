@@ -1,9 +1,13 @@
+import {FloatNote} from './BoardSlots';
 import type { MatchClientState } from '@fd/rules/match-session';
 import { useEffect, useRef, useState } from 'react';
 import { animationManager } from './vfx/AnimationManager';
 import { V3RollingNumber } from './vfx/V3RollingNumber';
 
 export function TablePower({ value, detail, modifier }: { value: number; detail?: string; modifier?:number }) {
+  const [anchor,setAnchor]=useState<HTMLElement>();
+  const [pinned,pin]=useState(false);
+  const clear=()=>{setAnchor(undefined);pin(false)};
   const last = useRef(value);
   const [delta, setDelta] = useState(0);
   useEffect(() => {
@@ -13,12 +17,16 @@ export function TablePower({ value, detail, modifier }: { value: number; detail?
     const timer = window.setTimeout(() => setDelta(0), 850);
     return () => window.clearTimeout(timer);
   }, [value]);
-  return <span className="v3-medallion-power" title={detail} aria-label={`合计威力 ${value}`}>
+  return <button type="button" className="v3-medallion-power" onMouseEnter={e=>{if(!pinned)setAnchor(e.currentTarget)}} onMouseLeave={()=>{if(!pinned)clear()}}
+    onClick={e=>{e.stopPropagation();if(pinned)clear();else{pin(true);setAnchor(e.currentTarget)}}} aria-label={`合计威力 ${value}`}>
+    {anchor&&<FloatNote anchor={anchor} close={clear} title={'合计威力 '+value}>
+      {(detail?.split(' · ')??['暂无公开明细']).map((line,i)=><div key={i}>{line}</div>)}
+    </FloatNote>}
     威 <V3RollingNumber value={value} />
     {modifier !== undefined && modifier !== 0 && <small className={modifier>0?'gain':'loss'}
       title="已计入合计威力">{modifier>0?'+':''}{modifier}</small>}
     {delta !== 0 && <i key={value} className={delta > 0 ? 'gain' : 'loss'}>{delta > 0 ? '+' : ''}{delta}</i>}
-  </span>;
+  </button>;
 }
 
 export function TableSound({ phase }: {phase:string}) {

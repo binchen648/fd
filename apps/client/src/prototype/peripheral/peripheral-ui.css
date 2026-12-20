@@ -1212,6 +1212,25 @@
   background: rgba(14, 23, 44, 0.92);
 }
 
+.fd-draft-ascension {
+  flex: none;
+  align-items: center;
+  background: linear-gradient(115deg, #302044, #12192e);
+  border-color: #9f82c8;
+  color: #e4d5fa;
+  font-size: 12px;
+}
+
+.fd-draft-ascension .fd-draft-skill-item__thumb {
+  width: 34px;
+  height: 48px;
+}
+
+.fd-draft-ascension:focus-visible {
+  outline: 2px solid #f4d892;
+  outline-offset: 2px;
+}
+
 .fd-draft-skill-item__thumb {
   width: 48px;
   height: 68px;
@@ -1627,6 +1646,7 @@
   font-size: 12px;
   line-height: 1.4;
 }
+.fd-peri-event-pool__sync { min-block-size: 1.4em }
 .fd-peri-event-pool__error { color: #ffb6bb }
 .fd-peri-event-pool__choices {
   display: grid;
@@ -1674,7 +1694,9 @@ button.fd-peri-event-pool__choice:focus-visible { outline: 2px solid #8de5f7; ou
   font-size: 11px;
   white-space: nowrap;
 }
-.fd-peri-event-pool__stamp.is-syncing { background: #c5dde3; color: #102735 }
+.fd-peri-event-pool__stamp { inline-size: calc(3em + 8px); box-sizing: border-box; text-align: center }
+.fd-peri-event-pool__stamp[data-state="idle"] { visibility: hidden }
+.fd-peri-event-pool__stamp[data-state="pending"] { background: #c5dde3; color: #102735 }
 
 /* The summoning hall prioritises one choice: host a table or join another. */
 .fd-lobby-entry, .fd-prep-panel {

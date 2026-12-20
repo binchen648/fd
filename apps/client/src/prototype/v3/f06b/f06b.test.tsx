@@ -75,7 +75,8 @@ describe('FD F06-B Card Flip, Reveal & Privacy Bridge', () => {
       // Zero leakage of private card name, rules, or art URL
       expect(container.innerHTML).not.toContain('绝密宝具·不可泄露');
       expect(container.innerHTML).not.toContain('basic-agility-3.png');
-      const el = container.querySelector('[data-card-id="c-secret"]')!;
+      expect(container.innerHTML).not.toContain('c-secret');
+      const el = container.querySelector('[data-f06b-face="back"]')!;
       expect(el.getAttribute('data-f06b-face')).toBe('back');
       expect(el.getAttribute('aria-label')).toBe('本轮战场出牌：暗置卡');
 

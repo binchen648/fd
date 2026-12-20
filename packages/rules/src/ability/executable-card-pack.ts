@@ -3,7 +3,7 @@ import { lowerWorkshopBattery } from './definition-variant-battery-capability';
 import { isTriggeredSkillCopyOnAscension } from './fujino-ascension-copy';
 import { isBeastAttackDefinition } from './chaos-beast-deck';
 import { eventRevealAttributes, EVENT_CHALLENGE } from './event-challenge';
-import { printedLegacyBasicAttackFace, printedLegacyBasicFaces } from './printed-legacy-basic-attacks';
+import { isPrintedBasicAttackId, printedLegacyBasicAttackFace, printedLegacyBasicFaces } from './printed-legacy-basic-attacks';
 import { OUTER_GOD_LIFE_CATEGORY } from './outer-god-life';
 import { isActualLossPowerCandidate, lowerActualLossPower } from './actual-loss-power';
 import type {
@@ -401,15 +401,22 @@ function specialBasicDefinitions(dictionary: BasicAttackDictionary): AuthoringCa
       throw new Error(`Missing strict basic attack dictionary entry: ${id}`);
     }
     const abilities: AuthoringAbility[] = id === 'basic.preparation' ? [{
-      // 远隔操作：卡面只声明规则名，结算侧（combat-resolver）读规则名，不再按卡 id 判定。
-      id: 'basic.preparation.ranged-operation', kind: 'passive',
-      printedClause: '远隔操作-战斗阶段：此战场你的地利效果翻倍；若你赢得此战场的战斗，额外获得2战果。',
-      activation: { trigger: 'while_active' }, conditions: [], targets: [], effects: [],
-      ruleModifiers: [
-        { operation: 'set', rule: 'terrain.multiplier', scope: { subject: 'controller' }, value: 2 },
-        { operation: 'add', rule: 'battle.winVpBonus', scope: { subject: 'controller' }, value: 2 },
-      ],
-      cost: [], creates: [], lifecycle: {}, responseWindow: {}, limit: {}, visibility: {},
+      id: 'basic.preparation.ranged-operation', kind: 'phase_action',
+      printedClause: '行动阶段：地利效果翻倍。',
+      activation: { phase: 'action', opens: 'controller_action_window', requiresSourceState: 'active' },
+      conditions: [{ type: 'source_card_in_zone', zone: 'attack_area' }], targets: [],
+      effects: [{ type: 'terrain_multiplier', value: 2 }],
+      ruleModifiers: [], cost: [], creates: [], lifecycle: {}, responseWindow: {},
+      limit: { type: 'per_round', uses: 1, scope: 'definition' }, visibility: {},
+      execution: { mode: 'automatic', allowedOperations: [] },
+    }, {
+      id: 'basic.preparation.win-bonus', kind: 'phase_action',
+      printedClause: '战斗阶段：若你赢得战斗，获得2点战果。',
+      activation: { phase: 'combat', opens: 'controller_combat_action_window', requiresSourceState: 'active' },
+      conditions: [{ type: 'source_card_in_zone', zone: 'attack_area' }], targets: [], effects: [],
+      ruleModifiers: [{ operation: 'add', rule: 'battle.winVpBonus', scope: { subject: 'controller' }, value: 2 }],
+      cost: [], creates: [], lifecycle: { duration: 'this_round' }, responseWindow: {},
+      limit: { type: 'per_round', uses: 1, scope: 'definition' }, visibility: {},
       execution: { mode: 'automatic', allowedOperations: [] },
     }] : id === 'basic.surveil' ? [{
       id: 'basic.surveil.battle-dash', kind: 'phase_action', printedClause: '行动阶段：无视交战状态，沿箭头移动至下一地点。',
@@ -418,10 +425,12 @@ function specialBasicDefinitions(dictionary: BasicAttackDictionary): AuthoringCa
       effects: [{ type: 'move_player', to: 'destination' }], cost: [], ruleModifiers: [], creates: [], lifecycle: {}, responseWindow: {},
       limit: { type: 'per_round', uses: 1 }, visibility: {}, execution: { mode: 'automatic', allowedOperations: [] },
     }] : id === 'basic.luck' ? [{
-      id: 'basic.luck.immune-to-defeat', kind: 'residual', printedClause: '战斗阶段：无视本次败北效果。',
-      activation: { trigger: 'while_active' }, conditions: [], targets: [], effects: [],
+      id: 'basic.luck.immune-to-defeat', kind: 'phase_action', printedClause: '战斗阶段：无视本次败北效果。',
+      activation: { phase: 'combat', opens: 'controller_combat_action_window', requiresSourceState: 'active' },
+      conditions: [{ type: 'source_card_in_zone', zone: 'attack_area' }], targets: [], effects: [],
       ruleModifiers: [{ operation: 'add', rule: 'immune_to_defeat', scope: { subject: 'controller' } }],
-      cost: [], creates: [], lifecycle: { cleanup: 'discard_at_round_end' }, responseWindow: {}, limit: {}, visibility: {},
+      cost: [], creates: [], lifecycle: { duration: 'this_round', cleanup: 'discard_at_round_end' },
+      responseWindow: {}, limit: { type: 'per_round', uses: 1 }, visibility: {},
       execution: { mode: 'automatic', allowedOperations: [] },
     }] : [];
     return {
@@ -434,7 +443,7 @@ function specialBasicDefinitions(dictionary: BasicAttackDictionary): AuthoringCa
 
 function basicAttackDefinitions(dictionary: BasicAttackDictionary): AuthoringCard[] {
   const ordinary = Object.values(basicAttributes).flatMap((attribute) => [1, 2, 3, 4, 5].map((power): AuthoringCard => ({
-    id: `basic.${attribute.id}.${power}`, name: `${attribute.label}攻击${power}`, cardType: 'basic_attack',
+    id: `basic.${attribute.id}.${power}`, name: `${attribute.label}攻击${power}`, cardType: power === 1 ? 'servant_deck_card' : 'basic_attack',
     cardFace: { typeLabel: attribute.label, attributes: [attribute.label], cost: 0, basePower: power },
     playTiming: { phase: 'action', window: 'controller_play_card_window' }, playRequirements: [], abilities: [], mode: 'automatic',
   })));
@@ -444,7 +453,7 @@ function basicAttackDefinitions(dictionary: BasicAttackDictionary): AuthoringCar
     const face = printedLegacyBasicAttackFace(id)!;
     const label = face.attribute;
     return {
-      id, name: face.name, cardType: 'basic_attack',
+      id, name: face.name, cardType: isPrintedBasicAttackId(id) ? 'basic_attack' : 'servant_deck_card',
       cardFace: { typeLabel: label, attributes: [label], cost: face.cost, basePower: face.basePower },
       playTiming: { phase: 'action', window: 'controller_play_card_window' },
       playRequirements: [], abilities: [], mode: 'automatic',

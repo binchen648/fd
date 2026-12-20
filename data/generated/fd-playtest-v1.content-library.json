@@ -912,6 +912,12 @@
           {
             "entryType": "basic",
             "attribute": "strength",
+            "printedValue": 1,
+            "copies": 1
+          },
+          {
+            "entryType": "basic",
+            "attribute": "strength",
             "printedValue": 2,
             "copies": 1
           },
@@ -929,8 +935,8 @@
           },
           {
             "entryType": "basic",
-            "attribute": "strength",
-            "printedValue": 5,
+            "attribute": "agility",
+            "printedValue": 1,
             "copies": 1
           },
           {
@@ -943,18 +949,12 @@
             "entryType": "basic",
             "attribute": "agility",
             "printedValue": 3,
-            "copies": 1
-          },
-          {
-            "entryType": "basic",
-            "attribute": "agility",
-            "printedValue": 4,
             "copies": 2
           },
           {
             "entryType": "basic",
             "attribute": "agility",
-            "printedValue": 5,
+            "printedValue": 4,
             "copies": 1
           },
           {
@@ -1659,6 +1659,12 @@
           {
             "entryType": "basic",
             "attribute": "strength",
+            "printedValue": 1,
+            "copies": 1
+          },
+          {
+            "entryType": "basic",
+            "attribute": "strength",
             "printedValue": 2,
             "copies": 1
           },
@@ -1672,30 +1678,24 @@
             "entryType": "basic",
             "attribute": "strength",
             "printedValue": 4,
-            "copies": 1
-          },
-          {
-            "entryType": "basic",
-            "attribute": "strength",
-            "printedValue": 5,
             "copies": 3
           },
           {
             "entryType": "basic",
             "attribute": "agility",
-            "printedValue": 2,
+            "printedValue": 1,
             "copies": 1
           },
           {
             "entryType": "basic",
             "attribute": "magecraft",
-            "printedValue": 2,
+            "printedValue": 1,
             "copies": 2
           },
           {
             "entryType": "basic",
             "attribute": "magecraft",
-            "printedValue": 3,
+            "printedValue": 2,
             "copies": 1
           },
           {
@@ -1748,20 +1748,26 @@
           {
             "entryType": "basic",
             "attribute": "agility",
-            "printedValue": 2,
+            "printedValue": 1,
             "copies": 2
           },
           {
             "entryType": "basic",
             "attribute": "agility",
-            "printedValue": 3,
+            "printedValue": 2,
+            "copies": 1
+          },
+          {
+            "entryType": "basic",
+            "attribute": "magecraft",
+            "printedValue": 1,
             "copies": 1
           },
           {
             "entryType": "basic",
             "attribute": "magecraft",
             "printedValue": 2,
-            "copies": 1
+            "copies": 2
           },
           {
             "entryType": "basic",
@@ -1773,12 +1779,6 @@
             "entryType": "basic",
             "attribute": "magecraft",
             "printedValue": 4,
-            "copies": 2
-          },
-          {
-            "entryType": "basic",
-            "attribute": "magecraft",
-            "printedValue": 5,
             "copies": 1
           },
           {
@@ -3463,37 +3463,37 @@
           {
             "entryType": "basic",
             "attribute": "strength",
-            "printedValue": 2,
+            "printedValue": 1,
             "copies": 1
           },
           {
             "entryType": "basic",
             "attribute": "strength",
-            "printedValue": 3,
+            "printedValue": 2,
             "copies": 2
+          },
+          {
+            "entryType": "basic",
+            "attribute": "agility",
+            "printedValue": 1,
+            "copies": 1
           },
           {
             "entryType": "basic",
             "attribute": "agility",
             "printedValue": 2,
-            "copies": 1
-          },
-          {
-            "entryType": "basic",
-            "attribute": "agility",
-            "printedValue": 3,
             "copies": 2
           },
           {
             "entryType": "basic",
             "attribute": "agility",
-            "printedValue": 4,
+            "printedValue": 3,
             "copies": 1
           },
           {
             "entryType": "basic",
             "attribute": "agility",
-            "printedValue": 5,
+            "printedValue": 4,
             "copies": 1
           },
           {
@@ -3825,49 +3825,49 @@
           {
             "entryType": "basic",
             "attribute": "strength",
-            "printedValue": 2,
+            "printedValue": 1,
             "copies": 1
           },
           {
             "entryType": "basic",
             "attribute": "strength",
-            "printedValue": 4,
+            "printedValue": 3,
+            "copies": 1
+          },
+          {
+            "entryType": "basic",
+            "attribute": "agility",
+            "printedValue": 1,
             "copies": 1
           },
           {
             "entryType": "basic",
             "attribute": "agility",
             "printedValue": 2,
-            "copies": 1
-          },
-          {
-            "entryType": "basic",
-            "attribute": "agility",
-            "printedValue": 3,
             "copies": 2
           },
           {
             "entryType": "basic",
             "attribute": "agility",
+            "printedValue": 3,
+            "copies": 1
+          },
+          {
+            "entryType": "basic",
+            "attribute": "magecraft",
+            "printedValue": 1,
+            "copies": 1
+          },
+          {
+            "entryType": "basic",
+            "attribute": "magecraft",
+            "printedValue": 3,
+            "copies": 1
+          },
+          {
+            "entryType": "basic",
+            "attribute": "magecraft",
             "printedValue": 4,
-            "copies": 1
-          },
-          {
-            "entryType": "basic",
-            "attribute": "magecraft",
-            "printedValue": 2,
-            "copies": 1
-          },
-          {
-            "entryType": "basic",
-            "attribute": "magecraft",
-            "printedValue": 4,
-            "copies": 1
-          },
-          {
-            "entryType": "basic",
-            "attribute": "magecraft",
-            "printedValue": 5,
             "copies": 1
           },
           {
@@ -9289,6 +9289,12 @@
           {
             "entryType": "basic",
             "attribute": "strength",
+            "printedValue": 2,
+            "copies": 1
+          },
+          {
+            "entryType": "basic",
+            "attribute": "strength",
             "printedValue": 3,
             "copies": 1
           },
@@ -9296,12 +9302,12 @@
             "entryType": "basic",
             "attribute": "strength",
             "printedValue": 4,
-            "copies": 1
+            "copies": 2
           },
           {
             "entryType": "basic",
-            "attribute": "strength",
-            "printedValue": 5,
+            "attribute": "agility",
+            "printedValue": 1,
             "copies": 2
           },
           {
@@ -9314,12 +9320,6 @@
             "entryType": "basic",
             "attribute": "agility",
             "printedValue": 3,
-            "copies": 2
-          },
-          {
-            "entryType": "basic",
-            "attribute": "agility",
-            "printedValue": 4,
             "copies": 1
           },
           {
@@ -10146,7 +10146,7 @@
       "relatedEventSetIds": [
         "event-set.midsummer"
       ],
-      "printedText": "此战场的胜者令一名此战场的战败者获得一枚【裁决者令咒】。只有该战败者能使用此【裁决者令咒】。",
+      "printedText": "此战场的胜者令一名此战场的战败者获得一枚【裁决者令咒】。只有该胜者能使用此【裁决者令咒】。",
       "capability": {
         "status": "FULL"
       },
@@ -15595,11 +15595,7 @@
         "magecraft"
       ],
       "printedValue": 0,
-      "printedCost": 2,
       "printedText": "被动：当一名与你位于同一地点的对手首次真名解放时，你获得1点战果并将1枚【经验】放置于此牌上。\n训练：此牌上每有2枚【经验】，便永久减少此牌覆盖的技能的1点魔力消耗。",
-      "timing": [
-        "action"
-      ],
       "capability": {
         "status": "HOST_ADJUDICATED",
         "hostRulingReason": "Compiled from authoring archive for product playtest display; detailed automation remains in the rules interpreter."
@@ -15620,11 +15616,7 @@
         "magecraft"
       ],
       "printedValue": 0,
-      "printedCost": 2,
       "printedText": "被动/战斗阶段：令所有与你位于同一地点的玩家获得1点魔力。若有对手获得，将1枚【经验】放置于此牌上。\n训练：若此牌上有2枚及以上的【经验】，你可以将覆盖的技能替换为游戏外的暗置的，你从者职阶的【EX技能】。【EX技能】在卡名上同时视为原技能。",
-      "timing": [
-        "action"
-      ],
       "capability": {
         "status": "HOST_ADJUDICATED",
         "hostRulingReason": "Compiled from authoring archive for product playtest display; detailed automation remains in the rules interpreter."
@@ -15645,11 +15637,7 @@
         "magecraft"
       ],
       "printedValue": 0,
-      "printedCost": 2,
       "printedText": "被动：你的基础攻击获得+1威力。当你进行了一场争夺战后，将1枚【经验】放置于此牌上。\n训练：此牌上每有2枚经验，便永久增加此牌覆盖的技能的1点威力或将一张基础力量或敏捷，5威力的攻击加入你的手牌。",
-      "timing": [
-        "action"
-      ],
       "capability": {
         "status": "HOST_ADJUDICATED",
         "hostRulingReason": "Compiled from authoring archive for product playtest display; detailed automation remains in the rules interpreter."
@@ -38616,12 +38604,10 @@
           "attributes": [
             "魔术"
           ],
-          "cost": 2,
           "basePower": 0
         },
         "playTiming": {
-          "phase": "action",
-          "window": "controller_play_card_window"
+          "mode": "ability_only"
         },
         "playRequirements": [],
         "abilities": [
@@ -38658,7 +38644,7 @@
         "initialPlacement": "outside_game",
         "mode": "automatic",
         "ownerId": "master.sion",
-        "playKind": "support",
+        "playKind": "ability_only",
         "destinationZone": "field"
       },
       "master.sion.skill.s3": {
@@ -38670,12 +38656,10 @@
           "attributes": [
             "魔术"
           ],
-          "cost": 2,
           "basePower": 0
         },
         "playTiming": {
-          "phase": "action",
-          "window": "controller_play_card_window"
+          "mode": "ability_only"
         },
         "playRequirements": [],
         "abilities": [
@@ -38713,7 +38697,7 @@
         "initialPlacement": "outside_game",
         "mode": "automatic",
         "ownerId": "master.sion",
-        "playKind": "support",
+        "playKind": "ability_only",
         "destinationZone": "field"
       },
       "master.sion.skill.s4": {
@@ -38725,12 +38709,10 @@
           "attributes": [
             "魔术"
           ],
-          "cost": 2,
           "basePower": 0
         },
         "playTiming": {
-          "phase": "action",
-          "window": "controller_play_card_window"
+          "mode": "ability_only"
         },
         "playRequirements": [],
         "abilities": [
@@ -38796,7 +38778,7 @@
         "initialPlacement": "outside_game",
         "mode": "automatic",
         "ownerId": "master.sion",
-        "playKind": "support",
+        "playKind": "ability_only",
         "destinationZone": "field"
       },
       "master.sion.skill.s5": {
@@ -41551,12 +41533,7 @@
               "opens": "controller_action_window",
               "requiresSourceState": "active"
             },
-            "conditions": [
-              {
-                "type": "controller_at_location_kind",
-                "locationKind": "侦察"
-              }
-            ],
+            "conditions": [],
             "targets": [
               {
                 "id": "destination",
@@ -41581,9 +41558,22 @@
             ],
             "effects": [
               {
-                "type": "adjust_victory_points",
-                "player": "controller",
-                "amount": 2
+                "type": "branch",
+                "branches": [
+                  {
+                    "if": {
+                      "type": "controller_at_location_kind",
+                      "locationKind": "侦察"
+                    },
+                    "then": [
+                      {
+                        "type": "adjust_victory_points",
+                        "player": "controller",
+                        "amount": 2
+                      }
+                    ]
+                  }
+                ]
               },
               {
                 "type": "move_player",
@@ -48701,6 +48691,41 @@
         ],
         "abilities": [
           {
+            "id": "servant.hassan.skill.sc-hassan-2.printed-lifetime",
+            "kind": "residual",
+            "printedClause": "残留",
+            "activation": {
+              "trigger": "on_card_played",
+              "opens": "immediate"
+            },
+            "conditions": [],
+            "targets": [],
+            "effects": [],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {
+              "duration": "while_card_active",
+              "cleanup": "when_card_leaves_active_area"
+            },
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": [
+                "adjust-mana",
+                "adjust-victory-points",
+                "move-card",
+                "create-status",
+                "skip-ability"
+              ]
+            }
+          },
+          {
             "id": "servant.hassan.skill.sc-hassan-2.on-play-hide-and-vp",
             "kind": "forced_trigger",
             "printedClause": "打出时：隐藏真名并获得2点战果。",
@@ -49903,6 +49928,41 @@
         ],
         "abilities": [
           {
+            "id": "servant.muramasa.skill.sc-muramasa-3.printed-lifetime",
+            "kind": "residual",
+            "printedClause": "残留",
+            "activation": {
+              "trigger": "on_card_played",
+              "opens": "immediate"
+            },
+            "conditions": [],
+            "targets": [],
+            "effects": [],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {
+              "duration": "while_card_active",
+              "cleanup": "when_card_leaves_active_area"
+            },
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": [
+                "adjust-mana",
+                "adjust-victory-points",
+                "move-card",
+                "create-status",
+                "skip-ability"
+              ]
+            }
+          },
+          {
             "id": "sc-muramasa-3.alter-ego-transform",
             "kind": "optional_trigger",
             "printedClause": "残留：当你将一张牌放置入场时，你可以关闭【他人格】以使其获得其反转效果。若其不含有反转效果，你可以任意令其在打出后获得或失去力量/迅捷/魔术属性来达成任意组合。",
@@ -49955,6 +50015,7 @@
         "name": "试斩",
         "cardType": "servant_skill",
         "cardFace": {
+          "hasReversalEffect": true,
           "typeLabel": "力量",
           "attributes": [
             "力量"
@@ -50634,6 +50695,41 @@
         },
         "playRequirements": [],
         "abilities": [
+          {
+            "id": "card.x-avenger.printed-lifetime",
+            "kind": "residual",
+            "printedClause": "残留",
+            "activation": {
+              "trigger": "on_card_played",
+              "opens": "immediate"
+            },
+            "conditions": [],
+            "targets": [],
+            "effects": [],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {
+              "duration": "while_card_active",
+              "cleanup": "when_card_leaves_active_area"
+            },
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": [
+                "adjust-mana",
+                "adjust-victory-points",
+                "move-card",
+                "create-status",
+                "skip-ability"
+              ]
+            }
+          },
           {
             "id": "avenger.other-attacks-power-plus-1",
             "kind": "passive",
@@ -58069,6 +58165,41 @@
         ],
         "abilities": [
           {
+            "id": "servant.nursery.skill.sc-nursery-1.printed-lifetime",
+            "kind": "residual",
+            "printedClause": "残留",
+            "activation": {
+              "trigger": "on_card_played",
+              "opens": "immediate"
+            },
+            "conditions": [],
+            "targets": [],
+            "effects": [],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {
+              "duration": "while_card_active",
+              "cleanup": "when_card_leaves_active_area"
+            },
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": [
+                "adjust-mana",
+                "adjust-victory-points",
+                "move-card",
+                "create-status",
+                "skip-ability"
+              ]
+            }
+          },
+          {
             "id": "servant.nursery.skill.sc-nursery-1.true-name-release",
             "kind": "declaration_reveal",
             "printedClause": "【真名解放】",
@@ -61615,7 +61746,7 @@
           },
           {
             "id": "sc-scathach-1.defeat-higher-tied",
-            "kind": "forced_trigger",
+            "kind": "optional_trigger",
             "printedClause": "战斗阶段：战力结算后，如果与你位于同一战场的对手有两名及以上，威力高于你的玩家中不包含战力不同的，使他们【败北】。",
             "activation": {
               "phase": "combat",
@@ -61647,7 +61778,7 @@
                 "selector": "higher_power_tied_battle_opponents",
                 "selection": "all",
                 "count": {
-                  "min": 0,
+                  "min": 1,
                   "max": 10
                 },
                 "constraints": []
@@ -61664,6 +61795,7 @@
             "creates": [],
             "lifecycle": {},
             "responseWindow": {
+              "opens": "post_power_response",
               "order": "turn_order",
               "passBehavior": "decline_this_window"
             },
@@ -66064,6 +66196,41 @@
           }
         ],
         "abilities": [
+          {
+            "id": "servant.sitonai.skill.sc-sitonai-3.printed-lifetime",
+            "kind": "residual",
+            "printedClause": "残留",
+            "activation": {
+              "trigger": "on_card_played",
+              "opens": "immediate"
+            },
+            "conditions": [],
+            "targets": [],
+            "effects": [],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {
+              "duration": "while_card_active",
+              "cleanup": "when_card_leaves_active_area"
+            },
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": [
+                "adjust-mana",
+                "adjust-victory-points",
+                "move-card",
+                "create-status",
+                "skip-ability"
+              ]
+            }
+          },
           {
             "id": "sc-sitonai-3.alter-ego-transform",
             "kind": "optional_trigger",
@@ -83273,6 +83440,7 @@
         "name": "弁财天五弦琵琶",
         "cardType": "servant_skill",
         "cardFace": {
+          "hasReversalEffect": true,
           "typeLabel": "宝具",
           "attributes": [
             "迅捷",
@@ -83474,6 +83642,7 @@
         "name": "梅尔特病毒",
         "cardType": "servant_skill",
         "cardFace": {
+          "hasReversalEffect": true,
           "attributes": [
             "魔术"
           ],
@@ -83705,6 +83874,7 @@
         "name": "绝剑·无穹三段",
         "cardType": "servant_skill",
         "cardFace": {
+          "hasReversalEffect": true,
           "typeLabel": "宝具",
           "attributes": [
             "力量",
@@ -87023,6 +87193,7 @@
         "name": "受虐体质",
         "cardType": "servant_skill",
         "cardFace": {
+          "hasReversalEffect": true,
           "typeLabel": "力量",
           "attributes": [
             "力量"
@@ -87128,6 +87299,7 @@
         "name": "杜尔迦之甲",
         "cardType": "servant_skill",
         "cardFace": {
+          "hasReversalEffect": true,
           "typeLabel": "宝具",
           "attributes": [
             "力量",
@@ -88344,9 +88516,10 @@
         "abilities": [
           {
             "id": "exorcism-uncontested-win",
-            "kind": "forced_trigger",
+            "kind": "optional_trigger",
             "printedClause": "驱魔-战斗阶段：若你赢得一场未进行争夺战的战斗，获得等于你地利位置数的战果",
             "activation": {
+              "phase": "combat",
               "trigger": "after_controller_wins_battle",
               "requiresSourceState": "active"
             },
@@ -88370,6 +88543,7 @@
             "creates": [],
             "lifecycle": {},
             "responseWindow": {
+              "opens": "after_controller_wins_battle",
               "order": "turn_order",
               "passBehavior": "decline_this_window"
             },
@@ -88730,7 +88904,7 @@
       "basic.strength.1": {
         "id": "basic.strength.1",
         "name": "力量攻击1",
-        "cardType": "basic_attack",
+        "cardType": "servant_deck_card",
         "cardFace": {
           "typeLabel": "力量",
           "attributes": [
@@ -88840,7 +89014,7 @@
       "basic.agility.1": {
         "id": "basic.agility.1",
         "name": "敏捷攻击1",
-        "cardType": "basic_attack",
+        "cardType": "servant_deck_card",
         "cardFace": {
           "typeLabel": "敏捷",
           "attributes": [
@@ -88950,7 +89124,7 @@
       "basic.magecraft.1": {
         "id": "basic.magecraft.1",
         "name": "魔术攻击1",
-        "cardType": "basic_attack",
+        "cardType": "servant_deck_card",
         "cardFace": {
           "typeLabel": "魔术",
           "attributes": [
@@ -89148,7 +89322,7 @@
       "card.carda5": {
         "id": "card.carda5",
         "name": "魔术攻击7",
-        "cardType": "basic_attack",
+        "cardType": "servant_deck_card",
         "cardFace": {
           "typeLabel": "魔术",
           "attributes": [
@@ -89258,7 +89432,7 @@
       "card.cardb5": {
         "id": "card.cardb5",
         "name": "力量攻击7",
-        "cardType": "basic_attack",
+        "cardType": "servant_deck_card",
         "cardFace": {
           "typeLabel": "力量",
           "attributes": [
@@ -89280,7 +89454,7 @@
       "card.cardb6": {
         "id": "card.cardb6",
         "name": "力量攻击9",
-        "cardType": "basic_attack",
+        "cardType": "servant_deck_card",
         "cardFace": {
           "typeLabel": "力量",
           "attributes": [
@@ -89390,7 +89564,7 @@
       "card.cardq5": {
         "id": "card.cardq5",
         "name": "敏捷攻击7",
-        "cardType": "basic_attack",
+        "cardType": "servant_deck_card",
         "cardFace": {
           "typeLabel": "迅捷",
           "attributes": [
@@ -89429,23 +89603,60 @@
         "abilities": [
           {
             "id": "basic.preparation.ranged-operation",
-            "kind": "passive",
-            "printedClause": "远隔操作-战斗阶段：此战场你的地利效果翻倍；若你赢得此战场的战斗，额外获得2战果。",
+            "kind": "phase_action",
+            "printedClause": "行动阶段：地利效果翻倍。",
             "activation": {
-              "trigger": "while_active"
+              "phase": "action",
+              "opens": "controller_action_window",
+              "requiresSourceState": "active"
             },
-            "conditions": [],
+            "conditions": [
+              {
+                "type": "source_card_in_zone",
+                "zone": "attack_area"
+              }
+            ],
+            "targets": [],
+            "effects": [
+              {
+                "type": "terrain_multiplier",
+                "value": 2
+              }
+            ],
+            "ruleModifiers": [],
+            "cost": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {},
+            "limit": {
+              "type": "per_round",
+              "uses": 1,
+              "scope": "definition"
+            },
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": []
+            }
+          },
+          {
+            "id": "basic.preparation.win-bonus",
+            "kind": "phase_action",
+            "printedClause": "战斗阶段：若你赢得战斗，获得2点战果。",
+            "activation": {
+              "phase": "combat",
+              "opens": "controller_combat_action_window",
+              "requiresSourceState": "active"
+            },
+            "conditions": [
+              {
+                "type": "source_card_in_zone",
+                "zone": "attack_area"
+              }
+            ],
             "targets": [],
             "effects": [],
             "ruleModifiers": [
-              {
-                "operation": "set",
-                "rule": "terrain.multiplier",
-                "scope": {
-                  "subject": "controller"
-                },
-                "value": 2
-              },
               {
                 "operation": "add",
                 "rule": "battle.winVpBonus",
@@ -89457,9 +89668,15 @@
             ],
             "cost": [],
             "creates": [],
-            "lifecycle": {},
+            "lifecycle": {
+              "duration": "this_round"
+            },
             "responseWindow": {},
-            "limit": {},
+            "limit": {
+              "type": "per_round",
+              "uses": 1,
+              "scope": "definition"
+            },
             "visibility": {},
             "execution": {
               "mode": "automatic",
@@ -89561,12 +89778,19 @@
         "abilities": [
           {
             "id": "basic.luck.immune-to-defeat",
-            "kind": "residual",
+            "kind": "phase_action",
             "printedClause": "战斗阶段：无视本次败北效果。",
             "activation": {
-              "trigger": "while_active"
+              "phase": "combat",
+              "opens": "controller_combat_action_window",
+              "requiresSourceState": "active"
             },
-            "conditions": [],
+            "conditions": [
+              {
+                "type": "source_card_in_zone",
+                "zone": "attack_area"
+              }
+            ],
             "targets": [],
             "effects": [],
             "ruleModifiers": [
@@ -89581,10 +89805,14 @@
             "cost": [],
             "creates": [],
             "lifecycle": {
+              "duration": "this_round",
               "cleanup": "discard_at_round_end"
             },
             "responseWindow": {},
-            "limit": {},
+            "limit": {
+              "type": "per_round",
+              "uses": 1
+            },
             "visibility": {},
             "execution": {
               "mode": "automatic",
@@ -89616,12 +89844,19 @@
         "abilities": [
           {
             "id": "basic.luck.immune-to-defeat",
-            "kind": "residual",
+            "kind": "phase_action",
             "printedClause": "战斗阶段：无视本次败北效果。",
             "activation": {
-              "trigger": "while_active"
+              "phase": "combat",
+              "opens": "controller_combat_action_window",
+              "requiresSourceState": "active"
             },
-            "conditions": [],
+            "conditions": [
+              {
+                "type": "source_card_in_zone",
+                "zone": "attack_area"
+              }
+            ],
             "targets": [],
             "effects": [],
             "ruleModifiers": [
@@ -89636,10 +89871,14 @@
             "cost": [],
             "creates": [],
             "lifecycle": {
+              "duration": "this_round",
               "cleanup": "discard_at_round_end"
             },
             "responseWindow": {},
-            "limit": {},
+            "limit": {
+              "type": "per_round",
+              "uses": 1
+            },
             "visibility": {},
             "execution": {
               "mode": "automatic",
@@ -102130,85 +102369,85 @@
     },
     "decks": {
       "servant.artoriac": [
+        "card.cardq1",
+        "card.cardq1",
         "card.cardq2",
-        "card.cardq2",
-        "card.cardq3",
+        "card.carda1",
+        "card.carda2",
         "card.carda2",
         "card.carda3",
         "card.carda3",
         "card.carda4",
-        "card.carda4",
-        "card.carda5",
         "servant.artoriac.skill.sc-artoriac-4",
         "servant.artoriac.skill.sc-artoriac-5",
         "servant.artoriac.skill.sc-artoriac-6"
       ],
       "servant.drake": [
+        "card.cardb1",
         "card.cardb2",
-        "card.cardb3",
-        "card.cardb3",
+        "card.cardb2",
+        "card.cardq1",
+        "card.cardq2",
         "card.cardq2",
         "card.cardq3",
-        "card.cardq3",
         "card.cardq4",
-        "card.cardq5",
         "basic.luck",
         "basic.surveil",
         "basic.surveil",
         "basic.surveil"
       ],
       "servant.achilles": [
+        "card.cardb1",
         "card.cardb2",
         "card.cardb3",
         "card.cardb4",
-        "card.cardb5",
+        "card.cardq1",
         "card.cardq2",
         "card.cardq3",
+        "card.cardq3",
         "card.cardq4",
-        "card.cardq4",
-        "card.cardq5",
         "basic.luck",
         "basic.surveil",
         "basic.surveil"
       ],
       "servant.artoria-alt": [
+        "card.cardb1",
         "card.cardb2",
         "card.cardb3",
         "card.cardb4",
-        "card.cardb5",
-        "card.cardb5",
-        "card.cardb5",
-        "card.cardq2",
+        "card.cardb4",
+        "card.cardb4",
+        "card.cardq1",
+        "card.carda1",
+        "card.carda1",
         "card.carda2",
-        "card.carda2",
-        "card.carda3",
         "basic.luck",
         "basic.surveil"
       ],
       "servant.ereshkigal": [
-        "card.cardb2",
-        "card.cardb4",
+        "card.cardb1",
+        "card.cardb3",
+        "card.cardq1",
+        "card.cardq2",
         "card.cardq2",
         "card.cardq3",
-        "card.cardq3",
-        "card.cardq4",
-        "card.carda2",
+        "card.carda1",
+        "card.carda3",
         "card.carda4",
-        "card.carda5",
         "basic.luck",
         "basic.preparation",
         "basic.preparation"
       ],
       "servant.tomoe": [
+        "card.cardb2",
         "card.cardb3",
         "card.cardb4",
-        "card.cardb5",
-        "card.cardb5",
+        "card.cardb4",
+        "card.cardq1",
+        "card.cardq1",
         "card.cardq2",
         "card.cardq2",
         "card.cardq3",
-        "card.cardq3",
-        "card.cardq4",
         "basic.luck",
         "basic.surveil",
         "basic.preparation"
@@ -103588,11 +103827,11 @@
       "master.alice": "master.alice.command-spell",
       "master.sion": "master.sion.command-spell"
     },
-    "definitionHash": "0a9ba8c8d5a4eca8cf8456c4fcbe01016110bf9aa2e4c5690f82cfe935990d5c",
+    "definitionHash": "e27c9457a5c26c89d00e5f9ad04b89d89d48b12546b5208fb4f9d1f6fc770607",
     "contentIdentity": {
       "packId": "fd-playtest-v1",
       "version": 1,
-      "definitionHash": "0a9ba8c8d5a4eca8cf8456c4fcbe01016110bf9aa2e4c5690f82cfe935990d5c"
+      "definitionHash": "e27c9457a5c26c89d00e5f9ad04b89d89d48b12546b5208fb4f9d1f6fc770607"
     },
     "sourceMap": {
       "master.kayneth.skill.double-master": {
@@ -107615,19 +107854,26 @@
         "cardIndex": 1,
         "path": "archives[44].cards[1]"
       },
-      "servant.hassan.skill.sc-hassan-2#servant.hassan.skill.sc-hassan-2.on-play-hide-and-vp": {
+      "servant.hassan.skill.sc-hassan-2#servant.hassan.skill.sc-hassan-2.printed-lifetime": {
         "archiveId": "servant.hassan",
         "archiveIndex": 44,
         "cardIndex": 1,
         "abilityIndex": 0,
         "path": "archives[44].cards[1].abilities[0]"
       },
-      "servant.hassan.skill.sc-hassan-2#servant.hassan.skill.sc-hassan-2.engaged-opponent-eliminated-power": {
+      "servant.hassan.skill.sc-hassan-2#servant.hassan.skill.sc-hassan-2.on-play-hide-and-vp": {
         "archiveId": "servant.hassan",
         "archiveIndex": 44,
         "cardIndex": 1,
         "abilityIndex": 1,
         "path": "archives[44].cards[1].abilities[1]"
+      },
+      "servant.hassan.skill.sc-hassan-2#servant.hassan.skill.sc-hassan-2.engaged-opponent-eliminated-power": {
+        "archiveId": "servant.hassan",
+        "archiveIndex": 44,
+        "cardIndex": 1,
+        "abilityIndex": 2,
+        "path": "archives[44].cards[1].abilities[2]"
       },
       "servant.hassan.skill.sc-hassan-np": {
         "archiveId": "servant.hassan",
@@ -107795,12 +108041,19 @@
         "cardIndex": 0,
         "path": "archives[47].cards[0]"
       },
-      "servant.muramasa.skill.sc-muramasa-3#sc-muramasa-3.alter-ego-transform": {
+      "servant.muramasa.skill.sc-muramasa-3#servant.muramasa.skill.sc-muramasa-3.printed-lifetime": {
         "archiveId": "servant.muramasa",
         "archiveIndex": 47,
         "cardIndex": 0,
         "abilityIndex": 0,
         "path": "archives[47].cards[0].abilities[0]"
+      },
+      "servant.muramasa.skill.sc-muramasa-3#sc-muramasa-3.alter-ego-transform": {
+        "archiveId": "servant.muramasa",
+        "archiveIndex": 47,
+        "cardIndex": 0,
+        "abilityIndex": 1,
+        "path": "archives[47].cards[0].abilities[1]"
       },
       "servant.muramasa.skill.sc-muramasa-2": {
         "archiveId": "servant.muramasa",
@@ -107914,19 +108167,26 @@
         "cardIndex": 4,
         "path": "archives[48].cards[4]"
       },
-      "card.x-avenger#avenger.other-attacks-power-plus-1": {
+      "card.x-avenger#card.x-avenger.printed-lifetime": {
         "archiveId": "servant.oberon",
         "archiveIndex": 48,
         "cardIndex": 4,
         "abilityIndex": 0,
         "path": "archives[48].cards[4].abilities[0]"
       },
-      "card.x-avenger#avenger.silent-hellfire-residual": {
+      "card.x-avenger#avenger.other-attacks-power-plus-1": {
         "archiveId": "servant.oberon",
         "archiveIndex": 48,
         "cardIndex": 4,
         "abilityIndex": 1,
         "path": "archives[48].cards[4].abilities[1]"
+      },
+      "card.x-avenger#avenger.silent-hellfire-residual": {
+        "archiveId": "servant.oberon",
+        "archiveIndex": 48,
+        "cardIndex": 4,
+        "abilityIndex": 2,
+        "path": "archives[48].cards[4].abilities[2]"
       },
       "servant.ozymandias.skill.sc-ozymandias-2": {
         "archiveId": "servant.ozymandias",
@@ -109221,26 +109481,33 @@
         "cardIndex": 1,
         "path": "archives[68].cards[1]"
       },
-      "servant.nursery.skill.sc-nursery-1#servant.nursery.skill.sc-nursery-1.true-name-release": {
+      "servant.nursery.skill.sc-nursery-1#servant.nursery.skill.sc-nursery-1.printed-lifetime": {
         "archiveId": "servant.nursery",
         "archiveIndex": 68,
         "cardIndex": 1,
         "abilityIndex": 0,
         "path": "archives[68].cards[1].abilities[0]"
       },
-      "servant.nursery.skill.sc-nursery-1#servant.nursery.skill.sc-nursery-1.restart-round-on-defeat": {
+      "servant.nursery.skill.sc-nursery-1#servant.nursery.skill.sc-nursery-1.true-name-release": {
         "archiveId": "servant.nursery",
         "archiveIndex": 68,
         "cardIndex": 1,
         "abilityIndex": 1,
         "path": "archives[68].cards[1].abilities[1]"
       },
-      "servant.nursery.skill.sc-nursery-1#servant.nursery.skill.sc-nursery-1.eternal-core": {
+      "servant.nursery.skill.sc-nursery-1#servant.nursery.skill.sc-nursery-1.restart-round-on-defeat": {
         "archiveId": "servant.nursery",
         "archiveIndex": 68,
         "cardIndex": 1,
         "abilityIndex": 2,
         "path": "archives[68].cards[1].abilities[2]"
+      },
+      "servant.nursery.skill.sc-nursery-1#servant.nursery.skill.sc-nursery-1.eternal-core": {
+        "archiveId": "servant.nursery",
+        "archiveIndex": 68,
+        "cardIndex": 1,
+        "abilityIndex": 3,
+        "path": "archives[68].cards[1].abilities[3]"
       },
       "servant.nursery.skill.sc-nursery-3": {
         "archiveId": "servant.nursery",
@@ -110225,12 +110492,19 @@
         "cardIndex": 2,
         "path": "archives[83].cards[2]"
       },
-      "servant.sitonai.skill.sc-sitonai-3#sc-sitonai-3.alter-ego-transform": {
+      "servant.sitonai.skill.sc-sitonai-3#servant.sitonai.skill.sc-sitonai-3.printed-lifetime": {
         "archiveId": "servant.sitonai",
         "archiveIndex": 83,
         "cardIndex": 2,
         "abilityIndex": 0,
         "path": "archives[83].cards[2].abilities[0]"
+      },
+      "servant.sitonai.skill.sc-sitonai-3#sc-sitonai-3.alter-ego-transform": {
+        "archiveId": "servant.sitonai",
+        "archiveIndex": 83,
+        "cardIndex": 2,
+        "abilityIndex": 1,
+        "path": "archives[83].cards[2].abilities[1]"
       },
       "servant.arthur.skill.sc-arthur-3": {
         "archiveId": "servant.arthur",

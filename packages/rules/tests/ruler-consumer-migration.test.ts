@@ -1,4 +1,5 @@
-﻿import { createHash } from 'node:crypto';
+﻿import { seedPaidRulerPlay } from './acceptance/ruler-paid-play-fixture';
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
@@ -59,7 +60,7 @@ function setup() {
   addInstance(state, 'use.instance', USE, 'p1', 'skill');
   addInstance(state, FREE_INSTANCE, FREE, 'p2', 'hand');
   rules.initializeAbilityRuntime(state, pack, { seed: 20260919 });
-  state.abilityRuntime!.cardState['parent.instance'] = { active: true, faceDown: false, playedRound: state.round.roundNumber };
+  seedPaidRulerPlay(state, 'p1', PARENT);
   state.abilityRuntime!.cardState['use.instance'] = { active: false, faceDown: false, playedRound: state.round.roundNumber };
   return state;
 }

@@ -2,7 +2,8 @@ import type { PendingSkillUseProtection, SkillUseIdentity, SkillUseProtection } 
 import type { TemporaryAttack } from './temporary-attacks';
 import type { EffectDefeat } from './effect-defeat';
 import type { LocationId } from '../schema/location';
-import type { PhaseName } from '../schema/game';
+import type { PhaseName, BattlePowerSubtotals } from '../schema/game';
+import type { PublicEventSource } from '../projection/public-event-source';
 
 
 export type PlayerId = string;
@@ -12,6 +13,11 @@ export type Formula = number | { op: 'const'; value: number } | { var: string } 
   { op: 'add' | 'multiply' | 'min' | 'gt' | 'lte'; args: Formula[] } |
   { op: 'count_cards'; zone: string; owner: 'controller'; constraints: RuleNode[] } |
   { op: 'count_cards'; scope: 'scored_battle_events'; minPrintedVp?: number; maxPrintedVp?: number };
+export interface CardPowerStep {
+  stage: 'base' | 'situation' | 'event' | 'player_card' | 'battle';
+  labelZh: string; before: number; after: number;
+  eventSource?: PublicEventSource;
+}
 export interface CalculationLine { label: string; value: number }
 export type ExecutionMode = 'automatic' | 'host_adjudicated' | 'unsupported' | 'text_unconfirmed';
 export const hostOperations = ['adjust-mana', 'adjust-victory-points', 'move-card', 'create-status', 'skip-ability'] as const;
@@ -145,6 +151,10 @@ export interface ResponseWindow {
 }
 export interface RuleModifier { sourceCardId: string; controllerId: PlayerId; definition: RuleNode }
 export interface OngoingEffect {
+  /** Explicit Alice pawn selected for printed Luck. */
+  alicePawn?: 'body' | 'phantom';
+  /** Set on live current-power installs; absent on old signed rooms. */
+  installedPhase?: PhaseName;
   skillUseProtection?: SkillUseProtection;
   id: string; sourceCardId: string; abilityId: string; controllerId: PlayerId;
   starts: 'immediate' | 'next_round'; duration: string; startRound: number; expiresAtRound?: number;
@@ -418,9 +428,12 @@ export interface SharedAttackPaymentContinuation {
   command: AbilityCommand;
   previousDecision?: PendingDecision;
   receipts: SharedAttackPaymentReceipt[];
+  /** Only present for a server-authored entry continuation, when the chooser can differ from the command actor. */
+  amakusaEntryActorId?: PlayerId;
 }
 export interface PendingDecision {
   sharedAttackPayment?: SharedAttackPaymentContinuation;
+  amakusaDeploymentEntry?: { locationId:string; round:number; terrainBid?:number };
   skillUseGuard?: PendingSkillUseProtection;
   id: string; controllerId: PlayerId; target: RuleNode; candidates: string[];
   min: number; max: number; context: EffectContext; remainingEffects: RuleNode[];
@@ -429,6 +442,8 @@ export interface PendingDecision {
 export interface PendingPresenceConcealmentDefeat {
   controllerId: PlayerId; sourceCardId: string; abilityId: string; triggerEventId: string;
   resultId: string; battlefieldId: string; participantIds: PlayerId[]; participantPowers: Record<PlayerId, number>; targetPlayerIds: PlayerId[];
+  /** Private continuation, produced only by the exact native payment. Never retargets this frozen fact. */
+  bloodbathPowerChange?: { windowId: string; playerId: PlayerId; cardInstanceId: string; powers: Array<[PlayerId,number]> };
 }
 export interface PendingPreBattleDefeat {
   round: number; battlefieldId: string; controllerId: PlayerId; sourceCardId: string; abilityId: string; targetPlayerIds: PlayerId[];
@@ -471,6 +486,8 @@ export interface SafeEvent {
   before?: number;
   after?: number;
   requestedDelta?: number;
+  /** Signed round-power proof, separate from the resource balance. */
+  roundPower?: {before:number;after:number};
   qualifyingPlayerIds?: PlayerId[];
   battlePhaseResolutionId?: string;
   battleId?: string;
@@ -825,7 +842,7 @@ export interface ProjectedResidualMeta {
   cleanupPolicy: 'remain_active' | 'expire_after_duration' | 'close_at_round_end' | 'discard_at_round_end' | 'manual';
   hasActivePhaseAbility: boolean;
 }
-export interface BattlePowerBreakdownProjection {
+export interface BattlePowerBreakdownProjection extends BattlePowerSubtotals {
   basePower: number;
   totalModifier: number;
   effectivePower: number;
@@ -954,13 +971,17 @@ export interface ProjectedResolutionChain {
 }
 
 export interface AbilityPlayerView {
+  /** Derived in MatchSession, never persisted or accepted from the client. */
+  boardLocations?: import('../projection/board-locations').ProjectedBoardLocations;
   lastHandReveal?: { round: number; controllerId: PlayerId; cards: RevealedHandCard[] };
   terrainSlots?: Record<string,{bonuses:number[];occupants:Array<string|null>}>;
   extraPlayerPresences?: Array<{ playerId: PlayerId; locationId: LocationId; kind: 'alice_phantom' }>;
   revision: number; phase: PhaseName; round: number; legalActions: LegalAction[];
   actionTurn?: ActionTurnProgress;
+  /** Owner-only reserve; separate from ordinary command spells. */
+  contestSeals?: { remaining: number; max: number };
   players: { id: PlayerId; seat: number; mana: number; manaCap: number; vp: number; commandSpells?: number; effectDefeated?: boolean; locationId?: string; totalPower?: number; masterCardId: string; handCount: number; deckCount: number; initialDeckSize?: number; servantPackage?: ServantPackage; tokens?: ProjectedToken[] }[];
-  cards: { instanceId: string; attackOrder?: number; isNoblePhantasm?: true; definitionId?: string; ownerPlayerId: PlayerId; controllerPlayerId?: PlayerId; zone: string; masterAscension?: { name: string; printedText: string }; publiclyVisible?: boolean; currentManaCost?: number | null; currentPower?: number; faceDown?: boolean; reversed?: boolean; declaredAttribute?: string; attributeOverrides?: string[]; boardLocationId?: string; effectiveName?: string; grantedRulesText?: string; temporaryAttack?: { name: string; cost?: number; basePower?: number; attributes: string[]; basic: boolean; printedText?: string }; requiredAdditionalPlay?: boolean; playLifecycle?: CardPlayLifecycleState; exhaustedReasonZh?: string; abilityUsageStates?: Array<{ abilityId: string; state: AbilityUsageLifecycleState }>; ownerKnownExposure?: 'none' | 'public_revealed' | 'rule_authorized_peek_notice'; tokens?: ProjectedToken[]; residual?: ProjectedResidualMeta; removedForCounterKey?: string }[];
+  cards: { instanceId: string; attackOrder?: number; isNoblePhantasm?: true; definitionId?: string; ownerPlayerId: PlayerId; controllerPlayerId?: PlayerId; zone: string; masterAscension?: { name: string; printedText: string }; publiclyVisible?: boolean; currentManaCost?: number | null; currentPower?: number; powerBreakdown?: CardPowerStep[]; faceDown?: boolean; reversed?: boolean; declaredAttribute?: string; attributeOverrides?: string[]; boardLocationId?: string; commandSpell?: { name: string; rulesText: string }; effectiveName?: string; grantedRulesText?: string; temporaryAttack?: { name: string; cost?: number; basePower?: number; attributes: string[]; basic: boolean; printedText?: string }; requiredAdditionalPlay?: boolean; playLifecycle?: CardPlayLifecycleState; exhaustedReasonZh?: string; abilityUsageStates?: Array<{ abilityId: string; state: AbilityUsageLifecycleState }>; ownerKnownExposure?: 'none' | 'public_revealed' | 'rule_authorized_peek_notice'; tokens?: ProjectedToken[]; residual?: ProjectedResidualMeta; removedForCounterKey?: string; trainingCover?: { coveredInstanceId: string; experience: number; trainingRewardCount: number; nextRewardAt?: number; trainingSummary: string; preparationAbilityId?: string } }[];
   stagedAttacks?: { playerId: PlayerId; cards: Array<PlayCardAction & { slotKind?: 'ordinary' | 'additional' }> }[];
   abilityStates?: ProjectedAbilityState[];
   exposedIntelByPlayer?: Record<PlayerId, ProjectedExposedCardEntry[]>;
@@ -970,6 +991,7 @@ export interface AbilityPlayerView {
     id: string; candidates: string[]; min: number; max: number;
     playBudget?: { mana: number; costs: Record<string, number> };
     targetPurpose?: PendingDecisionTargetPurpose;
+    trainingCoverName?: string;
     template?: 'target'; sourceCardInstanceId?: string; abilityId?: string; createdRevision?: number;
     visibility?: 'owner_only'; cancelPolicy?: 'forbidden';
     chainId?: string; nodeId?: string; parentNodeId?: string;

@@ -283,5 +283,8 @@ export function temporaryCopySource(state: GameState, controllerId: string, sour
   });
   const fact = runtime.attackPlayFacts?.[index];
   const definition = fact ? runtime.pack.cards[fact.definitionId] : undefined;
-  return canonicalCopyDefinition(definition) ? { index, definition } : undefined;
+  if (!canonicalCopyDefinition(definition)) return undefined;
+  // This printed ability copies another attack, not a skill card used as an attack.
+  if ((wind || abilityId === 'sc-atalanta-2.copy') && definition.cardType === 'servant_skill') return undefined;
+  return { index, definition };
 }

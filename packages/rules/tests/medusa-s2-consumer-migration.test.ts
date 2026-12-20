@@ -339,6 +339,11 @@ describe('P3 S R95 Medusa s2 consumer migration', () => {
       variables: {},
     });
     expect(lucky.abilityRuntime!.pendingPreBattleDefeats).toEqual(first);
+    lucky.round.activePhase = 'battle';
+    lucky.round.prioritySeat = lucky.players.find(p => p.id === 'p2')!.seat;
+    expect(rules.dispatchAbilityCommand(lucky, 'p2', {
+      type: 'activate_ability', cardInstanceId: 'p2-luck', abilityId: 'basic.luck.immune-to-defeat',
+    }).ok).toBe(true);
     const settled = settle(lucky);
     expect(settled.battleResults.at(-1)!.winnerPlayerIds).toEqual(['p2']);
     expect(settled.abilityRuntime!.pendingPreBattleDefeats).toEqual([]);
@@ -359,4 +364,36 @@ describe('P3 S R95 Medusa s2 consumer migration', () => {
   it('keeps both Medusa frozen IDs unique within each registration stage', () => {
     assertFrozenArchiveIdentity(ROOT, [EXISTING_ID, ID]);
   });
+});
+
+
+it('cancels the formally activated Mystic Eyes when its source actually closes before settlement', () => {
+  const state = setup();
+  playMedusa(state);
+  activateMedusa(state);
+  expect(state.abilityRuntime!.pendingPreBattleDefeats).toHaveLength(1);
+  rules.resolveEffect(state, { controllerId: 'p1', sourceCardId: SOURCE, abilityId: ABILITY, variables: {}, selections: {} },
+    { type: 'close_cards', selection: 'all', cardIds: [ID] });
+  expect(state.cards.find(card => card.instanceId === SOURCE)?.zone).toBe('skill');
+  expect(state.abilityRuntime!.cardState[SOURCE]?.active).toBe(false);
+  const settled = settle(state);
+  expect(settled.battleResults.at(-1)?.excludedPlayerIds ?? []).not.toContain('p2');
+  expect(settled.log).not.toContainEqual(expect.objectContaining({ type: 'prebattle_defeat_applied' }));
+  expect(settled.abilityRuntime!.pendingPreBattleDefeats).toEqual([]);
+});
+
+
+it('filters invalid Mystic Eyes in a derived result without mutating the input ledger', () => {
+  const state = setup();
+  playMedusa(state);
+  activateMedusa(state);
+  // Exercise a restored/inactive legacy snapshot that predates cancellation at closure.
+  state.abilityRuntime!.cardState[SOURCE]!.active = false;
+  state.round.activePhase = 'battle';
+  const pending = state.abilityRuntime!.pendingPreBattleDefeats;
+  const next = rules.resolveBattlefield(state, { battlefieldId: 'shinto' }).nextState;
+  expect(next.battleResults.at(-1)?.excludedPlayerIds ?? []).not.toContain('p2');
+  expect(next.abilityRuntime!.pendingPreBattleDefeats).toEqual([]);
+  expect(state.abilityRuntime!.pendingPreBattleDefeats).toBe(pending);
+  expect(pending).toHaveLength(1);
 });

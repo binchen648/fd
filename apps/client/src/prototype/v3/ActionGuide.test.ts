@@ -18,6 +18,6 @@ it('limits activity to visible confirmations in the current round and distinguis
 it('uses projected targets, signed values and a single entry per event',()=>{
   const delta={eventId:'d',seq:2,kind:'resource_delta' as const,actorPlayerId:'p1',
     targetPlayerIds:['p2'],resource:'VP' as const,delta:1};
-  expect(effectHistory([delta,delta,{eventId:'e',seq:3,kind:'skill_effect_feedback',cardName:'骑乘',
-    targetPlayerIds:['p1'],powerDelta:-2}],names)).toEqual(['乙 · 战果 +1','甲 · 骑乘 · 威力 -2']);
+  expect(effectHistory([delta,delta,{eventId:'e',seq:3,kind:'skill_effect_feedback',cardName:'骑乘',cardInstanceId:'s',
+    targetPlayerIds:['p1'],powerDelta:-2}],names,new Map([['s',{instanceId:'s',definitionId:'def',name:'骑乘',cardType:'技能',ownerLabel:'甲',visibility:'公开',rulesSummaryZh:''}]]))).toEqual(['乙 · 战果 +1','甲 · 骑乘 · 威力 -2']);
 });

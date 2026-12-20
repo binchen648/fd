@@ -1,3 +1,4 @@
+import {commitVictoryPoints} from '../core/victory-point-transaction';
 import type {GameState} from '../schema/game';
 import type {PlayerId} from './types';
 import { fujinoPhysicalInjury, FUJINO_INJURY_ABILITY } from './fujino-injury-draw';
@@ -19,10 +20,8 @@ export function recordActualSealUse(state:GameState, actor:PlayerId, rulerTarget
   const wrist = fujinoPhysicalInjury(state,actor,'wrist');
   const wearer = wrist && state.players.find(p => p.id === actor);
   if (wrist && wearer && wearer.vp > 0) {
-    const before = wearer.vp;
-    wearer.vp = Math.max(0,before - 1);
-    runtime.events.push({type:'injury_seal_vp_loss',playerId:actor,sourceCardId:wrist.instanceId,
-      abilityId:FUJINO_INJURY_ABILITY,resource:'victory_points',before,after:wearer.vp,delta:wearer.vp-before});
+    commitVictoryPoints(state,{eventType:'injury_seal_vp_loss',playerId:actor,after:Math.max(0,wearer.vp-1),
+      semantic:'rule',sourceCardId:wrist.instanceId,abilityId:FUJINO_INJURY_ABILITY,controllerId:actor});
   }
 }
 

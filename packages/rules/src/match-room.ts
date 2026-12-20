@@ -1,9 +1,12 @@
 import type { AiSeatConfig } from './ai/types';
+import contentLibrary from '../../../data/generated/fd-playtest-v1.content-library.json';
 import {
   createMatchSession,
   chooseAiStartingPair,
   DEFAULT_EVENT_POOL_ID,
+  LEGACY_IMPLICIT_EVENT_POOL_ID,
   listMatchEventPools,
+  validateFormalMatchEventPoolId,
   validateMatchEventPoolId,
   type MatchEventPoolSummary,
   listPlayableStartingMasterIds,
@@ -70,9 +73,11 @@ export interface RoomDraftSeatPublic {
 }
 
 export interface RoomDraftProjection {
+  /** Catalogue compatibility only, never unlocks a card. Omitted on older rooms and after master lock. */
+  masterCatalogueHash?: string;
   masterChoiceCount: number;
   servantChoiceCount: number;
-  deadlineAt: number;
+  deadlineAt: number | null;
   lockedCount: number;
   seats: RoomDraftSeatPublic[];
   myDraft: RoomDraftSeatPrivate | null;
@@ -137,7 +142,7 @@ export interface MatchRoomSnapshot {
   draft?: {
     masterChoiceCount: number;
     servantChoiceCount: number;
-    deadlineAt: number;
+    deadlineAt: number | null;
     seats: RoomDraftSeatPrivate[];
   };
   session?: MatchSessionSnapshot;
@@ -206,6 +211,7 @@ export class MatchRoom {
   readonly roomName: string;
   readonly seed: number;
   private selectedEventPoolId: string;
+  get eventPoolId(): string { return this.selectedEventPoolId; }
   hostClientId: string;
   status: RoomStatus = 'lobby';
   clients: RoomClient[];
@@ -214,13 +220,18 @@ export class MatchRoom {
   private startingMasterIds: readonly string[] | undefined;
   private startingServantIds: readonly string[] | undefined;
   private preserveRosterOrder: boolean;
-  readonly manualAiSteps: boolean;
+  private readonly requestedManualSteps: boolean;
+  private serverSoloPacing = false;
+  get manualAiSteps(): boolean { return this.session?.manualAiSteps ?? this.requestedManualSteps; }
+
+  /** Server integration only; an existing signed session keeps its original mode. */
+  enableSoloPacingOnLaunch(): void { this.serverSoloPacing = true; }
   private readonly soloDefaultAiConfig: AiSeatConfig | undefined;
   private readonly initialAutoSkipAiHostDirectives: boolean;
   private draftState: {
     masterChoiceCount: number;
     servantChoiceCount: number;
-    deadlineAt: number;
+    deadlineAt: number | null;
     seats: RoomDraftSeatPrivate[];
   } | null = null;
   private readonly persistenceSecret: string;
@@ -237,7 +248,7 @@ export class MatchRoom {
     this.startingMasterIds = config.startingMasterIds?.slice();
     this.startingServantIds = config.startingServantIds?.slice();
     this.preserveRosterOrder = config.preserveRosterOrder === true;
-    this.manualAiSteps = config.manualAiSteps===true;
+    this.requestedManualSteps = config.manualAiSteps===true;
     this.soloDefaultAiConfig = config.soloDefaultAiConfig ? validateRoomAiSeatConfig(config.soloDefaultAiConfig) : undefined;
     this.initialAutoSkipAiHostDirectives=config.autoSkipAiHostDirectives===true;
     this.hostClientId = config.hostClientId ?? 'host';
@@ -445,7 +456,7 @@ export class MatchRoom {
 
     const rawMasterCount = options.masterChoiceCount ?? 3;
     const rawServantCount = options.servantChoiceCount ?? 3;
-    const rawDurationMs = options.durationMs ?? 90_000;
+    const rawDurationMs = options.durationMs ?? 120_000;
     if (
       typeof rawMasterCount !== 'number' || !Number.isFinite(rawMasterCount) ||
       typeof rawServantCount !== 'number' || !Number.isFinite(rawServantCount) ||
@@ -456,7 +467,7 @@ export class MatchRoom {
 
     const masterChoiceCount = Math.max(1, Math.min(4, Math.floor(rawMasterCount)));
     const servantChoiceCount = Math.max(3, Math.min(5, Math.floor(rawServantCount)));
-    const durationMs = Math.max(15_000, Math.min(300_000, Math.floor(rawDurationMs)));
+    const timed = this.seats.filter(seat => seat.controller === 'human').length >= 2;
 
     const allMasters = seededShuffle(listPlayableStartingMasterIds(), this.seed ^ 0x517cc1b7);
     const allServants = seededShuffle(listPlayableStartingServantIds(), this.seed ^ 0x9e3779b9);
@@ -494,7 +505,7 @@ export class MatchRoom {
     this.draftState = {
       masterChoiceCount,
       servantChoiceCount,
-      deadlineAt: Date.now() + durationMs,
+      deadlineAt: timed ? Date.now() + 120_000 : null,
       seats: draftSeats,
     };
     this.status = 'draft';
@@ -508,7 +519,7 @@ export class MatchRoom {
   selectEventPool(clientId: string, eventPoolId: unknown): void {
     this.requireHost(clientId);
     if (this.status !== 'lobby') throw new Error('Event pool is locked once the draft or match starts');
-    this.selectedEventPoolId = validateMatchEventPoolId(eventPoolId);
+    this.selectedEventPoolId = validateFormalMatchEventPoolId(eventPoolId);
   }
 
   pickDraftMaster(clientId: string, masterId: string): void {
@@ -549,7 +560,7 @@ export class MatchRoom {
 
   autoLockExpiredDraft(now = Date.now()): boolean {
     if (this.status !== 'draft' || !this.draftState) return false;
-    if (now < this.draftState.deadlineAt) return false;
+    if (this.draftState.deadlineAt === null || now < this.draftState.deadlineAt) return false;
     for (const s of this.draftState.seats) {
       if (!s.lockedMasterId) s.lockedMasterId = s.masterChoices[0]!;
       if (!s.lockedServantId) s.lockedServantId = s.servantChoices[0]!;
@@ -576,6 +587,10 @@ export class MatchRoom {
       .map((seat) => seat.playerId);
     const primaryHuman = humanPlayerIds[0] ?? 'p1';
     const aiSeatConfigs=Object.fromEntries(this.seats.filter(s=>s.controller==='ai'&&s.playerId!==primaryHuman&&s.aiConfig).map(s=>[s.playerId,s.aiConfig!]));
+    // Only the one-human, six configured bots path already using HeuristicPolicy.
+    // Do not silently replace the legacy unconfigured bot policy or pace multiplayer.
+    const manualAiSteps = this.requestedManualSteps || (this.serverSoloPacing &&
+      humanPlayerIds.length === 1 && Object.keys(aiSeatConfigs).length === 6);
     this.session = createMatchSession({
       seed: this.seed,
       eventPoolId: this.selectedEventPoolId,
@@ -584,7 +599,7 @@ export class MatchRoom {
       ...(this.preserveRosterOrder ? { preserveRosterOrder: true } : {}),
       humanPlayerId: primaryHuman,
       humanPlayerIds: humanPlayerIds.length ? humanPlayerIds : [primaryHuman],
-      ...(this.manualAiSteps || Object.keys(aiSeatConfigs).length ? {aiSeatConfigs,manualAiSteps:this.manualAiSteps,autoSkipAiHostDirectives:this.initialAutoSkipAiHostDirectives}:{}),
+      ...(manualAiSteps || Object.keys(aiSeatConfigs).length ? {aiSeatConfigs,manualAiSteps,autoSkipAiHostDirectives:this.initialAutoSkipAiHostDirectives}:{}),
       persistenceSecret: this.persistenceSecret,
       persistenceScope: this.persistenceScope,
     });
@@ -712,6 +727,7 @@ export class MatchRoom {
         ? this.draftState.seats.find((ds) => ds.seat === controlledSeat.seat) ?? null
         : null;
       draftProjection = {
+        ...(own?.stage === 'pick_master' ? { masterCatalogueHash: contentLibrary.rules.definitionHash } : {}),
         masterChoiceCount: this.draftState.masterChoiceCount,
         servantChoiceCount: this.draftState.servantChoiceCount,
         deadlineAt: this.draftState.deadlineAt,
@@ -754,7 +770,7 @@ export class MatchRoom {
       roomName: this.roomName,
       hostClientId: this.hostClientId,
       seed: this.seed,
-      ...(this.selectedEventPoolId !== DEFAULT_EVENT_POOL_ID ? {eventPoolId:this.selectedEventPoolId} : {}),
+      ...(this.selectedEventPoolId !== LEGACY_IMPLICIT_EVENT_POOL_ID ? {eventPoolId:this.selectedEventPoolId} : {}),
       status: this.status,
       clients: this.clients.map(client => ({ ...client, reconnectToken: this.getIssuedCredential(client.id) })),
       seats: structuredClone(this.seats),
@@ -806,7 +822,7 @@ function validateDraftSnapshot(status: RoomStatus, draft: MatchRoomSnapshot['dra
   if (
     typeof masterChoiceCount !== 'number' || !Number.isInteger(masterChoiceCount) || masterChoiceCount < 1 || masterChoiceCount > 4 ||
     typeof servantChoiceCount !== 'number' || !Number.isInteger(servantChoiceCount) || servantChoiceCount < 3 || servantChoiceCount > 5 ||
-    typeof deadlineAt !== 'number' || !Number.isFinite(deadlineAt) ||
+    (deadlineAt !== null && (typeof deadlineAt !== 'number' || !Number.isFinite(deadlineAt))) ||
     !Array.isArray(seats) || seats.length !== 7
   ) {
     throw new Error('Malformed draft snapshot metadata or seat count');
@@ -867,11 +883,12 @@ export function restoreMatchRoom(
 ): MatchRoom {
   if (snapshot.version !== 1) throw new Error(`Unsupported MatchRoom snapshot version: ${snapshot.version}`);
   const persistenceScope = persistence.persistenceScope ?? resolveOpponentCloseToOnePersistenceScope(snapshot.roomId);
+  const eventPoolId = snapshot.eventPoolId === undefined ? LEGACY_IMPLICIT_EVENT_POOL_ID : snapshot.eventPoolId;
   const room = new MatchRoom({
     roomId: snapshot.roomId,
     ...(snapshot.roomName ? { roomName: snapshot.roomName } : {}),
     seed: snapshot.seed,
-    ...(snapshot.eventPoolId !== undefined ? {eventPoolId:snapshot.eventPoolId} : {}),
+    eventPoolId,
     ...(snapshot.startingMasterIds !== undefined ? { startingMasterIds: snapshot.startingMasterIds } : {}),
     ...(snapshot.startingServantIds !== undefined ? { startingServantIds: snapshot.startingServantIds } : {}),
     ...(snapshot.preserveRosterOrder ? { preserveRosterOrder: true } : {}),
@@ -887,7 +904,7 @@ export function restoreMatchRoom(
   const restoredSession = snapshot.session
     ? restoreMatchSession(snapshot.session, persistenceContext, false, inputSource)
     : undefined;
-  if (restoredSession && restoredSession.eventPoolId !== (snapshot.eventPoolId ?? DEFAULT_EVENT_POOL_ID)) {
+  if (restoredSession && restoredSession.eventPoolId !== eventPoolId) {
     throw new Error('Restored event pool does not match the authenticated match selection');
   }
   if (restoredSession && snapshot.startingMasterIds !== undefined) {

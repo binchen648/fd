@@ -212,3 +212,33 @@ describe('Zouken default authoring archive in seven-seat rooms', () => {
     expect(restored.state.ruleOverrides?.ignoreEngagementForMovementPlayerIds ?? []).not.toContain(id);
   });
 });
+it('projects Siphon debit and credit in order once with its revealed source, never private candidates',()=>{
+  const {room,id}=createRoom(); action(room,id,'skipped'); const [victim]=arrangeBattle(room,id,true);
+  own(room,id).mana=6; own(room,victim!).mana=7; resolveNativeBattles(room);
+  expect(room.dispatchPlayerAction(id,siphon(room,id)!).ok).toBe(true);
+  const d=room.state.abilityRuntime!.pendingDecision!;
+  expect(room.dispatchPlayerAction(id,{type:'choose_target',decisionId:d.id,selectedIds:[victim!]}).ok).toBe(true);
+  expect([own(room,id).mana,own(room,victim!).mana]).toEqual([9,4]);
+  for(const who of [id,victim!,'spectator:siphon']){
+    const facts=room.projectToClientState(who).logs.flatMap(log=>Array.isArray(log.payload?.tableJournal)?log.payload.tableJournal:[]);
+    const rows=facts.filter(row=>row.source===d.context.sourceCardId&&row.actor===id&&row.deltas?.length);
+    expect(rows.flatMap(row=>row.deltas)).toEqual([{player:victim,resource:'mana',amount:-3},{player:id,resource:'mana',amount:3}]);
+    expect(JSON.stringify(rows)).not.toContain(d.id);
+  }
+});
+
+import { addPhaseSeal } from './phase-gate-fixture';
+
+it('shared gate removes the early-return Siphon response after sealing', () => {
+  const { room, id } = createRoom();
+  action(room, id, 'skipped');
+  const [victim] = arrangeBattle(room, id, true);
+  own(room, id).mana = 6;
+  own(room, victim!).mana = 7;
+  resolveNativeBattles(room);
+  const response = siphon(room, id)!;
+  expect(response).toBeDefined();
+  addPhaseSeal(room.state, id);
+  expect(siphon(room, id)).toBeUndefined();
+  expect(room.dispatchPlayerAction(id, response).ok).toBe(false);
+});

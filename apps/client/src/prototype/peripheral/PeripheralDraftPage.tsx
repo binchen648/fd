@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { RoomDraftProjection } from '@fd/rules/match-room';
 import { FdImage } from '../../components/FdImage';
 import { resolveCardImageUrl, resolveEntityImageUrl } from '../../state/fd-asset-registry';
-import type { CandidateCardSummary, RosterCandidateEntry } from '../v3/sandbox/roster-candidate-pool';
+import { compiledDraftAscension, type CandidateCardSummary, type RosterCandidateEntry } from '../v3/sandbox/roster-candidate-pool';
 
 export interface PeripheralDraftPageProps {
   masters: readonly RosterCandidateEntry[];
@@ -16,6 +16,7 @@ export interface PeripheralDraftPageProps {
   onPickMaster: (masterId: string) => void;
   onPickServant: (servantId: string) => void;
   onBackToPrep: () => void;
+  onDissolveRoom?: () => void;
 }
 
 function formatCardTypeLabel(card: CandidateCardSummary): string {
@@ -33,7 +34,13 @@ function isOverviewCard(card: CandidateCardSummary): boolean {
   return card.cardType.toLowerCase().includes('overview');
 }
 
+// Even a legacy server must never make an unverified ascension look like an opening skill.
+function isRegularCard(card: CandidateCardSummary) {
+  return !(card.id.startsWith('master.') && card.id.endsWith('.skill.ascension'));
+}
+
 interface InspectModalState {
+  previewId?: string;
   title: string;
   subtitle: string;
   imageUrl: string;
@@ -59,6 +66,7 @@ export function PeripheralDraftPage({
   onPickMaster,
   onPickServant,
   onBackToPrep,
+  onDissolveRoom,
 }: PeripheralDraftPageProps) {
   const myDraft = draft.myDraft;
   const step: 'master' | 'servant' = myDraft?.stage === 'pick_servant' ? 'servant' : 'master';
@@ -89,7 +97,7 @@ export function PeripheralDraftPage({
   const [revealedCount, setRevealedCount] = useState<number>(reduceMotion ? 99 : 0);
   const [inspectCard, setInspectCard] = useState<InspectModalState | null>(null);
   const [remainingSec, setRemainingSec] = useState<number>(() =>
-    Math.max(0, Math.ceil((draft.deadlineAt - Date.now()) / 1000)),
+    draft.deadlineAt === null ? 0 : Math.max(0, Math.ceil((draft.deadlineAt - Date.now()) / 1000)),
   );
 
   const revealTimersRef = useRef<number[]>([]);
@@ -107,7 +115,9 @@ export function PeripheralDraftPage({
   }, [servantChoices, selectedServantId]);
 
   useEffect(() => {
-    const tick = () => setRemainingSec(Math.max(0, Math.ceil((draft.deadlineAt - Date.now()) / 1000)));
+    const deadline = draft.deadlineAt;
+    if (deadline === null) return;
+    const tick = () => setRemainingSec(Math.max(0, Math.ceil((deadline - Date.now()) / 1000)));
     tick();
     const id = window.setInterval(tick, 500);
     return () => window.clearInterval(id);
@@ -146,13 +156,15 @@ export function PeripheralDraftPage({
     };
   }, [step, activeChoices.length, reduceMotion, animationSpeed]);
 
+  const ascension = myDraft?.stage === 'pick_master' && focusedEntry
+    ? compiledDraftAscension(focusedEntry, draft.masterCatalogueHash) : undefined;
   const selectedCard = useRef<HTMLButtonElement>(null);
   const closeInspect = useRef<HTMLButtonElement>(null);
   const rulesRegion = useRef<HTMLDivElement>(null);
   useEffect(() => {
     setInspectCard(null);
     selectedCard.current?.focus({ preventScroll: true });
-  }, [step]);
+  }, [step, myDraft?.playerId, ascension?.id]);
 
   // Restore the same card on close; do not tab through to confirmation behind the modal.
   useEffect(() => {
@@ -182,8 +194,9 @@ export function PeripheralDraftPage({
 
   const detailCards = useMemo(() => {
     if (!focusedEntry) return [];
-    const nonOverview = focusedEntry.cards.filter((c) => !isOverviewCard(c));
-    return nonOverview.length > 0 ? nonOverview : focusedEntry.cards;
+    const regular = focusedEntry.cards.filter(isRegularCard);
+    const nonOverview = regular.filter((c) => !isOverviewCard(c));
+    return nonOverview.length > 0 ? nonOverview : regular;
   }, [focusedEntry]);
 
   return (
@@ -212,9 +225,9 @@ export function PeripheralDraftPage({
         </div>
 
         <div className="fd-draft-header__right">
-          <span className={`fd-peri-badge ${remainingSec <= 15 ? 'is-crimson' : 'is-cyan'}`} aria-label="选人剩余倒计时">
+          {draft.deadlineAt === null ? <span className="fd-peri-badge is-cyan">选人不限时</span> : <span className={`fd-peri-badge ${remainingSec <= 15 ? 'is-crimson' : 'is-cyan'}`} aria-label="选人剩余倒计时">
             {remainingSec > 0 ? `剩余 ${remainingSec} 秒 · 超时自动锁定` : '时间到 · 等待房间确认'}
-          </span>
+          </span>}
 
           {step === 'servant' && lockedMaster && (
             <button
@@ -227,7 +240,7 @@ export function PeripheralDraftPage({
                   subtitle: '已契约御主 · MASTER',
                   imageUrl: resolveEntityImageUrl('master', lockedMaster.id),
                   rulesText:
-                    lockedMaster.cards
+                    lockedMaster.cards.filter(isRegularCard)
                       .map((c) => `【${c.name}】${c.printedText}`)
                       .filter(Boolean)
                       .join('\n\n') || `御主：${lockedMaster.name}`,
@@ -246,6 +259,7 @@ export function PeripheralDraftPage({
             </button>
           )}
 
+          {onDissolveRoom && <button type="button" className="fd-peri-btn is-sm is-danger" onClick={onDissolveRoom}>解散房间</button>}
           <button type="button" className="fd-peri-btn is-sm" onClick={onBackToPrep}>
             返回大厅
           </button>
@@ -418,6 +432,36 @@ export function PeripheralDraftPage({
                 </div>
               </div>
 
+              {ascension && (
+                <button
+                  type="button"
+                  className="fd-draft-skill-item fd-draft-ascension"
+                  aria-label={`预览升华技：${ascension.name}`}
+                  aria-describedby="draft-ascension-note"
+                  onClick={() => setInspectCard({
+                    previewId: ascension.id,
+                    title: ascension.name,
+                    subtitle: `${focusedEntry.name} · 升华技 · 解锁后可用`,
+                    imageUrl: resolveCardImageUrl({ definitionId: ascension.id, cardType: ascension.cardType }),
+                    cost: ascension.cost,
+                    power: ascension.power,
+                    rulesText: ascension.printedText || '以正式卡面印文为准。',
+                  })}
+                >
+                  <FdImage
+                    src={resolveCardImageUrl({ definitionId: ascension.id, cardType: ascension.cardType })}
+                    alt=""
+                    className="fd-draft-skill-item__thumb"
+                  />
+                  <span className="fd-draft-skill-item__body">
+                    <span className="fd-draft-skill-item__top">
+                      <strong className="fd-draft-skill-item__name">{ascension.name}</strong>
+                      <span className="fd-peri-badge">升华技</span>
+                    </span>
+                    <span id="draft-ascension-note">仅供预览 · 对局中解锁后可用</span>
+                  </span>
+                </button>
+              )}
               <div className="fd-draft-skill-list" role="list" aria-label="角色技能与宝具列表">
                 {detailCards.map((card) => (
                   <button
@@ -461,7 +505,7 @@ export function PeripheralDraftPage({
       </div>
 
       {/* Full-Resolution Card Inspector Modal */}
-      {inspectCard && (
+      {inspectCard && (!inspectCard.previewId || inspectCard.previewId === ascension?.id) && (
         <div
           className="fd-peri-modal-backdrop"
           role="dialog"

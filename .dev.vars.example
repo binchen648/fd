@@ -1,0 +1,3 @@
+# Copy to .dev.vars and replace with a locally generated 32-byte hex secret.
+# Do not use this placeholder as a key or commit .dev.vars.
+FD_MVP_SECRET=REPLACE_WITH_64_HEX_CHARACTERS

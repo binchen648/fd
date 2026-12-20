@@ -1,3 +1,4 @@
+import { cloneDoExecutionState, doHasProcessedEvent } from '../do-incremental-capture';
 import type { GameState } from '../schema/game';
 import type { AbilityEvent, AuthoringAbility, EffectContext } from './types';
 import { grantMana } from '../core/rule-overrides';
@@ -41,7 +42,7 @@ export function vampirismTrustedWinners(s:GameState,sourceId:string,actor:string
   const terminal=runtime.pendingBattleTerminalEvent;
   if(event?.type!=='after_battle_result_determined'||!event.resultId||event.id!==event.resultId||
      event.battlePhaseResolutionId!==phase||terminal?.battlePhaseResolutionId!==phase||
-     terminal.id!==phase+':after_battle_ended'||!runtime.processedEvents.includes(event.id))return [];
+     terminal.id!==phase+':after_battle_ended'||!doHasProcessedEvent(runtime.processedEvents, event.id))return [];
   const ordinal=terminal.resultIds?.indexOf(event.resultId)??-1;
   const outcome=ordinal>=0?terminal.battleOutcomes?.[ordinal]:undefined;
   const result=runtime.trustedBattleResultSnapshots?.[event.resultId];
@@ -59,7 +60,7 @@ export function vampirismTrustedWinners(s:GameState,sourceId:string,actor:string
 export function vampirismTransferAmount(s:GameState,ctx:EffectContext,liveDonorMana:number):number {
   if(!Number.isSafeInteger(liveDonorMana)||liveDonorMana<=0)return 0;
   const supplied=Math.min(2,liveDonorMana);
-  const preview=structuredClone(s);
+  const preview=cloneDoExecutionState(s) ?? structuredClone(s);
   const quoted=grantMana(preview,ctx.controllerId,supplied,{source:'generic'});
   if(!Number.isSafeInteger(quoted.actualAmount)||quoted.actualAmount<0||quoted.actualAmount>supplied)return 0;
   return quoted.actualAmount;

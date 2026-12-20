@@ -1,3 +1,4 @@
+import { sourceAssetPath } from '../../content/src/__tests__/source-assets';
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import * as rules from '../src/index';
@@ -32,7 +33,7 @@ describe('Kintoki evidence-backed archive', () => {
     expect(raw.cards.map((c: { name: string }) => c.name)).toEqual(['黄金冲击', '黄金冲击', '黄金噬者']);
     expect(raw.cards.map((c: any) => c.cardFace.cost)).toEqual([0, 0, 5]);
     expect(raw.cards.map((c: any) => c.cardFace.basePower)).toEqual([11, 11, 0]);
-    const htm = readFileSync(htmPath, 'utf8');
+    const htm = readFileSync(sourceAssetPath(htmPath), 'utf8');
     const imageRefs = [...htm.matchAll(/ScreenShot_2025-11-02_\d+_\d+\.png/g)].map(m => m[0]);
     expect(imageRefs.slice(2, 4)).toEqual([
       'ScreenShot_2025-11-02_112053_949.png',
@@ -48,7 +49,7 @@ describe('Kintoki evidence-backed archive', () => {
     expect(raw.cards[0].id).not.toBe(raw.cards[1].id);
     for (const c of raw.cards) {
       expect(c.printedText.length).toBeGreaterThan(30);
-      expect(c.evidence.some((e: any) => e.type === 'original_card_image' && existsSync(e.path))).toBe(true);
+      expect(c.evidence.some((e: any) => e.type === 'original_card_image' && existsSync(sourceAssetPath(e.path)))).toBe(true);
       expect(c.playTiming).toMatchObject({ phase: 'action', window: 'controller_play_card_window' });
       expect(c.abilities.every((a: any) => c.printedText.includes(a.printedClause))).toBe(true);
     }

@@ -481,7 +481,7 @@
     "NOT_VERIFIED: servant.molay.skill.sc-molay-2 13号星期五",
     "NOT_VERIFIED: servant.molay.skill.sc-molay-3 堕落的授职",
     "BLOCKED_RUNTIME (POOL40-FAMILIES): sc-molay-1 如此漫长的巡礼之旅的降临者关闭判定与战斗非幸运特殊攻击-5合计威力待 A 线 Runtime，见 docs/plans/2026-11-25-b-pool40-remaining-runtime-gaps.md。",
-    "BLOCKED_RUNTIME (POOL40-FAMILIES): sc-molay-2 13号星期五的降临者战败自动激活、性别/职阶变更+3费用及准备阶段创造临时领域外生命待 A 线 Runtime，见 docs/plans/2026-11-25-b-pool40-remaining-runtime-gaps.md。"
+    "POOL40-FAMILIES：sc-molay-2 13号星期五的费用 +3、准备阶段临时领域外生命与签档已定向验证；性别／职阶动态变化及作为降临者战败后自动激活仍待专项验收。"
   ],
   "deck": [
     {

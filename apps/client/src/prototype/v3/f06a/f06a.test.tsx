@@ -243,7 +243,7 @@ describe('FD F06-A Rule Interaction, Battle Settlement & Effect Traceability', (
     // Expanding p4 (missing breakdown) explicitly states unavailable (never fabricates 0)
     const detailBtns = screen.getAllByRole('button', { name: '明细' });
     fireEvent.click(detailBtns[detailBtns.length - 1]!);
-    expect(screen.getByText(/威力组成明细暂未由 Runtime 提供/)).toBeTruthy();
+    expect(screen.getByText(/暂无威力组成明细，仅显示已结算的合计威力/)).toBeTruthy();
   });
 
   it('A5 & Privacy: adaptTraceableLogs never leaks hidden card identities across viewers', () => {
@@ -285,7 +285,7 @@ describe('FD F06-A Rule Interaction, Battle Settlement & Effect Traceability', (
     expect(adapted[0]!.sourceCard).toBeUndefined();
     expect(adapted[0]!.sourceCardId).toBeUndefined();
     expect(adapted[1]!.sourceCard?.name).toBe('力量攻击 5');
-    expect(adapted[1]!.deltaSummary).toBe('VP +2');
+    expect(adapted[1]!.deltaSummary).toBe('战果 +2');
   });
 
   it('A3 adapter & A4 round summaries preserve authoritative battleHistory without re-computing winners', () => {
@@ -410,4 +410,17 @@ it('keeps confirming an empty choice separate from declining a response', () => 
   expect(screen.getByText('必须选择')).toBeTruthy();
   expect(screen.getByText('也可空选')).toBeTruthy();
   expect(screen.queryByText('可选响应')).toBeNull();
+});
+
+it('live battlefield itemizes authoritative zero, negative and absent subtotal fields separately', () => {
+  const participant = {playerId:'p1',displayName:'P1',publicAttackCards:[],hiddenCardCount:0,residualCards:[],
+    effectDefeated:false,basePower:9,effectivePower:10,terrainBonus:0,abilityModifier:-2,otherModifier:3,totalModifier:1};
+  const spot={locationId:'shinto',locationName:'新都',round:2,phaseLabel:'战斗',events:[]};
+  const detail=(p: typeof participant | Omit<typeof participant, 'terrainBonus'|'abilityModifier'|'otherModifier'>) =>
+    <V3InlineBattlefieldDetail spotlight={{...spot,participants:[p]}} onClearSelection={()=>{}} onInspectCard={()=>{}}/>;
+  const {rerender}=render(detail(participant));
+  for(const text of ['地利 0','能力 -2','其他 +3','总修正 +1']) expect(screen.getByText(text)).toBeTruthy();
+  const {terrainBonus,abilityModifier,otherModifier,...legacy}=participant;
+  rerender(detail(legacy));
+  for(const text of ['地利 —','能力 —','其他 —','总修正 +1']) expect(screen.getByText(text)).toBeTruthy();
 });

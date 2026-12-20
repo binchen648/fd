@@ -44,6 +44,16 @@ function createProjectionState() {
 }
 
 describe('player-specific match projection', () => {
+  it('keeps unrevealed servant identity out of opponent and spectator payloads', () => {
+    const state = createProjectionState();
+    const player = state.players.find(row => row.id === 'p1')!;
+    const owner = projectPlayerMatchView(state, { kind: 'player', playerId: 'p1' }, { revision: 8 });
+    expect(owner.self?.servantCardId).toBe(player.servantCardId);
+    for (const viewer of [{ kind: 'player', playerId: 'p2' }, { kind: 'spectator' }] as const) {
+      expect(projectPlayerMatchView(state, viewer, { revision: 8 }).players.find(row => row.id === 'p1')?.servantCardId).not.toBe(player.servantCardId);
+    }
+  });
+
   it('reveals private card identities only to their owner', () => {
     const state = createProjectionState();
     const ownerView = projectPlayerMatchView(state, { kind: 'player', playerId: 'p1' }, { revision: 8 });

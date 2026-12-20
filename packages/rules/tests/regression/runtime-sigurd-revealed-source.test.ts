@@ -155,3 +155,43 @@ it('serializes simultaneous paid-cost refunds without replacing the first choice
   expect(seen).toEqual(new Set(['p1', 'p2']));
   expect(restored.players.slice(0, 2).map(player => player.mana)).toEqual([8, 8]);
 });
+
+it.each([6,11,12])('publishes only actual Sigurd refund mana when signed terminal resumes from %i', initialMana=>{
+  const state=setup(['gram',GRAM,'p1','skill'],['refund-attack',BASIC,'p2','hand'],['remote-attack',BASIC,'p3','hand']);
+  play(state,'gram');
+  play(state,'refund-attack','p2');
+  play(state,'remote-attack','p3');
+  state.round.activePhase='battle';
+  const auth={restorePackKind:'trusted_authoring_fixture' as const,
+    persistenceSecret:'stage2c-sigurd-refund',persistenceScope:'stage2c-sigurd-refund'};
+  const session=rules.createMatchSession({...auth,humanPlayerId:'p1',humanPlayerIds:['p1','p2','p3']});
+  session.state=state; session.logs=[]; session.replay=[]; session.replaySnapshots=[]; session.battleHistory=[];
+  (session as unknown as {resolveBattlePhase():void}).resolveBattlePhase();
+  const paid=state.abilityRuntime!.cardState['refund-attack']!.paidManaOnPlay!;
+  expect(paid).toBeGreaterThan(0);
+  state.players[0]!.mana=initialMana;
+  const restored=rules.restoreMatchSession(session.serializeSession(),auth);
+  const decision=restored.state.abilityRuntime!.pendingDecision!;
+  expect(decision.candidates).toEqual(['refund-attack']);
+  const command={type:'choose_target' as const,decisionId:decision.id,selectedIds:['refund-attack']};
+  const forbidden=restored.dispatchPlayerAction('p1',{...command,selectedIds:['remote-attack']});
+  expect(forbidden.ok).toBe(false);
+  const result=restored.dispatchPlayerAction('p1',command);
+  expect(result.ok,JSON.stringify(result.rejection)).toBe(true);
+  const after=Math.min(12,initialMana+paid);
+  const delta=after-initialMana;
+  expect(restored.state.players[0]!.mana).toBe(after);
+  const read=()=>restored.state.abilityRuntime!.events.filter(event=>event.type==='mana_adjusted'&&
+    event.sourceCardId==='gram'&&event.abilityId==='sc-sigurd-1.after-battle-refund');
+  const deltaEvents=delta?[expect.objectContaining({playerId:'p1',controllerId:'p1',resource:'mana',
+    before:initialMana,after,delta,requestedDelta:paid})]:[];
+  expect(read()).toEqual(deltaEvents);
+  expect(JSON.stringify(read())).not.toContain('refund-attack');
+  for (const viewerId of ['p2','spectator:sigurd-stage2c']) {
+    const choice=restored.projectToClientState(viewerId).logs.findLast(row=>
+      row.type==='dispatch_ok'&&(row.payload?.command as {type?:string}|undefined)?.type==='choose_target');
+    expect(choice?.payload?.command).toEqual({type:'choose_target',privateSelection:'redacted'});
+  }
+  expect(restored.dispatchPlayerAction('p1',command).ok).toBe(false);
+  expect(read()).toEqual(deltaEvents);
+});

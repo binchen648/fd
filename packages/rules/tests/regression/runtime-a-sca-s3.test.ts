@@ -133,3 +133,25 @@ describe('A-SCA-S3-01: Scathach S3 drain engaged opponents mana to 0 and defeat 
     expect(rules.loadAuthoringJson(bad).report.length).toBeGreaterThan(0);
   });
 });
+it('projects each actual Gate drain once, in order, with the public source and actor',()=>{
+  const {session,state}=setup();
+  state.players[4]!.locationId='miyama_town'; state.players[4]!.mana=0;
+  expect(session.dispatchPlayerAction('p1',{type:'activate_ability',cardInstanceId:'c-sca-s3',abilityId:scaS3Id+'.land-of-shadows'}).ok).toBe(true);
+  for(const who of ['p2','p3','p4','p5','spectator:gate']){
+    const deltas=session.projectToClientState(who).logs.flatMap(log=>Array.isArray(log.payload?.tableJournal)?log.payload.tableJournal:[])
+      .filter(row=>row.source==='c-sca-s3'&&row.actor==='p1').flatMap(row=>row.deltas??[]);
+    expect(deltas).toEqual([['p2',-8],['p3',-7],['p4',-3]].map(([player,amount])=>({player,amount,resource:'mana'})));
+  }
+});
+it('deduplicates a replayed attributed receipt by identity, not equal signed amounts',async()=>{
+  const {publicTableJournal}=await import('../../src/projection/table-journal');
+  const {session}=setup();
+  const command={type:'activate_ability' as const,cardInstanceId:'c-sca-s3',abilityId:scaS3Id+'.land-of-shadows'};
+  expect(session.dispatchPlayerAction('p1',command).ok).toBe(true);
+  const e=session.state.abilityRuntime!.events.find(e=>e.type==='affected_mana_committed'&&e.playerId==='p2')!;
+  expect(e.details?.receiptId).toBeTruthy();
+  const next={...e,before:16,after:8,details:{receiptId:'distinct-commit'}};
+  const facts=publicTableJournal(session.state,'p1',command,[next,e,{...e}],{attacks:0,sequence:0,beforePublicCardIds:new Set(['c-sca-s3'])},[],false);
+  const changes=facts.flatMap(f=>'deltas' in f?f.deltas??[]:[]);
+  expect(changes.map(d=>d.amount)).toEqual([-8,-8]);
+});

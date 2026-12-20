@@ -1,3 +1,4 @@
+import { isHiddenSecretCard } from '../f05d/f05d-card-meta';
 import type { InspectableCard } from '../../../state/playtest-fixture-loader';
 import type { F06APendingDecisionModel } from './f06a-types';
 
@@ -43,7 +44,7 @@ export function V3PendingDecisionBar({
         <span className="v3-f06a-decision-bar__actor">
           {model.isSelfController ? '轮到你了' : `等待 ${model.actorLabel} 处理中…`}
         </span>
-        {showSource && model.sourceCard && (
+        {showSource && model.isSelfController && model.sourceCard && !isHiddenSecretCard(model.sourceCard) && (
           <button
             type="button"
             className="v3-f06a-source-link"
@@ -54,7 +55,7 @@ export function V3PendingDecisionBar({
         )}
         <span className="v3-f06a-decision-bar__purpose">{model.title === '响应窗口' ? '是否响应？' : model.title}</span>
         {model.isSelfController && model.minSelections === 0 && <span className="v3-f06a-pill is-target">也可空选</span>}
-        {targetHint && <span className="v3-f06a-pill is-target">{targetHint}</span>}
+        {model.isSelfController && targetHint && <span className="v3-f06a-pill is-target">{targetHint}</span>}
         {model.unavailableReasonZh && (
           <span className="v3-f06a-decision-bar__err">{model.unavailableReasonZh}</span>
         )}

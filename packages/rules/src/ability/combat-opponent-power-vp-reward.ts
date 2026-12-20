@@ -1,3 +1,4 @@
+import { doHasProcessedEvent } from '../do-incremental-capture';
 ﻿import type { GameState } from '../schema/game';
 import { getEnabledLocations } from '../core/map-engine';
 import { hostOperations, type AbilityEvent, type AuthoringAbility, type PlayerId, type RuleNode } from './types';
@@ -125,7 +126,7 @@ export function trustedCombatOpponentPowerRewardFacts(
   if (event.type !== 'after_battle_result_determined' || event.id !== resultId || event.battlePhaseResolutionId !== phaseId ||
       typeof battlefieldId !== 'string' || !battlefieldId || typeof battleId !== 'string' || typeof resultId !== 'string' ||
       resultId !== `${battleId}:result`) return undefined;
-  if (!state.abilityRuntime?.processedEvents.includes(resultId)) return undefined;
+  if (!state.abilityRuntime || !doHasProcessedEvent(state.abilityRuntime.processedEvents, resultId)) return undefined;
   const frozenRoot = state.abilityRuntime.trustedBattleResultSnapshots?.[resultId];
   if (!frozenRoot) return undefined;
 

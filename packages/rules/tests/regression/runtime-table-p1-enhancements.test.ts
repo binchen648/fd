@@ -118,17 +118,20 @@ describe('A-TABLE-P1-ENHANCEMENTS: special ascensions, node effectOutcome, VFX t
     // Case B: Immunity on one target BUT still +1 VP -> partial + resolved (NOT negated!)
     const resB = updateChain('p1', actCmd, [
       { type: 'ability_immunity_triggered', playerId: 'p2', sourceCardId: 'p1-c1', abilityId: 'test.ab' },
-      { type: 'victory_points_adjusted', playerId: 'p1', sourceCardId: 'p1-c1', abilityId: 'test.ab', delta: 1 },
+      { type: 'victory_points_adjusted', playerId: 'p1', sourceCardId: 'p1-c1', abilityId: 'test.ab', delta: 1, before:0, after:1 },
     ], snap)!;
     expect(resB.terminalNodes[0]).toMatchObject({ effectOutcome: 'partial', status: 'resolved' });
 
     // Case C: Immunity AND mana delta is 0 -> blocked + negated (delta === 0 is NOT applied effect!)
     const resC = updateChain('p1', actCmd, [
       { type: 'ability_immunity_triggered', playerId: 'p2', sourceCardId: 'p1-c1', abilityId: 'test.ab' },
-      { type: 'mana_adjusted', playerId: 'p2', sourceCardId: 'p1-c1', abilityId: 'test.ab', delta: 0 },
+      { type: 'mana_adjusted', playerId: 'p2', sourceCardId: 'p1-c1', abilityId: 'test.ab', delta: 0, before:12, after:12, requestedDelta:2 },
     ], snap)!;
     expect(resC.terminalNodes[0]).toMatchObject({ effectOutcome: 'blocked', status: 'negated' });
     const zero = updateChain('p1', actCmd, [
+      { type:'mana_adjusted', playerId:'p1', sourceCardId:'p1-c1', abilityId:'test.ab', before:9,after:6,delta:-3,details:{reason:'cost'} },
+      { type:'mana_adjusted', playerId:'p1', sourceCardId:'p1-c1', abilityId:'other-ability', before:0,after:2,delta:2 },
+      { type:'mana_adjusted', playerId:'p1', sourceCardId:'p1-c1', abilityId:'test.ab', before:5,after:5,delta:2,requestedDelta:2 },
       { type: 'ability_resolution_feedback', sourceCardId: 'p1-c1', abilityId: 'test.ab', details: { powerDelta: '0', costDelta: '0' } },
       { type: 'card_moved', cardInstanceId: 'other-physical-target', sourceCardId: 'p1-c2', abilityId: 'test.ab' },
     ], snap)!;

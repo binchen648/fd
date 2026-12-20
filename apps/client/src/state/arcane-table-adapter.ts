@@ -9,6 +9,14 @@ import type {
   PlaytestClientFixture,
 } from './playtest-fixture-loader';
 
+// Map only the three authorized Moonback pair commands. The label is not
+// parsed from card text and does not alter the command sent back to Runtime.
+const moonbackPairLabels = new Map<string, string>([
+  ['command-spell.moonback-pair:command-spell.gain-mana+command-spell.power-victory', '加战和回魔'],
+  ['command-spell.moonback-pair:command-spell.power-victory+command-spell.free-move', '加战和移动'],
+  ['command-spell.moonback-pair:command-spell.gain-mana+command-spell.free-move', '回魔和移动'],
+]);
+
 export type ViewField<T> =
   | { kind: 'known'; value: T }
   | { kind: 'hidden'; reason: string }
@@ -147,10 +155,18 @@ export function deriveArcaneTableViewModel({
 }: DeriveArcaneTableOptions): ArcaneTableViewModel {
   const cardsById = new Map(fixture.cards.map((card) => [card.instanceId, card]));
   const hasNonPriorityView = Boolean(fixture.nonPriorityView);
-  const activeServerView =
+  const activeServerProjection =
     usingNonPriorityView && fixture.nonPriorityView
       ? fixture.nonPriorityView
       : { priorityPlayerId: fixture.match.priorityPlayerId, availableActions: fixture.availableActions };
+  const activeServerView = {
+    ...activeServerProjection,
+    availableActions: activeServerProjection.availableActions.map((action) => {
+      const command = action.backendCommand;
+      const label = command?.type === 'activate_ability' ? moonbackPairLabels.get(command.abilityId) : undefined;
+      return label ? { ...action, label, abilityLabel: label } : action;
+    }),
+  };
 
   const currentPlayer = fixture.players.find((player) => player.id === activeServerView.priorityPlayerId);
   const localPlayer = fixture.players.find((player) => player.isSelf);
