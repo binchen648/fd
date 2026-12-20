@@ -1,34 +1,7 @@
-import {hostOperations,type AbilityDefinitionPack,type AuthoringAbility,type RuleNode} from './types';
+import {hostOperations,type AuthoringAbility,type RuleNode} from './types';
 import {node,nodes,str} from './loader';
-import type {CardInstance} from '../schema/card';
-import type {ExecutableCardPack} from './executable-card-pack';
 
-const perVerifiedWinSealDefinitions = new Map([
-  ['master.shirou-emiya.command-spell',"行动阶段：总威力+2。如果你本回合每赢得一场战斗，获得2战果。"],
-  ['master.rin.command-spell',"行动阶段：总威力+2。如果你本回合每赢得一场战斗，获得2战果。"],
-]);
 export const EACH_VERIFIED_WIN_SEAL = 'normalized_command_spell_each_victory';
-export const isPerVerifiedWinSealDefinition = (id: string): boolean => perVerifiedWinSealDefinitions.has(id);
-
-/** Only the registered original print has the per-battle award, not Gatou's first-winner wording. */
-export function isPerVerifiedWinSealSource(source: CardInstance, playerId: string, masterId: string): boolean {
-  return isPerVerifiedWinSealDefinition(source.definitionId) && source.definitionId === masterId + '.command-spell' &&
-    source.zone === 'skill' && source.instanceId === playerId + '-' + source.definitionId &&
-    source.ownerPlayerId === playerId && source.controllerPlayerId === playerId && source.generatedBy === undefined;
-}
-
-type SealProvenancePack = AbilityDefinitionPack & Partial<Pick<ExecutableCardPack, 'fallbackCommandSpells' | 'sourceMap'>>;
-/** The compiler gives authored and default seals identical definition and instance IDs. */
-export function hasPerVerifiedWinSealPrint(pack: SealProvenancePack, definitionId: string, masterId: string): boolean {
-  return isPerVerifiedWinSealDefinition(definitionId) && definitionId === masterId + '.command-spell' &&
-    pack.schemaVersion === 'fd-executable-card-pack-v1' && pack.fallbackCommandSpells !== undefined &&
-    !Object.prototype.hasOwnProperty.call(pack.fallbackCommandSpells, masterId) &&
-    pack.cards[definitionId]?.cardType === 'command_spell' &&
-    pack.cards[definitionId]?.abilities.some(ability => ability.id === 'command-spell.power-victory' &&
-      ability.printedClause === perVerifiedWinSealDefinitions.get(definitionId)) === true &&
-    pack.characters?.[masterId]?.cardIds.includes(definitionId) === true &&
-    pack.sourceMap?.[definitionId]?.archiveId === masterId;
-}
 const only=(n:RuleNode,keys:string[])=>Object.keys(n).every(k=>keys.includes(k));
 export type SealPlan={kind:'movement';effects:RuleNode[];directive?:string}|{kind:'total_power';effects:RuleNode[];modifier:RuleNode;directive:string};
 /** Closed typed normalization: never infer a permission from a directive alone. */
@@ -50,5 +23,5 @@ export function normalizeSealPlan(a:AuthoringAbility,cardType:string|undefined):
  if(a.targets.length||a.effects.length!==2||a.creates.length!==1)return;
  const record=a.effects[0]!,create=a.creates[0]!,m=node(create.modifier);
  if(record.type!=='record_master_directive'||!['gain_2_vp_if_win_this_round','command_spell_victory_vp'].includes(str(record.directive))||!only(record,['type','directive'])||create.type!=='create_modifier'||!only(create,['type','modifier'])||m.type!=='power_bonus'||m.amount!==2||m.duration!=='this_round'||m.aggregate!=='total'||(m.operation!==undefined&&m.operation!=='add')||!only(m,['type','target','scope','operation','amount','duration','aggregate'])||(m.scope!==undefined&&(!m.scope||typeof m.scope!=='object'||Array.isArray(m.scope)))||!((m.target==='controller'&&Object.keys(node(m.scope)).length===0)||(node(m.scope).subject==='controller'&&only(node(m.scope),['subject'])&&m.target===undefined)))return;
- return {kind:'total_power',effects:seal,modifier:create,directive:'normalized_command_spell_victory'};
+ return {kind:'total_power',effects:seal,modifier:create,directive:EACH_VERIFIED_WIN_SEAL};
 }
