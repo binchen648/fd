@@ -912,6 +912,26 @@ export function projectPlayerActiveEffects(
       iconKey: 'star',
     });
   }
+  for (const source of s.cards) {
+    if (
+      source.definitionId !== 'servant.artoria-alt.skill.sc-artoria-alt-1' ||
+      source.controllerPlayerId !== playerId ||
+      source.zone !== 'attack_area'
+    ) continue;
+    const cs = r.cardState[source.instanceId];
+    const streak = r.consecutivePlayRounds[source.instanceId] ?? 0;
+    if (!cs?.active || cs.faceDown || streak < 1) continue;
+    push({
+      id: 'mark.artoria_alt.consecutive_play',
+      labelZh: `风王铁锤 连打 ${streak} 回合`,
+      stacks: streak,
+      tone: 'buff',
+      visibility: 'public',
+      cleanup: 'while_source_active',
+      summaryZh: `誓约胜利之剑：已连续打出 ${streak} 回合，行动阶段花费 4 点魔力发动风王铁锤可获得 +${streak * 3} 威力`,
+      iconKey: 'power',
+    });
+  }
 
   // ---------------------------------------------------------------------------
   // 4. C-Class: Cross-Phase Protections, Immunities & Warnings (P0)
