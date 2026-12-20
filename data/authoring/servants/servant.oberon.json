@@ -282,6 +282,25 @@
       ],
       "abilities": [
         {
+          "id": "servant.oberon.skill.sc-oberon-1.true-name-release",
+          "kind": "declaration_reveal",
+          "printedClause": "【真名解放】",
+          "activation": {
+            "trigger": "on_use_declared",
+            "requiresSourceState": "active"
+          },
+          "effects": [
+            {
+              "type": "reveal_information",
+              "subject": "controller.servant",
+              "scope": "servant_package"
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
           "id": "servant.oberon.skill.sc-oberon-1.forbid-ruler-vp",
           "kind": "passive",
           "printedClause": "你无法通过【裁决者令咒】获得战果。",

@@ -30,7 +30,7 @@ import {currentMoonLocality,expireLocalizedMoonEvent} from './ability/moon-event
 import { activeMoonMerge, groupLocation } from './ability/moon-merge';
 import { alicePhantom } from './ability/alice-play-and-loss';
 import { civilizationRuin, civilizationRuins, hasCivilizationRuin } from './ability/altera-tear';
-import { announceEventPlacementReveal, offerUnresolvedJinAtSettlement } from './ability/interpreter';
+import { announceEventPlacementReveal, hasActiveRuleModifier, offerUnresolvedJinAtSettlement } from './ability/interpreter';
 import { effectiveEventPlacementVp, EVENT_PLACEMENT_REVEALED } from './ability/event-challenge';
 import { powerEchoHuntBattlefields, settlePowerEchoHunts } from './ability/interpreter';
 import { ECHO_HUNT_CHOICE, ECHO_COLLECTION_CHOICE, powerEchoState } from './ability/power-echoes';
@@ -2896,11 +2896,23 @@ function formatAbilityDisplayLabelZh(
 function formatFallbackChoiceOptionLabelZh(
   id: string,
   targetId?: string,
+  state?: GameState,
+  viewerId?: string,
 ): string {
   if (targetId === 'ruler_seal_option' || targetId === 'direct_ruler_seal_option') {
-    if (id === 'move') return '移动至【深山町】或【新都】';
+    if (id === 'move') {
+      if (state && viewerId && hasActiveRuleModifier(state, viewerId, 'ruler_seal.first_option_add_attack_card', 'set')) {
+        return '将一张游戏外的【复仇者】加入攻击';
+      }
+      return '移动至【深山町】或【新都】';
+    }
     if (id === 'lock_movement') return '无法移动至本回合结束';
-    if (id === 'free_play_reward') return '免费打出一张手牌（若其获胜你获得2点战果）';
+    if (id === 'free_play_reward') {
+      if (state && viewerId && hasActiveRuleModifier(state, viewerId, 'ruler_seal.vp_reward', 'forbid')) {
+        return '免费打出一张手牌（你无法通过裁决者令咒获得战果）';
+      }
+      return '免费打出一张手牌（若其获胜你获得2点战果）';
+    }
   }
   if (targetId === 'route') {
     if (id === 'normal') return '常规效果';
@@ -2956,14 +2968,14 @@ function formatFallbackChoiceOptionLabelZh(
   return commonLabels[id] ?? id;
 }
 
-function labelCandidate(state: GameState, id: string, targetId?: string): { id: string; label: string; kind: 'card' | 'player' | 'location' | 'option'; zone?: string } {
+function labelCandidate(state: GameState, id: string, targetId?: string, viewerId?: string): { id: string; label: string; kind: 'card' | 'player' | 'location' | 'option'; zone?: string } {
   const card = state.cards.find((candidate) => candidate.instanceId === id);
   if (card) return { id, label: state.abilityRuntime?.pack.cards[card.definitionId]?.name ?? card.definitionId, kind: 'card', zone: card.zone };
   const player = state.players.find((candidate) => candidate.id === id);
   if (player) return { id, label: `Seat ${player.seat}`, kind: 'player' };
   const location = state.map.locations.find((candidate) => candidate.id === id);
   if (location) return { id, label: location.displayName, kind: 'location' };
-  return { id, label: formatFallbackChoiceOptionLabelZh(id, targetId), kind: 'option' };
+  return { id, label: formatFallbackChoiceOptionLabelZh(id, targetId, state, viewerId), kind: 'option' };
 }
 
 function deploymentLimitFor(state: GameState, locationId: LocationId): number | undefined {
@@ -3040,7 +3052,7 @@ function projectInteractionWindows(state: GameState, viewerId: string, view: Abi
           }
         }
         const option = options.find(entry => entry !== null && typeof entry === 'object' && entry.id === id && typeof entry.label === 'string' && entry.label.trim().length > 0);
-        return option ? { id, label: option.label as string, kind: 'option' as const } : labelCandidate(state, id, decisionTargetId);
+        return option ? { id, label: option.label as string, kind: 'option' as const } : labelCandidate(state, id, decisionTargetId, viewerId);
       }),
       legalActions: view.legalActions.filter((action) => action.type === 'choose_target'),
       ...(view.pendingDecision.targetPurpose ? { targetPurpose: view.pendingDecision.targetPurpose } : {}),
