@@ -31,9 +31,13 @@ jobs:
         run: npm ci
 
       - name: Worker & workspace TypeScript check
-        run: npm run typecheck
+        run: |
+          npm run typecheck
+          npx tsc -p tsconfig.worker.json --noEmit
 
       - name: Build client production assets
+        env:
+          VITE_DEFAULT_MODE: peripheral-ui
         run: npm run build --workspace @fd/client
 
       - name: Run fast test suite
