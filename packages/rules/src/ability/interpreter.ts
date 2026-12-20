@@ -679,7 +679,19 @@ function sasakiSilenceDenies(s: GameState, controllerId: string, sourceId: strin
 
 // Keep live eligibility out of structural restore validation. Only unpaid
 // activation choices may become cancel-only; paid follow-ups retain their targets.
+function uncommittedPhaseChoice(d: PendingDecision): boolean {
+  // No card, activation count or seal has been spent. Scramble can still be
+  // awaiting its beast, variable cost or payment after leaving its first menu.
+  return d.target.id === SIEG_BALMUNG_COUNTER || d.target.id === NITO_RESTORE_TARGET ||
+    (isBeastDecision(d) && [BEAST_SCRAMBLE, BEAST_DEVOUR, BEAST_BREAKER, BEAST_DISASTER, BEAST_SHARK].includes(d.context.abilityId));
+}
+
 function sealedActivationChoice(s: GameState, d: PendingDecision): boolean {
+  if (uncommittedPhaseChoice(d)) {
+    const { sourceCardId, abilityId } = d.context;
+    const ability = restoredAbility(s, sourceCardId, abilityId);
+    return !!ability && sasakiSilenceDenies(s, d.controllerId, sourceCardId, ability);
+  }
   if (isIshtarChoice(d) || d.target.id === FUJINO_INJURY_ACTIVATION ||
       (d.target.id === aliceOutcomeTarget.id && d.min === 0))
     return phaseActivationDenied(s, d.controllerId, 'combat');
@@ -7870,7 +7882,47 @@ function drainCurseGuardPlayQueue(s: GameState):void {
   }
 }
 
+// All public offers and submitted commands cross this boundary, including
+// native actions that never enter canActivate. New command kinds must opt in
+// or explicitly identify themselves as non-activation commands.
+function sealedCommand(s: GameState, actor: string, action: LegalAction | AbilityCommand): boolean {
+  switch (action.type) {
+    case 'use_ruler_seal_binding':
+      return phaseActivationDenied(s, actor, 'action');
+    case 'activate_ability':
+    case 'resolve_response': {
+      if (!sasakiSilenceApplies(s, actor)) return false;
+      const a = restoredAbility(s, action.cardInstanceId, action.abilityId);
+      if (action.type === 'resolve_response')
+        return !!a && sasakiSilenceDenies(s, actor, action.cardInstanceId, a);
+      // Native event buttons and granted abilities may not have a physical
+      // definition. Use the authoritative window, never client phase data.
+      if (a && classifyAbilityInteraction(a).kind === 'phase_activation')
+        return sasakiSilenceDenies(s, actor, action.cardInstanceId, a);
+      return phaseActivationDenied(s, actor, phase(s));
+    }
+    case 'choose_target': {
+      const d = runtime(s).pendingDecision;
+      // A sealed offer is already projected as a cancel-only action.
+      if (!('selectedIds' in action)) return false;
+      return !!d && d.controllerId === actor && d.id === action.decisionId &&
+        action.selectedIds.length > 0 && sealedActivationChoice(s, d);
+    }
+    case 'play_card': case 'stage_attack_card': case 'confirm_staged_attack': case 'cancel_staged_attack':
+    case 'normal_move': case 'skip_normal_move': case 'complete_empty_regular_play': case 'deploy_player':
+    case 'pass': case 'decline_this_window':
+      return false;
+    default:
+      action satisfies never;
+      return false;
+  }
+}
+
 export function getLegalActions(s: GameState, playerId: string): LegalAction[] {
+  return collectLegalActions(s, playerId).filter(action => !sealedCommand(s, playerId, action));
+}
+
+function collectLegalActions(s: GameState, playerId: string): LegalAction[] {
   const r = runtime(s); const p = s.players.find(p => p.id === playerId); if (!p || p.status !== 'active') return [];
   const pending = r.pendingDecision;
   if (pending) {
@@ -23149,6 +23201,10 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
 function dispatch(s: GameState, playerId: string, command: AbilityCommand): void {
   const r = runtime(s); const legal = getLegalActions(s, playerId);
   if (!command || typeof command !== 'object') reject('illegal_action', 'Invalid command');
+  if (command.type === 'choose_target' && !Array.isArray(command.selectedIds))
+    reject('illegal_target', 'Expected a target selection');
+  if (sealedCommand(s, playerId, command))
+    reject('ability_forbidden_by_sasaki', 'The phase activation is sealed');
   if ('faceDown' in command && typeof command.faceDown !== 'boolean') reject('illegal_action', 'Invalid card face');
   switch (command.type) {
     case 'normal_move':
@@ -23377,8 +23433,11 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
       }
       const selected = command.selectedIds;
       if (sealedActivationChoice(s,d)) {
-        if (!Array.isArray(selected) || selected.length)
-          reject('ability_forbidden_by_sasaki','The phase activation is sealed');
+        if (uncommittedPhaseChoice(d)) {
+          // Empty selection cancels. Do not execute a zero-target activation.
+          delete r.pendingDecision;
+          break;
+        }
         if (d.target.id === 'direct_ruler_seal_option') {
           if (!validDirectSealOffer(s,d)) reject('illegal_target','Invalid direct seal choice');
           delete r.pendingDecision;

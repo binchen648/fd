@@ -1,3 +1,4 @@
+import { addPhaseSeal } from './phase-gate-fixture';
 import { expect, it } from 'vitest';
 import pack from '../../../../data/generated/fd-playtest-v1.content-library.json';
 import { MatchSession, restoreMatchSession } from '../../src/match-session';
@@ -242,6 +243,16 @@ it.each([[5,1],[11,1],[12,1],[5,0]] as const)(
   expect(selected).toHaveLength(count);
   const restored=restoreMatchSession(session.serializeSession(),auth);
   const choose={type:'choose_target' as const,decisionId:pending.id,selectedIds:selected};
+  if (before===5 && count===1) {
+    const blocked=restoreMatchSession(session.serializeSession(),auth);
+    addPhaseSeal(blocked.state,id);
+    const snapshot=structuredClone(blocked.state);
+    expect(blocked.dispatchPlayerAction(id,choose).ok).toBe(false);
+    expect(blocked.state).toEqual(snapshot);
+    expect(blocked.dispatchPlayerAction(id,{...choose,selectedIds:[]}).ok).toBe(true);
+    expect(blocked.state.abilityRuntime!.pendingDecision).toBeUndefined();
+    expect(blocked.state.cards).toEqual(snapshot.cards);
+  }
   expect(restored.dispatchPlayerAction(foe,choose).ok).toBe(false);
   expect(restored.dispatchPlayerAction(id,choose).ok).toBe(true);
   const after=Math.min(12,before+2*count),delta=after-before;
@@ -344,6 +355,16 @@ it('spends three contest seals on repeated choices and projects real mana withou
     expect(balance()).toEqual(expected);
     const priorHand = hand(), eventOffset = session.state.abilityRuntime!.events.length;
     const select = { type: 'choose_target' as const, decisionId: pending.id, selectedIds: ['mana'] };
+    if (i===0) {
+      const blocked=restoreMatchSession(session.serializeSession(),auth);
+      addPhaseSeal(blocked.state,id);
+      const snapshot=structuredClone(blocked.state);
+      expect(blocked.dispatchPlayerAction(id,select).ok).toBe(false);
+      expect(blocked.state).toEqual(snapshot);
+      expect(blocked.dispatchPlayerAction(id,{...select,selectedIds:[]}).ok).toBe(true);
+      expect(blocked.state.abilityRuntime!.pendingDecision).toBeUndefined();
+      expect(blocked.state.abilityRuntime!.abilityUsage).toEqual(snapshot.abilityRuntime!.abilityUsage);
+    }
     expect(session.dispatchPlayerAction(id, select).ok).toBe(true);
     expect(balance()).toEqual({ remaining: 2 - i, max: 3 });
     expect(mana().mana).toBe(Math.min(12, before + 2));

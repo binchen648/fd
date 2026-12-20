@@ -1,3 +1,4 @@
+import { addPhaseSeal } from './phase-gate-fixture';
 import { afterKiritsuguSetup } from '../../src/__tests__/kiritsugu-fixture-opening';
 import {readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
@@ -223,6 +224,17 @@ it.each([0,1,2])('restores exactly %s buried events in Action after a private si
   expect(game.getPlayerView('p2').pendingDecision).toBeUndefined();
   expect(game.getClientProjection('spectator').interactionWindows).toEqual([]);
   game=restore(game);s=game.state;
+  if (count===1) {
+    const blocked=restore(game);
+    addPhaseSeal(blocked.state,'p1');
+    const snapshot=structuredClone(blocked.state);
+    const confirm={type:'choose_target' as const,decisionId:pending.id,selectedIds:pending.candidates.slice(0,1)};
+    expect(blocked.dispatchPlayerAction('p1',confirm).ok).toBe(false);
+    expect(blocked.state).toEqual(snapshot);
+    expect(blocked.dispatchPlayerAction('p1',{...confirm,selectedIds:[]}).ok).toBe(true);
+    expect(blocked.state.abilityRuntime!.usedAbilities).toEqual(snapshot.abilityRuntime!.usedAbilities);
+    expect(blocked.state.abilityRuntime!.pendingDecision).toBeUndefined();
+  }
   const submit=(p:string,selectedIds:string[])=>game.dispatchPlayerAction(p,{type:'choose_target',decisionId:pending.id,selectedIds});
   expect(submit('p2',pending.candidates).ok).toBe(false);
   expect(submit('p1',['not-a-physical-event']).ok).toBe(false);
