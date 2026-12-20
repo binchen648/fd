@@ -690,3 +690,32 @@ it('事件 Buff 栏从现行公开牌位及实际数值行读取来源，不把�
  ui.rerender(rail({...fields,cards:[{...card,faceDown:true}]}));expect(screen.queryByText('《魔弹》')).toBeNull();
  ui.rerender(rail({...fields,boardLocations:{shinto:{closed:false,effects:[],eventSources:[{...source,publicRevealId:'next-face'}]}}}));expect(screen.queryByText('《魔弹》')).toBeNull();
 });
+
+it('layers an authorized training cover onto its exact original card and keeps each face inspectable',()=>{
+  const original=makeCard('servant-training','原从者技',{visibility:'公开',imageUrl:'/servant.png'});
+  const sibling=makeCard('other-servant','其他技能',{visibility:'公开'});
+  const school={...makeCard('sion-library','图书馆',{visibility:'仅自己',imageUrl:'/library.png'}),
+    trainingCover:{coveredInstanceId:original.instanceId,experience:2}};
+  const gym={...makeCard('sion-gym','体育馆',{visibility:'仅自己'}),
+    trainingCover:{coveredInstanceId:sibling.instanceId,experience:0}};
+  const props={servantSkills:[original,sibling],masterSkills:[school,gym],masterAttackCards:[],availableActions:[],
+    isSpectator:false,onDispatch:vi.fn(),onInspectCard:vi.fn()};
+  const {container,rerender}=render(<V3UnifiedSkillGrid {...props}/>);
+  const originalSlot=container.querySelector('[data-f05d-skill-card="servant-training"]')!;
+  const face=screen.getByRole('button',{name:'检视覆盖牌 图书馆'});
+  expect(originalSlot).toContainElement(face);
+  expect(originalSlot).toHaveTextContent('经验 2');
+  expect(container.querySelector('[data-f05d-skill-card="other-servant"]')).toHaveTextContent('经验 0');
+  expect(container.querySelectorAll('article[data-f05d-skill-card]')).toHaveLength(2);
+  fireEvent.click(face);
+  fireEvent.click(screen.getByRole('button',{name:'真实技能 原从者技'}));
+  expect(props.onInspectCard.mock.calls).toEqual([[school],[original]]);
+  rerender(<V3UnifiedSkillGrid {...props} masterSkills={[{...school,trainingCover:{...school.trainingCover,experience:3}},gym]}/>);
+  expect(originalSlot).toHaveTextContent('经验 3');
+  rerender(<V3UnifiedSkillGrid {...props} masterSkills={[]}/>);
+  expect(originalSlot).not.toHaveTextContent('图书馆');
+  expect(originalSlot).toHaveTextContent('原从者技');
+  rerender(<V3UnifiedSkillGrid {...props} isSpectator/>);
+  expect(screen.queryByRole('button',{name:'检视覆盖牌 图书馆'})).toBeNull();
+  expect(screen.queryByText('经验 2')).toBeNull();
+});

@@ -1531,3 +1531,43 @@
   border-color: #fef08a;
   background: linear-gradient(135deg, rgba(153, 27, 27, 0.56), rgba(36, 24, 48, 0.94));
 }
+
+/* Sion training only: reuse the original skill footprint, keep its name and
+   action controls at the bottom, and leave the adjacent fan slots untouched. */
+.v3-f05d-training-cover {
+  position: absolute;
+  z-index: 4;
+  inset: 12% auto auto 0;
+  width: 53%;
+  height: 57%;
+  padding: 0;
+  display: grid;
+  align-content: end;
+  overflow: hidden;
+  color: #fff;
+  background: #161429;
+  border: 1px solid #bda166;
+  border-radius: 3px;
+  cursor: pointer;
+}
+.v3-f05d-training-cover:focus-visible {
+  outline: 2px solid #e9ce90;
+  outline-offset: -2px;
+}
+.v3-f05d-training-cover__art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.v3-f05d-training-cover__label,
+.v3-f05d-training-experience {
+  position: relative;
+  padding: 2px 3px;
+  background: rgba(11, 10, 24, 0.9);
+  line-height: 1.15;
+  font-size: 11px;
+}
+.v3-f05d-training-cover__label small { display: block; color: #f2d58e; }
+.v3-f05d-training-experience { position: absolute; z-index: 4; right: 3px; top: 26%; color: #f2d58e; }
