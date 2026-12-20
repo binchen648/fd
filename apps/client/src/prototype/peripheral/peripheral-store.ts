@@ -171,9 +171,15 @@ let cachedCodex: CodexEntry[] | null = null;
  */
 export function loadRealCodexEntries(): CodexEntry[] {
   if (cachedCodex) return cachedCodex;
-  const pack = contentLibrary as unknown as RawPack;
+  const pack = contentLibrary as unknown as RawPack & { cards?: Array<{ id?: string; printedText?: string }> };
   const entries: CodexEntry[] = [];
   const charNameById = new Map<string, string>();
+  const displayPrintedTextById = new Map<string, string>();
+  for (const displayCard of pack.cards ?? []) {
+    if (displayCard.id && typeof displayCard.printedText === 'string' && displayCard.printedText.trim()) {
+      displayPrintedTextById.set(displayCard.id, displayCard.printedText.trim());
+    }
+  }
 
   for (const ch of Object.values(pack.rules?.characters ?? {})) {
     charNameById.set(ch.id, ch.name);
@@ -212,6 +218,7 @@ export function loadRealCodexEntries(): CodexEntry[] {
     }
 
     const rulesText =
+      displayPrintedTextById.get(card.id) ||
       card.printedText?.trim() ||
       (card.abilities ?? [])
         .map((a) => a.printedClause?.trim())

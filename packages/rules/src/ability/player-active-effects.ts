@@ -901,16 +901,98 @@ export function projectPlayerActiveEffects(
     });
   }
   if (hooks.molayIsForeigner(s, playerId)) {
+    const fridayActive = hooks.molayFridayActive(s, playerId);
     push({
       id: 'mark.molay.foreigner',
-      labelZh: '降临者',
+      labelZh: fridayActive ? '女性降临者' : '降临者',
       stacks: 1,
       tone: 'neutral',
       visibility: 'public',
-      cleanup: hooks.molayFridayActive(s, playerId) ? 'while_source_active' : 'expire_at_round_end',
-      summaryZh: '当前处于【降临者】形态',
+      cleanup: fridayActive ? 'while_source_active' : 'expire_at_round_end',
+      summaryZh: fridayActive ? '13号星期五：雅克当前处于【女性】【降临者】形态' : '当前处于【降临者】形态',
       iconKey: 'star',
     });
+  }
+  const molayTemptSource = s.cards.find(
+    (c) =>
+      c.definitionId === 'servant.molay.skill.sc-molay-3' &&
+      c.ownerPlayerId === c.controllerPlayerId &&
+      r.usedAbilities[JSON.stringify(['molay-tempted', c.instanceId, playerId])] === currentRound + 1,
+  );
+  if (molayTemptSource) {
+    push({
+      id: 'mark.molay.tempted',
+      labelZh: '已被劝诱',
+      stacks: 1,
+      tone: 'neutral',
+      visibility: 'public',
+      cleanup: 'expire_at_round_end',
+      expiresAtRound: currentRound,
+      ...(molayTemptSource.visibility.scope === 'public' ? { sourceCardInstanceId: molayTemptSource.instanceId } : {}),
+      summaryZh: '堕落的授职：下回合开始时创造并激活一张临时的【领域外生命】',
+      iconKey: 'star',
+    });
+  }
+  for (const source of s.cards) {
+    if (source.definitionId !== 'servant.nursery.skill.sc-nursery-3' || source.zone !== 'attack_area') continue;
+    const cs = r.cardState[source.instanceId];
+    if (!cs?.active || cs.faceDown || cs.playedAtSequence === undefined) continue;
+    const prefix = JSON.stringify(['nursery-grief-recipient', source.instanceId, cs.playedAtSequence]).slice(0, -1) + ',';
+    for (const [key, value] of Object.entries(r.abilityUsage)) {
+      if (value !== 1 || !key.startsWith(prefix)) continue;
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(key);
+      } catch {
+        continue;
+      }
+      if (!Array.isArray(parsed) || parsed.length !== 5) continue;
+      const griefDefId = typeof parsed[3] === 'string' ? parsed[3] : '';
+      const recipientId = typeof parsed[4] === 'string' ? parsed[4] : '';
+      if (!griefDefId || !recipientId) continue;
+      const BASIC_ZH_NAMES: Readonly<Record<string, string>> = {
+        'basic.strength.2': '力量攻击2', 'card.cardb1': '力量攻击2',
+        'basic.strength.3': '力量攻击3', 'card.cardb2': '力量攻击3',
+        'basic.strength.4': '力量攻击4', 'card.cardb3': '力量攻击4',
+        'basic.strength.5': '力量攻击5', 'card.cardb4': '力量攻击5',
+        'basic.agility.2': '敏捷攻击2', 'card.cardq1': '敏捷攻击2',
+        'basic.agility.3': '敏捷攻击3', 'card.cardq2': '敏捷攻击3',
+        'basic.agility.4': '敏捷攻击4', 'card.cardq3': '敏捷攻击4',
+        'basic.agility.5': '敏捷攻击5', 'card.cardq4': '敏捷攻击5',
+        'basic.magecraft.2': '魔术攻击2', 'card.carda1': '魔术攻击2',
+        'basic.magecraft.3': '魔术攻击3', 'card.carda2': '魔术攻击3',
+        'basic.magecraft.4': '魔术攻击4', 'card.carda3': '魔术攻击4',
+        'basic.magecraft.5': '魔术攻击5', 'card.carda4': '魔术攻击5',
+        'basic.luck': '幸运', 'card.luck': '幸运', 'card.cardluck': '幸运',
+        'basic.surveil': '急行', 'card.cardsurveil': '急行',
+        'basic.preparation': '远隔操作', 'card.cardpreparation': '远隔操作',
+      };
+      const griefNameZh = BASIC_ZH_NAMES[griefDefId] ?? r.pack.cards[griefDefId]?.name ?? griefDefId;
+      if (playerId === recipientId) {
+        push({
+          id: `mark.nursery.grief.recipient.${source.instanceId}`,
+          labelZh: `殇：${griefNameZh}`,
+          stacks: 1,
+          tone: 'debuff',
+          visibility: 'public',
+          cleanup: 'while_source_active',
+          summaryZh: `炸脖龙：童谣已将【${griefNameZh}】作为【殇】展示并洗入你的牌库（战斗结束时交战对手控制相同攻击将关闭炸脖龙）`,
+          iconKey: 'seal',
+        });
+      }
+      if (playerId === source.controllerPlayerId) {
+        push({
+          id: `mark.nursery.grief.source.${source.instanceId}`,
+          labelZh: `殇：${griefNameZh}`,
+          stacks: 1,
+          tone: 'neutral',
+          visibility: 'public',
+          cleanup: 'while_source_active',
+          summaryZh: `炸脖龙：当前【殇】为【${griefNameZh}】（已洗入对方牌库），战斗结束时交战对手控制相同攻击则关闭此牌`,
+          iconKey: 'star',
+        });
+      }
+    }
   }
 
   // ---------------------------------------------------------------------------

@@ -13,7 +13,13 @@ it.each(['event-set.moon_holy_grail','event-set.witch_on_the_holy_night','event-
  expect(profile[0]?.initialMana).toBe(2);
  expect(content.rules.fallbackCommandSpells[master]).toBeUndefined();
  expect((content.rules.cards as Record<string, { cardType?: string }>)[seal]?.cardType).toBe('command_spell');
- const g=createMatchSession({...auth,eventPoolId,seed:36,humanPlayerIds:['p1']});
+ let g: ReturnType<typeof createMatchSession> | undefined;
+ for (let seed = 1; seed <= 200; seed++) {
+  const candidate = createMatchSession({...auth,eventPoolId,seed,humanPlayerIds:['p1']});
+  if (candidate.state.players[0]?.masterCardId === master) { g = candidate; break; }
+ }
+ expect(g).toBeDefined();
+ g = g!;
  expect(g.pairings).toHaveLength(7);
  expect(new Set(g.pairings.map(p=>p.master.id)).size).toBe(7);
  expect(g.state.players[0]?.masterCardId).toBe(master);

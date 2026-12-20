@@ -120,6 +120,19 @@ function projectedInteractionScope({ roomId, viewer, status, match }: MatchRoomP
     match?.view.responseWindow?.id, match?.directives.filter(d => d.status === 'pending').map(d => [d.id, d.label])]);
 }
 
+function formatServantTraitsZh(servantClass?: string, servantGender?: string): string {
+  const parts: string[] = [];
+  if (servantClass) {
+    parts.push(servantClass === 'Foreigner' ? '降临者 (Foreigner)' : servantClass);
+  }
+  if (servantGender) {
+    const genderZh =
+      servantGender === 'female' ? '女性' : servantGender === 'male' ? '男性' : servantGender;
+    parts.push(genderZh);
+  }
+  return parts.join(' · ');
+}
+
 const HOST_CLIENT_ID = 'host';
 const PLAYER_CLIENT_IDS = ['host', 'client-2', 'client-3', 'client-4', 'client-5', 'client-6', 'client-7'];
 const WATCHER_CLIENT_ID = 'watcher';
@@ -2354,7 +2367,7 @@ export function V3LiveRuntimeTable({
                         aria-label={`查看 ${p.isSelf ? '你' : p.masterName} 的情报档案，公开情报 ${intelCount} 条`}
                         title={
                           p.servantRevealed
-                            ? `已真名解放：${p.servantName} · 情报 ${intelCount}`
+                            ? `已真名解放：${p.servantName}${formatServantTraitsZh(p.servantClass, p.servantGender) ? `（${formatServantTraitsZh(p.servantClass, p.servantGender)}）` : ''} · 情报 ${intelCount}`
                             : `从者真名未公开 · 情报 ${intelCount}`
                         }
                       >
@@ -3659,7 +3672,37 @@ export function V3LiveRuntimeTable({
                   <h3 style={{ margin: '4px 0 0', color: '#fff8e7' }}>
                     {intelPlayer.masterName} · {canSeeServantName ? intelPlayer.servantName : '从者真名未公开'}
                   </h3>
+                  {canSeeServantName && formatServantTraitsZh(intelPlayer.servantClass, intelPlayer.servantGender) && (
+                    <div style={{ marginTop: 4, fontSize: 12, color: '#fbbf24' }}>
+                      职阶/形态：{formatServantTraitsZh(intelPlayer.servantClass, intelPlayer.servantGender)}
+                    </div>
+                  )}
                 </div>
+
+                {canSeeServantName && intelPlayer.servantStartingDeck && intelPlayer.servantStartingDeck.length > 0 && (
+                  <div>
+                    <div style={{ fontSize: 12, fontWeight: 700, color: '#86efac', marginBottom: 6 }}>
+                      初始牌库构成（{intelPlayer.servantStartingDeck.reduce((sum, entry) => sum + entry.count, 0)} 张 · 仅公开初始配置）
+                    </div>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                      {intelPlayer.servantStartingDeck.map((entry) => (
+                        <span
+                          key={entry.definitionId}
+                          style={{
+                            padding: '3px 8px',
+                            borderRadius: 6,
+                            fontSize: 12,
+                            background: 'rgba(15, 23, 42, 0.75)',
+                            border: '1px solid rgba(134, 239, 172, 0.35)',
+                            color: '#e2e8f0',
+                          }}
+                        >
+                          {entry.labelZh} ×{entry.count}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
 
                 <div>
                   <div style={{ fontSize: 12, fontWeight: 700, color: '#93c5fd', marginBottom: 6 }}>

@@ -587,6 +587,10 @@ export function projectSevenAuthoringSessionFixture(session: MatchSession, viewe
       name: player.id === viewerId ? '你' : `玩家 ${player.seat}`,
       masterName: pairing.master.name,
       servantName: pairing.servant.name,
+      ...(projectedPlayer?.servantPackage?.class ? { servantClass: projectedPlayer.servantPackage.class } : {}),
+      ...(typeof projectedPlayer?.servantPackage?.publicInformation?.gender === 'string'
+        ? { servantGender: projectedPlayer.servantPackage.publicInformation.gender }
+        : {}),
       location: player.locationId ? locationLabels[player.locationId] : '未部署',
       vp: player.vp,
       mana: player.mana,
@@ -597,6 +601,22 @@ export function projectSevenAuthoringSessionFixture(session: MatchSession, viewe
       masterImageUrl: resolveEntityImageUrl('master', pairing.master.id),
       servantImageUrl: resolveEntityImageUrl('servant', pairing.servant.id),
       servantRevealed: Boolean(projectedPlayer?.servantPackage),
+      ...(() => {
+        const revealedId = projectedPlayer?.servantPackage?.id;
+        const rawDeck = revealedId
+          ? (contentLibrary.rules.decks as Record<string, readonly string[] | undefined>)[revealedId]
+          : undefined;
+        if (!rawDeck?.length) return {};
+        const counts = new Map<string, { definitionId: string; labelZh: string; count: number }>();
+        for (const defId of rawDeck) {
+          const compiled = (contentLibrary.rules.cards as Record<string, { name?: string } | undefined>)[defId];
+          const labelZh = compiled?.name ?? defId;
+          const prev = counts.get(labelZh);
+          if (prev) prev.count += 1;
+          else counts.set(labelZh, { definitionId: defId, labelZh, count: 1 });
+        }
+        return { servantStartingDeck: [...counts.values()] };
+      })(),
       publicMasterCardId: `public-${player.id}-master`,
       publicMasterSkillIds,
       publicAscensionSkillIds,

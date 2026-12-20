@@ -10,7 +10,7 @@ const pack = loadPlaytestContentPack(resolve('data/packs/fd-playtest-v1/pack.jso
 });
 
 describe('fd-playtest-v1 master content', () => {
-  it('loads the exact 31 approved authoring masters through the playtest pack', () => {
+  it('loads the exact 32 approved authoring masters through the playtest pack', () => {
     const expected = [
       'master.akasha',
       'master.akiha',
@@ -36,6 +36,7 @@ describe('fd-playtest-v1 master content', () => {
       'master.maiya',
       'master.olga-marie',
       'master.peperoncino',
+      'master.rin',
       'master.shinji',
       'master.shirou-emiya',
       'master.sieg',
