@@ -744,3 +744,45 @@ it.each([true,false])('probe: Astolfo S2 prevent-close costs three, logically pa
  expect(room.state.players.find(p=>p.id==='p1')?.mana).toBe(0);
  expect(room.state.abilityRuntime!.manaSpentThisRound?.p1??0).toBe(cup?0:3);
 });
+
+it.each([
+  { cup: true, location: 'miyama_town', vp: 4 },
+  { cup: true, location: 'magic_workshop', vp: 5 },
+  { cup: false, location: 'miyama_town', vp: 6 },
+] as const)('Ibaraki applies actual VP loss at a positive holdings threshold ($cup, $location)', async ({ cup, location, vp }) => {
+  const roster = [...servantRoster];
+  roster[1] = 'servant.ibaraki';
+  const room = cup ? await activatedDraftChalice(roster) : await formalRoom(roster);
+  const s = room.state;
+  const source = s.cards.find(c => c.ownerPlayerId === 'p2' && c.definitionId === 'servant.ibaraki.skill.sc-ibaraki-2')!;
+  s.round.activePhase = 'action';
+  s.round.roundNumber = 9;
+  s.round.prioritySeat = 2;
+  s.eventPlacements = [];
+  s.currentSituationModifiers = [];
+  s.modeState = { ...s.modeState, cardPlayForbids: [], closedLocations: [], terrainAssignments: {},
+    actionTurns: { version: 1, round: 9, byPlayer: { p2: { movement: 'skipped', regularPlay: 'pending' } } } };
+  for (const p of s.players) {
+    p.vp = 6;
+    p.mana = p.id === 'p2' ? 7 : p.id === 'p3' ? 8 : 0;
+    p.locationId = p.id === 'p1' ? location : p.id === 'p3' ? 'shinto' : 'miyama_town';
+  }
+  const basic = s.cards.find(c => c.ownerPlayerId === 'p2' && ['hand', 'deck'].includes(c.zone) &&
+    s.abilityRuntime!.pack.cards[c.definitionId]?.cardType === 'basic_attack' &&
+    s.abilityRuntime!.pack.cards[c.definitionId]?.cardFace.cost === 0)!;
+  basic.zone = 'hand';
+  basic.visibility = { scope: 'owner_only', ownerPlayerId: 'p2' };
+  for (const cardInstanceId of [source.instanceId, basic.instanceId]) {
+    expect(room.dispatchPlayerCommand('p2', { type: 'stage_attack_card', cardInstanceId, faceDown: false })).toMatchObject({ ok: true });
+  }
+  expect(room.dispatchPlayerCommand('p2', { type: 'confirm_staged_attack' })).toMatchObject({ ok: true });
+  s.round.activePhase = 'battle';
+  s.round.prioritySeat = 2;
+  const command = { type: 'activate_ability', cardInstanceId: source.instanceId, abilityId: 'sc-ibaraki-2.mana-burn' } as const;
+  expect(room.getClientProjection('p2').view.legalActions).toContainEqual(expect.objectContaining(command));
+  const eventStart = s.abilityRuntime!.events.length;
+  expect(room.dispatchPlayerCommand('p2', command)).toMatchObject({ ok: true });
+  expect(s.players.find(p => p.id === 'p1')).toMatchObject({ mana: 0, vp });
+  expect(s.players.find(p => p.id === 'p3')).toMatchObject({ mana: 8, vp: 5 });
+  expect(s.abilityRuntime!.events.slice(eventStart).some(e => e.playerId === 'p1' && e.resource === 'mana' && e.delta !== 0)).toBe(false);
+});

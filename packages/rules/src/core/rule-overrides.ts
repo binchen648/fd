@@ -234,10 +234,16 @@ export function commandSpellPhaseOverride(state: GameState, playerId: string): P
   return state.ruleOverrides?.commandSpellPhaseOverrideByPlayer?.[playerId];
 }
 
+/** Positive possession only: not a payment quote, transfer balance, or numeric mana read. */
+export function holdsAtLeastMana(state: GameState, playerId: string, minimum: number): boolean {
+  const player = state.players.find(candidate => candidate.id === playerId);
+  return !!player && Number.isFinite(minimum) && minimum >= 0 &&
+    (player.mana >= minimum || hasSakuraCorruptedChalice(state, playerId));
+}
+
 export function persistentExtraAttackAllowance(state: GameState, playerId: string): number {
   const rule = state.ruleOverrides?.extraAttackPlayAllowanceByManaByPlayer?.[playerId];
-  const mana = state.players.find((player) => player.id === playerId)?.mana ?? 0;
-  return rule && mana >= rule.threshold ? rule.amount : 0;
+  return rule && holdsAtLeastMana(state, playerId, rule.threshold) ? rule.amount : 0;
 }
 
 export function ignoresSituationPlayForbid(state: GameState, playerId: string, attribute: string): boolean {

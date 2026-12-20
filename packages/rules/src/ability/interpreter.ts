@@ -191,7 +191,7 @@ import { checkExtendedCondition, resolveExtendedEffect } from './extended-effect
 import { hasBattleLoserSkillSetAside, isBattleLoserSkillSetAside } from './loader';
 import { clearTransientCardTransformState, getEffectiveCardAttributes, isStoredCardValueId } from './card-instance-state';
 import { isStoredModeGate } from './stored-mode-gate';
-import { applyTimedGlobalResourceSuppression, expireTimedGlobalResourceSuppression, isAcceptedTimedGlobalResourceSuppression, isTimedGlobalResourceSuppressionValidForRestore, timedResourceSuppressed, TIMED_GLOBAL_RESOURCE_SUPPRESSION, canViewOpponentDiscard, commandSpellPhaseOverride, grantMana, grantMordredBurstLossRefund, isLocationResourceGainForbidden, isClimaxRound, manaGrantHasEffect, notifyManaAdjusted, notifyManaSpent, canTransferManaUnderBalancePolicy, debitManaPayment, loseMana, quoteOwnManaPayment, spendMana, ignoresSituationPlayForbid, installGameStartRuleOverride, installRulerSealMovementLock, isExactGameStartRuleOverrideEffect, movementLockedByPersistentRule, persistentExtraAttackAllowance, rulerSealMovementLocked, situationForbidsAttribute } from '../core/rule-overrides';
+import { applyTimedGlobalResourceSuppression, expireTimedGlobalResourceSuppression, isAcceptedTimedGlobalResourceSuppression, isTimedGlobalResourceSuppressionValidForRestore, timedResourceSuppressed, TIMED_GLOBAL_RESOURCE_SUPPRESSION, canViewOpponentDiscard, commandSpellPhaseOverride, grantMana, grantMordredBurstLossRefund, isLocationResourceGainForbidden, isClimaxRound, manaGrantHasEffect, notifyManaAdjusted, notifyManaSpent, canTransferManaUnderBalancePolicy, debitManaPayment, holdsAtLeastMana, loseMana, quoteOwnManaPayment, spendMana, ignoresSituationPlayForbid, installGameStartRuleOverride, installRulerSealMovementLock, isExactGameStartRuleOverrideEffect, movementLockedByPersistentRule, persistentExtraAttackAllowance, rulerSealMovementLocked, situationForbidsAttribute } from '../core/rule-overrides';
 import { boundCardInfo } from './binding-cards';
 import { cleanupStatuses, hasPlayerStatus, installStatus } from './status';
 import { movementLockAt } from './movement-locks';
@@ -4213,6 +4213,9 @@ function candidates(s: GameState, ctx: EffectContext, target: RuleNode): string[
             isAttack(definition(s, attack.instanceId)) &&
             filters.every(rule => constraint(s, ctx, attack, rule)));
         }
+        // A positive minimum on a player target tests possession, not a variable payment budget.
+        if ((c.type === 'controller_mana_at_least' || c.type === 'min_mana') &&
+            (c.negated === undefined || c.negated === false)) return holdsAtLeastMana(s, candidate.id, Number(c.value));
         return condition(s, { ...ctx, controllerId: candidate.id }, c);
       }))
       .map(candidate => candidate.id);
@@ -4633,7 +4636,7 @@ function condition(s: GameState, ctx: EffectContext, c: RuleNode): boolean {
       return isCloseActiveControlledCardRequirement(c) && !!activeClosePrerequisite(s, ctx.controllerId, c);
     case 'robin_no_other_skill_in_batch': return Object.keys(c).length===1 && definition(s,ctx.sourceCardId)?.id===ROBIN_MASK;
     case 'skill_zone_mana_at_least': {
-      if (card(s, ctx.sourceCardId).zone !== 'skill' || p.mana >= Number(c.value) || hasSakuraCorruptedChalice(s,p.id)) return true;
+      if (card(s, ctx.sourceCardId).zone !== 'skill' || holdsAtLeastMana(s, p.id, Number(c.value))) return true;
       if(c.value===8&&akashaLowManaSource(s,card(s,ctx.sourceCardId)))return true;
       const cardDef = definition(s, ctx.sourceCardId);
       if (c.value === 8 && Object.keys(c).every(k => k === 'type' || k === 'value' || (k === 'negated' && c.negated === undefined)) &&
