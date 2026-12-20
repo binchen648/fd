@@ -1,3 +1,6 @@
+import { createMatchRoom, restoreMatchRoom } from '@fd/rules/match-room';
+import { projectRemoteRoomFixture } from '../../../state/remote-room-fixture';
+import { projectSevenAuthoringSessionFixture } from '../../../state/seven-authoring-smoke-fixture';
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { targetChoiceLabel } from '../target-choice-display';
@@ -71,6 +74,65 @@ describe('Master Special Deck UI & Draw / Shuffle / Board-Flow VFX', () => {
       visibleCards: [],
     });
     expect(ordinary).toBeUndefined();
+  });
+
+  it('reads the owner-only native pile after an actual draw and restore; static faces are never the count', () => {
+    const room = createMatchRoom({
+      seed: 72,
+      preserveRosterOrder: true,
+      hostClientId: 'kayneth',
+      startingMasterIds: ['master.kayneth', 'master.kiritsugu', 'master.chaos', 'master.waver', 'master.irisviel', 'master.olga-marie', 'master.gatou'],
+    });
+    const clients = ['kayneth', 'kiritsugu', 'chaos', 'seat4', 'seat5', 'seat6', 'seat7'];
+    for (const [index, id] of clients.entries()) {
+      if (index) room.joinRoom({ clientId: id, displayName: id });
+      room.selectSeat(id, index + 1);
+    }
+    room.joinRoom({ clientId: 'watcher', displayName: '观战', role: 'spectator' });
+    room.startMatch('kayneth');
+    const deck = (ref: typeof room, clientId: string, remaining: number, total: number) => {
+      const projection = ref.getProjection(clientId);
+      const local = projectSevenAuthoringSessionFixture(ref.session!, projection.viewer.playerId!);
+      const remote = projectRemoteRoomFixture(projection)!;
+      expect(local.self.masterSpecialDeck).toMatchObject({deckRemaining: remaining, deckTotal: total});
+      expect(remote.self.masterSpecialDeck).toEqual(local.self.masterSpecialDeck);
+      return remote.self.masterSpecialDeck!;
+    };
+    const before = deck(room, 'kayneth', 6, 6);
+    expect(before.staticEntries?.map(e => e.copies)).toEqual([3, 2, 1]);
+    deck(room, 'chaos', 15, 15);
+    for (const id of ['kiritsugu', 'watcher']) {
+      const p = room.getProjection(id);
+      expect(projectRemoteRoomFixture(p)!.self.masterSpecialDeck).toBeUndefined();
+      expect(p.match!.zones.find(z => z.id === 'independent_deck')?.cardIds ?? []).toEqual([]);
+    }
+    const ownerView = room.getProjection('kayneth');
+    const owner = ownerView.viewer.playerId!;
+    expect(ownerView.match!.zones.find(z => z.id === 'independent_deck')).toMatchObject({count: 6, cardIds: []});
+    const state = room.session!.state;
+    for (let i=0; i<24; i++) {
+      const runtime = state.abilityRuntime!;
+      const d = runtime.pendingDecision;
+      const w = runtime.responseWindows[0];
+      if (!d && !w) break;
+      const res = d ? room.session!.dispatchPlayerAction(d.controllerId, {type:'choose_target', decisionId:d.id, selectedIds:d.candidates.slice(0,d.min)})
+        : room.session!.dispatchPlayerAction(w!.controllerId, {type:'decline_this_window', windowId:w!.id});
+      expect(res.ok, JSON.stringify(res.rejection)).toBe(true);
+    }
+    const player = state.players.find(p => p.id === owner)!;
+    state.round.activePhase = 'action';
+    state.round.prioritySeat = player.seat;
+    player.locationId = 'magic_workshop';
+    const battery = state.cards.find(c => c.ownerPlayerId === owner && c.definitionId === 'master.kayneth.skill.alchemist')!;
+    const draw = room.session!.dispatchPlayerAction(owner, {type:'activate_ability', cardInstanceId:battery.instanceId, abilityId:'alchemist.draw-volumen'});
+    expect(draw.ok, JSON.stringify(draw.rejection)).toBe(true);
+    deck(room, 'kayneth', 5, 6);
+    // Finishing the genuine opening grants Chaos mana and draws a beast.
+    deck(room, 'chaos', 14, 15);
+    const loaded = restoreMatchRoom(room.serializeRoom());
+    deck(loaded, 'kayneth', 5, 6);
+    deck(loaded, 'chaos', 14, 15);
+    expect(projectRemoteRoomFixture(loaded.getProjection('watcher'))!.self.masterSpecialDeck).toBeUndefined();
   });
 
   it('renders Master Special Deck button in V3MasterCoreColumn and triggers modal callback', () => {
@@ -187,7 +249,7 @@ describe('Master Special Deck UI & Draw / Shuffle / Board-Flow VFX', () => {
     expect(screen.getByText(/局势揭示 · 转机/)).toBeTruthy();
   });
 
-  it('consumes authoritative projectedSpecialDecks and remote visibleCards fallback for Kiritsugu/Kayneth', () => {
+  it('consumes authoritative counts, never inferring an Origin Bullet pile from its printed face', () => {
     const kaynethAuthoritative = buildMasterSpecialDeckView({
       masterId: 'master.kayneth',
       viewerId: 'p1',
@@ -207,7 +269,7 @@ describe('Master Special Deck UI & Draw / Shuffle / Board-Flow VFX', () => {
       viewerId: 'p1',
       visibleCards: [],
     });
-    expect(kiritsuguRemoteBefore?.deckRemaining).toBe(1);
+    expect(kiritsuguRemoteBefore).toBeUndefined();
 
     const kiritsuguRemoteAfterDraw = buildMasterSpecialDeckView({
       masterId: 'master.kiritsugu',
@@ -221,7 +283,7 @@ describe('Master Special Deck UI & Draw / Shuffle / Board-Flow VFX', () => {
         },
       ],
     });
-    expect(kiritsuguRemoteAfterDraw?.deckRemaining).toBe(0);
+    expect(kiritsuguRemoteAfterDraw).toBeUndefined();
   });
 
 });

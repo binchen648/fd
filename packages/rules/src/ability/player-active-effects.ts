@@ -8,7 +8,7 @@ import {
 import type { GameState } from '../schema/game';
 type LocationId = Parameters<typeof getLocationById>[2];
 import { presentInExactField } from './alice-play-and-loss';
-import { currentAmakusaRole } from './amakusa-linked-copy';
+import { currentAmakusaRole, isCurrentAmakusaVassal } from './amakusa-linked-copy';
 import { brynBond } from './brynhildr-bond';
 import { immuneToEffectDefeat } from './effect-defeat';
 import { hasLiveFaceUpCardsPerRoundLimit } from './face-up-cards-per-round';
@@ -226,6 +226,10 @@ export function projectPlayerActiveEffects(
   if (amakusaRole) push({
     id: 'amakusa.role.' + amakusaRole,
     labelZh: amakusaRole === 'leader' ? '红队领袖' : '神仆',
+    ...(amakusaRole === 'leader' ? { relatedPlayerIds: s.players
+      .filter(member => member.id !== playerId && isCurrentAmakusaVassal(s,playerId,member.id))
+      .sort((a,b) => a.seat-b.seat)
+      .map(member => member.id) } : {}),
     stacks: 1,
     tone: 'neutral',
     visibility: 'public',
@@ -993,6 +997,26 @@ export function projectPlayerActiveEffects(
         });
       }
     }
+  }
+  for (const source of s.cards) {
+    if (
+      source.definitionId !== 'servant.artoria-alt.skill.sc-artoria-alt-1' ||
+      source.controllerPlayerId !== playerId ||
+      source.zone !== 'attack_area'
+    ) continue;
+    const cs = r.cardState[source.instanceId];
+    const streak = r.consecutivePlayRounds[source.instanceId] ?? 0;
+    if (!cs?.active || cs.faceDown || streak < 1) continue;
+    push({
+      id: 'mark.artoria_alt.consecutive_play',
+      labelZh: `风王铁锤 连打 ${streak} 回合`,
+      stacks: streak,
+      tone: 'buff',
+      visibility: 'public',
+      cleanup: 'while_source_active',
+      summaryZh: `誓约胜利之剑：已连续打出 ${streak} 回合，行动阶段花费 4 点魔力发动风王铁锤可获得 +${streak * 3} 威力`,
+      iconKey: 'power',
+    });
   }
 
   // ---------------------------------------------------------------------------

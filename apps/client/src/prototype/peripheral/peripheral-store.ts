@@ -1,5 +1,6 @@
 import contentLibrary from '../../../../../data/generated/fd-playtest-v1.content-library.json';
 import { resolveCardImageUrl, resolveEntityImageUrl } from '../../state/fd-asset-registry';
+import { PEPE_NIRVANA,pepePrintedFace } from '../../state/pepe-printed-faces';
 import { vfxDispatcher } from '../v3/vfx/VfxDispatcher';
 import type { AnimationSpeed } from '../v3/vfx/vfx-types';
 
@@ -217,7 +218,9 @@ export function loadRealCodexEntries(): CodexEntry[] {
       categoryLabelZh = rawType.includes('situation') ? '局势卡' : '事件卡';
     }
 
+    if(card.id===PEPE_NIRVANA)categoryLabelZh='升华技';
     const rulesText =
+      pepePrintedFace(card.id)?.printedText?.trim() ||
       displayPrintedTextById.get(card.id) ||
       card.printedText?.trim() ||
       (card.abilities ?? [])

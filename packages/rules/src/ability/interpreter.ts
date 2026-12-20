@@ -23031,8 +23031,10 @@ function projectPlayerTokens(s: GameState, playerId: PlayerId, viewerId?: Player
   const india = currentIndiaCycle(s);
   if (india?.controllerId === playerId && india.age >= 1 && s.players.some(p => p.id === playerId && p.status === 'active') &&
       !tokens.some(t => t.id === 'peperoncino.india.size')) {
+    const currentX=currentEraValue(india);
     tokens.push({id:'peperoncino.india.size',labelZh:'\u5f02\u95fb\u5e26\u89c4\u6a21',stacks:india.size,
       tone:'neutral',visibility:'public',cleanup:'manual',
+      ...(currentX!==undefined ? {indiaEra:{age:india.age,size:india.size,currentX}} : {}),
       summaryZh:'\u65f6\u4ee3 '+india.age+' | \u89c4\u6a21 '+india.size});
   }
   if (viewerId === playerId) {
@@ -23404,19 +23406,55 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
         }
       } catch { /* Omit unavailable power. */ }
     }
-    const cardTokens = !hidden && physicalState?.tokens?.length
+    const rawCardTokens = !hidden && physicalState?.tokens?.length
       ? physicalState.tokens
         .filter(t => t.visibility === 'public' || own || c.controllerPlayerId === viewerId)
         .map(t => ({ ...t, iconKey: t.iconKey ?? inferTokenIconKey(t.id, t.tone) }))
-      : undefined;
+      : [];
+    if (!hidden && c.definitionId === 'servant.artoria-alt.skill.sc-artoria-alt-1') {
+      const streak = r.consecutivePlayRounds[c.instanceId] ?? 0;
+      if (streak >= 1 && c.zone === 'attack_area' && physicalState?.active === true && !physicalState.faceDown) {
+        rawCardTokens.push({
+          id: 'mark.artoria_alt.consecutive_play',
+          labelZh: `连打 ${streak} 回合`,
+          stacks: streak,
+          tone: 'buff',
+          visibility: 'public',
+          cleanup: 'while_source_active',
+          summaryZh: `风王铁锤：已连续打出 ${streak} 回合，行动阶段花费 4 点魔力可获得 +${streak * 3} 威力`,
+          iconKey: 'power',
+        });
+      } else if (streak >= 1 && c.zone === 'skill' && (own || c.controllerPlayerId === viewerId) &&
+        physicalState?.playedRound === s.round.roundNumber - 1) {
+        rawCardTokens.push({
+          id: 'mark.artoria_alt.consecutive_play.next',
+          labelZh: `连打预备 ${streak + 1} 回合`,
+          stacks: streak,
+          tone: 'neutral',
+          visibility: 'owner_only',
+          cleanup: 'expire_at_round_end',
+          expiresAtRound: s.round.roundNumber,
+          summaryZh: `风王铁锤：上回合已连续打出 ${streak} 回合，本回合继续明置打出将达成连打 ${streak + 1} 回合（发动可获得 +${(streak + 1) * 3} 威力）`,
+          iconKey: 'power',
+        });
+      }
+    }
+    const cardTokens = rawCardTokens.length ? rawCardTokens : undefined;
     const residualMeta = !hidden ? projectCardResidualMeta(s, c) : undefined;
     const seal = !hidden && (own || isPublic) ? r.pack.cards[c.definitionId] : undefined;
     const commandSpell = seal?.cardType === 'command_spell'
       ? { name: seal.name, rulesText: seal.abilities.map(a => a.printedClause).filter(Boolean).join('\n') } : undefined;
+    const caulesRecord = !hidden && (own || isPublic&&!faceDown) && c.definitionId==='master.caules.skill.s3'
+      ? r.definitionSkillVariants?.[c.instanceId] : undefined;
+    const caulesVariant = caulesRecord?.controllerId===c.ownerPlayerId && caulesRecord.definitionId===c.definitionId
+      ? caulesRecord.variantId : undefined;
+    const caulesThunderVariant = caulesVariant==='strength'||caulesVariant==='agility'||caulesVariant==='magic'||
+      caulesVariant==='special'||caulesVariant==='typeless' ? caulesVariant : undefined;
     view.cards.push({ instanceId: hidden ? `hidden-field-${s.cards.indexOf(c)}` : c.instanceId,
       ...(!hidden && (own || privatelyInspected || isPublic) ? { definitionId: neutralRulerSealProjection(s, c) ? GENERIC_RULER_SEAL_ID : c.definitionId } : {}), ownerPlayerId: c.ownerPlayerId,
       controllerPlayerId: c.controllerPlayerId, zone: c.zone,
       ...(masterAscension ? { masterAscension } : {}),
+      ...(caulesThunderVariant ? { caulesThunderVariant } : {}),
       ...(commandSpell ? { commandSpell } : {}),
       ...(!hidden ? { currentManaCost, publiclyVisible: isPublic } : {}),
       ...(!hidden && (own || privatelyInspected || isPublic) && ['skill','hand','field','attack_area'].includes(c.zone)
