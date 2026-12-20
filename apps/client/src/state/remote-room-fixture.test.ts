@@ -964,4 +964,23 @@ it('uses actual formal Sion opening names and covered skill identities in both V
      expect(school.rulesSummaryZh).toContain('覆盖原技能：'+original?.name);
    }
  }
+
+ const {sionExperienceCues}=await import('./sion-training-display');
+ const {adaptTraceableLogs}=await import('../prototype/v3/f06a/f06a-types');
+ const s=session.state;
+ const rival=s.players.find(p=>p.id!==owner.id)!;
+ const school=s.cards.find(c=>c.ownerPlayerId===owner.id&&c.definitionId==='master.sion.skill.s3')!;
+ for(const p of s.players){p.locationId='miyama_town';p.mana=8;}
+ s.players.find(p=>p.id===owner.id)!.locationId=rival.locationId='shinto';
+ Object.assign(s.round,{activePhase:'battle',prioritySeat:owner.seat,startingSeat:owner.seat});
+ const oldIds=new Set(session.projectToClientState(owner.id).logs.map(l=>l.id));
+ expect(session.dispatchPlayerAction(owner.id,{type:'activate_ability',cardInstanceId:school.instanceId,abilityId:'sion.s3.cafeteria'}).ok).toBe(true);
+ const fresh=session.projectToClientState(owner.id).logs.filter(l=>!oldIds.has(l.id));
+ expect(sionExperienceCues(fresh,owner.id).get(school.instanceId)).toEqual(expect.objectContaining({delta:1}));
+ expect(sionExperienceCues(session.projectToClientState(rival.id).logs,rival.id).size).toBe(0);
+ const shown=fromRemote();
+ expect(shown.cards.find(c=>c.instanceId===school.instanceId)?.trainingCover?.experience).toBe(1);
+ const journal=adaptTraceableLogs({rawLogs:fresh,cardsById:new Map(shown.cards.map(c=>[c.instanceId,c])),
+   playerLabelById:new Map(s.players.map(p=>[p.id,p.masterCardId])),locationLabelById:new Map()});
+ expect(journal.some(row=>row.message==='《迦勒底·食堂》获得 1 点经验，当前共 1 点'&&row.privateOnly)).toBe(true);
 },20_000);
