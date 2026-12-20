@@ -174,6 +174,8 @@ import { checkExtendedCondition, resolveExtendedEffect } from './extended-effect
 import { hasBattleLoserSkillSetAside, isBattleLoserSkillSetAside } from './loader';
 import { clearTransientCardTransformState, getEffectiveCardAttributes, isStoredCardValueId } from './card-instance-state';
 import { isStoredModeGate } from './stored-mode-gate';
+import { SHIROU_SWORD, SHIROU_SWORD_CLIMAX, SHIROU_SWORD_AURA, isShirouSwordAura } from './shirou-golden-sword';
+import { SHIROU_MASTER } from './shirou-elimination-rescue';
 import { applyTimedGlobalResourceSuppression, expireTimedGlobalResourceSuppression, isAcceptedTimedGlobalResourceSuppression, isTimedGlobalResourceSuppressionValidForRestore, timedResourceSuppressed, TIMED_GLOBAL_RESOURCE_SUPPRESSION, commandSpellPhaseOverride, grantMana, grantMordredBurstLossRefund, isLocationResourceGainForbidden, isClimaxRound, manaGrantHasEffect, notifyManaSpent, spendMana, ignoresSituationPlayForbid, installGameStartRuleOverride, installRulerSealMovementLock, isExactGameStartRuleOverrideEffect, movementLockedByPersistentRule, persistentExtraAttackAllowance, rulerSealMovementLocked, situationForbidsAttribute } from '../core/rule-overrides';
 import { boundCardInfo } from './binding-cards';
 import { cleanupStatuses, hasPlayerStatus, installStatus } from './status';
@@ -2958,6 +2960,22 @@ function nextDurga(s:GameState,q:DurgaChoice):void{
   while(q.index<q.order.length){const d=durgaDecision(s,q,nextId(s,'durga-keep'));if(d){runtime(s).pendingDecision=d;return;}q.index++;}
   durgaReceipt(s,context(s,q.source,durgaRev),q.chosen,0);delete modeState(s).durgaChoice;
 }
+function liveShirouSword(s: GameState, playerId: string): CardInstance | undefined {
+  const r = runtime(s);
+  if (r.preventEffects || !s.players.some(p=>p.id===playerId && p.masterCardId===SHIROU_MASTER && p.status==='active')) return;
+  const swordId = 'master-ascension:' + playerId + ':' + SHIROU_SWORD;
+  const sword = s.cards.find(c=>c.instanceId===swordId && c.definitionId===SHIROU_SWORD &&
+    c.ownerPlayerId===playerId && c.controllerPlayerId===playerId &&
+    ['skill','attack_area'].includes(c.zone) && c.visibility.scope==='public');
+  if (!sword?.generatedBy || !isActiveAbilitySource(s,swordId) || cardTextSuppressionSource(s,swordId) ||
+      !exactMasterAscensionDefinition(s,sword)?.abilities.some(isShirouSwordAura)) return;
+  const provider=s.cards.find(c=>c.instanceId===sword.generatedBy && c.ownerPlayerId===playerId);
+  const grants = provider && r.pack.cards[provider.definitionId]?.abilities;
+  if (grants && r.events.some(e => e.type === 'card_created' && e.cardInstanceId === swordId &&
+      e.toZone === 'skill' && e.movedCount === 1 && e.playerId === playerId && e.sourceCardId === sword.generatedBy &&
+      grants.some(a => a.id === e.abilityId && isAcceptedMasterAscensionUnlockAbility(a)))) return sword;
+}
+
 function orderedCardPowerModifiers(s: GameState, source: CardInstance) {
   const starter = s.round.startingSeat ?? 1;
   const playerOrder = (controllerId: string): number => {
@@ -2967,6 +2985,14 @@ function orderedCardPowerModifiers(s: GameState, source: CardInstance) {
   };
   const modifiers=liveOngoing(s).flatMap(o=>o.ruleModifiers);
   const r=runtime(s), owner=source.controllerPlayerId;
+  if (source.zone==='attack_area' && source.visibility.scope==='public' && definition(s,source.instanceId,source)?.cardType==='basic_attack' &&
+      r.cardState[source.instanceId]?.active && !r.cardState[source.instanceId]?.faceDown) {
+    const sword=liveShirouSword(s,owner);
+    if(sword && getEffectiveCardAttributes(s,source.instanceId).some(a=>a==='力量'||a==='魔术')) {
+      modifiers.push({sourceCardId:sword.instanceId,controllerId:owner,
+        definition:{id:SHIROU_SWORD_AURA,rule:'attack.currentPower',operation:'add',value:2,scope:{controller:'self'}}});
+    }
+  }
   if (source.definitionId===JAGUAR_FOREST && source.zone==='attack_area' &&
       active(s,source.instanceId) && !r.cardState[source.instanceId]?.faceDown &&
       ((r.movementDistanceThisRound[owner]??0)>0 || r.abilityUsage[`forest-redeployed:${owner}`]===s.round.roundNumber)) {
@@ -5210,6 +5236,26 @@ function exactVpTransferPlan(s: GameState, ctx: EffectContext, cost: RuleNode): 
 }
 /** Shared denial contract; both action projection and dispatch use the latest state. */
 function activationContractFailure(s:GameState,sourceId:string,a:AuthoringAbility,event?:AbilityEvent):{code:string;message:string}|undefined {
+ if (a.id === SHIROU_SWORD_CLIMAX) {
+   const r = runtime(s);
+   const state = r.cardState[sourceId];
+   const controllerId = card(s, sourceId).controllerPlayerId;
+   const sword = liveShirouSword(s, controllerId);
+   const facts = r.attackPlayFacts ?? [];
+   // A later reveal never changes the face chosen for the latest real play.
+   let playedFaceUp = false;
+   for (let i = facts.length - 1; i >= 0; i--) {
+     const play = facts[i]!;
+     if (play.instanceId !== sourceId || play.round !== s.round.roundNumber) continue;
+     playedFaceUp = play.definitionId === SHIROU_SWORD && play.playerId === controllerId && play.faceDown === false;
+     break;
+   }
+   if (!playedFaceUp || sword?.instanceId !== sourceId || sword.zone !== 'attack_area' || !state?.active || state.faceDown !== false ||
+       state.playedRound !== s.round.roundNumber || !Number.isSafeInteger(state.playedAtSequence) ||
+       !Number.isSafeInteger(state.paidManaOnPlay)) {
+     return {code:'invalid_source', message:'Golden Sword requires a face-up play this round'};
+   }
+ }
  if (isPrivateHandTopDeckInteraction(a) && !handTopDeckAvailable(s, sourceId, a)) return {code:'invalid_source',message:'Investigation is unavailable'};
  if(thunderBlocks(s,sourceId)) return {code:'invalid_source',message:'Ability blocked by same battlefield thunder'};
  if(a.effects[0]?.type==='definition_variant_battery_overload'&&!availableThunder(s,context(s,sourceId,a.id,event),a.effects[0]).length)return {code:'invalid_source',message:'Thunder unavailable'};
@@ -10152,6 +10198,8 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
         markSkillTurnedFaceUp(s,ascension,wasFaceUp);
       }
       const ascensionDef=definition(s,granted);
+      if (ascensionDef?.id===SHIROU_SWORD && p.masterCardId===SHIROU_MASTER && ascensionDef.abilities.some(isShirouSwordAura))
+        revealPositionCapabilitySource(s,context(s,granted,SHIROU_SWORD_AURA));
       const positionPassive=ascensionDef?.abilities.find(a=>isAcceptedEffectiveLocationRestrictionAbility(a)||
         ascensionDef.id===BEAST_ASCENSION&&a.id===BEAST_UNLIMITED&&validBeastEnvelope(ascensionDef.id,a));
       if(positionPassive)revealPositionCapabilitySource(s,context(s,granted,positionPassive.id));

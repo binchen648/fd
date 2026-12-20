@@ -686,6 +686,7 @@ function convertAuthoringMaster(
   archive: AuthoringArchive,
   workspaceRoot: string,
 ): { master: MasterDefinition; cards: NamedCardDefinition[] } {
+  const printedInitialMana = (archive.publicInformation as { initialMana?: unknown } | undefined)?.initialMana;
   const skillCardIds = archive.cards
     .filter((card) => card.cardType === 'master_skill')
     .map((card) => card.id);
@@ -700,7 +701,9 @@ function convertAuthoringMaster(
       id: archive.id,
       name: archive.name,
       overviewCardId: overviewCardId(archive),
-      initialMana: 4,
+      initialMana: typeof printedInitialMana === 'number' &&
+        Number.isSafeInteger(printedInitialMana) && printedInitialMana >= 0
+        ? printedInitialMana : 4,
       commandSpellCardIds,
       skillCardIds,
       linkedCards: { generated: generatedCardIds },

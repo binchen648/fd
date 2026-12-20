@@ -30,6 +30,8 @@ import { BATTLE_LOSS_WAIVER_EFFECT, BATTLE_LOSS_WAIVER_TRIGGER, isBattleLossWaiv
 import { CONTROLLER_CHALLENGED_EVENT_HERE, EVENT_CHALLENGE, EVENT_PLACEMENT_REVEALED, isControllerBasePowerMultiplier } from './event-challenge';
 import { isAcceptedPermanentReturnedSkillTuningAbility } from './permanent-skill-tuning-capability';
 import { FOU_RESCUE_CARD, FOU_RESCUE_EFFECT, isExactFouRescueAbility } from './fou-elimination-rescue';
+import { SHIROU_SWORD, SHIROU_SWORD_AURA_EFFECT, isShirouSwordAura } from './shirou-golden-sword';
+import { SHIROU_MASTER, SHIROU_AVALON_CARD, SHIROU_AVALON_EFFECT, isExactShirouAvalonAbility } from './shirou-elimination-rescue';
 import { ARM_BATTLE_CO_VICTORY, isPaidBattleCoVictory } from './battle-co-victory';
 import { OPPONENT_CARD_ZONE_PROTECTION, isOpponentCardZoneProtectionScope } from './opponent-card-zone-protection';
 import { DECLARE_ECHO_COLLECTION, DECLARE_ECHO_HUNT, isPowerEchoAbility } from './power-echoes';
@@ -1136,6 +1138,8 @@ OPPONENT_CARD_ZONE_PROTECTION,
 ]);
 for (const type of ['permanent_returned_skill_tuning','controller_spent_command_seal_this_round','returned_to_skill_this_round']) supportedTypes.add(type);
 supportedTypes.add(FOU_RESCUE_EFFECT);
+supportedTypes.add(SHIROU_AVALON_EFFECT);
+supportedTypes.add(SHIROU_SWORD_AURA_EFFECT);
 const formulaOps = new Set(['const', 'var', 'add', 'multiply', 'min', 'ceil', 'floor', 'divide', 'count_cards', 'gt', 'lte']);
 /** FD-CANONICAL-EFFECT-IR: every rule modifier must name a rule that has a real reader. */
 function validAttackPowerWardConstraint(value: unknown, depth = 0): boolean {
@@ -3786,6 +3790,15 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
       if (candidateAbility.effects.some(e=>e.type===FOU_RESCUE_EFFECT) &&
           (cardId!==FOU_RESCUE_CARD || !isExactFouRescueAbility(candidateAbility))) {
         issue('fouRescue.gateway','Fou rescue requires its exact unlocked-source contract',id);
+      }
+      if (candidateAbility.effects.some(e => e.type === SHIROU_SWORD_AURA_EFFECT) &&
+          (str(root.id) !== SHIROU_MASTER || cardId !== SHIROU_SWORD || raw.initialPlacement !== 'outside_game' ||
+            str(raw.cardType) !== 'master_skill' || !isShirouSwordAura(candidateAbility))) {
+        issue('shirouSword.gateway', 'Golden Sword power requires the exact ascension source', id);
+      }
+      if (candidateAbility.effects.some(e => e.type === SHIROU_AVALON_EFFECT) &&
+          (cardId !== SHIROU_AVALON_CARD || !isExactShirouAvalonAbility(candidateAbility))) {
+        issue('shirouAvalon.gateway', 'Shirou rescue requires its exact printed source contract', id);
       }
       const failure = report.find(r => r.abilityId === id && r.status === 'unsupported');
       const visibility = candidateAbility.visibility;

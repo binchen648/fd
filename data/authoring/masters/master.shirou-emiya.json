@@ -1,9 +1,11 @@
 {
   "schemaVersion": "fd-card-authoring-v1",
-  "archiveType": "master_rule_definition_archive",
+  "archiveType": "master_skill_card_archive",
   "id": "master.shirou-emiya",
   "name": "卫宫士郎",
   "class": "Master",
+  "publicInformation": { "type": "master_package", "initialMana": 2 },
+  "sources": [{ "htmPath": "chm-extract/卫宫士郎.htm", "overviewImage": "chm-extract/图包/ScreenShot_2025-10-29_231025_144.png" }],
   "sourcePolicy": {
     "phase3EvidenceCommit": "59f145434695d29bdd17e4cb3adc887e84182377",
     "referenceMetadataCommit": "b2f9fa15fba07c63530bbf4612b03b8b704755f9",
@@ -12,6 +14,7 @@
   "cards": [
     {
       "id": "master.shirou-emiya.skill.s2",
+      "source": {"htmPath":"chm-extract/卫宫士郎.htm","imagePath":"chm-extract/图包/ScreenShot_2025-10-29_231025_144.png","imageIndex":0,"imageSha256":"a2e0b043d624602394b22f3b99aee1bedeb81a8d8c11b831291434cfeec52a15","reviewedAgainstImage":true},
       "aliases": [
         "s2"
       ],
@@ -27,10 +30,7 @@
         "typeLabel": "被动",
         "attributes": []
       },
-      "playTiming": {
-        "phase": "action",
-        "window": "controller_play_card_window"
-      },
+      "playTiming": { "mode": "ability_only" },
       "playRequirements": [],
       "abilities": [
         {
@@ -104,6 +104,7 @@
     },
     {
       "id": "card.derived.master.shirou-emiya.ganjiang-moye",
+      "source": {"htmPath":"chm-extract/卫宫士郎.htm","imagePath":"chm-extract/图包/ScreenShot_2025-10-29_231030_087.png","imageIndex":1,"imageSha256":"ed6ec6696f309bf35dc7f15af25eb220ab0ec9b69cc91b550ba441b9bb9294b0","reviewedAgainstImage":true},
       "name": "干将·莫邪",
       "cardType": "master_skill",
       "owner": {
@@ -190,6 +191,201 @@
           "masterSupportOnlyRegistration": "P3-R44/FB2-19"
         }
       }
+    },
+    {
+      "id": "master.shirou-emiya.skill.s1",
+      "source": {"htmPath":"chm-extract/卫宫士郎.htm","imagePath":"chm-extract/图包/ScreenShot_2025-10-29_231025_144.png","imageIndex":0,"imageSha256":"a2e0b043d624602394b22f3b99aee1bedeb81a8d8c11b831291434cfeec52a15","reviewedAgainstImage":true},
+      "name": "未熟",
+      "cardType": "master_skill",
+      "owner": {
+        "type": "master",
+        "id": "master.shirou-emiya"
+      },
+      "printedText": "你的魔力初始值为2。",
+      "cardFace": {
+        "typeLabel": "被动",
+        "attributes": []
+      },
+      "playTiming": { "mode": "ability_only" },
+      "playRequirements": [],
+      "abilities": [
+        {
+          "id": "shirou.unfamiliar.initial-mana",
+          "kind": "forced_trigger",
+          "printedClause": "你的魔力初始值为2。",
+          "activation": {
+            "trigger": "game_start"
+          },
+          "conditions": [],
+          "targets": [],
+          "cost": [],
+          "creates": [],
+          "ruleModifiers": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "effects": [
+            {
+              "type": "set_mana",
+              "player": "controller",
+              "amount": 2
+            }
+          ],
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "master.shirou-emiya.skill.s3",
+      "source": {"htmPath":"chm-extract/卫宫士郎.htm","imagePath":"chm-extract/图包/ScreenShot_2025-10-29_231025_144.png","imageIndex":0,"imageSha256":"a2e0b043d624602394b22f3b99aee1bedeb81a8d8c11b831291434cfeec52a15","reviewedAgainstImage":true},
+      "name": "远离尘世的理想乡",
+      "cardType": "master_skill",
+      "owner": {
+        "type": "master",
+        "id": "master.shirou-emiya"
+      },
+      "printedText": "当你首次被淘汰时你将失去所有的魔力来继续游戏。",
+      "cardFace": {
+        "typeLabel": "被动",
+        "attributes": []
+      },
+      "playTiming": { "mode": "ability_only" },
+      "playRequirements": [],
+      "abilities": [
+        {
+          "id": "shirou.avalon.first-elimination",
+          "kind": "passive",
+          "printedClause": "当你首次被淘汰时你将失去所有的魔力来继续游戏。",
+          "activation": {
+            "trigger": "while_active"
+          },
+          "conditions": [],
+          "targets": [],
+          "cost": [],
+          "creates": [],
+          "ruleModifiers": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {
+            "type": "per_game",
+            "uses": 1,
+            "scope": "this_card"
+          },
+          "visibility": {},
+          "effects": [
+            {
+              "type": "shirou_first_elimination_rescue"
+            }
+          ],
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "master.shirou-emiya.skill.ascension",
+      "name": "必胜黄金之剑",
+      "cardType": "master_skill",
+      "owner": {
+        "type": "master",
+        "id": "master.shirou-emiya"
+      },
+      "source": {
+        "htmPath": "chm-extract/卫宫士郎.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-10-29_231039_063.png",
+        "imageIndex": 3,
+        "imageSha256": "bbe1e3426d5a91c6e3a3cb8c079a2797871ecdeaac7f465e693091dee529bf6d",
+        "reviewedAgainstImage": true
+      },
+      "initialPlacement": "outside_game",
+      "ascensionSkill": true,
+      "printedText": "（此牌加入你的技能区）\n被动：你的力量和魔术属性的基本牌威力+2。\n战斗阶段：此攻击在高潮回合威力+4。",
+      "cardFace": {
+        "cost": 6,
+        "basePower": 8,
+        "attributes": [
+          "力量",
+          "宝具"
+        ]
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window",
+        "role": "regular_attack"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "id": "shirou.golden-sword.basic-power",
+          "kind": "passive",
+          "printedClause": "你的力量和魔术属性的基本牌威力+2。",
+          "activation": {
+            "trigger": "while_active"
+          },
+          "effects": [
+            {
+              "type": "shirou_golden_sword_basic_power"
+            }
+          ],
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "shirou.golden-sword.climax",
+          "kind": "phase_action",
+          "printedClause": "战斗阶段：此攻击在高潮回合威力+4。",
+          "activation": {
+            "phase": "combat",
+            "opens": "controller_combat_action_window",
+            "requiresSourceState": "active"
+          },
+          "conditions": [
+            {
+              "type": "round_is_climax"
+            },
+            {
+              "type": "source_card_in_zone",
+              "zone": "attack_area"
+            }
+          ],
+          "effects": [
+            {
+              "type": "create_modifier",
+              "modifier": {
+                "type": "power_bonus",
+                "operation": "add",
+                "scope": {
+                  "subject": "source_card"
+                },
+                "duration": "this_round",
+                "amount": 4
+              }
+            }
+          ],
+          "limit": {
+            "type": "per_round",
+            "scope": "this_card",
+            "uses": 1
+          },
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ]
     }
   ]
 }
