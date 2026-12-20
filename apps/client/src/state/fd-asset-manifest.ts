@@ -1,5 +1,6 @@
 export const fdRealAssetManifest = {
   "entities": {
+    "master.shirou-emiya": "/assets/fd/real/chm-used/masters/master-shirou-emiya/00.png",
     "master.rin": "/assets/fd/real/chm-used/masters/master-rin/00.png",
     "master.sakura": "/assets/fd/real/chm-used/masters/master-sakura/00.png",
     "master.sion": "/assets/fd/real/chm-used/masters/master-sion/00.png",
@@ -41,6 +42,13 @@ export const fdRealAssetManifest = {
     "servant.kintoki": "/assets/fd/real/chm-used/servants/servant-kintoki/00.png"
   },
   "cards": {
+    "master.shirou-emiya.overview": "/assets/fd/real/chm-used/masters/master-shirou-emiya/00.png",
+    "master.shirou-emiya.skill.s1": "/assets/fd/real/chm-used/masters/master-shirou-emiya/00.png",
+    "master.shirou-emiya.skill.s2": "/assets/fd/real/chm-used/masters/master-shirou-emiya/00.png",
+    "master.shirou-emiya.skill.s3": "/assets/fd/real/chm-used/masters/master-shirou-emiya/00.png",
+    "master.shirou-emiya.command-spell": "/assets/fd/real/chm-used/masters/master-shirou-emiya/02.png",
+    "master.shirou-emiya.skill.ascension": "/assets/fd/real/chm-used/masters/master-shirou-emiya/03.png",
+    "card.derived.master.shirou-emiya.ganjiang-moye": "/assets/fd/real/chm-used/masters/master-shirou-emiya/01.png",
     "master.rin.overview": "/assets/fd/real/chm-used/masters/master-rin/00.png",
     "master.rin.skill.s1": "/assets/fd/real/chm-used/masters/master-rin/00.png",
     "master.rin.skill.s1a": "/assets/fd/real/chm-used/masters/master-rin/00.png",
