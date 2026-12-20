@@ -15,10 +15,10 @@ import { approvedAuthoringMasterIds } from '../../../state/fd-asset-registry';
 describe('V3RosterSandbox — Candidate Pool & 7-Seat Mandatory Setup', () => {
   it('loads the production roster and starts Sessions with every selectable master and servant', () => {
     const pool = loadCompiledCandidatePool();
-    expect(pool.masters).toHaveLength(30);
+    expect(pool.masters).toHaveLength(31);
     const sakuraAdmitted = contentPack.authoringMasterFiles.some(path => path.endsWith('/master.sakura.playtest.json') || path.endsWith('/master.sakura.json'));
     const excludedMasters = contentLibrary.masters.filter(master => !pool.masters.some(starting => starting.id === master.id));
-    expect(contentLibrary.masters).toHaveLength(sakuraAdmitted ? 31 : 30);
+    expect(contentLibrary.masters).toHaveLength(sakuraAdmitted ? 32 : 31);
     expect(excludedMasters.map(master => master.id)).toEqual(sakuraAdmitted ? ['master.sakura'] : []);
     expect(pool.masters.map(master => master.id).sort()).toEqual([...approvedAuthoringMasterIds].sort());
     expect(pool.masters.some(m=>m.id==='master.chaos')).toBe(true);

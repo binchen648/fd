@@ -2,8 +2,8 @@ import { initializeActionTurns } from '../../src/index';
 import {expect,it} from 'vitest';
 import pack from '../../../../data/generated/fd-playtest-v1.content-library.json';
 import {createMatchSession,restoreMatchSession,type MatchSession} from '../../src/match-session';
-it('naturally draws Sion from the 30-master local pack, with no Black Barrel before Mash is admitted',()=>{
- expect(pack.masters).toHaveLength(30);
+it('naturally draws Sion from the 31-master local pack, with no Black Barrel before Mash is admitted',()=>{
+ expect(pack.masters).toHaveLength(31);
  expect(pack.servants).toHaveLength(102);
  expect(pack.masters.some(m=>m.id==='master.sion')).toBe(true);
  expect(pack.servants.some(x=>x.id==='servant.mash')).toBe(false);
