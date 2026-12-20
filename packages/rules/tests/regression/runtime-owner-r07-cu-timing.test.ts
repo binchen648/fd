@@ -98,7 +98,12 @@ it('R07 Alice with two real battlefield results chooses only one for the shared 
  spear.zone='attack_area';spear.visibility={scope:'public'};
  r.cardState[spear.instanceId]={active:true,faceDown:false,playedRound:2};
  expect(room.passPriority('p7').ok).toBe(true);
+ const primary=room.state.abilityRuntime!.pendingDecision;
+ expect(primary).toMatchObject({controllerId:'p1',target:{id:'alice_primary_battlefield'},min:1,max:1,
+   candidates:['miyama_town','shinto']});
+ send(room,'p1',{type:'choose_target',decisionId:primary!.id,selectedIds:['miyama_town']});
  const choose=room.state.abilityRuntime!.pendingDecision;
+ expect(choose?.target.id).toBe('alice_outcome_battlefield');
  expect(choose).toMatchObject({controllerId:'p1',min:0,max:1,candidates:['miyama_town','shinto']});
  const saved=restoreMatchSession(room.serializeSession(),auth);
  const before=['p1','p2','p3'].map(id=>vp(saved,id));
