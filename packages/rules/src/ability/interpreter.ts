@@ -1,3 +1,4 @@
+import { recordMountainAdvanceDeployment } from './event-interstellar-mountain-range';
 import { borrowedInTransit, setBorrowedInTransit, readPhysicalEventDeck, writePhysicalEventDeck, splicePhysicalEventDeck } from './borrowed-event-identity';
 import { availableRinGem, rinGemDirective, rinGemRoundUse, rinGemUsed, RIN_GEM_EXCHANGE, RIN_GEM_GANDR, RIN_GEM_HAND } from './rin-gem';
 import {
@@ -22377,6 +22378,7 @@ function processEventWithinDispatch(s: GameState, event: AbilityEvent, openingUp
   if(['after_player_deployed_to_location','after_player_deployed_to_battlefield'].includes(event.type)&&event.playerId&&event.locationId&&s.players.some(p=>p.id===event.playerId&&p.locationId===event.locationId)){
    if(r.deploymentHistoryThisRound?.round!==s.round.roundNumber)r.deploymentHistoryThisRound={round:s.round.roundNumber,byPlayer:{}};
    const ls=r.deploymentHistoryThisRound.byPlayer[event.playerId]??=[];if(!ls.includes(event.locationId))ls.push(event.locationId);
+   if(event.type==='after_player_deployed_to_location')recordMountainAdvanceDeployment(s,event.playerId,event.locationId);
   }
   settleSkillInfections(s, event);
   settleCivilizationRuins(s, event);

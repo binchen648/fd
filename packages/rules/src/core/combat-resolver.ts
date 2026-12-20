@@ -1,3 +1,4 @@
+import { mountainHardDefeat } from '../ability/event-interstellar-mountain-range';
 import { HUMAN_WISDOM, humanWisdomConditions, humanWisdomLabels } from '../ability/event-unified-human-wisdom';
 import { PROPER_HUMAN_HISTORY, properHumanHistoryTotalPower } from '../ability/event-proper-human-history';
 import { FAIRY_ROUND_TABLE, fairyRoundTableTotalPower } from '../ability/event-fairy-round-table';
@@ -991,13 +992,15 @@ function buildBattleResultFromRanked(
 ): GameState["battleResults"][number] | null {
   if (!ranked.length) return null;
   const location = getLocationById(state.map, state.locationConfig, battlefieldId);
+  const mountainDefeats=ranked.filter(row=>mountainHardDefeat(state,battlefieldId,row.playerId,row.effectivePower)).map(row=>row.playerId);
   const excludedPlayerIds = [...new Set([
+    ...mountainDefeats,
     ...ranked.filter((participant) => cannotWinBattleThisRound(state, participant.playerId)).map((participant) => participant.playerId),
     ...presenceConcealmentDefeatedPlayerIds.filter((playerId) => ranked.some((participant) => participant.playerId === playerId)),
     ...preBattleDefeatedPlayerIds.filter((playerId) => ranked.some((participant) => participant.playerId === playerId)),
   ])];
   const eligible = ranked.filter((participant) => !excludedPlayerIds.includes(participant.playerId));
-  const assignedDefeats = new Set(effectDefeatedPlayerIds(state, battlefieldId));
+  const assignedDefeats = new Set([...effectDefeatedPlayerIds(state, battlefieldId),...mountainDefeats]);
   const allAssignedDefeated = ranked.every(participant => assignedDefeats.has(participant.playerId));
   const highestEligiblePower = eligible[0]?.effectivePower ?? (allAssignedDefeated ? 0 : undefined);
   if (highestEligiblePower === undefined) return null;
@@ -1019,7 +1022,7 @@ function buildBattleResultFromRanked(
     }).sort((a,b)=>b.breakdown.effectivePower-a.breakdown.effectivePower)[0]
     : undefined;
   const normalWinnerIds = challenger ? [challenger.breakdown.playerId] : originalWinners.map(participant=>participant.playerId);
-  const paidCoWinners = normalWinnerIds.length ? paidCoVictoryParticipants(state, battlefieldId, ranked) : [];
+  const paidCoWinners = normalWinnerIds.length ? paidCoVictoryParticipants(state, battlefieldId, ranked).filter(id=>!mountainDefeats.includes(id)) : [];
   const winnerPlayerIds = [...new Set([...normalWinnerIds, ...paidCoWinners])];
   const tied = winnerPlayerIds.length > 1;
   const runnerUp = eligible.find((participant) => participant.effectivePower < highestEligiblePower);
