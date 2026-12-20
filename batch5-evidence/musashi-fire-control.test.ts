@@ -75,7 +75,9 @@ it('earth is one live base terrain bonus for equal base Power, before Remote Ope
  expect(terrainBonusAt(m.state,'miyama_town','p1',-1)??0).toBe(0);
  const active=(id:string,def:string)=>{m.state.cards.push(make(id,def,'attack_area'));m.state.abilityRuntime!.cardState[id]={active:true,faceDown:false,playedRound:m.state.round.roundNumber};};
  active('third','card.carda3');expect(terrain()).toBe(2);
- active('remote','basic.preparation');expect(terrain()).toBe(4);
+ active('remote','basic.preparation');expect(terrain()).toBe(2);
+ send({type:'activate_ability',cardInstanceId:'remote',abilityId:'basic.preparation.ranged-operation'});
+ expect(terrain()).toBe(4);
  send({type:'activate_ability',cardInstanceId:'closer',abilityId:'fixture.close-0'});
  expect(m.state.abilityRuntime!.cardState.other?.active).toBe(false);expect(terrain()).toBe(4);
  send({type:'activate_ability',cardInstanceId:'closer',abilityId:'fixture.close-1'});

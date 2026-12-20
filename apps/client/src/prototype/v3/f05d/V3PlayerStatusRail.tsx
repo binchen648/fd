@@ -5,9 +5,9 @@ import { useEffect, useRef, useState } from 'react';
 import {
   filterPublicTokens,
   normalizeProjectedTokens,
+  tokenValue,
 } from '../f05b/f05b-types';
-import { TokenGlyph, tokenStatusText } from '../f05b/V3TokenSystem';
-import { vfxDispatcher } from '../vfx/VfxDispatcher';
+import { TokenGlyph, tokenStatusText, useTokenPopIds } from '../f05b/V3TokenSystem';
 
 /**
  * F05-D Column ③-Top: Fixed-height (30–32px) single-row Player Status Rail.
@@ -33,9 +33,6 @@ export function V3PlayerStatusRail(props: StatusRailProps) {
 
 function StatusRail({ rawTokens, ownerPlayerId, publicOnly, maxVisible = 6, eventView, locationLabels }: StatusRailProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const prevStacksRef = useRef<Map<string, number>>(new Map());
-  const initializedRef = useRef(false);
-  const [popping, setPopping] = useState<ReadonlySet<string>>(new Set());
   const [inspectedTokenId, setInspectedTokenId] = useState<string | null>(null);
   const [overflowOpen, setOverflowOpen] = useState(false);
 
@@ -46,48 +43,7 @@ function StatusRail({ rawTokens, ownerPlayerId, publicOnly, maxVisible = 6, even
   const normalized = normalizeProjectedTokens(rawTokens);
   const projected = publicOnly ? filterPublicTokens(normalized) : normalized;
   const tokens = projected ?? [];
-  const signature = `${ownerPlayerId ?? 'self'}::${tokens.map((tk) => `${tk.id}:${tk.stacks}`).join('|')}`;
-
-  useEffect(() => {
-    const nextMap = new Map<string, number>();
-    const increased: string[] = [];
-    for (const tk of tokens) {
-      nextMap.set(tk.id, tk.stacks);
-      if (initializedRef.current) {
-        const prev = prevStacksRef.current.get(tk.id);
-        const prevCount = prev ?? 0;
-        if (prev === undefined || tk.stacks > prev) increased.push(tk.id);
-        if (tk.stacks !== prevCount && typeof document !== 'undefined') {
-          const el =
-            containerRef.current?.querySelector(`[data-token-id="${tk.id}"]`) ??
-            (ownerPlayerId
-              ? document.querySelector(`[data-vfx-anchor="player:${ownerPlayerId}"]`)
-              : null);
-          const rect = el?.getBoundingClientRect();
-          if (rect && rect.width > 0 && rect.height > 0) {
-            vfxDispatcher.dispatch({
-              kind: 'buff_change',
-              eventId: `rail-buff:${ownerPlayerId ?? 'self'}:${tk.id}:${prevCount}->${tk.stacks}:${Date.now()}`,
-              playerId: ownerPlayerId,
-              tokenId: tk.id,
-              targetRect: { left: rect.left, top: rect.top, width: rect.width, height: rect.height },
-              prevStacks: prevCount,
-              nextStacks: tk.stacks,
-              tone: tk.tone,
-            });
-          }
-        }
-      }
-    }
-    prevStacksRef.current = nextMap;
-    initializedRef.current = true;
-
-    if (increased.length === 0) return undefined;
-    setPopping(new Set(increased));
-    const timer = window.setTimeout(() => setPopping(new Set()), 290);
-    return () => window.clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [signature]);
+  const popping = useTokenPopIds(tokens, ownerPlayerId, containerRef);
 
   function closeInspection() {
     setInspectedTokenId(null);
@@ -143,7 +99,7 @@ function StatusRail({ rawTokens, ownerPlayerId, publicOnly, maxVisible = 6, even
               </button>
             ))}
             {visible.map((tk) => {
-              const tooltip = [tk.labelZh + ' ×' + tk.stacks, tokenStatusText(tk), tk.summaryZh].filter(Boolean).join(' · ');
+              const tooltip = [tk.labelZh + ' ' + tokenValue(tk), tokenStatusText(tk), tk.summaryZh].filter(Boolean).join(' · ');
               const isSelected = inspectedTokenId === tk.id;
               return (
                 <button
@@ -152,7 +108,7 @@ function StatusRail({ rawTokens, ownerPlayerId, publicOnly, maxVisible = 6, even
                   className={[
                     'v3-f05d-rail-chip',
                     `is-${tk.tone}`,
-                    popping.has(tk.id) ? 'is-pop' : '',
+                    popping.get(tk.id),
                     isSelected ? 'is-inspected' : '',
                   ]
                     .filter(Boolean)
@@ -161,7 +117,7 @@ function StatusRail({ rawTokens, ownerPlayerId, publicOnly, maxVisible = 6, even
                   data-token-owner={ownerPlayerId}
                   data-token-tone={tk.tone}
                   title={tooltip}
-                  aria-label={`${tk.labelZh} ${tk.stacks} 层`}
+                  aria-label={`${tk.labelZh} ${tokenValue(tk)}`}
                   aria-expanded={isSelected}
                   onClick={(event) => {
                     triggerRef.current = event.currentTarget;
@@ -172,7 +128,7 @@ function StatusRail({ rawTokens, ownerPlayerId, publicOnly, maxVisible = 6, even
                 >
                   <TokenGlyph iconKey={tk.iconKey} size={11} />
                   <span className="v3-f05d-rail-chip__name">{tk.labelZh}</span>
-                  <span className="v3-f05d-rail-chip__stacks">×{tk.stacks}</span>
+                  <span className="v3-f05d-rail-chip__stacks">{tokenValue(tk)}</span>
                 </button>
               );
             })}
@@ -208,7 +164,7 @@ function StatusRail({ rawTokens, ownerPlayerId, publicOnly, maxVisible = 6, even
                 <span className={`v3-f05d-rail-popover__title is-${inspectedToken.tone}`}>
                   <TokenGlyph iconKey={inspectedToken.iconKey} size={12} />
                   <strong>{inspectedToken.labelZh}</strong>
-                  <small>×{inspectedToken.stacks}</small>
+                  <small>{tokenValue(inspectedToken)}</small>
                 </span>
                 <button
                   type="button"
@@ -248,7 +204,7 @@ function StatusRail({ rawTokens, ownerPlayerId, publicOnly, maxVisible = 6, even
                     <span className="v3-f05d-rail-popover__row-head">
                       <TokenGlyph iconKey={tk.iconKey} size={11} />
                       <strong>{tk.labelZh}</strong>
-                      <span>×{tk.stacks}</span>
+                      <span>{tokenValue(tk)}</span>
                     </span>
                     <span className="v3-f05d-rail-popover__meta">{tokenStatusText(tk)}</span>
                     {tk.summaryZh && <span className="v3-f05d-rail-popover__row-desc">{tk.summaryZh}</span>}

@@ -76,6 +76,7 @@ export interface InspectableCard {
   masterSkillKind?: 'native' | 'ascension';
   allowedPhases?: string[];
   keywords?: string[];
+  printedAttributes?: string[];
   sourceLabel?: string;
   /** Display metadata only; commands remain subject to authoritative legal actions. */
   playKind?: 'attack' | 'support' | 'ability_only';

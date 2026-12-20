@@ -245,13 +245,14 @@ export function projectPlayerActiveEffects(
   // 1. Existing baseline counters, Ruler seals & aggregated round total power
   // ---------------------------------------------------------------------------
   const reaction = reactionCounterValue(s, playerId, 'xiangyu.reaction');
-  if (reaction > 0) {
+  // An empty reserve must not reveal the servant to other seats.
+  if (reaction > 0 || (reaction === 0 && viewerId === playerId && targetPlayer?.servantCardId === 'servant.xiangyu')) {
     push({
       id: 'xiangyu.reaction',
       labelZh: '反应',
       stacks: reaction,
       tone: 'buff',
-      visibility: 'public',
+      visibility: reaction > 0 ? 'public' : 'owner_only',
       cleanup: 'permanent',
       summaryZh: `当前持有 ${reaction} 枚【反应】`,
       iconKey: 'reaction',
@@ -344,6 +345,10 @@ export function projectPlayerActiveEffects(
       if (banquet ? controllerId === playerId || !sourceLoc || !presentInExactField(s,playerId,targetLoc,sourceLoc as LocationId)
         : !matchesScopeSubject(s, subject, controllerId, sourceLoc, playerId, targetLoc)) return;
       if (controllerId !== playerId && hooks.isProtectedFromOpponentEffects(s, playerId, controllerId)) return;
+      // Siren's "all players" means all players at the source card's exact field.
+      if (sourceDefId === 'servant.euryale.skill.sc-euryale-2' && subject === 'all_players' &&
+          scope.location === 'source_location' &&
+          (!sourceLoc || !presentInExactField(s, playerId, targetLoc, sourceLoc as LocationId))) return;
       const desc = describeManaCostAura(sourceDefId, delta, scope);
       push({
         id: desc.id,

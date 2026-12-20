@@ -678,3 +678,22 @@
     padding: 0 4px;
   }
 }
+
+@keyframes v3-token-spend {
+  35% { color: #ffb28e; transform: translateY(2px) scale(.94); text-shadow: 0 0 6px #fc7245; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .v3-f05d-rail-chip.is-pop { animation: v3-f05b-token-pop 280ms ease-out; }
+  [data-token-id].is-decrease > [class$="__stacks"],
+  [data-card-token-id].is-decrease > [class$="__stacks"] {
+    display: inline-block;
+    animation: v3-token-spend 280ms ease-out;
+  }
+}
+[data-motion="off"] .v3-f05d-rail-chip.is-pop,
+[data-motion="off"] .v3-f05b-token-chip.is-pop,
+[data-motion="off"] .v3-f05b-card-token-badge.is-pop,
+[data-motion="off"] .is-decrease > [class$="__stacks"] { animation: none; }
+
+.v3-f05d-skill-card .v3-f05b-card-token-corner { bottom: 24%; pointer-events: none; }
+.v3-f05d-skill-card .v3-f05b-card-token-badge { max-width: 100%; background: #101d31f5; }

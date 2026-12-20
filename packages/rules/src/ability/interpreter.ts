@@ -22194,11 +22194,26 @@ function indiaJudgmentDecision(s:GameState,id:string):PendingDecision|undefined 
   return options.length?{id,controllerId:st.controllerId,context:context(s,source.instanceId,INDIA_JUDGMENT_ABILITY),
     target:{id:indiaJudgmentTarget,type:'choice',options,count:{min:1,max:1}},min:1,max:1,candidates:options.map(o=>o.id),remainingEffects:[]}:undefined;
 }
+// Only a judgment already eligible at preparation entry may wait behind another window.
+// Save the receipt with the round's usage ledger so a restored choice resumes exactly once.
+const deferredIndiaJudgment = 'india-judgment:deferred';
 function offerIndiaJudgment(s:GameState):void {
   const r=runtime(s);
-  if(r.pendingDecision||r.responseWindows.length||r.hostRequests.length)return;
   const d=indiaJudgmentDecision(s,'');
-  if(d)r.pendingDecision={...d,id:nextId(s,'india-judgment')};
+  if(!d)return;
+  if(r.pendingDecision||r.responseWindows.length||r.hostRequests.length){
+    r.abilityUsage[deferredIndiaJudgment]=s.round.roundNumber;
+    return;
+  }
+  r.pendingDecision={...d,id:nextId(s,'india-judgment')};
+}
+
+function resumeIndiaJudgment(s:GameState):void {
+  const r=runtime(s);
+  if(r.abilityUsage[deferredIndiaJudgment]!==s.round.roundNumber ||
+      r.pendingDecision || r.responseWindows.length || r.hostRequests.length)return;
+  delete r.abilityUsage[deferredIndiaJudgment];
+  offerIndiaJudgment(s);
 }
 function indiaSource(s:GameState,ctx:EffectContext,force=false):boolean {
   const st=currentIndiaCycle(s);
@@ -22439,7 +22454,12 @@ function processEventWithinDispatch(s: GameState, event: AbilityEvent, openingUp
     const hasPendingQueue = Boolean(r.pendingBattleTerminalEvent || r.pendingPostBattleEvents?.length);
     const verified = entries.some(entry => entry.directive === EACH_VERIFIED_WIN_SEAL && entry.round === s.round.roundNumber)
       ? (hasPendingQueue ? verifiedSealBattle(s, event) : undefined) : undefined;
-    const directBattleKey = !hasPendingQueue ? (event.battleId ?? event.id) : undefined;
+    // Native results use <battleId>:result. Older direct deliveries can omit battleId.
+    // Keep their identity compatible with already-recorded native battle IDs; other result IDs stay opaque.
+    const directResultKey = !hasPendingQueue && !event.battleId && typeof event.resultId === 'string'
+      ? (/^battle-phase:[0-9]+:battle:[^:]+:[0-9]+:result$/.test(event.resultId) ? event.resultId.slice(0, -':result'.length) : event.resultId)
+      : undefined;
+    const directBattleKey = !hasPendingQueue ? (event.battleId ?? directResultKey ?? event.id) : undefined;
     const directWinners = !hasPendingQueue && Array.isArray(event.battleResult.winners) ? event.battleResult.winners : undefined;
     for (const entry of entries) {
       if (entry.directive === EACH_VERIFIED_WIN_SEAL) {
@@ -26434,6 +26454,7 @@ export function dispatchAbilityCommand(s: GameState, playerId: string, command: 
     pruneInvalidWitchEventBoosts(copy);
     drainAmorEliminations(copy);
     drainAliceTeslaPlayChoices(copy);
+    if (copy.round.roundNumber === 11 && phase(copy) === 'preparation') resumeIndiaJudgment(copy);
     runtime(copy).revision++;
     Object.assign(s, copy);
     copyOpponentCloseToOneServerAuthority(copy, s);

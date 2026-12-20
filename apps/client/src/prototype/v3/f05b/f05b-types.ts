@@ -115,11 +115,29 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
 }
 
+const echoPrefix = 'mark.baobhan.echo.';
+const streakId = 'mark.artoria_alt.consecutive_play';
+const counters = new Set(['xiangyu.reaction', 'muramasa.tameshigiri_power', 'ruler.seal', 'akiha.bloodlust', 'fujino.pain', 'peperoncino.india.size']);
+
+function priority({id}: ProjectedPlayerToken) {
+  return Number(counters.has(id) || id.startsWith('mark.') || id.startsWith('fujino.injury.'));
+}
+
+export function tokenValue({id, stacks}: ProjectedPlayerToken) {
+  if (id.startsWith(echoPrefix)) return '威 ' + stacks;
+  if (id === streakId + '.next') return ''; // The projected label already states the forecast.
+  if (id === streakId) return stacks + ' 回合';
+  return '×' + stacks;
+}
+
 function parseSingleToken(raw: unknown): ProjectedPlayerToken | null {
   if (!isRecord(raw)) return null;
   if (typeof raw.id !== 'string' || raw.id.length === 0) return null;
   if (typeof raw.labelZh !== 'string' || raw.labelZh.length === 0) return null;
-  if (typeof raw.stacks !== 'number' || !Number.isFinite(raw.stacks) || raw.stacks < 1) return null;
+  const echo = raw.id.startsWith(echoPrefix);
+  const emptyReaction = raw.id === 'xiangyu.reaction' && raw.visibility === 'owner_only' && raw.stacks === 0;
+  if (typeof raw.stacks !== 'number' || !Number.isFinite(raw.stacks)) return null;
+  if (!echo && !emptyReaction && raw.stacks < 1) return null;
   if (typeof raw.tone !== 'string' || !TOKEN_TONE_SET.has(raw.tone)) return null;
   if (typeof raw.visibility !== 'string' || !TOKEN_VISIBILITY_SET.has(raw.visibility)) return null;
   if (typeof raw.cleanup !== 'string' || !TOKEN_CLEANUP_SET.has(raw.cleanup)) return null;
@@ -134,8 +152,8 @@ function parseSingleToken(raw: unknown): ProjectedPlayerToken | null {
 
   return {
     id: raw.id,
-    labelZh: effectText(raw.labelZh, raw.tone === 'buff' ? '增益' : raw.tone === 'debuff' ? '减益' : '状态'),
-    stacks: Math.floor(raw.stacks),
+    labelZh: echo ? '分身' : raw.id === streakId ? '连打' : effectText(raw.labelZh, raw.tone === 'buff' ? '增益' : raw.tone === 'debuff' ? '减益' : '状态'),
+    stacks: echo ? raw.stacks : Math.floor(raw.stacks),
     tone: raw.tone as TokenTone,
     visibility: raw.visibility as TokenVisibility,
     cleanup: raw.cleanup as TokenCleanup,
@@ -159,7 +177,7 @@ export function normalizeProjectedTokens(raw: unknown): ProjectedPlayerToken[] |
     seen.add(token.id);
     parsed.push(token);
   }
-  return parsed;
+  return parsed.sort((a, b) => priority(b) - priority(a));
 }
 
 /**
