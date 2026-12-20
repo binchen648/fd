@@ -23,6 +23,7 @@ import { WITCH_EVENT_UPGRADE, witchEventUseKey, witchPaidPowerSpec, isWitchLegac
 import { ATTACK_ENTRY_RECEIPT_PREFIX, recordAttackEntry } from './attack-entry-facts';
 import { settleTerrainUpkeep } from './unclaimed-terrain-upkeep-capability';
 import { acceptsTimedRetentionAbility, hasTimedAttackRetention, installTimedAttackRetention, timedAttackRetentionCandidates, TIMED_RETENTION_EFFECT, TIMED_RETENTION_TARGET, IRISVIEL_MAGIC_ATTACK_EFFECT, KAYNETH_RETAIN_ATTACK } from './timed-attack-retention';
+import { acceptsMaiyaDessert, MAIYA_DESSERT_EFFECT, MAIYA_SUPPORT_SHOT, maiyaDessertCandidates, trustedMaiyaDessert } from './maiya-ascension';
 import { isKiritsuguAscensionCardCreationShape, isKiritsuguAscensionStockAbility, trustedKiritsuguAscensionStock, KIRITSUGU_ASCENSION_ABILITY, KIRITSUGU_ORIGIN_BULLET } from './kiritsugu-ascension';
 import { fixedResourceCostTypes, fixedResourceCosts, hasFixedResourceCosts, resourceCostReceipt, type FixedResourceCost } from './fixed-resource-costs';
 import { ALICE_TAX, ALICE_LOSS, ALICE_DEPLOY, ALICE_MIRROR, ALICE_DEPLOY_EFFECT, ALICE_MIRROR_EFFECT, ALICE_SACRIFICE, ALICE_SACRIFICE_EFFECT, ALICE_SHARED_EFFECT, ALICE_TERRAIN_EFFECT, aliceAscensionSource, alicePhantom, aliceLossRoundKey, aliceNativeSource, presentInExactField } from './alice-play-and-loss';
@@ -91,6 +92,7 @@ import { CARMILLA_VAMPIRISM_MANA_FACT } from './carmilla-deployment-choice';
 import { canUseCommanderResidue, commanderResidueUsedKey, hasCommanderResidue, isCommanderResidueId } from './commander-combat-residue';
 import { ORTLINDE_ACTION, hasActivatedOrtlindeMana, isOrtlindeManaAbility, isOrtlindeManaSource } from './ortlinde-action-mana';
 import { THRUD, THRUD_CLOSE_IDS, THRUD_TERMINAL, isThrudTerminalAbility } from './thrud-terminal-close';
+import { SHINJI_GRAIL_ABILITY, settleShinjiGrailActivation } from './shinji-grail-core';
 import {MASTER_ASCENSION_UNLOCK_EFFECT,canExecuteMasterAscensionUnlock,grantMasterAscension,isAcceptedMasterAscensionUnlockAbility} from './master-ascension-unlock-capability';
 import {SAKURA_BLACK_MUD_ABILITY, SAKURA_MASTER, hasSakuraCorruptedChalice, sakuraRankEndActivations, validSakuraBlackMud,
   SAKURA_CORROSION_ABILITY, SAKURA_CORROSION_CHOICE, sakuraCorrosionCandidates, sakuraCorrosionUseKey} from './sakura-master';
@@ -7974,6 +7976,11 @@ function collectLegalActions(s: GameState, playerId: string): LegalAction[] {
       cardInstanceId:c.cardInstanceId,abilityId:c.abilityId}));
     return window.opens===ANGEL_GRANT&&options.length?options:[...options,{type:'decline_this_window',windowId:window.id}];
   }
+  if(window&&isKaynethVolumenDrawWindow(window)) return window.controllerId!==playerId?[]:[
+    ...(validKaynethVolumenWindow(s,window,true,kaynethCurrentOpeningCursor(s))?[{type:'resolve_response' as const,windowId:window.id,
+      cardInstanceId:window.choices[0]!.cardInstanceId,abilityId:KAYNETH_VOLUMEN_DRAW}]:[]),
+    {type:'decline_this_window',windowId:window.id},
+  ];
   if(window?.opens===BLUE_MAGIC_REWARD) return window.controllerId!==playerId?[]:[
     ...(blueMagicWindowValid(s,window,true)?[{type:'resolve_response' as const,windowId:window.id,
       cardInstanceId:window.choices[0]!.cardInstanceId,abilityId:BLUE_MAGIC_REWARD}]:[]),
@@ -8724,7 +8731,7 @@ export function discardRevealedOkitaBattleWeakness(s:GameState,id:string,playerI
   const c=s.cards.find(x=>x.instanceId===id);
   if (c?.ownerPlayerId===playerId && c.controllerPlayerId===playerId && isOkitaWeaknessInHand(s,c)) moveCard(s,id,'discard');
 }
-function moveCard(s: GameState, id: string, zone: string, origin?: { sourceCardId: string; abilityId: string }): number {
+function moveCard(s: GameState, id: string, zone: string, origin?: { sourceCardId: string; abilityId: string; preservePrivateExile?: true }): number {
   const physical=card(s,id);
   if(physical.zone==='attack_area'&&zone!=='attack_area'){dropWitchEventBoost(s,{attack:id});removeCoreRetention(s,physical);}
   if (akashaTemporary(s,physical) && ['field','attack_area'].includes(physical.zone) && !['field','attack_area'].includes(zone))
@@ -8741,7 +8748,10 @@ function moveCard(s: GameState, id: string, zone: string, origin?: { sourceCardI
     delete runtime(s).logicalDayCounterArms![id];
   if (!['hand', 'deck', 'discard', 'field', 'skill', 'attack_area', 'removed_from_game', 'looked_cards'].includes(zone)) reject('unsupported', 'Unmapped destination zone');
   const c = card(s, id); const fromZone = c.zone; const prevVisibility = c.visibility; const moved = fromZone === zone ? 0 : 1; const enteredSkillZone = moved === 1 && zone === 'skill'; c.zone = zone;
-  c.visibility = zone === 'field' || zone === 'attack_area' || zone === 'removed_from_game' ? { scope: 'public' } : { scope: 'owner_only', ownerPlayerId: c.ownerPlayerId };
+  const privateExile = origin?.preservePrivateExile && zone === 'removed_from_game' &&
+    (fromZone === 'hand' || fromZone === 'deck') && prevVisibility.scope !== 'public';
+  c.visibility = !privateExile && (zone === 'field' || zone === 'attack_area' || zone === 'removed_from_game')
+    ? { scope: 'public' } : { scope: 'owner_only', ownerPlayerId: c.ownerPlayerId };
   if (!['field', 'attack_area'].includes(zone)) {
     if (runtime(s).cardState[id]) { runtime(s).cardState[id]!.active = false; delete runtime(s).cardState[id]!.boardLocationId; }
     clearTransientCardTransformState(s, id);
@@ -10770,6 +10780,24 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       r.events.push({type:'source_card_revealed',playerId:p.id,sourceCardId:ascension.instanceId,abilityId:a.id,triggerEventId:ctx.event.id});
       return;
     }
+    case MAIYA_DESSERT_EFFECT: {
+      if (Object.keys(effect).length !== 1 || !trustedMaiyaDessert(s,ctx,a))
+        reject('invalid_event','Dessert Fanatic requires the native ascension unlock');
+      let removed = 0;
+      for (const candidate of maiyaDessertCandidates(s,p.id)) {
+        if (moveCard(s,candidate.instanceId,'removed_from_game',{
+          sourceCardId:ctx.sourceCardId,abilityId:ctx.abilityId,preservePrivateExile:true,
+        }) && candidate.zone === 'removed_from_game') removed++;
+      }
+      if (removed) {
+        const gain=grantMana(s,p.id,2*removed,{source:'generic',sourceCardId:ctx.sourceCardId});
+        if (gain.actualAmount) notifyManaAdjusted(s,p.id,gain.before,gain.after,{
+          controllerId:p.id,sourceCardId:ctx.sourceCardId,abilityId:ctx.abilityId,
+        });
+      }
+      resolveEffectMutable(s,ctx,{type:'create_card',cardId:MAIYA_SUPPORT_SHOT,to:{zone:'skill'}});
+      return;
+    }
     case MASTER_ASCENSION_UNLOCK_EFFECT: {
       if(!canExecuteMasterAscensionUnlock(s,ctx,a))reject('invalid_source','Master ascension unavailable');
       const source=card(s,ctx.sourceCardId);source.visibility={scope:'public'};
@@ -10795,6 +10823,8 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       if(positionPassive)revealPositionCapabilitySource(s,context(s,granted,positionPassive.id));
       const kiritsuguStock = ascensionDef?.abilities.find(entry => isKiritsuguAscensionStockAbility(entry, ascensionDef, r.pack.cards[KIRITSUGU_ORIGIN_BULLET]));
       if (kiritsuguStock) revealPositionCapabilitySource(s,context(s,granted,kiritsuguStock.id));
+      const maiyaDessert = ascensionDef?.abilities.find(entry => acceptsMaiyaDessert(ascensionDef.id,entry));
+      if (maiyaDessert) revealPositionCapabilitySource(s,context(s,granted,maiyaDessert.id));
       processEvent(s,{id:nextId(s,'master-ascension-unlocked'),type:'after_master_ascension_unlocked',playerId:p.id,sourceCardId:granted});
       if(p.masterCardId===SIEG_MASTER)revealSiegSynchronization(s,p.id);
       return;
@@ -16260,7 +16290,7 @@ function stageBattleCloseDrawPlayLuckChoice(s: GameState, tx: PendingBattleClose
     } };
 }
 function stageNextBattleCloseDrawPlayCloseChoice(s: GameState): void {
-  const r = runtime(s); const tx = r.pendingBattleCloseDrawPlayTransaction; if (!tx || r.pendingDecision) return;
+  const r = runtime(s); const tx = r.pendingBattleCloseDrawPlayTransaction; if (!tx || r.pendingDecision || r.responseWindows.some(isKaynethVolumenDrawWindow)) return;
   while (tx.closeIndex < tx.opponentIds.length) {
     const opponentId = tx.opponentIds[tx.closeIndex]!; const candidates = battleCloseDrawPlayCloseCandidateIds(s, opponentId, tx.controllerId);
     if (candidates.length === 0) { tx.closeIndex++; continue; }
@@ -17868,6 +17898,7 @@ function executeResolutionEffects(s: GameState, ctx: EffectContext, effects: Rul
     observeFouTypedSkillReturns(s,result.nextState,result.results);
     Object.assign(s, result.nextState);
     runtime(s).events.push(...result.emittedEvents);
+    offerKaynethDataflowDraws(s,result.emittedEvents);
     for (const envelope of result.results) {
       runtime(s).events.push({
         type: 'effect_resolved',
@@ -17953,13 +17984,13 @@ function acceptedRecycleProvider(s: GameState, controllerId: string): { sourceCa
   if (found.length > 1) reject('resolution_failed', 'Conflicting automatic recycle providers');
   return found[0];
 }
-export function drawOpeningCardsWithRecycleChoice(s: GameState, playerId: string, count: number, onDraw?: (id: string) => void): boolean | undefined {
+export function drawOpeningCardsWithRecycleChoice(s: GameState, playerId: string, count: number, onDraw?: (id: string) => void, openingCursor?:number): boolean | undefined {
   const provider = acceptedRecycleProvider(s, playerId);
   const listener = provider ? undefined : fullRecycleListener(s,playerId);
   if (!provider && !listener) return undefined;
   const draw = provider ? context(s, provider.sourceCardId, provider.ability.id)
     : context(s,listener!.instanceId,definition(s,listener!.instanceId)!.abilities.find(isFullDiscardRecyclePowerAbility)!.id);
-  const suspended = drawCardsWithAutomaticRecycle(s, draw, count, [], onDraw);
+  const suspended = drawCardsWithAutomaticRecycle(s, draw, count, [], onDraw,playerId,openingCursor);
   if (suspended) runtime(s).revision++;
   return suspended;
 }
@@ -18205,10 +18236,91 @@ function drawDanSupplyReplacement(s: GameState,ctx: EffectContext): void {
   });
 }
 
+const KAYNETH_FLUID='master.kayneth.skill.ascension';
+const KAYNETH_VOLUMEN_DRAW='kayneth.ascension.reveal-volumen';
+const KAYNETH_VOLUMEN_WINDOW='kayneth_volumen_servant_draw';
+const kaynethVolumenDefinitions = new Set([
+  'master.kayneth.deck.volumen-hydrargyrum','master.kayneth.deck.volumen-hydrargyrum-alt',
+  'master.kayneth.deck.volumen-hydrargyrum-zero',
+]);
+
+function kaynethFluidSource(s:GameState,owner:string) {
+  if(!s.players.some(p=>p.id===owner&&p.status==='active'&&p.masterCardId==='master.kayneth'))return;
+  return s.cards.find(c=>c.definitionId===KAYNETH_FLUID&&c.ownerPlayerId===owner&&c.controllerPlayerId===owner&&
+    !!c.generatedBy&&c.instanceId==='master-ascension:'+owner+':'+KAYNETH_FLUID&&
+    definition(s,c.instanceId)?.abilities.some(a=>a.id===KAYNETH_VOLUMEN_DRAW&&a.execution.mode==='automatic'&&
+      a.activation.trigger===KAYNETH_VOLUMEN_WINDOW&&a.effects[0]?.type==='kayneth_reveal_drawn_volumen_and_draw'));
+}
+
+function kaynethVolumenInHand(s:GameState, owner:string, id:string) {
+  return s.cards.find(c=>c.instanceId===id&&c.ownerPlayerId===owner&&c.controllerPlayerId===owner&&c.zone==='hand'&&
+    kaynethVolumenDefinitions.has(c.definitionId));
+}
+
+export function kaynethCurrentOpeningCursor(s:GameState):number|undefined {
+  const cursor=(s as GameState & {modeState?:{roundOpening?:{drawCursor?:number}}}).modeState?.roundOpening?.drawCursor;
+  return s.round.activePhase==='round_start'&&cursor!==undefined&&Number.isSafeInteger(cursor)&&cursor>0?cursor:undefined;
+}
+
+export function isKaynethVolumenDrawWindow(w:ResponseWindow):boolean {
+  return w.opens===KAYNETH_VOLUMEN_WINDOW||w.event.type===KAYNETH_VOLUMEN_WINDOW||
+    w.choices.some(c=>c.abilityId===KAYNETH_VOLUMEN_DRAW);
+}
+
+// Record only a completed, real servant-deck draw that delivered the owned card
+// to hand. Searches and helpers that route the card directly to another zone
+// never reach this admission point as completed draws into hand.
+export function offerKaynethVolumenDraw(s:GameState,owner:string,id:string,openingCursor?:number):boolean {
+  const drawn=kaynethVolumenInHand(s,owner,id);
+  if(!drawn)return false;
+  const source=kaynethFluidSource(s,owner);
+  if(!source||source.zone!=='skill'||!isActiveAbilitySource(s,source.instanceId)||runtime(s).preventEffects)return false;
+  const r=runtime(s), eventId=KAYNETH_VOLUMEN_WINDOW+':'+s.round.roundNumber+':'+r.events.length;
+  const event:AbilityEvent={id:eventId,type:KAYNETH_VOLUMEN_WINDOW,playerId:owner,sourceCardId:id};
+  r.events.push({type:KAYNETH_VOLUMEN_WINDOW,playerId:owner,visibility:owner,cardInstanceId:id,sourceCardId:source.instanceId,
+    abilityId:KAYNETH_VOLUMEN_DRAW,triggerEventId:eventId,fromZone:'deck',toZone:'hand',
+    ...(openingCursor!==undefined?{details:{openingCursor:String(openingCursor)}}:{})});
+  r.responseWindows.push({id:eventId,kind:'response',opens:KAYNETH_VOLUMEN_WINDOW,controllerId:owner,
+    choices:[{cardInstanceId:source.instanceId,abilityId:KAYNETH_VOLUMEN_DRAW,controllerId:owner}],
+    event,passBehavior:'decline_this_window',order:'turn_order'});
+  return true;
+}
+
+export function validKaynethVolumenWindow(s:GameState,w:ResponseWindow,requireActive=false,openingCursor?:number):boolean {
+  const owner=w.controllerId, event=w.event, r=runtime(s);
+  const matched=/^kayneth_volumen_servant_draw:([1-9][0-9]*):(0|[1-9][0-9]*)$/.exec(w.id);
+  if(!matched||Number(matched[1])!==s.round.roundNumber||!Number.isSafeInteger(Number(matched[2]))||
+    !event.sourceCardId||!kaynethVolumenInHand(s,owner,event.sourceCardId))return false;
+  if(openingCursor!==undefined){
+    const first=s.round.startingSeat;
+    if(first===undefined)return false;
+    const order=s.players.filter(p=>p.status==='active').sort((a,b)=>
+      Number(a.seat<first)-Number(b.seat<first)||a.seat-b.seat);
+    if(order[Math.floor((openingCursor-1)/2)]?.id!==owner)return false;
+  }
+  const source=kaynethFluidSource(s,owner);
+  if(!source)return false;
+  const receipt=r.events[Number(matched[2])];
+  return exactRestoreValue(w,{id:w.id,kind:'response',opens:KAYNETH_VOLUMEN_WINDOW,controllerId:owner,
+    choices:[{cardInstanceId:source.instanceId,abilityId:KAYNETH_VOLUMEN_DRAW,controllerId:owner}],
+    event:{id:w.id,type:KAYNETH_VOLUMEN_WINDOW,playerId:owner,sourceCardId:event.sourceCardId},
+    passBehavior:'decline_this_window',order:'turn_order'})&&
+    exactRestoreValue(receipt,{type:KAYNETH_VOLUMEN_WINDOW,playerId:owner,visibility:owner,cardInstanceId:event.sourceCardId,
+      sourceCardId:source.instanceId,abilityId:KAYNETH_VOLUMEN_DRAW,triggerEventId:w.id,fromZone:'deck',toZone:'hand',
+      ...(openingCursor!==undefined?{details:{openingCursor:String(openingCursor)}}:{})})&&
+    (!requireActive||(source.zone==='skill'&&isActiveAbilitySource(s,source.instanceId)&&!r.preventEffects));
+}
+
+function offerKaynethDataflowDraws(s:GameState,events:readonly SafeEvent[]):void {
+  for(const e of events)if(e.type==='visual_deck_draw_committed'&&e.playerId&&e.visibility===e.playerId&&e.cardInstanceId)
+    offerKaynethVolumenDraw(s,e.playerId,e.cardInstanceId);
+}
+
 function drawCardsWithAutomaticRecycle(
   s: GameState, ctx: EffectContext, count: number, remainingEffects: RuleNode[],
   onDraw?: (cardInstanceId: string) => void,
   drawingPlayerId = ctx.controllerId,
+  openingCursor?: number,
 ): boolean {
   if (!Number.isSafeInteger(count) || count < 0) reject('invalid_count','Invalid draw count');
   if (timedResourceSuppressed(s,'normal_card_draw',drawingPlayerId) ||
@@ -18226,6 +18338,7 @@ function drawCardsWithAutomaticRecycle(
     moveCard(s, top.instanceId, 'hand');
     runtime(s).events.push({ type: 'visual_deck_draw_committed', playerId: drawingPlayerId, visibility: drawingPlayerId, cardInstanceId: top.instanceId, sourceCardId: ctx.sourceCardId, abilityId: ctx.abilityId });
     onDraw?.(top.instanceId);
+    offerKaynethVolumenDraw(s,drawingPlayerId,top.instanceId,openingCursor);
   }
   return false;
 }
@@ -21899,6 +22012,19 @@ function processEventWithinDispatch(s: GameState, event: AbilityEvent, openingUp
     r.abilityUsage[key]=1;
   }
   appendProcessedKey(r.processedEvents, event.id);
+  if (event.type === 'round_end' || event.type === 'after_master_ascension_unlocked') {
+    settleShinjiGrailActivation(s, event, {
+      reveal: source => revealPositionCapabilitySource(s,
+        context(s, source.instanceId, SHINJI_GRAIL_ABILITY, event)),
+      removeBook: (source, book) => {
+        const visibility = book.visibility;
+        moveCard(s, book.instanceId, 'removed_from_game',
+          { sourceCardId: source.instanceId, abilityId: SHINJI_GRAIL_ABILITY });
+        book.visibility = visibility;
+      },
+      creditVp: input => commitObservedAbilityVictoryPoints(s, input),
+    });
+  }
   if(event.type==='after_controller_wins_battle'){offerBlueMagicRewards(s,event);offerNeutralWinnerActions(s,event);}
   if(event.type==='after_battle_result_determined'){expireCoreRetentionAfterBattle(s,event);settleIdleRestBattleMana(s,event);}
   applyIndiaCycleEvent(s,event);
@@ -24361,7 +24487,7 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
                 if (!restrictedEntry.allowedCardIds.includes(drawnId)) restrictedEntry.allowedCardIds.push(drawnId);
               }
               : undefined;
-            if (!drawCardsWithAutomaticRecycle(s, d.context, meta.remainingDraws, d.remainingEffects, restrictedDrawCallback, meta.controllerId)) {
+            if (!drawCardsWithAutomaticRecycle(s, d.context, meta.remainingDraws, d.remainingEffects, restrictedDrawCallback, meta.controllerId, kaynethCurrentOpeningCursor(s))) {
               const isOpeningDraw = d.context.sourceCardId === meta.sourceCardInstanceId && d.context.abilityId === meta.abilityId;
               if (d.remainingEffects.length) {
                 executeEffects(s, d.context, d.remainingEffects);
@@ -24995,6 +25121,14 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
         const pending=sakuraCorrosionDecision(s,context(s,command.cardInstanceId,command.abilityId,w.event),nextId(s,'sakura-corrosion'));
         if(!pending)reject('illegal_response','Corrosion is not available for this elimination');
         r.responseWindows.shift();r.pendingDecision=pending;
+        break;
+      }
+      if(command.abilityId===KAYNETH_VOLUMEN_DRAW){
+        const cursor=kaynethCurrentOpeningCursor(s);
+        if(!validKaynethVolumenWindow(s,w,true,cursor))reject('illegal_response','Fluid Mechanics draw is no longer available');
+        r.responseWindows.shift();
+        recordCardExposure(s,w.event.sourceCardId!,'public',[],true);
+        drawCardsWithAutomaticRecycle(s,context(s,command.cardInstanceId,KAYNETH_VOLUMEN_DRAW),1,[],undefined,playerId,cursor);
         break;
       }
       if(command.abilityId===BLUE_MAGIC_REWARD){

@@ -1,3 +1,4 @@
+import { applyShinjiGrailVpGain } from './ability/shinji-grail-core';
 import { projectPublicBattleSubtotals } from './projection/battle-power-subtotals';
 import { committedEffectDefeat, committedResourceEffect, committedRoundPowerEffect } from './projection/committed-resource-effect';
 import { automaticAbilityReceipts, automaticEventReceipts, automaticReceipt, automaticResource, projectAutomaticFacts, sionTrainingExperienceReceipts,
@@ -75,6 +76,7 @@ import {
   completePlayerActionTurn,
   getLegalActions,
   isCanonicalGenericPendingDecisionForRestore, validSionAetherForRestore, resumeSionOpeningTraining,
+  offerKaynethVolumenDraw, isKaynethVolumenDrawWindow, validKaynethVolumenWindow, kaynethCurrentOpeningCursor,
   sionMoonRestartPlan, advanceSionMoonRestart, validSionMoonRestartForRestore, validSionClassExTrainingForRestore,
   isCanonicalBattleStartQueueForRestore,
   isCanonicalCurseGuardResume,
@@ -2259,10 +2261,14 @@ function isRestoreGameState(value: unknown, packKind: MatchSessionRestorePackKin
           placement.publicRevealId?.startsWith('public-event-reveal:' + round.roundNumber + '-') &&
           restoredState.abilityRuntime?.processedEvents.includes(placement.publicRevealId))) return false;
       }
-    } else if (!isRestoreSafeInteger(opening.drawCursor, 1) ||
-        Number(opening.drawCursor) > restoredState.players.filter(player => player.status === 'active').length * 2 ||
-        opening.nextEvent !== 0 || reveal ||
-        restoredState.abilityRuntime?.pendingDecision?.interaction?.kind !== 'automatic_recycle_keep_v1') return false;
+    } else {
+      const cursor=Number(opening.drawCursor);
+      if(!isRestoreSafeInteger(opening.drawCursor,1)||
+        cursor>restoredState.players.filter(p=>p.status==='active').length*2||opening.nextEvent!==0||reveal)return false;
+      const drawWindow=restoredState.abilityRuntime?.responseWindows.some(w=>isKaynethVolumenDrawWindow(w)&&
+        validKaynethVolumenWindow(restoredState,w,false,cursor));
+      if(!drawWindow&&restoredState.abilityRuntime?.pendingDecision?.interaction?.kind!=='automatic_recycle_keep_v1')return false;
+    }
   }
   if (reveal !== undefined) {
     if (!isRestoreRecord(reveal) || reveal.round !== restoredState.round.roundNumber ||
@@ -2284,6 +2290,9 @@ function isRestoreGameState(value: unknown, packKind: MatchSessionRestorePackKin
         window.event.revealedId !== reveal.originalId || window.event.revealedKind !== reveal.kind ||
         !window.choices.some(choice => choice.cardInstanceId === reveal.sourceId && choice.abilityId === CHALDEAS_SWAP)) return false;
   }
+  const volumenWindows=restoredState.abilityRuntime?.responseWindows.filter(isKaynethVolumenDrawWindow)??[];
+  if(new Set(volumenWindows.map(w=>w.id)).size!==volumenWindows.length||
+      volumenWindows.some(w=>!validKaynethVolumenWindow(restoredState,w,false,kaynethCurrentOpeningCursor(restoredState))))return false;
   if (!isDeferredAbilityRuntimeProvenanceValidForRestore(restoredState) || !isCanonicalBattleStartQueueForRestore(restoredState) || !validSionAetherForRestore(restoredState)) return false;
   if (!isCanonicalCurseGuardResume(restoredState) || !isCanonicalCurseGuardPlayQueue(restoredState) ||
       !isCanonicalCurseGuardParentContinuation(restoredState)) return false;
@@ -3602,6 +3611,12 @@ export class MatchSession {
     }
     if (command.type === 'deploy_player') return this.dispatchDeployPlayer(playerId, command.locationId as LocationId, command.terrainBid);
     const openingDeckReplacement = pendingMandatoryOpeningChoice(this.state);
+    const openingCursor=kaynethCurrentOpeningCursor(this.state);
+    const openingVolumen=openingCursor!==undefined&&!!this.state.abilityRuntime?.responseWindows.some(w=>
+      isKaynethVolumenDrawWindow(w)&&validKaynethVolumenWindow(this.state,w,false,openingCursor));
+    const openingVolumenRecycle=openingCursor!==undefined&&
+      this.state.abilityRuntime?.pendingDecision?.context.abilityId==='kayneth.ascension.reveal-volumen'&&
+      this.state.abilityRuntime.pendingDecision.interaction?.kind==='automatic_recycle_keep_v1';
     const owningDecision = this.state.abilityRuntime?.pendingDecision;
     const primaryAliceChoice = command.type === 'choose_target' && owningDecision?.target.id === 'alice_primary_battlefield';
     const privateFieldSelection = command.type === 'choose_target' && (primaryAliceChoice || isPrivateTableFieldChoice(owningDecision));
@@ -3779,7 +3794,7 @@ export class MatchSession {
       }
     }
     this.consumeAppliedDirectives();
-    if (result.ok && (resolvingReveal || openingDeckReplacement || respondingToEventChallenge) && !this.hasPendingInteraction(this.state)) {
+    if (result.ok && (resolvingReveal || openingDeckReplacement || openingVolumen || openingVolumenRecycle || respondingToEventChallenge) && !this.hasPendingInteraction(this.state)) {
       if (this.state.round.activePhase === 'round_start') this.startRound(this.state.round.roundNumber, this.state, this.state.round.startingSeat);
       if (this.state.round.activePhase === 'action' && (resolvingReveal || modeStateOf(this.state).challengeOpeningResume === true)) {
         delete modeStateOf(this.state).challengeOpeningResume;
@@ -3798,7 +3813,7 @@ export class MatchSession {
         this.ensureFinalScoring();
       } else this.checkpoint(`${playerId}:${command.type}`);
     }
-    return { ...result, events:this.withoutPrivateVisualReceipts(result.events), view: Boolean(chainOutcome) || moonRestart || sionMoonRestartPlan(this.state) || resolvingReveal || openingDeckReplacement || respondingToEventChallenge || golemCloseChoice || primaryAliceChoice || tezcatOptIn ? this.projectAbilityView(playerId) : this.projectSessionView(result.view) };
+    return { ...result, events:this.withoutPrivateVisualReceipts(result.events), view: Boolean(chainOutcome) || moonRestart || sionMoonRestartPlan(this.state) || resolvingReveal || openingDeckReplacement || openingVolumen || openingVolumenRecycle || respondingToEventChallenge || golemCloseChoice || primaryAliceChoice || tezcatOptIn ? this.projectAbilityView(playerId) : this.projectSessionView(result.view) };
   }
 
   dispatchPlayerCommand(playerId: string, command: AbilityCommand): DispatchResult {
@@ -6624,11 +6639,12 @@ export class MatchSession {
     const drawCount = Math.max(0, limit - handCount);
     if (!drawCount) return false;
     const drawnIds: string[] = [];
-    const recycle = drawOpeningCardsWithRecycleChoice(targetState, playerId, drawCount, id => drawnIds.push(id));
+    const openingCursor=kaynethCurrentOpeningCursor(targetState);
+    const recycle = drawOpeningCardsWithRecycleChoice(targetState, playerId, drawCount, id => drawnIds.push(id),openingCursor);
     if (recycle !== undefined) {
 
       if (drawnIds.length) this.recordOpeningDraw(targetState,playerId,drawnIds,limit);
-      return recycle;
+      return recycle||this.hasPendingInteraction(targetState);
     }
     const deck = targetState.cards.filter((card) => card.ownerPlayerId === playerId && card.zone === 'deck');
     const drawn = deck.slice(0, drawCount);
@@ -6654,7 +6670,9 @@ export class MatchSession {
       this.emitDeckDrawVisual(playerId, card.instanceId);
     }
     this.recordOpeningDraw(targetState,playerId,drawn.map(card=>card.instanceId),limit);
-    return false;
+    let paused=false;
+    for(const c of drawn)if(offerKaynethVolumenDraw(targetState,playerId,c.instanceId,openingCursor))paused=true;
+    return paused;
   }
 
   private recordOpeningDraw(state:GameState,playerId:string,drawn:readonly string[],limit:number):void {
@@ -7561,6 +7579,7 @@ export class MatchSession {
       const akihaRemainders = new Map<number, Map<string, 0 | 1>>();
       const specialByField = new Map<string,Map<string,ScoringReasonBreakdown[]>>();
       const committedByField=new Map<string,AutomaticReceipt[]>();
+      const grailScoringGains: {playerId:string; gain:number}[] = [];
       Object.assign(this.state, applyBattleScoring(this.state, (index, playerId, remainder) => {
         let byPlayer = akihaRemainders.get(index);
         if (!byPlayer) akihaRemainders.set(index, byPlayer = new Map());
@@ -7578,6 +7597,7 @@ export class MatchSession {
         reasons.push(reason);
         byPlayer.set(playerId,reasons);
       },(index,playerId,reason,before,after)=>{
+        if (this.state.round.roundNumber > 8 && after > before) grailScoringGains.push({playerId, gain:after-before});
         const field=this.state.battleResults[index]?.battlefieldId;
         if (!field) return;
         // The public reasons have a pre-existing disclosure contract. An arbitrary
@@ -7594,6 +7614,11 @@ export class MatchSession {
       }).nextState);
       const freshScoringLogs = this.state.log.slice(scoringLogStart);
       this.recordBoardAwards(freshScoringLogs,specialByField,committedByField);
+      if (grailScoringGains.length) {
+        const grailEventStart = this.state.abilityRuntime?.events.length ?? 0;
+        for (const {playerId, gain} of grailScoringGains) applyShinjiGrailVpGain(this.state, playerId, gain);
+        this.publishAutomaticEvents(this.state, 'scoring', grailEventStart);
+      }
       this.queuePostScoringBattleEvents(resolvedBattles, freshScoringLogs, akihaRemainders);
       this.flushPostScoringBattleEvents();
       if (this.standardOutcome()) return;

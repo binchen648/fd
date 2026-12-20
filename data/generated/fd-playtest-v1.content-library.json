@@ -569,7 +569,8 @@
       "skillCardIds": [
         "master.kayneth.skill.double-master",
         "master.kayneth.skill.alchemist",
-        "master.kayneth.skill.pride"
+        "master.kayneth.skill.pride",
+        "master.kayneth.skill.ascension"
       ],
       "linkedCards": {
         "generated": [
@@ -649,7 +650,8 @@
       "commandSpellCardIds": [],
       "skillCardIds": [
         "master.maiya.skill.military",
-        "master.maiya.deck.support-shot"
+        "master.maiya.deck.support-shot",
+        "master.maiya.skill.ascension"
       ],
       "linkedCards": {
         "generated": []
@@ -731,7 +733,8 @@
         "master.shinji.skill.drain-command",
         "master.shinji.skill.useless-person",
         "master.shinji.skill.clown",
-        "master.shinji.skill.false-attendant-book"
+        "master.shinji.skill.false-attendant-book",
+        "master.shinji.skill.ascension"
       ],
       "linkedCards": {
         "generated": []
@@ -14613,7 +14616,7 @@
       "id": "master.kayneth.overview",
       "name": "肯尼斯·阿其波卢德",
       "cardType": "master_overview",
-      "printedText": "双重御主: 双重御主-你拥有的魔力少于8点也可以使用技能牌。\n炼金术师: 炼金术师-游戏开始时，将6张【月灵髓液】洗成一副独立的牌库。行动阶段：从独立牌库抽一张【月灵髓液】。\n倨傲: 倨傲-若你可以部署于一名战果低于你且独自位于战场的其他玩家所在的战场，则你必须部署。\n月灵髓液: 涌涌不绝-被动/战斗阶段：可以花费2点魔力从手牌中打出此牌。斩击-行动阶段：此牌威力+2。\n月灵髓液: 滔滔不绝-被动/战斗阶段：可以花费2点魔力从手牌中打出此牌。追踪抹杀-战斗阶段：与你交战的对手失去所有地利。\n月灵髓液: 滔滔不绝-被动/战斗阶段：可以花费2点魔力从手牌中打出此牌。沸腾吧，我的血液-战斗阶段：你可无视此回合的【战败】效果。",
+      "printedText": "双重御主: 双重御主-你拥有的魔力少于8点也可以使用技能牌。\n炼金术师: 炼金术师-游戏开始时，将6张【月灵髓液】洗成一副独立的牌库。行动阶段：从独立牌库抽一张【月灵髓液】。\n倨傲: 倨傲-若你可以部署于一名战果低于你且独自位于战场的其他玩家所在的战场，则你必须部署。\n月灵髓液: 涌涌不绝-被动/战斗阶段：可以花费2点魔力从手牌中打出此牌。斩击-行动阶段：此牌威力+2。\n月灵髓液: 滔滔不绝-被动/战斗阶段：可以花费2点魔力从手牌中打出此牌。追踪抹杀-战斗阶段：与你交战的对手失去所有地利。\n月灵髓液: 滔滔不绝-被动/战斗阶段：可以花费2点魔力从手牌中打出此牌。沸腾吧，我的血液-战斗阶段：你可无视此回合的【战败】效果。\n流体力学: 你的所有攻击牌可以残留至下回合结束。\n当你从从者牌库中抽到【月灵髓液】时，你可以将其展示并再抽一张牌。",
       "capability": {
         "status": "FULL"
       },
@@ -14637,6 +14640,22 @@
         "htmPath": "chm-extract/肯尼斯·阿其波卢德.htm",
         "imagePath": "chm-extract/图包/ScreenShot_2025-10-29_163051_633.png",
         "imageIndex": 2,
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "master.kayneth.skill.ascension",
+      "name": "流体力学",
+      "cardType": "master_skill",
+      "printedText": "你的所有攻击牌可以残留至下回合结束。\n当你从从者牌库中抽到【月灵髓液】时，你可以将其展示并再抽一张牌。",
+      "capability": {
+        "status": "HOST_ADJUDICATED",
+        "hostRulingReason": "Compiled from authoring archive for product playtest display; detailed automation remains in the rules interpreter."
+      },
+      "source": {
+        "htmPath": "chm-extract/肯尼斯·阿其波卢德.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-10-29_163109_825.png",
+        "imageIndex": 5,
         "reviewedAgainstImage": true
       }
     },
@@ -14797,7 +14816,7 @@
       "id": "master.maiya.overview",
       "name": "久宇舞弥",
       "cardType": "master_overview",
-      "printedText": "军旅: 你拥有【援护射击】。前哨阶段：若你不位于战场，花费2点魔力，将【援护射击】加入一名其他玩家的攻击，回合结束时令其返回你的技能区。若如此做，你本回合无法成为战斗的胜者。\n援护射击: 迅捷属性，2魔耗2需0威力。此牌需追加打出。压制-行动阶段：若你不是久宇舞弥，你需向其支付2点战果使用此效果。获得+1基础地利后，翻倍你的地利。",
+      "printedText": "军旅: 你拥有【援护射击】。前哨阶段：若你不位于战场，花费2点魔力，将【援护射击】加入一名其他玩家的攻击，回合结束时令其返回你的技能区。若如此做，你本回合无法成为战斗的胜者。\n援护射击: 迅捷属性，2魔耗2需0威力。此牌需追加打出。压制-行动阶段：若你不是久宇舞弥，你需向其支付2点战果使用此效果。获得+1基础地利后，翻倍你的地利。\n甜品狂热者: 解锁此技能后，立即从手牌、牌库和弃牌堆移除所有魔术牌，每以此法移除一张魔术牌，你获得2点魔力。然后将游戏外的一张【射击】加入你的技能区。",
       "capability": {
         "status": "FULL"
       },
@@ -14805,6 +14824,22 @@
         "htmPath": "chm-extract/久宇舞弥.htm",
         "imagePath": "chm-extract/图包/ScreenShot_2025-10-29_230925_200.png",
         "imageIndex": 0,
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "master.maiya.skill.ascension",
+      "name": "甜品狂热者",
+      "cardType": "master_skill",
+      "printedText": "解锁此技能后，立即从手牌、牌库和弃牌堆移除所有魔术牌，每以此法移除一张魔术牌，你获得2点魔力。然后将游戏外的一张【射击】加入你的技能区。",
+      "capability": {
+        "status": "HOST_ADJUDICATED",
+        "hostRulingReason": "Compiled from authoring archive for product playtest display; detailed automation remains in the rules interpreter."
+      },
+      "source": {
+        "htmPath": "chm-extract/久宇舞弥.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-10-29_230941_863.png",
+        "imageIndex": 3,
         "reviewedAgainstImage": true
       }
     },
@@ -15039,7 +15074,7 @@
       "id": "master.shinji.overview",
       "name": "间桐慎二",
       "cardType": "master_overview",
-      "printedText": "吸魔命令: 进入深山町时，获得1点魔力。\n无用之人: 开局获得【伪臣之书】。\n小丑: 当你战败时，失去一枚令咒。\n伪臣之书: 当间桐樱在场时：当你第一次失去所有令咒时，在该回合结束时，将从者替换为一个随机的，未被使用的从者。重新获得3令咒。 当间桐樱不在场时：当你第一次失去所有令咒时，在该回合结束时，将你的御主替换为【间桐樱】。重置你的魔力，获得2令咒，保持战果不变。",
+      "printedText": "吸魔命令: 进入深山町时，获得1点魔力。\n无用之人: 开局获得【伪臣之书】。\n小丑: 当你战败时，失去一枚令咒。\n伪臣之书: 当间桐樱在场时：当你第一次失去所有令咒时，在该回合结束时，将从者替换为一个随机的，未被使用的从者。重新获得3令咒。 当间桐樱不在场时：当你第一次失去所有令咒时，在该回合结束时，将你的御主替换为【间桐樱】。重置你的魔力，获得2令咒，保持战果不变。\n圣杯核心: 此牌在第八回合结束后，并且莎士比亚是你的从者时生效。你失去【伪臣之书】。若莎士比亚是你的第一名从者，你位于深山町时合计威力+12，当你获得X点战果时，所有位于深山町的对手失去X点战果；若莎士比亚并非你的第一名从者，你获得8点战果。",
       "capability": {
         "status": "FULL"
       },
@@ -15047,6 +15082,22 @@
         "htmPath": "chm-extract/间桐慎二.htm",
         "imagePath": "chm-extract/图包/ScreenShot_2025-10-30_194536_066.png",
         "imageIndex": 0,
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "master.shinji.skill.ascension",
+      "name": "圣杯核心",
+      "cardType": "master_skill",
+      "printedText": "此牌在第八回合结束后，并且莎士比亚是你的从者时生效。你失去【伪臣之书】。若莎士比亚是你的第一名从者，你位于深山町时合计威力+12，当你获得X点战果时，所有位于深山町的对手失去X点战果；若莎士比亚并非你的第一名从者，你获得8点战果。",
+      "capability": {
+        "status": "HOST_ADJUDICATED",
+        "hostRulingReason": "Compiled from authoring archive for product playtest display; detailed automation remains in the rules interpreter."
+      },
+      "source": {
+        "htmPath": "chm-extract/间桐慎二.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-10-30_194556_480.png",
+        "imageIndex": 4,
         "reviewedAgainstImage": true
       }
     },
@@ -25680,6 +25731,128 @@
         "playKind": "attack",
         "destinationZone": "attack_area"
       },
+      "master.kayneth.skill.ascension": {
+        "id": "master.kayneth.skill.ascension",
+        "name": "流体力学",
+        "cardType": "master_skill",
+        "cardFace": {},
+        "playTiming": {
+          "mode": "ability_only"
+        },
+        "playRequirements": [],
+        "abilities": [
+          {
+            "id": "kayneth.ascension.retain-attacks",
+            "kind": "optional_trigger",
+            "printedClause": "你的所有攻击牌可以残留至下回合结束。",
+            "activation": {
+              "trigger": "phase_changed",
+              "requiresSourceState": "active"
+            },
+            "conditions": [
+              {
+                "type": "source_owned"
+              },
+              {
+                "type": "exists_target",
+                "targetRef": "retain_played_attacks"
+              }
+            ],
+            "targets": [
+              {
+                "id": "retain_played_attacks",
+                "type": "card_instance",
+                "scope": {
+                  "zone": "attack_area",
+                  "controller": "self"
+                },
+                "count": {
+                  "min": 0,
+                  "max": 9007199254740991
+                }
+              }
+            ],
+            "effects": [
+              {
+                "type": "retain_played_attacks_until_next_round_end",
+                "target": "retain_played_attacks"
+              }
+            ],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "opens": "phase_changed",
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {
+              "type": "per_round",
+              "scope": "this_card",
+              "uses": 1
+            },
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": [
+                "adjust-mana",
+                "adjust-victory-points",
+                "move-card",
+                "create-status",
+                "skip-ability"
+              ]
+            }
+          },
+          {
+            "id": "kayneth.ascension.reveal-volumen",
+            "kind": "optional_trigger",
+            "printedClause": "当你从从者牌库中抽到【月灵髓液】时，你可以将其展示并再抽一张牌。",
+            "activation": {
+              "trigger": "kayneth_volumen_servant_draw",
+              "requiresSourceState": "active"
+            },
+            "conditions": [
+              {
+                "type": "source_owned"
+              }
+            ],
+            "targets": [],
+            "effects": [
+              {
+                "type": "kayneth_reveal_drawn_volumen_and_draw"
+              }
+            ],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "opens": "kayneth_volumen_servant_draw",
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": [
+                "adjust-mana",
+                "adjust-victory-points",
+                "move-card",
+                "create-status",
+                "skip-ability"
+              ]
+            }
+          }
+        ],
+        "initialPlacement": "outside_game",
+        "ascensionSkill": true,
+        "mode": "automatic",
+        "ownerId": "master.kayneth",
+        "playKind": "ability_only",
+        "destinationZone": "field"
+      },
       "master.shinji.skill.drain-command": {
         "id": "master.shinji.skill.drain-command",
         "name": "吸魔命令",
@@ -25896,6 +26069,52 @@
             }
           }
         ],
+        "mode": "automatic",
+        "ownerId": "master.shinji",
+        "playKind": "ability_only",
+        "destinationZone": "field"
+      },
+      "master.shinji.skill.ascension": {
+        "id": "master.shinji.skill.ascension",
+        "name": "圣杯核心",
+        "cardType": "master_skill",
+        "cardFace": {},
+        "playTiming": {
+          "mode": "ability_only"
+        },
+        "playRequirements": [],
+        "abilities": [
+          {
+            "id": "shinji.ascension.grail-core",
+            "kind": "passive",
+            "printedClause": "此牌在第八回合结束后，并且莎士比亚是你的从者时生效。你失去【伪臣之书】。若莎士比亚是你的第一名从者，你位于深山町时合计威力+12，当你获得X点战果时，所有位于深山町的对手失去X点战果；若莎士比亚并非你的第一名从者，你获得8点战果。",
+            "activation": {
+              "trigger": "while_active"
+            },
+            "conditions": [],
+            "targets": [],
+            "effects": [
+              {
+                "type": "shinji_grail_core"
+              }
+            ],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": []
+            }
+          }
+        ],
+        "initialPlacement": "outside_game",
         "mode": "automatic",
         "ownerId": "master.shinji",
         "playKind": "ability_only",
@@ -26668,6 +26887,53 @@
         "ownerId": "master.maiya",
         "playKind": "attack",
         "destinationZone": "attack_area"
+      },
+      "master.maiya.skill.ascension": {
+        "id": "master.maiya.skill.ascension",
+        "name": "甜品狂热者",
+        "cardType": "master_skill",
+        "cardFace": {},
+        "playTiming": {
+          "mode": "ability_only"
+        },
+        "playRequirements": [],
+        "abilities": [
+          {
+            "id": "maiya.ascension.dessert-fanatic",
+            "kind": "forced_trigger",
+            "printedClause": "解锁此技能后，立即从手牌、牌库和弃牌堆移除所有魔术牌，每以此法移除一张魔术牌，你获得2点魔力。然后将游戏外的一张【射击】加入你的技能区。",
+            "activation": {
+              "trigger": "after_master_ascension_unlocked"
+            },
+            "conditions": [],
+            "targets": [],
+            "effects": [
+              {
+                "type": "maiya_dessert_fanatic"
+              }
+            ],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": []
+            }
+          }
+        ],
+        "initialPlacement": "outside_game",
+        "ascensionSkill": true,
+        "mode": "automatic",
+        "ownerId": "master.maiya",
+        "playKind": "ability_only",
+        "destinationZone": "field"
       },
       "master.gatou.skill.seeker": {
         "id": "master.gatou.skill.seeker",
@@ -100463,19 +100729,13 @@
           "master.kayneth.skill.pride",
           "master.kayneth.deck.volumen-hydrargyrum",
           "master.kayneth.deck.volumen-hydrargyrum-alt",
-          "master.kayneth.deck.volumen-hydrargyrum-zero"
+          "master.kayneth.deck.volumen-hydrargyrum-zero",
+          "master.kayneth.skill.ascension"
         ],
         "publicInformation": {
           "type": "master_package",
           "initialMana": 4
-        },
-        "excludedCards": [
-          {
-            "id": "master.kayneth.skill.ascension",
-            "name": "流体力学",
-            "reason": "user_scope_excluded_ascension"
-          }
-        ]
+        }
       },
       "master.shinji": {
         "id": "master.shinji",
@@ -100486,19 +100746,13 @@
           "master.shinji.skill.drain-command",
           "master.shinji.skill.useless-person",
           "master.shinji.skill.clown",
-          "master.shinji.skill.false-attendant-book"
+          "master.shinji.skill.false-attendant-book",
+          "master.shinji.skill.ascension"
         ],
         "publicInformation": {
           "type": "master_package",
           "initialMana": 4
-        },
-        "excludedCards": [
-          {
-            "id": "master.shinji.skill.ascension",
-            "name": "圣杯核心",
-            "reason": "user_scope_excluded_ascension"
-          }
-        ]
+        }
       },
       "master.kiritsugu": {
         "id": "master.kiritsugu",
@@ -100524,19 +100778,13 @@
         "kind": "master",
         "cardIds": [
           "master.maiya.skill.military",
-          "master.maiya.deck.support-shot"
+          "master.maiya.deck.support-shot",
+          "master.maiya.skill.ascension"
         ],
         "publicInformation": {
           "type": "master_package",
           "initialMana": 4
-        },
-        "excludedCards": [
-          {
-            "id": "master.maiya.skill.ascension",
-            "name": "甜品狂热者",
-            "reason": "user_scope_excluded_ascension"
-          }
-        ]
+        }
       },
       "master.gatou": {
         "id": "master.gatou",
@@ -103827,11 +104075,11 @@
       "master.alice": "master.alice.command-spell",
       "master.sion": "master.sion.command-spell"
     },
-    "definitionHash": "e27c9457a5c26c89d00e5f9ad04b89d89d48b12546b5208fb4f9d1f6fc770607",
+    "definitionHash": "be10b5bfdd7d7f807a416989558088ac6ad05bc18be005bf624e4bcf7fa871a9",
     "contentIdentity": {
       "packId": "fd-playtest-v1",
       "version": 1,
-      "definitionHash": "e27c9457a5c26c89d00e5f9ad04b89d89d48b12546b5208fb4f9d1f6fc770607"
+      "definitionHash": "be10b5bfdd7d7f807a416989558088ac6ad05bc18be005bf624e4bcf7fa871a9"
     },
     "sourceMap": {
       "master.kayneth.skill.double-master": {
@@ -103940,6 +104188,26 @@
         "abilityIndex": 1,
         "path": "archives[0].cards[5].abilities[1]"
       },
+      "master.kayneth.skill.ascension": {
+        "archiveId": "master.kayneth",
+        "archiveIndex": 0,
+        "cardIndex": 6,
+        "path": "archives[0].cards[6]"
+      },
+      "master.kayneth.skill.ascension#kayneth.ascension.retain-attacks": {
+        "archiveId": "master.kayneth",
+        "archiveIndex": 0,
+        "cardIndex": 6,
+        "abilityIndex": 0,
+        "path": "archives[0].cards[6].abilities[0]"
+      },
+      "master.kayneth.skill.ascension#kayneth.ascension.reveal-volumen": {
+        "archiveId": "master.kayneth",
+        "archiveIndex": 0,
+        "cardIndex": 6,
+        "abilityIndex": 1,
+        "path": "archives[0].cards[6].abilities[1]"
+      },
       "master.shinji.skill.drain-command": {
         "archiveId": "master.shinji",
         "archiveIndex": 1,
@@ -103991,6 +104259,19 @@
         "cardIndex": 3,
         "abilityIndex": 0,
         "path": "archives[1].cards[3].abilities[0]"
+      },
+      "master.shinji.skill.ascension": {
+        "archiveId": "master.shinji",
+        "archiveIndex": 1,
+        "cardIndex": 4,
+        "path": "archives[1].cards[4]"
+      },
+      "master.shinji.skill.ascension#shinji.ascension.grail-core": {
+        "archiveId": "master.shinji",
+        "archiveIndex": 1,
+        "cardIndex": 4,
+        "abilityIndex": 0,
+        "path": "archives[1].cards[4].abilities[0]"
       },
       "master.kiritsugu.skill.magus-killer": {
         "archiveId": "master.kiritsugu",
@@ -104096,6 +104377,19 @@
         "cardIndex": 1,
         "abilityIndex": 1,
         "path": "archives[3].cards[1].abilities[1]"
+      },
+      "master.maiya.skill.ascension": {
+        "archiveId": "master.maiya",
+        "archiveIndex": 3,
+        "cardIndex": 2,
+        "path": "archives[3].cards[2]"
+      },
+      "master.maiya.skill.ascension#maiya.ascension.dessert-fanatic": {
+        "archiveId": "master.maiya",
+        "archiveIndex": 3,
+        "cardIndex": 2,
+        "abilityIndex": 0,
+        "path": "archives[3].cards[2].abilities[0]"
       },
       "master.gatou.skill.seeker": {
         "archiveId": "master.gatou",

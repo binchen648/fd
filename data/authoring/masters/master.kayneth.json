@@ -288,10 +288,120 @@
           "imageIndex": 3
         }
       ]
+    },
+    {
+      "id": "master.kayneth.skill.ascension",
+      "name": "流体力学",
+      "cardType": "master_skill",
+      "owner": {
+        "type": "master",
+        "id": "master.kayneth"
+      },
+      "initialPlacement": "outside_game",
+      "ascensionSkill": true,
+      "printedText": "你的所有攻击牌可以残留至下回合结束。\n当你从从者牌库中抽到【月灵髓液】时，你可以将其展示并再抽一张牌。",
+      "cardFace": {},
+      "playTiming": {
+        "mode": "ability_only"
+      },
+      "playRequirements": [],
+      "abilities": [
+        {
+          "id": "kayneth.ascension.retain-attacks",
+          "kind": "optional_trigger",
+          "printedClause": "你的所有攻击牌可以残留至下回合结束。",
+          "activation": {
+            "trigger": "phase_changed",
+            "requiresSourceState": "active"
+          },
+          "conditions": [
+            {
+              "type": "source_owned"
+            },
+            {
+              "type": "exists_target",
+              "targetRef": "retain_played_attacks"
+            }
+          ],
+          "targets": [
+            {
+              "id": "retain_played_attacks",
+              "type": "card_instance",
+              "scope": {
+                "zone": "attack_area",
+                "controller": "self"
+              },
+              "count": {
+                "min": 0,
+                "max": 9007199254740991
+              }
+            }
+          ],
+          "effects": [
+            {
+              "type": "retain_played_attacks_until_next_round_end",
+              "target": "retain_played_attacks"
+            }
+          ],
+          "limit": {
+            "type": "per_round",
+            "scope": "this_card",
+            "uses": 1
+          },
+          "execution": {
+            "mode": "automatic"
+          },
+          "responseWindow": {
+            "opens": "phase_changed",
+            "order": "turn_order",
+            "passBehavior": "decline_this_window"
+          }
+        },
+        {
+          "id": "kayneth.ascension.reveal-volumen",
+          "kind": "optional_trigger",
+          "printedClause": "当你从从者牌库中抽到【月灵髓液】时，你可以将其展示并再抽一张牌。",
+          "activation": {
+            "trigger": "kayneth_volumen_servant_draw",
+            "requiresSourceState": "active"
+          },
+          "conditions": [
+            {
+              "type": "source_owned"
+            }
+          ],
+          "targets": [],
+          "effects": [
+            {
+              "type": "kayneth_reveal_drawn_volumen_and_draw"
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          },
+          "responseWindow": {
+            "opens": "kayneth_volumen_servant_draw",
+            "order": "turn_order",
+            "passBehavior": "decline_this_window"
+          }
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/肯尼斯·阿其波卢德.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-10-29_163109_825.png",
+        "imageIndex": 5,
+        "imageSha256": "5225e52bb96b50f3b1c967d3ee2b4308b7565246edb93ce7eef533d95aee5c43",
+        "reviewedAgainstImage": true
+      },
+      "evidence": [
+        {
+          "type": "original_card_image",
+          "path": "D:/fd/chm-extract/图包/ScreenShot_2025-10-29_163109_825.png",
+          "imageIndex": 5
+        }
+      ]
     }
   ],
-  "excludedCards": [
-    { "id": "master.kayneth.skill.ascension", "name": "流体力学", "reason": "user_scope_excluded_ascension" }
-  ],
+  "excludedCards": [],
   "adapterNotes": ["升华技按用户规则排除：令咒后/下方最后一张不进入本轮自动适配统计。"]
 }

@@ -3003,6 +3003,19 @@
       ]
     },
     {
+      "entityId": "master.kayneth.skill.ascension",
+      "displayName": "流体力学",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/肯尼斯·阿其波卢德.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-10-29_163109_825.png",
+      "imageIndex": 5,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
       "entityId": "master.kayneth.skill.double-master",
       "displayName": "双重御主",
       "entityKind": "master_skill",
@@ -3153,6 +3166,19 @@
       "htmPath": "chm-extract/久宇舞弥.htm",
       "imagePath": "chm-extract/图包/ScreenShot_2025-10-29_230925_200.png",
       "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "master.maiya.skill.ascension",
+      "displayName": "甜品狂热者",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/久宇舞弥.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-10-29_230941_863.png",
+      "imageIndex": 3,
       "reviewedAgainstImage": true,
       "issueCodes": [
         "SOURCE_ASSET_UNVERIFIED"
@@ -3387,6 +3413,19 @@
       "htmPath": "chm-extract/间桐慎二.htm",
       "imagePath": "chm-extract/图包/ScreenShot_2025-10-30_194536_066.png",
       "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "master.shinji.skill.ascension",
+      "displayName": "圣杯核心",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/间桐慎二.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-10-30_194556_480.png",
+      "imageIndex": 4,
       "reviewedAgainstImage": true,
       "issueCodes": [
         "SOURCE_ASSET_UNVERIFIED"
@@ -12109,6 +12148,13 @@
     },
     {
       "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "master.kayneth.skill.ascension source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-10-29_163109_825.png",
+      "entityId": "master.kayneth.skill.ascension",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
       "message": "master.kayneth.skill.double-master source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-10-29_163045_049.png",
       "entityId": "master.kayneth.skill.double-master",
       "field": "source.imagePath",
@@ -12188,6 +12234,13 @@
       "code": "SOURCE_ASSET_UNVERIFIED",
       "message": "master.maiya.overview source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-10-29_230925_200.png",
       "entityId": "master.maiya.overview",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "master.maiya.skill.ascension source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-10-29_230941_863.png",
+      "entityId": "master.maiya.skill.ascension",
       "field": "source.imagePath",
       "blocking": false
     },
@@ -12314,6 +12367,13 @@
       "code": "SOURCE_ASSET_UNVERIFIED",
       "message": "master.shinji.overview source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-10-30_194536_066.png",
       "entityId": "master.shinji.overview",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "master.shinji.skill.ascension source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-10-30_194556_480.png",
+      "entityId": "master.shinji.skill.ascension",
       "field": "source.imagePath",
       "blocking": false
     },
